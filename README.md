@@ -11,6 +11,10 @@
 
 ## 快速开始
 
+**不熟悉终端**：在访达里双击 [`spc-lab/一键自检.command`](spc-lab/一键自检.command)。它会自动找到合适的 Python（优先用 conda 的 `research` 环境；没有的话在 `spc-lab/.venv` 建一个独立环境并装好依赖），然后运行全部测试，用中文告诉你结果。第一次打开如果 macOS 提示"无法验证开发者"，右键该文件 → 打开。
+
+**熟悉终端**（需要 Python ≥ 3.10；Mac 自带的 `python3` 通常是 3.9，版本不够，请用 conda 环境或从 python.org 安装 3.12）：
+
 ```bash
 cd spc-lab
 pip install "numpy>=1.26" "scipy>=1.11" "anthropic>=1,<2" "openai>=1"   # Python ≥ 3.10
@@ -37,3 +41,8 @@ python -m spc_lab.orchestrator init topics/ar1_residual_ewma.json --run-id demo 
 
 - 工作台研究规则 `workbench/prompts/research-rules-source/` 中的 `user-profile.md`（个人研究偏好）未公开；`provenance.json` 中保留了它的哈希。
 - 本仓库尚未选择开源许可证；在添加 LICENSE 之前，他人默认没有复用代码的授权。
+
+## 已知问题
+
+- **网页工作台的"方差膨胀"实际放大的是标准差**：`workbench/src/simulation.js` 中该故障写作 `x *= 1 + δ`，方差因此放大 (1+δ)²，而 `workbench/README.md` 写的是"方差故障乘以 1+delta"。`spc-lab` 引擎已用 `sd_scale` 与 `variance_scale` 两个名称区分。对比两边结果、或在论文中引用工作台数值时，请按"标准差倍数 1+δ"理解。
+- `workbench/` 下的文件会被 `scripts/update_workbench.sh` 用新的 ChatGPT 导出包整体覆盖，上面这个问题请在源头（ChatGPT Sites 项目）修正，直接改仓库里的文件会在下次更新时丢失。

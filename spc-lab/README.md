@@ -2,7 +2,9 @@
 
 SPC 研习台的本地后端：SPC 实验引擎（P1）与多模型智能体接口。设计见 `../docs/审查报告与整合方案.md`。
 
-运行环境：conda `research` 环境（Python 3.12，含 numpy、scipy、R + spc、anthropic、openai）。
+运行环境：conda `research` 环境（Python 3.12，含 numpy、scipy、R + spc、anthropic、openai）。R 只在重新生成数值基准（`benchmark/make_reference.R`）时需要，日常运行和测试不需要。
+
+不熟悉终端：双击本目录下的 `一键自检.command`，它会准备好 Python 环境并运行全部测试。
 
 ## 实验引擎（P1）
 
@@ -118,4 +120,4 @@ print(resp.provider, resp.model, resp.text)
 python3 -m unittest discover -s tests -v
 ```
 
-共 32 项。在 `research` 环境中全部运行（约 4 秒）；系统 Python 3.9 下只运行路由测试，其余自动跳过。
+共 35 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。
