@@ -32,7 +32,21 @@ SPC 研习台的本地后端：SPC 实验引擎（P1）与多模型智能体接�
 | `ewma_variance` | EWMS 指数加权均方图 | 波动增大或减小 | λ，方向 | MacGregor & Harris (1993) |
 | `cusum_scale` | 尺度 CUSUM | 标准差变为 σ₁ 倍 | σ₁ | Hawkins & Olwell (1998) |
 
-测试（`tests/test_chart_library.py`）检查每个方法与一份独立的逐点实现一致、向量化与逐条计算一致，并用固定种子的蒙特卡洛对照文献在控 ARL₀：Shewhart 370.4、四条西方电气规则 91.75、规则 1+2 225.44（Champ & Woodall 1987）、EWMA λ=0.1 L=2.814 约 500（Lucas & Saccucci 1990）、双侧 CUSUM k=0.5 h=4 约 168。蒙特卡洛默认是"在控参数已知"的情形；参数由第一阶段估计时的影响后续再加。
+第 2 批（多元）：
+
+| 方法 | 名称 | 主要针对 | 可调参数 | 出处 |
+|---|---|---|---|---|
+| `hotelling_t2` | Hotelling T² | 多元大偏移 | 无 | Hotelling (1947) |
+| `mewma` | MEWMA | 多元小到中等偏移 | λ，稳态/时变限 | Lowry 等 (1992)；Prabhu & Runger (1997) |
+| `mcusum` | MCUSUM（Crosier） | 多元小到中等偏移 | k | Crosier (1988) |
+| `mc1` | MC1 | 多元小到中等偏移 | k | Pignatiello & Runger (1990) |
+| `pca` | PCA 主成分监控 | 高维相关数据；SPE 对破坏相关结构的异常敏感 | 主成分数或方差比例，统计量（T² / SPE / 按尾概率合并），是否用相关阵 | Jackson (1991)；Kourti & MacGregor (1996)；Box (1954) |
+
+多元图在真实数据上用 `fit(m×p 矩阵, cov="sample" 或 "mssd")` 估计均值和协方差（MSSD 为逐次差分估计，Holmes & Mergen 1993）；`pca` 的 `components()` 给出载荷，便于解释报警来自哪些变量。模拟时用多元过程：`ProcessSpec(dim=p, corr=ρ, corr_type="equi" 或 "ar1", shift_dir="first" 或 "all")`，均值偏移 δ 按马氏距离计算，所以不同相关结构和方向下的结果可以直接比较。多元 t 为椭圆对称；多元伽马、对数正态是先对分量独立生成偏态噪声再线性组合。
+
+卡方尾概率由 `spc_lab/charts/special.py` 中的不完全伽马函数计算（只用 numpy），已与闭式解和卡方表核对。
+
+测试（`tests/test_chart_library.py`）检查每个方法与一份独立的逐点实现一致、向量化与逐条计算一致，并用固定种子的蒙特卡洛对照文献在控 ARL₀：Shewhart 370.4、四条西方电气规则 91.75、规则 1+2 225.44（Champ & Woodall 1987）、EWMA λ=0.1 L=2.814 约 500（Lucas & Saccucci 1990）、双侧 CUSUM k=0.5 h=4 约 168。`tests/test_chart_library_mv.py` 对多元图做同样的检查：T² 与卡方精确值、MEWMA λ=0.1 时 p=2 取 8.64、p=4 取 12.73 的 ARL₀≈200（Prabhu & Runger 1997）及非中心参数 1 时 ARL≈10.2（Lowry 等 1992），并验证 T²、MEWMA、MCUSUM 的 ARL 与偏移方向无关。蒙特卡洛默认是"在控参数已知"的情形；参数由第一阶段估计时的影响后续再加。
 
 ## 实验引擎（P1）
 
@@ -45,7 +59,7 @@ python -m spc_lab.engine run 实验.json -o runs/结果.json --workbench runs/�
 
 | 能力 | 说明 |
 |---|---|
-| 过程 | 独立 / AR(1)；正态 / 标准化 t / 伽马（右偏）/ 对数正态（右偏），均标准化为均值 0、方差 1；AR(1) 预热 |
+| 过程 | 独立 / AR(1)；正态 / 标准化 t / 伽马（右偏）/ 对数正态（右偏），均标准化为均值 0、方差 1；AR(1) 预热；多元（dim=p）：等相关或递减相关协方差、VAR(1) |
 | 故障 | `mean_shift`、`sd_scale`（标准差 ×(1+δ)）、`variance_scale`（方差 ×(1+δ)）、`drift`；τ 可延后 |
 | 控制图 | Shewhart、EWMA（稳态 / 时变限）、双侧 CUSUM（含绝对起点），以及控制图库中的全部方法（`type: library`） |
 | 校准 | 共同随机数 + 运行最大值记录，二分求 h；再用独立种子验证 |
@@ -148,4 +162,4 @@ print(resp.provider, resp.model, resp.text)
 python3 -m unittest discover -s tests -v
 ```
 
-共 64 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。
+共 81 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。

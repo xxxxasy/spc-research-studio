@@ -12,6 +12,8 @@ import unittest
 import numpy as np
 
 from spc_lab.charts import REGISTRY, get_chart, list_methods
+
+UNI = [k for k, c in REGISTRY.items() if c.family == "univariate"]
 from spc_lab.engine.charts import ChartSpec, ChartState
 from spc_lab.engine.metrics import summarize
 from spc_lab.engine.process import FaultSpec, ProcessSpec
@@ -134,7 +136,7 @@ def lib(method, **p):
 
 class RegistryTests(unittest.TestCase):
     def test_every_method_has_reference_and_schema(self):
-        self.assertEqual(set(REGISTRY), set(REFS))
+        self.assertEqual(set(UNI), set(REFS))
         for m in list_methods():
             self.assertTrue(m["title"] and m["reference"] and m["detects"])
             for p in m["params"]:
@@ -278,7 +280,7 @@ class ARLTests(unittest.TestCase):
 class CalibrationTests(unittest.TestCase):
     def test_every_method_calibrates_to_common_target(self):
         target, proc = 200.0, ProcessSpec()
-        for i, method in enumerate(REGISTRY):
+        for i, method in enumerate(UNI):
             spec = lib(method, window=20) if method == "glr_mean" else lib(method)
             with self.subTest(method=method):
                 cal = calibrate_h(proc, spec, target, 3000, 4000, 5, i)

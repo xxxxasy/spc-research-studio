@@ -96,18 +96,30 @@ class ChartSpec:
             return f"Plugin({Path(self.plugin_path).stem})"
         return f"{pre}Shewhart"
 
-    def initial_h_hi(self) -> float:
-        """校准搜索的初始上界（不足时自动放大）。"""
+    def initial_h_hi(self, process=None) -> float:
+        """校准搜索的初始上界（不足时自动放大）。多元控制图按过程维数给出。"""
         if self.h_hi:
             return float(self.h_hi)
         if self.type == "library":
-            return float(self.library_chart().h_hi)
+            ch = self.library_chart()
+            if ch.family != "univariate" and getattr(process, "dim", 1) > 1:
+                ch.set_incontrol(np.zeros(process.dim), process.covariance())
+            return float(ch.h_hi)
         return {"shewhart": 3.5, "ewma": 3.5, "cusum": 6.0, "plugin": 3.5}[self.type]
 
 
 class ChartState:
-    def __init__(self, spec: ChartSpec, n: int):
+    def __init__(self, spec: ChartSpec, n: int, process=None):
+        """process：所监控过程的 ProcessSpec。多元控制图据此取在控协方差（参数已知情形）。"""
         self.spec = spec
+        dim = getattr(process, "dim", 1)
+        multivariate = spec.type == "library" and spec.library_chart().family != "univariate"
+        if dim > 1 and not multivariate:
+            raise ValueError(f"{spec.label()} 是单变量控制图，不能用于 {dim} 维过程")
+        if multivariate and process is not None and dim == 1:
+            raise ValueError(f"{spec.label()} 是多元控制图，过程须至少 2 维")
+        if multivariate and spec.residual:
+            raise ValueError("多元控制图暂不支持残差选项")
         if spec.residual:
             self.prev = np.zeros(n)
             self.res_sd = np.sqrt(1.0 - spec.phi_model ** 2)
@@ -119,6 +131,10 @@ class ChartState:
             self.cm = np.full(n, float(spec.headstart))
         elif spec.type == "library":
             self.lib = spec.library_chart()
+            if multivariate:
+                if process is None:
+                    raise ValueError("多元控制图需要知道过程的协方差")
+                self.lib.set_incontrol(np.zeros(dim), process.covariance())
             self.lst = self.lib.start(n)
 
     def _input(self, x: np.ndarray, t: int) -> np.ndarray:
@@ -190,5 +206,9 @@ class PluginState:
         self.m.keep(mask)
 
 
-def make_chart_state(spec: ChartSpec, n: int):
-    return PluginState(spec, n) if spec.type == "plugin" else ChartState(spec, n)
+def make_chart_state(spec: ChartSpec, n: int, process=None):
+    if spec.type == "plugin":
+        if getattr(process, "dim", 1) > 1:
+            raise ValueError("插件方法暂只支持单变量过程")
+        return PluginState(spec, n)
+    return ChartState(spec, n, process)

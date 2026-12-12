@@ -30,12 +30,12 @@ def simulate_run_lengths(process: ProcessSpec, chart: ChartSpec, h: float, n: in
     使不同方法在同一种子下看到完全相同的观测序列，可做逐路径成对比较。"""
     if n < 1 or horizon < 1:
         raise ValueError("n 与 horizon 须为正")
-    ps, cs = ProcessState(process, n, rng), make_chart_state(chart, n)
+    ps, cs = ProcessState(process, n, rng), make_chart_state(chart, n, process)
     idx = np.arange(n)
     rl = np.full(n, horizon, dtype=np.int64)
     ev = np.zeros(n, dtype=bool)
     for t in range(1, horizon + 1):
-        x = fault.apply(ps.step(), t)
+        x = fault.apply(ps.step(), t, ps.direction)
         s = cs.update(x[idx] if paired else x, t)
         alarm = s > h
         if alarm.any():
@@ -78,7 +78,7 @@ class Records:
 
 def simulate_records(process: ProcessSpec, chart: ChartSpec, n: int, horizon: int,
                      rng: np.random.Generator, h_stop: float) -> Records:
-    ps, cs = ProcessState(process, n, rng), make_chart_state(chart, n)
+    ps, cs = ProcessState(process, n, rng), make_chart_state(chart, n, process)
     idx = np.arange(n)
     runmax = np.full(n, -np.inf)
     reps, times, vals = [], [], []
@@ -105,7 +105,7 @@ def simulate_records(process: ProcessSpec, chart: ChartSpec, n: int, horizon: in
 def calibrate_h(process: ProcessSpec, chart: ChartSpec, target: float, n: int, horizon: int,
                 rng_seed: int, chart_index: int = 0, max_expand: int = 12) -> Dict[str, Any]:
     """搜索使在控受限 ARL 达到 target 的控制限 h（共同随机数 + 二分）。"""
-    h_hi = chart.initial_h_hi()
+    h_hi = chart.initial_h_hi(process)
     for _ in range(max_expand):
         rec = simulate_records(process, chart, n, horizon,
                                make_rng(rng_seed, chart_index, PURPOSE["calibration"]), h_hi)

@@ -16,26 +16,27 @@ PATH_PURPOSE = 9  # 与校准(1)/验证(2)/失控评价(3)的随机流区分开
 
 
 def simulate_path(process: ProcessSpec, length: int, seed: int, fault: FaultSpec = IC) -> np.ndarray:
-    """生成长度为 length 的一条观测序列（AR(1) 已预热）。t 从 1 起算，t ≥ τ 时施加故障。"""
+    """生成长度为 length 的一条观测序列（AR(1) 已预热）。t 从 1 起算，t ≥ τ 时施加故障。
+    单变量返回形状 (length,)，多元返回 (length, p)。"""
     if not 1 <= length <= 100_000:
         raise ValueError("序列长度须在 1–100000 之间")
     ps = ProcessState(process, 1, make_rng(seed, PATH_PURPOSE))
-    x = np.empty(length)
+    x = np.empty((length,) + ps.shape[1:])
     for t in range(1, length + 1):
-        x[t - 1] = fault.apply(ps.step(), t)[0]
+        x[t - 1] = fault.apply(ps.step(), t, ps.direction)[0]
     return x
 
 
-def chart_on_path(chart: ChartSpec, x: np.ndarray, h: float) -> Dict[str, Any]:
+def chart_on_path(chart: ChartSpec, x: np.ndarray, h: float, process: ProcessSpec = None) -> Dict[str, Any]:
     """在给定序列上运行控制图（不在报警后停止），返回统计量序列与所有超限时刻。"""
     if chart.type == "plugin":
         raise ValueError("单条路径演示不支持插件方法")
     if not h > 0:
         raise ValueError("控制限 h 须为正")
-    cs = ChartState(chart, 1)
-    stats = np.empty(x.size)
-    for t in range(1, x.size + 1):
-        stats[t - 1] = cs.update(np.array([x[t - 1]]), t)[0]
+    cs = ChartState(chart, 1, process)
+    stats = np.empty(x.shape[0])
+    for t in range(1, x.shape[0] + 1):
+        stats[t - 1] = cs.update(x[t - 1:t], t)[0]
     alarms: List[int] = [int(i) + 1 for i in np.flatnonzero(stats > h)]
     return {"stat": stats, "h": float(h), "alarms": alarms,
             "first_alarm": alarms[0] if alarms else None}

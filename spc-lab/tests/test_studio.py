@@ -138,6 +138,22 @@ class ApiTests(unittest.TestCase):
         keys = {m["key"] for m in api.methods()["methods"]}
         self.assertIn("glr_mean", keys)
 
+    def test_multivariate_requests(self):
+        proc = {"dim": 3, "corr": 0.4}
+        r = api.path_demo({"process": proc, "fault": {"type": "mean_shift", "delta": 2, "tau": 40},
+                           "charts": [{"type": "library", "method": "mewma"}], "length": 80,
+                           "target_arl0": 100, "n_cal": 1000, "seed": 1})
+        self.assertEqual(r["dim"], 3)
+        self.assertEqual(len(r["x"][0]), 3)
+        with self.assertRaises(api.InputError):  # 单变量图用于多元过程
+            api.path_demo({"process": proc, "charts": [{"type": "ewma"}], "length": 50})
+        with self.assertRaises(api.InputError):  # 多元图用于单变量过程
+            api.path_demo({"charts": [{"type": "library", "method": "mewma"}], "length": 50})
+        with self.assertRaises(api.InputError):
+            api.parse_process({"dim": 100})
+        with self.assertRaises(api.InputError):
+            api.parse_process({"dim": 3, "corr": -0.9})  # 等相关矩阵不正定
+
     def test_arl_study_orders_shifts(self):
         r = api.arl_study({"process": {"noise": "normal"}, "charts": [{"type": "ewma", "lambda": 0.1}],
                            "fault": {"type": "mean_shift", "deltas": [0.5, 1.0, 2.0], "tau": 1},

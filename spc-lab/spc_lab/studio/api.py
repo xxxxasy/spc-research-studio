@@ -15,7 +15,7 @@ from ..engine.process import FAULT_TYPES, NOISE_TYPES, FaultSpec, ProcessSpec
 from ..engine.simulate import calibrate_h
 from .presets import PRESETS
 
-LIMITS = {"length": 5000, "charts": 8, "deltas": 12, "n_cal": 20000, "n_val": 20000, "n_oc": 20000,
+LIMITS = {"dim": 20, "length": 5000, "charts": 8, "deltas": 12, "n_cal": 20000, "n_val": 20000, "n_oc": 20000,
           "target_arl0": 2000}
 
 
@@ -44,10 +44,17 @@ def parse_process(d: Dict[str, Any]) -> ProcessSpec:
     if noise not in NOISE_TYPES:
         raise InputError(f"噪声分布须为 {', '.join(NOISE_TYPES)} 之一")
     try:
+        dim = _num(d, "dim", 1, 1, LIMITS["dim"], int)
+        corr_type, shift_dir = d.get("corr_type", "equi"), d.get("shift_dir", "first")
+        if corr_type not in ("equi", "ar1") or shift_dir not in ("first", "all"):
+            raise InputError("相关结构须为 equi 或 ar1，偏移方向须为 first 或 all")
         return ProcessSpec(model=model, phi=_num(d, "phi", 0.0, -0.99, 0.99) if model == "ar1" else 0.0,
                            noise=noise, df=_num(d, "df", 5.0, 2.1, 1000),
                            gamma_shape=_num(d, "gamma_shape", 2.0, 0.1, 1000),
-                           lognorm_sigma=_num(d, "lognorm_sigma", 0.5, 0.05, 2.0))
+                           lognorm_sigma=_num(d, "lognorm_sigma", 0.5, 0.05, 2.0),
+                           dim=dim, corr=_num(d, "corr", 0.0, -0.99, 0.99) if dim > 1 else 0.0,
+                           corr_type=corr_type if dim > 1 else "equi",
+                           shift_dir=shift_dir if dim > 1 else "first")
     except ValueError as e:
         raise InputError(str(e))
 
@@ -98,6 +105,14 @@ def _charts(req: Dict[str, Any], process: ProcessSpec) -> List[ChartSpec]:
         raise InputError("请至少选择一个控制图")
     if len(charts) > LIMITS["charts"]:
         raise InputError(f"一次最多比较 {LIMITS['charts']} 个控制图")
+    for c in charts:
+        mv = c.type == "library" and REGISTRY[c.method].family != "univariate"
+        if process.dim > 1 and not mv:
+            raise InputError(f"{c.label()} 是单变量控制图；{process.dim} 维过程请选多元控制图")
+        if process.dim == 1 and mv:
+            raise InputError(f"{c.label()} 是多元控制图；请把变量个数设为 2 以上")
+        if mv and c.residual:
+            raise InputError("多元控制图暂不支持残差选项")
     labels = [c.label() for c in charts]
     if len(set(labels)) != len(labels):
         raise InputError("控制图设置有重复")
@@ -132,12 +147,13 @@ def path_demo(req: Dict[str, Any]) -> Dict[str, Any]:
     out = []
     for ci, chart in enumerate(charts):
         cal = calibrate_h(process, chart, target, n_cal, int(max(20 * target, 2000)), seed, ci)
-        r = chart_on_path(chart, x, cal["h"])
+        r = chart_on_path(chart, x, cal["h"], process)
         out.append({"name": chart.label(), "h": r["h"], "stat": _stat_list(r["stat"], r["h"]),
                     "alarms": r["alarms"], "first_alarm": r["first_alarm"],
                     "calibration_arl0": cal["calibration_arl0"], "n_cal": n_cal})
     return {"process": process.label(), "fault": fault.label(), "tau": fault.tau if fault.type != "none" else None,
-            "x": [round(float(v), 5) for v in x], "charts": out, "target_arl0": target,
+            "x": [round(float(v), 5) for v in x] if x.ndim == 1 else [[round(float(v), 5) for v in row] for row in x],
+            "dim": process.dim, "charts": out, "target_arl0": target,
             "note": "控制限按目标 ARL₀ 用蒙特卡洛校准（同一过程、无故障）；这只是一条路径，报警早晚有偶然性，比较方法请看蒙特卡洛 ARL。"}
 
 

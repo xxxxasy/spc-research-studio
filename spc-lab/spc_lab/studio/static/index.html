@@ -35,6 +35,7 @@
   .chart-item .x { margin-left:auto; padding:2px 8px; }
   .chart-item .param { display:inline-flex; gap:4px; align-items:center; }
   .chart-item .hint { color:var(--muted); font-size:12px; }
+  .chart-item select.bad { border-color:var(--bad); }
   .why { background:color-mix(in srgb, var(--accent) 10%, transparent); border-radius:6px; padding:6px 8px; margin-top:8px; font-size:13px; }
   .msg { margin-top:10px; font-size:13px; } .msg.err { color:var(--bad); }
   svg { width:100%; height:auto; display:block; }
@@ -77,7 +78,17 @@
       <div id="gammaBox"><label for="gamma_shape">形状 k（越小越偏）</label><input id="gamma_shape" type="number" step="0.5" min="0.1" value="2"></div>
       <div id="lnBox"><label for="lognorm_sigma">σ（越大越偏）</label><input id="lognorm_sigma" type="number" step="0.1" min="0.05" max="2" value="0.5"></div>
     </div>
-    <p class="small">所有分布都已标准化为均值 0、方差 1，便于和正态情形直接比较。</p>
+    <div class="row">
+      <div><label for="dim">变量个数 p（1 = 单变量）</label><input id="dim" type="number" step="1" min="1" max="20" value="1"></div>
+      <div id="corrBox"><label for="corr">相关系数 ρ</label><input id="corr" type="number" step="0.1" min="-0.99" max="0.99" value="0.5"></div>
+    </div>
+    <div class="row" id="mvBox">
+      <div><label for="corr_type">相关结构</label>
+        <select id="corr_type"><option value="equi">等相关（任意两变量都是 ρ）</option><option value="ar1">递减相关（ρ 的 |i−j| 次方）</option></select></div>
+      <div><label for="shift_dir">均值偏移方向</label>
+        <select id="shift_dir"><option value="first">只移动第 1 个变量</option><option value="all">所有变量同向移动</option></select></div>
+    </div>
+    <p class="small">所有分布都已标准化为均值 0、方差 1，便于和正态情形直接比较。多元时偏移量 δ 按马氏距离计算。</p>
   </div>
   <div class="panel">
     <h2>3. 故障</h2>
@@ -173,11 +184,15 @@ function paramInput(p, value) {
 function chartRow(c = { type: "ewma" }) {
   const row = el("div", { class: "chart-item" });
   const type = el("select");
-  const basic = el("optgroup", { label: "常用" });
-  [["shewhart", "Shewhart"], ["ewma", "EWMA"], ["cusum", "CUSUM"]].forEach(([v, t]) => basic.append(el("option", { value: v }, t)));
-  const libg = el("optgroup", { label: "控制图库" });
-  METHODS.forEach(m => libg.append(el("option", { value: "lib:" + m.key, title: m.detects }, m.title)));
-  type.append(basic, libg);
+  const basic = el("optgroup", { label: "常用（单变量）" });
+  [["shewhart", "Shewhart"], ["ewma", "EWMA"], ["cusum", "CUSUM"]].forEach(([v, t]) => basic.append(el("option", { value: v, "data-family": "univariate" }, t)));
+  type.append(basic);
+  [["univariate", "控制图库 · 单变量"], ["multivariate", "控制图库 · 多元"]].forEach(([fam, label]) => {
+    const g = el("optgroup", { label });
+    METHODS.filter(m => m.family === fam).forEach(m =>
+      g.append(el("option", { value: "lib:" + m.key, title: m.detects, "data-family": fam }, m.title)));
+    if (g.children.length) type.append(g);
+  });
   type.value = c.type === "library" ? "lib:" + c.method : c.type;
   const lamL = el("span", {}, "λ"), lam = el("input", { type: "number", step: "0.05", min: "0.01", max: "1", value: c.lambda ?? 0.1 });
   const lim = el("select"); [["steady", "稳态限"], ["time", "时变限"]].forEach(([v, t]) => lim.append(el("option", { value: v }, t)));
@@ -205,12 +220,15 @@ function chartRow(c = { type: "ewma" }) {
     const t = type.value;
     [lamL, lam, lim].forEach(e => e.classList.toggle("hidden", t !== "ewma"));
     [kL, k].forEach(e => e.classList.toggle("hidden", t !== "cusum"));
-    resL.classList.toggle("hidden", $("model").value !== "ar1");
+    const mv = +$("dim").value > 1;
+    resL.classList.toggle("hidden", $("model").value !== "ar1" || mv);
+    [...type.querySelectorAll("option")].forEach(o => { o.disabled = (o.dataset.family === "multivariate") !== mv; });
+    type.classList.toggle("bad", type.selectedOptions[0] && type.selectedOptions[0].disabled);
   };
   type.onchange = () => { buildLib(); sync(); };
   row.append(type, lamL, lam, lim, kL, k, libBox, info, resL, del);
   row.read = () => {
-    const residual = $("model").value === "ar1" && res.checked;
+    const residual = $("model").value === "ar1" && +$("dim").value === 1 && res.checked;
     if (type.value.startsWith("lib:")) {
       const params = {}; libParams.forEach(w => { params[w.pname] = w.input.get(); });
       return { type: "library", method: type.value.slice(4), params, residual };
@@ -231,15 +249,20 @@ function syncForm() {
   $("lnBox").classList.toggle("hidden", n !== "lognormal");
   $("faultParams").classList.toggle("hidden", f === "none");
   $("periodBox").classList.toggle("hidden", f !== "drift");
+  const mv = +$("dim").value > 1;
+  $("corrBox").classList.toggle("hidden", !mv);
+  $("mvBox").classList.toggle("hidden", !mv);
   [...$("charts").children].forEach(r => r.sync());
 }
-["model", "noise", "ftype"].forEach(id => $(id).addEventListener("change", syncForm));
+["model", "noise", "ftype", "dim"].forEach(id => $(id).addEventListener("change", syncForm));
 
 function applyPreset(p) {
   const pr = p.process, f = p.fault;
   $("model").value = pr.model; $("phi").value = pr.phi ?? 0.5; $("noise").value = pr.noise ?? "normal";
   if (pr.df) $("df").value = pr.df; if (pr.gamma_shape) $("gamma_shape").value = pr.gamma_shape;
   if (pr.lognorm_sigma) $("lognorm_sigma").value = pr.lognorm_sigma;
+  $("dim").value = pr.dim ?? 1; if (pr.corr !== undefined) $("corr").value = pr.corr;
+  $("corr_type").value = pr.corr_type ?? "equi"; $("shift_dir").value = pr.shift_dir ?? "first";
   $("ftype").value = f.type; if (f.delta !== undefined) $("delta").value = f.delta;
   if (f.tau) $("tau").value = f.tau; if (f.drift_period) $("drift_period").value = f.drift_period;
   $("charts").innerHTML = ""; p.charts.forEach(chartRow);
@@ -251,7 +274,8 @@ function applyPreset(p) {
 function base() {
   return {
     process: { model: $("model").value, phi: +$("phi").value, noise: $("noise").value, df: +$("df").value,
-               gamma_shape: +$("gamma_shape").value, lognorm_sigma: +$("lognorm_sigma").value },
+               gamma_shape: +$("gamma_shape").value, lognorm_sigma: +$("lognorm_sigma").value,
+               dim: +$("dim").value, corr: +$("corr").value, corr_type: $("corr_type").value, shift_dir: $("shift_dir").value },
     charts: readCharts(), target_arl0: +$("target").value, seed: +$("seed").value,
   };
 }
@@ -301,7 +325,16 @@ $("runPath").onclick = async () => {
     const out = $("pathOut"); out.innerHTML = "";
     out.append(el("p", { class: "small" }, `过程 ${res.process} · 故障 ${res.fault}` + (res.tau ? ` · 橙色虚线为故障起点 τ=${res.tau}` : "")));
     out.append(el("h2", {}, "模拟数据"));
-    out.append(linePlot(res.x, { tau: res.tau, color: "var(--muted)", height: 150 }));
+    if (res.dim > 1) {
+      const show = Math.min(res.dim, 4);
+      for (let j = 0; j < show; j++) {
+        out.append(el("p", { class: "small" }, `变量 x${j + 1}`));
+        out.append(linePlot(res.x.map(r => r[j]), { tau: res.tau, color: "var(--muted)", height: 90 }));
+      }
+      if (res.dim > show) out.append(el("p", { class: "small" }, `共 ${res.dim} 个变量，这里只画前 ${show} 个；CSV 里有全部变量。`));
+    } else {
+      out.append(linePlot(res.x, { tau: res.tau, color: "var(--muted)", height: 150 }));
+    }
     const tbl = el("table"); const hr = el("tr");
     ["控制图", "控制限 h", "第一次报警", "报警点数", "检测延迟"].forEach(t => hr.append(el("th", {}, t))); tbl.append(hr);
     res.charts.forEach((c, i) => {
@@ -320,8 +353,9 @@ $("runPath").onclick = async () => {
 
 $("csv").onclick = () => {
   if (!lastPath) return;
-  const head = ["t", "x", ...lastPath.charts.map(c => c.name)];
-  const rows = lastPath.x.map((v, i) => [i + 1, v, ...lastPath.charts.map(c => c.stat[i])].join(","));
+  const xs = lastPath.dim > 1 ? Array.from({ length: lastPath.dim }, (_, j) => "x" + (j + 1)) : ["x"];
+  const head = ["t", ...xs, ...lastPath.charts.map(c => c.name)];
+  const rows = lastPath.x.map((v, i) => [i + 1, ...(Array.isArray(v) ? v : [v]), ...lastPath.charts.map(c => c.stat[i])].join(","));
   const meta = `# 过程 ${lastPath.process}; 故障 ${lastPath.fault}; 种子 ${$("seed").value}; 控制限 ` +
                lastPath.charts.map(c => `${c.name}=${c.h.toFixed(4)}`).join(" ");
   const blob = new Blob(["﻿" + [meta, head.map(h => `"${h}"`).join(","), ...rows].join("\n")], { type: "text/csv" });
