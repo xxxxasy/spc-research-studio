@@ -6,6 +6,10 @@ SPC 研习台的本地后端：SPC 实验引擎（P1）与多模型智能体接�
 
 不熟悉终端：双击本目录下的 `一键自检.command`，它会准备好 Python 环境并运行全部测试。
 
+## 模拟工作台
+
+双击 `启动模拟工作台.command`，或运行 `python -m spc_lab.studio`（`--port 0` 随机端口，`--no-browser` 不自动打开浏览器）。代码在 `spc_lab/studio/`：`api.py` 计算接口（输入白名单与上限，不接受插件路径）、`server.py` 本机网页服务（只监听 127.0.0.1，拒绝其他主机名与跨站请求）、`presets.py` 场景预设、`static/index.html` 界面。单条路径演示由 `spc_lab/engine/path.py` 生成，与蒙特卡洛引擎使用同一随机流定义，测试保证两者的第一次报警一致。
+
 ## 实验引擎（P1）
 
 ```bash
@@ -17,7 +21,7 @@ python -m spc_lab.engine run 实验.json -o runs/结果.json --workbench runs/�
 
 | 能力 | 说明 |
 |---|---|
-| 过程 | 独立 / AR(1)；正态 / 标准化 t；AR(1) 预热 |
+| 过程 | 独立 / AR(1)；正态 / 标准化 t / 伽马（右偏）/ 对数正态（右偏），均标准化为均值 0、方差 1；AR(1) 预热 |
 | 故障 | `mean_shift`、`sd_scale`（标准差 ×(1+δ)）、`variance_scale`（方差 ×(1+δ)）、`drift`；τ 可延后 |
 | 控制图 | Shewhart、EWMA（稳态 / 时变限）、双侧 CUSUM（含绝对起点） |
 | 校准 | 共同随机数 + 运行最大值记录，二分求 h；再用独立种子验证 |
@@ -120,4 +124,4 @@ print(resp.provider, resp.model, resp.text)
 python3 -m unittest discover -s tests -v
 ```
 
-共 35 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。
+共 48 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。

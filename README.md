@@ -6,8 +6,19 @@
 |---|---|
 | [`spc-lab/`](spc-lab/) | Python 后端：SPC 蒙特卡洛实验引擎（对照 R spc 验证）、多模型接口（Claude / OpenAI / 本地开源模型）、研究闭环编排器与人工审核点 |
 | [`workbench/`](workbench/) | 网页工作台（原 ChatGPT Sites 版）：研究记录、规范冻结、经典控制图、Zotero / Obsidian 同步 |
+| [`datasets/`](datasets/) | SPC 研究用公开数据集目录：7 个小数据集已放入仓库，另有 11 个可一键下载（含许可与来源说明） |
 | [`docs/`](docs/) | 现状审查报告与 ScientistTwo 整合方案、实施进度 |
 | [`scripts/`](scripts/) | 维护脚本 |
+
+## SPC 模拟工作台（不用导入数据）
+
+在访达里双击 [`spc-lab/启动模拟工作台.command`](spc-lab/启动模拟工作台.command)，浏览器会打开一个本机网页：
+
+- **选场景**：8 个预设，覆盖小偏移、在控误报、强自相关、厚尾、偏态（伽马、对数正态）、方差增大、标准差放大、渐进漂移。
+- **单条路径演示**：生成一条带故障的模拟数据，画出各控制图的统计量、控制限和报警点，可下载 CSV。
+- **蒙特卡洛 ARL 比较**：所有控制图先校准到同一个目标 ARL₀ 并独立验证，再比较各偏移量下的 ARL（τ>1 时为条件检测延迟 CED），附蒙特卡洛标准误。
+
+计算全部调用 `spc-lab` 引擎（与 R spc 包对照验证过），网页只负责界面；服务只在本机 127.0.0.1 运行。熟悉终端也可以在 `spc-lab` 目录运行 `python -m spc_lab.studio`。
 
 ## 快速开始
 
@@ -45,4 +56,5 @@ python -m spc_lab.orchestrator init topics/ar1_residual_ewma.json --run-id demo 
 ## 已知问题
 
 - **网页工作台的"方差膨胀"实际放大的是标准差**：`workbench/src/simulation.js` 中该故障写作 `x *= 1 + δ`，方差因此放大 (1+δ)²，而 `workbench/README.md` 写的是"方差故障乘以 1+delta"。`spc-lab` 引擎已用 `sd_scale` 与 `variance_scale` 两个名称区分。对比两边结果、或在论文中引用工作台数值时，请按"标准差倍数 1+δ"理解。
+- **两套模拟器**：`workbench/` 里有一个早期的 JavaScript 模拟器，与 `spc-lab` 引擎口径不完全一致（例如上面的方差故障）。新功能只接入 `spc-lab` 引擎；旧模拟器暂时保留，计划在控制图库迁移完成后退役。
 - `workbench/` 下的文件会被 `scripts/update_workbench.sh` 用新的 ChatGPT 导出包整体覆盖，上面这个问题请在源头（ChatGPT Sites 项目）修正，直接改仓库里的文件会在下次更新时丢失。

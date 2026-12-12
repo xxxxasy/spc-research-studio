@@ -20,6 +20,9 @@ jobs:
         run: pip install "numpy>=1.26" "scipy>=1.11" "anthropic>=1,<2" "openai>=1"
       - name: 运行测试（引擎对照 R spc 基准、路由、沙箱、编排器离线空跑）
         run: python -m unittest discover -s tests -v
+      - name: 数据集目录检查（只用标准库）
+        working-directory: .
+        run: python -m unittest discover -s datasets -p 'test_*.py' -v
 
   workbench:
     runs-on: ubuntu-latest
