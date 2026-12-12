@@ -76,4 +76,15 @@ PRESETS = [
                 {"type": "library", "method": "pca", "params": {"n_components": 2, "stat": "spe"}},
                 {"type": "library", "method": "pca", "params": {"n_components": 2, "stat": "max"}}],
      "deltas": [1.0, 2.0, 3.0]},
+    {"id": "ml_vs_classic", "name": "机器学习控制图 vs MEWMA（p=3）",
+     "why": "kNN、孤立森林、SVDD、自编码器都只用在控数据训练、不假设分布。在同一 ARL₀ 下和 MEWMA 比："
+            "对正态过程的均值偏移，专门设计的 MEWMA 通常更快；机器学习图的价值在于不知道故障形态、数据非正态的场合。",
+     "process": {"model": "iid", "noise": "normal", "dim": 3, "corr": 0.5, "corr_type": "equi", "shift_dir": "first"},
+     "fault": {"type": "mean_shift", "delta": 2.0, "tau": 100},
+     "charts": [{"type": "library", "method": "mewma", "params": {"lam": 0.2}},
+                {"type": "library", "method": "knn", "params": {"smooth": 0.2}},
+                {"type": "library", "method": "isolation_forest", "params": {"n_trees": 50, "subsample": 128, "smooth": 0.2}},
+                {"type": "library", "method": "svdd", "params": {"smooth": 0.2}},
+                {"type": "library", "method": "autoencoder", "params": {"smooth": 0.2}}],
+     "deltas": [1.0, 2.0, 3.0]},
 ]

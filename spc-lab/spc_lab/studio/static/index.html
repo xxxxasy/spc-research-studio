@@ -187,10 +187,10 @@ function chartRow(c = { type: "ewma" }) {
   const basic = el("optgroup", { label: "常用（单变量）" });
   [["shewhart", "Shewhart"], ["ewma", "EWMA"], ["cusum", "CUSUM"]].forEach(([v, t]) => basic.append(el("option", { value: v, "data-family": "univariate" }, t)));
   type.append(basic);
-  [["univariate", "控制图库 · 单变量"], ["multivariate", "控制图库 · 多元"]].forEach(([fam, label]) => {
+  [["univariate", "控制图库 · 单变量"], ["multivariate", "控制图库 · 多元"], ["ml", "控制图库 · 机器学习"]].forEach(([fam, label]) => {
     const g = el("optgroup", { label });
     METHODS.filter(m => m.family === fam).forEach(m =>
-      g.append(el("option", { value: "lib:" + m.key, title: m.detects, "data-family": fam }, m.title)));
+      g.append(el("option", { value: "lib:" + m.key, title: m.detects, "data-family": fam, "data-mindim": m.min_dim || 1 }, m.title)));
     if (g.children.length) type.append(g);
   });
   type.value = c.type === "library" ? "lib:" + c.method : c.type;
@@ -221,14 +221,17 @@ function chartRow(c = { type: "ewma" }) {
     [lamL, lam, lim].forEach(e => e.classList.toggle("hidden", t !== "ewma"));
     [kL, k].forEach(e => e.classList.toggle("hidden", t !== "cusum"));
     const mv = +$("dim").value > 1;
-    resL.classList.toggle("hidden", $("model").value !== "ar1" || mv);
-    [...type.querySelectorAll("option")].forEach(o => { o.disabled = (o.dataset.family === "multivariate") !== mv; });
+    const ml = type.value.startsWith("lib:") && (METHODS.find(x => "lib:" + x.key === type.value) || {}).family === "ml";
+    resL.classList.toggle("hidden", $("model").value !== "ar1" || mv || ml);
+    [...type.querySelectorAll("option")].forEach(o => {
+      o.disabled = o.dataset.family === "ml" ? +$("dim").value < +o.dataset.mindim : (o.dataset.family === "multivariate") !== mv;
+    });
     type.classList.toggle("bad", type.selectedOptions[0] && type.selectedOptions[0].disabled);
   };
   type.onchange = () => { buildLib(); sync(); };
   row.append(type, lamL, lam, lim, kL, k, libBox, info, resL, del);
   row.read = () => {
-    const residual = $("model").value === "ar1" && +$("dim").value === 1 && res.checked;
+    const residual = !resL.classList.contains("hidden") && res.checked;
     if (type.value.startsWith("lib:")) {
       const params = {}; libParams.forEach(w => { params[w.pname] = w.input.get(); });
       return { type: "library", method: type.value.slice(4), params, residual };

@@ -106,7 +106,14 @@ def _charts(req: Dict[str, Any], process: ProcessSpec) -> List[ChartSpec]:
     if len(charts) > LIMITS["charts"]:
         raise InputError(f"一次最多比较 {LIMITS['charts']} 个控制图")
     for c in charts:
-        mv = c.type == "library" and REGISTRY[c.method].family != "univariate"
+        fam = REGISTRY[c.method].family if c.type == "library" else "univariate"
+        if fam == "ml":
+            if c.residual:
+                raise InputError("机器学习控制图暂不支持残差选项")
+            if process.dim < REGISTRY[c.method].min_dim:
+                raise InputError(f"{c.label()} 需要至少 {REGISTRY[c.method].min_dim} 个变量")
+            continue
+        mv = fam == "multivariate"
         if process.dim > 1 and not mv:
             raise InputError(f"{c.label()} 是单变量控制图；{process.dim} 维过程请选多元控制图")
         if process.dim == 1 and mv:

@@ -154,6 +154,24 @@ class ApiTests(unittest.TestCase):
         with self.assertRaises(api.InputError):
             api.parse_process({"dim": 3, "corr": -0.9})  # 等相关矩阵不正定
 
+    def test_ml_chart_requests(self):
+        # 机器学习图对单变量和多元过程都可用；自编码器需要至少 2 个变量；不支持残差
+        r = api.path_demo({"process": {"noise": "gamma"}, "fault": {"type": "mean_shift", "delta": 3, "tau": 40},
+                           "charts": [{"type": "library", "method": "knn", "params": {"n_train": 100}}],
+                           "length": 60, "target_arl0": 50, "n_cal": 300, "seed": 2})
+        self.assertEqual(r["charts"][0]["name"], "knn(n_train=100)")
+        api.path_demo({"process": {"dim": 2}, "charts": [{"type": "library", "method": "autoencoder"}],
+                       "length": 30, "target_arl0": 30, "n_cal": 300})
+        with self.assertRaises(api.InputError):
+            api.path_demo({"charts": [{"type": "library", "method": "autoencoder"}], "length": 30})
+        with self.assertRaises(api.InputError):
+            api.path_demo({"process": {"model": "ar1", "phi": 0.5},
+                           "charts": [{"type": "library", "method": "knn", "residual": True, "phi_model": 0.5}],
+                           "length": 30})
+        with self.assertRaises(api.InputError):
+            api.parse_chart({"type": "library", "method": "svdd", "params": {"nu": 2}}, None)
+        self.assertIn("ml", {m["family"] for m in api.methods()["methods"]})
+
     def test_arl_study_orders_shifts(self):
         r = api.arl_study({"process": {"noise": "normal"}, "charts": [{"type": "ewma", "lambda": 0.1}],
                            "fault": {"type": "mean_shift", "deltas": [0.5, 1.0, 2.0], "tau": 1},

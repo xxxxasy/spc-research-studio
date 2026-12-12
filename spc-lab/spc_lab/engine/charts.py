@@ -102,7 +102,9 @@ class ChartSpec:
             return float(self.h_hi)
         if self.type == "library":
             ch = self.library_chart()
-            if ch.family != "univariate" and getattr(process, "dim", 1) > 1:
+            if ch.family == "ml" and process is not None:
+                ch.train_on_process(process)
+            elif ch.family == "multivariate" and getattr(process, "dim", 1) > 1:
                 ch.set_incontrol(np.zeros(process.dim), process.covariance())
             return float(ch.h_hi)
         return {"shewhart": 3.5, "ewma": 3.5, "cusum": 6.0, "plugin": 3.5}[self.type]
@@ -113,8 +115,14 @@ class ChartState:
         """process：所监控过程的 ProcessSpec。多元控制图据此取在控协方差（参数已知情形）。"""
         self.spec = spec
         dim = getattr(process, "dim", 1)
-        multivariate = spec.type == "library" and spec.library_chart().family != "univariate"
-        if dim > 1 and not multivariate:
+        family = spec.library_chart().family if spec.type == "library" else "univariate"
+        multivariate = family == "multivariate"
+        if family == "ml":
+            if spec.residual:
+                raise ValueError("机器学习控制图暂不支持残差选项（模型直接在原始数据上训练）")
+            if process is None:
+                raise ValueError("机器学习控制图需要知道过程设置，以便抽取第一阶段训练数据")
+        elif dim > 1 and not multivariate:
             raise ValueError(f"{spec.label()} 是单变量控制图，不能用于 {dim} 维过程")
         if multivariate and process is not None and dim == 1:
             raise ValueError(f"{spec.label()} 是多元控制图，过程须至少 2 维")
@@ -131,7 +139,9 @@ class ChartState:
             self.cm = np.full(n, float(spec.headstart))
         elif spec.type == "library":
             self.lib = spec.library_chart()
-            if multivariate:
+            if family == "ml":
+                self.lib.train_on_process(process)
+            elif multivariate:
                 if process is None:
                     raise ValueError("多元控制图需要知道过程的协方差")
                 self.lib.set_incontrol(np.zeros(dim), process.covariance())

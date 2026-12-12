@@ -122,7 +122,8 @@ class Chart:
         return f"{self.key}({','.join(shown)})" if shown else self.key
 
     def describe(self) -> Dict[str, Any]:
-        return {"key": self.key, "title": self.title, "family": self.family, "detects": self.detects,
+        return {"key": self.key, "title": self.title, "family": self.family, "min_dim": getattr(self, "min_dim", 1),
+                "detects": self.detects,
                 "reference": self.reference, "note": self.note,
                 "params": [p.schema() for p in self.PARAMS]}
 

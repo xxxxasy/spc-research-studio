@@ -44,6 +44,20 @@ SPC 研习台的本地后端：SPC 实验引擎（P1）与多模型智能体接�
 
 多元图在真实数据上用 `fit(m×p 矩阵, cov="sample" 或 "mssd")` 估计均值和协方差（MSSD 为逐次差分估计，Holmes & Mergen 1993）；`pca` 的 `components()` 给出载荷，便于解释报警来自哪些变量。模拟时用多元过程：`ProcessSpec(dim=p, corr=ρ, corr_type="equi" 或 "ar1", shift_dir="first" 或 "all")`，均值偏移 δ 按马氏距离计算，所以不同相关结构和方向下的结果可以直接比较。多元 t 为椭圆对称；多元伽马、对数正态是先对分量独立生成偏态噪声再线性组合。
 
+第 3 批（机器学习，只依赖 numpy；单变量、多元过程都能用）：
+
+| 方法 | 名称 | 异常分 | 可调参数 | 出处 |
+|---|---|---|---|---|
+| `knn` | k 近邻距离图 | 到 k 个最近训练点的平均距离 | k | Sukchotrat, Kim & Tsung (2010) |
+| `kde` | 核密度估计图 | 负对数核密度 | 带宽倍数 | Parzen (1962)；Scott (1992) |
+| `isolation_forest` | 孤立森林图 | 2^(−平均路径长度/c(ψ)) | 树数，子样本量 ψ | Liu, Ting & Zhou (2008) |
+| `svdd` | SVDD（K 图，等价于一类 SVM） | 到最小包围超球球心的核距离 | ν，核宽度（0 为自动） | Tax & Duin (2004)；Sun & Tsung (2003) |
+| `autoencoder` | 自编码器重构误差图（需 p ≥ 2） | 重构误差平方和 | 瓶颈宽度，训练轮数，学习率，权重衰减 | Kramer (1991) |
+
+五种方法共用三个参数：训练样本量 `n_train`、时间平滑 `smooth`（对异常分做 EWMA，1 为不平滑，小于 1 时对持续的小偏移更敏感）、训练随机种子 `seed`。真实数据用 `fit(在控数据)` 训练；蒙特卡洛时从同一在控过程（含自相关）抽一条长 `n_train` 的序列训练，校准、验证和失控评价用的是同一个模型，所以 ARL 是"给定这份第一阶段数据"的条件 ARL。SVDD 的对偶问题用 SMO 型的成对坐标下降求解，自编码器用 Adam 全批训练，都不依赖 scikit-learn 或深度学习框架。模拟中机器学习图比传统图慢：一次标准精度的比较，孤立森林通常最慢，约一分钟。
+
+`tests/test_chart_library_ml.py` 检查：kNN、核密度与逐点暴力计算一致（含训练集的留一分数）；孤立森林的向量化遍历与逐点递归遍历一致；SVDD 解满足 KKT 条件和 ν 性质；自编码器梯度与数值差分一致，并能近乎完美地重构一条直线上的数据；平滑即异常分的 EWMA；固定种子可复现；五种方法都能校准到目标 ARL₀ 且能发现偏移。在 p=3、ρ=0.4 的正态过程上，ARL₀=200 时这些图（平滑 λ=0.2）对 δ=1 均值偏移的 ARL 约为 20–45（SVDD、自编码器约 22，孤立森林约 45），明显慢于 MEWMA（λ=0.1 时约 11），这和文献一致：机器学习图的长处在于不知道故障形态、数据非正态或变量关系非线性的场合。
+
 卡方尾概率由 `spc_lab/charts/special.py` 中的不完全伽马函数计算（只用 numpy），已与闭式解和卡方表核对。
 
 测试（`tests/test_chart_library.py`）检查每个方法与一份独立的逐点实现一致、向量化与逐条计算一致，并用固定种子的蒙特卡洛对照文献在控 ARL₀：Shewhart 370.4、四条西方电气规则 91.75、规则 1+2 225.44（Champ & Woodall 1987）、EWMA λ=0.1 L=2.814 约 500（Lucas & Saccucci 1990）、双侧 CUSUM k=0.5 h=4 约 168。`tests/test_chart_library_mv.py` 对多元图做同样的检查：T² 与卡方精确值、MEWMA λ=0.1 时 p=2 取 8.64、p=4 取 12.73 的 ARL₀≈200（Prabhu & Runger 1997）及非中心参数 1 时 ARL≈10.2（Lowry 等 1992），并验证 T²、MEWMA、MCUSUM 的 ARL 与偏移方向无关。蒙特卡洛默认是"在控参数已知"的情形；参数由第一阶段估计时的影响后续再加。
@@ -162,4 +176,4 @@ print(resp.provider, resp.model, resp.text)
 python3 -m unittest discover -s tests -v
 ```
 
-共 81 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。
+共 98 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。
