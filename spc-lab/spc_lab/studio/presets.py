@@ -3,6 +3,9 @@
 每个预设只是一组参数的起点，网页里都可以再改。"why" 用一句话说明这个场景能检验什么。
 """
 _STD = [{"type": "shewhart"}, {"type": "ewma", "lambda": 0.1}, {"type": "cusum", "k": 0.5}]
+_VAR = [{"type": "shewhart"}, {"type": "library", "method": "moving_range"},
+        {"type": "library", "method": "ewma_variance", "params": {"lam": 0.1, "side": "upper"}},
+        {"type": "library", "method": "cusum_scale", "params": {"sigma1": 1.5}}]
 
 PRESETS = [
     {"id": "iid_small_shift", "name": "独立正态 · 均值小偏移",
@@ -10,6 +13,15 @@ PRESETS = [
      "process": {"model": "iid", "noise": "normal"},
      "fault": {"type": "mean_shift", "delta": 0.5, "tau": 100}, "charts": _STD,
      "deltas": [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0]},
+    {"id": "unknown_shift", "name": "独立正态 · 偏移大小未知",
+     "why": "事先不知道偏移多大时：EWMA 擅长小偏移、Shewhart 擅长大偏移，自适应 EWMA、GLR 和判异规则试图兼顾。",
+     "process": {"model": "iid", "noise": "normal"},
+     "fault": {"type": "mean_shift", "delta": 1.0, "tau": 100},
+     "charts": [{"type": "shewhart"}, {"type": "library", "method": "shewhart_rules"},
+                {"type": "ewma", "lambda": 0.1},
+                {"type": "library", "method": "adaptive_ewma", "params": {"lam": 0.1, "k": 3.0}},
+                {"type": "library", "method": "glr_mean", "params": {"window": 50}}],
+     "deltas": [0.25, 0.5, 1.0, 2.0, 3.0, 4.0]},
     {"id": "iid_in_control", "name": "独立正态 · 在控（无故障）",
      "why": "看误报：控制限按 ARL₀=370 校准时，平均约 370 个点才误报一次。",
      "process": {"model": "iid", "noise": "normal"},
@@ -34,12 +46,12 @@ PRESETS = [
     {"id": "lognormal_var", "name": "对数正态 · 方差增大",
      "why": "检测波动变大而不是均值变化；对数正态模拟寿命、浓度类偏态数据。",
      "process": {"model": "iid", "noise": "lognormal", "lognorm_sigma": 0.5},
-     "fault": {"type": "variance_scale", "delta": 1.0, "tau": 100}, "charts": _STD,
+     "fault": {"type": "variance_scale", "delta": 1.0, "tau": 100}, "charts": _VAR,
      "deltas": [0.5, 1.0, 2.0, 3.0]},
     {"id": "sd_increase", "name": "独立正态 · 标准差放大",
      "why": "标准差放大 1+δ（方差放大 (1+δ)²），对比各图对波动变化的敏感度。",
      "process": {"model": "iid", "noise": "normal"},
-     "fault": {"type": "sd_scale", "delta": 0.5, "tau": 100}, "charts": _STD,
+     "fault": {"type": "sd_scale", "delta": 0.5, "tau": 100}, "charts": _VAR,
      "deltas": [0.25, 0.5, 1.0]},
     {"id": "drift", "name": "独立正态 · 渐进漂移",
      "why": "均值缓慢漂移（每 50 点增加 δ），模拟刀具磨损、传感器老化。",

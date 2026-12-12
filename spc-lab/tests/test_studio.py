@@ -102,6 +102,10 @@ class ApiTests(unittest.TestCase):
         bad = [lambda: api.parse_chart({"type": "plugin", "plugin_path": "/tmp/x.py"}, proc),
                lambda: api.parse_chart({"type": "ewma", "residual": True}, proc),
                lambda: api.parse_chart({"type": "ewma", "lambda": 0}, proc),
+               lambda: api.parse_chart({"type": "library", "method": "os.system"}, proc),
+               lambda: api.parse_chart({"type": "library", "method": "ewma", "params": {"lam": 5}}, proc),
+               lambda: api.parse_chart({"type": "library", "method": "ewma", "params": {"plugin_path": "x"}}, proc),
+               lambda: api.parse_chart({"type": "library", "method": "ewma", "params": [1, 2]}, proc),
                lambda: api.parse_process({"model": "ar1", "phi": 1.0}),
                lambda: api.parse_process({"noise": "t", "df": "abc"}),
                lambda: api.parse_fault({"type": "sd_scale", "delta": -1.5}),
@@ -123,6 +127,16 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(len(c["stat"]), 150)
             self.assertGreater(c["h"], 0)
             self.assertAlmostEqual(c["calibration_arl0"], 200, delta=40)
+
+    def test_library_charts_in_path_demo(self):
+        charts = [{"type": "library", "method": "shewhart_rules", "params": {"run": 8}},
+                  {"type": "library", "method": "adaptive_ewma", "params": {"lam": 0.2, "k": 2.5}}]
+        r = api.path_demo({"fault": {"type": "mean_shift", "delta": 1.5, "tau": 50}, "charts": charts,
+                           "length": 120, "target_arl0": 100, "n_cal": 1000, "seed": 2})
+        for c in r["charts"]:
+            self.assertTrue(all(isinstance(v, float) and v == v for v in c["stat"]))  # 无穷大已换成有限数
+        keys = {m["key"] for m in api.methods()["methods"]}
+        self.assertIn("glr_mean", keys)
 
     def test_arl_study_orders_shifts(self):
         r = api.arl_study({"process": {"noise": "normal"}, "charts": [{"type": "ewma", "lambda": 0.1}],
@@ -161,6 +175,9 @@ class ServerTests(unittest.TestCase):
         st, body = self.request("GET", "/")
         self.assertEqual(st, 200)
         self.assertIn("SPC 模拟工作台".encode(), body)
+        st, body = self.request("GET", "/api/methods")
+        self.assertEqual(st, 200)
+        self.assertGreaterEqual(len(json.loads(body)["methods"]), 9)
         st, body = self.request("GET", "/api/presets")
         self.assertEqual(st, 200)
         self.assertEqual(len(json.loads(body)["presets"]), len(PRESETS))

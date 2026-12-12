@@ -33,6 +33,8 @@
   .chart-item select, .chart-item input { width:auto; }
   .chart-item input[type=number] { width:72px; }
   .chart-item .x { margin-left:auto; padding:2px 8px; }
+  .chart-item .param { display:inline-flex; gap:4px; align-items:center; }
+  .chart-item .hint { color:var(--muted); font-size:12px; }
   .why { background:color-mix(in srgb, var(--accent) 10%, transparent); border-radius:6px; padding:6px 8px; margin-top:8px; font-size:13px; }
   .msg { margin-top:10px; font-size:13px; } .msg.err { color:var(--bad); }
   svg { width:100%; height:auto; display:block; }
@@ -146,31 +148,76 @@ const svgEl = (tag, attrs = {}) => { const e = document.createElementNS("http://
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); return e; };
 
 // ---------------------------------------------------------------- 控制图列表
+let METHODS = [];  // 控制图库中的方法与参数说明（/api/methods）
+
+function paramInput(p, value) {
+  // 按参数说明生成输入框：数字、整数、开关、下拉
+  const wrap = el("span", { class: "param", title: p.help || "" });
+  wrap.append(el("span", {}, p.label));
+  let inp;
+  if (p.kind === "bool") {
+    inp = el("input", { type: "checkbox", style: "width:auto" }); inp.checked = value ?? p.default;
+    inp.get = () => inp.checked;
+  } else if (p.kind === "choice") {
+    inp = el("select"); p.choices.forEach(c => inp.append(el("option", { value: c }, c)));
+    inp.value = value ?? p.default; inp.get = () => inp.value;
+  } else {
+    const attrs = { type: "number", value: value ?? p.default, step: p.kind === "int" ? "1" : "any" };
+    if (p.lo !== null) attrs.min = p.lo; if (p.hi !== null) attrs.max = p.hi;
+    inp = el("input", attrs); inp.get = () => +inp.value;
+  }
+  wrap.append(inp); wrap.input = inp; wrap.pname = p.name;
+  return wrap;
+}
+
 function chartRow(c = { type: "ewma" }) {
   const row = el("div", { class: "chart-item" });
   const type = el("select");
-  [["shewhart", "Shewhart"], ["ewma", "EWMA"], ["cusum", "CUSUM"]].forEach(([v, t]) => type.append(el("option", { value: v }, t)));
-  type.value = c.type;
+  const basic = el("optgroup", { label: "常用" });
+  [["shewhart", "Shewhart"], ["ewma", "EWMA"], ["cusum", "CUSUM"]].forEach(([v, t]) => basic.append(el("option", { value: v }, t)));
+  const libg = el("optgroup", { label: "控制图库" });
+  METHODS.forEach(m => libg.append(el("option", { value: "lib:" + m.key, title: m.detects }, m.title)));
+  type.append(basic, libg);
+  type.value = c.type === "library" ? "lib:" + c.method : c.type;
   const lamL = el("span", {}, "λ"), lam = el("input", { type: "number", step: "0.05", min: "0.01", max: "1", value: c.lambda ?? 0.1 });
   const lim = el("select"); [["steady", "稳态限"], ["time", "时变限"]].forEach(([v, t]) => lim.append(el("option", { value: v }, t)));
   lim.value = c.limits ?? "steady";
   const kL = el("span", {}, "k"), k = el("input", { type: "number", step: "0.25", min: "0", value: c.k ?? 0.5 });
+  const libBox = el("span", { class: "libparams" });
+  const info = el("span", { class: "hint" });
   const resL = el("label", { style: "margin:0;display:flex;gap:4px;align-items:center" });
   const res = el("input", { type: "checkbox", style: "width:auto" }); res.checked = !!c.residual;
   resL.append(res, document.createTextNode("残差图"));
   const del = el("button", { class: "x", title: "删除" }, "×");
   del.onclick = () => row.remove();
+  let libParams = [];
+  const buildLib = (initial) => {
+    libBox.innerHTML = ""; libParams = []; info.textContent = "";
+    const key = type.value.startsWith("lib:") ? type.value.slice(4) : null;
+    const m = METHODS.find(x => x.key === key);
+    if (!m) return;
+    libParams = m.params.map(p => paramInput(p, initial ? initial[p.name] : undefined));
+    libBox.append(...libParams);
+    info.textContent = "针对：" + m.detects;
+    type.title = m.note + "（" + m.reference + "）";
+  };
   const sync = () => {
     const t = type.value;
     [lamL, lam, lim].forEach(e => e.classList.toggle("hidden", t !== "ewma"));
     [kL, k].forEach(e => e.classList.toggle("hidden", t !== "cusum"));
     resL.classList.toggle("hidden", $("model").value !== "ar1");
   };
-  type.onchange = sync;
-  row.append(type, lamL, lam, lim, kL, k, resL, del);
-  row.read = () => ({ type: type.value, lambda: +lam.value, limits: lim.value, k: +k.value,
-                      residual: $("model").value === "ar1" && res.checked });
-  row.sync = sync; sync();
+  type.onchange = () => { buildLib(); sync(); };
+  row.append(type, lamL, lam, lim, kL, k, libBox, info, resL, del);
+  row.read = () => {
+    const residual = $("model").value === "ar1" && res.checked;
+    if (type.value.startsWith("lib:")) {
+      const params = {}; libParams.forEach(w => { params[w.pname] = w.input.get(); });
+      return { type: "library", method: type.value.slice(4), params, residual };
+    }
+    return { type: type.value, lambda: +lam.value, limits: lim.value, k: +k.value, residual };
+  };
+  row.sync = sync; buildLib(c.params); sync();
   $("charts").append(row);
 }
 const readCharts = () => [...$("charts").children].map(r => r.read());
@@ -324,7 +371,8 @@ $("runArl").onclick = async () => {
 $("addChart").onclick = () => chartRow({ type: "ewma" });
 $("preset").onchange = () => applyPreset(PRESETS[+$("preset").value]);
 
-fetch("/api/presets").then(r => r.json()).then(j => {
+Promise.all([fetch("/api/methods").then(r => r.json()), fetch("/api/presets").then(r => r.json())]).then(([mj, j]) => {
+  METHODS = mj.methods;
   PRESETS = j.presets;
   PRESETS.forEach((p, i) => $("preset").append(el("option", { value: i }, p.name)));
   applyPreset(PRESETS[0]);

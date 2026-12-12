@@ -10,6 +10,30 @@ SPC 研习台的本地后端：SPC 实验引擎（P1）与多模型智能体接�
 
 双击 `启动模拟工作台.command`，或运行 `python -m spc_lab.studio`（`--port 0` 随机端口，`--no-browser` 不自动打开浏览器）。代码在 `spc_lab/studio/`：`api.py` 计算接口（输入白名单与上限，不接受插件路径）、`server.py` 本机网页服务（只监听 127.0.0.1，拒绝其他主机名与跨站请求）、`presets.py` 场景预设、`static/index.html` 界面。单条路径演示由 `spc_lab/engine/path.py` 生成，与蒙特卡洛引擎使用同一随机流定义，测试保证两者的第一次报警一致。
 
+## 控制图库
+
+`spc_lab/charts/` 是参数可调、接口统一的控制图库。每个方法都能：
+
+- 用在真实数据上：`get_chart("ewma", lam=0.2).fit(第一阶段数据).monitor(第二阶段数据, h)`；
+- 进入蒙特卡洛：`ChartSpec(type="library", method="ewma", params={"lam": 0.2})`，和引擎内置图一样用 `calibrate_h` 校准到同一目标 ARL₀，再比较失控 ARL；
+- 在模拟工作台的"控制图库"下拉里直接选，参数输入框按方法自动生成。
+
+第 1 批（单变量）：
+
+| 方法 | 名称 | 主要针对 | 可调参数 | 出处 |
+|---|---|---|---|---|
+| `shewhart` | Shewhart 个体值图 | 大偏移 | 无 | Shewhart (1931) |
+| `shewhart_rules` | Shewhart + 西方电气判异规则 | 中等偏移、局部模式 | 规则 2/3 开关，规则 4 连续点数 | Champ & Woodall (1987) |
+| `moving_range` | 移动极差图 | 波动增大 | 无 | Montgomery |
+| `ewma` | EWMA | 小到中等偏移 | λ，稳态/时变限 | Lucas & Saccucci (1990) |
+| `cusum` | 双侧 CUSUM | 小到中等偏移 | k，起点（快速初始响应） | Page (1954) |
+| `adaptive_ewma` | 自适应 EWMA | 大小偏移兼顾 | λ，切换阈值 k | Capizzi & Masarotto (2003) |
+| `glr_mean` | GLR 广义似然比图 | 未知大小的偏移 | 窗口长度 | Reynolds & Lou (2010) |
+| `ewma_variance` | EWMS 指数加权均方图 | 波动增大或减小 | λ，方向 | MacGregor & Harris (1993) |
+| `cusum_scale` | 尺度 CUSUM | 标准差变为 σ₁ 倍 | σ₁ | Hawkins & Olwell (1998) |
+
+测试（`tests/test_chart_library.py`）检查每个方法与一份独立的逐点实现一致、向量化与逐条计算一致，并用固定种子的蒙特卡洛对照文献在控 ARL₀：Shewhart 370.4、四条西方电气规则 91.75、规则 1+2 225.44（Champ & Woodall 1987）、EWMA λ=0.1 L=2.814 约 500（Lucas & Saccucci 1990）、双侧 CUSUM k=0.5 h=4 约 168。蒙特卡洛默认是"在控参数已知"的情形；参数由第一阶段估计时的影响后续再加。
+
 ## 实验引擎（P1）
 
 ```bash
@@ -23,7 +47,7 @@ python -m spc_lab.engine run 实验.json -o runs/结果.json --workbench runs/�
 |---|---|
 | 过程 | 独立 / AR(1)；正态 / 标准化 t / 伽马（右偏）/ 对数正态（右偏），均标准化为均值 0、方差 1；AR(1) 预热 |
 | 故障 | `mean_shift`、`sd_scale`（标准差 ×(1+δ)）、`variance_scale`（方差 ×(1+δ)）、`drift`；τ 可延后 |
-| 控制图 | Shewhart、EWMA（稳态 / 时变限）、双侧 CUSUM（含绝对起点） |
+| 控制图 | Shewhart、EWMA（稳态 / 时变限）、双侧 CUSUM（含绝对起点），以及控制图库中的全部方法（`type: library`） |
 | 校准 | 共同随机数 + 运行最大值记录，二分求 h；再用独立种子验证 |
 | 质检 | 独立验证 ARL0 按"校准+验证"合成标准误判定 ok / imprecise / off_target；截断、未校准均给出警告 |
 | 指标 | 受限均值、SD、MCSE、删失率、可识别分位数；τ>1 时报告 P(T<τ) 与受限 CED |
@@ -124,4 +148,4 @@ print(resp.provider, resp.model, resp.text)
 python3 -m unittest discover -s tests -v
 ```
 
-共 48 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。
+共 64 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。

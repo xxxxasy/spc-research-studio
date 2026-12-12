@@ -5,6 +5,7 @@
             limits="steady" 时 c_t = 1（与 R spc 的 limits="fix" 一致），"time" 时 c_t = 1-(1-λ)^{2t}
 - cusum:    C⁺_t = max(0, C⁺_{t-1} + y_t - k)，C⁻_t = max(0, C⁻_{t-1} - y_t - k)，stat = max(C⁺, C⁻)；
             headstart 为绝对 σ 单位的起点（不是 h 的比例）
+- library:  控制图库 spc_lab.charts 中的方法（method 为名称，params 为参数），统计量由库定义
 - plugin:   外部方法文件（由智能体编写，经沙箱检查），类 Method(n, params) 提供 update(x, t) 与 keep(mask)
 
 输入 y_t：residual=False 时 y_t = x_t；residual=True 时为 AR(1) 标准化残差
@@ -20,7 +21,7 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
-CHART_TYPES = ("shewhart", "ewma", "cusum", "plugin")
+CHART_TYPES = ("shewhart", "ewma", "cusum", "library", "plugin")
 
 
 @dataclass(frozen=True)
@@ -33,6 +34,7 @@ class ChartSpec:
     headstart: float = 0.0
     residual: bool = False
     phi_model: Optional[float] = None
+    method: Optional[str] = None  # library: 控制图库中的方法名
     plugin_path: Optional[str] = None
     params: Optional[Dict[str, Any]] = None
     h: Optional[float] = None  # 固定控制限；校准模式下忽略
@@ -56,6 +58,8 @@ class ChartSpec:
                 raise ValueError("插件方法自行处理输入，不使用 residual 选项")
             if self.phi_model is None or not abs(self.phi_model) < 1:
                 raise ValueError("残差图需要 |phi_model| < 1")
+        if self.type == "library":
+            self.library_chart()  # 名称与参数不合法时在此报错
         if self.type == "plugin" and not self.plugin_path:
             raise ValueError("插件方法需要 plugin_path")
         if self.h is not None and not self.h > 0:
@@ -71,10 +75,18 @@ class ChartSpec:
     def to_dict(self) -> Dict[str, Any]:
         return asdict(self)
 
+    def library_chart(self):
+        from ..charts import get_chart
+        if not self.method:
+            raise ValueError("library 类型需要 method")
+        return get_chart(self.method, self.params)
+
     def label(self) -> str:
         if self.name:
             return self.name
         pre = f"Res-" if self.residual else ""
+        if self.type == "library":
+            return pre + self.library_chart().label()
         if self.type == "ewma":
             return f"{pre}EWMA(lambda={self.lam:g},{self.limits})"
         if self.type == "cusum":
@@ -88,6 +100,8 @@ class ChartSpec:
         """校准搜索的初始上界（不足时自动放大）。"""
         if self.h_hi:
             return float(self.h_hi)
+        if self.type == "library":
+            return float(self.library_chart().h_hi)
         return {"shewhart": 3.5, "ewma": 3.5, "cusum": 6.0, "plugin": 3.5}[self.type]
 
 
@@ -103,6 +117,9 @@ class ChartState:
         elif spec.type == "cusum":
             self.cp = np.full(n, float(spec.headstart))
             self.cm = np.full(n, float(spec.headstart))
+        elif spec.type == "library":
+            self.lib = spec.library_chart()
+            self.lst = self.lib.start(n)
 
     def _input(self, x: np.ndarray, t: int) -> np.ndarray:
         if not self.spec.residual:
@@ -116,6 +133,8 @@ class ChartState:
         y = self._input(x, t)
         if s.type == "shewhart":
             return np.abs(y)
+        if s.type == "library":
+            return self.lib.step(self.lst, y, t)
         if s.type == "ewma":
             self.z = s.lam * y + (1.0 - s.lam) * self.z
             v = self.var_ss
@@ -134,6 +153,8 @@ class ChartState:
         elif self.spec.type == "cusum":
             self.cp = self.cp[mask]
             self.cm = self.cm[mask]
+        elif self.spec.type == "library":
+            self.lst = self.lib.select(self.lst, mask)
 
 
 class PluginState:

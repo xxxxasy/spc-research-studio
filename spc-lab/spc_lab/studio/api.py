@@ -4,8 +4,10 @@
 """
 from __future__ import annotations
 
+import math
 from typing import Any, Dict, List
 
+from ..charts import REGISTRY, list_methods
 from ..engine.charts import ChartSpec
 from ..engine.experiment import run_experiment
 from ..engine.path import chart_on_path, simulate_path
@@ -64,11 +66,22 @@ def parse_fault(d: Dict[str, Any], delta=None) -> FaultSpec:
 
 def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
     ctype = d.get("type")
-    if ctype not in ("shewhart", "ewma", "cusum"):
-        raise InputError("控制图须为 shewhart、ewma 或 cusum")
+    if ctype not in ("shewhart", "ewma", "cusum", "library"):
+        raise InputError("控制图须为 shewhart、ewma、cusum 或控制图库中的方法")
     residual = bool(d.get("residual", False))
     if residual and process.model != "ar1":
         raise InputError("残差图只用于 AR(1) 过程")
+    if ctype == "library":
+        method, params = d.get("method"), d.get("params") or {}
+        if method not in REGISTRY:
+            raise InputError("控制图库中没有这个方法")
+        if not isinstance(params, dict) or len(params) > 10:
+            raise InputError("控制图参数格式不对")
+        try:
+            return ChartSpec(type="library", method=method, params=dict(params), residual=residual,
+                             phi_model=process.phi if residual else None)
+        except ValueError as e:
+            raise InputError(str(e))
     try:
         return ChartSpec(type=ctype, name=(str(d["name"])[:40] if d.get("name") else None),
                          lam=_num(d, "lambda", 0.1, 0.01, 1.0),
@@ -95,6 +108,17 @@ def presets() -> Dict[str, Any]:
     return {"presets": PRESETS, "limits": LIMITS}
 
 
+def methods() -> Dict[str, Any]:
+    """控制图库中的方法及其可调参数（网页据此生成参数输入框）。"""
+    return {"methods": list_methods()}
+
+
+def _stat_list(stat, h: float) -> List[float]:
+    """转成可写入 JSON 的数字；"立即报警"类规则产生的无穷大画在控制限上方。"""
+    cap = 2.0 * h
+    return [round(float(v), 5) if math.isfinite(v) else cap for v in stat]
+
+
 def path_demo(req: Dict[str, Any]) -> Dict[str, Any]:
     """生成一条序列，按目标 ARL₀ 校准每个控制图的控制限，返回统计量与报警点。"""
     process = parse_process(req.get("process", {}))
@@ -109,7 +133,7 @@ def path_demo(req: Dict[str, Any]) -> Dict[str, Any]:
     for ci, chart in enumerate(charts):
         cal = calibrate_h(process, chart, target, n_cal, int(max(20 * target, 2000)), seed, ci)
         r = chart_on_path(chart, x, cal["h"])
-        out.append({"name": chart.label(), "h": r["h"], "stat": [round(float(v), 5) for v in r["stat"]],
+        out.append({"name": chart.label(), "h": r["h"], "stat": _stat_list(r["stat"], r["h"]),
                     "alarms": r["alarms"], "first_alarm": r["first_alarm"],
                     "calibration_arl0": cal["calibration_arl0"], "n_cal": n_cal})
     return {"process": process.label(), "fault": fault.label(), "tau": fault.tau if fault.type != "none" else None,

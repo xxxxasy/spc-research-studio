@@ -70,6 +70,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, body=(STATIC / "index.html").read_bytes(), ctype="text/html; charset=utf-8")
         elif path == "/api/presets":
             self._send(200, api.presets())
+        elif path == "/api/methods":
+            self._send(200, api.methods())
         else:
             self._send(404, {"error": "没有这个页面"})
 
