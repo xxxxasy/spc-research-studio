@@ -1,0 +1,44 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  spc-lab:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spc-lab
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 安装依赖
+        run: pip install "numpy>=1.26" "scipy>=1.11" "anthropic>=1,<2" "openai>=1"
+      - name: 运行测试（引擎对照 R spc 基准、路由、沙箱、编排器离线空跑）
+        run: python -m unittest discover -s tests -v
+
+  workbench:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: workbench
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: 构建
+        run: |
+          node build.mjs
+          node offline-build.mjs
+      - name: JS 测试
+        run: node --test tests/*.test.mjs
+      - name: 同步助手测试
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
