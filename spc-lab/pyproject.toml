@@ -1,0 +1,21 @@
+[project]
+name = "spc-lab"
+version = "0.1.0"
+description = "SPC 科研工作台的本地实验引擎与多模型智能体后端"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "scipy>=1.11",
+]
+
+[project.optional-dependencies]
+claude = ["anthropic>=1,<2"]
+openai = ["openai>=1"]
+all = ["anthropic>=1,<2", "openai>=1"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["spc_lab*"]

@@ -1,0 +1,121 @@
+# SPC Lab
+
+SPC 研习台的本地后端：SPC 实验引擎（P1）与多模型智能体接口。设计见 `../docs/审查报告与整合方案.md`。
+
+运行环境：conda `research` 环境（Python 3.12，含 numpy、scipy、R + spc、anthropic、openai）。
+
+## 实验引擎（P1）
+
+```bash
+conda activate research
+python -m spc_lab.engine run examples/ar1_small_shift.json -o runs/结果.json
+# 同时生成工作台可导入的逐次记录（spc-runs/1，单次上限 5 万条）
+python -m spc_lab.engine run 实验.json -o runs/结果.json --workbench runs/导入.json --plan-id 方案编号 --plan-version 版本号
+```
+
+| 能力 | 说明 |
+|---|---|
+| 过程 | 独立 / AR(1)；正态 / 标准化 t；AR(1) 预热 |
+| 故障 | `mean_shift`、`sd_scale`（标准差 ×(1+δ)）、`variance_scale`（方差 ×(1+δ)）、`drift`；τ 可延后 |
+| 控制图 | Shewhart、EWMA（稳态 / 时变限）、双侧 CUSUM（含绝对起点） |
+| 校准 | 共同随机数 + 运行最大值记录，二分求 h；再用独立种子验证 |
+| 质检 | 独立验证 ARL0 按"校准+验证"合成标准误判定 ok / imprecise / off_target；截断、未校准均给出警告 |
+| 指标 | 受限均值、SD、MCSE、删失率、可识别分位数；τ>1 时报告 P(T<τ) 与受限 CED |
+| 可复现 | 每个用途（校准/验证/各失控场景）独立派生随机流；配置规范化后取 SHA-256 作为协议哈希 |
+
+**数值基准**：`benchmark/reference_arl.json` 由 `benchmark/make_reference.R` 调用 R spc 0.7.2 生成，只读，哈希记录在 `MANIFEST.sha256`。测试要求引擎在 42 组 EWMA/CUSUM ARL、Shewhart 精确公式和 R 临界值上全部吻合（|差| ≤ 4·MCSE，临界值差 < 0.05）。
+
+## 研究闭环编排器（P2：S0–S5）
+
+```bash
+conda activate research
+python -m spc_lab.orchestrator init topics/ar1_residual_ewma.json --run-id pilot1 --mock   # 离线空跑
+python -m spc_lab.orchestrator init topics/ar1_residual_ewma.json --run-id pilot1 --llm-config config/models.json  # 真实模型
+python -m spc_lab.orchestrator approve pilot1 H0 --by 姓名 --note "意见"
+python -m spc_lab.orchestrator step pilot1        # 执行到下一个审核点
+python -m spc_lab.orchestrator approve pilot1 H1 --by 姓名 --select I1,I3
+python -m spc_lab.orchestrator step pilot1
+python -m spc_lab.orchestrator approve pilot1 H2 --by 姓名
+python -m spc_lab.orchestrator step pilot1        # 筛选 + 全量评估，结果在 runs/pilot1/review/S5.md
+```
+
+| 阶段 | 做什么 | 谁判定 |
+|---|---|---|
+| S0 → **H0** | 课题文件生成只读契约（含预先登记的判定规则），绑定协议哈希 | 人签署 |
+| S1 | 局限提取（Claude）⇄ 核验（OpenAI），最多 N 轮 | 模型 |
+| S2 → **H1** | 想法生成（OpenAI）+ 查新（Claude，**未经检索核实**）；可 `revise` 带意见重生成 | 人选定 |
+| S3 → **H2** | 引擎数值自检（对照 R spc）+ 全部基线在全过程网格上校准与评价 | 代码 + 人确认 |
+| S4 | 实现（Claude）→ 静态检查 → 隔离子进程运行 → 筛选评审（OpenAI）→ 工程修复（≤N 次） | 代码闸门 + 模型 |
+| S5 | 全网格在控验证 + 逐路径成对比较 + "严格更优"闸门 + 全量评审 | 代码闸门（评审不能推翻） |
+
+- 每个审核点在 `runs/<id>/review/` 生成 Markdown 审核材料，里面附有审批命令。
+- 审批记录写入 `approvals.jsonl`（署名、意见、协议哈希）；契约被改动时运行拒绝继续。
+- 智能体写的方法代码：只能 import numpy/math，禁止文件/网络/反射；在独立子进程中运行，环境变量中不含任何密钥，有超时。**静态检查不是严格的安全沙箱**，用于拦住常见越界写法。
+- 判定"严格更优"：焦点 δ 上相对最佳基线（逐单元事后挑选，偏保守）的平均 ARL1 相对改进，95% 下界 > margin，且新方法在控验证全部 ok；显著变差的单元单列。
+- `llm/` 保存每次模型调用的输入输出，仅在本地，便于审计。
+
+## 用免费的本地开源模型测试
+
+`config/models.local.json` 通过 [Ollama](https://ollama.com) 调用本机开源模型：不产生费用，数据不出本机。
+
+1. 安装 Ollama，并下载**两个来自不同家族**的模型（一个负责编码/写稿，一个负责评审）。24 GB 内存的 Mac 建议各选 7B–14B 级别；代码角色优先选代码能力强的模型。
+2. 启动服务时放宽上下文长度（研究契约和结果表较长，默认上下文可能不够）：`OLLAMA_CONTEXT_LENGTH=16384 ollama serve`
+3. 指定模型并自检：
+   ```bash
+   export SPC_LOCAL_MODEL_A=<编码模型名>   # 与 ollama list 中的名称一致
+   export SPC_LOCAL_MODEL_B=<评审模型名>   # 必须与 A 不同
+   python -m spc_lab.llm config/models.local.json --ping
+   ```
+4. 运行：`python -m spc_lab.orchestrator init topics/ar1_residual_ewma.json --run-id local1 --llm-config config/models.local.json`
+
+预期：本地小模型的 JSON 格式与代码质量明显弱于 Claude/GPT，会更多触发格式重试、静态检查失败和工程修复循环。它适合检验流程和提示词，结果不代表大模型的研究水平。A、B 设为同一模型时运行会拒绝启动（写审分离检查）。
+
+## 用 Claude 套餐附带的 API 额度
+
+Max 等 claude.ai 套餐每月附带 API 额度（规则以官方说明为准：https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers）。额度只能用于 Claude，所以推荐 `config/models.claude-local.json`：Claude 负责编码、写稿、推导，本地开源模型负责评审、审稿（写审分离，评审侧免费）。
+
+1. 在 claude.ai 的 Settings → Billing 把套餐关联到一个 Console 组织（只能关联一个，之后只能找客服更改）。
+2. 登录 Console：`ant auth login`（需先安装 ant 命令行），或在 Console 创建 API key 后在自己的终端里 `export ANTHROPIC_API_KEY=...`。
+3. 本地评审模型按上一节准备，设置 `SPC_LOCAL_MODEL_B`。
+4. `python -m spc_lab.llm config/models.claude-local.json --ping` 自检后，用 `--llm-config config/models.claude-local.json` 运行。
+
+## 多模型接口
+
+所有智能体都按**角色**调用模型，不直接写死厂商：
+
+```python
+from spc_lab.llm import LLMRouter, LLMRequest, ChatMessage
+
+router = LLMRouter.from_file("config/models.json")
+resp = router.chat("reviewer", LLMRequest(
+    system="你是 JQT 审稿人……",
+    messages=[ChatMessage("user", "请审阅以下方法……")],
+))
+print(resp.provider, resp.model, resp.text)
+```
+
+| 适配器类型 | 覆盖范围 | 依赖 |
+|---|---|---|
+| `anthropic` | Claude（官方 SDK，流式，默认开启服务端拒答回退） | `anthropic>=1,<2`，Python ≥ 3.10 |
+| `openai_compatible` | OpenAI，以及兼容 Chat Completions 协议的 DeepSeek、通义千问、Ollama、vLLM 等 | `openai>=1` |
+| `claude_code_cli` | 通过 `claude -p` 执行编码类任务（可读写文件、跑代码） | 本机安装 Claude Code |
+| `mock` | 离线空跑与测试 | 无 |
+
+接入其他厂商：如果兼容 OpenAI 协议，只需在 `providers` 里加一项并填 `base_url`；否则写一个 `Provider` 子类，再调用 `register_provider_type()` 登记。
+
+### 配置要点（`config/models.example.json`）
+
+- **密钥只从环境变量读取**，配置文件里不写密钥。
+- `model` 写成 `env:变量名` 表示从环境变量读取模型 ID（OpenAI 等厂商的模型 ID 请按你的账号填写）。
+- `roles`：每个角色一串候选模型，按顺序尝试；遇到限流、网络错误、拒答或配置缺失时自动换下一个；请求本身无效（400）则直接报错。
+- `separation`：成对角色必须由不同厂商家族担任，例如"写代码的"与"评审的"、"写稿的"与"审稿的"。配置冲突时加载即报错；回退时也不会落到对方家族。
+- 默认分工：编码、写稿、理论推导用 Claude；评审、审稿、选题、元审稿用 OpenAI。
+- 每次调用写入 `runs/_llm_calls.jsonl`：角色、模型、token、耗时、是否成功、提示词哈希。**不保存提示词原文**。
+
+## 运行测试
+
+```bash
+python3 -m unittest discover -s tests -v
+```
+
+共 32 项。在 `research` 环境中全部运行（约 4 秒）；系统 Python 3.9 下只运行路由测试，其余自动跳过。

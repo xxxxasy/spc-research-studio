@@ -1,0 +1,60 @@
+$ node build.mjs
+已构建中文科研工作台
+
+$ node offline-build.mjs
+离线工作台已生成
+
+$ node --test tests/classic.test.mjs tests/research.test.mjs tests/server.test.mjs tests/simulation.test.mjs tests/ui.test.mjs
+✔ all nine presets are valid independent configurations (0.553042ms)
+✔ I–MR: historical sigma limits, MR constants, strict exceedance (0.384041ms)
+✔ Phase I estimation is frozen and excluded from monitoring (0.107584ms)
+✔ Xbar R and S limits use n and unbiased constants (0.187334ms)
+✔ P/NP and U use pooled rates and variable denominators; limits clipped (0.236042ms)
+✔ EWMA finite-time versus steady-state limits and initialization (0.084292ms)
+✔ CUSUM both recursions, headstart, one-sided behavior (0.0935ms)
+✔ rule windows, ties, rule applicability and no-rule option (0.386584ms)
+✔ invalid data, absent monitoring, zero variance and unsafe numeric input rejected (0.700292ms)
+✔ rules 4–8 use complete windows, directional zones and mixture requirement (0.788958ms)
+✔ fixed simulation preserves thresholds and does not label target as calibrated (13.0815ms)
+✔ EWMA transient limits and CUSUM headstart affect simulation (8.604417ms)
+✔ 模板明确证据边界并保留主题 (0.41325ms)
+✔ 规范检查不会将缺失规格当完成 (0.488834ms)
+✔ 删失记录保留，延迟故障按存活条件计算 (0.165916ms)
+✔ 不同Phase I不混池，无效删失和混合时域拒绝 (0.127417ms)
+✔ 所有数据读取要求身份 (11.779625ms)
+✔ 创建、持久读取、版本冲突与同源写入 (1.46375ms)
+✔ 首页与模拟模块可用 (0.749292ms)
+✔ 打包后的页面脚本保持语法正确 (5.104458ms)
+✔ 随机流与运行长度可复现 (6.898167ms)
+✔ 已知正态 Shewhart 三西格玛 ARL 合理 (87.631417ms)
+✔ 截断未报警正确计入漏报率 (0.857083ms)
+✔ 校准与独立评价，以及偏移灵敏度 (75.510333ms)
+✔ 拒绝不支持的模型与维数 (0.162125ms)
+✔ 十二个页面正常生成，无未定义值 (1.282833ms)
+✔ CSV 支持引号、逗号与换行 (0.246209ms)
+✔ 新档案无演示记录，页面按空状态呈现 (0.220375ms)
+✔ 只清除旧演示记录，保留真实运行与用户笔记 (0.504417ms)
+ℹ tests 29
+ℹ suites 0
+ℹ pass 29
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 210.985417
+
+$ python3 -m unittest discover -s tests -p test_*.py -v
+test_automatic_sync_requires_scope_and_vault (test_sync.SyncTests) ... ok
+test_conflict_preserves_both_sides (test_sync.SyncTests) ... ok
+test_deleted_note_not_recreated (test_sync.SyncTests) ... ok
+test_first_export_and_idempotence (test_sync.SyncTests) ... ok
+test_obsidian_readback_and_free_notes (test_sync.SyncTests) ... ok
+test_path_traversal_and_symlink_rejected (test_sync.SyncTests) ... ok
+test_reading_state_validation (test_sync.SyncTests) ... ok
+test_workspace_revision_conflict (test_sync.SyncTests) ... ok
+test_zotero_metadata_preserves_reading (test_sync.SyncTests) ... ok
+
+----------------------------------------------------------------------
+Ran 9 tests in 0.013s
+
+OK

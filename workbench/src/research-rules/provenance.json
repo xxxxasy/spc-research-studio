@@ -1,0 +1,30 @@
+{
+  "name": "2026 SPC 研究规则",
+  "version": "1.1 / 2026-11-22",
+  "sources": [
+    {
+      "file": "SKILL.md",
+      "sha256": "4ac717740375aee083a980bbb0905111a236685bdebd15685a24d5e67ccb6553"
+    },
+    {
+      "file": "references/experiment-protocol.md",
+      "sha256": "a38e5d78d18e0c48e4f93c2734c1b04e870aa4b175fccbf3462108c13057adc1"
+    },
+    {
+      "file": "references/workflows-and-memory.md",
+      "sha256": "01bc2bd8b82476d2721c7f747d57620e403c7f006cc3146271c5b5fbe8694152"
+    },
+    {
+      "file": "references/causal-and-transfer.md",
+      "sha256": "19c8f9fd9cb70177791545222a950a0584dabb936515c8c2201a674a5c894bb8"
+    },
+    {
+      "file": "references/user-profile.md",
+      "sha256": "96c2581ecefa13dc449f9c14a49d9b46e872b3c7fb5cbd30778bd29f12b031a9"
+    },
+    {
+      "file": "assets/research-spec.template.json",
+      "sha256": "a7cd0b6924f64d66a8e49ee2243a7b077997e49785feb032060a87f1a9b38c6e"
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+{
+  "schema": "spc-lab-experiment/1",
+  "_说明": "AR(1) 过程下三种传统图在小偏移区间的比较。所有方法独立校准到同一 ARL0，再用独立种子验证。",
+  "seed": 20261203,
+  "process": {"model": "ar1", "phi": 0.5, "noise": "normal", "burn_in": 150},
+  "charts": [
+    {"type": "shewhart"},
+    {"type": "ewma", "lambda": 0.1, "limits": "steady"},
+    {"type": "ewma", "lambda": 0.2, "limits": "time"},
+    {"type": "cusum", "k": 0.5}
+  ],
+  "calibration": {
+    "mode": "calibrated",
+    "target_arl0": 370,
+    "n_cal": 20000,
+    "n_val": 20000,
+    "tolerance": 0.02,
+    "precision": 0.01
+  },
+  "faults": [
+    {"type": "mean_shift", "deltas": [0.2, 0.25, 0.3, 0.35, 0.4, 0.8, 1.0, 2.0], "tau": 1},
+    {"type": "mean_shift", "deltas": [0.25, 0.5], "tau": 100},
+    {"type": "variance_scale", "deltas": [0.5, 1.0], "tau": 1}
+  ],
+  "n_oc": 10000
+}

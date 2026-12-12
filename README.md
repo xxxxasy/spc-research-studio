@@ -1,0 +1,39 @@
+# SPC Research Studio
+
+统计过程控制（SPC）方法研究的科研工作台：把 ScientistTwo 式的"找局限 → 想法 → 筛选 → 全量评估 → 消融 → 写稿 → 审稿"闭环适配到 SPC，并在关键节点加入人工审核。
+
+| 目录 | 内容 |
+|---|---|
+| [`spc-lab/`](spc-lab/) | Python 后端：SPC 蒙特卡洛实验引擎（对照 R spc 验证）、多模型接口（Claude / OpenAI / 本地开源模型）、研究闭环编排器与人工审核点 |
+| [`workbench/`](workbench/) | 网页工作台（原 ChatGPT Sites 版）：研究记录、规范冻结、经典控制图、Zotero / Obsidian 同步 |
+| [`docs/`](docs/) | 现状审查报告与 ScientistTwo 整合方案、实施进度 |
+| [`scripts/`](scripts/) | 维护脚本 |
+
+## 快速开始
+
+```bash
+cd spc-lab
+pip install "numpy>=1.26" "scipy>=1.11" "anthropic>=1,<2" "openai>=1"   # Python ≥ 3.10
+python -m unittest discover -s tests                                     # 全部测试，约 5 秒
+python -m spc_lab.engine run examples/ar1_small_shift.json -o runs/demo.json
+python -m spc_lab.orchestrator init topics/ar1_residual_ewma.json --run-id demo --mock   # 离线空跑研究闭环
+```
+
+模型配置、本地开源模型、Claude 套餐 API 额度的用法见 [`spc-lab/README.md`](spc-lab/README.md)；工作台的构建与同步见 [`workbench/README.md`](workbench/README.md)。
+
+## 进度
+
+- P1 实验引擎：完成
+- P2 研究闭环 S0–S5 与审核点 H0–H2（命令行版）：完成，离线模拟模型下全流程跑通
+- 待做：真实模型试点、审核队列接入网页工作台、P3（想法进化、消融、理论互校、写稿、模拟审稿）
+
+## 持续更新
+
+- **日常开发**：在本地修改后 `git add`、`git commit`、`git push`。每次推送 GitHub Actions 会自动运行 `spc-lab` 与 `workbench` 的测试（见 `.github/workflows/tests.yml`）。较大的改动建议新建分支并开 Pull Request，测试通过后再合并。
+- **更新网页工作台**：在 ChatGPT 重新导出源码包后运行 `scripts/update_workbench.sh 源码包.zip`，再用 `git diff workbench/` 审阅改动并提交。
+- **不入库的内容**：`spc-lab/runs/`（实验结果与模型调用记录）、`spc-lab/config/models.json`（个人模型配置）、密钥与 `.env*`、工作台的 Sites 项目配置和个人研究偏好文件。密钥只放环境变量。
+
+## 说明
+
+- 工作台研究规则 `workbench/prompts/research-rules-source/` 中的 `user-profile.md`（个人研究偏好）未公开；`provenance.json` 中保留了它的哈希。
+- 本仓库尚未选择开源许可证；在添加 LICENSE 之前，他人默认没有复用代码的授权。

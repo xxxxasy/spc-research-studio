@@ -1,0 +1,38 @@
+[
+  {
+    "file": "SKILL.md",
+    "available": true,
+    "sha256": "4ac717740375aee083a980bbb0905111a236685bdebd15685a24d5e67ccb6553",
+    "matches_site_provenance": true
+  },
+  {
+    "file": "references/experiment-protocol.md",
+    "available": true,
+    "sha256": "a38e5d78d18e0c48e4f93c2734c1b04e870aa4b175fccbf3462108c13057adc1",
+    "matches_site_provenance": true
+  },
+  {
+    "file": "references/workflows-and-memory.md",
+    "available": true,
+    "sha256": "01bc2bd8b82476d2721c7f747d57620e403c7f006cc3146271c5b5fbe8694152",
+    "matches_site_provenance": true
+  },
+  {
+    "file": "references/causal-and-transfer.md",
+    "available": true,
+    "sha256": "19c8f9fd9cb70177791545222a950a0584dabb936515c8c2201a674a5c894bb8",
+    "matches_site_provenance": true
+  },
+  {
+    "file": "references/user-profile.md",
+    "available": true,
+    "sha256": "96c2581ecefa13dc449f9c14a49d9b46e872b3c7fb5cbd30778bd29f12b031a9",
+    "matches_site_provenance": true
+  },
+  {
+    "file": "assets/research-spec.template.json",
+    "available": true,
+    "sha256": "a7cd0b6924f64d66a8e49ee2243a7b077997e49785feb032060a87f1a9b38c6e",
+    "matches_site_provenance": true
+  }
+]
