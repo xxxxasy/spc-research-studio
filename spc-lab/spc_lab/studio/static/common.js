@@ -117,7 +117,7 @@ function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = 
 }
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统" };
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警" };
 const pageShownOnce = {};
 function showTab(name) {
   document.querySelectorAll("#mainNav button[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));

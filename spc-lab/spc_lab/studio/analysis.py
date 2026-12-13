@@ -509,3 +509,53 @@ def glm(req: Dict[str, Any]) -> Dict[str, Any]:
     out["dataset_name"] = ds.name
     out["interpretation"] = interpret.glm(out)
     return out
+
+
+def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
+    """可解释报警。req: dataset、columns（1–30 个数值列）、ref_rows（前几行是受控参考数据）、
+    alarm（报警所在行，从 1 数；不填就自动找）、after（从第几行起找，从 1 数）、method（auto/shewhart/ewma/cusum/t2）、
+    alpha、window、label（历史故障标签列，可选）、row_label（行标签列，如时间，可选）。"""
+    from ..stats import alarm as al
+    ds = _dataset(req)
+    cols = _cols_list(ds, req, "columns", 1, al.MAX_VARS, "变量列")
+    for c in cols:
+        if not ds.is_numeric(c):
+            raise InputError(f"列「{c}」不是数值列")
+    X = np.column_stack([ds.numeric(c) for c in cols])
+    n = X.shape[0]
+    labels = row_labels = None
+    if req.get("label"):
+        if req["label"] not in ds.columns:
+            raise InputError("没有所选的故障标签列")
+        if req["label"] in cols:
+            raise InputError("故障标签列不能同时作为变量列")
+        labels = ds.text(req["label"])
+    if req.get("row_label"):
+        if req["row_label"] not in ds.columns:
+            raise InputError("没有所选的行标签列")
+        row_labels = ds.text(req["row_label"])
+    method = req.get("method") or "auto"
+    if method not in ("auto", "shewhart", "ewma", "cusum", "t2"):
+        raise InputError("报警方法须为 auto、shewhart、ewma、cusum 或 t2")
+    ref_rows = _num(req, "ref_rows", None, 3, al.MAX_ROWS, int)
+    alarm = req.get("alarm")
+    alarm = None if alarm in (None, "") else _num(req, "alarm", None, 1, al.MAX_ROWS, int) - 1
+    after = req.get("after")
+    after = None if after in (None, "") else _num(req, "after", None, 1, al.MAX_ROWS, int) - 1
+    try:
+        out = al.explain(X, cols, ref_rows, alarm=alarm, method=method, alpha=_num(req, "alpha", 0.0027, 1e-6, 0.2),
+                         window=_num(req, "window", 200, 5, al.MAX_WINDOW, int), labels=labels,
+                         row_labels=row_labels, after=after)
+    except stats.StatsError as e:
+        raise InputError(str(e))
+    if out.get("similar"):
+        lab = (lambda i: str(row_labels[i]) if row_labels is not None else str(i + 1))
+        for e in out["similar"]:
+            e["row_labels"] = [lab(e["rows"][0]), lab(e["rows"][1])]
+    out["n_rows"] = n
+    out["label_column"] = req.get("label") or None
+    out["input"] = {k: req.get(k) for k in ("dataset", "columns", "ref_rows", "alarm", "after", "method", "alpha", "window",
+                                             "label", "row_label") if req.get(k) not in (None, "")}
+    out["dataset_name"] = ds.name
+    out["interpretation"] = interpret.alarm(out)
+    return out

@@ -103,6 +103,37 @@ def _yield_doe() -> None:
               {"sample": True, "seed": 20261217, "note": "温度 150/170/190 ℃，催化剂甲、乙，各 4 次重复；170 ℃ 配催化剂乙收率最高（有交互作用）"})
 
 
+def _fault_history() -> None:
+    """四变量过程，带历史故障记录：三类故障各出现两次并有标签，最后一次故障没有标签，供“可解释报警”页试用。"""
+    rng = np.random.default_rng(20261218)
+    n = 1500
+    C = np.array([[1.0, 0.6, 0.3, 0.2], [0.6, 1.0, 0.4, 0.3], [0.3, 0.4, 1.0, 0.6], [0.2, 0.3, 0.6, 1.0]])
+    z = rng.multivariate_normal(np.zeros(4), C, n)
+    rec = [""] * n
+    events = [(401, "冷却水不足", "cool"), (551, "进料泵磨损", "pump"), (701, "纯度传感器漂移", "sensor"),
+              (851, "冷却水不足", "cool"), (1001, "进料泵磨损", "pump"), (1151, "纯度传感器漂移", "sensor"),
+              (1351, "", "cool")]
+    for start, label, kind in events:
+        i0, L = start - 1, 50
+        if kind == "cool":                       # 温度、压力一起升高
+            z[i0:i0 + L, 0] += 1.6; z[i0:i0 + L, 1] += 0.9
+        elif kind == "pump":                     # 流量逐渐下降
+            z[i0:i0 + L, 2] -= np.linspace(0.05, 2.5, L)
+        else:                                    # 纯度读数单独下移，和流量的关系被破坏
+            z[i0:i0 + L, 3] -= 1.4
+        for i in range(i0, i0 + L):
+            rec[i] = label
+    cols = OrderedDict([("t", np.arange(1, n + 1, dtype=float)),
+                        ("temperature", np.round(150 + 1.2 * z[:, 0], 3)),
+                        ("pressure", np.round(5.0 + 0.08 * z[:, 1], 4)),
+                        ("flow", np.round(42 + 1.5 * z[:, 2], 3)),
+                        ("purity", np.round(98.5 + 0.2 * z[:, 3], 3)),
+                        ("fault_log", rec)])
+    STORE.add("示例（模拟）：带历史故障记录的过程", cols, "simulated",
+              {"sample": True, "seed": 20261218,
+               "note": "前 300 行正常；第 401、551、701、851、1001、1151 行起各有一次 50 行的故障并记了名字（冷却水不足、进料泵磨损、纯度传感器漂移各两次）；第 1351 行起又出了一次故障但没有记录，可用“可解释报警”页判断它像哪一类"})
+
+
 def _shift_path() -> None:
     from .api import data_simulate
     data_simulate({"process": {"model": "iid", "dim": 1}, "fault": {"type": "mean_shift", "delta": 1.0, "tau": 101},
@@ -126,7 +157,7 @@ def load_samples() -> List[str]:
             added.append(name)
         except Exception:   # 示例数据失败不影响控制台启动
             continue
-    for fn in (_yield_doe, _gauge, _monthly, _labeled_mv, _shift_path, _shaft):
+    for fn in (_fault_history, _yield_doe, _gauge, _monthly, _labeled_mv, _shift_path, _shaft):
         ids = {d["id"] for d in STORE.list()}
         try:
             fn()

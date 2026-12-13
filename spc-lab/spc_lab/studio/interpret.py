@@ -1192,3 +1192,113 @@ def glm(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("cautions", f"{r['n_dropped']} 行有缺失，未参与计算", f"{r['n_dropped']} rows with missing values were skipped")
     b.add("next", "确认显著因子后，可以用实验设计（DOE）进一步寻找最优的水平组合", "Once the key factors are known, a designed experiment (DOE) can locate the best settings")
     return b.out()
+
+
+def alarm(r: Dict[str, Any]) -> Dict[str, Any]:
+    """可解释报警：从什么时候开始、是什么样的变化、哪个变量、像哪类旧故障。"""
+    b = _B()
+    names = r.get("names") or []
+    p = r.get("p") or len(names)
+    bi = r.get("best_info") or {}
+    best = r.get("best")
+    models = r.get("models") or []
+    bm = next((m for m in models if m.get("model") == best), {})
+    w = bm.get("weight") or 0
+    al_lab = r.get("alarm_label")
+    meth = {"shewhart": ("Shewhart 单值图", "Shewhart chart"), "ewma": ("EWMA 图", "EWMA chart"),
+            "cusum": ("CUSUM 图", "CUSUM chart"), "t2": ("Hotelling T² 图", "Hotelling T² chart")}.get(r.get("method"), ("控制图", "control chart"))
+    found_zh = "自动找到的" if r.get("alarm_auto") else "指定的"
+    found_en = "detected" if r.get("alarm_auto") else "selected"
+    if best == "none":
+        b.headline(f"第 {al_lab} 行的报警看不出持续的变化，更像偶然误报",
+                   f"The alarm at row {al_lab} shows no sustained change; it looks like a false alarm", "info")
+    elif best == "outlier":
+        b.headline(f"第 {al_lab} 行更像单个异常点，而不是过程发生了持续变化（证据份额 {_f(w * 100, 0)}%）",
+                   f"The alarm at row {al_lab} looks like a single outlier rather than a sustained change ({_f(w * 100, 0)}% of the evidence)", "warn")
+    else:
+        ci = bm.get("ci_labels") or [bi.get("change_label"), bi.get("change_label")]
+        ci_zh = f"（大致在第 {ci[0]}–{ci[1]} 行之间）" if ci[0] != ci[1] else ""
+        ci_en = f" (roughly rows {ci[0]}–{ci[1]})" if ci[0] != ci[1] else ""
+        b.headline(f"变化很可能从第 {bi.get('change_label')} 行开始{ci_zh}，类型是{bm.get('name')}，"
+                   f"比报警早 {bi.get('delay')} 个点（证据份额 {_f(w * 100, 0)}%）",
+                   f"The change most likely began at row {bi.get('change_label')}{ci_en}: {str(bm.get('name_en', '')).lower()}, "
+                   f"{bi.get('delay')} points before the alarm ({_f(w * 100, 0)}% of the evidence)", "bad" if w >= 0.6 else "warn")
+    b.add("findings", f"{meth[0]}在{found_zh}第 {al_lab} 行报警；参考数据为前 {r.get('ref_rows')} 行，之后共报警 {r.get('n_alarms')} 次",
+          f"The {meth[1]} alarm {found_en} at row {al_lab}; reference data are the first {r.get('ref_rows')} rows, with {r.get('n_alarms')} alarms after them")
+    # 偏移大小
+    if best in ("step", "step_variance", "outlier") and bi.get("shift_sd"):
+        parts = sorted(zip(names, bi["shift_sd"]), key=lambda t: -abs(t[1] or 0))[:3]
+        txt_zh = "、".join(f"{nm} {'+' if v >= 0 else ''}{_f(v, 2)}σ" for nm, v in parts)
+        txt_en = ", ".join(f"{nm} {'+' if v >= 0 else ''}{_f(v, 2)}σ" for nm, v in parts)
+        b.add("findings", f"变化后的平均偏移（以参考标准差 σ 计）：{txt_zh}", f"Average shift after the change (in reference SDs): {txt_en}")
+    if best == "drift" and bi.get("total_drift_sd"):
+        parts = sorted(zip(names, bi["total_drift_sd"]), key=lambda t: -abs(t[1] or 0))[:3]
+        txt_zh = "、".join(f"{nm} {'+' if v >= 0 else ''}{_f(v, 2)}σ" for nm, v in parts)
+        txt_en = ", ".join(f"{nm} {'+' if v >= 0 else ''}{_f(v, 2)}σ" for nm, v in parts)
+        b.add("findings", f"从变点到报警，均值线性漂移了：{txt_zh}（缓慢变化，常见于磨损、结垢、传感器老化）",
+              f"From the change point to the alarm the mean drifted by: {txt_en} (a slow change, typical of wear, fouling or sensor ageing)")
+    if best in ("variance", "step_variance") and bi.get("sd_ratio"):
+        b.add("findings", f"波动约是平时的 {_f(bi['sd_ratio'], 2)} 倍", f"Variability is about {_f(bi['sd_ratio'], 2)} times the usual level")
+    # 哪个变量
+    lead = r.get("lead") or []
+    rb = r.get("relation_broken") or []
+    if p > 1:
+        if lead:
+            b.add("findings", f"MYT 分解显示主要是「{'、'.join(lead)}」出了问题，建议先查{'它' if len(lead) == 1 else '它们'}", 
+                  f"The MYT decomposition points mainly to {', '.join(lead)}; check these first")
+        else:
+            b.add("findings", "MYT 分解里没有哪个变量单独显著，变化可能分散在多个变量上",
+                  "No single variable is significant in the MYT decomposition; the change may be spread over several variables")
+        if rb:
+            b.add("findings", f"「{'、'.join(rb)}」单看没有明显偏离，但和其他变量的正常关系被打破了（条件项大、无条件项小）",
+                  f"{', '.join(rb)} looks normal on its own, but its usual relationship with the other variables is broken (large conditional, small unconditional term)")
+    # 像哪类旧故障
+    sim = r.get("similar")
+    if sim is not None:
+        if sim:
+            top = sim[0]
+            s = top.get("similarity") or 0
+            rl = top.get("row_labels") or [top["rows"][0] + 1, top["rows"][1] + 1]
+            if s >= 0.8:
+                b.add("findings", f"偏移方向和历史故障「{top['label']}」（第 {rl[0]}–{rl[1]} 行）很像，相似度 {s:.2f}",
+                      f"The shift pattern closely matches the past fault “{top['label']}” (rows {rl[0]}–{rl[1]}), similarity {s:.2f}")
+            elif s >= 0.5:
+                b.add("findings", f"最接近的历史故障是「{top['label']}」，相似度 {s:.2f}，只算部分相似",
+                      f"The closest past fault is “{top['label']}”, similarity {s:.2f}, only a partial match")
+            else:
+                b.add("findings", f"和 {r.get('n_cases')} 段历史故障记录都不太像（最高相似度 {s:.2f}），可能是新的故障类型",
+                      f"None of the {r.get('n_cases')} past fault records is a close match (best similarity {s:.2f}); this may be a new kind of fault")
+        else:
+            b.add("findings", "标签列里没有可比对的历史故障段（需要连续至少 3 行相同的非正常标签）",
+                  "The label column has no past fault segments to compare with (at least 3 consecutive rows with the same non-normal label are needed)")
+        if r.get("label_at_alarm"):
+            b.add("findings", f"标签列在报警行记录的是「{r['label_at_alarm']}」", f"The label column records “{r['label_at_alarm']}” at the alarm row")
+    # 检查与注意
+    n_after = (r.get("shift") or {}).get("n_after") or 0
+    ws = {m.get("model"): m.get("weight") or 0 for m in models}
+    b.check(r.get("ref_rows", 0) >= max(50, 5 * p), f"参考数据 {r.get('ref_rows')} 行（建议至少 {max(50, 5 * p)} 行，参数才估得稳）",
+            f"{r.get('ref_rows')} reference rows (at least {max(50, 5 * p)} recommended for stable estimates)")
+    b.check(n_after >= 5, f"变点之后有 {n_after} 个点用于估计偏移", f"{n_after} points after the change point are used to estimate the shift")
+    if best in ("step", "drift") and abs(ws.get("step", 0) - ws.get("drift", 0)) < 0.3:
+        b.add("cautions", f"阶跃和漂移的证据接近（{_f(ws.get('step', 0) * 100, 0)}% 对 {_f(ws.get('drift', 0) * 100, 0)}%），变点之后的点少时两者很难区分",
+              f"Step and drift have similar support ({_f(ws.get('step', 0) * 100, 0)}% vs {_f(ws.get('drift', 0) * 100, 0)}%); they are hard to tell apart with few points after the change")
+    if n_after < 5 and best not in ("none", "outlier"):
+        b.add("cautions", "变点之后的点很少，偏移大小和方向的估计不确定性较大", "Few points follow the change point, so the size and direction of the shift are uncertain")
+    if r.get("window_cut_by_alarm"):
+        b.add("cautions", f"分析窗口从第 {r.get('window_start', 0) + 1} 行开始，以免把上一段报警混进来",
+              f"The analysis window starts at row {r.get('window_start', 0) + 1} so that the previous alarm episode is left out")
+    b.add("cautions", "计算把参考数据的均值和协方差当作真值；参考数据本身若不受控，结论会偏",
+          "The reference mean and covariance are treated as known; if the reference data were not in control the conclusions will be biased")
+    if sim:
+        b.add("cautions", "和历史故障的相似度只是一个提示，不能代替现场排查", "Similarity to past faults is a hint, not a diagnosis; confirm on site")
+    # 下一步
+    if best not in ("none",):
+        b.add("next", f"到第 {bi.get('change_label', al_lab)} 行前后查看操作记录、换料、维护和传感器校准",
+              f"Check operating logs, material changes, maintenance and sensor calibration around row {bi.get('change_label', al_lab)}")
+    if p > 1 and lead:
+        b.add("next", f"在“质量控制图”页对「{lead[0]}」单独画图，确认偏移", f"Plot {lead[0]} alone on the Control charts page to confirm the shift")
+    if best == "outlier":
+        b.add("next", "如果之后几个点仍在报警，说明是持续变化：把报警行往后填几行再解释一次",
+              "If the next few points also alarm, the change is sustained: enter a later alarm row and explain again")
+    b.add("next", "排除原因后，用“从第几行起找”跳过这次报警，继续解释下一次", "After resolving it, set “search from row” past this alarm to explain the next one")
+    return b.out()

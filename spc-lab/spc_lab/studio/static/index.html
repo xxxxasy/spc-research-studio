@@ -20,6 +20,7 @@
     <button data-tab="forecast"><span class="ico">↗</span>预测</button>
     <button data-tab="opt"><span class="ico">⚙</span>优化设计</button>
     <button data-tab="msa"><span class="ico">▦</span>多元与测量</button>
+    <button data-tab="alarm"><span class="ico">⚠</span>可解释报警</button>
     <button data-tab="diagram"><span class="ico">◇</span>绘图</button>
     <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
     <button data-tab="report"><span class="ico">▤</span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
@@ -598,6 +599,37 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-alarm">
+<div class="pagehead"><h1>可解释报警</h1><p>控制图报警以后，回答四个问题：变化从哪一行开始（带置信范围），是什么样的变化（阶跃、漂移、波动变大还是单个异常点），是哪个变量出了问题（含“变量之间关系被破坏”的情况），以及像哪一类历史故障。结果下面有智能解读。</p></div>
+<div class="grid2">
+<div>
+  <div class="panel">
+    <h2>分析设置</h2>
+    <label for="alDs">数据集</label><select id="alDs"></select>
+    <label for="alCols">变量列（按住 ⌘ 或 Ctrl 多选，1–30 列）</label><select id="alCols" multiple size="5"></select>
+    <div class="row">
+      <div><label for="alRef">参考数据行数（前多少行是受控数据）</label><input id="alRef" type="number" min="3" step="1" value="300"></div>
+      <div><label for="alMethod">用哪种控制图找报警</label><select id="alMethod"><option value="auto">自动（单变量 Shewhart，多变量 T²）</option><option value="t2">Hotelling T² 图</option><option value="shewhart">Shewhart 单值图（|z| &gt; 3）</option><option value="ewma">EWMA 图（λ = 0.2）</option><option value="cusum">CUSUM 图（k = 0.5，h = 5）</option></select></div>
+    </div>
+    <p class="small" id="alHelp"></p>
+    <div class="row">
+      <div><label for="alAfter">从第几行起找报警（可不填）</label><input id="alAfter" type="number" min="1" step="1"></div>
+      <div><label for="alAlarm">或直接指定报警所在的行</label><input id="alAlarm" type="number" min="1" step="1"></div>
+    </div>
+    <div class="row">
+      <div><label for="alWindow">往前看多少个点（分析窗口）</label><input id="alWindow" type="number" min="5" max="1000" step="1" value="200"></div>
+      <div><label for="alAlpha">T² 的显著性水平 α</label><input id="alAlpha" type="number" min="0.000001" max="0.2" step="0.0001" value="0.0027"></div>
+    </div>
+    <label for="alLabel">历史故障记录列（可不选；有它才能比对“像哪类旧故障”）</label><select id="alLabel"></select>
+    <div class="actions"><button class="primary" id="alRun">解释报警</button></div>
+    <div id="alMsg" class="msg"></div>
+  </div>
+  <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。参考数据给出受控均值和协方差；在报警之前的窗口里，用最大似然逐一拟合“无变化、单点异常、均值阶跃、线性漂移、波动变大、阶跃 + 波动变大”六种模型，按 AIC 比较并给出 Akaike 权重；变点的近似 95% 范围取剖面似然比低于 1.92 的区间（Samuel、Pignatiello 等的变点估计）。“哪个变量”用 MYT 分解（Mason、Tracy、Young 1995）。窗口不会跨过上一段报警（相隔不超过 20 个点的报警算一段）。</p>
+</div>
+<div><div class="panel"><div id="alOut"><p class="small">示例数据“带历史故障记录的过程”已选好：前 300 行受控，之后有三类故障各出现两次，最后还有一次没记录的故障。直接点“解释报警”，看第 1301 行以后的报警像哪类旧故障；结果下方的“解释下一次报警”可以一段一段往下看。</p></div></div></div>
+</div>
+</section>
+
 <section class="tab hidden" id="tab-report">
 <div class="pagehead"><h1>报告与项目</h1><p>在各页结果上方点“加入报告”，把图、表和智能解读收集到这里，再一键导出 Word 或 PDF。“保存项目”把全部数据、各页设置（含随机种子）和报告写进一个文件，以后打开就能接着做或复现。</p></div>
 <div class="grid2">
@@ -729,6 +761,7 @@
 <script src="/static/forecast.js"></script>
 <script src="/static/opt.js"></script>
 <script src="/static/msa.js"></script>
+<script src="/static/alarm.js"></script>
 <script src="/static/report.js"></script>
 <script src="/static/home.js"></script>
 <script>initTabs(); refreshDatasets().catch(() => {});</script>

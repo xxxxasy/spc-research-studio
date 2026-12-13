@@ -752,7 +752,8 @@ EXPLAIN_KINDS = {"normality": "正态性检验", "capability": "过程能力分�
                  "arl_study": "蒙特卡洛 ARL 比较", "path_demo": "单条路径演示",
                  "control_chart": "质量控制图", "compare": "多图对比与故障定位",
                  "forecast": "时间序列预测", "optimize": "控制图优化设计",
-                 "multivariate": "多元控制图（T² / PCA）", "gauge": "量具 R&R", "glm": "方差分析"}
+                 "multivariate": "多元控制图（T² / PCA）", "gauge": "量具 R&R", "glm": "方差分析",
+                 "alarm": "可解释报警"}
 MAX_EXPLAIN_CHARS = 12000
 
 EXPLAIN_PROMPT = {
