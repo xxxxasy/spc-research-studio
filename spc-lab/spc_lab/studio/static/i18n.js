@@ -779,6 +779,17 @@ I18N_RULES.push(
   [/^(.+)（指定）$/, m => `${m[1]} (selected)`],
   [/^(.+) 偏移（σ）$/, m => `${m[1]} shift (σ)`],
 );
+// 第 10 批：教程页
+Object.assign(I18N_DICT, {
+  "教程": "Tutorials",
+  "按任务排列的分步教程，都用控制台自带的示例数据，不用准备自己的数据就能跟着做。每个教程下面的按钮直接打开对应的页面。":
+    "Step-by-step tutorials by task, all using the console's sample data, so you can follow along without your own data. The button under each tutorial opens the page it uses.",
+  "分步教程": "Step-by-step tutorials",
+  "八个跟着做的教程，从画第一张控制图到导出报告，都用自带的示例数据。": "Eight follow-along tutorials, from your first control chart to an exported report, all with the built-in sample data.",
+  "我是第一次用，应该按什么顺序学？": "I'm new here. In what order should I learn the pages?",
+  "我的研究是可解释 SPC，哪几个教程最相关？": "My research is on explainable SPC. Which tutorials matter most?",
+});
+
 // 第 9 批：每页问 AI、报告正文、一键流程
 Object.assign(I18N_DICT, {
   "一键流程": "One-click flows",

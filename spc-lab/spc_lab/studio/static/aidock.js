@@ -8,6 +8,7 @@ const DOCK_GENERIC = ["解释一下这个结果", "下一步我该做什么？",
 const DOCK_PAGES = {
   home: { apis: [], chips: ["这个控制台能帮我做哪些研究？", "研究可解释 SPC，应该从哪一页开始？"], generic: false },
   data: { apis: [], chips: ["现在有哪些数据集？各适合做什么分析？"], generic: false },
+  help: { apis: [], chips: ["我是第一次用，应该按什么顺序学？", "我的研究是可解释 SPC，哪几个教程最相关？"], generic: false },
   sim: { apis: ["/api/arl", "/api/path"], chips: ["哪种控制图对小偏移更敏感？差异超过蒙特卡洛误差了吗？", "为什么要先把各图校准到相同的 ARL₀？"] },
   cc: { apis: ["/api/stats/chart"], chips: ["这些判异点可能是什么原因？", "控制限是怎么算出来的？"] },
   analysis: { apis: ["/api/stats/normality", "/api/stats/capability", "/api/stats/test"], chips: ["数据不正态时过程能力该怎么算？"] },

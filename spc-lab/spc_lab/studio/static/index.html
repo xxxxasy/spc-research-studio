@@ -28,6 +28,7 @@
   </nav>
   <div class="navlabel">更多</div>
   <nav class="nav">
+    <button data-tab="help"><span class="ico">?</span>教程</button>
     <button id="openWorkbench" title="打开原来的“SPC 研习台”科研工作台（研究计划、文献、实验记录等）"><span class="ico">⚗</span>科研工作台</button>
   </nav>
   <div id="wbMsg" class="small" style="padding:4px 10px"></div>
@@ -694,6 +695,14 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-help">
+  <div class="card">
+    <h2>教程</h2>
+    <p class="muted">按任务排列的分步教程，都用控制台自带的示例数据，不用准备自己的数据就能跟着做。每个教程下面的按钮直接打开对应的页面。</p>
+  </div>
+  <div id="helpBody" data-noi18n></div>
+</section>
+
 <section class="tab hidden" id="tab-diagram">
 <div class="pagehead"><h1>流程图与技术路线图</h1><p>左边用简单的文字写节点和箭头，右边自动排版成图，边写边看。可以画方法流程图、论文技术路线图、工程背景示意图；图能导出 SVG、高分辨率 PNG、PDF，也能加入报告。</p></div>
 <div class="grid2">
@@ -794,8 +803,9 @@
 <script src="/static/alarm.js"></script>
 <script src="/static/report.js"></script>
 <script src="/static/flow.js"></script>
+<script src="/static/help.js"></script>
 <script src="/static/aidock.js"></script>
 <script src="/static/home.js"></script>
-<script>dockInit(); flowInit(); initTabs(); refreshDatasets().catch(() => {});</script>
+<script>dockInit(); flowInit(); helpInit(); initTabs(); refreshDatasets().catch(() => {});</script>
 </body>
 </html>

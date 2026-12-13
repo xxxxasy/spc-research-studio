@@ -9,6 +9,17 @@ for c in "$(command -v conda 2>/dev/null)" \
   if [ -n "$c" ] && [ -x "$c" ]; then CONDA="$c"; break; fi
 done
 
+# SPC_DEPS=console 时只装控制台需要的 numpy（更快）；默认装全部依赖（自检和研究闭环需要）
+if [ "${SPC_DEPS:-full}" = "console" ]; then
+  DEPS_IMPORT='import numpy'
+  DEPS_PIP=("numpy>=1.26")
+  DEPS_NAME="numpy"
+else
+  DEPS_IMPORT='import numpy, scipy, anthropic, openai'
+  DEPS_PIP=("numpy>=1.26" "scipy>=1.11" "anthropic>=1,<2" "openai>=1")
+  DEPS_NAME="numpy、scipy、anthropic、openai"
+fi
+
 PY=()
 if [ -n "$CONDA" ] && "$CONDA" env list 2>/dev/null | awk '{print $1}' | grep -qx research; then
   say "使用 conda 的 research 环境"
@@ -33,10 +44,10 @@ else
     "$BASE" -m venv .venv || { echo "创建环境失败"; pause; exit 1; }
   fi
   PY=(.venv/bin/python)
-  if ! "${PY[@]}" -c 'import numpy, scipy, anthropic, openai' 2>/dev/null; then
-    say "安装依赖（numpy、scipy、anthropic、openai），首次需要几分钟"
+  if ! "${PY[@]}" -c "$DEPS_IMPORT" 2>/dev/null; then
+    say "安装依赖（$DEPS_NAME），首次需要几分钟"
     "${PY[@]}" -m pip install --upgrade pip >/dev/null
-    "${PY[@]}" -m pip install "numpy>=1.26" "scipy>=1.11" "anthropic>=1,<2" "openai>=1" \
+    "${PY[@]}" -m pip install "${DEPS_PIP[@]}" \
       || { echo "依赖安装失败，请检查网络后重试"; pause; exit 1; }
   fi
 fi

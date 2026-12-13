@@ -203,3 +203,12 @@ details.help code { background: #f1f4f2; padding: 0 3px; border-radius: 3px; }
 .flowsum li.bad { color:var(--bad); } .flowsum li.bad::marker { color:var(--bad); }
 .flowstep { border-top:1px solid var(--line); padding-top:12px; margin-top:16px; }
 .flowstep > h3 { margin:0 0 8px; color:var(--dark); }
+
+/* 教程页 */
+.helptoc { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 12px; }
+.helpcard { scroll-margin-top:16px; }
+.helphead { display:flex; align-items:center; gap:10px; }
+.helphead h3 { margin:0; }
+.helpsteps { margin:10px 0 12px; padding-left:22px; line-height:1.7; }
+.helpfaq dt { font-weight:600; margin-top:10px; }
+.helpfaq dd { margin:2px 0 0 0; color:var(--muted, #555); }

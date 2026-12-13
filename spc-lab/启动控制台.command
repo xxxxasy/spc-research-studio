@@ -7,6 +7,7 @@ cd -- "$(dirname -- "$0")" || exit 1
 pause() { echo; read -r -p "按回车键关闭此窗口……" _; }
 say() { echo; echo "==> $*"; }
 
+SPC_DEPS=console   # 控制台只需要 numpy
 source ./_mac_python.sh
 
 say "启动 SPC 科研控制台（只在本机运行，数据不会上传）"

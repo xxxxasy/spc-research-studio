@@ -1,12 +1,15 @@
 [project]
 name = "spc-lab"
-version = "0.1.0"
-description = "SPC 科研工作台的本地实验引擎与多模型智能体后端"
+version = "0.2.0"
+description = "SPC 科研控制台：统计过程控制的仿真、控制图、过程能力、多元监控、可解释报警和报告，本地运行"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26",
     "scipy>=1.11",
 ]
+
+[project.scripts]
+spc-studio = "spc_lab.studio.__main__:main"
 
 [project.optional-dependencies]
 claude = ["anthropic>=1,<2"]
