@@ -155,7 +155,7 @@ function renderNormality(r, out) {
   ]));
   out.append(el("h2", { style: "margin-top:14px" }, "正态概率图"));
   out.append(el("p", { class: "small" }, "点越贴近直线越像正态分布；两端弯曲说明有偏态或厚尾。"));
-  out.append(probPlot(r.plot));
+  out.append(figure("正态概率图", probPlot(r.plot)));
   const d = r.describe;
   out.append(el("h2", { style: "margin-top:14px" }, "描述统计"));
   out.append(table(["n", "缺失", "均值", "标准差", "最小", "Q1", "中位数", "Q3", "最大", "偏度", "峰度"],
@@ -169,7 +169,7 @@ function renderCapability(r, out) {
   out.append(lg);
   [["直方图", color(0)], ["组内（短期）正态曲线", color(1)], ["整体（长期）正态曲线", color(2)]].forEach(([t, c]) => { const s = el("span", {}, t); s.style.setProperty("--c", c); lg.append(s); });
   const spec = r.boxcox ? r.boxcox.spec_transformed : r.spec;
-  out.append(histPlot(r.histogram, spec));
+  out.append(figure("能力直方图", histPlot(r.histogram, spec)));
   const w = r.within, o = r.overall;
   out.append(table(["", "组内（Cp 系列）", "整体（Pp 系列）"], [
     ["标准差", r.sd_within, r.sd_overall],
@@ -222,6 +222,8 @@ $("anRun").onclick = async () => {
     btn.disabled = false; msg.textContent = "";
     out.innerHTML = "";
     ({ "/api/stats/normality": renderNormality, "/api/stats/capability": renderCapability, "/api/stats/test": renderTest })[url](r, out);
+    const kind = { "/api/stats/normality": "normality", "/api/stats/capability": "capability", "/api/stats/test": "hypothesis" }[url];
+    out.prepend(insightBlock(r.interpretation, kind, r));
   } catch (e) { fail(btn, msg, e); }
 };
 ["anKind", "anTest", "anSum", "anLayout", "anSubMode", "anTransform"].forEach(id => $(id).addEventListener("change", syncAnalysisForm));

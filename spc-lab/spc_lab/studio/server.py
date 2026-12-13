@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import analysis, api, assistant, importer
+from . import analysis, api, assistant, importer, samples, workbench
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
@@ -37,6 +37,8 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/ai/reset": assistant.reset,
     "/api/ai/chat": assistant.chat,
     "/api/ai/explain": assistant.explain,
+    "/api/data/samples": samples.samples_api,
+    "/api/workbench/open": workbench.open_workbench,
 }
 GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/presets": api.presets,
@@ -158,8 +160,11 @@ def make_server(port: int = 8765) -> ThreadingHTTPServer:
 
 def serve(port: int = 8765, open_browser: bool = True) -> None:
     httpd = make_server(port)
+    added = samples.load_samples()
     url = f"http://127.0.0.1:{httpd.server_address[1]}/"
     print(f"SPC 科研控制台已启动：{url}")
+    if added:
+        print(f"已放入 {len(added)} 份示例数据，可在“数据”页删除。")
     print("关闭此窗口或按 Ctrl+C 即可停止。")
     if open_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()
@@ -168,4 +173,5 @@ def serve(port: int = 8765, open_browser: bool = True) -> None:
     except KeyboardInterrupt:
         pass
     finally:
+        workbench.stop_workbench()
         httpd.server_close()

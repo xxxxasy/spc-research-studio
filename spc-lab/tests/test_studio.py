@@ -1,6 +1,7 @@
 """模拟工作台：偏态分布、单条路径、计算接口与本地网页服务的测试。"""
 import http.client
 import json
+import os
 import threading
 import unittest
 
@@ -271,6 +272,26 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(len(json.loads(body)["rows"]), 5)
         self.assertEqual(self.request("POST", "/api/data/delete", {"dataset": ds["id"]})[0], 200)
         self.assertEqual(self.request("POST", "/api/data/preview", {"dataset": ds["id"]})[0], 400)
+
+    def test_index_scripts_served_and_samples(self):
+        import re
+        html = open(os.path.join(os.path.dirname(__file__), "..", "spc_lab", "studio", "static", "index.html"), encoding="utf-8").read()
+        refs = re.findall(r'(?:src|href)="/static/([^"]+)"', html)
+        self.assertIn("i18n.js", refs)
+        self.assertIn("home.js", refs)
+        for f in refs:
+            self.assertEqual(self.request("GET", "/static/" + f)[0], 200, f)
+        st, body = self.request("POST", "/api/data/samples", {})
+        self.assertEqual(st, 200, body)
+        first = json.loads(body)
+        st, body = self.request("POST", "/api/data/samples", {})
+        self.assertEqual(json.loads(body)["added"], [])     # 第二次不重复添加
+        names = [d["name"] for d in json.loads(body)["datasets"]]
+        self.assertTrue(any("轴径" in n for n in names))
+        self.assertEqual(len(first["added"]), 5)
+        for d in json.loads(body)["datasets"]:
+            if d["name"] in first["added"]:
+                self.request("POST", "/api/data/delete", {"dataset": d["id"]})
 
     def test_security_checks(self):
         self.assertEqual(self.request("GET", "/", headers={"Host": "evil.example:80"})[0], 403)

@@ -21,26 +21,42 @@ function busy(btn, msgEl, text) { btn.disabled = true; msgEl.className = "msg"; 
 function fail(btn, msgEl, e) { btn.disabled = false; msgEl.className = "msg err"; msgEl.textContent = e.message; }
 
 // ---------------------------------------------------------------- 画图
-function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero = false } = {}) {
-  const W = 760, H = height, L = 44, R = 10, T = 10, B = 22, n = series.length;
-  let lo = Math.min(...series), hi = Math.max(...series);
-  if (h !== undefined) { hi = Math.max(hi, h * 1.05); lo = Math.min(lo, 0); }
+// 统一的论文风格：浅色网格、故障段浅橙底色、控制限红色虚线并标注数值、报警点红色实心点
+function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero = false, center } = {}) {
+  const W = 760, H = height, L = 46, R = 46, T = 10, B = 24, n = series.length;
+  const finite = series.filter(Number.isFinite);
+  let lo = Math.min(...finite), hi = Math.max(...finite);
+  if (h !== undefined) { hi = Math.max(hi, h * 1.08); lo = Math.min(lo, 0); }
   if (zero) { lo = Math.min(lo, 0); }
   if (hi === lo) { hi += 1; lo -= 1; }
   const pad = (hi - lo) * 0.05; hi += pad; lo -= (h !== undefined ? 0 : pad);
   const X = i => L + (W - L - R) * (n === 1 ? 0 : i / (n - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
-  const axis = getComputedStyle(document.documentElement).getPropertyValue("--line").trim();
-  [lo, (lo + hi) / 2, hi].forEach(v => {
-    svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: axis, "stroke-width": 1 }));
-    const t = svgEl("text", { x: L - 4, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = v.toFixed(2); svg.append(t);
-  });
-  [1, Math.round(n / 2), n].forEach(i => { const t = svgEl("text", { x: X(i - 1), y: H - 6, "text-anchor": "middle" }); t.textContent = i; svg.append(t); });
-  if (tau && tau <= n) svg.append(svgEl("line", { x1: X(tau - 1), x2: X(tau - 1), y1: T, y2: H - B, stroke: "var(--warn)", "stroke-dasharray": "4 3" }));
-  if (h !== undefined) svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(h), y2: Y(h), stroke: "var(--bad)", "stroke-dasharray": "6 3" }));
+  svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
+  if (tau && tau <= n) {
+    svg.append(svgEl("rect", { x: X(tau - 1), y: T, width: W - R - X(tau - 1), height: H - T - B, fill: "var(--orange)", "fill-opacity": 0.08 }));
+    svg.append(svgEl("line", { x1: X(tau - 1), x2: X(tau - 1), y1: T, y2: H - B, stroke: "var(--orange)", "stroke-dasharray": "4 3" }));
+    const t = svgEl("text", { x: X(tau - 1) + 4, y: T + 12, class: "lbl", fill: "var(--orange)" }); t.textContent = `τ=${tau}`; svg.append(t);
+  }
+  const ticks = 4;
+  for (let k = 0; k <= ticks; k++) {
+    const v = lo + (hi - lo) * k / ticks;
+    svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef", "stroke-width": 1 }));
+    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = Math.abs(hi - lo) < 0.1 ? v.toFixed(3) : v.toFixed(2); svg.append(t);
+  }
+  [1, Math.round(n / 4), Math.round(n / 2), Math.round(3 * n / 4), n].forEach(i => { if (i < 1) return;
+    const t = svgEl("text", { x: X(i - 1), y: H - 7, "text-anchor": "middle" }); t.textContent = i; svg.append(t); });
+  if (center !== undefined) {
+    svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(center), y2: Y(center), stroke: "var(--green)", "stroke-width": 1 }));
+    const t = svgEl("text", { x: W - R + 4, y: Y(center) + 4, class: "lbl", fill: "var(--green)" }); t.textContent = "CL"; svg.append(t);
+  }
+  if (h !== undefined) {
+    svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(h), y2: Y(h), stroke: "var(--bad)", "stroke-dasharray": "6 3", "stroke-width": 1.2 }));
+    const t = svgEl("text", { x: W - R + 4, y: Y(h) + 4, class: "lbl", fill: "var(--bad)" }); t.textContent = `h=${(+h).toFixed(2)}`; svg.append(t);
+  }
   const d = series.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("");
-  svg.append(svgEl("path", { d, fill: "none", stroke: col, "stroke-width": 1.4 }));
-  markers.forEach(t => svg.append(svgEl("circle", { cx: X(t - 1), cy: Y(series[t - 1]), r: 3, fill: "var(--bad)" })));
+  svg.append(svgEl("path", { d, fill: "none", stroke: col, "stroke-width": 1.5, "stroke-linejoin": "round" }));
+  markers.forEach(t => { if (t >= 1 && t <= n) svg.append(svgEl("circle", { cx: X(t - 1), cy: Y(series[t - 1]), r: 3, fill: "var(--bad)", stroke: "#fff", "stroke-width": 0.8 })); });
   return svg;
 }
 
@@ -98,13 +114,92 @@ function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = 
   [...sel.options].forEach(o => { if (keep.includes(o.value)) o.selected = true; });
 }
 
-// ---------------------------------------------------------------- 页签
+// ---------------------------------------------------------------- 页面切换（左侧导航）
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", data: "数据", analysis: "统计分析", ai: "AI 助手" };
+const pageShownOnce = {};
 function showTab(name) {
-  document.querySelectorAll("nav.tabs button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll("#mainNav button[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + name));
+  const c = $("crumb"); if (c) c.textContent = PAGE_TITLES[name] || name;
+  const first = !pageShownOnce[name]; pageShownOnce[name] = true;
+  document.dispatchEvent(new CustomEvent("pageshown", { detail: { name, first } }));
+  window.scrollTo(0, 0);
 }
+function goPage(name) { showTab(name); history.replaceState(null, "", "#" + name); }
 function initTabs() {
-  document.querySelectorAll("nav.tabs button").forEach(b => b.onclick = () => { showTab(b.dataset.tab); history.replaceState(null, "", "#" + b.dataset.tab); });
+  document.querySelectorAll("#mainNav button[data-tab]").forEach(b => b.onclick = () => goPage(b.dataset.tab));
+  document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => goPage(b.dataset.goto)));
   const want = (location.hash || "").slice(1);
-  showTab(document.getElementById("tab-" + want) ? want : "sim");
+  showTab(document.getElementById("tab-" + want) ? want : "home");
+}
+
+// ---------------------------------------------------------------- 智能解读
+// interp = {level, zh:{headline, findings, checks, cautions, next}, en:{...}}；kind 与 result 用于“AI 增强解读”
+const LEVEL_TEXT = { good: ["达标", ""], warn: ["需注意", "amber"], bad: ["不达标", "amber"], info: ["说明", "blue"] };
+function insightBlock(interp, kind, result) {
+  const box = el("div", { class: "insight " + (interp && interp.level || "info") });
+  const draw = () => {
+    box.innerHTML = "";
+    if (!interp) return;
+    const d = interp[(typeof LANG !== "undefined" && LANG === "en") ? "en" : "zh"] || interp.zh;
+    const [lt, lc] = LEVEL_TEXT[interp.level] || LEVEL_TEXT.info;
+    const head = el("div", { class: "ihead" });
+    head.append(el("span", { class: "ititle" }, "智能解读"), el("span", { class: "tag " + lc }, lt),
+                el("span", { class: "small" }, "按计算结果套用固定规则生成，不联网"));
+    box.append(head, el("div", { class: "ihl" }, d.headline));
+    const sec = (title, items, cls) => {
+      if (!items || !items.length) return;
+      box.append(el("h4", {}, title));
+      const ul = el("ul", cls ? { class: cls } : {});
+      items.forEach(it => {
+        if (Array.isArray(it)) ul.append(el("li", { class: it[0] === true ? "y" : it[0] === false ? "n" : "" }, it[1]));
+        else ul.append(el("li", {}, it));
+      });
+      box.append(ul);
+    };
+    sec("判断依据", d.checks, "checks");
+    sec("主要发现", d.findings);
+    sec("注意事项", d.cautions);
+    sec("下一步建议", d.next);
+    const foot = el("div", { class: "ifoot" });
+    const btn = el("button", { class: "btn-small" }, "AI 增强解读");
+    const note = el("span", { class: "small" }, "需要先在“AI 助手”页填好密钥；只用上面的数字，不另外计算。");
+    foot.append(btn, note); box.append(foot);
+    const aiBox = el("div", { class: "aitext hidden" }); box.append(aiBox);
+    btn.onclick = async () => {
+      btn.disabled = true; note.textContent = "正在请 AI 写解读……";
+      try {
+        const r = await post("/api/ai/explain", { kind, lang: (typeof LANG !== "undefined" ? LANG : "zh"), result });
+        aiBox.textContent = r.text || "（AI 没有给出文字）"; aiBox.classList.remove("hidden");
+        note.textContent = r.note || "以下由 AI 根据上面的结果写成，请核对数字。";
+      } catch (e) { note.textContent = e.message; }
+      btn.disabled = false;
+    };
+  };
+  draw();
+  document.addEventListener("langchange", () => { if (box.isConnected) draw(); });
+  return box;
+}
+
+// ---------------------------------------------------------------- 图框：标题 + 下载 SVG
+function figure(title, svg) {
+  const f = el("div", { class: "figure" }), head = el("div", { class: "ftitle" });
+  const dl = el("button", { class: "btn-small", title: "下载为 SVG 矢量图（可放进论文或用 Illustrator、Inkscape 编辑）" }, "下载 SVG");
+  dl.onclick = () => downloadSVG(svg, (title || "figure").replace(/[\\/:*?"<>|\s]+/g, "_"));
+  head.append(el("span", {}, title || ""), dl);
+  f.append(head, svg);
+  return f;
+}
+function downloadSVG(svg, name) {
+  const clone = svg.cloneNode(true);
+  clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  // 把 CSS 变量换成实际颜色，文件离开网页也能正确显示
+  const css = getComputedStyle(document.documentElement);
+  const fix = (v) => v && v.replace(/var\((--[\w-]+)\)/g, (_, k) => css.getPropertyValue(k).trim() || "#000");
+  clone.querySelectorAll("*").forEach(n => ["stroke", "fill"].forEach(a => { if (n.getAttribute(a)) n.setAttribute(a, fix(n.getAttribute(a))); }));
+  const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
+  style.textContent = "text{font-family:Helvetica,Arial,'PingFang SC','Microsoft YaHei',sans-serif;font-size:11px;fill:#4a564f}text.lbl{font-weight:600;font-size:10.5px}";
+  clone.prepend(style);
+  const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" });
+  const a = el("a", { href: URL.createObjectURL(blob), download: name + ".svg" }); a.click();
 }

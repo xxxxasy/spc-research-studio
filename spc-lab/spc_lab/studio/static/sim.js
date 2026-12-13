@@ -139,22 +139,19 @@ $("runPath").onclick = async () => {
     msg.textContent = res.note;
     const out = $("pathOut"); out.innerHTML = "";
     out.append(el("p", { class: "small" }, `过程 ${res.process} · 故障 ${res.fault}` + (res.tau ? ` · 橙色虚线为故障起点 τ=${res.tau}` : "")));
-    out.append(el("h2", {}, "模拟数据"));
+    out.append(insightBlock(res.interpretation, "path_demo", res));
     if (res.dim > 1) {
       const show = Math.min(res.dim, 4);
-      for (let j = 0; j < show; j++) {
-        out.append(el("p", { class: "small" }, `变量 x${j + 1}`));
-        out.append(linePlot(res.x.map(r => r[j]), { tau: res.tau, color: "var(--muted)", height: 90 }));
-      }
+      for (let j = 0; j < show; j++)
+        out.append(figure(`模拟数据 x${j + 1}`, linePlot(res.x.map(r => r[j]), { tau: res.tau, color: "var(--c8)", height: 90 })));
       if (res.dim > show) out.append(el("p", { class: "small" }, `共 ${res.dim} 个变量，这里只画前 ${show} 个；CSV 里有全部变量。`));
     } else {
-      out.append(linePlot(res.x, { tau: res.tau, color: "var(--muted)", height: 150 }));
+      out.append(figure("模拟数据", linePlot(res.x, { tau: res.tau, color: "var(--c8)", height: 150, center: 0 })));
     }
     const tbl = el("table"); const hr = el("tr");
     ["控制图", "控制限 h", "第一次报警", "报警点数", "检测延迟"].forEach(t => hr.append(el("th", {}, t))); tbl.append(hr);
     res.charts.forEach((c, i) => {
-      out.append(el("h2", { style: `margin-top:12px;color:${color(i)}` }, c.name));
-      out.append(linePlot(c.stat, { h: c.h, tau: res.tau, markers: c.alarms.slice(0, 400), color: color(i), zero: true }));
+      out.append(figure(c.name, linePlot(c.stat, { h: c.h, tau: res.tau, markers: c.alarms.slice(0, 400), color: color(i), zero: true })));
       const tr = el("tr");
       const delay = (c.first_alarm && res.tau && c.first_alarm >= res.tau) ? c.first_alarm - res.tau + 1 : null;
       [c.name, c.h.toFixed(3), c.first_alarm ?? "无报警", c.alarms.length,
@@ -162,7 +159,7 @@ $("runPath").onclick = async () => {
       tbl.append(tr);
     });
     out.append(el("h2", { style: "margin-top:12px" }, "汇总"), tbl,
-               el("p", { class: "small" }, "红色虚线是控制限，红点是超出控制限的点。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。"));
+               el("p", { class: "small" }, "红色虚线是控制限，红点是超出控制限的点，橙色底色是故障段。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。"));
   } catch (e) { fail(btn, msg, e); }
 };
 
@@ -221,6 +218,7 @@ $("runArl").onclick = async () => {
       });
       tbl.append(tr);
     });
+    out.append(insightBlock(res.interpretation, "arl_study", res));
     out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"));
     if (res.warnings.length) {
       const ul = el("ul", { class: "small" }); res.warnings.forEach(w => ul.append(el("li", {}, w))); out.append(ul);

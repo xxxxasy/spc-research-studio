@@ -55,7 +55,7 @@ $("aiSave").addEventListener("click", async () => {
 });
 
 $("aiForget").addEventListener("click", async () => {
-  if (!confirm("忘记密钥？本次输入的密钥和这台电脑上记住的密钥都会删除（环境变量里的不受影响）。")) return;
+  if (!confirm((typeof tr === "function" ? tr : x => x)("忘记密钥？本次输入的密钥和这台电脑上记住的密钥都会删除（环境变量里的不受影响）。"))) return;
   const btn = $("aiForget"), msg = $("aiMsg");
   busy(btn, msg, "正在删除…");
   try {
