@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import analysis, api, assistant, importer, samples, workbench
+from . import analysis, api, assistant, compare, importer, samples, workbench
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
@@ -34,6 +34,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/stats/capability": analysis.capability,
     "/api/stats/test": analysis.hypothesis_test,
     "/api/stats/chart": analysis.control_chart,
+    "/api/compare": compare.compare_api,
     "/api/ai/config": assistant.configure,
     "/api/ai/reset": assistant.reset,
     "/api/ai/chat": assistant.chat,
