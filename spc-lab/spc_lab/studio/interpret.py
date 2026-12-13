@@ -747,3 +747,132 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
     if r.get("dropped"):
         b.add("cautions", f"有 {r['dropped']} 行因缺失值或标签为空被去掉。", f"{r['dropped']} rows with missing values or empty labels were dropped.")
     return b.out()
+
+
+# ---------------------------------------------------------------- 预测模型
+def forecast(r: Dict[str, Any]) -> Dict[str, Any]:
+    """拟合好坏看 MAPE；残差白不白看 Ljung-Box；残差控制图有报警说明可能有特殊原因
+    （基于模型的残差控制图：先用模型去掉自相关和趋势，再对残差判异）。"""
+    b = _B()
+    model = r.get("model")
+    name = r.get("name") or {}
+    nzh, nen = name.get("zh", model), name.get("en", model)
+    m = r.get("metrics") or {}
+    lb = r.get("ljung_box") or {}
+    mape, lbp = m.get("mape"), lb.get("p")
+    rc = r.get("residual_chart") or {}
+    panel = (rc.get("panels") or [{}])[0] if rc else {}
+    nflag = panel.get("n_flagged") or 0
+    first = panel.get("first_flag")
+
+    white = lbp is None or lbp >= ALPHA_DEFAULT
+    good_fit = mape is not None and mape < 10
+    if model == "gm11":
+        g = r.get("gm11") or {}
+        ok = (g.get("C") is not None and g["C"] < 0.5) and (g.get("P") or 0) >= 0.8
+        b.headline(f"{nzh} 精度等级：{g.get('grade', '—')}（后验差比 C = {_f(g.get('C'))}，小误差概率 P = {_f(g.get('P'))}）",
+                   f"{nen} accuracy: {g.get('grade_en', '—')} (posterior variance ratio C = {_f(g.get('C'))}, "
+                   f"small-error probability P = {_f(g.get('P'))})", "good" if ok else "warn")
+    elif white and nflag == 0:
+        b.headline(f"{nzh} 拟合后残差像白噪声，也没有报警，模型基本可用",
+                   f"After fitting {nen}, the residuals look like white noise with no alarms; the model is usable",
+                   "good" if (good_fit or mape is None) else "info")
+    elif not white:
+        b.headline(f"{nzh} 的残差里还剩自相关（Ljung-Box {_pe(lbp)}），模型还没把规律提干净",
+                   f"Residuals of {nen} still show autocorrelation (Ljung-Box {_pe(lbp)}); the model has not captured all structure",
+                   "warn")
+    else:
+        b.headline(f"{nzh} 的残差像白噪声，但残差控制图有 {nflag} 个报警点，可能存在特殊原因",
+                   f"Residuals of {nen} look like white noise, but the residual chart flags {nflag} point(s): possible special causes",
+                   "warn")
+
+    if mape is not None:
+        lvl_zh = "很好" if mape < 5 else "较好" if mape < 10 else "一般" if mape < 20 else "较差"
+        lvl_en = "very good" if mape < 5 else "good" if mape < 10 else "fair" if mape < 20 else "poor"
+        b.add("findings", f"样本内平均绝对百分比误差 MAPE = {_f(mape, 2)}%（{lvl_zh}），RMSE = {_f(m.get('rmse'))}",
+              f"In-sample MAPE = {_f(mape, 2)}% ({lvl_en}), RMSE = {_f(m.get('rmse'))}")
+    elif m.get("rmse") is not None:
+        b.add("findings", f"样本内 RMSE = {_f(m.get('rmse'))}，MAE = {_f(m.get('mae'))}（数据含 0，无法算 MAPE）",
+              f"In-sample RMSE = {_f(m.get('rmse'))}, MAE = {_f(m.get('mae'))} (data contain zeros, so no MAPE)")
+
+    if model == "regression":
+        g = r.get("regression") or {}
+        b.add("findings", f"R² = {_f(g.get('r2'))}，调整 R² = {_f(g.get('adj_r2'))}，整体 F 检验 {_pe(g.get('F_p'))}",
+              f"R² = {_f(g.get('r2'))}, adjusted R² = {_f(g.get('adj_r2'))}, overall F test {_pe(g.get('F_p'))}")
+        sig = [p["name"] for p in r.get("params", []) if p.get("p") is not None and p["p"] < ALPHA_DEFAULT and p["name"] != "截距"]
+        sig_en = [p.get("name_en", p["name"]) for p in r.get("params", [])
+                  if p.get("p") is not None and p["p"] < ALPHA_DEFAULT and p["name"] != "截距"]
+        if sig:
+            b.add("findings", "显著的项：" + "、".join(sig[:6]) + ("等" if len(sig) > 6 else ""),
+                  "Significant terms: " + ", ".join(sig_en[:6]) + (" …" if len(sig_en) > 6 else ""))
+        dw = g.get("durbin_watson")
+        if dw is not None:
+            ok = 1.5 <= dw <= 2.5
+            b.check(ok, f"Durbin-Watson = {_f(dw)}（1.5–2.5 之间大致说明残差无一阶自相关）",
+                    f"Durbin-Watson = {_f(dw)} (1.5–2.5 roughly means no lag-1 residual autocorrelation)")
+            if not ok:
+                b.add("next", "残差有自相关，回归的标准误和区间会偏乐观，可改用 ARIMA 或指数平滑",
+                      "Residuals are autocorrelated, so regression standard errors and intervals are optimistic; try ARIMA or exponential smoothing")
+    elif model == "arima":
+        g = r.get("arima") or {}
+        o = g.get("order") or [0, 0, 0]
+        b.add("findings", f"模型 ARIMA({o[0]},{o[1]},{o[2]})，AIC = {_f(g.get('aic'), 2)}" + ("（自动选阶）" if g.get("auto") else ""),
+              f"Model ARIMA({o[0]},{o[1]},{o[2]}), AIC = {_f(g.get('aic'), 2)}" + (" (order chosen automatically)" if g.get("auto") else ""))
+        if o[1] >= 1:
+            b.add("findings", f"做了 {o[1]} 阶差分，说明原序列有趋势或随机游走成分，单纯用 Shewhart 图监控会频繁误报",
+                  f"{o[1]} order(s) of differencing were needed, so the raw series trends or wanders; a plain Shewhart chart on it would raise frequent false alarms")
+    elif model == "holt_winters":
+        g = r.get("holt_winters") or {}
+        b.add("findings", f"模型：{g.get('kind', '—')}，AIC = {_f(g.get('aic'), 2)}",
+              f"Model: {g.get('kind_en', '—')}, AIC = {_f(g.get('aic'), 2)}")
+        alpha = next((p["estimate"] for p in r.get("params", []) if p["name"].startswith("α")), None)
+        if alpha is not None and alpha > 0.9:
+            b.add("cautions", f"α = {_f(alpha)} 接近 1，预测几乎只看最后一个点，序列可能接近随机游走",
+                  f"α = {_f(alpha)} is close to 1, so forecasts follow the last point; the series may be near a random walk")
+    elif model == "gm11":
+        g = r.get("gm11") or {}
+        a = g.get("a")
+        b.add("findings", f"发展系数 a = {_f(a, 4)}，平均相对误差 {_f(g.get('mean_rel_error'), 2)}%",
+              f"Development coefficient a = {_f(a, 4)}, mean relative error {_f(g.get('mean_rel_error'), 2)}%")
+        if a is not None:
+            ok = abs(a) <= 0.3
+            b.check(ok, "|a| ≤ 0.3，适合做中长期预测" if ok else "|a| > 0.3，只宜做短期预测",
+                    "|a| ≤ 0.3: suitable for medium- to long-term forecasts" if ok else "|a| > 0.3: use for short-term forecasts only")
+        ro = g.get("ratio_ok")
+        if ro is not None:
+            b.check(ro >= 1, f"级比检验：{_f(ro * 100, 0)}% 的级比落在可容区间内",
+                    f"Level-ratio check: {_f(ro * 100, 0)}% of ratios fall inside the admissible range")
+        b.add("cautions", "GM(1,1) 适合样本少、近似指数增长的正值数据；样本多时更推荐 ARIMA 或指数平滑",
+              "GM(1,1) suits short, positive, roughly exponential series; with more data, ARIMA or exponential smoothing is preferable")
+
+    if lbp is not None:
+        b.check(white, f"残差 Ljung-Box 检验（{lb.get('lags')} 阶）{_pe(lbp)}" + ("，没有发现剩余自相关" if white else "，残差仍有自相关"),
+                f"Residual Ljung-Box test ({lb.get('lags')} lags) {_pe(lbp)}" + (": no remaining autocorrelation" if white else ": residuals still autocorrelated"))
+        if not white:
+            b.add("next", "可提高 ARIMA 阶数、加季节项，或换一种模型再比较",
+                  "Try higher ARIMA orders, add a seasonal term, or compare another model")
+    if rc:
+        b.check(nflag == 0, "残差控制图没有报警" if nflag == 0 else f"残差控制图有 {nflag} 个报警点，第一个在第 {first} 点",
+                "No alarms on the residual chart" if nflag == 0 else f"{nflag} alarm(s) on the residual chart, first at point {first}")
+        if nflag:
+            b.add("next", "去现场核对报警点对应的时间，看是否有换料、换班、设备调整等特殊原因",
+                  "Check what happened at the flagged times (material change, shift change, equipment adjustment, …)")
+
+    fc = r.get("forecast") or {}
+    mean, lo, hi = fc.get("mean") or [], fc.get("lo"), fc.get("hi")
+    if mean:
+        if lo and hi and lo[-1] is not None and hi[-1] is not None:
+            b.add("findings", f"向后预测 {len(mean)} 期，最后一期预测 {_f(mean[-1])}，{_f(fc.get('level', 0) * 100, 1)}% 预测区间 [{_f(lo[-1])}, {_f(hi[-1])}]",
+                  f"Forecast {len(mean)} periods ahead; last forecast {_f(mean[-1])}, {_f(fc.get('level', 0) * 100, 1)}% prediction interval [{_f(lo[-1])}, {_f(hi[-1])}]")
+            b.add("cautions", "预测区间随步数变宽，越远的预测越不确定",
+                  "Prediction intervals widen with the horizon; distant forecasts are less certain")
+        else:
+            b.add("findings", f"向后预测 {len(mean)} 期，最后一期预测 {_f(mean[-1])}",
+                  f"Forecast {len(mean)} periods ahead; last forecast {_f(mean[-1])}")
+    for nt in r.get("notes") or []:
+        if isinstance(nt, dict):
+            b.add("cautions", nt.get("zh", ""), nt.get("en", ""))
+    if r.get("n", 0) < 30 and model != "gm11":
+        b.add("cautions", f"只有 {r.get('n')} 个数据点，参数估计不稳定，结论仅供参考",
+              f"Only {r.get('n')} points, so estimates are unstable; treat conclusions as indicative")
+    return b.out()

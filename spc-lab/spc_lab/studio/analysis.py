@@ -299,3 +299,56 @@ def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     out["input"]["dataset"] = ds.name
     out["interpretation"] = interpret.control_chart(out)
     return out
+
+
+def forecast(req: Dict[str, Any]) -> Dict[str, Any]:
+    """时间序列预测。req: dataset、column、model（regression / arima / holt_winters / gm11）、h、level 及各模型选项。
+    last：只用最后多少个点（可选）。"""
+    from ..stats import forecast as fc
+    ds = _dataset(req)
+    x = _col(ds, req.get("column"))
+    model = req.get("model")
+    if model not in fc.MODELS:
+        raise InputError("请选择预测模型")
+    last = req.get("last")
+    if last not in (None, ""):
+        last = _num(req, "last", None, 4, fc.MAX_N_REG, int)
+        x = x[-last:]
+    h = _num(req, "h", 12, 0, fc.MAX_H, int)
+    level = _num(req, "level", 0.95, 0.5, 0.999)
+    rules = req.get("rules", "we")
+    if not (isinstance(rules, str) or isinstance(rules, list)):
+        raise InputError("判异规则格式无效")
+
+    def order(key):
+        v = req.get(key, "auto")
+        if v in (None, "", "auto"):
+            return "auto"
+        return _num(req, key, 0, 0, 5, int)
+
+    period = req.get("period")
+    period = None if period in (None, "", 0, "0") else _num(req, "period", None, 2, 366, int)
+    try:
+        if model == "regression":
+            trend = req.get("trend", "linear")
+            out = fc.regression(x, trend=trend, period=period, h=h, level=level, rules=rules)
+        elif model == "arima":
+            d = req.get("d", "auto")
+            d = "auto" if d in (None, "", "auto") else _num(req, "d", 0, 0, 2, int)
+            out = fc.arima(x, p=order("p"), d=d, q=order("q"), h=h, level=level, rules=rules,
+                           max_order=_num(req, "max_order", 2, 0, 3, int))
+        elif model == "holt_winters":
+            seasonal = req.get("seasonal", "none")
+            out = fc.holt_winters(x, trend=bool(req.get("trend_hw", True)), seasonal=seasonal, period=period, h=h,
+                                  level=level, rules=rules, alpha=_opt_float(req, "alpha"),
+                                  beta=_opt_float(req, "beta"), gamma=_opt_float(req, "gamma"))
+        else:
+            out = fc.gm11(x, h=min(h, 50), rules=rules)
+    except stats.StatsError as e:
+        raise InputError(str(e))
+    out["input"] = {k: req.get(k) for k in ("column", "model", "h", "level", "last", "trend", "period", "p", "d", "q",
+                                            "seasonal", "trend_hw", "alpha", "beta", "gamma")
+                    if req.get(k) not in (None, "")}
+    out["input"]["dataset"] = ds.name
+    out["interpretation"] = interpret.forecast(out)
+    return out

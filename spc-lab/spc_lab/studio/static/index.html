@@ -17,6 +17,7 @@
     <button data-tab="cc"><span class="ico">⫶</span>控制图</button>
     <button data-tab="analysis"><span class="ico">∑</span>分析</button>
     <button data-tab="cmp"><span class="ico">⇆</span>多图对比</button>
+    <button data-tab="forecast"><span class="ico">↗</span>预测</button>
     <button data-tab="diagram"><span class="ico">◇</span>绘图</button>
     <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
     <button data-tab="report"><span class="ico">▤</span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
@@ -422,6 +423,65 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-forecast">
+<div class="pagehead"><h1>预测模型</h1><p>趋势回归、ARIMA、指数平滑和灰色模型 GM(1,1)。除了预测值和预测区间，还会对残差画控制图，找出模型解释不了的异常点。</p></div>
+<div class="grid2">
+<div>
+  <div class="panel">
+    <h2>选择数据与模型</h2>
+    <label for="fcDs">数据集</label><select id="fcDs"></select>
+    <label for="fcCol">时间序列所在的列（按行的先后顺序）</label><select id="fcCol"></select>
+    <label for="fcModel">模型</label>
+    <select id="fcModel">
+      <option value="holt_winters">指数平滑（Holt-Winters）</option>
+      <option value="arima">ARIMA</option>
+      <option value="regression">趋势回归（含季节项）</option>
+      <option value="gm11">灰色模型 GM(1,1)（小样本）</option>
+    </select>
+    <p class="small" id="fcHelp"></p>
+    <div id="fcRegBox" class="hidden">
+      <label for="fcTrend">趋势</label>
+      <select id="fcTrend"><option value="linear">线性趋势</option><option value="quadratic">二次趋势</option><option value="none">无趋势</option></select>
+    </div>
+    <div id="fcArimaBox" class="hidden">
+      <div class="row">
+        <div><label for="fcP">p（自回归阶数）</label><select id="fcP"><option value="auto">自动</option><option>0</option><option>1</option><option>2</option><option>3</option></select></div>
+        <div><label for="fcD">d（差分次数）</label><select id="fcD"><option value="auto">自动</option><option>0</option><option>1</option><option>2</option></select></div>
+        <div><label for="fcQ">q（移动平均阶数）</label><select id="fcQ"><option value="auto">自动</option><option>0</option><option>1</option><option>2</option><option>3</option></select></div>
+      </div>
+      <label for="fcMax">自动选阶时 p、q 最大到</label><select id="fcMax"><option>1</option><option selected>2</option><option>3</option></select>
+    </div>
+    <div id="fcHwBox">
+      <div class="row">
+        <div><label for="fcHwTrend">趋势</label><select id="fcHwTrend"><option value="1">有趋势（Holt）</option><option value="0">无趋势（简单指数平滑）</option></select></div>
+        <div><label for="fcSeasonal">季节</label><select id="fcSeasonal"><option value="add">加法季节</option><option value="mul">乘法季节</option><option value="none">无季节</option></select></div>
+      </div>
+      <details class="help"><summary>手动固定平滑系数（空着则自动估计）</summary>
+        <div class="row">
+          <div><label for="fc_alpha">α（水平）</label><input id="fc_alpha" type="number" min="0.001" max="0.999" step="0.05"></div>
+          <div><label for="fc_beta">β（趋势）</label><input id="fc_beta" type="number" min="0.001" max="0.999" step="0.05"></div>
+          <div><label for="fc_gamma">γ（季节）</label><input id="fc_gamma" type="number" min="0.001" max="0.999" step="0.05"></div>
+        </div>
+      </details>
+    </div>
+    <div id="fcPeriodBox"><label for="fcPeriod">季节周期（例如月度数据填 12，空着则不加季节项）</label><input id="fcPeriod" type="number" min="2" max="366" step="1" placeholder="例如 12"></div>
+    <div class="row">
+      <div><label for="fcH">向后预测几期</label><input id="fcH" type="number" min="0" max="200" step="1" value="12"></div>
+      <div id="fcLevelBox"><label for="fcLevel">预测区间置信水平</label><input id="fcLevel" type="number" min="0.5" max="0.999" step="0.01" value="0.95"></div>
+    </div>
+    <div class="row">
+      <div><label for="fcLast">只用最后多少个点（可不填）</label><input id="fcLast" type="number" min="4" step="1" placeholder="全部"></div>
+      <div><label for="fcRules">残差控制图的判异规则</label><select id="fcRules"><option value="1">只用规则 1</option><option value="we" selected>西方电气 4 条</option><option value="nelson">Nelson 全部 8 条</option></select></div>
+    </div>
+    <div class="actions"><button class="primary" id="fcRun">计算</button></div>
+    <div id="fcMsg" class="msg"></div>
+  </div>
+  <p class="small">所有结果都由本机 Python 计算。ARIMA 用条件平方和估计，指数平滑的系数按一步预测误差最小来估计；乘法季节模型的预测区间是近似值。试用可选示例数据“月度产量（趋势+季节）”，其中第 85–87 个月有一次人为的异常下跌。</p>
+</div>
+<div><div class="panel"><div id="fcOut"><p class="small">选择数据和模型后点“计算”。</p></div></div></div>
+</div>
+</section>
+
 <section class="tab hidden" id="tab-report">
 <div class="pagehead"><h1>报告与项目</h1><p>在各页结果上方点“加入报告”，把图、表和智能解读收集到这里，再一键导出 Word 或 PDF。“保存项目”把全部数据、各页设置（含随机种子）和报告写进一个文件，以后打开就能接着做或复现。</p></div>
 <div class="grid2">
@@ -550,6 +610,7 @@
 <script src="/static/cmp.js"></script>
 <script src="/static/assistant.js"></script>
 <script src="/static/diagram.js"></script>
+<script src="/static/forecast.js"></script>
 <script src="/static/report.js"></script>
 <script src="/static/home.js"></script>
 <script>initTabs(); refreshDatasets().catch(() => {});</script>

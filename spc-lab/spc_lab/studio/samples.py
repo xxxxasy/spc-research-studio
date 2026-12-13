@@ -1,6 +1,6 @@
 """示例数据：控制台启动时放进几份数据，页面打开就有东西可以试。
 
-- 两份模拟数据（固定随机种子，每次相同）
+- 几份模拟数据（固定随机种子，每次相同）
 - 三份美国 NIST 公开数据（仓库 datasets/data 目录里已有，属美国政府作品，公共领域）
 用户可以随时删掉；仓库目录不在时（例如单独安装了 spc-lab）只放模拟数据。
 """
@@ -58,6 +58,19 @@ def _labeled_mv() -> None:
                "note": "前 600 行正常；第 601–650 行温度、801–850 行压力、1001–1060 行流量均值偏移；fault 为 1 表示故障，cause 写明是哪个变量"})
 
 
+def _monthly() -> None:
+    """月度产量：线性趋势 + 12 个月季节 + 噪声，第 85 个月起一次异常下跌，供“预测”页试用。"""
+    rng = np.random.default_rng(20261215)
+    n = 96
+    t = np.arange(1, n + 1, dtype=float)
+    season = 8 * np.sin(2 * np.pi * (t - 1) / 12) + 4 * np.cos(4 * np.pi * (t - 1) / 12)
+    y = 200 + 0.8 * t + season + rng.normal(0, 3, n)
+    y[84:87] -= 15                                # 第 85–87 个月异常下跌，残差控制图应能发现
+    STORE.add("示例（模拟）：月度产量（趋势+季节）", OrderedDict([("month", t), ("output", np.round(y, 2))]), "simulated",
+              {"sample": True, "seed": 20261215,
+               "note": "8 年月度数据，每月平均增长 0.8，周期 12；第 85–87 个月异常下跌 15"})
+
+
 def _shift_path() -> None:
     from .api import data_simulate
     data_simulate({"process": {"model": "iid", "dim": 1}, "fault": {"type": "mean_shift", "delta": 1.0, "tau": 101},
@@ -81,7 +94,7 @@ def load_samples() -> List[str]:
             added.append(name)
         except Exception:   # 示例数据失败不影响控制台启动
             continue
-    for fn in (_labeled_mv, _shift_path, _shaft):
+    for fn in (_monthly, _labeled_mv, _shift_path, _shaft):
         ids = {d["id"] for d in STORE.list()}
         try:
             fn()

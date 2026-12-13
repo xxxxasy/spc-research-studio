@@ -37,6 +37,7 @@ const REP_TARGETS = {
   cmpOut: { label: "多图对比与故障定位", api: ["/api/compare"] },
   anOut: { label: "统计分析", api: Object.keys(ANALYSIS_NAMES) },
   diagOut: { label: "流程图与技术路线图", api: ["/api/diagram"] },
+  fcOut: { label: "预测模型", api: ["/api/stats/forecast"] },
 };
 function lastCallFor(target) {
   return target.api.map(a => LAST_CALLS[a]).filter(Boolean).sort((a, b) => (a.time < b.time ? 1 : -1))[0] || null;

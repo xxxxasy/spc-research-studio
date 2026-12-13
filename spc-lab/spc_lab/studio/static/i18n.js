@@ -483,6 +483,45 @@ Object.assign(I18N_DICT, {
 "AI 增强解读": "AI-enhanced interpretation"
 });
 
+// 预测页（第 5 批）
+Object.assign(I18N_DICT, {
+"预测": "Forecast", "预测模型": "Forecasting models",
+"趋势回归、ARIMA、指数平滑和灰色模型 GM(1,1)。除了预测值和预测区间，还会对残差画控制图，找出模型解释不了的异常点。": "Trend regression, ARIMA, exponential smoothing and the grey model GM(1,1). Besides forecasts and prediction intervals, the residuals get a control chart to find points the model cannot explain.",
+"选择数据与模型": "Choose data and model", "时间序列所在的列（按行的先后顺序）": "Column holding the time series (in row order)",
+"模型": "Model", "指数平滑（Holt-Winters）": "Exponential smoothing (Holt-Winters)", "趋势回归（含季节项）": "Trend regression (with seasonal terms)",
+"灰色模型 GM(1,1)（小样本）": "Grey model GM(1,1) (small samples)", "趋势": "Trend", "线性趋势": "Linear trend", "二次趋势": "Quadratic trend",
+"无趋势": "No trend", "p（自回归阶数）": "p (AR order)", "自动": "Auto", "d（差分次数）": "d (differencing)", "q（移动平均阶数）": "q (MA order)",
+"自动选阶时 p、q 最大到": "Maximum p and q for automatic selection", "有趋势（Holt）": "With trend (Holt)", "无趋势（简单指数平滑）": "No trend (simple exponential smoothing)",
+"季节": "Season", "加法季节": "Additive season", "乘法季节": "Multiplicative season", "无季节": "No season",
+"手动固定平滑系数（空着则自动估计）": "Fix smoothing constants by hand (blank = estimate)", "α（水平）": "α (level)", "β（趋势）": "β (trend)", "γ（季节）": "γ (season)",
+"季节周期（例如月度数据填 12，空着则不加季节项）": "Season length (e.g. 12 for monthly data; blank = no seasonal terms)", "向后预测几期": "Periods to forecast",
+"预测区间置信水平": "Prediction interval level", "只用最后多少个点（可不填）": "Use only the last N points (optional)", "残差控制图的判异规则": "Run rules for the residual chart",
+"只用规则 1": "Rule 1 only", "西方电气 4 条": "Western Electric (4 rules)",
+"所有结果都由本机 Python 计算。ARIMA 用条件平方和估计，指数平滑的系数按一步预测误差最小来估计；乘法季节模型的预测区间是近似值。试用可选示例数据“月度产量（趋势+季节）”，其中第 85–87 个月有一次人为的异常下跌。": "All results are computed by local Python. ARIMA uses conditional sum of squares; smoothing constants minimise one-step forecast error; intervals for the multiplicative seasonal model are approximate. To try it, pick the sample “Monthly output (trend + season)”, which has an artificial drop in months 85–87.",
+"选择数据和模型后点“计算”。": "Choose data and a model, then click “Compute”.", "例如 12": "e.g. 12", "全部": "All",
+"趋势回归、ARIMA、指数平滑、灰色 GM(1,1)，给出预测区间，并用残差控制图找异常。": "Trend regression, ARIMA, exponential smoothing and grey GM(1,1), with prediction intervals and residual control charts to spot anomalies.",
+"趋势回归：y = 截距 + 趋势（线性或二次）+ 季节虚拟变量。适合趋势和季节都很规整的数据，结果最容易解释。": "Trend regression: y = intercept + trend (linear or quadratic) + seasonal dummies. Suits data with regular trend and season; the easiest to explain.",
+"ARIMA(p,d,q)：先差分 d 次去掉趋势，再用 p 个自回归项和 q 个移动平均项描述自相关。阶数可以自动选（按 AIC）。": "ARIMA(p,d,q): difference d times to remove trend, then describe autocorrelation with p autoregressive and q moving-average terms. Orders can be chosen automatically by AIC.",
+"指数平滑（Holt-Winters）：给近期数据更大权重，分别平滑水平、趋势和季节。平滑系数可以自动估计，也可以手动固定。": "Exponential smoothing (Holt-Winters): weights recent data more and smooths level, trend and season separately. Constants can be estimated or fixed by hand.",
+"灰色模型 GM(1,1)：适合点数少（4 个以上）、为正值、大致按指数增长的数据，常用于小样本预测。没有预测区间。": "Grey model GM(1,1): for short (4+ points), positive, roughly exponential series; common for small samples. No prediction interval.",
+"观测值": "Observed", "拟合值": "Fitted", "预测值": "Forecast", "数据、拟合与预测": "Data, fit and forecast", "数据点数": "Number of points",
+"RMSE（均方根误差）": "RMSE (root mean squared error)", "MAE（平均绝对误差）": "MAE (mean absolute error)", "MAPE（平均绝对百分比误差，%）": "MAPE (mean absolute percentage error, %)",
+"残差标准差": "Residual SD", "调整 R²": "Adjusted R²", "F 检验 p 值": "F test p-value", "后验差比 C": "Posterior variance ratio C",
+"小误差概率 P": "Small-error probability P", "精度等级": "Accuracy grade", "平均相对误差（%）": "Mean relative error (%)", "级比检验通过比例": "Share passing the level-ratio check",
+"拟合情况": "Fit", "指标": "Measure", "参数": "Parameter", "标准误": "Std. error", "模型参数": "Model parameters", "（固定）": " (fixed)",
+"期": "Period", "下限": "Lower", "上限": "Upper", "残差诊断": "Residual diagnostics",
+"模型把趋势、季节和自相关去掉以后，剩下的残差应当像独立的随机噪声。对残差画单值—移动极差控制图（中心线固定为 0），报警点提示可能有模型解释不了的特殊原因。这就是“基于模型的残差控制图”，适合有自相关或趋势的过程。": "Once the model removes trend, season and autocorrelation, the residuals should look like independent noise. An individuals–moving range chart of the residuals (centre line fixed at 0) flags possible special causes the model cannot explain. This is the model-based residual control chart, suited to autocorrelated or trending processes.",
+"第几点": "Point", "残差": "Residual", "触发的规则": "Rules triggered", "残差自相关（红色虚线为 ±1.96/√n）": "Residual autocorrelation (red dashed lines at ±1.96/√n)",
+"正在计算……": "Computing…", "示例（模拟）：月度产量（趋势+季节）": "Sample (simulated): monthly output (trend + season)",
+});
+I18N_RULES.push(
+  [/^自动选阶：比较了 (\d+) 个候选模型（AIC 越小越好）$/, m => `Automatic order selection: ${m[1]} candidates compared (smaller AIC is better)`],
+  [/^预测值（共 (\d+) 期）$/, m => `Forecasts (${m[1]} periods)`],
+  [/^([\d.]+)% 预测区间$/, m => `${m[1]}% prediction interval`],
+  [/^残差(单值|移动极差)图$/, m => `Residual ${m[1] === "单值" ? "individuals" : "moving range"} chart`],
+  [/^Ljung-Box 检验（(\d+) 阶）$/, m => `Ljung-Box test (${m[1]} lags)`],
+);
+
 function tr(text) {
   if (LANG !== "en" || !text) return text;
   const key = text.trim();
