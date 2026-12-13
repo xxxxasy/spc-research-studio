@@ -1,0 +1,226 @@
+"""分析页的计算接口：正态性、过程能力、假设检验。数据来自数据集仓库（模拟或导入）。"""
+from __future__ import annotations
+
+import math
+from collections import OrderedDict
+from typing import Any, Dict, List, Optional, Tuple
+
+import numpy as np
+
+from .. import stats
+from .api import InputError, _dataset, _num
+from .store import Dataset
+
+ALTS = ("two-sided", "greater", "less")
+
+
+def _col(ds: Dataset, name: Any, label: str = "数据列") -> np.ndarray:
+    if not isinstance(name, str) or name not in ds.columns:
+        raise InputError(f"请选择{label}")
+    if not ds.is_numeric(name):
+        raise InputError(f"列「{name}」不是数值列")
+    return ds.numeric(name)
+
+
+def _opt_float(req: Dict[str, Any], key: str) -> Optional[float]:
+    v = req.get(key)
+    if v is None or v == "":
+        return None
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        raise InputError(f"{key} 须为数字")
+    if not math.isfinite(v):
+        raise InputError(f"{key} 须为有限数")
+    return v
+
+
+def _labels(ds: Dataset, name: Any) -> List[Any]:
+    """分组列的值（数值列的缺失值记为 None，文字列的空串记为 None）。"""
+    if not isinstance(name, str) or name not in ds.columns:
+        raise InputError("请选择分组列")
+    col = ds.columns[name]
+    if ds.is_numeric(name):
+        return [None if not math.isfinite(v) else (int(v) if float(v).is_integer() else float(v)) for v in col]
+    return [None if v == "" else v for v in col]
+
+
+def _groups(ds: Dataset, req: Dict[str, Any], need: Optional[int] = 2) -> List[Tuple[str, np.ndarray]]:
+    """两种数据格式：给 by（一列数值 + 一列分组）或 columns（每列一组）。need 为所需组数（None 表示至少 2 组）。"""
+    if req.get("by"):
+        x = _col(ds, req.get("column"))
+        groups: "OrderedDict[Any, list]" = OrderedDict()
+        for v, g in zip(x, _labels(ds, req["by"])):
+            if g is not None:
+                groups.setdefault(g, []).append(v)
+        out = [(str(k), np.array(v)) for k, v in groups.items()]
+        if len(out) > 50:
+            raise InputError("分组太多（超过 50 组），请检查分组列")
+    else:
+        cols = req.get("columns")
+        if not isinstance(cols, list):
+            cols = [c for c in (req.get("column"), req.get("column2")) if c]
+        out = [(c, _col(ds, c)) for c in cols]
+    if need is not None and len(out) != need:
+        raise InputError(f"需要正好 {need} 组数据，现在是 {len(out)} 组")
+    if need is None and len(out) < 2:
+        raise InputError("至少需要 2 组数据")
+    return out
+
+
+def _alt(req: Dict[str, Any]) -> Tuple[str, float]:
+    alt = req.get("alternative", "two-sided")
+    if alt not in ALTS:
+        raise InputError("备择假设须为 two-sided、greater 或 less")
+    return alt, _num(req, "conf", 0.95, 0.5, 0.999)
+
+
+def _counts(ds: Dataset, col: str, event: Any) -> Tuple[int, int, str]:
+    """把一列转成（事件数, 有效个数, 事件说明）。数值列默认事件值为 1；文字列须指定事件值。"""
+    if not isinstance(col, str) or col not in ds.columns:
+        raise InputError("请选择数据列")
+    if ds.is_numeric(col):
+        x = ds.numeric(col)
+        x = x[np.isfinite(x)]
+        ev = 1.0 if event in (None, "") else _opt_float({"event": event}, "event")
+        return int(np.sum(x == ev)), int(x.size), f"{col} = {ev:g}"
+    vals = [v for v in ds.text(col) if v != ""]
+    if event in (None, ""):
+        raise InputError("文字列请填写“事件”对应的值")
+    return sum(v == str(event) for v in vals), len(vals), f"{col} = {event}"
+
+
+# ------------------------------------------------------------------ 接口
+def normality(req: Dict[str, Any]) -> Dict[str, Any]:
+    ds = _dataset(req)
+    x = _col(ds, req.get("column"))
+    try:
+        out = stats.normality_report(x)
+    except stats.StatsError as e:
+        raise InputError(str(e))
+    out["input"] = {"dataset": ds.name, "column": req["column"], "missing": int(np.sum(~np.isfinite(x)))}
+    return out
+
+
+def capability(req: Dict[str, Any]) -> Dict[str, Any]:
+    ds = _dataset(req)
+    x = _col(ds, req.get("column"))
+    sub = req.get("subgroup") or {}
+    groups, size = None, None
+    if sub.get("column"):
+        groups = _labels(ds, sub["column"])
+        groups = [float("nan") if g is None else g for g in groups]
+    elif sub.get("size"):
+        size = _num(sub, "size", 1, 1, 1000, int)
+    within = req.get("within", "auto")
+    if within not in ("auto", "pooled", "rbar", "sbar", "mr", "median_mr"):
+        raise InputError("组内标准差方法无效")
+    transform = req.get("transform", "none")
+    lam = _opt_float(req, "lambda")
+    if lam is not None and not -5 <= lam <= 5:
+        raise InputError("λ 须在 −5 到 5 之间")
+    try:
+        out = stats.capability(x, _opt_float(req, "lsl"), _opt_float(req, "usl"), _opt_float(req, "target"),
+                               groups=groups, size=size, within=within, transform=transform, lam=lam,
+                               conf=_num(req, "conf", 0.95, 0.5, 0.999))
+    except stats.StatsError as e:
+        raise InputError(str(e))
+    out["input"] = {"dataset": ds.name, "column": req["column"], "subgroup": sub or None}
+    return out
+
+
+TESTS = {
+    "t_one": "单样本 t 检验", "t_two": "双样本 t 检验", "t_paired": "配对 t 检验",
+    "prop_one": "单比例检验", "prop_two": "双比例检验",
+    "var_one": "单方差检验", "var_two": "双方差检验", "anova": "单因子方差分析", "levene": "等方差检验（多组）",
+    "sign": "符号检验", "wilcoxon": "Wilcoxon 符号秩检验", "mann_whitney": "Mann-Whitney 检验",
+}
+
+
+def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
+    kind = req.get("test")
+    if kind not in TESTS:
+        raise InputError("不支持的检验")
+    alt, conf = _alt(req)
+    info: Dict[str, Any] = {"test": kind}
+    try:
+        if kind in ("prop_one", "prop_two") and req.get("summary"):
+            s = req["summary"]
+            if not isinstance(s, dict):
+                raise InputError("汇总数据格式不对")
+            if kind == "prop_one":
+                res = stats.prop_one(_num(s, "k", 0, 0, 1e9, int), _num(s, "n", 1, 1, 1e9, int),
+                                     _num(req, "p0", 0.5, 1e-9, 1 - 1e-9), alt, conf, req.get("method", "exact"))
+            else:
+                res = stats.prop_two(_num(s, "k1", 0, 0, 1e9, int), _num(s, "n1", 1, 1, 1e9, int),
+                                     _num(s, "k2", 0, 0, 1e9, int), _num(s, "n2", 1, 1, 1e9, int), alt, conf,
+                                     bool(req.get("pooled", True)))
+            info["summary"] = s
+            res["input"] = info
+            return res
+        ds = _dataset(req)
+        info["dataset"] = ds.name
+        if kind == "t_one":
+            res = stats.t_one(_col(ds, req.get("column")), _num(req, "mu0", 0.0), alt, conf)
+        elif kind == "t_two":
+            (l1, x), (l2, y) = _groups(ds, req, 2)
+            info["groups"] = [l1, l2]
+            res = stats.t_two(x, y, bool(req.get("equal_var", False)), _num(req, "diff0", 0.0), alt, conf)
+        elif kind == "t_paired":
+            res = stats.t_paired(_col(ds, req.get("column")), _col(ds, req.get("column2"), "第 2 列"),
+                                 _num(req, "diff0", 0.0), alt, conf)
+        elif kind == "prop_one":
+            k, n, ev = _counts(ds, req.get("column"), req.get("event"))
+            info["event"] = ev
+            res = stats.prop_one(k, n, _num(req, "p0", 0.5, 1e-9, 1 - 1e-9), alt, conf, req.get("method", "exact"))
+        elif kind == "prop_two":
+            if req.get("by"):
+                labs = _labels(ds, req["by"])
+                col = req.get("column")
+                keys = list(OrderedDict.fromkeys(g for g in labs if g is not None))
+                if len(keys) != 2:
+                    raise InputError(f"分组列须正好有 2 组，现在是 {len(keys)} 组")
+                cnt = []
+                for key in keys:
+                    mask = [g == key for g in labs]
+                    sub = Dataset("tmp", "tmp", "tmp",
+                                  OrderedDict([(col, ds.columns[col][np.array(mask)] if ds.is_numeric(col)
+                                                else [v for v, m in zip(ds.columns[col], mask) if m])]), {})
+                    cnt.append(_counts(sub, col, req.get("event")))
+                info["groups"] = [str(k) for k in keys]
+            else:
+                cnt = [_counts(ds, req.get("column"), req.get("event")),
+                       _counts(ds, req.get("column2"), req.get("event"))]
+                info["groups"] = [req.get("column"), req.get("column2")]
+            info["event"] = cnt[0][2]
+            res = stats.prop_two(cnt[0][0], cnt[0][1], cnt[1][0], cnt[1][1], alt, conf, bool(req.get("pooled", True)))
+        elif kind == "var_one":
+            res = stats.var_one(_col(ds, req.get("column")), _num(req, "sigma0", 1.0, 1e-300), alt, conf)
+        elif kind == "var_two":
+            (l1, x), (l2, y) = _groups(ds, req, 2)
+            info["groups"] = [l1, l2]
+            res = stats.var_two(x, y, 1.0, alt, conf)
+        elif kind in ("anova", "levene"):
+            gs = _groups(ds, req, None)
+            info["groups"] = [g[0] for g in gs]
+            res = stats.anova_oneway(*[g[1] for g in gs]) if kind == "anova" else stats.levene(*[g[1] for g in gs])
+        elif kind == "sign":
+            res = stats.sign_test(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, conf)
+        elif kind == "wilcoxon":
+            y = _col(ds, req.get("column2"), "第 2 列") if req.get("column2") else None
+            res = stats.wilcoxon(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, y)
+        else:
+            (l1, x), (l2, y) = _groups(ds, req, 2)
+            info["groups"] = [l1, l2]
+            res = stats.mann_whitney(x, y, alt)
+    except stats.StatsError as e:
+        raise InputError(str(e))
+    for k in ("column", "column2", "by"):
+        if req.get(k):
+            info[k] = req[k]
+    res["input"] = info
+    return res
+
+
+def tests_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
+    return {"tests": [{"id": k, "name": v} for k, v in TESTS.items()]}

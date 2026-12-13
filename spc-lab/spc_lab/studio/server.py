@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import api, importer
+from . import analysis, api, importer
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
@@ -27,8 +27,12 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/data/simulate": api.data_simulate,
     "/api/data/preview": api.data_preview,
     "/api/data/delete": api.data_delete,
+    "/api/data/export": api.data_export,
     "/api/data/import": api.data_import,
     "/api/data/transform": api.data_transform,
+    "/api/stats/normality": analysis.normality,
+    "/api/stats/capability": analysis.capability,
+    "/api/stats/test": analysis.hypothesis_test,
 }
 GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/presets": api.presets,

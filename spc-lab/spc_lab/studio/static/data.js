@@ -11,7 +11,13 @@ function renderDatasetList(list) {
     const pv = el("button", { class: "btn-small" }, "预览"); pv.onclick = () => preview(d.id);
     const rm = el("button", { class: "btn-small" }, "删除");
     rm.onclick = async () => { const r = await post("/api/data/delete", { dataset: d.id }); if (previewId === d.id) $("dsPreview").innerHTML = ""; setDatasets(r.datasets); };
-    ops.append(pv, document.createTextNode(" "), rm);
+    const ex = el("button", { class: "btn-small" }, "导出 CSV");
+    ex.onclick = async () => {
+      const r = await post("/api/data/export", { dataset: d.id });
+      const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + r.csv], { type: "text/csv" })), download: r.filename });
+      document.body.append(a); a.click(); a.remove();
+    };
+    ops.append(pv, document.createTextNode(" "), ex, document.createTextNode(" "), rm);
     return [d.name, src[d.source] || d.source, d.rows, d.cols, ops];
   })));
 }

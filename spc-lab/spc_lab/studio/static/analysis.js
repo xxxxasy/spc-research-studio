@@ -1,0 +1,229 @@
+"use strict";
+// 分析页：正态性、过程能力、假设检验。计算都在本机 Python 里完成，这里只负责表单和画图。
+
+let anDs = null;
+const show = (id, on) => $(id).classList.toggle("hidden", !on);
+const numOrNull = (id) => { const v = $(id).value.trim(); return v === "" ? null : Number(v); };
+
+// 每个检验需要哪些输入：col2 = 两组（by 或两列），paired = 两列配对，multi = 多组，h0 = 假设值的说明
+const TEST_FORM = {
+  t_one: { h0: "假设均值 μ₀", alt: true },
+  t_two: { col2: true, h0: "假设的均值差 μ₁ − μ₂", alt: true, eq: true },
+  t_paired: { paired: true, h0: "假设的平均差（第 1 列 − 第 2 列）", alt: true },
+  anova: { col2: true, multi: true },
+  prop_one: { prop: true, h0: "假设比例 p₀", h0Default: 0.5, alt: true },
+  prop_two: { prop: true, col2: true, alt: true },
+  var_one: { h0: "假设标准差 σ₀", h0Default: 1, alt: true },
+  var_two: { col2: true, alt: true },
+  levene: { col2: true, multi: true },
+  sign: { h0: "假设中位数", alt: true },
+  wilcoxon: { h0: "假设中位数（填了第 2 列则为配对差的中位数）", alt: true, optPaired: true },
+  mann_whitney: { col2: true, alt: true },
+};
+
+function syncAnalysisForm() {
+  const kind = $("anKind").value, test = $("anTest").value, f = kind === "test" ? TEST_FORM[test] : {};
+  const summary = kind === "test" && f.prop && $("anSum").value === "1";
+  show("anTestBox", kind === "test");
+  show("anCapBox", kind === "capability");
+  show("anSumBox", kind === "test" && !!f.prop);
+  show("anColBox", !summary);
+  const two = kind === "test" && (f.col2 || f.paired || f.optPaired) && !summary;
+  show("anCol2Box", two);
+  if (two) {
+    const fixedCols = f.paired || f.optPaired;
+    if (fixedCols) $("anLayout").value = "cols";
+    $("anLayout").disabled = !!fixedCols;
+    const byMode = $("anLayout").value === "by";
+    show("anByBox", byMode);
+    show("anC2Box", !byMode && !f.multi);
+    show("anColsBox", !byMode && !!f.multi);
+    $("anCol2Label").textContent = f.optPaired ? "第 2 列（配对时填，可不填）" : "第 2 列";
+    $("anColLabel").textContent = byMode ? "数据列" : (f.multi ? "数据列（不用）" : "第 1 列");
+    show("anColBox", byMode || !f.multi);
+  } else {
+    $("anColLabel").textContent = "数据列";
+  }
+  show("anPropBox", kind === "test" && !!f.prop);
+  show("anEventBox", !summary);
+  show("anCountBox", summary);
+  show("anCount2", summary && test === "prop_two");
+  show("anMethodBox", test === "prop_one");
+  show("anH0Box", kind === "test" && !!f.h0);
+  if (f.h0) $("anH0Label").textContent = f.h0;
+  show("anEqBox", kind === "test" && !!f.eq);
+  show("anAltBox", kind === "test" && !!f.alt);
+  show("anSubColBox", kind === "capability" && $("anSubMode").value === "column");
+  show("anSubSizeBox", kind === "capability" && $("anSubMode").value === "size");
+  show("anLamBox", kind === "capability" && $("anTransform").value === "boxcox");
+  // 文字列也能作为比例检验的数据列
+  columnSelect($("anCol"), anDs, { kind: kind === "test" && f.prop ? "all" : "number" });
+}
+
+function fillAnalysisColumns(ds) {
+  anDs = ds;
+  columnSelect($("anCol"), ds);
+  columnSelect($("anCol2"), ds, { allowNone: true, noneText: "（选择一列）" });
+  columnSelect($("anCols"), ds, { multiple: true });
+  columnSelect($("anBy"), ds, { kind: "all" });
+  columnSelect($("anSubCol"), ds, { kind: "all" });
+  syncAnalysisForm();
+}
+
+function analysisRequest() {
+  const kind = $("anKind").value;
+  const base = { dataset: anDs && anDs.id, column: $("anCol").value };
+  if (kind === "normality") return ["/api/stats/normality", base];
+  if (kind === "capability") {
+    const mode = $("anSubMode").value;
+    return ["/api/stats/capability", { ...base, lsl: numOrNull("anLsl"), usl: numOrNull("anUsl"), target: numOrNull("anTarget"),
+      subgroup: mode === "column" ? { column: $("anSubCol").value } : mode === "size" ? { size: +$("anSubSize").value } : null,
+      within: $("anWithin").value, transform: $("anTransform").value, lambda: numOrNull("anLam") }];
+  }
+  const test = $("anTest").value, f = TEST_FORM[test];
+  const req = { ...base, test, alternative: $("anAlt").value, conf: +$("anConf").value };
+  if (f.prop && $("anSum").value === "1") {
+    req.summary = test === "prop_one" ? { k: +$("anK1").value, n: +$("anN1").value }
+      : { k1: +$("anK1").value, n1: +$("anN1").value, k2: +$("anK2").value, n2: +$("anN2").value };
+  }
+  if (f.col2 || f.paired || f.optPaired) {
+    if ($("anLayout").value === "by" && !f.paired && !f.optPaired) req.by = $("anBy").value;
+    else if (f.multi) req.columns = [...$("anCols").selectedOptions].map(o => o.value);
+    else if ($("anCol2").value) req.column2 = $("anCol2").value;
+  }
+  if (f.prop) { req.event = $("anEvent").value; req.method = $("anMethod").value; }
+  if (f.eq) req.equal_var = $("anEq").value === "1";
+  const h0Key = { t_one: "mu0", t_two: "diff0", t_paired: "diff0", prop_one: "p0", var_one: "sigma0", sign: "m0", wilcoxon: "m0" }[test];
+  if (h0Key) req[h0Key] = Number($("anH0").value);
+  return ["/api/stats/test", req];
+}
+
+// ---------------------------------------------------------------- 画图
+function histPlot(hg, spec) {
+  const W = 760, H = 240, L = 40, R = 10, T = 14, B = 24;
+  const xs = [...hg.edges, ...hg.grid];
+  const lo = Math.min(...xs), hi = Math.max(...xs);
+  const top = Math.max(...hg.counts, ...hg.within, ...hg.overall) * 1.08 || 1;
+  const X = v => L + (W - L - R) * (v - lo) / (hi - lo || 1), Y = v => T + (H - T - B) * (1 - v / top);
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  hg.counts.forEach((c, i) => svg.append(svgEl("rect", { x: X(hg.edges[i]) + 0.5, y: Y(c), width: Math.max(X(hg.edges[i + 1]) - X(hg.edges[i]) - 1, 0.5),
+    height: Y(0) - Y(c), fill: color(0), "fill-opacity": 0.35 })));
+  [["within", color(1), "none"], ["overall", color(2), "5 3"]].forEach(([k, c, dash]) => {
+    const d = hg.grid.map((g, i) => `${i ? "L" : "M"}${X(g).toFixed(1)},${Y(hg[k][i]).toFixed(1)}`).join("");
+    svg.append(svgEl("path", { d, fill: "none", stroke: c, "stroke-width": 1.6, "stroke-dasharray": dash }));
+  });
+  [["LSL", spec.lsl], ["目标", spec.target], ["USL", spec.usl]].forEach(([name, v]) => {
+    if (v === null || v === undefined) return;
+    const col = name === "目标" ? "var(--good)" : "var(--bad)";
+    svg.append(svgEl("line", { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: col, "stroke-dasharray": "6 3" }));
+    const t = svgEl("text", { x: X(v), y: T - 2, "text-anchor": "middle" }); t.textContent = name; svg.append(t);
+  });
+  [lo, (lo + hi) / 2, hi].forEach(v => { const t = svgEl("text", { x: X(v), y: H - 6, "text-anchor": "middle" }); t.textContent = fmt(v, 3); svg.append(t); });
+  return svg;
+}
+
+function probPlot(pl) {
+  const W = 760, H = 260, L = 44, R = 10, T = 10, B = 24;
+  const ticks = [0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99];
+  const qt = { 0.01: -2.326, 0.05: -1.645, 0.25: -0.674, 0.5: 0, 0.75: 0.674, 0.95: 1.645, 0.99: 2.326 };
+  const qlo = Math.min(-2.5, ...pl.q), qhi = Math.max(2.5, ...pl.q);
+  const { mean, sd } = pl.line;
+  const xlo = Math.min(...pl.x, mean + sd * qlo), xhi = Math.max(...pl.x, mean + sd * qhi);
+  const X = v => L + (W - L - R) * (v - xlo) / (xhi - xlo || 1), Y = q => T + (H - T - B) * (1 - (q - qlo) / (qhi - qlo));
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const axis = getComputedStyle(document.documentElement).getPropertyValue("--line").trim();
+  ticks.forEach(p => { svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(qt[p]), y2: Y(qt[p]), stroke: axis }));
+    const t = svgEl("text", { x: L - 4, y: Y(qt[p]) + 4, "text-anchor": "end" }); t.textContent = `${p * 100}%`; svg.append(t); });
+  svg.append(svgEl("line", { x1: X(mean + sd * qlo), y1: Y(qlo), x2: X(mean + sd * qhi), y2: Y(qhi), stroke: color(1), "stroke-width": 1.5 }));
+  pl.x.forEach((v, i) => svg.append(svgEl("circle", { cx: X(v), cy: Y(pl.q[i]), r: 2.4, fill: color(0) })));
+  [xlo, (xlo + xhi) / 2, xhi].forEach(v => { const t = svgEl("text", { x: X(v), y: H - 6, "text-anchor": "middle" }); t.textContent = fmt(v, 3); svg.append(t); });
+  return svg;
+}
+
+// ---------------------------------------------------------------- 显示结果
+const verdict = (p, alpha = 0.05) => p === null || p === undefined ? "" :
+  (p < alpha ? `p = ${fmt(p, 4)} < ${alpha}：在 ${alpha * 100}% 水平上拒绝原假设。` : `p = ${fmt(p, 4)} ≥ ${alpha}：没有足够证据拒绝原假设。`);
+const ciText = (ci) => !ci ? "—" : `[${ci[0] === null ? "−∞" : fmt(ci[0])}, ${ci[1] === null ? "+∞" : fmt(ci[1])}]`;
+const notesList = (notes) => { const box = el("div"); (notes || []).forEach(n => box.append(el("div", { class: "why" }, n))); return box; };
+
+function renderNormality(r, out) {
+  out.append(el("h2", {}, `正态性：${r.input.column}`));
+  const sw = r.shapiro_wilk, ad = r.anderson_darling;
+  out.append(table(["检验", "统计量", "p 值", "结论（α = 0.05）"], [
+    ["Shapiro-Wilk", sw.error ? "—" : `W = ${fmt(sw.W)}`, sw.error ? "—" : sw.p, sw.error || (sw.p < 0.05 ? "不像正态分布" : "与正态分布相容")],
+    ["Anderson-Darling", ad.error ? "—" : `A² = ${fmt(ad.A2)}`, ad.error ? "—" : ad.p, ad.error || (ad.p < 0.05 ? "不像正态分布" : "与正态分布相容")],
+  ]));
+  out.append(el("h2", { style: "margin-top:14px" }, "正态概率图"));
+  out.append(el("p", { class: "small" }, "点越贴近直线越像正态分布；两端弯曲说明有偏态或厚尾。"));
+  out.append(probPlot(r.plot));
+  const d = r.describe;
+  out.append(el("h2", { style: "margin-top:14px" }, "描述统计"));
+  out.append(table(["n", "缺失", "均值", "标准差", "最小", "Q1", "中位数", "Q3", "最大", "偏度", "峰度"],
+    [[d.n, r.input.missing, d.mean, d.sd, d.min, d.q1, d.median, d.q3, d.max, d.skewness, d.kurtosis]], { left: 0 }));
+}
+
+function renderCapability(r, out) {
+  out.append(el("h2", {}, `过程能力：${r.input.column}`));
+  out.append(notesList(r.notes));
+  const lg = el("div", { class: "legend" });
+  out.append(lg);
+  [["直方图", color(0)], ["组内（短期）正态曲线", color(1)], ["整体（长期）正态曲线", color(2)]].forEach(([t, c]) => { const s = el("span", {}, t); s.style.setProperty("--c", c); lg.append(s); });
+  const spec = r.boxcox ? r.boxcox.spec_transformed : r.spec;
+  out.append(histPlot(r.histogram, spec));
+  const w = r.within, o = r.overall;
+  out.append(table(["", "组内（Cp 系列）", "整体（Pp 系列）"], [
+    ["标准差", r.sd_within, r.sd_overall],
+    ["Cp / Pp", w.Cp, o.Pp], ["CPL / PPL", w.CPL, o.PPL], ["CPU / PPU", w.CPU, o.PPU], ["Cpk / Ppk", w.Cpk, o.Ppk],
+  ], { digits: 3 }));
+  out.append(el("p", { class: "small" }, `均值 ${fmt(r.mean)}，n = ${r.n}${r.subgroups ? `，${r.subgroups.count} 个子组` : ""}。组内标准差：${r.within_method}。` +
+    `Ppk 的 ${o.conf * 100}% 置信区间 ${ciText(o.Ppk_ci)}${o.Pp_ci ? `，Pp ${ciText(o.Pp_ci)}` : ""}${o.Cpm !== null ? `，Cpm = ${fmt(o.Cpm, 3)}` : ""}。`));
+  const pp = r.ppm;
+  out.append(table(["不合格品率（PPM）", "低于下限", "高于上限", "合计"], [
+    ["实际观测", pp.observed.below, pp.observed.above, pp.observed.total],
+    ["预期（整体）", pp.expected_overall.below, pp.expected_overall.above, pp.expected_overall.total],
+    ["预期（组内）", pp.expected_within.below, pp.expected_within.above, pp.expected_within.total],
+  ], { digits: 1 }));
+  if (r.boxcox) out.append(el("p", { class: "small" }, `Box-Cox：最大似然 λ = ${fmt(r.boxcox.lambda_mle, 3)}（95% 区间 ${ciText(r.boxcox.lambda_ci)}），` +
+    `取整后为 ${r.boxcox.lambda_rounded}，本次使用 λ = ${fmt(r.boxcox.lambda_used, 3)}。`));
+  if (r.normality) out.append(el("p", { class: "small" }, `${r.boxcox ? "变换后" : ""}数据的 Anderson-Darling 正态性检验 p = ${fmt(r.normality.p, 4)}。`));
+}
+
+function renderTest(r, out) {
+  out.append(el("h2", {}, r.name));
+  out.append(el("p", {}, r.hypothesis));
+  out.append(el("p", {}, verdict(r.p)));
+  const rows = [[r.statistic.name, r.statistic.value], ["p 值", r.p]];
+  if (r.df !== undefined) rows.push(["自由度", Array.isArray(r.df) ? r.df.map(v => fmt(v, 2)).join("，") : fmt(r.df, 2)]);
+  if (r.estimate !== undefined) rows.push(["估计值", r.estimate]);
+  if (r.ci) rows.push([`${fmt((r.conf || 0.95) * 100, 1)}% 置信${r.alternative === "two-sided" ? "区间" : "界"}`, ciText(r.ci)]);
+  if (r.n !== undefined) rows.push(["样本量", Array.isArray(r.n) ? r.n.join("，") : r.n]);
+  if (r.means) rows.push(["各组均值", r.means.map(v => fmt(v)).join("，")]);
+  if (r.sds) rows.push(["各组标准差", r.sds.map(v => fmt(v)).join("，")]);
+  if (r.medians) rows.push(["各组中位数", r.medians.map(v => fmt(v)).join("，")]);
+  if (r.props) rows.push(["各组比例", r.props.map(v => fmt(v)).join("，")]);
+  if (r.fisher_p !== undefined) rows.push(["Fisher 精确检验 p 值", r.fisher_p]);
+  if (r.levene) rows.push(["Brown-Forsythe（Levene）p 值", r.levene.p]);
+  if (r.counts) rows.push(["大于 / 小于 / 等于假设值", `${r.counts.above} / ${r.counts.below} / ${r.counts.equal}`]);
+  if (r.method) rows.push(["p 值算法", r.method]);
+  if (r.r2 !== undefined) rows.push(["R²（组间平方和占比）", r.r2]);
+  const inp = r.input || {};
+  if (inp.groups) rows.push(["组", inp.groups.join("，")]);
+  if (inp.event) rows.push(["事件", inp.event]);
+  out.append(table(["项目", "值"], rows));
+  out.append(notesList(r.notes));
+}
+
+$("anRun").onclick = async () => {
+  const btn = $("anRun"), msg = $("anMsg"), out = $("anOut");
+  busy(btn, msg, "正在计算……");
+  try {
+    const [url, req] = analysisRequest();
+    const r = await post(url, req);
+    btn.disabled = false; msg.textContent = "";
+    out.innerHTML = "";
+    ({ "/api/stats/normality": renderNormality, "/api/stats/capability": renderCapability, "/api/stats/test": renderTest })[url](r, out);
+  } catch (e) { fail(btn, msg, e); }
+};
+["anKind", "anTest", "anSum", "anLayout", "anSubMode", "anTransform"].forEach(id => $(id).addEventListener("change", syncAnalysisForm));
+$("anTest").addEventListener("change", () => { const f = TEST_FORM[$("anTest").value]; $("anH0").value = f.h0Default ?? 0; });
+datasetSelect($("anDs"), fillAnalysisColumns);

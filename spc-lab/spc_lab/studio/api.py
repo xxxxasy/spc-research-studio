@@ -259,6 +259,29 @@ def data_preview(req: Dict[str, Any]) -> Dict[str, Any]:
     return {"dataset": ds.info(), "summary": ds.summary(), "offset": offset, "rows": rows}
 
 
+def data_export(req: Dict[str, Any]) -> Dict[str, Any]:
+    """把数据集转成 CSV 文本（网页端加上 BOM 后下载，Excel 能正确显示中文）。缺失值写成空白。"""
+    import csv
+    import io
+    ds = _dataset(req)
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(list(ds.columns))
+    cols = [ds.columns[c] for c in ds.columns]
+    num = [ds.is_numeric(c) for c in ds.columns]
+    def cell(v, numeric):
+        if not numeric:
+            return v
+        v = float(v)
+        if not np.isfinite(v):
+            return ""
+        return str(int(v)) if v.is_integer() and abs(v) < 1e15 else repr(v)
+    for i in range(ds.rows):
+        w.writerow([cell(col[i], n) for col, n in zip(cols, num)])
+    safe = "".join(ch for ch in ds.name if ch not in '\\/:*?"<>|')[:80] or "数据集"
+    return {"filename": f"{safe}.csv", "csv": buf.getvalue()}
+
+
 def data_delete(req: Dict[str, Any]) -> Dict[str, Any]:
     try:
         STORE.remove(req.get("dataset"))

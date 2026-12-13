@@ -14,6 +14,7 @@
 <nav class="tabs">
   <button data-tab="sim">模拟与 ARL</button>
   <button data-tab="data">数据</button>
+  <button data-tab="analysis">分析</button>
 </nav>
 
 <section class="tab page wide" id="tab-sim">
@@ -106,7 +107,7 @@
 <section class="tab page hidden" id="tab-data">
   <div class="panel">
     <h2>数据集</h2>
-    <p class="small">数据集只保存在控制台运行期间的内存里，关掉控制台就清空；需要保留的结果请导出。</p>
+    <p class="small">数据集只保存在控制台运行期间的内存里，关掉控制台就清空；需要保留的数据请点“导出 CSV”。</p>
     <div id="dsList" class="scroll"></div>
   </div>
   <div class="panel" id="importPanel">
@@ -158,9 +159,106 @@
   </div>
 </section>
 
+<section class="tab page wide hidden" id="tab-analysis">
+<div>
+  <div class="panel">
+    <h2>选择数据与分析</h2>
+    <label for="anDs">数据集</label><select id="anDs"></select>
+    <label for="anKind">分析</label>
+    <select id="anKind">
+      <option value="normality">正态性检验（Shapiro-Wilk、Anderson-Darling、概率图）</option>
+      <option value="capability">过程能力（Cp、Cpk、Pp、Ppk）</option>
+      <option value="test">假设检验</option>
+    </select>
+    <div id="anTestBox" class="hidden">
+      <label for="anTest">检验</label>
+      <select id="anTest">
+        <optgroup label="均值">
+          <option value="t_one">单样本 t 检验</option>
+          <option value="t_two">双样本 t 检验</option>
+          <option value="t_paired">配对 t 检验</option>
+          <option value="anova">单因子方差分析（多组均值）</option>
+        </optgroup>
+        <optgroup label="比例">
+          <option value="prop_one">单比例检验</option>
+          <option value="prop_two">双比例检验</option>
+        </optgroup>
+        <optgroup label="方差">
+          <option value="var_one">单方差检验（卡方）</option>
+          <option value="var_two">双方差检验（F 与 Levene）</option>
+          <option value="levene">等方差检验（多组 Levene）</option>
+        </optgroup>
+        <optgroup label="非参数">
+          <option value="sign">符号检验（中位数）</option>
+          <option value="wilcoxon">Wilcoxon 符号秩检验</option>
+          <option value="mann_whitney">Mann-Whitney 检验（两组）</option>
+        </optgroup>
+      </select>
+      <div id="anSumBox" class="hidden">
+        <label for="anSum">数据来源</label>
+        <select id="anSum"><option value="0">用数据集里的列</option><option value="1">直接填汇总数（事件数 / 试验数）</option></select>
+      </div>
+    </div>
+    <div id="anColBox">
+      <label for="anCol" id="anColLabel">数据列</label><select id="anCol"></select>
+    </div>
+    <div id="anCol2Box" class="hidden">
+      <label for="anLayout">两组数据的格式</label>
+      <select id="anLayout"><option value="by">一列数据 + 一列分组</option><option value="cols">每组一列</option></select>
+      <div id="anByBox"><label for="anBy">分组列</label><select id="anBy"></select></div>
+      <div id="anC2Box"><label for="anCol2" id="anCol2Label">第 2 列</label><select id="anCol2"></select></div>
+      <div id="anColsBox" class="hidden"><label for="anCols">各组所在的列（按住 ⌘ 多选）</label><select id="anCols" multiple size="5"></select></div>
+    </div>
+    <div id="anPropBox" class="hidden">
+      <div id="anEventBox"><label for="anEvent">“事件”对应的值（数值列默认 1）</label><input id="anEvent" placeholder="例如 1 或 不合格"></div>
+      <div id="anCountBox" class="hidden">
+        <div class="row"><div><label for="anK1">事件数</label><input id="anK1" type="number" min="0" step="1" value="7"></div>
+          <div><label for="anN1">试验数</label><input id="anN1" type="number" min="1" step="1" value="20"></div></div>
+        <div class="row" id="anCount2"><div><label for="anK2">第 2 组事件数</label><input id="anK2" type="number" min="0" step="1" value="12"></div>
+          <div><label for="anN2">第 2 组试验数</label><input id="anN2" type="number" min="1" step="1" value="20"></div></div>
+      </div>
+      <div id="anMethodBox"><label for="anMethod">计算方法</label>
+        <select id="anMethod"><option value="exact">精确二项检验</option><option value="normal">正态近似</option></select></div>
+    </div>
+    <div id="anH0Box" class="hidden"><label for="anH0" id="anH0Label">假设值</label><input id="anH0" type="number" step="any" value="0"></div>
+    <div id="anEqBox" class="hidden"><label for="anEq">方差</label>
+      <select id="anEq"><option value="0">不假定相等（Welch，推荐）</option><option value="1">假定相等</option></select></div>
+    <div id="anAltBox" class="hidden">
+      <div class="row">
+        <div><label for="anAlt">备择假设</label><select id="anAlt"><option value="two-sided">不等于（双侧）</option><option value="greater">大于</option><option value="less">小于</option></select></div>
+        <div><label for="anConf">置信水平</label><input id="anConf" type="number" min="0.5" max="0.999" step="0.01" value="0.95"></div>
+      </div>
+    </div>
+    <div id="anCapBox" class="hidden">
+      <div class="row">
+        <div><label for="anLsl">规格下限</label><input id="anLsl" type="number" step="any" placeholder="可不填"></div>
+        <div><label for="anUsl">规格上限</label><input id="anUsl" type="number" step="any" placeholder="可不填"></div>
+        <div><label for="anTarget">目标值</label><input id="anTarget" type="number" step="any" placeholder="可不填"></div>
+      </div>
+      <label for="anSubMode">子组</label>
+      <select id="anSubMode"><option value="none">单值数据（每个值一个子组）</option><option value="column">按一列分组</option><option value="size">每几行一个子组</option></select>
+      <div id="anSubColBox" class="hidden"><label for="anSubCol">子组列</label><select id="anSubCol"></select></div>
+      <div id="anSubSizeBox" class="hidden"><label for="anSubSize">子组大小</label><input id="anSubSize" type="number" min="2" step="1" value="5"></div>
+      <label for="anWithin">组内标准差的估计方法</label>
+      <select id="anWithin"><option value="auto">默认（单值：平均移动极差；有子组：合并标准差）</option>
+        <option value="median_mr">单值：移动极差中位数</option><option value="rbar">有子组：平均极差 R̄</option><option value="sbar">有子组：平均标准差 S̄</option></select>
+      <div class="row">
+        <div><label for="anTransform">非正态处理</label><select id="anTransform"><option value="none">不变换</option><option value="boxcox">Box-Cox 变换</option></select></div>
+        <div id="anLamBox" class="hidden"><label for="anLam">λ（空着则自动估计）</label><input id="anLam" type="number" step="0.1" min="-5" max="5"></div>
+      </div>
+    </div>
+    <div class="actions"><button class="primary" id="anRun">计算</button></div>
+    <div id="anMsg" class="msg"></div>
+  </div>
+  <p class="small">所有结果都由本机 Python 计算。p 值小于 0.05 时，通常认为在 5% 水平上有统计学差异；这只是惯例，请结合样本量和实际意义判断。</p>
+</div>
+<div><div class="panel"><div id="anOut"><p class="small">选择数据集和分析方法后点“计算”。</p></div></div></div>
+</section>
+
 <script src="/static/common.js"></script>
 <script src="/static/sim.js"></script>
 <script src="/static/data.js"></script>
+<script src="/static/analysis.js"></script>
 <script>initTabs(); refreshDatasets().catch(() => {});</script>
 </body>
 </html>
