@@ -111,7 +111,20 @@
   </div>
   <div class="panel" id="importPanel">
     <h2>导入文件</h2>
-    <p class="small">即将支持 CSV 和 Excel。</p>
+    <p class="small">支持 CSV / TXT（逗号、制表符、分号分隔，自动识别 UTF-8 和 GBK 编码）和 Excel .xlsx（旧版 .xls 请先另存为 .xlsx）。文件只在你的电脑上读取。空白、NA、*、# N/A 等记为缺失值。</p>
+    <input id="file" type="file" accept=".csv,.txt,.tsv,.xlsx">
+    <div id="impBox" class="hidden">
+      <div class="row">
+        <div id="sheetBox"><label for="sheet">工作表</label><select id="sheet"></select></div>
+        <div><label for="skip">跳过开头几行</label><input id="skip" type="number" min="0" step="1" value="0"></div>
+        <div><label for="hasHeader">列名</label><select id="hasHeader"><option value="1">第一行是列名</option><option value="0">没有列名（自动命名 C1、C2……）</option></select></div>
+      </div>
+      <label for="impName">数据集名称（可不填）</label><input id="impName">
+      <p class="small" id="impNote"></p>
+      <div id="rawPreview" class="scroll"></div>
+      <div class="actions"><button class="primary" id="doImport">导入为数据集</button></div>
+    </div>
+    <div id="impMsg" class="msg"></div>
   </div>
   <div class="panel">
     <h2>生成模拟数据</h2>
@@ -127,6 +140,22 @@
     <div id="simDsMsg" class="msg"></div>
   </div>
   <div class="panel"><div id="dsPreview"></div></div>
+  <div class="panel hidden" id="tfPanel">
+    <h2>整理当前数据集</h2>
+    <p class="small">每个操作都会生成一个新数据集，原数据不变。</p>
+    <label for="tfCols">选择列（按住 ⌘ 可多选）</label>
+    <select id="tfCols" multiple size="6"></select>
+    <div class="actions">
+      <button id="tfSelect">只保留所选列</button>
+      <button id="tfDrop">删去所选列有缺失的行</button>
+      <button id="tfStack" title="例如每行是一个子组、5 列是 5 个测量值时，合成“值”和“子组”两列">所选列合成一列（宽表转长表）</button>
+    </div>
+    <div class="row" style="align-items:flex-end">
+      <div><label for="tfSize">每几行一个子组</label><input id="tfSize" type="number" min="1" step="1" value="5"></div>
+      <div><button id="tfSub">按固定大小加子组列</button></div>
+    </div>
+    <div id="tfMsg" class="msg"></div>
+  </div>
 </section>
 
 <script src="/static/common.js"></script>

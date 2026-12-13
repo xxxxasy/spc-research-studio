@@ -8,7 +8,7 @@ SPC 研习台的本地后端：SPC 实验引擎（P1）与多模型智能体接�
 
 ## 科研控制台（原模拟工作台）
 
-双击 `启动控制台.command`（旧名 `启动模拟工作台.command` 仍可用），或运行 `python -m spc_lab.studio`（`--port 0` 随机端口，`--no-browser` 不自动打开浏览器）。代码在 `spc_lab/studio/`：`api.py` 计算接口（输入白名单与上限，不接受插件路径）、`server.py` 本机网页服务（只监听 127.0.0.1，拒绝其他主机名与跨站请求）、`presets.py` 场景预设、`store.py` 数据集仓库（内存中，模拟与导入的数据共用）、`static/` 界面（`index.html` 页签框架，`common.js` 公共函数，每页一个 js 文件；服务只提供该文件夹里的 js/css）。单条路径演示由 `spc_lab/engine/path.py` 生成，与蒙特卡洛引擎使用同一随机流定义，测试保证两者的第一次报警一致。
+双击 `启动控制台.command`（旧名 `启动模拟工作台.command` 仍可用），或运行 `python -m spc_lab.studio`（`--port 0` 随机端口，`--no-browser` 不自动打开浏览器）。代码在 `spc_lab/studio/`：`api.py` 计算接口（输入白名单与上限，不接受插件路径）、`server.py` 本机网页服务（只监听 127.0.0.1，拒绝其他主机名与跨站请求）、`presets.py` 场景预设、`store.py` 数据集仓库（内存中，模拟与导入的数据共用）、`importer.py` 读取 CSV/xlsx（只用标准库，拒绝含 DOCTYPE/实体的 xml，解压前检查大小，上传上限 25 MB）、`static/` 界面（`index.html` 页签框架，`common.js` 公共函数，每页一个 js 文件；服务只提供该文件夹里的 js/css）。单条路径演示由 `spc_lab/engine/path.py` 生成，与蒙特卡洛引擎使用同一随机流定义，测试保证两者的第一次报警一致。
 
 ## 控制图库
 
@@ -176,4 +176,4 @@ print(resp.provider, resp.model, resp.text)
 python3 -m unittest discover -s tests -v
 ```
 
-共 98 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。
+共 107 项。在 `research` 环境中全部运行（约 5 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。

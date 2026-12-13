@@ -265,3 +265,115 @@ def data_delete(req: Dict[str, Any]) -> Dict[str, Any]:
     except DataError as e:
         raise InputError(str(e))
     return {"datasets": STORE.list()}
+
+
+# ---------------------------------------------------------------------- 导入文件
+import secrets  # noqa: E402
+import threading  # noqa: E402
+from collections import OrderedDict  # noqa: E402
+
+from . import importer  # noqa: E402
+
+_UPLOADS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()  # 已上传、待确认的文件（只留最近 5 个）
+_UP_LOCK = threading.Lock()
+
+
+def data_upload(data: bytes, filename: str = "") -> Dict[str, Any]:
+    """第一步：读取文件，返回工作表列表和前 20 行原始内容，供用户选工作表、确认列名行。"""
+    try:
+        parsed = importer.read_file(data, filename)
+    except importer.ImportError_ as e:
+        raise InputError(str(e))
+    token = secrets.token_hex(8)
+    with _UP_LOCK:
+        _UPLOADS[token] = {"filename": filename, **parsed}
+        while len(_UPLOADS) > 5:
+            _UPLOADS.popitem(last=False)
+    return {"token": token, "kind": parsed["kind"], "note": parsed["note"], "filename": filename,
+            "sheets": [{"name": s["name"], "rows": len(s["rows"]), "preview": [r[:30] for r in s["rows"][:20]]}
+                       for s in parsed["sheets"]]}
+
+
+def data_import(req: Dict[str, Any]) -> Dict[str, Any]:
+    """第二步：按选定的工作表、列名行和跳过行数生成数据集。"""
+    with _UP_LOCK:
+        up = _UPLOADS.get(str(req.get("token")))
+    if up is None:
+        raise InputError("上传的文件已过期，请重新选择文件")
+    names = [s["name"] for s in up["sheets"]]
+    sheet = req.get("sheet", names[0])
+    if sheet not in names:
+        raise InputError("没有这个工作表")
+    rows = up["sheets"][names.index(sheet)]["rows"]
+    try:
+        cols = importer.to_columns(rows, header=bool(req.get("header", True)),
+                                   skip=_num(req, "skip", 0, 0, max(len(rows) - 1, 0), int))
+    except importer.ImportError_ as e:
+        raise InputError(str(e))
+    base_name = (up["filename"] or "导入数据").rsplit(".", 1)[0]
+    name = str(req.get("name") or (base_name if len(names) == 1 else f"{base_name} · {sheet}"))
+    meta = {"file": up["filename"], "sheet": sheet if up["kind"] == "xlsx" else None, "note": up["note"]}
+    try:
+        ds = STORE.add(name, cols["columns"], "imported", meta)
+    except DataError as e:
+        raise InputError(str(e))
+    return {"dataset": ds.info(), "datasets": STORE.list()}
+
+
+# ---------------------------------------------------------------------- 数据整理（生成新数据集，原数据不变）
+def _cols_arg(req: Dict[str, Any], ds, key: str = "columns", numeric: bool = False, min_n: int = 1) -> List[str]:
+    cols = req.get(key) or []
+    if not isinstance(cols, list) or not min_n <= len(cols) <= 500:
+        raise InputError(f"请至少选择 {min_n} 列")
+    for c in cols:
+        if c not in ds.columns:
+            raise InputError(f"没有列「{c}」")
+        if numeric and not ds.is_numeric(c):
+            raise InputError(f"列「{c}」不是数值列")
+    return cols
+
+
+def data_transform(req: Dict[str, Any]) -> Dict[str, Any]:
+    """op = select（只保留这些列）/ dropna（删去所选列有缺失的行）/ subgroup（按固定大小加子组列）
+    / stack（多列合成一列：宽表转长表，行号作为子组）。"""
+    ds = _dataset(req)
+    op = req.get("op")
+    cols: Dict[str, Any] = OrderedDict()
+    note = None
+    if op == "select":
+        for c in _cols_arg(req, ds):
+            cols[c] = ds.columns[c]
+        desc = "选列"
+    elif op == "dropna":
+        use = _cols_arg(req, ds)
+        keep = np.ones(ds.rows, dtype=bool)
+        for c in use:
+            col = ds.columns[c]
+            keep &= np.isfinite(col) if ds.is_numeric(c) else np.array([v != "" for v in col])
+        if not keep.any():
+            raise InputError("删去缺失值后没有剩下的行")
+        for c, col in ds.columns.items():
+            cols[c] = col[keep] if isinstance(col, np.ndarray) else [v for v, k in zip(col, keep) if k]
+        desc = f"删去 {int((~keep).sum())} 行缺失"
+    elif op == "subgroup":
+        n = _num(req, "size", 5, 1, 10000, int)
+        cols.update(ds.columns)
+        name = str(req.get("name") or "子组")
+        cols[name] = (np.arange(ds.rows) // n + 1).astype(float)
+        desc = f"每 {n} 行一组"
+        note = f"每 {n} 行一个子组" + (f"，最后一组只有 {ds.rows % n} 行" if ds.rows % n else "")
+    elif op == "stack":
+        use = _cols_arg(req, ds, numeric=True, min_n=2)
+        vals = np.column_stack([ds.columns[c] for c in use])
+        cols["子组"] = np.repeat(np.arange(1, ds.rows + 1, dtype=float), len(use))
+        cols["来源列"] = [c for _ in range(ds.rows) for c in use]
+        cols[str(req.get("name") or "值")] = vals.ravel()
+        desc = f"{len(use)} 列合成一列"
+    else:
+        raise InputError("不支持的整理操作")
+    try:
+        new = STORE.add(str(req.get("new_name") or f"{ds.name}（{desc}）"), cols, ds.source,
+                        {**{k: v for k, v in ds.meta.items() if not isinstance(v, dict)}, "from": ds.name, "op": desc})
+    except DataError as e:
+        raise InputError(str(e))
+    return {"dataset": new.info(), "datasets": STORE.list(), "note": note or desc}

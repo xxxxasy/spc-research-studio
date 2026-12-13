@@ -18,6 +18,9 @@ function renderDatasetList(list) {
 
 async function preview(id) {
   previewId = id;
+  const ds = DATASETS.find(d => d.id === id);
+  $("tfPanel").classList.toggle("hidden", !ds);
+  if (ds) { $("tfCols").innerHTML = ""; ds.columns.forEach(c => $("tfCols").append(el("option", { value: c }, c))); }
   const out = $("dsPreview"); out.innerHTML = "";
   try {
     const r = await post("/api/data/preview", { dataset: id, limit: 100 });
@@ -48,5 +51,60 @@ $("simDs").onclick = async () => {
     preview(res.dataset.id);
   } catch (e) { fail(btn, msg, e); }
 };
+
+// ---------------------------------------------------------------- 导入
+let upload = null;
+function renderRaw() {
+  const sh = upload.sheets.find(s => s.name === $("sheet").value) || upload.sheets[0];
+  const skip = +$("skip").value || 0, header = $("hasHeader").value === "1";
+  const rows = sh.preview.slice(skip);
+  const width = Math.max(1, ...rows.map(r => r.length));
+  const head = header && rows.length ? Array.from({ length: width }, (_, j) => rows[0][j] || `C${j + 1}`) : Array.from({ length: width }, (_, j) => `C${j + 1}`);
+  const body = (header ? rows.slice(1) : rows).map(r => Array.from({ length: width }, (_, j) => r[j] ?? ""));
+  const box = $("rawPreview"); box.innerHTML = "";
+  box.append(el("p", { class: "small" }, `工作表共 ${sh.rows} 行，下面是开头几行（导入时会自动判断哪些列是数字）：`));
+  box.append(table(head, body.slice(0, 15), { left: 0 }));
+}
+$("file").onchange = async () => {
+  const f = $("file").files[0]; if (!f) return;
+  const msg = $("impMsg"); msg.className = "msg"; msg.textContent = "正在读取文件……"; $("impBox").classList.add("hidden");
+  try {
+    const r = await fetch("/api/data/upload", { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(f.name) }, body: await f.arrayBuffer() });
+    const j = await r.json().catch(() => ({ error: `服务器返回 ${r.status}` }));
+    if (!r.ok) throw new Error(j.error || `服务器返回 ${r.status}`);
+    upload = j; msg.textContent = "";
+    $("sheet").innerHTML = ""; j.sheets.forEach(s => $("sheet").append(el("option", { value: s.name }, `${s.name}（${s.rows} 行）`)));
+    $("sheetBox").classList.toggle("hidden", j.kind !== "xlsx");
+    $("impNote").textContent = j.note; $("skip").value = 0; $("impName").value = "";
+    $("impBox").classList.remove("hidden"); renderRaw();
+  } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+};
+["sheet", "skip", "hasHeader"].forEach(id => $(id).addEventListener("change", () => upload && renderRaw()));
+$("doImport").onclick = async () => {
+  const btn = $("doImport"), msg = $("impMsg");
+  busy(btn, msg, "正在导入……");
+  try {
+    const r = await post("/api/data/import", { token: upload.token, sheet: $("sheet").value, skip: +$("skip").value,
+                                               header: $("hasHeader").value === "1", name: $("impName").value });
+    setDatasets(r.datasets); btn.disabled = false;
+    const d = r.dataset;
+    msg.textContent = `已导入“${d.name}”：${d.rows} 行，${d.cols} 列，其中数值列 ${d.numeric.length} 个。`;
+    preview(d.id);
+  } catch (e) { fail(btn, msg, e); }
+};
+
+// ---------------------------------------------------------------- 整理
+async function transform(op, extra = {}) {
+  const msg = $("tfMsg"); msg.className = "msg";
+  const columns = [...$("tfCols").selectedOptions].map(o => o.value);
+  try {
+    const r = await post("/api/data/transform", { dataset: previewId, op, columns, ...extra });
+    setDatasets(r.datasets); msg.textContent = `已生成“${r.dataset.name}”：${r.note}。`; preview(r.dataset.id);
+  } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+}
+$("tfSelect").onclick = () => transform("select");
+$("tfDrop").onclick = () => transform("dropna");
+$("tfStack").onclick = () => transform("stack");
+$("tfSub").onclick = () => transform("subgroup", { size: +$("tfSize").value });
 
 onDatasets(renderDatasetList);

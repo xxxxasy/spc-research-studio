@@ -15,7 +15,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any, Callable, Dict
 
-from . import api
+from urllib.parse import unquote
+
+from . import api, importer
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
@@ -25,6 +27,8 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/data/simulate": api.data_simulate,
     "/api/data/preview": api.data_preview,
     "/api/data/delete": api.data_delete,
+    "/api/data/import": api.data_import,
+    "/api/data/transform": api.data_transform,
 }
 GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/presets": api.presets,
@@ -87,9 +91,31 @@ class Handler(BaseHTTPRequestHandler):
         else:
             self._send(404, {"error": "没有这个页面"})
 
+    def _upload(self):
+        """上传文件：请求体是文件原始字节（上限 25 MB），文件名放在 X-Filename 头里（URL 编码）。"""
+        if not (self.headers.get("Content-Type") or "").startswith("application/octet-stream"):
+            return self._send(415, {"error": "上传须为文件内容"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if not 0 < n <= importer.MAX_UPLOAD:
+            return self._send(413, {"error": "文件为空或超过 25 MB"})
+        name = unquote(self.headers.get("X-Filename") or "")[:200]
+        data = self.rfile.read(n)
+        try:
+            self._send(200, api.data_upload(data, name))
+        except api.InputError as e:
+            self._send(400, {"error": str(e)})
+        except Exception as e:
+            traceback.print_exc()
+            self._send(500, {"error": f"读取文件出错：{type(e).__name__}: {e}"})
+
     def do_POST(self):
         if not self._check():
             return
+        if self.path == "/api/data/upload":
+            return self._upload()
         fn = ROUTES.get(self.path)
         if fn is None:
             return self._send(404, {"error": "没有这个接口"})
