@@ -368,3 +368,226 @@ def path_demo(r: Dict[str, Any]) -> Dict[str, Any]:
     b.add("next", "换几个随机种子看看结论是否稳定，或运行蒙特卡洛比较。",
           "Try a few seeds to see if the picture holds, or run the Monte Carlo comparison.")
     return b.out()
+
+
+# ---------------------------------------------------------------- 经典控制图
+_TEST_TXT = {
+    1: ("1 个点落在 3σ 控制限外", "1 point beyond 3σ"),
+    2: ("连续 9 点落在中心线同一侧", "9 points in a row on one side of the centre line"),
+    3: ("连续 6 点持续上升或下降", "6 points in a row steadily increasing or decreasing"),
+    4: ("连续 14 点上下交替", "14 points in a row alternating up and down"),
+    5: ("3 点中有 2 点落在同侧 2σ 外", "2 of 3 points beyond 2σ on the same side"),
+    6: ("5 点中有 4 点落在同侧 1σ 外", "4 of 5 points beyond 1σ on the same side"),
+    7: ("连续 15 点落在 ±1σ 以内", "15 points in a row within ±1σ"),
+    8: ("连续 8 点落在 ±1σ 以外", "8 points in a row beyond ±1σ"),
+}
+_TEST_MEANING = {
+    1: ("通常是突发的特殊原因（换料、设备故障、测量错误）", "usually a sudden special cause (material change, equipment fault, measurement error)"),
+    2: ("过程均值可能已经偏移", "the process mean has probably shifted"),
+    3: ("可能有逐渐的漂移，如刀具磨损、温度变化", "a gradual drift such as tool wear or temperature change"),
+    4: ("可能是两台设备或两个来源交替，或过度调整", "two alternating machines or sources, or over-adjustment"),
+    5: ("中等大小的偏移", "a moderate shift"),
+    6: ("较小但持续的偏移", "a small but sustained shift"),
+    7: ("波动比控制限所假设的小，常见于分层抽样或控制限算错", "less variation than the limits assume, often stratified sampling or wrong limits"),
+    8: ("数据可能来自两个不同的分布（混合）", "the data may come from two different distributions (a mixture)"),
+}
+_ARL0 = {"1": 370, "we": 92}
+
+
+def _lbls(items: List[Dict[str, Any]], k: int = 6) -> str:
+    s = "第 " + "、".join(str(it["label"]) for it in items[:k])
+    return s + (f" 等 {len(items)} 个点" if len(items) > k else " 点")
+
+
+def _lbls_en(items: List[Dict[str, Any]], k: int = 6) -> str:
+    s = ("points " if len(items) > 1 else "point ") + ", ".join(str(it["label"]) for it in items[:k])
+    return s + (f" and {len(items) - k} more" if len(items) > k else "")
+
+
+def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
+    chart = r.get("chart")
+    if chart == "run":
+        return _run_chart(r)
+    if chart == "pareto":
+        return _pareto(r)
+    b = _B()
+    panels = r.get("panels") or []
+    est = r.get("estimates") or {}
+    m = est.get("phase1")
+    any1 = any("1" in p["violations"] for p in panels)
+    anyf = any(p["n_flagged"] for p in panels)
+    first = [(p, p["flagged"][0]) for p in panels if p["flagged"]]
+    if not anyf:
+        npts = len(panels[0]["y"]) if panels else 0
+        b.headline(f"过程处于统计受控状态：{npts} 个点都没有触发所选判异规则。",
+                   f"The process is in statistical control: none of the {npts} points triggered the selected rules.", "good")
+    else:
+        p0, it = min(first, key=lambda t: t[1]["i"])
+        if any1:
+            k = sum(len(p["violations"].get("1", [])) for p in panels)
+            b.headline(f"过程失控：共有 {k} 处超出控制限，最早的信号在第 {it['label']} 点（{p0['zh']}图）。",
+                       f"Out of control: {k} point(s) beyond the control limits; the first signal is at point {it['label']} ({p0['en']} chart).", "bad")
+        else:
+            b.headline(f"没有点超出控制限，但有非随机模式，最早在第 {it['label']} 点（{p0['zh']}图）。",
+                       f"No point is beyond the limits, but there are non-random patterns, first at point {it['label']} ({p0['en']} chart).", "warn")
+    # 判断依据
+    rules = r.get("rules_set")
+    tests = sorted({t for p in panels for t in p["tests"]})
+    b.check(None, f"判异规则：{'、'.join(str(t) for t in tests)}（对应 Nelson / Minitab 的 8 项检验）",
+            f"Rules applied: {', '.join(str(t) for t in tests)} (the Nelson / Minitab tests)")
+    if est.get("sigma") is not None and chart not in ("p", "np", "u", "c", "laney_p", "laney_u"):
+        b.check(None, f"中心线 {_f(est.get('mean'), 4)}，σ = {_f(est.get('sigma'), 4)}（{est.get('sigma_method')}）",
+                f"Centre {_f(est.get('mean'), 4)}, σ = {_f(est.get('sigma'), 4)} ({est.get('sigma_method_en')})")
+    elif est.get("center") is not None:
+        b.check(None, f"中心线 {est.get('center_label')} = {_f(est.get('center'), 4)}",
+                f"Centre line {est.get('center_label')} = {_f(est.get('center'), 4)}")
+    for p in panels:
+        if p["n_flagged"]:
+            b.check(False, f"{p['zh']}图：{p['n_flagged']} 个点触发规则", f"{p['en']} chart: {p['n_flagged']} point(s) flagged")
+        else:
+            b.check(True, f"{p['zh']}图：没有异常", f"{p['en']} chart: no signals")
+    # 主要发现
+    for p in panels:
+        for t in sorted(int(k) for k in p["violations"]):
+            items = [f for f in p["flagged"] if t in f["tests"]]
+            zh, en = _TEST_TXT[t]
+            mz, me = _TEST_MEANING[t]
+            b.add("findings", f"{p['zh']}图 规则 {t}（{zh}）：{_lbls(items)}。{mz}。",
+                  f"{p['en']} chart, rule {t} ({en}): {_lbls_en(items)}. Possible cause: {me}.")
+    if m:
+        for p in panels:
+            a = sum(1 for f in p["flagged"] if f["i"] < m)
+            c = p["n_flagged"] - a
+            if p["n_flagged"]:
+                b.add("findings", f"{p['zh']}图：用前 {m} 个点估计控制限（第一阶段），其中 {a} 个异常点；之后的监控阶段有 {c} 个。",
+                      f"{p['en']} chart: limits estimated from the first {m} points (phase I), with {a} flagged; {c} flagged in the monitoring phase.")
+    disp = [p for p in panels[1:] if p["n_flagged"] and p["key"] in ("R", "S", "MR")]
+    if disp and len(panels) > 1 and chart in ("xbar_r", "xbar_s"):
+        b.add("findings", "离散程度图（R 或 S）有异常：组内波动本身不稳定时，均值图的控制限也不可靠，应先找离散程度变化的原因。",
+              "The spread chart (R or S) shows signals: when within-subgroup variation is unstable, the mean chart's limits are unreliable too, so investigate the spread first.")
+    # 注意事项
+    lag = est.get("lag1")
+    if lag is not None and abs(lag) >= 0.3:
+        b.add("cautions", f"数据有明显自相关（一阶自相关 {_f(lag, 2)}）。单值图假设各点独立，自相关会使误报增多（正相关）或漏报（负相关）；可考虑对残差画控制图，或在“模拟与 ARL”页用 AR(1) 过程评估。",
+              f"The data are clearly autocorrelated (lag-1 autocorrelation {_f(lag, 2)}). The individuals chart assumes independent points, so positive autocorrelation causes extra false alarms; consider a residual chart, or assess with an AR(1) process on the Simulation page.")
+    if anyf and not m and not est.get("sigma_known") and not est.get("p_known"):
+        b.add("cautions", "控制限是用含异常点的全部数据估计的。找到并消除原因后，剔除这些点（或填写“用前几个点估计控制限”）重新计算，控制限会更准。",
+              "The limits were estimated from all data, including the flagged points. After finding the causes, drop those points (or estimate from the first m points) and recompute.")
+    npts = est.get("n_subgroups") or est.get("n_points") or 0
+    base_n = m or npts
+    if chart in ("xbar_r", "xbar_s") and base_n < 20:
+        b.add("cautions", f"只用 {base_n} 个子组估计控制限，少于常用的 20–25 个，控制限误差较大。",
+              f"Only {base_n} subgroups were used to estimate the limits, fewer than the usual 20–25, so the limits are imprecise.")
+    elif chart not in ("xbar_r", "xbar_s") and base_n < 25:
+        b.add("cautions", f"只用 {base_n} 个点估计控制限，少于常用的 25 个，控制限误差较大。",
+              f"Only {base_n} points were used to estimate the limits, fewer than the usual 25, so the limits are imprecise.")
+    if rules in _ARL0 and len(tests) > 0 and chart not in ("p", "np", "u", "c", "laney_p", "laney_u"):
+        b.add("cautions", f"规则越多，误报越多：在控时平均约每 {_ARL0[rules]} 个点误报一次（正态、参数已知时）。" if rules != "1" else
+              "只用规则 1 时，在控情况下平均约每 370 个点误报一次，但对小偏移反应慢。",
+              f"More rules mean more false alarms: about one false alarm every {_ARL0[rules]} points when in control (normal data, known parameters)." if rules != "1" else
+              "With rule 1 alone there is about one false alarm every 370 points in control, but small shifts are detected slowly.")
+    elif rules == "nelson":
+        b.add("cautions", "8 条规则全开时误报明显增多（在控时平均几十个点就会误报一次），适合第一阶段找问题，长期监控建议少用几条。",
+              "With all 8 rules the false-alarm rate rises sharply (a false alarm every few dozen points in control). Good for phase I studies; use fewer rules for routine monitoring.")
+    disp_ratio = est.get("dispersion")
+    if disp_ratio is not None:
+        if disp_ratio > 1.5:
+            b.add("cautions", f"批与批之间的波动比二项/泊松分布预期的大（离散比 σ_z ≈ {_f(disp_ratio, 2)}），普通 P/U 图会误报很多，建议改用 Laney P′/U′ 图。",
+                  f"Batch-to-batch variation exceeds what the binomial/Poisson model expects (dispersion σ_z ≈ {_f(disp_ratio, 2)}), so a plain P/U chart will raise many false alarms; consider a Laney P′/U′ chart.")
+        elif disp_ratio < 0.67:
+            b.add("cautions", f"波动比二项/泊松分布预期的小（离散比 σ_z ≈ {_f(disp_ratio, 2)}），控制限偏宽，可能漏报；也可改用 Laney 图。",
+                  f"Variation is smaller than the binomial/Poisson model expects (dispersion σ_z ≈ {_f(disp_ratio, 2)}), so the limits are too wide; a Laney chart may fit better.")
+    if est.get("sigma_z") is not None:
+        b.add("findings", f"Laney 调整系数 σ_z = {_f(est['sigma_z'], 3)}：控制限按它放宽（>1）或收窄（<1）。σ_z 接近 1 时普通 P/U 图就够了。",
+              f"Laney adjustment σ_z = {_f(est['sigma_z'], 3)}: the limits are widened (>1) or narrowed (<1) by this factor. If σ_z is close to 1, a plain P/U chart is enough.")
+    if chart in ("p", "np", "laney_p") and est.get("center") is not None:
+        nmin = (est.get("size_range") or [None])[0]
+        if nmin and est["center"] * nmin < 5:
+            b.add("cautions", f"n·p̄ 小于 5（约 {_f(est['center'] * nmin, 2)}），正态近似不太准，下限常被截为 0，对改善（不合格率下降）不敏感。",
+                  f"n·p̄ is below 5 (about {_f(est['center'] * nmin, 2)}), so the normal approximation is rough and the lower limit is often 0, making improvements hard to detect.")
+    if chart in ("c", "u", "laney_u") and est.get("center") is not None:
+        nmin = (est.get("size_range") or [1])[0] or 1
+        if est["center"] * nmin < 5:
+            b.add("cautions", "平均缺陷数小于 5，泊松分布偏态明显，3σ 控制限的误报率与名义值差别较大。",
+                  "The average count is below 5, so the Poisson distribution is skewed and the 3σ limits' false-alarm rate differs from nominal.")
+    if est.get("mean_known") or est.get("sigma_known") or est.get("p_known"):
+        b.add("cautions", "使用了你给定的已知参数，没有从数据估计；请确认这些参数来自稳定时期。",
+              "Known parameters you entered were used instead of estimates; make sure they come from a stable period.")
+    # 下一步
+    if anyf:
+        b.add("next", "在生产记录里查异常点前后发生了什么（换班、换料、调机），把原因记下来。",
+              "Check production records around the flagged points (shift change, new material, adjustments) and note the causes.")
+        b.add("next", "找到原因后剔除这些点重新估计控制限，直到第一阶段数据受控，再用这组控制限做日常监控。",
+              "After removing points with known causes, re-estimate the limits until the phase I data are in control, then use those limits for monitoring.")
+    else:
+        if chart in ("imr", "xbar_r", "xbar_s"):
+            b.add("next", "过程受控后可以到“分析”页做过程能力分析，看是否满足规格。",
+                  "Now that the process is in control, run a capability analysis on the Analysis page against the specs.")
+        b.add("next", "Shewhart 图对小于 1.5σ 的偏移反应慢；如果关心小偏移，可在“模拟与 ARL”页比较 EWMA、CUSUM 的检测速度。",
+              "Shewhart charts react slowly to shifts below about 1.5σ; to catch small shifts, compare EWMA and CUSUM on the Simulation page.")
+    return b.out()
+
+
+def _run_chart(r: Dict[str, Any]) -> Dict[str, Any]:
+    b = _B()
+    mr, ud = r.get("median_runs") or {}, r.get("updown_runs") or {}
+    tests = [("p_clustering", mr, "聚集", "clustering", "数据成段聚在中位线一侧，可能有均值偏移或批次效应", "points bunch on one side of the median: a shift or batch effect"),
+             ("p_mixtures", mr, "混合", "mixtures", "数据在中位线两侧来回跳，可能来自两个来源", "points flip across the median too often: data may come from two sources"),
+             ("p_trends", ud, "趋势", "trends", "上下游程太少，存在持续上升或下降的趋势", "too few up/down runs: a sustained trend"),
+             ("p_oscillation", ud, "振荡", "oscillation", "上下游程太多，数据快速振荡", "too many up/down runs: rapid oscillation")]
+    sig = [(zh, en, mz, me, d[k]) for k, d, zh, en, mz, me in tests if d.get(k) is not None and d[k] < ALPHA_DEFAULT]
+    if sig:
+        b.headline("数据不像随机波动：" + "、".join(s[0] for s in sig) + "检验显著。",
+                   "The data do not look random: significant " + ", ".join(s[1] for s in sig) + ".", "warn")
+    else:
+        b.headline("没有发现非随机模式（聚集、混合、趋势、振荡都不显著）。",
+                   "No non-random pattern (clustering, mixtures, trends and oscillation are all non-significant).", "good")
+    for k, d, zh, en, mz, me in tests:
+        p = d.get(k)
+        if p is not None:
+            b.check(p >= ALPHA_DEFAULT, f"{zh}：{_pe(p)}", f"{en.capitalize()}: {_pe(p)}")
+    if mr:
+        b.add("findings", f"围绕中位数 {_f(r.get('median'), 4)} 的游程数 {mr['observed']}（随机时期望 {_f(mr['expected'], 1)}）。",
+              f"Runs about the median ({_f(r.get('median'), 4)}): {mr['observed']} (expected {_f(mr['expected'], 1)} if random).")
+    if ud:
+        b.add("findings", f"上下游程数 {ud['observed']}（期望 {_f(ud['expected'], 1)}）。",
+              f"Runs up or down: {ud['observed']} (expected {_f(ud['expected'], 1)}).")
+    for zh, en, mz, me, p in sig:
+        b.add("findings", mz + "。", me.capitalize() + ".")
+    b.add("cautions", "运行图不需要控制限，也不要求正态，适合在画控制图之前先看数据有没有明显的模式；p 值用正态近似，点数少于 20 时只作参考。",
+          "A run chart needs no control limits or normality and is a good first look before a control chart; p-values use a normal approximation, so treat them as rough below 20 points.")
+    b.add("next", "没有模式时可以接着画 I-MR 图；有模式时先找原因。", "If there is no pattern, go on to an I-MR chart; otherwise look for the cause first.")
+    return b.out()
+
+
+def _pareto(r: Dict[str, Any]) -> Dict[str, Any]:
+    b = _B()
+    bars = r.get("bars") or []
+    k = r.get("vital_few") or 0
+    nc = r.get("n_categories") or len(bars)
+    top = bars[:k]
+    names_zh = "、".join(x["name"] if not x.get("other") else "其他" for x in top)
+    names_en = ", ".join(x["name"] if not x.get("other") else "Other" for x in top)
+    cum = top[-1]["cum_pct"] if top else 0
+    even = k > max(3, nc * 0.5)
+    if even:
+        b.headline(f"各类占比接近，前 {k} 类才达到 {_f(cum, 1)}%，没有明显的“少数关键类”。",
+                   f"The categories are fairly even: it takes the top {k} to reach {_f(cum, 1)}%, so there is no clear vital few.", "info")
+    else:
+            b.headline(f"前 {k} 类（{names_zh}）占全部的 {_f(cum, 1)}%，应优先处理。",
+                   f"The top {k} categor{'y' if k == 1 else 'ies'} ({names_en}) account for {_f(cum, 1)}% of the total; tackle these first.",
+                   "info")
+    b.check(None, f"共 {nc} 类，合计 {_f(r.get('total'), 6)}", f"{nc} categories, total {_f(r.get('total'), 6)}")
+    for x in bars[:5]:
+        nm = x["name"] if not x.get("other") else "其他"
+        nme = x["name"] if not x.get("other") else "Other"
+        b.add("findings", f"{nm}：{_f(x['count'], 6)}（{_f(x['pct'], 1)}%，累计 {_f(x['cum_pct'], 1)}%）",
+              f"{nme}: {_f(x['count'], 6)} ({_f(x['pct'], 1)}%, cumulative {_f(x['cum_pct'], 1)}%)")
+    if even:
+        b.add("cautions", "各类占比比较平均，没有明显的“少数关键类”；可以换一种分类方式（按工序、设备、原因）再看。",
+              "The categories are fairly even, with no clear vital few; try another breakdown (by process step, machine or cause).")
+    b.add("cautions", "帕累托图按频数排序；如果各类缺陷的损失差别很大，可以把“频数列”换成成本再画一次。",
+          "Bars are ranked by frequency; if defect types differ greatly in cost, redraw with cost as the count column.")
+    b.add("next", "针对前几类做原因分析（鱼骨图、5 个为什么），改进后再画一次比较。",
+          "Analyse causes for the top categories (fishbone, 5 whys), then redraw after improvement to compare.")
+    return b.out()

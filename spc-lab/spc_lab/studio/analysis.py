@@ -229,3 +229,73 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
 
 def tests_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
     return {"tests": [{"id": k, "name": v} for k, v in TESTS.items()]}
+
+
+# ------------------------------------------------------------------ 经典控制图
+def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
+    """经典控制图。req: dataset、chart（见 stats.control.CHARTS）以及各图需要的列和选项。"""
+    from ..stats import control as cc
+    chart = req.get("chart")
+    if chart not in cc.CHARTS:
+        raise InputError("请选择控制图类型")
+    ds = _dataset(req)
+    rules = req.get("rules", "we")
+    if not (isinstance(rules, str) or isinstance(rules, list)):
+        raise InputError("判异规则格式无效")
+    phase1 = req.get("phase1") or None
+    if phase1 is not None:
+        phase1 = _num(req, "phase1", None, 2, cc.MAX_POINTS, int)
+    lab = None
+    if req.get("label"):
+        lab = [("" if v is None else v) for v in _labels(ds, req["label"])]
+    try:
+        if chart in ("imr", "mr"):
+            out = cc.individuals(_col(ds, req.get("column")), rules, phase1, _opt_float(req, "mu"),
+                                 _opt_float(req, "sigma"), labels=lab, mr_only=chart == "mr")
+        elif chart in ("xbar_r", "xbar_s"):
+            x = _col(ds, req.get("column"))
+            groups, size = None, None
+            if req.get("by"):
+                groups = _labels(ds, req["by"])
+            else:
+                size = _num(req, "size", 5, 2, 1000, int)
+            method = req.get("method", "auto")
+            out = cc.xbar_chart(x, groups, size, "r" if chart == "xbar_r" else "s", rules, phase1,
+                                _opt_float(req, "mu"), _opt_float(req, "sigma"), method)
+        elif chart == "zmr":
+            if not req.get("by"):
+                raise InputError("Z-MR 图需要一列品种（零件）标签")
+            out = cc.zmr(_col(ds, req.get("column")), _labels(ds, req["by"]), rules, req.get("sigma_by", "part"))
+        elif chart in ("p", "np", "u", "c", "laney_p", "laney_u"):
+            counts = _col(ds, req.get("column"), "计数列")
+            if req.get("size_column"):
+                sizes = _col(ds, req["size_column"], "样本量列")
+            elif chart == "c":
+                sizes = 1.0
+            else:
+                sizes = _num(req, "size", 0, 1, 1e9)
+                if not sizes:
+                    raise InputError("请填写样本量，或选择一列样本量")
+            p0 = _opt_float(req, "p0")
+            out = cc.attribute(chart, counts, sizes, rules, phase1, p0, labels=lab)
+        elif chart == "run":
+            out = cc.run_chart(_col(ds, req.get("column")), labels=lab)
+        else:  # pareto
+            col = req.get("column")
+            if not isinstance(col, str) or col not in ds.columns:
+                raise InputError("请选择类别列")
+            cats = ds.text(col)
+            counts = None
+            if req.get("count_column"):
+                counts = list(_col(ds, req["count_column"], "频数列"))
+            out = cc.pareto(cats, counts, _num(req, "other_after", 0.95, 0.5, 1.0))
+    except stats.StatsError as e:
+        raise InputError(str(e))
+    out["chart"] = chart
+    out["chart_name"] = {"zh": cc.CHARTS[chart]["zh"], "en": cc.CHARTS[chart]["en"]}
+    out["rules_set"] = rules if isinstance(rules, str) else None
+    out["input"] = {k: req.get(k) for k in ("column", "by", "size", "size_column", "count_column", "phase1",
+                                            "mu", "sigma", "p0", "rules", "method") if req.get(k) not in (None, "")}
+    out["input"]["dataset"] = ds.name
+    out["interpretation"] = interpret.control_chart(out)
+    return out
