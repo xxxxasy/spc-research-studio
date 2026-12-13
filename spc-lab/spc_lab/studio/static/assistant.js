@@ -137,6 +137,7 @@ $("aiReset").addEventListener("click", async () => {
     const st = await post("/api/ai/reset", {});
     if (AI_STATUS) AI_STATUS.history = st.history;
     clearAiLog(); msg.className = "msg"; msg.textContent = "";
+    document.dispatchEvent(new CustomEvent("aireset"));
   } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
 });
 document.querySelectorAll(".aiExample").forEach(b => b.addEventListener("click", () => {

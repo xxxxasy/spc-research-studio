@@ -17,13 +17,14 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import analysis, api, assistant, compare, diagram, importer, report, samples, workbench
+from . import analysis, api, assistant, compare, diagram, draft, importer, report, samples, workbench
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
 # 带图片的报告和项目文件可以更大（仍只在本机传输）
 BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
-            "/api/project/import": 120 * 1024 * 1024}
+            "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
+            "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024}
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
     "/api/arl": api.arl_study,
@@ -53,6 +54,8 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/ai/reset": assistant.reset,
     "/api/ai/chat": assistant.chat,
     "/api/ai/explain": assistant.explain,
+    "/api/ai/report": assistant.ai_report,
+    "/api/report/draft": draft.draft_api,
     "/api/data/samples": samples.samples_api,
     "/api/workbench/open": workbench.open_workbench,
 }

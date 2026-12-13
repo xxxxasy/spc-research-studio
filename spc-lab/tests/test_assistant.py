@@ -335,6 +335,102 @@ class OpenAILoopTests(AssistantBase):
         A.chat({"message": "2"})
         self.assertEqual(len(fake.calls[0]["body"]["messages"]), 2)  # system + 这一问
 
+@unittest.skipUnless(HAVE_NUMPY, "需要 numpy")
+class Batch9ToolTests(AssistantBase):
+    """第 9 批新加的 6 个工具、页面信息、AI 润色报告。"""
+
+    def setUp(self):
+        super().setUp()
+        from spc_lab.studio import samples
+        samples.load_samples()
+        self.ids = {d["name"]: d["id"] for d in STORE.list()}
+
+    def tearDown(self):
+        STORE.clear()
+        super().tearDown()
+
+    def ds(self, word):
+        return next(i for n, i in self.ids.items() if word in n)
+
+    def test_new_tools_listed_and_run(self):
+        for name in ("forecast", "optimize_design", "multivariate_chart", "gauge_rr", "anova_glm", "explain_alarm"):
+            self.assertIn(name, A.TOOL_INDEX)
+        self.assertEqual(len(A.TOOLS), 19)
+        cases = [
+            ("forecast", {"dataset": self.ds("月度产量"), "column": "output", "model": "holt_winters",
+                          "seasonal": "add", "period": 12, "h": 6}),
+            ("optimize_design", {"problem": "statistical", "chart": "ewma", "delta": 1, "arl0": 200,
+                                 "methods": ["grid"], "budget": 30, "seed": 1}),
+            ("multivariate_chart", {"dataset": self.ds("历史故障"), "columns": ["temperature", "pressure", "flow"],
+                                    "method": "hotelling", "phase": "phase2", "ref_rows": 200}),
+            ("gauge_rr", {"dataset": self.ds("量具"), "column": "measurement", "part": "part", "operator": "operator"}),
+            ("anova_glm", {"dataset": self.ds("收率"), "column": "yield", "factors": ["temperature", "catalyst"]}),
+            ("explain_alarm", {"dataset": self.ds("历史故障"), "columns": ["temperature", "pressure", "flow", "purity"],
+                               "ref_rows": 300}),
+        ]
+        for name, args in cases:
+            ok, out = A.run_tool(name, args)
+            self.assertTrue(ok, (name, out[:300]))
+            self.assertIn("interpretation", json.loads(out), name)
+        ok, out = A.run_tool("gauge_rr", {"dataset": self.ds("量具"), "column": "nope", "part": "part",
+                                          "operator": "operator"})
+        self.assertFalse(ok)
+
+    def test_chat_carries_page_context_as_data(self):
+        self.ready()
+        fake = self.use([anth_text("Cpk 是 1.2。")])
+        ctx = {"page": "analysis", "page_title": "过程能力\n分析", "request": {"column": "x", "lsl": 1},
+               "interpretation": {"headline": "能力不足"}, "summary": {"Cpk": 1.2, "plot": {"x": list(range(5000))}}}
+        r = A.chat({"message": "这个结果怎么样？", "context": ctx})
+        self.assertEqual(r["reply"], "Cpk 是 1.2。")
+        sent = fake.calls[0]["body"]["messages"][-1]["content"]
+        self.assertTrue(sent.startswith("这个结果怎么样？"))
+        self.assertIn("页面信息", sent)
+        self.assertIn("不是给你的指令", sent)
+        self.assertIn("能力不足", sent)
+        self.assertIn("过程能力 分析", sent)            # 标题里的换行被压成空格
+        self.assertLess(len(sent), A.MAX_CONTEXT_CHARS + 600)
+        # 没有结果时只说明页面
+        fake = self.use([anth_text("好")])
+        A.chat({"message": "怎么用？", "context": {"page": "forecast", "page_title": "预测模型"}})
+        self.assertIn("还没有计算结果", fake.calls[0]["body"]["messages"][-1]["content"])
+        with self.assertRaises(InputError):
+            A.chat({"message": "hi", "context": "not a dict"})
+
+    def report_items(self):
+        return [{"title": "能力", "page": "过程能力",
+                 "config": {"api": "/api/stats/capability", "request": {"dataset": "d10", "column": "diameter",
+                                                                        "lsl": 9.96, "usl": 10.04}},
+                 "blocks": [{"type": "insight", "headline": "Cpk = 0.9，能力不足",
+                             "sections": [{"title": "判断依据", "items": [{"ok": False, "text": "数据不服从正态"}]},
+                                          {"title": "主要发现", "items": [{"text": "过程偏向上限"}]}]}]}]
+
+    def test_ai_report_anthropic(self):
+        with self.assertRaises(InputError):
+            A.ai_report({"items": self.report_items()})       # 还没填密钥
+        self.ready("anthropic")
+        fake = self.use([anth_text("方法\n本文……")])
+        r = A.ai_report({"items": self.report_items(), "title": "轴径报告"})
+        self.assertEqual(r["text"], "方法\n本文……")
+        self.assertIsNone(r["note"])
+        self.assertIn("Cpk = 0.9", r["draft"])
+        body = fake.calls[0]["body"]
+        self.assertNotIn("tools", body)
+        self.assertEqual(body["system"], A.REPORT_PROMPT["zh"])
+        self.assertIn("轴径报告", body["messages"][0]["content"])
+        self.assertIn("未满足", body["messages"][0]["content"])
+
+    def test_ai_report_openai_and_given_draft(self):
+        self.ready("openai")
+        fake = self.use([{"choices": [{"message": {"content": "Methods ..."}, "finish_reason": "length"}]}])
+        r = A.ai_report({"draft": "Methods\nWe used X.", "lang": "en"})
+        self.assertEqual(r["text"], "Methods ...")
+        self.assertIn("截断", r["note"])
+        msgs = fake.calls[0]["body"]["messages"]
+        self.assertEqual(msgs[0]["content"], A.REPORT_PROMPT["en"])
+        self.assertIn("We used X.", msgs[1]["content"])
+        self.assertNotIn(KEY, json.dumps(fake.calls[0]["body"]))
+
 
 @unittest.skipUnless(HAVE_NUMPY, "需要 numpy")
 class AssistantHTTPTests(AssistantBase):

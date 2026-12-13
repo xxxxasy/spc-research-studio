@@ -21,6 +21,7 @@
     <button data-tab="opt"><span class="ico">⚙</span>优化设计</button>
     <button data-tab="msa"><span class="ico">▦</span>多元与测量</button>
     <button data-tab="alarm"><span class="ico">⚠</span>可解释报警</button>
+    <button data-tab="flow"><span class="ico">▶</span>一键流程</button>
     <button data-tab="diagram"><span class="ico">◇</span>绘图</button>
     <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
     <button data-tab="report"><span class="ico">▤</span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
@@ -639,6 +640,10 @@
     <label for="repTitle">报告标题</label><input id="repTitle" placeholder="SPC 分析报告">
     <label for="repAuthor">作者（可不填）</label><input id="repAuthor">
     <label for="repSummary">摘要或前言（可不填）</label><textarea id="repSummary" rows="3"></textarea>
+    <label for="repBody">报告正文：方法、结果、讨论（可不填）</label><textarea id="repBody" rows="8" placeholder="点下面的按钮按已加入的结果自动写草稿，再自己修改"></textarea>
+    <div class="actions"><button id="repDraft">按规则写草稿</button> <button id="repPolish">AI 润色成论文段落</button></div>
+    <div id="repBodyMsg" class="msg"></div>
+    <p class="small">“按规则写草稿”不联网，只复述各项的计算设置和智能解读；“AI 润色”把草稿交给你在“AI 助手”页选的服务改写成连贯段落，只许用草稿里的数字。正文会放在导出的 Word、PDF 和网页里各项结果之前。</p>
     <div class="row">
       <div><label for="repDpi">图片分辨率</label><select id="repDpi"><option value="150">150 dpi（预览）</option><option value="300" selected>300 dpi（期刊常用）</option><option value="600">600 dpi（线条图高要求）</option></select></div>
       <div><label for="repWidth">图片宽度（厘米）</label><input id="repWidth" type="number" min="6" max="16" step="0.5" value="16"></div>
@@ -662,6 +667,30 @@
     <div id="repList"></div>
   </div>
 </div>
+</div>
+</section>
+
+<section class="tab hidden" id="tab-flow">
+<div class="pagehead"><h1>一键流程</h1><p>把几步分析串起来一次跑完：选一套流程、选数据、点运行，每一步的图表和智能解读依次排在右边，可以整份加入报告。也可以把最近在各页做过的分析存成自己的流程，以后换一份数据重放。</p></div>
+<div class="grid2">
+<div>
+  <div class="panel">
+    <h2>选流程</h2>
+    <label for="flowPick">流程</label><select id="flowPick"></select>
+    <p class="small" id="flowDesc"></p>
+    <label for="flowDs">数据集</label><select id="flowDs"></select>
+    <div id="flowFields"></div>
+    <div class="actions"><button class="primary" id="flowRun">运行流程</button> <button id="flowDelete" class="hidden">删除这个流程</button></div>
+    <div id="flowMsg" class="msg"></div>
+  </div>
+  <div class="panel">
+    <h2>存成自己的流程</h2>
+    <p class="small">按时间顺序收集你在各页最近做过的每类分析（每类保留最后一次的设置），存成一个流程。保存在这台电脑的浏览器里，也会写进项目文件。</p>
+    <div class="actions"><button id="flowSaveRecent">把最近做过的分析存成流程</button></div>
+  </div>
+  <p class="small">每一步都在本机 Python 计算，和在各页点计算按钮完全一样；某一步出错时会写明原因，然后接着跑下一步。</p>
+</div>
+<div><div class="panel"><div id="flowOut"><p class="small">已按所选流程选好示例数据。直接点“运行流程”试试。</p></div></div></div>
 </div>
 </section>
 
@@ -724,7 +753,8 @@
   </div>
   <div class="panel">
     <h2>它能做什么</h2>
-    <p class="small">AI 只能调用控制台自己的功能：生成模拟数据、蒙特卡洛 ARL、单条序列演示、正态性检验、过程能力、假设检验、整理数据、查看数据集和控制图库。它不能运行代码，也不能删除数据。每次调用和计算结果都列在回答下面，方便核对数字。</p>
+    <p class="small">AI 只能调用控制台自己的功能：生成模拟数据、蒙特卡洛 ARL、单条序列演示、正态性检验、过程能力、假设检验、质量控制图、多图对比、预测、优化设计、多元控制图、量具 R&amp;R、方差分析、可解释报警、整理数据、查看数据集和控制图库。它不能运行代码，也不能删除数据。每次调用和计算结果都列在回答下面，方便核对数字。</p>
+    <p class="small">各页右下角的“✦ 问 AI”会带上那一页最近一次的计算结果提问，和这里是同一段对话。</p>
     <p class="small">提问和用到的数据摘要会发送给你选择的 AI 服务，费用记在你自己的账号上。</p>
     <div class="examples">
       <button class="btn-small aiExample">用模拟比较 EWMA（λ=0.1）、CUSUM（k=0.5）和 Shewhart 在 0.5、1、2 倍标准差均值偏移下的 ARL，并解释结果</button>
@@ -763,7 +793,9 @@
 <script src="/static/msa.js"></script>
 <script src="/static/alarm.js"></script>
 <script src="/static/report.js"></script>
+<script src="/static/flow.js"></script>
+<script src="/static/aidock.js"></script>
 <script src="/static/home.js"></script>
-<script>initTabs(); refreshDatasets().catch(() => {});</script>
+<script>dockInit(); flowInit(); initTabs(); refreshDatasets().catch(() => {});</script>
 </body>
 </html>

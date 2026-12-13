@@ -41,6 +41,7 @@ const REP_TARGETS = {
   optOut: { label: "控制图优化设计", api: ["/api/optimize"] },
   msaOut: { label: "多元与测量系统", api: ["/api/stats/t2", "/api/stats/gage", "/api/stats/glm"] },
   alOut: { label: "可解释报警", api: ["/api/stats/alarm"] },
+  flowOut: { label: "一键流程", api: [] },
 };
 function lastCallFor(target) {
   return target.api.map(a => LAST_CALLS[a]).filter(Boolean).sort((a, b) => (a.time < b.time ? 1 : -1))[0] || null;
@@ -205,7 +206,7 @@ async function exportFigure(svg, name, fmtName, btn) {
 // ---------------------------------------------------------------- 一键报告
 function repMeta() {
   return { title: $("repTitle").value.trim() || tr("SPC 分析报告"), author: $("repAuthor").value.trim(),
-           summary: $("repSummary").value.trim(), date: new Date().toISOString().slice(0, 10),
+           summary: $("repSummary").value.trim(), body: $("repBody").value.trim(), date: new Date().toISOString().slice(0, 10),
            lang: LANG, appendix: $("repAppendix").checked };
 }
 async function repDocx() {
@@ -237,12 +238,49 @@ function svgClean(svgStr) {
   const r = doc.documentElement; r.removeAttribute("width"); r.removeAttribute("height");
   return new XMLSerializer().serializeToString(r);
 }
+const BODY_HEADS = new Set(["方法", "结果", "讨论与注意事项", "Methods", "Results", "Discussion and cautions"]);
+function bodyHtml(text) {
+  return `<div class="repmain">${String(text).split(/\n/).map(l => l.trim()).filter(Boolean).map(l =>
+    BODY_HEADS.has(l) ? `<h3>${escHtml(l)}</h3>` : `<p>${escHtml(l)}</p>`).join("")}</div>`;
+}
+function draftItems() {
+  // 写草稿只需要标题、备注、计算设置和智能解读，不带图和表
+  return REPORT.items.map(it => ({ title: it.title, page: it.page, note: it.note, config: it.config,
+    blocks: (it.blocks || []).filter(b => b.type === "insight") }));
+}
+function setBody(text) {
+  $("repBody").value = text; REPORT.body = text; repSave();
+}
+async function repDraft() {
+  const btn = $("repDraft"), msg = $("repBodyMsg");
+  if (!REPORT.items.length) { msg.className = "msg err"; msg.textContent = tr("报告里还没有内容：先在各页结果上方点“加入报告”。"); return; }
+  if ($("repBody").value.trim() && !confirm(tr("用自动草稿替换现在的正文？"))) return;
+  busy(btn, msg, tr("正在按规则写草稿…"));
+  try {
+    const r = await post("/api/report/draft", { items: draftItems(), lang: LANG });
+    setBody(r.text);
+    btn.disabled = false; msg.className = "msg ok";
+    msg.textContent = tr("已写好草稿，请按需要修改。") + `（${r.n_items} ${tr("项")}）`;
+  } catch (e) { fail(btn, msg, e); }
+}
+async function repPolish() {
+  const btn = $("repPolish"), msg = $("repBodyMsg");
+  if (!REPORT.items.length && !$("repBody").value.trim()) { msg.className = "msg err"; msg.textContent = tr("报告里还没有内容：先在各页结果上方点“加入报告”。"); return; }
+  busy(btn, msg, tr("正在请 AI 润色…"));
+  try {
+    const r = await post("/api/ai/report", { draft: $("repBody").value.trim(), items: draftItems(), lang: LANG, title: $("repTitle").value.trim() });
+    if (r.text && (!$("repBody").value.trim() || confirm(tr("用 AI 润色后的文字替换现在的正文？（原来的草稿会被覆盖）")))) setBody(r.text);
+    btn.disabled = false; msg.className = "msg ok";
+    msg.textContent = r.note || tr("以下由 AI 根据草稿改写，请逐个核对数字。");
+  } catch (e) { fail(btn, msg, e); }
+}
 function reportHtml() {
   const m = repMeta();
   let nf = 0, nt = 0;
   const F = LANG === "en" ? "Figure" : "图", T = LANG === "en" ? "Table" : "表";
   const parts = [`<h1 class="title">${escHtml(m.title)}</h1><p class="meta">${escHtml([m.author, m.date].filter(Boolean).join("　"))}</p>`];
   if (m.summary) parts.push(`<p>${escHtml(m.summary)}</p>`);
+  if (m.body) parts.push(bodyHtml(m.body));
   REPORT.items.forEach((it, i) => {
     parts.push(`<h2>${i + 1}. ${escHtml(it.title)}</h2><p class="meta">${escHtml(it.page)}　${escHtml(it.time)}</p>`);
     if (it.note) parts.push(`<p>${escHtml(it.note)}</p>`);
@@ -333,8 +371,9 @@ function repInit() {
       REPORT[key] = kind === "check" ? e.checked : (kind === "num" ? +e.value : e.value); repSave();
     });
   };
-  bind("repTitle", "title"); bind("repAuthor", "author"); bind("repSummary", "summary");
+  bind("repTitle", "title"); bind("repAuthor", "author"); bind("repSummary", "summary"); bind("repBody", "body");
   bind("repDpi", "dpi", "num"); bind("repWidth", "width", "num"); bind("repAppendix", "appendix", "check");
+  $("repDraft").onclick = repDraft; $("repPolish").onclick = repPolish;
   $("repDocx").onclick = repDocx; $("repPrint").onclick = repPrint; $("repHtml").onclick = repHtmlDownload;
   $("repClear").onclick = () => { if (REPORT.items.length && confirm(tr("清空报告里的全部内容？"))) { REPORT.items = []; repSave(); repRender(); } };
   $("projSave").onclick = projectSave;
@@ -346,7 +385,7 @@ function repInit() {
 
 // ---------------------------------------------------------------- 项目保存与打开
 // 页面上不保存的输入框：文件选择、AI 密钥等 AI 设置
-const SKIP_FIELDS = /^(file|projFile|ai[A-Z].*|repTitle|repAuthor|repSummary|repDpi|repWidth|repAppendix)$/;
+const SKIP_FIELDS = /^(file|projFile|ai[A-Z].*|repTitle|repAuthor|repSummary|repBody|repDpi|repWidth|repAppendix)$/;
 const PROJECT_HOOKS = {
   sim: {
     save: () => (typeof readCharts === "function" ? { charts: readCharts() } : null),
@@ -422,7 +461,7 @@ async function projectOpen(file) {
     // 先放数据集和下拉框（会触发联动、重填列），再填其他框，最后把列选择再设一遍
     Object.entries(forms).filter(([, s]) => s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, true));
     Object.entries(forms).filter(([, s]) => !s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, true));
-    Object.entries(PROJECT_HOOKS).forEach(([k, h]) => { try { h.load((proj.hooks || {})[k]); } catch (e) { console.error(e); } });
+    Object.entries(PROJECT_HOOKS).forEach(([k, h]) => { try { h.load((proj.hooks || {})[k], mapping); } catch (e) { console.error(e); } });
     Object.entries(forms).filter(([, s]) => !s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, false));
     if (proj.report && Array.isArray(proj.report.items)) {
       REPORT = remapIds(proj.report, mapping); repSave(); repInitFields(); repRender();
@@ -435,6 +474,7 @@ async function projectOpen(file) {
 }
 function repInitFields() {
   $("repTitle").value = REPORT.title || ""; $("repAuthor").value = REPORT.author || ""; $("repSummary").value = REPORT.summary || "";
+  $("repBody").value = REPORT.body || "";
   $("repDpi").value = String(REPORT.dpi || 300); $("repWidth").value = REPORT.width || 16; $("repAppendix").checked = REPORT.appendix !== false;
 }
 

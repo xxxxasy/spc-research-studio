@@ -317,6 +317,9 @@ def _settings_text(cfg: Any) -> str:
     return s[:4000]
 
 
+BODY_HEADS = {"方法", "结果", "讨论与注意事项", "Methods", "Results", "Discussion and cautions"}
+
+
 def build_docx(rep: Dict[str, Any]) -> bytes:
     if not isinstance(rep, dict):
         raise InputError("报告内容须为对象")
@@ -338,6 +341,15 @@ def build_docx(rep: Dict[str, Any]) -> bytes:
     summary = _txt(rep.get("summary") or "", MAX_TEXT)
     if summary:
         body.append(_p(_run(summary, size=10.5), space_after=200))
+    main = _txt(rep.get("body") or "", 4 * MAX_TEXT)
+    if main:
+        for line in (x.strip() for x in main.splitlines()):
+            if not line:
+                continue
+            if line in BODY_HEADS:
+                body.append(_p(_run(line), style="Heading2", keep_next=True))
+            else:
+                body.append(_p(_run(line, size=10.5)))
     for i, it in enumerate(items, 1):
         if not isinstance(it, dict):
             continue
@@ -431,6 +443,9 @@ STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
           f'<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>'
           f'<w:pPr><w:keepNext/><w:spacing w:before="320" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr>'
           f'<w:rPr>{_HFONTS}<w:b/><w:sz w:val="28"/><w:color w:val="1F3A2E"/></w:rPr></w:style>'
+          f'<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/>'
+          f'<w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr>'
+          f'<w:rPr>{_HFONTS}<w:b/><w:sz w:val="24"/><w:color w:val="1F3A2E"/></w:rPr></w:style>'
           f'<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/>'
           f'<w:pPr><w:keepNext/><w:spacing w:before="160" w:after="60"/><w:outlineLvl w:val="2"/></w:pPr>'
           f'<w:rPr>{_HFONTS}<w:b/><w:sz w:val="22"/></w:rPr></w:style>'

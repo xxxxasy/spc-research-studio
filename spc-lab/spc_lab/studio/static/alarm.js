@@ -189,7 +189,7 @@ function renderAlarm(r, out) {
   }
   // 解释下一次报警
   const next = alNextAfter(r);
-  if (next) {
+  if (next && out.id === "alOut") {
     const b = el("button", {}, `解释下一次报警（从第 ${next} 行起找）`);
     b.onclick = () => { $("alAfter").value = next; $("alAlarm").value = ""; alRun(); };
     out.append(el("div", { class: "actions" }, b));
