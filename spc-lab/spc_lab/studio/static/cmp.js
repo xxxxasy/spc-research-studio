@@ -24,6 +24,12 @@ function cmpFillCols(ds) {
   if (ds) {
     const lab = [...$("cmpLabel").options].find(o => /label|fault|故障|状态|state|class|y$/i.test(o.value));
     if (lab) $("cmpLabel").value = lab.value;
+    const cause = [...$("cmpCause").options].find(o => /cause|原因|故障变量|root/i.test(o.value));
+    if (cause) $("cmpCause").value = cause.value;
+    const skip = new Set([$("cmpLabel").value, $("cmpCause").value]);
+    const picked = [...$("cmpCols").options].filter(o => !skip.has(o.value) && !/^(t|time|index|序号|时间)$/i.test(o.value));
+    if (picked.length && picked.length <= 20 && ![...$("cmpCols").selectedOptions].length)
+      picked.forEach(o => { o.selected = true; });
   }
 }
 

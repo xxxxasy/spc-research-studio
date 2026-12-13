@@ -288,7 +288,7 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(json.loads(body)["added"], [])     # 第二次不重复添加
         names = [d["name"] for d in json.loads(body)["datasets"]]
         self.assertTrue(any("轴径" in n for n in names))
-        self.assertEqual(len(first["added"]), 5)
+        self.assertEqual(len(first["added"]), 6)
         for d in json.loads(body)["datasets"]:
             if d["name"] in first["added"]:
                 self.request("POST", "/api/data/delete", {"dataset": d["id"]})

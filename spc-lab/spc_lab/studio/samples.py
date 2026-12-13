@@ -34,6 +34,30 @@ def _shaft() -> None:
               {"sample": True, "note": "规格 10.00 ± 0.05 mm；第 19 组起均值上移 0.012 mm", "seed": 20261213})
 
 
+def _labeled_mv() -> None:
+    """三个相关变量的模拟过程数据，带故障标签和故障变量列，供“多图对比”页的真实数据用法试用。"""
+    rng = np.random.default_rng(20261214)
+    n = 1200
+    cov = np.array([[1.0, 0.5, 0.3], [0.5, 1.0, 0.5], [0.3, 0.5, 1.0]])
+    z = rng.multivariate_normal(np.zeros(3), cov, n)
+    fault = np.zeros(n)
+    cause = [""] * n
+    names = ["temperature", "pressure", "flow"]
+    for start, length, j, size in ((601, 50, 0, 1.5), (801, 50, 1, 1.2), (1001, 60, 2, 1.0)):
+        z[start - 1:start - 1 + length, j] += size
+        fault[start - 1:start - 1 + length] = 1
+        for i in range(start - 1, start - 1 + length):
+            cause[i] = names[j]
+    cols = OrderedDict([("t", np.arange(1, n + 1, dtype=float)),
+                        ("temperature", np.round(80 + 0.5 * z[:, 0], 3)),
+                        ("pressure", np.round(2.0 + 0.05 * z[:, 1], 4)),
+                        ("flow", np.round(15 + 0.8 * z[:, 2], 3)),
+                        ("fault", fault), ("cause", cause)])
+    STORE.add("示例（模拟）：三变量过程，带故障标签", cols, "simulated",
+              {"sample": True, "seed": 20261214,
+               "note": "前 600 行正常；第 601–650 行温度、801–850 行压力、1001–1060 行流量均值偏移；fault 为 1 表示故障，cause 写明是哪个变量"})
+
+
 def _shift_path() -> None:
     from .api import data_simulate
     data_simulate({"process": {"model": "iid", "dim": 1}, "fault": {"type": "mean_shift", "delta": 1.0, "tau": 101},
@@ -57,7 +81,7 @@ def load_samples() -> List[str]:
             added.append(name)
         except Exception:   # 示例数据失败不影响控制台启动
             continue
-    for fn in (_shift_path, _shaft):
+    for fn in (_labeled_mv, _shift_path, _shaft):
         ids = {d["id"] for d in STORE.list()}
         try:
             fn()
