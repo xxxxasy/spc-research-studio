@@ -1,0 +1,54 @@
+  :root { --bg:#f7f7f5; --panel:#fff; --text:#1f2328; --muted:#646a73; --line:#d9dce1; --accent:#2f6fde;
+        --warn:#b54708; --bad:#c4321c; --good:#1a7f37; --c1:#2f6fde; --c2:#d9730d; --c3:#1a7f37; --c4:#8a3ffc;
+        --c5:#c4321c; --c6:#0e7c86; --c7:#a35200; --c8:#5a5f66; }
+@media (prefers-color-scheme: dark) {
+  :root { --bg:#16181c; --panel:#1f2227; --text:#e6e8eb; --muted:#9aa1ab; --line:#33373e; --accent:#6ea0ff;
+          --c1:#6ea0ff; --c2:#f0a35e; --c3:#57c27a; --c4:#b48cff; --c5:#ff7b6b; --c6:#4fc4cf; --c7:#e0a060; --c8:#a0a6ad; }
+}
+* { box-sizing: border-box; }
+body { margin:0; font:14px/1.55 -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background:var(--bg); color:var(--text); }
+header { padding:18px 24px 6px; }
+h1 { font-size:20px; margin:0 0 4px; }
+h2 { font-size:16px; margin:0 0 10px; }
+.sub { color:var(--muted); margin:0; }
+main { display:grid; grid-template-columns: 340px 1fr; gap:16px; padding:12px 24px 40px; }
+@media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+.panel { background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:14px 16px; margin-bottom:16px; }
+label { display:block; margin:8px 0 2px; color:var(--muted); font-size:13px; }
+input, select { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font:inherit; }
+.row { display:flex; gap:8px; } .row > div { flex:1; }
+.hidden { display:none !important; }
+button { padding:8px 14px; border-radius:7px; border:1px solid var(--line); background:var(--panel); color:var(--text); font:inherit; cursor:pointer; }
+button.primary { background:var(--accent); border-color:var(--accent); color:#fff; }
+button:disabled { opacity:.55; cursor:progress; }
+.actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
+.chart-item { border:1px solid var(--line); border-radius:8px; padding:6px 8px; margin:6px 0; display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.chart-item select, .chart-item input { width:auto; }
+.chart-item input[type=number] { width:72px; }
+.chart-item .x { margin-left:auto; padding:2px 8px; }
+.chart-item .param { display:inline-flex; gap:4px; align-items:center; }
+.chart-item .hint { color:var(--muted); font-size:12px; }
+.chart-item select.bad { border-color:var(--bad); }
+.why { background:color-mix(in srgb, var(--accent) 10%, transparent); border-radius:6px; padding:6px 8px; margin-top:8px; font-size:13px; }
+.msg { margin-top:10px; font-size:13px; } .msg.err { color:var(--bad); }
+svg { width:100%; height:auto; display:block; }
+svg text { fill:var(--muted); font-size:11px; }
+table { border-collapse:collapse; width:100%; font-size:13px; }
+th, td { border-bottom:1px solid var(--line); padding:5px 6px; text-align:right; white-space:nowrap; }
+th:first-child, td:first-child { text-align:left; }
+.ok { color:var(--good); } .imprecise { color:var(--warn); } .off_target { color:var(--bad); }
+.legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:4px 0; }
+.legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; background:var(--c); vertical-align:-1px; }
+.small { font-size:12px; color:var(--muted); }
+.scroll { overflow-x:auto; }
+nav.tabs { display:flex; gap:4px; padding:0 24px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+nav.tabs button { border:none; border-bottom:2px solid transparent; border-radius:0; background:none; padding:8px 12px; color:var(--muted); }
+nav.tabs button.on { color:var(--text); border-bottom-color:var(--accent); font-weight:600; }
+.page { padding:12px 24px 40px; }
+.page.wide { display:grid; grid-template-columns: 340px 1fr; gap:16px; }
+@media (max-width: 900px) { .page.wide { grid-template-columns: 1fr; } }
+.tag { display:inline-block; padding:0 6px; border-radius:4px; font-size:12px; background:color-mix(in srgb, var(--accent) 14%, transparent); }
+td.left, th.left { text-align:left; }
+.btn-small { padding:2px 8px; font-size:12px; }
+textarea { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font:inherit; }
+

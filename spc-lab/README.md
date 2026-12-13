@@ -6,9 +6,9 @@ SPC 研习台的本地后端：SPC 实验引擎（P1）与多模型智能体接�
 
 不熟悉终端：双击本目录下的 `一键自检.command`，它会准备好 Python 环境并运行全部测试。
 
-## 模拟工作台
+## 科研控制台（原模拟工作台）
 
-双击 `启动模拟工作台.command`，或运行 `python -m spc_lab.studio`（`--port 0` 随机端口，`--no-browser` 不自动打开浏览器）。代码在 `spc_lab/studio/`：`api.py` 计算接口（输入白名单与上限，不接受插件路径）、`server.py` 本机网页服务（只监听 127.0.0.1，拒绝其他主机名与跨站请求）、`presets.py` 场景预设、`static/index.html` 界面。单条路径演示由 `spc_lab/engine/path.py` 生成，与蒙特卡洛引擎使用同一随机流定义，测试保证两者的第一次报警一致。
+双击 `启动控制台.command`（旧名 `启动模拟工作台.command` 仍可用），或运行 `python -m spc_lab.studio`（`--port 0` 随机端口，`--no-browser` 不自动打开浏览器）。代码在 `spc_lab/studio/`：`api.py` 计算接口（输入白名单与上限，不接受插件路径）、`server.py` 本机网页服务（只监听 127.0.0.1，拒绝其他主机名与跨站请求）、`presets.py` 场景预设、`store.py` 数据集仓库（内存中，模拟与导入的数据共用）、`static/` 界面（`index.html` 页签框架，`common.js` 公共函数，每页一个 js 文件；服务只提供该文件夹里的 js/css）。单条路径演示由 `spc_lab/engine/path.py` 生成，与蒙特卡洛引擎使用同一随机流定义，测试保证两者的第一次报警一致。
 
 ## 控制图库
 
@@ -16,7 +16,7 @@ SPC 研习台的本地后端：SPC 实验引擎（P1）与多模型智能体接�
 
 - 用在真实数据上：`get_chart("ewma", lam=0.2).fit(第一阶段数据).monitor(第二阶段数据, h)`；
 - 进入蒙特卡洛：`ChartSpec(type="library", method="ewma", params={"lam": 0.2})`，和引擎内置图一样用 `calibrate_h` 校准到同一目标 ARL₀，再比较失控 ARL；
-- 在模拟工作台的"控制图库"下拉里直接选，参数输入框按方法自动生成。
+- 在控制台的"控制图库"下拉里直接选，参数输入框按方法自动生成。
 
 第 1 批（单变量）：
 

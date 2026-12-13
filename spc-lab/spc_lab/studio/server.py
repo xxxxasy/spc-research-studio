@@ -1,4 +1,4 @@
-"""模拟工作台的本地网页服务（只用 Python 标准库）。
+"""SPC 科研控制台的本地网页服务（只用 Python 标准库）。
 
     python -m spc_lab.studio            # 启动并自动打开浏览器
     python -m spc_lab.studio --port 0   # 随机端口
@@ -22,11 +22,22 @@ MAX_BODY = 64 * 1024
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
     "/api/arl": api.arl_study,
+    "/api/data/simulate": api.data_simulate,
+    "/api/data/preview": api.data_preview,
+    "/api/data/delete": api.data_delete,
 }
+GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
+    "/api/presets": api.presets,
+    "/api/methods": api.methods,
+    "/api/data/list": api.data_list,
+}
+STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+# 只提供这个文件夹里列出的静态文件（不接受任意路径）
+STATIC_FILES = {f"/static/{f.name}": f for f in STATIC.iterdir() if f.suffix in STATIC_TYPES}
 
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SPCStudio/0.1"
+    server_version = "SPCConsole/0.2"
 
     def log_message(self, fmt, *args):  # 安静一点：只打印错误
         pass
@@ -68,10 +79,11 @@ class Handler(BaseHTTPRequestHandler):
         path = self.path.split("?", 1)[0]
         if path in ("/", "/index.html"):
             self._send(200, body=(STATIC / "index.html").read_bytes(), ctype="text/html; charset=utf-8")
-        elif path == "/api/presets":
-            self._send(200, api.presets())
-        elif path == "/api/methods":
-            self._send(200, api.methods())
+        elif path in GET_ROUTES:
+            self._send(200, GET_ROUTES[path]())
+        elif path in STATIC_FILES:
+            f = STATIC_FILES[path]
+            self._send(200, body=f.read_bytes(), ctype=STATIC_TYPES[f.suffix])
         else:
             self._send(404, {"error": "没有这个页面"})
 
@@ -112,7 +124,7 @@ def make_server(port: int = 8765) -> ThreadingHTTPServer:
 def serve(port: int = 8765, open_browser: bool = True) -> None:
     httpd = make_server(port)
     url = f"http://127.0.0.1:{httpd.server_address[1]}/"
-    print(f"SPC 模拟工作台已启动：{url}")
+    print(f"SPC 科研控制台已启动：{url}")
     print("关闭此窗口或按 Ctrl+C 即可停止。")
     if open_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()

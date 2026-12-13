@@ -5,6 +5,8 @@
 from __future__ import annotations
 
 import math
+
+import numpy as np
 from typing import Any, Dict, List
 
 from ..charts import REGISTRY, list_methods
@@ -201,3 +203,65 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     return {"process": process.label(), "fault_type": ftype, "tau": faults[0].tau, "target_arl0": target,
             "results": rows, "warnings": res["warnings"], "protocol_hash": res["protocol_hash"],
             "seconds": res["seconds"], "config": cfg}
+
+
+# ====================================================================== 数据集
+from .store import STORE, DataError  # noqa: E402
+
+
+def _dataset(req: Dict[str, Any]):
+    try:
+        return STORE.get(req.get("dataset"))
+    except DataError as e:
+        raise InputError(str(e))
+
+
+def data_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
+    return {"datasets": STORE.list()}
+
+
+def data_simulate(req: Dict[str, Any]) -> Dict[str, Any]:
+    """按"模拟"页的过程与故障设置生成一个数据集，供控制图、能力分析、检验使用。"""
+    process = parse_process(req.get("process", {}))
+    fault = parse_fault(req.get("fault", {}))
+    length = _num(req, "length", 300, 10, LIMITS["length"] * 20, int)
+    seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
+    shift, scale = _num(req, "mean", 0.0, -1e9, 1e9), _num(req, "sd", 1.0, 1e-12, 1e9)
+    x = simulate_path(process, length, seed, fault) * scale + shift
+    cols: Dict[str, Any] = {"t": np.arange(1, length + 1, dtype=float)}
+    if x.ndim == 1:
+        cols["x"] = x
+    else:
+        for j in range(x.shape[1]):
+            cols[f"x{j + 1}"] = x[:, j]
+    name = str(req.get("name") or f"模拟：{process.label()}，{fault.label()}")
+    meta = {"process": process.label(), "fault": fault.label(), "seed": seed, "length": length,
+            "tau": fault.tau if fault.type != "none" else None, "mean": shift, "sd": scale}
+    try:
+        ds = STORE.add(name, cols, "simulated", meta)
+    except DataError as e:
+        raise InputError(str(e))
+    return {"dataset": ds.info(), "datasets": STORE.list()}
+
+
+def _cell(v):
+    if isinstance(v, (float, np.floating)):
+        return round(float(v), 10) if math.isfinite(v) else None
+    return v
+
+
+def data_preview(req: Dict[str, Any]) -> Dict[str, Any]:
+    ds = _dataset(req)
+    offset = _num(req, "offset", 0, 0, max(ds.rows - 1, 0), int)
+    limit = _num(req, "limit", 100, 1, 500, int)
+    names = list(ds.columns)
+    rows = [[_cell(ds.columns[c][i]) for c in names] for i in range(offset, min(offset + limit, ds.rows))]
+    return {"dataset": ds.info(), "summary": ds.summary(), "offset": offset, "rows": rows}
+
+
+def data_delete(req: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        STORE.remove(req.get("dataset"))
+    except DataError as e:
+        raise InputError(str(e))
+    return {"datasets": STORE.list()}

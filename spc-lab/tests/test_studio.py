@@ -17,6 +17,7 @@ if HAVE_NUMPY:
     from spc_lab.studio import api
     from spc_lab.studio.presets import PRESETS
     from spc_lab.studio.server import make_server
+    from spc_lab.studio.store import STORE, DataError, Store
 
 
 @unittest.skipUnless(HAVE_NUMPY, "需要 numpy")
@@ -182,6 +183,40 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(len(r["protocol_hash"]), 64)
 
 
+
+@unittest.skipUnless(HAVE_NUMPY, "需要 numpy")
+class DatasetTests(unittest.TestCase):
+    def test_simulated_dataset_scale_and_columns(self):
+        r = api.data_simulate({"process": {"noise": "gamma"}, "fault": {"type": "none"}, "length": 4000,
+                               "mean": 50.0, "sd": 2.0, "seed": 3})
+        ds = STORE.get(r["dataset"]["id"])
+        self.assertEqual(list(ds.columns), ["t", "x"])
+        x = ds.numeric("x")
+        self.assertAlmostEqual(x.mean(), 50.0, delta=0.15)
+        self.assertAlmostEqual(x.std(), 2.0, delta=0.15)
+        # 和单条路径演示用同一随机流：同种子同数据
+        np.testing.assert_allclose(x, simulate_path(ProcessSpec(noise="gamma"), 4000, 3) * 2 + 50)
+        r = api.data_simulate({"process": {"dim": 3, "corr": 0.5}, "fault": {"type": "none"}, "length": 20})
+        self.assertEqual(r["dataset"]["columns"], ["t", "x1", "x2", "x3"])
+
+    def test_store_limits_and_text_columns(self):
+        st = Store()
+        ds = st.add("a", {"g": ["A", "B", ""], "y": np.array([1.0, np.nan, 3.0])}, "imported")
+        summ = {s["name"]: s for s in ds.summary()}
+        self.assertEqual(summ["g"]["missing"], 1)
+        self.assertEqual(summ["y"]["missing"], 1)
+        self.assertEqual(ds.text("y"), ["1", "", "3"])
+        with self.assertRaises(DataError):
+            st.add("b", {"a": [1, 2], "b": [1]}, "imported")
+        with self.assertRaises(DataError):
+            ds.numeric("g")
+        for i in range(40):
+            st.add(f"n{i}", {"y": np.zeros(3)}, "imported")
+        self.assertLessEqual(len(st.list()), 30)
+        with self.assertRaises(DataError):
+            st.get(ds.id)  # 最早的已被移除
+
+
 @unittest.skipUnless(HAVE_NUMPY, "需要 numpy")
 class ServerTests(unittest.TestCase):
     @classmethod
@@ -208,7 +243,7 @@ class ServerTests(unittest.TestCase):
     def test_pages_and_api(self):
         st, body = self.request("GET", "/")
         self.assertEqual(st, 200)
-        self.assertIn("SPC 模拟工作台".encode(), body)
+        self.assertIn("SPC 科研控制台".encode(), body)
         st, body = self.request("GET", "/api/methods")
         self.assertEqual(st, 200)
         self.assertGreaterEqual(len(json.loads(body)["methods"]), 9)
@@ -219,6 +254,23 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(st, 200, body)
         st, body = self.request("POST", "/api/path", {"charts": [{"type": "plugin"}]})
         self.assertEqual(st, 400)
+
+    def test_static_files_and_datasets(self):
+        for f in ("common.js", "sim.js", "data.js", "console.css"):
+            st, body = self.request("GET", "/static/" + f)
+            self.assertEqual(st, 200, f)
+        self.assertEqual(self.request("GET", "/static/../server.py")[0], 404)
+        self.assertEqual(self.request("GET", "/static/index.html")[0], 404)  # 只提供 js/css
+        st, body = self.request("POST", "/api/data/simulate",
+                                {"process": {"dim": 2}, "fault": {"type": "none"}, "length": 30, "mean": 10, "sd": 0.1})
+        self.assertEqual(st, 200, body)
+        ds = json.loads(body)["dataset"]
+        st, body = self.request("GET", "/api/data/list")
+        self.assertIn(ds["id"], [d["id"] for d in json.loads(body)["datasets"]])
+        st, body = self.request("POST", "/api/data/preview", {"dataset": ds["id"], "limit": 5})
+        self.assertEqual(len(json.loads(body)["rows"]), 5)
+        self.assertEqual(self.request("POST", "/api/data/delete", {"dataset": ds["id"]})[0], 200)
+        self.assertEqual(self.request("POST", "/api/data/preview", {"dataset": ds["id"]})[0], 400)
 
     def test_security_checks(self):
         self.assertEqual(self.request("GET", "/", headers={"Host": "evil.example:80"})[0], 403)
