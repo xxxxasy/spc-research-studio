@@ -14,6 +14,7 @@
     <button data-tab="home"><span class="ico">⌂</span>首页</button>
     <button data-tab="sim"><span class="ico">∿</span>模拟与 ARL</button>
     <button data-tab="data"><span class="ico">▦</span>数据</button>
+    <button data-tab="cc"><span class="ico">⫶</span>控制图</button>
     <button data-tab="analysis"><span class="ico">∑</span>分析</button>
     <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
   </nav>
@@ -196,6 +197,84 @@
   </div>
 </section>
 
+<section class="tab hidden" id="tab-cc">
+<div class="pagehead"><h1>质量控制图</h1><p>用真实或模拟数据画经典控制图，自动套用判异规则，结果上方给出智能解读。</p></div>
+<div class="grid2">
+<div>
+  <div class="panel">
+    <h2>数据与控制图</h2>
+    <label for="ccDs">数据集</label><select id="ccDs"></select>
+    <label for="ccChart">控制图</label>
+    <select id="ccChart">
+      <optgroup label="计量型（单值）">
+        <option value="imr">I-MR 图（单值-移动极差）</option>
+        <option value="mr">MR 图（移动极差）</option>
+        <option value="zmr">Z-MR 图（标准化单值，多品种短批次）</option>
+      </optgroup>
+      <optgroup label="计量型（子组）">
+        <option value="xbar_r" selected>Xbar-R 图（均值-极差）</option>
+        <option value="xbar_s">Xbar-S 图（均值-标准差）</option>
+      </optgroup>
+      <optgroup label="计数型">
+        <option value="p">P 图（不合格品率）</option>
+        <option value="np">NP 图（不合格品数）</option>
+        <option value="u">U 图（单位缺陷数）</option>
+        <option value="c">C 图（缺陷数）</option>
+        <option value="laney_p">Laney P′ 图（过度离散的不合格品率）</option>
+        <option value="laney_u">Laney U′ 图（过度离散的单位缺陷数）</option>
+      </optgroup>
+      <optgroup label="其他">
+        <option value="run">运行图（游程检验）</option>
+        <option value="pareto">帕累托图</option>
+      </optgroup>
+    </select>
+    <label for="ccCol" id="ccColLabel">数据列</label><select id="ccCol"></select>
+    <div id="ccSubBox">
+      <label for="ccSubMode">子组</label>
+      <select id="ccSubMode"><option value="column">按一列分组</option><option value="size">每几行一个子组</option></select>
+      <div id="ccByBox"><label for="ccBy">子组列</label><select id="ccBy"></select></div>
+      <div id="ccSizeBox" class="hidden"><label for="ccSize">子组大小</label><input id="ccSize" type="number" min="2" step="1" value="5"></div>
+      <label for="ccMethod">σ 的估计方法</label>
+      <select id="ccMethod"><option value="auto">默认（Xbar-R 用 R̄/d₂，Xbar-S 用 S̄/c₄）</option><option value="rbar">平均极差 R̄ / d₂</option><option value="sbar">平均标准差 S̄ / c₄</option><option value="pooled">合并标准差 Sp / c₄</option></select>
+    </div>
+    <div id="ccPartBox" class="hidden">
+      <label for="ccPart">品种（零件）列</label><select id="ccPart"></select>
+      <label for="ccSigmaBy">各品种的 σ</label>
+      <select id="ccSigmaBy"><option value="part">每个品种各自估计</option><option value="pooled">所有品种共用一个 σ</option></select>
+    </div>
+    <div id="ccAttrBox" class="hidden">
+      <label for="ccNMode" id="ccNLabel">样本量</label>
+      <select id="ccNMode"><option value="const">每次相同，直接填写</option><option value="column">每次不同，选一列</option></select>
+      <div id="ccNConstBox"><label for="ccN">样本量（每次）</label><input id="ccN" type="number" min="1" step="1" value="100"></div>
+      <div id="ccNColBox" class="hidden"><label for="ccNCol">样本量列</label><select id="ccNCol"></select></div>
+    </div>
+    <div id="ccParetoBox" class="hidden">
+      <label for="ccCount">频数列（可不选：每行算 1 次）</label><select id="ccCount"></select>
+      <label for="ccOther">累计超过多少后合并为“其他”</label>
+      <select id="ccOther"><option value="0.95">95%</option><option value="0.9">90%</option><option value="1">不合并</option></select>
+    </div>
+    <div id="ccRulesBox">
+      <label for="ccRules">判异规则</label>
+      <select id="ccRules"><option value="1">只用规则 1（超出控制限）</option><option value="we" selected>西方电气 4 条（规则 1、2、5、6）</option><option value="nelson">Nelson 全部 8 条</option></select>
+      <div class="row">
+        <div><label for="ccPhase1">用前几个点估计控制限</label><input id="ccPhase1" type="number" min="2" step="1" placeholder="空着则用全部"></div>
+        <div id="ccLabelBox"><label for="ccLabel">点的标签列（可不选）</label><select id="ccLabel"></select></div>
+      </div>
+      <div id="ccKnownBox" class="row">
+        <div><label for="ccMu">已知均值</label><input id="ccMu" type="number" step="any" placeholder="可不填"></div>
+        <div><label for="ccSigma">已知标准差</label><input id="ccSigma" type="number" step="any" placeholder="可不填"></div>
+      </div>
+      <div id="ccP0Box" class="hidden"><label for="ccP0">已知的不合格品率或平均缺陷数</label><input id="ccP0" type="number" step="any" placeholder="可不填"></div>
+    </div>
+    <div class="actions"><button class="primary" id="ccRun">画控制图</button></div>
+    <div id="ccMsg" class="msg"></div>
+  </div>
+  <p class="small" id="ccHelp"></p>
+</div>
+<div><div class="panel"><div id="ccOut"><p class="small">选择数据集和控制图后点“画控制图”。</p></div></div></div>
+</div>
+</section>
+
 <section class="tab hidden" id="tab-analysis">
 <div class="pagehead"><h1>统计分析</h1><p>正态性检验、过程能力、假设检验。选数据和方法，点“计算”，结果下面自动给出解读。</p></div>
 <div class="grid2">
@@ -347,6 +426,7 @@
 <script src="/static/sim.js"></script>
 <script src="/static/data.js"></script>
 <script src="/static/analysis.js"></script>
+<script src="/static/cc.js"></script>
 <script src="/static/assistant.js"></script>
 <script src="/static/home.js"></script>
 <script>initTabs(); refreshDatasets().catch(() => {});</script>

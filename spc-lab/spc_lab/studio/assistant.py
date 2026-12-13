@@ -319,6 +319,25 @@ def _t_transform(a):
     return {"dataset": _ds_brief(r["dataset"]), "note": r["note"]}
 
 
+def _t_control_chart(a):
+    keys = ("dataset", "chart", "column", "by", "size", "method", "sigma_by", "size_column", "p0", "mu", "sigma",
+            "phase1", "label", "rules", "count_column", "other_after")
+    r = analysis.control_chart({k: a[k] for k in keys if k in a})
+    out = {k: r[k] for k in ("chart", "chart_name", "rules_set", "estimates", "interpretation") if k in r}
+    if "panels" in r:
+        out["panels"] = [{"key": p["key"], "name": p["zh"], "n_points": len(p["y"]),
+                          "cl": p["cl"][-1], "ucl": p["ucl"][-1], "lcl": p["lcl"][-1],
+                          "constant_limits": p["constant_limits"], "tests": p["tests"],
+                          "violations": {t: len(v) for t, v in p["violations"].items()},
+                          "n_flagged": p["n_flagged"], "flagged_first_30": p["flagged"][:30]} for p in r["panels"]]
+    for k in ("median", "median_runs", "updown_runs", "total", "n_categories", "vital_few"):
+        if k in r:
+            out[k] = r[k]
+    if "bars" in r:
+        out["bars"] = r["bars"][:30]
+    return out
+
+
 def _strip_plot_points(r: Dict[str, Any]) -> Dict[str, Any]:
     for k in [k for k, v in r.items() if isinstance(v, list) and len(v) > 200]:
         r[k] = f"（{len(r[k])} 个点，已省略）"
@@ -408,12 +427,28 @@ TOOLS: List[Tool] = [
          "dataset": {"type": "string"}, "op": {"type": "string", "enum": ["select", "dropna", "subgroup", "stack"]},
          "columns": {"type": "array", "items": {"type": "string"}}, "size": {"type": "integer"},
          "new_name": {"type": "string"}}, "required": ["dataset", "op"]}, _t_transform),
+    ("control_chart", "画经典质量控制图并做判异。chart：imr 单值-移动极差、mr、xbar_r、xbar_s（子组用 by 列或 size）、"
+     "zmr（by 为品种列）、p / np（column 为不合格品数，size 或 size_column 为样本量）、u / c（缺陷数）、laney_p、laney_u、"
+     "run 运行图（游程检验）、pareto 帕累托图（column 为类别列，可选 count_column）。rules：1 只用超限、we 西电规则、nelson 全部 8 条。"
+     "phase1 为估计控制限所用的前 m 个点（子组）；mu、sigma、p0 为已知参数。",
+     {"type": "object", "properties": {
+         "dataset": {"type": "string"},
+         "chart": {"type": "string", "enum": ["imr", "mr", "xbar_r", "xbar_s", "zmr", "p", "np", "u", "c", "laney_p",
+                                              "laney_u", "run", "pareto"]},
+         "column": {"type": "string"}, "by": {"type": "string"}, "size": {"type": "integer"},
+         "size_column": {"type": "string"}, "method": {"type": "string", "enum": ["auto", "rbar", "sbar", "pooled"]},
+         "sigma_by": {"type": "string", "enum": ["part", "pooled"]},
+         "rules": {"type": "string", "enum": ["1", "we", "nelson"]}, "phase1": {"type": "integer"},
+         "mu": {"type": "number"}, "sigma": {"type": "number"}, "p0": {"type": "number"},
+         "label": {"type": "string", "description": "点标签列"}, "count_column": {"type": "string"},
+         "other_after": {"type": "number"}}, "required": ["dataset", "chart", "column"]}, _t_control_chart),
 ]
 TOOL_INDEX = {t[0]: t for t in TOOLS}
 TOOL_TITLES = {"list_datasets": "列出数据集", "preview_dataset": "查看数据集", "list_chart_methods": "查看控制图库",
                "list_presets": "查看经典场景", "simulate_dataset": "生成模拟数据", "run_arl_study": "蒙特卡洛 ARL",
                "run_path_demo": "单条序列演示", "normality_test": "正态性检验", "capability_analysis": "过程能力",
-               "hypothesis_test": "假设检验", "transform_dataset": "整理数据"}
+               "hypothesis_test": "假设检验", "transform_dataset": "整理数据",
+               "control_chart": "质量控制图"}
 
 
 def run_tool(name: str, args: Any) -> Tuple[bool, str]:
@@ -439,7 +474,7 @@ def run_tool(name: str, args: Any) -> Tuple[bool, str]:
 
 SYSTEM_PROMPT = """你是“SPC 科研控制台”里的 AI 助手，帮助一位研究可解释统计过程控制（SPC）的研究者做数值模拟、分析数据和完善研究想法。请用中文回答，简洁、先说结论。
 
-你可以调用控制台的功能：生成模拟数据、蒙特卡洛 ARL 评价、单条序列演示、正态性检验、过程能力、假设检验、整理数据、查看数据集和控制图库。
+你可以调用控制台的功能：生成模拟数据、蒙特卡洛 ARL 评价、单条序列演示、正态性检验、过程能力、假设检验、质量控制图（I-MR、Xbar-R/S、P、NP、U、C、Laney、Z-MR、运行图、帕累托）、整理数据、查看数据集和控制图库。
 
 必须遵守：
 1. 报告的每一个数字（ARL、p 值、Cpk 等）都必须来自本次对话中工具返回的结果，不要凭记忆或估算编数字。没算过就说“还没算”，并提出可以怎么算。
@@ -688,7 +723,8 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
 
 # ====================================================================== AI 增强解读
 EXPLAIN_KINDS = {"normality": "正态性检验", "capability": "过程能力分析", "hypothesis": "假设检验",
-                 "arl_study": "蒙特卡洛 ARL 比较", "path_demo": "单条路径演示"}
+                 "arl_study": "蒙特卡洛 ARL 比较", "path_demo": "单条路径演示",
+                 "control_chart": "质量控制图"}
 MAX_EXPLAIN_CHARS = 12000
 
 EXPLAIN_PROMPT = {

@@ -229,6 +229,23 @@ class EndpointTests(unittest.TestCase):
         r = control_chart({"dataset": ds, "chart": "imr", "column": "x", "rules": "1"})
         self.assertEqual(r["interpretation"]["level"], "good")
 
+    def test_ai_tool_summarizes(self):
+        import json
+        from spc_lab.studio import assistant as A
+        from spc_lab.studio.store import STORE
+        rng = np.random.default_rng(13)
+        ds = STORE.add("AI 控制图", OrderedDict(x=rng.normal(0, 1, 400)), "simulated").id
+        self.assertIn("control_chart", A.TOOL_INDEX)
+        self.assertIn("control_chart", A.EXPLAIN_KINDS)
+        ok, text = A.run_tool("control_chart", {"dataset": ds, "chart": "imr", "column": "x"})
+        self.assertTrue(ok)
+        r = json.loads(text)
+        self.assertEqual([p["key"] for p in r["panels"]], ["I", "MR"])
+        self.assertNotIn("y", r["panels"][0])          # 不把几百个点交给模型
+        self.assertIn("headline", r["interpretation"])  # 只给中文解读
+        ok, text = A.run_tool("control_chart", {"dataset": ds, "chart": "p", "column": "x"})
+        self.assertFalse(ok)
+
 
 if __name__ == "__main__":
     unittest.main()
