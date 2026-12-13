@@ -52,3 +52,17 @@ td.left, th.left { text-align:left; }
 .btn-small { padding:2px 8px; font-size:12px; }
 textarea { width:100%; padding:6px 8px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--text); font:inherit; }
 
+label.check { display:flex; gap:6px; align-items:center; color:var(--text); margin-top:12px; }
+label.check input { width:auto; }
+details summary { cursor:pointer; margin-top:8px; }
+.examples { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+.examples button { text-align:left; }
+.chat { display:flex; flex-direction:column; gap:10px; max-height:62vh; overflow-y:auto; margin-bottom:10px; }
+.bubble { padding:8px 11px; border-radius:9px; white-space:pre-wrap; word-break:break-word; max-width:92%; }
+.bubble.user { align-self:flex-end; background:color-mix(in srgb, var(--accent) 14%, transparent); }
+.bubble.ai { align-self:flex-start; background:var(--bg); border:1px solid var(--line); }
+.bubble.err { color:var(--bad); }
+.bubble .note { color:var(--warn); font-size:13px; margin-top:6px; }
+.steps { margin-top:8px; font-size:13px; white-space:normal; }
+.steps .step { margin:6px 0; }
+.steps pre { white-space:pre-wrap; word-break:break-all; font-size:12px; max-height:240px; overflow:auto; background:var(--panel); border:1px solid var(--line); padding:6px; border-radius:6px; margin:4px 0; }

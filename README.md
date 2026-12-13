@@ -32,6 +32,13 @@
 - **过程能力**：Cp、CPL、CPU、Cpk（组内）和 Pp、PPL、PPU、Ppk、Cpm（整体），Pp/Ppk 置信区间，观测与预期不合格品率（PPM），直方图叠加组内、整体两条正态曲线和规格线。组内标准差：单值数据用平均移动极差或移动极差中位数；有子组（按一列分组或每几行一组）时用合并标准差、R̄ 或 S̄，与 Minitab 默认一致。数据不正态时会提示，可选 Box-Cox 变换（最大似然估计 λ 并给出置信区间，也可手动指定）。
 - **假设检验**：单样本、双样本（Welch 或等方差）、配对 t 检验；单因子方差分析；单比例（精确二项或正态近似）、双比例（z 检验加 Fisher 精确检验，可直接填汇总数）；单方差（卡方）、双方差（F 加 Brown-Forsythe/Levene）、多组等方差；符号检验、Wilcoxon 符号秩、Mann-Whitney（小样本无结时用精确分布）。可选双侧或单侧，结果给出统计量、p 值、估计值和置信区间或置信界，两组数据可以是"一列数据加一列分组"或"每组一列"。
 
+"AI 助手"页：用自己的 Claude 或 OpenAI API 密钥，让 AI 调用控制台的功能来回答问题、做模拟和分析、讨论研究想法。
+
+- **它能做什么**：查看和预览数据集、查看控制图库和预设、生成模拟数据、跑单条路径演示和蒙特卡洛 ARL 比较、做正态性检验、过程能力分析和各类假设检验、整理数据集。一共 11 个功能，和网页上的按钮走同一套计算和输入上限；它不能运行任意代码、删除数据或读写你电脑上的文件。
+- **数字从哪来**：AI 被要求只引用控制台算出的数字，把计算结果和一般知识分开说；每次回答下面都能点开看它调用了哪些功能、输入和结果是什么，方便核对。
+- **怎么连接**：选 Claude 或 OpenAI，填模型名（在服务商的模型列表里查）和 API 密钥，点"保存"。密钥默认只保存在本次运行的内存里；勾选"记住密钥"才会写到你电脑上的 `~/.spc-lab/assistant.json`（只有你自己的账户能读，不在项目文件夹里，不会进 Git）。也可以用环境变量 `ANTHROPIC_API_KEY` / `OPENAI_API_KEY`。"接口地址"可以改成兼容 OpenAI 格式的其他服务或本机模型（如 `http://127.0.0.1:11434/v1`）。
+- **费用和隐私**：你的问题、对话和控制台算出的结果摘要会发给你选的 AI 服务，按你自己账户的价格计费；原始数据不会整份发送，只发 AI 通过功能查看到的部分（预览最多 50 行）。
+
 计算全部调用 `spc-lab` 引擎（与 R spc 包对照验证过），网页只负责界面；服务只在本机 127.0.0.1 运行。熟悉终端也可以在 `spc-lab` 目录运行 `python -m spc_lab.studio`。
 
 `workbench/` 里 ChatGPT Sites 导出的网页工作台（研究记录、规范冻结、Zotero / Obsidian 同步）保持原样，不再承担计算；它的 JavaScript 模拟器口径与引擎不完全一致，计划在控制台功能覆盖后退役。
@@ -45,7 +52,7 @@
 ```bash
 cd spc-lab
 pip install "numpy>=1.26" "scipy>=1.11" "anthropic>=1,<2" "openai>=1"   # Python ≥ 3.10
-python -m unittest discover -s tests                                     # 全部测试，约 5 秒
+python -m unittest discover -s tests                                     # 全部测试，约 40 秒
 python -m spc_lab.engine run examples/ar1_small_shift.json -o runs/demo.json
 python -m spc_lab.orchestrator init topics/ar1_residual_ewma.json --run-id demo --mock   # 离线空跑研究闭环
 ```

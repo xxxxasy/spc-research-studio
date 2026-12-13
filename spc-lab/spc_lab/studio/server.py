@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import analysis, api, importer
+from . import analysis, api, assistant, importer
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
@@ -33,11 +33,15 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/stats/normality": analysis.normality,
     "/api/stats/capability": analysis.capability,
     "/api/stats/test": analysis.hypothesis_test,
+    "/api/ai/config": assistant.configure,
+    "/api/ai/reset": assistant.reset,
+    "/api/ai/chat": assistant.chat,
 }
 GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/presets": api.presets,
     "/api/methods": api.methods,
     "/api/data/list": api.data_list,
+    "/api/ai/status": assistant.status,
 }
 STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 # 只提供这个文件夹里列出的静态文件（不接受任意路径）
