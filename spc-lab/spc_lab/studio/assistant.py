@@ -338,6 +338,18 @@ def _t_control_chart(a):
     return out
 
 
+def _t_compare(a):
+    from . import compare
+    r = compare.compare_api(dict(a))
+    r.pop("stats", None)
+    r.pop("labels_stride", None)
+    r.pop("config", None)
+    for x in r.get("results", []):
+        if isinstance(x.get("segments"), list):
+            x["segments"] = x["segments"][:20]
+    return r
+
+
 def _strip_plot_points(r: Dict[str, Any]) -> Dict[str, Any]:
     for k in [k for k, v in r.items() if isinstance(v, list) and len(v) > 200]:
         r[k] = f"（{len(r[k])} 个点，已省略）"
@@ -442,13 +454,27 @@ TOOLS: List[Tool] = [
          "mu": {"type": "number"}, "sigma": {"type": "number"}, "p0": {"type": "number"},
          "label": {"type": "string", "description": "点标签列"}, "count_column": {"type": "string"},
          "other_after": {"type": "number"}}, "required": ["dataset", "chart", "column"]}, _t_control_chart),
+    ("compare_charts", "多图对比与故障定位。mode=simulation：参数同 run_arl_study（process、charts、fault 含 deltas、target_arl0、seed、"
+     "n_cal、n_val、n_oc），另有 window（故障后几个点内算检出）、n_loc（多元时定位用的路径数）；返回 ARL₁/CED±误差、检出率、误报概率、"
+     "与最优者的成对比较和定位准确率。mode=labeled：dataset、columns（数值列）、label（故障标签列，0 为正常，或用 normal 指定正常取值）、"
+     "charts、target_arl0、calibration（simulated 或 empirical）、可选 phase1、cause_column；返回各图的检出段数、延迟、误报率和定位。",
+     {"type": "object", "properties": {
+         "mode": {"type": "string", "enum": ["simulation", "labeled"]},
+         "process": {"type": "object"}, "charts": {"type": "array", "items": {"type": "object"}},
+         "fault": {"type": "object"}, "target_arl0": {"type": "number"}, "seed": {"type": "integer"},
+         "n_cal": {"type": "integer"}, "n_val": {"type": "integer"}, "n_oc": {"type": "integer"},
+         "window": {"type": "integer"}, "n_loc": {"type": "integer"},
+         "dataset": {"type": "string"}, "columns": {"type": "array", "items": {"type": "string"}},
+         "label": {"type": "string"}, "normal": {"type": "string"}, "phase1": {"type": "integer"},
+         "calibration": {"type": "string", "enum": ["simulated", "empirical"]}, "cause_column": {"type": "string"}},
+      "required": ["mode", "charts"]}, _t_compare),
 ]
 TOOL_INDEX = {t[0]: t for t in TOOLS}
 TOOL_TITLES = {"list_datasets": "列出数据集", "preview_dataset": "查看数据集", "list_chart_methods": "查看控制图库",
                "list_presets": "查看经典场景", "simulate_dataset": "生成模拟数据", "run_arl_study": "蒙特卡洛 ARL",
                "run_path_demo": "单条序列演示", "normality_test": "正态性检验", "capability_analysis": "过程能力",
                "hypothesis_test": "假设检验", "transform_dataset": "整理数据",
-               "control_chart": "质量控制图"}
+               "control_chart": "质量控制图", "compare_charts": "多图对比"}
 
 
 def run_tool(name: str, args: Any) -> Tuple[bool, str]:
@@ -474,7 +500,7 @@ def run_tool(name: str, args: Any) -> Tuple[bool, str]:
 
 SYSTEM_PROMPT = """你是“SPC 科研控制台”里的 AI 助手，帮助一位研究可解释统计过程控制（SPC）的研究者做数值模拟、分析数据和完善研究想法。请用中文回答，简洁、先说结论。
 
-你可以调用控制台的功能：生成模拟数据、蒙特卡洛 ARL 评价、单条序列演示、正态性检验、过程能力、假设检验、质量控制图（I-MR、Xbar-R/S、P、NP、U、C、Laney、Z-MR、运行图、帕累托）、整理数据、查看数据集和控制图库。
+你可以调用控制台的功能：生成模拟数据、蒙特卡洛 ARL 评价、单条序列演示、正态性检验、过程能力、假设检验、质量控制图（I-MR、Xbar-R/S、P、NP、U、C、Laney、Z-MR、运行图、帕累托）、多图对比与故障定位、整理数据、查看数据集和控制图库。
 
 必须遵守：
 1. 报告的每一个数字（ARL、p 值、Cpk 等）都必须来自本次对话中工具返回的结果，不要凭记忆或估算编数字。没算过就说“还没算”，并提出可以怎么算。
@@ -724,7 +750,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
 # ====================================================================== AI 增强解读
 EXPLAIN_KINDS = {"normality": "正态性检验", "capability": "过程能力分析", "hypothesis": "假设检验",
                  "arl_study": "蒙特卡洛 ARL 比较", "path_demo": "单条路径演示",
-                 "control_chart": "质量控制图"}
+                 "control_chart": "质量控制图", "compare": "多图对比与故障定位"}
 MAX_EXPLAIN_CHARS = 12000
 
 EXPLAIN_PROMPT = {

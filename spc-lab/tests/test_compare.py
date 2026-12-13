@@ -137,6 +137,17 @@ class LabeledTests(unittest.TestCase):
         with self.assertRaises(InputError):
             compare.compare_api({**base, "columns": ["x1", "x2"]})    # 单变量图用于多元数据
 
+    def test_ai_tool(self):
+        import json
+        from spc_lab.studio import assistant as A
+        self.assertIn("compare", A.EXPLAIN_KINDS)
+        ok, text = A.run_tool("compare_charts", {"mode": "labeled", "dataset": self.ds, "columns": ["x1"], "label": "y",
+                                                 "charts": [{"type": "shewhart"}], "n_cal": 300})
+        self.assertTrue(ok, text)
+        r = json.loads(text)
+        self.assertNotIn("stats", r)
+        self.assertIn("headline", r["interpretation"])
+
 
 if __name__ == "__main__":
     unittest.main()

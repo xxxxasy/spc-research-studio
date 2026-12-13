@@ -115,7 +115,7 @@ function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = 
 }
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", data: "数据", cc: "质量控制图", analysis: "统计分析", ai: "AI 助手" };
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手" };
 const pageShownOnce = {};
 function showTab(name) {
   document.querySelectorAll("#mainNav button[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));

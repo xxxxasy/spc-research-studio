@@ -16,6 +16,7 @@
     <button data-tab="data"><span class="ico">▦</span>数据</button>
     <button data-tab="cc"><span class="ico">⫶</span>控制图</button>
     <button data-tab="analysis"><span class="ico">∑</span>分析</button>
+    <button data-tab="cmp"><span class="ico">⇆</span>多图对比</button>
     <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
   </nav>
   <div class="navlabel">更多</div>
@@ -275,6 +276,51 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-cmp">
+<div class="pagehead"><h1>多图对比与故障定位</h1><p>把几张控制图放在同一标准下比较：先校准到同一个 ARL₀，再比检出快慢、检出率、误报和故障定位。可以用蒙特卡洛模拟，也可以用标好故障的真实数据。</p></div>
+<div class="grid2">
+<div>
+  <div class="panel">
+    <h2>对比方式</h2>
+    <select id="cmpMode"><option value="simulation">蒙特卡洛模拟（用“模拟”页的过程、故障和控制图）</option><option value="labeled">带故障标签的数据集</option></select>
+    <p class="small" id="cmpCharts"></p>
+    <div class="actions"><button id="cmpGoSim">去“模拟”页修改过程、故障或控制图</button></div>
+    <div id="cmpSimBox">
+      <label for="cmpDeltas">偏移量（逗号分隔）</label><input id="cmpDeltas" value="0.5, 1, 2, 3">
+      <div class="row">
+        <div><label for="cmpWindow">检出窗口：故障后几个点内算检出</label><input id="cmpWindow" type="number" min="1" value="10"></div>
+        <div><label for="cmpPrec">精度</label><select id="cmpPrec"><option value="fast" selected>快速试算</option><option value="std">标准</option><option value="fine">精细（较慢）</option></select></div>
+      </div>
+      <div id="cmpLocBox" class="row">
+        <div><label for="cmpNLoc">故障定位用的路径数</label><input id="cmpNLoc" type="number" min="0" max="1000" value="100"></div>
+        <div><label for="cmpLocMethod">定位方法</label><select id="cmpLocMethod"><option value="conditional">条件标准化（考虑变量相关）</option><option value="marginal">只看各变量自己</option></select></div>
+      </div>
+    </div>
+    <div id="cmpLabBox" class="hidden">
+      <label for="cmpDs">数据集</label><select id="cmpDs"></select>
+      <label for="cmpCols">监控的数值列（可多选）</label><select id="cmpCols" multiple size="4"></select>
+      <div class="row">
+        <div><label for="cmpLabel">故障标签列</label><select id="cmpLabel"></select></div>
+        <div><label for="cmpNormal">代表“正常”的取值</label><input id="cmpNormal" placeholder="数字标签可不填，0 为正常"></div>
+      </div>
+      <div class="row">
+        <div><label for="cmpPhase1">第一阶段行数（估计参数用）</label><input id="cmpPhase1" type="number" min="10" placeholder="空着则到第一个故障为止"></div>
+        <div><label for="cmpCalib">控制限校准</label><select id="cmpCalib"><option value="simulated">按目标 ARL₀ 蒙特卡洛校准</option><option value="empirical">取第一阶段的经验分位数</option></select></div>
+      </div>
+      <div class="row">
+        <div><label for="cmpTarget">目标 ARL₀</label><input id="cmpTarget" type="number" min="10" value="370"></div>
+        <div><label for="cmpCause">故障变量列（可不选）</label><select id="cmpCause"></select></div>
+      </div>
+    </div>
+    <div class="actions"><button class="primary" id="cmpRun">开始对比</button> <button id="cmpCsv" disabled>下载对比表 CSV</button></div>
+    <div id="cmpMsg" class="msg"></div>
+  </div>
+  <p class="small" id="cmpHelp">蒙特卡洛对比：所有控制图先校准到同一个目标 ARL₀ 并独立验证，失控评价对所有图用同一批随机路径（成对设计），所以可以对每一对图做成对比较，判断差别是否显著。多元过程会另外模拟若干条路径，在每次报警后判断是哪个变量偏移，统计判对的比例。</p>
+</div>
+<div><div class="panel"><div id="cmpOut"><p class="small">选好对比方式后点“开始对比”。</p></div></div></div>
+</div>
+</section>
+
 <section class="tab hidden" id="tab-analysis">
 <div class="pagehead"><h1>统计分析</h1><p>正态性检验、过程能力、假设检验。选数据和方法，点“计算”，结果下面自动给出解读。</p></div>
 <div class="grid2">
@@ -427,6 +473,7 @@
 <script src="/static/data.js"></script>
 <script src="/static/analysis.js"></script>
 <script src="/static/cc.js"></script>
+<script src="/static/cmp.js"></script>
 <script src="/static/assistant.js"></script>
 <script src="/static/home.js"></script>
 <script>initTabs(); refreshDatasets().catch(() => {});</script>
