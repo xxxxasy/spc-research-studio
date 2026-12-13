@@ -36,6 +36,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/ai/config": assistant.configure,
     "/api/ai/reset": assistant.reset,
     "/api/ai/chat": assistant.chat,
+    "/api/ai/explain": assistant.explain,
 }
 GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/presets": api.presets,

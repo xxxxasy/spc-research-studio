@@ -15,6 +15,7 @@ from ..engine.experiment import run_experiment
 from ..engine.path import chart_on_path, simulate_path
 from ..engine.process import FAULT_TYPES, NOISE_TYPES, FaultSpec, ProcessSpec
 from ..engine.simulate import calibrate_h
+from . import interpret
 from .presets import PRESETS
 
 LIMITS = {"dim": 20, "length": 5000, "charts": 8, "deltas": 12, "n_cal": 20000, "n_val": 20000, "n_oc": 20000,
@@ -160,10 +161,12 @@ def path_demo(req: Dict[str, Any]) -> Dict[str, Any]:
         out.append({"name": chart.label(), "h": r["h"], "stat": _stat_list(r["stat"], r["h"]),
                     "alarms": r["alarms"], "first_alarm": r["first_alarm"],
                     "calibration_arl0": cal["calibration_arl0"], "n_cal": n_cal})
-    return {"process": process.label(), "fault": fault.label(), "tau": fault.tau if fault.type != "none" else None,
+    res = {"process": process.label(), "fault": fault.label(), "tau": fault.tau if fault.type != "none" else None,
             "x": [round(float(v), 5) for v in x] if x.ndim == 1 else [[round(float(v), 5) for v in row] for row in x],
             "dim": process.dim, "charts": out, "target_arl0": target,
             "note": "控制限按目标 ARL₀ 用蒙特卡洛校准（同一过程、无故障）；这只是一条路径，报警早晚有偶然性，比较方法请看蒙特卡洛 ARL。"}
+    res["interpretation"] = interpret.path_demo(res)
+    return res
 
 
 def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
@@ -200,9 +203,11 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
                              "censored": o["censored"], "ced": o.get("restricted_ced"),
                              "ced_mcse": o.get("ced_mcse"), "p_alarm_before_tau": o.get("p_alarm_before_tau")}
                             for o in r["oc"]]})
-    return {"process": process.label(), "fault_type": ftype, "tau": faults[0].tau, "target_arl0": target,
-            "results": rows, "warnings": res["warnings"], "protocol_hash": res["protocol_hash"],
-            "seconds": res["seconds"], "config": cfg}
+    out = {"process": process.label(), "fault_type": ftype, "tau": faults[0].tau, "target_arl0": target,
+           "results": rows, "warnings": res["warnings"], "protocol_hash": res["protocol_hash"],
+           "seconds": res["seconds"], "config": cfg}
+    out["interpretation"] = interpret.arl_study(out)
+    return out
 
 
 # ====================================================================== 数据集

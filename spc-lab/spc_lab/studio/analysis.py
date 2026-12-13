@@ -9,6 +9,7 @@ import numpy as np
 
 from .. import stats
 from .api import InputError, _dataset, _num
+from . import interpret
 from .store import Dataset
 
 ALTS = ("two-sided", "greater", "less")
@@ -99,6 +100,7 @@ def normality(req: Dict[str, Any]) -> Dict[str, Any]:
     except stats.StatsError as e:
         raise InputError(str(e))
     out["input"] = {"dataset": ds.name, "column": req["column"], "missing": int(np.sum(~np.isfinite(x)))}
+    out["interpretation"] = interpret.normality(out)
     return out
 
 
@@ -126,6 +128,7 @@ def capability(req: Dict[str, Any]) -> Dict[str, Any]:
     except stats.StatsError as e:
         raise InputError(str(e))
     out["input"] = {"dataset": ds.name, "column": req["column"], "subgroup": sub or None}
+    out["interpretation"] = interpret.capability(out)
     return out
 
 
@@ -157,6 +160,7 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
                                      bool(req.get("pooled", True)))
             info["summary"] = s
             res["input"] = info
+            res["interpretation"] = interpret.hypothesis(res)
             return res
         ds = _dataset(req)
         info["dataset"] = ds.name
@@ -219,6 +223,7 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
         if req.get(k):
             info[k] = req[k]
     res["input"] = info
+    res["interpretation"] = interpret.hypothesis(res)
     return res
 
 
