@@ -408,3 +408,104 @@ def optimize(req: Dict[str, Any]) -> Dict[str, Any]:
                                             "bounds1", "bounds2", "verify") if req.get(k) not in (None, "")}
     out["interpretation"] = interpret.optimize(out)
     return out
+
+
+# ====================================================================== 第 7 批：多元控制图、量具 R&R、方差分析
+def _cols_list(ds, req: Dict[str, Any], key: str, lo: int, hi: int, label: str) -> List[str]:
+    cols = req.get(key)
+    if not isinstance(cols, list) or not lo <= len(cols) <= hi or not all(isinstance(c, str) for c in cols):
+        raise InputError(f"请选择 {lo}–{hi} 个{label}")
+    if len(set(cols)) != len(cols):
+        raise InputError(f"{label}不能重复")
+    for c in cols:
+        if c not in ds.columns:
+            raise InputError(f"没有列「{c}」")
+    return cols
+
+
+def multivariate(req: Dict[str, Any]) -> Dict[str, Any]:
+    """多元控制图（实测数据）。method = hotelling（T²）或 pca（T² + SPE）。
+    phase1：全部数据既估计参数又检查；phase2：前 ref_rows 行为参考数据，监控其余各行。"""
+    from ..stats import multivariate as mv
+    ds = _dataset(req)
+    cols = _cols_list(ds, req, "columns", 2, mv.MAX_VARS, "变量列")
+    for c in cols:
+        if not ds.is_numeric(c):
+            raise InputError(f"列「{c}」不是数值列")
+    X = np.column_stack([ds.numeric(c) for c in cols])
+    labels = None
+    if req.get("label"):
+        if req["label"] not in ds.columns:
+            raise InputError("没有所选的标签列")
+        labels = ds.text(req["label"])
+    method = req.get("method", "hotelling")
+    phase = req.get("phase", "phase1")
+    alpha = _num(req, "alpha", 0.0027, 1e-6, 0.2)
+    ref_rows = None
+    if phase == "phase2":
+        ref_rows = _num(req, "ref_rows", None, 3, mv.MAX_ROWS, int)
+    elif phase != "phase1":
+        raise InputError("阶段须为 phase1 或 phase2")
+    try:
+        if method == "hotelling":
+            out = mv.hotelling(X, cols, phase=phase, ref_rows=ref_rows, alpha=alpha, cov=req.get("cov", "classic"),
+                               iterate=_num(req, "iterate", 0, 0, 10, int) if phase == "phase1" else 0, labels=labels)
+        elif method == "pca":
+            nc = req.get("n_components")
+            nc = None if nc in (None, "", "auto") else _num(req, "n_components", 1, 1, len(cols) - 1, int)
+            out = mv.pca_monitor(X, cols, ref_rows=ref_rows, n_components=nc,
+                                 var_target=_num(req, "var_target", 0.85, 0.5, 0.99), alpha=alpha, labels=labels)
+        else:
+            raise InputError("方法须为 hotelling 或 pca")
+    except stats.StatsError as e:
+        raise InputError(str(e))
+    out["input"] = {k: req.get(k) for k in ("dataset", "columns", "method", "phase", "ref_rows", "alpha", "cov", "iterate",
+                                             "n_components", "var_target", "label") if req.get(k) not in (None, "")}
+    out["dataset_name"] = ds.name
+    out["interpretation"] = interpret.multivariate(out)
+    return out
+
+
+def gauge(req: Dict[str, Any]) -> Dict[str, Any]:
+    """交叉型量具 R&R（方差分析法）。req: dataset、column（测量值）、part、operator、tolerance、k、alpha_int、process_sd。"""
+    from ..stats import msa
+    ds = _dataset(req)
+    y = _col(ds, req.get("column"), "测量值列")
+    part = _labels(ds, req.get("part"))
+    if req.get("operator"):
+        op = _labels(ds, req.get("operator"))
+    else:
+        op = ["—"] * len(y)
+    if req.get("part") == req.get("column") or (req.get("operator") and req.get("operator") in (req.get("column"), req.get("part"))):
+        raise InputError("测量值、零件、操作员须是三个不同的列")
+    try:
+        out = msa.gauge_rr(y, part, op, tolerance=_opt_float(req, "tolerance"), k=_num(req, "k", 6.0, 1, 10),
+                           alpha_int=_num(req, "alpha_int", 0.25, 0, 1), process_sd=_opt_float(req, "process_sd"))
+    except stats.StatsError as e:
+        raise InputError(str(e))
+    out["input"] = {k: req.get(k) for k in ("dataset", "column", "part", "operator", "tolerance", "k", "alpha_int", "process_sd")
+                    if req.get(k) not in (None, "")}
+    out["dataset_name"] = ds.name
+    out["interpretation"] = interpret.gauge(out)
+    return out
+
+
+def glm(req: Dict[str, Any]) -> Dict[str, Any]:
+    """方差分析（一般线性模型）。req: dataset、column（响应）、factors（1–3 列）、interactions（none/two/all）、alpha。"""
+    from ..stats import glm as g
+    ds = _dataset(req)
+    y = _col(ds, req.get("column"), "响应列")
+    fs = _cols_list(ds, req, "factors", 1, 3, "因子列")
+    if req.get("column") in fs:
+        raise InputError("响应列不能同时作为因子")
+    factors = OrderedDict((f, _labels(ds, f)) for f in fs)
+    try:
+        out = g.anova_glm(y, factors, interactions=req.get("interactions", "two"), alpha=_num(req, "alpha", 0.05, 0.001, 0.2),
+                          tukey=bool(req.get("tukey", True)))
+    except stats.StatsError as e:
+        raise InputError(str(e))
+    out["response"] = req.get("column")
+    out["input"] = {k: req.get(k) for k in ("dataset", "column", "factors", "interactions", "alpha") if req.get(k) not in (None, "")}
+    out["dataset_name"] = ds.name
+    out["interpretation"] = interpret.glm(out)
+    return out

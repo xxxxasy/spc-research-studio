@@ -71,6 +71,38 @@ def _monthly() -> None:
                "note": "8 年月度数据，每月平均增长 0.8，周期 12；第 85–87 个月异常下跌 15"})
 
 
+def _gauge() -> None:
+    """量具 R&R 研究：10 个零件 × 3 名操作员 × 每人测 3 次，供“多元与测量系统”页试用。"""
+    rng = np.random.default_rng(20261216)
+    parts = 10.0 + rng.normal(0, 0.03, 10)            # 零件真实尺寸，覆盖过程范围
+    bias = {"A": 0.0, "B": 0.006, "C": -0.003}        # B 读数偏大
+    part, op, y = [], [], []
+    for t in range(3):
+        for o in "ABC":
+            for i in range(10):
+                part.append(float(i + 1))
+                op.append(o)
+                y.append(round(parts[i] + bias[o] + rng.normal(0, 0.005), 4))
+    STORE.add("示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次", OrderedDict([("part", np.array(part)), ("operator", op),
+                                                                     ("measurement", np.array(y))]), "simulated",
+              {"sample": True, "seed": 20261216, "note": "公差 0.30 mm（规格 10.00 ± 0.15）；操作员 B 读数平均偏大约 0.006"})
+
+
+def _yield_doe() -> None:
+    """两因子试验：温度 3 个水平 × 催化剂 2 种 × 4 次重复，有交互作用，供方差分析试用。"""
+    rng = np.random.default_rng(20261217)
+    temp, cat, y = [], [], []
+    mean = {(150, "甲"): 72, (150, "乙"): 74, (170, "甲"): 78, (170, "乙"): 85, (190, "甲"): 75, (190, "乙"): 80}
+    for (tv, cv), mu in mean.items():
+        for _ in range(4):
+            temp.append(float(tv))
+            cat.append(cv)
+            y.append(round(mu + rng.normal(0, 2.0), 2))
+    STORE.add("示例（模拟）：收率试验，温度 × 催化剂", OrderedDict([("temperature", np.array(temp)), ("catalyst", cat),
+                                                            ("yield", np.array(y))]), "simulated",
+              {"sample": True, "seed": 20261217, "note": "温度 150/170/190 ℃，催化剂甲、乙，各 4 次重复；170 ℃ 配催化剂乙收率最高（有交互作用）"})
+
+
 def _shift_path() -> None:
     from .api import data_simulate
     data_simulate({"process": {"model": "iid", "dim": 1}, "fault": {"type": "mean_shift", "delta": 1.0, "tau": 101},
@@ -94,7 +126,7 @@ def load_samples() -> List[str]:
             added.append(name)
         except Exception:   # 示例数据失败不影响控制台启动
             continue
-    for fn in (_monthly, _labeled_mv, _shift_path, _shaft):
+    for fn in (_yield_doe, _gauge, _monthly, _labeled_mv, _shift_path, _shaft):
         ids = {d["id"] for d in STORE.list()}
         try:
             fn()

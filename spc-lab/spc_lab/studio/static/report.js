@@ -39,6 +39,7 @@ const REP_TARGETS = {
   diagOut: { label: "流程图与技术路线图", api: ["/api/diagram"] },
   fcOut: { label: "预测模型", api: ["/api/stats/forecast"] },
   optOut: { label: "控制图优化设计", api: ["/api/optimize"] },
+  msaOut: { label: "多元与测量系统", api: ["/api/stats/t2", "/api/stats/gage", "/api/stats/glm"] },
 };
 function lastCallFor(target) {
   return target.api.map(a => LAST_CALLS[a]).filter(Boolean).sort((a, b) => (a.time < b.time ? 1 : -1))[0] || null;

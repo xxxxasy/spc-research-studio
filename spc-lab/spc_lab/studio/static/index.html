@@ -19,6 +19,7 @@
     <button data-tab="cmp"><span class="ico">⇆</span>多图对比</button>
     <button data-tab="forecast"><span class="ico">↗</span>预测</button>
     <button data-tab="opt"><span class="ico">⚙</span>优化设计</button>
+    <button data-tab="msa"><span class="ico">▦</span>多元与测量</button>
     <button data-tab="diagram"><span class="ico">◇</span>绘图</button>
     <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
     <button data-tab="report"><span class="ico">▤</span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
@@ -538,6 +539,65 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-msa">
+<div class="pagehead"><h1>多元与测量系统</h1><p>多元控制图（Hotelling T²、PCA 的 T² 与 SPE）同时监控几个相关变量，并指出报警时是哪个变量带头；量具 R&R 判断测量系统能不能用；方差分析检验因子和交互作用是否显著，并做 Tukey 两两比较。每个结果下面都有智能解读。</p></div>
+<div class="grid2">
+<div>
+  <div class="panel">
+    <h2>分析设置</h2>
+    <label for="msaKind">分析类型</label>
+    <select id="msaKind"><option value="hotelling">Hotelling T² 多元控制图</option><option value="pca">PCA 监控（T² + SPE）</option><option value="gauge">量具 R&amp;R（交叉研究）</option><option value="glm">方差分析（1–3 个因子）</option></select>
+    <p class="small" id="msaHelp"></p>
+    <label for="msaDs">数据集</label><select id="msaDs"></select>
+    <div id="msaMvBox">
+      <label for="msaCols">变量列（按住 ⌘ 或 Ctrl 多选，至少 2 列）</label><select id="msaCols" multiple size="5"></select>
+      <label for="msaPhase">阶段</label>
+      <select id="msaPhase"><option value="phase2">第二阶段：前若干行作参考，监控其余各行</option><option value="phase1">第一阶段：用全部数据估计并检查</option></select>
+      <div id="msaRefBox"><label for="msaRef">参考数据行数（前多少行是受控数据）</label><input id="msaRef" type="number" min="3" step="1" value="600"></div>
+      <div id="msaIterBox" class="hidden"><label for="msaIter">剔除报警点后重算的轮数（0 = 不剔除）</label><input id="msaIter" type="number" min="0" max="10" step="1" value="0"></div>
+      <div class="row">
+        <div><label for="msaAlpha">显著性水平 α</label><input id="msaAlpha" type="number" min="0.000001" max="0.2" step="0.0001" value="0.0027"></div>
+        <div><label for="msaLabel">行标签列（可不选）</label><select id="msaLabel"></select></div>
+      </div>
+      <div id="msaT2Box"><label for="msaCov">协方差估计</label><select id="msaCov"><option value="classic">样本协方差（常用）</option><option value="successive">相邻差分法（对持续偏移更敏感）</option></select></div>
+      <div id="msaPcaBox" class="hidden"><div class="row">
+        <div><label for="msaNc">保留主成分数</label><input id="msaNc" type="text" value="auto" placeholder="auto"></div>
+        <div><label for="msaVar">自动选择时的累计方差目标</label><input id="msaVar" type="number" min="0.5" max="0.99" step="0.05" value="0.85"></div>
+      </div></div>
+    </div>
+    <div id="msaGaugeBox" class="hidden">
+      <label for="msaGy">测量值列</label><select id="msaGy"></select>
+      <div class="row">
+        <div><label for="msaGpart">零件列</label><select id="msaGpart"></select></div>
+        <div><label for="msaGop">操作员列</label><select id="msaGop"></select></div>
+      </div>
+      <div class="row">
+        <div><label for="msaGtol">公差（规格上限 − 下限，可不填）</label><input id="msaGtol" type="number" min="0" step="any"></div>
+        <div><label for="msaGsd">历史过程标准差（可不填）</label><input id="msaGsd" type="number" min="0" step="any"></div>
+      </div>
+      <div class="row">
+        <div><label for="msaGk">研究变异倍数 k（AIAG 用 6）</label><input id="msaGk" type="number" min="1" max="10" step="0.15" value="6"></div>
+        <div><label for="msaGint">交互作用并入误差的 p 阈值</label><input id="msaGint" type="number" min="0" max="1" step="0.05" value="0.25"></div>
+      </div>
+      <p class="small">需要平衡的交叉设计：每名操作员把每个零件测同样的次数（至少 2 次）。</p>
+    </div>
+    <div id="msaGlmBox" class="hidden">
+      <label for="msaAy">响应列</label><select id="msaAy"></select>
+      <label for="msaAf">因子列（多选 1–3 个；数值列也按分类水平处理）</label><select id="msaAf" multiple size="5"></select>
+      <div class="row">
+        <div><label for="msaAint">交互作用</label><select id="msaAint"><option value="two">两两交互</option><option value="all">全部交互</option><option value="none">不含交互</option></select></div>
+        <div><label for="msaAalpha">显著性水平 α</label><input id="msaAalpha" type="number" min="0.001" max="0.2" step="0.01" value="0.05"></div>
+      </div>
+    </div>
+    <div class="actions"><button class="primary" id="msaRun">开始分析</button></div>
+    <div id="msaMsg" class="msg"></div>
+  </div>
+  <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。T² 控制限按第一阶段 Beta 分布、第二阶段 F 分布计算；量具 R&amp;R 用双因子随机效应方差分析（AIAG MSA 方法）；方差分析用 III 型平方和，Tukey 临界值由学生化极差分布数值积分得到。</p>
+</div>
+<div><div class="panel"><div id="msaOut"><p class="small">选好分析类型后点“开始分析”。每种分析都配了示例数据：三变量过程（T² 和 PCA）、量具 R&amp;R 研究、温度 × 催化剂收率试验，不改设置直接算就能看到完整结果。</p></div></div></div>
+</div>
+</section>
+
 <section class="tab hidden" id="tab-report">
 <div class="pagehead"><h1>报告与项目</h1><p>在各页结果上方点“加入报告”，把图、表和智能解读收集到这里，再一键导出 Word 或 PDF。“保存项目”把全部数据、各页设置（含随机种子）和报告写进一个文件，以后打开就能接着做或复现。</p></div>
 <div class="grid2">
@@ -668,6 +728,7 @@
 <script src="/static/diagram.js"></script>
 <script src="/static/forecast.js"></script>
 <script src="/static/opt.js"></script>
+<script src="/static/msa.js"></script>
 <script src="/static/report.js"></script>
 <script src="/static/home.js"></script>
 <script>initTabs(); refreshDatasets().catch(() => {});</script>

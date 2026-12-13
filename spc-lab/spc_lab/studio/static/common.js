@@ -117,7 +117,7 @@ function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = 
 }
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计" };
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统" };
 const pageShownOnce = {};
 function showTab(name) {
   document.querySelectorAll("#mainNav button[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
@@ -137,6 +137,17 @@ function initTabs() {
 
 // ---------------------------------------------------------------- 智能解读
 // interp = {level, zh:{headline, findings, checks, cautions, next}, en:{...}}；kind 与 result 用于“AI 增强解读”
+// 发给 AI 之前先把长数组换成说明（服务器同样会省略），免得请求体超过 64 KB 的上限
+function slimForAi(v) {
+  if (Array.isArray(v)) return v.length > 60 ? `（${v.length} 项，已省略）` : v.map(slimForAi);
+  if (v && typeof v === "object") {
+    const o = {};
+    Object.entries(v).forEach(([k, x]) => { if (k !== "interpretation" || typeof x !== "object") o[k] = slimForAi(x); });
+    o.interpretation = v.interpretation;
+    return o;
+  }
+  return v;
+}
 const LEVEL_TEXT = { good: ["达标", ""], warn: ["需注意", "amber"], bad: ["不达标", "amber"], info: ["说明", "blue"] };
 function insightBlock(interp, kind, result) {
   const box = el("div", { class: "insight " + (interp && interp.level || "info") });
@@ -171,7 +182,7 @@ function insightBlock(interp, kind, result) {
     btn.onclick = async () => {
       btn.disabled = true; note.textContent = "正在请 AI 写解读……";
       try {
-        const r = await post("/api/ai/explain", { kind, lang: (typeof LANG !== "undefined" ? LANG : "zh"), result });
+        const r = await post("/api/ai/explain", { kind, lang: (typeof LANG !== "undefined" ? LANG : "zh"), result: slimForAi(result) });
         aiBox.textContent = r.text || "（AI 没有给出文字）"; aiBox.classList.remove("hidden");
         note.textContent = r.note || "以下由 AI 根据上面的结果写成，请核对数字。";
       } catch (e) { note.textContent = e.message; }
