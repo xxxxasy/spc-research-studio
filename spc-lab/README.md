@@ -8,11 +8,11 @@ SPC 研习台的本地后端：SPC 实验引擎（P1）与多模型智能体接�
 
 ## 科研控制台（原模拟工作台）
 
-双击 `启动控制台.command`（旧名 `启动模拟工作台.command` 仍可用），或运行 `python -m spc_lab.studio`（`--port 0` 随机端口，`--no-browser` 不自动打开浏览器）。代码在 `spc_lab/studio/`：`api.py` 计算接口（输入白名单与上限，不接受插件路径）、`server.py` 本机网页服务（只监听 127.0.0.1，拒绝其他主机名与跨站请求）、`presets.py` 场景预设、`store.py` 数据集仓库（内存中，模拟与导入的数据共用）、`importer.py` 读取 CSV/xlsx（只用标准库，拒绝含 DOCTYPE/实体的 xml，解压前检查大小，上传上限 25 MB）、`assistant.py` AI 助手（用标准库直接调用 Claude Messages 接口或 OpenAI Chat Completions 接口；模型只能通过 11 个白名单工具调用上面的计算接口，每个问题最多 8 轮请求、16 次工具调用，工具结果截断到 8000 字；密钥只在内存里，勾选记住时写入 `~/.spc-lab/assistant.json`，权限 600，可用 `SPC_LAB_HOME` 改位置；状态接口从不返回密钥），`interpret.py` 智能解读（按固定规则从计算结果生成中英文结论、判断依据、注意事项和建议，不联网；`assistant.py` 的 `explain` 可在此基础上让 AI 改写，不带工具、只用结果里的数字）、`samples.py` 启动时载入的示例数据（`datasets/data/` 中 NIST 公有领域数据和两份固定种子的模拟数据，重复载入不会重复添加）、`workbench.py` 从控制台启动原来的网页工作台（`workbench/companion/server.py`，端口 5173），`static/` 界面（`index.html` 侧栏与页面框架，`common.js` 公共函数、导航、智能解读框和 SVG 下载，`i18n.js` 中英文切换（对照表加少量规则，替换界面文字，不翻译数据和 AI 对话），`home.js` 首页方法卡片，每页一个 js 文件；服务只提供该文件夹里的 js/css）。单条路径演示由 `spc_lab/engine/path.py` 生成，与蒙特卡洛引擎使用同一随机流定义，测试保证两者的第一次报警一致。
+双击 `启动控制台.command`（旧名 `启动模拟工作台.command` 仍可用），或运行 `python -m spc_lab.studio`（`--port 0` 随机端口，`--no-browser` 不自动打开浏览器）。代码在 `spc_lab/studio/`：`api.py` 计算接口（输入白名单与上限，不接受插件路径）、`server.py` 本机网页服务（只监听 127.0.0.1，拒绝其他主机名与跨站请求）、`presets.py` 场景预设、`store.py` 数据集仓库（内存中，模拟与导入的数据共用）、`importer.py` 读取 CSV/xlsx（只用标准库，拒绝含 DOCTYPE/实体的 xml，解压前检查大小，上传上限 25 MB）、`assistant.py` AI 助手（用标准库直接调用 Claude Messages 接口或 OpenAI Chat Completions 接口；模型只能通过 12 个白名单工具调用上面的计算接口，每个问题最多 8 轮请求、16 次工具调用，工具结果截断到 8000 字；密钥只在内存里，勾选记住时写入 `~/.spc-lab/assistant.json`，权限 600，可用 `SPC_LAB_HOME` 改位置；状态接口从不返回密钥），`interpret.py` 智能解读（按固定规则从计算结果生成中英文结论、判断依据、注意事项和建议，不联网；`assistant.py` 的 `explain` 可在此基础上让 AI 改写，不带工具、只用结果里的数字）、`samples.py` 启动时载入的示例数据（`datasets/data/` 中 NIST 公有领域数据和两份固定种子的模拟数据，重复载入不会重复添加）、`workbench.py` 从控制台启动原来的网页工作台（`workbench/companion/server.py`，端口 5173），`static/` 界面（`index.html` 侧栏与页面框架，`common.js` 公共函数、导航、智能解读框和 SVG 下载，`i18n.js` 中英文切换（对照表加少量规则，替换界面文字，不翻译数据和 AI 对话），`home.js` 首页方法卡片，`cc.js` 控制图页（表单、控制图、运行图、帕累托图），每页一个 js 文件；服务只提供该文件夹里的 js/css）。单条路径演示由 `spc_lab/engine/path.py` 生成，与蒙特卡洛引擎使用同一随机流定义，测试保证两者的第一次报警一致。
 
 ## 统计分析（`spc_lab/stats/`）
 
-只依赖 numpy 和标准库（不需要 scipy）：`dist.py` 正态、t、卡方、F、二项分布的 cdf/sf/ppf（不完全贝塔、伽马函数的连分式实现）；`normality.py` Shapiro-Wilk（Royston 1992/1995，适用 3 ≤ n ≤ 5000）、Anderson-Darling（D'Agostino & Stephens 1986 的 p 值公式）、概率图；`capability.py` 能力指数、d₂/c₄ 常数（d₂ 由数值积分求得）、组内标准差的五种估计、Box-Cox；`hypothesis.py` 各类检验。控制台的接口在 `studio/analysis.py`。测试（`tests/test_stats.py`）对照教科书分位数表、R 的已知输出（`shapiro.test`、`binom.test`、`fisher.test` 的品茶例子）、小样本穷举的精确分布，并用蒙特卡洛检查各检验在原假设下的犯错率和置信区间覆盖率。
+只依赖 numpy 和标准库（不需要 scipy）：`dist.py` 正态、t、卡方、F、二项分布的 cdf/sf/ppf（不完全贝塔、伽马函数的连分式实现）；`normality.py` Shapiro-Wilk（Royston 1992/1995，适用 3 ≤ n ≤ 5000）、Anderson-Darling（D'Agostino & Stephens 1986 的 p 值公式）、概率图；`capability.py` 能力指数、d₂/c₄ 常数（d₂ 由数值积分求得）、组内标准差的五种估计、Box-Cox；`hypothesis.py` 各类检验；`control.py` 经典质量控制图（I-MR、MR、Xbar-R/S、Z-MR、P、NP、U、C、Laney P′/U′、运行图、帕累托）和 Nelson 8 条判异规则，d₃ 常数表（n = 2–25），子组不等时逐点控制限，单张图最多 5000 个点。控制台的接口在 `studio/analysis.py`。测试（`tests/test_stats.py`）对照教科书分位数表、R 的已知输出（`shapiro.test`、`binom.test`、`fisher.test` 的品茶例子）、小样本穷举的精确分布，并用蒙特卡洛检查各检验在原假设下的犯错率和置信区间覆盖率；`tests/test_control_charts.py` 对照教科书控制图常数（A₂、D₃、D₄、B₃、B₄）、用蒙特卡洛核对 d₃ 和规则 1 的误报率（约 1/370），并逐条检查 8 条判异规则。
 
 ## 控制图库
 
@@ -180,4 +180,4 @@ print(resp.provider, resp.model, resp.text)
 python3 -m unittest discover -s tests -v
 ```
 
-共 154 项（其中 `tests/test_interpret.py` 检查智能解读的分级规则，`tests/test_assistant.py` 用假的 AI 服务检查 AI 助手，不发真实请求）。在 `research` 环境中全部运行（约 40 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。
+共 173 项（其中 `tests/test_interpret.py` 检查智能解读的分级规则，`tests/test_assistant.py` 用假的 AI 服务检查 AI 助手，不发真实请求）。在 `research` 环境中全部运行（约 40 秒）；缺少 numpy、scipy 或 openai 时，相关测试会自动跳过（显示为 skipped），这时请用 `research` 环境或 `一键自检.command` 重跑。
