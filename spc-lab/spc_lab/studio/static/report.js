@@ -1,0 +1,436 @@
+// 报告与项目：每个结果上方的"加入报告"、图片导出（PNG / PDF）、一键 Word / PDF 报告、项目保存与打开
+// 报告内容存在浏览器本地（localStorage），关闭网页后还在；"保存项目"把数据、各页设置和报告写进一个文件。
+
+const REPORT_KEY = "spcReport.v1";
+const PROJECT_FORMAT = "spc-lab-project";
+let REPORT = repLoad();
+let REPORT_STORED = true;
+
+function repLoad() {
+  try {
+    const r = JSON.parse(localStorage.getItem(REPORT_KEY) || "null");
+    if (r && Array.isArray(r.items)) return r;
+  } catch (e) { /* 损坏时从空报告开始 */ }
+  return { title: "", author: "", summary: "", dpi: 300, width: 16, appendix: true, items: [] };
+}
+function repSave() {
+  try { localStorage.setItem(REPORT_KEY, JSON.stringify(REPORT)); REPORT_STORED = true; }
+  catch (e) { REPORT_STORED = false; }
+  repCount();
+}
+function repCount() {
+  const b = $("repBadge"); if (b) { b.textContent = REPORT.items.length || ""; b.classList.toggle("hidden", !REPORT.items.length); }
+}
+
+// ---------------------------------------------------------------- 记录每个结果用的计算设置（写进报告附录，便于复现）
+const LAST_CALLS = {};
+function recordCall(url, body) {
+  if (!/^\/api\/(path|arl|stats\/|compare)/.test(url)) return;
+  try { LAST_CALLS[url] = { api: url, request: JSON.parse(JSON.stringify(body)), time: new Date().toISOString() }; }
+  catch (e) { /* 忽略无法复制的请求 */ }
+}
+const ANALYSIS_NAMES = { "/api/stats/normality": "正态性检验", "/api/stats/capability": "过程能力分析", "/api/stats/test": "假设检验" };
+const REP_TARGETS = {
+  pathOut: { label: "单条路径演示", api: ["/api/path"] },
+  arlOut: { label: "蒙特卡洛 ARL 比较", api: ["/api/arl"] },
+  ccOut: { label: "质量控制图", api: ["/api/stats/chart"] },
+  cmpOut: { label: "多图对比与故障定位", api: ["/api/compare"] },
+  anOut: { label: "统计分析", api: Object.keys(ANALYSIS_NAMES) },
+};
+function lastCallFor(target) {
+  return target.api.map(a => LAST_CALLS[a]).filter(Boolean).sort((a, b) => (a.time < b.time ? 1 : -1))[0] || null;
+}
+
+// ---------------------------------------------------------------- 从页面上的结果整理出报告内容
+function insightOf(box) {
+  const level = ["good", "warn", "bad", "info"].find(c => box.classList.contains(c)) || "info";
+  const tag = box.querySelector(".ihead .tag");
+  const out = { type: "insight", level, label: tag ? tag.textContent.trim() : "",
+                headline: (box.querySelector(".ihl") || {}).textContent || "", sections: [] };
+  let sec = null;
+  [...box.children].forEach(c => {
+    if (c.tagName === "H4") { sec = { title: c.textContent.trim(), items: [] }; out.sections.push(sec); }
+    else if (c.tagName === "UL" && sec) {
+      [...c.children].forEach(li => sec.items.push({ ok: li.classList.contains("y") ? true : li.classList.contains("n") ? false : null,
+                                                    text: li.textContent.trim() }));
+    }
+  });
+  const ai = box.querySelector(".aitext");
+  if (ai && !ai.classList.contains("hidden") && ai.textContent.trim())
+    out.sections.push({ title: "AI 增强解读", items: [{ ok: null, text: ai.textContent.trim() }] });
+  return out;
+}
+function tableOf(t) {
+  const rows = [...t.querySelectorAll("tr")];
+  let headers = [];
+  if (rows.length && rows[0].querySelector("th")) headers = [...rows.shift().children].map(c => c.textContent.trim());
+  return { type: "table", headers, rows: rows.map(r => [...r.children].map(c => c.textContent.trim())) };
+}
+function snapshot(out) {
+  const blocks = [];
+  const walk = (node) => {
+    for (const c of node.children) {
+      if (c.classList.contains("repbar") || c.classList.contains("hidden")) continue;
+      const tag = c.tagName.toUpperCase();
+      if (c.classList.contains("insight")) { blocks.push(insightOf(c)); continue; }
+      if (c.classList.contains("figure")) {
+        const svg = c.querySelector("svg"), t = c.querySelector(".ftitle > span");
+        if (svg) blocks.push({ type: "figure", title: t ? t.textContent.trim() : "", svg: svgString(svg) });
+        continue;
+      }
+      if (tag === "SVG") { blocks.push({ type: "figure", title: "", svg: svgString(c) }); continue; }
+      if (tag === "TABLE") { blocks.push(tableOf(c)); continue; }
+      if (/^H[1-6]$/.test(tag)) { if (c.textContent.trim()) blocks.push({ type: "heading", text: c.textContent.trim() }); continue; }
+      if (tag === "P") { if (c.textContent.trim()) blocks.push({ type: "paragraph", text: c.textContent.trim() }); continue; }
+      if (["BUTTON", "INPUT", "SELECT", "TEXTAREA", "SCRIPT", "LABEL"].includes(tag)) continue;
+      if (c.children.length) walk(c);
+      else if (c.classList.contains("small") && c.textContent.trim()) blocks.push({ type: "paragraph", text: c.textContent.trim() });
+    }
+  };
+  walk(out);
+  return blocks;
+}
+function addToReport(outId, btn) {
+  const target = REP_TARGETS[outId], out = $(outId);
+  const blocks = snapshot(out);
+  if (!blocks.length) return;
+  const call = lastCallFor(target);
+  const label = (call && ANALYSIS_NAMES[call.api]) || target.label;
+  const ins = blocks.find(b => b.type === "insight");
+  const now = new Date();
+  REPORT.items.push({
+    id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+    title: tr(label) + (ins && ins.headline ? "：" + ins.headline.slice(0, 60) : ""),
+    page: tr(label), time: now.toLocaleString(), note: "", lang: LANG, blocks,
+    config: call ? { api: call.api, request: call.request } : null,
+  });
+  repSave(); repRender();
+  if (btn) { btn.textContent = tr("已加入报告 ✓"); setTimeout(() => { btn.textContent = tr("＋ 加入报告"); }, 2500); }
+  if (!REPORT_STORED) alert(tr("报告内容超过了浏览器的存储空间，关闭网页后会丢失。请先在“报告与项目”页导出报告或保存项目。"));
+}
+function repBar(outId) {
+  const bar = el("div", { class: "repbar" });
+  const add = el("button", { class: "btn-small" }, tr("＋ 加入报告"));
+  add.onclick = () => addToReport(outId, add);
+  const go = el("button", { class: "btn-small linkish" }, tr("去报告页"));
+  go.onclick = () => goPage("report");
+  bar.append(add, go, el("span", { class: "small" }, tr("把这次结果（图、表和智能解读）收进报告，之后一键导出 Word 或 PDF")));
+  return bar;
+}
+function attachRepBar(outId) {
+  const out = $(outId); if (!out) return;
+  const ensure = () => {
+    if (!out.querySelector(".figure, table, .insight")) return;
+    const first = out.firstElementChild;
+    if (first && first.classList.contains("repbar")) return;
+    out.querySelectorAll(":scope > .repbar").forEach(b => b.remove());
+    out.prepend(repBar(outId));
+  };
+  new MutationObserver(ensure).observe(out, { childList: true });
+  ensure();
+}
+
+// ---------------------------------------------------------------- 图片：SVG → 高分辨率 PNG / JPEG
+function svgSize(svgStr) {
+  const m = /viewBox="\s*[-\d.]+[\s,]+[-\d.]+[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(svgStr);
+  if (m) return [+m[1], +m[2]];
+  const w = /\swidth="([\d.]+)/.exec(svgStr), h = /\sheight="([\d.]+)/.exec(svgStr);
+  return [w ? +w[1] : 760, h ? +h[1] : 300];
+}
+function exportPx(dpi, widthCm) { return Math.round(widthCm / 2.54 * dpi); }
+async function svgToCanvas(svgStr, pxWidth) {
+  const [w, h] = svgSize(svgStr);
+  const W = Math.max(50, Math.min(12000, Math.round(pxWidth))), H = Math.round(W * h / w);
+  const doc = new DOMParser().parseFromString(svgStr, "image/svg+xml");
+  const root = doc.documentElement;
+  if (!root.getAttribute("viewBox")) root.setAttribute("viewBox", `0 0 ${w} ${h}`);
+  root.setAttribute("width", W); root.setAttribute("height", H);
+  const url = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(root)], { type: "image/svg+xml" }));
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    const c = document.createElement("canvas"); c.width = W; c.height = H;
+    const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
+    return c;
+  } finally { URL.revokeObjectURL(url); }
+}
+// PNG 里写上分辨率（pHYs 块），Word、LaTeX 和排版软件会按实际尺寸放图
+const CRC_TABLE = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+function crc32(bytes) { let c = 0xffffffff; for (const b of bytes) c = CRC_TABLE[(c ^ b) & 0xff] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+function pngWithDpi(bytes, dpi) {
+  const ppm = Math.round(dpi / 0.0254);
+  const chunk = new Uint8Array(21), dv = new DataView(chunk.buffer);
+  dv.setUint32(0, 9); chunk.set([0x70, 0x48, 0x59, 0x73], 4); dv.setUint32(8, ppm); dv.setUint32(12, ppm); chunk[16] = 1;
+  dv.setUint32(17, crc32(chunk.subarray(4, 17)));
+  const out = new Uint8Array(bytes.length + 21);
+  out.set(bytes.subarray(0, 33)); out.set(chunk, 33); out.set(bytes.subarray(33), 54);   // 8 字节签名 + 25 字节 IHDR 之后
+  return out;
+}
+function canvasBytes(canvas, type, q) {
+  return new Promise((res, rej) => canvas.toBlob(b => b ? b.arrayBuffer().then(a => res(new Uint8Array(a)), rej) : rej(new Error("图片生成失败")), type, q));
+}
+function bytesToB64(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); }
+function b64ToBlob(b64, mime) { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: mime }); }
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob);
+  const a = el("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 5000);
+}
+const repDpi = () => +(REPORT.dpi || 300);
+const repWidth = () => Math.min(16, Math.max(6, +(REPORT.width || 16)));
+async function svgPng(svgStr, dpi = repDpi(), widthCm = repWidth()) {
+  const c = await svgToCanvas(svgStr, exportPx(dpi, widthCm));
+  return pngWithDpi(await canvasBytes(c, "image/png"), dpi);
+}
+async function exportFigure(svg, name, fmtName, btn) {
+  const old = btn ? btn.textContent : "";
+  if (btn) { btn.disabled = true; btn.textContent = "…"; }
+  try {
+    const s = svgString(svg), dpi = repDpi();
+    if (fmtName === "png") downloadBlob(new Blob([await svgPng(s)], { type: "image/png" }), `${name}_${dpi}dpi.png`);
+    else {
+      const c = await svgToCanvas(s, exportPx(dpi, repWidth()));
+      const jpeg = bytesToB64(await canvasBytes(c, "image/jpeg", 0.95));
+      const r = await post("/api/report/figure_pdf", { jpeg, dpi, title: name });
+      downloadBlob(b64ToBlob(r.base64, r.mime), r.filename);
+    }
+  } catch (e) { alert(tr("导出失败：") + e.message); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
+}
+
+// ---------------------------------------------------------------- 一键报告
+function repMeta() {
+  return { title: $("repTitle").value.trim() || tr("SPC 分析报告"), author: $("repAuthor").value.trim(),
+           summary: $("repSummary").value.trim(), date: new Date().toISOString().slice(0, 10),
+           lang: LANG, appendix: $("repAppendix").checked };
+}
+async function repDocx() {
+  const btn = $("repDocx"), msg = $("repMsg");
+  if (!REPORT.items.length) { msg.className = "msg err"; msg.textContent = tr("报告里还没有内容：先在各页结果上方点“加入报告”。"); return; }
+  busy(btn, msg, tr("正在生成 Word：先把图画成高分辨率图片…"));
+  try {
+    const items = [];
+    for (const it of REPORT.items) {
+      const blocks = [];
+      for (const b of it.blocks) {
+        if (b.type === "figure") blocks.push({ type: "figure", title: b.title, png: bytesToB64(await svgPng(b.svg)), width_cm: repWidth() });
+        else blocks.push(b);
+      }
+      items.push({ title: it.title, page: it.page, time: it.time, note: it.note, blocks, config: it.config });
+    }
+    const r = await post("/api/report/docx", { report: { ...repMeta(), items } });
+    downloadBlob(b64ToBlob(r.base64, r.mime), r.filename);
+    btn.disabled = false; msg.className = "msg ok";
+    msg.textContent = tr("已生成 Word 报告") + `（${Math.round(r.bytes / 1024)} KB）`;
+  } catch (e) { fail(btn, msg, e); }
+}
+function escHtml(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+function svgClean(svgStr) {
+  // 只保留 SVG 元素本身（防止报告里夹带脚本）：解析后去掉 script 和 on* 属性
+  const doc = new DOMParser().parseFromString(svgStr, "image/svg+xml");
+  doc.querySelectorAll("script, foreignObject").forEach(n => n.remove());
+  doc.querySelectorAll("*").forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || /javascript:/i.test(a.value)) n.removeAttribute(a.name); }));
+  const r = doc.documentElement; r.removeAttribute("width"); r.removeAttribute("height");
+  return new XMLSerializer().serializeToString(r);
+}
+function reportHtml() {
+  const m = repMeta();
+  let nf = 0, nt = 0;
+  const F = LANG === "en" ? "Figure" : "图", T = LANG === "en" ? "Table" : "表";
+  const parts = [`<h1 class="title">${escHtml(m.title)}</h1><p class="meta">${escHtml([m.author, m.date].filter(Boolean).join("　"))}</p>`];
+  if (m.summary) parts.push(`<p>${escHtml(m.summary)}</p>`);
+  REPORT.items.forEach((it, i) => {
+    parts.push(`<h2>${i + 1}. ${escHtml(it.title)}</h2><p class="meta">${escHtml(it.page)}　${escHtml(it.time)}</p>`);
+    if (it.note) parts.push(`<p>${escHtml(it.note)}</p>`);
+    it.blocks.forEach(b => {
+      if (b.type === "heading") parts.push(`<h3>${escHtml(b.text)}</h3>`);
+      else if (b.type === "paragraph") parts.push(`<p>${escHtml(b.text)}</p>`);
+      else if (b.type === "insight") {
+        const secs = b.sections.map(s => `<h4>${escHtml(s.title)}</h4><ul>${s.items.map(x =>
+          `<li class="${x.ok === true ? "y" : x.ok === false ? "n" : ""}">${escHtml(x.text)}</li>`).join("")}</ul>`).join("");
+        parts.push(`<div class="insight ${escHtml(b.level)}"><div class="hl"><b>${escHtml(b.label)}</b> ${escHtml(b.headline)}</div>${secs}</div>`);
+      } else if (b.type === "table") {
+        nt++;
+        const head = b.headers.length ? `<tr>${b.headers.map(h => `<th>${escHtml(h)}</th>`).join("")}</tr>` : "";
+        parts.push(`<p class="cap">${T} ${nt}${b.title ? "　" + escHtml(b.title) : ""}</p><table>${head}${b.rows.map(r => `<tr>${r.map(c => `<td>${escHtml(c)}</td>`).join("")}</tr>`).join("")}</table>`);
+      } else if (b.type === "figure") {
+        nf++;
+        parts.push(`<div class="fig">${svgClean(b.svg)}<p class="cap">${F} ${nf}${b.title ? "　" + escHtml(b.title) : ""}</p></div>`);
+      }
+    });
+  });
+  if (m.appendix) {
+    const cfg = REPORT.items.map((it, i) => it.config ? `<p class="cfgt">${i + 1}. ${escHtml(it.title)}</p><pre>${escHtml(JSON.stringify(it.config))}</pre>` : "").join("");
+    if (cfg) parts.push(`<h2>${LANG === "en" ? "Appendix: settings (for reproduction)" : "附录：计算设置（用于复现）"}</h2>${cfg}`);
+  }
+  const css = `@page{size:A4;margin:18mm 16mm}body{font-family:"Times New Roman","Songti SC",SimSun,serif;color:#222;max-width:820px;margin:24px auto;line-height:1.55;font-size:14px}
+h1.title{text-align:center;font-family:Arial,"PingFang SC","Heiti SC",sans-serif;color:#1f3a2e}h2,h3{font-family:Arial,"PingFang SC","Heiti SC",sans-serif;color:#1f3a2e;page-break-after:avoid}
+h2{font-size:18px;margin-top:28px}h3{font-size:15px}.meta{color:#6b776f;font-size:12px;text-align:left}h1+.meta{text-align:center}
+.insight{background:#f3f7f4;border-left:4px solid #3c6e8f;padding:8px 12px;margin:8px 0;page-break-inside:avoid}.insight.good{border-color:#2f7d4f}.insight.warn{border-color:#a86a12}.insight.bad{border-color:#b23b3b}
+.insight h4{margin:6px 0 2px;font-size:13px;color:#4a564f}.insight ul{margin:0;padding-left:20px}.insight li.y::marker{content:"✓ ";color:#2f7d4f}.insight li.n::marker{content:"✗ ";color:#b23b3b}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:4px 0 14px;page-break-inside:auto}th,td{border:1px solid #bfc7c2;padding:3px 6px;text-align:center}th{background:#e8efea}td:first-child,th:first-child{text-align:left}
+.fig{text-align:center;page-break-inside:avoid;margin:10px 0}.fig svg{width:100%;height:auto}.cap{font-size:12px;color:#4a564f;text-align:center;margin:2px 0 12px}
+pre{white-space:pre-wrap;word-break:break-all;font-size:10px;background:#f6f6f6;padding:6px}.cfgt{font-weight:bold;font-size:12px;margin:8px 0 2px}
+.foot{color:#8a948e;font-size:11px;font-style:italic;margin-top:30px}@media print{.noprint{display:none}body{margin:0}}`;
+  const foot = LANG === "en" ? "Generated by SPC Lab console. Automatic interpretations follow fixed rules applied to the results." : "本报告由 SPC 科研控制台生成；智能解读按计算结果套用固定规则得出，供参考。";
+  const tip = LANG === "en" ? "In the print dialog choose “Save as PDF”." : "在打印窗口里选“存储为 PDF”即可得到 PDF 文件。";
+  return `<!DOCTYPE html><html lang="${LANG === "en" ? "en" : "zh-CN"}"><head><meta charset="utf-8"><title>${escHtml(m.title)}</title><style>${css}</style></head><body>
+<p class="noprint" style="background:#fff7e0;padding:6px 10px;font-size:12px">${tip}</p>${parts.join("\n")}<p class="foot">${foot}</p></body></html>`;
+}
+function repPrint() {
+  if (!REPORT.items.length) { $("repMsg").className = "msg err"; $("repMsg").textContent = tr("报告里还没有内容：先在各页结果上方点“加入报告”。"); return; }
+  const w = window.open("", "_blank");
+  if (!w) { $("repMsg").className = "msg err"; $("repMsg").textContent = tr("浏览器拦截了新窗口，请允许本页弹出窗口后再试。"); return; }
+  w.document.open(); w.document.write(reportHtml()); w.document.close();
+  setTimeout(() => { w.focus(); w.print(); }, 400);
+}
+function repHtmlDownload() {
+  if (!REPORT.items.length) return;
+  downloadBlob(new Blob([reportHtml()], { type: "text/html" }), (repMeta().title.replace(/[\\/:*?"<>|\s]+/g, "_") || "report") + ".html");
+}
+
+// ---------------------------------------------------------------- 报告页：列表
+function repRender() {
+  const list = $("repList"); if (!list) return;
+  list.innerHTML = "";
+  repCount();
+  $("repEmpty").classList.toggle("hidden", REPORT.items.length > 0);
+  REPORT.items.forEach((it, i) => {
+    const card = el("div", { class: "repitem" });
+    const title = el("input", { value: it.title, class: "reptitle" });
+    title.oninput = () => { it.title = title.value; repSave(); };
+    const nf = it.blocks.filter(b => b.type === "figure").length, nt = it.blocks.filter(b => b.type === "table").length;
+    const hasI = it.blocks.some(b => b.type === "insight");
+    const info = el("div", { class: "small" }, `${it.page} · ${it.time} · ${nf} ${tr("张图")}、${nt} ${tr("个表")}${hasI ? "、" + tr("智能解读") : ""}${it.config ? "" : " · " + tr("（没有记录到计算设置）")}`);
+    const note = el("textarea", { rows: "2", placeholder: tr("说明（可不填，会写进报告）") }); note.value = it.note || "";
+    note.oninput = () => { it.note = note.value; repSave(); };
+    const thumbs = el("div", { class: "repthumbs" });
+    it.blocks.filter(b => b.type === "figure").slice(0, 4).forEach(b => {
+      const url = URL.createObjectURL(new Blob([b.svg], { type: "image/svg+xml" }));
+      const img = el("img", { src: url, alt: b.title || "" }); img.onload = () => URL.revokeObjectURL(url);
+      thumbs.append(img);
+    });
+    const tools = el("div", { class: "actions" });
+    const mv = (d) => { const j = i + d; if (j < 0 || j >= REPORT.items.length) return; [REPORT.items[i], REPORT.items[j]] = [REPORT.items[j], REPORT.items[i]]; repSave(); repRender(); };
+    const up = el("button", { class: "btn-small" }, tr("上移")); up.onclick = () => mv(-1); up.disabled = i === 0;
+    const dn = el("button", { class: "btn-small" }, tr("下移")); dn.onclick = () => mv(1); dn.disabled = i === REPORT.items.length - 1;
+    const del = el("button", { class: "btn-small" }, tr("删除")); del.onclick = () => { REPORT.items.splice(i, 1); repSave(); repRender(); };
+    tools.append(up, dn, del);
+    card.append(el("div", { class: "repnum" }, String(i + 1)), el("div", { class: "repbody" }, title, info, thumbs, note, tools));
+    list.append(card);
+  });
+  if (!REPORT_STORED) { $("repMsg").className = "msg err"; $("repMsg").textContent = tr("报告内容超过了浏览器的存储空间，关闭网页后会丢失。请先导出报告或保存项目。"); }
+}
+function repInit() {
+  const bind = (id, key, kind) => {
+    const e = $(id); if (!e) return;
+    if (kind === "check") e.checked = REPORT[key] !== false; else e.value = REPORT[key] ?? e.value;
+    e.addEventListener(kind === "check" || e.tagName === "SELECT" ? "change" : "input", () => {
+      REPORT[key] = kind === "check" ? e.checked : (kind === "num" ? +e.value : e.value); repSave();
+    });
+  };
+  bind("repTitle", "title"); bind("repAuthor", "author"); bind("repSummary", "summary");
+  bind("repDpi", "dpi", "num"); bind("repWidth", "width", "num"); bind("repAppendix", "appendix", "check");
+  $("repDocx").onclick = repDocx; $("repPrint").onclick = repPrint; $("repHtml").onclick = repHtmlDownload;
+  $("repClear").onclick = () => { if (REPORT.items.length && confirm(tr("清空报告里的全部内容？"))) { REPORT.items = []; repSave(); repRender(); } };
+  $("projSave").onclick = projectSave;
+  $("projOpen").onclick = () => $("projFile").click();
+  $("projFile").onchange = () => { const f = $("projFile").files[0]; $("projFile").value = ""; if (f) projectOpen(f); };
+  Object.keys(REP_TARGETS).forEach(attachRepBar);
+  repRender();
+}
+
+// ---------------------------------------------------------------- 项目保存与打开
+// 页面上不保存的输入框：文件选择、AI 密钥等 AI 设置
+const SKIP_FIELDS = /^(file|projFile|ai[A-Z].*|repTitle|repAuthor|repSummary|repDpi|repWidth|repAppendix)$/;
+const PROJECT_HOOKS = {
+  sim: {
+    save: () => (typeof readCharts === "function" ? { charts: readCharts() } : null),
+    load: (s) => {
+      if (!s || !Array.isArray(s.charts) || typeof chartRow !== "function") return;
+      $("charts").innerHTML = ""; s.charts.forEach(c => chartRow(c));
+      if (typeof syncForm === "function") syncForm();
+    },
+  },
+};
+function projectFields() {
+  return [...document.querySelectorAll("section.tab input[id], section.tab select[id], section.tab textarea[id]")]
+    .filter(e => !SKIP_FIELDS.test(e.id) && e.type !== "file" && e.type !== "password" && !e.closest(".chart-item"));
+}
+function captureForms() {
+  const out = {};
+  projectFields().forEach(e => {
+    if (e.type === "checkbox" || e.type === "radio") out[e.id] = { c: e.checked };
+    else if (e.multiple) out[e.id] = { m: [...e.selectedOptions].map(o => o.value) };
+    else out[e.id] = { v: e.value };
+    if (e.dataset.ds) out[e.id].ds = 1;
+  });
+  return out;
+}
+function applyField(e, s, mapping, fire) {
+  if (!s) return;
+  if ("c" in s) e.checked = !!s.c;
+  else if ("m" in s) { const want = s.ds ? s.m.map(v => mapping[v] || v) : s.m; [...e.options].forEach(o => { o.selected = want.includes(o.value); }); }
+  else {
+    const v = s.ds ? (mapping[s.v] || s.v) : s.v;
+    if (e.tagName === "SELECT" && ![...e.options].some(o => o.value === v)) return;
+    e.value = v;
+  }
+  if (fire) e.dispatchEvent(new Event(e.tagName === "SELECT" || e.type === "checkbox" ? "change" : "input", { bubbles: true }));
+}
+function remapIds(obj, mapping) {
+  if (Array.isArray(obj)) return obj.map(x => remapIds(x, mapping));
+  if (obj && typeof obj === "object") {
+    const o = {};
+    for (const [k, v] of Object.entries(obj)) o[k] = (k === "dataset" && typeof v === "string" && mapping[v]) ? mapping[v] : remapIds(v, mapping);
+    return o;
+  }
+  return obj;
+}
+async function projectSave() {
+  const btn = $("projSave"), msg = $("projMsg");
+  busy(btn, msg, tr("正在保存项目…"));
+  try {
+    const data = await post("/api/project/export", {});
+    const hooks = {}; Object.entries(PROJECT_HOOKS).forEach(([k, h]) => { try { hooks[k] = h.save(); } catch (e) { /* 跳过 */ } });
+    const proj = { format: PROJECT_FORMAT, version: 1, app: "SPC 科研控制台", saved: new Date().toISOString(),
+                   datasets: data.datasets, forms: captureForms(), hooks, report: REPORT, calls: LAST_CALLS,
+                   page: (document.querySelector("section.tab:not(.hidden)") || { id: "tab-home" }).id.slice(4) };
+    const name = `SPC项目_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.spcproj.json`;
+    downloadBlob(new Blob([JSON.stringify(proj)], { type: "application/json" }), name);
+    btn.disabled = false; msg.className = "msg ok";
+    msg.textContent = tr("已保存项目") + `：${data.datasets.length} ${tr("份数据集")}、${REPORT.items.length} ${tr("项报告内容")}`;
+  } catch (e) { fail(btn, msg, e); }
+}
+async function projectOpen(file) {
+  const btn = $("projOpen"), msg = $("projMsg");
+  busy(btn, msg, tr("正在打开项目…"));
+  try {
+    if (file.size > 120 * 1024 * 1024) throw new Error(tr("项目文件超过 120 MB"));
+    let proj;
+    try { proj = JSON.parse(await file.text()); } catch (e) { throw new Error(tr("这不是 SPC 控制台的项目文件")); }
+    if (!proj || proj.format !== PROJECT_FORMAT) throw new Error(tr("这不是 SPC 控制台的项目文件"));
+    const r = await post("/api/project/import", { format: proj.format, version: proj.version, datasets: proj.datasets || [] });
+    const mapping = r.mapping || {};
+    await refreshDatasets();
+    const forms = proj.forms || {}, fields = projectFields();
+    const byId = Object.fromEntries(fields.map(e => [e.id, e]));
+    // 先放数据集和下拉框（会触发联动、重填列），再填其他框，最后把列选择再设一遍
+    Object.entries(forms).filter(([, s]) => s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, true));
+    Object.entries(forms).filter(([, s]) => !s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, true));
+    Object.entries(PROJECT_HOOKS).forEach(([k, h]) => { try { h.load((proj.hooks || {})[k]); } catch (e) { console.error(e); } });
+    Object.entries(forms).filter(([, s]) => !s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, false));
+    if (proj.report && Array.isArray(proj.report.items)) {
+      REPORT = remapIds(proj.report, mapping); repSave(); repInitFields(); repRender();
+    }
+    Object.entries(proj.calls || {}).forEach(([k, v]) => { LAST_CALLS[k] = remapIds(v, mapping); });
+    btn.disabled = false; msg.className = r.errors && r.errors.length ? "msg err" : "msg ok";
+    msg.textContent = tr("已打开项目") + `：${tr("放回")} ${r.added.length} ${tr("份数据集")}，${tr("恢复了各页设置（含随机种子）和报告")} ${REPORT.items.length} ${tr("项")}。${tr("在各页点计算按钮即可按原设置重算。")}`
+      + (r.errors && r.errors.length ? " " + tr("有的数据集没能放回：") + r.errors.join("；") : "");
+  } catch (e) { fail(btn, msg, e); }
+}
+function repInitFields() {
+  $("repTitle").value = REPORT.title || ""; $("repAuthor").value = REPORT.author || ""; $("repSummary").value = REPORT.summary || "";
+  $("repDpi").value = String(REPORT.dpi || 300); $("repWidth").value = REPORT.width || 16; $("repAppendix").checked = REPORT.appendix !== false;
+}
+
+repInit();

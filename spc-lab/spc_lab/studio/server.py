@@ -3,7 +3,7 @@
     python -m spc_lab.studio            # 启动并自动打开浏览器
     python -m spc_lab.studio --port 0   # 随机端口
 
-只监听本机 127.0.0.1；拒绝其他主机名（防 DNS 重绑定）和跨站来源的请求；请求体上限 64 KB。
+只监听本机 127.0.0.1；拒绝其他主机名（防 DNS 重绑定）和跨站来源的请求；请求体上限 64 KB（报告和项目文件除外）。
 """
 from __future__ import annotations
 
@@ -17,10 +17,13 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import analysis, api, assistant, compare, importer, samples, workbench
+from . import analysis, api, assistant, compare, importer, report, samples, workbench
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
+# 带图片的报告和项目文件可以更大（仍只在本机传输）
+BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
+            "/api/project/import": 120 * 1024 * 1024}
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
     "/api/arl": api.arl_study,
@@ -35,6 +38,10 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/stats/test": analysis.hypothesis_test,
     "/api/stats/chart": analysis.control_chart,
     "/api/compare": compare.compare_api,
+    "/api/report/docx": report.report_docx,
+    "/api/report/figure_pdf": report.figure_pdf,
+    "/api/project/export": report.project_export,
+    "/api/project/import": report.project_import,
     "/api/ai/config": assistant.configure,
     "/api/ai/reset": assistant.reset,
     "/api/ai/chat": assistant.chat,
@@ -138,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers.get("Content-Length") or 0)
         except ValueError:
             n = -1
-        if not 0 < n <= MAX_BODY:
+        if not 0 < n <= BIG_BODY.get(self.path, MAX_BODY):
             return self._send(413, {"error": "请求体为空或过大"})
         try:
             req = json.loads(self.rfile.read(n).decode("utf-8"))

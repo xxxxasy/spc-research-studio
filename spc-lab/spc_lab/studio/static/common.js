@@ -15,6 +15,7 @@ async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error: `服务器返回 ${r.status}` }));
   if (!r.ok) throw new Error(j.error || `服务器返回 ${r.status}`);
+  if (typeof recordCall === "function") recordCall(url, body);
   return j;
 }
 function busy(btn, msgEl, text) { btn.disabled = true; msgEl.className = "msg"; msgEl.textContent = text; }
@@ -94,6 +95,7 @@ function setDatasets(list) { DATASETS = list; datasetListeners.forEach(fn => { t
 async function refreshDatasets() { setDatasets((await getJSON("/api/data/list")).datasets); }
 // 把一个下拉框做成数据集选择器；数据集列表变化时自动更新
 function datasetSelect(sel, onPick) {
+  sel.dataset.ds = "1";   // 保存项目时据此把数据集编号换成新编号
   const fill = (list) => {
     const keep = sel.value; sel.innerHTML = "";
     if (!list.length) sel.append(el("option", { value: "" }, "（还没有数据集：先到“数据”页导入或生成）"));
@@ -115,7 +117,7 @@ function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = 
 }
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手" };
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目" };
 const pageShownOnce = {};
 function showTab(name) {
   document.querySelectorAll("#mainNav button[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
@@ -184,22 +186,33 @@ function insightBlock(interp, kind, result) {
 // ---------------------------------------------------------------- 图框：标题 + 下载 SVG
 function figure(title, svg) {
   const f = el("div", { class: "figure" }), head = el("div", { class: "ftitle" });
-  const dl = el("button", { class: "btn-small", title: "下载为 SVG 矢量图（可放进论文或用 Illustrator、Inkscape 编辑）" }, "下载 SVG");
-  dl.onclick = () => downloadSVG(svg, (title || "figure").replace(/[\\/:*?"<>|\s]+/g, "_"));
-  head.append(el("span", {}, title || ""), dl);
+  const name = (title || "figure").replace(/[\\/:*?"<>|\s]+/g, "_");
+  const btns = el("span", { class: "fbtns" });
+  const mk = (label, tip, fmtName) => {
+    const b = el("button", { class: "btn-small", title: tip }, label);
+    b.onclick = () => (fmtName === "svg" ? downloadSVG(svg, name) : exportFigure(svg, name, fmtName, b));
+    return b;
+  };
+  btns.append(mk("SVG", "下载为 SVG 矢量图（可放进论文或用 Illustrator、Inkscape 编辑）", "svg"),
+              mk("PNG", "下载为高分辨率 PNG（分辨率和宽度在“报告与项目”页设置，默认 300 dpi、16 厘米宽）", "png"),
+              mk("PDF", "下载为单页 PDF（按所选分辨率）", "pdf"));
+  head.append(el("span", {}, title || ""), btns);
   f.append(head, svg);
   return f;
 }
-function downloadSVG(svg, name) {
+// 把网页里的 SVG 整理成可以单独保存的文件内容（CSS 变量换成实际颜色，补上字体样式）
+function svgString(svg) {
   const clone = svg.cloneNode(true);
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
-  // 把 CSS 变量换成实际颜色，文件离开网页也能正确显示
   const css = getComputedStyle(document.documentElement);
   const fix = (v) => v && v.replace(/var\((--[\w-]+)\)/g, (_, k) => css.getPropertyValue(k).trim() || "#000");
   clone.querySelectorAll("*").forEach(n => ["stroke", "fill"].forEach(a => { if (n.getAttribute(a)) n.setAttribute(a, fix(n.getAttribute(a))); }));
   const style = document.createElementNS("http://www.w3.org/2000/svg", "style");
   style.textContent = "text{font-family:Helvetica,Arial,'PingFang SC','Microsoft YaHei',sans-serif;font-size:11px;fill:#4a564f}text.lbl{font-weight:600;font-size:10.5px}";
   clone.prepend(style);
-  const blob = new Blob([new XMLSerializer().serializeToString(clone)], { type: "image/svg+xml" });
+  return new XMLSerializer().serializeToString(clone);
+}
+function downloadSVG(svg, name) {
+  const blob = new Blob([svgString(svg)], { type: "image/svg+xml" });
   const a = el("a", { href: URL.createObjectURL(blob), download: name + ".svg" }); a.click();
 }

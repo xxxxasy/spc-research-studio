@@ -18,6 +18,7 @@
     <button data-tab="analysis"><span class="ico">∑</span>分析</button>
     <button data-tab="cmp"><span class="ico">⇆</span>多图对比</button>
     <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
+    <button data-tab="report"><span class="ico">▤</span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
   </nav>
   <div class="navlabel">更多</div>
   <nav class="nav">
@@ -420,6 +421,41 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-report">
+<div class="pagehead"><h1>报告与项目</h1><p>在各页结果上方点“加入报告”，把图、表和智能解读收集到这里，再一键导出 Word 或 PDF。“保存项目”把全部数据、各页设置（含随机种子）和报告写进一个文件，以后打开就能接着做或复现。</p></div>
+<div class="grid2">
+<div>
+  <div class="panel">
+    <h2>报告设置</h2>
+    <label for="repTitle">报告标题</label><input id="repTitle" placeholder="SPC 分析报告">
+    <label for="repAuthor">作者（可不填）</label><input id="repAuthor">
+    <label for="repSummary">摘要或前言（可不填）</label><textarea id="repSummary" rows="3"></textarea>
+    <div class="row">
+      <div><label for="repDpi">图片分辨率</label><select id="repDpi"><option value="150">150 dpi（预览）</option><option value="300" selected>300 dpi（期刊常用）</option><option value="600">600 dpi（线条图高要求）</option></select></div>
+      <div><label for="repWidth">图片宽度（厘米）</label><input id="repWidth" type="number" min="6" max="16" step="0.5" value="16"></div>
+    </div>
+    <label class="check"><input id="repAppendix" type="checkbox" checked> 附上每个结果的计算设置（便于复现）</label>
+    <div class="actions"><button class="primary" id="repDocx">导出 Word</button> <button id="repPrint">打印 / 存为 PDF</button> <button id="repHtml">导出网页文件</button> <button id="repClear">清空报告</button></div>
+    <div id="repMsg" class="msg"></div>
+    <p class="small">分辨率和宽度也用于每张图右上角的 PNG、PDF 下载。Word 里的图是按这里的分辨率画好的图片；“打印 / 存为 PDF”里的图是矢量图，放大不会模糊。</p>
+  </div>
+  <div class="panel">
+    <h2>项目</h2>
+    <div class="actions"><button class="primary" id="projSave">保存项目</button> <button id="projOpen">打开项目</button><input id="projFile" type="file" accept=".json,.spcproj" class="hidden"></div>
+    <div id="projMsg" class="msg"></div>
+    <p class="small">项目文件（.spcproj.json）里有：全部数据集（模拟和导入的都在）、各页的设置和随机种子、模拟页的控制图列表、报告内容和每个结果的计算设置。不包括 AI 密钥。打开项目后，数据会作为新的数据集放回，各页设置自动指向它们；在各页点计算按钮就能按原设置重算，同样的种子得到同样的结果。</p>
+  </div>
+</div>
+<div>
+  <div class="panel">
+    <h2>报告内容</h2>
+    <p class="small" id="repEmpty">还没有内容。到“控制图”“分析”“模拟与 ARL”“多图对比”页算出结果后，点结果上方的“加入报告”。</p>
+    <div id="repList"></div>
+  </div>
+</div>
+</div>
+</section>
+
 <section class="tab hidden" id="tab-ai">
 <div class="pagehead"><h1>AI 助手</h1><p>用你自己的 API 密钥连接 Claude 或 OpenAI；AI 只能调用控制台自己的功能，每一步都列出来供核对。</p></div>
 <div class="grid2">
@@ -475,6 +511,7 @@
 <script src="/static/cc.js"></script>
 <script src="/static/cmp.js"></script>
 <script src="/static/assistant.js"></script>
+<script src="/static/report.js"></script>
 <script src="/static/home.js"></script>
 <script>initTabs(); refreshDatasets().catch(() => {});</script>
 </body>
