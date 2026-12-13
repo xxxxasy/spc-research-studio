@@ -384,6 +384,30 @@ const I18N_RULES = [
 ];
 
 
+// 绘图页（第 4b 批）
+Object.assign(I18N_DICT, {
+"绘图": "Diagrams", "流程图与技术路线图": "Flowcharts & roadmaps", "流程图": "Flowchart",
+"左边用简单的文字写节点和箭头，右边自动排版成图，边写边看。可以画方法流程图、论文技术路线图、工程背景示意图；图能导出 SVG、高分辨率 PNG、PDF，也能加入报告。": "Write nodes and arrows as plain text on the left; the diagram is laid out automatically on the right as you type. Draw method flowcharts, research roadmaps and engineering schematics; export SVG, high-resolution PNG or PDF, or add the diagram to the report.",
+"写图": "Write", "模板": "Template", "用这个模板": "Use this template", "图的内容（每行一句）": "Diagram text (one statement per line)",
+"写法说明": "Syntax", "预览": "Preview",
+"节点形状：": "Node shapes: ", "a[方框]": "a[Box]", "a(圆角)": "a(Rounded)", "a([开始/结束])": "a([Start/End])", "a{判断}": "a{Decision}",
+"a[(数据库)]": "a[(Database)]", "a((圆))": "a((Circle))", "a[/输入输出/]": "a[/Input-output/]",
+"箭头（实线、虚线、粗线，可以连写）：": "Arrows (solid, dashed, thick; can be chained): ",
+"箭头上的文字：": "Text on an arrow: ", "a -> b : 是": "a -> b : yes", "a -->|否| b": "a -->|no| b", "b : 是": "b : yes", "|否| b": "|no| b",
+"方向和布局（路线图让每个分组排成一列，适合技术路线图）：": "Direction and layout (roadmap puts each group in its own column, good for research roadmaps): ",
+"方向 上下": "direction TB", "方向 左右": "direction LR", "布局 路线图": "layout roadmap",
+"分组和标题：": "Groups and title: ", "分组 名称": "group Name", "结束": "end", "标题: 文字": "title: Text",
+"节点颜色（绿 蓝 橙 红 紫 灰，或 #RRGGBB）：": "Node colour (green blue orange red purple gray, or #RRGGBB): ", "样式 a 红": "style a red",
+"换行和注释（# 在行首或空格后面才算注释）：": "Line breaks and comments (# starts a comment at the line start or after a space): ",
+"a[第一行\\n第二行]": "a[Line one\\nline two]", "# 注释": "# comment",
+"排版是控制台自己算的：按箭头方向分层，再调整顺序减少交叉。想换位置，可以调整书写顺序、换方向，或把相关节点放进同一个分组。": "The console lays the diagram out itself: nodes are layered along the arrows, then reordered to reduce crossings. To move things, change the order of lines, switch direction, or put related nodes in one group.",
+"用文字写节点和箭头，自动排版；技术路线图、监控流程、工程背景示意图模板。": "Write nodes and arrows as text, laid out automatically; templates for research roadmaps, monitoring flows and engineering schematics.",
+"已排好": "Laid out", "个节点": "nodes", "条箭头": "arrows", "用模板替换当前内容？": "Replace the current text with the template?",
+"技术路线图（论文 / 开题）": "Research roadmap (thesis / proposal)", "SPC 监控流程（第一、二阶段）": "SPC monitoring flow (Phase I and II)",
+"蒙特卡洛仿真设计": "Monte Carlo simulation design", "工程背景示意图（生产线与监控）": "Engineering context (production line and monitoring)",
+"可解释报警框架": "Explainable alarm framework", "空白（从头写）": "Blank (start from scratch)",
+});
+
 // 报告与项目页（第 4 批）
 Object.assign(I18N_DICT, {
 "收集结果，一键导出 Word / PDF；图片可导出 300 dpi 以上 PNG、SVG、PDF；保存数据、参数和随机种子。": "Collect results and export Word/PDF in one click; figures as PNG (300 dpi or more), SVG or PDF; save data, parameters and seeds.",

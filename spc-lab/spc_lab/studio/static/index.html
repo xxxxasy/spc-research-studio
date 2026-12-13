@@ -17,6 +17,7 @@
     <button data-tab="cc"><span class="ico">⫶</span>控制图</button>
     <button data-tab="analysis"><span class="ico">∑</span>分析</button>
     <button data-tab="cmp"><span class="ico">⇆</span>多图对比</button>
+    <button data-tab="diagram"><span class="ico">◇</span>绘图</button>
     <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
     <button data-tab="report"><span class="ico">▤</span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
   </nav>
@@ -456,6 +457,43 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-diagram">
+<div class="pagehead"><h1>流程图与技术路线图</h1><p>左边用简单的文字写节点和箭头，右边自动排版成图，边写边看。可以画方法流程图、论文技术路线图、工程背景示意图；图能导出 SVG、高分辨率 PNG、PDF，也能加入报告。</p></div>
+<div class="grid2">
+<div>
+  <div class="panel">
+    <h2>写图</h2>
+    <div class="row">
+      <div><label for="diagTpl">模板</label><select id="diagTpl"></select></div>
+      <div><label>&nbsp;</label><div class="actions" style="margin-top:0"><button id="diagLoad">用这个模板</button></div></div>
+    </div>
+    <label for="diagText">图的内容（每行一句）</label>
+    <textarea id="diagText" rows="22" spellcheck="false" class="code"></textarea>
+    <div id="diagMsg" class="msg"></div>
+    <details class="help">
+      <summary>写法说明</summary>
+      <ul class="small">
+        <li>节点形状：<code>a[方框]</code> <code>a(圆角)</code> <code>a([开始/结束])</code> <code>a{判断}</code> <code>a[(数据库)]</code> <code>a((圆))</code> <code>a[/输入输出/]</code></li>
+        <li>箭头（实线、虚线、粗线，可以连写）：<code>a -> b</code> <code>a --> b</code> <code>a ==> b</code> <code>a -> b -> c</code></li>
+        <li>箭头上的文字：<code>a -> b : 是</code> <code>a -->|否| b</code></li>
+        <li>方向和布局（路线图让每个分组排成一列，适合技术路线图）：<code>方向 上下</code> <code>方向 左右</code> <code>布局 路线图</code></li>
+        <li>分组和标题：<code>分组 名称</code> … <code>结束</code> <code>标题: 文字</code></li>
+        <li>节点颜色（绿 蓝 橙 红 紫 灰，或 #RRGGBB）：<code>样式 a 红</code></li>
+        <li>换行和注释（# 在行首或空格后面才算注释）：<code>a[第一行\n第二行]</code> <code># 注释</code></li>
+      </ul>
+    </details>
+  </div>
+</div>
+<div>
+  <div class="panel">
+    <h2>预览</h2>
+    <div id="diagOut"></div>
+    <p class="small">排版是控制台自己算的：按箭头方向分层，再调整顺序减少交叉。想换位置，可以调整书写顺序、换方向，或把相关节点放进同一个分组。</p>
+  </div>
+</div>
+</div>
+</section>
+
 <section class="tab hidden" id="tab-ai">
 <div class="pagehead"><h1>AI 助手</h1><p>用你自己的 API 密钥连接 Claude 或 OpenAI；AI 只能调用控制台自己的功能，每一步都列出来供核对。</p></div>
 <div class="grid2">
@@ -511,6 +549,7 @@
 <script src="/static/cc.js"></script>
 <script src="/static/cmp.js"></script>
 <script src="/static/assistant.js"></script>
+<script src="/static/diagram.js"></script>
 <script src="/static/report.js"></script>
 <script src="/static/home.js"></script>
 <script>initTabs(); refreshDatasets().catch(() => {});</script>
