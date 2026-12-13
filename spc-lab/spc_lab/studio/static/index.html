@@ -18,6 +18,7 @@
     <button data-tab="analysis"><span class="ico">∑</span>分析</button>
     <button data-tab="cmp"><span class="ico">⇆</span>多图对比</button>
     <button data-tab="forecast"><span class="ico">↗</span>预测</button>
+    <button data-tab="opt"><span class="ico">⚙</span>优化设计</button>
     <button data-tab="diagram"><span class="ico">◇</span>绘图</button>
     <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
     <button data-tab="report"><span class="ico">▤</span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
@@ -482,6 +483,61 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-opt">
+<div class="pagehead"><h1>控制图优化设计</h1><p>用遗传算法、粒子群、模拟退火和网格搜索为控制图挑参数。统计设计：在误报不多于目标（ARL0）的前提下，让发现偏移最快（ARL1 最小）。经济设计：让每小时的质量损失、抽检、误报和修复费用之和最小。</p></div>
+<div class="grid2">
+<div>
+  <div class="panel">
+    <h2>问题设置</h2>
+    <label for="optProblem">要优化的问题</label>
+    <select id="optProblem"><option value="statistical">统计设计（EWMA / CUSUM 参数）</option><option value="economic">X̄ 图经济设计（n、h、L）</option></select>
+    <div id="optStatBox">
+      <label for="optChart">控制图</label>
+      <select id="optChart"><option value="ewma">EWMA（参数 λ、L）</option><option value="cusum">CUSUM（参数 k、h）</option></select>
+      <div class="row">
+        <div><label for="optDelta">要尽快发现的偏移 δ（σ）</label><input id="optDelta" type="number" min="0.05" max="5" step="0.25" value="1"></div>
+        <div><label for="optDeltaHi">偏移上限（填了就按区间平均优化）</label><input id="optDeltaHi" type="number" min="0.05" max="5" step="0.25" placeholder="不填"></div>
+      </div>
+      <label for="optArl0">受控 ARL0 不低于</label><input id="optArl0" type="number" min="20" max="20000" step="10" value="370">
+      <details class="help"><summary>参数搜索范围（空着用默认值）</summary>
+        <label id="optB1Label">λ 的范围</label>
+        <div class="row"><div><input id="optB1lo" type="number" step="any" placeholder="下限"></div><div><input id="optB1hi" type="number" step="any" placeholder="上限"></div></div>
+        <label id="optB2Label">L 的范围</label>
+        <div class="row"><div><input id="optB2lo" type="number" step="any" placeholder="下限"></div><div><input id="optB2hi" type="number" step="any" placeholder="上限"></div></div>
+      </details>
+      <label class="check"><input id="optVerify" type="checkbox"> 用蒙特卡洛模拟核对最优设计（2000 次重复，多花几秒）</label>
+    </div>
+    <div id="optEconBox" class="hidden">
+      <p class="small">Lorenzen–Vance 费用模型。时间单位是小时，费用单位随意但要统一。默认值是教科书里常用的一组示例数，请换成自己工序的数。</p>
+      <div id="optEconGrid"></div>
+      <div class="row">
+        <div><label for="optNmax">样本量 n 最大到</label><input id="optNmax" type="number" min="2" max="100" step="1" value="30"></div>
+        <div><label for="optMinArl0">要求 ARL0 至少（可不填）</label><input id="optMinArl0" type="number" min="1" step="10" placeholder="不限"></div>
+      </div>
+      <label for="optMaxArl1">要求 ARL1 至多（可不填）</label><input id="optMaxArl1" type="number" min="1" step="0.5" placeholder="不限">
+      <details class="help"><summary>h、L 的搜索范围（空着用默认 0.1–8 小时、1.5–4）</summary>
+        <div class="row"><div><label for="optHlo">h 下限</label><input id="optHlo" type="number" step="any"></div><div><label for="optHhi">h 上限</label><input id="optHhi" type="number" step="any"></div></div>
+        <div class="row"><div><label for="optLlo">L 下限</label><input id="optLlo" type="number" step="any"></div><div><label for="optLhi">L 上限</label><input id="optLhi" type="number" step="any"></div></div>
+      </details>
+    </div>
+    <h2>优化方法</h2>
+    <label class="check"><input id="optM_ga" type="checkbox" checked> 遗传算法</label>
+    <label class="check"><input id="optM_pso" type="checkbox" checked> 粒子群</label>
+    <label class="check"><input id="optM_sa" type="checkbox" checked> 模拟退火</label>
+    <label class="check"><input id="optM_grid" type="checkbox" checked> 网格搜索（作为基准）</label>
+    <div class="row">
+      <div><label for="optBudget">每种方法最多评价几次</label><input id="optBudget" type="number" min="20" max="1500" step="50" value="400"></div>
+      <div><label for="optSeed">随机种子</label><input id="optSeed" type="number" min="0" step="1" value="1"></div>
+    </div>
+    <div class="actions"><button class="primary" id="optRun">开始优化</button></div>
+    <div id="optMsg" class="msg"></div>
+  </div>
+  <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。ARL 用 Brook–Evans 马尔可夫链计算（和常见文献表格一致），可勾选蒙特卡洛核对。不满足 ARL0 约束的设计会加罚分；统计设计最后会把第二个参数校准到 ARL0 恰好等于目标。</p>
+</div>
+<div><div class="panel"><div id="optOut"><p class="small">设好问题后点“开始优化”。不改任何设置直接算，就是“EWMA 图在 ARL0 = 370 下发现 1σ 偏移”的经典设计问题。</p></div></div></div>
+</div>
+</section>
+
 <section class="tab hidden" id="tab-report">
 <div class="pagehead"><h1>报告与项目</h1><p>在各页结果上方点“加入报告”，把图、表和智能解读收集到这里，再一键导出 Word 或 PDF。“保存项目”把全部数据、各页设置（含随机种子）和报告写进一个文件，以后打开就能接着做或复现。</p></div>
 <div class="grid2">
@@ -611,6 +667,7 @@
 <script src="/static/assistant.js"></script>
 <script src="/static/diagram.js"></script>
 <script src="/static/forecast.js"></script>
+<script src="/static/opt.js"></script>
 <script src="/static/report.js"></script>
 <script src="/static/home.js"></script>
 <script>initTabs(); refreshDatasets().catch(() => {});</script>

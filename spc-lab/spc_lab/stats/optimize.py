@@ -1,0 +1,610 @@
+"""控制图的优化设计：用遗传算法、粒子群、模拟退火（和网格搜索作对照）选控制图参数。
+
+两类问题：
+  统计设计   EWMA（λ, L）或 CUSUM（k, h）：在 ARL0 ≥ 目标的约束下，让某个偏移（或一段偏移的平均）的 ARL1 最小。
+             ARL 用 Brook–Evans 马尔可夫链近似（零状态、渐近控制限），比蒙特卡洛快几个数量级，结果确定。
+  经济设计   X̄ 图（样本量 n、抽样间隔 h、控制限宽度 L）：Lorenzen–Vance（1986）单位时间期望费用最小；
+             可加统计约束（ARL0 下限、ARL1 上限），即经济统计设计（Saniga 1989）。
+优化器全部自己实现（只用 numpy），给定随机种子结果可复现；每种方法用同样的评价次数预算，便于公平比较。
+"""
+from __future__ import annotations
+
+import math
+import time
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+from ._util import StatsError, r
+
+MAX_EVALS = 5000
+MAX_EVALS_STAT = 1500     # 统计设计每次评价要解几个马尔可夫链，预算小一些
+METHODS = {
+    "ga": {"zh": "遗传算法", "en": "Genetic algorithm"},
+    "pso": {"zh": "粒子群算法", "en": "Particle swarm"},
+    "sa": {"zh": "模拟退火", "en": "Simulated annealing"},
+    "grid": {"zh": "网格搜索（对照）", "en": "Grid search (baseline)"},
+}
+
+
+# ---------------------------------------------------------------- 正态分布函数（向量化）
+def _erfc(x: np.ndarray) -> np.ndarray:
+    """Chebyshev 拟合的 erfc，各处相对误差小于 1.2e-7（Numerical Recipes 的 erfcc）。"""
+    z = np.abs(x)
+    t = 1.0 / (1.0 + 0.5 * z)
+    ans = t * np.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (
+        -0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))
+    return np.where(x >= 0, ans, 2.0 - ans)
+
+
+def phi(x: Any) -> np.ndarray:
+    return 0.5 * _erfc(-np.asarray(x, float) / math.sqrt(2.0))
+
+
+# ---------------------------------------------------------------- ARL（马尔可夫链近似）
+def _solve_arl(Q: np.ndarray, start: int) -> float:
+    m = Q.shape[0]
+    try:
+        v = np.linalg.solve(np.eye(m) - Q, np.ones(m))
+    except np.linalg.LinAlgError:
+        return float("inf")
+    a = float(v[start])
+    return a if math.isfinite(a) and a > 0 else float("inf")
+
+
+def arl_ewma(lam: float, L: float, delta: float = 0.0, m: int = 101) -> float:
+    """EWMA 图（z0 = 0，控制限 ±L·σ·√(λ/(2−λ))）的零状态 ARL，Brook–Evans 马尔可夫链，m 个状态。"""
+    if not (0 < lam <= 1) or L <= 0:
+        raise StatsError("EWMA 参数须满足 0 < λ ≤ 1、L > 0")
+    m = int(m) | 1
+    h = L * math.sqrt(lam / (2 - lam))
+    w = 2 * h / m
+    u = -h + (np.arange(m) + 0.5) * w
+    base = (1 - lam) * u[:, None]
+    Q = phi((u[None, :] + w / 2 - base) / lam - delta) - phi((u[None, :] - w / 2 - base) / lam - delta)
+    return _solve_arl(Q, m // 2)
+
+
+def _arl_cusum_one(k: float, h: float, delta: float, m: int) -> float:
+    """单侧上 CUSUM（C0 = 0）的 ARL：状态 0 表示 C 在 0 附近，第 i 个状态中点为 i·w。"""
+    w = 2 * h / (2 * m - 1)
+    i = np.arange(m)
+    Q = np.empty((m, m))
+    Q[:, 0] = phi(w / 2 - i * w + k - delta)
+    d = (i[None, 1:] - i[:, None]) * w
+    Q[:, 1:] = phi(d + w / 2 + k - delta) - phi(d - w / 2 + k - delta)
+    return _solve_arl(Q, 0)
+
+
+def arl_cusum(k: float, h: float, delta: float = 0.0, m: int = 80) -> float:
+    """双侧表格 CUSUM 的零状态 ARL：1/ARL = 1/ARL⁺ + 1/ARL⁻（k > 0 时是很好的近似）。"""
+    if k < 0 or h <= 0:
+        raise StatsError("CUSUM 参数须满足 k ≥ 0、h > 0")
+    up = _arl_cusum_one(k, h, delta, m)
+    dn = _arl_cusum_one(k, h, -delta, m)
+    inv = 1.0 / up + 1.0 / dn
+    return 1.0 / inv if inv > 0 else float("inf")
+
+
+def arl_shewhart(L: float, delta: float = 0.0, n: int = 1) -> float:
+    p = float(phi(-L + delta * math.sqrt(n)) + phi(-L - delta * math.sqrt(n)))
+    return 1.0 / p if p > 0 else float("inf")
+
+
+def calibrate(kind: str, fixed: float, target: float, lo: float = 0.5, hi: float = 6.0) -> float:
+    """给定 λ（EWMA）或 k（CUSUM），用二分法求让 ARL0 等于目标的 L 或 h。"""
+    f = (lambda v: arl_ewma(fixed, v)) if kind == "ewma" else (lambda v: arl_cusum(fixed, v))
+    if kind == "cusum":
+        hi = 30.0
+    if f(hi) < target:
+        raise StatsError("在搜索范围内达不到目标 ARL0")
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        if f(mid) < target:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < 1e-5:
+            break
+    return (lo + hi) / 2
+
+
+# ---------------------------------------------------------------- 优化器
+class _Counter:
+    """包住目标函数：数评价次数，记录到目前为止的最好值（收敛曲线）。"""
+
+    def __init__(self, f: Callable[[np.ndarray], float], budget: int, lo: np.ndarray, hi: np.ndarray,
+                 integer: np.ndarray) -> None:
+        self.f, self.budget, self.lo, self.hi, self.integer = f, budget, lo, hi, integer
+        self.n = 0
+        self.best_x: Optional[np.ndarray] = None
+        self.best_f = float("inf")
+        self.hist: List[Tuple[int, float]] = []
+        self.cache: Dict[Tuple[float, ...], float] = {}
+
+    def fix(self, x: np.ndarray) -> np.ndarray:
+        x = np.clip(np.asarray(x, float), self.lo, self.hi)
+        x[self.integer] = np.round(x[self.integer])
+        return x
+
+    @property
+    def done(self) -> bool:
+        return self.n >= self.budget
+
+    def __call__(self, x: np.ndarray) -> float:
+        x = self.fix(x)
+        key = tuple(np.round(x, 10))
+        if key in self.cache:
+            return self.cache[key]
+        if self.done:
+            return float("inf")
+        self.n += 1
+        try:
+            v = float(self.f(x))
+        except (StatsError, FloatingPointError, OverflowError, ValueError, ZeroDivisionError):
+            v = float("inf")
+        if not math.isfinite(v):
+            v = float("inf")
+        self.cache[key] = v
+        if v < self.best_f:
+            self.best_f, self.best_x = v, x.copy()
+        if math.isfinite(self.best_f):
+            self.hist.append((self.n, self.best_f))
+        return v
+
+
+def _ga(c: _Counter, rng: np.random.Generator, pop: int = 30) -> None:
+    """实数编码遗传算法：锦标赛选择、BLX-α 交叉（α=0.3）、高斯变异、保留两个精英。"""
+    d, span = c.lo.size, c.hi - c.lo
+    P = c.lo + rng.random((pop, d)) * span
+    F = np.array([c(x) for x in P])
+    gen = 0
+    while not c.done:
+        gen += 1
+        order = np.argsort(F)
+        new = [P[order[0]].copy(), P[order[1]].copy()]
+        sigma = 0.1 * span * max(0.15, 1 - gen / 60)
+        while len(new) < pop:
+            a = min(rng.integers(pop, size=3), key=lambda i: F[i])
+            b = min(rng.integers(pop, size=3), key=lambda i: F[i])
+            lo_, hi_ = np.minimum(P[a], P[b]), np.maximum(P[a], P[b])
+            ext = 0.3 * (hi_ - lo_)
+            child = lo_ - ext + rng.random(d) * (hi_ - lo_ + 2 * ext)
+            mut = rng.random(d) < 1.0 / d
+            child[mut] += rng.normal(0, sigma[mut])
+            new.append(c.fix(child))
+        P = np.array(new)
+        F = np.array([c(x) for x in P])
+
+
+def _pso(c: _Counter, rng: np.random.Generator, swarm: int = 24) -> None:
+    """全局最优粒子群（Clerc–Kennedy 收缩系数 w=0.729、c1=c2=1.494），速度限制为范围的 20%。"""
+    d, span = c.lo.size, c.hi - c.lo
+    X = c.lo + rng.random((swarm, d)) * span
+    V = (rng.random((swarm, d)) - 0.5) * span * 0.2
+    Pb = X.copy()
+    Fb = np.array([c(x) for x in X])
+    g = Pb[np.argmin(Fb)].copy()
+    vmax = 0.2 * span
+    while not c.done:
+        r1, r2 = rng.random((swarm, d)), rng.random((swarm, d))
+        V = np.clip(0.729 * V + 1.494 * r1 * (Pb - X) + 1.494 * r2 * (g - X), -vmax, vmax)
+        X = np.clip(X + V, c.lo, c.hi)
+        for i in range(swarm):
+            f = c(X[i])
+            if f < Fb[i]:
+                Fb[i], Pb[i] = f, X[i].copy()
+        g = Pb[np.argmin(Fb)].copy()
+
+
+def _sa(c: _Counter, rng: np.random.Generator) -> None:
+    """模拟退火：高斯邻域（步长随温度缩小），Metropolis 接受准则，几何降温；温度由初始若干步的差值自动定。"""
+    d, span = c.lo.size, c.hi - c.lo
+    x = c.lo + rng.random(d) * span
+    fx = c(x)
+    probe = []
+    for _ in range(min(10, max(1, c.budget // 20))):
+        y = c.fix(x + rng.normal(0, 0.1 * span))
+        fy = c(y)
+        if math.isfinite(fy) and math.isfinite(fx):
+            probe.append(abs(fy - fx))
+        if fy < fx:
+            x, fx = y, fy
+    probe = [v for v in probe if v < 1e3]               # 跨越约束边界的跳变（罚函数造成）不用来定温度
+    T0 = (float(np.median(probe)) if probe else 1.0) or 1.0
+    steps = max(1, c.budget - c.n)
+    cool = (1e-4) ** (1.0 / steps)
+    T = T0
+    while not c.done:
+        frac = T / T0
+        y = c.fix(x + rng.normal(0, span * (0.02 + 0.2 * frac)))
+        fy = c(y)
+        if fy <= fx or (math.isfinite(fy) and rng.random() < math.exp(-(fy - fx) / max(T, 1e-300))):
+            x, fx = y, fy
+        T *= cool
+        if not math.isfinite(fx):           # 从不可行点出发时，随机重启
+            x = c.lo + rng.random(d) * span
+            fx = c(x)
+
+
+def _grid(c: _Counter, rng: np.random.Generator) -> None:
+    d = c.lo.size
+    k = max(2, int(c.budget ** (1.0 / d)))
+    axes = []
+    for j in range(d):
+        if c.integer[j]:
+            vals = np.unique(np.round(np.linspace(c.lo[j], c.hi[j], k)))
+        else:
+            vals = np.linspace(c.lo[j], c.hi[j], k)
+        axes.append(vals)
+    for pt in np.array(np.meshgrid(*axes, indexing="ij")).reshape(d, -1).T:
+        if c.done:
+            break
+        c(pt)
+
+
+_RUNNERS = {"ga": _ga, "pso": _pso, "sa": _sa, "grid": _grid}
+
+
+def minimize(method: str, f: Callable[[np.ndarray], float], lo: Sequence[float], hi: Sequence[float],
+             integer: Optional[Sequence[bool]] = None, budget: int = 600, seed: int = 1) -> Dict[str, Any]:
+    if method not in _RUNNERS:
+        raise StatsError("未知的优化方法")
+    lo_, hi_ = np.asarray(lo, float), np.asarray(hi, float)
+    if lo_.shape != hi_.shape or np.any(hi_ <= lo_):
+        raise StatsError("每个参数的上限须大于下限")
+    budget = int(budget)
+    if not 20 <= budget <= MAX_EVALS:
+        raise StatsError(f"评价次数须在 20 到 {MAX_EVALS} 之间")
+    integer_ = np.asarray(integer if integer is not None else [False] * lo_.size, bool)
+    c = _Counter(f, budget, lo_, hi_, integer_)
+    rng = np.random.default_rng(int(seed))
+    t0 = time.perf_counter()
+    _RUNNERS[method](c, rng)
+    return {"method": method, "x": c.best_x, "f": c.best_f, "evals": c.n,
+            "seconds": time.perf_counter() - t0, "history": _thin(c.hist)}
+
+
+def _thin(hist: List[Tuple[int, float]], keep: int = 120) -> List[List[float]]:
+    """收敛曲线只保留“最好值变化”的点，再均匀抽到最多 keep 个。"""
+    pts, last = [], None
+    for n, v in hist:
+        if last is None or v < last:
+            pts.append([n, v])
+            last = v
+    if hist:
+        pts.append([hist[-1][0], hist[-1][1]])
+    if len(pts) > keep:
+        idx = np.unique(np.round(np.linspace(0, len(pts) - 1, keep)).astype(int))
+        pts = [pts[i] for i in idx]
+    return [[int(n), r(v)] for n, v in pts]
+
+
+# ---------------------------------------------------------------- 问题一：EWMA / CUSUM 统计设计
+def _shifts(delta: float, delta_hi: Optional[float]) -> np.ndarray:
+    if delta_hi is None or delta_hi <= delta:
+        return np.array([delta])
+    return np.linspace(delta, delta_hi, 8)
+
+
+def statistical_design(chart: str = "ewma", delta: float = 1.0, delta_hi: Optional[float] = None,
+                       arl0: float = 370.0, methods: Sequence[str] = ("ga", "pso", "sa", "grid"),
+                       budget: int = 400, seed: int = 1, bounds: Optional[Dict[str, Sequence[float]]] = None,
+                       verify: int = 0, polish: bool = True) -> Dict[str, Any]:
+    """EWMA（变量 λ、L）或 CUSUM（变量 k、h）的统计最优设计。
+    目标：ARL1(δ) 最小（给 delta_hi 时取 δ 到 delta_hi 之间 8 个偏移的平均 ARL1）；约束：ARL0 ≥ arl0（罚函数）。"""
+    if chart not in ("ewma", "cusum"):
+        raise StatsError("统计设计目前支持 EWMA 和 CUSUM")
+    delta, arl0 = float(delta), float(arl0)
+    if not 0.05 <= delta <= 5:
+        raise StatsError("偏移 δ 须在 0.05 到 5 之间")
+    if delta_hi is not None and not delta < float(delta_hi) <= 6:
+        raise StatsError("偏移范围的上端须大于 δ 且不超过 6")
+    if not 20 <= arl0 <= 20000:
+        raise StatsError("目标 ARL0 须在 20 到 20000 之间")
+    if not 20 <= int(budget) <= MAX_EVALS_STAT:
+        raise StatsError(f"统计设计的评价次数须在 20 到 {MAX_EVALS_STAT} 之间")
+    shifts = _shifts(delta, delta_hi)
+    if chart == "ewma":
+        names, default = ["λ", "L"], {"λ": (0.02, 1.0), "L": (1.5, 3.8)}
+        arl = lambda x, d: arl_ewma(x[0], x[1], d)
+    else:
+        names, default = ["k", "h"], {"k": (0.0, 2.0), "h": (0.5, 12.0)}
+        arl = lambda x, d: arl_cusum(x[0], x[1], d)
+    b = dict(default)
+    for k_, v in (bounds or {}).items():
+        if k_ in b and v is not None:
+            lo_, hi_ = float(v[0]), float(v[1])
+            if not (default[k_][0] <= lo_ < hi_ <= default[k_][1] * (1.5 if k_ == "h" else 1.0)):
+                raise StatsError(f"{k_} 的范围须在 {default[k_][0]} 到 {default[k_][1]} 之内，且下限小于上限")
+            b[k_] = (lo_, hi_)
+    lo = [b[n][0] for n in names]
+    hi = [b[n][1] for n in names]
+
+    def objective(x: np.ndarray) -> float:
+        a0 = arl(x, 0.0)
+        a1 = float(np.mean([arl(x, d) for d in shifts]))
+        if a0 < arl0:                               # 不满足 ARL0 约束：按差距加罚，保证不可行解总比可行解差
+            return 1e4 + 1e4 * (1 - a0 / arl0) + a1
+        return a1
+
+    methods = _methods(methods)
+    runs = []
+    for mth in methods:
+        res = minimize(mth, objective, lo, hi, budget=budget, seed=seed)
+        x = res["x"]
+        row = {"method": mth, "name": METHODS[mth], "evals": res["evals"], "seconds": r(res["seconds"], 3),
+               "history": res["history"], "feasible": False}
+        if x is not None:
+            a0 = arl(x, 0.0)
+            row.update({"x": {n: r(v, 5) for n, v in zip(names, x)}, "objective": r(res["f"]), "arl0": r(a0),
+                        "arl1": r(float(np.mean([arl(x, d) for d in shifts]))), "feasible": a0 >= arl0 * (1 - 1e-9)})
+            # 约束修复：第一个参数不变，把第二个参数（L 或 h）校准到 ARL0 恰好等于目标。
+            # 罚函数法很难正好停在约束边界上，修复后通常还能再降一点 ARL1；原始结果保留在 raw 里。
+            if polish:
+                try:
+                    v2 = calibrate(chart, float(x[0]), arl0)
+                    if lo[1] <= v2 <= hi[1]:
+                        px = np.array([x[0], v2])
+                        a1p = float(np.mean([arl(px, d) for d in shifts]))
+                        if not row["feasible"] or a1p < row["arl1"]:
+                            row["raw"] = {"x": row["x"], "arl0": row["arl0"], "arl1": row["arl1"], "feasible": row["feasible"]}
+                            row.update({"x": {n: r(v, 5) for n, v in zip(names, px)}, "objective": r(a1p),
+                                        "arl0": r(arl(px, 0.0)), "arl1": r(a1p), "feasible": True, "polished": True})
+                except StatsError:
+                    pass
+        runs.append(row)
+    feasible = [rw for rw in runs if rw["feasible"]]
+    best = min(feasible, key=lambda rw: rw["objective"]) if feasible else None
+
+    # 参照：按惯例取一组常用参数，校准到同一个 ARL0 再比较
+    ref_fixed = 0.2 if chart == "ewma" else 0.5
+    ref = None
+    try:
+        ref_v = calibrate(chart, ref_fixed, arl0)
+        rx = np.array([ref_fixed, ref_v])
+        ref = {"x": {names[0]: ref_fixed, names[1]: r(ref_v, 5)}, "arl0": r(arl(rx, 0.0)),
+               "arl1": r(float(np.mean([arl(rx, d) for d in shifts])))}
+    except StatsError:
+        pass
+
+    # ARL 曲线：最优设计与参照设计在 0–3σ 偏移上的 ARL
+    grid_d = [r(v, 3) for v in np.linspace(0, 3, 25)]
+    curves = []
+    if best:
+        bx = np.array([best["x"][n] for n in names])
+        curves.append({"label": {"zh": "最优设计", "en": "Optimal design"}, "arl": [r(arl(bx, d)) for d in grid_d]})
+    if ref:
+        rx = np.array([ref["x"][n] for n in names])
+        curves.append({"label": {"zh": "常用设计", "en": "Conventional design"}, "arl": [r(arl(rx, d)) for d in grid_d]})
+
+    # 目标函数地形图（两维）：网格上算 log10(ARL1)，不可行区域标为空
+    land = _landscape(arl, lo, hi, shifts, arl0)
+
+    out = {"problem": "statistical", "chart": chart, "names": names, "bounds": {n: [lo[i], hi[i]] for i, n in enumerate(names)},
+           "delta": delta, "delta_hi": float(delta_hi) if delta_hi is not None else None, "shifts": [r(v, 3) for v in shifts],
+           "arl0_target": arl0, "runs": runs, "best": best, "reference": ref,
+           "curve": {"delta": grid_d, "series": curves}, "landscape": land, "budget": int(budget), "seed": int(seed), "polish": bool(polish),
+           "method_note": {"zh": "ARL 用 Brook–Evans 马尔可夫链近似（零状态、渐近控制限）",
+                           "en": "ARL by the Brook–Evans Markov chain approximation (zero state, asymptotic limits)"}}
+    if verify and best:
+        bx = np.array([best["x"][n] for n in names])
+        out["verify"] = simulate_arl(chart, bx, [0.0, delta], reps=int(verify), seed=seed)
+    return out
+
+
+def _landscape(arl: Callable, lo: Sequence[float], hi: Sequence[float], shifts: np.ndarray, arl0: float,
+               k: int = 21) -> Dict[str, Any]:
+    xs, ys = np.linspace(lo[0], hi[0], k), np.linspace(lo[1], hi[1], k)
+    z: List[List[Optional[float]]] = []
+    feas: List[List[bool]] = []
+    d_mid = float(np.mean(shifts))
+    for yv in ys:
+        row, frow = [], []
+        for xv in xs:
+            x = np.array([xv, yv])
+            try:
+                a0 = arl(x, 0.0)
+                a1 = arl(x, d_mid)
+                row.append(r(math.log10(a1), 4) if math.isfinite(a1) and a1 > 0 else None)
+                frow.append(bool(a0 >= arl0))
+            except StatsError:
+                row.append(None)
+                frow.append(False)
+        z.append(row)
+        feas.append(frow)
+    return {"x": [r(v, 4) for v in xs], "y": [r(v, 4) for v in ys], "log10_arl1": z, "feasible": feas, "delta": r(d_mid, 3)}
+
+
+def simulate_arl(chart: str, x: Sequence[float], deltas: Sequence[float], reps: int = 2000, seed: int = 1,
+                 max_len: int = 200000) -> List[Dict[str, Any]]:
+    """用蒙特卡洛核对马尔可夫链给出的 ARL（同样的定义：零状态、渐近控制限）。"""
+    if not 100 <= reps <= 20000:
+        raise StatsError("核对用的重复次数须在 100 到 20000 之间")
+    marks = [arl_ewma(*x, d) if chart == "ewma" else arl_cusum(*x, d) for d in deltas]
+    if reps * max(marks) > 3e7:
+        raise StatsError("蒙特卡洛核对的计算量太大（重复次数 × ARL 超过 3000 万），请减少重复次数")
+    rng = np.random.default_rng(int(seed) + 7919)
+    out = []
+    for d in deltas:
+        run = np.zeros(reps, dtype=np.int64)
+        alive = np.ones(reps, bool)
+        if chart == "ewma":
+            lam, L = x
+            h = L * math.sqrt(lam / (2 - lam))
+            z = np.zeros(reps)
+        else:
+            k, h = x
+            cp = np.zeros(reps)
+            cm = np.zeros(reps)
+        t = 0
+        while alive.any() and t < max_len:
+            t += 1
+            e = rng.normal(d, 1.0, reps)
+            if chart == "ewma":
+                z = (1 - lam) * z + lam * e
+                sig = np.abs(z) > h
+            else:
+                cp = np.maximum(0, cp + e - k)
+                cm = np.maximum(0, cm - e - k)
+                sig = (cp > h) | (cm > h)
+            hit = alive & sig
+            run[hit] = t
+            alive &= ~sig
+        run[alive] = max_len
+        mean = float(run.mean())
+        se = float(run.std(ddof=1) / math.sqrt(reps))
+        out.append({"delta": d, "arl_mc": r(mean), "se": r(se), "arl_markov": r(arl_ewma(*x, d) if chart == "ewma" else arl_cusum(*x, d)),
+                    "reps": reps, "censored": int(alive.sum())})
+    return out
+
+
+# ---------------------------------------------------------------- 问题二：X̄ 图经济设计（Lorenzen–Vance）
+ECON_DEFAULT = {
+    "theta": 0.05,   # 每小时发生可查明原因的概率（指数分布的率）
+    "delta": 2.0,    # 偏移大小（σ 的倍数）
+    "E": 0.0833,     # 抽取并检测一个产品的时间（小时）
+    "T0": 0.0833,    # 查找一次误报所需时间（小时）
+    "T1": 1.0,       # 找到可查明原因所需时间（小时）
+    "T2": 1.0,       # 修复所需时间（小时）
+    "C0": 10.0,      # 受控时每小时质量损失
+    "C1": 100.0,     # 失控时每小时质量损失
+    "Y": 50.0,       # 每次误报的费用
+    "W": 25.0,       # 查找并修复一次可查明原因的费用
+    "a": 0.5,        # 每次抽样的固定费用
+    "b": 0.1,        # 每个产品的检测费用
+    "gamma1": 1,     # 查找原因期间是否继续生产（1 是 0 否）
+    "gamma2": 1,     # 修复期间是否继续生产
+}
+ECON_LABELS = {
+    "theta": ("可查明原因发生率 θ（每小时）", "Assignable-cause rate θ (per hour)"),
+    "delta": ("偏移大小 δ（σ 的倍数）", "Shift size δ (in σ)"),
+    "E": ("抽检一个产品的时间 E（小时）", "Time to sample and test one unit E (h)"),
+    "T0": ("查找一次误报的时间 T0（小时）", "Time to investigate a false alarm T0 (h)"),
+    "T1": ("找到可查明原因的时间 T1（小时）", "Time to find the assignable cause T1 (h)"),
+    "T2": ("修复时间 T2（小时）", "Time to repair T2 (h)"),
+    "C0": ("受控时每小时质量损失 C0", "Quality cost per hour in control C0"),
+    "C1": ("失控时每小时质量损失 C1", "Quality cost per hour out of control C1"),
+    "Y": ("每次误报的费用 Y", "Cost per false alarm Y"),
+    "W": ("查找并修复一次的费用 W", "Cost to locate and repair W"),
+    "a": ("每次抽样的固定费用 a", "Fixed cost per sample a"),
+    "b": ("每个产品的检测费用 b", "Cost per unit sampled b"),
+    "gamma1": ("查找原因时继续生产 γ1", "Production continues during search γ1"),
+    "gamma2": ("修复时继续生产 γ2", "Production continues during repair γ2"),
+}
+
+
+def econ_cost(n: float, h: float, L: float, p: Dict[str, float]) -> Dict[str, float]:
+    """Lorenzen–Vance 模型：返回单位时间期望费用及其组成。n 样本量、h 抽样间隔（小时）、L 控制限宽度。"""
+    th = p["theta"]
+    alpha = float(phi(-L) * 2)
+    power = float(phi(-L + p["delta"] * math.sqrt(n)) + phi(-L - p["delta"] * math.sqrt(n)))
+    arl0, arl1 = 1 / alpha, 1 / power
+    e = math.exp(-th * h)
+    s = e / (1 - e)                                           # 受控期间平均抽样次数
+    tau = (1 - (1 + th * h) * e) / (th * (1 - e))             # 原因发生时刻在两次抽样之间的平均位置
+    g1, g2 = p["gamma1"], p["gamma2"]
+    out_time = -tau + n * p["E"] + h * arl1 + g1 * p["T1"] + g2 * p["T2"]
+    ET = 1 / th + (1 - g1) * s * p["T0"] / arl0 - tau + n * p["E"] + h * arl1 + p["T1"] + p["T2"]
+    quality = p["C0"] / th + p["C1"] * out_time
+    false_alarm = s * p["Y"] / arl0
+    repair = p["W"]
+    sampling = (p["a"] + p["b"] * n) / h * (1 / th - tau + n * p["E"] + h * arl1 + g1 * p["T1"] + g2 * p["T2"])
+    EC = quality + false_alarm + repair + sampling
+    return {"cost": EC / ET, "cycle": ET, "quality": quality / ET, "false_alarm": false_alarm / ET,
+            "repair": repair / ET, "sampling": sampling / ET, "arl0": arl0, "arl1": arl1, "alpha": alpha, "power": power,
+            "false_alarms_per_cycle": s / arl0}
+
+
+def economic_design(params: Optional[Dict[str, Any]] = None, methods: Sequence[str] = ("ga", "pso", "sa", "grid"),
+                    budget: int = 600, seed: int = 1, n_max: int = 30, h_range: Sequence[float] = (0.1, 8.0),
+                    L_range: Sequence[float] = (1.5, 4.0), min_arl0: Optional[float] = None,
+                    max_arl1: Optional[float] = None) -> Dict[str, Any]:
+    p = dict(ECON_DEFAULT)
+    for k, v in (params or {}).items():
+        if k not in p or v is None or v == "":
+            continue
+        try:
+            fv = float(v)
+        except (TypeError, ValueError):
+            raise StatsError(f"参数 {k} 须为数字")
+        if not math.isfinite(fv) or fv < 0:
+            raise StatsError(f"参数 {k} 须为非负数")
+        p[k] = fv
+    if p["theta"] <= 0 or p["theta"] > 10:
+        raise StatsError("θ 须在 0 到 10 之间（每小时）")
+    if not 0.1 <= p["delta"] <= 6:
+        raise StatsError("偏移大小须在 0.1 到 6 之间")
+    p["gamma1"] = 1 if p["gamma1"] else 0
+    p["gamma2"] = 1 if p["gamma2"] else 0
+    n_max = int(n_max)
+    if not 2 <= n_max <= 100:
+        raise StatsError("样本量上限须在 2 到 100 之间")
+    h_lo, h_hi = float(h_range[0]), float(h_range[1])
+    L_lo, L_hi = float(L_range[0]), float(L_range[1])
+    if not (0.01 <= h_lo < h_hi <= 48):
+        raise StatsError("抽样间隔范围须在 0.01 到 48 小时之间")
+    if not (0.5 <= L_lo < L_hi <= 6):
+        raise StatsError("控制限宽度范围须在 0.5 到 6 之间")
+    for nm, v in (("min_arl0", min_arl0), ("max_arl1", max_arl1)):
+        if v is not None and not 1 <= float(v) <= 1e6:
+            raise StatsError("统计约束须在 1 到 1000000 之间")
+
+    def objective(x: np.ndarray) -> float:
+        c = econ_cost(x[0], x[1], x[2], p)
+        pen = 0.0
+        if min_arl0 is not None and c["arl0"] < float(min_arl0):
+            pen += 1 - c["arl0"] / float(min_arl0)
+        if max_arl1 is not None and c["arl1"] > float(max_arl1):
+            pen += c["arl1"] / float(max_arl1) - 1
+        return c["cost"] * (1 + 10 * pen) + (1e3 * pen if pen else 0.0)
+
+    lo, hi, integer = [1, h_lo, L_lo], [n_max, h_hi, L_hi], [True, False, False]
+    methods = _methods(methods)
+    runs = []
+    for mth in methods:
+        res = minimize(mth, objective, lo, hi, integer=integer, budget=budget, seed=seed)
+        x = res["x"]
+        row = {"method": mth, "name": METHODS[mth], "evals": res["evals"], "seconds": r(res["seconds"], 3),
+               "history": res["history"], "feasible": False}
+        if x is not None:
+            c = econ_cost(x[0], x[1], x[2], p)
+            ok = (min_arl0 is None or c["arl0"] >= float(min_arl0) * (1 - 1e-9)) and \
+                 (max_arl1 is None or c["arl1"] <= float(max_arl1) * (1 + 1e-9))
+            row.update({"x": {"n": int(x[0]), "h": r(x[1], 4), "L": r(x[2], 4)}, "objective": r(c["cost"]),
+                        "arl0": r(c["arl0"]), "arl1": r(c["arl1"]), "feasible": ok})
+        runs.append(row)
+    feasible = [rw for rw in runs if rw["feasible"]]
+    best = min(feasible, key=lambda rw: rw["objective"]) if feasible else None
+    detail = None
+    sens = None
+    if best:
+        bx = best["x"]
+        c = econ_cost(bx["n"], bx["h"], bx["L"], p)
+        detail = {k: r(v) for k, v in c.items()}
+        # 灵敏度：最优 n、L 固定时，费用随 h 的变化；h、L 固定时随 n 的变化
+        hs = np.linspace(h_lo, h_hi, 40)
+        ns = list(range(1, n_max + 1))
+        sens = {"h": [r(v, 4) for v in hs], "cost_h": [r(econ_cost(bx["n"], v, bx["L"], p)["cost"]) for v in hs],
+                "n": ns, "cost_n": [r(econ_cost(v, bx["h"], bx["L"], p)["cost"]) for v in ns]}
+    # 参照：常见的 n=5、h=1、L=3
+    ref = None
+    if 5 <= n_max and h_lo <= 1 <= h_hi:
+        rc = econ_cost(5, 1.0, 3.0, p)
+        ref = {"x": {"n": 5, "h": 1.0, "L": 3.0}, "cost": r(rc["cost"]), "arl0": r(rc["arl0"]), "arl1": r(rc["arl1"])}
+    return {"problem": "economic", "chart": "xbar", "names": ["n", "h", "L"], "params": p,
+            "labels": {k: {"zh": v[0], "en": v[1]} for k, v in ECON_LABELS.items()},
+            "bounds": {"n": [1, n_max], "h": [h_lo, h_hi], "L": [L_lo, L_hi]},
+            "constraints": {"min_arl0": min_arl0, "max_arl1": max_arl1}, "runs": runs, "best": best,
+            "detail": detail, "sensitivity": sens, "reference": ref, "budget": int(budget), "seed": int(seed),
+            "method_note": {"zh": "Lorenzen–Vance（1986）单位时间期望费用模型，假定过程失控后保持偏移直到修复",
+                            "en": "Lorenzen–Vance (1986) expected cost per hour; the shift persists until repair"}}
+
+
+def _methods(methods: Sequence[str]) -> List[str]:
+    if isinstance(methods, str):
+        methods = [methods]
+    ms = [m for m in methods if m in METHODS]
+    if not ms or len(ms) != len(list(methods)):
+        raise StatsError("请选择至少一种有效的优化方法（ga、pso、sa、grid）")
+    return list(dict.fromkeys(ms))

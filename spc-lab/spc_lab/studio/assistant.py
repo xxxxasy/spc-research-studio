@@ -751,7 +751,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
 EXPLAIN_KINDS = {"normality": "正态性检验", "capability": "过程能力分析", "hypothesis": "假设检验",
                  "arl_study": "蒙特卡洛 ARL 比较", "path_demo": "单条路径演示",
                  "control_chart": "质量控制图", "compare": "多图对比与故障定位",
-                 "forecast": "时间序列预测"}
+                 "forecast": "时间序列预测", "optimize": "控制图优化设计"}
 MAX_EXPLAIN_CHARS = 12000
 
 EXPLAIN_PROMPT = {
@@ -764,7 +764,9 @@ Rules: use only numbers that appear in the JSON below and never invent or estima
 
 def _strip_deep(v: Any, depth: int = 0) -> Any:
     if isinstance(v, dict):
-        return {k: _strip_deep(x, depth + 1) for k, x in v.items() if k not in ("plot", "histogram", "stat", "x", "fitted", "residuals")}
+        return {k: _strip_deep(x, depth + 1) for k, x in v.items()
+                if k not in ("plot", "histogram", "stat", "fitted", "residuals", "history", "landscape", "sensitivity")
+                and not (k == "x" and isinstance(x, list))}   # 画图用的横轴数组去掉；优化结果里 x 是设计参数（字典），保留
     if isinstance(v, list):
         if len(v) > 60:
             return f"（{len(v)} 项，已省略）"

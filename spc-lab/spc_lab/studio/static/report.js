@@ -25,7 +25,7 @@ function repCount() {
 // ---------------------------------------------------------------- 记录每个结果用的计算设置（写进报告附录，便于复现）
 const LAST_CALLS = {};
 function recordCall(url, body) {
-  if (!/^\/api\/(path|arl|stats\/|compare|diagram$)/.test(url)) return;
+  if (!/^\/api\/(path|arl|stats\/|compare|diagram$|optimize$)/.test(url)) return;
   try { LAST_CALLS[url] = { api: url, request: JSON.parse(JSON.stringify(body)), time: new Date().toISOString() }; }
   catch (e) { /* 忽略无法复制的请求 */ }
 }
@@ -38,6 +38,7 @@ const REP_TARGETS = {
   anOut: { label: "统计分析", api: Object.keys(ANALYSIS_NAMES) },
   diagOut: { label: "流程图与技术路线图", api: ["/api/diagram"] },
   fcOut: { label: "预测模型", api: ["/api/stats/forecast"] },
+  optOut: { label: "控制图优化设计", api: ["/api/optimize"] },
 };
 function lastCallFor(target) {
   return target.api.map(a => LAST_CALLS[a]).filter(Boolean).sort((a, b) => (a.time < b.time ? 1 : -1))[0] || null;

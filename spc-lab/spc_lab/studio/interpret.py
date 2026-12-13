@@ -876,3 +876,111 @@ def forecast(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("cautions", f"只有 {r.get('n')} 个数据点，参数估计不稳定，结论仅供参考",
               f"Only {r.get('n')} points, so estimates are unstable; treat conclusions as indicative")
     return b.out()
+
+
+# ---------------------------------------------------------------- 控制图优化设计
+def optimize(r: Dict[str, Any]) -> Dict[str, Any]:
+    b = _B()
+    runs = [x for x in r.get("runs") or [] if x.get("x")]
+    best = r.get("best")
+    econ = r.get("problem") == "economic"
+    unit_zh, unit_en = ("每小时期望费用", "expected cost per hour") if econ else ("ARL1", "ARL1")
+    if not best:
+        b.headline("没有找到满足约束的设计，请放宽约束或扩大参数范围",
+                   "No design met the constraints; relax them or widen the parameter ranges", "bad")
+        return b.out()
+    bx = best["x"]
+    xs = "，".join(f"{k} = {_f(v, 4)}" for k, v in bx.items())
+    xs_en = ", ".join(f"{k} = {_f(v, 4)}" for k, v in bx.items())
+    mz, me = best["name"]["zh"], best["name"]["en"]
+    b.headline(f"最优设计：{xs}，{unit_zh} = {_f(best['objective'], 4)}（{mz}找到）",
+               f"Best design: {xs_en}, {unit_en} = {_f(best['objective'], 4)} (found by {me})", "good")
+
+    vals = [x["objective"] for x in runs if x.get("feasible")]
+    if len(vals) >= 2:
+        spread = (max(vals) - min(vals)) / min(vals) * 100 if min(vals) else 0
+        b.add("findings", f"{len(vals)} 种方法都找到了可行解，最好与最差相差 {_f(spread, 2)}%",
+              f"{len(vals)} methods found feasible designs; best and worst differ by {_f(spread, 2)}%")
+        if spread < 1:
+            b.add("findings", "各方法结果几乎一致，说明这个问题的最优点比较明确，用哪种算法差别不大",
+                  "The methods agree closely, so the optimum is well defined and the choice of algorithm matters little")
+        grid = next((x for x in runs if x["method"] == "grid" and x.get("feasible")), None)
+        if grid and grid is not best and best["objective"] < grid["objective"]:
+            gain = (grid["objective"] - best["objective"]) / grid["objective"] * 100
+            b.add("findings", f"相同评价次数下，{mz}比网格搜索好 {_f(gain, 2)}%",
+                  f"With the same number of evaluations, {me} beats grid search by {_f(gain, 2)}%")
+    bad = [x for x in r.get("runs") or [] if not x.get("feasible")]
+    for x in bad:
+        b.add("cautions", f"{x['name']['zh']}在预算内没有找到满足约束的解，可增加评价次数",
+              f"{x['name']['en']} found no feasible design within the budget; try more evaluations")
+
+    ref = r.get("reference")
+    if econ:
+        d = r.get("detail") or {}
+        b.check(True, f"最优设计 ARL0 = {_f(d.get('arl0'), 1)}，ARL1 = {_f(d.get('arl1'), 2)}，每个生产周期平均误报 {_f(d.get('false_alarms_per_cycle'), 3)} 次",
+                f"Optimal design: ARL0 = {_f(d.get('arl0'), 1)}, ARL1 = {_f(d.get('arl1'), 2)}, {_f(d.get('false_alarms_per_cycle'), 3)} false alarms per cycle on average")
+        cons = r.get("constraints") or {}
+        if cons.get("min_arl0") is not None:
+            b.check(d.get("arl0", 0) >= cons["min_arl0"] * (1 - 1e-9), f"统计约束 ARL0 ≥ {_f(cons['min_arl0'])}",
+                    f"Statistical constraint ARL0 ≥ {_f(cons['min_arl0'])}")
+        if cons.get("max_arl1") is not None:
+            b.check(d.get("arl1", 1e9) <= cons["max_arl1"] * (1 + 1e-9), f"统计约束 ARL1 ≤ {_f(cons['max_arl1'])}",
+                    f"Statistical constraint ARL1 ≤ {_f(cons['max_arl1'])}")
+        parts = [("quality", "质量损失", "quality loss"), ("sampling", "抽样检测", "sampling"),
+                 ("repair", "查找修复", "search and repair"), ("false_alarm", "误报", "false alarms")]
+        tot = d.get("cost") or 0
+        if tot:
+            big = max(parts, key=lambda p_: d.get(p_[0]) or 0)
+            b.add("findings", f"费用中占比最大的是{big[1]}（{_f((d.get(big[0]) or 0) / tot * 100, 1)}%）",
+                  f"The largest cost component is {big[2]} ({_f((d.get(big[0]) or 0) / tot * 100, 1)}%)")
+        if ref and ref.get("cost"):
+            save = (ref["cost"] - best["objective"]) / ref["cost"] * 100
+            b.add("findings", f"与常用设计 n = 5、h = 1 小时、L = 3（每小时 {_f(ref['cost'], 4)}）相比，每小时费用降低 {_f(save, 2)}%",
+                  f"Compared with the common design n = 5, h = 1 h, L = 3 ({_f(ref['cost'], 4)} per hour), the hourly cost falls by {_f(save, 2)}%")
+        if (d.get("arl0") or 1e9) < 200 and not (r.get("constraints") or {}).get("min_arl0"):
+            b.add("cautions", "纯经济设计的 ARL0 偏低，误报会比较频繁；可以加 ARL0 下限做经济统计设计",
+                  "The purely economic design has a low ARL0 and will raise frequent false alarms; add an ARL0 lower bound (economic-statistical design)")
+        b.add("cautions", "费用参数对结果影响很大，请用本厂实际数据；可以改几个参数看最优设计是否稳定",
+              "Results depend heavily on the cost inputs; use your plant's figures and vary a few to check that the optimum is stable")
+    else:
+        tgt = r.get("arl0_target")
+        b.check(best.get("arl0", 0) >= tgt * (1 - 1e-9), f"ARL0 = {_f(best.get('arl0'), 1)}，满足 ≥ {_f(tgt)} 的约束",
+                f"ARL0 = {_f(best.get('arl0'), 1)}, meeting the constraint ≥ {_f(tgt)}")
+        if r.get("delta_hi"):
+            b.add("findings", f"目标是偏移 {_f(r['delta'])}σ 到 {_f(r['delta_hi'])}σ 之间 8 个点的平均 ARL1，兼顾大小偏移",
+                  f"The objective is the mean ARL1 over 8 shifts from {_f(r['delta'])}σ to {_f(r['delta_hi'])}σ, balancing small and large shifts")
+        if ref:
+            imp = (ref["arl1"] - best["arl1"]) / ref["arl1"] * 100
+            rx = "，".join(f"{k} = {_f(v, 4)}" for k, v in ref["x"].items())
+            rx_en = ", ".join(f"{k} = {_f(v, 4)}" for k, v in ref["x"].items())
+            if imp > 0:
+                b.add("findings", f"与同一 ARL0 下的常用设计（{rx}，ARL1 = {_f(ref['arl1'], 3)}）相比，ARL1 缩短 {_f(imp, 2)}%",
+                      f"Against the conventional design at the same ARL0 ({rx_en}, ARL1 = {_f(ref['arl1'], 3)}), ARL1 is {_f(imp, 2)}% shorter")
+            else:
+                b.add("findings", f"同一 ARL0 下的常用设计（{rx}，ARL1 = {_f(ref['arl1'], 3)}）在这里已经是最优或非常接近最优，优化结果与它相差 {_f(-imp, 2)}%",
+                      f"The conventional design at the same ARL0 ({rx_en}, ARL1 = {_f(ref['arl1'], 3)}) is already optimal or nearly so here; the optimized design differs by {_f(-imp, 2)}%")
+            if 0 < imp < 3:
+                b.add("findings", "改进不大：常用参数在这个偏移下已经接近最优",
+                      "The gain is small: the conventional parameters are already near optimal for this shift")
+        if r.get("chart") == "cusum" and not r.get("delta_hi"):
+            k = best["x"].get("k")
+            if k is not None:
+                b.add("findings", f"最优 k = {_f(k, 3)}，理论上针对 δ 的最优 k 约为 δ/2 = {_f(r['delta'] / 2, 3)}，可以用来核对",
+                      f"Optimal k = {_f(k, 3)}; theory puts the best k near δ/2 = {_f(r['delta'] / 2, 3)}, a useful check")
+        if any(x.get("polished") for x in runs):
+            b.add("cautions", "各方法找到的解都做了约束修复：保持第一个参数不变，把第二个参数校准到 ARL0 恰好等于目标；原始结果在表里可以看到",
+                  "Each method's design was repaired: the first parameter was kept and the second calibrated so ARL0 equals the target; raw results are in the table")
+        b.add("cautions", "ARL 用马尔可夫链近似，误差通常在 1% 以内；可勾选“蒙特卡洛核对”再确认",
+              "ARLs use a Markov chain approximation, usually within 1%; tick the Monte Carlo check to confirm")
+        for v in r.get("verify") or []:
+            if v.get("arl_mc") and v.get("arl_markov"):
+                diff = abs(v["arl_mc"] - v["arl_markov"]) / v["arl_markov"] * 100
+                ok = abs(v["arl_mc"] - v["arl_markov"]) <= 3 * (v.get("se") or 0) + 0.01 * v["arl_markov"]
+                b.check(ok, f"δ = {_f(v['delta'])} 时蒙特卡洛 ARL = {_f(v['arl_mc'], 2)}（标准误 {_f(v['se'], 2)}），马尔可夫链 {_f(v['arl_markov'], 2)}，相差 {_f(diff, 1)}%",
+                        f"At δ = {_f(v['delta'])}: Monte Carlo ARL = {_f(v['arl_mc'], 2)} (SE {_f(v['se'], 2)}), Markov chain {_f(v['arl_markov'], 2)}, {_f(diff, 1)}% apart")
+    b.add("next", "可以换几个随机种子重跑，看各算法是否稳定地找到同一个解",
+          "Rerun with a few seeds to see whether each algorithm finds the same design reliably")
+    if not econ:
+        b.add("next", "把最优参数填到“模拟与 ARL”页做完整的蒙特卡洛比较，或在“多图对比”页与其他控制图比",
+              "Enter the optimal parameters on the Simulation & ARL page for a full Monte Carlo study, or compare charts on the Multi-chart page")
+    return b.out()

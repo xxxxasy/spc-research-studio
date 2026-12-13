@@ -37,6 +37,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/stats/capability": analysis.capability,
     "/api/stats/test": analysis.hypothesis_test,
     "/api/stats/forecast": analysis.forecast,
+    "/api/optimize": analysis.optimize,
     "/api/stats/chart": analysis.control_chart,
     "/api/compare": compare.compare_api,
     "/api/diagram": diagram.diagram_api,

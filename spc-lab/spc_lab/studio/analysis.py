@@ -352,3 +352,59 @@ def forecast(req: Dict[str, Any]) -> Dict[str, Any]:
     out["input"]["dataset"] = ds.name
     out["interpretation"] = interpret.forecast(out)
     return out
+
+
+def optimize(req: Dict[str, Any]) -> Dict[str, Any]:
+    """控制图优化设计。problem = statistical（EWMA/CUSUM 统计设计）或 economic（X̄ 图经济 / 经济统计设计）。"""
+    from ..stats import optimize as opt
+    problem = req.get("problem", "statistical")
+    methods = req.get("methods") or ["ga", "pso", "sa", "grid"]
+    if not isinstance(methods, list) or not all(isinstance(m, str) for m in methods) or len(methods) > 4:
+        raise InputError("请选择优化方法")
+    seed = _num(req, "seed", 1, 0, 2 ** 31 - 1, int)
+
+    def rng2(key, a, b):
+        v = req.get(key)
+        if v in (None, ""):
+            return None
+        if not isinstance(v, list) or len(v) != 2:
+            raise InputError(f"{key} 须为 [下限, 上限]")
+        try:
+            lo, hi = float(v[0]), float(v[1])
+        except (TypeError, ValueError):
+            raise InputError(f"{key} 须为数字")
+        if not (math.isfinite(lo) and math.isfinite(hi)):
+            raise InputError(f"{key} 须为有限数")
+        return [lo, hi]
+
+    try:
+        if problem == "statistical":
+            chart = req.get("chart", "ewma")
+            budget = _num(req, "budget", 400, 20, opt.MAX_EVALS_STAT, int)
+            delta_hi = _opt_float(req, "delta_hi")
+            names = ("λ", "L") if chart == "ewma" else ("k", "h")
+            bounds = {names[0]: rng2("bounds1", 0, 0), names[1]: rng2("bounds2", 0, 0)}
+            out = opt.statistical_design(chart=chart, delta=_num(req, "delta", 1.0, 0.05, 5),
+                                         delta_hi=delta_hi, arl0=_num(req, "arl0", 370, 20, 20000),
+                                         methods=methods, budget=budget, seed=seed, bounds=bounds,
+                                         verify=_num(req, "verify", 0, 0, 20000, int),
+                                         polish=bool(req.get("polish", True)))
+        elif problem == "economic":
+            params = req.get("params") or {}
+            if not isinstance(params, dict):
+                raise InputError("费用参数格式无效")
+            hr = rng2("h_range", 0, 0) or [0.1, 8.0]
+            lr = rng2("L_range", 0, 0) or [1.5, 4.0]
+            out = opt.economic_design(params=params, methods=methods,
+                                      budget=_num(req, "budget", 600, 20, opt.MAX_EVALS, int), seed=seed,
+                                      n_max=_num(req, "n_max", 30, 2, 100, int), h_range=hr, L_range=lr,
+                                      min_arl0=_opt_float(req, "min_arl0"), max_arl1=_opt_float(req, "max_arl1"))
+        else:
+            raise InputError("未知的优化问题")
+    except stats.StatsError as e:
+        raise InputError(str(e))
+    out["input"] = {k: req.get(k) for k in ("problem", "chart", "delta", "delta_hi", "arl0", "methods", "budget", "seed",
+                                            "params", "n_max", "h_range", "L_range", "min_arl0", "max_arl1",
+                                            "bounds1", "bounds2", "verify") if req.get(k) not in (None, "")}
+    out["interpretation"] = interpret.optimize(out)
+    return out
