@@ -28,8 +28,8 @@ const METHOD_CATS = [
     { t: "一键流程", d: "正态性 → 控制图 → 过程能力等几步一次跑完；也能把做过的分析存成流程，换数据重放。", go: "flow", tag: "智能解读" },
     { t: "一键报告与项目复现", d: "收集结果，自动写方法、结果、讨论草稿（可让 AI 润色），一键导出 Word / PDF；图片可导出 300 dpi 以上 PNG、SVG、PDF；保存数据、参数和随机种子。", go: "report" },
     { t: "流程图与技术路线图", d: "用文字写节点和箭头，自动排版；技术路线图、监控流程、工程背景示意图模板。", go: "diagram" } ] },
-  { title: "科研工作台", cards: [
-    { t: "SPC 研习台", d: "原来的科研工作台：研究计划、文献、实验记录。", action: "workbench" } ] },
+  { title: "研究记录", cards: [
+    { t: "研究笔记本", d: "研究方案模板与规格冻结、文献卡片（Zotero 导入）、论文笔记、实验记录、待办与进度。", go: "notebook" } ] },
 ];
 
 function renderHome() {
@@ -51,22 +51,11 @@ function renderHome() {
 }
 
 function openMethod(c) {
-  if (c.action === "workbench") return openWorkbench();
   if (c.ccChart && $("ccChart")) { $("ccChart").value = c.ccChart; $("ccChart").dispatchEvent(new Event("change")); }
   goPage(c.go);
   if (c.kind && $("anKind")) { $("anKind").value = c.kind; $("anKind").dispatchEvent(new Event("change")); }
   if (c.focus && $(c.focus)) setTimeout(() => $(c.focus).scrollIntoView({ behavior: "smooth", block: "center" }), 50);
 }
-
-async function openWorkbench() {
-  const msg = $("wbMsg"); msg.textContent = "正在打开科研工作台……";
-  try {
-    const r = await post("/api/workbench/open", {});
-    msg.textContent = "";
-    window.open(r.url, "_blank", "noopener");
-  } catch (e) { msg.textContent = e.message; }
-}
-$("openWorkbench").onclick = openWorkbench;
 
 onDatasets(list => { const s = $("statDs"); if (s) s.textContent = list.length; });
 fetch("/api/methods").then(r => r.json()).then(j => { $("statCharts").textContent = j.methods.length; renderHome(); }).catch(() => {});

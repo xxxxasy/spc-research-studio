@@ -3,7 +3,7 @@
     python -m spc_lab.studio            # 启动并自动打开浏览器
     python -m spc_lab.studio --port 0   # 随机端口
 
-只监听本机 127.0.0.1；拒绝其他主机名（防 DNS 重绑定）和跨站来源的请求；请求体上限 64 KB（报告和项目文件除外）。
+只监听本机 127.0.0.1；拒绝其他主机名（防 DNS 重绑定）和跨站来源的请求；请求体上限 64 KB（报告、项目文件和研究笔记本的大请求除外）。
 """
 from __future__ import annotations
 
@@ -17,14 +17,14 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import analysis, api, assistant, causal_api, compare, diagram, draft, importer, report, samples, sweep, workbench
+from . import analysis, api, assistant, causal_api, compare, diagram, draft, importer, notebook, report, samples, sweep
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
 # 带图片的报告和项目文件可以更大（仍只在本机传输）
 BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
             "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
-            "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024}
+            "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY}
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
     "/api/arl": api.arl_study,
@@ -59,9 +59,9 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/data/samples": samples.samples_api,
     "/api/data/catalog": samples.catalog_api,
     "/api/data/load_public": samples.load_public_api,
-    "/api/workbench/open": workbench.open_workbench,
     "/api/sweep": sweep.sweep_api,
     **causal_api.ROUTES,
+    **notebook.ROUTES,
 }
 GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/presets": api.presets,
@@ -214,5 +214,4 @@ def serve(port: int = 8765, open_browser: bool = True) -> None:
     except KeyboardInterrupt:
         pass
     finally:
-        workbench.stop_workbench()
         httpd.server_close()

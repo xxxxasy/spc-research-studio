@@ -147,13 +147,13 @@ def _warnings(cfg: Dict[str, Any], results: List[Dict[str, Any]]) -> List[str]:
     return w
 
 
-def to_workbench_import(result: Dict[str, Any], plan_id: str, plan_version: int,
-                        code_version: Optional[str] = None) -> Dict[str, Any]:
-    """生成工作台『导入逐次运行证据』所需的 spc-runs/1 文件。"""
+def to_runs_import(result: Dict[str, Any], plan_id: str, plan_version: int,
+                   code_version: Optional[str] = None) -> Dict[str, Any]:
+    """生成 spc-runs/1 逐次运行记录文件，可在控制台“研究笔记本 → 研究方案 → 导入逐次运行记录”里审计。"""
     if "runs" not in result:
         raise ValueError("结果中没有逐次记录，请以 export_runs=True 运行")
     if len(result["runs"]) > 50000:
-        raise ValueError("工作台单次最多导入 50000 条记录，请减少重复次数或拆分场景")
+        raise ValueError("研究笔记本单次最多导入 50000 条记录，请减少重复次数或拆分场景")
     env = result["environment"]
     return {
         "schema": "spc-runs/1", "planId": plan_id, "planVersion": plan_version,
@@ -161,3 +161,7 @@ def to_workbench_import(result: Dict[str, Any], plan_id: str, plan_version: int,
         "environment": f"Python {env['python']}, numpy {env['numpy']}, {env['platform']}",
         "runs": result["runs"],
     }
+
+
+# 旧名（原工作台时期的叫法），保留以免外部脚本失效
+to_workbench_import = to_runs_import

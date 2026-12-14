@@ -213,3 +213,36 @@ details.help code { background: #f1f4f2; padding: 0 3px; border-radius: 3px; }
 .helpfaq dt { font-weight:600; margin-top:10px; }
 .helpfaq dd { margin:2px 0 0 0; color:var(--muted, #555); }
 .crumb a { color:inherit; text-decoration:none; } .crumb a:hover, .brand:hover b { color:var(--green); }
+
+/* ---------------------------------------------------------------- 研究笔记本 */
+.nbproject { background:linear-gradient(120deg, #f2f7f3 0%, #ffffff 60%); }
+.nbhead { display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+.nbname { flex:1; min-width:220px; font-size:19px; font-weight:700; color:var(--dark); border-color:transparent; background:transparent; }
+.nbname:hover { border-color:var(--line); }
+.nbstats { display:flex; gap:8px; flex-wrap:wrap; }
+.nbstat { display:flex; flex-direction:column; align-items:center; min-width:76px; padding:6px 10px; }
+.nbstat b { font-size:19px; color:var(--dark); line-height:1.2; } .nbstat span { font-size:12px; color:var(--muted); }
+.nbstages { display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:14px; margin-top:12px; }
+@media (max-width:900px) { .nbstages { grid-template-columns:repeat(2, minmax(0,1fr)); } }
+.nbstage .small { display:flex; justify-content:space-between; }
+.nbbar { height:7px; border-radius:4px; background:#edf2ee; overflow:hidden; margin:3px 0 2px; }
+.nbbar i { display:block; height:100%; border-radius:4px; }
+.nbstage input[type=range] { padding:0; border:none; height:16px; accent-color:var(--green); }
+.nbtabs { display:flex; gap:6px; flex-wrap:wrap; margin:0 0 14px; }
+.nbtabs button { display:flex; align-items:center; gap:6px; border-radius:20px; padding:6px 14px; }
+.nbtabs button.on { background:var(--green); border-color:var(--green); color:#fff; }
+.nbtabs button.on .ico { color:#fff; } .nbtabs .ico { color:var(--green); }
+.nbtabs button.on .tag { background:rgba(255,255,255,.25); color:#fff; }
+.nblist { display:flex; flex-direction:column; gap:6px; margin-top:8px; max-height:68vh; overflow-y:auto; }
+.nbitem { text-align:left; display:flex; flex-direction:column; gap:2px; border-left:3px solid var(--line); }
+.nbitem b { color:var(--dark); font-weight:600; } .nbitem .tag { align-self:flex-start; }
+.nbitem.on { border-color:var(--green); border-left-color:var(--green); background:var(--mint2); color:inherit; }
+.nbgrid { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:0 12px; }
+.nbissues { margin:4px 0 8px; padding-left:20px; color:#8a5a1f; font-size:13px; }
+.nbpre { white-space:pre-wrap; margin:2px 0 8px; font-size:13px; }
+.nbstagehead { margin:14px 0 4px; color:#5d6b62; font-size:13px; }
+.nbtask { display:flex; align-items:center; gap:8px; padding:6px 4px; border-bottom:1px solid var(--line); }
+.nbtask input { width:auto; } .nbtask .nbtasktext { flex:1; } .nbtask.done .nbtasktext { color:var(--muted); text-decoration:line-through; }
+.nbrule ul { margin:4px 0 6px; padding-left:18px; font-size:13px; color:var(--ink); }
+.nbrule li { margin:3px 0; } .nbrule .btn-small { align-self:flex-start; }
+.nbzot { margin-top:10px; padding:4px 10px 8px; border:1px dashed var(--line); border-radius:8px; background:#fafcfb; }

@@ -27,13 +27,12 @@
     <button data-tab="diagram"><span class="ico">◇</span>绘图</button>
     <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
     <button data-tab="report"><span class="ico">▤</span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
+    <button data-tab="notebook"><span class="ico">✎</span>研究笔记本</button>
   </nav>
   <div class="navlabel">更多</div>
   <nav class="nav">
     <button data-tab="help"><span class="ico">?</span>教程</button>
-    <button id="openWorkbench" title="打开原来的“SPC 研习台”科研工作台（研究计划、文献、实验记录等）"><span class="ico">⚗</span>科研工作台</button>
   </nav>
-  <div id="wbMsg" class="small" style="padding:4px 10px"></div>
   <div class="sidefoot">只在你自己的电脑上运行，数据不会上传。</div>
 </aside>
 <div class="shell">
@@ -715,6 +714,11 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-notebook">
+<div class="pagehead"><h1>研究笔记本</h1><p>研究方案、文献卡片、论文笔记、实验记录和待办放在一处；方案按 SPC 研究规范生成模板、逐项核对后冻结；文献可从 Zotero 导入，笔记可写进 Obsidian。全部保存在这台电脑上。</p></div>
+<div id="notebookBox"><p class="small">正在打开研究笔记本……</p></div>
+</section>
+
 <section class="tab hidden" id="tab-help">
   <div class="card">
     <h2>教程</h2>
@@ -824,13 +828,14 @@
 <script src="/static/msa.js"></script>
 <script src="/static/alarm.js"></script>
 <script src="/static/report.js"></script>
+<script src="/static/notebook.js"></script>
 <script src="/static/flow.js"></script>
 <script src="/static/help.js"></script>
 <script src="/static/aidock.js"></script>
 <script src="/static/home.js"></script>
 <script>
 // 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
-for (const name of ["dockInit", "flowInit", "helpInit", "initTabs", "causalInit"]) {
+for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit"]) {
   try { if (typeof window[name] === "function") window[name](); else console.warn("缺少模块：" + name + "（请关掉旧窗口重新启动控制台）"); }
   catch (e) { console.error(name, e); }
 }

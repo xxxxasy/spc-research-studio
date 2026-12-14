@@ -20,6 +20,7 @@ const DOCK_PAGES = {
   diagram: { apis: ["/api/diagram"], chips: ["我的技术路线图还应该包括哪些步骤？"] },
   flow: { apis: [], chips: ["这个流程的各步结论合在一起说明了什么？"] },
   report: { apis: [], chips: ["报告里各项结论有没有互相矛盾的地方？", "摘要应该怎么写？"], generic: false },
+  notebook: { apis: [], chips: ["一个规范的 SPC 模拟研究方案应包括哪些部分？", "冻结研究规格前最容易漏掉什么？"], generic: false },
 };
 let DOCK_PAGE = "home", DOCK_BUSY = false;
 

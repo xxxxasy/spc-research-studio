@@ -1,4 +1,4 @@
-"""运行长度汇总。口径与工作台 Protocol.auditRuns 一致：保留删失、报告受限均值与受限 CED。"""
+"""运行长度汇总。口径与研究笔记本的逐次记录审计（studio/notebook.py 的 audit_runs）一致：保留删失、报告受限均值与受限 CED。"""
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -68,7 +68,7 @@ def summarize(r: RunLengths) -> Dict[str, Any]:
 
 def to_spc_runs_rows(r: RunLengths, method: str, scenario: str, state: str,
                      phase1_id: Optional[str] = None):
-    """转为工作台 spc-runs/1 的逐次记录行。"""
+    """转为 spc-runs/1 的逐次记录行（研究笔记本可导入审计）。"""
     if state not in ("IC", "OC"):
         raise ValueError("state 须为 IC 或 OC")
     if state == "OC" and r.tau is None:

@@ -23,25 +23,3 @@ jobs:
       - name: 数据集目录检查（只用标准库）
         working-directory: .
         run: python -m unittest discover -s datasets -p 'test_*.py' -v
-
-  workbench:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: workbench
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - name: 构建
-        run: |
-          node build.mjs
-          node offline-build.mjs
-      - name: JS 测试
-        run: node --test tests/*.test.mjs
-      - name: 同步助手测试
-        run: python -m unittest discover -s tests -p 'test_*.py' -v
