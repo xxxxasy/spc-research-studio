@@ -17,14 +17,16 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import analysis, api, assistant, causal_api, compare, diagram, draft, importer, notebook, report, samples, sweep
+from . import (analysis, api, assistant, causal_api, compare, diagram, draft, importer, library, notebook, report, samples,
+               sweep)
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
 # 带图片的报告和项目文件可以更大（仍只在本机传输）
 BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
             "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
-            "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY}
+            "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY,
+            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024}
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
     "/api/arl": api.arl_study,
@@ -62,6 +64,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/sweep": sweep.sweep_api,
     **causal_api.ROUTES,
     **notebook.ROUTES,
+    **library.ROUTES,
 }
 GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/presets": api.presets,

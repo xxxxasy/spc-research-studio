@@ -505,6 +505,10 @@ def project_import(req: Dict[str, Any]) -> Dict[str, Any]:
                 else:
                     cols[str(c.get("name"))] = ["" if v is None else str(v) for v in vals]
             meta = d.get("meta") if isinstance(d.get("meta"), dict) else {}
+            if meta.get("library_id"):    # 只在本机数据集库里确有这份、且还没放回时才保留“已保存”的关联
+                from . import library
+                if not library.linkable(meta["library_id"]):
+                    meta = {k: v for k, v in meta.items() if k != "library_id"}
             source = d.get("source") if d.get("source") in ("simulated", "imported") else "imported"
             ds = STORE.add(str(d.get("name") or "项目数据"), cols, source, dict(meta, from_project=True))
             mapping[str(d.get("id"))] = ds.id

@@ -9,56 +9,114 @@
 <body>
 <aside class="sidebar">
   <div class="brand" id="brandHome" role="button" tabindex="0" title="回到首页"><div class="brandmark">SPC</div><div><b>SPC 科研控制台</b><small>开源质量统计与科研</small></div></div>
-  <div class="navlabel">工作区</div>
   <nav class="nav" id="mainNav">
-    <button data-tab="home"><span class="ico">⌂</span>首页</button>
-    <button data-tab="sim"><span class="ico">∿</span>模拟与 ARL</button>
-    <button data-tab="sweep"><span class="ico">≋</span>ARL 校准与扫描</button>
-    <button data-tab="causal"><span class="ico">⇢</span>因果数据集</button>
-    <button data-tab="data"><span class="ico">▦</span>数据</button>
-    <button data-tab="cc"><span class="ico">⫶</span>控制图</button>
-    <button data-tab="analysis"><span class="ico">∑</span>分析</button>
-    <button data-tab="cmp"><span class="ico">⇆</span>多图对比</button>
-    <button data-tab="forecast"><span class="ico">↗</span>预测</button>
-    <button data-tab="opt"><span class="ico">⚙</span>优化设计</button>
-    <button data-tab="msa"><span class="ico">▦</span>多元与测量</button>
-    <button data-tab="alarm"><span class="ico">⚠</span>可解释报警</button>
-    <button data-tab="flow"><span class="ico">▶</span>一键流程</button>
-    <button data-tab="diagram"><span class="ico">◇</span>绘图</button>
-    <button data-tab="ai"><span class="ico">✦</span>AI 助手</button>
-    <button data-tab="report"><span class="ico">▤</span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
-    <button data-tab="notebook"><span class="ico">✎</span>研究笔记本</button>
-  </nav>
-  <div class="navlabel">更多</div>
-  <nav class="nav">
-    <button data-tab="help"><span class="ico">?</span>教程</button>
+    <button data-tab="home"><span class="ico" data-icon="home"></span>首页</button>
+    <div class="navmod mod-data" data-mod="data">
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">1</span>数据<span class="caret" data-icon="chevron"></span></button>
+      <div class="modbody">
+        <button data-tab="data"><span class="ico" data-icon="table"></span>数据</button>
+        <button data-tab="causal"><span class="ico" data-icon="causal"></span>因果数据集</button>
+      </div>
+    </div>
+    <div class="navmod mod-method" data-mod="method">
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">2</span>方法论<span class="caret" data-icon="chevron"></span></button>
+      <div class="modbody">
+        <button data-tab="method"><span class="ico" data-icon="sigma"></span>定义新统计量<span class="navsoon">即将</span></button>
+        <button data-tab="cc"><span class="ico" data-icon="chart"></span>质量控制图</button>
+        <button data-tab="opt"><span class="ico" data-icon="target"></span>优化设计</button>
+      </div>
+    </div>
+    <div class="navmod mod-sim" data-mod="sim">
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">3</span>数值模拟<span class="caret" data-icon="chevron"></span></button>
+      <div class="modbody">
+        <button data-tab="sim"><span class="ico" data-icon="wave"></span>模拟与 ARL</button>
+        <button data-tab="sweep"><span class="ico" data-icon="curve"></span>ARL 校准与扫描</button>
+        <button data-tab="cmp"><span class="ico" data-icon="compare"></span>多图对比</button>
+      </div>
+    </div>
+    <div class="navmod mod-empirical" data-mod="empirical">
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">4</span>实证分析<span class="caret" data-icon="chevron"></span></button>
+      <div class="modbody">
+        <button data-tab="analysis"><span class="ico" data-icon="bars"></span>分析</button>
+        <button data-tab="msa"><span class="ico" data-icon="layers"></span>多元与测量</button>
+        <button data-tab="alarm"><span class="ico" data-icon="bell"></span>可解释报警</button>
+        <button data-tab="forecast"><span class="ico" data-icon="trend"></span>预测</button>
+      </div>
+    </div>
+    <div class="navmod mod-export" data-mod="export">
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">5</span>论文导出<span class="caret" data-icon="chevron"></span></button>
+      <div class="modbody">
+        <button data-tab="report"><span class="ico" data-icon="file"></span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
+        <button data-tab="diagram"><span class="ico" data-icon="diagram"></span>绘图</button>
+      </div>
+    </div>
+    <div class="navmod mod-tools" data-mod="tools">
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum" data-icon="tools"></span>工具箱<span class="caret" data-icon="chevron"></span></button>
+      <div class="modbody">
+        <button data-tab="flow"><span class="ico" data-icon="play"></span>一键流程</button>
+        <button data-tab="ai"><span class="ico" data-icon="sparkle"></span>AI 助手</button>
+        <button data-tab="notebook"><span class="ico" data-icon="notebook"></span>研究笔记本</button>
+        <button data-tab="help"><span class="ico" data-icon="help"></span>教程</button>
+      </div>
+    </div>
   </nav>
   <div class="sidefoot">只在你自己的电脑上运行，数据不会上传。</div>
 </aside>
 <div class="shell">
 <header class="topbar">
   <div class="crumb"><a id="crumbHome" href="#home">SPC 科研控制台</a><span>/</span><b id="crumb">首页</b></div>
-  <div class="topactions"><button id="langBtn" class="btn-small" title="切换界面语言">English</button></div>
+  <div class="topactions"><button id="langBtn" class="btn-small" title="切换界面语言">English</button><button id="nextBtn" class="btn-small nextbtn" type="button" title="显示或隐藏右侧的“推荐下一步”" aria-controls="nextPanel"><span class="ico" data-icon="compass"></span>推荐下一步</button></div>
 </header>
 <main class="content">
 
 <section class="tab" id="tab-home">
-  <div class="welcome">
-    <h2>欢迎使用 SPC 科研控制台</h2>
-    <p>从左边选一个功能，或在下面按类别挑方法：选数据、设参数、一键出结果，每个结果下面都有“智能解读”。已经放好了几份示例数据，可以直接试。</p>
-    <div class="actions">
-      <button class="primary" data-goto="sim">开始模拟</button>
-      <button data-goto="data">导入数据</button>
-      <button data-goto="analysis">做统计分析</button>
+  <div class="hero">
+    <div class="herotext">
+      <h2>SPC 科研控制台</h2>
+      <p>从数据、方法论、数值模拟、实证分析到论文导出，按研究的顺序把统计过程控制的研究做完。每个结果下面都有“智能解读”，全部在你自己的电脑上运行。</p>
+    </div>
+    <div class="herostats">
+      <div class="herostat"><b id="statDs">—</b><span>当前数据集</span></div>
+      <div class="herostat"><b id="statCharts">—</b><span>控制图方法</span></div>
     </div>
   </div>
-  <div class="stats">
-    <div class="stat"><b id="statDs">—</b><span>当前数据集</span></div>
-    <div class="stat"><b id="statCharts">—</b><span>控制图方法</span></div>
-    <div class="stat"><b>12</b><span>假设检验</span></div>
-    <div class="stat"><b>5</b><span>带智能解读的分析</span></div>
+  <h3 class="homeh"><span class="ico" data-icon="flag"></span>从这里开始</h3>
+  <div class="quickstarts" id="homeQuick"></div>
+  <h3 class="homeh"><span class="ico" data-icon="route"></span>五个研究模块</h3>
+  <div class="modcards" id="homeModules"></div>
+  <div class="homerow">
+    <div class="homecol">
+      <h3 class="homeh"><span class="ico" data-icon="clock"></span>最近</h3>
+      <div id="homeRecent" class="recentlist"></div>
+    </div>
+    <div class="homecol">
+      <h3 class="homeh"><span class="ico" data-icon="tools"></span>工具箱</h3>
+      <div id="homeTools" class="toolrow"></div>
+    </div>
   </div>
-  <div id="methodCats"></div>
+  <details class="allmethods">
+    <summary>全部功能（按类别）</summary>
+    <div id="methodCats"></div>
+  </details>
+</section>
+
+<section class="tab hidden" id="tab-method">
+<div class="pagehead"><h1>方法论（定义新统计量）</h1><p>在这里定义你自己的监控统计量，定义好之后直接接入 ARL₀ 校准、偏移扫描和多图对比。</p></div>
+<div class="panel soonpanel">
+  <span class="tag purple">即将推出</span>
+  <h2>即将推出：公式 / 代码 / AI 对话三种方式定义统计量</h2>
+  <div class="soongrid">
+    <div class="sooncard"><span class="ico" data-icon="sigma"></span><b>写公式</b><span>用数学式写出统计量和控制限，例如 EWMA 的递推式。</span></div>
+    <div class="sooncard"><span class="ico" data-icon="code"></span><b>写代码</b><span>用 Python 写一个函数，输入观测序列，输出统计量序列。</span></div>
+    <div class="sooncard"><span class="ico" data-icon="sparkle"></span><b>和 AI 对话</b><span>用中文描述想法，由 AI 整理成公式和代码，你确认后再用。</span></div>
+  </div>
+  <p class="small">现在可以先做好基准：把现有控制图校准到同一 ARL₀ 并做偏移扫描，新统计量上线后直接放在一起比较。</p>
+  <div class="actions">
+    <button class="primary" data-goto="sweep">ARL₀ 校准与偏移扫描</button>
+    <button data-goto="cc">质量控制图</button>
+    <button data-goto="notebook">在研究笔记本里写方案</button>
+  </div>
+</div>
 </section>
 
 <section class="tab hidden" id="tab-sim">
@@ -157,9 +215,10 @@
 <div class="pagehead"><h1>数据</h1><p>导入 CSV / Excel，或生成模拟数据；所有分析页都从这里取数据。</p></div>
   <div class="panel">
     <h2>数据集</h2>
-    <p class="small">数据集只保存在控制台运行期间的内存里，关掉控制台就清空；需要保留的数据请点“导出 CSV”。</p>
+    <p class="small">这里的数据集在控制台运行期间可用；想下次打开还在，点“保存到我的数据集”。</p>
     <div id="dsList" class="scroll"></div>
   </div>
+  <div class="panel"><div id="libraryBox"></div></div>
   <div class="panel">
     <h2>公开数据集目录</h2>
     <p class="small">这些是仓库整理的公开 SPC 数据。“本机已有”的点“载入”即可在各页使用；其余需要先在终端运行下载命令（下载时会显示许可，遵守许可是使用者的责任）。</p>
@@ -811,6 +870,12 @@
 
 </main>
 </div>
+<aside class="nextpanel hidden" id="nextPanel" aria-label="推荐下一步">
+  <div class="nexthead"><span class="ico" data-icon="compass"></span><b>推荐下一步</b><button id="nextClose" class="btn-small nextclose" type="button" title="收起"><span class="ico" data-icon="close"></span></button></div>
+  <div class="small" id="nextCtx"></div>
+  <div id="nextList" class="nextlist"></div>
+  <p class="small nextfoot">按当前页面给出的固定建议，点一下就跳过去。</p>
+</aside>
 
 <script src="/static/i18n.js"></script>
 <script src="/static/common.js"></script>
@@ -832,6 +897,8 @@
 <script src="/static/flow.js"></script>
 <script src="/static/help.js"></script>
 <script src="/static/aidock.js"></script>
+<script src="/static/library.js"></script>
+<script src="/static/exportall.js"></script>
 <script src="/static/home.js"></script>
 <script>
 // 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆

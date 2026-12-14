@@ -3,6 +3,12 @@
 // 中英文各写一份，整块不交给 i18n 的对照表翻译（容器带 data-noi18n）。
 const TUTORIALS = {
   zh: [
+    { id: "layout", title: "界面怎么用", time: "2 分钟", page: "home", steps: [
+      "左侧导航按研究顺序分成五个模块：1 数据、2 方法论、3 数值模拟、4 实证分析、5 论文导出，最下面是“工具箱”（一键流程、AI 助手、研究笔记本、教程）。点模块标题可以折叠或展开，当前页所在的模块会高亮。",
+      "首页的“从这里开始”有三个最常用的起点：一键 ARL 对比、载入示例数据、设计因果数据集。下面五张彩色卡片对应五个模块，卡片上的按钮直接打开对应页面。",
+      "右边一栏是“推荐下一步”：按你当前所在的页面给出 2–4 条建议和理由，点一下就跳过去。不需要时点右上角的“推荐下一步”按钮收起，下次打开会记住；屏幕较窄时它浮在内容上面，点 × 关闭。",
+      "首页的“最近”记着你最近打开过的页面（只存在这台电脑的浏览器里），方便接着上次的工作。",
+      "点左上角的标题随时回到首页；点右上角的 English 切换成英文界面。" ] },
     { id: "start", title: "五分钟上手：画第一张控制图", time: "5 分钟", page: "cc", steps: [
       "点左侧“质量控制图”。数据集默认是示例“轴径，25 组 × 5 件”，控制图默认是 Xbar-R。",
       "直接点“画控制图”。上面是均值图，下面是极差图，超限或违反判异规则的点会标红。",
@@ -53,6 +59,12 @@ const TUTORIALS = {
       "不想用 AI 也没关系：每个结果下面的智能解读是按规则生成的，不联网。" ] },
   ],
   en: [
+    { id: "layout", title: "Finding your way around", time: "2 min", page: "home", steps: [
+      "The left navigation follows the order of a study in five modules: 1 Data, 2 Methodology, 3 Simulation, 4 Empirical analysis, 5 Paper export, with the Toolbox (one-click flows, AI assistant, research notebook, tutorials) at the bottom. Click a module heading to fold or unfold it; the module of the current page is highlighted.",
+      "On the home page, Start here offers the three most common starting points: one-click ARL comparison, loading the sample data, and designing a causal dataset. The five coloured cards below are the five modules, and their buttons open the matching pages.",
+      "The column on the right is Next steps: two to four suggestions with reasons for the page you are on; click one to go there. Hide it with the Next steps button at the top right and the choice is remembered; on narrow screens it floats over the page and closes with ×.",
+      "Recent on the home page lists the pages you opened lately (stored only in this computer's browser), so you can pick up where you left off.",
+      "Click the title at the top left to return home at any time, and 中文 at the top right to switch the interface back to Chinese." ] },
     { id: "start", title: "Five-minute start: your first control chart", time: "5 min", page: "cc", steps: [
       "Click Control charts on the left. The dataset defaults to the sample “Shaft diameter, 25 subgroups × 5” and the chart to Xbar-R.",
       "Click Draw chart. The top panel is the mean chart and the bottom the range chart; points beyond the limits or breaking a run rule are red.",
@@ -110,14 +122,14 @@ const HELP_FAQ = {
     ["macOS 提示“无法验证开发者”？", "在访达里右键该 .command 文件 → 打开，只需要第一次这样做。"],
     ["数据会上传吗？", "不会。控制台只在本机运行；只有你自己在“AI 助手”里填了密钥并提问时，问题和结果摘要才会发给你选的 AI 服务。"],
     ["关掉后结果还在吗？", "数据和结果在内存里，关掉就没了。用“报告与项目”页的“保存项目”存成文件，下次“打开项目”恢复。"],
-    ["怎么切换英文界面？", "点左下角 English。数据、列名和 AI 对话不会被翻译。"],
+    ["怎么切换英文界面？", "点右上角 English。数据、列名和 AI 对话不会被翻译。"],
   ],
   en: [
     ["The browser did not open after launching?", "Open http://127.0.0.1:8765 yourself. If the port is in use, close the earlier console window first."],
     ["macOS says the developer cannot be verified?", "In Finder, right-click the .command file and choose Open; this is needed only once."],
     ["Is my data uploaded?", "No. The console runs only on your computer; only when you set an API key and ask the AI assistant are your question and result summaries sent to the AI service you chose."],
     ["Are results kept after closing?", "Data and results live in memory. Use Save project on the Report & project page and Open project next time."],
-    ["How do I switch to Chinese?", "Click 中文 at the bottom left. Data, column names and AI conversations are not translated."],
+    ["How do I switch to Chinese?", "Click 中文 at the top right. Data, column names and AI conversations are not translated."],
   ],
 };
 
@@ -159,7 +171,8 @@ function helpRender() {
   box.appendChild(faq);
 }
 
-const PAGE_TITLES_EN = { home: "Home", sim: "Simulation & ARL", data: "Data", cc: "Control charts", analysis: "Statistical analysis",
+const PAGE_TITLES_EN = { home: "Home", sim: "Simulation & ARL", sweep: "ARL₀ calibration & shift sweep", causal: "Causal datasets",
+  method: "Methodology (define a new statistic)", data: "Data", cc: "Control charts", analysis: "Statistical analysis",
   cmp: "Multi-chart comparison & fault localization", ai: "AI assistant", report: "Report & project", diagram: "Diagrams", forecast: "Forecasting models",
   opt: "Optimal control chart design", msa: "Multivariate & measurement systems", alarm: "Explainable alarms", flow: "One-click flows", help: "Tutorials", notebook: "Research notebook" };
 

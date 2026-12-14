@@ -373,6 +373,8 @@ def data_simulate(req: Dict[str, Any]) -> Dict[str, Any]:
     name = str(req.get("name") or f"模拟：{process.label()}，{fault.label()}")
     meta = {"process": process.label(), "fault": fault.label(), "seed": seed, "length": length,
             "tau": fault.tau if fault.type != "none" else None, "mean": shift, "sd": scale}
+    # 保存完整请求参数，存入“我的数据集”后可以原样重新生成
+    meta["request"] = {k: req[k] for k in ("process", "fault", "length", "seed", "mean", "sd") if k in req}
     try:
         ds = STORE.add(name, cols, "simulated", meta)
     except DataError as e:

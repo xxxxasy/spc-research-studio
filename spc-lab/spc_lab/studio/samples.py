@@ -143,7 +143,13 @@ def _shift_path() -> None:
 
 def load_samples() -> List[str]:
     """放入示例数据，返回已放入的数据集名称。已有同名数据集时不重复放。
-    列表按“最新在前”显示，所以最常用的轴径数据最后放，打开页面时默认选中它。"""
+    列表按“最新在前”显示，所以最常用的轴径数据最后放，打开页面时默认选中它。
+    控制台启动后第一次调用时，先把“我的数据集”库里保存过的数据集放回来（每个进程只做一次）。"""
+    try:
+        from . import library
+        library.autoload_once()
+    except Exception:   # 数据集库出错不影响示例数据和控制台启动
+        pass
     have = {d["name"] for d in STORE.list()}
     added: List[str] = []
     for rel, name, _en in NIST_SAMPLES:

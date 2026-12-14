@@ -117,23 +117,305 @@ function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = 
   [...sel.options].forEach(o => { if (keep.includes(o.value)) o.selected = true; });
 }
 
+// ---------------------------------------------------------------- 图标（统一的线性 SVG 图标，24×24 画布，描边用 currentColor）
+// 页面里写 <span class="ico" data-icon="名字"></span>，fillIcons() 会填上图标；JS 里用 icon("名字") 拿到一个元素。
+const ICONS = {
+  home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M3 14h18M9 4v16"/>',
+  causal: '<circle cx="5" cy="6" r="2.2"/><circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="12" r="2.2"/><path d="M7.1 6.9l9.8 4.2M7.1 17.1l9.8-4.2"/><path d="M14.6 9.3l2.3 1.8-2.6 1"/>',
+  sigma: '<path d="M18 5H6l6 7-6 7h12"/>',
+  chart: '<path d="M3 4v16h18"/><path d="M6 8h14" stroke-dasharray="2 2.2"/><path d="M6 16h14" stroke-dasharray="2 2.2"/><path d="M6 13l3-2 3 2 3-4 3 2"/>',
+  target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="0.8"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>',
+  wave: '<path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-4.5 5-3"/>',
+  curve: '<path d="M3 4v16h18"/><path d="M6 6c2 9 5 12 14 12"/><circle cx="9" cy="13.2" r="1"/><circle cx="14" cy="16.6" r="1"/>',
+  compare: '<path d="M4 20V9M10 20V4M16 20v-8M22 20H2"/><path d="M13 7h6m0 0l-2-2m2 2l-2 2"/>',
+  bars: '<path d="M3 20h18"/><rect x="5" y="11" width="3" height="9" rx="0.5"/><rect x="10.5" y="6" width="3" height="14" rx="0.5"/><rect x="16" y="14" width="3" height="6" rx="0.5"/>',
+  layers: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
+  bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2z"/><path d="M10 20.5a2 2 0 004 0"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
+  file: '<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
+  diagram: '<rect x="3" y="3" width="7" height="5" rx="1"/><rect x="14" y="16" width="7" height="5" rx="1"/><path d="M6.5 8v5.5h11V16"/><circle cx="17.5" cy="5.5" r="2.5"/>',
+  play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>',
+  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  notebook: '<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2z"/><path d="M5 19a2 2 0 012-2h12M9 7h6M9 11h4"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5"/><circle cx="12" cy="17" r="0.6"/>',
+  tools: '<path d="M14.5 6.5a4 4 0 00-5.3 5.3L3.5 17.5l3 3 5.7-5.7a4 4 0 005.3-5.3l-2.5 2.5-2.3-.7-.7-2.3z"/>',
+  chevron: '<path d="M6 9l6 6 6-6"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  route: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 000-6H9a3 3 0 010-6h6.5"/>',
+  code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>',
+  database: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/>',
+  dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="15.5" cy="8.5" r="1"/><circle cx="8.5" cy="15.5" r="1"/>',
+  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
+  export: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>',
+};
+function icon(name, cls = "ico") {
+  const s = el("span", { class: cls, "data-icon": name });
+  s.innerHTML = iconSvg(name);
+  return s;
+}
+function iconSvg(name) {
+  const body = ICONS[name] || ICONS.compass;
+  return `<svg class="icon" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${body}</svg>`;
+}
+// 给 root 里所有带 data-icon 且还没画过的元素填上图标（ICONS 里都是固定写好的字符串）
+function fillIcons(root = document) {
+  if (!root || !root.querySelectorAll) return;
+  const list = [...root.querySelectorAll("[data-icon]")];
+  if (root.matches && root.matches("[data-icon]")) list.push(root);
+  list.forEach(n => { if (!n.querySelector("svg")) n.innerHTML = iconSvg(n.dataset.icon); });
+}
+
+// ---------------------------------------------------------------- 五个研究模块（侧栏、首页、推荐下一步共用）
+const MODULES = [
+  { id: "data", num: 1, name: "数据", icon: "database", pages: ["data", "causal"] },
+  { id: "method", num: 2, name: "方法论", icon: "sigma", pages: ["method", "cc", "opt"] },
+  { id: "sim", num: 3, name: "数值模拟", icon: "dice", pages: ["sim", "sweep", "cmp"] },
+  { id: "empirical", num: 4, name: "实证分析", icon: "search", pages: ["analysis", "msa", "alarm", "forecast"] },
+  { id: "export", num: 5, name: "论文导出", icon: "export", pages: ["report", "diagram"] },
+  { id: "tools", num: 0, name: "工具箱", icon: "tools", pages: ["flow", "ai", "notebook", "help"] },
+];
+const PAGE_ICONS = { home: "home", data: "table", causal: "causal", method: "sigma", cc: "chart", opt: "target", sim: "wave", sweep: "curve",
+  cmp: "compare", analysis: "bars", msa: "layers", alarm: "bell", forecast: "trend", report: "file", diagram: "diagram", flow: "play",
+  ai: "sparkle", notebook: "notebook", help: "help" };
+const moduleOf = (page) => MODULES.find(m => m.pages.includes(page));
+
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本" };
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法论（定义新统计量）" };
 const pageShownOnce = {};
+const NAV_BUTTONS = ".sidebar button[data-tab]";
 function showTab(name) {
-  document.querySelectorAll("#mainNav button[data-tab]").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  document.querySelectorAll(NAV_BUTTONS).forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + name));
   const c = $("crumb"); if (c) c.textContent = PAGE_TITLES[name] || name;
+  navMark(name);
+  rememberPage(name);
   const first = !pageShownOnce[name]; pageShownOnce[name] = true;
   document.dispatchEvent(new CustomEvent("pageshown", { detail: { name, first } }));
   window.scrollTo(0, 0);
 }
 function goPage(name) { showTab(name); history.replaceState(null, "", "#" + name); }
 function initTabs() {
-  document.querySelectorAll("#mainNav button[data-tab]").forEach(b => b.onclick = () => goPage(b.dataset.tab));
+  fillIcons();
+  navInit();
+  nextInit();
+  document.querySelectorAll(NAV_BUTTONS).forEach(b => b.onclick = () => goPage(b.dataset.tab));
   document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => goPage(b.dataset.goto)));
   const want = (location.hash || "").slice(1);
   showTab(document.getElementById("tab-" + want) ? want : "home");
+}
+
+// 小工具：读写浏览器本地存储（不允许存储时静默失败）
+function lsGet(key, dflt) { try { const v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? dflt : v; } catch (e) { return dflt; } }
+function lsSet(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* 存不下就算了 */ } }
+
+// 侧栏模块可以折叠；折叠状态记在本地。当前页所在的模块总是展开，并高亮模块标题。
+const NAV_KEY = "spc-nav-collapsed";
+function navSetOpen(mod, open) {
+  mod.classList.toggle("collapsed", !open);
+  const h = mod.querySelector(".modhead"); if (h) h.setAttribute("aria-expanded", open ? "true" : "false");
+}
+function navInit() {
+  const closed = lsGet(NAV_KEY, {});
+  document.querySelectorAll(".navmod").forEach(mod => {
+    navSetOpen(mod, !closed[mod.dataset.mod]);
+    const h = mod.querySelector(".modhead");
+    if (h) h.onclick = () => {
+      const open = mod.classList.contains("collapsed");
+      navSetOpen(mod, open);
+      const st = lsGet(NAV_KEY, {}); st[mod.dataset.mod] = !open; lsSet(NAV_KEY, st);
+    };
+  });
+}
+function navMark(name) {
+  const m = moduleOf(name);
+  document.querySelectorAll(".navmod").forEach(mod => {
+    const cur = !!m && mod.dataset.mod === m.id;
+    mod.classList.toggle("cur", cur);
+    if (cur) navSetOpen(mod, true);
+  });
+}
+
+// 最近访问的页面（首页“最近”一栏用），最多记 6 个，不记首页
+const RECENT_KEY = "spc-recent-pages";
+function rememberPage(name) {
+  if (name === "home" || !PAGE_TITLES[name]) return;
+  const list = recentPages().filter(p => p !== name);
+  list.unshift(name);
+  lsSet(RECENT_KEY, list.slice(0, 6));
+}
+function recentPages() {
+  const v = lsGet(RECENT_KEY, []);
+  return Array.isArray(v) ? v.filter(p => typeof p === "string" && PAGE_TITLES[p]) : [];
+}
+
+// ---------------------------------------------------------------- 右侧“推荐下一步”
+// 固定规则：每页 2–4 条建议。go = 跳到哪一页；focus = 跳过去后滚到哪个元素；kind = 统计分析页选哪种分析；
+// act = 特殊动作（samples：先放入示例数据）。
+const NEXT_STEPS = {
+  home: [
+    { t: "载入示例数据", why: "自带 NIST 公开数据和几份模拟数据，各页功能马上能试。", go: "data", act: "samples" },
+    { t: "一键 ARL 对比", why: "把几张控制图校准到同一 ARL₀，再在一串偏移上比较 ARL₁。", go: "sweep", focus: "swRun" },
+    { t: "看“界面怎么用”教程", why: "两分钟了解五个模块和右边这一栏怎么用。", go: "help" },
+  ],
+  data: [
+    { t: "画控制图", why: "选刚导入的数据集，先看过程是否稳定。", go: "cc" },
+    { t: "做数据体检", why: "先做正态性检验，看分布形状和异常点，再决定控制限和能力分析的算法。", go: "analysis", kind: "normality" },
+    { t: "多个变量时用多元控制图", why: "变量之间相关时用 T² 或 PCA 图，并看各变量的贡献。", go: "msa" },
+  ],
+  causal: [
+    { t: "把生成的数据集拿去做多图对比 / 故障定位", why: "数据带故障和根因标签，可以直接算检出率、延迟和定位准确率。", go: "cmp" },
+    { t: "检验可解释报警能否找回根因", why: "看报警解释找出的变量和你设的根因是否一致。", go: "alarm" },
+    { t: "在“数据”页查看或导出数据集", why: "生成的数据已经存进数据列表，可以导出 CSV 留档。", go: "data" },
+  ],
+  method: [
+    { t: "先给基准图做好 ARL 曲线", why: "新统计量上线后，直接和同一 ARL₀ 下的基准图比较。", go: "sweep" },
+    { t: "在研究笔记本里写下统计量的定义", why: "公式、假设和参数先记下来，规格冻结后再做模拟。", go: "notebook" },
+    { t: "查看现有的质量控制图", why: "看清楚经典图的控制限怎么算，作为新方法的对照。", go: "cc" },
+  ],
+  cc: [
+    { t: "做过程能力分析", why: "过程稳定之后再算 Cp、Cpk 才有意义。", go: "analysis", kind: "capability" },
+    { t: "解释超限点", why: "找出变化从哪一行开始、是阶跃还是漂移、哪个变量出问题。", go: "alarm" },
+    { t: "整理进报告", why: "点结果上方的“＋ 加入报告”后，到报告页统一编号、导出。", go: "report" },
+  ],
+  opt: [
+    { t: "用优化后的参数做偏移扫描", why: "把得到的参数填回控制图，在整串偏移上验证 ARL。", go: "sweep" },
+    { t: "和默认参数的图并排比较", why: "多图对比能看出优化到底带来多少提升。", go: "cmp" },
+  ],
+  sim: [
+    { t: "校准到同一 ARL₀ 并做偏移扫描", why: "公平比较的前提是各图受控 ARL₀ 相同，再看整条 ARL 曲线。", go: "sweep", focus: "swRun" },
+    { t: "多图对比与故障定位", why: "一张表看 ARL₀、ARL₁、检出率、延迟和定位准确率。", go: "cmp" },
+    { t: "把这条模拟序列存为数据集", why: "存下来以后，可以在分析页做能力分析和检验。", go: "sim", focus: "saveDs" },
+  ],
+  sweep: [
+    { t: "加入报告", why: "ARL 表和曲线是论文数值模拟一节的核心，收进报告统一编号导出。", go: "report" },
+    { t: "再做多图对比与故障定位", why: "除了 ARL，再比较检出率、延迟和故障定位。", go: "cmp" },
+    { t: "换一种故障再扫一遍", why: "在模拟页改故障类型（方差放大、漂移等），检验结论是否稳健。", go: "sim", focus: "ftype" },
+  ],
+  cmp: [
+    { t: "解释报警，找出根因变量", why: "对比找到差异后，用可解释报警看每次报警的原因。", go: "alarm" },
+    { t: "加入报告", why: "对比表可以直接作为论文里的结果表。", go: "report" },
+    { t: "换成带标签的真实数据再比一次", why: "模拟结论在真实数据上成立，论文才更有说服力。", go: "data" },
+  ],
+  analysis: [
+    { t: "画控制图", why: "检验和能力分析之外，用控制图看过程随时间的变化。", go: "cc" },
+    { t: "用一键流程一次跑完", why: "正态性、控制图、过程能力几步一起做，还能换数据重放。", go: "flow" },
+    { t: "加入报告", why: "结果和解读收进报告，一键导出 Word / PDF。", go: "report" },
+  ],
+  msa: [
+    { t: "解释多元报警", why: "T² 超限之后，进一步看变化从哪行开始、哪个变量出问题。", go: "alarm" },
+    { t: "加入报告", why: "多元图和量具 R&R 的结果收进报告统一导出。", go: "report" },
+  ],
+  alarm: [
+    { t: "加入报告", why: "报警解释可以写进论文的实证分析一节。", go: "report" },
+    { t: "在模拟数据上检验定位准确率", why: "用带根因标签的模拟数据，量化解释方法找对变量的比例。", go: "cmp" },
+    { t: "设计一个因果数据集", why: "按因果结构注入故障，造出知道答案的测试数据。", go: "causal" },
+  ],
+  forecast: [
+    { t: "解释残差超限的时段", why: "找出变化点和变化类型。", go: "alarm" },
+    { t: "加入报告", why: "预测区间和残差控制图收进报告。", go: "report" },
+  ],
+  report: [
+    { t: "画一张技术路线图", why: "论文方法一节常需要技术路线图或监控流程图。", go: "diagram" },
+    { t: "在研究笔记本里记下实验", why: "参数、随机种子和结论记进实验记录，方便以后复现。", go: "notebook" },
+    { t: "回到首页看还缺哪个模块", why: "按数据、方法论、模拟、实证、导出的顺序检查一遍。", go: "home" },
+  ],
+  diagram: [
+    { t: "加入报告", why: "画好的图和其他结果一起编号导出。", go: "report" },
+    { t: "在研究笔记本里写研究方案", why: "路线图的每一步对应方案里的一个任务。", go: "notebook" },
+  ],
+  flow: [
+    { t: "加入报告", why: "流程各步的结果可以一起收进报告。", go: "report" },
+    { t: "问 AI 这些结论合起来说明什么", why: "AI 助手会核对数字并给出综合解读（需要你自己的密钥）。", go: "ai" },
+  ],
+  ai: [
+    { t: "回到首页继续研究", why: "AI 给出建议后，到对应模块里动手做。", go: "home" },
+    { t: "整理报告", why: "AI 润色过的文字和结果一起导出。", go: "report" },
+  ],
+  notebook: [
+    { t: "一键 ARL 对比", why: "方案写好后，先把基准图的 ARL 曲线做出来。", go: "sweep" },
+    { t: "设计因果数据集", why: "按方案里的故障场景生成带标签的数据。", go: "causal" },
+    { t: "整理报告", why: "实验做完后把结果收进报告。", go: "report" },
+  ],
+  help: [
+    { t: "载入示例数据", why: "教程都用自带的示例数据，先放进来。", go: "data", act: "samples" },
+    { t: "回到首页", why: "从五个研究模块里挑一个开始。", go: "home" },
+  ],
+};
+const NEXT_KEY = "spc-next-open";
+let NEXT_PAGE = "home";
+const nextNarrow = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 1099px)").matches;
+
+// 放入自带的示例数据（服务器启动时已放过；删掉之后可以再放一次）
+async function loadSampleData() {
+  const r = await post("/api/data/samples", {});
+  if (r && r.datasets) setDatasets(r.datasets);
+  return r;
+}
+// 执行一条建议：跳页、选分析种类、滚动到按钮并闪一下
+async function doStep(step) {
+  if (!step) return;
+  if (step.act === "samples") { try { await loadSampleData(); } catch (e) { console.warn(e); } }
+  goPage(step.go);
+  if (step.kind && $("anKind")) { $("anKind").value = step.kind; $("anKind").dispatchEvent(new Event("change")); }
+  if (step.focus) {
+    let tries = 0;
+    const go = () => {
+      const t = $(step.focus);
+      if (!t) { if (tries++ < 20) setTimeout(go, 150); return; }
+      t.scrollIntoView({ behavior: "smooth", block: "center" });
+      t.classList.remove("pulse"); void t.offsetWidth; t.classList.add("pulse");
+      setTimeout(() => t.classList.remove("pulse"), 2200);
+    };
+    setTimeout(go, 60);
+  }
+}
+function nextSetOpen(open, save = true) {
+  const p = $("nextPanel"), b = $("nextBtn"); if (!p) return;
+  p.classList.toggle("hidden", !open);
+  document.body.classList.toggle("nextopen", open);
+  if (b) { b.classList.toggle("on", open); b.setAttribute("aria-expanded", open ? "true" : "false"); }
+  if (save) lsSet(NEXT_KEY, open);
+}
+function nextRender() {
+  const list = $("nextList"); if (!list) return;
+  const page = NEXT_PAGE, m = moduleOf(page);
+  const ctx = $("nextCtx");
+  if (ctx) {
+    ctx.innerHTML = "";
+    if (m && m.num) ctx.append(el("span", { class: "modnum mod-" + m.id }, String(m.num)), el("span", {}, m.name), el("span", { class: "sep" }, "·"));
+    ctx.append(el("span", {}, PAGE_TITLES[page] || page));
+  }
+  list.innerHTML = "";
+  (NEXT_STEPS[page] || NEXT_STEPS.home).forEach(step => {
+    const b = el("button", { class: "nextitem", type: "button" });
+    const tm = moduleOf(step.go);
+    const ic = icon(PAGE_ICONS[step.go] || "arrow", "ico" + (tm ? " mod-" + tm.id : ""));
+    const txt = el("span", { class: "nexttext" });
+    txt.append(el("b", {}, step.t), el("span", { class: "why" }, step.why));
+    b.append(ic, txt, icon("arrow", "ico go"));
+    b.onclick = () => { if (nextNarrow()) nextSetOpen(false, false); doStep(step); };
+    list.append(b);
+  });
+}
+function nextInit() {
+  const p = $("nextPanel"); if (!p || p.dataset.ready) return;
+  p.dataset.ready = "1";
+  const saved = lsGet(NEXT_KEY, null);
+  nextSetOpen(saved === null ? !nextNarrow() : (!!saved && !nextNarrow()), false);
+  const b = $("nextBtn"); if (b) b.onclick = () => nextSetOpen(p.classList.contains("hidden"), !nextNarrow());
+  const c = $("nextClose"); if (c) c.onclick = () => nextSetOpen(false, !nextNarrow());
+  document.addEventListener("pageshown", ev => { NEXT_PAGE = ev.detail.name; nextRender(); });
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && nextNarrow() && !p.classList.contains("hidden")) nextSetOpen(false, false); });
+  // 窗口从宽变窄时先收起（免得盖住内容），变宽时恢复记住的状态
+  const mq = window.matchMedia && window.matchMedia("(max-width: 1099px)");
+  const onMq = () => nextSetOpen(mq.matches ? false : lsGet(NEXT_KEY, true) !== false, false);
+  if (mq && mq.addEventListener) mq.addEventListener("change", onMq);
+  else if (mq && mq.addListener) mq.addListener(onMq);
 }
 
 // ---------------------------------------------------------------- 智能解读
@@ -231,9 +513,12 @@ function downloadSVG(svg, name) {
 
 // 左上角标题与面包屑：点一下回到首页
 document.addEventListener("DOMContentLoaded", () => {
+  fillIcons();
   const home = e => { if (e) e.preventDefault(); goPage("home"); };
   const b = document.getElementById("brandHome");
   if (b) { b.addEventListener("click", home); b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") home(e); }); }
   const c = document.getElementById("crumbHome");
   if (c) c.addEventListener("click", home);
 });
+
+if (typeof module !== "undefined") module.exports = { ICONS, MODULES, PAGE_ICONS, PAGE_TITLES, NEXT_STEPS, iconSvg, moduleOf };
