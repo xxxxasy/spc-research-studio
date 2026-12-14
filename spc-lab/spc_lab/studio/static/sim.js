@@ -116,6 +116,7 @@ function applyPreset(p) {
   $("charts").innerHTML = ""; p.charts.forEach(chartRow);
   $("deltas").value = p.deltas.join(", ");
   $("why").textContent = p.why;
+  syncTargetDefault();
   syncForm();
 }
 
@@ -235,3 +236,12 @@ Promise.all([fetch("/api/methods").then(r => r.json()), fetch("/api/presets").th
   PRESETS.forEach((p, i) => $("preset").append(el("option", { value: i }, p.name)));
   applyPreset(PRESETS[0]);
 }).catch(() => { $("why").textContent = "无法连接本地服务，请确认终端窗口里的控制台仍在运行。"; });
+
+// 默认目标 ARL₀：单变量 370、多元 200（用户自己改过就不再自动换）
+function syncTargetDefault() {
+  const t = $("target"); if (t.dataset.touched) return;
+  t.value = +$("dim").value > 1 ? 200 : 370;
+}
+$("target").addEventListener("input", () => { $("target").dataset.touched = "1"; });
+$("dim").addEventListener("change", syncTargetDefault);
+syncTargetDefault();

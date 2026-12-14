@@ -187,3 +187,10 @@ function cmpFillGrid(step) {
 }
 $("cmpStep25").onclick = () => cmpFillGrid(0.25);
 $("cmpStep50").onclick = () => cmpFillGrid(0.5);
+
+// 带标签数据的目标 ARL₀ 默认值：只监控一列时 370，多列（多元）时 200；手动改过就不再自动换
+$("cmpTarget").addEventListener("input", () => { $("cmpTarget").dataset.touched = "1"; });
+$("cmpCols").addEventListener("change", () => {
+  if ($("cmpTarget").dataset.touched) return;
+  $("cmpTarget").value = $("cmpCols").selectedOptions.length > 1 ? 200 : 370;
+});
