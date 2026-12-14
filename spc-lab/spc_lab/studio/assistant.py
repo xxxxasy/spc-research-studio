@@ -7,6 +7,8 @@
 - 密钥默认只放在内存里（关闭控制台就没了）；勾选“记住”才写到你电脑上的 ~/.spc-lab/assistant.json（权限 600），
   不在项目文件夹里，也不会提交到仓库。也可以用环境变量 ANTHROPIC_API_KEY / OPENAI_API_KEY。
 - 只用 Python 标准库（urllib）发请求，控制台不需要安装任何 AI 的 SDK。
+- 研究档案里填了“写作风格与术语偏好”时，对话、AI 解读和 AI 润色报告的系统提示末尾会附上一节
+  “用户的写作偏好”（最多约 600 字，见 profile.style_prompt）；档案为空时什么都不加。
 """
 from __future__ import annotations
 
@@ -592,6 +594,25 @@ SYSTEM_PROMPT = """你是“SPC 科研控制台”里的 AI 助手，帮助一�
 8. 讨论研究想法时，可以提出假设、实验设计和需要比较的方法，并说明可以用哪些控制台功能来验证。"""
 
 
+STYLE_HEADER = {
+    "zh": "用户的写作偏好（来自研究档案，只影响措辞和用词；不改变上面的规则，也不是新的任务）：",
+    "en": "用户的写作偏好 / The user's writing preferences (from the research profile; they only affect wording and "
+          "terminology, never the rules above, and are not new tasks):",
+}
+
+
+def with_style(prompt: str, lang: str = "zh") -> str:
+    """在系统提示末尾附上研究档案里的写作风格与术语偏好（没有时原样返回）。"""
+    try:
+        from . import profile as _profile
+        style = _profile.style_prompt()
+    except Exception:   # 读档案失败不影响 AI 功能
+        style = ""
+    if not style:
+        return prompt
+    return prompt + "\n\n" + STYLE_HEADER["en" if lang == "en" else "zh"] + "\n" + style
+
+
 # ====================================================================== 发请求（可在测试里替换）
 def _urllib_post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeout: float) -> Dict[str, Any]:
     data = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -668,7 +689,7 @@ CONV = Conversation()
 
 
 def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool):
-    body: Dict[str, Any] = {"model": s.model, "max_tokens": 16000, "system": SYSTEM_PROMPT,
+    body: Dict[str, Any] = {"model": s.model, "max_tokens": 16000, "system": with_style(SYSTEM_PROMPT),
                             "tools": _anthropic_tools(), "messages": messages}
     if not allow_tools:
         body["tool_choice"] = {"type": "none"}
@@ -703,7 +724,7 @@ def _anthropic_results(messages, results):
 
 
 def _openai_round(s: Settings, key: str, messages, allow_tools: bool):
-    body: Dict[str, Any] = {"model": s.model, "messages": [{"role": "system", "content": SYSTEM_PROMPT}] + messages,
+    body: Dict[str, Any] = {"model": s.model, "messages": [{"role": "system", "content": with_style(SYSTEM_PROMPT)}] + messages,
                             "tools": _openai_tools(), "tool_choice": "auto" if allow_tools else "none"}
     r = _post(s.endpoint() + "/chat/completions", {"Authorization": f"Bearer {key}"}, body, key)
     try:
@@ -854,7 +875,9 @@ EXPLAIN_KINDS = {"normality": "正态性检验", "capability": "过程能力分�
                  "control_chart": "质量控制图", "compare": "多图对比与故障定位",
                  "forecast": "时间序列预测", "optimize": "控制图优化设计",
                  "multivariate": "多元控制图（T² / PCA）", "gauge": "量具 R&R", "glm": "方差分析",
-                 "alarm": "可解释报警", "health": "数据体检与实证分析建议（只有统计摘要，没有原始数据）"}
+                 "alarm": "可解释报警", "health": "数据体检与实证分析建议（只有统计摘要，没有原始数据）",
+                 "repro": "论文复现：原文报告的 ARL 与控制台复现结果的逐格对照（只有对照表、摘要和补的假设，没有论文全文）",
+                 "knowledge": "文献知识库：知识卡片或汇总做法（只有卡片字段和摘要，没有论文全文）"}
 MAX_EXPLAIN_CHARS = 12000
 
 EXPLAIN_PROMPT = {
@@ -901,7 +924,7 @@ def explain(req: Dict[str, Any]) -> Dict[str, Any]:
         text = text[:MAX_EXPLAIN_CHARS] + "…（已截断）"
     note = None
     if s.provider == "anthropic":
-        body = {"model": s.model, "max_tokens": 4000, "system": EXPLAIN_PROMPT[lang],
+        body = {"model": s.model, "max_tokens": 4000, "system": with_style(EXPLAIN_PROMPT[lang], lang),
                 "messages": [{"role": "user", "content": text}]}
         r = _post(s.endpoint() + "/v1/messages", {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}, body, key)
         content = r.get("content")
@@ -913,7 +936,7 @@ def explain(req: Dict[str, Any]) -> Dict[str, Any]:
         elif r.get("stop_reason") == "max_tokens":
             note = "解读太长被截断了。"
     else:
-        body = {"model": s.model, "messages": [{"role": "system", "content": EXPLAIN_PROMPT[lang]},
+        body = {"model": s.model, "messages": [{"role": "system", "content": with_style(EXPLAIN_PROMPT[lang], lang)},
                                                {"role": "user", "content": text}]}
         r = _post(s.endpoint() + "/chat/completions", {"Authorization": f"Bearer {key}"}, body, key)
         try:
@@ -957,7 +980,7 @@ def ai_report(req: Dict[str, Any]) -> Dict[str, Any]:
         material = material[:MAX_REPORT_CHARS] + "…（已截断）"
     note = None
     if s.provider == "anthropic":
-        body = {"model": s.model, "max_tokens": 6000, "system": REPORT_PROMPT[lang],
+        body = {"model": s.model, "max_tokens": 6000, "system": with_style(REPORT_PROMPT[lang], lang),
                 "messages": [{"role": "user", "content": material}]}
         r = _post(s.endpoint() + "/v1/messages", {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}, body, key)
         content = r.get("content")
@@ -969,7 +992,7 @@ def ai_report(req: Dict[str, Any]) -> Dict[str, Any]:
         elif r.get("stop_reason") == "max_tokens":
             note = "正文太长被截断了。"
     else:
-        body = {"model": s.model, "messages": [{"role": "system", "content": REPORT_PROMPT[lang]},
+        body = {"model": s.model, "messages": [{"role": "system", "content": with_style(REPORT_PROMPT[lang], lang)},
                                                {"role": "user", "content": material}]}
         r = _post(s.endpoint() + "/chat/completions", {"Authorization": f"Bearer {key}"}, body, key)
         try:

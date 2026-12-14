@@ -1159,8 +1159,8 @@ Object.assign(I18N_DICT, {
   "还没有保存过自定义统计量：到“方法论”页定义并保存。": "No custom statistics yet: define and save one on the Methodology page.",
   "已在档案里": "Already in profile", "加入档案": "Add to profile", "已加入": "Added",
   "写作风格与术语偏好": "Writing style and terminology",
-  "写解读和报告时的习惯，例如“先结论后依据”“用‘报警’不用‘失控信号’”。打开 AI 功能时，这些偏好可以随请求一起发出。":
-    "Your habits for interpretations and reports, e.g. conclusion first, or “alarm” instead of “out-of-control signal”. When you use AI features these preferences can be sent with the request.",
+  "写解读和报告时的习惯，例如“先结论后依据”“用‘报警’不用‘失控信号’”。使用 AI 助手对话、问 AI、AI 解读或 AI 润色报告时，这些偏好（最多约 600 字）会附在发给你自己 AI 接口的请求里；不用 AI 就不会发出。":
+    "Your habits for interpretations and reports, e.g. conclusion first, or “alarm” instead of “out-of-control signal”. When you use AI chat, Ask AI, AI interpretation or AI report polishing, these preferences (up to about 600 characters) are added to the request sent to your own AI service; nothing is sent if you do not use AI.",
   "例如：解读先写一句结论，再列依据；数字保留三位有效数字。": "e.g. start with a one-line conclusion, then the evidence; three significant figures.",
   "原来的说法，例如：失控信号": "Original wording, e.g. out-of-control signal", "我想用的说法，例如：报警": "Preferred wording, e.g. alarm",
   "加入风格说明": "Add style note", "写作风格说明": "Style note", "术语：原来的说法": "Term: original wording", "我想用的说法": "Preferred wording",

@@ -12,6 +12,7 @@ POST /api/paper/autofill  {source, lang?, ran_at?, …}
              = "builtin"  {chart: 控制图库里的方法键，例如 ewma}
              = "health"   {result: 数据体检结果} 或 {dataset, columns?, …}（重新体检）
              = "analysis" {results: [{title, interpretation?, table?: {headers, rows}, config?}]}
+             = "repro"    {compare: 论文复现的对照结果, plan?, result?: {config: {seed}}, meta?: 论文题录}
                                                    → {chapter, blocks, provenance}（不保存：网页把块插进章节、
                                                       把 provenance 加进 paper.provenance 后再保存）
 POST /api/paper/export    {id | paper, format: "latex"|"markdown"|"docx", rasters?: {图键: {png?, jpeg?}}, dpi?}
@@ -74,7 +75,9 @@ def autofill_api(req: Dict[str, Any]) -> Dict[str, Any]:
         return paper.autofill_health(req.get("result"), req, lang, ran_at)
     if src == "analysis":
         return paper.autofill_analysis(req.get("results"), lang, ran_at)
-    raise InputError("source 须为 sweep、method、builtin、health 或 analysis")
+    if src == "repro":
+        return paper.autofill_repro(req.get("compare"), req.get("plan"), req.get("result"), req.get("meta"), lang, ran_at)
+    raise InputError("source 须为 sweep、method、builtin、health、analysis 或 repro")
 
 
 def export_api(req: Dict[str, Any]) -> Dict[str, Any]:

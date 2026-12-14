@@ -6,7 +6,7 @@
      "created", "updated",
      "chapters": [{"key": "abstract"|"intro"|"method"|"simulation"|"empirical"|"discussion"|"conclusion"|"references",
                    "title": "摘要", "blocks": [块, …]}, …],          # 固定 8 章，顺序不变
-     "provenance": [{"id": "prov-…", "kind": "sweep"|"method"|"builtin"|"health"|"analysis",
+     "provenance": [{"id": "prov-…", "kind": "sweep"|"method"|"builtin"|"health"|"analysis"|"repro",
                      "label", "seed", "config_hash", "time", "detail"}]}
 
 块（block）::
@@ -745,6 +745,114 @@ def autofill_analysis(results: Any, lang: str = "zh", ran_at: str = "") -> Dict[
         raise InputError("分析结果里没有可写入的内容")
     return {"chapter": "empirical", "blocks": blocks, "provenance": provs[0] if len(provs) == 1 else None,
             "provenances": provs}
+
+
+def _pct(v: Any) -> str:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return "--"
+    return "--" if x != x else f"{x * 100:+.1f}%"
+
+
+def autofill_repro(compare: Any, plan: Any = None, result: Any = None, meta: Any = None,
+                   lang: str = "zh", ran_at: str = "") -> Dict[str, Any]:
+    """从“论文复现”最近一次的对照结果生成数值模拟章节的块：说明段落 + “复现结果与原文对比”表。
+
+    compare：repro.compare 的返回（tables[].rows[].cells[]）；plan / result 只用来取随机种子和设置，
+    meta：论文题录（title、authors、year、doi、arxiv），可省略。
+    表格每行一格：控制图、偏移、原文报告值、复现值（± SE）、差异（绝对差与相对差，超出阈值的标 *）。
+    """
+    if not isinstance(compare, dict) or not isinstance(compare.get("tables"), list) or not compare["tables"]:
+        raise InputError("还没有“论文复现”的对照结果：请先在那一页运行一次复现")
+    zh = lang != "en"
+    plan = plan if isinstance(plan, dict) else {}
+    result = result if isinstance(result, dict) else {}
+    meta = meta if isinstance(meta, dict) else {}
+    rcfg = result.get("config") if isinstance(result.get("config"), dict) else {}
+    seed = rcfg.get("seed", plan.get("seed"))
+    seed = int(seed) if isinstance(seed, (int, float)) and not isinstance(seed, bool) else None
+    summ = compare.get("summary") if isinstance(compare.get("summary"), dict) else {}
+    title = _s(meta.get("title"), 300, False)
+    cfg = {"plan": {k: plan.get(k) for k in ("process", "fault", "deltas", "target_arl0", "precision", "n_oc", "seed")
+                    if k in plan},
+           "paper": {k: meta.get(k) for k in ("title", "year", "doi", "arxiv") if meta.get(k)},
+           "tolerance_pct": summ.get("tolerance_pct")}
+    label = ("论文复现：" if zh else "Reproduction: ") + (title or ("未命名论文" if zh else "untitled paper"))
+    prov = _new_prov("repro", label[:300], seed, cfg, ran_at,
+                     {"paper": cfg["paper"], "seeds": {"seed": seed}, "tolerance_pct": summ.get("tolerance_pct"),
+                      "cells": summ.get("cells"), "compared": summ.get("compared"), "flagged": summ.get("flagged")})
+    ptxt = _prov_text(prov, lang)
+    tkey = f"tab:repro-{prov['config_hash'][:6]}"
+    headers = (["控制图", "偏移 δ", "原文报告", "复现（± SE）", "差异（相对差）"] if zh
+               else ["Chart", "Shift δ", "Reported", "Reproduced (± SE)", "Difference (relative)"])
+    rows: List[List[str]] = []
+    multi = len(compare["tables"]) > 1
+    for t in compare["tables"]:
+        if not isinstance(t, dict) or not isinstance(t.get("rows"), list):
+            continue
+        tid = _s(t.get("id"), 40, False)
+        for r in t["rows"]:
+            if not isinstance(r, dict) or not isinstance(r.get("cells"), list):
+                continue
+            for c in r["cells"]:
+                if not isinstance(c, dict):
+                    continue
+                chart = _s(c.get("col"), 120, False)
+                if multi and tid:
+                    chart = f"{chart}（{tid}）" if zh else f"{chart} ({tid})"
+                rep = c.get("reproduced")
+                if isinstance(rep, (int, float)) and not isinstance(rep, bool):
+                    se = c.get("se_reproduced")
+                    rtxt = _fmt(rep) + ("" if c.get("exact") or not isinstance(se, (int, float)) else f" ± {_fmt(se)}")
+                    dtxt = (f"{_fmt(c.get('abs_diff'))}（{_pct(c.get('rel_diff'))}）" if zh
+                            else f"{_fmt(c.get('abs_diff'))} ({_pct(c.get('rel_diff'))})")
+                    if c.get("flag"):
+                        dtxt += " *"
+                else:
+                    rtxt = ("未运行" if zh else "not run") if c.get("status") == "not_run" else "--"
+                    dtxt = "--"
+                rows.append([chart, _fmt(r.get("delta"), 2), _fmt(c.get("reported")), rtxt, dtxt])
+                if len(rows) >= MAX_ROWS:
+                    break
+            if len(rows) >= MAX_ROWS:
+                break
+    if not rows:
+        raise InputError("复现对照结果里没有可写入的格子")
+    tol = summ.get("tolerance_pct")
+    agree = summ.get("agree_pct")
+    paper_ref = f"“{title}”" if title else ("原文" if zh else "the original paper")
+    if zh:
+        para = (f"为检验控制台实现的可靠性，按{paper_ref}的模拟设置重新计算了其报告的 ARL，逐格对照见[[{tkey}]]。"
+                f"共对照 {summ.get('compared', '--')} 个格子（总 {summ.get('cells', '--')} 格），"
+                f"{agree if agree is not None else '--'}% 与原文一致，{summ.get('flagged', '--')} 格超出阈值"
+                f"（阈值取 max(2·SE, {_fmt(tol, 1)}% × 原文值, 原文数值的舍入误差)）"
+                + (f"，最大相对差 {_fmt((summ.get('max_abs_rel') or 0) * 100, 1)}%" if summ.get("max_abs_rel") is not None else "")
+                + f"。随机种子为 {seed if seed is not None else '--'}，同一种子可完全复现。" + ptxt)
+    else:
+        para = (f"To check the console's implementation, the ARLs reported in {paper_ref} were recomputed under its simulation "
+                f"settings; the cell-by-cell comparison is in [[{tkey}]]. Of {summ.get('compared', '--')} compared cells "
+                f"({summ.get('cells', '--')} in total), {agree if agree is not None else '--'}% agree with the paper and "
+                f"{summ.get('flagged', '--')} exceed the threshold max(2·SE, {_fmt(tol, 1)}% × reported value, rounding of the reported value)"
+                + (f"; the largest relative difference is {_fmt((summ.get('max_abs_rel') or 0) * 100, 1)}%" if summ.get("max_abs_rel") is not None else "")
+                + f". The random seed is {seed if seed is not None else '--'}; the same seed reproduces the results exactly." + ptxt)
+    blocks: List[Dict[str, Any]] = [
+        {"type": "heading", "text": "复现结果与原文对比" if zh else "Reproduced results versus the original paper"},
+        {"type": "paragraph", "text": para, "prov": prov["id"]},
+        {"type": "table", "key": tkey, "caption": "复现结果与原文对比" if zh else "Reproduced results versus the original paper",
+         "headers": headers, "rows": rows, "prov": prov["id"],
+         "note": ("差异 = 复现 − 原文；标 * 的格子超出阈值。马尔可夫链算出的值没有 ± SE。" if zh
+                  else "Difference = reproduced − reported; * marks cells beyond the threshold. Markov-chain values have no ± SE.")},
+    ]
+    assumptions = [a for a in (compare.get("assumptions") or plan.get("assumptions") or []) if isinstance(a, dict)]
+    if assumptions:
+        items = [_s(a.get(lang) or a.get("zh") or a.get("text") or "", 200, False) for a in assumptions[:10]]
+        items = [x.rstrip("。.") for x in items if x]
+        if items:
+            blocks.append({"type": "paragraph", "prov": prov["id"],
+                           "text": ("原文没有写明、复现时补充的假设：" + "；".join(items) + "。") if zh
+                           else ("Assumptions added where the paper was silent: " + "; ".join(items) + ".")})
+    return {"chapter": "simulation", "blocks": blocks, "provenance": prov}
 
 
 # ====================================================================== 文献（来自研究笔记本）

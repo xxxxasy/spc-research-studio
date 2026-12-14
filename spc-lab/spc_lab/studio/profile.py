@@ -11,7 +11,9 @@
 
 每一条都带来源：“我填写的”或“自动记录的”，都可以单独删除；也可以整体清空、导出、导入。
 文件位置：$SPC_LAB_HOME/profile.json（缺省 ~/.spc-lab/profile.json），原子写入、权限 600、总大小有上限。
-自动记录页面访问可以关掉（档案里的 recording 开关，默认打开）。档案只在本机，不会自动发给任何服务。
+自动记录页面访问可以关掉（档案里的 recording 开关，默认打开）。档案只在本机，不会自动发给任何服务；
+只有你用自己的密钥使用 AI（AI 助手对话、问 AI、AI 解读、AI 润色报告）时，“写作风格与术语偏好”一节
+（最多约 600 字，见 style_prompt）会附在发给你自己配置的 AI 接口的请求里。
 """
 from __future__ import annotations
 
@@ -277,6 +279,38 @@ def _dedupe(p: Dict[str, Any], s: str) -> None:
             else:
                 acc[k] = it
         p[s] = list(acc.values())
+
+
+# ====================================================================== 写作偏好（给 AI 用）
+MAX_STYLE_PROMPT = 600
+
+
+def style_prompt(max_chars: int = MAX_STYLE_PROMPT, p: Optional[Dict[str, Any]] = None) -> str:
+    """把“写作风格与术语偏好”整理成一段短文字（写作说明 + “原来的说法 → 我想用的说法”），最多 max_chars 字。
+
+    档案为空、没有写作风格条目或读不到文件时返回空字符串。只读，不改档案。
+    """
+    if p is None:
+        try:
+            with _LOCK:
+                p = _load()
+        except Exception:   # 读档案出任何问题都不影响 AI 功能
+            return ""
+    items = p.get("style") or []
+    notes = [" ".join(str(it.get("text") or "").split()) for it in items if it.get("kind") == "note"]
+    terms = [(str(it.get("from") or "").strip(), str(it.get("to") or "").strip())
+             for it in items if it.get("kind") == "term"]
+    lines: List[str] = []
+    for n in notes:
+        if n:
+            lines.append("- " + n)
+    t = "；".join(f"“{a}” → “{b}”" for a, b in terms if a and b)
+    if t:
+        lines.append("- 术语替换（原来的说法 → 我想用的说法）：" + t)
+    text = "\n".join(lines).strip()
+    if len(text) > max_chars:
+        text = text[:max(0, max_chars - 1)].rstrip() + "…"
+    return text
 
 
 # ====================================================================== 汇总

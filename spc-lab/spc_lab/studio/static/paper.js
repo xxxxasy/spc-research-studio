@@ -1,6 +1,6 @@
 "use strict";
 // 论文导出：左边章节目录，右边可编辑的章节内容（段落、小标题、公式、图、表、引用），
-// 可从“ARL 校准与扫描”“方法论”“数据体检”的结果自动填入；图表公式自动编号，[[fig:键]] 交叉引用，[@键] 引用文献；
+// 可从“ARL 校准与扫描”“方法论”“数据体检”“统计分析 / 质量控制图”“论文复现”的结果自动填入；图表公式自动编号，[[fig:键]] 交叉引用，[@键] 引用文献；
 // 导出 LaTeX 压缩包（main.tex + refs.bib + figures/）、Markdown、Word。
 // 另有“文献核查”（默认关闭，只发送检索词）和“写引言”（只引用研究笔记本里的文献，逐条核对）。
 // 依赖 common.js（$、el、post、getJSON、busy、fail、table、svgString）；report.js 的 svgToCanvas 等用于把图画成位图（可选）。
@@ -272,6 +272,71 @@
     return savePaper(m).then(() => { render(); });
   }
 
+  // “统计分析”和“质量控制图”页最近的结果（aidock.js 的 LAST_RESULTS，按接口地址记最近一次；已精简过）
+  const AN_APIS = { "/api/stats/normality": "正态性检验", "/api/stats/capability": "过程能力", "/api/stats/test": "假设检验", "/api/stats/chart": "质量控制图" };
+  const cellv = (v, d = 4) => (typeof v === "number" ? fmt(v, d) : (v === null || v === undefined ? "—" : (typeof v === "object" ? "—" : String(v))));
+  const zhName = (v) => (v && typeof v === "object" ? (v.zh || v.en || "") : (v || ""));
+  function anTable(api, r) {
+    try {
+      if (api === "/api/stats/normality") {
+        const sw = r.shapiro_wilk || {}, ad = r.anderson_darling || {};
+        return { headers: ["检验", "统计量", "p 值"], rows: [
+          ["Shapiro-Wilk", sw.error ? "—" : "W = " + cellv(sw.W), sw.error ? String(sw.error) : cellv(sw.p)],
+          ["Anderson-Darling", ad.error ? "—" : "A² = " + cellv(ad.A2), ad.error ? String(ad.error) : cellv(ad.p)]] };
+      }
+      if (api === "/api/stats/capability") {
+        const w = r.within || {}, o = r.overall || {};
+        return { headers: ["指标", "组内（Cp 系列）", "整体（Pp 系列）"], rows: [
+          ["标准差", cellv(r.sd_within), cellv(r.sd_overall)], ["Cp / Pp", cellv(w.Cp, 3), cellv(o.Pp, 3)],
+          ["CPL / PPL", cellv(w.CPL, 3), cellv(o.PPL, 3)], ["CPU / PPU", cellv(w.CPU, 3), cellv(o.PPU, 3)],
+          ["Cpk / Ppk", cellv(w.Cpk, 3), cellv(o.Ppk, 3)]] };
+      }
+      if (api === "/api/stats/test") {
+        const rows = [];
+        if (r.statistic) rows.push([String(r.statistic.name || "统计量"), cellv(r.statistic.value)]);
+        rows.push(["p 值", cellv(r.p)]);
+        if (r.estimate !== undefined) rows.push(["估计值", cellv(r.estimate)]);
+        if (Array.isArray(r.ci)) rows.push(["置信区间", `[${cellv(r.ci[0])}, ${cellv(r.ci[1])}]`]);
+        if (r.n !== undefined) rows.push(["样本量", Array.isArray(r.n) ? r.n.join("，") : cellv(r.n)]);
+        return { headers: ["项目", "值"], rows };
+      }
+      if (api === "/api/stats/chart") {
+        const e = r.estimates || {}, rows = [];
+        if (typeof e.mean === "number") rows.push(["中心线（均值）", cellv(e.mean)]);
+        if (e.center !== undefined) rows.push([`中心线 ${e.center_label || ""}`.trim(), cellv(e.center)]);
+        if (typeof e.sigma === "number") rows.push(["σ", cellv(e.sigma) + (e.sigma_method ? `（${e.sigma_method}）` : "")]);
+        if (e.n_subgroups) rows.push(["子组数", cellv(e.n_subgroups)]);
+        if (e.n_points) rows.push(["点数", cellv(e.n_points)]);
+        if (Array.isArray(r.panels)) {
+          const n = r.panels.reduce((a, p) => a + (Array.isArray(p.flagged) ? p.flagged.length : 0), 0);
+          rows.push(["触发判异规则的点", String(n)]);
+        }
+        return rows.length ? { headers: ["项目", "值"], rows } : null;
+      }
+    } catch (e) { /* 结果格式不认识时只写解读 */ }
+    return null;
+  }
+  function anTitle(api, r) {
+    const col = r && r.input && r.input.column ? "：" + r.input.column : "";
+    if (api === "/api/stats/test") return (r && r.name ? String(r.name) : AN_APIS[api]) + col;
+    if (api === "/api/stats/chart") return (zhName(r && r.chart_name) || AN_APIS[api]) + col;
+    return AN_APIS[api] + col;
+  }
+  function analysisResults() {
+    if (typeof LAST_RESULTS === "undefined") return [];
+    const calls = (typeof LAST_CALLS !== "undefined") ? LAST_CALLS : {};
+    return Object.keys(AN_APIS).filter(a => LAST_RESULTS[a] && LAST_RESULTS[a].result)
+      .sort((x, y) => (LAST_RESULTS[x].time < LAST_RESULTS[y].time ? 1 : -1))
+      .map(a => {
+        const res = LAST_RESULTS[a].result;
+        const out = { title: anTitle(a, res), config: { api: a, request: calls[a] ? calls[a].request : {} } };
+        if (res.interpretation && typeof res.interpretation === "object") out.interpretation = res.interpretation;
+        const t = anTable(a, res);
+        if (t && t.rows.length) out.table = t;
+        return out;
+      });
+  }
+
   function toolsPanel() {
     const p = el("div", { class: "panel" });
     p.append(el("h3", {}, "自动填入"));
@@ -320,7 +385,31 @@
       try { await insertFilled(await post("/api/paper/autofill", { source: "health", result: inst.res, lang: S.paper.lang, ran_at: new Date().toLocaleString() })); }
       catch (e) { fail(bHealth, m, e); }
     };
-    const r1 = el("div", { class: "paper-add" }); r1.append(bSweep, bHealth);
+    // 统计分析 / 质量控制图
+    const bAn = btn("从“统计分析”结果填入", "");
+    bAn.title = "用“统计分析”和“质量控制图”页最近的结果（每种分析取最近一次，最新的在前）：解读和主要数字表，放进“实证分析”章";
+    bAn.onclick = async () => {
+      const results = analysisResults();
+      if (!results.length) return setMsg(m, "还没有分析结果：请先在“分析”或“质量控制图”页算一次", true);
+      busy(bAn, m, "正在整理分析结果……");
+      try { await insertFilled(await post("/api/paper/autofill", { source: "analysis", results, lang: S.paper.lang, ran_at: new Date().toLocaleString() })); }
+      catch (e) { fail(bAn, m, e); }
+    };
+    // 论文复现
+    const bRepro = btn("从“论文复现”填入", "");
+    bRepro.title = "用“论文复现”页最近一次的对照结果：在“数值模拟”章加一张“复现结果与原文对比”表和一段说明";
+    bRepro.onclick = async () => {
+      const R = (typeof REPRO !== "undefined") ? REPRO : null;
+      if (!R || !R.compare) return setMsg(m, "还没有复现对照结果：请先在“论文复现”页运行一次复现", true);
+      busy(bRepro, m, "正在整理复现结果……");
+      try {
+        const req = { source: "repro", compare: R.compare, plan: R.plan || null,
+          result: R.result ? { config: R.result.config || {} } : null,
+          meta: (R.extraction && R.extraction.meta) || null, lang: S.paper.lang, ran_at: new Date().toLocaleString() };
+        await insertFilled(await post("/api/paper/autofill", req));
+      } catch (e) { fail(bRepro, m, e); }
+    };
+    const r1 = el("div", { class: "paper-add" }); r1.append(bSweep, bHealth, bAn, bRepro);
     p.append(r1);
     const r2 = el("div", { class: "paper-add" }); r2.append(mSel, bMethod);
     p.append(r2);

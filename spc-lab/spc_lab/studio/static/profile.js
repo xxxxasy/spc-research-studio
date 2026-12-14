@@ -279,7 +279,7 @@ function pfRenderStats(box) {
 }
 
 function pfRenderStyle(box) {
-  const p = pfSection("style", "写作风格与术语偏好", "写解读和报告时的习惯，例如“先结论后依据”“用‘报警’不用‘失控信号’”。打开 AI 功能时，这些偏好可以随请求一起发出。");
+  const p = pfSection("style", "写作风格与术语偏好", "写解读和报告时的习惯，例如“先结论后依据”“用‘报警’不用‘失控信号’”。使用 AI 助手对话、问 AI、AI 解读或 AI 润色报告时，这些偏好（最多约 600 字）会附在发给你自己 AI 接口的请求里；不用 AI 就不会发出。");
   const items = PF.data.style || [];
   const ed = items.find(x => x.id === PF.editing.style) || {};
   const note = el("textarea", { id: "pfStyleNote", rows: "2", maxlength: "2000", placeholder: "例如：解读先写一句结论，再列依据；数字保留三位有效数字。" });
