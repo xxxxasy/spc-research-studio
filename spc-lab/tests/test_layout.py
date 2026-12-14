@@ -32,8 +32,8 @@ class LayoutHtmlTests(unittest.TestCase):
     def test_pages_grouped_in_research_order(self):
         tabs = re.findall(r'data-tab="([a-z]+)"', self.nav)
         self.assertEqual(tabs, ["home", "data", "causal", "method", "cc", "opt", "sim", "sweep", "cmp",
-                                "analysis", "msa", "alarm", "forecast", "report", "diagram",
-                                "flow", "ai", "notebook", "help"])
+                                "analysis", "msa", "alarm", "forecast", "paper", "report", "diagram",
+                                "flow", "ai", "notebook", "profile", "help"])
 
     def test_every_old_tab_still_present(self):
         for t in OLD_TABS:
@@ -175,7 +175,7 @@ class FrontendLayoutTests(unittest.TestCase):
         out = subprocess.run(["node", "-e", FAKE_DOM, str(STATIC)], capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         r = json.loads(out.stdout.strip().splitlines()[-1])
-        self.assertEqual((r["quick"], r["modules"], r["tools"]), (3, 5, 4))
+        self.assertEqual((r["quick"], r["modules"], r["tools"]), (3, 5, 5))
         self.assertTrue(r["panelOpen"])
         self.assertGreaterEqual(r["homeNext"], 2)
         self.assertEqual(r["simNext"][0], "校准到同一 ARL₀ 并做偏移扫描")

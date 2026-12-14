@@ -593,7 +593,7 @@ def templates_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
 
 # ---------------------------------------------------------------- 模板（本项目自己写的内容）
 TEMPLATES = [
-    {"key": "roadmap", "title": "技术路线图（论文 / 开题）", "text": """标题: 研究技术路线图
+    {"key": "roadmap", "hint": "开题报告或论文第一章的总体技术路线：问题、方法、仿真、实证、结论五段。", "title": "技术路线图（论文 / 开题）", "text": """标题: 研究技术路线图
 方向 左右
 布局 路线图
 分组 问题提出
@@ -631,7 +631,7 @@ s3 --> m1 : 否，改进
 a1 -> a2 -> a3
 a3 -> c1
 """},
-    {"key": "spc_flow", "title": "SPC 监控流程（第一、二阶段）", "text": """标题: 统计过程监控流程
+    {"key": "spc_flow", "hint": "说明一张控制图从建立到在线监控、报警处理的完整闭环。", "title": "SPC 监控流程（第一、二阶段）", "text": """标题: 统计过程监控流程
 方向 上下
 start([开始])
 d1[/采集过程数据/]
@@ -651,7 +651,7 @@ ok --> p3
 样式 diag 红
 样式 ok 绿
 """},
-    {"key": "simulation", "title": "蒙特卡洛仿真设计", "text": """标题: 控制图性能比较的仿真设计
+    {"key": "simulation", "hint": "论文仿真一节：过程设定、ARL₀ 校准、失控仿真和比较指标。", "title": "蒙特卡洛仿真设计", "text": """标题: 控制图性能比较的仿真设计
 方向 上下
 分组 设定
   s1[过程模型：分布、自相关、维数]
@@ -672,7 +672,7 @@ c2 -> r1 : 是
 c2 --> c1 : 否，加大校准样本
 r1 -> m1 -> m2 -> out
 """},
-    {"key": "process", "title": "工程背景示意图（生产线与监控）", "text": """标题: 工程背景：生产线与在线监控
+    {"key": "process", "hint": "工程背景：生产线各工序、数据采集点和监控反馈。", "title": "工程背景示意图（生产线与监控）", "text": """标题: 工程背景：生产线与在线监控
 方向 左右
 分组 生产线
   raw([原料])
@@ -696,7 +696,7 @@ alarm -> act : 是
 act ==> op2 : 反馈
 样式 alarm 橙
 """},
-    {"key": "explain", "title": "可解释报警框架", "text": """标题: 可解释报警框架
+    {"key": "explain", "hint": "可解释报警的方法框架：统计量、分解、定位、文字解释。", "title": "可解释报警框架", "text": """标题: 可解释报警框架
 方向 上下
 x[/多元过程数据/]
 t2[监控统计量（T²、MEWMA 等）]
@@ -710,7 +710,7 @@ a -> dec : 是
 a --> x : 否
 dec -> loc -> txt -> user
 """},
-    {"key": "blank", "title": "空白（从头写）", "text": """方向 上下
+    {"key": "blank", "hint": "从零开始写自己的流程图。", "title": "空白（从头写）", "text": """方向 上下
 a([开始]) -> b[步骤一] -> c{判断？}
 c -> d[步骤二] : 是
 c --> b : 否
@@ -844,5 +844,372 @@ c --> b : no
 d -> e([End])
 """,
 }
+# ---------------------------------------------------------------- 更多模板（阶段 6）：每个模板带一句“适合画什么”
+MORE_TEMPLATES = [
+    {"key": "method_route", "title": "SPC 方法研究路线", "hint": "提出一个新控制图或新统计量时，从动机到理论性质、校准和对比的研究路线。",
+     "text": """标题: SPC 方法研究路线
+方向 左右
+布局 路线图
+分组 动机
+  a1[现有控制图的不足]
+  a2(目标场景：\\n小偏移 / 非正态 / 高维)
+结束
+分组 方法
+  b1[构造监控统计量]
+  b2[推导分布或渐近性质]
+  b3[控制限设计]
+结束
+分组 校准
+  c1[按目标 ARL₀ 校准 h]
+  c2{ARL₀ 在容差内？}
+结束
+分组 评价
+  d1[(偏移扫描：ARL₁ 曲线)]
+  d2[与基准图成对比较]
+结束
+分组 应用
+  e1[实证数据演示]
+  e2([结论与适用范围])
+结束
+a1 -> b1
+a2 -> b1
+b1 -> b2 -> b3 -> c1 -> c2
+c2 -> d1 : 是
+c2 --> c1 : 否，加大样本
+d1 -> d2 -> e1 -> e2
+""",
+     "text_en": """title: SPC method research route
+direction LR
+layout roadmap
+group Motivation
+  a1[Gaps of existing charts]
+  a2(Target setting:\\nsmall shifts / non-normal / high-dimensional)
+end
+group Method
+  b1[Construct the monitoring statistic]
+  b2[Derive distribution or asymptotics]
+  b3[Control limit design]
+end
+group Calibration
+  c1[Calibrate h to target ARL₀]
+  c2{ARL₀ within tolerance?}
+end
+group Evaluation
+  d1[(Shift sweep: ARL₁ curves)]
+  d2[Paired comparison with benchmarks]
+end
+group Application
+  e1[Case study]
+  e2([Conclusions and scope])
+end
+a1 -> b1
+a2 -> b1
+b1 -> b2 -> b3 -> c1 -> c2
+c2 -> d1 : yes
+c2 --> c1 : no, more runs
+d1 -> d2 -> e1 -> e2
+"""},
+    {"key": "sim_study", "title": "模拟研究流程（ADEMP）", "hint": "按目的、数据生成、估计目标、方法、性能指标（ADEMP）写模拟研究方案或论文仿真一节。",
+     "text": """标题: 模拟研究流程（ADEMP）
+方向 上下
+a[目的：要回答什么问题]
+d[数据生成：过程模型、维数、故障类型与 δ]
+e[估计目标：ARL₀、ARL₁、CED、检出率]
+m[方法：候选控制图与参数]
+cal[统一校准到目标 ARL₀]
+rep[(重复次数与随机种子：\\n按蒙特卡洛标准误确定)]
+run[运行仿真，记录运行长度]
+p[性能指标与标准误]
+rep2([结果表、ARL 曲线、可复现脚本])
+a -> d -> e -> m -> cal -> run
+rep --> run
+run -> p -> rep2
+样式 cal 橙
+""",
+     "text_en": """title: Simulation study workflow (ADEMP)
+direction TB
+a[Aims: the question to answer]
+d[Data generation: process model, dimension, fault type and δ]
+e[Estimands: ARL₀, ARL₁, CED, detection rate]
+m[Methods: candidate charts and parameters]
+cal[Calibrate all charts to target ARL₀]
+rep[(Replications and seeds:\\nset by Monte Carlo standard error)]
+run[Run simulation and record run lengths]
+p[Performance measures and standard errors]
+rep2([Tables, ARL curves, reproducible script])
+a -> d -> e -> m -> cal -> run
+rep --> run
+run -> p -> rep2
+style cal orange
+"""},
+    {"key": "empirical", "title": "实证分析流程", "hint": "论文实证一节：真实数据从体检、建模、监控到解释报警的步骤。",
+     "text": """标题: 实证分析流程
+方向 上下
+d[(真实过程数据)]
+h[数据体检：缺失、异常值、自相关、正态性]
+q{需要预处理？}
+t[变换 / 去自相关 / 子组化]
+p1[第一阶段：估计参数，剔除异常点]
+p2[第二阶段：在线监控]
+al{报警？}
+ex[可解释报警：起点、类型、变量]
+c([结论：与已知事件对照])
+d -> h -> q
+q -> t : 是
+q -> p1 : 否
+t -> p1 -> p2 -> al
+al -> ex : 是
+al --> p2 : 否
+ex -> c
+样式 ex 红
+""",
+     "text_en": """title: Empirical analysis workflow
+direction TB
+d[(Real process data)]
+h[Data check: missing values, outliers, autocorrelation, normality]
+q{Preprocessing needed?}
+t[Transform / remove autocorrelation / form subgroups]
+p1[Phase I: estimate parameters, remove outliers]
+p2[Phase II: online monitoring]
+al{Alarm?}
+ex[Explain the alarm: start, type, variables]
+c([Conclusions: compare with known events])
+d -> h -> q
+q -> t : yes
+q -> p1 : no
+t -> p1 -> p2 -> al
+al -> ex : yes
+al --> p2 : no
+ex -> c
+style ex red
+"""},
+    {"key": "paper_structure", "title": "论文结构图", "hint": "论文各章节及其关系，适合放在引言最后一段之前或答辩幻灯片里。",
+     "text": """标题: 论文结构
+方向 上下
+s1[第 1 章 引言：背景、问题、贡献]
+s2[第 2 章 文献综述与预备知识]
+s3[第 3 章 方法：统计量与控制限]
+s4[第 4 章 仿真研究]
+s5[第 5 章 实证应用]
+s6([第 6 章 结论与展望])
+s1 -> s2 -> s3
+s3 -> s4
+s3 -> s5
+s4 -> s6
+s5 -> s6
+s4 --> s3 : 改进方法
+""",
+     "text_en": """title: Paper structure
+direction TB
+s1[Ch. 1 Introduction: background, problem, contributions]
+s2[Ch. 2 Literature review and preliminaries]
+s3[Ch. 3 Method: statistic and control limits]
+s4[Ch. 4 Simulation study]
+s5[Ch. 5 Case study]
+s6([Ch. 6 Conclusions and outlook])
+s1 -> s2 -> s3
+s3 -> s4
+s3 -> s5
+s4 -> s6
+s5 -> s6
+s4 --> s3 : refine method
+"""},
+    {"key": "causal_diag", "title": "因果诊断流程", "hint": "报警后沿因果图找根因：从受影响变量回溯到最可能的根因变量。",
+     "text": """标题: 因果诊断流程
+方向 上下
+al([控制图报警])
+dag[(因果图：结构方程 / 专家知识)]
+aff[找出偏离最大的受影响变量]
+up[沿因果图向上游回溯]
+cand[候选根因排序：贡献 × 因果路径]
+chk{现场核实？}
+root[确认根因并处置]
+upd[更新因果图与故障库]
+al -> aff -> up -> cand -> chk
+dag --> up
+chk -> root : 是
+chk --> cand : 否，看下一个
+root -> upd
+样式 root 绿
+""",
+     "text_en": """title: Causal diagnosis workflow
+direction TB
+al([Control chart alarm])
+dag[(Causal graph: structural equations / expert knowledge)]
+aff[Find the most deviating affected variables]
+up[Trace upstream along the graph]
+cand[Rank candidate root causes: contribution × causal path]
+chk{Confirmed on site?}
+root[Confirm root cause and act]
+upd[Update causal graph and fault library]
+al -> aff -> up -> cand -> chk
+dag --> up
+chk -> root : yes
+chk --> cand : no, next one
+root -> upd
+style root green
+"""},
+    {"key": "chart_design", "title": "控制图设计流程", "hint": "为一个工序选控制图和参数：数据类型、要发现的偏移、ARL₀ 约束、统计或经济设计。",
+     "text": """标题: 控制图设计流程
+方向 上下
+q1{数据类型？}
+var[计量型：I-MR、Xbar-R、EWMA、CUSUM]
+att[计数型：P、NP、U、C]
+q2{要发现的偏移大小？}
+big[大偏移：Shewhart]
+small[小偏移：EWMA / CUSUM]
+des[设定 ARL₀ 下限，优化 ARL₁]
+eco[考虑费用：经济设计（n、h、L）]
+fin([确定控制图与参数])
+q1 -> var : 计量
+q1 -> att : 计数
+var -> q2
+att -> des
+q2 -> big : ≥ 2σ
+q2 -> small : < 1.5σ
+big -> des
+small -> des
+des -> eco -> fin
+""",
+     "text_en": """title: Control chart design workflow
+direction TB
+q1{Data type?}
+var[Variables: I-MR, Xbar-R, EWMA, CUSUM]
+att[Attributes: P, NP, U, C]
+q2{Size of shift to detect?}
+big[Large shifts: Shewhart]
+small[Small shifts: EWMA / CUSUM]
+des[Set minimum ARL₀, optimise ARL₁]
+eco[Include costs: economic design (n, h, L)]
+fin([Chosen chart and parameters])
+q1 -> var : variables
+q1 -> att : attributes
+var -> q2
+att -> des
+q2 -> big : ≥ 2σ
+q2 -> small : < 1.5σ
+big -> des
+small -> des
+des -> eco -> fin
+"""},
+    {"key": "phase12", "title": "Phase I / Phase II 流程", "hint": "第一阶段（回顾分析、估计参数）和第二阶段（在线监控）的分工与衔接。",
+     "text": """标题: Phase I / Phase II
+方向 左右
+分组 第一阶段（回顾）
+  h1[(历史数据)]
+  e1[估计均值与协方差]
+  o1{有异常点？}
+  r1[查明原因后剔除，重新估计]
+  l1[确定控制限]
+结束
+分组 第二阶段（在线）
+  n2[/新观测/]
+  s2[计算监控统计量]
+  a2{超限？}
+  d2[报警与诊断]
+结束
+h1 -> e1 -> o1
+o1 -> r1 : 是
+r1 --> e1
+o1 -> l1 : 否
+l1 ==> s2 : 冻结参数
+n2 -> s2 -> a2
+a2 -> d2 : 是
+a2 --> n2 : 否
+样式 d2 红
+""",
+     "text_en": """title: Phase I / Phase II
+direction LR
+group Phase I (retrospective)
+  h1[(Historical data)]
+  e1[Estimate mean and covariance]
+  o1{Outliers?}
+  r1[Remove after finding causes, re-estimate]
+  l1[Set control limits]
+end
+group Phase II (online)
+  n2[/New observations/]
+  s2[Compute the statistic]
+  a2{Beyond limit?}
+  d2[Alarm and diagnosis]
+end
+h1 -> e1 -> o1
+o1 -> r1 : yes
+r1 --> e1
+o1 -> l1 : no
+l1 ==> s2 : freeze parameters
+n2 -> s2 -> a2
+a2 -> d2 : yes
+a2 --> n2 : no
+style d2 red
+"""},
+    {"key": "lit_review", "title": "文献综述框架", "hint": "按问题类型把文献归类，找出研究空白，写综述一章或引言的文献部分。",
+     "text": """标题: 文献综述框架
+方向 左右
+布局 路线图
+分组 检索
+  k1[关键词与数据库]
+  k2[筛选：题目、摘要、全文]
+结束
+分组 分类
+  c1[单变量：Shewhart、EWMA、CUSUM]
+  c2[多元：T²、MEWMA、MCUSUM]
+  c3[非参数与自相关]
+  c4[可解释与故障诊断]
+结束
+分组 比较
+  m1[对比：假设、指标、仿真设定]
+结束
+分组 空白
+  g1{尚未解决的问题}
+  g2([本文的切入点])
+结束
+k1 -> k2
+k2 -> c1
+k2 -> c2
+k2 -> c3
+k2 -> c4
+c1 -> m1
+c2 -> m1
+c3 -> m1
+c4 -> m1
+m1 -> g1 -> g2
+""",
+     "text_en": """title: Literature review framework
+direction LR
+layout roadmap
+group Search
+  k1[Keywords and databases]
+  k2[Screening: title, abstract, full text]
+end
+group Categories
+  c1[Univariate: Shewhart, EWMA, CUSUM]
+  c2[Multivariate: T², MEWMA, MCUSUM]
+  c3[Nonparametric and autocorrelated]
+  c4[Explainable and fault diagnosis]
+end
+group Comparison
+  m1[Compare: assumptions, metrics, simulation settings]
+end
+group Gap
+  g1{Open problems}
+  g2([Entry point of this paper])
+end
+k1 -> k2
+k2 -> c1
+k2 -> c2
+k2 -> c3
+k2 -> c4
+c1 -> m1
+c2 -> m1
+c3 -> m1
+c4 -> m1
+m1 -> g1 -> g2
+"""},
+]
+for _t in MORE_TEMPLATES:
+    TEMPLATES_EN[_t["key"]] = _t.pop("text_en")
+_blank = next(i for i, t in enumerate(TEMPLATES) if t["key"] == "blank")
+TEMPLATES[_blank:_blank] = MORE_TEMPLATES
 for _t in TEMPLATES:
     _t["text_en"] = TEMPLATES_EN.get(_t["key"], _t["text"])

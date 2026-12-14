@@ -133,6 +133,147 @@ const HELP_FAQ = {
   ],
 };
 
+// ---------------------------------------------------------------- 每个模块的入门引导（第一次打开该模块的页面时自动弹出）
+// 小卡片贴在页面标题下面，可以逐步翻看、关闭，或选“不再提示”关掉所有自动引导；“教程”页可以随时重看。
+const MODULE_GUIDES = {
+  zh: {
+    data: { title: "数据模块入门", steps: [
+      "“数据”页：导入 CSV / Excel，或按“模拟与 ARL”页的设置生成模拟数据；所有分析页都从这里取数据。",
+      "导入后先看数据预览和列类型；宽表可以用“所选列合成一列”变成控制图需要的长表。",
+      "要长期保留的数据点“存进我的数据集”，下次启动自动放回；临时数据关掉控制台就清空。",
+      "“因果数据集”页：用结构方程写变量之间的因果关系，在根因变量上加故障，生成带根因标签的数据，用来检验诊断方法。" ] },
+    method: { title: "方法论模块入门", steps: [
+      "“方法论”页：用公式或代码定义自己的统计量，先“验证（试运行）”，再“保存到控制图库”。",
+      "保存后它会出现在“模拟”页的控制图下拉框、偏移扫描和多图对比里，用同一套 ARL₀ 校准。",
+      "“质量控制图”页画经典控制图（I-MR、Xbar-R、P、U 等）并套用判异规则。",
+      "“控制图优化设计”页为 EWMA / CUSUM 或 X̄ 图挑参数；页面顶部有“运行示例”按钮。" ] },
+    sim: { title: "数值模拟模块入门", steps: [
+      "先在“模拟与 ARL”页依次设定场景、过程、故障和控制图，点“生成数据并画控制图”看一条路径。",
+      "“ARL₀ 校准与偏移扫描”页一键把各图校准到同一个 ARL₀（单变量 370、多元 200），再在一串偏移上比较 ARL₁。",
+      "“多图对比与故障定位”页给出检出率、延迟、误报和定位准确率的对比表，可下载 CSV。",
+      "固定随机种子就能完全复现；常用的目标 ARL₀、容差和偏移网格可以存进“研究档案”，以后自动预填。" ] },
+    empirical: { title: "实证分析模块入门", steps: [
+      "“统计分析”页做正态性检验、过程能力和假设检验，结果下面有智能解读。",
+      "“多元与测量系统”页做 Hotelling T² / PCA 多元监控、量具 R&R 和方差分析。",
+      "“可解释报警”页在报警后回答：从哪行开始、什么类型的变化、哪个变量、像哪类旧故障。",
+      "“预测模型”页先用模型去掉趋势和季节，再对残差画控制图，适合有自相关的数据。" ] },
+    export: { title: "论文导出模块入门", steps: [
+      "在各页结果上方点“＋ 加入报告”，图、表和解读会收集到“报告与项目”页。",
+      "“报告与项目”页可以按规则写草稿，导出 Word 或 PDF；“保存项目”把数据、设置和随机种子存成一个文件。",
+      "“流程图与技术路线图”页选一个模板（每个模板旁边写着适合画什么），改文字就能得到论文用的图。" ] },
+  },
+  en: {
+    data: { title: "Getting started: Data", steps: [
+      "The Data page imports CSV / Excel or simulates data with the settings of the Simulation & ARL page; every analysis page uses these datasets.",
+      "After importing, check the preview and column types; wide tables can be stacked into the long format charts need.",
+      "Save datasets you want to keep to My datasets so they come back next time; temporary data are cleared when the console closes.",
+      "The Causal datasets page writes causal relations as structural equations, injects faults at a root cause and generates labelled data for testing diagnosis methods." ] },
+    method: { title: "Getting started: Methodology", steps: [
+      "On the Methodology page define your own statistic by formula or code, click Validate (trial run), then Save to chart library.",
+      "Once saved it appears in the chart list of the Simulation page, the shift sweep and the multi-chart comparison, calibrated the same way.",
+      "The Control charts page draws classic charts (I-MR, Xbar-R, P, U and more) and applies run rules.",
+      "The Optimal control chart design page picks parameters for EWMA / CUSUM or X̄ charts; use Run example at the top of the page." ] },
+    sim: { title: "Getting started: Simulation", steps: [
+      "On Simulation & ARL set the scenario, process, fault and charts, then click Simulate and plot charts to see one path.",
+      "ARL₀ calibration & shift sweep calibrates all charts to one ARL₀ (370 univariate, 200 multivariate) and compares ARL₁ over a grid of shifts.",
+      "Multi-chart comparison & fault localization gives detection rate, delay, false alarms and localisation accuracy, downloadable as CSV.",
+      "A fixed seed makes results reproducible; save your usual target ARL₀, tolerance and shift grid in the Research profile to prefill them later." ] },
+    empirical: { title: "Getting started: Empirical analysis", steps: [
+      "Statistical analysis runs normality tests, process capability and hypothesis tests, each with an interpretation.",
+      "Multivariate & measurement systems covers Hotelling T² / PCA monitoring, gauge R&R and ANOVA.",
+      "Explainable alarms answers where a change began, what kind of change it is, which variable, and which past fault it resembles.",
+      "Forecasting models remove trend and seasonality first and chart the residuals, which suits autocorrelated data." ] },
+    export: { title: "Getting started: Paper export", steps: [
+      "Click + Add to report above any result to collect figures, tables and interpretations on the Report & project page.",
+      "Report & project writes a rule-based draft and exports Word or PDF; Save project stores data, settings and seeds in one file.",
+      "Diagrams offers templates, each with a note on what it suits; edit the text to get a figure for your paper." ] },
+  },
+};
+const GUIDE_SEEN_KEY = "spc-guide-seen";
+const GUIDE_OFF_KEY = "spc-guide-off";
+
+function guideLs(key, dflt) { try { const v = JSON.parse(localStorage.getItem(key)); return v == null ? dflt : v; } catch (e) { return dflt; } }
+function guideLsSet(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* 存不下就算了 */ } }
+const guideModuleOf = (page) => (typeof moduleOf === "function" ? moduleOf(page) : null);
+
+function guideClose() {
+  document.querySelectorAll(".coachwrap").forEach(n => n.remove());
+}
+
+// 在某一页标题下面显示某个模块的引导卡片
+function guideShow(modId, page, step = 0) {
+  guideClose();
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  const g = (MODULE_GUIDES[en ? "en" : "zh"] || {})[modId];
+  const sec = document.getElementById("tab-" + page);
+  if (!g || !sec) return false;
+  const head = sec.querySelector(".pagehead");
+  const wrap = el("div", { class: "coachwrap", "data-noi18n": "", "data-mod": modId });
+  wrap.style.cssText = "position:relative;height:0;z-index:60";
+  const card = el("div", { class: "coachmark", role: "dialog", "aria-label": g.title });
+  card.style.cssText = "position:absolute;top:2px;left:12px;max-width:440px;background:#fff;border:1px solid var(--green,#276650);" +
+    "border-radius:10px;box-shadow:0 8px 28px rgba(28,53,45,.22);padding:12px 14px;font-size:13px;line-height:1.6";
+  const arrow = el("div");
+  arrow.style.cssText = "position:absolute;top:-7px;left:24px;width:12px;height:12px;background:#fff;border-left:1px solid var(--green,#276650);" +
+    "border-top:1px solid var(--green,#276650);transform:rotate(45deg)";
+  card.append(arrow);
+  const top = el("div"); top.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:4px";
+  top.append(el("b", {}, g.title), el("span", { class: "small" }, `${step + 1} / ${g.steps.length}`));
+  const x = el("button", { class: "btn-small", type: "button", title: en ? "Close" : "关闭" }, "×");
+  x.style.marginLeft = "auto"; x.onclick = guideClose;
+  top.append(x);
+  card.append(top, el("p", { class: "coachtext" }, g.steps[step]));
+  const acts = el("div", { class: "actions" }); acts.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px";
+  if (step > 0) { const b = el("button", { class: "btn-small", type: "button" }, en ? "Back" : "上一步"); b.onclick = () => guideShow(modId, page, step - 1); acts.append(b); }
+  const last = step === g.steps.length - 1;
+  const nx = el("button", { class: "btn-small primary", type: "button" }, last ? (en ? "Done" : "完成") : (en ? "Next" : "下一步"));
+  nx.onclick = () => (last ? guideClose() : guideShow(modId, page, step + 1));
+  acts.append(nx);
+  const off = el("button", { class: "btn-small linkish", type: "button" }, en ? "Don't show again" : "不再提示");
+  off.onclick = () => { guideLsSet(GUIDE_OFF_KEY, true); guideClose(); };
+  acts.append(off);
+  card.append(acts);
+  wrap.append(card);
+  if (head) head.insertAdjacentElement("afterend", wrap); else sec.prepend(wrap);
+  return true;
+}
+
+// pageshown：这一模块第一次打开时自动弹出（记在本地；选了“不再提示”就都不弹）
+function guideOnPage(page) {
+  guideClose();
+  const m = guideModuleOf(page);
+  if (!m || !MODULE_GUIDES.zh[m.id] || guideLs(GUIDE_OFF_KEY, false)) return false;
+  const seen = guideLs(GUIDE_SEEN_KEY, {});
+  if (seen[m.id]) return false;
+  seen[m.id] = true; guideLsSet(GUIDE_SEEN_KEY, seen);
+  return guideShow(m.id, page, 0);
+}
+
+// 教程页里的“各模块入门引导”卡片
+function guideHelpCard(en) {
+  const card = el("div", { class: "card helpcard", id: "help-guides" });
+  card.append(el("h3", {}, en ? "Module guides (shown the first time you open a module)" : "各模块入门引导（第一次打开模块时自动弹出）"));
+  const mods = (typeof MODULES !== "undefined" ? MODULES : []).filter(m => MODULE_GUIDES.zh[m.id]);
+  mods.forEach(m => {
+    const g = MODULE_GUIDES[en ? "en" : "zh"][m.id];
+    const row = el("div"); row.style.cssText = "margin:8px 0 12px";
+    row.append(el("b", {}, g.title));
+    const ol = el("ol", { class: "helpsteps" });
+    g.steps.forEach(t => ol.append(el("li", {}, t)));
+    row.append(ol);
+    const b = el("button", { class: "btn-small" }, en ? "Open and show the guide" : "打开并演示引导");
+    b.onclick = () => { const page = m.pages[0]; goPage(page); guideShow(m.id, page, 0); };
+    row.append(b);
+    card.append(row);
+  });
+  const off = guideLs(GUIDE_OFF_KEY, false);
+  const t = el("button", { class: "btn-small", id: "guideToggle" },
+    off ? (en ? "Turn automatic guides back on" : "重新开启自动引导") : (en ? "Reset: show guides again on first visit" : "重置：每个模块再自动弹出一次"));
+  t.onclick = () => { guideLsSet(GUIDE_OFF_KEY, false); guideLsSet(GUIDE_SEEN_KEY, {}); t.textContent = en ? "Done: guides will show again" : "好了：引导会再次弹出"; };
+  card.append(t);
+  return card;
+}
+
 function helpRender() {
   const box = $("helpBody");
   if (!box) return;
@@ -146,6 +287,7 @@ function helpRender() {
     toc.appendChild(a);
   });
   box.appendChild(toc);
+  box.appendChild(guideHelpCard(en));
   list.forEach((t, i) => {
     const card = el("div", { class: "card helpcard", id: "help-" + t.id });
     const head = el("div", { class: "helphead" });
@@ -174,11 +316,13 @@ function helpRender() {
 const PAGE_TITLES_EN = { home: "Home", sim: "Simulation & ARL", sweep: "ARL₀ calibration & shift sweep", causal: "Causal datasets",
   method: "Methodology (define a new statistic)", data: "Data", cc: "Control charts", analysis: "Statistical analysis",
   cmp: "Multi-chart comparison & fault localization", ai: "AI assistant", report: "Report & project", diagram: "Diagrams", forecast: "Forecasting models",
-  opt: "Optimal control chart design", msa: "Multivariate & measurement systems", alarm: "Explainable alarms", flow: "One-click flows", help: "Tutorials", notebook: "Research notebook" };
+  opt: "Optimal control chart design", msa: "Multivariate & measurement systems", alarm: "Explainable alarms", flow: "One-click flows", help: "Tutorials", notebook: "Research notebook", profile: "Research profile" };
 
 function helpInit() {
   helpRender();
-  document.addEventListener("langchange", helpRender);
+  document.addEventListener("langchange", () => { helpRender(); guideClose(); });
 }
+if (typeof document !== "undefined" && typeof module === "undefined")
+  document.addEventListener("pageshown", (ev) => { try { guideOnPage(ev.detail && ev.detail.name); } catch (e) { console.warn(e); } });
 
-if (typeof module !== "undefined") module.exports = { TUTORIALS, HELP_FAQ, PAGE_TITLES_EN };
+if (typeof module !== "undefined") module.exports = { TUTORIALS, HELP_FAQ, PAGE_TITLES_EN, MODULE_GUIDES };

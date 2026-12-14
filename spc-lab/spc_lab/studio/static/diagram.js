@@ -98,7 +98,13 @@ async function diagInit() {
     DIAG_TEMPLATES = r.templates || [];
   } catch (e) { DIAG_TEMPLATES = []; }
   const sel = $("diagTpl"); sel.innerHTML = "";
-  DIAG_TEMPLATES.forEach(t => sel.append(el("option", { value: t.key }, t.title)));
+  DIAG_TEMPLATES.forEach(t => sel.append(el("option", t.hint ? { value: t.key, title: t.hint } : { value: t.key }, t.title)));
+  // 模板旁边的一句“适合画什么”
+  let hint = $("diagTplHint");
+  if (!hint) { hint = el("p", { class: "small", id: "diagTplHint" }); sel.insertAdjacentElement("afterend", hint); }
+  const syncHint = () => { const t = DIAG_TEMPLATES.find(x => x.key === sel.value); hint.textContent = t && t.hint ? tr("适合画：") + tr(t.hint) : ""; };
+  sel.addEventListener("change", syncHint); syncHint();
+  if (typeof document !== "undefined") document.addEventListener("langchange", syncHint);
   $("diagLoad").onclick = () => diagLoadTemplate(sel.value, true);
   $("diagText").addEventListener("input", diagSchedule);
   $("diagText").addEventListener("change", diagRender);    // 打开项目时也会重画

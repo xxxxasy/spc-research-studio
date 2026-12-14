@@ -46,6 +46,7 @@
     <div class="navmod mod-export" data-mod="export">
       <button class="modhead" type="button" aria-expanded="true"><span class="modnum">5</span>论文导出<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
+        <button data-tab="paper"><span class="ico" data-icon="paper"></span>论文初稿</button>
         <button data-tab="report"><span class="ico" data-icon="file"></span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
         <button data-tab="diagram"><span class="ico" data-icon="diagram"></span>绘图</button>
       </div>
@@ -56,6 +57,7 @@
         <button data-tab="flow"><span class="ico" data-icon="play"></span>一键流程</button>
         <button data-tab="ai"><span class="ico" data-icon="sparkle"></span>AI 助手</button>
         <button data-tab="notebook"><span class="ico" data-icon="notebook"></span>研究笔记本</button>
+        <button data-tab="profile"><span class="ico" data-icon="user"></span>研究档案</button>
         <button data-tab="help"><span class="ico" data-icon="help"></span>教程</button>
       </div>
     </div>
@@ -697,6 +699,16 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-paper">
+<div class="pagehead"><h1>论文初稿导出</h1><p>按摘要、引言、方法、数值模拟、实证分析、讨论、结论分章写初稿。可以从方法论、ARL 扫描和数据体检的结果一键填入，图、表、公式自动编号，导出 LaTeX 压缩包、Markdown 或 Word。引言只引用你研究笔记本里的文献，并核对 DOI。</p></div>
+<div id="paperBox"></div>
+</section>
+
+<section class="tab hidden" id="tab-profile">
+<div class="pagehead"><h1>研究档案</h1><p>在这台电脑上保存你常用的参数、场景、写作偏好和操作顺序，可以逐条查看、修改、删除。</p></div>
+<div id="profileBox"></div>
+</section>
+
 <section class="tab hidden" id="tab-report">
 <div class="pagehead"><h1>报告与项目</h1><p>在各页结果上方点“加入报告”，把图、表和智能解读收集到这里，再一键导出 Word 或 PDF。“保存项目”把全部数据、各页设置（含随机种子）和报告写进一个文件，以后打开就能接着做或复现。</p></div>
 <div class="grid2">
@@ -889,9 +901,12 @@
 <script src="/static/library.js"></script>
 <script src="/static/exportall.js"></script>
 <script src="/static/home.js"></script>
+<script src="/static/paper.js"></script>
+<script src="/static/profile.js"></script>
+<script src="/static/explainers.js"></script>
 <script>
 // 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
-for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit", "methodInit", "healthInit"]) {
+for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit", "methodInit", "healthInit", "paperInit"]) {
   try { if (typeof window[name] === "function") window[name](); else console.warn("缺少模块：" + name + "（请关掉旧窗口重新启动控制台）"); }
   catch (e) { console.error(name, e); }
 }

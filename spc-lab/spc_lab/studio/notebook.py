@@ -903,13 +903,9 @@ def markdown_api(req: Dict[str, Any]) -> Dict[str, Any]:
     return {"name": "研究笔记本_Markdown.zip", "base64": base64.b64encode(buf.getvalue()).decode("ascii")}
 
 
-def bibtex_api(req: Dict[str, Any]) -> Dict[str, Any]:
-    """文献卡片导出为 BibTeX（写论文时只引用库里有的文献）。"""
-    with _lock:
-        data = _load()
-    papers = [e for e in data["entries"] if e.get("kind") == "paper"]
-    if not papers:
-        raise InputError("还没有文献卡片")
+def cite_keys(papers: List[Dict[str, Any]]) -> List[str]:
+    """按笔记本里文献卡片的顺序给出 BibTeX 引用键（第一作者姓 + 年份，重名加 b、c……）。
+    “论文导出”和“写引言”用同一套键，保证正文里的引用和 refs.bib 对得上。"""
     out, used = [], set()
     for p in papers:
         first = re.sub(r"[^A-Za-z]", "", (p.get("author") or "anon").split(";")[0].split(",")[0].split(" ")[-1]) or "anon"
@@ -919,10 +915,35 @@ def bibtex_api(req: Dict[str, Any]) -> Dict[str, Any]:
             n += 1
             key = f"{base}{chr(96 + n) if n <= 26 else n}"
         used.add(key)
-        esc = lambda s: str(s).replace("{", "").replace("}", "")
-        fields = [("title", p.get("title")), ("author", (p.get("author") or "").replace("; ", " and ")),
-                  ("year", p.get("year")), ("journal", p.get("venue")), ("doi", p.get("doi")), ("url", p.get("url"))]
-        out.append(f"@article{{{key},\n" + ",\n".join(f"  {k} = {{{esc(v)}}}" for k, v in fields if v not in ("", None)) + "\n}\n")
+        out.append(key)
+    return out
+
+
+def bibtex_entry(p: Dict[str, Any], key: str) -> str:
+    esc = lambda s: str(s).replace("{", "").replace("}", "")
+    fields = [("title", p.get("title")), ("author", (p.get("author") or "").replace("; ", " and ")),
+              ("year", p.get("year")), ("journal", p.get("venue")), ("doi", p.get("doi")), ("url", p.get("url"))]
+    return f"@article{{{key},\n" + ",\n".join(f"  {k} = {{{esc(v)}}}" for k, v in fields if v not in ("", None)) + "\n}\n"
+
+
+def paper_cards() -> List[Dict[str, Any]]:
+    """全部文献卡片（只读副本），每张带上引用键 cite_key。"""
+    with _lock:
+        data = _load()
+    papers = [dict(e) for e in data["entries"] if e.get("kind") == "paper"]
+    for p, k in zip(papers, cite_keys(papers)):
+        p["cite_key"] = k
+    return papers
+
+
+def bibtex_api(req: Dict[str, Any]) -> Dict[str, Any]:
+    """文献卡片导出为 BibTeX（写论文时只引用库里有的文献）。"""
+    with _lock:
+        data = _load()
+    papers = [e for e in data["entries"] if e.get("kind") == "paper"]
+    if not papers:
+        raise InputError("还没有文献卡片")
+    out = [bibtex_entry(p, k) for p, k in zip(papers, cite_keys(papers))]
     return {"name": "研究笔记本文献.bib", "text": "\n".join(out), "count": len(papers)}
 
 

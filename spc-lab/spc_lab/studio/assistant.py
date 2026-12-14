@@ -982,3 +982,54 @@ def ai_report(req: Dict[str, Any]) -> Dict[str, Any]:
         elif choice.get("finish_reason") == "content_filter":
             note = "模型拒绝回答。"
     return {"text": out, "note": note, "provider": s.provider, "draft": text}
+
+
+# ====================================================================== 测试连接
+TEST_TIMEOUT = 20
+
+
+def test_connection(req: Dict[str, Any] = None) -> Dict[str, Any]:
+    """POST /api/ai/test：用当前设置发一个最小的请求，看密钥、模型名和接口地址能不能用。
+
+    返回 {status: "ok" | "not_configured" | "error", message（中文）, provider, provider_label, latency_ms}。
+    只发一句很短的话，请求的回答长度也压到最小；密钥不会出现在返回内容里。
+    """
+    import time as _time
+    s = SETTINGS
+    key, _source = s.key()
+    out: Dict[str, Any] = {"provider": s.provider, "provider_label": PROVIDERS[s.provider]["label"], "latency_ms": None}
+    missing = []
+    if not key:
+        missing.append("API 密钥")
+    if not s.model:
+        missing.append("模型名")
+    if missing:
+        return {**out, "status": "not_configured",
+                "message": "未配置：请在“AI 助手”页填写" + "和".join(missing) + "，再点“保存设置”。"}
+    if s.provider == "anthropic":
+        url = s.endpoint() + "/v1/messages"
+        headers = {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}
+        body = {"model": s.model, "max_tokens": 8, "messages": [{"role": "user", "content": "ping"}]}
+    else:
+        url = s.endpoint() + "/chat/completions"
+        headers = {"Authorization": f"Bearer {key}"}
+        body = {"model": s.model, "messages": [{"role": "user", "content": "Reply with OK."}]}
+    t0 = _time.monotonic()
+    try:
+        r = _transport(url, headers, body, TEST_TIMEOUT)
+    except AssistantError as e:
+        msg = str(e).replace(key, "***")
+        return {**out, "status": "error", "latency_ms": int((_time.monotonic() - t0) * 1000), "message": "出错：" + msg}
+    except Exception as e:  # 其他意外（例如测试替身抛出的错误）
+        return {**out, "status": "error", "latency_ms": int((_time.monotonic() - t0) * 1000),
+                "message": f"出错：{type(e).__name__}: {str(e).replace(key, '***')[:200]}"}
+    ms = int((_time.monotonic() - t0) * 1000)
+    ok = isinstance(r, dict) and (isinstance(r.get("content"), list) if s.provider == "anthropic"
+                                  else isinstance(r.get("choices"), list))
+    if not ok:
+        return {**out, "status": "error", "latency_ms": ms,
+                "message": "出错：接口有回应，但返回的内容格式不对（请检查接口地址是不是这个服务的）。"}
+    return {**out, "status": "ok", "latency_ms": ms, "message": f"已连接：{PROVIDERS[s.provider]['label']}，用时 {ms} 毫秒。"}
+
+
+EXTRA_ROUTES = {"/api/ai/test": test_connection}

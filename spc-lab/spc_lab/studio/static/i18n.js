@@ -1134,6 +1134,73 @@ Object.assign(I18N_DICT, {
   "按方案里的故障场景生成带标签的数据。": "Generate labelled data for the fault scenarios in the plan.", "实验做完后把结果收进报告。": "When the experiments are done, collect the results in the report.",
   "教程都用自带的示例数据，先放进来。": "The tutorials use the built-in sample data, so load it first.", "回到首页": "Back to home", "从五个研究模块里挑一个开始。": "Pick one of the five research modules to start.",
 });
+// 阶段 6：研究档案、流程图模板说明
+Object.assign(I18N_DICT, {
+  "研究档案": "Research profile",
+  "在这台电脑上保存你常用的参数、场景、写作偏好和操作顺序，可以逐条查看、修改、删除。": "Keeps your usual parameters, scenarios, writing preferences and page sequences on this computer; every entry can be viewed, edited or deleted.",
+  "目标 ARL₀（单变量）": "Target ARL₀ (univariate)", "目标 ARL₀（多元）": "Target ARL₀ (multivariate)", "ARL₀ 容差 ±": "ARL₀ tolerance ±",
+  "偏移网格 δ": "Shift grid δ", "随机种子习惯": "Seed habit", "按你的习惯，下一步常去：": "From your habits, you usually go next to:",
+  "自动记录的": "Recorded automatically", "我填写的": "Entered by me", "步长": "Step", "编辑": "Edit", "已删除这一条": "Entry deleted",
+  "保存修改": "Save changes", "取消修改": "Cancel", "常用参数": "Usual parameters",
+  "填了的项目会在“偏移扫描”“模拟”“多图对比”“优化设计”页预填到还没改过的输入框里；空着的项目不保存。":
+    "Filled items prefill untouched fields on the shift sweep, simulation, multi-chart comparison and optimal design pages; empty items are not saved.",
+  "δ 起点": "δ start", "δ 终点": "δ stop", "不记录": "Not recorded", "固定种子": "Fixed seed", "每次随机": "Random each time",
+  "固定的种子": "Fixed seed value", "偏移网格（δ）": "Shift grid (δ)", "保存常用参数": "Save usual parameters",
+  "从“偏移扫描”页读取当前值": "Read current values from the shift sweep page",
+  "已从“偏移扫描”和“模拟”页读取，检查后点“保存常用参数”。": "Read from the sweep and simulation pages; check them and click Save usual parameters.",
+  "没有填任何参数": "No parameters entered", "已保存常用参数": "Usual parameters saved",
+  "常用故障场景和过程设定": "Usual fault scenarios and process settings",
+  "给常用的过程和故障组合起个名字；勾选后会一起存下“模拟”页当前的过程和故障设置。":
+    "Name the process and fault combinations you use often; tick the box to store the current process and fault settings of the Simulation page too.",
+  "例如：AR(1) φ=0.5，均值偏移": "e.g. AR(1) φ=0.5, mean shift", "附带“模拟”页当前的过程和故障设置": "Include the current process and fault settings of the Simulation page",
+  "加入场景": "Add scenario", "已保存场景": "Scenario saved", "自定义统计量": "Custom statistics",
+  "“方法论”页保存的统计量已经自动加入控制图库；在这里把常用的标出来并写备注，方便以后作为对比基准。":
+    "Statistics saved on the Methodology page are already in the chart library; mark the ones you use often here and add notes, so they serve as benchmarks later.",
+  "还没有保存过自定义统计量：到“方法论”页定义并保存。": "No custom statistics yet: define and save one on the Methodology page.",
+  "已在档案里": "Already in profile", "加入档案": "Add to profile", "已加入": "Added",
+  "写作风格与术语偏好": "Writing style and terminology",
+  "写解读和报告时的习惯，例如“先结论后依据”“用‘报警’不用‘失控信号’”。打开 AI 功能时，这些偏好可以随请求一起发出。":
+    "Your habits for interpretations and reports, e.g. conclusion first, or “alarm” instead of “out-of-control signal”. When you use AI features these preferences can be sent with the request.",
+  "例如：解读先写一句结论，再列依据；数字保留三位有效数字。": "e.g. start with a one-line conclusion, then the evidence; three significant figures.",
+  "原来的说法，例如：失控信号": "Original wording, e.g. out-of-control signal", "我想用的说法，例如：报警": "Preferred wording, e.g. alarm",
+  "加入风格说明": "Add style note", "写作风格说明": "Style note", "术语：原来的说法": "Term: original wording", "我想用的说法": "Preferred wording",
+  "加入术语替换": "Add term substitution", "我改过的解读": "Interpretations I edited",
+  "把智能解读改成你的说法后记在这里（最多 50 条，满了会去掉最早的），以后写解读时可以参照你的改法。":
+    "Record interpretations you rewrote in your own words (up to 50; the oldest is dropped when full) so later interpretations can follow your edits.",
+  "原来的解读": "Original interpretation", "我改成的解读": "My edited interpretation", "例如：过程能力 / 偏移扫描": "e.g. capability / shift sweep",
+  "原解读": "Original", "改后的解读": "Edited", "用在哪里（可不填）": "Where it is used (optional)", "加入": "Add",
+  "常用操作顺序": "Usual page sequences",
+  "自动记录你从哪一页去哪一页，用来在“推荐下一步”里加上“按你的习惯”。只记页面名，不记数据和结果。":
+    "Records which page you go to from which, to add “from your habits” to Next steps. Only page names are kept, never data or results.",
+  "还没有记录：多用几次就会出现。": "Nothing recorded yet: it appears after some use.", "自动记录已关闭。": "Automatic recording is off.",
+  "从这一页": "From this page", "最常去的下一页（次数）": "Most frequent next pages (count)", "逐条查看和删除": "View and delete entries",
+  "导出、导入和清空": "Export, import and clear", "导入时与现有档案合并": "Merge with the current profile on import",
+  "导入时替换现有档案": "Replace the current profile on import", "导出档案（JSON）": "Export profile (JSON)", "导入档案…": "Import profile…",
+  "清空整个档案": "Clear the whole profile", "已清空研究档案": "Research profile cleared", "已导入": "Imported", "已导出研究档案": "Research profile exported",
+  "控制台不训练模型，而是把你常用的做法记在这台电脑上的一个文件里，用来预填默认值和给出“推荐下一步”。每一条都能查看、修改、删除，也可以整体清空、导出或导入。":
+    "The console does not train a model; it keeps your usual practices in a file on this computer to prefill defaults and suggest next steps. Every entry can be viewed, edited or deleted, and the whole profile can be cleared, exported or imported.",
+  "已打开自动记录": "Recording on", "已关闭自动记录，之后不再记录页面顺序": "Recording off; page sequences will no longer be recorded",
+  "自动记录我常用的页面顺序": "Automatically record my usual page sequences", "记录中": "Recording", "已关闭": "Off",
+  "适合画：": "Suited for: ",
+  "SPC 方法研究路线": "SPC method research route", "模拟研究流程（ADEMP）": "Simulation study workflow (ADEMP)", "实证分析流程": "Empirical analysis workflow",
+  "论文结构图": "Paper structure", "因果诊断流程": "Causal diagnosis workflow", "控制图设计流程": "Control chart design workflow",
+  "Phase I / Phase II 流程": "Phase I / Phase II workflow", "文献综述框架": "Literature review framework",
+  "开题报告或论文第一章的总体技术路线：问题、方法、仿真、实证、结论五段。": "The overall roadmap of a proposal or a thesis chapter 1: problem, method, simulation, case study, conclusions.",
+  "说明一张控制图从建立到在线监控、报警处理的完整闭环。": "The full loop of a control chart from setup to online monitoring and alarm handling.",
+  "论文仿真一节：过程设定、ARL₀ 校准、失控仿真和比较指标。": "The simulation section of a paper: process settings, ARL₀ calibration, out-of-control runs and metrics.",
+  "工程背景：生产线各工序、数据采集点和监控反馈。": "Engineering context: process steps, data collection points and monitoring feedback.",
+  "可解释报警的方法框架：统计量、分解、定位、文字解释。": "A framework for explainable alarms: statistic, decomposition, localisation, explanation.",
+  "从零开始写自己的流程图。": "Write your own diagram from scratch.",
+  "提出一个新控制图或新统计量时，从动机到理论性质、校准和对比的研究路线。": "The research route for a new chart or statistic, from motivation to theory, calibration and comparison.",
+  "按目的、数据生成、估计目标、方法、性能指标（ADEMP）写模拟研究方案或论文仿真一节。": "Plan a simulation study or write the simulation section by aims, data generation, estimands, methods and performance measures (ADEMP).",
+  "论文实证一节：真实数据从体检、建模、监控到解释报警的步骤。": "The case-study section: real data from checks and modelling to monitoring and explaining alarms.",
+  "论文各章节及其关系，适合放在引言最后一段之前或答辩幻灯片里。": "The chapters of a paper and how they connect, for the end of the introduction or defence slides.",
+  "报警后沿因果图找根因：从受影响变量回溯到最可能的根因变量。": "Find the root cause after an alarm by tracing back along the causal graph from affected variables.",
+  "为一个工序选控制图和参数：数据类型、要发现的偏移、ARL₀ 约束、统计或经济设计。": "Choose a chart and parameters for a process: data type, shift to detect, ARL₀ constraint, statistical or economic design.",
+  "第一阶段（回顾分析、估计参数）和第二阶段（在线监控）的分工与衔接。": "How phase I (retrospective analysis, estimation) and phase II (online monitoring) divide the work and connect.",
+  "按问题类型把文献归类，找出研究空白，写综述一章或引言的文献部分。": "Group the literature by problem type and find the gap, for a review chapter or the literature part of the introduction.",
+});
+
 function tr(text) {
   if (LANG !== "en" || !text) return text;
   return trEn(text);
@@ -1196,6 +1263,16 @@ new MutationObserver(muts => {
     }
   } finally { i18nBusy = false; }
 }).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title"] });
+Object.assign(I18N_DICT, {
+  "论文初稿": "Paper draft", "论文初稿导出": "Paper draft export",
+  "按摘要、引言、方法、数值模拟、实证分析、讨论、结论分章写初稿。可以从方法论、ARL 扫描和数据体检的结果一键填入，图、表、公式自动编号，导出 LaTeX 压缩包、Markdown 或 Word。引言只引用你研究笔记本里的文献，并核对 DOI。": "Write a first draft chapter by chapter: abstract, introduction, methods, simulation, empirical analysis, discussion, conclusion. Fill chapters in one click from the methodology, ARL sweep and data health check results; figures, tables and equations are numbered automatically; export a LaTeX bundle, Markdown or Word. The introduction cites only papers in your research notebook, with DOIs checked.",
+  "把图表加入报告再导出 Word": "Add figures to the report and export Word", "论文之外还要一份结果汇总时用“报告与项目”。": "Use Report & project when you also want a results summary besides the paper.",
+  "画技术路线图": "Draw a technical roadmap", "方法一节常配一张技术路线图，画好后可放进论文。": "A methods section often has a roadmap figure; draw it and put it in the paper.",
+  "在研究笔记本里记下文献": "Record papers in the research notebook", "引言只引用笔记本里的文献卡片，先把要引的文献放进去。": "The introduction cites only literature cards in the notebook, so add the papers you want to cite first.",
+  "按习惯参数做一次 ARL 扫描": "Run an ARL sweep with your usual settings", "扫描页会自动填入档案里保存的目标 ARL₀ 和偏移网格。": "The sweep page fills in the target ARL₀ and shift grid saved in your profile.",
+  "回到首页": "Back to home", "从五个模块里选下一步。": "Pick the next step from the five modules.",
+  "写论文初稿": "Write the paper draft", "按摘要、引言、方法、模拟、实证、结论分章，图表自动编号，导出 LaTeX 或 Word。": "Chapters for abstract, introduction, methods, simulation, empirical results and conclusion, auto-numbered figures and tables, export to LaTeX or Word.",
+});
 document.addEventListener("DOMContentLoaded", () => {
   const b = document.getElementById("langBtn");
   if (b) b.onclick = () => setLang(LANG === "en" ? "zh" : "en");
