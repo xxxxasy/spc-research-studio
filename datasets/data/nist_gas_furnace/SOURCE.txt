@@ -1,0 +1,24 @@
+Dataset: nist_gas_furnace
+Original file: GAS_FURNACE.DAT
+Downloaded from (official NIST Dataplot repository on GitHub):
+  https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/GAS_FURNACE.DAT
+Same file is listed on the NIST/SEMATECH e-Handbook datasets page:
+  https://itl.nist.gov/div898/handbook/datasets.htm
+Handbook page that uses it: https://itl.nist.gov/div898/handbook/pmc/section4/pmc451.htm
+SHA-256 of GAS_FURNACE.DAT: 68f91286295f1a76972eeeeb3df61b1fb85b6d635e14a5e87f7b000fb6a78eb7
+Size: 5858 bytes
+Retrieved: 2026-12-12
+
+License: Dataplot is distributed under the NIST Public Domain Notice (SPDX: NIST-PD),
+see https://raw.githubusercontent.com/usnistgov/dataplot/master/LICENSE.txt and
+https://www.nist.gov/open/license . Works of NIST employees are not subject to copyright
+protection in the United States (17 U.S.C. 105); they may be protected in other countries.
+
+Attribution (requested by NIST): Source: National Institute of Standards and Technology (NIST),
+NIST/SEMATECH e-Handbook of Statistical Methods, https://www.itl.nist.gov/div898/handbook/
+
+Modification notice (requested by NIST for modified works):
+  2026-12-12: gas_furnace.csv was derived from GAS_FURNACE.DAT. The numbers are unchanged; only the text
+  header was dropped and the table was rewritten as UTF-8 CSV with a header row.
+  Added a time index column 't' (1..296, 9-second intervals) and a header row.
+  GAS_FURNACE.DAT itself is the unmodified original.

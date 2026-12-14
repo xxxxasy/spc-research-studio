@@ -1,4 +1,7 @@
-"""命令行：python -m spc_lab.engine run 实验.json -o 结果.json [--workbench 导入.json --plan-id ID --plan-version N]"""
+"""命令行：python -m spc_lab.engine run 实验.json -o 结果.json [--runs 记录.json --plan-id ID --plan-version N]
+
+--runs 另存 spc-runs/1 逐次运行记录，可在控制台“研究笔记本”的研究方案里导入审计（旧参数名 --workbench 仍可用）。
+"""
 from __future__ import annotations
 
 import argparse
@@ -6,7 +9,7 @@ import json
 import sys
 from pathlib import Path
 
-from .experiment import run_experiment, to_workbench_import
+from .experiment import run_experiment, to_runs_import
 
 
 def main(argv=None) -> int:
@@ -15,21 +18,21 @@ def main(argv=None) -> int:
     run = sub.add_parser("run", help="运行一个实验配置")
     run.add_argument("config", type=Path)
     run.add_argument("-o", "--output", type=Path, required=True, help="结果 JSON 路径")
-    run.add_argument("--workbench", type=Path, help="另存工作台 spc-runs/1 导入文件")
-    run.add_argument("--plan-id", help="工作台方案编号（与 --workbench 一起使用）")
-    run.add_argument("--plan-version", type=int, help="工作台方案版本号")
+    run.add_argument("--runs", "--workbench", dest="runs", type=Path, help="另存 spc-runs/1 逐次运行记录（研究笔记本可导入）")
+    run.add_argument("--plan-id", help="研究方案编号（与 --runs 一起使用）")
+    run.add_argument("--plan-version", type=int, help="研究方案版本号")
     args = ap.parse_args(argv)
 
     cfg = json.loads(args.config.read_text(encoding="utf-8"))
-    want_runs = args.workbench is not None
+    want_runs = args.runs is not None
     if want_runs and (not args.plan_id or args.plan_version is None):
-        ap.error("--workbench 需要同时提供 --plan-id 与 --plan-version")
+        ap.error("--runs 需要同时提供 --plan-id 与 --plan-version")
     res = run_experiment(cfg, export_runs=want_runs, progress=lambda m: print("·", m, file=sys.stderr))
 
     export_error = None
     if want_runs:
         try:
-            args.workbench.write_text(json.dumps(to_workbench_import(res, args.plan_id, args.plan_version),
+            args.runs.write_text(json.dumps(to_runs_import(res, args.plan_id, args.plan_version),
                                                  ensure_ascii=False), encoding="utf-8")
         except ValueError as e:
             export_error = f"{e}（本次共 {len(res['runs'])} 条）"
@@ -47,7 +50,7 @@ def main(argv=None) -> int:
     for w in res["warnings"]:
         print("警告:", w)
     if export_error:
-        print("未生成工作台导入文件:", export_error, file=sys.stderr)
+        print("未生成逐次运行记录文件:", export_error, file=sys.stderr)
         return 2
     return 0
 

@@ -1,0 +1,24 @@
+Dataset: nist_aerosol_particle_size
+Original file: NEGIZ4.DAT
+Downloaded from (official NIST Dataplot repository on GitHub):
+  https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/NEGIZ4.DAT
+Same file is listed on the NIST/SEMATECH e-Handbook datasets page:
+  https://itl.nist.gov/div898/handbook/datasets.htm
+Handbook page that uses it: https://itl.nist.gov/div898/handbook/pmc/section6/pmc62.htm
+SHA-256 of NEGIZ4.DAT: 1a4811911eefbc3ce273f22fd65d14f89c899a695ab122766e03ec63936d15c7
+Size: 46855 bytes
+Retrieved: 2026-12-12
+
+License: Dataplot is distributed under the NIST Public Domain Notice (SPDX: NIST-PD),
+see https://raw.githubusercontent.com/usnistgov/dataplot/master/LICENSE.txt and
+https://www.nist.gov/open/license . Works of NIST employees are not subject to copyright
+protection in the United States (17 U.S.C. 105); they may be protected in other countries.
+
+Attribution (requested by NIST): Source: National Institute of Standards and Technology (NIST),
+NIST/SEMATECH e-Handbook of Statistical Methods, https://www.itl.nist.gov/div898/handbook/
+
+Modification notice (requested by NIST for modified works):
+  2026-12-12: particle_size.csv was derived from NEGIZ4.DAT. The numbers are unchanged; only the text
+  header was dropped and the table was rewritten as UTF-8 CSV with a header row.
+  Same five columns, header row added. Only column 3 (particle_size) is documented by NIST; the other columns are unnamed auxiliary variables and were named aux1, aux2, aux4, aux5.
+  NEGIZ4.DAT itself is the unmodified original.

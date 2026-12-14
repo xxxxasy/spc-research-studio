@@ -22,7 +22,7 @@ Z = 4.0
 if HAVE_NUMPY:
     from spc_lab.engine import (ChartSpec, FaultSpec, IC, ProcessSpec, RunLengths, calibrate_h,
                                 make_rng, protocol_hash, run_experiment, simulate_run_lengths,
-                                summarize, to_workbench_import)
+                                summarize, to_runs_import, to_workbench_import)
     from spc_lab.engine.process import ProcessState
     from spc_lab.engine.simulate import Records
 
@@ -145,7 +145,7 @@ class EngineTests(unittest.TestCase):
         self.assertEqual(protocol_hash(a), protocol_hash(b))
         self.assertNotEqual(protocol_hash(a), protocol_hash({**a, "seed": 2}))
 
-    def test_experiment_end_to_end_and_workbench_export(self):
+    def test_experiment_end_to_end_and_runs_export(self):
         cfg = {
             "schema": "spc-lab-experiment/1", "seed": 20261203,
             "process": {"model": "ar1", "phi": 0.5},
@@ -163,9 +163,13 @@ class EngineTests(unittest.TestCase):
             self.assertIn("restricted_ced", delayed)
             arl = {o["fault"]["delta"]: o["restricted_mean"] for o in r["oc"] if o["tau"] == 1}
             self.assertLess(arl[1.0], arl[0.25])
-        imp = to_workbench_import(res, "plan-x", 3)
+        imp = to_runs_import(res, "plan-x", 3)
+        self.assertIs(to_workbench_import, to_runs_import)  # 旧名仍可用
         self.assertEqual(imp["schema"], "spc-runs/1")
-        # 复刻工作台 Protocol.auditRuns 的组内一致性规则
+        # 研究笔记本的逐次记录审计能直接读这个文件
+        from spc_lab.studio.notebook import audit_runs
+        self.assertTrue(audit_runs(imp["runs"]))
+        # 组内一致性规则（与 audit_runs 相同）
         groups = defaultdict(list)
         for row in imp["runs"]:
             self.assertTrue(1 <= row["run_length"] <= row["horizon"])

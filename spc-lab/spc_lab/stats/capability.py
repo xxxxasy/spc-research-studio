@@ -1,0 +1,247 @@
+"""过程能力分析（正态模型，可选 Box-Cox 变换）。
+
+组内标准差（用于 Cp、Cpk）：
+  - 单值数据：平均移动极差 MR̄/d₂(2)（默认）或移动极差中位数/0.954；
+  - 有子组：合并标准差 Sp/c₄(d)（默认，d = Σ(nᵢ−1)+1）、平均极差 R̄/d₂ 或平均标准差 S̄/c₄。
+整体标准差（用于 Pp、Ppk）：样本标准差 s。
+这些与 Minitab "正态能力分析"的默认设置一致。
+"""
+from __future__ import annotations
+
+import math
+from collections import OrderedDict
+from functools import lru_cache
+from typing import Any, Dict, List, Optional, Sequence
+
+import numpy as np
+
+from ._util import StatsError, clean, r
+from .dist import chi2_ppf, norm_cdf, norm_pdf, norm_ppf, norm_sf
+from .normality import anderson_darling
+
+D2_MEDIAN_MR = 0.954  # 移动极差（跨度 2）中位数的无偏常数
+
+
+@lru_cache(maxsize=None)
+def d2(n: int) -> float:
+    """极差的无偏常数 d₂(n) = E[R/σ]，由数值积分求得。"""
+    if n < 2:
+        raise StatsError("子组大小至少为 2")
+    x = np.linspace(-12, 12, 48001)
+    F = norm_cdf(x)
+    integrand = 1 - (1 - F) ** n - F ** n
+    return float(np.sum((integrand[1:] + integrand[:-1]) / 2) * (x[1] - x[0]))
+
+
+def c4(n: int) -> float:
+    """标准差的无偏常数 c₄(n) = E[s/σ]。"""
+    if n < 2:
+        raise StatsError("子组大小至少为 2")
+    return math.sqrt(2.0 / (n - 1)) * math.exp(math.lgamma(n / 2) - math.lgamma((n - 1) / 2))
+
+
+# ------------------------------------------------------------------ 子组与组内标准差
+def split_subgroups(x: np.ndarray, groups: Optional[Sequence] = None, size: Optional[int] = None) -> List[np.ndarray]:
+    """按子组标签（按首次出现的顺序）或固定大小把数据分成子组；缺失值在分组后去掉。"""
+    x = np.asarray(x, dtype=float)
+    if groups is not None:
+        if len(groups) != len(x):
+            raise StatsError("子组列与数据列长度不同")
+        out: "OrderedDict[Any, list]" = OrderedDict()
+        for v, g in zip(x, groups):
+            if isinstance(g, float) and not math.isfinite(g):
+                continue
+            if g == "":
+                continue
+            out.setdefault(g, []).append(v)
+        subs = [np.array(v) for v in out.values()]
+    elif size and size > 1:
+        subs = [x[i:i + size] for i in range(0, len(x), size)]
+    else:
+        subs = [x]
+    return [s[np.isfinite(s)] for s in subs if np.isfinite(s).any()]
+
+
+def sigma_within(x: np.ndarray, subgroups: Optional[List[np.ndarray]] = None, method: str = "auto") -> Dict[str, Any]:
+    """返回 {sigma, method, label}。subgroups 为 None 或全部大小为 1 时按单值数据处理。"""
+    if not subgroups or max(len(s) for s in subgroups) <= 1:
+        x = x[np.isfinite(x)]
+        mr = np.abs(np.diff(x))
+        if mr.size == 0:
+            raise StatsError("数据太少，无法估计组内标准差")
+        if method == "median_mr":
+            return {"sigma": float(np.median(mr)) / D2_MEDIAN_MR, "method": method,
+                    "label": "移动极差中位数 / 0.954"}
+        return {"sigma": float(mr.mean()) / d2(2), "method": "mr", "label": "平均移动极差 MR̄ / 1.128"}
+    subs = [s for s in subgroups if len(s) >= 2]
+    if not subs:
+        raise StatsError("每个子组至少要有 2 个值")
+    if method in ("auto", "pooled"):
+        dfs = sum(len(s) - 1 for s in subs)
+        sp = math.sqrt(sum(float(np.sum((s - s.mean()) ** 2)) for s in subs) / dfs)
+        return {"sigma": sp / c4(dfs + 1), "method": "pooled", "label": "合并标准差 Sp / c₄"}
+    if method == "rbar":
+        w = sum(len(s) for s in subs)
+        sig = sum(len(s) * float(np.ptp(s)) / d2(len(s)) for s in subs) / w
+        return {"sigma": sig, "method": method, "label": "平均极差 R̄ / d₂"}
+    if method == "sbar":
+        w = sum(len(s) for s in subs)
+        sig = sum(len(s) * float(np.std(s, ddof=1)) / c4(len(s)) for s in subs) / w
+        return {"sigma": sig, "method": method, "label": "平均标准差 S̄ / c₄"}
+    raise StatsError("组内标准差方法须为 pooled、rbar、sbar、mr 或 median_mr")
+
+
+# ------------------------------------------------------------------ Box-Cox
+def boxcox(x: np.ndarray, lam: float) -> np.ndarray:
+    """Box-Cox 变换 (x^λ − 1)/λ（λ = 0 时为 ln x），对所有 λ 都是单调递增的。"""
+    x = np.asarray(x, dtype=float)
+    if abs(lam) < 1e-12:
+        return np.log(x)
+    return (np.power(x, lam) - 1.0) / lam
+
+
+def boxcox_loglik(x: np.ndarray, lam: float) -> float:
+    y = boxcox(x, lam)
+    return -0.5 * x.size * math.log(float(np.var(y))) + (lam - 1.0) * float(np.sum(np.log(x)))
+
+
+def boxcox_lambda(x: np.ndarray, lo: float = -5.0, hi: float = 5.0) -> Dict[str, Any]:
+    """用最大似然估计 λ（先在网格上找，再用黄金分割细化），并给出 95% 置信区间。"""
+    x = clean(x, min_n=3)
+    if np.any(x <= 0):
+        raise StatsError("Box-Cox 变换要求数据全部为正数")
+    grid = np.linspace(lo, hi, 1001)
+    ll = np.array([boxcox_loglik(x, g) for g in grid])
+    k = int(np.argmax(ll))
+    a, b = grid[max(k - 1, 0)], grid[min(k + 1, grid.size - 1)]
+    gr = (math.sqrt(5) - 1) / 2
+    c, d = b - gr * (b - a), a + gr * (b - a)
+    for _ in range(80):
+        if boxcox_loglik(x, c) > boxcox_loglik(x, d):
+            b = d
+        else:
+            a = c
+        c, d = b - gr * (b - a), a + gr * (b - a)
+    lam = (a + b) / 2
+    best = boxcox_loglik(x, lam)
+    cut = best - 0.5 * float(chi2_ppf(0.95, 1))
+    inside = grid[ll >= cut]
+    return {"lambda": float(lam), "ci": [float(inside.min()), float(inside.max())] if inside.size else None,
+            "rounded": round(lam * 2) / 2}
+
+
+# ------------------------------------------------------------------ 能力指数
+def _indices(mean: float, sigma: float, lsl: Optional[float], usl: Optional[float]) -> Dict[str, Optional[float]]:
+    lower = (mean - lsl) / (3 * sigma) if lsl is not None else None
+    upper = (usl - mean) / (3 * sigma) if usl is not None else None
+    both = (usl - lsl) / (6 * sigma) if lsl is not None and usl is not None else None
+    k = min(v for v in (lower, upper) if v is not None)
+    return {"both": both, "lower": lower, "upper": upper, "k": k}
+
+
+def _ppm(mean: float, sigma: float, lsl: Optional[float], usl: Optional[float]) -> Dict[str, float]:
+    below = float(norm_cdf((lsl - mean) / sigma)) * 1e6 if lsl is not None else 0.0
+    above = float(norm_sf((usl - mean) / sigma)) * 1e6 if usl is not None else 0.0
+    return {"below": below, "above": above, "total": below + above}
+
+
+def _histogram(x: np.ndarray, mean: float, sw: float, so: float, lsl, usl) -> Dict[str, Any]:
+    lo = min([x.min()] + [v for v in (lsl, usl) if v is not None])
+    hi = max([x.max()] + [v for v in (lsl, usl) if v is not None])
+    bins = int(min(40, max(6, math.ceil(math.log2(x.size) + 1) * 1.5)))
+    edges = np.linspace(x.min(), x.max(), bins + 1) if x.max() > x.min() else np.array([x.min() - .5, x.min() + .5])
+    counts, edges = np.histogram(x, bins=edges)
+    width = edges[1] - edges[0]
+    span = hi - lo if hi > lo else 1.0
+    grid = np.linspace(lo - 0.08 * span, hi + 0.08 * span, 121)
+    scale = x.size * width  # 把密度换成与直方图同一尺度的频数
+    return {"edges": [r(v) for v in edges], "counts": counts.tolist(), "grid": [r(v) for v in grid],
+            "within": [r(v, 5) for v in norm_pdf((grid - mean) / sw) / sw * scale],
+            "overall": [r(v, 5) for v in norm_pdf((grid - mean) / so) / so * scale]}
+
+
+def capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, target: Optional[float] = None,
+               groups: Optional[Sequence] = None, size: Optional[int] = None, within: str = "auto",
+               transform: str = "none", lam: Optional[float] = None, conf: float = 0.95) -> Dict[str, Any]:
+    """过程能力分析。transform = none / boxcox；boxcox 时 lam 为 None 表示用最大似然估计值。"""
+    raw = np.asarray(x, dtype=float)
+    if lsl is None and usl is None:
+        raise StatsError("请至少给出规格下限或上限")
+    if lsl is not None and usl is not None and not lsl < usl:
+        raise StatsError("规格下限须小于上限")
+    if not 0.5 < conf < 1:
+        raise StatsError("置信水平须在 0.5 和 1 之间")
+    notes: List[str] = []
+    out: Dict[str, Any] = {"spec": {"lsl": lsl, "usl": usl, "target": target}}
+    data = raw
+    t_lsl, t_usl, t_target = lsl, usl, target
+    if transform == "boxcox":
+        pos = raw[np.isfinite(raw)]
+        bc = boxcox_lambda(pos)
+        use = bc["lambda"] if lam is None else float(lam)
+        for name, v in (("规格下限", lsl), ("规格上限", usl), ("目标值", target)):
+            if v is not None and v <= 0:
+                raise StatsError(f"Box-Cox 变换要求{name}为正数")
+        data = np.where(np.isfinite(raw), boxcox(np.where(raw > 0, raw, 1.0), use), np.nan)
+        t_lsl = float(boxcox(lsl, use)) if lsl is not None else None
+        t_usl = float(boxcox(usl, use)) if usl is not None else None
+        t_target = float(boxcox(target, use)) if target is not None else None
+        out["boxcox"] = {"lambda_mle": r(bc["lambda"]), "lambda_ci": [r(v, 4) for v in bc["ci"]] if bc["ci"] else None,
+                         "lambda_rounded": bc["rounded"], "lambda_used": r(use),
+                         "spec_transformed": {"lsl": r(t_lsl), "usl": r(t_usl), "target": r(t_target)}}
+        notes.append(f"已对数据和规格限做 Box-Cox 变换（λ = {use:.3g}），下面的指数都是在变换后的尺度上算的。")
+    elif transform != "none":
+        raise StatsError("变换方式须为 none 或 boxcox")
+
+    subs = split_subgroups(data, groups, size)
+    y = clean(np.concatenate(subs) if subs else data, min_n=5)
+    n = y.size
+    mean = float(y.mean())
+    so = float(np.std(y, ddof=1))
+    single = max(len(s) for s in subs) <= 1 or len(subs) == 1 and groups is None and not size
+    sw_info = sigma_within(data if single else y, None if single else subs, within)
+    sw = sw_info["sigma"]
+    if so <= 0 or sw <= 0:
+        raise StatsError("数据没有波动，无法计算能力指数")
+    pi, ci = _indices(mean, so, t_lsl, t_usl), _indices(mean, sw, t_lsl, t_usl)
+    alpha = 1 - conf
+    z = float(norm_ppf(1 - alpha / 2))
+    pk_ci = [pi["k"] - z * math.sqrt(1 / (9 * n) + pi["k"] ** 2 / (2 * (n - 1))),
+             pi["k"] + z * math.sqrt(1 / (9 * n) + pi["k"] ** 2 / (2 * (n - 1)))]
+    pp_ci = None
+    if pi["both"] is not None:
+        pp_ci = [pi["both"] * math.sqrt(float(chi2_ppf(alpha / 2, n - 1)) / (n - 1)),
+                 pi["both"] * math.sqrt(float(chi2_ppf(1 - alpha / 2, n - 1)) / (n - 1))]
+    cpm = None
+    if t_target is not None and t_lsl is not None and t_usl is not None:
+        cpm = (t_usl - t_lsl) / (6 * math.sqrt(float(np.sum((y - t_target) ** 2)) / (n - 1)))
+    obs_below = float(np.mean(y < t_lsl)) * 1e6 if t_lsl is not None else 0.0
+    obs_above = float(np.mean(y > t_usl)) * 1e6 if t_usl is not None else 0.0
+    try:
+        ad = anderson_darling(y)
+        out["normality"] = {"test": "Anderson-Darling", "A2": r(ad["A2"]), "p": r(ad["p"])}
+        if ad["p"] < 0.05:
+            notes.append(f"{'变换后的数据' if transform == 'boxcox' else '数据'}正态性检验 p = {ad['p']:.3g} < 0.05，"
+                         "按正态模型算的能力指数和不合格品率可能不准；" +
+                         ("可以试试 Box-Cox 变换。" if transform == "none" else "请谨慎解读。"))
+    except StatsError:
+        pass
+    n_subs = len(subs) if not single else n
+    if not single and n_subs < 20:
+        notes.append(f"只有 {n_subs} 个子组，组内标准差的估计不够稳定（一般建议至少 20–25 个子组）。")
+    if n < 30:
+        notes.append(f"样本量只有 {n}，能力指数的置信区间较宽。")
+    out.update({
+        "n": n, "subgroups": None if single else {"count": n_subs, "sizes": sorted({len(s) for s in subs})},
+        "mean": r(mean), "sd_overall": r(so), "sd_within": r(sw), "within_method": sw_info["label"],
+        "within": {"Cp": r(ci["both"], 4), "CPL": r(ci["lower"], 4), "CPU": r(ci["upper"], 4), "Cpk": r(ci["k"], 4)},
+        "overall": {"Pp": r(pi["both"], 4), "PPL": r(pi["lower"], 4), "PPU": r(pi["upper"], 4), "Ppk": r(pi["k"], 4),
+                    "Cpm": r(cpm, 4), "Pp_ci": [r(v, 4) for v in pp_ci] if pp_ci else None,
+                    "Ppk_ci": [r(v, 4) for v in pk_ci], "conf": conf},
+        "ppm": {"observed": {"below": r(obs_below), "above": r(obs_above), "total": r(obs_below + obs_above)},
+                "expected_overall": {k: r(v) for k, v in _ppm(mean, so, t_lsl, t_usl).items()},
+                "expected_within": {k: r(v) for k, v in _ppm(mean, sw, t_lsl, t_usl).items()}},
+        "histogram": _histogram(y, mean, sw, so, t_lsl, t_usl),
+        "notes": notes,
+    })
+    return out

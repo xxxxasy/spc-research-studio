@@ -1,0 +1,552 @@
+"""模拟工作台的计算接口（纯函数，便于测试）。网页通过 server.py 调用这些函数。
+
+所有输入都按白名单解析并设上限：只接受内置过程、故障与控制图，不接受插件文件路径。
+"""
+from __future__ import annotations
+
+import math
+
+import numpy as np
+from typing import Any, Dict, List, Optional
+
+from ..charts import REGISTRY, list_methods
+from ..engine.charts import ChartSpec
+from ..engine.experiment import run_experiment
+from ..engine.path import chart_on_path, simulate_path
+from ..engine.process import (FAULT_EXTRA_FIELDS, FAULT_TYPES, MEAN_FAULTS, MULTIVARIATE_ONLY, NOISE_TYPES,
+                              VARS_FAULTS, FaultSpec, ProcessSpec)
+from ..engine.simulate import calibrate_h
+from . import interpret
+from .presets import PRESETS
+
+LIMITS = {"dim": 20, "length": 5000, "charts": 8, "deltas": 12, "n_cal": 20000, "n_val": 20000, "n_oc": 20000,
+          "target_arl0": 2000}
+
+
+class InputError(ValueError):
+    """用户输入不合法（返回给网页显示，不是程序错误）。"""
+
+
+def _num(d: Dict[str, Any], key: str, default, lo=None, hi=None, kind=float):
+    v = d.get(key, default)
+    try:
+        v = kind(v)
+    except (TypeError, ValueError):
+        raise InputError(f"{key} 须为数字")
+    if kind is float and v != v:
+        raise InputError(f"{key} 须为数字")
+    if (lo is not None and v < lo) or (hi is not None and v > hi):
+        raise InputError(f"{key} 须在 {lo}–{hi} 之间")
+    return v
+
+
+def parse_process(d: Dict[str, Any]) -> ProcessSpec:
+    model = d.get("model", "iid")
+    noise = d.get("noise", "normal")
+    if model not in ("iid", "ar1"):
+        raise InputError("过程模型须为 iid 或 ar1")
+    if noise not in NOISE_TYPES:
+        raise InputError(f"噪声分布须为 {', '.join(NOISE_TYPES)} 之一")
+    try:
+        dim = _num(d, "dim", 1, 1, LIMITS["dim"], int)
+        corr_type, shift_dir = d.get("corr_type", "equi"), d.get("shift_dir", "first")
+        if corr_type not in ("equi", "ar1") or shift_dir not in ("first", "all"):
+            raise InputError("相关结构须为 equi 或 ar1，偏移方向须为 first 或 all")
+        return ProcessSpec(model=model, phi=_num(d, "phi", 0.0, -0.99, 0.99) if model == "ar1" else 0.0,
+                           noise=noise, df=_num(d, "df", 5.0, 2.1, 1000),
+                           gamma_shape=_num(d, "gamma_shape", 2.0, 0.1, 1000),
+                           lognorm_sigma=_num(d, "lognorm_sigma", 0.5, 0.05, 2.0),
+                           dim=dim, corr=_num(d, "corr", 0.0, -0.99, 0.99) if dim > 1 else 0.0,
+                           corr_type=corr_type if dim > 1 else "equi",
+                           shift_dir=shift_dir if dim > 1 else "first")
+    except ValueError as e:
+        raise InputError(str(e))
+
+
+def _int_list(d: Dict[str, Any], key: str, label: str) -> Optional[List[int]]:
+    v = d.get(key)
+    if v is None or v == []:
+        return None
+    if not isinstance(v, (list, tuple)) or len(v) > LIMITS["dim"]:
+        raise InputError(f"{label}须为变量下标列表（最多 {LIMITS['dim']} 个）")
+    out = []
+    for a in v:
+        if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a or int(a) != a:
+            raise InputError(f"{label}须为整数下标（0 起算）")
+        out.append(int(a))
+    return out
+
+
+def parse_fault(d: Dict[str, Any], delta=None, dim: Optional[int] = None,
+                process: Optional[ProcessSpec] = None) -> FaultSpec:
+    """dim / process（可选）：给出时检查 vars 下标范围、多元专用故障与新相关矩阵是否正定。"""
+    ftype = d.get("type", "none")
+    if ftype not in FAULT_TYPES:
+        raise InputError(f"故障类型须为 {', '.join(FAULT_TYPES)} 之一")
+    if process is not None:
+        dim = process.dim
+    vars_ = _int_list(d, "vars", "指定变量 vars ")
+    if vars_ is not None:
+        if ftype not in VARS_FAULTS:
+            raise InputError(f"{ftype} 故障不支持指定变量")
+        if dim is not None and not all(0 <= i < dim for i in vars_):
+            raise InputError(f"指定变量 vars 的下标须在 0–{dim - 1} 之间（0 起算）")
+        if len(set(vars_)) != len(vars_):
+            raise InputError("指定变量 vars 不能重复")
+    var_deltas = d.get("var_deltas")
+    if var_deltas is not None and var_deltas != []:
+        if vars_ is None:
+            raise InputError("给出各变量偏移大小 var_deltas 时须同时指定变量 vars")
+        if not isinstance(var_deltas, (list, tuple)) or len(var_deltas) != len(vars_):
+            raise InputError("var_deltas 须与 vars 等长")
+        var_deltas = [_num({"var_deltas": a}, "var_deltas", 1.0, -10, 10) for a in var_deltas]
+    else:
+        var_deltas = None
+    if ftype in ("sparse_shift", "sequential") and vars_ is None:
+        raise InputError("这种故障需要指定至少一个变量（vars）")
+    if dim is not None and dim == 1 and ftype in MULTIVARIATE_ONLY:
+        raise InputError(f"{ftype} 故障只用于多元过程（变量个数 ≥ 2）")
+    try:
+        f = FaultSpec(type=ftype, delta=float(delta) if delta is not None else _num(d, "delta", 0.0, -10, 10),
+                      tau=_num(d, "tau", 1, 1, 100000, int),
+                      drift_period=_num(d, "drift_period", 50.0, 1, 100000),
+                      period=_num(d, "period", 20.0, 2, 100000),
+                      spike_prob=_num(d, "spike_prob", 0.05, 0, 1),
+                      mix_prob=_num(d, "mix_prob", 0.5, 0, 1),
+                      phi_new=_num(d, "phi_new", 0.5, -0.99, 0.99),
+                      shape_df=_num(d, "shape_df", 3.0, 2.1, 1000),
+                      corr_new=_num(d, "corr_new", 0.0, -0.99, 0.99),
+                      vars=tuple(vars_) if vars_ is not None else None,
+                      var_deltas=tuple(var_deltas) if var_deltas is not None else None,
+                      seq_gap=_num(d, "seq_gap", 20, 1, 100000, int))
+        if process is not None:
+            f.check_process(process)
+        return f
+    except ValueError as e:
+        raise InputError(str(e))
+
+
+def _p(key, zh, en, default):
+    return {"key": key, "label_zh": zh, "label_en": en, "default": default}
+
+
+_TAU = _p("tau", "失控起点 τ", "Change point τ", 1)
+_VARS = _p("vars", "指定变量（0 起算，可留空）", "Variables (0-based, optional)", None)
+_VD = _p("var_deltas", "各变量相对大小（与指定变量等长）", "Relative sizes per variable", None)
+_DP = _p("drift_period", "漂移周期", "Drift period", 50.0)
+_FAULT_INFO = [
+    ("none", "无故障", "No fault", [], "在控过程，不施加任何故障。", "In-control process, no fault."),
+    ("mean_shift", "均值阶跃偏移", "Mean shift", [_p("delta", "偏移 δ", "Shift δ", 1.0), _TAU, _VARS, _VD],
+     "t≥τ 起均值偏移 δ（多元时沿方向 d，δ 为马氏距离；指定变量时只移动这些变量）。",
+     "Step shift of size δ from τ (Mahalanobis size in multivariate; only chosen variables if given)."),
+    ("sd_scale", "标准差放大/减小", "SD scale", [_p("delta", "δ（标准差乘 1+δ）", "δ (SD × (1+δ))", 0.5), _TAU, _VARS],
+     "标准差乘以 1+δ；−1<δ<0 表示方差减小。指定变量时只缩放这些变量。",
+     "SD multiplied by 1+δ; −1<δ<0 means variance decrease. Only chosen variables if given."),
+    ("variance_scale", "方差放大/减小", "Variance scale",
+     [_p("delta", "δ（方差乘 1+δ）", "δ (variance × (1+δ))", 1.0), _TAU, _VARS],
+     "方差乘以 1+δ；−1<δ<0 表示方差减小。指定变量时只缩放这些变量。",
+     "Variance multiplied by 1+δ; −1<δ<0 means variance decrease. Only chosen variables if given."),
+    ("drift", "线性漂移", "Linear drift", [_p("delta", "δ（每个漂移周期的增量）", "δ per drift period", 1.0), _TAU, _DP,
+                                          _VARS, _VD],
+     "均值按 δ·(t−τ+1)/漂移周期 线性增长。", "Mean grows linearly as δ·(t−τ+1)/period."),
+    ("quad_drift", "二次漂移（加速）", "Quadratic drift", [_p("delta", "δ", "δ", 1.0), _TAU, _DP, _VARS, _VD],
+     "均值按 δ·((t−τ+1)/漂移周期)² 加速增长。", "Mean grows as δ·((t−τ+1)/period)²."),
+    ("exp_drift", "指数漂移", "Exponential drift", [_p("delta", "δ", "δ", 0.5), _TAU, _DP, _VARS, _VD],
+     "均值按 δ·(exp((t−τ+1)/漂移周期)−1) 指数增长（指数截断在 50）。",
+     "Mean grows as δ·(exp((t−τ+1)/period)−1), exponent capped at 50."),
+    ("cyclic", "周期波动", "Cyclic pattern", [_p("delta", "振幅 δ", "Amplitude δ", 1.0), _TAU,
+                                             _p("period", "周期（> 2）", "Period (> 2)", 20.0), _VARS, _VD],
+     "均值叠加正弦波 δ·sin(2π(t−τ+1)/周期)，模拟温度、班次等周期因素。",
+     "Adds a sine wave δ·sin(2π(t−τ+1)/period), e.g. temperature or shift effects."),
+    ("spike", "间歇性离群点", "Intermittent spikes", [_p("delta", "离群幅度 δ", "Spike size δ", 3.0), _TAU,
+                                                    _p("spike_prob", "每步出现概率", "Probability per step", 0.05),
+                                                    _VARS, _VD],
+     "t≥τ 起每个时刻以一定概率出现 ±δ 的离群点（符号随机）。",
+     "From τ, each observation is an outlier ±δ (random sign) with the given probability."),
+    ("mixture", "分层/混合", "Stratification (mixture)", [_p("delta", "两总体均值差 δ", "Mean gap δ", 2.0), _TAU,
+                                                       _p("mix_prob", "来自偏移总体的概率", "Probability of shifted population", 0.5),
+                                                       _VARS, _VD],
+     "t≥τ 起观测以一定概率来自均值偏移 δ 的第二个总体（如两台设备、两批原料混用）。",
+     "From τ, observations come from a second population shifted by δ with the given probability."),
+    ("sawtooth", "系统性交替（锯齿）", "Systematic alternation", [_p("delta", "幅度 δ", "Size δ", 1.0), _TAU, _VARS, _VD],
+     "均值按 +δ, −δ, +δ… 交替（如两个工位轮流加工）。",
+     "Mean alternates +δ, −δ, +δ, … (e.g. two alternating stations)."),
+    ("ar_change", "自相关改变", "Autocorrelation change", [_TAU, _p("phi_new", "新的 AR 系数", "New AR coefficient", 0.5)],
+     "t≥τ 起 AR(1) 系数变为新值，边际方差保持 1（iid 过程视为原系数 0）；不使用 δ。",
+     "From τ the AR(1) coefficient changes, marginal variance kept at 1 (iid treated as φ=0); δ unused."),
+    ("shape_change", "分布形状改变（厚尾）", "Distribution shape change", [_TAU, _p("shape_df", "t 分布自由度（> 2）", "t degrees of freedom (> 2)", 3.0)],
+     "t≥τ 起噪声换为标准化 t 分布（均值 0、方差 1），均值方差不变但尾部变厚；不使用 δ。",
+     "From τ noise switches to a standardized t distribution (same mean and variance, heavier tails); δ unused."),
+    ("meas_error", "测量误差增大", "Added measurement error", [_p("delta", "测量误差标准差 δ（≥ 0）", "Measurement error SD δ (≥ 0)", 0.5),
+                                                          _TAU, _VARS],
+     "t≥τ 起叠加独立的测量误差 δ·ε（如量具磨损）；指定变量时只影响这些变量。",
+     "From τ adds independent measurement noise δ·ε (e.g. gauge wear); only chosen variables if given."),
+    ("corr_change", "相关结构改变", "Correlation change", [_TAU, _p("corr_new", "新的相关系数", "New correlation", 0.0)],
+     "t≥τ 起变量间相关系数变为新值（相关结构类型不变，须正定）；不使用 δ。只用于多元过程。",
+     "From τ the correlation ρ changes (same structure type, must stay positive definite); δ unused. Multivariate only."),
+    ("sparse_shift", "稀疏偏移（指定变量）", "Sparse shift", [_p("delta", "偏移 δ（马氏距离）", "Shift δ (Mahalanobis)", 1.0), _TAU,
+                                                       {**_VARS, "label_zh": "指定变量（0 起算，必填）", "label_en": "Variables (0-based, required)"}, _VD],
+     "只在指定的几个变量上发生均值偏移，方向按 dᵀΣ⁻¹d = 1 标准化，δ 为马氏距离。只用于多元过程。",
+     "Mean shift on chosen variables only, direction normalised so dᵀΣ⁻¹d = 1. Multivariate only."),
+    ("sequential", "依次传播偏移", "Sequential shift", [_p("delta", "偏移 δ（全部加入后的马氏距离）", "Shift δ (final Mahalanobis)", 1.0), _TAU,
+                                                    {**_VARS, "label_zh": "按顺序的变量（0 起算，必填）", "label_en": "Variables in order (0-based, required)"},
+                                                    _VD, _p("seq_gap", "相邻变量间隔（步）", "Gap between variables", 20)],
+     "故障沿指定变量依次出现：第 i 个变量从 τ + i·间隔 起偏移，全部加入后与稀疏偏移相同。只用于多元过程。",
+     "Shift appears in the chosen variables one after another, the i-th starting at τ + i·gap. Multivariate only."),
+]
+
+
+def fault_catalog() -> List[Dict[str, Any]]:
+    """全部故障类型及其参数（网页据此生成故障选项与输入框）。"""
+    return [{"type": t, "name_zh": zh, "name_en": en, "params": [dict(p) for p in params],
+             "multivariate_only": t in MULTIVARIATE_ONLY, "desc_zh": dz, "desc_en": de}
+            for t, zh, en, params, dz, de in _FAULT_INFO]
+
+
+def _custom_autoload() -> None:
+    """第一次用到时把“方法论”页保存的自定义统计量登记到控制图库（每个进程一次；出错不影响其他功能）。"""
+    try:
+        from .method_api import autoload_once
+        autoload_once()
+    except Exception:
+        pass
+
+
+def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
+    ctype = d.get("type")
+    if ctype not in ("shewhart", "ewma", "cusum", "library"):
+        raise InputError("控制图须为 shewhart、ewma、cusum 或控制图库中的方法")
+    residual = bool(d.get("residual", False))
+    if residual and process.model != "ar1":
+        raise InputError("残差图只用于 AR(1) 过程")
+    if ctype == "library":
+        method, params = d.get("method"), d.get("params") or {}
+        if method not in REGISTRY and str(method).startswith("custom_"):
+            _custom_autoload()
+        if method not in REGISTRY:
+            raise InputError("控制图库中没有这个方法")
+        if not isinstance(params, dict) or len(params) > 10:
+            raise InputError("控制图参数格式不对")
+        try:
+            return ChartSpec(type="library", method=method, params=dict(params), residual=residual,
+                             phi_model=process.phi if residual else None)
+        except ValueError as e:
+            raise InputError(str(e))
+    try:
+        return ChartSpec(type=ctype, name=(str(d["name"])[:40] if d.get("name") else None),
+                         lam=_num(d, "lambda", 0.1, 0.01, 1.0),
+                         limits=d.get("limits", "steady"), k=_num(d, "k", 0.5, 0, 5),
+                         headstart=_num(d, "headstart", 0.0, 0, 50), residual=residual,
+                         phi_model=process.phi if residual else None)
+    except ValueError as e:
+        raise InputError(str(e))
+
+
+def _charts(req: Dict[str, Any], process: ProcessSpec) -> List[ChartSpec]:
+    charts = [parse_chart(c, process) for c in req.get("charts", [])]
+    if not charts:
+        raise InputError("请至少选择一个控制图")
+    if len(charts) > LIMITS["charts"]:
+        raise InputError(f"一次最多比较 {LIMITS['charts']} 个控制图")
+    for c in charts:
+        fam = REGISTRY[c.method].family if c.type == "library" else "univariate"
+        if fam == "ml":
+            if c.residual:
+                raise InputError("机器学习控制图暂不支持残差选项")
+            if process.dim < REGISTRY[c.method].min_dim:
+                raise InputError(f"{c.label()} 需要至少 {REGISTRY[c.method].min_dim} 个变量")
+            continue
+        mv = fam == "multivariate"
+        if process.dim > 1 and not mv:
+            raise InputError(f"{c.label()} 是单变量控制图；{process.dim} 维过程请选多元控制图")
+        if process.dim == 1 and mv:
+            raise InputError(f"{c.label()} 是多元控制图；请把变量个数设为 2 以上")
+        if mv and c.residual:
+            raise InputError("多元控制图暂不支持残差选项")
+    labels = [c.label() for c in charts]
+    if len(set(labels)) != len(labels):
+        raise InputError("控制图设置有重复")
+    return charts
+
+
+def presets() -> Dict[str, Any]:
+    return {"presets": PRESETS, "limits": LIMITS}
+
+
+def methods() -> Dict[str, Any]:
+    """控制图库中的方法及其可调参数（网页据此生成参数输入框）。含“方法论”页保存的自定义统计量。"""
+    _custom_autoload()
+    return {"methods": list_methods()}
+
+
+def _stat_list(stat, h: float) -> List[float]:
+    """转成可写入 JSON 的数字；"立即报警"类规则产生的无穷大画在控制限上方。"""
+    cap = 2.0 * h
+    return [round(float(v), 5) if math.isfinite(v) else cap for v in stat]
+
+
+def path_demo(req: Dict[str, Any]) -> Dict[str, Any]:
+    """生成一条序列，按目标 ARL₀ 校准每个控制图的控制限，返回统计量与报警点。"""
+    process = parse_process(req.get("process", {}))
+    fault = parse_fault(req.get("fault", {}), process=process)
+    charts = _charts(req, process)
+    length = _num(req, "length", 300, 10, LIMITS["length"], int)
+    seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
+    target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
+    n_cal = _num(req, "n_cal", 2000, 200, LIMITS["n_cal"], int)
+    x = simulate_path(process, length, seed, fault)
+    out = []
+    for ci, chart in enumerate(charts):
+        cal = calibrate_h(process, chart, target, n_cal, int(max(20 * target, 2000)), seed, ci)
+        r = chart_on_path(chart, x, cal["h"], process)
+        out.append({"name": chart.label(), "h": r["h"], "stat": _stat_list(r["stat"], r["h"]),
+                    "alarms": r["alarms"], "first_alarm": r["first_alarm"],
+                    "calibration_arl0": cal["calibration_arl0"], "n_cal": n_cal})
+    res = {"process": process.label(), "fault": fault.label(), "tau": fault.tau if fault.type != "none" else None,
+            "x": [round(float(v), 5) for v in x] if x.ndim == 1 else [[round(float(v), 5) for v in row] for row in x],
+            "dim": process.dim, "charts": out, "target_arl0": target,
+            "note": "控制限按目标 ARL₀ 用蒙特卡洛校准（同一过程、无故障）；这只是一条路径，报警早晚有偶然性，比较方法请看蒙特卡洛 ARL。"}
+    res["interpretation"] = interpret.path_demo(res)
+    return res
+
+
+def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
+    """校准 → 独立在控验证 → 各偏移下的失控 ARL（调用论文级实验引擎）。"""
+    process = parse_process(req.get("process", {}))
+    charts = _charts(req, process)
+    fault_req = req.get("fault", {"type": "mean_shift"})
+    ftype = fault_req.get("type", "mean_shift")
+    if ftype == "none":
+        raise InputError("ARL 评价需要选择一种故障类型")
+    deltas = fault_req.get("deltas", [0.5, 1.0])
+    if not isinstance(deltas, list) or not 1 <= len(deltas) <= LIMITS["deltas"]:
+        raise InputError(f"偏移量须为 1–{LIMITS['deltas']} 个数字")
+    faults = [parse_fault(fault_req, d, process=process) for d in deltas]  # 逐个校验
+    target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
+    cfg = {
+        "schema": "spc-lab-experiment/1", "seed": _num(req, "seed", 1, 0, 2**31 - 1, int),
+        "process": process.to_dict(), "charts": [c.to_dict() for c in charts],
+        "calibration": {"mode": "calibrated", "target_arl0": target,
+                        "n_cal": _num(req, "n_cal", 5000, 500, LIMITS["n_cal"], int),
+                        "n_val": _num(req, "n_val", 5000, 500, LIMITS["n_val"], int),
+                        "tolerance": 0.05, "precision": 0.03},
+        "faults": [{"type": ftype, "deltas": [f.delta for f in faults], "tau": faults[0].tau,
+                    "drift_period": faults[0].drift_period,
+                    # 扩展故障参数只在用到时写入，旧故障类型的配置与协议哈希不变
+                    **{k: v for k, v in faults[0].to_dict().items() if k in FAULT_EXTRA_FIELDS}}],
+        "n_oc": _num(req, "n_oc", 3000, 200, LIMITS["n_oc"], int),
+    }
+    res = run_experiment(cfg)
+    rows = []
+    for r in res["results"]:
+        ic = r["ic_validation"]
+        rows.append({"name": r["name"], "h": r["h"], "arl0": ic["restricted_mean"], "arl0_mcse": ic["mcse"],
+                     "status": ic["status"],
+                     "oc": [{"delta": o["fault"]["delta"], "arl": o["restricted_mean"], "mcse": o["mcse"],
+                             "censored": o["censored"], "ced": o.get("restricted_ced"),
+                             "ced_mcse": o.get("ced_mcse"), "p_alarm_before_tau": o.get("p_alarm_before_tau")}
+                            for o in r["oc"]]})
+    out = {"process": process.label(), "fault_type": ftype, "tau": faults[0].tau, "target_arl0": target,
+           "results": rows, "warnings": res["warnings"], "protocol_hash": res["protocol_hash"],
+           "seconds": res["seconds"], "config": cfg}
+    out["interpretation"] = interpret.arl_study(out)
+    return out
+
+
+# ====================================================================== 数据集
+from .store import STORE, DataError  # noqa: E402
+
+
+def _dataset(req: Dict[str, Any]):
+    try:
+        return STORE.get(req.get("dataset"))
+    except DataError as e:
+        raise InputError(str(e))
+
+
+def data_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
+    return {"datasets": STORE.list()}
+
+
+def data_simulate(req: Dict[str, Any]) -> Dict[str, Any]:
+    """按"模拟"页的过程与故障设置生成一个数据集，供控制图、能力分析、检验使用。"""
+    process = parse_process(req.get("process", {}))
+    fault = parse_fault(req.get("fault", {}), process=process)
+    length = _num(req, "length", 300, 10, LIMITS["length"] * 20, int)
+    seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
+    shift, scale = _num(req, "mean", 0.0, -1e9, 1e9), _num(req, "sd", 1.0, 1e-12, 1e9)
+    x = simulate_path(process, length, seed, fault) * scale + shift
+    cols: Dict[str, Any] = {"t": np.arange(1, length + 1, dtype=float)}
+    if x.ndim == 1:
+        cols["x"] = x
+    else:
+        for j in range(x.shape[1]):
+            cols[f"x{j + 1}"] = x[:, j]
+    name = str(req.get("name") or f"模拟：{process.label()}，{fault.label()}")
+    meta = {"process": process.label(), "fault": fault.label(), "seed": seed, "length": length,
+            "tau": fault.tau if fault.type != "none" else None, "mean": shift, "sd": scale}
+    # 保存完整请求参数，存入“我的数据集”后可以原样重新生成
+    meta["request"] = {k: req[k] for k in ("process", "fault", "length", "seed", "mean", "sd") if k in req}
+    try:
+        ds = STORE.add(name, cols, "simulated", meta)
+    except DataError as e:
+        raise InputError(str(e))
+    return {"dataset": ds.info(), "datasets": STORE.list()}
+
+
+def _cell(v):
+    if isinstance(v, (float, np.floating)):
+        return round(float(v), 10) if math.isfinite(v) else None
+    return v
+
+
+def data_preview(req: Dict[str, Any]) -> Dict[str, Any]:
+    ds = _dataset(req)
+    offset = _num(req, "offset", 0, 0, max(ds.rows - 1, 0), int)
+    limit = _num(req, "limit", 100, 1, 500, int)
+    names = list(ds.columns)
+    rows = [[_cell(ds.columns[c][i]) for c in names] for i in range(offset, min(offset + limit, ds.rows))]
+    return {"dataset": ds.info(), "summary": ds.summary(), "offset": offset, "rows": rows}
+
+
+def data_export(req: Dict[str, Any]) -> Dict[str, Any]:
+    """把数据集转成 CSV 文本（网页端加上 BOM 后下载，Excel 能正确显示中文）。缺失值写成空白。"""
+    import csv
+    import io
+    ds = _dataset(req)
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(list(ds.columns))
+    cols = [ds.columns[c] for c in ds.columns]
+    num = [ds.is_numeric(c) for c in ds.columns]
+    def cell(v, numeric):
+        if not numeric:
+            return v
+        v = float(v)
+        if not np.isfinite(v):
+            return ""
+        return str(int(v)) if v.is_integer() and abs(v) < 1e15 else repr(v)
+    for i in range(ds.rows):
+        w.writerow([cell(col[i], n) for col, n in zip(cols, num)])
+    safe = "".join(ch for ch in ds.name if ch not in '\\/:*?"<>|')[:80] or "数据集"
+    return {"filename": f"{safe}.csv", "csv": buf.getvalue()}
+
+
+def data_delete(req: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        STORE.remove(req.get("dataset"))
+    except DataError as e:
+        raise InputError(str(e))
+    return {"datasets": STORE.list()}
+
+
+# ---------------------------------------------------------------------- 导入文件
+import secrets  # noqa: E402
+import threading  # noqa: E402
+from collections import OrderedDict  # noqa: E402
+
+from . import importer  # noqa: E402
+
+_UPLOADS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()  # 已上传、待确认的文件（只留最近 5 个）
+_UP_LOCK = threading.Lock()
+
+
+def data_upload(data: bytes, filename: str = "") -> Dict[str, Any]:
+    """第一步：读取文件，返回工作表列表和前 20 行原始内容，供用户选工作表、确认列名行。"""
+    try:
+        parsed = importer.read_file(data, filename)
+    except importer.ImportError_ as e:
+        raise InputError(str(e))
+    token = secrets.token_hex(8)
+    with _UP_LOCK:
+        _UPLOADS[token] = {"filename": filename, **parsed}
+        while len(_UPLOADS) > 5:
+            _UPLOADS.popitem(last=False)
+    return {"token": token, "kind": parsed["kind"], "note": parsed["note"], "filename": filename,
+            "sheets": [{"name": s["name"], "rows": len(s["rows"]), "preview": [r[:30] for r in s["rows"][:20]]}
+                       for s in parsed["sheets"]]}
+
+
+def data_import(req: Dict[str, Any]) -> Dict[str, Any]:
+    """第二步：按选定的工作表、列名行和跳过行数生成数据集。"""
+    with _UP_LOCK:
+        up = _UPLOADS.get(str(req.get("token")))
+    if up is None:
+        raise InputError("上传的文件已过期，请重新选择文件")
+    names = [s["name"] for s in up["sheets"]]
+    sheet = req.get("sheet", names[0])
+    if sheet not in names:
+        raise InputError("没有这个工作表")
+    rows = up["sheets"][names.index(sheet)]["rows"]
+    try:
+        cols = importer.to_columns(rows, header=bool(req.get("header", True)),
+                                   skip=_num(req, "skip", 0, 0, max(len(rows) - 1, 0), int))
+    except importer.ImportError_ as e:
+        raise InputError(str(e))
+    base_name = (up["filename"] or "导入数据").rsplit(".", 1)[0]
+    name = str(req.get("name") or (base_name if len(names) == 1 else f"{base_name} · {sheet}"))
+    meta = {"file": up["filename"], "sheet": sheet if up["kind"] == "xlsx" else None, "note": up["note"]}
+    try:
+        ds = STORE.add(name, cols["columns"], "imported", meta)
+    except DataError as e:
+        raise InputError(str(e))
+    return {"dataset": ds.info(), "datasets": STORE.list()}
+
+
+# ---------------------------------------------------------------------- 数据整理（生成新数据集，原数据不变）
+def _cols_arg(req: Dict[str, Any], ds, key: str = "columns", numeric: bool = False, min_n: int = 1) -> List[str]:
+    cols = req.get(key) or []
+    if not isinstance(cols, list) or not min_n <= len(cols) <= 500:
+        raise InputError(f"请至少选择 {min_n} 列")
+    for c in cols:
+        if c not in ds.columns:
+            raise InputError(f"没有列「{c}」")
+        if numeric and not ds.is_numeric(c):
+            raise InputError(f"列「{c}」不是数值列")
+    return cols
+
+
+def data_transform(req: Dict[str, Any]) -> Dict[str, Any]:
+    """op = select（只保留这些列）/ dropna（删去所选列有缺失的行）/ subgroup（按固定大小加子组列）
+    / stack（多列合成一列：宽表转长表，行号作为子组）。"""
+    ds = _dataset(req)
+    op = req.get("op")
+    cols: Dict[str, Any] = OrderedDict()
+    note = None
+    if op == "select":
+        for c in _cols_arg(req, ds):
+            cols[c] = ds.columns[c]
+        desc = "选列"
+    elif op == "dropna":
+        use = _cols_arg(req, ds)
+        keep = np.ones(ds.rows, dtype=bool)
+        for c in use:
+            col = ds.columns[c]
+            keep &= np.isfinite(col) if ds.is_numeric(c) else np.array([v != "" for v in col])
+        if not keep.any():
+            raise InputError("删去缺失值后没有剩下的行")
+        for c, col in ds.columns.items():
+            cols[c] = col[keep] if isinstance(col, np.ndarray) else [v for v, k in zip(col, keep) if k]
+        desc = f"删去 {int((~keep).sum())} 行缺失"
+    elif op == "subgroup":
+        n = _num(req, "size", 5, 1, 10000, int)
+        cols.update(ds.columns)
+        name = str(req.get("name") or "子组")
+        cols[name] = (np.arange(ds.rows) // n + 1).astype(float)
+        desc = f"每 {n} 行一组"
+        note = f"每 {n} 行一个子组" + (f"，最后一组只有 {ds.rows % n} 行" if ds.rows % n else "")
+    elif op == "stack":
+        use = _cols_arg(req, ds, numeric=True, min_n=2)
+        vals = np.column_stack([ds.columns[c] for c in use])
+        cols["子组"] = np.repeat(np.arange(1, ds.rows + 1, dtype=float), len(use))
+        cols["来源列"] = [c for _ in range(ds.rows) for c in use]
+        cols[str(req.get("name") or "值")] = vals.ravel()
+        desc = f"{len(use)} 列合成一列"
+    else:
+        raise InputError("不支持的整理操作")
+    try:
+        new = STORE.add(str(req.get("new_name") or f"{ds.name}（{desc}）"), cols, ds.source,
+                        {**{k: v for k, v in ds.meta.items() if not isinstance(v, dict)}, "from": ds.name, "op": desc})
+    except DataError as e:
+        raise InputError(str(e))
+    return {"dataset": new.info(), "datasets": STORE.list(), "note": note or desc}

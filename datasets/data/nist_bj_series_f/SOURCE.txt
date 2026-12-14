@@ -1,0 +1,24 @@
+Dataset: nist_bj_series_f
+Original file: F_SERIES.DAT
+Downloaded from (official NIST Dataplot repository on GitHub):
+  https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/F_SERIES.DAT
+Same file is listed on the NIST/SEMATECH e-Handbook datasets page:
+  https://itl.nist.gov/div898/handbook/datasets.htm
+Handbook page that uses it: https://itl.nist.gov/div898/handbook/pmc/section4/pmc449.htm
+SHA-256 of F_SERIES.DAT: 74cc73a31c9cbfaadfaedda41b2e39c434d64b6fe607eb9b43b34dcce4b17b7b
+Size: 754 bytes
+Retrieved: 2026-12-12
+
+License: Dataplot is distributed under the NIST Public Domain Notice (SPDX: NIST-PD),
+see https://raw.githubusercontent.com/usnistgov/dataplot/master/LICENSE.txt and
+https://www.nist.gov/open/license . Works of NIST employees are not subject to copyright
+protection in the United States (17 U.S.C. 105); they may be protected in other countries.
+
+Attribution (requested by NIST): Source: National Institute of Standards and Technology (NIST),
+NIST/SEMATECH e-Handbook of Statistical Methods, https://www.itl.nist.gov/div898/handbook/
+
+Modification notice (requested by NIST for modified works):
+  2026-12-12: series_f.csv was derived from F_SERIES.DAT. The numbers are unchanged; only the text
+  header was dropped and the table was rewritten as UTF-8 CSV with a header row.
+  Added a time index column 't' (1..70) and a header row.
+  F_SERIES.DAT itself is the unmodified original.

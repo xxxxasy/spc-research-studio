@@ -116,7 +116,10 @@ class OrchestratorTests(unittest.TestCase):
         run = self.new_run()
         self.assertEqual(run.state["pending_gate"], "H0")
         self.assertTrue((run.dir / "review" / "H0.md").exists())
-        self.assertFalse(os.access(run.dir / "contract.json", os.W_OK))
+        # 检查权限位而不是 os.access：root 用户（如 Docker、云端容器）对只读文件也有写权限，
+        # os.access 会返回 True，导致测试在这些环境里误报失败
+        mode = (run.dir / "contract.json").stat().st_mode
+        self.assertFalse(mode & (stat.S_IWUSR | stat.S_IWGRP | stat.S_IWOTH))
         with self.assertRaises(OrchestratorError):
             run.approve("H1", "我", select=["I1"])          # 不是当前审核点
         with self.assertRaises(OrchestratorError):

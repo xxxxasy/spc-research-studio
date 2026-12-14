@@ -1,0 +1,230 @@
+"""SPC 科研控制台的本地网页服务（只用 Python 标准库）。
+
+    python -m spc_lab.studio            # 启动并自动打开浏览器
+    python -m spc_lab.studio --port 0   # 随机端口
+
+只监听本机 127.0.0.1；拒绝其他主机名（防 DNS 重绑定）和跨站来源的请求；请求体上限 64 KB（报告、项目文件和研究笔记本的大请求除外）。
+"""
+from __future__ import annotations
+
+import json
+import threading
+import traceback
+import webbrowser
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any, Callable, Dict
+
+from urllib.parse import unquote
+
+from . import (analysis, api, assistant, causal_api, compare, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, profile, report, repro_api,
+               samples, sweep)
+
+STATIC = Path(__file__).resolve().parent / "static"
+MAX_BODY = 64 * 1024
+# 带图片的报告和项目文件可以更大（仍只在本机传输）
+BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
+            "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
+            "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY, **method_api.BIG_BODY,
+            **paper_api.BIG_BODY, **profile.BIG_BODY, **repro_api.BIG_BODY, **knowledge_api.BIG_BODY,
+            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024}
+ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
+    "/api/path": api.path_demo,
+    "/api/arl": api.arl_study,
+    "/api/data/simulate": api.data_simulate,
+    "/api/data/preview": api.data_preview,
+    "/api/data/delete": api.data_delete,
+    "/api/data/export": api.data_export,
+    "/api/data/import": api.data_import,
+    "/api/data/transform": api.data_transform,
+    "/api/stats/normality": analysis.normality,
+    "/api/stats/capability": analysis.capability,
+    "/api/stats/test": analysis.hypothesis_test,
+    "/api/stats/forecast": analysis.forecast,
+    "/api/optimize": analysis.optimize,
+    "/api/stats/t2": analysis.multivariate,
+    "/api/stats/gage": analysis.gauge,
+    "/api/stats/glm": analysis.glm,
+    "/api/stats/alarm": analysis.explain_alarm,
+    "/api/stats/chart": analysis.control_chart,
+    "/api/compare": compare.compare_api,
+    "/api/diagram": diagram.diagram_api,
+    "/api/report/docx": report.report_docx,
+    "/api/report/figure_pdf": report.figure_pdf,
+    "/api/project/export": report.project_export,
+    "/api/project/import": report.project_import,
+    "/api/ai/config": assistant.configure,
+    "/api/ai/reset": assistant.reset,
+    "/api/ai/chat": assistant.chat,
+    "/api/ai/explain": assistant.explain,
+    "/api/ai/report": assistant.ai_report,
+    "/api/report/draft": draft.draft_api,
+    "/api/data/samples": samples.samples_api,
+    "/api/data/catalog": samples.catalog_api,
+    "/api/data/load_public": samples.load_public_api,
+    "/api/sweep": sweep.sweep_api,
+    **causal_api.ROUTES,
+    **method_api.ROUTES,
+    **health_api.ROUTES,
+    **notebook.ROUTES,
+    **library.ROUTES,
+    **paper_api.ROUTES,
+    **profile.ROUTES,
+    **assistant.EXTRA_ROUTES,
+    **repro_api.ROUTES,
+    **knowledge_api.ROUTES,
+}
+# 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
+knowledge.enable_meta_prior()
+GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
+    "/api/presets": api.presets,
+    "/api/methods": api.methods,
+    "/api/data/list": api.data_list,
+    "/api/ai/status": assistant.status,
+    "/api/diagram/templates": diagram.templates_api,
+    "/api/faults": lambda: {"faults": api.fault_catalog()},
+    "/api/causal/templates": causal_api.causal_templates,
+}
+STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
+# 只提供这个文件夹里列出的静态文件（不接受任意路径）
+STATIC_FILES = {f"/static/{f.name}": f for f in STATIC.iterdir() if f.suffix in STATIC_TYPES}
+
+
+def _static_file(path: str):
+    """按名字现查 static/ 里的 .js/.css（代码更新后不用重启也能拿到新文件；只认本目录里的普通文件名）。"""
+    if path in STATIC_FILES:
+        return STATIC_FILES[path]
+    if not path.startswith("/static/"):
+        return None
+    name = path[len("/static/"):]
+    if not name or "/" in name or "\\" in name or name.startswith("."):
+        return None
+    f = STATIC / name
+    if f.suffix in STATIC_TYPES and f.is_file() and f.parent == STATIC:
+        return f
+    return None
+
+
+class Handler(BaseHTTPRequestHandler):
+    server_version = "SPCConsole/0.2"
+
+    def log_message(self, fmt, *args):  # 安静一点：只打印错误
+        pass
+
+    # -------------------------------------------------------------- 安全检查
+    def _allowed_hosts(self):
+        port = self.server.server_address[1]
+        return {f"127.0.0.1:{port}", f"localhost:{port}"}
+
+    def _check(self) -> bool:
+        if self.headers.get("Host") not in self._allowed_hosts():
+            self._send(403, {"error": "只接受本机访问"})
+            return False
+        origin = self.headers.get("Origin")
+        if origin and origin.replace("http://", "", 1) not in self._allowed_hosts():
+            self._send(403, {"error": "拒绝跨站请求"})
+            return False
+        return True
+
+    # -------------------------------------------------------------- 响应
+    def _send(self, code: int, obj: Any = None, body: bytes = b"", ctype: str = "application/json") -> None:
+        if obj is not None:
+            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            ctype = "application/json; charset=utf-8"
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Content-Security-Policy",
+                         "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                         "img-src 'self' data: blob:; connect-src 'self'")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if not self._check():
+            return
+        path = self.path.split("?", 1)[0]
+        if path in ("/", "/index.html"):
+            self._send(200, body=(STATIC / "index.html").read_bytes(), ctype="text/html; charset=utf-8")
+        elif path in GET_ROUTES:
+            self._send(200, GET_ROUTES[path]())
+        elif _static_file(path) is not None:
+            f = _static_file(path)
+            self._send(200, body=f.read_bytes(), ctype=STATIC_TYPES[f.suffix])
+        else:
+            self._send(404, {"error": "没有这个页面"})
+
+    def _upload(self):
+        """上传文件：请求体是文件原始字节（上限 25 MB），文件名放在 X-Filename 头里（URL 编码）。"""
+        if not (self.headers.get("Content-Type") or "").startswith("application/octet-stream"):
+            return self._send(415, {"error": "上传须为文件内容"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if not 0 < n <= importer.MAX_UPLOAD:
+            return self._send(413, {"error": "文件为空或超过 25 MB"})
+        name = unquote(self.headers.get("X-Filename") or "")[:200]
+        data = self.rfile.read(n)
+        try:
+            self._send(200, api.data_upload(data, name))
+        except api.InputError as e:
+            self._send(400, {"error": str(e)})
+        except Exception as e:
+            traceback.print_exc()
+            self._send(500, {"error": f"读取文件出错：{type(e).__name__}: {e}"})
+
+    def do_POST(self):
+        if not self._check():
+            return
+        if self.path == "/api/data/upload":
+            return self._upload()
+        fn = ROUTES.get(self.path)
+        if fn is None:
+            return self._send(404, {"error": "没有这个接口"})
+        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            return self._send(415, {"error": "请求须为 JSON"})
+        try:
+            n = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            n = -1
+        if not 0 < n <= BIG_BODY.get(self.path, MAX_BODY):
+            return self._send(413, {"error": "请求体为空或过大"})
+        try:
+            req = json.loads(self.rfile.read(n).decode("utf-8"))
+            if not isinstance(req, dict):
+                raise api.InputError("请求须为 JSON 对象")
+            self._send(200, fn(req))
+        except (api.InputError, json.JSONDecodeError, UnicodeDecodeError) as e:
+            self._send(400, {"error": str(e)})
+        except RuntimeError as e:  # 例如校准范围内达不到目标 ARL₀
+            self._send(422, {"error": str(e)})
+        except Exception as e:  # 程序错误：终端打印详情，网页显示简要信息
+            traceback.print_exc()
+            self._send(500, {"error": f"计算出错：{type(e).__name__}: {e}"})
+
+
+def make_server(port: int = 8765) -> ThreadingHTTPServer:
+    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    httpd.daemon_threads = True
+    return httpd
+
+
+def serve(port: int = 8765, open_browser: bool = True) -> None:
+    httpd = make_server(port)
+    added = samples.load_samples()
+    url = f"http://127.0.0.1:{httpd.server_address[1]}/"
+    print(f"SPC 科研控制台已启动：{url}")
+    if added:
+        print(f"已放入 {len(added)} 份示例数据，可在“数据”页删除。")
+    print("关闭此窗口或按 Ctrl+C 即可停止。")
+    if open_browser:
+        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+    try:
+        httpd.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    finally:
+        httpd.server_close()

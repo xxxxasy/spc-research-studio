@@ -1,0 +1,24 @@
+Dataset: nist_standard_resistor
+Original file: DZIUBA1.DAT
+Downloaded from (official NIST Dataplot repository on GitHub):
+  https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/DZIUBA1.DAT
+Same file is listed on the NIST/SEMATECH e-Handbook datasets page:
+  https://itl.nist.gov/div898/handbook/datasets.htm
+Handbook page that uses it: https://itl.nist.gov/div898/handbook/datasets.htm
+SHA-256 of DZIUBA1.DAT: ccec9e416d96a843e173f2d6f102658a95a023101a850f07bac574c906dd9b47
+Size: 20044 bytes
+Retrieved: 2026-12-12
+
+License: Dataplot is distributed under the NIST Public Domain Notice (SPDX: NIST-PD),
+see https://raw.githubusercontent.com/usnistgov/dataplot/master/LICENSE.txt and
+https://www.nist.gov/open/license . Works of NIST employees are not subject to copyright
+protection in the United States (17 U.S.C. 105); they may be protected in other countries.
+
+Attribution (requested by NIST): Source: National Institute of Standards and Technology (NIST),
+NIST/SEMATECH e-Handbook of Statistical Methods, https://www.itl.nist.gov/div898/handbook/
+
+Modification notice (requested by NIST for modified works):
+  2026-12-12: standard_resistor.csv was derived from DZIUBA1.DAT. The numbers are unchanged; only the text
+  header was dropped and the table was rewritten as UTF-8 CSV with a header row.
+  Added an ISO 'date' column built from month/day/2-digit year (years 80-85 read as 1980-1985); the year column holds the 4-digit year.
+  DZIUBA1.DAT itself is the unmodified original.

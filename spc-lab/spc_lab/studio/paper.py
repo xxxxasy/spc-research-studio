@@ -1,0 +1,1345 @@
+"""论文导出：把控制台里的方法、模拟和实证结果整理成一篇论文草稿，导出 LaTeX（含 BibTeX）、Markdown 和 Word。
+
+数据模型（存成 $SPC_LAB_HOME/papers/<id>.json，先写临时文件再替换）::
+
+    {"format": "spc-paper", "version": 1, "id": "p-…", "title", "author", "lang": "zh"|"en",
+     "created", "updated",
+     "chapters": [{"key": "abstract"|"intro"|"method"|"simulation"|"empirical"|"discussion"|"conclusion"|"references",
+                   "title": "摘要", "blocks": [块, …]}, …],          # 固定 8 章，顺序不变
+     "provenance": [{"id": "prov-…", "kind": "sweep"|"method"|"builtin"|"health"|"analysis"|"repro",
+                     "label", "seed", "config_hash", "time", "detail"}]}
+
+块（block）::
+
+    {"type": "heading",   "text"}                                     小节标题
+    {"type": "paragraph", "text"}                                     正文；行内公式写 $…$；
+                                                                      交叉引用写 [[fig:键]] / [[tab:键]] / [[eq:键]]；
+                                                                      引用文献写 [@键] 或 [@键1; @键2]
+    {"type": "equation",  "key": "eq:…",  "latex"}                    独立公式（不含 $ 与环境）
+    {"type": "figure",    "key": "fig:…", "caption", "svg"}           图（SVG 文字）
+    {"type": "table",     "key": "tab:…", "caption", "headers", "rows", "note"}
+    {"type": "citation",  "keys": [...]}                              一组文献引用（单独成段）
+    任何块都可以带 "prov": 出处编号，导出时在题注或段末注明出处（运行种子、配置指纹、时间）。
+
+图、表、公式按出现顺序自动编号；导出时 [[fig:键]] 换成“图 3”（LaTeX 里是 图~\\ref{fig:键}）。
+引用键来自研究笔记本的文献卡片（notebook.cite_keys），refs.bib 只收正文里真正引用到的条目；
+不在卡片里的键不会写进 refs.bib，并在 warnings 里列出。
+
+只用标准库和 numpy；所有输入检查类型和长度，出错时抛 InputError（中文原因）。
+"""
+from __future__ import annotations
+
+import base64
+import hashlib
+import io
+import json
+import os
+import re
+import secrets
+import threading
+import time
+import zipfile
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
+from . import notebook, report
+from .api import InputError
+
+FORMAT = "spc-paper"
+VERSION = 1
+CHAPTERS: List[Tuple[str, str, str]] = [
+    ("abstract", "摘要", "Abstract"), ("intro", "引言", "Introduction"), ("method", "方法", "Methodology"),
+    ("simulation", "数值模拟", "Simulation study"), ("empirical", "实证分析", "Empirical analysis"),
+    ("discussion", "讨论", "Discussion"), ("conclusion", "结论", "Conclusion"), ("references", "参考文献", "References"),
+]
+CHAPTER_KEYS = [k for k, _, _ in CHAPTERS]
+BLOCK_TYPES = ("heading", "paragraph", "equation", "figure", "table", "citation")
+MAX_PAPERS = 200
+MAX_BLOCKS = 400              # 每章
+MAX_TEXT = 40_000             # 每段
+MAX_SVG = 6 * 1024 * 1024     # 每张图
+MAX_FILE = 30 * 1024 * 1024   # 整个论文文件
+MAX_ROWS, MAX_COLS = 300, 30
+MAX_PROV = 300
+_ID_RE = re.compile(r"^p-[0-9a-f]{8,24}$")
+_KEY_RE = re.compile(r"^(fig|tab|eq):[A-Za-z0-9][A-Za-z0-9-]{0,47}$")
+_CITE_KEY_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9:_.\-]{0,79}$")
+_REF_TOKEN = re.compile(r"\[\[(fig|tab|eq):([A-Za-z0-9][A-Za-z0-9-]{0,47})\]\]")
+_CITE_TOKEN = re.compile(r"\[(@[^\[\]\n]{1,400})\]")
+_lock = threading.RLock()
+
+PREFIX = {"zh": {"fig": "图", "tab": "表", "eq": "式"}, "en": {"fig": "Figure", "tab": "Table", "eq": "Eq."}}
+
+
+# ====================================================================== 文件
+def _home() -> Path:
+    return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+
+
+def papers_dir() -> Path:
+    return _home() / "papers"
+
+
+def _check_id(v: Any) -> str:
+    if not isinstance(v, str) or not _ID_RE.match(v):
+        raise InputError("论文编号格式不对")
+    return v
+
+
+def _file(pid: str) -> Path:
+    return papers_dir() / f"{_check_id(pid)}.json"
+
+
+def _now() -> str:
+    return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def _atomic_write(f: Path, obj: Dict[str, Any]) -> None:
+    body = json.dumps(obj, ensure_ascii=False, indent=1).encode("utf-8")
+    if len(body) > MAX_FILE:
+        raise InputError("论文文件超过 30 MB：请删掉一些图，或把大图换成更简单的 SVG")
+    try:
+        f.parent.mkdir(parents=True, exist_ok=True)
+        tmp = f.with_name(f.name + f".{secrets.token_hex(4)}.tmp")
+        tmp.write_bytes(body)
+        try:
+            os.chmod(tmp, 0o600)
+        except OSError:
+            pass
+        os.replace(tmp, f)
+    except OSError as e:
+        raise InputError(f"保存论文失败（{f}）：{e}")
+
+
+def _read(f: Path) -> Optional[Dict[str, Any]]:
+    try:
+        d = json.loads(f.read_text("utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return None
+    return d if isinstance(d, dict) and d.get("format") == FORMAT else None
+
+
+# ====================================================================== 检查与清理
+def _s(v: Any, n: int, keep_newlines: bool = True) -> str:
+    if v is None:
+        return ""
+    if not isinstance(v, (str, int, float)) or isinstance(v, bool):
+        raise InputError("文字字段须为字符串")
+    s = str(v).replace("\r\n", "\n").replace("\r", "\n").replace("\x00", "")
+    if not keep_newlines:
+        s = " ".join(s.split())
+    if len(s) > n:
+        raise InputError(f"有一段文字超过 {n} 字的上限，请拆成几段")
+    return s
+
+
+_SVG_BAD = [re.compile(r"<script\b.*?</script\s*>", re.S | re.I), re.compile(r"<script\b[^>]*/>", re.I),
+            re.compile(r"\son[a-zA-Z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)"),
+            re.compile(r"<foreignObject\b.*?</foreignObject\s*>", re.S | re.I)]
+
+
+def clean_svg(svg: Any) -> str:
+    if svg in (None, ""):
+        return ""
+    if not isinstance(svg, str):
+        raise InputError("图须为 SVG 文字")
+    if len(svg.encode("utf-8")) > MAX_SVG:
+        raise InputError("单张图的 SVG 超过 6 MB")
+    s = svg.strip()
+    body = re.sub(r"^(<\?xml[^>]*\?>\s*)?(<!--.*?-->\s*)*", "", s, flags=re.S)
+    if not body.startswith("<svg"):
+        raise InputError("图须为 SVG（以 <svg 开头）")
+    for rx in _SVG_BAD:      # 去掉脚本与事件属性：文件会被别的软件打开
+        s = rx.sub("", s)
+    s = re.sub(r"(href\s*=\s*[\"'])\s*javascript:[^\"']*", r"\1#", s, flags=re.I)
+    if "xmlns=" not in s[:400]:
+        s = s.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
+    return s
+
+
+def _clean_key(v: Any, kind: str) -> str:
+    if v in (None, ""):
+        return ""
+    if not isinstance(v, str) or not _KEY_RE.match(v) or not v.startswith(kind + ":"):
+        raise InputError(f"编号键须写成 {kind}:名字（字母、数字、短横线）")
+    return v
+
+
+def _clean_cites(v: Any) -> List[str]:
+    if v in (None, ""):
+        return []
+    if isinstance(v, str):
+        v = [x.strip().lstrip("@") for x in re.split(r"[,;\s]+", v) if x.strip()]
+    if not isinstance(v, list) or len(v) > 60:
+        raise InputError("引用键须为列表（最多 60 个）")
+    out = []
+    for k in v:
+        if not isinstance(k, str) or not _CITE_KEY_RE.match(k.lstrip("@")):
+            raise InputError(f"引用键格式不对：{str(k)[:40]}")
+        k = k.lstrip("@")
+        if k not in out:
+            out.append(k)
+    return out
+
+
+def _clean_block(b: Any) -> Dict[str, Any]:
+    if not isinstance(b, dict):
+        raise InputError("每个块须为对象")
+    t = b.get("type")
+    if t not in BLOCK_TYPES:
+        raise InputError(f"块类型须为 {', '.join(BLOCK_TYPES)}")
+    out: Dict[str, Any] = {"type": t}
+    if t in ("heading", "paragraph"):
+        out["text"] = _s(b.get("text"), 500 if t == "heading" else MAX_TEXT, keep_newlines=(t == "paragraph"))
+    elif t == "equation":
+        out["key"] = _clean_key(b.get("key"), "eq")
+        out["latex"] = _s(b.get("latex"), 8000).strip().strip("$").strip()
+    elif t == "figure":
+        out["key"] = _clean_key(b.get("key"), "fig")
+        out["caption"] = _s(b.get("caption"), 2000, keep_newlines=False)
+        out["svg"] = clean_svg(b.get("svg"))
+    elif t == "table":
+        out["key"] = _clean_key(b.get("key"), "tab")
+        out["caption"] = _s(b.get("caption"), 2000, keep_newlines=False)
+        heads = b.get("headers") or []
+        rows = b.get("rows") or []
+        if not isinstance(heads, list) or not isinstance(rows, list):
+            raise InputError("表格的 headers / rows 须为列表")
+        if len(heads) > MAX_COLS or len(rows) > MAX_ROWS:
+            raise InputError(f"表格最多 {MAX_ROWS} 行、{MAX_COLS} 列")
+        out["headers"] = [_s(h, 300, False) for h in heads]
+        clean_rows = []
+        for r in rows:
+            if not isinstance(r, list) or len(r) > MAX_COLS:
+                raise InputError(f"表格每行须为列表，最多 {MAX_COLS} 列")
+            clean_rows.append([_s(c if c is not None else "", 300, False) for c in r])
+        out["rows"] = clean_rows
+        out["note"] = _s(b.get("note"), 2000, keep_newlines=False)
+    elif t == "citation":
+        out["keys"] = _clean_cites(b.get("keys"))
+    if b.get("prov"):
+        if not isinstance(b["prov"], str) or not re.fullmatch(r"prov-[0-9a-f]{6,24}", b["prov"]):
+            raise InputError("出处编号格式不对")
+        out["prov"] = b["prov"]
+    return out
+
+
+def _clean_prov(p: Any) -> Dict[str, Any]:
+    if not isinstance(p, dict) or not isinstance(p.get("id"), str) or not re.fullmatch(r"prov-[0-9a-f]{6,24}", p["id"]):
+        raise InputError("出处记录格式不对")
+    seed = p.get("seed")
+    if seed is not None and (not isinstance(seed, int) or isinstance(seed, bool)):
+        seed = None
+    detail = p.get("detail") if isinstance(p.get("detail"), dict) else {}
+    try:
+        detail_s = json.dumps(detail, ensure_ascii=False)
+    except (TypeError, ValueError):
+        detail_s = "{}"
+    if len(detail_s) > 20000:
+        detail = {"note": "详细设置过长，已省略"}
+    return {"id": p["id"], "kind": _s(p.get("kind"), 20, False), "label": _s(p.get("label"), 300, False),
+            "seed": seed, "config_hash": _s(p.get("config_hash"), 64, False), "time": _s(p.get("time"), 40, False),
+            "detail": detail}
+
+
+def _dedupe_keys(chapters: List[Dict[str, Any]]) -> List[str]:
+    """补齐缺失的编号键、把重复的键改名；返回提示。"""
+    seen, notes, counters = set(), [], {"fig": 0, "tab": 0, "eq": 0}
+    for ch in chapters:
+        for b in ch["blocks"]:
+            kind = {"figure": "fig", "table": "tab", "equation": "eq"}.get(b["type"])
+            if not kind:
+                continue
+            counters[kind] += 1
+            k = b.get("key") or f"{kind}:{ch['key']}-{counters[kind]}"
+            if k in seen:
+                base, n = k, 2
+                while f"{base}-{n}" in seen:
+                    n += 1
+                notes.append(f"编号键 {k} 重复，第二个已改成 {base}-{n}")
+                k = f"{base}-{n}"
+            seen.add(k)
+            b["key"] = k
+    return notes
+
+
+def clean_paper(d: Any) -> Tuple[Dict[str, Any], List[str]]:
+    if not isinstance(d, dict):
+        raise InputError("论文内容须为对象")
+    lang = "en" if d.get("lang") == "en" else "zh"
+    src = {c.get("key"): c for c in (d.get("chapters") or []) if isinstance(c, dict)}
+    if d.get("chapters") is not None and not isinstance(d.get("chapters"), list):
+        raise InputError("chapters 须为列表")
+    chapters = []
+    for key, zh, en in CHAPTERS:
+        c = src.get(key) or {}
+        blocks = c.get("blocks") or []
+        if not isinstance(blocks, list):
+            raise InputError("每章的 blocks 须为列表")
+        if len(blocks) > MAX_BLOCKS:
+            raise InputError(f"每章最多 {MAX_BLOCKS} 个块")
+        title = _s(c.get("title"), 120, False) or (en if lang == "en" else zh)
+        chapters.append({"key": key, "title": title, "blocks": [_clean_block(b) for b in blocks]})
+    notes = _dedupe_keys(chapters)
+    prov = d.get("provenance") or []
+    if not isinstance(prov, list) or len(prov) > MAX_PROV:
+        raise InputError(f"出处记录最多 {MAX_PROV} 条")
+    provs, ids = [], set()
+    for p in prov:
+        cp = _clean_prov(p)
+        if cp["id"] not in ids:
+            provs.append(cp)
+            ids.add(cp["id"])
+    out = {"format": FORMAT, "version": VERSION, "title": _s(d.get("title"), 300, False) or "未命名论文",
+           "author": _s(d.get("author"), 300, False), "lang": lang, "chapters": chapters, "provenance": provs}
+    return out, notes
+
+
+def empty_paper(title: str = "", lang: str = "zh") -> Dict[str, Any]:
+    return clean_paper({"title": title or "未命名论文", "lang": lang})[0]
+
+
+# ====================================================================== 增删查
+def list_papers() -> List[Dict[str, Any]]:
+    d = papers_dir()
+    out = []
+    if d.is_dir():
+        for f in sorted(d.glob("p-*.json")):
+            p = _read(f)
+            if not p or not _ID_RE.match(str(p.get("id", ""))):
+                continue
+            nblocks = sum(len(c.get("blocks") or []) for c in p.get("chapters") or [])
+            out.append({"id": p["id"], "title": p.get("title", ""), "updated": p.get("updated", ""),
+                        "created": p.get("created", ""), "blocks": nblocks, "lang": p.get("lang", "zh")})
+    out.sort(key=lambda x: x["updated"], reverse=True)
+    return out
+
+
+def get_paper(pid: str) -> Dict[str, Any]:
+    p = _read(_file(pid))
+    if not p:
+        raise InputError("找不到这篇论文（可能已被删除）")
+    return p
+
+
+def save_paper(d: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+    clean, notes = clean_paper(d)
+    with _lock:
+        pid = d.get("id")
+        if pid:
+            old = get_paper(pid)
+            clean["id"], clean["created"] = old["id"], old.get("created") or _now()
+        else:
+            if len(list_papers()) >= MAX_PAPERS:
+                raise InputError(f"最多保存 {MAX_PAPERS} 篇论文；请先删掉一些")
+            clean["id"], clean["created"] = f"p-{secrets.token_hex(6)}", _now()
+        clean["updated"] = _now()
+        _atomic_write(_file(clean["id"]), clean)
+    return clean, notes
+
+
+def delete_paper(pid: str) -> bool:
+    f = _file(pid)
+    with _lock:
+        try:
+            f.unlink()
+            return True
+        except FileNotFoundError:
+            return False
+        except OSError as e:
+            raise InputError(f"删除失败：{e}")
+
+
+# ====================================================================== 编号与交叉引用
+def numbering(paper: Dict[str, Any]) -> Dict[str, Any]:
+    """{"labels": {键: {"kind","number","chapter"}}, "figures": n, "tables": n, "equations": n,
+        "missing_refs": [...], "cited": [...]}"""
+    labels: Dict[str, Dict[str, Any]] = {}
+    count = {"fig": 0, "tab": 0, "eq": 0}
+    for ch in paper["chapters"]:
+        for b in ch["blocks"]:
+            kind = {"figure": "fig", "table": "tab", "equation": "eq"}.get(b["type"])
+            if kind and b.get("key"):
+                count[kind] += 1
+                labels[b["key"]] = {"kind": kind, "number": count[kind], "chapter": ch["key"]}
+    missing, cited = [], []
+    for ch in paper["chapters"]:
+        for b in ch["blocks"]:
+            for txt in _texts(b):
+                for m in _REF_TOKEN.finditer(txt):
+                    k = f"{m.group(1)}:{m.group(2)}"
+                    if k not in labels and k not in missing:
+                        missing.append(k)
+            for k in _block_cites(b):
+                if k not in cited:
+                    cited.append(k)
+    return {"labels": labels, "figures": count["fig"], "tables": count["tab"], "equations": count["eq"],
+            "missing_refs": missing, "cited": cited}
+
+
+def _texts(b: Dict[str, Any]) -> List[str]:
+    if b["type"] in ("paragraph", "heading"):
+        return [b.get("text", "")]
+    if b["type"] in ("figure", "table"):
+        return [b.get("caption", ""), b.get("note", "")]
+    return []
+
+
+def parse_cites(text: str) -> List[Tuple[int, int, List[str]]]:
+    """找出 [@a; @b] 形式的引用：返回 (起点, 终点, 键列表)。"""
+    out = []
+    for m in _CITE_TOKEN.finditer(text or ""):
+        parts = [x.strip() for x in re.split(r"[;,]", m.group(1))]
+        keys = [x[1:] for x in parts if x.startswith("@") and _CITE_KEY_RE.match(x[1:] or "-")]
+        if keys and len(keys) == len([x for x in parts if x]):
+            out.append((m.start(), m.end(), keys))
+    return out
+
+
+def _block_cites(b: Dict[str, Any]) -> List[str]:
+    if b["type"] == "citation":
+        return list(b.get("keys") or [])
+    out = []
+    for t in _texts(b):
+        for _, _, keys in parse_cites(t):
+            out.extend(keys)
+    return out
+
+
+def _ref_word(kind: str, num: Optional[int], lang: str) -> str:
+    w = PREFIX[lang][kind]
+    if num is None:
+        return f"{w} ??"
+    if kind == "eq":
+        return f"式 ({num})" if lang == "zh" else f"Eq. ({num})"
+    return f"{w} {num}"
+
+
+# ====================================================================== 出处
+def config_hash(cfg: Any) -> str:
+    try:
+        s = json.dumps(cfg, ensure_ascii=False, sort_keys=True, default=str)
+    except (TypeError, ValueError):
+        s = str(cfg)
+    return hashlib.sha256(s.encode("utf-8")).hexdigest()[:12]
+
+
+def _prov_text(p: Optional[Dict[str, Any]], lang: str) -> str:
+    if not p:
+        return ""
+    parts = []
+    if p.get("label"):
+        parts.append(p["label"])
+    if p.get("seed") is not None:
+        parts.append(("随机种子 " if lang == "zh" else "seed ") + str(p["seed"]))
+    if p.get("config_hash"):
+        parts.append(("配置指纹 " if lang == "zh" else "config ") + p["config_hash"])
+    if p.get("time"):
+        parts.append(p["time"])
+    if not parts:
+        return ""
+    return ("（出处：" + "，".join(parts) + "）") if lang == "zh" else (" (Source: " + ", ".join(parts) + ")")
+
+
+def _new_prov(kind: str, label: str, seed: Optional[int], cfg: Any, when: str = "", detail: Any = None) -> Dict[str, Any]:
+    return {"id": f"prov-{secrets.token_hex(5)}", "kind": kind, "label": label, "seed": seed,
+            "config_hash": config_hash(cfg), "time": when or _now(),
+            "detail": detail if isinstance(detail, dict) else {}}
+
+
+# ====================================================================== 自动填入
+def _fmt(v: Any, nd: int = 2) -> str:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return "--"
+    if x != x:
+        return "--"
+    return f"{x:.1f}" if abs(x) >= 100 else f"{x:.{nd}f}"
+
+
+def _interp_lines(interp: Any, lang: str) -> Tuple[str, List[str], List[str]]:
+    if not isinstance(interp, dict):
+        return "", [], []
+    d = interp.get(lang) or interp.get("zh") or {}
+    if not isinstance(d, dict):
+        return "", [], []
+    head = str(d.get("headline") or "")
+    finds = [str(x) for x in (d.get("findings") or []) if isinstance(x, (str, int, float))]
+    cauts = [str(x) for x in (d.get("cautions") or []) if isinstance(x, (str, int, float))]
+    return head, finds, cauts
+
+
+def autofill_sweep(result: Any, svg: Any = None, lang: str = "zh", ran_at: str = "") -> Dict[str, Any]:
+    """从“ARL 校准与扫描”的结果生成数值模拟章节的块：设置说明、ARL 表、ARL 曲线图、解读。"""
+    if not isinstance(result, dict) or not isinstance(result.get("charts"), list) or not isinstance(result.get("deltas"), list) \
+            or not result["charts"]:
+        raise InputError("还没有“ARL 校准与扫描”的结果：请先在那一页运行一次扫描")
+    charts, deltas = result["charts"], result["deltas"]
+    for c in charts:
+        if not isinstance(c, dict) or not isinstance(c.get("rows"), list) or len(c["rows"]) != len(deltas):
+            raise InputError("扫描结果格式不对，请重新运行扫描")
+    cfg = result.get("config") if isinstance(result.get("config"), dict) else {}
+    seed = cfg.get("seed")
+    seed = int(seed) if isinstance(seed, (int, float)) and not isinstance(seed, bool) else None
+    h12 = config_hash(cfg or {k: result.get(k) for k in ("process", "deltas", "target_arl0", "method")})
+    zh = lang != "en"
+    target = result.get("target_arl0")
+    sizes = result.get("sizes") or {}
+    ced = result.get("metric") == "ced"
+    key, sek = ("ced", "ced_se") if ced else ("arl", "se")
+    label = "ARL 校准与偏移扫描" if zh else "ARL calibration and shift sweep"
+    prov = _new_prov("sweep", label, seed, cfg, ran_at,
+                     {"process": result.get("process"), "fault_type": result.get("fault_type"),
+                      "target_arl0": target, "method": result.get("method"), "precision": result.get("precision"),
+                      "n_oc": sizes.get("n_oc"), "seconds": result.get("seconds"),
+                      "charts": [c.get("name") for c in charts]})
+    tag = h12[:6]
+    tkey, fkey = f"tab:sweep-{tag}", f"fig:sweep-{tag}"
+    names = [str(c.get("name", "")) for c in charts]
+    method = {"mc_bisect": ("蒙特卡洛二分", "Monte Carlo bisection"),
+              "robbins_monro": ("Robbins–Monro 随机逼近", "Robbins–Monro stochastic approximation"),
+              "markov_chain": ("马尔可夫链近似", "Markov-chain approximation")}.get(result.get("method"), (str(result.get("method")),) * 2)
+    has_svg = bool(svg)
+    ptxt = _prov_text(prov, lang)
+    if zh:
+        setup = (f"模拟设置：在控过程为 {result.get('process', '')}，故障类型为 {result.get('fault_type', '')}"
+                 + (f"（从第 τ = {result.get('tau')} 个点开始）" if (result.get('tau') or 1) > 1 else "")
+                 + f"。比较的控制图为 {'、'.join(names)}。各图先用{method[0]}把在控平均运行长度校准到 "
+                 f"$\\mathrm{{ARL}}_0 = {_fmt(target, 0)}$（容差 ±{_fmt(result.get('tolerance'), 2)}），"
+                 f"再在偏移 $\\delta \\in \\{{{', '.join(_fmt(d, 2) for d in deltas)}\\}}$ 上用共同随机数各重复 {sizes.get('n_oc', '--')} 次，"
+                 f"估计{'条件检测延迟 CED' if ced else ' ARL'}及其蒙特卡洛标准误；结果见[[{tkey}]]" + (f"和[[{fkey}]]" if has_svg else "")
+                 + f"。随机种子为 {seed if seed is not None else '--'}，同一种子可完全复现。" + ptxt)
+    else:
+        setup = (f"Simulation setup: the in-control process is {result.get('process', '')} and the fault type is {result.get('fault_type', '')}. "
+                 f"The charts compared are {', '.join(names)}. Each chart was first calibrated by {method[1]} to "
+                 f"$\\mathrm{{ARL}}_0 = {_fmt(target, 0)}$ (tolerance ±{_fmt(result.get('tolerance'), 2)}); "
+                 f"{'conditional expected delays' if ced else 'ARLs'} and Monte Carlo standard errors were then estimated with "
+                 f"{sizes.get('n_oc', '--')} paired replications at each shift. Results are in [[{tkey}]]" + (f" and [[{fkey}]]" if has_svg else "")
+                 + f". The random seed is {seed if seed is not None else '--'}; the same seed reproduces the results exactly." + ptxt)
+    headers = ["δ"] + names
+    rows = [["h"] + [_fmt(c.get("h"), 4) for c in charts]]
+    for fi, d in enumerate(deltas):
+        vals = [c["rows"][fi].get(key) if isinstance(c["rows"][fi], dict) else None for c in charts]
+        finite = [float(v) for v in vals if isinstance(v, (int, float))]
+        best = min(finite) if finite and d != 0 and len(charts) > 1 else None
+        cells = []
+        for c, v in zip(charts, vals):
+            se = c["rows"][fi].get(sek) if isinstance(c["rows"][fi], dict) else None
+            cell = f"{_fmt(v)} ({_fmt(se)})"
+            cells.append(f"**{cell}**" if best is not None and isinstance(v, (int, float)) and float(v) == best else cell)
+        rows.append([_fmt(d, 2)] + cells)
+    cap = (f"各控制图的 {'CED' if ced else 'ARL'}（ARL₀ 校准到 {_fmt(target, 0)}；括号内为蒙特卡洛标准误，加粗为该偏移下最小值）"
+           if zh else f"{'CED' if ced else 'ARL'} of each chart (ARL₀ calibrated to {_fmt(target, 0)}; Monte Carlo SE in parentheses; bold = smallest at each shift)")
+    blocks: List[Dict[str, Any]] = [
+        {"type": "heading", "text": "ARL₀ 校准与偏移扫描" if zh else "ARL₀ calibration and shift sweep"},
+        {"type": "paragraph", "text": setup, "prov": prov["id"]},
+        {"type": "table", "key": tkey, "caption": cap, "headers": headers, "rows": rows,
+         "note": ("δ = 0 一行为独立随机数复核的在控 ARL₀。" if zh else "The δ = 0 row re-estimates the in-control ARL₀ with independent random numbers."),
+         "prov": prov["id"]},
+    ]
+    if has_svg:
+        blocks.append({"type": "figure", "key": fkey, "svg": clean_svg(svg), "prov": prov["id"],
+                       "caption": "各控制图的 ARL 曲线（ARL₀ 校准后）" if zh else "ARL curves of the charts after ARL₀ calibration"})
+    head, finds, cauts = _interp_lines(result.get("interpretation"), lang)
+    body = " ".join([x for x in [head] + finds if x])
+    if body:
+        blocks.append({"type": "paragraph", "text": body + ptxt, "prov": prov["id"]})
+    if cauts:
+        blocks.append({"type": "paragraph", "text": ("需要注意：" if zh else "Cautions: ") + " ".join(cauts), "prov": prov["id"]})
+    return {"chapter": "simulation", "blocks": blocks, "provenance": prov}
+
+
+def _unescape_text(s: str) -> str:
+    """method_api.methods_text 里正文外的 \\% \\_ 等转义换回普通字符（公式里的不动）。"""
+    out = []
+    for is_math, seg in split_math(s):
+        out.append(seg if is_math else re.sub(r"\\([%&#_])", r"\1", seg))
+    return "".join(out)
+
+
+def _latex_to_blocks(text: str, prefix: str) -> List[Dict[str, Any]]:
+    blocks: List[Dict[str, Any]] = []
+    n = 0
+    for part in re.split(r"\n\s*\n", text or ""):
+        part = part.strip()
+        if not part:
+            continue
+        m = re.match(r"^\\(?:sub)*section\*?\{(.*)\}$", part)
+        if m:
+            blocks.append({"type": "heading", "text": _unescape_text(m.group(1))})
+            continue
+        # 段内的 align / equation 环境拆成独立公式块
+        pos = 0
+        for em in re.finditer(r"\\begin\{(align\*?|equation\*?)\}(.*?)\\end\{\1\}", part, re.S):
+            before = part[pos:em.start()].strip()
+            if before:
+                blocks.append({"type": "paragraph", "text": _unescape_text(before)})
+            n += 1
+            blocks.append({"type": "equation", "key": f"eq:{prefix}-{n}", "latex": em.group(2).strip()})
+            pos = em.end()
+        rest = part[pos:].strip()
+        if rest:
+            blocks.append({"type": "paragraph", "text": _unescape_text(rest)})
+    return blocks
+
+
+BUILTIN_EQ = {
+    "shewhart": [r"S_t = |x_t|, \quad \text{alarm if } S_t > h"],
+    "ewma": [r"z_t = \lambda x_t + (1-\lambda) z_{t-1}, \quad z_0 = 0",
+             r"S_t = \frac{|z_t|}{\sqrt{\lambda/(2-\lambda)}}, \quad \text{alarm if } S_t > h"],
+    "cusum": [r"C_t^{+} = \max\{0, C_{t-1}^{+} + x_t - k\}, \quad C_t^{-} = \max\{0, C_{t-1}^{-} - x_t - k\}",
+              r"\text{alarm if } \max(C_t^{+}, C_t^{-}) > h"],
+    "hotelling_t2": [r"T_t^2 = (\mathbf{x}_t - \boldsymbol{\mu}_0)^\top \boldsymbol{\Sigma}_0^{-1} (\mathbf{x}_t - \boldsymbol{\mu}_0)"],
+    "mewma": [r"\mathbf{z}_t = \lambda \mathbf{x}_t + (1-\lambda)\mathbf{z}_{t-1}",
+              r"S_t = \frac{2-\lambda}{\lambda}\, \mathbf{z}_t^\top \boldsymbol{\Sigma}_0^{-1} \mathbf{z}_t"],
+}
+
+
+def autofill_method(mid: Any = None, chart: Any = None, calibration: Any = None, lang: str = "zh") -> Dict[str, Any]:
+    zh = lang != "en"
+    if mid:
+        from . import method_api
+        m = method_api._get(mid)
+        if calibration is not None and not isinstance(calibration, dict):
+            raise InputError("calibration 须为 {h, arl0, …}")
+        t = method_api.methods_text(m, calibration)
+        prefix = re.sub(r"[^A-Za-z0-9]", "", str(mid))[-8:] or "m"
+        blocks = _latex_to_blocks(t["zh" if zh else "en"], prefix)
+        seed = (calibration or {}).get("seed") if isinstance(calibration, dict) else None
+        prov = _new_prov("method", ("方法论：" if zh else "Method: ") + str(m.get("name") or mid),
+                         seed if isinstance(seed, int) and not isinstance(seed, bool) else None,
+                         {"definition": {k: m.get(k) for k in ("kind", "text", "params", "direction", "family", "init")},
+                          "calibration": calibration}, detail={"id": mid, "calibration": calibration or {}})
+        for b in blocks:
+            b["prov"] = prov["id"]
+        return {"chapter": "method", "blocks": blocks, "provenance": prov}
+    if chart:
+        from . import api
+        ms = {x.get("key"): x for x in api.methods()["methods"]}
+        info = ms.get(chart)
+        if not info:
+            raise InputError("控制图库里没有这个方法")
+        params = info.get("params") or []
+        ptxt = "；".join(f"{p.get('label') or p.get('name')} = {p.get('default')}" for p in params if isinstance(p, dict)) if params else ""
+        if zh:
+            txt = (f"基准方法 {info.get('title', chart)}（适合检测{info.get('detects', '—')}）。{info.get('note', '')}"
+                   + (f"默认参数：{ptxt}。" if ptxt else "") + (f"参考文献：{info.get('reference')}。" if info.get("reference") else ""))
+        else:
+            txt = (f"Benchmark method {info.get('title', chart)} (suited to {info.get('detects', '—')}). {info.get('note', '')}"
+                   + (f" Default parameters: {ptxt}." if ptxt else "") + (f" Reference: {info.get('reference')}." if info.get("reference") else ""))
+        blocks: List[Dict[str, Any]] = [{"type": "heading", "text": str(info.get("title", chart))},
+                                        {"type": "paragraph", "text": txt}]
+        for i, eq in enumerate(BUILTIN_EQ.get(chart, []), 1):
+            blocks.append({"type": "equation", "key": f"eq:{re.sub(r'[^A-Za-z0-9]', '', chart)[:20]}-{i}", "latex": eq})
+        return {"chapter": "method", "blocks": blocks, "provenance": None}
+    raise InputError("请选择一个保存过的自定义统计量（id）或一个内置控制图（chart）")
+
+
+def autofill_health(result: Any = None, req: Any = None, lang: str = "zh", ran_at: str = "") -> Dict[str, Any]:
+    """从“数据体检”的结果（或直接给数据集重新体检）生成实证分析章节的块。"""
+    zh = lang != "en"
+    if not isinstance(result, dict) or not isinstance(result.get("checks"), list):
+        if isinstance(req, dict) and req.get("dataset"):
+            from . import health_api
+            result = health_api.check(req)
+        else:
+            raise InputError("还没有“数据体检”的结果：请先在那一页对数据集做一次体检")
+    inp = result.get("input") if isinstance(result.get("input"), dict) else {}
+    name = str(inp.get("name") or inp.get("dataset") or "")
+    cfg = {"input": inp, "meta": result.get("meta")}
+    prov = _new_prov("health", ("数据体检：" if zh else "Data check: ") + name, None, cfg, ran_at,
+                     {"dataset": inp.get("dataset"), "columns": inp.get("columns")})
+    ptxt = _prov_text(prov, lang)
+    tkey = f"tab:health-{prov['config_hash'][:6]}"
+    metrics = result.get("metrics") if isinstance(result.get("metrics"), dict) else {}
+    nrow, dim = metrics.get("n_rows"), metrics.get("dim")
+    cols = inp.get("columns") or metrics.get("columns") or []
+    lab = {"ok": "通过" if zh else "OK", "warn": "注意" if zh else "Warning", "bad": "不满足" if zh else "Problem",
+           "info": "提示" if zh else "Info"}
+    rows = []
+    for c in result["checks"][:60]:
+        if not isinstance(c, dict):
+            continue
+        nm = c.get("name")
+        nm = nm.get(lang) or nm.get("zh") if isinstance(nm, dict) else (nm or c.get("key", ""))
+        val = c.get("value")
+        val = val.get(lang) or val.get("zh") if isinstance(val, dict) else (val or "")
+        rows.append([str(nm or ""), lab.get(c.get("status"), str(c.get("status") or "")), str(val or "")[:280]])
+    if zh:
+        intro = (f"实证数据为“{name}”" + (f"，共 {nrow} 行、{dim} 个数值列" if nrow is not None else "")
+                 + (f"（{'、'.join(str(x) for x in cols[:12])}）" if cols else "")
+                 + f"。建模前先做了数据体检，逐项结果见[[{tkey}]]。" + ptxt)
+    else:
+        intro = (f"The empirical data set is “{name}”" + (f" with {nrow} rows and {dim} numeric columns" if nrow is not None else "")
+                 + (f" ({', '.join(str(x) for x in cols[:12])})" if cols else "")
+                 + f". A data check was run before modelling; item-by-item results are in [[{tkey}]]." + ptxt)
+    blocks: List[Dict[str, Any]] = [
+        {"type": "heading", "text": "数据描述与体检" if zh else "Data description and checks"},
+        {"type": "paragraph", "text": intro, "prov": prov["id"]},
+        {"type": "table", "key": tkey, "caption": "数据体检结果" if zh else "Data check results",
+         "headers": ["检查项", "结论", "结果"] if zh else ["Check", "Status", "Result"], "rows": rows, "prov": prov["id"]},
+    ]
+    head, finds, cauts = _interp_lines(result.get("interpretation"), lang)
+    if head or finds:
+        blocks.append({"type": "paragraph", "text": " ".join([x for x in [head] + finds if x]), "prov": prov["id"]})
+    adv = result.get("advice") if isinstance(result.get("advice"), dict) else {}
+    rules = [r for r in (adv.get("rules") or []) if isinstance(r, dict)]
+    if rules:
+        items = []
+        for r in rules[:8]:
+            t = r.get(lang) if isinstance(r.get(lang), dict) else (r.get("zh") if isinstance(r.get("zh"), dict) else {})
+            if t.get("title"):
+                items.append(str(t["title"]).rstrip("。."))
+        if items:
+            blocks.append({"type": "paragraph", "prov": prov["id"],
+                           "text": ("据此采取的处理：" + "；".join(items) + "。") if zh else ("Resulting choices: " + "; ".join(items) + ".")})
+    plan = adv.get("plan") if isinstance(adv.get("plan"), dict) else None
+    if plan and plan.get("phase1"):
+        p1, p2 = plan.get("phase1"), plan.get("phase2")
+        if zh:
+            t = f"第一阶段（Phase I）取第 {p1[0]}–{p1[1]} 行估计参数和控制限" + (f"，第 {p2[0]}–{p2[1]} 行作为第二阶段监控" if p2 else "") + \
+                (f"；目标 ARL₀ = {plan.get('target_arl0')}" if plan.get("target_arl0") else "") + \
+                (f"；对比方法：{', '.join(map(str, plan.get('benchmarks') or []))}" if plan.get("benchmarks") else "") + "。"
+        else:
+            t = f"Phase I uses rows {p1[0]}–{p1[1]} to estimate parameters and limits" + (f", and rows {p2[0]}–{p2[1]} are monitored in Phase II" if p2 else "") + \
+                (f"; target ARL₀ = {plan.get('target_arl0')}" if plan.get("target_arl0") else "") + \
+                (f"; benchmarks: {', '.join(map(str, plan.get('benchmarks') or []))}" if plan.get("benchmarks") else "") + "."
+        blocks.append({"type": "paragraph", "text": t, "prov": prov["id"]})
+    if cauts:
+        blocks.append({"type": "paragraph", "text": ("需要注意：" if zh else "Cautions: ") + " ".join(cauts), "prov": prov["id"]})
+    return {"chapter": "empirical", "blocks": blocks, "provenance": prov}
+
+
+def autofill_analysis(results: Any, lang: str = "zh", ran_at: str = "") -> Dict[str, Any]:
+    """其他分析页的结果（网页从最近结果里挑出来）：[{title, interpretation?, table?: {headers, rows}, config?}]。"""
+    if not isinstance(results, list) or not results or len(results) > 20:
+        raise InputError("请给出 1–20 个分析结果")
+    zh = lang != "en"
+    blocks: List[Dict[str, Any]] = []
+    provs = []
+    for r in results:
+        if not isinstance(r, dict):
+            continue
+        title = _s(r.get("title"), 200, False) or ("分析结果" if zh else "Analysis")
+        cfg = r.get("config") if isinstance(r.get("config"), (dict, list)) else {}
+        seed = cfg.get("seed") if isinstance(cfg, dict) else None
+        prov = _new_prov("analysis", title, seed if isinstance(seed, int) and not isinstance(seed, bool) else None, cfg, ran_at)
+        provs.append(prov)
+        blocks.append({"type": "heading", "text": title})
+        head, finds, cauts = _interp_lines(r.get("interpretation"), lang)
+        txt = " ".join(x for x in [head] + finds if x)
+        if txt:
+            blocks.append({"type": "paragraph", "text": txt + _prov_text(prov, lang), "prov": prov["id"]})
+        tb = r.get("table")
+        if isinstance(tb, dict) and isinstance(tb.get("rows"), list):
+            blocks.append({"type": "table", "key": f"tab:an-{prov['config_hash'][:6]}-{len(blocks)}", "caption": title,
+                           "headers": [str(h) for h in (tb.get("headers") or [])][:MAX_COLS],
+                           "rows": [[str(c) for c in row][:MAX_COLS] for row in tb["rows"][:MAX_ROWS] if isinstance(row, list)],
+                           "prov": prov["id"]})
+        if cauts:
+            blocks.append({"type": "paragraph", "text": ("需要注意：" if zh else "Cautions: ") + " ".join(cauts), "prov": prov["id"]})
+    if not blocks:
+        raise InputError("分析结果里没有可写入的内容")
+    return {"chapter": "empirical", "blocks": blocks, "provenance": provs[0] if len(provs) == 1 else None,
+            "provenances": provs}
+
+
+def _pct(v: Any) -> str:
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return "--"
+    return "--" if x != x else f"{x * 100:+.1f}%"
+
+
+def autofill_repro(compare: Any, plan: Any = None, result: Any = None, meta: Any = None,
+                   lang: str = "zh", ran_at: str = "") -> Dict[str, Any]:
+    """从“论文复现”最近一次的对照结果生成数值模拟章节的块：说明段落 + “复现结果与原文对比”表。
+
+    compare：repro.compare 的返回（tables[].rows[].cells[]）；plan / result 只用来取随机种子和设置，
+    meta：论文题录（title、authors、year、doi、arxiv），可省略。
+    表格每行一格：控制图、偏移、原文报告值、复现值（± SE）、差异（绝对差与相对差，超出阈值的标 *）。
+    """
+    if not isinstance(compare, dict) or not isinstance(compare.get("tables"), list) or not compare["tables"]:
+        raise InputError("还没有“论文复现”的对照结果：请先在那一页运行一次复现")
+    zh = lang != "en"
+    plan = plan if isinstance(plan, dict) else {}
+    result = result if isinstance(result, dict) else {}
+    meta = meta if isinstance(meta, dict) else {}
+    rcfg = result.get("config") if isinstance(result.get("config"), dict) else {}
+    seed = rcfg.get("seed", plan.get("seed"))
+    seed = int(seed) if isinstance(seed, (int, float)) and not isinstance(seed, bool) else None
+    summ = compare.get("summary") if isinstance(compare.get("summary"), dict) else {}
+    title = _s(meta.get("title"), 300, False)
+    cfg = {"plan": {k: plan.get(k) for k in ("process", "fault", "deltas", "target_arl0", "precision", "n_oc", "seed")
+                    if k in plan},
+           "paper": {k: meta.get(k) for k in ("title", "year", "doi", "arxiv") if meta.get(k)},
+           "tolerance_pct": summ.get("tolerance_pct")}
+    label = ("论文复现：" if zh else "Reproduction: ") + (title or ("未命名论文" if zh else "untitled paper"))
+    prov = _new_prov("repro", label[:300], seed, cfg, ran_at,
+                     {"paper": cfg["paper"], "seeds": {"seed": seed}, "tolerance_pct": summ.get("tolerance_pct"),
+                      "cells": summ.get("cells"), "compared": summ.get("compared"), "flagged": summ.get("flagged")})
+    ptxt = _prov_text(prov, lang)
+    tkey = f"tab:repro-{prov['config_hash'][:6]}"
+    headers = (["控制图", "偏移 δ", "原文报告", "复现（± SE）", "差异（相对差）"] if zh
+               else ["Chart", "Shift δ", "Reported", "Reproduced (± SE)", "Difference (relative)"])
+    rows: List[List[str]] = []
+    multi = len(compare["tables"]) > 1
+    for t in compare["tables"]:
+        if not isinstance(t, dict) or not isinstance(t.get("rows"), list):
+            continue
+        tid = _s(t.get("id"), 40, False)
+        for r in t["rows"]:
+            if not isinstance(r, dict) or not isinstance(r.get("cells"), list):
+                continue
+            for c in r["cells"]:
+                if not isinstance(c, dict):
+                    continue
+                chart = _s(c.get("col"), 120, False)
+                if multi and tid:
+                    chart = f"{chart}（{tid}）" if zh else f"{chart} ({tid})"
+                rep = c.get("reproduced")
+                if isinstance(rep, (int, float)) and not isinstance(rep, bool):
+                    se = c.get("se_reproduced")
+                    rtxt = _fmt(rep) + ("" if c.get("exact") or not isinstance(se, (int, float)) else f" ± {_fmt(se)}")
+                    dtxt = (f"{_fmt(c.get('abs_diff'))}（{_pct(c.get('rel_diff'))}）" if zh
+                            else f"{_fmt(c.get('abs_diff'))} ({_pct(c.get('rel_diff'))})")
+                    if c.get("flag"):
+                        dtxt += " *"
+                else:
+                    rtxt = ("未运行" if zh else "not run") if c.get("status") == "not_run" else "--"
+                    dtxt = "--"
+                rows.append([chart, _fmt(r.get("delta"), 2), _fmt(c.get("reported")), rtxt, dtxt])
+                if len(rows) >= MAX_ROWS:
+                    break
+            if len(rows) >= MAX_ROWS:
+                break
+    if not rows:
+        raise InputError("复现对照结果里没有可写入的格子")
+    tol = summ.get("tolerance_pct")
+    agree = summ.get("agree_pct")
+    paper_ref = f"“{title}”" if title else ("原文" if zh else "the original paper")
+    if zh:
+        para = (f"为检验控制台实现的可靠性，按{paper_ref}的模拟设置重新计算了其报告的 ARL，逐格对照见[[{tkey}]]。"
+                f"共对照 {summ.get('compared', '--')} 个格子（总 {summ.get('cells', '--')} 格），"
+                f"{agree if agree is not None else '--'}% 与原文一致，{summ.get('flagged', '--')} 格超出阈值"
+                f"（阈值取 max(2·SE, {_fmt(tol, 1)}% × 原文值, 原文数值的舍入误差)）"
+                + (f"，最大相对差 {_fmt((summ.get('max_abs_rel') or 0) * 100, 1)}%" if summ.get("max_abs_rel") is not None else "")
+                + f"。随机种子为 {seed if seed is not None else '--'}，同一种子可完全复现。" + ptxt)
+    else:
+        para = (f"To check the console's implementation, the ARLs reported in {paper_ref} were recomputed under its simulation "
+                f"settings; the cell-by-cell comparison is in [[{tkey}]]. Of {summ.get('compared', '--')} compared cells "
+                f"({summ.get('cells', '--')} in total), {agree if agree is not None else '--'}% agree with the paper and "
+                f"{summ.get('flagged', '--')} exceed the threshold max(2·SE, {_fmt(tol, 1)}% × reported value, rounding of the reported value)"
+                + (f"; the largest relative difference is {_fmt((summ.get('max_abs_rel') or 0) * 100, 1)}%" if summ.get("max_abs_rel") is not None else "")
+                + f". The random seed is {seed if seed is not None else '--'}; the same seed reproduces the results exactly." + ptxt)
+    blocks: List[Dict[str, Any]] = [
+        {"type": "heading", "text": "复现结果与原文对比" if zh else "Reproduced results versus the original paper"},
+        {"type": "paragraph", "text": para, "prov": prov["id"]},
+        {"type": "table", "key": tkey, "caption": "复现结果与原文对比" if zh else "Reproduced results versus the original paper",
+         "headers": headers, "rows": rows, "prov": prov["id"],
+         "note": ("差异 = 复现 − 原文；标 * 的格子超出阈值。马尔可夫链算出的值没有 ± SE。" if zh
+                  else "Difference = reproduced − reported; * marks cells beyond the threshold. Markov-chain values have no ± SE.")},
+    ]
+    assumptions = [a for a in (compare.get("assumptions") or plan.get("assumptions") or []) if isinstance(a, dict)]
+    if assumptions:
+        items = [_s(a.get(lang) or a.get("zh") or a.get("text") or "", 200, False) for a in assumptions[:10]]
+        items = [x.rstrip("。.") for x in items if x]
+        if items:
+            blocks.append({"type": "paragraph", "prov": prov["id"],
+                           "text": ("原文没有写明、复现时补充的假设：" + "；".join(items) + "。") if zh
+                           else ("Assumptions added where the paper was silent: " + "; ".join(items) + ".")})
+    return {"chapter": "simulation", "blocks": blocks, "provenance": prov}
+
+
+# ====================================================================== 文献（来自研究笔记本）
+def card_map() -> Dict[str, Dict[str, Any]]:
+    return {p["cite_key"]: p for p in notebook.paper_cards()}
+
+
+def bib_for(keys: List[str], cards: Dict[str, Dict[str, Any]]) -> str:
+    return "\n".join(notebook.bibtex_entry(cards[k], k) for k in keys if k in cards)
+
+
+# ====================================================================== LaTeX
+_TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_", "{": r"\{",
+        "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}
+
+
+def split_math(s: str) -> List[Tuple[bool, str]]:
+    """把文字按 $…$ / $$…$$ 拆开：[(是否公式, 片段)]。\\$ 当作普通美元符号。"""
+    out: List[Tuple[bool, str]] = []
+    i, n, buf = 0, len(s), []
+    while i < n:
+        if s[i] == "\\" and i + 1 < n and s[i + 1] == "$":
+            buf.append("\\$")
+            i += 2
+            continue
+        if s[i] == "$":
+            dbl = s.startswith("$$", i)
+            close = s.find("$$" if dbl else "$", i + (2 if dbl else 1))
+            while close > 0 and s[close - 1] == "\\":
+                close = s.find("$$" if dbl else "$", close + 1)
+            if close > i:
+                if buf:
+                    out.append((False, "".join(buf)))
+                    buf = []
+                end = close + (2 if dbl else 1)
+                out.append((True, s[i:end]))
+                i = end
+                continue
+        buf.append(s[i])
+        i += 1
+    if buf:
+        out.append((False, "".join(buf)))
+    return out
+
+
+_UNI_MATH = {"δ": r"$\delta$", "Δ": r"$\Delta$", "λ": r"$\lambda$", "σ": r"$\sigma$", "Σ": r"$\Sigma$", "μ": r"$\mu$",
+             "τ": r"$\tau$", "θ": r"$\theta$", "α": r"$\alpha$", "β": r"$\beta$", "γ": r"$\gamma$", "ρ": r"$\rho$",
+             "₀": r"$_0$", "₁": r"$_1$", "₂": r"$_2$", "²": r"$^2$", "⁺": r"$^+$", "⁻": r"$^-$", "±": r"$\pm$",
+             "≈": r"$\approx$", "√": r"$\surd$", "−": r"$-$", "≤": r"$\leq$", "≥": r"$\geq$", "×": r"$\times$",
+             "→": r"$\rightarrow$", "∞": r"$\infty$"}
+
+
+def tex_escape(s: str) -> str:
+    """普通文字 → LaTeX：转义特殊字符，常见的希腊字母和数学符号换成公式写法（pdflatex 也能编译）。"""
+    s = s.replace("\\$", "\x01")
+    s = "".join(_TEX.get(ch, ch) for ch in s)
+    s = "".join(_UNI_MATH.get(ch, ch) for ch in s)
+    return s.replace("\x01", r"\$")
+
+
+def _latex_inline(text: str, labels: Dict[str, Any], lang: str, cites_ok: set, warn: List[str]) -> str:
+    """正文 → LaTeX：公式原样，其余转义；[[fig:k]] → 图~\\ref{fig:k}；[@k] → \\cite{k}；**粗体** → \\textbf。"""
+    holders: List[str] = []
+
+    def hold(v: str) -> str:
+        holders.append(v)
+        return f"\x00{len(holders) - 1}\x00"
+
+    for a, b, keys in reversed(parse_cites(text)):
+        good = [k for k in keys if k in cites_ok]
+        for k in keys:
+            if k not in cites_ok:
+                warn.append(f"引用键 {k} 不在研究笔记本的文献卡片里，没有写进正文")
+        text = text[:a].rstrip(" \t") + (hold("~\\cite{" + ",".join(good) + "}") if good else "") + text[b:]
+
+    def ref(m):
+        k = f"{m.group(1)}:{m.group(2)}"
+        w = PREFIX[lang][m.group(1)]
+        if k not in labels:
+            return hold(f"{w}~??")
+        if m.group(1) == "eq":
+            return hold(("式~" if lang == "zh" else "Eq.~") + "\\eqref{" + k + "}")
+        return hold(f"{w}~\\ref{{{k}}}")
+
+    text = _REF_TOKEN.sub(ref, text)
+    out = []
+    for is_math, seg in split_math(text):
+        if is_math:
+            out.append(seg)
+        else:
+            e = tex_escape(seg)
+            e = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", e)
+            out.append(e)
+    res = "".join(out)
+    return re.sub(r"\x00(\d+)\x00", lambda m: holders[int(m.group(1))], res)
+
+
+def _latex_cell(s: str, labels, lang, cites_ok, warn) -> str:
+    return _latex_inline(s, labels, lang, cites_ok, warn)
+
+
+def _fig_name(key: str) -> str:
+    return re.sub(r"[^A-Za-z0-9-]", "-", key)
+
+
+def to_latex(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]], rasters: Dict[str, str]) -> Tuple[str, List[str], List[str]]:
+    """返回 (main.tex 文字, 正文引用到且存在的键, 提示)。rasters：{图键: 'pdf'|'png'}，表示 figures/ 下有对应位图版本。"""
+    lang = paper.get("lang", "zh")
+    num = numbering(paper)
+    labels = num["labels"]
+    warn: List[str] = [f"交叉引用 [[{k}]] 找不到对应的图、表或公式" for k in num["missing_refs"]]
+    cites_ok = set(cards)
+    used: List[str] = []
+    for k in num["cited"]:
+        if k in cites_ok and k not in used:
+            used.append(k)
+    provs = {p["id"]: p for p in paper.get("provenance") or []}
+    need_svg = any(b["type"] == "figure" and b.get("svg") and b["key"] not in rasters
+                   for ch in paper["chapters"] for b in ch["blocks"])
+    L = [f"% 由 SPC 科研控制台生成（{_now()}）。",
+         "% 编译：" + ("xelatex main && bibtex main && xelatex main && xelatex main（中文需要 XeLaTeX 和 ctex 宏包）"
+                      if lang == "zh" else "pdflatex main && bibtex main && pdflatex main && pdflatex main"),
+         r"\documentclass[11pt]{article}"]
+    if lang == "zh":
+        L.append(r"\usepackage[UTF8]{ctex}")
+    L += [r"\usepackage{amsmath,amssymb}", r"\usepackage{graphicx}", r"\usepackage{booktabs}"]
+    if need_svg:
+        L.append(r"\usepackage{svg}   % 有图只有 SVG 版本：需要 Inkscape，并加 -shell-escape 编译；也可把 figures/*.svg 转成 PDF")
+    L += [r"\usepackage[hidelinks]{hyperref}",
+          r"\title{" + tex_escape(paper.get("title") or "") + "}",
+          r"\author{" + tex_escape(paper.get("author") or "") + "}", r"\date{\today}", "",
+          r"\begin{document}", r"\maketitle", ""]
+    for ch in paper["chapters"]:
+        key = ch["key"]
+        if key == "references":
+            continue
+        blocks = ch["blocks"]
+        if key == "abstract":
+            if blocks:
+                L.append(r"\begin{abstract}")
+                L += _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters, in_abstract=True)
+                L += [r"\end{abstract}", ""]
+            continue
+        L.append(r"\section{" + tex_escape(ch["title"]) + "}")
+        L.append(r"\label{sec:" + key + "}")
+        L += _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters)
+        L.append("")
+    if used:
+        L += [r"\bibliographystyle{plain}", r"\bibliography{refs}", ""]
+    used_prov = [p for p in paper.get("provenance") or []
+                 if any(b.get("prov") == p["id"] for ch in paper["chapters"] for b in ch["blocks"])]
+    if used_prov:
+        L += [r"\appendix", r"\section{" + ("可复现信息" if lang == "zh" else "Reproducibility information") + "}",
+              r"\begin{itemize}"]
+        for p in used_prov:
+            L.append(r"\item " + tex_escape(_prov_text(p, lang).strip(" （）()").replace("出处：", "").replace("Source: ", "")))
+        L += [r"\end{itemize}", ""]
+    L += [r"\end{document}", ""]
+    return "\n".join(L), used, list(dict.fromkeys(warn))
+
+
+def _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters, in_abstract=False) -> List[str]:
+    L: List[str] = []
+    for b in blocks:
+        t = b["type"]
+        prov = provs.get(b.get("prov"))
+        if prov:
+            L.append("% " + _prov_text(prov, "zh").strip("（）").replace("\n", " "))
+        if t == "heading":
+            L.append((r"\paragraph{" if in_abstract else r"\subsection{") + tex_escape(b["text"]) + "}")
+        elif t == "paragraph":
+            if b["text"].strip():
+                L += [_latex_inline(b["text"], labels, lang, cites_ok, warn), ""]
+        elif t == "citation":
+            good = [k for k in b.get("keys") or [] if k in cites_ok]
+            for k in b.get("keys") or []:
+                if k not in cites_ok:
+                    warn.append(f"引用键 {k} 不在研究笔记本的文献卡片里，没有写进正文")
+            if good:
+                L += [r"\cite{" + ",".join(good) + "}", ""]
+        elif t == "equation":
+            body = b.get("latex") or ""
+            env = "align" if ("\\\\" in body or "&" in body) else "equation"
+            L += [r"\begin{" + env + "}", body, r"\label{" + b["key"] + "}", r"\end{" + env + "}", ""]
+        elif t == "figure":
+            if in_abstract:
+                continue
+            name = "figures/" + _fig_name(b["key"])
+            L += [r"\begin{figure}[htbp]", r"\centering"]
+            if not b.get("svg"):
+                L.append(r"\fbox{\parbox{0.8\linewidth}{\centering " + ("（此处放图）" if lang == "zh" else "(figure)") + "}}")
+            elif b["key"] in rasters:
+                L.append(r"\includegraphics[width=0.9\linewidth]{" + name + "}")
+            else:
+                L.append(r"\includesvg[width=0.9\linewidth]{" + name + "}")
+            L += [r"\caption{" + _latex_inline(b.get("caption") or "", labels, lang, cites_ok, warn) + "}",
+                  r"\label{" + b["key"] + "}", r"\end{figure}", ""]
+        elif t == "table":
+            if in_abstract:
+                continue
+            heads, rows = b.get("headers") or [], b.get("rows") or []
+            ncol = max([len(heads)] + [len(r) for r in rows] + [1])
+            L += [r"\begin{table}[htbp]", r"\centering",
+                  r"\caption{" + _latex_inline(b.get("caption") or "", labels, lang, cites_ok, warn) + "}",
+                  r"\label{" + b["key"] + "}", r"\begin{tabular}{l" + "c" * (ncol - 1) + "}", r"\toprule"]
+            pad = lambda r: list(r) + [""] * (ncol - len(r))
+            if heads:
+                L += [" & ".join(_latex_cell(h, labels, lang, cites_ok, warn) for h in pad(heads)) + r" \\", r"\midrule"]
+            for r in rows:
+                L.append(" & ".join(_latex_cell(c, labels, lang, cites_ok, warn) for c in pad(r)) + r" \\")
+            L.append(r"\bottomrule")
+            L.append(r"\end{tabular}")
+            if b.get("note"):
+                L.append(r"\par\smallskip{\footnotesize " + _latex_inline(b["note"], labels, lang, cites_ok, warn) + "}")
+            L += [r"\end{table}", ""]
+    return L
+
+
+# ====================================================================== Markdown
+def _plain_inline(text: str, labels: Dict[str, Any], lang: str, cite_num: Dict[str, int], cites_ok: set,
+                  warn: List[str], md: bool = True) -> str:
+    def ref(m):
+        k = f"{m.group(1)}:{m.group(2)}"
+        info = labels.get(k)
+        return _ref_word(m.group(1), info["number"] if info else None, lang)
+
+    for a, b, keys in reversed(parse_cites(text)):
+        good = []
+        for k in keys:
+            if k in cites_ok:
+                cite_num.setdefault(k, len(cite_num) + 1)
+                good.append(str(cite_num[k]))
+            else:
+                warn.append(f"引用键 {k} 不在研究笔记本的文献卡片里，没有写进正文")
+        text = text[:a] + (f"[{', '.join(good)}]" if good else "") + text[b:]
+    text = _REF_TOKEN.sub(ref, text)
+    if not md:
+        text = re.sub(r"\*\*(.+?)\*\*", r"\1", text)
+    return text
+
+
+def _cite_order(paper: Dict[str, Any], cites_ok: set) -> Dict[str, int]:
+    order: Dict[str, int] = {}
+    for ch in paper["chapters"]:
+        for b in ch["blocks"]:
+            for k in _block_cites(b):
+                if k in cites_ok:
+                    order.setdefault(k, len(order) + 1)
+    return order
+
+
+def _ref_line(card: Dict[str, Any]) -> str:
+    parts = [card.get("author") or "", f"({card['year']})" if card.get("year") else "", card.get("title") or "",
+             card.get("venue") or "", f"doi:{card['doi']}" if card.get("doi") else ""]
+    return ". ".join(p.strip().rstrip(".") for p in parts if p and str(p).strip()) + "."
+
+
+def to_markdown(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]]) -> Tuple[str, List[str], List[str]]:
+    lang = paper.get("lang", "zh")
+    num = numbering(paper)
+    labels = num["labels"]
+    warn: List[str] = [f"交叉引用 [[{k}]] 找不到对应的图、表或公式" for k in num["missing_refs"]]
+    cites_ok = set(cards)
+    order = _cite_order(paper, cites_ok)
+    provs = {p["id"]: p for p in paper.get("provenance") or []}
+    W = PREFIX[lang]
+    out = [f"# {paper.get('title') or ''}", ""]
+    if paper.get("author"):
+        out += [paper["author"], ""]
+    for ch in paper["chapters"]:
+        if ch["key"] == "references":
+            continue
+        out += [f"## {ch['title']}", ""]
+        for b in ch["blocks"]:
+            t = b["type"]
+            P = lambda s: _plain_inline(s, labels, lang, order, cites_ok, warn)
+            if t == "heading":
+                out += [f"### {b['text']}", ""]
+            elif t == "paragraph" and b["text"].strip():
+                out += [P(b["text"]), ""]
+            elif t == "citation":
+                good = [str(order[k]) for k in b.get("keys") or [] if k in order]
+                if good:
+                    out += [f"[{', '.join(good)}]", ""]
+            elif t == "equation":
+                n = labels.get(b["key"], {}).get("number")
+                out += ["$$", (b.get("latex") or "") + (f" \\tag{{{n}}}" if n else ""), "$$", ""]
+            elif t == "figure":
+                n = labels.get(b["key"], {}).get("number")
+                cap = f"{W['fig']} {n}  {P(b.get('caption') or '')}" + _prov_text(provs.get(b.get("prov")), lang)
+                if b.get("svg"):
+                    out += [f"![{cap}](figures/{_fig_name(b['key'])}.svg)", ""]
+                out += [f"*{cap}*", ""]
+            elif t == "table":
+                n = labels.get(b["key"], {}).get("number")
+                cap = f"{W['tab']} {n}  {P(b.get('caption') or '')}" + _prov_text(provs.get(b.get("prov")), lang)
+                heads, rows = b.get("headers") or [], b.get("rows") or []
+                ncol = max([len(heads)] + [len(r) for r in rows] + [1])
+                cell = lambda c: P(str(c)).replace("|", "\\|").replace("\n", " ")
+                pad = lambda r: list(r) + [""] * (ncol - len(r))
+                out += [f"**{cap}**", "", "| " + " | ".join(cell(h) for h in pad(heads or [""] * ncol)) + " |",
+                        "|" + "|".join(["---"] * ncol) + "|"]
+                out += ["| " + " | ".join(cell(c) for c in pad(r)) + " |" for r in rows]
+                if b.get("note"):
+                    out += ["", f"*{P(b['note'])}*"]
+                out.append("")
+    if order:
+        out += [f"## {next(c['title'] for c in paper['chapters'] if c['key'] == 'references')}", ""]
+        for k, n in sorted(order.items(), key=lambda kv: kv[1]):
+            out.append(f"[{n}] {_ref_line(cards[k])}")
+        out.append("")
+    return "\n".join(out), [k for k in order], list(dict.fromkeys(warn))
+
+
+# ====================================================================== Word
+def to_docx(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]], pngs: Dict[str, bytes]) -> Tuple[bytes, List[str]]:
+    """用 report.py 的 Word 构件（段落、表格、图片、样式）写论文；图片需要网页先把 SVG 画成 PNG（pngs：图键 → PNG 字节）。"""
+    R = report
+    lang = paper.get("lang", "zh")
+    num = numbering(paper)
+    labels = num["labels"]
+    warn: List[str] = [f"交叉引用 [[{k}]] 找不到对应的图、表或公式" for k in num["missing_refs"]]
+    cites_ok = set(cards)
+    order = _cite_order(paper, cites_ok)
+    provs = {p["id"]: p for p in paper.get("provenance") or []}
+    W = PREFIX[lang]
+    P = lambda s: _plain_inline(s, labels, lang, order, cites_ok, warn, md=False)
+    body = [R._p(R._run(paper.get("title") or ""), style="Title", align="center")]
+    if paper.get("author"):
+        body.append(R._p(R._run(paper["author"], size=10, color="6B776F"), align="center", space_after=160))
+    media: List[Tuple[str, bytes, str]] = []
+    for ch in paper["chapters"]:
+        if ch["key"] == "references":
+            continue
+        if not ch["blocks"]:
+            continue
+        body.append(R._p(R._run(ch["title"]), style="Heading1", keep_next=True))
+        for b in ch["blocks"]:
+            t = b["type"]
+            prov = provs.get(b.get("prov"))
+            if t == "heading":
+                body.append(R._p(R._run(b["text"]), style="Heading2", keep_next=True))
+            elif t == "paragraph" and b["text"].strip():
+                body.append(R._p(R._run(P(b["text"]), size=10.5)))
+            elif t == "citation":
+                good = [str(order[k]) for k in b.get("keys") or [] if k in order]
+                if good:
+                    body.append(R._p(R._run(f"[{', '.join(good)}]", size=10.5)))
+            elif t == "equation":
+                n = labels.get(b["key"], {}).get("number")
+                body.append(R._p(R._run((b.get("latex") or "") + (f"    ({n})" if n else ""), size=9.5), style="Code", align="center"))
+            elif t == "figure":
+                n = labels.get(b["key"], {}).get("number")
+                png = pngs.get(b["key"])
+                if png:
+                    w, h = R.png_size(png)
+                    idx = len(media) + 1
+                    rid = f"rIdImg{idx}"
+                    media.append((f"media/image{idx}.png", png, rid))
+                    body.append(R._p(R._drawing(rid, idx, f"figure{idx}", w, h, R.PAGE_TEXT_WIDTH_CM), align="center",
+                                     keep_next=True, space_after=40))
+                else:
+                    body.append(R._p(R._run("〔图片未随导出提供：请在 LaTeX 压缩包的 figures 文件夹里找到 SVG 后插入〕" if lang == "zh"
+                                            else "[Image not included: insert the SVG from the LaTeX bundle's figures folder]",
+                                            italic=True, size=9, color="8A948E"), align="center", keep_next=True))
+                cap = f"{W['fig']} {n}  {P(b.get('caption') or '')}" + _prov_text(prov, lang)
+                body.append(R._p(R._run(cap, size=9.5), style="Caption", align="center", space_after=200))
+            elif t == "table":
+                n = labels.get(b["key"], {}).get("number")
+                cap = f"{W['tab']} {n}  {P(b.get('caption') or '')}" + _prov_text(prov, lang)
+                body.append(R._p(R._run(cap, bold=True, size=9.5), style="Caption", keep_next=True))
+                body.append(R._table([P(h) for h in b.get("headers") or []], [[P(c) for c in r] for r in b.get("rows") or []]))
+                body.append(R._p(R._run(P(b.get("note") or ""), italic=True, size=9, color="6B776F") if b.get("note") else "",
+                                 space_after=160))
+    if order:
+        body.append(R._p(R._run(next(c["title"] for c in paper["chapters"] if c["key"] == "references")), style="Heading1", keep_next=True))
+        for k, n in sorted(order.items(), key=lambda kv: kv[1]):
+            body.append(R._p(R._run(f"[{n}] {_ref_line(cards[k])}", size=10), space_after=60))
+    sect = ('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1418" '
+            'w:left="1134" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>')
+    document = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document {R._NS}><w:body>'
+                + "".join(body) + sect + "</w:body></w:document>")
+    rels = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
+            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+            '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>']
+    for path, _, rid in media:
+        rels.append(f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="{path}"/>')
+    rels.append("</Relationships>")
+    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("[Content_Types].xml", R.CONTENT_TYPES)
+        z.writestr("_rels/.rels", R.ROOT_RELS)
+        z.writestr("word/document.xml", document)
+        z.writestr("word/styles.xml", R.STYLES)
+        z.writestr("word/_rels/document.xml.rels", "".join(rels))
+        for path, data, _ in media:
+            z.writestr("word/" + path, data)
+        z.writestr("docProps/core.xml", R.CORE.format(title=R._x(paper.get("title") or "", 200),
+                                                      author=R._x(paper.get("author") or "SPC Lab", 200), now=now))
+        z.writestr("docProps/app.xml", R.APP)
+    return buf.getvalue(), list(dict.fromkeys(warn))
+
+
+# ====================================================================== 导出入口
+def _rasters(req_rasters: Any) -> Dict[str, Dict[str, bytes]]:
+    """网页画好的位图：{图键: {png?: base64, jpeg?: base64}} → 字节（检查格式）。"""
+    out: Dict[str, Dict[str, bytes]] = {}
+    if req_rasters in (None, ""):
+        return out
+    if not isinstance(req_rasters, dict) or len(req_rasters) > 200:
+        raise InputError("rasters 须为 {图键: {png, jpeg}}，最多 200 张")
+    for k, v in req_rasters.items():
+        if not isinstance(k, str) or not _KEY_RE.match(k) or not isinstance(v, dict):
+            continue
+        d: Dict[str, bytes] = {}
+        if v.get("png"):
+            png = report._b64(v["png"], "图片")
+            report.png_size(png)
+            d["png"] = png
+        if v.get("jpeg"):
+            jpg = report._b64(v["jpeg"], "图片")
+            report.jpeg_info(jpg)
+            d["jpeg"] = jpg
+        if d:
+            out[k] = d
+    return out
+
+
+def _fname(s: str) -> str:
+    s = re.sub(r'[\\/:*?"<>|\s]+', "_", s or "").strip("._")
+    return (s or "paper")[:80]
+
+
+def export(paper: Dict[str, Any], fmt: str, rasters: Any = None, dpi: Any = 300) -> Dict[str, Any]:
+    paper, _ = clean_paper(paper)
+    cards = card_map()
+    rs = _rasters(rasters)
+    base = _fname(paper.get("title") or "paper")
+    figs = [b for ch in paper["chapters"] for b in ch["blocks"] if b["type"] == "figure" and b.get("svg")]
+    if fmt == "latex":
+        kinds: Dict[str, str] = {}
+        files: Dict[str, bytes] = {}
+        d = dpi if isinstance(dpi, (int, float)) and 72 <= dpi <= 1200 else 300
+        for b in figs:
+            name = _fig_name(b["key"])
+            files[f"figures/{name}.svg"] = b["svg"].encode("utf-8")
+            r = rs.get(b["key"]) or {}
+            if r.get("jpeg"):
+                w, h, comps = report.jpeg_info(r["jpeg"])
+                files[f"figures/{name}.pdf"] = report._pdf_with_image(r["jpeg"], w, h, comps, w * 72.0 / d, h * 72.0 / d,
+                                                                      b.get("caption") or name)
+                kinds[b["key"]] = "pdf"
+            elif r.get("png"):
+                files[f"figures/{name}.png"] = r["png"]
+                kinds[b["key"]] = "png"
+        tex, used, warn = to_latex(paper, cards, kinds)
+        bib = bib_for(used, cards)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("main.tex", tex)
+            z.writestr("refs.bib", bib or "% 正文没有引用文献\n")
+            for k, v in files.items():
+                z.writestr(k, v)
+            z.writestr("README.txt", ("由 SPC 科研控制台导出。\n"
+                                      "main.tex 是正文，refs.bib 只含正文引用到的文献（来自研究笔记本的文献卡片），figures/ 里是图（SVG，"
+                                      "若网页提供了位图则另有同名 PDF/PNG）。\n"
+                                      "编译：xelatex main && bibtex main && xelatex main && xelatex main\n"))
+        data = buf.getvalue()
+        return {"filename": base + "_latex.zip", "mime": "application/zip", "base64": base64.b64encode(data).decode("ascii"),
+                "bytes": len(data), "warnings": warn, "cited": used, "text": tex, "bib": bib}
+    if fmt == "markdown":
+        md, used, warn = to_markdown(paper, cards)
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("paper.md", md)
+            z.writestr("refs.bib", bib_for(used, cards) or "% 正文没有引用文献\n")
+            for b in figs:
+                z.writestr(f"figures/{_fig_name(b['key'])}.svg", b["svg"].encode("utf-8"))
+        data = buf.getvalue()
+        return {"filename": base + "_markdown.zip", "mime": "application/zip", "base64": base64.b64encode(data).decode("ascii"),
+                "bytes": len(data), "warnings": warn, "cited": used, "text": md}
+    if fmt == "docx":
+        data, warn = to_docx(paper, cards, {k: v["png"] for k, v in rs.items() if v.get("png")})
+        missing = [b["key"] for b in figs if not (rs.get(b["key"]) or {}).get("png")]
+        if missing:
+            warn.append(f"有 {len(missing)} 张图没有随导出提供 PNG，Word 里留了占位说明")
+        return {"filename": base + ".docx", "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                "base64": base64.b64encode(data).decode("ascii"), "bytes": len(data), "warnings": warn}
+    raise InputError("导出格式须为 latex、markdown 或 docx")
