@@ -8,7 +8,7 @@
 </head>
 <body>
 <aside class="sidebar">
-  <div class="brand"><div class="brandmark">SPC</div><div><b>SPC 科研控制台</b><small>开源质量统计与科研</small></div></div>
+  <div class="brand" id="brandHome" role="button" tabindex="0" title="回到首页"><div class="brandmark">SPC</div><div><b>SPC 科研控制台</b><small>开源质量统计与科研</small></div></div>
   <div class="navlabel">工作区</div>
   <nav class="nav" id="mainNav">
     <button data-tab="home"><span class="ico">⌂</span>首页</button>
@@ -36,7 +36,7 @@
 </aside>
 <div class="shell">
 <header class="topbar">
-  <div class="crumb">SPC 科研控制台<span>/</span><b id="crumb">首页</b></div>
+  <div class="crumb"><a id="crumbHome" href="#home">SPC 科研控制台</a><span>/</span><b id="crumb">首页</b></div>
   <div class="topactions"><button id="langBtn" class="btn-small" title="切换界面语言">English</button></div>
 </header>
 <main class="content">
@@ -156,6 +156,11 @@
     <h2>数据集</h2>
     <p class="small">数据集只保存在控制台运行期间的内存里，关掉控制台就清空；需要保留的数据请点“导出 CSV”。</p>
     <div id="dsList" class="scroll"></div>
+  </div>
+  <div class="panel">
+    <h2>公开数据集目录</h2>
+    <p class="small">这些是仓库整理的公开 SPC 数据。“本机已有”的点“载入”即可在各页使用；其余需要先在终端运行下载命令（下载时会显示许可，遵守许可是使用者的责任）。</p>
+    <div id="dsCatalog" class="scroll"></div>
   </div>
   <div class="panel" id="importPanel">
     <h2>导入文件</h2>
@@ -295,6 +300,7 @@
     <div class="actions"><button id="cmpGoSim">去“模拟”页修改过程、故障或控制图</button></div>
     <div id="cmpSimBox">
       <label for="cmpDeltas">偏移量（逗号分隔）</label><input id="cmpDeltas" value="0.5, 1, 2, 3">
+      <div class="small" style="margin:4px 0 6px">快速填入：<button type="button" class="btn-small" id="cmpStep25">0.25σ 到 3σ，步长 0.25</button> <button type="button" class="btn-small" id="cmpStep50">0.5σ 到 3σ，步长 0.5</button></div>
       <div class="row">
         <div><label for="cmpWindow">检出窗口：故障后几个点内算检出</label><input id="cmpWindow" type="number" min="1" value="10"></div>
         <div><label for="cmpPrec">精度</label><select id="cmpPrec"><option value="fast" selected>快速试算</option><option value="std">标准</option><option value="fine">精细（较慢）</option></select></div>
@@ -806,6 +812,13 @@
 <script src="/static/help.js"></script>
 <script src="/static/aidock.js"></script>
 <script src="/static/home.js"></script>
-<script>dockInit(); flowInit(); helpInit(); initTabs(); refreshDatasets().catch(() => {});</script>
+<script>
+// 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
+for (const name of ["dockInit", "flowInit", "helpInit", "initTabs"]) {
+  try { if (typeof window[name] === "function") window[name](); else console.warn("缺少模块：" + name + "（请关掉旧窗口重新启动控制台）"); }
+  catch (e) { console.error(name, e); }
+}
+refreshDatasets().catch(() => {});
+</script>
 </body>
 </html>

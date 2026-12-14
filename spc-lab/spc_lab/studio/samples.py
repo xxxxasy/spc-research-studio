@@ -13,6 +13,7 @@ from typing import List
 import numpy as np
 
 from . import importer
+from .api import InputError
 from .store import STORE
 
 DATA_DIR = Path(__file__).resolve().parents[3] / "datasets" / "data"
@@ -175,4 +176,76 @@ def load_samples() -> List[str]:
 
 def samples_api(req=None):
     added = load_samples()
+    return {"added": added, "datasets": STORE.list()}
+
+
+# ---------------------------------------------------------------- 公开数据集目录
+REPO_DATASETS = Path(__file__).resolve().parents[3] / "datasets"
+_PUBLIC_PREFIX = "公开数据集："
+_MAX_PUBLIC_FILE = 20 * 1024 * 1024   # 单个文件 20 MB 以内才载入（更大的请先自己挑列再导入）
+_MAX_PUBLIC_FILES = 6
+
+
+def _catalog():
+    """读 datasets/download.py 里的数据集目录（只读它的列表，不下载、不执行下载）。"""
+    import importlib.util
+    import sys
+    name = "_spc_dataset_catalog"
+    if name in sys.modules:
+        return list(sys.modules[name].CATALOG)
+    f = REPO_DATASETS / "download.py"
+    if not f.is_file():
+        return []
+    spec = importlib.util.spec_from_file_location(name, f)
+    mod = importlib.util.module_from_spec(spec)
+    sys.modules[name] = mod               # dataclass 需要模块已登记
+    try:
+        spec.loader.exec_module(mod)      # 仓库自带的脚本；导入时只定义目录，不会联网
+    except Exception:
+        sys.modules.pop(name, None)
+        return []
+    return list(mod.CATALOG)
+
+
+def _local_files(name: str) -> List[Path]:
+    """仓库里已有的、或用户用 download.py 下载到本地的 CSV 文件。"""
+    out: List[Path] = []
+    for base in (REPO_DATASETS / "data" / name, REPO_DATASETS / "downloads" / name):
+        if base.is_dir():
+            out += sorted(p for p in base.rglob("*.csv") if p.is_file() and p.stat().st_size <= _MAX_PUBLIC_FILE)
+    return out[:_MAX_PUBLIC_FILES]
+
+
+def catalog_api(req=None):
+    have = {d["name"] for d in STORE.list()}
+    items = []
+    for d in _catalog():
+        files = _local_files(d.name)
+        items.append({
+            "name": d.name, "title": d.title, "kind": d.kind, "license": d.license,
+            "size": d.approx_size, "in_repo": bool(d.in_repo), "available": bool(files),
+            "files": [p.name for p in files], "manual": bool(d.manual_note),
+            "loaded": any(n.startswith(f"{_PUBLIC_PREFIX}{d.name}") for n in have),
+            "command": f"python3 datasets/download.py {d.name}",
+        })
+    return {"datasets": items}
+
+
+def load_public_api(req):
+    name = str((req or {}).get("name", ""))
+    if name not in {d.name for d in _catalog()}:
+        raise InputError("目录里没有这个数据集")
+    files = _local_files(name)
+    if not files:
+        raise InputError("本机还没有这份数据：请先按提示下载（下载时会显示许可）")
+    have = {d["name"] for d in STORE.list()}
+    added: List[str] = []
+    for f in files:
+        label = f"{_PUBLIC_PREFIX}{name}" + ("" if len(files) == 1 else f" / {f.stem}")
+        if label in have:
+            continue
+        parsed = importer.read_file(f.read_bytes(), f.name)
+        cols = importer.to_columns(parsed["sheets"][0]["rows"], header=True)
+        STORE.add(label, cols["columns"], "imported", {"file": f.name, "public": name})
+        added.append(label)
     return {"added": added, "datasets": STORE.list()}

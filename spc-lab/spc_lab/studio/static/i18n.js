@@ -343,7 +343,7 @@ const I18N_RULES = [
   [/^(\d+) 点内检出率$/, m => `Detected within ${m[1]} points`],
   [/^判为 x(\d+)$/, m => `Picked x${m[1]}`],
   [/^★ (.+)$/, m => `★ ${m[1]}`],
-  [/^参与对比的控制图：(.*)；过程：(.+)，故障类型：(.+)，目标 ARL₀ = (.+)。$/, m => `Charts compared: ${m[1].replace(/、/g, ", ")}; process: ${m[2].replace(" 维", "-dim").replace("单变量", "univariate")}, fault: ${tr(m[3])}, target ARL₀ = ${m[4]}.`],
+  [/^参与对比的控制图：(.*)；过程：(.+)，故障类型：(.+)，目标 ARL₀ = (.+)。$/, m => `Charts compared: ${m[1].replace(/、/g, ", ")}; process: ${m[2].replace(" 维", "-dim").replace("单变量", "univariate")}, fault: ${trEn(m[3])}, target ARL₀ = ${m[4]}.`],
   [/^参与对比的控制图（来自“模拟”页）：(.*)。多列数据请在“模拟”页把变量个数设为所选列数，并选多元控制图。$/, m => `Charts compared (from the Simulation page): ${m[1].replace(/、/g, ", ")}. For several columns, set the number of variables on the Simulation page to the number of columns and pick multivariate charts.`],
   [/^过程 (.+) · 故障 (\S+)(?: · 故障从第 (\d+) 个点开始（表中为条件检测延迟 CED）)? · 目标 ARL₀ = (.+) · 种子 (\d+) · 每个偏移 (\d+) 次$/, m => `Process ${m[1]} · fault ${m[2]}${m[3] ? ` · fault starts at point ${m[3]} (table shows CED)` : ""} · target ARL₀ = ${m[4]} · seed ${m[5]} · ${m[6]} runs per shift`],
   [/^真实偏移变量：(.+)；每个偏移模拟 (\d+) 条路径，取故障后第一次报警，用报警前各变量的 EWMA（λ=0.2）判断。(所有变量都偏移，准确率没有参考价值。)?$/, m => `Truly shifted: ${m[1].replace(/、/g, ", ")}; ${m[2]} paths per shift, using each variable's EWMA (λ=0.2) before the first alarm after the fault.${m[3] ? " All variables shift, so accuracy is not informative." : ""}`],
@@ -359,7 +359,7 @@ const I18N_RULES = [
   [/^p = (.+) (≥|<) (.+)：没有足够证据拒绝原假设。$/, m => `p = ${m[1]} ${m[2]} ${m[3]}: not enough evidence to reject the null hypothesis.`],
   [/^取整后为 (.+)，本次使用 λ = (.+)。$/, m => `Rounded: ${m[1]}; λ = ${m[2]} used here.`],
   [/^有缺失值：(.+)$/, m => "Missing values: " + m[1].replace(/ 缺 (\d+) 个/g, ": $1").replace(/、/g, ", ")],
-  [/^已生成“(.+)”：(.+)。$/, m => `Created “${tr(m[1])}”: ${m[2]}.`],
+  [/^已生成“(.+)”：(.+)。$/, m => `Created “${trEn(m[1])}”: ${m[2]}.`],
   [/^，(\d+) 个子组$/, m => `, ${m[1]} subgroups`],
   [/^Ppk 的 ([\d.]+)% 置信区间 (.+)$/, m => `${m[1]}% confidence interval for Ppk ${m[2]}`],
   [/^即将加入 · 第 (\d+) 批$/, m => `Coming · batch ${m[1]}`],
@@ -367,13 +367,13 @@ const I18N_RULES = [
   [/^第 (\d+) 批$/, m => `Batch ${m[1]}`],
   [/^(\d+) 种$/, m => `${m[1]} methods`],
   [/^模拟数据 x(\d+)$/, m => `Simulated data x${m[1]}`],
-  [/^(.+)（(\d+) 行）$/, m => `${tr(m[1])} (${m[2]} rows)`],
+  [/^(.+)（(\d+) 行）$/, m => `${trEn(m[1])} (${m[2]} rows)`],
   [/^前 (\d+) 行$/, m => `First ${m[1]} rows`],
   [/^服务器返回 (\d+)$/, m => `Server returned ${m[1]}`],
   [/^正态性：(.+)$/, m => `Normality: ${m[1]}`],
   [/^共 (\d+) 个变量，这里只画前 (\d+) 个；CSV 里有全部变量。$/, m => `${m[1]} variables; only the first ${m[2]} are plotted. The CSV has all of them.`],
-  [/^已生成“(.+)”。$/, m => `Created “${tr(m[1])}”.`],
-  [/^已存为数据集“(.+)”（(\d+) 行），.*$/, m => `Saved as dataset “${tr(m[1])}” (${m[2]} rows).`],
+  [/^已生成“(.+)”。$/, m => `Created “${trEn(m[1])}”.`],
+  [/^已存为数据集“(.+)”（(\d+) 行），.*$/, m => `Saved as dataset “${trEn(m[1])}” (${m[2]} rows).`],
   [/^已导入“(.+)”：(\d+) 行，(\d+) 列，其中数值列 (\d+) 个。$/, m => `Imported “${m[1]}”: ${m[2]} rows, ${m[3]} columns, ${m[4]} numeric.`],
   [/^调用了 (\d+) 次控制台功能(?:（其中 (\d+) 次出错）)?$/, m => `Called console functions ${m[1]} times` + (m[2] ? ` (${m[2]} errors)` : "")],
   [/^过程 (.+) · 故障 (.+?)( · 橙色虚线为故障起点 τ=(\d+))?$/, m => `Process ${m[1]} · fault ${m[2]}` + (m[4] ? ` · fault starts at τ=${m[4]} (orange)` : "")],
@@ -768,8 +768,8 @@ Object.assign(I18N_DICT, {
 I18N_RULES.push(
   [/^变点 (.+)$/, m => `Change ${m[1]}`],
   [/^报警 (.+)$/, m => `Alarm ${m[1]}`],
-  [/^(.+)与报警$/, m => `${tr(m[1])} and the alarm`],
-  [/^变点在哪里：(.+)模型的剖面对数似然$/, m => `Where is the change point: profile log-likelihood of the ${tr(m[1]).toLowerCase()} model`],
+  [/^(.+)与报警$/, m => `${trEn(m[1])} and the alarm`],
+  [/^变点在哪里：(.+)模型的剖面对数似然$/, m => `Where is the change point: profile log-likelihood of the ${trEn(m[1]).toLowerCase()} model`],
   [/^只画了偏移最大的 (\d+) 个变量。$/, m => `Only the ${m[1]} variables with the largest shifts are shown.`],
   [/^变点之后各变量的平均偏移（变点 (.+)，之后 (\d+) 个点；红色为 MYT 显著的变量，⚠ 为关系被破坏）$/, m => `Average shift of each variable after the change point (change at ${m[1]}, ${m[2]} points after; red = significant in MYT, ⚠ = broken relationship)`],
   [/^解释下一次报警（从第 (\d+) 行起找）$/, m => `Explain the next alarm (search from row ${m[1]})`],
@@ -907,8 +907,17 @@ Object.assign(I18N_DICT, {
   "我的流程": "My flow",
   "删除这个保存的流程？": "Delete this saved flow?",
 });
+Object.assign(I18N_DICT, {
+  "快速填入：": "Quick fill:", "0.25σ 到 3σ，步长 0.25": "0.25σ to 3σ, step 0.25", "0.5σ 到 3σ，步长 0.5": "0.5σ to 3σ, step 0.5",
+  "回到首页": "Back to home", "用它分析…": "Analyse with…", "公开数据集目录": "Public dataset catalogue",
+  "载入": "Load", "已载入": "Loaded", "需下载": "Download needed", "本机已有": "On this computer",
+  "下载命令已复制": "Download command copied", "复制下载命令": "Copy download command",
+  "这些是仓库整理的公开 SPC 数据。“本机已有”的点“载入”即可在各页使用；其余需要先在终端运行下载命令（下载时会显示许可，遵守许可是使用者的责任）。":
+    "Public SPC datasets collected in the repository. Those marked “On this computer” can be loaded with “Load”; for the rest, run the download command in Terminal first (it shows the licence; following it is your responsibility).",
+  "名称": "Name", "类型": "Type", "许可": "Licence", "状态": "Status",
+});
 I18N_RULES.push(
-  [/^问 AI · (.+)$/, m => `Ask AI · ${tr(m[1])}`],
+  [/^问 AI · (.+)$/, m => `Ask AI · ${trEn(m[1])}`],
 );
 I18N_RULES.push(
   [/^自动选阶：比较了 (\d+) 个候选模型（AIC 越小越好）$/, m => `Automatic order selection: ${m[1]} candidates compared (smaller AIC is better)`],
@@ -920,6 +929,11 @@ I18N_RULES.push(
 
 function tr(text) {
   if (LANG !== "en" || !text) return text;
+  return trEn(text);
+}
+// 不管当前语言，总是给出英文译文（切回中文时用来认出已翻译过的文字）
+function trEn(text) {
+  if (!text) return text;
   const key = text.trim();
   if (!/[一-鿿]/.test(key)) return text;
   if (I18N_DICT[key] !== undefined) return text.replace(key, I18N_DICT[key]);
@@ -936,7 +950,7 @@ function i18nNode(node) {
     const p = node.parentElement;
     if (!p || p.closest(I18N_SKIP)) return;
     let orig = I18N_ORIG.get(node);
-    if (orig === undefined || (node.nodeValue !== orig && node.nodeValue !== tr(orig))) { orig = node.nodeValue; I18N_ORIG.set(node, orig); }
+    if (orig === undefined || (node.nodeValue !== orig && node.nodeValue !== trEn(orig))) { orig = node.nodeValue; I18N_ORIG.set(node, orig); }
     const want = LANG === "en" ? tr(orig) : orig;
     if (node.nodeValue !== want) node.nodeValue = want;
   } else if (node.nodeType === 1) {

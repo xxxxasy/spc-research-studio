@@ -179,3 +179,11 @@ $("cmpMode").addEventListener("change", cmpSync);
 datasetSelect($("cmpDs"), cmpFillCols);
 document.addEventListener("pageshown", ev => { if (ev.detail.name === "cmp") { cmpSync(); if (!$("cmpDeltas").dataset.touched) $("cmpDeltas").value = $("deltas").value; } });
 $("cmpDeltas").addEventListener("input", () => { $("cmpDeltas").dataset.touched = "1"; });
+
+// 一键填入常用偏移网格（σ 为单位）：配合上面的目标 ARL₀，画出 ARL₁ 随偏移变化的表和曲线
+function cmpFillGrid(step) {
+  const v = []; for (let d = step; d <= 3 + 1e-9; d += step) v.push(+d.toFixed(2));
+  $("cmpDeltas").value = v.join(", "); $("cmpDeltas").dataset.touched = "1";
+}
+$("cmpStep25").onclick = () => cmpFillGrid(0.25);
+$("cmpStep50").onclick = () => cmpFillGrid(0.5);

@@ -16,7 +16,7 @@ body { font:14px/1.6 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino
 /* ---------------------------------------------------------------- 侧边栏 */
 .sidebar { position:fixed; inset:0 auto 0 0; width:232px; background:#fcfdfb; border-right:1px solid var(--line);
            display:flex; flex-direction:column; padding:18px 14px; overflow-y:auto; z-index:5; }
-.brand { display:flex; gap:10px; align-items:center; padding:2px 6px 18px; }
+.brand { cursor:pointer; display:flex; gap:10px; align-items:center; padding:2px 6px 18px; }
 .brandmark { width:35px; height:35px; border-radius:9px; background:var(--green); color:#fff; display:grid; place-items:center;
              font-weight:700; font-size:12px; letter-spacing:.5px; flex:none; }
 .brand b { display:block; font-size:15px; color:var(--dark); }
@@ -212,3 +212,4 @@ details.help code { background: #f1f4f2; padding: 0 3px; border-radius: 3px; }
 .helpsteps { margin:10px 0 12px; padding-left:22px; line-height:1.7; }
 .helpfaq dt { font-weight:600; margin-top:10px; }
 .helpfaq dd { margin:2px 0 0 0; color:var(--muted, #555); }
+.crumb a { color:inherit; text-decoration:none; } .crumb a:hover, .brand:hover b { color:var(--green); }

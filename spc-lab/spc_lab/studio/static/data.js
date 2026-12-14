@@ -17,7 +17,11 @@ function renderDatasetList(list) {
       const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + r.csv], { type: "text/csv" })), download: r.filename });
       document.body.append(a); a.click(); a.remove();
     };
-    ops.append(pv, document.createTextNode(" "), ex, document.createTextNode(" "), rm);
+    const use = el("select", { class: "btn-small", "aria-label": "用它分析" });
+    [["", "用它分析…"], ["cc", "质量控制图"], ["analysis", "统计分析"], ["cmp", "多图对比与故障定位"], ["forecast", "预测模型"], ["msa", "多元与测量系统"], ["alarm", "可解释报警"]]
+      .forEach(([v, t]) => use.append(el("option", { value: v }, t)));
+    use.onchange = () => { if (use.value) useDataset(d.id, use.value); use.value = ""; };
+    ops.append(use, document.createTextNode(" "), pv, document.createTextNode(" "), ex, document.createTextNode(" "), rm);
     return [d.name, src[d.source] || d.source, d.rows, d.cols, ops];
   })));
 }
@@ -114,3 +118,36 @@ $("tfStack").onclick = () => transform("stack");
 $("tfSub").onclick = () => transform("subgroup", { size: +$("tfSize").value });
 
 onDatasets(renderDatasetList);
+
+
+// “用它分析”：把各页的数据集下拉框都切到这份数据，再打开选中的页面
+function useDataset(id, page) {
+  document.querySelectorAll("select[data-ds]").forEach(sel => {
+    if ([...sel.options].some(o => o.value === id) && sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event("change")); }
+  });
+  goPage(page);
+}
+
+// 公开数据集目录：仓库里已有的直接载入，其余给出下载命令
+async function renderCatalog() {
+  const box = $("dsCatalog"); if (!box) return;
+  let r; try { r = await getJSON("/api/data/catalog"); } catch (e) { box.innerHTML = ""; box.append(el("p", { class: "msg err" }, e.message)); return; }
+  box.innerHTML = "";
+  if (!r.datasets.length) { box.append(el("p", { class: "small" }, "没有找到仓库的 datasets 目录（单独安装 spc-lab 时没有）。")); return; }
+  box.append(table(["名称", "类型", "许可", "状态", ""], r.datasets.map(d => {
+    const op = el("span");
+    if (d.loaded) op.append(el("span", { class: "small" }, "已载入"));
+    else if (d.available) {
+      const b = el("button", { class: "btn-small" }, "载入");
+      b.onclick = async () => { b.disabled = true; try { const x = await post("/api/data/load_public", { name: d.name }); setDatasets(x.datasets); renderCatalog(); } catch (e) { b.disabled = false; alert(e.message); } };
+      op.append(b);
+    } else if (!d.manual) {
+      const b = el("button", { class: "btn-small", title: d.command }, "复制下载命令");
+      b.onclick = async () => { try { await navigator.clipboard.writeText(d.command); b.textContent = "下载命令已复制"; } catch (e) { prompt("在终端里运行：", d.command); } };
+      op.append(b);
+    }
+    const lic = d.license.length > 40 ? d.license.slice(0, 40) + "…" : d.license;
+    return [d.name, d.title, el("span", { title: d.license }, lic), d.available ? "本机已有" : "需下载", op];
+  }), { left: 3 }));
+}
+document.addEventListener("pageshown", ev => { if (ev.detail.name === "data") renderCatalog(); });

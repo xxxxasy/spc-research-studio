@@ -228,3 +228,12 @@ function downloadSVG(svg, name) {
   const blob = new Blob([svgString(svg)], { type: "image/svg+xml" });
   const a = el("a", { href: URL.createObjectURL(blob), download: name + ".svg" }); a.click();
 }
+
+// 左上角标题与面包屑：点一下回到首页
+document.addEventListener("DOMContentLoaded", () => {
+  const home = e => { if (e) e.preventDefault(); goPage("home"); };
+  const b = document.getElementById("brandHome");
+  if (b) { b.addEventListener("click", home); b.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") home(e); }); }
+  const c = document.getElementById("crumbHome");
+  if (c) c.addEventListener("click", home);
+});

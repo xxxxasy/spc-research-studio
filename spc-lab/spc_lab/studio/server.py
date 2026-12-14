@@ -57,6 +57,8 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/ai/report": assistant.ai_report,
     "/api/report/draft": draft.draft_api,
     "/api/data/samples": samples.samples_api,
+    "/api/data/catalog": samples.catalog_api,
+    "/api/data/load_public": samples.load_public_api,
     "/api/workbench/open": workbench.open_workbench,
 }
 GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
@@ -69,6 +71,21 @@ GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
 STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 # 只提供这个文件夹里列出的静态文件（不接受任意路径）
 STATIC_FILES = {f"/static/{f.name}": f for f in STATIC.iterdir() if f.suffix in STATIC_TYPES}
+
+
+def _static_file(path: str):
+    """按名字现查 static/ 里的 .js/.css（代码更新后不用重启也能拿到新文件；只认本目录里的普通文件名）。"""
+    if path in STATIC_FILES:
+        return STATIC_FILES[path]
+    if not path.startswith("/static/"):
+        return None
+    name = path[len("/static/"):]
+    if not name or "/" in name or "\\" in name or name.startswith("."):
+        return None
+    f = STATIC / name
+    if f.suffix in STATIC_TYPES and f.is_file() and f.parent == STATIC:
+        return f
+    return None
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -116,8 +133,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, body=(STATIC / "index.html").read_bytes(), ctype="text/html; charset=utf-8")
         elif path in GET_ROUTES:
             self._send(200, GET_ROUTES[path]())
-        elif path in STATIC_FILES:
-            f = STATIC_FILES[path]
+        elif _static_file(path) is not None:
+            f = _static_file(path)
             self._send(200, body=f.read_bytes(), ctype=STATIC_TYPES[f.suffix])
         else:
             self._send(404, {"error": "没有这个页面"})

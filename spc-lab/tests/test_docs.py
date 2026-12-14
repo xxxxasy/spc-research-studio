@@ -67,7 +67,7 @@ class DocsTests(unittest.TestCase):
         self.assertEqual(missing, [], missing)
         self.assertIn('data-tab="help"', html)
         self.assertIn('id="helpBody" data-noi18n', html)
-        self.assertIn("helpInit()", html)
+        self.assertIn("\"helpInit\"", html)
 
     @unittest.skipUnless(HAVE_NUMPY, "需要 numpy")
     def test_self_check(self):
