@@ -150,6 +150,11 @@ def load_samples() -> List[str]:
         library.autoload_once()
     except Exception:   # 数据集库出错不影响示例数据和控制台启动
         pass
+    try:
+        from . import method_api
+        method_api.autoload_once()   # “方法论”页保存的自定义统计量重新登记到控制图库
+    except Exception:
+        pass
     have = {d["name"] for d in STORE.list()}
     added: List[str] = []
     for rel, name, _en in NIST_SAMPLES:

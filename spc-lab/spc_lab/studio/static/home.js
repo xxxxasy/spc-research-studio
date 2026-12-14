@@ -19,7 +19,7 @@ const HOME_MODULES = {
     { t: "公开数据集目录", go: "data", focus: "dsCatalog" },
     { t: "设计因果数据集", go: "causal" } ] },
   method: { d: "选择或定义监控统计量：经典质量控制图、参数优化设计，以及你自己的新统计量。", actions: [
-    { t: "定义新统计量（即将推出）", go: "method" },
+    { t: "定义新统计量", go: "method" },
     { t: "质量控制图", go: "cc" },
     { t: "优化设计", go: "opt" } ] },
   sim: { d: "设定过程和故障，校准到同一 ARL₀，做偏移扫描和多图对比。", actions: [

@@ -21,7 +21,7 @@
     <div class="navmod mod-method" data-mod="method">
       <button class="modhead" type="button" aria-expanded="true"><span class="modnum">2</span>方法论<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
-        <button data-tab="method"><span class="ico" data-icon="sigma"></span>定义新统计量<span class="navsoon">即将</span></button>
+        <button data-tab="method"><span class="ico" data-icon="sigma"></span>定义新统计量</button>
         <button data-tab="cc"><span class="ico" data-icon="chart"></span>质量控制图</button>
         <button data-tab="opt"><span class="ico" data-icon="target"></span>优化设计</button>
       </div>
@@ -102,21 +102,7 @@
 
 <section class="tab hidden" id="tab-method">
 <div class="pagehead"><h1>方法论（定义新统计量）</h1><p>在这里定义你自己的监控统计量，定义好之后直接接入 ARL₀ 校准、偏移扫描和多图对比。</p></div>
-<div class="panel soonpanel">
-  <span class="tag purple">即将推出</span>
-  <h2>即将推出：公式 / 代码 / AI 对话三种方式定义统计量</h2>
-  <div class="soongrid">
-    <div class="sooncard"><span class="ico" data-icon="sigma"></span><b>写公式</b><span>用数学式写出统计量和控制限，例如 EWMA 的递推式。</span></div>
-    <div class="sooncard"><span class="ico" data-icon="code"></span><b>写代码</b><span>用 Python 写一个函数，输入观测序列，输出统计量序列。</span></div>
-    <div class="sooncard"><span class="ico" data-icon="sparkle"></span><b>和 AI 对话</b><span>用中文描述想法，由 AI 整理成公式和代码，你确认后再用。</span></div>
-  </div>
-  <p class="small">现在可以先做好基准：把现有控制图校准到同一 ARL₀ 并做偏移扫描，新统计量上线后直接放在一起比较。</p>
-  <div class="actions">
-    <button class="primary" data-goto="sweep">ARL₀ 校准与偏移扫描</button>
-    <button data-goto="cc">质量控制图</button>
-    <button data-goto="notebook">在研究笔记本里写方案</button>
-  </div>
-</div>
+<div id="methodBox"></div>
 </section>
 
 <section class="tab hidden" id="tab-sim">
@@ -218,6 +204,7 @@
     <p class="small">这里的数据集在控制台运行期间可用；想下次打开还在，点“保存到我的数据集”。</p>
     <div id="dsList" class="scroll"></div>
   </div>
+  <div class="panel"><div id="healthBox"></div></div>
   <div class="panel"><div id="libraryBox"></div></div>
   <div class="panel">
     <h2>公开数据集目录</h2>
@@ -882,6 +869,8 @@
 <script src="/static/sim.js"></script>
 <script src="/static/sweep.js"></script>
 <script src="/static/causal.js"></script>
+<script src="/static/method.js"></script>
+<script src="/static/health.js"></script>
 <script src="/static/data.js"></script>
 <script src="/static/analysis.js"></script>
 <script src="/static/cc.js"></script>
@@ -902,7 +891,7 @@
 <script src="/static/home.js"></script>
 <script>
 // 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
-for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit"]) {
+for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit", "methodInit", "healthInit"]) {
   try { if (typeof window[name] === "function") window[name](); else console.warn("缺少模块：" + name + "（请关掉旧窗口重新启动控制台）"); }
   catch (e) { console.error(name, e); }
 }

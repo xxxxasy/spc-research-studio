@@ -203,6 +203,15 @@ def fault_catalog() -> List[Dict[str, Any]]:
             for t, zh, en, params, dz, de in _FAULT_INFO]
 
 
+def _custom_autoload() -> None:
+    """第一次用到时把“方法论”页保存的自定义统计量登记到控制图库（每个进程一次；出错不影响其他功能）。"""
+    try:
+        from .method_api import autoload_once
+        autoload_once()
+    except Exception:
+        pass
+
+
 def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
     ctype = d.get("type")
     if ctype not in ("shewhart", "ewma", "cusum", "library"):
@@ -212,6 +221,8 @@ def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
         raise InputError("残差图只用于 AR(1) 过程")
     if ctype == "library":
         method, params = d.get("method"), d.get("params") or {}
+        if method not in REGISTRY and str(method).startswith("custom_"):
+            _custom_autoload()
         if method not in REGISTRY:
             raise InputError("控制图库中没有这个方法")
         if not isinstance(params, dict) or len(params) > 10:
@@ -263,7 +274,8 @@ def presets() -> Dict[str, Any]:
 
 
 def methods() -> Dict[str, Any]:
-    """控制图库中的方法及其可调参数（网页据此生成参数输入框）。"""
+    """控制图库中的方法及其可调参数（网页据此生成参数输入框）。含“方法论”页保存的自定义统计量。"""
+    _custom_autoload()
     return {"methods": list_methods()}
 
 

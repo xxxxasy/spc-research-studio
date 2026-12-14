@@ -45,8 +45,7 @@ class LayoutHtmlTests(unittest.TestCase):
         self.assertIn('<section class="tab hidden" id="tab-method">', self.html)
         sec = self.html[self.html.index('id="tab-method"'):]
         sec = sec[:sec.index("</section>")]
-        self.assertIn("即将推出：公式 / 代码 / AI 对话三种方式定义统计量", sec)
-        self.assertIn('data-goto="sweep"', sec)
+        self.assertIn('id="methodBox"', sec)
 
     def test_no_text_glyph_icons_left(self):
         self.assertNotRegex(self.html, r'<span class="ico">[^<]+</span>')
