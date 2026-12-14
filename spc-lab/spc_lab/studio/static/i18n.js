@@ -1273,6 +1273,15 @@ Object.assign(I18N_DICT, {
   "回到首页": "Back to home", "从五个模块里选下一步。": "Pick the next step from the five modules.",
   "写论文初稿": "Write the paper draft", "按摘要、引言、方法、模拟、实证、结论分章，图表自动编号，导出 LaTeX 或 Word。": "Chapters for abstract, introduction, methods, simulation, empirical results and conclusion, auto-numbered figures and tables, export to LaTeX or Word.",
 });
+Object.assign(I18N_DICT, {
+  "论文复现": "Paper reproduction", "文献知识库": "Literature knowledge base",
+  "上传一篇 SPC 论文的 PDF（或粘贴文字），读出数据结构、统计量、控制线和模拟设定，你核对后控制台重跑模拟，把复现结果和论文报告的 ARL 表并排对照，标出差异，并列出它不得不补的假设。": "Upload an SPC paper PDF (or paste its text). The console reads the data structure, statistic, control limits and simulation settings; after you check them it reruns the simulation, puts the reproduced results next to the paper's ARL tables, highlights differences and lists the assumptions it had to fill in.",
+  "批量上传论文，每篇整理成一张结构化卡片；再汇总成常见做法、提炼成规则。提问时先用本地规则回答，不花 token；需要时再把少量卡片摘要发给你的 AI。": "Upload papers in bulk; each becomes a structured card, cards are aggregated into common practice and distilled into rules. Questions are answered from local rules first at no token cost; only when needed are a few card summaries sent to your AI.",
+  "把复现结果写成知识卡片": "Turn the reproduction into a knowledge card", "卡片进入文献知识库，以后给建议时会引用。": "The card joins the knowledge base and is cited in later advice.",
+  "用论文的设定做自己的 ARL 扫描": "Run your own ARL sweep with the paper's settings", "在复现的基础上加入你的新方法一起比较。": "Add your new method and compare on top of the reproduction.",
+  "复现其中一篇论文": "Reproduce one of the papers", "上传 PDF，读出统计量和模拟设定后重跑，对照论文里的 ARL 表。": "Upload a PDF, read the statistic and simulation settings, rerun and compare with the paper's ARL tables.",
+  "给我的数据做体检": "Health-check my data", "体检建议会引用知识库提炼出的规则。": "Health-check advice cites rules distilled from the knowledge base.",
+});
 document.addEventListener("DOMContentLoaded", () => {
   const b = document.getElementById("langBtn");
   if (b) b.onclick = () => setLang(LANG === "en" ? "zh" : "en");

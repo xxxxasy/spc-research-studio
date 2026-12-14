@@ -92,6 +92,11 @@ def _ai_summary(res: Dict[str, Any], advice: Dict[str, Any]) -> Dict[str, Any]:
 def check(req: Dict[str, Any]) -> Dict[str, Any]:
     res = _run(req)
     rules = advice_rules.evaluate(res)
+    try:  # 文献知识库提炼出的规则（至少两篇文献支持；没提炼过时为空）
+        from . import knowledge
+        rules += knowledge.evaluate_derived(res)
+    except Exception:
+        pass
     advice = meta_learner.recommend(res["meta"], rules, labels=_labels(res))
     advice["plan"] = advice_rules.plan(res, rules)
     advice["categories"] = {k: {"zh": v[0], "en": v[1]} for k, v in advice_rules.CATEGORIES.items()}

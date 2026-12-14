@@ -22,6 +22,8 @@
       <button class="modhead" type="button" aria-expanded="true"><span class="modnum">2</span>方法论<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="method"><span class="ico" data-icon="sigma"></span>定义新统计量</button>
+        <button data-tab="repro"><span class="ico" data-icon="repro"></span>论文复现</button>
+        <button data-tab="knowledge"><span class="ico" data-icon="books"></span>文献知识库</button>
         <button data-tab="cc"><span class="ico" data-icon="chart"></span>质量控制图</button>
         <button data-tab="opt"><span class="ico" data-icon="target"></span>优化设计</button>
       </div>
@@ -699,6 +701,16 @@
 </div>
 </section>
 
+<section class="tab hidden" id="tab-repro">
+<div class="pagehead"><h1>论文复现</h1><p>上传一篇 SPC 论文的 PDF（或粘贴文字），读出数据结构、统计量、控制线和模拟设定，你核对后控制台重跑模拟，把复现结果和论文报告的 ARL 表并排对照，标出差异，并列出它不得不补的假设。</p></div>
+<div id="reproBox"></div>
+</section>
+
+<section class="tab hidden" id="tab-knowledge">
+<div class="pagehead"><h1>文献知识库</h1><p>批量上传论文，每篇整理成一张结构化卡片；再汇总成常见做法、提炼成规则。提问时先用本地规则回答，不花 token；需要时再把少量卡片摘要发给你的 AI。</p></div>
+<div id="knowledgeBox"></div>
+</section>
+
 <section class="tab hidden" id="tab-paper">
 <div class="pagehead"><h1>论文初稿导出</h1><p>按摘要、引言、方法、数值模拟、实证分析、讨论、结论分章写初稿。可以从方法论、ARL 扫描和数据体检的结果一键填入，图、表、公式自动编号，导出 LaTeX 压缩包、Markdown 或 Word。引言只引用你研究笔记本里的文献，并核对 DOI。</p></div>
 <div id="paperBox"></div>
@@ -902,11 +914,13 @@
 <script src="/static/exportall.js"></script>
 <script src="/static/home.js"></script>
 <script src="/static/paper.js"></script>
+<script src="/static/repro.js"></script>
+<script src="/static/knowledge.js"></script>
 <script src="/static/profile.js"></script>
 <script src="/static/explainers.js"></script>
 <script>
 // 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
-for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit", "methodInit", "healthInit", "paperInit"]) {
+for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit", "methodInit", "healthInit", "paperInit", "reproInit", "knowledgeInit"]) {
   try { if (typeof window[name] === "function") window[name](); else console.warn("缺少模块：" + name + "（请关掉旧窗口重新启动控制台）"); }
   catch (e) { console.error(name, e); }
 }

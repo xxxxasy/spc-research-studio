@@ -7,6 +7,10 @@
   {"id", "time", "dataset", "meta": {...}, "rules": [...], "preprocess": [...], "charts": [...], "outcome": "..."}
 你在体检页点“采纳这些建议”时追加一条。案例少于 MIN_CASES（10）条时只用规则；满 10 条后 kNN 参与推荐，
 并在每条建议上注明来自哪一层。只用 numpy 与标准库，训练就是读文件，毫秒级。
+
+可选的“文献先验”（默认关闭）：set_prior_provider(fn) 注册一个返回先验案例列表的函数（文献知识库用
+knowledge.prior_cases）。先验案例带 weight（< 1，投票时乘上）、features（只在这些元特征上算距离）和 prior=True；
+案例不足 10 条时单列在 out["prior"]，满 10 条后以低权重并入 kNN。不注册时行为与原来完全一样。
 """
 from __future__ import annotations
 
@@ -17,7 +21,7 @@ import threading
 import time
 import uuid
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
@@ -39,6 +43,33 @@ FEATURES: List[Tuple[str, float, float]] = [  # (名称, 尺度, 上限)
 FEATURE_NAMES = [f[0] for f in FEATURES]
 
 _LOCK = threading.Lock()
+_PRIOR_PROVIDER: Optional[Callable[[], List[Dict[str, Any]]]] = None
+
+
+def set_prior_provider(fn: Optional[Callable[[], List[Dict[str, Any]]]]) -> None:
+    """注册（或用 None 取消）文献先验案例的来源。"""
+    global _PRIOR_PROVIDER
+    _PRIOR_PROVIDER = fn
+
+
+def prior_cases() -> List[Dict[str, Any]]:
+    """注册的先验案例（出错或未注册时为空列表）；只保留格式正确的。"""
+    if _PRIOR_PROVIDER is None:
+        return []
+    try:
+        cs = _PRIOR_PROVIDER() or []
+    except Exception:  # 先验出问题不影响推荐
+        return []
+    out = []
+    for c in cs[:MAX_CASES]:
+        if isinstance(c, dict) and isinstance(c.get("meta"), dict):
+            c = dict(c, prior=True)
+            try:
+                c["weight"] = min(max(float(c.get("weight", 0.3)), 0.0), 1.0)
+            except (TypeError, ValueError):
+                c["weight"] = 0.3
+            out.append(c)
+    return out
 
 
 def _home() -> Path:
@@ -171,6 +202,12 @@ def neighbours(meta: Dict[str, Any], cases: List[Dict[str, Any]], k: int = K) ->
     q = vector(meta)
     X = np.array([vector(c["meta"]) for c in cases])
     d = np.sqrt(np.sum((X - q) ** 2, axis=1))
+    for i, c in enumerate(cases):
+        feats = c.get("features")
+        if feats:   # 只知道部分元特征的案例（文献先验）：在已知特征上算距离，再按特征数放大到同一尺度
+            mask = np.array([n in feats for n in FEATURE_NAMES])
+            if mask.any():
+                d[i] = float(np.sqrt(np.sum((X[i] - q)[mask] ** 2) * len(FEATURE_NAMES) / mask.sum()))
     idx = np.argsort(d, kind="stable")[:k]
     return [(float(d[i]), cases[i]) for i in idx]
 
@@ -185,7 +222,7 @@ def knn_recommend(meta: Dict[str, Any], cases: Optional[List[Dict[str, Any]]] = 
     tot = 0.0
     votes: Dict[Tuple[str, str], Dict[str, Any]] = {}
     for d, c in nb:
-        w = 1.0 / (d + 0.5)
+        w = float(c.get("weight", 1.0)) / (d + 0.5)
         tot += w
         for kind, key in (("rule", "rules"), ("preprocess", "preprocess"), ("chart", "charts")):
             for item in c.get(key, []):
@@ -199,7 +236,9 @@ def knn_recommend(meta: Dict[str, Any], cases: Optional[List[Dict[str, Any]]] = 
     items.sort(key=lambda a: (-a["score"], a["kind"], a["key"]))
     return {"items": items,
             "neighbours": [{"id": c.get("id"), "distance": round(d, 3), "dataset": c.get("dataset", ""),
-                            "outcome": c.get("outcome", ""), "time": c.get("time")} for d, c in nb]}
+                            "outcome": c.get("outcome", ""), "time": c.get("time"),
+                            **({"prior": True, "cites": c.get("cites", [])} if c.get("prior") else {})}
+                           for d, c in nb]}
 
 
 def recommend(meta: Dict[str, Any], rule_recs: List[Dict[str, Any]], min_cases: int = MIN_CASES, k: int = K,
@@ -209,13 +248,25 @@ def recommend(meta: Dict[str, Any], rule_recs: List[Dict[str, Any]], min_cases: 
        - kNN 投票 ≥ 0.5、但规则没有给出的项单列出来，layer = "knn"。"""
     cases = load_cases()
     n = len(cases)
+    priors = prior_cases()
     out: Dict[str, Any] = {"rules": rule_recs, "knn": [], "neighbours": [], "n_cases": n, "min_cases": min_cases}
     if n < min_cases:
         out["layer_used"] = "rules"
         out["note"] = {"zh": f"案例库里有 {n} 条案例，满 {min_cases} 条后启用 kNN 元学习器；现在只用规则。",
                        "en": f"{n} saved cases; the kNN meta-learner starts at {min_cases}. Rules only for now."}
+        if priors:
+            pr = knn_recommend(meta, priors, k)
+            rule_charts = {c["key"] for a in rule_recs for c in a.get("charts", [])}
+            items = []
+            for it in pr["items"]:
+                if it["score"] < 0.5 or (it["kind"] == "chart" and it["key"] in rule_charts):
+                    continue
+                lab = (labels or {}).get(it["key"])
+                items.append(dict(it, layer="prior", **({"label": lab} if lab else {})))
+            out["prior"] = items
+            out["prior_neighbours"] = pr["neighbours"]
         return out
-    kr = knn_recommend(meta, cases, k)
+    kr = knn_recommend(meta, cases + priors, k)
     support = {(it["kind"], it["key"]): it["score"] for it in kr["items"]}
     rule_ids = {a["id"] for a in rule_recs}
     rule_charts = {c["key"] for a in rule_recs for c in a.get("charts", [])} | \

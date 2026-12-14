@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import (analysis, api, assistant, causal_api, compare, health_api, method_api, diagram, draft, importer, library, notebook, paper_api, profile, report,
+from . import (analysis, api, assistant, causal_api, compare, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, profile, report, repro_api,
                samples, sweep)
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -26,7 +26,7 @@ MAX_BODY = 64 * 1024
 BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
             "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
             "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY, **method_api.BIG_BODY,
-            **paper_api.BIG_BODY, **profile.BIG_BODY,
+            **paper_api.BIG_BODY, **profile.BIG_BODY, **repro_api.BIG_BODY, **knowledge_api.BIG_BODY,
             "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024}
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
@@ -71,7 +71,11 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **paper_api.ROUTES,
     **profile.ROUTES,
     **assistant.EXTRA_ROUTES,
+    **repro_api.ROUTES,
+    **knowledge_api.ROUTES,
 }
+# 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
+knowledge.enable_meta_prior()
 GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/presets": api.presets,
     "/api/methods": api.methods,

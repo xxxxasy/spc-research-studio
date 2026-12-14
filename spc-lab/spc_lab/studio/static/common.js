@@ -153,6 +153,8 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
   paper: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 11h7M9 14h7M9 17h4"/>',
   user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-4 4-5.6 7.5-5.6s6.3 1.6 7.5 5.6"/>',
+  repro: '<path d="M4 12a8 8 0 0113.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 01-13.7 5.6L4 15"/><path d="M4 20v-5h5"/>',
+  books: '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M16.5 4.6l3.8 1-3.9 14.8-3.8-1"/>',
   export: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>',
 };
 function icon(name, cls = "ico") {
@@ -175,7 +177,7 @@ function fillIcons(root = document) {
 // ---------------------------------------------------------------- 五个研究模块（侧栏、首页、推荐下一步共用）
 const MODULES = [
   { id: "data", num: 1, name: "数据", icon: "database", pages: ["data", "causal"] },
-  { id: "method", num: 2, name: "方法论", icon: "sigma", pages: ["method", "cc", "opt"] },
+  { id: "method", num: 2, name: "方法论", icon: "sigma", pages: ["method", "repro", "knowledge", "cc", "opt"] },
   { id: "sim", num: 3, name: "数值模拟", icon: "dice", pages: ["sim", "sweep", "cmp"] },
   { id: "empirical", num: 4, name: "实证分析", icon: "search", pages: ["analysis", "msa", "alarm", "forecast"] },
   { id: "export", num: 5, name: "论文导出", icon: "export", pages: ["paper", "report", "diagram"] },
@@ -183,11 +185,11 @@ const MODULES = [
 ];
 const PAGE_ICONS = { home: "home", data: "table", causal: "causal", method: "sigma", cc: "chart", opt: "target", sim: "wave", sweep: "curve",
   cmp: "compare", analysis: "bars", msa: "layers", alarm: "bell", forecast: "trend", report: "file", diagram: "diagram", flow: "play",
-  ai: "sparkle", notebook: "notebook", help: "help", paper: "paper", profile: "user" };
+  ai: "sparkle", notebook: "notebook", help: "help", paper: "paper", profile: "user", repro: "repro", knowledge: "books" };
 const moduleOf = (page) => MODULES.find(m => m.pages.includes(page));
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法论（定义新统计量）", paper: "论文初稿导出", profile: "研究档案" };
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法论（定义新统计量）", paper: "论文初稿导出", profile: "研究档案", repro: "论文复现", knowledge: "文献知识库" };
 const pageShownOnce = {};
 const NAV_BUTTONS = ".sidebar button[data-tab]";
 function showTab(name) {
@@ -320,6 +322,14 @@ const NEXT_STEPS = {
   forecast: [
     { t: "解释残差超限的时段", why: "找出变化点和变化类型。", go: "alarm" },
     { t: "加入报告", why: "预测区间和残差控制图收进报告。", go: "report" },
+  ],
+  repro: [
+    { t: "把复现结果写成知识卡片", why: "卡片进入文献知识库，以后给建议时会引用。", go: "knowledge" },
+    { t: "用论文的设定做自己的 ARL 扫描", why: "在复现的基础上加入你的新方法一起比较。", go: "sweep" },
+  ],
+  knowledge: [
+    { t: "复现其中一篇论文", why: "上传 PDF，读出统计量和模拟设定后重跑，对照论文里的 ARL 表。", go: "repro" },
+    { t: "给我的数据做体检", why: "体检建议会引用知识库提炼出的规则。", go: "data" },
   ],
   paper: [
     { t: "把图表加入报告再导出 Word", why: "论文之外还要一份结果汇总时用“报告与项目”。", go: "report" },
