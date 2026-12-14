@@ -102,7 +102,7 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
     deltas = fault_req.get("deltas", [0.5, 1.0])
     if not isinstance(deltas, list) or not 1 <= len(deltas) <= LIMITS["deltas"]:
         raise InputError(f"偏移量须为 1–{LIMITS['deltas']} 个数字")
-    faults = [parse_fault(fault_req, d) for d in deltas]
+    faults = [parse_fault(fault_req, d, process=process) for d in deltas]
     target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     n_cal = _num(req, "n_cal", 2000, 200, LIMITS["n_cal"], int)

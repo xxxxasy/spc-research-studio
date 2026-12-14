@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import analysis, api, assistant, compare, diagram, draft, importer, report, samples, workbench
+from . import analysis, api, assistant, causal_api, compare, diagram, draft, importer, report, samples, sweep, workbench
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
@@ -60,6 +60,8 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/data/catalog": samples.catalog_api,
     "/api/data/load_public": samples.load_public_api,
     "/api/workbench/open": workbench.open_workbench,
+    "/api/sweep": sweep.sweep_api,
+    **causal_api.ROUTES,
 }
 GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/presets": api.presets,
@@ -67,6 +69,8 @@ GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/data/list": api.data_list,
     "/api/ai/status": assistant.status,
     "/api/diagram/templates": diagram.templates_api,
+    "/api/faults": lambda: {"faults": api.fault_catalog()},
+    "/api/causal/templates": causal_api.causal_templates,
 }
 STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 # 只提供这个文件夹里列出的静态文件（不接受任意路径）

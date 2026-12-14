@@ -13,6 +13,8 @@
   <nav class="nav" id="mainNav">
     <button data-tab="home"><span class="ico">⌂</span>首页</button>
     <button data-tab="sim"><span class="ico">∿</span>模拟与 ARL</button>
+    <button data-tab="sweep"><span class="ico">≋</span>ARL 校准与扫描</button>
+    <button data-tab="causal"><span class="ico">⇢</span>因果数据集</button>
     <button data-tab="data"><span class="ico">▦</span>数据</button>
     <button data-tab="cc"><span class="ico">⫶</span>控制图</button>
     <button data-tab="analysis"><span class="ico">∑</span>分析</button>
@@ -109,6 +111,8 @@
       <div><label for="tau">τ（第几个点开始）</label><input id="tau" type="number" step="1" min="1" value="100"></div>
       <div id="periodBox"><label for="drift_period">漂移周期</label><input id="drift_period" type="number" step="10" min="1" value="50"></div>
     </div>
+    <div class="row" id="faultExtra"></div>
+    <p class="small" id="faultDesc"></p>
   </div>
   <div class="panel">
     <h2>4. 控制图</h2>
@@ -287,6 +291,16 @@
 </div>
 <div><div class="panel"><div id="ccOut"><p class="small">选择数据集和控制图后点“画控制图”。</p></div></div></div>
 </div>
+</section>
+
+<section class="tab hidden" id="tab-sweep">
+<div class="pagehead"><h1>ARL₀ 校准与偏移扫描</h1><p>一键把几张控制图校准到同一个 ARL₀（单变量默认 370，多元默认 200，容差默认 ±1），再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，同时给出表格和曲线。过程和控制图沿用“模拟与 ARL”页的设置。</p></div>
+<div id="sweepBox"></div>
+</section>
+
+<section class="tab hidden" id="tab-causal">
+<div class="pagehead"><h1>因果数据集</h1><p>用结构方程描述变量之间的因果关系（静态或带滞后的动态、线性或非线性），在图上拖拽、增删边、改效应，再在根因变量上加故障，看它怎样沿因果路径传播。生成的数据带有故障、根因和受影响变量的标签。</p></div>
+<div id="causalBox"></div>
 </section>
 
 <section class="tab hidden" id="tab-cmp">
@@ -797,6 +811,8 @@
 <script src="/static/i18n.js"></script>
 <script src="/static/common.js"></script>
 <script src="/static/sim.js"></script>
+<script src="/static/sweep.js"></script>
+<script src="/static/causal.js"></script>
 <script src="/static/data.js"></script>
 <script src="/static/analysis.js"></script>
 <script src="/static/cc.js"></script>
@@ -814,7 +830,7 @@
 <script src="/static/home.js"></script>
 <script>
 // 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
-for (const name of ["dockInit", "flowInit", "helpInit", "initTabs"]) {
+for (const name of ["dockInit", "flowInit", "helpInit", "initTabs", "causalInit"]) {
   try { if (typeof window[name] === "function") window[name](); else console.warn("缺少模块：" + name + "（请关掉旧窗口重新启动控制台）"); }
   catch (e) { console.error(name, e); }
 }

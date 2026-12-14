@@ -30,12 +30,12 @@ def simulate_run_lengths(process: ProcessSpec, chart: ChartSpec, h: float, n: in
     使不同方法在同一种子下看到完全相同的观测序列，可做逐路径成对比较。"""
     if n < 1 or horizon < 1:
         raise ValueError("n 与 horizon 须为正")
-    ps, cs = ProcessState(process, n, rng), make_chart_state(chart, n, process)
+    ps, cs = ProcessState(process, n, rng, fault), make_chart_state(chart, n, process)
     idx = np.arange(n)
     rl = np.full(n, horizon, dtype=np.int64)
     ev = np.zeros(n, dtype=bool)
     for t in range(1, horizon + 1):
-        x = fault.apply(ps.step(), t, ps.direction)
+        x = fault.apply(ps.step(t), t, ps.direction, ps.rng)
         s = cs.update(x[idx] if paired else x, t)
         alarm = s > h
         if alarm.any():

@@ -1,0 +1,281 @@
+"use strict";
+// 一键“ARL₀ 校准 + 偏移扫描”：沿用“模拟”页的过程、故障和控制图设置，
+// 先把各图 ARL₀ 校准到目标，再在一组偏移上估计 ARL，画 ARL 曲线，可下载 CSV 与 LaTeX 表。
+// 依赖 common.js（$、el、svgEl、post、busy、fail、table、figure、insightBlock、color、fmt）
+// 以及 sim.js 的 base()、faultBase()（不存在时按同样的元素 id 读取）。
+
+const SWEEP_METHODS = [
+  ["mc_bisect", "蒙特卡洛二分", "共同随机数 + 二分求 h，再用独立随机数验证；不在容差内就把重复次数加倍，直到达标或用完预算。适用于所有控制图。"],
+  ["robbins_monro", "随机逼近（Robbins–Monro）", "在 log h 上逐批迭代、步长递减，取后半段平均（Polyak 平均），最后独立验证。适用于所有控制图。"],
+  ["markov_chain", "马尔可夫链（Brook–Evans）", "把统计量离散成约 200 个状态，解线性方程组得 ARL，没有蒙特卡洛误差、几乎瞬间完成。只适用于单变量独立同分布的 Shewhart、EWMA（稳态限）、CUSUM。"],
+];
+const SWEEP_PRECISION = [["fast", "快速（每个偏移 500 次）"], ["std", "标准（每个偏移 2000 次）"], ["fine", "精细（每个偏移 10000 次）"]];
+let sweepLast = null, sweepInited = false;
+
+// 读取“模拟”页的设置（优先用 sim.js 的函数，保证与 ARL 评价完全同一口径）
+function sweepSettings() {
+  const v = (id, d) => ($(id) ? $(id).value : d);
+  const b = (typeof base === "function") ? base() : {
+    process: { model: v("model", "iid"), phi: +v("phi", 0), noise: v("noise", "normal"), df: +v("df", 5),
+               gamma_shape: +v("gamma_shape", 2), lognorm_sigma: +v("lognorm_sigma", 0.5), dim: +v("dim", 1),
+               corr: +v("corr", 0), corr_type: v("corr_type", "equi"), shift_dir: v("shift_dir", "first") },
+    charts: (typeof readCharts === "function") ? readCharts() : [], seed: +v("seed", 1),
+  };
+  const f = (typeof faultBase === "function") ? faultBase()
+    : { type: v("ftype", "mean_shift"), tau: +v("tau", 1), drift_period: +v("drift_period", 50) };
+  return { b, f };
+}
+
+function sweepDefaultTarget() {
+  const t = $("swTarget"); if (!t || t.dataset.touched) return;
+  t.value = +($("dim") ? $("dim").value : 1) > 1 ? 200 : 370;
+}
+
+function sweepSummary() {
+  const box = $("swSummary"); if (!box) return;
+  let s; try { s = sweepSettings(); } catch (e) { box.textContent = "无法读取“模拟”页的设置。"; return; }
+  const p = s.b.process, names = { normal: "正态", t: "t 分布", gamma: "伽马", lognormal: "对数正态" };
+  const proc = (p.dim > 1 ? `${p.dim} 维` : "单变量") + (p.model === "ar1" ? ` AR(1) φ=${p.phi}` : " 独立同分布") + ` · ${names[p.noise] || p.noise}噪声`;
+  const ft = $("swFault").value === "sim" ? (s.f.type === "none" ? "mean_shift（模拟页为无故障，改用均值偏移）" : s.f.type) : $("swFault").value;
+  box.textContent = `沿用“模拟”页：${proc} · 故障 ${ft} · ${s.b.charts.length} 个控制图 · 种子 ${s.b.seed}`;
+}
+
+function sweepRequest() {
+  const { b, f } = sweepSettings();
+  const fault = { ...f };
+  if ($("swFault").value !== "sim") fault.type = $("swFault").value;
+  if (!fault.type || fault.type === "none") fault.type = "mean_shift";
+  if ($("swTau").value === "1") fault.tau = 1;
+  delete fault.delta; delete fault.deltas;
+  return {
+    process: b.process, charts: b.charts, seed: b.seed, fault,
+    target_arl0: +$("swTarget").value, tolerance: +$("swTol").value, method: $("swMethod").value,
+    precision: $("swPrecision").value,
+    grid: { start: +$("swStart").value, stop: +$("swStop").value, step: +$("swStep").value },
+  };
+}
+
+// ---------------------------------------------------------------- ARL 曲线
+function sweepPlot(res, logY) {
+  const W = 760, H = 300, L = 58, R = 170, T = 14, B = 34;
+  const key = res.metric === "ced" ? "ced" : "arl";
+  const ds = res.deltas;
+  const all = res.charts.flatMap(c => c.rows.map(r => r[key])).filter(v => v > 0);
+  all.push(res.target_arl0);
+  let lo = Math.min(...all), hi = Math.max(...all);
+  if (logY) { lo = Math.log10(Math.max(0.8, lo * 0.8)); hi = Math.log10(hi * 1.25); }
+  else { lo = 0; hi = hi * 1.08; }
+  const x0 = Math.min(...ds), x1 = Math.max(...ds);
+  const X = d => L + (W - L - R) * (x1 === x0 ? 0.5 : (d - x0) / (x1 - x0));
+  const Y = v => { const u = logY ? Math.log10(Math.max(v, 1e-9)) : v; return T + (H - T - B) * (1 - (u - lo) / (hi - lo || 1)); };
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
+  const tick = (v) => {
+    svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
+    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" });
+    t.textContent = v >= 1 ? String(+v.toPrecision(3)) : v.toFixed(1); svg.append(t);
+  };
+  if (logY) {
+    for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) [1, 2, 5].forEach(m => { const v = m * 10 ** e;
+      if (Math.log10(v) >= lo && Math.log10(v) <= hi) tick(v); });
+  } else {
+    for (let k = 0; k <= 5; k++) tick(hi * k / 5);
+  }
+  const step = Math.max(1, Math.ceil(ds.length / 13));
+  ds.forEach((d, i) => { if (i % step && i !== ds.length - 1) return;
+    const t = svgEl("text", { x: X(d), y: H - 14, "text-anchor": "middle" }); t.textContent = String(+d.toFixed(3)); svg.append(t); });
+  const xl = svgEl("text", { x: (L + W - R) / 2, y: H - 2, "text-anchor": "middle", class: "lbl" });
+  xl.textContent = "偏移量 δ"; svg.append(xl);
+  // 目标 ARL₀ 参考线
+  svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(res.target_arl0), y2: Y(res.target_arl0), stroke: "var(--bad)", "stroke-dasharray": "6 3", "stroke-width": 1 }));
+  const tl = svgEl("text", { x: W - R - 4, y: Y(res.target_arl0) - 4, "text-anchor": "end", class: "lbl", fill: "var(--bad)" });
+  tl.textContent = `目标 ARL₀ = ${res.target_arl0}`; svg.append(tl);
+  let anyMarkov = false;
+  res.charts.forEach((c, i) => {
+    const col = color(i);
+    const pts = c.rows.map(r => [r.delta, r[key], r.se]).filter(p => p[1] > 0);
+    pts.forEach(p => { if (p[2] > 0 && key === "arl") {   // ±2 SE 误差线
+      const a = Math.max(p[1] - 2 * p[2], logY ? 10 ** lo : 0), z = p[1] + 2 * p[2];
+      svg.append(svgEl("line", { x1: X(p[0]), x2: X(p[0]), y1: Y(a), y2: Y(z), stroke: col, "stroke-opacity": 0.45 })); } });
+    svg.append(svgEl("path", { d: pts.map((p, k) => `${k ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(""), fill: "none", stroke: col, "stroke-width": 1.8 }));
+    pts.forEach(p => svg.append(svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 2.8, fill: col })));
+    const mk = c.rows.filter(r => r.arl_markov > 0);
+    if (key === "arl" && mk.length) {
+      anyMarkov = true;
+      svg.append(svgEl("path", { d: mk.map((r, k) => `${k ? "L" : "M"}${X(r.delta).toFixed(1)},${Y(r.arl_markov).toFixed(1)}`).join(""), fill: "none", stroke: col, "stroke-width": 1, "stroke-dasharray": "3 3" }));
+    }
+    svg.append(svgEl("line", { x1: W - R + 8, x2: W - R + 24, y1: T + 10 + 17 * i, y2: T + 10 + 17 * i, stroke: col, "stroke-width": 2 }));
+    const t = svgEl("text", { x: W - R + 28, y: T + 14 + 17 * i, class: "lbl", fill: col });
+    t.textContent = c.name.length > 22 ? c.name.slice(0, 22) + "…" : c.name; svg.append(t);
+  });
+  if (anyMarkov) {
+    const y = T + 14 + 17 * res.charts.length + 6;
+    svg.append(svgEl("line", { x1: W - R + 8, x2: W - R + 24, y1: y - 4, y2: y - 4, stroke: "var(--muted)", "stroke-dasharray": "3 3" }));
+    const t = svgEl("text", { x: W - R + 28, y, fill: "var(--muted)" }); t.textContent = "虚线：马尔可夫链"; svg.append(t);
+  }
+  const yl = svgEl("text", { x: L + 4, y: T + 12, class: "lbl" });
+  yl.textContent = (key === "ced" ? "CED" : "ARL") + (logY ? "（对数刻度）" : "") + (key === "arl" ? "，竖线 ±2SE" : "");
+  svg.append(yl);
+  return svg;
+}
+
+// ---------------------------------------------------------------- 结果
+function sweepDownload(kind) {
+  if (!sweepLast) return;
+  const save = (text, name, type) => {
+    const a = el("a", { href: URL.createObjectURL(new Blob([(kind === "csv" ? "﻿" : "") + text], { type })), download: name }); a.click();
+  };
+  const ex = sweepLast.exports || {};
+  const tgt = Math.round(sweepLast.target_arl0);
+  if (ex[kind === "csv" ? "csv" : "latex"]) {
+    save(ex[kind === "csv" ? "csv" : "latex"], `arl_sweep_${sweepLast.fault_type}_arl0_${tgt}.${kind === "csv" ? "csv" : "tex"}`,
+         kind === "csv" ? "text/csv" : "text/plain");
+    return;
+  }
+  post("/api/sweep", { format: kind, result: sweepLast })
+    .then(r => save(r.text, r.filename, kind === "csv" ? "text/csv" : "text/plain"))
+    .catch(e => { $("swMsg").className = "msg err"; $("swMsg").textContent = e.message; });
+}
+
+function sweepRender(res) {
+  const out = $("swOut"); out.innerHTML = "";
+  const useCed = res.metric === "ced", key = useCed ? "ced" : "arl", sek = useCed ? "ced_se" : "se";
+  out.append(insightBlock(res.interpretation, "sweep", res));
+
+  // 校准汇总
+  out.append(el("h2", { style: "margin-top:6px" }, "1. 控制限校准"));
+  const mark = (c) => {
+    const cal = c.calibration, sp = el("span", { class: cal.within_tolerance ? "ok" : (cal.consistent ? "imprecise" : "off_target") });
+    sp.textContent = cal.within_tolerance ? "✓ 在容差内" : (cal.consistent ? "✗ 超出容差（在误差内）" : "✗ 偏离目标"); return sp;
+  };
+  out.append(table(["控制图", "控制限 h", "校准 ARL₀ ± SE", `容差 ±${res.tolerance}`, "运行次数", "迭代"],
+    res.charts.map(c => {
+      const cal = c.calibration;
+      const a = cal.method === "markov_chain" ? `${fmt(cal.arl0, 2)}（数值解）` : `${fmt(cal.arl0, 1)} ± ${fmt(cal.arl0_se ?? 0, 1)}`;
+      return [c.name, fmt(c.h, 4), a, mark(c), cal.n_runs, cal.iterations];
+    })));
+  const notes = el("ul", { class: "small" });
+  res.charts.forEach(c => notes.append(el("li", {}, `${c.name}：${c.calibration.note}`)));
+  out.append(notes);
+
+  // 主结果表：行为偏移，列为控制图
+  out.append(el("h2", { style: "margin-top:12px" }, `2. ${useCed ? "条件检测延迟 CED" : "各偏移下的 ARL"}（括号内为蒙特卡洛标准误）`));
+  const t = el("table"), hr = el("tr");
+  ["δ", ...res.charts.map(c => c.name)].forEach((h, i) => hr.append(el("th", { class: i ? "" : "left" }, h)));
+  t.append(hr);
+  res.deltas.forEach((d, fi) => {
+    const tr = el("tr");
+    tr.append(el("td", { class: "left" }, d === 0 ? "0（在控）" : String(d)));
+    const bst = res.best[fi] || {};
+    res.charts.forEach(c => {
+      const r = c.rows[fi], v = r[key];
+      const td = el("td", { title: `SDRL ${fmt(r.sdrl, 1)} · 中位运行长度 ${fmt(r.mrl, 1)} · ${r.n} 次` + (r.arl_markov ? ` · 马尔可夫链 ${fmt(r.arl_markov, 2)}` : "") },
+                    v == null ? "—" : `${fmt(v, v >= 100 ? 1 : 2)} (${fmt(r[sek] ?? 0, 2)})`);
+      if (bst.best === c.name) { td.style.fontWeight = "700"; if (bst.significant === false) td.title += " · 与其他图的差在误差内"; }
+      tr.append(td);
+    });
+    t.append(tr);
+  });
+  out.append(t, el("p", { class: "small" },
+    "粗体为该偏移下 ARL 最小（检出最快）的图；δ = 0 一行是用独立随机数复核的在控 ARL₀。把鼠标停在单元格上可看 SDRL、中位运行长度和马尔可夫链参考值。"
+    + (useCed ? ` 故障从第 τ = ${res.tau} 个点开始，表中为条件检测延迟。` : "")));
+
+  // 曲线
+  const plotBox = el("div");
+  const logL = el("label", { style: "display:flex;gap:6px;align-items:center;margin:8px 0 0" });
+  const logC = el("input", { type: "checkbox", style: "width:auto" }); logC.checked = true;
+  logL.append(logC, document.createTextNode("纵轴用对数刻度"));
+  const draw = () => { plotBox.innerHTML = ""; plotBox.append(figure("ARL 曲线（ARL 随偏移量变化）", sweepPlot(res, logC.checked))); };
+  logC.onchange = draw;
+  out.append(el("h2", { style: "margin-top:12px" }, "3. ARL 曲线"), logL, plotBox);
+  draw();
+
+  const acts = el("div", { class: "actions" });
+  const bc = el("button", {}, "下载 CSV"), bl = el("button", {}, "下载 LaTeX 表");
+  bc.onclick = () => sweepDownload("csv"); bl.onclick = () => sweepDownload("latex");
+  acts.append(bc, bl);
+  out.append(acts, el("p", { class: "small" }, "LaTeX 为 booktabs 三线表（导言区需 \\usepackage{booktabs}）；CSV 为长表，每行一个控制图 × 偏移。"));
+}
+
+async function sweepRun() {
+  const btn = $("swRun"), msg = $("swMsg");
+  let req;
+  try { req = sweepRequest(); } catch (e) { return fail(btn, msg, e); }
+  if (!req.charts.length) return fail(btn, msg, new Error("请先在“模拟”页选择至少一个控制图"));
+  busy(btn, msg, "正在校准控制限并扫描偏移，请稍候……");
+  try {
+    const res = await post("/api/sweep", req);
+    sweepLast = res; btn.disabled = false;
+    msg.className = "msg";
+    msg.textContent = `用时 ${res.seconds} 秒 · ${res.process} · 故障 ${res.fault_type}` + (res.tau > 1 ? `，τ=${res.tau}` : "") +
+                      ` · 目标 ARL₀ ${res.target_arl0} · 种子 ${res.config.seed}`;
+    sweepRender(res);
+  } catch (e) { fail(btn, msg, e); }
+}
+
+// ---------------------------------------------------------------- 界面
+function sweepInit() {
+  const box = $("sweepBox");
+  if (!box || sweepInited) return;
+  sweepInited = true;
+  box.innerHTML = "";
+  const grid = el("div", { class: "grid2" }), left = el("section"), right = el("section");
+  const p1 = el("div", { class: "panel" });
+  p1.append(el("h2", {}, "设置"));
+  const sum = el("p", { class: "small", id: "swSummary" });
+  const gotoSim = el("button", { class: "btn-small" }, "去“模拟”页改过程、故障或控制图");
+  gotoSim.onclick = () => (typeof goPage === "function" ? goPage("sim") : null);
+  p1.append(sum, gotoSim);
+
+  const fld = (label, input, id) => { const d = el("div"); d.append(el("label", { for: id }, label), input); return d; };
+  const num = (id, value, attrs = {}) => el("input", { id, type: "number", value, ...attrs });
+  const sel = (id, opts, value) => { const s = el("select", { id }); opts.forEach(([v, t]) => s.append(el("option", { value: v }, t))); s.value = value; return s; };
+
+  const target = num("swTarget", 370, { step: "10", min: "10", max: "2000" });
+  target.addEventListener("input", () => { target.dataset.touched = "1"; });
+  const tol = num("swTol", 1, { step: "0.5", min: "0.01" });
+  const r1 = el("div", { class: "row" });
+  r1.append(fld("目标 ARL₀（单变量 370、多元 200）", target, "swTarget"), fld("容差 ±", tol, "swTol"));
+
+  const method = sel("swMethod", SWEEP_METHODS.map(m => [m[0], m[1]]), "mc_bisect");
+  const mnote = el("p", { class: "small", id: "swMethodNote" });
+  const syncNote = () => { mnote.textContent = (SWEEP_METHODS.find(m => m[0] === method.value) || [])[2] || ""; };
+  method.onchange = syncNote;
+
+  const fault = sel("swFault", [["sim", "沿用“模拟”页的故障"], ["mean_shift", "均值偏移 x+δ"], ["sd_scale", "标准差放大 x·(1+δ)"],
+                               ["variance_scale", "方差放大 x·√(1+δ)"], ["drift", "渐进漂移"]], "sim");
+  const tau = sel("swTau", [["1", "τ = 1：零状态 ARL（论文常用）"], ["sim", "沿用“模拟”页的 τ（τ>1 时比较 CED）"]], "1");
+  fault.onchange = sweepSummary;
+  const r2 = el("div", { class: "row" });
+  r2.append(fld("故障类型", fault, "swFault"), fld("故障起点", tau, "swTau"));
+
+  const r3 = el("div", { class: "row" });
+  r3.append(fld("δ 起点", num("swStart", 0, { step: "0.25" }), "swStart"),
+            fld("δ 终点", num("swStop", 3, { step: "0.25" }), "swStop"),
+            fld("步长", num("swStep", 0.25, { step: "0.05", min: "0.01" }), "swStep"));
+  const prec = sel("swPrecision", SWEEP_PRECISION, "fast");
+
+  const acts = el("div", { class: "actions" });
+  const run = el("button", { class: "primary", id: "swRun" }, "一键校准并扫描");
+  run.onclick = sweepRun;
+  acts.append(run);
+  const msg = el("div", { class: "msg", id: "swMsg" });
+
+  p1.append(r1, fld("校准方法", method, "swMethod"), mnote, r2,
+            el("label", {}, "偏移网格（δ = 0 的在控行会自动加入）"), r3,
+            fld("精度", prec, "swPrecision"), acts, msg,
+            el("p", { class: "small" }, "各图先校准到同一 ARL₀（误报率相同），再在同一批随机路径上比较 ARL₁，比较才公平。多元过程 δ 为马氏距离。"));
+  left.append(p1);
+  const p2 = el("div", { class: "panel" });
+  p2.append(el("div", { id: "swOut" }, ""));
+  p2.querySelector("#swOut").append(el("p", { class: "small" }, "设好后点“一键校准并扫描”。结果包括校准汇总、ARL 表、ARL 曲线和智能解读，可下载 CSV 与 LaTeX 表。"));
+  right.append(p2);
+  grid.append(left, right);
+  box.append(grid);
+  syncNote(); sweepDefaultTarget(); sweepSummary();
+  if ($("dim")) $("dim").addEventListener("change", () => { sweepDefaultTarget(); sweepSummary(); });
+  document.addEventListener("pageshown", (e) => { if (e.detail && e.detail.name === "sweep") { sweepDefaultTarget(); sweepSummary(); } });
+}
+
+if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sweepInit);
+else sweepInit();

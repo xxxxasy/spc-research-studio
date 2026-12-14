@@ -128,7 +128,47 @@ function base() {
     charts: readCharts(), target_arl0: +$("target").value, seed: +$("seed").value,
   };
 }
-const faultBase = () => ({ type: $("ftype").value, tau: +$("tau").value, drift_period: +$("drift_period").value });
+const faultBase = () => {
+  const f = { type: $("ftype").value, tau: +$("tau").value, drift_period: +$("drift_period").value };
+  // 新故障库的附加参数（由 /api/faults 目录动态生成的输入框）
+  document.querySelectorAll("#faultExtra [data-fkey]").forEach(inp => {
+    const k = inp.dataset.fkey, v = inp.value.trim();
+    if (v === "") return;
+    if (k === "vars") f.vars = v.split(/[,，\s]+/).filter(Boolean).map(x => parseInt(x, 10) - 1);
+    else if (k === "var_deltas") f.var_deltas = v.split(/[,，\s]+/).filter(Boolean).map(Number);
+    else f[k] = +v;
+  });
+  return f;
+};
+let FAULT_CATALOG = [];
+function renderFaultExtra() {
+  const box = $("faultExtra"), desc = $("faultDesc"); if (!box) return;
+  const meta = FAULT_CATALOG.find(x => x.type === $("ftype").value);
+  box.innerHTML = ""; if (desc) desc.textContent = meta ? (meta.desc_zh || "") : "";
+  if (!meta) return;
+  for (const p of meta.params || []) {
+    if (["delta", "tau", "drift_period"].includes(p.key)) continue;
+    const id = "fx_" + p.key, d = el("div");
+    const lab = p.key === "vars" ? (p.label_zh || "变量") + "（从 1 开始编号，逗号分隔）" : (p.label_zh || p.key);
+    d.append(el("label", { for: id }, lab));
+    const inp = el("input", { id, type: (p.key === "vars" || p.key === "var_deltas") ? "text" : "number", step: "any" });
+    inp.dataset.fkey = p.key;
+    if (p.default !== null && p.default !== undefined) inp.value = Array.isArray(p.default) ? p.default.join(",") : p.default;
+    d.append(inp); box.append(d);
+  }
+}
+async function loadFaultCatalog() {
+  try {
+    const r = await fetch("/api/faults"); if (!r.ok) return;
+    FAULT_CATALOG = (await r.json()).faults || [];
+    const sel = $("ftype"); if (!sel) return;
+    const have = new Set([...sel.options].map(o => o.value));
+    for (const f of FAULT_CATALOG) if (!have.has(f.type)) sel.append(el("option", { value: f.type }, f.name_zh + (f.multivariate_only ? "（多元）" : "")));
+    sel.addEventListener("change", renderFaultExtra);
+    renderFaultExtra();
+  } catch (e) { /* 目录取不到时保留原有四种故障 */ }
+}
+document.addEventListener("DOMContentLoaded", loadFaultCatalog);
 
 $("runPath").onclick = async () => {
   const btn = $("runPath"), msg = $("pathMsg");

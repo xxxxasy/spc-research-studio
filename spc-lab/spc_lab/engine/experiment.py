@@ -13,7 +13,7 @@ import numpy as np
 from .. import __version__
 from .charts import ChartSpec
 from .metrics import summarize, to_spc_runs_rows
-from .process import IC, FaultSpec, ProcessSpec
+from .process import FAULT_EXTRA_FIELDS, IC, FaultSpec, ProcessSpec
 from .simulate import PURPOSE, calibrate_h, judge_ic, make_rng, simulate_run_lengths
 
 SCHEMA = "spc-lab-experiment/1"
@@ -59,8 +59,9 @@ def expand_faults(cfg: Dict[str, Any]) -> List[FaultSpec]:
     faults: List[FaultSpec] = []
     for f in cfg.get("faults", []):
         for d in f.get("deltas", [f.get("delta", 0.0)]):
+            extra = {k: f[k] for k in FAULT_EXTRA_FIELDS if f.get(k) is not None}  # 扩展故障参数（可选）
             faults.append(FaultSpec(type=f["type"], delta=float(d), tau=int(f.get("tau", 1)),
-                                    drift_period=float(f.get("drift_period", 50.0))))
+                                    drift_period=float(f.get("drift_period", 50.0)), **extra))
     return faults
 
 

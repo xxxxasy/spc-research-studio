@@ -1,0 +1,508 @@
+"""一键“ARL₀ 校准 + 偏移扫描”。
+
+流程：每个控制图先按所选方法把 ARL₀ 校准到目标（单变量默认 370、多元默认 200），
+再在一组偏移量 δ 上用成对的共同随机数（各图看到完全相同的观测序列）估计 ARL、标准误、SDRL、中位运行长度。
+δ = 0 一行是用独立随机数重新估计的在控 ARL₀，用来复核校准。
+单变量独立同分布过程下另给马尔可夫链参考值（arl_markov），可与蒙特卡洛结果互相核对。
+
+POST /api/sweep 请求体：
+  process, charts       与其他接口相同
+  fault                 {type, tau, drift_period, ...}（不能是 none）
+  target_arl0           缺省：单变量 370，多元 200
+  tolerance             ARL₀ 容差，缺省 1
+  method                mc_bisect | robbins_monro | markov_chain（缺省 mc_bisect）
+  grid                  {start, stop, step}（缺省 0、3、0.25）或 {deltas: [...]}；也可直接给 deltas
+  precision             fast | std | fine：决定 n_runs、max_runs、n_oc 的缺省值
+  n_runs, max_runs      校准的初始重复次数与运行预算
+  n_oc                  每个偏移的重复次数
+  seed                  随机种子（同一种子完全复现）
+  format                csv | latex：返回 {text, filename}（可附 result 直接转换已有结果，不重算）
+"""
+from __future__ import annotations
+
+import csv
+import io
+import math
+import time
+from typing import Any, Dict, List, Optional
+
+import numpy as np
+
+from ..engine.calibrate import METHODS, METHOD_NOTES, arl_markov, calibrate, default_horizon, default_target, \
+    markov_unsupported
+from ..engine.metrics import summarize
+from ..engine.simulate import make_rng, simulate_run_lengths
+from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process
+from .compare import _paired
+from .interpret import _B, _f
+
+SWEEP_PURPOSE = 31          # 失控扫描的随机流（与校准、验证、对比页分开）
+SWEEP_IC_PURPOSE = 32       # δ = 0 在控复核的随机流
+SWEEP_LIMITS = {"deltas": 41, "n_oc": 20000, "n_runs": 50000, "max_runs": 1_000_000, "obs": 2.0e9,
+                "states": 1000}
+PRESETS = {"fast": {"n_runs": 1000, "max_runs": 4000, "n_oc": 500},
+           "std": {"n_runs": 2000, "max_runs": 30000, "n_oc": 2000},
+           "fine": {"n_runs": 5000, "max_runs": 160000, "n_oc": 10000}}
+MARKOV_FAULTS = ("mean_shift", "sd_scale", "variance_scale")
+
+
+def _r(v, nd=6):
+    if v is None:
+        return None
+    v = float(v)
+    return float(f"{v:.{nd}g}") if math.isfinite(v) else None
+
+
+# ====================================================================== 解析
+def _grid(req: Dict[str, Any]) -> List[float]:
+    grid = req.get("grid") or {}
+    if not isinstance(grid, dict):
+        raise InputError("grid 须为 {start, stop, step} 或 {deltas: [...]}")
+    explicit = req.get("deltas", grid.get("deltas"))
+    if explicit is not None:
+        if not isinstance(explicit, list) or not explicit:
+            raise InputError("偏移量 deltas 须为数字列表")
+        try:
+            ds = [float(d) for d in explicit]
+        except (TypeError, ValueError):
+            raise InputError("偏移量 deltas 须为数字列表")
+    else:
+        start = _num(grid, "start", 0.0, -10, 10)
+        stop = _num(grid, "stop", 3.0, -10, 10)
+        step = _num(grid, "step", 0.25, 1e-3, 20)
+        if stop < start:
+            raise InputError("偏移网格的终点须不小于起点")
+        k = int(math.floor((stop - start) / step + 1e-9)) + 1
+        if k > SWEEP_LIMITS["deltas"]:
+            raise InputError(f"偏移网格最多 {SWEEP_LIMITS['deltas']} 个点，现在是 {k} 个：请加大步长或缩小范围")
+        ds = [start + i * step for i in range(k)]
+    if any(not math.isfinite(d) or abs(d) > 10 for d in ds):
+        raise InputError("偏移量须在 −10 到 10 之间")
+    ds = sorted({round(d, 10) for d in ds} | {0.0})
+    if len(ds) > SWEEP_LIMITS["deltas"]:
+        raise InputError(f"偏移量最多 {SWEEP_LIMITS['deltas']} 个（含 δ = 0）")
+    return ds
+
+
+def _estimate_obs(n_charts, dim, target, horizon, method, max_runs, n_oc, n_deltas) -> float:
+    """粗估要模拟的观测数（用于设上限）。校准按预算 × ARL₀ × 2（二分记录要跑到初始上界）；
+    成对模拟每步为全部路径生成观测，δ = 0 一行约 n_oc × min(horizon, ARL₀·(1+ln n_oc))。"""
+    cal = 0.0 if method == "markov_chain" else max_runs * target * 2.0
+    ic = n_oc * min(horizon, target * (1.0 + math.log(max(n_oc, 2))))
+    return n_charts * dim * (cal + ic * (1.0 + 0.15 * (n_deltas - 1)))
+
+
+# ====================================================================== 主流程
+def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
+    t0 = time.time()
+    process = parse_process(req.get("process", {}))
+    charts = _charts(req, process)
+    fault_req = dict(req.get("fault") or {"type": "mean_shift"})
+    fault_req.pop("deltas", None)
+    ftype = fault_req.get("type", "mean_shift")
+    fault_req["type"] = ftype
+    if ftype == "none":
+        raise InputError("偏移扫描需要选择一种故障类型（例如均值偏移）")
+    deltas = _grid(req)
+    faults = [parse_fault(fault_req, d) for d in deltas]
+    tau = int(getattr(faults[0], "tau", 1) or 1)
+    method = req.get("method", "mc_bisect")
+    if method not in METHODS:
+        raise InputError("校准方法须为 mc_bisect（蒙特卡洛二分）、robbins_monro（随机逼近）或 markov_chain（马尔可夫链）")
+    precision = req.get("precision", "std")
+    if precision not in PRESETS:
+        raise InputError("精度须为 fast、std 或 fine")
+    pre = PRESETS[precision]
+    target = _num(req, "target_arl0", default_target(process), 10, LIMITS["target_arl0"])
+    tolerance = _num(req, "tolerance", 1.0, 0.01, 1000)
+    n_runs = _num(req, "n_runs", pre["n_runs"], 200, SWEEP_LIMITS["n_runs"], int)
+    max_runs = _num(req, "max_runs", pre["max_runs"], 400, SWEEP_LIMITS["max_runs"], int)
+    n_oc = _num(req, "n_oc", pre["n_oc"], 100, SWEEP_LIMITS["n_oc"], int)
+    seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
+    states = req.get("states")
+    states = None if states in (None, "") else _num(req, "states", 200, 20, SWEEP_LIMITS["states"], int)
+    horizon = default_horizon(target)
+
+    if method == "markov_chain":
+        for c in charts:
+            why = markov_unsupported(process, c)
+            if why:
+                raise InputError(f"{c.label()}：{why}。")
+    est = _estimate_obs(len(charts), process.dim, target, horizon, method, max_runs, n_oc, len(deltas))
+    if est > SWEEP_LIMITS["obs"]:
+        raise InputError(f"这组设置大约要模拟 {est:.2g} 个观测，超过上限 {SWEEP_LIMITS['obs']:.0e}："
+                         "请把精度调低、减少控制图或偏移点，或调小 n_oc / max_runs")
+
+    markov_ok = [process.dim == 1 and ftype in MARKOV_FAULTS and tau == 1 and markov_unsupported(process, c) is None
+                 for c in charts]
+    out_charts, raws = [], []
+    for ci, chart in enumerate(charts):
+        try:
+            cal = calibrate(process, chart, target, tolerance, method, seed, ci, n_runs, max_runs, horizon, states)
+        except (ValueError, RuntimeError) as e:
+            raise InputError(f"{chart.label()} 校准失败：{e}")
+        h = cal["h"]
+        rows, rr = [], []
+        for fi, fault in enumerate(faults):
+            rng = make_rng(seed, SWEEP_IC_PURPOSE) if fault.delta == 0 else make_rng(seed, SWEEP_PURPOSE, fi)
+            r = simulate_run_lengths(process, chart, h, n_oc, horizon, rng, fault, paired=True)
+            rr.append(r)
+            s = summarize(r)
+            row = {"delta": fault.delta, "arl": _r(s["restricted_mean"]), "se": _r(s["mcse"]), "sdrl": _r(s["sd"]),
+                   "mrl": _r(s["median"]), "n": n_oc, "censored": _r(s["censored"])}
+            if tau > 1:
+                row.update({"ced": _r(s.get("restricted_ced")), "ced_se": _r(s.get("ced_mcse")),
+                            "p_false_before_tau": _r(s.get("p_alarm_before_tau"))})
+            if markov_ok[ci]:
+                try:
+                    row["arl_markov"] = _r(arl_markov(chart, process, h, fault.delta, ftype, states))
+                except (ValueError, RuntimeError, np.linalg.LinAlgError):
+                    row["arl_markov"] = None
+            rows.append(row)
+        raws.append(rr)
+        calib = {k: (_r(v) if isinstance(v, float) else v) for k, v in cal.items() if k != "history"}
+        if "history" in cal:
+            calib["history"] = [{k: (_r(v) if isinstance(v, float) else v) for k, v in hst.items()} for hst in cal["history"]]
+        out_charts.append({"name": chart.label(), "type": chart.type, "h": _r(h, 8), "calibration": calib, "rows": rows})
+
+    metric = "ced" if tau > 1 else "arl"
+    best = _best(out_charts, raws, deltas, metric, target)
+    res = {"target_arl0": target, "tolerance": tolerance, "method": method, "method_note": METHOD_NOTES[method],
+           "precision": precision, "process": process.label(), "dim": process.dim, "fault_type": ftype, "tau": tau,
+           "metric": metric, "deltas": deltas, "charts": out_charts, "best": best,
+           "sizes": {"n_runs": n_runs, "max_runs": max_runs, "n_oc": n_oc, "horizon": horizon},
+           "config": {"process": dict(req.get("process") or {}), "process_spec": process.to_dict(),
+                      "charts": [dict(c) for c in req.get("charts", [])], "chart_specs": [c.to_dict() for c in charts],
+                      "fault": fault_req, "grid": {"deltas": deltas}, "target_arl0": target, "tolerance": tolerance,
+                      "method": method, "precision": precision, "n_runs": n_runs, "max_runs": max_runs,
+                      "n_oc": n_oc, "seed": seed, "states": states, "horizon": horizon},
+           "seconds": round(time.time() - t0, 2)}
+    res["interpretation"] = interpret_sweep(res)
+    res["exports"] = {"csv": sweep_csv(res), "latex": sweep_latex(res)}
+    return res
+
+
+def _best(charts, raws, deltas, metric, target) -> List[Dict[str, Any]]:
+    out = []
+    for fi, d in enumerate(deltas):
+        if d == 0:
+            vals = [(abs(c["rows"][fi]["arl"] - target), c["name"]) for c in charts if c["rows"][fi]["arl"] is not None]
+            out.append({"delta": d, "in_control": True, "best": None, "significant": None, "ties": [],
+                        "closest_to_target": min(vals)[1] if vals else None})
+            continue
+        vals = [(c["rows"][fi].get(metric), ci) for ci, c in enumerate(charts)]
+        ok = [(v, ci) for v, ci in vals if v is not None]
+        if not ok:
+            out.append({"delta": d, "in_control": False, "best": None, "significant": None, "ties": []})
+            continue
+        bv, b = min(ok)
+        ties, comps = [], []
+        for ci in range(len(charts)):
+            if ci == b:
+                continue
+            cmp_ = _paired(raws[ci][fi], raws[b][fi])
+            comps.append(cmp_)
+            if cmp_ is None or not cmp_["significant"]:
+                ties.append(charts[ci]["name"])
+        out.append({"delta": d, "in_control": False, "best": charts[b]["name"], "value": bv,
+                    "significant": (not ties) if len(charts) > 1 else None, "ties": ties,
+                    "vs_others": [{"name": charts[ci]["name"], **(c or {})}
+                                  for ci, c in zip([i for i in range(len(charts)) if i != b], comps)]})
+    return out
+
+
+# ====================================================================== 智能解读
+def _cal_status(cal: Dict[str, Any]) -> Optional[bool]:
+    if cal.get("within_tolerance"):
+        return True
+    return None if cal.get("consistent") else False
+
+
+def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
+    b = _B()
+    charts, deltas, target, tol = r["charts"], r["deltas"], r["target_arl0"], r["tolerance"]
+    ced = r.get("metric") == "ced"
+    mz, me = ("条件检测延迟 CED", "conditional expected delay (CED)") if ced else ("ARL₁", "ARL₁")
+    mean_fault = r.get("fault_type") in ("mean_shift", "drift")
+    unit_zh, unit_en = ("σ", "σ") if mean_fault else ("", "")
+    i0 = deltas.index(0.0)
+
+    # ---- 判断依据：校准与在控复核
+    bad, loose = [], []
+    for c in charts:
+        cal = c["calibration"]
+        st = _cal_status(cal)
+        se = cal.get("arl0_se") or 0.0
+        tail_zh = {True: "，在容差内", None: "，超出容差但在蒙特卡洛误差内", False: "，偏离目标"}[st]
+        tail_en = {True: ", within tolerance", None: ", outside tolerance but within Monte Carlo error", False: ", off target"}[st]
+        if cal.get("method") == "markov_chain":
+            v_zh, v_en = f"{_f(cal.get('arl0'), 2)}（数值解，无抽样误差）", f"{_f(cal.get('arl0'), 2)} (numerical, no sampling error)"
+        else:
+            v_zh = v_en = f"{_f(cal.get('arl0'), 1)} ± {_f(se, 1)}"
+        b.check(st, f"{c['name']}：h = {_f(c['h'], 4)}，校准 ARL₀ = {v_zh}（目标 {_f(target, 0)}，容差 ±{_f(tol, 2)}）{tail_zh}",
+                f"{c['name']}: h = {_f(c['h'], 4)}, calibrated ARL₀ = {v_en} (target {_f(target, 0)}, tolerance ±{_f(tol, 2)}){tail_en}")
+        if st is False:
+            bad.append(c["name"])
+        elif st is None:
+            loose.append(c["name"])
+        row0 = c["rows"][i0]
+        a0, s0 = row0.get("arl"), row0.get("se") or 0.0
+        if a0 is not None:
+            ok0 = abs(a0 - target) <= max(tol, 2.0 * math.hypot(s0, se))
+            b.check(ok0, f"{c['name']}：独立随机数复核在控 ARL₀ = {_f(a0, 1)} ± {_f(s0, 1)}（{row0['n']} 次运行）" + ("，与目标一致" if ok0 else "，与目标的差超过 2 倍标准误"),
+                    f"{c['name']}: independent in-control re-check ARL₀ = {_f(a0, 1)} ± {_f(s0, 1)} ({row0['n']} runs)" + (", consistent with the target" if ok0 else ", more than 2 SE from the target"))
+
+    # ---- 主要发现
+    b.add("findings", f"{mz} 越小，检测延迟越短、检出越快。各图的 ARL₀ 都先校准到 {_f(target, 0)} 附近（每点误报率约 1/{_f(target, 0)}），"
+                      f"误报水平相同，比较 {mz} 才公平。",
+          f"A smaller {me} means a shorter detection delay, i.e. faster detection. Every chart was first calibrated to ARL₀ ≈ {_f(target, 0)} "
+          f"(per-point false-alarm rate ≈ 1/{_f(target, 0)}), so comparing {me} is fair.")
+    best = [x for x in r["best"] if not x.get("in_control") and x.get("best")]
+    if len(charts) > 1 and best:
+        small = [x for x in best if abs(x["delta"]) <= 1.0 + 1e-9]
+        large = [x for x in best if abs(x["delta"]) >= 2.0 - 1e-9]
+
+        def top(items):
+            cnt: Dict[str, int] = {}
+            for x in items:
+                cnt[x["best"]] = cnt.get(x["best"], 0) + 1
+            return max(cnt, key=lambda k: (cnt[k], k)) if cnt else None
+        winners = {x["best"] for x in best}
+        if len(winners) == 1:
+            w = next(iter(winners))
+            b.headline(f"在扫描的所有偏移下 {w} 的 {mz} 都最小（检出最快）；各图 ARL₀ 已校准到 {_f(target, 0)}。",
+                       f"{w} has the smallest {me} (fastest detection) at every shift scanned; all charts were calibrated to ARL₀ = {_f(target, 0)}.",
+                       "good")
+        else:
+            ts, tl = top(small), top(large)
+            b.headline((f"小偏移（|δ| ≤ 1{unit_zh}）下 {ts} 最灵敏，大偏移（|δ| ≥ 2{unit_zh}）下 {tl} 更好：没有一张图处处最优。" if ts and tl and ts != tl
+                        else "没有一张图在所有偏移下都最好，最佳方法随偏移大小而变。"),
+                       (f"{ts} is most sensitive to small shifts (|δ| ≤ 1{unit_en}) while {tl} is better for large shifts (|δ| ≥ 2{unit_en}); no chart is best everywhere." if ts and tl and ts != tl
+                        else "No chart is best at every shift; the best method depends on the shift size."),
+                       "good")
+            if ts and tl and ts != tl:
+                types = {c["name"]: c.get("type") for c in charts}
+                if types.get(ts) in ("ewma", "cusum") and types.get(tl) == "shewhart":
+                    b.add("findings", f"这与理论一致：{ts} 累积历史信息，对小而持续的偏移敏感；Shewhart 只看当前点，对大偏移反应最快。",
+                          f"This matches theory: {ts} accumulates past information and is sensitive to small persistent shifts, while Shewhart looks only at the current point and reacts fastest to large shifts.")
+        # 各偏移区间的最优图（连续相同者合并）
+        segs: List[List[Any]] = []
+        for x in best:
+            if segs and segs[-1][0] == x["best"]:
+                segs[-1][2] = x["delta"]
+            else:
+                segs.append([x["best"], x["delta"], x["delta"]])
+        if len(segs) > 1:
+            rng = lambda a, z: _f(a, 2) if a == z else f"{_f(a, 2)}–{_f(z, 2)}"
+            b.add("findings", "各偏移区间 " + mz + " 最小的图：" + "；".join(f"δ = {rng(a, z)}：{n}" for n, a, z in segs) + "。",
+                  "Smallest " + me + " by shift range: " + "; ".join(f"δ = {rng(a, z)}: {n}" for n, a, z in segs) + ".")
+        # 量化：最接近 1 的偏移
+        cand = [x for x in best if x["delta"] != 0]
+        ref = min(cand, key=lambda x: abs(abs(x["delta"]) - 1.0)) if cand else None
+        if ref:
+            fi = deltas.index(ref["delta"])
+            vals = sorted((c["rows"][fi].get("ced" if ced else "arl"), c["name"]) for c in charts
+                          if c["rows"][fi].get("ced" if ced else "arl") is not None)
+            if len(vals) > 1 and vals[-1][0]:
+                (bv, bn), (wv, wn) = vals[0], vals[-1]
+                pct = 100.0 * (1 - bv / wv)
+                b.add("findings", f"δ = {_f(ref['delta'], 2)}{unit_zh} 时 {bn} 平均 {_f(bv, 2)} 个样本报警，{wn} 要 {_f(wv, 2)} 个，检测延迟缩短约 {pct:.0f}%。",
+                      f"At δ = {_f(ref['delta'], 2)}{unit_en}, {bn} signals after {_f(bv, 2)} samples on average versus {_f(wv, 2)} for {wn}, about {pct:.0f}% shorter delay.")
+        noisy = [x for x in best if x.get("significant") is False]
+        if noisy:
+            ds = "、".join(_f(x["delta"], 2) for x in noisy[:8])
+            b.add("findings", f"δ = {ds} 时最优图与其他图的差异在蒙特卡洛误差内（成对比较 |差| ≤ 2 倍标准误），不能据此判定谁更好。",
+                  f"At δ = {ds.replace('、', ', ')} the best chart's advantage is within Monte Carlo error (paired |difference| ≤ 2 SE), so no winner can be declared.")
+        sig = [x for x in best if x.get("significant")]
+        if sig:
+            b.add("findings", f"其余 {len(sig)} 个偏移点上最优图在成对比较中显著领先（共同随机数使比较更灵敏）。",
+                  f"At the other {len(sig)} shifts the best chart is significantly ahead in the paired comparison (common random numbers sharpen the comparison).")
+    elif best:
+        b.headline(f"{charts[0]['name']} 的 ARL 曲线：ARL₀ 校准到 {_f(target, 0)}，随偏移增大 {mz}迅速下降。",
+                   f"ARL curve of {charts[0]['name']}: ARL₀ calibrated to {_f(target, 0)}, and {me} drops quickly as the shift grows.", "good")
+    # SDRL：在控稳健性与失控波动
+    sd0 = [(c["rows"][i0].get("sdrl"), c["rows"][i0].get("n") or 1, c["name"]) for c in charts if c["rows"][i0].get("sdrl")]
+    if len(sd0) > 1:
+        s_min, s_max = min(sd0), max(sd0)
+        # 近似几何分布时样本 SD 的标准误约为 SD·√(2/n)
+        noise = 2.0 * math.hypot(s_min[0] * math.sqrt(2.0 / s_min[1]), s_max[0] * math.sqrt(2.0 / s_max[1]))
+        if s_max[0] - s_min[0] <= noise:
+            b.add("findings", f"各图在控 SDRL 相近（{_f(s_min[0], 1)}–{_f(s_max[0], 1)}），差异在抽样误差内；SDRL/ARL₀ ≈ 1 是正常的（运行长度近似几何分布），"
+                              "ARL₀ 达标且 SDRL 不偏大，说明在控时表现稳健。",
+                  f"In-control SDRLs are similar ({_f(s_min[0], 1)}–{_f(s_max[0], 1)}) and within sampling error; SDRL/ARL₀ ≈ 1 is normal (run lengths are roughly geometric). "
+                  "With ARL₀ on target and no inflated SDRL, in-control behaviour is robust.")
+            sd0 = []
+    if sd0:
+        s_min = min(sd0)
+        b.add("findings", f"在控时 SDRL/ARL₀ ≈ 1 是正常的（运行长度近似几何分布）；{s_min[2]} 的在控 SDRL 最小（{_f(s_min[0], 1)}），"
+                          "在 ARL₀ 达标的前提下 SDRL 较小说明很早误报和极长不报警都更少，在控时更稳健。",
+              f"In control, SDRL/ARL₀ ≈ 1 is normal (run lengths are roughly geometric); {s_min[2]} has the smallest in-control SDRL ({_f(s_min[0], 1)}). "
+              "With ARL₀ on target, a smaller SDRL means fewer very early false alarms and fewer very long runs, i.e. more robust in-control behaviour.")
+    # 马尔可夫链参考值核对
+    gaps = []
+    for c in charts:
+        for row in c["rows"]:
+            if row.get("arl_markov") and row.get("arl") and row.get("se"):
+                gaps.append(abs(row["arl"] - row["arl_markov"]) / row["se"])
+    if gaps:
+        within = sum(g <= 2.5 for g in gaps) / len(gaps)
+        b.add("findings", f"蒙特卡洛 ARL 与马尔可夫链参考值对照：{100 * within:.0f}% 的格子相差在 2.5 倍标准误以内，模拟结果可信。",
+              f"Monte Carlo ARLs versus Markov-chain reference values: {100 * within:.0f}% of cells agree within 2.5 SE, supporting the simulation.")
+
+    # ---- 注意事项
+    if bad:
+        b.level = "warn"
+        b.add("cautions", "这些图的校准 ARL₀ 明显偏离目标，它们的 ARL₁ 不能和其他图公平比较：" + "、".join(bad),
+              "These charts are clearly off the ARL₀ target, so their ARL₁ is not a fair comparison: " + ", ".join(bad))
+    if loose:
+        b.add("cautions", f"这些图的校准 ARL₀ 超出 ±{_f(tol, 2)} 但仍在蒙特卡洛误差内：" + "、".join(loose)
+                          + f"。ARL₀ = {_f(target, 0)} 时 SE ≈ ARL/√n，±{_f(tol, 2)} 的容差要几十万次运行才能稳定满足，可改用马尔可夫链（单变量独立同分布时）或“精细”精度。",
+              f"These charts are outside ±{_f(tol, 2)} but within Monte Carlo error: " + ", ".join(loose)
+              + f". With ARL₀ = {_f(target, 0)}, SE ≈ ARL/√n, so a ±{_f(tol, 2)} tolerance needs hundreds of thousands of runs; use the Markov-chain method (univariate iid) or the fine precision.")
+    if r["method"] == "markov_chain" and any(c.get("type") == "cusum" for c in charts):
+        b.add("cautions", "两侧 CUSUM 的马尔可夫链 ARL 按 1/ARL = 1/ARL⁺ + 1/ARL⁻ 合成（Lucas & Crosier 近似），k = 0.5 时误差很小。",
+              "For the two-sided CUSUM the Markov-chain ARL combines the one-sided ARLs via 1/ARL = 1/ARL⁺ + 1/ARL⁻ (Lucas & Crosier approximation); the error is small for k = 0.5.")
+    cens = [c["name"] for c in charts if any((row.get("censored") or 0) > 0 for row in c["rows"])]
+    if cens:
+        b.add("cautions", f"有运行到最大长度 {r['sizes']['horizon']} 仍未报警（截断），表中是受限均值，真实 ARL 会略大：" + "、".join(cens),
+              f"Some runs reached the maximum length {r['sizes']['horizon']} without an alarm (censored); the table shows restricted means and the true ARL is slightly larger: " + ", ".join(cens))
+    if ced:
+        b.add("cautions", f"故障从第 τ = {r['tau']} 个点开始，比较用条件检测延迟 CED（只统计故障前没有误报的运行）；表中 ARL 是从第 1 个点算起的运行长度。",
+              f"The fault starts at τ = {r['tau']}; the comparison uses the conditional expected delay (runs without a false alarm before τ); the ARL column counts from the first point.")
+    n_oc = r["sizes"]["n_oc"]
+    b.add("cautions", f"每个偏移 {n_oc} 次运行，ARL 的蒙特卡洛标准误约为 SDRL/√{n_oc}；两图之差小于约 2 倍标准误时属于随机误差。",
+          f"Each shift uses {n_oc} runs, so the Monte Carlo SE of an ARL is about SDRL/√{n_oc}; differences below about 2 SE are noise.")
+
+    # ---- 下一步
+    if r.get("precision") != "fine":
+        b.add("next", "正式写入论文前把精度调到“精细”（每个偏移 10000 次运行）再跑一次，标准误会小约一半以上。",
+              "Before reporting in a paper, rerun with the fine precision (10,000 runs per shift); standard errors shrink by half or more.")
+    b.add("next", f"同一种子（{r['config']['seed']}）可完全复现这张表；用“下载 LaTeX”直接得到 booktabs 三线表。",
+          f"The same seed ({r['config']['seed']}) reproduces this table exactly; use “Download LaTeX” for a booktabs table.")
+    if b.level == "info":
+        b.level = "good" if not bad else "warn"
+    return b.out()
+
+
+# ====================================================================== 导出
+def _validate_result(res: Any) -> Dict[str, Any]:
+    if not isinstance(res, dict) or not isinstance(res.get("charts"), list) or not isinstance(res.get("deltas"), list):
+        raise InputError("导出用的结果格式不对，请重新运行扫描")
+    for c in res["charts"]:
+        if not isinstance(c, dict) or not isinstance(c.get("rows"), list) or len(c["rows"]) != len(res["deltas"]):
+            raise InputError("导出用的结果格式不对，请重新运行扫描")
+    return res
+
+
+def _num_or_blank(v):
+    if v is None:
+        return ""
+    try:
+        v = float(v)
+    except (TypeError, ValueError):
+        return ""
+    if not math.isfinite(v):
+        return ""
+    return str(int(v)) if v.is_integer() and abs(v) < 1e15 else repr(v)
+
+
+def sweep_csv(res: Dict[str, Any]) -> str:
+    """长表：每行一个（控制图, δ）。"""
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    tau_gt1 = any("ced" in row for c in res["charts"] for row in c["rows"])
+    has_mk = any("arl_markov" in row for c in res["charts"] for row in c["rows"])
+    head = ["chart", "h", "calibration_method", "calibration_arl0", "calibration_se", "target_arl0", "delta",
+            "arl", "se", "sdrl", "mrl", "n", "censored"]
+    head += ["ced", "ced_se"] if tau_gt1 else []
+    head += ["arl_markov"] if has_mk else []
+    w.writerow(head)
+    for c in res["charts"]:
+        cal = c.get("calibration") or {}
+        for row in c["rows"]:
+            line = [str(c.get("name", "")), _num_or_blank(c.get("h")), cal.get("method", res.get("method", "")),
+                    _num_or_blank(cal.get("arl0")), _num_or_blank(cal.get("arl0_se")), _num_or_blank(res.get("target_arl0")),
+                    _num_or_blank(row.get("delta")), _num_or_blank(row.get("arl")), _num_or_blank(row.get("se")),
+                    _num_or_blank(row.get("sdrl")), _num_or_blank(row.get("mrl")), _num_or_blank(row.get("n")),
+                    _num_or_blank(row.get("censored"))]
+            if tau_gt1:
+                line += [_num_or_blank(row.get("ced")), _num_or_blank(row.get("ced_se"))]
+            if has_mk:
+                line.append(_num_or_blank(row.get("arl_markov")))
+            w.writerow(line)
+    return buf.getvalue()
+
+
+_TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_", "{": r"\{",
+        "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}
+
+
+def _tex(s: Any) -> str:
+    s = "".join(_TEX.get(ch, ch) for ch in str(s))
+    return s.replace("lambda=", r"$\lambda$=").replace("λ", r"$\lambda$").replace("δ", r"$\delta$")
+
+
+def _fmt_arl(v) -> str:
+    if v is None:
+        return "--"
+    v = float(v)
+    return f"{v:.1f}" if v >= 100 else f"{v:.2f}"
+
+
+def _fmt_se(v) -> str:
+    if v is None:
+        return "--"
+    v = float(v)
+    return f"{v:.1f}" if v >= 10 else f"{v:.2f}"
+
+
+def sweep_latex(res: Dict[str, Any]) -> str:
+    """booktabs 三线表：行 = 偏移 δ，列 = 控制图，单元格为 “ARL (SE)”，每行最小的 ARL（δ ≠ 0）加粗。"""
+    charts, deltas = res["charts"], res["deltas"]
+    ced = res.get("metric") == "ced"
+    key, sek = ("ced", "ced_se") if ced else ("arl", "se")
+    target = res.get("target_arl0")
+    method = {"mc_bisect": "Monte Carlo bisection", "robbins_monro": "Robbins--Monro stochastic approximation",
+              "markov_chain": "Markov-chain approximation"}.get(res.get("method"), str(res.get("method", "")))
+    lines = ["% 需要在导言区加入 \\usepackage{booktabs}",
+             r"\begin{table}[htbp]", r"\centering",
+             r"\caption{" + ("Conditional expected delay" if ced else "ARL") + f" profile under {_tex(res.get('fault_type', 'mean_shift'))}"
+             + f" after calibrating every chart to ARL$_0$ = {_f(target, 1) if target else '--'} ({method}). "
+             + "Monte Carlo standard errors in parentheses; bold marks the smallest value at each shift.}",
+             r"\label{tab:arl-sweep}",
+             r"\begin{tabular}{l" + "c" * len(charts) + "}", r"\toprule",
+             r"$\delta$ & " + " & ".join(_tex(c.get("name", "")) for c in charts) + r" \\",
+             r"\midrule",
+             r"$h$ & " + " & ".join(f"{float(c['h']):.4f}" if c.get("h") is not None else "--" for c in charts) + r" \\",
+             r"\midrule"]
+    for fi, d in enumerate(deltas):
+        vals = [c["rows"][fi].get(key) for c in charts]
+        finite = [v for v in vals if v is not None]
+        bmin = min(finite) if (finite and d != 0 and len(charts) > 1) else None
+        cells = []
+        for c, v in zip(charts, vals):
+            txt = f"{_fmt_arl(v)} ({_fmt_se(c['rows'][fi].get(sek))})"
+            cells.append(r"\textbf{" + txt + "}" if bmin is not None and v == bmin else txt)
+        lines.append(f"{float(d):.2f} & " + " & ".join(cells) + r" \\")
+    lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]
+    return "\n".join(lines)
+
+
+def _fname(res: Dict[str, Any], ext: str) -> str:
+    t = res.get("target_arl0")
+    return f"arl_sweep_{res.get('fault_type', 'shift')}_arl0_{int(t) if t else 'x'}.{ext}"
+
+
+# ====================================================================== 接口
+def sweep_api(req: Dict[str, Any]) -> Dict[str, Any]:
+    fmt = req.get("format")
+    if fmt not in (None, "", "json", "csv", "latex"):
+        raise InputError("format 须为 csv 或 latex")
+    if fmt in ("csv", "latex"):
+        res = _validate_result(req["result"]) if req.get("result") is not None else sweep(req)
+        try:
+            text = sweep_csv(res) if fmt == "csv" else sweep_latex(res)
+        except (KeyError, TypeError, ValueError, IndexError):
+            raise InputError("导出用的结果格式不对，请重新运行扫描")
+        return {"text": text, "filename": _fname(res, "csv" if fmt == "csv" else "tex")}
+    return sweep(req)

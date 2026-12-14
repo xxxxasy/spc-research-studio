@@ -20,10 +20,10 @@ def simulate_path(process: ProcessSpec, length: int, seed: int, fault: FaultSpec
     单变量返回形状 (length,)，多元返回 (length, p)。"""
     if not 1 <= length <= 100_000:
         raise ValueError("序列长度须在 1–100000 之间")
-    ps = ProcessState(process, 1, make_rng(seed, PATH_PURPOSE))
+    ps = ProcessState(process, 1, make_rng(seed, PATH_PURPOSE), fault)
     x = np.empty((length,) + ps.shape[1:])
     for t in range(1, length + 1):
-        x[t - 1] = fault.apply(ps.step(), t, ps.direction)[0]
+        x[t - 1] = fault.apply(ps.step(t), t, ps.direction, ps.rng)[0]
     return x
 
 

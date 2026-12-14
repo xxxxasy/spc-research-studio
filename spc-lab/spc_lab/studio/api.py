@@ -7,13 +7,14 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from ..charts import REGISTRY, list_methods
 from ..engine.charts import ChartSpec
 from ..engine.experiment import run_experiment
 from ..engine.path import chart_on_path, simulate_path
-from ..engine.process import FAULT_TYPES, NOISE_TYPES, FaultSpec, ProcessSpec
+from ..engine.process import (FAULT_EXTRA_FIELDS, FAULT_TYPES, MEAN_FAULTS, MULTIVARIATE_ONLY, NOISE_TYPES,
+                              VARS_FAULTS, FaultSpec, ProcessSpec)
 from ..engine.simulate import calibrate_h
 from . import interpret
 from .presets import PRESETS
@@ -62,16 +63,144 @@ def parse_process(d: Dict[str, Any]) -> ProcessSpec:
         raise InputError(str(e))
 
 
-def parse_fault(d: Dict[str, Any], delta=None) -> FaultSpec:
+def _int_list(d: Dict[str, Any], key: str, label: str) -> Optional[List[int]]:
+    v = d.get(key)
+    if v is None or v == []:
+        return None
+    if not isinstance(v, (list, tuple)) or len(v) > LIMITS["dim"]:
+        raise InputError(f"{label}须为变量下标列表（最多 {LIMITS['dim']} 个）")
+    out = []
+    for a in v:
+        if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a or int(a) != a:
+            raise InputError(f"{label}须为整数下标（0 起算）")
+        out.append(int(a))
+    return out
+
+
+def parse_fault(d: Dict[str, Any], delta=None, dim: Optional[int] = None,
+                process: Optional[ProcessSpec] = None) -> FaultSpec:
+    """dim / process（可选）：给出时检查 vars 下标范围、多元专用故障与新相关矩阵是否正定。"""
     ftype = d.get("type", "none")
     if ftype not in FAULT_TYPES:
         raise InputError(f"故障类型须为 {', '.join(FAULT_TYPES)} 之一")
+    if process is not None:
+        dim = process.dim
+    vars_ = _int_list(d, "vars", "指定变量 vars ")
+    if vars_ is not None:
+        if ftype not in VARS_FAULTS:
+            raise InputError(f"{ftype} 故障不支持指定变量")
+        if dim is not None and not all(0 <= i < dim for i in vars_):
+            raise InputError(f"指定变量 vars 的下标须在 0–{dim - 1} 之间（0 起算）")
+        if len(set(vars_)) != len(vars_):
+            raise InputError("指定变量 vars 不能重复")
+    var_deltas = d.get("var_deltas")
+    if var_deltas is not None and var_deltas != []:
+        if vars_ is None:
+            raise InputError("给出各变量偏移大小 var_deltas 时须同时指定变量 vars")
+        if not isinstance(var_deltas, (list, tuple)) or len(var_deltas) != len(vars_):
+            raise InputError("var_deltas 须与 vars 等长")
+        var_deltas = [_num({"var_deltas": a}, "var_deltas", 1.0, -10, 10) for a in var_deltas]
+    else:
+        var_deltas = None
+    if ftype in ("sparse_shift", "sequential") and vars_ is None:
+        raise InputError("这种故障需要指定至少一个变量（vars）")
+    if dim is not None and dim == 1 and ftype in MULTIVARIATE_ONLY:
+        raise InputError(f"{ftype} 故障只用于多元过程（变量个数 ≥ 2）")
     try:
-        return FaultSpec(type=ftype, delta=float(delta) if delta is not None else _num(d, "delta", 0.0, -10, 10),
-                         tau=_num(d, "tau", 1, 1, 100000, int),
-                         drift_period=_num(d, "drift_period", 50.0, 1, 100000))
+        f = FaultSpec(type=ftype, delta=float(delta) if delta is not None else _num(d, "delta", 0.0, -10, 10),
+                      tau=_num(d, "tau", 1, 1, 100000, int),
+                      drift_period=_num(d, "drift_period", 50.0, 1, 100000),
+                      period=_num(d, "period", 20.0, 2, 100000),
+                      spike_prob=_num(d, "spike_prob", 0.05, 0, 1),
+                      mix_prob=_num(d, "mix_prob", 0.5, 0, 1),
+                      phi_new=_num(d, "phi_new", 0.5, -0.99, 0.99),
+                      shape_df=_num(d, "shape_df", 3.0, 2.1, 1000),
+                      corr_new=_num(d, "corr_new", 0.0, -0.99, 0.99),
+                      vars=tuple(vars_) if vars_ is not None else None,
+                      var_deltas=tuple(var_deltas) if var_deltas is not None else None,
+                      seq_gap=_num(d, "seq_gap", 20, 1, 100000, int))
+        if process is not None:
+            f.check_process(process)
+        return f
     except ValueError as e:
         raise InputError(str(e))
+
+
+def _p(key, zh, en, default):
+    return {"key": key, "label_zh": zh, "label_en": en, "default": default}
+
+
+_TAU = _p("tau", "失控起点 τ", "Change point τ", 1)
+_VARS = _p("vars", "指定变量（0 起算，可留空）", "Variables (0-based, optional)", None)
+_VD = _p("var_deltas", "各变量相对大小（与指定变量等长）", "Relative sizes per variable", None)
+_DP = _p("drift_period", "漂移周期", "Drift period", 50.0)
+_FAULT_INFO = [
+    ("none", "无故障", "No fault", [], "在控过程，不施加任何故障。", "In-control process, no fault."),
+    ("mean_shift", "均值阶跃偏移", "Mean shift", [_p("delta", "偏移 δ", "Shift δ", 1.0), _TAU, _VARS, _VD],
+     "t≥τ 起均值偏移 δ（多元时沿方向 d，δ 为马氏距离；指定变量时只移动这些变量）。",
+     "Step shift of size δ from τ (Mahalanobis size in multivariate; only chosen variables if given)."),
+    ("sd_scale", "标准差放大/减小", "SD scale", [_p("delta", "δ（标准差乘 1+δ）", "δ (SD × (1+δ))", 0.5), _TAU, _VARS],
+     "标准差乘以 1+δ；−1<δ<0 表示方差减小。指定变量时只缩放这些变量。",
+     "SD multiplied by 1+δ; −1<δ<0 means variance decrease. Only chosen variables if given."),
+    ("variance_scale", "方差放大/减小", "Variance scale",
+     [_p("delta", "δ（方差乘 1+δ）", "δ (variance × (1+δ))", 1.0), _TAU, _VARS],
+     "方差乘以 1+δ；−1<δ<0 表示方差减小。指定变量时只缩放这些变量。",
+     "Variance multiplied by 1+δ; −1<δ<0 means variance decrease. Only chosen variables if given."),
+    ("drift", "线性漂移", "Linear drift", [_p("delta", "δ（每个漂移周期的增量）", "δ per drift period", 1.0), _TAU, _DP,
+                                          _VARS, _VD],
+     "均值按 δ·(t−τ+1)/漂移周期 线性增长。", "Mean grows linearly as δ·(t−τ+1)/period."),
+    ("quad_drift", "二次漂移（加速）", "Quadratic drift", [_p("delta", "δ", "δ", 1.0), _TAU, _DP, _VARS, _VD],
+     "均值按 δ·((t−τ+1)/漂移周期)² 加速增长。", "Mean grows as δ·((t−τ+1)/period)²."),
+    ("exp_drift", "指数漂移", "Exponential drift", [_p("delta", "δ", "δ", 0.5), _TAU, _DP, _VARS, _VD],
+     "均值按 δ·(exp((t−τ+1)/漂移周期)−1) 指数增长（指数截断在 50）。",
+     "Mean grows as δ·(exp((t−τ+1)/period)−1), exponent capped at 50."),
+    ("cyclic", "周期波动", "Cyclic pattern", [_p("delta", "振幅 δ", "Amplitude δ", 1.0), _TAU,
+                                             _p("period", "周期（> 2）", "Period (> 2)", 20.0), _VARS, _VD],
+     "均值叠加正弦波 δ·sin(2π(t−τ+1)/周期)，模拟温度、班次等周期因素。",
+     "Adds a sine wave δ·sin(2π(t−τ+1)/period), e.g. temperature or shift effects."),
+    ("spike", "间歇性离群点", "Intermittent spikes", [_p("delta", "离群幅度 δ", "Spike size δ", 3.0), _TAU,
+                                                    _p("spike_prob", "每步出现概率", "Probability per step", 0.05),
+                                                    _VARS, _VD],
+     "t≥τ 起每个时刻以一定概率出现 ±δ 的离群点（符号随机）。",
+     "From τ, each observation is an outlier ±δ (random sign) with the given probability."),
+    ("mixture", "分层/混合", "Stratification (mixture)", [_p("delta", "两总体均值差 δ", "Mean gap δ", 2.0), _TAU,
+                                                       _p("mix_prob", "来自偏移总体的概率", "Probability of shifted population", 0.5),
+                                                       _VARS, _VD],
+     "t≥τ 起观测以一定概率来自均值偏移 δ 的第二个总体（如两台设备、两批原料混用）。",
+     "From τ, observations come from a second population shifted by δ with the given probability."),
+    ("sawtooth", "系统性交替（锯齿）", "Systematic alternation", [_p("delta", "幅度 δ", "Size δ", 1.0), _TAU, _VARS, _VD],
+     "均值按 +δ, −δ, +δ… 交替（如两个工位轮流加工）。",
+     "Mean alternates +δ, −δ, +δ, … (e.g. two alternating stations)."),
+    ("ar_change", "自相关改变", "Autocorrelation change", [_TAU, _p("phi_new", "新的 AR 系数", "New AR coefficient", 0.5)],
+     "t≥τ 起 AR(1) 系数变为新值，边际方差保持 1（iid 过程视为原系数 0）；不使用 δ。",
+     "From τ the AR(1) coefficient changes, marginal variance kept at 1 (iid treated as φ=0); δ unused."),
+    ("shape_change", "分布形状改变（厚尾）", "Distribution shape change", [_TAU, _p("shape_df", "t 分布自由度（> 2）", "t degrees of freedom (> 2)", 3.0)],
+     "t≥τ 起噪声换为标准化 t 分布（均值 0、方差 1），均值方差不变但尾部变厚；不使用 δ。",
+     "From τ noise switches to a standardized t distribution (same mean and variance, heavier tails); δ unused."),
+    ("meas_error", "测量误差增大", "Added measurement error", [_p("delta", "测量误差标准差 δ（≥ 0）", "Measurement error SD δ (≥ 0)", 0.5),
+                                                          _TAU, _VARS],
+     "t≥τ 起叠加独立的测量误差 δ·ε（如量具磨损）；指定变量时只影响这些变量。",
+     "From τ adds independent measurement noise δ·ε (e.g. gauge wear); only chosen variables if given."),
+    ("corr_change", "相关结构改变", "Correlation change", [_TAU, _p("corr_new", "新的相关系数", "New correlation", 0.0)],
+     "t≥τ 起变量间相关系数变为新值（相关结构类型不变，须正定）；不使用 δ。只用于多元过程。",
+     "From τ the correlation ρ changes (same structure type, must stay positive definite); δ unused. Multivariate only."),
+    ("sparse_shift", "稀疏偏移（指定变量）", "Sparse shift", [_p("delta", "偏移 δ（马氏距离）", "Shift δ (Mahalanobis)", 1.0), _TAU,
+                                                       {**_VARS, "label_zh": "指定变量（0 起算，必填）", "label_en": "Variables (0-based, required)"}, _VD],
+     "只在指定的几个变量上发生均值偏移，方向按 dᵀΣ⁻¹d = 1 标准化，δ 为马氏距离。只用于多元过程。",
+     "Mean shift on chosen variables only, direction normalised so dᵀΣ⁻¹d = 1. Multivariate only."),
+    ("sequential", "依次传播偏移", "Sequential shift", [_p("delta", "偏移 δ（全部加入后的马氏距离）", "Shift δ (final Mahalanobis)", 1.0), _TAU,
+                                                    {**_VARS, "label_zh": "按顺序的变量（0 起算，必填）", "label_en": "Variables in order (0-based, required)"},
+                                                    _VD, _p("seq_gap", "相邻变量间隔（步）", "Gap between variables", 20)],
+     "故障沿指定变量依次出现：第 i 个变量从 τ + i·间隔 起偏移，全部加入后与稀疏偏移相同。只用于多元过程。",
+     "Shift appears in the chosen variables one after another, the i-th starting at τ + i·gap. Multivariate only."),
+]
+
+
+def fault_catalog() -> List[Dict[str, Any]]:
+    """全部故障类型及其参数（网页据此生成故障选项与输入框）。"""
+    return [{"type": t, "name_zh": zh, "name_en": en, "params": [dict(p) for p in params],
+             "multivariate_only": t in MULTIVARIATE_ONLY, "desc_zh": dz, "desc_en": de}
+            for t, zh, en, params, dz, de in _FAULT_INFO]
 
 
 def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
@@ -147,7 +276,7 @@ def _stat_list(stat, h: float) -> List[float]:
 def path_demo(req: Dict[str, Any]) -> Dict[str, Any]:
     """生成一条序列，按目标 ARL₀ 校准每个控制图的控制限，返回统计量与报警点。"""
     process = parse_process(req.get("process", {}))
-    fault = parse_fault(req.get("fault", {}))
+    fault = parse_fault(req.get("fault", {}), process=process)
     charts = _charts(req, process)
     length = _num(req, "length", 300, 10, LIMITS["length"], int)
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
@@ -180,7 +309,7 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     deltas = fault_req.get("deltas", [0.5, 1.0])
     if not isinstance(deltas, list) or not 1 <= len(deltas) <= LIMITS["deltas"]:
         raise InputError(f"偏移量须为 1–{LIMITS['deltas']} 个数字")
-    faults = [parse_fault(fault_req, d) for d in deltas]  # 逐个校验
+    faults = [parse_fault(fault_req, d, process=process) for d in deltas]  # 逐个校验
     target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
     cfg = {
         "schema": "spc-lab-experiment/1", "seed": _num(req, "seed", 1, 0, 2**31 - 1, int),
@@ -190,7 +319,9 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
                         "n_val": _num(req, "n_val", 5000, 500, LIMITS["n_val"], int),
                         "tolerance": 0.05, "precision": 0.03},
         "faults": [{"type": ftype, "deltas": [f.delta for f in faults], "tau": faults[0].tau,
-                    "drift_period": faults[0].drift_period}],
+                    "drift_period": faults[0].drift_period,
+                    # 扩展故障参数只在用到时写入，旧故障类型的配置与协议哈希不变
+                    **{k: v for k, v in faults[0].to_dict().items() if k in FAULT_EXTRA_FIELDS}}],
         "n_oc": _num(req, "n_oc", 3000, 200, LIMITS["n_oc"], int),
     }
     res = run_experiment(cfg)
@@ -228,7 +359,7 @@ def data_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
 def data_simulate(req: Dict[str, Any]) -> Dict[str, Any]:
     """按"模拟"页的过程与故障设置生成一个数据集，供控制图、能力分析、检验使用。"""
     process = parse_process(req.get("process", {}))
-    fault = parse_fault(req.get("fault", {}))
+    fault = parse_fault(req.get("fault", {}), process=process)
     length = _num(req, "length", 300, 10, LIMITS["length"] * 20, int)
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     shift, scale = _num(req, "mean", 0.0, -1e9, 1e9), _num(req, "sd", 1.0, 1e-12, 1e9)
