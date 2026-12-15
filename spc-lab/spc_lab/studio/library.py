@@ -384,6 +384,8 @@ def _regen_kind(meta: Dict[str, Any]) -> Optional[str]:
         return "causal"
     if isinstance(meta.get("request"), dict) and meta.get("generator") in (None, "simulate"):
         return "simulate"
+    if isinstance(meta.get("request"), dict) and meta.get("generator") == "structure":
+        return "structure"
     return None
 
 
@@ -401,6 +403,9 @@ def _regenerate(m: Dict[str, Any]) -> Dict[str, Any]:
     if kind == "simulate":
         from . import api
         return api.data_simulate(dict(meta["request"], name=name))
+    if kind == "structure":
+        from . import structures
+        return structures.simulate_api(dict(meta["request"], name=name))
     raise InputError("这份数据集没有记录完整的生成参数，不能重新生成（只有模拟页和因果模拟生成、且记下了参数的数据才可以）")
 
 

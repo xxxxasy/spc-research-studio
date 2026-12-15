@@ -11,7 +11,7 @@ from spc_lab.studio import server
 STATIC = Path(server.__file__).resolve().parent / "static"
 OLD_TABS = ["home", "sim", "sweep", "causal", "data", "cc", "analysis", "cmp", "forecast", "opt", "msa", "alarm",
             "flow", "diagram", "ai", "report", "notebook", "help"]
-MODULE_ORDER = ["数据", "方法论", "数值模拟", "实证分析", "论文导出", "工具箱"]
+MODULE_ORDER = ["数据中心", "方法设计", "仿真实验", "案例应用", "项目导出", "工具箱"]
 
 
 def read(name):
@@ -32,8 +32,8 @@ class LayoutHtmlTests(unittest.TestCase):
     def test_pages_grouped_in_research_order(self):
         tabs = re.findall(r'data-tab="([a-z]+)"', self.nav)
         self.assertEqual(tabs, ["home", "data", "causal", "method", "knowledge", "cc", "opt", "sim", "sweep", "cmp",
-                                "analysis", "msa", "alarm", "forecast", "paper", "report", "diagram",
-                                "flow", "ai", "notebook", "profile", "help"])
+                                "analysis", "msa", "alarm", "forecast", "project", "paper", "report", "diagram",
+                                "flow", "ai", "notebook", "profile", "help", "guide"])
 
     def test_every_old_tab_still_present(self):
         for t in OLD_TABS:
@@ -163,7 +163,7 @@ vm.runInThisContext(`
   byId.nextBtn.onclick();
   out.closedSaved = store["spc-next-open"];
   LANG = "en";
-  out.en = [tr("推荐下一步"), tr("方法论"), tr("从这里开始"), tr("一键 ARL 对比")];
+  out.en = [tr("推荐下一步"), tr("方法设计"), tr("从这里开始"), tr("一键 ARL 对比")];
   console.log(JSON.stringify(out));
 `);
 """
@@ -175,14 +175,14 @@ class FrontendLayoutTests(unittest.TestCase):
         out = subprocess.run(["node", "-e", FAKE_DOM, str(STATIC)], capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         r = json.loads(out.stdout.strip().splitlines()[-1])
-        self.assertEqual((r["quick"], r["modules"], r["tools"]), (3, 5, 5))
+        self.assertEqual((r["quick"], r["modules"], r["tools"]), (3, 5, 6))
         self.assertTrue(r["panelOpen"])
         self.assertGreaterEqual(r["homeNext"], 2)
         self.assertEqual(r["simNext"][0], "校准到同一 ARL₀ 并做偏移扫描")
         self.assertTrue(2 <= len(r["simNext"]) <= 4)
         self.assertEqual(r["recent"], ["因果数据集", "模拟与 ARL"])
         self.assertEqual(r["closedSaved"], "false")
-        self.assertEqual(r["en"], ["Next steps", "Methodology", "Start here", "One-click ARL comparison"])
+        self.assertEqual(r["en"], ["Next steps", "Method Design", "Start here", "One-click ARL comparison"])
 
     def test_language_toggle_round_trip_new_string(self):
         script = r"""

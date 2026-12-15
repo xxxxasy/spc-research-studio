@@ -63,7 +63,8 @@ function optLandPlot(r) {
   const zs = land.log10_arl1.flat().filter((v, i) => Number.isFinite(v) && land.feasible.flat()[i]);
   const zlo = zs.length ? Math.min(...zs) : 0, zhi = zs.length ? Math.max(...zs) : 1;
   const cw = (W - L - R) / (nx - 1), ch = (H - T - B) / (ny - 1);
-  const ramp = t => { // 浅黄 → 橙 → 深红（越深 ARL1 越大，越差）
+  const ramp = t => { // 越深 ARL1 越大，越差；有 figstyle.js 时用感知均匀的色图（viridis / cividis / inferno，随图表样式）
+    if (typeof FigStyle !== "undefined") return FigStyle.cmap(1 - t);
     const a = [255, 247, 214], b = [240, 140, 60], c = [150, 30, 40];
     const mix = (p, q, u) => p.map((v, i) => Math.round(v + (q[i] - v) * u));
     const col = t < 0.5 ? mix(a, b, t * 2) : mix(b, c, (t - 0.5) * 2);

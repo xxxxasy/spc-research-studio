@@ -1,7 +1,8 @@
 "use strict";
 const $ = (id) => document.getElementById(id);
 const COLORS = ["--c1","--c2","--c3","--c4","--c5","--c6","--c7","--c8"];
-const color = (i) => getComputedStyle(document.documentElement).getPropertyValue(COLORS[i % COLORS.length]).trim();
+// 调色板由 figstyle.js 的当前样式决定（色盲友好）；没有加载 figstyle.js 时用 console.css 里的 --c1..--c8
+const color = (i) => (typeof FigStyle !== "undefined" ? FigStyle.color(i) : getComputedStyle(document.documentElement).getPropertyValue(COLORS[i % COLORS.length]).trim());
 
 function el(tag, attrs = {}, text) {
   const e = document.createElement(tag);
@@ -59,6 +60,10 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
   const d = series.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join("");
   svg.append(svgEl("path", { d, fill: "none", stroke: col, "stroke-width": 1.5, "stroke-linejoin": "round" }));
   markers.forEach(t => { if (t >= 1 && t <= n) svg.append(svgEl("circle", { cx: X(t - 1), cy: Y(series[t - 1]), r: 3, fill: "var(--bad)", stroke: "#fff", "stroke-width": 0.8 })); });
+  // 第一次报警（故障之后的第一个，没有故障就是第一个）：圆圈 + 小标签
+  const a0 = markers.find(t => t >= 1 && t <= n && (!tau || t >= tau)) || markers.find(t => t >= 1 && t <= n);
+  if (a0 && typeof FigStyle !== "undefined" && Number.isFinite(series[a0 - 1]))
+    FigStyle.annotate(svg, X(a0 - 1), Y(series[a0 - 1]), (typeof tr === "function" ? tr("首次报警") : "首次报警") + ` t=${a0}`, { bounds: [L, T, W - L - R, H - T - B] });
   return svg;
 }
 
@@ -176,20 +181,20 @@ function fillIcons(root = document) {
 
 // ---------------------------------------------------------------- 五个研究模块（侧栏、首页、推荐下一步共用）
 const MODULES = [
-  { id: "data", num: 1, name: "数据", icon: "database", pages: ["data", "causal"] },
-  { id: "method", num: 2, name: "方法论", icon: "sigma", pages: ["method", "knowledge", "cc", "opt"] },
-  { id: "sim", num: 3, name: "数值模拟", icon: "dice", pages: ["sim", "sweep", "cmp"] },
-  { id: "empirical", num: 4, name: "实证分析", icon: "search", pages: ["analysis", "msa", "alarm", "forecast"] },
-  { id: "export", num: 5, name: "论文导出", icon: "export", pages: ["paper", "report", "diagram"] },
-  { id: "tools", num: 0, name: "工具箱", icon: "tools", pages: ["flow", "ai", "notebook", "profile", "help"] },
+  { id: "data", num: 1, name: "数据中心", icon: "database", pages: ["data", "causal"] },
+  { id: "method", num: 2, name: "方法设计", icon: "sigma", pages: ["method", "knowledge", "cc", "opt"] },
+  { id: "sim", num: 3, name: "仿真实验", icon: "dice", pages: ["sim", "sweep", "cmp"] },
+  { id: "empirical", num: 4, name: "案例应用", icon: "search", pages: ["analysis", "msa", "alarm", "forecast"] },
+  { id: "export", num: 5, name: "项目导出", icon: "export", pages: ["project", "paper", "report", "diagram"] },
+  { id: "tools", num: 0, name: "工具箱", icon: "tools", pages: ["flow", "ai", "notebook", "profile", "help", "guide"] },
 ];
 const PAGE_ICONS = { home: "home", data: "table", causal: "causal", method: "sigma", cc: "chart", opt: "target", sim: "wave", sweep: "curve",
   cmp: "compare", analysis: "bars", msa: "layers", alarm: "bell", forecast: "trend", report: "file", diagram: "diagram", flow: "play",
-  ai: "sparkle", notebook: "notebook", help: "help", paper: "paper", profile: "user", repro: "repro", knowledge: "books" };
+  ai: "sparkle", notebook: "notebook", help: "help", paper: "paper", profile: "user", repro: "repro", knowledge: "books", project: "export", guide: "books" };
 const moduleOf = (page) => MODULES.find(m => m.pages.includes(page));
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法论（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "研究档案", knowledge: "文献知识库" };
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法设计（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "研究档案", knowledge: "文献知识库", project: "导出项目", guide: "使用指南" };
 const pageShownOnce = {};
 const NAV_BUTTONS = ".sidebar button[data-tab]";
 function showTab(name) {
@@ -202,6 +207,8 @@ function showTab(name) {
   document.dispatchEvent(new CustomEvent("pageshown", { detail: { name, first } }));
   window.scrollTo(0, 0);
 }
+// 模块改名后，模块名本身（#export）和英文叫法也能当网址用；旧的页面编号一个没变，照常可用
+const PAGE_ALIASES = { export: "project", manual: "guide", userguide: "guide", empirical: "analysis", simulation: "sim", methodology: "method", datacenter: "data" };
 function goPage(name) { showTab(name); history.replaceState(null, "", "#" + name); }
 function initTabs() {
   fillIcons();
@@ -210,7 +217,8 @@ function initTabs() {
   document.querySelectorAll(NAV_BUTTONS).forEach(b => b.onclick = () => goPage(b.dataset.tab));
   document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => goPage(b.dataset.goto)));
   let want = (location.hash || "").slice(1);
-  if (want === "repro") want = "method";   // 旧的“论文复现”页已并入方法论页顶部的统一上传
+  if (want === "repro") want = "method";   // 旧的“论文复现”页已并入方法设计页顶部的统一上传
+  if (PAGE_ALIASES[want]) want = PAGE_ALIASES[want];
   showTab(document.getElementById("tab-" + want) ? want : "home");
 }
 
@@ -326,7 +334,7 @@ const NEXT_STEPS = {
     { t: "加入报告", why: "预测区间和残差控制图收进报告。", go: "report" },
   ],
   knowledge: [
-    { t: "复现其中一篇论文", why: "在方法论页最上方上传 PDF，选“复现这篇论文”：读出统计量和模拟设定后重跑，对照论文里的 ARL 表。", go: "method" },
+    { t: "复现其中一篇论文", why: "在方法设计页最上方上传 PDF，选“复现这篇论文”：读出统计量和模拟设定后重跑，对照论文里的 ARL 表。", go: "method" },
     { t: "给我的数据做体检", why: "体检建议会引用知识库提炼出的规则。", go: "data" },
   ],
   paper: [
@@ -342,7 +350,7 @@ const NEXT_STEPS = {
     { t: "写论文初稿", why: "按摘要、引言、方法、模拟、实证、结论分章，图表自动编号，导出 LaTeX 或 Word。", go: "paper" },
     { t: "画一张技术路线图", why: "论文方法一节常需要技术路线图或监控流程图。", go: "diagram" },
     { t: "在研究笔记本里记下实验", why: "参数、随机种子和结论记进实验记录，方便以后复现。", go: "notebook" },
-    { t: "回到首页看还缺哪个模块", why: "按数据、方法论、模拟、实证、导出的顺序检查一遍。", go: "home" },
+    { t: "回到首页看还缺哪个模块", why: "按数据中心、方法设计、仿真实验、案例应用、项目导出的顺序检查一遍。", go: "home" },
   ],
   diagram: [
     { t: "加入报告", why: "画好的图和其他结果一起编号导出。", go: "report" },
@@ -364,6 +372,15 @@ const NEXT_STEPS = {
   help: [
     { t: "载入示例数据", why: "教程都用自带的示例数据，先放进来。", go: "data", act: "samples" },
     { t: "回到首页", why: "从五个研究模块里挑一个开始。", go: "home" },
+  ],
+  project: [
+    { t: "写论文初稿", why: "论文初稿是项目的一种导出格式：分章写、图表自动编号，导出 LaTeX、Markdown 或 Word。", go: "paper" },
+    { t: "整理报告", why: "把结果收进报告，导出 Word 或 PDF。", go: "report" },
+    { t: "在研究笔记本里记下实验", why: "随机种子和结论记进实验记录，和项目文件放在一起。", go: "notebook" },
+  ],
+  guide: [
+    { t: "回到首页", why: "看完指南，从五个模块里挑一个开始。", go: "home" },
+    { t: "分步教程", why: "跟着做的教程，每一步用页面上真实的按钮。", go: "help" },
   ],
 };
 const NEXT_KEY = "spc-next-open";
@@ -508,6 +525,12 @@ function figure(title, svg) {
   const f = el("div", { class: "figure" }), head = el("div", { class: "ftitle" });
   const name = (title || "figure").replace(/[\\/:*?"<>|\s]+/g, "_");
   const btns = el("span", { class: "fbtns" });
+  if (typeof FigStyle !== "undefined") {   // 统一的“导出 ▾”菜单：SVG、300 / 600 dpi PNG、PDF，样式和屏幕一致
+    btns.append(FigStyle.exportMenu(svg, name));
+    head.append(el("span", {}, title || ""), btns);
+    f.append(head, svg);
+    return f;
+  }
   const mk = (label, tip, fmtName) => {
     const b = el("button", { class: "btn-small", title: tip }, label);
     b.onclick = () => (fmtName === "svg" ? downloadSVG(svg, name) : exportFigure(svg, name, fmtName, b));
@@ -522,6 +545,7 @@ function figure(title, svg) {
 }
 // 把网页里的 SVG 整理成可以单独保存的文件内容（CSS 变量换成实际颜色，补上字体样式）
 function svgString(svg) {
+  if (typeof FigStyle !== "undefined") return FigStyle.serialize(svg);   // 每个元素的计算样式都写进去，和屏幕上一致
   const clone = svg.cloneNode(true);
   clone.setAttribute("xmlns", "http://www.w3.org/2000/svg");
   const css = getComputedStyle(document.documentElement);
@@ -726,6 +750,7 @@ if (typeof module !== "undefined") module.exports = { ICONS, MODULES, PAGE_ICONS
 // 所以凡是“<a download> + blob 链接”的下载都交给桌面程序：弹出系统的“存储为”对话框保存。
 function inDesktopWindow() { return !!(window.pywebview && window.pywebview.api && window.pywebview.api.save_file); }
 (function () {
+  if (typeof HTMLAnchorElement === "undefined") return;   // 不在浏览器里（例如用 node 跑的测试）
   const nativeClick = HTMLAnchorElement.prototype.click;
   async function saveViaDesktop(a) {
     try {

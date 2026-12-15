@@ -188,6 +188,11 @@ async function svgPng(svgStr, dpi = repDpi(), widthCm = repWidth()) {
   return pngWithDpi(await canvasBytes(c, "image/png"), dpi);
 }
 async function exportFigure(svg, name, fmtName, btn) {
+  // 新写法 exportFigure(svg, "png" | "pdf" | "svg" | "jpeg", {dpi, widthCm}) → 返回 Blob（项目导出等用，见 figstyle.js）
+  if (typeof FigStyle !== "undefined" && FigStyle.isFormat(name) && (fmtName === undefined || (fmtName && typeof fmtName === "object")))
+    return FigStyle.exportBlob(svg, name, fmtName || {});
+  // 旧写法：按“报告与项目”页设置的分辨率和宽度下载文件；样式和屏幕一致，PDF 在本机生成
+  if (typeof FigStyle !== "undefined") return FigStyle.download(svg, name, fmtName, { dpi: repDpi(), widthCm: repWidth(), btn });
   const old = btn ? btn.textContent : "";
   if (btn) { btn.disabled = true; btn.textContent = "…"; }
   try {

@@ -114,6 +114,7 @@ async function preview(id) {
     out.append(el("h2", {}, d.name));
     const meta = Object.entries(d.meta || {}).filter(([, v]) => v !== null && v !== undefined && typeof v !== "object").map(([k, v]) => `${k}=${v}`).join(" · ");
     if (meta) out.append(el("p", { class: "small" }, meta));
+    if (window.SV && SV.datasetView) SV.datasetView(d, out);   // 模拟数据：结构图示与故障视图（structviz.js）
     out.append(el("h2", { style: "margin-top:10px" }, "列概况"));
     out.append(el("div", { class: "scroll" }, ""));
     out.lastChild.append(table(["列", "类型", "有效值", "缺失", "均值", "标准差", "最小", "最大"], r.summary.map(s =>

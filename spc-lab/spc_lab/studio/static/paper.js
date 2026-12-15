@@ -1,6 +1,6 @@
 "use strict";
 // 论文导出：左边章节目录，右边可编辑的章节内容（段落、小标题、公式、图、表、引用），
-// 可从“ARL 校准与扫描”“方法论”“数据体检”“统计分析 / 质量控制图”“论文复现”的结果自动填入；图表公式自动编号，[[fig:键]] 交叉引用，[@键] 引用文献；
+// 可从“ARL 校准与扫描”“方法设计”“数据体检”“统计分析 / 质量控制图”“论文复现”的结果自动填入；图表公式自动编号，[[fig:键]] 交叉引用，[@键] 引用文献；
 // 导出 LaTeX 压缩包（main.tex + refs.bib + figures/）、Markdown、Word。
 // 另有“文献核查”（默认关闭，只发送检索词）和“写引言”（只引用研究笔记本里的文献，逐条核对）。
 // 依赖 common.js（$、el、post、getJSON、busy、fail、table、svgString）；report.js 的 svgToCanvas 等用于把图画成位图（可选）。
@@ -111,7 +111,7 @@
 
   function topBar() {
     const p = el("div", { class: "panel" });
-    p.append(el("h2", {}, "论文导出"));
+    p.append(el("h2", {}, "论文初稿"));
     p.append(el("p", { class: "small" }, "左边选章节，右边直接编辑。图、表、公式自动编号；正文里写 [[fig:键]]、[[tab:键]]、[[eq:键]] 交叉引用，写 [@键] 引用研究笔记本里的文献。所有自动填入的数字都注明出处（哪次运行、随机种子、配置指纹、时间）。"));
     const top = el("div", { class: "paper-top" });
     const sel = el("select");
@@ -367,7 +367,7 @@
       if (g1.children.length) mSel.append(g1);
       mSel.append(g2);
     });
-    const bMethod = btn("从“方法论”填入", "");
+    const bMethod = btn("从“方法设计”填入", "");
     bMethod.onclick = async () => {
       const v = mSel.value;
       if (!v) return setMsg(m, "请先选一个方法", true);
@@ -397,10 +397,10 @@
     };
     // 论文复现
     const bRepro = btn("从“复现这篇论文”填入", "");
-    bRepro.title = "用方法论页“复现这篇论文”最近一次的对照结果：在“数值模拟”章加一张“复现结果与原文对比”表和一段说明";
+    bRepro.title = "用方法设计页“复现这篇论文”最近一次的对照结果：在“数值模拟”章加一张“复现结果与原文对比”表和一段说明";
     bRepro.onclick = async () => {
       const R = (typeof REPRO !== "undefined") ? REPRO : null;
-      if (!R || !R.compare) return setMsg(m, "还没有复现对照结果：请先在方法论页顶部上传论文，选“复现这篇论文”并运行一次", true);
+      if (!R || !R.compare) return setMsg(m, "还没有复现对照结果：请先在方法设计页顶部上传论文，选“复现这篇论文”并运行一次", true);
       busy(bRepro, m, "正在整理复现结果……");
       try {
         const req = { source: "repro", compare: R.compare, plan: R.plan || null,

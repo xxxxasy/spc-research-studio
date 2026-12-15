@@ -104,7 +104,8 @@ function sweepPlot(res, logY) {
     // ±2 SE：ARL 画误差线；CED / 稳态延迟画半透明带（τ > 1 时各点误差较大，带状更易看出曲线是否交叉）
     if (key === "arl") pts.forEach(p => { if (p[2] > 0) {
       const a = Math.max(p[1] - 2 * p[2], logY ? 10 ** lo : 0), z = p[1] + 2 * p[2];
-      svg.append(svgEl("line", { x1: X(p[0]), x2: X(p[0]), y1: Y(a), y2: Y(z), stroke: col, "stroke-opacity": 0.45 })); } });
+      if (typeof FigStyle !== "undefined") FigStyle.errorBar(svg, X(p[0]), Y(a), Y(z), col, { cap: 3, opacity: 0.7 });
+      else svg.append(svgEl("line", { x1: X(p[0]), x2: X(p[0]), y1: Y(a), y2: Y(z), stroke: col, "stroke-opacity": 0.45 })); } });
     else if (pts.length > 1 && pts.every(p => p[2] != null)) {
       const up = pts.map(p => [X(p[0]), Y(p[1] + 2 * p[2])]);
       const dn = pts.slice().reverse().map(p => [X(p[0]), Y(Math.max(p[1] - 2 * p[2], logY ? 10 ** lo : 0))]);

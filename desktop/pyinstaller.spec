@@ -35,6 +35,7 @@ datas = [
     (str(REPO / "datasets" / "data"), "datasets/data"),                       # 公开示例数据（NIST 等）
     (str(REPO / "datasets" / "download.py"), "datasets"),                     # 公开数据集目录（只读它的列表）
     (str(REPO / "docs" / "knowledge" / "papers"), "docs/knowledge/papers"),   # 内置文献知识卡
+    (str(REPO / "docs" / "使用手册.md"), "docs"),                              # 使用指南页显示的使用手册
     (str(LAB / "config" / "models.example.json"), "config"),                  # 编排器的示例模型配置（不含密钥）
     (str(LAB / "benchmark" / "reference_arl.json"), "benchmark"),             # ARL 参考值
 ]

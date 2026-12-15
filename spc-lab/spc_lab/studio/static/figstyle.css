@@ -1,0 +1,70 @@
+/* 图表样式（figstyle.js 写入 --fs-* 变量；<html> 上的 fs-paper / fs-cv / fs-journal / fs-dark 选择样式） */
+:root {
+  --fs-font:"Helvetica Neue", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --fs-tick:11px; --fs-label:11px; --fs-text:#3a3f44; --fs-text-strong:#1f2428; --fs-axis:#5a6066; --fs-axisw:.8;
+  --fs-grid:#e8ebee; --fs-gridw:.8; --fs-griddash:none; --fs-plotbg:#fff; --fs-figbg:#fff; --fs-figborder:#e4e8e5;
+  --fs-figradius:8px; --fs-figshadow:none; --fs-limit:#c0392b; --fs-center:#2b6f4f; --fs-tau:#d98c2b; --fs-alarm:#c0392b;
+  --fs-c1:#0072B2; --fs-c2:#D55E00; --fs-c3:#009E73; --fs-c4:#E69F00; --fs-c5:#CC79A7; --fs-c6:#56B4E9; --fs-c7:#8C6D2C; --fs-c8:#4D4D4D;
+}
+/* 图里用到的语义颜色、调色板变量都改指向主题（只在图里，不影响界面） */
+svg[data-fs], .legend {
+  --bad:var(--fs-limit); --green:var(--fs-center); --orange:var(--fs-tau);
+  --c1:var(--fs-c1); --c2:var(--fs-c2); --c3:var(--fs-c3); --c4:var(--fs-c4);
+  --c5:var(--fs-c5); --c6:var(--fs-c6); --c7:var(--fs-c7); --c8:var(--fs-c8);
+}
+svg[data-fs] { font-family:var(--fs-font); text-rendering:geometricPrecision; }
+svg[data-fs] text { fill:var(--fs-text); font-family:var(--fs-font); font-size:var(--fs-tick); }
+svg[data-fs] text.lbl { font-size:var(--fs-label); font-weight:600; fill:var(--fs-text-strong); }
+svg[data-fs] text.fs-axtitle { font-weight:500; }
+svg[data-fs] .fs-frame { fill:var(--fs-plotbg); stroke:var(--fs-axis); stroke-width:var(--fs-axisw); }
+svg[data-fs] .fs-bg { fill:var(--fs-plotbg); }
+svg[data-fs] .fs-grid { stroke:var(--fs-grid); stroke-width:var(--fs-gridw); stroke-dasharray:var(--fs-griddash); }
+svg[data-fs] .fs-limit { stroke-width:1.15; }
+svg[data-fs] .fs-center { stroke-width:1.1; }
+svg[data-fs] .fs-alarm { stroke:var(--fs-plotbg); stroke-width:1; }
+svg[data-fs] .fs-series { stroke-linejoin:round; stroke-linecap:round; }
+svg[data-fs] .fs-annot-lbl { font-size:calc(var(--fs-label) - 1px); }
+
+/* 图框 */
+.figure { background:var(--fs-figbg); border-color:var(--fs-figborder); border-radius:var(--fs-figradius); box-shadow:var(--fs-figshadow); }
+.figure .ftitle { align-items:center; }
+.figure .ftitle > span:first-of-type { flex:1; min-width:0; }
+.fs-plabel { margin-right:6px; font-weight:700; color:var(--fs-text-strong); }
+html.fs-cv .figure { padding:12px 14px 8px; }
+html.fs-cv .figure .ftitle { color:#262b36; letter-spacing:.1px; }
+html.fs-journal .figure .ftitle { font-family:"Times New Roman", Times, "Songti SC", STSong, SimSun, serif; font-weight:700; }
+html.fs-dark .figure .ftitle { color:#e6edf3; }
+html.fs-dark .figure .ftitle .btn-small { background:#21262d; color:#c9d1d9; border-color:#30363d; }
+html.fs-dark .figure .ftitle .btn-small:hover { background:#30363d; }
+/* 图例：线段样式的色块 */
+.legend span::before { border-radius:2px; }
+
+/* 弹出菜单 */
+.fs-pop { position:fixed; z-index:1000; min-width:220px; max-width:440px; background:#fff; border:1px solid #dfe5e0; border-radius:10px;
+  box-shadow:0 10px 30px rgba(20,35,28,.14), 0 2px 6px rgba(20,35,28,.06); padding:6px; font-size:13px; color:#24392f; }
+.fs-pop-wide { width:420px; }
+.fs-pop-h { font-weight:600; font-size:12.5px; color:#5d6b62; padding:6px 8px 4px; }
+.fs-pop .fs-item { display:flex; align-items:center; gap:10px; width:100%; text-align:left; border:none; background:none; padding:7px 9px;
+  border-radius:7px; font:inherit; color:inherit; cursor:pointer; }
+.fs-pop .fs-item:hover, .fs-pop .fs-item:focus-visible { background:#f2f7f3; }
+.fs-pop .fs-item.on { background:#e7efe8; }
+.fs-pop .fs-item-sub { color:#3a6ea5; font-size:12.5px; }
+.fs-pop-row { display:flex; align-items:center; gap:8px; padding:6px 9px; }
+.fs-pop-row > span:first-child { color:#5d6b62; white-space:nowrap; }
+.fs-pop .fs-sel { width:auto; flex:1; min-width:0; padding:4px 6px; font-size:12.5px; }
+.fs-pop-note { font-size:11.5px; color:#7b877e; padding:2px 9px 6px; }
+.fs-check { margin:0; cursor:pointer; color:#24392f; font-size:12.5px; }
+.fs-check input { width:auto; margin:0; }
+.fs-ptxt { display:flex; flex-direction:column; flex:1; min-width:0; }
+.fs-ptxt small { color:#7b877e; font-size:11.5px; line-height:1.35; }
+.fs-sw { display:inline-flex; gap:2px; flex:none; }
+.fs-sw i { width:9px; height:9px; border-radius:2px; display:inline-block; }
+.fs-ramp { flex:1; height:10px; border-radius:3px; }
+.fs-thumb { width:38px; height:28px; border-radius:6px; flex:none; border:1px solid #dfe5e0; position:relative; overflow:hidden; }
+.fs-thumb::after { content:""; position:absolute; left:5px; right:5px; top:13px; height:2px; border-radius:1px; transform:skewY(-14deg); }
+.fs-thumb-paper { background:#fff; } .fs-thumb-paper::after { background:#0072B2; }
+.fs-thumb-cv { background:linear-gradient(180deg,#f4f6fb,#e4e8f1); border-color:#e6e9f0; box-shadow:0 2px 6px rgba(30,40,70,.12); border-radius:9px; }
+.fs-thumb-cv::after { background:#4C72B0; }
+.fs-thumb-journal { background:#fff; border-color:#000; border-radius:1px; } .fs-thumb-journal::after { background:#000; }
+.fs-thumb-dark { background:#161b22; border-color:#30363d; } .fs-thumb-dark::after { background:#58A6FF; }
+.fs-expbtn { white-space:nowrap; }

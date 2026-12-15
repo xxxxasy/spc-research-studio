@@ -6,7 +6,15 @@
   const STORE_KEY = "spcCausal.v1";
   const R = 24;                                   // 节点半径
   const COL = { green: "#276650", bad: "#c0392b", orange: "#bd8351", gray: "#5f6b66", purple: "#8e5ba8",
-                ink: "#1f2a24", muted: "#7b877e", line: "#dfe5e0" };
+                ink: "#1f2a24", muted: "#7b877e", line: "#dfe5e0", rootBg: "#fdecea", pathBg: "#fbf1e3" };
+  const COL0 = { ...COL };
+  // 跟着“图表样式”（figstyle.js）换颜色：控制限色 = 根因，故障起点色 = 传播路径，中心线色 = 普通节点
+  function themeCol() {
+    if (typeof FigStyle === "undefined") return;
+    const th = FigStyle.theme(), dark = (FigStyle._internals.parseColor(th.plotBg) || [255, 255, 255]).reduce((a, b) => a + b, 0) < 300;
+    Object.assign(COL, COL0, { green: th.center, bad: th.limit, orange: th.tau, gray: dark ? "#8b949e" : th.text, purple: th.palette[4],
+      ink: th.textStrong, muted: th.text, rootBg: dark ? "#3d1f22" : COL0.rootBg, pathBg: dark ? "#3a2c14" : COL0.pathBg });
+  }
   const S = {
     nodes: [], edges: [], model: null, pos: {}, templates: [], faultTypes: [],
     addEdge: false, edgeSrc: null, band: null, bandEl: null, sel: null, drag: null, fixedView: null, editorUi: null,
@@ -75,6 +83,7 @@
 
   // ---------------------------------------------------------------- 页面结构
   function build(box) {
+    themeCol();
     if (!document.getElementById("causal-style")) {
       const st = el("style", { id: "causal-style" }); st.textContent = CSS; document.head.append(st);
     }
@@ -304,6 +313,7 @@
 
   function draw() {
     if (!svg) return;
+    themeCol();
     const vb = S.fixedView || viewBox();
     svg.setAttribute("viewBox", vb.join(" "));
     svg.innerHTML = "";
@@ -362,7 +372,7 @@
       const isRoot = prop && prop.root === n.name, inPath = prop && prop.onset[n.name] !== undefined && !isRoot;
       const selected = (S.sel && S.sel.kind === "node" && S.sel.name === n.name) || S.edgeSrc === n.name;
       const g = svgEl("g", { class: "cnode", "data-node": n.name });
-      g.append(svgEl("circle", { cx: p.x, cy: p.y, r: R, fill: isRoot ? "#fdecea" : inPath ? "#fbf1e3" : "#ffffff",
+      g.append(svgEl("circle", { cx: p.x, cy: p.y, r: R, fill: isRoot ? COL.rootBg : inPath ? COL.pathBg : "#ffffff",
         stroke: isRoot ? COL.bad : inPath ? COL.orange : COL.green, "stroke-width": selected ? 3 : 1.6,
         "stroke-dasharray": S.edgeSrc === n.name ? "4 3" : "none" }));
       const nm = n.name.length > 7 ? n.name.slice(0, 6) + "…" : n.name;
@@ -821,8 +831,11 @@
       const tr = el("tr"); tr.append(el("th", { class: "left" }, c.names[i]));
       row.forEach((v) => {
         const td = el("td", {}, v === null ? "—" : v.toFixed(2));
-        if (v !== null) td.style.background = v >= 0 ? `rgba(39,102,80,${(Math.abs(v) * 0.7).toFixed(3)})` : `rgba(192,57,43,${(Math.abs(v) * 0.7).toFixed(3)})`;
-        if (v !== null && Math.abs(v) > 0.55) td.style.color = "#fff";
+        if (v !== null && typeof FigStyle !== "undefined") {   // 发散色图：负相关蓝、正相关红、0 为白
+          td.style.background = FigStyle.diverging(v);
+          if (Math.abs(v) > 0.6) td.style.color = "#fff";
+        } else if (v !== null) td.style.background = v >= 0 ? `rgba(39,102,80,${(Math.abs(v) * 0.7).toFixed(3)})` : `rgba(192,57,43,${(Math.abs(v) * 0.7).toFixed(3)})`;
+        if (v !== null && typeof FigStyle === "undefined" && Math.abs(v) > 0.55) td.style.color = "#fff";
         tr.append(td);
       });
       t.append(tr);
@@ -917,6 +930,7 @@
       if (S.band) { ev.preventDefault(); cancelBand(); return; }
       if (S.addEdge) { ev.preventDefault(); setEdgeMode(false, "已退出连边模式。"); }
     });
+    document.addEventListener("figstylechange", () => draw());
     $("causalRelayout").onclick = () => { if (!S.model) return; S.pos = {}; S.nodes.forEach((n) => { S.pos[n.name] = { ...(S.model.layout[n.name] || { x: 90, y: 70 }) }; }); draw(); save(); };
     ["causalRoot", "causalFtype", "causalMode"].forEach((id) => $(id).addEventListener("change", () => { syncFault(); draw(); preview(); }));
     ["causalDelta", "causalTau", "causalPeriod", "causalProb", "causalN", "causalSeed", "causalBurn"].forEach((id) =>

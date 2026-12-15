@@ -30,9 +30,10 @@ const HOME_MODULES = {
     { t: "统计分析", go: "analysis" },
     { t: "可解释报警", go: "alarm" },
     { t: "多元与测量系统", go: "msa" } ] },
-  export: { d: "把结果收进报告，自动写方法与结果草稿，导出 Word / PDF 和高分辨率图片。", actions: [
-    { t: "报告与项目", go: "report" },
-    { t: "流程图与技术路线图", go: "diagram" } ] },
+  export: { d: "把整个项目带走：保存项目文件，或把代码、数据、图表、设置和随机种子打成一个压缩包；论文初稿和报告是其中的导出格式。", actions: [
+    { t: "导出项目", go: "project" },
+    { t: "论文初稿", go: "paper" },
+    { t: "报告与项目", go: "report" } ] },
 };
 
 function renderHomeTop() {
@@ -98,7 +99,7 @@ function renderRecent() {
 }
 
 const METHOD_CATS = [
-  { title: "数值模拟", cards: [
+  { title: "仿真实验", cards: [
     { t: "单条路径演示", d: "生成一条带故障的模拟序列，看各控制图何时报警。", go: "sim", focus: "runPath", tag: "智能解读" },
     { t: "蒙特卡洛 ARL 比较", d: "把各图校准到同一 ARL₀，比较不同偏移下的 ARL₁。", go: "sim", focus: "runArl", tag: "智能解读" },
     { t: "生成模拟数据集", d: "按设定的过程和故障生成数据，供分析页使用。", go: "data", focus: "simDs" } ] },
@@ -124,7 +125,9 @@ const METHOD_CATS = [
     { t: "分步教程", d: "八个跟着做的教程，从画第一张控制图到导出报告，都用自带的示例数据。", go: "help" },
     { t: "一键流程", d: "正态性 → 控制图 → 过程能力等几步一次跑完；也能把做过的分析存成流程，换数据重放。", go: "flow", tag: "智能解读" },
     { t: "一键报告与项目复现", d: "收集结果，自动写方法、结果、讨论草稿（可让 AI 润色），一键导出 Word / PDF；图片可导出 300 dpi 以上 PNG、SVG、PDF；保存数据、参数和随机种子。", go: "report" },
-    { t: "流程图与技术路线图", d: "用文字写节点和箭头，自动排版；技术路线图、监控流程、工程背景示意图模板。", go: "diagram" } ] },
+    { t: "流程图与技术路线图", d: "用文字写节点和箭头，自动排版；技术路线图、监控流程、工程背景示意图模板。", go: "diagram" },
+    { t: "导出整个项目", d: "代码、数据、图表、设置和随机种子打成一个压缩包，附说明和复现脚本；也可以存成一个项目文件以后打开。", go: "project" },
+    { t: "使用指南", d: "完整的使用手册，带目录；右上角“帮助”里也能打开，还能重新看新手引导。", go: "guide" } ] },
   { title: "研究记录", cards: [
     { t: "研究笔记本", d: "研究方案模板与规格冻结、文献卡片（Zotero 导入）、论文笔记、实验记录、待办与进度。", go: "notebook" } ] },
 ];
@@ -160,26 +163,7 @@ renderHome();
 renderHomeTop();
 document.addEventListener("langchange", () => { renderHome(); renderHomeTop(); });
 
-// 第一次打开某页时自动跑一个示例，避免看到空白页
+// 页面打开时保持干净，不再自动跑示例；想看示例结果请用各页的“用示例试一下”按钮或右上角“帮助”里的新手引导（tour.js）
 document.addEventListener("pageshown", (ev) => {
-  const { name, first } = ev.detail;
-  if (name === "home") renderRecent();
-  if (!first) return;
-  if (name === "sim") {
-    let tries = 0;
-    const go = () => {
-      if ($("pathOut").childElementCount) return;
-      if (!$("charts").childElementCount) { if (tries++ < 40) setTimeout(go, 250); return; }
-      $("runPath").click();
-    };
-    go();
-  } else if (name === "analysis") {
-    let tries = 0;
-    const go = () => {
-      if ($("anOut").querySelector(".insight")) return;
-      if (!$("anCol").value) { if (tries++ < 40) setTimeout(go, 250); return; }
-      $("anRun").click();
-    };
-    go();
-  }
+  if (ev.detail && ev.detail.name === "home") renderRecent();
 });
