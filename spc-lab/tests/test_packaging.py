@@ -480,7 +480,7 @@ class DesktopPackagingTests(unittest.TestCase):
         self.assertEqual(self.bi.arch_label("windows", "AMD64"), "x64")
         with env(SPC_VERSION=None, GITHUB_REF_TYPE="tag", GITHUB_REF_NAME="v9.8.7"):
             self.assertEqual(self.bi.read_version(), "9.8.7")
-        self.assertTrue(str(self.bi.built_exe(Path("d"), "mac")).endswith("Contents/MacOS/spc-console"))
+        self.assertTrue(self.bi.built_exe(Path("d"), "mac").as_posix().endswith("Contents/MacOS/spc-console"))
         self.assertEqual(self.bi.built_exe(Path("d"), "windows").name, "spc-console.exe")
 
     def test_dry_run_each_platform(self):
@@ -489,8 +489,8 @@ class DesktopPackagingTests(unittest.TestCase):
             r = subprocess.run([sys.executable, str(DESKTOP / "build_installer.py"), "--dry-run", "--platform", plat],
                                capture_output=True, text=True, timeout=60, encoding="utf-8")
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
-            for m in must:
-                self.assertIn(m, r.stdout, plat)
+            for m in must:   # Windows 上找到的可能是小写的 iscc.EXE，所以不分大小写
+                self.assertIn(m.lower(), r.stdout.lower(), plat)
 
     def test_portable_zip_utf8_and_readmes(self):
         with tempfile.TemporaryDirectory() as d:
