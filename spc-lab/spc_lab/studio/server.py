@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import (analysis, api, assistant, causal_api, compare, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, profile, report, repro_api,
+from . import (analysis, api, assistant, causal_api, compare, demo, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, profile, report, repro_api,
                samples, sweep)
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -84,6 +84,7 @@ GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/diagram/templates": diagram.templates_api,
     "/api/faults": lambda: {"faults": api.fault_catalog()},
     "/api/causal/templates": causal_api.causal_templates,
+    "/api/demo/status": demo.status,   # 在线演示模式（SPC_LAB_DEMO=1）的开关和提示
 }
 STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 # 只提供这个文件夹里列出的静态文件（不接受任意路径）

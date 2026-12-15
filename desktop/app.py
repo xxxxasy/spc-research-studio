@@ -9,10 +9,17 @@
 
 只需要 Python 3.10+ 和 numpy；pywebview 可选。日志写在 ~/.spc-lab/desktop.log。
 
+打包成独立安装包（PyInstaller，见 BUILD.md）后，双击程序时也运行这个文件，区别是：
+- 启动后打开默认浏览器，并显示一个小窗口“SPC 科研控制台正在运行 [在浏览器中打开] [退出]”（需要 tkinter）；
+  Mac 上程序留在程序坞里，点程序坞图标会重新打开页面，“退出”即关闭控制台；
+- 启动时读取配置文件 ~/.spc-lab/config.json（端口、是否自动打开浏览器、数据文件夹、语言、AI 默认设置），
+  没有时自动写一份默认的。
+
     python3 desktop/app.py              # 正常启动
     python3 desktop/app.py --browser    # 不用独立窗口，强制用浏览器
     python3 desktop/app.py --stop       # 关掉在后台运行的控制台
     python3 desktop/app.py --server-only --port 0   # 只启动服务（调试用）
+    python3 desktop/app.py --self-test --report 结果.json   # 自检：算一张控制图，再启动服务、访问几个接口后退出
 """
 from __future__ import annotations
 
@@ -29,7 +36,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 from pathlib import Path
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 TITLE = "SPC 科研控制台"
 DEFAULT_PORT = 8765          # 与 spc-lab/启动控制台.command 相同，方便两种方式互相认出对方
@@ -45,6 +52,28 @@ if not FROZEN and LAB.is_dir() and str(LAB) not in sys.path:
     sys.path.insert(0, str(LAB))
 
 log = logging.getLogger("spc_desktop")
+
+
+# ---------------------------------------------------------------------------- 配置文件
+def load_config() -> Dict[str, Any]:
+    """读 ~/.spc-lab/config.json（没有就写一份默认的）；控制台模块导入失败时用内置默认值。"""
+    try:
+        from spc_lab.studio import resources
+        return resources.load_config(create=True)
+    except Exception as e:   # 环境不完整时 check_environment 会给出清楚的提示
+        return {"port": DEFAULT_PORT, "open_browser": True, "data_dir": "", "language": "zh", "ai": {},
+                "_problem": f"读不了配置（{type(e).__name__}: {e}），先用默认设置"}
+
+
+def apply_config(cfg: Dict[str, Any]) -> None:
+    try:
+        from spc_lab.studio import resources
+        resources.apply_config(cfg)
+        papers = resources.knowledge_papers_dir()
+        if FROZEN and papers.is_dir():   # 安装包：内置知识卡在程序自己的资源文件夹里
+            os.environ.setdefault("SPC_LAB_KNOWLEDGE", str(papers))
+    except Exception:
+        pass
 
 
 # ---------------------------------------------------------------------------- 目录与日志
@@ -142,14 +171,15 @@ def is_console(url: str, timeout: float = 0.6) -> bool:
         return False
 
 
-def find_running() -> Optional[str]:
-    """已在运行的控制台地址（先看上次保存的端口，再看默认端口）；没有则返回 None。"""
+def find_running(preferred: Optional[int] = None) -> Optional[str]:
+    """已在运行的控制台地址（先看上次保存的端口，再看配置的端口和默认端口）；没有则返回 None。"""
     ports = []
     saved = read_state().get("port")
     if isinstance(saved, int) and 0 < saved < 65536:
         ports.append(saved)
-    if DEFAULT_PORT not in ports:
-        ports.append(DEFAULT_PORT)
+    for p in (preferred, DEFAULT_PORT):
+        if isinstance(p, int) and 0 < p < 65536 and p not in ports:
+            ports.append(p)
     for p in ports:
         if is_console(url_for(p)):
             return url_for(p)
@@ -165,20 +195,27 @@ def wait_until_ready(url: str, timeout: float = 15.0) -> bool:
     return False
 
 
-def start_server(port: Optional[int] = None, load_samples: bool = True) -> Tuple[Any, threading.Thread, str]:
+def start_server(port: Optional[int] = None, load_samples: bool = True,
+                 preferred: Optional[int] = None) -> Tuple[Any, threading.Thread, str]:
     """在后台线程启动控制台网页服务（只监听 127.0.0.1），返回 (服务对象, 线程, 地址)。不打开浏览器。
 
-    port=None：依次试上次用过的端口、默认端口 8765，都被占用就用随机空闲端口（固定端口能让网页里保存的
-    设置下次还在）；port=0：直接用随机空闲端口；其他数字：只用这个端口。
+    port=None：依次试上次用过的端口、配置文件里的端口（preferred）、默认端口 8765，都被占用就用随机空闲端口
+    （固定端口能让网页里保存的设置下次还在；配置为 0 表示每次随机）；port=0：直接用随机空闲端口；
+    其他数字：只用这个端口。
     """
     from spc_lab.studio import server as studio_server
 
     if port is None:
-        candidates = []
+        candidates: List[int] = []
         saved = read_state().get("port")
-        if isinstance(saved, int) and 0 < saved < 65536:
-            candidates.append(saved)
-        candidates += [DEFAULT_PORT, 0]
+        if preferred == 0:
+            candidates = [0]
+        else:
+            if isinstance(saved, int) and 0 < saved < 65536:
+                candidates.append(saved)
+            if isinstance(preferred, int) and 0 < preferred < 65536:
+                candidates.append(preferred)
+            candidates += [DEFAULT_PORT, 0]
     else:
         candidates = [port]
     httpd = None
@@ -258,6 +295,158 @@ def open_ui(url: str, prefer_window: bool) -> str:
     return "browser"
 
 
+# ---------------------------------------------------------------------------- 打包版的小控制窗口
+WINDOW_TEXT = {
+    "zh": {"running": "SPC 科研控制台正在运行", "open": "在浏览器中打开", "quit": "退出",
+           "note": "控制台只在这台电脑上运行，数据不会上传。\n点“退出”或关掉这个小窗口就会关闭控制台；\n"
+                   "退出前请先在页面里导出项目或存进数据集库。"},
+    "en": {"running": "SPC Research Console is running", "open": "Open in browser", "quit": "Quit",
+           "note": "The console runs only on this computer; nothing is uploaded.\nQuit (or closing this window) "
+                   "stops the console;\nexport your project in the page first."},
+}
+
+
+def run_control_window(url: str, stop: threading.Event, lang: str = "zh") -> bool:
+    """显示“正在运行 [在浏览器中打开] [退出]”小窗口，阻塞到用户退出或 stop 被设置。没有 tkinter 或没有图形界面时返回 False。
+
+    macOS：程序留在程序坞；点程序坞图标重新打开页面，程序坞菜单或 Command-Q 的“退出”关闭控制台。
+    """
+    try:
+        import tkinter as tk
+    except Exception:
+        return False
+    try:
+        root = tk.Tk()
+    except Exception as e:   # 没有图形界面（例如远程终端）
+        log.info("控制窗口打不开：%s", e)
+        return False
+    t = WINDOW_TEXT.get(lang, WINDOW_TEXT["zh"])
+
+    def quit_app(*_):
+        stop.set()
+        try:
+            root.destroy()
+        except Exception:
+            pass
+
+    def reopen(*_):
+        try:
+            root.deiconify()
+            root.lift()
+        except Exception:
+            pass
+        open_browser(url)
+
+    root.title(TITLE)
+    root.resizable(False, False)
+    frame = tk.Frame(root, padx=18, pady=14)
+    frame.pack()
+    tk.Label(frame, text=t["running"], font=("", 14, "bold")).pack(anchor="w")
+    tk.Label(frame, text=url, fg="#2f6b4f").pack(anchor="w", pady=(2, 8))
+    tk.Label(frame, text=t["note"], justify="left", fg="#555").pack(anchor="w")
+    row = tk.Frame(frame, pady=10)
+    row.pack(fill="x")
+    tk.Button(row, text=t["open"], command=reopen, default="active").pack(side="left")
+    tk.Button(row, text=t["quit"], command=quit_app).pack(side="right")
+    root.protocol("WM_DELETE_WINDOW", quit_app)
+    root.bind("<Return>", reopen)
+    if sys.platform == "darwin":
+        try:   # 程序坞：点图标 = 重新打开页面；“退出” = 关闭控制台
+            root.createcommand("tk::mac::ReopenApplication", reopen)
+            root.createcommand("tk::mac::Quit", quit_app)
+        except Exception:
+            pass
+
+    def poll():
+        if stop.is_set():
+            quit_app()
+        else:
+            root.after(400, poll)
+
+    root.after(400, poll)
+    say("已显示控制窗口；点“退出”或关掉小窗口即关闭控制台。")
+    try:
+        root.mainloop()
+    except KeyboardInterrupt:
+        pass
+    stop.set()
+    return True
+
+
+# ---------------------------------------------------------------------------- 自检（打包后在 CI 里运行）
+def _get_json(url: str) -> Any:
+    with urllib.request.urlopen(url, timeout=10) as r:
+        return json.loads(r.read().decode("utf-8"))
+
+
+def self_test(report: Optional[str] = None) -> int:
+    """不打开浏览器：算一张控制图和一份报告草稿，再启动网页服务、访问首页和几个接口，然后退出。
+
+    结果写进 report（JSON）和日志；全部通过返回 0。打包好的程序没有终端输出，CI 靠 report 文件判断。
+    """
+    import io
+    import contextlib
+    import tempfile
+
+    out: Dict[str, Any] = {"ok": False, "frozen": FROZEN, "python": sys.version.split()[0], "platform": sys.platform,
+                           "steps": []}
+
+    def step(name: str, ok: bool, detail: Any = "") -> bool:
+        out["steps"].append({"name": name, "ok": bool(ok), "detail": detail})
+        say(("✓ " if ok else "✗ ") + name + (f"：{detail}" if detail else ""))
+        return ok
+
+    tmp = tempfile.TemporaryDirectory(prefix="spc-selftest-")
+    old_home = os.environ.get("SPC_LAB_HOME")
+    os.environ["SPC_LAB_HOME"] = tmp.name   # 自检不碰你自己的数据
+    httpd = None
+    try:
+        problem = check_environment()
+        if not step("环境（Python、numpy、控制台程序）", problem is None, problem or ""):
+            return 1
+        from spc_lab.studio import resources
+        from spc_lab.studio.__main__ import self_check
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = self_check()
+        if not step("计算自检（控制图、过程能力、报告草稿）", code == 0, buf.getvalue().strip()[-600:]):
+            return 1
+        data = resources.sample_data_dir()
+        step("示例数据文件夹", data.is_dir(), str(data))
+        papers = resources.knowledge_papers_dir()
+        step("内置知识卡文件夹", papers.is_dir(), str(papers))
+        httpd, thread, url = start_server(port=0, load_samples=True)
+        if not step("网页服务启动", wait_until_ready(url, timeout=20), url):
+            return 1
+        presets = _get_json(url + "api/presets")
+        step("接口 /api/presets", bool(presets.get("presets")), f"{len(presets.get('presets') or [])} 个预设")
+        lst = _get_json(url + "api/data/list")
+        step("接口 /api/data/list", len(lst.get("datasets") or []) >= 1, f"{len(lst.get('datasets') or [])} 份数据")
+        with urllib.request.urlopen(url + "static/common.js", timeout=10) as r:
+            step("网页文件 /static/common.js", r.status == 200 and len(r.read()) > 1000)
+        with urllib.request.urlopen(url, timeout=10) as r:
+            step("首页", r.status == 200 and b"<html" in r.read().lower())
+        out["ok"] = all(s["ok"] for s in out["steps"])
+        return 0 if out["ok"] else 1
+    except Exception as e:
+        log.exception("自检出错")
+        step("自检出错", False, f"{type(e).__name__}: {e}")
+        return 1
+    finally:
+        if httpd is not None:
+            stop_server(httpd)
+        if old_home is None:
+            os.environ.pop("SPC_LAB_HOME", None)
+        else:
+            os.environ["SPC_LAB_HOME"] = old_home
+        tmp.cleanup()
+        if report:
+            try:
+                Path(report).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+            except OSError as e:
+                log.warning("写不了自检结果：%s", e)
+
+
 # ---------------------------------------------------------------------------- 停止
 def stop_running() -> int:
     st = read_state()
@@ -297,33 +486,53 @@ def main(argv: Optional[list] = None) -> int:
     ap.add_argument("--port", type=int, default=None, help="指定端口，0 表示随机空闲端口")
     ap.add_argument("--new", action="store_true", help="即使已有控制台在运行也另起一份")
     ap.add_argument("--stop", action="store_true", help="关掉在后台运行的桌面版控制台")
+    ap.add_argument("--control-window", action="store_true",
+                    help="用浏览器打开，并显示“正在运行 / 退出”小窗口（打包版默认如此）")
+    ap.add_argument("--self-test", "--check", dest="self_test", action="store_true",
+                    help="自检后退出（不打开浏览器）")
+    ap.add_argument("--report", help="自检结果写到这个 JSON 文件")
     # macOS 旧版本从访达启动时会多给一个 -psn_… 参数，忽略不认识的参数
     args, _unknown = ap.parse_known_args(argv)
 
+    cfg = load_config()
+    apply_config(cfg)   # data_dir → SPC_LAB_HOME（要在写日志之前）
     log_path = setup_logging()
     os.environ.setdefault("SPC_LAB_HOME", str(home_dir()))
-    log.info("---- 启动（Python %s，%s）", sys.version.split()[0], sys.platform)
+    log.info("---- 启动（Python %s，%s，%s）", sys.version.split()[0], sys.platform, "安装包" if FROZEN else "源码")
+    if cfg.get("_problem"):
+        log.warning(cfg["_problem"])
 
     if args.stop:
         return stop_running()
+    if args.self_test:
+        return self_test(args.report)
 
     problem = check_environment()
     if problem:
         alert(problem)
         return EXIT_ALERTED
-    if LAB.is_dir():
+    if LAB.is_dir() and not FROZEN:
         os.chdir(LAB)   # 与 启动控制台.command 一致：在 spc-lab 目录里运行
-    prefer_window = not args.browser and webview_available()
+    try:
+        from spc_lab.studio import resources
+        if resources.apply_ai_defaults(cfg):
+            log.info("已按配置文件设置 AI 服务的默认值（不含密钥）")
+    except Exception as e:
+        log.warning("配置文件里的 AI 设置没有生效：%s", e)
+    use_control = (FROZEN or args.control_window) and not args.server_only
+    prefer_window = not args.browser and not use_control and webview_available()
+    want_browser = bool(cfg.get("open_browser", True))
+    lang = cfg.get("language") or "zh"
 
     if not args.new and not args.server_only and args.port is None:
-        running = find_running()
+        running = find_running(cfg.get("port"))
         if running:
             say(f"控制台已经在运行：{running}，直接打开。")
             open_ui(running, prefer_window)
             return 0
 
     try:
-        httpd, thread, url = start_server(args.port)
+        httpd, thread, url = start_server(args.port, preferred=cfg.get("port"))
     except OSError as e:
         alert(f"控制台没能启动：{e}\n详情见日志：{log_path}")
         return EXIT_ALERTED
@@ -346,7 +555,17 @@ def main(argv: Optional[list] = None) -> int:
             except (ValueError, OSError):
                 pass
     try:
-        mode = "server" if args.server_only else open_ui(url, prefer_window)
+        if use_control:
+            if want_browser:
+                open_browser(url)
+            if run_control_window(url, stop, lang):
+                mode = "window"   # 小窗口已关闭 = 退出
+            else:
+                mode = "browser"
+                if not want_browser:
+                    say(f"请在浏览器里打开：{url}")
+        else:
+            mode = "server" if args.server_only else open_ui(url, prefer_window)
         if mode != "window":   # 浏览器方式：程序留在后台，直到被要求停止
             if mode == "browser":
                 say("已在浏览器中打开。程序在后台运行；按 Ctrl+C（或运行 app.py --stop）停止。")

@@ -1,12 +1,23 @@
 "use strict";
-// 数据页：数据集列表、预览与列概况、从模拟生成数据集
+// 数据页：生成模拟数据、数据集列表、预览与列概况、导入文件（右上角弹出框）、内置数据集、示例数据、公开数据集目录
 let previewId = null;
+const dpEn = () => typeof LANG !== "undefined" && LANG === "en";
+const dpT = s => (typeof tr === "function" ? tr(s) : s);
+// 数据集的类别：内置 / 示例 / 公开数据集 / 模拟 / 导入
+function dpKind(d) {
+  const m = d.meta || {};
+  if (m.builtin) return "内置";
+  if (m.sample) return "示例";
+  if (m.public) return "公开数据集";
+  return { simulated: "模拟", imported: "导入" }[d.source] || d.source;
+}
 
 function renderDatasetList(list) {
   const box = $("dsList"); box.innerHTML = "";
-  if (!list.length) { box.append(el("p", { class: "small" }, "还没有数据集。可以在下面导入文件，或用“模拟”页的设置生成一份模拟数据。")); return; }
-  const src = { simulated: "模拟", imported: "导入" };
-  box.append(table(["名称", "来源", "行数", "列数", ""], list.map(d => {
+  const sum = $("dpListSum");
+  if (sum) sum.textContent = list.length ? `${list.length} ${dpT("份数据集，各页正在使用")}` : dpT("还没有数据集");
+  if (!list.length) { box.append(el("p", { class: "small" }, "还没有数据集。可以在上面生成模拟数据、在下面载入内置数据集，或点右上角“导入文件”。")); return; }
+  box.append(table(["名称", "类别", "行数", "列数", ""], list.map(d => {
     const ops = el("span");
     const pv = el("button", { class: "btn-small" }, "预览"); pv.onclick = () => preview(d.id);
     const rm = el("button", { class: "btn-small" }, "删除");
@@ -18,11 +29,11 @@ function renderDatasetList(list) {
       document.body.append(a); a.click(); a.remove();
     };
     const use = el("select", { class: "btn-small", "aria-label": "用它分析" });
-    [["", "用它分析…"], ["cc", "质量控制图"], ["analysis", "统计分析"], ["cmp", "多图对比与故障定位"], ["forecast", "预测模型"], ["msa", "多元与测量系统"], ["alarm", "可解释报警"]]
+    [["", "用它分析…"], ["health", "数据体检（本页）"], ["cc", "质量控制图"], ["analysis", "统计分析"], ["cmp", "多图对比与故障定位"], ["forecast", "预测模型"], ["msa", "多元与测量系统"], ["alarm", "可解释报警"]]
       .forEach(([v, t]) => use.append(el("option", { value: v }, t)));
     use.onchange = () => { if (use.value) useDataset(d.id, use.value); use.value = ""; };
     ops.append(use, document.createTextNode(" "), pv, document.createTextNode(" "), ex, document.createTextNode(" "), rm);
-    return [d.name, src[d.source] || d.source, d.rows, d.cols, ops];
+    return [d.name, dpKind(d), d.rows, d.cols, ops];
   })));
 }
 
@@ -122,32 +133,278 @@ onDatasets(renderDatasetList);
 
 // “用它分析”：把各页的数据集下拉框都切到这份数据，再打开选中的页面
 function useDataset(id, page) {
+  if (page === "health") { dpHealth(id); return; }
   document.querySelectorAll("select[data-ds]").forEach(sel => {
     if ([...sel.options].some(o => o.value === id) && sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event("change")); }
   });
   goPage(page);
 }
-
-// 公开数据集目录：仓库里已有的直接载入，其余给出下载命令
-async function renderCatalog() {
-  const box = $("dsCatalog"); if (!box) return;
-  let r; try { r = await getJSON("/api/data/catalog"); } catch (e) { box.innerHTML = ""; box.append(el("p", { class: "msg err" }, e.message)); return; }
-  box.innerHTML = "";
-  if (!r.datasets.length) { box.append(el("p", { class: "small" }, "没有找到仓库的 datasets 目录（单独安装 spc-lab 时没有）。")); return; }
-  box.append(table(["名称", "类型", "许可", "状态", ""], r.datasets.map(d => {
-    const op = el("span");
-    if (d.loaded) op.append(el("span", { class: "small" }, "已载入"));
-    else if (d.available) {
-      const b = el("button", { class: "btn-small" }, "载入");
-      b.onclick = async () => { b.disabled = true; try { const x = await post("/api/data/load_public", { name: d.name }); setDatasets(x.datasets); renderCatalog(); } catch (e) { b.disabled = false; alert(e.message); } };
-      op.append(b);
-    } else if (!d.manual) {
-      const b = el("button", { class: "btn-small", title: d.command }, "复制下载命令");
-      b.onclick = async () => { try { await navigator.clipboard.writeText(d.command); b.textContent = "下载命令已复制"; } catch (e) { prompt("在终端里运行：", d.command); } };
-      op.append(b);
-    }
-    const lic = d.license.length > 40 ? d.license.slice(0, 40) + "…" : d.license;
-    return [d.name, d.title, el("span", { title: d.license }, lic), d.available ? "本机已有" : "需下载", op];
-  }), { left: 3 }));
+// 本页的“数据体检”：选中数据集、立即体检，并滚到体检面板
+function dpHealth(id) {
+  if (typeof healthUseDataset === "function") { try { healthUseDataset(id); } catch (e) { console.warn(e); } }
+  const box = $("healthBox");
+  if (box && box.scrollIntoView) setTimeout(() => box.scrollIntoView({ behavior: "smooth", block: "start" }), 60);
 }
+
+// ---------------------------------------------------------------- 页面结构：导入弹出框、可收起的各部分
+// 导入文件放在页面右上角的弹出框里：× 按钮、Esc、点框外的灰色区域都能关闭。
+let dpLastFocus = null;
+function dpOpenImport() {
+  const m = $("importModal"); if (!m) return;
+  dpLastFocus = document.activeElement;
+  m.classList.remove("hidden");
+  $("importOpen") && $("importOpen").setAttribute("aria-expanded", "true");
+  setTimeout(() => { const f = $("file"); if (f) f.focus(); }, 30);
+}
+function dpCloseImport() {
+  const m = $("importModal"); if (!m || m.classList.contains("hidden")) return;
+  m.classList.add("hidden");
+  $("importOpen") && $("importOpen").setAttribute("aria-expanded", "false");
+  if (dpLastFocus && dpLastFocus.focus) dpLastFocus.focus();
+}
+const DP_FOLD_KEY = "spc-data-fold";
+function dpFoldState() { try { return JSON.parse(localStorage.getItem(DP_FOLD_KEY) || "{}") || {}; } catch (e) { return {}; } }
+function dpSections() { return [...document.querySelectorAll("#tab-data details.dp-sec")]; }
+function dpSyncFoldButton() {
+  const b = $("dpFoldAll"); if (!b) return;
+  const anyOpen = dpSections().some(d => d.open);
+  b.textContent = dpT(anyOpen ? "全部收起" : "全部展开");
+}
+// 让别的页面“跳到某个元素”时先展开它所在的部分（或打开导入框），再滚过去
+function dpReveal(node) {
+  if (!node) return;
+  if (node.closest && node.closest("#importModal")) { dpOpenImport(); return true; }
+  for (let p = node.parentElement; p; p = p.parentElement) if (p.tagName === "DETAILS" && !p.open) p.open = true;
+  return false;
+}
+function dpInitLayout() {
+  if (typeof document === "undefined" || !$("tab-data")) return;
+  const open = $("importOpen"), modal = $("importModal");
+  if (open) open.onclick = dpOpenImport;
+  if ($("importClose")) $("importClose").onclick = dpCloseImport;
+  if (modal) modal.addEventListener("mousedown", ev => { if (ev.target === modal) dpCloseImport(); });
+  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && modal && !modal.classList.contains("hidden")) { ev.stopPropagation(); dpCloseImport(); } });
+  // 收起/展开的状态记在这台电脑上
+  const st = dpFoldState();
+  dpSections().forEach(d => {
+    if (d.id in st) d.open = !!st[d.id];
+    d.addEventListener("toggle", () => { const s2 = dpFoldState(); s2[d.id] = d.open; try { localStorage.setItem(DP_FOLD_KEY, JSON.stringify(s2)); } catch (e) { /* 忽略 */ } dpSyncFoldButton(); });
+  });
+  if ($("dpFoldAll")) $("dpFoldAll").onclick = () => { const anyOpen = dpSections().some(d => d.open); dpSections().forEach(d => { d.open = !anyOpen; }); dpSyncFoldButton(); };
+  dpSyncFoldButton();
+  // 首页、推荐下一步里“跳到导入 / 目录 / 数据集列表”的链接仍然有效：滚动前先展开
+  ["importPanel", "file", "dsCatalog", "dsList", "simDs", "builtinBox", "sampleBox", "libraryBox"].forEach(id => {
+    const n = $(id); if (!n || !n.scrollIntoView) return;
+    const orig = n.scrollIntoView.bind(n);
+    n.scrollIntoView = (...a) => { if (!dpReveal(n)) orig(...a); };
+  });
+}
+
+// ---------------------------------------------------------------- 内置数据集、示例数据、公开数据集目录
+let DP_CATALOG = null;
+const DP_PAGE_EN = { cc: "Control charts", analysis: "Statistical analysis", msa: "Multivariate & MSA", forecast: "Forecast",
+                     alarm: "Explainable alarms", cmp: "Chart comparison", health: "Data health check" };
+const dpPageLabel = p => (dpEn() ? DP_PAGE_EN[p.key] || p.label : p.label);
+function dpLoadedId(name) { const d = DATASETS.find(x => x.name === name); return d ? d.id : null; }
+function dpMsg(box, text, err) { let m = box.querySelector(":scope > .msg"); if (!m) { m = el("div", { class: "msg" }); box.append(m); } m.className = "msg" + (err ? " err" : ""); m.textContent = text || ""; }
+
+// 一份数据集的卡片：标题、用途、按钮；展开“怎么用”看 2–4 步做法和出处
+const DP_OPEN = new Set();   // 展开了“怎么用”的卡片，重画后保持展开
+function dpCard(item, opts) {
+  const key = item.key || item.name;
+  const card = el("details", { class: "dp-card", "data-key": key });
+  if (DP_OPEN.has(key)) card.open = true;
+  card.addEventListener("toggle", () => { if (card.open) DP_OPEN.add(key); else DP_OPEN.delete(key); });
+  const sum = el("summary");
+  const title = el("span", { class: "dp-card-title" }, dpEn() && item.name_en ? item.name_en : item.name);
+  sum.append(title);
+  (opts.badges || []).forEach(b => sum.append(el("span", { class: "dp-badge" + (b.cls ? " " + b.cls : "") }, b.text)));
+  card.append(sum);
+  card.append(el("p", { class: "dp-purpose" }, dpEn() && item.purpose_en ? item.purpose_en : item.purpose));
+  const ops = el("div", { class: "dp-ops" });
+  const id = dpLoadedId(item.name);
+  if (opts.load) {
+    const b = el("button", { class: "btn-small" + (id ? "" : " primary"), type: "button" }, dpT(id ? "已载入" : "载入"));
+    b.disabled = !!id || item.available === false;
+    b.onclick = async () => { b.disabled = true; try { await opts.load(); } catch (e) { b.disabled = false; dpMsg(card, e.message, true); } };
+    ops.append(b);
+  }
+  const use = el("select", { class: "btn-small", "aria-label": dpT("用它分析…") });
+  use.append(el("option", { value: "" }, dpT("用它分析…")));
+  (item.pages || []).forEach(p => use.append(el("option", { value: p.key }, dpPageLabel(p))));
+  use.onchange = async () => {
+    const page = use.value; use.value = ""; if (!page) return;
+    try { const got = await opts.ensure(); if (got) useDataset(got, page); } catch (e) { dpMsg(card, e.message, true); }
+  };
+  ops.append(use);
+  if ((item.pages || []).some(p => p.key === "health") || opts.health) {
+    const h = el("button", { class: "btn-small", type: "button" }, dpT("数据体检"));
+    h.onclick = async () => { try { const got = await opts.ensure(); if (got) dpHealth(got); } catch (e) { dpMsg(card, e.message, true); } };
+    ops.append(h);
+  }
+  card.append(ops);
+  const how = el("div", { class: "dp-how" });
+  how.append(el("b", {}, dpT("怎么用")));
+  const ol = el("ol");
+  ((dpEn() && item.steps_en) || item.steps || []).forEach(t => ol.append(el("li", {}, t)));
+  how.append(ol);
+  if (item.columns && item.columns.length) how.append(el("p", { class: "small" }, `${dpT("先看的列：")}${item.columns.join("、")}` + (item.time_col ? `；${dpT("时间列：")}${item.time_col}` : "") + (item.label_col ? `；${dpT("标签列：")}${item.label_col}` : "")));
+  if (item.citation || item.license) {
+    const src = el("p", { class: "small dp-cite" });
+    if (item.license) src.append(el("span", {}, `${dpT("许可：")}${item.license}`), el("br"));
+    if (item.citation) src.append(el("span", {}, `${dpT("出处与引用：")}${item.citation}`), el("br"));
+    if (item.source_page) { const a = el("a", { href: item.source_page, target: "_blank", rel: "noopener noreferrer" }, dpT("打开来源页面")); src.append(a); }
+    how.append(src);
+  }
+  card.append(how);
+  return card;
+}
+
+function dpRenderBuiltin() {
+  const box = $("builtinBox"); if (!box || !DP_CATALOG) return;
+  box.innerHTML = "";
+  const list = DP_CATALOG.builtin || [];
+  if (!list.length || list.every(b => b.available === false)) { box.append(el("p", { class: "small" }, "这个安装里没有内置数据文件（单独安装 spc-lab 时没有仓库的 datasets 目录）。")); return; }
+  list.forEach(b => {
+    const short = (b.license || "").split(" (")[0].split("（")[0];
+    const load = async () => { const r = await post("/api/data/load_public", { name: b.key }); setDatasets(r.datasets); dpRender(); return dpLoadedId(b.name); };
+    const ensure = async () => dpLoadedId(b.name) || load();
+    box.append(dpCard(b, { load, ensure, badges: [{ text: b.key.startsWith("nab_") ? "NAB" : "NIST", cls: "dp-real" }, ...(short ? [{ text: short }] : [])] }));
+  });
+}
+
+function dpRenderSamples() {
+  const box = $("sampleBox"); if (!box || !DP_CATALOG) return;
+  box.innerHTML = "";
+  const list = DP_CATALOG.examples || [];
+  const missing = list.filter(e => !dpLoadedId(e.name));
+  if (missing.length) {
+    const b = el("button", { class: "btn-small primary", type: "button" }, `${dpT("放回删掉的示例数据")}（${missing.length}）`);
+    b.onclick = async () => { b.disabled = true; try { const r = await post("/api/data/samples", {}); setDatasets(r.datasets); dpRender(); } catch (e) { b.disabled = false; dpMsg(box, e.message, true); } };
+    const bar = el("div", { class: "dp-ops" }); bar.append(b); box.append(bar);
+  }
+  list.forEach(e => {
+    const ensure = async () => {
+      let id = dpLoadedId(e.name); if (id) return id;
+      const r = await post("/api/data/samples", {}); setDatasets(r.datasets); dpRender(); return dpLoadedId(e.name);
+    };
+    box.append(dpCard(e, { ensure, health: true, badges: [{ text: dpT("模拟"), cls: "dp-sim" }] }));
+  });
+}
+
+function dpRenderSites() {
+  const box = $("dsSites"); if (!box || !DP_CATALOG) return;
+  box.innerHTML = "";
+  const ul = el("ul", { class: "dp-sites" });
+  (DP_CATALOG.sites || []).forEach(s => {
+    const li = el("li");
+    li.append(el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.name), document.createTextNode(" — " + (s.zh || "")));
+    ul.append(li);
+  });
+  box.append(ul);
+  if (DP_CATALOG.checked) box.append(el("p", { class: "small" }, `${dpT("网址和许可核对日期：")}${DP_CATALOG.checked}${dpT("；许可可能变化，发表或分发前请再到来源页面核对。")}`));
+}
+
+function dpRenderCatalog() {
+  const box = $("dsCatalog"); if (!box || !DP_CATALOG) return;
+  box.innerHTML = "";
+  const all = DP_CATALOG.datasets || [];
+  if (!all.length) { box.append(el("p", { class: "small" }, "没有找到仓库的 datasets 目录（单独安装 spc-lab 时没有）。")); return; }
+  const groups = [
+    ["已在仓库（内置），即拿即用", all.filter(d => d.in_repo)],
+    ["可下载（命令或网页一键下载）", all.filter(d => !d.in_repo && !d.manual)],
+    ["只给下载链接（文件大或需在网页上读许可）", all.filter(d => !d.in_repo && d.manual)],
+  ];
+  const sum = $("dsCatalogSum");
+  if (sum) sum.textContent = `${all.length} ${dpT("个公开数据集")}：${dpT("仓库里")} ${groups[0][1].length}、${dpT("可下载")} ${groups[1][1].length}、${dpT("只给链接")} ${groups[2][1].length}`;
+  groups.forEach(([head, list]) => {
+    if (!list.length) return;
+    box.append(el("h4", {}, dpT(head)));
+    box.append(table(["数据集", "适合研究", "规模", "许可", ""], list.map(d => {
+      const op = el("span", { class: "dp-ops" });
+      const msg = el("span", { class: "small" });
+      if (d.loaded) op.append(el("span", { class: "small" }, dpT("已载入")));
+      else if (d.available) {
+        const b = el("button", { class: "btn-small primary", type: "button" }, dpT("载入"));
+        b.onclick = async () => { b.disabled = true; try { const x = await post("/api/data/load_public", { name: d.name }); setDatasets(x.datasets); renderCatalog(); } catch (e) { b.disabled = false; msg.textContent = e.message; } };
+        op.append(b);
+      } else if (d.app_download) {
+        const b = el("button", { class: "btn-small primary", type: "button", title: d.license }, dpT("下载到我的电脑"));
+        b.onclick = async () => {
+          if (!confirm(`${dpT("从官方来源下载")}“${d.title_zh || d.name}”（${d.size}）？\n${dpT("许可：")}${d.license}\n${dpT("遵守许可是使用者的责任。")}`)) return;
+          b.disabled = true; msg.textContent = dpT("正在下载……");
+          try { const x = await post("/api/data/load_public", { name: d.name, download: true }); setDatasets(x.datasets); msg.textContent = x.note || ""; renderCatalog(); }
+          catch (e) { b.disabled = false; msg.textContent = e.message; }
+        };
+        op.append(b);
+      }
+      if (!d.in_repo && !d.available && !d.manual) {
+        const c = el("button", { class: "btn-small", type: "button", title: d.command }, dpT("复制下载命令"));
+        c.onclick = async () => { try { await navigator.clipboard.writeText(d.command); c.textContent = dpT("下载命令已复制"); } catch (e) { prompt(dpT("在终端里运行："), d.command); } };
+        op.append(c);
+      }
+      if (!d.in_repo && d.link) op.append(el("a", { class: "btn-small dp-link", href: d.link, target: "_blank", rel: "noopener noreferrer", title: d.link }, dpT("下载链接")));
+      if (d.source_page && d.source_page !== d.link) op.append(el("a", { class: "btn-small dp-link", href: d.source_page, target: "_blank", rel: "noopener noreferrer" }, dpT("来源页面")));
+      op.append(msg);
+      const name = el("span", { title: `${d.title}\n${dpT("引用：")}${d.citation}` });
+      name.append(el("b", {}, d.title_zh || d.title), el("br"), el("span", { class: "small" }, d.name));
+      const lic = d.license.length > 36 ? d.license.slice(0, 36) + "…" : d.license;
+      const licEl = d.license_url ? el("a", { href: d.license_url, target: "_blank", rel: "noopener noreferrer", title: d.license }, lic) : el("span", { title: d.license }, lic);
+      return [name, d.use || d.kind, d.size, licEl, op];
+    }), { left: 4 }));
+  });
+}
+
+function dpRender() { dpRenderBuiltin(); dpRenderSamples(); dpRenderCatalog(); dpRenderSites(); }
+
+// 兼容旧名字：其他脚本和测试调用 renderCatalog()
+async function renderCatalog() {
+  if (!$("dsCatalog")) return;
+  try { DP_CATALOG = await getJSON("/api/data/catalog"); }
+  catch (e) { const box = $("dsCatalog"); box.innerHTML = ""; box.append(el("p", { class: "msg err" }, e.message)); return; }
+  dpRender();
+}
+
+// 界面文字的英文（切到英文时用；数据集名、用途说明由服务器给出英文版）
+if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
+  "先生成模拟数据或选一份内置数据集，所有分析页都从这里取数据；自己的 CSV / Excel 点右上角“导入文件”。":
+    "Simulate data or pick a built-in dataset; every analysis page uses these. For your own CSV / Excel click “Import a file” at the top right.",
+  "全部收起": "Collapse all", "全部展开": "Expand all", "关闭": "Close", "关闭（Esc）": "Close (Esc)",
+  "按设定的过程和故障生成一份数据集": "Generate a dataset from a process and a fault",
+  "各页正在使用的数据集": "Datasets used by every page", "数据集": "Datasets",
+  "这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。内置数据集和示例数据不用保存，每次都能重新载入。":
+    "These datasets live while the console runs. To keep one, use “Save to My datasets” below. Built-in and sample datasets need no saving.",
+  "整理当前数据集": "Tidy current dataset",
+  "内置数据集": "Built-in datasets", "真实公开数据，带出处和许可，即拿即用": "Real public data with source and license, ready to use",
+  "系统自带的真实数据（美国 NIST 公有领域数据、NAB 的 MIT 许可数据），可以直接做研究、写进论文（请按“出处与引用”注明来源）。每份都写了用途和“怎么用”；点“载入”放进数据集列表，或直接点“用它分析…”“数据体检”。":
+    "Real data shipped with the console (US NIST public-domain data, MIT-licensed NAB data) that you can use in research and papers (cite the source shown). Each has a purpose and a how-to; click Load, Analyse with…, or Health check.",
+  "我的数据集": "My datasets", "保存在这台电脑上，下次打开还在": "Saved on this computer, kept between sessions",
+  "示例数据（教学用）": "Sample data (for learning)", "模拟数据，故障位置已知，用来学会各页功能": "Simulated data with known faults, for learning each page",
+  "这些是固定随机种子的模拟数据，答案已知，教程和各页的“运行示例”都用它们。做研究请用上面的内置数据集或自己的数据。":
+    "Fixed-seed simulated data with known answers, used by the tutorials and “Run example” buttons. For research use the built-in datasets above or your own data.",
+  "公开数据集目录": "Public dataset catalogue",
+  "开源 SPC / 过程监控数据：已放进仓库的、可下载的和只给链接的": "Open SPC / process-monitoring data: in the repository, downloadable, or link only",
+  "“已在仓库”的点“载入”即可；“可下载”的点“下载到我的电脑”（只对许可允许、文件小的开放）或复制下载命令；文件大或许可不明的只给官方下载链接，请在浏览器里打开、读许可后自己下载，再用右上角“导入文件”导入。遵守各数据集的许可是使用者的责任。":
+    "Datasets in the repository load with one click; downloadable ones have “Download to my computer” (only where the license allows and files are small) or a command; large or unclear-license ones only have the official link: open it, read the license, download, then use “Import a file”. Following each license is your responsibility.",
+  "常用开源数据集网站": "Useful open-data websites",
+  "已在仓库（内置），即拿即用": "In the repository (built-in), ready to use", "可下载（命令或网页一键下载）": "Downloadable (command or one click)",
+  "只给下载链接（文件大或需在网页上读许可）": "Link only (large, or read the license on the page)",
+  "适合研究": "Good for", "规模": "Size",
+  "载入": "Load", "已载入": "Loaded", "下载到我的电脑": "Download to my computer", "复制下载命令": "Copy command", "下载命令已复制": "Command copied",
+  "下载链接": "Download link", "来源页面": "Source page", "打开来源页面": "Open source page", "正在下载……": "Downloading…",
+  "怎么用": "How to use it", "先看的列：": "Columns to start with: ", "时间列：": "time column: ", "标签列：": "label column: ",
+  "许可：": "License: ", "出处与引用：": "Source and citation: ", "引用：": "Cite: ", "数据体检": "Health check",
+  "数据体检（本页）": "Data health check (this page)", "放回删掉的示例数据": "Restore deleted sample data", "模拟": "Simulated",
+  "内置": "Built-in", "示例": "Sample", "公开数据集": "Public dataset", "导入": "Imported",
+  "网址和许可核对日期：": "URLs and licenses checked on ", "；许可可能变化，发表或分发前请再到来源页面核对。": "; licenses can change, check the source page before publishing or redistributing.",
+  "个公开数据集": "public datasets", "仓库里": "in repo", "可下载": "downloadable", "只给链接": "link only",
+  "份数据集，各页正在使用": "datasets in use by every page", "还没有数据集": "No datasets yet",
+  "还没有数据集。可以在上面生成模拟数据、在下面载入内置数据集，或点右上角“导入文件”。": "No datasets yet. Simulate one above, load a built-in dataset below, or click “Import a file” at the top right.",
+  "这个安装里没有内置数据文件（单独安装 spc-lab 时没有仓库的 datasets 目录）。": "This installation has no built-in data files (a stand-alone spc-lab install has no datasets folder).",
+  "从官方来源下载": "Download from the official source", "遵守许可是使用者的责任。": "Following the license is your responsibility.",
+  "在终端里运行：": "Run in a terminal:",
+});
+
+dpInitLayout();
 document.addEventListener("pageshown", ev => { if (ev.detail.name === "data") renderCatalog(); });
+onDatasets(() => { if (DP_CATALOG) dpRender(); });

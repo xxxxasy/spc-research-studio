@@ -1,8 +1,8 @@
 # 桌面版与在线演示站：打包说明（开发者用）
 
-日常使用看 [README.md](README.md)。这里记录桌面版的结构、以后做独立安装包的路线、签名公证，以及在线演示站的规划。
+日常使用看 [README.md](README.md)。这里记录桌面版的结构、独立安装包的制作（GitHub Actions 自动打包）、配置文件、签名公证，以及在线演示站。
 
-## 1. 总体结构：一套代码，三种打开方式
+## 1. 总体结构：一套代码，四种打开方式
 
 ```
 spc_lab（计算引擎，Python + numpy）
@@ -11,13 +11,15 @@ spc_lab（计算引擎，Python + numpy）
 打开方式：
   A. 浏览器：spc-lab/启动控制台.command / 启动控制台-Windows.bat（现有）
   B. 桌面程序：desktop/app.py（本文件夹）→ 独立窗口（pywebview）或默认浏览器
-  C. 在线演示站（以后）：同一套界面 + 只读演示模式
+  C. 独立安装包：desktop/build_installer.py（PyInstaller，自带 Python）→ .dmg / Setup.exe
+  D. 在线演示站：deploy/（Pyodide 纯静态网站，或 Hugging Face 容器）+ 演示模式
 ```
 
-界面和计算只写一份，桌面版只是“换一个外壳”。任何功能改进同时惠及三种方式。
+界面和计算只写一份，桌面版只是“换一个外壳”。任何功能改进同时惠及各种方式。
 
 ## 2. 桌面启动器 `app.py` 的工作方式
 
+0. 读取配置文件 `~/.spc-lab/config.json`（见 4.1 节；没有就写一份默认的）。
 1. 读取 `~/.spc-lab/desktop.json`（上次的端口和进程号）。如果那个端口或默认端口 8765 上已经有控制台在应答
    （首页能打开且服务名是 `SPCConsole`），就直接打开它，不再启动第二份。
 2. 否则调用 `spc_lab.studio.server.make_server()`，按“上次端口 → 8765 → 随机空闲端口”的顺序绑定 127.0.0.1，
@@ -32,7 +34,8 @@ spc_lab（计算引擎，Python + numpy）
 
 不需要改动 `server.py`：它已有的 `make_server(port)` 足够启动器使用。
 
-命令行选项：`--browser`（不用独立窗口）、`--server-only`（只开服务，调试用）、`--port N`、`--new`（不复用已运行的）、`--stop`。
+命令行选项：`--browser`（不用独立窗口）、`--server-only`（只开服务，调试用）、`--port N`、`--new`（不复用已运行的）、`--stop`、
+`--control-window`（浏览器 + “正在运行 / 退出”小窗口，打包版默认）、`--self-test --report 结果.json`（自检后退出，CI 用；别名 `--check`）。
 
 ## 3. Mac：`build_mac_app.sh` 做的 .app
 
@@ -45,18 +48,63 @@ spc_lab（计算引擎，Python + numpy）
 - 图标：`make_icon.py` 用 numpy 画 10 个尺寸的 PNG（编码只用 zlib/struct），再用 `iconutil` 转成 `AppIcon.icns`。
 - 局限：.app 依赖这个仓库和它的 `.venv`，挪动仓库后要重做；不能直接发给别人用（见第 4 节）。
 
-## 4. 以后：自带 Python 的独立安装包（PyInstaller，尚未执行）
+## 4. 自带 Python 的独立安装包（PyInstaller，GitHub Actions 自动制作）
 
-目的是让没有装 Python 的人也能下载即用。配置已写在 `pyinstaller.spec`，**目前没有运行过**。步骤：
+目的是让没有装 Python 的人也能下载即用。PyInstaller 只能给当前系统、当前芯片打包，所以由 GitHub 的免费机器各打一份：
 
-1. 建一个单独的打包环境（不要用日常的 `.venv`）：`python3 -m venv ~/spc-build && ~/spc-build/bin/pip install numpy pyinstaller pywebview`
-2. 先运行一次 `build_mac_app.sh`（得到图标），再：
-   `cd desktop && ~/spc-build/bin/python -m PyInstaller pyinstaller.spec --noconfirm --distpath pyinstaller-dist --workpath pyinstaller-build`
-3. 正式打包前要处理的代码点：
-   - `samples.py` 用“源码目录往上三级/datasets/data”找示例数据，打包后应改为在 `sys.frozen` 时从 `sys._MEIPASS/datasets/data` 读取；
-   - pywebview 窗口里的“打印报告”（`window.open` 新窗口）和文件下载要逐一验证；`app.py` 在 pywebview 支持时已打开 `ALLOW_DOWNLOADS`。
-4. PyInstaller 只能给当前系统打包：Mac 版在 Mac 上打（Apple 芯片和 Intel 芯片各打一份，或用 universal2 的 Python），Windows 版在 Windows 上打。
-   体积预计 60–120 MB（主要是 numpy）。
+| 机器（`.github/workflows/build-desktop.yml`） | 产物 |
+| --- | --- |
+| `macos-15`（Apple 芯片） | `SPC-Console-<版本>-macOS-arm64.dmg` |
+| `macos-15-intel`（Intel 芯片） | `SPC-Console-<版本>-macOS-x86_64.dmg` |
+| `windows-latest`（64 位） | `SPC-Console-<版本>-Windows-x64-Setup.exe`（Inno Setup 安装程序）、`…-portable.zip`（免安装） |
+
+（GitHub 已停用 `macos-13`，`macos-14` 也在 2026 年 11 月停用，所以用 `macos-15` 和 `macos-15-intel`；
+Intel 机器 GitHub 只提供到 2027 年秋。numpy 没有 universal2 安装包，所以 Apple 芯片和 Intel 各打一份。）
+
+**什么时候运行**：推送到 `main` 或 `claude/round2-feedback` 且改动了 `desktop/`、`spc-lab/`、`datasets/`、`docs/knowledge/` 时；
+推送 `v1.2.3` 这样的标签时；或在 Actions 页手动点 **Run workflow**。做好的文件在那次运行页面最下方的 **Artifacts** 里（保留 30 天）。
+以后想放到 Releases 页长期下载，可以把 Artifacts 里的文件手动上传到一个 Release。
+
+**每台机器上的步骤**：装固定版本的 numpy 和 PyInstaller → `python -m spc_lab.studio --check` →
+`tests/test_packaging.py` → `python desktop/build_installer.py --require-setup`（画图标 → PyInstaller → 运行打包好的程序
+`--self-test`，自检不过就不出安装包 → 做 .dmg / Setup.exe / zip，写 SHA256SUMS.txt）→ 从外面再启动一次打包好的程序，
+用 curl 访问 `/api/presets` → 上传。
+
+**在自己电脑上打包**（一般不需要）：
+
+```bash
+python3 -m venv ~/spc-build && ~/spc-build/bin/pip install numpy pyinstaller
+~/spc-build/bin/python desktop/build_installer.py          # Mac 上得到 .dmg；Windows 上得到 Setup.exe（需装 Inno Setup 6）和 zip
+python3 desktop/build_installer.py --dry-run --platform windows   # 只看会执行哪些步骤
+```
+
+**相关文件**：`pyinstaller.spec`（打包内容：Python、numpy、tkinter、`spc_lab`、网页文件、`datasets/data`、
+`datasets/download.py`、`docs/knowledge/papers`；不含 scipy、matplotlib、pywebview）、`build_installer.py`、
+`installer_windows.iss`（Inno Setup 脚本；装到当前用户的文件夹，不需要管理员权限；有中文语言文件就用中文界面）。
+
+**打包版怎么找资源**：`spc_lab/studio/resources.py` 统一查找资源（环境变量 `SPC_LAB_RESOURCES` → 打包后的 `sys._MEIPASS`
+→ 源码仓库根目录），`samples.py` 等都通过它找 `datasets/`，打包前后同一套代码。
+
+**打包版的行为**（`app.py` 在 `sys.frozen` 时）：双击后在本机启动服务（端口按配置文件，默认 8765，被占用就换空闲端口），
+打开默认浏览器，并显示一个小窗口“SPC 科研控制台正在运行 [在浏览器中打开] [退出]”（tkinter）。
+Mac 上程序留在程序坞：点程序坞图标重新打开页面，程序坞菜单的“退出”或 Command-Q 关闭控制台；
+Windows 上关掉小窗口或点“退出”即关闭。已经在运行时再双击，只会重新打开页面，不会启动第二份。
+没有图形界面时（例如 CI）退回到“只开浏览器、后台运行”。
+
+### 4.1 配置文件 `~/.spc-lab/config.json`
+
+桌面版（打包版和 `app.py`）启动时读取；不存在时自动写一份默认的。Mac 和 Windows 都放在个人文件夹的 `.spc-lab` 里
+（Windows 是 `C:\Users\你的用户名\.spc-lab`，和源码版一致，方便两种版本共用数据）。可用环境变量 `SPC_LAB_CONFIG` 指定别的位置。
+
+| 字段 | 默认 | 说明 |
+| --- | --- | --- |
+| `port` | `8765` | 本机端口；`0` 表示每次随机。固定端口能让网页里保存的界面设置下次还在 |
+| `open_browser` | `true` | 启动后是否自动打开浏览器（不打开时点小窗口的按钮打开） |
+| `data_dir` | `""` | 个人数据文件夹（研究笔记本、数据集库、日志等）；空 = `~/.spc-lab`。环境变量 `SPC_LAB_HOME` 优先 |
+| `language` | `"zh"` | 小窗口和提示用的语言：`zh` / `en`（页面语言在页面右上角切换，浏览器会记住） |
+| `ai` | `{"provider": "", "model": "", "base_url": ""}` | AI 服务的默认值（`anthropic` 或 `openai`、模型名、接口地址）。只在你还没在“AI 助手”页保存过设置时使用；**不写密钥** |
+
+写错了也不要紧：读不了或格式不对的字段会用默认值，原因写在 `desktop.log` 里。以后可以在控制台里加一个“设置”页来改这些。
 
 ### 另一条路：Tauri
 
@@ -64,26 +112,29 @@ Tauri 用系统自带的网页引擎做窗口，外壳只有几 MB，界面可�
 另外打包（仍需 PyInstaller 之类），并且要装 Rust 工具链。适合以后需要自动更新、系统托盘、更像原生软件时再考虑。
 Electron 也可行，但体积大（150 MB 以上），对本项目收益不大。
 
-## 5. 签名与公证（分发给别人之前再做）
+## 5. 签名与公证（可选，需要付费证书）
 
-- **macOS**：在自己电脑上做的 .app 不带“隔离”标记，通常可以直接打开；从网上下载的未公证程序会被 Gatekeeper 拦下，
-  用户需要右键 → 打开。要让别人双击即用，需要 Apple 开发者账号（年费），用 Developer ID 证书签名
-  （`codesign --deep --options runtime --timestamp`），用 `xcrun notarytool submit … --wait` 提交公证，再 `xcrun stapler staple`。
-  打包进去的 Python 和 numpy 动态库都要一并签名。
-- **Windows**：未签名的 .exe 会触发 SmartScreen“Windows 已保护你的电脑”。代码签名证书（OV/EV）可以消除或减少提示；
-  也可以先用 Inno Setup / MSIX 做安装包。
-- 在决定对外分发之前，本地自用的版本不需要签名。
+现在的安装包**没有付费签名**，可以正常使用，只是第一次打开时系统会拦一下（用户说明见 [README.md](README.md)）：
 
-## 6. 在线演示站（规划，未实现）
+- **Mac**：PyInstaller 已做本机（ad-hoc）签名，Apple 芯片可以运行。下载后第一次打开会提示“无法验证开发者”，
+  在“系统设置 → 隐私与安全性”里点“仍要打开”（macOS 15 起不能再用“右键 → 打开”绕过）。
+  要让别人双击即用，需要 **Apple 开发者账号（每年 99 美元）**：用 Developer ID 证书签名（设置环境变量
+  `SPC_MAC_SIGN_IDENTITY` 后 `build_installer.py` 会用 `codesign --options runtime --timestamp` 签名），
+  再 `xcrun notarytool submit … --wait` 公证、`xcrun stapler staple` 装订。workflow 末尾有注释掉的示例步骤。
+- **Windows**：未签名的程序会出现 SmartScreen“Windows 已保护你的电脑”，点“更多信息 → 仍要运行”。
+  **代码签名证书**（OV / EV，每年几百美元起，也可以用微软的 Trusted Signing 服务）能消除或减少这个提示；
+  在 `installer_windows.iss` 里配置 `SignTool` 即可给安装程序签名。
+- 仓库和 workflow 里**没有**任何证书或密码。要用时把证书放进仓库 Settings → Secrets，再取消 workflow 里相应步骤的注释。
 
-目标：给同行或审稿人一个网址，不用安装就能看到控制台能做什么；完整功能仍以本地版为准。
+## 6. 在线演示站（已实现，默认不发布）
 
-- **同一套代码**：用环境变量（例如 `SPC_DEMO=1`）开启“演示模式”，界面和计算代码不分叉。
-- **只读、无个人数据**：不提供上传和导入；只用公开的示例数据（NIST/SEMATECH 等）；关闭 AI 助手的密钥设置
-  （或只用演示站自己的额度并限流）；不写任何文件；每个访问者的数据集互相隔离，定时清空。
-- **限制计算量**：模拟次数、序列长度、扫描网格、Bootstrap 次数设上限，每个请求设超时，按来源限流；
-  页面上注明“演示版已缩小计算规模，结果仅作演示”。
-- **服务端改动**：现在 `server.py` 只接受本机 Host 并只监听 127.0.0.1，演示站需要一个单独的入口（放在反向代理后面、
-  允许演示域名、加 HTTPS 和安全头），不要直接把本地版对外开放。
-- **部署方式**：一个小容器（Python + numpy）放在任意云主机；或者以后研究用 Pyodide 把 numpy 计算放进浏览器里，做成纯静态网站。
-- **入口**：演示站首页放“下载桌面版”按钮，链接到发布页。
+见 [deploy/README.md](../deploy/README.md)。两种方式：
+
+- **GitHub Pages（纯静态）**：`deploy/demo/build_demo.py` 生成静态网站，Pyodide 在访客浏览器里运行 `spc_lab`（含 numpy），
+  `/api` 请求由 `demo-shim.js` 转给后台线程，`demo.dispatch()` 直接调用 `server.ROUTES`。`.github/workflows/pages-demo.yml`
+  **只能手动运行**，需要先在 Settings → Pages 里把 Source 设为 GitHub Actions。
+- **Hugging Face Spaces（服务器）**：`deploy/huggingface/`，Docker 方式，运行真正的网页服务（演示模式、允许外网域名、
+  拒绝跨站请求、数据定时清空）。
+
+演示模式（`SPC_LAB_DEMO=1`，`spc_lab/studio/demo.py`）：AI、联网查文献、Zotero、Obsidian、替访客下载数据集一律拒绝并给出提示，
+不保存密钥；计算规模和上传大小设上限；`GET /api/demo/status` 返回开关和横幅文字。本机版不受影响。

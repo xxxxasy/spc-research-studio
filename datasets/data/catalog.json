@@ -1,0 +1,1057 @@
+{
+ "checked": "2026-12-15",
+ "datasets": [
+  {
+   "name": "nist_lithography",
+   "title": "NIST/SEMATECH lithography line width (cassette/wafer/site)",
+   "title_zh": "光刻线宽（NIST 实测）",
+   "use_zh": "合理子组怎么分、Xbar-R/S 图、批次/晶圆/位置的方差分量",
+   "kind": "univariate continuous, rational subgroups (Xbar-R/S, variance components)",
+   "source_page": "https://itl.nist.gov/div898/handbook/pmc/section6/pmc61.htm",
+   "link": "https://itl.nist.gov/div898/handbook/pmc/section6/pmc61.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "24 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/LITHOGRA.DAT",
+     "filename": "LITHOGRA.DAT",
+     "sha256": "2381cc1939f40981667dad3f29a00d64229d9433f3695eb73cb1b8fa88d723b4",
+     "size": 24864
+    }
+   ]
+  },
+  {
+   "name": "nist_wafer_defects",
+   "title": "NIST wafer defect counts (25 wafers x 100 chips)",
+   "title_zh": "晶圆缺陷数（NIST 实测）",
+   "use_zh": "C 图、泊松假设、过度离散",
+   "kind": "count / attribute (c chart)",
+   "source_page": "https://itl.nist.gov/div898/handbook/pmc/section3/pmc331.htm",
+   "link": "https://itl.nist.gov/div898/handbook/pmc/section3/pmc331.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "1 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/MONITOR-6_3_3_1.DAT",
+     "filename": "MONITOR-6_3_3_1.DAT",
+     "sha256": "dfa60fcb32fb9ffd1a42f181bed373b5dd5102d90c25b133089a5f36a425631a",
+     "size": 778
+    }
+   ]
+  },
+  {
+   "name": "nist_aerosol_particle_size",
+   "title": "NIST aerosol mini-spray dryer particle size (Negiz)",
+   "title_zh": "喷雾干燥颗粒尺寸（NIST 实测）",
+   "use_zh": "自相关数据的控制图：ARIMA 残差图、EWMA，普通 I-MR 图为何误报",
+   "kind": "autocorrelated time series (ARIMA residual charts, EWMA)",
+   "source_page": "https://itl.nist.gov/div898/handbook/pmc/section6/pmc62.htm",
+   "link": "https://itl.nist.gov/div898/handbook/pmc/section6/pmc62.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "46 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/NEGIZ4.DAT",
+     "filename": "NEGIZ4.DAT",
+     "sha256": "1a4811911eefbc3ce273f22fd65d14f89c899a695ab122766e03ec63936d15c7",
+     "size": 46855
+    }
+   ]
+  },
+  {
+   "name": "nist_bj_series_f",
+   "title": "Box-Jenkins Series F: 70 batch chemical process yields",
+   "title_zh": "Box-Jenkins 批次产率 Series F",
+   "use_zh": "负自相关、小样本时间序列建模后再监控",
+   "kind": "autocorrelated time series (negative lag-1 autocorrelation)",
+   "source_page": "https://itl.nist.gov/div898/handbook/pmc/section4/pmc449.htm",
+   "link": "https://itl.nist.gov/div898/handbook/pmc/section4/pmc449.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "1 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "Values originally published in Box & Jenkins (1970); NIST redistributes them.",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/F_SERIES.DAT",
+     "filename": "F_SERIES.DAT",
+     "sha256": "74cc73a31c9cbfaadfaedda41b2e39c434d64b6fe607eb9b43b34dcce4b17b7b",
+     "size": 754
+    }
+   ]
+  },
+  {
+   "name": "nist_gas_furnace",
+   "title": "Box-Jenkins Series J: gas furnace input gas rate and output CO2",
+   "title_zh": "燃气炉输入与输出 Series J",
+   "use_zh": "输入-输出关系、传递函数、带滞后的双变量/因果监控",
+   "kind": "bivariate time series (input-output, transfer function)",
+   "source_page": "https://itl.nist.gov/div898/handbook/pmc/section4/pmc451.htm",
+   "link": "https://itl.nist.gov/div898/handbook/pmc/section4/pmc451.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "6 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "Values originally published in Box, Jenkins & Reinsel (1994); NIST redistributes them.",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/GAS_FURNACE.DAT",
+     "filename": "GAS_FURNACE.DAT",
+     "sha256": "68f91286295f1a76972eeeeb3df61b1fb85b6d635e14a5e87f7b000fb6a78eb7",
+     "size": 5858
+    }
+   ]
+  },
+  {
+   "name": "nist_resistivity_gauge",
+   "title": "NIST resistivity gauge study (5 probes, 5 wafers, 2 runs)",
+   "title_zh": "电阻率量具研究（NIST 实测）",
+   "use_zh": "测量系统分析、多因素方差分量、检查标准的控制图",
+   "kind": "measurement system analysis, nested/crossed factors",
+   "source_page": "https://itl.nist.gov/div898/handbook/mpc/section6/mpc61.htm",
+   "link": "https://itl.nist.gov/div898/handbook/mpc/section6/mpc61.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "22 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/MPC61.DAT",
+     "filename": "MPC61.DAT",
+     "sha256": "9783ed26cdc06f611a0f3242c29d2ce7734d1eb49c25bfc3a49dcc8d009b45f0",
+     "size": 22806
+    }
+   ]
+  },
+  {
+   "name": "nist_standard_resistor",
+   "title": "NIST standard resistor, 1000 measurements 1980-1985 (Dziuba)",
+   "title_zh": "标准电阻 5 年漂移（NIST 实测）",
+   "use_zh": "缓慢漂移、I-MR 图、CUSUM、趋势检测",
+   "kind": "long univariate series with drift (I-MR, trend, CUSUM)",
+   "source_page": "https://itl.nist.gov/div898/handbook/datasets.htm",
+   "link": "https://itl.nist.gov/div898/handbook/datasets.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "20 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/DZIUBA1.DAT",
+     "filename": "DZIUBA1.DAT",
+     "sha256": "ccec9e416d96a843e173f2d6f102658a95a023101a850f07bac574c906dd9b47",
+     "size": 20044
+    }
+   ]
+  },
+  {
+   "name": "qcc_pistonrings",
+   "title": "Piston ring inside diameters (Montgomery), 40 samples x 5",
+   "title_zh": "活塞环内径（Montgomery）",
+   "use_zh": "Xbar-R/S 图，第一/第二阶段",
+   "kind": "univariate continuous, subgroups n=5 (Xbar-R/S, Phase I/II via 'trial')",
+   "source_page": "https://github.com/luca-scr/qcc",
+   "link": "https://github.com/luca-scr/qcc",
+   "license": "GPL (>= 2) (license of the R package qcc; data originally from D.C. Montgomery, Introduction to Statistical Quality Control)",
+   "license_url": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
+   "attribution": "Scrucca, L. qcc: Quality Control Charts (R package). Data from Montgomery, D.C., Introduction to Statistical Quality Control.",
+   "approx_size": "1 KB (.rda)",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "",
+   "app_download": true,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/luca-scr/qcc/master/data/pistonrings.rda",
+     "filename": "pistonrings.rda",
+     "sha256": "196f38622408b4d883632af0ec6f4dd5b3aa095a3ade8fafad094bfceef0ae86",
+     "size": 898
+    }
+   ]
+  },
+  {
+   "name": "qcc_orangejuice",
+   "title": "Orange juice can nonconforming counts (Montgomery)",
+   "title_zh": "橙汁罐不合格数（Montgomery）",
+   "use_zh": "P/NP 图，第一/第二阶段",
+   "kind": "attribute (p / np chart, Phase I/II via 'trial')",
+   "source_page": "https://github.com/luca-scr/qcc",
+   "link": "https://github.com/luca-scr/qcc",
+   "license": "GPL (>= 2) (license of the R package qcc; data originally from D.C. Montgomery, Introduction to Statistical Quality Control)",
+   "license_url": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
+   "attribution": "Scrucca, L. qcc: Quality Control Charts (R package). Data from Montgomery, D.C., Introduction to Statistical Quality Control.",
+   "approx_size": "1 KB (.rda)",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "",
+   "app_download": true,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/luca-scr/qcc/master/data/orangejuice.rda",
+     "filename": "orangejuice.rda",
+     "sha256": "7b7b4165e79fca242cd7dd94bc41933d6ac84543e4c5bbb4a958f0de0f8f55f0",
+     "size": 332
+    }
+   ]
+  },
+  {
+   "name": "qcc_circuit",
+   "title": "Circuit board nonconformities (Montgomery)",
+   "title_zh": "电路板不合格点数（Montgomery）",
+   "use_zh": "C 图",
+   "kind": "count (c chart)",
+   "source_page": "https://github.com/luca-scr/qcc",
+   "link": "https://github.com/luca-scr/qcc",
+   "license": "GPL (>= 2) (license of the R package qcc; data originally from D.C. Montgomery, Introduction to Statistical Quality Control)",
+   "license_url": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
+   "attribution": "Scrucca, L. qcc: Quality Control Charts (R package). Data from Montgomery, D.C., Introduction to Statistical Quality Control.",
+   "approx_size": "1 KB (.rda)",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "",
+   "app_download": true,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/luca-scr/qcc/master/data/circuit.rda",
+     "filename": "circuit.rda",
+     "sha256": "3a48c478c658e1df5b57826e75235aeb7a7a0c5871ed39f315ed1d7bae38c602",
+     "size": 306
+    }
+   ]
+  },
+  {
+   "name": "qcc_pcmanufact",
+   "title": "Personal computer manufacturing nonconformities (Montgomery)",
+   "title_zh": "电脑制造不合格点数（Montgomery）",
+   "use_zh": "U 图",
+   "kind": "count per unit (u chart)",
+   "source_page": "https://github.com/luca-scr/qcc",
+   "link": "https://github.com/luca-scr/qcc",
+   "license": "GPL (>= 2) (license of the R package qcc; data originally from D.C. Montgomery, Introduction to Statistical Quality Control)",
+   "license_url": "https://www.gnu.org/licenses/old-licenses/gpl-2.0.html",
+   "attribution": "Scrucca, L. qcc: Quality Control Charts (R package). Data from Montgomery, D.C., Introduction to Statistical Quality Control.",
+   "approx_size": "1 KB (.rda)",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "",
+   "app_download": true,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/luca-scr/qcc/master/data/pcmanufact.rda",
+     "filename": "pcmanufact.rda",
+     "sha256": "83b276646cb24a456a1440c1cd054603af4c50f06d387d29866cd52545e7c87d",
+     "size": 192
+    }
+   ]
+  },
+  {
+   "name": "uci_synthetic_control",
+   "title": "Synthetic Control Chart Time Series (Alcock 1999)",
+   "title_zh": "合成控制图模式（UCI）",
+   "use_zh": "控制图模式识别：正常、周期、趋势、阶跃",
+   "kind": "control chart pattern recognition (6 labeled patterns)",
+   "source_page": "https://archive.ics.uci.edu/dataset/139/synthetic+control+chart+time+series",
+   "link": "https://archive.ics.uci.edu/static/public/139/synthetic+control+chart+time+series.zip",
+   "license": "CC BY 4.0 (Creative Commons Attribution 4.0 International)",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Alcock, R. (1999). Synthetic Control Chart Time Series [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C59G75",
+   "approx_size": "348 KB zip",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "",
+   "app_download": true,
+   "convert": "uci_synthetic_control",
+   "files": [
+    {
+     "url": "https://archive.ics.uci.edu/static/public/139/synthetic+control+chart+time+series.zip",
+     "filename": "synthetic_control_chart_time_series.zip",
+     "sha256": null,
+     "size": null
+    }
+   ]
+  },
+  {
+   "name": "uci_secom",
+   "title": "SECOM semiconductor manufacturing (590 sensors, pass/fail)",
+   "title_zh": "半导体制造 SECOM（UCI）",
+   "use_zh": "高维多元监控、变量选择、缺失值、可解释故障检测",
+   "kind": "high-dimensional multivariate, labeled failures, timestamps, missing values",
+   "source_page": "https://archive.ics.uci.edu/dataset/179/secom",
+   "link": "https://archive.ics.uci.edu/static/public/179/secom.zip",
+   "license": "CC BY 4.0 (Creative Commons Attribution 4.0 International)",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "McCann, M. & Johnston, A. (2008). SECOM [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C54305",
+   "approx_size": "1.9 MB zip (5.1 MB unzipped)",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "",
+   "app_download": true,
+   "convert": "uci_secom",
+   "files": [
+    {
+     "url": "https://archive.ics.uci.edu/static/public/179/secom.zip",
+     "filename": "secom.zip",
+     "sha256": null,
+     "size": null
+    }
+   ]
+  },
+  {
+   "name": "uci_hydraulic",
+   "title": "Condition monitoring of hydraulic systems (Helwig et al.)",
+   "title_zh": "液压系统状态监测（UCI）",
+   "use_zh": "多传感器、多采样率的状态监测与退化诊断",
+   "kind": "multivariate multi-rate sensor cycles, 4 labeled component conditions",
+   "source_page": "https://archive.ics.uci.edu/dataset/447/condition+monitoring+of+hydraulic+systems",
+   "link": "https://archive.ics.uci.edu/static/public/447/condition+monitoring+of+hydraulic+systems.zip",
+   "license": "CC BY 4.0 (Creative Commons Attribution 4.0 International)",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Helwig, N., Pignanelli, E., & Schuetze, A. (2015). Condition monitoring of hydraulic systems [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5CW21",
+   "approx_size": "73 MB zip (~1 GB unzipped)",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://archive.ics.uci.edu/static/public/447/condition+monitoring+of+hydraulic+systems.zip",
+     "filename": "condition_monitoring_of_hydraulic_systems.zip",
+     "sha256": null,
+     "size": null
+    }
+   ]
+  },
+  {
+   "name": "uci_steel_plates",
+   "title": "Steel Plates Faults (7 fault classes, 27 features)",
+   "title_zh": "钢板缺陷（UCI）",
+   "use_zh": "缺陷分类与可解释诊断（不是按时间排序的过程数据）",
+   "kind": "multivariate, labeled defect types (classification / diagnosis)",
+   "source_page": "https://archive.ics.uci.edu/dataset/198/steel+plates+faults",
+   "link": "https://archive.ics.uci.edu/static/public/198/steel+plates+faults.zip",
+   "license": "CC BY 4.0 (Creative Commons Attribution 4.0 International)",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Buscema, M., Terzi, S., & Tastle, W. (2010). Steel Plates Faults [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5J88N",
+   "approx_size": "99 KB zip",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "",
+   "app_download": true,
+   "convert": "uci_steel_plates",
+   "files": [
+    {
+     "url": "https://archive.ics.uci.edu/static/public/198/steel+plates+faults.zip",
+     "filename": "steel_plates_faults.zip",
+     "sha256": null,
+     "size": null
+    }
+   ]
+  },
+  {
+   "name": "tep_braatz",
+   "title": "Tennessee Eastman Process, Braatz group data (d00-d21, train/test)",
+   "title_zh": "田纳西-伊斯曼过程 TEP（Braatz 组）",
+   "use_zh": "多元 SPC 基准：PCA 的 T²/Q 图、故障诊断、贡献图",
+   "kind": "multivariate process (52 variables), 21 labeled faults",
+   "source_page": "https://github.com/camaramm/tennessee-eastman-profBraatz",
+   "link": "https://github.com/camaramm/tennessee-eastman-profBraatz",
+   "license": "Not clearly stated for the data files (third-party GitHub mirror of the Braatz group files; the Fortran code carries a University of Illinois permissive license)",
+   "license_url": "https://github.com/camaramm/tennessee-eastman-profBraatz",
+   "attribution": "Downs & Vogel (1993) Computers & Chemical Engineering 17:245-255; Chiang, Russell & Braatz (2001) Fault Detection and Diagnosis in Industrial Systems, Springer.",
+   "approx_size": "26 MB (44 text files)",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "d00.dat is stored transposed (52 rows x 500 columns); all other files are samples x 52.",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d00.dat",
+     "filename": "d00.dat",
+     "sha256": "4c3c0b11eefacf93e5d2529e2866d7a625e37aa9153d0f95fae17a6c9e560deb",
+     "size": 416049
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d00_te.dat",
+     "filename": "d00_te.dat",
+     "sha256": "57d56da4199e3d73582855d810be1d13d931386fd728bf1694798c7b0a03678c",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d01.dat",
+     "filename": "d01.dat",
+     "sha256": "b0da22ac7561d82b0ba0b48bf87d2b3a8655cb23a3dc37330dd03cdd126c387c",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d01_te.dat",
+     "filename": "d01_te.dat",
+     "sha256": "e7e6992fb39664e739fccbc001a1c5d5f7cb21829544f734ca3f282c26f680e5",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d02.dat",
+     "filename": "d02.dat",
+     "sha256": "af1a46ba3a5482be3e7b143606f22ae509138544af2a2d0eb7389459257f8179",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d02_te.dat",
+     "filename": "d02_te.dat",
+     "sha256": "a34bd9c3693fa96bd3ee533fb7fbe29a9d226a4e3250b585ef1308e1136dbfb0",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d03.dat",
+     "filename": "d03.dat",
+     "sha256": "df39c57bdac7ea476ee236c289e0f59b0cbf868adfbbbaf213f692d8cd96e52a",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d03_te.dat",
+     "filename": "d03_te.dat",
+     "sha256": "b7bf6f2ed7cff0a5577898b009edd252b9bdf6ee9ff7dbeacf9af9aa4c6abace",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d04.dat",
+     "filename": "d04.dat",
+     "sha256": "346702fce33d9707f0b4ec5b8f533ccb08be60313607d5156d7e237b80a87b3f",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d04_te.dat",
+     "filename": "d04_te.dat",
+     "sha256": "1ccb488dd5feac11aad54623451168abef066229e685872597897800363916f9",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d05.dat",
+     "filename": "d05.dat",
+     "sha256": "3a47bfce4010ce0c634ae828409cce657ecd03bf0c4d59f8dd4a3d4f792f493f",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d05_te.dat",
+     "filename": "d05_te.dat",
+     "sha256": "1def7258a2865aeead699d52c8cf926fbf34c1467aaf298121987ab858fd0888",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d06.dat",
+     "filename": "d06.dat",
+     "sha256": "ff0882a44bb74f5d2d1a864425ac7e5ae82420391c7060232cefc08ad5bf7331",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d06_te.dat",
+     "filename": "d06_te.dat",
+     "sha256": "8a3adc7121eaa9b9300c27f9c57a8ab356315401cb964310a4a8244dd34bf79d",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d07.dat",
+     "filename": "d07.dat",
+     "sha256": "e3fd272ed53f899ab0c8278c7eede55418b01a2339b5fcff14a87fefaa3d181d",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d07_te.dat",
+     "filename": "d07_te.dat",
+     "sha256": "e01b7c81daf9fccc4495cbde5658296918276b3c078044893f6e945dd91d3446",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d08.dat",
+     "filename": "d08.dat",
+     "sha256": "4817735e339449bec909d1cbe77e421acc79c7357b8c6b5bb82c6e5788b72449",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d08_te.dat",
+     "filename": "d08_te.dat",
+     "sha256": "c0637f02f23b79890b43cfee9604818ad6d7f81532223d76acf1da0d6e2a2cc1",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d09.dat",
+     "filename": "d09.dat",
+     "sha256": "cb9146da760cdd52cad575d745413a5cfb4b447af2db9fb6a424cf6881ff0fcd",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d09_te.dat",
+     "filename": "d09_te.dat",
+     "sha256": "513df6c3a4fd48e0eaddb0002cd8cdab3a78a5c83c47883bb52d2dc6c2472428",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d10.dat",
+     "filename": "d10.dat",
+     "sha256": "e08697b5d074aea2345434bc4d26296f5dbdbb7efbf37a1bbee292b2ce765e8f",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d10_te.dat",
+     "filename": "d10_te.dat",
+     "sha256": "3a278be79d8d111fc60be3cfb4f961c28e2dc632f17eb519886aa0f95864ffc6",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d11.dat",
+     "filename": "d11.dat",
+     "sha256": "8294734d6f6e8f6b8643b9dc72f38ce40afd868d30dee9368a0d26b963a0af9f",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d11_te.dat",
+     "filename": "d11_te.dat",
+     "sha256": "6d60a4c932d918e1ab26ae5d16320936a665f3aad3f05482d23f5c4550b9f29a",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d12.dat",
+     "filename": "d12.dat",
+     "sha256": "62fcb3c71c0eda8eaaaf707f35296e60b17baaf9a9aef588687532cf4c560d38",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d12_te.dat",
+     "filename": "d12_te.dat",
+     "sha256": "2180fcecb01d1b110b429ba2969d6b18dcc625599e3640e54f69afa32dccbe50",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d13.dat",
+     "filename": "d13.dat",
+     "sha256": "f755d4ab6dc1d30e36c2e4604eeb0baff4b91032f487398b97fb1220eda861dd",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d13_te.dat",
+     "filename": "d13_te.dat",
+     "sha256": "2e34e0c427d6e41d77d6cae76550b7e95004f9f13bc093278ecf5c282a1c9f03",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d14.dat",
+     "filename": "d14.dat",
+     "sha256": "29fda7d5cae58cb7240e569e2d2d436371d077d282187d9205c7dc01df8755af",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d14_te.dat",
+     "filename": "d14_te.dat",
+     "sha256": "e8976d056c0769cebbcec3bcba89d2468040ccae7acbea55ebc3b2e56b217396",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d15.dat",
+     "filename": "d15.dat",
+     "sha256": "4c82fe0864cce2521e91a2c3e59d8630627c5e633cffe83f5e34ebc9901b5bca",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d15_te.dat",
+     "filename": "d15_te.dat",
+     "sha256": "a7242b956837bec8ca7f224d01805247f2aea6ea868eaa064e068b5c0761b1e5",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d16.dat",
+     "filename": "d16.dat",
+     "sha256": "ca1dfc5e31292052e83dcf6b4f60a73da197eb8a47e65d908ed7ac3cbcccb007",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d16_te.dat",
+     "filename": "d16_te.dat",
+     "sha256": "8381d7371aac49b498e7bf93149b77a0a6bbeffe73520881dcbe8ae96277244d",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d17.dat",
+     "filename": "d17.dat",
+     "sha256": "596aad6421a64d257bfa098cd5c4664d46dc49d88d1bad86cbc9518e6cd69e42",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d17_te.dat",
+     "filename": "d17_te.dat",
+     "sha256": "27d2d72052064e3cbb7a45df8073f15bb83b77403f532616e73c8869b043e7c9",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d18.dat",
+     "filename": "d18.dat",
+     "sha256": "b4d182c070036104cf150bc33f7aa879805f19943eb298bc05bdc8647dc70291",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d18_te.dat",
+     "filename": "d18_te.dat",
+     "sha256": "1db5b93a7daa58ed1b641845b58ad818546ced7f3de866c086da18a7ebef5041",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d19.dat",
+     "filename": "d19.dat",
+     "sha256": "ee3d2a50285cb3ba5e52ec05ea7cb39dc2b574bec592af9d44c192be132aeea6",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d19_te.dat",
+     "filename": "d19_te.dat",
+     "sha256": "c24dd77f787f89347273addc8a453d79f0b99edd64d43be11a5e0907bd515c5f",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d20.dat",
+     "filename": "d20.dat",
+     "sha256": "acdfe6c256fa6de74a811d6c7df1b710a9f0ed60f48242be92f3fa30db3df6b3",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d20_te.dat",
+     "filename": "d20_te.dat",
+     "sha256": "e54035eda95311f13dd095f87607d97a89b7541afa2a3f68af098f33a5e2e6e5",
+     "size": 799680
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d21.dat",
+     "filename": "d21.dat",
+     "sha256": "f34a9fefffef04ef1f49b3fb74e3def0010cda27a8577d814dd50604e2f8dc09",
+     "size": 399840
+    },
+    {
+     "url": "https://raw.githubusercontent.com/camaramm/tennessee-eastman-profBraatz/master/d21_te.dat",
+     "filename": "d21_te.dat",
+     "sha256": "b6823aa09638cd59cb168bc24f991b6d4d557d8aea62b0b2a87ee67c21ba5a83",
+     "size": 799680
+    }
+   ]
+  },
+  {
+   "name": "tep_rieth",
+   "title": "Additional Tennessee Eastman simulation data (Rieth et al. 2017)",
+   "title_zh": "大规模 TEP 仿真（Rieth 等）",
+   "use_zh": "大样本异常检测、深度学习基准",
+   "kind": "multivariate process, 20 faults x 500 runs, large",
+   "source_page": "https://doi.org/10.7910/DVN/6C3JR1",
+   "link": "https://doi.org/10.7910/DVN/6C3JR1",
+   "license": "Not verified (Harvard Dataverse page could not be read on 2026-12-12)",
+   "license_url": "https://doi.org/10.7910/DVN/6C3JR1",
+   "attribution": "Rieth, C. A., Amsel, B. D., Tran, R., & Cook, M. B. (2017). Additional Tennessee Eastman Process Simulation Data for Anomaly Detection Evaluation. Harvard Dataverse. doi:10.7910/DVN/6C3JR1",
+   "approx_size": "several GB (R .RData files)",
+   "in_repo": false,
+   "manual_note": "Open the DOI page in a browser, read the terms shown there, and download the files manually into datasets/downloads/tep_rieth/.",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": []
+  },
+  {
+   "name": "cwru_bearing",
+   "title": "CWRU Bearing Data Center: normal + 0.007 in. faults at 0 HP (12k drive end)",
+   "title_zh": "凯斯西储大学轴承振动",
+   "use_zh": "振动特征提取后的控制图、轴承故障诊断",
+   "kind": "vibration signals, labeled bearing faults (inner race / ball / outer race)",
+   "source_page": "https://engineering.case.edu/bearingdatacenter",
+   "link": "https://engineering.case.edu/bearingdatacenter/download-data-file",
+   "license": "No license or terms of use stated on the data pages (checked 2026-12-12); page footer: (c) Case Western Reserve University",
+   "license_url": "https://engineering.case.edu/bearingdatacenter",
+   "attribution": "Case Western Reserve University Bearing Data Center, https://engineering.case.edu/bearingdatacenter",
+   "approx_size": "about 4-6 MB per .mat file",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "MATLAB .mat files; read them with scipy.io.loadmat (scipy is not part of the standard library).",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://engineering.case.edu/sites/default/files/97.mat",
+     "filename": "97_normal_0hp.mat",
+     "sha256": null,
+     "size": null
+    },
+    {
+     "url": "https://engineering.case.edu/sites/default/files/105.mat",
+     "filename": "105_IR007_0hp.mat",
+     "sha256": null,
+     "size": null
+    },
+    {
+     "url": "https://engineering.case.edu/sites/default/files/118.mat",
+     "filename": "118_B007_0hp.mat",
+     "sha256": null,
+     "size": null
+    },
+    {
+     "url": "https://engineering.case.edu/sites/default/files/130.mat",
+     "filename": "130_OR007at6_0hp.mat",
+     "sha256": null,
+     "size": null
+    }
+   ]
+  },
+  {
+   "name": "nist_heat_flow_meter",
+   "title": "NIST heat flow meter calibration factor (Zarr), 195 observations",
+   "title_zh": "热流计校准系数（NIST 实测）",
+   "use_zh": "受控过程的基准：I-MR 图、随机性检验、正态性、能力分析",
+   "kind": "univariate series, in-control calibration (I-MR baseline, randomness checks)",
+   "source_page": "https://www.itl.nist.gov/div898/handbook/eda/section4/eda4281.htm",
+   "link": "https://www.itl.nist.gov/div898/handbook/eda/section4/eda4281.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "2 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/ZARR13.DAT",
+     "filename": "ZARR13.DAT",
+     "sha256": "2c4fac895d0691d9601d8427e7a9a2c756941438af375dbd36b0a63629110ed2",
+     "size": 2280
+    }
+   ]
+  },
+  {
+   "name": "nist_filter_transmittance",
+   "title": "NIST filter transmittance (Mavrodineanu), 50 observations",
+   "title_zh": "滤光片透射率（NIST 实测）",
+   "use_zh": "短序列里的自相关和漂移，Shewhart 图的前提是否成立",
+   "kind": "short univariate series with autocorrelation / drift",
+   "source_page": "https://www.itl.nist.gov/div898/handbook/eda/section4/eda4261.htm",
+   "link": "https://www.itl.nist.gov/div898/handbook/eda/section4/eda4261.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "1 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/MAVRO.DAT",
+     "filename": "MAVRO.DAT",
+     "sha256": "9728e314cfe20b0951fa2e5ee8d72cb595c21747189bfeb9efe346fcd1a78d06",
+     "size": 1388
+    }
+   ]
+  },
+  {
+   "name": "nist_josephson_cryothermometry",
+   "title": "NIST Josephson junction cryothermometry voltage counts (Soulen), 700 observations",
+   "title_zh": "约瑟夫森结低温计读数（NIST 实测）",
+   "use_zh": "整数读数（离散化）的单变量序列、分布与自相关",
+   "kind": "discrete-valued (integer) univariate series",
+   "source_page": "https://www.itl.nist.gov/div898/handbook/eda/section4/eda4241.htm",
+   "link": "https://www.itl.nist.gov/div898/handbook/eda/section4/eda4241.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "4 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/SOULEN.DAT",
+     "filename": "SOULEN.DAT",
+     "sha256": "e82672946aa2f86319d751f9ec513be3f446994929e4869a26bcebc31ab14678",
+     "size": 4525
+    }
+   ]
+  },
+  {
+   "name": "nist_ceramic_strength",
+   "title": "NIST ceramic strength: machining factors, 8 labs, 2 batches (Jahanmir), longitudinal half",
+   "title_zh": "陶瓷强度：加工因素试验（NIST 实测）",
+   "use_zh": "带实验室/批次干扰因素的析因试验，方差分析",
+   "kind": "designed experiment with nuisance factors (ANOVA, lab/batch effects)",
+   "source_page": "https://www.itl.nist.gov/div898/handbook/eda/section4/eda42a1.htm",
+   "link": "https://www.itl.nist.gov/div898/handbook/eda/section4/eda42a1.htm",
+   "license": "NIST-PD (public domain in the US, 17 U.S.C. 105); see Dataplot LICENSE.txt and https://www.nist.gov/open/license",
+   "license_url": "https://www.nist.gov/open/license",
+   "attribution": "Source: National Institute of Standards and Technology (NIST), NIST/SEMATECH e-Handbook of Statistical Methods / Dataplot.",
+   "approx_size": "32 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/JAHANMI2.DAT",
+     "filename": "JAHANMI2.DAT",
+     "sha256": "906986f31920abba463c684ba54fb893ac36d94335f77e610631f41f72c82aec",
+     "size": 33063
+    }
+   ]
+  },
+  {
+   "name": "nab_machine_temperature",
+   "title": "NAB realKnownCause: industrial machine temperature with a catastrophic failure (5-min samples)",
+   "title_zh": "工业机器温度，含灾难性故障（NAB）",
+   "use_zh": "真实传感器序列上的早期报警：EWMA/CUSUM、残差控制图、检出延迟",
+   "kind": "univariate sensor series, 22695 points, 4 labeled anomaly windows",
+   "source_page": "https://github.com/numenta/NAB",
+   "link": "https://github.com/numenta/NAB",
+   "license": "MIT (license of the Numenta Anomaly Benchmark repository; keep LICENSE.txt with copies)",
+   "license_url": "https://github.com/numenta/NAB/blob/master/LICENSE.txt",
+   "attribution": "Ahmad, S., Lavin, A., Purdy, S., & Agha, Z. (2017). Unsupervised real-time anomaly detection for streaming data. Neurocomputing 262:134-147. Data: Numenta Anomaly Benchmark, https://github.com/numenta/NAB",
+   "approx_size": "715 KB",
+   "in_repo": true,
+   "manual_note": "",
+   "notes": "Anomaly windows (from NAB labels/combined_windows.json) are in datasets/data/nab_machine_temperature/anomaly_windows.csv.",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/numenta/NAB/master/data/realKnownCause/machine_temperature_system_failure.csv",
+     "filename": "machine_temperature_system_failure.csv",
+     "sha256": "92bf5b87fc7f9bba8ca0b7ec63ccaac8cb4a1371a258e8c29a10ae9c018d82a4",
+     "size": 732223
+    }
+   ]
+  },
+  {
+   "name": "skab",
+   "title": "Skoltech Anomaly Benchmark (SKAB): water-circulation testbed, 8 sensors, labeled anomalies",
+   "title_zh": "Skoltech 异常基准 SKAB",
+   "use_zh": "多传感器异常检测与变点检测，带 0/1 标签",
+   "kind": "multivariate sensor series (1 s), anomaly and changepoint labels",
+   "source_page": "https://github.com/waico/SKAB",
+   "link": "https://github.com/waico/SKAB",
+   "license": "GPL-3.0 (license of the SKAB repository)",
+   "license_url": "https://github.com/waico/SKAB/blob/master/LICENSE",
+   "attribution": "Katser, I. D., & Kozitsin, V. O. (2020). Skoltech Anomaly Benchmark (SKAB). Kaggle. https://doi.org/10.34740/KAGGLE/DSV/1693952",
+   "approx_size": "1.2 MB (5 of the 35 CSV files)",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "Semicolon-separated CSV. anomaly-free.csv has no label columns; the others end with 'anomaly' and 'changepoint' (0/1). The full set (35 files) is in the repository.",
+   "app_download": true,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://raw.githubusercontent.com/waico/SKAB/master/data/anomaly-free/anomaly-free.csv",
+     "filename": "anomaly-free.csv",
+     "sha256": "7641a8742957100ef424dd97adfb3eeab27d4d180645fe2b3c49b7f7146ae9a6",
+     "size": 814703
+    },
+    {
+     "url": "https://raw.githubusercontent.com/waico/SKAB/master/data/valve1/0.csv",
+     "filename": "valve1_0.csv",
+     "sha256": "16af3f71313a23dd33d9b7b8065d836d05c3f9257588881cc7fbe07c076d9dc8",
+     "size": 110346
+    },
+    {
+     "url": "https://raw.githubusercontent.com/waico/SKAB/master/data/valve1/1.csv",
+     "filename": "valve1_1.csv",
+     "sha256": "fe4493bf805baef4e6dfb864094275d8cc2ea80a16b3735e2752b18b6aefd812",
+     "size": 110330
+    },
+    {
+     "url": "https://raw.githubusercontent.com/waico/SKAB/master/data/valve2/0.csv",
+     "filename": "valve2_0.csv",
+     "sha256": "a6670e7a68c7c6ba62c649bd9d350633e80db624578e9529f2b736ced5e32bde",
+     "size": 109156
+    },
+    {
+     "url": "https://raw.githubusercontent.com/waico/SKAB/master/data/other/13.csv",
+     "filename": "other_13.csv",
+     "sha256": "b3f1da02064d11234836a9fa1a2536bb0d3b6c6998ab60b0b71869b98e94d860",
+     "size": 87634
+    }
+   ]
+  },
+  {
+   "name": "uci_gas_drift",
+   "title": "Gas Sensor Array Drift (Vergara 2012), 16 sensors over 36 months",
+   "title_zh": "气体传感器阵列漂移（UCI）",
+   "use_zh": "传感器缓慢漂移、批次间分布变化",
+   "kind": "multivariate features, 13910 samples in 10 time batches, slow sensor drift",
+   "source_page": "https://archive.ics.uci.edu/dataset/224/gas+sensor+array+drift+dataset",
+   "link": "https://archive.ics.uci.edu/static/public/224/gas+sensor+array+drift+dataset.zip",
+   "license": "CC BY 4.0 (Creative Commons Attribution 4.0 International)",
+   "license_url": "https://creativecommons.org/licenses/by/4.0/",
+   "attribution": "Vergara, A. (2012). Gas Sensor Array Drift Dataset [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5RP6W",
+   "approx_size": "9.5 MB zip",
+   "in_repo": false,
+   "manual_note": "",
+   "notes": "Files are in a sparse 'label feature:value' text format, not CSV; convert before loading into the console.",
+   "app_download": false,
+   "convert": "",
+   "files": [
+    {
+     "url": "https://archive.ics.uci.edu/static/public/224/gas+sensor+array+drift+dataset.zip",
+     "filename": "gas_sensor_array_drift_dataset.zip",
+     "sha256": null,
+     "size": null
+    }
+   ]
+  },
+  {
+   "name": "nasa_cmapss",
+   "title": "NASA C-MAPSS turbofan engine degradation simulation (run-to-failure)",
+   "title_zh": "NASA 涡扇发动机退化仿真 C-MAPSS",
+   "use_zh": "退化监控、剩余寿命、多元控制图的早期报警",
+   "kind": "multivariate degradation trajectories (21 sensors, 3 settings), 4 sub-datasets FD001-FD004",
+   "source_page": "https://www.nasa.gov/content/prognostics-center-of-excellence-data-set-repository",
+   "link": "https://phm-datasets.s3.amazonaws.com/NASA/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip",
+   "license": "No explicit license on NASA's repository page (checked 2026-12-15); it says users employ the data at their own risk and asks publications to acknowledge the repository and the data donors",
+   "license_url": "https://www.nasa.gov/content/prognostics-center-of-excellence-data-set-repository",
+   "attribution": "Saxena, A., Goebel, K., Simon, D., & Eklund, N. (2008). Damage propagation modeling for aircraft engine run-to-failure simulation. PHM 2008. Data: NASA Prognostics Center of Excellence Data Set Repository.",
+   "approx_size": "zip, size not verified (tens of MB)",
+   "in_repo": false,
+   "manual_note": "Open the link in a browser and download the zip into datasets/downloads/nasa_cmapss/.",
+   "notes": "Text files, space separated, no header: unit, cycle, 3 operating settings, 21 sensors.",
+   "app_download": false,
+   "convert": "",
+   "files": []
+  },
+  {
+   "name": "nasa_ims_bearing",
+   "title": "NASA / IMS bearing run-to-failure vibration data (Univ. of Cincinnati)",
+   "title_zh": "NASA / IMS 轴承全寿命振动",
+   "use_zh": "全寿命退化监控、振动特征控制图",
+   "kind": "vibration snapshots, 3 run-to-failure tests",
+   "source_page": "https://www.nasa.gov/content/prognostics-center-of-excellence-data-set-repository",
+   "link": "https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip",
+   "license": "No explicit license on NASA's repository page (checked 2026-12-15); it says users employ the data at their own risk and asks publications to acknowledge the repository and the data donors",
+   "license_url": "https://www.nasa.gov/content/prognostics-center-of-excellence-data-set-repository",
+   "attribution": "Qiu, H., Lee, J., Lin, J., & Yu, G. (2006). Wavelet filter-based weak signature detection method and its application on rolling element bearing prognostics. Journal of Sound and Vibration 289:1066-1090. Data: NASA Prognostics Center of Excellence Data Set Repository.",
+   "approx_size": "large zip, size not verified (GB scale unpacked)",
+   "in_repo": false,
+   "manual_note": "Open the link in a browser and download the zip into datasets/downloads/nasa_ims_bearing/.",
+   "notes": "Thousands of small text files, one per 1-second snapshot.",
+   "app_download": false,
+   "convert": "",
+   "files": []
+  },
+  {
+   "name": "tep_dtu_reinartz",
+   "title": "Extended Tennessee Eastman reference data (Reinartz et al. 2021, DTU)",
+   "title_zh": "扩展 TEP 数据（DTU，Reinartz 等）",
+   "use_zh": "多工况、28 种故障的过程监控",
+   "kind": "multivariate process, 28 faults, 6 operating modes",
+   "source_page": "https://data.dtu.dk/articles/dataset/Tennessee_Eastman_Reference_Data_for_Fault-Detection_and_Decision_Support_Systems/13385936",
+   "link": "https://data.dtu.dk/articles/dataset/Tennessee_Eastman_Reference_Data_for_Fault-Detection_and_Decision_Support_Systems/13385936",
+   "license": "Not verified (the license was not readable on the page on 2026-12-15; check it in a browser)",
+   "license_url": "https://data.dtu.dk/articles/dataset/Tennessee_Eastman_Reference_Data_for_Fault-Detection_and_Decision_Support_Systems/13385936",
+   "attribution": "Reinartz, C., Kulahci, M., & Ravn, O. (2021). An extended Tennessee Eastman simulation dataset for fault-detection and decision support systems. Computers & Chemical Engineering (2021).",
+   "approx_size": "large, size not verified",
+   "in_repo": false,
+   "manual_note": "Open the page in a browser, read the license shown there and download into datasets/downloads/tep_dtu_reinartz/.",
+   "notes": "",
+   "app_download": false,
+   "convert": "",
+   "files": []
+  }
+ ],
+ "sites": [
+  {
+   "name": "UCI Machine Learning Repository",
+   "url": "https://archive.ics.uci.edu/",
+   "zh": "老牌机器学习数据库，每个数据集写明许可（多为 CC BY 4.0）；SECOM、钢板缺陷、液压系统、合成控制图模式都在这里。"
+  },
+  {
+   "name": "NIST/SEMATECH e-Handbook 数据集",
+   "url": "https://www.itl.nist.gov/div898/handbook/datasets.htm",
+   "zh": "美国 NIST 统计手册里所有案例的数据，公有领域；控制图、量具、时间序列的教科书级实测数据。"
+  },
+  {
+   "name": "NASA 预测中心（PCoE）数据仓库",
+   "url": "https://www.nasa.gov/content/prognostics-center-of-excellence-data-set-repository",
+   "zh": "发动机、轴承、电池、铣削等全寿命退化数据，适合退化监控和剩余寿命研究；页面直接给出 zip 下载。"
+  },
+  {
+   "name": "PHM Society 数据挑战赛",
+   "url": "https://phmsociety.org/data-challenge/",
+   "zh": "故障诊断与健康管理学会历年竞赛数据（如 2015 年工业设备故障数据），多数要在页面上下载。"
+  },
+  {
+   "name": "Harvard Dataverse",
+   "url": "https://dataverse.harvard.edu/",
+   "zh": "论文配套数据仓库，可引用、有 DOI；例如 Rieth 等的大规模 TEP 仿真数据。"
+  },
+  {
+   "name": "Zenodo",
+   "url": "https://zenodo.org/",
+   "zh": "CERN 和 OpenAIRE 运营的开放仓库，很多过程监控论文把数据和代码放在这里，每条记录写明许可。"
+  },
+  {
+   "name": "Kaggle Datasets",
+   "url": "https://www.kaggle.com/datasets",
+   "zh": "社区上传的数据很多（含 SKAB、传感器、制造数据），许可因数据集而异，转载的要追溯原始出处。"
+  },
+  {
+   "name": "OpenML",
+   "url": "https://www.openml.org/",
+   "zh": "开放的机器学习数据和实验平台，可按任务和特征筛选，适合找分类/异常检测基准。"
+  },
+  {
+   "name": "Hugging Face Datasets",
+   "url": "https://huggingface.co/datasets",
+   "zh": "大量数据集的目录；原 Papers with Code 网站已于 2025 年 7 月停止服务，其数据集索引的存档放在 Hugging Face 上。"
+  },
+  {
+   "name": "GitHub",
+   "url": "https://github.com/",
+   "zh": "很多基准直接放在 GitHub（如 NAB、SKAB、TEP 镜像），下载链接稳定；注意仓库的许可可能是 GPL 等。"
+  }
+ ]
+}

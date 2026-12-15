@@ -1,0 +1,153 @@
+# 在 GitHub 的免费机器上制作 SPC 科研控制台的独立安装包（自带 Python 和 numpy，别人的电脑不用装 Python）。
+#
+#   Mac（Apple 芯片）  macos-15         → SPC-Console-<版本>-macOS-arm64.dmg
+#   Mac（Intel 芯片）  macos-15-intel   → SPC-Console-<版本>-macOS-x86_64.dmg
+#   Windows（64 位）   windows-latest   → SPC-Console-<版本>-Windows-x64-Setup.exe 和 -portable.zip
+#
+# 做好的文件在这次运行页面最下方的 “Artifacts” 里下载（保留 30 天）。
+# 这些安装包没有付费签名：第一次打开时按 desktop/README.md 里的说明点一次“仍要打开 / 仍要运行”即可。
+# 付费签名和公证（苹果开发者账号、Windows 代码签名证书）是可选的，见 desktop/BUILD.md 第 5 节；本文件不含任何密钥。
+name: 桌面安装包（Mac / Windows）
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, claude/round2-feedback]
+    tags: ["v*"]          # 打 v1.2.3 这样的标签时也做一份（标签推送不看下面的 paths）
+    paths:
+      - "desktop/**"
+      - "spc-lab/**"
+      - "datasets/**"
+      - "docs/knowledge/**"
+      - ".github/workflows/build-desktop.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHON_VERSION: "3.12"
+  NUMPY_VERSION: "2.5.5"
+  PYINSTALLER_VERSION: "6.22.3"
+  PYTHONUTF8: "1"           # Windows 上按 UTF-8 读写中文文件名和输出
+
+jobs:
+  build:
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-15
+            label: macOS-arm64
+          - os: macos-15-intel
+            label: macOS-x86_64
+          - os: windows-latest
+            label: Windows-x64
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: 安装打包工具（固定版本）
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "numpy==${NUMPY_VERSION}" "pyinstaller==${PYINSTALLER_VERSION}"
+          python -c "import sys, numpy, PyInstaller, tkinter; print(sys.version); print('numpy', numpy.__version__); print('PyInstaller', PyInstaller.__version__); print('Tk', tkinter.Tcl().eval('info patchlevel'))"
+
+      - name: 源码自检（控制图、过程能力、报告草稿）
+        working-directory: spc-lab
+        run: python -m spc_lab.studio --check
+
+      - name: 打包相关的测试
+        working-directory: spc-lab
+        run: python -m unittest tests.test_packaging -v
+
+      - name: 准备 Inno Setup（Windows）
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            Write-Host "机器上没有 Inno Setup 6，用 Chocolatey 安装"
+            choco install innosetup --no-progress -y
+            $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+          }
+          if (-not $iscc) { throw "Inno Setup 安装失败" }
+          Write-Host "ISCC: $iscc"
+          "ISCC=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      # 打包 → 运行打包好的程序做自检（算控制图、启动服务、访问 /api/presets 等）→ 做成 .dmg / Setup.exe / zip
+      - name: 制作安装包
+        run: python desktop/build_installer.py --require-setup
+
+      # 再从外面启动一次打包好的程序，用 curl 访问接口，确认双击启动的那条路也通
+      - name: 冒烟测试：启动服务并访问 /api/presets
+        run: |
+          if [ "$RUNNER_OS" = "macOS" ]; then
+            EXE="desktop/build-pyi/dist/SPC 科研控制台.app/Contents/MacOS/spc-console"
+          else
+            EXE="desktop/build-pyi/dist/SPC-Console/spc-console.exe"
+          fi
+          export SPC_LAB_HOME="$RUNNER_TEMP/spc-smoke"
+          "$EXE" --server-only --port 18765 &
+          PID=$!
+          ok=""
+          for i in $(seq 1 60); do
+            if curl -sf http://127.0.0.1:18765/api/presets -o presets.json; then ok=1; break; fi
+            sleep 1
+          done
+          kill "$PID" 2>/dev/null || true
+          if [ -z "$ok" ]; then
+            echo "打包好的程序 60 秒内没有应答"; cat "$SPC_LAB_HOME/desktop.log" 2>/dev/null | tail -50; exit 1
+          fi
+          python -c "import json; d=json.load(open('presets.json', encoding='utf-8')); assert d['presets'], d; print('presets:', len(d['presets']))"
+
+      - name: 上传安装包
+        uses: actions/upload-artifact@v6
+        with:
+          name: SPC-Console-${{ matrix.label }}
+          path: |
+            desktop/build-pyi/release/*.dmg
+            desktop/build-pyi/release/*.exe
+            desktop/build-pyi/release/*.zip
+            desktop/build-pyi/release/SHA256SUMS.txt
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: 失败时上传日志
+        if: failure()
+        uses: actions/upload-artifact@v6
+        with:
+          name: logs-${{ matrix.label }}
+          path: |
+            desktop/build-pyi/self-test.json
+            desktop/build-pyi/work/**/warn-*.txt
+            ~/.spc-lab/desktop.log
+          if-no-files-found: ignore
+          retention-days: 7
+
+      # ------------------------------------------------------------------ 可选：付费签名与公证（默认不运行）
+      # 需要你自己的苹果开发者账号（每年 99 美元）或 Windows 代码签名证书，并在仓库 Settings → Secrets 里
+      # 存好证书和密码后，再把下面的步骤取消注释。没有这些也能正常使用，只是第一次打开要多点一次“仍要打开”。
+      #
+      # - name: （可选）Mac 公证
+      #   if: runner.os == 'macOS' && env.APPLE_ID != ''
+      #   env:
+      #     APPLE_ID: ${{ secrets.APPLE_ID }}
+      #     APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      #     APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+      #   run: |
+      #     # 先导入证书并设置 SPC_MAC_SIGN_IDENTITY 后重新运行 build_installer.py，再：
+      #     xcrun notarytool submit desktop/build-pyi/release/*.dmg --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+      #     xcrun stapler staple desktop/build-pyi/release/*.dmg

@@ -24,7 +24,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..engine.process import FAULT_TYPES, NOISE_TYPES
-from . import analysis, api
+from . import analysis, api, demo
 from .api import InputError
 from .store import STORE
 
@@ -659,6 +659,7 @@ _transport: Callable[[str, Dict[str, str], Dict[str, Any], float], Dict[str, Any
 
 
 def _post(url, headers, body, key):
+    demo.guard("ai", AssistantError)   # 在线演示：不代访客联网调用 AI
     try:
         return _transport(url, headers, body, HTTP_TIMEOUT)
     except AssistantError as e:
@@ -770,10 +771,14 @@ ROUND = {"anthropic": (_anthropic_round, _anthropic_results), "openai": (_openai
 def status(req: Dict[str, Any] = None) -> Dict[str, Any]:
     out = SETTINGS.status()
     out["history"] = len(CONV.messages)
+    if demo.enabled():
+        out["demo"] = True
+        out["demo_message"] = demo.message("ai")
     return out
 
 
 def configure(req: Dict[str, Any]) -> Dict[str, Any]:
+    demo.guard("ai", AssistantError)   # 在线演示：不保存任何访客的密钥
     if SETTINGS.update(req):
         with CONV.lock:
             CONV.reset()
@@ -812,6 +817,7 @@ def _context_text(ctx: Any) -> str:
 
 
 def chat(req: Dict[str, Any]) -> Dict[str, Any]:
+    demo.guard("ai", AssistantError)   # 在线演示：不提供 AI
     message = str(req.get("message") or "").strip()
     if not message:
         raise InputError("请输入问题")
@@ -902,6 +908,7 @@ def _strip_deep(v: Any, depth: int = 0) -> Any:
 
 def explain(req: Dict[str, Any]) -> Dict[str, Any]:
     """把一个已算好的结果交给 AI 写一段解读；不调用任何工具，只能用结果里的数字。"""
+    demo.guard("ai", AssistantError)   # 在线演示：不提供 AI
     kind = req.get("kind")
     if kind not in EXPLAIN_KINDS:
         raise InputError("不支持的解读类型")
@@ -963,6 +970,7 @@ MAX_REPORT_CHARS = 16000
 
 def ai_report(req: Dict[str, Any]) -> Dict[str, Any]:
     """把规则写的报告草稿交给 AI 润色；不调用工具，只能用草稿里的数字。"""
+    demo.guard("ai", AssistantError)   # 在线演示：不提供 AI
     from . import draft as _draft
     lang = "en" if req.get("lang") == "en" else "zh"
     text = str(req.get("draft") or "").strip()

@@ -37,6 +37,8 @@ _DOI = re.compile(r"\b(10\.\d{4,9}/[^\s\"'<>\]\)]+)", re.I)
 
 # ====================================================================== Obsidian（只读）
 def _vault_root(vault: Any, folder: Any = "") -> Tuple[Path, Path]:
+    from . import demo
+    demo.guard("obsidian", InputError)   # 在线演示：不读服务器上的文件夹
     if not isinstance(vault, str) or not vault.strip() or len(vault) > 500:
         raise InputError("请填写 Obsidian 知识库文件夹的完整路径")
     root = Path(vault.strip()).expanduser()

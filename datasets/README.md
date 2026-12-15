@@ -2,10 +2,11 @@
 
 这个文件夹收集了适合做统计过程控制（SPC）研究的公开真实数据，方便你在不自己找数据的情况下，直接拿来画控制图、做多元监控、做故障诊断或因果分析。
 
-数据分两种情况：
+数据分三种情况：
 
-- **已放入仓库**：文件很小、许可明确允许再分发（美国政府作品 / 公有领域），直接在 `datasets/data/<名称>/` 里，打开就能用。
-- **需要下载**：许可不清楚、是 GPL / 无明确条款、或者文件太大，所以没有放进仓库。用下面这条命令下载到 `datasets/downloads/<名称>/`（这个文件夹已被 `.gitignore` 忽略，不会被提交）：
+- **已放入仓库**：文件很小、许可明确允许再分发（美国政府作品 / 公有领域，或 MIT 这类宽松许可），直接在 `datasets/data/<名称>/` 里，打开就能用。控制台“数据”页把它们列为**内置数据集**，每份都写了用途和“怎么用”，点一下就能载入、体检、分析。
+- **需要下载**：许可是 GPL / CC BY 但没能在整理时核对原文件、或文件稍大，所以没有放进仓库。用下面这条命令下载到 `datasets/downloads/<名称>/`（这个文件夹已被 `.gitignore` 忽略，不会被提交）。其中许可允许、文件小的几份（qcc 的 4 份、`skab`、`uci_synthetic_control`、`uci_steel_plates`、`uci_secom`）也可以在控制台“公开数据集目录”里点“下载到我的电脑”，下载后自动转成 CSV 并载入。
+- **只给下载链接**：文件很大（GB 级）或许可要在网页上读（NASA、TEP 大规模仿真等），脚本只打印官方下载链接，请在浏览器里下载。
 
 ```bash
 python datasets/download.py --list        # 看全部数据集
@@ -14,7 +15,9 @@ python datasets/download.py 名称          # 下载某一个，例如 python da
 
 下载前脚本会打印来源和许可，并提醒：**遵守每个数据集的许可是使用者自己的责任**。脚本只用 Python 标准库；下载的文件只当作数据读取，绝不会被执行；解压 zip 时会拒绝绝对路径和 `..` 路径；记录了 SHA-256 的文件下载后会自动校验，不一致就删除并报错。
 
-> **许可核查日期：2026-12-12。** 许可和网址可能变化，正式发表论文或发布软件前，请再到各来源页面核对一次。
+> **许可核查日期：2026-12-12（第一批）、2026-12-15（新增的条目和“常用网站”）。** 许可和网址可能变化，正式发表论文或发布软件前，请再到各来源页面核对一次。
+>
+> 控制台不直接执行这个脚本来读目录：`python3 datasets/download.py --write-json` 会把目录写成 `data/catalog.json`（桌面版只打包 `data/` 时也能显示目录）。改了 `download.py` 里的目录后请重新运行这条命令，自检会检查两者一致。
 
 ## 总览
 
@@ -38,8 +41,18 @@ python datasets/download.py 名称          # 下载某一个，例如 python da
 | `tep_braatz` | 多元化工过程，21 种故障 | 44 个文件，约 26 MB | 数据文件许可**未明确** | ⬇️ 下载 | 多元 SPC 基准（PCA、T²/Q）、故障诊断、因果溯源 |
 | `tep_rieth` | 大规模 TEP 仿真 | 数 GB | **未能核实** | ✋ 手动下载 | 大样本异常检测、深度学习基准 |
 | `cwru_bearing` | 振动信号，轴承故障标签 | 每个 .mat 约 4–6 MB | 页面**未写明许可** | ⬇️ 下载 | 振动监控、特征提取后的控制图、故障诊断 |
+| `nist_heat_flow_meter` | 单变量，受控校准数据 | 195 行 | NIST-PD | ✅ 是 | 受控基准、I-MR 图、随机性与正态性检验 |
+| `nist_filter_transmittance` | 短序列，强自相关 | 50 行 | NIST-PD | ✅ 是 | 采样过快导致的自相关，Shewhart 图前提 |
+| `nist_josephson_cryothermometry` | 整数读数序列 | 700 行 | NIST-PD | ✅ 是 | 测量分辨率（离散化）对检验和控制图的影响 |
+| `nist_ceramic_strength` | 析因试验 + 干扰因素 | 480 行 × 16 列 | NIST-PD | ✅ 是 | 方差分析、实验室/批次效应 |
+| `nab_machine_temperature` | 工业传感器序列，4 段异常窗口 | 22695 行 | MIT（NAB 仓库） | ✅ 是 | 真实数据上的检出延迟比较、EWMA/CUSUM、残差图 |
+| `skab` | 多传感器（8 个），异常与变点标签 | 5 个 CSV，约 1.2 MB | GPL-3.0 | ⬇️ 下载（网页可一键下载） | 多元异常检测、变点检测 |
+| `uci_gas_drift` | 16 个传感器、36 个月的漂移 | 9.5 MB zip | CC BY 4.0 | ⬇️ 下载 | 传感器缓慢漂移、批次间分布变化 |
+| `nasa_cmapss` | 发动机退化仿真，全寿命轨迹 | zip，大小未核实 | NASA 页面**无明确许可** | 🔗 只给链接 | 退化监控、剩余寿命、多元早期报警 |
+| `nasa_ims_bearing` | 轴承全寿命振动 | 大（GB 级），大小未核实 | NASA 页面**无明确许可** | 🔗 只给链接 | 全寿命退化监控 |
+| `tep_dtu_reinartz` | 扩展 TEP，28 种故障、6 种工况 | 大，大小未核实 | **未能核实** | 🔗 只给链接 | 多工况过程监控 |
 
-关于“已放入仓库”的数据：只有 NIST 的 7 个数据集被放进来，全部来自 NIST 官方 GitHub 仓库 `usnistgov/dataplot`（与 e-Handbook 数据页同一批文件），总共约 210 KB。
+关于“已放入仓库”的数据：NIST 的 11 个数据集全部来自 NIST 官方 GitHub 仓库 `usnistgov/dataplot`（与 e-Handbook 数据页同一批文件）；NAB 的 1 个来自 Numenta 官方 GitHub 仓库（MIT 许可，许可文本随数据一起放在文件夹里）。`data/` 总共约 1.2 MB。
 
 关于 SHA-256：NIST、qcc、`tep_braatz` 的文件在 2026-12-12 实际下载并记录了 SHA-256，下载时会校验。UCI、CWRU 的网站在整理目录时的运行环境里无法访问，所以**没有记录哈希**；下载这些时脚本会打印实际算出的哈希，请你自己记录。
 
@@ -127,6 +140,43 @@ rows = list(csv.DictReader(open("datasets/data/nist_wafer_defects/wafer_defects.
 - 变量：`date`（ISO 日期，由文件中的月/日/两位年份拼成）、`month`、`day`、`year`、`resistance`（原文件只写“RESISTOR VALUE”，没有给单位）。
 - 适合：缓慢漂移、I-MR 图、CUSUM、趋势检测、非等间隔时间序列。
 
+### nist_heat_flow_meter — 热流计校准系数（2026-12-15 加入）
+
+- 来源页：<https://www.itl.nist.gov/div898/handbook/eda/section4/eda4281.htm>（e-Handbook 1.4.2.8）
+- 文件：`ZARR13.DAT`、`heat_flow_meter.csv`（列 `t`、`calibration_factor`）
+- 已核对：均值 9.261460、标准差 0.022789，与手册 eda4283 页一致；手册结论是位置、波动、随机性、正态四个假设都成立。
+- 适合：受控过程的基准数据、I-MR 图、和自相关数据对照。
+
+### nist_filter_transmittance — 滤光片透射率（2026-12-15 加入）
+
+- 来源页：<https://www.itl.nist.gov/div898/handbook/eda/section4/eda4261.htm>（e-Handbook 1.4.2.6）
+- 文件：`MAVRO.DAT`、`filter_transmittance.csv`（列 `t`、`transmittance`）
+- 已核对：均值 2.001856（手册 2.001857，四舍五入差异）；手册给出一阶自相关 0.94，结论是数据不随机。
+- 适合：采样过快导致的自相关、Shewhart 图前提不成立时的后果。
+
+### nist_josephson_cryothermometry — 约瑟夫森结低温计读数（2026-12-15 加入）
+
+- 来源页：<https://www.itl.nist.gov/div898/handbook/eda/section4/eda4241.htm>（e-Handbook 1.4.2.4）
+- 文件：`SOULEN.DAT`（每行 5 个读数）、`cryothermometry.csv`（按读取顺序展开，列 `t`、`counts`）
+- 已核对：700 个读数，均值 2898.561、标准差 1.305（手册 eda4243 页 2898.562、1.305）。
+- 适合：整数读数（测量分辨率）对正态性检验和控制图的影响。
+
+### nist_ceramic_strength — 陶瓷强度加工试验（2026-12-15 加入）
+
+- 来源页：<https://www.itl.nist.gov/div898/handbook/eda/section4/eda42a1.htm>（e-Handbook 1.4.2.10）
+- 文件：`JAHANMI2.DAT`、`ceramic_strength.csv`（16 列：`run`、`lab`、`bar`、`test_set`、`strength`、`table_speed`、`down_feed`、`wheel_grit`、`direction`、`treatment`、`set_in_lab`、`coded_lab`、`rep`、`batch`、`sblab`、`set2`；编码因子保持 −1/+1）
+- 已核对：480 行（纵向一半）；两个批次的均值 688.999、611.156，与手册 eda42a3 页一致。
+- 适合：带干扰因素（实验室、批次）的析因试验、方差分析。
+
+### nab_machine_temperature — 工业机器温度（NAB，2026-12-15 加入）
+
+- 来源：Numenta Anomaly Benchmark，<https://github.com/numenta/NAB>，文件 `data/realKnownCause/machine_temperature_system_failure.csv`（未改动）
+- 许可：NAB 仓库的 MIT 许可（<https://github.com/numenta/NAB/blob/master/LICENSE.txt>）；MIT 要求副本附带许可声明，所以 `LICENSE.txt` 原样放在同一文件夹。
+- 建议引用：Ahmad, S., Lavin, A., Purdy, S., & Agha, Z. (2017). Unsupervised real-time anomaly detection for streaming data. *Neurocomputing* 262, 134–147。
+- 内容：一台大型工业机器内部部件的温度，5 分钟一个点，2013-12-02 至 2014-02-19，共 22695 行。NAB 的说明：第一次异常是计划停机，第二次很难察觉、直接导致了第三次的灾难性故障。
+- `anomaly_windows.csv`：从 NAB 的 `labels/combined_windows.json` 和 `combined_labels.json` 摘出的 4 段异常窗口（第 2127–2693、3704–4270、16058–16624、19233–19799 行）。
+- 控制台载入时只取前 20000 行（“多图对比”页真实数据最多 2 万行，4 段窗口都在内），并加两列 `t`（行号）和 `in_anomaly_window`（窗口内为 1）。
+
 ---
 
 ## 二、需要下载的数据
@@ -208,12 +258,75 @@ rows = list(csv.DictReader(open("datasets/data/nist_wafer_defects/wafer_defects.
 - 适合：振动信号特征（RMS、峭度）提取后做控制图、故障诊断、可解释特征。
 - 读取：`.mat` 是 MATLAB 格式，需要 `scipy.io.loadmat`（scipy 不是标准库，需要另外安装）。
 
+### skab — Skoltech 异常基准（2026-12-15 加入）
+
+- 来源：<https://github.com/waico/SKAB>
+- 许可：GPL-3.0（仓库的 LICENSE）。因为是 GPL，没有放进仓库；GPL 允许下载使用，控制台可以一键下载。
+- 引用：Katser, I. D., & Kozitsin, V. O. (2020). Skoltech Anomaly Benchmark (SKAB). Kaggle. <https://doi.org/10.34740/KAGGLE/DSV/1693952>
+- 脚本下载 35 个文件里的 5 个（都记录了 SHA-256）：`anomaly-free.csv`（无故障，9405 行）、`valve1_0.csv`、`valve1_1.csv`、`valve2_0.csv`、`other_13.csv`。分号分隔；列为 `datetime`、两个加速度计、电流、压力、温度、热电偶、电压、流量，带故障的文件最后两列是 `anomaly`、`changepoint`（0/1）。
+- 适合：多元异常检测与变点检测、检出延迟。
+
+### uci_gas_drift — 气体传感器阵列漂移（2026-12-15 加入）
+
+- 来源页：<https://archive.ics.uci.edu/dataset/224/gas+sensor+array+drift+dataset>；许可 CC BY 4.0（页面原文 “This dataset is licensed under a Creative Commons Attribution 4.0 International (CC BY 4.0) license.”）
+- 引用：Vergara, A. (2012). Gas Sensor Array Drift Dataset [Dataset]. UCI Machine Learning Repository. <https://doi.org/10.24432/C5RP6W>
+- 规模：13910 个样本、16 个传感器 × 8 个特征，分 10 个时间批次；zip 9.5 MB。文件是稀疏的 `标签 特征号:值` 文本格式，载入控制台前要先转换。
+
+### UCI 数据的“下载到我的电脑”
+
+`uci_synthetic_control`、`uci_steel_plates`、`uci_secom` 在控制台里下载后会自动转成 CSV：合成控制图是宽表（`series`、`pattern`、`x1`–`x60`）；钢板缺陷加了表头和一列 `fault`；SECOM 因为控制台每份数据最多 500 列，拆成 `secom_part1.csv`、`secom_part2.csv` 两份（都带 `row`、`timestamp`、`pass_fail`）。转换只接受数字，其他内容一律报错。2026-12-15 再次打开了四个 UCI 页面，许可都是 CC BY 4.0。
+
 ---
 
-## 三、运行自检
+## 三、只给下载链接的数据
+
+### nasa_cmapss — NASA 涡扇发动机退化仿真（C-MAPSS）
+
+- 来源：NASA 预测中心（PCoE）数据仓库 <https://www.nasa.gov/content/prognostics-center-of-excellence-data-set-repository>
+- 下载链接：<https://phm-datasets.s3.amazonaws.com/NASA/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip>
+- 许可：页面**没有写明许可**（2026-12-15 查看），只说使用者自担风险，并请发表时致谢该数据仓库和数据提供者。data.gov 上对应条目写 “License not specified”。
+- 引用：Saxena, A., Goebel, K., Simon, D., & Eklund, N. (2008). Damage propagation modeling for aircraft engine run-to-failure simulation. PHM 2008。
+- 内容：FD001–FD004 四组，每行是发动机编号、循环数、3 个工况设定、21 个传感器。
+
+### nasa_ims_bearing — NASA / IMS 轴承全寿命数据
+
+- 来源同上；下载链接：<https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip>
+- 许可同上（页面无明确许可）。引用：Qiu, H., Lee, J., Lin, J., & Yu, G. (2006). Wavelet filter-based weak signature detection method and its application on rolling element bearing prognostics. *Journal of Sound and Vibration* 289, 1066–1090。
+- 内容：3 次全寿命试验，每个文件是 1 秒的振动快照；解压后很大。
+
+### tep_dtu_reinartz — 扩展 TEP 数据（DTU）
+
+- 来源页：<https://data.dtu.dk/articles/dataset/Tennessee_Eastman_Reference_Data_for_Fault-Detection_and_Decision_Support_Systems/13385936>
+- 许可：2026-12-15 读取页面时没有读到许可，**未能核实**，请在浏览器里查看。
+- 引用：Reinartz, C., Kulahci, M., & Ravn, O. (2021). An extended Tennessee Eastman simulation dataset for fault-detection and decision support systems. *Computers & Chemical Engineering*。
+
+另外 `tep_rieth`（Harvard Dataverse，<https://doi.org/10.7910/DVN/6C3JR1>）和 `cwru_bearing`（数据下载页 <https://engineering.case.edu/bearingdatacenter/download-data-file>）也在控制台里显示下载链接。
+
+---
+
+## 四、常用开源数据集网站
+
+（2026-12-15 打开核对过网址）
+
+| 网站 | 能找到什么 |
+|---|---|
+| UCI Machine Learning Repository <https://archive.ics.uci.edu/> | 每个数据集写明许可（多为 CC BY 4.0）；SECOM、钢板缺陷、液压系统、合成控制图模式、气体传感器漂移 |
+| NIST/SEMATECH e-Handbook 数据集 <https://www.itl.nist.gov/div898/handbook/datasets.htm> | 统计手册全部案例数据，公有领域；控制图、量具、时间序列的教科书级实测数据 |
+| NASA 预测中心数据仓库 <https://www.nasa.gov/content/prognostics-center-of-excellence-data-set-repository> | 发动机、轴承、电池、铣削等全寿命退化数据，直接给 zip |
+| PHM Society 数据挑战赛 <https://phmsociety.org/data-challenge/> | 历年故障诊断与健康管理竞赛数据 |
+| Harvard Dataverse <https://dataverse.harvard.edu/> | 论文配套数据，有 DOI，如 Rieth 等的大规模 TEP 仿真 |
+| Zenodo <https://zenodo.org/> | CERN 和 OpenAIRE 运营的开放仓库，很多过程监控论文的数据和代码 |
+| Kaggle Datasets <https://www.kaggle.com/datasets> | 社区上传的数据（含 SKAB），许可因数据集而异，转载的要追溯原始出处 |
+| OpenML <https://www.openml.org/> | 开放的机器学习数据和实验平台，适合找分类/异常检测基准 |
+| Hugging Face Datasets <https://huggingface.co/datasets> | 大型数据集目录；原 Papers with Code 已于 2025 年 7 月停止服务，其数据集索引的存档在 Hugging Face |
+| GitHub <https://github.com/> | NAB、SKAB、TEP 镜像等基准，下载链接稳定；注意仓库许可（GPL 等） |
+
+---
+
+## 五、运行自检
 
 ```bash
 python -m unittest discover -s datasets -p "test_*.py" -v
 ```
 
-它会检查：仓库内每个 CSV 都存在、能解析、行列数正确；原始 `.DAT` 文件哈希没变；总大小不超标；`download.py --list` 能运行。
+它会检查：仓库内每个 CSV 都存在、能解析、行列数正确；原始文件哈希没变；与手册公布的均值一致；总大小不超标；`download.py --list` 能运行；目录里每条都有中文说明、许可、出处和链接；`data/catalog.json` 与 `download.py` 一致；UCI 转换器在小样例上正确、遇到非数字会报错。

@@ -754,6 +754,8 @@ ZOTERO_BASE = "http://127.0.0.1:23119/api/users/0/"
 
 def _zotero_get(route: str) -> Any:
     """读本机 Zotero 桌面版的官方本地接口（只读；需在 Zotero 设置 → 高级里允许其他应用通信）。"""
+    from . import demo
+    demo.guard("zotero", InputError)   # 在线演示：连不到访客电脑上的 Zotero
     req = urllib.request.Request(ZOTERO_BASE + route, headers={"Zotero-API-Version": "3"})
     try:
         with urllib.request.urlopen(req, timeout=10) as res:

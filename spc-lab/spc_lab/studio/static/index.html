@@ -202,21 +202,17 @@
 </section>
 
 <section class="tab hidden" id="tab-data">
-<div class="pagehead"><h1>数据</h1><p>导入 CSV / Excel，或生成模拟数据；所有分析页都从这里取数据。</p></div>
-  <div class="panel">
-    <h2>数据集</h2>
-    <p class="small">这里的数据集在控制台运行期间可用；想下次打开还在，点“保存到我的数据集”。</p>
-    <div id="dsList" class="scroll"></div>
+<div class="pagehead dp-head">
+  <div><h1>数据</h1><p>先生成模拟数据或选一份内置数据集，所有分析页都从这里取数据；自己的 CSV / Excel 点右上角“导入文件”。</p></div>
+  <div class="dp-headops">
+    <button type="button" class="primary" id="importOpen" aria-haspopup="dialog" aria-controls="importModal"><span class="ico" data-icon="file"></span>导入文件</button>
+    <button type="button" class="btn-small" id="dpFoldAll" title="把下面各部分都收起来，只看标题">全部收起</button>
   </div>
-  <div class="panel"><div id="healthBox"></div></div>
-  <div class="panel"><div id="libraryBox"></div></div>
-  <div class="panel">
-    <h2>公开数据集目录</h2>
-    <p class="small">这些是仓库整理的公开 SPC 数据。“本机已有”的点“载入”即可在各页使用；其余需要先在终端运行下载命令（下载时会显示许可，遵守许可是使用者的责任）。</p>
-    <div id="dsCatalog" class="scroll"></div>
-  </div>
-  <div class="panel" id="importPanel">
-    <h2>导入文件</h2>
+</div>
+<div class="dp-modal hidden" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
+  <div class="dp-modal-box panel" id="importPanel">
+    <button type="button" class="dp-x" id="importClose" aria-label="关闭" title="关闭（Esc）">×</button>
+    <h2 id="importTitle">导入文件</h2>
     <p class="small">支持 CSV / TXT（逗号、制表符、分号分隔，自动识别 UTF-8 和 GBK 编码）和 Excel .xlsx（旧版 .xls 请先另存为 .xlsx）。文件只在你的电脑上读取。空白、NA、*、# N/A 等记为缺失值。</p>
     <input id="file" type="file" accept=".csv,.txt,.tsv,.xlsx">
     <div id="impBox" class="hidden">
@@ -232,22 +228,29 @@
     </div>
     <div id="impMsg" class="msg"></div>
   </div>
-  <div class="panel">
-    <h2>生成模拟数据</h2>
-    <p class="small">过程、故障和 δ、τ 沿用“模拟与 ARL”页左侧的设置。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。</p>
-    <div class="row">
-      <div><label for="simLen">行数</label><input id="simLen" type="number" min="10" max="100000" step="50" value="200"></div>
-      <div><label for="simMean">均值</label><input id="simMean" type="number" step="any" value="0"></div>
-      <div><label for="simSd">标准差</label><input id="simSd" type="number" step="any" min="0" value="1"></div>
-      <div><label for="simSeed">随机种子</label><input id="simSeed" type="number" step="1" min="0" value="1"></div>
-    </div>
-    <label for="simName">名称（可不填）</label><input id="simName" placeholder="例如：模拟轴径，均值偏移 1σ">
-    <div class="actions"><button class="primary" id="simDs">生成数据集</button></div>
-    <div id="simDsMsg" class="msg"></div>
+</div>
+
+<details class="panel dp-sec" id="dpSim" open>
+  <summary><h2>生成模拟数据</h2><span class="dp-sum">按设定的过程和故障生成一份数据集</span></summary>
+  <p class="small">过程、故障和 δ、τ 沿用“模拟与 ARL”页左侧的设置。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。</p>
+  <div class="row">
+    <div><label for="simLen">行数</label><input id="simLen" type="number" min="10" max="100000" step="50" value="200"></div>
+    <div><label for="simMean">均值</label><input id="simMean" type="number" step="any" value="0"></div>
+    <div><label for="simSd">标准差</label><input id="simSd" type="number" step="any" min="0" value="1"></div>
+    <div><label for="simSeed">随机种子</label><input id="simSeed" type="number" step="1" min="0" value="1"></div>
   </div>
-  <div class="panel"><div id="dsPreview"></div></div>
-  <div class="panel hidden" id="tfPanel">
-    <h2>整理当前数据集</h2>
+  <label for="simName">名称（可不填）</label><input id="simName" placeholder="例如：模拟轴径，均值偏移 1σ">
+  <div class="actions"><button class="primary" id="simDs">生成数据集</button></div>
+  <div id="simDsMsg" class="msg"></div>
+</details>
+
+<details class="panel dp-sec" id="dpList" open>
+  <summary><h2>数据集</h2><span class="dp-sum" id="dpListSum">各页正在使用的数据集</span></summary>
+  <p class="small">这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。内置数据集和示例数据不用保存，每次都能重新载入。</p>
+  <div id="dsList" class="scroll"></div>
+  <div id="dsPreview"></div>
+  <div class="hidden dp-sub" id="tfPanel">
+    <h3>整理当前数据集</h3>
     <p class="small">每个操作都会生成一个新数据集，原数据不变。</p>
     <label for="tfCols">选择列（按住 ⌘ 可多选）</label>
     <select id="tfCols" multiple size="6"></select>
@@ -262,6 +265,34 @@
     </div>
     <div id="tfMsg" class="msg"></div>
   </div>
+</details>
+
+<details class="panel dp-sec" id="dpBuiltin" open>
+  <summary><h2>内置数据集</h2><span class="dp-sum">真实公开数据，带出处和许可，即拿即用</span></summary>
+  <p class="small">系统自带的真实数据（美国 NIST 公有领域数据、NAB 的 MIT 许可数据），可以直接做研究、写进论文（请按“出处与引用”注明来源）。每份都写了用途和“怎么用”；点“载入”放进数据集列表，或直接点“用它分析…”“数据体检”。</p>
+  <div id="builtinBox"></div>
+</details>
+
+<details class="panel dp-sec" id="dpLibrary" open>
+  <summary><h2>我的数据集</h2><span class="dp-sum">保存在这台电脑上，下次打开还在</span></summary>
+  <div id="libraryBox"></div>
+</details>
+
+<details class="panel dp-sec" id="dpSamples">
+  <summary><h2>示例数据（教学用）</h2><span class="dp-sum">模拟数据，故障位置已知，用来学会各页功能</span></summary>
+  <p class="small">这些是固定随机种子的模拟数据，答案已知，教程和各页的“运行示例”都用它们。做研究请用上面的内置数据集或自己的数据。</p>
+  <div id="sampleBox"></div>
+</details>
+
+<div class="panel"><div id="healthBox"></div></div>
+
+<details class="panel dp-sec" id="dpCatalog">
+  <summary><h2>公开数据集目录</h2><span class="dp-sum" id="dsCatalogSum">开源 SPC / 过程监控数据：已放进仓库的、可下载的和只给链接的</span></summary>
+  <p class="small">“已在仓库”的点“载入”即可；“可下载”的点“下载到我的电脑”（只对许可允许、文件小的开放）或复制下载命令；文件大或许可不明的只给官方下载链接，请在浏览器里打开、读许可后自己下载，再用右上角“导入文件”导入。遵守各数据集的许可是使用者的责任。</p>
+  <div id="dsCatalog" class="scroll"></div>
+  <h3>常用开源数据集网站</h3>
+  <div id="dsSites"></div>
+</details>
 </section>
 
 <section class="tab hidden" id="tab-cc">

@@ -429,10 +429,12 @@ function nextInit() {
   p.dataset.ready = "1";
   const saved = lsGet(NEXT_KEY, null);
   nextSetOpen(saved === null ? !nextNarrow() : (!!saved && !nextNarrow()), false);
-  const b = $("nextBtn"); if (b) b.onclick = () => nextSetOpen(p.classList.contains("hidden"), !nextNarrow());
+  const b = $("nextBtn"); if (b) b.onclick = () => { const open = p.classList.contains("hidden"); nextSetOpen(open, !nextNarrow()); if (open && p._closable) p._closable.touch(); };
   const c = $("nextClose"); if (c) c.onclick = () => nextSetOpen(false, !nextNarrow());
   document.addEventListener("pageshown", ev => { NEXT_PAGE = ev.detail.name; nextRender(); });
-  document.addEventListener("keydown", ev => { if (ev.key === "Escape" && nextNarrow() && !p.classList.contains("hidden")) nextSetOpen(false, false); });
+  // 窄窗口时它盖在内容上面，是浮层：Esc 或点外面就收起（宽窗口时是固定的侧栏，只用 × 或顶栏按钮收起）
+  p._closable = makeClosable(p, { button: false, outside: true, ignore: [b], isOpen: () => nextNarrow() && !p.classList.contains("hidden"),
+                    onClose: () => nextSetOpen(false, false) });
   // 窗口从宽变窄时先收起（免得盖住内容），变宽时恢复记住的状态
   const mq = window.matchMedia && window.matchMedia("(max-width: 1099px)");
   const onMq = () => nextSetOpen(mq.matches ? false : lsGet(NEXT_KEY, true) !== false, false);
@@ -488,11 +490,14 @@ function insightBlock(interp, kind, result) {
       btn.disabled = true; note.textContent = "正在请 AI 写解读……";
       try {
         const r = await post("/api/ai/explain", { kind, lang: (typeof LANG !== "undefined" ? LANG : "zh"), result: slimForAi(result) });
-        aiBox.textContent = r.text || "（AI 没有给出文字）"; aiBox.classList.remove("hidden");
+        aiBox.textContent = "";
+        aiBox.append(closeButton(() => aiBox.classList.add("hidden")), el("span", {}, r.text || "（AI 没有给出文字）"));
+        aiBox.classList.remove("hidden");
         note.textContent = r.note || "以下由 AI 根据上面的结果写成，请核对数字。";
       } catch (e) { note.textContent = e.message; }
       btn.disabled = false;
     };
+    makeCollapsible(box, { header: head });   // 解读较长，可以收起；重画时保留开合状态
   };
   draw();
   document.addEventListener("langchange", () => { if (box.isConnected) draw(); });
@@ -533,8 +538,180 @@ function downloadSVG(svg, name) {
   const a = el("a", { href: URL.createObjectURL(blob), download: name + ".svg" }); a.click();
 }
 
+// ---------------------------------------------------------------- 面板折叠与关闭（各页共用）
+// makeCollapsible(box, {header, title, open, key, onToggle})：把 box 的标题行变成开关（右侧有箭头），收起后只留标题行。
+//   header：作标题行的元素（默认取 box 的第一个子元素，须是 h2 / h3 / h4）；没有标题行时可给 title，自动在最前面加一个 h3。
+//   open：默认是否展开（默认 true）；key：给了就把收起 / 展开记在本地，下次打开同一面板时沿用。
+//   返回控制器 {box, header, toggle, open(), close(), toggleOpen(), isOpen(), set(open, save)}，同时挂在 box._pu 上。
+//   对同一个 box 重复调用是安全的：标题行还在就直接返回原控制器；标题行被重画了就挂到新标题行上，并保留原来的开合状态。
+// makeClosable(box, {onClose, esc, outside, button, header, isOpen, ignore, label})：临时浮层 / 抽屉 / 弹出框用。
+//   加一个 × 按钮（button:false 时不加），Esc 关闭（只关最上面那一个），outside:true 时点浮层外面也关闭。
+//   返回 {close(), touch(), destroy(), button}；浮层再次打开时调用 touch()，让它成为 Esc 先关的那一个。
+// closeButton(onClick, label)：做一个统一样式的 × 按钮。
+// enhancePanels(root)：给页面上带标题行的 .panel（以及只装着一个 xxxOut 结果区的 .panel）都加上折叠开关；
+//   新加入页面的面板会自动处理。<details>、对话框（role=dialog）里的面板不处理；不想要开关的面板加 data-nocollapse 属性。
+const PANEL_KEY = "spc-panel-collapsed";
+const PU_LABEL = { collapse: "收起", expand: "展开", close: "关闭", result: "结果" };
+const puT = (s) => (typeof tr === "function" ? tr(s) : s);
+if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, { "收起": "Collapse", "展开": "Expand", "关闭": "Close", "结果": "Results",
+  "体检结果": "Check results", "清除结果": "Clear results", "收起列表": "Hide list", "收起（Esc）": "Collapse (Esc)" });
+function panelUiStyle() {
+  if (typeof document === "undefined" || !document.head || !document.createElement) return;
+  if (document.getElementById && document.getElementById("panel-ui")) return;
+  const s = document.createElement("style");
+  s.setAttribute("id", "panel-ui");
+  s.textContent = `
+.pu-head { cursor:pointer; display:flex; align-items:center; gap:8px; }
+.pu-head > .pu-toggle { margin-left:auto; flex:none; border:none; background:transparent; padding:2px 4px; color:var(--muted,#7b877e);
+  line-height:0; border-radius:6px; cursor:pointer; }
+.pu-head > .pu-toggle:hover { background:var(--mint,#e8f1eb); color:var(--green,#276650); }
+.pu-head > .pu-toggle svg { transition:transform .15s ease; }
+.pu-box.pu-collapsed > .pu-head > .pu-toggle svg { transform:rotate(-90deg); }
+.pu-box.pu-collapsed > :not(.pu-head) { display:none !important; }
+.pu-box.pu-collapsed > .pu-head { margin-bottom:0; }
+.pu-close { border:none; background:transparent; padding:2px 4px; line-height:0; color:var(--muted,#7b877e); border-radius:6px; cursor:pointer; }
+.pu-close:hover { background:#fdecea; color:var(--bad,#c0392b); }
+.aitext > .pu-close, .health-aibox > .pu-close { float:right; margin:-4px -6px 0 6px; }
+`;
+  document.head.append(s);
+}
+function closeButton(onClick, label) {
+  const t = puT(label || PU_LABEL.close);
+  const b = el("button", { type: "button", class: "pu-close", title: t, "aria-label": t });
+  b.innerHTML = iconSvg("close");
+  b.addEventListener("click", (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); onClick(ev); });
+  return b;
+}
+function makeCollapsible(box, opts = {}) {
+  if (!box) return null;
+  panelUiStyle();
+  const old = box._pu;
+  const oldAlive = old && !(typeof old.header.contains === "function" && !old.header.contains(old.toggle))
+    && !(typeof box.contains === "function" && !box.contains(old.header));
+  if (oldAlive && (!opts.header || opts.header === old.header)) return old;
+  let header = opts.header || null;
+  if (!header) {
+    const first = box.firstElementChild || (box.children || []).find(c => c && c.tagName);
+    if (first && /^H[234]$/i.test(first.tagName || "")) header = first;
+  }
+  if (!header && opts.title) {
+    header = el(opts.headTag || "h3", { class: "pu-made" }, puT(opts.title));
+    if (typeof box.prepend === "function") box.prepend(header); else box.append(header);
+  }
+  if (!header) return null;
+  const stored = opts.key ? lsGet(PANEL_KEY, {}) : {};
+  let isOpen = opts.key && typeof stored[opts.key] === "boolean" ? !stored[opts.key]
+    : (old ? old.isOpen() : (opts.open === undefined ? true : !!opts.open));
+  box.classList.add("pu-box");
+  header.classList.add("pu-head");
+  const toggle = el("button", { type: "button", class: "pu-toggle" });
+  toggle.innerHTML = iconSvg("chevron");
+  header.append(toggle);
+  const ctrl = {
+    box, header, toggle, key: opts.key || null,
+    isOpen: () => isOpen,
+    set(open, save = true) {
+      isOpen = !!open;
+      box.classList.toggle("pu-collapsed", !isOpen);
+      toggle.setAttribute("aria-expanded", isOpen ? "true" : "false");
+      const t = puT(isOpen ? PU_LABEL.collapse : PU_LABEL.expand);
+      toggle.setAttribute("title", t); toggle.setAttribute("aria-label", t);
+      if (save && ctrl.key) { const st = lsGet(PANEL_KEY, {}); if (isOpen) delete st[ctrl.key]; else st[ctrl.key] = true; lsSet(PANEL_KEY, st); }
+      if (typeof opts.onToggle === "function") opts.onToggle(isOpen);
+    },
+    open() { ctrl.set(true); }, close() { ctrl.set(false); }, toggleOpen() { ctrl.set(!isOpen); },
+  };
+  toggle.addEventListener("click", (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); ctrl.toggleOpen(); });
+  header.addEventListener("click", (ev) => {
+    const t = ev && ev.target;
+    // 标题行里的其他按钮、链接、输入框照常工作，不触发折叠
+    if (t && t !== header && typeof t.closest === "function" && t.closest("button, a, input, select, textarea, label, summary")) return;
+    ctrl.toggleOpen();
+  });
+  ctrl.set(isOpen, false);
+  box._pu = ctrl;
+  return ctrl;
+}
+
+// Esc 只关最上面（最近打开）的一个浮层
+const CLOSABLES = [];
+let closableKeysOn = false;
+function closableEsc(ev) {
+  if (!ev || ev.key !== "Escape" || ev.defaultPrevented) return false;
+  for (let i = CLOSABLES.length - 1; i >= 0; i--) {
+    const c = CLOSABLES[i];
+    if (c.dead) { CLOSABLES.splice(i, 1); continue; }
+    if (c.esc && c.isOpen()) { if (ev.preventDefault) ev.preventDefault(); c.close(); return true; }
+  }
+  return false;
+}
+function closableKeys() {
+  if (closableKeysOn || typeof document === "undefined" || !document.addEventListener) return;
+  closableKeysOn = true;
+  document.addEventListener("keydown", closableEsc);
+  document.addEventListener("pointerdown", (ev) => {
+    const t = ev && ev.target;
+    CLOSABLES.slice().forEach(c => {
+      if (!c.outside || c.dead || !t || !c.isOpen()) return;
+      if (typeof c.box.contains === "function" && c.box.contains(t)) return;
+      if (c.ignore.some(n => n && typeof n.contains === "function" && n.contains(t))) return;
+      c.close();
+    });
+  }, true);
+}
+function makeClosable(box, opts = {}) {
+  if (!box) return null;
+  panelUiStyle(); closableKeys();
+  const c = {
+    box, esc: opts.esc !== false, outside: !!opts.outside, ignore: opts.ignore || [], dead: false, button: null,
+    isOpen: opts.isOpen || (() => !box.classList.contains("hidden") && box.isConnected !== false),
+    close() { if (typeof opts.onClose === "function") opts.onClose(); else box.classList.add("hidden"); },
+    touch() { const i = CLOSABLES.indexOf(c); if (i >= 0) CLOSABLES.splice(i, 1); if (!c.dead) CLOSABLES.push(c); },
+    destroy() { c.dead = true; const i = CLOSABLES.indexOf(c); if (i >= 0) CLOSABLES.splice(i, 1); },
+  };
+  if (opts.button !== false) {
+    c.button = closeButton(() => c.close(), opts.label);
+    (opts.header || box).append(c.button);
+  }
+  CLOSABLES.push(c);
+  return c;
+}
+
+function enhancePanels(root) {
+  root = root || (typeof document !== "undefined" ? document : null);
+  if (!root || typeof root.querySelectorAll !== "function") return 0;
+  let n = 0;
+  root.querySelectorAll(".panel").forEach(p => {
+    // <details> 自己就能收起；对话框里的面板用对话框自己的关闭按钮；data-nocollapse 表示不要开关
+    if ((p.tagName || "").toUpperCase() === "DETAILS" || (typeof p.closest === "function" && p.closest("[data-nocollapse], [role=dialog]"))) return;
+    if (p._pu && !(typeof p.contains === "function" && (!p.contains(p._pu.toggle) || !p.contains(p._pu.header)))) return;
+    const first = p.firstElementChild;
+    if (!first) return;
+    const sec = typeof p.closest === "function" ? p.closest("section.tab") : null, page = sec ? sec.id.replace(/^tab-/, "") : "";
+    let opts = null;
+    if (/^H[234]$/i.test(first.tagName || "")) opts = { header: first, key: p.id ? "#" + p.id : `${page}:${first.textContent.trim().slice(0, 40)}` };
+    else if (p.children.length === 1 && /Out$/.test(first.id || "")) opts = { title: PU_LABEL.result, key: `${page}:#${first.id}` };
+    if (opts && makeCollapsible(p, opts)) n++;
+  });
+  return n;
+}
+function panelUiInit() {
+  panelUiStyle(); closableKeys();
+  enhancePanels(document);
+  document.addEventListener("pageshown", () => enhancePanels(document));
+  if (typeof MutationObserver === "function" && document.body) {
+    let pending = false;
+    new MutationObserver(() => {
+      if (pending) return; pending = true;
+      setTimeout(() => { pending = false; enhancePanels(document); }, 30);
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+}
+if (typeof window !== "undefined") Object.assign(window, { makeCollapsible, makeClosable, closeButton, enhancePanels });
+
 // 左上角标题与面包屑：点一下回到首页
 document.addEventListener("DOMContentLoaded", () => {
+  panelUiInit();
   fillIcons();
   const home = e => { if (e) e.preventDefault(); goPage("home"); };
   const b = document.getElementById("brandHome");
@@ -543,4 +720,4 @@ document.addEventListener("DOMContentLoaded", () => {
   if (c) c.addEventListener("click", home);
 });
 
-if (typeof module !== "undefined") module.exports = { ICONS, MODULES, PAGE_ICONS, PAGE_TITLES, NEXT_STEPS, iconSvg, moduleOf };
+if (typeof module !== "undefined") module.exports = { ICONS, MODULES, PAGE_ICONS, PAGE_TITLES, NEXT_STEPS, iconSvg, moduleOf, makeCollapsible, makeClosable, closeButton, enhancePanels };

@@ -76,6 +76,12 @@ class Dataset:
     files: list[RemoteFile] = field(default_factory=list)
     manual_note: str = ""  # set when the files cannot be fetched automatically
     notes: str = ""
+    # ---- fields used by the console's "public dataset catalog" (spc-lab, data page) ----
+    title_zh: str = ""  # short Chinese title
+    use_zh: str = ""  # one line: what SPC research it suits
+    link: str = ""  # official page where a person can download it by hand (defaults to source_page)
+    app_download: bool = False  # the console may download it ("下载到我的电脑"): license allows, files small
+    convert: str = ""  # post-processing that writes a CSV the console can load (see CONVERTERS)
 
 
 GH_DATAPLOT = "https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/"
@@ -282,6 +288,183 @@ CATALOG: list[Dataset] = [
             RemoteFile("https://engineering.case.edu/sites/default/files/130.mat", "130_OR007at6_0hp.mat"),
         ],
         notes="MATLAB .mat files; read them with scipy.io.loadmat (scipy is not part of the standard library)."),
+]
+
+GH_NAB = "https://raw.githubusercontent.com/numenta/NAB/master/"
+GH_SKAB = "https://raw.githubusercontent.com/waico/SKAB/master/data/"
+NASA_PCOE = "https://www.nasa.gov/content/prognostics-center-of-excellence-data-set-repository"
+NASA_TERMS = ("No explicit license on NASA's repository page (checked 2026-12-15); it says users employ the data at "
+              "their own risk and asks publications to acknowledge the repository and the data donors")
+
+CATALOG += [
+    # ---------------- In the repository (added 2026-12-15) ----------------
+    _nist("nist_heat_flow_meter", "NIST heat flow meter calibration factor (Zarr), 195 observations",
+          "univariate series, in-control calibration (I-MR baseline, randomness checks)",
+          "ZARR13.DAT", "2c4fac895d0691d9601d8427e7a9a2c756941438af375dbd36b0a63629110ed2", 2280,
+          "https://www.itl.nist.gov/div898/handbook/eda/section4/eda4281.htm"),
+    _nist("nist_filter_transmittance", "NIST filter transmittance (Mavrodineanu), 50 observations",
+          "short univariate series with autocorrelation / drift",
+          "MAVRO.DAT", "9728e314cfe20b0951fa2e5ee8d72cb595c21747189bfeb9efe346fcd1a78d06", 1388,
+          "https://www.itl.nist.gov/div898/handbook/eda/section4/eda4261.htm"),
+    _nist("nist_josephson_cryothermometry", "NIST Josephson junction cryothermometry voltage counts (Soulen), 700 observations",
+          "discrete-valued (integer) univariate series",
+          "SOULEN.DAT", "e82672946aa2f86319d751f9ec513be3f446994929e4869a26bcebc31ab14678", 4525,
+          "https://www.itl.nist.gov/div898/handbook/eda/section4/eda4241.htm"),
+    _nist("nist_ceramic_strength", "NIST ceramic strength: machining factors, 8 labs, 2 batches (Jahanmir), longitudinal half",
+          "designed experiment with nuisance factors (ANOVA, lab/batch effects)",
+          "JAHANMI2.DAT", "906986f31920abba463c684ba54fb893ac36d94335f77e610631f41f72c82aec", 33063,
+          "https://www.itl.nist.gov/div898/handbook/eda/section4/eda42a1.htm"),
+    Dataset(
+        name="nab_machine_temperature",
+        title="NAB realKnownCause: industrial machine temperature with a catastrophic failure (5-min samples)",
+        kind="univariate sensor series, 22695 points, 4 labeled anomaly windows",
+        source_page="https://github.com/numenta/NAB",
+        license="MIT (license of the Numenta Anomaly Benchmark repository; keep LICENSE.txt with copies)",
+        license_url="https://github.com/numenta/NAB/blob/master/LICENSE.txt",
+        attribution="Ahmad, S., Lavin, A., Purdy, S., & Agha, Z. (2017). Unsupervised real-time anomaly detection for streaming data. Neurocomputing 262:134-147. Data: Numenta Anomaly Benchmark, https://github.com/numenta/NAB",
+        approx_size="715 KB", in_repo=True,
+        files=[RemoteFile(GH_NAB + "data/realKnownCause/machine_temperature_system_failure.csv",
+                          "machine_temperature_system_failure.csv",
+                          "92bf5b87fc7f9bba8ca0b7ec63ccaac8cb4a1371a258e8c29a10ae9c018d82a4", 732223)],
+        notes="Anomaly windows (from NAB labels/combined_windows.json) are in datasets/data/nab_machine_temperature/anomaly_windows.csv."),
+    # ---------------- Download only ----------------
+    Dataset(
+        name="skab", title="Skoltech Anomaly Benchmark (SKAB): water-circulation testbed, 8 sensors, labeled anomalies",
+        kind="multivariate sensor series (1 s), anomaly and changepoint labels",
+        source_page="https://github.com/waico/SKAB",
+        license="GPL-3.0 (license of the SKAB repository)",
+        license_url="https://github.com/waico/SKAB/blob/master/LICENSE",
+        attribution="Katser, I. D., & Kozitsin, V. O. (2020). Skoltech Anomaly Benchmark (SKAB). Kaggle. https://doi.org/10.34740/KAGGLE/DSV/1693952",
+        approx_size="1.2 MB (5 of the 35 CSV files)",
+        files=[
+            RemoteFile(GH_SKAB + "anomaly-free/anomaly-free.csv", "anomaly-free.csv",
+                       "7641a8742957100ef424dd97adfb3eeab27d4d180645fe2b3c49b7f7146ae9a6", 814703),
+            RemoteFile(GH_SKAB + "valve1/0.csv", "valve1_0.csv",
+                       "16af3f71313a23dd33d9b7b8065d836d05c3f9257588881cc7fbe07c076d9dc8", 110346),
+            RemoteFile(GH_SKAB + "valve1/1.csv", "valve1_1.csv",
+                       "fe4493bf805baef4e6dfb864094275d8cc2ea80a16b3735e2752b18b6aefd812", 110330),
+            RemoteFile(GH_SKAB + "valve2/0.csv", "valve2_0.csv",
+                       "a6670e7a68c7c6ba62c649bd9d350633e80db624578e9529f2b736ced5e32bde", 109156),
+            RemoteFile(GH_SKAB + "other/13.csv", "other_13.csv",
+                       "b3f1da02064d11234836a9fa1a2536bb0d3b6c6998ab60b0b71869b98e94d860", 87634),
+        ],
+        notes="Semicolon-separated CSV. anomaly-free.csv has no label columns; the others end with 'anomaly' and 'changepoint' (0/1). The full set (35 files) is in the repository."),
+    Dataset(
+        name="uci_gas_drift", title="Gas Sensor Array Drift (Vergara 2012), 16 sensors over 36 months",
+        kind="multivariate features, 13910 samples in 10 time batches, slow sensor drift",
+        source_page="https://archive.ics.uci.edu/dataset/224/gas+sensor+array+drift+dataset",
+        license=UCI_LICENSE, license_url=UCI_LICENSE_URL,
+        attribution="Vergara, A. (2012). Gas Sensor Array Drift Dataset [Dataset]. UCI Machine Learning Repository. https://doi.org/10.24432/C5RP6W",
+        approx_size="9.5 MB zip",
+        files=[RemoteFile("https://archive.ics.uci.edu/static/public/224/gas+sensor+array+drift+dataset.zip",
+                          "gas_sensor_array_drift_dataset.zip", None, None, unzip=True)],
+        notes="Files are in a sparse 'label feature:value' text format, not CSV; convert before loading into the console."),
+    Dataset(
+        name="nasa_cmapss", title="NASA C-MAPSS turbofan engine degradation simulation (run-to-failure)",
+        kind="multivariate degradation trajectories (21 sensors, 3 settings), 4 sub-datasets FD001-FD004",
+        source_page=NASA_PCOE, license=NASA_TERMS, license_url=NASA_PCOE,
+        attribution="Saxena, A., Goebel, K., Simon, D., & Eklund, N. (2008). Damage propagation modeling for aircraft engine run-to-failure simulation. PHM 2008. Data: NASA Prognostics Center of Excellence Data Set Repository.",
+        approx_size="zip, size not verified (tens of MB)",
+        manual_note="Open the link in a browser and download the zip into datasets/downloads/nasa_cmapss/.",
+        notes="Text files, space separated, no header: unit, cycle, 3 operating settings, 21 sensors."),
+    Dataset(
+        name="nasa_ims_bearing", title="NASA / IMS bearing run-to-failure vibration data (Univ. of Cincinnati)",
+        kind="vibration snapshots, 3 run-to-failure tests",
+        source_page=NASA_PCOE, license=NASA_TERMS, license_url=NASA_PCOE,
+        attribution="Qiu, H., Lee, J., Lin, J., & Yu, G. (2006). Wavelet filter-based weak signature detection method and its application on rolling element bearing prognostics. Journal of Sound and Vibration 289:1066-1090. Data: NASA Prognostics Center of Excellence Data Set Repository.",
+        approx_size="large zip, size not verified (GB scale unpacked)",
+        manual_note="Open the link in a browser and download the zip into datasets/downloads/nasa_ims_bearing/.",
+        notes="Thousands of small text files, one per 1-second snapshot."),
+    Dataset(
+        name="tep_dtu_reinartz", title="Extended Tennessee Eastman reference data (Reinartz et al. 2021, DTU)",
+        kind="multivariate process, 28 faults, 6 operating modes",
+        source_page="https://data.dtu.dk/articles/dataset/Tennessee_Eastman_Reference_Data_for_Fault-Detection_and_Decision_Support_Systems/13385936",
+        license="Not verified (the license was not readable on the page on 2026-12-15; check it in a browser)",
+        license_url="https://data.dtu.dk/articles/dataset/Tennessee_Eastman_Reference_Data_for_Fault-Detection_and_Decision_Support_Systems/13385936",
+        attribution="Reinartz, C., Kulahci, M., & Ravn, O. (2021). An extended Tennessee Eastman simulation dataset for fault-detection and decision support systems. Computers & Chemical Engineering (2021).",
+        approx_size="large, size not verified",
+        manual_note="Open the page in a browser, read the license shown there and download into datasets/downloads/tep_dtu_reinartz/."),
+]
+
+# Direct download links shown in the console for datasets that are only listed (big or no clear license).
+_LINKS = {
+    "nasa_cmapss": "https://phm-datasets.s3.amazonaws.com/NASA/6.+Turbofan+Engine+Degradation+Simulation+Data+Set.zip",
+    "nasa_ims_bearing": "https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip",
+    "tep_rieth": "https://doi.org/10.7910/DVN/6C3JR1",
+    "cwru_bearing": "https://engineering.case.edu/bearingdatacenter/download-data-file",
+    "uci_hydraulic": "https://archive.ics.uci.edu/static/public/447/condition+monitoring+of+hydraulic+systems.zip",
+    "uci_gas_drift": "https://archive.ics.uci.edu/static/public/224/gas+sensor+array+drift+dataset.zip",
+    "uci_secom": "https://archive.ics.uci.edu/static/public/179/secom.zip",
+    "uci_steel_plates": "https://archive.ics.uci.edu/static/public/198/steel+plates+faults.zip",
+    "uci_synthetic_control": "https://archive.ics.uci.edu/static/public/139/synthetic+control+chart+time+series.zip",
+    "tep_braatz": "https://github.com/camaramm/tennessee-eastman-profBraatz",
+    "skab": "https://github.com/waico/SKAB",
+}
+
+# Chinese title and "what to study with it" for the console.
+_ZH = {
+    "nist_lithography": ("光刻线宽（NIST 实测）", "合理子组怎么分、Xbar-R/S 图、批次/晶圆/位置的方差分量"),
+    "nist_wafer_defects": ("晶圆缺陷数（NIST 实测）", "C 图、泊松假设、过度离散"),
+    "nist_aerosol_particle_size": ("喷雾干燥颗粒尺寸（NIST 实测）", "自相关数据的控制图：ARIMA 残差图、EWMA，普通 I-MR 图为何误报"),
+    "nist_bj_series_f": ("Box-Jenkins 批次产率 Series F", "负自相关、小样本时间序列建模后再监控"),
+    "nist_gas_furnace": ("燃气炉输入与输出 Series J", "输入-输出关系、传递函数、带滞后的双变量/因果监控"),
+    "nist_resistivity_gauge": ("电阻率量具研究（NIST 实测）", "测量系统分析、多因素方差分量、检查标准的控制图"),
+    "nist_standard_resistor": ("标准电阻 5 年漂移（NIST 实测）", "缓慢漂移、I-MR 图、CUSUM、趋势检测"),
+    "nist_heat_flow_meter": ("热流计校准系数（NIST 实测）", "受控过程的基准：I-MR 图、随机性检验、正态性、能力分析"),
+    "nist_filter_transmittance": ("滤光片透射率（NIST 实测）", "短序列里的自相关和漂移，Shewhart 图的前提是否成立"),
+    "nist_josephson_cryothermometry": ("约瑟夫森结低温计读数（NIST 实测）", "整数读数（离散化）的单变量序列、分布与自相关"),
+    "nist_ceramic_strength": ("陶瓷强度：加工因素试验（NIST 实测）", "带实验室/批次干扰因素的析因试验，方差分析"),
+    "nab_machine_temperature": ("工业机器温度，含灾难性故障（NAB）", "真实传感器序列上的早期报警：EWMA/CUSUM、残差控制图、检出延迟"),
+    "qcc_pistonrings": ("活塞环内径（Montgomery）", "Xbar-R/S 图，第一/第二阶段"),
+    "qcc_orangejuice": ("橙汁罐不合格数（Montgomery）", "P/NP 图，第一/第二阶段"),
+    "qcc_circuit": ("电路板不合格点数（Montgomery）", "C 图"),
+    "qcc_pcmanufact": ("电脑制造不合格点数（Montgomery）", "U 图"),
+    "uci_synthetic_control": ("合成控制图模式（UCI）", "控制图模式识别：正常、周期、趋势、阶跃"),
+    "uci_secom": ("半导体制造 SECOM（UCI）", "高维多元监控、变量选择、缺失值、可解释故障检测"),
+    "uci_hydraulic": ("液压系统状态监测（UCI）", "多传感器、多采样率的状态监测与退化诊断"),
+    "uci_steel_plates": ("钢板缺陷（UCI）", "缺陷分类与可解释诊断（不是按时间排序的过程数据）"),
+    "uci_gas_drift": ("气体传感器阵列漂移（UCI）", "传感器缓慢漂移、批次间分布变化"),
+    "tep_braatz": ("田纳西-伊斯曼过程 TEP（Braatz 组）", "多元 SPC 基准：PCA 的 T²/Q 图、故障诊断、贡献图"),
+    "tep_rieth": ("大规模 TEP 仿真（Rieth 等）", "大样本异常检测、深度学习基准"),
+    "tep_dtu_reinartz": ("扩展 TEP 数据（DTU，Reinartz 等）", "多工况、28 种故障的过程监控"),
+    "cwru_bearing": ("凯斯西储大学轴承振动", "振动特征提取后的控制图、轴承故障诊断"),
+    "skab": ("Skoltech 异常基准 SKAB", "多传感器异常检测与变点检测，带 0/1 标签"),
+    "nasa_cmapss": ("NASA 涡扇发动机退化仿真 C-MAPSS", "退化监控、剩余寿命、多元控制图的早期报警"),
+    "nasa_ims_bearing": ("NASA / IMS 轴承全寿命振动", "全寿命退化监控、振动特征控制图"),
+}
+# The console may download these itself (license allows copying, files small); "convert" writes a loadable CSV.
+_APP = {
+    "qcc_pistonrings": "", "qcc_orangejuice": "", "qcc_circuit": "", "qcc_pcmanufact": "", "skab": "",
+    "uci_synthetic_control": "uci_synthetic_control", "uci_steel_plates": "uci_steel_plates", "uci_secom": "uci_secom",
+}
+for _d in CATALOG:
+    _d.title_zh, _d.use_zh = _ZH.get(_d.name, ("", ""))
+    _d.link = _LINKS.get(_d.name, _d.source_page)
+    if _d.name in _APP:
+        _d.app_download, _d.convert = True, _APP[_d.name]
+
+# Websites that collect public datasets useful for SPC research (URLs opened on 2026-12-15).
+SITES = [
+    {"name": "UCI Machine Learning Repository", "url": "https://archive.ics.uci.edu/",
+     "zh": "老牌机器学习数据库，每个数据集写明许可（多为 CC BY 4.0）；SECOM、钢板缺陷、液压系统、合成控制图模式都在这里。"},
+    {"name": "NIST/SEMATECH e-Handbook 数据集", "url": "https://www.itl.nist.gov/div898/handbook/datasets.htm",
+     "zh": "美国 NIST 统计手册里所有案例的数据，公有领域；控制图、量具、时间序列的教科书级实测数据。"},
+    {"name": "NASA 预测中心（PCoE）数据仓库", "url": NASA_PCOE,
+     "zh": "发动机、轴承、电池、铣削等全寿命退化数据，适合退化监控和剩余寿命研究；页面直接给出 zip 下载。"},
+    {"name": "PHM Society 数据挑战赛", "url": "https://phmsociety.org/data-challenge/",
+     "zh": "故障诊断与健康管理学会历年竞赛数据（如 2015 年工业设备故障数据），多数要在页面上下载。"},
+    {"name": "Harvard Dataverse", "url": "https://dataverse.harvard.edu/",
+     "zh": "论文配套数据仓库，可引用、有 DOI；例如 Rieth 等的大规模 TEP 仿真数据。"},
+    {"name": "Zenodo", "url": "https://zenodo.org/",
+     "zh": "CERN 和 OpenAIRE 运营的开放仓库，很多过程监控论文把数据和代码放在这里，每条记录写明许可。"},
+    {"name": "Kaggle Datasets", "url": "https://www.kaggle.com/datasets",
+     "zh": "社区上传的数据很多（含 SKAB、传感器、制造数据），许可因数据集而异，转载的要追溯原始出处。"},
+    {"name": "OpenML", "url": "https://www.openml.org/",
+     "zh": "开放的机器学习数据和实验平台，可按任务和特征筛选，适合找分类/异常检测基准。"},
+    {"name": "Hugging Face Datasets", "url": "https://huggingface.co/datasets",
+     "zh": "大量数据集的目录；原 Papers with Code 网站已于 2025 年 7 月停止服务，其数据集索引的存档放在 Hugging Face 上。"},
+    {"name": "GitHub", "url": "https://github.com/",
+     "zh": "很多基准直接放在 GitHub（如 NAB、SKAB、TEP 镜像），下载链接稳定；注意仓库的许可可能是 GPL 等。"},
 ]
 
 BY_NAME = {d.name: d for d in CATALOG}
@@ -553,6 +736,168 @@ def print_list() -> None:
     print("\nIn-repo data lives in datasets/data/<NAME>/. Download one with: python datasets/download.py NAME")
 
 
+# --------------------------------------------------------------------------- #
+# Converters: turn a few UCI files into CSV files the console can load
+# --------------------------------------------------------------------------- #
+def _find(out_dir: str, name: str) -> str | None:
+    for root, _dirs, files in os.walk(out_dir):
+        for fn in files:
+            if fn.lower() == name.lower():
+                return os.path.join(root, fn)
+    return None
+
+
+def _write_csv(path: str, header: list, rows) -> str:
+    with open(path, "w", newline="", encoding="utf-8") as f:
+        w = csv.writer(f, lineterminator="\n")
+        w.writerow(header)
+        w.writerows(rows)
+    return path
+
+
+def _num(tok: str) -> str:
+    float(tok)  # raises ValueError on anything that is not a number (also rejects text injected into the file)
+    return tok
+
+
+_SYNTH_CLASSES = ["normal", "cyclic", "increasing_trend", "decreasing_trend", "upward_shift", "downward_shift"]
+
+
+def convert_uci_synthetic_control(out_dir: str) -> list[str]:
+    """synthetic_control.data: 600 rows x 60 values -> wide CSV with series id and pattern label."""
+    src = _find(out_dir, "synthetic_control.data")
+    if not src:
+        return []
+    rows = []
+    for line in open(src, encoding="latin-1"):
+        vals = line.split()
+        if not vals:
+            continue
+        i = len(rows)
+        rows.append([i + 1, _SYNTH_CLASSES[min(i // 100, 5)]] + [_num(v) for v in vals])
+    width = max(len(r) for r in rows) - 2
+    return [_write_csv(os.path.join(out_dir, "synthetic_control.csv"),
+                       ["series", "pattern"] + [f"x{j + 1}" for j in range(width)], rows)]
+
+
+_STEEL_COLUMNS = [
+    "X_Minimum", "X_Maximum", "Y_Minimum", "Y_Maximum", "Pixels_Areas", "X_Perimeter", "Y_Perimeter",
+    "Sum_of_Luminosity", "Minimum_of_Luminosity", "Maximum_of_Luminosity", "Length_of_Conveyer",
+    "TypeOfSteel_A300", "TypeOfSteel_A400", "Steel_Plate_Thickness", "Edges_Index", "Empty_Index", "Square_Index",
+    "Outside_X_Index", "Edges_X_Index", "Edges_Y_Index", "Outside_Global_Index", "LogOfAreas", "Log_X_Index",
+    "Log_Y_Index", "Orientation_Index", "Luminosity_Index", "SigmoidOfAreas",
+    "Pastry", "Z_Scratch", "K_Scatch", "Stains", "Dirtiness", "Bumps", "Other_Faults",
+]
+
+
+def convert_uci_steel_plates(out_dir: str) -> list[str]:
+    """Faults.NNA (tab separated, no header) -> CSV with column names and one 'fault' column."""
+    src = _find(out_dir, "Faults.NNA")
+    if not src:
+        return []
+    names = list(_STEEL_COLUMNS)
+    var = _find(out_dir, "Faults27x7_var")
+    if var:
+        got = [ln.strip() for ln in open(var, encoding="latin-1") if ln.strip()]
+        if len(got) == len(names) and all(g.replace("_", "").isalnum() for g in got):
+            names = got
+    classes = names[27:]
+    rows = []
+    for line in open(src, encoding="latin-1"):
+        vals = line.split()
+        if not vals:
+            continue
+        if len(vals) != len(names):
+            raise RuntimeError("Faults.NNA has an unexpected number of columns")
+        vals = [_num(v) for v in vals]
+        hit = [c for c, v in zip(classes, vals[27:]) if float(v) == 1]
+        rows.append(vals + [hit[0] if hit else ""])
+    return [_write_csv(os.path.join(out_dir, "steel_plates_faults.csv"), names + ["fault"], rows)]
+
+
+def convert_uci_secom(out_dir: str) -> list[str]:
+    """secom.data (590 space separated values, NaN for missing) + secom_labels.data -> one CSV."""
+    src, lab = _find(out_dir, "secom.data"), _find(out_dir, "secom_labels.data")
+    if not src:
+        return []
+    labels = []
+    if lab:
+        for line in open(lab, encoding="latin-1"):
+            parts = line.strip().split(" ", 1)
+            if parts and parts[0]:
+                y = _num(parts[0])
+                stamp = parts[1].strip().strip('"') if len(parts) > 1 else ""
+                if any(ch in stamp for ch in "=+@,\r\n") or len(stamp) > 30:
+                    stamp = ""  # keep only plain timestamps
+                labels.append((y, stamp))
+    rows, width = [], 0
+    for i, line in enumerate(open(src, encoding="latin-1")):
+        vals = line.split()
+        if not vals:
+            continue
+        vals = ["" if v.lower() == "nan" else _num(v) for v in vals]
+        width = max(width, len(vals))
+        y, stamp = labels[i] if i < len(labels) else ("", "")
+        rows.append((i + 1, stamp, y, vals))
+    # The console accepts at most 500 columns per dataset, so the 590 sensors are split into two CSV files.
+    half = (width + 1) // 2
+    out = []
+    for part, (a, b) in enumerate(((0, half), (half, width)), start=1):
+        out.append(_write_csv(
+            os.path.join(out_dir, f"secom_part{part}.csv"),
+            ["row", "timestamp", "pass_fail"] + [f"s{j + 1}" for j in range(a, b)],
+            ([r, st, y] + (v + [""] * (width - len(v)))[a:b] for r, st, y, v in rows)))
+    return out
+
+
+CONVERTERS = {
+    "uci_synthetic_control": convert_uci_synthetic_control,
+    "uci_steel_plates": convert_uci_steel_plates,
+    "uci_secom": convert_uci_secom,
+}
+
+
+def fetch_dataset(d: Dataset, out_dir: str, log=print) -> int:
+    """Download every file of ``d`` into ``out_dir`` (verify, unzip, convert). Returns 0 on success.
+    Used by the command line below and by the console's "下载到我的电脑" button."""
+    os.makedirs(out_dir, exist_ok=True)
+    for rf in d.files:
+        dest = os.path.join(out_dir, rf.filename)
+        if os.path.exists(dest) and rf.sha256 and sha256_of(dest) == rf.sha256:
+            log(f"  already present and verified: {rf.filename}")
+        else:
+            log(f"  downloading {rf.url}")
+            limit = (rf.size * 2 + 1024) if rf.size else MAX_UNZIPPED_BYTES
+            fetch(rf.url, dest, limit)
+            got = sha256_of(dest)
+            if rf.sha256 is None:
+                log(f"  WARNING: no recorded SHA-256 for this file; computed {got}")
+                log("           record it in download.py if you trust this copy.")
+            elif got != rf.sha256:
+                os.remove(dest)
+                log(f"  ERROR: SHA-256 mismatch for {rf.filename}\n    expected {rf.sha256}\n    got      {got}")
+                log("  The file was deleted. The source may have changed; check it before trusting it.")
+                return 2
+            else:
+                log(f"  SHA-256 verified: {rf.filename}")
+        if rf.unzip:
+            files = safe_extract_zip(dest, out_dir)
+            log(f"  extracted {len(files)} file(s)")
+            for inner in list(files):  # UCI zips sometimes contain another zip
+                if inner.lower().endswith(".zip"):
+                    sub = os.path.splitext(inner)[0]
+                    os.makedirs(sub, exist_ok=True)
+                    log(f"  extracted {len(safe_extract_zip(inner, sub))} file(s) from {os.path.basename(inner)}")
+        if rf.rda_to_csv:
+            for p in rda_to_csv(dest, out_dir):
+                log(f"  wrote {os.path.basename(p)}")
+    conv = CONVERTERS.get(d.convert)
+    if conv:
+        for p in conv(out_dir):
+            log(f"  wrote {os.path.basename(p)}")
+    return 0
+
+
 def download(d: Dataset, assume_yes: bool) -> int:
     print(f"Dataset : {d.title}")
     print(f"Source  : {d.source_page}")
@@ -564,9 +909,11 @@ def download(d: Dataset, assume_yes: bool) -> int:
         print(f"Notes   : {d.notes}")
     if d.in_repo:
         print(f"\nThis dataset is already in the repository: {os.path.join(IN_REPO_ROOT, d.name)}")
-        print("Downloading it again only re-fetches the original file from NIST to check provenance.")
+        print("Downloading it again only re-fetches the original file to check provenance.")
     if d.manual_note:
         print(f"\nThis dataset cannot be downloaded automatically. {d.manual_note}")
+        if d.link and d.link != d.source_page:
+            print(f"Download link: {d.link}")
         return 0
     if not assume_yes:
         ans = input("\nContinue with the download? [y/N] ").strip().lower()
@@ -574,39 +921,33 @@ def download(d: Dataset, assume_yes: bool) -> int:
             print("Cancelled.")
             return 1
     out_dir = os.path.join(DOWNLOAD_ROOT, d.name)
-    os.makedirs(out_dir, exist_ok=True)
-    for rf in d.files:
-        dest = os.path.join(out_dir, rf.filename)
-        if os.path.exists(dest) and rf.sha256 and sha256_of(dest) == rf.sha256:
-            print(f"  already present and verified: {rf.filename}")
-        else:
-            print(f"  downloading {rf.url}")
-            limit = (rf.size * 2 + 1024) if rf.size else MAX_UNZIPPED_BYTES
-            fetch(rf.url, dest, limit)
-            got = sha256_of(dest)
-            if rf.sha256 is None:
-                print(f"  WARNING: no recorded SHA-256 for this file; computed {got}")
-                print("           record it in download.py if you trust this copy.")
-            elif got != rf.sha256:
-                os.remove(dest)
-                print(f"  ERROR: SHA-256 mismatch for {rf.filename}\n    expected {rf.sha256}\n    got      {got}")
-                print("  The file was deleted. The source may have changed; check it before trusting it.")
-                return 2
-            else:
-                print(f"  SHA-256 verified: {rf.filename}")
-        if rf.unzip:
-            files = safe_extract_zip(dest, out_dir)
-            print(f"  extracted {len(files)} file(s)")
-            for inner in list(files):  # UCI zips sometimes contain another zip
-                if inner.lower().endswith(".zip"):
-                    sub = os.path.splitext(inner)[0]
-                    os.makedirs(sub, exist_ok=True)
-                    print(f"  extracted {len(safe_extract_zip(inner, sub))} file(s) from {os.path.basename(inner)}")
-        if rf.rda_to_csv:
-            for p in rda_to_csv(dest, out_dir):
-                print(f"  wrote {os.path.relpath(p, HERE)}")
-    print(f"\nDone. Files are in {out_dir}")
-    return 0
+    code = fetch_dataset(d, out_dir)
+    if code == 0:
+        print(f"\nDone. Files are in {out_dir}")
+    return code
+
+
+def catalog_json() -> dict:
+    """The catalog as plain data (written to data/catalog.json so the console works without this script)."""
+    keep = ("name", "title", "title_zh", "use_zh", "kind", "source_page", "link", "license", "license_url",
+            "attribution", "approx_size", "in_repo", "manual_note", "notes", "app_download", "convert")
+    out = []
+    for d in CATALOG:
+        item = {k: getattr(d, k) for k in keep}
+        item["files"] = [{"url": f.url, "filename": f.filename, "sha256": f.sha256, "size": f.size} for f in d.files]
+        out.append(item)
+    return {"checked": "2026-12-15", "datasets": out, "sites": SITES}
+
+
+CATALOG_JSON = os.path.join(IN_REPO_ROOT, "catalog.json")
+
+
+def write_catalog_json() -> str:
+    import json
+    with open(CATALOG_JSON, "w", encoding="utf-8") as f:
+        json.dump(catalog_json(), f, ensure_ascii=False, indent=1)
+        f.write("\n")
+    return CATALOG_JSON
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -614,7 +955,11 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("name", nargs="?", help="dataset name (see --list)")
     p.add_argument("--list", action="store_true", help="list all datasets")
     p.add_argument("--yes", "-y", action="store_true", help="do not ask for confirmation")
+    p.add_argument("--write-json", action="store_true", help="rewrite data/catalog.json from this catalog")
     a = p.parse_args(argv)
+    if a.write_json:
+        print(f"wrote {write_catalog_json()}")
+        return 0
     if a.list or not a.name:
         print_list()
         return 0

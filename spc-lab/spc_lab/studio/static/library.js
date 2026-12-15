@@ -54,7 +54,8 @@ async function saveToLibrary(nameOrId, opts = {}) {
 
 // ---------------------------------------------------------------- 画表
 function libUnsaved() {
-  return libDatasets().filter(d => !(d.meta && d.meta.library_id) && !(d.meta && d.meta.sample));
+  // 示例数据和内置数据集每次都能重新载入，不用提醒保存
+  return libDatasets().filter(d => !(d.meta && d.meta.library_id) && !(d.meta && (d.meta.sample || d.meta.builtin)));
 }
 function libRenderUnsaved(box) {
   const list = libUnsaved();
@@ -113,7 +114,8 @@ function libRender() {
   if (!box) return;
   if (!box.querySelector("#libList")) {
     box.innerHTML = "";
-    box.append(el("h2", {}, libT("我的数据集")));
+    // 标题由外面的“我的数据集”折叠栏给出；页面里没有折叠栏时才自己加标题
+    if (!(box.closest && box.closest("details"))) box.append(el("h2", {}, libT("我的数据集")));
     box.append(el("p", { class: "small", id: "libNote" }, ""));
     const bar = el("div", { class: "row" });
     const q = el("input", { id: "libFilter", type: "search", placeholder: libT("按名称、标签或备注筛选"), "aria-label": libT("筛选我的数据集") });
