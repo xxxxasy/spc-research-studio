@@ -104,16 +104,33 @@ def simulate_records(process: ProcessSpec, chart: ChartSpec, n: int, horizon: in
 
 def calibrate_h(process: ProcessSpec, chart: ChartSpec, target: float, n: int, horizon: int,
                 rng_seed: int, chart_index: int = 0, max_expand: int = 12) -> Dict[str, Any]:
-    """搜索使在控受限 ARL 达到 target 的控制限 h（共同随机数 + 二分）。"""
+    """搜索使在控受限 ARL 达到 target 的控制限 h（共同随机数 + 二分）。
+
+    目标不可达时抛出 reach.UnreachableTargetError（RuntimeError 的子类），说明是哪个控制图、为什么：
+    已知有上限的规则（如"连续 r 点同侧"）在模拟前就判断；其他情形在放大 h 时检测 ARL 的平台。"""
+    from .reach import UnreachableTargetError, check_reachable, unreachable_info
+    check_reachable(process, chart, target)
     h_hi = chart.initial_h_hi(process)
+    prev, flat = None, 0
     for _ in range(max_expand):
         rec = simulate_records(process, chart, n, horizon,
                                make_rng(rng_seed, chart_index, PURPOSE["calibration"]), h_hi)
-        if rec.arl(h_hi) >= target:
+        a = rec.arl(h_hi)
+        if a >= target:
             break
+        # h 放大 30% 而 ARL 几乎不变（< 1%）：ARL 有上限，继续放大没有意义
+        flat = flat + 1 if prev is not None and a < prev * 1.01 else 0
+        if flat >= 2 and a < 0.98 * target and float(np.mean(~rec.run_lengths(h_hi).event)) < 0.05:
+            info = unreachable_info(process, chart, target, a,
+                                    f"把控制限放大到 h = {h_hi:.3g} 时在控 ARL 仍停在约 {a:.0f}，不再随 h 增长",
+                                    f"enlarging the limit to h = {h_hi:.3g} leaves the in-control ARL at about {a:.0f}; it no longer grows with h",
+                                    False)
+            raise UnreachableTargetError(info["message"], info)
+        prev = a
         h_hi *= 1.3
     else:
-        raise RuntimeError("在搜索范围内达不到目标 ARL0：请增大 horizon 或检查参数")
+        raise RuntimeError(f"{chart.label()}：在搜索范围内达不到目标 ARL₀ = {target:g}"
+                           f"（h 放大到 {h_hi / 1.3:.3g} 时 ARL 约 {prev:.0f}）：请增大 horizon 或检查参数")
     lo, hi = 0.0, h_hi
     for _ in range(60):
         mid = 0.5 * (lo + hi)

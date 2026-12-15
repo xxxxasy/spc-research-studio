@@ -14,7 +14,6 @@ import base64
 import io
 import json
 import math
-import os
 import re
 import secrets
 import threading
@@ -25,6 +24,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
+from . import securestore
 from .api import InputError
 
 FORMAT = "spc-notebook"
@@ -149,7 +149,8 @@ def _guess_kind(topic: str) -> str:
 
 # ====================================================================== 文件读写
 def _home() -> Path:
-    return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+    from .resources import user_home   # 当前账号的数据目录（单用户时就是 SPC_LAB_HOME，默认 ~/.spc-lab）
+    return user_home()
 
 
 def notebook_file() -> Path:
@@ -165,7 +166,7 @@ def _empty() -> Dict[str, Any]:
 def _load() -> Dict[str, Any]:
     f = notebook_file()
     try:
-        raw = f.read_text("utf-8")
+        raw = securestore.read_text(f)
     except FileNotFoundError:
         return _empty()
     except OSError as e:
@@ -187,14 +188,7 @@ def _save(data: Dict[str, Any]) -> None:
     if len(body) > MAX_FILE_BYTES:
         raise InputError("笔记本超过 30 MB 上限；请删掉一些条目，或导出备份后分成几个笔记本")
     try:
-        f.parent.mkdir(parents=True, exist_ok=True)
-        tmp = f.with_name(f.name + ".tmp")
-        tmp.write_bytes(body)
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
-        os.replace(tmp, f)
+        securestore.write_bytes(f, body)   # 先写临时文件再替换；登录并加密时写成密文
     except OSError as e:
         raise InputError(f"保存笔记本失败（{f}）：{e}")
 
@@ -754,6 +748,8 @@ ZOTERO_BASE = "http://127.0.0.1:23119/api/users/0/"
 
 def _zotero_get(route: str) -> Any:
     """读本机 Zotero 桌面版的官方本地接口（只读；需在 Zotero 设置 → 高级里允许其他应用通信）。"""
+    from . import demo
+    demo.guard("zotero", InputError)   # 在线演示：连不到访客电脑上的 Zotero
     req = urllib.request.Request(ZOTERO_BASE + route, headers={"Zotero-API-Version": "3"})
     try:
         with urllib.request.urlopen(req, timeout=10) as res:
@@ -972,6 +968,8 @@ def obsidian_api(req: Dict[str, Any]) -> Dict[str, Any]:
     只覆盖本程序以前写过的同名文件（文件里有 SPC-NOTEBOOK 标记且编号相同）；你自己的同名笔记会跳过，不会被改动。
     单向写出，不读回 Obsidian 里的修改。
     """
+    from . import demo
+    demo.guard("obsidian", InputError)   # 在线演示、服务器多用户：不写服务器上的文件夹
     vault = _text(req, "vault", 500, "知识库路径", required=True)
     target = _obsidian_target(vault, _text(req, "folder", 120, "子文件夹"))
     with _lock:

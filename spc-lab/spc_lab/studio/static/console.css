@@ -371,3 +371,43 @@ details.help code { background: #f1f4f2; padding: 0 3px; border-radius: 3px; }
 .sooncard { display:flex; flex-direction:column; gap:4px; padding:14px; border:1px dashed #d6c6e2; border-radius:var(--radius); background:#fff; }
 .sooncard .ico { width:32px; height:32px; border-radius:9px; background:var(--ml); color:var(--mc); }
 .sooncard b { color:var(--dark); } .sooncard span:last-child { color:var(--muted); font-size:12.5px; }
+
+/* ================================================================ 数据页（2026-12 第二轮反馈）
+   右上角“导入文件”弹出框、可收起的各部分（<details class="dp-sec">）、内置/示例数据集卡片、公开数据集目录。
+   类名都以 dp- 开头，只用于 #tab-data。 */
+.dp-head { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap; }
+.dp-headops { display:flex; gap:8px; align-items:center; flex:none; }
+.dp-headops .primary { display:inline-flex; align-items:center; gap:6px; }
+.dp-modal { position:fixed; inset:0; background:rgba(28,53,45,.32); z-index:50; display:flex; align-items:flex-start;
+            justify-content:flex-end; padding:64px 28px 28px; overflow:auto; }
+.dp-modal-box { position:relative; width:min(640px, 100%); margin:0; max-height:calc(100vh - 92px); overflow:auto; }
+.dp-x { position:absolute; top:8px; right:10px; width:32px; height:32px; border:none; background:none; font-size:22px; line-height:1;
+        color:var(--muted); cursor:pointer; border-radius:6px; }
+.dp-x:hover, .dp-x:focus-visible { background:var(--mint2); color:var(--dark); }
+details.dp-sec > summary { list-style:none; display:flex; align-items:baseline; gap:12px; flex-wrap:wrap; margin:0; cursor:pointer; }
+details.dp-sec > summary::-webkit-details-marker { display:none; }
+details.dp-sec > summary::before { content:"▸"; color:var(--muted); width:12px; flex:none; transition:transform .15s; }
+details.dp-sec[open] > summary::before { transform:rotate(90deg); }
+details.dp-sec > summary h2 { margin:0; display:inline; }
+details.dp-sec > summary .dp-sum { color:var(--muted); font-size:13px; }
+details.dp-sec[open] > summary { margin-bottom:10px; }
+details.dp-sec:not([open]) { padding-top:12px; padding-bottom:12px; }
+.dp-sub { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+.dp-sub h3, #dpCatalog h3 { font-size:15px; margin:16px 0 6px; color:var(--dark); }
+#dsPreview:not(:empty) { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
+.dp-card { border:1px solid var(--line); border-radius:8px; padding:8px 12px; margin:8px 0; background:#fcfdfb; }
+.dp-card > summary { margin:0; display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.dp-card-title { font-weight:600; color:var(--dark); }
+.dp-badge { font-size:11px; padding:1px 7px; border-radius:10px; background:var(--m0l); color:var(--m0); }
+.dp-badge.dp-real { background:var(--m1l); color:var(--m1); }
+.dp-badge.dp-sim { background:var(--m3l); color:var(--m3); }
+.dp-purpose { margin:6px 0; }
+.dp-ops { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+.dp-how { background:var(--mint2); border-radius:7px; padding:8px 12px; margin-top:6px; }
+.dp-how ol { margin:4px 0 6px 20px; padding:0; }
+.dp-how li { margin:2px 0; }
+.dp-cite { word-break:break-word; }
+a.dp-link { text-decoration:none; display:inline-block; }
+.dp-sites { margin:4px 0 0 18px; padding:0; }
+.dp-sites li { margin:4px 0; }
+@media (max-width: 700px) { .dp-modal { padding:16px; justify-content:center; } }

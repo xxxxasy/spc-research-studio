@@ -133,8 +133,10 @@ function xaFindSeeds(obj, path = "", out = [], depth = 0) {
 
 // ---------------------------------------------------------------- 收集本页的图和表
 const XA_SKIP_PAGES = ["home", "help", "ai", "notebook"];
+const XA_HEADS = "h2:not(.pu-made), h3:not(.pu-made), h4:not(.pu-made)";   // 跳过折叠开关自动加的“结果”标题
 function xaVisible(n) {
   if (n.closest(".hidden") || n.closest(".xa-overlay")) return false;
+  if (n.closest(".pu-collapsed")) return true;   // 面板只是收起了，结果照样导出
   return typeof n.getClientRects !== "function" || n.getClientRects().length > 0;
 }
 function xaRoot(target) {
@@ -157,7 +159,7 @@ function xaFigures(root) {
     const vb = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
     if (!(vb[2] >= 200 && vb[3] >= 60)) return;
     seen.add(svg);
-    const panel = svg.closest(".panel"), h = panel && panel.querySelector("h2,h3");
+    const panel = svg.closest(".panel"), h = panel && panel.querySelector(XA_HEADS);
     figs.push({ svg, title: (h && h.textContent.trim()) || "" });
   });
   return figs;
@@ -167,7 +169,7 @@ function xaTables(root) {
   root.querySelectorAll("table").forEach(t => {
     if (!xaVisible(t) || !t.querySelector("td,th")) return;
     let title = t.caption ? t.caption.textContent : "";
-    if (!title) { const panel = t.closest(".panel"), h = panel && panel.querySelector("h2,h3,h4"); title = h ? h.textContent : ""; }
+    if (!title) { const panel = t.closest(".panel"), h = panel && panel.querySelector(XA_HEADS); title = h ? h.textContent : ""; }
     out.push({ table: t, title: title.trim() });
   });
   return out;
@@ -302,6 +304,7 @@ function xaFigTitle(svg) { const f = svg.closest(".figure"), t = f && f.querySel
 function closeFigureZoom() {
   if (!XA_OVERLAY) return;
   const back = XA_OVERLAY._back;
+  if (XA_OVERLAY._closable) XA_OVERLAY._closable.destroy();
   XA_OVERLAY.remove(); XA_OVERLAY = null;
   if (back && back.isConnected && typeof back.focus === "function") back.focus();
 }
@@ -331,6 +334,8 @@ function openFigureZoom(svg) {
   box.append(head, body); ov.append(box);
   ov.addEventListener("click", e => { if (e.target === ov) closeFigureZoom(); });
   document.body.append(ov); XA_OVERLAY = ov;
+  // 和其他浮层共用 Esc 次序（common.js）：Esc 只关最上面的一个
+  if (typeof makeClosable === "function") ov._closable = makeClosable(ov, { button: false, isOpen: () => XA_OVERLAY === ov, onClose: closeFigureZoom });
   close.focus();
   return ov;
 }

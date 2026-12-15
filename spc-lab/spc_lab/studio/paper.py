@@ -33,7 +33,6 @@ import base64
 import hashlib
 import io
 import json
-import os
 import re
 import secrets
 import threading
@@ -42,7 +41,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import notebook, report
+from . import notebook, report, securestore
 from .api import InputError
 
 FORMAT = "spc-paper"
@@ -73,7 +72,8 @@ PREFIX = {"zh": {"fig": "图", "tab": "表", "eq": "式"}, "en": {"fig": "Figure
 
 # ====================================================================== 文件
 def _home() -> Path:
-    return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+    from .resources import user_home   # 当前账号的数据目录（单用户时就是 SPC_LAB_HOME，默认 ~/.spc-lab）
+    return user_home()
 
 
 def papers_dir() -> Path:
@@ -99,21 +99,14 @@ def _atomic_write(f: Path, obj: Dict[str, Any]) -> None:
     if len(body) > MAX_FILE:
         raise InputError("论文文件超过 30 MB：请删掉一些图，或把大图换成更简单的 SVG")
     try:
-        f.parent.mkdir(parents=True, exist_ok=True)
-        tmp = f.with_name(f.name + f".{secrets.token_hex(4)}.tmp")
-        tmp.write_bytes(body)
-        try:
-            os.chmod(tmp, 0o600)
-        except OSError:
-            pass
-        os.replace(tmp, f)
+        securestore.write_bytes(f, body)   # 先写临时文件再替换；登录并加密时写成密文
     except OSError as e:
         raise InputError(f"保存论文失败（{f}）：{e}")
 
 
 def _read(f: Path) -> Optional[Dict[str, Any]]:
     try:
-        d = json.loads(f.read_text("utf-8"))
+        d = json.loads(securestore.read_text(f))
     except FileNotFoundError:
         return None
     except (OSError, ValueError):

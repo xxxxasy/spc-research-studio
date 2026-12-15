@@ -117,10 +117,13 @@ async function dockSend() {
   }
 }
 
+let DOCK_UI = null;   // Esc 关闭（common.js 的 makeClosable）
 function dockOpen(open) {
+  const wasOpen = !$("dock").classList.contains("hidden");
   $("dock").classList.toggle("hidden", !open);
   $("dockFab").classList.toggle("hidden", open);
-  if (open) { dockChips(); $("dockInput").focus(); }
+  if (open) { dockChips(); $("dockInput").focus(); if (DOCK_UI) DOCK_UI.touch(); }
+  else if (wasOpen && DOCK_PAGE !== "ai") $("dockFab").focus();
 }
 
 function dockClear() {
@@ -133,7 +136,7 @@ function dockInit() {
   const fab = el("button", { id: "dockFab", class: "dockfab", title: tr("问 AI：带上这一页的结果提问") }, "✦ " + tr("问 AI"));
   const panel = el("div", { id: "dock", class: "dock hidden" });
   const head = el("div", { class: "dockhead" });
-  const close = el("button", { class: "btn-small", id: "dockClose", title: tr("收起") }, "×");
+  const close = el("button", { class: "btn-small", id: "dockClose", title: tr("收起（Esc）") }, "×");
   head.append(el("b", { id: "dockTitle" }, tr("问 AI")), close);
   const log = el("div", { id: "dockLog", class: "chat dockchat", "data-noi18n": "" });
   const input = el("textarea", { id: "dockInput", rows: "2", placeholder: tr("针对这一页提问（Ctrl 或 ⌘ + 回车发送）") });
@@ -146,6 +149,10 @@ function dockInit() {
   dockClear();
   fab.onclick = () => dockOpen(true);
   close.onclick = () => dockOpen(false);
+  close.setAttribute("aria-label", tr("收起"));
+  // Esc 收起；不在点外面时收起（边看结果边提问是常见用法）
+  if (typeof makeClosable === "function")
+    DOCK_UI = makeClosable(panel, { button: false, isOpen: () => !panel.classList.contains("hidden"), onClose: () => dockOpen(false) });
   send.onclick = dockSend;
   input.addEventListener("keydown", ev => { if (ev.key === "Enter" && (ev.metaKey || ev.ctrlKey)) { ev.preventDefault(); dockSend(); } });
   document.addEventListener("pageshown", ev => {

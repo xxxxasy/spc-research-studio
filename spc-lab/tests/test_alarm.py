@@ -79,7 +79,8 @@ class ExplainTests(unittest.TestCase):
         rng = np.random.default_rng(5)
         x = rng.normal(size=600)
         x[400:] += 1.5
-        for m, lim in (("shewhart", 3.0), ("ewma", 2.86 * (0.2 / 1.8) ** 0.5), ("cusum", 5.0)):
+        # 控制限都校准到 ARL0 = 1/α = 370.4（第 3 轮）：EWMA L = 2.8594，CUSUM h = 4.7749（原来固定 h = 5 时 ARL0 ≈ 465）
+        for m, lim in (("shewhart", 3.0), ("ewma", 2.8594 * (0.2 / 1.8) ** 0.5), ("cusum", 4.7749)):
             r = A.explain(x[:, None], ["y"], 300, method=m, after=400)
             self.assertGreaterEqual(r["alarm"], 400, m)
             self.assertAlmostEqual(r["limit"], lim, places=3)
@@ -88,6 +89,23 @@ class ExplainTests(unittest.TestCase):
             self.assertLessEqual(abs(r["shift"]["change_row"] - 400), 6, m)
         with self.assertRaises(StatsError):
             A.explain(np.c_[x, x], ["y", "z"], 300, method="ewma")
+
+    def test_common_arl0_calibration(self):
+        # 各方法校准到同一 ARL0（默认 370）：CUSUM k = 0.5 的 h ≈ 4.77（Montgomery 表 9.3 双侧 ARL0 ≈ 370）
+        c = A.calibration(370)
+        self.assertAlmostEqual(c["cusum"]["h"], 4.77, delta=0.01)
+        for m in ("shewhart", "ewma", "cusum"):
+            self.assertAlmostEqual(c[m]["arl0"], 370, delta=0.5, msg=m)
+        self.assertAlmostEqual(c["shewhart"]["L"], 3.0, delta=0.001)
+        rng = np.random.default_rng(6)
+        x = rng.normal(size=500)
+        x[350:] += 2
+        r = A.explain(x[:, None], ["y"], 200, method="cusum", arl0=1000)
+        self.assertAlmostEqual(r["arl0"], 1000)
+        self.assertGreater(r["limit"], 4.77)
+        used = [rw for rw in r["calibration"]["rows"] if rw["used"]]
+        self.assertEqual(used[0]["method"], "cusum")
+        self.assertAlmostEqual(used[0]["arl0"], 1000, delta=1.5)
 
     def test_relation_broken(self):
         # a 与 b 强相关（ρ = 0.95）；故障后 a 上移而 b 没跟着动：单看 b 没偏，但按 a 推算它“该动没动”

@@ -1,12 +1,15 @@
-"""控制台的 AI 助手：用你自己的 Claude 或 OpenAI 密钥，让模型通过“工具调用”操作控制台。
+"""控制台的 AI 助手：用你自己的 AI 服务密钥（Claude、OpenAI、Gemini、DeepSeek、通义千问等，见 ai_providers.PROVIDERS），
+让模型通过“工具调用”操作控制台。
 
 设计要点
 - 模型只能调用下面 TOOLS 里列出的控制台功能（生成模拟数据、跑 ARL、正态性、过程能力、假设检验、整理数据等），
   每个功能都走与网页相同的输入检查。没有“执行代码”之类的工具，模型不能运行任意程序，也不能删除数据集。
 - 数字只来自工具返回的计算结果；系统提示要求模型没算过的数字不要说，网页上会列出每次调用和它的结果，便于核对。
 - 密钥默认只放在内存里（关闭控制台就没了）；勾选“记住”才写到你电脑上的 ~/.spc-lab/assistant.json（权限 600），
-  不在项目文件夹里，也不会提交到仓库。也可以用环境变量 ANTHROPIC_API_KEY / OPENAI_API_KEY。
+  不在项目文件夹里，也不会提交到仓库。单用户时也可以用环境变量（每个服务的变量名见 ai_providers.PROVIDERS 的 env）。
 - 只用 Python 标准库（urllib）发请求，控制台不需要安装任何 AI 的 SDK。
+- 各家接口格式（anthropic / openai_compat / gemini / azure / bedrock / ollama）的请求构造和回复解析在 ai_providers.py；
+  其他模块要单轮调用 AI 时用 llm_chat()。
 - 研究档案里填了“写作风格与术语偏好”时，对话、AI 解读和 AI 润色报告的系统提示末尾会附上一节
   “用户的写作偏好”（最多约 600 字，见 profile.style_prompt）；档案为空时什么都不加。
 """
@@ -15,7 +18,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import stat
 import threading
 import urllib.error
 import urllib.parse
@@ -24,15 +26,13 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..engine.process import FAULT_TYPES, NOISE_TYPES
-from . import analysis, api
+from . import ai_providers as P
+from . import analysis, api, demo, resources, securestore
+from .ai_providers import ANTHROPIC_VERSION, AssistantError  # noqa: F401  （其他模块用 A.AssistantError）
 from .api import InputError
 from .store import STORE
 
-PROVIDERS = {
-    "anthropic": {"label": "Claude（Anthropic）", "base_url": "https://api.anthropic.com", "env": "ANTHROPIC_API_KEY"},
-    "openai": {"label": "OpenAI（或兼容接口）", "base_url": "https://api.openai.com/v1", "env": "OPENAI_API_KEY"},
-}
-ANTHROPIC_VERSION = "2026-10-21"
+PROVIDERS = P.PROVIDERS
 MAX_MESSAGE = 4000          # 一条提问的字数上限
 MAX_ROUNDS = 8              # 每个问题最多请求模型几次（最后一次不再允许调用工具）
 MAX_TOOL_CALLS = 16         # 每个问题最多调用几次控制台功能
@@ -41,42 +41,78 @@ MAX_RESULT_CHARS = 8000     # 每次工具结果交给模型的字数上限
 HTTP_TIMEOUT = 180
 
 
-class AssistantError(InputError):
-    """AI 服务返回错误、网络不通等（显示给用户）。"""
-
-
 # ====================================================================== 设置与密钥
 def _home() -> Path:
-    return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+    from .resources import user_home   # 当前账号的数据目录（单用户时就是 SPC_LAB_HOME，默认 ~/.spc-lab）
+    return user_home()
 
 
 def _settings_file() -> Path:
     return _home() / "assistant.json"
 
 
-_MODEL_RE = re.compile(r"^[A-Za-z0-9._:/@+\-]{1,120}$")
+_MODEL_RE = re.compile(r"^[A-Za-z0-9._:/@+\-]{1,200}$")
+_API_VERSION_RE = re.compile(r"^(v1|preview|latest|\d{4}-\d{2}-\d{2}(-preview)?)$")
+_LOOPBACK = ("127.0.0.1", "localhost", "::1")
 
 
 def _check_key(key: str) -> str:
     key = key.strip()
-    if not 8 <= len(key) <= 400 or any(c.isspace() or not 33 <= ord(c) <= 126 for c in key):
+    if not 8 <= len(key) <= 2000 or any(c.isspace() or not 33 <= ord(c) <= 126 for c in key):
         raise InputError("密钥格式不对（应为一串不含空格的字母、数字和符号）")
     return key
 
 
 def _check_base_url(url: str, provider: str) -> str:
+    """检查接口地址。空 = 用服务的默认地址（没有默认地址的服务返回空串）。
+
+    - 必须是 https；只有本机地址（127.0.0.1、localhost）在单用户模式下可以用 http。
+    - 服务器多用户模式：不能用本机服务，也不能填服务器本机或内网地址（免得访客借 AI 接口访问服务器内部）。"""
+    p = PROVIDERS[provider]
+    if resources.multiuser() and p["local"]:
+        raise InputError(P.LOCAL_BLOCKED)
     url = (url or "").strip().rstrip("/")
     if not url:
-        return PROVIDERS[provider]["base_url"]
-    p = urllib.parse.urlsplit(url)
-    local = p.hostname in ("127.0.0.1", "localhost", "::1")
-    if p.scheme not in ("https", "http") or not p.hostname or p.username or p.password or p.query or p.fragment:
+        url = p["base_url"]
+        if not url:
+            return ""
+    sp = urllib.parse.urlsplit(url)
+    if sp.scheme not in ("https", "http") or not sp.hostname or sp.username or sp.password or sp.query or sp.fragment:
         raise InputError("接口地址格式不对，例如 https://api.openai.com/v1")
-    if p.scheme == "http" and not local:
-        raise InputError("接口地址须为 https（本机的模型服务除外，例如 http://127.0.0.1:11434/v1）")
+    if resources.multiuser() and _private_host(sp.hostname):
+        raise InputError("服务器多用户模式下，接口地址不能是服务器本机或内网地址")
+    if sp.scheme == "http" and sp.hostname not in _LOOPBACK:   # 本机地址（单用户模式）可以用 http
+        raise InputError("接口地址须为 https（本机的模型服务除外，例如 http://127.0.0.1:11434）")
     if len(url) > 300:
         raise InputError("接口地址太长")
     return url
+
+
+def _private_host(host: Optional[str]) -> bool:
+    """本机、内网、链路本地地址（多用户服务器上不允许，免得访客借 AI 接口访问服务器内部）。"""
+    import ipaddress
+    h = (host or "").strip("[]").lower()
+    if h in ("localhost", "") or h.endswith((".localhost", ".local", ".internal")):
+        return True
+    try:
+        ip = ipaddress.ip_address(h)
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified
+
+
+def _migrate_provider(provider: Any, base_url: str) -> Tuple[Optional[str], str]:
+    """旧设置只有 anthropic / openai 两种，“openai”也用来接各种兼容接口：
+    接口地址正好是某个已登记服务的地址时改成那个服务，其他非官方地址改成“其他 OpenAI 兼容接口”（custom）。"""
+    if provider not in PROVIDERS:
+        return None, base_url
+    b = (base_url or "").strip().rstrip("/")
+    if provider == "openai" and b and b != PROVIDERS["openai"]["base_url"]:
+        known = P.known_base(b)
+        if known:
+            return known, ""
+        return "custom", b
+    return provider, b
 
 
 class Settings:
@@ -85,6 +121,7 @@ class Settings:
         self.provider = "anthropic"
         self.model = ""
         self.base_url = ""
+        self.api_version = ""                # 只用于 Azure OpenAI（空 = v1 接口）
         self._keys: Dict[str, str] = {}      # 本次运行输入的密钥
         self._saved: Dict[str, str] = {}     # 文件里记住的密钥
         self.remember = False
@@ -94,22 +131,31 @@ class Settings:
     def load(self) -> None:
         f = _settings_file()
         try:
-            data = json.loads(f.read_text("utf-8"))
+            data = json.loads(securestore.read_text(f))
         except (OSError, ValueError):
             return
         if not isinstance(data, dict):
             return
-        if data.get("provider") in PROVIDERS:
-            self.provider = data["provider"]
+        raw_base = data.get("base_url") if isinstance(data.get("base_url"), str) else ""
+        old = data.get("provider")
+        provider, base = _migrate_provider(old, raw_base)
+        if provider:
+            self.provider = provider
         if isinstance(data.get("model"), str) and _MODEL_RE.match(data["model"]):
             self.model = data["model"]
-        if isinstance(data.get("base_url"), str):
-            try:
-                self.base_url = _check_base_url(data["base_url"], self.provider)
-            except InputError:
-                self.base_url = ""
+        if isinstance(data.get("api_version"), str) and _API_VERSION_RE.match(data["api_version"]):
+            self.api_version = data["api_version"]
+        try:
+            self.base_url = _check_base_url(base, self.provider) if base else ""
+        except InputError:
+            self.base_url = ""
+        if self.base_url == PROVIDERS[self.provider]["base_url"]:
+            self.base_url = ""
         keys = data.get("keys") if isinstance(data.get("keys"), dict) else {}
-        self._saved = {p: k for p, k in keys.items() if p in PROVIDERS and isinstance(k, str)}
+        keys = {p: k for p, k in keys.items() if isinstance(k, str)}
+        if old == "openai" and provider not in (None, "openai") and "openai" in keys and provider not in keys:
+            keys[provider] = keys.pop("openai")   # 旧的“OpenAI 兼容”密钥其实是这个服务的
+        self._saved = {p: k for p, k in keys.items() if p in PROVIDERS}
         self.remember = bool(self._saved)
 
     def _write(self) -> None:
@@ -118,12 +164,9 @@ class Settings:
         f = _settings_file()
         payload = {"provider": self.provider, "model": self.model,
                    "base_url": self.base_url if self.base_url != PROVIDERS[self.provider]["base_url"] else "",
-                   "keys": self._saved}
-        # 先建一个只有自己能读写的文件，再写入内容
-        fd = os.open(str(f), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, ensure_ascii=False, indent=1)
-        os.chmod(f, stat.S_IRUSR | stat.S_IWUSR)
+                   "api_version": self.api_version, "keys": self._saved}
+        # 只有自己能读写（权限 600）；登录并加密时写成密文
+        securestore.write_json(f, payload, indent=1)
 
     # -------------------------------------------------------------- 读写
     def key(self) -> Tuple[Optional[str], str]:
@@ -133,7 +176,9 @@ class Settings:
             return self._keys[p], "entered"
         if self._saved.get(p):
             return self._saved[p], "saved"
-        env = os.environ.get(PROVIDERS[p]["env"], "").strip()
+        # 服务器多用户模式不用环境变量里的密钥（那是服务器管理员的，不能给每个访客用）
+        name = PROVIDERS[p]["env"]
+        env = "" if resources.multiuser() or not name else os.environ.get(name, "").strip()
         if env:
             return env, "env"
         return None, "none"
@@ -141,14 +186,42 @@ class Settings:
     def endpoint(self) -> str:
         return self.base_url or PROVIDERS[self.provider]["base_url"]
 
+    def info(self) -> Dict[str, Any]:
+        return PROVIDERS[self.provider]
+
+    def blocked(self) -> Optional[str]:
+        """当前设置不能用的原因（多用户模式下的本机服务等）；能用时返回 None。"""
+        if resources.multiuser() and self.info()["local"]:
+            return P.LOCAL_BLOCKED
+        return None
+
+    def missing(self) -> List[str]:
+        """还缺哪些设置（中文名）。"""
+        key, _ = self.key()
+        out = []
+        if self.info()["key_required"] and not key:
+            out.append("API 密钥")
+        if not self.model:
+            out.append("部署名" if self.info()["kind"] == "azure" else "模型名")
+        if not self.endpoint():
+            out.append("接口地址")
+        return out
+
+    def ready(self) -> bool:
+        return not self.missing() and not self.blocked()
+
     def status(self) -> Dict[str, Any]:
         _, source = self.key()
-        return {"provider": self.provider, "model": self.model, "base_url": self.endpoint(),
-                "default_base_url": PROVIDERS[self.provider]["base_url"], "has_key": source != "none",
-                "key_source": source, "remember": bool(self._saved), "settings_file": str(_settings_file()),
-                "ready": source != "none" and bool(self.model),
-                "providers": [{"id": k, "label": v["label"], "default_base_url": v["base_url"], "env": v["env"]}
-                              for k, v in PROVIDERS.items()]}
+        info = self.info()
+        base = self.endpoint()
+        return {"provider": self.provider, "provider_label": info["label"], "kind": info["kind"],
+                "model": self.model, "base_url": base, "default_base_url": info["base_url"],
+                "region": P.region_of(self.provider, base), "api_version": self.api_version,
+                "has_key": source != "none", "key_source": source, "key_required": info["key_required"],
+                "remember": bool(self._saved), "settings_file": str(_settings_file()),
+                "ready": self.ready(), "missing": self.missing(), "blocked": self.blocked(),
+                "multiuser": resources.multiuser(), "vision": info["vision"], "tools": info["tools"],
+                "groups": P.GROUPS, "providers": P.public_list()}
 
     def update(self, req: Dict[str, Any]) -> bool:
         """返回 True 表示服务或模型变了（需要清空对话）。"""
@@ -164,15 +237,26 @@ class Settings:
                 return False
             provider = req.get("provider", self.provider)
             if provider not in PROVIDERS:
-                raise InputError("请选择 Claude 或 OpenAI")
+                raise InputError("请从列表里选择 AI 服务")
+            if "base_url" in req:
+                raw_base = str(req.get("base_url") or "")
+            elif provider == self.provider:
+                raw_base = self.base_url      # 没传接口地址（例如方法页的简易表单）时保留原来的
+            else:
+                raw_base = ""
+            provider, raw_base = _migrate_provider(provider, raw_base)
             model = str(req.get("model", self.model) or "").strip()
             if model and not _MODEL_RE.match(model):
                 raise InputError("模型名格式不对（只含字母、数字和 . _ - : / 等符号）")
-            base_url = _check_base_url(str(req.get("base_url") or ""), provider)
+            api_version = str(req.get("api_version", self.api_version if provider == self.provider else "") or "").strip()
+            if api_version and not _API_VERSION_RE.match(api_version):
+                raise InputError("api-version 格式不对，例如 2024-10-21；留空则用 v1 接口")
+            base_url = _check_base_url(raw_base, provider)
             key = str(req.get("api_key") or "")
             key = _check_key(key) if key.strip() else None
-            changed = (provider, model, base_url) != (self.provider, self.model, self.endpoint())
-            self.provider, self.model = provider, model
+            changed = (provider, model, base_url, api_version) != (self.provider, self.model, self.endpoint(),
+                                                                   self.api_version)
+            self.provider, self.model, self.api_version = provider, model, api_version
             self.base_url = "" if base_url == PROVIDERS[provider]["base_url"] else base_url
             if key:
                 self._keys[provider] = key
@@ -187,8 +271,8 @@ class Settings:
             return changed
 
 
-SETTINGS = Settings()
-
+# 每个登录账号一份（单用户时就是这一份；见 resources.PerAccount）
+SETTINGS = resources.PerAccount.of(Settings)
 
 # ====================================================================== 工具（模型可调用的控制台功能）
 _PROCESS = {
@@ -614,6 +698,20 @@ def with_style(prompt: str, lang: str = "zh") -> str:
 
 
 # ====================================================================== 发请求（可在测试里替换）
+def _read_error(e: urllib.error.HTTPError) -> Any:
+    try:
+        return json.loads(e.read().decode("utf-8", "replace"))
+    except (ValueError, OSError):
+        return {}
+
+
+def _net_error(e: urllib.error.URLError) -> AssistantError:
+    reason = getattr(e, "reason", e)
+    if isinstance(reason, TimeoutError) or "timed out" in str(reason):
+        return AssistantError("AI 服务响应超时，请稍后再试（或检查网络和接口地址）")
+    return AssistantError(f"连不上 AI 服务（{reason}）。请检查网络和接口地址；本机服务请确认已经启动。")
+
+
 def _urllib_post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeout: float) -> Dict[str, Any]:
     data = json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(url, data=data, method="POST",
@@ -622,13 +720,24 @@ def _urllib_post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeou
         with urllib.request.urlopen(req, timeout=timeout) as r:
             return json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as e:
-        try:
-            detail = json.loads(e.read().decode("utf-8", "replace"))
-        except ValueError:
-            detail = {}
-        raise _http_error(e.code, detail) from None
+        raise _http_error(e.code, _read_error(e)) from None
     except urllib.error.URLError as e:
-        raise AssistantError(f"连不上 AI 服务（{getattr(e, 'reason', e)}）。请检查网络和接口地址。") from None
+        raise _net_error(e) from None
+    except TimeoutError:
+        raise AssistantError("AI 服务响应超时，请稍后再试") from None
+    except ValueError:
+        raise AssistantError("AI 服务返回的内容无法解析") from None
+
+
+def _urllib_get(url: str, headers: Dict[str, str], timeout: float) -> Any:
+    req = urllib.request.Request(url, method="GET", headers=dict(headers))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        raise _http_error(e.code, _read_error(e)) from None
+    except urllib.error.URLError as e:
+        raise _net_error(e) from None
     except TimeoutError:
         raise AssistantError("AI 服务响应超时，请稍后再试") from None
     except ValueError:
@@ -642,37 +751,98 @@ class _HTTPFail(AssistantError):
 
 
 def _http_error(code: int, detail: Any) -> AssistantError:
-    msg = ""
-    if isinstance(detail, dict):
-        err = detail.get("error")
-        msg = err.get("message", "") if isinstance(err, dict) else (err if isinstance(err, str) else "")
-    msg = str(msg)[:300]
-    hint = {400: "请求被拒绝（多半是模型名或参数不被支持）", 401: "密钥无效或已过期", 403: "这个密钥没有权限使用该模型",
-            404: "找不到模型或接口（请检查模型名和接口地址）", 413: "对话太长，请开新对话",
-            429: "请求太频繁或额度不足", 529: "AI 服务暂时繁忙"}.get(code, "AI 服务出错")
-    if code >= 500 and code != 529:
-        hint = "AI 服务暂时出错"
-    return _HTTPFail(code, f"{hint}（HTTP {code}）" + (f"：{msg}" if msg else ""))
+    return _HTTPFail(code, P.error_message(code, detail))
 
 
 _transport: Callable[[str, Dict[str, str], Dict[str, Any], float], Dict[str, Any]] = _urllib_post
+_get_transport: Callable[[str, Dict[str, str], float], Any] = _urllib_get
 
 
-def _post(url, headers, body, key):
+def _post(url, headers, body, key, timeout: float = None):
+    demo.guard("ai", AssistantError)   # 在线演示：不代访客联网调用 AI
     try:
-        return _transport(url, headers, body, HTTP_TIMEOUT)
+        return _transport(url, headers, body, HTTP_TIMEOUT if timeout is None else timeout)
+    except _HTTPFail as e:
+        raise _HTTPFail(e.code, P.redact(str(e), key)) from None
     except AssistantError as e:
-        text = str(e).replace(key, "***") if key else str(e)
-        raise AssistantError(text) from None
+        raise AssistantError(P.redact(str(e), key)) from None
 
 
-# ====================================================================== 两种接口
+def _get(url, headers, key, timeout: float = 30):
+    demo.guard("ai", AssistantError)
+    try:
+        return _get_transport(url, headers, timeout)
+    except _HTTPFail as e:
+        raise _HTTPFail(e.code, P.redact(str(e), key)) from None
+    except AssistantError as e:
+        raise AssistantError(P.redact(str(e), key)) from None
+
+
+# ====================================================================== 单轮调用（其他模块都用这个）
+NOTE_TEXT = {"refusal": "模型拒绝回答。可以换个说法再试。", "length": "回答太长被截断了。"}
+
+
+def _require(s: "Settings") -> Optional[str]:
+    """检查当前设置能否调用 AI，返回密钥（本机服务可以没有密钥）。"""
+    why = s.blocked()
+    if why:
+        raise InputError(why)
+    miss = s.missing()
+    if miss:
+        raise InputError("还没有配置 AI：请先在“AI 助手”页填写" + "和".join(miss) + "。")
+    key, _ = s.key()
+    return key
+
+
+def llm_chat_full(messages: Any, system: str = "", max_tokens: int = 4000, images: Any = None,
+                  temperature: Optional[float] = None, timeout: float = None) -> Tuple[str, Optional[str]]:
+    """用当前设置做一次不带工具的请求，返回 (文字, 提示)。提示为 None、"length" 或 "refusal"。
+
+    messages 可以是一句话，或 [{role: user/assistant, content: 文字}]；images = [{media_type, data(base64)}]
+    附在最后一条用户消息上（服务的接口不支持图片时报错，调用方可以改为只发文字）。"""
+    s = SETTINGS
+    key = _require(s)
+    url, headers, body = P.build_chat(s.provider, s.endpoint(), key, s.model, messages, system, max_tokens,
+                                      images, temperature, s.api_version)
+    r = _post(url, headers, body, key, timeout)
+    return P.parse_chat(s.provider, r)
+
+
+def llm_chat(messages: Any, system: str = "", max_tokens: int = 4000, images: Any = None,
+             temperature: Optional[float] = None) -> str:
+    """同 llm_chat_full，只返回文字；模型拒绝回答时报错。"""
+    text, note = llm_chat_full(messages, system, max_tokens, images, temperature)
+    if note == "refusal":
+        raise AssistantError(NOTE_TEXT["refusal"])
+    return text
+
+
+def images_supported() -> bool:
+    """当前服务的接口格式能否带图片（接口地址是这个服务的官方/地域地址，或本机服务）。"""
+    s = SETTINGS
+    info = s.info()
+    if not info["vision"]:
+        return False
+    if info["local"]:
+        return True
+    base = s.endpoint()
+    return base == info["base_url"] or P.region_of(s.provider, base) is not None or info["needs_base"]
+
+
+# ====================================================================== 各种接口的工具调用
 def _anthropic_tools() -> List[Dict[str, Any]]:
     return [{"name": n, "description": d, "input_schema": s} for n, d, s, _ in TOOLS]
 
 
-def _openai_tools() -> List[Dict[str, Any]]:
-    return [{"type": "function", "function": {"name": n, "description": d, "parameters": s}} for n, d, s, _ in TOOLS]
+def _openai_tools(gemini: bool = False) -> List[Dict[str, Any]]:
+    fix = P.gemini_safe_schema if gemini else (lambda x: x)
+    return [{"type": "function", "function": {"name": n, "description": d, "parameters": fix(s)}}
+            for n, d, s, _ in TOOLS]
+
+
+def _bedrock_tools() -> Dict[str, Any]:
+    return {"tools": [{"toolSpec": {"name": n, "description": d, "inputSchema": {"json": s}}} for n, d, s, _ in TOOLS],
+            "toolChoice": {"auto": {}}}
 
 
 class Conversation:
@@ -685,7 +855,7 @@ class Conversation:
         self.provider, self.messages = None, []
 
 
-CONV = Conversation()
+CONV = resources.PerAccount.of(Conversation)
 
 
 def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool):
@@ -723,10 +893,13 @@ def _anthropic_results(messages, results):
         for cid, ok, text in results]})
 
 
-def _openai_round(s: Settings, key: str, messages, allow_tools: bool):
-    body: Dict[str, Any] = {"model": s.model, "messages": [{"role": "system", "content": with_style(SYSTEM_PROMPT)}] + messages,
-                            "tools": _openai_tools(), "tool_choice": "auto" if allow_tools else "none"}
-    r = _post(s.endpoint() + "/chat/completions", {"Authorization": f"Bearer {key}"}, body, key)
+def _openai_round(s: Settings, key: Optional[str], messages, allow_tools: bool):
+    url, headers, extra = P.openai_target(s.provider, s.endpoint(), key, s.model, s.api_version)
+    body: Dict[str, Any] = {**extra,
+                            "messages": [{"role": "system", "content": with_style(SYSTEM_PROMPT)}] + messages,
+                            "tools": _openai_tools(s.info()["kind"] == "gemini"),
+                            "tool_choice": "auto" if allow_tools else "none"}
+    r = _post(url, headers, body, key)
     try:
         choice = r["choices"][0]
         msg = choice["message"]
@@ -743,7 +916,7 @@ def _openai_round(s: Settings, key: str, messages, allow_tools: bool):
             args = None
         calls.append((tc.get("id"), fn.get("name"), args))
     if msg.get("tool_calls"):
-        keep["tool_calls"] = msg["tool_calls"]
+        keep["tool_calls"] = msg["tool_calls"]   # 原样保留（Gemini 的 thought signature 等也在里面）
     messages.append(keep)
     note = None
     finish = choice.get("finish_reason")
@@ -755,7 +928,10 @@ def _openai_round(s: Settings, key: str, messages, allow_tools: bool):
         calls = []
     if not calls and keep.get("tool_calls"):
         keep.pop("tool_calls")
-    return (msg.get("content") or "").strip(), calls, note
+    content = msg.get("content")
+    if isinstance(content, list):
+        content = "".join(x.get("text", "") for x in content if isinstance(x, dict))
+    return (content or "").strip(), calls, note
 
 
 def _openai_results(messages, results):
@@ -763,17 +939,61 @@ def _openai_results(messages, results):
         messages.append({"role": "tool", "tool_call_id": cid, "content": text})
 
 
-ROUND = {"anthropic": (_anthropic_round, _anthropic_results), "openai": (_openai_round, _openai_results)}
+def _bedrock_round(s: Settings, key: str, messages, allow_tools: bool):
+    # Converse 接口：消息里有 toolUse 时必须带 toolConfig，所以最后一轮也带上，只是不执行返回的调用。
+    body: Dict[str, Any] = {"messages": messages, "system": [{"text": with_style(SYSTEM_PROMPT)}],
+                            "toolConfig": _bedrock_tools()}
+    r = _post(P.bedrock_url(s.endpoint(), s.model), {"Authorization": f"Bearer {key}"}, body, key)
+    out = (r.get("output") or {}).get("message") if isinstance(r, dict) and isinstance(r.get("output"), dict) else None
+    if not isinstance(out, dict) or not isinstance(out.get("content"), list):
+        raise AssistantError("AI 服务返回的内容格式不对")
+    content = out["content"]
+    messages.append({"role": "assistant", "content": content})
+    text = "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and "text" in b).strip()
+    calls = [(b["toolUse"].get("toolUseId"), b["toolUse"].get("name"), b["toolUse"].get("input"))
+             for b in content if isinstance(b, dict) and isinstance(b.get("toolUse"), dict)]
+    stop = r.get("stopReason")
+    note = None
+    if stop in ("guardrail_intervened", "content_filtered"):
+        note, calls = "模型拒绝回答这个问题。可以换个说法再试。", []
+    elif stop in ("max_tokens", "model_context_window_exceeded"):
+        note, calls = "回答太长被截断了。", []
+    elif not allow_tools:
+        calls = []
+    if not calls and any(isinstance(b, dict) and "toolUse" in b for b in content):
+        kept = [b for b in content if not (isinstance(b, dict) and "toolUse" in b)]
+        messages[-1]["content"] = kept or [{"text": text or "（未完成）"}]
+    return text, calls, note
 
+
+def _bedrock_results(messages, results):
+    messages.append({"role": "user", "content": [
+        {"toolResult": {"toolUseId": cid, "content": [{"text": text}], **({} if ok else {"status": "error"})}}
+        for cid, ok, text in results]})
+
+
+ROUND = {"anthropic": (_anthropic_round, _anthropic_results), "openai_compat": (_openai_round, _openai_results),
+         "gemini": (_openai_round, _openai_results), "azure": (_openai_round, _openai_results),
+         "ollama": (_openai_round, _openai_results), "bedrock": (_bedrock_round, _bedrock_results)}
+
+
+def _user_message(kind: str, text: str) -> Dict[str, Any]:
+    if kind == "bedrock":
+        return {"role": "user", "content": [{"text": text}]}
+    return {"role": "user", "content": text}
 
 # ====================================================================== 接口函数
 def status(req: Dict[str, Any] = None) -> Dict[str, Any]:
     out = SETTINGS.status()
     out["history"] = len(CONV.messages)
+    if demo.enabled():
+        out["demo"] = True
+        out["demo_message"] = demo.message("ai")
     return out
 
 
 def configure(req: Dict[str, Any]) -> Dict[str, Any]:
+    demo.guard("ai", AssistantError)   # 在线演示：不保存任何访客的密钥
     if SETTINGS.update(req):
         with CONV.lock:
             CONV.reset()
@@ -812,17 +1032,26 @@ def _context_text(ctx: Any) -> str:
 
 
 def chat(req: Dict[str, Any]) -> Dict[str, Any]:
+    demo.guard("ai", AssistantError)   # 在线演示：不提供 AI
     message = str(req.get("message") or "").strip()
     if not message:
         raise InputError("请输入问题")
     if len(message) > MAX_MESSAGE:
         raise InputError(f"问题太长（上限 {MAX_MESSAGE} 字）")
     s = SETTINGS
+    why = s.blocked()
+    if why:
+        raise InputError(why)
     key, _ = s.key()
-    if not key:
+    if not key and s.info()["key_required"]:
         raise InputError("请先在左边填写 API 密钥")
     if not s.model:
-        raise InputError("请先填写模型名")
+        raise InputError("请先填写" + ("部署名" if s.info()["kind"] == "azure" else "模型名"))
+    if not s.endpoint():
+        raise InputError("请先填写接口地址")
+    if not s.info()["tools"]:
+        raise InputError(f"{s.info()['label']} 的接口不支持工具调用，不能用于 AI 助手对话（AI 解读、润色等单轮功能可以用）。"
+                         "请换一个服务。")
     ctx_text = _context_text(req.get("context"))
     if not CONV.lock.acquire(blocking=False):
         raise InputError("上一个问题还在处理中，请稍等")
@@ -834,8 +1063,9 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
             raise InputError("这段对话已经很长了，请点“新对话”重新开始")
         messages = CONV.messages
         start = len(messages)
-        round_fn, results_fn = ROUND[s.provider]
-        messages.append({"role": "user", "content": message + ctx_text})
+        kind = s.info()["kind"]
+        round_fn, results_fn = ROUND[kind]
+        messages.append(_user_message(kind, message + ctx_text))
         steps: List[Dict[str, Any]] = []
         texts: List[str] = []
         note = None
@@ -902,6 +1132,7 @@ def _strip_deep(v: Any, depth: int = 0) -> Any:
 
 def explain(req: Dict[str, Any]) -> Dict[str, Any]:
     """把一个已算好的结果交给 AI 写一段解读；不调用任何工具，只能用结果里的数字。"""
+    demo.guard("ai", AssistantError)   # 在线演示：不提供 AI
     kind = req.get("kind")
     if kind not in EXPLAIN_KINDS:
         raise InputError("不支持的解读类型")
@@ -910,11 +1141,7 @@ def explain(req: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(result, dict):
         raise InputError("缺少要解读的结果")
     s = SETTINGS
-    key, _ = s.key()
-    if not key:
-        raise InputError("请先在“AI 助手”页填写 API 密钥；不填也可以，用上面的规则解读即可")
-    if not s.model:
-        raise InputError("请先在“AI 助手”页填写模型名")
+    _require_or(s, "不填也可以，用上面的规则解读即可")
     data = _strip_deep(result)
     rb = data.pop("interpretation", None)
     if isinstance(rb, dict):
@@ -922,32 +1149,8 @@ def explain(req: Dict[str, Any]) -> Dict[str, Any]:
     text = json.dumps({"analysis": EXPLAIN_KINDS[kind], "result": data}, ensure_ascii=False)
     if len(text) > MAX_EXPLAIN_CHARS:
         text = text[:MAX_EXPLAIN_CHARS] + "…（已截断）"
-    note = None
-    if s.provider == "anthropic":
-        body = {"model": s.model, "max_tokens": 4000, "system": with_style(EXPLAIN_PROMPT[lang], lang),
-                "messages": [{"role": "user", "content": text}]}
-        r = _post(s.endpoint() + "/v1/messages", {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}, body, key)
-        content = r.get("content")
-        if not isinstance(content, list):
-            raise AssistantError("AI 服务返回的内容格式不对")
-        out = "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text").strip()
-        if r.get("stop_reason") == "refusal":
-            note = "模型拒绝回答。"
-        elif r.get("stop_reason") == "max_tokens":
-            note = "解读太长被截断了。"
-    else:
-        body = {"model": s.model, "messages": [{"role": "system", "content": with_style(EXPLAIN_PROMPT[lang], lang)},
-                                               {"role": "user", "content": text}]}
-        r = _post(s.endpoint() + "/chat/completions", {"Authorization": f"Bearer {key}"}, body, key)
-        try:
-            choice = r["choices"][0]
-            out = (choice["message"].get("content") or "").strip()
-        except (KeyError, IndexError, TypeError, AttributeError):
-            raise AssistantError("AI 服务返回的内容格式不对") from None
-        if choice.get("finish_reason") == "length":
-            note = "解读太长被截断了。"
-        elif choice.get("finish_reason") == "content_filter":
-            note = "模型拒绝回答。"
+    out, code = llm_chat_full(text, with_style(EXPLAIN_PROMPT[lang], lang), max_tokens=4000)
+    note = {"refusal": "模型拒绝回答。", "length": "解读太长被截断了。"}.get(code)
     return {"text": out, "note": note, "provider": s.provider}
 
 
@@ -963,96 +1166,124 @@ MAX_REPORT_CHARS = 16000
 
 def ai_report(req: Dict[str, Any]) -> Dict[str, Any]:
     """把规则写的报告草稿交给 AI 润色；不调用工具，只能用草稿里的数字。"""
+    demo.guard("ai", AssistantError)   # 在线演示：不提供 AI
     from . import draft as _draft
     lang = "en" if req.get("lang") == "en" else "zh"
     text = str(req.get("draft") or "").strip()
     if not text:
         text = _draft.build_draft(req.get("items"), lang)["text"]
     s = SETTINGS
-    key, _ = s.key()
-    if not key:
-        raise InputError("请先在“AI 助手”页填写 API 密钥；不填也可以，用“按规则写草稿”即可")
-    if not s.model:
-        raise InputError("请先在“AI 助手”页填写模型名")
+    _require_or(s, "不填也可以，用“按规则写草稿”即可")
     title = " ".join(str(req.get("title") or "").split())[:200]
     material = json.dumps({"report_title": title, "draft": text}, ensure_ascii=False)
     if len(material) > MAX_REPORT_CHARS:
         material = material[:MAX_REPORT_CHARS] + "…（已截断）"
-    note = None
-    if s.provider == "anthropic":
-        body = {"model": s.model, "max_tokens": 6000, "system": with_style(REPORT_PROMPT[lang], lang),
-                "messages": [{"role": "user", "content": material}]}
-        r = _post(s.endpoint() + "/v1/messages", {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}, body, key)
-        content = r.get("content")
-        if not isinstance(content, list):
-            raise AssistantError("AI 服务返回的内容格式不对")
-        out = "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text").strip()
-        if r.get("stop_reason") == "refusal":
-            note = "模型拒绝回答。"
-        elif r.get("stop_reason") == "max_tokens":
-            note = "正文太长被截断了。"
-    else:
-        body = {"model": s.model, "messages": [{"role": "system", "content": with_style(REPORT_PROMPT[lang], lang)},
-                                               {"role": "user", "content": material}]}
-        r = _post(s.endpoint() + "/chat/completions", {"Authorization": f"Bearer {key}"}, body, key)
-        try:
-            choice = r["choices"][0]
-            out = (choice["message"].get("content") or "").strip()
-        except (KeyError, IndexError, TypeError, AttributeError):
-            raise AssistantError("AI 服务返回的内容格式不对") from None
-        if choice.get("finish_reason") == "length":
-            note = "正文太长被截断了。"
-        elif choice.get("finish_reason") == "content_filter":
-            note = "模型拒绝回答。"
+    out, code = llm_chat_full(material, with_style(REPORT_PROMPT[lang], lang), max_tokens=6000)
+    note = {"refusal": "模型拒绝回答。", "length": "正文太长被截断了。"}.get(code)
     return {"text": out, "note": note, "provider": s.provider, "draft": text}
 
 
-# ====================================================================== 测试连接
+# ====================================================================== 测试连接与模型列表
 TEST_TIMEOUT = 20
+LIST_TIMEOUT = 20
+
+
+def _require_or(s: "Settings", alt: str) -> None:
+    """单轮功能（解读、润色）用：没配置好时说明还缺什么，并提示不用 AI 的做法。"""
+    why = s.blocked()
+    if why:
+        raise InputError(why)
+    miss = s.missing()
+    if miss:
+        raise InputError("请先在“AI 助手”页填写" + "和".join(miss) + "；" + alt)
 
 
 def test_connection(req: Dict[str, Any] = None) -> Dict[str, Any]:
     """POST /api/ai/test：用当前设置发一个最小的请求，看密钥、模型名和接口地址能不能用。
 
-    返回 {status: "ok" | "not_configured" | "error", message（中文）, provider, provider_label, latency_ms}。
+    返回 {status: "ok" | "not_configured" | "error", message（中文）, provider, provider_label, model, latency_ms}。
     只发一句很短的话，请求的回答长度也压到最小；密钥不会出现在返回内容里。
     """
     import time as _time
     s = SETTINGS
     key, _source = s.key()
-    out: Dict[str, Any] = {"provider": s.provider, "provider_label": PROVIDERS[s.provider]["label"], "latency_ms": None}
-    missing = []
-    if not key:
-        missing.append("API 密钥")
-    if not s.model:
-        missing.append("模型名")
+    out: Dict[str, Any] = {"provider": s.provider, "provider_label": PROVIDERS[s.provider]["label"],
+                           "model": s.model, "latency_ms": None}
+    why = s.blocked()
+    if why:
+        return {**out, "status": "error", "message": "不能使用：" + why}
+    missing = s.missing()
     if missing:
         return {**out, "status": "not_configured",
                 "message": "未配置：请在“AI 助手”页填写" + "和".join(missing) + "，再点“保存设置”。"}
-    if s.provider == "anthropic":
-        url = s.endpoint() + "/v1/messages"
-        headers = {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}
-        body = {"model": s.model, "max_tokens": 8, "messages": [{"role": "user", "content": "ping"}]}
-    else:
-        url = s.endpoint() + "/chat/completions"
-        headers = {"Authorization": f"Bearer {key}"}
-        body = {"model": s.model, "messages": [{"role": "user", "content": "Reply with OK."}]}
+    url, headers, body = P.build_chat(s.provider, s.endpoint(), key, s.model, "Reply with OK.", "", 16,
+                                      api_version=s.api_version)
     t0 = _time.monotonic()
     try:
-        r = _transport(url, headers, body, TEST_TIMEOUT)
+        r = _post(url, headers, body, key, TEST_TIMEOUT)
+        P.parse_chat(s.provider, r)
     except AssistantError as e:
-        msg = str(e).replace(key, "***")
-        return {**out, "status": "error", "latency_ms": int((_time.monotonic() - t0) * 1000), "message": "出错：" + msg}
+        return {**out, "status": "error", "latency_ms": int((_time.monotonic() - t0) * 1000),
+                "message": "出错：" + P.redact(str(e), key)}
     except Exception as e:  # 其他意外（例如测试替身抛出的错误）
         return {**out, "status": "error", "latency_ms": int((_time.monotonic() - t0) * 1000),
-                "message": f"出错：{type(e).__name__}: {str(e).replace(key, '***')[:200]}"}
+                "message": f"出错：{type(e).__name__}: {P.redact(str(e), key)[:200]}"}
     ms = int((_time.monotonic() - t0) * 1000)
-    ok = isinstance(r, dict) and (isinstance(r.get("content"), list) if s.provider == "anthropic"
-                                  else isinstance(r.get("choices"), list))
-    if not ok:
-        return {**out, "status": "error", "latency_ms": ms,
-                "message": "出错：接口有回应，但返回的内容格式不对（请检查接口地址是不是这个服务的）。"}
-    return {**out, "status": "ok", "latency_ms": ms, "message": f"已连接：{PROVIDERS[s.provider]['label']}，用时 {ms} 毫秒。"}
+    return {**out, "status": "ok", "latency_ms": ms,
+            "message": f"已连接：{PROVIDERS[s.provider]['label']}，模型 {s.model}，用时 {ms} 毫秒。"}
 
 
-EXTRA_ROUTES = {"/api/ai/test": test_connection}
+def list_models(req: Dict[str, Any] = None) -> Dict[str, Any]:
+    """POST /api/ai/models {provider?, base_url?, api_key?}：向服务查询可用的模型。
+
+    没传的项用已保存的设置（可以在保存之前先查）。返回 {status: ok | unsupported | error, models: [{id, label}], message}。
+    服务不提供列表接口时 status = unsupported，请手动填写模型名。"""
+    req = req or {}
+    s = SETTINGS
+    provider = req.get("provider") or s.provider
+    if provider not in PROVIDERS:
+        raise InputError("请从列表里选择 AI 服务")
+    info = PROVIDERS[provider]
+    out: Dict[str, Any] = {"provider": provider, "provider_label": info["label"], "models": []}
+    if resources.multiuser() and info["local"]:
+        return {**out, "status": "error", "message": P.LOCAL_BLOCKED}
+    if "base_url" in req:
+        raw = str(req.get("base_url") or "")
+    else:
+        raw = s.base_url if provider == s.provider else ""
+    base = _check_base_url(raw, provider)
+    if info["models"] == "no":
+        msg = ("Azure 的部署名请从 Azure 门户复制。" if info["kind"] == "azure" else
+               f"{info['label']} 不提供模型列表接口，请手动填写模型名。")
+        return {**out, "status": "unsupported", "message": msg}
+    if not base:
+        return {**out, "status": "error", "message": "请先填写接口地址。"}
+    key = str(req.get("api_key") or "").strip()
+    key = _check_key(key) if key else None
+    if not key:
+        key = s._keys.get(provider) or s._saved.get(provider)
+        name = info["env"]
+        if not key and name and not resources.multiuser():
+            key = os.environ.get(name, "").strip() or None
+    if info["key_required"] and not key:
+        return {**out, "status": "error", "message": "请先填写 API 密钥，再获取模型列表。"}
+    url, headers = P.build_list(provider, base, key)
+    try:
+        r = _get(url, headers, key, LIST_TIMEOUT)
+    except _HTTPFail as e:
+        if e.code in (404, 405) and info["models"] == "try":
+            return {**out, "status": "unsupported",
+                    "message": f"{info['label']} 没有提供模型列表接口（HTTP {e.code}），请手动填写模型名。"}
+        return {**out, "status": "error", "message": P.redact(str(e), key)}
+    except AssistantError as e:
+        return {**out, "status": "error", "message": P.redact(str(e), key)}
+    models = P.parse_list(provider, r)
+    if not models:
+        return {**out, "status": "error", "message": "服务返回的模型列表是空的，请手动填写模型名。"}
+    models.sort(key=lambda m: m["id"])
+    return {**out, "status": "ok", "models": models[:1000],
+            "message": f"找到 {len(models)} 个模型，可以在模型名一栏里选择。"}
+
+
+# /api/ai/configure 是方法页简易表单用的地址（与 /api/ai/config 相同）
+EXTRA_ROUTES = {"/api/ai/test": test_connection, "/api/ai/models": list_models, "/api/ai/configure": configure}

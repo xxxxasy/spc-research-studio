@@ -16,7 +16,11 @@ POST /api/sweep 请求体：
   n_runs, max_runs      校准的初始重复次数与运行预算
   n_oc                  每个偏移的重复次数
   seed                  随机种子（同一种子完全复现）
+  steady                conditional | cyclic：τ > 1 时的口径（条件 CED，或循环稳态：τ 前误报只重置控制图）
   format                csv | latex：返回 {text, filename}（可附 result 直接转换已有结果，不重算）
+
+通过判据：|ARL₀ − 目标| ≤ max(容差, 2·SE)（SE 为最终独立验证的标准误），与校准停止规则同一口径。
+某个控制图校准失败（例如目标 ARL₀ 不可达）时不终止整批：它列在结果的 failed 里，其余图照常扫描。
 """
 from __future__ import annotations
 
@@ -32,12 +36,14 @@ from ..engine.calibrate import METHODS, METHOD_NOTES, arl_markov, calibrate, def
     markov_unsupported
 from ..engine.metrics import summarize
 from ..engine.simulate import make_rng, simulate_run_lengths
+from ..engine.steady import cyclic_delays
 from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process
 from .compare import _paired
 from .interpret import _B, _f
 
 SWEEP_PURPOSE = 31          # 失控扫描的随机流（与校准、验证、对比页分开）
 SWEEP_IC_PURPOSE = 32       # δ = 0 在控复核的随机流
+SWEEP_STEADY_PURPOSE = 33   # 循环稳态的随机流
 SWEEP_LIMITS = {"deltas": 41, "n_oc": 20000, "n_runs": 50000, "max_runs": 1_000_000, "obs": 2.0e9,
                 "states": 1000}
 PRESETS = {"fast": {"n_runs": 1000, "max_runs": 4000, "n_oc": 500},
@@ -104,8 +110,13 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
     if ftype == "none":
         raise InputError("偏移扫描需要选择一种故障类型（例如均值偏移）")
     deltas = _grid(req)
-    faults = [parse_fault(fault_req, d) for d in deltas]
+    faults = [parse_fault(fault_req, d, process=process) for d in deltas]
     tau = int(getattr(faults[0], "tau", 1) or 1)
+    steady = str(req.get("steady") or "conditional")
+    if steady not in ("conditional", "cyclic"):
+        raise InputError("稳态口径须为 conditional（条件）或 cyclic（循环）")
+    if steady == "cyclic" and tau <= 1:
+        raise InputError("循环稳态需要故障起点 τ > 1（建议 τ ≥ 50）")
     method = req.get("method", "mc_bisect")
     if method not in METHODS:
         raise InputError("校准方法须为 mc_bisect（蒙特卡洛二分）、robbins_monro（随机逼近）或 markov_chain（马尔可夫链）")
@@ -135,12 +146,15 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
 
     markov_ok = [process.dim == 1 and ftype in MARKOV_FAULTS and tau == 1 and markov_unsupported(process, c) is None
                  for c in charts]
-    out_charts, raws = [], []
+    out_charts, raws, failed = [], [], []
+    from .phase1_api import _display
     for ci, chart in enumerate(charts):
         try:
             cal = calibrate(process, chart, target, tolerance, method, seed, ci, n_runs, max_runs, horizon, states)
         except (ValueError, RuntimeError) as e:
-            raise InputError(f"{chart.label()} 校准失败：{e}")
+            failed.append({"name": chart.label(), "display": _display(chart), "error": f"{chart.label()} 校准失败：{e}",
+                           "info": getattr(e, "info", None)})
+            continue
         h = cal["h"]
         rows, rr = [], []
         for fi, fault in enumerate(faults):
@@ -153,6 +167,13 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
             if tau > 1:
                 row.update({"ced": _r(s.get("restricted_ced")), "ced_se": _r(s.get("ced_mcse")),
                             "p_false_before_tau": _r(s.get("p_alarm_before_tau"))})
+                if steady == "cyclic" and fault.delta != 0:
+                    try:
+                        cy = cyclic_delays(process, chart, h, n_oc, horizon, make_rng(seed, SWEEP_STEADY_PURPOSE, fi), fault)
+                        row.update({"steady_ced": _r(cy["steady_ced"]), "steady_ced_se": _r(cy["steady_ced_se"]),
+                                    "false_alarms_before_tau": _r(cy["false_alarms_before_tau"])})
+                    except ValueError as e:
+                        row["steady_error"] = str(e)
             if markov_ok[ci]:
                 try:
                     row["arl_markov"] = _r(arl_markov(chart, process, h, fault.delta, ftype, states))
@@ -163,13 +184,21 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
         calib = {k: (_r(v) if isinstance(v, float) else v) for k, v in cal.items() if k != "history"}
         if "history" in cal:
             calib["history"] = [{k: (_r(v) if isinstance(v, float) else v) for k, v in hst.items()} for hst in cal["history"]]
-        out_charts.append({"name": chart.label(), "type": chart.type, "h": _r(h, 8), "calibration": calib, "rows": rows})
+        out_charts.append({"name": chart.label(), "display": _display(chart), "type": chart.type, "h": _r(h, 8),
+                           "calibration": calib, "rows": rows})
+    if not out_charts:
+        raise InputError("所有控制图都没有完成：" + "；".join(f["error"] for f in failed))
 
-    metric = "ced" if tau > 1 else "arl"
+    metric = ("steady_ced" if steady == "cyclic" else "ced") if tau > 1 else "arl"
     best = _best(out_charts, raws, deltas, metric, target)
     res = {"target_arl0": target, "tolerance": tolerance, "method": method, "method_note": METHOD_NOTES[method],
            "precision": precision, "process": process.label(), "dim": process.dim, "fault_type": ftype, "tau": tau,
-           "metric": metric, "deltas": deltas, "charts": out_charts, "best": best,
+           "metric": metric, "deltas": deltas, "charts": out_charts, "best": best, "failed": failed, "steady": steady,
+           "arl_kind": _arl_kind(tau, steady), "pass_rule": {
+               "zh": "通过判据：|ARL₀ − 目标| ≤ max(容差, 2·SE)。ARL₀ 来自最终独立验证（全新随机流、不参与停止判断），SE 为验证与校准的合成标准误；"
+                     "快速精度下 SE 往往大于容差，这时只要求差在 2 倍标准误内。",
+               "en": "Pass rule: |ARL₀ − target| ≤ max(tolerance, 2·SE). ARL₀ comes from the final independent verification (fresh random "
+                     "stream, not used for stopping) and SE combines verification and calibration error; with quick precision the SE often exceeds the tolerance."},
            "sizes": {"n_runs": n_runs, "max_runs": max_runs, "n_oc": n_oc, "horizon": horizon},
            "config": {"process": dict(req.get("process") or {}), "process_spec": process.to_dict(),
                       "charts": [dict(c) for c in req.get("charts", [])], "chart_specs": [c.to_dict() for c in charts],
@@ -200,7 +229,14 @@ def _best(charts, raws, deltas, metric, target) -> List[Dict[str, Any]]:
         for ci in range(len(charts)):
             if ci == b:
                 continue
-            cmp_ = _paired(raws[ci][fi], raws[b][fi])
+            if metric == "steady_ced":   # 循环稳态没有成对的原始运行长度：按两者标准误判断
+                a, z = charts[ci]["rows"][fi], charts[b]["rows"][fi]
+                sa, sz = a.get("steady_ced_se") or 0.0, z.get("steady_ced_se") or 0.0
+                diff = (a.get(metric) or 0.0) - bv
+                se_d = math.hypot(sa, sz)
+                cmp_ = {"diff": diff, "se": se_d, "significant": bool(se_d > 0 and diff > 2 * se_d)}
+            else:
+                cmp_ = _paired(raws[ci][fi], raws[b][fi])
             comps.append(cmp_)
             if cmp_ is None or not cmp_["significant"]:
                 ties.append(charts[ci]["name"])
@@ -212,8 +248,14 @@ def _best(charts, raws, deltas, metric, target) -> List[Dict[str, Any]]:
 
 
 # ====================================================================== 智能解读
+def _arl_kind(tau: int, steady: str) -> Dict[str, str]:
+    from .api import _arl_kind as k
+    return k(tau, steady)
+
+
 def _cal_status(cal: Dict[str, Any]) -> Optional[bool]:
-    if cal.get("within_tolerance"):
+    """True：通过（|ARL₀ − 目标| ≤ max(容差, 2·SE)）；None：未通过但在合成误差内；False：偏离目标。"""
+    if cal.get("passed", cal.get("within_tolerance")):
         return True
     return None if cal.get("consistent") else False
 
@@ -221,8 +263,10 @@ def _cal_status(cal: Dict[str, Any]) -> Optional[bool]:
 def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
     b = _B()
     charts, deltas, target, tol = r["charts"], r["deltas"], r["target_arl0"], r["tolerance"]
-    ced = r.get("metric") == "ced"
+    ced = r.get("metric") in ("ced", "steady_ced")
     mz, me = ("条件检测延迟 CED", "conditional expected delay (CED)") if ced else ("ARL₁", "ARL₁")
+    if r.get("metric") == "steady_ced":
+        mz, me = "循环稳态检测延迟", "cyclic steady-state delay"
     mean_fault = r.get("fault_type") in ("mean_shift", "drift")
     unit_zh, unit_en = ("σ", "σ") if mean_fault else ("", "")
     i0 = deltas.index(0.0)
@@ -233,8 +277,11 @@ def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
         cal = c["calibration"]
         st = _cal_status(cal)
         se = cal.get("arl0_se") or 0.0
-        tail_zh = {True: "，在容差内", None: "，超出容差但在蒙特卡洛误差内", False: "，偏离目标"}[st]
-        tail_en = {True: ", within tolerance", None: ", outside tolerance but within Monte Carlo error", False: ", off target"}[st]
+        band = cal.get("pass_band")
+        bz = f"（判据 ±{_f(band, 2)} = max(容差, 2·SE)）" if band is not None else ""
+        be = f" (band ±{_f(band, 2)} = max(tolerance, 2·SE))" if band is not None else ""
+        tail_zh = {True: "，通过" + bz, None: "，未通过但在合成蒙特卡洛误差内" + bz, False: "，偏离目标" + bz}[st]
+        tail_en = {True: ", passed" + be, None: ", not passed but within combined Monte Carlo error" + be, False: ", off target" + be}[st]
         if cal.get("method") == "markov_chain":
             v_zh, v_en = f"{_f(cal.get('arl0'), 2)}（数值解，无抽样误差）", f"{_f(cal.get('arl0'), 2)} (numerical, no sampling error)"
         else:
@@ -252,6 +299,10 @@ def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
             b.check(ok0, f"{c['name']}：独立随机数复核在控 ARL₀ = {_f(a0, 1)} ± {_f(s0, 1)}（{row0['n']} 次运行）" + ("，与目标一致" if ok0 else "，与目标的差超过 2 倍标准误"),
                     f"{c['name']}: independent in-control re-check ARL₀ = {_f(a0, 1)} ± {_f(s0, 1)} ({row0['n']} runs)" + (", consistent with the target" if ok0 else ", more than 2 SE from the target"))
 
+    for f in r.get("failed") or []:
+        b.level = "warn"
+        b.add("cautions", f"{f.get('display') or f['name']} 没有结果：{f['error']}",
+              f"{f.get('display') or f['name']} has no result: {(f.get('info') or {}).get('message_en') or f['error']}")
     # ---- 主要发现
     b.add("findings", f"{mz} 越小，检测延迟越短、检出越快。各图的 ARL₀ 都先校准到 {_f(target, 0)} 附近（每点误报率约 1/{_f(target, 0)}），"
                       f"误报水平相同，比较 {mz} 才公平。",
@@ -301,8 +352,8 @@ def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
         ref = min(cand, key=lambda x: abs(abs(x["delta"]) - 1.0)) if cand else None
         if ref:
             fi = deltas.index(ref["delta"])
-            vals = sorted((c["rows"][fi].get("ced" if ced else "arl"), c["name"]) for c in charts
-                          if c["rows"][fi].get("ced" if ced else "arl") is not None)
+            vals = sorted((c["rows"][fi].get(r.get("metric", "arl")), c["name"]) for c in charts
+                          if c["rows"][fi].get(r.get("metric", "arl")) is not None)
             if len(vals) > 1 and vals[-1][0]:
                 (bv, bn), (wv, wn) = vals[0], vals[-1]
                 pct = 100.0 * (1 - bv / wv)
@@ -366,7 +417,12 @@ def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
     if cens:
         b.add("cautions", f"有运行到最大长度 {r['sizes']['horizon']} 仍未报警（截断），表中是受限均值，真实 ARL 会略大：" + "、".join(cens),
               f"Some runs reached the maximum length {r['sizes']['horizon']} without an alarm (censored); the table shows restricted means and the true ARL is slightly larger: " + ", ".join(cens))
-    if ced:
+    if r.get("metric") == "steady_ced":
+        b.add("cautions", f"故障从第 τ = {r['tau']} 个点开始，比较用循环稳态检测延迟：τ 之前的误报只把控制图重置为初值并继续，所有运行都计入；"
+                          "显著性按两图各自的标准误判断（|差| > 2·合成 SE）。",
+              f"The fault starts at τ = {r['tau']}; the comparison uses the cyclic steady-state delay (false alarms before τ reset the chart and every run counts); "
+              "significance uses the two charts' SEs (|difference| > 2 combined SE).")
+    elif ced:
         b.add("cautions", f"故障从第 τ = {r['tau']} 个点开始，比较用条件检测延迟 CED（只统计故障前没有误报的运行）；表中 ARL 是从第 1 个点算起的运行长度。",
               f"The fault starts at τ = {r['tau']}; the comparison uses the conditional expected delay (runs without a false alarm before τ); the ARL column counts from the first point.")
     n_oc = r["sizes"]["n_oc"]
@@ -414,7 +470,9 @@ def sweep_csv(res: Dict[str, Any]) -> str:
     has_mk = any("arl_markov" in row for c in res["charts"] for row in c["rows"])
     head = ["chart", "h", "calibration_method", "calibration_arl0", "calibration_se", "target_arl0", "delta",
             "arl", "se", "sdrl", "mrl", "n", "censored"]
+    has_ss = any("steady_ced" in row for c in res["charts"] for row in c["rows"])
     head += ["ced", "ced_se"] if tau_gt1 else []
+    head += ["steady_ced", "steady_ced_se"] if has_ss else []
     head += ["arl_markov"] if has_mk else []
     w.writerow(head)
     for c in res["charts"]:
@@ -427,6 +485,8 @@ def sweep_csv(res: Dict[str, Any]) -> str:
                     _num_or_blank(row.get("censored"))]
             if tau_gt1:
                 line += [_num_or_blank(row.get("ced")), _num_or_blank(row.get("ced_se"))]
+            if has_ss:
+                line += [_num_or_blank(row.get("steady_ced")), _num_or_blank(row.get("steady_ced_se"))]
             if has_mk:
                 line.append(_num_or_blank(row.get("arl_markov")))
             w.writerow(line)
@@ -459,14 +519,16 @@ def _fmt_se(v) -> str:
 def sweep_latex(res: Dict[str, Any]) -> str:
     """booktabs 三线表：行 = 偏移 δ，列 = 控制图，单元格为 “ARL (SE)”，每行最小的 ARL（δ ≠ 0）加粗。"""
     charts, deltas = res["charts"], res["deltas"]
-    ced = res.get("metric") == "ced"
+    ced = res.get("metric") in ("ced", "steady_ced")
     key, sek = ("ced", "ced_se") if ced else ("arl", "se")
+    if res.get("metric") == "steady_ced":
+        key, sek = "steady_ced", "steady_ced_se"
     target = res.get("target_arl0")
     method = {"mc_bisect": "Monte Carlo bisection", "robbins_monro": "Robbins--Monro stochastic approximation",
               "markov_chain": "Markov-chain approximation"}.get(res.get("method"), str(res.get("method", "")))
     lines = ["% 需要在导言区加入 \\usepackage{booktabs}",
              r"\begin{table}[htbp]", r"\centering",
-             r"\caption{" + ("Conditional expected delay" if ced else "ARL") + f" profile under {_tex(res.get('fault_type', 'mean_shift'))}"
+             r"\caption{" + (("Cyclic steady-state delay" if key == "steady_ced" else "Conditional expected delay") if ced else "ARL") + f" profile under {_tex(res.get('fault_type', 'mean_shift'))}"
              + f" after calibrating every chart to ARL$_0$ = {_f(target, 1) if target else '--'} ({method}). "
              + "Monte Carlo standard errors in parentheses; bold marks the smallest value at each shift.}",
              r"\label{tab:arl-sweep}",

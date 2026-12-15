@@ -51,6 +51,9 @@ function healthStyle() {
 .health-confirm { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
 .health-confirm textarea { min-height:52px; }
 .health-cases table td { white-space:normal; text-align:left; }
+.health-results { margin-top:12px; border-top:1px solid var(--line); padding-top:8px; }
+.health-reshead { font-size:14px; margin:0 0 4px; color:var(--dark); }
+.health-reshead .pu-close { margin-left:2px; }
 .health-aibox { white-space:pre-wrap; background:var(--m2l); border-radius:8px; padding:10px 12px; margin-top:8px; font-size:13px; }
 @media (max-width: 900px) { .health-form { grid-template-columns:1fr 1fr; } }
 `;
@@ -144,7 +147,8 @@ function healthPanel(root) {
   const ui = {};
   root.innerHTML = "";
   root.classList.add("health-wrap");
-  root.append(el("h2", {}, "数据体检与实证建议"));
+  const title = el("h2", {}, "数据体检与实证建议");
+  root.append(title);
   root.append(el("p", { class: "small" }, "检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，" +
     "再按规则给出预处理、对比的控制图、第一 / 第二阶段划分、控制限和评价方式的建议。全部在本机计算，不联网。"));
   const form = el("div", { class: "health-form" });
@@ -163,7 +167,12 @@ function healthPanel(root) {
   act.append(ui.run);
   root.append(act);
   ui.msg = el("div", { class: "msg" }); root.append(ui.msg);
-  ui.out = el("div"); root.append(ui.out);
+  // 体检结果放在一个可以收起、可以清除的区域里（结果很长，看完要能收起来）
+  ui.resBox = el("div", { class: "health-results hidden" });
+  ui.resHead = el("h3", { class: "health-reshead" }, "体检结果");
+  ui.out = el("div");
+  ui.resBox.append(ui.resHead, ui.out);
+  root.append(ui.resBox);
   ui.cases = el("div", { class: "health-cases small", style: "margin-top:10px" }); root.append(ui.cases);
 
   const fillCols = (ds) => {
@@ -207,12 +216,28 @@ function healthPanel(root) {
   ui.useDataset = (id) => { ui.ds.value = id; ui.ds.dispatchEvent(new Event("change")); ui.run.click(); };
   healthCases(ui);
   document.addEventListener("langchange", () => { if (ui.res && root.isConnected) healthRender(ui); });
+  // 整个体检面板：点标题收起 / 展开（记在本地）；结果区：单独收起，或清除
+  if (typeof makeCollapsible === "function") {
+    ui.panelUi = makeCollapsible(root, { header: title, key: "health:panel" });
+    ui.resUi = makeCollapsible(ui.resBox, { header: ui.resHead });
+    ui.resHead.append(closeButton(() => healthClear(ui), "清除结果"));
+  }
   return ui;
+}
+
+function healthClear(ui) {
+  ui.res = null; ui.req = null;
+  ui.out.innerHTML = "";
+  if (ui.resBox) ui.resBox.classList.add("hidden");
+  ui.msg.className = "msg"; ui.msg.textContent = "";
 }
 
 function healthRender(ui) {
   const res = ui.res, out = ui.out;
   out.innerHTML = "";
+  if (ui.resBox) ui.resBox.classList.remove("hidden");
+  if (ui.panelUi) ui.panelUi.set(true, false);   // 刚算完：面板和结果都展开（不改记住的状态）
+  if (ui.resUi) ui.resUi.set(true, false);
   // ---- 红绿灯汇总
   const cnt = { ok: 0, warn: 0, bad: 0 };
   res.checks.forEach(c => { cnt[c.status] = (cnt[c.status] || 0) + 1; });
@@ -382,7 +407,10 @@ function healthAdvice(ui) {
     try {
       const r = await post("/api/ai/explain", { kind: "health", lang: (typeof LANG !== "undefined" ? LANG : "zh"),
         result: Object.assign({}, res.ai_summary, { interpretation: res.interpretation }) });
-      aiBox.textContent = r.text || "（AI 没有给出文字）"; aiBox.classList.remove("hidden");
+      aiBox.textContent = "";
+      if (typeof closeButton === "function") aiBox.append(closeButton(() => aiBox.classList.add("hidden")));
+      aiBox.append(el("span", {}, r.text || "（AI 没有给出文字）"));
+      aiBox.classList.remove("hidden");
       msg.className = "msg"; msg.textContent = r.note || "以下由 AI 根据统计摘要写成，只作补充，请核对。";
       ai.disabled = false;
     } catch (e) { fail(ai, msg, e); }
@@ -402,6 +430,7 @@ async function healthCases(ui) {
     const list = el("div", { class: "hidden scroll" }); box.append(list);
     view.onclick = () => {
       list.classList.toggle("hidden");
+      view.textContent = list.classList.contains("hidden") ? "查看" : "收起列表";
       if (!list.classList.contains("hidden")) {
         list.innerHTML = "";
         list.append(table(["时间", "数据集", "采纳的建议", "控制图", "备注"], r.cases.map(c => [

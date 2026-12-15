@@ -11,7 +11,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import re
 import secrets
 import threading
@@ -36,7 +35,8 @@ _LOAD_ERRORS: List[str] = []
 
 # ====================================================================== 文件
 def _home() -> Path:
-    return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+    from .resources import user_home   # 当前账号的数据目录（单用户时就是 SPC_LAB_HOME，默认 ~/.spc-lab）
+    return user_home()
 
 
 def methods_dir() -> Path:
@@ -51,19 +51,14 @@ def _check_id(v: Any) -> str:
 
 
 def _atomic_write(f: Path, obj: Dict[str, Any]) -> None:
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_name(f.name + ".tmp")
-    tmp.write_text(json.dumps(obj, ensure_ascii=False, indent=1), "utf-8")
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    os.replace(tmp, f)
+    from .securestore import write_text   # 先写临时文件再替换；登录并加密时写成密文
+    write_text(f, json.dumps(obj, ensure_ascii=False, indent=1))
 
 
 def _read(f: Path) -> Optional[Dict[str, Any]]:
     try:
-        d = json.loads(f.read_text("utf-8"))
+        from .securestore import read_text   # 加密的文件自动解密
+        d = json.loads(read_text(f))
     except (OSError, ValueError):
         return None
     if not isinstance(d, dict) or not _ID_RE.match(str(d.get("id", ""))) or d["id"] != f.stem:
@@ -131,7 +126,7 @@ def chart_spec(m: Dict[str, Any]) -> Dict[str, Any]:
 def _public(m: Dict[str, Any]) -> Dict[str, Any]:
     from ..charts import REGISTRY
     keep = ("id", "name", "description", "kind", "text", "params", "init", "direction", "family", "dim",
-            "needs_incontrol", "created", "updated", "h_hi", "ic_summary", "latex")
+            "needs_incontrol", "created", "updated", "h_hi", "ic_summary", "latex", "formula_tex", "notes", "param_meta")
     d = {k: m.get(k) for k in keep}
     d["registered"] = m["id"] in REGISTRY
     d["chart_spec"] = chart_spec(m)
@@ -159,9 +154,26 @@ def _definition(req: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(init, dict) or len(init) > 20:
         raise InputError("初值须为 {变量: 数值}")
     name = _clean(req.get("name"), MAX_NAME) or "我的统计量"
+    tex = req.get("formula_tex") or []
+    if isinstance(tex, str):
+        tex = [t for t in tex.split("\n") if t.strip()]
+    if not isinstance(tex, list):
+        raise InputError("formula_tex 须为 LaTeX 公式列表")
     return {"kind": kind, "text": text, "params": params, "init": init, "direction": direction,
             "family": "multivariate" if dim > 1 else "univariate", "dim": dim, "name": name,
-            "description": _clean(req.get("description"), MAX_DESC, keep_newlines=True)}
+            "description": _clean(req.get("description"), MAX_DESC, keep_newlines=True),
+            "formula_tex": [str(t)[:1000] for t in tex[:20]],
+            "notes": _clean(req.get("notes"), 4000, keep_newlines=True)}
+
+
+def _param_meta(params: Any) -> Dict[str, Dict[str, Any]]:
+    """参数表里引擎不用、但网页要显示的信息：范围、来源（user / ai）、一句话说明。"""
+    out: Dict[str, Dict[str, Any]] = {}
+    for p in params if isinstance(params, list) else []:
+        q = _method_ai.norm_param(p, "ai" if isinstance(p, dict) and p.get("source") == "ai" else "user")
+        if q:
+            out[q["name"]] = {k: q[k] for k in ("min", "max", "source", "why")}
+    return out
 
 
 def _clean(v: Any, n: int, keep_newlines: bool = False) -> str:
@@ -226,7 +238,8 @@ def save_api(req: Dict[str, Any]) -> Dict[str, Any]:
             raise InputError(f"已经有一个叫“{d['name']}”的统计量，请换个名字（或先删掉旧的）")
         m = {**d, "id": mid, "params": res["params"], "needs_incontrol": res["needs_incontrol"],
              "h_hi": res["h_hi"], "ic_summary": {k: res["ic_summary"][k] for k in ("mean", "sd", "q95", "q99")},
-             "latex": res.get("latex"), "created": old.get("created", now) if old else now, "updated": now}
+             "latex": res.get("latex"), "param_meta": _param_meta(req.get("params")),
+             "created": old.get("created", now) if old else now, "updated": now}
         if d["kind"] == "formula":
             m["init"] = dict(d["init"])
         try:
@@ -268,30 +281,14 @@ def get_api(req: Dict[str, Any]) -> Dict[str, Any]:
 AI_MISSING = "还没有配置 AI：请先在“AI 助手”页填写你自己的 API 密钥和模型名。也可以直接用“公式”或“代码”写法。"
 
 
-def _ai_once(system: str, user: str, max_tokens: int = 6000) -> str:
-    """单轮调用用户自己配置的 AI 接口（不带工具），返回文字。"""
+def _ai_once(system: str, user: str, max_tokens: int = 6000, images: Optional[List[Dict[str, str]]] = None) -> str:
+    """单轮调用用户自己配置的 AI 接口（不带工具），返回文字。各家接口格式见 ai_providers（经 assistant.llm_chat）。
+    images = [{media_type, data(base64)}] 时把图片和文字一起发送（调用方负责判断这个接口能否读图）。"""
     from . import assistant as A
     s = A.SETTINGS
-    key, _ = s.key()
-    if not key or not s.model:
-        raise InputError(AI_MISSING)
-    if s.provider == "anthropic":
-        body = {"model": s.model, "max_tokens": max_tokens, "system": system,
-                "messages": [{"role": "user", "content": user}]}
-        r = A._post(s.endpoint() + "/v1/messages", {"x-api-key": key, "anthropic-version": A.ANTHROPIC_VERSION},
-                    body, key)
-        content = r.get("content") if isinstance(r, dict) else None
-        if not isinstance(content, list):
-            raise A.AssistantError("AI 服务返回的内容格式不对")
-        if r.get("stop_reason") == "refusal":
-            raise A.AssistantError("模型拒绝回答。可以换个说法再试。")
-        return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text").strip()
-    body = {"model": s.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-    r = A._post(s.endpoint() + "/chat/completions", {"Authorization": f"Bearer {key}"}, body, key)
-    try:
-        return (r["choices"][0]["message"].get("content") or "").strip()
-    except (KeyError, IndexError, TypeError, AttributeError):
-        raise A.AssistantError("AI 服务返回的内容格式不对") from None
+    if not s.ready():
+        raise InputError(s.blocked() or AI_MISSING)
+    return A.llm_chat(user, system, max_tokens, images=images)
 
 
 def _json_from(text: str) -> Dict[str, Any]:
@@ -402,6 +399,8 @@ def methods_text(m: Dict[str, Any], calib: Optional[Dict[str, Any]] = None) -> D
             eqs = cs.formula_latex(m, multivariate=mv)
         except cs.CustomStatError:
             eqs = []
+    if not eqs and m.get("formula_tex"):   # 代码写法：用 AI 或你写的 LaTeX 公式
+        eqs = [str(e) for e in m["formula_tex"] if str(e).strip()]
     two = m.get("direction") == "two_sided"
     alarm_zh = r"$|S_t| > h$" if two else r"$S_t > h$"
     obs_zh = (r"设 $\mathbf{x}_t \in \mathbb{R}^p$ 为第 $t$ 时刻减去在控均值 $\boldsymbol{\mu}_0$ 后的 $p$ 维观测，在控协方差为 $\boldsymbol{\Sigma}_0$。"
@@ -749,6 +748,9 @@ ROUTES = {
     "/api/method/methods_text": methods_text_api,
     "/api/method/plan_upload": plan_upload_api,
 }
+# AI 生成代码、读文件、统一的上传入口（method_ai.py）
+from . import method_ai as _method_ai  # noqa: E402  （放在末尾：method_ai 在调用时才回头使用本模块）
+ROUTES.update(_method_ai.ROUTES)
 # 方案文本可能较长：server.py 可把这些并入 BIG_BODY
 BIG_BODY = {"/api/method/plan_upload": 1024 * 1024, "/api/method/save": 256 * 1024,
-            "/api/method/validate": 256 * 1024, "/api/method/ai_draft": 256 * 1024}
+            "/api/method/validate": 256 * 1024, "/api/method/ai_draft": 256 * 1024, **_method_ai.BIG_BODY}

@@ -3,6 +3,36 @@
 把控制台做成一个**双击就能打开的程序**：不用开终端，图标可以放进“应用程序”、桌面或程序坞。
 程序只在你自己的电脑上运行，数据不会上传。
 
+## 最简单：下载安装包（不用装 Python）
+
+安装包由 GitHub 自动制作，里面已经带好 Python 和 numpy。
+
+1. 打开仓库网页 → 上方的 **Actions** → 左边选 **桌面安装包（Mac / Windows）** → 点最上面一次绿色对勾的运行
+   → 拉到页面最下方 **Artifacts**，下载适合你电脑的那一个（需要登录 GitHub）：
+   - Mac，Apple 芯片（M1/M2/M3/M4…，2020 年底以后的大多数 Mac）：`SPC-Console-macOS-arm64`
+   - Mac，Intel 芯片（较老的 Mac）：`SPC-Console-macOS-x86_64`
+   - Windows：`SPC-Console-Windows-x64`
+
+   不知道自己是哪种芯片：点屏幕左上角苹果图标 →“关于本机”，“芯片”一栏写 Apple M… 就是 Apple 芯片，写 Intel 就是 Intel。
+   下载的是一个 zip，双击解压后得到 `.dmg`（Mac）或 `Setup.exe` / `portable.zip`（Windows）。
+
+2. **Mac**：双击 `.dmg`，把“SPC 科研控制台”拖到旁边的“应用程序”文件夹。
+   **第一次打开**：在“应用程序”里双击它，如果提示“无法打开”或“无法验证开发者”，先点“完成”；
+   然后打开“系统设置 → 隐私与安全性”，往下拉，点“已阻止打开‘SPC 科研控制台’”旁边的 **仍要打开**，输入开机密码，再点 **仍要打开**。
+   只有第一次需要这样（这个版本没有购买苹果的付费签名）。macOS 14 及更早的系统也可以：按住 Control 点按程序 → 打开 → 打开。
+   如果提示“已损坏，无法打开”：打开“终端”，粘贴 `xattr -dr com.apple.quarantine "/Applications/SPC 科研控制台.app"` 回车后再双击。
+
+   **Windows**：双击 `Setup.exe` 一路“下一步”（不需要管理员权限），或者把 `portable.zip` 解压后双击里面的 `spc-console.exe`。
+   第一次运行如果出现蓝色的“Windows 已保护你的电脑”：点 **更多信息** → **仍要运行**（这个版本没有购买代码签名证书）。
+
+3. 打开后浏览器会自动打开控制台，同时有一个小窗口“SPC 科研控制台正在运行”：点“在浏览器中打开”可以重新打开页面，
+   点“退出”才会关闭控制台。Mac 上程序留在屏幕下方的程序坞里，点它的图标也能重新打开页面。
+
+**配置文件**：`~/.spc-lab/config.json`（第一次打开时自动生成），可以改端口、是否自动打开浏览器、数据放在哪个文件夹等，
+说明见 [BUILD.md](BUILD.md) 第 4.1 节。你的数据都在个人文件夹的 `.spc-lab` 里，卸载或删除程序不会删掉它们。
+
+下面是另一种做法：用仓库里的源码做一个桌面图标（需要先装好 Python 环境，适合以后要改代码的时候）。
+
 ## Mac：四步做好
 
 1. **准备环境（只需一次）**
@@ -58,4 +88,5 @@
 | `停止后台控制台.command` | Mac：关掉后台运行的控制台 |
 | `build_windows.bat` / `.ps1` | Windows：生成图标和快捷方式 |
 | `make_icon.py` | 画程序图标（PNG、.icns 用的图标集、.ico） |
-| `pyinstaller.spec`、`BUILD.md` | 以后做“自带 Python 的独立安装包”、签名公证、在线演示站的说明 |
+| `pyinstaller.spec`、`build_installer.py`、`installer_windows.iss` | 制作自带 Python 的独立安装包（.dmg、Setup.exe、免安装 zip），GitHub Actions 自动运行 |
+| `BUILD.md` | 打包、配置文件、签名公证、在线演示站的说明（开发者用） |

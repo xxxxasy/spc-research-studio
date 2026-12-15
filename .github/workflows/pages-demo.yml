@@ -1,0 +1,64 @@
+# 把“浏览器打开就能用”的在线演示站发布到 GitHub Pages。
+#
+# 只能手动运行（Actions → 在线演示站 → Run workflow），推送代码不会自动发布任何东西。
+# 第一次使用前要在仓库 Settings → Pages → Source 里选 “GitHub Actions”。发布后网址是
+#   https://xxxxasy.github.io/spc-research-studio/
+# 这是一个公开网站：任何人都能打开。演示站里只有公开的示例数据，计算全部在访客自己的浏览器里进行，
+# 访客的数据不会上传到任何服务器。说明见 deploy/README.md。
+name: 在线演示站（GitHub Pages）
+
+on:
+  workflow_dispatch:
+    inputs:
+      pyodide_version:
+        description: "Pyodide 版本（浏览器里的 Python）"
+        required: false
+        default: "v314.0.8"
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages-demo
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: 安装 numpy（生成接口清单和测试要用）
+        run: python -m pip install "numpy==2.5.5"
+
+      - name: 测试（演示模式、演示包内容、接口清单）
+        working-directory: spc-lab
+        run: python -m unittest tests.test_packaging -v
+
+      - name: 生成演示站
+        env:
+          PYODIDE_VERSION: ${{ inputs.pyodide_version }}   # 经环境变量传入，build_demo.py 会检查格式
+        run: python deploy/demo/build_demo.py --out site --pyodide-version "${PYODIDE_VERSION:-v314.0.8}"
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

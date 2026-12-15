@@ -20,7 +20,6 @@ from __future__ import annotations
 import copy
 import json
 import math
-import os
 import re
 import secrets
 import threading
@@ -28,6 +27,7 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from . import securestore
 from .api import InputError
 
 VERSION = 1
@@ -67,7 +67,8 @@ _LOCK = threading.RLock()
 
 # ====================================================================== 文件
 def _home() -> Path:
-    return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+    from .resources import user_home   # 当前账号的数据目录（单用户时就是 SPC_LAB_HOME，默认 ~/.spc-lab）
+    return user_home()
 
 
 def profile_file() -> Path:
@@ -93,8 +94,8 @@ def _dump(obj: Dict[str, Any]) -> str:
 def _load() -> Dict[str, Any]:
     f = profile_file()
     try:
-        raw = f.read_text("utf-8")
-    except OSError:
+        raw = securestore.read_text(f)
+    except (OSError, ValueError):
         return _empty()
     if len(raw.encode("utf-8")) > MAX_IMPORT_BYTES:
         return _empty()
@@ -115,15 +116,7 @@ def _write(p: Dict[str, Any]) -> None:
         raise InputError(f"研究档案超过 {MAX_FILE_BYTES // 1024} KB 的上限，请先删掉一些条目（例如很长的解读或场景）")
     f = profile_file()
     f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-    tmp = f.with_name(f.name + ".tmp")
-    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    with os.fdopen(fd, "w", encoding="utf-8") as fh:
-        fh.write(text)
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    os.replace(tmp, f)
+    securestore.write_text(f, text)   # 先写临时文件再替换（权限 600）；登录并加密时写成密文
 
 
 # ====================================================================== 清理与检查

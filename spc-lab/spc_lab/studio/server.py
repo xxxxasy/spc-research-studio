@@ -4,6 +4,8 @@
     python -m spc_lab.studio --port 0   # 随机端口
 
 只监听本机 127.0.0.1；拒绝其他主机名（防 DNS 重绑定）和跨站来源的请求；请求体上限 64 KB（报告、项目文件和研究笔记本的大请求除外）。
+登录（auth.py）：本机默认不需要；设置了密码或服务器多用户模式（SPC_LAB_MULTIUSER=1）时，先登录才能用，
+每个请求都在登录账号自己的数据目录和数据密钥下处理（resources.use_account）。
 """
 from __future__ import annotations
 
@@ -17,8 +19,8 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import (analysis, api, assistant, causal_api, compare, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, profile, report, repro_api,
-               samples, sweep)
+from . import (analysis, api, assistant, auth, causal_api, cc_api, compare, demo, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, phase1_api, profile, quality_api, report, repro_api,
+               samples, securestore, sweep)
 
 STATIC = Path(__file__).resolve().parent / "static"
 MAX_BODY = 64 * 1024
@@ -73,6 +75,9 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **assistant.EXTRA_ROUTES,
     **repro_api.ROUTES,
     **knowledge_api.ROUTES,
+    **cc_api.ROUTES,
+    **quality_api.ROUTES,
+    **phase1_api.ROUTES,
 }
 # 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
 knowledge.enable_meta_prior()
@@ -84,6 +89,7 @@ GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/diagram/templates": diagram.templates_api,
     "/api/faults": lambda: {"faults": api.fault_catalog()},
     "/api/causal/templates": causal_api.causal_templates,
+    "/api/demo/status": demo.status,   # 在线演示模式（SPC_LAB_DEMO=1）的开关和提示
 }
 STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 # 只提供这个文件夹里列出的静态文件（不接受任意路径）
@@ -127,11 +133,14 @@ class Handler(BaseHTTPRequestHandler):
         return True
 
     # -------------------------------------------------------------- 响应
-    def _send(self, code: int, obj: Any = None, body: bytes = b"", ctype: str = "application/json") -> None:
+    def _send(self, code: int, obj: Any = None, body: bytes = b"", ctype: str = "application/json",
+              headers: Any = ()) -> None:
         if obj is not None:
             body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
             ctype = "application/json; charset=utf-8"
         self.send_response(code)
+        for k, v in headers:
+            self.send_header(k, v)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
@@ -142,12 +151,28 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _reply(self, r: "auth.Reply") -> None:
+        self._send(r.code, r.obj, body=r.body, ctype=r.ctype, headers=r.headers)
+
+    def _index_html(self) -> bytes:
+        return (STATIC / "index.html").read_bytes()
+
     def do_GET(self):
         if not self._check():
             return
         path = self.path.split("?", 1)[0]
+        r = auth.route(self, "GET", path)
+        if r is not None:
+            return self._reply(r)
+        sess, deny = auth.gate(self, "GET", path)
+        if deny is not None:
+            return self._reply(deny)
+        with auth.request_context(sess):
+            self._get(path)
+
+    def _get(self, path: str) -> None:
         if path in ("/", "/index.html"):
-            self._send(200, body=(STATIC / "index.html").read_bytes(), ctype="text/html; charset=utf-8")
+            self._send(200, body=self._index_html(), ctype="text/html; charset=utf-8")
         elif path in GET_ROUTES:
             self._send(200, GET_ROUTES[path]())
         elif _static_file(path) is not None:
@@ -179,6 +204,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         if not self._check():
             return
+        path = self.path.split("?", 1)[0]
+        r = auth.route(self, "POST", path)
+        if r is not None:
+            return self._reply(r)
+        sess, deny = auth.gate(self, "POST", path)
+        if deny is not None:
+            return self._reply(deny)
+        with auth.request_context(sess):
+            self._post()
+
+    def _post(self) -> None:
         if self.path == "/api/data/upload":
             return self._upload()
         fn = ROUTES.get(self.path)
@@ -199,6 +235,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, fn(req))
         except (api.InputError, json.JSONDecodeError, UnicodeDecodeError) as e:
             self._send(400, {"error": str(e)})
+        except securestore.LockedError:   # 数据已加密但没有数据密钥（例如会话刚失效）
+            self._send(401, {"error": "数据已加密，请先登录", "login": True})
         except RuntimeError as e:  # 例如校准范围内达不到目标 ARL₀
             self._send(422, {"error": str(e)})
         except Exception as e:  # 程序错误：终端打印详情，网页显示简要信息

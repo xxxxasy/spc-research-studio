@@ -1,0 +1,30 @@
+Dataset: nab_machine_temperature
+Original file: machine_temperature_system_failure.csv (unmodified)
+Downloaded from the Numenta Anomaly Benchmark (NAB) repository on GitHub:
+  https://raw.githubusercontent.com/numenta/NAB/master/data/realKnownCause/machine_temperature_system_failure.csv
+Repository: https://github.com/numenta/NAB
+Data description (NAB data/README.md): "Temperature sensor data of an internal component of a large,
+industrial machine. The first anomaly is a planned shutdown of the machine. The second anomaly is
+difficult to detect and directly led to the third anomaly, a catastrophic failure of the machine."
+SHA-256: 92bf5b87fc7f9bba8ca0b7ec63ccaac8cb4a1371a258e8c29a10ae9c018d82a4
+Size: 732223 bytes, 22695 rows (timestamp, value), 5-minute sampling, 2013-12-02 to 2014-02-19
+Retrieved: 2026-12-15
+
+License: the NAB repository is distributed under the MIT License (LICENSE.txt in the repository root,
+copied unchanged into this folder as LICENSE.txt; the MIT License requires keeping that notice with copies).
+  https://raw.githubusercontent.com/numenta/NAB/master/LICENSE.txt
+  SHA-256 of LICENSE.txt: 0a0b4d0b10cb1f7ed9ab2993ef93defc03447e6eba9daca1315dd32dae4877e3
+
+Citation (requested by the NAB README):
+  Ahmad, S., Lavin, A., Purdy, S., & Agha, Z. (2017). Unsupervised real-time anomaly detection for
+  streaming data. Neurocomputing, 262, 134-147.
+  Original NAB paper: Lavin, A. & Ahmad, S. (2015). Evaluating Real-time Anomaly Detection Algorithms -
+  the Numenta Anomaly Benchmark. arXiv:1510.03336.
+
+Derived file: anomaly_windows.csv (2026-12-15) holds the 4 anomaly windows for this file from NAB's
+labels/combined_windows.json, with the labeled anomaly time from labels/combined_labels.json:
+  https://raw.githubusercontent.com/numenta/NAB/master/labels/combined_windows.json
+    SHA-256 (as retrieved): 1e1fbc4601321aad8d0f8b3784c8134299379f68f6c1f7777565f8ffd57ab6b1
+  https://raw.githubusercontent.com/numenta/NAB/master/labels/combined_labels.json
+    SHA-256 (as retrieved): 98724014c162fcfd4be605683517f194051a54e98756c53667bd33ddbc644d9b
+  Timestamps were cut to seconds; nothing else was changed.

@@ -24,6 +24,7 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from . import demo
 from .api import InputError
 
 USER_AGENT = "SPC-Lab-Console/0.2 (local research tool; literature check)"
@@ -115,6 +116,7 @@ def keywords(desc: str, k: int = 8) -> Dict[str, Any]:
 
 # ====================================================================== 网络（可在测试里替换 urllib）
 def _fetch(url: str, timeout: float = TIMEOUT, accept: str = "application/json") -> bytes:
+    demo.guard("litcheck")   # 在线演示：不联网
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         data = r.read(MAX_BYTES + 1)
@@ -279,6 +281,7 @@ AI_PROMPT = """你帮一位统计过程控制（SPC）研究者比较他的方�
 
 
 def litcheck(req: Dict[str, Any]) -> Dict[str, Any]:
+    demo.guard("litcheck")
     if not req.get("enabled"):
         raise InputError("文献核查默认关闭：请先打开“联网查文献”开关（只会发送检索词）")
     desc = str(req.get("description") or "").strip()

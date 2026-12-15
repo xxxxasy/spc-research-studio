@@ -41,6 +41,62 @@ def _r(v, nd=6):
 
 
 # ====================================================================== 定位
+# ---------------------------------------------------------------- 区间估计（带标签数据）
+def wilson(k: int, n: int, z: float = 1.959964) -> Optional[List[float]]:
+    """比例的 Wilson 得分区间（Wilson 1927），点数多时用。"""
+    if n <= 0:
+        return None
+    ph = k / n
+    den = 1 + z * z / n
+    c = (ph + z * z / (2 * n)) / den
+    hw = z * math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n)) / den
+    return [max(0.0, c - hw), min(1.0, c + hw)]
+
+
+def _binom_cdf(k: int, n: int, p: float) -> float:
+    if k < 0:
+        return 0.0
+    if k >= n:
+        return 1.0
+    if p <= 0:
+        return 1.0
+    if p >= 1:
+        return 0.0
+    lp, lq = math.log(p), math.log1p(-p)
+    tot = 0.0
+    for i in range(k + 1):
+        tot += math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * lp + (n - i) * lq)
+    return min(1.0, tot)
+
+
+def clopper_pearson(k: int, n: int, alpha: float = 0.05) -> Optional[List[float]]:
+    """比例的 Clopper–Pearson 精确区间（1934），故障段数少时用。用二项分布函数二分求端点。"""
+    if n <= 0:
+        return None
+
+    def solve(f, lo=0.0, hi=1.0):
+        for _ in range(60):
+            mid = 0.5 * (lo + hi)
+            if f(mid):
+                hi = mid
+            else:
+                lo = mid
+        return 0.5 * (lo + hi)
+    lo = 0.0 if k == 0 else solve(lambda p: 1.0 - _binom_cdf(k - 1, n, p) >= alpha / 2)
+    hi = 1.0 if k == n else solve(lambda p: _binom_cdf(k, n, p) <= alpha / 2)
+    return [lo, hi]
+
+
+def boot_mean_ci(v: Sequence[float], seed: int, B: int = 2000, alpha: float = 0.05) -> Optional[List[float]]:
+    """按故障段重抽样（段内的延迟作为一个单位）的平均延迟百分位自助区间（Efron & Tibshirani 1993）。"""
+    v = np.asarray(v, dtype=float)
+    if v.size < 2:
+        return None
+    rng = make_rng(seed, 71)
+    m = v[rng.integers(0, v.size, size=(B, v.size))].mean(axis=1)
+    return [float(np.quantile(m, alpha / 2)), float(np.quantile(m, 1 - alpha / 2))]
+
+
 def localize(x: np.ndarray, t_alarm: int, sigma_inv: np.ndarray, method: str = "conditional",
              lam: float = LOC_LAMBDA) -> int:
     """在报警时刻 t_alarm（1 起算）判断是哪个变量出了问题，返回变量下标（0 起算）。
@@ -115,9 +171,16 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("定位方法须为 conditional 或 marginal")
     horizon = int(max(20 * target, 2000))
 
-    rows, oc_raw = [], []
+    from .phase1_api import _display
+    rows, oc_raw, failed, ok_charts = [], [], [], []
     for ci, chart in enumerate(charts):
-        cal = calibrate_h(process, chart, target, n_cal, horizon, seed, ci)
+        try:
+            cal = calibrate_h(process, chart, target, n_cal, horizon, seed, ci)
+        except (RuntimeError, ValueError) as e:     # 一张图失败（如目标不可达）不影响其他图
+            failed.append({"name": chart.label(), "display": _display(chart), "error": str(e),
+                           "info": getattr(e, "info", None)})
+            continue
+        ok_charts.append(chart)
         h = cal["h"]
         ic = simulate_run_lengths(process, chart, h, n_val, horizon, make_rng(seed, ci, PURPOSE["validation"]))
         ics = summarize(ic)
@@ -130,11 +193,14 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
             raws.append(r)
             oc.append({"delta": fault.delta, **_rl_metrics(r, window)})
         oc_raw.append(raws)
-        rows.append({"name": chart.label(), "h": _r(h), "arl0": _r(ics["restricted_mean"]), "arl0_mcse": _r(ics["mcse"]),
+        rows.append({"name": chart.label(), "display": _display(chart), "h": _r(h), "arl0": _r(ics["restricted_mean"]), "arl0_mcse": _r(ics["mcse"]),
                      "arl0_ratio": _r(ics["restricted_mean"] / target), "status": status,
                      "false_alarm_rate": _r(1.0 / ics["restricted_mean"]) if ics["restricted_mean"] else None,
                      "p_false_in_window": _r(p_fa_window), "ic_censored": _r(ics["censored"]), "oc": oc})
 
+    if not rows:
+        raise InputError("所有控制图都没有完成：" + "；".join(f["error"] for f in failed))
+    charts = ok_charts
     tau = faults[0].tau
     key = "ced" if tau > 1 else "arl"
     best = []
@@ -156,7 +222,7 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
 
     out = {"mode": "simulation", "process": process.label(), "dim": process.dim, "fault_type": ftype, "tau": tau,
            "target_arl0": target, "window": window, "metric": key, "results": rows, "best": best,
-           "localization": loc, "sizes": {"n_cal": n_cal, "n_val": n_val, "n_oc": n_oc, "n_loc": n_loc},
+           "localization": loc, "failed": failed, "sizes": {"n_cal": n_cal, "n_val": n_val, "n_oc": n_oc, "n_loc": n_loc},
            "seed": seed, "shift_dir": process.shift_dir if process.dim > 1 else None,
            "config": {"process": process.to_dict(), "charts": [c.to_dict() for c in charts],
                       "fault": {"type": ftype, "deltas": [f.delta for f in faults], "tau": tau,
@@ -329,6 +395,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     sigma_inv = np.linalg.inv(np.corrcoef(X[:phase1], rowvar=False)) if p > 1 else None
     xc = (X - mu) / np.sqrt(np.diag(cov)) if p > 1 else None
 
+    from .phase1_api import _display
     rows, stats_out = [], []
     for ci, chart in enumerate(charts):
         if calib == "simulated":
@@ -362,7 +429,15 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                         total += 1
                         right += truth == cols[j]
             loc = {"picked": picked, "checked": total, "accuracy": _r(right / total) if total else None}
-        rows.append({"name": chart.label(), "h": _r(h),
+        n_det, n_hit = len(det), int(alarm[oc_idx].sum()) if oc_idx.size else 0
+        delays = [s["delay"] for s in det]
+        rnd = lambda ci_: [_r(ci_[0]), _r(ci_[1])] if ci_ else None
+        rows.append({"name": chart.label(), "display": _display(chart), "h": _r(h),
+                     "false_alarm_ci": rnd(wilson(fa, int(ic_idx.size))),
+                     "detect_rate_points_ci": rnd(wilson(n_hit, int(oc_idx.size))),
+                     "segment_rate": _r(n_det / len(seg_rows)) if seg_rows else None,
+                     "segment_rate_ci": rnd(clopper_pearson(n_det, len(seg_rows))),
+                     "mean_delay_ci": rnd(boot_mean_ci(delays, seed + ci)),
                      "false_alarms": fa, "n_ic": int(ic_idx.size),
                      "false_alarm_rate": _r(fa / ic_idx.size) if ic_idx.size else None,
                      "empirical_arl0": _r(ic_idx.size / fa) if fa else None,
@@ -372,7 +447,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                      "median_delay": _r(np.median([s["delay"] for s in det])) if det else None,
                      "segments": seg_rows[:200], "localization": loc})
         stride = max(1, n // 2000)
-        stats_out.append({"name": chart.label(), "h": _r(h), "stride": stride,
+        stats_out.append({"name": chart.label(), "display": _display(chart), "h": _r(h), "stride": stride,
                           "stat": [_r(min(v, 1e9), 5) for v in st["stat"][::stride]],
                           "alarms": [int(i) for i in np.flatnonzero(alarm)][:2000]})
 
@@ -387,6 +462,11 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
            "segments": [[int(idx_orig[a]), int(idx_orig[b])] for a, b in segs][:200],
            "labels_stride": [int(v) for v in lab[::max(1, n // 2000)]],
            "results": rows, "stats": stats_out, "cause_column": cause_col,
+           "ci_note": {"zh": "95% 区间：误报率与故障点检出率用 Wilson 区间，故障段检出率用 Clopper–Pearson 精确区间，"
+                             "平均延迟按故障段自助重抽样（2000 次）。相邻点的报警并不独立，点级区间偏窄，只作参考。",
+                       "en": "95% intervals: Wilson for false-alarm and fault-point rates, Clopper–Pearson for the segment "
+                             "detection rate, and a segment bootstrap (2,000 resamples) for the mean delay. Alarms on "
+                             "neighbouring points are not independent, so point-level intervals are too narrow."},
            "config": {"dataset": ds.name, "columns": cols, "label": lab_col, "normal": req.get("normal"),
                       "phase1": int(phase1), "charts": [c.to_dict() for c in charts], "target_arl0": target,
                       "calibration": calib, "seed": seed}}

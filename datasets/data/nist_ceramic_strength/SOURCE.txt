@@ -1,0 +1,24 @@
+Dataset: nist_ceramic_strength
+Original file: JAHANMI2.DAT
+Downloaded from (official NIST Dataplot repository on GitHub):
+  https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/JAHANMI2.DAT
+Same file is listed on the NIST/SEMATECH e-Handbook datasets page:
+  https://www.itl.nist.gov/div898/handbook/datasets.htm
+Handbook page that uses it: https://www.itl.nist.gov/div898/handbook/eda/section4/eda42a1.htm
+SHA-256 of JAHANMI2.DAT: 906986f31920abba463c684ba54fb893ac36d94335f77e610631f41f72c82aec
+Size: 33063 bytes
+Retrieved: 2026-12-15
+
+License: Dataplot is distributed under the NIST Public Domain Notice (SPDX: NIST-PD),
+see https://raw.githubusercontent.com/usnistgov/dataplot/master/LICENSE.txt and
+https://www.nist.gov/open/license . Works of NIST employees are not subject to copyright
+protection in the United States (17 U.S.C. 105); they may be protected in other countries.
+
+Attribution (requested by NIST): Source: National Institute of Standards and Technology (NIST),
+NIST/SEMATECH e-Handbook of Statistical Methods, https://www.itl.nist.gov/div898/handbook/
+
+Modification notice (requested by NIST for modified works):
+  2026-12-15: ceramic_strength.csv was derived from JAHANMI2.DAT. The numbers are unchanged; only the text
+  header was dropped and the table was rewritten as UTF-8 CSV with a header row.
+  Same 16 columns as the data table, renamed: run, lab, bar, test_set, strength, table_speed, down_feed, wheel_grit, direction, treatment, set_in_lab, coded_lab, rep, batch, sblab, set2 (coded factors kept as -1/+1).
+  JAHANMI2.DAT itself is the unmodified original.

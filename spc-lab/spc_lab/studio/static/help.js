@@ -196,8 +196,10 @@ function guideLs(key, dflt) { try { const v = JSON.parse(localStorage.getItem(ke
 function guideLsSet(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* 存不下就算了 */ } }
 const guideModuleOf = (page) => (typeof moduleOf === "function" ? moduleOf(page) : null);
 
+let GUIDE_UI = null;   // 当前引导卡片的 Esc 关闭登记（common.js 的 makeClosable）
 function guideClose() {
   document.querySelectorAll(".coachwrap").forEach(n => n.remove());
+  if (GUIDE_UI) { GUIDE_UI.destroy(); GUIDE_UI = null; }
 }
 
 // 在某一页标题下面显示某个模块的引导卡片
@@ -219,7 +221,7 @@ function guideShow(modId, page, step = 0) {
   card.append(arrow);
   const top = el("div"); top.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:4px";
   top.append(el("b", {}, g.title), el("span", { class: "small" }, `${step + 1} / ${g.steps.length}`));
-  const x = el("button", { class: "btn-small", type: "button", title: en ? "Close" : "关闭" }, "×");
+  const x = el("button", { class: "btn-small", type: "button", title: en ? "Close (Esc)" : "关闭（Esc）", "aria-label": en ? "Close" : "关闭" }, "×");
   x.style.marginLeft = "auto"; x.onclick = guideClose;
   top.append(x);
   card.append(top, el("p", { class: "coachtext" }, g.steps[step]));
@@ -235,6 +237,7 @@ function guideShow(modId, page, step = 0) {
   card.append(acts);
   wrap.append(card);
   if (head) head.insertAdjacentElement("afterend", wrap); else sec.prepend(wrap);
+  if (typeof makeClosable === "function") GUIDE_UI = makeClosable(wrap, { button: false, isOpen: () => wrap.isConnected, onClose: guideClose });
   return true;
 }
 

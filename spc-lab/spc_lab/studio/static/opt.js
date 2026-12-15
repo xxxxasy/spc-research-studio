@@ -1,5 +1,5 @@
 "use strict";
-// ---------------------------------------------------------------- “优化设计”页：遗传算法、粒子群、模拟退火选控制图参数；X̄ 图经济设计
+// ---------------------------------------------------------------- “优化设计”页：遗传算法、粒子群、模拟退火选控制图参数；X̄ / EWMA / CUSUM 图经济设计
 // 计算全部由本机 Python 完成（/api/optimize），这里只负责表单和画图。
 
 const OPT_METHODS = ["ga", "pso", "sa", "grid"];
@@ -130,20 +130,31 @@ function renderOpt(r, out) {
   const en = isEn(), econ = r.problem === "economic";
   out.innerHTML = "";
   const cn = r.chart === "ewma" ? "EWMA" : "CUSUM";
-  out.append(el("h2", {}, econ ? "X̄ 图经济设计（Lorenzen–Vance 模型）" : (en ? `Statistical design of the ${cn} chart` : `${cn} 图统计设计`)));
+  const ecn = r.chart_name ? (en ? r.chart_name.en : r.chart_name.zh) : "X̄ 图";
+  out.append(el("h2", {}, econ ? (en ? `Economic design of the ${ecn} (Lorenzen–Vance model)` : `${ecn}经济设计（Lorenzen–Vance 模型）`) : (en ? `Statistical design of the ${cn} chart` : `${cn} 图统计设计`)));
   const lg = el("div", { class: "legend" }); out.append(lg);
   r.runs.forEach(rw => { const s = el("span", {}, L_(rw.name)); s.style.setProperty("--c", optColor(rw.method)); lg.append(s); });
   out.append(insightBlock(r.interpretation, "optimize", r));
 
   const names = r.names;
-  const head = ["方法", ...names, econ ? "每小时费用" : "ARL1", "ARL0", ...(econ ? ["ARL1"] : []), "评价次数", "用时（秒）", "满足约束"];
-  const rows = r.runs.map(rw => [L_(rw.name) + (rw.polished ? " *" : ""), ...names.map(n => rw.x ? rw.x[n] : null),
-    rw.objective, rw.arl0, ...(econ ? [rw.arl1] : []), rw.evals, rw.seconds, rw.feasible ? "是" : "否"]);
+  // 参数按计算用的精度原样显示（审计第 14 条）：n 整数、h 3 位小数、其余 4 位小数；ARL、费用由这组参数重算
+  const pv = (n, v) => v === null || v === undefined ? "—" : (n === "n" ? String(v) : v.toFixed(n === "h" ? 3 : 4));
+  const eqv = r.equivalence || {};
+  const gap = rw => !rw.x || !rw.feasible ? "—" : (rw.rel_gap === 0 || rw.rel_gap === undefined ? (rw.equivalent ? "最优" : "—")
+    : `${fmt(100 * rw.rel_gap, 3)}%${rw.equivalent ? "（等价）" : rw.practically_equivalent ? "（接近）" : ""}`);
+  const hasErr = r.runs.some(rw => rw.markov_rel_err !== undefined && rw.markov_rel_err !== null && rw.markov_rel_err > 0);
+  const head = ["方法", ...names, econ ? "每小时费用" : "ARL1", "ARL0", ...(econ ? ["ARL1"] : []), "与最优差距", ...(hasErr ? ["马尔可夫链相对误差"] : []),
+    "评价次数", "用时（秒）", "满足约束"];
+  const rows = r.runs.map(rw => [L_(rw.name) + (rw.polished ? " *" : ""), ...names.map(n => rw.x ? pv(n, rw.x[n]) : null),
+    rw.objective, rw.arl0, ...(econ ? [rw.arl1] : []), gap(rw), ...(hasErr ? [rw.markov_rel_err ?? "—"] : []), rw.evals, rw.seconds, rw.feasible ? "是" : "否"]);
   if (r.reference) {
     const ref = r.reference;
-    rows.push(["常用设计（参照）", ...names.map(n => ref.x[n]), econ ? ref.cost : ref.arl1, ref.arl0, ...(econ ? [ref.arl1] : []), null, null, "—"]);
+    rows.push(["常用设计（参照）", ...names.map(n => pv(n, ref.x[n])), econ ? ref.cost : ref.arl1, ref.arl0, ...(econ ? [ref.arl1] : []), "—", ...(hasErr ? ["—"] : []), null, null, "—"]);
   }
   out.append(el("h3", {}, "各方法找到的设计"), table(head, rows, { digits: 4 }));
+  if (eqv.tol_numeric !== undefined) out.append(el("p", { class: "small" },
+    `相对差距不超过 ${fmt(100 * eqv.tol_numeric, 3)}%（数值误差）的设计记为“等价”，不超过 ${fmt(100 * eqv.tol_practical, 1)}% 记为“接近”；` +
+    `表中的 ARL 和费用都按显示的参数重算（参数代回即可复现）${hasErr ? "，EWMA / CUSUM 用细网格马尔可夫链，相对误差按粗细两网格外推估计" : ""}。`));
   if (r.runs.some(rw => rw.polished)) {
     const raw = r.runs.filter(rw => rw.raw).map(rw => `${L_(rw.name)} ${names.map(n => `${n} = ${fmt(rw.raw.x[n], 4)}`).join(en ? ", " : "、")}${en ? ", " : "，"}ARL0 = ${fmt(rw.raw.arl0, 1)}${en ? ", " : "，"}ARL1 = ${fmt(rw.raw.arl1, 3)}`);
     out.append(el("p", { class: "small", "data-noi18n": "" }, en
@@ -159,8 +170,9 @@ function renderOpt(r, out) {
       r.curve.series.forEach((s, k) => { const sp = el("span", {}, L_(s.label)); sp.style.setProperty("--c", k ? "#7d8b83" : "var(--orange)"); lg2.append(sp); });
       out.append(figure("ARL 曲线：最优设计与常用设计（纵轴为对数刻度）", optArlPlot(r)));
     }
-    if (r.verify) out.append(el("h3", {}, "蒙特卡洛核对"), table(["偏移 δ", "蒙特卡洛 ARL", "标准误", "马尔可夫链 ARL", "重复次数"],
-      r.verify.map(v => [v.delta, v.arl_mc, v.se, v.arl_markov, v.reps]), { digits: 3 }));
+    if (r.verify) out.append(el("h3", {}, "蒙特卡洛核对"), table(["偏移 δ", "蒙特卡洛 ARL", "标准误", "马尔可夫链 ARL", "z =（模拟 − 马尔可夫）/ 标准误", "重复次数"],
+      r.verify.map(v => [v.delta, v.arl_mc, v.se, v.arl_markov, v.z ?? "—", v.reps]), { digits: 3 }),
+      el("p", { class: "small" }, "|z| < 2 说明马尔可夫链的 ARL 与模拟在抽样误差内一致。"));
   } else if (r.detail) {
     const d = r.detail, tot = d.cost || 1;
     out.append(el("h3", {}, "最优设计的费用构成"), table(["项目", "每小时", "占比 %"], [
@@ -186,6 +198,11 @@ function optShow() {
   $("optB1Label").textContent = ewma ? "λ 的范围（默认 0.02–1）" : "k 的范围（默认 0–2）";
   $("optB2Label").textContent = ewma ? "L 的范围（默认 1.5–3.8）" : "h 的范围（默认 0.5–12）";
   $("optBudget").max = econ ? 5000 : 1500;
+  const ec = $("optEconChart").value;
+  $("optLRow").classList.toggle("hidden", ec !== "xbar");
+  $("optPRows").classList.toggle("hidden", ec === "xbar");
+  $("optP1Label").textContent = ec === "ewma" ? "λ 的范围（默认 0.02–1）" : "k 的范围（默认 0–3）";
+  $("optP2Label").textContent = ec === "ewma" ? "L 的范围（默认 1.5–3.8）" : "H 的范围（默认 0.5–12）";
 }
 
 function optPair(a, b) { const x = $(a).value, y = $(b).value; return x !== "" && y !== "" ? [+x, +y] : undefined; }
@@ -203,8 +220,14 @@ function optRequest() {
     req.params = {};
     OPT_ECON_KEYS.forEach(k => { const v = $("optE_" + k).value; if (v !== "") req.params[k] = +v; });
     req.n_max = +$("optNmax").value || 30;
+    req.econ_chart = $("optEconChart").value;
     const hr = optPair("optHlo", "optHhi"), lr = optPair("optLlo", "optLhi");
-    if (hr) req.h_range = hr; if (lr) req.L_range = lr;
+    if (hr) req.h_range = hr;
+    if (req.econ_chart === "xbar") { if (lr) req.L_range = lr; }
+    else {
+      const p1 = optPair("optP1lo", "optP1hi"), p2 = optPair("optP2lo", "optP2hi");
+      if (p1) req.p1_range = p1; if (p2) req.p2_range = p2;
+    }
     if ($("optMinArl0").value !== "") req.min_arl0 = +$("optMinArl0").value;
     if ($("optMaxArl1").value !== "") req.max_arl1 = +$("optMaxArl1").value;
   }
@@ -237,7 +260,7 @@ function optInit() {
     } else box.append(el("input", { id: "optE_" + k, type: "number", step: "any", min: "0", value: String(OPT_ECON_DEFAULT[k]) }));
     grid.append(box);
   });
-  ["optProblem", "optChart"].forEach(id => $(id).addEventListener("change", optShow));
+  ["optProblem", "optChart", "optEconChart"].forEach(id => $(id).addEventListener("change", optShow));
   $("optRun").onclick = optRun;
   optShow();
 }

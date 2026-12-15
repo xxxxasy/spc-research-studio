@@ -272,3 +272,143 @@ def binom_sf(k: int, n: int, p: float) -> float:
     if k > n:
         return 0.0
     return betainc(float(k), n - k + 1.0, p)
+
+
+# ------------------------------------------------------------------ 第 3 轮：伽马、双伽马、非中心 t
+def digamma(x: float) -> float:
+    """双伽马函数 ψ(x)（x > 0）：小 x 用递推 ψ(x) = ψ(x+1) − 1/x 抬到 x ≥ 10，再用渐近展开
+    （Abramowitz & Stegun 6.3.18）。相对误差约 1e-14。"""
+    if x <= 0:
+        raise ValueError("digamma 只用于 x > 0")
+    acc = 0.0
+    while x < 10.0:
+        acc -= 1.0 / x
+        x += 1.0
+    f = 1.0 / (x * x)
+    return acc + math.log(x) - 0.5 / x - f * (1 / 12 - f * (1 / 120 - f * (1 / 252 - f * (1 / 240 - f * 5 / 660))))
+
+
+def trigamma(x: float) -> float:
+    """三伽马函数 ψ′(x)（x > 0），同样递推 + 渐近展开（A&S 6.4.12）。"""
+    if x <= 0:
+        raise ValueError("trigamma 只用于 x > 0")
+    acc = 0.0
+    while x < 10.0:
+        acc += 1.0 / (x * x)
+        x += 1.0
+    f = 1.0 / (x * x)
+    return acc + 1.0 / x + 0.5 * f + (1.0 / x) * f * (1 / 6 - f * (1 / 30 - f * (1 / 42 - f / 30)))
+
+
+@_vec
+def gamma_cdf(x: float, shape: float, scale: float = 1.0) -> float:
+    """伽马分布 P(X ≤ x)，P(X ≤ x) = P(χ²_{2k} ≤ 2x/θ)。"""
+    if x <= 0:
+        return 0.0
+    return float(-math.expm1(log_gammaincc(shape, np.array([x / scale]))[0]))
+
+
+@_vec
+def gamma_sf(x: float, shape: float, scale: float = 1.0) -> float:
+    if x <= 0:
+        return 1.0
+    return float(math.exp(log_gammaincc(shape, np.array([x / scale]))[0]))
+
+
+@_vec
+def gamma_ppf(p: float, shape: float, scale: float = 1.0) -> float:
+    return float(chi2_ppf(p, 2.0 * shape)) * scale / 2.0
+
+
+def nct_cdf(t: float, df: float, nc: float) -> float:
+    """非中心 t 分布的分布函数 P(T ≤ t)，T = (Z + δ)/√(χ²_ν/ν)。
+
+    按 Lenth (1989, Applied Statistics 38, 185–189，算法 AS 243) 的级数（自行实现）：t ≥ 0 时
+      F(t) = Φ(−δ) + ½ Σⱼ [Pⱼ·I_x(j+½, ν/2) + Qⱼ·I_x(j+1, ν/2)]，x = t²/(t²+ν)，
+      Pⱼ = e^{−δ²/2}(δ²/2)ʲ/j!，Qⱼ = e^{−δ²/2}(δ²/2)ʲ·δ/(√2·Γ(j+3/2))；
+    t < 0 时 F(t; ν, δ) = 1 − F(−t; ν, −δ)。从泊松权重的众数 j₀ 出发，正则化不完全贝塔函数用递推
+    I_x(a+1, b) = I_x(a, b) − x^a(1−x)^b / (a·B(a, b)) 向两边展开，每次只调用两次不完全贝塔函数。"""
+    t, df, nc = float(t), float(df), float(nc)
+    if not df > 0:
+        raise ValueError("自由度须为正")
+    if math.isinf(t):
+        return 1.0 if t > 0 else 0.0
+    if t < 0:
+        return 1.0 - nct_cdf(-t, df, -nc)
+    if nc == 0.0:
+        return float(t_cdf(t, df))
+    base = 0.5 * math.erfc(nc / SQRT2)               # Φ(−δ)
+    if t == 0.0:
+        return base
+    lam = 0.5 * nc * nc
+    b = df / 2.0
+    lt = math.log(t * t + df)
+    lx, l1x = 2.0 * math.log(t) - lt, math.log(df) - lt
+    llam = math.log(lam)
+    ldel = math.log(abs(nc)) - 0.5 * math.log(2.0)
+    sgn = 1.0 if nc > 0 else -1.0
+    lgb = math.lgamma(b)
+
+    def wp(j: int) -> float:
+        return math.exp(-lam + j * llam - math.lgamma(j + 1.0))
+
+    def wq(j: int) -> float:
+        return sgn * math.exp(-lam + j * llam - math.lgamma(j + 1.5) + ldel)
+
+    def g(a: float) -> float:                          # x^a (1−x)^b / (a·B(a, b))
+        return math.exp(math.lgamma(a + b) - math.lgamma(a + 1.0) - lgb + a * lx + b * l1x)
+
+    j0 = int(lam)
+    x = math.exp(lx)
+    ia0, ib0 = betainc(j0 + 0.5, b, x), betainc(j0 + 1.0, b, x)
+    total = 0.0
+    ia, ib = ia0, ib0
+    j = j0
+    while True:                                        # 向上
+        pj, qj = wp(j), wq(j)
+        term = pj * ia + qj * ib
+        total += term
+        if j > j0 + 5 and (pj + abs(qj)) < 1e-16 and abs(term) < 1e-16:
+            break
+        if j > j0 + 100000:
+            break
+        ia -= g(j + 0.5)
+        ib -= g(j + 1.0)
+        ia, ib = max(ia, 0.0), max(ib, 0.0)
+        j += 1
+    ia, ib = ia0, ib0
+    j = j0
+    while j > 0:                                       # 向下：I_x(a−1, b) = I_x(a, b) + g(a−1)
+        j -= 1
+        ia += g(j + 0.5)
+        ib += g(j + 1.0)
+        pj, qj = wp(j), wq(j)
+        term = pj * ia + qj * ib
+        total += term
+        if (pj + abs(qj)) < 1e-16 and j < j0 - 5:
+            break
+    return float(min(1.0, max(0.0, base + 0.5 * total)))
+
+
+def nct_ppf(p: float, df: float, nc: float) -> float:
+    """非中心 t 分布的分位数（二分法求 nct_cdf 的反函数）。"""
+    p = float(p)
+    if not 0.0 < p < 1.0:
+        return -math.inf if p <= 0 else math.inf
+    z = float(norm_ppf(p))
+    guess = nc + z * math.sqrt(1.0 + nc * nc / (2.0 * df))
+    lo, hi = guess - 2.0 - abs(guess), guess + 2.0 + abs(guess)
+    f = lambda v: nct_cdf(v, df, nc)
+    while f(lo) > p:
+        lo -= 2.0 * (hi - lo)
+    while f(hi) < p:
+        hi += 2.0 * (hi - lo)
+    for _ in range(200):
+        mid = 0.5 * (lo + hi)
+        if f(mid) < p:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo <= 1e-12 * max(1.0, abs(mid)):
+            break
+    return 0.5 * (lo + hi)

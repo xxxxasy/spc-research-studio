@@ -85,7 +85,9 @@ def anderson_darling(x) -> Dict[str, Any]:
     lsf = np.log(np.clip(norm_sf(z), 1e-300, None))
     a2 = float(-n - np.sum((2 * i - 1) * (lcdf + lsf[::-1])) / n)
     aa = a2 * (1 + 0.75 / n + 2.25 / n ** 2)
-    if aa >= 0.6:
+    if aa >= 13:   # 近似公式在 A² 很大时会往回升甚至溢出；这里 p 已小于 1e-30
+        p = 0.0
+    elif aa >= 0.6:
         p = math.exp(1.2937 - 5.709 * aa + 0.0186 * aa ** 2)
     elif aa >= 0.34:
         p = math.exp(0.9177 - 4.279 * aa - 1.38 * aa ** 2)

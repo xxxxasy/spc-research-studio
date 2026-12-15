@@ -9,7 +9,8 @@
                 ink: "#1f2a24", muted: "#7b877e", line: "#dfe5e0" };
   const S = {
     nodes: [], edges: [], model: null, pos: {}, templates: [], faultTypes: [],
-    addEdge: false, edgeSrc: null, sel: null, drag: null, fixedView: null,
+    addEdge: false, edgeSrc: null, band: null, bandEl: null, sel: null, drag: null, fixedView: null, editorUi: null,
+    inline: null,                                 // 边上系数的就地编辑框 { key, box, coef, lag, orig, done }
     seq: 0, pseq: 0, timer: null, ready: false,
   };
   let svg = null;
@@ -33,6 +34,26 @@
 .causal-order { font-size:13px; color:#33503f; background:var(--mint); border-radius:6px; padding:6px 9px; margin:6px 0; }
 .causal-warn { color:var(--warn); font-size:13px; margin:4px 0; }
 .causal-legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:2px; }
+.causal-graph.edgemode svg, .causal-graph.edgemode .cnode { cursor:crosshair; }
+.causal-graph .chandle { cursor:crosshair; }
+.causal-graph .chandle:hover circle { fill:var(--green); }
+.causal-tools input[type=number] { width:58px; margin:0; padding:2px 6px; }
+.causal-tools label { margin:0; font-size:12px; color:var(--muted); }
+#causalHint { flex-basis:100%; min-height:1.3em; }
+#causalHint.causal-hint-err { color:var(--bad); }
+.causal-editor .pu-close { margin-left:auto; }
+.causal-graph .figure { position:relative; }
+.causal-graph .clabel, .causal-graph.edgemode .clabel { cursor:pointer; }
+.causal-graph .clabel:hover .clabel-bg { stroke-opacity:0.9; stroke-width:1.4; }
+.causal-inline { position:absolute; z-index:5; transform:translate(-50%,-50%); display:flex; gap:4px; align-items:center;
+  background:#fff; border:1px solid var(--green); border-radius:6px; padding:3px 5px; box-shadow:0 2px 8px rgba(0,0,0,.18);
+  font-size:12px; white-space:nowrap; }
+.causal-inline input { margin:0; padding:2px 5px; font-size:12.5px; }
+.causal-inline input.ci-coef { width:74px; }
+.causal-inline input.ci-lag { width:44px; }
+.causal-inline input.ci-bad { border-color:var(--bad); background:#fdecea; }
+.causal-inline span { color:var(--muted); }
+.causal-inline button { margin:0; padding:1px 6px; font-size:12px; }
 .causal-legend i { display:inline-block; width:18px; height:0; border-top:2px solid; vertical-align:middle; margin-right:4px; }
 `;
 
@@ -45,6 +66,8 @@
   };
   const msg = (text, cls = "") => { const m = $("causalMsg"); m.className = "msg " + cls; m.textContent = text; };
   const nodeByName = (nm) => S.nodes.find((n) => n.name === nm);
+  const edgeKey = (e) => `${e.from}>${e.to}>${e.lag || 0}`;
+  const edgeName = (e) => `${e.from} → ${e.to}${e.lag ? `（滞后 ${e.lag} 期）` : ""}`;
 
   function field(label, input, id) {
     const d = el("div"); d.append(el("label", { for: id }, label), input); return d;
@@ -112,12 +135,15 @@
 
     // 右：因果图 + 预览
     const p3 = el("div", { class: "panel" });
-    p3.append(el("h2", {}, "因果图（可拖动节点；点边改系数，点节点改噪声）"));
+    p3.append(el("h2", {}, "因果图（可拖动节点；点边上的系数数字直接修改，点节点改噪声）"));
     const tools = el("div", { class: "causal-tools" });
-    tools.append(el("button", { id: "causalAddVar", class: "btn-small" }, "＋ 变量"),
-                 el("button", { id: "causalAddEdge", class: "btn-small", title: "先点起点变量，再点终点变量；起点和终点相同时生成滞后 1 期的自反馈" }, "＋ 因果边"),
+    tools.append(el("button", { id: "causalAddVar", class: "btn-small", title: "添加一个只含噪声的变量，并自动进入连边模式" }, "＋ 变量"),
+                 el("button", { id: "causalAddEdge", class: "btn-small", "aria-pressed": "false",
+                   title: "连边模式：点起点变量，箭头跟着鼠标走，再点终点变量（也可以按住拖到终点后松开）；Esc 取消" }, "＋ 因果边"),
+                 el("label", { for: "causalEdgeLag", title: "新连的边滞后几期：0 = 同期效应；1 期以上 = 滞后效应（这时也可以连回自己，表示自反馈）" }, "新边滞后"),
+                 el("input", { id: "causalEdgeLag", type: "number", min: "0", max: "20", step: "1", value: "0" }),
                  el("button", { id: "causalRelayout", class: "btn-small" }, "重新排列"),
-                 el("span", { id: "causalHint", class: "small" }, ""));
+                 el("span", { id: "causalHint", class: "small", role: "status" }, ""));
     p3.append(tools);
     const leg = el("div", { class: "causal-legend" });
     [["实线：同期效应", COL.gray, "solid"], ["虚线：滞后效应", COL.gray, "dashed"], ["紫色：非线性", COL.purple, "solid"],
@@ -206,7 +232,7 @@
   }
 
   // 图被编辑后：由图重新生成方程文本；失败时退回编辑前的状态
-  async function commitGraph(snapshot) {
+  async function commitGraph(snapshot, after, onFail) {
     const seq = ++S.seq;
     try {
       const r = await post("/api/causal/from_graph", { nodes: S.nodes, edges: S.edges });
@@ -214,11 +240,13 @@
       $("causalText").value = r.text;
       applyModel(r);
       msg("已按图更新方程。");
+      if (typeof after === "function") after(r);
       preview();
     } catch (e) {
       if (seq !== S.seq) return;
       if (snapshot) { S.nodes = snapshot.nodes; S.edges = snapshot.edges; draw(); }
       msg(e.message, "err");
+      if (typeof onFail === "function") onFail(e);
     }
   }
   const snap = () => ({ nodes: clone(S.nodes), edges: clone(S.edges) });
@@ -286,7 +314,10 @@
     });
     svg.append(defs);
     const bg = svgEl("rect", { x: vb[0], y: vb[1], width: vb[2], height: vb[3], fill: "#ffffff" });
-    bg.addEventListener("pointerdown", () => { S.sel = null; S.edgeSrc = null; hideEditor(); draw(); });
+    bg.addEventListener("pointerdown", () => {
+      if (S.band) { cancelBand("已取消这条边。"); return; }    // 拖出箭头后点空白处：取消
+      S.sel = null; S.edgeSrc = null; hideEditor(); draw();
+    });
     svg.append(bg);
     const prop = propagation();
     const onPath = (e) => prop && prop.mode !== "sensor" && prop.onset[e.from] !== undefined && prop.onset[e.to] !== undefined &&
@@ -305,24 +336,32 @@
         "stroke-dasharray": (e.lag || 0) > 0 ? "6 4" : "none", "marker-end": `url(#${marker})` }));
       const hit = svgEl("path", { d: geo.d, fill: "none", stroke: "#000", "stroke-opacity": 0, "stroke-width": 12 });
       g.append(hit);
-      g.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); if (S.addEdge) return; S.sel = { kind: "edge", idx: i }; showEdgeEditor(i); draw(); });
+      g.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); if (S.addEdge || S.band) return; S.sel = { kind: "edge", idx: i }; showEdgeEditor(i); draw(); });
       svg.append(g);
       const lab = e.nonlinear ? "非线性" + (e.lag ? " " + lagText(e.lag) : "") : fnum(e.coef) + (e.lag ? " " + lagText(e.lag) : "");
       labels.push([geo.lx, geo.ly, lab, c, i]);
     });
-    labels.forEach(([x, y, s, c, i]) => {                       // 边上的文字最后画，盖在线上
+    S.labelPos = {};
+    labels.forEach(([x, y, s, c, i]) => {                       // 边上的文字最后画，盖在线上；点一下就地改系数
+      const e = S.edges[i];
       const w = [...s].reduce((t, ch) => t + (ch.charCodeAt(0) > 0x2e80 ? 11 : 6.4), 0) + 8;
-      const g = svgEl("g", { class: "cedge" });
-      g.append(svgEl("rect", { x: x - w / 2, y: y - 9, width: w, height: 17, rx: 3, fill: "#ffffff", "fill-opacity": 0.92 }));
+      const g = svgEl("g", { class: "cedge clabel", "data-edge": edgeKey(e) });
+      g.append(svgEl("rect", { x: x - w / 2 - 8, y: y - 13, width: w + 16, height: 26, fill: "#ffffff", "fill-opacity": 0 }));   // 加大点击范围
+      g.append(svgEl("rect", { class: "clabel-bg", x: x - w / 2, y: y - 9, width: w, height: 17, rx: 3, fill: "#ffffff", "fill-opacity": 0.92,
+        stroke: c, "stroke-opacity": e.nonlinear ? 0 : 0.35, "stroke-width": 1 }));
       g.append(txt(x, y + 4, s, `font-size:11px;fill:${c}`));
-      g.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); if (S.addEdge) return; S.sel = { kind: "edge", idx: i }; showEdgeEditor(i); draw(); });
+      const tt = svgEl("title"); tt.textContent = e.nonlinear ? "非线性关系：点击查看" : "点击修改系数"; g.append(tt);
+      S.labelPos[edgeKey(e)] = { x, y };
+      // 系数标签优先于连边模式：连边模式下、甚至已经选了起点时也能点
+      g.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); ev.preventDefault(); labelClick(i); });
+      g.addEventListener("dblclick", (ev) => { ev.stopPropagation(); ev.preventDefault(); labelClick(i); });
       svg.append(g);
     });
     S.nodes.forEach((n) => {
       const p = S.pos[n.name]; if (!p) return;
       const isRoot = prop && prop.root === n.name, inPath = prop && prop.onset[n.name] !== undefined && !isRoot;
       const selected = (S.sel && S.sel.kind === "node" && S.sel.name === n.name) || S.edgeSrc === n.name;
-      const g = svgEl("g", { class: "cnode" });
+      const g = svgEl("g", { class: "cnode", "data-node": n.name });
       g.append(svgEl("circle", { cx: p.x, cy: p.y, r: R, fill: isRoot ? "#fdecea" : inPath ? "#fbf1e3" : "#ffffff",
         stroke: isRoot ? COL.bad : inPath ? COL.orange : COL.green, "stroke-width": selected ? 3 : 1.6,
         "stroke-dasharray": S.edgeSrc === n.name ? "4 3" : "none" }));
@@ -333,8 +372,105 @@
       else if (inPath) g.append(txt(p.x + R + 4, p.y - R + 4, prop.onset[n.name] ? `τ+${prop.onset[n.name]}` : "τ", `font-size:10.5px;font-weight:600;fill:${COL.orange}`, "start"));
       const title = svgEl("title"); title.textContent = `${n.name} = ${(S.model && S.model.equations[n.name]) || ""}`; g.append(title);
       g.addEventListener("pointerdown", (ev) => nodeDown(ev, n.name));
+      // 节点右侧的小圆点：按住拖到另一个变量上松开，直接添加因果边（不用先进连边模式）
+      const h = svgEl("g", { class: "chandle", "data-handle": n.name });
+      h.append(svgEl("circle", { cx: p.x + R, cy: p.y, r: 5.5, fill: "#ffffff", stroke: COL.green, "stroke-width": 1.4 }));
+      const ht = svgEl("title"); ht.textContent = `从 ${n.name} 拖出一条因果边：按住拖到终点变量上松开`; h.append(ht);
+      h.addEventListener("pointerdown", (ev) => handleDown(ev, n.name));
+      g.append(h);
       svg.append(g);
     });
+    S.bandEl = null;
+    if (S.band) {                                                // 正在连边：从起点拉出的箭头，跟着鼠标走
+      const l = svgEl("line", { class: "cband", stroke: COL.green, "stroke-width": 2, "stroke-dasharray": "6 4",
+        "marker-end": "url(#cas)", "pointer-events": "none" });
+      svg.append(l); S.bandEl = l; updateBand();
+    }
+    if (S.inline) placeInline();
+  }
+
+  // ---------------------------------------------------------------- 连边：橡皮筋箭头
+  const EDGE_HINT = "连边模式：点起点变量，箭头会跟着鼠标走，再点终点变量（也可以按住拖到终点松开）。点空白处或按 Esc 取消；再按 Esc 或点“＋ 因果边”退出。";
+  function hitNode(p) {
+    let best = null, bd = Infinity;
+    S.nodes.forEach((n) => {
+      const q = S.pos[n.name]; if (!q) return;
+      const d = Math.hypot(q.x - p.x, q.y - p.y);
+      if (d <= R + 6 && d < bd) { best = n.name; bd = d; }
+    });
+    return best;
+  }
+  function updateBand() {
+    const b = S.band, l = S.bandEl; if (!b || !l) return;
+    const a = S.pos[b.from]; if (!a) return;
+    let ex = b.x, ey = b.y;
+    const t = hitNode(b);
+    if (t && t !== b.from) {                                     // 指到终点上：箭头吸附到终点边缘
+      const q = S.pos[t], dx = q.x - a.x, dy = q.y - a.y, L = Math.hypot(dx, dy) || 1;
+      ex = q.x - dx / L * (R + 2); ey = q.y - dy / L * (R + 2);
+    }
+    const dx = ex - a.x, dy = ey - a.y, L = Math.hypot(dx, dy);
+    const sx = L > R ? a.x + dx / L * R : a.x, sy = L > R ? a.y + dy / L * R : a.y;
+    l.setAttribute("x1", sx.toFixed(1)); l.setAttribute("y1", sy.toFixed(1));
+    l.setAttribute("x2", ex.toFixed(1)); l.setAttribute("y2", ey.toFixed(1));
+  }
+  function setEdgeMode(on, note) {
+    S.addEdge = !!on; S.edgeSrc = null; S.band = null;
+    const b = $("causalAddEdge");
+    b.classList.toggle("on", S.addEdge); b.setAttribute("aria-pressed", S.addEdge ? "true" : "false");
+    const g = $("causalGraph"); if (g) g.classList.toggle("edgemode", S.addEdge);
+    hint(note !== undefined ? note : (S.addEdge ? EDGE_HINT : ""));
+    draw();
+  }
+  function startBand(name, p, pressed, viaHandle) {
+    const a = S.pos[name]; if (!a) return;
+    const x = p ? p.x : a.x, y = p ? p.y : a.y;
+    S.sel = null; hideEditor();
+    S.edgeSrc = name;
+    S.band = { from: name, x, y, sx: x, sy: y, pressed: !!pressed, dragged: false, viaHandle: !!viaHandle };
+    hint(`起点：${name}。移到终点变量上点一下（或按住拖过去松开）；点空白处或按 Esc 取消。`);
+    draw();
+  }
+  function cancelBand(text) {
+    if (!S.band) return false;
+    S.band = null; S.edgeSrc = null;
+    hint(text || (S.addEdge ? "已取消。" + EDGE_HINT : "已取消。"));
+    draw();
+    return true;
+  }
+  function edgeLag() {
+    const i = $("causalEdgeLag"); const k = Math.round(+(i ? i.value : 0));
+    return Number.isFinite(k) ? Math.max(0, Math.min(20, k)) : 0;
+  }
+  // 建一条 from → to 的边：拒绝同期自环和重复的边；建好后打开编辑框改系数
+  function finishEdge(from, to) {
+    const lag = edgeLag();
+    if (from === to && lag < 1) {
+      hint(`不能从 ${from} 连回它自己：同期自环会形成循环。要表示自反馈，先把“新边滞后”设为 1 期以上再连。`, true);
+      draw(); return false;
+    }
+    const i = S.edges.findIndex((e) => e.from === from && e.to === to && (e.lag || 0) === lag);
+    if (i >= 0) {
+      hint(`${from} → ${to}${lag ? `（滞后 ${lag} 期）` : ""} 已经存在，可以直接在下面修改系数。`, true);
+      S.sel = { kind: "edge", idx: i }; showEdgeEditor(i); draw(); return false;
+    }
+    const sn = snap();
+    S.edges.push({ from, to, lag, coef: 0.5, nonlinear: false });
+    hint(`已添加 ${from} → ${to}${lag ? `（滞后 ${lag} 期）` : ""}，系数 0.5，可在下面修改。` +
+      (S.addEdge ? "继续点起点变量连下一条，Esc 退出。" : ""));
+    draw();
+    commitGraph(sn, () => {
+      const j = S.edges.findIndex((e) => e.from === from && e.to === to && (e.lag || 0) === lag);
+      if (j >= 0) { S.sel = { kind: "edge", idx: j }; showEdgeEditor(j); draw(); }
+    });
+    return true;
+  }
+  function capture(ev) { try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* 旧浏览器 */ } }
+  function handleDown(ev, name) {
+    ev.stopPropagation(); ev.preventDefault();
+    if (S.band && !S.band.pressed) { const from = S.band.from; S.band = null; S.edgeSrc = null; finishEdge(from, name); return; }
+    startBand(name, svgPoint(ev), true, true);
+    capture(ev);
   }
 
   // ---------------------------------------------------------------- 拖动与点击
@@ -345,11 +481,25 @@
   function nodeDown(ev, name) {
     ev.stopPropagation(); ev.preventDefault();
     const p = svgPoint(ev);
+    if (S.band) {                                   // 箭头已经拉出来了：这一下点的就是终点
+      if (S.band.pressed) return;
+      const from = S.band.from; S.band = null; S.edgeSrc = null;
+      finishEdge(from, name);
+      return;
+    }
+    if (S.addEdge) { startBand(name, p, true, false); capture(ev); return; }
     S.drag = { name, sx: p.x, sy: p.y, ox: S.pos[name].x, oy: S.pos[name].y, moved: false };
     S.fixedView = viewBox();
     try { svg.setPointerCapture(ev.pointerId); } catch (e) { /* 旧浏览器 */ }
   }
   function pointerMove(ev) {
+    if (S.band) {
+      const p = svgPoint(ev), b = S.band;
+      b.x = p.x; b.y = p.y;
+      if (b.pressed && !b.dragged && Math.hypot(p.x - b.sx, p.y - b.sy) > 6) b.dragged = true;
+      updateBand();
+      return;
+    }
     if (!S.drag) return;
     const p = svgPoint(ev), d = S.drag;
     if (!d.moved && Math.hypot(p.x - d.sx, p.y - d.sy) < 3) return;
@@ -357,36 +507,44 @@
     S.pos[d.name] = { x: Math.round(d.ox + p.x - d.sx), y: Math.round(d.oy + p.y - d.sy) };
     draw();
   }
-  function pointerUp() {
+  function pointerUp(ev) {
+    if (S.band && S.band.pressed) {
+      const b = S.band; b.pressed = false;
+      if (b.dragged) {                              // 按住拖过去松开：松开处是哪个变量就连到哪个
+        const p = ev && ev.clientX !== undefined ? svgPoint(ev) : { x: b.x, y: b.y };
+        const t = hitNode(p);
+        if (t === b.from && edgeLag() < 1) { b.dragged = false; updateBand(); return; }   // 只在起点上晃了晃：继续等终点
+        S.band = null; S.edgeSrc = null;
+        if (t) finishEdge(b.from, t);
+        else { hint("松开的地方没有变量，已取消。" + (S.addEdge ? "继续点起点变量连边，Esc 退出。" : "")); draw(); }
+      } else if (b.viaHandle && !S.addEdge) {      // 只点了一下小圆点：进入连边模式，箭头从这个变量出发
+        setEdgeMode(true); startBand(b.from, { x: b.x, y: b.y }, false, false);
+      }
+      return;                                       // 否则：点了一下起点，箭头跟着鼠标，等着点终点
+    }
     const d = S.drag; if (!d) return;
     S.drag = null; S.fixedView = null;
     if (d.moved) { draw(); save(); return; }
     nodeClick(d.name);
   }
   function nodeClick(name) {
-    if (S.addEdge) {
-      if (!S.edgeSrc) { S.edgeSrc = name; hint(`起点：${name}，再点终点变量`); draw(); return; }
-      const from = S.edgeSrc, to = name; S.edgeSrc = null;
-      const lag = from === to ? 1 : 0;
-      const i = S.edges.findIndex((e) => e.from === from && e.to === to && (e.lag || 0) === lag);
-      if (i >= 0) { hint("这条边已经存在，可直接修改"); S.sel = { kind: "edge", idx: i }; showEdgeEditor(i); draw(); return; }
-      const sn = snap();
-      S.edges.push({ from, to, lag, coef: 0.5, nonlinear: false });
-      hint(`已添加 ${from} → ${to}${lag ? "（滞后 1 期）" : ""}，系数 0.5，可点边修改`);
-      draw(); commitGraph(sn); return;
-    }
     S.sel = { kind: "node", name }; showNodeEditor(name); draw();
   }
-  const hint = (s) => { $("causalHint").textContent = s; };
+  const hint = (s, err) => { const h = $("causalHint"); h.textContent = s; h.classList.toggle("causal-hint-err", !!err); };
 
   // ---------------------------------------------------------------- 图上的小编辑框
   function hideEditor() { $("causalEditor").classList.add("hidden"); }
+  function editorOpened(box) {                     // 编辑框右侧的 ×；Esc 也能关（common.js）
+    if (typeof closeButton === "function") box.append(closeButton(() => { hideEditor(); S.sel = null; draw(); }));
+    if (S.editorUi) S.editorUi.touch();
+  }
   function showEdgeEditor(i) {
     const e = S.edges[i], box = $("causalEditor"); box.innerHTML = ""; box.classList.remove("hidden");
     box.append(el("b", {}, `${e.from} → ${e.to}`));
     if (e.nonlinear) {
       const n = nodeByName(e.to);
       box.append(el("span", {}, `非线性关系（${e.to} 的非线性部分：${(n && n.extra) || ""}）。请在左侧方程文本里修改后点“解析并画图”。`));
+      editorOpened(box);
       return;
     }
     const coef = el("input", { type: "number", step: "0.05", value: e.coef });
@@ -396,13 +554,167 @@
     const apply = () => {
       const c = +coef.value, k = Math.round(+lag.value);
       if (!Number.isFinite(c) || !Number.isFinite(k)) { msg("系数和滞后须为数字", "err"); return; }
-      const sn = snap(); S.edges[i] = { ...e, coef: c, lag: k }; commitGraph(sn);
+      const bad = edgeEditError(i, c, k);
+      if (bad) { msg(bad, "err"); return; }
+      setEdge(i, c, k);
     };
     ok.onclick = apply;
     [coef, lag].forEach((x) => x.addEventListener("keydown", (ev) => { if (ev.key === "Enter") apply(); }));
-    del.onclick = () => { const sn = snap(); S.edges.splice(i, 1); S.sel = null; hideEditor(); commitGraph(sn); };
+    del.onclick = () => deleteEdge(i);
+    editorOpened(box);
     coef.focus(); coef.select();
   }
+  // 改边 / 删边：下方编辑框和边上的就地编辑框共用
+  function edgeEditError(i, c, k) {
+    const e = S.edges[i];
+    if (!e) return "这条边已经不存在了";
+    if (!Number.isFinite(c)) return "系数须为数字";
+    if (Math.abs(c) > 1e6) return "系数的绝对值不能超过 1e6";
+    if (c === 0) return "系数为 0 就没有这条因果边了；要去掉它请点“删除”";
+    if (!Number.isInteger(k) || k < 0 || k > 20) return "滞后须为 0–20 之间的整数";
+    if (e.from === e.to && k < 1) return `${e.from} 连回自己时滞后至少 1 期（同期自环会形成循环）`;
+    if (S.edges.some((o, j) => j !== i && o.from === e.from && o.to === e.to && (o.lag || 0) === k))
+      return `${e.from} → ${e.to}${k ? `（滞后 ${k} 期）` : ""} 已经存在`;
+    return "";
+  }
+  // 系数或滞后改动后的提示：后端的平稳性检查（谱半径）有警告时一并显示
+  function stabilityNote(r) {
+    const w = ((r && r.warnings) || []).filter((x) => /平稳|发散/.test(x));
+    return w.length ? "注意：" + w.join("；") : "";
+  }
+  function setEdge(i, c, k, after, onFail) {
+    const sn = snap(); S.edges[i] = { ...S.edges[i], coef: c, lag: k }; commitGraph(sn, after, onFail);
+  }
+  function deleteEdge(i, after) {
+    const sn = snap(); S.edges.splice(i, 1); S.sel = null; hideEditor(); closeInline(); commitGraph(sn, after);
+  }
+
+  // ---------------------------------------------------------------- 边上的系数：点一下就地修改
+  function labelClick(i) {
+    const e = S.edges[i]; if (!e) return;
+    if (S.band) { S.band = null; S.edgeSrc = null; }          // 已选了起点：先放下这次连边，再改系数
+    if (e.nonlinear) { closeInline(); S.sel = { kind: "edge", idx: i }; showEdgeEditor(i); draw(); return; }
+    openInline(i);
+  }
+  function inlineIndex() {
+    const t = S.inline; return t ? S.edges.findIndex((e) => edgeKey(e) === t.key) : -1;
+  }
+  function parseCoef(v) {
+    const s = String(v === undefined || v === null ? "" : v).trim().replace(/[−–]/g, "-").replace(/，|,/g, ".");
+    return /^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?$/i.test(s) ? Number(s) : NaN;
+  }
+  function openInline(i) {
+    const e = S.edges[i], key = edgeKey(e);
+    if (S.inline && S.inline.key === key && !S.inline.done) {   // 已经开着（例如双击）：选中数字即可
+      S.inline.coef.focus(); S.inline.coef.select(); return;
+    }
+    if (S.inline) saveInline(true);                            // 正在改另一条边：先按当前输入保存（无效则放弃）
+    hideEditor();
+    const host = svg.parentNode || $("causalGraph");
+    const box = el("div", { id: "causalInline", class: "causal-inline", role: "group", "aria-label": `修改 ${e.from} → ${e.to} 的系数` });
+    const coef = el("input", { type: "number", class: "ci-coef", step: "0.1", value: String(e.coef), title: "点击修改系数：Enter 保存，Esc 取消，↑↓ 每次 ±0.1", "aria-label": "系数" });
+    const lag = el("input", { type: "number", class: "ci-lag", step: "1", min: e.from === e.to ? "1" : "0", max: "20", value: String(e.lag || 0), title: "滞后几期（0 = 同期）", "aria-label": "滞后（期）" });
+    const del = el("button", { type: "button", class: "btn-small", title: "删除这条边" }, "删除");
+    box.append(coef, el("span", {}, "滞后"), lag, del);
+    S.inline = { key, box, coef, lag, orig: { coef: e.coef, lag: e.lag || 0 }, done: false };
+    host.append(box);
+    // 按钮按下时不让输入框失去焦点，免得“失焦即保存”抢在“删除”前面
+    ["pointerdown", "mousedown"].forEach((t) => del.addEventListener(t, (ev) => { ev.preventDefault(); ev.stopPropagation(); }));
+    del.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const j = inlineIndex(); if (j < 0) { closeInline(); return; }
+      const name = edgeName(S.edges[j]);
+      deleteEdge(j, () => hint(`已删除 ${name}。`));
+    });
+    box.addEventListener("pointerdown", (ev) => ev.stopPropagation());
+    box.addEventListener("keydown", (ev) => {
+      if (ev.key === "Enter") { ev.preventDefault(); ev.stopPropagation(); saveInline(false); }
+      else if (ev.key === "Escape") { ev.preventDefault(); ev.stopPropagation(); cancelInline(); }
+    });
+    coef.addEventListener("keydown", (ev) => {
+      if (ev.key !== "ArrowUp" && ev.key !== "ArrowDown") return;
+      ev.preventDefault();
+      let v = parseCoef(coef.value); if (!Number.isFinite(v)) v = S.inline ? S.inline.orig.coef : 0;
+      v += (ev.key === "ArrowUp" ? 1 : -1) * (ev.shiftKey ? 1 : 0.1);
+      coef.value = String(Math.round(v * 1000) / 1000);
+      coef.classList.remove("ci-bad");
+    });
+    coef.addEventListener("input", () => coef.classList.remove("ci-bad"));
+    box.addEventListener("focusout", (ev) => {                 // 焦点离开整个小框：保存
+      const t = S.inline; if (!t || t.box !== box || t.done) return;
+      if (ev.relatedTarget && box.contains(ev.relatedTarget)) return;
+      setTimeout(() => {
+        if (S.inline !== t || t.done) return;
+        if (document.activeElement && box.contains(document.activeElement)) return;
+        saveInline(true);
+      }, 0);
+    });
+    S.sel = { kind: "edge", idx: i };
+    hint(`${edgeName(e)} 的系数：输入新值后按 Enter 保存（↑↓ 每次 ±0.1），Esc 取消。`);
+    draw();
+    const focus = () => { if (S.inline && S.inline.box === box && !S.inline.done) { coef.focus(); coef.select(); } };
+    focus(); setTimeout(focus, 0);                              // 等浏览器处理完这次按下再聚焦，免得焦点被抢走
+  }
+  function placeInline() {
+    const t = S.inline; if (!t || t.done) return;
+    const i = inlineIndex();
+    if (i < 0) { closeInline(); return; }
+    const p = (S.labelPos || {})[t.key]; if (!p) return;
+    let left = null, top = null;
+    try {                                                       // SVG 坐标 → 相对于图框的像素位置
+      const host = t.box.parentNode, m = svg.getScreenCTM();
+      if (m && host && typeof host.getBoundingClientRect === "function" && typeof m.a === "number") {
+        const pt = svg.createSVGPoint(); pt.x = p.x; pt.y = p.y;
+        const q = pt.matrixTransform(m), hr = host.getBoundingClientRect();
+        left = q.x - hr.left; top = q.y - hr.top;
+      }
+    } catch (e) { left = null; }
+    if (left === null) {                                        // 退路：按 viewBox 比例放
+      const vb = (svg.getAttribute("viewBox") || "0 0 760 300").split(/\s+/).map(Number);
+      t.box.style.left = ((p.x - vb[0]) / vb[2] * 100).toFixed(2) + "%";
+      t.box.style.top = ((p.y - vb[1]) / vb[3] * 100).toFixed(2) + "%";
+      return;
+    }
+    t.box.style.left = left.toFixed(1) + "px"; t.box.style.top = top.toFixed(1) + "px";
+  }
+  function closeInline() {
+    const t = S.inline; if (!t) return;
+    t.done = true; S.inline = null;
+    t.box.remove();
+  }
+  function cancelInline() {
+    if (!S.inline) return;
+    closeInline(); S.sel = null;
+    hint(S.addEdge ? "已取消修改。" + EDGE_HINT : "已取消修改。");
+    draw();
+  }
+  // quiet = true：失焦或改点别的边时保存；输入无效就放弃修改，不留下打不开的错误状态
+  function saveInline(quiet) {
+    const t = S.inline; if (!t || t.done) return false;
+    const i = inlineIndex();
+    if (i < 0) { closeInline(); return false; }
+    const e = S.edges[i];
+    const c = parseCoef(t.coef.value), k = Math.round(Number(String(t.lag.value).trim() === "" ? NaN : t.lag.value));
+    const bad = !Number.isFinite(c) ? "系数须为数字" : !Number.isFinite(k) ? "滞后须为 0–20 之间的整数" : edgeEditError(i, c, k);
+    if (bad) {
+      if (quiet) { closeInline(); S.sel = null; hint(`${bad}，${edgeName(e)} 未修改。`, true); draw(); return false; }
+      t.coef.classList.add("ci-bad"); hint(bad + "。改好后按 Enter，Esc 取消。", true);
+      t.coef.focus(); t.coef.select();
+      return false;
+    }
+    closeInline(); S.sel = null;
+    if (c === t.orig.coef && k === t.orig.lag) { hint(S.addEdge ? EDGE_HINT : ""); draw(); return true; }
+    const name = `${e.from} → ${e.to}`;
+    const lagNote = k !== t.orig.lag ? `，滞后 ${k} 期` : "";
+    hint(`正在把 ${name} 的系数改为 ${fnum(c)}${lagNote}……`);
+    setEdge(i, c, k, (r) => {
+      const warn = stabilityNote(r);
+      hint(`已把 ${name} 的系数改为 ${fnum(c)}${lagNote}。` + (warn ? " " + warn : ""), !!warn);
+    }, (err) => hint(`没能修改 ${name}：${err.message}`, true));
+    draw();
+    return true;
+  }
+
   function showNodeEditor(name) {
     const n = nodeByName(name), box = $("causalEditor"); box.innerHTML = ""; box.classList.remove("hidden");
     box.append(el("b", {}, name));
@@ -417,6 +729,7 @@
     const ok = el("button", { class: "btn-small primary" }, "应用"), del = el("button", { class: "btn-small" }, "删除这个变量");
     box.append(el("span", {}, "噪声标准差"), sd, el("span", {}, "分布"), dist, dfL, df, ok, del);
     if (n.extra) box.append(el("span", { class: "small" }, `非线性部分：${n.extra}`));
+    editorOpened(box);
     ok.onclick = () => {
       const sn = snap(); Object.assign(n, { noise_sd: +sd.value, noise: dist.value, df: +df.value }); commitGraph(sn);
     };
@@ -439,7 +752,8 @@
     const sn = snap();
     S.nodes.push({ name, noise_sd: 1, noise: "normal", df: 5, noise_coef: 1, const: 0, extra: "" });
     S.pos[name] = { x: x > 1400 ? 90 : x, y: x > 1400 ? y + 260 : y };
-    hint(`已添加变量 ${name}（只含噪声）；用“＋ 因果边”把它连到图里`);
+    // 加完变量直接进入连边模式：接下来点起点、再点终点就能连上
+    setEdgeMode(true, `已添加变量 ${name}（只含噪声）。现在是连边模式：点起点变量，箭头跟着鼠标走，再点终点变量；Esc 退出。`);
     commitGraph(sn);
   }
 
@@ -591,12 +905,18 @@
     $("causalText").addEventListener("input", () => { $("causalTpl").value = ""; });
     $("causalTpl").onchange = () => applyTemplate($("causalTpl").value);
     $("causalAddVar").onclick = addVariable;
-    $("causalAddEdge").onclick = () => {
-      S.addEdge = !S.addEdge; S.edgeSrc = null;
-      $("causalAddEdge").classList.toggle("on", S.addEdge);
-      hint(S.addEdge ? "添加因果边：先点起点变量，再点终点变量（再点一次按钮结束）" : "");
-      draw();
-    };
+    $("causalAddEdge").onclick = () => setEdgeMode(!S.addEdge);
+    if (typeof makeClosable === "function")
+      S.editorUi = makeClosable($("causalEditor"), { button: false, isOpen: () => !$("causalEditor").classList.contains("hidden") && !S.band,
+                                                    onClose: () => { hideEditor(); S.sel = null; draw(); } });
+    // Esc：先取消正在拉的箭头，再退出连边模式（其他浮层开着时由它们先处理）
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key !== "Escape" || ev.defaultPrevented) return;
+      const tab = $("tab-causal"); if (tab && tab.classList.contains("hidden")) return;
+      if (S.inline) { ev.preventDefault(); cancelInline(); return; }
+      if (S.band) { ev.preventDefault(); cancelBand(); return; }
+      if (S.addEdge) { ev.preventDefault(); setEdgeMode(false, "已退出连边模式。"); }
+    });
     $("causalRelayout").onclick = () => { if (!S.model) return; S.pos = {}; S.nodes.forEach((n) => { S.pos[n.name] = { ...(S.model.layout[n.name] || { x: 90, y: 70 }) }; }); draw(); save(); };
     ["causalRoot", "causalFtype", "causalMode"].forEach((id) => $(id).addEventListener("change", () => { syncFault(); draw(); preview(); }));
     ["causalDelta", "causalTau", "causalPeriod", "causalProb", "causalN", "causalSeed", "causalBurn"].forEach((id) =>

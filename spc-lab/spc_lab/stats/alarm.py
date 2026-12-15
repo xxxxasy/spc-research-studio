@@ -2,8 +2,11 @@
 
 只用 numpy。参考数据（前 ref_rows 行，假定受控）给出在控均值 μ₀ 和协方差 Σ₀，之后的行是监控数据。
 
-1. 找报警：单变量可用 Shewhart（|z| > 3）、EWMA（λ = 0.2，L = 2.86）或 CUSUM（k = 0.5，h = 5）；
-   多变量用第二阶段 Hotelling T²。也可以直接指定报警所在的行。
+1. 找报警：单变量可用 Shewhart（|z| > L）、EWMA（λ = 0.2）或 CUSUM（k = 0.5，双侧）；多变量用第二阶段 Hotelling T²。
+   各方法的控制限都校准到同一个在控 ARL0（默认 370，可调）：Shewhart L = Φ⁻¹(1 − 1/(2·ARL0))；EWMA 的 L 和
+   CUSUM 的 h 用马尔可夫链（Brook & Evans 1972，optimize.calibrate_fine）求解；T² 取 α = 1/ARL0。
+   这样不同方法的报警才在同一误报水平上比较（固定 h = 5 的 CUSUM 的 ARL0 约 465，比 Shewhart 的 370 更保守）。
+   也可以直接指定报警所在的行。
 2. 变点与变化类型：在报警之前的一段窗口里，把几种“变化模型”逐一用最大似然拟合（μ₀、Σ₀ 当作已知）：
    - 无变化；单点异常（只有报警这一点不同）；
    - 阶跃：从第 τ 点起均值偏移一个固定向量 δ（Samuel, Pignatiello & Calvin 1998 的变点估计，多元时同
@@ -27,7 +30,7 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
 from ._util import StatsError, r
-from .dist import chi2_ppf
+from .dist import chi2_ppf, norm_ppf, norm_sf
 
 MAX_VARS = 30
 MAX_ROWS = 20000
@@ -45,9 +48,43 @@ MODEL_NAMES = {
 }
 
 
+# ---------------------------------------------------------------- 控制限校准
+_CAL_CACHE: Dict[float, Dict[str, Any]] = {}
+
+
+def calibration(arl0: float) -> Dict[str, Any]:
+    """把 Shewhart、EWMA（λ = 0.2）、CUSUM（k = 0.5）的控制限校准到同一个在控 ARL0（零状态、双侧、已知参数）。
+    返回各方法的参数与按显示精度（4 位小数，向上取）算出的 ARL0。"""
+    from .optimize import arl_fine, calibrate_fine, snap
+    key = round(float(arl0), 6)
+    if key in _CAL_CACHE:
+        return _CAL_CACHE[key]
+    if not 10 <= arl0 <= 1e5:
+        raise StatsError("目标 ARL0 须在 10 到 100000 之间")
+    Ls = snap(float(norm_ppf(1 - 1 / (2 * arl0))), up=True)
+    arl_s = 1 / (2 * float(norm_sf(Ls)))
+    Le = snap(calibrate_fine("ewma", 0.2, arl0), up=True)
+    he = arl_fine("ewma", 0.2, Le)
+    hc = snap(calibrate_fine("cusum", 0.5, arl0), up=True)
+    hcu = arl_fine("cusum", 0.5, hc)
+    out = {"target": float(arl0),
+           "shewhart": {"L": Ls, "arl0": arl_s, "method": "exact"},
+           "ewma": {"lambda": 0.2, "L": Le, "arl0": he["arl"], "rel_err": he["rel_err"], "method": "markov"},
+           "cusum": {"k": 0.5, "h": hc, "arl0": hcu["arl"], "rel_err": hcu["rel_err"], "method": "markov"},
+           "t2": {"alpha": 1 / float(arl0), "arl0": float(arl0), "method": "exact"}}
+    if len(_CAL_CACHE) > 64:
+        _CAL_CACHE.clear()
+    _CAL_CACHE[key] = out
+    return out
+
+
 # ---------------------------------------------------------------- 找报警
-def detect(Z: np.ndarray, Sinv: np.ndarray, start: int, method: str, alpha: float, m: int) -> Dict[str, Any]:
-    """Z 是减去 μ₀ 后的数据（n×p）。从第 start 行（0 起）开始监控，返回统计量序列、控制限和第一次报警。"""
+def detect(Z: np.ndarray, Sinv: np.ndarray, start: int, method: str, alpha: float, m: int,
+           cal: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """Z 是减去 μ₀ 后的数据（n×p）。从第 start 行（0 起）开始监控，返回统计量序列、控制限和第一次报警。
+    cal 为 calibration() 的结果；不给时用 α 对应的 ARL0 = 1/α 校准。"""
+    if cal is None and method in ("shewhart", "ewma", "cusum"):
+        cal = calibration(1 / alpha)
     n, p = Z.shape
     stat = np.full(n, np.nan)
     if method == "t2":
@@ -61,16 +98,16 @@ def detect(Z: np.ndarray, Sinv: np.ndarray, start: int, method: str, alpha: floa
         z = Z[:, 0] * math.sqrt(Sinv[0, 0])
         if method == "shewhart":
             stat[start:] = z[start:]
-            limit, lo = 3.0, -3.0
+            limit = cal["shewhart"]["L"]; lo = -limit
         elif method == "ewma":
-            lam, L = 0.2, 2.86
+            lam, L = cal["ewma"]["lambda"], cal["ewma"]["L"]
             e = 0.0
             for i in range(start, n):
                 e = lam * z[i] + (1 - lam) * e
                 stat[i] = e
             limit = L * math.sqrt(lam / (2 - lam)); lo = -limit
         elif method == "cusum":
-            k, h = 0.5, 5.0
+            k, h = cal["cusum"]["k"], cal["cusum"]["h"]
             cp = cm = 0.0
             for i in range(start, n):
                 cp = max(0.0, cp + z[i] - k); cm = max(0.0, cm - z[i] - k)
@@ -83,6 +120,29 @@ def detect(Z: np.ndarray, Sinv: np.ndarray, start: int, method: str, alpha: floa
     first = int(start + hit[0]) if hit.size else None
     return {"method": method, "stat": stat, "limit": float(limit), "lower": lo, "first_alarm": first,
             "n_alarms": int(hit.size)}
+
+
+def _cal_table(cal: Dict[str, Any], used: str) -> Dict[str, Any]:
+    rows = [
+        {"method": "shewhart", "name": "Shewhart（单值）", "name_en": "Shewhart (individuals)", "params": f"L = {cal['shewhart']['L']:.4f}",
+         "arl0": r(cal["shewhart"]["arl0"], 6), "how": "精确：1/(2Φ(−L))", "how_en": "exact: 1/(2Φ(−L))"},
+        {"method": "ewma", "name": "EWMA", "name_en": "EWMA", "params": f"λ = 0.2, L = {cal['ewma']['L']:.4f}",
+         "arl0": r(cal["ewma"]["arl0"], 6), "rel_err": r(cal["ewma"]["rel_err"], 3),
+         "how": "马尔可夫链（301 个状态）", "how_en": "Markov chain (301 states)"},
+        {"method": "cusum", "name": "CUSUM（双侧）", "name_en": "CUSUM (two-sided)", "params": f"k = 0.5, h = {cal['cusum']['h']:.4f}",
+         "arl0": r(cal["cusum"]["arl0"], 6), "rel_err": r(cal["cusum"]["rel_err"], 3),
+         "how": "马尔可夫链（300 个状态）", "how_en": "Markov chain (300 states)"},
+        {"method": "t2", "name": "Hotelling T²", "name_en": "Hotelling T²", "params": f"α = {cal['t2']['alpha']:.6g}",
+         "arl0": r(cal["t2"]["arl0"], 6), "how": "α = 1/ARL0（第二阶段 F 分布控制限）", "how_en": "α = 1/ARL0 (phase II F-based limit)"},
+    ]
+    for rw in rows:
+        rw["used"] = rw["method"] == used
+    return {"target": cal["target"], "rows": rows,
+            "note": {"zh": "各方法的控制限都校准到同一个在控 ARL0（零状态、参数已知），报警才在同一误报水平上可比；"
+                           "参数按 4 位小数向上取整，表中 ARL0 是按显示的参数重算的。",
+                     "en": "All methods are calibrated to the same in-control ARL0 (zero state, known parameters) so their "
+                           "alarms are comparable at one false-alarm rate; parameters are rounded up to 4 decimals and the "
+                           "ARL0 shown is recomputed from the displayed values."}}
 
 
 # ---------------------------------------------------------------- 变化模型
@@ -151,9 +211,14 @@ def _fit_models(W: np.ndarray, Sinv: np.ndarray) -> Dict[str, Any]:
 # ---------------------------------------------------------------- 主函数
 def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = None, method: str = "auto",
             alpha: float = 0.0027, window: int = 200, labels: Optional[Sequence[Any]] = None,
-            row_labels: Optional[Sequence[Any]] = None, after: Optional[int] = None) -> Dict[str, Any]:
+            row_labels: Optional[Sequence[Any]] = None, after: Optional[int] = None,
+            arl0: Optional[float] = None) -> Dict[str, Any]:
     """X：n×p 数据；前 ref_rows 行是受控参考数据。alarm：报警所在行（0 起），不给就自动找第 after 行
-    （默认参考数据之后）以后的第一次报警。"""
+    （默认参考数据之后）以后的第一次报警。arl0：各方法共同的在控 ARL0 目标（给出时 α = 1/ARL0；不给时 ARL0 = 1/α）。"""
+    if arl0 is None:
+        arl0 = 1 / alpha
+    else:
+        alpha = 1 / float(arl0)
     A = np.asarray(X, dtype=float)
     if A.ndim == 1:
         A = A[:, None]
@@ -181,7 +246,8 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
     Z = A - mu0
     if method == "auto":
         method = "shewhart" if p == 1 else "t2"
-    det = detect(Z, Sinv, ref_rows, method, alpha, ref_rows)
+    cal = calibration(float(arl0))
+    det = detect(Z, Sinv, ref_rows, method, alpha, ref_rows, cal)
     if alarm is None:
         a0 = max(ref_rows, int(after or 0))
         st = det["stat"]
@@ -226,6 +292,7 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
     zstat = dz * math.sqrt(mlen)
     out: Dict[str, Any] = {
         "names": list(names), "p": p, "n": n, "ref_rows": ref_rows, "method": method, "alpha": alpha,
+        "arl0": r(float(arl0), 6), "calibration": _cal_table(cal, method),
         "mu0": [r(v, 6) for v in mu0], "sd0": [r(v, 6) for v in sd0],
         "stat": [None if not np.isfinite(v) else r(float(v), 5) for v in det["stat"]],
         "limit": r(det["limit"], 5), "lower": None if det["lower"] is None else r(det["lower"], 5),

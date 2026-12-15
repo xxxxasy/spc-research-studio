@@ -1,0 +1,654 @@
+"""质量控制图页的其余控制图（实测数据，参数由第一阶段数据估计或直接给定）：
+
+时间加权图（Montgomery《统计质量控制导论》第 9 章）
+  - EWMA：zᵢ = λx̄ᵢ + (1−λ)zᵢ₋₁，z₀ = μ₀；Var(zᵢ) = λ²σ²·Σⱼ(1−λ)^{2(i−j)}/nⱼ（子组大小相同时即
+    σ²/n·λ/(2−λ)·[1−(1−λ)^{2i}]），控制限 μ₀ ± L·√Var(zᵢ)（精确的时变限，Minitab 的默认）。
+    在控 ARL₀ 用 Brook & Evans (1972) 的马尔可夫链（Lucas & Saccucci 1990 的做法，稳态限）。
+  - 表格 CUSUM：标准化值 zᵢ = (x̄ᵢ − μ₀)/(σ/√nᵢ)，C⁺ᵢ = max(0, zᵢ − k + C⁺ᵢ₋₁)，C⁻ᵢ = max(0, −zᵢ − k + C⁻ᵢ₋₁)，
+    超过决策区间 h 报警；快速初始响应（FIR，Lucas & Crosier 1982）取 C±₀ = fir·h。
+    偏移估计 μ̂ = μ₀ + σ_x̄·(k + C⁺ᵢ/N⁺ᵢ)（Montgomery 式 9.6）。在控 ARL₀ 用 Siegmund (1985) 近似。
+  - 移动平均 MA：Mᵢ = 最近 w 个 x̄ 的平均（开头不足 w 个时用已有的），控制限 μ₀ ± 3σ·√(Σ 1/nⱼ)/wᵢ。
+子组数据的组间/组内图
+  - I-MR-R/S（Minitab "I-MR-R/S Chart (Between/Within)"）：子组均值的单值图与移动极差图（σ_B/W = MR̄/d₂(2)），
+    加上组内的 R 或 S 图（σ_within 用 Rbar / Sbar / 合并标准差）。
+多元子组图（Montgomery 第 11.3 节）
+  - Hotelling T²：T²ᵢ = n(x̄ᵢ − x̿)ᵀS̄⁻¹(x̄ᵢ − x̿)，S̄ 为各子组协方差的平均；
+    第一阶段 UCL = p(m−1)(n−1)/(mn−m−p+1)·F_α(p, mn−m−p+1)，第二阶段把 (m−1) 换成 (m+1)（式 11.19–11.20）。
+  - 广义方差 |S| 图：E|S| = b₁|Σ|，Var|S| = b₂|Σ|²，
+    b₁ = Π(n−i)/(n−1)^p，b₂ = Π(n−i)·[Π(n−j+2) − Π(n−j)]/(n−1)^{2p}（i, j = 1…p）；
+    CL = |S̄|，UCL/LCL = |S̄|/b₁·(b₁ ± 3√b₂)（式 11.27–11.28，LCL 截为 0）。
+稀有事件图（Minitab G chart / T chart 的方法说明；Benneyan 2001）
+  - G 图：两次事件之间的机会数（几何分布，从 0 起），p̂ = 1/(ḡ+1)；概率限
+    x_q = ln(1−q)/ln(1−p̂) − 1，CL 为中位数（q = 0.5），UCL/LCL 取 q = 1 − α/2、α/2，α = 2Φ(−3) = 0.0027；
+    也可选 Benneyan 的 3σ 限 ḡ ± 3√(ḡ(ḡ+1))。
+  - T 图：两次事件之间的时间。Weibull（默认，形状、尺度用极大似然估计）或指数分布的概率限，CL 为中位数；
+    或者按 Nelson (1994) 把时间做 x^(1/3.6) 变换后画 I-MR 图。
+非参数图（不要求正态）
+  - 符号图（Amin, Reynolds & Bakir 1995）：SNᵢ = Σ sign(xᵢⱼ − θ₀)，在控时 (SN + n)/2 ~ B(n, 1/2)；
+  - Wilcoxon 符号秩图（Bakir 2004）：SRᵢ = Σ sign(xᵢⱼ − θ₀)·Rᵢⱼ（Rᵢⱼ 为 |xᵢⱼ − θ₀| 在子组内的秩），
+    在控分布用精确的符号秩分布（动态规划）。
+  两者的控制限都取满足 P(|统计量| ≥ c) ≤ α 的最小 c，并给出实际的误报率和 ARL₀ = 1/α_实际。
+  θ₀ 为已知的目标中位数；不给时用第一阶段数据的中位数（这时只是近似的分布无关）。
+"""
+from __future__ import annotations
+
+import math
+from functools import lru_cache
+from typing import Any, Dict, List, Optional, Sequence, Tuple
+
+import numpy as np
+
+from ._util import StatsError, r
+from .capability import c4, d2
+from .control import (TestList, _base_mask, _excl, _labels, _lag1, _limit_n, _panel, _phase, _subgroups, _tests,
+                      d3, sigma_label)
+from .dist import f_ppf, norm_cdf, norm_sf
+from .sigma import sigma_mr, sigma_pooled, sigma_rbar, sigma_sbar
+from . import runrules as RR
+
+ALPHA3 = 2 * float(norm_sf(3.0))      # 0.0026998，与 3σ 限相同的双侧误报率
+
+
+# ------------------------------------------------------------------ 公共
+def _panel_custom(key: str, zh: str, en: str, y, cl, ucl, lcl, labels: Sequence, phase1: Optional[int],
+                  hit, rule_zh: str, rule_en: str, exclude: Optional[Sequence[int]] = None,
+                  y2=None, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """统计量不是"中心线 ± kσ"型（CUSUM、符号图、概率限）时用：报警点由 hit 直接给出，记为规则 1。"""
+    y = np.asarray(y, float)
+    n = len(y)
+    arr = lambda v: np.broadcast_to(np.asarray(v, float), (n,)).copy()
+    cl, ucl, lcl = arr(cl), arr(ucl), arr(lcl)
+    hit = np.asarray(hit, bool)
+    idx = [int(i) for i in np.flatnonzero(hit)]
+    fin = np.isfinite(ucl)
+    out = {"key": key, "zh": zh, "en": en,
+           "y": [r(v) for v in y], "cl": [r(v) for v in cl], "ucl": [r(v) for v in ucl], "lcl": [r(v) for v in lcl],
+           "x": [str(v) for v in labels],
+           "constant_limits": bool(np.allclose(ucl[fin], ucl[fin][0])) if fin.any() else True,
+           "tests": [1], "violations": {"1": idx} if idx else {},
+           "flagged": [{"i": i, "label": str(labels[i]), "value": r(y[i]), "tests": [1]} for i in idx],
+           "n_flagged": len(idx), "first_flag": idx[0] if idx else None, "phase1": phase1,
+           "excluded": sorted(int(i) for i in (exclude or []) if 0 <= int(i) < n),
+           "tests_text": [{"t": 1, "zh": rule_zh, "en": rule_en}], "custom_rule": True}
+    if y2 is not None:
+        out["y2"] = [r(v) for v in np.asarray(y2, float)]
+    if extra:
+        out.update(extra)
+    return out
+
+
+def _only(rules: Any, allowed: Sequence[int]) -> TestList:
+    t = _tests(rules)
+    return TestList([v for v in t if v in allowed] or [1], t.params)
+
+
+def _series(x, groups, size, partial, info, labels):
+    """单值或子组：返回（每点的值、每点的子组大小、标签、子组列表或 None）。"""
+    x = np.asarray(x, float)
+    if groups is not None or (size and size >= 2):
+        subs, lab = _subgroups(x, groups, size, partial, info)
+        return np.array([s.mean() for s in subs]), np.array([s.size for s in subs], float), lab, subs
+    keep = np.isfinite(x)
+    lab = [l for l, k in zip(_labels(labels, len(x)), keep) if k]
+    v = x[keep]
+    if v.size < 3:
+        raise StatsError("至少需要 3 个有效值")
+    return v, np.ones(v.size), lab, None
+
+
+def _sigma_for(v: np.ndarray, subs, base: np.ndarray, method: str) -> Tuple[float, str, str]:
+    """组内 σ：单值用 MR̄/d₂（只用两端都参与估计的移动极差）；子组默认合并标准差（Minitab EWMA/CUSUM/MA 的默认）。"""
+    if subs is None:
+        ok = base[1:] & base[:-1]
+        if not ok.any():
+            raise StatsError("剔除之后没有相邻的两个点，无法估计标准差")
+        return float(np.mean(np.abs(np.diff(v))[ok])) / d2(2), "MR̄ / 1.128", "MR̄ / 1.128"
+    bs = [s for s, b in zip(subs, base) if b]
+    if method in ("auto", "pooled"):
+        method = "pooled"
+    fn = {"pooled": sigma_pooled, "rbar": sigma_rbar, "sbar": sigma_sbar}.get(method)
+    if fn is None:
+        raise StatsError("标准差估计方法须为 auto、rbar、sbar 或 pooled")
+    zh, en = sigma_label(method, len({s.size for s in bs if s.size >= 2}) > 1)
+    return fn(bs), zh, en
+
+
+def _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method):
+    info: Dict[str, Any] = {}
+    v, ns, lab, subs = _series(x, groups, size, partial, info, labels)
+    n = v.size
+    _limit_n(n)
+    m = _phase(n, phase1, "子组" if subs is not None else "点")
+    ex = _excl(exclude, n)
+    base = _base_mask(n, m, ex, unit="子组" if subs is not None else "点")
+    est, zh, en = _sigma_for(v, subs, base, method)
+    sig = float(sigma) if sigma is not None else est
+    if not sig > 0:
+        raise StatsError("标准差估计为 0（数据全部相同？），无法画控制图")
+    if mu is not None:
+        mu0 = float(mu)
+    elif subs is not None:
+        bs = [s for s, b in zip(subs, base) if b]
+        mu0 = float(np.sum([s.sum() for s in bs]) / sum(s.size for s in bs))
+    else:
+        mu0 = float(v[base].mean())
+    return {"v": v, "ns": ns, "lab": lab, "subs": subs, "n": n, "m": m, "ex": ex, "base": base, "sig": sig,
+            "est": est, "mu0": mu0, "sig_zh": "已知 σ" if sigma is not None else zh,
+            "sig_en": "known σ" if sigma is not None else en, "info": info,
+            "mu_known": mu is not None, "sigma_known": sigma is not None}
+
+
+def _common_est(d: Dict[str, Any]) -> Dict[str, Any]:
+    e = {"mean": r(d["mu0"]), "sigma": r(d["sig"]), "sigma_estimated": r(d["est"]),
+         "sigma_method": d["sig_zh"], "sigma_method_en": d["sig_en"], "mean_known": d["mu_known"],
+         "sigma_known": d["sigma_known"], "n_points": int(d["ns"].sum()) if d["subs"] is not None else d["n"],
+         "phase1": d["m"], "n_excluded": int(d["ex"].sum()), "n_base": int(d["base"].sum())}
+    if d["subs"] is not None:
+        e["n_subgroups"] = d["n"]
+        e["subgroup_size_range"] = [int(d["ns"].min()), int(d["ns"].max())]
+    lag = _lag1(d["v"])
+    e["lag1"] = r(lag) if lag is not None else None
+    return e
+
+
+# ------------------------------------------------------------------ EWMA
+def ewma_arl(lam: float, L: float, shift: float = 0.0, states: int = 151) -> float:
+    """EWMA（单值、稳态限 ±L√(λ/(2−λ))）的 ARL，Brook & Evans (1972) 马尔可夫链，Lucas & Saccucci (1990)。"""
+    h = L * math.sqrt(lam / (2 - lam))
+    w = h / states                       # 每个状态的半宽
+    u = -h + (2 * np.arange(states) + 1) * w
+    cen = (1 - lam) * u[:, None]
+    Q = norm_cdf((u[None, :] + w - cen) / lam - shift) - norm_cdf((u[None, :] - w - cen) / lam - shift)
+    arl = np.linalg.solve(np.eye(states) - Q, np.ones(states))
+    return float(arl[states // 2])
+
+
+def ewma_chart(x, groups=None, size=None, lam: float = 0.2, L: float = 3.0, phase1: Any = None,
+               mu: Optional[float] = None, sigma: Optional[float] = None, method: str = "auto",
+               exclude: Optional[Sequence[int]] = None, labels=None, partial: str = "drop") -> Dict[str, Any]:
+    if not 0 < lam <= 1:
+        raise StatsError("λ 须在 0 和 1 之间")
+    if not 0.5 <= L <= 6:
+        raise StatsError("L 须在 0.5 到 6 之间")
+    d = _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method)
+    v, ns, mu0, sig = d["v"], d["ns"], d["mu0"], d["sig"]
+    z = np.empty(d["n"])
+    var = np.empty(d["n"])
+    zp, vp = mu0, 0.0
+    for i in range(d["n"]):
+        zp = lam * v[i] + (1 - lam) * zp
+        vp = lam * lam * sig * sig / ns[i] + (1 - lam) ** 2 * vp
+        z[i], var[i] = zp, vp
+    sd = np.sqrt(var)
+    exl = np.flatnonzero(d["ex"]).tolist()
+    p = _panel("EWMA", "EWMA", "EWMA", z, mu0, mu0 + L * sd, mu0 - L * sd, sd, [1], d["lab"], d["m"], exclude=exl)
+    p["tests_text"] = [{"t": 1, "zh": f"EWMA 超出 ±{L:g}·σ_z 控制限", "en": f"EWMA beyond ±{L:g}·σ_z"}]
+    p["custom_rule"] = True
+    p["raw"] = [r(t) for t in v]
+    est = _common_est(d)
+    asym = sig * math.sqrt(lam / (2 - lam) / float(np.mean(ns)))
+    est.update(lam=lam, L=L, ucl_steady=r(mu0 + L * asym), lcl_steady=r(mu0 - L * asym),
+               arl0=r(ewma_arl(lam, L), 4), arl0_method="Brook & Evans 马尔可夫链（稳态限）")
+    return {"panels": [p], "estimates": est, "subgroups": d["info"] or None}
+
+
+# ------------------------------------------------------------------ CUSUM
+def cusum_arl_siegmund(k: float, h: float, delta: float = 0.0) -> float:
+    """单侧 CUSUM 的 ARL，Siegmund (1985) 近似：(e^{−2Δb} + 2Δb − 1)/(2Δ²)，Δ = δ − k，b = h + 1.166。"""
+    b = h + 1.166
+    D = delta - k
+    if abs(D) < 1e-9:
+        return b * b
+    return (math.exp(-2 * D * b) + 2 * D * b - 1) / (2 * D * D)
+
+
+def cusum_chart(x, groups=None, size=None, k: float = 0.5, h: float = 4.0, fir: float = 0.0, phase1: Any = None,
+                mu: Optional[float] = None, sigma: Optional[float] = None, method: str = "auto",
+                exclude: Optional[Sequence[int]] = None, labels=None, partial: str = "drop") -> Dict[str, Any]:
+    if not 0 <= k <= 3:
+        raise StatsError("参考值 k 须在 0 到 3 之间")
+    if not 0.5 <= h <= 20:
+        raise StatsError("决策区间 h 须在 0.5 到 20 之间")
+    if not 0 <= fir <= 1:
+        raise StatsError("快速初始响应（FIR）须在 0 到 1 之间（C±₀ = FIR × h，常用 0.5）")
+    d = _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method)
+    v, ns, mu0, sig = d["v"], d["ns"], d["mu0"], d["sig"]
+    zs = (v - mu0) / (sig / np.sqrt(ns))
+    n = d["n"]
+    cp, cm = np.empty(n), np.empty(n)
+    np_, nm = np.zeros(n, int), np.zeros(n, int)
+    a, b, na, nb = fir * h, fir * h, 0, 0
+    for i in range(n):
+        a = max(0.0, zs[i] - k + a)
+        b = max(0.0, -zs[i] - k + b)
+        na = na + 1 if a > 0 else 0
+        nb = nb + 1 if b > 0 else 0
+        cp[i], cm[i], np_[i], nm[i] = a, b, na, nb
+    const = len(set(ns.tolist())) == 1
+    scale = sig / math.sqrt(ns[0]) if const else 1.0    # 子组大小相同时用数据单位画，否则画标准化值
+    hit = (cp > h) | (cm > h)
+    exl = np.flatnonzero(d["ex"]).tolist()
+    p = _panel_custom("CUSUM", "累积和 C⁺ / −C⁻" if const else "标准化累积和 C⁺ / −C⁻",
+                      "CUSUM C⁺ / −C⁻" if const else "Standardized CUSUM C⁺ / −C⁻",
+                      cp * scale, 0.0, h * scale, -h * scale, d["lab"], d["m"], hit,
+                      f"C⁺ 或 C⁻ 超过决策区间 H = {h:g}σ", f"C⁺ or C⁻ beyond the decision interval H = {h:g}σ",
+                      exl, y2=-cm * scale)
+    shifts = []
+    for i in np.flatnonzero(hit)[:20]:
+        se = sig / math.sqrt(ns[i])
+        if cp[i] > h:
+            shifts.append({"i": int(i), "label": str(d["lab"][i]), "side": "up", "run": int(np_[i]),
+                           "start": str(d["lab"][max(0, i - np_[i] + 1)]),
+                           "mean_est": r(mu0 + se * (k + cp[i] / max(np_[i], 1)))})
+        if cm[i] > h:
+            shifts.append({"i": int(i), "label": str(d["lab"][i]), "side": "down", "run": int(nm[i]),
+                           "start": str(d["lab"][max(0, i - nm[i] + 1)]),
+                           "mean_est": r(mu0 - se * (k + cm[i] / max(nm[i], 1)))})
+    p["shifts"] = shifts
+    p["raw"] = [r(t) for t in v]
+    est = _common_est(d)
+    one = cusum_arl_siegmund(k, h)
+    est.update(k=k, h=h, fir=fir, K=r(k * scale), H=r(h * scale), units="data" if const else "standardized",
+               arl0=r(one / 2, 4), arl0_method="Siegmund (1985) 近似（双侧，未计 FIR）")
+    return {"panels": [p], "estimates": est, "subgroups": d["info"] or None}
+
+
+# ------------------------------------------------------------------ 移动平均
+def ma_chart(x, groups=None, size=None, span: int = 3, phase1: Any = None, mu: Optional[float] = None,
+             sigma: Optional[float] = None, method: str = "auto", exclude: Optional[Sequence[int]] = None,
+             labels=None, partial: str = "drop") -> Dict[str, Any]:
+    span = int(span)
+    if not 2 <= span <= 50:
+        raise StatsError("移动平均的跨度 w 须在 2 到 50 之间")
+    d = _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method)
+    v, ns, mu0, sig = d["v"], d["ns"], d["mu0"], d["sig"]
+    n = d["n"]
+    M, sd = np.empty(n), np.empty(n)
+    for i in range(n):
+        lo = max(0, i - span + 1)
+        w = i - lo + 1
+        M[i] = v[lo:i + 1].mean()
+        sd[i] = sig * math.sqrt(float(np.sum(1 / ns[lo:i + 1]))) / w
+    exl = np.flatnonzero(d["ex"]).tolist()
+    p = _panel("MA", f"移动平均（跨度 {span}）", f"Moving average (span {span})", M, mu0, mu0 + 3 * sd, mu0 - 3 * sd,
+               sd, [1], d["lab"], d["m"], exclude=exl)
+    p["tests_text"] = [{"t": 1, "zh": "移动平均超出 3σ 控制限（相邻移动平均相关，不套用其他规则）",
+                        "en": "moving average beyond 3σ (successive averages are correlated, so no run rules)"}]
+    p["custom_rule"] = True
+    est = _common_est(d)
+    est["span"] = span
+    return {"panels": [p], "estimates": est, "subgroups": d["info"] or None}
+
+
+# ------------------------------------------------------------------ I-MR-R/S（组间/组内）
+def between_within(x, groups=None, size=None, spread: str = "r", rules: Any = "we", phase1: Any = None,
+                   mu: Optional[float] = None, method: str = "auto", exclude: Optional[Sequence[int]] = None,
+                   partial: str = "drop") -> Dict[str, Any]:
+    info: Dict[str, Any] = {}
+    subs, lab = _subgroups(x, groups, size, partial, info)
+    k = len(subs)
+    if k < 3:
+        raise StatsError("I-MR-R/S 图至少需要 3 个子组")
+    _limit_n(k)
+    m = _phase(k, phase1, "子组")
+    ex = _excl(exclude, k)
+    base = _base_mask(k, m, ex, unit="子组")
+    means = np.array([s.mean() for s in subs])
+    ns = np.array([s.size for s in subs])
+    if spread == "r" and ns.max() > 25:
+        raise StatsError("子组大小超过 25，请选 I-MR-S 图")
+    ok = base[1:] & base[:-1]
+    if not ok.any():
+        raise StatsError("剔除之后没有相邻的两个子组，无法估计组间波动")
+    mrbar = float(np.mean(np.abs(np.diff(means))[ok]))
+    s_bw = mrbar / d2(2)
+    center = float(mu) if mu is not None else float(means[base].mean())
+    bsubs = [s for s, b in zip(subs, base) if b and s.size >= 2]
+    if method == "auto":
+        method = "rbar" if spread == "r" else "sbar"
+    s_w = {"rbar": sigma_rbar, "sbar": sigma_sbar, "pooled": sigma_pooled}[method](bsubs)
+    nbar = float(np.mean([s.size for s in bsubs]))
+    s_between = math.sqrt(max(0.0, s_bw ** 2 - s_w ** 2 / nbar))
+    exl = np.flatnonzero(ex).tolist()
+    mr = np.concatenate([[np.nan], np.abs(np.diff(means))])
+    panels = [_panel("I", "子组均值（单值图）", "Subgroup means (individuals)", means, center, center + 3 * s_bw,
+                     center - 3 * s_bw, s_bw, _tests(rules), lab, m, exclude=exl),
+              _panel("MR", "子组均值的移动极差", "Moving range of means", mr, d2(2) * s_bw, (d2(2) + 3 * d3(2)) * s_bw,
+                     (d2(2) - 3 * d3(2)) * s_bw, d3(2) * s_bw, [1], lab, m, clip_low=0.0, exclude=exl)]
+    nn = np.where(ns >= 2, ns, 2)
+    if spread == "r":
+        d2n = np.array([d2(int(v)) for v in nn])
+        d3n = np.array([d3(int(v)) for v in nn])
+        rng_ = np.array([np.ptp(s) if s.size >= 2 else np.nan for s in subs])
+        panels.append(_panel("R", "子组极差（组内）", "Subgroup range (within)", rng_, d2n * s_w, (d2n + 3 * d3n) * s_w,
+                             (d2n - 3 * d3n) * s_w, d3n * s_w, _tests(rules, True), lab, m, clip_low=0.0, exclude=exl))
+    else:
+        c4n = np.array([c4(int(v)) for v in nn])
+        sds = np.array([np.std(s, ddof=1) if s.size >= 2 else np.nan for s in subs])
+        ssd = np.sqrt(1 - c4n ** 2) * s_w
+        panels.append(_panel("S", "子组标准差（组内）", "Subgroup SD (within)", sds, c4n * s_w, c4n * s_w + 3 * ssd,
+                             c4n * s_w - 3 * ssd, ssd, _tests(rules, True), lab, m, clip_low=0.0, exclude=exl))
+    zh, en = sigma_label(method, len({s.size for s in bsubs}) > 1)
+    return {"panels": panels, "subgroups": info, "estimates": {
+        "mean": r(center), "sigma": r(s_bw), "sigma_method": "子组均值的 MR̄ / 1.128（组间/组内合成）",
+        "sigma_method_en": "MR̄ of subgroup means / 1.128 (between/within)", "mean_known": mu is not None,
+        "sigma_within": r(s_w), "sigma_within_method": zh, "sigma_within_method_en": en,
+        "sigma_between": r(s_between), "sigma_bw_total": r(math.sqrt(s_between ** 2 + s_w ** 2)),
+        "n_subgroups": k, "subgroup_size_range": [int(ns.min()), int(ns.max())], "n_points": int(ns.sum()),
+        "phase1": m, "n_excluded": int(ex.sum()), "n_base": int(base.sum()),
+        "lag1": r(_lag1(means)) if _lag1(means) is not None else None}}
+
+
+# ------------------------------------------------------------------ 多元子组图
+def _mv_subgroups(X: np.ndarray, groups, size) -> Tuple[List[np.ndarray], List[Any]]:
+    X = np.asarray(X, float)
+    rows_ok = np.all(np.isfinite(X), axis=1)
+    if groups is not None:
+        from collections import OrderedDict
+        out: "OrderedDict[Any, list]" = OrderedDict()
+        for i, g in enumerate(groups):
+            if g is None or g == "" or not rows_ok[i]:
+                continue
+            out.setdefault(g, []).append(X[i])
+        subs = [(k, np.array(v)) for k, v in out.items()]
+    elif size and size >= 2:
+        subs = [(i // size + 1, X[i:i + size][rows_ok[i:i + size]]) for i in range(0, len(X), size)]
+    else:
+        raise StatsError("请指定子组：选一列子组标签，或填写子组大小（至少 2）")
+    subs = [(k, s) for k, s in subs if len(s) >= 2]
+    if len(subs) < 3:
+        raise StatsError("至少需要 3 个子组（每个子组至少 2 行完整数据）")
+    return [s for _, s in subs], [k for k, _ in subs]
+
+
+def gv_constants(n: int, p: int) -> Tuple[float, float]:
+    """广义方差的常数 b₁、b₂（Montgomery 式 11.26）。"""
+    if n <= p:
+        raise StatsError(f"广义方差图要求子组大小 n 大于变量个数 p（现在 n = {n}，p = {p}）")
+    prod = lambda f: float(np.prod([f(i) for i in range(1, p + 1)]))
+    b1 = prod(lambda i: n - i) / (n - 1) ** p
+    b2 = prod(lambda i: n - i) * (prod(lambda j: n - j + 2) - prod(lambda j: n - j)) / (n - 1) ** (2 * p)
+    return b1, b2
+
+
+def multivariate_subgroups(X, names: Sequence[str], groups=None, size=None, alpha: float = ALPHA3,
+                           phase1: Any = None, exclude: Optional[Sequence[int]] = None,
+                           panels_wanted: Sequence[str] = ("t2", "gv")) -> Dict[str, Any]:
+    X = np.asarray(X, float)
+    p = X.shape[1]
+    if not 2 <= p <= 10:
+        raise StatsError("多元子组图须选 2 到 10 个变量")
+    subs, lab = _mv_subgroups(X, groups, size)
+    sizes = {len(s) for s in subs}
+    if len(sizes) != 1:
+        raise StatsError("Hotelling T² 子组图要求每个子组的行数相同（现在有 "
+                         + "、".join(str(v) for v in sorted(sizes)) + "）；请检查子组列或改用“每几行一个子组”")
+    n = sizes.pop()
+    k = len(subs)
+    _limit_n(k)
+    m_ph = _phase(k, phase1, "子组")
+    ex = _excl(exclude, k)
+    base = _base_mask(k, m_ph, ex, need=3, unit="子组")
+    bs = [s for s, b in zip(subs, base) if b]
+    mb = len(bs)
+    means = np.array([s.mean(axis=0) for s in subs])
+    covs = [np.cov(s, rowvar=False, ddof=1) for s in subs]
+    S = np.mean([c for c, b in zip(covs, base) if b], axis=0)
+    xbb = means[base].mean(axis=0)
+    dfd = mb * n - mb - p + 1
+    if dfd < 1:
+        raise StatsError("子组太少：需要 m·n − m − p + 1 ≥ 1")
+    sd = np.sqrt(np.diag(S))
+    if np.any(sd <= 0):
+        raise StatsError("有变量在子组内没有波动")
+    if np.linalg.cond(S / np.outer(sd, sd)) > 1e10:
+        raise StatsError("变量之间几乎完全线性相关（协方差矩阵接近奇异），请去掉重复的变量")
+    Sinv = np.linalg.inv(S)
+    D = means - xbb
+    W = D @ Sinv
+    t2 = n * np.einsum("ij,ij->i", D, W)
+    contrib = n * D * W
+    F = float(f_ppf(1 - alpha, p, dfd))
+    ucl1 = p * (mb - 1) * (n - 1) / dfd * F
+    ucl2 = p * (mb + 1) * (n - 1) / dfd * F
+    ucl = np.full(k, ucl1)
+    if m_ph:
+        ucl[m_ph:] = ucl2
+    exl = np.flatnonzero(ex).tolist()
+    panels = []
+    est: Dict[str, Any] = {"n_subgroups": k, "subgroup_size": n, "n_vars": p, "variables": list(names), "alpha": alpha,
+                           "phase1": m_ph, "n_excluded": int(ex.sum()), "n_base": mb, "n_points": k * n,
+                           "ucl_phase1": r(ucl1), "ucl_phase2": r(ucl2), "means": [r(v) for v in xbb]}
+    if "t2" in panels_wanted:
+        hit = t2 > ucl
+        pt = _panel_custom("T2", "Hotelling T²", "Hotelling T²", t2, float("nan"), ucl, 0.0, lab, m_ph, hit,
+                           f"T² 超出控制限（α = {alpha:.4g}，F 分布）", f"T² beyond the UCL (α = {alpha:.4g}, F distribution)",
+                           exl)
+        pt["cl"] = [None] * k
+        tops = []
+        for i in np.flatnonzero(hit)[:30]:
+            order = np.argsort(-contrib[i])
+            tops.append({"i": int(i), "label": str(lab[i]),
+                         "top": [{"var": names[j], "contrib": r(contrib[i, j], 4),
+                                  "share": r(contrib[i, j] / t2[i], 3) if t2[i] > 0 else None} for j in order[:3]]})
+        pt["contributions"] = tops
+        panels.append(pt)
+    if "gv" in panels_wanted:
+        b1, b2 = gv_constants(n, p)
+        dets = np.array([np.linalg.det(c) for c in covs])
+        detS = float(np.linalg.det(S))
+        cl = detS
+        u = detS / b1 * (b1 + 3 * math.sqrt(b2))
+        lo = max(0.0, detS / b1 * (b1 - 3 * math.sqrt(b2)))
+        hit = (dets > u) | (dets < lo)
+        panels.append(_panel_custom("GV", "广义方差 |S|", "Generalized variance |S|", dets, cl, u, lo, lab, m_ph, hit,
+                                    "|S| 超出 3σ 控制限", "|S| beyond the 3σ limits", exl))
+        est.update(b1=r(b1), b2=r(b2), det_S=r(detS))
+    return {"panels": panels, "estimates": est}
+
+
+# ------------------------------------------------------------------ G 图、T 图
+def _quant_geom(q: float, p: float) -> float:
+    return math.log(1 - q) / math.log(1 - p) - 1
+
+
+def g_chart(counts, method: str = "prob", rules: Any = "we", phase1: Any = None, p0: Optional[float] = None,
+            exclude: Optional[Sequence[int]] = None, labels=None) -> Dict[str, Any]:
+    g = np.asarray(counts, float)
+    keep = np.isfinite(g)
+    lab = [l for l, k in zip(_labels(labels, len(g)), keep) if k]
+    g = g[keep]
+    if g.size < 3:
+        raise StatsError("G 图至少需要 3 个有效值")
+    if (g < 0).any():
+        raise StatsError("两次事件之间的数量不能为负")
+    n = g.size
+    _limit_n(n)
+    m = _phase(n, phase1)
+    ex = _excl(exclude, n)
+    base = _base_mask(n, m, ex)
+    gbar = float(g[base].mean())
+    p = float(p0) if p0 is not None else 1.0 / (gbar + 1.0)
+    if not 0 < p < 1:
+        raise StatsError("事件概率须在 0 和 1 之间")
+    if method == "prob":
+        cl = _quant_geom(0.5, p)
+        ucl = _quant_geom(1 - ALPHA3 / 2, p)
+        lcl = max(0.0, _quant_geom(ALPHA3 / 2, p))
+        mz, me = "概率限（几何分布，α = 0.0027，CL 为中位数）", "probability limits (geometric, α = 0.0027, CL = median)"
+    elif method == "benneyan":
+        mean = (1 - p) / p
+        s = math.sqrt((1 - p) / (p * p))
+        cl, ucl, lcl = mean, mean + 3 * s, max(0.0, mean - 3 * s)
+        mz, me = "Benneyan 3σ 限（CL 为均值）", "Benneyan 3σ limits (CL = mean)"
+    else:
+        raise StatsError("G 图的控制限须为 prob 或 benneyan")
+    tests = _only(rules, (1, 2))
+    exl = np.flatnonzero(ex).tolist()
+    sig = (ucl - cl) / 3
+    pn = _panel("G", "两次事件之间的数量", "Count between events", g, cl, ucl, lcl, sig, tests, lab, m,
+                clip_low=0.0, exclude=exl)
+    pn["tests_note"] = ("G 图只套用规则 1 和规则 2（同侧连串）；低于中心线的连串表示事件变频繁",
+                        "Only rules 1 and 2 apply on a G chart; a run below the centre line means events became more frequent")
+    return {"panels": [pn], "estimates": {"center": r(cl), "center_label": "中位数" if method == "prob" else "ḡ",
+                                          "gbar": r(gbar), "p_event": r(p), "limits": mz, "limits_en": me,
+                                          "n_points": n, "phase1": m, "n_excluded": int(ex.sum()),
+                                          "n_base": int(base.sum()), "p_known": p0 is not None}}
+
+
+def weibull_mle(x: np.ndarray) -> Tuple[float, float]:
+    """Weibull 极大似然：形状 β 满足 Σxᵝln x/Σxᵝ − 1/β − mean(ln x) = 0（对 β 单调），尺度 η = (mean xᵝ)^{1/β}。"""
+    x = np.asarray(x, float)
+    if x.size < 3 or np.any(x <= 0):
+        raise StatsError("Weibull 拟合要求至少 3 个正数")
+    if np.ptp(x) == 0:
+        raise StatsError("数据全部相同，无法拟合 Weibull 分布")
+    s = x / x.max()
+    ls = np.log(s)
+
+    def g(b):
+        w = s ** b
+        return float(np.sum(w * ls) / np.sum(w)) - 1 / b - float(ls.mean())
+
+    lo, hi = 1e-3, 1.0
+    while g(hi) < 0 and hi < 1e4:
+        hi *= 2
+    for _ in range(200):
+        mid = math.sqrt(lo * hi)
+        if g(mid) < 0:
+            lo = mid
+        else:
+            hi = mid
+        if hi / lo < 1 + 1e-12:
+            break
+    beta = math.sqrt(lo * hi)
+    eta = float(np.mean(s ** beta)) ** (1 / beta) * x.max()
+    return beta, eta
+
+
+def t_chart(times, dist: str = "weibull", rules: Any = "we", phase1: Any = None, mu: Optional[float] = None,
+            exclude: Optional[Sequence[int]] = None, labels=None) -> Dict[str, Any]:
+    t = np.asarray(times, float)
+    keep = np.isfinite(t)
+    lab = [l for l, k in zip(_labels(labels, len(t)), keep) if k]
+    t = t[keep]
+    if t.size < 3:
+        raise StatsError("T 图至少需要 3 个有效值")
+    if (t <= 0).any():
+        raise StatsError("两次事件之间的时间须为正数（有 0 时可以加一个很小的数，或改用 G 图）")
+    n = t.size
+    _limit_n(n)
+    if dist == "transform":
+        from .control import individuals
+        y = t ** (1 / 3.6)
+        out = individuals(y, rules, phase1, None, None, labels=lab, exclude=exclude)
+        out["panels"][0].update(zh="时间的 x^(1/3.6) 变换值", en="Time transformed x^(1/3.6)")
+        out["estimates"].update(transform="x^(1/3.6)", dist="transform")
+        return out
+    m = _phase(n, phase1)
+    ex = _excl(exclude, n)
+    base = _base_mask(n, m, ex, need=3)
+    if dist == "weibull":
+        beta, eta = weibull_mle(t[base])
+        q = lambda a: eta * (-math.log(1 - a)) ** (1 / beta)
+        est = {"shape": r(beta), "scale": r(eta)}
+        mz, me = f"Weibull 概率限（形状 {beta:.3g}，尺度 {eta:.4g}）", f"Weibull probability limits (shape {beta:.3g}, scale {eta:.4g})"
+    elif dist == "exponential":
+        theta = float(mu) if mu is not None else float(t[base].mean())
+        q = lambda a: -theta * math.log(1 - a)
+        est = {"mean_time": r(theta), "mean_known": mu is not None}
+        mz, me = f"指数分布概率限（平均间隔 {theta:.4g}）", f"exponential probability limits (mean {theta:.4g})"
+    else:
+        raise StatsError("T 图的分布须为 weibull、exponential 或 transform")
+    cl, ucl, lcl = q(0.5), q(1 - ALPHA3 / 2), q(ALPHA3 / 2)
+    tests = _only(rules, (1, 2))
+    exl = np.flatnonzero(ex).tolist()
+    pn = _panel("T", "两次事件之间的时间", "Time between events", t, cl, ucl, lcl, (ucl - cl) / 3, tests, lab, m,
+                exclude=exl)
+    pn["tests_note"] = ("T 图只套用规则 1 和规则 2；低于中心线的连串表示事件变频繁",
+                        "Only rules 1 and 2 apply on a T chart; a run below the centre line means events became more frequent")
+    est.update(center=r(cl), center_label="中位数", limits=mz, limits_en=me, dist=dist, n_points=n, phase1=m,
+               n_excluded=int(ex.sum()), n_base=int(base.sum()))
+    return {"panels": [pn], "estimates": est}
+
+
+# ------------------------------------------------------------------ 非参数图
+@lru_cache(maxsize=None)
+def signrank_dist(n: int) -> Tuple[Tuple[int, ...], Tuple[float, ...]]:
+    """无结时 SR = 2T⁺ − n(n+1)/2 的精确分布（T⁺ 为正号秩和；动态规划数子集和）。"""
+    if not 1 <= n <= 60:
+        raise StatsError("Wilcoxon 符号秩图的子组大小须在 1 到 60 之间")
+    tot = n * (n + 1) // 2
+    cnt = np.zeros(tot + 1)
+    cnt[0] = 1
+    for k in range(1, n + 1):
+        cnt[k:] = cnt[k:] + cnt[:-k].copy()
+    prob = cnt / cnt.sum()
+    return tuple(2 * t - tot for t in range(tot + 1)), tuple(float(v) for v in prob)
+
+
+def _two_sided_limit(vals: Sequence[int], prob: Sequence[float], alpha: float) -> Tuple[float, float]:
+    """最小的 c（c > 0）使 P(|S| ≥ c) ≤ α；返回（c, 实际误报率）。都达不到时取最大值 c_max（误报率 = P(|S| = c_max)）。"""
+    v = np.abs(np.asarray(vals, float))
+    pr = np.asarray(prob, float)
+    for c in sorted(set(v[v > 0].tolist())):
+        a = float(pr[v >= c - 1e-9].sum())
+        if a <= alpha:
+            return c, a
+    c = float(v.max())
+    return c, float(pr[v >= c - 1e-9].sum())
+
+
+def nonparametric_chart(x, groups=None, size=None, kind: str = "sign", theta0: Optional[float] = None,
+                        alpha: float = ALPHA3, phase1: Any = None, exclude: Optional[Sequence[int]] = None,
+                        partial: str = "drop") -> Dict[str, Any]:
+    info: Dict[str, Any] = {}
+    subs, lab = _subgroups(x, groups, size, partial, info)
+    k = len(subs)
+    _limit_n(k)
+    m = _phase(k, phase1, "子组")
+    ex = _excl(exclude, k)
+    base = _base_mask(k, m, ex, unit="子组")
+    th = float(theta0) if theta0 is not None else float(np.median(np.concatenate([s for s, b in zip(subs, base) if b])))
+    stat, cl_, ucl, lcl, act = [], [], [], [], []
+    for s in subs:
+        dlt = s - th
+        dlt = dlt[np.abs(dlt) > 1e-12]          # 与 θ₀ 相等的值不计（符号检验的惯例）
+        nn = dlt.size
+        if nn == 0:
+            stat.append(0.0); ucl.append(np.nan); lcl.append(np.nan); act.append(np.nan); continue
+        if kind == "sign":
+            val = float(np.sum(np.sign(dlt)))
+            bvals = [2 * j - nn for j in range(nn + 1)]
+            bp = [math.comb(nn, j) / 2 ** nn for j in range(nn + 1)]
+            c, a = _two_sided_limit(bvals, bp, alpha)
+        elif kind == "wilcoxon":
+            a_ = np.abs(dlt)
+            order = np.argsort(a_)
+            ranks = np.empty(nn)
+            ranks[order] = np.arange(1, nn + 1)
+            for u in np.unique(a_):                 # 结用平均秩
+                idx = a_ == u
+                if idx.sum() > 1:
+                    ranks[idx] = ranks[idx].mean()
+            val = float(np.sum(np.sign(dlt) * ranks))
+            vals, pr = signrank_dist(nn)
+            c, a = _two_sided_limit(vals, pr, alpha)
+        else:
+            raise StatsError("非参数图须为 sign 或 wilcoxon")
+        stat.append(val); ucl.append(c); lcl.append(-c); act.append(a)
+    stat = np.array(stat)
+    ucl_a, lcl_a = np.array(ucl, float), np.array(lcl, float)
+    hit = np.isfinite(ucl_a) & ((stat >= ucl_a - 1e-9) | (stat <= lcl_a + 1e-9))
+    exl = np.flatnonzero(ex).tolist()
+    nm = ("符号统计量 SN", "Sign statistic SN") if kind == "sign" else ("符号秩统计量 SR", "Signed-rank statistic SR")
+    pn = _panel_custom("SN" if kind == "sign" else "SR", nm[0], nm[1], stat, 0.0, ucl_a, lcl_a, lab, m, hit,
+                       "统计量达到或超过控制限（精确分布）", "statistic at or beyond the limit (exact distribution)", exl)
+    acts = np.array([a for a in act if a == a])
+    a_mean = float(np.mean(acts)) if acts.size else float("nan")
+    ns = np.array([s.size for s in subs])
+    return {"panels": [pn], "subgroups": info, "estimates": {
+        "theta0": r(th), "theta0_known": theta0 is not None, "kind": kind, "alpha_target": alpha,
+        "alpha_actual": r(a_mean), "arl0": r(1 / a_mean) if a_mean > 0 else None,
+        "n_subgroups": k, "subgroup_size_range": [int(ns.min()), int(ns.max())], "n_points": int(ns.sum()),
+        "phase1": m, "n_excluded": int(ex.sum()), "n_base": int(base.sum())}}

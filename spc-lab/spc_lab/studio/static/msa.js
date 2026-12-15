@@ -1,6 +1,7 @@
 "use strict";
 // ---------------------------------------------------------------- “多元与测量系统”页：Hotelling T²、PCA（T² + SPE）、量具 R&R、方差分析
-// 计算全部由本机 Python 完成（/api/stats/t2、/api/stats/gage、/api/stats/glm），这里只负责表单和画图。
+// 计算全部由本机 Python 完成（/api/stats/t2、/api/stats/gage、/api/stats/glm；嵌套 R&R、属性一致性、线性与偏倚、
+// 类型 1 研究见 /api/stats/gage_nested 等，结果画图在 quality.js），这里只负责表单和画图。
 // 数值标签用 opt.js 里的 optTk（三位有效数字）。
 
 const MSA_HELP = {
@@ -8,6 +9,10 @@ const MSA_HELP = {
   pca: "PCA 监控先用主成分把相关变量压缩成少数几个方向：T² 看主成分方向上的异常，SPE（平方预测误差）看变量之间相关关系是否被破坏。变量很多或高度相关时比 T² 稳定。",
   gauge: "量具 R&R（交叉研究）：几名操作员各把同一批零件测几次，用方差分析把测量变异拆成重复性（同一人重复测）和再现性（不同人之间），再和零件间变异、公差比较，判断量具能不能用。",
   glm: "方差分析（一般线性模型）：看 1–3 个因子及其交互作用是否显著影响响应，并用 Tukey 方法两两比较各水平的均值。适合试验设计（DOE）和分组比较。",
+  gage_nested: "嵌套型量具 R&R：破坏性试验中每个零件只能测一次，每名操作员测自己的一批零件（同批零件视为同质），零件嵌套在操作员之下。用两级嵌套方差分析拆出重复性和再现性。",
+  attribute: "属性一致性分析：几名检验员把同一批样品各判几次（合格 / 不合格或等级）。看检验员自身、与标准、彼此之间是否一致，用 Fleiss κ 扣除碰巧一致；有序等级另给 Kendall 系数。",
+  linearity: "量具线性与偏倚：用量具测量量程内几个已知参考值的零件，看偏倚（测量值 − 参考值）是否随参考值变化（线性）以及平均偏倚是否为 0。",
+  type1: "类型 1 量具研究：同一标准件重复测 25–50 次，用 Cg（重复性）和 Cgk（重复性 + 偏倚）判断量具相对公差是否够用（Bosch Booklet 10）。",
 };
 
 // 刻度：取 1、2、2.5、5 × 10ⁿ 的整齐步长，小数位随步长定，轴端对齐到刻度
@@ -310,7 +315,13 @@ function msaShow() {
   $("msaMvBox").classList.toggle("hidden", !(k === "hotelling" || k === "pca"));
   $("msaPcaBox").classList.toggle("hidden", k !== "pca");
   $("msaT2Box").classList.toggle("hidden", k !== "hotelling");
-  $("msaGaugeBox").classList.toggle("hidden", k !== "gauge");
+  $("msaGaugeBox").classList.toggle("hidden", k !== "gauge" && k !== "gage_nested");
+  $("msaGintBox").classList.toggle("hidden", k !== "gauge");
+  $("msaGnote").textContent = k === "gage_nested" ? "需要平衡的嵌套设计：每名操作员测相同个数的零件，每个零件测相同次数（至少 2 次）。"
+    : "需要平衡的交叉设计：每名操作员把每个零件测同样的次数（至少 2 次）。";
+  $("msaAttrBox").classList.toggle("hidden", k !== "attribute");
+  $("msaLinBox").classList.toggle("hidden", k !== "linearity");
+  $("msaT1Box").classList.toggle("hidden", k !== "type1");
   $("msaGlmBox").classList.toggle("hidden", k !== "glm");
   $("msaRefBox").classList.toggle("hidden", $("msaPhase").value !== "phase2");
   $("msaIterBox").classList.toggle("hidden", $("msaPhase").value !== "phase1");
@@ -327,6 +338,26 @@ function msaRequest() {
     if (k === "hotelling") { req.cov = $("msaCov").value; if (req.phase === "phase1") req.iterate = +$("msaIter").value || 0; }
     else { req.n_components = $("msaNc").value || "auto"; req.var_target = +$("msaVar").value || 0.85; }
     return ["/api/stats/t2", req];
+  }
+  const optNum = (id) => { const v = $(id).value.trim(); return v === "" ? null : +v; };
+  if (k === "gage_nested") {
+    Object.assign(req, { column: $("msaGy").value, part: $("msaGpart").value, operator: $("msaGop").value, k: +$("msaGk").value || 6,
+                         tolerance: optNum("msaGtol"), process_sd: optNum("msaGsd") });
+    return ["/api/stats/gage_nested", req];
+  }
+  if (k === "attribute") {
+    Object.assign(req, { column: $("msaTy").value, sample: $("msaTs").value, appraiser: $("msaTa").value,
+                         standard: $("msaTstd").value || null, ordinal: $("msaTord").value === "1", conf: +$("msaTconf").value || 0.95 });
+    return ["/api/stats/attribute", req];
+  }
+  if (k === "linearity") {
+    Object.assign(req, { column: $("msaLy").value, reference: $("msaLref").value, part: $("msaLpart").value || null, process_var: optNum("msaLpv") });
+    return ["/api/stats/gage_linearity", req];
+  }
+  if (k === "type1") {
+    Object.assign(req, { column: $("msaOy").value, reference: optNum("msaOref"), tolerance: optNum("msaOtol"), lsl: optNum("msaOlsl"),
+                         usl: optNum("msaOusl"), resolution: optNum("msaOres"), k_pct: +$("msaOk").value || 20, width: +$("msaOw").value });
+    return ["/api/stats/gage_type1", req];
   }
   if (k === "gauge") {
     Object.assign(req, { column: $("msaGy").value, part: $("msaGpart").value, operator: $("msaGop").value,
@@ -346,7 +377,10 @@ async function msaRun() {
   try {
     const [url, req] = msaRequest();
     const r = await post(url, req), out = $("msaOut");
-    if (url === "/api/stats/t2") renderMultivariate(r, out); else if (url === "/api/stats/gage") renderGauge(r, out); else renderGlm(r, out);
+    const extra = { "/api/stats/gage_nested": renderGageNested, "/api/stats/attribute": renderAttribute,
+                    "/api/stats/gage_linearity": renderLinearity, "/api/stats/gage_type1": renderType1 }[url];
+    if (extra) extra(r, out);
+    else if (url === "/api/stats/t2") renderMultivariate(r, out); else if (url === "/api/stats/gage") renderGauge(r, out); else renderGlm(r, out);
     msg.className = "msg"; msg.textContent = "";
   } catch (e) { fail(btn, msg, e); return; }
   btn.disabled = false;
@@ -361,6 +395,14 @@ function msaPick(ds) {
   columnSelect($("msaGop"), ds, { kind: "all", allowNone: true, noneText: "（只有一名操作员）" });
   columnSelect($("msaAy"), ds);
   columnSelect($("msaAf"), ds, { kind: "all", multiple: true });
+  columnSelect($("msaTy"), ds, { kind: "all" });
+  columnSelect($("msaTs"), ds, { kind: "all" });
+  columnSelect($("msaTa"), ds, { kind: "all" });
+  columnSelect($("msaTstd"), ds, { kind: "all", allowNone: true });
+  columnSelect($("msaLy"), ds);
+  columnSelect($("msaLref"), ds);
+  columnSelect($("msaLpart"), ds, { kind: "all", allowNone: true });
+  columnSelect($("msaOy"), ds);
   if (!ds) return;
   const has = c => ds.columns.includes(c), set = (id, c) => { if (has(c)) $(id).value = c; };
   const pickMany = (id, cs) => [...$(id).options].forEach(o => { o.selected = cs.includes(o.value); });

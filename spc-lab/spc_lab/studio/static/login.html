@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="same-origin">
+<title>登录 · SPC 科研控制台</title>
+<link rel="stylesheet" href="/static/console.css">
+<style>
+  body { display:flex; min-height:100vh; align-items:center; justify-content:center; padding:24px; }
+  .loginbox { width:100%; max-width:420px; }
+  .loginbox .brand { cursor:default; padding:0 0 14px; }
+  .loginbox h1 { font-size:19px; margin:0 0 4px; color:var(--dark); }
+  .loginbox p.sub { margin:0 0 14px; color:var(--muted); font-size:13px; }
+  .loginbox label { display:block; margin:10px 0 4px; font-size:13px; color:#405248; }
+  .loginbox input { width:100%; padding:8px 10px; border:1px solid #d6ded7; border-radius:7px; font:inherit; background:#fff; }
+  .loginbox input:focus { outline:2px solid var(--mint); border-color:var(--green); }
+  .loginbox .row { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-top:16px; flex-wrap:wrap; }
+  .loginbox .tabs { display:flex; gap:6px; margin:0 0 6px; }
+  .loginbox .tabs button { padding:4px 10px; font-size:13px; }
+  .loginbox .tabs button.on { background:var(--mint); border-color:var(--green); color:var(--green); font-weight:600; }
+  .loginbox .msg { min-height:20px; margin-top:10px; font-size:13px; }
+  .loginbox .msg.err { color:var(--bad); }
+  .loginbox .note { font-size:12px; color:var(--muted); margin-top:12px; line-height:1.6; }
+  .reckey { font:15px/1.6 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; background:var(--mint2); border:1px dashed var(--green);
+            border-radius:8px; padding:10px 12px; word-break:break-all; user-select:all; margin:8px 0; }
+  .hidden { display:none !important; }
+</style>
+</head>
+<body>
+<div class="loginbox panel">
+  <div class="brand"><div class="brandmark">SPC</div><div><b data-zh="SPC 科研控制台" data-en="SPC Research Console">SPC 科研控制台</b><small id="modeLine"></small></div></div>
+  <div class="tabs" id="tabs">
+    <button type="button" data-view="login" class="on" data-zh="登录" data-en="Sign in">登录</button>
+    <button type="button" data-view="register" class="hidden" data-zh="注册" data-en="Create account">注册</button>
+    <button type="button" data-view="recover" data-zh="忘记密码" data-en="Forgot password">忘记密码</button>
+  </div>
+
+  <form id="view-login" autocomplete="on">
+    <div id="userRow"><label for="lUser" data-zh="用户名" data-en="Username">用户名</label>
+      <input id="lUser" name="username" autocomplete="username" maxlength="32"></div>
+    <label for="lPass" data-zh="密码" data-en="Password">密码</label>
+    <input id="lPass" name="password" type="password" autocomplete="current-password" maxlength="256" required>
+    <div class="row"><button class="primary" type="submit" data-zh="登录" data-en="Sign in">登录</button>
+      <button type="button" id="langBtn" class="btn-small">English</button></div>
+  </form>
+
+  <form id="view-register" class="hidden" autocomplete="on">
+    <label for="rUser" data-zh="用户名（3–32 个字符：字母、数字、汉字和 . _ -）" data-en="Username (3–32 characters: letters, digits, . _ -)">用户名（3–32 个字符：字母、数字、汉字和 . _ -）</label>
+    <input id="rUser" autocomplete="username" maxlength="32" required>
+    <label for="rPass" data-zh="密码（至少 8 个字符）" data-en="Password (at least 8 characters)">密码（至少 8 个字符）</label>
+    <input id="rPass" type="password" autocomplete="new-password" maxlength="256" required>
+    <label for="rPass2" data-zh="再输一次密码" data-en="Repeat password">再输一次密码</label>
+    <input id="rPass2" type="password" autocomplete="new-password" maxlength="256" required>
+    <div id="inviteRow" class="hidden"><label for="rInvite" data-zh="邀请码" data-en="Invite code">邀请码</label>
+      <input id="rInvite" autocomplete="off" maxlength="200"></div>
+    <div class="row"><button class="primary" type="submit" data-zh="注册并登录" data-en="Create account">注册并登录</button></div>
+  </form>
+
+  <form id="view-recover" class="hidden" autocomplete="off">
+    <p class="note" data-zh="用设置密码时保存的恢复密钥重设密码；数据不受影响。" data-en="Use the recovery key you saved when the password was set. Your data stays intact.">用设置密码时保存的恢复密钥重设密码；数据不受影响。</p>
+    <div id="recUserRow"><label for="cUser" data-zh="用户名" data-en="Username">用户名</label>
+      <input id="cUser" autocomplete="username" maxlength="32"></div>
+    <label for="cKey" data-zh="恢复密钥" data-en="Recovery key">恢复密钥</label>
+    <input id="cKey" autocomplete="off" spellcheck="false" maxlength="200" required>
+    <label for="cPass" data-zh="新密码（至少 8 个字符）" data-en="New password (at least 8 characters)">新密码（至少 8 个字符）</label>
+    <input id="cPass" type="password" autocomplete="new-password" maxlength="256" required>
+    <label for="cPass2" data-zh="再输一次新密码" data-en="Repeat new password">再输一次新密码</label>
+    <input id="cPass2" type="password" autocomplete="new-password" maxlength="256" required>
+    <div class="row"><button class="primary" type="submit" data-zh="重设密码并登录" data-en="Reset and sign in">重设密码并登录</button></div>
+  </form>
+
+  <div id="view-key" class="hidden">
+    <h1 data-zh="请保存恢复密钥" data-en="Save your recovery key">请保存恢复密钥</h1>
+    <p class="sub" data-zh="它只显示这一次。忘记密码时，用它重设密码。密码和恢复密钥都丢了，加密的数据就无法恢复。" data-en="It is shown only once. Use it to reset a forgotten password. If both the password and this key are lost, encrypted data cannot be recovered.">它只显示这一次。忘记密码时，用它重设密码。密码和恢复密钥都丢了，加密的数据就无法恢复。</p>
+    <div class="reckey" id="recKey"></div>
+    <div class="row"><button type="button" id="copyKey" class="btn-small" data-zh="复制" data-en="Copy">复制</button></div>
+    <label style="display:flex;gap:6px;align-items:center"><input type="checkbox" id="keySaved" style="width:auto">
+      <span data-zh="我已把恢复密钥保存在安全的地方" data-en="I have saved the recovery key somewhere safe">我已把恢复密钥保存在安全的地方</span></label>
+    <div class="row"><button class="primary" type="button" id="keyDone" disabled data-zh="进入控制台" data-en="Open the console">进入控制台</button></div>
+  </div>
+
+  <div id="view-none" class="hidden">
+    <p data-zh="这台电脑上的控制台还没有设置密码，不需要登录。" data-en="No password is set on this console, so no sign-in is needed.">这台电脑上的控制台还没有设置密码，不需要登录。</p>
+    <div class="row"><a href="/" data-zh="打开控制台" data-en="Open the console">打开控制台</a></div>
+  </div>
+
+  <div class="msg" id="msg" role="status" aria-live="polite"></div>
+  <p class="note" id="privacyNote"></p>
+</div>
+<script src="/static/login.js"></script>
+</body>
+</html>
