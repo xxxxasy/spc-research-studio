@@ -403,6 +403,9 @@ details.dp-sec:not([open]) { padding-top:12px; padding-bottom:12px; }
 .dp-badge.dp-sim { background:var(--m3l); color:var(--m3); }
 .dp-purpose { margin:6px 0; }
 .dp-ops { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+.dp-exgroup { margin-top:12px; border:1px dashed var(--line); border-radius:8px; padding:6px 12px; background:#fcfdfb; }
+.dp-exgroup > summary { cursor:pointer; margin:2px 0; }
+.dp-exgroup > summary .small { margin-left:6px; }
 .dp-how { background:var(--mint2); border-radius:7px; padding:8px 12px; margin-top:6px; }
 .dp-how ol { margin:4px 0 6px 20px; padding:0; }
 .dp-how li { margin:2px 0; }

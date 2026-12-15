@@ -321,6 +321,12 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:10px;background:#f6f6f6;
 }
 function repPrint() {
   if (!REPORT.items.length) { $("repMsg").className = "msg err"; $("repMsg").textContent = tr("报告里还没有内容：先在各页结果上方点“加入报告”。"); return; }
+  if (typeof inDesktopWindow === "function" && inDesktopWindow() && window.pywebview.api.open_in_browser) {
+    // 独立窗口里不能弹出打印页：用默认浏览器打开报告，再在那里打印 / 存储为 PDF
+    window.pywebview.api.open_in_browser(reportHtml().replace("</body>", "<script>setTimeout(function(){window.print()},400)</script></body>"), "report.html");
+    $("repMsg").className = "msg ok"; $("repMsg").textContent = tr("报告已在浏览器中打开，请在那里打印或存储为 PDF。");
+    return;
+  }
   const w = window.open("", "_blank");
   if (!w) { $("repMsg").className = "msg err"; $("repMsg").textContent = tr("浏览器拦截了新窗口，请允许本页弹出窗口后再试。"); return; }
   w.document.open(); w.document.write(reportHtml()); w.document.close();

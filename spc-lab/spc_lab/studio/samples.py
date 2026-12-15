@@ -357,8 +357,19 @@ def _fault_history() -> None:
 
 def _shift_path() -> None:
     from .api import data_simulate
-    data_simulate({"process": {"model": "iid", "dim": 1}, "fault": {"type": "mean_shift", "delta": 1.0, "tau": 101},
-                   "length": 200, "seed": 7, "name": "示例（模拟）：均值偏移 1σ，从第 101 点开始"})
+    r = data_simulate({"process": {"model": "iid", "dim": 1}, "fault": {"type": "mean_shift", "delta": 1.0, "tau": 101},
+                       "length": 200, "seed": 7, "name": "示例（模拟）：均值偏移 1σ，从第 101 点开始"})
+    try:   # 标成示例数据（和其他示例一样：数据页归到“内置示例”，可以一键隐藏）
+        STORE.get(r["dataset"]["id"]).meta["sample"] = True
+    except Exception:
+        pass
+
+
+# 启动时放入的示例数据：名称 → 生成函数。顺序就是放入的顺序（列表“最新在前”，轴径最后放，打开页面时默认选中它）
+_GENERATORS = [("示例（模拟）：带历史故障记录的过程", _fault_history), ("示例（模拟）：收率试验，温度 × 催化剂", _yield_doe),
+               ("示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次", _gauge), ("示例（模拟）：月度产量（趋势+季节）", _monthly),
+               ("示例（模拟）：三变量过程，带故障标签", _labeled_mv), ("示例（模拟）：均值偏移 1σ，从第 101 点开始", _shift_path),
+               ("示例（模拟）：轴径，25 组 × 5 件", _shaft)]
 
 
 def _builtin_columns(b: Dict[str, Any]) -> "OrderedDict[str, Any]":
@@ -403,8 +414,118 @@ def load_builtin(key: str) -> List[str]:
     return [b["name"]]
 
 
-def load_samples() -> List[str]:
+# ---------------------------------------------------------------- 隐藏 / 恢复内置示例
+# 用户可以删掉单个示例、一键“隐藏全部示例”，也可以“恢复内置示例”。隐藏的名单存在当前账号自己的数据目录里
+# （$SPC_LAB_HOME/hidden_examples.json；服务器多用户时是各账号自己的目录），下次启动时 load_samples 不再放入这些示例。
+# 只认下面这些示例的名称，只从内存里的数据集列表拿掉示例本身，不碰“我的数据集”库里保存的副本，也不碰用户自己的数据和文件。
+HIDDEN_FILE = "hidden_examples.json"
+AUTO_NAMES: List[str] = [b["name"] for b in BUILTINS if b.get("autoload")] + [n for n, _ in _GENERATORS]
+EXAMPLE_NAMES = frozenset([b["name"] for b in BUILTINS] + [e["name"] for e in EXAMPLES] + [n for n, _ in _GENERATORS])
+
+
+def hidden_file() -> Path:
+    from . import resources
+    return resources.user_home() / HIDDEN_FILE
+
+
+def hidden_examples() -> List[str]:
+    """已隐藏的内置示例名称（文件不在、读不了或内容不对时当作没有隐藏）。"""
+    from . import securestore
+    f = hidden_file()
+    if not f.is_file():
+        return []
+    try:
+        data = securestore.read_json(f)
+    except Exception:
+        return []
+    names = data.get("hidden") if isinstance(data, dict) else None
+    if not isinstance(names, list):
+        return []
+    out: List[str] = []
+    for n in names:
+        if isinstance(n, str) and n in EXAMPLE_NAMES and n not in out:
+            out.append(n)
+    return out
+
+
+def _save_hidden(names: List[str]) -> None:
+    from . import securestore
+    keep = [n for n in dict.fromkeys(names) if n in EXAMPLE_NAMES]
+    f = hidden_file()
+    if not keep:
+        if f.is_file():
+            f.unlink()
+        return
+    securestore.write_json(f, {"version": 1, "hidden": keep}, indent=1)
+
+
+def is_example(d: Dict[str, Any]) -> bool:
+    """数据集列表里的一项（STORE.list() 的元素）是不是内置示例本身（不是“我的数据集”里保存的副本）。"""
+    meta = d.get("meta") or {}
+    return (d.get("name") in EXAMPLE_NAMES and bool(meta.get("sample") or meta.get("builtin"))
+            and not meta.get("library_id"))
+
+
+def _remove_examples(names) -> List[str]:
+    removed: List[str] = []
+    for d in STORE.list():
+        if d["name"] in names and is_example(d):
+            try:
+                STORE.remove(d["id"])
+            except Exception:
+                continue
+            removed.append(d["name"])
+    return removed
+
+
+def _examples_state() -> Dict[str, Any]:
+    hidden = hidden_examples()
+    return {"hidden": hidden, "auto": AUTO_NAMES, "datasets": STORE.list()}
+
+
+def hide_example_api(req=None):
+    """删掉一份内置示例（按数据集编号 dataset 或名称 name），并记住下次启动不再放入。"""
+    req = req or {}
+    name = req.get("name")
+    if req.get("dataset") not in (None, ""):
+        ds = next((d for d in STORE.list() if d["id"] == str(req.get("dataset"))), None)
+        if ds is None:
+            raise InputError("找不到这个数据集")
+        if not is_example(ds):
+            raise InputError("这不是内置示例；自己的数据请用“删除”")
+        name = ds["name"]
+    if not isinstance(name, str) or name not in EXAMPLE_NAMES:
+        raise InputError("没有这份内置示例")
+    _remove_examples({name})
+    hidden = hidden_examples()
+    if name not in hidden:
+        _save_hidden(hidden + [name])
+    return {**_examples_state(), "removed": [name]}
+
+
+def hide_all_examples_api(req=None):
+    """一键隐藏全部内置示例：从数据集列表拿掉，下次启动也不再放入。用户自己的数据集不动。"""
+    removed = _remove_examples(EXAMPLE_NAMES)
+    hidden = hidden_examples()
+    _save_hidden(hidden + [n for n in AUTO_NAMES + removed if n not in hidden])
+    return {**_examples_state(), "removed": removed}
+
+
+def restore_examples_api(req=None):
+    """恢复内置示例：清空隐藏名单，并把启动时会放入的示例重新放进数据集列表。"""
+    if hidden_examples() or hidden_file().is_file():
+        _save_hidden([])
+    added = load_samples()
+    return {**_examples_state(), "added": added}
+
+
+def examples_status_api(req=None):
+    return _examples_state()
+
+
+def load_samples(include_hidden: bool = False, only=None) -> List[str]:
     """放入示例数据和常用的内置数据集，返回已放入的数据集名称。已有同名数据集时不重复放。
+    用户隐藏了的示例不放（include_hidden 为真时也放，但不改隐藏名单）；only 给出名称时只放这几份。
     列表按“最新在前”显示，所以最常用的轴径数据最后放，打开页面时默认选中它。
     控制台启动后第一次调用时，先把“我的数据集”库里保存过的数据集放回来（每个进程只做一次）。"""
     try:
@@ -417,16 +538,24 @@ def load_samples() -> List[str]:
         method_api.autoload_once()   # “方法论”页保存的自定义统计量重新登记到控制图库
     except Exception:
         pass
+    hidden = set() if include_hidden else set(hidden_examples())
+    wanted = None if only is None else set(only)
+
+    def want(name: str) -> bool:
+        return name not in hidden and (wanted is None or name in wanted)
+
     have = {d["name"] for d in STORE.list()}
     added: List[str] = []
     for b in BUILTINS:
-        if not b.get("autoload"):
+        if not b.get("autoload") or not want(b["name"]):
             continue
         try:
             added += load_builtin(b["key"])
         except Exception:   # 内置数据失败不影响控制台启动
             continue
-    for fn in (_fault_history, _yield_doe, _gauge, _monthly, _labeled_mv, _shift_path, _shaft):
+    for name, fn in _GENERATORS:
+        if not want(name) or name in have:
+            continue
         ids = {d["id"] for d in STORE.list()}
         try:
             fn()
@@ -443,6 +572,16 @@ def load_samples() -> List[str]:
 
 
 def samples_api(req=None):
+    """“载入示例数据”。match 给出名称里的一段时（教程、“运行示例”按需取用），只放名称含这一段的示例，
+    隐藏了的也放，但不改隐藏名单；不给 match 时等于“恢复内置示例”：全部放回，下次启动也照常放入。"""
+    req = req or {}
+    match = str(req.get("match") or "").strip()
+    if match:
+        names = [n for n in AUTO_NAMES if match in n]
+        added = load_samples(include_hidden=True, only=names) if names else []
+        return {"added": added, "datasets": STORE.list()}
+    if hidden_examples():
+        _save_hidden([])
     added = load_samples()
     return {"added": added, "datasets": STORE.list()}
 
@@ -545,6 +684,7 @@ def catalog_api(req=None):
             "command": f"python3 datasets/download.py {name}",
         })
     cat = {d["name"]: d for d in data.get("datasets") or []}
+    hidden = set(hidden_examples())
     builtin = []
     for b in BUILTINS:
         c = cat.get(b["key"], {})
@@ -556,11 +696,13 @@ def catalog_api(req=None):
             "license": c.get("license", ""), "license_url": c.get("license_url", ""),
             "source_page": c.get("source_page", ""), "citation": c.get("attribution", ""),
             "available": (DATA_DIR / b["file"]).is_file(), "loaded": b["name"] in names, "id": ids.get(b["name"]),
+            "hidden": b["name"] in hidden,
         })
     examples = [{"name": e["name"], "purpose": e["purpose"], "purpose_en": e["purpose_en"], "steps": e["steps"],
                  "steps_en": e["steps_en"], "pages": _pages(e["pages"]), "loaded": e["name"] in names,
-                 "id": ids.get(e["name"])} for e in EXAMPLES]
+                 "id": ids.get(e["name"]), "hidden": e["name"] in hidden} for e in EXAMPLES]
     return {"datasets": items, "builtin": builtin, "examples": examples, "sites": data.get("sites") or [],
+            "hidden_examples": sorted(hidden), "auto_examples": AUTO_NAMES,
             "checked": data.get("checked", ""), "download_dir": str(_download_root())}
 
 

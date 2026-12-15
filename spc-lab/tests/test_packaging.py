@@ -554,6 +554,48 @@ class LauncherPackagingTests(KeepStoreClean):
             finally:
                 self.app.stop_server(httpd)
 
+    def test_build_id_and_old_version_not_reused(self):
+        """后台还开着另一个版本时不复用它（否则新装的程序会打开旧界面）。"""
+        from spc_lab.studio import server as studio_server
+        with tempfile.TemporaryDirectory() as d, env(SPC_LAB_HOME=d):
+            httpd, thread, url = self.app.start_server(0, load_samples=False)
+            try:
+                self.assertEqual(self.app.console_build(url), studio_server.BUILD_ID)
+                port = httpd.server_address[1]
+                self.assertEqual(self.app.find_running(port), url)
+                old = self.app.own_build
+                self.app.own_build = lambda: "another-build"
+                try:
+                    self.assertIsNone(self.app.find_running(port))
+                finally:
+                    self.app.own_build = old
+            finally:
+                self.app.stop_server(httpd)
+
+    def test_window_api_save_file(self):
+        """独立窗口里的“存储为”：把网页给的 base64 内容写到用户选的位置；取消时什么也不写。"""
+        import base64
+        import types
+        fake = types.ModuleType("webview")
+        fake.SAVE_DIALOG = 30
+        api = self.app.WindowApi()
+        with tempfile.TemporaryDirectory() as d:
+            target = Path(d) / "out.csv"
+            api.window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: (str(target),))
+            old = sys.modules.get("webview")
+            sys.modules["webview"] = fake
+            try:
+                r = api.save_file("../../x.csv", base64.b64encode("a,b\n1,2\n".encode()).decode())
+                self.assertTrue(r["ok"], r)
+                self.assertEqual(target.read_text(), "a,b\n1,2\n")
+                api.window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: None)
+                self.assertTrue(api.save_file("y.csv", "")["cancelled"])
+            finally:
+                if old is None:
+                    sys.modules.pop("webview", None)
+                else:
+                    sys.modules["webview"] = old
+
     def test_control_window_degrades_without_display(self):
         stop = threading.Event()
         stop.set()   # 万一有图形界面，小窗口也会立即关闭
@@ -585,7 +627,7 @@ class WorkflowTests(unittest.TestCase):
 
     def test_build_desktop(self):
         text, data = self._load("build-desktop.yml")
-        for needle in ("macos-15", "macos-15-intel", "windows-latest", "workflow_dispatch", "claude/round2-feedback",
+        for needle in ("macos-15", "macos-15-intel", "windows-latest", "workflow_dispatch", "claude/native-window", "pywebview==",
                        '"v*"', "pyinstaller==", "numpy==", "build_installer.py", "/api/presets",
                        "upload-artifact", "spc_lab.studio --check", "choco install innosetup"):
             self.assertIn(needle, text)

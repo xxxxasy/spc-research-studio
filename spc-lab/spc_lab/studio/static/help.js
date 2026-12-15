@@ -52,7 +52,7 @@ const TUTORIALS = {
       "点“按规则写草稿”，自动写出方法、结果、讨论与注意事项三段；可以直接修改。填了密钥还可以点“AI 润色成论文段落”。",
       "点“导出 Word”或“打印 / 存为 PDF”。点“保存项目”会把数据、参数、随机种子、流程和报告存成一个文件，以后“打开项目”就能复现。" ] },
     { id: "ai", title: "让 AI 帮你分析", time: "5 分钟", page: "ai", steps: [
-      "点“AI 助手”，选 Claude 或 OpenAI，填模型名和你自己的 API 密钥，点“保存设置”。费用按你自己的账户计。",
+      "点“AI 助手”，在“服务”里选一家（国外的 Claude、OpenAI、Gemini 等，国内的 DeepSeek、Kimi、MiniMax、通义千问、智谱等，或本机的 Ollama），填你自己的 API 密钥，点“获取模型列表”选模型，再点“保存设置”和“测试连接”。费用按你自己的账户计。",
       "直接用中文提问，例如“用轴径数据画 Xbar-R 图，再算 LSL 9.96、USL 10.04 的过程能力”。AI 会调用控制台的功能，回答下面能展开看它用了哪些功能和结果。",
       "在其他页面右下角点“✦ 问 AI”，会带上这一页最近一次的设置、解读和结果摘要。",
       "AI 只能调用控制台的 19 个分析功能，不能运行任意代码，也不能读写你电脑上的文件。",
@@ -108,7 +108,7 @@ const TUTORIALS = {
       "Click Write draft by rules for Methods, Results and Discussion paragraphs you can edit; with an API key you can also polish them into paper style with AI.",
       "Export Word or Print / save as PDF. Save project stores data, settings, seeds, flows and the report in one file that Open project reproduces." ] },
     { id: "ai", title: "Letting AI help with analysis", time: "5 min", page: "ai", steps: [
-      "Open AI assistant, choose Claude or OpenAI, enter a model name and your own API key, and click Save settings. Usage is billed to your account.",
+      "Open AI assistant, pick a service (Claude, OpenAI, Gemini, DeepSeek, Kimi, MiniMax, Qwen, Zhipu, a local Ollama and more), paste your own API key, click Fetch model list to pick a model, then Save settings and Test connection. Usage is billed to your account.",
       "Ask in plain words, for example “draw an Xbar-R chart for the shaft data and compute capability with LSL 9.96 and USL 10.04”. The AI calls console functions, and each answer shows which functions it used and their results.",
       "On any other page, ✦ Ask AI at the bottom right sends that page's latest settings, interpretation and result summary along with your question.",
       "The AI can only call the console's 19 analysis functions; it cannot run arbitrary code or touch files on your computer.",

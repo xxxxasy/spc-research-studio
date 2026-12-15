@@ -46,15 +46,27 @@ try:
     hiddenimports += ["cryptography.hazmat.primitives.ciphers.aead"] + collect_submodules("cryptography.hazmat.bindings")
 except Exception:   # 打包环境没装 cryptography 时照常打包（程序会显示“此环境缺少加密组件，数据未加密”）
     pass
+# 独立窗口用 pywebview：Mac 走系统自带的 WebKit（pyobjc），Windows 走系统自带的 Edge WebView2（pythonnet）。
+# 打包环境没装 pywebview 时照常打包，程序会改用浏览器打开。
+try:
+    import webview as _wv  # noqa: F401
+    hiddenimports += collect_submodules("webview", filter=lambda n: (
+        not n.startswith("webview.platforms.") or
+        (sys.platform == "darwin" and n.endswith(".cocoa")) or
+        (sys.platform == "win32" and (n.endswith(".winforms") or n.endswith(".edgechromium")))))
+    if sys.platform == "win32":
+        hiddenimports += ["clr", "clr_loader", "pythonnet"]
+except Exception:
+    pass
 
 a = Analysis(  # noqa: F821
     [str(HERE / "app.py")],
     pathex=[str(LAB)],
     datas=datas,
     hiddenimports=hiddenimports,
-    # 控制台只需要 numpy；tkinter 用来显示“正在运行 / 退出”小窗口，要保留。
+    # 控制台只需要 numpy；pywebview 打开独立窗口；tkinter 是窗口打不开时的“正在运行 / 退出”小窗口，要保留。
     # scipy 是可选的（控制台本身不用），不打进去可以让程序小很多。
-    excludes=["matplotlib", "scipy", "pandas", "IPython", "pytest", "webview", "PyQt5", "PySide6"],
+    excludes=["matplotlib", "scipy", "pandas", "IPython", "pytest", "PyQt5", "PyQt6", "PySide2", "PySide6", "qtpy", "gi", "cefpython3"],
     noarchive=False,
 )
 pyz = PYZ(a.pure)  # noqa: F821

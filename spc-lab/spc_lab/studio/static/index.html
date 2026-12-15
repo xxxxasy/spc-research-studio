@@ -308,7 +308,7 @@
 
 <details class="panel dp-sec" id="dpList" open>
   <summary><h2>数据集</h2><span class="dp-sum" id="dpListSum">各页正在使用的数据集</span></summary>
-  <p class="small">这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。内置数据集和示例数据不用保存，每次都能重新载入。</p>
+  <p class="small">这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。内置数据集和示例数据不用保存，每次都能重新载入。自动放入的内置示例单独收在“内置示例”一组里，不需要的可以删除或“隐藏全部示例”，在这里或下面“示例数据”部分点“恢复内置示例”即可放回。</p>
   <div id="dsList" class="scroll"></div>
   <div id="dsPreview"></div>
   <div class="hidden dp-sub" id="tfPanel">
@@ -329,7 +329,7 @@
   </div>
 </details>
 
-<details class="panel dp-sec" id="dpBuiltin" open>
+<details class="panel dp-sec" id="dpBuiltin">
   <summary><h2>内置数据集</h2><span class="dp-sum">真实公开数据，带出处和许可，即拿即用</span></summary>
   <p class="small">系统自带的真实数据（美国 NIST 公有领域数据、NAB 的 MIT 许可数据），可以直接做研究、写进论文（请按“出处与引用”注明来源）。每份都写了用途和“怎么用”；点“载入”放进数据集列表，或直接点“用它分析…”“数据体检”。</p>
   <div id="builtinBox"></div>
@@ -342,7 +342,7 @@
 
 <details class="panel dp-sec" id="dpSamples">
   <summary><h2>示例数据（教学用）</h2><span class="dp-sum">模拟数据，故障位置已知，用来学会各页功能</span></summary>
-  <p class="small">这些是固定随机种子的模拟数据，答案已知，教程和各页的“运行示例”都用它们。做研究请用上面的内置数据集或自己的数据。</p>
+  <p class="small">这些是固定随机种子的模拟数据，答案已知，教程和各页的“运行示例”都用它们。做研究请用上面的内置数据集或自己的数据。隐藏了示例也不影响教程：需要时会自动临时载入那一份。</p>
   <div id="sampleBox"></div>
 </details>
 

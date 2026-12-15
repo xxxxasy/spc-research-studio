@@ -125,7 +125,7 @@ async function explainerRunSteps(steps) {
       e.value = String(value); fire(e, "change");
     } else if (kind === "ds") {
       let o = findDs(e, value);
-      if (!o && typeof loadSampleData === "function") { try { await loadSampleData(); } catch (err) { /* 下面统一提示 */ } o = findDs(e, value); }
+      if (!o && typeof loadSampleData === "function") { try { await loadSampleData({ match: value }); } catch (err) { /* 下面统一提示 */ } o = findDs(e, value); }
       if (!o) return { ok: false, message: expEn() ? "The sample dataset is missing: load the sample data on the Data page first."
                                                    : "找不到示例数据：请先到“数据”页放入示例数据。" };
       e.value = o.value; fire(e, "change");

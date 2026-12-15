@@ -1581,3 +1581,26 @@ Object.assign(I18N_DICT, {
   "z =（模拟 − 马尔可夫）/ 标准误": "z = (simulation − Markov) / SE",
   "|z| < 2 说明马尔可夫链的 ARL 与模拟在抽样误差内一致。": "|z| < 2 means the Markov-chain ARL agrees with the simulation within sampling error.",
 });
+// 数据页：内置示例可以删除、一键隐藏和恢复（data.js）
+Object.assign(I18N_DICT, {
+  "这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。内置数据集和示例数据不用保存，每次都能重新载入。自动放入的内置示例单独收在“内置示例”一组里，不需要的可以删除或“隐藏全部示例”，在这里或下面“示例数据”部分点“恢复内置示例”即可放回。":
+    "These datasets live while the console runs. To keep one, use “Save to My datasets” below. Built-in and sample datasets need no saving. The examples loaded at start-up sit in their own “Built-in examples” group: delete the ones you don't need or click “Hide all examples”; “Restore built-in examples” here or under Sample data brings them back.",
+  "这些是固定随机种子的模拟数据，答案已知，教程和各页的“运行示例”都用它们。做研究请用上面的内置数据集或自己的数据。隐藏了示例也不影响教程：需要时会自动临时载入那一份。":
+    "Fixed-seed simulated data with known answers, used by the tutorials and “Run example” buttons. For research use the built-in datasets above or your own data. Hiding the examples does not break the tutorials: the one they need is loaded for the session when required.",
+  "内置示例": "Built-in examples", "份自己的数据": "of your own datasets", "份内置示例": "built-in examples",
+  "自动放入的 NIST 公开数据和模拟示例，教程会用到；不需要的可以删除或一键隐藏":
+    "NIST public data and simulated examples loaded at start-up, used by the tutorials; delete or hide the ones you don't need",
+  "隐藏全部示例": "Hide all examples", "恢复内置示例": "Restore built-in examples", "已隐藏": "Hidden",
+  "从列表里拿掉全部内置示例，下次打开也不再放入；自己的数据不受影响":
+    "Remove all built-in examples from the list and stop loading them at start-up; your own data is not affected",
+  "把隐藏或删掉的内置示例放回列表，以后每次打开照常放入": "Put hidden or deleted built-in examples back and load them at start-up again",
+  "删掉这份示例，下次打开也不再放入（可以随时恢复）": "Delete this example and stop loading it at start-up (you can restore it at any time)",
+  "把全部内置示例从数据集列表里拿掉，下次打开也不再自动放入？你自己的数据不受影响，随时可以“恢复内置示例”。":
+    "Remove all built-in examples from the dataset list and stop loading them at start-up? Your own data is not affected; you can “Restore built-in examples” at any time.",
+  "内置示例已隐藏。教程和“运行示例”需要时会自动临时载入。": "Built-in examples are hidden. Tutorials and “Run example” load the one they need when required.",
+  "还没有自己的数据集。可以在上面生成模拟数据，或点右上角“导入文件”；下面收起的“内置示例”可以直接用来练习。":
+    "No datasets of your own yet. Simulate one above or click “Import a file” at the top right; the collapsed “Built-in examples” below are ready for practice.",
+});
+Object.assign(I18N_DICT, {
+  "报告已在浏览器中打开，请在那里打印或存储为 PDF。": "The report is open in your browser; print it or save it as PDF there.",
+});

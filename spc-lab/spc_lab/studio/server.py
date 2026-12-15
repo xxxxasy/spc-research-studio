@@ -23,6 +23,24 @@ from . import (analysis, api, assistant, auth, causal_api, cc_api, compare, demo
                samples, securestore, sweep)
 
 STATIC = Path(__file__).resolve().parent / "static"
+
+
+def _build_id() -> str:
+    """本版网页文件的指纹（static 目录里所有文件内容的 SHA-1 前 12 位）。桌面版启动时用它认出“后台还开着的旧版本”，
+    免得新装的程序打开旧服务、看到旧界面。"""
+    import hashlib
+    h = hashlib.sha1()
+    try:
+        for f in sorted(STATIC.iterdir()):
+            if f.is_file():
+                h.update(f.name.encode("utf-8"))
+                h.update(f.read_bytes())
+    except OSError:
+        return "unknown"
+    return h.hexdigest()[:12]
+
+
+BUILD_ID = _build_id()
 MAX_BODY = 64 * 1024
 # 带图片的报告和项目文件可以更大（仍只在本机传输）
 BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
@@ -144,6 +162,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-SPC-Build", BUILD_ID)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "

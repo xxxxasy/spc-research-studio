@@ -518,3 +518,20 @@ ROUTES = {
     "/api/library/export": export_api,
     "/api/library/regenerate": regenerate_api,
 }
+
+
+# 数据页“内置示例”的隐藏 / 恢复（实现在 samples.py；放在这里是因为 server.py 已经合并本模块的 ROUTES）
+def _examples_route(fn_name: str):
+    def call(req: Dict[str, Any] = None) -> Dict[str, Any]:
+        from . import samples
+        return getattr(samples, fn_name)(req or {})
+    call.__name__ = fn_name
+    return call
+
+
+ROUTES.update({
+    "/api/data/examples/status": _examples_route("examples_status_api"),
+    "/api/data/examples/hide": _examples_route("hide_example_api"),
+    "/api/data/examples/hide_all": _examples_route("hide_all_examples_api"),
+    "/api/data/examples/restore": _examples_route("restore_examples_api"),
+})

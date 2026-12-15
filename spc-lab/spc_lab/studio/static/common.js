@@ -370,9 +370,10 @@ const NEXT_KEY = "spc-next-open";
 let NEXT_PAGE = "home";
 const nextNarrow = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 1099px)").matches;
 
-// 放入自带的示例数据（服务器启动时已放过；删掉之后可以再放一次）
-async function loadSampleData() {
-  const r = await post("/api/data/samples", {});
+// 放入自带的示例数据（服务器启动时已放过；删掉之后可以再放一次）。
+// 不带参数 = “恢复内置示例”（全部放回，以后照常放入）；{ match: "轴径" } = 只临时放回名称含这一段的示例（教程、“运行示例”按需取用）
+async function loadSampleData(body = {}) {
+  const r = await post("/api/data/samples", body || {});
   if (r && r.datasets) setDatasets(r.datasets);
   return r;
 }
@@ -719,3 +720,28 @@ document.addEventListener("DOMContentLoaded", () => {
 });
 
 if (typeof module !== "undefined") module.exports = { ICONS, MODULES, PAGE_ICONS, PAGE_TITLES, NEXT_STEPS, iconSvg, moduleOf, makeCollapsible, makeClosable, closeButton, enhancePanels };
+
+// ---------------------------------------------------------------- 独立窗口（桌面版）里的下载与打印
+// 桌面安装包把界面放在独立程序窗口里（pywebview）。那里没有浏览器的下载栏和弹出窗口，
+// 所以凡是“<a download> + blob 链接”的下载都交给桌面程序：弹出系统的“存储为”对话框保存。
+function inDesktopWindow() { return !!(window.pywebview && window.pywebview.api && window.pywebview.api.save_file); }
+(function () {
+  const nativeClick = HTMLAnchorElement.prototype.click;
+  async function saveViaDesktop(a) {
+    try {
+      const blob = await (await fetch(a.href)).blob();
+      const buf = new Uint8Array(await blob.arrayBuffer());
+      let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+      const r = await window.pywebview.api.save_file(a.getAttribute("download") || "download", btoa(bin));
+      if (r && r.ok === false && !r.cancelled) alert((typeof LANG !== "undefined" && LANG === "en" ? "Could not save the file: " : "文件没有存成：") + (r.error || ""));
+    } catch (e) { alert(String(e)); }
+  }
+  HTMLAnchorElement.prototype.click = function () {
+    if (inDesktopWindow() && this.hasAttribute("download") && /^(blob:|data:)/.test(this.href || "")) { saveViaDesktop(this); return; }
+    return nativeClick.apply(this, arguments);
+  };
+  document.addEventListener("click", (ev) => {   // 用户直接点页面上的下载链接
+    const a = ev.target && ev.target.closest ? ev.target.closest("a[download]") : null;
+    if (a && inDesktopWindow() && /^(blob:|data:)/.test(a.href || "")) { ev.preventDefault(); saveViaDesktop(a); }
+  }, true);
+})();
