@@ -177,7 +177,7 @@ function fillIcons(root = document) {
 // ---------------------------------------------------------------- 五个研究模块（侧栏、首页、推荐下一步共用）
 const MODULES = [
   { id: "data", num: 1, name: "数据", icon: "database", pages: ["data", "causal"] },
-  { id: "method", num: 2, name: "方法论", icon: "sigma", pages: ["method", "repro", "knowledge", "cc", "opt"] },
+  { id: "method", num: 2, name: "方法论", icon: "sigma", pages: ["method", "knowledge", "cc", "opt"] },
   { id: "sim", num: 3, name: "数值模拟", icon: "dice", pages: ["sim", "sweep", "cmp"] },
   { id: "empirical", num: 4, name: "实证分析", icon: "search", pages: ["analysis", "msa", "alarm", "forecast"] },
   { id: "export", num: 5, name: "论文导出", icon: "export", pages: ["paper", "report", "diagram"] },
@@ -189,7 +189,7 @@ const PAGE_ICONS = { home: "home", data: "table", causal: "causal", method: "sig
 const moduleOf = (page) => MODULES.find(m => m.pages.includes(page));
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法论（定义新统计量）", paper: "论文初稿导出", profile: "研究档案", repro: "论文复现", knowledge: "文献知识库" };
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法论（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "研究档案", knowledge: "文献知识库" };
 const pageShownOnce = {};
 const NAV_BUTTONS = ".sidebar button[data-tab]";
 function showTab(name) {
@@ -209,7 +209,8 @@ function initTabs() {
   nextInit();
   document.querySelectorAll(NAV_BUTTONS).forEach(b => b.onclick = () => goPage(b.dataset.tab));
   document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => goPage(b.dataset.goto)));
-  const want = (location.hash || "").slice(1);
+  let want = (location.hash || "").slice(1);
+  if (want === "repro") want = "method";   // 旧的“论文复现”页已并入方法论页顶部的统一上传
   showTab(document.getElementById("tab-" + want) ? want : "home");
 }
 
@@ -279,6 +280,7 @@ const NEXT_STEPS = {
   method: [
     { t: "先给基准图做好 ARL 曲线", why: "新统计量上线后，直接和同一 ARL₀ 下的基准图比较。", go: "sweep" },
     { t: "在研究笔记本里写下统计量的定义", why: "公式、假设和参数先记下来，规格冻结后再做模拟。", go: "notebook" },
+    { t: "把复现结果写成知识卡片", why: "复现完一篇论文后生成卡片，进入文献知识库，以后给建议时会引用。", go: "knowledge" },
     { t: "查看现有的质量控制图", why: "看清楚经典图的控制限怎么算，作为新方法的对照。", go: "cc" },
   ],
   cc: [
@@ -323,12 +325,8 @@ const NEXT_STEPS = {
     { t: "解释残差超限的时段", why: "找出变化点和变化类型。", go: "alarm" },
     { t: "加入报告", why: "预测区间和残差控制图收进报告。", go: "report" },
   ],
-  repro: [
-    { t: "把复现结果写成知识卡片", why: "卡片进入文献知识库，以后给建议时会引用。", go: "knowledge" },
-    { t: "用论文的设定做自己的 ARL 扫描", why: "在复现的基础上加入你的新方法一起比较。", go: "sweep" },
-  ],
   knowledge: [
-    { t: "复现其中一篇论文", why: "上传 PDF，读出统计量和模拟设定后重跑，对照论文里的 ARL 表。", go: "repro" },
+    { t: "复现其中一篇论文", why: "在方法论页最上方上传 PDF，选“复现这篇论文”：读出统计量和模拟设定后重跑，对照论文里的 ARL 表。", go: "method" },
     { t: "给我的数据做体检", why: "体检建议会引用知识库提炼出的规则。", go: "data" },
   ],
   paper: [

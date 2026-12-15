@@ -21,8 +21,7 @@
     <div class="navmod mod-method" data-mod="method">
       <button class="modhead" type="button" aria-expanded="true"><span class="modnum">2</span>方法论<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
-        <button data-tab="method"><span class="ico" data-icon="sigma"></span>定义新统计量</button>
-        <button data-tab="repro"><span class="ico" data-icon="repro"></span>论文复现</button>
+        <button data-tab="method"><span class="ico" data-icon="sigma"></span>定义统计量 / 复现论文</button>
         <button data-tab="knowledge"><span class="ico" data-icon="books"></span>文献知识库</button>
         <button data-tab="cc"><span class="ico" data-icon="chart"></span>质量控制图</button>
         <button data-tab="opt"><span class="ico" data-icon="target"></span>优化设计</button>
@@ -105,7 +104,7 @@
 </section>
 
 <section class="tab hidden" id="tab-method">
-<div class="pagehead"><h1>方法论（定义新统计量）</h1><p>在这里定义你自己的监控统计量，定义好之后直接接入 ARL₀ 校准、偏移扫描和多图对比。</p></div>
+<div class="pagehead"><h1>方法论（定义新统计量 · 复现论文）</h1><p>从最上方上传文件开始（定义我的统计量，或复现一篇论文），也可以直接在下面用一句话说明、公式或代码定义统计量。定义好之后直接接入 ARL₀ 校准、偏移扫描和多图对比。</p></div>
 <div id="methodBox"></div>
 </section>
 
@@ -732,11 +731,6 @@
 </div>
 </section>
 
-<section class="tab hidden" id="tab-repro">
-<div class="pagehead"><h1>论文复现</h1><p>上传一篇 SPC 论文的 PDF（或粘贴文字），读出数据结构、统计量、控制线和模拟设定，你核对后控制台重跑模拟，把复现结果和论文报告的 ARL 表并排对照，标出差异，并列出它不得不补的假设。</p></div>
-<div id="reproBox"></div>
-</section>
-
 <section class="tab hidden" id="tab-knowledge">
 <div class="pagehead"><h1>文献知识库</h1><p>批量上传论文，每篇整理成一张结构化卡片；再汇总成常见做法、提炼成规则。提问时先用本地规则回答，不花 token；需要时再把少量卡片摘要发给你的 AI。</p></div>
 <div id="knowledgeBox"></div>
@@ -919,6 +913,7 @@
   <p class="small nextfoot">按当前页面给出的固定建议，点一下就跳过去。</p>
 </aside>
 
+<script src="/static/account.js"></script>
 <script src="/static/i18n.js"></script>
 <script src="/static/common.js"></script>
 <script src="/static/sim.js"></script>

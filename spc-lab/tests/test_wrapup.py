@@ -183,7 +183,7 @@ class AnalysisAutofillTests(HomeCase):
     def test_paper_js_has_both_buttons(self):
         js = (STATIC / "paper.js").read_text("utf-8")
         self.assertIn("从“统计分析”结果填入", js)
-        self.assertIn("从“论文复现”填入", js)
+        self.assertIn("从“复现这篇论文”填入", js)
         self.assertIn('source: "analysis"', js)
         self.assertIn('source: "repro"', js)
         self.assertIn("LAST_RESULTS", js)

@@ -14,7 +14,6 @@ import csv
 import io
 import json
 import math
-import os
 import re
 import secrets
 import threading
@@ -25,6 +24,7 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
+from . import securestore
 from .api import InputError
 from .store import MAX_CELLS, MAX_DATASETS, STORE, Dataset, DataError
 
@@ -48,7 +48,8 @@ _AUTOLOADED = False
 
 # ====================================================================== 路径与名称
 def _home() -> Path:
-    return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+    from .resources import user_home   # 当前账号的数据目录（单用户时就是 SPC_LAB_HOME，默认 ~/.spc-lab）
+    return user_home()
 
 
 def library_dir() -> Path:
@@ -107,14 +108,7 @@ def _now_iso() -> str:
 
 # ====================================================================== 文件读写
 def _atomic_write(f: Path, body: bytes) -> None:
-    f.parent.mkdir(parents=True, exist_ok=True)
-    tmp = f.with_name(f.name + ".tmp")
-    tmp.write_bytes(body)
-    try:
-        os.chmod(tmp, 0o600)
-    except OSError:
-        pass
-    os.replace(tmp, f)
+    securestore.write_bytes(f, body)   # 先写临时文件再替换（权限 600）；登录并加密时写成密文
 
 
 def _num_cell(v: float) -> str:
@@ -168,7 +162,7 @@ def _read_columns(csv_text: str, kinds: List[Dict[str, str]]) -> "OrderedDict[st
 
 def _read_meta(f: Path) -> Optional[Dict[str, Any]]:
     try:
-        m = json.loads(f.read_text("utf-8"))
+        m = json.loads(securestore.read_text(f))
     except (OSError, ValueError):
         return None
     if not isinstance(m, dict) or m.get("format") != FORMAT or not _ID_RE.match(str(m.get("id", ""))):
@@ -328,7 +322,7 @@ def load_entry(lid: str) -> Dataset:
         m = _get_meta(lid)
         csv_f, _ = _paths(lid)
         try:
-            text = csv_f.read_text("utf-8")
+            text = securestore.read_text(csv_f)
         except (OSError, UnicodeDecodeError) as e:
             raise InputError(f"读不了数据文件 {csv_f.name}：{e}")
         kinds = [k for k in m["columns"] if isinstance(k, dict) and isinstance(k.get("name"), str)]
@@ -493,7 +487,7 @@ def export_api(req: Dict[str, Any]) -> Dict[str, Any]:
     with _LOCK:
         m = _get_meta(lid)
         try:
-            text = _paths(lid)[0].read_text("utf-8")
+            text = securestore.read_text(_paths(lid)[0])
         except (OSError, UnicodeDecodeError) as e:
             raise InputError(f"读不了数据文件：{e}")
     safe = "".join(ch for ch in m.get("name", "") if ch not in '\\/:*?"<>|')[:80] or "数据集"
@@ -506,7 +500,7 @@ def regenerate_api(req: Dict[str, Any]) -> Dict[str, Any]:
     with _LOCK:
         m = _get_meta(lid)
         try:
-            old_text = _paths(lid)[0].read_text("utf-8")
+            old_text = securestore.read_text(_paths(lid)[0])
         except (OSError, UnicodeDecodeError):
             old_text = None
     r = _regenerate(m)

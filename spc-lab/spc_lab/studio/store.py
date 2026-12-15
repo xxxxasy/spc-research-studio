@@ -15,6 +15,8 @@ from typing import Any, Dict, List, Optional, Union
 
 import numpy as np
 
+from .resources import PerAccount
+
 MAX_DATASETS = 30
 MAX_CELLS = 5_000_000  # 所有数据集合计
 MAX_ROWS = 1_000_000
@@ -142,4 +144,5 @@ class Store:
             self._d.clear()
 
 
-STORE = Store()
+# 每个登录账号一份（单用户时就是这一份；见 resources.PerAccount）
+STORE = PerAccount.of(Store)

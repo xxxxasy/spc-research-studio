@@ -15,7 +15,6 @@ from __future__ import annotations
 import json
 import os
 import re
-import stat
 import threading
 import urllib.error
 import urllib.parse
@@ -24,7 +23,7 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..engine.process import FAULT_TYPES, NOISE_TYPES
-from . import analysis, api, demo
+from . import analysis, api, demo, resources, securestore
 from .api import InputError
 from .store import STORE
 
@@ -47,7 +46,8 @@ class AssistantError(InputError):
 
 # ====================================================================== 设置与密钥
 def _home() -> Path:
-    return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+    from .resources import user_home   # 当前账号的数据目录（单用户时就是 SPC_LAB_HOME，默认 ~/.spc-lab）
+    return user_home()
 
 
 def _settings_file() -> Path:
@@ -70,6 +70,8 @@ def _check_base_url(url: str, provider: str) -> str:
         return PROVIDERS[provider]["base_url"]
     p = urllib.parse.urlsplit(url)
     local = p.hostname in ("127.0.0.1", "localhost", "::1")
+    if resources.multiuser() and _private_host(p.hostname):
+        raise InputError("服务器多用户模式下，接口地址不能是服务器本机或内网地址")
     if p.scheme not in ("https", "http") or not p.hostname or p.username or p.password or p.query or p.fragment:
         raise InputError("接口地址格式不对，例如 https://api.openai.com/v1")
     if p.scheme == "http" and not local:
@@ -77,6 +79,19 @@ def _check_base_url(url: str, provider: str) -> str:
     if len(url) > 300:
         raise InputError("接口地址太长")
     return url
+
+
+def _private_host(host: Optional[str]) -> bool:
+    """本机、内网、链路本地地址（多用户服务器上不允许，免得访客借 AI 接口访问服务器内部）。"""
+    import ipaddress
+    h = (host or "").strip("[]").lower()
+    if h in ("localhost", "") or h.endswith((".localhost", ".local", ".internal")):
+        return True
+    try:
+        ip = ipaddress.ip_address(h)
+    except ValueError:
+        return False
+    return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified
 
 
 class Settings:
@@ -94,7 +109,7 @@ class Settings:
     def load(self) -> None:
         f = _settings_file()
         try:
-            data = json.loads(f.read_text("utf-8"))
+            data = json.loads(securestore.read_text(f))
         except (OSError, ValueError):
             return
         if not isinstance(data, dict):
@@ -119,11 +134,8 @@ class Settings:
         payload = {"provider": self.provider, "model": self.model,
                    "base_url": self.base_url if self.base_url != PROVIDERS[self.provider]["base_url"] else "",
                    "keys": self._saved}
-        # 先建一个只有自己能读写的文件，再写入内容
-        fd = os.open(str(f), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as fh:
-            json.dump(payload, fh, ensure_ascii=False, indent=1)
-        os.chmod(f, stat.S_IRUSR | stat.S_IWUSR)
+        # 只有自己能读写（权限 600）；登录并加密时写成密文
+        securestore.write_json(f, payload, indent=1)
 
     # -------------------------------------------------------------- 读写
     def key(self) -> Tuple[Optional[str], str]:
@@ -133,7 +145,8 @@ class Settings:
             return self._keys[p], "entered"
         if self._saved.get(p):
             return self._saved[p], "saved"
-        env = os.environ.get(PROVIDERS[p]["env"], "").strip()
+        # 服务器多用户模式不用环境变量里的密钥（那是服务器管理员的，不能给每个访客用）
+        env = "" if resources.multiuser() else os.environ.get(PROVIDERS[p]["env"], "").strip()
         if env:
             return env, "env"
         return None, "none"
@@ -187,7 +200,8 @@ class Settings:
             return changed
 
 
-SETTINGS = Settings()
+# 每个登录账号一份（单用户时就是这一份；见 resources.PerAccount）
+SETTINGS = resources.PerAccount.of(Settings)
 
 
 # ====================================================================== 工具（模型可调用的控制台功能）
@@ -686,7 +700,7 @@ class Conversation:
         self.provider, self.messages = None, []
 
 
-CONV = Conversation()
+CONV = resources.PerAccount.of(Conversation)
 
 
 def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool):

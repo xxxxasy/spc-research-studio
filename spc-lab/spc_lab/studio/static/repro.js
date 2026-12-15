@@ -1,6 +1,7 @@
 "use strict";
-// 论文复现：① 上传 PDF 或粘贴文字 ② AI 读论文（或只用规则提取）③ 核对提取结果 ④ 复现方案 ⑤ 运行与对比。
-// 用法：页面里放 <div id="reproBox"></div>，调用 reproInit()（找到 #reproBox 时也会自己启动）。
+// 论文复现：① 读入文件 ② AI 读论文（或只用规则提取）③ 核对提取结果 ④ 复现方案 ⑤ 运行与对比。
+// 文件从“方法论”页最上方的统一上传入口进来（选“复现这篇论文”）：method.js 读出文字后调用 reproStartWith(读入结果)，
+// 它在方法论页里建好 <div id="reproBox"> 并从第 ② 步开始。也可以直接调用 reproInit()（找到 #reproBox 时也会自己启动）。
 // 依赖 common.js（$、el、post、busy、fail、table、figure、svgEl、color、fmt）。
 // 英文界面文字在 REPRO_I18N（主程序合并进 i18n.js 的对照表；这里在 I18N_DICT 存在时也会自动合并）。
 
@@ -97,32 +98,23 @@ function reproDirty() {
 }
 function reproRefTag(ref) { return ref ? el("span", { class: "repro-ref" }, "出处：" + ref) : el("span", { class: "repro-ref" }); }
 
-// ---------------------------------------------------------------- ① 取文字
-function reproReadFile(file) {
-  if (!file) return;
-  const btn = $("reproPdfBtn");
-  if (file.size > 30 * 1024 * 1024) { reproMsg("reproTextMsg", "PDF 太大（上限 30 MB）。可以把论文文字复制粘贴到下面的文本框。", "err"); return; }
-  REPRO.filename = file.name || "";
-  const fr = new FileReader();
-  fr.onload = async () => {
-    busy(btn, $("reproTextMsg"), "正在本机读取 PDF 里的文字……");
-    try {
-      const r = await post("/api/repro/extract_text", { pdf_base64: String(fr.result), filename: REPRO.filename });
-      btn.disabled = false; reproGotText(r);
-    } catch (e) { fail(btn, $("reproTextMsg"), e); }
-  };
-  fr.onerror = () => reproMsg("reproTextMsg", "读不了这个文件，请重新选择或粘贴文字。", "err");
-  fr.readAsDataURL(file);
-}
-async function reproUsePaste() {
-  const btn = $("reproPasteBtn"), text = $("reproPaste").value;
-  busy(btn, $("reproTextMsg"), "正在整理粘贴的文字……");
-  try { const r = await post("/api/repro/extract_text", { text }); btn.disabled = false; REPRO.filename = ""; reproGotText(r); }
-  catch (e) { fail(btn, $("reproTextMsg"), e); }
+// ---------------------------------------------------------------- ① 取文字（由方法论页的统一上传入口读入）
+// r：/api/method/read_file 或 /api/repro/extract_text 的结果 {pages, n_pages, chars, engine, warnings, preview, sections, filename}
+function reproStartWith(r) {
+  if (!REPRO_INITED) reproInit();
+  if (!REPRO_INITED || !r || !r.pages) return;
+  Object.assign(REPRO, { extraction: null, source: "", plan: null, options: {}, result: null, compare: null, card: null });
+  REPRO.filename = r.filename || "";
+  ["reproP3", "reproP4", "reproP5"].forEach(id => { const n = $(id); if (n) n.classList.add("repro-hidden"); });
+  ["reproForm", "reproPlanOut", "reproResults", "reproPreviewOut"].forEach(id => { const n = $(id); if (n) n.innerHTML = ""; });
+  ["reproExtractMsg", "reproPlanMsg", "reproRunMsg"].forEach(id => reproMsg(id, ""));
+  const fn = $("reproFileName"); if (fn) fn.textContent = REPRO.filename ? "文件：" + REPRO.filename : "粘贴的文字";
+  reproGotText(r);
 }
 function reproGotText(r) {
   REPRO.pages = r.pages; REPRO.preview = null; REPRO.previewKey = "";
-  reproMsg("reproTextMsg", `读到 ${r.n_pages} 页、${r.chars.toLocaleString()} 个字符（${r.engine === "paste" ? "粘贴" : r.engine === "pypdf" ? "pypdf" : "标准库解析"}）。` +
+  const how = { paste: "粘贴", pypdf: "pypdf", stdlib: "标准库解析", docx: "Word", tex: "LaTeX", md: "Markdown", txt: "纯文本" }[r.engine] || r.engine;
+  reproMsg("reproTextMsg", `读到 ${r.n_pages} 页、${r.chars.toLocaleString()} 个字符（${how}）。` +
     (r.warnings && r.warnings.length ? "注意：" + r.warnings.join("；") : ""), r.warnings && r.warnings.length ? "warn" : "ok");
   const out = $("reproTextOut"); out.innerHTML = "";
   out.append(el("p", { class: "small" }, "按标题切分出的章节（第 ② 步只发送摘要、方法、模拟和像表格的部分）："));
@@ -430,7 +422,7 @@ function reproAssumptions(list) {
 function reproCustomBox(cr) {
   const box = el("div", { class: "repro-sec" });
   box.append(el("h3", {}, "“" + cr.label + "”需要自定义统计量"));
-  box.append(el("p", { class: "small" }, "控制台没有对应的内置图。可以让 AI 按下面的描述起草（用你自己的密钥，只有点了才调用），或在“方法论”页自己写公式/代码，保存后把编号（custom_ 开头）填在这里。"));
+  box.append(el("p", { class: "small" }, "控制台没有对应的内置图。可以让 AI 按下面的描述生成公式和代码（用你自己的密钥，只有点了才调用），或在上方“定义新统计量”里自己写公式/代码，保存后把编号（custom_ 开头）填在这里。"));
   const ta = el("textarea", { class: "repro-text", style: "min-height:90px" }); ta.value = cr.ai_draft_request.description; box.append(ta);
   const row = el("div", { class: "repro-row" });
   const idIn = el("input", { type: "text", placeholder: "custom_0123456789" });
@@ -443,18 +435,28 @@ function reproCustomBox(cr) {
   const ai = el("button", { class: "btn-small" }, "让 AI 起草统计量");
   const msg = el("div", { class: "msg" }), out = el("div");
   ai.onclick = async () => {
-    busy(ai, msg, "正在请 AI 起草并在本机试运行（最多改 3 次）……");
+    busy(ai, msg, "正在请 AI 写公式和代码并在本机试运行（不通过会自动修改，最多 3 轮）……");
     try {
-      const r = await post("/api/method/ai_draft", { description: ta.value, dim: cr.ai_draft_request.dim });
+      const r = await post("/api/method/ai_generate", { description: ta.value, dim: cr.ai_draft_request.dim });
       ai.disabled = false; out.innerHTML = "";
+      if (r.status === "not_configured") {
+        msg.className = "msg warn"; msg.textContent = r.message + "（配置表单在上方“定义新统计量”里。）"; return;
+      }
       msg.className = "msg " + (r.validation.ok ? "ok" : "warn");
-      msg.textContent = r.validation.ok ? "草稿通过试运行。检查后按“保存到控制图库并使用”。" : (r.note || "草稿没有通过试运行。");
-      const code = el("textarea", { class: "repro-text" }); code.value = r.draft.text; out.append(code);
+      msg.textContent = r.validation.ok ? "代码通过试运行。检查后按“保存到控制图库并使用”。" : (r.note || "代码没有通过试运行。");
+      if (r.draft.latex && r.draft.latex.length && typeof methodTexHtml === "function") {
+        const f = el("div", { class: "repro-box" }); f.innerHTML = methodTexHtml(r.draft.latex); out.append(f);
+      }
+      let code;
+      if (typeof methodCodeView === "function") { const v = methodCodeView(r.draft.text); code = v.textarea; out.append(v.box); }
+      else { code = el("textarea", { class: "repro-text" }); code.value = r.draft.text; out.append(code); }
+      if ((r.draft.params || []).length) out.append(el("p", { class: "small" }, "参数：" + r.draft.params.map(p => `${p.name} = ${p.default}` + (p.label ? `（${p.label}）` : "")).join("；")));
       if (r.explanation) out.append(el("div", { class: "repro-box" }, r.explanation));
       const save = el("button", { class: "primary" }, "保存到控制图库并使用");
       save.onclick = async () => {
         try {
-          const body = Object.assign({}, r.draft, { text: code.value, name: (r.draft.name || cr.label).slice(0, 60) });
+          const body = { kind: "code", text: code.value, params: r.draft.params, direction: r.draft.direction, dim: r.draft.dim,
+            name: (r.draft.name || cr.label).slice(0, 60), description: r.draft.description, formula_tex: r.draft.latex || [] };
           const sv = await post("/api/method/save", body);
           REPRO.options.custom_methods = REPRO.options.custom_methods || {};
           REPRO.options.custom_methods[cr.chart_index] = sv.chart_spec.method;
@@ -621,22 +623,18 @@ function reproInit() {
   reproStyle();
   box.innerHTML = "";
   const steps = el("div", { class: "repro-steps", id: "reproSteps" });
-  ["① 上传 PDF 或粘贴文字", "② AI 读论文", "③ 核对提取结果", "④ 复现方案", "⑤ 运行与对比"].forEach(t => steps.append(el("span", {}, t)));
+  ["① 读入文件", "② AI 读论文", "③ 核对提取结果", "④ 复现方案", "⑤ 运行与对比"].forEach(t => steps.append(el("span", {}, t)));
   box.append(steps);
 
-  // ①
-  const p1 = el("div", { class: "panel" });
-  p1.append(el("h2", {}, "① 上传 PDF 或粘贴文字"));
-  p1.append(el("p", { class: "small" }, "PDF 只在本机读取文字，不会上传，也不会执行文件里的任何内容。扫描件或加密的 PDF 读不出文字时，请在 PDF 阅读器里复制论文文字粘贴到下面。"));
-  const fi = el("input", { type: "file", id: "reproFile", accept: ".pdf,application/pdf" });
-  fi.onchange = () => reproReadFile(fi.files[0]);
-  const row1 = el("div", { class: "repro-row" }); row1.append(reproField("选择 PDF（最大 30 MB）", fi)); p1.append(row1);
-  const pdfBtn = el("button", { id: "reproPdfBtn", class: "btn-small" }, "重新读取 PDF");
-  pdfBtn.onclick = () => reproReadFile(fi.files[0]);
-  const paste = el("textarea", { id: "reproPaste", class: "repro-text", placeholder: "或把论文文字粘贴到这里（至少包含摘要、方法、模拟设置和 ARL 表格）……" });
-  p1.append(paste);
-  const pb = el("button", { id: "reproPasteBtn", class: "primary" }, "使用粘贴的文字"); pb.onclick = reproUsePaste;
-  const a1 = el("div", { class: "repro-actions" }); a1.append(pb, pdfBtn); p1.append(a1);
+  // ①（文件在方法论页最上方上传）
+  const p1 = el("div", { class: "panel", id: "reproP1" });
+  p1.append(el("h2", {}, "① 读入文件"));
+  p1.append(el("p", { class: "small" }, "论文文件在本页最上方的上传入口选择（PDF、Word、LaTeX、Markdown 或粘贴文字），只在本机读取文字，不会执行文件里的任何内容。" +
+    "换一篇论文时回到上方重新选择文件，再按“复现这篇论文”。"));
+  const a1 = el("div", { class: "repro-actions" });
+  const back = el("button", { class: "btn-small" }, "换一个文件（回到上方）");
+  back.onclick = () => { const u = $("methodUpload"); if (u) u.scrollIntoView({ behavior: "smooth", block: "start" }); };
+  a1.append(el("span", { id: "reproFileName", class: "small" }), back); p1.append(a1);
   p1.append(el("div", { id: "reproTextMsg", class: "msg" }), el("div", { id: "reproTextOut" }));
   box.append(p1);
 
@@ -707,12 +705,12 @@ function reproInit() {
 
   reproLoadPrompt();
 }
-if (typeof window !== "undefined") window.reproInit = reproInit;
+if (typeof window !== "undefined") Object.assign(window, { reproInit, reproStartWith });
 
 // 英文界面对照表（主程序把它合并进 i18n.js 的 I18N_DICT）
 const REPRO_I18N = {
   "论文复现": "Paper reproduction",
-  "① 上传 PDF 或粘贴文字": "① Upload a PDF or paste text", "② AI 读论文": "② AI reads the paper",
+  "① 上传 PDF 或粘贴文字": "① Upload a PDF or paste text", "① 读入文件": "① Read the file", "② AI 读论文": "② AI reads the paper",
   "③ 核对提取结果": "③ Review the extraction", "④ 复现方案": "④ Reproduction plan", "⑤ 运行与对比": "⑤ Run and compare",
   "PDF 只在本机读取文字，不会上传，也不会执行文件里的任何内容。扫描件或加密的 PDF 读不出文字时，请在 PDF 阅读器里复制论文文字粘贴到下面。":
     "The PDF is read locally only; nothing is uploaded and nothing in the file is executed. For scanned or encrypted PDFs, copy the text in a PDF reader and paste it below.",
@@ -780,4 +778,4 @@ try { if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, REPRO_I18N)
   document.addEventListener("pageshown", e => { if (e.detail && e.detail.name === "repro") auto(); });
 })();
 
-if (typeof module !== "undefined") module.exports = { REPRO_I18N, reproInit };
+if (typeof module !== "undefined") module.exports = { REPRO_I18N, reproInit, reproStartWith };

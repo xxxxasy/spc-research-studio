@@ -8,17 +8,23 @@
 
 个人目录（可写）：环境变量 SPC_LAB_HOME，默认 ~/.spc-lab（Mac、Windows 都一样，Windows 上是
 C:\\Users\\你的用户名\\.spc-lab）。研究笔记本、数据集库、AI 设置、日志都在这里。
+所有模块都用 user_home() 找自己的文件：单用户时就是这个目录；服务器多用户模式（SPC_LAB_MULTIUSER=1）下
+是当前登录账号自己的目录 <个人目录>/accounts/<账号编号>/home（见 auth.py）。
 
 配置文件：~/.spc-lab/config.json（可用环境变量 SPC_LAB_CONFIG 指定别的位置），桌面版启动时读取，
 没有时自动写一份默认的。字段和默认值见 DEFAULT_CONFIG，说明见 desktop/BUILD.md。
 """
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import os
 import sys
+import threading
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Iterator, List, Optional
 
 _PKG_ROOT = Path(__file__).resolve().parents[1]          # …/spc_lab
 
@@ -68,8 +74,142 @@ def static_dir() -> Path:
 
 
 # ====================================================================== 个人目录与配置文件
-def user_home() -> Path:
+def base_home() -> Path:
+    """程序的个人目录（SPC_LAB_HOME，默认 ~/.spc-lab）。单用户时它就是你的数据目录。"""
     return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+
+
+def user_home() -> Path:
+    """当前账号的数据目录：所有模块都通过这里找自己的文件。
+
+    - 单用户（默认，本机桌面版）：就是 base_home()，原来的数据不搬家；
+    - 多用户（SPC_LAB_MULTIUSER=1）：网页服务按登录的账号在每个请求里设置，
+      指向 <base_home>/accounts/<账号编号>/home。
+    """
+    acc = _CURRENT.get()
+    return acc.home if acc is not None else base_home()
+
+
+# ====================================================================== 账号上下文（见 auth.py）
+def _truthy(v: Optional[str]) -> bool:
+    return (v or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def multiuser() -> bool:
+    """服务器（多用户）模式：环境变量 SPC_LAB_MULTIUSER=1。每个人登录后只看到自己的数据。"""
+    return _truthy(os.environ.get("SPC_LAB_MULTIUSER"))
+
+
+def accounts_root() -> Path:
+    return base_home() / "accounts"
+
+
+@dataclass(frozen=True)
+class Account:
+    """一个请求所属的账号。key 为空表示默认的单用户；dek 是登录后解开的数据密钥（只在内存里）。"""
+    key: str
+    home: Path
+    username: str = ""
+    dek: Optional[bytes] = field(default=None, repr=False, compare=False)
+
+
+_CURRENT: "contextvars.ContextVar[Optional[Account]]" = contextvars.ContextVar("spc_lab_account", default=None)
+
+
+def current_account() -> Optional[Account]:
+    return _CURRENT.get()
+
+
+def account_key() -> str:
+    acc = _CURRENT.get()
+    return acc.key if acc is not None else ""
+
+
+@contextlib.contextmanager
+def use_account(acc: Optional[Account]) -> Iterator[None]:
+    """在这段代码里把 acc 当作当前账号（网页服务每个请求用一次；测试也可以直接用）。"""
+    token = _CURRENT.set(acc)
+    try:
+        yield
+    finally:
+        _CURRENT.reset(token)
+
+
+class PerAccount:
+    """按账号分开的内存对象（数据集仓库、AI 设置、对话等）。
+
+    用法和原来的模块级对象一样（属性、方法、下标都转给当前账号自己的那一份）；默认单用户用的是
+    导入时建好的那一份，所以单用户时行为和以前完全相同。多用户时每个账号第一次用到时才新建。
+    """
+
+    def __init__(self, *args: Any, **kw: Any) -> None:
+        # 只有 of() 能建代理；之后再调用 __init__（测试里“重启”某个对象）转给当前账号的那一份
+        object.__getattribute__(self, "_pa_obj")().__init__(*args, **kw)
+
+    @classmethod
+    def of(cls, factory: Callable[[], Any]) -> "PerAccount":
+        self = object.__new__(cls)
+        object.__setattr__(self, "_pa_factory", factory)
+        object.__setattr__(self, "_pa_items", {"": factory()})
+        object.__setattr__(self, "_pa_lock", threading.Lock())
+        _PER_ACCOUNT.append(self)
+        return self
+
+    def _pa_obj(self) -> Any:
+        key = account_key()
+        items = object.__getattribute__(self, "_pa_items")
+        obj = items.get(key)
+        if obj is None:
+            with object.__getattribute__(self, "_pa_lock"):
+                obj = items.get(key)
+                if obj is None:
+                    obj = object.__getattribute__(self, "_pa_factory")()
+                    items[key] = obj
+        return obj
+
+    def _pa_drop(self, key: str) -> None:
+        if key:
+            with object.__getattribute__(self, "_pa_lock"):
+                object.__getattribute__(self, "_pa_items").pop(key, None)
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(object.__getattribute__(self, "_pa_obj")(), name)
+
+    def __setattr__(self, name: str, value: Any) -> None:
+        setattr(object.__getattribute__(self, "_pa_obj")(), name, value)
+
+    def __getitem__(self, k: Any) -> Any:
+        return object.__getattribute__(self, "_pa_obj")()[k]
+
+    def __setitem__(self, k: Any, v: Any) -> None:
+        object.__getattribute__(self, "_pa_obj")()[k] = v
+
+    def __delitem__(self, k: Any) -> None:
+        del object.__getattribute__(self, "_pa_obj")()[k]
+
+    def __contains__(self, k: Any) -> bool:
+        return k in object.__getattribute__(self, "_pa_obj")()
+
+    def __len__(self) -> int:
+        return len(object.__getattribute__(self, "_pa_obj")())
+
+    def __iter__(self):
+        return iter(object.__getattribute__(self, "_pa_obj")())
+
+    def __bool__(self) -> bool:
+        return True
+
+    def __repr__(self) -> str:
+        return f"<PerAccount {object.__getattribute__(self, '_pa_obj')()!r}>"
+
+
+_PER_ACCOUNT: List[PerAccount] = []
+
+
+def drop_account_state(key: str) -> None:
+    """账号最后一个登录会话结束时，丢掉它在内存里的所有对象（数据集、AI 密钥、对话……）。"""
+    for p in list(_PER_ACCOUNT):
+        p._pa_drop(key)
 
 
 def config_file() -> Path:

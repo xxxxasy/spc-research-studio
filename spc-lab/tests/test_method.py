@@ -437,7 +437,8 @@ class RoutesTests(unittest.TestCase):
     def test_routes(self):
         self.assertEqual(set(M.ROUTES), {"/api/method/validate", "/api/method/save", "/api/method/list",
                                          "/api/method/delete", "/api/method/get", "/api/method/ai_draft",
-                                         "/api/method/methods_text", "/api/method/plan_upload"})
+                                         "/api/method/methods_text", "/api/method/plan_upload",
+                                         "/api/method/ai_generate", "/api/method/read_file", "/api/method/from_file"})
         self.assertTrue(all(callable(f) for f in M.ROUTES.values()))
 
     def test_library_listing_still_clean(self):
@@ -505,7 +506,7 @@ const box = new El("div"); box.setAttribute("id", "methodBox");
 vm.runInThisContext(fs.readFileSync(dir + "/method.js", "utf8"), { filename: "method.js" });
 vm.runInThisContext(`
   methodInit();
-  const out = { text: byId.methodText.value.split("\\n").length, tabs: !!byId.methodAi, plan: !!byId.methodPlanBtn,
+  const out = { text: byId.methodText.value.split("\\n").length, tabs: !!byId.methodAi, plan: !byId.methodPlanBtn && !!byId.methodUpload && !!byId.methodModeDefine,
                 style: !!byId["method-style"] };
   methodParamRow({ name: "lam", default: 0.2, label: "λ" });
   out.params = methodReadParams();
@@ -531,7 +532,7 @@ vm.runInThisContext(`
         out = json.loads(r.stdout.strip().splitlines()[-1])
         self.assertTrue(out["tabs"] and out["plan"] and out["style"] and out["code"] and out["back"])
         self.assertGreaterEqual(out["text"], 3)
-        self.assertEqual(out["params"], [{"name": "lam", "default": 0.2, "label": "λ"}])
+        self.assertEqual(out["params"], [{"name": "lam", "default": 0.2, "label": "λ", "source": "user"}])
         self.assertEqual(out["def"], "formula")
         self.assertGreaterEqual(out["val"], 5)
         self.assertEqual(out["err"], 2)

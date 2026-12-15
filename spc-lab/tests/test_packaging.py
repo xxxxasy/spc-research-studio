@@ -400,26 +400,49 @@ class HostedDemoTests(unittest.TestCase):
                 line = p.stdout.readline()
                 port = int(re.search(r":(\d+)/", line).group(1))
 
-                def req(path, host, data=None, origin=None):
+                jar = {}
+
+                def req(path, host, data=None, origin=None, csrf=None):
                     h = {"Host": host, "Content-Type": "application/json"}
                     if origin:
                         h["Origin"] = origin
+                    if jar:
+                        h["Cookie"] = "; ".join(f"{k}={v}" for k, v in jar.items())
+                    if csrf:
+                        h["X-CSRF-Token"] = csrf
                     r = urllib.request.Request(f"http://127.0.0.1:{port}{path}", data=data, headers=h)
                     try:
-                        with urllib.request.urlopen(r, timeout=10) as resp:
+                        with urllib.request.urlopen(r, timeout=30) as resp:
+                            for c in resp.headers.get_all("Set-Cookie") or []:
+                                k, _, v = c.split(";", 1)[0].partition("=")
+                                jar[k] = v
                             return resp.status, resp.read().decode("utf-8")
                     except urllib.error.HTTPError as err:
                         return err.code, err.read().decode("utf-8")
 
+                # 多用户（Dockerfile 默认打开）：没登录时首页转到登录页，接口要求登录
+                self.assertIn("SPC_LAB_MULTIUSER=1", docker)
+                code, body = req("/", "demo.example:1")
+                self.assertEqual(code, 200)
+                self.assertIn("login.js", body)
+                self.assertEqual(req("/api/data/samples", "demo.example:1", b"{}", origin="https://demo.example:1")[0], 401)
+                self.assertEqual(req("/", "other.example")[0], 403)
+                code, body = req("/api/auth/register", "demo.example:1",
+                                 json.dumps({"username": "visitor1", "password": "demo-pass-123"}).encode(),
+                                 origin="https://demo.example:1")
+                self.assertEqual(code, 200, body)
+                token = json.loads(body)["csrf"]
                 code, body = req("/", "demo.example:1")
                 self.assertEqual(code, 200)
                 self.assertIn("spcDemoBanner", body)
-                self.assertEqual(req("/", "other.example")[0], 403)
-                code, body = req("/api/ai/config", "demo.example:1", b'{"api_key":"sk-1234567890"}')
+                code, body = req("/api/ai/config", "demo.example:1", b'{"api_key":"sk-1234567890"}', csrf=token)
                 self.assertEqual(code, 400)
                 self.assertIn("在线演示", body)
-                self.assertEqual(req("/api/data/samples", "demo.example:1", b"{}", origin="https://evil.example")[0], 403)
-                self.assertEqual(req("/api/data/samples", "demo.example:1", b"{}", origin="https://demo.example:1")[0], 200)
+                self.assertEqual(req("/api/data/samples", "demo.example:1", b"{}", origin="https://evil.example",
+                                     csrf=token)[0], 403)
+                self.assertEqual(req("/api/data/samples", "demo.example:1", b"{}", origin="https://demo.example:1")[0], 403)
+                self.assertEqual(req("/api/data/samples", "demo.example:1", b"{}", origin="https://demo.example:1",
+                                     csrf=token)[0], 200)
             finally:
                 p.terminate()
                 p.wait(timeout=10)

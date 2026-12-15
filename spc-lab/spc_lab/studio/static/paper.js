@@ -396,11 +396,11 @@
       catch (e) { fail(bAn, m, e); }
     };
     // 论文复现
-    const bRepro = btn("从“论文复现”填入", "");
-    bRepro.title = "用“论文复现”页最近一次的对照结果：在“数值模拟”章加一张“复现结果与原文对比”表和一段说明";
+    const bRepro = btn("从“复现这篇论文”填入", "");
+    bRepro.title = "用方法论页“复现这篇论文”最近一次的对照结果：在“数值模拟”章加一张“复现结果与原文对比”表和一段说明";
     bRepro.onclick = async () => {
       const R = (typeof REPRO !== "undefined") ? REPRO : null;
-      if (!R || !R.compare) return setMsg(m, "还没有复现对照结果：请先在“论文复现”页运行一次复现", true);
+      if (!R || !R.compare) return setMsg(m, "还没有复现对照结果：请先在方法论页顶部上传论文，选“复现这篇论文”并运行一次", true);
       busy(bRepro, m, "正在整理复现结果……");
       try {
         const req = { source: "repro", compare: R.compare, plan: R.plan || null,

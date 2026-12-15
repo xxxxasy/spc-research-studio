@@ -16,7 +16,6 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import threading
 import time
 import uuid
@@ -24,6 +23,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
+
+from . import securestore
 
 MIN_CASES = 10
 K = 5
@@ -73,7 +74,8 @@ def prior_cases() -> List[Dict[str, Any]]:
 
 
 def _home() -> Path:
-    return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+    from .resources import user_home   # 当前账号的数据目录（单用户时就是 SPC_LAB_HOME，默认 ~/.spc-lab）
+    return user_home()
 
 
 def cases_path() -> Path:
@@ -128,8 +130,8 @@ def load_cases() -> List[Dict[str, Any]]:
     out = []
     with _LOCK:
         try:
-            lines = p.read_text(encoding="utf-8").splitlines()
-        except (OSError, UnicodeDecodeError):
+            lines = securestore.read_text(p).splitlines()
+        except (OSError, UnicodeDecodeError, ValueError):
             return []
     for line in lines:
         line = line.strip()
@@ -160,13 +162,12 @@ def add_case(meta: Dict[str, Any], choices: Dict[str, Any], dataset: str = "") -
     p = cases_path()
     with _LOCK:
         p.parent.mkdir(parents=True, exist_ok=True)
-        with open(p, "a", encoding="utf-8") as f:
-            f.write(json.dumps(case, ensure_ascii=False) + "\n")
+        securestore.append_text(p, json.dumps(case, ensure_ascii=False) + "\n")   # 登录并加密时整份重新加密
         # 超过上限时只保留最近的 MAX_CASES 条
         try:
-            lines = p.read_text(encoding="utf-8").splitlines()
+            lines = securestore.read_text(p).splitlines()
             if len(lines) > MAX_CASES * 1.2:
-                p.write_text("\n".join(lines[-MAX_CASES:]) + "\n", encoding="utf-8")
+                securestore.write_text(p, "\n".join(lines[-MAX_CASES:]) + "\n")
         except OSError:
             pass
     return case
@@ -177,7 +178,7 @@ def clear_cases() -> int:
     with _LOCK:
         if not p.exists():
             return 0
-        n = sum(1 for line in p.read_text(encoding="utf-8").splitlines() if line.strip())
+        n = sum(1 for line in securestore.read_text(p).splitlines() if line.strip())
         p.unlink()
     return n
 
@@ -187,11 +188,11 @@ def delete_case(case_id: str) -> bool:
     with _LOCK:
         if not p.exists():
             return False
-        lines = p.read_text(encoding="utf-8").splitlines()
+        lines = securestore.read_text(p).splitlines()
         keep = [ln for ln in lines if ln.strip() and f'"id": "{case_id}"' not in ln]
         if len(keep) == len([ln for ln in lines if ln.strip()]):
             return False
-        p.write_text("\n".join(keep) + ("\n" if keep else ""), encoding="utf-8")
+        securestore.write_text(p, "\n".join(keep) + ("\n" if keep else ""))
     return True
 
 

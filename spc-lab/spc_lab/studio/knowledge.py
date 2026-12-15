@@ -24,7 +24,6 @@ import hashlib
 import io
 import json
 import math
-import os
 import re
 import threading
 import time
@@ -34,6 +33,7 @@ from collections import Counter, OrderedDict
 from pathlib import Path
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
+from . import securestore
 from .api import InputError
 
 FORMAT_VERSION = 1
@@ -59,7 +59,8 @@ _LOCK = threading.RLock()
 
 # ====================================================================== 路径
 def _home() -> Path:
-    return Path(os.environ.get("SPC_LAB_HOME") or (Path.home() / ".spc-lab"))
+    from .resources import user_home   # 当前账号的数据目录（单用户时就是 SPC_LAB_HOME，默认 ~/.spc-lab）
+    return user_home()
 
 
 def kb_dir() -> Path:
@@ -92,10 +93,7 @@ def builtin_dir() -> Optional[Path]:
 
 
 def _atomic_write(path: Path, text: str) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    tmp = path.with_name(path.name + f".{uuid.uuid4().hex[:6]}.tmp")
-    tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, path)
+    securestore.write_text(path, text)   # 先写临时文件再替换；登录并加密时写成密文
 
 
 def safe_id(raw: str) -> str:
@@ -631,8 +629,8 @@ def _read_dir(d: Optional[Path], builtin: bool) -> Dict[str, Dict[str, Any]]:
         try:
             if f.stat().st_size > MAX_CARD_BYTES * 4:
                 continue
-            text = f.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
+            text = securestore.read_text(f)
+        except (OSError, UnicodeDecodeError, ValueError):
             continue
         try:
             c = parse_card(text, f.stem, builtin)
@@ -714,7 +712,7 @@ def save_card(card: Dict[str, Any], source: str = "manual") -> Dict[str, Any]:
     old = path.exists()
     if old:
         try:
-            of, _ = parse_front_matter(path.read_text(encoding="utf-8"))
+            of, _ = parse_front_matter(securestore.read_text(path))
             front.setdefault("created", of.get("created") or now)
         except (OSError, UnicodeDecodeError):
             pass
@@ -1023,7 +1021,7 @@ def estimate_tokens(text: str) -> int:
 def _cache_get(name: str) -> Optional[Dict[str, Any]]:
     p = cache_dir() / f"{name}.json"
     try:
-        v = json.loads(p.read_text(encoding="utf-8"))
+        v = json.loads(securestore.read_text(p))
         return v if isinstance(v, dict) else None
     except (OSError, ValueError):
         return None
@@ -1197,8 +1195,8 @@ def _write_ingested(built: Dict[str, Any], item: Dict[str, Any]) -> Dict[str, An
     existing = cards_dir() / f"{cid}.md"
     if existing.exists():
         try:
-            of, _ = parse_front_matter(existing.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError):
+            of, _ = parse_front_matter(securestore.read_text(existing))
+        except (OSError, UnicodeDecodeError, ValueError):
             of = {}
         if str(of.get("content_hash") or "") not in ("", front["content_hash"]):
             cid = safe_id(f"{cid}-{item['hash'][:6]}")
@@ -1211,7 +1209,7 @@ def _write_ingested(built: Dict[str, Any], item: Dict[str, Any]) -> Dict[str, An
 # ====================================================================== 入库队列
 def _load_queue() -> List[Dict[str, Any]]:
     try:
-        q = json.loads(queue_file().read_text(encoding="utf-8"))
+        q = json.loads(securestore.read_text(queue_file()))
         return [x for x in q if isinstance(x, dict) and x.get("id")] if isinstance(q, list) else []
     except (OSError, ValueError):
         return []
@@ -1826,7 +1824,7 @@ def distill(cards: Any = None, save: bool = True) -> Dict[str, Any]:
 
 def load_distilled() -> Optional[Dict[str, Any]]:
     try:
-        d = json.loads(distilled_file().read_text(encoding="utf-8"))
+        d = json.loads(securestore.read_text(distilled_file()))
     except (OSError, ValueError):
         return None
     if not isinstance(d, dict) or d.get("format") != "spc-knowledge-distilled" or d.get("version") != DISTILL_VERSION:
@@ -2234,8 +2232,8 @@ def export_zip() -> Dict[str, Any]:
         for c in user:
             p = cards_dir() / c["file"]
             try:
-                z.writestr(f"cards/{c['id']}.md", p.read_text(encoding="utf-8"))
-            except (OSError, UnicodeDecodeError):
+                z.writestr(f"cards/{c['id']}.md", securestore.read_text(p))
+            except (OSError, UnicodeDecodeError, ValueError):
                 continue
         z.writestr("index.md", index_markdown(user))
     data = buf.getvalue()

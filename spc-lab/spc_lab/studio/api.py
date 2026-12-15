@@ -203,6 +203,18 @@ def fault_catalog() -> List[Dict[str, Any]]:
             for t, zh, en, params, dz, de in _FAULT_INFO]
 
 
+def _custom_visible(key: Any) -> bool:
+    """多用户时：自定义统计量只对保存它的账号可见（控制图库是整个进程共用的）。"""
+    from .resources import multiuser
+    if not str(key).startswith("custom_") or not multiuser():
+        return True
+    try:
+        from .method_api import methods_dir
+        return (methods_dir() / f"{key}.json").is_file()
+    except Exception:
+        return False
+
+
 def _custom_autoload() -> None:
     """第一次用到时把“方法论”页保存的自定义统计量登记到控制图库（每个进程一次；出错不影响其他功能）。"""
     try:
@@ -223,7 +235,7 @@ def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
         method, params = d.get("method"), d.get("params") or {}
         if method not in REGISTRY and str(method).startswith("custom_"):
             _custom_autoload()
-        if method not in REGISTRY:
+        if method not in REGISTRY or not _custom_visible(method):
             raise InputError("控制图库中没有这个方法")
         if not isinstance(params, dict) or len(params) > 10:
             raise InputError("控制图参数格式不对")
@@ -276,7 +288,7 @@ def presets() -> Dict[str, Any]:
 def methods() -> Dict[str, Any]:
     """控制图库中的方法及其可调参数（网页据此生成参数输入框）。含“方法论”页保存的自定义统计量。"""
     _custom_autoload()
-    return {"methods": list_methods()}
+    return {"methods": [m for m in list_methods() if _custom_visible(m.get("key", m.get("id", "")))]}
 
 
 def _stat_list(stat, h: float) -> List[float]:
@@ -447,7 +459,10 @@ from collections import OrderedDict  # noqa: E402
 
 from . import importer  # noqa: E402
 
-_UPLOADS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict()  # 已上传、待确认的文件（只留最近 5 个）
+from .resources import PerAccount  # noqa: E402
+
+# 已上传、待确认的文件（只留最近 5 个；多用户时每个账号各一份）
+_UPLOADS: "OrderedDict[str, Dict[str, Any]]" = PerAccount.of(OrderedDict)
 _UP_LOCK = threading.Lock()
 
 

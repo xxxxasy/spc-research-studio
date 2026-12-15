@@ -32,6 +32,7 @@ env:
   PYTHON_VERSION: "3.12"
   NUMPY_VERSION: "2.5.5"
   PYINSTALLER_VERSION: "6.22.3"
+  CRYPTOGRAPHY_VERSION: "50.0.1"   # 设置密码后加密个人数据（AES-256-GCM）
   PYTHONUTF8: "1"           # Windows 上按 UTF-8 读写中文文件名和输出
 
 jobs:
@@ -62,7 +63,7 @@ jobs:
       - name: 安装打包工具（固定版本）
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "numpy==${NUMPY_VERSION}" "pyinstaller==${PYINSTALLER_VERSION}"
+          python -m pip install "numpy==${NUMPY_VERSION}" "pyinstaller==${PYINSTALLER_VERSION}" "cryptography==${CRYPTOGRAPHY_VERSION}"
           python -c "import sys, numpy, PyInstaller, tkinter; print(sys.version); print('numpy', numpy.__version__); print('PyInstaller', PyInstaller.__version__); print('Tk', tkinter.Tcl().eval('info patchlevel'))"
 
       - name: 源码自检（控制图、过程能力、报告草稿）

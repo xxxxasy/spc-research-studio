@@ -41,6 +41,11 @@ datas = [
 datas = [(src, dst) for src, dst in datas if Path(src).exists()]
 
 hiddenimports = collect_submodules("spc_lab") + ["spc_lab.studio.__main__"]
+# 设置密码后加密个人数据用 cryptography（AES-256-GCM）；securestore.py 是在 try 里导入的，显式列出更稳妥
+try:
+    hiddenimports += ["cryptography.hazmat.primitives.ciphers.aead"] + collect_submodules("cryptography.hazmat.bindings")
+except Exception:   # 打包环境没装 cryptography 时照常打包（程序会显示“此环境缺少加密组件，数据未加密”）
+    pass
 
 a = Analysis(  # noqa: F821
     [str(HERE / "app.py")],

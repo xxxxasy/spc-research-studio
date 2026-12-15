@@ -7,8 +7,11 @@
   计算规模和上传大小（5 MB）设上限；
 - 监听所有网卡，接受演示站自己的域名（环境变量 SPC_LAB_DEMO_HOSTS 可限定，逗号分隔；不设则接受任何域名），
   跨站请求仍然拒绝（Origin 必须与访问的域名一致）；
-- 所有访客共用一份内存数据：每隔 SPC_LAB_DEMO_RESET_MIN 分钟（默认 60）清空并重新放入示例数据，
-  个人目录（默认 /tmp/spc-lab）也一并清空。页面横幅会提醒访客不要上传私密数据。
+- 多用户（SPC_LAB_MULTIUSER=1，Dockerfile 默认打开）：访客要先注册登录，每个账号只看到自己的数据，
+  数据文件按账号加密存放（见 spc_lab/studio/auth.py）；设置 SPC_LAB_INVITE 后注册需要邀请码。
+  这时定时清空只清理没人用的公共内存，不删除账号（容器重启时 /tmp 里的数据会消失）。
+- 不开多用户时（SPC_LAB_MULTIUSER=0）：所有访客共用一份内存数据：每隔 SPC_LAB_DEMO_RESET_MIN 分钟（默认 60）
+  清空并重新放入示例数据，个人目录（默认 /tmp/spc-lab）也一并清空。页面横幅会提醒访客不要上传私密数据。
 """
 from __future__ import annotations
 
@@ -23,6 +26,7 @@ from pathlib import Path
 os.environ.setdefault("SPC_LAB_DEMO", "1")
 os.environ.setdefault("SPC_LAB_DEMO_SHARED", "1")
 os.environ.setdefault("SPC_LAB_HOME", "/tmp/spc-lab")
+os.environ.setdefault("SPC_LAB_MULTIUSER", "1")
 
 HERE = Path(__file__).resolve().parent
 for cand in (HERE / "spc-lab", HERE.parents[1] / "spc-lab" if len(HERE.parents) > 1 else None):
@@ -30,7 +34,7 @@ for cand in (HERE / "spc-lab", HERE.parents[1] / "spc-lab" if len(HERE.parents) 
         sys.path.insert(0, str(cand))
         break
 
-from spc_lab.studio import demo, samples, server  # noqa: E402
+from spc_lab.studio import demo, resources, samples, server  # noqa: E402
 from spc_lab.studio.store import STORE  # noqa: E402
 
 
@@ -54,12 +58,8 @@ class DemoHandler(server.Handler):
             return False
         return True
 
-    def do_GET(self):
-        if self.path.split("?", 1)[0] in ("/", "/index.html"):
-            if self._check():
-                self._send(200, body=index_html(), ctype="text/html; charset=utf-8")
-            return
-        super().do_GET()
+    def _index_html(self) -> bytes:
+        return index_html()   # 登录检查照常（多用户时没登录会先转到登录页）
 
 
 BANNER_HTML = (
@@ -82,6 +82,8 @@ def index_html() -> bytes:
 def reset_state() -> None:
     """清空所有访客共用的数据，重新放入示例数据。"""
     STORE.clear()
+    if resources.multiuser():
+        return   # 多用户：每个账号的数据属于账号自己，不定时删除
     home = Path(os.environ["SPC_LAB_HOME"])
     if home.is_dir() and str(home).startswith(("/tmp/", "/home/user/")):
         shutil.rmtree(home, ignore_errors=True)

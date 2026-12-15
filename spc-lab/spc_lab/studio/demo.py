@@ -42,6 +42,21 @@ FEATURES: Dict[str, str] = {
     "desktop": "在线演示不能使用桌面版功能（打开本机文件夹、后台运行等）。请下载本机版。",
 }
 
+# 服务器多用户模式（SPC_LAB_MULTIUSER=1，不论是否演示）：读写“这台电脑”上的东西的功能在服务器上没有意义，
+# 还会碰到服务器自己的文件或本机服务，一律拒绝
+SERVER_BLOCKED: Dict[str, str] = {
+    "obsidian": "服务器版不能读写 Obsidian 知识库文件夹（那会是服务器上的文件夹）。请在本机版里使用。",
+    "zotero": "服务器版连不到你电脑上的 Zotero。请上传 Zotero 导出的 CSL JSON / RIS / BibTeX 文件，或在本机版里使用。",
+    "desktop": "服务器版不能使用桌面版功能（打开本机文件夹、后台运行等）。请下载本机版。",
+}
+
+# 多人登录的演示站（同时设置了 SPC_LAB_MULTIUSER=1）的横幅
+MULTIUSER_BANNER = {
+    "zh": "在线演示：登录后数据只属于你的账号，并加密保存在服务器上；服务器重启后可能清空；AI 功能需要在本机版使用",
+    "en": "Online demo: after you sign in, your data belongs only to your account and is stored encrypted on the server; "
+          "it may be cleared when the server restarts. AI features need the desktop version",
+}
+
 # 演示站的计算规模上限（本机版不受影响）
 DEMO_LIMITS = {"length": 2000, "n_cal": 5000, "n_val": 5000, "n_oc": 5000, "charts": 6, "deltas": 10, "dim": 10}
 DEMO_MAX_UPLOAD = 5 * 1024 * 1024
@@ -59,13 +74,23 @@ def message(feature: str) -> str:
     return FEATURES.get(feature, FEATURES["desktop"])
 
 
+def _multiuser() -> bool:
+    from .resources import multiuser
+    return multiuser()
+
+
 def guard(feature: str, error: Optional[Type[Exception]] = None) -> None:
-    """演示模式下拒绝这个功能：抛出调用方模块自己的错误类型（默认 InputError，网页显示为 400 和提示文字）。"""
-    if not enabled():
+    """演示模式下拒绝这个功能：抛出调用方模块自己的错误类型（默认 InputError，网页显示为 400 和提示文字）。
+    服务器多用户模式下，SERVER_BLOCKED 里的功能也拒绝。"""
+    if enabled():
+        text = message(feature)
+    elif feature in SERVER_BLOCKED and _multiuser():
+        text = SERVER_BLOCKED[feature]
+    else:
         return
     if error is None:
         from .api import InputError as error
-    raise error(message(feature))
+    raise error(text)
 
 
 def apply_caps() -> bool:
@@ -83,7 +108,9 @@ def apply_caps() -> bool:
 def status() -> Dict[str, Any]:
     """GET /api/demo/status：网页据此显示演示横幅、隐藏不可用的功能。"""
     on = enabled()
-    return {"demo": on, "shared": shared(), "banner": (SHARED_BANNER if shared() else BANNER) if on else None,
+    multi = _multiuser()
+    banner = (MULTIUSER_BANNER if multi else SHARED_BANNER if shared() else BANNER) if on else None
+    return {"demo": on, "shared": shared() and not multi, "multiuser": multi, "banner": banner,
             "disabled": sorted(FEATURES) if on else [], "messages": FEATURES if on else {},
             "limits": DEMO_LIMITS if on else None,
             "max_upload_mb": (DEMO_MAX_UPLOAD // 1024 // 1024) if on else None}
