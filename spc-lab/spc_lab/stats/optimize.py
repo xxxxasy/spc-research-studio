@@ -3,8 +3,11 @@
 两类问题：
   统计设计   EWMA（λ, L）或 CUSUM（k, h）：在 ARL0 ≥ 目标的约束下，让某个偏移（或一段偏移的平均）的 ARL1 最小。
              ARL 用 Brook–Evans 马尔可夫链近似（零状态、渐近控制限），比蒙特卡洛快几个数量级，结果确定。
-  经济设计   X̄ 图（样本量 n、抽样间隔 h、控制限宽度 L）：Lorenzen–Vance（1986）单位时间期望费用最小；
+  经济设计   X̄ 图（样本量 n、抽样间隔 h、控制限宽度 L）、EWMA 图（n、h、λ、L）或 CUSUM 图（n、h、k、H）：
+             Lorenzen–Vance（1986）单位时间期望费用最小；EWMA / CUSUM 的 ARL 用马尔可夫链。
              可加统计约束（ARL0 下限、ARL1 上限），即经济统计设计（Saniga 1989）。
+  报告       表中参数按显示精度取整，ARL 和费用按取整后的参数重算（参数代回去即可复现表中数值）；
+             各算法的结果差异在数值误差以内时视为等价（见 _equivalence）。
 优化器全部自己实现（只用 numpy），给定随机种子结果可复现；每种方法用同样的评价次数预算，便于公平比较。
 """
 from __future__ import annotations
@@ -91,9 +94,30 @@ def arl_shewhart(L: float, delta: float = 0.0, n: int = 1) -> float:
     return 1.0 / p if p > 0 else float("inf")
 
 
-def calibrate(kind: str, fixed: float, target: float, lo: float = 0.5, hi: float = 6.0) -> float:
-    """给定 λ（EWMA）或 k（CUSUM），用二分法求让 ARL0 等于目标的 L 或 h。"""
-    f = (lambda v: arl_ewma(fixed, v)) if kind == "ewma" else (lambda v: arl_cusum(fixed, v))
+# 马尔可夫链状态数：搜索时用较少状态（快），最后报告时用较多状态（误差约为 1/m²，见 arl_fine）
+ARL_COARSE = {"ewma": 101, "cusum": 80}
+ARL_FINE = {"ewma": 301, "cusum": 300}
+
+
+def arl_chain(chart: str, a: float, b: float, delta: float = 0.0, m: Optional[int] = None) -> float:
+    """EWMA（a = λ，b = L）或 CUSUM（a = k，b = h）的零状态 ARL，m 为马尔可夫链状态数。"""
+    if chart == "ewma":
+        return arl_ewma(a, b, delta, m or ARL_COARSE["ewma"])
+    return arl_cusum(a, b, delta, m or ARL_COARSE["cusum"])
+
+
+def arl_fine(chart: str, a: float, b: float, delta: float = 0.0) -> Dict[str, float]:
+    """细网格 ARL 及其离散化误差估计：Brook–Evans 近似的误差约与 1/m² 成正比，
+    用粗、细两个网格的差按 Richardson 外推估计细网格的剩余误差 |A_f − A_c|·m_c²/(m_f² − m_c²)。"""
+    mc, mf = ARL_COARSE[chart], ARL_FINE[chart]
+    ac, af = arl_chain(chart, a, b, delta, mc), arl_chain(chart, a, b, delta, mf)
+    err = abs(af - ac) * mc ** 2 / (mf ** 2 - mc ** 2) if math.isfinite(af) and math.isfinite(ac) else float("inf")
+    return {"arl": af, "err": err, "rel_err": err / af if af and math.isfinite(af) else float("inf")}
+
+
+def calibrate(kind: str, fixed: float, target: float, lo: float = 0.5, hi: float = 6.0, m: Optional[int] = None) -> float:
+    """给定 λ（EWMA）或 k（CUSUM），用二分法求让 ARL0 等于目标的 L 或 h（m 为马尔可夫链状态数，默认粗网格）。"""
+    f = (lambda v: arl_chain(kind, fixed, v, 0.0, m))
     if kind == "cusum":
         hi = 30.0
     if f(hi) < target:
@@ -107,6 +131,28 @@ def calibrate(kind: str, fixed: float, target: float, lo: float = 0.5, hi: float
         if hi - lo < 1e-5:
             break
     return (lo + hi) / 2
+
+
+def calibrate_fine(kind: str, fixed: float, target: float) -> float:
+    """先用粗网格二分，再用细网格做几步割线法，让细网格 ARL0 等于目标。"""
+    v0 = calibrate(kind, fixed, target)
+    g = lambda v: math.log(arl_chain(kind, fixed, v, 0.0, ARL_FINE[kind])) - math.log(target)
+    a, b = v0, v0 * 1.003
+    ga, gb = g(a), g(b)
+    for _ in range(8):
+        if gb == ga:
+            break
+        c = b - gb * (b - a) / (gb - ga)
+        a, ga, b, gb = b, gb, c, g(c)
+        if abs(b - a) < 1e-7:
+            break
+    return b
+
+
+def snap(v: float, nd: int = 4, up: bool = False) -> float:
+    """把参数取到 nd 位小数（显示的就是计算用的）；up = True 时向上取（控制限宽度向上取保证 ARL0 不低于目标）。"""
+    f = 10 ** nd
+    return math.ceil(v * f - 1e-9) / f if up else round(v * f) / f
 
 
 # ---------------------------------------------------------------- 优化器
@@ -328,6 +374,13 @@ def statistical_design(chart: str = "ewma", delta: float = 1.0, delta_hi: Option
             return 1e4 + 1e4 * (1 - a0 / arl0) + a1
         return a1
 
+    def fine_eval(x: Sequence[float]) -> Dict[str, float]:
+        f0 = arl_fine(chart, x[0], x[1], 0.0)
+        f1 = [arl_fine(chart, x[0], x[1], d) for d in shifts]
+        a1 = float(np.mean([f["arl"] for f in f1]))
+        e1 = float(np.mean([f["err"] for f in f1]))
+        return {"arl0": f0["arl"], "arl1": a1, "err0": f0["err"], "err1": e1, "rel_err": e1 / a1 if a1 else float("inf")}
+
     methods = _methods(methods)
     runs = []
     for mth in methods:
@@ -336,35 +389,42 @@ def statistical_design(chart: str = "ewma", delta: float = 1.0, delta_hi: Option
         row = {"method": mth, "name": METHODS[mth], "evals": res["evals"], "seconds": r(res["seconds"], 3),
                "history": res["history"], "feasible": False}
         if x is not None:
-            a0 = arl(x, 0.0)
-            row.update({"x": {n: r(v, 5) for n, v in zip(names, x)}, "objective": r(res["f"]), "arl0": r(a0),
-                        "arl1": r(float(np.mean([arl(x, d) for d in shifts]))), "feasible": a0 >= arl0 * (1 - 1e-9)})
-            # 约束修复：第一个参数不变，把第二个参数（L 或 h）校准到 ARL0 恰好等于目标。
+            # 报告用的设计：参数取到 4 位小数，ARL 用细网格马尔可夫链按这组取整后的参数重算，
+            # 所以表里的参数代回去就能复现表里的 ARL0、ARL1（审计第 14、15 条）。
+            raw_x = np.array([snap(x[0]), snap(x[1])])
+            fr = fine_eval(raw_x)
+            raw = {"x": {n: float(v) for n, v in zip(names, raw_x)}, "arl0": r(fr["arl0"]), "arl1": r(fr["arl1"]),
+                   "feasible": fr["arl0"] >= arl0 * (1 - 1e-9), "search_objective": r(res["f"])}
+            row.update({"x": raw["x"], "objective": r(fr["arl1"]), "arl0": raw["arl0"], "arl1": raw["arl1"],
+                        "feasible": raw["feasible"], "markov_err": r(fr["err1"], 3), "markov_rel_err": r(fr["rel_err"], 3)})
+            # 约束修复：第一个参数不变，把第二个参数（L 或 h）用细网格校准到 ARL0 = 目标，再向上取到 4 位小数。
             # 罚函数法很难正好停在约束边界上，修复后通常还能再降一点 ARL1；原始结果保留在 raw 里。
             if polish:
                 try:
-                    v2 = calibrate(chart, float(x[0]), arl0)
+                    v2 = snap(calibrate_fine(chart, float(raw_x[0]), arl0), up=True)
                     if lo[1] <= v2 <= hi[1]:
-                        px = np.array([x[0], v2])
-                        a1p = float(np.mean([arl(px, d) for d in shifts]))
-                        if not row["feasible"] or a1p < row["arl1"]:
-                            row["raw"] = {"x": row["x"], "arl0": row["arl0"], "arl1": row["arl1"], "feasible": row["feasible"]}
-                            row.update({"x": {n: r(v, 5) for n, v in zip(names, px)}, "objective": r(a1p),
-                                        "arl0": r(arl(px, 0.0)), "arl1": r(a1p), "feasible": True, "polished": True})
+                        px = np.array([raw_x[0], v2])
+                        fp = fine_eval(px)
+                        if fp["arl0"] >= arl0 * (1 - 1e-9) and (not raw["feasible"] or fp["arl1"] < fr["arl1"]):
+                            row["raw"] = raw
+                            row.update({"x": {n: float(v) for n, v in zip(names, px)}, "objective": r(fp["arl1"]),
+                                        "arl0": r(fp["arl0"]), "arl1": r(fp["arl1"]), "feasible": True, "polished": True,
+                                        "markov_err": r(fp["err1"], 3), "markov_rel_err": r(fp["rel_err"], 3)})
                 except StatsError:
                     pass
         runs.append(row)
     feasible = [rw for rw in runs if rw["feasible"]]
     best = min(feasible, key=lambda rw: rw["objective"]) if feasible else None
+    equivalence = _equivalence(runs, best, numeric_floor=1e-3)
 
     # 参照：按惯例取一组常用参数，校准到同一个 ARL0 再比较
     ref_fixed = 0.2 if chart == "ewma" else 0.5
     ref = None
     try:
-        ref_v = calibrate(chart, ref_fixed, arl0)
+        ref_v = snap(calibrate_fine(chart, ref_fixed, arl0), up=True)
         rx = np.array([ref_fixed, ref_v])
-        ref = {"x": {names[0]: ref_fixed, names[1]: r(ref_v, 5)}, "arl0": r(arl(rx, 0.0)),
-               "arl1": r(float(np.mean([arl(rx, d) for d in shifts])))}
+        fr = fine_eval(rx)
+        ref = {"x": {names[0]: ref_fixed, names[1]: ref_v}, "arl0": r(fr["arl0"]), "arl1": r(fr["arl1"])}
     except StatsError:
         pass
 
@@ -383,14 +443,41 @@ def statistical_design(chart: str = "ewma", delta: float = 1.0, delta_hi: Option
 
     out = {"problem": "statistical", "chart": chart, "names": names, "bounds": {n: [lo[i], hi[i]] for i, n in enumerate(names)},
            "delta": delta, "delta_hi": float(delta_hi) if delta_hi is not None else None, "shifts": [r(v, 3) for v in shifts],
-           "arl0_target": arl0, "runs": runs, "best": best, "reference": ref,
+           "arl0_target": arl0, "runs": runs, "best": best, "reference": ref, "equivalence": equivalence,
+           "markov_states": {"search": ARL_COARSE[chart], "report": ARL_FINE[chart]},
            "curve": {"delta": grid_d, "series": curves}, "landscape": land, "budget": int(budget), "seed": int(seed), "polish": bool(polish),
-           "method_note": {"zh": "ARL 用 Brook–Evans 马尔可夫链近似（零状态、渐近控制限）",
-                           "en": "ARL by the Brook–Evans Markov chain approximation (zero state, asymptotic limits)"}}
+           "method_note": {"zh": f"ARL 用 Brook–Evans 马尔可夫链近似（零状态、渐近控制限）；搜索时 {ARL_COARSE[chart]} 个状态，"
+                                 f"表中数值按显示的（4 位小数）参数用 {ARL_FINE[chart]} 个状态重算",
+                           "en": f"ARL by the Brook–Evans Markov chain approximation (zero state, asymptotic limits); {ARL_COARSE[chart]} states "
+                                 f"during the search, table values recomputed with {ARL_FINE[chart]} states from the displayed (4-decimal) parameters"}}
     if verify and best:
         bx = np.array([best["x"][n] for n in names])
         out["verify"] = simulate_arl(chart, bx, [0.0, delta], reps=int(verify), seed=seed)
     return out
+
+
+def _equivalence(runs: List[Dict[str, Any]], best: Optional[Dict[str, Any]], numeric_floor: float = 1e-3,
+                 practical: float = 0.01) -> Optional[Dict[str, Any]]:
+    """各方法结果之间的差异是否超出数值误差（审计第 15 条）。
+    数值容差 = max(3 × 最优设计的马尔可夫链相对误差估计, numeric_floor)；差异在容差内视为“等价”，
+    在 1% 以内视为“实际意义上等价”。给每个可行的运行写上 rel_gap、equivalent。"""
+    if not best:
+        return None
+    b = float(best["objective"])
+    tol = max(3 * float(best.get("markov_rel_err") or 0.0), numeric_floor)
+    tied, close = [], []
+    for rw in runs:
+        if not rw.get("feasible"):
+            continue
+        gap = (float(rw["objective"]) - b) / b if b else 0.0
+        rw["rel_gap"] = r(gap, 4)
+        rw["equivalent"] = gap <= tol
+        rw["practically_equivalent"] = gap <= practical
+        (tied if gap <= tol else close if gap <= practical else []).append(rw["method"])
+    feas = [rw for rw in runs if rw.get("feasible")]
+    return {"tol_numeric": r(tol, 3), "tol_practical": practical, "tied": tied, "close": close,
+            "all_tied": len(tied) == len(feas) and len(feas) > 1, "n_feasible": len(feas),
+            "max_gap": r(max(float(rw.get("rel_gap") or 0) for rw in feas), 4) if feas else None}
 
 
 def _landscape(arl: Callable, lo: Sequence[float], hi: Sequence[float], shifts: np.ndarray, arl0: float,
@@ -421,7 +508,7 @@ def simulate_arl(chart: str, x: Sequence[float], deltas: Sequence[float], reps: 
     """用蒙特卡洛核对马尔可夫链给出的 ARL（同样的定义：零状态、渐近控制限）。"""
     if not 100 <= reps <= 20000:
         raise StatsError("核对用的重复次数须在 100 到 20000 之间")
-    marks = [arl_ewma(*x, d) if chart == "ewma" else arl_cusum(*x, d) for d in deltas]
+    marks = [arl_chain(chart, x[0], x[1], d, ARL_FINE[chart]) for d in deltas]
     if reps * max(marks) > 3e7:
         raise StatsError("蒙特卡洛核对的计算量太大（重复次数 × ARL 超过 3000 万），请减少重复次数")
     rng = np.random.default_rng(int(seed) + 7919)
@@ -454,7 +541,8 @@ def simulate_arl(chart: str, x: Sequence[float], deltas: Sequence[float], reps: 
         run[alive] = max_len
         mean = float(run.mean())
         se = float(run.std(ddof=1) / math.sqrt(reps))
-        out.append({"delta": d, "arl_mc": r(mean), "se": r(se), "arl_markov": r(arl_ewma(*x, d) if chart == "ewma" else arl_cusum(*x, d)),
+        mk = arl_chain(chart, x[0], x[1], d, ARL_FINE[chart])
+        out.append({"delta": d, "arl_mc": r(mean), "se": r(se), "arl_markov": r(mk), "z": r((mean - mk) / se, 3) if se > 0 else None,
                     "reps": reps, "censored": int(alive.sum())})
     return out
 
@@ -494,12 +582,10 @@ ECON_LABELS = {
 }
 
 
-def econ_cost(n: float, h: float, L: float, p: Dict[str, float]) -> Dict[str, float]:
-    """Lorenzen–Vance 模型：返回单位时间期望费用及其组成。n 样本量、h 抽样间隔（小时）、L 控制限宽度。"""
+def econ_cost_arl(n: float, h: float, arl0: float, arl1: float, p: Dict[str, float]) -> Dict[str, float]:
+    """Lorenzen–Vance (1986) 单位时间期望费用，用控制图的 ARL0、ARL1（以样本数计）表示，适用于任何控制图。
+    n 样本量、h 抽样间隔（小时）。"""
     th = p["theta"]
-    alpha = float(phi(-L) * 2)
-    power = float(phi(-L + p["delta"] * math.sqrt(n)) + phi(-L - p["delta"] * math.sqrt(n)))
-    arl0, arl1 = 1 / alpha, 1 / power
     e = math.exp(-th * h)
     s = e / (1 - e)                                           # 受控期间平均抽样次数
     tau = (1 - (1 + th * h) * e) / (th * (1 - e))             # 原因发生时刻在两次抽样之间的平均位置
@@ -512,14 +598,62 @@ def econ_cost(n: float, h: float, L: float, p: Dict[str, float]) -> Dict[str, fl
     sampling = (p["a"] + p["b"] * n) / h * (1 / th - tau + n * p["E"] + h * arl1 + g1 * p["T1"] + g2 * p["T2"])
     EC = quality + false_alarm + repair + sampling
     return {"cost": EC / ET, "cycle": ET, "quality": quality / ET, "false_alarm": false_alarm / ET,
-            "repair": repair / ET, "sampling": sampling / ET, "arl0": arl0, "arl1": arl1, "alpha": alpha, "power": power,
+            "repair": repair / ET, "sampling": sampling / ET, "arl0": arl0, "arl1": arl1,
             "false_alarms_per_cycle": s / arl0}
+
+
+def econ_cost(n: float, h: float, L: float, p: Dict[str, float]) -> Dict[str, float]:
+    """X̄ 图（控制限 ±L·σ/√n）的 Lorenzen–Vance 费用：ARL0 = 1/α、ARL1 = 1/(1 − β) 是精确值。"""
+    alpha = float(phi(-L) * 2)
+    power = float(phi(-L + p["delta"] * math.sqrt(n)) + phi(-L - p["delta"] * math.sqrt(n)))
+    out = econ_cost_arl(n, h, 1 / alpha, 1 / power, p)
+    out.update({"alpha": alpha, "power": power})
+    return out
+
+
+# 经济设计的控制图：变量名、第 3、4 个变量的默认搜索范围、搜索 / 报告用的马尔可夫链状态数
+ECON_CHARTS = {
+    "xbar": {"names": ["n", "h", "L"], "zh": "X̄ 图", "en": "X̄ chart"},
+    "ewma": {"names": ["n", "h", "λ", "L"], "zh": "EWMA 图", "en": "EWMA chart", "p1": (0.02, 1.0), "p2": (1.5, 3.8),
+             "m_search": 61, "m_report": 301},
+    "cusum": {"names": ["n", "h", "k", "H"], "zh": "CUSUM 图", "en": "CUSUM chart", "p1": (0.0, 3.0), "p2": (0.5, 12.0),
+              "m_search": 50, "m_report": 300},
+}
+
+
+def econ_eval(chart: str, x: Sequence[float], p: Dict[str, float], m: Optional[int] = None) -> Dict[str, float]:
+    """按控制图计算 Lorenzen–Vance 费用。EWMA / CUSUM 的 ARL 用 Brook–Evans 马尔可夫链（零状态），
+    子组均值的偏移为 δ·√n（Montgomery, Torng, Cochran & Lawrence 1995 的 EWMA 经济设计也这样处理）。"""
+    n, h = float(x[0]), float(x[1])
+    if chart == "xbar":
+        return econ_cost(n, h, float(x[2]), p)
+    spec = ECON_CHARTS[chart]
+    m = m or spec["m_search"]
+    a, b = float(x[2]), float(x[3])
+    arl0 = arl_chain(chart, a, b, 0.0, m)
+    arl1 = arl_chain(chart, a, b, p["delta"] * math.sqrt(n), m)
+    if not (math.isfinite(arl0) and math.isfinite(arl1)):
+        raise StatsError("ARL 无法计算")
+    return econ_cost_arl(n, h, arl0, arl1, p)
+
+
+def _econ_snap(chart: str, x: Sequence[float]) -> List[float]:
+    """报告用的设计：n 取整，h 取 3 位小数，其余参数取 4 位小数；费用和 ARL 都按这组取整后的值重算（审计第 14 条）。"""
+    out = [float(int(round(x[0]))), max(snap(float(x[1]), 3), 0.001)]
+    out += [snap(float(v), 4) for v in x[2:]]
+    return out
 
 
 def economic_design(params: Optional[Dict[str, Any]] = None, methods: Sequence[str] = ("ga", "pso", "sa", "grid"),
                     budget: int = 600, seed: int = 1, n_max: int = 30, h_range: Sequence[float] = (0.1, 8.0),
                     L_range: Sequence[float] = (1.5, 4.0), min_arl0: Optional[float] = None,
-                    max_arl1: Optional[float] = None) -> Dict[str, Any]:
+                    max_arl1: Optional[float] = None, chart: str = "xbar",
+                    p1_range: Optional[Sequence[float]] = None, p2_range: Optional[Sequence[float]] = None) -> Dict[str, Any]:
+    """Lorenzen–Vance 经济设计（可加统计约束成为经济统计设计）。chart = xbar（n, h, L）、ewma（n, h, λ, L）、cusum（n, h, k, H）。
+    EWMA / CUSUM 时 p1_range、p2_range 是 λ / k 与 L / H 的搜索范围（L_range 只用于 X̄ 图；EWMA / CUSUM 时若给了
+    p2_range 以外的 L_range 也按 p2_range 处理）。"""
+    if chart not in ECON_CHARTS:
+        raise StatsError("经济设计的控制图须为 xbar、ewma 或 cusum")
     p = dict(ECON_DEFAULT)
     for k, v in (params or {}).items():
         if k not in p or v is None or v == "":
@@ -541,25 +675,55 @@ def economic_design(params: Optional[Dict[str, Any]] = None, methods: Sequence[s
     if not 2 <= n_max <= 100:
         raise StatsError("样本量上限须在 2 到 100 之间")
     h_lo, h_hi = float(h_range[0]), float(h_range[1])
-    L_lo, L_hi = float(L_range[0]), float(L_range[1])
     if not (0.01 <= h_lo < h_hi <= 48):
         raise StatsError("抽样间隔范围须在 0.01 到 48 小时之间")
-    if not (0.5 <= L_lo < L_hi <= 6):
-        raise StatsError("控制限宽度范围须在 0.5 到 6 之间")
     for nm, v in (("min_arl0", min_arl0), ("max_arl1", max_arl1)):
         if v is not None and not 1 <= float(v) <= 1e6:
             raise StatsError("统计约束须在 1 到 1000000 之间")
+    spec = ECON_CHARTS[chart]
+    names = spec["names"]
+    if chart == "xbar":
+        L_lo, L_hi = float(L_range[0]), float(L_range[1])
+        if not (0.5 <= L_lo < L_hi <= 6):
+            raise StatsError("控制限宽度范围须在 0.5 到 6 之间")
+        lo, hi, integer = [1, h_lo, L_lo], [n_max, h_hi, L_hi], [True, False, False]
+        bounds_extra = {"L": [L_lo, L_hi]}
+    else:
+        r1 = [float(v) for v in (p1_range or spec["p1"])]
+        r2 = [float(v) for v in (p2_range or spec["p2"])]
+        if not (spec["p1"][0] <= r1[0] < r1[1] <= spec["p1"][1]):
+            raise StatsError(f"{names[2]} 的范围须在 {spec['p1'][0]} 到 {spec['p1'][1]} 之内，且下限小于上限")
+        if not (spec["p2"][0] <= r2[0] < r2[1] <= spec["p2"][1] * 1.5):
+            raise StatsError(f"{names[3]} 的范围须在 {spec['p2'][0]} 到 {spec['p2'][1] * 1.5:g} 之内，且下限小于上限")
+        if chart == "ewma" and r1[0] <= 0:
+            raise StatsError("λ 须大于 0")
+        lo, hi, integer = [1, h_lo, r1[0], r2[0]], [n_max, h_hi, r1[1], r2[1]], [True, False, False, False]
+        bounds_extra = {names[2]: r1, names[3]: r2}
+    m_report = spec.get("m_report")
 
-    def objective(x: np.ndarray) -> float:
-        c = econ_cost(x[0], x[1], x[2], p)
+    def penalty(c: Dict[str, float]) -> float:
         pen = 0.0
         if min_arl0 is not None and c["arl0"] < float(min_arl0):
             pen += 1 - c["arl0"] / float(min_arl0)
         if max_arl1 is not None and c["arl1"] > float(max_arl1):
             pen += c["arl1"] / float(max_arl1) - 1
+        return pen
+
+    def objective(x: np.ndarray) -> float:
+        c = econ_eval(chart, x, p)
+        pen = penalty(c)
         return c["cost"] * (1 + 10 * pen) + (1e3 * pen if pen else 0.0)
 
-    lo, hi, integer = [1, h_lo, L_lo], [n_max, h_hi, L_hi], [True, False, False]
+    def report(x: Sequence[float]) -> Dict[str, float]:
+        c = econ_eval(chart, x, p, m_report)
+        if chart != "xbar":          # 马尔可夫链误差估计：搜索网格与报告网格的费用差（Richardson 外推，误差 ∝ 1/m²）
+            cs = econ_eval(chart, x, p)
+            ms = spec["m_search"]
+            c["rel_err"] = abs(c["cost"] - cs["cost"]) * ms ** 2 / (m_report ** 2 - ms ** 2) / c["cost"]
+        else:
+            c["rel_err"] = 0.0
+        return c
+
     methods = _methods(methods)
     runs = []
     for mth in methods:
@@ -568,37 +732,54 @@ def economic_design(params: Optional[Dict[str, Any]] = None, methods: Sequence[s
         row = {"method": mth, "name": METHODS[mth], "evals": res["evals"], "seconds": r(res["seconds"], 3),
                "history": res["history"], "feasible": False}
         if x is not None:
-            c = econ_cost(x[0], x[1], x[2], p)
+            sx = _econ_snap(chart, x)
+            try:
+                c = report(sx)
+            except StatsError:
+                runs.append(row)
+                continue
             ok = (min_arl0 is None or c["arl0"] >= float(min_arl0) * (1 - 1e-9)) and \
                  (max_arl1 is None or c["arl1"] <= float(max_arl1) * (1 + 1e-9))
-            row.update({"x": {"n": int(x[0]), "h": r(x[1], 4), "L": r(x[2], 4)}, "objective": r(c["cost"]),
-                        "arl0": r(c["arl0"]), "arl1": r(c["arl1"]), "feasible": ok})
+            xd = {nm: (int(v) if nm == "n" else v) for nm, v in zip(names, sx)}
+            row.update({"x": xd, "objective": r(c["cost"], 8), "arl0": r(c["arl0"], 8), "arl1": r(c["arl1"], 8),
+                        "feasible": ok, "search_objective": r(res["f"]), "markov_rel_err": r(c["rel_err"], 3)})
         runs.append(row)
     feasible = [rw for rw in runs if rw["feasible"]]
     best = min(feasible, key=lambda rw: rw["objective"]) if feasible else None
+    equivalence = _equivalence(runs, best, numeric_floor=1e-4 if chart == "xbar" else 1e-3)
     detail = None
     sens = None
     if best:
-        bx = best["x"]
-        c = econ_cost(bx["n"], bx["h"], bx["L"], p)
-        detail = {k: r(v) for k, v in c.items()}
-        # 灵敏度：最优 n、L 固定时，费用随 h 的变化；h、L 固定时随 n 的变化
+        bx = [best["x"][nm] for nm in names]
+        c = report(bx)
+        detail = {k: r(v, 8) for k, v in c.items()}
+        # 灵敏度：其余变量固定在最优值时，费用随 h、随 n 的变化（EWMA / CUSUM 用搜索网格的马尔可夫链）
         hs = np.linspace(h_lo, h_hi, 40)
         ns = list(range(1, n_max + 1))
-        sens = {"h": [r(v, 4) for v in hs], "cost_h": [r(econ_cost(bx["n"], v, bx["L"], p)["cost"]) for v in hs],
-                "n": ns, "cost_n": [r(econ_cost(v, bx["h"], bx["L"], p)["cost"]) for v in ns]}
-    # 参照：常见的 n=5、h=1、L=3
+        sens = {"h": [r(v, 4) for v in hs], "cost_h": [r(econ_eval(chart, [bx[0], v] + bx[2:], p)["cost"]) for v in hs],
+                "n": ns, "cost_n": [r(econ_eval(chart, [v, bx[1]] + bx[2:], p)["cost"]) for v in ns]}
+    # 参照：X̄ 图 n=5、h=1、L=3；EWMA λ=0.2、CUSUM k=0.5，第二个参数校准到 ARL0 ≈ 370（细网格）
     ref = None
     if 5 <= n_max and h_lo <= 1 <= h_hi:
-        rc = econ_cost(5, 1.0, 3.0, p)
-        ref = {"x": {"n": 5, "h": 1.0, "L": 3.0}, "cost": r(rc["cost"]), "arl0": r(rc["arl0"]), "arl1": r(rc["arl1"])}
-    return {"problem": "economic", "chart": "xbar", "names": ["n", "h", "L"], "params": p,
+        if chart == "xbar":
+            rx = [5, 1.0, 3.0]
+        else:
+            a = 0.2 if chart == "ewma" else 0.5
+            rx = [5, 1.0, a, snap(calibrate_fine(chart, a, 370.0), up=True)]
+        rc = report(rx)
+        ref = {"x": {nm: v for nm, v in zip(names, rx)}, "cost": r(rc["cost"], 8), "arl0": r(rc["arl0"]), "arl1": r(rc["arl1"])}
+    note_zh = "Lorenzen–Vance（1986）单位时间期望费用模型，假定过程失控后保持偏移直到修复"
+    note_en = "Lorenzen–Vance (1986) expected cost per hour; the shift persists until repair"
+    if chart != "xbar":
+        note_zh += f"；ARL 用马尔可夫链（零状态，搜索时 {spec['m_search']} 个状态，表中按显示的参数用 {m_report} 个状态重算）"
+        note_en += f"; ARLs by Markov chain (zero state; {spec['m_search']} states during the search, table values recomputed " \
+                   f"with {m_report} states from the displayed parameters)"
+    return {"problem": "economic", "chart": chart, "chart_name": {"zh": spec["zh"], "en": spec["en"]}, "names": names, "params": p,
             "labels": {k: {"zh": v[0], "en": v[1]} for k, v in ECON_LABELS.items()},
-            "bounds": {"n": [1, n_max], "h": [h_lo, h_hi], "L": [L_lo, L_hi]},
-            "constraints": {"min_arl0": min_arl0, "max_arl1": max_arl1}, "runs": runs, "best": best,
+            "bounds": dict({"n": [1, n_max], "h": [h_lo, h_hi]}, **bounds_extra),
+            "constraints": {"min_arl0": min_arl0, "max_arl1": max_arl1}, "runs": runs, "best": best, "equivalence": equivalence,
             "detail": detail, "sensitivity": sens, "reference": ref, "budget": int(budget), "seed": int(seed),
-            "method_note": {"zh": "Lorenzen–Vance（1986）单位时间期望费用模型，假定过程失控后保持偏移直到修复",
-                            "en": "Lorenzen–Vance (1986) expected cost per hour; the shift persists until repair"}}
+            "method_note": {"zh": note_zh, "en": note_en}}
 
 
 def _methods(methods: Sequence[str]) -> List[str]:

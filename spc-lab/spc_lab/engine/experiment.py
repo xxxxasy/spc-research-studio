@@ -66,7 +66,9 @@ def expand_faults(cfg: Dict[str, Any]) -> List[FaultSpec]:
 
 
 def run_experiment(cfg_in: Dict[str, Any], export_runs: bool = False,
-                   progress=lambda msg: None) -> Dict[str, Any]:
+                   progress=lambda msg: None, skip_failed: bool = False) -> Dict[str, Any]:
+    """skip_failed=True：某个控制图校准或模拟失败（如目标 ARL₀ 不可达）时不终止整批，
+    把它记入结果的 failed 列表（name、error、info），其余控制图照常给出；全部失败时仍抛出第一个错误。"""
     cfg = _defaults(cfg_in)
     phash = protocol_hash(cfg)
     process = ProcessSpec.from_dict(cfg.get("process", {}))
@@ -79,7 +81,35 @@ def run_experiment(cfg_in: Dict[str, Any], export_runs: bool = False,
     results = []
     t_start = time.time()
 
+    failed: List[Dict[str, Any]] = []
+    first_err: Optional[BaseException] = None
     for ci, chart in enumerate(charts):
+        name = chart.label()
+        try:
+            results.append(_one_chart(cfg, process, chart, ci, faults, cal, seed, target, export_runs, rows, progress))
+        except (RuntimeError, ValueError, FloatingPointError, np.linalg.LinAlgError) as e:
+            if not skip_failed:
+                raise
+            first_err = first_err or e
+            failed.append({"name": name, "error": str(e), "info": getattr(e, "info", None)})
+    if failed and not results:
+        raise first_err
+
+    out: Dict[str, Any] = {
+        "schema": RESULT_SCHEMA, "protocol_hash": phash, "config": cfg, "environment": environment(),
+        "process": process.to_dict(), "results": results,
+        "seconds": round(time.time() - t_start, 2),
+        "warnings": _warnings(cfg, results),
+    }
+    if failed:
+        out["failed"] = failed
+        out["warnings"] += [f"{f['name']}: 未完成 —— {f['error']}" for f in failed]
+    if export_runs:
+        out["runs"] = rows
+    return out
+
+
+def _one_chart(cfg, process, chart, ci, faults, cal, seed, target, export_runs, rows, progress) -> Dict[str, Any]:
         name = chart.label()
         t0 = time.time()
         if cal["mode"] == "calibrated":
@@ -113,19 +143,9 @@ def run_experiment(cfg_in: Dict[str, Any], export_runs: bool = False,
             if export_runs:
                 rows += to_spc_runs_rows(oc, name, s["scenario"], "OC")
 
-        results.append({"chart": chart.to_dict(), "name": name, "h": h, "calibration": calib,
-                        "ic_validation": {**ic_sum, "status": status}, "oc": oc_list,
-                        "seconds": round(time.time() - t0, 2)})
-
-    out: Dict[str, Any] = {
-        "schema": RESULT_SCHEMA, "protocol_hash": phash, "config": cfg, "environment": environment(),
-        "process": process.to_dict(), "results": results,
-        "seconds": round(time.time() - t_start, 2),
-        "warnings": _warnings(cfg, results),
-    }
-    if export_runs:
-        out["runs"] = rows
-    return out
+        return {"chart": chart.to_dict(), "name": name, "h": h, "calibration": calib,
+                "ic_validation": {**ic_sum, "status": status}, "oc": oc_list,
+                "seconds": round(time.time() - t0, 2)}
 
 
 def _warnings(cfg: Dict[str, Any], results: List[Dict[str, Any]]) -> List[str]:

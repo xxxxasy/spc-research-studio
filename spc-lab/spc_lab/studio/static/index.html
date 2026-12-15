@@ -118,6 +118,7 @@
     <select id="preset"></select>
     <div id="why" class="why"></div>
   </div>
+  <div id="simSettingsHome"><div id="simSettings">
   <div class="panel">
     <h2>2. 过程</h2>
     <div class="row">
@@ -151,7 +152,7 @@
     <select id="ftype">
       <option value="none">无故障（在控）</option><option value="mean_shift">均值偏移 x+δ</option>
       <option value="sd_scale">标准差放大 x·(1+δ)</option><option value="variance_scale">方差放大 x·√(1+δ)</option>
-      <option value="drift">渐进漂移</option></select>
+      <option value="drift">线性漂移</option></select>
     <div class="row" id="faultParams">
       <div><label for="delta">δ（单条演示用）</label><input id="delta" type="number" step="0.25" value="1"></div>
       <div><label for="tau">τ（第几个点开始）</label><input id="tau" type="number" step="1" min="1" value="100"></div>
@@ -169,6 +170,7 @@
     <label for="seed">随机种子（相同种子结果可复现）</label>
     <input id="seed" type="number" step="1" min="0" value="20261212">
   </div>
+  </div></div>
 </section>
 
 <section>
@@ -192,9 +194,70 @@
       <div><label for="precision">精度</label>
         <select id="precision"><option value="fast">快速（约 1 秒）</option><option value="std" selected>标准</option><option value="fine">精细（较慢）</option></select></div>
     </div>
+    <div class="row">
+      <div><label for="arlMode">参数</label>
+        <select id="arlMode"><option value="known">已知（理想情形）</option><option value="estimated">估计参数（第一阶段样本）</option></select></div>
+      <div><label for="arlSteady">τ &gt; 1 时的口径</label>
+        <select id="arlSteady"><option value="conditional">条件 CED（只计 τ 前没有误报的运行）</option><option value="cyclic">循环稳态（τ 前误报后重置继续）</option></select></div>
+      <div><label for="mlReps">机器学习图：训练样本重复次数</label><input id="mlReps" type="number" min="1" max="20" step="1" value="1"></div>
+    </div>
+    <div id="estBox" class="hidden">
+      <div class="row">
+        <div><label for="p1m">第一阶段样本量 m（子组数或个体观测数）</label><input id="p1m" type="number" min="2" max="20000" step="10" value="50"></div>
+        <div><label for="p1n">子组大小 n</label><input id="p1n" type="number" min="1" max="25" step="1" value="1"></div>
+        <div><label for="p1est">σ 估计</label><select id="p1est"></select></div>
+      </div>
+      <div class="row">
+        <div><label for="p1lim">控制限</label>
+          <select id="p1lim"><option value="known">代入法（把估计值当真值）</option><option value="aarl">调整到 AARL = 目标</option>
+            <option value="gicp">GICP：P(CARL₀ ≥ (1−ε)目标) ≥ 1−p</option><option value="bootstrap">自助法调整（Gandy–Kvaløy，Shewhart）</option></select></div>
+        <div><label for="p1eps">ε</label><input id="p1eps" type="number" min="0" max="0.9" step="0.05" value="0.1"></div>
+        <div><label for="p1p">p</label><input id="p1p" type="number" min="0.01" max="0.49" step="0.01" value="0.1"></div>
+      </div>
+      <div class="row">
+        <div><label for="p1crit">样本量建议的准则</label>
+          <select id="p1crit"><option value="sdarl">SDARL / 目标 ≤ 水平</option><option value="prob">P(CARL₀ ≥ (1−ε)目标) ≥ 1−p</option></select></div>
+        <div><label for="p1level">水平（SDARL 准则用）</label><input id="p1level" type="number" min="0.01" max="1" step="0.05" value="0.1"></div>
+        <div><div class="actions"><button id="runP1Size">第一阶段样本量建议</button></div></div>
+      </div>
+      <p class="small">每次重复都抽一份第一阶段样本（所有控制图共用），估计 μ、σ（多元为 μ、Σ；机器学习图用它训练），定控制限，再算第二阶段的条件 ARL。
+        结果给 AARL、SDARL、10/50/90% 分位数和 P(CARL₀ &lt; (1−ε)·目标)。文献：Jensen et al. (2006)；Saleh et al. (2015)；Gandy &amp; Kvaløy (2013)。</p>
+    </div>
     <div class="actions"><button class="primary" id="runArl">运行蒙特卡洛</button></div>
     <div id="arlMsg" class="msg"></div>
     <div id="arlOut" class="scroll"></div>
+    <details class="small" id="arlKindHelp"><summary>零状态 ARL、条件 CED 与稳态 ARL 有什么不同？</summary>
+      <p><b>零状态 ARL</b>：控制图从初值开始，故障从第 1 个点就存在（τ = 1）。EWMA、CUSUM 从初值起步，对刚开始就存在的偏移反应最快，所以零状态 ARL 偏乐观。</p>
+      <p><b>条件 CED（τ &gt; 1）</b>：故障从第 τ 个点开始，只统计 τ 之前没有误报的运行，延迟 = 报警时刻 − τ + 1。τ 足够大时，控制图状态是“至今没有报警”条件下的稳态分布（条件稳态）。</p>
+      <p><b>循环稳态</b>：τ 之前每次误报后把控制图重置为初值继续监控，故障出现时控制图处于这种“循环”分布，所有运行都计入。适合“误报后查无问题、重新开始”的实际流程。</p>
+      <p>同一张图三种口径的数值不同，论文里要写明用的是哪一种（Lucas &amp; Saccucci 1990；Knoth 2006）。</p>
+    </details>
+  </div>
+  <div class="panel" id="vsiPanel">
+    <h2>可变抽样间隔 / 可变样本量 (VSI/VSS)</h2>
+    <p class="small">统计量落在中心区（|z| ≤ w）时下一个样本用长间隔 d1、小样本 n1；落在警戒区（w &lt; |z| ≤ h）时用短间隔 d2、大样本 n2。
+      与固定间隔（每 1 个时间单位抽 n0 个）的同一控制图比较 ATS、AATS。独立正态过程、均值偏移 δ（单个观测的 σ 为单位）。</p>
+    <div class="row">
+      <div><label for="vsiChart">控制图</label><select id="vsiChart"><option value="xbar">Shewhart X̄</option><option value="ewma">EWMA</option></select></div>
+      <div id="vsiLamBox"><label for="vsiLam">λ</label><input id="vsiLam" type="number" min="0.01" max="1" step="0.05" value="0.1"></div>
+      <div><label for="vsiW">警戒限 w</label><input id="vsiW" type="number" min="0.05" step="0.05" value="0.67"></div>
+      <div><label for="vsiTarget">目标 ARL₀（定 h）</label><input id="vsiTarget" type="number" min="10" step="10" value="370.4"></div>
+    </div>
+    <div class="row">
+      <div><label for="vsiN0">固定方案样本量 n0</label><input id="vsiN0" type="number" min="1" max="100" value="5"></div>
+      <div><label for="vsiN1">宽松档 n1</label><input id="vsiN1" type="number" min="1" max="100" value="5"></div>
+      <div><label for="vsiN2">加紧档 n2</label><input id="vsiN2" type="number" min="1" max="100" value="5"></div>
+      <div><label for="vsiD2">短间隔 d2</label><input id="vsiD2" type="number" min="0.01" step="0.05" value="0.1"></div>
+      <div><label for="vsiD1">长间隔 d1</label><input id="vsiD1" type="number" min="0.01" step="0.1" value="1.9"></div>
+    </div>
+    <div class="row">
+      <div><label for="vsiMatch">d1 的取法</label><select id="vsiMatch"><option value="1">匹配：在控 ATS 与固定方案相同</option><option value="0">用我填的 d1</option></select></div>
+      <div><label for="vsiDeltas">偏移 δ（逗号分隔）</label><input id="vsiDeltas" value="0.25, 0.5, 1, 2"></div>
+      <div><label for="vsiSim">蒙特卡洛核对（路径数，0 = 不做）</label><input id="vsiSim" type="number" min="0" max="20000" step="1000" value="0"></div>
+    </div>
+    <div class="actions"><button class="primary" id="runVsi">计算 ATS / AATS</button></div>
+    <div id="vsiMsg" class="msg"></div>
+    <div id="vsiOut" class="scroll"></div>
   </div>
 </section>
 </div>
@@ -295,7 +358,7 @@
 </section>
 
 <section class="tab hidden" id="tab-cc">
-<div class="pagehead"><h1>质量控制图</h1><p>用真实或模拟数据画经典控制图，自动套用判异规则，结果上方给出智能解读。</p></div>
+<div class="pagehead"><h1>质量控制图</h1><p>用真实或模拟数据画控制图（Shewhart、EWMA、CUSUM、多元、稀有事件、非参数），自动套用判异规则，结果上方给出智能解读。</p></div>
 <div class="grid2">
 <div>
   <div class="panel">
@@ -311,6 +374,13 @@
       <optgroup label="计量型（子组）">
         <option value="xbar_r" selected>Xbar-R 图（均值-极差）</option>
         <option value="xbar_s">Xbar-S 图（均值-标准差）</option>
+        <option value="imr_r">I-MR-R 图（组间/组内）</option>
+        <option value="imr_s">I-MR-S 图（组间/组内）</option>
+      </optgroup>
+      <optgroup label="时间加权（小偏移）">
+        <option value="ewma">EWMA 图（指数加权移动平均）</option>
+        <option value="cusum">CUSUM 图（表格累积和）</option>
+        <option value="ma">MA 图（移动平均）</option>
       </optgroup>
       <optgroup label="计数型">
         <option value="p">P 图（不合格品率）</option>
@@ -320,19 +390,39 @@
         <option value="laney_p">Laney P′ 图（过度离散的不合格品率）</option>
         <option value="laney_u">Laney U′ 图（过度离散的单位缺陷数）</option>
       </optgroup>
+      <optgroup label="稀有事件">
+        <option value="g">G 图（两次稀有事件之间的数量）</option>
+        <option value="t">T 图（两次稀有事件之间的时间）</option>
+      </optgroup>
+      <optgroup label="多元（子组）">
+        <option value="t2">Hotelling T² 图（多元子组）</option>
+        <option value="gv">广义方差 |S| 图（多元子组）</option>
+      </optgroup>
+      <optgroup label="非参数（不要求正态）">
+        <option value="np_sign">符号控制图（非参数）</option>
+        <option value="np_wilcoxon">Wilcoxon 符号秩控制图（非参数）</option>
+      </optgroup>
       <optgroup label="其他">
         <option value="run">运行图（游程检验）</option>
         <option value="pareto">帕累托图</option>
       </optgroup>
     </select>
-    <label for="ccCol" id="ccColLabel">数据列</label><select id="ccCol"></select>
+    <div id="ccColBox"><label for="ccCol" id="ccColLabel">数据列</label><select id="ccCol"></select></div>
+    <div id="ccColsBox" class="hidden">
+      <label for="ccCols">变量列（按住 Ctrl 或 ⌘ 多选，2–10 个）</label><select id="ccCols" multiple size="5"></select>
+      <label class="check"><input id="ccBoth" type="checkbox"> 同时画广义方差 |S| 图</label>
+    </div>
     <div id="ccSubBox">
       <label for="ccSubMode">子组</label>
-      <select id="ccSubMode"><option value="column">按一列分组</option><option value="size">每几行一个子组</option></select>
+      <select id="ccSubMode"><option value="column">按一列分组</option><option value="size">每几行一个子组</option><option value="none">不分子组（单值）</option></select>
       <div id="ccByBox"><label for="ccBy">子组列</label><select id="ccBy"></select></div>
       <div id="ccSizeBox" class="hidden"><label for="ccSize">子组大小</label><input id="ccSize" type="number" min="2" step="1" value="5"></div>
+      <div id="ccPartialBox" class="hidden"><label for="ccPartial">不完整的子组（只有 1 个值）</label>
+        <select id="ccPartial"><option value="drop">丢弃（结果里会列出丢弃了哪些）</option><option value="include">保留（子组大小可变）</option></select></div>
+      <div id="ccMethodBox">
       <label for="ccMethod">σ 的估计方法</label>
-      <select id="ccMethod"><option value="auto">默认（Xbar-R 用 R̄/d₂，Xbar-S 用 S̄/c₄）</option><option value="rbar">平均极差 R̄ / d₂</option><option value="sbar">平均标准差 S̄ / c₄</option><option value="pooled">合并标准差 Sp / c₄</option></select>
+      <select id="ccMethod"><option value="auto">默认（与 Minitab 相同：Xbar-R 用 R̄/d₂，Xbar-S 用 S̄/c₄，EWMA、CUSUM、MA 用合并标准差）</option><option value="rbar">平均极差 R̄ / d₂（子组不等时按 d₂²/d₃² 加权）</option><option value="sbar">平均标准差 S̄ / c₄（子组不等时按 c₄²/(1−c₄²) 加权）</option><option value="pooled">合并标准差 Sp / c₄(d)</option></select>
+      </div>
     </div>
     <div id="ccPartBox" class="hidden">
       <label for="ccPart">品种（零件）列</label><select id="ccPart"></select>
@@ -345,25 +435,75 @@
       <div id="ccNConstBox"><label for="ccN">样本量（每次）</label><input id="ccN" type="number" min="1" step="1" value="100"></div>
       <div id="ccNColBox" class="hidden"><label for="ccNCol">样本量列</label><select id="ccNCol"></select></div>
     </div>
+    <div id="ccEwmaBox" class="hidden row">
+      <div><label for="ccLam">平滑系数 λ</label><input id="ccLam" type="number" min="0.01" max="1" step="0.05" value="0.2"></div>
+      <div><label for="ccLw">控制限宽度 L（σ_z 的倍数）</label><input id="ccLw" type="number" min="0.5" max="6" step="0.1" value="3"></div>
+    </div>
+    <div id="ccCusumBox" class="hidden row">
+      <div><label for="ccK">参考值 k（σ 单位，约为要检测偏移的一半）</label><input id="ccK" type="number" min="0" max="3" step="0.1" value="0.5"></div>
+      <div><label for="ccH">决策区间 h（σ 单位）</label><input id="ccH" type="number" min="0.5" max="20" step="0.5" value="4"></div>
+      <div><label for="ccFir">快速初始响应 FIR（起点 = FIR × h，0 为不用）</label><input id="ccFir" type="number" min="0" max="1" step="0.25" value="0"></div>
+    </div>
+    <div id="ccMaBox" class="hidden"><label for="ccSpan">移动平均的跨度 w</label><input id="ccSpan" type="number" min="2" max="50" step="1" value="3"></div>
+    <div id="ccRareBox" class="hidden">
+      <label for="ccEventInput">这一列是</label>
+      <select id="ccEventInput"><option value="gaps">两次事件之间的间隔（数量或时间）</option><option value="stamps">每次事件发生的时刻或累计数（自动相减）</option></select>
+      <div id="ccGBox"><label for="ccGLimits">G 图的控制限</label>
+        <select id="ccGLimits"><option value="prob">概率限（几何分布，中心线为中位数，与 Minitab 相同）</option><option value="benneyan">Benneyan 3σ 限（中心线为均值）</option></select></div>
+      <div id="ccTBox" class="hidden"><label for="ccTDist">T 图的分布</label>
+        <select id="ccTDist"><option value="weibull">Weibull（默认，形状和尺度由数据估计）</option><option value="exponential">指数分布</option><option value="transform">把时间做 x^(1/3.6) 变换后画 I-MR 图</option></select></div>
+    </div>
+    <div id="ccNpBox" class="hidden row">
+      <div><label for="ccTheta0">目标中位数 θ₀</label><input id="ccTheta0" type="number" step="any" placeholder="空着则用第一阶段数据的中位数"></div>
+      <div><label for="ccAlpha">名义误报率 α</label><input id="ccAlpha" type="number" min="0.0001" max="0.2" step="0.0005" value="0.0027"></div>
+    </div>
+    <div id="ccTransBox" class="hidden row">
+      <div><label for="ccTransform">画图前的变换</label>
+        <select id="ccTransform"><option value="none">不变换</option><option value="boxcox">Box-Cox（数据须为正数）</option><option value="johnson">Johnson</option></select></div>
+      <div id="ccLambdaBox" class="hidden"><label for="ccLambda">Box-Cox 的 λ</label><input id="ccLambda" type="number" min="-5" max="5" step="0.5" placeholder="空着则用极大似然估计"></div>
+    </div>
     <div id="ccParetoBox" class="hidden">
       <label for="ccCount">频数列（可不选：每行算 1 次）</label><select id="ccCount"></select>
       <label for="ccOther">累计超过多少后合并为“其他”</label>
       <select id="ccOther"><option value="0.95">95%</option><option value="0.9">90%</option><option value="1">不合并</option></select>
     </div>
+    <div id="ccLabelBox"><label for="ccLabel">点的标签列（可不选）</label><select id="ccLabel"></select></div>
+  </div>
+  <div class="panel" id="ccRulesPanel">
+    <h2>判异规则</h2>
     <div id="ccRulesBox">
       <label for="ccRules">判异规则</label>
-      <select id="ccRules"><option value="1">只用规则 1（超出控制限）</option><option value="we" selected>西方电气 4 条（规则 1、2、5、6）</option><option value="nelson">Nelson 全部 8 条</option></select>
-      <div class="row">
-        <div><label for="ccPhase1">用前几个点估计控制限</label><input id="ccPhase1" type="number" min="2" step="1" placeholder="空着则用全部"></div>
-        <div id="ccLabelBox"><label for="ccLabel">点的标签列（可不选）</label><select id="ccLabel"></select></div>
-      </div>
-      <div id="ccKnownBox" class="row">
-        <div><label for="ccMu">已知均值</label><input id="ccMu" type="number" step="any" placeholder="可不填"></div>
-        <div><label for="ccSigma">已知标准差</label><input id="ccSigma" type="number" step="any" placeholder="可不填"></div>
-      </div>
-      <div id="ccP0Box" class="hidden"><label for="ccP0">已知的不合格品率或平均缺陷数</label><input id="ccP0" type="number" step="any" placeholder="可不填"></div>
+      <select id="ccRules"><option value="1">只用规则 1（超出控制限）</option><option value="we" selected>西方电气 4 条（均值/单值图用规则 1、2、5、6；极差、标准差、计数型图只用其中的 1、2）</option><option value="nelson">Nelson 全部 8 条（极差、标准差、计数型图只用 1–4）</option><option value="custom">自选规则（在下面勾选、改参数）</option></select>
+      <p class="small" id="ccArl">在控 ARL₀：—</p>
+      <details id="ccRuleDetails"><summary>逐条勾选规则、修改参数</summary>
+        <div id="ccRuleList" class="rulelist"></div>
+        <p class="small">规则 2 默认 9 点（Minitab、Nelson 的写法；西方电气手册原文为 8 点）。极差、标准差、移动极差和计数型图只做所选规则中的 1–4；EWMA、CUSUM、MA、多元、非参数图只判“超出控制限”。</p>
+      </details>
     </div>
-    <div class="actions"><button class="primary" id="ccRun">画控制图</button></div>
+  </div>
+  <div class="panel" id="ccPhasePanel" data-nocollapse>
+    <h2>第一阶段与控制限</h2>
+    <div id="ccLimWrap">
+    <label for="ccLimSrc">控制限依据</label>
+    <select id="ccLimSrc"><option value="estimate">从数据估计（第一阶段）</option><option value="known">历史或标准给定的参数（整张图为第二阶段）</option></select>
+    <div id="ccEstBox">
+      <div class="row">
+        <div><label for="ccPhase1" id="ccPhase1Label">用前几个点估计控制限</label><input id="ccPhase1" type="number" min="2" step="1" placeholder="空着则用全部"></div>
+        <div id="ccStageBox"><label for="ccStage">阶段列（每个阶段单独算控制限）</label><select id="ccStage"></select></div>
+      </div>
+      <label for="ccExclude">剔除的点（序号，如 3, 7-9；也可以点图上的点）</label><input id="ccExclude" type="text" placeholder="不剔除">
+      <div class="row">
+        <div><label for="ccAutoRounds">自动迭代剔除的轮数</label><input id="ccAutoRounds" type="number" min="0" max="20" step="1" value="0"></div>
+        <div><label for="ccAutoRules">按哪些信号剔除</label><select id="ccAutoRules"><option value="1">只剔除超出控制限的点</option><option value="all">剔除触发所选任何规则的点</option></select></div>
+      </div>
+    </div>
+    <div id="ccKnownBox" class="row hidden">
+      <div><label for="ccMu">已知均值</label><input id="ccMu" type="number" step="any" placeholder="可不填"></div>
+      <div><label for="ccSigma">已知标准差</label><input id="ccSigma" type="number" step="any" placeholder="可不填"></div>
+    </div>
+    <div id="ccP0Box" class="hidden"><label for="ccP0">已知的不合格品率、平均缺陷数或事件概率</label><input id="ccP0" type="number" step="any" placeholder="可不填"></div>
+    </div>
+    <div class="actions"><button class="primary" id="ccRun">画控制图</button> <button id="ccIterate" disabled title="把第一阶段里触发规则的点加进“剔除的点”后重算一次">剔除失控点后重算</button> <button id="ccResetEx" class="btn-small">清除剔除</button></div>
     <div id="ccMsg" class="msg"></div>
   </div>
   <p class="small" id="ccHelp"></p>
@@ -374,6 +514,7 @@
 
 <section class="tab hidden" id="tab-sweep">
 <div class="pagehead"><h1>ARL₀ 校准与偏移扫描</h1><p>一键把几张控制图校准到同一个 ARL₀（单变量默认 370，多元默认 200，容差默认 ±1），再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，同时给出表格和曲线。过程和控制图沿用“模拟与 ARL”页的设置。</p></div>
+<div class="panel" id="swSettingsPanel"><h2>过程、故障与控制图（与“模拟”页共用同一套设置）</h2><div id="swSettingsHost"></div></div>
 <div id="sweepBox"></div>
 </section>
 
@@ -384,6 +525,7 @@
 
 <section class="tab hidden" id="tab-cmp">
 <div class="pagehead"><h1>多图对比与故障定位</h1><p>把几张控制图放在同一标准下比较：先校准到同一个 ARL₀，再比检出快慢、检出率、误报和故障定位。可以用蒙特卡洛模拟，也可以用标好故障的真实数据。</p></div>
+<div class="panel" id="cmpSettingsPanel"><h2>过程、故障与控制图（与“模拟”页共用同一套设置）</h2><div id="cmpSettingsHost"></div></div>
 <div class="grid2">
 <div>
   <div class="panel">
@@ -429,7 +571,7 @@
 </section>
 
 <section class="tab hidden" id="tab-analysis">
-<div class="pagehead"><h1>统计分析</h1><p>正态性检验、过程能力、假设检验。选数据和方法，点“计算”，结果下面自动给出解读。</p></div>
+<div class="pagehead"><h1>统计分析</h1><p>正态性检验、过程能力（含非正态、六合图、置信区间）、合理子组检验、容差区间、假设检验。选数据和方法，点“计算”，结果下面自动给出解读。</p></div>
 <div class="grid2">
 <div>
   <div class="panel">
@@ -439,6 +581,10 @@
     <select id="anKind">
       <option value="normality">正态性检验（Shapiro-Wilk、Anderson-Darling、概率图）</option>
       <option value="capability">过程能力（Cp、Cpk、Pp、Ppk）</option>
+      <option value="nonnormal">非正态过程能力（分布拟合、百分位法）</option>
+      <option value="sixpack">能力六合图（Capability Sixpack）</option>
+      <option value="rational">合理子组检验（组内 / 组间波动）</option>
+      <option value="tolerance">容差区间（正态与非参数）</option>
       <option value="test">假设检验</option>
     </select>
     <div id="anTestBox" class="hidden">
@@ -501,21 +647,47 @@
       </div>
     </div>
     <div id="anCapBox" class="hidden">
-      <div class="row">
+      <div class="row" id="anSpecRow">
         <div><label for="anLsl">规格下限</label><input id="anLsl" type="number" step="any" placeholder="可不填"></div>
         <div><label for="anUsl">规格上限</label><input id="anUsl" type="number" step="any" placeholder="可不填"></div>
-        <div><label for="anTarget">目标值</label><input id="anTarget" type="number" step="any" placeholder="可不填"></div>
+        <div id="anTargetBox"><label for="anTarget">目标值</label><input id="anTarget" type="number" step="any" placeholder="可不填"></div>
       </div>
+      <div id="anSubBox">
       <label for="anSubMode">子组</label>
       <select id="anSubMode"><option value="none">单值数据（每个值一个子组）</option><option value="column">按一列分组</option><option value="size">每几行一个子组</option></select>
       <div id="anSubColBox" class="hidden"><label for="anSubCol">子组列</label><select id="anSubCol"></select></div>
       <div id="anSubSizeBox" class="hidden"><label for="anSubSize">子组大小</label><input id="anSubSize" type="number" min="2" step="1" value="5"></div>
+      </div>
+      <div id="anWithinBox">
       <label for="anWithin">组内标准差的估计方法</label>
       <select id="anWithin"><option value="auto">默认（单值：平均移动极差；有子组：合并标准差）</option>
         <option value="median_mr">单值：移动极差中位数</option><option value="rbar">有子组：平均极差 R̄</option><option value="sbar">有子组：平均标准差 S̄</option></select>
-      <div class="row">
-        <div><label for="anTransform">非正态处理</label><select id="anTransform"><option value="none">不变换</option><option value="boxcox">Box-Cox 变换</option></select></div>
+      </div>
+      <div class="row" id="anTransformRow">
+        <div><label for="anTransform">非正态处理</label><select id="anTransform"><option value="none">不变换</option><option value="boxcox">Box-Cox 变换</option><option value="johnson">Johnson 变换（自动选 SU / SB / SL）</option></select></div>
         <div id="anLamBox" class="hidden"><label for="anLam">λ（空着则自动估计）</label><input id="anLam" type="number" step="0.1" min="-5" max="5"></div>
+      </div>
+      <div class="row" id="anCapCiRow">
+        <div><label for="anCapConf">能力指数置信水平</label><input id="anCapConf" type="number" min="0.5" max="0.999" step="0.01" value="0.95"></div>
+        <div><label for="anCapBound">置信区间</label><select id="anCapBound"><option value="two">双侧区间</option><option value="lower">单侧下限</option></select></div>
+      </div>
+      <div id="anDistBox" class="hidden">
+        <label for="anDist">分布</label>
+        <select id="anDist"><option value="auto">自动（按 Anderson-Darling 拟合优度选最好的）</option>
+          <option value="normal">正态</option><option value="lognormal">对数正态</option><option value="lognormal3">三参数对数正态</option>
+          <option value="exponential">指数</option><option value="exponential2">双参数指数</option><option value="weibull">Weibull</option>
+          <option value="weibull3">三参数 Weibull</option><option value="gamma">Gamma</option><option value="logistic">Logistic</option>
+          <option value="loglogistic">对数 Logistic</option><option value="sev">最小极值</option><option value="lev">最大极值</option></select>
+      </div>
+    </div>
+    <div id="anTolBox" class="hidden">
+      <div class="row">
+        <div><label for="anTolP">覆盖比例 p</label><input id="anTolP" type="number" min="0.5" max="0.9999" step="0.01" value="0.90"></div>
+        <div><label for="anTolConf">置信水平</label><input id="anTolConf" type="number" min="0.5" max="0.9999" step="0.01" value="0.95"></div>
+      </div>
+      <div class="row">
+        <div><label for="anTolSides">区间</label><select id="anTolSides"><option value="two">双侧</option><option value="lower">单侧下限</option><option value="upper">单侧上限</option></select></div>
+        <div><label for="anTolMethod">双侧 k 因子</label><select id="anTolMethod"><option value="exact">精确（Odeh–Owen）</option><option value="howe">Howe 近似</option><option value="guenther">Guenther 修正</option></select></div>
       </div>
     </div>
     <div class="actions"><button class="primary" id="anRun">计算</button></div>
@@ -593,7 +765,7 @@
   <div class="panel">
     <h2>问题设置</h2>
     <label for="optProblem">要优化的问题</label>
-    <select id="optProblem"><option value="statistical">统计设计（EWMA / CUSUM 参数）</option><option value="economic">X̄ 图经济设计（n、h、L）</option></select>
+    <select id="optProblem"><option value="statistical">统计设计（EWMA / CUSUM 参数）</option><option value="economic">经济设计（X̄、EWMA 或 CUSUM 图）</option></select>
     <div id="optStatBox">
       <label for="optChart">控制图</label>
       <select id="optChart"><option value="ewma">EWMA（参数 λ、L）</option><option value="cusum">CUSUM（参数 k、h）</option></select>
@@ -612,15 +784,23 @@
     </div>
     <div id="optEconBox" class="hidden">
       <p class="small">Lorenzen–Vance 费用模型。时间单位是小时，费用单位随意但要统一。默认值是教科书里常用的一组示例数，请换成自己工序的数。</p>
+      <label for="optEconChart">控制图</label>
+      <select id="optEconChart"><option value="xbar">X̄ 图（n、h、L）</option><option value="ewma">EWMA 图（n、h、λ、L；ARL 用马尔可夫链）</option><option value="cusum">CUSUM 图（n、h、k、H；ARL 用马尔可夫链）</option></select>
       <div id="optEconGrid"></div>
       <div class="row">
         <div><label for="optNmax">样本量 n 最大到</label><input id="optNmax" type="number" min="2" max="100" step="1" value="30"></div>
         <div><label for="optMinArl0">要求 ARL0 至少（可不填）</label><input id="optMinArl0" type="number" min="1" step="10" placeholder="不限"></div>
       </div>
       <label for="optMaxArl1">要求 ARL1 至多（可不填）</label><input id="optMaxArl1" type="number" min="1" step="0.5" placeholder="不限">
-      <details class="help"><summary>h、L 的搜索范围（空着用默认 0.1–8 小时、1.5–4）</summary>
-        <div class="row"><div><label for="optHlo">h 下限</label><input id="optHlo" type="number" step="any"></div><div><label for="optHhi">h 上限</label><input id="optHhi" type="number" step="any"></div></div>
-        <div class="row"><div><label for="optLlo">L 下限</label><input id="optLlo" type="number" step="any"></div><div><label for="optLhi">L 上限</label><input id="optLhi" type="number" step="any"></div></div>
+      <details class="help"><summary>参数搜索范围（空着用默认值）</summary>
+        <div class="row"><div><label for="optHlo">h 下限（默认 0.1 小时）</label><input id="optHlo" type="number" step="any"></div><div><label for="optHhi">h 上限（默认 8 小时）</label><input id="optHhi" type="number" step="any"></div></div>
+        <div class="row" id="optLRow"><div><label for="optLlo">L 下限（默认 1.5）</label><input id="optLlo" type="number" step="any"></div><div><label for="optLhi">L 上限（默认 4）</label><input id="optLhi" type="number" step="any"></div></div>
+        <div id="optPRows" class="hidden">
+          <label id="optP1Label">λ 的范围</label>
+          <div class="row"><div><input id="optP1lo" type="number" step="any" placeholder="下限"></div><div><input id="optP1hi" type="number" step="any" placeholder="上限"></div></div>
+          <label id="optP2Label">L 的范围</label>
+          <div class="row"><div><input id="optP2lo" type="number" step="any" placeholder="下限"></div><div><input id="optP2hi" type="number" step="any" placeholder="上限"></div></div>
+        </div>
       </details>
     </div>
     <h2>优化方法</h2>
@@ -635,7 +815,7 @@
     <div class="actions"><button class="primary" id="optRun">开始优化</button></div>
     <div id="optMsg" class="msg"></div>
   </div>
-  <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。ARL 用 Brook–Evans 马尔可夫链计算（和常见文献表格一致），可勾选蒙特卡洛核对。不满足 ARL0 约束的设计会加罚分；统计设计最后会把第二个参数校准到 ARL0 恰好等于目标。</p>
+  <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。ARL 用 Brook–Evans 马尔可夫链计算（和常见文献表格一致），可勾选蒙特卡洛核对。不满足 ARL0 约束的设计会加罚分；统计设计最后会把第二个参数校准到 ARL0 等于目标（取 4 位小数、向上取，保证不低于目标）。表中的参数就是计算用的参数，ARL 和费用都按显示的参数重算；结果相差在数值误差以内的方法视为等价。</p>
 </div>
 <div><div class="panel"><div id="optOut"><p class="small">设好问题后点“开始优化”。不改任何设置直接算，就是“EWMA 图在 ARL0 = 370 下发现 1σ 偏移”的经典设计问题。</p></div></div></div>
 </div>
@@ -648,7 +828,7 @@
   <div class="panel">
     <h2>分析设置</h2>
     <label for="msaKind">分析类型</label>
-    <select id="msaKind"><option value="hotelling">Hotelling T² 多元控制图</option><option value="pca">PCA 监控（T² + SPE）</option><option value="gauge">量具 R&amp;R（交叉研究）</option><option value="glm">方差分析（1–3 个因子）</option></select>
+    <select id="msaKind"><option value="hotelling">Hotelling T² 多元控制图</option><option value="pca">PCA 监控（T² + SPE）</option><option value="gauge">量具 R&amp;R（交叉研究）</option><option value="gage_nested">量具 R&amp;R（嵌套研究，破坏性试验）</option><option value="attribute">属性一致性分析（κ、Kendall）</option><option value="linearity">量具线性与偏倚</option><option value="type1">类型 1 量具研究（Cg、Cgk）</option><option value="glm">方差分析（1–3 个因子）</option></select>
     <p class="small" id="msaHelp"></p>
     <label for="msaDs">数据集</label><select id="msaDs"></select>
     <div id="msaMvBox">
@@ -679,9 +859,47 @@
       </div>
       <div class="row">
         <div><label for="msaGk">研究变异倍数 k（AIAG 用 6）</label><input id="msaGk" type="number" min="1" max="10" step="0.15" value="6"></div>
-        <div><label for="msaGint">交互作用并入误差的 p 阈值</label><input id="msaGint" type="number" min="0" max="1" step="0.05" value="0.25"></div>
+        <div id="msaGintBox"><label for="msaGint">交互作用并入误差的 p 阈值</label><input id="msaGint" type="number" min="0" max="1" step="0.05" value="0.25"></div>
       </div>
-      <p class="small">需要平衡的交叉设计：每名操作员把每个零件测同样的次数（至少 2 次）。</p>
+      <p class="small" id="msaGnote">需要平衡的交叉设计：每名操作员把每个零件测同样的次数（至少 2 次）。</p>
+    </div>
+    <div id="msaAttrBox" class="hidden">
+      <label for="msaTy">评级列（文字或数值）</label><select id="msaTy"></select>
+      <div class="row">
+        <div><label for="msaTs">样品列</label><select id="msaTs"></select></div>
+        <div><label for="msaTa">检验员列</label><select id="msaTa"></select></div>
+      </div>
+      <div class="row">
+        <div><label for="msaTstd">标准（参考评级）列，可不选</label><select id="msaTstd"></select></div>
+        <div><label for="msaTord">评级类型</label><select id="msaTord"><option value="0">名义（类别无顺序）</option><option value="1">有序（另给 Kendall 系数）</option></select></div>
+      </div>
+      <label for="msaTconf">一致率置信水平</label><input id="msaTconf" type="number" min="0.5" max="0.999" step="0.01" value="0.95">
+    </div>
+    <div id="msaLinBox" class="hidden">
+      <div class="row">
+        <div><label for="msaLy">测量值列</label><select id="msaLy"></select></div>
+        <div><label for="msaLref">参考值列</label><select id="msaLref"></select></div>
+      </div>
+      <div class="row">
+        <div><label for="msaLpart">零件列（可不选）</label><select id="msaLpart"></select></div>
+        <div><label for="msaLpv">过程变异（6σ 或公差，可不填）</label><input id="msaLpv" type="number" min="0" step="any"></div>
+      </div>
+    </div>
+    <div id="msaT1Box" class="hidden">
+      <label for="msaOy">测量值列（同一标准件重复测量，建议 50 次）</label><select id="msaOy"></select>
+      <div class="row">
+        <div><label for="msaOref">参考值（标准件的值）</label><input id="msaOref" type="number" step="any"></div>
+        <div><label for="msaOtol">公差（可改填规格限）</label><input id="msaOtol" type="number" min="0" step="any"></div>
+      </div>
+      <div class="row">
+        <div><label for="msaOlsl">规格下限</label><input id="msaOlsl" type="number" step="any"></div>
+        <div><label for="msaOusl">规格上限</label><input id="msaOusl" type="number" step="any"></div>
+        <div><label for="msaOres">分辨率（可不填）</label><input id="msaOres" type="number" min="0" step="any"></div>
+      </div>
+      <div class="row">
+        <div><label for="msaOk">公差百分比 K（默认 20%）</label><input id="msaOk" type="number" min="1" max="100" step="1" value="20"></div>
+        <div><label for="msaOw">研究变异倍数 L</label><select id="msaOw"><option value="6">6（Minitab、Bosch 默认）</option><option value="4">4（Bosch 旧版）</option></select></div>
+      </div>
     </div>
     <div id="msaGlmBox" class="hidden">
       <label for="msaAy">响应列</label><select id="msaAy"></select>
@@ -710,7 +928,7 @@
     <label for="alCols">变量列（按住 ⌘ 或 Ctrl 多选，1–30 列）</label><select id="alCols" multiple size="5"></select>
     <div class="row">
       <div><label for="alRef">参考数据行数（前多少行是受控数据）</label><input id="alRef" type="number" min="3" step="1" value="300"></div>
-      <div><label for="alMethod">用哪种控制图找报警</label><select id="alMethod"><option value="auto">自动（单变量 Shewhart，多变量 T²）</option><option value="t2">Hotelling T² 图</option><option value="shewhart">Shewhart 单值图（|z| &gt; 3）</option><option value="ewma">EWMA 图（λ = 0.2）</option><option value="cusum">CUSUM 图（k = 0.5，h = 5）</option></select></div>
+      <div><label for="alMethod">用哪种控制图找报警</label><select id="alMethod"><option value="auto">自动（单变量 Shewhart，多变量 T²）</option><option value="t2">Hotelling T² 图</option><option value="shewhart">Shewhart 单值图（|z| &gt; L）</option><option value="ewma">EWMA 图（λ = 0.2，L 按 ARL0 校准）</option><option value="cusum">CUSUM 图（k = 0.5，h 按 ARL0 校准）</option></select></div>
     </div>
     <p class="small" id="alHelp"></p>
     <div class="row">
@@ -719,7 +937,7 @@
     </div>
     <div class="row">
       <div><label for="alWindow">往前看多少个点（分析窗口）</label><input id="alWindow" type="number" min="5" max="1000" step="1" value="200"></div>
-      <div><label for="alAlpha">T² 的显著性水平 α</label><input id="alAlpha" type="number" min="0.000001" max="0.2" step="0.0001" value="0.0027"></div>
+      <div><label for="alArl0">各方法共同的在控 ARL0（T² 取 α = 1/ARL0）</label><input id="alArl0" type="number" min="10" max="100000" step="10" value="370"></div>
     </div>
     <label for="alLabel">历史故障记录列（可不选；有它才能比对“像哪类旧故障”）</label><select id="alLabel"></select>
     <div class="actions"><button class="primary" id="alRun">解释报警</button></div>
@@ -860,23 +1078,26 @@
 </section>
 
 <section class="tab hidden" id="tab-ai">
-<div class="pagehead"><h1>AI 助手</h1><p>用你自己的 API 密钥连接 Claude 或 OpenAI；AI 只能调用控制台自己的功能，每一步都列出来供核对。</p></div>
+<div class="pagehead"><h1>AI 助手</h1><p>用你自己的 API 密钥连接常用的大模型服务（国际、国内或本机）；AI 只能调用控制台自己的功能，每一步都列出来供核对。</p></div>
 <div class="grid2">
 <div>
   <div class="panel">
     <h2>连接 AI</h2>
     <label for="aiProvider">服务</label><select id="aiProvider"></select>
-    <label for="aiModel">模型名</label><input id="aiModel" autocomplete="off" spellcheck="false" placeholder="填写你账号能用的模型名">
-    <p class="small">模型名在服务商网站的模型列表里可以查到，原样复制过来即可。</p>
+    <p class="small" id="aiHelp"></p>
+    <div id="aiRegionRow" class="hidden"><label for="aiRegion">地域</label><select id="aiRegion"></select></div>
+    <label for="aiModel" id="aiModelLabel">模型名</label>
+    <div class="row"><div><input id="aiModel" list="aiModelList" autocomplete="off" spellcheck="false" placeholder="填写你账号能用的模型名"></div><button id="aiListModels" type="button">获取模型列表</button></div>
+    <datalist id="aiModelList"></datalist>
+    <p class="small" id="aiModelHint">模型名在服务商网站的模型列表里可以查到，原样复制过来即可；也可以按“获取模型列表”向服务查询后选择。</p>
+    <div id="aiAzureRow" class="hidden"><label for="aiApiVersion">api-version（Azure）</label><input id="aiApiVersion" autocomplete="off" spellcheck="false" placeholder="留空则用 v1 接口；旧接口填例如 2024-10-21"></div>
     <label for="aiKey">API 密钥</label><input id="aiKey" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴密钥（留空则保持原来的）">
     <p class="small" id="aiKeyState"></p>
-    <details><summary class="small">高级：接口地址</summary>
-      <label for="aiBase">接口地址</label><input id="aiBase" autocomplete="off" spellcheck="false">
-      <p class="small">一般不用改。用 OpenAI 兼容的其他服务（或本机模型服务）时填它的地址。</p>
-    </details>
-    <label class="check"><input type="checkbox" id="aiRemember"> 在这台电脑上记住设置和密钥</label>
+    <label for="aiBase">接口地址</label><input id="aiBase" autocomplete="off" spellcheck="false">
+    <p class="small" id="aiBaseHint">已按所选服务和地域填好，一般不用改；用其他 OpenAI 兼容服务时填它的地址。</p>
+    <label class="check"><input type="checkbox" id="aiRemember"> 记住：在这台电脑上保存设置和密钥</label>
     <p class="small" id="aiFile"></p>
-    <div class="actions"><button class="primary" id="aiSave">保存设置</button><button id="aiForget">忘记密钥</button></div>
+    <div class="actions"><button class="primary" id="aiSave">保存设置</button><button id="aiTest">测试连接</button><button id="aiForget">忘记密钥</button></div>
     <div id="aiMsg" class="msg"></div>
   </div>
   <div class="panel">
@@ -923,6 +1144,7 @@
 <script src="/static/health.js"></script>
 <script src="/static/data.js"></script>
 <script src="/static/analysis.js"></script>
+<script src="/static/quality.js"></script>
 <script src="/static/cc.js"></script>
 <script src="/static/cmp.js"></script>
 <script src="/static/assistant.js"></script>

@@ -596,11 +596,30 @@ function methodFillSetup() {
   const s = METHOD_AI || {};
   const sel = $("methodAiProvider"); if (!sel) return;
   if (!sel.children.length) {
-    const list = s.providers && s.providers.length ? s.providers : [{ id: "anthropic", label: "Claude（Anthropic）" }, { id: "openai", label: "OpenAI（或兼容接口）" }];
-    list.forEach(p => sel.append(el("option", { value: p.id }, p.label)));
+    const list = s.providers && s.providers.length ? s.providers : [{ id: "anthropic", label: "Anthropic" }, { id: "openai", label: "OpenAI" }];
+    const groups = s.groups && s.groups.length ? s.groups : [{ id: undefined, label: "" }];
+    groups.forEach(g => {   // 按 国际 / 国内 / 本地与自定义 分组；多用户服务器上本机服务不可选
+      const en = typeof LANG !== "undefined" && LANG === "en";
+      const box = g.id ? el("optgroup", { label: (en && g.label_en) || g.label }) : sel;
+      list.filter(p => !g.id || p.group === g.id).forEach(p => {
+        const o = el("option", { value: p.id }, (en && p.label_en) || p.label); if (s.multiuser && p.local) o.disabled = true; box.append(o);
+      });
+      if (box !== sel) sel.append(box);
+    });
+    sel.addEventListener("change", methodSetupHelp);
   }
   if (s.provider) sel.value = s.provider;
   if (s.model && !$("methodAiModel").value) $("methodAiModel").value = s.model;
+  methodSetupHelp();
+}
+// 简易表单下面的一行说明：所选服务的注意事项；要填接口地址、地域或 api-version 的服务请到“AI 助手”页
+function methodSetupHelp() {
+  const s = METHOD_AI || {}, help = $("methodAiSetupHelp"); if (!help) return;
+  const p = (s.providers || []).find(x => x.id === $("methodAiProvider").value);
+  help.innerHTML = "";
+  if (!p) return;
+  help.append((typeof LANG !== "undefined" && LANG === "en" && p.note_en) || p.note);
+  if (p.needs_base || p.regions.length || p.kind === "azure") help.append(" ", el("span", {}, "接口地址、地域等请在“AI 助手”页设置。"));
 }
 async function methodAiSaveSetup() {
   const btn = $("methodAiSave"), msg = $("methodAiSetupMsg");
@@ -1016,7 +1035,7 @@ function methodInit() {
   srow.append(methodField("AI 服务", el("select", { id: "methodAiProvider" }), "methodAiProvider"),
     methodField("模型名", el("input", { id: "methodAiModel", type: "text", placeholder: "在服务商网站上查到的模型名" }), "methodAiModel"),
     methodField("API 密钥", el("input", { id: "methodAiKey", type: "password", autocomplete: "off", placeholder: "已保存的密钥不会显示" }), "methodAiKey"));
-  su.append(srow);
+  su.append(srow, el("p", { id: "methodAiSetupHelp", class: "small" }));
   const rl = el("label", { style: "display:flex;gap:6px;align-items:center;margin:6px 0;font-size:12.5px" });
   rl.append(el("input", { type: "checkbox", id: "methodAiRemember", style: "width:auto" }), document.createTextNode("记住密钥（只存在这台电脑上，权限仅自己可读）"));
   su.append(rl);

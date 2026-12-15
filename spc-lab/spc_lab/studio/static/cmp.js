@@ -10,10 +10,11 @@ function cmpSync() {
   cmpShow("cmpSimBox", !lab); cmpShow("cmpLabBox", lab);
   cmpShow("cmpLocBox", !lab && +$("dim").value > 1);
   const b = base(), f = faultBase();
-  const names = b.charts.map(c => c.type === "library" ? c.method : (c.type === "ewma" ? `EWMA λ=${c.lambda}` : c.type === "cusum" ? `CUSUM k=${c.k}` : "Shewhart"));
+  const title = c => { const m = (typeof METHODS !== "undefined" ? METHODS : []).find(q => q.key === c.method); return m ? m.title : c.method; };
+  const names = b.charts.map(c => c.type === "library" ? title(c) : (c.type === "ewma" ? `EWMA λ=${c.lam ?? c.lambda}` : c.type === "cusum" ? `CUSUM k=${c.k}` : "Shewhart"));
   $("cmpCharts").textContent = lab
     ? `参与对比的控制图（来自“模拟”页）：${names.join("、") || "（没有）"}。多列数据请在“模拟”页把变量个数设为所选列数，并选多元控制图。`
-    : `参与对比的控制图：${names.join("、") || "（没有）"}；过程：${+$("dim").value > 1 ? $("dim").value + " 维" : "单变量"}，故障类型：${$("ftype").selectedOptions[0]?.textContent || f.type}，目标 ARL₀ = ${b.target_arl0}。`;
+    : `参与对比的控制图（在上方“过程、故障与控制图”面板里可直接修改）：${names.join("、") || "（没有）"}；过程：${+$("dim").value > 1 ? $("dim").value + " 维" : "单变量"}，故障类型：${$("ftype").selectedOptions[0]?.textContent || f.type}，目标 ARL₀ = ${b.target_arl0}。`;
 }
 
 function cmpFillCols(ds) {
@@ -70,7 +71,8 @@ function arlCurve(r) {
     const pts = x.oc.map(o => [o.delta, o[key]]).filter(p => p[1] > 0);
     svg.append(svgEl("path", { d: pts.map((p, k) => `${k ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(""), fill: "none", stroke: color(i), "stroke-width": 1.8 }));
     pts.forEach(p => svg.append(svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3, fill: color(i) })));
-    const t = svgEl("text", { x: W - R + 8, y: T + 14 + 16 * i, class: "lbl", fill: color(i) }); t.textContent = x.name.length > 22 ? x.name.slice(0, 22) + "…" : x.name; svg.append(t);
+    const nm = x.display || x.name;
+    const t = svgEl("text", { x: W - R + 8, y: T + 14 + 16 * i, class: "lbl", fill: color(i) }); t.textContent = nm.length > 22 ? nm.slice(0, 22) + "…" : nm; svg.append(t);
   });
   const t = svgEl("text", { x: L + 4, y: T + 12, class: "lbl" }); t.textContent = key === "ced" ? "CED（对数刻度）" : "ARL₁（对数刻度）"; svg.append(t);
   return svg;
@@ -99,20 +101,29 @@ function statPlot(s, r, i) {
 const pm = (v, se, d = 3) => v === null || v === undefined ? "—" : (se ? `${fmt(v, d)} ± ${fmt(se, 2)}` : fmt(v, d));
 const pct = v => v === null || v === undefined ? "—" : (100 * v).toFixed(1) + "%";
 
+function cmpFailed(r, out) {
+  if (!r.failed || !r.failed.length) return;
+  const box = el("div", { class: "msg err" }); box.append(el("b", {}, "以下控制图没有结果（其余图照常比较）："));
+  const ul = el("ul", { class: "small" }); r.failed.forEach(f => ul.append(el("li", {}, `${f.display || f.name}：${f.error}`))); box.append(ul); out.append(box);
+}
+const ciPct = c => c ? `（${pct(c[0])}–${pct(c[1])}）` : "";
+const ciNum = c => c ? `（${fmt(c[0], 2)}–${fmt(c[1], 2)}）` : "";
+
 function renderSim(r, out) {
   const key = r.metric, K = key === "ced" ? "CED" : "ARL₁";
+  cmpFailed(r, out);
   out.append(el("p", { class: "small" }, `过程 ${r.process} · 故障 ${r.fault_type}` + (r.tau > 1 ? ` · 故障从第 ${r.tau} 个点开始（表中为条件检测延迟 CED）` : "") +
     ` · 目标 ARL₀ = ${r.target_arl0} · 种子 ${r.seed} · 每个偏移 ${r.sizes.n_oc} 次`));
   out.append(figure("各偏移量下的检测速度", arlCurve(r)));
   out.append(el("h2", {}, "在控性能"));
   out.append(table(["控制图", "控制限 h", "ARL₀ ± 误差", "与目标之比", "状态", `前 ${r.window} 点内误报概率`],
-    r.results.map(x => [x.name, fmt(x.h, 4), pm(x.arl0, x.arl0_mcse, 4), fmt(x.arl0_ratio, 3), { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" }[x.status] || x.status, pct(x.p_false_in_window)])));
+    r.results.map(x => [x.display || x.name, fmt(x.h, 4), pm(x.arl0, x.arl0_mcse, 4), fmt(x.arl0_ratio, 3), { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" }[x.status] || x.status, pct(x.p_false_in_window)])));
   r.best.forEach((bb, j) => {
     out.append(el("h2", { style: "margin-top:14px" }, `δ = ${bb.delta}`));
     out.append(table(["控制图", `${K} ± 误差`, "SDRL", "中位数", `${r.window} 点内检出率`, "与最优者之差（成对）"].concat(r.tau > 1 ? ["故障前误报"] : []),
       r.results.map(x => { const o = x.oc[j], v = o.vs_best;
         const best = x.name === bb.best;
-        return [best ? `★ ${x.name}` : x.name, pm(o[key], key === "ced" ? o.ced_mcse : o.mcse), fmt(key === "ced" ? o.ced_sd : o.sdrl, 3), o.median ?? "—", pct(o.detect_rate),
+        return [best ? `★ ${x.display || x.name}` : (x.display || x.name), pm(o[key], key === "ced" ? o.ced_mcse : o.mcse), fmt(key === "ced" ? o.ced_sd : o.sdrl, 3), o.median ?? "—", pct(o.detect_rate),
                 best ? "最优" : v ? `${v.diff > 0 ? "+" : ""}${fmt(v.diff, 3)} ± ${fmt(v.se, 2)}${v.significant ? "（显著）" : "（不显著）"}` : "—"]
                .concat(r.tau > 1 ? [pct(o.p_false_before_tau)] : []); })));
   });
@@ -132,15 +143,17 @@ function renderLabeled(r, out) {
   const lg = el("div", { class: "legend" });
   [["故障段", "var(--orange)"], ["控制限 h", "var(--bad)"], ["第一阶段结束", "var(--green)"], ["报警点", "var(--bad)"]].forEach(([t, c]) => { const s = el("span", {}, t); s.style.setProperty("--c", c); lg.append(s); });
   out.append(lg);
-  r.stats.forEach((s, i) => out.append(figure(s.name, statPlot(s, r, i))));
+  r.stats.forEach((s, i) => out.append(figure(s.display || s.name, statPlot(s, r, i))));
   out.append(el("p", { class: "small" }, "每次报警后控制图重新开始（相当于排查后重新启动监控），每段故障结束后也重新开始，所以正常段的每点误报率可以和 1/ARL₀ 比较。"));
-  out.append(table(["控制图", "检出段数", "平均延迟", "中位延迟", "故障点报警率", "误报次数", "正常点误报率", "实际 ARL₀", "定位准确率"],
-    r.results.map(x => [x.name, `${x.segments_detected}/${x.n_segments}`, fmt(x.mean_delay, 3), fmt(x.median_delay, 3), pct(x.detect_rate_points), x.false_alarms,
-      pct(x.false_alarm_rate), x.empirical_arl0 === null ? "无误报" : fmt(x.empirical_arl0, 4),
+  out.append(table(["控制图", "检出段数（95% 区间）", "平均延迟（95% 区间）", "中位延迟", "故障点报警率", "误报次数", "正常点误报率（95% 区间）", "实际 ARL₀", "定位准确率"],
+    r.results.map(x => [x.display || x.name, `${x.segments_detected}/${x.n_segments}${ciPct(x.segment_rate_ci)}`, fmt(x.mean_delay, 3) + ciNum(x.mean_delay_ci), fmt(x.median_delay, 3),
+      pct(x.detect_rate_points) + ciPct(x.detect_rate_points_ci), x.false_alarms,
+      pct(x.false_alarm_rate) + ciPct(x.false_alarm_ci), x.empirical_arl0 === null ? "无误报" : fmt(x.empirical_arl0, 4),
       x.localization ? (x.localization.accuracy === null ? "未核对" : `${pct(x.localization.accuracy)}（${x.localization.checked} 段）`) : "—"])));
+  if (r.ci_note) out.append(el("p", { class: "small" }, r.ci_note.zh + " 只有当区间分开时才判定谁更好，否则解读里写“差异不显著”。"));
   if (r.segments.length) {
     out.append(el("h2", { style: "margin-top:14px" }, "每段故障的检测延迟"));
-    out.append(table(["故障段（行）", "长度"].concat(r.results.map(x => x.name)),
+    out.append(table(["故障段（行）", "长度"].concat(r.results.map(x => x.display || x.name)),
       r.results[0].segments.slice(0, 40).map((s, k) => [`${s.start}–${s.end}`, s.length, ...r.results.map(x => { const q = x.segments[k]; return q.detected ? q.delay : "漏检"; })])));
   }
 }
@@ -176,6 +189,7 @@ $("cmpRun").onclick = async () => {
 $("cmpCsv").onclick = () => cmpLast && cmpCsv(cmpLast);
 $("cmpGoSim").onclick = () => goPage("sim");
 $("cmpMode").addEventListener("change", cmpSync);
+if ($("simSettings")) $("simSettings").addEventListener("change", () => { if ($("cmpSettingsHost") && $("cmpSettingsHost").contains($("simSettings"))) cmpSync(); });
 datasetSelect($("cmpDs"), cmpFillCols);
 document.addEventListener("pageshown", ev => { if (ev.detail.name === "cmp") { cmpSync(); if (!$("cmpDeltas").dataset.touched) $("cmpDeltas").value = $("deltas").value; } });
 $("cmpDeltas").addEventListener("input", () => { $("cmpDeltas").dataset.touched = "1"; });

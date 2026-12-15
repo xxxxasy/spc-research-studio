@@ -37,7 +37,7 @@ function sweepSummary() {
   const p = s.b.process, names = { normal: "正态", t: "t 分布", gamma: "伽马", lognormal: "对数正态" };
   const proc = (p.dim > 1 ? `${p.dim} 维` : "单变量") + (p.model === "ar1" ? ` AR(1) φ=${p.phi}` : " 独立同分布") + ` · ${names[p.noise] || p.noise}噪声`;
   const ft = $("swFault").value === "sim" ? (s.f.type === "none" ? "mean_shift（模拟页为无故障，改用均值偏移）" : s.f.type) : $("swFault").value;
-  box.textContent = `沿用“模拟”页：${proc} · 故障 ${ft} · ${s.b.charts.length} 个控制图 · 种子 ${s.b.seed}`;
+  box.textContent = `当前设置（与“模拟”页共用，在上方面板里可直接修改）：${proc} · 故障 ${ft} · ${s.b.charts.length} 个控制图 · 种子 ${s.b.seed}`;
 }
 
 function sweepRequest() {
@@ -47,10 +47,16 @@ function sweepRequest() {
   if (!fault.type || fault.type === "none") fault.type = "mean_shift";
   if ($("swTau").value === "1") fault.tau = 1;
   delete fault.delta; delete fault.deltas;
+  if ($("swFault").value !== "sim" && fault.type !== f.type) {
+    // 换了故障类型：只保留新类型用得到的附加参数（取它的缺省值），避免把别的故障的参数带过去
+    const meta = (typeof FAULT_CATALOG !== "undefined" ? FAULT_CATALOG : []).find(x => x.type === fault.type);
+    const keep = new Set(["type", "tau", "drift_period", ...((meta && meta.params) || []).map(q => q.key)]);
+    Object.keys(fault).forEach(k => { if (!keep.has(k)) delete fault[k]; });
+  }
   return {
     process: b.process, charts: b.charts, seed: b.seed, fault,
     target_arl0: +$("swTarget").value, tolerance: +$("swTol").value, method: $("swMethod").value,
-    precision: $("swPrecision").value,
+    precision: $("swPrecision").value, steady: $("swTau").value === "cyclic" ? "cyclic" : "conditional",
     grid: { start: +$("swStart").value, stop: +$("swStop").value, step: +$("swStep").value },
   };
 }
@@ -58,7 +64,8 @@ function sweepRequest() {
 // ---------------------------------------------------------------- ARL 曲线
 function sweepPlot(res, logY) {
   const W = 760, H = 300, L = 58, R = 170, T = 14, B = 34;
-  const key = res.metric === "ced" ? "ced" : "arl";
+  const key = res.metric === "ced" ? "ced" : (res.metric === "steady_ced" ? "steady_ced" : "arl");
+  const sek = { arl: "se", ced: "ced_se", steady_ced: "steady_ced_se" }[key];
   const ds = res.deltas;
   const all = res.charts.flatMap(c => c.rows.map(r => r[key])).filter(v => v > 0);
   all.push(res.target_arl0);
@@ -93,10 +100,17 @@ function sweepPlot(res, logY) {
   let anyMarkov = false;
   res.charts.forEach((c, i) => {
     const col = color(i);
-    const pts = c.rows.map(r => [r.delta, r[key], r.se]).filter(p => p[1] > 0);
-    pts.forEach(p => { if (p[2] > 0 && key === "arl") {   // ±2 SE 误差线
+    const pts = c.rows.map(r => [r.delta, r[key], r[sek]]).filter(p => p[1] > 0);
+    // ±2 SE：ARL 画误差线；CED / 稳态延迟画半透明带（τ > 1 时各点误差较大，带状更易看出曲线是否交叉）
+    if (key === "arl") pts.forEach(p => { if (p[2] > 0) {
       const a = Math.max(p[1] - 2 * p[2], logY ? 10 ** lo : 0), z = p[1] + 2 * p[2];
       svg.append(svgEl("line", { x1: X(p[0]), x2: X(p[0]), y1: Y(a), y2: Y(z), stroke: col, "stroke-opacity": 0.45 })); } });
+    else if (pts.length > 1 && pts.every(p => p[2] != null)) {
+      const up = pts.map(p => [X(p[0]), Y(p[1] + 2 * p[2])]);
+      const dn = pts.slice().reverse().map(p => [X(p[0]), Y(Math.max(p[1] - 2 * p[2], logY ? 10 ** lo : 0))]);
+      svg.append(svgEl("path", { class: "ced-band", d: [...up, ...dn].map((q, k) => `${k ? "L" : "M"}${q[0].toFixed(1)},${q[1].toFixed(1)}`).join("") + "Z",
+                                 fill: col, "fill-opacity": 0.12, stroke: "none" }));
+    }
     svg.append(svgEl("path", { d: pts.map((p, k) => `${k ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(""), fill: "none", stroke: col, "stroke-width": 1.8 }));
     pts.forEach(p => svg.append(svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 2.8, fill: col })));
     const mk = c.rows.filter(r => r.arl_markov > 0);
@@ -106,7 +120,8 @@ function sweepPlot(res, logY) {
     }
     svg.append(svgEl("line", { x1: W - R + 8, x2: W - R + 24, y1: T + 10 + 17 * i, y2: T + 10 + 17 * i, stroke: col, "stroke-width": 2 }));
     const t = svgEl("text", { x: W - R + 28, y: T + 14 + 17 * i, class: "lbl", fill: col });
-    t.textContent = c.name.length > 22 ? c.name.slice(0, 22) + "…" : c.name; svg.append(t);
+    const nm = c.display || c.name;
+    t.textContent = nm.length > 22 ? nm.slice(0, 22) + "…" : nm; svg.append(t);
   });
   if (anyMarkov) {
     const y = T + 14 + 17 * res.charts.length + 6;
@@ -114,7 +129,7 @@ function sweepPlot(res, logY) {
     const t = svgEl("text", { x: W - R + 28, y, fill: "var(--muted)" }); t.textContent = "虚线：马尔可夫链"; svg.append(t);
   }
   const yl = svgEl("text", { x: L + 4, y: T + 12, class: "lbl" });
-  yl.textContent = (key === "ced" ? "CED" : "ARL") + (logY ? "（对数刻度）" : "") + (key === "arl" ? "，竖线 ±2SE" : "");
+  yl.textContent = ({ ced: "CED", steady_ced: "稳态延迟", arl: "ARL" }[key]) + (logY ? "（对数刻度）" : "") + (key === "arl" ? "，竖线 ±2SE" : "，阴影 ±2SE");
   svg.append(yl);
   return svg;
 }
@@ -139,29 +154,41 @@ function sweepDownload(kind) {
 
 function sweepRender(res) {
   const out = $("swOut"); out.innerHTML = "";
-  const useCed = res.metric === "ced", key = useCed ? "ced" : "arl", sek = useCed ? "ced_se" : "se";
+  const useCed = res.metric === "ced" || res.metric === "steady_ced";
+  const key = res.metric === "steady_ced" ? "steady_ced" : (useCed ? "ced" : "arl");
+  const sek = { arl: "se", ced: "ced_se", steady_ced: "steady_ced_se" }[key];
+  const nm = c => c.display || c.name;
   out.append(insightBlock(res.interpretation, "sweep", res));
+  if (res.failed && res.failed.length) {
+    const box = el("div", { class: "msg err" }); box.append(el("b", {}, "以下控制图没有完成（其余图照常扫描）："));
+    const ul = el("ul", { class: "small" }); res.failed.forEach(f => ul.append(el("li", {}, f.error))); box.append(ul); out.append(box);
+  }
+  if (res.arl_kind) out.append(el("p", { class: "small" }, "口径：" + res.arl_kind.zh));
 
   // 校准汇总
   out.append(el("h2", { style: "margin-top:6px" }, "1. 控制限校准"));
   const mark = (c) => {
-    const cal = c.calibration, sp = el("span", { class: cal.within_tolerance ? "ok" : (cal.consistent ? "imprecise" : "off_target") });
-    sp.textContent = cal.within_tolerance ? "✓ 在容差内" : (cal.consistent ? "✗ 超出容差（在误差内）" : "✗ 偏离目标"); return sp;
+    const cal = c.calibration, ok = cal.passed ?? cal.within_tolerance;
+    const sp = el("span", { class: ok ? "ok" : (cal.consistent ? "imprecise" : "off_target") });
+    const band = cal.pass_band != null ? `（±${fmt(cal.pass_band, 2)}）` : "";
+    sp.textContent = (ok ? "✓ 通过" : (cal.consistent ? "✗ 未通过（在合成误差内）" : "✗ 偏离目标")) + band; return sp;
   };
-  out.append(table(["控制图", "控制限 h", "校准 ARL₀ ± SE", `容差 ±${res.tolerance}`, "运行次数", "迭代"],
+  out.append(table(["控制图", "控制限 h", "最终独立验证 ARL₀ ± SE", "判据 max(容差, 2SE)", "运行次数", "迭代"],
     res.charts.map(c => {
       const cal = c.calibration;
       const a = cal.method === "markov_chain" ? `${fmt(cal.arl0, 2)}（数值解）` : `${fmt(cal.arl0, 1)} ± ${fmt(cal.arl0_se ?? 0, 1)}`;
-      return [c.name, fmt(c.h, 4), a, mark(c), cal.n_runs, cal.iterations];
+      return [nm(c), fmt(c.h, 4), a, mark(c), cal.n_runs, cal.iterations];
     })));
+  if (res.pass_rule) out.append(el("p", { class: "small" }, res.pass_rule.zh
+    + " 二分法的停止只看校准本身的精度，报告的 ARL₀ 来自停止之后用全新随机流做的独立验证，不参与停止判断（避免“停在碰巧达标的一轮”）。"));
   const notes = el("ul", { class: "small" });
-  res.charts.forEach(c => notes.append(el("li", {}, `${c.name}：${c.calibration.note}`)));
+  res.charts.forEach(c => notes.append(el("li", {}, `${nm(c)}：${c.calibration.note}`)));
   out.append(notes);
 
   // 主结果表：行为偏移，列为控制图
-  out.append(el("h2", { style: "margin-top:12px" }, `2. ${useCed ? "条件检测延迟 CED" : "各偏移下的 ARL"}（括号内为蒙特卡洛标准误）`));
+  out.append(el("h2", { style: "margin-top:12px" }, `2. ${key === "steady_ced" ? "循环稳态检测延迟" : useCed ? "条件检测延迟 CED" : "各偏移下的 ARL"}（括号内为蒙特卡洛标准误）`));
   const t = el("table"), hr = el("tr");
-  ["δ", ...res.charts.map(c => c.name)].forEach((h, i) => hr.append(el("th", { class: i ? "" : "left" }, h)));
+  ["δ", ...res.charts.map(nm)].forEach((h, i) => hr.append(el("th", { class: i ? "" : "left" }, h)));
   t.append(hr);
   res.deltas.forEach((d, fi) => {
     const tr = el("tr");
@@ -178,7 +205,8 @@ function sweepRender(res) {
   });
   out.append(t, el("p", { class: "small" },
     "粗体为该偏移下 ARL 最小（检出最快）的图；δ = 0 一行是用独立随机数复核的在控 ARL₀。把鼠标停在单元格上可看 SDRL、中位运行长度和马尔可夫链参考值。"
-    + (useCed ? ` 故障从第 τ = ${res.tau} 个点开始，表中为条件检测延迟。` : "")));
+    + (key === "steady_ced" ? ` 故障从第 τ = ${res.tau} 个点开始，表中为循环稳态检测延迟（τ 前误报后重置继续）。`
+       : useCed ? ` 故障从第 τ = ${res.tau} 个点开始，表中为条件检测延迟。` : "")));
 
   // 曲线
   const plotBox = el("div");
@@ -243,8 +271,15 @@ function sweepInit() {
   method.onchange = syncNote;
 
   const fault = sel("swFault", [["sim", "沿用“模拟”页的故障"], ["mean_shift", "均值偏移 x+δ"], ["sd_scale", "标准差放大 x·(1+δ)"],
-                               ["variance_scale", "方差放大 x·√(1+δ)"], ["drift", "渐进漂移"]], "sim");
-  const tau = sel("swTau", [["1", "τ = 1：零状态 ARL（论文常用）"], ["sim", "沿用“模拟”页的 τ（τ>1 时比较 CED）"]], "1");
+                               ["variance_scale", "方差放大 x·√(1+δ)"], ["drift", "线性漂移"]], "sim");
+  // 引擎支持的全部故障类型（/api/faults），取不到时保留上面五项
+  fetch("/api/faults").then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return;
+    const have = new Set([...fault.options].map(o => o.value));
+    (j.faults || []).forEach(f => { if (f.type !== "none" && !have.has(f.type)) fault.append(el("option", { value: f.type }, f.name_zh + (f.multivariate_only ? "（多元）" : ""))); });
+  }).catch(() => {});
+  const tau = sel("swTau", [["1", "τ = 1：零状态 ARL（论文常用）"], ["sim", "沿用“模拟”页的 τ：条件 CED（τ 前没有误报的运行）"],
+                            ["cyclic", "沿用“模拟”页的 τ：循环稳态（τ 前误报后重置继续）"]], "1");
   fault.onchange = sweepSummary;
   const r2 = el("div", { class: "row" });
   r2.append(fld("故障类型", fault, "swFault"), fld("故障起点", tau, "swTau"));
@@ -264,7 +299,11 @@ function sweepInit() {
   p1.append(r1, fld("校准方法", method, "swMethod"), mnote, r2,
             el("label", {}, "偏移网格（δ = 0 的在控行会自动加入）"), r3,
             fld("精度", prec, "swPrecision"), acts, msg,
-            el("p", { class: "small" }, "各图先校准到同一 ARL₀（误报率相同），再在同一批随机路径上比较 ARL₁，比较才公平。多元过程 δ 为马氏距离。"));
+            el("p", { class: "small" }, "各图先校准到同一 ARL₀（误报率相同），再在同一批随机路径上比较 ARL₁，比较才公平。多元过程 δ 为马氏距离。"),
+            el("p", { class: "small" }, "通过判据：|ARL₀ − 目标| ≤ max(容差, 2·SE)。快速精度每图只有几千次运行，ARL₀ = 370 时 SE 约 6–12，远大于 ±1 的容差，"
+              + "这时只要求差在 2 倍标准误内；要真正达到 ±1 需要几十万次运行，可改用马尔可夫链（单变量独立同分布）。"),
+            el("p", { class: "small" }, "零状态 ARL（τ = 1）：控制图从初值开始、故障从第 1 点就存在，EWMA/CUSUM 显得偏快；条件 CED（τ > 1）只统计 τ 前没误报的运行；"
+              + "循环稳态则在 τ 前误报后重置继续，所有运行都计入。三者数值不同，论文里要写明口径。"));
   left.append(p1);
   const p2 = el("div", { class: "panel" });
   p2.append(el("div", { id: "swOut" }, ""));
@@ -274,6 +313,7 @@ function sweepInit() {
   box.append(grid);
   syncNote(); sweepDefaultTarget(); sweepSummary();
   if ($("dim")) $("dim").addEventListener("change", () => { sweepDefaultTarget(); sweepSummary(); });
+  if ($("simSettings")) $("simSettings").addEventListener("change", () => { sweepDefaultTarget(); sweepSummary(); });
   document.addEventListener("pageshown", (e) => { if (e.detail && e.detail.name === "sweep") { sweepDefaultTarget(); sweepSummary(); } });
 }
 

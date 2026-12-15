@@ -282,38 +282,13 @@ AI_MISSING = "还没有配置 AI：请先在“AI 助手”页填写你自己的
 
 
 def _ai_once(system: str, user: str, max_tokens: int = 6000, images: Optional[List[Dict[str, str]]] = None) -> str:
-    """单轮调用用户自己配置的 AI 接口（不带工具），返回文字。
+    """单轮调用用户自己配置的 AI 接口（不带工具），返回文字。各家接口格式见 ai_providers（经 assistant.llm_chat）。
     images = [{media_type, data(base64)}] 时把图片和文字一起发送（调用方负责判断这个接口能否读图）。"""
     from . import assistant as A
     s = A.SETTINGS
-    key, _ = s.key()
-    if not key or not s.model:
-        raise InputError(AI_MISSING)
-    if s.provider == "anthropic":
-        content: Any = user
-        if images:
-            content = [{"type": "image", "source": {"type": "base64", "media_type": im["media_type"], "data": im["data"]}}
-                       for im in images] + [{"type": "text", "text": user}]
-        body = {"model": s.model, "max_tokens": max_tokens, "system": system,
-                "messages": [{"role": "user", "content": content}]}
-        r = A._post(s.endpoint() + "/v1/messages", {"x-api-key": key, "anthropic-version": A.ANTHROPIC_VERSION},
-                    body, key)
-        content = r.get("content") if isinstance(r, dict) else None
-        if not isinstance(content, list):
-            raise A.AssistantError("AI 服务返回的内容格式不对")
-        if r.get("stop_reason") == "refusal":
-            raise A.AssistantError("模型拒绝回答。可以换个说法再试。")
-        return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text").strip()
-    ucontent: Any = user
-    if images:
-        ucontent = [{"type": "image_url", "image_url": {"url": f"data:{im['media_type']};base64,{im['data']}"}}
-                    for im in images] + [{"type": "text", "text": user}]
-    body = {"model": s.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": ucontent}]}
-    r = A._post(s.endpoint() + "/chat/completions", {"Authorization": f"Bearer {key}"}, body, key)
-    try:
-        return (r["choices"][0]["message"].get("content") or "").strip()
-    except (KeyError, IndexError, TypeError, AttributeError):
-        raise A.AssistantError("AI 服务返回的内容格式不对") from None
+    if not s.ready():
+        raise InputError(s.blocked() or AI_MISSING)
+    return A.llm_chat(user, system, max_tokens, images=images)
 
 
 def _json_from(text: str) -> Dict[str, Any]:

@@ -54,10 +54,9 @@ def _M():
 
 # ====================================================================== AI 状态
 def images_supported() -> bool:
-    """只有官方接口地址才发送图片（本机模型或其他兼容接口不一定能读图）。"""
+    """只在服务的接口格式支持图片、且接口地址是这个服务的官方（或地域）地址时发送图片（见 assistant.images_supported）。"""
     from . import assistant as A
-    s = A.SETTINGS
-    return s.provider in A.PROVIDERS and s.endpoint() == A.PROVIDERS[s.provider]["base_url"]
+    return A.images_supported()
 
 
 def ai_state() -> Dict[str, Any]:
@@ -271,7 +270,7 @@ def generate(desc: str = "", formula: str = "", notes: str = "", dim: int = 1, p
     user = _user_message(desc, formula, notes, dim, current, direction, source, source_name)
     img_info = {"given": len(imgs), "sent": 0, "note": ""}
     if imgs and not images_supported():
-        img_info["note"] = "图片没有发送：当前的 AI 接口地址不是官方服务，不确定能读图。图片里的公式请用文字写进“公式”框。"
+        img_info["note"] = "图片没有发送：当前的 AI 服务不支持发图片，或接口地址不是它的官方地址。图片里的公式请用文字写进“公式”框。"
         imgs = []
     key = repro._cache_key(system, user + "".join("\x00img:" + hashlib.sha256(i["data"].encode()).hexdigest() for i in imgs))
     reply = repro._cache_get(key) if use_cache else None

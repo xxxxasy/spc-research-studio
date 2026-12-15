@@ -119,7 +119,7 @@ class SettingsTests(AssistantBase):
             self.assertNotIn(KEY, json.dumps(st))
 
     def test_input_checks(self):
-        for bad in ({"provider": "gemini"}, {"model": "bad model"}, {"api_key": "has space inside key"},
+        for bad in ({"provider": "no-such-service"}, {"model": "bad model"}, {"api_key": "has space inside key"},
                     {"api_key": "short"}, {"base_url": "http://example.com/v1"}, {"base_url": "ftp://x"},
                     {"base_url": "https://user:pw@example.com"}, {"base_url": "https://x.com/v1?k=1"}):
             with self.assertRaises(InputError, msg=bad):

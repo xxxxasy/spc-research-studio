@@ -118,13 +118,16 @@ def capability(req: Dict[str, Any]) -> Dict[str, Any]:
     if within not in ("auto", "pooled", "rbar", "sbar", "mr", "median_mr"):
         raise InputError("组内标准差方法无效")
     transform = req.get("transform", "none")
+    ci_bound = req.get("ci_bound", "two")
+    if ci_bound not in ("two", "lower"):
+        raise InputError("置信区间类型须为 two 或 lower")
     lam = _opt_float(req, "lambda")
     if lam is not None and not -5 <= lam <= 5:
         raise InputError("λ 须在 −5 到 5 之间")
     try:
         out = stats.capability(x, _opt_float(req, "lsl"), _opt_float(req, "usl"), _opt_float(req, "target"),
                                groups=groups, size=size, within=within, transform=transform, lam=lam,
-                               conf=_num(req, "conf", 0.95, 0.5, 0.999))
+                               conf=_num(req, "conf", 0.95, 0.5, 0.999), ci_bound=ci_bound)
     except stats.StatsError as e:
         raise InputError(str(e))
     out["input"] = {"dataset": ds.name, "column": req["column"], "subgroup": sub or None}
@@ -233,72 +236,10 @@ def tests_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
 
 # ------------------------------------------------------------------ 经典控制图
 def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
-    """经典控制图。req: dataset、chart（见 stats.control.CHARTS）以及各图需要的列和选项。"""
-    from ..stats import control as cc
-    chart = req.get("chart")
-    if chart not in cc.CHARTS:
-        raise InputError("请选择控制图类型")
-    ds = _dataset(req)
-    rules = req.get("rules", "we")
-    if not (isinstance(rules, str) or isinstance(rules, list)):
-        raise InputError("判异规则格式无效")
-    phase1 = req.get("phase1") or None
-    if phase1 is not None:
-        phase1 = _num(req, "phase1", None, 2, cc.MAX_POINTS, int)
-    lab = None
-    if req.get("label"):
-        lab = [("" if v is None else v) for v in _labels(ds, req["label"])]
-    try:
-        if chart in ("imr", "mr"):
-            out = cc.individuals(_col(ds, req.get("column")), rules, phase1, _opt_float(req, "mu"),
-                                 _opt_float(req, "sigma"), labels=lab, mr_only=chart == "mr")
-        elif chart in ("xbar_r", "xbar_s"):
-            x = _col(ds, req.get("column"))
-            groups, size = None, None
-            if req.get("by"):
-                groups = _labels(ds, req["by"])
-            else:
-                size = _num(req, "size", 5, 2, 1000, int)
-            method = req.get("method", "auto")
-            out = cc.xbar_chart(x, groups, size, "r" if chart == "xbar_r" else "s", rules, phase1,
-                                _opt_float(req, "mu"), _opt_float(req, "sigma"), method)
-        elif chart == "zmr":
-            if not req.get("by"):
-                raise InputError("Z-MR 图需要一列品种（零件）标签")
-            out = cc.zmr(_col(ds, req.get("column")), _labels(ds, req["by"]), rules, req.get("sigma_by", "part"))
-        elif chart in ("p", "np", "u", "c", "laney_p", "laney_u"):
-            counts = _col(ds, req.get("column"), "计数列")
-            if req.get("size_column"):
-                sizes = _col(ds, req["size_column"], "样本量列")
-            elif chart == "c":
-                sizes = 1.0
-            else:
-                sizes = _num(req, "size", 0, 1, 1e9)
-                if not sizes:
-                    raise InputError("请填写样本量，或选择一列样本量")
-            p0 = _opt_float(req, "p0")
-            out = cc.attribute(chart, counts, sizes, rules, phase1, p0, labels=lab)
-        elif chart == "run":
-            out = cc.run_chart(_col(ds, req.get("column")), labels=lab)
-        else:  # pareto
-            col = req.get("column")
-            if not isinstance(col, str) or col not in ds.columns:
-                raise InputError("请选择类别列")
-            cats = ds.text(col)
-            counts = None
-            if req.get("count_column"):
-                counts = list(_col(ds, req["count_column"], "频数列"))
-            out = cc.pareto(cats, counts, _num(req, "other_after", 0.95, 0.5, 1.0))
-    except stats.StatsError as e:
-        raise InputError(str(e))
-    out["chart"] = chart
-    out["chart_name"] = {"zh": cc.CHARTS[chart]["zh"], "en": cc.CHARTS[chart]["en"]}
-    out["rules_set"] = rules if isinstance(rules, str) else None
-    out["input"] = {k: req.get(k) for k in ("column", "by", "size", "size_column", "count_column", "phase1",
-                                            "mu", "sigma", "p0", "rules", "method") if req.get(k) not in (None, "")}
-    out["input"]["dataset"] = ds.name
-    out["interpretation"] = interpret.control_chart(out)
-    return out
+    """经典控制图与质量控制图页的其他控制图。req: dataset、chart（见 stats.control.CHARTS）以及各图需要的列和选项；
+    第一阶段剔除点、分阶段、给定参数、变换、标注等见 cc_api.py。"""
+    from . import cc_api
+    return cc_api.control_chart(req)
 
 
 def forecast(req: Dict[str, Any]) -> Dict[str, Any]:
@@ -395,17 +336,21 @@ def optimize(req: Dict[str, Any]) -> Dict[str, Any]:
                 raise InputError("费用参数格式无效")
             hr = rng2("h_range", 0, 0) or [0.1, 8.0]
             lr = rng2("L_range", 0, 0) or [1.5, 4.0]
+            echart = req.get("econ_chart", "xbar")
+            if echart not in ("xbar", "ewma", "cusum"):
+                raise InputError("经济设计的控制图须为 X̄、EWMA 或 CUSUM")
             out = opt.economic_design(params=params, methods=methods,
                                       budget=_num(req, "budget", 600, 20, opt.MAX_EVALS, int), seed=seed,
                                       n_max=_num(req, "n_max", 30, 2, 100, int), h_range=hr, L_range=lr,
-                                      min_arl0=_opt_float(req, "min_arl0"), max_arl1=_opt_float(req, "max_arl1"))
+                                      min_arl0=_opt_float(req, "min_arl0"), max_arl1=_opt_float(req, "max_arl1"),
+                                      chart=echart, p1_range=rng2("p1_range", 0, 0), p2_range=rng2("p2_range", 0, 0))
         else:
             raise InputError("未知的优化问题")
     except stats.StatsError as e:
         raise InputError(str(e))
     out["input"] = {k: req.get(k) for k in ("problem", "chart", "delta", "delta_hi", "arl0", "methods", "budget", "seed",
                                             "params", "n_max", "h_range", "L_range", "min_arl0", "max_arl1",
-                                            "bounds1", "bounds2", "verify") if req.get(k) not in (None, "")}
+                                            "bounds1", "bounds2", "verify", "econ_chart", "p1_range", "p2_range") if req.get(k) not in (None, "")}
     out["interpretation"] = interpret.optimize(out)
     return out
 
@@ -543,9 +488,11 @@ def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
     after = req.get("after")
     after = None if after in (None, "") else _num(req, "after", None, 1, al.MAX_ROWS, int) - 1
     try:
+        arl0 = req.get("arl0")
+        arl0 = None if arl0 in (None, "") else _num(req, "arl0", 370, 10, 1e5)
         out = al.explain(X, cols, ref_rows, alarm=alarm, method=method, alpha=_num(req, "alpha", 0.0027, 1e-6, 0.2),
                          window=_num(req, "window", 200, 5, al.MAX_WINDOW, int), labels=labels,
-                         row_labels=row_labels, after=after)
+                         row_labels=row_labels, after=after, arl0=arl0)
     except stats.StatsError as e:
         raise InputError(str(e))
     if out.get("similar"):
@@ -554,7 +501,7 @@ def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
             e["row_labels"] = [lab(e["rows"][0]), lab(e["rows"][1])]
     out["n_rows"] = n
     out["label_column"] = req.get("label") or None
-    out["input"] = {k: req.get(k) for k in ("dataset", "columns", "ref_rows", "alarm", "after", "method", "alpha", "window",
+    out["input"] = {k: req.get(k) for k in ("dataset", "columns", "ref_rows", "alarm", "after", "method", "alpha", "arl0", "window",
                                              "label", "row_label") if req.get(k) not in (None, "")}
     out["dataset_name"] = ds.name
     out["interpretation"] = interpret.alarm(out)

@@ -19,7 +19,7 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import (analysis, api, assistant, auth, causal_api, compare, demo, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, profile, report, repro_api,
+from . import (analysis, api, assistant, auth, causal_api, cc_api, compare, demo, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, phase1_api, profile, quality_api, report, repro_api,
                samples, securestore, sweep)
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -75,6 +75,9 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **assistant.EXTRA_ROUTES,
     **repro_api.ROUTES,
     **knowledge_api.ROUTES,
+    **cc_api.ROUTES,
+    **quality_api.ROUTES,
+    **phase1_api.ROUTES,
 }
 # 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
 knowledge.enable_meta_prior()

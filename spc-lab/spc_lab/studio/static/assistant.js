@@ -1,5 +1,5 @@
 "use strict";
-// AI 助手页：连接设置 + 对话。模型调用控制台功能的过程和结果都显示在回答下面。
+// AI 助手页：连接设置（各家大模型服务、地域、模型列表、测试连接）+ 对话。模型调用控制台功能的过程和结果都显示在回答下面。
 
 let AI_STATUS = null;
 const KEY_SOURCE = {
@@ -8,20 +8,77 @@ const KEY_SOURCE = {
   env: "使用环境变量里的密钥",
   none: "还没有密钥",
 };
+const aiIsEn = () => typeof LANG !== "undefined" && LANG === "en";
+const aiLabel = (x) => (aiIsEn() && x.label_en) ? x.label_en : x.label;
+const aiProv = (id) => AI_STATUS && AI_STATUS.providers.find(p => p.id === id);
+
+// 服务下拉框：按 国际 / 国内 / 本地与自定义 分组；多用户模式下本机服务不可选
+function fillAiProviders(st) {
+  const sel = $("aiProvider");
+  sel.innerHTML = "";
+  st.groups.forEach(g => {
+    const og = el("optgroup", { label: aiLabel(g) });
+    st.providers.filter(p => p.group === g.id).forEach(p => {
+      const off = st.multiuser && p.local;
+      const o = el("option", { value: p.id }, aiLabel(p) + (off ? (aiIsEn() ? " (not available on a shared server)" : "（多用户服务器上不可用）") : ""));
+      if (off) o.disabled = true;
+      og.append(o);
+    });
+    sel.append(og);
+  });
+}
+
+// 按所选服务更新地域、Azure 字段、说明、模型名提示；fillBase 为 true 时把接口地址换成该服务（地域）的默认地址
+function applyAiProvider(id, fillBase, base) {
+  const p = aiProv(id);
+  if (!p) return;
+  const regSel = $("aiRegion");
+  regSel.innerHTML = "";
+  p.regions.forEach(r => regSel.append(el("option", { value: r.base_url }, aiLabel(r))));
+  $("aiRegionRow").classList.toggle("hidden", !p.regions.length);
+  if (p.regions.length) {
+    const hit = p.regions.find(r => r.base_url === base);
+    regSel.value = hit ? hit.base_url : p.regions[0].base_url;
+  }
+  if (fillBase) $("aiBase").value = p.regions.length ? regSel.value : p.default_base_url;
+  $("aiBase").placeholder = p.needs_base ? (p.kind === "azure" ? "https://你的资源名.openai.azure.com" : "https://…/v1")
+    : (p.default_base_url || (p.regions[0] || {}).base_url || "");
+  $("aiAzureRow").classList.toggle("hidden", p.kind !== "azure");
+  $("aiModelLabel").textContent = p.kind === "azure" ? "部署名" : "模型名";
+  const hint = aiIsEn() ? p.model_hint_en : p.model_hint;
+  $("aiModel").placeholder = hint || "填写你账号能用的模型名";
+  $("aiListModels").disabled = p.models === "no";
+  $("aiListModels").title = p.models === "no" ? "这个服务不提供模型列表，请手动填写" : "";
+  $("aiKey").placeholder = p.key_required ? "粘贴密钥（留空则保持原来的）" : "本机服务一般不需要密钥，可以留空";
+  // 一行说明：服务的注意事项 + 在哪里取密钥（只给核实过的官方地址）
+  const help = $("aiHelp");
+  help.innerHTML = "";
+  help.append(aiIsEn() ? p.note_en : p.note);
+  if (p.key_url) {
+    help.append(aiIsEn() ? " Get a key: " : " 获取密钥：");
+    help.append(el("a", { href: p.key_url, target: "_blank", rel: "noopener noreferrer" }, p.key_url.replace(/^https:\/\//, "")));
+  }
+  if (!p.tools) help.append(aiIsEn() ? " (This service cannot call console functions; explanations and reports still work.)"
+    : "（这个服务不支持工具调用，AI 助手对话用不了，但“解读”“报告”等单轮功能可以用。）");
+  $("aiModelList").innerHTML = "";
+}
 
 function renderAiStatus(st) {
   AI_STATUS = st;
-  const sel = $("aiProvider");
-  if (!sel.options.length) st.providers.forEach(p => sel.append(el("option", { value: p.id }, p.label)));
-  sel.value = st.provider;
+  fillAiProviders(st);
+  $("aiProvider").value = st.provider;
+  applyAiProvider(st.provider, false, st.base_url);
   $("aiModel").value = st.model || "";
-  $("aiBase").value = st.base_url === st.default_base_url ? "" : st.base_url;
-  $("aiBase").placeholder = st.default_base_url;
-  const prov = st.providers.find(p => p.id === st.provider);
-  $("aiKeyState").textContent = KEY_SOURCE[st.key_source] + (st.key_source === "env" && prov ? `（${prov.env}）` : "");
-  $("aiKeyState").className = "small" + (st.has_key ? "" : " imprecise");
+  $("aiBase").value = st.base_url || "";
+  $("aiApiVersion").value = st.api_version || "";
+  const prov = aiProv(st.provider);
+  let ks = KEY_SOURCE[st.key_source] + (st.key_source === "env" && prov && prov.env ? `（${prov.env}）` : "");
+  if (!st.key_required && st.key_source === "none") ks = "这个服务不需要密钥";
+  $("aiKeyState").textContent = ks;
+  $("aiKeyState").className = "small" + (st.has_key || !st.key_required ? "" : " imprecise");
   $("aiRemember").checked = !!st.remember;
   $("aiFile").textContent = `记住时保存到 ${st.settings_file}（不在项目文件夹里，不会进入代码仓库）。`;
+  if (st.blocked) { $("aiMsg").className = "msg err"; $("aiMsg").textContent = st.blocked; }
 }
 
 async function loadAiStatus() {
@@ -30,27 +87,77 @@ async function loadAiStatus() {
 }
 
 $("aiProvider").addEventListener("change", () => {
-  const p = AI_STATUS && AI_STATUS.providers.find(x => x.id === $("aiProvider").value);
-  $("aiBase").value = "";
-  if (p) $("aiBase").placeholder = p.default_base_url;
+  applyAiProvider($("aiProvider").value, true, "");
+  if (AI_STATUS && $("aiProvider").value !== AI_STATUS.provider) { $("aiModel").value = ""; $("aiApiVersion").value = ""; }
 });
+$("aiRegion").addEventListener("change", () => { $("aiBase").value = $("aiRegion").value; });
+document.addEventListener("langchange", () => { if (AI_STATUS) {
+  const keep = { p: $("aiProvider").value, m: $("aiModel").value, b: $("aiBase").value, r: $("aiRegion").value };
+  fillAiProviders(AI_STATUS); $("aiProvider").value = keep.p; applyAiProvider(keep.p, false, keep.b);
+  $("aiModel").value = keep.m; $("aiBase").value = keep.b; if (keep.r) $("aiRegion").value = keep.r;
+} });
+
+function aiFormRequest() {
+  return {
+    provider: $("aiProvider").value, model: $("aiModel").value.trim(), base_url: $("aiBase").value.trim(),
+    api_version: $("aiApiVersion").value.trim(), api_key: $("aiKey").value, remember: $("aiRemember").checked,
+  };
+}
+
+async function saveAiSettings() {
+  const before = AI_STATUS ? AI_STATUS.history : 0;
+  const st = await post("/api/ai/config", aiFormRequest());
+  $("aiKey").value = "";
+  renderAiStatus(st);
+  let text = st.ready ? "已保存，可以提问了。" : `已保存。还需要填写：${(st.missing || []).join("、")}。`;
+  if (st.blocked) text = st.blocked;
+  if (before && !st.history) { text += "服务或模型变了，对话已重新开始。"; clearAiLog(); }
+  return { st, text };
+}
 
 $("aiSave").addEventListener("click", async () => {
   const btn = $("aiSave"), msg = $("aiMsg");
   busy(btn, msg, "正在保存…");
   try {
-    const before = AI_STATUS ? AI_STATUS.history : 0;
-    const st = await post("/api/ai/config", {
-      provider: $("aiProvider").value, model: $("aiModel").value.trim(), base_url: $("aiBase").value.trim(),
-      api_key: $("aiKey").value, remember: $("aiRemember").checked,
-    });
-    $("aiKey").value = "";
-    renderAiStatus(st);
+    const { st, text } = await saveAiSettings();
     btn.disabled = false;
-    msg.className = "msg";
-    let text = st.ready ? "已保存，可以提问了。" : (st.has_key ? "已保存。还需要填写模型名。" : "已保存。还需要填写 API 密钥。");
-    if (before && !st.history) { text += "服务或模型变了，对话已重新开始。"; clearAiLog(); }
+    msg.className = st.blocked ? "msg err" : "msg";
     msg.textContent = text;
+  } catch (e) { fail(btn, msg, e); }
+});
+
+// 测试连接：先保存表单，再发一条很短的请求，显示服务、模型和用时
+$("aiTest").addEventListener("click", async () => {
+  const btn = $("aiTest"), msg = $("aiMsg");
+  busy(btn, msg, "正在保存并测试连接…");
+  try {
+    const { st } = await saveAiSettings();
+    if (!st.ready) { btn.disabled = false; msg.className = "msg err"; msg.textContent = st.blocked || `还需要填写：${(st.missing || []).join("、")}。`; return; }
+    const t = await post("/api/ai/test", {});
+    btn.disabled = false;
+    msg.className = t.status === "ok" ? "msg" : "msg err";
+    msg.textContent = t.message;
+  } catch (e) { fail(btn, msg, e); }
+});
+
+// 获取模型列表：用表单里当前的服务、地址和密钥（没填密钥时用已保存的），结果放进模型名的下拉提示
+$("aiListModels").addEventListener("click", async () => {
+  const btn = $("aiListModels"), msg = $("aiMsg");
+  busy(btn, msg, "正在向服务查询模型列表…");
+  try {
+    const f = aiFormRequest();
+    const req = { provider: f.provider, base_url: f.base_url, api_version: f.api_version };
+    if (f.api_key.trim()) req.api_key = f.api_key;
+    const r = await post("/api/ai/models", req);
+    btn.disabled = false;
+    const list = $("aiModelList");
+    list.innerHTML = "";
+    (r.models || []).forEach(m => list.append(el("option", { value: m.id }, m.label && m.label !== m.id ? m.label : "")));
+    msg.className = r.status === "error" ? "msg err" : "msg";
+    msg.textContent = r.status === "ok"
+      ? (r.models.length ? `找到 ${r.models.length} 个模型。点“模型名”输入框即可选择，也可以手动填写。` : "服务没有返回模型。请手动填写模型名。")
+      : r.message;
+    if (r.status === "ok" && r.models.length) $("aiModel").focus();
   } catch (e) { fail(btn, msg, e); }
 });
 

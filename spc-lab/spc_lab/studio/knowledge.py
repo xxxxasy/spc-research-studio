@@ -957,8 +957,7 @@ CARD_PROMPT = """你为一位研究统计过程控制（SPC）的研究者整理
 def _ai_ready() -> bool:
     try:
         from . import assistant as A
-        key, _ = A.SETTINGS.key()
-        return bool(key and A.SETTINGS.model)
+        return A.SETTINGS.ready()
     except Exception:
         return False
 
@@ -967,26 +966,9 @@ def _ai_once(system: str, user: str, max_tokens: int = 6000) -> str:
     """单轮调用你自己配置的 AI 接口（不带工具），返回文字。测试里替换 assistant._transport。"""
     from . import assistant as A
     s = A.SETTINGS
-    key, _ = s.key()
-    if not key or not s.model:
-        raise InputError("还没有配置 AI：请先在“AI 助手”页填写你自己的 API 密钥和模型名，或勾选“不用 AI，只用规则”。")
-    if s.provider == "anthropic":
-        body = {"model": s.model, "max_tokens": max_tokens, "system": system,
-                "messages": [{"role": "user", "content": user}]}
-        r = A._post(s.endpoint() + "/v1/messages", {"x-api-key": key, "anthropic-version": A.ANTHROPIC_VERSION},
-                    body, key)
-        content = r.get("content") if isinstance(r, dict) else None
-        if not isinstance(content, list):
-            raise A.AssistantError("AI 服务返回的内容格式不对")
-        if r.get("stop_reason") == "refusal":
-            raise A.AssistantError("模型拒绝回答。")
-        return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text").strip()
-    body = {"model": s.model, "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
-    r = A._post(s.endpoint() + "/chat/completions", {"Authorization": f"Bearer {key}"}, body, key)
-    try:
-        return (r["choices"][0]["message"].get("content") or "").strip()
-    except (KeyError, IndexError, TypeError, AttributeError):
-        raise A.AssistantError("AI 服务返回的内容格式不对") from None
+    if not s.ready():
+        raise InputError(s.blocked() or "还没有配置 AI：请先在“AI 助手”页填写你自己的 API 密钥和模型名，或勾选“不用 AI，只用规则”。")
+    return A.llm_chat(user, system, max_tokens)
 
 
 def _ai_signature() -> str:

@@ -348,21 +348,112 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
                     **{k: v for k, v in faults[0].to_dict().items() if k in FAULT_EXTRA_FIELDS}}],
         "n_oc": _num(req, "n_oc", 3000, 200, LIMITS["n_oc"], int),
     }
-    res = run_experiment(cfg)
+    steady_mode = str(req.get("steady", "conditional"))
+    if steady_mode not in ("conditional", "cyclic"):
+        raise InputError("稳态口径须为 conditional（条件）或 cyclic（循环）")
+    if steady_mode == "cyclic" and faults[0].tau <= 1:
+        raise InputError("循环稳态需要故障起点 τ > 1（建议 τ ≥ 50，让控制图先进入稳态）")
+    ml_reps = _num(req, "ml_reps", 1, 1, 20, int)
+    res = run_experiment(cfg, skip_failed=True)
     rows = []
     for r in res["results"]:
         ic = r["ic_validation"]
         rows.append({"name": r["name"], "h": r["h"], "arl0": ic["restricted_mean"], "arl0_mcse": ic["mcse"],
-                     "status": ic["status"],
+                     "status": ic["status"], "chart": r["chart"],
                      "oc": [{"delta": o["fault"]["delta"], "arl": o["restricted_mean"], "mcse": o["mcse"],
                              "censored": o["censored"], "ced": o.get("restricted_ced"),
                              "ced_mcse": o.get("ced_mcse"), "p_alarm_before_tau": o.get("p_alarm_before_tau")}
                             for o in r["oc"]]})
+    _ml_training(rows, cfg, ml_reps)
+    if steady_mode == "cyclic":
+        _cyclic(rows, process, faults, res["config"])
     out = {"process": process.label(), "fault_type": ftype, "tau": faults[0].tau, "target_arl0": target,
            "results": rows, "warnings": res["warnings"], "protocol_hash": res["protocol_hash"],
-           "seconds": res["seconds"], "config": cfg}
+           "seconds": res["seconds"], "config": cfg, "failed": res.get("failed", []), "steady": steady_mode,
+           "arl_kind": _arl_kind(faults[0].tau, steady_mode)}
     out["interpretation"] = interpret.arl_study(out)
     return out
+
+
+def _arl_kind(tau: int, steady: str) -> Dict[str, str]:
+    """结果所用 ARL 口径的说明（界面直接显示）。"""
+    if tau <= 1:
+        return {"zh": "零状态 ARL：控制图从初值开始，故障从第 1 个点就存在。",
+                "en": "Zero-state ARL: the chart starts from its initial value and the fault is present from the first point."}
+    if steady == "cyclic":
+        return {"zh": f"循环稳态检测延迟：故障从第 τ = {tau} 个点开始；τ 之前的误报只把控制图重置为初值并继续，所有运行都计入。",
+                "en": f"Cyclic steady-state delay: the fault starts at τ = {tau}; false alarms before τ reset the chart and the run continues, so every run counts."}
+    return {"zh": f"条件检测延迟 CED：故障从第 τ = {tau} 个点开始，只统计 τ 之前没有误报的运行（条件稳态）。",
+            "en": f"Conditional expected delay (CED): the fault starts at τ = {tau}; only runs without a false alarm before τ count (conditional steady state)."}
+
+
+def _is_ml(chart: Dict[str, Any]) -> bool:
+    m = chart.get("method")
+    return chart.get("type") == "library" and m in REGISTRY and REGISTRY[m].family == "ml"
+
+
+def _ml_training(rows: List[Dict[str, Any]], cfg: Dict[str, Any], reps: int) -> None:
+    """机器学习控制图：标注训练样本量 N；reps > 1 时换训练种子重抽训练样本、各自重新校准，
+    报告失控 ARL 在训练样本之间的标准差（训练样本带来的变异，不含在已知参数的 ARL 标准误里）。"""
+    ml_rows = [r for r in rows if _is_ml(r["chart"])]
+    if not ml_rows:
+        return
+    for r in ml_rows:
+        spec = ChartSpec.from_dict(r["chart"])
+        lib = spec.library_chart()
+        r["ml"] = {"n_train": int(lib.n_train), "train_seed": int(lib.seed), "reps": 1,
+                   "note": f"在 N = {int(lib.n_train)} 个在控观测上训练（训练种子 {int(lib.seed)}）；ARL 的标准误只含运行长度的抽样误差，"
+                           "不含换一组训练样本带来的变异" + ("" if reps > 1 else "，可设置“训练样本重复次数”估计这部分变异"),
+                   "note_en": f"Trained on N = {int(lib.n_train)} in-control observations (training seed {int(lib.seed)}); the SE covers run-length "
+                              "sampling only, not the variation from a different training sample"
+                              + ("" if reps > 1 else "; set the training-sample repetitions to estimate it")}
+    if reps <= 1:
+        return
+    per = {r["name"]: [r] for r in ml_rows}
+    for k in range(1, reps):
+        charts = []
+        for r in ml_rows:
+            c = dict(r["chart"])
+            c["params"] = dict(c.get("params") or {}, seed=int(r["ml"]["train_seed"]) + 1000 * k)
+            charts.append(c)
+        sub = run_experiment(dict(cfg, charts=charts), skip_failed=True)
+        for r, rr in zip(ml_rows, sub["results"]):
+            ic = rr["ic_validation"]
+            per[r["name"]].append({"arl0": ic["restricted_mean"], "oc": [{"arl": o["restricted_mean"]} for o in rr["oc"]]})
+    for r in ml_rows:
+        reps_r = per[r["name"]]
+        R = len(reps_r)
+        a0 = np.array([x["arl0"] for x in reps_r], float)
+        oc = np.array([[o["arl"] for o in x["oc"]] for x in reps_r], float)
+        sd = oc.std(axis=0, ddof=1)
+        r["ml"].update({"reps": R, "arl0_reps": [float(v) for v in a0],
+                        "oc_mean": [float(v) for v in oc.mean(axis=0)], "oc_sd_between": [float(v) for v in sd],
+                        "oc_se_total": [float(v) for v in sd / math.sqrt(R)],
+                        "note": f"在 N = {r['ml']['n_train']} 个在控观测上训练，换 {R} 组训练样本各自重新校准到目标 ARL₀；"
+                                "“训练间 SD”是失控 ARL 在训练样本之间的标准差，“总 SE”= 训练间 SD/√R（已含训练样本的变异）",
+                        "note_en": f"Trained on N = {r['ml']['n_train']} in-control observations; {R} training samples, each recalibrated "
+                                   "to the target ARL₀. 'Between-training SD' is the SD of ARL₁ across training samples; "
+                                   "'total SE' = SD/√R (includes training-sample variation)"})
+        for j, o in enumerate(r["oc"]):
+            o["arl_train_mean"] = float(oc[:, j].mean())
+            o["arl_train_sd"] = float(sd[j])
+            o["arl_train_se"] = float(sd[j] / math.sqrt(R))
+
+
+def _cyclic(rows: List[Dict[str, Any]], process: ProcessSpec, faults, cfg: Dict[str, Any]) -> None:
+    from ..engine.simulate import make_rng
+    from ..engine.steady import cyclic_delays
+    n, horizon = int(cfg["n_oc"]), int(cfg["horizon_oc"])
+    for ci, r in enumerate(rows):
+        spec = ChartSpec.from_dict(r["chart"])
+        for fi, (o, f) in enumerate(zip(r["oc"], faults)):
+            try:
+                c = cyclic_delays(process, spec, float(r["h"]), n, horizon, make_rng(int(cfg["seed"]), 61, fi), f)
+            except ValueError as e:
+                o["steady_error"] = str(e)
+                continue
+            o["steady_ced"], o["steady_ced_se"] = c["steady_ced"], c["steady_ced_se"]
+            o["false_alarms_before_tau"] = c["false_alarms_before_tau"]
 
 
 # ====================================================================== 数据集

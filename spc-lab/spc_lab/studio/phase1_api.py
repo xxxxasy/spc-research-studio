@@ -1,0 +1,121 @@
+"""模拟页的三个研究接口：估计参数下的 ARL、 第一阶段样本量建议、可变抽样（VSI/VSS）。
+
+    POST /api/arl_estimated   {process, charts, fault{type, deltas, ...}, target_arl0, seed, precision, phase1{m, n, sigma_est, limits, eps, p}}
+    POST /api/phase1_size     {process, chart, target_arl0, seed, precision, phase1{...}, criterion: "sdarl"|"prob", level}
+    POST /api/vsi             {chart: "xbar"|"ewma", lam, w, n0, n1, n2, d2, d1, match, target_arl0, deltas, n_sim, seed}
+"""
+from __future__ import annotations
+
+from typing import Any, Dict
+
+from ..charts import REGISTRY
+from ..engine import estimated, vsi
+from ..engine.process import FAULT_EXTRA_FIELDS
+from .api import InputError, LIMITS, _charts, _num, parse_chart, parse_fault, parse_process
+
+
+def _display(c) -> str:
+    """登记表里的中文名 + 参数（内部名如 hotelling_t2 不直接给用户看）。"""
+    if c.type == "library" and c.method in REGISTRY:
+        lib = c.library_chart()
+        title = getattr(lib, "title", None) or c.method
+        ps = ", ".join(f"{k}={v}" for k, v in sorted((c.params or {}).items()) if k != "seed")
+        return f"{title}（{ps}）" if ps else str(title)
+    return {"shewhart": "Shewhart 单值/均值图", "ewma": f"EWMA（λ={c.lam:g}）", "cusum": f"CUSUM（k={c.k:g}）"}[c.type]
+
+
+def _settings(req: Dict[str, Any], dim: int) -> Dict[str, Any]:
+    try:
+        return estimated.parse_settings(req.get("phase1") or {}, dim)
+    except ValueError as e:
+        raise InputError(str(e))
+
+
+def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
+    process = parse_process(req.get("process", {}))
+    charts = _charts(req, process)
+    fault_req = req.get("fault", {"type": "mean_shift"})
+    ftype = fault_req.get("type", "mean_shift")
+    if ftype == "none":
+        raise InputError("ARL 评价需要选择一种故障类型")
+    deltas = fault_req.get("deltas", [0.5, 1.0])
+    if not isinstance(deltas, list) or not 1 <= len(deltas) <= LIMITS["deltas"]:
+        raise InputError(f"偏移量须为 1–{LIMITS['deltas']} 个数字")
+    faults = [parse_fault(dict(fault_req, tau=1), d, process=process) for d in deltas]
+    extra = {k: v for k, v in faults[0].to_dict().items() if k in FAULT_EXTRA_FIELDS or k == "drift_period"}
+    target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
+    precision = req.get("precision", "fast")
+    if precision not in estimated.PRECISION:
+        raise InputError("精度须为 fast、std 或 fine")
+    st = _settings(req, process.dim)
+    seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
+    names = [_display(c) for c in charts]
+    out = estimated.evaluate(process, charts, [f.delta for f in faults], target, st, seed, precision,
+                             fault_type=ftype, fault_extra=extra, labels=names)
+    if not out["results"]:
+        raise InputError("没有一个控制图能在估计参数模式下评价：" + "；".join(f"{f['name']}：{f['error']}" for f in out["failed"]))
+    out.update({"process": process.label(), "fault_type": ftype, "names": names,
+                "explain": {"zh": "每次重复先抽一份第一阶段样本（所有控制图共用同一份），用它估计参数、定控制限，"
+                                  "再算第二阶段的条件 ARL（CARL）。AARL 是 CARL 的平均，SDARL 是它在第一阶段样本之间的标准差；"
+                                  "P(低于) 是 CARL₀ 低于 (1−ε)·目标 的比例，即“误报明显比设计的多”的风险。",
+                            "en": "Each replication draws one Phase I sample (shared by all charts), estimates the parameters, sets "
+                                  "the limits and computes the conditional ARL (CARL) in Phase II. AARL is the mean CARL, SDARL its SD "
+                                  "across Phase I samples; P(below) is the share of CARL₀ below (1−ε)·target."}})
+    return out
+
+
+def phase1_size(req: Dict[str, Any]) -> Dict[str, Any]:
+    process = parse_process(req.get("process", {}))
+    chart = parse_chart(req.get("chart") or {}, process)
+    _charts({"charts": [req.get("chart")]}, process)          # 族与维数检查
+    target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
+    st = _settings(req, process.dim)
+    crit = req.get("criterion", "sdarl")
+    level = _num(req, "level", 0.1, 0.01, 1.0)
+    precision = req.get("precision", "fast")
+    if precision not in estimated.PRECISION:
+        raise InputError("精度须为 fast、std 或 fine")
+    try:
+        out = estimated.phase1_size(process, chart, target, st, crit, level, _num(req, "seed", 1, 0, 2**31 - 1, int),
+                                    precision, m_max=_num(req, "m_max", 5000, 10, 20000, int))
+    except ValueError as e:
+        raise InputError(str(e))
+    out["chart"] = _display(chart)
+    out["refs"] = "Jensen et al. (2006, JQT 38:349)；Zhang, Megahed & Woodall (2014, QREI 30:13)；Saleh et al. (2015, JQT 47:22)"
+    return out
+
+
+def vsi_api(req: Dict[str, Any]) -> Dict[str, Any]:
+    try:
+        s = vsi.parse(req)
+    except ValueError as e:
+        raise InputError(str(e))
+    deltas = req.get("deltas", [0.25, 0.5, 1.0])
+    if not isinstance(deltas, list) or not 1 <= len(deltas) <= LIMITS["deltas"]:
+        raise InputError(f"偏移量须为 1–{LIMITS['deltas']} 个数字")
+    try:
+        deltas = [float(d) for d in deltas]
+    except (TypeError, ValueError):
+        raise InputError("偏移量须为数字")
+    target = req.get("target_arl0")
+    target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"]) if target not in (None, "", 0) else None
+    n_sim = _num(req, "n_sim", 0, 0, 20000, int)
+    try:
+        out = vsi.study(s, deltas, target=target, match=bool(req.get("match", True)), n_sim=n_sim,
+                        seed=_num(req, "seed", 1, 0, 2**31 - 1, int))
+    except ValueError as e:
+        raise InputError(str(e))
+    out["explain"] = {
+        "zh": "时间以固定间隔图的抽样间隔为单位。ANSS：报警前平均样本数；ANOS：报警前平均观测数；ATS：从开始到报警的平均时间（零状态）；"
+              "AATS：过程长期在控后在随机时刻发生偏移，从偏移到报警的平均时间（稳态）。"
+              "“固定”列是同一控制图每隔 1 个单位抽 n0 个的结果；匹配设计下两者在控 ATS 相同，比较 AATS 才公平。",
+        "en": "Time is in units of the fixed-interval chart's sampling interval. ANSS: average number of samples to signal; "
+              "ANOS: average number of observations; ATS: average time to signal (zero state); AATS: adjusted average time "
+              "from a shift at a random time after a long in-control period (steady state). The 'fixed' columns are the same "
+              "chart sampling n0 every unit; under the matched design both have the same in-control ATS."}
+    out["refs"] = ("Reynolds, Amin, Arnold & Nachlas (1988)；Saccucci, Amin & Lucas (1992)；Prabhu, Runger & Keats (1993)；"
+                   "Costa (1994)；Prabhu, Montgomery & Runger (1994)")
+    return out
+
+
+ROUTES = {"/api/arl_estimated": arl_estimated, "/api/phase1_size": phase1_size, "/api/vsi": vsi_api}

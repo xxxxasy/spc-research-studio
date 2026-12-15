@@ -1,7 +1,7 @@
 """控制限校准：把控制图的在控 ARL（ARL₀）调到目标值。三种方法：
 
-mc_bisect      蒙特卡洛 + 二分（共同随机数，见 simulate.calibrate_h），再用独立随机数验证；
-               验证值偏离目标超过容差时把重复次数加倍、重新校准，直到落入容差或用完运行预算。
+mc_bisect      蒙特卡洛 + 二分（共同随机数，见 simulate.calibrate_h）；校准的 2 倍标准误超过容差时把重复次数加倍、
+               重新校准，直到够精确或用完运行预算；停止后再用一条全新的随机流做独立验证（不参与停止判断）。
 robbins_monro  随机逼近（Robbins–Monro）：在 log h 上迭代，每步用一批运行长度估计 ARL，
                步长按 k^(-0.6) 递减，最后取后半段迭代值的平均（Polyak–Ruppert 平均），再做独立验证。
 markov_chain   Brook–Evans 马尔可夫链近似（单变量、独立同分布观测）：把统计量的继续区间离散成
@@ -11,6 +11,7 @@ markov_chain   Brook–Evans 马尔可夫链近似（单变量、独立同分布
 关于容差：蒙特卡洛估计的标准误 SE ≈ SDRL/√n ≈ ARL/√n（运行长度近似几何分布）。
 ARL₀ = 370、容差 ±1 时，要让 95% 置信区间落在容差带内约需 (1.96·370/1)² ≈ 53 万次运行。
 所以这里的“落在容差内”只按 |估计 − 目标| ≤ 容差 判断，同时如实报告 SE；预算用完时在 note 里说明。
+网页上的“通过”用 |估计 − 目标| ≤ max(容差, 2·SE)（pass_band），容差小于验证本身能分辨的精度时不误判。
 
 两侧 CUSUM 的马尔可夫链：分别求上侧 ARL⁺ 与下侧 ARL⁻，再按 Lucas & Crosier (1982) 的常用近似
     1/ARL = 1/ARL⁺ + 1/ARL⁻
@@ -31,12 +32,12 @@ from .simulate import PURPOSE, calibrate_h, make_rng, simulate_records, simulate
 
 METHODS = ("mc_bisect", "robbins_monro", "markov_chain")
 METHOD_NOTES = {
-    "mc_bisect": "蒙特卡洛 + 二分（共同随机数），独立随机数验证，不达标时加倍重复次数",
+    "mc_bisect": "蒙特卡洛 + 二分（共同随机数），精度不够时加倍重复次数，停止后用全新随机流独立验证",
     "robbins_monro": "随机逼近：在 log h 上迭代，Polyak 平均，最后独立验证",
     "markov_chain": "Brook–Evans 马尔可夫链近似，解线性方程组求 ARL，无蒙特卡洛误差（仅单变量独立同分布）",
 }
 # 随机流用途编号：与 simulate.PURPOSE（1–3）、path（9）、compare（11）区分
-CAL_PURPOSE = {"bisect": 21, "validate": 22, "rm_pilot": 23, "rm_step": 24}
+CAL_PURPOSE = {"bisect": 21, "validate": 22, "rm_pilot": 23, "rm_step": 24, "final_check": 25}
 DEFAULT_STATES = {"ewma": 201, "cusum": 200}
 
 
@@ -314,6 +315,7 @@ def calibrate_markov(process: ProcessSpec, chart: ChartSpec, target: float, tole
                 + ("两侧 CUSUM 按 1/ARL = 1/ARL⁺ + 1/ARL⁻ 合成（Lucas & Crosier 近似）。" if chart.type == "cusum" else ""))
     return {"method": "markov_chain", "h": h, "arl0": arl0, "arl0_se": 0.0, "n_runs": 0,
             "within_tolerance": abs(arl0 - target) <= tolerance, "consistent": abs(arl0 - target) <= tolerance,
+            "passed": abs(arl0 - target) <= tolerance, "pass_band": tolerance,
             "iterations": it, "target": target, "tolerance": tolerance, "states": n_states,
             "budget_reached": False, "note": note}
 
@@ -359,40 +361,67 @@ def _tolerance_note(target, tolerance, se, sdrl, used, max_runs, within, budget_
     return "".join(parts)
 
 
+def pass_band(target: float, tolerance: float, se: Optional[float]) -> float:
+    """在控核对的通过带：|ARL₀ − 目标| ≤ max(容差, 2·SE)。
+
+    容差是研究者想要的精度，2·SE 是这次蒙特卡洛验证本身能分辨的精度；容差小于 2·SE 时，
+    单凭点估计判"超出容差"只是在看随机误差，所以通过带取两者中较大者（SE 为验证与校准的合成标准误）。"""
+    return max(float(tolerance), 2.0 * float(se or 0.0))
+
+
+def _final_check(process, chart, h, n, horizon, seed, ci) -> Dict[str, Any]:
+    """最终独立验证：用专门的随机流（与二分校准的各轮、以及停止判断都不重叠），不参与任何停止决定。"""
+    rl = simulate_run_lengths(process, chart, h, n, horizon, make_rng(seed, ci, CAL_PURPOSE["final_check"]))
+    s = summarize(rl)
+    return {"arl0": s["restricted_mean"], "se": s["mcse"], "sdrl": s["sd"], "censored": s["censored"], "n": n,
+            "stream": f"seed={seed}, chart={ci}, purpose={CAL_PURPOSE['final_check']}（最终独立验证专用）"}
+
+
 def calibrate_mc_bisect(process: ProcessSpec, chart: ChartSpec, target: float, tolerance: float = 1.0,
                         n_runs: int = 2000, max_runs: int = 40000, seed: int = 1, chart_index: int = 0,
                         horizon: Optional[int] = None) -> Dict[str, Any]:
-    """蒙特卡洛二分校准 + 独立验证；验证值偏离目标超过容差时重复次数加倍再来，直到达标或预算用完。
-    每一轮消耗 2n 次运行（校准 n、验证 n）。"""
+    """蒙特卡洛二分校准 + 最终独立验证。
+
+    停止规则只看校准本身的精度：校准 ARL₀ 的 2 倍标准误不超过容差就停，否则重复次数加倍，直到用完预算。
+    旧做法用"验证值是否碰巧落在容差内"决定是否停止，再把同一个验证值当作独立验证报告，存在选择偏倚
+    （停在"运气好"的那一轮）。现在停止之后另用一条全新随机流做验证（_final_check），它不参与停止判断，
+    报告的 arl0 / arl0_se 都来自这次验证。预算 max_runs 包括各轮校准与最终验证。"""
     horizon = horizon or default_horizon(target)
-    n = max(100, min(int(n_runs), int(max_runs) // 2))
-    used, rnd, history = 0, 0, []
-    best = None
+    n0 = max(100, min(int(n_runs), int(max_runs) // 2))
+    n_val = n0
+    n, used, rnd, history = n0, 0, 0, []
     while True:
         rnd += 1
         cal = calibrate_h(process, chart, target, n, horizon, _derive(seed, chart_index, CAL_PURPOSE["bisect"], rnd),
                           chart_index)
-        val = _validate(process, chart, cal["h"], n, horizon, seed, chart_index, rnd)
-        used += 2 * n
+        used += n
         history.append({"round": rnd, "n": n, "h": cal["h"], "calibration_arl0": cal["calibration_arl0"],
-                        "arl0": val["arl0"], "se": val["se"]})
-        best = (cal, val)
-        within = abs(val["arl0"] - target) <= tolerance
-        n_next = min(2 * n, (int(max_runs) - used) // 2)   # 加倍，最后一轮受剩余预算限制
-        if within or n_next < n:
+                        "calibration_se": cal.get("calibration_mcse")})
+        precise = 2.0 * (cal.get("calibration_mcse") or math.inf) <= tolerance
+        n_next = 2 * n
+        if precise or used + n_next + n_val > int(max_runs):
             break
         n = n_next
-    cal, val = best
+    val = _final_check(process, chart, cal["h"], n_val, horizon, seed, chart_index)
+    used += n_val
     se = val["se"]
+    se_comb = _combined(se, cal.get("calibration_mcse"))
+    within = abs(val["arl0"] - target) <= tolerance
+    band = pass_band(target, tolerance, se_comb)
+    passed = abs(val["arl0"] - target) <= band
     return {"method": "mc_bisect", "h": cal["h"], "arl0": val["arl0"], "arl0_se": se, "sdrl": val["sdrl"],
-            "n_runs": used, "within_tolerance": within,
+            "n_runs": used, "within_tolerance": within, "passed": passed, "pass_band": band,
             "consistent": _consistent(val["arl0"], target, tolerance, se, cal.get("calibration_mcse")),
-            "arl0_se_combined": _combined(se, cal.get("calibration_mcse")),
+            "arl0_se_combined": se_comb,
             "iterations": rnd, "target": target, "tolerance": tolerance, "censored": val["censored"],
-            "calibration_arl0": cal["calibration_arl0"], "n_last": n, "budget_reached": not within,
+            "calibration_arl0": cal["calibration_arl0"], "calibration_se": cal.get("calibration_mcse"),
+            "n_last": n, "budget_reached": not precise,
+            "verification": {"arl0": val["arl0"], "se": se, "n": n_val, "independent": True, "stream": val["stream"],
+                             "label": "最终独立验证（全新随机流，不参与停止判断）"},
             "history": history, "horizon": horizon,
-            "note": f"蒙特卡洛二分（共同随机数）共 {rnd} 轮，最后一轮校准与验证各 {n:,} 次运行。"
-                    + _tolerance_note(target, tolerance, se, val["sdrl"], used, max_runs, within, not within)}
+            "note": f"蒙特卡洛二分（共同随机数）共 {rnd} 轮，最后一轮校准 {n:,} 次运行；停止后另用全新随机流做 {n_val:,} 次独立验证"
+                    f"（不参与停止判断，避免“停在碰巧达标的一轮”造成的偏倚）。"
+                    + _tolerance_note(target, tolerance, se, val["sdrl"], used, max_runs, within, not precise)}
 
 
 def _records_pilot(process, chart, target, n, horizon, rng_seed, chart_index) -> Tuple[float, float]:
@@ -454,8 +483,12 @@ def calibrate_robbins_monro(process: ProcessSpec, chart: ChartSpec, target: floa
     se_cal = (val["sdrl"] or target) / math.sqrt(max(1, k_steps * m // 2))
     note = (f"随机逼近 {k_steps} 步（每步 {m} 次运行，先导斜率 d log ARL/d log h ≈ {slope:.2f}），"
             f"取后半段迭代的 Polyak 平均。" + _tolerance_note(target, tolerance, se, val["sdrl"], used, max(used, int(max_runs)), within))
+    band = pass_band(target, tolerance, _combined(se, se_cal))
     return {"method": "robbins_monro", "h": h, "arl0": val["arl0"], "arl0_se": se, "sdrl": val["sdrl"],
-            "n_runs": used, "within_tolerance": within,
+            "n_runs": used, "within_tolerance": within, "passed": abs(val["arl0"] - target) <= band, "pass_band": band,
+            "verification": {"arl0": val["arl0"], "se": se, "n": n_val, "independent": True,
+                             "stream": f"seed={seed}, chart={chart_index}, purpose={CAL_PURPOSE['validate']}",
+                             "label": "最终独立验证（全新随机流，迭代结束后才运行）"},
             "consistent": _consistent(val["arl0"], target, tolerance, se, se_cal),
             "arl0_se_combined": _combined(se, se_cal),
             "iterations": k_steps, "target": target, "tolerance": tolerance, "censored": val["censored"],
@@ -474,6 +507,8 @@ def calibrate(process: ProcessSpec, chart: ChartSpec, target: Optional[float] = 
         raise ValueError("容差须为正")
     if method == "markov_chain":
         return calibrate_markov(process, chart, target, tolerance, states)
+    from .reach import check_reachable
+    check_reachable(process, chart, target)   # 有已知上限的规则：目标超过上限时立即说明原因
     if method == "mc_bisect":
         return calibrate_mc_bisect(process, chart, target, tolerance, n_runs, max_runs, seed, chart_index, horizon)
     if method == "robbins_monro":

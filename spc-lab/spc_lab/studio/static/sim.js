@@ -96,7 +96,9 @@ function syncForm() {
   $("gammaBox").classList.toggle("hidden", n !== "gamma");
   $("lnBox").classList.toggle("hidden", n !== "lognormal");
   $("faultParams").classList.toggle("hidden", f === "none");
-  $("periodBox").classList.toggle("hidden", f !== "drift");
+  // 线性、二次、指数漂移都用“漂移周期”（经过一个周期偏移达到 δ）
+  $("periodBox").classList.toggle("hidden", !["drift", "quad_drift", "exp_drift"].includes(f));
+  if ($("estBox")) $("estBox").classList.toggle("hidden", $("arlMode").value !== "estimated");
   const mv = +$("dim").value > 1;
   $("corrBox").classList.toggle("hidden", !mv);
   $("mvBox").classList.toggle("hidden", !mv);
@@ -226,46 +228,179 @@ $("csv").onclick = () => {
   const a = el("a", { href: URL.createObjectURL(blob), download: "spc_simulated_path.csv" }); a.click();
 };
 
+// ---------------------------------------------------------------- 蒙特卡洛 ARL（参数已知 / 估计参数）
+function phase1Req() {
+  return { m: +$("p1m").value, n: +$("p1n").value, sigma_est: $("p1est").value, limits: $("p1lim").value,
+           eps: +$("p1eps").value, p: +$("p1p").value };
+}
+function syncP1Est() {
+  const sel = $("p1est"); if (!sel) return;
+  const n = +$("p1n").value, cur = sel.value;
+  const opts = n > 1 ? [["sbar", "S̄/c4（子组标准差平均）"], ["rbar", "R̄/d2（子组极差平均）"], ["pooled", "合并标准差 Sp/c4"]]
+                     : [["mr", "MR̄/d2（平均移动极差）"], ["sd", "S/c4（样本标准差）"]];
+  sel.innerHTML = ""; opts.forEach(([v, t]) => sel.append(el("option", { value: v }, t)));
+  if (opts.some(o => o[0] === cur)) sel.value = cur;
+}
+const ciTxt = (v, se, d = 2) => v == null ? "—" : `${fmt(v, d)} ± ${fmt(se ?? 0, d)}`;
+
+function renderFailed(out, failed) {
+  if (!failed || !failed.length) return;
+  const box = el("div", { class: "msg err" });
+  box.append(el("b", {}, "以下控制图没有结果（其余图照常给出）："));
+  const ul = el("ul", { class: "small" });
+  failed.forEach(f => ul.append(el("li", {}, `${f.display || f.name}：${f.error}`)));
+  box.append(ul); out.append(box);
+}
+
+function renderKnownArl(res, out) {
+  const useCed = res.tau > 1, cyc = res.steady === "cyclic";
+  const tbl = el("table"), hr = el("tr");
+  ["控制图", "h", "验证 ARL₀", "状态", ...res.results[0].oc.map(o => `δ=${o.delta}`)].forEach(t => hr.append(el("th", {}, t)));
+  tbl.append(hr);
+  const val = o => cyc ? o.steady_ced : (useCed ? o.ced : o.arl);
+  const sev = o => cyc ? o.steady_ced_se : (useCed ? o.ced_mcse : o.mcse);
+  const best = res.results[0].oc.map((_, j) => Math.min(...res.results.map(r => val(r.oc[j]) ?? Infinity)));
+  const statusText = { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" };
+  res.results.forEach(r => {
+    const tr = el("tr");
+    tr.append(el("td", {}, r.ml ? `${r.name}（训练 N=${r.ml.n_train}）` : r.name), el("td", {}, r.h.toFixed(3)),
+              el("td", {}, `${r.arl0.toFixed(1)} ± ${(r.arl0_mcse ?? 0).toFixed(1)}`),
+              el("td", { class: r.status }, statusText[r.status] || r.status));
+    r.oc.forEach((o, j) => {
+      const v = val(o), se = sev(o);
+      let txt = v == null ? "—" : `${v.toFixed(2)} ± ${(se ?? 0).toFixed(2)}`;
+      if (o.arl_train_sd != null && !useCed) txt += `；训练间 SD ${o.arl_train_sd.toFixed(2)}，总 SE ${o.arl_train_se.toFixed(2)}`;
+      const td = el("td", {}, txt);
+      if (v != null && v === best[j]) td.style.fontWeight = "700";
+      tr.append(td);
+    });
+    tbl.append(tr);
+  });
+  out.append(insightBlock(res.interpretation, "arl_study", res));
+  renderFailed(out, res.failed);
+  if (res.arl_kind) out.append(el("p", { class: "small" }, "口径：" + res.arl_kind.zh));
+  out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"
+    + (cyc ? " 表中为循环稳态检测延迟。" : useCed ? " 表中为条件检测延迟 CED。" : "")));
+  const ml = res.results.filter(r => r.ml);
+  if (ml.length) {
+    const ul = el("ul", { class: "small" });
+    ml.forEach(r => ul.append(el("li", {}, `${r.name}：${r.ml.note}`)));
+    out.append(ul);
+  }
+  if (res.warnings.length) {
+    const ul = el("ul", { class: "small" }); res.warnings.forEach(w => ul.append(el("li", {}, w))); out.append(ul);
+  }
+}
+
+function renderEstimated(res, out) {
+  out.append(el("p", { class: "small" }, res.explain.zh));
+  renderFailed(out, res.failed);
+  const st = res.settings, limName = { known: "代入法", aarl: "AARL 调整", gicp: "GICP 调整", bootstrap: "自助法调整" };
+  out.append(el("p", { class: "small" }, `第一阶段 m = ${st.m}${st.n > 1 ? ` 个子组（n = ${st.n}）` : " 个个体观测"} · σ 估计 ${st.sigma_est} · `
+    + `${st.reps} 份第一阶段样本 · 每份 ${st.inner} 条第二阶段路径（模拟途径）· ε = ${st.eps}，p = ${st.p} · 用时 ${res.seconds} 秒`));
+  const head = ["控制图", "控制限", "h（中位）", "AARL₀", "SDARL₀", "10% / 50% / 90%", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})`];
+  out.append(table(head, res.results.map(r => [
+    r.name, limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
+    ciTxt(r.ic.aarl, r.ic.aarl_se, 1), fmt(r.ic.sdarl, 1),
+    `${fmt(r.ic.q10, 1)} / ${fmt(r.ic.q50, 1)} / ${fmt(r.ic.q90, 1)}`,
+    ciTxt(r.ic.p_below, r.ic.p_below_se, 3)])));
+  if (res.deltas.some(d => d !== 0)) {
+    const ds = res.results[0].oc.map(o => o.delta);
+    out.append(el("h2", { style: "margin-top:10px" }, "失控：AARL₁（SDARL₁）"));
+    out.append(table(["控制图", ...ds.map(d => `δ=${d}`)], res.results.map(r => [r.name, ...r.oc.map(o => `${fmt(o.aarl, 2)}（${fmt(o.sdarl, 2)}）`)])));
+  }
+  const ul = el("ul", { class: "small" });
+  res.results.forEach(r => (r.notes || []).forEach(n => ul.append(el("li", {}, `${r.name}：${n}`))));
+  out.append(ul, el("p", { class: "small" }, "AARL 是条件 ARL 在第一阶段样本之间的平均；SDARL 越小，不同的第一阶段样本给出的实际误报水平越一致。"
+    + "代入法下 AARL₀ 常常高于目标而 P(低于) 却不小：多数样本误报偏少，少数样本误报严重偏多。"));
+}
+
 $("runArl").onclick = async () => {
   const btn = $("runArl"), msg = $("arlMsg");
   const deltas = $("deltas").value.split(/[,，\s]+/).filter(Boolean).map(Number);
   if (!deltas.length || deltas.some(isNaN)) return fail(btn, msg, new Error("偏移量请用逗号分隔的数字"));
   const f = faultBase(); if (f.type === "none") f.type = "mean_shift";
   f.deltas = deltas;
-  const [n_cal, n_val, n_oc] = SIZES[$("precision").value];
-  busy(btn, msg, "正在校准、验证并评价，请稍候……");
+  const prec = $("precision").value, [n_cal, n_val, n_oc] = SIZES[prec];
+  const est = $("arlMode").value === "estimated";
+  busy(btn, msg, est ? "正在抽取第一阶段样本、估计参数并评价，请稍候……" : "正在校准、验证并评价，请稍候……");
   try {
-    const res = await post("/api/arl", { ...base(), fault: f, n_cal, n_val, n_oc });
-    btn.disabled = false;
-    msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type}` + (res.tau > 1 ? `，τ=${res.tau}（表中为条件检测延迟 CED）` : "") +
-                      ` · 协议哈希 ${res.protocol_hash.slice(0, 12)}`;
-    const out = $("arlOut"); out.innerHTML = "";
-    const useCed = res.tau > 1;
-    const tbl = el("table"), hr = el("tr");
-    ["控制图", "h", "验证 ARL₀", "状态", ...res.results[0].oc.map(o => `δ=${o.delta}`)].forEach(t => hr.append(el("th", {}, t)));
-    tbl.append(hr);
-    const best = res.results[0].oc.map((_, j) => Math.min(...res.results.map(r => useCed ? (r.oc[j].ced ?? Infinity) : r.oc[j].arl)));
-    const statusText = { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" };
-    res.results.forEach(r => {
-      const tr = el("tr");
-      tr.append(el("td", {}, r.name), el("td", {}, r.h.toFixed(3)),
-                el("td", {}, `${r.arl0.toFixed(1)} ± ${(r.arl0_mcse ?? 0).toFixed(1)}`),
-                el("td", { class: r.status }, statusText[r.status] || r.status));
-      r.oc.forEach((o, j) => {
-        const v = useCed ? o.ced : o.arl, se = useCed ? o.ced_mcse : o.mcse;
-        const td = el("td", {}, v == null ? "—" : `${v.toFixed(2)} ± ${(se ?? 0).toFixed(2)}`);
-        if (v != null && v === best[j]) td.style.fontWeight = "700";
-        tr.append(td);
-      });
-      tbl.append(tr);
-    });
-    out.append(insightBlock(res.interpretation, "arl_study", res));
-    out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"));
-    if (res.warnings.length) {
-      const ul = el("ul", { class: "small" }); res.warnings.forEach(w => ul.append(el("li", {}, w))); out.append(ul);
+    const out = $("arlOut");
+    if (est) {
+      const res = await post("/api/arl_estimated", { ...base(), fault: f, precision: prec, phase1: phase1Req() });
+      btn.disabled = false;
+      msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type} · 估计参数（第一阶段 m = ${res.settings.m}）`;
+      out.innerHTML = ""; renderEstimated(res, out);
+      return;
     }
+    const res = await post("/api/arl", { ...base(), fault: f, n_cal, n_val, n_oc, steady: $("arlSteady").value, ml_reps: +$("mlReps").value });
+    btn.disabled = false;
+    msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type}` + (res.tau > 1 ? `，τ=${res.tau}` : "") +
+                      ` · 协议哈希 ${res.protocol_hash.slice(0, 12)}`;
+    out.innerHTML = ""; renderKnownArl(res, out);
   } catch (e) { fail(btn, msg, e); }
 };
+
+$("runP1Size").onclick = async () => {
+  const btn = $("runP1Size"), msg = $("arlMsg"), out = $("arlOut");
+  const b = base();
+  if (!b.charts.length) return fail(btn, msg, new Error("请先选择至少一个控制图"));
+  busy(btn, msg, "正在为每个控制图搜索第一阶段样本量……");
+  const rows = [];
+  for (const c of b.charts) {
+    try {
+      const r = await post("/api/phase1_size", { process: b.process, chart: c, target_arl0: b.target_arl0, seed: b.seed,
+        phase1: phase1Req(), criterion: $("p1crit").value, level: +$("p1level").value, precision: $("precision").value === "fine" ? "std" : "fast" });
+      rows.push([r.chart, r.criterion_zh, r.m == null ? "未找到" : String(r.m), r.note, `${r.seconds} 秒`]);
+    } catch (e) { rows.push([c.method || c.type, "—", "—", e.message, "—"]); }
+  }
+  btn.disabled = false; msg.textContent = "第一阶段样本量建议（按当前控制限方法与 σ 估计）";
+  out.innerHTML = "";
+  out.append(table(["控制图", "准则", "最小 m", "说明", "用时"], rows),
+             el("p", { class: "small" }, "m 是第一阶段的子组数（n = 1 时为个体观测数）。准则见 Jensen et al. (2006)、Zhang, Megahed & Woodall (2014)、Saleh et al. (2015)。"
+               + "搜索在几何网格上找到第一个满足的 m 再二分；每个 m 用 SDARL 或 P(低于) 的蒙特卡洛估计，临界附近有抽样误差。"));
+};
+
+// ---------------------------------------------------------------- VSI / VSS
+$("runVsi").onclick = async () => {
+  const btn = $("runVsi"), msg = $("vsiMsg"), out = $("vsiOut");
+  const deltas = $("vsiDeltas").value.split(/[,，\s]+/).filter(Boolean).map(Number);
+  if (!deltas.length || deltas.some(isNaN)) return fail(btn, msg, new Error("偏移量请用逗号分隔的数字"));
+  busy(btn, msg, "正在计算……");
+  try {
+    const res = await post("/api/vsi", { chart: $("vsiChart").value, lam: +$("vsiLam").value, w: +$("vsiW").value,
+      target_arl0: +$("vsiTarget").value, n0: +$("vsiN0").value, n1: +$("vsiN1").value, n2: +$("vsiN2").value,
+      d1: +$("vsiD1").value, d2: +$("vsiD2").value, match: $("vsiMatch").value === "1", deltas, n_sim: +$("vsiSim").value, seed: +$("seed").value });
+    btn.disabled = false; msg.textContent = "";
+    const s = res.settings; out.innerHTML = "";
+    out.append(el("p", { class: "small" }, `h = ${fmt(s.h, 4)} · w = ${fmt(s.w, 3)} · d1 = ${fmt(s.d1, 4)}，d2 = ${fmt(s.d2, 3)} · n1 = ${s.n1}，n2 = ${s.n2}（固定方案 n0 = ${s.n0}）`
+      + ` · 在控时平均间隔 ${fmt(res.ic_mean_interval, 3)}、平均样本量 ${fmt(res.ic_mean_n, 2)}`));
+    const sim = res.rows.some(r => r.sim_ats != null);
+    const head = ["δ", "ANSS", "ANOS", "ATS", "AATS", "固定：ARL", "固定：AATS", ...(sim ? ["模拟 ATS ± SE", "模拟 AATS ± SE"] : [])];
+    out.append(table(head, res.rows.map(r => [String(r.delta), fmt(r.anss, 2), fmt(r.anos, 1), fmt(r.ats, 2), fmt(r.aats, 2),
+      fmt(r.fsi_anss, 2), fmt(r.fsi_aats, 2), ...(sim ? [ciTxt(r.sim_ats, r.sim_ats_se), r.sim_aats != null ? ciTxt(r.sim_aats, r.sim_aats_se) : "—"] : [])])));
+    const ul = el("ul", { class: "small" }); res.notes.forEach(n => ul.append(el("li", {}, n)));
+    out.append(ul, el("p", { class: "small" }, res.explain.zh), el("p", { class: "small" }, "文献：" + res.refs));
+  } catch (e) { fail(btn, msg, e); }
+};
+function syncVsi() { $("vsiLamBox").classList.toggle("hidden", $("vsiChart").value !== "ewma"); }
+$("vsiChart").addEventListener("change", syncVsi); syncVsi();
+$("arlMode").addEventListener("change", syncForm);
+$("p1n").addEventListener("change", syncP1Est); syncP1Est();
+
+// ---------------------------------------------------------------- 与“偏移扫描”“多图对比”共用设置
+// 三个页面用同一套过程、故障、控制图输入框：切换页面时把这组面板移到当前页（不复制，所以永远一致）。
+function mountSimSettings(name) {
+  const s = $("simSettings"); if (!s) return;
+  const host = { sim: "simSettingsHome", sweep: "swSettingsHost", cmp: "cmpSettingsHost" }[name];
+  if (host && $(host) && s.parentNode !== $(host)) $(host).append(s);
+}
+document.addEventListener("pageshown", ev => mountSimSettings(ev.detail && ev.detail.name));
+["swSettingsPanel", "cmpSettingsPanel"].forEach(id => {
+  const p = $(id); if (!p || typeof window.makeCollapsible !== "function") return;
+  const c = window.makeCollapsible(p, { key: "#" + id, open: false });
+  if (c && c.isOpen()) c.set(false, false);   // 默认收起；上方一行摘要已列出当前设置
+});
 
 $("addChart").onclick = () => chartRow({ type: "ewma" });
 $("preset").onchange = () => applyPreset(PRESETS[+$("preset").value]);

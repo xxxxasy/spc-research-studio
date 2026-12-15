@@ -1,5 +1,5 @@
 "use strict";
-// 分析页：正态性、过程能力、假设检验。计算都在本机 Python 里完成，这里只负责表单和画图。
+// 分析页：正态性、过程能力、假设检验（非正态能力、六合图、合理子组、容差区间的结果显示在 quality.js）。计算都在本机 Python 里完成，这里只负责表单和画图。
 
 let anDs = null;
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
@@ -24,8 +24,17 @@ const TEST_FORM = {
 function syncAnalysisForm() {
   const kind = $("anKind").value, test = $("anTest").value, f = kind === "test" ? TEST_FORM[test] : {};
   const summary = kind === "test" && f.prop && $("anSum").value === "1";
+  const capLike = ["capability", "nonnormal", "sixpack", "rational"].includes(kind);
   show("anTestBox", kind === "test");
-  show("anCapBox", kind === "capability");
+  show("anCapBox", capLike);
+  show("anSpecRow", capLike && kind !== "rational");
+  show("anTargetBox", kind === "capability" || kind === "sixpack");
+  show("anSubBox", capLike && kind !== "nonnormal");
+  show("anWithinBox", kind === "capability" || kind === "sixpack");
+  show("anTransformRow", kind === "capability");
+  show("anCapCiRow", kind === "capability" || kind === "sixpack");
+  show("anDistBox", kind === "nonnormal");
+  show("anTolBox", kind === "tolerance");
   show("anSumBox", kind === "test" && !!f.prop);
   show("anColBox", !summary);
   const two = kind === "test" && (f.col2 || f.paired || f.optPaired) && !summary;
@@ -53,8 +62,8 @@ function syncAnalysisForm() {
   if (f.h0) $("anH0Label").textContent = f.h0;
   show("anEqBox", kind === "test" && !!f.eq);
   show("anAltBox", kind === "test" && !!f.alt);
-  show("anSubColBox", kind === "capability" && $("anSubMode").value === "column");
-  show("anSubSizeBox", kind === "capability" && $("anSubMode").value === "size");
+  show("anSubColBox", capLike && $("anSubMode").value === "column");
+  show("anSubSizeBox", capLike && $("anSubMode").value === "size");
   show("anLamBox", kind === "capability" && $("anTransform").value === "boxcox");
   // 文字列也能作为比例检验的数据列
   columnSelect($("anCol"), anDs, { kind: kind === "test" && f.prop ? "all" : "number" });
@@ -74,12 +83,19 @@ function analysisRequest() {
   const kind = $("anKind").value;
   const base = { dataset: anDs && anDs.id, column: $("anCol").value };
   if (kind === "normality") return ["/api/stats/normality", base];
+  const mode = $("anSubMode").value;
+  const subgroup = mode === "column" ? { column: $("anSubCol").value } : mode === "size" ? { size: +$("anSubSize").value } : null;
   if (kind === "capability") {
-    const mode = $("anSubMode").value;
     return ["/api/stats/capability", { ...base, lsl: numOrNull("anLsl"), usl: numOrNull("anUsl"), target: numOrNull("anTarget"),
-      subgroup: mode === "column" ? { column: $("anSubCol").value } : mode === "size" ? { size: +$("anSubSize").value } : null,
-      within: $("anWithin").value, transform: $("anTransform").value, lambda: numOrNull("anLam") }];
+      subgroup, within: $("anWithin").value, transform: $("anTransform").value, lambda: numOrNull("anLam"),
+      conf: +$("anCapConf").value, ci_bound: $("anCapBound").value }];
   }
+  if (kind === "nonnormal") return ["/api/stats/capability_nonnormal", { ...base, lsl: numOrNull("anLsl"), usl: numOrNull("anUsl"), dist: $("anDist").value }];
+  if (kind === "sixpack") return ["/api/stats/sixpack", { ...base, lsl: numOrNull("anLsl"), usl: numOrNull("anUsl"), target: numOrNull("anTarget"),
+    subgroup, within: $("anWithin").value, conf: +$("anCapConf").value }];
+  if (kind === "rational") return ["/api/stats/rational", { ...base, subgroup }];
+  if (kind === "tolerance") return ["/api/stats/tolerance", { ...base, p: +$("anTolP").value, conf: +$("anTolConf").value,
+    sides: $("anTolSides").value, method: $("anTolMethod").value }];
   const test = $("anTest").value, f = TEST_FORM[test];
   const req = { ...base, test, alternative: $("anAlt").value, conf: +$("anConf").value };
   if (f.prop && $("anSum").value === "1") {
@@ -168,7 +184,7 @@ function renderCapability(r, out) {
   const lg = el("div", { class: "legend" });
   out.append(lg);
   [["直方图", color(0)], ["组内（短期）正态曲线", color(1)], ["整体（长期）正态曲线", color(2)]].forEach(([t, c]) => { const s = el("span", {}, t); s.style.setProperty("--c", c); lg.append(s); });
-  const spec = r.boxcox ? r.boxcox.spec_transformed : r.spec;
+  const spec = r.boxcox ? r.boxcox.spec_transformed : r.johnson ? r.johnson.spec_transformed : r.spec;
   out.append(figure("能力直方图", histPlot(r.histogram, spec)));
   const w = r.within, o = r.overall;
   out.append(table(["", "组内（Cp 系列）", "整体（Pp 系列）"], [
@@ -185,7 +201,10 @@ function renderCapability(r, out) {
   ], { digits: 1 }));
   if (r.boxcox) out.append(el("p", { class: "small" }, `Box-Cox：最大似然 λ = ${fmt(r.boxcox.lambda_mle, 3)}（95% 区间 ${ciText(r.boxcox.lambda_ci)}），` +
     `取整后为 ${r.boxcox.lambda_rounded}，本次使用 λ = ${fmt(r.boxcox.lambda_used, 3)}。`));
-  if (r.normality) out.append(el("p", { class: "small" }, `${r.boxcox ? "变换后" : ""}数据的 Anderson-Darling 正态性检验 p = ${fmt(r.normality.p, 4)}。`));
+  if (r.johnson) out.append(el("p", { class: "small" }, `Johnson ${r.johnson.family}：${r.johnson.equation}（变换前 AD p = ${fmt(r.johnson.original.p, 4)}，` +
+    `变换后 p = ${fmt(r.johnson.p, 4)}；Chou 等（1998）的 z 网格法，${r.johnson.n_candidates} 个候选）。`));
+  if (r.normality) out.append(el("p", { class: "small" }, `${r.boxcox || r.johnson ? "变换后" : ""}数据的 Anderson-Darling 正态性检验 p = ${fmt(r.normality.p, 4)}。`));
+  if (r.ci) out.append(capCiBlock(r.ci));
 }
 
 function renderTest(r, out) {
@@ -221,8 +240,12 @@ $("anRun").onclick = async () => {
     const r = await post(url, req);
     btn.disabled = false; msg.textContent = "";
     out.innerHTML = "";
-    ({ "/api/stats/normality": renderNormality, "/api/stats/capability": renderCapability, "/api/stats/test": renderTest })[url](r, out);
-    const kind = { "/api/stats/normality": "normality", "/api/stats/capability": "capability", "/api/stats/test": "hypothesis" }[url];
+    ({ "/api/stats/normality": renderNormality, "/api/stats/capability": renderCapability, "/api/stats/test": renderTest,
+       "/api/stats/capability_nonnormal": renderNonnormal, "/api/stats/sixpack": renderSixpack, "/api/stats/rational": renderRational,
+       "/api/stats/tolerance": renderTolerance })[url](r, out);
+    const kind = { "/api/stats/normality": "normality", "/api/stats/capability": "capability", "/api/stats/test": "hypothesis",
+      "/api/stats/capability_nonnormal": "capability", "/api/stats/sixpack": "capability", "/api/stats/rational": "capability",
+      "/api/stats/tolerance": "capability" }[url];
     out.prepend(insightBlock(r.interpretation, kind, r));
   } catch (e) { fail(btn, msg, e); }
 };

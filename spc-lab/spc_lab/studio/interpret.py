@@ -472,6 +472,13 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
     if cens:
         b.add("cautions", "部分运行到最大长度仍未报警（截断），表中是受限均值，真实 ARL₁ 会更大：" + "、".join(cens),
               "Some runs hit the maximum length without an alarm (censored); the table shows restricted means and the true ARL₁ is larger: " + ", ".join(cens))
+    for f in r.get("failed") or []:
+        b.level = "warn"
+        b.add("cautions", f"{f.get('name')} 没有结果：{f.get('error')}",
+              f"{f.get('name')} has no result: {(f.get('info') or {}).get('message_en') or f.get('error')}")
+    for x in res:
+        if x.get("ml"):
+            b.add("cautions", f"{x['name']}：{x['ml']['note']}", f"{x['name']}: {x['ml']['note_en']}")
     b.add("next", "用“单条路径演示”看一条具体数据上各图何时报警；用相同种子可以复现这组结果。",
           "Use the single-path demo to see when each chart alarms on one series; the same seed reproduces these results.")
     b.alts("arl1_small", skip=-1)
@@ -547,7 +554,6 @@ _TEST_MEANING = {
     7: ("波动比控制限所假设的小，常见于分层抽样或控制限算错", "less variation than the limits assume, often stratified sampling or wrong limits"),
     8: ("数据可能来自两个不同的分布（混合）", "the data may come from two different distributions (a mixture)"),
 }
-_ARL0 = {"1": 370, "we": 92}
 
 
 def _lbls(items: List[Dict[str, Any]], k: int = 6) -> str:
@@ -560,6 +566,17 @@ def _lbls_en(items: List[Dict[str, Any]], k: int = 6) -> str:
     return s + (f" and {len(items) - k} more" if len(items) > k else "")
 
 
+def _rule_txt(p: Dict[str, Any], t: int) -> tuple:
+    for d in p.get("tests_text") or []:
+        if d.get("t") == t:
+            return d["zh"], d["en"]
+    return _TEST_TXT[t]
+
+
+_ATTR = ("p", "np", "u", "c", "laney_p", "laney_u")
+_RARE = ("g", "t")
+
+
 def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
     chart = r.get("chart")
     if chart == "run":
@@ -570,13 +587,16 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
     panels = r.get("panels") or []
     est = r.get("estimates") or {}
     m = est.get("phase1")
+    excluded = set(r.get("excluded_points") or [])
     any1 = any("1" in p["violations"] for p in panels)
     anyf = any(p["n_flagged"] for p in panels)
     first = [(p, p["flagged"][0]) for p in panels if p["flagged"]]
+    unit = "子组" if (r.get("axis") or {}).get("unit") == "子组" else "点"
+    unit_en = "subgroups" if unit == "子组" else "points"
     if not anyf:
         npts = len(panels[0]["y"]) if panels else 0
-        b.headline(f"过程处于统计受控状态：{npts} 个点都没有触发所选判异规则。",
-                   f"The process is in statistical control: none of the {npts} points triggered the selected rules.", "good")
+        b.headline(f"过程处于统计受控状态：{npts} 个{unit}都没有触发所选判异规则。",
+                   f"The process is in statistical control: none of the {npts} {unit_en} triggered the selected rules.", "good")
     else:
         p0, it = min(first, key=lambda t: t[1]["i"])
         if any1:
@@ -586,12 +606,25 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
         else:
             b.headline(f"没有点超出控制限，但有非随机模式，最早在第 {it['label']} 点（{p0['zh']}图）。",
                        f"No point is beyond the limits, but there are non-random patterns, first at point {it['label']} ({p0['en']} chart).", "warn")
-    # 判断依据
+    # 判断依据：每个面板实际套用的规则
     rules = r.get("rules_set")
-    tests = sorted({t for p in panels for t in p["tests"]})
-    b.check(None, f"判异规则：{'、'.join(str(t) for t in tests)}（对应 Nelson / Minitab 的 8 项检验）",
-            f"Rules applied: {', '.join(str(t) for t in tests)} (the Nelson / Minitab tests)")
-    if est.get("sigma") is not None and chart not in ("p", "np", "u", "c", "laney_p", "laney_u"):
+    for p in panels:
+        tt = p.get("tests") or []
+        if not tt:
+            continue
+        if p.get("custom_rule"):
+            zh, en = _rule_txt(p, 1)
+            b.check(None, f"{p['zh']}图的报警规则：{zh}", f"{p['en']} chart alarm rule: {en}")
+            continue
+        names_zh = "；".join(f"{t}. {_rule_txt(p, t)[0]}" for t in tt)
+        names_en = "; ".join(f"{t}. {_rule_txt(p, t)[1]}" for t in tt)
+        note_zh = note_en = ""
+        if p["key"] in ("R", "S", "MR") or chart in _ATTR:
+            note_zh, note_en = "（极差、标准差、移动极差和计数型图只做规则 1–4 中所选的几条）", " (range, SD, moving-range and attribute charts use only the selected rules among 1–4)"
+        if p.get("tests_note"):
+            note_zh, note_en = "（" + p["tests_note"][0] + "）", " (" + p["tests_note"][1] + ")"
+        b.check(None, f"{p['zh']}图套用的判异规则：{names_zh}{note_zh}", f"{p['en']} chart rules applied: {names_en}{note_en}")
+    if est.get("sigma") is not None and chart not in _ATTR:
         b.check(None, f"中心线 {_f(est.get('mean'), 4)}，σ = {_f(est.get('sigma'), 4)}（{est.get('sigma_method')}）",
                 f"Centre {_f(est.get('mean'), 4)}, σ = {_f(est.get('sigma'), 4)} ({est.get('sigma_method_en')})")
     elif est.get("center") is not None:
@@ -606,7 +639,10 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
     for p in panels:
         for t in sorted(int(k) for k in p["violations"]):
             items = [f for f in p["flagged"] if t in f["tests"]]
-            zh, en = _TEST_TXT[t]
+            zh, en = _rule_txt(p, t)
+            if p.get("custom_rule"):
+                b.add("findings", f"{p['zh']}图（{zh}）：{_lbls(items)}。", f"{p['en']} chart ({en}): {_lbls_en(items)}.")
+                continue
             mz, me = _TEST_MEANING[t]
             b.add("findings", f"{p['zh']}图 规则 {t}（{zh}）：{_lbls(items)}。{mz}。",
                   f"{p['en']} chart, rule {t} ({en}): {_lbls_en(items)}. Possible cause: {me}.")
@@ -615,36 +651,95 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
             a = sum(1 for f in p["flagged"] if f["i"] < m)
             c = p["n_flagged"] - a
             if p["n_flagged"]:
-                b.add("findings", f"{p['zh']}图：用前 {m} 个点估计控制限（第一阶段），其中 {a} 个异常点；之后的监控阶段有 {c} 个。",
-                      f"{p['en']} chart: limits estimated from the first {m} points (phase I), with {a} flagged; {c} flagged in the monitoring phase.")
+                b.add("findings", f"{p['zh']}图：用前 {m} 个{unit}估计控制限（第一阶段），其中 {a} 个异常；之后的第二阶段（监控）有 {c} 个。",
+                      f"{p['en']} chart: limits estimated from the first {m} {unit_en} (phase I), with {a} flagged; {c} flagged in phase II (monitoring).")
     disp = [p for p in panels[1:] if p["n_flagged"] and p["key"] in ("R", "S", "MR")]
-    if disp and len(panels) > 1 and chart in ("xbar_r", "xbar_s"):
+    if disp and len(panels) > 1 and chart in ("xbar_r", "xbar_s", "imr_r", "imr_s"):
         b.add("findings", "离散程度图（R 或 S）有异常：组内波动本身不稳定时，均值图的控制限也不可靠，应先找离散程度变化的原因。",
               "The spread chart (R or S) shows signals: when within-subgroup variation is unstable, the mean chart's limits are unreliable too, so investigate the spread first.")
+    _cc_extra(b, r, panels, est)
+    # 第一阶段：剔除、迭代、分阶段
+    if excluded:
+        pts = sorted(excluded)
+        shown = "、".join(str(v) for v in pts[:12]) + (" 等" if len(pts) > 12 else "")
+        b.add("findings", f"剔除了 {len(pts)} 个{unit}（第 {shown} 个）：它们仍画在图上（空心标记），但不参与估计控制限。",
+              f"{len(pts)} {unit_en} were excluded (no. {', '.join(str(v) for v in pts[:12])}{' …' if len(pts) > 12 else ''}): still plotted (hollow markers) but not used to estimate the limits.")
+    rounds = r.get("rounds") or []
+    if len(rounds) > 1:
+        n_new = sum(len(x.get("excluded_new", [])) for x in rounds[1:])
+        last = rounds[-1]
+        b.add("findings", f"自动迭代剔除做了 {len(rounds) - 1} 轮，共剔除 {n_new} 个失控{unit}；"
+                          + ("最后一轮之后第一阶段已没有新的失控点。" if anyf is False or not _phase1_signals(panels, m, excluded) else "达到轮数上限时仍有失控点。"),
+              f"Iterative exclusion ran {len(rounds) - 1} round(s), removing {n_new} out-of-control {unit_en}; "
+              + ("no new phase I signals remain." if anyf is False or not _phase1_signals(panels, m, excluded) else "signals remained when the round limit was reached."))
+        if last.get("error"):
+            b.add("cautions", f"迭代在第 {last['round']} 轮停止：{last['error']}", f"Iteration stopped at round {last['round']}: {last['error']}")
+        b.add("cautions", "只在找到并消除了原因的点上剔除才合理；不问原因地反复剔除会让控制限越来越窄、误报变多（Montgomery 第 6.2 节）。",
+              "Exclude points only when their cause has been found and removed; dropping points blindly narrows the limits and raises false alarms (Montgomery §6.2).")
+    stg = r.get("stages") or []
+    if stg:
+        names = "、".join(s["name"] for s in stg[:8])
+        b.add("findings", f"分 {len(stg)} 个阶段（{names}{' 等' if len(stg) > 8 else ''}）各自估计控制限，图上的台阶就是阶段之间控制限的变化。",
+              f"{len(stg)} stages ({', '.join(s['name'] for s in stg[:8])}{' …' if len(stg) > 8 else ''}) each have their own limits; the steps in the limits mark the stage changes.")
+        mus = [s["estimates"].get("mean", s["estimates"].get("center")) for s in stg]
+        if all(v is not None for v in mus) and len(mus) >= 2:
+            b.add("findings", "各阶段的中心线：" + "；".join(f"{s['name']} {_f(v, 4)}" for s, v in zip(stg, mus)) + "。",
+                  "Centre line by stage: " + "; ".join(f"{s['name']} {_f(v, 4)}" for s, v in zip(stg, mus)) + ".")
+    sg = r.get("subgroups") or {}
+    if sg.get("dropped"):
+        d = sg["dropped"]
+        b.add("cautions", f"有 {len(d)} 个子组只有 1 个有效值，没有画进图里（子组 {', '.join(x['label'] for x in d[:6])}）。"
+                          "如果想保留，可以把“不完整的子组”改成“保留（子组大小可变）”。",
+              f"{len(d)} subgroup(s) had a single valid value and were left out (subgroup {', '.join(x['label'] for x in d[:6])}). "
+              "To keep them, set 'incomplete subgroups' to 'keep (variable size)'.")
+    lp = sg.get("last_partial")
+    if lp and lp.get("kept") and lp["n"] < lp["size"]:
+        b.add("cautions", f"最后一个子组只有 {lp['n']} 个值（不足 {lp['size']} 个），按较小的子组大小画（控制限更宽）。",
+              f"The last subgroup has only {lp['n']} values (fewer than {lp['size']}), so it is plotted with its own wider limits.")
+    tr = r.get("transform")
+    if tr:
+        if tr.get("kind") == "boxcox":
+            b.add("findings", f"画图前做了 Box-Cox 变换（λ = {_f(tr['lambda_used'], 3)}，极大似然估计 {_f(tr['lambda_mle'], 3)}），控制限和规则都在变换后的尺度上。",
+                  f"Data were Box-Cox transformed first (λ = {_f(tr['lambda_used'], 3)}, MLE {_f(tr['lambda_mle'], 3)}); limits and rules are on the transformed scale.")
+        else:
+            fam = tr.get("family", "")
+            pa = tr.get("p_after")
+            pz = f"，变换后 Anderson-Darling 正态性检验 p = {_f(pa, 3)}" if pa is not None else ""
+            pe = f"; Anderson-Darling p = {_f(pa, 3)} after transforming" if pa is not None else ""
+            b.add("findings", f"画图前做了 Johnson {fam} 变换{pz}，控制限和规则都在变换后的尺度上。",
+                  f"Data were Johnson {fam} transformed first{pe}; limits and rules are on the transformed scale.")
+            if tr.get("ok") is False:
+                b.add("cautions", "Johnson 变换后的数据仍不够接近正态（p 值低于 0.10），控制限的误报率可能与名义值不同；可考虑非参数控制图。",
+                      "Even after the Johnson transform the data are not close to normal (p below 0.10), so the false-alarm rate may differ from nominal; consider a nonparametric chart.")
     # 注意事项
     lag = est.get("lag1")
     if lag is not None and abs(lag) >= 0.3:
-        b.add("cautions", f"数据有明显自相关（一阶自相关 {_f(lag, 2)}）。单值图假设各点独立，自相关会使误报增多（正相关）或漏报（负相关）；可考虑对残差画控制图，或在“模拟与 ARL”页用 AR(1) 过程评估。",
-              f"The data are clearly autocorrelated (lag-1 autocorrelation {_f(lag, 2)}). The individuals chart assumes independent points, so positive autocorrelation causes extra false alarms; consider a residual chart, or assess with an AR(1) process on the Simulation page.")
-    if anyf and not m and not est.get("sigma_known") and not est.get("p_known"):
-        b.add("cautions", "控制限是用含异常点的全部数据估计的。找到并消除原因后，剔除这些点（或填写“用前几个点估计控制限”）重新计算，控制限会更准。",
-              "The limits were estimated from all data, including the flagged points. After finding the causes, drop those points (or estimate from the first m points) and recompute.")
+        b.add("cautions", f"数据有明显自相关（一阶自相关 {_f(lag, 2)}）。控制图假设各点独立，正自相关会使误报增多、负自相关会漏报。建议到“预测”页用 ARIMA 模型拟合，再看它的残差控制图（基于模型的残差图）。",
+              f"The data are clearly autocorrelated (lag-1 autocorrelation {_f(lag, 2)}). Control charts assume independent points: positive autocorrelation causes extra false alarms, negative causes missed signals. Fit an ARIMA model on the Forecast page and use its residual control chart.")
+    if anyf and not m and not excluded and not est.get("sigma_known") and not est.get("p_known") and not stg:
+        b.add("cautions", "控制限是用含异常点的全部数据估计的。找到并消除原因后，剔除这些点（点图上的点或用“剔除失控点后重算”）重新计算，控制限会更准。",
+              "The limits were estimated from all data, including the flagged points. After finding the causes, exclude those points (click them on the chart or use 'exclude signals and recompute') and recompute.")
     npts = est.get("n_subgroups") or est.get("n_points") or 0
-    base_n = m or npts
-    if chart in ("xbar_r", "xbar_s") and base_n < 20:
+    base_n = est.get("n_base") or m or npts
+    if chart in ("xbar_r", "xbar_s", "imr_r", "imr_s", "t2", "gv") and base_n < 20:
         b.add("cautions", f"只用 {base_n} 个子组估计控制限，少于常用的 20–25 个，控制限误差较大。",
               f"Only {base_n} subgroups were used to estimate the limits, fewer than the usual 20–25, so the limits are imprecise.")
-    elif chart not in ("xbar_r", "xbar_s") and base_n < 25:
+    elif chart not in ("xbar_r", "xbar_s", "imr_r", "imr_s", "t2", "gv") and base_n < 25 and not est.get("sigma_known"):
         b.add("cautions", f"只用 {base_n} 个点估计控制限，少于常用的 25 个，控制限误差较大。",
               f"Only {base_n} points were used to estimate the limits, fewer than the usual 25, so the limits are imprecise.")
-    if rules in _ARL0 and len(tests) > 0 and chart not in ("p", "np", "u", "c", "laney_p", "laney_u"):
-        b.add("cautions", f"规则越多，误报越多：在控时平均约每 {_ARL0[rules]} 个点误报一次（正态、参数已知时）。" if rules != "1" else
-              "只用规则 1 时，在控情况下平均约每 370 个点误报一次，但对小偏移反应慢。",
-              f"More rules mean more false alarms: about one false alarm every {_ARL0[rules]} points when in control (normal data, known parameters)." if rules != "1" else
-              "With rule 1 alone there is about one false alarm every 370 points in control, but small shifts are detected slowly.")
-    elif rules == "nelson":
-        b.add("cautions", "8 条规则全开时误报明显增多（在控时平均几十个点就会误报一次），适合第一阶段找问题，长期监控建议少用几条。",
-              "With all 8 rules the false-alarm rate rises sharply (a false alarm every few dozen points in control). Good for phase I studies; use fewer rules for routine monitoring.")
+    a0 = r.get("arl0")
+    if a0 and a0.get("arl"):
+        how = "解析值" if a0.get("method") == "exact" else f"模拟估计，标准误 {_f(a0.get('se'), 2)}"
+        how_en = "exact" if a0.get("method") == "exact" else f"simulated, SE {_f(a0.get('se'), 2)}"
+        ts = "、".join(str(t) for t in a0.get("tests", []))
+        b.add("cautions", f"规则越多，误报越多：{_ARL_PANEL.get(a0.get('panel'), ('位置', 'location'))[0]}图用规则 {ts} 时，在控时平均约每 {_f(a0['arl'], 1)} 个点误报一次（{how}；正态、参数已知、各点独立）。",
+              f"More rules mean more false alarms: with rules {', '.join(str(t) for t in a0.get('tests', []))} on the {_ARL_PANEL.get(a0.get('panel'), ('位置', 'location'))[1]} chart, a false alarm occurs about every {_f(a0['arl'], 1)} points when in control ({how_en}; normal data, known parameters, independent points).")
+        if len(a0.get("tests", [])) >= 6:
+            b.add("cautions", "规则开得多适合第一阶段找问题；长期监控建议少用几条。",
+                  "Many rules suit phase I studies; use fewer rules for routine monitoring.")
+    elif rules == "nelson" and chart in _ATTR:
+        b.add("cautions", "计数型图只做规则 1–4，Nelson 预设在这里等于规则 1–4。",
+              "Attribute charts use only rules 1–4, so the Nelson preset means rules 1–4 here.")
     disp_ratio = est.get("dispersion")
     if disp_ratio is not None:
         if disp_ratio > 1.5:
@@ -664,24 +759,84 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
     if chart in ("c", "u", "laney_u") and est.get("center") is not None:
         nmin = (est.get("size_range") or [1])[0] or 1
         if est["center"] * nmin < 5:
-            b.add("cautions", "平均缺陷数小于 5，泊松分布偏态明显，3σ 控制限的误报率与名义值差别较大。",
-                  "The average count is below 5, so the Poisson distribution is skewed and the 3σ limits' false-alarm rate differs from nominal.")
-    if est.get("mean_known") or est.get("sigma_known") or est.get("p_known"):
-        b.add("cautions", "使用了你给定的已知参数，没有从数据估计；请确认这些参数来自稳定时期。",
-              "Known parameters you entered were used instead of estimates; make sure they come from a stable period.")
+            b.add("cautions", "平均缺陷数小于 5，泊松分布偏态明显，3σ 控制限的误报率与名义值差别较大；缺陷很少时可以改用 G 图或 T 图。",
+                  "The average count is below 5, so the Poisson distribution is skewed and the 3σ limits' false-alarm rate differs from nominal; for rare defects consider a G or T chart.")
+    if est.get("mean_known") or est.get("sigma_known") or est.get("p_known") or est.get("theta0_known"):
+        b.add("cautions", "控制限用的是你给定的历史或标准参数（没有从这批数据估计），整张图都是第二阶段（监控）；请确认这些参数来自稳定时期。",
+              "The limits use the historical or standard parameters you entered (not estimated from these data), so the whole chart is phase II monitoring; make sure the parameters come from a stable period.")
     # 下一步
     if anyf:
-        b.add("next", "在生产记录里查异常点前后发生了什么（换班、换料、调机），把原因记下来。",
-              "Check production records around the flagged points (shift change, new material, adjustments) and note the causes.")
-        b.add("next", "找到原因后剔除这些点重新估计控制限，直到第一阶段数据受控，再用这组控制限做日常监控。",
-              "After removing points with known causes, re-estimate the limits until the phase I data are in control, then use those limits for monitoring.")
+        b.add("next", "在生产记录里查异常点前后发生了什么（换班、换料、调机），把原因记下来；可以点图上的点加标注。",
+              "Check production records around the flagged points (shift change, new material, adjustments) and note the causes; click a point to annotate it.")
+        b.add("next", "找到原因后剔除这些点重新估计控制限（“剔除失控点后重算”），直到第一阶段数据受控，再用这组控制限做第二阶段监控。",
+              "After removing points with known causes, re-estimate the limits ('exclude signals and recompute') until the phase I data are in control, then use those limits for phase II monitoring.")
     else:
-        if chart in ("imr", "xbar_r", "xbar_s"):
-            b.add("next", "过程受控后可以到“分析”页做过程能力分析，看是否满足规格。",
+        if chart in ("imr", "xbar_r", "xbar_s", "imr_r", "imr_s"):
+            b.add("next", "过程受控后可以到“统计分析”页做过程能力分析，看是否满足规格。",
                   "Now that the process is in control, run a capability analysis on the Analysis page against the specs.")
-        b.add("next", "Shewhart 图对小于 1.5σ 的偏移反应慢；如果关心小偏移，可在“模拟与 ARL”页比较 EWMA、CUSUM 的检测速度。",
-              "Shewhart charts react slowly to shifts below about 1.5σ; to catch small shifts, compare EWMA and CUSUM on the Simulation page.")
+        if chart in ("imr", "xbar_r", "xbar_s", "zmr"):
+            b.add("next", "Shewhart 图对小于 1.5σ 的偏移反应慢；如果关心小偏移，可以在本页改画 EWMA 或 CUSUM 图，或在“模拟与 ARL”页比较它们的检测速度。",
+                  "Shewhart charts react slowly to shifts below about 1.5σ; to catch small shifts, draw an EWMA or CUSUM chart on this page, or compare them on the Simulation page.")
     return b.out()
+
+
+_ARL_PANEL = {"I": ("单值", "individuals"), "Xbar": ("均值", "mean"), "Z": ("标准化值", "standardized")}
+
+
+def _phase1_signals(panels, m, excluded) -> bool:
+    for p in panels:
+        for f in p["flagged"]:
+            if (not m or f["i"] < m) and (f["i"] + 1) not in excluded:
+                return True
+    return False
+
+
+def _cc_extra(b: "_B", r: Dict[str, Any], panels: List[Dict[str, Any]], est: Dict[str, Any]) -> None:
+    """各种新图特有的解读。"""
+    chart = r.get("chart")
+    if chart == "ewma":
+        b.add("findings", f"EWMA 参数 λ = {_f(est.get('lam'), 3)}、L = {_f(est.get('L'), 3)}：在控 ARL₀ ≈ {_f(est.get('arl0'), 1)}（{est.get('arl0_method')}）。λ 越小越能发现小偏移，但对大偏移反应变慢。",
+              f"EWMA with λ = {_f(est.get('lam'), 3)}, L = {_f(est.get('L'), 3)}: in-control ARL₀ ≈ {_f(est.get('arl0'), 1)} (Brook & Evans Markov chain, steady-state limits). Smaller λ catches smaller shifts but reacts more slowly to large ones.")
+        b.add("cautions", "EWMA 的相邻点高度相关，只用“超出控制限”判异，不套用连串类规则。",
+              "Successive EWMA values are strongly correlated, so only 'beyond the limits' is used, not run rules.")
+    if chart == "cusum":
+        b.add("findings", f"CUSUM 参数 k = {_f(est.get('k'), 3)}、h = {_f(est.get('h'), 3)}（σ_x̄ 单位）{'，FIR 起点 ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}：在控 ARL₀ ≈ {_f(est.get('arl0'), 1)}（Siegmund 近似）。k 约取要检测偏移量的一半。",
+              f"CUSUM with k = {_f(est.get('k'), 3)}, h = {_f(est.get('h'), 3)} (σ_x̄ units){', FIR head start ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}: in-control ARL₀ ≈ {_f(est.get('arl0'), 1)} (Siegmund approximation). Choose k about half the shift to detect.")
+        sh = [s for p in panels for s in p.get("shifts", [])]
+        if sh:
+            s0 = sh[0]
+            dz = "上升" if s0["side"] == "up" else "下降"
+            b.add("findings", f"第一次报警在第 {s0['label']} 点（均值{dz}），累积和从第 {s0['start']} 点开始增长，可能就是偏移开始的位置；偏移后的均值估计约 {_f(s0['mean_est'], 4)}（Montgomery 式 9.6）。",
+                  f"The first alarm is at point {s0['label']} (mean {'increase' if s0['side'] == 'up' else 'decrease'}); the sum started rising at point {s0['start']}, the likely start of the shift; the shifted mean is estimated at {_f(s0['mean_est'], 4)} (Montgomery eq. 9.6).")
+    if chart == "ma":
+        b.add("cautions", "移动平均图的相邻点相关，只用“超出控制限”判异。", "Successive moving averages are correlated, so only 'beyond the limits' is used.")
+    if chart in ("imr_r", "imr_s") and est.get("sigma_within") is not None:
+        b.add("findings", f"组内 σ = {_f(est['sigma_within'], 4)}，组间 σ ≈ {_f(est.get('sigma_between'), 4)}，组间/组内合成 σ = {_f(est.get('sigma_bw_total'), 4)}。组间波动明显时，普通 Xbar 图的控制限过窄、会误报很多，这时 I-MR-R/S 图更合适。",
+              f"Within σ = {_f(est['sigma_within'], 4)}, between σ ≈ {_f(est.get('sigma_between'), 4)}, between/within σ = {_f(est.get('sigma_bw_total'), 4)}. When the between-subgroup variation is large, an ordinary Xbar chart's limits are too narrow; the I-MR-R/S chart is the better choice.")
+    if chart in ("t2", "gv"):
+        for p in panels:
+            for c in (p.get("contributions") or [])[:3]:
+                top = "、".join(f"{t['var']}（{_f(100 * (t.get('share') or 0), 0)}%）" for t in c["top"])
+                top_en = ", ".join(f"{t['var']} ({_f(100 * (t.get('share') or 0), 0)}%)" for t in c["top"])
+                b.add("findings", f"第 {c['label']} 个子组的 T² 主要来自：{top}。", f"T² of subgroup {c['label']} comes mainly from: {top_en}.")
+        b.add("cautions", "多元子组图假设各变量联合正态、子组之间独立；变量太多而子组太少时 T² 的控制限误差很大。",
+              "Multivariate subgroup charts assume joint normality and independent subgroups; with many variables and few subgroups the T² limits are imprecise.")
+    if chart in _RARE:
+        hi = sum(1 for p in panels for f in p["flagged"] if f["value"] is not None and f["value"] > (p["ucl"][f["i"]] or 0))
+        lo = sum(1 for p in panels for f in p["flagged"] if 1 in f["tests"]) - hi
+        if hi:
+            b.add("findings", f"{hi} 个点高于上限：两次事件之间隔得特别久，是好的变化（事件变少），值得找出原因并保持。",
+                  f"{hi} point(s) above the UCL: unusually long gaps between events, a favourable change worth understanding and keeping.")
+        if lo > 0:
+            b.add("findings", f"{lo} 个点低于下限：事件来得特别密，过程可能变差。", f"{lo} point(s) below the LCL: events came unusually close together; the process may have deteriorated.")
+        b.add("cautions", "G 图、T 图适合很少发生的事件（如不良、事故、停机）；控制限是按几何 / Weibull 等分布算的概率限，不对称，中心线是中位数。",
+              "G and T charts suit rare events (defects, incidents, stoppages); the limits are asymmetric probability limits from the geometric / Weibull distribution and the centre line is the median.")
+    if chart in ("np_sign", "np_wilcoxon"):
+        b.add("findings", f"非参数图不要求正态。控制限按精确分布取，名义误报率 {_f(est.get('alpha_target'), 4)}，离散分布下实际误报率 {_f(est.get('alpha_actual'), 4)}，即在控 ARL₀ ≈ {_f(est.get('arl0'), 1)}。",
+              f"Nonparametric charts need no normality. The limits use the exact distribution: nominal false-alarm rate {_f(est.get('alpha_target'), 4)}, actual {_f(est.get('alpha_actual'), 4)} because the statistic is discrete, i.e. in-control ARL₀ ≈ {_f(est.get('arl0'), 1)}.")
+        if not est.get("theta0_known"):
+            b.add("cautions", f"目标中位数 θ₀ 用第一阶段数据的中位数 {_f(est.get('theta0'), 4)} 估计，这时误报率只是近似的分布无关；有标准值时请填写。",
+                  f"The target median θ₀ was estimated from the phase I data ({_f(est.get('theta0'), 4)}), so the chart is only approximately distribution-free; enter a standard value if you have one.")
 
 
 def _run_chart(r: Dict[str, Any]) -> Dict[str, Any]:
@@ -762,6 +917,9 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
     ced = r.get("metric") == "ced"
     mz, me = ("CED", "CED") if ced else ("ARL₁", "ARL₁")
     bad = [x["name"] for x in res if x.get("status") == "off_target"]
+    for f in r.get("failed") or []:
+        b.add("cautions", f"{f.get('display') or f['name']} 没有结果：{f['error']}",
+              f"{f.get('display') or f['name']} has no result: {(f.get('info') or {}).get('message_en') or f['error']}")
     for x in res:
         st = x.get("status")
         b.check(st == "ok" if st != "imprecise" else None,
@@ -850,6 +1008,27 @@ def _pct(v: Any) -> str:
     return f"{100 * float(v):.1f}%"
 
 
+def labeled_winner(top: Dict[str, Any], others: List[Dict[str, Any]]):
+    """带标签数据的胜者判定：top 胜过某图，当且仅当
+       故障段检出率的 95% 区间分开（top 下限 > 对方上限），或检出率区间重叠但平均延迟区间分开（top 上限 < 对方下限）
+       且 top 的误报率区间不在对方之上（top 下限 ≤ 对方上限）。
+    返回 (是否胜过全部, 区间重叠、无法区分的图)。没有区间的旧结果按点估计比较。"""
+    close = []
+    for x in others:
+        st, sx = top.get("segment_rate_ci"), x.get("segment_rate_ci")
+        dt, dx = top.get("mean_delay_ci"), x.get("mean_delay_ci")
+        ft, fx = top.get("false_alarm_ci"), x.get("false_alarm_ci")
+        if st is None or sx is None:
+            continue
+        if st[0] > sx[1]:
+            continue
+        fa_ok = ft is None or fx is None or ft[0] <= fx[1]
+        if dt and dx and dt[1] < dx[0] and fa_ok:
+            continue
+        close.append(x)
+    return (not close), close
+
+
 def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
     b = _B()
     res = r.get("results") or []
@@ -866,15 +1045,28 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
     ranked = sorted(res, key=score, reverse=True)
     top = ranked[0]
     target = r.get("target_arl0") or 370
+    nm = lambda x: x.get("display") or x["name"]
+    ci_txt = lambda c, pct: (f"（95% 区间 {_pct(c[0])}–{_pct(c[1])}）" if pct else f"（95% 区间 {_f(c[0], 3)}–{_f(c[1], 3)}）") if c else ""
+    ci_en = lambda c, pct: (f" (95% CI {_pct(c[0])}–{_pct(c[1])})" if pct else f" (95% CI {_f(c[0], 3)}–{_f(c[1], 3)})") if c else ""
     for x in res:
         far = x.get("false_alarm_rate")
         b.add("findings",
-              f"{x['name']}：检出 {x['segments_detected']}/{x['n_segments']} 段故障，平均延迟 {_f(x.get('mean_delay'), 3)} 点，故障点检出率 {_pct(x.get('detect_rate_points'))}，正常点误报率 {_pct(far)}（{x['false_alarms']} 次）。",
-              f"{x['name']}: detects {x['segments_detected']}/{x['n_segments']} fault segments, mean delay {_f(x.get('mean_delay'), 3)} points, {_pct(x.get('detect_rate_points'))} of fault points flagged, {_pct(far)} false alarms on normal points ({x['false_alarms']}).")
-    hi_fa = [x["name"] for x in res if (x.get("false_alarm_rate") or 0) > 3.0 / target and x["false_alarms"] >= 3]
+              f"{nm(x)}：检出 {x['segments_detected']}/{x['n_segments']} 段故障{ci_txt(x.get('segment_rate_ci'), True)}，平均延迟 {_f(x.get('mean_delay'), 3)} 点{ci_txt(x.get('mean_delay_ci'), False)}，故障点检出率 {_pct(x.get('detect_rate_points'))}，正常点误报率 {_pct(far)}（{x['false_alarms']} 次）{ci_txt(x.get('false_alarm_ci'), True)}。",
+              f"{nm(x)}: detects {x['segments_detected']}/{x['n_segments']} fault segments{ci_en(x.get('segment_rate_ci'), True)}, mean delay {_f(x.get('mean_delay'), 3)} points{ci_en(x.get('mean_delay_ci'), False)}, {_pct(x.get('detect_rate_points'))} of fault points flagged, {_pct(far)} false alarms on normal points ({x['false_alarms']}){ci_en(x.get('false_alarm_ci'), True)}.")
+    hi_fa = [nm(x) for x in res if (x.get("false_alarm_rate") or 0) > 3.0 / target and x["false_alarms"] >= 3]
     level = "good" if top["segments_detected"] == top["n_segments"] and not hi_fa else "warn"
-    b.headline(f"{top['name']} 综合最好：检出 {top['segments_detected']}/{top['n_segments']} 段故障，平均延迟 {_f(top.get('mean_delay'), 3)} 点。",
-               f"{top['name']} does best overall: detects {top['segments_detected']}/{top['n_segments']} fault segments with a mean delay of {_f(top.get('mean_delay'), 3)} points.", level)
+    clear, close = labeled_winner(top, [x for x in res if x is not top])
+    if len(res) == 1:
+        b.headline(f"{nm(top)}：检出 {top['segments_detected']}/{top['n_segments']} 段故障，平均延迟 {_f(top.get('mean_delay'), 3)} 点。",
+                   f"{nm(top)}: detects {top['segments_detected']}/{top['n_segments']} fault segments with a mean delay of {_f(top.get('mean_delay'), 3)} points.", level)
+    elif clear:
+        b.headline(f"{nm(top)} 综合最好，且 95% 区间与其他图分开：检出 {top['segments_detected']}/{top['n_segments']} 段故障，平均延迟 {_f(top.get('mean_delay'), 3)} 点。",
+                   f"{nm(top)} does best overall and its 95% intervals separate from the other charts: detects {top['segments_detected']}/{top['n_segments']} fault segments with a mean delay of {_f(top.get('mean_delay'), 3)} points.", level)
+    else:
+        b.headline(f"差异不显著：{nm(top)} 排在第一，但与 {'、'.join(nm(x) for x in close)} 的检出率和延迟区间重叠，不能判定谁更好。",
+                   f"No significant difference: {nm(top)} ranks first, but its detection-rate and delay intervals overlap with {', '.join(nm(x) for x in close)}, so no winner can be declared.", "warn")
+    if r.get("ci_note"):
+        b.add("cautions", r["ci_note"]["zh"], r["ci_note"]["en"])
     if hi_fa:
         b.add("cautions", "这些图在正常数据上的误报率明显高于 1/ARL₀，说明第一阶段数据不能很好代表正常状态，或数据有自相关、非正态：" + "、".join(hi_fa),
               "These charts false-alarm on normal data far more often than 1/ARL₀, so phase I may not represent normal operation well, or the data are autocorrelated or non-normal: " + ", ".join(hi_fa))
@@ -1049,22 +1241,43 @@ def optimize(r: Dict[str, Any]) -> Dict[str, Any]:
     xs = "，".join(f"{k} = {_f(v, 4)}" for k, v in bx.items())
     xs_en = ", ".join(f"{k} = {_f(v, 4)}" for k, v in bx.items())
     mz, me = best["name"]["zh"], best["name"]["en"]
-    b.headline(f"最优设计：{xs}，{unit_zh} = {_f(best['objective'], 4)}（{mz}找到）",
-               f"Best design: {xs_en}, {unit_en} = {_f(best['objective'], 4)} (found by {me})", "good")
+    eq = r.get("equivalence") or {}
+    tied = [x for x in runs if x["method"] in (eq.get("tied") or [])]
+    if len(tied) >= 2:
+        tz = "、".join(x["name"]["zh"] for x in tied)
+        te = ", ".join(x["name"]["en"] for x in tied)
+        b.headline(f"最优设计：{xs}，{unit_zh} = {_f(best['objective'], 4)}（{len(tied)} 种方法得到等价设计：{tz}）",
+                   f"Best design: {xs_en}, {unit_en} = {_f(best['objective'], 4)} ({len(tied)} methods reached equivalent designs: {te})",
+                   "good")
+    else:
+        b.headline(f"最优设计：{xs}，{unit_zh} = {_f(best['objective'], 4)}（{mz}找到）",
+                   f"Best design: {xs_en}, {unit_en} = {_f(best['objective'], 4)} (found by {me})", "good")
 
     vals = [x["objective"] for x in runs if x.get("feasible")]
     if len(vals) >= 2:
         spread = (max(vals) - min(vals)) / min(vals) * 100 if min(vals) else 0
         b.add("findings", f"{len(vals)} 种方法都找到了可行解，最好与最差相差 {_f(spread, 2)}%",
               f"{len(vals)} methods found feasible designs; best and worst differ by {_f(spread, 2)}%")
+        tol = eq.get("tol_numeric")
+        if tol is not None:
+            b.add("findings", f"相差在数值误差（{_f(100 * tol, 2)}%）以内的设计视为等价，不区分哪个算法“更优”："
+                              f"表中的值都是按显示的（取整后的）参数重新计算的"
+                              + ("，ARL 用细网格马尔可夫链（误差估计见表）" if r.get("markov_states") or r.get("chart") in ("ewma", "cusum") else "")
+                              + "。",
+                  f"Designs within the numerical error ({_f(100 * tol, 2)}%) are treated as equivalent; no algorithm is called "
+                  "'better' on that basis. Table values are recomputed from the displayed (rounded) parameters"
+                  + (", with ARLs from a fine Markov chain (error estimates in the table)" if r.get("markov_states") or r.get("chart") in ("ewma", "cusum") else "")
+                  + ".")
         if spread < 1:
             b.add("findings", "各方法结果几乎一致，说明这个问题的最优点比较明确，用哪种算法差别不大",
                   "The methods agree closely, so the optimum is well defined and the choice of algorithm matters little")
         grid = next((x for x in runs if x["method"] == "grid" and x.get("feasible")), None)
-        if grid and grid is not best and best["objective"] < grid["objective"]:
+        if grid and grid is not best and best["objective"] < grid["objective"] and not grid.get("equivalent"):
             gain = (grid["objective"] - best["objective"]) / grid["objective"] * 100
-            b.add("findings", f"相同评价次数下，{mz}比网格搜索好 {_f(gain, 2)}%",
-                  f"With the same number of evaluations, {me} beats grid search by {_f(gain, 2)}%")
+            who_z = "其他方法" if len(tied) >= 2 else mz
+            who_e = "the other methods" if len(tied) >= 2 else me
+            b.add("findings", f"相同评价次数下，{who_z}比网格搜索好 {_f(gain, 2)}%",
+                  f"With the same number of evaluations, {who_e} beat{'s' if len(tied) < 2 else ''} grid search by {_f(gain, 2)}%")
     bad = [x for x in r.get("runs") or [] if not x.get("feasible")]
     for x in bad:
         b.add("cautions", f"{x['name']['zh']}在预算内没有找到满足约束的解，可增加评价次数",
@@ -1091,8 +1304,16 @@ def optimize(r: Dict[str, Any]) -> Dict[str, Any]:
                   f"The largest cost component is {big[2]} ({_f((d.get(big[0]) or 0) / tot * 100, 1)}%)")
         if ref and ref.get("cost"):
             save = (ref["cost"] - best["objective"]) / ref["cost"] * 100
-            b.add("findings", f"与常用设计 n = 5、h = 1 小时、L = 3（每小时 {_f(ref['cost'], 4)}）相比，每小时费用降低 {_f(save, 2)}%",
-                  f"Compared with the common design n = 5, h = 1 h, L = 3 ({_f(ref['cost'], 4)} per hour), the hourly cost falls by {_f(save, 2)}%")
+            rx = "、".join(f"{k} = {_f(v, 4)}" for k, v in ref["x"].items())
+            rx_en = ", ".join(f"{k} = {_f(v, 4)}" for k, v in ref["x"].items())
+            b.add("findings", f"与常用设计 {rx}（h 以小时计，每小时 {_f(ref['cost'], 4)}，ARL0 = {_f(ref.get('arl0'), 1)}）相比，每小时费用降低 {_f(save, 2)}%",
+                  f"Compared with the common design {rx_en} (h in hours; {_f(ref['cost'], 4)} per hour, ARL0 = {_f(ref.get('arl0'), 1)}), the hourly cost falls by {_f(save, 2)}%")
+        if r.get("chart") in ("ewma", "cusum"):
+            cz = r.get("chart_name") or {}
+            b.add("findings", f"{cz.get('zh', '')}的经济设计同样用 Lorenzen–Vance 模型，ARL 由马尔可夫链计算，子组均值的偏移按 δ√n 计；"
+                              "与 X̄ 图的经济设计比较费用，可以看记忆型控制图在这组费用参数下是否值得。",
+                  f"The {cz.get('en', '')} economic design uses the same Lorenzen–Vance model with Markov-chain ARLs and a subgroup-mean "
+                  "shift of δ√n; compare its cost with the X̄ economic design to see whether a memory chart pays off for these costs.")
         if (d.get("arl0") or 1e9) < 200 and not (r.get("constraints") or {}).get("min_arl0"):
             b.add("cautions", "纯经济设计的 ARL0 偏低，误报会比较频繁；可以加 ARL0 下限做经济统计设计",
                   "The purely economic design has a low ARL0 and will raise frequent false alarms; add an ARL0 lower bound (economic-statistical design)")
@@ -1126,8 +1347,13 @@ def optimize(r: Dict[str, Any]) -> Dict[str, Any]:
         if any(x.get("polished") for x in runs):
             b.add("cautions", "各方法找到的解都做了约束修复：保持第一个参数不变，把第二个参数校准到 ARL0 恰好等于目标；原始结果在表里可以看到",
                   "Each method's design was repaired: the first parameter was kept and the second calibrated so ARL0 equals the target; raw results are in the table")
-        b.add("cautions", "ARL 用马尔可夫链近似，误差通常在 1% 以内；可勾选“蒙特卡洛核对”再确认",
-              "ARLs use a Markov chain approximation, usually within 1%; tick the Monte Carlo check to confirm")
+        ms = r.get("markov_states")
+        ms = ms.get("report") if isinstance(ms, dict) else ms
+        b.add("cautions", "ARL 用马尔可夫链近似：搜索时用粗网格，表中的值按显示的参数用细网格"
+                          + (f"（{ms} 个状态）" if ms else "") + "重算，并给出离散化误差估计；可勾选“蒙特卡洛核对”再用模拟（带标准误）确认",
+              "ARLs use a Markov chain approximation: a coarse grid during the search, then the table values are recomputed from the "
+              "displayed parameters on a fine grid" + (f" ({ms} states)" if ms else "") + " with a discretisation-error estimate; "
+              "tick the Monte Carlo check to confirm by simulation (with standard errors)")
         for v in r.get("verify") or []:
             if v.get("arl_mc") and v.get("arl_markov"):
                 diff = abs(v["arl_mc"] - v["arl_markov"]) / v["arl_markov"] * 100
@@ -1381,6 +1607,14 @@ def alarm(r: Dict[str, Any]) -> Dict[str, Any]:
                    f"{bi.get('delay')} points before the alarm ({_f(w * 100, 0)}% of the evidence)", "bad" if w >= 0.6 else "warn")
     b.add("findings", f"{meth[0]}在{found_zh}第 {al_lab} 行报警；参考数据为前 {r.get('ref_rows')} 行，之后共报警 {r.get('n_alarms')} 次",
           f"The {meth[1]} alarm {found_en} at row {al_lab}; reference data are the first {r.get('ref_rows')} rows, with {r.get('n_alarms')} alarms after them")
+    cal = r.get("calibration") or {}
+    used = next((rw for rw in cal.get("rows") or [] if rw.get("used")), None)
+    if used:
+        b.add("findings", f"控制限校准到在控 ARL0 = {_f(r.get('arl0'), 1)}（{used['params']}，按此参数 ARL0 = {_f(used['arl0'], 1)}）；"
+                          "其他方法也校准到同一 ARL0，换方法时误报水平不变，见校准表。",
+              f"Control limits are calibrated to an in-control ARL0 = {_f(r.get('arl0'), 1)} ({used['params']}, giving ARL0 = "
+              f"{_f(used['arl0'], 1)}); the other methods are calibrated to the same ARL0, so switching methods keeps the "
+              "false-alarm rate fixed (see the calibration table).")
     # 偏移大小
     if best in ("step", "step_variance", "outlier") and bi.get("shift_sd"):
         parts = sorted(zip(names, bi["shift_sd"]), key=lambda t: -abs(t[1] or 0))[:3]

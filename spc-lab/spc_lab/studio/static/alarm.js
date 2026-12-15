@@ -4,8 +4,8 @@
 // 计算全部由本机 Python 完成（/api/stats/alarm），这里只负责表单和画图。
 // 画图工具沿用 msa.js 的 msaTicks、msaAxes、msaLegend，以及 opt.js 的 optTk。
 
-const AL_METHODS = { auto: "自动（单变量用 Shewhart，多变量用 T²）", shewhart: "Shewhart 单值图（|z| > 3）",
-  ewma: "EWMA 图（λ = 0.2）", cusum: "CUSUM 图（k = 0.5，h = 5）", t2: "Hotelling T² 图" };
+const AL_METHODS = { auto: "自动（单变量用 Shewhart，多变量用 T²）", shewhart: "Shewhart 单值图",
+  ewma: "EWMA 图（λ = 0.2）", cusum: "CUSUM 图（k = 0.5）", t2: "Hotelling T² 图" };
 const AL_EPISODE_GAP = 20;   // 与后端一致：相隔不超过 20 个点的报警算同一段
 
 
@@ -166,6 +166,16 @@ function renderAlarm(r, out) {
   if (bi.delay != null) info.push(["报警延迟（点）", bi.delay]);
   if (bi.sd_ratio != null) info.push(["波动倍数", bi.sd_ratio]);
   out.append(el("h3", {}, "报警与窗口"), table(["项目", "数值"], info, { digits: 4 }));
+  if (r.calibration) {
+    // 各方法校准到同一个 ARL0（审计第 18 条）：显示每种方法的参数和按显示参数算出的 ARL0
+    const cb = el("div");
+    cb.append(el("h3", {}, en ? `Control limits calibrated to ARL0 = ${fmt(r.calibration.target, 1)}` : `控制限校准（共同目标 ARL0 = ${fmt(r.calibration.target, 1)}）`));
+    cb.append(table(["方法", "参数", "ARL0", "计算方法", "本次使用"], r.calibration.rows.map(c => [en ? c.name_en : c.name, c.params,
+      c.arl0, (en ? c.how_en : c.how) + (c.rel_err ? `（相对误差约 ${fmt(100 * c.rel_err, 3)}%）` : ""), c.used ? "是" : ""]), { digits: 2 }));
+    cb.append(el("p", { class: "small" }, en ? r.calibration.note.en : r.calibration.note.zh));
+    out.append(cb);
+    if (typeof makeCollapsible === "function") makeCollapsible(cb);
+  }
   // MYT
   if (r.p > 1) {
     out.append(el("h3", {}, "哪个变量：MYT 分解（变点之后的平均偏移）"));
@@ -207,7 +217,7 @@ function alNextAfter(r) {
 function alRequest() {
   const cols = [...$("alCols").selectedOptions].map(o => o.value);
   const req = { dataset: $("alDs").value, columns: cols, ref_rows: +$("alRef").value, method: $("alMethod").value,
-    alpha: +$("alAlpha").value, window: +$("alWindow").value };
+    arl0: +$("alArl0").value || 370, window: +$("alWindow").value };
   if ($("alAlarm").value) req.alarm = +$("alAlarm").value;
   else if ($("alAfter").value) req.after = +$("alAfter").value;
   if ($("alLabel").value) req.label = $("alLabel").value;

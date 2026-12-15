@@ -80,14 +80,10 @@ def sigma_within(x: np.ndarray, subgroups: Optional[List[np.ndarray]] = None, me
         dfs = sum(len(s) - 1 for s in subs)
         sp = math.sqrt(sum(float(np.sum((s - s.mean()) ** 2)) for s in subs) / dfs)
         return {"sigma": sp / c4(dfs + 1), "method": "pooled", "label": "合并标准差 Sp / c₄"}
-    if method == "rbar":
-        w = sum(len(s) for s in subs)
-        sig = sum(len(s) * float(np.ptp(s)) / d2(len(s)) for s in subs) / w
-        return {"sigma": sig, "method": method, "label": "平均极差 R̄ / d₂"}
-    if method == "sbar":
-        w = sum(len(s) for s in subs)
-        sig = sum(len(s) * float(np.std(s, ddof=1)) / c4(len(s)) for s in subs) / w
-        return {"sigma": sig, "method": method, "label": "平均标准差 S̄ / c₄"}
+    if method in ("rbar", "sbar"):   # 与控制图页共用：不等子组按 Minitab 的无偏加权公式（见 sigma.py）
+        from .sigma import sigma_rbar, sigma_sbar
+        sig = sigma_rbar(subs) if method == "rbar" else sigma_sbar(subs)
+        return {"sigma": sig, "method": method, "label": "平均极差 R̄ / d₂" if method == "rbar" else "平均标准差 S̄ / c₄"}
     raise StatsError("组内标准差方法须为 pooled、rbar、sbar、mr 或 median_mr")
 
 
@@ -162,8 +158,10 @@ def _histogram(x: np.ndarray, mean: float, sw: float, so: float, lsl, usl) -> Di
 
 def capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, target: Optional[float] = None,
                groups: Optional[Sequence] = None, size: Optional[int] = None, within: str = "auto",
-               transform: str = "none", lam: Optional[float] = None, conf: float = 0.95) -> Dict[str, Any]:
-    """过程能力分析。transform = none / boxcox；boxcox 时 lam 为 None 表示用最大似然估计值。"""
+               transform: str = "none", lam: Optional[float] = None, conf: float = 0.95,
+               ci_bound: str = "two") -> Dict[str, Any]:
+    """过程能力分析。transform = none / boxcox / johnson；boxcox 时 lam 为 None 表示用最大似然估计值。
+    ci_bound = two（双侧置信区间）或 lower（单侧置信下限）。"""
     raw = np.asarray(x, dtype=float)
     if lsl is None and usl is None:
         raise StatsError("请至少给出规格下限或上限")
@@ -190,8 +188,26 @@ def capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, targ
                          "lambda_rounded": bc["rounded"], "lambda_used": r(use),
                          "spec_transformed": {"lsl": r(t_lsl), "usl": r(t_usl), "target": r(t_target)}}
         notes.append(f"已对数据和规格限做 Box-Cox 变换（λ = {use:.3g}），下面的指数都是在变换后的尺度上算的。")
+    elif transform == "johnson":   # 第 3 轮：Johnson 变换（Chou 等 1998，见 johnson.py）
+        from .johnson import johnson_fit, johnson_summary, johnson_transform, transform_value
+        jf = johnson_fit(raw[np.isfinite(raw)])
+        data = np.where(np.isfinite(raw), johnson_transform(np.where(np.isfinite(raw), raw, 0.0), jf), np.nan)
+        t_lsl, t_usl, t_target = (transform_value(v, jf) for v in (lsl, usl, target))
+        for nm, v in (("规格下限", t_lsl), ("规格上限", t_usl)):
+            if v is not None and math.isinf(v):
+                notes.append(f"{nm}在 Johnson {jf['family']} 分布的取值范围之外，对应一侧的不合格品率为 0，该侧指数按无穷大处理。")
+        t_lsl = None if t_lsl is not None and t_lsl == -math.inf else t_lsl
+        t_usl = None if t_usl is not None and t_usl == math.inf else t_usl
+        if t_target is not None and not math.isfinite(t_target):
+            t_target = None
+        if t_lsl is None and t_usl is None or any(v is not None and not math.isfinite(v) for v in (t_lsl, t_usl)):
+            raise StatsError("规格限都在 Johnson 分布的取值范围之外，无法计算能力指数")
+        out["johnson"] = dict(johnson_summary(jf), spec_transformed={"lsl": r(t_lsl), "usl": r(t_usl), "target": r(t_target)})
+        notes.append(f"已对数据和规格限做 Johnson {jf['family']} 变换（{out['johnson']['equation']}），下面的指数都是在变换后的尺度上算的。")
+        if not jf["ok"]:
+            notes.append(f"最好的 Johnson 变换后正态性检验 p = {jf['p']:.3g}，低于选择门槛 {jf['p_select']}，变换效果不理想，建议改用非正态分布拟合。")
     elif transform != "none":
-        raise StatsError("变换方式须为 none 或 boxcox")
+        raise StatsError("变换方式须为 none、boxcox 或 johnson")
 
     subs = split_subgroups(data, groups, size)
     y = clean(np.concatenate(subs) if subs else data, min_n=5)
@@ -244,4 +260,10 @@ def capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, targ
         "histogram": _histogram(y, mean, sw, so, t_lsl, t_usl),
         "notes": notes,
     })
+    # 第 3 轮：Cp、Cpk、Pp、Ppk、Cpm 的置信区间（方法见 capability_ext.ci_table）
+    from .capability_ext import ci_table, within_df
+    wdf = within_df(sw_info["method"], None if single else subs, int(np.isfinite(data).sum()) if single else n)
+    out["within_df"] = {"df": r(wdf["df"], 5), "how": wdf["how"]}
+    out["ci"] = ci_table(N=n, mean=mean, so=so, nu_within=wdf["df"], within={"Cp": ci["both"], "Cpk": ci["k"]},
+                         overall={"Pp": pi["both"], "Ppk": pi["k"]}, cpm=cpm, target=t_target, conf=conf, bound=ci_bound)
     return out
