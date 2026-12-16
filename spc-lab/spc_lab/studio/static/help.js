@@ -5,9 +5,9 @@ const TUTORIALS = {
   zh: [
     { id: "layout", title: "界面怎么用", time: "2 分钟", page: "home", steps: [
       "左侧导航分成五个模块：1 数据中心、2 方法设计、3 仿真实验、4 案例应用、5 项目导出，最下面是“工具箱”（一键流程、AI 助手、研究笔记本、教程、使用指南）。点模块标题可以折叠或展开，当前页所在的模块会高亮。",
-      "右上角“保存项目”“打开项目”随时可用；“帮助”里有使用指南，还能重新看新手引导。",
+      "右上角“项目文件”菜单里的“保存项目”“打开项目”随时可用；“帮助”里有使用指南，还能重新看新手引导。",
       "首页的“从这里开始”有三个最常用的起点：一键 ARL 对比、载入示例数据、设计因果数据集。下面五张彩色卡片对应五个模块，卡片上的按钮直接打开对应页面。",
-      "右边一栏是“推荐下一步”：按你当前所在的页面给出 2–4 条建议和理由，点一下就跳过去。不需要时点右上角的“推荐下一步”按钮收起，下次打开会记住；屏幕较窄时它浮在内容上面，点 × 关闭。",
+      "右边一栏是“推荐下一步”：按你当前所在的页面给出 2–4 条建议和理由，点一下就跳过去。点右上角的“推荐下一步”按钮打开或收起。窗口很宽时它和内容并排，窗口不够宽时它浮在内容上面，不会把中间挤窄，点 × 或点旁边空白处关闭。",
       "首页的“最近”记着你最近打开过的页面（只存在这台电脑的浏览器里），方便接着上次的工作。",
       "点左上角的标题随时回到首页；点右上角的 English 切换成英文界面。" ] },
     { id: "start", title: "五分钟上手：画第一张控制图", time: "5 分钟", page: "cc", steps: [
@@ -62,9 +62,9 @@ const TUTORIALS = {
   en: [
     { id: "layout", title: "Finding your way around", time: "2 min", page: "home", steps: [
       "The left navigation has five modules: 1 Data Center, 2 Method Design, 3 Simulation Experiments, 4 Case Studies, 5 Project Export, with the Toolbox (one-click flows, AI assistant, research notebook, tutorials, user guide) at the bottom. Click a module heading to fold or unfold it; the module of the current page is highlighted.",
-      "Save project and Open project at the top right are always available; Help opens the user guide and replays the new-user tour.",
+      "Save project and Open project in the Project file menu at the top right are always available; Help opens the user guide and replays the new-user tour.",
       "On the home page, Start here offers the three most common starting points: one-click ARL comparison, loading the sample data, and designing a causal dataset. The five coloured cards below are the five modules, and their buttons open the matching pages.",
-      "The column on the right is Next steps: two to four suggestions with reasons for the page you are on; click one to go there. Hide it with the Next steps button at the top right and the choice is remembered; on narrow screens it floats over the page and closes with ×.",
+      "The column on the right is Next steps: two to four suggestions with reasons for the page you are on; click one to go there. Open or hide it with the Next steps button at the top right. On very wide windows it sits beside the page; otherwise it floats over the page without squeezing the middle, and closes with × or a click outside.",
       "Recent on the home page lists the pages you opened lately (stored only in this computer's browser), so you can pick up where you left off.",
       "Click the title at the top left to return home at any time, and 中文 at the top right to switch the interface back to Chinese." ] },
     { id: "start", title: "Five-minute start: your first control chart", time: "5 min", page: "cc", steps: [
@@ -123,7 +123,7 @@ const HELP_FAQ = {
     ["双击启动后浏览器没打开？", "手动打开 http://127.0.0.1:8765 。如果提示端口被占用，先关掉之前的控制台窗口再双击。"],
     ["macOS 提示“无法验证开发者”？", "在访达里右键该 .command 文件 → 打开，只需要第一次这样做。"],
     ["数据会上传吗？", "不会。控制台只在本机运行；只有你自己在“AI 助手”里填了密钥并提问时，问题和结果摘要才会发给你选的 AI 服务。"],
-    ["关掉后结果还在吗？", "数据和结果在内存里，关掉就没了。点右上角“保存项目”存成文件，下次点“打开项目”恢复；“导出项目”页还能把代码、数据、图表和设置打成一个压缩包。"],
+    ["关掉后结果还在吗？", "数据和结果在内存里，关掉就没了。点右上角“项目文件 → 保存项目”存成文件，下次点“打开项目”恢复；“导出项目”页还能把代码、数据、图表和设置打成一个压缩包。"],
     ["想再看一遍新手引导？", "点右上角“帮助” → “重新看新手引导”。完整的使用手册在“帮助” → “使用指南”。"],
     ["怎么切换英文界面？", "点右上角 English。数据、列名和 AI 对话不会被翻译。"],
   ],
@@ -131,7 +131,7 @@ const HELP_FAQ = {
     ["The browser did not open after launching?", "Open http://127.0.0.1:8765 yourself. If the port is in use, close the earlier console window first."],
     ["macOS says the developer cannot be verified?", "In Finder, right-click the .command file and choose Open; this is needed only once."],
     ["Is my data uploaded?", "No. The console runs only on your computer; only when you set an API key and ask the AI assistant are your question and result summaries sent to the AI service you chose."],
-    ["Are results kept after closing?", "Data and results live in memory. Click Save project at the top right and Open project next time; the Export project page also packs code, data, figures and settings into one zip."],
+    ["Are results kept after closing?", "Data and results live in memory. Click Project file → Save project at the top right and Open project next time; the Export project page also packs code, data, figures and settings into one zip."],
     ["How do I replay the new-user tour?", "Click Help at the top right and choose Replay the new-user tour. The full manual is under Help → User guide."],
     ["How do I switch to Chinese?", "Click 中文 at the top right. Data, column names and AI conversations are not translated."],
   ],

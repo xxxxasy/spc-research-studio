@@ -1612,6 +1612,8 @@ Object.assign(I18N_DICT, {
     "Data Center, Method Design, Simulation Experiments, Case Studies and Project Export: five modules make one research console, from preparing data to exporting the whole project for statistical process control research. Every result comes with an interpretation, and everything runs on your own computer.",
   "按摘要、引言、方法、数值模拟、实证分析、讨论、结论分章写初稿。可以从方法设计、ARL 扫描和数据体检的结果一键填入，图、表、公式自动编号，导出 LaTeX 压缩包、Markdown 或 Word。引言只引用你研究笔记本里的文献，并核对 DOI。":
     "Write a first draft chapter by chapter: abstract, introduction, methods, simulation, empirical analysis, discussion, conclusion. Fill chapters in one click from the method design, ARL sweep and data health check results; figures, tables and equations are numbered automatically; export a LaTeX bundle, Markdown or Word. The introduction cites only papers in your research notebook, with DOIs checked.",
+  "项目文件": "Project file", "项目导出页…": "Project export page…",
+  "保存或打开项目文件：数据、各页设置、随机种子、方法设计、因果图和报告": "Save or open a project file: data, page settings, random seeds, method design, causal graph and report",
   "导出项目": "Export project", "使用指南": "User guide", "帮助": "Help", "重新看新手引导": "Replay the new-user tour",
   "把数据、各页设置（含随机种子）、方法设计、因果图、模拟设置和报告存成一个项目文件":
     "Save data, page settings (with random seeds), method design, causal graph, simulation settings and report in one project file",

@@ -391,7 +391,7 @@ const NEXT_STEPS = {
 };
 const NEXT_KEY = "spc-next-open";
 let NEXT_PAGE = "home";
-const nextNarrow = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 1099px)").matches;
+const nextNarrow = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 1479px)").matches;
 
 // 放入自带的示例数据（服务器启动时已放过；删掉之后可以再放一次）。
 // 不带参数 = “恢复内置示例”（全部放回，以后照常放入）；{ match: "轴径" } = 只临时放回名称含这一段的示例（教程、“运行示例”按需取用）
@@ -458,7 +458,7 @@ function nextInit() {
   p._closable = makeClosable(p, { button: false, outside: true, ignore: [b], isOpen: () => nextNarrow() && !p.classList.contains("hidden"),
                     onClose: () => nextSetOpen(false, false) });
   // 窗口从宽变窄时先收起（免得盖住内容），变宽时恢复记住的状态
-  const mq = window.matchMedia && window.matchMedia("(max-width: 1099px)");
+  const mq = window.matchMedia && window.matchMedia("(max-width: 1479px)");
   const onMq = () => nextSetOpen(mq.matches ? false : lsGet(NEXT_KEY, true) !== false, false);
   if (mq && mq.addEventListener) mq.addEventListener("change", onMq);
   else if (mq && mq.addListener) mq.addListener(onMq);

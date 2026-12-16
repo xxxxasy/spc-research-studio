@@ -245,8 +245,8 @@ function pxRender() {
 
   // (a) 项目文件
   const a = pxCard(pxT("1. 保存项目文件 / 打开项目", "1. Save / open a project file"),
-    pxT("一个文件装下整个项目，以后在这台或别的电脑上打开，就能接着做或复现。右上角的“保存项目”“打开项目”和这里一样。",
-        "One file holds the whole project; open it later on this or another computer to continue or reproduce. The Save project / Open project buttons at the top right do the same."), "file");
+    pxT("一个文件装下整个项目，以后在这台或别的电脑上打开，就能接着做或复现。右上角“项目文件”菜单里的“保存项目”“打开项目”和这里一样。",
+        "One file holds the whole project; open it later on this or another computer to continue or reproduce. Save project / Open project in the Project file menu at the top right do the same."), "file");
   a.append(pxList(pxT(
     ["全部数据集（模拟、导入和生成的都在）", "各页的设置和随机种子", "方法设计：保存过的自定义统计量（公式或代码）", "因果图（方程和节点位置）",
      "仿真实验：控制图列表、最近一次模拟和扫描的设置与结果", "一键流程、报告内容、论文初稿", "各页记在浏览器里的工作内容（如流程图文字）"],
@@ -340,23 +340,28 @@ function pxStyle() {
     ".helpmenu{position:relative;display:inline-block}.helpmenu-list{position:absolute;right:0;top:calc(100% + 4px);z-index:8000;" +
     "background:#fff;border:1px solid var(--line,#d6ddd8);border-radius:8px;box-shadow:0 8px 24px rgba(28,53,45,.18);padding:4px;min-width:170px;display:flex;flex-direction:column}" +
     ".helpmenu-list.hidden{display:none}.helpmenu-list button{background:none;border:0;text-align:left;padding:7px 10px;border-radius:6px;cursor:pointer;font:inherit;color:inherit}" +
-    ".helpmenu-list button:hover,.helpmenu-list button:focus{background:var(--soft,#eef4f0)}.topactions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}";
+    ".helpmenu-list button:hover,.helpmenu-list button:focus{background:var(--soft,#eef4f0)}.topactions{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;flex:none}";
   document.head.append(st);
 }
 
-// 右上角：保存项目、打开项目、帮助菜单
+// 右上角：“项目”菜单（保存项目、打开项目）和“帮助”菜单
 function pxTopbar() {
   const s = $("topProjSave"), o = $("topProjOpen");
   if (s) s.onclick = () => pxSave(s, pxToast());
   if (o) o.onclick = () => pxPickFile(o, null);
-  const mb = $("helpMenuBtn"), menu = $("helpMenu");
-  if (mb && menu) {
+  // 顶栏的两个下拉菜单：“项目”（保存、打开）和“帮助”
+  const menus = [["projMenuBtn", "projMenu", "#projMenuWrap"], ["helpMenuBtn", "helpMenu", "#helpMenuWrap"]];
+  const closers = [];
+  menus.forEach(([bid, mid, wrapSel]) => {
+    const mb = $(bid), menu = $(mid);
+    if (!mb || !menu) return;
     const setOpen = (open) => { menu.classList.toggle("hidden", !open); mb.setAttribute("aria-expanded", open ? "true" : "false"); };
-    mb.onclick = (e) => { e.stopPropagation(); setOpen(menu.classList.contains("hidden")); };
+    closers.push(setOpen);
+    mb.onclick = (e) => { e.stopPropagation(); const open = menu.classList.contains("hidden"); closers.forEach(f => f(false)); setOpen(open); };
     menu.addEventListener("click", () => setOpen(false));
-    document.addEventListener("click", (e) => { if (!menu.classList.contains("hidden") && !e.target.closest("#helpMenuWrap")) setOpen(false); });
+    document.addEventListener("click", (e) => { if (!menu.classList.contains("hidden") && !e.target.closest(wrapSel)) setOpen(false); });
     document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !menu.classList.contains("hidden")) { setOpen(false); mb.focus(); } });
-  }
+  });
   // “报告与项目”页原来的两个按钮也换成完整版（多存方法设计、因果图、论文初稿等）
   const rs = $("projSave"), rf = $("projFile");
   if (rs) rs.onclick = () => pxSave(rs, $("projMsg"));
