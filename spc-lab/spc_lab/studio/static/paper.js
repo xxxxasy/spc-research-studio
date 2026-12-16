@@ -1,7 +1,7 @@
 "use strict";
 // 论文导出：左边章节目录，右边可编辑的章节内容（段落、小标题、公式、图、表、引用），
-// 可从“ARL 校准与扫描”“方法论”“数据体检”“统计分析 / 质量控制图”“论文复现”的结果自动填入；图表公式自动编号，[[fig:键]] 交叉引用，[@键] 引用文献；
-// 导出 LaTeX 压缩包（main.tex + refs.bib + figures/）、Markdown、Word。
+// 可从“ARL 校准与扫描”“方法设计”“数据体检”“统计分析 / 质量控制图”“论文复现”的结果自动填入；图表公式自动编号，[[fig:键]] 交叉引用，[@键] 引用文献；
+// 导出 LaTeX 项目（Overleaf 压缩包，默认）、Markdown（Pandoc）、Word（原生公式）；PDF 只做打印预览。
 // 另有“文献核查”（默认关闭，只发送检索词）和“写引言”（只引用研究笔记本里的文献，逐条核对）。
 // 依赖 common.js（$、el、post、getJSON、busy、fail、table、svgString）；report.js 的 svgToCanvas 等用于把图画成位图（可选）。
 (function () {
@@ -57,6 +57,13 @@
 .paper-drop li { margin:4px 0; }
 .paper-intro-p { white-space:pre-wrap; border-left:3px solid var(--line); padding-left:8px; margin:6px 0; }
 .paper-prov { font-size:11px; color:var(--muted, #6b776f); }
+.paper-fmts { display:flex; flex-direction:column; gap:4px; margin:6px 0 8px; }
+.paper-fmt { display:grid; grid-template-columns:auto 190px minmax(0,1fr); gap:8px; align-items:baseline; padding:5px 8px; border:1px solid var(--line); border-radius:6px; cursor:pointer; }
+.paper-fmt:has(input:checked) { border-color:var(--accent, #2f6f57); background:var(--panel); }
+.paper-fmt-name { font-weight:600; }
+.paper-fmt-note { font-size:12px; color:var(--muted, #6b776f); }
+.paper-fmt-preview .paper-fmt-name { font-weight:normal; }
+@media (max-width:700px) { .paper-fmt { grid-template-columns:auto 1fr; } .paper-fmt-note { grid-column:2; } }
 `;
     document.head.append(st);
   }
@@ -111,7 +118,7 @@
 
   function topBar() {
     const p = el("div", { class: "panel" });
-    p.append(el("h2", {}, "论文导出"));
+    p.append(el("h2", {}, "论文初稿"));
     p.append(el("p", { class: "small" }, "左边选章节，右边直接编辑。图、表、公式自动编号；正文里写 [[fig:键]]、[[tab:键]]、[[eq:键]] 交叉引用，写 [@键] 引用研究笔记本里的文献。所有自动填入的数字都注明出处（哪次运行、随机种子、配置指纹、时间）。"));
     const top = el("div", { class: "paper-top" });
     const sel = el("select");
@@ -367,7 +374,7 @@
       if (g1.children.length) mSel.append(g1);
       mSel.append(g2);
     });
-    const bMethod = btn("从“方法论”填入", "");
+    const bMethod = btn("从“方法设计”填入", "");
     bMethod.onclick = async () => {
       const v = mSel.value;
       if (!v) return setMsg(m, "请先选一个方法", true);
@@ -397,10 +404,10 @@
     };
     // 论文复现
     const bRepro = btn("从“复现这篇论文”填入", "");
-    bRepro.title = "用方法论页“复现这篇论文”最近一次的对照结果：在“数值模拟”章加一张“复现结果与原文对比”表和一段说明";
+    bRepro.title = "用方法设计页“复现这篇论文”最近一次的对照结果：在“数值模拟”章加一张“复现结果与原文对比”表和一段说明";
     bRepro.onclick = async () => {
       const R = (typeof REPRO !== "undefined") ? REPRO : null;
-      if (!R || !R.compare) return setMsg(m, "还没有复现对照结果：请先在方法论页顶部上传论文，选“复现这篇论文”并运行一次", true);
+      if (!R || !R.compare) return setMsg(m, "还没有复现对照结果：请先在方法设计页顶部上传论文，选“复现这篇论文”并运行一次", true);
       busy(bRepro, m, "正在整理复现结果……");
       try {
         const req = { source: "repro", compare: R.compare, plan: R.plan || null,
@@ -437,48 +444,91 @@
   }
 
   // ---------------------------------------------------------------- 导出
+  // 论文的交付格式是 LaTeX（默认）、Markdown、Word；PDF 只做打印预览（公式显示为 LaTeX 写法），不作交付稿。
+  const EXPORT_FORMATS = [
+    ["latex", "LaTeX 项目（Overleaf）", "main.tex + refs.bib + figures/ 的压缩包，上传到 Overleaf 直接编译；有中文时自动用 XeLaTeX。投稿首选。"],
+    ["markdown", "Markdown（Pandoc）", "paper.md + refs.bib + figures/，公式写成 $…$，引用写成 [@键]；可用 Pandoc 转成 Word 或 LaTeX。"],
+    ["docx", "Word（.docx）", "A4 论文模板：标题自动编号、三线表、页码；公式是 Word 里可以直接编辑的公式。"],
+    ["preview", "PDF 预览", "在浏览器里打开排版预览，可打印或存成 PDF 看效果；公式显示为 LaTeX 写法，不作交付稿。"],
+  ];
+  const figDpi = () => (typeof repDpi === "function" ? repDpi() : 300);
+  const figWidth = () => (typeof repWidth === "function" ? repWidth() : 16);
+  async function blobB64(blob) { const a = new Uint8Array(await blob.arrayBuffer()); return bytesToB64(a); }
   async function rasterize(withRaster, m) {
     const out = {};
-    const ok = ["svgToCanvas", "canvasBytes", "bytesToB64", "exportPx"].every(f => typeof window[f] === "function");
-    if (!withRaster || !ok) return out;
+    if (!withRaster || typeof bytesToB64 !== "function") return out;
+    const viaStyle = window.FigStyle && typeof FigStyle.exportBlob === "function";
+    const viaReport = ["svgToCanvas", "canvasBytes", "exportPx"].every(f => typeof window[f] === "function");
+    if (!viaStyle && !viaReport) return out;
     const figs = S.paper.chapters.flatMap(c => c.blocks).filter(b => b.type === "figure" && b.svg && b.key);
-    const dpi = typeof repDpi === "function" ? repDpi() : 300, w = typeof repWidth === "function" ? repWidth() : 16;
+    const dpi = figDpi(), w = figWidth();
     for (const [i, b] of figs.entries()) {
-      setMsg(m, `正在把图画成位图（${i + 1}/${figs.length}）……`);
+      setMsg(m, `正在把图画成 PNG（${i + 1}/${figs.length}）……`);
       try {
-        const c = await svgToCanvas(b.svg, exportPx(dpi, w));
-        const png = typeof pngWithDpi === "function" ? pngWithDpi(await canvasBytes(c, "image/png"), dpi) : await canvasBytes(c, "image/png");
-        out[b.key] = { png: bytesToB64(png), jpeg: bytesToB64(await canvasBytes(c, "image/jpeg", 0.95)) };
+        if (viaStyle) {
+          out[b.key] = { png: await blobB64(await FigStyle.exportBlob(b.svg, "png", { dpi, widthCm: w })) };
+        } else {
+          const c = await svgToCanvas(b.svg, exportPx(dpi, w));
+          const png = typeof pngWithDpi === "function" ? pngWithDpi(await canvasBytes(c, "image/png"), dpi) : await canvasBytes(c, "image/png");
+          out[b.key] = { png: bytesToB64(png) };
+        }
       } catch (e) { /* 这张图画不出来就只导出 SVG */ }
     }
     return out;
+  }
+  function openPreview(html, m) {
+    if (typeof inDesktopWindow === "function" && inDesktopWindow() && window.pywebview.api.open_in_browser) {
+      // 独立窗口里不能弹出打印页：用默认浏览器打开，再在那里打印 / 存储为 PDF
+      window.pywebview.api.open_in_browser(html.replace("</body>", "<script>setTimeout(function(){window.print()},400)</script></body>"), "paper_preview.html");
+      setMsg(m, "预览已在浏览器中打开，可在那里打印或存成 PDF。");
+      return;
+    }
+    const w = window.open("", "_blank");
+    if (!w) { setMsg(m, "浏览器拦截了新窗口，请允许本页弹出窗口后再试。", true); return; }
+    w.document.open(); w.document.write(html); w.document.close();
+    setTimeout(() => { w.focus(); w.print(); }, 400);
+    setMsg(m, "已打开预览（打印窗口里选“存储为 PDF”即可）。");
   }
 
   function exportPanel() {
     const p = el("div", { class: "panel" });
     p.append(el("h3", {}, "导出"));
+    p.append(el("p", { class: "paper-note" }, "论文用 LaTeX、Markdown 或 Word 交付；PDF 只做预览。"));
+    const list = el("div", { class: "paper-fmts", role: "radiogroup" });
+    let fmt = "latex";
+    EXPORT_FORMATS.forEach(([v, label, note]) => {
+      const id = "paperFmt_" + v;
+      const r = el("input", { type: "radio", name: "paperFmt", id, value: v });
+      r.checked = v === fmt;
+      r.onchange = () => { if (r.checked) { fmt = v; sync(); } };
+      const row = el("label", { for: id, class: "paper-fmt" + (v === "preview" ? " paper-fmt-preview" : "") });
+      row.append(r, el("span", { class: "paper-fmt-name" }, label), el("span", { class: "paper-fmt-note" }, note));
+      list.append(row);
+    });
     const chk = el("input", { type: "checkbox", id: "paperRaster" }); chk.checked = true;
-    const lab = el("label", { for: "paperRaster" }, " 同时把图画成位图（Word 需要 PNG；LaTeX 压缩包里另附 PDF，pdflatex 可直接编译）");
-    const row = el("div", { class: "paper-add" });
+    const lab = el("label", { for: "paperRaster" }, " 同时把图画成 PNG（按“报告”页的分辨率和宽度；Word 必需，LaTeX / Markdown 里另附，矢量 SVG 总会附上）");
+    const rasterRow = el("div", { class: "paper-note" }); rasterRow.append(chk, lab);
+    const b = btn("导出", "");
     const m = msgEl(), warn = el("div", { class: "paper-res" });
-    const go = (fmt, label) => {
-      const b = btn(label, "");
-      b.onclick = async () => {
-        busy(b, m, "正在导出……");
-        try {
-          if (S.dirty) await savePaper();
-          const rasters = fmt === "markdown" ? {} : await rasterize(chk.checked, m);
-          const r = await post("/api/paper/export", { paper: S.paper, format: fmt, rasters, dpi: typeof repDpi === "function" ? repDpi() : 300 });
-          saveB64(r.base64, r.filename, r.mime);
-          b.disabled = false; setMsg(m, `已导出 ${r.filename}`);
-          warn.innerHTML = "";
-          (r.warnings || []).forEach(t => warn.append(el("p", { class: "paper-warn" }, t)));
-        } catch (e) { fail(b, m, e); }
-      };
-      return b;
+    function sync() {
+      rasterRow.hidden = fmt === "preview";
+      b.textContent = fmt === "preview" ? "打开预览" : "导出";
+    }
+    b.onclick = async () => {
+      busy(b, m, fmt === "preview" ? "正在生成预览……" : "正在导出……");
+      try {
+        if (S.dirty) await savePaper();
+        const rasters = fmt === "preview" ? {} : await rasterize(chk.checked, m);
+        const r = await post("/api/paper/export", { paper: S.paper, format: fmt, rasters, dpi: figDpi() });
+        b.disabled = false;
+        if (fmt === "preview") openPreview(r.html, m);
+        else { saveB64(r.base64, r.filename, r.mime); setMsg(m, `已导出 ${r.filename}`); }
+        warn.innerHTML = "";
+        (r.warnings || []).forEach(t => warn.append(el("p", { class: "paper-warn" }, t)));
+      } catch (e) { fail(b, m, e); }
     };
-    row.append(go("latex", "LaTeX 压缩包"), go("markdown", "Markdown"), go("docx", "Word"));
-    p.append(row, chk, lab, el("p", { class: "paper-note" }, "LaTeX 压缩包：main.tex（article + booktabs + amsmath + graphicx）、refs.bib（只含正文引用到的文献）、figures/（SVG，及同名 PDF）。中文用 XeLaTeX 编译。"), m, warn);
+    sync();
+    p.append(list, rasterRow, b, m, warn);
     return p;
   }
 

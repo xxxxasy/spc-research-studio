@@ -68,13 +68,20 @@ function arlCurve(r) {
     const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = v >= 1 ? String(v) : v.toFixed(1); svg.append(t); });
   ds.forEach(d => { const t = svgEl("text", { x: X(d), y: H - 10, "text-anchor": "middle" }); t.textContent = `δ=${d}`; svg.append(t); });
   r.results.forEach((x, i) => {
-    const pts = x.oc.map(o => [o.delta, o[key]]).filter(p => p[1] > 0);
+    const sek = key === "ced" ? "ced_mcse" : "mcse";
+    const pts = x.oc.map(o => [o.delta, o[key], o[sek]]).filter(p => p[1] > 0);
+    // ±2 倍蒙特卡洛标准误（MCSE）的误差线，带端帽；同一 δ 上几条图略错开，免得重叠
+    const off = (i - (r.results.length - 1) / 2) * 3;
+    pts.forEach(p => { if (!(p[2] > 0)) return;
+      const y1 = Y(Math.max(p[1] - 2 * p[2], 10 ** lo)), y2 = Y(Math.min(p[1] + 2 * p[2], 10 ** hi));
+      if (typeof FigStyle !== "undefined") FigStyle.errorBar(svg, X(p[0]) + off, y1, y2, color(i), { cap: 3 });
+      else svg.append(svgEl("line", { x1: X(p[0]) + off, x2: X(p[0]) + off, y1, y2, stroke: color(i), "stroke-opacity": 0.6 })); });
     svg.append(svgEl("path", { d: pts.map((p, k) => `${k ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(""), fill: "none", stroke: color(i), "stroke-width": 1.8 }));
     pts.forEach(p => svg.append(svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3, fill: color(i) })));
     const nm = x.display || x.name;
     const t = svgEl("text", { x: W - R + 8, y: T + 14 + 16 * i, class: "lbl", fill: color(i) }); t.textContent = nm.length > 22 ? nm.slice(0, 22) + "…" : nm; svg.append(t);
   });
-  const t = svgEl("text", { x: L + 4, y: T + 12, class: "lbl" }); t.textContent = key === "ced" ? "CED（对数刻度）" : "ARL₁（对数刻度）"; svg.append(t);
+  const t = svgEl("text", { x: L + 4, y: T + 12, class: "lbl" }); t.textContent = (key === "ced" ? "CED（对数刻度）" : "ARL₁（对数刻度）") + "，竖线 ±2 MCSE"; svg.append(t);
   return svg;
 }
 

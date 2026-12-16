@@ -237,7 +237,7 @@ def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
             _custom_autoload()
         if method not in REGISTRY or not _custom_visible(method):
             raise InputError("控制图库中没有这个方法")
-        if not isinstance(params, dict) or len(params) > 10:
+        if not isinstance(params, dict) or len(params) > max(10, len(REGISTRY[method].PARAMS)):
             raise InputError("控制图参数格式不对")
         try:
             return ChartSpec(type="library", method=method, params=dict(params), residual=residual,

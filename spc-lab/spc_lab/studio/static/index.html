@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SPC 科研控制台</title>
 <link rel="stylesheet" href="/static/console.css">
+<link rel="stylesheet" href="/static/figstyle.css">
 </head>
 <body>
 <aside class="sidebar">
@@ -12,23 +13,24 @@
   <nav class="nav" id="mainNav">
     <button data-tab="home"><span class="ico" data-icon="home"></span>首页</button>
     <div class="navmod mod-data" data-mod="data">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">1</span>数据<span class="caret" data-icon="chevron"></span></button>
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">1</span>数据中心<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="data"><span class="ico" data-icon="table"></span>数据</button>
         <button data-tab="causal"><span class="ico" data-icon="causal"></span>因果数据集</button>
       </div>
     </div>
     <div class="navmod mod-method" data-mod="method">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">2</span>方法论<span class="caret" data-icon="chevron"></span></button>
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">2</span>方法设计<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="method"><span class="ico" data-icon="sigma"></span>定义统计量 / 复现论文</button>
+        <button data-tab="nn"><span class="ico" data-icon="network"></span>神经网络结构</button>
         <button data-tab="knowledge"><span class="ico" data-icon="books"></span>文献知识库</button>
         <button data-tab="cc"><span class="ico" data-icon="chart"></span>质量控制图</button>
         <button data-tab="opt"><span class="ico" data-icon="target"></span>优化设计</button>
       </div>
     </div>
     <div class="navmod mod-sim" data-mod="sim">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">3</span>数值模拟<span class="caret" data-icon="chevron"></span></button>
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">3</span>仿真实验<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="sim"><span class="ico" data-icon="wave"></span>模拟与 ARL</button>
         <button data-tab="sweep"><span class="ico" data-icon="curve"></span>ARL 校准与扫描</button>
@@ -36,8 +38,9 @@
       </div>
     </div>
     <div class="navmod mod-empirical" data-mod="empirical">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">4</span>实证分析<span class="caret" data-icon="chevron"></span></button>
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">4</span>案例应用<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
+        <button data-tab="cases"><span class="ico" data-icon="database"></span>真实数据集</button>
         <button data-tab="analysis"><span class="ico" data-icon="bars"></span>分析</button>
         <button data-tab="msa"><span class="ico" data-icon="layers"></span>多元与测量</button>
         <button data-tab="alarm"><span class="ico" data-icon="bell"></span>可解释报警</button>
@@ -45,8 +48,9 @@
       </div>
     </div>
     <div class="navmod mod-export" data-mod="export">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">5</span>论文导出<span class="caret" data-icon="chevron"></span></button>
+      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">5</span>项目导出<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
+        <button data-tab="project"><span class="ico" data-icon="export"></span>导出项目</button>
         <button data-tab="paper"><span class="ico" data-icon="paper"></span>论文初稿</button>
         <button data-tab="report"><span class="ico" data-icon="file"></span>报告与项目<span id="repBadge" class="navbadge hidden"></span></button>
         <button data-tab="diagram"><span class="ico" data-icon="diagram"></span>绘图</button>
@@ -60,6 +64,7 @@
         <button data-tab="notebook"><span class="ico" data-icon="notebook"></span>研究笔记本</button>
         <button data-tab="profile"><span class="ico" data-icon="user"></span>研究档案</button>
         <button data-tab="help"><span class="ico" data-icon="help"></span>教程</button>
+        <button data-tab="guide"><span class="ico" data-icon="books"></span>使用指南</button>
       </div>
     </div>
   </nav>
@@ -68,7 +73,7 @@
 <div class="shell">
 <header class="topbar">
   <div class="crumb"><a id="crumbHome" href="#home">SPC 科研控制台</a><span>/</span><b id="crumb">首页</b></div>
-  <div class="topactions"><button id="langBtn" class="btn-small" title="切换界面语言">English</button><button id="nextBtn" class="btn-small nextbtn" type="button" title="显示或隐藏右侧的“推荐下一步”" aria-controls="nextPanel"><span class="ico" data-icon="compass"></span>推荐下一步</button></div>
+  <div class="topactions"><button id="topProjSave" class="btn-small" type="button" title="把数据、各页设置（含随机种子）、方法设计、因果图、模拟设置和报告存成一个项目文件"><span class="ico" data-icon="export"></span>保存项目</button><button id="topProjOpen" class="btn-small" type="button" title="打开以前保存的项目文件，恢复数据和各页设置"><span class="ico" data-icon="file"></span>打开项目</button><span class="helpmenu" id="helpMenuWrap"><button id="helpMenuBtn" class="btn-small" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="helpMenu"><span class="ico" data-icon="help"></span>帮助</button><span id="helpMenu" class="helpmenu-list hidden" role="menu"><button type="button" role="menuitem" data-goto="guide">使用指南</button><button type="button" role="menuitem" id="tourReplay">重新看新手引导</button><button type="button" role="menuitem" data-goto="help">分步教程</button></span></span><button id="langBtn" class="btn-small" title="切换界面语言">English</button><button id="nextBtn" class="btn-small nextbtn" type="button" title="显示或隐藏右侧的“推荐下一步”" aria-controls="nextPanel"><span class="ico" data-icon="compass"></span>推荐下一步</button></div>
 </header>
 <main class="content">
 
@@ -76,7 +81,7 @@
   <div class="hero">
     <div class="herotext">
       <h2>SPC 科研控制台</h2>
-      <p>从数据、方法论、数值模拟、实证分析到论文导出，按研究的顺序把统计过程控制的研究做完。每个结果下面都有“智能解读”，全部在你自己的电脑上运行。</p>
+      <p>数据中心、方法设计、仿真实验、案例应用、项目导出：五个模块组成一个研究控制台，统计过程控制的研究从准备数据到导出整个项目都在这里完成。每个结果下面都有“智能解读”，全部在你自己的电脑上运行。</p>
     </div>
     <div class="herostats">
       <div class="herostat"><b id="statDs">—</b><span>当前数据集</span></div>
@@ -104,8 +109,13 @@
 </section>
 
 <section class="tab hidden" id="tab-method">
-<div class="pagehead"><h1>方法论（定义新统计量 · 复现论文）</h1><p>从最上方上传文件开始（定义我的统计量，或复现一篇论文），也可以直接在下面用一句话说明、公式或代码定义统计量。定义好之后直接接入 ARL₀ 校准、偏移扫描和多图对比。</p></div>
+<div class="pagehead"><h1>方法设计（定义新统计量 · 复现论文）</h1><p>从最上方上传文件开始（定义我的统计量，或复现一篇论文），也可以直接在下面用一句话说明、公式或代码定义统计量。定义好之后直接接入 ARL₀ 校准、偏移扫描和多图对比。</p></div>
 <div id="methodBox"></div>
+</section>
+
+<section class="tab hidden" id="tab-nn">
+<div class="pagehead"><h1>神经网络结构（深度学习控制图）</h1><p>像搭积木一样设计用于监控的神经网络：添加或删除层、调整顺序、连残差连接，形状和参数个数随改随算，每一层写明在做什么；再在第一阶段数据上训练、按目标 ARL₀ 校准控制限，送到模拟页和其他控制图比较，或导出结构图和代码。</p></div>
+<div id="nnBox"></div>
 </section>
 
 <section class="tab hidden" id="tab-sim">
@@ -265,7 +275,7 @@
 
 <section class="tab hidden" id="tab-data">
 <div class="pagehead dp-head">
-  <div><h1>数据</h1><p>先生成模拟数据或选一份内置数据集，所有分析页都从这里取数据；自己的 CSV / Excel 点右上角“导入文件”。</p></div>
+  <div><h1>数据</h1><p>先生成模拟数据或选一份内置数据集，所有分析页都从这里取数据；自己的 CSV / Excel 点右上角“导入文件”。<span class="dp-crosslink">真实数据（内置实测数据、公开数据集和你导入的数据）请到 <a href="#cases" data-goto="cases">案例应用 → 真实数据集</a>，在那里一键做案例分析。</span></p></div>
   <div class="dp-headops">
     <button type="button" class="primary" id="importOpen" aria-haspopup="dialog" aria-controls="importModal"><span class="ico" data-icon="file"></span>导入文件</button>
     <button type="button" class="btn-small" id="dpFoldAll" title="把下面各部分都收起来，只看标题">全部收起</button>
@@ -306,9 +316,15 @@
   <div id="simDsMsg" class="msg"></div>
 </details>
 
+<details class="panel dp-sec" id="dpStruct" open>
+  <summary><h2>常用文献数据结构（预设）</h2><span class="dp-sum">选一种文献里常用的过程结构，只改参数就能生成数据，并看到结构图和故障的样子</span></summary>
+  <p class="small">这里不是事先模拟好的数据，而是文献里常用的过程设定（模型 + 默认参数 + 出处）。选一种结构，调参数、选故障，右边的结构图示和故障预览会实时更新；生成的数据和其他模拟数据一样放进下面的“数据集”，元信息里记下结构、参数、故障、种子和出处，可以精确重现。</p>
+  <div id="structBox"></div>
+</details>
+
 <details class="panel dp-sec" id="dpList" open>
   <summary><h2>数据集</h2><span class="dp-sum" id="dpListSum">各页正在使用的数据集</span></summary>
-  <p class="small">这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。内置数据集和示例数据不用保存，每次都能重新载入。</p>
+  <p class="small">这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。内置数据集和示例数据不用保存，每次都能重新载入。自动放入的内置示例单独收在“内置示例”一组里，不需要的可以删除或“隐藏全部示例”，在这里或下面“示例数据”部分点“恢复内置示例”即可放回。</p>
   <div id="dsList" class="scroll"></div>
   <div id="dsPreview"></div>
   <div class="hidden dp-sub" id="tfPanel">
@@ -329,11 +345,10 @@
   </div>
 </details>
 
-<details class="panel dp-sec" id="dpBuiltin" open>
-  <summary><h2>内置数据集</h2><span class="dp-sum">真实公开数据，带出处和许可，即拿即用</span></summary>
-  <p class="small">系统自带的真实数据（美国 NIST 公有领域数据、NAB 的 MIT 许可数据），可以直接做研究、写进论文（请按“出处与引用”注明来源）。每份都写了用途和“怎么用”；点“载入”放进数据集列表，或直接点“用它分析…”“数据体检”。</p>
-  <div id="builtinBox"></div>
-</details>
+<div class="panel dp-moved" id="dpRealPointer">
+  <h2>真实数据在“案例应用”</h2>
+  <p class="small">内置的 NIST / NAB 实测数据、公开数据集目录（含下载）和常用开源数据集网站都搬到了 <a href="#cases" data-goto="cases">案例应用 → 真实数据集</a>：每份写了出处、许可、规模、变量和建议的分析，点“用这个数据做案例分析”一键走完第一阶段、第二阶段、控制图选择和诊断。你导入的真实数据仍在上面的“数据集”列表里，也会列在那一页。</p>
+</div>
 
 <details class="panel dp-sec" id="dpLibrary" open>
   <summary><h2>我的数据集</h2><span class="dp-sum">保存在这台电脑上，下次打开还在</span></summary>
@@ -342,19 +357,12 @@
 
 <details class="panel dp-sec" id="dpSamples">
   <summary><h2>示例数据（教学用）</h2><span class="dp-sum">模拟数据，故障位置已知，用来学会各页功能</span></summary>
-  <p class="small">这些是固定随机种子的模拟数据，答案已知，教程和各页的“运行示例”都用它们。做研究请用上面的内置数据集或自己的数据。</p>
+  <p class="small">这些是固定随机种子的模拟数据，答案已知，教程和各页的“运行示例”都用它们。做研究请用上面的内置数据集或自己的数据。隐藏了示例也不影响教程：需要时会自动临时载入那一份。</p>
   <div id="sampleBox"></div>
 </details>
 
 <div class="panel"><div id="healthBox"></div></div>
 
-<details class="panel dp-sec" id="dpCatalog">
-  <summary><h2>公开数据集目录</h2><span class="dp-sum" id="dsCatalogSum">开源 SPC / 过程监控数据：已放进仓库的、可下载的和只给链接的</span></summary>
-  <p class="small">“已在仓库”的点“载入”即可；“可下载”的点“下载到我的电脑”（只对许可允许、文件小的开放）或复制下载命令；文件大或许可不明的只给官方下载链接，请在浏览器里打开、读许可后自己下载，再用右上角“导入文件”导入。遵守各数据集的许可是使用者的责任。</p>
-  <div id="dsCatalog" class="scroll"></div>
-  <h3>常用开源数据集网站</h3>
-  <div id="dsSites"></div>
-</details>
 </section>
 
 <section class="tab hidden" id="tab-cc">
@@ -510,6 +518,7 @@
 </div>
 <div><div class="panel"><div id="ccOut"><p class="small">选择数据集和控制图后点“画控制图”。</p></div></div></div>
 </div>
+<div id="mlccHost"></div>
 </section>
 
 <section class="tab hidden" id="tab-sweep">
@@ -568,6 +577,18 @@
 </div>
 <div><div class="panel"><div id="cmpOut"><p class="small">选好对比方式后点“开始对比”。</p></div></div></div>
 </div>
+</section>
+
+<section class="tab hidden" id="tab-cases">
+<div class="pagehead"><h1>真实数据集与案例分析</h1><p>真实数据都在这里：内置的 NIST / NAB 实测数据、下载到本机的公开数据集和你自己导入的数据（模拟和示例数据留在“数据中心”）。每份都写了出处、许可和建议的分析；点“用这个数据做案例分析”，自动走完第一阶段估计、第二阶段监控、控制图选择和诊断。</p></div>
+<div id="casesBox"></div>
+<details class="panel dp-sec" id="dpCatalog">
+  <summary><h2>公开数据集目录</h2><span class="dp-sum" id="dsCatalogSum">开源 SPC / 过程监控数据：已放进仓库的、可下载的和只给链接的</span></summary>
+  <p class="small">想用更多真实数据：“已在仓库”的点“载入”即可；“可下载”的点“下载到我的电脑”（只对许可允许、文件小的开放）或复制下载命令；文件大或许可不明的只给官方下载链接，请在浏览器里打开、读许可后自己下载，再到“数据中心 → 数据”页右上角“导入文件”导入（导入后列在上面“我的真实数据”里）。下载或载入的数据会出现在上面的列表里。遵守各数据集的许可是使用者的责任。</p>
+  <div id="dsCatalog" class="scroll"></div>
+  <h3>常用开源数据集网站</h3>
+  <div id="dsSites"></div>
+</details>
 </section>
 
 <section class="tab hidden" id="tab-analysis">
@@ -808,6 +829,10 @@
     <label class="check"><input id="optM_pso" type="checkbox" checked> 粒子群</label>
     <label class="check"><input id="optM_sa" type="checkbox" checked> 模拟退火</label>
     <label class="check"><input id="optM_grid" type="checkbox" checked> 网格搜索（作为基准）</label>
+    <p class="small" style="margin:6px 0 2px">机器学习辅助（高斯过程代理模型）：</p>
+    <label class="check" title="高斯过程 + 期望改进（EGO）；为“每次评价很贵”设计，最多评价 150 次"><input id="optM_bo" type="checkbox" checked> 贝叶斯优化（GP + EI）</label>
+    <label class="check" title="每代多生成几倍子代，用高斯过程的置信下界挑出最有希望的再评价"><input id="optM_ga_gp" type="checkbox"> GP 代理辅助遗传算法</label>
+    <label class="check" title="每个粒子生成几个候选位置，用高斯过程的置信下界选一个再评价"><input id="optM_pso_gp" type="checkbox"> GP 代理辅助粒子群</label>
     <div class="row">
       <div><label for="optBudget">每种方法最多评价几次</label><input id="optBudget" type="number" min="20" max="1500" step="50" value="400"></div>
       <div><label for="optSeed">随机种子</label><input id="optSeed" type="number" min="0" step="1" value="1"></div>
@@ -955,7 +980,7 @@
 </section>
 
 <section class="tab hidden" id="tab-paper">
-<div class="pagehead"><h1>论文初稿导出</h1><p>按摘要、引言、方法、数值模拟、实证分析、讨论、结论分章写初稿。可以从方法论、ARL 扫描和数据体检的结果一键填入，图、表、公式自动编号，导出 LaTeX 压缩包、Markdown 或 Word。引言只引用你研究笔记本里的文献，并核对 DOI。</p></div>
+<div class="pagehead"><h1>论文初稿导出</h1><p>按摘要、引言、方法、数值模拟、实证分析、讨论、结论分章写初稿。可以从方法设计、ARL 扫描和数据体检的结果一键填入，图、表、公式自动编号，导出 LaTeX 压缩包、Markdown 或 Word。引言只引用你研究笔记本里的文献，并核对 DOI。</p></div>
 <div id="paperBox"></div>
 </section>
 
@@ -1001,6 +1026,16 @@
   </div>
 </div>
 </div>
+</section>
+
+<section class="tab hidden" id="tab-project">
+<div class="pagehead"><h1>导出项目</h1><p>把整个研究项目带走：数据、代码、图表、设置和随机种子。论文初稿只是其中一种导出格式。</p></div>
+<div id="projectBox"></div>
+</section>
+
+<section class="tab hidden" id="tab-guide">
+<div class="pagehead"><h1>使用指南</h1><p>完整的使用手册：每个模块能做什么、怎么做。左边是目录，点一下跳到对应章节。</p></div>
+<div id="guideBox" data-noi18n></div>
 </section>
 
 <section class="tab hidden" id="tab-flow">
@@ -1062,6 +1097,8 @@
         <li>方向和布局（路线图让每个分组排成一列，适合技术路线图）：<code>方向 上下</code> <code>方向 左右</code> <code>布局 路线图</code></li>
         <li>分组和标题：<code>分组 名称</code> … <code>结束</code> <code>标题: 文字</code></li>
         <li>节点颜色（绿 蓝 橙 红 紫 灰，或 #RRGGBB）：<code>样式 a 红</code></li>
+        <li>论文图样式（主题、副标题、强调色、分组颜色、图例、阶段编号）：<code>主题 Nature 灰绿</code> <code>副标题: 文字</code> <code>样式 a 强调</code> <code>样式 分组名 蓝</code> <code>图例 强调: 本文方法</code> <code>图例 虚线: 反馈</code> <code>编号 开</code></li>
+        <li>节点图标（数据 参数 图表 实验 文档 分析 网络 报警 统计量 校准 故障 对比 结论 工厂 完成）：<code>图标 a 数据</code> <code>a[标题\n说明]</code>（分两段时第一段加粗当标题）</li>
         <li>换行和注释（# 在行首或空格后面才算注释）：<code>a[第一行\n第二行]</code> <code># 注释</code></li>
       </ul>
     </details>
@@ -1137,16 +1174,24 @@
 <script src="/static/account.js"></script>
 <script src="/static/i18n.js"></script>
 <script src="/static/common.js"></script>
+<script src="/static/figstyle.js"></script>
 <script src="/static/sim.js"></script>
 <script src="/static/sweep.js"></script>
 <script src="/static/causal.js"></script>
 <script src="/static/method.js"></script>
+<script src="/static/diagstyle.js"></script>
+<script src="/static/roadmap.js"></script>
+<script src="/static/nnarch.js"></script>
 <script src="/static/health.js"></script>
 <script src="/static/data.js"></script>
+<script src="/static/structviz.js"></script>
 <script src="/static/analysis.js"></script>
 <script src="/static/quality.js"></script>
 <script src="/static/cc.js"></script>
+<script src="/static/mlcc.js"></script>
+<script src="/static/cases.js"></script>
 <script src="/static/cmp.js"></script>
+<script src="/static/simfigs.js"></script>
 <script src="/static/assistant.js"></script>
 <script src="/static/diagram.js"></script>
 <script src="/static/forecast.js"></script>
@@ -1163,9 +1208,14 @@
 <script src="/static/home.js"></script>
 <script src="/static/paper.js"></script>
 <script src="/static/repro.js"></script>
+<script src="/static/refimport.js"></script>
 <script src="/static/knowledge.js"></script>
 <script src="/static/profile.js"></script>
 <script src="/static/explainers.js"></script>
+<script src="/static/projectx.js"></script>
+<script src="/static/guide.js"></script>
+<script src="/static/tour.js"></script>
+<script src="/static/update.js"></script>
 <script>
 // 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
 for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit", "methodInit", "healthInit", "paperInit", "reproInit", "knowledgeInit"]) {

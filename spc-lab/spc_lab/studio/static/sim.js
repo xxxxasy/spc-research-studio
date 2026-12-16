@@ -17,6 +17,9 @@ function paramInput(p, value) {
   } else if (p.kind === "choice") {
     inp = el("select"); p.choices.forEach(c => inp.append(el("option", { value: c }, c)));
     inp.value = value ?? p.default; inp.get = () => inp.value;
+  } else if (p.kind === "text") {   // 文本参数（如神经网络结构 JSON），原样传给服务器
+    inp = el("input", { type: "text", value: value ?? p.default ?? "", style: "width:9em" });
+    inp.title = inp.value; inp.get = () => inp.value;
   } else {
     const attrs = { type: "number", value: value ?? p.default, step: p.kind === "int" ? "1" : "any" };
     if (p.lo !== null) attrs.min = p.lo; if (p.hi !== null) attrs.max = p.hi;

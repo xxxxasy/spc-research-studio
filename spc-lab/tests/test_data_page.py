@@ -20,6 +20,11 @@ def tab_data() -> str:
     return HTML[a:HTML.index("</section>", a)]
 
 
+def tab_cases() -> str:
+    a = HTML.index('<section class="tab hidden" id="tab-cases">')
+    return HTML[a:HTML.index("</section>", a)]
+
+
 class MetadataTests(unittest.TestCase):
     def check_item(self, it, where):
         self.assertTrue(it["purpose"].strip(), where)
@@ -162,16 +167,26 @@ class CatalogTests(unittest.TestCase):
 class LayoutTests(unittest.TestCase):
     def test_order(self):
         t = tab_data()
-        order = [t.index(x) for x in ('id="importOpen"', 'id="dpSim"', 'id="dsList"', 'id="builtinBox"',
-                                       'id="libraryBox"', 'id="sampleBox"', 'id="dsCatalog"')]
+        order = [t.index(x) for x in ('id="importOpen"', 'id="dpSim"', 'id="dsList"', 'id="dpRealPointer"',
+                                       'id="libraryBox"', 'id="sampleBox"')]
         self.assertEqual(order, sorted(order))
+        # 真实数据（内置数据集、公开数据集目录和网站）搬到了“案例应用 → 真实数据集”
+        for moved in ('id="builtinBox"', 'id="dpBuiltin"', 'id="dsCatalog"', 'id="dsSites"', 'id="dpCatalog"'):
+            self.assertNotIn(moved, t)
+        self.assertIn('data-goto="cases"', t)
+        c = tab_cases()
+        self.assertLess(c.index('id="casesBox"'), c.index('id="dsCatalog"'))
+        self.assertLess(c.index('id="dsCatalog"'), c.index('id="dsSites"'))
         # 导入入口在页头，生成模拟数据是第一部分
         self.assertLess(t.index('id="importOpen"'), t.index("<details"))
         self.assertEqual(re.findall(r'<details class="panel dp-sec" id="(\w+)"', t)[0], "dpSim")
 
     def test_old_ids_kept(self):
         t = tab_data()
-        for i in ("dsList", "healthBox", "libraryBox", "dsCatalog", "importPanel", "file", "impBox", "sheetBox", "sheet",
+        for i in ("dsCatalog", "dsSites", "dsCatalogSum"):          # 公开数据集目录在“真实数据集”页，id 不变
+            self.assertEqual(len(re.findall(rf'id="{i}"', HTML)), 1, i)
+            self.assertIn(f'id="{i}"', tab_cases(), i)
+        for i in ("dsList", "healthBox", "libraryBox", "importPanel", "file", "impBox", "sheetBox", "sheet",
                   "skip", "hasHeader", "impName", "impNote", "rawPreview", "doImport", "impMsg", "simLen", "simMean",
                   "simSd", "simSeed", "simName", "simDs", "simDsMsg", "dsPreview", "tfPanel", "tfCols", "tfSelect",
                   "tfDrop", "tfStack", "tfSize", "tfSub", "tfMsg"):
@@ -193,9 +208,10 @@ class LayoutTests(unittest.TestCase):
     def test_sections_collapsible(self):
         t = tab_data()
         secs = re.findall(r'<details class="panel dp-sec" id="(\w+)"( open)?>', t)
-        self.assertGreaterEqual(len(secs), 6)
-        self.assertEqual(dict(secs)["dpCatalog"], "")          # 公开数据集目录默认收起
+        self.assertGreaterEqual(len(secs), 5)
         self.assertEqual(dict(secs)["dpSim"], " open")
+        csecs = dict(re.findall(r'<details class="panel dp-sec" id="(\w+)"( open)?>', tab_cases()))
+        self.assertEqual(csecs["dpCatalog"], "")          # 公开数据集目录（在“真实数据集”页）默认收起
 
 
 @unittest.skipUnless(shutil.which("node"), "需要 node")
@@ -242,7 +258,7 @@ const docHandlers = {};
 const document = { activeElement: null, readyState: "complete",
   createElement: t => new FakeEl(t), createTextNode: t => { const e = new FakeEl("#text"); e._text = t; return e; },
   getElementById: id => REG[id] || (REG[id] = new FakeEl(id.startsWith("dp") && id !== "dpFoldAll" && id !== "dpListSum" ? "details" : "div", id)),
-  querySelectorAll: sel => sel === "#tab-data details.dp-sec" ? ["dpSim", "dpList", "dpBuiltin", "dpLibrary", "dpSamples", "dpCatalog"].map(i => document.getElementById(i)) : [],
+  querySelectorAll: sel => sel === "#tab-data details.dp-sec" ? ["dpSim", "dpList", "dpLibrary", "dpSamples"].map(i => document.getElementById(i)) : [],
   addEventListener: (t, f) => { (docHandlers[t] = docHandlers[t] || []).push(f); } };
 const localStorage = { _s: {}, getItem(k) { return this._s[k] ?? null; }, setItem(k, v) { this._s[k] = String(v); } };
 function el(tag, attrs = {}, text) { const e = new FakeEl(tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; }
@@ -285,7 +301,7 @@ class DataJsBehaviourTests(unittest.TestCase):
                 $("importOpen").onclick(); $("importClose").onclick(); out.xClosed = modal.classList.contains("hidden");
                 $("importPanel").scrollIntoView(); out.focusOpensImport = !modal.classList.contains("hidden"); $("importClose").onclick();
                 $("dpCatalog").open = false; $("dsCatalog").scrollIntoView(); out.revealCatalog = $("dpCatalog").open;
-                $("dpSim").open = true; $("dpFoldAll").onclick(); out.foldAll = !$("dpSim").open && !$("dpCatalog").open;
+                $("dpSim").open = true; $("dpFoldAll").onclick(); out.foldAll = !$("dpSim").open && !$("dpSamples").open;
                 await renderCatalog();
                 out.builtin = $("builtinBox").textContent; out.samples = $("sampleBox").textContent;
                 out.catalog = $("dsCatalog").textContent; out.sites = $("dsSites").textContent; out.sum = $("dsCatalogSum").textContent;

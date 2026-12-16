@@ -779,21 +779,10 @@ document.addEventListener("langchange", () => {
   if (CC.last && $("ccOut").querySelector && $("ccOut").querySelector("svg")) ccShow(CC.last);
 });
 
-// 第一次打开时估计一次 ARL₀，并用示例数据（轴径，25 组 × 5 件）自动画一张 Xbar-R 图
+// 第一次打开时估计一次 ARL₀。页面保持干净：示例图不再自动画，用页面顶部的“运行示例”按钮或新手引导（tour.js）
 document.addEventListener("pageshown", (ev) => {
   if (ev.detail.name !== "cc" || !ev.detail.first) return;
   scheduleArl();
-  let tries = 0;
-  const go = () => {
-    if (CC.last || $("ccChart").value !== "xbar_r") return;
-    const shaft = DATASETS.find(d => d.columns.includes("diameter") && d.columns.includes("subgroup"));
-    if (!shaft) { if (tries++ < 40) setTimeout(go, 250); return; }
-    $("ccDs").value = shaft.id; fillCcColumns(shaft);
-    $("ccChart").value = "xbar_r"; $("ccSubMode").value = "column"; syncCcForm();
-    $("ccCol").value = "diameter"; $("ccBy").value = "subgroup";
-    $("ccRun").click();
-  };
-  go();
 });
 
 if (typeof module !== "undefined") module.exports = { ccPlot, renderCc, ccRequest, rulesRequest, parseExcl, formatExcl, ccPointMenu,

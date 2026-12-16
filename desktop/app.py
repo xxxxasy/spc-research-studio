@@ -4,14 +4,15 @@
 
 1. 如果控制台已经在运行（上次保存的端口或默认端口 8765 能应答），直接打开它，不再启动第二份；
 2. 否则在本机 127.0.0.1 上找一个空闲端口，在后台线程里启动控制台的网页服务，等它能应答；
-3. 装了 pywebview 就打开一个独立的程序窗口（关掉窗口即退出）；没装就用默认浏览器打开，
-   程序在后台继续运行，直到按 Ctrl+C、结束进程或运行 `app.py --stop`。
+3. 装了 pywebview 就打开一个独立的程序窗口（关掉窗口即退出，后台服务一起关掉）；没装或窗口打不开时
+   用默认浏览器打开，程序在后台继续运行，直到按 Ctrl+C、结束进程或运行 `app.py --stop`。
 
 只需要 Python 3.10+ 和 numpy；pywebview 可选。日志写在 ~/.spc-lab/desktop.log。
 
 打包成独立安装包（PyInstaller，见 BUILD.md）后，双击程序时也运行这个文件，区别是：
-- 启动后打开默认浏览器，并显示一个小窗口“SPC 科研控制台正在运行 [在浏览器中打开] [退出]”（需要 tkinter）；
-  Mac 上程序留在程序坞里，点程序坞图标会重新打开页面，“退出”即关闭控制台；
+- 安装包自带 pywebview：界面在独立的程序窗口里打开（Mac 用系统自带的 WebKit，Windows 用系统自带的 Edge WebView2），
+  关掉窗口或 Command-Q 即退出；万一窗口打不开，才改用默认浏览器，并显示一个小窗口
+  “SPC 科研控制台正在运行 [在浏览器中打开] [退出]”（需要 tkinter）；
 - 启动时读取配置文件 ~/.spc-lab/config.json（端口、是否自动打开浏览器、数据文件夹、语言、AI 默认设置），
   没有时自动写一份默认的。
 
@@ -162,13 +163,28 @@ def url_for(port: int) -> str:
     return f"http://127.0.0.1:{port}/"
 
 
-def is_console(url: str, timeout: float = 0.6) -> bool:
-    """这个地址上运行的是不是 SPC 科研控制台（看首页能否打开、服务名是否是 SPCConsole）。"""
+def console_build(url: str, timeout: float = 0.6) -> Optional[str]:
+    """这个地址上运行的是 SPC 科研控制台时返回它的网页版本指纹（旧版本没有指纹时返回 ""）；不是控制台返回 None。"""
     try:
         with urllib.request.urlopen(url, timeout=timeout) as r:
-            return r.status == 200 and (r.headers.get("Server") or "").startswith("SPCConsole")
+            if r.status == 200 and (r.headers.get("Server") or "").startswith("SPCConsole"):
+                return r.headers.get("X-SPC-Build") or ""
     except (OSError, ValueError, urllib.error.URLError):
-        return False
+        pass
+    return None
+
+
+def is_console(url: str, timeout: float = 0.6) -> bool:
+    """这个地址上运行的是不是 SPC 科研控制台（看首页能否打开、服务名是否是 SPCConsole）。"""
+    return console_build(url, timeout) is not None
+
+
+def own_build() -> Optional[str]:
+    try:
+        from spc_lab.studio import server as studio_server
+        return studio_server.BUILD_ID
+    except Exception:
+        return None
 
 
 def find_running(preferred: Optional[int] = None) -> Optional[str]:
@@ -180,9 +196,15 @@ def find_running(preferred: Optional[int] = None) -> Optional[str]:
     for p in (preferred, DEFAULT_PORT):
         if isinstance(p, int) and 0 < p < 65536 and p not in ports:
             ports.append(p)
+    mine = own_build()
     for p in ports:
-        if is_console(url_for(p)):
-            return url_for(p)
+        build = console_build(url_for(p))
+        if build is None:
+            continue
+        if mine and build != mine:   # 后台开着的是另一个版本（例如更新前没关掉的旧版）：不用它，另起一份新版
+            log.info("端口 %d 上运行的是另一个版本（%s，本程序 %s），不复用", p, build or "旧版", mine)
+            continue
+        return url_for(p)
     return None
 
 
@@ -258,20 +280,82 @@ def webview_available() -> bool:
         return False
 
 
-def open_window(url: str) -> bool:
-    """用 pywebview 打开独立窗口，阻塞到窗口关闭。没有 pywebview 或打不开时返回 False。"""
+class WindowApi:
+    """给独立窗口里的网页用的几个本机功能（网页里通过 window.pywebview.api 调用）。
+
+    网页在普通浏览器里下载文件、打开打印页靠浏览器自己；在独立窗口里由这里接手：
+    - save_file：弹出系统的“存储为”对话框，把网页生成的文件（报告、CSV、图片、项目文件）存到你选的位置；
+    - open_in_browser：把一份 HTML（例如要打印成 PDF 的报告）存成临时文件，用默认浏览器打开。
+    """
+
+    def __init__(self) -> None:
+        self.window: Any = None
+
+    def save_file(self, filename: str, data_b64: str) -> Dict[str, Any]:
+        import base64
+        import webview
+        name = Path(str(filename or "download")).name or "download"
+        try:
+            dialog = getattr(getattr(webview, "FileDialog", None), "SAVE", None)
+            if dialog is None:
+                dialog = webview.SAVE_DIALOG
+            picked = self.window.create_file_dialog(dialog, directory=str(Path.home() / "Downloads"),
+                                                    save_filename=name)
+        except Exception as e:
+            log.exception("存储对话框打不开")
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+        if not picked:
+            return {"ok": False, "cancelled": True}
+        target = Path(picked[0] if isinstance(picked, (list, tuple)) else picked)
+        try:
+            target.write_bytes(base64.b64decode(data_b64 or ""))
+        except Exception as e:
+            log.exception("文件没存成")
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+        say(f"已保存：{target}")
+        return {"ok": True, "path": str(target)}
+
+    def open_in_browser(self, html: str, filename: str = "report.html") -> Dict[str, Any]:
+        import tempfile
+        try:
+            d = Path(tempfile.mkdtemp(prefix="spc-print-"))
+            f = d / (Path(str(filename or "report.html")).name or "report.html")
+            f.write_text(html or "", encoding="utf-8")
+            webbrowser.open(f.as_uri())
+            return {"ok": True}
+        except Exception as e:
+            log.exception("打印页没打开")
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+
+
+def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
+    """用 pywebview 打开独立窗口，阻塞到窗口关闭（或 stop 被设置）。没有 pywebview 或打不开时返回 False。"""
     try:
         import webview
-    except Exception:
+    except Exception as e:
+        log.info("没有 pywebview（%s），改用浏览器", e)
         return False
+    api = WindowApi()
     try:
         settings = getattr(webview, "settings", None)
-        if isinstance(settings, dict):   # pywebview 5+：允许下载报告文件，外部链接用浏览器打开
+        if isinstance(settings, dict):   # pywebview 5+：允许下载，外部链接（数据来源、密钥申请页等）用浏览器打开
             settings["ALLOW_DOWNLOADS"] = True
             settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
-        webview.create_window(TITLE, url, width=WINDOW_SIZE[0], height=WINDOW_SIZE[1], min_size=MIN_SIZE)
+        window = webview.create_window(TITLE, url, width=WINDOW_SIZE[0], height=WINDOW_SIZE[1], min_size=MIN_SIZE,
+                                       js_api=api, confirm_close=False, text_select=True)
+        api.window = window
+        if stop is not None:   # --stop 或系统要求退出时，把窗口关掉
+            def watch():
+                stop.wait()
+                try:
+                    window.destroy()
+                except Exception:
+                    pass
+            threading.Thread(target=watch, name="spc-window-stop", daemon=True).start()
+        storage = home_dir() / "window-storage"   # 网页里保存的设置（语言、各页参数）下次打开还在
+        storage.mkdir(parents=True, exist_ok=True)
         say("已打开独立窗口；关掉窗口即退出。")
-        webview.start()
+        webview.start(private_mode=False, storage_path=str(storage))
         return True
     except Exception as e:
         log.exception("独立窗口打不开，改用浏览器：%s", e)
@@ -287,9 +371,9 @@ def open_browser(url: str) -> None:
         alert(f"没能自动打开浏览器，请手动在浏览器里打开：{url}")
 
 
-def open_ui(url: str, prefer_window: bool) -> str:
+def open_ui(url: str, prefer_window: bool, stop: Optional[threading.Event] = None) -> str:
     """打开界面，返回实际使用的方式："window"（已关闭）或 "browser"。"""
-    if prefer_window and open_window(url):
+    if prefer_window and open_window(url, stop):
         return "window"
     open_browser(url)
     return "browser"
@@ -415,6 +499,16 @@ def self_test(report: Optional[str] = None) -> int:
         step("示例数据文件夹", data.is_dir(), str(data))
         papers = resources.knowledge_papers_dir()
         step("内置知识卡文件夹", papers.is_dir(), str(papers))
+        if FROZEN:   # 安装包必须带着独立窗口组件，否则会退回浏览器
+            import importlib
+            plat = {"darwin": "webview.platforms.cocoa", "win32": "webview.platforms.winforms"}.get(sys.platform)
+            try:
+                importlib.import_module("webview")
+                if plat:
+                    importlib.import_module(plat)
+                step("独立窗口组件（pywebview）", True, plat or "")
+            except Exception as e:
+                step("独立窗口组件（pywebview）", False, f"{type(e).__name__}: {e}")
         httpd, thread, url = start_server(port=0, load_samples=True)
         if not step("网页服务启动", wait_until_ready(url, timeout=20), url):
             return 1
@@ -519,8 +613,9 @@ def main(argv: Optional[list] = None) -> int:
             log.info("已按配置文件设置 AI 服务的默认值（不含密钥）")
     except Exception as e:
         log.warning("配置文件里的 AI 设置没有生效：%s", e)
+    # 打包版默认用独立窗口；--browser 或窗口打不开时，改用浏览器 +“正在运行 / 退出”小窗口
+    prefer_window = not args.browser and not args.control_window and not args.server_only and webview_available()
     use_control = (FROZEN or args.control_window) and not args.server_only
-    prefer_window = not args.browser and not use_control and webview_available()
     want_browser = bool(cfg.get("open_browser", True))
     lang = cfg.get("language") or "zh"
 
@@ -555,7 +650,15 @@ def main(argv: Optional[list] = None) -> int:
             except (ValueError, OSError):
                 pass
     try:
-        if use_control:
+        mode = ""
+        if prefer_window:
+            if open_window(url, stop):
+                mode = "window"   # 窗口已关闭 = 退出
+            else:
+                say("独立窗口打不开，改用浏览器。")
+        if mode == "window":
+            pass
+        elif use_control:
             if want_browser:
                 open_browser(url)
             if run_control_window(url, stop, lang):
@@ -565,7 +668,7 @@ def main(argv: Optional[list] = None) -> int:
                 if not want_browser:
                     say(f"请在浏览器里打开：{url}")
         else:
-            mode = "server" if args.server_only else open_ui(url, prefer_window)
+            mode = "server" if args.server_only else open_ui(url, False)
         if mode != "window":   # 浏览器方式：程序留在后台，直到被要求停止
             if mode == "browser":
                 say("已在浏览器中打开。程序在后台运行；按 Ctrl+C（或运行 app.py --stop）停止。")
@@ -581,4 +684,8 @@ def main(argv: Optional[list] = None) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    code = main()
+    if FROZEN:   # 打包版：窗口关掉后立刻结束整个程序（不等可能还在算的后台线程）
+        logging.shutdown()
+        os._exit(code)
+    sys.exit(code)

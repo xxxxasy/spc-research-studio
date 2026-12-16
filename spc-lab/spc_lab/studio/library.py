@@ -384,6 +384,8 @@ def _regen_kind(meta: Dict[str, Any]) -> Optional[str]:
         return "causal"
     if isinstance(meta.get("request"), dict) and meta.get("generator") in (None, "simulate"):
         return "simulate"
+    if isinstance(meta.get("request"), dict) and meta.get("generator") == "structure":
+        return "structure"
     return None
 
 
@@ -401,6 +403,9 @@ def _regenerate(m: Dict[str, Any]) -> Dict[str, Any]:
     if kind == "simulate":
         from . import api
         return api.data_simulate(dict(meta["request"], name=name))
+    if kind == "structure":
+        from . import structures
+        return structures.simulate_api(dict(meta["request"], name=name))
     raise InputError("这份数据集没有记录完整的生成参数，不能重新生成（只有模拟页和因果模拟生成、且记下了参数的数据才可以）")
 
 
@@ -518,3 +523,20 @@ ROUTES = {
     "/api/library/export": export_api,
     "/api/library/regenerate": regenerate_api,
 }
+
+
+# 数据页“内置示例”的隐藏 / 恢复（实现在 samples.py；放在这里是因为 server.py 已经合并本模块的 ROUTES）
+def _examples_route(fn_name: str):
+    def call(req: Dict[str, Any] = None) -> Dict[str, Any]:
+        from . import samples
+        return getattr(samples, fn_name)(req or {})
+    call.__name__ = fn_name
+    return call
+
+
+ROUTES.update({
+    "/api/data/examples/status": _examples_route("examples_status_api"),
+    "/api/data/examples/hide": _examples_route("hide_example_api"),
+    "/api/data/examples/hide_all": _examples_route("hide_all_examples_api"),
+    "/api/data/examples/restore": _examples_route("restore_examples_api"),
+})

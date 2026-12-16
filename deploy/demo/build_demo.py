@@ -111,6 +111,9 @@ def make_bundle(path: Path) -> dict:
             z.write(dl, "datasets/download.py")
         papers = REPO / "docs" / "knowledge" / "papers"
         counts["knowledge"] = _add_tree(z, papers, "docs/knowledge/papers", {".md"}) if papers.is_dir() else 0
+        manual = REPO / "docs" / "使用手册.md"   # “使用指南”页显示的使用手册
+        if manual.is_file():
+            z.write(manual, "docs/使用手册.md")
     return counts
 
 

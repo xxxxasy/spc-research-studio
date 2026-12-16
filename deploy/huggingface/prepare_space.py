@@ -54,6 +54,8 @@ def prepare(out: Path) -> Path:
     if (REPO / "datasets" / "download.py").is_file():
         shutil.copy2(REPO / "datasets" / "download.py", out / "datasets" / "download.py")
     shutil.copytree(REPO / "docs" / "knowledge" / "papers", out / "docs" / "knowledge" / "papers", ignore=IGNORE)
+    if (REPO / "docs" / "使用手册.md").is_file():   # “使用指南”页显示的使用手册
+        shutil.copy2(REPO / "docs" / "使用手册.md", out / "docs" / "使用手册.md")
     return out
 
 

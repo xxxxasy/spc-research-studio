@@ -403,6 +403,9 @@ details.dp-sec:not([open]) { padding-top:12px; padding-bottom:12px; }
 .dp-badge.dp-sim { background:var(--m3l); color:var(--m3); }
 .dp-purpose { margin:6px 0; }
 .dp-ops { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:6px 0; }
+.dp-exgroup { margin-top:12px; border:1px dashed var(--line); border-radius:8px; padding:6px 12px; background:#fcfdfb; }
+.dp-exgroup > summary { cursor:pointer; margin:2px 0; }
+.dp-exgroup > summary .small { margin-left:6px; }
 .dp-how { background:var(--mint2); border-radius:7px; padding:8px 12px; margin-top:6px; }
 .dp-how ol { margin:4px 0 6px 20px; padding:0; }
 .dp-how li { margin:2px 0; }
@@ -411,3 +414,10 @@ a.dp-link { text-decoration:none; display:inline-block; }
 .dp-sites { margin:4px 0 0 18px; padding:0; }
 .dp-sites li { margin:4px 0; }
 @media (max-width: 700px) { .dp-modal { padding:16px; justify-content:center; } }
+/* 案例应用 → 真实数据集（cases.js） */
+.cs-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.cs-group h3 { margin:14px 0 4px; }
+.cs-card p { margin:4px 0; }
+.cs-how > summary, .cs-adv > summary { cursor:pointer; font-size:12px; color:var(--m1); margin:4px 0; }
+.cs-next { flex-wrap:wrap; gap:6px; align-items:center; }
+.dp-crosslink { display:block; margin-top:4px; }

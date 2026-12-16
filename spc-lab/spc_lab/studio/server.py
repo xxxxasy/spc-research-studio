@@ -19,16 +19,39 @@ from typing import Any, Callable, Dict
 
 from urllib.parse import unquote
 
-from . import (analysis, api, assistant, auth, causal_api, cc_api, compare, demo, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, phase1_api, profile, quality_api, report, repro_api,
-               samples, securestore, sweep)
+from . import (analysis, api, assistant, auth, causal_api, cc_api, compare, demo, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, phase1_api, profile, projectx, quality_api, refimport, report, repro_api,
+               roadmap, samples, securestore, structures, sweep)
+from . import realcases
+from . import update_api
+from . import simfigs
+from . import nnarch_api
+from . import ml_api
 
 STATIC = Path(__file__).resolve().parent / "static"
+
+
+def _build_id() -> str:
+    """本版网页文件的指纹（static 目录里所有文件内容的 SHA-1 前 12 位）。桌面版启动时用它认出“后台还开着的旧版本”，
+    免得新装的程序打开旧服务、看到旧界面。"""
+    import hashlib
+    h = hashlib.sha1()
+    try:
+        for f in sorted(STATIC.iterdir()):
+            if f.is_file():
+                h.update(f.name.encode("utf-8"))
+                h.update(f.read_bytes())
+    except OSError:
+        return "unknown"
+    return h.hexdigest()[:12]
+
+
+BUILD_ID = _build_id()
 MAX_BODY = 64 * 1024
 # 带图片的报告和项目文件可以更大（仍只在本机传输）
 BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
             "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
             "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY, **method_api.BIG_BODY,
-            **paper_api.BIG_BODY, **profile.BIG_BODY, **repro_api.BIG_BODY, **knowledge_api.BIG_BODY,
+            **paper_api.BIG_BODY, **profile.BIG_BODY, **projectx.BIG_BODY, **repro_api.BIG_BODY, **knowledge_api.BIG_BODY, **refimport.BIG_BODY, **roadmap.BIG_BODY,
             "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024}
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
@@ -75,9 +98,18 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **assistant.EXTRA_ROUTES,
     **repro_api.ROUTES,
     **knowledge_api.ROUTES,
+    **refimport.ROUTES,
     **cc_api.ROUTES,
     **quality_api.ROUTES,
     **phase1_api.ROUTES,
+    **roadmap.ROUTES,
+    **projectx.ROUTES,
+    **structures.ROUTES,
+    **update_api.ROUTES,   # 软件内更新提醒（GitHub Releases）
+    **realcases.ROUTES,   # 案例应用：真实数据集与一键案例分析
+    **simfigs.ROUTES,   # 仿真实验的论文图数据
+    **nnarch_api.ROUTES,   # 神经网络结构编辑器（方法设计）
+    **ml_api.ROUTES,    # 质量控制图页的机器学习监控
 }
 # 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
 knowledge.enable_meta_prior()
@@ -144,6 +176,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        self.send_header("X-SPC-Build", BUILD_ID)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy",
                          "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "

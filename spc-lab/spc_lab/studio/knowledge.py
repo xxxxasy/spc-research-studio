@@ -50,7 +50,7 @@ SUMMARY_CHARS = 600                # 问答时每张卡片摘要的字数上限
 MAX_ASK_CARDS = 6
 AI_OUTPUT_TOKENS = 3000            # 入库时估计的回答长度
 PRIOR_WEIGHT = 0.3                 # 文献先验案例在 kNN 里的权重（你自己的案例为 1）
-SOURCES = ("builtin", "upload", "repro", "manual")
+SOURCES = ("builtin", "upload", "repro", "manual", "zotero", "obsidian", "refs")   # 后三个见 refimport.py
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 PENDING = "待补全"
 
@@ -294,14 +294,14 @@ CHARTS: "OrderedDict[str, Tuple[str, str, str, Optional[str]]]" = OrderedDict([
     ("glr", ("GLR", r"\bGLR\b|广义似然比", "classical_univariate", "glr_mean")),
     ("sr", ("Shiryaev–Roberts", r"Shiryaev|\bSR\s*(?:图|统计量|chart|procedure)", "classical_univariate", None)),
     ("pca", ("PCA", r"\bM?F?PCA\b|主成分|\bPCA-", "latent_variable", "pca")),
-    ("kpca", ("核 PCA", r"核\s*PCA|[Kk]ernel\s*PCA|\bKPCA\b|K-MSPC|核 MSPC", "latent_variable", "pca")),
+    ("kpca", ("核 PCA", r"核\s*PCA|[Kk]ernel\s*PCA|\bKPCA\b|K-MSPC|核 MSPC", "latent_variable", "kernel_pca")),
     ("pls", ("PLS", r"\bPLS\b|偏最小二乘", "latent_variable", None)),
     ("knn", ("kNN", r"\bk\s*-?NN\b|k 近邻|k-nearest", "nonparametric", "knn")),
     ("kde", ("KDE", r"\bKDE\b|核密度", "nonparametric", "kde")),
     ("conformal", ("保形 / Conformal", r"[Cc]onformal|保形", "nonparametric", None)),
     ("copula", ("Copula", r"[Cc]opula|C_n|\$C_n\$", "nonparametric", None)),
-    ("tree_ensemble", ("树 / 随机森林", r"随机森林|[Rr]andom [Ff]orest|树集成|[Tt]ree [Ee]nsemble", "nonparametric", None)),
-    ("svdd", ("SVDD", r"\bSVDD\b", "ml_deep", "svdd")),
+    ("tree_ensemble", ("树 / 随机森林", r"随机森林|[Rr]andom [Ff]orest|树集成|[Tt]ree [Ee]nsemble", "nonparametric", "rf_contrast")),
+    ("svdd", ("SVDD", r"\bSVDD\b|\bOCSVM\b|[Oo]ne-[Cc]lass SVM|一类支持向量", "ml_deep", "svdd")),
     ("isolation_forest", ("孤立森林", r"iForest|[Ii]solation [Ff]orest|孤立森林", "ml_deep", "isolation_forest")),
     ("autoencoder", ("自编码器", r"[Aa]uto-?encoder|自编码|\bC?V?AE\b|LSTM-AE|LSTM-VAE", "ml_deep", "autoencoder")),
     ("graph_nn", ("图神经网络", r"\bGCN\b|\bGAE\b|图自编码|[Gg]raph [Aa]utoencoder|DGSTAE|KDGCN", "ml_deep", None)),
@@ -1173,7 +1173,15 @@ def _write_ingested(built: Dict[str, Any], item: Dict[str, Any]) -> Dict[str, An
     cid = item.get("card_id") or _new_card_id(meta, item["hash"])
     front = dict(built["front"])
     front["content_hash"] = item["hash"][:16]
-    src = item.get("source") if item.get("source") in ("upload", "repro", "manual") else "upload"
+    src = item.get("source") if item.get("source") in SOURCES and item.get("source") != "builtin" else "upload"
+    # 从 Zotero / Obsidian / 文献文件导入时带的标签、回链和笔记（refimport.py）：只补充，不覆盖生成的内容
+    for k, v in (item.get("extra_front") or {}).items():
+        front.setdefault(k, v)
+    sections = OrderedDict(built["sections"])
+    for k, v in (item.get("extra_sections") or {}).items():
+        if v and k not in sections:
+            sections[k] = v
+    built = {**built, "sections": sections}
     existing = cards_dir() / f"{cid}.md"
     if existing.exists():
         try:

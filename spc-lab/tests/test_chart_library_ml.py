@@ -13,6 +13,7 @@ from spc_lab.engine.process import FaultSpec, ProcessSpec
 from spc_lab.engine.simulate import PURPOSE, calibrate_h, judge_ic, make_rng, simulate_run_lengths
 
 ML = [k for k, c in REGISTRY.items() if c.family == "ml"]
+ML5 = ["autoencoder", "isolation_forest", "kde", "knn", "svdd"]   # 第 3 批；第 4 批（ml_extra.py）见 test_ml_extra.py
 
 
 def lib(method, **params):
@@ -27,7 +28,7 @@ def train_data(m=300, p=3, seed=0):
 
 class RegistryTests(unittest.TestCase):
     def test_five_methods_registered(self):
-        self.assertEqual(sorted(ML), ["autoencoder", "isolation_forest", "kde", "knn", "svdd"])
+        self.assertTrue(set(ML5) <= set(ML))
         for k in ML:
             d = REGISTRY[k]().describe()
             self.assertEqual(d["family"], "ml")
@@ -225,7 +226,7 @@ class EngineTests(unittest.TestCase):
         target, proc = 100.0, ProcessSpec(dim=2, corr=0.4)
         fast = {"knn": {"n_train": 100}, "kde": {"n_train": 100},
                 "isolation_forest": {"n_trees": 30, "subsample": 64, "n_train": 200}}
-        for i, k in enumerate(ML):
+        for i, k in enumerate(ML5):
             spec = lib(k, smooth=0.3, **fast.get(k, {}))
             with self.subTest(method=k):
                 cal = calibrate_h(proc, spec, target, 1000, 3000, 7, i)

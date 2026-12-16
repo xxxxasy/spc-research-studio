@@ -1282,6 +1282,19 @@ def optimize(r: Dict[str, Any]) -> Dict[str, Any]:
     for x in bad:
         b.add("cautions", f"{x['name']['zh']}在预算内没有找到满足约束的解，可增加评价次数",
               f"{x['name']['en']} found no feasible design within the budget; try more evaluations")
+    # 高斯过程代理模型（贝叶斯优化、GP 辅助 GA / PSO）：评价次数和代理模型拟合得好不好
+    for x in r.get("runs") or []:
+        sur = x.get("surrogate") or {}
+        loo = sur.get("loo") or {}
+        if not loo:
+            continue
+        r2 = loo.get("r2_log")
+        if x["method"] == "bo" and x.get("feasible"):
+            b.add("findings", f"{x['name']['zh']}只评价了 {x.get('evals')} 次（高斯过程代理模型，适合每次评价很贵的问题）",
+                  f"{x['name']['en']} used only {x.get('evals')} evaluations (Gaussian-process surrogate, meant for expensive evaluations)")
+        if r2 is not None and r2 < 0.5:
+            b.add("cautions", f"{x['name']['zh']}的代理模型留一法 R² 只有 {_f(r2, 2)}，对目标函数拟合得不好，它给出的剖面图仅供参考",
+                  f"The surrogate of {x['name']['en']} has a leave-one-out R² of only {_f(r2, 2)}; its slices are only indicative")
 
     ref = r.get("reference")
     if econ:

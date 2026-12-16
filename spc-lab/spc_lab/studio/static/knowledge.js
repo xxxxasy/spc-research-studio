@@ -7,7 +7,7 @@ let KB_INITED = false, KB_STOP = false, KB_RUNNING = false;
 const KB = { cards: [], ids: new Set(), facets: {}, sections: [], current: null, editing: false, lastQuestion: "" };
 const KB_MAX_PDF = 40 * 1024 * 1024;
 const KB_STATUS = { pending: ["待处理", "gray"], running: ["处理中", "blue"], done: ["完成", ""], failed: ["失败", "amber"] };
-const KB_SOURCE = { builtin: "内置", upload: "上传", repro: "复现", manual: "手动" };
+const KB_SOURCE = { builtin: "内置", upload: "上传", repro: "复现", manual: "手动", zotero: "Zotero", obsidian: "Obsidian", refs: "文献文件" };
 
 function kbStyle() {
   if ($("knowledge-style")) return;
@@ -292,6 +292,15 @@ function kbRenderViewer() {
   (c.chart_labels || []).forEach(l => tags.append(kbTag(l)));
   box.append(tags);
   if (r.note) box.append(el("div", { class: "kb-note" }, r.note));
+  const fr = c.front || {}, back = el("div", { class: "kb-row" });
+  // 回到 Zotero / Obsidian 的链接：只认本程序生成的两种格式
+  if (typeof fr.zotero_url === "string" && /^zotero:\/\/select\//.test(fr.zotero_url)) back.append(el("a", { href: fr.zotero_url }, "在 Zotero 里打开"));
+  if (typeof fr.obsidian_url === "string" && /^obsidian:\/\/open\?/.test(fr.obsidian_url)) back.append(el("a", { href: fr.obsidian_url }, "在 Obsidian 里打开原笔记"));
+  if ((c.related || []).length) {
+    back.append(el("span", { class: "kb-note" }, "相关卡片："));
+    c.related.forEach(x => { const ch = kbChip(x.id); ch.textContent = x.title || x.id; ch.title = x.id; back.append(ch); });
+  }
+  if (back.children.length) box.append(back);
   Object.entries(c.sections || {}).forEach(([h, t]) => { box.append(el("h4", {}, h)); const d = el("div", { class: "kb-sec" }); d.append(kbInline(t || "")); box.append(d); });
   const ops = el("div", { class: "kb-row" });
   ops.append(kbBtn("编辑", () => kbEdit(r)), kbBtn("复制 Markdown", () => { if (navigator.clipboard) navigator.clipboard.writeText(r.markdown); }));
@@ -486,7 +495,9 @@ function knowledgeInit() {
     b.onclick = () => { kbShowTab(k); if (k === "cards") kbLoadList(); };
     tabs.append(b);
   });
-  box.append(tabs, kbUploadPane(), kbCardsPane(), kbPatternsPane(), kbDistillPane(), kbAskPane());
+  box.append(tabs);
+  if (typeof kbSyncPanel === "function") box.append(kbSyncPanel());   // refimport.js：Zotero / Obsidian / 文献文件
+  box.append(kbUploadPane(), kbCardsPane(), kbPatternsPane(), kbDistillPane(), kbAskPane());
   kbShowTab("upload");
   kbLoadList();
   post("/api/knowledge/ingest", { action: "list" }).then(kbRenderQueue).catch(() => {});

@@ -4,7 +4,8 @@
 const TUTORIALS = {
   zh: [
     { id: "layout", title: "界面怎么用", time: "2 分钟", page: "home", steps: [
-      "左侧导航按研究顺序分成五个模块：1 数据、2 方法论、3 数值模拟、4 实证分析、5 论文导出，最下面是“工具箱”（一键流程、AI 助手、研究笔记本、教程）。点模块标题可以折叠或展开，当前页所在的模块会高亮。",
+      "左侧导航分成五个模块：1 数据中心、2 方法设计、3 仿真实验、4 案例应用、5 项目导出，最下面是“工具箱”（一键流程、AI 助手、研究笔记本、教程、使用指南）。点模块标题可以折叠或展开，当前页所在的模块会高亮。",
+      "右上角“保存项目”“打开项目”随时可用；“帮助”里有使用指南，还能重新看新手引导。",
       "首页的“从这里开始”有三个最常用的起点：一键 ARL 对比、载入示例数据、设计因果数据集。下面五张彩色卡片对应五个模块，卡片上的按钮直接打开对应页面。",
       "右边一栏是“推荐下一步”：按你当前所在的页面给出 2–4 条建议和理由，点一下就跳过去。不需要时点右上角的“推荐下一步”按钮收起，下次打开会记住；屏幕较窄时它浮在内容上面，点 × 关闭。",
       "首页的“最近”记着你最近打开过的页面（只存在这台电脑的浏览器里），方便接着上次的工作。",
@@ -52,7 +53,7 @@ const TUTORIALS = {
       "点“按规则写草稿”，自动写出方法、结果、讨论与注意事项三段；可以直接修改。填了密钥还可以点“AI 润色成论文段落”。",
       "点“导出 Word”或“打印 / 存为 PDF”。点“保存项目”会把数据、参数、随机种子、流程和报告存成一个文件，以后“打开项目”就能复现。" ] },
     { id: "ai", title: "让 AI 帮你分析", time: "5 分钟", page: "ai", steps: [
-      "点“AI 助手”，选 Claude 或 OpenAI，填模型名和你自己的 API 密钥，点“保存设置”。费用按你自己的账户计。",
+      "点“AI 助手”，在“服务”里选一家（国外的 Claude、OpenAI、Gemini 等，国内的 DeepSeek、Kimi、MiniMax、通义千问、智谱等，或本机的 Ollama），填你自己的 API 密钥，点“获取模型列表”选模型，再点“保存设置”和“测试连接”。费用按你自己的账户计。",
       "直接用中文提问，例如“用轴径数据画 Xbar-R 图，再算 LSL 9.96、USL 10.04 的过程能力”。AI 会调用控制台的功能，回答下面能展开看它用了哪些功能和结果。",
       "在其他页面右下角点“✦ 问 AI”，会带上这一页最近一次的设置、解读和结果摘要。",
       "AI 只能调用控制台的 19 个分析功能，不能运行任意代码，也不能读写你电脑上的文件。",
@@ -60,7 +61,8 @@ const TUTORIALS = {
   ],
   en: [
     { id: "layout", title: "Finding your way around", time: "2 min", page: "home", steps: [
-      "The left navigation follows the order of a study in five modules: 1 Data, 2 Methodology, 3 Simulation, 4 Empirical analysis, 5 Paper export, with the Toolbox (one-click flows, AI assistant, research notebook, tutorials) at the bottom. Click a module heading to fold or unfold it; the module of the current page is highlighted.",
+      "The left navigation has five modules: 1 Data Center, 2 Method Design, 3 Simulation Experiments, 4 Case Studies, 5 Project Export, with the Toolbox (one-click flows, AI assistant, research notebook, tutorials, user guide) at the bottom. Click a module heading to fold or unfold it; the module of the current page is highlighted.",
+      "Save project and Open project at the top right are always available; Help opens the user guide and replays the new-user tour.",
       "On the home page, Start here offers the three most common starting points: one-click ARL comparison, loading the sample data, and designing a causal dataset. The five coloured cards below are the five modules, and their buttons open the matching pages.",
       "The column on the right is Next steps: two to four suggestions with reasons for the page you are on; click one to go there. Hide it with the Next steps button at the top right and the choice is remembered; on narrow screens it floats over the page and closes with ×.",
       "Recent on the home page lists the pages you opened lately (stored only in this computer's browser), so you can pick up where you left off.",
@@ -108,7 +110,7 @@ const TUTORIALS = {
       "Click Write draft by rules for Methods, Results and Discussion paragraphs you can edit; with an API key you can also polish them into paper style with AI.",
       "Export Word or Print / save as PDF. Save project stores data, settings, seeds, flows and the report in one file that Open project reproduces." ] },
     { id: "ai", title: "Letting AI help with analysis", time: "5 min", page: "ai", steps: [
-      "Open AI assistant, choose Claude or OpenAI, enter a model name and your own API key, and click Save settings. Usage is billed to your account.",
+      "Open AI assistant, pick a service (Claude, OpenAI, Gemini, DeepSeek, Kimi, MiniMax, Qwen, Zhipu, a local Ollama and more), paste your own API key, click Fetch model list to pick a model, then Save settings and Test connection. Usage is billed to your account.",
       "Ask in plain words, for example “draw an Xbar-R chart for the shaft data and compute capability with LSL 9.96 and USL 10.04”. The AI calls console functions, and each answer shows which functions it used and their results.",
       "On any other page, ✦ Ask AI at the bottom right sends that page's latest settings, interpretation and result summary along with your question.",
       "The AI can only call the console's 19 analysis functions; it cannot run arbitrary code or touch files on your computer.",
@@ -121,14 +123,16 @@ const HELP_FAQ = {
     ["双击启动后浏览器没打开？", "手动打开 http://127.0.0.1:8765 。如果提示端口被占用，先关掉之前的控制台窗口再双击。"],
     ["macOS 提示“无法验证开发者”？", "在访达里右键该 .command 文件 → 打开，只需要第一次这样做。"],
     ["数据会上传吗？", "不会。控制台只在本机运行；只有你自己在“AI 助手”里填了密钥并提问时，问题和结果摘要才会发给你选的 AI 服务。"],
-    ["关掉后结果还在吗？", "数据和结果在内存里，关掉就没了。用“报告与项目”页的“保存项目”存成文件，下次“打开项目”恢复。"],
+    ["关掉后结果还在吗？", "数据和结果在内存里，关掉就没了。点右上角“保存项目”存成文件，下次点“打开项目”恢复；“导出项目”页还能把代码、数据、图表和设置打成一个压缩包。"],
+    ["想再看一遍新手引导？", "点右上角“帮助” → “重新看新手引导”。完整的使用手册在“帮助” → “使用指南”。"],
     ["怎么切换英文界面？", "点右上角 English。数据、列名和 AI 对话不会被翻译。"],
   ],
   en: [
     ["The browser did not open after launching?", "Open http://127.0.0.1:8765 yourself. If the port is in use, close the earlier console window first."],
     ["macOS says the developer cannot be verified?", "In Finder, right-click the .command file and choose Open; this is needed only once."],
     ["Is my data uploaded?", "No. The console runs only on your computer; only when you set an API key and ask the AI assistant are your question and result summaries sent to the AI service you chose."],
-    ["Are results kept after closing?", "Data and results live in memory. Use Save project on the Report & project page and Open project next time."],
+    ["Are results kept after closing?", "Data and results live in memory. Click Save project at the top right and Open project next time; the Export project page also packs code, data, figures and settings into one zip."],
+    ["How do I replay the new-user tour?", "Click Help at the top right and choose Replay the new-user tour. The full manual is under Help → User guide."],
     ["How do I switch to Chinese?", "Click 中文 at the top right. Data, column names and AI conversations are not translated."],
   ],
 };
@@ -137,53 +141,57 @@ const HELP_FAQ = {
 // 小卡片贴在页面标题下面，可以逐步翻看、关闭，或选“不再提示”关掉所有自动引导；“教程”页可以随时重看。
 const MODULE_GUIDES = {
   zh: {
-    data: { title: "数据模块入门", steps: [
-      "“数据”页：导入 CSV / Excel，或按“模拟与 ARL”页的设置生成模拟数据；所有分析页都从这里取数据。",
+    data: { title: "数据中心模块入门", steps: [
+      "“数据”页：导入 CSV / Excel，或按“模拟与 ARL”页的设置生成模拟数据；所有分析页都从这里取数据。真实数据集（内置 NIST / NAB 实测数据、公开数据集目录）在“案例应用 → 真实数据集”。",
       "导入后先看数据预览和列类型；宽表可以用“所选列合成一列”变成控制图需要的长表。",
       "要长期保留的数据点“存进我的数据集”，下次启动自动放回；临时数据关掉控制台就清空。",
       "“因果数据集”页：用结构方程写变量之间的因果关系，在根因变量上加故障，生成带根因标签的数据，用来检验诊断方法。" ] },
-    method: { title: "方法论模块入门", steps: [
-      "“方法论”页：用公式或代码定义自己的统计量，先“验证（试运行）”，再“保存到控制图库”。",
+    method: { title: "方法设计模块入门", steps: [
+      "“方法设计”页：用公式或代码定义自己的统计量，先“验证（试运行）”，再“保存到控制图库”。",
       "保存后它会出现在“模拟”页的控制图下拉框、偏移扫描和多图对比里，用同一套 ARL₀ 校准。",
       "“质量控制图”页画经典控制图（I-MR、Xbar-R、P、U 等）并套用判异规则。",
       "“控制图优化设计”页为 EWMA / CUSUM 或 X̄ 图挑参数；页面顶部有“运行示例”按钮。" ] },
-    sim: { title: "数值模拟模块入门", steps: [
+    sim: { title: "仿真实验模块入门", steps: [
       "先在“模拟与 ARL”页依次设定场景、过程、故障和控制图，点“生成数据并画控制图”看一条路径。",
       "“ARL₀ 校准与偏移扫描”页一键把各图校准到同一个 ARL₀（单变量 370、多元 200），再在一串偏移上比较 ARL₁。",
       "“多图对比与故障定位”页给出检出率、延迟、误报和定位准确率的对比表，可下载 CSV。",
       "固定随机种子就能完全复现；常用的目标 ARL₀、容差和偏移网格可以存进“研究档案”，以后自动预填。" ] },
-    empirical: { title: "实证分析模块入门", steps: [
+    empirical: { title: "案例应用模块入门", steps: [
+      "“真实数据集”页列出所有真实数据（内置 NIST / NAB 实测数据、下载的公开数据集、你导入的数据），每份写了出处、许可、规模、变量和建议的分析；点“用这个数据做案例分析”，一键走完第一阶段估计、第二阶段监控、控制图选择和诊断，结果可以直接写进论文初稿。",
       "“统计分析”页做正态性检验、过程能力和假设检验，结果下面有智能解读。",
       "“多元与测量系统”页做 Hotelling T² / PCA 多元监控、量具 R&R 和方差分析。",
       "“可解释报警”页在报警后回答：从哪行开始、什么类型的变化、哪个变量、像哪类旧故障。",
       "“预测模型”页先用模型去掉趋势和季节，再对残差画控制图，适合有自相关的数据。" ] },
-    export: { title: "论文导出模块入门", steps: [
+    export: { title: "项目导出模块入门", steps: [
+      "“导出项目”页：保存项目文件（以后打开就能接着做），或把代码、数据、图表、设置和随机种子打成一个压缩包；论文初稿是其中一种导出格式。",
       "在各页结果上方点“＋ 加入报告”，图、表和解读会收集到“报告与项目”页。",
       "“报告与项目”页可以按规则写草稿，导出 Word 或 PDF；“保存项目”把数据、设置和随机种子存成一个文件。",
       "“流程图与技术路线图”页选一个模板（每个模板旁边写着适合画什么），改文字就能得到论文用的图。" ] },
   },
   en: {
-    data: { title: "Getting started: Data", steps: [
-      "The Data page imports CSV / Excel or simulates data with the settings of the Simulation & ARL page; every analysis page uses these datasets.",
+    data: { title: "Getting started: Data Center", steps: [
+      "The Data page imports CSV / Excel or simulates data with the settings of the Simulation & ARL page; every analysis page uses these datasets. Real datasets (built-in NIST / NAB measurements, the public dataset catalogue) are under Case Studies → Real datasets.",
       "After importing, check the preview and column types; wide tables can be stacked into the long format charts need.",
       "Save datasets you want to keep to My datasets so they come back next time; temporary data are cleared when the console closes.",
       "The Causal datasets page writes causal relations as structural equations, injects faults at a root cause and generates labelled data for testing diagnosis methods." ] },
-    method: { title: "Getting started: Methodology", steps: [
-      "On the Methodology page define your own statistic by formula or code, click Validate (trial run), then Save to chart library.",
+    method: { title: "Getting started: Method Design", steps: [
+      "On the Method Design page define your own statistic by formula or code, click Validate (trial run), then Save to chart library.",
       "Once saved it appears in the chart list of the Simulation page, the shift sweep and the multi-chart comparison, calibrated the same way.",
       "The Control charts page draws classic charts (I-MR, Xbar-R, P, U and more) and applies run rules.",
       "The Optimal control chart design page picks parameters for EWMA / CUSUM or X̄ charts; use Run example at the top of the page." ] },
-    sim: { title: "Getting started: Simulation", steps: [
+    sim: { title: "Getting started: Simulation Experiments", steps: [
       "On Simulation & ARL set the scenario, process, fault and charts, then click Simulate and plot charts to see one path.",
       "ARL₀ calibration & shift sweep calibrates all charts to one ARL₀ (370 univariate, 200 multivariate) and compares ARL₁ over a grid of shifts.",
       "Multi-chart comparison & fault localization gives detection rate, delay, false alarms and localisation accuracy, downloadable as CSV.",
       "A fixed seed makes results reproducible; save your usual target ARL₀, tolerance and shift grid in the Research profile to prefill them later." ] },
-    empirical: { title: "Getting started: Empirical analysis", steps: [
+    empirical: { title: "Getting started: Case Studies", steps: [
+      "Real datasets lists all real data (built-in NIST / NAB measurements, downloaded public datasets, your imported data) with source, licence, size, variables and a suggested analysis; “Run a case study” does Phase I estimation, Phase II monitoring, chart choice and a diagnosis in one go, and the result can go into the paper draft.",
       "Statistical analysis runs normality tests, process capability and hypothesis tests, each with an interpretation.",
       "Multivariate & measurement systems covers Hotelling T² / PCA monitoring, gauge R&R and ANOVA.",
       "Explainable alarms answers where a change began, what kind of change it is, which variable, and which past fault it resembles.",
       "Forecasting models remove trend and seasonality first and chart the residuals, which suits autocorrelated data." ] },
-    export: { title: "Getting started: Paper export", steps: [
+    export: { title: "Getting started: Project Export", steps: [
+      "Export project saves a project file to reopen later, or packs code, data, figures, settings and random seeds into one zip; the paper draft is one of the export formats.",
       "Click + Add to report above any result to collect figures, tables and interpretations on the Report & project page.",
       "Report & project writes a rule-based draft and exports Word or PDF; Save project stores data, settings and seeds in one file.",
       "Diagrams offers templates, each with a note on what it suits; edit the text to get a figure for your paper." ] },
@@ -244,6 +252,7 @@ function guideShow(modId, page, step = 0) {
 // pageshown：这一模块第一次打开时自动弹出（记在本地；选了“不再提示”就都不弹）
 function guideOnPage(page) {
   guideClose();
+  if (typeof tourActive === "function" && tourActive()) return false;   // 新手引导进行中：不另外弹模块卡片
   const m = guideModuleOf(page);
   if (!m || !MODULE_GUIDES.zh[m.id] || guideLs(GUIDE_OFF_KEY, false)) return false;
   const seen = guideLs(GUIDE_SEEN_KEY, {});
@@ -311,13 +320,13 @@ function helpRender() {
   HELP_FAQ[en ? "en" : "zh"].forEach(([q, a]) => { dl.appendChild(el("dt", {}, q)); dl.appendChild(el("dd", {}, a)); });
   faq.appendChild(dl);
   faq.appendChild(el("p", { class: "muted" }, en
-    ? "The full manual and the developer notes are in the docs folder of the project (docs/使用手册.md, docs/quickstart-en.md, docs/开发者说明.md)."
-    : "完整的使用手册和开发者说明在项目的 docs 文件夹里（docs/使用手册.md、docs/开发者说明.md，英文简介 docs/quickstart-en.md）。"));
+    ? "The full manual is on the User guide page (Help → User guide at the top right); developer notes are in docs/开发者说明.md."
+    : "完整的使用手册在“使用指南”页（右上角“帮助” → “使用指南”）；开发者说明在项目的 docs/开发者说明.md。"));
   box.appendChild(faq);
 }
 
 const PAGE_TITLES_EN = { home: "Home", sim: "Simulation & ARL", sweep: "ARL₀ calibration & shift sweep", causal: "Causal datasets",
-  method: "Methodology (define a new statistic)", data: "Data", cc: "Control charts", analysis: "Statistical analysis",
+  method: "Method Design (define a new statistic)", data: "Data", project: "Export project", guide: "User guide", cc: "Control charts", analysis: "Statistical analysis",
   cmp: "Multi-chart comparison & fault localization", ai: "AI assistant", report: "Report & project", diagram: "Diagrams", forecast: "Forecasting models",
   opt: "Optimal control chart design", msa: "Multivariate & measurement systems", alarm: "Explainable alarms", flow: "One-click flows", help: "Tutorials", notebook: "Research notebook", profile: "Research profile" };
 

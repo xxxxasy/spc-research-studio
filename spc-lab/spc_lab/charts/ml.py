@@ -79,6 +79,14 @@ class MLChart(Chart):
                  for p in self.PARAMS if self.params[p.name] != p.default]
         return f"{self.key}({','.join(shown)})" if shown else self.key
 
+    def input_groups(self):
+        """第 j 个原始变量对应打分输入的哪几列（时间窗口模型会覆盖）。"""
+        return [[j] for j in range(self.p)]
+
+    def encode(self, Z: np.ndarray) -> np.ndarray:
+        """标准化观测 → 打分输入（多数模型就是它本身）。"""
+        return Z
+
     def score_std(self, U: np.ndarray) -> np.ndarray:
         out = np.empty(U.shape[0])
         for i in range(0, U.shape[0], self.chunk):
@@ -101,7 +109,12 @@ class MLChart(Chart):
         self.z0 = float(np.mean(s))
         spread = float(np.max(s) - self.z0)
         lam = self.smooth
-        self.h_hi = max(self.z0 + spread * math.sqrt(lam / (2 - lam)), 1e-6)
+        # 校准搜索的初始上界：在训练集异常分上快速自助，取 ARL₀ ≈ 500 的 h（见 ml_calib.py）。
+        # 上界太高时蒙特卡洛要把每条路径一直推到很晚才停，太低时会自动放大，所以取常用目标附近即可。
+        from .ml_calib import quick_h_hi
+        guess = quick_h_hi(s, lam, self.z0, 500.0, self.seed)
+        self.h_hi = max(guess if guess is not None and guess > self.z0
+                        else self.z0 + spread * math.sqrt(lam / (2 - lam)), 1e-6)
         self.train_scores = s
         self.fitted = True
         return self
@@ -294,11 +307,20 @@ class IsolationForestChart(MLChart):
 
 
 class SVDDChart(MLChart):
+    """SVDD（Tax & Duin 2004）控制图，同时也就是 ν-一类支持向量机（ν-OCSVM，Schölkopf et al. 2001, Neural
+    Computation 13:1443）控制图，所以库里不再单列 OCSVM。
+
+    理由：SVDD 的对偶是 max Σα_i K_ii − αᵀKα，约束 Σα_i = 1、0 ≤ α_i ≤ C；ν-OCSVM 的对偶是 min ½αᵀKα，
+    约束 Σα_i = 1、0 ≤ α_i ≤ 1/(νm)（按 Σα = 1 归一化后）。高斯核的 K_ii ≡ 1 是常数，取 C = 1/(νm) 时两者是同一个
+    二次规划，解 α 完全相同（Tax & Duin 2004 与 Schölkopf et al. 2001 都指出了这一点）。OCSVM 的判别值
+    f(x) = Σα_i k(x, x_i) − ρ 与 SVDD 的核距离 1 − 2Σα_i k(x, x_i) + αᵀKα 只差一个单调（仿射）变换，
+    校准到同一 ARL₀ 后报警完全一样。只有核对角线不是常数时（如多项式核）两者才不同，这里只用高斯核。
+    """
     key = "svdd"
-    title = "支持向量数据描述图（SVDD / K 图）"
+    title = "支持向量数据描述图（SVDD / ν-OCSVM / K 图）"
     detects = "落在在控数据最小包围超球之外的观测"
     reference = "Tax & Duin (2004, Machine Learning 54:45)；Sun & Tsung (2003, IJPR 41:2975)"
-    note = ("高斯核下求包住大部分训练点的最小超球（与一类 SVM 等价）。异常分为到球心的核距离平方 "
+    note = ("高斯核下求包住大部分训练点的最小超球；高斯核时与 ν-一类支持向量机（OCSVM）是同一个优化问题，报警完全相同。异常分为到球心的核距离平方 "
             "1 − 2Σα_iK(x,x_i) + αᵀKα。ν 约为允许落在球外的训练点比例；核宽度为 0 时按中位数距离自动选。")
     PARAMS = (
         Param("nu", 0.05, "ν（球外训练点比例上限）", lo=0.0, hi=1.0, lo_open=True),

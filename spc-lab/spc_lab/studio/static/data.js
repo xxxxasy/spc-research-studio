@@ -12,20 +12,55 @@ function dpKind(d) {
   return { simulated: "模拟", imported: "导入" }[d.source] || d.source;
 }
 
-function renderDatasetList(list) {
-  const box = $("dsList"); box.innerHTML = "";
-  const sum = $("dpListSum");
-  if (sum) sum.textContent = list.length ? `${list.length} ${dpT("份数据集，各页正在使用")}` : dpT("还没有数据集");
-  if (!list.length) { box.append(el("p", { class: "small" }, "还没有数据集。可以在上面生成模拟数据、在下面载入内置数据集，或点右上角“导入文件”。")); return; }
-  box.append(table(["名称", "类别", "行数", "列数", ""], list.map(d => {
+// 内置示例本身（启动时自动放入的 NIST 数据和模拟示例；存进“我的数据集”的副本算用户自己的数据）
+function dpIsExample(d) { const m = d.meta || {}; return !!(m.sample || m.builtin) && !m.library_id; }
+let DP_HIDDEN = [];            // 已隐藏的内置示例名称（服务器 hidden_examples.json 里的名单）
+let DP_EX_OPEN = false;        // 数据集列表里“内置示例”这一组是否展开（默认收起）
+function dpSetHidden(r) { if (r && Array.isArray(r.hidden)) DP_HIDDEN = r.hidden; }
+// 删掉一份内置示例：从列表拿掉，下次打开也不再放入（可以随时“恢复内置示例”）
+async function dpHideExample(id) {
+  const r = await post("/api/data/examples/hide", { dataset: id });
+  dpSetHidden(r); if (previewId === id) $("dsPreview").innerHTML = "";
+  setDatasets(r.datasets);
+}
+async function dpHideAllExamples() {
+  if (typeof confirm === "function" && !confirm(dpT("把全部内置示例从数据集列表里拿掉，下次打开也不再自动放入？你自己的数据不受影响，随时可以“恢复内置示例”。"))) return;
+  const r = await post("/api/data/examples/hide_all", {});
+  dpSetHidden(r); if (previewId && !r.datasets.some(d => d.id === previewId)) $("dsPreview").innerHTML = "";
+  setDatasets(r.datasets);
+}
+async function dpRestoreExamples() {
+  const r = await post("/api/data/examples/restore", {});
+  dpSetHidden(r); setDatasets(r.datasets);
+}
+function dpExampleButtons(box, opts = {}) {
+  const bar = el("div", { class: "dp-ops" });
+  const loaded = DATASETS.filter(dpIsExample).length;
+  if (loaded && opts.hide !== false) {
+    const h = el("button", { class: "btn-small", type: "button", title: dpT("从列表里拿掉全部内置示例，下次打开也不再放入；自己的数据不受影响") }, dpT("隐藏全部示例"));
+    h.onclick = async () => { h.disabled = true; try { await dpHideAllExamples(); } catch (e) { h.disabled = false; dpMsg(box, e.message, true); } };
+    bar.append(h);
+  }
+  if (DP_HIDDEN.length) {
+    const r = el("button", { class: "btn-small primary", type: "button", title: dpT("把隐藏或删掉的内置示例放回列表，以后每次打开照常放入") }, `${dpT("恢复内置示例")}（${DP_HIDDEN.length}）`);
+    r.onclick = async () => { r.disabled = true; try { await dpRestoreExamples(); } catch (e) { r.disabled = false; dpMsg(box, e.message, true); } };
+    bar.append(r);
+  }
+  if (bar.children.length) box.append(bar);
+}
+
+function dpDatasetTable(list, examples) {
+  return table(["名称", "类别", "行数", "列数", ""], list.map(d => {
     const ops = el("span");
     const pv = el("button", { class: "btn-small" }, "预览"); pv.onclick = () => preview(d.id);
-    const rm = el("button", { class: "btn-small" }, "删除");
-    rm.onclick = async () => { const r = await post("/api/data/delete", { dataset: d.id }); if (previewId === d.id) $("dsPreview").innerHTML = ""; setDatasets(r.datasets); };
+    const rm = el("button", { class: "btn-small", title: examples ? dpT("删掉这份示例，下次打开也不再放入（可以随时恢复）") : "" }, "删除");
+    rm.onclick = examples
+      ? async () => { rm.disabled = true; try { await dpHideExample(d.id); } catch (e) { rm.disabled = false; alert(e.message); } }
+      : async () => { const r = await post("/api/data/delete", { dataset: d.id }); if (previewId === d.id) $("dsPreview").innerHTML = ""; setDatasets(r.datasets); };
     const ex = el("button", { class: "btn-small" }, "导出 CSV");
     ex.onclick = async () => {
       const r = await post("/api/data/export", { dataset: d.id });
-      const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + r.csv], { type: "text/csv" })), download: r.filename });
+      const a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + r.csv], { type: "text/csv" })), download: r.filename });
       document.body.append(a); a.click(); a.remove();
     };
     const use = el("select", { class: "btn-small", "aria-label": "用它分析" });
@@ -34,7 +69,37 @@ function renderDatasetList(list) {
     use.onchange = () => { if (use.value) useDataset(d.id, use.value); use.value = ""; };
     ops.append(use, document.createTextNode(" "), pv, document.createTextNode(" "), ex, document.createTextNode(" "), rm);
     return [d.name, dpKind(d), d.rows, d.cols, ops];
-  })));
+  }));
+}
+
+function renderDatasetList(list) {
+  const box = $("dsList"); box.innerHTML = "";
+  const sum = $("dpListSum");
+  const own = list.filter(d => !dpIsExample(d)), exs = list.filter(dpIsExample);
+  if (sum) sum.textContent = !list.length ? dpT("还没有数据集")
+    : `${own.length} ${dpT("份自己的数据")}` + (exs.length ? `${dpEn() ? ", " : "，"}${exs.length} ${dpT("份内置示例")}` : "");
+  if (!own.length) box.append(el("p", { class: "small" }, exs.length
+    ? "还没有自己的数据集。可以在上面生成模拟数据，或点右上角“导入文件”；下面收起的“内置示例”可以直接用来练习。"
+    : "还没有数据集。可以在上面生成模拟数据、在下面载入内置数据集，或点右上角“导入文件”。"));
+  else box.append(dpDatasetTable(own, false));
+  // 内置示例单独一组，默认收起，不和自己的数据混在一起
+  if (exs.length) {
+    const g = el("details", { class: "dp-exgroup", id: "dsExamples" });
+    g.open = DP_EX_OPEN;
+    g.addEventListener("toggle", () => { DP_EX_OPEN = g.open; });
+    const s = el("summary");
+    s.append(el("b", {}, `${dpT("内置示例")}（${exs.length}）`),
+             el("span", { class: "small" }, " " + dpT("自动放入的 NIST 公开数据和模拟示例，教程会用到；不需要的可以删除或一键隐藏")));
+    g.append(s);
+    dpExampleButtons(g);
+    g.append(dpDatasetTable(exs, true));
+    box.append(g);
+  } else if (DP_HIDDEN.length) {
+    const p = el("div", { class: "dp-exgroup" });
+    p.append(el("p", { class: "small" }, dpT("内置示例已隐藏。教程和“运行示例”需要时会自动临时载入。")));
+    dpExampleButtons(p, { hide: false });
+    box.append(p);
+  }
 }
 
 async function preview(id) {
@@ -49,6 +114,7 @@ async function preview(id) {
     out.append(el("h2", {}, d.name));
     const meta = Object.entries(d.meta || {}).filter(([, v]) => v !== null && v !== undefined && typeof v !== "object").map(([k, v]) => `${k}=${v}`).join(" · ");
     if (meta) out.append(el("p", { class: "small" }, meta));
+    if (window.SV && SV.datasetView) SV.datasetView(d, out);   // 模拟数据：结构图示与故障视图（structviz.js）
     out.append(el("h2", { style: "margin-top:10px" }, "列概况"));
     out.append(el("div", { class: "scroll" }, ""));
     out.lastChild.append(table(["列", "类型", "有效值", "缺失", "均值", "标准差", "最小", "最大"], r.summary.map(s =>
@@ -269,7 +335,9 @@ function dpRenderBuiltin() {
     const short = (b.license || "").split(" (")[0].split("（")[0];
     const load = async () => { const r = await post("/api/data/load_public", { name: b.key }); setDatasets(r.datasets); dpRender(); return dpLoadedId(b.name); };
     const ensure = async () => dpLoadedId(b.name) || load();
-    box.append(dpCard(b, { load, ensure, badges: [{ text: b.key.startsWith("nab_") ? "NAB" : "NIST", cls: "dp-real" }, ...(short ? [{ text: short }] : [])] }));
+    const badges = [{ text: b.key.startsWith("nab_") ? "NAB" : "NIST", cls: "dp-real" }, ...(short ? [{ text: short }] : [])];
+    if (DP_HIDDEN.includes(b.name)) badges.push({ text: dpT("已隐藏") });
+    box.append(dpCard(b, { load, ensure, badges }));
   });
 }
 
@@ -277,18 +345,17 @@ function dpRenderSamples() {
   const box = $("sampleBox"); if (!box || !DP_CATALOG) return;
   box.innerHTML = "";
   const list = DP_CATALOG.examples || [];
-  const missing = list.filter(e => !dpLoadedId(e.name));
-  if (missing.length) {
-    const b = el("button", { class: "btn-small primary", type: "button" }, `${dpT("放回删掉的示例数据")}（${missing.length}）`);
-    b.onclick = async () => { b.disabled = true; try { const r = await post("/api/data/samples", {}); setDatasets(r.datasets); dpRender(); } catch (e) { b.disabled = false; dpMsg(box, e.message, true); } };
-    const bar = el("div", { class: "dp-ops" }); bar.append(b); box.append(bar);
-  }
+  // 隐藏全部示例 / 恢复内置示例（和上面数据集列表里“内置示例”一组的按钮相同）
+  dpExampleButtons(box);
   list.forEach(e => {
+    // 只放这一份（隐藏了的也临时放入，不改隐藏名单）
     const ensure = async () => {
       let id = dpLoadedId(e.name); if (id) return id;
-      const r = await post("/api/data/samples", {}); setDatasets(r.datasets); dpRender(); return dpLoadedId(e.name);
+      const r = await post("/api/data/samples", { match: e.name }); setDatasets(r.datasets); dpRender(); return dpLoadedId(e.name);
     };
-    box.append(dpCard(e, { ensure, health: true, badges: [{ text: dpT("模拟"), cls: "dp-sim" }] }));
+    const badges = [{ text: dpT("模拟"), cls: "dp-sim" }];
+    if (DP_HIDDEN.includes(e.name)) badges.push({ text: dpT("已隐藏") });
+    box.append(dpCard(e, { ensure, health: true, badges }));
   });
 }
 
@@ -362,6 +429,7 @@ async function renderCatalog() {
   if (!$("dsCatalog")) return;
   try { DP_CATALOG = await getJSON("/api/data/catalog"); }
   catch (e) { const box = $("dsCatalog"); box.innerHTML = ""; box.append(el("p", { class: "msg err" }, e.message)); return; }
+  if (DP_CATALOG && Array.isArray(DP_CATALOG.hidden_examples)) { DP_HIDDEN = DP_CATALOG.hidden_examples; renderDatasetList(DATASETS); }
   dpRender();
 }
 
@@ -372,16 +440,12 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "全部收起": "Collapse all", "全部展开": "Expand all", "关闭": "Close", "关闭（Esc）": "Close (Esc)",
   "按设定的过程和故障生成一份数据集": "Generate a dataset from a process and a fault",
   "各页正在使用的数据集": "Datasets used by every page", "数据集": "Datasets",
-  "这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。内置数据集和示例数据不用保存，每次都能重新载入。":
-    "These datasets live while the console runs. To keep one, use “Save to My datasets” below. Built-in and sample datasets need no saving.",
   "整理当前数据集": "Tidy current dataset",
   "内置数据集": "Built-in datasets", "真实公开数据，带出处和许可，即拿即用": "Real public data with source and license, ready to use",
   "系统自带的真实数据（美国 NIST 公有领域数据、NAB 的 MIT 许可数据），可以直接做研究、写进论文（请按“出处与引用”注明来源）。每份都写了用途和“怎么用”；点“载入”放进数据集列表，或直接点“用它分析…”“数据体检”。":
     "Real data shipped with the console (US NIST public-domain data, MIT-licensed NAB data) that you can use in research and papers (cite the source shown). Each has a purpose and a how-to; click Load, Analyse with…, or Health check.",
   "我的数据集": "My datasets", "保存在这台电脑上，下次打开还在": "Saved on this computer, kept between sessions",
   "示例数据（教学用）": "Sample data (for learning)", "模拟数据，故障位置已知，用来学会各页功能": "Simulated data with known faults, for learning each page",
-  "这些是固定随机种子的模拟数据，答案已知，教程和各页的“运行示例”都用它们。做研究请用上面的内置数据集或自己的数据。":
-    "Fixed-seed simulated data with known answers, used by the tutorials and “Run example” buttons. For research use the built-in datasets above or your own data.",
   "公开数据集目录": "Public dataset catalogue",
   "开源 SPC / 过程监控数据：已放进仓库的、可下载的和只给链接的": "Open SPC / process-monitoring data: in the repository, downloadable, or link only",
   "“已在仓库”的点“载入”即可；“可下载”的点“下载到我的电脑”（只对许可允许、文件小的开放）或复制下载命令；文件大或许可不明的只给官方下载链接，请在浏览器里打开、读许可后自己下载，再用右上角“导入文件”导入。遵守各数据集的许可是使用者的责任。":

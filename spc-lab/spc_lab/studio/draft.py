@@ -37,7 +37,10 @@ MODELS = {"regression": ("回归（趋势与季节项）", "regression with tren
           "arima": ("ARIMA", "ARIMA"), "holt_winters": ("Holt-Winters 指数平滑", "Holt-Winters exponential smoothing"),
           "gm11": ("灰色 GM(1,1)", "grey GM(1,1)")}
 OPT = {"ga": ("遗传算法", "a genetic algorithm"), "pso": ("粒子群算法", "particle swarm optimization"),
-       "sa": ("模拟退火", "simulated annealing"), "grid": ("网格搜索", "grid search")}
+       "sa": ("模拟退火", "simulated annealing"), "grid": ("网格搜索", "grid search"),
+       "bo": ("高斯过程贝叶斯优化（期望改进）", "Gaussian-process Bayesian optimization (expected improvement)"),
+       "ga_gp": ("高斯过程代理辅助遗传算法", "a Gaussian-process-assisted genetic algorithm"),
+       "pso_gp": ("高斯过程代理辅助粒子群", "Gaussian-process-assisted particle swarm optimization")}
 
 # 智能解读里各小节的标题（中英两种界面都认）
 SEC_CHECKS = {"判断依据", "Criteria"}

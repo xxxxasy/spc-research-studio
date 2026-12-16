@@ -163,10 +163,17 @@ function flowParams(tpl) {
   });
   return p;
 }
-function flowPickSample() {
+// load 为真（用户刚选了模板）时：示例数据被隐藏或删掉了，就临时放回这一份（不改隐藏名单）
+async function flowPickSample(load) {
   const { tpl } = flowCurrent();
   if (!tpl || !tpl.sample) return;
-  const d = DATASETS.find(x => x.name.includes(tpl.sample));
+  let d = DATASETS.find(x => x.name.includes(tpl.sample));
+  if (!d && load && typeof loadSampleData === "function") {
+    try { await loadSampleData({ match: tpl.sample }); } catch (e) { return; }
+    d = DATASETS.find(x => x.name.includes(tpl.sample));
+    if (d) { $("flowDs").value = d.id; flowFields(); }
+    return;
+  }
   if (d) $("flowDs").value = d.id;
 }
 
@@ -257,7 +264,7 @@ function flowDelete() {
 function flowInit() {
   flowLoad(); flowPickList();
   datasetSelect($("flowDs"), () => flowFields());
-  $("flowPick").addEventListener("change", () => { flowPickSample(); flowFields(); });
+  $("flowPick").addEventListener("change", () => { flowPickSample(true); flowFields(); });
   $("flowRun").onclick = flowRun;
   $("flowSaveRecent").onclick = flowSaveRecent;
   $("flowDelete").onclick = flowDelete;

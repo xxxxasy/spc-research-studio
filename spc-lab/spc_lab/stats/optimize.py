@@ -290,6 +290,10 @@ def _grid(c: _Counter, rng: np.random.Generator) -> None:
 
 
 _RUNNERS = {"ga": _ga, "pso": _pso, "sa": _sa, "grid": _grid}
+# 机器学习辅助优化（贝叶斯优化、GP 代理辅助 GA / PSO），见 surrogate.py
+from .surrogate import NAMES as _SUR_NAMES, RUNNERS as _SUR_RUNNERS  # noqa: E402
+METHODS.update(_SUR_NAMES)
+_RUNNERS.update(_SUR_RUNNERS)
 
 
 def minimize(method: str, f: Callable[[np.ndarray], float], lo: Sequence[float], hi: Sequence[float],
@@ -308,7 +312,8 @@ def minimize(method: str, f: Callable[[np.ndarray], float], lo: Sequence[float],
     t0 = time.perf_counter()
     _RUNNERS[method](c, rng)
     return {"method": method, "x": c.best_x, "f": c.best_f, "evals": c.n,
-            "seconds": time.perf_counter() - t0, "history": _thin(c.hist)}
+            "seconds": time.perf_counter() - t0, "history": _thin(c.hist),
+            "surrogate": getattr(c, "surrogate", None)}
 
 
 def _thin(hist: List[Tuple[int, float]], keep: int = 120) -> List[List[float]]:
@@ -387,7 +392,8 @@ def statistical_design(chart: str = "ewma", delta: float = 1.0, delta_hi: Option
         res = minimize(mth, objective, lo, hi, budget=budget, seed=seed)
         x = res["x"]
         row = {"method": mth, "name": METHODS[mth], "evals": res["evals"], "seconds": r(res["seconds"], 3),
-               "history": res["history"], "feasible": False}
+               "history": res["history"], "feasible": False,
+               **({"surrogate": res["surrogate"]} if res.get("surrogate") else {})}
         if x is not None:
             # 报告用的设计：参数取到 4 位小数，ARL 用细网格马尔可夫链按这组取整后的参数重算，
             # 所以表里的参数代回去就能复现表里的 ARL0、ARL1（审计第 14、15 条）。
@@ -730,7 +736,8 @@ def economic_design(params: Optional[Dict[str, Any]] = None, methods: Sequence[s
         res = minimize(mth, objective, lo, hi, integer=integer, budget=budget, seed=seed)
         x = res["x"]
         row = {"method": mth, "name": METHODS[mth], "evals": res["evals"], "seconds": r(res["seconds"], 3),
-               "history": res["history"], "feasible": False}
+               "history": res["history"], "feasible": False,
+               **({"surrogate": res["surrogate"]} if res.get("surrogate") else {})}
         if x is not None:
             sx = _econ_snap(chart, x)
             try:
@@ -787,5 +794,5 @@ def _methods(methods: Sequence[str]) -> List[str]:
         methods = [methods]
     ms = [m for m in methods if m in METHODS]
     if not ms or len(ms) != len(list(methods)):
-        raise StatsError("请选择至少一种有效的优化方法（ga、pso、sa、grid）")
+        raise StatsError("请选择至少一种有效的优化方法（ga、pso、sa、grid、bo、ga_gp、pso_gp）")
     return list(dict.fromkeys(ms))

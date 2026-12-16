@@ -1,4 +1,8 @@
-"""论文导出：把控制台里的方法、模拟和实证结果整理成一篇论文草稿，导出 LaTeX（含 BibTeX）、Markdown 和 Word。
+"""论文导出：把控制台里的方法、模拟和实证结果整理成一篇论文草稿。
+
+交付格式：LaTeX 项目（默认；压缩包可直接上传 Overleaf，含 main.tex、refs.bib、figures/，有中文时附 latexmkrc 指定 XeLaTeX）、
+Pandoc 风格的 Markdown（压缩包）、Word（模板见 paper_docx.py，公式为原生 OMML，见 omml.py）。
+PDF 只做打印预览（HTML，公式显示为 LaTeX 写法），不作交付稿。
 
 数据模型（存成 $SPC_LAB_HOME/papers/<id>.json，先写临时文件再替换）::
 
@@ -853,13 +857,35 @@ def card_map() -> Dict[str, Dict[str, Any]]:
     return {p["cite_key"]: p for p in notebook.paper_cards()}
 
 
+_BIB_ESC = {"&": r"\&", "%": r"\%", "#": r"\#", "_": r"\_", "$": r"\$", "~": r"\textasciitilde{}",
+            "^": r"\textasciicircum{}", "\\": r"\textbackslash{}"}
+
+
+def bib_entry(card: Dict[str, Any], key: str) -> str:
+    """一张文献卡片 → BibTeX 条目。题目、期刊里的 & % # _ 等转义（否则 LaTeX 编译出错）；
+    题目外加一层花括号，保住 EWMA、CUSUM 这类大写（plainnat 等样式默认会把题目改成小写）。
+    doi / url 原样（hyperref 的 \\url 能处理）。"""
+    def esc(v: Any) -> str:
+        s = re.sub(r"[{}]", "", str(v)).replace("\n", " ").strip()
+        return "".join(_BIB_ESC.get(ch, ch) for ch in s)
+
+    raw = lambda v: re.sub(r"[{}\s]", "", str(v))
+    author = (card.get("author") or "").replace("; ", " and ").replace(";", " and ")
+    fields = [("title", "{" + esc(card["title"]) + "}" if card.get("title") else None), ("author", esc(author) if author else None),
+              ("year", esc(card.get("year")) if card.get("year") not in (None, "") else None),
+              ("journal", esc(card.get("venue")) if card.get("venue") else None),
+              ("doi", raw(card.get("doi")) if card.get("doi") else None), ("url", raw(card.get("url")) if card.get("url") else None)]
+    return f"@article{{{key},\n" + ",\n".join(f"  {k} = {{{v}}}" for k, v in fields if v) + "\n}\n"
+
+
 def bib_for(keys: List[str], cards: Dict[str, Dict[str, Any]]) -> str:
-    return "\n".join(notebook.bibtex_entry(cards[k], k) for k in keys if k in cards)
+    return "\n".join(bib_entry(cards[k], k) for k in keys if k in cards)
 
 
-# ====================================================================== LaTeX
+# ====================================================================== 共用：拆公式、转义、括号检查
 _TEX = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "$": r"\$", "#": r"\#", "_": r"\_", "{": r"\{",
-        "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}"}
+        "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}", "<": r"\textless{}", ">": r"\textgreater{}",
+        "|": r"\textbar{}"}
 
 
 def split_math(s: str) -> List[Tuple[bool, str]]:
@@ -891,11 +917,15 @@ def split_math(s: str) -> List[Tuple[bool, str]]:
     return out
 
 
-_UNI_MATH = {"δ": r"$\delta$", "Δ": r"$\Delta$", "λ": r"$\lambda$", "σ": r"$\sigma$", "Σ": r"$\Sigma$", "μ": r"$\mu$",
-             "τ": r"$\tau$", "θ": r"$\theta$", "α": r"$\alpha$", "β": r"$\beta$", "γ": r"$\gamma$", "ρ": r"$\rho$",
-             "₀": r"$_0$", "₁": r"$_1$", "₂": r"$_2$", "²": r"$^2$", "⁺": r"$^+$", "⁻": r"$^-$", "±": r"$\pm$",
-             "≈": r"$\approx$", "√": r"$\surd$", "−": r"$-$", "≤": r"$\leq$", "≥": r"$\geq$", "×": r"$\times$",
-             "→": r"$\rightarrow$", "∞": r"$\infty$"}
+_UNI_CMD = {"α": r"\alpha", "β": r"\beta", "γ": r"\gamma", "δ": r"\delta", "ε": r"\varepsilon", "ζ": r"\zeta",
+            "η": r"\eta", "θ": r"\theta", "κ": r"\kappa", "λ": r"\lambda", "μ": r"\mu", "ν": r"\nu", "ξ": r"\xi",
+            "π": r"\pi", "ρ": r"\rho", "σ": r"\sigma", "τ": r"\tau", "φ": r"\varphi", "χ": r"\chi", "ψ": r"\psi",
+            "ω": r"\omega", "Γ": r"\Gamma", "Δ": r"\Delta", "Θ": r"\Theta", "Λ": r"\Lambda", "Σ": r"\Sigma",
+            "Φ": r"\Phi", "Ψ": r"\Psi", "Ω": r"\Omega", "±": r"\pm", "≈": r"\approx", "≤": r"\leq", "≥": r"\geq",
+            "≠": r"\neq", "×": r"\times", "→": r"\rightarrow", "∞": r"\infty", "−": "-", "√": r"\surd", "·": r"\cdot",
+            "⋅": r"\cdot", "∑": r"\sum", "∏": r"\prod", "∫": r"\int", "∈": r"\in", "∂": r"\partial", "∼": r"\sim"}
+_UNI_MATH = {k: "$" + v + "$" for k, v in _UNI_CMD.items() if v != "-"}
+_UNI_MATH.update({"−": "$-$", "₀": "$_0$", "₁": "$_1$", "₂": "$_2$", "²": "$^2$", "⁺": "$^+$", "⁻": "$^-$"})
 
 
 def tex_escape(s: str) -> str:
@@ -906,8 +936,107 @@ def tex_escape(s: str) -> str:
     return s.replace("\x01", r"\$")
 
 
+def math_unicode(s: str) -> str:
+    """公式里直接写的希腊字母等 → LaTeX 命令（pdflatex 不认公式里的 Unicode；XeLaTeX 下会用中文字体显示，也不好看）。"""
+    return "".join((_UNI_CMD[ch] + " ") if ch in _UNI_CMD else ch for ch in s)
+
+
+_ENV_RE = re.compile(r"\\(begin|end)\s*\{([^{}]*)\}")
+
+
+def tex_balanced(s: str) -> bool:
+    """花括号（不算 \\{ \\}）配对、\\begin/\\end 成对且次序对。只是结构检查，不保证能编译。"""
+    depth, i = 0, 0
+    while i < len(s):
+        c = s[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == "%":
+            j = s.find("\n", i)
+            i = len(s) if j < 0 else j
+            continue
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+            if depth < 0:
+                return False
+        i += 1
+    if depth:
+        return False
+    stack: List[str] = []
+    for kind, name in _ENV_RE.findall(s):
+        if kind == "begin":
+            stack.append(name)
+        elif not stack or stack.pop() != name:
+            return False
+    return not stack
+
+
+def _multiline(body: str) -> bool:
+    """顶层（不在花括号或环境里）有没有 \\\\ 或 &。"""
+    depth, env, i = 0, 0, 0
+    while i < len(body):
+        if body.startswith("\\begin", i):
+            env += 1
+            i += 6
+            continue
+        if body.startswith("\\end", i):
+            env -= 1
+            i += 4
+            continue
+        c = body[i]
+        if c == "\\":
+            if body.startswith("\\\\", i) and depth == 0 and env == 0:
+                return True
+            i += 2
+            continue
+        if c == "{":
+            depth += 1
+        elif c == "}":
+            depth -= 1
+        elif c == "&" and depth == 0 and env == 0:
+            return True
+        i += 1
+    return False
+
+
+def _eq_body(latex: str) -> str:
+    s = (latex or "").strip()
+    for a, b in (("$$", "$$"), ("\\[", "\\]"), ("$", "$")):
+        if s.startswith(a) and s.endswith(b) and len(s) >= len(a) + len(b):
+            s = s[len(a):len(s) - len(b)].strip()
+            break
+    m = re.fullmatch(r"\\begin\{(equation\*?|align\*?|gather\*?)\}(.*)\\end\{\1\}", s, re.S)
+    if m:
+        s = m.group(2).strip()
+    return math_unicode(s)
+
+
+_CJK = re.compile(r"[\u3000-\u303f\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff\uff00-\uffef]")
+
+
+def _needs_cjk(paper: Dict[str, Any]) -> bool:
+    if paper.get("lang", "zh") == "zh":
+        return True
+    texts = [paper.get("title") or "", paper.get("author") or ""]
+    for ch in paper["chapters"]:
+        texts.append(ch.get("title") or "")
+        for b in ch["blocks"]:
+            texts += _texts(b) + [b.get("latex") or ""] + [str(c) for c in b.get("headers") or []]
+            texts += [str(c) for r in b.get("rows") or [] for c in r]
+    return any(_CJK.search(t) for t in texts)
+
+
+def _one_line(s: str) -> str:
+    return re.sub(r"\s*\n\s*", " ", s or "").strip()
+
+
+# ====================================================================== LaTeX
 def _latex_inline(text: str, labels: Dict[str, Any], lang: str, cites_ok: set, warn: List[str]) -> str:
-    """正文 → LaTeX：公式原样，其余转义；[[fig:k]] → 图~\\ref{fig:k}；[@k] → \\cite{k}；**粗体** → \\textbf。"""
+    """正文 → LaTeX：公式原样（括号不配对时当文字转义并提示），其余转义；[[fig:k]] → 图~\\ref{fig:k}；
+    [@k] → \\citep{k}；**粗体** → \\textbf。"""
     holders: List[str] = []
 
     def hold(v: str) -> str:
@@ -919,7 +1048,7 @@ def _latex_inline(text: str, labels: Dict[str, Any], lang: str, cites_ok: set, w
         for k in keys:
             if k not in cites_ok:
                 warn.append(f"引用键 {k} 不在研究笔记本的文献卡片里，没有写进正文")
-        text = text[:a].rstrip(" \t") + (hold("~\\cite{" + ",".join(good) + "}") if good else "") + text[b:]
+        text = text[:a].rstrip(" \t") + (hold("~\\citep{" + ",".join(good) + "}") if good else "") + text[b:]
 
     def ref(m):
         k = f"{m.group(1)}:{m.group(2)}"
@@ -933,9 +1062,11 @@ def _latex_inline(text: str, labels: Dict[str, Any], lang: str, cites_ok: set, w
     text = _REF_TOKEN.sub(ref, text)
     out = []
     for is_math, seg in split_math(text):
-        if is_math:
-            out.append(seg)
+        if is_math and tex_balanced(seg) and "\x00" not in seg:
+            out.append(math_unicode(seg))
         else:
+            if is_math:
+                warn.append(f"行内公式 {seg[:60]} 括号不配对，按普通文字导出")
             e = tex_escape(seg)
             e = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", e)
             out.append(e)
@@ -944,7 +1075,7 @@ def _latex_inline(text: str, labels: Dict[str, Any], lang: str, cites_ok: set, w
 
 
 def _latex_cell(s: str, labels, lang, cites_ok, warn) -> str:
-    return _latex_inline(s, labels, lang, cites_ok, warn)
+    return _latex_inline(_one_line(str(s)), labels, lang, cites_ok, warn)
 
 
 def _fig_name(key: str) -> str:
@@ -952,8 +1083,14 @@ def _fig_name(key: str) -> str:
 
 
 def to_latex(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]], rasters: Dict[str, str]) -> Tuple[str, List[str], List[str]]:
-    """返回 (main.tex 文字, 正文引用到且存在的键, 提示)。rasters：{图键: 'pdf'|'png'}，表示 figures/ 下有对应位图版本。"""
+    """返回 (main.tex 文字, 正文引用到且存在的键, 提示)。
+
+    rasters：{图键: 'png'|'pdf'}，表示 figures/ 下有这张图的位图版本（用 \\includegraphics）；
+    其余有 SVG 的图用 svg 宏包的 \\includesvg（Overleaf 可直接编译，本地需 Inkscape 和 -shell-escape）。
+    模板：article + amsmath/amssymb + graphicx + booktabs + natbib（数字编号）+ hyperref；有中文时加 ctex，须用 XeLaTeX。"""
     lang = paper.get("lang", "zh")
+    zh = lang == "zh"
+    cjk = _needs_cjk(paper)
     num = numbering(paper)
     labels = num["labels"]
     warn: List[str] = [f"交叉引用 [[{k}]] 找不到对应的图、表或公式" for k in num["missing_refs"]]
@@ -965,18 +1102,27 @@ def to_latex(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]], rasters: D
     provs = {p["id"]: p for p in paper.get("provenance") or []}
     need_svg = any(b["type"] == "figure" and b.get("svg") and b["key"] not in rasters
                    for ch in paper["chapters"] for b in ch["blocks"])
-    L = [f"% 由 SPC 科研控制台生成（{_now()}）。",
-         "% 编译：" + ("xelatex main && bibtex main && xelatex main && xelatex main（中文需要 XeLaTeX 和 ctex 宏包）"
-                      if lang == "zh" else "pdflatex main && bibtex main && pdflatex main && pdflatex main"),
-         r"\documentclass[11pt]{article}"]
-    if lang == "zh":
-        L.append(r"\usepackage[UTF8]{ctex}")
-    L += [r"\usepackage{amsmath,amssymb}", r"\usepackage{graphicx}", r"\usepackage{booktabs}"]
+    L = (["% !TEX program = xelatex"] if cjk else ["% !TEX program = pdflatex"]) + [
+        f"% 由 SPC 科研控制台生成（{_now()}）。说明见 README.md。",
+        ("% 编译：含中文，须用 XeLaTeX。Overleaf 上传压缩包即可（附带的 latexmkrc 已指定 XeLaTeX；"
+         "如未生效：Menu → Compiler → XeLaTeX）。本地：latexmk -xelatex main.tex") if cjk else
+        "% 编译：Overleaf 上传压缩包即可。本地：latexmk -pdf main.tex（或 pdflatex → bibtex → pdflatex ×2）",
+        "% 改投 Elsevier 期刊：第一行换成 \\documentclass[preprint,12pt]{elsarticle}，删去 natbib 一行（elsarticle 自带），"
+        "题目、作者、摘要改写进 frontmatter 环境。",
+        r"\documentclass[11pt,a4paper]{article}"]
+    if cjk:
+        L.append(r"\usepackage[UTF8]{ctex}            % 中文（xeCJK）：须 XeLaTeX 或 LuaLaTeX 编译")
+    else:
+        L.append(r"\usepackage[T1]{fontenc}")
+    L += [r"\usepackage[margin=2.5cm]{geometry}", r"\usepackage{amsmath,amssymb}", r"\usepackage{graphicx}",
+          r"\usepackage{booktabs}"]
     if need_svg:
-        L.append(r"\usepackage{svg}   % 有图只有 SVG 版本：需要 Inkscape，并加 -shell-escape 编译；也可把 figures/*.svg 转成 PDF")
-    L += [r"\usepackage[hidelinks]{hyperref}",
-          r"\title{" + tex_escape(paper.get("title") or "") + "}",
-          r"\author{" + tex_escape(paper.get("author") or "") + "}", r"\date{\today}", "",
+        L.append(r"\usepackage{svg}                   % 有的图只有 SVG：Overleaf 可直接编译；本地需 Inkscape，并加 -shell-escape")
+    L += [r"\usepackage[numbers,sort&compress]{natbib}" + ("  % 中文期刊可改用 gbt7714 宏包（国标 GB/T 7714 格式）" if zh else ""),
+          r"\usepackage[hidelinks]{hyperref}          % 放在最后",
+          "",
+          r"\title{" + tex_escape(_one_line(paper.get("title") or "")) + "}",
+          r"\author{" + tex_escape(_one_line(paper.get("author") or "")) + "}", r"\date{\today}", "",
           r"\begin{document}", r"\maketitle", ""]
     for ch in paper["chapters"]:
         key = ch["key"]
@@ -989,19 +1135,19 @@ def to_latex(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]], rasters: D
                 L += _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters, in_abstract=True)
                 L += [r"\end{abstract}", ""]
             continue
-        L.append(r"\section{" + tex_escape(ch["title"]) + "}")
+        L.append(r"\section{" + tex_escape(_one_line(ch["title"])) + "}")
         L.append(r"\label{sec:" + key + "}")
         L += _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters)
         L.append("")
     if used:
-        L += [r"\bibliographystyle{plain}", r"\bibliography{refs}", ""]
+        L += [r"\bibliographystyle{plainnat}", r"\bibliography{refs}", ""]
     used_prov = [p for p in paper.get("provenance") or []
                  if any(b.get("prov") == p["id"] for ch in paper["chapters"] for b in ch["blocks"])]
     if used_prov:
-        L += [r"\appendix", r"\section{" + ("可复现信息" if lang == "zh" else "Reproducibility information") + "}",
+        L += [r"\appendix", r"\section{" + ("可复现信息" if zh else "Reproducibility information") + "}",
               r"\begin{itemize}"]
         for p in used_prov:
-            L.append(r"\item " + tex_escape(_prov_text(p, lang).strip(" （）()").replace("出处：", "").replace("Source: ", "")))
+            L.append(r"\item " + tex_escape(_one_line(_prov_text(p, lang).strip(" （）()").replace("出处：", "").replace("Source: ", ""))))
         L += [r"\end{itemize}", ""]
     L += [r"\end{document}", ""]
     return "\n".join(L), used, list(dict.fromkeys(warn))
@@ -1013,9 +1159,9 @@ def _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters, in_abstr
         t = b["type"]
         prov = provs.get(b.get("prov"))
         if prov:
-            L.append("% " + _prov_text(prov, "zh").strip("（）").replace("\n", " "))
+            L.append("% " + _one_line(_prov_text(prov, "zh").strip("（）")))
         if t == "heading":
-            L.append((r"\paragraph{" if in_abstract else r"\subsection{") + tex_escape(b["text"]) + "}")
+            L.append((r"\paragraph{" if in_abstract else r"\subsection{") + tex_escape(_one_line(b["text"])) + "}")
         elif t == "paragraph":
             if b["text"].strip():
                 L += [_latex_inline(b["text"], labels, lang, cites_ok, warn), ""]
@@ -1025,11 +1171,21 @@ def _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters, in_abstr
                 if k not in cites_ok:
                     warn.append(f"引用键 {k} 不在研究笔记本的文献卡片里，没有写进正文")
             if good:
-                L += [r"\cite{" + ",".join(good) + "}", ""]
+                L += [r"\citep{" + ",".join(good) + "}", ""]
         elif t == "equation":
-            body = b.get("latex") or ""
-            env = "align" if ("\\\\" in body or "&" in body) else "equation"
-            L += [r"\begin{" + env + "}", body, r"\label{" + b["key"] + "}", r"\end{" + env + "}", ""]
+            body = _eq_body(b.get("latex") or "")
+            if not body:
+                continue
+            if not tex_balanced(body):
+                warn.append(f"公式 {b['key']} 的括号或环境不配对，已注释掉，请在 main.tex 里改好")
+                L += ["% 下面这个公式括号或环境不配对，已注释掉：", *("% " + x for x in body.splitlines()),
+                      r"\begin{equation}", r"\text{??}", r"\label{" + b["key"] + "}", r"\end{equation}", ""]
+                continue
+            if _multiline(body):
+                L += [r"\begin{equation}", r"\begin{aligned}", body, r"\end{aligned}", r"\label{" + b["key"] + "}",
+                      r"\end{equation}", ""]
+            else:
+                L += [r"\begin{equation}", body, r"\label{" + b["key"] + "}", r"\end{equation}", ""]
         elif t == "figure":
             if in_abstract:
                 continue
@@ -1038,10 +1194,11 @@ def _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters, in_abstr
             if not b.get("svg"):
                 L.append(r"\fbox{\parbox{0.8\linewidth}{\centering " + ("（此处放图）" if lang == "zh" else "(figure)") + "}}")
             elif b["key"] in rasters:
-                L.append(r"\includegraphics[width=0.9\linewidth]{" + name + "}")
+                L.append(r"\includegraphics[width=0.9\linewidth]{" + name + "." + rasters[b["key"]] + "}")
+                L.append(f"% 矢量原图：{name}.svg（可用 svg 宏包的 \\includesvg 换上）")
             else:
                 L.append(r"\includesvg[width=0.9\linewidth]{" + name + "}")
-            L += [r"\caption{" + _latex_inline(b.get("caption") or "", labels, lang, cites_ok, warn) + "}",
+            L += [r"\caption{" + _latex_inline(_one_line(b.get("caption") or ""), labels, lang, cites_ok, warn) + "}",
                   r"\label{" + b["key"] + "}", r"\end{figure}", ""]
         elif t == "table":
             if in_abstract:
@@ -1049,7 +1206,7 @@ def _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters, in_abstr
             heads, rows = b.get("headers") or [], b.get("rows") or []
             ncol = max([len(heads)] + [len(r) for r in rows] + [1])
             L += [r"\begin{table}[htbp]", r"\centering",
-                  r"\caption{" + _latex_inline(b.get("caption") or "", labels, lang, cites_ok, warn) + "}",
+                  r"\caption{" + _latex_inline(_one_line(b.get("caption") or ""), labels, lang, cites_ok, warn) + "}",
                   r"\label{" + b["key"] + "}", r"\begin{tabular}{l" + "c" * (ncol - 1) + "}", r"\toprule"]
             pad = lambda r: list(r) + [""] * (ncol - len(r))
             if heads:
@@ -1059,14 +1216,69 @@ def _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters, in_abstr
             L.append(r"\bottomrule")
             L.append(r"\end{tabular}")
             if b.get("note"):
-                L.append(r"\par\smallskip{\footnotesize " + _latex_inline(b["note"], labels, lang, cites_ok, warn) + "}")
+                L.append(r"\par\smallskip{\footnotesize " + _latex_inline(_one_line(b["note"]), labels, lang, cites_ok, warn) + "}")
             L += [r"\end{table}", ""]
     return L
 
 
-# ====================================================================== Markdown
+LATEXMKRC = ("# 用 XeLaTeX 编译（文中有中文）。Overleaf 和本地 latexmk 都会读这个文件。\n"
+             "$pdf_mode = 5;\n$postscript_mode = $dvi_mode = 0;\n")
+
+
+def _latex_readme(lang: str, cjk: bool, n_png: int, n_pdf: int, n_svg_only: int, cited: int) -> str:
+    if lang == "en":
+        lines = ["# LaTeX project (exported from SPC Lab console)", "",
+                 "## Open in Overleaf", "",
+                 "1. Overleaf → New Project → Upload Project → choose this zip file.",
+                 "2. Open `main.tex` and press Recompile."]
+        if cjk:
+            lines.append("3. The text contains Chinese, so it must be compiled with XeLaTeX. The included `latexmkrc` selects "
+                         "XeLaTeX automatically; if not, choose Menu → Compiler → XeLaTeX.")
+        lines += ["", "## Compile locally", "",
+                  "    latexmk -xelatex main.tex" if cjk else "    latexmk -pdf main.tex", "",
+                  "or run the engine, `bibtex main`, then the engine twice.", "",
+                  "## Files", "",
+                  "- `main.tex`: the paper (article class; amsmath, graphicx, booktabs, natbib, hyperref"
+                  + (", ctex for Chinese" if cjk else "") + ").",
+                  f"- `refs.bib`: only the {cited} references actually cited in the text (from the research notebook's paper cards).",
+                  f"- `figures/`: every figure as SVG (vector, editable); {n_png} also as PNG and {n_pdf} as PDF, used by `\\includegraphics`."]
+        if n_svg_only:
+            lines.append(f"- {n_svg_only} figure(s) only have SVG and use `\\includesvg` (svg package). Overleaf compiles "
+                         "this as is; locally you need Inkscape and `-shell-escape`, or convert the SVG to PDF.")
+        lines += ["", "## Tips", "",
+                  "- To submit to an Elsevier journal, switch the class to `elsarticle` (see the comment at the top of main.tex).",
+                  "- Every number filled in automatically carries its source (run, random seed, configuration hash) "
+                  "in a comment and in the appendix."]
+    else:
+        lines = ["# LaTeX 项目（SPC 科研控制台导出）", "",
+                 "## 在 Overleaf 打开", "",
+                 "1. Overleaf → New Project → Upload Project → 选这个 zip 文件。",
+                 "2. 打开 `main.tex`，点 Recompile。"]
+        if cjk:
+            lines.append("3. 文中有中文，必须用 XeLaTeX 编译。压缩包里的 `latexmkrc` 已经指定 XeLaTeX；"
+                         "如果没生效，在 Menu → Compiler 里选 XeLaTeX。")
+        lines += ["", "## 在本机编译", "",
+                  "    latexmk -xelatex main.tex" if cjk else "    latexmk -pdf main.tex", "",
+                  "或者依次运行：" + ("xelatex main → bibtex main → xelatex main → xelatex main" if cjk
+                                     else "pdflatex main → bibtex main → pdflatex main → pdflatex main"), "",
+                  "## 文件", "",
+                  "- `main.tex`：正文（article 文档类；amsmath、graphicx、booktabs、natbib、hyperref"
+                  + ("，中文用 ctex" if cjk else "") + "）。",
+                  f"- `refs.bib`：只含正文里真正引用到的 {cited} 篇文献（来自研究笔记本的文献卡片）。",
+                  f"- `figures/`：每张图都有 SVG（矢量，可编辑）；其中 {n_png} 张另有 PNG、{n_pdf} 张另有 PDF，正文用 `\\includegraphics` 插入。"]
+        if n_svg_only:
+            lines.append(f"- 有 {n_svg_only} 张图只有 SVG，用 svg 宏包的 `\\includesvg` 插入：Overleaf 可直接编译；"
+                         "本机需要安装 Inkscape 并加 `-shell-escape`，或先把 SVG 转成 PDF。")
+        lines += ["", "## 提示", "",
+                  "- 投 Elsevier 期刊可换成 `elsarticle` 文档类（见 main.tex 开头的注释）；中文期刊的参考文献格式可改用 gbt7714 宏包。",
+                  "- 自动填入的数字都在注释和附录“可复现信息”里注明出处（哪次运行、随机种子、配置指纹）。"]
+    return "\n".join(lines) + "\n"
+
+
+# ====================================================================== Markdown（Pandoc 风格）
 def _plain_inline(text: str, labels: Dict[str, Any], lang: str, cite_num: Dict[str, int], cites_ok: set,
                   warn: List[str], md: bool = True) -> str:
+    """交叉引用换成“图 2”，文献换成 [1, 2]（Word、预览用）。"""
     def ref(m):
         k = f"{m.group(1)}:{m.group(2)}"
         info = labels.get(k)
@@ -1087,6 +1299,22 @@ def _plain_inline(text: str, labels: Dict[str, Any], lang: str, cite_num: Dict[s
     return text
 
 
+def _pandoc_inline(text: str, labels: Dict[str, Any], lang: str, cites_ok: set, warn: List[str]) -> str:
+    """交叉引用换成“图 2”；文献保留 Pandoc 写法 [@a; @b]（只留文献卡片里有的键）。"""
+    def ref(m):
+        k = f"{m.group(1)}:{m.group(2)}"
+        info = labels.get(k)
+        return _ref_word(m.group(1), info["number"] if info else None, lang)
+
+    for a, b, keys in reversed(parse_cites(text)):
+        good = [k for k in keys if k in cites_ok]
+        for k in keys:
+            if k not in cites_ok:
+                warn.append(f"引用键 {k} 不在研究笔记本的文献卡片里，没有写进正文")
+        text = text[:a].rstrip(" \t") + ((" [" + "; ".join("@" + k for k in good) + "]") if good else "") + text[b:]
+    return _REF_TOKEN.sub(ref, text)
+
+
 def _cite_order(paper: Dict[str, Any], cites_ok: set) -> Dict[str, int]:
     order: Dict[str, int] = {}
     for ch in paper["chapters"]:
@@ -1100,71 +1328,142 @@ def _cite_order(paper: Dict[str, Any], cites_ok: set) -> Dict[str, int]:
 def _ref_line(card: Dict[str, Any]) -> str:
     parts = [card.get("author") or "", f"({card['year']})" if card.get("year") else "", card.get("title") or "",
              card.get("venue") or "", f"doi:{card['doi']}" if card.get("doi") else ""]
-    return ". ".join(p.strip().rstrip(".") for p in parts if p and str(p).strip()) + "."
+    return ". ".join(str(p).strip().rstrip(".") for p in parts if p and str(p).strip()) + "."
 
 
-def to_markdown(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]]) -> Tuple[str, List[str], List[str]]:
+def _yaml_str(s: str) -> str:
+    return json.dumps(_one_line(s), ensure_ascii=False)
+
+
+def to_markdown(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]],
+                figs: Optional[Dict[str, str]] = None) -> Tuple[str, List[str], List[str]]:
+    """Pandoc 风格的 Markdown：YAML 头（title / author / lang / bibliography）、$…$ 与 $$…$$ 公式、[@键] 引用、
+    图片链接到 figures/。figs：{图键: 'png'|'svg'}，默认链接 SVG。返回 (文字, 引用到的键, 提示)。"""
     lang = paper.get("lang", "zh")
+    zh = lang == "zh"
     num = numbering(paper)
     labels = num["labels"]
     warn: List[str] = [f"交叉引用 [[{k}]] 找不到对应的图、表或公式" for k in num["missing_refs"]]
     cites_ok = set(cards)
     order = _cite_order(paper, cites_ok)
     provs = {p["id"]: p for p in paper.get("provenance") or []}
+    figs = figs or {}
     W = PREFIX[lang]
-    out = [f"# {paper.get('title') or ''}", ""]
+    P = lambda s: _pandoc_inline(s, labels, lang, cites_ok, warn)
+    head = ["---", f"title: {_yaml_str(paper.get('title') or '')}"]
     if paper.get("author"):
-        out += [paper["author"], ""]
+        head.append(f"author: {_yaml_str(paper['author'])}")
+    head += [f"lang: {'zh-CN' if zh else 'en-US'}", "bibliography: refs.bib", "link-citations: true"]
+    abstract = next((c for c in paper["chapters"] if c["key"] == "abstract"), None)
+    abs_lines: List[str] = []
+    for b in (abstract or {}).get("blocks") or []:
+        if b["type"] == "heading":
+            abs_lines += [f"**{_one_line(b['text'])}**", ""]
+        elif b["type"] == "paragraph" and b["text"].strip():
+            abs_lines += [P(b["text"]), ""]
+        elif b["type"] == "citation":
+            good = [k for k in b.get("keys") or [] if k in cites_ok]
+            if good:
+                abs_lines += ["[" + "; ".join("@" + k for k in good) + "]", ""]
+        elif b["type"] == "equation" and (b.get("latex") or "").strip():
+            abs_lines += ["$$" + _eq_body(b["latex"]) + "$$", ""]
+    if abs_lines:
+        head.append("abstract: |")
+        head += [("  " + x) if x else "" for x in "\n".join(abs_lines).strip().split("\n")]
+    head += ["---", ""]
+    out = head
     for ch in paper["chapters"]:
-        if ch["key"] == "references":
+        if ch["key"] in ("references", "abstract"):
             continue
-        out += [f"## {ch['title']}", ""]
+        out += [f"# {_one_line(ch['title'])}", ""]
         for b in ch["blocks"]:
             t = b["type"]
-            P = lambda s: _plain_inline(s, labels, lang, order, cites_ok, warn)
+            prov = _prov_text(provs.get(b.get("prov")), lang)
             if t == "heading":
-                out += [f"### {b['text']}", ""]
+                out += [f"## {_one_line(b['text'])}", ""]
             elif t == "paragraph" and b["text"].strip():
                 out += [P(b["text"]), ""]
             elif t == "citation":
-                good = [str(order[k]) for k in b.get("keys") or [] if k in order]
+                good = [k for k in b.get("keys") or [] if k in cites_ok]
+                for k in b.get("keys") or []:
+                    if k not in cites_ok:
+                        warn.append(f"引用键 {k} 不在研究笔记本的文献卡片里，没有写进正文")
                 if good:
-                    out += [f"[{', '.join(good)}]", ""]
+                    out += ["[" + "; ".join("@" + k for k in good) + "]", ""]
             elif t == "equation":
+                body = _eq_body(b.get("latex") or "")
+                if not body:
+                    continue
                 n = labels.get(b["key"], {}).get("number")
-                out += ["$$", (b.get("latex") or "") + (f" \\tag{{{n}}}" if n else ""), "$$", ""]
+                if _multiline(body):
+                    body = "\\begin{aligned}\n" + body + "\n\\end{aligned}"
+                out += ["$$", body + (f" \\qquad ({n})" if n else ""), "$$", ""]
             elif t == "figure":
                 n = labels.get(b["key"], {}).get("number")
-                cap = f"{W['fig']} {n}  {P(b.get('caption') or '')}" + _prov_text(provs.get(b.get("prov")), lang)
+                cap = _one_line(f"{W['fig']} {n}  {P(b.get('caption') or '')}" + prov)
                 if b.get("svg"):
-                    out += [f"![{cap}](figures/{_fig_name(b['key'])}.svg)", ""]
-                out += [f"*{cap}*", ""]
+                    ext = figs.get(b["key"], "svg")
+                    out += [f"![{cap}](figures/{_fig_name(b['key'])}.{ext})", ""]
+                else:
+                    out += [f"*{cap}（此处放图）*" if zh else f"*{cap} (figure goes here)*", ""]
             elif t == "table":
                 n = labels.get(b["key"], {}).get("number")
-                cap = f"{W['tab']} {n}  {P(b.get('caption') or '')}" + _prov_text(provs.get(b.get("prov")), lang)
+                cap = _one_line(f"{W['tab']} {n}  {P(b.get('caption') or '')}" + prov)
                 heads, rows = b.get("headers") or [], b.get("rows") or []
                 ncol = max([len(heads)] + [len(r) for r in rows] + [1])
-                cell = lambda c: P(str(c)).replace("|", "\\|").replace("\n", " ")
+                cell = lambda c: _one_line(P(str(c))).replace("|", "\\|")
                 pad = lambda r: list(r) + [""] * (ncol - len(r))
-                out += [f"**{cap}**", "", "| " + " | ".join(cell(h) for h in pad(heads or [""] * ncol)) + " |",
-                        "|" + "|".join(["---"] * ncol) + "|"]
+                out += [f"Table: {cap}", "", "| " + " | ".join(cell(h) for h in pad(heads or [""] * ncol)) + " |",
+                        "|" + "|".join([":---"] + [":---:"] * (ncol - 1)) + "|"]
                 out += ["| " + " | ".join(cell(c) for c in pad(r)) + " |" for r in rows]
                 if b.get("note"):
-                    out += ["", f"*{P(b['note'])}*"]
+                    out += ["", f"*{_one_line(P(b['note']))}*"]
                 out.append("")
-    if order:
-        out += [f"## {next(c['title'] for c in paper['chapters'] if c['key'] == 'references')}", ""]
-        for k, n in sorted(order.items(), key=lambda kv: kv[1]):
-            out.append(f"[{n}] {_ref_line(cards[k])}")
+    used_prov = [p for p in paper.get("provenance") or []
+                 if any(b.get("prov") == p["id"] for ch in paper["chapters"] for b in ch["blocks"])]
+    if used_prov:
+        out += ["# " + ("可复现信息" if zh else "Reproducibility information") + " {.unnumbered}", ""]
+        out += ["- " + _one_line(_prov_text(p, lang).strip(" （）()").replace("出处：", "").replace("Source: ", ""))
+                for p in used_prov]
         out.append("")
+    if order:
+        ref_title = next(c["title"] for c in paper["chapters"] if c["key"] == "references")
+        out += [f"# {ref_title} {{.unnumbered}}", "", "::: {#refs}", ":::", ""]
     return "\n".join(out), [k for k in order], list(dict.fromkeys(warn))
+
+
+def _markdown_readme(lang: str, cjk: bool) -> str:
+    eng = " --pdf-engine=xelatex -V CJKmainfont=\"Songti SC\"" if cjk else ""
+    if lang == "en":
+        lines = ["# Markdown paper (Pandoc flavour, exported from SPC Lab console)", "",
+                 "- `paper.md`: YAML header (title, author, abstract, bibliography), `$…$` / `$$…$$` math, `[@key]` citations.",
+                 "- `refs.bib`: the cited references; `figures/`: SVG (and PNG when the page drew them).", "",
+                 "Convert with Pandoc (https://pandoc.org):", "",
+                 "    pandoc paper.md --citeproc -o paper.docx",
+                 "    pandoc paper.md --citeproc -s -o paper.tex",
+                 f"    pandoc paper.md --citeproc{eng} -o paper.pdf", "",
+                 "Add `--csl some-style.csl` for a journal's reference style. Typora, Obsidian and VS Code show the text "
+                 "and math too (citations stay as [@key] there)."]
+    else:
+        lines = ["# Markdown 论文（Pandoc 风格，SPC 科研控制台导出）", "",
+                 "- `paper.md`：YAML 头（题目、作者、摘要、参考文献文件）、`$…$` / `$$…$$` 公式、`[@键]` 引用。",
+                 "- `refs.bib`：正文引用到的文献；`figures/`：图（SVG；网页画了位图时另有 PNG）。", "",
+                 "用 Pandoc（https://pandoc.org）转换：", "",
+                 "    pandoc paper.md --citeproc -o paper.docx",
+                 "    pandoc paper.md --citeproc -s -o paper.tex",
+                 f"    pandoc paper.md --citeproc{eng} -o paper.pdf", "",
+                 "加 `--csl 某期刊.csl` 可换参考文献格式。Typora、Obsidian、VS Code 也能直接看正文和公式（引用显示为 [@键]）。"]
+    return "\n".join(lines) + "\n"
 
 
 # ====================================================================== Word
 def to_docx(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]], pngs: Dict[str, bytes]) -> Tuple[bytes, List[str]]:
-    """用 report.py 的 Word 构件（段落、表格、图片、样式）写论文；图片需要网页先把 SVG 画成 PNG（pngs：图键 → PNG 字节）。"""
-    R = report
+    """论文 → .docx 字节（模板和包结构见 paper_docx.py）。公式写成 Word 原生公式（OMML），转不了的按文字写入并提示。
+    图需要网页先把 SVG 画成 PNG（pngs：图键 → PNG 字节）；文献按首次出现编号 [1]，文末列参考文献。"""
+    from . import omml
+    from . import paper_docx as D
     lang = paper.get("lang", "zh")
+    zh = lang == "zh"
     num = numbering(paper)
     labels = num["labels"]
     warn: List[str] = [f"交叉引用 [[{k}]] 找不到对应的图、表或公式" for k in num["missing_refs"]]
@@ -1172,85 +1471,183 @@ def to_docx(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]], pngs: Dict[
     order = _cite_order(paper, cites_ok)
     provs = {p["id"]: p for p in paper.get("provenance") or []}
     W = PREFIX[lang]
-    P = lambda s: _plain_inline(s, labels, lang, order, cites_ok, warn, md=False)
-    body = [R._p(R._run(paper.get("title") or ""), style="Title", align="center")]
+    seq_name = {"fig": "Figure", "tab": "Table", "eq": "Equation"}
+    P = lambda s: _plain_inline(s, labels, lang, order, cites_ok, warn, md=True)
+    body = [D.para(D.run(_one_line(paper.get("title") or "")), "Title")]
     if paper.get("author"):
-        body.append(R._p(R._run(paper["author"], size=10, color="6B776F"), align="center", space_after=160))
+        body.append(D.para(D.run(_one_line(paper["author"])), "Author"))
     media: List[Tuple[str, bytes, str]] = []
+
+    def label_runs(kind: str, n: Optional[int]) -> str:
+        return D.run(W[kind] + " ") + D.field(f"SEQ {seq_name[kind]} \\* ARABIC", str(n or "?"))
+
     for ch in paper["chapters"]:
-        if ch["key"] == "references":
+        if ch["key"] == "references" or not ch["blocks"]:
             continue
-        if not ch["blocks"]:
-            continue
-        body.append(R._p(R._run(ch["title"]), style="Heading1", keep_next=True))
+        in_abs = ch["key"] == "abstract"
+        text_style = "Abstract" if in_abs else "BodyText"
+        body.append(D.para(D.run(_one_line(ch["title"])), "AbstractHeading" if in_abs else "Heading1"))
         for b in ch["blocks"]:
             t = b["type"]
-            prov = provs.get(b.get("prov"))
+            prov = _prov_text(provs.get(b.get("prov")), lang)
             if t == "heading":
-                body.append(R._p(R._run(b["text"]), style="Heading2", keep_next=True))
+                body.append(D.para(D.run(_one_line(b["text"]), bold=True), text_style, keep_next=True) if in_abs
+                            else D.para(D.run(_one_line(b["text"])), "Heading2"))
             elif t == "paragraph" and b["text"].strip():
-                body.append(R._p(R._run(P(b["text"]), size=10.5)))
+                for part in re.split(r"\n\s*\n", b["text"].strip()):
+                    body.append(D.para(D.rich(P(part), warn), text_style))
             elif t == "citation":
                 good = [str(order[k]) for k in b.get("keys") or [] if k in order]
+                for k in b.get("keys") or []:
+                    if k not in cites_ok:
+                        warn.append(f"引用键 {k} 不在研究笔记本的文献卡片里，没有写进正文")
                 if good:
-                    body.append(R._p(R._run(f"[{', '.join(good)}]", size=10.5)))
+                    body.append(D.para(D.run(f"[{', '.join(good)}]"), text_style))
             elif t == "equation":
+                src = _eq_body(b.get("latex") or "")
+                if not src:
+                    continue
                 n = labels.get(b["key"], {}).get("number")
-                body.append(R._p(R._run((b.get("latex") or "") + (f"    ({n})" if n else ""), size=9.5), style="Code", align="center"))
+                om = omml.to_omml(src, display=True)
+                if om is None:
+                    warn.append(f"公式 {b['key']} 有 Word 公式不支持的写法，按 LaTeX 文字写入（可在 Word 里用“公式 → LaTeX”转换）")
+                    om = D.run(src, italic=True)
+                body.append(D.equation_table(om, D.run("(") + D.field("SEQ Equation \\* ARABIC", str(n or "?")) + D.run(")")))
             elif t == "figure":
+                if in_abs:
+                    continue
                 n = labels.get(b["key"], {}).get("number")
                 png = pngs.get(b["key"])
                 if png:
-                    w, h = R.png_size(png)
+                    try:
+                        w, h = D.png_size(png)
+                    except ValueError:
+                        png = None
+                if png:
                     idx = len(media) + 1
                     rid = f"rIdImg{idx}"
                     media.append((f"media/image{idx}.png", png, rid))
-                    body.append(R._p(R._drawing(rid, idx, f"figure{idx}", w, h, R.PAGE_TEXT_WIDTH_CM), align="center",
-                                     keep_next=True, space_after=40))
+                    body.append(D.para(D.drawing(rid, 100 + idx, f"figure {idx}", w, h), "Figure"))
                 else:
-                    body.append(R._p(R._run("〔图片未随导出提供：请在 LaTeX 压缩包的 figures 文件夹里找到 SVG 后插入〕" if lang == "zh"
-                                            else "[Image not included: insert the SVG from the LaTeX bundle's figures folder]",
-                                            italic=True, size=9, color="8A948E"), align="center", keep_next=True))
-                cap = f"{W['fig']} {n}  {P(b.get('caption') or '')}" + _prov_text(prov, lang)
-                body.append(R._p(R._run(cap, size=9.5), style="Caption", align="center", space_after=200))
+                    body.append(D.para(D.run("〔此处插图：图未随导出提供 PNG，可从 LaTeX 或 Markdown 压缩包的 figures 文件夹插入 SVG〕" if zh
+                                             else "[Figure: no PNG was included; insert the SVG from the figures folder of the "
+                                                  "LaTeX or Markdown bundle]", italic=True), "Figure"))
+                body.append(D.para(label_runs("fig", n) + D.run("  ") + D.rich(_one_line(P(b.get("caption") or "")), warn)
+                                   + D.run(prov), "Caption"))
+            elif t == "table":
+                if in_abs:
+                    continue
+                n = labels.get(b["key"], {}).get("number")
+                body.append(D.para(label_runs("tab", n) + D.run("  ") + D.rich(_one_line(P(b.get("caption") or "")), warn)
+                                   + D.run(prov), "Caption", keep_next=True))
+                body.append(D.three_line_table(b.get("headers") or [], b.get("rows") or [],
+                                               lambda c, head: D.rich(_one_line(P(str(c))), warn, bold=head)))
+                body.append(D.para(D.rich(_one_line(P(b.get("note") or "")), warn), "TableNote"))
+    used_prov = [p for p in paper.get("provenance") or []
+                 if any(b.get("prov") == p["id"] for ch in paper["chapters"] for b in ch["blocks"])]
+    if order:
+        body.append(D.para(D.run(next(c["title"] for c in paper["chapters"] if c["key"] == "references")), "HeadingUnnumbered"))
+        for k, n in sorted(order.items(), key=lambda kv: kv[1]):
+            body.append(D.para(D.run(f"[{n}]\t{_ref_line(cards[k])}"), "Bibliography"))
+    if used_prov:
+        body.append(D.para(D.run("可复现信息" if zh else "Reproducibility information"), "HeadingUnnumbered"))
+        for p in used_prov:
+            body.append(D.para(D.run(_one_line(_prov_text(p, lang).strip(" （）()").replace("出处：", "").replace("Source: ", ""))),
+                               "Provenance"))
+    data = D.package(body, media, _one_line(paper.get("title") or ""), _one_line(paper.get("author") or ""), lang)
+    return data, list(dict.fromkeys(warn))
+
+
+# ====================================================================== 打印预览（HTML，可在浏览器里另存为 PDF；不是交付稿）
+def to_html(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]]) -> Tuple[str, List[str]]:
+    import html as H
+    lang = paper.get("lang", "zh")
+    zh = lang == "zh"
+    num = numbering(paper)
+    labels = num["labels"]
+    warn: List[str] = []
+    cites_ok = set(cards)
+    order = _cite_order(paper, cites_ok)
+    provs = {p["id"]: p for p in paper.get("provenance") or []}
+    W = PREFIX[lang]
+    P = lambda s: _plain_inline(s, labels, lang, order, cites_ok, warn, md=True)
+
+    def inline(s: str) -> str:
+        out = []
+        for is_math, seg in split_math(P(s)):
+            if is_math:
+                out.append(f'<span class="tex">{H.escape(seg)}</span>')
+            else:
+                e = H.escape(seg.replace("\\$", "$"))
+                out.append(re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", e).replace("\n", "<br>"))
+        return "".join(out)
+
+    parts = [f'<h1 class="title">{H.escape(paper.get("title") or "")}</h1>']
+    if paper.get("author"):
+        parts.append(f'<p class="author">{H.escape(paper["author"])}</p>')
+    sec = 0
+    for ch in paper["chapters"]:
+        if ch["key"] == "references" or not ch["blocks"]:
+            continue
+        if ch["key"] == "abstract":
+            parts.append(f'<h2 class="abs">{H.escape(ch["title"])}</h2><div class="abstract">')
+        else:
+            sec += 1
+            parts.append(f"<h2>{sec} {H.escape(ch['title'])}</h2>")
+        for b in ch["blocks"]:
+            t = b["type"]
+            prov = H.escape(_prov_text(provs.get(b.get("prov")), lang))
+            if t == "heading":
+                parts.append(f"<h3>{H.escape(b['text'])}</h3>")
+            elif t == "paragraph" and b["text"].strip():
+                parts += [f"<p>{inline(x)}</p>" for x in re.split(r"\n\s*\n", b["text"].strip())]
+            elif t == "citation":
+                good = [str(order[k]) for k in b.get("keys") or [] if k in order]
+                if good:
+                    parts.append(f"<p>[{', '.join(good)}]</p>")
+            elif t == "equation" and (b.get("latex") or "").strip():
+                n = labels.get(b["key"], {}).get("number")
+                parts.append(f'<div class="eq"><span class="tex">{H.escape(_eq_body(b["latex"]))}</span><span class="eqn">({n})</span></div>')
+            elif t == "figure":
+                n = labels.get(b["key"], {}).get("number")
+                parts.append(f'<div class="fig">{b.get("svg") or ""}<p class="cap">{W["fig"]} {n}　{inline(b.get("caption") or "")}{prov}</p></div>')
             elif t == "table":
                 n = labels.get(b["key"], {}).get("number")
-                cap = f"{W['tab']} {n}  {P(b.get('caption') or '')}" + _prov_text(prov, lang)
-                body.append(R._p(R._run(cap, bold=True, size=9.5), style="Caption", keep_next=True))
-                body.append(R._table([P(h) for h in b.get("headers") or []], [[P(c) for c in r] for r in b.get("rows") or []]))
-                body.append(R._p(R._run(P(b.get("note") or ""), italic=True, size=9, color="6B776F") if b.get("note") else "",
-                                 space_after=160))
+                heads = "".join(f"<th>{inline(str(h))}</th>" for h in b.get("headers") or [])
+                rows = "".join("<tr>" + "".join(f"<td>{inline(str(c))}</td>" for c in r) + "</tr>" for r in b.get("rows") or [])
+                note = f'<p class="note">{inline(b["note"])}</p>' if b.get("note") else ""
+                parts.append(f'<p class="cap">{W["tab"]} {n}　{inline(b.get("caption") or "")}{prov}</p>'
+                             f"<table>{'<tr>' + heads + '</tr>' if heads else ''}{rows}</table>{note}")
+        if ch["key"] == "abstract":
+            parts.append("</div>")
     if order:
-        body.append(R._p(R._run(next(c["title"] for c in paper["chapters"] if c["key"] == "references")), style="Heading1", keep_next=True))
-        for k, n in sorted(order.items(), key=lambda kv: kv[1]):
-            body.append(R._p(R._run(f"[{n}] {_ref_line(cards[k])}", size=10), space_after=60))
-    sect = ('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1418" '
-            'w:left="1134" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>')
-    document = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document {R._NS}><w:body>'
-                + "".join(body) + sect + "</w:body></w:document>")
-    rels = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-            '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
-            '<Relationship Id="rIdStyles" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>']
-    for path, _, rid in media:
-        rels.append(f'<Relationship Id="{rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="{path}"/>')
-    rels.append("</Relationships>")
-    now = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-        z.writestr("[Content_Types].xml", R.CONTENT_TYPES)
-        z.writestr("_rels/.rels", R.ROOT_RELS)
-        z.writestr("word/document.xml", document)
-        z.writestr("word/styles.xml", R.STYLES)
-        z.writestr("word/_rels/document.xml.rels", "".join(rels))
-        for path, data, _ in media:
-            z.writestr("word/" + path, data)
-        z.writestr("docProps/core.xml", R.CORE.format(title=R._x(paper.get("title") or "", 200),
-                                                      author=R._x(paper.get("author") or "SPC Lab", 200), now=now))
-        z.writestr("docProps/app.xml", R.APP)
-    return buf.getvalue(), list(dict.fromkeys(warn))
+        parts.append(f"<h2>{H.escape(next(c['title'] for c in paper['chapters'] if c['key'] == 'references'))}</h2>")
+        parts += [f'<p class="ref">[{n}] {H.escape(_ref_line(cards[k]))}</p>' for k, n in sorted(order.items(), key=lambda kv: kv[1])]
+    css = ("@page{size:A4;margin:25mm}body{font-family:'Times New Roman','Songti SC',SimSun,serif;color:#111;max-width:760px;"
+           "margin:24px auto;line-height:1.6;font-size:15px}h1.title{text-align:center;font-size:24px}.author{text-align:center}"
+           "h2{font-size:18px;margin-top:26px;page-break-after:avoid}h2.abs{text-align:center;font-size:16px}"
+           ".abstract{margin:0 6%;font-size:14px}h3{font-size:16px;page-break-after:avoid}p{text-align:justify}"
+           ".tex{font-family:Menlo,Consolas,monospace;font-size:13px;color:#24476b}"
+           ".eq{display:flex;justify-content:center;align-items:center;margin:10px 0;position:relative}.eqn{position:absolute;right:0}"
+           ".fig{text-align:center;page-break-inside:avoid;margin:12px 0}.fig svg{max-width:100%;height:auto}"
+           ".cap{text-align:center;font-size:13px;margin:4px 0 12px}table{border-collapse:collapse;margin:4px auto 8px;font-size:13px;"
+           "border-top:2px solid #000;border-bottom:2px solid #000}th{border-bottom:1px solid #000}th,td{padding:3px 10px;text-align:center}"
+           ".note{font-size:12px;text-align:center}.ref{padding-left:2em;text-indent:-2em;margin:3px 0;font-size:13px}"
+           ".banner{background:#fff7e0;border:1px solid #e8d49a;padding:6px 10px;font-size:12px}@media print{.banner{display:none}body{margin:0}}")
+    banner = ("这是打印预览（PDF 预览），不是交付稿：公式显示为 LaTeX 写法。正式稿请导出 LaTeX、Word 或 Markdown。"
+              "在打印窗口里选“存储为 PDF”可得到预览用的 PDF。" if zh else
+              "This is a print preview (PDF preview), not a deliverable: equations are shown as LaTeX source. Export LaTeX, "
+              "Word or Markdown for the real manuscript. Choose “Save as PDF” in the print dialog for a preview PDF.")
+    doc = (f'<!DOCTYPE html><html lang="{"zh-CN" if zh else "en"}"><head><meta charset="utf-8">'
+           f"<title>{H.escape(paper.get('title') or 'paper')}</title><style>{css}</style></head><body>"
+           f'<p class="banner">{banner}</p>' + "\n".join(parts) + "</body></html>")
+    return doc, list(dict.fromkeys(warn))
 
 
 # ====================================================================== 导出入口
+FORMATS = ("latex", "markdown", "docx", "preview")
+
+
 def _rasters(req_rasters: Any) -> Dict[str, Dict[str, bytes]]:
     """网页画好的位图：{图键: {png?: base64, jpeg?: base64}} → 字节（检查格式）。"""
     out: Dict[str, Dict[str, bytes]] = {}
@@ -1280,59 +1677,112 @@ def _fname(s: str) -> str:
     return (s or "paper")[:80]
 
 
+def _figs(paper: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return [b for ch in paper["chapters"] for b in ch["blocks"] if b["type"] == "figure" and b.get("svg")]
+
+
+def latex_files(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]], rs: Dict[str, Dict[str, bytes]],
+                dpi: float = 300) -> Tuple[Dict[str, bytes], Dict[str, Any]]:
+    """LaTeX 项目的全部文件 {相对路径: 字节}（Overleaf 可直接上传）和附带信息 {text, bib, cited, warnings}。
+    位图优先用 PNG（无损，线图清楚）；只有 JPEG 时包成 PDF。"""
+    kinds: Dict[str, str] = {}
+    files: Dict[str, bytes] = {}
+    for b in _figs(paper):
+        name = _fig_name(b["key"])
+        files[f"figures/{name}.svg"] = b["svg"].encode("utf-8")
+        r = rs.get(b["key"]) or {}
+        if r.get("png"):
+            files[f"figures/{name}.png"] = r["png"]
+            kinds[b["key"]] = "png"
+        elif r.get("jpeg"):
+            w, h, comps = report.jpeg_info(r["jpeg"])
+            files[f"figures/{name}.pdf"] = report._pdf_with_image(r["jpeg"], w, h, comps, w * 72.0 / dpi, h * 72.0 / dpi,
+                                                                  b.get("caption") or name)
+            kinds[b["key"]] = "pdf"
+    tex, used, warn = to_latex(paper, cards, kinds)
+    bib = bib_for(used, cards)
+    cjk = _needs_cjk(paper)
+    out: Dict[str, bytes] = {"main.tex": tex.encode("utf-8"),
+                             "refs.bib": (bib or "% 正文没有引用文献\n").encode("utf-8")}
+    if cjk:
+        out["latexmkrc"] = LATEXMKRC.encode("utf-8")
+    n_png = sum(1 for v in kinds.values() if v == "png")
+    n_pdf = sum(1 for v in kinds.values() if v == "pdf")
+    out["README.md"] = _latex_readme(paper.get("lang", "zh"), cjk, n_png, n_pdf, len(_figs(paper)) - len(kinds),
+                                     len(used)).encode("utf-8")
+    out.update(files)
+    return out, {"text": tex, "bib": bib, "cited": used, "warnings": warn}
+
+
+def markdown_files(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]],
+                   rs: Dict[str, Dict[str, bytes]]) -> Tuple[Dict[str, bytes], Dict[str, Any]]:
+    figs = {b["key"]: ("png" if (rs.get(b["key"]) or {}).get("png") else "svg") for b in _figs(paper)}
+    md, used, warn = to_markdown(paper, cards, figs)
+    out: Dict[str, bytes] = {"paper.md": md.encode("utf-8"),
+                             "refs.bib": (bib_for(used, cards) or "% 正文没有引用文献\n").encode("utf-8"),
+                             "README.md": _markdown_readme(paper.get("lang", "zh"), _needs_cjk(paper)).encode("utf-8")}
+    for b in _figs(paper):
+        out[f"figures/{_fig_name(b['key'])}.svg"] = b["svg"].encode("utf-8")
+        png = (rs.get(b["key"]) or {}).get("png")
+        if png:
+            out[f"figures/{_fig_name(b['key'])}.png"] = png
+    return out, {"text": md, "cited": used, "warnings": warn}
+
+
+def _zip(files: Dict[str, bytes]) -> bytes:
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for k, v in files.items():
+            z.writestr(k, v)
+    return buf.getvalue()
+
+
 def export(paper: Dict[str, Any], fmt: str, rasters: Any = None, dpi: Any = 300) -> Dict[str, Any]:
+    """fmt：latex（默认推荐，Overleaf 压缩包）| markdown（Pandoc 压缩包）| docx（Word）| preview（打印预览 HTML，不是交付稿）。"""
+    if fmt not in FORMATS:
+        raise InputError("导出格式须为 latex、markdown、docx 或 preview（PDF 预览）")
     paper, _ = clean_paper(paper)
     cards = card_map()
     rs = _rasters(rasters)
     base = _fname(paper.get("title") or "paper")
-    figs = [b for ch in paper["chapters"] for b in ch["blocks"] if b["type"] == "figure" and b.get("svg")]
+    d = float(dpi) if isinstance(dpi, (int, float)) and 72 <= dpi <= 1200 else 300.0
+    b64 = lambda data: base64.b64encode(data).decode("ascii")
     if fmt == "latex":
-        kinds: Dict[str, str] = {}
-        files: Dict[str, bytes] = {}
-        d = dpi if isinstance(dpi, (int, float)) and 72 <= dpi <= 1200 else 300
-        for b in figs:
-            name = _fig_name(b["key"])
-            files[f"figures/{name}.svg"] = b["svg"].encode("utf-8")
-            r = rs.get(b["key"]) or {}
-            if r.get("jpeg"):
-                w, h, comps = report.jpeg_info(r["jpeg"])
-                files[f"figures/{name}.pdf"] = report._pdf_with_image(r["jpeg"], w, h, comps, w * 72.0 / d, h * 72.0 / d,
-                                                                      b.get("caption") or name)
-                kinds[b["key"]] = "pdf"
-            elif r.get("png"):
-                files[f"figures/{name}.png"] = r["png"]
-                kinds[b["key"]] = "png"
-        tex, used, warn = to_latex(paper, cards, kinds)
-        bib = bib_for(used, cards)
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr("main.tex", tex)
-            z.writestr("refs.bib", bib or "% 正文没有引用文献\n")
-            for k, v in files.items():
-                z.writestr(k, v)
-            z.writestr("README.txt", ("由 SPC 科研控制台导出。\n"
-                                      "main.tex 是正文，refs.bib 只含正文引用到的文献（来自研究笔记本的文献卡片），figures/ 里是图（SVG，"
-                                      "若网页提供了位图则另有同名 PDF/PNG）。\n"
-                                      "编译：xelatex main && bibtex main && xelatex main && xelatex main\n"))
-        data = buf.getvalue()
-        return {"filename": base + "_latex.zip", "mime": "application/zip", "base64": base64.b64encode(data).decode("ascii"),
-                "bytes": len(data), "warnings": warn, "cited": used, "text": tex, "bib": bib}
+        files, info = latex_files(paper, cards, rs, d)
+        data = _zip(files)
+        return {"filename": base + "_latex.zip", "mime": "application/zip", "base64": b64(data), "bytes": len(data),
+                "warnings": info["warnings"], "cited": info["cited"], "text": info["text"], "bib": info["bib"],
+                "files": sorted(files)}
     if fmt == "markdown":
-        md, used, warn = to_markdown(paper, cards)
-        buf = io.BytesIO()
-        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
-            z.writestr("paper.md", md)
-            z.writestr("refs.bib", bib_for(used, cards) or "% 正文没有引用文献\n")
-            for b in figs:
-                z.writestr(f"figures/{_fig_name(b['key'])}.svg", b["svg"].encode("utf-8"))
-        data = buf.getvalue()
-        return {"filename": base + "_markdown.zip", "mime": "application/zip", "base64": base64.b64encode(data).decode("ascii"),
-                "bytes": len(data), "warnings": warn, "cited": used, "text": md}
+        files, info = markdown_files(paper, cards, rs)
+        data = _zip(files)
+        return {"filename": base + "_markdown.zip", "mime": "application/zip", "base64": b64(data), "bytes": len(data),
+                "warnings": info["warnings"], "cited": info["cited"], "text": info["text"], "files": sorted(files)}
     if fmt == "docx":
         data, warn = to_docx(paper, cards, {k: v["png"] for k, v in rs.items() if v.get("png")})
-        missing = [b["key"] for b in figs if not (rs.get(b["key"]) or {}).get("png")]
+        missing = [b["key"] for b in _figs(paper) if not (rs.get(b["key"]) or {}).get("png")]
         if missing:
             warn.append(f"有 {len(missing)} 张图没有随导出提供 PNG，Word 里留了占位说明")
         return {"filename": base + ".docx", "mime": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-                "base64": base64.b64encode(data).decode("ascii"), "bytes": len(data), "warnings": warn}
-    raise InputError("导出格式须为 latex、markdown 或 docx")
+                "base64": b64(data), "bytes": len(data), "warnings": warn}
+    html_doc, warn = to_html(paper, cards)
+    data = html_doc.encode("utf-8")
+    return {"filename": base + "_preview.html", "mime": "text/html", "base64": b64(data), "bytes": len(data),
+            "warnings": warn, "html": html_doc}
+
+
+def project_files(paper: Dict[str, Any], cards: Optional[Dict[str, Dict[str, Any]]] = None) -> Tuple[List[Tuple[str, bytes]], List[str]]:
+    """整个项目导出时，一篇论文的可编辑版本：latex/（Overleaf 项目）、markdown/（Pandoc）、Word。
+    服务端没有位图，图在 LaTeX 里用 \\includesvg、在 Markdown 里链接 SVG、在 Word 里留占位。
+    返回 ([(相对路径, 字节)], 提示)。"""
+    clean, _ = clean_paper(paper)
+    if cards is None:
+        cards = card_map()
+    out: List[Tuple[str, bytes]] = []
+    files, info = latex_files(clean, cards, {})
+    out += [("latex/" + k, v) for k, v in files.items()]
+    files, info2 = markdown_files(clean, cards, {})
+    out += [("markdown/" + k, v) for k, v in files.items()]
+    data, warn = to_docx(clean, cards, {})
+    out.append((_fname(clean.get("title") or "paper") + ".docx", data))
+    return out, list(dict.fromkeys(info["warnings"] + info2["warnings"] + warn))

@@ -594,7 +594,7 @@ TOOLS: List[Tool] = [
          "problem": {"type": "string", "enum": ["statistical", "economic"]},
          "chart": {"type": "string", "enum": ["ewma", "cusum"]}, "delta": {"type": "number"},
          "delta_hi": {"type": "number"}, "arl0": {"type": "number"},
-         "methods": {"type": "array", "items": {"type": "string", "enum": ["ga", "pso", "sa", "grid"]}},
+         "methods": {"type": "array", "items": {"type": "string", "enum": ["ga", "pso", "sa", "grid", "bo", "ga_gp", "pso_gp"]}},
          "budget": {"type": "integer"}, "seed": {"type": "integer"}, "params": {"type": "object"},
          "n_max": {"type": "integer"}, "min_arl0": {"type": "number"}, "max_arl1": {"type": "number"}},
       "required": ["problem"]}, _t_optimize),
