@@ -1241,7 +1241,7 @@ def build_plan(ext: Dict[str, Any], opts: Optional[Dict[str, Any]] = None) -> Di
             continue
         cal = pre["max_runs"] * target * 2.0 if m["limit_mode"] == "calibrate" else 0.0
         ic = pre["n_oc"] * min(horizon, target * (1.0 + math.log(max(pre["n_oc"], 2))))
-        slow = 20.0 if spec.type == "library" and spec.method in ("knn", "kde", "isolation_forest", "svdd", "autoencoder") else 1.0
+        slow = 20.0 if spec.type == "library" and spec.library_chart().family == "ml" else 1.0
         total_obs += dim * slow * (cal + ic * (1.0 + 0.15 * (rows - 1)))
     columns: Dict[str, Dict[str, Optional[int]]] = {}
     for t in ext["reported_tables"]:

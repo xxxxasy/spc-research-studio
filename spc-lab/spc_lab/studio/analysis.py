@@ -300,7 +300,7 @@ def optimize(req: Dict[str, Any]) -> Dict[str, Any]:
     from ..stats import optimize as opt
     problem = req.get("problem", "statistical")
     methods = req.get("methods") or ["ga", "pso", "sa", "grid"]
-    if not isinstance(methods, list) or not all(isinstance(m, str) for m in methods) or len(methods) > 4:
+    if not isinstance(methods, list) or not all(isinstance(m, str) for m in methods) or len(methods) > 7:
         raise InputError("请选择优化方法")
     seed = _num(req, "seed", 1, 0, 2 ** 31 - 1, int)
 

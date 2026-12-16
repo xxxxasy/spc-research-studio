@@ -14,9 +14,9 @@ const HOME_QUICK = [
 
 // 五个研究模块：每个模块 2–3 个关键操作（模块的编号、名称、图标、包含的页面见 common.js 的 MODULES）
 const HOME_MODULES = {
-  data: { d: "导入自己的数据、载入公开数据集，或按因果结构生成带标签的数据。", actions: [
+  data: { d: "导入自己的数据、生成模拟数据，或按因果结构生成带标签的数据。", actions: [
     { t: "导入 CSV / Excel", go: "data", focus: "importPanel" },
-    { t: "公开数据集目录", go: "data", focus: "dsCatalog" },
+    { t: "生成模拟数据", go: "data", focus: "simDs" },
     { t: "设计因果数据集", go: "causal" } ] },
   method: { d: "选择或定义监控统计量：经典质量控制图、参数优化设计，以及你自己的新统计量。", actions: [
     { t: "定义新统计量", go: "method" },
@@ -26,7 +26,8 @@ const HOME_MODULES = {
     { t: "模拟与 ARL", go: "sim" },
     { t: "ARL₀ 校准与偏移扫描", go: "sweep" },
     { t: "多图对比与故障定位", go: "cmp" } ] },
-  empirical: { d: "在真实数据上做检验、过程能力、多元监控、报警解释和预测。", actions: [
+  empirical: { d: "真实数据集（内置实测数据、公开数据集、你导入的数据）一键做案例分析；再做检验、过程能力、多元监控、报警解释和预测。", actions: [
+    { t: "真实数据集", go: "cases" },
     { t: "统计分析", go: "analysis" },
     { t: "可解释报警", go: "alarm" },
     { t: "多元与测量系统", go: "msa" } ] },

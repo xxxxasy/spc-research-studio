@@ -1,23 +1,33 @@
-"""仿真实验的论文图数据（“生成图表”面板）。
+"""仿真实验的论文图数据（“生成论文图”面板，static/simfigs.js）。
 
 POST /api/simfigs 请求体（过程、故障、控制图的写法与 /api/arl 相同）：
   process, charts, fault     与其他接口相同；fault.type 为 none 时按均值偏移处理
   target_arl0                缺省：单变量 370，多元 200
-  seed                       随机种子（同一种子完全复现）
+  seed                       随机种子（同一种子、同一请求完全复现）
   precision                  fast | std | fine：决定各图的重复次数（缺省 fast，几秒内完成）
   figures                    要算的图：arl, heatmap, tuning, rldist, delay, calib, mv（table 与 path 由网页用已有结果画）
   hs                         {控制图名: h}，可选：已经校准过的控制限（例如“偏移扫描”的结果），给了就不再校准
   deltas                     ARL 曲线的偏移量（缺省 0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3）
   heatmap                    {mode: lambda_delta | k_delta | lambda_L, values: [...], cols: [...], delta}
   tuning                     {param: lambda | k, values: [...], deltas: [...]}
-  rl_delta                   运行长度分布用的偏移（0 为在控），缺省 1
+  rl_delta                   失控运行长度分布用的偏移（在控分布总会算；0 表示只算在控）
   delay                      {taus: [...], delta}
-  mv                         {delta, contrib_len}
+  mv                         {delta, angles, contrib_len}
 
-返回 {figures: {名字: 数据}, charts: [{name, h, h_source}], sizes, seconds, notes}。
-随机流用途编号 71–79（与校准 1–3、路径 9、对比 11、校准方法 21–25、扫描 31–33、稳态 61 分开）。
-单变量、独立同分布、均值或尺度故障、τ = 1 时热图和调参曲线用 Brook–Evans 马尔可夫链（没有蒙特卡洛误差，很快），
-否则用蒙特卡洛（每个格点先校准再评价）。
+返回 {figures: {名字: 数据}, errors: {名字: 原因}, charts: [{name, h, h_source}], sizes, seconds, ...}。
+一次要多张图时，不适用的图（如单变量过程的多元图）只记在 errors 里，其他图照常返回。
+
+统计做法：
+  · 所有控制图先校准到同一 ARL₀（engine.simulate.calibrate_h，共同随机数 + 二分），失控评价各图用同一批路径（paired）；
+  · 误差线为蒙特卡洛标准误：ARL 的 s/√n；SDRL 的标准误用矩方法 sqrt((m₄ − s⁴)/(4 n s²))；
+  · τ > 1 时报告条件检测延迟 CED = E[T − τ + 1 | T ≥ τ]（只统计 τ 前未误报的运行）；
+  · 单变量、独立同分布、均值或尺度故障、τ = 1 时，热图和调参曲线用 Brook & Evans (1972, Biometrika 59:539)
+    的马尔可夫链（没有蒙特卡洛误差），ARL 曲线也附上马尔可夫链参考值用于核对；否则每个格点先校准再用蒙特卡洛评价。
+    EWMA 调参的经典结论见 Lucas & Saccucci (1990, Technometrics 32:1)；
+  · 多元贡献图用 T² 的单变量去除分解 d_j = T² − T²₍₋ⱼ₎（Mason, Tracy & Young 1995, J. Qual. Technol. 27:99）。
+
+随机流用途编号 71–77（与校准 1–3、路径 9、对比 11、校准方法 21–25、扫描 31–33、稳态 61 分开），
+同一图内用子编号区分（如方向角 100 + k、贡献的多次模拟 300）。
 """
 from __future__ import annotations
 
@@ -28,10 +38,9 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
 from ..engine.calibrate import arl_markov, calibrate_markov, default_horizon, default_target, markov_unsupported
-from ..engine.charts import ChartSpec
-from ..engine.metrics import RunLengths
+from ..engine.charts import ChartSpec, make_chart_state
 from ..engine.path import chart_on_path, simulate_path
-from ..engine.process import FaultSpec, ProcessSpec
+from ..engine.process import IC, FaultSpec, ProcessSpec, ProcessState
 from ..engine.simulate import calibrate_h, make_rng, simulate_records, simulate_run_lengths
 from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process
 
@@ -172,6 +181,11 @@ def fig_arl(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
             x = rl.run_length.astype(float)
             row = {"delta": d, "arl": _r(x.mean()), "se": _r(x.std(ddof=1) / math.sqrt(x.size)), "sdrl": _r(x.std(ddof=1)),
                    "sdrl_se": _r(_sdrl_se(rl.run_length)), "mrl": _r(np.median(x)), "censored": _r(np.mean(~rl.event)), "n": n}
+            if not use_ced and ctx.markov_ok(chart, ctx.ftype):
+                try:   # 马尔可夫链 / 闭式解的参考值：核对模拟值（差应在约 2 倍标准误内，另有 < 0.5% 的离散化误差）
+                    row["arl_markov"] = _r(arl_markov(chart, ctx.process, h, d, ctx.ftype))
+                except (ValueError, RuntimeError, np.linalg.LinAlgError):
+                    pass
             if use_ced:
                 surv = rl.run_length >= ctx.tau
                 dl = (rl.run_length[surv] - ctx.tau + 1).astype(float)
@@ -301,17 +315,26 @@ def fig_tuning(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
 
 # ====================================================================== (3) 运行长度分布
 def fig_rldist(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
+    """在控（δ = 0）与失控（rl_delta）两种状态下的运行长度样本与箱线统计量。
+
+    各控制图在同一状态下用同一批随机路径（paired，共同随机数），便于成对比较分布形状；
+    在控运行长度近似几何分布（Shewhart 图精确为几何分布），SDRL ≈ √(ARL₀(ARL₀ − 1))。
+    参考：Chakraborti (2007, J. Qual. Technol. 39:153) 主张同时报告运行长度分布的百分位数，而不只报告 ARL。"""
     delta = _num(req, "rl_delta", 1.0, -10, 10)
     n = ctx.sizes["n_rl"]
-    fault = _fault_at(ctx.fault_req, ctx.process, delta, tau=1)
-    out = []
-    for ci, chart in enumerate(ctx.charts):
-        h = ctx.h(ci)
-        rl = simulate_run_lengths(ctx.process, chart, h, n, ctx.horizon, make_rng(ctx.seed, P_RL), fault, paired=True)
-        out.append({"name": chart.label(), "h": _r(h, 8), "samples": [int(v) for v in rl.run_length],
-                    "censored": _r(np.mean(~rl.event)), "stats": _quantiles(rl.run_length)})
-    return {"delta": delta, "in_control": delta == 0 or ctx.ftype in ("none",), "n": n, "horizon": ctx.horizon,
-            "fault_type": ctx.ftype, "charts": out}
+    states = [0.0] if delta == 0 else [0.0, float(delta)]
+    out_states = []
+    for si, d in enumerate(states):
+        fault = IC if d == 0 else _fault_at(ctx.fault_req, ctx.process, d, tau=1)
+        charts = []
+        for ci, chart in enumerate(ctx.charts):
+            h = ctx.h(ci)
+            rl = simulate_run_lengths(ctx.process, chart, h, n, ctx.horizon, make_rng(ctx.seed, P_RL, si), fault,
+                                      paired=True)
+            charts.append({"name": chart.label(), "h": _r(h, 8), "samples": [int(v) for v in rl.run_length],
+                           "censored": _r(np.mean(~rl.event)), "stats": _quantiles(rl.run_length)})
+        out_states.append({"delta": d, "in_control": d == 0, "charts": charts})
+    return {"delta": delta, "n": n, "horizon": ctx.horizon, "fault_type": ctx.ftype, "states": out_states}
 
 
 # ====================================================================== (4) 不同变点 τ 下的检测延迟
@@ -346,7 +369,32 @@ def _checkpoints(n: int, k: int = 40) -> List[int]:
     return [int(p) for p in pts if 2 <= p <= n]
 
 
+def _bisect_trace(rec, target: float, h_hi: float, max_iter: int = 30) -> List[Dict[str, Any]]:
+    """在同一批在控路径（共同随机数）上重放二分法：每一步的 h、ARL₀ 估计和 95% 置信区间。
+
+    与 engine.simulate.calibrate_h 的做法相同（Records 方法下 ARL₀(h) 对 h 单调，二分必收敛）；
+    置信区间按受限均值的正态近似 ARL ± 1.96·s/√n。"""
+    lo, hi = 0.0, h_hi
+    out = []
+    for it in range(1, max_iter + 1):
+        mid = 0.5 * (lo + hi)
+        x = rec.run_lengths(mid).run_length.astype(float)
+        a, se = float(x.mean()), float(x.std(ddof=1) / math.sqrt(x.size))
+        out.append({"iter": it, "h": _r(mid, 8), "arl": _r(a), "lo": _r(a - 1.96 * se), "hi": _r(a + 1.96 * se)})
+        if a < target:
+            lo = mid
+        else:
+            hi = mid
+        if hi - lo < 1e-4 * h_hi:
+            break
+    return out
+
+
 def fig_calib(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
+    """ARL₀ 校准收敛的三个角度：
+    (a) 在 h* 上用独立随机流的累计均值与 95% 置信带（MCSE 按 1/√n 下降）；
+    (b) 同一批在控路径上二分法每一步的 h 与 ARL₀ 估计（校准的迭代轨迹）；
+    (c) 同一批路径上 ARL₀ 随 h 的曲线（控制限附近的灵敏度）。"""
     n = ctx.sizes["n_conv"]
     out = []
     for ci, chart in enumerate(ctx.charts):
@@ -360,28 +408,92 @@ def fig_calib(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
             var = max((cs2[m - 1] - m * mean * mean) / (m - 1), 0.0)
             se = math.sqrt(var / m)
             trace.append({"n": m, "arl": _r(mean), "lo": _r(mean - 1.96 * se), "hi": _r(mean + 1.96 * se)})
-        # 共同随机数下 ARL₀ 随 h 的变化（同一批在控路径的运行最大值记录）：看清控制限附近的灵敏度
-        curve = []
+        curve, bisect = [], []
         try:
             n_rec = min(ctx.sizes["n_cal"], 2000)
-            rec = simulate_records(ctx.process, chart, n_rec, ctx.horizon, make_rng(ctx.seed, P_CONV, 50 + ci), h * 1.12)
-            for hh in np.linspace(h * 0.8, h * 1.1, 25):
+            h_stop = h * 1.25
+            rec = simulate_records(ctx.process, chart, n_rec, ctx.horizon, make_rng(ctx.seed, P_CONV, 50 + ci), h_stop)
+            for hh in np.linspace(h * 0.8, h * 1.2, 25):
                 curve.append([_r(hh), _r(rec.arl(float(hh)))])
+            if rec.arl(h_stop) >= ctx.target:
+                bisect = _bisect_trace(rec, ctx.target, h_stop)
         except (ValueError, RuntimeError):
-            curve = []
-        out.append({"name": chart.label(), "h": _r(h, 8), "trace": trace, "h_curve": curve,
-                    "final": trace[-1] if trace else None, "censored": _r(np.mean(~rl.event))})
-    return {"target_arl0": ctx.target, "n": n, "charts": out}
+            curve, bisect = [], []
+        out.append({"name": chart.label(), "h": _r(h, 8), "h_source": ctx.h_source.get(ci), "trace": trace,
+                    "h_curve": curve, "bisect": bisect, "final": trace[-1] if trace else None,
+                    "censored": _r(np.mean(~rl.event))})
+    return {"target_arl0": ctx.target, "n": n, "n_rec": min(ctx.sizes["n_cal"], 2000), "charts": out}
 
 
 # ====================================================================== (7) 多元：按偏移方向的 ARL 与报警时刻的贡献图
+def _contrib_rows(z: np.ndarray, sig_inv: np.ndarray) -> np.ndarray:
+    """T² 的单变量去除分解（Mason, Tracy & Young 1995 中的无条件项之差）：
+    d_j = T²(z) − T²(去掉第 j 个变量) = (Σ⁻¹z)_j² / (Σ⁻¹)_jj。z 可为 (p,) 或 (m, p)。"""
+    r = (np.atleast_2d(z) @ sig_inv) / np.sqrt(np.diag(sig_inv))
+    return r * r
+
+
 def _contrib(z: np.ndarray, sig_inv: np.ndarray) -> List[float]:
-    """T² 分解：d_j = T²(z) − T²(去掉第 j 个变量) = (Σ⁻¹z)_j² / (Σ⁻¹)_jj。"""
-    r = (sig_inv @ z) / np.sqrt(np.diag(sig_inv))
-    return [_r(v * v) for v in r]
+    return [_r(v) for v in _contrib_rows(z, sig_inv)[0]]
+
+
+def _true_vars(fault: FaultSpec, process: ProcessSpec) -> List[int]:
+    if fault.vars is not None:
+        return [v + 1 for v in fault.vars]
+    return list(range(1, process.dim + 1)) if process.shift_dir == "all" else [1]
+
+
+def _contrib_mc(ctx: _Ctx, chart: ChartSpec, h: float, fault: FaultSpec, n: int, tau: int, horizon: int,
+                rng: np.random.Generator, sig_inv: np.ndarray, lam: float = 0.2) -> Optional[Dict[str, Any]]:
+    """n 条路径上，τ 之后第一次报警时的贡献（报警时的观测和报警前的 EWMA 两种）。
+    τ 之前误报的路径不计（条件诊断）。返回各变量平均贡献份额 d_j / Σd 和“贡献最大的变量正是真实偏移变量”的比例。"""
+    p = ctx.process.dim
+    ps, cs = ProcessState(ctx.process, n, rng, fault), make_chart_state(chart, n, ctx.process)
+    idx = np.arange(n)
+    z = np.zeros((n, p))
+    obs_rows, ew_rows = [], []
+    n_false = 0
+    for t in range(1, tau + horizon + 1):
+        x = fault.apply(ps.step(t), t, ps.direction, ps.rng)
+        z = lam * x + (1.0 - lam) * z
+        st = cs.update(x[idx], t)
+        alarm = st > h
+        if alarm.any():
+            hit = idx[alarm]
+            if t >= tau:
+                obs_rows.append(x[hit])
+                ew_rows.append(z[hit])
+            else:
+                n_false += int(hit.size)
+            keep = ~alarm
+            idx = idx[keep]
+            cs.keep(keep)
+            if idx.size == 0:
+                break
+    if not obs_rows:
+        return None
+    truth = np.array(_true_vars(fault, ctx.process)) - 1
+    res = {"n_signals": int(sum(r.shape[0] for r in obs_rows)), "n_paths": n, "false_before_tau": n_false, "lam": lam}
+    for key, rows in (("obs", obs_rows), ("ewma", ew_rows)):
+        d = _contrib_rows(np.concatenate(rows), sig_inv)
+        share = d / np.maximum(d.sum(axis=1, keepdims=True), 1e-300)
+        top = np.argmax(d, axis=1)
+        hit = np.isin(top, truth)
+        m = hit.size
+        res[key] = {"share": [_r(v) for v in share.mean(axis=0)],
+                    "share_se": [_r(v) for v in share.std(axis=0, ddof=1) / math.sqrt(m)] if m > 1 else None,
+                    "top_correct": _r(hit.mean()),
+                    "top_correct_se": _r(math.sqrt(hit.mean() * (1 - hit.mean()) / m)),
+                    "top_freq": [_r(np.mean(top == j)) for j in range(p)]}
+    return res
 
 
 def fig_mv(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
+    """多元过程的三类图：
+    (a) 偏移只在某一个变量或全部变量同向时的 ARL₁（偏移大小统一为马氏距离 δ，见 FaultSpec.direction_for）；
+    (b) 在 (x1, x2) 平面内偏移方向角 θ 从 0 转到 360° 时的 ARL₁（方向灵敏度，可画极坐标图）；
+        Hotelling T² 与 MEWMA 的 ARL 只依赖马氏距离（Lowry et al. 1992），曲线应是平的；
+    (c) 报警时的 T² 分解贡献：一条路径上的示例，以及多条路径上的平均贡献份额和诊断正确率。"""
     p = ctx.process.dim
     if p < 2:
         raise InputError("多元图（按偏移方向的 ARL、贡献图）需要变量个数 ≥ 2")
@@ -389,6 +501,7 @@ def fig_mv(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(mv, dict):
         raise InputError("mv 设置格式不对")
     delta = _num(mv, "delta", 1.0, -10, 10)
+    n_ang = int(_num(mv, "angles", 12, 4, 24, int))
     n = ctx.sizes["n_oc"]
     q = min(p, MAX_LIST["mv_vars"])
     groups = [(f"x{j + 1}", (j,)) for j in range(q)] + [("all", tuple(range(p)))]
@@ -402,7 +515,26 @@ def fig_mv(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
             x = rl.run_length.astype(float)
             vals.append({"arl": _r(x.mean()), "se": _r(x.std(ddof=1) / math.sqrt(x.size))})
         by_dir.append({"label": lab, "vars": [v + 1 for v in vars_], "charts": vals})
-    # 贡献图：用户故障是均值类且多元可用时沿用，否则只让 x1 偏移；在第一张控制图的第一次（τ 之后）报警处分解
+    # (b) 方向角：d ∝ (cos θ, sin θ, 0, …)，再标准化为 dᵀΣ⁻¹d = 1（direction_for 完成）
+    n_pol = max(200, n // 2)
+    angles = [360.0 * k / n_ang for k in range(n_ang)]
+    polar = []
+    for ci, chart in enumerate(ctx.charts):
+        pts = []
+        for ai, ang in enumerate(angles):
+            th = math.radians(ang)
+            w = (math.cos(th), math.sin(th))
+            if abs(w[0]) < 1e-12:
+                w = (0.0, w[1])
+            if abs(w[1]) < 1e-12:
+                w = (w[0], 0.0)
+            fault = FaultSpec(type="mean_shift", delta=float(delta), tau=1, vars=(0, 1), var_deltas=w)
+            rl = simulate_run_lengths(ctx.process, chart, ctx.h(ci), n_pol, ctx.horizon,
+                                      make_rng(ctx.seed, P_MV, 100 + ai), fault, paired=True)
+            x = rl.run_length.astype(float)
+            pts.append({"angle": ang, "arl": _r(x.mean()), "se": _r(x.std(ddof=1) / math.sqrt(x.size))})
+        polar.append({"name": chart.label(), "points": pts})
+    # (c) 贡献图：用户故障是均值类时沿用，否则只让 x1 偏移
     tau = max(ctx.tau, 20)
     try:
         fault = _fault_at(ctx.fault_req, ctx.process, delta, tau=tau)
@@ -411,29 +543,35 @@ def fig_mv(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
     except InputError:
         fault = FaultSpec(type="sparse_shift", delta=float(delta), tau=tau, vars=(0,))
     length = int(_num(mv, "contrib_len", tau + 300, tau + 10, 5000, int))
-    x = simulate_path(ctx.process, length, ctx.seed + 7, fault)
-    sig = ctx.process.covariance()
-    sig_inv = np.linalg.inv(sig)
-    contrib = None
+    path_seed = int(make_rng(ctx.seed, P_PATH).integers(2**31 - 1))
+    x = simulate_path(ctx.process, length, path_seed, fault)
+    sig_inv = np.linalg.inv(ctx.process.covariance())
+    contrib, mc = None, None
     for ci, chart in enumerate(ctx.charts):
         try:
             r = chart_on_path(chart, x, ctx.h(ci), ctx.process)
         except ValueError:
             continue
-        alarms = [a for a in r["alarms"] if a >= tau] or r["alarms"]
+        alarms = [a for a in r["alarms"] if a >= tau]
         if not alarms:
             continue
         t = alarms[0]
         z = np.zeros(p)
-        for k in range(t):
+        for k in range(t):           # x[k] 是第 k + 1 个观测；报警观测为 x[t − 1]
             z = 0.2 * x[k] + 0.8 * z
         contrib = {"chart": chart.label(), "t_alarm": int(t), "tau": tau, "obs": _contrib(x[t - 1], sig_inv),
                    "ewma": _contrib(z, sig_inv), "x_at_alarm": [_r(v) for v in x[t - 1]],
-                   "true_vars": [v + 1 for v in (fault.vars or (range(p) if ctx.process.shift_dir == "all" else (0,)))],
-                   "fault": fault.label()}
+                   "true_vars": _true_vars(fault, ctx.process), "fault": fault.label(),
+                   "false_alarms_before_tau": len([a for a in r["alarms"] if a < tau])}
+        mc = _contrib_mc(ctx, chart, ctx.h(ci), fault, max(200, n // 2), tau, max(ctx.horizon // 4, 500),
+                         make_rng(ctx.seed, P_MV, 300), sig_inv)
+        if mc is not None:
+            mc["chart"] = chart.label()
+            mc["true_vars"] = contrib["true_vars"]
         break
     return {"delta": delta, "dim": p, "names": [c.label() for c in ctx.charts], "by_direction": by_dir,
-            "contribution": contrib, "n": n}
+            "polar": {"angles": angles, "n": n_pol, "charts": polar, "plane": [1, 2]},
+            "contribution": contrib, "contribution_mc": mc, "n": n}
 
 
 FIG_FUNCS = {"arl": fig_arl, "heatmap": fig_heatmap, "tuning": fig_tuning, "rldist": fig_rldist, "delay": fig_delay,

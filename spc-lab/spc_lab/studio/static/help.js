@@ -142,7 +142,7 @@ const HELP_FAQ = {
 const MODULE_GUIDES = {
   zh: {
     data: { title: "数据中心模块入门", steps: [
-      "“数据”页：导入 CSV / Excel，或按“模拟与 ARL”页的设置生成模拟数据；所有分析页都从这里取数据。",
+      "“数据”页：导入 CSV / Excel，或按“模拟与 ARL”页的设置生成模拟数据；所有分析页都从这里取数据。真实数据集（内置 NIST / NAB 实测数据、公开数据集目录）在“案例应用 → 真实数据集”。",
       "导入后先看数据预览和列类型；宽表可以用“所选列合成一列”变成控制图需要的长表。",
       "要长期保留的数据点“存进我的数据集”，下次启动自动放回；临时数据关掉控制台就清空。",
       "“因果数据集”页：用结构方程写变量之间的因果关系，在根因变量上加故障，生成带根因标签的数据，用来检验诊断方法。" ] },
@@ -157,6 +157,7 @@ const MODULE_GUIDES = {
       "“多图对比与故障定位”页给出检出率、延迟、误报和定位准确率的对比表，可下载 CSV。",
       "固定随机种子就能完全复现；常用的目标 ARL₀、容差和偏移网格可以存进“研究档案”，以后自动预填。" ] },
     empirical: { title: "案例应用模块入门", steps: [
+      "“真实数据集”页列出所有真实数据（内置 NIST / NAB 实测数据、下载的公开数据集、你导入的数据），每份写了出处、许可、规模、变量和建议的分析；点“用这个数据做案例分析”，一键走完第一阶段估计、第二阶段监控、控制图选择和诊断，结果可以直接写进论文初稿。",
       "“统计分析”页做正态性检验、过程能力和假设检验，结果下面有智能解读。",
       "“多元与测量系统”页做 Hotelling T² / PCA 多元监控、量具 R&R 和方差分析。",
       "“可解释报警”页在报警后回答：从哪行开始、什么类型的变化、哪个变量、像哪类旧故障。",
@@ -169,7 +170,7 @@ const MODULE_GUIDES = {
   },
   en: {
     data: { title: "Getting started: Data Center", steps: [
-      "The Data page imports CSV / Excel or simulates data with the settings of the Simulation & ARL page; every analysis page uses these datasets.",
+      "The Data page imports CSV / Excel or simulates data with the settings of the Simulation & ARL page; every analysis page uses these datasets. Real datasets (built-in NIST / NAB measurements, the public dataset catalogue) are under Case Studies → Real datasets.",
       "After importing, check the preview and column types; wide tables can be stacked into the long format charts need.",
       "Save datasets you want to keep to My datasets so they come back next time; temporary data are cleared when the console closes.",
       "The Causal datasets page writes causal relations as structural equations, injects faults at a root cause and generates labelled data for testing diagnosis methods." ] },
@@ -184,6 +185,7 @@ const MODULE_GUIDES = {
       "Multi-chart comparison & fault localization gives detection rate, delay, false alarms and localisation accuracy, downloadable as CSV.",
       "A fixed seed makes results reproducible; save your usual target ARL₀, tolerance and shift grid in the Research profile to prefill them later." ] },
     empirical: { title: "Getting started: Case Studies", steps: [
+      "Real datasets lists all real data (built-in NIST / NAB measurements, downloaded public datasets, your imported data) with source, licence, size, variables and a suggested analysis; “Run a case study” does Phase I estimation, Phase II monitoring, chart choice and a diagnosis in one go, and the result can go into the paper draft.",
       "Statistical analysis runs normality tests, process capability and hypothesis tests, each with an interpretation.",
       "Multivariate & measurement systems covers Hotelling T² / PCA monitoring, gauge R&R and ANOVA.",
       "Explainable alarms answers where a change began, what kind of change it is, which variable, and which past fault it resembles.",

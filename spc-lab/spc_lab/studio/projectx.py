@@ -312,7 +312,7 @@ def _readme(lang: str, proj: Dict[str, Any], listing: List[str], seeds: List[str
             "- `figures/`: every chart currently shown in the console, as SVG (vector, editable) and PNG.",
             "- `settings/`: page settings, the last computation of each page and the random seeds.",
             "- `code/`: custom statistics (formula or Python code), the causal model, the diagram text, the method roadmap (`roadmap.json` and an editable `roadmap.drawio`), and `reproduce.py`, which reruns the recorded computations with the same seeds.",
-            "- `paper/`: paper drafts as Markdown (one of the export formats).",
+            "- `paper/`: paper drafts: `<title>.md` for reading, and per paper a LaTeX project for Overleaf (`latex/`), Pandoc Markdown (`markdown/`) and a Word file; `<title>.json` restores the draft.",
             "", "## Random seeds", "",
         ]
         lines += [f"- {s}" for s in seeds] or ["- (no random seed found in the settings; check the pages)"]
@@ -330,7 +330,7 @@ def _readme(lang: str, proj: Dict[str, Any], listing: List[str], seeds: List[str
             "- `figures/`：控制台里现在显示的每张图，SVG（矢量，可编辑）和 PNG 各一份。",
             "- `settings/`：各页的设置、每页最近一次计算的设置和全部随机种子。",
             "- `code/`：自定义统计量（公式或 Python 代码）、因果模型、流程图的文字、方法设计页的技术路线图（`roadmap.json` 和可编辑的 `roadmap.drawio`），以及复现脚本 `reproduce.py`（按记录的设置和随机种子重算）。",
-            "- `paper/`：论文初稿（Markdown），是导出格式之一。",
+            "- `paper/`：论文初稿。`标题.md` 方便直接阅读；每篇另有一个文件夹，内含 LaTeX 项目（`latex/`，可上传 Overleaf）、Pandoc 风格的 Markdown（`markdown/`）和 Word 文件；`标题.json` 用来恢复草稿。",
             "", "## 随机种子", "",
         ]
         lines += [f"- {s}" for s in seeds] or ["- （设置里没有找到随机种子，请在各页核对）"]
@@ -434,6 +434,25 @@ def build_zip(req: Dict[str, Any]) -> Dict[str, Any]:
             add("code/roadmap.drawio", _roadmap.to_drawio(clean))
         except (InputError, TypeError, ValueError, KeyError) as e:
             errors.append(f"code/roadmap.json：{e}")
+    nn_state = hooks.get("nnarch")           # 神经网络结构页：结构 JSON、可编辑的 draw.io 图、PyTorch 与 numpy 代码
+    if isinstance(nn_state, dict) and isinstance(nn_state.get("arch"), dict):
+        try:
+            from . import nnarch as _nnarch, nnarch_export as _nnx
+            arch = _nnarch.normalize(nn_state["arch"])
+            p = min(max(int(nn_state.get("p") or 1), 1), _nnarch.LIMITS["p"])
+            spec = nn_state.get("chart_spec") if isinstance(nn_state.get("chart_spec"), dict) else None
+            add("code/nn_architecture.json", json.dumps({"arch": arch, "p": p, "chart_spec": spec,
+                                                         "calibration": nn_state.get("calibration")}, ensure_ascii=False, indent=1))
+            info = _nnarch.infer(arch, p)
+            add("code/nn_architecture.drawio", _nnx.to_drawio(_nnx.layout(info)))
+            if not info["errors"]:
+                train = {k: v for k, v in ((spec or {}).get("params") or {}).items() if k != "arch"}
+                cal = nn_state.get("calibration") if isinstance(nn_state.get("calibration"), dict) else {}
+                h = cal.get("h") if isinstance(cal.get("h"), (int, float)) else None
+                add("code/nn_model_pytorch.py", _nnx.pytorch_code(info, train))
+                add("code/nn_model_numpy.py", _nnx.numpy_code(info, train, h))
+        except (TypeError, ValueError, KeyError) as e:
+            errors.append(f"code/nn_architecture.json：{e}")
     add("code/reproduce.py", REPRODUCE_PY)
     # 图
     for i, f in enumerate(figs):
@@ -471,6 +490,12 @@ def build_zip(req: Dict[str, Any]) -> Dict[str, Any]:
                 add(f"paper/{name}.md", md)
             except Exception as e:
                 errors.append(f"paper/{name}.md：{e}")
+            try:   # 可编辑的交付格式：LaTeX 项目（Overleaf）、Markdown（Pandoc）、Word
+                pfiles, _pwarn = paper_mod.project_files(p, cards)
+                for rel, data in pfiles:
+                    add(f"paper/{name}/{rel}", data)
+            except Exception as e:
+                errors.append(f"paper/{name}/：{e}")
             add(f"paper/{name}.json", json.dumps(p, ensure_ascii=False, indent=1))
     listing = [n for n, _ in files]
     readme = _readme(lang, proj, ["README.md"] + listing, seeds, errors)

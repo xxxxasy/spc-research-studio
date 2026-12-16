@@ -22,6 +22,9 @@ from urllib.parse import unquote
 from . import (analysis, api, assistant, auth, causal_api, cc_api, compare, demo, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, phase1_api, profile, projectx, quality_api, refimport, report, repro_api,
                roadmap, samples, securestore, structures, sweep)
 from . import realcases
+from . import simfigs
+from . import nnarch_api
+from . import ml_api
 
 STATIC = Path(__file__).resolve().parent / "static"
 
@@ -102,7 +105,9 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **projectx.ROUTES,
     **structures.ROUTES,
     **realcases.ROUTES,   # 案例应用：真实数据集与一键案例分析
-    **__import__("simfigs", globals(), None, ["ROUTES"], 1).ROUTES,   # 仿真实验的论文图数据
+    **simfigs.ROUTES,   # 仿真实验的论文图数据
+    **nnarch_api.ROUTES,   # 神经网络结构编辑器（方法设计）
+    **ml_api.ROUTES,    # 质量控制图页的机器学习监控
 }
 # 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
 knowledge.enable_meta_prior()

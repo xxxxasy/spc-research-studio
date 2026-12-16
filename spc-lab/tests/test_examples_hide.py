@@ -207,7 +207,9 @@ class FrontendTests(unittest.TestCase):
         for s in ("隐藏全部示例", "恢复内置示例", "内置示例", "已隐藏"):
             self.assertIn(f'"{s}":', i18n)
         html = (STATIC / "index.html").read_text(encoding="utf-8")
-        self.assertIn('id="dpBuiltin">', html)          # 内置数据集目录默认收起
+        # 内置真实数据集搬到“案例应用 → 真实数据集”（realcases.py / cases.js）；数据页只留一个指过去的提示
+        self.assertNotIn('id="dpBuiltin"', html)
+        self.assertIn('id="dpRealPointer"', html)
 
     @unittest.skipUnless(shutil.which("node"), "需要 node")
     def test_node_check(self):

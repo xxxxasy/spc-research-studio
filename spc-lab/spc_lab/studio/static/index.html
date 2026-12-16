@@ -23,6 +23,7 @@
       <button class="modhead" type="button" aria-expanded="true"><span class="modnum">2</span>方法设计<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="method"><span class="ico" data-icon="sigma"></span>定义统计量 / 复现论文</button>
+        <button data-tab="nn"><span class="ico" data-icon="network"></span>神经网络结构</button>
         <button data-tab="knowledge"><span class="ico" data-icon="books"></span>文献知识库</button>
         <button data-tab="cc"><span class="ico" data-icon="chart"></span>质量控制图</button>
         <button data-tab="opt"><span class="ico" data-icon="target"></span>优化设计</button>
@@ -110,6 +111,11 @@
 <section class="tab hidden" id="tab-method">
 <div class="pagehead"><h1>方法设计（定义新统计量 · 复现论文）</h1><p>从最上方上传文件开始（定义我的统计量，或复现一篇论文），也可以直接在下面用一句话说明、公式或代码定义统计量。定义好之后直接接入 ARL₀ 校准、偏移扫描和多图对比。</p></div>
 <div id="methodBox"></div>
+</section>
+
+<section class="tab hidden" id="tab-nn">
+<div class="pagehead"><h1>神经网络结构（深度学习控制图）</h1><p>像搭积木一样设计用于监控的神经网络：添加或删除层、调整顺序、连残差连接，形状和参数个数随改随算，每一层写明在做什么；再在第一阶段数据上训练、按目标 ARL₀ 校准控制限，送到模拟页和其他控制图比较，或导出结构图和代码。</p></div>
+<div id="nnBox"></div>
 </section>
 
 <section class="tab hidden" id="tab-sim">
@@ -339,11 +345,10 @@
   </div>
 </details>
 
-<details class="panel dp-sec" id="dpBuiltin">
-  <summary><h2>内置数据集</h2><span class="dp-sum">真实公开数据，带出处和许可，即拿即用</span></summary>
-  <p class="small">系统自带的真实数据（美国 NIST 公有领域数据、NAB 的 MIT 许可数据），可以直接做研究、写进论文（请按“出处与引用”注明来源）。每份都写了用途和“怎么用”；点“载入”放进数据集列表，或直接点“用它分析…”“数据体检”。</p>
-  <div id="builtinBox"></div>
-</details>
+<div class="panel dp-moved" id="dpRealPointer">
+  <h2>真实数据在“案例应用”</h2>
+  <p class="small">内置的 NIST / NAB 实测数据、公开数据集目录（含下载）和常用开源数据集网站都搬到了 <a href="#cases" data-goto="cases">案例应用 → 真实数据集</a>：每份写了出处、许可、规模、变量和建议的分析，点“用这个数据做案例分析”一键走完第一阶段、第二阶段、控制图选择和诊断。你导入的真实数据仍在上面的“数据集”列表里，也会列在那一页。</p>
+</div>
 
 <details class="panel dp-sec" id="dpLibrary" open>
   <summary><h2>我的数据集</h2><span class="dp-sum">保存在这台电脑上，下次打开还在</span></summary>
@@ -358,13 +363,6 @@
 
 <div class="panel"><div id="healthBox"></div></div>
 
-<details class="panel dp-sec" id="dpCatalog">
-  <summary><h2>公开数据集目录</h2><span class="dp-sum" id="dsCatalogSum">开源 SPC / 过程监控数据：已放进仓库的、可下载的和只给链接的</span></summary>
-  <p class="small">“已在仓库”的点“载入”即可；“可下载”的点“下载到我的电脑”（只对许可允许、文件小的开放）或复制下载命令；文件大或许可不明的只给官方下载链接，请在浏览器里打开、读许可后自己下载，再用右上角“导入文件”导入。遵守各数据集的许可是使用者的责任。</p>
-  <div id="dsCatalog" class="scroll"></div>
-  <h3>常用开源数据集网站</h3>
-  <div id="dsSites"></div>
-</details>
 </section>
 
 <section class="tab hidden" id="tab-cc">
@@ -520,6 +518,7 @@
 </div>
 <div><div class="panel"><div id="ccOut"><p class="small">选择数据集和控制图后点“画控制图”。</p></div></div></div>
 </div>
+<div id="mlccHost"></div>
 </section>
 
 <section class="tab hidden" id="tab-sweep">
@@ -583,6 +582,13 @@
 <section class="tab hidden" id="tab-cases">
 <div class="pagehead"><h1>真实数据集与案例分析</h1><p>真实数据都在这里：内置的 NIST / NAB 实测数据、下载到本机的公开数据集和你自己导入的数据（模拟和示例数据留在“数据中心”）。每份都写了出处、许可和建议的分析；点“用这个数据做案例分析”，自动走完第一阶段估计、第二阶段监控、控制图选择和诊断。</p></div>
 <div id="casesBox"></div>
+<details class="panel dp-sec" id="dpCatalog">
+  <summary><h2>公开数据集目录</h2><span class="dp-sum" id="dsCatalogSum">开源 SPC / 过程监控数据：已放进仓库的、可下载的和只给链接的</span></summary>
+  <p class="small">想用更多真实数据：“已在仓库”的点“载入”即可；“可下载”的点“下载到我的电脑”（只对许可允许、文件小的开放）或复制下载命令；文件大或许可不明的只给官方下载链接，请在浏览器里打开、读许可后自己下载，再到“数据中心 → 数据”页右上角“导入文件”导入（导入后列在上面“我的真实数据”里）。下载或载入的数据会出现在上面的列表里。遵守各数据集的许可是使用者的责任。</p>
+  <div id="dsCatalog" class="scroll"></div>
+  <h3>常用开源数据集网站</h3>
+  <div id="dsSites"></div>
+</details>
 </section>
 
 <section class="tab hidden" id="tab-analysis">
@@ -823,6 +829,10 @@
     <label class="check"><input id="optM_pso" type="checkbox" checked> 粒子群</label>
     <label class="check"><input id="optM_sa" type="checkbox" checked> 模拟退火</label>
     <label class="check"><input id="optM_grid" type="checkbox" checked> 网格搜索（作为基准）</label>
+    <p class="small" style="margin:6px 0 2px">机器学习辅助（高斯过程代理模型）：</p>
+    <label class="check" title="高斯过程 + 期望改进（EGO）；为“每次评价很贵”设计，最多评价 150 次"><input id="optM_bo" type="checkbox" checked> 贝叶斯优化（GP + EI）</label>
+    <label class="check" title="每代多生成几倍子代，用高斯过程的置信下界挑出最有希望的再评价"><input id="optM_ga_gp" type="checkbox"> GP 代理辅助遗传算法</label>
+    <label class="check" title="每个粒子生成几个候选位置，用高斯过程的置信下界选一个再评价"><input id="optM_pso_gp" type="checkbox"> GP 代理辅助粒子群</label>
     <div class="row">
       <div><label for="optBudget">每种方法最多评价几次</label><input id="optBudget" type="number" min="20" max="1500" step="50" value="400"></div>
       <div><label for="optSeed">随机种子</label><input id="optSeed" type="number" min="0" step="1" value="1"></div>
@@ -1171,14 +1181,17 @@
 <script src="/static/method.js"></script>
 <script src="/static/diagstyle.js"></script>
 <script src="/static/roadmap.js"></script>
+<script src="/static/nnarch.js"></script>
 <script src="/static/health.js"></script>
 <script src="/static/data.js"></script>
 <script src="/static/structviz.js"></script>
 <script src="/static/analysis.js"></script>
 <script src="/static/quality.js"></script>
 <script src="/static/cc.js"></script>
+<script src="/static/mlcc.js"></script>
 <script src="/static/cases.js"></script>
 <script src="/static/cmp.js"></script>
+<script src="/static/simfigs.js"></script>
 <script src="/static/assistant.js"></script>
 <script src="/static/diagram.js"></script>
 <script src="/static/forecast.js"></script>
@@ -1195,6 +1208,7 @@
 <script src="/static/home.js"></script>
 <script src="/static/paper.js"></script>
 <script src="/static/repro.js"></script>
+<script src="/static/refimport.js"></script>
 <script src="/static/knowledge.js"></script>
 <script src="/static/profile.js"></script>
 <script src="/static/explainers.js"></script>

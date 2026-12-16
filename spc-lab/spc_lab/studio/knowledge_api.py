@@ -1,7 +1,7 @@
 """文献知识库的网页接口（纯函数，便于测试）。
 
   /api/knowledge/list     {source?, chart?, data_type?, year?, q?}   → {cards, facets, n_builtin, n_user, distilled}
-  /api/knowledge/get      {id}                                        → {card（含小节与结构化特征）, markdown}
+  /api/knowledge/get      {id}                                        → {card（含小节、结构化特征、相关卡片）, markdown}
   /api/knowledge/save     {card: {id, title, authors, year, …, sections: {小节: 文字}}} 或 {markdown}
                                                                       → 写到 $SPC_LAB_HOME/knowledge/cards/<id>.md
   /api/knowledge/delete   {id}                                        → 只删你的卡片（内置卡片只读）
@@ -65,15 +65,18 @@ def list_api(req: Dict[str, Any]) -> Dict[str, Any]:
 
 def get_api(req: Dict[str, Any]) -> Dict[str, Any]:
     cid = str((req or {}).get("id") or "")
-    c = K.all_cards().get(cid)
+    cards = K.all_cards()
+    c = cards.get(cid)
     if c is None:
         raise InputError("找不到这张卡片")
+    from .refsync import related_map   # 相关卡片：Obsidian 双链、头信息 related
+    related = [{"id": r, "title": cards[r]["title"]} for r in related_map(cards).get(cid, [])][:50]
     f = c["features"]
     card = {k: c[k] for k in ("id", "title", "authors", "year", "venue", "doi", "arxiv", "source", "source_detail",
                               "status", "confidence", "builtin")}
     card.update(overrides_builtin=bool(c.get("overrides_builtin")), sections=c["sections"], front=c["front"],
                 features={k: v for k, v in f.items()},
-                chart_labels=[K.CHARTS[k][0] for k in f["charts"] if k in K.CHARTS])
+                chart_labels=[K.CHARTS[k][0] for k in f["charts"] if k in K.CHARTS], related=related)
     return {"card": card, "markdown": K.card_markdown(c), "editable": True,
             "note": "内置卡片只读；保存时会存成你自己的一份（同编号覆盖显示）。" if c["builtin"] else ""}
 

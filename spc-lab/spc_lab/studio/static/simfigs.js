@@ -1,9 +1,9 @@
 "use strict";
 /* ============================================================================================
- * simfigs.js：仿真实验的“生成图表”面板（论文常用的 SPC 模拟研究图）。
+ * simfigs.js：仿真实验的“生成论文图”面板（论文常用的 SPC 模拟研究图）。
  *
  * 面板跟着共用设置走：在“模拟与 ARL”“偏移扫描”“多图对比”三页之间切换时移到当前页最下方。
- * 勾选要做的图 → 点“生成图表” → 图按网格排列，每张有图注和统一的“导出 ▾”菜单（figure()）；
+ * 勾选要做的图 → 点“生成论文图” → 图按网格排列，每张有图注和统一的“导出 ▾”菜单（figure()）；
  * 图都放在 .figure 里，项目导出会自动收集。
  *
  * 数据来源：
@@ -31,10 +31,10 @@
     ["table", "结果表（三线表）", "Results table (booktabs)"],
     ["heatmap", "ARL 热图（两个参数）", "ARL heatmap over two parameters"],
     ["tuning", "调参曲线：ARL₁ 随 λ 或 k 变化", "Tuning curves: ARL₁ vs λ or k"],
-    ["rldist", "运行长度分布：直方图、经验分布、箱线与小提琴图", "Run-length distribution: histogram, ECDF, box and violin"],
+    ["rldist", "运行长度分布（在控与失控）：直方图、经验分布、箱线与小提琴图", "Run-length distribution (in and out of control): histogram, ECDF, box and violin"],
     ["delay", "不同变点 τ 下的检测延迟箱线图", "Detection delay by change point τ (box plots)"],
-    ["calib", "ARL₀ 校准收敛", "ARL₀ calibration convergence"],
-    ["mv", "多元：按偏移方向的 ARL 与报警时的贡献图", "Multivariate: ARL by shift direction and contribution plot"],
+    ["calib", "ARL₀ 校准收敛：累计估计、二分迭代、ARL₀(h)", "ARL₀ calibration convergence: running estimate, bisection, ARL₀(h)"],
+    ["mv", "多元：按偏移方向的 ARL、方向灵敏度极坐标图、贡献图", "Multivariate: ARL by shift direction, direction polar plot, contributions"],
     ["path", "单条路径：控制限、故障起点与报警位置", "Sample path with limits, fault onset and alarms"],
   ];
   const DEFAULT_ON = ["arl", "table", "rldist", "delay", "calib"];
@@ -89,11 +89,12 @@
     const b = sw.body, r = sw.result;
     if (!same(b.process, req.process) || !same(b.charts, req.charts) || +r.target_arl0 !== +req.target_arl0) return null;
     if ((b.fault || {}).type !== (req.fault.type === "none" ? "mean_shift" : req.fault.type)) return null;
-    const ced = r.metric !== "arl";
+    if (r.metric !== "arl") return null;   // 条件延迟 / 循环稳态延迟和这里的定义不完全一样，不混用
+    const ced = false;
     return { deltas: r.deltas, metric: ced ? "ced" : "arl", tau: r.tau, target_arl0: r.target_arl0, fault_type: r.fault_type,
       n: r.sizes.n_oc, reused: true, charts: r.charts.map(c => ({ name: c.display || c.name, h: c.h, rows: c.rows.map(o => ({
-        delta: o.delta, arl: o.arl, se: o.se, sdrl: o.sdrl, sdrl_se: null, mrl: o.mrl, ced: ced ? (o.steady_ced ?? o.ced) : null,
-        ced_se: ced ? (o.steady_ced_se ?? o.ced_se) : null })) })) };
+        delta: o.delta, arl: o.arl, se: o.se, sdrl: o.sdrl, sdrl_se: null, mrl: o.mrl, arl_markov: o.arl_markov ?? null,
+        ced: ced ? o.ced : null, ced_se: ced ? o.ced_se : null })) })) };
   }
 
   // ---------------------------------------------------------------- 画图小工具
@@ -156,8 +157,8 @@
 
   // ---------------------------------------------------------------- (1) ARL₁ 与 SDRL
   function drawArl(d, logY) {
-    const W = 760, H = 330, T = 46, B = 46, gap = 70, L = 62, R = 16;
-    const pw = (W - L - R - gap) / 2, ph = H - T - B;
+    const W = 760, H = 330, TOP = 46, B = 46, gap = 70, L = 62, R = 16;
+    const pw = (W - L - R - gap) / 2, ph = H - TOP - B;
     const svg = svgBox(W, H);
     const ced = d.metric === "ced";
     const vk = ced ? "ced" : "arl", sk = ced ? "ced_se" : "se";
@@ -185,53 +186,111 @@
         pts.forEach(r => svg.append(S("circle", { cx: X(r.delta) + off, cy: Y(r[k]), r: 3, fill: cc, stroke: "#fff", "stroke-width": 0.8 })));
       });
     };
-    panel(vk, sk, [L, T, pw, ph], ced ? T("条件检测延迟 CED", "Conditional expected delay") : "ARL", true);
-    panel(dk, dsk, [L + pw + gap, T, pw, ph], ced ? T("延迟的标准差", "SD of delay") : "SDRL", false);
+    panel(vk, sk, [L, TOP, pw, ph], ced ? T("条件检测延迟 CED", "Conditional expected delay") : "ARL", true);
+    panel(dk, dsk, [L + pw + gap, TOP, pw, ph], ced ? T("延迟的标准差", "SD of delay") : "SDRL", false);
     hLegend(svg, d.charts.map((c, i) => ({ label: c.name, color: col(i) })), L, 14, W - L - R);
     return svg;
   }
+  // 马尔可夫链（或 Shewhart 闭式解）参考值与模拟值之差，以标准误为单位的最大值
+  function markovGap(d) {
+    let z = null;
+    d.charts.forEach(c => c.rows.forEach(r => { if (r.arl_markov > 0 && r.arl > 0 && r.se > 0) z = Math.max(z ?? 0, Math.abs(r.arl - r.arl_markov) / r.se); }));
+    return z;
+  }
   function capArl(d) {
-    const ced = d.metric === "ced";
+    const ced = d.metric === "ced", mg = markovGap(d);
     return T(`各控制图的${ced ? "条件检测延迟 CED" : " ARL"}（左）与${ced ? "延迟标准差" : " SDRL"}（右）随偏移量 δ 的变化。所有控制图先校准到 ARL₀ = ${d.target_arl0}，`
       + `失控评价对各图用同一批随机路径（成对设计），每个点 ${d.n} 次重复；竖线为 ±2 倍蒙特卡洛标准误${d.reused ? "（SDRL 的标准误未保存，不画）" : ""}。`
-      + (ced ? `故障从第 τ = ${d.tau} 个点开始，只统计 τ 前未误报的运行。` : "") + (d.reused ? " 数据取自最近一次“偏移扫描”。" : ""),
+      + (ced ? `故障从第 τ = ${d.tau} 个点开始，只统计 τ 前未误报的运行。` : "") + (d.reused ? " 数据取自最近一次“偏移扫描”。" : "")
+      + (mg !== null ? ` 能用马尔可夫链（Brook–Evans）精确计算的点已核对：模拟值与之差最大为 ${mg.toFixed(1)} 倍标准误${mg > 3 ? "（偏大，可提高精度或检查设置）" : ""}。` : ""),
       `${ced ? "Conditional expected delay" : "ARL"} (left) and ${ced ? "SD of the delay" : "SDRL"} (right) versus shift size δ. All charts are calibrated to ARL₀ = ${d.target_arl0}; `
       + `out-of-control runs use common random numbers across charts (paired design), ${d.n} replications per point; bars show ±2 Monte Carlo standard errors.`
-      + (ced ? ` The fault starts at τ = ${d.tau}; only runs without a false alarm before τ count.` : "") + (d.reused ? " Data from the latest shift sweep." : ""));
+      + (ced ? ` The fault starts at τ = ${d.tau}; only runs without a false alarm before τ count.` : "") + (d.reused ? " Data from the latest shift sweep." : "")
+      + (mg !== null ? ` Points with an exact Brook–Evans Markov-chain value were checked: the largest gap is ${mg.toFixed(1)} standard errors${mg > 3 ? " (large; raise the precision or check the settings)" : ""}.` : ""));
   }
 
   // ---------------------------------------------------------------- (9) 三线表
   function drawTable(d) {
+    // 三线表：每格两行，上为估计值，下为括号里的标准误（列多时也不挤）；列宽不够时整张表加宽，导出时按比例缩放
     const ced = d.metric === "ced", vk = ced ? "ced" : "arl", sk = ced ? "ced_se" : "se";
     const ds = d.deltas, nC = d.charts.length;
-    const W = 760, c0 = 190, c1 = 70, cw = Math.max(52, (W - 20 - c0 - c1) / ds.length);
-    const rowH = 24, top = 22, H = top + 30 + rowH * (nC + 1) + 44;
+    const c0 = 170, c1 = 62, cw = Math.max(54, (760 - 20 - c0 - c1) / ds.length);
+    const W = Math.max(760, Math.ceil(20 + c0 + c1 + cw * ds.length));
+    const rowH = 32, top = 22, H = top + 30 + rowH * nC + 48;
     const svg = svgBox(W, H);
     const x0 = 10, x1 = x0 + c0 + c1 + cw * ds.length;
     const best = ds.map((_, j) => Math.min(...d.charts.map(c => (c.rows[j] && c.rows[j][vk] > 0 && c.rows[j].delta !== 0) ? c.rows[j][vk] : Infinity)));
-    txt(svg, x0, 14, T(`表：各控制图的 ${ced ? "CED" : "ARL"}（括号内为标准误）`, `Table: ${ced ? "CED" : "ARL"} of each chart (standard error in parentheses)`), { class: "lbl" });
+    txt(svg, x0, 14, T(`表：各控制图的 ${ced ? "CED" : "ARL"}（括号内为蒙特卡洛标准误）`, `Table: ${ced ? "CED" : "ARL"} of each chart (Monte Carlo standard error in parentheses)`), { class: "lbl" });
     const rule = (y, w) => svg.append(S("line", { x1: x0, x2: x1, y1: y, y2: y, stroke: "#222222", "stroke-width": w }));
     rule(top, 1.4);
     const hy = top + 18;
     txt(svg, x0 + 4, hy, T("控制图", "Chart"));
-    txt(svg, x0 + c0 + c1 / 2, hy, "h", { "text-anchor": "middle" });
+    txt(svg, x0 + c0 + c1 / 2, hy, "h", { "text-anchor": "middle", "font-style": "italic" });
     ds.forEach((v, j) => txt(svg, x0 + c0 + c1 + cw * (j + 0.5), hy, `δ = ${v}`, { "text-anchor": "middle" }));
     rule(top + 26, 0.8);
     d.charts.forEach((c, i) => {
-      const y = top + 26 + rowH * (i + 0.75);
-      txt(svg, x0 + 4, y, short(c.name, 28));
-      txt(svg, x0 + c0 + c1 / 2, y, nf(c.h, 3), { "text-anchor": "middle" });
+      const y = top + 26 + rowH * i + 15;
+      txt(svg, x0 + 4, y + 5, short(c.name, 26));
+      txt(svg, x0 + c0 + c1 / 2, y + 5, nf(c.h, 3), { "text-anchor": "middle" });
       c.rows.forEach((r, j) => {
-        const t = txt(svg, x0 + c0 + c1 + cw * (j + 0.5), y, r[vk] == null ? "—" : `${nf(r[vk], r[vk] < 10 ? 2 : 1)} (${nf(r[sk], r[sk] < 1 ? 2 : 1)})`, { "text-anchor": "middle" });
+        const cx = x0 + c0 + c1 + cw * (j + 0.5);
+        const t = txt(svg, cx, y, r[vk] == null ? "—" : nf(r[vk], r[vk] < 10 ? 2 : 1), { "text-anchor": "middle" });
         if (r[vk] != null && r[vk] === best[j]) t.setAttribute("font-weight", "700");
+        if (r[vk] != null && r[sk] != null) txt(svg, cx, y + 12, `(${nf(r[sk], r[sk] < 1 ? 2 : 1)})`, { "text-anchor": "middle", "font-size": "9.5" });
       });
     });
-    const yb = top + 26 + rowH * nC + 8;
+    const yb = top + 26 + rowH * nC + 4;
     rule(yb, 1.4);
     const note = T(`注：ARL₀ 校准到 ${d.target_arl0}；每格 ${d.n} 次重复；粗体为该偏移下最小值（δ = 0 一列为在控 ARL₀，不比较）。`,
       `Note: ARL₀ calibrated to ${d.target_arl0}; ${d.n} replications per cell; bold marks the smallest value at each shift (δ = 0 is the in-control ARL₀).`);
     txt(svg, x0, yb + 18, note, { "font-size": "10.5" });
     return svg;
+  }
+
+  // 结果表的文本版：CSV 长表（每行一个控制图 × 偏移）与 booktabs 三线表（导言区需 \usepackage{booktabs}）
+  const csvCell = (v) => (v === null || v === undefined ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
+  function tableCsv(d) {
+    const ced = d.metric === "ced";
+    const head = ["chart", "h", "delta", ced ? "ced" : "arl", ced ? "ced_se" : "se", ced ? "ced_sd" : "sdrl", ced ? "ced_sd_se" : "sdrl_se", "mrl", "arl_markov", "n"];
+    const lines = [head.join(",")];
+    d.charts.forEach(c => c.rows.forEach(r => lines.push([c.name, c.h, r.delta, ced ? r.ced : r.arl, ced ? r.ced_se : r.se, ced ? r.ced_sd : r.sdrl,
+      ced ? r.ced_sd_se : r.sdrl_se, r.mrl, r.arl_markov, r.n ?? d.n].map(csvCell).join(","))));
+    return lines.join("\n") + "\n";
+  }
+  const texEsc = (s) => String(s).replace(/\\/g, "\\textbackslash{}").replace(/([&%$#_{}])/g, "\\$1").replace(/~/g, "\\textasciitilde{}").replace(/\^/g, "\\textasciicircum{}")
+    .replace(/λ/g, "$\\lambda$").replace(/δ/g, "$\\delta$").replace(/τ/g, "$\\tau$").replace(/²/g, "$^2$");
+  function tableLatex(d) {
+    const ced = d.metric === "ced", vk = ced ? "ced" : "arl", sk = ced ? "ced_se" : "se";
+    const ds = d.deltas;
+    const best = ds.map((_, j) => Math.min(...d.charts.map(c => (c.rows[j] && c.rows[j][vk] > 0 && c.rows[j].delta !== 0) ? c.rows[j][vk] : Infinity)));
+    const fmt = (v, dd) => (v === null || v === undefined ? "--" : nf(v, dd));
+    const out = ["% booktabs: \\usepackage{booktabs}", "\\begin{table}[htbp]", "\\centering",
+      `\\caption{${ced ? "Conditional expected delay" : "ARL"} of each chart (Monte Carlo standard error in parentheses); ARL$_0$ calibrated to ${d.target_arl0}, ${d.n} replications per cell.}`,
+      `\\begin{tabular}{l r ${ds.map(() => "c").join(" ")}}`, "\\toprule",
+      `Chart & $h$ & ${ds.map(v => `$\\delta = ${v}$`).join(" & ")} \\\\`, "\\midrule"];
+    d.charts.forEach(c => {
+      const cells = c.rows.map((r, j) => { if (r[vk] == null) return "--";
+        const t = `${fmt(r[vk], r[vk] < 10 ? 2 : 1)} (${fmt(r[sk], r[sk] < 1 ? 2 : 1)})`; return r[vk] === best[j] ? `\\textbf{${t}}` : t; });
+      out.push(`${texEsc(c.name)} & ${fmt(c.h, 3)} & ${cells.join(" & ")} \\\\`);
+    });
+    out.push("\\bottomrule", "\\end{tabular}", "\\label{tab:arl}", "\\end{table}");
+    return out.join("\n") + "\n";
+  }
+  function textActions(d) {
+    const box = el("div", { class: "actions sf-tbl" });
+    const stem = `arl_table_arl0_${Math.round(d.target_arl0)}`;
+    const save = (text, name, type) => { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement("a");
+      a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 8000); };
+    const copy = async (text, b) => { const old = b.textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = T("已复制", "Copied"); }
+      catch (e) { save(text, b.dataset.fname, "text/plain"); b.textContent = T("已下载", "Downloaded"); }
+      setTimeout(() => { b.textContent = old; }, 1500); };
+    const mk = (label, fn) => { const b = el("button", { class: "btn-small" }, label); b.onclick = () => fn(b); return b; };
+    const c1 = mk(T("复制 CSV", "Copy CSV"), b => copy(tableCsv(d), b)); c1.dataset.fname = stem + ".csv";
+    const c2 = mk(T("复制 LaTeX", "Copy LaTeX"), b => copy(tableLatex(d), b)); c2.dataset.fname = stem + ".tex";
+    box.append(c1, c2, mk(T("下载 CSV", "Download CSV"), () => save(tableCsv(d), stem + ".csv", "text/csv")),
+      mk(T("下载 LaTeX", "Download LaTeX"), () => save(tableLatex(d), stem + ".tex", "application/x-tex")));
+    return box;
   }
 
   // ---------------------------------------------------------------- (2) 热图
@@ -373,13 +432,15 @@
     void logY;
     return svg;
   }
-  function capRl(d) {
-    const cens = d.charts.some(c => c.censored > 0);
-    const rows = d.charts.map(c => `${c.name}: ${T("中位", "median")} ${nf(c.stats.median, 1)}，${T("均值", "mean")} ${nf(c.stats.mean, 1)}`).join("；");
-    return T(`${d.delta ? `偏移 δ = ${d.delta}（${d.fault_type}，从第 1 个点起）` : "在控"}时的运行长度分布，每个控制图 ${d.n} 次重复（同一批随机路径）。`
-      + `${d.delta ? "" : "在控运行长度近似几何分布，右偏明显，SDRL ≈ ARL。"}${rows}。${cens ? `有运行在 ${d.horizon} 步内没有报警（截断）。` : ""}`,
-    `Run-length distribution ${d.delta ? `under a shift δ = ${d.delta} (${d.fault_type}, from the first point)` : "in control"}, ${d.n} replications per chart (common random numbers). `
-      + `${d.delta ? "" : "In-control run lengths are close to geometric: strongly right-skewed with SDRL ≈ ARL. "}${rows}.${cens ? ` Some runs did not signal within ${d.horizon} steps (censored).` : ""}`);
+  function capRl(d, st) {
+    const cens = st.charts.some(c => c.censored > 0);
+    const rows = st.charts.map(c => `${c.name}: ${T("中位", "median")} ${nf(c.stats.median, 1)}，${T("均值", "mean")} ${nf(c.stats.mean, 1)}，`
+      + `${T("5%–95% 分位", "5–95% quantiles")} ${nf(c.stats.q05, 0)}–${nf(c.stats.q95, 0)}`).join(T("；", "; "));
+    const ic = st.in_control;
+    return T(`${ic ? "在控" : `偏移 δ = ${st.delta}（${d.fault_type}，从第 1 个点起）`}时的运行长度分布，每个控制图 ${d.n} 次重复（各图用同一批随机路径）。`
+      + `${ic ? "在控运行长度近似几何分布，明显右偏，SDRL ≈ ARL₀，只报 ARL₀ 会掩盖早期误报的比例。" : ""}${rows}。${cens ? `有运行在 ${d.horizon} 步内没有报警（截断）。` : ""}`,
+    `Run-length distribution ${ic ? "in control" : `under a shift δ = ${st.delta} (${d.fault_type}, from the first point)`}, ${d.n} replications per chart (common random numbers across charts). `
+      + `${ic ? "In-control run lengths are close to geometric: strongly right-skewed with SDRL ≈ ARL₀, so the ARL alone hides the share of early false alarms. " : ""}${rows}.${cens ? ` Some runs did not signal within ${d.horizon} steps (censored).` : ""}`);
   }
 
   // ---------------------------------------------------------------- (4) 检测延迟箱线图
@@ -388,6 +449,7 @@
     const svg = svgBox(W, H);
     const nT = d.taus.length, nC = d.charts.length;
     const st = d.charts.flatMap(c => c.by_tau).filter(s => s.n > 0);
+    if (!st.length) throw new Error(T("所有路径都在 τ 之前误报，没有可画的检测延迟（可减小 τ 或增大 ARL₀）", "Every path false-alarmed before τ; no delays to plot (reduce τ or raise ARL₀)"));
     let lo = Math.max(0.8, Math.min(...st.map(s => s.wlo))), hi = Math.max(...st.map(s => Math.max(s.whi, s.mean))) * 1.15;
     if (!logY) lo = 0;
     const gw = (W - L - R) / nT;
@@ -424,15 +486,16 @@
 
   // ---------------------------------------------------------------- (5) ARL₀ 校准收敛
   function drawCalib(d) {
-    const W = 760, H = 320, L = 64, R = 18, T0 = 44, B = 46, gap = 70;
+    const W = 760, H = 600, L = 64, R = 18, T0 = 44, gap = 70, ph = 210, T1 = T0 + ph + 86;
     const svg = svgBox(W, H);
     const pw = (W - L - R - gap) * 0.6, pw2 = (W - L - R - gap) - pw;
+    // (a) 累计均值与 95% 置信带
     const tr = d.charts.flatMap(c => c.trace);
     const nMax = Math.max(...tr.map(t => t.n));
     let lo = Math.min(...tr.map(t => t.lo), d.target_arl0), hi = Math.max(...tr.map(t => t.hi), d.target_arl0);
     lo = Math.max(1, lo * 0.9); hi *= 1.05;
-    const A = axes(svg, [L, T0, pw, H - T0 - B], { xlo: 20, xhi: nMax, ylo: lo, yhi: hi, logX: true, xTitle: T("重复次数（对数刻度）", "Replications (log scale)"),
-      yTitle: T("估计的 ARL₀", "Estimated ARL₀"), title: T("累计均值与 95% 置信带", "Running mean with 95% CI") });
+    const A = axes(svg, [L, T0, pw, ph], { xlo: 20, xhi: nMax, ylo: lo, yhi: hi, logX: true, xTitle: T("重复次数（对数刻度）", "Replications (log scale)"),
+      yTitle: T("估计的 ARL₀", "Estimated ARL₀"), title: T("(a) 累计均值与 95% 置信带", "(a) Running mean with 95% CI") });
     d.charts.forEach((c, i) => {
       const cc = col(i);
       if (typeof FigStyle !== "undefined") FigStyle.band(svg, c.trace.map(t => [A.X(t.n), A.Y(Math.max(t.lo, lo)), A.Y(Math.min(t.hi, hi))]), cc, { opacity: 0.13 });
@@ -440,27 +503,50 @@
     });
     svg.append(S("line", { x1: L, x2: L + pw, y1: A.Y(d.target_arl0), y2: A.Y(d.target_arl0), stroke: "var(--bad)", "stroke-dasharray": "6 3" }));
     txt(svg, L + pw - 4, A.Y(d.target_arl0) - 5, T(`目标 ${d.target_arl0}`, `target ${d.target_arl0}`), { "text-anchor": "end", class: "lbl", fill: "var(--bad)" });
-    // 右：ARL₀(h) 曲线（共同随机数）
+    // (b) ARL₀(h) 曲线（共同随机数）
     const cv = d.charts.filter(c => c.h_curve && c.h_curve.length);
     if (cv.length) {
-      const hs = cv.flatMap(c => c.h_curve.map(p => p[0])), as = cv.flatMap(c => c.h_curve.map(p => p[1])).filter(v => v > 0);
+      const as = cv.flatMap(c => c.h_curve.map(p => p[1])).filter(v => v > 0);
       const rel = cv.flatMap(c => c.h_curve.map(p => p[0] / c.h));
-      const B2 = axes(svg, [L + pw + gap, T0, pw2, H - T0 - B], { xlo: Math.min(...rel), xhi: Math.max(...rel), ylo: Math.max(1, Math.min(...as) * 0.9), yhi: Math.max(...as) * 1.1,
-        logY: true, xTitle: T("h / h*（h* 为校准结果）", "h / h* (h* = calibrated)"), yTitle: "ARL₀", yTitleOff: 44, title: T("ARL₀ 随控制限变化", "ARL₀ vs control limit") });
+      const B2 = axes(svg, [L + pw + gap, T0, pw2, ph], { xlo: Math.min(...rel), xhi: Math.max(...rel), ylo: Math.max(1, Math.min(...as, d.target_arl0) * 0.9), yhi: Math.max(...as, d.target_arl0) * 1.1,
+        logY: true, nX: 4, xTitle: T("h / h*（h* 为校准结果）", "h / h* (h* = calibrated)"), yTitle: "ARL₀", yTitleOff: 44, title: T("(b) ARL₀ 随控制限变化", "(b) ARL₀ vs control limit") });
       cv.forEach(c => svg.append(S("path", { d: path(c.h_curve.filter(p => p[1] > 0).map(p => [B2.X(p[0] / c.h), B2.Y(p[1])])), fill: "none", stroke: col(d.charts.indexOf(c)), "stroke-width": 1.5 })));
-      svg.append(S("line", { x1: B2.X(1), x2: B2.X(1), y1: T0, y2: H - B, stroke: "var(--green)", "stroke-dasharray": "3 3" }));
+      svg.append(S("line", { x1: B2.X(1), x2: B2.X(1), y1: T0, y2: T0 + ph, stroke: "var(--green)", "stroke-dasharray": "3 3" }));
       svg.append(S("line", { x1: L + pw + gap, x2: L + pw + gap + pw2, y1: B2.Y(d.target_arl0), y2: B2.Y(d.target_arl0), stroke: "var(--bad)", "stroke-dasharray": "6 3" }));
-      void hs;
+    }
+    // (c)(d) 二分法迭代：h_k / h* 与每一步的 ARL₀ 估计（±1.96 SE）
+    const bs = d.charts.filter(c => c.bisect && c.bisect.length);
+    if (bs.length) {
+      const qw = (W - L - R - gap) / 2, itMax = Math.max(...bs.map(c => c.bisect.length));
+      const rel = bs.flatMap(c => c.bisect.map(b => b.h / c.h));
+      const C = axes(svg, [L, T1, qw, ph], { xlo: 0.5, xhi: itMax + 0.5, ylo: Math.min(...rel, 0.95) * 0.98, yhi: Math.max(...rel, 1.05) * 1.02, nX: Math.min(itMax, 8),
+        xTitle: T("二分迭代次数", "Bisection iteration"), yTitle: "h_k / h*", yTitleOff: 44, title: T("(c) 控制限的迭代轨迹", "(c) Limit across iterations") });
+      svg.append(S("line", { x1: L, x2: L + qw, y1: C.Y(1), y2: C.Y(1), stroke: "var(--green)", "stroke-dasharray": "3 3" }));
+      bs.forEach(c => { const cc = col(d.charts.indexOf(c));
+        svg.append(S("path", { d: path(c.bisect.map(b => [C.X(b.iter), C.Y(b.h / c.h)])), fill: "none", stroke: cc, "stroke-width": 1.4 }));
+        c.bisect.forEach(b => svg.append(S("circle", { cx: C.X(b.iter), cy: C.Y(b.h / c.h), r: 2.4, fill: cc }))); });
+      const av = bs.flatMap(c => c.bisect.flatMap(b => [b.lo, b.hi, b.arl])).filter(v => v > 0);
+      const ylo = Math.max(1, Math.min(...av, d.target_arl0) * 0.8), yhi = Math.max(...av, d.target_arl0) * 1.2;
+      const D = axes(svg, [L + qw + gap, T1, qw, ph], { xlo: 0.5, xhi: itMax + 0.5, ylo, yhi, logY: true, nX: Math.min(itMax, 8),
+        xTitle: T("二分迭代次数", "Bisection iteration"), yTitle: T("ARL₀ 估计", "ARL₀ estimate"), yTitleOff: 44, title: T("(d) 每一步的 ARL₀（±1.96 SE）", "(d) ARL₀ at each step (±1.96 SE)") });
+      svg.append(S("line", { x1: L + qw + gap, x2: L + 2 * qw + gap, y1: D.Y(d.target_arl0), y2: D.Y(d.target_arl0), stroke: "var(--bad)", "stroke-dasharray": "6 3" }));
+      const nB = bs.length;
+      bs.forEach((c, j) => { const cc = col(d.charts.indexOf(c)), off = (j - (nB - 1) / 2) * 2.5;
+        c.bisect.forEach(b => { if (b.lo > 0) errBar(svg, D.X(b.iter) + off, D.Y(Math.max(b.lo, ylo)), D.Y(Math.min(b.hi, yhi)), cc); });
+        svg.append(S("path", { d: path(c.bisect.map(b => [D.X(b.iter) + off, D.Y(Math.max(b.arl, ylo))])), fill: "none", stroke: cc, "stroke-width": 1.2 }));
+        c.bisect.forEach(b => svg.append(S("circle", { cx: D.X(b.iter) + off, cy: D.Y(Math.max(b.arl, ylo)), r: 2.4, fill: cc }))); });
     }
     hLegend(svg, d.charts.map((c, i) => ({ label: c.name, color: col(i), marker: false })), L, 16, W - L - R);
     return svg;
   }
-  const capCalib = (d) => T(`ARL₀ 校准收敛：左图是在校准得到的控制限 h* 上，用独立随机流重复 ${d.n} 次时在控 ARL₀ 的累计估计和 95% 置信带，红色虚线为目标 ${d.target_arl0}；`
-      + `置信带按 1/√n 收窄，ARL₀ = 370 时要让半宽小于 1 约需 50 万次运行。右图是同一批在控路径（共同随机数）上 ARL₀ 随 h 的变化，绿色虚线为 h*，曲线越陡，控制限越要算准。`
-      + d.charts.map(c => `${c.name}: h* = ${nf(c.h, 4)}，ARL₀ ≈ ${nf(c.final && c.final.arl, 1)}`).join("；") + "。",
-    `ARL₀ calibration convergence. Left: running in-control ARL₀ estimate and 95% CI over ${d.n} independent replications at the calibrated limit h*; the dashed line is the target ${d.target_arl0}. `
-      + `The band shrinks like 1/√n (about 500,000 runs for a half-width of 1 at ARL₀ = 370). Right: ARL₀ as a function of h on one set of in-control paths (common random numbers); the green line marks h*. `
-      + d.charts.map(c => `${c.name}: h* = ${nf(c.h, 4)}, ARL₀ ≈ ${nf(c.final && c.final.arl, 1)}`).join("; ") + ".");
+  const capCalib = (d) => T(`ARL₀ 校准收敛。(a) 在校准得到的控制限 h* 上，用独立随机流重复 ${d.n} 次时在控 ARL₀ 的累计估计和 95% 置信带，红色虚线为目标 ${d.target_arl0}；`
+      + `置信带按 1/√n 收窄，ARL₀ = 370 时要让半宽小于 1 约需 50 万次运行。(b) 同一批 ${d.n_rec || ""} 条在控路径（共同随机数，运行最大值记录法）上 ARL₀ 随 h 的变化，绿色虚线为 h*，曲线越陡，控制限越要算准。`
+      + `(c)(d) 在这批路径上重放二分法：每一步的 h（相对 h*）和对应的 ARL₀ 估计，ARL₀(h) 单调，二分必收敛；最后的 h 与 h* 的差反映校准本身的抽样误差。`
+      + d.charts.map(c => `${c.name}: h* = ${nf(c.h, 4)}${c.h_source === "given" ? "（沿用已校准的值）" : ""}，ARL₀ ≈ ${nf(c.final && c.final.arl, 1)}`).join("；") + "。",
+    `ARL₀ calibration convergence. (a) Running in-control ARL₀ estimate and 95% CI over ${d.n} independent replications at the calibrated limit h*; the dashed line is the target ${d.target_arl0}. `
+      + `The band shrinks like 1/√n (about 500,000 runs for a half-width of 1 at ARL₀ = 370). (b) ARL₀ as a function of h on one set of ${d.n_rec || ""} in-control paths (common random numbers, running-maximum records); the green line marks h*. `
+      + `(c)(d) Bisection replayed on these paths: the limit at each step (relative to h*) and its ARL₀ estimate; ARL₀(h) is monotone, so bisection converges, and the gap between the final h and h* reflects the sampling error of calibration. `
+      + d.charts.map(c => `${c.name}: h* = ${nf(c.h, 4)}${c.h_source === "given" ? " (reused)" : ""}, ARL₀ ≈ ${nf(c.final && c.final.arl, 1)}`).join("; ") + ".");
 
   // ---------------------------------------------------------------- (7) 多元
   function drawMvDir(d, logY) {
@@ -507,6 +593,76 @@
     hLegend(svg, [{ label: T("报警时刻的观测", "Observation at the alarm"), color: col(0), box: true }, { label: T("报警前的 EWMA（λ = 0.2）", "EWMA up to the alarm (λ = 0.2)"), color: col(1), box: true }], L, 16, W - L - R);
     return svg;
   }
+  // 方向灵敏度：在 (x1, x2) 平面内转动偏移方向，半径为 ARL₁（线性刻度，从 0 起），±2 SE 画成径向误差线
+  function drawMvPolar(d) {
+    const W = 760, H = 380, cx = 220, cy = 205, Rm = 150;
+    const svg = svgBox(W, H);
+    const pol = d.polar, all = pol.charts.flatMap(c => c.points.map(p => p.arl + 2 * (p.se || 0))).filter(v => v > 0);
+    const rMax = niceTicks(0, Math.max(...all) * 1.05, 4).slice(-1)[0] || Math.max(...all);
+    const ticks = niceTicks(0, rMax, 4).filter(v => v > 0);
+    const R_ = v => Rm * Math.min(v, rMax) / rMax;
+    svg.append(S("rect", { x: cx - Rm - 24, y: cy - Rm - 24, width: 2 * Rm + 48, height: 2 * Rm + 48, fill: "#fff", stroke: "#dfe5e0" }));
+    ticks.forEach(v => { svg.append(S("circle", { cx, cy, r: R_(v), fill: "none", stroke: "#eef2ef" })); txt(svg, cx + 3, cy - R_(v) - 2, tickLabel(v), { "font-size": "9.5" }); });
+    for (let a = 0; a < 360; a += 30) {
+      const t = a * Math.PI / 180, x = cx + Rm * Math.cos(t), y = cy - Rm * Math.sin(t);
+      svg.append(S("line", { x1: cx, y1: cy, x2: x, y2: y, stroke: "#eef2ef" }));
+      txt(svg, cx + (Rm + 13) * Math.cos(t), cy - (Rm + 13) * Math.sin(t) + 4, `${a}°`, { "text-anchor": "middle", "font-size": "9.5" });
+    }
+    txt(svg, cx + Rm + 2, cy + 16, "x1", { class: "lbl" }); txt(svg, cx + 6, cy - Rm - 4, "x2", { class: "lbl" });
+    pol.charts.forEach((c, i) => {
+      const cc = col(i), pts = c.points.filter(p => p.arl > 0);
+      const xy = (p, r) => { const t = p.angle * Math.PI / 180; return [cx + r * Math.cos(t), cy - r * Math.sin(t)]; };
+      pts.forEach(p => { if (p.se > 0) { const a = xy(p, R_(Math.max(p.arl - 2 * p.se, 0))), b = xy(p, R_(p.arl + 2 * p.se));
+        svg.append(S("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: cc, "stroke-opacity": 0.6 })); } });
+      svg.append(S("path", { d: path(pts.map(p => xy(p, R_(p.arl)))) + "Z", fill: "none", stroke: cc, "stroke-width": 1.7 }));
+      pts.forEach(p => { const q = xy(p, R_(p.arl)); svg.append(S("circle", { cx: q[0], cy: q[1], r: 2.8, fill: cc })); });
+    });
+    // 右侧：同样的数据画成折线（ARL₁ 对方向角），便于读数
+    const box = [470, 60, 270, 250];
+    const lo = 0, hi = rMax;
+    const A = axes(svg, box, { xlo: 0, xhi: 360, ylo: lo, yhi: hi, xTicks: [0, 90, 180, 270, 360], xFmt: v => `${v}°`, nY: 4,
+      xTitle: T("偏移方向角 θ", "Shift direction θ"), yTitle: "ARL₁", yTitleOff: 40 });
+    pol.charts.forEach((c, i) => {
+      const cc = col(i), pts = c.points.filter(p => p.arl > 0);
+      pts.forEach(p => { if (p.se > 0) errBar(svg, A.X(p.angle), A.Y(Math.max(p.arl - 2 * p.se, 0)), A.Y(Math.min(p.arl + 2 * p.se, hi)), cc); });
+      svg.append(S("path", { d: path(pts.map(p => [A.X(p.angle), A.Y(p.arl)])), fill: "none", stroke: cc, "stroke-width": 1.5 }));
+      pts.forEach(p => svg.append(S("circle", { cx: A.X(p.angle), cy: A.Y(p.arl), r: 2.4, fill: cc })));
+    });
+    hLegend(svg, pol.charts.map((c, i) => ({ label: c.name, color: col(i) })), 30, 18, W - 40);
+    return svg;
+  }
+  const capMvPolar = (d) => T(`方向灵敏度：偏移方向在 (x1, x2) 平面内从 0° 转到 360°（d ∝ (cos θ, sin θ, 0, …)，再标准化到马氏距离 δ = ${d.delta}），左为极坐标图（半径 = ARL₁），右为同一数据的折线图；`
+      + `每个方向 ${d.polar.n} 次重复，误差线为 ±2 倍标准误。只依赖马氏距离的统计量（Hotelling T²、MEWMA）应画成一个圆；离圆越远，说明控制图越偏向某些方向。`,
+    `Directional sensitivity: the shift direction rotates through 360° in the (x1, x2) plane (d ∝ (cos θ, sin θ, 0, …), rescaled to Mahalanobis distance δ = ${d.delta}); left, polar plot with radius ARL₁; right, the same data against θ. `
+      + `${d.polar.n} replications per direction; bars show ±2 SE. Statistics that depend only on the Mahalanobis distance (Hotelling T², MEWMA) trace a circle; departures show directional preference.`);
+
+  // 多次模拟的贡献份额：每个变量的平均 d_j / Σd（±2 SE），以及“贡献最大的变量就是真实偏移变量”的比例
+  function drawContribMc(mc) {
+    const W = 760, H = 300, L = 64, R = 18, T0 = 44, B = 46;
+    const svg = svgBox(W, H);
+    const p = mc.obs.share.length, gw = (W - L - R) / p, bw = gw * 0.34;
+    const hi = Math.min(1, Math.max(...mc.obs.share.map((v, j) => v + 2 * ((mc.obs.share_se || [])[j] || 0)), ...mc.ewma.share.map((v, j) => v + 2 * ((mc.ewma.share_se || [])[j] || 0))) * 1.15);
+    const { Y } = axes(svg, [L, T0, W - L - R, H - T0 - B], { xlo: 0, xhi: p, ylo: 0, yhi: hi, xTicks: [], xGrid: false, yFmt: v => `${Math.round(v * 100)}%`,
+      yTitle: T("平均贡献份额", "Mean contribution share"), yTitleOff: 46 });
+    for (let j = 0; j < p; j++) {
+      const truth = mc.true_vars.includes(j + 1);
+      const t = txt(svg, L + gw * (j + 0.5), H - B + 15, `x${j + 1}${truth ? " *" : ""}`, { "text-anchor": "middle" });
+      if (truth) t.setAttribute("font-weight", "700");
+      [["obs", 0], ["ewma", 1]].forEach(([k, s2]) => {
+        const v = mc[k].share[j], se = (mc[k].share_se || [])[j] || 0, bx = L + gw * j + gw * 0.14 + bw * s2;
+        svg.append(S("rect", { x: bx, y: Y(v), width: bw * 0.94, height: Math.max(0.5, Y(0) - Y(v)), fill: col(s2), "fill-opacity": s2 ? 0.85 : 0.55, stroke: col(s2), "stroke-width": 0.8 }));
+        if (se > 0) errBar(svg, bx + bw * 0.47, Y(Math.max(v - 2 * se, 0)), Y(Math.min(v + 2 * se, hi)), "#333333");
+      });
+    }
+    txt(svg, L + (W - L - R) / 2, H - B + 32, T("变量（* 为真实偏移的变量）", "Variable (* = truly shifted)"), { "text-anchor": "middle", class: "axis-title" });
+    hLegend(svg, [{ label: T(`报警时的观测（判对 ${Math.round(100 * mc.obs.top_correct)}%）`, `Observation at signal (${Math.round(100 * mc.obs.top_correct)}% correct)`), color: col(0), box: true },
+      { label: T(`报警前的 EWMA（判对 ${Math.round(100 * mc.ewma.top_correct)}%）`, `EWMA before signal (${Math.round(100 * mc.ewma.top_correct)}% correct)`), color: col(1), box: true }], L, 18, W - L - R);
+    return svg;
+  }
+  const capContribMc = (mc) => T(`${mc.chart} 在 ${mc.n_paths} 条模拟路径上（τ 前误报的 ${mc.false_before_tau} 条不计）第一次正确报警时的 T² 分解：柱高为各变量贡献 dⱼ 占 Σd 的平均份额，误差线为 ±2 倍标准误；`
+      + `图例里的百分比是“贡献最大的变量正是真实偏移变量（*）”的比例（观测 ${nf(100 * mc.obs.top_correct, 1)}% ± ${nf(200 * mc.obs.top_correct_se, 1)}%，EWMA ${nf(100 * mc.ewma.top_correct, 1)}% ± ${nf(200 * mc.ewma.top_correct_se, 1)}%，共 ${mc.n_signals} 次报警）。`,
+    `T² decomposition at the first post-change signal of ${mc.chart} over ${mc.n_paths} simulated paths (${mc.false_before_tau} paths with a false alarm before τ excluded): bars are the mean share dⱼ / Σd per variable with ±2 SE; `
+      + `the legend gives the share of signals where the largest contribution is a truly shifted variable (*) (observation ${nf(100 * mc.obs.top_correct, 1)}% ± ${nf(200 * mc.obs.top_correct_se, 1)}%, EWMA ${nf(100 * mc.ewma.top_correct, 1)}% ± ${nf(200 * mc.ewma.top_correct_se, 1)}%; ${mc.n_signals} signals).`);
   const capMvDir = (d) => T(`多元过程（p = ${d.dim}）中，偏移只发生在某一个变量（x1、x2…）或全部变量同向时各控制图的 ARL₁；偏移大小统一为马氏距离 δ = ${d.delta}，所以各方向难度相当，`
       + `ARL₁ 的差别反映控制图对偏移方向是否敏感（Hotelling T² 只依赖马氏距离，应各方向相同）。每组 ${d.n} 次重复，竖线为 ±2 倍标准误。`,
     `ARL₁ for a ${d.dim}-variable process when the shift is in one variable (x1, x2, …) or in all variables at once; the shift size is fixed at Mahalanobis distance δ = ${d.delta}, `
@@ -575,8 +731,8 @@
   let panel = null, out = null, msg = null, lastData = null;
   function mkPanel() {
     const p = el("div", { class: "panel", id: "simFigsPanel" });
-    p.append(el("h2", {}, "生成图表"));
-    p.append(el("p", { class: "small" }, "勾选要做的图，点“生成图表”。图按论文风格画好，每张右上角有“导出 ▾”（SVG、PNG、PDF），也会收进“项目导出”。已有的偏移扫描结果和已校准的控制限会直接复用，不重复计算。"));
+    p.append(el("h2", {}, "生成论文图"));
+    p.append(el("p", { class: "small" }, "勾选要做的图，点“生成论文图”。图按论文风格画好，每张右上角有“导出 ▾”（SVG、300 / 600 dpi PNG、PDF），也会收进“项目导出”。已有的偏移扫描结果和已校准的控制限会直接复用，不重复计算；同一种子结果完全相同。"));
     const boxes = el("div", { class: "sf-checks" });
     FIGS.forEach(([k, zh]) => {
       const lab = el("label", { class: "sf-check" }), cb = el("input", { type: "checkbox", "data-sf": k });
@@ -600,7 +756,7 @@
     p.append(row1);
     const row2 = el("div", { class: "row" });
     const field2 = (label, input) => { const d = el("div"); d.append(el("label", {}, label), input); row2.append(d); return input; };
-    const rlD = field2("运行长度分布用的 δ（0 = 在控）", el("input", { id: "sfRlDelta", type: "number", step: "0.25", value: "1" }));
+    const rlD = field2("失控运行长度分布用的 δ（0 = 只画在控）", el("input", { id: "sfRlDelta", type: "number", step: "0.25", value: "1" }));
     const taus = field2("检测延迟的变点 τ（逗号分隔）", el("input", { id: "sfTaus", value: "1, 25, 50, 100, 200" }));
     const dl = field2("检测延迟、多元图用的 δ", el("input", { id: "sfDelayDelta", type: "number", step: "0.25", value: "1" }));
     p.append(row2);
@@ -611,7 +767,7 @@
     const reL = el("label", { class: "sf-check" }), reCb = el("input", { type: "checkbox", id: "sfReuse" }); reCb.checked = prefs.reuse;
     reL.append(reCb, document.createTextNode("复用已有结果"));
     reCb.onchange = () => { prefs.reuse = reCb.checked; save(); };
-    const go = el("button", { class: "primary", id: "sfRun" }, "生成图表");
+    const go = el("button", { class: "primary", id: "sfRun" }, "生成论文图");
     const clr = el("button", { id: "sfClear" }, "清空图表");
     row3.append(go, clr, logL, reL);
     p.append(row3);
@@ -671,10 +827,11 @@
     } catch (e) { fail(btn, msg, e); }
   }
 
-  function addFig(title, svg, caption) {
+  function addFig(title, svg, caption, extra) {
     const cell = el("div", { class: "sf-cell" });
     const fig = typeof figure === "function" ? figure(title, svg) : (() => { const d = el("div", { class: "figure" }); d.append(svg); return d; })();
     cell.append(fig, el("p", { class: "small sf-cap" }, caption));
+    if (extra) cell.append(extra);
     out.append(cell);
   }
   function render(data) {
@@ -684,16 +841,19 @@
     order.forEach(k => {
       try {
         if (k === "arl" && m.arl) addFig(T("ARL₁ 与 SDRL 随偏移量变化", "ARL1 and SDRL vs shift"), drawArl(m.arl, logY), capArl(m.arl));
-        if (k === "table" && m.arl) addFig(T("结果表", "Results table"), drawTable(m.arl), T("三线表样式（顶线、栏目线、底线），可直接导出为 SVG / PDF 放进论文；数值与上面的 ARL 曲线相同。",
-          "Booktabs-style table (top, mid and bottom rules), ready to export as SVG / PDF; values match the ARL curves."));
+        if (k === "table" && m.arl) addFig(T("结果表", "Results table"), drawTable(m.arl), T("三线表样式（顶线、栏目线、底线），可直接导出为 SVG / PDF 放进论文；数值与上面的 ARL 曲线相同。下面的按钮复制或下载同一张表的 CSV（长表，含 SDRL、中位运行长度和马尔可夫链参考值）和 LaTeX（booktabs）。",
+          "Booktabs-style table (top, mid and bottom rules), ready to export as SVG / PDF; values match the ARL curves. The buttons copy or download the same table as CSV (long format, with SDRL, median run length and the Markov-chain reference) and LaTeX (booktabs)."), textActions(m.arl));
         if (k === "heatmap" && m.heatmap) addFig(T("ARL 热图", "ARL heatmap"), drawHeat(m.heatmap), capHeat(m.heatmap));
         if (k === "tuning" && m.tuning) addFig(T("调参曲线", "Tuning curves"), drawTuning(m.tuning, logY), capTuning(m.tuning));
-        if (k === "rldist" && m.rldist) addFig(T("运行长度分布", "Run-length distribution"), drawRl(m.rldist, logY), capRl(m.rldist));
+        if (k === "rldist" && m.rldist) (m.rldist.states || []).forEach(st => addFig(st.in_control ? T("在控运行长度分布", "In-control run-length distribution")
+          : T(`失控运行长度分布（δ = ${st.delta}）`, `Out-of-control run-length distribution (δ = ${st.delta})`), drawRl(st, logY), capRl(m.rldist, st)));
         if (k === "delay" && m.delay) addFig(T("不同变点下的检测延迟", "Detection delay by change point"), drawDelay(m.delay, logY), capDelay(m.delay));
         if (k === "calib" && m.calib) addFig(T("ARL₀ 校准收敛", "ARL0 calibration convergence"), drawCalib(m.calib), capCalib(m.calib));
         if (k === "mv" && m.mv) {
           addFig(T("按偏移方向的 ARL₁", "ARL1 by shift direction"), drawMvDir(m.mv, logY), capMvDir(m.mv));
-          if (m.mv.contribution) addFig(T("报警时的贡献图", "Contribution plot at the signal"), drawContrib(m.mv.contribution), capContrib(m.mv.contribution));
+          if (m.mv.polar) addFig(T("方向灵敏度（极坐标）", "Directional sensitivity (polar)"), drawMvPolar(m.mv), capMvPolar(m.mv));
+          if (m.mv.contribution) addFig(T("报警时的贡献图（单条路径）", "Contribution plot at the signal (one path)"), drawContrib(m.mv.contribution), capContrib(m.mv.contribution));
+          if (m.mv.contribution_mc) addFig(T("贡献份额与诊断正确率", "Contribution shares and diagnosis accuracy"), drawContribMc(m.mv.contribution_mc), capContribMc(m.mv.contribution_mc));
         }
         if (k === "path" && m.path) addFig(T("单条路径上的报警位置", "Signals on a sample path"), drawPath(m.path), capPath(m.path));
       } catch (e) { data.errors[k] = (data.errors[k] ? data.errors[k] + "；" : "") + e.message; }
@@ -725,6 +885,9 @@
     style();
     panel = mkPanel();
     document.getElementById("tab-sim").append(panel);
+    // 首页的 pageshown 可能在本脚本初始化之前就发出了：按当前显示的页面放一次
+    const shown = ["sim", "sweep", "cmp"].find(n => { const e = document.getElementById("tab-" + n); return e && !e.classList.contains("hidden"); });
+    if (shown) mount(shown);
     document.addEventListener("pageshown", ev => mount(ev.detail && ev.detail.name));
     document.addEventListener("figstylechange", () => { if (lastData && out.isConnected) render(lastData); });
     document.addEventListener("langchange", () => { if (lastData) render(lastData); });
@@ -732,5 +895,6 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 
   // 测试与其他页可用的纯函数
-  window.SimFigs = { drawArl, drawTable, drawHeat, drawTuning, drawRl, drawDelay, drawCalib, drawMvDir, drawContrib, drawPath, sweepAsArl, knownHs, FIGS };
+  window.SimFigs = { drawArl, drawTable, drawHeat, drawTuning, drawRl, drawDelay, drawCalib, drawMvDir, drawMvPolar, drawContrib, drawContribMc, drawPath, tableCsv, tableLatex, sweepAsArl, knownHs, FIGS,
+    caps: { capArl, capHeat, capTuning, capRl, capDelay, capCalib, capMvDir, capMvPolar, capContrib, capContribMc, capPath } };
 })();

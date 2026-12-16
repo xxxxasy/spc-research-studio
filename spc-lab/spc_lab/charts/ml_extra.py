@@ -7,8 +7,12 @@
 - deep_autoencoder：多层自编码器（小批量 Adam、验证集早停），可选时间窗口输入，单变量也能用；
   异常分为重构误差，按变量拆开就是贡献图（Hinton & Salakhutdinov 2006；Kingma & Ba 2015）。
 
-每个图都提供 input_groups()（第几个原始变量对应打分输入的哪几列），供"置换重要性"诊断使用；
-自编码器另有按变量的重构误差，核 PCA 与随机森林用置换重要性（见 spc_lab/studio/ml_api.py）。
+每个图都有 input_groups()（第几个原始变量对应打分输入的哪几列）和 encode()（标准化观测 → 打分输入），
+质量控制图页的"机器学习监控"据此算变量贡献：把某个变量换成在控均值后异常分下降多少（spc_lab/studio/ml_api.py）；
+自编码器另有按变量拆开的重构误差。
+
+单变量过程：rf_contrast（uniform 对照）、kernel_pca、deep_autoencoder（时间窗口 ≥ 2）都能用。
+速度：蒙特卡洛校准时每一步要给所有路径打分，默认参数下"快速"精度（2000 条路径）一般在几秒到十几秒内完成。
 """
 from __future__ import annotations
 
@@ -395,8 +399,13 @@ class DeepAutoencoderChart(MLChart):
         R2 = R * R
         return np.stack([R2[:, g].sum(axis=1) for g in self.input_groups()], axis=1)
 
+    def encode(self, Z: np.ndarray) -> np.ndarray:
+        """把每个标准化观测当作"一直停在这个值"的窗口（画异常分等高线用）。"""
+        return np.tile(Z, (1, self.win))
+
     def start(self, n):
         st = super().start(n)
+        # 窗口开头还没有足够的历史时用在控均值（标准化后为 0）补齐
         st["buf"] = np.zeros((n, self.win, self.p))
         return st
 

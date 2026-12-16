@@ -2,7 +2,8 @@
 // ---------------------------------------------------------------- “优化设计”页：遗传算法、粒子群、模拟退火选控制图参数；X̄ / EWMA / CUSUM 图经济设计
 // 计算全部由本机 Python 完成（/api/optimize），这里只负责表单和画图。
 
-const OPT_METHODS = ["ga", "pso", "sa", "grid"];
+const OPT_METHODS = ["ga", "pso", "sa", "grid", "bo", "ga_gp", "pso_gp"];
+const OPT_GP = { ga_gp: "ga", pso_gp: "pso" };   // GP 代理辅助版与原算法同色、虚线，收敛曲线上一眼能比
 const OPT_ECON_KEYS = ["theta", "delta", "E", "T0", "T1", "T2", "C0", "C1", "Y", "W", "a", "b", "gamma1", "gamma2"];
 const OPT_ECON_DEFAULT = { theta: 0.05, delta: 2, E: 0.0833, T0: 0.0833, T1: 1, T2: 1, C0: 10, C1: 100, Y: 50, W: 25, a: 0.5, b: 0.1, gamma1: 1, gamma2: 1 };
 const OPT_ECON_LABEL = {
@@ -11,7 +12,7 @@ const OPT_ECON_LABEL = {
   C0: "受控时每小时质量损失 C0", C1: "失控时每小时质量损失 C1", Y: "每次误报的费用 Y", W: "查找并修复一次的费用 W",
   a: "每次抽样的固定费用 a", b: "每个产品的检测费用 b", gamma1: "查找原因时继续生产", gamma2: "修复时继续生产",
 };
-const optColor = (m) => color(OPT_METHODS.indexOf(m));
+const optColor = (m) => color(OPT_METHODS.indexOf(OPT_GP[m] || m));
 const optTk = (v) => String(+Number(v).toPrecision(3));   // 坐标刻度：三位有效数字
 
 function optAxes(svg, X, Y, xs, ys, { W, H, L, R, T, B, xlab, ylab, logy }) {
@@ -47,7 +48,7 @@ function optConvPlot(r) {
     s.pts.forEach((p, i) => { d += i ? `H${X(p[0]).toFixed(1)}V${Y(p[1]).toFixed(1)}` : `M${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`; });
     const last = s.pts[s.pts.length - 1];
     d += `H${X(xmax).toFixed(1)}`;
-    svg.append(svgEl("path", { d, fill: "none", stroke: optColor(s.m), "stroke-width": 1.8 }));
+    svg.append(svgEl("path", { d, fill: "none", stroke: optColor(s.m), "stroke-width": 1.8, "stroke-dasharray": OPT_GP[s.m] ? "6 3" : "" }));
     svg.append(svgEl("circle", { cx: X(last[0]), cy: Y(last[1]), r: 3, fill: optColor(s.m) }));
   });
   return svg;
@@ -134,7 +135,7 @@ function renderOpt(r, out) {
   const ecn = r.chart_name ? (en ? r.chart_name.en : r.chart_name.zh) : "X̄ 图";
   out.append(el("h2", {}, econ ? (en ? `Economic design of the ${ecn} (Lorenzen–Vance model)` : `${ecn}经济设计（Lorenzen–Vance 模型）`) : (en ? `Statistical design of the ${cn} chart` : `${cn} 图统计设计`)));
   const lg = el("div", { class: "legend" }); out.append(lg);
-  r.runs.forEach(rw => { const s = el("span", {}, L_(rw.name)); s.style.setProperty("--c", optColor(rw.method)); lg.append(s); });
+  r.runs.forEach(rw => { const s = el("span", {}, L_(rw.name) + (OPT_GP[rw.method] ? (en ? " (dashed)" : "（虚线）") : "")); s.style.setProperty("--c", optColor(rw.method)); lg.append(s); });
   out.append(insightBlock(r.interpretation, "optimize", r));
 
   const names = r.names;
@@ -188,7 +189,91 @@ function renderOpt(r, out) {
       out.append(row);
     }
   }
+  const sur = r.runs.filter(rw => rw.surrogate && rw.surrogate.slices);
+  if (sur.length) out.append(optSurrogateBox(r, sur));
   out.append(el("p", { class: "small", "data-noi18n": "" }, en ? `${L_(r.method_note)}. Random seed ${r.seed}; at most ${r.budget} evaluations per method.` : `${L_(r.method_note)}。随机种子 ${r.seed}，每种方法最多评价 ${r.budget} 次。`));
+}
+
+// ---------------------------------------------------------------- 代理模型（高斯过程）的示意图
+// 一维剖面：过最好点、只让一个参数变化时 GP 的后验均值和 95% 带（纵轴对数）、期望改进 EI（下方小条），
+// 灰点是已评价的可行点，越深越靠近这条剖面（其余参数离最好点越近）。
+function optSlicePlot(sl, name, ylab) {
+  const W = 370, H = 250, L = 62, R = 12, T = 12, B = 64, EH = 22;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const lg = v => Math.log10(Math.max(v, 1e-300));
+  const ys = [...sl.lo, ...sl.hi, ...sl.points.map(p => p[1])].filter(v => Number.isFinite(v) && v > 0).map(lg);
+  if (!ys.length) return svg;
+  const best = lg(sl.best_f);
+  let lo = Math.min(...ys), hi = Math.min(Math.max(...ys), best + 1.5);   // 只看最好值附近 1.5 个数量级
+  if (hi - lo < 0.05) { hi += 0.05; lo -= 0.05; }
+  const x0 = sl.x[0], x1 = sl.x[sl.x.length - 1];
+  const X = v => L + (W - L - R) * (v - x0) / (x1 - x0), Y = v => T + (H - T - B) * (1 - (Math.min(Math.max(v, lo), hi) - lo) / (hi - lo));
+  optAxes(svg, X, Y, niceTicks(x0, x1, 4), niceTicks(lo, hi, 4), { W, H: H - EH - 6, L, R, T, B: B - EH - 6, xlab: "", ylab, logy: true });
+  const band = sl.x.map((v, i) => `${i ? "L" : "M"}${X(v).toFixed(1)},${Y(lg(sl.hi[i])).toFixed(1)}`).join("")
+    + sl.x.slice().reverse().map((v, k) => { const i = sl.x.length - 1 - k; return `L${X(v).toFixed(1)},${Y(lg(sl.lo[i])).toFixed(1)}`; }).join("") + "Z";
+  svg.append(svgEl("path", { d: band, fill: color(0), "fill-opacity": 0.15, stroke: "none" }));
+  const dmax = Math.max(1e-9, ...sl.points.map(p => p[2]));
+  sl.points.slice().reverse().forEach(p => {
+    if (!(p[1] > 0)) return;
+    const near = 1 - Math.min(1, p[2] / dmax);
+    svg.append(svgEl("circle", { cx: X(p[0]), cy: Y(lg(p[1])), r: 2.4, fill: "#333", "fill-opacity": (0.12 + 0.7 * near).toFixed(2) }));
+  });
+  svg.append(svgEl("path", { d: sl.x.map((v, i) => `${i ? "L" : "M"}${X(v).toFixed(1)},${Y(lg(sl.mean[i])).toFixed(1)}`).join(""), fill: "none", stroke: color(0), "stroke-width": 1.8 }));
+  svg.append(svgEl("line", { x1: X(sl.best_x), x2: X(sl.best_x), y1: T, y2: H - B + 6, stroke: "var(--orange)", "stroke-dasharray": "3 3" }));
+  // EI 条：高度按最大值归一化
+  const e0 = H - EH - 18, eb = e0 + EH;
+  svg.append(svgEl("line", { x1: L, x2: W - R, y1: eb, y2: eb, stroke: "#cfd6d1" }));
+  svg.append(svgEl("path", { d: sl.x.map((v, i) => `${i ? "L" : "M"}${X(v).toFixed(1)},${(eb - EH * sl.ei[i]).toFixed(1)}`).join("") + `L${X(x1)},${eb}L${X(x0)},${eb}Z`, fill: "var(--orange)", "fill-opacity": 0.35, stroke: "var(--orange)", "stroke-width": 1 }));
+  const te = svgEl("text", { x: L - 5, y: eb - 4, "text-anchor": "end" }); te.textContent = "EI"; svg.append(te);
+  const xl = svgEl("text", { x: (L + W - R) / 2, y: H - 2, "text-anchor": "middle", class: "lbl" }); xl.textContent = name; svg.append(xl);
+  return svg;
+}
+
+// 留一法预测–实测：对数坐标，越靠近对角线说明代理模型越准
+function optLooPlot(loo) {
+  const W = 300, H = 250, L = 58, R = 12, T = 12, B = 40;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const lg = v => Math.log10(Math.max(v, 1e-300));
+  const vals = [...loo.pred, ...loo.actual].filter(v => v > 0).map(lg);
+  if (!vals.length) return svg;
+  let lo = Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 0.05) { hi += 0.05; lo -= 0.05; }
+  const X = v => L + (W - L - R) * (v - lo) / (hi - lo), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  optAxes(svg, X, Y, [], niceTicks(lo, hi, 4), { W, H, L, R, T, B, xlab: "实测", ylab: "留一法预测", logy: true });
+  niceTicks(lo, hi, 3).forEach(v => { const t = svgEl("text", { x: X(v), y: H - B + 14, "text-anchor": "middle" }); t.textContent = optTk(10 ** v); svg.append(t); });
+  svg.append(svgEl("line", { x1: X(lo), y1: Y(lo), x2: X(hi), y2: Y(hi), stroke: "#9aa59f", "stroke-dasharray": "4 3" }));
+  loo.actual.forEach((a, i) => { if (a > 0 && loo.pred[i] > 0) svg.append(svgEl("circle", { cx: X(lg(a)), cy: Y(lg(loo.pred[i])), r: 2.6, fill: color(0), "fill-opacity": 0.6 })); });
+  return svg;
+}
+
+function optSurrogateBox(r, runs) {
+  const en = isEn();
+  const box = el("details", { class: "panel", open: "" });
+  box.append(el("summary", {}, el("h3", { style: "display:inline" }, "代理模型（高斯过程）")));
+  box.append(el("p", { class: "small" }, "高斯过程（Matérn 5/2 核）用已评价的点预测目标函数（对数尺度）及其不确定性。剖面图：过最好的设计、只让一个参数变化，" +
+    "蓝线为后验均值，浅色带为 95% 区间，灰点为已评价的点（越深越靠近这条剖面），橙色虚线为最好的设计，下方橙色条为期望改进 EI（贝叶斯优化下一步会去 EI 最大的地方）。"));
+  const yl = r.problem === "economic" ? "每小时费用" : "ARL1";
+  const pick = el("select");
+  runs.forEach((rw, i) => pick.append(el("option", { value: String(i) }, L_(rw.name))));
+  const body = el("div");
+  let cur = 0;
+  const draw = () => {
+    const rw = runs[cur] || runs[0], s = rw.surrogate;
+    body.innerHTML = "";
+    const row = el("div", { class: "row" });
+    s.slices.forEach(sl => row.append(figure(`GP 剖面：${r.names[sl.dim]}（${L_(rw.name)}）`, optSlicePlot(sl, r.names[sl.dim], yl))));
+    if (s.loo) row.append(figure(`留一法预测–实测（${L_(rw.name)}）`, optLooPlot(s.loo)));
+    body.append(row);
+    const f = (v, d = 3) => v === null || v === undefined ? "—" : fmt(v, d);
+    body.append(table(["指标", "数值"], [
+      ["长度尺度（参数范围缩放到 0–1 后）", (s.length_scales || []).map((v, i) => `${r.names[i]} = ${fmt(v, 3)}`).join(en ? ", " : "，") || "—"],
+      ["留一法 R²（对数尺度）", f(s.loo && s.loo.r2_log)], ["留一法 95% 区间覆盖率", f(s.loo && s.loo.coverage95)],
+      ["代理模型挑中的点：预测 R²（对数尺度）", f(s.r2_log)], ["不满足约束的评价点数", s.n_infeasible ?? "—"]], { digits: 3 }));
+  };
+  pick.onchange = () => { cur = +pick.value || 0; draw(); };
+  if (runs.length > 1) box.append(el("label", {}, "方法 "), pick);
+  box.append(body);
+  draw();
+  return box;
 }
 
 function optShow() {

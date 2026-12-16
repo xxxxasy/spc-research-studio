@@ -15,8 +15,10 @@ POST /api/paper/autofill  {source, lang?, ran_at?, …}
              = "repro"    {compare: 论文复现的对照结果, plan?, result?: {config: {seed}}, meta?: 论文题录}
                                                    → {chapter, blocks, provenance}（不保存：网页把块插进章节、
                                                       把 provenance 加进 paper.provenance 后再保存）
-POST /api/paper/export    {id | paper, format: "latex"|"markdown"|"docx", rasters?: {图键: {png?, jpeg?}}, dpi?}
-                                                   → {filename, mime, base64, bytes, warnings, cited?, text?, bib?}
+POST /api/paper/export    {id | paper, format: "latex"|"markdown"|"docx"|"preview", rasters?: {图键: {png?, jpeg?}}, dpi?}
+                                                   latex：Overleaf 可直接上传的压缩包（main.tex、refs.bib、figures/、latexmkrc、README.md）
+                                                   markdown：Pandoc 风格压缩包；docx：Word（原生公式）；preview：打印预览 HTML（不是交付稿）
+                                                   → {filename, mime, base64, bytes, warnings, cited?, text?, bib?, files?, html?}
 POST /api/paper/litcheck  {enabled: true, description?, keywords?, sources?, max_results?, top?, ai?}
                                                    → {keywords, query, sources: {名: {ok, count|error}}, results, privacy_note, ai_summary?}
 POST /api/paper/intro     {outline, card_ids?, vault?, folder?, use_ai?, verify_doi?, lang?}

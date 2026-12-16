@@ -1,20 +1,30 @@
 """“案例应用”页的“真实数据集”：把真实数据放到用它做案例的地方，并一键跑完一个案例分析。
 
 真实数据只在这里“列出来”，不另存一份：
-  - 内置数据集（samples.BUILTINS）：仓库里自带的 NIST / NAB 实测数据；用户隐藏了的不列（hidden_examples）；
+  - 内置数据集（samples.BUILTINS）：仓库里自带的 NIST / NAB 实测数据。“隐藏示例”只是不在启动时自动放进数据集列表，
+    这里照样列出（标“已隐藏”），点一下仍可载入；
   - 公开数据集：datasets/download.py 目录里、已经下载到这台电脑的（不是内置的）；
   - 我的真实数据：数据集列表里导入的数据（source = imported，不含内置、公开数据集和示例），以及
     “我的数据集”库里保存过、还没放回内存的导入数据。模拟、因果生成和示例数据都不算真实数据，留在“数据中心”。
 
 一键案例分析（/api/case/run）按数据自动选：数据列、子组、控制图、第一阶段长度；画控制图（第一阶段估计控制限、
-第二阶段监控），再给出诊断：第一阶段失控点、第二阶段第一次报警、和设计误报率的比较、自相关和过度离散的提醒、
-有故障标签时的检出延迟，以及下一步去哪一页。
+第二阶段监控），再给出诊断：第一阶段失控点、第二阶段第一次报警、和设计误报率（在控 ARL₀）的比较、自相关和过度离散的提醒、
+有故障标签时的检出延迟，以及下一步去哪一页。返回里的 case_interpretation 把控制图的规则解读和这份诊断合在一起，
+网页把它登记成“质量控制图”的最近结果，论文初稿页“从分析结果填入”、报告页“加入报告”和项目导出都能用到。
 
-    POST /api/case/datasets  {}                                    → {builtin, public, mine, library, hidden}
+在控 ARL₀ 的出处（正态、参数已知、各点独立时；第一阶段估计的控制限会让实际 ARL₀ 偏离，见 Jensen et al. 2006,
+JQT 38:349）：
+  - 只用规则 1（3σ）：370.4；西方电气 4 条（规则 2 为 9 点）：约 109（stats/runrules.PRESET_ARL，200 万次模拟）；
+  - EWMA λ = 0.2、L = 2.962：约 500（Lucas & Saccucci 1990, Technometrics 32:1, 表 3）；
+  - 双侧表格 CUSUM k = 0.5、h = 4.77：约 370（Montgomery,《统计质量控制导论》第 6 版 §9.1.3）。
+
+    POST /api/case/datasets  {}                                    → {builtin, public, mine, library, hidden, checked}
+                             每项有出处（source）、许可（license）、规模（rows、cols、size）、变量（variables）、建议的分析（suggest）
     POST /api/case/open      {kind: builtin|public|mine|library, key|name|id}
                                                                    → {dataset, datasets, plan}
     POST /api/case/run       {dataset, column?, by?, chart?, phase1?, label_col?}
-                                                                   → {plan, result, diagnosis, next}
+                                                                   → {plan, request, result, diagnosis, arl0,
+                                                                      case_interpretation, next}
 """
 from __future__ import annotations
 
@@ -47,10 +57,12 @@ CASE_PRESETS: Dict[str, Dict[str, Any]] = {
                          "en": "The first 35 batches estimate the limits; negative autocorrelation widens them."},
     "nab_machine_temperature": {"column": "value", "chart": "ewma", "phase1": 500, "size": 4,
                                 "label_col": "in_anomaly_window",
-                                "zh": "每 4 个点取均值（共 5000 个子组）画 EWMA 图，前 500 个子组（约前 2000 行，在第一个异常窗口之前）估计控制限，"
-                                      "和 NAB 标注的异常窗口比较检出延迟。",
+                                "zh": "每 4 个点取均值（共 5000 个子组）画 EWMA 图，前 500 个子组（约前 2000 行，在第一个异常窗口之前）估计控制限。"
+                                      "温度序列几乎完全自相关（r₁≈1），常规控制图会几乎处处报警：这正是这个案例要说明的问题，"
+                                      "诊断会给出该怎么做（残差图、按标签比较检出延迟）。",
                                 "en": "EWMA of means of 4 consecutive points (5000 subgroups); the first 500 subgroups (about 2000 rows, "
-                                      "before the first anomaly window) estimate the limits; detection delay against NAB's windows."},
+                                      "before the first anomaly window) estimate the limits. The series is almost perfectly autocorrelated "
+                                      "(r1 about 1), so ordinary charts signal nearly everywhere; that is the point of this case."},
 }
 
 _SUB_RE = re.compile(r"subgroup|子组|^group$|批次|^batch$|cassette|^lot$|^sample$|样本号", re.I)
@@ -58,11 +70,19 @@ _COUNT_RE = re.compile(r"defect|count|缺陷|不合格|nonconform|errors?$", re.
 _LABEL_RE = re.compile(r"fault|label|anomal|故障|标签|^y$|in_control|outlier", re.I)
 _INDEX_RE = re.compile(r"^(t|id|idx|index|row|time|date|timestamp|run|run_seq|序号|时间|日期|行号)$", re.I)
 MAX_POINTS = 5000      # 与 stats.control.MAX_POINTS 一致：再多就把相邻点取均值
+MAX_VARS = 40          # 卡片上最多列出多少个变量名
 
 
 # ====================================================================== 列出真实数据
 def _loaded_ids() -> Dict[str, str]:
     return {d["name"]: d["id"] for d in reversed(STORE.list())}
+
+
+def _get(ds_id: Any):
+    try:
+        return STORE.get(ds_id)
+    except Exception:   # 刚被删掉
+        return None
 
 
 def _real_meta(d: Dict[str, Any]) -> bool:
@@ -84,6 +104,13 @@ def _cat_by_name() -> Dict[str, Dict[str, Any]]:
         return {}
 
 
+def _here(t: str, lang: str = "zh") -> str:
+    """samples.BUILTINS 的做法是按数据页写的（“本页的数据体检”）；在真实数据集页要说清是哪一页。"""
+    if lang == "en":
+        return t.replace("on this page", "on Data Center → Data")
+    return t.replace("在本页“数据体检”", "在“数据中心 → 数据”页的“数据体检”").replace("本页“数据体检”", "“数据中心 → 数据”页的“数据体检”")
+
+
 def _suggest_text(key: str, b: Dict[str, Any], lang: str = "zh") -> str:
     p = CASE_PRESETS.get(key)
     if p:
@@ -98,20 +125,22 @@ def list_real() -> Dict[str, Any]:
     cat = _cat_by_name()
     builtin = []
     for b in samples.BUILTINS:
-        if b["name"] in hidden:
-            continue
         if not (samples.DATA_DIR / b["file"]).is_file():
             continue
         c = cat.get(b["key"], {})
+        info = _builtin_info(b)
         builtin.append({
             "kind": "builtin", "key": b["key"], "name": b["name"], "name_en": b["name_en"],
             "purpose": b["purpose"], "purpose_en": b["purpose_en"],
             "suggest": _suggest_text(b["key"], b), "suggest_en": _suggest_text(b["key"], b, "en"),
-            "steps": b["steps"], "steps_en": b["steps_en"], "columns": b.get("columns", []),
+            "steps": [_here(t) for t in b["steps"]], "steps_en": [_here(t, "en") for t in b["steps_en"]],
+            "columns": b.get("columns", []),
             "label_col": b.get("label_col"), "time_col": b.get("time_col"),
             "license": c.get("license", ""), "license_url": c.get("license_url", ""),
             "source": c.get("attribution", ""), "source_page": c.get("source_page", ""),
             "origin": "NAB" if b["key"].startswith("nab_") else "NIST",
+            "rows": info["rows"], "cols": len(info["variables"]), "variables": info["variables"],
+            "size": c.get("approx_size", ""), "hidden": b["name"] in hidden,
             "loaded": b["name"] in ids, "id": ids.get(b["name"]),
         })
     public = []
@@ -126,6 +155,7 @@ def list_real() -> Dict[str, Any]:
             continue
         label = f"{samples._PUBLIC_PREFIX}{name}"
         loaded = [n for n in ids if n.startswith(label)]
+        ds0 = _get(ids[loaded[0]]) if loaded else None
         public.append({
             "kind": "public", "key": name, "name": d.get("title_zh") or d.get("title") or name, "name_en": d.get("title") or name,
             "purpose": d.get("use_zh", ""), "purpose_en": d.get("use", "") or d.get("title", ""),
@@ -133,7 +163,10 @@ def list_real() -> Dict[str, Any]:
             "suggest_en": "Load it and run the one-click case study; check Phase I first.",
             "license": d.get("license", ""), "license_url": d.get("license_url", ""),
             "source": d.get("attribution", ""), "source_page": d.get("source_page", ""), "origin": d.get("kind", "") or "public",
-            "files": [p.name for p in files], "loaded": bool(loaded), "id": ids.get(loaded[0]) if loaded else None,
+            "files": [p.name for p in files], "size": d.get("approx_size", ""),
+            "rows": ds0.rows if ds0 is not None else 0, "cols": len(ds0.columns) if ds0 is not None else 0,
+            "variables": list(ds0.columns)[:MAX_VARS] if ds0 is not None else [],
+            "loaded": bool(loaded), "id": ids.get(loaded[0]) if loaded else None,
         })
     mine = []
     in_store_lib = set()
@@ -144,11 +177,13 @@ def list_real() -> Dict[str, Any]:
         if meta.get("library_id"):
             in_store_lib.add(meta["library_id"])
         note = str(meta.get("note") or "")
+        ds0 = _get(d["id"])
         mine.append({
             "kind": "mine", "id": d["id"], "name": d["name"], "rows": d["rows"], "cols": d["cols"],
             "purpose": f"导入的文件 {meta.get('file')}" if meta.get("file") else ("来自项目文件" if meta.get("from_project") else "导入的数据"),
             "purpose_en": f"Imported file {meta.get('file')}" if meta.get("file") else "Imported data",
             "note": note[:300], "source": str(meta.get("source") or ""), "license": str(meta.get("license") or ""),
+            "variables": list(ds0.columns)[:MAX_VARS] if ds0 is not None else [],
             "suggest": "一键案例分析会按列名和数值类型选控制图；也可以自己改列、子组和第一阶段长度。",
             "suggest_en": "The one-click case study picks the chart from column names and value types; you can change it.",
             "loaded": True, "origin": "mine",
@@ -166,12 +201,48 @@ def list_real() -> Dict[str, Any]:
                 "kind": "library", "id": m["id"], "name": m.get("name", ""), "rows": m.get("rows", 0), "cols": m.get("cols", 0),
                 "purpose": m.get("note") or "“我的数据集”库里保存的导入数据", "purpose_en": m.get("note") or "Imported data saved in My datasets",
                 "suggest": "放回数据集列表后做一键案例分析。", "suggest_en": "Load it back, then run the one-click case study.",
-                "tags": m.get("tags") or [], "loaded": False, "origin": "library",
+                "tags": m.get("tags") or [], "variables": [str(c.get("name") if isinstance(c, dict) else c) for c in (m.get("columns") or [])][:MAX_VARS],
+                "loaded": False, "origin": "library",
             })
     except Exception:   # 库读不了不影响其他几类
         library = []
     return {"builtin": builtin, "public": public, "mine": mine, "library": library,
-            "hidden": sorted(n for n in hidden if n in {b["name"] for b in samples.BUILTINS})}
+            "hidden": sorted(n for n in hidden if n in {b["name"] for b in samples.BUILTINS}),
+            "checked": _catalog_checked()}
+
+
+def _catalog_checked() -> str:
+    try:
+        return str(samples._catalog_data().get("checked") or "")
+    except Exception:
+        return ""
+
+
+_INFO_CACHE: Dict[str, Any] = {}
+
+
+def _builtin_info(b: Dict[str, Any]) -> Dict[str, Any]:
+    """内置数据文件的行数和变量名（只读表头、数行数，不解析数值；按文件修改时间缓存）。"""
+    f = samples.DATA_DIR / b["file"]
+    try:
+        key = f"{f}:{f.stat().st_mtime_ns}"
+    except OSError:
+        return {"rows": 0, "variables": []}
+    if key in _INFO_CACHE:
+        return _INFO_CACHE[key]
+    try:
+        raw = f.read_bytes().decode("utf-8-sig", errors="replace")
+        lines = [ln for ln in raw.splitlines() if ln.strip()]
+        head = [c.strip().strip('"') for c in lines[0].split(",")] if lines else []
+        rows = max(len(lines) - 1, 0)
+    except OSError:
+        head, rows = [], 0
+    if b["key"] == "nab_machine_temperature":   # 与 samples._builtin_columns 一致：前 NAB_ROWS 行，加 t 和标签列
+        head = ["t"] + head + ["in_anomaly_window"]
+        rows = min(rows, samples.NAB_ROWS)
+    out = {"rows": rows, "variables": head[:MAX_VARS]}
+    _INFO_CACHE[key] = out
+    return out
 
 
 def datasets_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
@@ -275,10 +346,11 @@ def plan_case(ds, req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         column = b["columns"][0]
     label = _label_col(ds, req.get("label_col") or preset.get("label_col") or (b or {}).get("label_col"))
     if not column or column not in ds.columns or not ds.is_numeric(column):
-        cand = [c for c in nums if c != label and not _is_index_like(ds, c)] or [c for c in nums if c != label] or nums
+        cand = ([c for c in nums if c != label and not _is_index_like(ds, c) and not _SUB_RE.search(c)]
+                or [c for c in nums if c != label and not _is_index_like(ds, c)] or [c for c in nums if c != label] or nums)
         column = cand[0]
-        reasons_zh.append(f"数据列选了第一个不像行号、时间或标签的数值列 {column}。")
-        reasons_en.append(f"Column {column}: the first numeric column that is not an index, time or label.")
+        reasons_zh.append(f"数据列选了第一个不像行号、时间、子组编号或标签的数值列 {column}。")
+        reasons_en.append(f"Column {column}: the first numeric column that is not an index, time, subgroup id or label.")
     x = ds.numeric(column)
     finite = x[np.isfinite(x)]
     if finite.size < 4:
@@ -342,7 +414,36 @@ def _chart_req(ds, plan: Dict[str, Any]) -> Dict[str, Any]:
         r["partial"] = "drop"
     if plan["chart"] == "ewma":
         r.update(lam=0.2, L=2.962)
+    if plan["chart"] == "cusum":
+        r.update(k=0.5, h=4.77)
     return r
+
+
+# 时间加权图在默认设置下的在控 ARL₀（出处见模块说明）
+EWMA_ARL0 = 500.0
+CUSUM_ARL0 = 370.0
+
+
+def design_arl0(plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, Any]:
+    """这张图（所选判异规则）在正态、参数已知、独立时的在控 ARL₀ 和出处。"""
+    a = res.get("arl0")
+    if isinstance(a, dict) and isinstance(a.get("arl"), (int, float)) and a["arl"] > 0:
+        return {"arl": float(a["arl"]), "source": "chart"}
+    if plan["chart"] == "ewma":
+        return {"arl": EWMA_ARL0, "source": "Lucas & Saccucci (1990)"}
+    if plan["chart"] == "cusum":
+        return {"arl": CUSUM_ARL0, "source": "Montgomery (2009) §9.1.3"}
+    from ..stats import runrules as RR
+    p0 = (res.get("panels") or [{}])[0]
+    rules = res.get("rules") if isinstance(res.get("rules"), dict) else {}
+    tests = p0.get("tests") or rules.get("tests") or RR.PRESETS["we"]
+    try:
+        a = RR.in_control_arl(tests, rules.get("params") or {})
+        arl = float(a["arl"])
+    except Exception:   # 规则组合算不出时按西方电气 4 条
+        arl = float(RR.PRESET_ARL["we"]["arl"])
+    # 计数型图的点不是正态的，这个 ARL₀ 只是正态近似
+    return {"arl": arl, "source": "normal approximation" if plan["chart"] == "c" else "runrules"}
 
 
 def _units_of_rows(plan: Dict[str, Any], ds) -> List[List[int]]:
@@ -370,28 +471,36 @@ def diagnose(ds, plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, List[st
     ph1 = [f for f in flagged if f["i"] < m]
     ph2 = [f for f in flagged if f["i"] >= m]
     if ph1:
-        zh.append(f"第一阶段：前 {m} 个{unit_zh}里有 {len(ph1)} 个触发判异规则（第一个是 {ph1[0]['label']}）。"
-                  "先查这些点有没有可查明的原因；有的话剔除后重估控制限（在质量控制图页点“剔除并重算”）。")
-        en.append(f"Phase I: {len(ph1)} of the first {m} {unit_en} trigger a rule (first: {ph1[0]['label']}). "
+        zh.append(f"第一阶段：前 {m} 个{unit_zh}里有 {len(ph1)} 个触发判异规则（第一个是图上的第 {ph1[0]['label']} 个{unit_zh}）。"
+                  "先查这些点有没有可查明的原因；有的话剔除后重估控制限（在质量控制图页点图上的点剔除，或点“剔除失控点后重算”）。")
+        en.append(f"Phase I: {len(ph1)} of the first {m} {unit_en} trigger a rule (first: {unit_en[:-1]} {ph1[0]['label']}). "
                   "Check them for assignable causes and re-estimate the limits without them.")
+        if len(ph1) > m / 2:
+            zh.append("第一阶段一半以上的点都报警：这段数据本身不是稳定的基准，控制限没有意义。先弄清原因（自相关、子组划分、过程本身在变），"
+                      "不要直接拿这组控制限去监控。")
+            en.append("More than half of Phase I signals: it is not a stable reference, so these limits mean little. "
+                      "Find out why (autocorrelation, subgrouping, a drifting process) before monitoring with them.")
     else:
         zh.append(f"第一阶段：前 {m} 个{unit_zh}没有触发判异规则，可以作为基准估计控制限。")
         en.append(f"Phase I: none of the first {m} {unit_en} triggers a rule; they can serve as the reference.")
     n2 = max(n_pts - m, 0)
-    arl0 = ((res.get("arl0") or {}).get("arl") if isinstance(res.get("arl0"), dict) else None) or 370.4
-    a0 = f"{arl0:.0f}"
+    da = design_arl0(plan, res)
+    arl0 = da["arl"]
+    approx = da["source"] == "normal approximation"
+    a0 = f"{arl0:.0f}" + ("（计数数据只是正态近似）" if approx else "")
+    a0e = f"{arl0:.0f}" + (" (a normal approximation for counts)" if approx else "")
     if n2:
         expected = n2 / arl0
         if ph2:
-            zh.append(f"第二阶段：{n2} 个{unit_zh}里有 {len(ph2)} 个报警，第一次在 {ph2[0]['label']}。"
-                      f"受控时按所选判异规则的 ARL₀≈{a0} 只该有约 {expected:.2g} 次误报"
+            zh.append(f"第二阶段：{n2} 个{unit_zh}里有 {len(ph2)} 个报警，第一次在第 {ph2[0]['label']} 个{unit_zh}。"
+                      f"过程受控时（正态、独立、参数已知）按这张图的在控 ARL₀≈{a0} 只该有约 {expected:.2g} 次误报"
                       + ("；报警明显偏多，说明过程变了，或控制限的前提（独立、正态、合理子组）不成立。" if len(ph2) > 3 * max(expected, 1) else "。"))
-            en.append(f"Phase II: {len(ph2)} of {n2} {unit_en} signal, first at {ph2[0]['label']}. With ARL₀≈{a0} for the chosen rules about "
+            en.append(f"Phase II: {len(ph2)} of {n2} {unit_en} signal, first at {ph2[0]['label']}. With ARL₀≈{a0e} for the chosen rules about "
                       f"{expected:.2g} false alarms are expected" + ("; far more signals mean the process changed or the chart's "
                       "assumptions (independence, normality, rational subgroups) fail." if len(ph2) > 3 * max(expected, 1) else "."))
         else:
             zh.append(f"第二阶段：{n2} 个{unit_zh}都没有报警（受控时按 ARL₀≈{a0} 预计约 {expected:.2g} 次误报）。")
-            en.append(f"Phase II: no signal in {n2} {unit_en} (about {expected:.2g} false alarms expected at ARL₀≈{a0}).")
+            en.append(f"Phase II: no signal in {n2} {unit_en} (about {expected:.2g} false alarms expected at ARL₀≈{a0e}).")
     x = ds.numeric(plan["column"])
     x = x[np.isfinite(x)]
     from . import health
@@ -415,7 +524,12 @@ def diagnose(ds, plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, List[st
         bad = [i for i, rows in enumerate(units) if any(math.isfinite(y[r]) and y[r] == 1 for r in rows)]
         bad2 = [i for i in bad if i >= m]
         sig = sorted(f["i"] for f in ph2)
-        if bad2:
+        if bad2 and n2 and len(ph2) > n2 / 2:
+            zh.append(f"故障标签 {lab}：第二阶段一半以上的{unit_zh}都报警，这时“检出延迟”没有意义（几乎每个点都报警）。"
+                      "先处理自相关或换图，再到“多图对比”页按标签比较检出延迟和误报。")
+            en.append(f"Label {lab}: more than half of Phase II signals, so a detection delay means nothing here. "
+                      "Deal with autocorrelation or change the chart, then compare delays on Chart comparison.")
+        elif bad2:
             start = bad2[0]
             after = [i for i in sig if i >= start]
             before = [i for i in sig if i < start]
@@ -433,15 +547,40 @@ def diagnose(ds, plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, List[st
     return {"zh": zh, "en": en}
 
 
-def _next_steps(plan: Dict[str, Any], diag: Dict[str, List[str]]) -> List[Dict[str, str]]:
+def _next_steps(plan: Dict[str, Any], diag: Dict[str, List[str]], ds=None) -> List[Dict[str, str]]:
     out = [{"page": "cc", "zh": "在质量控制图页继续调整（剔除点、换图、改规则）", "en": "Fine-tune on Control charts"}]
     text = " ".join(diag["zh"])
     if "自相关" in text:
         out.append({"page": "forecast", "zh": "预测页：ARIMA 残差控制图", "en": "Forecast: ARIMA residual chart"})
     if plan.get("label_col"):
         out.append({"page": "cmp", "zh": "多图对比：同一份带标签数据比较各控制图", "en": "Chart comparison on the labelled data"})
+    out.append({"page": "analysis", "zh": "统计分析：正态性检验和过程能力", "en": "Statistical analysis: normality and capability"})
     out.append({"page": "alarm", "zh": "可解释报警：报警从哪行开始、是什么变化", "en": "Explainable alarms: where and what changed"})
+    if plan.get("by") or (ds is not None and len(_numeric_cols(ds)) >= 2):
+        out.append({"page": "msa", "zh": "多元与测量：方差分析 / 多元监控 / 量具研究", "en": "Multivariate & MSA: ANOVA, multivariate charts, gauge study"})
     out.append({"page": "health", "zh": "数据体检：分布、自相关、变点", "en": "Data health check"})
+    out.append({"page": "paper", "zh": "写进论文初稿（“从分析结果填入”）", "en": "Into the paper draft (fill from analysis results)"})
+    out.append({"page": "project", "zh": "导出项目（数据、设置、结果和图）", "en": "Export the project"})
+    return out
+
+
+def case_interpretation(res: Dict[str, Any], plan: Dict[str, Any], diag: Dict[str, List[str]]) -> Dict[str, Any]:
+    """控制图的规则解读加上这次案例诊断：主要发现里放诊断，标题写明是哪份数据、哪张图。
+    论文初稿的“从分析结果填入”、报告和 AI 助手读的是这一份。"""
+    import copy
+    base = copy.deepcopy(res.get("interpretation") or {})
+    out: Dict[str, Any] = {"level": base.get("level", "info")}
+    name = res.get("chart_name") or {}
+    for lang in ("zh", "en"):
+        d = dict(base.get(lang) or {})
+        chart = (name.get(lang) if isinstance(name, dict) else None) or plan["chart"]
+        lead = (f"案例分析（{plan['dataset_name']}，{chart}，第一阶段 {plan['phase1']} 个{'子组' if plan['subgrouped'] else '点'}）"
+                if lang == "zh" else
+                f"Case study ({plan['dataset_name']}, {chart}, Phase I = {plan['phase1']} {'subgroups' if plan['subgrouped'] else 'points'})")
+        head = str(d.get("headline") or "")
+        d["headline"] = f"{lead}：{head}" if lang == "zh" and head else (f"{lead}: {head}" if head else lead)
+        d["findings"] = list(diag.get(lang) or []) + [x for x in (d.get("findings") or []) if x not in (diag.get(lang) or [])]
+        out[lang] = d
     return out
 
 
@@ -461,7 +600,9 @@ def run_api(req: Dict[str, Any]) -> Dict[str, Any]:
     creq = _chart_req(ds, plan)
     res = cc_api.control_chart(creq)
     diag = diagnose(ds, plan, res)
-    return jsonable({"plan": plan, "request": creq, "result": res, "diagnosis": diag, "next": _next_steps(plan, diag)})
+    return jsonable({"plan": plan, "request": creq, "result": res, "diagnosis": diag,
+                     "arl0": design_arl0(plan, res), "case_interpretation": case_interpretation(res, plan, diag),
+                     "next": _next_steps(plan, diag, ds)})
 
 
 ROUTES = {

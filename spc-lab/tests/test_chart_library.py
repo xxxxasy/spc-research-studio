@@ -140,7 +140,7 @@ class RegistryTests(unittest.TestCase):
         for m in list_methods():
             self.assertTrue(m["title"] and m["reference"] and m["detects"])
             for p in m["params"]:
-                self.assertIn(p["kind"], ("float", "int", "bool", "choice"))
+                self.assertIn(p["kind"], ("float", "int", "bool", "choice", "text"))   # text：nn_custom 的网络结构 JSON
 
     def test_parameter_validation(self):
         with self.assertRaises(ValueError):

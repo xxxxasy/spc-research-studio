@@ -14,9 +14,10 @@ from .base import Chart, Param
 from .ml import ML
 from .ml_extra import ML_EXTRA
 from .multivariate import MULTIVARIATE
+from .nn import NN
 from .univariate import UNIVARIATE
 
-REGISTRY: Dict[str, Type[Chart]] = {c.key: c for c in UNIVARIATE + MULTIVARIATE + ML + ML_EXTRA}
+REGISTRY: Dict[str, Type[Chart]] = {c.key: c for c in UNIVARIATE + MULTIVARIATE + ML + ML_EXTRA + NN}
 
 
 def get_chart(method: str, params: Optional[Dict[str, Any]] = None, **kw: Any) -> Chart:

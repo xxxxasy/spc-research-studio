@@ -6,9 +6,16 @@ c.lo / c.hi / c.integer / c.done / c.fix），因此在同样的评价次数预�
 - bo：贝叶斯优化（Jones, Schonlau & Welch 1998 的 EGO 思路）。先用拉丁超立方取初始点，之后每一步用 GP 后验
   的期望改进 EI 选下一个点。GP 用 Matérn 5/2 核、各维独立长度尺度，超参数按对数边际似然在网格上逐维搜索。
   GP 的计算量随点数立方增长，所以贝叶斯优化最多评价 BO_MAX_EVALS 次（它本来就是为"每次评价很贵"设计的）。
-- ga_gp / pso_gp：代理模型辅助。每一代先生成几倍的候选，用 GP 的置信下界 μ − κσ 预筛，只真正评价最有希望的那些。
+- ga_gp / pso_gp：代理模型辅助。每一代先生成几倍的候选，用 GP 的置信下界 μ − κσ 预筛，只真正评价最有希望的那些
+  （Emmerich, Giannakoglou & Naujoks 2006, IEEE Trans. Evolutionary Computation 10:421 的"预筛选"思路；综述见
+  Jin 2011, Swarm and Evolutionary Computation 1:61）。
 
-目标值先取对数（ARL、费用都为正、跨几个数量级），罚函数造成的极大值截到上四分位 + 3·IQR，避免 GP 被不可行区域拉偏。
+出处：EGO 与 EI 见 Jones, Schonlau & Welch (1998, Journal of Global Optimization 13:455)；Matérn 核、对数边际似然与
+留一法公式见 Rasmussen & Williams (2006)《Gaussian Processes for Machine Learning》第 4、5 章；带约束的 EI 乘以
+可行概率见 Schonlau, Welch & Jones (1998, IMS Lecture Notes 34)。所有随机性来自传入的 numpy Generator，种子相同结果相同。
+
+目标值先取对数（ARL、费用都为正、跨几个数量级）。罚函数造成的不可行点（对数目标值里的"断层"以上）不进目标值的 GP，
+另用一个 GP 对 0/1 可行标签回归，估计可行概率。
 每个代理模型选中的点都记录"评价前的预测值"和"实际评价值"，用于画预测–实测图（代理模型拟合得好不好）。
 """
 from __future__ import annotations
@@ -52,7 +59,11 @@ def expected_improvement(mu: np.ndarray, sd: np.ndarray, best: float, xi: float 
 
 # ---------------------------------------------------------------- 高斯过程
 def matern52(A: np.ndarray, B: np.ndarray, ls: np.ndarray) -> np.ndarray:
-    d = np.sqrt(np.maximum(np.sum(((A[:, None, :] - B[None, :, :]) / ls) ** 2, axis=2), 0.0))
+    """Matérn ν = 5/2 核 k(r) = (1 + √5 r + 5r²/3)·exp(−√5 r)，r 为按长度尺度缩放后的距离
+    （Rasmussen & Williams 2006, 式 4.17）。"""
+    a, b = A / ls, B / ls
+    d2 = np.sum(a * a, axis=1)[:, None] + np.sum(b * b, axis=1)[None, :] - 2.0 * a @ b.T
+    d = np.sqrt(np.maximum(d2, 0.0))
     s5 = math.sqrt(5.0) * d
     return (1.0 + s5 + 5.0 / 3.0 * d * d) * np.exp(-s5)
 
@@ -67,7 +78,9 @@ class GP:
     G_GRID = np.array([1e-8, 1e-6, 1e-4, 1e-3, 1e-2, 0.1])
 
     def __init__(self, lo, hi):
-        self.lo, self.hi = np.asarray(lo, float), np.asarray(hi, float)
+        self.lo, self.hi = np.atleast_1d(np.asarray(lo, float)), np.atleast_1d(np.asarray(hi, float))
+        if self.lo.shape != self.hi.shape or np.any(self.hi <= self.lo):
+            raise ValueError("GP 的输入范围须满足上限 > 下限")
         self.ls = np.full(self.lo.size, 0.3)
         self.g = 1e-6
 
@@ -88,6 +101,10 @@ class GP:
     def fit(self, X, y, tune: bool = True) -> "GP":
         U = self._u(X)
         y = np.asarray(y, float)
+        if U.ndim != 2 or U.shape[1] != self.lo.size or U.shape[0] != y.size or y.size < 1:
+            raise ValueError("GP 的输入须为 n×d 矩阵、目标值为长度 n 的向量")
+        if not (np.all(np.isfinite(U)) and np.all(np.isfinite(y))):
+            raise ValueError("GP 的输入和目标值须为有限数")
         self.ym, self.ys = float(y.mean()), float(y.std()) or 1.0
         yn = (y - self.ym) / self.ys
         if tune and y.size >= 4:
@@ -116,7 +133,8 @@ class GP:
                 if jitter > 1:
                     raise
         self.U, self.yn = U, yn
-        self.alpha = np.linalg.solve(self.L.T, np.linalg.solve(self.L, yn))
+        self.Linv = np.linalg.solve(self.L, np.eye(n))     # 预测时 v = L⁻¹k*，矩阵乘法比每次解方程快
+        self.alpha = self.Linv.T @ (self.Linv @ yn)
         self.s2 = float(yn @ self.alpha) / n
         return self
 
@@ -125,32 +143,18 @@ class GP:
         Us = self._u(np.atleast_2d(X))
         Ks = matern52(Us, self.U, self.ls)
         mu = Ks @ self.alpha
-        v = np.linalg.solve(self.L, Ks.T)
+        v = self.Linv @ Ks.T
         var = np.maximum(self.s2 * (1.0 - np.sum(v * v, axis=0)), 1e-12 * self.s2)
         return self.ym + self.ys * mu, self.ys * np.sqrt(var)
 
     def loo(self) -> Tuple[np.ndarray, np.ndarray]:
         """留一法预测（Rasmussen & Williams 2006 式 5.12）：μ₋ᵢ = yᵢ − αᵢ/[K⁻¹]ᵢᵢ，σ²₋ᵢ = s²/[K⁻¹]ᵢᵢ（原尺度）。"""
-        n = self.L.shape[0]
-        Linv = np.linalg.solve(self.L, np.eye(n))
-        d = np.sum(Linv * Linv, axis=0)                     # diag(K⁻¹) = diag(L⁻ᵀL⁻¹)
+        d = np.sum(self.Linv * self.Linv, axis=0)           # diag(K⁻¹) = diag(L⁻ᵀL⁻¹)
         pred = self.yn - self.alpha / d
         return self.ym + self.ys * pred, self.ys * np.sqrt(np.maximum(self.s2 / d, 0.0))
 
 
 # ---------------------------------------------------------------- 目标值变换与记录
-def _transform(f: np.ndarray) -> np.ndarray:
-    """对数变换 + 截断罚函数造成的极大值。"""
-    f = np.asarray(f, float)
-    y = np.log(np.maximum(f, 1e-12))
-    fin = np.isfinite(y)
-    if not fin.any():
-        return np.zeros_like(y)
-    q1, q3 = np.quantile(y[fin], [0.25, 0.75])
-    cap = q3 + 3 * max(q3 - q1, 0.5)
-    return np.where(fin, np.minimum(y, cap), cap)
-
-
 CLIFF = 2.0   # 对数尺度上的断层（约 7.4 倍）：罚函数把不可行点推到远高于可行值的地方
 
 
@@ -204,6 +208,23 @@ def _lhs(rng, n, d):
     for j in range(d):
         u[:, j] = u[rng.permutation(n), j]
     return u
+
+
+def _fix_many(c, X: np.ndarray) -> np.ndarray:
+    """向量化的 c.fix：截到范围内，整数参数取整。"""
+    X = np.clip(np.asarray(X, float), c.lo, c.hi)
+    if np.any(c.integer):
+        X[:, c.integer] = np.round(X[:, c.integer])
+    return X
+
+
+def _fresh(X: np.ndarray, seen: np.ndarray, span: np.ndarray) -> np.ndarray:
+    """候选点中与已评价点都不重合（缩放后距离 > 1e-9）的那些。"""
+    if seen.size == 0:
+        return np.ones(X.shape[0], bool)
+    a, b = X / span, seen / span
+    d2 = np.sum(a * a, axis=1)[:, None] + np.sum(b * b, axis=1)[None, :] - 2.0 * a @ b.T
+    return np.min(d2, axis=1) > 1e-16
 
 
 def _evaluated(c) -> Tuple[np.ndarray, np.ndarray]:
@@ -280,10 +301,40 @@ def _finish(c, log: "_Log", gp: Optional[Surrogate]) -> None:
             out["loo"] = {"pred": [float(math.exp(v)) for v in mu], "actual": [float(math.exp(v)) for v in yg],
                           "r2_log": 1 - float(np.sum((yg - mu) ** 2)) / ss if ss > 0 else None,
                           "coverage95": float(np.mean(np.abs(yg - mu) <= 1.96 * sd)), "n": int(yg.size)}
+            out["slices"] = slices(g, c.lo, c.hi, X[~bad], f[~bad])
         except np.linalg.LinAlgError:
             pass
     out["n_infeasible"] = int(bad.sum())
     c.surrogate = out
+
+
+def slices(gp: GP, lo, hi, X: np.ndarray, f: np.ndarray, n: int = 61, max_points: int = 300) -> List[Dict[str, Any]]:
+    """GP 代理模型过最好点的一维剖面：第 j 维从下限走到上限、其余维固定在最好点。
+
+    返回每一维的网格、后验均值与 95% 带（GP 在对数尺度上拟合，换回原尺度即 exp(μ ± 1.96σ)）、期望改进 EI
+    （对数尺度，相对最大值归一化），以及已评价的可行点（第 j 维坐标、目标值、其余维到最好点的缩放距离，
+    距离越小这个点越"落在剖面上"）。"""
+    lo, hi = np.asarray(lo, float), np.asarray(hi, float)
+    span = hi - lo
+    k = int(np.argmin(f))
+    xb, best = X[k], float(np.log(f[k]))
+    order = np.argsort(f)[:max_points]
+    out = []
+    for j in range(lo.size):
+        g = np.linspace(lo[j], hi[j], n)
+        G = np.repeat(xb[None, :], n, axis=0)
+        G[:, j] = g
+        mu, sd = gp.predict(G)
+        ei = expected_improvement(mu, sd, best)
+        others = [i for i in range(lo.size) if i != j]
+        dist = (np.sqrt(np.sum(((X[order][:, others] - xb[others]) / span[others]) ** 2, axis=1))
+                if others else np.zeros(order.size))
+        out.append({"dim": j, "x": [float(v) for v in g], "mean": [float(math.exp(v)) for v in mu],
+                    "lo": [float(math.exp(v)) for v in mu - 1.96 * sd], "hi": [float(math.exp(v)) for v in mu + 1.96 * sd],
+                    "ei": [float(v) for v in (ei / ei.max() if ei.max() > 0 else ei)],
+                    "points": [[float(X[i, j]), float(f[i]), float(d)] for i, d in zip(order, dist)],
+                    "best_x": float(xb[j]), "best_f": float(f[k])})
+    return out
 
 
 # ---------------------------------------------------------------- 优化器
@@ -309,9 +360,8 @@ def _bo(c, rng: np.random.Generator) -> None:
         best_x = X[int(np.argmin(f))]
         cand = np.vstack([c.lo + rng.random((2000, d)) * span,
                           np.clip(best_x + rng.normal(0, 0.05, (300, d)) * span, c.lo, c.hi)])
-        cand = np.array([c.fix(x) for x in cand])
-        seen = {tuple(np.round(x, 10)) for x in X}
-        fresh = np.array([tuple(np.round(x, 10)) not in seen for x in cand])
+        cand = _fix_many(c, cand)
+        fresh = _fresh(cand, X, span)
         if not fresh.any():
             c(c.lo + rng.random(d) * span)
             continue
@@ -402,6 +452,7 @@ def _pso_gp(c, rng: np.random.Generator, swarm: int = 24, factor: int = 4) -> No
     while not c.done:
         gp = _fit_gp(c, tune=(it % 3 == 0) or gp is None, prev=gp)
         it += 1
+        n_start = c.n
         for i in range(swarm):
             if c.done:
                 break
@@ -422,6 +473,10 @@ def _pso_gp(c, rng: np.random.Generator, swarm: int = 24, factor: int = 4) -> No
             if f < Fb[i]:
                 Fb[i], Pb[i] = f, X[i].copy()
         g = Pb[np.argmin(Fb)].copy()
+        if c.n == n_start:          # 粒子都停在评价过的点上（整数参数时可能发生）：一半粒子随机重启，避免空转
+            half = rng.permutation(swarm)[: swarm // 2]
+            X[half] = c.lo + rng.random((half.size, d)) * span
+            V[half] = (rng.random((half.size, d)) - 0.5) * span * 0.2
     _finish(c, log, gp)
 
 

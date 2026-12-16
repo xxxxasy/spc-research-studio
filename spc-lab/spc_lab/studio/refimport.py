@@ -3,8 +3,17 @@
   /api/knowledge/refs      {action: "parse", text, fmt?}                 → 识别出的条目（标出与已有卡片重复的）
                            {action: "import", text, fmt?, picks?, include_dups?, use_ai?, attach_dir?}
                                                                          → 加入入库队列（之后照常“开始处理”）
-  /api/knowledge/zotero    {action: "status" | "config" | "forget" | "groups" | "collections" | "items" | "import", …}
-  /api/knowledge/obsidian  {action: "status" | "list" | "import" | "export", vault, …}
+                           {action: "export", fmt: bibtex|ris|csl, ids?, include_builtin?}
+                                                                         → 卡片导出成文献文件（refsync.py）
+  /api/knowledge/zotero    {action: "status" | "test" | "config" | "forget" | "groups" | "collections" | "items"
+                                    | "keys" | "import", …}   test 只验证密钥、不保存；keys 列出整个文献集的条目键
+  /api/knowledge/obsidian  {action: "status" | "list" | "import" | "export", vault, …}     本机知识库文件夹
+                           {action: "zip_list" | "zip_import", zip_base64, filename, …}  上传的知识库 .zip（只在内存里读）
+                           {action: "export_zip", folder?, ids?, include_builtin?}       卡片 → Obsidian 知识库 .zip
+
+- 文献文件解析：BibTeX（@string 宏、# 连接、{…}/(…) 定界、LaTeX 重音与转义、{机构作者}、“姓, Jr., 名”）、
+  RIS（多值标签逐行累加、续行、缺 ER）、CSL JSON（date-parts、富文本标签、姓名前缀后缀、Crossref 的列表字段）。
+  文件内容只当数据：从不执行，界面上只当文字显示。
 
 - Zotero 网页接口（https://api.zotero.org，Zotero-API-Version: 3）：你填自己的 API 密钥和文献库编号（个人或群组），
   只读；列文献集、搜索条目、导入题录、标签、笔记，密钥有文件权限时还下载附带的 PDF，交给已有的 PDF 流程。
@@ -15,7 +24,8 @@
 - Obsidian：只在你指定的知识库文件夹里读写；不跟随符号链接，拒绝 .. 和以点开头的路径；
   导出卡片时绝不覆盖你自己的笔记（同名时另起新名字；只有勾选“更新”时才覆盖本程序之前导出的同一张卡片）。
 - 服务器多用户模式和在线演示里不能读写本机文件夹（Obsidian、附件文件夹）；Zotero 网页接口在服务器版可用，在线演示不可用。
-- 去重：按 DOI、再按规范化的题目，与已有卡片（含内置卡片）和队列里还没处理的条目比对。
+- 去重：DOI 相同即重复；否则规范化题目相同且年份相同（或有一方没写年份）才算重复。与已有卡片（含内置卡片）
+  和队列里还没处理的条目比对。
 """
 from __future__ import annotations
 
@@ -47,6 +57,7 @@ ZOTERO_API = "https://api.zotero.org"
 ZOTERO_TIMEOUT = 30
 ZOTERO_MAX_JSON = 20 * 1024 * 1024
 ZOTERO_PAGE = 25
+ZOTERO_MAX_ALL = 2000               # “导入整个文献集”一次最多多少篇
 ZOTERO_MAX_IMPORT = 25               # 每次导入请求最多几篇（网页分批调用，显示进度）
 _KEY_RE = re.compile(r"^[A-Za-z0-9]{16,64}$")
 _ZKEY_RE = re.compile(r"^[A-Z0-9]{8}$")
@@ -70,47 +81,42 @@ def norm_title(v: Any) -> str:
     return re.sub(r"[\W_]+", "", s)
 
 
-def _existing_index() -> Dict[str, Dict[str, str]]:
-    """已有卡片（含内置）和队列里还没处理的条目：DOI → 编号、规范化题目 → 编号。"""
-    dois: Dict[str, str] = {}
-    titles: Dict[str, str] = {}
+def _existing_index() -> Dict[str, Dict[str, Any]]:
+    """已有卡片（含内置）和队列里还没处理的条目：DOI → 编号；规范化题目 → [(编号, 年份)]。"""
+    index: Dict[str, Dict[str, Any]] = {"doi": {}, "title": {}}
     for cid, c in K.all_cards().items():
-        d = norm_doi(c.get("doi"))
-        if d:
-            dois.setdefault(d, cid)
-        t = norm_title(c.get("title"))
-        if len(t) >= 8:
-            titles.setdefault(t, cid)
+        _remember({"doi": c.get("doi"), "title": c.get("title"), "year": c.get("year")}, index, cid)
     for it in K._load_queue():
         if it.get("status") not in ("pending", "running"):
             continue
         meta = it.get("meta") or {}
-        d = norm_doi(meta.get("doi"))
-        if d:
-            dois.setdefault(d, "（队列中）")
-        t = norm_title(meta.get("title") or it.get("title"))
-        if len(t) >= 8:
-            titles.setdefault(t, "（队列中）")
-    return {"doi": dois, "title": titles}
+        _remember({"doi": meta.get("doi"), "title": meta.get("title") or it.get("title"), "year": meta.get("year")},
+                  index, "（队列中）")
+    return index
 
 
-def find_dup(rec: Dict[str, Any], index: Dict[str, Dict[str, str]]) -> str:
+def find_dup(rec: Dict[str, Any], index: Dict[str, Dict[str, Any]]) -> str:
+    """去重：DOI 相同即重复；否则规范化题目相同、且年份相同（或有一方没写年份）才算重复
+    （同名的会议版与期刊版、不同年份的勘误不会被误判）。"""
     d = norm_doi(rec.get("doi"))
     if d and d in index["doi"]:
         return index["doi"][d]
     t = norm_title(rec.get("title"))
-    if len(t) >= 8 and t in index["title"]:
-        return index["title"][t]
+    if len(t) >= 8:
+        y = _year(rec.get("year"))
+        for cid, y2 in index["title"].get(t, []):
+            if not y or not y2 or y == y2:
+                return cid
     return ""
 
 
-def _remember(rec: Dict[str, Any], index: Dict[str, Dict[str, str]], label: str) -> None:
+def _remember(rec: Dict[str, Any], index: Dict[str, Dict[str, Any]], label: str) -> None:
     d = norm_doi(rec.get("doi"))
     if d:
         index["doi"].setdefault(d, label)
     t = norm_title(rec.get("title"))
     if len(t) >= 8:
-        index["title"].setdefault(t, label)
+        index["title"].setdefault(t, []).append((label, _year(rec.get("year"))))
 
 
 def _clean(v: Any, n: int = 2000) -> str:
@@ -161,35 +167,93 @@ def html_to_text(s: str) -> str:
 
 # ====================================================================== 文献文件：BibTeX / RIS / CSL JSON
 _ACCENT = {'"': "\u0308", "'": "\u0301", "`": "\u0300", "^": "\u0302", "~": "\u0303", "=": "\u0304", ".": "\u0307",
-           "c": "\u0327", "v": "\u030c", "u": "\u0306", "H": "\u030b"}
+           "c": "\u0327", "v": "\u030c", "u": "\u0306", "H": "\u030b", "k": "\u0328", "r": "\u030a", "d": "\u0323",
+           "b": "\u0331"}
+_GREEK = {n: chr(c) for n, c in (("alpha", 945), ("beta", 946), ("gamma", 947), ("delta", 948), ("epsilon", 949),
+                                    ("varepsilon", 949), ("zeta", 950), ("eta", 951), ("theta", 952), ("kappa", 954),
+                                    ("lambda", 955), ("mu", 956), ("nu", 957), ("xi", 958), ("pi", 960), ("rho", 961),
+                                    ("sigma", 963), ("tau", 964), ("phi", 966), ("varphi", 966), ("chi", 967),
+                                    ("psi", 968), ("omega", 969), ("Gamma", 915), ("Delta", 916), ("Theta", 920),
+                                    ("Lambda", 923), ("Sigma", 931), ("Phi", 934), ("Psi", 936), ("Omega", 937))}
+_GREEK.update({"times": "×", "leq": "≤", "geq": "≥", "le": "≤", "ge": "≥", "pm": "±", "infty": "∞"})
+_LETTERS = {"ss": "ß", "o": "ø", "O": "Ø", "aa": "å", "AA": "Å", "ae": "æ", "AE": "Æ", "oe": "œ", "OE": "Œ",
+            "l": "ł", "L": "Ł", "i": "ı", "j": "ȷ"}
 
 
 def latex_to_text(s: str) -> str:
+    """BibTeX 字段里的 LaTeX → 纯文字：重音（{\\"u}、\\'{e}、\\c{c}、\\v s…）、特殊字母（\\ss、\\o…）、
+    转义（\\& \\% \\_ …）、连字号（-- –、--- —）、去掉保护大小写的花括号和其余命令名（保留参数）。只当文字处理。"""
     s = str(s or "")
+    s = re.sub(r"\\([ij])\b\s*", r"\1", s)                        # \'{\i} → \'{i}（带重音的 i 用普通 i）
     s = re.sub(r"\\([\"'`^~=.])\s*\{?\s*([A-Za-z])\s*\}?", lambda m: m.group(2) + _ACCENT[m.group(1)], s)
-    s = re.sub(r"\\([cvuH])\s*\{\s*([A-Za-z])\s*\}", lambda m: m.group(2) + _ACCENT[m.group(1)], s)
-    s = re.sub(r"\\(ss|o|O|aa|AA|ae|AE|l|L)\b\s*", lambda m: {"ss": "ß", "o": "ø", "O": "Ø", "aa": "å", "AA": "Å",
-                                                              "ae": "æ", "AE": "Æ", "l": "ł", "L": "Ł"}[m.group(1)], s)
-    s = re.sub(r"\\textendash\b\s*|--", "–", s)
-    s = re.sub(r"\\([&%_$#{}])", r"\1", s)
-    s = re.sub(r"\\(?:textit|textbf|emph|mathrm|textsc|mbox)\s*", "", s)
-    s = s.replace("{", "").replace("}", "").replace("~", " ")
+    s = re.sub(r"\\([cvuHkrdb])(?:\s*\{\s*([A-Za-z])\s*\}|\s+([A-Za-z])\b)",
+               lambda m: (m.group(2) or m.group(3)) + _ACCENT[m.group(1)], s)
+    s = re.sub(r"\\(ss|oe|OE|aa|AA|ae|AE|o|O|l|L)(?![A-Za-z])\s*", lambda m: _LETTERS[m.group(1)], s)
+    s = re.sub(r"\\textendash(?![A-Za-z])\s*", "–", s)
+    s = re.sub(r"\\textemdash(?![A-Za-z])\s*", "—", s)
+    s = s.replace("---", "—").replace("--", "–")
+    s = re.sub(r"\\([&%_$#{}~^])", lambda m: {"{": "\x01", "}": "\x02", "~": "\x03", "$": "\x04"}.get(m.group(1), m.group(1)), s)
+    s = re.sub(r"\\\\", " ", s)
+    s = re.sub(r"\\([A-Za-z]+)(?![A-Za-z])", lambda m: _GREEK.get(m.group(1), "\\" + m.group(1)), s)
+    s = re.sub(r"\\[A-Za-z]+\*?\s*", "", s)                        # \emph{x} → {x}；\LaTeX → ""
+    s = s.replace("{", "").replace("}", "").replace("~", " ").replace("$", "")
+    s = s.replace("\x01", "{").replace("\x02", "}").replace("\x03", "~").replace("\x04", "$")
     return unicodedata.normalize("NFC", re.sub(r"\s+", " ", s)).strip()
 
 
+def _unescape_url(v: Any) -> str:
+    """DOI / 网址里的 LaTeX 转义（10.1000/a\\_b → 10.1000/a_b）。"""
+    return re.sub(r"\\([_&%#$~])", r"\1", str(v or "")).replace("{", "").replace("}", "").strip()
+
+
 def _person(name: str) -> str:
-    """“Smith, John” → “John Smith”；其他写法原样。"""
-    name = name.strip()
-    if name.count(",") == 1:
-        last, first = [x.strip() for x in name.split(",")]
-        return f"{first} {last}".strip()
+    """“Smith, John” → “John Smith”；“Smith, Jr., John” → “John Smith Jr.”；其他写法原样。"""
+    name = " ".join(name.split())
+    parts = [x.strip() for x in name.split(",")]
+    if len(parts) == 2:
+        return f"{parts[1]} {parts[0]}".strip()
+    if len(parts) == 3:
+        return f"{parts[2]} {parts[0]} {parts[1]}".strip()
     return name
+
+
+def _split_top(s: str, sep_re: str) -> List[str]:
+    """按分隔符切开，但不切花括号里面的（{Barnes and Noble} 是一个作者）。"""
+    out, depth, cur, i = [], 0, [], 0
+    rx = re.compile(sep_re)
+    while i < len(s):
+        ch = s[i]
+        if ch == "{":
+            depth += 1
+        elif ch == "}":
+            depth = max(0, depth - 1)
+        if depth == 0:
+            m = rx.match(s, i)
+            if m and m.end() > i:
+                out.append("".join(cur))
+                cur, i = [], m.end()
+                continue
+        cur.append(ch)
+        i += 1
+    out.append("".join(cur))
+    return [x for x in (y.strip() for y in out) if x]
+
+
+def bib_authors(raw: str) -> str:
+    names = []
+    for a in _split_top(raw or "", r"\s+and\s+"):
+        if a.lower() == "others":
+            names.append("et al.")
+            continue
+        whole = a.startswith("{") and a.endswith("}") and _bib_braced(a, 0)[1] == len(a)   # {World Health Organization}
+        names.append(latex_to_text(a) if whole else _person(latex_to_text(a)))
+    return "; ".join(n for n in names if n)
 
 
 def _files_from_field(v: str) -> List[str]:
     """BibTeX 的 file 字段：Zotero 写成“描述:路径:类型”，多个用 ; 隔开；Better BibTeX 直接写路径。"""
     out = []
-    v = v.replace("\\:", "\x00").replace("\\;", "\x01")
+    v = v.replace("\\:", "\x00").replace("\\;", "\x01").replace("\\\\", "\\")
     for part in v.split(";"):
         part = part.strip()
         if not part:
@@ -205,115 +269,224 @@ def _files_from_field(v: str) -> List[str]:
     return out
 
 
-def parse_bibtex(text: str) -> List[Dict[str, Any]]:
-    out = []
-    for m in re.finditer(r"@(\w+)\s*\{\s*([^,\s]*)\s*,", text):
-        if m.group(1).lower() in ("comment", "string", "preamble"):
+_MONTHS = {m: str(i) for i, m in enumerate(("jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct",
+                                            "nov", "dec"), 1)}
+
+
+def _bib_braced(text: str, j: int, close: str = "}") -> Tuple[str, int]:
+    """text[j] 是开括号：返回 (括号里的内容, 收括号之后的位置)；括号要配平（与 BibTeX 相同，转义的括号也计数）。"""
+    k, depth = j + 1, 1
+    n = len(text)
+    while k < n:
+        ch = text[k]
+        if ch == "{":
+            depth += 1
+        elif ch == "}" or (close == ")" and ch == ")" and depth == 1):
+            depth -= 1
+            if depth == 0:
+                return text[j + 1:k], k + 1
+        k += 1
+    return text[j + 1:], n
+
+
+def _bib_value(body: str, j: int, strings: Dict[str, str]) -> Tuple[str, int]:
+    """一个字段值：{…}、"…"（引号里的花括号要配平）、数字、@string 宏，用 # 连接。返回 (值, 结束位置)。"""
+    parts: List[str] = []
+    n = len(body)
+    while True:
+        while j < n and body[j].isspace():
+            j += 1
+        if j >= n:
+            break
+        ch = body[j]
+        if ch == "{":
+            v, j = _bib_braced(body, j)
+            parts.append(v)
+        elif ch == '"':
+            k, depth = j + 1, 0
+            while k < n and not (body[k] == '"' and depth == 0 and body[k - 1] != "\\"):
+                depth += {"{": 1, "}": -1}.get(body[k], 0)
+                k += 1
+            parts.append(body[j + 1:k])
+            j = k + 1
+        else:
+            m = re.compile(r"[^\s,#}{)\"]+").match(body, j)
+            if not m:
+                break
+            tok = m.group(0)
+            j = m.end()
+            low = tok.lower()
+            parts.append(tok if tok.isdigit() else strings[low] if low in strings else _MONTHS.get(low, tok))
+        while j < n and body[j].isspace():
+            j += 1
+        if j < n and body[j] == "#":
+            j += 1
             continue
-        i, depth = m.end(), 1
-        while i < len(text) and depth:
-            depth += {"{": 1, "}": -1}.get(text[i], 0)
-            i += 1
-        body = text[m.end():i - 1]
-        fields: Dict[str, str] = {}
-        pos = 0
-        while True:
-            f = re.compile(r"\s*,?\s*([A-Za-z][\w-]*)\s*=\s*").match(body, pos)
-            if not f:
+        break
+    return "".join(parts), j
+
+
+def _bib_fields(body: str, strings: Dict[str, str]) -> Dict[str, str]:
+    fields: Dict[str, str] = {}
+    pos, n = 0, len(body)
+    name_re = re.compile(r"[\s,]*([A-Za-z][\w:.+-]*)\s*=\s*")
+    while pos < n:
+        f = name_re.match(body, pos)
+        if not f:
+            # 跳过看不懂的一段，到下一个逗号再试（不让一个坏字段毁掉整条）
+            k = body.find(",", pos + 1)
+            if k < 0:
                 break
-            j = f.end()
-            if j >= len(body):
-                break
-            if body[j] == "{":
-                k, d2 = j + 1, 1
-                while k < len(body) and d2:
-                    d2 += {"{": 1, "}": -1}.get(body[k], 0)
-                    k += 1
-                val, pos = body[j + 1:k - 1], k
-            elif body[j] == '"':
-                k = body.find('"', j + 1)
-                k = k if k > 0 else len(body)
-                val, pos = body[j + 1:k], k + 1
-            else:
-                mm = re.match(r"[^,}]*", body[j:])
-                val, pos = mm.group(0).strip(), j + mm.end()
-            fields.setdefault(f.group(1).lower(), val)
+            pos = k
+            continue
+        val, pos = _bib_value(body, f.end(), strings)
+        fields.setdefault(f.group(1).lower(), val)
+    return fields
+
+
+def parse_bibtex(text: str) -> List[Dict[str, Any]]:
+    """BibTeX / BibLaTeX → 条目列表。按顺序逐条读（条目里的 @ 不会被当成新条目），支持 {…} 和 (…) 两种定界、
+    @string 宏与 # 连接、月份宏；@comment / @preamble 跳过。字段里的文字只当数据处理。"""
+    out: List[Dict[str, Any]] = []
+    strings: Dict[str, str] = {}
+    pos, n = 0, len(text)
+    head = re.compile(r"@\s*([A-Za-z]+)\s*([{(])")
+    while len(out) < MAX_RECORDS * 4:
+        m = head.search(text, pos)
+        if not m:
+            break
+        typ, opener = m.group(1).lower(), m.group(2)
+        body, pos = _bib_braced(text, m.end() - 1, "}" if opener == "{" else ")")
+        if typ in ("comment", "preamble"):
+            continue
+        if typ == "string":
+            for k, v in _bib_fields(body, strings).items():
+                strings[k] = v
+            continue
+        km = re.match(r"\s*([^,\s]*)\s*,", body)
+        key = km.group(1) if km else ""
+        fields = _bib_fields(body[km.end():] if km else body, strings)
         title = latex_to_text(fields.get("title", ""))
         if not title:
             continue
-        authors = [_person(latex_to_text(a)) for a in re.split(r"\s+and\s+", fields.get("author", "")) if a.strip()]
-        notes = latex_to_text(fields.get("note", "") or fields.get("annote", ""))
-        out.append({"title": title, "authors": "; ".join(authors),
+        notes = latex_to_text(fields.get("note", "") or fields.get("annote", "") or fields.get("annotation", ""))
+        eprint = _unescape_url(fields.get("eprint"))
+        is_arxiv = "arxiv" in (fields.get("archiveprefix", "") + fields.get("eprinttype", "")).lower()
+        doi_raw = _unescape_url(fields.get("doi"))
+        url = _unescape_url(fields.get("url"))
+        out.append({"title": title, "authors": bib_authors(fields.get("author", "") or fields.get("editor", "")),
                     "year": _year(fields.get("year") or fields.get("date")),
-                    "venue": latex_to_text(fields.get("journal") or fields.get("journaltitle") or fields.get("booktitle", "")),
-                    "doi": norm_doi(fields.get("doi")) or _clean(fields.get("doi"), 200),
+                    "venue": latex_to_text(fields.get("journal") or fields.get("journaltitle") or fields.get("booktitle")
+                                           or fields.get("publisher") or fields.get("school") or ""),
+                    "doi": norm_doi(doi_raw) or _clean(doi_raw, 200) or norm_doi(url),
                     "abstract": latex_to_text(fields.get("abstract", "")),
                     "tags": _tag_list(latex_to_text(fields.get("keywords", ""))), "notes": notes,
-                    "url": _clean(fields.get("url"), 500),
-                    "arxiv": _arxiv(fields.get("eprint") if "arxiv" in fields.get("archiveprefix", "").lower() else "",
-                                    fields.get("url"), fields.get("doi"), fields.get("journal")) or
-                             (fields.get("eprint", "") if re.fullmatch(r"\d{4}\.\d{4,5}", fields.get("eprint", "")) else ""),
-                    "files": _files_from_field(fields.get("file", "")), "key": _one_line(m.group(2), 80)})
+                    "url": _clean(url, 500),
+                    "arxiv": (eprint if is_arxiv and re.fullmatch(r"\d{4}\.\d{4,5}(v\d+)?", eprint) else "")
+                    or _arxiv(fields.get("url"), fields.get("doi"), fields.get("journal"), fields.get("howpublished"))
+                    or (eprint if re.fullmatch(r"\d{4}\.\d{4,5}", eprint) else ""),
+                    "files": _files_from_field(fields.get("file", "")), "key": _one_line(key, 80)})
     return out
+
+
+_RIS_TAG = re.compile(r"^\ufeff?([A-Z][A-Z0-9])\s{1,2}-(?: (.*)|)$")
 
 
 def parse_ris(text: str) -> List[Dict[str, Any]]:
-    out, cur = [], None
+    """RIS → 条目列表。多值标签（AU/A1、KW、N1、L1…）逐行累加；没有标签的行接到上一行（长摘要换行）；
+    文件末尾缺 ER 也收下最后一条。"""
+    out: List[Dict[str, Any]] = []
+    cur: Optional[Dict[str, List[str]]] = None
     last = None
+
+    def flush(f: Dict[str, List[str]]) -> None:
+        g = lambda *tags: next((v for t in tags for v in f.get(t, []) if v.strip()), "")
+        main = g("TI", "T1", "CT")
+        title = _one_line(main or g("BT", "ST"), 500)
+        if not title:
+            return
+        kws: List[str] = []
+        for v in f.get("KW", []):
+            kws += [x for x in re.split(r"[;\n]+", v) if x.strip()]
+        files = []
+        for v in f.get("L1", []) + f.get("L4", []):
+            v = v.strip()
+            if v.lower().startswith("file://"):
+                v = urllib.parse.unquote(v[7:])
+            if v:
+                files.append(v)
+        doi_raw = g("DO") if norm_doi(g("DO")) else (g("M3") if norm_doi(g("M3")) else g("DO"))
+        url = g("UR")
+        out.append({"title": title, "authors": "; ".join(_person(a) for a in f.get("AU", []) + f.get("A1", []) if a.strip()),
+                    "year": _year(g("PY", "Y1", "DA")),
+                    "venue": _one_line(g("JF", "T2", "JO", "JA", "J2", "J1") or (g("BT") if main else "")
+                                       or g("PB"), 300),
+                    "doi": norm_doi(doi_raw) or norm_doi(url),
+                    "abstract": _clean(g("AB", "N2"), 8000), "tags": _tag_list(kws),
+                    "notes": _clean("\n\n".join(html_to_text(x) for x in f.get("N1", []) if x.strip()), MAX_NOTES_CHARS),
+                    "url": _clean(url, 500), "arxiv": _arxiv(url, doi_raw), "files": files, "key": _one_line(g("ID"), 80)})
+
     for line in text.splitlines():
-        m = re.match(r"^([A-Z][A-Z0-9])  -\s?(.*)$", line.rstrip())
+        m = _RIS_TAG.match(line.rstrip())
         if not m:
-            if cur is not None and last in ("AB", "N1", "N2") and line.strip():
-                cur[last] = (cur.get(last, "") + " " + line.strip()).strip()
+            if cur is not None and last in cur and cur[last] and line.strip():
+                cur[last][-1] = (cur[last][-1] + "\n" + line.strip()).strip()
             continue
-        tag, val = m.group(1), m.group(2).strip()
-        last = tag
+        tag, val = m.group(1), (m.group(2) or "").strip()
         if tag == "TY":
-            cur = {"authors": [], "kw": [], "files": [], "notes": []}
-        elif cur is None:
+            if cur is not None:
+                flush(cur)
+            cur, last = {}, None
             continue
-        elif tag == "ER":
-            if cur.get("title"):
-                out.append({"title": cur["title"], "authors": "; ".join(_person(a) for a in cur["authors"]),
-                            "year": cur.get("year", ""), "venue": cur.get("venue", ""), "doi": norm_doi(cur.get("doi")),
-                            "abstract": cur.get("AB") or cur.get("N2", ""), "tags": _tag_list(cur["kw"]),
-                            "notes": "\n\n".join(html_to_text(n) for n in cur["notes"] if n),
-                            "url": cur.get("url", ""), "arxiv": _arxiv(cur.get("url"), cur.get("doi")),
-                            "files": cur["files"], "key": cur.get("id", "")})
-            cur = None
-        elif tag in ("TI", "T1") and not cur.get("title"):
-            cur["title"] = val
-        elif tag in ("AU", "A1"):
-            cur["authors"].append(val)
-        elif tag in ("PY", "Y1", "DA") and not cur.get("year"):
-            cur["year"] = _year(val)
-        elif tag in ("T2", "JO", "JF", "J2", "BT") and not cur.get("venue"):
-            cur["venue"] = val
-        elif tag == "DO":
-            cur["doi"] = val
-        elif tag == "UR" and not cur.get("url"):
-            cur["url"] = val
-        elif tag in ("AB", "N2"):
-            cur[tag] = val
-        elif tag == "N1":
-            cur["notes"].append(val)
-        elif tag == "KW":
-            cur["kw"].append(val)
-        elif tag in ("L1", "L4") and val:
-            cur["files"].append(re.sub(r"^file://", "", val))
-        elif tag == "ID":
-            cur["id"] = val
+        if cur is None:
+            continue
+        if tag == "ER":
+            flush(cur)
+            cur, last = None, None
+            if len(out) >= MAX_RECORDS * 4:
+                break
+            continue
+        cur.setdefault(tag, []).append(val)
+        last = tag
+    if cur is not None:
+        flush(cur)
     return out
+
+
+def _csl_text(v: Any, n: int = 500) -> str:
+    """CSL 的文字字段：可能是列表（Crossref 的 title、container-title），可能带 <i> 等富文本标签。"""
+    if isinstance(v, list):
+        v = next((x for x in v if isinstance(x, str) and x.strip()), "")
+    if not isinstance(v, (str, int, float)) or isinstance(v, bool):
+        return ""
+    return _one_line(html.unescape(re.sub(r"<[^>]{0,200}>", "", str(v))), n)
 
 
 def _csl_authors(lst: Any) -> str:
     out = []
     for a in lst if isinstance(lst, list) else []:
         if isinstance(a, dict):
-            name = a.get("literal") or " ".join(str(x) for x in (a.get("given"), a.get("family")) if x)
-            if name:
-                out.append(str(name))
+            if a.get("literal"):
+                name = _csl_text(a.get("literal"), 200)
+            else:
+                name = " ".join(_csl_text(a.get(k), 100) for k in ("given", "dropping-particle", "non-dropping-particle",
+                                                                   "family", "suffix") if a.get(k))
+            if name.strip():
+                out.append(" ".join(name.split()))
     return "; ".join(out)
+
+
+def _csl_year(issued: Any) -> Any:
+    if isinstance(issued, dict):
+        parts = issued.get("date-parts")
+        if isinstance(parts, list) and parts and isinstance(parts[0], (list, tuple)) and parts[0]:
+            y = _year(parts[0][0])
+            if y:
+                return y
+        return _year(issued.get("raw") or issued.get("literal") or issued.get("season") or "")
+    if isinstance(issued, list) and issued and isinstance(issued[0], dict):   # 少数软件写成列表
+        return _year(issued[0].get("year") or "")
+    return _year(issued)
 
 
 def parse_csl(text: str) -> List[Dict[str, Any]]:
@@ -322,26 +495,32 @@ def parse_csl(text: str) -> List[Dict[str, Any]]:
     except ValueError:
         raise InputError("CSL JSON 解析失败：请在 Zotero 里用“导出文献 → CSL JSON”") from None
     if isinstance(data, dict):
-        data = data.get("items", [data])
+        data = data.get("items") or (data.get("message") if isinstance(data.get("message"), (list, dict)) else None) \
+            or [data]
+        if isinstance(data, dict):
+            data = data.get("items", [data])
     if not isinstance(data, list):
         raise InputError("CSL JSON 应为条目列表")
     out = []
-    for it in data:
-        if not isinstance(it, dict) or not it.get("title"):
+    for it in data[:MAX_RECORDS * 4]:
+        if not isinstance(it, dict):
             continue
-        year: Any = ""
-        issued = it.get("issued")
-        parts = issued.get("date-parts") if isinstance(issued, dict) else None
-        if isinstance(parts, list) and parts and isinstance(parts[0], list) and parts[0]:
-            year = _year(parts[0][0])
-        elif isinstance(issued, dict):
-            year = _year(issued.get("raw") or issued.get("literal"))
-        out.append({"title": _one_line(it.get("title"), 500), "authors": _csl_authors(it.get("author")), "year": year,
-                    "venue": _one_line(it.get("container-title"), 300), "doi": norm_doi(it.get("DOI")),
-                    "abstract": _clean(it.get("abstract"), 8000), "tags": _tag_list(it.get("keyword")),
-                    "notes": _clean(it.get("note"), MAX_NOTES_CHARS), "url": _clean(it.get("URL"), 500),
-                    "arxiv": _arxiv(it.get("URL"), it.get("DOI"), it.get("number")), "files": [],
-                    "key": _one_line(it.get("citation-key") or it.get("id"), 80)})
+        title = _csl_text(it.get("title"), 500)
+        if not title:
+            continue
+        kw = it.get("keyword")
+        if kw is None and isinstance(it.get("subject"), list):
+            kw = it["subject"]
+        url = _csl_text(it.get("URL"), 500)
+        out.append({"title": title, "authors": _csl_authors(it.get("author") or it.get("editor")),
+                    "year": _csl_year(it.get("issued")) or _csl_year(it.get("original-date")),
+                    "venue": _csl_text(it.get("container-title") or it.get("publisher"), 300),
+                    "doi": norm_doi(_csl_text(it.get("DOI"), 300)) or norm_doi(url),
+                    "abstract": _clean(html_to_text(_csl_text(it.get("abstract"), 20000)), 8000),
+                    "tags": _tag_list(kw if isinstance(kw, list) else _csl_text(kw, 2000)),
+                    "notes": _clean(it.get("note") if isinstance(it.get("note"), str) else "", MAX_NOTES_CHARS),
+                    "url": url, "arxiv": _arxiv(url, it.get("DOI"), it.get("number"), it.get("archive_location")),
+                    "files": [], "key": _one_line(it.get("citation-key") or it.get("id"), 80)})
     return out
 
 
@@ -349,7 +528,7 @@ def detect_format(text: str) -> str:
     s = text.lstrip("\ufeff").lstrip()
     if s[:1] in "[{":
         return "csl"
-    if re.match(r"TY  -", s):
+    if re.match(r"TY\s{1,2}-", s):
         return "ris"
     if re.search(r"@\w+\s*\{", s[:20000]):
         return "bibtex"
@@ -520,13 +699,16 @@ def _brief(rec: Dict[str, Any], dup: str) -> Dict[str, Any]:
 def refs_api(req: Dict[str, Any]) -> Dict[str, Any]:
     req = req if isinstance(req, dict) else {}
     action = req.get("action", "parse")
+    if action == "export":
+        from . import refsync
+        return refsync.export_refs(req)
     if action not in ("parse", "import"):
-        raise InputError("action 须为 parse 或 import")
+        raise InputError("action 须为 parse、import 或 export")
     fmt, recs = parse_refs(req.get("text"), req.get("fmt") or "auto")
     if len(recs) > MAX_RECORDS:
         raise InputError(f"一次最多导入 {MAX_RECORDS} 条；请把文件拆小一些")
     index = _existing_index()
-    seen = {"doi": {}, "title": {}}
+    seen: Dict[str, Dict[str, Any]] = {"doi": {}, "title": {}}
     dups = []
     for i, r in enumerate(recs):
         d = find_dup(r, index) or ("（同一文件里重复）" if find_dup(r, seen) else "")
@@ -731,6 +913,34 @@ def _zotero_link(s: ZoteroSettings, key: str) -> str:
     return f"zotero://select/library/items/{key}"
 
 
+def _verify_key(key: str, lt: str, lid: str) -> Dict[str, Any]:
+    """GET /keys/current：密钥属于谁、能不能读这个文献库、能不能下载文件。不保存任何东西。"""
+    info, _ = zotero_request("/keys/current", key=key)
+    if not isinstance(info, dict):
+        raise InputError("Zotero 返回的内容看不懂")
+    uid = str(info.get("userID") or "")
+    uid = uid if re.fullmatch(r"\d{1,12}", uid) else ""
+    access = info.get("access") if isinstance(info.get("access"), dict) else {}
+    if lt == "user":
+        lib = access.get("user") if isinstance(access.get("user"), dict) else {}
+        lid = uid or lid    # 个人密钥只能读密钥主人自己的文献库
+        if not lid:
+            raise InputError("Zotero 没有告诉我们用户编号：请手动填写文献库编号")
+        if not lib.get("library"):
+            raise InputError("这个密钥没有读个人文献库的权限：在 zotero.org 编辑密钥，勾选 Allow library access")
+        can_files = bool(lib.get("files"))
+    else:
+        if not lid:
+            raise InputError("请填写群组编号（或先点“列出我的群组”）")
+        grp = access.get("groups") if isinstance(access.get("groups"), dict) else {}
+        g = grp.get(lid) or grp.get("all") or {}
+        if not (isinstance(g, dict) and g.get("library")):
+            raise InputError("这个密钥没有读这个群组文献库的权限")
+        can_files = True   # 群组文件权限跟随群组设置；下载时再看
+    return {"user_id": uid, "username": _one_line(info.get("username"), 100), "can_files": can_files,
+            "library_id": lid}
+
+
 def zotero_api(req: Dict[str, Any]) -> Dict[str, Any]:
     req = req if isinstance(req, dict) else {}
     action = req.get("action", "status")
@@ -742,43 +952,34 @@ def zotero_api(req: Dict[str, Any]) -> Dict[str, Any]:
         with _LOCK:
             s.forget()
         return {**s.status(), "message": "已忘记 Zotero 密钥（内存和文件里都删掉了）"}
-    if action == "config":
+    if action in ("config", "test"):
+        key = str(req.get("api_key") or "").strip()
+        if key and not _KEY_RE.match(key):
+            raise InputError("Zotero API 密钥格式不对（应为一串字母和数字）")
+        lt = req.get("library_type", s.library_type)
+        if lt not in ("user", "group"):
+            raise InputError("文献库类型须为个人（user）或群组（group）")
+        lid = str(req.get("library_id") if req.get("library_id") is not None else s.library_id).strip()
+        if lid and not re.fullmatch(r"\d{1,12}", lid):
+            raise InputError("文献库编号应为数字（个人库是你的用户 ID，群组库是群组网址里的数字）")
+        use_key = key or s.key
+        if not use_key:
+            raise InputError("请填写 Zotero API 密钥")
+        v = _verify_key(use_key, lt, lid)
+        files_msg = ("这个密钥可以下载附件 PDF" if v["can_files"] else "这个密钥不能下载附件，只导入题录和笔记")
+        if action == "test":   # 只测试：什么都不保存
+            pre = f"/{'users' if lt == 'user' else 'groups'}/{v['library_id']}"
+            _, hd = zotero_request(pre + "/items/top", {"limit": 1, "format": "keys"}, key=use_key, raw=True,
+                                   max_bytes=4096)
+            n = _total(hd, -1)
+            return {"ok": True, "username": v["username"], "user_id": v["user_id"], "library_type": lt,
+                    "library_id": v["library_id"], "can_files": v["can_files"], "items": n if n >= 0 else None,
+                    "message": f"连接正常：用户 {v['username'] or v['user_id']}，"
+                               f"{'个人' if lt == 'user' else '群组'}文献库 {v['library_id']}"
+                               + (f"（{n} 篇顶层条目）" if n >= 0 else "") + f"；{files_msg}。（只是测试，没有保存密钥）"}
         with _LOCK:
-            key = str(req.get("api_key") or "").strip()
-            if key and not _KEY_RE.match(key):
-                raise InputError("Zotero API 密钥格式不对（应为一串字母和数字）")
-            lt = req.get("library_type", s.library_type)
-            if lt not in ("user", "group"):
-                raise InputError("文献库类型须为个人（user）或群组（group）")
-            lid = str(req.get("library_id") if req.get("library_id") is not None else s.library_id).strip()
-            if lid and not re.fullmatch(r"\d{1,12}", lid):
-                raise InputError("文献库编号应为数字（个人库是你的用户 ID，群组库是群组网址里的数字）")
-            use_key = key or s.key
-            if not use_key:
-                raise InputError("请填写 Zotero API 密钥")
-            info, _ = zotero_request("/keys/current", key=use_key)
-            if not isinstance(info, dict):
-                raise InputError("Zotero 返回的内容看不懂")
-            uid = str(info.get("userID") or "")
-            access = info.get("access") if isinstance(info.get("access"), dict) else {}
-            if lt == "user":
-                lib = access.get("user") if isinstance(access.get("user"), dict) else {}
-                if not lid:
-                    lid = uid
-                if not lib.get("library"):
-                    raise InputError("这个密钥没有读个人文献库的权限：在 zotero.org 编辑密钥，勾选 Allow library access")
-                can_files = bool(lib.get("files"))
-            else:
-                if not lid:
-                    raise InputError("请填写群组编号（或先点“列出我的群组”）")
-                grp = access.get("groups") if isinstance(access.get("groups"), dict) else {}
-                g = grp.get(lid) or grp.get("all") or {}
-                if not (isinstance(g, dict) and g.get("library")):
-                    raise InputError("这个密钥没有读这个群组文献库的权限")
-                can_files = True   # 群组文件权限跟随群组设置；下载时再看
-            s.key, s.library_type, s.library_id = use_key, lt, lid
-            s.user_id, s.username, s.can_files = uid if re.fullmatch(r"\d{1,12}", uid) else "", \
-                _one_line(info.get("username"), 100), can_files
+            s.key, s.library_type, s.library_id = use_key, lt, v["library_id"]
+            s.user_id, s.username, s.can_files = v["user_id"], v["username"], v["can_files"]
             if "remember" in req:
                 s.remember = bool(req.get("remember"))
             if s.remember:
@@ -788,8 +989,7 @@ def zotero_api(req: Dict[str, Any]) -> Dict[str, Any]:
                     _zotero_file().unlink()
                 except FileNotFoundError:
                     pass
-        msg = f"已连上 Zotero（用户 {s.username or s.user_id}）" + ("；这个密钥可以下载附件 PDF" if s.can_files
-                                                                     else "；这个密钥不能下载附件，只导入题录和笔记")
+        msg = f"已连上 Zotero（用户 {s.username or s.user_id}）；{files_msg}"
         return {**s.status(), "message": msg + ("；密钥已加密保存在这个账号里" if s.remember and securestore.home_encrypted()
                                                 else "；密钥已保存在这台电脑上（只有你能读）" if s.remember
                                                 else "；密钥只留在本次运行的内存里")}
@@ -853,6 +1053,16 @@ def zotero_api(req: Dict[str, Any]) -> Dict[str, Any]:
                           "children": (r.get("meta") or {}).get("numChildren", 0), "dup": find_dup(rec, index)})
         return {"items": items, "start": start, "total": _total(hd, start + len(items)),
                 "next": start + len(rows) if isinstance(rows, list) and len(rows) == ZOTERO_PAGE else None}
+    if action == "keys":   # 整个文献集 / 整个文献库：先拿到全部条目键，网页再分批导入
+        col = str(req.get("collection") or "")
+        if col and not _ZKEY_RE.match(col):
+            raise InputError("文献集键格式不对")
+        route = s.prefix() + (f"/collections/{col}/items/top" if col else "/items/top")
+        body, _ = zotero_request(route, {"format": "keys", "itemType": "-attachment"}, key=s.key, raw=True,
+                                 max_bytes=2 * 1024 * 1024)
+        keys = [k for k in body.decode("utf-8", "replace").split() if _ZKEY_RE.match(k)]
+        seen = list(dict.fromkeys(keys))
+        return {"keys": seen[:ZOTERO_MAX_ALL], "total": len(seen), "truncated": len(seen) > ZOTERO_MAX_ALL}
     if action == "import":
         keys = req.get("keys")
         if not isinstance(keys, list) or not keys:
@@ -915,7 +1125,7 @@ def zotero_api(req: Dict[str, Any]) -> Dict[str, Any]:
         out.update(added=[K._public_item(i) for i in items], skipped_dups=skipped, with_pdf=pdfs, notes=notes[:20],
                    file_denied=file_denied)
         return out
-    raise InputError("action 须为 status、config、forget、groups、collections、items 或 import")
+    raise InputError("action 须为 status、test、config、forget、groups、collections、items、keys 或 import")
 
 
 # ====================================================================== Obsidian
@@ -1061,9 +1271,10 @@ def obsidian_list(req: Dict[str, Any]) -> Dict[str, Any]:
             "tags": sorted(({"tag": k, "n": v} for k, v in tags_count.items()), key=lambda x: (-x["n"], x["tag"]))[:300]}
 
 
-def obsidian_import(req: Dict[str, Any]) -> Dict[str, Any]:
-    root = vault_root(req.get("vault"))
-    paths = req.get("paths")
+def import_notes(vault_name: str, paths: List[Any], reader, req: Dict[str, Any],
+                 url_root: Optional[Path] = None) -> Dict[str, Any]:
+    """把选中的笔记加入入库队列。reader(相对路径) → (文字, 规范化的相对路径)，出错抛 InputError / OSError。
+    本机文件夹和上传的 .zip 共用这一段。"""
     if not isinstance(paths, list) or not paths:
         raise InputError("请先勾选要导入的笔记")
     if len(paths) > MAX_RECORDS:
@@ -1074,17 +1285,14 @@ def obsidian_import(req: Dict[str, Any]) -> Dict[str, Any]:
     items, skipped, errors = [], 0, []
     for rel in paths:
         try:
-            p = inside(root, rel)
-            if not str(rel).lower().endswith(".md") or not p.is_file():
+            if not isinstance(rel, str) or not rel.lower().endswith(".md"):
                 raise InputError("只能导入 .md 笔记")
-            if p.stat().st_size > MAX_NOTE_BYTES:
-                raise InputError("笔记超过 512 KB")
-            text = p.read_text("utf-8", errors="replace")
+            text, relp = reader(rel)
         except (InputError, OSError) as e:
             errors.append(f"{str(rel)[:80]}：{e}")
             continue
-        relp = "/".join(_rel_parts(rel))
-        n = parse_note(text, p.stem)
+        stem = re.sub(r"\.md$", "", relp.rsplit("/", 1)[-1], flags=re.I)
+        n = parse_note(text, stem)
         if n["spc_card_id"] and not include_dups:
             skipped += 1   # 这是本程序之前导出的卡片，不再导回来
             continue
@@ -1096,9 +1304,10 @@ def obsidian_import(req: Dict[str, Any]) -> Dict[str, Any]:
         rec["arxiv"] = _arxiv(n["url"], n["front"].get("arxiv"))
         body = n["body"].strip()
         rec["notes"] = body
-        it, _ = make_item(rec, "obsidian", use_ai, None,
-                          {"imported_from": "Obsidian", "obsidian_vault": root.name, "obsidian_file": relp,
-                           "obsidian_url": obsidian_url(root, relp), "links": n["links"][:50]},
+        front = {"imported_from": "Obsidian", "obsidian_vault": _one_line(vault_name, 120), "obsidian_file": relp,
+                 "links": n["links"][:50]}
+        front["obsidian_url"] = obsidian_url(Path(vault_name) if url_root is None else url_root, relp)
+        it, _ = make_item(rec, "obsidian", use_ai, None, front,
                           note_label="我的笔记（来自 Obsidian）", body_text=body if len(body) >= 200 else "")
         items.append(it)
         _remember(n, index, "（队列中）")
@@ -1106,6 +1315,19 @@ def obsidian_import(req: Dict[str, Any]) -> Dict[str, Any]:
     out = K.queue_list()
     out.update(added=[K._public_item(i) for i in items], skipped_dups=skipped, errors=errors[:20])
     return out
+
+
+def obsidian_import(req: Dict[str, Any]) -> Dict[str, Any]:
+    root = vault_root(req.get("vault"))
+
+    def reader(rel: str) -> Tuple[str, str]:
+        p = inside(root, rel)
+        if not p.is_file():
+            raise InputError("只能导入 .md 笔记")
+        if p.stat().st_size > MAX_NOTE_BYTES:
+            raise InputError("笔记超过 512 KB")
+        return p.read_text("utf-8", errors="replace"), "/".join(_rel_parts(rel))
+    return import_notes(root.name, req.get("paths"), reader, req, url_root=root)
 
 
 def _safe_name(s: str) -> str:
@@ -1251,7 +1473,14 @@ def obsidian_api(req: Dict[str, Any]) -> Dict[str, Any]:
         return obsidian_import(req)
     if action == "export":
         return obsidian_export(req)
-    raise InputError("action 须为 status、list、import 或 export")
+    from . import refsync
+    if action == "zip_list":       # 上传的知识库 .zip：只在内存里读
+        return refsync.zip_list(req)
+    if action == "zip_import":
+        return refsync.zip_import(req)
+    if action == "export_zip":     # 卡片 → Obsidian 知识库 .zip（下载）
+        return refsync.vault_zip(req)
+    raise InputError("action 须为 status、list、import、export、zip_list、zip_import 或 export_zip")
 
 
 ROUTES: Dict[str, Any] = {
@@ -1259,4 +1488,4 @@ ROUTES: Dict[str, Any] = {
     "/api/knowledge/zotero": zotero_api,
     "/api/knowledge/obsidian": obsidian_api,
 }
-BIG_BODY = {"/api/knowledge/refs": 11 * 1024 * 1024, "/api/knowledge/obsidian": 1024 * 1024}
+BIG_BODY = {"/api/knowledge/refs": 11 * 1024 * 1024, "/api/knowledge/obsidian": 70 * 1024 * 1024}   # .zip 上限 50 MB（base64 后约 67 MB）

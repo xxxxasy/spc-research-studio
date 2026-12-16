@@ -4,7 +4,10 @@
 //    模拟、因果生成和示例数据留在“数据中心”。数据不另存：这里只是列出来，点一下放进数据集列表。
 //  - “用这个数据做案例分析”：自动选列、子组、控制图和第一阶段长度，画控制图（第一阶段估计控制限、第二阶段监控），
 //    给出诊断和下一步；也可以改设置重算，或带着设置去“质量控制图”页继续调整。
-// 依赖 common.js（$、el、post、setDatasets、goPage、insightBlock、table）、cc.js（renderCc）、data.js（useDataset、dpHealth，可选）。
+//  - 结果登记成“质量控制图”的最近一次计算（recordCall / recordResult），所以论文初稿页“从分析结果填入”、报告页、
+//    AI 助手和导出项目都能用到；图都经 figure() → FigStyle 导出（SVG、300 / 600 dpi PNG、PDF）。
+//  - 页面下方是“公开数据集目录”（data.js 的 renderCatalog 负责画，本页显示时刷新）。
+// 依赖 common.js（$、el、post、setDatasets、goPage、insightBlock、table）、cc.js（renderCc）、data.js（useDataset、dpHealth、renderCatalog，可选）。
 
 const CS = { list: null, plan: null, last: null, ds: null };
 const csEn = () => typeof LANG !== "undefined" && LANG === "en";
@@ -29,16 +32,29 @@ function csCard(item) {
   if (badge) head.append(el("span", { class: "dp-badge dp-real" }, badge));
   const lic = (item.license || "").split(" (")[0].split("（")[0];
   if (lic) head.append(el("span", { class: "dp-badge" }, lic));
-  if (item.rows) head.append(el("span", { class: "small" }, csT(`${item.rows} 行 × ${item.cols} 列`, `${item.rows} rows × ${item.cols} cols`)));
+  if (item.hidden) head.append(el("span", { class: "dp-badge" }, csT("已隐藏", "Hidden")));
+  if (item.loaded) head.append(el("span", { class: "dp-badge" }, csT("已载入", "Loaded")));
   card.append(head);
+  const size = [];
+  if (item.rows) size.push(csT(`${item.rows} 行 × ${item.cols} 列`, `${item.rows} rows × ${item.cols} columns`));
+  if (item.size) size.push(csT(`文件约 ${item.size}`, `file about ${item.size}`));
+  if (size.length) card.append(el("p", { class: "small cs-size" }, csT("规模：", "Size: ") + size.join(csT("，", ", "))));
+  if ((item.variables || []).length) card.append(el("p", { class: "small cs-vars" }, csT("变量：", "Variables: ") + item.variables.join(csT("、", ", "))));
   const purpose = csEn() && item.purpose_en ? item.purpose_en : item.purpose;
   if (purpose) card.append(el("p", { class: "dp-purpose" }, purpose));
   if (item.note) card.append(el("p", { class: "small" }, item.note));
   const sug = csEn() ? item.suggest_en : item.suggest;
   if (sug) { const p = el("p", { class: "small cs-suggest" }); p.append(el("b", {}, csT("建议分析：", "Suggested analysis: ")), document.createTextNode(sug)); card.append(p); }
+  const steps = (csEn() && item.steps_en) || item.steps || [];
+  if (steps.length) {
+    const how = el("details", { class: "cs-how" });
+    how.append(el("summary", {}, csT("怎么用（分步做法）", "How to use it (step by step)")));
+    const ol = el("ol", { class: "small" }); steps.forEach(t => ol.append(el("li", {}, t))); how.append(ol);
+    card.append(how);
+  }
   if (item.source || item.license) {
     const src = el("p", { class: "small dp-cite" });
-    if (item.source) src.append(el("span", {}, csT("出处与引用：", "Source: ") + item.source), el("br"));
+    if (item.source) src.append(el("span", {}, csT("出处与引用：", "Source and citation: ") + item.source), el("br"));
     if (item.license) src.append(el("span", {}, csT("许可：", "Licence: ") + item.license));
     if (item.source_page && /^https:\/\//.test(item.source_page)) {
       src.append(document.createTextNode(" "));
@@ -74,9 +90,11 @@ function csRenderList() {
   box.append(csGroup(csT("内置真实数据（NIST / NAB 实测）", "Built-in real data (NIST / NAB)"),
     csT("仓库自带的公有领域 / 开放许可的实测数据，可以直接写进论文（按“出处与引用”注明来源）。", "Public-domain / openly licensed measurements shipped with the console; cite them as shown."), L.builtin || []));
   if ((L.public || []).length) box.append(csGroup(csT("已下载的公开数据集", "Downloaded public datasets"),
-    csT("在数据中心的“公开数据集目录”里下载到这台电脑的数据。", "Datasets downloaded from the public catalogue on Data Center."), L.public));
-  if ((L.hidden || []).length) box.append(el("p", { class: "small" }, csT(`另有 ${L.hidden.length} 份内置数据已隐藏（在“数据中心 → 数据”页可以恢复）。`,
-    `${L.hidden.length} built-in datasets are hidden (restore them on Data Center → Data).`)));
+    csT("在本页下方“公开数据集目录”里下载到这台电脑的数据。", "Datasets downloaded from the public catalogue below."), L.public));
+  if ((L.hidden || []).length) box.append(el("p", { class: "small" }, csT(`其中 ${L.hidden.length} 份内置数据设为“隐藏”：只是启动时不自动放进数据集列表，在这里照样可以用。`,
+    `${L.hidden.length} built-in datasets are hidden: they are not loaded at start-up but can still be used here.`)));
+  if (L.checked) box.append(el("p", { class: "small" }, csT(`出处和许可的核对日期：${L.checked}；发表或分发前请再到来源页面核对。`,
+    `Sources and licences checked on ${L.checked}; check the source page again before publishing.`)));
 }
 
 async function csOpen(item, btn, m) {
@@ -121,14 +139,14 @@ function csSettings() {
 }
 
 async function csRun(over, btn, m) {
-  const out = $("caseOut"); if (!out || !CS.ds) return;
+  const out = $("caseSummary"); if (!out || !CS.ds) return;
   if (btn) btn.disabled = true;
   if (m) csMsg(m, csT("正在分析……", "Analysing…"));
-  else { out.innerHTML = ""; out.append(el("p", { class: "msg" }, csT("正在分析……", "Analysing…"))); }
+  else { out.innerHTML = ""; out.append(el("p", { class: "msg" }, csT("正在分析……", "Analysing…"))); const c = $("caseChartOut"); if (c) { c.innerHTML = ""; c.classList.add("hidden"); } }
   try {
     const r = await post("/api/case/run", { dataset: CS.ds.id, ...over });
     CS.last = r; CS.plan = r.plan;
-    if (typeof registerPageResult === "function") { try { registerPageResult("cases", r.request, r.result); } catch (e) { /* 只是记录 */ } }
+    csRecord(r);
     csShow(r);
   } catch (e) {
     if (m) csMsg(m, e.message, true);
@@ -136,42 +154,56 @@ async function csRun(over, btn, m) {
   } finally { if (btn) btn.disabled = false; }
 }
 
+// 登记成“质量控制图”的最近一次计算：论文初稿页“从分析结果填入”、报告页“加入报告”、AI 助手和导出项目读的是这一份
+function csRecord(r) {
+  const res = { ...r.result, interpretation: r.case_interpretation || r.result.interpretation };
+  try {
+    if (typeof recordCall === "function") recordCall("/api/stats/chart", r.request);
+    if (typeof recordResult === "function") recordResult("/api/stats/chart", res);
+    if (typeof registerPageResult === "function") registerPageResult("cases", r.request, { plan: r.plan, diagnosis: r.diagnosis, arl0: r.arl0, result: res });
+  } catch (e) { /* 只是记录，失败不影响显示 */ }
+}
+
 function csShow(r) {
-  const out = $("caseOut"); out.innerHTML = "";
+  const sumBox = $("caseSummary"), chartBox = $("caseChartOut");
+  if (!sumBox || !chartBox) return;
+  sumBox.innerHTML = "";
   const p = r.plan;
-  const panel = el("div", { class: "panel" });
-  panel.append(el("h2", {}, csT("案例分析：", "Case study: ") + p.dataset_name));
+  sumBox.append(el("h2", {}, csT("案例分析：", "Case study: ") + p.dataset_name));
   const steps = el("ol", { class: "small cs-steps" });
   const unit = p.subgrouped ? csT("个子组", " subgroups") : csT("个点", " points");
   steps.append(el("li", {}, csT(`数据：${p.dataset_name}，列 ${p.column}${p.by ? "，子组列 " + p.by : ""}${p.size ? `，每 ${p.size} 个相邻点取均值` : ""}。`,
     `Data: ${p.dataset_name}, column ${p.column}${p.by ? ", subgroups by " + p.by : ""}${p.size ? `, means of ${p.size} consecutive points` : ""}.`)));
   steps.append(el("li", {}, csT(`第一阶段：前 ${p.phase1}${unit}估计控制限；之后 ${p.units - p.phase1}${unit}是第二阶段（监控）。`,
     `Phase I: the first ${p.phase1}${unit} estimate the limits; the other ${p.units - p.phase1}${unit} are Phase II (monitoring).`)));
-  steps.append(el("li", {}, csT("控制图：", "Chart: ") + (csEn() ? r.result.chart_name.en : r.result.chart_name.zh) + csT("，判异规则：Western Electric。", ", rules: Western Electric.")));
-  steps.append(el("li", {}, csT("诊断：见下方。", "Diagnosis: below.")));
-  panel.append(steps);
+  const a0 = r.arl0 && r.arl0.arl ? Math.round(r.arl0.arl) : null;
+  steps.append(el("li", {}, csT("控制图：", "Chart: ") + (csEn() ? r.result.chart_name.en : r.result.chart_name.zh)
+    + csT("，判异规则：西方电气", ", rules: Western Electric") + (a0 ? csT(`（在控 ARL₀≈${a0}）。`, ` (in-control ARL₀ ≈ ${a0}).`) : csT("。", "."))));
+  steps.append(el("li", {}, csT("诊断（白话）：见下方“智能解读”的主要发现（第一阶段、第二阶段、和在控 ARL₀ 比、自相关等）；图可以从“导出 ▾”存成论文用的格式。",
+    "Diagnosis in plain words: the findings of the interpretation below (Phase I, Phase II, comparison with the in-control ARL₀, autocorrelation…); export the figures from “Export ▾”.")));
+  sumBox.append(steps);
   const why = [csEn() ? p.preset_en : p.preset, ...((csEn() ? p.reasons_en : p.reasons) || [])].filter(Boolean);
-  if (why.length) { const ul = el("ul", { class: "small" }); why.forEach(t => ul.append(el("li", {}, t))); panel.append(el("p", { class: "small" }, csT("为什么这样选：", "Why these choices:")), ul); }
-  if (CS.ds) panel.append(csSettings());
-  const d = el("div", { class: "insight cs-diag" });
-  d.append(el("h3", {}, csT("诊断", "Diagnosis")));
-  const ul = el("ul"); ((csEn() ? r.diagnosis.en : r.diagnosis.zh) || []).forEach(t => ul.append(el("li", {}, t))); d.append(ul);
-  panel.append(d);
+  if (why.length) { const ul = el("ul", { class: "small" }); why.forEach(t => ul.append(el("li", {}, t))); sumBox.append(el("p", { class: "small" }, csT("为什么这样选：", "Why these choices:")), ul); }
+  if (CS.ds) {
+    const adv = el("details", { class: "cs-adv" });
+    adv.append(el("summary", {}, csT("改设置重新分析", "Change the settings and re-run")), csSettings());
+    sumBox.append(adv);
+  }
   const nx = el("div", { class: "actions cs-next" });
   nx.append(el("span", { class: "small" }, csT("下一步：", "Next: ")));
   (r.next || []).forEach(n => {
-    const b = el("button", { type: "button", class: "btn-small" }, csEn() ? n.en : n.zh);
+    const b = el("button", { type: "button", class: "btn-small", "data-page": n.page }, csEn() ? n.en : n.zh);
     b.onclick = () => csGoNext(n.page);
     nx.append(b);
   });
-  panel.append(nx);
-  out.append(panel);
-  const res = el("div", { class: "panel", id: "caseChartOut" });
+  sumBox.append(nx);
+  chartBox.innerHTML = "";
+  chartBox.classList.remove("hidden");
   try {
-    if (r.result.interpretation && typeof insightBlock === "function") res.append(insightBlock(r.result.interpretation, "control_chart", r.result));
-    if (typeof renderCc === "function") renderCc(r.result, res, {});
-  } catch (e) { res.append(el("p", { class: "msg err" }, e.message)); }
-  out.append(res);
+    const interp = r.case_interpretation || r.result.interpretation;
+    if (interp && typeof insightBlock === "function") chartBox.append(insightBlock(interp, "control_chart", r.result));
+    if (typeof renderCc === "function") renderCc(r.result, chartBox, {});
+  } catch (e) { chartBox.append(el("p", { class: "msg err" }, e.message)); }
 }
 
 // 带着这次的设置去别的页面
@@ -183,6 +215,7 @@ function csGoNext(page) {
     if (typeof dpHealth === "function") dpHealth(id);
     return;
   }
+  if (page === "paper" || page === "project") { goPage(page); return; }   // 结果已登记，在那一页点“从分析结果填入”或导出
   if (typeof useDataset === "function") useDataset(id, page); else goPage(page);
   if (page === "cc") {
     const set = (sid, v) => { const n = $(sid); if (n && v !== undefined && v !== null && [...(n.options || [])].some(o => o.value === String(v))) { n.value = String(v); n.dispatchEvent(new Event("change")); } };
@@ -205,16 +238,25 @@ function casesInit() {
   left.append(el("h2", {}, csT("真实数据集", "Real datasets")));
   left.append(el("div", { id: "casesList" }, csT("正在读取……", "Loading…")));
   const right = el("div", { id: "caseOut" });
-  right.append(el("div", { class: "panel" }, csT("在左边选一份数据，点“用这个数据做案例分析”：自动选列和控制图，第一阶段估计控制限、第二阶段监控，再给出诊断和下一步。",
+  right.append(el("div", { class: "panel", id: "caseSummary" }, csT("在左边选一份数据，点“用这个数据做案例分析”：自动选列和控制图，第一阶段估计控制限、第二阶段监控，再给出诊断和下一步。",
     "Pick a dataset on the left and click “Run a case study”: the column and chart are chosen automatically, Phase I estimates the limits, Phase II monitors, and a diagnosis with next steps follows.")));
+  right.append(el("div", { class: "panel hidden", id: "caseChartOut" }));
   grid.append(left, right);
   box.append(grid);
+  // 结果上方的“＋ 加入报告”（report.js 在本文件之后载入，所以在这里才登记）
+  if (typeof REP_TARGETS !== "undefined" && typeof attachRepBar === "function") {
+    REP_TARGETS.caseChartOut = { label: "真实数据案例分析", api: ["/api/stats/chart"] };
+    attachRepBar("caseChartOut");
+  }
+  if (typeof DOCK_PAGES !== "undefined" && !DOCK_PAGES.cases)
+    DOCK_PAGES.cases = { apis: ["/api/stats/chart"], chips: ["这个案例的结论可靠吗？控制限的前提成立吗？", "这个案例写进论文的实证一节时要交代哪些设置？"] };
   csLoad();
 }
 
 document.addEventListener("pageshown", ev => {
   if (ev.detail.name !== "cases") return;
   if (!$("casesBox") || !$("casesBox").dataset.ready) casesInit(); else csLoad();
+  if (typeof renderCatalog === "function") renderCatalog();   // 下方的公开数据集目录
 });
 document.addEventListener("langchange", () => {
   const box = $("casesBox"); if (!box || !box.dataset.ready) return;
@@ -223,4 +265,4 @@ document.addEventListener("langchange", () => {
 });
 if (typeof onDatasets === "function") onDatasets(() => { if ($("casesList") && CS.list && !document.getElementById("tab-cases").classList.contains("hidden")) csLoad(); });
 
-if (typeof module !== "undefined") module.exports = { csCard, csRenderList, csGoNext, CS, CS_CHARTS };
+if (typeof module !== "undefined") module.exports = { csCard, csRenderList, csGoNext, csShow, csRecord, casesInit, CS, CS_CHARTS };

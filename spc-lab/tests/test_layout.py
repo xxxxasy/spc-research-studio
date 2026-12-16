@@ -31,7 +31,7 @@ class LayoutHtmlTests(unittest.TestCase):
 
     def test_pages_grouped_in_research_order(self):
         tabs = re.findall(r'data-tab="([a-z]+)"', self.nav)
-        self.assertEqual(tabs, ["home", "data", "causal", "method", "knowledge", "cc", "opt", "sim", "sweep", "cmp",
+        self.assertEqual(tabs, ["home", "data", "causal", "method", "nn", "knowledge", "cc", "opt", "sim", "sweep", "cmp",
                                 "cases", "analysis", "msa", "alarm", "forecast", "project", "paper", "report", "diagram",
                                 "flow", "ai", "notebook", "profile", "help", "guide"])
 
