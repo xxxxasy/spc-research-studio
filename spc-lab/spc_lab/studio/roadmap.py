@@ -11,11 +11,15 @@
 配色、图标和画法与网页共用 static/diagstyle.js 里的同一份主题数据（diagstyle.py 读取）：
 学术蓝、Nature 灰绿、暖色强调、经典绿四种主题，每种只有一个强调色。
 
-图的状态（state）是一个普通 JSON：节点（左上角坐标、宽高、文字、形状、颜色、所属泳道）、箭头（起点、终点、文字、虚线）
-和泳道框。网页里可以拖动、增删、改字改色，再发回来重新排版或导出。导出时：
+图的状态（state）是一个普通 JSON：主题（theme）、标题和副标题、图例（legend）、是否显示步骤编号（steps）、
+节点（左上角坐标、宽高、文字、形状、颜色名、图标、所属泳道）、箭头（起点、终点、文字、虚线）和泳道框。
+节点和泳道只记颜色名（blue / accent 等），实际颜色按主题换算，所以换主题时整张图一起换色。
+网页里可以拖动、增删、改字改色，再发回来重新排版或导出。导出时：
 
-- draw.io：未压缩的 mxGraph XML，节点、泳道和带箭头的连接线在 diagrams.net 里都能继续编辑；
-- PowerPoint：16:9 单页幻灯片，节点是原生形状（文字可编辑），箭头是连在形状上的原生连接线，中文字体设为微软雅黑。
+- draw.io：未压缩的 mxGraph XML，节点、泳道和带箭头的连接线在 diagrams.net 里都能继续编辑；主题颜色、圆角、
+  字体都保留，图标是嵌在图里的小 SVG 图片（可移动、可删），阶段编号和步骤编号是小圆形；
+- PowerPoint：16:9 单页幻灯片，节点是原生圆角形状（文字可编辑），箭头是连在形状上的原生连接线，中文字体设为微软雅黑；
+  图标画成原生的自定义形状（线条，可改颜色），阶段编号是圆形，图例是小形状加文字。
 
 返回的文件以 base64 放在 JSON 里，由网页存成下载文件；不写本机任何文件。
 """
@@ -37,7 +41,7 @@ MAX_NODES = 120
 MAX_EDGES = 300
 MAX_LANES = 8
 MAX_TEXT = 300
-TEMPLATES = ("vertical", "lanes", "lr", "framework")
+TEMPLATES = ("lanes", "lr", "framework", "vertical")
 TEMPLATE_ERR = "模板只能是 多阶段技术路线图、流程总览图、方法框架图 或 紧凑竖向流程"
 SHAPES = ("rect", "round", "stadium", "diamond", "database", "io", "circle")
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
@@ -52,19 +56,13 @@ ICON_BOX = float(DS.METRICS["icon_box"])
 NODE_RADIUS = float(DS.METRICS["node_radius"])
 LANE_RADIUS = float(DS.METRICS["lane_radius"])
 BADGE_R = float(DS.METRICS["badge_r"])
-EDGE_COLOR = "#5F6B66"
-FONT_CSS = "Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif"
+STEP_R = float(DS.METRICS["step_r"])
+NODE_SW, ACCENT_SW, EDGE_SW = float(DS.METRICS["node_w"]), float(DS.METRICS["accent_w"]), float(DS.METRICS["edge_w"])
 EA_FONT = "微软雅黑"
-
-# 经典绿主题的配色（底色, 边框）；泳道底色更浅。新图的颜色按所选主题从 diagstyle 取，这里留作颜色名的清单和旧版对照
-PALETTE = {
-    "blue": ("#EAF1FA", "#3A6EA5"), "green": ("#E8F3EC", "#2E7D57"), "orange": ("#FDF1E3", "#C27C1A"),
-    "purple": ("#F2ECF8", "#7E57A8"), "red": ("#FBECEA", "#B8433A"), "gray": ("#F1F3F2", "#5F6B66"),
-    "teal": ("#E6F4F3", "#2A8C88"), "white": ("#FFFFFF", "#33413A"), "accent": ("#E8F3EC", "#2E7D57"),
-}
-LANE_BG = {"blue": ("#F6F9FD", "#BFD0E6"), "green": ("#F5FAF6", "#BCD9C7"), "orange": ("#FEF9F2", "#E8CDA3"),
-           "purple": ("#F9F6FC", "#D3C3E6"), "red": ("#FDF7F6", "#E5BDB8"), "gray": ("#F8F9F8", "#CDD3D0"),
-           "teal": ("#F4FAFA", "#B5DAD8"), "white": ("#FFFFFF", "#D5DBD7"), "accent": ("#F5FAF6", "#BCD9C7")}
+COLOR_KEYS = DS.COLOR_KEYS          # 节点和泳道的颜色名；实际颜色按主题换算
+LANE_HEAD = {"lanes": 46.0}         # 泳道路线图左侧的竖排标题条宽度；其他模板面板顶上的标题行高度见 PANEL_HEAD
+PANEL_HEAD, PANEL_PAD = 36.0, 18.0
+MARGIN = 24.0
 
 LANES_ZH = [("data", "数据中心", "teal"), ("method", "方法设计", "accent"), ("sim", "仿真实验", "orange"), ("app", "案例应用", "purple")]
 LANES_EN = [("data", "Data center", "teal"), ("method", "Method design", "accent"), ("sim", "Simulation", "orange"),
@@ -86,6 +84,7 @@ TXT = {
         "explain_d": "定位异常变量与发生时刻", "end": "结论与讨论", "iid": "独立同分布", "ar1": "AR(1) φ = {phi}",
         "noise": {"normal": "正态", "t": "t 分布", "gamma": "伽马", "lognormal": "对数正态"},
         "dataset": "数据集：{name}", "sep": "，", "mine": "我的统计量", "subtitle": "以「{name}」为核心的研究流程",
+        "leg_mine": "本文提出的统计量", "leg_flow": "研究流程",
     },
     "en": {
         "source": "Data source", "sim_src": "Simulated process: {model}, {noise} noise, p = {dim}",
@@ -101,6 +100,7 @@ TXT = {
         "explain_d": "Locate the faulty variables and onset time", "end": "Conclusions", "iid": "i.i.d.", "ar1": "AR(1) φ = {phi}",
         "noise": {"normal": "normal", "t": "t", "gamma": "gamma", "lognormal": "log-normal"},
         "dataset": "Dataset: {name}", "sep": ", ", "mine": "My statistic", "subtitle": "Research workflow built around {name}",
+        "leg_mine": "Proposed statistic", "leg_flow": "Research flow",
     },
 }
 # 自动生成的各个节点配的图标（名字见 diagstyle.js 的 icons）
@@ -380,8 +380,9 @@ def build(structure: Dict[str, Any], lang: str = "zh") -> Dict[str, Any]:
     for n in nodes:                 # 核心的统计量用主题的强调色，其余节点白底，靠阶段底色和图标区分
         if n["id"] == "m_stat":
             n["color"] = "accent"
+    legend = [{"kind": "node", "key": "accent", "label": T["leg_mine"]}, {"kind": "edge", "label": T["leg_flow"]}]
     return {"title": TITLES["en" if lang == "en" else "zh"], "subtitle": T["subtitle"].format(name=name), "lang": lang,
-            "lanes": lanes, "nodes": nodes, "edges": edges}
+            "lanes": lanes, "nodes": nodes, "edges": edges, "legend": legend, "steps": False}
 
 
 def _causal_summary(causal: Dict[str, Any], sep: str = "，") -> Tuple[int, int, str]:
@@ -433,24 +434,48 @@ def _chain_edges(nodes: List[Dict[str, Any]], lane_order: List[str]) -> List[Dic
 
 # ================================================================ 排版
 def _flow(template: str) -> str:
-    return "LR" if template == "lr" else "TB"
+    return "LR" if template in ("lr", "framework") else "TB"
+
+
+def _framework_roles(lane_ids: List[Any]) -> Dict[Any, str]:
+    """方法框架图里每条泳道的位置：第一条是左边的“输入”列，最后一条（三条以上时）是右边的“输出”列，其余在中间一行一行叠起来。"""
+    n = len(lane_ids)
+    roles = {}
+    for k, lid in enumerate(lane_ids):
+        if n >= 2 and k == 0:
+            roles[lid] = "left"
+        elif n >= 3 and k == n - 1:
+            roles[lid] = "right"
+        else:
+            roles[lid] = "middle"
+    return roles
+
+
+def _apply_theme(nodes: List[Dict[str, Any]], lanes: List[Dict[str, Any]], tid: str) -> None:
+    """按主题把颜色名换成实际颜色（没有颜色名、只有 #RRGGBB 的节点保留自己的颜色）。"""
+    for n in nodes:
+        n["fill"], n["stroke"] = _colors(n, tid)
+    for ln in lanes:
+        key = ln.get("color") if ln.get("color") in COLOR_KEYS else "gray"
+        ln["color"] = key
+        ln["fill"], ln["stroke"] = DS.lane_colors(tid, key)
 
 
 def place(g: Dict[str, Any], template: str) -> Dict[str, Any]:
-    """按 lane / col / row 给每个节点定坐标，生成泳道框，返回完整的 state。"""
+    """按 lane / col / row 给每个节点定坐标，生成泳道框（阶段面板），返回完整的 state。"""
     if template not in TEMPLATES:
-        raise InputError("模板只能是 竖向流程、多阶段技术路线图 或 左右流程")
+        raise InputError(TEMPLATE_ERR)
+    tid = DS.theme_id(g.get("theme"))
     lanes = [dict(ln) for ln in g.get("lanes", [])]
     nodes = [dict(n) for n in g.get("nodes", [])]
     lane_ids = [ln["id"] for ln in lanes]
     for n in nodes:
         if n.get("lane") not in lane_ids:
             n["lane"] = lane_ids[-1] if lane_ids else None
+    _apply_theme(nodes, lanes, tid)
     width = NODE_W[template]
     for n in nodes:
-        fill, stroke = _colors(n)
-        n["fill"], n["stroke"] = fill, stroke
-        n["w"], n["h"] = node_size(n["text"], n["shape"], width * (1.18 if n["shape"] == "diamond" else 1.0))
+        n["w"], n["h"] = node_size(n["text"], n["shape"], width * (1.18 if n["shape"] == "diamond" else 1.0), DS.has_icon(n))
     groups: List[Tuple[Optional[str], List[List[Dict[str, Any]]]]] = []
     for lid in (lane_ids or [None]):
         mem = [n for n in nodes if n.get("lane") == lid]
@@ -461,106 +486,154 @@ def place(g: Dict[str, Any], template: str) -> Dict[str, Any]:
         for k, slot in enumerate(ordered):        # 列号、行号压成连续的 0、1、2…
             for r, n in enumerate(slot):
                 n["col"], n["row"] = k, r
-        groups.append((lid, ordered))
-    gap_item, gap_par, pad, head = 34.0, 20.0, 18.0, 30.0
+        if ordered:
+            groups.append((lid, ordered))
+    gap_item, gap_par, pad, head = 34.0, 20.0, PANEL_PAD, PANEL_HEAD
     boxes: Dict[Optional[str], Tuple[float, float, float, float]] = {}
+
+    def row_layout(slots, x0, y0):
+        """一行：各列从左到右，同一列里的并列节点上下叠放；返回 (宽, 高)，节点坐标从 (x0, y0) 起。"""
+        col_w = [max(n["w"] for n in slot) for slot in slots]
+        col_h = [sum(n["h"] for n in slot) + gap_par * (len(slot) - 1) for slot in slots]
+        H = max(col_h or [46.0])
+        x = x0
+        for k, slot in enumerate(slots):
+            yy = y0 + (H - col_h[k]) / 2
+            for n in slot:
+                n["x"], n["y"] = x + (col_w[k] - n["w"]) / 2, yy
+                yy += n["h"] + gap_par
+            x += col_w[k] + 40.0
+        return sum(col_w) + 40.0 * (len(slots) - 1), H
+
+    def column_layout(slots, x0, y0, cw_):
+        """一列：各步从上到下，同一步里的并列节点左右排开；返回高度。"""
+        y = y0
+        for slot in slots:
+            tot = sum(n["w"] for n in slot) + gap_par * (len(slot) - 1)
+            xx = x0 + (cw_ - tot) / 2
+            hmax = max(n["h"] for n in slot)
+            for n in slot:
+                n["x"], n["y"] = xx, y + (hmax - n["h"]) / 2
+                xx += n["w"] + gap_par
+            y += hmax + gap_item
+        return y - gap_item - y0
+
+    def column_size(slots):
+        w = max([sum(n["w"] for n in slot) + gap_par * (len(slot) - 1) for slot in slots] or [width])
+        h = sum(max(n["h"] for n in slot) for slot in slots) + gap_item * max(0, len(slots) - 1)
+        return w, h
+
     if template == "vertical":
-        content_w = max([sum(n["w"] for n in slot) + gap_par * (len(slot) - 1) for _, sl in groups for slot in sl] or [width])
+        content_w = max([column_size(sl)[0] for _, sl in groups] or [width])
         y = 0.0
         for lid, slots in groups:
-            if not slots:
-                continue
-            y0 = y
-            y += head
-            for slot in slots:
-                tot = sum(n["w"] for n in slot) + gap_par * (len(slot) - 1)
-                x = -tot / 2
-                hmax = max(n["h"] for n in slot)
-                for n in slot:
-                    n["x"], n["y"] = x, y + (hmax - n["h"]) / 2
-                    x += n["w"] + gap_par
-                y += hmax + gap_item
-            y -= gap_item
-            boxes[lid] = (-content_w / 2 - pad, y0 - 6, content_w + 2 * pad, y - y0 + pad + 6)
-            y += pad + 30
+            h = column_layout(slots, -content_w / 2, y + head + 4, content_w)
+            boxes[lid] = (-content_w / 2 - pad, y, content_w + 2 * pad, head + 4 + h + pad)
+            y += head + 4 + h + pad + 22
     elif template == "lanes":
-        header = 46.0
-        lane_rows = []
-        for lid, slots in groups:
-            hs = [sum(n["h"] for n in slot) + gap_par * (len(slot) - 1) for slot in slots]
-            lane_rows.append((lid, slots, max(hs or [60.0])))
-        ncols = max([len(sl) for _, sl, _ in lane_rows] or [1])
-        col_w = [max([max(n["w"] for n in sl[k]) for _, sl, _ in lane_rows if k < len(sl)] or [width]) for k in range(ncols)]
+        header = LANE_HEAD["lanes"]
+        ncols = max([len(sl) for _, sl in groups] or [1])
+        col_w = [max([max(n["w"] for n in sl[k]) for _, sl in groups if k < len(sl)] or [width]) for k in range(ncols)]
         gap_col = 46.0
         total_w = header + pad + sum(col_w) + gap_col * (ncols - 1) + pad
         y = 0.0
-        for lid, slots, hmax in lane_rows:
-            lane_h = hmax + 2 * pad + 8
+        for lid, slots in groups:
+            hs = [sum(n["h"] for n in slot) + gap_par * (len(slot) - 1) for slot in slots]
+            lane_h = max(hs or [60.0]) + 2 * pad + 8
             x = header + pad
             for k, slot in enumerate(slots):
-                tot = sum(n["h"] for n in slot) + gap_par * (len(slot) - 1)
-                yy = y + (lane_h - tot) / 2
+                yy = y + (lane_h - hs[k]) / 2
                 for n in slot:
                     n["x"], n["y"] = x + (col_w[k] - n["w"]) / 2, yy
                     yy += n["h"] + gap_par
                 x += col_w[k] + gap_col
             boxes[lid] = (0.0, y, total_w, lane_h)
-            y += lane_h + 12
+            y += lane_h + 14
+    elif template == "framework":
+        roles = _framework_roles([lid for lid, _ in groups])
+        mids = [(lid, sl) for lid, sl in groups if roles[lid] == "middle"]
+        sides = {roles[lid]: (lid, sl) for lid, sl in groups if roles[lid] != "middle"}
+        # 先量中间各行的大小
+        mid_sizes = []
+        for lid, slots in mids:
+            col_w = [max(n["w"] for n in slot) for slot in slots]
+            col_h = [sum(n["h"] for n in slot) + gap_par * (len(slot) - 1) for slot in slots]
+            mid_sizes.append((sum(col_w) + 40.0 * (len(slots) - 1), max(col_h or [46.0])))
+        mid_w = max([w for w, _ in mid_sizes] or [width])
+        mid_h = sum(head + h + pad for _, h in mid_sizes) + 20.0 * max(0, len(mids) - 1)
+        side_sizes = {r: column_size([[n] for slot in sl for n in slot]) for r, (lid, sl) in sides.items()}
+        H = max([mid_h] + [head + h + pad for _, h in side_sizes.values()])
+        x = 0.0
+        if "left" in sides:
+            lid, sl = sides["left"]
+            sw, sh = side_sizes["left"]
+            column_layout([[n] for slot in sl for n in slot], x + pad, head + (H - head - pad - sh) / 2, sw)
+            boxes[lid] = (x, 0.0, sw + 2 * pad, H)
+            x += sw + 2 * pad + 44.0
+        y = (H - mid_h) / 2
+        for (lid, slots), (w, h) in zip(mids, mid_sizes):
+            row_layout(slots, x + pad + (mid_w - w) / 2, y + head)
+            boxes[lid] = (x, y, mid_w + 2 * pad, head + h + pad)
+            y += head + h + pad + 20.0
+        x += mid_w + 2 * pad + 44.0
+        if "right" in sides:
+            lid, sl = sides["right"]
+            sw, sh = side_sizes["right"]
+            column_layout([[n] for slot in sl for n in slot], x + pad, head + (H - head - pad - sh) / 2, sw)
+            boxes[lid] = (x, 0.0, sw + 2 * pad, H)
     else:   # lr：每个阶段一列
         x = 0.0
-        cols = []
-        for lid, slots in groups:
-            ws = [sum(n["w"] for n in slot) + gap_par * (len(slot) - 1) for slot in slots]
-            hs = [max(n["h"] for n in slot) for slot in slots]
-            cols.append((lid, slots, max(ws or [width]), sum(hs) + gap_item * max(0, len(hs) - 1)))
-        col_h = max([c[3] for c in cols] or [60.0]) + head + 2 * pad
-        for lid, slots, cw, ch in cols:
-            y = head + pad + (col_h - head - 2 * pad - ch) / 2
-            for slot in slots:
-                tot = sum(n["w"] for n in slot) + gap_par * (len(slot) - 1)
-                xx = x + pad + (cw - tot) / 2
-                hmax = max(n["h"] for n in slot)
-                for n in slot:
-                    n["x"], n["y"] = xx, y + (hmax - n["h"]) / 2
-                    xx += n["w"] + gap_par
-                y += hmax + gap_item
-            boxes[lid] = (x, 0.0, cw + 2 * pad, col_h)
-            x += cw + 2 * pad + 40
+        sizes = [(lid, slots) + column_size(slots) for lid, slots in groups]
+        col_h = max([c[3] for c in sizes] or [60.0]) + head + pad
+        for lid, slots, cw_, ch in sizes:
+            column_layout(slots, x + pad, head + (col_h - head - pad - ch) / 2, cw_)
+            boxes[lid] = (x, 0.0, cw_ + 2 * pad, col_h)
+            x += cw_ + 2 * pad + 40
     out_lanes = []
     for ln in lanes:
         if ln["id"] not in boxes:
             continue
         bx, by, bw, bh = boxes[ln["id"]]
-        lf, ls = LANE_BG.get(ln.get("color", "gray"), LANE_BG["gray"])
-        out_lanes.append({"id": ln["id"], "label": _s(ln.get("label"), 40), "color": ln.get("color", "gray"),
-                          "x": bx, "y": by, "w": bw, "h": bh, "fill": lf, "stroke": ls})
-    title = _s(g.get("title"), 80)
-    state = {"version": 1, "template": template, "flow": _flow(template), "title": title,
+        out_lanes.append({"id": ln["id"], "label": _s(ln.get("label"), 40), "color": ln["color"],
+                          "x": bx, "y": by, "w": bw, "h": bh, "fill": ln["fill"], "stroke": ln["stroke"]})
+    state = {"version": 2, "template": template, "flow": _flow(template), "theme": tid, "title": _s(g.get("title"), 80),
+             "subtitle": _s(g.get("subtitle"), 120), "legend": DS.legend_items(g.get("legend"), tid), "steps": bool(g.get("steps")),
              "lanes": out_lanes, "nodes": nodes, "edges": [dict(e) for e in g.get("edges", [])]}
     return _normalize(state)
 
 
-def _colors(n: Dict[str, Any]) -> Tuple[str, str]:
-    if HEX_RE.match(str(n.get("fill", ""))) and HEX_RE.match(str(n.get("stroke", ""))) and not n.get("color"):
+def _colors(n: Dict[str, Any], tid: Any = None) -> Tuple[str, str]:
+    key = n.get("color")
+    if key in COLOR_KEYS:
+        return DS.node_colors(tid, key)
+    if HEX_RE.match(str(n.get("fill", ""))) and HEX_RE.match(str(n.get("stroke", ""))):
         return n["fill"], n["stroke"]
-    return PALETTE.get(n.get("color") or "white", PALETTE["white"])
+    return DS.node_colors(tid, "white")
+
+
+def _extent(state: Dict[str, Any]) -> Tuple[float, float]:
+    """标题和图例要求的最小画布宽度、图例占的高度。"""
+    lw, lh = DS.legend_size(state.get("legend") or [])
+    tw = max(DS.text_width(state.get("title") or "", DS.METRICS["title_px"]),
+             DS.text_width(state.get("subtitle") or "", DS.METRICS["subtitle_px"]))
+    return max(lw, tw) + 2 * MARGIN, (lh + 10.0 if lh else 0.0)
 
 
 def _normalize(state: Dict[str, Any]) -> Dict[str, Any]:
-    """整体平移到正坐标（留边，标题占顶部一行），算出画布大小，数值取一位小数。"""
+    """整体平移到正坐标（留边，标题和副标题占顶部，图例占底部），算出画布大小，数值取一位小数。"""
     xs, ys, xe, ye = [], [], [], []
     for b in state["lanes"] + state["nodes"]:
         xs.append(b["x"]); ys.append(b["y"]); xe.append(b["x"] + b["w"]); ye.append(b["y"] + b["h"])
     if not xs:
         xs, ys, xe, ye = [0.0], [0.0], [200.0], [100.0]
-    margin = 24.0
-    top = margin + (34.0 if state.get("title") else 0.0)
-    ox, oy = margin - min(xs), top - min(ys)
+    top = MARGIN + DS.title_height(state.get("title"), state.get("subtitle"))
+    ox, oy = MARGIN - min(xs), top - min(ys)
     for b in state["lanes"] + state["nodes"]:
         b["x"], b["y"] = round(b["x"] + ox, 1), round(b["y"] + oy, 1)
         b["w"], b["h"] = round(b["w"], 1), round(b["h"], 1)
-    state["width"] = round(max(xe) - min(xs) + 2 * margin, 1)
-    state["height"] = round(max(ye) - min(ys) + top + margin, 1)
+    min_w, legend_h = _extent(state)
+    state["width"] = round(max(max(xe) - min(xs) + 2 * MARGIN, min_w), 1)
+    state["height"] = round(max(ye) - min(ys) + top + MARGIN + legend_h, 1)
     return state
 
 
@@ -578,23 +651,26 @@ def derive(state: Dict[str, Any]) -> Dict[str, Any]:
         elif lanes and n.get("lane") not in [ln["id"] for ln in lanes]:
             near = min(lanes, key=lambda ln: abs(ln["x"] + ln["w"] / 2 - cx) + abs(ln["y"] + ln["h"] / 2 - cy))
             n["lane"] = near["id"]
-    main = (lambda n: n["x"] + n["w"] / 2) if tpl == "lanes" else (lambda n: n["y"] + n["h"] / 2)
-    cross = (lambda n: n["y"] + n["h"] / 2) if tpl == "lanes" else (lambda n: n["x"] + n["w"] / 2)
+    roles = _framework_roles([ln["id"] for ln in lanes]) if tpl == "framework" else {}
     for lid in {n.get("lane") for n in nodes}:
+        along_x = tpl == "lanes" or roles.get(lid) == "middle"
+        main = (lambda n: n["x"] + n["w"] / 2) if along_x else (lambda n: n["y"] + n["h"] / 2)
+        cross = (lambda n: n["y"] + n["h"] / 2) if along_x else (lambda n: n["x"] + n["w"] / 2)
         mem = sorted([n for n in nodes if n.get("lane") == lid], key=main)
-        col, last = -1, None
+        last = None
         slots: List[List[Dict[str, Any]]] = []
         for n in mem:
             if last is None or main(n) - last > 28:
                 slots.append([])
-                col += 1
             slots[-1].append(n)
             last = main(n)
         for k, slot in enumerate(slots):
             for r, n in enumerate(sorted(slot, key=cross)):
                 n["col"], n["row"] = k, r
-    return {"title": state.get("title", ""), "lanes": [{"id": ln["id"], "label": ln["label"], "color": ln.get("color", "gray")}
-                                                         for ln in lanes], "nodes": nodes, "edges": state["edges"]}
+    return {"title": state.get("title", ""), "subtitle": state.get("subtitle", ""), "theme": state.get("theme"),
+            "legend": state.get("legend") or [], "steps": state.get("steps", False),
+            "lanes": [{"id": ln["id"], "label": ln["label"], "color": ln.get("color", "gray")} for ln in lanes],
+            "nodes": nodes, "edges": state["edges"]}
 
 
 # ================================================================ 校验网页发来的 state
@@ -602,6 +678,7 @@ def clean_state(st: Any) -> Dict[str, Any]:
     if not isinstance(st, dict):
         raise InputError("图的内容格式不对")
     tpl = st.get("template") if st.get("template") in TEMPLATES else "lanes"
+    tid = DS.theme_id(st.get("theme"))
     lanes_in = st.get("lanes") if isinstance(st.get("lanes"), list) else []
     nodes_in = st.get("nodes") if isinstance(st.get("nodes"), list) else []
     edges_in = st.get("edges") if isinstance(st.get("edges"), list) else []
@@ -623,12 +700,9 @@ def clean_state(st: Any) -> Dict[str, Any]:
         if lid in lane_ids:
             continue
         lane_ids.add(lid)
-        col = ln.get("color") if ln.get("color") in LANE_BG else "gray"
-        lf, ls = LANE_BG[col]
-        d = {"id": lid, "label": _s(ln.get("label"), 40), "color": col, **box(ln, 400, 120)}
-        d["fill"] = ln["fill"] if HEX_RE.match(str(ln.get("fill", ""))) else lf
-        d["stroke"] = ln["stroke"] if HEX_RE.match(str(ln.get("stroke", ""))) else ls
-        lanes.append(d)
+        col = ln.get("color") if ln.get("color") in COLOR_KEYS else "gray"
+        lf, ls = DS.lane_colors(tid, col)
+        lanes.append({"id": lid, "label": _s(ln.get("label"), 40), "color": col, **box(ln, 400, 120), "fill": lf, "stroke": ls})
     nodes, ids = [], set()
     for k, n in enumerate(nodes_in):
         if not isinstance(n, dict):
@@ -638,14 +712,16 @@ def clean_state(st: Any) -> Dict[str, Any]:
             continue
         ids.add(nid)
         shape = n.get("shape") if n.get("shape") in SHAPES else "round"
-        color = n.get("color") if n.get("color") in PALETTE else None
+        color = n.get("color") if n.get("color") in COLOR_KEYS else None
         d = {"id": nid, "text": _s(n.get("text"), MAX_TEXT), "shape": shape, "lane": n.get("lane") if n.get("lane") in lane_ids else None,
              "col": int(_num(n.get("col"), 0, 0, 999)), "row": int(_num(n.get("row"), 0, 0, 999)), **box(n)}
-        pf, ps = PALETTE.get(color or "white")
-        d["fill"] = n["fill"] if HEX_RE.match(str(n.get("fill", ""))) else pf
-        d["stroke"] = n["stroke"] if HEX_RE.match(str(n.get("stroke", ""))) else ps
         if color:
             d["color"] = color
+        else:
+            d["fill"], d["stroke"] = n.get("fill"), n.get("stroke")
+        d["fill"], d["stroke"] = _colors(d, tid)
+        if n.get("icon") in DS.ICONS:
+            d["icon"] = n["icon"]
         nodes.append(d)
     edges, eids = [], set()
     for k, e in enumerate(edges_in):
@@ -656,28 +732,56 @@ def clean_state(st: Any) -> Dict[str, Any]:
             eid = f"e{k + 1}_{len(eids)}"
         eids.add(eid)
         edges.append({"id": eid, "src": e["src"], "dst": e["dst"], "label": _s(e.get("label"), 60), "dashed": bool(e.get("dashed"))})
-    out = {"version": 1, "template": tpl, "flow": _flow(tpl), "title": _s(st.get("title"), 80), "lanes": lanes, "nodes": nodes,
-           "edges": edges}
+    out = {"version": 2, "template": tpl, "flow": _flow(tpl), "theme": tid, "title": _s(st.get("title"), 80),
+           "subtitle": _s(st.get("subtitle"), 120), "legend": DS.legend_items(st.get("legend"), tid), "steps": bool(st.get("steps")),
+           "lanes": lanes, "nodes": nodes, "edges": edges}
+    min_w, legend_h = _extent(out)
     xe = [b["x"] + b["w"] for b in lanes + nodes] or [200.0]
     ye = [b["y"] + b["h"] for b in lanes + nodes] or [100.0]
-    out["width"] = round(max(_num(st.get("width"), 0, 0, 1e5), max(xe) + 24), 1)
-    out["height"] = round(max(_num(st.get("height"), 0, 0, 1e5), max(ye) + 24), 1)
+    out["width"] = round(max(_num(st.get("width"), 0, 0, 1e5), max(xe) + MARGIN, min_w), 1)
+    out["height"] = round(max(_num(st.get("height"), 0, 0, 1e5), max(ye) + MARGIN + legend_h), 1)
     return out
 
 
 # ================================================================ 箭头几何（与 roadmap.js 的 rmRoute 一致）
-def route(a: Dict[str, Any], b: Dict[str, Any], flow: str) -> Dict[str, Any]:
-    """两个节点之间的折线：选出两端的连接边（上下左右）和中间的拐点。"""
+def _gap(a0: float, a1: float, b0: float, b1: float) -> Optional[float]:
+    """两个区间之间空隙的中点（不相交时）；相交时 None。"""
+    if a1 <= b0:
+        return (a1 + b0) / 2
+    if b1 <= a0:
+        return (b1 + a0) / 2
+    return None
+
+
+def route(a: Dict[str, Any], b: Dict[str, Any], flow: str, la: Optional[Dict[str, Any]] = None,
+          lb: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """两个节点之间的折线：选出两端的连接边（上下左右）和中间的拐点。
+
+    la / lb 是两端节点所在的阶段面板（泳道框）。跨面板的箭头按两个面板的相对位置决定横走还是竖走，
+    拐弯处放在两个面板之间的空隙正中，这样折线不会从别的节点或阶段标题上穿过；同一面板里的箭头沿面板的长边走。
+    与 roadmap.js 的 rmRoute 一致。"""
     ax0, ax1, ay0, ay1 = a["x"], a["x"] + a["w"], a["y"], a["y"] + a["h"]
     bx0, bx1, by0, by1 = b["x"], b["x"] + b["w"], b["y"], b["y"] + b["h"]
     ox = min(ax1, bx1) - max(ax0, bx0) > 0
     oy = min(ay1, by1) - max(ay0, by0) > 0
+    gx = gy = None
+    same = la is not None and lb is not None and la.get("id") == lb.get("id")
+    if la is not None and lb is not None and not same:
+        gx = _gap(la["x"], la["x"] + la["w"], lb["x"], lb["x"] + lb["w"])
+        gy = _gap(la["y"], la["y"] + la["h"], lb["y"], lb["y"] + lb["h"])
     if oy and not ox:
         horiz = True
     elif ox and not oy:
         horiz = False
     elif not ox and not oy:
-        horiz = flow == "LR"
+        if same:                       # 同一阶段里：沿面板的长边走（横向泳道里横走，竖的一列里竖走）
+            horiz = la["w"] >= la["h"]
+        elif gx is not None and gy is None:
+            horiz = True
+        elif gy is not None and gx is None:
+            horiz = False
+        else:
+            horiz = flow == "LR"
     else:
         horiz = False
     acx, acy, bcx, bcy = (ax0 + ax1) / 2, (ay0 + ay1) / 2, (bx0 + bx1) / 2, (by0 + by1) / 2
@@ -690,6 +794,8 @@ def route(a: Dict[str, Any], b: Dict[str, Any], flow: str) -> Dict[str, Any]:
             pts = [p1, p2]
         else:
             mx = (p1[0] + p2[0]) / 2
+            if gx is not None and min(p1[0], p2[0]) < gx < max(p1[0], p2[0]):
+                mx = gx
             pts = [p1, (mx, p1[1]), (mx, p2[1]), p2]
     else:
         if bcy >= acy:
@@ -700,51 +806,115 @@ def route(a: Dict[str, Any], b: Dict[str, Any], flow: str) -> Dict[str, Any]:
             pts = [p1, p2]
         else:
             my = (p1[1] + p2[1]) / 2
+            if gy is not None and min(p1[1], p2[1]) < gy < max(p1[1], p2[1]):
+                my = gy
             pts = [p1, (p1[0], my), (p2[0], my), p2]
     return {"horizontal": horiz, "src_side": s, "dst_side": t, "points": pts}
+
+
+def route_in(st: Dict[str, Any], a: Dict[str, Any], b: Dict[str, Any]) -> Dict[str, Any]:
+    """在整张图里给一条箭头定路线（带上两端所在的阶段面板）。"""
+    lanes = {ln["id"]: ln for ln in st.get("lanes") or []}
+    return route(a, b, st["flow"], lanes.get(a.get("lane")), lanes.get(b.get("lane")))
 
 
 SIDE_XY = {"top": (0.5, 0.0), "bottom": (0.5, 1.0), "left": (0.0, 0.5), "right": (1.0, 0.5)}
 
 
+# ================================================================ 图标、编号的颜色（与 roadmap.js 的 rmIconColors 一致）
+def icon_colors(n: Dict[str, Any], lane: Optional[Dict[str, Any]], th: Dict[str, Any]) -> Tuple[str, str]:
+    """节点图标的线条色和底块色：强调色节点用强调色；带彩色的节点用自己的边框色；白色、灰色节点用所在阶段的颜色。"""
+    key = n.get("color")
+    if key == "accent":
+        stroke = th["accent"]
+    elif key in COLOR_KEYS and key not in ("white", "gray"):
+        stroke = n["stroke"]
+    elif lane is not None:
+        stroke = lane["stroke"]
+    else:
+        stroke = th["accent"]
+    return stroke, DS.mix(stroke, "#FFFFFF", 0.86)
+
+
+def _lane_of(st: Dict[str, Any]) -> Dict[str, Dict[str, Any]]:
+    by = {ln["id"]: ln for ln in st["lanes"]}
+    return {n["id"]: by.get(n.get("lane")) for n in st["nodes"]}
+
+
+def legend_layout(st: Dict[str, Any]) -> List[Tuple[Dict[str, Any], float, float]]:
+    """图例每一项的位置：(条目, 左端 x, 行中线 y)；放在画布左下角（与 roadmap.js 的画法一致）。"""
+    items = st.get("legend") or []
+    if not items:
+        return []
+    out, x = [], MARGIN
+    cy = st["height"] - MARGIN - DS.METRICS["legend_h"] / 2
+    for it in items:
+        out.append((it, x, cy))
+        x += DS.legend_item_width(it) + DS.METRICS["legend_gap"]
+    return out
+
+
 # ================================================================ draw.io 导出
-def _drawio_style(n: Dict[str, Any]) -> str:
-    base = {"rect": "rounded=0;", "round": "rounded=1;arcSize=12;", "stadium": "rounded=1;arcSize=50;",
-            "diamond": "rhombus;", "database": "shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;",
+def _drawio_style(n: Dict[str, Any], th: Dict[str, Any], icon: bool) -> str:
+    r2 = int(NODE_RADIUS * 2)
+    base = {"rect": "rounded=1;arcSize=6;absoluteArcSize=1;", "round": f"rounded=1;arcSize={r2};absoluteArcSize=1;",
+            "stadium": "rounded=1;arcSize=50;", "diamond": "rhombus;", "database": "shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=8;",
             "io": "shape=parallelogram;perimeter=parallelogramPerimeter;fixedSize=1;size=12;", "circle": "ellipse;"}[n["shape"]]
-    return (base + f"whiteSpace=wrap;html=1;fillColor={n['fill']};strokeColor={n['stroke']};strokeWidth=1.5;"
-            f"fontFamily=Helvetica;fontSize={TITLE_PX:g};fontColor=#1F2A24;spacing=6;")
+    sw = ACCENT_SW if n.get("color") == "accent" else NODE_SW
+    return (base + f"whiteSpace=wrap;html=1;fillColor={n['fill']};strokeColor={n['stroke']};strokeWidth={sw:g};"
+            f"fontFamily=Helvetica;fontSize={TITLE_PX:g};fontColor={th['ink']};spacing=6;" +
+            (f"spacingLeft={ICON_SPACE + 4:g};" if icon else ""))
 
 
-def _html_label(text: str) -> str:
+def _html_label(text: str, th: Dict[str, Any]) -> str:
     paras = text.split("\n")
     head = escape(paras[0])
     rest = [escape(p) for p in paras[1:]]
     out = f"<b>{head}</b>" if head else ""
     if rest:
-        out += "<br><span style=\"font-size:11px;color:#3D4943\">" + "<br>".join(rest) + "</span>"
+        out += f"<br><span style=\"font-size:{BODY_PX:g}px;color:{th['body']}\">" + "<br>".join(rest) + "</span>"
     return out
 
 
 def to_drawio(state: Dict[str, Any]) -> str:
     st = clean_state(state)
+    th = DS.theme(st["theme"])
     attr = lambda s: escape(s, {'"': "&quot;", "\n": "&#10;"})  # noqa: E731
     cells = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>']
+
+    def vertex(cid, value, style, parent, x, y, w, h):
+        cells.append(f'<mxCell id="{cid}" value="{attr(value)}" style="{style}" vertex="1" parent="{parent}">'
+                     f'<mxGeometry x="{x:.1f}" y="{y:.1f}" width="{w:.1f}" height="{h:.1f}" as="geometry"/></mxCell>')
     lane_by = {ln["id"]: ln for ln in st["lanes"]}
     horizontal_lanes = st["template"] == "lanes"
+    text_style = "text;html=1;align=left;verticalAlign=middle;whiteSpace=nowrap;fontFamily=Helvetica;"
+    ty = MARGIN
     if st["title"]:
-        cells.append(f'<mxCell id="title" value="{attr(escape(st["title"]))}" style="text;html=1;fontSize=18;fontStyle=1;'
-                     f'align=left;verticalAlign=middle;fontColor=#1F2A24;" vertex="1" parent="1">'
-                     f'<mxGeometry x="24" y="16" width="{max(200, st["width"] - 48):.1f}" height="30" as="geometry"/></mxCell>')
-    for ln in st["lanes"]:
-        style = (f"swimlane;html=1;startSize={40 if horizontal_lanes else 30};rounded=1;arcSize=4;" +
-                 ("horizontal=0;" if horizontal_lanes else "") +
-                 ("align=left;spacingLeft=12;" if st["template"] == "vertical" else "") +
-                 f"fillColor={ln['stroke']};swimlaneFillColor={ln['fill']};strokeColor={ln['stroke']};fontStyle=1;fontSize=14;"
-                 "fontColor=#1F2A24;collapsible=0;container=1;")
-        cells.append(f'<mxCell id="lane_{ln["id"]}" value="{attr(escape(ln["label"]))}" style="{style}" vertex="1" parent="1">'
-                     f'<mxGeometry x="{ln["x"]:.1f}" y="{ln["y"]:.1f}" width="{ln["w"]:.1f}" height="{ln["h"]:.1f}" as="geometry"/></mxCell>')
+        vertex("title", escape(st["title"]), text_style + f"fontSize={DS.METRICS['title_px']:g};fontStyle=1;fontColor={th['ink']};",
+               "1", MARGIN, ty - 2, max(200, st["width"] - 2 * MARGIN), DS.METRICS["title_h"])
+        ty += DS.METRICS["title_h"]
+    if st["subtitle"]:
+        vertex("subtitle", escape(st["subtitle"]), text_style + f"fontSize={DS.METRICS['subtitle_px']:g};fontColor={th['muted']};",
+               "1", MARGIN, ty - 4, max(200, st["width"] - 2 * MARGIN), DS.METRICS["subtitle_h"])
+    badge_style = (f"ellipse;html=1;fillColor={th['accent']};strokeColor=#FFFFFF;strokeWidth=1.5;fontColor=#FFFFFF;fontStyle=1;"
+                   "fontSize=10;fontFamily=Helvetica;align=center;verticalAlign=middle;resizable=0;")
+    br = BADGE_R
+    for k, ln in enumerate(st["lanes"]):
+        border = DS.lane_border(ln["stroke"])
+        common = (f"rounded=1;arcSize={int(LANE_RADIUS * 2)};absoluteArcSize=1;fillColor={ln['fill']};swimlaneFillColor={ln['fill']};"
+                  f"strokeColor={border};strokeWidth=1;dashed=1;dashPattern=4 3;swimlaneLine=0;fontColor={ln['stroke']};fontStyle=1;"
+                  "fontSize=13.5;fontFamily=Helvetica;collapsible=0;container=1;html=1;")
+        if horizontal_lanes:
+            style = f"swimlane;horizontal=0;startSize={LANE_HEAD['lanes']:g};" + common
+        else:
+            style = f"swimlane;startSize={PANEL_HEAD:g};align=left;spacingLeft={2 * br + 12:g};" + common
+        vertex(f"lane_{ln['id']}", escape(ln["label"]), style, "1", ln["x"], ln["y"], ln["w"], ln["h"])
+        # 阶段编号（圆标放在标题行 / 标题条的开头）
+        bx, by = (LANE_HEAD["lanes"] / 2 - br, 12.0) if horizontal_lanes else (12.0, PANEL_HEAD / 2 - br)
+        vertex(f"badge_{ln['id']}", str(k + 1), badge_style, f"lane_{ln['id']}", bx, by, 2 * br, 2 * br)
     pos = {}
+    lane_of = _lane_of(st)
+    steps = DS.badge_order(st) if st["steps"] else {}
     for n in st["nodes"]:
         parent, ox, oy = "1", 0.0, 0.0
         ln = lane_by.get(n.get("lane"))
@@ -752,17 +922,39 @@ def to_drawio(state: Dict[str, Any]) -> str:
         if ln and ln["x"] <= cx <= ln["x"] + ln["w"] and ln["y"] <= cy <= ln["y"] + ln["h"]:
             parent, ox, oy = f"lane_{ln['id']}", ln["x"], ln["y"]
         pos[n["id"]] = n
-        cells.append(f'<mxCell id="n_{n["id"]}" value="{attr(_html_label(n["text"]))}" style="{_drawio_style(n)}" vertex="1" '
-                     f'parent="{parent}"><mxGeometry x="{n["x"] - ox:.1f}" y="{n["y"] - oy:.1f}" width="{n["w"]:.1f}" '
-                     f'height="{n["h"]:.1f}" as="geometry"/></mxCell>')
+        icon = DS.has_icon(n)
+        vertex(f"n_{n['id']}", _html_label(n["text"], th), _drawio_style(n, th, icon), parent, n["x"] - ox, n["y"] - oy, n["w"], n["h"])
+        if icon:          # 图标：嵌在图里的小 SVG 图片，可以单独移动或删除
+            stroke, chip = icon_colors(n, lane_of.get(n["id"]), th)
+            uri = DS.icon_data_uri(n["icon"], stroke, chip)
+            vertex(f"icon_{n['id']}", "", f"shape=image;html=1;image={uri};imageAspect=0;aspect=fixed;editableCssRules=.*;",
+                   parent, n["x"] - ox + 10, n["y"] - oy + n["h"] / 2 - ICON_BOX / 2, ICON_BOX, ICON_BOX)
+        if n["id"] in steps:
+            vertex(f"step_{n['id']}", str(steps[n["id"]]), badge_style.replace("fontSize=10;", "fontSize=9;"), parent,
+                   n["x"] - ox - STEP_R + 3, n["y"] - oy - STEP_R + 3, 2 * STEP_R, 2 * STEP_R)
     for e in st["edges"]:
-        r = route(pos[e["src"]], pos[e["dst"]], st["flow"])
+        r = route_in(st, pos[e["src"]], pos[e["dst"]])
         (ex, ey), (nx, ny) = SIDE_XY[r["src_side"]], SIDE_XY[r["dst_side"]]
-        style = (f"edgeStyle=orthogonalEdgeStyle;rounded=1;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;"
-                 f"strokeColor={EDGE_COLOR};strokeWidth=1.5;exitX={ex:g};exitY={ey:g};exitDx=0;exitDy=0;entryX={nx:g};entryY={ny:g};"
-                 f"entryDx=0;entryDy=0;fontSize=11;fontColor=#3D4943;labelBackgroundColor=#FFFFFF;" + ("dashed=1;" if e["dashed"] else ""))
+        way = "".join(f'<mxPoint x="{px:.1f}" y="{py:.1f}"/>' for px, py in r["points"][1:-1])
+        style = (f"edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=12;orthogonalLoop=1;jettySize=auto;html=1;endArrow=block;endFill=1;"
+                 f"endSize=5;strokeColor={th['edge']};strokeWidth={EDGE_SW:g};exitX={ex:g};exitY={ey:g};exitDx=0;exitDy=0;"
+                 f"entryX={nx:g};entryY={ny:g};entryDx=0;entryDy=0;fontFamily=Helvetica;fontSize=11;fontColor={th['muted']};"
+                 "labelBackgroundColor=#FFFFFF;" + ("dashed=1;dashPattern=5 4;" if e["dashed"] else ""))
         cells.append(f'<mxCell id="e_{e["id"]}" value="{attr(escape(e["label"]))}" style="{style}" edge="1" parent="1" '
-                     f'source="n_{e["src"]}" target="n_{e["dst"]}"><mxGeometry relative="1" as="geometry"/></mxCell>')
+                     f'source="n_{e["src"]}" target="n_{e["dst"]}"><mxGeometry relative="1" as="geometry">' +
+                     (f'<Array as="points">{way}</Array>' if way else "") + '</mxGeometry></mxCell>')
+    for k, (it, x, cy) in enumerate(legend_layout(st)):
+        sw_ = DS.METRICS["legend_sw"]
+        if it["kind"] == "node":
+            w_ = ACCENT_SW if it["key"] == "accent" else NODE_SW
+            vertex(f"legend_{k}_mark", "", f"rounded=1;arcSize=6;absoluteArcSize=1;html=1;fillColor={it['fill']};strokeColor={it['stroke']};"
+                   f"strokeWidth={w_:g};", "1", x, cy - 5.5, sw_, 11)
+        else:
+            color, w_ = (th["accent"], 2.0) if it["kind"] == "thick" else (th["edge"], EDGE_SW)
+            vertex(f"legend_{k}_mark", "", f"line;html=1;strokeColor={color};strokeWidth={w_:g};" +
+                   ("dashed=1;dashPattern=4 3;" if it["kind"] == "dashed" else ""), "1", x, cy - 5, sw_, 10)
+        vertex(f"legend_{k}_text", escape(it["label"]), text_style + f"fontSize={DS.METRICS['legend_px']:g};fontColor={th['body']};",
+               "1", x + sw_ + 4, cy - 10, DS.text_width(it["label"], DS.METRICS["legend_px"]) + 8, 20)
     w, h = int(st["width"]) + 1, int(st["height"]) + 1
     now = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     name = attr(st["title"] or "技术路线图")
@@ -795,34 +987,39 @@ def _hex(c: str) -> str:
 def _run(text: str, sz: int, bold: bool, color: str) -> str:
     b = ' b="1"' if bold else ""
     return (f'<a:r><a:rPr lang="zh-CN" altLang="en-US" sz="{sz}"{b} dirty="0">'
-            f'<a:solidFill><a:srgbClr val="{color}"/></a:solidFill><a:latin typeface="Arial"/>'
+            f'<a:solidFill><a:srgbClr val="{_hex(color) if color.startswith("#") else color}"/></a:solidFill><a:latin typeface="Arial"/>'
             f'<a:ea typeface="{EA_FONT}"/><a:cs typeface="Arial"/></a:rPr><a:t>{escape(text)}</a:t></a:r>')
 
 
-def _paras(text: str, sz_title: int, sz_body: int, algn: str = "ctr", first_bold: bool = True) -> str:
+def _paras(text: str, sz_title: int, sz_body: int, algn: str = "ctr", first_bold: bool = True,
+           ink: str = "1F2A24", body: str = "3D4943") -> str:
     out = []
     for k, p in enumerate(text.split("\n") or [""]):
         bold = first_bold and k == 0
         sz = sz_title if k == 0 else sz_body
-        run = _run(p, sz, bold, "1F2A24" if k == 0 else "3D4943") if p else ""
+        run = _run(p, sz, bold, ink if k == 0 else body) if p else ""
         out.append(f'<a:p><a:pPr algn="{algn}"/>{run}<a:endParaRPr lang="zh-CN" altLang="en-US" sz="{sz}" dirty="0"/></a:p>')
     return "".join(out)
 
 
 def _sp(sid: int, name: str, x: int, y: int, w: int, h: int, prst: str, fill: Optional[str], line: Optional[str],
         body: str, *, line_w: int = 19050, dash: bool = False, txbox: bool = False, anchor: str = "ctr", vert: str = "",
-        ins: int = 45720) -> str:
+        ins: int = 45720, l_ins: Optional[int] = None, adj: Optional[int] = None, geom: Optional[str] = None) -> str:
+    """一个原生形状。adj 是圆角矩形的圆角比例（十万分之几）；geom 给出时用自定义几何代替预设形状。"""
     fill_xml = f'<a:solidFill><a:srgbClr val="{fill}"/></a:solidFill>' if fill else "<a:noFill/>"
     line_xml = (f'<a:ln w="{line_w}"><a:solidFill><a:srgbClr val="{line}"/></a:solidFill>' +
-                ('<a:prstDash val="dash"/>' if dash else "") + "</a:ln>") if line else "<a:ln><a:noFill/></a:ln>"
+                ('<a:prstDash val="dash"/>' if dash else "") + '<a:round/></a:ln>') if line else "<a:ln><a:noFill/></a:ln>"
     vert_attr = f' vert="{vert}"' if vert else ""
     tb = ' txBox="1"' if txbox else ""
     qname = escape(name, {'"': "&quot;"})
+    av = f'<a:avLst><a:gd name="adj" fmla="val {int(adj)}"/></a:avLst>' if adj is not None else "<a:avLst/>"
+    geom_xml = geom if geom else f'<a:prstGeom prst="{prst}">{av}</a:prstGeom>'
+    li = ins if l_ins is None else l_ins
     return (f'<p:sp><p:nvSpPr><p:cNvPr id="{sid}" name="{qname}"/>'
             f'<p:cNvSpPr{tb}/><p:nvPr/></p:nvSpPr>'
             f'<p:spPr><a:xfrm><a:off x="{x}" y="{y}"/><a:ext cx="{max(w, 1)}" cy="{max(h, 1)}"/></a:xfrm>'
-            f'<a:prstGeom prst="{prst}"><a:avLst/></a:prstGeom>{fill_xml}{line_xml}</p:spPr>'
-            f'<p:txBody><a:bodyPr wrap="square" lIns="{ins}" tIns="{ins // 2}" rIns="{ins}" bIns="{ins // 2}" rtlCol="0" '
+            f'{geom_xml}{fill_xml}{line_xml}</p:spPr>'
+            f'<p:txBody><a:bodyPr wrap="square" lIns="{li}" tIns="{ins // 2}" rIns="{ins}" bIns="{ins // 2}" rtlCol="0" '
             f'anchor="{anchor}"{vert_attr}><a:noAutofit/></a:bodyPr><a:lstStyle/>{body}</p:txBody></p:sp>')
 
 
@@ -852,20 +1049,29 @@ def _connector(cid: int, name: str, pts: List[Tuple[int, int]], horizontal: bool
             else:
                 flip_h, flip_v = True, dx >= 0
     attrs = (f' rot="{rot}"' if rot else "") + (' flipH="1"' if flip_h else "") + (' flipV="1"' if flip_v else "")
-    av = '<a:avLst><a:gd name="adj1" fmla="val 50000"/></a:avLst>' if prst == "bentConnector3" else "<a:avLst/>"
+    adj = 50000
+    if prst == "bentConnector3":     # 拐弯的位置：沿主方向从起点量起的比例
+        if horizontal and dx:
+            adj = int(round(100000 * (pts[1][0] - x1) / dx))
+        elif not horizontal and dy:
+            adj = int(round(100000 * (pts[1][1] - y1) / dy))
+    av = f'<a:avLst><a:gd name="adj1" fmla="val {adj}"/></a:avLst>' if prst == "bentConnector3" else "<a:avLst/>"
     return (f'<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="{cid}" name="{escape(name)}"/><p:cNvCxnSpPr>'
             f'<a:stCxn id="{src[0]}" idx="{src[1]}"/><a:endCxn id="{dst[0]}" idx="{dst[1]}"/></p:cNvCxnSpPr><p:nvPr/></p:nvCxnSpPr>'
             f'<p:spPr><a:xfrm{attrs}><a:off x="{int(offx)}" y="{int(offy)}"/><a:ext cx="{int(cx)}" cy="{int(cy)}"/></a:xfrm>'
             f'<a:prstGeom prst="{prst}">{av}</a:prstGeom><a:ln w="{line_w}"><a:solidFill><a:srgbClr val="{color}"/></a:solidFill>' +
             ('<a:prstDash val="dash"/>' if dashed else "") +
-            '<a:round/><a:tailEnd type="triangle" w="med" len="med"/></a:ln></p:spPr></p:cxnSp>')
+            '<a:round/><a:tailEnd type="triangle" w="sm" len="sm"/></a:ln></p:spPr></p:cxnSp>')
 
 
 def slide_xml(state: Dict[str, Any]) -> str:
     st = clean_state(state)
+    th = DS.theme(st["theme"])
+    INK, BODY, MUTED = _hex(th["ink"]), _hex(th["body"]), _hex(th["muted"])
     margin = 380000
-    title_h = 560000 if st["title"] else 0
-    avail_w, avail_h = SLIDE_W - 2 * margin, SLIDE_H - 2 * margin - title_h
+    title_h = (520000 if st["title"] else 0) + (300000 if st["subtitle"] else 0)
+    legend_h = 340000 if st["legend"] else 0
+    avail_w, avail_h = SLIDE_W - 2 * margin, SLIDE_H - 2 * margin - title_h - legend_h
     # 画布里去掉留白后的实际范围
     boxes = st["lanes"] + st["nodes"]
     x0 = min([b["x"] for b in boxes] or [0]); y0 = min([b["y"] for b in boxes] or [0])
@@ -878,50 +1084,106 @@ def slide_xml(state: Dict[str, Any]) -> str:
     L = lambda v: int(round(v * s))  # noqa: E731
     pt = lambda px: max(600, min(2400, int(round(px * s / 12700 * 100))))   # 字号：px → 百分之一磅  # noqa: E731
     sz_title, sz_body = pt(TITLE_PX), pt(BODY_PX)
-    line_w = max(9525, min(28575, int(1.5 * s)))
+    line = lambda px: max(6350, min(28575, int(px * s)))  # 线宽：px → EMU  # noqa: E731
+    adj = lambda r, w, h: min(50000, int(100000 * r / max(min(w, h), 1)))  # 圆角半径 → 预设圆角矩形的比例  # noqa: E731
     shapes, sid = [], 2
     if st["title"]:
-        shapes.append(_sp(sid, "标题", margin, margin - 60000, avail_w, title_h, "rect", None, None,
-                          _paras(st["title"], 2400, 2400, "l"), txbox=True, anchor="ctr"))
+        shapes.append(_sp(sid, "标题", margin, margin - 40000, avail_w, 520000, "rect", None, None,
+                          _paras(st["title"], 2200, 2200, "l", ink=INK), txbox=True, anchor="ctr", ins=0))
         sid += 1
+    if st["subtitle"]:
+        shapes.append(_sp(sid, "副标题", margin, margin - 40000 + (520000 if st["title"] else 0), avail_w, 300000, "rect", None, None,
+                          _paras(st["subtitle"], 1300, 1300, "l", first_bold=False, ink=MUTED, body=MUTED), txbox=True, anchor="t", ins=0))
+        sid += 1
+
+    def badge(name, cx, cy, r, num, fsz):
+        return _sp(0, name, int(cx - r), int(cy - r), int(2 * r), int(2 * r), "ellipse", _hex(th["accent"]), "FFFFFF",
+                   _paras(str(num), fsz, fsz, ink="FFFFFF", body="FFFFFF"), line_w=12700, ins=0)
+    badges = []
     horizontal_lanes = st["template"] == "lanes"
-    for ln in st["lanes"]:
+    br = BADGE_R * s
+    for k, ln in enumerate(st["lanes"]):
         lx, ly, lw, lh = X(ln["x"]), Y(ln["y"]), L(ln["w"]), L(ln["h"])
-        shapes.append(_sp(sid, f"泳道 {ln['label']}", lx, ly, lw, lh, "rect", _hex(ln["fill"]), _hex(ln["stroke"]), "<a:p><a:endParaRPr lang=\"zh-CN\"/></a:p>",
-                          line_w=line_w, dash=True))
+        shapes.append(_sp(sid, f"泳道 {ln['label']}", lx, ly, lw, lh, "roundRect", _hex(ln["fill"]), _hex(DS.lane_border(ln["stroke"])),
+                          "<a:p><a:endParaRPr lang=\"zh-CN\"/></a:p>", line_w=line(1.0), dash=True, adj=adj(LANE_RADIUS, ln["w"], ln["h"])))
         sid += 1
-        if horizontal_lanes:     # 左侧竖排标题条
-            hw = L(40)
-            shapes.append(_sp(sid, f"泳道标题 {ln['label']}", lx, ly, hw, lh, "rect", _hex(ln["stroke"]), None,
-                              _paras(ln["label"], pt(14), pt(14)), vert="eaVert", ins=18000))
-        else:                    # 顶部标题条（竖向流程靠左写，免得被中间的箭头穿过）
-            algn = "l" if st["template"] == "vertical" else "ctr"
-            shapes.append(_sp(sid, f"泳道标题 {ln['label']}", lx, ly, lw, L(30), "rect", _hex(ln["stroke"]), None,
-                              _paras(ln["label"], pt(14), pt(14), algn), ins=72000))
+        if horizontal_lanes:     # 左侧竖排阶段名，顶上是编号
+            hw = L(LANE_HEAD["lanes"])
+            shapes.append(_sp(sid, f"泳道标题 {ln['label']}", lx, ly + L(26), hw, lh - L(26), "rect", None, None,
+                              _paras(ln["label"], pt(13.5), pt(13.5), ink=_hex(ln["stroke"])), txbox=True, vert="eaVert", ins=18000))
+            badges.append((f"阶段编号 {k + 1}", lx + hw / 2, ly + L(12) + br, k + 1))
+        else:                    # 面板顶上一行：编号圆标 + 阶段名（靠左）
+            shapes.append(_sp(sid, f"泳道标题 {ln['label']}", lx + L(12 + 2 * BADGE_R + 4), ly + L(4), lw - L(40), L(PANEL_HEAD - 8),
+                              "rect", None, None, _paras(ln["label"], pt(13.5), pt(13.5), "l", ink=_hex(ln["stroke"])),
+                              txbox=True, ins=18000))
+            badges.append((f"阶段编号 {k + 1}", lx + L(12) + br, ly + L(PANEL_HEAD / 2), k + 1))
         sid += 1
     ids: Dict[str, Tuple[int, Dict[str, Any]]] = {}
+    lane_of = _lane_of(st)
+    steps = DS.badge_order(st) if st["steps"] else {}
+    icons = []
     for n in st["nodes"]:
-        body = _paras(n["text"], sz_title, sz_body)
+        icon = DS.has_icon(n)
+        body = _paras(n["text"], sz_title, sz_body, ink=INK, body=BODY)
+        accent = n.get("color") == "accent"
+        a = adj(NODE_RADIUS, n["w"], n["h"]) if n["shape"] == "round" else None
         shapes.append(_sp(sid, f"节点 {n['id']}", X(n["x"]), Y(n["y"]), L(n["w"]), L(n["h"]), PRST[n["shape"]],
-                          _hex(n["fill"]), _hex(n["stroke"]), body, line_w=line_w, ins=54000))
+                          _hex(n["fill"]), _hex(n["stroke"]), body, line_w=line(ACCENT_SW if accent else NODE_SW), ins=54000,
+                          l_ins=L(ICON_SPACE + 8) if icon else None, adj=a))
         ids[n["id"]] = (sid, n)
+        sid += 1
+        if icon:
+            stroke, chip = icon_colors(n, lane_of.get(n["id"]), th)
+            icons.append((n, stroke, chip))
+        if n["id"] in steps:
+            badges.append((f"步骤编号 {steps[n['id']]}", X(n["x"]) + L(3), Y(n["y"]) + L(3), steps[n["id"]], STEP_R))
+    for n, stroke, chip in icons:     # 图标：圆角底块 + 原生的自定义线条形状（可改颜色）
+        ix, iy, isz = X(n["x"] + 10), Y(n["y"] + n["h"] / 2 - ICON_BOX / 2), L(ICON_BOX)
+        shapes.append(_sp(sid, f"图标底 {n['id']}", ix, iy, isz, isz, "roundRect", _hex(chip), None,
+                          "<a:p><a:endParaRPr lang=\"zh-CN\"/></a:p>", adj=26000))
+        sid += 1
+        m = int(isz * 0.14)
+        shapes.append(_sp(sid, f"图标 {n['icon']} {n['id']}", ix + m, iy + m, isz - 2 * m, isz - 2 * m, "rect", None, _hex(stroke),
+                          "<a:p><a:endParaRPr lang=\"zh-CN\"/></a:p>", line_w=line(1.4), geom=DS.icon_custgeom(n["icon"])))
         sid += 1
     labels = []
     for e in st["edges"]:
         (ia, a), (ib, b) = ids[e["src"]], ids[e["dst"]]
-        r = route(a, b, st["flow"])
+        r = route_in(st, a, b)
         pts = [(X(px), Y(py)) for px, py in r["points"]]
         ca = (CXN_IDX_ELLIPSE if a["shape"] == "circle" else CXN_IDX)[r["src_side"]]
         cb = (CXN_IDX_ELLIPSE if b["shape"] == "circle" else CXN_IDX)[r["dst_side"]]
-        shapes.append(_connector(sid, f"箭头 {e['id']}", pts, r["horizontal"], (ia, ca), (ib, cb), e["dashed"], _hex(EDGE_COLOR), line_w))
+        shapes.append(_connector(sid, f"箭头 {e['id']}", pts, r["horizontal"], (ia, ca), (ib, cb), e["dashed"], _hex(th["edge"]), line(EDGE_SW)))
         sid += 1
         if e["label"]:
             mx = sum(p[0] for p in r["points"]) / len(r["points"])
             my = sum(p[1] for p in r["points"]) / len(r["points"])
             tw = sum(_cw(c) for c in e["label"]) * BODY_PX + 16
             labels.append(_sp(0, f"箭头文字 {e['id']}", X(mx - tw / 2), Y(my - 10), L(tw), L(20), "rect", "FFFFFF", None,
-                              _paras(e["label"], sz_body, sz_body, first_bold=False), txbox=True, ins=0))
-    for lab in labels:      # 文字框盖在连接线上
+                              _paras(e["label"], sz_body, sz_body, first_bold=False, ink=MUTED, body=MUTED), txbox=True, ins=0))
+    for b in badges:
+        name, cx, cy, num = b[:4]
+        r = (b[4] if len(b) > 4 else BADGE_R) * s
+        labels.append(badge(name, cx, cy, r, num, pt(10 if len(b) == 4 else 9)))
+    # 图例：放在左下角
+    ly = SLIDE_H - margin - legend_h + 40000
+    lx = margin
+    for it in st["legend"]:
+        swe, hgt = 230000, 150000
+        if it["kind"] == "node":
+            labels.append(_sp(0, f"图例 {it['label']}", lx, ly + (legend_h - hgt) // 2, swe, hgt, "roundRect", _hex(it["fill"]),
+                              _hex(it["stroke"]), "<a:p><a:endParaRPr lang=\"zh-CN\"/></a:p>",
+                              line_w=line(ACCENT_SW if it["key"] == "accent" else NODE_SW), adj=20000))
+        else:
+            color = th["accent"] if it["kind"] == "thick" else th["edge"]
+            labels.append(_sp(0, f"图例 {it['label']}", lx, ly + legend_h // 2, swe, 0, "line", None, _hex(color),
+                              "<a:p><a:endParaRPr lang=\"zh-CN\"/></a:p>", line_w=line(2.0 if it["kind"] == "thick" else EDGE_SW),
+                              dash=it["kind"] == "dashed"))
+        tw = int(DS.text_width(it["label"], 11) * 12700 * 1.05) + 60000
+        labels.append(_sp(0, f"图例文字 {it['label']}", lx + swe + 50000, ly, tw, legend_h, "rect", None, None,
+                          _paras(it["label"], 1100, 1100, "l", first_bold=False, ink=BODY, body=BODY), txbox=True, ins=0))
+        lx += swe + 50000 + tw + 180000
+    for lab in labels:      # 文字框、编号和图例盖在连接线上
         shapes.append(lab.replace('<p:cNvPr id="0"', f'<p:cNvPr id="{sid}"', 1))
         sid += 1
     return (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld xmlns:a="{NS_A}" xmlns:r="{NS_R}" xmlns:p="{NS_P}">'
@@ -931,12 +1193,13 @@ def slide_xml(state: Dict[str, Any]) -> str:
             '</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>')
 
 
-def _theme() -> str:
+def _theme(tid: Any = None) -> str:
+    th = DS.theme(tid)
+    acc = [th["accent"]] + [th["node"][k][1] for k in ("blue", "orange", "purple", "red", "teal")]
     cl = [("dk1", '<a:sysClr val="windowText" lastClr="000000"/>'), ("lt1", '<a:sysClr val="window" lastClr="FFFFFF"/>'),
-          ("dk2", '<a:srgbClr val="1F2A24"/>'), ("lt2", '<a:srgbClr val="E8F1EB"/>'), ("accent1", '<a:srgbClr val="2E7D57"/>'),
-          ("accent2", '<a:srgbClr val="3A6EA5"/>'), ("accent3", '<a:srgbClr val="C27C1A"/>'), ("accent4", '<a:srgbClr val="7E57A8"/>'),
-          ("accent5", '<a:srgbClr val="B8433A"/>'), ("accent6", '<a:srgbClr val="2A8C88"/>'), ("hlink", '<a:srgbClr val="0563C1"/>'),
-          ("folHlink", '<a:srgbClr val="954F72"/>')]
+          ("dk2", f'<a:srgbClr val="{_hex(th["ink"])}"/>'), ("lt2", f'<a:srgbClr val="{_hex(th["accent_soft"])}"/>')]
+    cl += [(f"accent{i + 1}", f'<a:srgbClr val="{_hex(c)}"/>') for i, c in enumerate(acc)]
+    cl += [("hlink", '<a:srgbClr val="0563C1"/>'), ("folHlink", '<a:srgbClr val="954F72"/>')]
     clr = "".join(f"<a:{k}>{v}</a:{k}>" for k, v in cl)
     font = (f'<a:latin typeface="Arial"/><a:ea typeface="{EA_FONT}"/><a:cs typeface="Arial"/>'
             f'<a:font script="Hans" typeface="{EA_FONT}"/>')
@@ -1023,7 +1286,7 @@ def pptx_parts(state: Dict[str, Any]) -> Dict[str, str]:
         "ppt/slideLayouts/_rels/slideLayout1.xml.rels": _rels([("rId1", "slideMaster", "../slideMasters/slideMaster1.xml")]),
         "ppt/slides/slide1.xml": slide_xml(state),
         "ppt/slides/_rels/slide1.xml.rels": _rels([("rId1", "slideLayout", "../slideLayouts/slideLayout1.xml")]),
-        "ppt/theme/theme1.xml": _theme(),
+        "ppt/theme/theme1.xml": _theme((state or {}).get("theme")),
         "ppt/presProps.xml": f'{_HDR}<p:presentationPr xmlns:a="{NS_A}" xmlns:r="{NS_R}" xmlns:p="{NS_P}"/>',
         "ppt/viewProps.xml": (f'{_HDR}<p:viewPr xmlns:a="{NS_A}" xmlns:r="{NS_R}" xmlns:p="{NS_P}">'
                               '<p:normalViewPr><p:restoredLeft sz="15620"/><p:restoredTop sz="94660"/></p:normalViewPr>'
@@ -1048,22 +1311,27 @@ def _fname(title: str) -> str:
 
 
 def generate_api(req: Dict[str, Any]) -> Dict[str, Any]:
-    """{structure, template, lang} → 排好的图（state）。"""
+    """{structure, template, lang, theme, title, steps} → 排好的图（state）。"""
     tpl = req.get("template") or "lanes"
     lang = "en" if req.get("lang") == "en" else "zh"
     g = build(req.get("structure") or {}, lang)
     if _s(req.get("title"), 80):
         g["title"] = _s(req.get("title"), 80)
+    g["theme"] = DS.theme_id(req.get("theme"))
+    if isinstance(req.get("steps"), bool):
+        g["steps"] = req["steps"]
     return {"state": place(g, tpl)}
 
 
 def layout_api(req: Dict[str, Any]) -> Dict[str, Any]:
-    """{state, template} → 按当前位置推出顺序后重新排版（可同时换模板）。节点文字、颜色、形状和箭头都保留。"""
+    """{state, template, theme} → 按当前位置推出顺序后重新排版（可同时换模板、换主题）。节点文字、颜色、图标、形状和箭头都保留。"""
     st = clean_state(req.get("state"))
     tpl = req.get("template") or st["template"]
     if tpl not in TEMPLATES:
-        raise InputError("模板只能是 竖向流程、多阶段技术路线图 或 左右流程")
+        raise InputError(TEMPLATE_ERR)
     g = derive(st)
+    if req.get("theme"):
+        g["theme"] = DS.theme_id(req.get("theme"))
     return {"state": place(g, tpl)}
 
 

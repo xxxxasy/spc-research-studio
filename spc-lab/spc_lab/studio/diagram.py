@@ -11,7 +11,16 @@
     a -> b               # 箭头；--> 虚线，==> 粗线；a -> b -> c 可以连写
     b -> c : 标签        # 冒号后面是箭头上的文字，也可写 b -->|标签| c
     c: 只写文字也行      # 等同 c[只写文字也行]
-    样式 c 橙            # 节点颜色：绿 蓝 橙 红 紫 灰，或 #RRGGBB；# 在行首或空格后才算注释
+    样式 c 橙            # 节点颜色：绿 蓝 橙 红 紫 青 灰 白 强调，或 #RRGGBB；# 在行首或空格后才算注释
+    样式 问题提出 蓝      # 写分组名时给整个分组框换颜色
+    主题 Nature 灰绿     # 配色主题：学术蓝（默认）、Nature 灰绿、暖色强调、经典绿（旧版配色）
+    副标题: 文字          # 图标题下面的一行小字
+    图标 a 数据           # 节点左侧的小线条图标（数据 参数 图表 实验 文档 分析 网络 报警 统计量 校准 故障 对比 结论 工厂 完成）
+    图例 强调: 本文方法    # 图例：颜色名，或 实线 / 虚线 / 粗线（箭头）
+    编号 开               # 分组标题前的阶段编号（路线图布局默认开）
+
+画法与方法设计页的技术路线图共用 diagstyle.js 里的主题和图标：白底细线、统一圆角、一个强调色、
+分组框是浅底虚线框，标题前有编号圆标；节点文字分两段时第一段加粗当标题、后面是说明。
 
 排版是自己实现的分层布局（不依赖任何第三方绘图库）：先按箭头方向分层、去掉回边，
 再按上一层的平均位置调整每层内的顺序，减少交叉；路线图布局则按分组顺序排列。
@@ -23,6 +32,7 @@ import re
 import unicodedata
 from typing import Any, Dict, List, Tuple
 
+from . import diagstyle as DS
 from .api import InputError
 
 MAX_TEXT = 20000
@@ -40,7 +50,32 @@ COLORS = {
     "红": ("#F8ECEA", "#C0392B"), "red": ("#F8ECEA", "#C0392B"),
     "紫": ("#F2ECF7", "#8E5BA8"), "purple": ("#F2ECF7", "#8E5BA8"),
     "灰": ("#F0F2F1", "#5F6B66"), "gray": ("#F0F2F1", "#5F6B66"), "grey": ("#F0F2F1", "#5F6B66"),
+    "青": ("#E6F3F4", "#2E8590"), "teal": ("#E6F3F4", "#2E8590"),
+    "白": ("#FFFFFF", "#9AA4B4"), "white": ("#FFFFFF", "#9AA4B4"),
+    "强调": ("#EAF1FB", "#3A6BB5"), "accent": ("#EAF1FB", "#3A6BB5"),
 }
+# 颜色名 → 主题里的颜色键（实际颜色随主题变）
+COLOR_KEY = {"绿": "green", "蓝": "blue", "橙": "orange", "红": "red", "紫": "purple", "灰": "gray", "grey": "gray",
+             "青": "teal", "白": "white", "强调": "accent"}
+COLOR_KEY.update({k: k for k in DS.COLOR_KEYS})
+# 没写颜色时各形状的默认颜色键：大多是白底，判断用橙、数据用蓝，整张图不花
+SHAPE_KEY = {"rect": "white", "round": "white", "stadium": "gray", "diamond": "orange", "database": "blue",
+             "circle": "gray", "io": "white"}
+# 分组框按顺序轮换的阶段色
+GROUP_KEYS = ["blue", "green", "orange", "purple", "teal", "gray"]
+# 图标名：英文名和中文别名（diagstyle 里的图标）
+ICON_ALIAS = {name: name for name in DS.ICON_NAMES}
+for _name, (_zh, _en) in DS.ICON_NAMES.items():
+    for _w in re.split(r"\s*/\s*", _zh):
+        ICON_ALIAS.setdefault(_w.strip(), _name)
+    ICON_ALIAS.setdefault(_en.lower(), _name)
+ICON_ALIAS.update({"数据库": "database", "齿轮": "gear", "曲线": "chart", "烧瓶": "flask", "公式": "document",
+                   "放大镜": "magnifier", "铃铛": "bell", "求和": "sigma", "靶心": "target", "闪电": "bolt",
+                   "图层": "layers", "旗子": "flag", "对勾": "check"})
+# 图例里箭头类的写法
+LEGEND_EDGE = {"实线": "edge", "箭头": "edge", "arrow": "edge", "solid": "edge", "line": "edge",
+               "虚线": "dashed", "dashed": "dashed", "粗线": "thick", "thick": "thick"}
+ON_OFF = {"开": True, "是": True, "on": True, "yes": True, "关": False, "否": False, "off": False, "no": False}
 SHAPE_COLORS = {
     "rect": ("#FFFFFF", "#276650"), "round": ("#FFFFFF", "#276650"), "stadium": ("#E8F1EB", "#276650"),
     "diamond": ("#FFF6E5", "#B7791F"), "database": ("#EAF0F8", "#3A6EA5"), "circle": ("#E8F1EB", "#276650"),
@@ -94,6 +129,10 @@ def parse(text: str) -> Dict[str, Any]:
     cur_group = None
     direction, layout, title = "TB", "flow", ""
     styles: Dict[str, Tuple[str, str]] = {}
+    style_keys: Dict[str, str] = {}
+    theme, subtitle, numbers = DS.DEFAULT, "", None
+    icons: Dict[str, Tuple[str, int]] = {}
+    legend: List[Dict[str, str]] = []
 
     def node(nid, label, shape, ln):
         if nid not in nodes:
@@ -118,14 +157,49 @@ def parse(text: str) -> Dict[str, Any]:
         if re.match(r"^(样式|style)\b", line, re.I):
             m = re.match(r"^(?:样式|style)\s+(\S+)\s+(\S+)\s*$", line, re.I)
             if not m:
-                _err(ln, "样式的写法是：样式 节点编号 颜色（绿 蓝 橙 红 紫 灰，或 #RRGGBB）")
+                _err(ln, "样式的写法是：样式 节点编号 颜色（绿 蓝 橙 红 紫 青 灰 白 强调，或 #RRGGBB）")
             col = m.group(2)
             if col.lower() in COLORS or col in COLORS:
                 styles[m.group(1)] = COLORS.get(col, COLORS.get(col.lower()))
+                style_keys[m.group(1)] = COLOR_KEY.get(col, COLOR_KEY.get(col.lower()))
             elif HEX_RE.match(col):
                 styles[m.group(1)] = ("#FFFFFF", col)
             else:
                 _err(ln, f"不认识的颜色「{col}」")
+            continue
+        plain = not ARROW_RE.search(line)      # 带箭头的行一定是节点和箭头
+        m = re.match(r"^(?:主题|配色|theme)\s*[:：]?\s*(.+)$", line, re.I)
+        if m and plain and (DS.find_theme(m.group(1)) or not re.match(r"^\S+\s*[:：]", line)):
+            theme = DS.find_theme(m.group(1))
+            if not theme:
+                names = "、".join(v["name"] for v in DS.THEMES.values())
+                _err(ln, f"不认识的主题「{m.group(1).strip()}」，可选：{names}")
+            continue
+        m = re.match(r"^(?:副标题|subtitle)\s*[:：]\s*(.+)$", line, re.I)
+        if m and plain:
+            subtitle = _clean(m.group(1)).replace("\n", " ")[:120]
+            continue
+        m = re.match(r"^(?:图标|icon)\s+(\S+)\s+(\S+)$", line, re.I)
+        if m and plain:
+            name = ICON_ALIAS.get(m.group(2), ICON_ALIAS.get(m.group(2).lower()))
+            if not name:
+                _err(ln, "不认识的图标「%s」，可选：%s" % (m.group(2), "、".join(v[0] for v in DS.ICON_NAMES.values())))
+            icons[m.group(1)] = (name, ln)
+            continue
+        m = re.match(r"^(?:图例|legend)\s+(\S+?)\s*[:：]\s*(.+)$", line, re.I)
+        if m and plain:
+            word, label = m.group(1), _clean(m.group(2)).replace("\n", " ")
+            kind = LEGEND_EDGE.get(word, LEGEND_EDGE.get(word.lower()))
+            key = COLOR_KEY.get(word, COLOR_KEY.get(word.lower()))
+            if not kind and not key:
+                _err(ln, f"图例的写法是：图例 颜色: 文字（颜色名，或 实线 / 虚线 / 粗线），不认识「{word}」")
+            if len(legend) >= 8:
+                _err(ln, "图例最多 8 条")
+            legend.append({"kind": kind or "node", "key": key or "white", "label": label})
+            continue
+        m = re.match(r"^(?:编号|numbers?|badges?)\s*[:：]?\s*(\S+)$", line, re.I)
+        if m and plain and m.group(1).lower() in ON_OFF:
+            numbers = ON_OFF[m.group(1).lower()]
             continue
         m = re.match(r"^(?:方向|direction)\s*[:：]?\s*(\S+)$", line, re.I)
         if m:
@@ -194,13 +268,25 @@ def parse(text: str) -> Dict[str, Any]:
             _err(ln, "箭头后面缺少节点")
     if cur_group is not None:
         raise InputError(f"分组「{groups[cur_group]['label']}」没有写“结束”")
+    group_by_label = {grp["label"]: grp for grp in groups}
     for nid, col in styles.items():
         if nid not in nodes:
+            if nid in group_by_label:              # 写分组名：给分组框换颜色
+                group_by_label[nid]["key"] = style_keys.get(nid)
+                if not style_keys.get(nid):
+                    group_by_label[nid]["custom"] = col[1]
+                continue
             raise InputError(f"样式里的节点 {nid} 不存在")
         nodes[nid]["color"] = col
+        nodes[nid]["color_key"] = style_keys.get(nid)
+    for nid, (name, ln) in icons.items():
+        if nid not in nodes:
+            _err(ln, f"图标里的节点 {nid} 不存在")
+        nodes[nid]["icon"] = name
     if not nodes:
         raise InputError("还没有节点：例如写一行  a[开始] -> b[结束]")
-    return {"nodes": nodes, "edges": edges, "groups": groups, "direction": direction, "layout": layout, "title": title}
+    return {"nodes": nodes, "edges": edges, "groups": groups, "direction": direction, "layout": layout, "title": title,
+            "theme": theme, "subtitle": subtitle, "legend": legend, "numbers": numbers}
 
 
 # ---------------------------------------------------------------- 尺寸
@@ -258,11 +344,20 @@ def _wrap(label: str) -> List[str]:
 
 
 def _size(n: Dict[str, Any]) -> None:
+    paras = n["label"].split("\n")
+    head = len(_wrap(paras[0])) if len(paras) > 1 else 0      # 分两段以上时，第一段加粗当节点标题
     lines = _wrap(n["label"])
-    tw = max(sum(_w(c) for c in ln) for ln in lines) * FONT
+    head = min(head, len(lines))
+    tw = max(sum(_w(c) for c in ln) * (1.05 if k < head else 1.0) for k, ln in enumerate(lines)) * FONT
     th = len(lines) * LINE_H
     w, h = max(72.0, tw + 26), th + 16
     s = n["shape"]
+    n["head"] = head
+    if n.get("icon") and s in DS.ICON_SHAPES:
+        w += DS.METRICS["icon_space"]
+        h = max(h, DS.METRICS["icon_box"] + 14)
+    else:
+        n.pop("icon", None)
     if s == "diamond":
         w, h = max(96.0, tw * 1.45 + 30), th * 1.5 + 26
     elif s == "circle":
@@ -520,23 +615,34 @@ def layout(g: Dict[str, Any]) -> Dict[str, Any]:
     else:
         _flow(g)
     nodes = g["nodes"]
+    tid = g.get("theme") or DS.DEFAULT
     pad, head = 16.0, 24.0
     boxes = []
+    drawn = [k for k, grp in enumerate(g["groups"]) if any(n["group"] == k for n in nodes.values())]
+    numbers = g.get("numbers")
+    if numbers is None:                 # 默认：路线图布局、两个以上分组时标阶段编号
+        numbers = g["layout"] == "roadmap" and len(drawn) >= 2
     for k, grp in enumerate(g["groups"]):
         mem = [n for n in nodes.values() if n["group"] == k]
-        fill, stroke = GROUP_COLORS[k % len(GROUP_COLORS)]
         if not mem:
             continue
+        key = grp.get("key") or (None if grp.get("custom") else GROUP_KEYS[drawn.index(k) % len(GROUP_KEYS)])
+        if key:
+            fill, phase = DS.lane_colors(tid, key)
+        else:
+            phase = grp["custom"]
+            fill = DS.mix(phase, "#FFFFFF", 0.93)
+        style = {"label": grp["label"], "key": key, "fill": fill, "stroke": DS.lane_border(phase), "head": phase,
+                 "num": drawn.index(k) + 1 if numbers else None}
         if "box" in grp:
             x, y, w, h = grp["box"]
-            boxes.append({"label": grp["label"], "x": x - pad, "y": y - pad - head,
-                          "w": w + 2 * pad, "h": h + 2 * pad + head, "fill": fill, "stroke": stroke})
+            boxes.append(dict(style, x=x - pad, y=y - pad - head, w=w + 2 * pad, h=h + 2 * pad + head))
         else:
             x0 = min(n["x"] - n["w"] / 2 for n in mem) - pad
             x1 = max(n["x"] + n["w"] / 2 for n in mem) + pad
             y0 = min(n["y"] - n["h"] / 2 for n in mem) - pad - head
             y1 = max(n["y"] + n["h"] / 2 for n in mem) + pad
-            boxes.append({"label": grp["label"], "x": x0, "y": y0, "w": x1 - x0, "h": y1 - y0, "fill": fill, "stroke": stroke})
+            boxes.append(dict(style, x=x0, y=y0, w=x1 - x0, h=y1 - y0))
     warnings = []
     for i in range(len(boxes)):
         for j in range(i + 1, len(boxes)):
@@ -557,10 +663,18 @@ def layout(g: Dict[str, Any]) -> Dict[str, Any]:
         if e["label"]:
             half = sum(_w(c) for c in e["label"]) * (FONT - 1.5) / 2 + 6
             xs.append(e["lx"] - half); xe.append(e["lx"] + half); ys.append(e["ly"] - 10); ye.append(e["ly"] + 10)
+    for b in boxes:                 # 分组标题（编号圆标 + 名称）比框宽时也要在画布内
+        hw = (2 * DS.METRICS["badge_r"] + 7 if b["num"] else 0) + DS.text_width(b["label"], 13.5) + 22
+        xe.append(b["x"] + hw)
     margin = 20.0
-    ox, oy = margin - min(xs), margin - min(ys)
-    W = max(xe) - min(xs) + 2 * margin
-    H = max(ye) - min(ys) + 2 * margin
+    title_h = DS.title_height(g["title"], g.get("subtitle", ""))
+    legend = DS.legend_items(g.get("legend") or [], tid)
+    leg_w, leg_h = DS.legend_size(legend)
+    ox, oy = margin - min(xs), margin + title_h - min(ys)
+    W = max(max(xe) - min(xs) + 2 * margin, leg_w + 2 * margin,
+            DS.text_width(g["title"], DS.METRICS["title_px"]) * 1.04 + 2 * margin if g["title"] else 0,
+            DS.text_width(g.get("subtitle", ""), DS.METRICS["subtitle_px"]) + 2 * margin)
+    H = max(ye) - min(ys) + 2 * margin + title_h + (leg_h + 6 if legend else 0)
 
     def mv(path):
         def f(m):
@@ -569,10 +683,11 @@ def layout(g: Dict[str, Any]) -> Dict[str, Any]:
 
     out_nodes = []
     for n in sorted(nodes.values(), key=lambda n: n["order"]):
-        fill, stroke = n.get("color") or SHAPE_COLORS[n["shape"]]
+        key = n.get("color_key") or (None if n.get("color") else SHAPE_KEY[n["shape"]])
+        fill, stroke = DS.node_colors(tid, key) if key else n["color"]
         out_nodes.append({"id": n["id"], "lines": n["lines"], "shape": n["shape"], "x": round(n["x"] + ox, 1),
                           "y": round(n["y"] + oy, 1), "w": n["w"], "h": n["h"], "fill": fill, "stroke": stroke,
-                          "group": n["group"]})
+                          "group": n["group"], "color": key, "head": n.get("head", 0), "icon": n.get("icon")})
     for b in boxes:
         b.update(x=round(b["x"] + ox, 1), y=round(b["y"] + oy, 1), w=round(b["w"], 1), h=round(b["h"], 1))
     for e in edges:
@@ -580,7 +695,8 @@ def layout(g: Dict[str, Any]) -> Dict[str, Any]:
         e["lx"], e["ly"] = round(e["lx"] + ox, 1), round(e["ly"] + oy, 1)
     return {"width": round(W, 1), "height": round(H, 1), "title": g["title"], "direction": g["direction"],
             "layout": g["layout"], "nodes": out_nodes, "edges": edges, "groups": boxes, "font": FONT, "line_height": LINE_H,
-            "warnings": warnings}
+            "warnings": warnings, "theme": tid, "subtitle": g.get("subtitle", ""), "margin": margin, "title_h": title_h,
+            "legend": legend, "legend_y": round(H - margin - leg_h, 1) if legend else None}
 
 
 def diagram_api(req: Dict[str, Any]) -> Dict[str, Any]:
@@ -1207,6 +1323,301 @@ c4 -> m1
 m1 -> g1 -> g2
 """},
 ]
+# ---------------------------------------------------------------- 论文图样式模板：方法总览、方法框架、对比实验、数据流水线
+# 用强调色标出本文方法，节点带小图标，分组标题前有阶段编号，底部有图例（画法见 diagstyle.js）
+STYLE_TEMPLATES = [
+    {"key": "method_overview", "title": "方法总览图（顶会风格）",
+     "hint": "论文方法一节开头的总览图：输入、本文方法的几个模块、输出，本文模块用强调色标出。",
+     "text": """标题: 方法总览：自适应 EWMA 监控与可解释报警
+副标题: 输入 → 本文方法（强调色）→ 输出
+方向 左右
+布局 路线图
+分组 输入
+  x[(过程数据\\n多元观测 xₜ)]
+  p[/设计要求\\n目标 ARL₀、偏移范围/]
+结束
+分组 本文方法
+  s[统计量构造\\n自适应加权 EWMA]
+  c[控制限校准\\n蒙特卡洛求 h]
+  e[可解释报警\\n变量贡献分解]
+结束
+分组 输出
+  a{报警？}
+  r([报警与根因\\n解释报告])
+结束
+x ==> s
+p -> c
+s ==> c ==> e
+e -> a
+a -> r : 是
+样式 s 强调
+样式 c 强调
+样式 e 强调
+样式 本文方法 强调
+图标 x 数据
+图标 p 参数
+图标 s 统计量
+图标 c 校准
+图标 e 分析
+图标 r 报警
+图例 强调: 本文提出的模块
+图例 粗线: 主流程
+""",
+     "text_en": """title: Method overview: adaptive EWMA with explainable alarms
+subtitle: Input → our method (accent) → output
+direction LR
+layout roadmap
+group Input
+  x[(Process data\\nmultivariate xₜ)]
+  p[/Design targets\\nARL₀ and shift range/]
+end
+group Ours
+  s[Monitoring statistic\\nadaptively weighted EWMA]
+  c[Limit calibration\\nMonte Carlo search for h]
+  e[Explainable alarm\\nvariable contributions]
+end
+group Output
+  a{Alarm?}
+  r([Alarm and\\nroot-cause report])
+end
+x ==> s
+p -> c
+s ==> c ==> e
+e -> a
+a -> r : yes
+style s accent
+style c accent
+style e accent
+style Ours accent
+icon x database
+icon p gear
+icon s sigma
+icon c target
+icon e magnifier
+icon r bell
+legend accent: Proposed modules
+legend thick: Main flow
+"""},
+    {"key": "framework", "title": "方法框架图（分层）",
+     "hint": "把方法画成数据层、建模层、决策层三层框架，适合放在方法一节或答辩幻灯片。",
+     "text": """标题: 监控方法框架
+副标题: 数据层 → 建模层 → 决策层
+方向 上下
+布局 路线图
+分组 数据层
+  d1[(历史数据\\n第一阶段样本)]
+  d2[(在线数据\\n第二阶段观测)]
+结束
+分组 建模层
+  m1[参数估计\\n均值与协方差]
+  m2[监控统计量\\n本文方法]
+  m3[控制限\\n按 ARL₀ 校准]
+结束
+分组 决策层
+  o1{是否报警}
+  o2[故障定位\\n变量贡献排序]
+  o3([处置\\n过程改进与复查])
+结束
+d1 -> m1
+d2 ==> m2
+m1 -> m2
+m2 -> m3
+m3 -> o1
+o1 -> o2 : 是
+o2 -> o3
+样式 m2 强调
+图标 d1 数据
+图标 d2 工厂
+图标 m1 图表
+图标 m2 统计量
+图标 m3 校准
+图标 o2 分析
+图标 o3 完成
+编号 开
+图例 强调: 本文方法
+""",
+     "text_en": """title: Monitoring framework
+subtitle: Data layer → modelling layer → decision layer
+direction TB
+layout roadmap
+group Data
+  d1[(Historical data\\nPhase I sample)]
+  d2[(Online data\\nPhase II stream)]
+end
+group Modelling
+  m1[Estimation\\nmean and covariance]
+  m2[Monitoring statistic\\nproposed method]
+  m3[Control limit\\ncalibrated to ARL₀]
+end
+group Decision
+  o1{Alarm?}
+  o2[Fault localization\\nranked contributions]
+  o3([Action and\\nprocess improvement])
+end
+d1 -> m1
+d2 ==> m2
+m1 -> m2
+m2 -> m3
+m3 -> o1
+o1 -> o2 : yes
+o2 -> o3
+style m2 accent
+icon d1 database
+icon d2 factory
+icon m1 chart
+icon m2 sigma
+icon m3 target
+icon o2 magnifier
+icon o3 check
+numbers on
+legend accent: Proposed method
+"""},
+    {"key": "comparison", "title": "对比实验图",
+     "hint": "仿真对比一节：同一组随机路径、统一校准后，本文方法和几种基准控制图一起评价。",
+     "text": """标题: 对比实验设计
+副标题: 成对随机路径 + 统一 ARL₀ 校准，保证比较公平
+方向 左右
+布局 路线图
+分组 实验设定
+  s[(成对随机路径\\n同一随机种子)]
+  cal[统一校准\\nARL₀ = 370]
+结束
+分组 候选控制图
+  a1[本文方法\\n自适应 EWMA]
+  b1[EWMA\\nλ = 0.1]
+  b2[CUSUM\\nk = 0.5]
+  b3[Shewhart\\n3σ 控制限]
+结束
+分组 评价
+  m[评价指标\\nARL₁、SDRL、CED]
+  o([结果输出\\n表格与 ARL 曲线])
+结束
+s -> cal
+cal ==> a1
+cal -> b1
+cal -> b2
+cal -> b3
+a1 ==> m
+b1 -> m
+b2 -> m
+b3 -> m
+m -> o
+样式 a1 强调
+图标 s 数据
+图标 cal 校准
+图标 a1 统计量
+图标 m 图表
+图标 o 文档
+图例 强调: 本文方法
+图例 白: 基准方法
+""",
+     "text_en": """title: Comparison experiment
+subtitle: Paired random paths and a common ARL₀ make the comparison fair
+direction LR
+layout roadmap
+group Setup
+  s[(Paired random paths\\nsame seed)]
+  cal[Common calibration\\nARL₀ = 370]
+end
+group Candidates
+  a1[Proposed\\nadaptive EWMA]
+  b1[EWMA\\nλ = 0.1]
+  b2[CUSUM\\nk = 0.5]
+  b3[Shewhart\\n3σ limits]
+end
+group Evaluation
+  m[Metrics\\nARL₁, SDRL, CED]
+  o([Results\\ntables and ARL curves])
+end
+s -> cal
+cal ==> a1
+cal -> b1
+cal -> b2
+cal -> b3
+a1 ==> m
+b1 -> m
+b2 -> m
+b3 -> m
+m -> o
+style a1 accent
+icon s database
+icon cal target
+icon a1 sigma
+icon m chart
+icon o document
+legend accent: Proposed method
+legend white: Baselines
+"""},
+    {"key": "pipeline", "title": "数据处理流水线",
+     "hint": "实证一节的数据流程：从原始记录、清洗、特征到建模、在线监控和报告，一步一个模块。",
+     "text": """标题: 数据处理流水线
+副标题: 从原始记录到监控报告
+方向 左右
+布局 路线图
+分组 数据准备
+  raw[(原始记录\\n传感器、MES)]
+  clean[数据清洗\\n缺失、异常、对齐]
+结束
+分组 建模
+  feat[特征构造\\n子组、标准化]
+  model[第一阶段\\n参数估计]
+结束
+分组 监控
+  mon[在线监控\\n本文控制图]
+  rep([监控报告\\n报警与解释])
+结束
+raw -> clean
+clean -> feat
+feat -> model
+model ==> mon
+mon -> rep
+rep --> feat : 漂移后重建
+样式 mon 强调
+图标 raw 数据
+图标 clean 参数
+图标 feat 图层
+图标 model 图表
+图标 mon 统计量
+图标 rep 文档
+图例 强调: 本文方法
+图例 虚线: 反馈
+""",
+     "text_en": """title: Data processing pipeline
+subtitle: From raw records to the monitoring report
+direction LR
+layout roadmap
+group Preparation
+  raw[(Raw records\\nsensors, MES)]
+  clean[Cleaning\\nmissing, outliers, alignment]
+end
+group Modelling
+  feat[Features\\nsubgroups, scaling]
+  model[Phase I\\nestimation]
+end
+group Monitoring
+  mon[Online monitoring\\nproposed chart]
+  rep([Monitoring report\\nalarms and explanations])
+end
+raw -> clean
+clean -> feat
+feat -> model
+model ==> mon
+mon -> rep
+rep --> feat : rebuild after drift
+style mon accent
+icon raw database
+icon clean gear
+icon feat layers
+icon model chart
+icon mon sigma
+icon rep document
+legend accent: Proposed method
+legend dashed: Feedback
+"""},
+]
+for _t in STYLE_TEMPLATES:
+    TEMPLATES_EN[_t["key"]] = _t.pop("text_en")
+TEMPLATES[1:1] = STYLE_TEMPLATES
 for _t in MORE_TEMPLATES:
     TEMPLATES_EN[_t["key"]] = _t.pop("text_en")
 _blank = next(i for i, t in enumerate(TEMPLATES) if t["key"] == "blank")

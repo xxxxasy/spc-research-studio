@@ -77,7 +77,7 @@ def side_point(sp, idx, prst):
 
 @unittest.skipUnless(HAVE_NUMPY, "需要 numpy")
 class GenerateTests(unittest.TestCase):
-    def test_three_templates_lay_out_cleanly(self):
+    def test_all_templates_lay_out_cleanly(self):
         for tpl in R.TEMPLATES:
             st = R.generate_api({"structure": STRUCT, "template": tpl})["state"]
             self.assertEqual(st["template"], tpl)
@@ -154,7 +154,7 @@ class LayoutTests(unittest.TestCase):
         out = R.layout_api({"state": st})["state"]
         n0 = next(n for n in out["nodes"] if n["id"] == "d_src")
         self.assertEqual(n0["text"], "我的数据\n来自产线")
-        self.assertEqual(n0["fill"], R.PALETTE["red"][0])
+        self.assertEqual(n0["fill"], R.DS.node_colors(out["theme"], "red")[0])
         self.assertEqual(n0["lane"], "data")
         self.assertGreater(n0["x"], next(n for n in out["nodes"] if n["id"] == "d_phase1")["x"])   # 顺序跟着拖动变
         self.assertTrue(any(e["id"] == "mine" and e["dashed"] and e["label"] == "反馈" for e in out["edges"]))
@@ -379,34 +379,42 @@ class RoadmapServerTests(unittest.TestCase):
 @unittest.skipUnless(HAVE_NUMPY and shutil.which("node"), "需要 numpy 和 node")
 class RoadmapJsTests(unittest.TestCase):
     def test_js_matches_python_and_markup_is_xml(self):
-        st = R.generate_api({"structure": STRUCT, "template": "lanes"})["state"]
-        st["edges"][0]["label"] = "是 <&>"
         samples = ["模拟过程：AR(1) φ = 0.5，t 分布噪声，p = 1", "Monte Carlo calibration of h to ARL₀ = 370", "第一阶段建模 → 第二阶段在线监控"]
         script = """
 const M = require(process.argv[1]);
 const S = JSON.parse(process.argv[2]), samples = JSON.parse(process.argv[3]);
-const byId = {}; S.nodes.forEach(n => { byId[n.id] = n; });
-const routes = S.edges.map(e => M.rmRoute(byId[e.src], byId[e.dst], S.flow).points);
+const byId = {}, lanes = {}; S.nodes.forEach(n => { byId[n.id] = n; }); S.lanes.forEach(L => { lanes[L.id] = L; });
+const routes = S.edges.map(e => M.rmRoute(byId[e.src], byId[e.dst], S.flow, lanes[byId[e.src].lane], lanes[byId[e.dst].lane]).points);
 const wraps = samples.map(s => M.rmWrap(s, 134, 11.5));
 const markup = M.rmMarkup(S, { sel: { kind: "node", id: S.nodes[0].id }, live: true });
-console.log(JSON.stringify({ routes, wraps, markup }));
+const themed = M.rmApplyTheme(JSON.parse(JSON.stringify(S)), "warm");
+console.log(JSON.stringify({ routes, wraps, markup, fills: themed.nodes.map(n => n.fill) }));
 """
         js = os.path.abspath(os.path.join(STATIC, "roadmap.js"))
-        out = subprocess.run(["node", "-e", script, js, json.dumps(st), json.dumps(samples)], capture_output=True, text=True, timeout=60)
-        self.assertEqual(out.returncode, 0, out.stderr)
-        res = json.loads(out.stdout)
-        by = {n["id"]: n for n in st["nodes"]}
-        for e, pts in zip(st["edges"], res["routes"]):
-            py = R.route(by[e["src"]], by[e["dst"]], st["flow"])["points"]
-            self.assertEqual(len(py), len(pts))
-            for (a, b), (c, d) in zip(py, pts):
-                self.assertAlmostEqual(a, c, places=3)
-                self.assertAlmostEqual(b, d, places=3)
-        for s, w in zip(samples, res["wraps"]):
-            self.assertEqual(R.wrap_text(s, 134, 11.5), w)
-        svg = ET.fromstring(f'<svg xmlns="http://www.w3.org/2000/svg">{res["markup"]}</svg>')
-        self.assertEqual(len(svg.findall(".//{http://www.w3.org/2000/svg}g[@data-node]")), len(st["nodes"]))
-        self.assertIn("是 &lt;&amp;&gt;", res["markup"])
+        for tpl in R.TEMPLATES:
+            st = R.generate_api({"structure": STRUCT, "template": tpl, "steps": True, "theme": "nature"})["state"]
+            st["edges"][0]["label"] = "是 <&>"
+            st["title"] = "图 1 <方法>"
+            out = subprocess.run(["node", "-e", script, js, json.dumps(st), json.dumps(samples)], capture_output=True, text=True, timeout=60)
+            self.assertEqual(out.returncode, 0, out.stderr)
+            res = json.loads(out.stdout)
+            by = {n["id"]: n for n in st["nodes"]}
+            for e, pts in zip(st["edges"], res["routes"]):
+                py = R.route_in(st, by[e["src"]], by[e["dst"]])["points"]
+                self.assertEqual(len(py), len(pts), (tpl, e))
+                for (a, b), (c, d) in zip(py, pts):
+                    self.assertAlmostEqual(a, c, places=3)
+                    self.assertAlmostEqual(b, d, places=3)
+            for s, w in zip(samples, res["wraps"]):
+                self.assertEqual(R.wrap_text(s, 134, 11.5), w)
+            svg = ET.fromstring(f'<svg xmlns="http://www.w3.org/2000/svg">{res["markup"]}</svg>')
+            self.assertEqual(len(svg.findall(".//{http://www.w3.org/2000/svg}g[@data-node]")), len(st["nodes"]))
+            self.assertIn("是 &lt;&amp;&gt;", res["markup"])
+            self.assertIn("图 1 &lt;方法&gt;", res["markup"])
+            self.assertIn(R.DS.theme("nature")["accent"], res["markup"])
+            self.assertNotIn('"transparent"', res["markup"])          # 有的 SVG 转换器把 transparent 画成黑色
+            py_fills = [n["fill"] for n in R.clean_state(dict(st, theme="warm"))["nodes"]]
+            self.assertEqual(py_fills, res["fills"], tpl)
 
     def test_page_wiring(self):
         html = read("index.html")

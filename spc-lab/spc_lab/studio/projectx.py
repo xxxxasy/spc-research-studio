@@ -311,7 +311,7 @@ def _readme(lang: str, proj: Dict[str, Any], listing: List[str], seeds: List[str
             "- `data/`: every dataset as CSV (UTF-8 with BOM, opens in Excel); `data/datasets.json` lists sources and notes.",
             "- `figures/`: every chart currently shown in the console, as SVG (vector, editable) and PNG.",
             "- `settings/`: page settings, the last computation of each page and the random seeds.",
-            "- `code/`: custom statistics (formula or Python code), the causal model and diagram text, and `reproduce.py`, which reruns the recorded computations with the same seeds.",
+            "- `code/`: custom statistics (formula or Python code), the causal model, the diagram text, the method roadmap (`roadmap.json` and an editable `roadmap.drawio`), and `reproduce.py`, which reruns the recorded computations with the same seeds.",
             "- `paper/`: paper drafts as Markdown (one of the export formats).",
             "", "## Random seeds", "",
         ]
@@ -329,7 +329,7 @@ def _readme(lang: str, proj: Dict[str, Any], listing: List[str], seeds: List[str
             "- `data/`：每份数据集一个 CSV（UTF-8 带 BOM，Excel 可直接打开）；`data/datasets.json` 记着来源和说明。",
             "- `figures/`：控制台里现在显示的每张图，SVG（矢量，可编辑）和 PNG 各一份。",
             "- `settings/`：各页的设置、每页最近一次计算的设置和全部随机种子。",
-            "- `code/`：自定义统计量（公式或 Python 代码）、因果模型和流程图的文字，以及复现脚本 `reproduce.py`（按记录的设置和随机种子重算）。",
+            "- `code/`：自定义统计量（公式或 Python 代码）、因果模型、流程图的文字、方法设计页的技术路线图（`roadmap.json` 和可编辑的 `roadmap.drawio`），以及复现脚本 `reproduce.py`（按记录的设置和随机种子重算）。",
             "- `paper/`：论文初稿（Markdown），是导出格式之一。",
             "", "## 随机种子", "",
         ]
@@ -425,6 +425,15 @@ def build_zip(req: Dict[str, Any]) -> Dict[str, Any]:
     diag = (forms.get("diagText") or {}).get("v")
     if isinstance(diag, str) and diag.strip():
         add("code/diagram.txt", diag)
+    rm_state = hooks.get("roadmap")          # 方法设计页的技术路线图：原样存 JSON，另附一份 draw.io 文件
+    if isinstance(rm_state, dict) and isinstance(rm_state.get("nodes"), list) and rm_state["nodes"]:
+        try:
+            from . import roadmap as _roadmap
+            clean = _roadmap.clean_state(rm_state)
+            add("code/roadmap.json", json.dumps(clean, ensure_ascii=False, indent=1))
+            add("code/roadmap.drawio", _roadmap.to_drawio(clean))
+        except (InputError, TypeError, ValueError, KeyError) as e:
+            errors.append(f"code/roadmap.json：{e}")
     add("code/reproduce.py", REPRODUCE_PY)
     # 图
     for i, f in enumerate(figs):

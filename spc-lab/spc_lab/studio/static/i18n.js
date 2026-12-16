@@ -1757,3 +1757,45 @@ Object.assign(I18N_DICT, {
     "PowerPoint exported: one 16:9 slide with native shapes and connectors attached to them; text is editable.",
   "这个版本还不能导出 PDF，请先导出 SVG 或 PNG。": "PDF export is not available in this version; export SVG or PNG instead.",
 });
+// 论文图样式：流程图 / 技术路线图的主题、模板、图标、图例（diagstyle.js、roadmap.js、diagram.js）
+Object.assign(I18N_DICT, {
+  "强调色": "Accent", "图标": "Icon", "无图标": "No icon", "主题": "Theme", "副标题（可空）": "Subtitle (optional)",
+  "步骤编号": "Step numbers", "图例": "Legend", "本文提出的统计量": "Proposed statistic", "研究流程": "Research flow",
+  "流程总览图（左右，适合 CVPR 风格方法图）": "Pipeline overview (left to right, CVPR-style method figure)",
+  "方法框架图（输入 → 方法模块 → 输出）": "Method framework (input → modules → output)",
+  "紧凑竖向流程（适合论文单栏）": "Compact vertical flow (fits a single paper column)",
+  "图标只画在矩形、圆角矩形、开始 / 结束和平行四边形里": "Icons are drawn only in rectangles, rounded rectangles, start / end and parallelograms",
+  "按上面定好的统计量、参数，以及“模拟”页的过程、故障和对比方法（可选加上因果数据集），自动画出研究流程或技术路线图。":
+    "Draws a research flowchart or technical roadmap from the statistic and parameters defined above, plus the process, fault and benchmark charts on the Simulation page (optionally the causal dataset).",
+  "可以拖动节点、增删节点和箭头、改文字、形状和颜色；导出 draw.io 或 PowerPoint 后还能继续编辑。":
+    "Drag nodes, add or remove nodes and arrows, change text, shapes and colors; exported draw.io and PowerPoint files stay editable.",
+  "画法参照顶级会议方法总览图和 Nature / Science 示意图的常见做法：白底细线、统一圆角、每个主题只有一个强调色（用来突出本文方法）、阶段编号和小图标。":
+    "The style follows common practice in top-conference method overviews and Nature / Science schematics: white background, thin lines, consistent rounded corners, a single accent color per theme (to highlight your method), stage numbers and small icons.",
+  "配色主题：换主题时整张图一起换色，导出的 draw.io / PPT 也用这套颜色": "Color theme: switching it recolors the whole figure; draw.io / PPT exports use the same colors",
+  "在每个节点左上角标出步骤顺序（按阶段先后）": "Number every node in its top-left corner (in stage order)",
+  "在图的左下角加图例：强调色节点 = 本文提出的统计量，箭头 = 研究流程": "Add a legend at the bottom left: accent node = proposed statistic, arrow = research flow",
+});
+// 绘图页：论文图样式模板、主题选择、模板库（diagram.js、diagram.py）
+Object.assign(I18N_DICT, {
+  "方法总览图（顶会风格）": "Method overview (conference style)",
+  "论文方法一节开头的总览图：输入、本文方法的几个模块、输出，本文模块用强调色标出。":
+    "Overview figure at the start of a methods section: inputs, the modules of your method and outputs, with your modules in the accent color.",
+  "方法框架图（分层）": "Layered method framework",
+  "把方法画成数据层、建模层、决策层三层框架，适合放在方法一节或答辩幻灯片。":
+    "Draws the method as data, modelling and decision layers; suits a methods section or defense slides.",
+  "对比实验图": "Comparison experiment",
+  "仿真对比一节：同一组随机路径、统一校准后，本文方法和几种基准控制图一起评价。":
+    "Simulation comparison: with paired random paths and a common calibration, your method and several baseline charts are evaluated together.",
+  "数据处理流水线": "Data processing pipeline",
+  "实证一节的数据流程：从原始记录、清洗、特征到建模、在线监控和报告，一步一个模块。":
+    "Data flow for a case study: raw records, cleaning, features, modelling, online monitoring and the report, one module per step.",
+  "模板库（点缩略图套用；★ 是论文常用的五类图）": "Template gallery (click a thumbnail to use it; ★ marks the five common paper figure types)",
+  "正在画…": "Drawing…",
+  "配色主题：换主题时整张图一起换色（写在图的文字里的“主题 …”一行）": "Color theme: switching it recolors the whole figure (stored as the “theme …” line in the diagram text)",
+  "论文图样式（主题、副标题、强调色、分组颜色、图例、阶段编号）：": "Paper figure style (theme, subtitle, accent, group color, legend, stage numbers): ",
+  "主题 Nature 灰绿": "theme nature", "副标题: 文字": "subtitle: text", "样式 a 强调": "style a accent", "样式 分组名 蓝": "style GroupName blue",
+  "图例 强调: 本文方法": "legend accent: Our method", "图例 虚线: 反馈": "legend dashed: Feedback", "编号 开": "numbers on",
+  "节点图标（数据 参数 图表 实验 文档 分析 网络 报警 统计量 校准 故障 对比 结论 工厂 完成）：":
+    "Node icons (database gear chart flask document magnifier network bell sigma target bolt layers flag factory check): ",
+  "图标 a 数据": "icon a database", "a[标题\\n说明]": "a[Title\\ndetails]", "（分两段时第一段加粗当标题）": " (with two parts, the first is bold as the node title)",
+});

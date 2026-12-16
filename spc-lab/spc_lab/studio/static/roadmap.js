@@ -1,38 +1,39 @@
 "use strict";
 // 方法设计 → 流程图 / 技术路线图：按“方法设计”里定好的结构（统计量定义、参数、模拟设置、因果数据集）一键生成，
-// 在页面上编辑（拖动、增删节点和箭头、改文字、形状、颜色，撤销 / 重做），导出 draw.io、PowerPoint（可编辑）、SVG、PNG、PDF。
-// 排版和 draw.io / PPT 文件在 Python 端（roadmap.py）完成；这里负责画图和编辑。
-// 对外：window.getRoadmapState() 取出当前的图（普通 JSON，可存进项目文件）；window.setRoadmapState(state) 放回去。
-// 依赖 common.js（$、el、post、svgEl、svgString、downloadSVG）；method.js 的 methodDefinition / METHOD_LIST、
+// 在页面上编辑（拖动、增删节点和箭头、改文字、形状、颜色、图标，撤销 / 重做），选主题和模板，
+// 导出 draw.io、PowerPoint（可编辑）、SVG、PNG、PDF。
+// 排版和 draw.io / PPT 文件在 Python 端（roadmap.py）完成；这里负责画图和编辑。配色、图标和画法来自 diagstyle.js（DiagStyle）。
+// 对外：window.getRoadmapState() 取出当前的图（普通 JSON，含主题，可存进项目文件）；window.setRoadmapState(state) 放回去。
+// 保存项目 / 打开项目时经 PROJECT_HOOKS.roadmap 一起存取。
+// 依赖 common.js（$、el、post、svgEl、svgString、downloadSVG）、diagstyle.js；method.js 的 methodDefinition / METHOD_LIST、
 // sim.js 的模拟设置控件、causal.js 存在本地的因果方程（都不存在时跳过）。
 
+const RM_DS = (typeof DiagStyle !== "undefined") ? DiagStyle : (typeof require === "function" ? require("./diagstyle.js") : null);
 const RM_KEY = "spcRoadmap.v1";
-const RM_PALETTE = {   // 与 roadmap.py 的 PALETTE 一致：[底色, 边框]
-  blue: ["#EAF1FA", "#3A6EA5"], green: ["#E8F3EC", "#2E7D57"], orange: ["#FDF1E3", "#C27C1A"], purple: ["#F2ECF8", "#7E57A8"],
-  red: ["#FBECEA", "#B8433A"], teal: ["#E6F4F3", "#2A8C88"], gray: ["#F1F3F2", "#5F6B66"], white: ["#FFFFFF", "#33413A"],
-};
-const RM_LANE_BG = {
-  blue: ["#F6F9FD", "#BFD0E6"], green: ["#F5FAF6", "#BCD9C7"], orange: ["#FEF9F2", "#E8CDA3"], purple: ["#F9F6FC", "#D3C3E6"],
-  red: ["#FDF7F6", "#E5BDB8"], teal: ["#F4FAFA", "#B5DAD8"], gray: ["#F8F9F8", "#CDD3D0"], white: ["#FFFFFF", "#D5DBD7"],
-};
-const RM_COLOR_NAMES = { blue: "蓝", green: "绿", orange: "橙", purple: "紫", red: "红", teal: "青", gray: "灰", white: "白" };
+const RM_COLOR_NAMES = { white: "白", gray: "灰", blue: "蓝", teal: "青", green: "绿", orange: "橙", red: "红", purple: "紫", accent: "强调色" };
 const RM_SHAPES = [["round", "圆角矩形"], ["rect", "矩形"], ["stadium", "开始 / 结束"], ["diamond", "判断（菱形）"],
   ["database", "数据（圆柱）"], ["io", "输入输出（平行四边形）"], ["circle", "圆"]];
-const RM_TEMPLATES = [["lanes", "多阶段技术路线图（泳道）"], ["vertical", "竖向流程"], ["lr", "左右流程"]];
+const RM_TEMPLATES = [["lanes", "多阶段技术路线图（泳道）"], ["lr", "流程总览图（左右，适合 CVPR 风格方法图）"],
+  ["framework", "方法框架图（输入 → 方法模块 → 输出）"], ["vertical", "紧凑竖向流程（适合论文单栏）"]];
+const RM_TPL_IDS = RM_TEMPLATES.map(t => t[0]);
 const RM_TITLE_PX = 13, RM_BODY_PX = 11.5, RM_TITLE_LH = 17, RM_BODY_LH = 15.5;
-const RM_NODE_W = { vertical: 236, lanes: 156, lr: 176 };
-const RM_FONT = "font-family:Helvetica,Arial,'PingFang SC','Microsoft YaHei',sans-serif";
-const RM_EDGE = "#5F6B66";
+const RM_NODE_W = { vertical: 240, lanes: 168, lr: 180, framework: 172 };
+const RM_MARGIN = 24, RM_LANE_HEAD = 46, RM_PANEL_HEAD = 36;
+const RM_FONT = RM_DS.FONT_CSS;
+const RM_SEL = "#D9822B";
 const RM_NO_START = "，。、；：！？）」』》,.;:!?)%";
+const RM_DEFAULT_LEGEND = () => [{ kind: "node", key: "accent", label: rmT("本文提出的统计量") }, { kind: "edge", label: rmT("研究流程") }];
 
 const RM = { state: null, sel: null, connect: false, src: null, drag: null, undo: [], redo: [], inited: false, seq: 0 };
 const rmT = (s) => (typeof tr === "function" ? tr(s) : s);
+const rmEn = () => typeof LANG !== "undefined" && LANG === "en";
 const rmClone = (o) => JSON.parse(JSON.stringify(o));
 const rmNum = (v) => (Number.isFinite(+v) ? +(+v).toFixed(1) : 0);
 function rmEsc(s) {
   return String(s === null || s === undefined ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 const rmHex = (c, d) => (/^#[0-9A-Fa-f]{6}$/.test(c || "") ? c : d);
+const rmFlow = (tpl) => (tpl === "lr" || tpl === "framework" ? "LR" : "TB");
 
 // ================================================================ 文字尺寸（与 roadmap.py 同一套估算）
 function rmCw(ch) {
@@ -67,13 +68,14 @@ function rmLines(text, widthPx) {
   String(text || "").split("\n").forEach((p, k) => rmWrap(p, widthPx, k === 0 ? RM_TITLE_PX : RM_BODY_PX).forEach(l => out.push([l, k === 0])));
   return out.slice(0, 12).length ? out.slice(0, 12) : [["", true]];
 }
+const rmIconSpace = (n) => (RM_DS.hasIcon(n) ? RM_DS.METRICS.icon_space : 0);
 function rmInner(n) {
   if (n.shape === "diamond") return n.w * 0.62;
   if (n.shape === "circle") return n.w * 0.7;
   if (n.shape === "io") return n.w - 40;
-  return n.w - 22;
+  return n.w - 22 - rmIconSpace(n);
 }
-// 改了文字或形状以后按当前宽度重新算高度（菱形、圆另算）
+// 改了文字、形状或图标以后按当前宽度重新算高度（菱形、圆另算）
 function rmResize(n, tpl) {
   const base = RM_NODE_W[tpl] || 160;
   if (n.shape === "diamond") n.w = Math.max(n.w, base * 1.18);
@@ -86,20 +88,61 @@ function rmResize(n, tpl) {
   n.h = rmNum(h);
 }
 
+// ================================================================ 主题：颜色名 → 实际颜色
+function rmNodeColor(n, themeId) {
+  if (n.color && RM_DS.theme(themeId).node[n.color]) [n.fill, n.stroke] = RM_DS.nodeColors(themeId, n.color);
+  else if (!(rmHex(n.fill) && rmHex(n.stroke))) [n.fill, n.stroke] = RM_DS.nodeColors(themeId, "white");
+}
+function rmLaneColor(L, themeId) {
+  if (!RM_DS.theme(themeId).lane[L.color]) L.color = "gray";
+  [L.fill, L.stroke] = RM_DS.laneColors(themeId, L.color);
+}
+function rmApplyTheme(S, tid) {
+  if (tid !== undefined) S.theme = tid;
+  S.theme = RM_DS.DATA.themes[S.theme] ? S.theme : RM_DS.DATA.default;
+  (S.nodes || []).forEach(n => rmNodeColor(n, S.theme));
+  (S.lanes || []).forEach(L => rmLaneColor(L, S.theme));
+  S.legend = RM_DS.legendItems(S.legend || [], S.theme);
+  return S;
+}
+// 图标的线条色和底块色（与 roadmap.py 的 icon_colors 一致）
+function rmIconColors(n, lane, th) {
+  let stroke;
+  if (n.color === "accent") stroke = th.accent;
+  else if (n.color && th.node[n.color] && n.color !== "white" && n.color !== "gray") stroke = n.stroke;
+  else if (lane) stroke = lane.stroke;
+  else stroke = th.accent;
+  return [stroke, RM_DS.mix(stroke, "#FFFFFF", 0.86)];
+}
+
 // ================================================================ 箭头路线（与 roadmap.py 的 route 一致）
-function rmRoute(a, b, flow) {
+function rmGap(a0, a1, b0, b1) { if (a1 <= b0) return (a1 + b0) / 2; if (b1 <= a0) return (b1 + a0) / 2; return null; }
+function rmRoute(a, b, flow, la, lb) {
   const ax0 = a.x, ax1 = a.x + a.w, ay0 = a.y, ay1 = a.y + a.h, bx0 = b.x, bx1 = b.x + b.w, by0 = b.y, by1 = b.y + b.h;
   const ox = Math.min(ax1, bx1) - Math.max(ax0, bx0) > 0, oy = Math.min(ay1, by1) - Math.max(ay0, by0) > 0;
-  const horiz = oy && !ox ? true : (ox && !oy ? false : (!ox && !oy ? flow === "LR" : false));
+  const same = !!(la && lb && la.id === lb.id);
+  let gx = null, gy = null;
+  if (la && lb && !same) { gx = rmGap(la.x, la.x + la.w, lb.x, lb.x + lb.w); gy = rmGap(la.y, la.y + la.h, lb.y, lb.y + lb.h); }
+  let horiz;
+  if (oy && !ox) horiz = true;
+  else if (ox && !oy) horiz = false;
+  else if (!ox && !oy) {
+    if (same) horiz = la.w >= la.h;
+    else if (gx !== null && gy === null) horiz = true;
+    else if (gy !== null && gx === null) horiz = false;
+    else horiz = flow === "LR";
+  } else horiz = false;
   const acx = (ax0 + ax1) / 2, acy = (ay0 + ay1) / 2, bcx = (bx0 + bx1) / 2, bcy = (by0 + by1) / 2;
   let p1, p2, pts;
   if (horiz) {
     [p1, p2] = bcx >= acx ? [[ax1, acy], [bx0, bcy]] : [[ax0, acy], [bx1, bcy]];
-    const mx = (p1[0] + p2[0]) / 2;
+    let mx = (p1[0] + p2[0]) / 2;
+    if (gx !== null && Math.min(p1[0], p2[0]) < gx && gx < Math.max(p1[0], p2[0])) mx = gx;
     pts = Math.abs(p1[1] - p2[1]) < 0.5 ? [p1, p2] : [p1, [mx, p1[1]], [mx, p2[1]], p2];
   } else {
     [p1, p2] = bcy >= acy ? [[acx, ay1], [bcx, by0]] : [[acx, ay0], [bcx, by1]];
-    const my = (p1[1] + p2[1]) / 2;
+    let my = (p1[1] + p2[1]) / 2;
+    if (gy !== null && Math.min(p1[1], p2[1]) < gy && gy < Math.max(p1[1], p2[1])) my = gy;
     pts = Math.abs(p1[0] - p2[0]) < 0.5 ? [p1, p2] : [p1, [p1[0], my], [p2[0], my], p2];
   }
   return { horizontal: horiz, points: pts };
@@ -119,48 +162,37 @@ function rmPath(pts) {
 }
 
 // ================================================================ 画图（纯函数，返回 SVG 内容）
-function rmShape(n, extra) {
-  const x = rmNum(n.x), y = rmNum(n.y), w = rmNum(n.w), h = rmNum(n.h), cx = rmNum(n.x + n.w / 2), cy = rmNum(n.y + n.h / 2);
-  const st = `fill="${rmHex(n.fill, "#FFFFFF")}" stroke="${rmHex(n.stroke, "#33413A")}" stroke-width="1.5"${extra || ""}`;
-  switch (n.shape) {
-    case "rect": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="2" ${st}/>`;
-    case "stadium": return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${rmNum(h / 2)}" ${st}/>`;
-    case "diamond": return `<polygon points="${cx},${y} ${rmNum(x + w)},${cy} ${cx},${rmNum(y + h)} ${x},${cy}" ${st}/>`;
-    case "circle": return `<ellipse cx="${cx}" cy="${cy}" rx="${rmNum(w / 2)}" ry="${rmNum(h / 2)}" ${st}/>`;
-    case "io": { const k = 12; return `<polygon points="${rmNum(x + k)},${y} ${rmNum(x + w)},${y} ${rmNum(x + w - k)},${rmNum(y + h)} ${x},${rmNum(y + h)}" ${st}/>`; }
-    case "database": {
-      const ry = 7, b = rmNum(y + h - ry), t = rmNum(y + ry);
-      return `<path d="M${x},${t} A${rmNum(w / 2)},${ry} 0 0 1 ${rmNum(x + w)},${t} L${rmNum(x + w)},${b} A${rmNum(w / 2)},${ry} 0 0 1 ${x},${b} Z" ${st}/>` +
-        `<path d="M${x},${t} A${rmNum(w / 2)},${ry} 0 0 0 ${rmNum(x + w)},${t}" fill="none" stroke="${rmHex(n.stroke, "#33413A")}" stroke-width="1.5"/>`;
-    }
-    default: return `<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="9" ${st}/>`;
+function rmLaneMarkup(S, L, k, th, isSel) {
+  const x = rmNum(L.x), y = rmNum(L.y), w = rmNum(L.w), h = rmNum(L.h), M = RM_DS.METRICS;
+  const border = RM_DS.laneBorder(rmHex(L.stroke, th.muted));
+  const out = [`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="${M.lane_radius}" fill="${rmHex(L.fill, "#F5F6F8")}" ` +
+    `stroke="${isSel ? RM_SEL : border}" stroke-width="${isSel ? 2 : 1}"${isSel ? "" : ' stroke-dasharray="4 3"'}/>`, `<g data-lane="${rmEsc(L.id)}" style="cursor:pointer">`];
+  const color = rmHex(L.stroke, th.ink);
+  if (S.template === "lanes") {      // 左侧竖排的阶段名，顶上是阶段编号
+    out.push(`<rect x="${x}" y="${y}" width="${RM_LANE_HEAD}" height="${h}" fill="#FFFFFF" fill-opacity="0"/>`);
+    out.push(`<path d="M${rmNum(x + RM_LANE_HEAD)},${rmNum(y + 10)} L${rmNum(x + RM_LANE_HEAD)},${rmNum(y + h - 10)}" stroke="${border}" stroke-width="1"/>`);
+    out.push(RM_DS.badgeMarkup(x + RM_LANE_HEAD / 2, y + 12 + M.badge_r, k + 1, th));
+    const chars = [...(L.label || "")], cx = rmNum(x + RM_LANE_HEAD / 2), step = 16;
+    const midY = y + 30 + (h - 30) / 2, ascii = chars.every(c => rmCw(c) < 1);
+    if (ascii) out.push(`<text transform="translate(${cx},${rmNum(midY)}) rotate(-90)" text-anchor="middle" dy="4.5" style="${RM_FONT};font-size:13px;font-weight:700;fill:${color}">${rmEsc(L.label)}</text>`);
+    else chars.forEach((c, i) => out.push(`<text x="${cx}" y="${rmNum(midY - (chars.length - 1) * step / 2 + 4.8 + i * step)}" text-anchor="middle" style="${RM_FONT};font-size:13.5px;font-weight:700;fill:${color}">${rmEsc(c)}</text>`));
+  } else {                          // 面板顶上一行：编号圆标 + 阶段名
+    out.push(`<rect x="${x}" y="${y}" width="${w}" height="${RM_PANEL_HEAD}" fill="#FFFFFF" fill-opacity="0"/>`);
+    out.push(RM_DS.stageHeadMarkup(x + 12, y + RM_PANEL_HEAD / 2, L.label || "", k + 1, th, color));
   }
+  out.push("</g>");
+  return out.join("");
 }
-
 function rmMarkup(S, opt = {}) {
-  const sel = opt.sel || null, src = opt.src || null, live = !!opt.live;
-  const out = [`<defs><marker id="rmArrow" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0,0.5 L10,5 L0,9.5 z" fill="${RM_EDGE}"/></marker>` +
-    `<marker id="rmArrowSel" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="10" markerHeight="10" orient="auto-start-reverse"><path d="M0,0.5 L10,5 L0,9.5 z" fill="#D9822B"/></marker>` +
-    `<filter id="rmShadow" x="-10%" y="-10%" width="120%" height="130%"><feDropShadow dx="0" dy="1.2" stdDeviation="1.4" flood-color="#1F2A24" flood-opacity="0.13"/></filter></defs>`,
-  `<rect x="0" y="0" width="${rmNum(S.width)}" height="${rmNum(S.height)}" fill="#FFFFFF"${live ? ' data-bg="1"' : ""}/>`];
-  if (S.title) out.push(`<text x="24" y="40" style="${RM_FONT};font-size:18px;font-weight:700;fill:#1F2A24">${rmEsc(S.title)}</text>`);
-  const lanesTpl = S.template === "lanes";
-  (S.lanes || []).forEach(L => {
-    const isSel = sel && sel.kind === "lane" && sel.id === L.id;
-    const x = rmNum(L.x), y = rmNum(L.y), w = rmNum(L.w), h = rmNum(L.h), head = rmHex(L.stroke, "#CDD3D0");
-    out.push(`<rect x="${x}" y="${y}" width="${w}" height="${h}" rx="6" fill="${rmHex(L.fill, "#F8F9F8")}" stroke="${isSel ? "#D9822B" : head}" stroke-width="${isSel ? 2 : 1.2}"${isSel ? "" : ' stroke-dasharray="6 4"'}/><g data-lane="${rmEsc(L.id)}">`);
-    if (lanesTpl) {
-      out.push(`<path d="M${x + 6},${y} L${rmNum(x + 40)},${y} L${rmNum(x + 40)},${rmNum(y + h)} L${x + 6},${rmNum(y + h)} Q${x},${rmNum(y + h)} ${x},${rmNum(y + h - 6)} L${x},${y + 6} Q${x},${y} ${x + 6},${y} Z" fill="${head}" style="cursor:pointer"/>`);
-      const chars = [...(L.label || "")], cx = rmNum(x + 20), step = 17, y0 = y + h / 2 - (chars.length - 1) * step / 2 + 5;
-      const ascii = chars.every(c => rmCw(c) < 1);
-      if (ascii) out.push(`<text transform="translate(${cx},${rmNum(y + h / 2)}) rotate(-90)" text-anchor="middle" dy="5" style="${RM_FONT};font-size:13.5px;font-weight:700;fill:#1F2A24">${rmEsc(L.label)}</text>`);
-      else chars.forEach((c, i) => out.push(`<text x="${cx}" y="${rmNum(y0 + i * step)}" text-anchor="middle" style="${RM_FONT};font-size:14px;font-weight:700;fill:#1F2A24">${rmEsc(c)}</text>`));
-    } else {
-      out.push(`<path d="M${x + 6},${y} L${rmNum(x + w - 6)},${y} Q${rmNum(x + w)},${y} ${rmNum(x + w)},${y + 6} L${rmNum(x + w)},${y + 30} L${x},${y + 30} L${x},${y + 6} Q${x},${y} ${x + 6},${y} Z" fill="${head}" style="cursor:pointer"/>`);
-      const left = S.template === "vertical";
-      out.push(`<text x="${left ? x + 12 : rmNum(x + w / 2)}" y="${y + 20}" text-anchor="${left ? "start" : "middle"}" style="${RM_FONT};font-size:14px;font-weight:700;fill:#1F2A24">${rmEsc(L.label)}</text>`);
-    }
-    out.push("</g>");
+  const sel = opt.sel || null, src = opt.src || null, live = !!opt.live, M = RM_DS.METRICS;
+  const th = RM_DS.theme(S.theme);
+  const out = [`<defs>${RM_DS.defs("rm", th)}<marker id="rmArrowSel" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M0.5,1 L10,5 L0.5,9 L2.6,5 z" fill="${RM_SEL}"/></marker></defs>`,
+    `<rect x="0" y="0" width="${rmNum(S.width)}" height="${rmNum(S.height)}" fill="#FFFFFF"${live ? ' data-bg="1"' : ""}/>`];
+  out.push(RM_DS.titleMarkup(S.title || "", S.subtitle || "", RM_MARGIN, RM_MARGIN, th));
+  const laneById = {};
+  (S.lanes || []).forEach((L, k) => {
+    laneById[L.id] = L;
+    out.push(rmLaneMarkup(S, L, k, th, sel && sel.kind === "lane" && sel.id === L.id));
   });
   const byId = {};
   (S.nodes || []).forEach(n => { byId[n.id] = n; });
@@ -168,35 +200,46 @@ function rmMarkup(S, opt = {}) {
   (S.edges || []).forEach(e => {
     const a = byId[e.src], b = byId[e.dst];
     if (!a || !b || a === b) return;
-    const r = rmRoute(a, b, S.flow || "TB"), d = rmPath(r.points);
+    const r = rmRoute(a, b, S.flow || rmFlow(S.template), laneById[a.lane], laneById[b.lane]), d = rmPath(r.points);
     const isSel = sel && sel.kind === "edge" && sel.id === e.id;
-    out.push(`<g data-edge="${rmEsc(e.id)}">` + (live ? `<path d="${d}" fill="none" stroke="transparent" stroke-width="12" style="cursor:pointer"/>` : "") +
-      `<path d="${d}" fill="none" stroke="${isSel ? "#D9822B" : RM_EDGE}" stroke-width="${isSel ? 2.4 : 1.5}"${e.dashed ? ' stroke-dasharray="6 4"' : ""} marker-end="url(#${isSel ? "rmArrowSel" : "rmArrow"})"/></g>`);
+    out.push(`<g data-edge="${rmEsc(e.id)}">` + (live ? `<path d="${d}" fill="none" stroke="#FFFFFF" stroke-opacity="0" stroke-width="12" style="cursor:pointer"/>` : "") +
+      `<path d="${d}" fill="none" stroke="${isSel ? RM_SEL : th.edge}" stroke-width="${isSel ? 2.2 : M.edge_w}" stroke-linecap="round"${e.dashed ? ' stroke-dasharray="5 4"' : ""} marker-end="url(#${isSel ? "rmArrowSel" : "rmArrow"})"/></g>`);
     if (e.label) {
       const pts = r.points, mid = pts.length === 4 ? [(pts[1][0] + pts[2][0]) / 2, (pts[1][1] + pts[2][1]) / 2] : [(pts[0][0] + pts[1][0]) / 2, (pts[0][1] + pts[1][1]) / 2];
       labels.push([e, mid]);
     }
   });
+  const steps = S.steps ? RM_DS.badgeOrder(S) : {};
+  const shadow = th.shadow ? ' filter="url(#rmShadow)"' : "";
   (S.nodes || []).forEach(n => {
     const isSel = sel && sel.kind === "node" && sel.id === n.id, isSrc = src === n.id;
-    out.push(`<g data-node="${rmEsc(n.id)}" style="${live ? "cursor:move" : ""}">` + rmShape(n, ' filter="url(#rmShadow)"'));
+    const accent = n.color === "accent";
+    out.push(`<g data-node="${rmEsc(n.id)}" style="${live ? "cursor:move" : ""}">` +
+      RM_DS.shapeMarkup(n.shape, n.x, n.y, n.w, n.h, rmHex(n.fill, "#FFFFFF"), rmHex(n.stroke, th.muted), accent ? M.accent_w : M.node_w, shadow));
+    const icon = RM_DS.hasIcon(n), isp = icon ? M.icon_space : 0;
+    if (icon) {
+      const [stroke, chip] = rmIconColors(n, laneById[n.lane], th);
+      out.push(RM_DS.iconMarkup(n.icon, n.x + 10, n.y + n.h / 2 - M.icon_box / 2, M.icon_box, stroke, chip));
+    }
     const lines = rmLines(n.text, rmInner(n));
-    const th = lines.reduce((s, [, t]) => s + (t ? RM_TITLE_LH : RM_BODY_LH), 0);
-    let yy = n.y + n.h / 2 - th / 2 + (n.shape === "database" ? 5 : 0);
-    const cx = rmNum(n.x + n.w / 2);
+    const tht = lines.reduce((s, [, t]) => s + (t ? RM_TITLE_LH : RM_BODY_LH), 0);
+    let yy = n.y + n.h / 2 - tht / 2 + (n.shape === "database" ? 5 : 0);
+    const cx = rmNum(n.x + isp / 2 + n.w / 2);
     lines.forEach(([t, title]) => {
       const lh = title ? RM_TITLE_LH : RM_BODY_LH, fs = title ? RM_TITLE_PX : RM_BODY_PX;
-      out.push(`<text x="${cx}" y="${rmNum(yy + lh * 0.72)}" text-anchor="middle" style="${RM_FONT};font-size:${fs}px;${title ? "font-weight:700;fill:#1F2A24" : "fill:#3D4943"}">${rmEsc(t)}</text>`);
+      out.push(`<text x="${cx}" y="${rmNum(yy + lh * 0.72)}" text-anchor="middle" style="${RM_FONT};font-size:${fs}px;${title ? `font-weight:700;fill:${th.ink}` : `fill:${th.body}`}">${rmEsc(t)}</text>`);
       yy += lh;
     });
-    if (isSel || isSrc) out.push(`<rect x="${rmNum(n.x - 4)}" y="${rmNum(n.y - 4)}" width="${rmNum(n.w + 8)}" height="${rmNum(n.h + 8)}" rx="8" fill="none" stroke="${isSrc ? "#2E7D57" : "#D9822B"}" stroke-width="1.8" stroke-dasharray="4 3"/>`);
+    if (steps[n.id]) out.push(RM_DS.badgeMarkup(n.x + 3, n.y + 3, steps[n.id], th, M.step_r));
+    if (isSel || isSrc) out.push(`<rect x="${rmNum(n.x - 4)}" y="${rmNum(n.y - 4)}" width="${rmNum(n.w + 8)}" height="${rmNum(n.h + 8)}" rx="12" fill="none" stroke="${isSrc ? th.accent : RM_SEL}" stroke-width="1.8" stroke-dasharray="4 3"/>`);
     out.push("</g>");
   });
   labels.forEach(([e, [mx, my]]) => {
-    const w = [...e.label].reduce((s, c) => s + rmCw(c), 0) * RM_BODY_PX + 10;
-    out.push(`<g data-edge="${rmEsc(e.id)}"><rect x="${rmNum(mx - w / 2)}" y="${rmNum(my - 9)}" width="${rmNum(w)}" height="18" rx="3" fill="#FFFFFF" fill-opacity="0.95"/>` +
-      `<text x="${rmNum(mx)}" y="${rmNum(my + 4)}" text-anchor="middle" style="${RM_FONT};font-size:${RM_BODY_PX}px;fill:#3D4943">${rmEsc(e.label)}</text></g>`);
+    const w = [...e.label].reduce((s, c) => s + rmCw(c), 0) * RM_BODY_PX + 12;
+    out.push(`<g data-edge="${rmEsc(e.id)}"><rect x="${rmNum(mx - w / 2)}" y="${rmNum(my - 9)}" width="${rmNum(w)}" height="18" rx="9" fill="#FFFFFF" fill-opacity="0.96"/>` +
+      `<text x="${rmNum(mx)}" y="${rmNum(my + 4)}" text-anchor="middle" style="${RM_FONT};font-size:${RM_BODY_PX}px;fill:${th.muted}">${rmEsc(e.label)}</text></g>`);
   });
+  if (S.legend && S.legend.length) out.push(RM_DS.legendMarkup(S.legend, RM_MARGIN, S.height - RM_MARGIN - M.legend_h, th));
   return out.join("");
 }
 
@@ -276,22 +319,35 @@ function rmSyncBtns() {
   document.querySelectorAll("#roadmapPanel [data-needs-graph]").forEach(b => { b.disabled = !has; });
 }
 // 画布大小跟着内容走（拖到左上角外面时整体右移）
+// 标题、副标题占顶部，图例占底部（与 roadmap.py 的 _normalize 一致）
 function rmFit() {
   const S = RM.state; if (!S) return;
+  const M = RM_DS.METRICS;
   const boxes = [...(S.lanes || []), ...(S.nodes || [])];
-  if (!boxes.length) { S.width = 400; S.height = 200; return; }
-  const top = S.title ? 58 : 24;
+  const lg = RM_DS.legendSize(S.legend || []);
+  const minW = Math.max(lg.w, RM_DS.textWidth(S.title || "", M.title_px), RM_DS.textWidth(S.subtitle || "", M.subtitle_px)) + 2 * RM_MARGIN;
+  const legendH = lg.h ? lg.h + 10 : 0;
+  const top = RM_MARGIN + RM_DS.titleHeight(S.title, S.subtitle);
+  if (!boxes.length) { S.width = Math.max(400, minW); S.height = top + 160 + legendH; return; }
   const minX = Math.min(...boxes.map(b => b.x)), minY = Math.min(...boxes.map(b => b.y));
-  const dx = minX < 24 ? 24 - minX : 0, dy = minY < top ? top - minY : 0;
+  const dx = minX < RM_MARGIN ? RM_MARGIN - minX : 0, dy = minY < top ? top - minY : 0;
   if (dx || dy) boxes.forEach(b => { b.x = rmNum(b.x + dx); b.y = rmNum(b.y + dy); });
-  S.width = rmNum(Math.max(...boxes.map(b => b.x + b.w)) + 24);
-  S.height = rmNum(Math.max(...boxes.map(b => b.y + b.h)) + 24);
+  S.width = rmNum(Math.max(Math.max(...boxes.map(b => b.x + b.w)) + RM_MARGIN, minW));
+  S.height = rmNum(Math.max(...boxes.map(b => b.y + b.h)) + RM_MARGIN + legendH);
 }
 function rmAfter() {
   rmFit(); rmSave(); rmDraw(); rmProps(); rmSyncBtns();
-  const t = $("rmTitle"), tp = $("rmTpl");
-  if (RM.state && t && document.activeElement !== t) t.value = RM.state.title || "";
-  if (RM.state && tp && RM.state.template) tp.value = RM.state.template;
+  rmSyncControls();
+}
+// 工具栏上的标题、副标题、模板、主题、步骤编号、图例跟着当前的图走
+function rmSyncControls() {
+  const S = RM.state; if (!S) return;
+  const set = (id, v) => { const e = $(id); if (e && document.activeElement !== e) e.value = v; };
+  set("rmTitle", S.title || ""); set("rmSubtitle", S.subtitle || "");
+  if (S.template) set("rmTpl", S.template);
+  set("rmTheme", S.theme || RM_DS.DATA.default);
+  if ($("rmSteps")) $("rmSteps").checked = !!S.steps;
+  if ($("rmLegend")) $("rmLegend").checked = !!(S.legend && S.legend.length);
 }
 function rmMsg(text, cls) { const m = $("rmMsg"); if (m) { m.className = "msg" + (cls ? " " + cls : ""); m.textContent = text || ""; } }
 function rmNode(id) { return RM.state && RM.state.nodes.find(n => n.id === id); }
@@ -386,11 +442,12 @@ function rmDbl(ev) {
 }
 
 // ================================================================ 属性栏：选中节点 / 箭头 / 泳道后在这里改
-function rmSwatches(cur, onPick) {
-  const wrap = el("span", { class: "rm-swatches" });
-  Object.keys(RM_PALETTE).forEach(k => {
+function rmSwatches(cur, onPick, lane) {
+  const wrap = el("span", { class: "rm-swatches" }), tid = (RM.state && RM.state.theme) || RM_DS.DATA.default;
+  Object.keys(RM_COLOR_NAMES).forEach(k => {
+    const [f, s] = lane ? RM_DS.laneColors(tid, k) : RM_DS.nodeColors(tid, k);
     const b = el("button", { type: "button", class: "rm-sw" + (cur === k ? " on" : ""), title: rmT(RM_COLOR_NAMES[k]),
-      style: `background:${RM_PALETTE[k][0]};border-color:${RM_PALETTE[k][1]}` });
+      style: `background:${f};border-color:${s}` });
     b.onclick = () => onPick(k);
     wrap.append(b);
   });
@@ -417,12 +474,18 @@ function rmProps() {
     RM_SHAPES.forEach(([k, t]) => shp.append(el("option", { value: k }, rmT(t))));
     shp.value = obj.shape || "round";
     shp.onchange = () => { rmPush(); obj.shape = shp.value; if (obj.shape !== "circle" && obj.shape !== "diamond") obj.w = Math.max(RM_NODE_W[S.template] || 160, Math.min(obj.w, 320)); rmResize(obj, S.template); rmAfter(); };
-    const sw = rmSwatches(obj.color, (k) => { rmPush(); obj.color = k; obj.fill = RM_PALETTE[k][0]; obj.stroke = RM_PALETTE[k][1]; rmAfter(); });
+    const sw = rmSwatches(obj.color, (k) => { rmPush(); obj.color = k; rmNodeColor(obj, S.theme); rmAfter(); });
+    const ic = el("select", { id: "rmNodeIcon" });
+    ic.append(el("option", { value: "" }, rmT("无图标")));
+    Object.entries(RM_DS.DATA.icons).forEach(([k, v]) => ic.append(el("option", { value: k }, rmEn() ? v.en : v.zh)));
+    ic.value = obj.icon && RM_DS.DATA.icons[obj.icon] ? obj.icon : "";
+    ic.title = rmT("图标只画在矩形、圆角矩形、开始 / 结束和平行四边形里");
+    ic.onchange = () => { rmPush(); if (ic.value) obj.icon = ic.value; else delete obj.icon; rmResize(obj, S.template); rmAfter(); };
     const wIn = el("input", { type: "number", min: "60", max: "600", step: "4", value: String(Math.round(obj.w)), id: "rmNodeW", style: "width:70px" });
     wIn.onchange = () => { rmPush(); obj.w = Math.max(60, Math.min(600, +wIn.value || obj.w)); rmResize(obj, S.template); rmAfter(); };
     const del = el("button", { type: "button", class: "btn-small" }, rmT("删除节点"));
     del.onclick = rmDelete;
-    box.append(field("文字", ta), field("形状", shp), field("宽度", wIn), field("颜色", sw), del);
+    box.append(field("文字", ta), field("形状", shp), field("图标", ic), field("宽度", wIn), field("颜色", sw), del);
   } else if (sel.kind === "edge") {
     const lab = el("input", { id: "rmEdgeLabel", type: "text", maxlength: "60", value: obj.label || "", placeholder: rmT("箭头上的文字（可空）") });
     lab.addEventListener("input", () => edit(() => { obj.label = lab.value; }));
@@ -438,7 +501,7 @@ function rmProps() {
     const lab = el("input", { id: "rmLaneLabel", type: "text", maxlength: "40", value: obj.label || "" });
     lab.addEventListener("input", () => edit(() => { obj.label = lab.value; }));
     lab.addEventListener("change", () => { snap = null; });
-    const sw = rmSwatches(obj.color, (k) => { rmPush(); obj.color = k; obj.fill = RM_LANE_BG[k][0]; obj.stroke = RM_LANE_BG[k][1]; rmAfter(); });
+    const sw = rmSwatches(obj.color, (k) => { rmPush(); obj.color = k; rmLaneColor(obj, S.theme); rmAfter(); }, true);
     const del = el("button", { type: "button", class: "btn-small" }, rmT("删除泳道"));
     del.title = rmT("只删掉泳道框，里面的节点保留");
     del.onclick = rmDelete;
@@ -456,7 +519,8 @@ function rmDelete() {
 
 // ================================================================ 工具栏的动作
 function rmEmpty(tpl) {
-  return { version: 1, template: tpl, flow: tpl === "lr" ? "LR" : "TB", title: rmT("技术路线图"), lanes: [], nodes: [], edges: [], width: 400, height: 200 };
+  return { version: 2, template: tpl, flow: rmFlow(tpl), theme: $("rmTheme") ? $("rmTheme").value : RM_DS.DATA.default,
+    title: rmT("技术路线图"), subtitle: "", legend: [], steps: false, lanes: [], nodes: [], edges: [], width: 400, height: 200 };
 }
 function rmAddNode() {
   if (!RM.state) RM.state = rmEmpty($("rmTpl") ? $("rmTpl").value : "lanes");
@@ -465,10 +529,11 @@ function rmAddNode() {
   const id = rmNewId("n", S.nodes);
   const ref = RM.sel && RM.sel.kind === "node" ? rmNode(RM.sel.id) : null;
   const w = RM_NODE_W[S.template] || 160;
-  const n = { id, text: rmT("新步骤"), shape: "round", color: ref ? ref.color || "white" : "white", lane: ref ? ref.lane : null, x: 0, y: 0, w, h: 46 };
-  [n.fill, n.stroke] = RM_PALETTE[n.color] || RM_PALETTE.white;
+  const n = { id, text: rmT("新步骤"), shape: "round", color: ref && ref.color !== "accent" ? ref.color || "white" : "white", lane: ref ? ref.lane : null, x: 0, y: 0, w, h: 46 };
+  rmNodeColor(n, S.theme);
   if (ref) {
-    if (S.flow === "LR" && S.template !== "lanes") { n.x = ref.x; n.y = ref.y + ref.h + 30; }
+    if (S.template === "lr" || S.template === "vertical") { n.x = ref.x; n.y = ref.y + ref.h + 30; }
+    else if (S.template === "framework") { n.x = ref.x + ref.w + 40; n.y = ref.y; }
     else if (S.template === "lanes") { n.x = ref.x + ref.w + 46; n.y = ref.y; }
     else { n.x = ref.x; n.y = ref.y + ref.h + 34; }
   } else {
@@ -491,9 +556,11 @@ function rmAddLane() {
   if (!RM.state) RM.state = rmEmpty($("rmTpl") ? $("rmTpl").value : "lanes");
   const S = RM.state;
   rmPush();
-  const id = rmNewId("lane", S.lanes), colors = Object.keys(RM_LANE_BG), color = colors[S.lanes.length % colors.length];
+  const colors = ["blue", "teal", "orange", "purple", "green", "red", "gray"];
+  const id = rmNewId("lane", S.lanes), color = colors[S.lanes.length % colors.length];
   const last = S.lanes[S.lanes.length - 1];
-  const L = { id, label: rmT("新阶段"), color, fill: RM_LANE_BG[color][0], stroke: RM_LANE_BG[color][1], x: 24, y: S.title ? 58 : 24, w: 600, h: 120 };
+  const L = { id, label: rmT("新阶段"), color, x: RM_MARGIN, y: RM_MARGIN + RM_DS.titleHeight(S.title, S.subtitle), w: 600, h: 120 };
+  rmLaneColor(L, S.theme);
   if (last) {
     if (S.template === "lr") { L.x = last.x + last.w + 40; L.y = last.y; L.w = last.w; L.h = last.h; }
     else { L.x = last.x; L.y = last.y + last.h + (S.template === "lanes" ? 12 : 30); L.w = last.w; L.h = S.template === "lanes" ? last.h : 120; }
@@ -513,7 +580,8 @@ async function rmGenerate() {
   btn.disabled = true; rmMsg(rmT("正在按方法设计生成…"));
   try {
     const r = await post("/api/roadmap/generate", { structure: rmCollect(), template: tpl, lang: typeof LANG !== "undefined" ? LANG : "zh",
-      title: RM.state && RM.state.title ? RM.state.title : "" });
+      title: RM.state && RM.state.title ? RM.state.title : "", theme: $("rmTheme") ? $("rmTheme").value : undefined,
+      steps: !!($("rmSteps") && $("rmSteps").checked) });
     if (RM.state) rmPush();
     RM.state = r.state; RM.sel = null; rmAfter();
     rmMsg(rmT("已生成。拖动节点调整位置，点节点或箭头修改；不满意可按“撤销”回到原来的图。"), "ok");
@@ -592,19 +660,38 @@ function rmFillSources() {
 
 // ================================================================ 对外接口（项目文件用）
 function getRoadmapState() { return RM.state ? rmClone(RM.state) : null; }
+// 旧版保存的图（没有主题）用默认主题重新上色；颜色名不认识的节点保留自己的颜色
+function rmUpgrade(st) {
+  st.lanes = Array.isArray(st.lanes) ? st.lanes : []; st.edges = Array.isArray(st.edges) ? st.edges : [];
+  st.template = RM_TPL_IDS.includes(st.template) ? st.template : "lanes";
+  st.flow = rmFlow(st.template);
+  st.legend = Array.isArray(st.legend) ? st.legend : [];
+  st.subtitle = st.subtitle || "";
+  st.steps = !!st.steps;
+  rmApplyTheme(st);
+  return st;
+}
 function setRoadmapState(s) {
   if (s === null || s === undefined) { RM.state = null; RM.sel = null; rmSave(); rmDraw(); rmProps(); rmSyncBtns(); return true; }
   if (typeof s !== "object" || !Array.isArray(s.nodes)) return false;
-  const st = rmClone(s);
-  st.lanes = Array.isArray(st.lanes) ? st.lanes : []; st.edges = Array.isArray(st.edges) ? st.edges : [];
-  st.template = ["lanes", "vertical", "lr"].includes(st.template) ? st.template : "lanes";
-  st.flow = st.template === "lr" ? "LR" : "TB";
+  const st = rmUpgrade(rmClone(s));
   if (RM.state) rmPush();
   RM.state = st; RM.sel = null;
-  if ($("rmTpl")) $("rmTpl").value = st.template;
-  if ($("rmTitle")) $("rmTitle").value = st.title || "";
   rmAfter();
   return true;
+}
+// 保存项目 / 打开项目：路线图（含主题）作为项目的一部分；没带路线图的旧项目从浏览器里的记录恢复
+function rmInstallProjectHook() {
+  if (typeof PROJECT_HOOKS === "undefined" || PROJECT_HOOKS.roadmap) return;
+  PROJECT_HOOKS.roadmap = {
+    save: () => getRoadmapState(),
+    load: (s) => setTimeout(() => {      // 等其他部分（包括浏览器记录）都放回去以后再画
+      if (s && typeof s === "object" && Array.isArray(s.nodes)) { setRoadmapState(s); return; }
+      let saved = null;
+      try { saved = JSON.parse(localStorage.getItem(RM_KEY) || "null"); } catch (e) { saved = null; }
+      if (saved && saved.state && Array.isArray(saved.state.nodes) && JSON.stringify(saved.state) !== JSON.stringify(RM.state)) setRoadmapState(saved.state);
+    }, 0),
+  };
 }
 
 // ================================================================ 页面
@@ -646,17 +733,24 @@ function roadmapInit() {
   p.append(el("h2", {}, rmT("流程图与技术路线图")));
   p.append(el("p", { class: "small" }, rmT("按上面定好的统计量、参数，以及“模拟”页的过程、故障和对比方法（可选加上因果数据集），自动画出研究流程或技术路线图。" +
     "可以拖动节点、增删节点和箭头、改文字、形状和颜色；导出 draw.io 或 PowerPoint 后还能继续编辑。")));
+  p.append(el("p", { class: "small" }, rmT("画法参照顶级会议方法总览图和 Nature / Science 示意图的常见做法：白底细线、统一圆角、每个主题只有一个强调色（用来突出本文方法）、阶段编号和小图标。")));
   const bar1 = el("div", { class: "rm-bar" });
   const tpl = el("select", { id: "rmTpl", title: rmT("竖向流程适合放进 Word / 论文；泳道和左右流程适合 16:9 幻灯片") });
   RM_TEMPLATES.forEach(([k, t]) => tpl.append(el("option", { value: k }, rmT(t))));
   tpl.onchange = () => { if (RM.state && RM.state.nodes.length) rmRelayout(tpl.value); };
+  const theme = el("select", { id: "rmTheme", title: rmT("配色主题：换主题时整张图一起换色，导出的 draw.io / PPT 也用这套颜色") });
+  RM_DS.themeIds().forEach(k => theme.append(el("option", { value: k }, RM_DS.themeName(k, rmEn()))));
+  theme.onchange = () => {
+    if (!RM.state) return;
+    rmPush(); RM.state.theme = theme.value; rmApplyTheme(RM.state); rmAfter();
+  };
   const src = el("select", { id: "rmSource", title: rmT("用哪个统计量生成") });
   src.addEventListener("focus", rmFillSources);
   const cl = el("label", { style: "display:flex;gap:4px;align-items:center;font-size:12.5px;margin:0" });
   cl.append(el("input", { type: "checkbox", id: "rmCausal", style: "width:auto;margin:0" }), document.createTextNode(rmT("包含因果数据集")));
   cl.title = rmT("把“因果数据集”页里的因果结构写进数据阶段");
-  bar1.append(el("span", { class: "small" }, rmT("模板")), tpl, el("span", { class: "small" }, rmT("统计量")), src, cl,
-    rmBtn("从方法设计生成", rmGenerate, { cls: "primary", id: "rmGen" }));
+  bar1.append(el("span", { class: "small" }, rmT("模板")), tpl, el("span", { class: "small" }, rmT("主题")), theme,
+    el("span", { class: "small" }, rmT("统计量")), src, cl, rmBtn("从方法设计生成", rmGenerate, { cls: "primary", id: "rmGen" }));
   const bar2 = el("div", { class: "rm-bar" });
   const title = el("input", { id: "rmTitle", type: "text", maxlength: "80", placeholder: rmT("图标题（可空）"), style: "width:180px" });
   let tsnap = false;
@@ -666,7 +760,25 @@ function roadmapInit() {
     RM.state.title = title.value; rmFit(); rmSave(); rmDraw();
   });
   title.addEventListener("change", () => { tsnap = false; });
-  bar2.append(title, el("span", { class: "rm-sep" }),
+  const sub = el("input", { id: "rmSubtitle", type: "text", maxlength: "120", placeholder: rmT("副标题（可空）"), style: "width:200px" });
+  let ssnap = false;
+  sub.addEventListener("input", () => {
+    if (!RM.state) return;
+    if (!ssnap) { rmPush(); ssnap = true; }
+    RM.state.subtitle = sub.value; rmFit(); rmSave(); rmDraw();
+  });
+  sub.addEventListener("change", () => { ssnap = false; });
+  const chk = (id, label, tip, fn) => {
+    const l = el("label", { style: "display:flex;gap:4px;align-items:center;font-size:12.5px;margin:0", title: rmT(tip) });
+    const c = el("input", { type: "checkbox", id, style: "width:auto;margin:0" });
+    c.onchange = () => { if (!RM.state) return; rmPush(); fn(c.checked); rmAfter(); };
+    l.append(c, document.createTextNode(rmT(label)));
+    return l;
+  };
+  const steps = chk("rmSteps", "步骤编号", "在每个节点左上角标出步骤顺序（按阶段先后）", (on) => { RM.state.steps = on; });
+  const legend = chk("rmLegend", "图例", "在图的左下角加图例：强调色节点 = 本文提出的统计量，箭头 = 研究流程",
+    (on) => { RM.state.legend = on ? RM_DS.legendItems(RM_DEFAULT_LEGEND(), RM.state.theme) : []; });
+  bar2.append(title, sub, steps, legend, el("span", { class: "rm-sep" }),
     rmBtn("+ 节点", rmAddNode, { title: "选中一个节点时，新节点接在它后面并自动连上箭头" }),
     rmBtn("+ 泳道", rmAddLane),
     rmBtn("连线", () => rmSetConnect(!RM.connect), { id: "rmConnect", title: "先点起点，再点终点；Esc 退出", needs: true }),
@@ -682,10 +794,8 @@ function roadmapInit() {
   rmFillSources();
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(RM_KEY) || "null"); } catch (e) { saved = null; }
-  if (saved && saved.state && Array.isArray(saved.state.nodes)) {
-    RM.state = saved.state; tpl.value = RM.state.template || "lanes"; title.value = RM.state.title || "";
-  }
-  rmFit(); rmDraw(); rmProps(); rmSyncBtns();
+  if (saved && saved.state && Array.isArray(saved.state.nodes)) RM.state = rmUpgrade(saved.state);
+  rmFit(); rmDraw(); rmProps(); rmSyncBtns(); rmSyncControls();
   RM.inited = true;
 }
 // 键盘：Delete 删除、Ctrl/⌘+Z 撤销、Ctrl/⌘+Shift+Z 或 Ctrl+Y 重做、Esc 取消（只在“方法设计”页、焦点不在输入框时）
@@ -714,7 +824,13 @@ if (typeof window !== "undefined") Object.assign(window, { getRoadmapState, setR
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", () => setTimeout(auto, 0)); else setTimeout(auto, 0);
   document.addEventListener("pageshown", e => { if (e.detail && e.detail.name === "method") setTimeout(auto, 0); });
   document.addEventListener("keydown", rmKeys);
-  document.addEventListener("langchange", () => { if ($("roadmapPanel")) { rmProps(); rmDraw(); } });
+  const hook = () => setTimeout(rmInstallProjectHook, 0);
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", hook); else hook();
+  document.addEventListener("langchange", () => {
+    const th = $("rmTheme");
+    if (th) [...th.options].forEach(o => { o.textContent = RM_DS.themeName(o.value, rmEn()); });
+    if ($("roadmapPanel")) { rmProps(); rmDraw(); }
+  });
 })();
 
-if (typeof module !== "undefined") module.exports = { rmRoute, rmPath, rmMarkup, rmLines, rmWrap, rmResize, rmEsc };
+if (typeof module !== "undefined") module.exports = { rmRoute, rmPath, rmMarkup, rmLines, rmWrap, rmResize, rmEsc, rmUpgrade, rmApplyTheme, RM_TEMPLATES };
