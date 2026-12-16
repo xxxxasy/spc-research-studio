@@ -242,7 +242,9 @@ class CalibrationTests(unittest.TestCase):
                 val = summarize(simulate_run_lengths(proc, spec, cal["h"], 3000, 4000,
                                                      make_rng(6, i, PURPOSE["validation"])))
                 self.assertNotEqual(judge_ic(val["restricted_mean"], val["mcse"], target, 0.05, 0.2,
-                                             cal["calibration_mcse"]), "off_target")
+                                             cal["calibration_mcse"]), "off_target",
+                                    msg=f"h={cal['h']:.4f} cal={cal} val_mean={val['restricted_mean']:.2f} "
+                                        f"mcse={val['mcse']:.2f}")
 
     def test_chart_on_multivariate_path(self):
         proc = ProcessSpec(dim=3, corr=0.4)
