@@ -39,6 +39,7 @@
     <div class="navmod mod-empirical" data-mod="empirical">
       <button class="modhead" type="button" aria-expanded="true"><span class="modnum">4</span>案例应用<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
+        <button data-tab="cases"><span class="ico" data-icon="database"></span>真实数据集</button>
         <button data-tab="analysis"><span class="ico" data-icon="bars"></span>分析</button>
         <button data-tab="msa"><span class="ico" data-icon="layers"></span>多元与测量</button>
         <button data-tab="alarm"><span class="ico" data-icon="bell"></span>可解释报警</button>
@@ -268,7 +269,7 @@
 
 <section class="tab hidden" id="tab-data">
 <div class="pagehead dp-head">
-  <div><h1>数据</h1><p>先生成模拟数据或选一份内置数据集，所有分析页都从这里取数据；自己的 CSV / Excel 点右上角“导入文件”。</p></div>
+  <div><h1>数据</h1><p>先生成模拟数据或选一份内置数据集，所有分析页都从这里取数据；自己的 CSV / Excel 点右上角“导入文件”。<span class="dp-crosslink">真实数据（内置实测数据、公开数据集和你导入的数据）请到 <a href="#cases" data-goto="cases">案例应用 → 真实数据集</a>，在那里一键做案例分析。</span></p></div>
   <div class="dp-headops">
     <button type="button" class="primary" id="importOpen" aria-haspopup="dialog" aria-controls="importModal"><span class="ico" data-icon="file"></span>导入文件</button>
     <button type="button" class="btn-small" id="dpFoldAll" title="把下面各部分都收起来，只看标题">全部收起</button>
@@ -577,6 +578,11 @@
 </div>
 <div><div class="panel"><div id="cmpOut"><p class="small">选好对比方式后点“开始对比”。</p></div></div></div>
 </div>
+</section>
+
+<section class="tab hidden" id="tab-cases">
+<div class="pagehead"><h1>真实数据集与案例分析</h1><p>真实数据都在这里：内置的 NIST / NAB 实测数据、下载到本机的公开数据集和你自己导入的数据（模拟和示例数据留在“数据中心”）。每份都写了出处、许可和建议的分析；点“用这个数据做案例分析”，自动走完第一阶段估计、第二阶段监控、控制图选择和诊断。</p></div>
+<div id="casesBox"></div>
 </section>
 
 <section class="tab hidden" id="tab-analysis">
@@ -1168,6 +1174,7 @@
 <script src="/static/analysis.js"></script>
 <script src="/static/quality.js"></script>
 <script src="/static/cc.js"></script>
+<script src="/static/cases.js"></script>
 <script src="/static/cmp.js"></script>
 <script src="/static/assistant.js"></script>
 <script src="/static/diagram.js"></script>

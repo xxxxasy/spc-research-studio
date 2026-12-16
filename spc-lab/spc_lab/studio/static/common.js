@@ -184,17 +184,17 @@ const MODULES = [
   { id: "data", num: 1, name: "数据中心", icon: "database", pages: ["data", "causal"] },
   { id: "method", num: 2, name: "方法设计", icon: "sigma", pages: ["method", "knowledge", "cc", "opt"] },
   { id: "sim", num: 3, name: "仿真实验", icon: "dice", pages: ["sim", "sweep", "cmp"] },
-  { id: "empirical", num: 4, name: "案例应用", icon: "search", pages: ["analysis", "msa", "alarm", "forecast"] },
+  { id: "empirical", num: 4, name: "案例应用", icon: "search", pages: ["cases", "analysis", "msa", "alarm", "forecast"] },
   { id: "export", num: 5, name: "项目导出", icon: "export", pages: ["project", "paper", "report", "diagram"] },
   { id: "tools", num: 0, name: "工具箱", icon: "tools", pages: ["flow", "ai", "notebook", "profile", "help", "guide"] },
 ];
 const PAGE_ICONS = { home: "home", data: "table", causal: "causal", method: "sigma", cc: "chart", opt: "target", sim: "wave", sweep: "curve",
   cmp: "compare", analysis: "bars", msa: "layers", alarm: "bell", forecast: "trend", report: "file", diagram: "diagram", flow: "play",
-  ai: "sparkle", notebook: "notebook", help: "help", paper: "paper", profile: "user", repro: "repro", knowledge: "books", project: "export", guide: "books" };
+  ai: "sparkle", notebook: "notebook", help: "help", paper: "paper", profile: "user", repro: "repro", knowledge: "books", project: "export", guide: "books", cases: "database" };
 const moduleOf = (page) => MODULES.find(m => m.pages.includes(page));
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法设计（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "研究档案", knowledge: "文献知识库", project: "导出项目", guide: "使用指南" };
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法设计（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "研究档案", knowledge: "文献知识库", project: "导出项目", guide: "使用指南", cases: "真实数据集与案例分析" };
 const pageShownOnce = {};
 const NAV_BUTTONS = ".sidebar button[data-tab]";
 function showTab(name) {
@@ -208,7 +208,7 @@ function showTab(name) {
   window.scrollTo(0, 0);
 }
 // 模块改名后，模块名本身（#export）和英文叫法也能当网址用；旧的页面编号一个没变，照常可用
-const PAGE_ALIASES = { export: "project", manual: "guide", userguide: "guide", empirical: "analysis", simulation: "sim", methodology: "method", datacenter: "data" };
+const PAGE_ALIASES = { export: "project", manual: "guide", userguide: "guide", empirical: "cases", realdata: "cases", simulation: "sim", methodology: "method", datacenter: "data" };
 function goPage(name) { showTab(name); history.replaceState(null, "", "#" + name); }
 function initTabs() {
   fillIcons();

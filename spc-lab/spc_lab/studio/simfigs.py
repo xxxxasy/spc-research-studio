@@ -1,0 +1,469 @@
+"""仿真实验的论文图数据（“生成图表”面板）。
+
+POST /api/simfigs 请求体（过程、故障、控制图的写法与 /api/arl 相同）：
+  process, charts, fault     与其他接口相同；fault.type 为 none 时按均值偏移处理
+  target_arl0                缺省：单变量 370，多元 200
+  seed                       随机种子（同一种子完全复现）
+  precision                  fast | std | fine：决定各图的重复次数（缺省 fast，几秒内完成）
+  figures                    要算的图：arl, heatmap, tuning, rldist, delay, calib, mv（table 与 path 由网页用已有结果画）
+  hs                         {控制图名: h}，可选：已经校准过的控制限（例如“偏移扫描”的结果），给了就不再校准
+  deltas                     ARL 曲线的偏移量（缺省 0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3）
+  heatmap                    {mode: lambda_delta | k_delta | lambda_L, values: [...], cols: [...], delta}
+  tuning                     {param: lambda | k, values: [...], deltas: [...]}
+  rl_delta                   运行长度分布用的偏移（0 为在控），缺省 1
+  delay                      {taus: [...], delta}
+  mv                         {delta, contrib_len}
+
+返回 {figures: {名字: 数据}, charts: [{name, h, h_source}], sizes, seconds, notes}。
+随机流用途编号 71–79（与校准 1–3、路径 9、对比 11、校准方法 21–25、扫描 31–33、稳态 61 分开）。
+单变量、独立同分布、均值或尺度故障、τ = 1 时热图和调参曲线用 Brook–Evans 马尔可夫链（没有蒙特卡洛误差，很快），
+否则用蒙特卡洛（每个格点先校准再评价）。
+"""
+from __future__ import annotations
+
+import math
+import time
+from typing import Any, Dict, List, Optional, Sequence
+
+import numpy as np
+
+from ..engine.calibrate import arl_markov, calibrate_markov, default_horizon, default_target, markov_unsupported
+from ..engine.charts import ChartSpec
+from ..engine.metrics import RunLengths
+from ..engine.path import chart_on_path, simulate_path
+from ..engine.process import FaultSpec, ProcessSpec
+from ..engine.simulate import calibrate_h, make_rng, simulate_records, simulate_run_lengths
+from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process
+
+FIGURES = ("arl", "heatmap", "tuning", "rldist", "delay", "calib", "mv")
+P_ARL, P_GRID, P_RL, P_DELAY, P_CONV, P_MV, P_PATH = 71, 72, 73, 74, 75, 76, 77
+SIZES = {"fast": {"n_cal": 1000, "n_oc": 500, "n_rl": 1000, "n_conv": 2000, "n_grid": 400},
+         "std": {"n_cal": 2000, "n_oc": 1500, "n_rl": 2000, "n_conv": 5000, "n_grid": 1000},
+         "fine": {"n_cal": 5000, "n_oc": 4000, "n_rl": 5000, "n_conv": 20000, "n_grid": 3000}}
+DEFAULT_DELTAS = [0.0, 0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0]
+MARKOV_FAULTS = ("mean_shift", "sd_scale", "variance_scale")
+MAX_LIST = {"deltas": 12, "grid_rows": 8, "grid_cols": 10, "taus": 6, "tune_deltas": 6, "mv_vars": 8}
+
+
+def _r(v, nd=6):
+    if v is None:
+        return None
+    v = float(v)
+    return float(f"{v:.{nd}g}") if math.isfinite(v) else None
+
+
+def _list(req: Dict[str, Any], key: str, default: Sequence[float], n_max: int, lo: float, hi: float,
+          kind=float) -> List[float]:
+    v = req.get(key, default)
+    if v is None or v == []:
+        v = default
+    if not isinstance(v, (list, tuple)) or not 1 <= len(v) <= n_max:
+        raise InputError(f"{key} 须为 1–{n_max} 个数字")
+    out = []
+    for a in v:
+        if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a:
+            raise InputError(f"{key} 须为数字")
+        a = kind(a)
+        if not lo <= a <= hi:
+            raise InputError(f"{key} 的取值须在 {lo}–{hi} 之间")
+        out.append(a)
+    return out
+
+
+def _quantiles(v: np.ndarray) -> Dict[str, Any]:
+    """箱线图所需的统计量：五数、Tukey 须（1.5·IQR 以内最远的数据点）、均值与标准误、少量离群点。"""
+    v = np.sort(np.asarray(v, dtype=float))
+    if v.size == 0:
+        return {"n": 0}
+    q = np.quantile(v, [0.05, 0.25, 0.5, 0.75, 0.95])
+    iqr = q[3] - q[1]
+    lo_f, hi_f = q[1] - 1.5 * iqr, q[3] + 1.5 * iqr
+    inside = v[(v >= lo_f) & (v <= hi_f)]
+    out_pts = v[(v < lo_f) | (v > hi_f)]
+    if out_pts.size > 40:   # 只留 40 个离群点（均匀抽取，含最大值）
+        out_pts = out_pts[np.unique(np.linspace(0, out_pts.size - 1, 40).round().astype(int))]
+    sd = float(v.std(ddof=1)) if v.size > 1 else None
+    return {"n": int(v.size), "q05": _r(q[0]), "q1": _r(q[1]), "median": _r(q[2]), "q3": _r(q[3]), "q95": _r(q[4]),
+            "wlo": _r(inside.min() if inside.size else q[1]), "whi": _r(inside.max() if inside.size else q[3]),
+            "mean": _r(v.mean()), "sd": _r(sd), "se": _r(sd / math.sqrt(v.size)) if sd is not None else None,
+            "min": _r(v[0]), "max": _r(v[-1]), "outliers": [_r(x) for x in out_pts]}
+
+
+def _sdrl_se(rl: np.ndarray) -> Optional[float]:
+    """样本标准差的标准误（矩方法）：se(s) ≈ sqrt((m4 − s⁴) / (4 n s²))。"""
+    n = rl.size
+    if n < 4:
+        return None
+    x = rl.astype(float)
+    s2 = float(x.var(ddof=1))
+    if s2 <= 0:
+        return 0.0
+    m4 = float(np.mean((x - x.mean()) ** 4))
+    return math.sqrt(max(m4 - s2 * s2, 0.0) / (4.0 * n * s2))
+
+
+def _fault_at(base: Dict[str, Any], process: ProcessSpec, delta: float, **over) -> FaultSpec:
+    req = dict(base)
+    req.update(over)
+    req.pop("deltas", None)
+    return parse_fault(req, delta, process=process)
+
+
+class _Ctx:
+    """一次请求共用的设置、已校准的控制限和格点缓存。"""
+
+    def __init__(self, req: Dict[str, Any]):
+        self.process = parse_process(req.get("process", {}))
+        self.charts = _charts(req, self.process)
+        f = dict(req.get("fault") or {})
+        if f.get("type", "none") == "none":
+            f["type"] = "mean_shift"
+        self.fault_req = f
+        self.ftype = f["type"]
+        self.tau = int(_num(f, "tau", 1, 1, 100000, int))
+        self.target = _num(req, "target_arl0", default_target(self.process), 10, LIMITS["target_arl0"])
+        self.seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
+        prec = req.get("precision", "fast")
+        if prec not in SIZES:
+            raise InputError("精度须为 fast、std 或 fine")
+        self.precision = prec
+        self.sizes = dict(SIZES[prec])
+        self.horizon = default_horizon(self.target)
+        hs = req.get("hs") or {}
+        if not isinstance(hs, dict) or len(hs) > 20:
+            raise InputError("hs 须为 {控制图名: 控制限} 的字典")
+        self.given = {}
+        for k, v in hs.items():
+            if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0:
+                self.given[str(k)] = float(v)
+        self._h: Dict[int, float] = {}
+        self.h_source: Dict[int, str] = {}
+        self.grid_cache: Dict[Any, Any] = {}
+        self.notes: List[str] = []
+
+    def h(self, ci: int) -> float:
+        if ci not in self._h:
+            c = self.charts[ci]
+            if c.label() in self.given:
+                self._h[ci], self.h_source[ci] = self.given[c.label()], "given"
+            else:
+                cal = calibrate_h(self.process, c, self.target, self.sizes["n_cal"], self.horizon, self.seed, ci)
+                self._h[ci], self.h_source[ci] = float(cal["h"]), "calibrated"
+        return self._h[ci]
+
+    def markov_ok(self, chart: ChartSpec, ftype: str) -> bool:
+        return (self.process.dim == 1 and ftype in MARKOV_FAULTS and self.tau == 1
+                and markov_unsupported(self.process, chart) is None)
+
+
+# ====================================================================== (1) ARL₁ / SDARL 与偏移量
+def fig_arl(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
+    deltas = _list(req, "deltas", DEFAULT_DELTAS, MAX_LIST["deltas"], -10, 10)
+    n = ctx.sizes["n_oc"]
+    use_ced = ctx.tau > 1
+    out = []
+    for ci, chart in enumerate(ctx.charts):
+        h = ctx.h(ci)
+        rows = []
+        for fi, d in enumerate(deltas):
+            fault = _fault_at(ctx.fault_req, ctx.process, d)
+            horizon = ctx.horizon + (ctx.tau if use_ced else 0)
+            rl = simulate_run_lengths(ctx.process, chart, h, n, horizon, make_rng(ctx.seed, P_ARL, fi), fault, paired=True)
+            x = rl.run_length.astype(float)
+            row = {"delta": d, "arl": _r(x.mean()), "se": _r(x.std(ddof=1) / math.sqrt(x.size)), "sdrl": _r(x.std(ddof=1)),
+                   "sdrl_se": _r(_sdrl_se(rl.run_length)), "mrl": _r(np.median(x)), "censored": _r(np.mean(~rl.event)), "n": n}
+            if use_ced:
+                surv = rl.run_length >= ctx.tau
+                dl = (rl.run_length[surv] - ctx.tau + 1).astype(float)
+                if dl.size > 1:
+                    row.update({"ced": _r(dl.mean()), "ced_se": _r(dl.std(ddof=1) / math.sqrt(dl.size)),
+                                "ced_sd": _r(dl.std(ddof=1)), "ced_sd_se": _r(_sdrl_se(dl))})
+                row["p_false_before_tau"] = _r(np.mean(rl.event & (rl.run_length < ctx.tau)))
+            rows.append(row)
+        out.append({"name": chart.label(), "h": _r(h, 8), "rows": rows})
+    return {"deltas": deltas, "metric": "ced" if use_ced else "arl", "tau": ctx.tau, "target_arl0": ctx.target,
+            "fault_type": ctx.ftype, "n": n, "charts": out}
+
+
+# ====================================================================== (2)(6) 参数格点：热图与调参曲线
+def _grid_spec(kind: str, value: float) -> ChartSpec:
+    if kind == "lambda":
+        return ChartSpec(type="ewma", lam=float(value))
+    return ChartSpec(type="cusum", k=float(value))
+
+
+def _param_grid(ctx: _Ctx, kind: str, values: List[float], deltas: List[float]) -> Dict[str, Any]:
+    """每个参数值先校准到目标 ARL₀，再在各偏移量下求 ARL₁。马尔可夫链可用时精确计算。"""
+    if ctx.process.dim != 1:
+        raise InputError("参数热图和调参曲线只用于单变量过程（EWMA 的 λ、CUSUM 的 k）")
+    key = (kind, tuple(values), tuple(deltas))
+    if key in ctx.grid_cache:
+        return ctx.grid_cache[key]
+    cells, hs, method = [], [], None
+    n = ctx.sizes["n_grid"]
+    for vi, v in enumerate(values):
+        spec = _grid_spec(kind, v)
+        mk = ctx.markov_ok(spec, ctx.ftype)
+        method = "markov" if mk else "monte_carlo"
+        if mk:
+            h = calibrate_markov(ctx.process, spec, ctx.target)["h"]
+        else:
+            h = calibrate_h(ctx.process, spec, ctx.target, ctx.sizes["n_cal"], ctx.horizon, ctx.seed, 40 + vi)["h"]
+        hs.append(_r(h, 8))
+        row = []
+        for di, d in enumerate(deltas):
+            if mk:
+                a = arl_markov(spec, ctx.process, h, d, ctx.ftype)
+                row.append({"arl": _r(a), "se": 0.0})
+            else:
+                fault = _fault_at(ctx.fault_req, ctx.process, d)
+                rl = simulate_run_lengths(ctx.process, spec, h, n, ctx.horizon + ctx.tau, make_rng(ctx.seed, P_GRID, di),
+                                          fault, paired=True)
+                x = rl.run_length.astype(float)
+                if ctx.tau > 1:
+                    x = (rl.run_length[rl.run_length >= ctx.tau] - ctx.tau + 1).astype(float)
+                row.append({"arl": _r(x.mean()) if x.size else None,
+                            "se": _r(x.std(ddof=1) / math.sqrt(x.size)) if x.size > 1 else None})
+        cells.append(row)
+    res = {"param": kind, "values": values, "deltas": deltas, "h": hs, "cells": cells, "method": method,
+           "metric": "ced" if (ctx.tau > 1 and method != "markov") else "arl", "target_arl0": ctx.target}
+    ctx.grid_cache[key] = res
+    return res
+
+
+def _lambda_L(ctx: _Ctx, lams: List[float], Ls: List[float], delta: float) -> Dict[str, Any]:
+    """EWMA：λ × L（不校准，L 即控制限倍数）下的 ARL（delta = 0 为 ARL₀）。"""
+    if ctx.process.dim != 1:
+        raise InputError("λ × L 热图只用于单变量过程")
+    cells, method = [], None
+    n = ctx.sizes["n_grid"]
+    horizon = int(min(max(50 * ctx.target, 20000), 200000))
+    for vi, lam in enumerate(lams):
+        spec = ChartSpec(type="ewma", lam=float(lam))
+        mk = ctx.markov_ok(spec, ctx.ftype)
+        method = "markov" if mk else "monte_carlo"
+        row = []
+        for li, L in enumerate(Ls):
+            if mk:
+                row.append({"arl": _r(arl_markov(spec, ctx.process, L, delta, ctx.ftype)), "se": 0.0})
+            else:
+                fault = _fault_at(ctx.fault_req, ctx.process, delta, tau=1)
+                rl = simulate_run_lengths(ctx.process, spec, L, n, horizon, make_rng(ctx.seed, P_GRID, 50 + vi, li), fault)
+                x = rl.run_length.astype(float)
+                row.append({"arl": _r(x.mean()), "se": _r(x.std(ddof=1) / math.sqrt(x.size)),
+                            "censored": _r(np.mean(~rl.event))})
+        cells.append(row)
+    return {"param": "lambda", "col_param": "L", "values": lams, "cols": Ls, "delta": delta, "cells": cells,
+            "method": method, "metric": "arl", "target_arl0": ctx.target}
+
+
+def fig_heatmap(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
+    hm = req.get("heatmap") or {}
+    if not isinstance(hm, dict):
+        raise InputError("heatmap 设置格式不对")
+    mode = hm.get("mode", "lambda_delta")
+    if mode == "lambda_L":
+        lams = _list(hm, "values", [0.05, 0.1, 0.2, 0.3, 0.5, 1.0], MAX_LIST["grid_rows"], 0.01, 1.0)
+        Ls = _list(hm, "cols", [2.4, 2.6, 2.8, 3.0, 3.2], MAX_LIST["grid_cols"], 0.5, 6.0)
+        delta = _num(hm, "delta", 0.0, -10, 10)
+        out = _lambda_L(ctx, lams, Ls, delta)
+    elif mode in ("lambda_delta", "k_delta"):
+        kind = "lambda" if mode == "lambda_delta" else "k"
+        dflt = [0.05, 0.1, 0.2, 0.3, 0.5, 1.0] if kind == "lambda" else [0.0, 0.25, 0.5, 0.75, 1.0, 1.5]
+        vals = _list(hm, "values", dflt, MAX_LIST["grid_rows"], 0.01 if kind == "lambda" else 0.0, 1.0 if kind == "lambda" else 5.0)
+        ds = _list(hm, "cols", [0.25, 0.5, 0.75, 1.0, 1.5, 2.0, 3.0], MAX_LIST["grid_cols"], -10, 10)
+        out = dict(_param_grid(ctx, kind, vals, ds))
+        out["cols"] = ds
+        out["col_param"] = "delta"
+    else:
+        raise InputError("热图方式须为 lambda_delta、k_delta 或 lambda_L")
+    out["mode"] = mode
+    return out
+
+
+def fig_tuning(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
+    tu = req.get("tuning") or {}
+    if not isinstance(tu, dict):
+        raise InputError("tuning 设置格式不对")
+    kind = tu.get("param", "lambda")
+    if kind not in ("lambda", "k"):
+        raise InputError("调参曲线的参数须为 lambda（EWMA）或 k（CUSUM）")
+    dflt = [0.05, 0.1, 0.15, 0.2, 0.3, 0.4, 0.6, 0.8, 1.0] if kind == "lambda" else [0.0, 0.25, 0.5, 0.75, 1.0, 1.25, 1.5]
+    vals = _list(tu, "values", dflt, 12, 0.01 if kind == "lambda" else 0.0, 1.0 if kind == "lambda" else 5.0)
+    ds = _list(tu, "deltas", [0.5, 1.0, 2.0], MAX_LIST["tune_deltas"], -10, 10)
+    g = _param_grid(ctx, kind, vals, ds)
+    best = []
+    for di, d in enumerate(ds):
+        col = [(r[di]["arl"], vals[vi]) for vi, r in enumerate(g["cells"]) if r[di]["arl"] is not None]
+        best.append({"delta": d, "value": min(col)[1] if col else None, "arl": min(col)[0] if col else None})
+    return {**g, "best": best}
+
+
+# ====================================================================== (3) 运行长度分布
+def fig_rldist(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
+    delta = _num(req, "rl_delta", 1.0, -10, 10)
+    n = ctx.sizes["n_rl"]
+    fault = _fault_at(ctx.fault_req, ctx.process, delta, tau=1)
+    out = []
+    for ci, chart in enumerate(ctx.charts):
+        h = ctx.h(ci)
+        rl = simulate_run_lengths(ctx.process, chart, h, n, ctx.horizon, make_rng(ctx.seed, P_RL), fault, paired=True)
+        out.append({"name": chart.label(), "h": _r(h, 8), "samples": [int(v) for v in rl.run_length],
+                    "censored": _r(np.mean(~rl.event)), "stats": _quantiles(rl.run_length)})
+    return {"delta": delta, "in_control": delta == 0 or ctx.ftype in ("none",), "n": n, "horizon": ctx.horizon,
+            "fault_type": ctx.ftype, "charts": out}
+
+
+# ====================================================================== (4) 不同变点 τ 下的检测延迟
+def fig_delay(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
+    dl = req.get("delay") or {}
+    if not isinstance(dl, dict):
+        raise InputError("delay 设置格式不对")
+    taus = _list(dl, "taus", [1, 25, 50, 100, 200], MAX_LIST["taus"], 1, 5000, int)
+    delta = _num(dl, "delta", 1.0, -10, 10)
+    n = ctx.sizes["n_oc"]
+    out = []
+    for ci, chart in enumerate(ctx.charts):
+        h = ctx.h(ci)
+        per = []
+        for ti, tau in enumerate(taus):
+            fault = _fault_at(ctx.fault_req, ctx.process, delta, tau=int(tau))
+            rl = simulate_run_lengths(ctx.process, chart, h, n, int(tau) + ctx.horizon, make_rng(ctx.seed, P_DELAY, ti),
+                                      fault, paired=True)
+            surv = rl.run_length >= tau
+            d = (rl.run_length[surv] - tau + 1).astype(float)
+            q = _quantiles(d)
+            q.update({"tau": int(tau), "p_false_before_tau": _r(np.mean(rl.event & (rl.run_length < tau))),
+                      "censored": _r(np.mean(~rl.event[surv])) if surv.any() else None})
+            per.append(q)
+        out.append({"name": chart.label(), "h": _r(h, 8), "by_tau": per})
+    return {"taus": taus, "delta": delta, "n": n, "fault_type": ctx.ftype, "charts": out}
+
+
+# ====================================================================== (5) ARL₀ 校准收敛
+def _checkpoints(n: int, k: int = 40) -> List[int]:
+    pts = np.unique(np.geomspace(20, n, k).round().astype(int))
+    return [int(p) for p in pts if 2 <= p <= n]
+
+
+def fig_calib(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
+    n = ctx.sizes["n_conv"]
+    out = []
+    for ci, chart in enumerate(ctx.charts):
+        h = ctx.h(ci)
+        rl = simulate_run_lengths(ctx.process, chart, h, n, ctx.horizon, make_rng(ctx.seed, P_CONV, ci))
+        x = rl.run_length.astype(float)
+        cs, cs2 = np.cumsum(x), np.cumsum(x * x)
+        trace = []
+        for m in _checkpoints(n):
+            mean = cs[m - 1] / m
+            var = max((cs2[m - 1] - m * mean * mean) / (m - 1), 0.0)
+            se = math.sqrt(var / m)
+            trace.append({"n": m, "arl": _r(mean), "lo": _r(mean - 1.96 * se), "hi": _r(mean + 1.96 * se)})
+        # 共同随机数下 ARL₀ 随 h 的变化（同一批在控路径的运行最大值记录）：看清控制限附近的灵敏度
+        curve = []
+        try:
+            n_rec = min(ctx.sizes["n_cal"], 2000)
+            rec = simulate_records(ctx.process, chart, n_rec, ctx.horizon, make_rng(ctx.seed, P_CONV, 50 + ci), h * 1.12)
+            for hh in np.linspace(h * 0.8, h * 1.1, 25):
+                curve.append([_r(hh), _r(rec.arl(float(hh)))])
+        except (ValueError, RuntimeError):
+            curve = []
+        out.append({"name": chart.label(), "h": _r(h, 8), "trace": trace, "h_curve": curve,
+                    "final": trace[-1] if trace else None, "censored": _r(np.mean(~rl.event))})
+    return {"target_arl0": ctx.target, "n": n, "charts": out}
+
+
+# ====================================================================== (7) 多元：按偏移方向的 ARL 与报警时刻的贡献图
+def _contrib(z: np.ndarray, sig_inv: np.ndarray) -> List[float]:
+    """T² 分解：d_j = T²(z) − T²(去掉第 j 个变量) = (Σ⁻¹z)_j² / (Σ⁻¹)_jj。"""
+    r = (sig_inv @ z) / np.sqrt(np.diag(sig_inv))
+    return [_r(v * v) for v in r]
+
+
+def fig_mv(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
+    p = ctx.process.dim
+    if p < 2:
+        raise InputError("多元图（按偏移方向的 ARL、贡献图）需要变量个数 ≥ 2")
+    mv = req.get("mv") or {}
+    if not isinstance(mv, dict):
+        raise InputError("mv 设置格式不对")
+    delta = _num(mv, "delta", 1.0, -10, 10)
+    n = ctx.sizes["n_oc"]
+    q = min(p, MAX_LIST["mv_vars"])
+    groups = [(f"x{j + 1}", (j,)) for j in range(q)] + [("all", tuple(range(p)))]
+    by_dir = []
+    for gi, (lab, vars_) in enumerate(groups):
+        fault = FaultSpec(type="mean_shift", delta=float(delta), tau=1, vars=vars_)
+        vals = []
+        for ci, chart in enumerate(ctx.charts):
+            rl = simulate_run_lengths(ctx.process, chart, ctx.h(ci), n, ctx.horizon, make_rng(ctx.seed, P_MV, gi), fault,
+                                      paired=True)
+            x = rl.run_length.astype(float)
+            vals.append({"arl": _r(x.mean()), "se": _r(x.std(ddof=1) / math.sqrt(x.size))})
+        by_dir.append({"label": lab, "vars": [v + 1 for v in vars_], "charts": vals})
+    # 贡献图：用户故障是均值类且多元可用时沿用，否则只让 x1 偏移；在第一张控制图的第一次（τ 之后）报警处分解
+    tau = max(ctx.tau, 20)
+    try:
+        fault = _fault_at(ctx.fault_req, ctx.process, delta, tau=tau)
+        if fault.type not in ("mean_shift", "sparse_shift", "sequential", "drift"):
+            raise InputError("")
+    except InputError:
+        fault = FaultSpec(type="sparse_shift", delta=float(delta), tau=tau, vars=(0,))
+    length = int(_num(mv, "contrib_len", tau + 300, tau + 10, 5000, int))
+    x = simulate_path(ctx.process, length, ctx.seed + 7, fault)
+    sig = ctx.process.covariance()
+    sig_inv = np.linalg.inv(sig)
+    contrib = None
+    for ci, chart in enumerate(ctx.charts):
+        try:
+            r = chart_on_path(chart, x, ctx.h(ci), ctx.process)
+        except ValueError:
+            continue
+        alarms = [a for a in r["alarms"] if a >= tau] or r["alarms"]
+        if not alarms:
+            continue
+        t = alarms[0]
+        z = np.zeros(p)
+        for k in range(t):
+            z = 0.2 * x[k] + 0.8 * z
+        contrib = {"chart": chart.label(), "t_alarm": int(t), "tau": tau, "obs": _contrib(x[t - 1], sig_inv),
+                   "ewma": _contrib(z, sig_inv), "x_at_alarm": [_r(v) for v in x[t - 1]],
+                   "true_vars": [v + 1 for v in (fault.vars or (range(p) if ctx.process.shift_dir == "all" else (0,)))],
+                   "fault": fault.label()}
+        break
+    return {"delta": delta, "dim": p, "names": [c.label() for c in ctx.charts], "by_direction": by_dir,
+            "contribution": contrib, "n": n}
+
+
+FIG_FUNCS = {"arl": fig_arl, "heatmap": fig_heatmap, "tuning": fig_tuning, "rldist": fig_rldist, "delay": fig_delay,
+             "calib": fig_calib, "mv": fig_mv}
+
+
+def simfigs_api(req: Dict[str, Any]) -> Dict[str, Any]:
+    t0 = time.time()
+    figs = req.get("figures") or ["arl"]
+    if not isinstance(figs, list) or not all(f in FIGURES for f in figs):
+        raise InputError("figures 须为 " + "、".join(FIGURES) + " 中的若干项")
+    ctx = _Ctx(req)
+    out: Dict[str, Any] = {}
+    errors: Dict[str, str] = {}
+    for f in dict.fromkeys(figs):
+        try:
+            out[f] = FIG_FUNCS[f](ctx, req)
+        except InputError as e:
+            if len(figs) == 1:
+                raise
+            errors[f] = str(e)
+        except (RuntimeError, ValueError, np.linalg.LinAlgError) as e:
+            if len(figs) == 1:
+                raise InputError(str(e))
+            errors[f] = str(e)
+    return {"figures": out, "errors": errors, "process": ctx.process.label(), "target_arl0": ctx.target,
+            "seed": ctx.seed, "precision": ctx.precision, "sizes": ctx.sizes,
+            "charts": [{"name": c.label(), "h": _r(ctx._h[i], 8) if i in ctx._h else None,
+                        "h_source": ctx.h_source.get(i)} for i, c in enumerate(ctx.charts)],
+            "seconds": round(time.time() - t0, 2)}
+
+
+ROUTES = {"/api/simfigs": simfigs_api}

@@ -32,7 +32,7 @@ class LayoutHtmlTests(unittest.TestCase):
     def test_pages_grouped_in_research_order(self):
         tabs = re.findall(r'data-tab="([a-z]+)"', self.nav)
         self.assertEqual(tabs, ["home", "data", "causal", "method", "knowledge", "cc", "opt", "sim", "sweep", "cmp",
-                                "analysis", "msa", "alarm", "forecast", "project", "paper", "report", "diagram",
+                                "cases", "analysis", "msa", "alarm", "forecast", "project", "paper", "report", "diagram",
                                 "flow", "ai", "notebook", "profile", "help", "guide"])
 
     def test_every_old_tab_still_present(self):

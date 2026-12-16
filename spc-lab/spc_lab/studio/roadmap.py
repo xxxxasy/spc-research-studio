@@ -1,11 +1,15 @@
 """方法设计 → 流程图 / 技术路线图：自动生成、重新排版，导出可编辑的 draw.io（.drawio）和 PowerPoint（.pptx）。
 
 只用 Python 标准库。网页把“方法设计”里定好的结构（统计量定义、参数、模拟设置、因果数据集）发过来，
-这里按三种模板排成图：
+这里按四种模板排成图：
 
-- ``vertical``：竖向流程（从上到下一条主线，四个阶段各用一个虚线框圈起来）；
-- ``lanes``：多阶段技术路线图（数据中心 / 方法设计 / 仿真实验 / 案例应用 四条横向泳道）；
-- ``lr``：左右流程（四个阶段各占一列，从左到右）。
+- ``lanes``：多阶段技术路线图（数据中心 / 方法设计 / 仿真实验 / 案例应用 四条横向泳道，顶上一排阶段列标题）；
+- ``lr``：流程总览图（四个阶段各占一列，从左到右，节点带图标，像 CVPR / NeurIPS 论文里的方法总览图）；
+- ``framework``：方法框架图（左边输入、中间是方法主体和各个模块、右边是输出）；
+- ``vertical``：紧凑竖向流程（从上到下一条主线，适合放进论文单栏）。
+
+配色、图标和画法与网页共用 static/diagstyle.js 里的同一份主题数据（diagstyle.py 读取）：
+学术蓝、Nature 灰绿、暖色强调、经典绿四种主题，每种只有一个强调色。
 
 图的状态（state）是一个普通 JSON：节点（左上角坐标、宽高、文字、形状、颜色、所属泳道）、箭头（起点、终点、文字、虚线）
 和泳道框。网页里可以拖动、增删、改字改色，再发回来重新排版或导出。导出时：
@@ -26,13 +30,15 @@ import zipfile
 from typing import Any, Dict, List, Optional, Tuple
 from xml.sax.saxutils import escape
 
+from . import diagstyle as DS
 from .api import InputError
 
 MAX_NODES = 120
 MAX_EDGES = 300
 MAX_LANES = 8
 MAX_TEXT = 300
-TEMPLATES = ("vertical", "lanes", "lr")
+TEMPLATES = ("vertical", "lanes", "lr", "framework")
+TEMPLATE_ERR = "模板只能是 多阶段技术路线图、流程总览图、方法框架图 或 紧凑竖向流程"
 SHAPES = ("rect", "round", "stadium", "diamond", "database", "io", "circle")
 HEX_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 ID_RE = re.compile(r"^[A-Za-z0-9_\-]{1,40}$")
@@ -40,24 +46,30 @@ NO_START = set("，。、；：！？）」』》,.;:!?)%")
 
 TITLE_PX, BODY_PX = 13.0, 11.5          # 节点第一行（标题，加粗）和其余各行的字号
 TITLE_LH, BODY_LH = 17.0, 15.5
-NODE_W = {"vertical": 236.0, "lanes": 156.0, "lr": 176.0}
+NODE_W = {"vertical": 240.0, "lanes": 168.0, "lr": 180.0, "framework": 172.0}
+ICON_SPACE = float(DS.METRICS["icon_space"])     # 节点左边放图标时，文字区让出的宽度
+ICON_BOX = float(DS.METRICS["icon_box"])
+NODE_RADIUS = float(DS.METRICS["node_radius"])
+LANE_RADIUS = float(DS.METRICS["lane_radius"])
+BADGE_R = float(DS.METRICS["badge_r"])
 EDGE_COLOR = "#5F6B66"
 FONT_CSS = "Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif"
 EA_FONT = "微软雅黑"
 
-# 各阶段的配色（底色, 边框）；泳道底色更浅
+# 经典绿主题的配色（底色, 边框）；泳道底色更浅。新图的颜色按所选主题从 diagstyle 取，这里留作颜色名的清单和旧版对照
 PALETTE = {
     "blue": ("#EAF1FA", "#3A6EA5"), "green": ("#E8F3EC", "#2E7D57"), "orange": ("#FDF1E3", "#C27C1A"),
     "purple": ("#F2ECF8", "#7E57A8"), "red": ("#FBECEA", "#B8433A"), "gray": ("#F1F3F2", "#5F6B66"),
-    "teal": ("#E6F4F3", "#2A8C88"), "white": ("#FFFFFF", "#33413A"),
+    "teal": ("#E6F4F3", "#2A8C88"), "white": ("#FFFFFF", "#33413A"), "accent": ("#E8F3EC", "#2E7D57"),
 }
 LANE_BG = {"blue": ("#F6F9FD", "#BFD0E6"), "green": ("#F5FAF6", "#BCD9C7"), "orange": ("#FEF9F2", "#E8CDA3"),
            "purple": ("#F9F6FC", "#D3C3E6"), "red": ("#FDF7F6", "#E5BDB8"), "gray": ("#F8F9F8", "#CDD3D0"),
-           "teal": ("#F4FAFA", "#B5DAD8"), "white": ("#FFFFFF", "#D5DBD7")}
+           "teal": ("#F4FAFA", "#B5DAD8"), "white": ("#FFFFFF", "#D5DBD7"), "accent": ("#F5FAF6", "#BCD9C7")}
 
-LANES_ZH = [("data", "数据中心", "blue"), ("method", "方法设计", "green"), ("sim", "仿真实验", "orange"), ("app", "案例应用", "purple")]
-LANES_EN = [("data", "Data center", "blue"), ("method", "Method design", "green"), ("sim", "Simulation", "orange"),
+LANES_ZH = [("data", "数据中心", "teal"), ("method", "方法设计", "accent"), ("sim", "仿真实验", "orange"), ("app", "案例应用", "purple")]
+LANES_EN = [("data", "Data center", "teal"), ("method", "Method design", "accent"), ("sim", "Simulation", "orange"),
             ("app", "Case study", "purple")]
+PHASES_ZH = "一二三四五六七八九十"
 TITLES = {"zh": "技术路线图", "en": "Technical roadmap"}
 
 TXT = {
@@ -73,7 +85,7 @@ TXT = {
         "case": "案例数据", "case_d": "第一阶段建模 → 第二阶段在线监控", "explain": "报警解释",
         "explain_d": "定位异常变量与发生时刻", "end": "结论与讨论", "iid": "独立同分布", "ar1": "AR(1) φ = {phi}",
         "noise": {"normal": "正态", "t": "t 分布", "gamma": "伽马", "lognormal": "对数正态"},
-        "dataset": "数据集：{name}", "sep": "，", "mine": "我的统计量",
+        "dataset": "数据集：{name}", "sep": "，", "mine": "我的统计量", "subtitle": "以「{name}」为核心的研究流程",
     },
     "en": {
         "source": "Data source", "sim_src": "Simulated process: {model}, {noise} noise, p = {dim}",
@@ -88,9 +100,13 @@ TXT = {
         "case": "Case data", "case_d": "Phase I modelling → Phase II monitoring", "explain": "Alarm interpretation",
         "explain_d": "Locate the faulty variables and onset time", "end": "Conclusions", "iid": "i.i.d.", "ar1": "AR(1) φ = {phi}",
         "noise": {"normal": "normal", "t": "t", "gamma": "gamma", "lognormal": "log-normal"},
-        "dataset": "Dataset: {name}", "sep": ", ", "mine": "My statistic",
+        "dataset": "Dataset: {name}", "sep": ", ", "mine": "My statistic", "subtitle": "Research workflow built around {name}",
     },
 }
+# 自动生成的各个节点配的图标（名字见 diagstyle.js 的 icons）
+ICON_OF = {"d_src": "database", "d_causal": "network", "d_phase1": "chart", "m_stat": "sigma", "m_formula": "document",
+           "m_params": "gear", "s_calib": "target", "s_fault": "bolt", "s_compare": "layers", "s_eval": "flask",
+           "a_case": "factory", "a_explain": "magnifier", "a_end": "flag"}
 CHART_NAMES = {"ewma": "EWMA", "cusum": "CUSUM", "shewhart": "Shewhart", "xbar": "X̄", "hotelling_t2": "Hotelling T²",
                "mewma": "MEWMA", "mcusum": "MCUSUM", "glr": "GLR", "cc": "CC"}
 
@@ -255,8 +271,8 @@ def text_lines(text: str, width_px: float) -> List[Tuple[str, bool]]:
     return out[:12] or [("", True)]
 
 
-def node_size(text: str, shape: str, width: float) -> Tuple[float, float]:
-    inner = width - 22
+def node_size(text: str, shape: str, width: float, icon: bool = False) -> Tuple[float, float]:
+    inner = width - 22 - (ICON_SPACE if icon and shape in DS.ICON_SHAPES else 0.0)
     if shape == "diamond":
         inner = width * 0.62
     elif shape == "circle":
@@ -296,7 +312,10 @@ def build(structure: Dict[str, Any], lang: str = "zh") -> Dict[str, Any]:
     nodes: List[Dict[str, Any]] = []
 
     def add(nid, lane, col, text, shape="round", row=0):
-        nodes.append({"id": nid, "lane": lane, "col": col, "row": row, "text": text, "shape": shape})
+        n = {"id": nid, "lane": lane, "col": col, "row": row, "text": text, "shape": shape, "color": "white"}
+        if ICON_OF.get(nid):
+            n["icon"] = ICON_OF[nid]
+        nodes.append(n)
 
     # ---- 数据中心
     col = 0
@@ -358,9 +377,11 @@ def build(structure: Dict[str, Any], lang: str = "zh") -> Dict[str, Any]:
 
     lanes = [{"id": lid, "label": label, "color": col} for lid, label, col in _lane_defs(lang)]
     edges = _chain_edges(nodes, [ln["id"] for ln in lanes])
-    for n in nodes:
-        n["color"] = next(c for lid, _, c in LANES_ZH if lid == n["lane"])
-    return {"title": TITLES["en" if lang == "en" else "zh"], "lanes": lanes, "nodes": nodes, "edges": edges}
+    for n in nodes:                 # 核心的统计量用主题的强调色，其余节点白底，靠阶段底色和图标区分
+        if n["id"] == "m_stat":
+            n["color"] = "accent"
+    return {"title": TITLES["en" if lang == "en" else "zh"], "subtitle": T["subtitle"].format(name=name), "lang": lang,
+            "lanes": lanes, "nodes": nodes, "edges": edges}
 
 
 def _causal_summary(causal: Dict[str, Any], sep: str = "，") -> Tuple[int, int, str]:

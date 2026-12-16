@@ -50,7 +50,7 @@ SUMMARY_CHARS = 600                # 问答时每张卡片摘要的字数上限
 MAX_ASK_CARDS = 6
 AI_OUTPUT_TOKENS = 3000            # 入库时估计的回答长度
 PRIOR_WEIGHT = 0.3                 # 文献先验案例在 kNN 里的权重（你自己的案例为 1）
-SOURCES = ("builtin", "upload", "repro", "manual")
+SOURCES = ("builtin", "upload", "repro", "manual", "zotero", "obsidian", "refs")   # 后三个见 refimport.py
 SAFE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,79}$")
 PENDING = "待补全"
 
@@ -1173,7 +1173,15 @@ def _write_ingested(built: Dict[str, Any], item: Dict[str, Any]) -> Dict[str, An
     cid = item.get("card_id") or _new_card_id(meta, item["hash"])
     front = dict(built["front"])
     front["content_hash"] = item["hash"][:16]
-    src = item.get("source") if item.get("source") in ("upload", "repro", "manual") else "upload"
+    src = item.get("source") if item.get("source") in SOURCES and item.get("source") != "builtin" else "upload"
+    # 从 Zotero / Obsidian / 文献文件导入时带的标签、回链和笔记（refimport.py）：只补充，不覆盖生成的内容
+    for k, v in (item.get("extra_front") or {}).items():
+        front.setdefault(k, v)
+    sections = OrderedDict(built["sections"])
+    for k, v in (item.get("extra_sections") or {}).items():
+        if v and k not in sections:
+            sections[k] = v
+    built = {**built, "sections": sections}
     existing = cards_dir() / f"{cid}.md"
     if existing.exists():
         try:
