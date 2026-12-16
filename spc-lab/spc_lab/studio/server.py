@@ -22,6 +22,7 @@ from urllib.parse import unquote
 from . import (analysis, api, assistant, auth, causal_api, cc_api, compare, demo, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, phase1_api, profile, projectx, quality_api, refimport, report, repro_api,
                roadmap, samples, securestore, structures, sweep)
 from . import realcases
+from . import update_api
 from . import simfigs
 from . import nnarch_api
 from . import ml_api
@@ -104,6 +105,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **roadmap.ROUTES,
     **projectx.ROUTES,
     **structures.ROUTES,
+    **update_api.ROUTES,   # 软件内更新提醒（GitHub Releases）
     **realcases.ROUTES,   # 案例应用：真实数据集与一键案例分析
     **simfigs.ROUTES,   # 仿真实验的论文图数据
     **nnarch_api.ROUTES,   # 神经网络结构编辑器（方法设计）

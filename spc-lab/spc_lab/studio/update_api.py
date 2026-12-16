@@ -1,0 +1,146 @@
+"""软件内更新提醒：查 GitHub Releases 上有没有比当前更新的版本。
+
+POST /api/update/check   {force?: bool}
+  → {status: latest | update | no_release | error | off, current, latest?, url?, published?, notes?, checked_at, message}
+POST /api/update/settings {auto?: bool}
+  → {auto, last?}
+
+- 只读 GitHub 的公开接口 https://api.github.com/repos/<仓库>/releases/latest，不发送任何个人信息，
+  请求头只有通用的 User-Agent 和 Accept；超时 6 秒；网络不通时返回 error，不影响使用。
+- 仓库还没有发布版本时 GitHub 返回 404：这时返回 no_release（“还没有发布版本”），不算出错。
+- 自动检查（auto，默认开）最多每 24 小时一次，结果缓存在 $SPC_LAB_HOME/update_check.json；
+  在“帮助 → 检查更新”里点按钮会强制重新检查。关闭自动检查后只在手动点按钮时联网。
+- 只返回发布页链接（必须是本仓库在 github.com 上的地址），不自动下载、不自动安装。
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+import urllib.error
+import urllib.request
+from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
+
+from .. import __version__
+
+REPO = "xxxxasy/spc-research-studio"
+API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
+RELEASES_URL = f"https://github.com/{REPO}/releases"
+TIMEOUT = 6.0
+CACHE_SECONDS = 24 * 3600
+_urlopen = urllib.request.urlopen     # 测试里替换成假的，不联网
+
+
+def _state_file() -> Path:
+    from .resources import base_home
+    return base_home() / "update_check.json"
+
+
+def _load() -> Dict[str, Any]:
+    try:
+        d = json.loads(_state_file().read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else {}
+    except (OSError, ValueError):
+        return {}
+
+
+def _save(d: Dict[str, Any]) -> None:
+    p = _state_file()
+    try:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_suffix(".tmp")
+        tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
+        os.replace(tmp, p)
+    except OSError:
+        pass
+
+
+def parse_version(v: Any) -> Optional[Tuple[int, ...]]:
+    """'v1.2.3'、'1.2'、'1.2.3-beta' → (1, 2, 3)；预发布后缀忽略。认不出时返回 None。"""
+    m = re.match(r"^\s*[vV]?(\d+(?:\.\d+){0,3})", str(v or ""))
+    if not m:
+        return None
+    parts = tuple(int(x) for x in m.group(1).split("."))
+    return parts + (0,) * (4 - len(parts))
+
+
+def is_newer(latest: Any, current: Any) -> bool:
+    a, b = parse_version(latest), parse_version(current)
+    return bool(a and b and a > b)
+
+
+def _safe_url(u: Any) -> str:
+    u = str(u or "")
+    return u if u.startswith(f"https://github.com/{REPO}/releases") and not re.search(r"[\s\"'<>]", u) else RELEASES_URL
+
+
+def _fetch() -> Dict[str, Any]:
+    req = urllib.request.Request(API_URL, headers={"Accept": "application/vnd.github+json",
+                                                   "User-Agent": "spc-research-studio-update-check"})
+    try:
+        with _urlopen(req, timeout=TIMEOUT) as r:
+            rel = json.loads(r.read(512 * 1024).decode("utf-8"))
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return {"status": "no_release"}
+        return {"status": "error", "message": f"GitHub 返回 {e.code}"}
+    except (urllib.error.URLError, OSError, ValueError) as e:
+        return {"status": "error", "message": f"连不上 GitHub（{type(e).__name__}）"}
+    if not isinstance(rel, dict) or rel.get("draft"):
+        return {"status": "no_release"}
+    tag = str(rel.get("tag_name") or rel.get("name") or "")[:40]
+    if not parse_version(tag):
+        return {"status": "error", "message": "发布版本号认不出"}
+    notes = re.sub(r"\s+", " ", str(rel.get("body") or "")).strip()[:500]
+    return {"status": "update" if is_newer(tag, __version__) else "latest", "latest": tag,
+            "url": _safe_url(rel.get("html_url")), "published": str(rel.get("published_at") or "")[:10], "notes": notes}
+
+
+MESSAGES = {
+    "latest": "已是最新版本",
+    "update": "有新版本 {latest}",
+    "no_release": "还没有发布版本，你用的就是最新的开发版",
+    "error": "暂时查不到更新：{message}",
+    "off": "自动检查更新已关闭",
+}
+
+
+def check_api(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    req = req or {}
+    force = bool(req.get("force"))
+    st = _load()
+    auto = st.get("auto", True) is not False
+    last = st.get("last") if isinstance(st.get("last"), dict) else None
+    now = time.time()
+    if not force and not auto:
+        res: Dict[str, Any] = {"status": "off"}
+    elif not force and last and now - float(last.get("checked_at") or 0) < CACHE_SECONDS and last.get("current") == __version__:
+        res = dict(last)
+        res["cached"] = True
+    else:
+        res = _fetch()
+        res["checked_at"] = now
+        res["current"] = __version__
+        if res["status"] != "error":
+            st["last"] = res
+            _save(st)
+    res.setdefault("current", __version__)
+    res["auto"] = auto
+    res["releases_url"] = RELEASES_URL
+    msg = MESSAGES.get(res["status"], "")
+    res["text"] = msg.format(latest=res.get("latest", ""), message=res.get("message", ""))
+    return res
+
+
+def settings_api(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    req = req or {}
+    st = _load()
+    if "auto" in req:
+        st["auto"] = bool(req.get("auto"))
+        _save(st)
+    return {"auto": st.get("auto", True) is not False, "current": __version__, "last": st.get("last")}
+
+
+ROUTES = {"/api/update/check": check_api, "/api/update/settings": settings_api}

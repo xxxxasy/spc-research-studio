@@ -1,7 +1,7 @@
 "use strict";
 // 论文复现：① 读入文件 ② AI 读论文（或只用规则提取）③ 核对提取结果 ④ 复现方案 ⑤ 运行与对比。
-// 文件从“方法论”页最上方的统一上传入口进来（选“复现这篇论文”）：method.js 读出文字后调用 reproStartWith(读入结果)，
-// 它在方法论页里建好 <div id="reproBox"> 并从第 ② 步开始。也可以直接调用 reproInit()（找到 #reproBox 时也会自己启动）。
+// 文件从“方法设计”页最上方的统一上传入口进来（选“复现这篇论文”）：method.js 读出文字后调用 reproStartWith(读入结果)，
+// 它在方法设计页里建好 <div id="reproBox"> 并从第 ② 步开始。也可以直接调用 reproInit()（找到 #reproBox 时也会自己启动）。
 // 依赖 common.js（$、el、post、busy、fail、table、figure、svgEl、color、fmt）。
 // 英文界面文字在 REPRO_I18N（主程序合并进 i18n.js 的对照表；这里在 I18N_DICT 存在时也会自动合并）。
 
@@ -98,7 +98,7 @@ function reproDirty() {
 }
 function reproRefTag(ref) { return ref ? el("span", { class: "repro-ref" }, "出处：" + ref) : el("span", { class: "repro-ref" }); }
 
-// ---------------------------------------------------------------- ① 取文字（由方法论页的统一上传入口读入）
+// ---------------------------------------------------------------- ① 取文字（由方法设计页的统一上传入口读入）
 // r：/api/method/read_file 或 /api/repro/extract_text 的结果 {pages, n_pages, chars, engine, warnings, preview, sections, filename}
 function reproStartWith(r) {
   if (!REPRO_INITED) reproInit();
@@ -626,7 +626,7 @@ function reproInit() {
   ["① 读入文件", "② AI 读论文", "③ 核对提取结果", "④ 复现方案", "⑤ 运行与对比"].forEach(t => steps.append(el("span", {}, t)));
   box.append(steps);
 
-  // ①（文件在方法论页最上方上传）
+  // ①（文件在方法设计页最上方上传）
   const p1 = el("div", { class: "panel", id: "reproP1" });
   p1.append(el("h2", {}, "① 读入文件"));
   p1.append(el("p", { class: "small" }, "论文文件在本页最上方的上传入口选择（PDF、Word、LaTeX、Markdown 或粘贴文字），只在本机读取文字，不会执行文件里的任何内容。" +
@@ -758,8 +758,8 @@ const REPRO_I18N = {
   "控制台补的假设（论文没写清的地方）": "Assumptions the console filled in", "没有需要补的假设。": "No assumptions needed.",
   "已保存的自定义统计量编号": "Saved custom statistic id", "用这个编号": "Use this id", "让 AI 起草统计量": "Ask AI to draft the statistic",
   "保存到控制图库并使用": "Save to the chart library and use it",
-  "控制台没有对应的内置图。可以让 AI 按下面的描述起草（用你自己的密钥，只有点了才调用），或在“方法论”页自己写公式/代码，保存后把编号（custom_ 开头）填在这里。":
-    "No built-in chart matches. Ask AI to draft it from the description below (your key, only when you click), or write a formula/code on the Methodology page and enter its id (custom_…) here.",
+  "控制台没有对应的内置图。可以让 AI 按下面的描述起草（用你自己的密钥，只有点了才调用），或在“方法设计”页自己写公式/代码，保存后把编号（custom_ 开头）填在这里。":
+    "No built-in chart matches. Ask AI to draft it from the description below (your key, only when you click), or write a formula/code on the Method design page and enter its id (custom_…) here.",
   "论文": "Paper", "复现 ± SE": "Reproduced ± SE", "相对差": "Rel. diff.", "未运行": "Not run",
   "红色格子：|复现 − 论文| 超过 max(2·SE, 容差%, 论文数值的舍入误差)；把鼠标停在格子上可看可能原因。马尔可夫链的格子没有 ± SE。":
     "Red cells: |reproduced − paper| exceeds max(2·SE, tolerance %, rounding of the paper's value); hover for likely causes. Markov-chain cells have no ± SE.",

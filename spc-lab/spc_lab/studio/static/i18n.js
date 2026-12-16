@@ -1154,9 +1154,9 @@ Object.assign(I18N_DICT, {
     "Name the process and fault combinations you use often; tick the box to store the current process and fault settings of the Simulation page too.",
   "例如：AR(1) φ=0.5，均值偏移": "e.g. AR(1) φ=0.5, mean shift", "附带“模拟”页当前的过程和故障设置": "Include the current process and fault settings of the Simulation page",
   "加入场景": "Add scenario", "已保存场景": "Scenario saved", "自定义统计量": "Custom statistics",
-  "“方法论”页保存的统计量已经自动加入控制图库；在这里把常用的标出来并写备注，方便以后作为对比基准。":
-    "Statistics saved on the Methodology page are already in the chart library; mark the ones you use often here and add notes, so they serve as benchmarks later.",
-  "还没有保存过自定义统计量：到“方法论”页定义并保存。": "No custom statistics yet: define and save one on the Methodology page.",
+  "“方法设计”页保存的统计量已经自动加入控制图库；在这里把常用的标出来并写备注，方便以后作为对比基准。":
+    "Statistics saved on the Method design page are already in the chart library; mark the ones you use often here and add notes, so they serve as benchmarks later.",
+  "还没有保存过自定义统计量：到“方法设计”页定义并保存。": "No custom statistics yet: define and save one on the Method design page.",
   "已在档案里": "Already in profile", "加入档案": "Add to profile", "已加入": "Added",
   "写作风格与术语偏好": "Writing style and terminology",
   "写解读和报告时的习惯，例如“先结论后依据”“用‘报警’不用‘失控信号’”。使用 AI 助手对话、问 AI、AI 解读或 AI 润色报告时，这些偏好（最多约 600 字）会附在发给你自己 AI 接口的请求里；不用 AI 就不会发出。":
@@ -2202,3 +2202,20 @@ Object.assign(I18N_DICT, {
   "（点击选中，可删除）": " (click to select; can be deleted)",
   "（结构在训练后改过：下面是改之前那个结构的结果，重新训练可更新。）": "(The architecture changed after training: the results below are for the earlier architecture. Train again to update them.)",
 });
+
+// 软件内更新提醒（update.js / update_api.py）
+Object.assign(I18N_DICT, {
+  "检查更新": "Check for updates", "正在检查……": "Checking…", "重新检查": "Check again",
+  "当前版本": "Current version", "最新发布版本": "Latest release",
+  "打开发布页（下载新版安装包）": "Open the release page (download the new installer)",
+  "开发者在 GitHub 上发布正式版本后，这里会提醒你。": "You will be told here once a release is published on GitHub.",
+  " 自动检查更新（每天最多一次，只读 GitHub 的公开发布信息）": " Check for updates automatically (at most once a day; only reads public release info on GitHub)",
+  "点开看发布说明和下载链接": "Open the release notes and download link",
+  "已是最新版本": "You have the latest version", "还没有发布版本，你用的就是最新的开发版": "No release published yet; you have the latest development build",
+  "自动检查更新已关闭": "Automatic update checks are off",
+});
+I18N_RULES.push(
+  [/^有新版本 (.+)$/, m => `New version ${m[1]}`],
+  [/^暂时查不到更新：(.+)$/, m => `Could not check for updates: ${m[1]}`],
+  [/^检查失败：(.+)$/, m => `Check failed: ${m[1]}`],
+);

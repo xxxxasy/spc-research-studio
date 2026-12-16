@@ -253,10 +253,10 @@ function pfRenderScenarios(box) {
 }
 
 function pfRenderStats(box) {
-  const p = pfSection("custom_stats", "自定义统计量", "“方法论”页保存的统计量已经自动加入控制图库；在这里把常用的标出来并写备注，方便以后作为对比基准。");
+  const p = pfSection("custom_stats", "自定义统计量", "“方法设计”页保存的统计量已经自动加入控制图库；在这里把常用的标出来并写备注，方便以后作为对比基准。");
   const linked = new Set((PF.data.custom_stats || []).map(x => x.method_id));
   const avail = PF.view.custom_stats_available || [];
-  if (!avail.length) p.append(el("p", { class: "small" }, "还没有保存过自定义统计量：到“方法论”页定义并保存。"));
+  if (!avail.length) p.append(el("p", { class: "small" }, "还没有保存过自定义统计量：到“方法设计”页定义并保存。"));
   avail.forEach(m => {
     const row = el("div"); row.style.cssText = "display:flex;gap:8px;align-items:center;padding:3px 0";
     row.append(el("span", { "data-noi18n": "" }, `${m.name || m.id}（${m.id}）`));
