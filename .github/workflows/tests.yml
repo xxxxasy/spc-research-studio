@@ -2,7 +2,7 @@ name: tests
 
 on:
   push:
-    branches: [main, claude/native-window]
+    branches: [main, claude/native-window, claude/account-corner]
   pull_request:
 
 jobs:
