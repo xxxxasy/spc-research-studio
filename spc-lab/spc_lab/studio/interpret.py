@@ -743,14 +743,14 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
     disp_ratio = est.get("dispersion")
     if disp_ratio is not None:
         if disp_ratio > 1.5:
-            b.add("cautions", f"批与批之间的波动比二项/泊松分布预期的大（离散比 σ_z ≈ {_f(disp_ratio, 2)}），普通 P/U 图会误报很多，建议改用 Laney P′/U′ 图。",
-                  f"Batch-to-batch variation exceeds what the binomial/Poisson model expects (dispersion σ_z ≈ {_f(disp_ratio, 2)}), so a plain P/U chart will raise many false alarms; consider a Laney P′/U′ chart.")
+            b.add("cautions", f"批与批之间的波动比二项/泊松分布预期的大（离散比 $\\sigma_z$ ≈ {_f(disp_ratio, 2)}），普通 P/U 图会误报很多，建议改用 Laney P′/U′ 图。",
+                  f"Batch-to-batch variation exceeds what the binomial/Poisson model expects (dispersion $\\sigma_z$ ≈ {_f(disp_ratio, 2)}), so a plain P/U chart will raise many false alarms; consider a Laney P′/U′ chart.")
         elif disp_ratio < 0.67:
-            b.add("cautions", f"波动比二项/泊松分布预期的小（离散比 σ_z ≈ {_f(disp_ratio, 2)}），控制限偏宽，可能漏报；也可改用 Laney 图。",
-                  f"Variation is smaller than the binomial/Poisson model expects (dispersion σ_z ≈ {_f(disp_ratio, 2)}), so the limits are too wide; a Laney chart may fit better.")
+            b.add("cautions", f"波动比二项/泊松分布预期的小（离散比 $\\sigma_z$ ≈ {_f(disp_ratio, 2)}），控制限偏宽，可能漏报；也可改用 Laney 图。",
+                  f"Variation is smaller than the binomial/Poisson model expects (dispersion $\\sigma_z$ ≈ {_f(disp_ratio, 2)}), so the limits are too wide; a Laney chart may fit better.")
     if est.get("sigma_z") is not None:
-        b.add("findings", f"Laney 调整系数 σ_z = {_f(est['sigma_z'], 3)}：控制限按它放宽（>1）或收窄（<1）。σ_z 接近 1 时普通 P/U 图就够了。",
-              f"Laney adjustment σ_z = {_f(est['sigma_z'], 3)}: the limits are widened (>1) or narrowed (<1) by this factor. If σ_z is close to 1, a plain P/U chart is enough.")
+        b.add("findings", f"Laney 调整系数 $\\sigma_z$ = {_f(est['sigma_z'], 3)}：控制限按它放宽（>1）或收窄（<1）。$\\sigma_z$ 接近 1 时普通 P/U 图就够了。",
+              f"Laney adjustment $\\sigma_z$ = {_f(est['sigma_z'], 3)}: the limits are widened (>1) or narrowed (<1) by this factor. If $\\sigma_z$ is close to 1, a plain P/U chart is enough.")
     if chart in ("p", "np", "laney_p") and est.get("center") is not None:
         nmin = (est.get("size_range") or [None])[0]
         if nmin and est["center"] * nmin < 5:
@@ -800,8 +800,8 @@ def _cc_extra(b: "_B", r: Dict[str, Any], panels: List[Dict[str, Any]], est: Dic
         b.add("cautions", "EWMA 的相邻点高度相关，只用“超出控制限”判异，不套用连串类规则。",
               "Successive EWMA values are strongly correlated, so only 'beyond the limits' is used, not run rules.")
     if chart == "cusum":
-        b.add("findings", f"CUSUM 参数 k = {_f(est.get('k'), 3)}、h = {_f(est.get('h'), 3)}（σ_x̄ 单位）{'，FIR 起点 ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}：在控 ARL₀ ≈ {_f(est.get('arl0'), 1)}（Siegmund 近似）。k 约取要检测偏移量的一半。",
-              f"CUSUM with k = {_f(est.get('k'), 3)}, h = {_f(est.get('h'), 3)} (σ_x̄ units){', FIR head start ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}: in-control ARL₀ ≈ {_f(est.get('arl0'), 1)} (Siegmund approximation). Choose k about half the shift to detect.")
+        b.add("findings", f"CUSUM 参数 k = {_f(est.get('k'), 3)}、h = {_f(est.get('h'), 3)}（$\\sigma_{{\\bar{{x}}}}$ 单位）{'，FIR 起点 ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}：在控 ARL₀ ≈ {_f(est.get('arl0'), 1)}（Siegmund 近似）。k 约取要检测偏移量的一半。",
+              f"CUSUM with k = {_f(est.get('k'), 3)}, h = {_f(est.get('h'), 3)} ($\\sigma_{{\\bar{{x}}}}$ units){', FIR head start ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}: in-control ARL₀ ≈ {_f(est.get('arl0'), 1)} (Siegmund approximation). Choose k about half the shift to detect.")
         sh = [s for p in panels for s in p.get("shifts", [])]
         if sh:
             s0 = sh[0]
@@ -811,8 +811,8 @@ def _cc_extra(b: "_B", r: Dict[str, Any], panels: List[Dict[str, Any]], est: Dic
     if chart == "ma":
         b.add("cautions", "移动平均图的相邻点相关，只用“超出控制限”判异。", "Successive moving averages are correlated, so only 'beyond the limits' is used.")
     if chart in ("imr_r", "imr_s") and est.get("sigma_within") is not None:
-        b.add("findings", f"组内 σ = {_f(est['sigma_within'], 4)}，组间 σ ≈ {_f(est.get('sigma_between'), 4)}，组间/组内合成 σ = {_f(est.get('sigma_bw_total'), 4)}。组间波动明显时，普通 Xbar 图的控制限过窄、会误报很多，这时 I-MR-R/S 图更合适。",
-              f"Within σ = {_f(est['sigma_within'], 4)}, between σ ≈ {_f(est.get('sigma_between'), 4)}, between/within σ = {_f(est.get('sigma_bw_total'), 4)}. When the between-subgroup variation is large, an ordinary Xbar chart's limits are too narrow; the I-MR-R/S chart is the better choice.")
+        b.add("findings", f"组内 σ = {_f(est['sigma_within'], 4)}，组间 σ ≈ {_f(est.get('sigma_between'), 4)}，组间/组内合成 σ = {_f(est.get('sigma_bw_total'), 4)}。组间波动明显时，普通 X̄ 图的控制限过窄、会误报很多，这时 I-MR-R/S 图更合适。",
+              f"Within σ = {_f(est['sigma_within'], 4)}, between σ ≈ {_f(est.get('sigma_between'), 4)}, between/within σ = {_f(est.get('sigma_bw_total'), 4)}. When the between-subgroup variation is large, an ordinary X̄ chart's limits are too narrow; the I-MR-R/S chart is the better choice.")
     if chart in ("t2", "gv"):
         for p in panels:
             for c in (p.get("contributions") or [])[:3]:

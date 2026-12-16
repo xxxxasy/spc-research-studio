@@ -82,18 +82,19 @@ FAULT_NAMES = {
     "none": ("无故障", "No fault"),
 }
 FAULT_HINTS = {
-    "mean_shift": "t≥τ 起均值偏移 δ 个标准差（廓线：截距偏移 δσ；计数：速率增加 δ 个标准差）。",
-    "sd_scale": "标准差乘以 1+δ。", "variance_scale": "方差乘以 1+δ。",
-    "drift": "均值按 δ·(t−τ+1)/漂移周期 线性增长。", "quad_drift": "均值按 δ·((t−τ+1)/漂移周期)² 加速增长。",
-    "exp_drift": "均值按 δ·(exp((t−τ+1)/漂移周期)−1) 增长（指数截断在 50）。",
-    "cyclic": "均值叠加正弦波 δ·sin(2π(t−τ+1)/周期)。", "spike": "t≥τ 起每个时刻以一定概率出现 ±δ 的离群点。",
-    "mixture": "t≥τ 起观测以一定概率来自均值偏移 δ 的第二个总体。", "sawtooth": "均值按 +δ, −δ, +δ… 交替。",
-    "meas_error": "t≥τ 起叠加标准差 δ 的测量误差。", "sparse_shift": "只在指定的几个变量上偏移 δ 个标准差。",
-    "sequential": "故障沿指定变量依次出现：第 i 个变量从 τ + i·间隔 起偏移。",
-    "corr_change": "t≥τ 起变量间相关系数换成新值（结构类型不变）。",
-    "ar_change": "t≥τ 起 AR 系数变为新值，边际方差保持不变。",
-    "profile_slope": "t≥τ 起廓线斜率增加 δσ（Kang & Albin 2000 中的斜率偏移）。",
-    "profile_shape": "t≥τ 起在廓线中部叠加高度 δσ 的局部凸起（形状改变，整体水平基本不变）。",
+    "mean_shift": "$t \\ge \\tau$ 起均值偏移 $\\delta$ 个标准差（廓线：截距偏移 $\\delta\\sigma$；计数：速率增加 $\\delta$ 个标准差）。",
+    "sd_scale": "标准差乘以 $1+\\delta$。", "variance_scale": "方差乘以 $1+\\delta$。",
+    "drift": "均值按 $\\delta\\,(t-\\tau+1)/T_{\\mathrm{d}}$ 线性增长（$T_{\\mathrm{d}}$ 为漂移周期）。",
+    "quad_drift": "均值按 $\\delta\\,((t-\\tau+1)/T_{\\mathrm{d}})^2$ 加速增长（$T_{\\mathrm{d}}$ 为漂移周期）。",
+    "exp_drift": "均值按 $\\delta\\,(\\exp((t-\\tau+1)/T_{\\mathrm{d}})-1)$ 增长（指数部分截断在 50）。",
+    "cyclic": "均值叠加正弦波 $\\delta \\sin(2\\pi(t-\\tau+1)/T)$，$T$ 为周期。", "spike": "$t \\ge \\tau$ 起每个时刻以一定概率出现 $\\pm\\delta$ 的离群点。",
+    "mixture": "$t \\ge \\tau$ 起观测以一定概率来自均值偏移 $\\delta$ 的第二个总体。", "sawtooth": "均值按 $+\\delta, -\\delta, +\\delta, \\ldots$ 交替。",
+    "meas_error": "$t \\ge \\tau$ 起叠加标准差为 $\\delta$ 的测量误差。", "sparse_shift": "只在指定的几个变量上偏移 $\\delta$ 个标准差。",
+    "sequential": "故障沿指定变量依次出现：第 $i$ 个变量从 $\\tau + i\\cdot$间隔 起偏移。",
+    "corr_change": "$t \\ge \\tau$ 起变量间相关系数换成新值（结构类型不变）。",
+    "ar_change": "$t \\ge \\tau$ 起滞后 1 期的 AR 系数 $\\phi_1$ 变为新值，边际方差保持不变。",
+    "profile_slope": "$t \\ge \\tau$ 起廓线斜率增加 $\\delta\\sigma$（Kang & Albin 2000 中的斜率偏移）。",
+    "profile_shape": "$t \\ge \\tau$ 起在廓线中部叠加高度为 $\\delta\\sigma$ 的局部凸起（形状改变，整体水平基本不变）。",
 }
 
 
@@ -102,8 +103,8 @@ def _P(key, zh, en, default, lo=None, hi=None, kind="float", choices=None, help_
             "choices": choices, "help_zh": help_zh}
 
 
-_MU = _P("mu", "均值 μ", "Mean μ", 0.0, -1e6, 1e6)
-_SIG = _P("sigma", "标准差 σ", "SD σ", 1.0, 1e-9, 1e6)
+_MU = _P("mu", "均值 $\\mu$", "Mean $\\mu$", 0.0, -1e6, 1e6)
+_SIG = _P("sigma", "标准差 $\\sigma$", "SD $\\sigma$", 1.0, 1e-9, 1e6)
 
 # ---------------------------------------------------------------------- 分层过程（仿 TE 结构的简化示意）
 TE_LAYERS = [
@@ -140,114 +141,114 @@ def _causal_template_choices() -> List[str]:
 # ---------------------------------------------------------------------- 目录
 STRUCTURES: List[Dict[str, Any]] = [
     {"key": "iid_normal", "group": "单变量", "name_zh": "独立正态（Shewhart 基本模型）", "name_en": "IID normal",
-     "desc_zh": "观测独立同分布 N(μ, σ²)，是 Shewhart、EWMA、CUSUM 控制图的基本假设，常用来检验均值偏移和方差变化。",
-     "desc_en": "Independent N(μ, σ²) observations — the textbook assumption behind Shewhart, EWMA and CUSUM charts.",
+     "desc_zh": "观测独立同分布 $N(\\mu,\\sigma^2)$，是 Shewhart、EWMA、CUSUM 控制图的基本假设，常用来检验均值偏移和方差变化。",
+     "desc_en": "Independent $N(\\mu,\\sigma^2)$ observations — the textbook assumption behind Shewhart, EWMA and CUSUM charts.",
      "refs": ["montgomery"], "charts_zh": "Shewhart X、EWMA、CUSUM", "viz": "ts",
      "params": [_MU, _SIG], "faults": UNI_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.0}},
     {"key": "ar1", "group": "自相关", "name_zh": "AR(1) 自相关过程", "name_en": "AR(1) process",
-     "desc_zh": "x_t − μ = φ(x_{t−1} − μ) + a_t，边际标准差为 σ。正自相关会让按独立假设设计的控制图频繁误报。",
-     "desc_en": "x_t − μ = φ(x_{t−1} − μ) + a_t with marginal SD σ; positive φ inflates false alarms of iid charts.",
+     "desc_zh": "$x_t-\\mu=\\phi(x_{t-1}-\\mu)+a_t$，边际标准差为 $\\sigma$。正自相关会让按独立假设设计的控制图频繁误报。",
+     "desc_en": "$x_t-\\mu=\\phi(x_{t-1}-\\mu)+a_t$ with marginal SD $\\sigma$; positive $\\phi$ inflates false alarms of iid charts.",
      "refs": ["alwan_roberts", "montgomery"], "charts_zh": "残差图（特殊原因图）、按自相关校准的 EWMA", "viz": "ts",
-     "params": [_P("phi", "自回归系数 φ", "AR coefficient φ", 0.5, -0.99, 0.99), _MU, _SIG],
+     "params": [_P("phi", "自回归系数 $\\phi$", "AR coefficient $\\phi$", 0.5, -0.99, 0.99), _MU, _SIG],
      "faults": UNI_FAULTS + ("ar_change",), "default_fault": {"type": "mean_shift", "delta": 1.0}},
     {"key": "ar1_noise", "group": "自相关", "name_zh": "AR(1) 加随机误差（Lu & Reynolds 模型）", "name_en": "AR(1) plus error (Lu & Reynolds)",
-     "desc_zh": "x_t = μ_t + ε_t，μ_t 是 AR(1) 过程、ε_t 是独立误差；ψ 为 AR 部分占总方差的比例。"
+     "desc_zh": "$x_t=\\mu_t+\\varepsilon_t$，$\\mu_t$ 是 AR(1) 过程、$\\varepsilon_t$ 是独立误差；$\\psi$ 为 AR 部分占总方差的比例。"
                 "Lu & Reynolds (1999) 用这一模型研究自相关过程的 EWMA 图，它等价于 ARMA(1,1)。",
-     "desc_en": "x_t = μ_t + ε_t with AR(1) μ_t and independent error ε_t; ψ = share of variance from the AR part. "
+     "desc_en": "$x_t=\\mu_t+\\varepsilon_t$ with AR(1) $\\mu_t$ and independent error $\\varepsilon_t$; $\\psi$ = share of variance from the AR part. "
                 "Studied by Lu & Reynolds (1999); equivalent to an ARMA(1,1).",
      "refs": ["lu_reynolds"], "charts_zh": "观测值 EWMA、残差 EWMA", "viz": "ts",
-     "params": [_P("phi", "自回归系数 φ", "AR coefficient φ", 0.8, -0.99, 0.99),
-                _P("psi", "AR 部分方差占比 ψ", "AR variance share ψ", 0.5, 0.0, 1.0), _MU, _SIG],
+     "params": [_P("phi", "自回归系数 $\\phi$", "AR coefficient $\\phi$", 0.8, -0.99, 0.99),
+                _P("psi", "AR 部分方差占比 $\\psi$", "AR variance share $\\psi$", 0.5, 0.0, 1.0), _MU, _SIG],
      "faults": UNI_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.0}},
     {"key": "arma11", "group": "自相关", "name_zh": "ARMA(1,1) 过程", "name_en": "ARMA(1,1) process",
-     "desc_zh": "x_t − μ = φ(x_{t−1} − μ) + a_t − θ a_{t−1}（Box–Jenkins 记号），边际标准差为 σ。",
-     "desc_en": "x_t − μ = φ(x_{t−1} − μ) + a_t − θ a_{t−1} (Box–Jenkins notation), marginal SD σ.",
+     "desc_zh": "$x_t-\\mu=\\phi(x_{t-1}-\\mu)+a_t-\\theta a_{t-1}$（Box–Jenkins 记号），边际标准差为 $\\sigma$。",
+     "desc_en": "$x_t-\\mu=\\phi(x_{t-1}-\\mu)+a_t-\\theta a_{t-1}$ (Box–Jenkins notation), marginal SD $\\sigma$.",
      "refs": ["bjr", "lu_reynolds"], "charts_zh": "残差图、观测值 EWMA", "viz": "ts",
-     "params": [_P("phi", "自回归系数 φ", "AR coefficient φ", 0.7, -0.99, 0.99),
-                _P("theta", "移动平均系数 θ", "MA coefficient θ", 0.3, -0.99, 0.99), _MU, _SIG],
+     "params": [_P("phi", "自回归系数 $\\phi$", "AR coefficient $\\phi$", 0.7, -0.99, 0.99),
+                _P("theta", "移动平均系数 $\\theta$", "MA coefficient $\\theta$", 0.3, -0.99, 0.99), _MU, _SIG],
      "faults": UNI_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.0}},
     {"key": "mvn_cs", "group": "多元", "name_zh": "多元正态 · 等相关（复合对称）", "name_en": "MVN, compound symmetry",
-     "desc_zh": "p 个变量两两相关系数都为 ρ。多元 T²、MEWMA、MCUSUM 的标准模拟设定；"
+     "desc_zh": "$p$ 个变量两两相关系数都为 $\\rho$。多元 T²、MEWMA、MCUSUM 的标准模拟设定；"
                 "MEWMA 的 ARL 只依赖非中心参数，相关结构主要影响“同样的偏移量在马氏距离下有多大”。",
-     "desc_en": "All pairs correlated ρ. Standard setting for T², MEWMA and MCUSUM; MEWMA ARL depends only on the "
+     "desc_en": "All pairs correlated $\\rho$. Standard setting for T², MEWMA and MCUSUM; MEWMA ARL depends only on the "
                 "noncentrality, so the structure matters through the Mahalanobis size of a shift.",
      "refs": ["hotelling", "lowry", "crosier"], "charts_zh": "Hotelling T²、MEWMA、MCUSUM", "viz": "corr",
-     "params": [_P("p", "变量个数 p", "Variables p", 5, 2, 30, "int"), _P("rho", "相关系数 ρ", "Correlation ρ", 0.5, -0.99, 0.99)],
+     "params": [_P("p", "变量个数 $p$", "Variables $p$", 5, 2, 30, "int"), _P("rho", "相关系数 $\\rho$", "Correlation $\\rho$", 0.5, -0.99, 0.99)],
      "faults": MV_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.0, "vars": [0]}},
     {"key": "mvn_toeplitz", "group": "多元", "name_zh": "多元正态 · 递减相关（AR(1) 型 / Toeplitz）", "name_en": "MVN, AR(1)-type (Toeplitz)",
-     "desc_zh": "相关系数 ρ^|i−j| 随变量间隔递减，相邻变量最相关，适合传感器沿生产线排列的情形。",
-     "desc_en": "Correlation ρ^|i−j| decays with distance — neighbouring sensors are most correlated.",
+     "desc_zh": "相关系数 $\\rho^{|i-j|}$ 随变量间隔递减，相邻变量最相关，适合传感器沿生产线排列的情形。",
+     "desc_en": "Correlation $\\rho^{|i-j|}$ decays with distance — neighbouring sensors are most correlated.",
      "refs": ["lowry", "crosier"], "charts_zh": "MEWMA、MCUSUM", "viz": "corr",
-     "params": [_P("p", "变量个数 p", "Variables p", 8, 2, 30, "int"), _P("rho", "相关系数 ρ", "Correlation ρ", 0.5, -0.99, 0.99)],
+     "params": [_P("p", "变量个数 $p$", "Variables $p$", 8, 2, 30, "int"), _P("rho", "相关系数 $\\rho$", "Correlation $\\rho$", 0.5, -0.99, 0.99)],
      "faults": MV_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.0, "vars": [0]}},
     {"key": "mvn_block", "group": "多元", "name_zh": "多元正态 · 分块相关", "name_en": "MVN, block correlation",
-     "desc_zh": "变量分成若干组：组内相关 ρ_in、组间相关 ρ_out，类似“同一工段的传感器彼此相关、工段之间弱相关”。"
+     "desc_zh": "变量分成若干组：组内相关 $\\rho_{\\mathrm{in}}$、组间相关 $\\rho_{\\mathrm{out}}$，类似“同一工段的传感器彼此相关、工段之间弱相关”。"
                 "（本控制台的常用设定，没有单一出处。）",
-     "desc_en": "Variables in blocks: within-block correlation ρ_in, between-block ρ_out (no single source).",
+     "desc_en": "Variables in blocks: within-block correlation $\\rho_{\\mathrm{in}}$, between-block $\\rho_{\\mathrm{out}}$ (no single source).",
      "refs": ["lowry"], "charts_zh": "MEWMA、分组 T²", "viz": "corr",
-     "params": [_P("p", "变量个数 p", "Variables p", 9, 2, 30, "int"), _P("blocks", "组数", "Blocks", 3, 1, 10, "int"),
-                _P("rho_in", "组内相关 ρ_in", "Within ρ_in", 0.7, -0.99, 0.99),
-                _P("rho_out", "组间相关 ρ_out", "Between ρ_out", 0.1, -0.99, 0.99)],
+     "params": [_P("p", "变量个数 $p$", "Variables $p$", 9, 2, 30, "int"), _P("blocks", "组数", "Blocks", 3, 1, 10, "int"),
+                _P("rho_in", "组内相关 $\\rho_{\\mathrm{in}}$", "Within $\\rho_{\\mathrm{in}}$", 0.7, -0.99, 0.99),
+                _P("rho_out", "组间相关 $\\rho_{\\mathrm{out}}$", "Between $\\rho_{\\mathrm{out}}$", 0.1, -0.99, 0.99)],
      "faults": MV_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.0, "vars": [0]}},
     {"key": "hd_sparse", "group": "多元", "name_zh": "高维稀疏偏移", "name_en": "High-dimensional sparse shift",
-     "desc_zh": "变量很多（默认 p = 30，递减相关），故障只出现在少数几个变量上。Zou & Qiu (2009) 讨论的正是这种"
+     "desc_zh": "变量很多（默认 $p=30$，递减相关），故障只出现在少数几个变量上。Zou & Qiu (2009) 讨论的正是这种"
                 "“只有少数变量偏移、事先不知道是哪几个”的情形，它们用 LASSO 先选变量再监控。",
      "desc_en": "Many variables, only a few shift (unknown which) — the setting motivating LASSO-based MSPC (Zou & Qiu 2009).",
      "refs": ["zou_qiu"], "charts_zh": "LASSO-MEWMA（LEWMA）、MEWMA", "viz": "corr",
-     "params": [_P("p", "变量个数 p", "Variables p", 30, 5, 100, "int"),
-                _P("rho", "递减相关 ρ（ρ^|i−j|）", "Toeplitz ρ", 0.5, -0.99, 0.99)],
+     "params": [_P("p", "变量个数 $p$", "Variables $p$", 30, 5, 100, "int"),
+                _P("rho", "递减相关 $\\rho$（相关为 $\\rho^{|i-j|}$）", "Toeplitz $\\rho$", 0.5, -0.99, 0.99)],
      "faults": MV_FAULTS, "default_fault": {"type": "sparse_shift", "delta": 1.0, "vars": [2, 9, 17]}},
     {"key": "poisson", "group": "计数", "name_zh": "泊松计数（c 图）", "name_en": "Poisson counts (c chart)",
-     "desc_zh": "每个时刻的缺陷数服从泊松分布 Poisson(λ)。均值类故障按“速率增加 δ 个标准差”施加：λ → λ + δ√λ。",
-     "desc_en": "Defect counts ~ Poisson(λ); mean faults raise the rate by δ standard deviations: λ → λ + δ√λ.",
+     "desc_zh": "每个时刻的缺陷数服从泊松分布 $\\mathrm{Poisson}(\\lambda)$。均值类故障按“速率增加 $\\delta$ 个标准差”施加：$\\lambda \\to \\lambda+\\delta\\sqrt{\\lambda}$。",
+     "desc_en": "Defect counts $\\sim \\mathrm{Poisson}(\\lambda)$; mean faults raise the rate by $\\delta$ standard deviations: $\\lambda \\to \\lambda+\\delta\\sqrt{\\lambda}$.",
      "refs": ["montgomery", "lucas"], "charts_zh": "c 图、泊松 CUSUM", "viz": "pmf",
-     "params": [_P("lam", "平均缺陷数 λ", "Rate λ", 4.0, 0.01, 1e5)],
+     "params": [_P("lam", "平均缺陷数 $\\lambda$", "Rate $\\lambda$", 4.0, 0.01, 1e5)],
      "faults": COUNT_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.0}},
     {"key": "binomial", "group": "计数", "name_zh": "二项不合格品数（p 图 / np 图）", "name_en": "Binomial nonconforming (p chart)",
-     "desc_zh": "每批检验 n 件，不合格品数服从 Binomial(n, p)。均值类故障按 p → p + δ√(p(1−p)/n) 施加。",
-     "desc_en": "Nonconforming in samples of n ~ Binomial(n, p); mean faults use p → p + δ√(p(1−p)/n).",
+     "desc_zh": "每批检验 $n$ 件，不合格品数服从 $\\mathrm{Binomial}(n,p)$。均值类故障按 $p \\to p+\\delta\\sqrt{p(1-p)/n}$ 施加。",
+     "desc_en": "Nonconforming in samples of $n$ $\\sim \\mathrm{Binomial}(n,p)$; mean faults use $p \\to p+\\delta\\sqrt{p(1-p)/n}$.",
      "refs": ["montgomery"], "charts_zh": "p 图、np 图、二项 CUSUM", "viz": "pmf",
-     "params": [_P("n_trials", "每批件数 n", "Sample size n", 50, 1, 100000, "int"),
-                _P("p", "不合格品率 p", "Nonconforming rate p", 0.1, 0.0001, 0.9999)],
+     "params": [_P("n_trials", "每批件数 $n$", "Sample size $n$", 50, 1, 100000, "int"),
+                _P("p", "不合格品率 $p$", "Nonconforming rate $p$", 0.1, 0.0001, 0.9999)],
      "faults": COUNT_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.5}},
     {"key": "linear_profile", "group": "廓线", "name_zh": "线性廓线（Kang & Albin 设定）", "name_en": "Linear profile (Kang & Albin)",
-     "desc_zh": "每个时刻测一条廓线 y = β₀ + β₁x + ε，默认 β₀ = 3、β₁ = 2、x = 2, 4, 6, 8、σ = 1，"
+     "desc_zh": "每个时刻测一条廓线 $y=\\beta_0+\\beta_1 x+\\varepsilon$，默认 $\\beta_0=3$、$\\beta_1=2$、$x=2,4,6,8$、$\\sigma=1$，"
                 "与 Kang & Albin (2000) 和 Kim, Mahmoud & Woodall (2003) 的模拟设定相同。数据每行是一条廓线，另附截距、斜率和残差标准差的估计。",
-     "desc_en": "One profile y = β₀ + β₁x + ε per time; default β₀ = 3, β₁ = 2, x = 2, 4, 6, 8, σ = 1 as in "
+     "desc_en": "One profile $y=\\beta_0+\\beta_1 x+\\varepsilon$ per time; default $\\beta_0=3$, $\\beta_1=2$, $x=2,4,6,8$, $\\sigma=1$ as in "
                 "Kang & Albin (2000) and Kim, Mahmoud & Woodall (2003). Each row is a profile, with fitted intercept, slope and SD.",
      "refs": ["kang_albin", "kmw", "woodall2004"], "charts_zh": "截距 / 斜率 / 方差三个 EWMA 图（KMW）、T² 图", "viz": "profile",
-     "params": [_P("b0", "截距 β₀", "Intercept β₀", 3.0, -1e6, 1e6), _P("b1", "斜率 β₁", "Slope β₁", 2.0, -1e6, 1e6),
-                _P("x_min", "x 最小值", "x min", 2.0, -1e6, 1e6), _P("x_max", "x 最大值", "x max", 8.0, -1e6, 1e6),
+     "params": [_P("b0", "截距 $\\beta_0$", "Intercept $\\beta_0$", 3.0, -1e6, 1e6), _P("b1", "斜率 $\\beta_1$", "Slope $\\beta_1$", 2.0, -1e6, 1e6),
+                _P("x_min", "$x$ 最小值", "$x$ min", 2.0, -1e6, 1e6), _P("x_max", "$x$ 最大值", "$x$ max", 8.0, -1e6, 1e6),
                 _P("points", "每条廓线的点数", "Points per profile", 4, 3, 50, "int"), _SIG],
      "faults": PROFILE_FAULTS, "default_fault": {"type": "profile_slope", "delta": 0.2}},
     {"key": "nonlinear_profile", "group": "廓线", "name_zh": "非线性廓线（S 形示例）", "name_en": "Nonlinear profile (S-shaped)",
-     "desc_zh": "每条廓线 y = A / (1 + exp(−k(x − x₀))) + ε，x 在 [0, 1] 上等距取点。形状是示例（常见于剂量-响应、升温曲线），"
+     "desc_zh": "每条廓线 $y=A/(1+\\exp(-k(x-x_0)))+\\varepsilon$，$x$ 在 $[0,1]$ 上等距取点。形状是示例（常见于剂量-响应、升温曲线），"
                 "非线性廓线监控的综述见 Woodall et al. (2004)。",
-     "desc_en": "Profiles y = A / (1 + exp(−k(x − x₀))) + ε on an equally spaced grid in [0, 1]; an illustrative shape. "
+     "desc_en": "Profiles $y=A/(1+\\exp(-k(x-x_0)))+\\varepsilon$ on an equally spaced grid in $[0,1]$; an illustrative shape. "
                 "See Woodall et al. (2004) for nonlinear profile monitoring.",
      "refs": ["woodall2004"], "charts_zh": "按廓线残差的 T² / EWMA、函数型主成分", "viz": "profile",
-     "params": [_P("amp", "幅度 A", "Amplitude A", 10.0, -1e6, 1e6), _P("k", "陡峭程度 k", "Steepness k", 10.0, 0.01, 1000),
-                _P("x0", "中点 x₀", "Midpoint x₀", 0.5, 0.0, 1.0), _P("points", "每条廓线的点数", "Points per profile", 20, 5, 100, "int"),
-                _P("sigma", "噪声标准差 σ", "Noise SD σ", 0.5, 1e-9, 1e6)],
+     "params": [_P("amp", "幅度 $A$", "Amplitude $A$", 10.0, -1e6, 1e6), _P("k", "陡峭程度 $k$", "Steepness $k$", 10.0, 0.01, 1000),
+                _P("x0", "中点 $x_0$", "Midpoint $x_0$", 0.5, 0.0, 1.0), _P("points", "每条廓线的点数", "Points per profile", 20, 5, 100, "int"),
+                _P("sigma", "噪声标准差 $\\sigma$", "Noise SD $\\sigma$", 0.5, 1e-9, 1e6)],
      "faults": NLPROFILE_FAULTS, "default_fault": {"type": "profile_shape", "delta": 2.0}},
     {"key": "nonnormal_gamma", "group": "非正态", "name_zh": "伽马分布（右偏）", "name_en": "Gamma (skewed)",
-     "desc_zh": "观测服从形状为 k 的伽马分布，再标准化到均值 μ、标准差 σ；k 越小越偏。Borror, Montgomery & Runger (1999) "
+     "desc_zh": "观测服从形状为 $k$ 的伽马分布，再标准化到均值 $\\mu$、标准差 $\\sigma$；$k$ 越小越偏。Borror, Montgomery & Runger (1999) "
                 "用伽马和 t 分布检验 EWMA 图对非正态的稳健性。",
-     "desc_en": "Gamma with shape k, standardised to mean μ and SD σ; smaller k = more skew. Used by Borror et al. (1999).",
+     "desc_en": "Gamma with shape $k$, standardised to mean $\\mu$ and SD $\\sigma$; smaller $k$ = more skew. Used by Borror et al. (1999).",
      "refs": ["borror"], "charts_zh": "小 λ 的 EWMA（稳健）、Shewhart 个体图（不稳健）", "viz": "density",
-     "params": [_P("shape", "形状 k", "Shape k", 2.0, 0.1, 1000), _MU, _SIG],
+     "params": [_P("shape", "形状 $k$", "Shape $k$", 2.0, 0.1, 1000), _MU, _SIG],
      "faults": UNI_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.0}},
     {"key": "nonnormal_t", "group": "非正态", "name_zh": "t 分布（厚尾）", "name_en": "Student t (heavy tails)",
-     "desc_zh": "观测服从自由度为 ν 的 t 分布，标准化到均值 μ、标准差 σ；ν 越小尾部越厚，个体图误报越多。",
-     "desc_en": "Student t with ν degrees of freedom, standardised; heavier tails for small ν.",
+     "desc_zh": "观测服从自由度为 $\\nu$ 的 $t$ 分布，标准化到均值 $\\mu$、标准差 $\\sigma$；$\\nu$ 越小尾部越厚，个体图误报越多。",
+     "desc_en": "Student $t$ with $\\nu$ degrees of freedom, standardised; heavier tails for small ν.",
      "refs": ["borror"], "charts_zh": "小 λ 的 EWMA、稳健控制图", "viz": "density",
-     "params": [_P("df", "自由度 ν（> 2）", "Degrees of freedom ν (> 2)", 4.0, 2.1, 1000), _MU, _SIG],
+     "params": [_P("df", "自由度 $\\nu$（$\\nu > 2$）", "Degrees of freedom $\\nu$ ($\\nu > 2$)", 4.0, 2.1, 1000), _MU, _SIG],
      "faults": UNI_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.0}},
     {"key": "nonnormal_lognormal", "group": "非正态", "name_zh": "对数正态（右偏）", "name_en": "Lognormal (skewed)",
-     "desc_zh": "log 观测服从 N(0, s²)，再标准化到均值 μ、标准差 σ；s 越大越偏，常见于浓度、粗糙度等只能取正值的指标。",
-     "desc_en": "log x ~ N(0, s²), standardised to mean μ and SD σ; larger s = more skew.",
+     "desc_zh": "$\\log x$ 服从 $N(0,s^2)$，再标准化到均值 $\\mu$、标准差 $\\sigma$；$s$ 越大越偏，常见于浓度、粗糙度等只能取正值的指标。",
+     "desc_en": "$\\log x \\sim N(0,s^2)$, standardised to mean $\\mu$ and SD $\\sigma$; larger $s$ = more skew.",
      "refs": ["montgomery"], "charts_zh": "对数变换后的控制图、非参数控制图", "viz": "density",
-     "params": [_P("s", "对数尺度 s", "Log-scale s", 0.5, 0.05, 2.0), _MU, _SIG],
+     "params": [_P("s", "对数尺度 $s$", "Log-scale $s$", 0.5, 0.05, 2.0), _MU, _SIG],
      "faults": UNI_FAULTS, "default_fault": {"type": "mean_shift", "delta": 1.0}},
     {"key": "te_like", "group": "过程结构", "name_zh": "分层化工过程（仿 TE 结构的简化示意）", "name_en": "Layered plant (simplified TE-like)",
      "desc_zh": "仿照 Tennessee Eastman 过程的分层结构：进料 → 反应器 → 分离器 → 汽提塔 → 产品质量，共 15 个变量，"
@@ -269,17 +270,17 @@ BY_KEY = {s["key"]: s for s in STRUCTURES}
 
 
 def _fault_param_list(ftype: str) -> List[Dict[str, Any]]:
-    out = [_P("delta", "幅度 δ", "Size δ", 1.0, -100, 100), _P("tau", "故障起点 τ", "Change point τ", 100, 1, None, "int")]
+    out = [_P("delta", "幅度 $\\delta$", "Size $\\delta$", 1.0, -100, 100), _P("tau", "故障起点 $\\tau$", "Change point $\\tau$", 100, 1, None, "int")]
     if ftype in ("drift", "quad_drift", "exp_drift"):
-        out.append(_P("drift_period", "漂移周期", "Drift period", 50.0, 1, 1e6))
+        out.append(_P("drift_period", "漂移周期 $T_{\\mathrm{d}}$", "Drift period $T_{\\mathrm{d}}$", 50.0, 1, 1e6))
     if ftype == "cyclic":
-        out.append(_P("period", "周期", "Period", 20.0, 2, 1e6))
+        out.append(_P("period", "周期 $T$", "Period $T$", 20.0, 2, 1e6))
     if ftype == "spike":
         out.append(_P("spike_prob", "每步出现概率", "Probability per step", 0.05, 0, 1))
     if ftype == "mixture":
         out.append(_P("mix_prob", "来自偏移总体的概率", "Mixture probability", 0.5, 0, 1))
     if ftype == "ar_change":
-        out = [out[1], _P("phi_new", "新的 AR 系数", "New AR coefficient", 0.0, -0.99, 0.99)]
+        out = [out[1], _P("phi_new", "新的 AR 系数 $\\phi_1$", "New AR coefficient $\\phi_1$", 0.0, -0.99, 0.99)]
     if ftype == "corr_change":
         out = [out[1], _P("corr_new", "新的相关系数", "New correlation", 0.0, -0.99, 0.99)]
     if ftype == "sequential":
@@ -293,6 +294,7 @@ def catalog_api(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         it = {k: v for k, v in s.items() if k != "refs"}
         it["refs"] = [{"key": r, "text": REFS[r]} for r in s["refs"]]
         it["faults"] = list(s["faults"])
+        it["editable"] = editable_kind(s["key"])
         if s["key"] == "causal_sem":
             it["templates"] = [{"key": t["key"], "name": t["name"], "name_en": t.get("name_en", t["name"])} for t in causal.TEMPLATES]
         items.append(it)
@@ -327,12 +329,192 @@ def _params(s: Dict[str, Any], raw: Any) -> Dict[str, Any]:
     if s["key"] == "linear_profile" and not out["x_max"] > out["x_min"]:
         raise InputError("x 最大值须大于 x 最小值")
     if s["key"] == "mvn_cs" and not -1.0 / (out["p"] - 1) < out["rho"]:
-        raise InputError(f"等相关时 ρ 须大于 −1/(p−1) = {-1.0 / (out['p'] - 1):.3f}，协方差矩阵才正定")
+        raise InputError(f"等相关时 $\\rho$ 须大于 $-1/(p-1) = {-1.0 / (out['p'] - 1):.3f}$，协方差矩阵才正定")
     if s["key"] == "mvn_block":
         if out["blocks"] > out["p"]:
             raise InputError("组数不能多于变量个数")
-        _chol(_cov(s, out), "分块相关矩阵不正定：请让组间相关 ρ_out 小于组内相关 ρ_in，或减小 |ρ_out|")
+        _chol(_cov(s, out), "分块相关矩阵不正定：请让组间相关 $\\rho_{\\mathrm{out}}$ 小于组内相关 $\\rho_{\\mathrm{in}}$，"
+                                 "或减小 $|\\rho_{\\mathrm{out}}|$")
+    if raw.get("custom") not in (None, {}, ""):
+        out["custom"] = _custom(s, out, raw.get("custom"))
     return out
+
+
+# ====================================================================== 编辑后的结构（结构图示下的“编辑结构”）
+# 时间序列：x_t = μ + y_t + ε_t，y_t 是 ARMA(p, q)：y_t = Σ φ_i y_{t−i} + a_t − Σ θ_j a_{t−j}，a_t ~ N(0, σ_a²)，
+#           ε_t ~ N(0, σ_ε²) 是独立的测量噪声（只有“AR(1) 加随机误差”默认非零）。
+# 多元正态：在预设相关矩阵上逐对改写 ρ_ij（改成 0 即删掉这条边，原来为 0 的改成非 0 即新增一条边）。
+# 编辑结果作为 params["custom"] 存进数据集元信息，用同样的种子可以精确重现。
+TS_EDITABLE = ("iid_normal", "ar1", "ar1_noise", "arma11")
+CORR_EDITABLE = ("mvn_cs", "mvn_toeplitz", "mvn_block", "hd_sparse")
+MAX_LAGS = 10
+MAX_EDGES = 400
+STATIONARY_MAX = 0.995      # AR 特征根的模须小于它（再大就要很长的预热才能到平稳状态）
+
+
+def editable_kind(key: str) -> Optional[str]:
+    return "arma" if key in TS_EDITABLE else "corr" if key in CORR_EDITABLE else None
+
+
+def _coef_list(v: Any, what: str) -> List[float]:
+    if v is None:
+        return []
+    if not isinstance(v, (list, tuple)) or len(v) > MAX_LAGS:
+        raise InputError(f"{what}最多 {MAX_LAGS} 个滞后")
+    out = []
+    for k, a in enumerate(v):
+        if isinstance(a, bool) or not isinstance(a, (int, float)) or not math.isfinite(a) or abs(a) > 10:
+            raise InputError(f"{what}第 {k + 1} 个系数须是绝对值不超过 10 的数")
+        out.append(float(a))
+    return out
+
+
+def ar_root_modulus(ar: List[float]) -> float:
+    """AR 多项式的特征根（伴随矩阵特征值）的最大模；< 1 才平稳。"""
+    if not ar:
+        return 0.0
+    p = len(ar)
+    A = np.zeros((p, p))
+    A[0, :] = ar
+    if p > 1:
+        A[1:, :-1] = np.eye(p - 1)
+    return float(np.max(np.abs(np.linalg.eigvals(A))))
+
+
+def _check_stationary(ar: List[float], who: str = "AR 部分") -> None:
+    m = ar_root_modulus(ar)
+    if m >= STATIONARY_MAX:
+        tip = "（只有一个滞后时要求 $|\\phi_1| < 1$）" if len(ar) == 1 else "（各 $\\phi$ 加起来的绝对值太大时最容易出现）"
+        raise InputError(f"{who}不平稳：特征根的最大模为 {m:.3f}，须小于 1{tip}。请减小 $\\phi$ 的绝对值或删掉一个滞后。")
+
+
+def _psi_weights(ar: List[float], ma: List[float], m: int = 4000) -> np.ndarray:
+    """y_t = Σ ψ_j a_{t−j} 的权重（MA(∞) 表示，截断到 m 项）。"""
+    psi = np.zeros(m)
+    psi[0] = 1.0
+    for j in range(1, m):
+        v = -ma[j - 1] if j <= len(ma) else 0.0
+        for i, a in enumerate(ar, 1):
+            if j - i >= 0:
+                v += a * psi[j - i]
+        psi[j] = v
+        if j > 50 + len(ma) and abs(v) < 1e-14 and abs(psi[j - 1]) < 1e-14:
+            break
+    return psi
+
+
+def arma_acov(ar: List[float], ma: List[float], sigma_a: float, lags: int = 15) -> List[float]:
+    psi = _psi_weights(ar, ma)
+    return [float(sigma_a ** 2 * np.dot(psi[: psi.size - k], psi[k:])) for k in range(lags + 1)]
+
+
+def _custom(s: Dict[str, Any], prm: Dict[str, Any], raw: Any) -> Dict[str, Any]:
+    kind = editable_kind(s["key"])
+    if kind is None:
+        raise InputError(f"“{s['name_zh']}”的结构不能在这里编辑")
+    if not isinstance(raw, dict):
+        raise InputError("编辑后的结构格式不对")
+    if kind == "arma":
+        ar = _coef_list(raw.get("ar"), "AR 系数 $\\phi$ ")
+        ma = _coef_list(raw.get("ma"), "MA 系数 $\\theta$ ")
+        sa, se = raw.get("sigma_a", 1.0), raw.get("sigma_e", 0.0)
+        if isinstance(sa, bool) or not isinstance(sa, (int, float)) or not math.isfinite(sa) or not 0 < sa <= 1e6:
+            raise InputError("噪声标准差 $\\sigma_a$ 须是正数")
+        if isinstance(se, bool) or not isinstance(se, (int, float)) or not math.isfinite(se) or not 0 <= se <= 1e6:
+            raise InputError("测量噪声标准差 $\\sigma_\\varepsilon$ 须 ≥ 0")
+        sa, se = float(sa), float(se)
+        _check_stationary(ar)
+        return {"kind": "arma", "ar": ar, "ma": ma, "sigma_a": sa, "sigma_e": se}
+    p = int(prm["p"])
+    edges = raw.get("edges") or []
+    if not isinstance(edges, (list, tuple)) or len(edges) > MAX_EDGES:
+        raise InputError(f"改动的相关系数最多 {MAX_EDGES} 个")
+    seen: "OrderedDict[Tuple[int, int], float]" = OrderedDict()
+    for e in edges:
+        if not isinstance(e, (list, tuple)) or len(e) != 3:
+            raise InputError("每条改动须为 [变量 i, 变量 j, 相关系数]")
+        i, j, r = e
+        for a in (i, j):
+            if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a or int(a) != a or not 0 <= int(a) < p:
+                raise InputError(f"改动里的变量编号须在 1–{p} 之间（现在有 {p} 个变量）")
+        i, j = int(i), int(j)
+        if i == j:
+            raise InputError("变量和自己的相关系数固定为 1，不能改")
+        if isinstance(r, bool) or not isinstance(r, (int, float)) or not math.isfinite(r) or abs(r) >= 1:
+            raise InputError(f"$x_{{{i + 1}}}$ 与 $x_{{{j + 1}}}$ 的相关系数须在 −1 和 1 之间（不含端点）")
+        seen[(min(i, j), max(i, j))] = float(r)
+    out = {"kind": "corr", "edges": [[i, j, r] for (i, j), r in seen.items()]}
+    trial = dict(prm, custom=out)
+    _chol(_cov(s, trial), "改动后的相关矩阵不正定，不是一个可能出现的相关结构（几个相关系数互相矛盾，例如 "
+                          "$x_1$ 与 $x_2$、$x_2$ 与 $x_3$ 都高度正相关，$x_1$ 与 $x_3$ 却是负相关）。"
+                          "请减小刚才改的 $|\\rho|$，或删掉其中一条。")
+    return out
+
+
+def custom_desc(cu: Optional[Dict[str, Any]], plain: bool = False) -> str:
+    """编辑内容的一句话说明。plain=False 时含 $...$ 数学（网页用 MathText 排版），plain=True 时为纯文本（元信息里用）。"""
+    if not cu:
+        return ""
+    m = (lambda tex, txt: txt) if plain else (lambda tex, txt: f"${tex}$")  # noqa: E731
+    if cu["kind"] == "arma":
+        f = lambda xs: "(" + ", ".join(f"{v:g}" for v in xs) + ")"  # noqa: E731
+        parts = [f"ARMA({len(cu['ar'])}, {len(cu['ma'])})"]
+        if cu["ar"]:
+            parts.append(m(f"\\phi = {f(cu['ar'])}", f"φ = {f(cu['ar'])}"))
+        if cu["ma"]:
+            parts.append(m(f"\\theta = {f(cu['ma'])}", f"θ = {f(cu['ma'])}"))
+        parts.append(m(f"\\sigma_a = {cu['sigma_a']:g}", f"σₐ = {cu['sigma_a']:g}"))
+        if cu["sigma_e"] > 0:
+            parts.append(m(f"\\sigma_\\varepsilon = {cu['sigma_e']:g}", f"σε = {cu['sigma_e']:g}"))
+        return "，".join(parts)
+    es = cu["edges"]
+    if not es:
+        return "相关矩阵未改动"
+    shown = "，".join(m(f"\\rho_{{{i + 1},{j + 1}}} = {r:g}", f"ρ({i + 1},{j + 1}) = {r:g}") for i, j, r in es[:6])
+    return f"改动了 {len(es)} 个相关系数：{shown}" + ("……" if len(es) > 6 else "")
+
+
+def _arma_custom(a: np.ndarray, ar: List[float], ma: List[float], ar_after: Optional[List[float]] = None,
+                 st: int = 0) -> np.ndarray:
+    """y_t = Σ φ_i y_{t−i} + a_t − Σ θ_j a_{t−j}；ar_after 给出时 t ≥ st 起改用新的 AR 系数。"""
+    if not ar and not ma:
+        return a.copy()
+    if len(ar) <= 1 and not ma and ar_after is None:
+        return _arma(a, np.full(a.size, ar[0] if ar else 0.0))
+    y = np.zeros(a.size)
+    q = len(ma)
+    for t in range(a.size):
+        c = ar if ar_after is None or t < st else ar_after
+        v = a[t]
+        for i in range(1, min(len(c), t) + 1):
+            v += c[i - 1] * y[t - i]
+        for j in range(1, min(q, t) + 1):
+            v -= ma[j - 1] * a[t - j]
+        y[t] = v
+    return y
+
+
+def _ts_custom_series(prm: Dict[str, Any], f: Optional[Dict[str, Any]], rng: np.random.Generator, n: int,
+                      burn_in: int) -> Tuple[np.ndarray, float]:
+    """编辑后的时间序列（不含均值 μ 和均值类故障）与它的边际标准差。"""
+    cu = prm["custom"]
+    ar, ma, sa, se = cu["ar"], cu["ma"], cu["sigma_a"], cu["sigma_e"]
+    m = ar_root_modulus(ar)
+    burn = max(burn_in, min(5000, int(math.ceil(8.0 / max(-math.log(max(m, 1e-12)), 1e-3)))) if m > 0 else burn_in)
+    a = rng.standard_normal(n + burn) * sa
+    g0 = arma_acov(ar, ma, sa, 0)[0]
+    ar_after, st = None, 0
+    if f and f["type"] == "ar_change":
+        ar_after = [f["phi_new"]] + list(ar[1:])
+        _check_stationary(ar_after, "故障后的 AR 部分")
+        st = burn + f["tau"] - 1
+        g1 = arma_acov(ar_after, ma, 1.0, 0)[0]
+        if g1 > 0:
+            a[st:] *= math.sqrt(g0 / g1) / sa      # 换系数后边际方差保持不变
+    y = _arma_custom(a, ar, ma, ar_after, st)[burn:]
+    if se > 0:
+        y = y + se * rng.standard_normal(n)
+    return y, math.sqrt(g0 + se * se)
 
 
 def _int_list(v: Any, p: int) -> Optional[List[int]]:
@@ -408,6 +590,12 @@ def _cov(s: Dict[str, Any], prm: Dict[str, Any], rho: Optional[float] = None) ->
             lab[idx] = k
         C = np.where(lab[:, None] == lab[None, :], r_in, prm["rho_out"])
     np.fill_diagonal(C, 1.0)
+    cu = prm.get("custom")
+    if cu and cu.get("kind") == "corr":
+        C = np.array(C, dtype=float)
+        for i, j, r in cu["edges"]:
+            if i < p and j < p:
+                C[i, j] = C[j, i] = r
     return C
 
 
@@ -581,7 +769,13 @@ def generate(s: Dict[str, Any], prm: Dict[str, Any], n: int, seed: int, f: Optio
         extra["model"] = r["model"]
     elif key in ("iid_normal", "ar1", "ar1_noise", "arma11", "nonnormal_gamma", "nonnormal_t", "nonnormal_lognormal"):
         mu, sd = prm["mu"], prm["sigma"]
-        if key.startswith("nonnormal") or key == "iid_normal":
+        if prm.get("custom") and prm["custom"].get("kind") == "arma":
+            z, sd = _ts_custom_series(prm, f, rng, n, burn_in)
+            X = (mu + z)[:, None]
+            X = _apply_noise_faults(X, f, np.array([mu]), np.array([sd]), n, frng)
+            cols["x"] = X[:, 0]
+            extra["marginal_sd"] = sd
+        elif key.startswith("nonnormal") or key == "iid_normal":
             z = _std_noise(key, prm, rng, n)
         elif key == "ar1":
             a = rng.standard_normal(n + burn_in)
@@ -601,9 +795,10 @@ def generate(s: Dict[str, Any], prm: Dict[str, Any], n: int, seed: int, f: Optio
             phi, th = prm["phi"], prm["theta"]
             a = rng.standard_normal(n + burn_in) / math.sqrt(_arma_var(phi, th))
             z = _arma(a, np.full(n + burn_in, phi), th)[burn_in:]
-        X = (mu + sd * z)[:, None]
-        X = _apply_noise_faults(X, f, np.array([mu]), np.array([sd]), n, frng)
-        cols["x"] = X[:, 0]
+        if "x" not in cols:
+            X = (mu + sd * z)[:, None]
+            X = _apply_noise_faults(X, f, np.array([mu]), np.array([sd]), n, frng)
+            cols["x"] = X[:, 0]
     elif key in ("mvn_cs", "mvn_toeplitz", "mvn_block", "hd_sparse"):
         p = int(prm["p"])
         C = _cov(s, prm)
@@ -762,16 +957,57 @@ def _pmf(kind: str, prm: Dict[str, Any], shift: float) -> Tuple[List[int], List[
     return ks, [f(p0, k) for k in ks], [f(p1, k) for k in ks]
 
 
+def _ts_model(key: str, prm: Dict[str, Any]) -> Dict[str, Any]:
+    """预设时间序列结构换成“ARMA + 测量噪声”的等价写法（“编辑结构”从这里起步，边际标准差不变）。"""
+    sd = prm["sigma"]
+    r4 = lambda v: round(float(v), 4)  # noqa: E731
+    if key == "ar1":
+        return {"ar": [prm["phi"]], "ma": [], "sigma_a": r4(max(sd * math.sqrt(1 - prm["phi"] ** 2), 1e-4)), "sigma_e": 0.0}
+    if key == "ar1_noise":
+        phi, psi = prm["phi"], prm["psi"]
+        return {"ar": [phi], "ma": [], "sigma_a": r4(max(sd * math.sqrt(psi * (1 - phi * phi)), 1e-4)),
+                "sigma_e": r4(sd * math.sqrt(1 - psi))}
+    if key == "arma11":
+        return {"ar": [prm["phi"]], "ma": [prm["theta"]],
+                "sigma_a": r4(max(sd / math.sqrt(_arma_var(prm["phi"], prm["theta"])), 1e-4)), "sigma_e": 0.0}
+    return {"ar": [], "ma": [], "sigma_a": r4(sd), "sigma_e": 0.0}
+
+
 def viz_spec(s: Dict[str, Any], prm: Dict[str, Any], f: Optional[Dict[str, Any]], gen: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     key, kind = s["key"], s["viz"]
-    out: Dict[str, Any] = {"kind": kind}
-    if kind == "ts":
+    out: Dict[str, Any] = {"kind": kind, "editable": editable_kind(key)}
+    cu = prm.get("custom")
+    if cu:
+        out["custom_desc"] = custom_desc(cu)
+    if kind == "ts" and cu and cu["kind"] == "arma":
+        ar, ma, sa, se = cu["ar"], cu["ma"], cu["sigma_a"], cu["sigma_e"]
+        g = arma_acov(ar, ma, sa, 15)
+        tot = g[0] + se * se
+        out["acf"] = _arr([1.0] + [v / tot for v in g[1:]])
+        out["ar"], out["ma"], out["noise"] = list(ar), list(ma), se > 0
+        out["model"] = {"ar": list(ar), "ma": list(ma), "sigma_a": sa, "sigma_e": se}
+        out["marginal_sd"] = _r(math.sqrt(tot))
+        out["edited"] = True
+        if f and f["type"] == "ar_change":
+            aa = [f["phi_new"]] + list(ar[1:])
+            try:
+                _check_stationary(aa, "故障后的 AR 部分")
+                g1 = arma_acov(aa, ma, 1.0, 15)
+                g1 = [v * g[0] / g1[0] for v in g1]
+                out["acf_after"] = _arr([1.0] + [v / tot for v in g1[1:]])
+                out["ar_after"] = aa
+            except InputError:
+                pass
+    elif kind == "ts":
         out["acf"] = _arr(_acf_ts(key, prm))
         out["ar"] = [prm["phi"]] if key in ("ar1", "ar1_noise", "arma11") else []
         out["ma"] = [prm["theta"]] if key == "arma11" else []
         out["noise"] = key == "ar1_noise"
         if key == "ar1_noise":
             out["psi"] = prm["psi"]
+        if key in TS_EDITABLE:
+            out["model"] = _ts_model(key, prm)
+            out["marginal_sd"] = prm["sigma"]
         if f and f["type"] == "ar_change":
             out["acf_after"] = _arr(_acf_ts(key, prm, phi_over=f["phi_new"]))
             out["ar_after"] = [f["phi_new"]]
@@ -780,6 +1016,10 @@ def viz_spec(s: Dict[str, Any], prm: Dict[str, Any], f: Optional[Dict[str, Any]]
         p = C.shape[0]
         out["names"] = [f"x{j + 1}" for j in range(p)]
         out["matrix"] = [_arr(r, 3) for r in C]
+        if cu and cu["kind"] == "corr":
+            out["edited"] = [[i, j] for i, j, _ in cu["edges"]]
+            B = _cov(s, {k: v for k, v in prm.items() if k != "custom"})
+            out["preset_values"] = [_r(B[i, j], 3) for i, j, _ in cu["edges"]]
         if f:
             out["affected"] = [out["names"][v] for v in f.get("vars") or []]
             if f["type"] == "corr_change":
@@ -919,12 +1159,19 @@ def simulate_api(req: Dict[str, Any]) -> Dict[str, Any]:
     g = generate(s, prm, n, seed, f)
     fd = fault_desc(f, g["names"])
     name = str(req.get("name") or f"预设结构：{s['name_zh']}，{fd}")[:80]
+    if prm.get("custom"):
+        name = str(req.get("name") or f"预设结构（已编辑）：{s['name_zh']}，{fd}")[:80]
     meta = {"generator": "structure", "structure": s["key"], "structure_name": s["name_zh"], "params": dict(prm),
             "fault": fd, "fault_spec": f, "tau": f["tau"] if f else None, "onset": g["onset"], "variables": g["names"],
             "seed": seed, "n": n, "references": "；".join(REFS[r] for r in s["refs"]),
             "request": {"structure": s["key"], "params": dict(prm), "fault": req.get("fault"), "n": n, "seed": seed},
             "labels": "fault=1 表示故障已开始（t≥τ）",
             "note": "用同样的结构、参数、故障和种子可精确重现本数据集"}
+    if prm.get("custom"):
+        meta["structure_edited"] = True
+        meta["custom_structure"] = custom_desc(prm["custom"], plain=True)
+        if "marginal_sd" in g["extra"]:
+            meta["marginal_sd"] = _r(g["extra"]["marginal_sd"])
     if s["viz"] == "profile":
         meta["x"] = _arr(_profile_x(s, prm))
         meta["layout"] = "每行一条廓线：y1…ym 是在 x 各点的观测，另附拟合的截距 / 斜率（或整体水平、中段水平）和残差标准差"
@@ -1082,7 +1329,7 @@ def process_viz(process, f=None) -> Dict[str, Any]:
             except ValueError:
                 pass
         if process.model == "ar1":
-            out["note_zh"] = f"每个变量还带 AR(1) 自相关 φ = {process.phi:g}。"
+            out["note_zh"] = f"每个变量还带 AR(1) 自相关 $\\phi = {process.phi:g}$。"
         return out
     if process.noise != "normal":
         key = {"t": "nonnormal_t", "gamma": "nonnormal_gamma", "lognormal": "nonnormal_lognormal"}[process.noise]
@@ -1090,7 +1337,7 @@ def process_viz(process, f=None) -> Dict[str, Any]:
         z = np.linspace(-4, 4, 161)
         return {"kind": "density", "z": _arr(z, 3), "pdf": _arr(_std_pdf(key, prm, z)), "normal": _arr(_std_pdf("normal", prm, z)),
                 "note_zh": "噪声已标准化为均值 0、方差 1，与标准正态（灰色虚线）比较。"
-                           + (f" 另带 AR(1) 自相关 φ = {process.phi:g}。" if process.model == "ar1" else "")}
+                           + (f" 另带 AR(1) 自相关 $\\phi = {process.phi:g}$。" if process.model == "ar1" else "")}
     phi = process.phi if process.model == "ar1" else 0.0
     out = {"kind": "ts", "ar": [phi] if process.model == "ar1" else [], "ma": [], "acf": _arr([phi ** k for k in range(16)])}
     if f is not None and f.type == "ar_change":

@@ -156,7 +156,7 @@ def _warnings(cfg: Dict[str, Any], results: List[Dict[str, Any]]) -> List[str]:
             w.append(f"{r['name']}: 独立验证 ARL0 显著偏离目标（超过 3 倍合成标准误且超出容差），"
                      "请增大 n_cal 与 n_val 重跑；若仍偏离，检查控制图实现或校准设置")
         elif st == "imprecise":
-            w.append(f"{r['name']}: ARL0 的相对 MCSE 超过精度要求，需增大 n_val")
+            w.append(f"{r['name']}: ARL₀ 的相对 MCSE 超过精度要求，需增大 n_val")
         elif st == "uncalibrated":
             w.append(f"{r['name']}: 固定控制限，目标 ARL0 不是实测值")
         if r["ic_validation"]["censored"] > 0:

@@ -41,6 +41,12 @@ def _lang(req):
     return "en" if req.get("lang") == "en" else "zh"
 
 
+def _style(req: Dict[str, Any]) -> str:
+    """结构图画法：blocks3d（立体块，默认）/ nodes（神经元）/ flat（扁平块）。"""
+    st = req.get("style")
+    return st if st in nnarch_export.STYLES else "blocks3d"
+
+
 def _arch(req: Dict[str, Any]) -> Dict[str, Any]:
     try:
         return nnarch.normalize(req.get("arch"))
@@ -78,7 +84,7 @@ def validate_api(req: Dict[str, Any]) -> Dict[str, Any]:
     batch = _num(req, "batch", 64, 2, 4096, int)
     n_win = max(1, n_train - arch["window"] + (1 if arch["task"] == "autoencoder" else 0))
     est = nnarch.estimate_seconds(info, n_win, epochs, batch) if not info["errors"] else None
-    lay = nnarch_export.layout(info, lang, req.get("theme"))
+    lay = nnarch_export.layout(info, lang, req.get("theme"), style=_style(req))
     return {"ok": not info["errors"], "arch": info["arch"], "canonical": nnarch.canonical(info["arch"]),
             "layers": [{k: v for k, v in r.items() if k != "spec"} for r in info["layers"]], "head": info["head"],
             "input_shape": info["input_shape"], "output_shape": info["output_shape"], "input_explain": info["input_explain"],
@@ -406,7 +412,7 @@ def export_api(req: Dict[str, Any]) -> Dict[str, Any]:
     title = str(title)[:120] if isinstance(title, str) else None
     stem = "nn_" + arch["task"]
     if fmt in ("drawio", "pptx", "layout"):
-        lay = nnarch_export.layout(info, lang, req.get("theme"), title)
+        lay = nnarch_export.layout(info, lang, req.get("theme"), title, style=_style(req))
         if fmt == "layout":
             return {"layout": lay}
         if fmt == "drawio":

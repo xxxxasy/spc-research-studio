@@ -92,7 +92,7 @@ def jarque_bera(x: Sequence[float]) -> Dict[str, Any]:
 
 
 def shape(x: Sequence[float]) -> Dict[str, Optional[float]]:
-    """样本偏度 G1 与超额峰度 G2（与 Minitab / Excel 相同的调整公式）。"""
+    """样本偏度 G1 与超额峰度 G2（Joanes & Gill 1998 的 G1/G2 调整公式）。"""
     x = _finite(x)
     n = x.size
     out: Dict[str, Optional[float]] = {"skewness": None, "kurtosis": None}

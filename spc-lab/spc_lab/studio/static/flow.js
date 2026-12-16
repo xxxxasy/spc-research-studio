@@ -219,7 +219,7 @@ async function flowRun() {
       const r = await post(s.api, s.request);
       flowRender(s.api, r, sub);
       const it = r.interpretation, d = it ? (it[LANG === "en" ? "en" : "zh"] || it.zh) : null;
-      lis[i].textContent = `${tr(s.title)}：${d ? d.headline : tr("已完成")}`;
+      mathInto(lis[i], `${tr(s.title)}：${d ? d.headline : tr("已完成")}`, { live: false });   // 结论里可能有 $...$ 公式
       lis[i].className = it ? it.level : "";
       result.steps.push({ title: s.title, ok: true, headline: d ? d.headline : "", level: it ? it.level : null });
     } catch (e) {

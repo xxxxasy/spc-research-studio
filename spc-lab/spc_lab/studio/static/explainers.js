@@ -95,13 +95,13 @@ const EXPLAINERS = {
       steps: [["ds", "anDs", "轴径"], ["set", "anKind", "capability"], ["set", "anCol", "diameter"], ["set", "anLsl", "9.96"], ["set", "anUsl", "10.04"],
               ["set", "anSubMode", "column"], ["set", "anSubCol", "subgroup"], ["click", "anRun"]] }] },
   cc: {
-    zh: ["这是做什么的：用真实或模拟数据画经典控制图（I-MR、Xbar-R、P、U 等），自动套用判异规则并给出解读。",
+    zh: ["这是做什么的：用真实或模拟数据画经典控制图（I-MR、X̄-R、P、U 等），自动套用判异规则并给出解读。",
          "什么时候用：要看一个过程现在是否受控，或者在论文实证里展示第一阶段的控制图。",
          "怎么填：选数据集和控制图类型，选数据列和子组方式，选判异规则；点“画控制图”。"],
-    en: ["What it does: draws classic control charts (I-MR, Xbar-R, P, U and others) from real or simulated data, applies run rules and interprets the result.",
+    en: ["What it does: draws classic control charts (I-MR, X̄-R, P, U and others) from real or simulated data, applies run rules and interprets the result.",
          "When to use it: to check whether a process is in control now, or to show a phase I chart in a case study.",
          "How to fill it in: choose the dataset and chart type, the column and subgrouping, and the run rules; click Draw chart."],
-    examples: [{ zh: "运行示例：轴径 Xbar-R 图", en: "Run example: Xbar-R chart of the shaft diameter",
+    examples: [{ zh: "运行示例：轴径 X̄-R 图", en: "Run example: X̄-R chart of the shaft diameter",
       steps: [["ds", "ccDs", "轴径"], ["set", "ccChart", "xbar_r"], ["set", "ccCol", "diameter"], ["set", "ccSubMode", "column"], ["set", "ccBy", "subgroup"],
               ["set", "ccRules", "we"], ["click", "ccRun"]] }] },
 };

@@ -17,6 +17,52 @@
   function txt(x, y, s, attrs = {}) {
     const t = svgEl("text", Object.assign({ x, y }, attrs)); t.textContent = s; return t;
   }
+  // 数学排版：$...$ 里写 LaTeX 子集，交给 MathText（mathtext.js）；没加载时退回纯文字
+  const MT = () => (typeof MathText !== "undefined" && MathText ? MathText : null);
+  const strip = (s) => String(s == null ? "" : s).replace(/\$([^$]*)\$/g, (_, m) => m.replace(/\\(mathrm|text)\{([^}]*)\}/g, "$2").replace(/\\([A-Za-z]+)/g, "$1").replace(/[{}]/g, ""));
+  function mtxt(x, y, s, attrs = {}) {             // SVG 文字（真正的上下标，导出后仍然正确）
+    const t = svgEl("text", Object.assign({ x, y }, attrs)), M = MT();
+    if (M) M.svg(t, String(s)); else t.textContent = strip(s);
+    return t;
+  }
+  function mhtml(node, s) {                         // HTML（先翻译再排版）
+    const v = T(String(s == null ? "" : s)), M = MT();
+    if (M) node.innerHTML = M.html(v); else node.textContent = strip(v);
+    return node;
+  }
+  const mplain = (s) => { const M = MT(); return M ? M.plain(String(s)) : strip(s); };
+  // 图下说明（在 SVG 外面，导出的图里没有这些句子）
+  function cap(s, cls = "sv-cap") {
+    const parts = (Array.isArray(s) ? s : [s]).map(x => T(String(x)));
+    return mhtml(el("p", { class: cls, "data-noi18n": "" }), parts.join(en() ? " " : ""));
+  }
+  // 变量名的数学写法：x12 → x₁₂，F_A → F_A（正体下标），b0_hat → β̂₀
+  const HAT = { b0_hat: "$\\hat{\\beta}_0$", b1_hat: "$\\hat{\\beta}_1$", sd_hat: "$\\hat{\\sigma}$", mean_hat: "$\\hat{\\mu}$", mid_hat: "$\\hat{\\mu}_{\\mathrm{mid}}$", x: "$x$" };
+  function nameTex(nm) {
+    const s = String(nm); let m;
+    if (HAT[s]) return HAT[s];
+    if ((m = /^([A-Za-z])(\d{1,3})$/.exec(s))) return `$${m[1]}_{${m[2]}}$`;
+    if ((m = /^([A-Za-z]{1,2})_([A-Za-z0-9]{1,3})$/.exec(s))) return `$\\mathrm{${m[1]}}_{\\mathrm{${m[2]}}}$`;
+    return s.replace(/\$/g, "");
+  }
+  const fx = (v, d = 2) => { const s = (+v).toFixed(d); return s === "-0.00" ? "0.00" : s; };
+  let UID = 0;
+  function arrowDefs(svg, list) {                   // 每张图自己的箭头（id 不和别的图冲突）
+    const defs = svgEl("defs"), ids = {}; UID++;
+    list.forEach(([key, col]) => { const id = `sv${key}${UID}`; ids[key] = id;
+      const m = svgEl("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" });
+      m.append(svgEl("path", { d: "M0,0 L10,5 L0,10 z", fill: col })); defs.append(m); });
+    svg.append(defs); return ids;
+  }
+  function swatches(svg, xRight, y, items) {        // 图例：色块 + 短标签，从右往左排
+    let x = xRight;
+    items.slice().reverse().forEach(([col, label]) => {
+      const w = 10 + label.length * (/[一-鿿]/.test(label) ? 10 : 5.6);
+      svg.append(txt(x, y, label, { "text-anchor": "end", style: "font-size:10px" }));
+      svg.append(svgEl("rect", { x: x - w - 12, y: y - 8, width: 9, height: 9, fill: col, "fill-opacity": 0.85 }));
+      x -= w + 22;
+    });
+  }
   function style() {
     if ($("sv-style")) return;
     const s = el("style", { id: "sv-style" });
@@ -44,6 +90,18 @@
 .sv-note{font-size:12px;color:var(--muted);margin:2px 0 6px}
 .sv-box{border:1px dashed var(--line);border-radius:8px;padding:6px 10px;margin:8px 0}
 .sv-box>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--dark)}
+.sv-cap{font-size:12px;color:var(--muted);margin:2px 0 8px;line-height:1.55}
+.sv-ed{display:flex;flex-direction:column;gap:6px;margin:6px 0 4px}
+.sv-ed h5{margin:6px 0 0;font-size:12.5px;color:var(--dark)}
+.sv-edrow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px}
+.sv-edrow input[type=number]{width:92px}
+.sv-edrow select{width:auto;min-width:64px}
+.sv-edrow .lab{min-width:150px}
+.sv-eq{font-size:13px;padding:5px 9px;background:var(--mint2);border-radius:6px;overflow-x:auto;line-height:1.7}
+.sv-tag{display:inline-block;font-size:11px;font-weight:600;padding:0 7px;margin-left:8px;border-radius:9px;background:#fbf1e3;color:#8a5a1f}
+.sv-tag[hidden]{display:none}
+svg .sv-hot{cursor:pointer}
+svg .sv-hot:hover{opacity:.7}
 `;
     document.head.append(s);
   }
@@ -135,86 +193,136 @@
   SV.faultGallery = faultGallery;
 
   // ================================================================ 结构图示
+  // 图里只放变量名、滞后和系数这类短标签；解释性的句子都在图下的说明里（cap），导出的图保持干净。
   const heatColor = (v) => v == null ? "#f1f3f1"
     : v >= 0 ? `rgba(39,102,80,${(0.08 + Math.abs(v) * 0.82).toFixed(3)})` : `rgba(192,57,43,${(0.08 + Math.abs(v) * 0.82).toFixed(3)})`;
 
-  function heatmap(names, M, { size = 300, title, affected = [] } = {}) {
-    const p = names.length, L = p > 14 ? 22 : 34, Tp = title ? 18 : 4, cell = Math.max(3, (size - L) / p);
+  // opts.onPair(i, j, v)：点格子改这一对变量的相关系数（只在数据页的预览里给）；opts.edited：[[i, j]] 改过的格子加黑框
+  function heatmap(names, M, { size = 300, title, affected = [], edited = [], onPair } = {}) {
+    const p = names.length, L = p > 14 ? 24 : 36, Tp = title ? 18 : 4, cell = Math.max(3, (size - L) / p);
     const W = L + cell * p + 4, H = Tp + L + cell * p + 4;
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
-    if (title) svg.append(txt(L, 13, title, { class: "lbl", fill: INK }));
+    if (title) svg.append(mtxt(L, 13, title, { class: "lbl", fill: INK }));
     const showNum = p <= 8, showLab = p <= 30, aff = new Set(affected);
+    const tex = names.map(nameTex), pl = tex.map(mplain);
     for (let i = 0; i < p; i++) for (let j = 0; j < p; j++) {
       const v = M[i][j], x = L + j * cell, y = Tp + L + i * cell;
       const r = svgEl("rect", { x, y, width: cell, height: cell, fill: heatColor(v), stroke: "#fff", "stroke-width": p > 30 ? 0 : 0.6 });
-      const tt = svgEl("title"); tt.textContent = `${names[i]} × ${names[j]}：${v == null ? "—" : v.toFixed(3)}`; r.append(tt);
+      const tt = svgEl("title"); tt.textContent = `${pl[i]} × ${pl[j]}：${v == null ? "—" : v.toFixed(3)}`; r.append(tt);
+      if (onPair && i !== j) { r.setAttribute("class", "sv-hot"); r.addEventListener("click", () => onPair(i, j, v)); }
       svg.append(r);
-      if (showNum && v != null) svg.append(txt(x + cell / 2, y + cell / 2 + 4, v.toFixed(2), { "text-anchor": "middle", style: `font-size:${Math.min(11, cell / 3.4)}px;fill:${Math.abs(v) > 0.55 ? "#fff" : "#4a564f"}` }));
+      if (showNum && v != null) {
+        const t = txt(x + cell / 2, y + cell / 2 + 4, fx(v), { "text-anchor": "middle", style: `font-size:${Math.min(11, cell / 3.4)}px;fill:${Math.abs(v) > 0.55 ? "#fff" : "#4a564f"};pointer-events:none` });
+        svg.append(t);
+      }
     }
-    if (showLab) names.forEach((nm, i) => {
-      const fs = Math.min(11, cell * 0.8), col = aff.has(nm) ? OR : MUTED;
-      svg.append(txt(L - 3, Tp + L + i * cell + cell / 2 + fs / 3, nm, { "text-anchor": "end", style: `font-size:${fs}px;fill:${col}` }));
-      const t = txt(0, 0, nm, { "text-anchor": "start", style: `font-size:${fs}px;fill:${col}`, transform: `translate(${L + i * cell + cell / 2 + fs / 3},${Tp + L - 3}) rotate(-90)` });
-      svg.append(t);
+    (edited || []).forEach(([i, j]) => [[i, j], [j, i]].forEach(([a, b]) => {
+      if (a < p && b < p) svg.append(svgEl("rect", { x: L + b * cell + 0.8, y: Tp + L + a * cell + 0.8, width: cell - 1.6, height: cell - 1.6, fill: "none", stroke: INK, "stroke-width": 1.6, "pointer-events": "none" }));
+    }));
+    if (showLab) tex.forEach((nm, i) => {
+      const fs = Math.min(11.5, cell * 0.8), col = aff.has(names[i]) ? OR : MUTED;
+      svg.append(mtxt(L - 3, Tp + L + i * cell + cell / 2 + fs / 3, nm, { "text-anchor": "end", style: `font-size:${fs}px;fill:${col}` }));
+      svg.append(mtxt(0, 0, nm, { "text-anchor": "start", style: `font-size:${fs}px;fill:${col}`, transform: `translate(${L + i * cell + cell / 2 + fs / 3},${Tp + L - 3}) rotate(-90)` }));
     });
     return svg;
   }
 
-  function network(names, M, { size = 300, title, affected = [], thr = 0.15 } = {}) {
-    const p = names.length, W = size, H = size + (title ? 16 : 0), cx = W / 2, cy = H / 2 + (title ? 8 : 0), R = W / 2 - 30;
+  function network(names, M, { size = 300, affected = [], thr = 0.15, onPair } = {}) {
+    const p = names.length, W = size, H = size, cx = W / 2, cy = H / 2, R = W / 2 - 30;
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
-    if (title) svg.append(txt(6, 13, title, { class: "lbl", fill: INK }));
     const pos = names.map((_, i) => [cx + R * Math.cos(-Math.PI / 2 + 2 * Math.PI * i / p), cy + R * Math.sin(-Math.PI / 2 + 2 * Math.PI * i / p)]);
+    const pl = names.map(n => mplain(nameTex(n)));
     const edges = [];
     for (let i = 0; i < p; i++) for (let j = i + 1; j < p; j++) { const v = M[i][j]; if (v != null && Math.abs(v) >= thr) edges.push([i, j, v]); }
     edges.sort((a, b) => Math.abs(a[2]) - Math.abs(b[2]));
     edges.forEach(([i, j, v]) => {
       const l = svgEl("line", { x1: pos[i][0], y1: pos[i][1], x2: pos[j][0], y2: pos[j][1], stroke: v >= 0 ? GR : BAD,
         "stroke-opacity": (0.25 + 0.7 * Math.abs(v)).toFixed(2), "stroke-width": (0.6 + 3.2 * Math.abs(v)).toFixed(2) });
-      const tt = svgEl("title"); tt.textContent = `${names[i]} — ${names[j]}：ρ = ${v.toFixed(3)}`; l.append(tt); svg.append(l);
+      const tt = svgEl("title"); tt.textContent = `${pl[i]} — ${pl[j]}：ρ = ${v.toFixed(3)}`; l.append(tt);
+      if (onPair) { l.setAttribute("class", "sv-hot"); l.addEventListener("click", () => onPair(i, j, v)); }
+      svg.append(l);
     });
     const aff = new Set(affected), r = p > 20 ? 6 : p > 10 ? 9 : 13;
     names.forEach((nm, i) => {
       const a = aff.has(nm);
       svg.append(svgEl("circle", { cx: pos[i][0], cy: pos[i][1], r, fill: a ? "#fbf1e3" : "#fff", stroke: a ? OR : GR, "stroke-width": a ? 2 : 1.4 }));
-      if (p <= 20) svg.append(txt(pos[i][0], pos[i][1] + 3.6, nm, { "text-anchor": "middle", style: `font-size:${p > 10 ? 8.5 : 10.5}px;font-weight:600;fill:${INK}` }));
+      if (p <= 20) svg.append(mtxt(pos[i][0], pos[i][1] + 3.8, nameTex(nm), { "text-anchor": "middle", style: `font-size:${p > 10 ? 9 : 11}px;fill:${INK};pointer-events:none` }));
     });
-    svg.append(txt(W - 6, H - 5, `边：|ρ| ≥ ${thr}（绿正红负，越粗越强）`, { "text-anchor": "end", style: "font-size:9.5px" }));
     return svg;
   }
 
-  function lagDiagram(v) {
-    const W = 380, H = 150, svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
-    const defs = svgEl("defs"), mk = svgEl("marker", { id: "svArr", viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" });
-    mk.append(svgEl("path", { d: "M0,0 L10,5 L0,10 z", fill: "#7b877e" })); defs.append(mk); svg.append(defs);
-    const xs = [60, 190, 320], yX = 50, yE = 122, r = 20;
-    const node = (x, y, label, col) => { svg.append(svgEl("circle", { cx: x, cy: y, r, fill: "#fff", stroke: col, "stroke-width": 1.5 }));
-      svg.append(txt(x, y + 4, label, { "text-anchor": "middle", style: `font-size:11px;font-weight:600;fill:${INK}` })); };
-    const arrow = (x1, y1, x2, y2, label, col = "#7b877e", dash) => {
-      const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy), ux = dx / d, uy = dy / d;
-      svg.append(svgEl("line", { x1: x1 + ux * r, y1: y1 + uy * r, x2: x2 - ux * (r + 2), y2: y2 - uy * (r + 2), stroke: col, "stroke-width": 1.4, "marker-end": "url(#svArr)", "stroke-dasharray": dash || "none" }));
-      if (label) svg.append(txt((x1 + x2) / 2 + (dy ? 8 : 0), (y1 + y2) / 2 - 6, label, { "text-anchor": "middle", style: `font-size:11px;fill:${col}` }));
-    };
-    const ar = v.ar || [], ma = v.ma || [], noiseNode = !!v.noise;
-    const lab = noiseNode ? ["μ(t−2)", "μ(t−1)", "μ(t)"] : ["x(t−2)", "x(t−1)", "x(t)"];
-    xs.forEach((x, i) => node(x, yX, lab[i], GR));
-    xs.forEach((x, i) => node(x, yE, ["a(t−2)", "a(t−1)", "a(t)"][i], "#b9c3bc"));
-    if (ar.length && Math.abs(ar[0]) > 1e-9) { arrow(xs[0], yX, xs[1], yX, `φ = ${(+ar[0]).toFixed(2)}`); arrow(xs[1], yX, xs[2], yX, `φ = ${(+ar[0]).toFixed(2)}`); }
-    if (v.ar_after) svg.append(txt(255, 22, `故障后 φ = ${(+v.ar_after[0]).toFixed(2)}`, { "text-anchor": "middle", style: `font-size:10.5px;fill:${OR};font-weight:600` }));
-    xs.forEach((x, i) => arrow(x, yE, x, yX, i === 2 ? "1" : ""));
-    if (ma.length) { arrow(xs[0], yE, xs[1], yX, "", "#8e5ba8", "4 3"); arrow(xs[1], yE, xs[2], yX, `−θ = ${(-ma[0]).toFixed(2)}`, "#8e5ba8", "4 3"); }
-    if (noiseNode) {
-      svg.append(svgEl("rect", { x: 300, y: 2, width: 72, height: 22, rx: 5, fill: "#fff", stroke: BLUE }));
-      svg.append(txt(336, 17, "x_t = μ_t + ε_t", { "text-anchor": "middle", style: `font-size:10px;fill:${BLUE}` }));
-    }
-    if (!ar.length && !ma.length) svg.append(txt(W / 2, 92, "各时刻相互独立：x_t 只由当期噪声 a_t 决定", { "text-anchor": "middle", style: "font-size:11px" }));
-    return svg;
-  }
-
-  function acfBars(acf, after, title = "理论自相关函数 ACF") {
-    const W = 380, H = 150, L = 34, R = 8, Tp = 18, B = 22, n = acf.length;
+  // 滞后依赖图：x 行（或潜在过程 μ 行）+ 白噪声 a 行；AR 箭头指向 x_t（滞后 1 期在相邻时刻之间都画），MA 为紫色虚线。
+  // 没有 AR / MA 时画 x_{t−1}, x_t, x_{t+1} 三个互不相连的节点，各自只由当期噪声决定。
+  // opts.onCoef(kind, k)：点系数直接改（只在数据页的预览里给）。
+  function lagDiagram(v, opts = {}) {
+    const ar = (v.ar || []).map(Number), ma = (v.ma || []).map(Number), noise = !!v.noise;
+    const p = ar.length, q = ma.length, indep = !p && !q;
+    const K = indep ? 3 : Math.max(3, Math.max(p, q) + 1), last = K - 1;
+    const offs = indep && !noise ? [-1, 0, 1] : [...Array(K).keys()].map(i => i - last);
+    const sub = (o) => o === 0 ? "t" : o > 0 ? `t+${o}` : `t-${-o}`;
+    const r = 20, ra = 16, colW = K > 5 ? 88 : 112, L = noise ? 66 : 46;
+    const arcs = ar.map((c, k) => k >= 1 && Math.abs(c) > 1e-12 && last - (k + 1) >= 0);
+    const kMax = arcs.reduce((m, on, k) => on ? k + 1 : m, 0);
+    const arcH = (k) => 18 + 16 * (k - 1);
+    const yX = 30 + (kMax >= 2 ? arcH(kMax) + 8 : 0) + r, aDx = noise ? -44 : 0, yA = noise ? yX + 74 : yX + 84, yO = yX + 148;
+    const W = 2 * L + colW * last + (noise ? 44 : 0), H = (noise ? yO : yA) + r + 10;
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
-    svg.append(txt(L, 12, title, { class: "lbl", fill: INK }));
+    const ids = arrowDefs(svg, [["G", "#7b877e"], ["P", "#8e5ba8"], ["B", "#5d7fa3"]]);
+    const cx = (i) => L + i * colW;
+    const node = (x, y, label, col, rr = r) => {
+      svg.append(svgEl("circle", { cx: x, cy: y, r: rr, fill: "#fff", stroke: col, "stroke-width": 1.5 }));
+      svg.append(mtxt(x, y + 4.5, label, { "text-anchor": "middle", style: `font-size:${rr < r ? 11 : 12.5}px;fill:${INK}` }));
+    };
+    const line = (x1, y1, x2, y2, { r1 = r, r2 = r, col = "#7b877e", mk = "G", dash, w = 1.4 } = {}) => {
+      const dx = x2 - x1, dy = y2 - y1, d = Math.hypot(dx, dy) || 1, ux = dx / d, uy = dy / d;
+      svg.append(svgEl("line", { x1: x1 + ux * r1, y1: y1 + uy * r1, x2: x2 - ux * (r2 + 2), y2: y2 - uy * (r2 + 2), stroke: col, "stroke-width": w,
+        "marker-end": `url(#${ids[mk]})`, "stroke-dasharray": dash || "none" }));
+    };
+    const label = (x, y, s, kind, k, col = INK) => {
+      // 白色描边做底（paint-order），压在线上也看得清；导出后同样有效
+      const t = mtxt(x, y, s, { "text-anchor": "middle", style: `font-size:11.5px;fill:${col};paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round` });
+      if (opts.onCoef && kind) { t.setAttribute("class", "sv-hot"); t.addEventListener("click", () => opts.onCoef(kind, k)); }
+      svg.append(t);
+    };
+    const base = noise ? "\\mu" : "x";
+    offs.forEach((o, i) => node(cx(i), yX, `$${base}_{${sub(o)}}$`, GR));
+    offs.forEach((o, i) => { node(cx(i) + aDx, yA, `$a_{${sub(o)}}$`, "#b9c3bc", ra); line(cx(i) + aDx, yA, cx(i), yX, { r1: ra }); });
+    if (noise) offs.forEach((o, i) => {
+      node(cx(i), yO, `$x_{${sub(o)}}$`, BLUE); node(cx(i) + 46, yO, `$\\varepsilon_{${sub(o)}}$`, "#b9c3bc", ra);
+      line(cx(i), yX, cx(i), yO, { col: "#5d7fa3", mk: "B" }); line(cx(i) + 46, yO, cx(i), yO, { r1: ra, col: "#5d7fa3", mk: "B" });
+    });
+    // AR：滞后 1 期
+    if (p >= 1 && Math.abs(ar[0]) > 1e-12) {
+      for (let i = 1; i <= last; i++) line(cx(i - 1), yX, cx(i), yX);
+      label((cx(last - 1) + cx(last)) / 2, yX - 8, `$\\phi_1 = ${fx(ar[0])}$`, "ar", 0);
+    } else if (p >= 1) label((cx(last - 1) + cx(last)) / 2, yX - 8, "$\\phi_1 = 0$", "ar", 0, MUTED);
+    if (v.ar_after && v.ar_after.length) label((cx(last - 1) + cx(last)) / 2, yX + 18, `$\\phi_1^{*} = ${fx(v.ar_after[0])}$`, null, 0, OR);
+    // AR：滞后 k ≥ 2 期，画成 x 行上方指向 x_t 的弧
+    ar.forEach((c, k) => {
+      if (k === 0) return;
+      const lag = k + 1, i0 = last - lag;
+      if (i0 < 0) return;
+      if (!arcs[k]) { label((cx(i0) + cx(last)) / 2, yX - r - 6 - (lag - 1) * 4, `$\\phi_{${lag}} = 0$`, "ar", k, MUTED); return; }
+      const x1 = cx(i0) + 7, x2 = cx(last) - 7, y0 = yX - r + 2, h = arcH(lag), mx = (x1 + x2) / 2;
+      svg.append(svgEl("path", { d: `M${x1},${y0} Q${mx},${y0 - 2 * h} ${x2},${y0}`, fill: "none", stroke: "#7b877e", "stroke-width": 1.3, "marker-end": `url(#${ids.G})` }));
+      label(mx, y0 - h - 5, `$\\phi_{${lag}} = ${fx(c)}$`, "ar", k);
+    });
+    // MA：a_{t−j} → x_t（紫色虚线，系数 −θ_j）
+    ma.forEach((c, j) => {
+      const i0 = last - (j + 1);
+      if (i0 < 0) return;
+      const xa = cx(i0) + aDx, xb = cx(last);
+      if (Math.abs(c) > 1e-12) line(xa, yA, xb, yX, { r1: ra, col: "#8e5ba8", mk: "P", dash: "4 3" });
+      // 标签放在源节点后面第一个列间空隙里：不同滞后的标签各占一个空隙，不会叠在一起
+      const fr = Math.min(0.5, (colW / 2 - aDx) / Math.max(xb - xa, 1)), lx = xa + (xb - xa) * fr, ly = yA + (yX - yA) * fr;
+      label(lx, ly + 4, `$-\\theta_{${j + 1}} = ${fx(-c)}$`, "ma", j, Math.abs(c) > 1e-12 ? "#8e5ba8" : MUTED);
+    });
+    return svg;
+  }
+
+  function acfBars(acf, after) {
+    const W = 380, H = 150, L = 40, R = 8, Tp = 10, B = 28, n = acf.length;
+    const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
     const X = k => L + (W - L - R) * (k + 0.5) / n, Y = v => Tp + (H - Tp - B) * (1 - (v + 1) / 2);
     svg.append(svgEl("rect", { x: L, y: Tp, width: W - L - R, height: H - Tp - B, fill: "#fff", stroke: "#dfe5e0" }));
     [-1, -0.5, 0, 0.5, 1].forEach(v => { svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: v === 0 ? "#b9c3bc" : "#eef2ef" }));
@@ -224,28 +332,28 @@
       svg.append(svgEl("rect", { x: after ? X(k) - bw - 1 : X(k) - bw / 2, y: Math.min(Y(v), Y(0)), width: bw, height: Math.abs(Y(v) - Y(0)), fill: GR, "fill-opacity": 0.85 })); });
     if (after) after.forEach((v, k) => { if (v == null) return;
       svg.append(svgEl("rect", { x: X(k) + 1, y: Math.min(Y(v), Y(0)), width: bw, height: Math.abs(Y(v) - Y(0)), fill: OR, "fill-opacity": 0.85 })); });
-    [0, 5, 10, 15].forEach(k => { if (k < n) svg.append(txt(X(k), H - 7, k, { "text-anchor": "middle" })); });
-    svg.append(txt(W - R, H - 7, "滞后 k", { "text-anchor": "end" }));
-    if (after) svg.append(txt(W - R - 4, Tp + 12, "绿：故障前  橙：故障后", { "text-anchor": "end", style: "font-size:10px" }));
+    [0, 5, 10, 15].forEach(k => { if (k < n) svg.append(txt(X(k), H - 14, k, { "text-anchor": "middle" })); });
+    svg.append(mtxt((L + W - R) / 2, H - 1, en() ? "Lag $k$" : "滞后 $k$", { "text-anchor": "middle", style: "font-size:10.5px" }));
+    svg.append(mtxt(0, 0, "$\\rho_k$", { "text-anchor": "middle", style: "font-size:11px", transform: `translate(11,${(Tp + H - B) / 2}) rotate(-90)` }));
+    if (after) swatches(svg, W - R - 4, Tp + 13, [[GR, en() ? "before" : "故障前"], [OR, en() ? "after" : "故障后"]]);
     return svg;
   }
 
-  function linesPlot({ x, lines, xlab = "", ylab = "", title, band, height = 200 }) {
-    // lines: [{y, color, width, dash, label, opacity}]
-    const W = 380, H = height, L = 40, R = 10, Tp = title ? 18 : 8, B = 26;
+  function linesPlot({ x, lines, xlab = "", band, height = 200 }) {
+    // lines: [{y, color, width, dash, label, opacity}]；label 可以含 $...$
+    const W = 380, H = height, L = 40, R = 10, Tp = 8, B = 28;
     const all = lines.flatMap(l => l.y).filter(Number.isFinite).concat(band ? band.flatMap(b => [b.lo, b.hi].flat()) : []).filter(Number.isFinite);
     let lo = Math.min(...all), hi = Math.max(...all); if (hi - lo < 1e-12) { hi += 1; lo -= 1; }
     const pad = (hi - lo) * 0.06; lo -= pad; hi += pad;
     const x0 = Math.min(...x), x1 = Math.max(...x);
     const X = v => L + (W - L - R) * (x1 === x0 ? 0.5 : (v - x0) / (x1 - x0)), Y = v => Tp + (H - Tp - B) * (1 - (v - lo) / (hi - lo));
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
-    if (title) svg.append(txt(L, 12, title, { class: "lbl", fill: INK }));
     svg.append(svgEl("rect", { x: L, y: Tp, width: W - L - R, height: H - Tp - B, fill: "#fff", stroke: "#dfe5e0" }));
     for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4;
       svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
       svg.append(txt(L - 4, Y(v) + 4, Math.abs(hi - lo) < 0.5 ? v.toFixed(3) : v.toFixed(1), { "text-anchor": "end" })); }
-    [x0, (x0 + x1) / 2, x1].forEach(v => svg.append(txt(X(v), H - 9, +v.toFixed(2), { "text-anchor": "middle" })));
-    if (xlab) svg.append(txt(W - R, H - 1, xlab, { "text-anchor": "end", style: "font-size:10px" }));
+    [x0, (x0 + x1) / 2, x1].forEach(v => svg.append(txt(X(v), H - 15, +v.toFixed(2), { "text-anchor": "middle" })));
+    if (xlab) svg.append(mtxt((L + W - R) / 2, H - 1, xlab, { "text-anchor": "middle", style: "font-size:10.5px" }));
     (band || []).forEach(b => {
       const up = x.map((v, i) => `${i ? "L" : "M"}${X(v).toFixed(1)},${Y(b.hi[i]).toFixed(1)}`).join("");
       const dn = x.map((v, i) => `L${X(x[x.length - 1 - i]).toFixed(1)},${Y(b.lo[x.length - 1 - i]).toFixed(1)}`).join("");
@@ -257,26 +365,25 @@
       if (l.dots) l.y.forEach((v, i) => svg.append(svgEl("circle", { cx: X(x[i]), cy: Y(v), r: 2.2, fill: l.color, "fill-opacity": l.opacity ?? 1 })));
     });
     const leg = lines.filter(l => l.label);
-    leg.forEach((l, i) => { const y = Tp + 12 + i * 13;
+    leg.forEach((l, i) => { const y = Tp + 14 + i * 14;
       svg.append(svgEl("line", { x1: L + 8, x2: L + 26, y1: y - 4, y2: y - 4, stroke: l.color, "stroke-width": 2, "stroke-dasharray": l.dash || "none" }));
-      svg.append(txt(L + 30, y, l.label, { style: "font-size:10px" })); });
+      svg.append(mtxt(L + 30, y, l.label, { style: "font-size:10px" })); });
     return svg;
   }
 
   function pmfBars(v) {
-    const W = 380, H = 190, L = 40, R = 10, Tp = 18, B = 26, ks = v.k, n = ks.length;
+    const W = 380, H = 190, L = 40, R = 10, Tp = 10, B = 28, ks = v.k, n = ks.length;
     const hi = Math.max(...v.ic, ...(v.oc || [0])) * 1.1 || 1;
     const X = i => L + (W - L - R) * (i + 0.5) / n, Y = p => Tp + (H - Tp - B) * (1 - p / hi);
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
-    svg.append(txt(L, 12, "概率分布（理论）", { class: "lbl", fill: INK }));
     svg.append(svgEl("rect", { x: L, y: Tp, width: W - L - R, height: H - Tp - B, fill: "#fff", stroke: "#dfe5e0" }));
     const bw = (W - L - R) / n * (v.oc ? 0.4 : 0.7);
     v.ic.forEach((p, i) => svg.append(svgEl("rect", { x: X(i) - (v.oc ? bw : bw / 2), y: Y(p), width: bw, height: Y(0) - Y(p), fill: GR, "fill-opacity": 0.85 })));
     if (v.oc) v.oc.forEach((p, i) => svg.append(svgEl("rect", { x: X(i), y: Y(p), width: bw, height: Y(0) - Y(p), fill: OR, "fill-opacity": 0.85 })));
     const step = Math.max(1, Math.ceil(n / 8));
-    ks.forEach((k, i) => { if (i % step === 0) svg.append(txt(X(i), H - 9, k, { "text-anchor": "middle" })); });
-    svg.append(txt(W - R, H - 1, v.label_zh || "", { "text-anchor": "end", style: "font-size:10px" }));
-    svg.append(txt(W - R - 4, Tp + 12, v.oc ? "绿：在控  橙：" + (v.oc_label_zh || "故障后") : "绿：在控", { "text-anchor": "end", style: "font-size:10px" }));
+    ks.forEach((k, i) => { if (i % step === 0) svg.append(txt(X(i), H - 15, k, { "text-anchor": "middle" })); });
+    svg.append(mtxt((L + W - R) / 2, H - 1, en() ? (v.label_en || "Count") : (v.label_zh || ""), { "text-anchor": "middle", style: "font-size:10.5px" }));
+    swatches(svg, W - R - 4, Tp + 13, v.oc ? [[GR, en() ? "in control" : "在控"], [OR, en() ? "after fault" : "故障后"]] : [[GR, en() ? "in control" : "在控"]]);
     return svg;
   }
 
@@ -291,11 +398,8 @@
     const minX = Math.min(...ps.map(p => p.x)) - 60, maxX = Math.max(...ps.map(p => p.x)) + 60;
     const minY = Math.min(...ps.map(p => p.y)) - 52, maxY = Math.max(...ps.map(p => p.y)) + 40;
     const svg = svgEl("svg", { viewBox: `${minX} ${minY} ${maxX - minX} ${maxY - minY}`, role: "img" });
-    const defs = svgEl("defs");
-    [["svG", "#8a958d"], ["svO", "#bd8351"]].forEach(([id, c]) => { const m = svgEl("marker", { id, viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto" });
-      m.append(svgEl("path", { d: "M0,0 L10,5 L0,10 z", fill: c })); defs.append(m); });
-    svg.append(defs);
     svg.append(svgEl("rect", { x: minX, y: minY, width: maxX - minX, height: maxY - minY, fill: "#fff" }));
+    const ids = arrowDefs(svg, [["G", "#8a958d"], ["O", "#bd8351"]]);
     if (v.kind === "layers") v.layers.forEach((ly, c) => {
       const xs = ly.vars.map(n => pos[n]);
       const x = xs[0].x - 56, y = minY + 22, h = Math.max(...xs.map(p => p.y)) - y + 34;
@@ -306,71 +410,99 @@
     const hot = (e) => !sensor && onset[e.from] !== undefined && onset[e.to] !== undefined && !roots.has(e.to);
     (v.edges || []).forEach(e => {
       const a = pos[e.from], b = pos[e.to]; if (!a || !b) return;
-      const h = hot(e), col = h ? "#bd8351" : "#8a958d";
+      const h = hot(e), col = h ? "#bd8351" : "#8a958d", mk = `url(#${h ? ids.O : ids.G})`;
       if (e.from === e.to) {
         if (v.kind === "layers") return;                     // 分层框图里省略各变量自身的滞后项（见图下说明）
-        svg.append(svgEl("path", { d: `M${a.x - 8},${a.y - R + 2} C${a.x - 26},${a.y - R - 30} ${a.x + 26},${a.y - R - 30} ${a.x + 8},${a.y - R + 2}`, fill: "none", stroke: col, "stroke-width": 1.1, "stroke-dasharray": "4 3", "marker-end": `url(#${h ? "svO" : "svG"})` }));
+        svg.append(svgEl("path", { d: `M${a.x - 8},${a.y - R + 2} C${a.x - 26},${a.y - R - 30} ${a.x + 26},${a.y - R - 30} ${a.x + 8},${a.y - R + 2}`, fill: "none", stroke: col, "stroke-width": 1.1, "stroke-dasharray": "4 3", "marker-end": mk }));
         return;
       }
       const dx = b.x - a.x, dy = b.y - a.y, L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L;
       const lag = (e.lag || 0) > 0, off = lag ? 18 : 0, cx = (a.x + b.x) / 2 - uy * off, cy = (a.y + b.y) / 2 + ux * off;
-      svg.append(svgEl("path", { d: `M${a.x + ux * R},${a.y + uy * R} Q${cx},${cy} ${b.x - ux * (R + 2)},${b.y - uy * (R + 2)}`, fill: "none", stroke: col, "stroke-width": h ? 2.2 : 1.3, "stroke-dasharray": lag ? "5 3" : "none", "marker-end": `url(#${h ? "svO" : "svG"})` }));
+      svg.append(svgEl("path", { d: `M${a.x + ux * R},${a.y + uy * R} Q${cx},${cy} ${b.x - ux * (R + 2)},${b.y - uy * (R + 2)}`, fill: "none", stroke: col, "stroke-width": h ? 2.2 : 1.3, "stroke-dasharray": lag ? "5 3" : "none", "marker-end": mk }));
     });
     Object.entries(pos).forEach(([nm, p]) => {
       const isRoot = roots.has(nm), hit = onset[nm] !== undefined && !isRoot;
       const g = svgEl("g");
       g.append(svgEl("circle", { cx: p.x, cy: p.y, r: R, fill: isRoot ? "#fdecea" : hit ? "#fbf1e3" : "#fff", stroke: isRoot ? BAD : hit ? OR : GR, "stroke-width": isRoot || hit ? 2 : 1.4 }));
-      g.append(txt(p.x, p.y + 4, nm.length > 6 ? nm.slice(0, 5) + "…" : nm, { "text-anchor": "middle", style: `font-size:${v.kind === "layers" ? 10.5 : 12}px;font-weight:600;fill:${INK}` }));
-      if (isRoot) g.append(txt(p.x, p.y - R - 4, sensor ? "传感器故障" : "根因", { "text-anchor": "middle", style: `font-size:10px;font-weight:600;fill:${BAD}` }));
-      else if (hit) g.append(txt(p.x + R - 2, p.y - R + 2, `t=${onset[nm]}`, { "text-anchor": "start", style: `font-size:9.5px;fill:${OR}` }));
+      const tex = nameTex(nm), lab = tex !== nm ? tex : (nm.length > 6 ? nm.slice(0, 5) + "…" : nm);
+      g.append(mtxt(p.x, p.y + 4, lab, { "text-anchor": "middle", style: `font-size:${v.kind === "layers" ? 11 : 12.5}px;fill:${INK}` }));
+      if (isRoot) g.append(txt(p.x, p.y - R - 4, sensor ? (en() ? "sensor fault" : "传感器故障") : (en() ? "root cause" : "根因"), { "text-anchor": "middle", style: `font-size:10px;font-weight:600;fill:${BAD}` }));
+      else if (hit) g.append(mtxt(p.x + R - 2, p.y - R + 2, `$t = ${onset[nm]}$`, { "text-anchor": "start", style: `font-size:9.5px;fill:${OR}` }));
       const tt = svgEl("title"); tt.textContent = (v.labels && v.labels[nm] ? `${nm}：${v.labels[nm]}` : nm) + (onset[nm] !== undefined ? `，自 t=${onset[nm]} 起受故障影响` : ""); g.append(tt);
       svg.append(g);
     });
     return svg;
   }
 
-  // 结构图示 → 一个或几个 figure（标题 + 下载按钮）
-  function vizFigure(v, title = "结构图示") {
+  // 结构图示 → 一个或几个 figure（标题 + 导出菜单）+ 图下说明。
+  // opts.onPair / opts.onCoef：数据页预览里点图直接编辑结构（见 makeEditor）
+  function vizFigure(v, title = "结构图示", opts = {}) {
     const box = el("div", { class: "sv-viz" });
     if (!v) return box;
+    const caps = [];
     if (v.kind === "corr") {
       const two = el("div", { class: "sv-two" });
       if (v.matrix_after) {
-        two.append(figure("故障前的相关矩阵", heatmap(v.names, v.matrix, { affected: v.affected })),
+        two.append(figure("故障前的相关矩阵", heatmap(v.names, v.matrix, { affected: v.affected, edited: v.edited, onPair: opts.onPair })),
                    figure("故障后的相关矩阵", heatmap(v.names, v.matrix_after, { affected: v.affected })));
       } else {
-        two.append(figure(title + "：相关热图", heatmap(v.names, v.matrix, { affected: v.affected })),
-                   figure(title + "：相关网络图", network(v.names, v.matrix, { affected: v.affected })));
+        two.append(figure(title + "：相关热图", heatmap(v.names, v.matrix, { affected: v.affected, edited: v.edited, onPair: opts.onPair })),
+                   figure(title + "：相关网络图", network(v.names, v.matrix, { affected: v.affected, onPair: opts.onPair })));
+        caps.push(en() ? "Network edges: $|\\rho| \\ge 0.15$; green positive, red negative, thicker means stronger."
+                       : "网络图只画 $|\\rho| \\ge 0.15$ 的边：绿色为正相关、红色为负相关，线越粗相关越强。");
       }
       box.append(two);
-      if (v.affected && v.affected.length && v.affected.length < v.names.length) box.append(el("p", { class: "sv-note" }, `橙色标出的是故障作用的变量：${v.affected.join("、")}。`));
+      if (v.affected && v.affected.length && v.affected.length < v.names.length)
+        caps.push((en() ? "Orange marks the variables hit by the fault: " : "橙色标出的是故障作用的变量：") + v.affected.map(nameTex).join("、") + "。");
+      if ((v.edited || []).length) caps.push(en() ? "Cells with a black frame are the correlations you edited." : "黑框标出的是你改过的相关系数。");
+      if (opts.onPair) caps.push(en() ? "Click a cell or an edge to edit that correlation." : "点热图的格子或网络图的连线，可以直接改这一对变量的相关系数。");
     } else if (v.kind === "ts") {
-      const two = el("div", { class: "sv-two" });
-      two.append(figure(title + "：滞后依赖图", lagDiagram(v)), figure(title + "：自相关函数", acfBars(v.acf, v.acf_after)));
+      const ar = v.ar || [], ma = v.ma || [], wide = Math.max(ar.length, ma.length) >= 4;
+      const two = el("div", { class: wide ? "" : "sv-two" });
+      two.append(figure(title + "：滞后依赖图", lagDiagram(v, { onCoef: opts.onCoef })), figure(title + "：自相关函数", acfBars(v.acf, v.acf_after)));
       box.append(two);
+      if (!ar.length && !ma.length) caps.push(en() ? "Independent over time: $x_t$ depends only on the current noise $a_t$; there are no arrows between time points."
+                                              : "各时刻相互独立：$x_t$ 只由当期噪声 $a_t$ 决定，不同时刻之间没有箭头。");
+      else caps.push(en() ? "Solid arrows: autoregressive terms ($\\phi_k$ from $x_{t-k}$ to $x_t$); purple dashed: moving-average terms ($-\\theta_j$ from $a_{t-j}$); $a_t$ is white noise; the mean $\\mu$ is omitted."
+                          : "实线箭头：自回归项（系数 $\\phi_k$，从 $x_{t-k}$ 指向 $x_t$）；紫色虚线：移动平均项（系数 $-\\theta_j$，从 $a_{t-j}$ 指向 $x_t$）；$a_t$ 为白噪声，图中省略均值 $\\mu$。");
+      if (v.noise) caps.push(en() ? "$\\mu_t$ is the latent autocorrelated process; the observation is $x_t = \\mu_t + \\varepsilon_t$ with independent error $\\varepsilon_t$."
+                                  : "$\\mu_t$ 是潜在的自相关过程，观测值 $x_t=\\mu_t+\\varepsilon_t$ 再叠加独立误差 $\\varepsilon_t$。");
+      if (v.ar_after) caps.push(en() ? "Orange $\\phi_1^{*}$: the lag-1 coefficient after the fault ($t \\ge \\tau$); orange bars: the ACF after the fault."
+                                     : "橙色 $\\phi_1^{*}$ 是故障后（$t \\ge \\tau$）滞后 1 期的系数；右图橙色柱为故障后的自相关。");
+      caps.push(en() ? "Right: theoretical autocorrelation $\\rho_k$ at lag $k$." : "右图：理论自相关 $\\rho_k$（滞后 $k$ 期）。");
+      if (v.edited && v.marginal_sd != null) caps.push((en() ? "Edited structure: " : "结构已编辑：") + (v.custom_desc || "") + (en() ? "; marginal SD " : "；边际标准差 ") + `$\\sigma_x \\approx ${(+v.marginal_sd).toFixed(3)}$。`);
+      if (opts.onCoef) caps.push(en() ? "Click a coefficient in the diagram to edit it." : "点图里的系数可以直接修改。");
     } else if (v.kind === "density") {
-      const lines = [{ y: v.normal, color: "#9aa39d", dash: "5 3", width: 1.3, label: "标准正态" }, { y: v.pdf, color: GR, width: 2, label: "本分布（标准化）" }];
-      box.append(figure(title + "：密度与正态对比", linesPlot({ x: v.z, lines, xlab: "（x − μ）/ σ", height: 190 })));
+      const lines = [{ y: v.normal, color: "#9aa39d", dash: "5 3", width: 1.3, label: en() ? "standard normal" : "标准正态" }, { y: v.pdf, color: GR, width: 2, label: en() ? "this distribution" : "本分布（标准化）" }];
+      box.append(figure(title + "：密度与正态对比", linesPlot({ x: v.z, lines, xlab: "$(x-\\mu)/\\sigma$", height: 190 })));
     } else if (v.kind === "pmf") {
       box.append(figure(title + "：计数分布", pmfBars(v)));
+      if (v.oc) caps.push(en() ? "Orange: the distribution once the fault reaches its full size $\\delta$." : "橙色为故障达到满幅 $\\delta$ 时的分布。");
     } else if (v.kind === "profile") {
       const lines = (v.samples || []).map(y => ({ y, color: "#9aa39d", width: 0.9, opacity: 0.7, dots: true }));
-      lines.push({ y: v.ic, color: GR, width: 2.2, label: "在控廓线（均值）" });
+      lines.push({ y: v.ic, color: GR, width: 2.2, label: en() ? "in-control mean profile" : "在控廓线（均值）" });
       const band = [{ lo: v.ic.map(y => y - 2 * v.sigma), hi: v.ic.map(y => y + 2 * v.sigma), color: GR }];
-      if (v.oc) { lines.push({ y: v.oc, color: OR, width: 2.2, dash: "6 3", label: v.oc_label_zh || "故障后" });
+      if (v.oc) { lines.push({ y: v.oc, color: OR, width: 2.2, dash: "6 3", label: en() ? "after the fault" : "故障后" });
         if (v.oc_sd && v.oc_sd !== v.sigma) band.push({ lo: v.oc.map(y => y - 2 * v.oc_sd), hi: v.oc.map(y => y + 2 * v.oc_sd), color: OR }); }
       (v.rows || []).forEach(r => lines.push({ y: r.y, color: r.after ? OR : "#5f6b66", width: 1, opacity: 0.9, dots: true }));
-      box.append(figure(title + "：廓线形状（底色为 ±2σ）", linesPlot({ x: v.x, lines, band, xlab: "x", height: 210 })));
+      box.append(figure(title + "：廓线形状", linesPlot({ x: v.x, lines, band, xlab: "$x$", height: 210 })));
+      caps.push((en() ? "Shaded band: $\\pm 2\\sigma$ around the mean profile; grey dots: a few simulated profiles."
+                      : "底色为在控廓线 $\\pm 2\\sigma$ 的范围；灰色点线是几条随机廓线。") + (v.oc && v.oc_label_zh && v.oc_label_zh !== "故障后" && !en() ? `橙色虚线为${v.oc_label_zh}的廓线。` : ""));
     } else if (v.kind === "layers" || v.kind === "dag") {
       box.append(figure(title + (v.kind === "layers" ? "：分层过程框图" : "：因果图"), graphView(v)));
-      if (v.note_zh) box.append(el("p", { class: "sv-note" }, v.note_zh));
-      box.append(el("p", { class: "sv-note" }, "实线：同期影响；虚线：滞后一期以上的影响。" + (v.kind === "layers" ? "各变量自身的滞后（自回归）项没有画出。" : "") + ((v.roots || []).length ? "红圈是故障根因，橙色是受影响的下游变量和传播路径（数字为开始受影响的时刻）。" : "")));
+      caps.push("实线：同期影响；虚线：滞后一期以上的影响。");
+      if (v.kind === "layers") caps.push("各变量自身的滞后（自回归）项没有画出。");
+      if ((v.roots || []).length) caps.push("红圈是故障根因，橙色是受影响的下游变量和传播路径（数字为开始受影响的时刻）。");
     }
-    if (v.note_zh && v.kind !== "layers") box.append(el("p", { class: "sv-note" }, v.note_zh));
+    if (v.note_zh) caps.push(v.note_zh);
+    if (v.custom_desc && v.kind !== "ts") caps.push((en() ? "Edited structure: " : "结构已编辑：") + v.custom_desc);
+    if (caps.length) box.append(cap(caps));
     return box;
   }
   SV.vizFigure = vizFigure;
   SV.heatmap = heatmap;
+  SV.lagDiagram = lagDiagram;
+  SV.nameTex = nameTex;
 
   // ================================================================ 故障视图：样本路径
   // s: {t, vars, series, ic, tau, onset, total_vars}
@@ -398,14 +530,15 @@
       let cut = n; if (hit) { cut = t.findIndex(v => v >= on); if (cut < 0) cut = n; }
       if (cut > 0) svg.append(svgEl("path", { d: path(ys, 0, Math.min(n, cut + 1)), fill: "none", stroke: hit ? "var(--c1)" : "#7d8a82", "stroke-width": 1.2 }));
       if (hit && cut < n) svg.append(svgEl("path", { d: path(ys, Math.max(0, cut), n), fill: "none", stroke: OR, "stroke-width": 1.5 }));
-      const status = hit ? (on === tau ? "  · 受影响（自 τ 起）" : `  · 受影响，自 t=${on} 起`) : (tau ? "  · 未受影响" : "");
-      svg.append(txt(50, y0 + 13, nm + status, { style: `font-size:11.5px;font-weight:600;fill:${hit ? "#8a5a1f" : INK}` }));
+      const status = hit ? (on === tau ? (en() ? "  (affected)" : "（受影响）") : (en() ? `  (affected from $t = ${on}$)` : `（自 $t = ${on}$ 起受影响）`))
+                         : (tau ? (en() ? "  (not affected)" : "（未受影响）") : "");
+      svg.append(mtxt(50, y0 + 13, nameTex(nm) + status, { style: `font-size:11.5px;fill:${hit ? "#8a5a1f" : INK}` }));
       svg.append(txt(46, T0 + 8, (+hi).toFixed(2), { "text-anchor": "end", style: "font-size:9.5px" }));
       svg.append(txt(46, B0, (+lo).toFixed(2), { "text-anchor": "end", style: "font-size:9.5px" }));
     });
     const yb = k * PH + 12;
     [tMin, Math.round((tMin + tMax) / 2), tMax].forEach(v => svg.append(txt(X(v), yb, v, { "text-anchor": "middle", style: "font-size:10px" })));
-    if (tau && tau <= tMax) svg.append(txt(X(tau) + 4, yb, `τ=${tau}`, { style: `font-size:10px;font-weight:600;fill:${OR}` }));
+    if (tau && tau <= tMax) svg.append(mtxt(X(tau) + 4, yb, `$\\tau = ${tau}$`, { style: `font-size:10px;fill:${OR}` }));
     return svg;
   }
   function faultView(s, opts = {}) {
@@ -414,11 +547,15 @@
     const title = opts.title || "样本路径：故障从哪里、怎样进入数据";
     box.append(figure(title, faultPaths(s, opts)));
     const leg = [];
-    if (s.tau) leg.push("橙色虚线为故障起点 τ，右侧浅橙底色为故障窗口（τ 到序列末尾）；受影响变量在故障后画成橙色，未受影响变量保持灰色。");
-    if (s.ic && opts.showIc !== false) leg.push("灰色细虚线是同一随机种子下的无故障路径，两条线的差就是故障本身。");
-    if (s.total_vars && s.total_vars > (s.vars || []).length) leg.push(`共 ${s.total_vars} 个变量，这里画受影响的和前几个未受影响的 ${(s.vars || []).length} 个。`);
-    if (Object.values(s.onset || {}).some(v => s.tau && v !== s.tau)) leg.push("红色细虚线标出该变量开始受影响的时刻（依次传播或因果传播的滞后）。");
-    if (leg.length) box.append(el("p", { class: "sv-note" }, leg.join("")));
+    if (s.tau) leg.push(en() ? "The orange dashed line is the change point $\\tau$ and the light-orange band is the fault window ($\\tau$ to the end); affected variables turn orange after the fault, unaffected ones stay grey."
+                             : "橙色虚线为故障起点 $\\tau$，右侧浅橙底色为故障窗口（$\\tau$ 到序列末尾）；受影响变量在故障后画成橙色，未受影响变量保持灰色。");
+    if (s.ic && opts.showIc !== false) leg.push(en() ? "The thin grey dashed line is the fault-free path with the same seed; the gap between the lines is the fault itself."
+                                                    : "灰色细虚线是同一随机种子下的无故障路径，两条线的差就是故障本身。");
+    if (s.total_vars && s.total_vars > (s.vars || []).length) leg.push(en() ? `${s.total_vars} variables in total; showing the affected ones and the first few unaffected (${(s.vars || []).length}).`
+                                                                          : `共 ${s.total_vars} 个变量，这里画受影响的和前几个未受影响的 ${(s.vars || []).length} 个。`);
+    if (Object.values(s.onset || {}).some(v => s.tau && v !== s.tau)) leg.push(en() ? "The thin red dashed line marks when that variable starts to be affected (sequential or causal delay)."
+                                                                                    : "红色细虚线标出该变量开始受影响的时刻（依次传播或因果传播的滞后）。");
+    if (leg.length) box.append(cap(leg, "sv-note"));
     return box;
   }
   SV.faultView = faultView;
@@ -475,7 +612,7 @@
 
   // ================================================================ 数据页：预设结构选择器
   let CAT = null;
-  const ST = { key: null, params: {}, fault: null, timer: null, seq: 0 };
+  const ST = { key: null, params: {}, fault: null, timer: null, seq: 0, custom: null, customKey: null };
   const sName = (s) => en() ? s.name_en : s.name_zh;
   const fName = (t) => CAT && CAT.faults[t] ? (en() ? CAT.faults[t].name_en : CAT.faults[t].name_zh) : (t === "none" ? "无故障" : t);
 
@@ -487,7 +624,7 @@
 
   function numInput(id, p, value) {
     const d = el("div");
-    d.append(el("label", { for: id }, en() ? p.label_en : p.label_zh));
+    d.append(mhtml(el("label", { for: id, "data-noi18n": "" }), en() ? p.label_en : p.label_zh));
     let inp;
     if (p.kind === "choice") {
       inp = el("select", { id });
@@ -498,9 +635,221 @@
       if (p.lo !== null && p.lo !== undefined) inp.min = p.lo;
       if (p.hi !== null && p.hi !== undefined) inp.max = p.hi;
     }
-    if (p.help_zh) inp.title = p.help_zh;
+    if (p.help_zh) inp.title = mplain(p.help_zh);
     d.append(inp); d.input = inp;
     return d;
+  }
+
+  // ================================================================ 数据页：编辑结构（结构图示下方，可收起）
+  // 时间序列预设（独立正态、AR(1)、AR(1)+误差、ARMA(1,1)）→ ARMA(p, q) + 测量噪声：增删 AR / MA 滞后、改系数和噪声标准差；
+  // 多元正态预设 → 逐对改相关系数（点热图格子或网络图连线；改成 0 即删掉这条边，0 改成非 0 即加一条边）。
+  // 编辑结果作为 params.custom 发给服务器，预览和生成都按它来，并记进数据集元信息（同一种子可精确重现）。
+  const TS_OVERRIDDEN = ["phi", "theta", "psi", "sigma"];
+  const r3 = (v) => Math.round(v * 1000) / 1000;
+  // AR 平稳性（Durbin–Levinson 逆推偏自相关：所有 |κ| < 1 才平稳），给即时提示用；最终以服务器检查为准
+  function arStationary(ar) {
+    let a = ar.slice();
+    for (let m = a.length; m >= 1; m--) {
+      const k = a[m - 1];
+      if (!(Math.abs(k) < 1)) return false;
+      const b = [];
+      for (let i = 0; i < m - 1; i++) b.push((a[i] + k * a[m - 2 - i]) / (1 - k * k));
+      a = b;
+    }
+    return true;
+  }
+  SV.arStationary = arStationary;
+  function armaTex(m) {
+    // 拼 LaTeX：每段字面量自成一体（$...$ 成对），下标用 U 拼，避免出现 $ 外的“y_t”式原文
+    const U = "_", lag = (b, k) => b + U + "{t-" + k + "}";
+    const term = (c, v, first) => { const a = r3(Math.abs(c)); return (c < 0 ? (first ? "-" : " - ") : (first ? "" : " + ")) + a + "\\," + v; };
+    let rhs = "";
+    m.ar.forEach((c, k) => { if (c) rhs += term(c, lag("y", k + 1), !rhs); });
+    rhs += (rhs ? " + " : "") + "a" + U + "t";
+    m.ma.forEach((c, j) => { if (c) rhs += term(-c, lag("a", j + 1), false); });
+    const se = +m.sigma_e > 0;
+    let out = (se ? "$x_t = \\mu + y_t + \\varepsilon_t$" : "$x_t = \\mu + y_t$") + "，" + "$y_t = " + rhs + "$" + "，";
+    out += "$a_t \\sim N(0,\\," + r3(m.sigma_a) + "^2)$";
+    if (se) out += "，" + "$\\varepsilon_t \\sim N(0,\\," + r3(m.sigma_e) + "^2)$";
+    return out;
+  }
+  SV.armaTex = armaTex;
+
+  function makeEditor(s, ctx) {
+    const kind = s.editable || null;
+    const box = el("details", { class: "sv-box sv-edit", id: "svEdit" });
+    const sum = el("summary", {}, "编辑结构（改动直接用于生成的数据）");
+    const tag = el("span", { class: "sv-tag", hidden: "" }, "已编辑");
+    sum.append(tag); box.append(sum);
+    const body = el("div", { class: "sv-ed" }); box.append(body);
+    const msg = el("div", { class: "msg", "data-noi18n": "" });
+    const api = { box, refresh() {}, onPair() {}, onCoef() {}, showError() {}, clearError() {} };
+    if (!kind) {
+      const why = s.viz === "density" ? "非正态结构的形状由上面的分布参数决定，这里不提供逐项编辑；要改自相关结构，请选“自相关”组里的结构。"
+        : s.viz === "pmf" ? "计数结构只有速率（或不合格品率）一个参数，直接改上面的“结构参数”即可。"
+        : s.viz === "profile" ? "廓线的截距、斜率、形状等系数就在上面的“结构参数”里改。"
+        : "这类因果结构请到“因果数据集”页画图、改方程：可以增删边、点边上的系数修改。";
+      body.append(cap(why, "sv-note"));
+      return api;
+    }
+    const mine = () => ST.customKey === s.key && ST.custom;
+    const setTag = () => { if (mine()) tag.removeAttribute("hidden"); else tag.setAttribute("hidden", ""); };
+    const showErr = (t) => { msg.className = "msg err"; mhtml(msg, t); };
+    const clearErr = () => { msg.className = "msg"; msg.textContent = ""; };
+    api.showError = (t) => { if (mine()) { box.open = true; showErr(t); } };
+    api.clearError = () => { if (mine() && msg.classList.contains("err")) clearErr(); };
+    const resetBtn = el("button", { type: "button", class: "btn-small" }, "恢复为预设结构");
+    resetBtn.onclick = () => { ST.custom = null; ST.customKey = null; clearErr(); lockPreset(false); setTag(); state = null; render(); ctx.schedule(); };
+    function lockPreset(on) {
+      if (kind !== "arma") return;
+      TS_OVERRIDDEN.forEach(k => { const i = ctx.inputs[k]; if (!i) return; i.disabled = on; i.title = on ? "已由下面的“编辑结构”接管；按“恢复为预设结构”后再用" : ""; });
+    }
+    let state = null, lastViz = null;
+
+    // ---------------------------------------------------------------- 时间序列：ARMA(p, q) + 测量噪声
+    function armaFrom(v) {
+      const m = (v && v.model) || { ar: [], ma: [], sigma_a: 1, sigma_e: 0 };
+      return { ar: m.ar.map(r3), ma: m.ma.map(r3), sigma_a: r3(m.sigma_a), sigma_e: r3(m.sigma_e || 0) };
+    }
+    function commitArma() {
+      const bad = [];
+      if ([...state.ar, ...state.ma].some(c => !Number.isFinite(c) || Math.abs(c) > 10)) bad.push("系数须是绝对值不超过 10 的数。");
+      if (!(state.sigma_a > 0)) bad.push("白噪声标准差 $\\sigma_a$ 须是正数。");
+      if (!(state.sigma_e >= 0)) bad.push("测量噪声标准差 $\\sigma_\\varepsilon$ 须 ≥ 0（0 表示没有测量噪声）。");
+      if (!bad.length && !arStationary(state.ar)) bad.push("AR 部分不平稳，序列会越来越发散。只有一个滞后时要求 $|\\phi_1| < 1$；几个滞后时，各 $\\phi$ 加起来的绝对值太大最容易出问题。请减小 $\\phi$ 的绝对值或删掉一个滞后。");
+      ST.custom = { ar: state.ar.slice(), ma: state.ma.slice(), sigma_a: state.sigma_a, sigma_e: state.sigma_e };
+      ST.customKey = s.key; lockPreset(true); setTag();
+      if (bad.length) showErr(bad.join("")); else clearErr();
+      if (eqLine) mhtml(eqLine, armaTex(state));
+      resetBtn.disabled = false;
+      if (!bad.length) ctx.schedule();
+    }
+    let eqLine = null;
+    const numIn = (val, onv, attrs = {}) => {
+      const i = el("input", Object.assign({ type: "number", step: "0.05", value: String(val) }, attrs));
+      const go = () => { const x = i.value.trim() === "" ? NaN : +i.value; onv(x); };
+      i.addEventListener("change", go); i.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); go(); } });
+      return i;
+    };
+    function renderArma() {
+      body.innerHTML = "";
+      body.append(cap("起点是上面预设参数对应的模型（边际标准差不变）。改动后，预览和生成的数据都按这里的模型；上面“结构参数”里的 $\\phi$、$\\theta$、$\\psi$、$\\sigma$ 暂时不起作用，均值 $\\mu$ 仍然有效。也可以直接点图里的系数。", "sv-note"));
+      eqLine = mhtml(el("div", { class: "sv-eq", "data-noi18n": "" }), armaTex(state));
+      body.append(eqLine);
+      const section = (title, arr, sym, kindKey, coefNote) => {
+        body.append(el("h5", {}, title));
+        arr.forEach((c, k) => {
+          const row = el("div", { class: "sv-edrow" });
+          const lab = mhtml(el("label", { class: "lab", for: `sv_ed_${kindKey}${k}`, "data-noi18n": "" }), en() ? `$\\${sym}_{${k + 1}}$ (lag ${k + 1})` : `$\\${sym}_{${k + 1}}$（滞后 ${k + 1} 期${coefNote}）`);
+          const inp = numIn(c, (x) => { arr[k] = x; commitArma(); }, { id: `sv_ed_${kindKey}${k}`, "data-ed": `${kindKey}${k}` });
+          const del = el("button", { type: "button", class: "btn-small", title: "删掉这个滞后" }, "删去");
+          del.onclick = () => { arr.splice(k, 1); commitArma(); renderArma(); };
+          row.append(lab, inp, del); body.append(row);
+        });
+        if (!arr.length) body.append(el("p", { class: "sv-note" }, "（没有）"));
+        const add = el("button", { type: "button", class: "btn-small", "data-add": kindKey }, kindKey === "ar" ? "+ 加一个 AR 滞后" : "+ 加一个 MA 滞后");
+        add.disabled = arr.length >= 10;
+        add.onclick = () => { arr.push(0); commitArma(); renderArma(); const i = $(`sv_ed_${kindKey}${arr.length - 1}`); if (i) i.focus(); };
+        body.append(add);
+      };
+      section("自回归（AR）项", state.ar, "phi", "ar", "");
+      section("移动平均（MA）项", state.ma, "theta", "ma", "，Box–Jenkins 记号，图中箭头上的系数为 $-\\theta$");
+      body.append(el("h5", {}, "噪声"));
+      const rowA = el("div", { class: "sv-edrow" });
+      rowA.append(mhtml(el("label", { class: "lab", for: "sv_ed_sa", "data-noi18n": "" }), "白噪声标准差 $\\sigma_a$"),
+                  numIn(state.sigma_a, (x) => { state.sigma_a = x; commitArma(); }, { id: "sv_ed_sa", min: "0", step: "0.1" }));
+      const rowE = el("div", { class: "sv-edrow" });
+      rowE.append(mhtml(el("label", { class: "lab", for: "sv_ed_se", "data-noi18n": "" }), "测量噪声标准差 $\\sigma_\\varepsilon$（0 表示没有）"),
+                  numIn(state.sigma_e, (x) => { state.sigma_e = x; commitArma(); }, { id: "sv_ed_se", min: "0", step: "0.1" }));
+      body.append(rowA, rowE);
+      const acts = el("div", { class: "sv-edrow" }); resetBtn.disabled = !mine(); acts.append(resetBtn);
+      body.append(acts, msg);
+    }
+
+    // ---------------------------------------------------------------- 多元：逐对改相关系数
+    let selA = null, selB = null, valIn = null;
+    const pNow = () => Math.max(2, Math.round(+((ctx.inputs.p && ctx.inputs.p.value) || 2)));
+    function commitCorr() {
+      const edges = [...state.entries()].map(([k, r]) => { const [i, j] = k.split(",").map(Number); return [i, j, r]; });
+      ST.custom = edges.length ? { edges } : null; ST.customKey = edges.length ? s.key : null;
+      setTag(); clearErr(); renderCorr(); ctx.schedule();
+    }
+    function applyPair() {
+      const i = +selA.value, j = +selB.value, r = valIn.value.trim() === "" ? NaN : +valIn.value;
+      if (i === j) { showErr("请选两个不同的变量（变量和自己的相关系数固定为 1）。"); return; }
+      if (!Number.isFinite(r) || Math.abs(r) >= 1) { showErr("相关系数须在 −1 和 1 之间（不含端点）。"); valIn.focus(); return; }
+      state.set(`${Math.min(i, j)},${Math.max(i, j)}`, r3(r)); commitCorr();
+    }
+    function renderCorr() {
+      body.innerHTML = "";
+      const p = pNow();
+      body.append(cap("点上面热图里的格子（或网络图里的连线）就能改这一对变量的相关系数。改成 0 等于删掉这条边；原来是 0 的改成非 0，就是加一条边。改动叠加在预设结构上，改完会检查相关矩阵是否正定。", "sv-note"));
+      const row = el("div", { class: "sv-edrow" });
+      selA = el("select", { id: "sv_ed_i", "aria-label": "变量 i" }); selB = el("select", { id: "sv_ed_j", "aria-label": "变量 j" });
+      for (let k = 0; k < p; k++) { selA.append(el("option", { value: k }, mplain(`$x_{${k + 1}}$`))); selB.append(el("option", { value: k }, mplain(`$x_{${k + 1}}$`))); }
+      selB.value = "1";
+      valIn = el("input", { id: "sv_ed_r", type: "number", step: "0.05", min: "-0.99", max: "0.99", value: "0" });
+      valIn.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); applyPair(); } });
+      const fill = () => { const v = lastViz && lastViz.matrix && lastViz.matrix[+selA.value] ? lastViz.matrix[+selA.value][+selB.value] : null; if (v != null) valIn.value = String(v); };
+      selA.onchange = fill; selB.onchange = fill; fill();
+      const set = el("button", { type: "button", class: "btn-small primary" }, "设定");
+      set.onclick = applyPair;
+      const cut = el("button", { type: "button", class: "btn-small" }, "删掉这条边");
+      cut.onclick = () => { valIn.value = "0"; applyPair(); };
+      row.append(el("span", {}, "变量"), selA, el("span", {}, "与"), selB, mhtml(el("span", { "data-noi18n": "" }), "的相关系数 $\\rho$"), valIn, set, cut);
+      body.append(row);
+      if (state.size) {
+        body.append(el("h5", {}, "已改动"));
+        const pre = {};
+        ((lastViz && lastViz.edited) || []).forEach(([i, j], k) => { pre[`${i},${j}`] = (lastViz.preset_values || [])[k]; });
+        [...state.entries()].forEach(([key, r]) => {
+          const [i, j] = key.split(",").map(Number);
+          const it = el("div", { class: "sv-edrow" });
+          const was = pre[key];
+          it.append(mhtml(el("span", { class: "lab", "data-noi18n": "" }), `$\\rho_{${i + 1},${j + 1}} = ${r}$` + (was != null ? (en() ? ` (preset ${was})` : `（预设 ${was}）`) : "")));
+          const undo = el("button", { type: "button", class: "btn-small" }, "撤销");
+          undo.onclick = () => { state.delete(key); commitCorr(); };
+          it.append(undo); body.append(it);
+        });
+      }
+      const acts = el("div", { class: "sv-edrow" }); resetBtn.disabled = !mine(); acts.append(resetBtn);
+      body.append(acts, msg);
+    }
+
+    function render() {
+      if (kind === "arma") { if (!state) state = mine() ? { ar: ST.custom.ar.slice(), ma: ST.custom.ma.slice(), sigma_a: ST.custom.sigma_a, sigma_e: ST.custom.sigma_e } : armaFrom(lastViz); renderArma(); }
+      else { if (!state) state = new Map(mine() ? ST.custom.edges.map(([i, j, r]) => [`${i},${j}`, r]) : []); renderCorr(); }
+    }
+    api.refresh = (v) => {
+      lastViz = v;
+      if (kind === "arma") { if (!mine()) { state = armaFrom(v); renderArma(); } }
+      else {
+        const p = (v && v.names) ? v.names.length : pNow();
+        const drop = [...state.keys()].filter(k => k.split(",").some(x => +x >= p));
+        if (drop.length) { drop.forEach(k => state.delete(k)); const keep = [...state.entries()];
+          ST.custom = keep.length ? { edges: keep.map(([k, r]) => [...k.split(",").map(Number), r]) } : null; ST.customKey = keep.length ? s.key : null;
+          setTag(); ctx.schedule(); }
+        renderCorr();
+        if (drop.length) showErr(`变量个数减少了，删掉了 ${drop.length} 处涉及已不存在变量的改动。`);
+      }
+    };
+    api.onPair = (i, j, v) => {
+      if (kind !== "corr") return;
+      box.open = true;
+      if (!selA) renderCorr();
+      selA.value = String(Math.min(i, j)); selB.value = String(Math.max(i, j));
+      valIn.value = v == null ? "0" : String(v);
+      valIn.focus(); if (valIn.select) valIn.select();
+    };
+    api.onCoef = (which, k) => {
+      if (kind !== "arma") return;
+      box.open = true;
+      if (!body.querySelector("[data-ed]")) renderArma();
+      const inp = $(`sv_ed_${which}${k}`);
+      if (inp) { inp.focus(); if (inp.select) inp.select(); }
+    };
+    render(); lockPreset(!!mine()); setTag();
+    return api;
   }
 
   function structPicker(box) {
@@ -512,7 +861,7 @@
     const cards = {};
     CAT.structures.forEach(s => {
       if (s.group !== lastGroup) { list.append(el("div", { class: "sv-grp" }, s.group)); lastGroup = s.group; }
-      const c = el("button", { type: "button", class: "sv-card", role: "option", "data-skey": s.key, title: en() ? s.desc_en : s.desc_zh });
+      const c = el("button", { type: "button", class: "sv-card", role: "option", "data-skey": s.key, title: mplain(en() ? s.desc_en : s.desc_zh) });
       const lab = el("span", {}); lab.append(document.createTextNode(sName(s)));
       lab.append(el("small", {}, s.refs.length ? s.refs.map(r => r.text.split(".")[0].split("(")[0].replace(/,\s*$/, "").trim().split(",")[0] + (r.text.match(/\((\d{4})\)/) ? ` ${r.text.match(/\((\d{4})\)/)[1]}` : "")).join("；") : ""));
       c.append(thumb(s), lab);
@@ -530,8 +879,9 @@
 
   function renderMain(main, s) {
     main.innerHTML = "";
+    if (ST.customKey !== s.key) { ST.custom = null; ST.customKey = null; }
     main.append(el("h3", { style: "margin:0 0 4px" }, sName(s)));
-    main.append(el("p", { class: "small", style: "margin:0 0 4px" }, en() ? s.desc_en : s.desc_zh));
+    main.append(mhtml(el("p", { class: "small", style: "margin:0 0 4px", "data-noi18n": "" }), en() ? s.desc_en : s.desc_zh));
     if (s.charts_zh) main.append(el("p", { class: "small", style: "margin:0" }, "常配合的控制图：" + s.charts_zh));
     const refs = el("ul", { class: "sv-refs" }); s.refs.forEach(r => refs.append(el("li", {}, r.text)));
     main.append(el("div", { class: "small", style: "margin-top:6px" }, "出处："), refs);
@@ -558,7 +908,7 @@
     const gal = faultGallery(types.map(t => ({ type: t, name: fName(t), tip: (CAT.faults[t] || {}).hint_zh || "" })), s.default_fault.type, (t) => { fsel.value = t; buildFaultParams(); schedule(); });
     fsel.value = s.default_fault.type;
     fsel.onchange = () => { gal.set(fsel.value); buildFaultParams(); schedule(); };
-    const fparams = el("div", { class: "sv-row" }), fhint = el("p", { class: "sv-note" });
+    const fparams = el("div", { class: "sv-row" }), fhint = el("p", { class: "sv-note", "data-noi18n": "" });
     const selRow = el("div", { class: "sv-row" }), selBox = el("div");
     selBox.append(el("label", { for: "sv_ftype" }, "故障类型（也可以直接点上面的图示）"), fsel);
     selRow.append(selBox);
@@ -567,7 +917,7 @@
     function buildFaultParams() {
       fparams.innerHTML = ""; Object.keys(fin).forEach(k => delete fin[k]);
       const t = fsel.value, meta = CAT.faults[t];
-      fhint.textContent = meta ? meta.hint_zh : "无故障：生成在控数据。";
+      mhtml(fhint, meta ? meta.hint_zh : "无故障：生成在控数据。");
       if (!meta) return;
       const df = s.default_fault.type === t ? s.default_fault : {};
       meta.params.forEach(p => {
@@ -602,13 +952,15 @@
     const msg = el("div", { class: "msg" }), acts = el("div", { class: "actions" });
     acts.append(btn); main.append(acts, msg);
     // 预览
-    const prevMsg = el("div", { class: "msg" }), vizOut = el("div"), pathOut = el("div");
+    const prevMsg = el("div", { class: "msg", "data-noi18n": "" }), vizOut = el("div"), pathOut = el("div");
     const prevHead = el("h4", { style: "margin:14px 0 0" }, "预览（随参数实时更新；200 个点、同一种子，τ 按比例换算）");
-    main.append(prevHead, prevMsg, vizOut, pathOut);
+    const editor = makeEditor(s, { inputs, schedule: () => schedule() });
+    main.append(prevHead, prevMsg, vizOut, editor.box, pathOut);
     buildFaultParams();
     function readReq(nOverride) {
       const params = {};
       s.params.forEach(p => { params[p.key] = p.kind === "choice" ? inputs[p.key].value : +inputs[p.key].value; });
+      if (ST.custom && ST.customKey === s.key) params.custom = JSON.parse(JSON.stringify(ST.custom));
       let fault = null;
       if (fsel.value !== "none") {
         fault = { type: fsel.value };
@@ -633,14 +985,15 @@
       try {
         const r = await post("/api/structures/preview", readReq(200));
         if (my !== ST.seq) return;
-        prevMsg.textContent = (r.warnings || []).length ? "⚠ " + r.warnings.join("；") : `故障：${r.fault_desc}`;
+        prevMsg.className = "msg"; mhtml(prevMsg, (r.warnings || []).length ? "⚠ " + r.warnings.join("；") : `故障：${r.fault_desc}`);
         if (fin.root && fin.root.fill && r.viz && r.viz.nodes) { const keep = fin.root.value; fin.root.fill(r.viz.nodes); if (r.viz.nodes.includes(keep)) fin.root.value = keep; }
-        vizOut.innerHTML = ""; vizOut.append(vizFigure(r.viz, "结构图示"));
+        editor.refresh(r.viz); editor.clearError();
+        vizOut.innerHTML = ""; vizOut.append(vizFigure(r.viz, "结构图示", { onPair: editor.onPair, onCoef: editor.onCoef }));
         pathOut.innerHTML = ""; pathOut.append(faultView(r.sample, { title: "故障预览：同一种子下有故障（彩色）与无故障（灰色虚线）的样本路径" }));
         if (r.sample.corr_before) pathOut.append(corrPair(r.sample.corr_names, r.sample.corr_before, r.sample.corr_after));
-      } catch (e) { if (my === ST.seq) { prevMsg.className = "msg err"; prevMsg.textContent = e.message; } }
+      } catch (e) { if (my === ST.seq) { prevMsg.className = "msg err"; mhtml(prevMsg, e.message); editor.showError(e.message); } }
     }
-    main.querySelectorAll("input,select").forEach(i => { if (i === nameIn) return; i.addEventListener("input", schedule); i.addEventListener("change", schedule); });
+    main.querySelectorAll("input,select").forEach(i => { if (i === nameIn || editor.box.contains(i)) return; i.addEventListener("input", schedule); i.addEventListener("change", schedule); });
     btn.onclick = async () => {
       busy(btn, msg, "正在生成……");
       try {
@@ -648,9 +1001,9 @@
         const r = await post("/api/structures/simulate", req);
         if (typeof setDatasets === "function") setDatasets(r.datasets);
         btn.disabled = false; msg.className = "msg";
-        msg.textContent = `已生成“${r.dataset.name}”（${r.dataset.rows} 行）。下面“数据集”里可以看到它的结构图和故障视图。`;
+        msg.textContent = `已生成“${r.dataset.name}”（${r.dataset.rows} 行）。` + (req.params.custom ? "用的是编辑后的结构，已记进数据集元信息。" : "") + "下面“数据集”里可以看到它的结构图和故障视图。";
         if (typeof preview === "function") preview(r.dataset.id);
-      } catch (e) { fail(btn, msg, e); }
+      } catch (e) { btn.disabled = false; msg.className = "msg err"; mhtml(msg, e.message); }
     };
     runPreview();
   }
@@ -671,7 +1024,7 @@
     post("/api/structures/dataset_view", { dataset: d.id }).then(r => {
       const det = el("details", { class: "sv-box", open: "" });
       det.append(el("summary", {}, r.tau ? "结构与故障视图：故障从哪里、怎样进入了这份数据" : "结构视图"));
-      if (r.fault) det.append(el("p", { class: "sv-note" }, "故障：" + r.fault));
+      if (r.fault) det.append(cap("故障：" + r.fault, "sv-note"));
       if (r.viz) det.append(vizFigure(r.viz, "数据结构"));
       det.append(faultView({ t: r.t, vars: r.vars, series: r.series, tau: r.tau, onset: r.onset, total_vars: r.total_vars },
         { title: r.rows > r.t.length ? `各变量序列（共 ${r.rows} 行，均匀抽 ${r.t.length} 个点画图）` : "各变量序列" }));

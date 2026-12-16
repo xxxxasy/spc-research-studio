@@ -253,9 +253,11 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(ids[-2:], ["head", "stat"])
         res = [e for e in lay["edges"] if e["kind"] == "res"]
         self.assertEqual(len(res), 2)
-        for e in res:   # 弧线在方块上方
-            self.assertTrue(all(pt[1] <= lay["blocks"][0]["y"] for pt in e["points"]))
-        self.assertGreater(lay["width"], lay["blocks"][-1]["x"])
+        for e in res:   # 弧线（除了两端）在所在那一行所有块的上方
+            row = next(b for b in lay["blocks"] if b["id"] == e["src"])["row"]
+            top = min(b["y"] + min(0, b.get("oy", 0)) for b in lay["blocks"] if b["row"] == row)
+            self.assertTrue(all(pt[1] < top for pt in e["points"][1:-1]))
+        self.assertGreater(lay["width"], max(b["x"] + b["w"] for b in lay["blocks"]))
 
     def test_drawio_parses(self):
         root = ET.fromstring(X.to_drawio(X.layout(self.info)))

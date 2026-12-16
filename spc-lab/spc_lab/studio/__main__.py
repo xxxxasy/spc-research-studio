@@ -17,7 +17,7 @@ def self_check() -> int:
         print("自检失败：没有找到示例数据“轴径”。")
         return 1
     steps = [
-        ("控制图 Xbar-R", "/api/stats/chart", {"dataset": shaft, "chart": "xbar_r", "column": "diameter",
+        ("控制图 X̄-R", "/api/stats/chart", {"dataset": shaft, "chart": "xbar_r", "column": "diameter",
                                               "by": "subgroup", "rules": "we"}),
         ("过程能力", "/api/stats/capability", {"dataset": shaft, "column": "diameter", "lsl": 9.96, "usl": 10.04,
                                              "subgroup": {"column": "subgroup"}}),

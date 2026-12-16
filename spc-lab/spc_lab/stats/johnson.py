@@ -1,7 +1,7 @@
 """Johnson 变换：把非正态数据变成近似正态（SB 有界、SL 对数正态、SU 无界三族）。
 
 选族与估参按 Slifker & Shapiro (1980, Technometrics 22, 239–246) 的“四个分位数”法，
-搜索 z 与选优按 Chou, Polansky & Mason (1998, JQT 30, 133–141) 的做法（也是 Minitab“Johnson 变换”的做法）：
+搜索 z 与选优按 Chou, Polansky & Mason (1998, JQT 30, 133–141) 的做法：
   1. 对 z = 0.25, 0.26, …, 1.25，取样本在 Φ(−3z)、Φ(−z)、Φ(z)、Φ(3z) 处的分位数 x₋₃z、x₋z、x_z、x₃z；
      m = x₃z − x_z，n = x₋z − x₋₃z，p = x_z − x₋z，分位数比 QR = mn / p²。
   2. QR > 1 用 SU，QR < 1 用 SB，QR ≈ 1 用 SL（这里对每个 z 都另外试 SL）；参数按 Slifker–Shapiro 公式算出。

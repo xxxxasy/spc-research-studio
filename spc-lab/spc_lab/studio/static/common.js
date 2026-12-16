@@ -465,6 +465,9 @@ function nextInit() {
 }
 
 // ---------------------------------------------------------------- 智能解读
+// 数学排版见 mathui.js；没加载它时（单独跑某个脚本的测试）退化成纯文字
+if (typeof mathInto !== "function") var mathInto = (n, s) => { if (n) n.textContent = s == null ? "" : String(s); return n; };
+if (typeof mathPlain !== "function") var mathPlain = (s) => (s == null ? "" : String(s));
 // interp = {level, zh:{headline, findings, checks, cautions, next}, en:{...}}；kind 与 result 用于“AI 增强解读”
 // 发给 AI 之前先把长数组换成说明（服务器同样会省略），免得请求体超过 64 KB 的上限
 function slimForAi(v) {
@@ -488,14 +491,15 @@ function insightBlock(interp, kind, result) {
     const head = el("div", { class: "ihead" });
     head.append(el("span", { class: "ititle" }, "智能解读"), el("span", { class: "tag " + lc }, lt),
                 el("span", { class: "small" }, "按计算结果套用固定规则生成，不联网"));
-    box.append(head, el("div", { class: "ihl" }, d.headline));
+    // 解读里的 $...$ 按数学排版（真上下标、斜体变量）；dataset.plain 留给报告导出用
+    box.append(head, mathInto(el("div", { class: "ihl" }), d.headline, { live: false }));
     const sec = (title, items, cls) => {
       if (!items || !items.length) return;
       box.append(el("h4", {}, title));
       const ul = el("ul", cls ? { class: cls } : {});
       items.forEach(it => {
-        if (Array.isArray(it)) ul.append(el("li", { class: it[0] === true ? "y" : it[0] === false ? "n" : "" }, it[1]));
-        else ul.append(el("li", {}, it));
+        if (Array.isArray(it)) ul.append(mathInto(el("li", { class: it[0] === true ? "y" : it[0] === false ? "n" : "" }), it[1], { live: false }));
+        else ul.append(mathInto(el("li", {}), it, { live: false }));
       });
       box.append(ul);
     };

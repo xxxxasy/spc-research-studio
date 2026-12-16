@@ -41,8 +41,8 @@ from .store import STORE
 # 每份内置数据集的案例做法（没写的按数据自动选）：列、子组列、控制图、第一阶段长度（单值图为点数，子组图为子组数）
 CASE_PRESETS: Dict[str, Dict[str, Any]] = {
     "nist_lithography": {"column": "linewidth", "by": "cassette", "chart": "xbar_s", "phase1": 20,
-                         "zh": "按晶圆盒分子组画 Xbar-S 图，前 20 盒估计控制限；对照“合理子组”的讨论。",
-                         "en": "Xbar-S chart with cassettes as subgroups; the first 20 cassettes estimate the limits."},
+                         "zh": "按晶圆盒分子组画 X̄-S 图，前 20 盒估计控制限；对照“合理子组”的讨论。",
+                         "en": "X̄-S chart with cassettes as subgroups; the first 20 cassettes estimate the limits."},
     "nist_wafer_defects": {"column": "defects", "chart": "c", "phase1": 15,
                            "zh": "每片晶圆一个检验单位画 C 图，前 15 片估计控制限，再看过度离散。",
                            "en": "c chart with one wafer per inspection unit; the first 15 wafers estimate the limits."},
@@ -366,8 +366,8 @@ def plan_case(ds, req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             k = len(set(ds.text(by)))
             per = ds.rows / max(k, 1)
             chart = "xbar_r" if per <= 9 else "xbar_s"
-            reasons_zh.append(f"列 {by} 像子组编号（{k} 组，每组约 {per:.0f} 个），用 {'Xbar-R' if chart == 'xbar_r' else 'Xbar-S'} 图。")
-            reasons_en.append(f"Column {by} looks like a subgroup id ({k} groups of about {per:.0f}); {'Xbar-R' if chart == 'xbar_r' else 'Xbar-S'} chart.")
+            reasons_zh.append(f"列 {by} 像子组编号（{k} 组，每组约 {per:.0f} 个），用 {'X̄-R' if chart == 'xbar_r' else 'X̄-S'} 图。")
+            reasons_en.append(f"Column {by} looks like a subgroup id ({k} groups of about {per:.0f}); {'X̄-R' if chart == 'xbar_r' else 'X̄-S'} chart.")
         elif disc.get("kind") == "count" and (_COUNT_RE.search(column) or disc.get("distinct", 99) <= 40):
             chart = "c"
             reasons_zh.append(f"{column} 是非负整数（计数），用 C 图（每行一个检验单位）。")
@@ -378,7 +378,7 @@ def plan_case(ds, req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             reasons_en.append("One observation per row: I-MR chart.")
     subgrouped = chart in ("xbar_r", "xbar_s") or bool(size)
     if chart in ("xbar_r", "xbar_s") and not by and not size:
-        raise InputError("Xbar 图需要子组列")
+        raise InputError("X̄ 图需要子组列")
     if not size and chart in ("imr", "ewma", "cusum", "ma") and ds.rows > MAX_POINTS:
         size = int(math.ceil(ds.rows / MAX_POINTS))
         if chart == "imr":

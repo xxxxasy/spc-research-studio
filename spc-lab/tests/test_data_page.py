@@ -328,7 +328,7 @@ class DataJsBehaviourTests(unittest.TestCase):
                 self.assertTrue(o[k], k)
             self.assertIn("光刻线宽", o["builtin"])
             self.assertIn("怎么用", o["builtin"])
-            self.assertIn("Xbar-S", o["builtin"])
+            self.assertIn("X̄-S", o["builtin"])
             self.assertNotIn("示例", o["builtin"])
             self.assertIn("轴径", o["samples"])
             self.assertIn("下载到我的电脑", o["catalog"])

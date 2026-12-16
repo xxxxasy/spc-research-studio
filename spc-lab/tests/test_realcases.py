@@ -69,7 +69,7 @@ class ListTests(TempHome):
         self.assertEqual(lit["rows"], 450)
         self.assertIn("linewidth", lit["variables"])
         self.assertIn("cassette", lit["variables"])
-        self.assertIn("Xbar-S", lit["suggest"])
+        self.assertIn("X̄-S", lit["suggest"])
         self.assertTrue(lit["steps"])
         nab = next(b for b in L["builtin"] if b["key"] == "nab_machine_temperature")
         self.assertEqual(nab["origin"], "NAB")

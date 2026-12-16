@@ -19,7 +19,7 @@ const NN_DEFAULTS = { dense: { units: 16 }, activation: { fn: "relu" }, dropout:
 const NN_ACTS = ["relu", "tanh", "sigmoid", "gelu"];
 
 const NN = {
-  arch: null, p: 1, info: null, sel: null, resFrom: null, undo: [], templates: [], seq: 0, timer: null,
+  arch: null, p: 1, style: "blocks3d", info: null, sel: null, resFrom: null, undo: [], templates: [], seq: 0, timer: null,
   result: null, resultArch: null, busy: false,
 };
 const nnClone = (o) => JSON.parse(JSON.stringify(o));
@@ -29,10 +29,14 @@ const nnFallbackArch = () => ({ version: 1, task: "autoencoder", window: 8, resi
   { id: "L6", type: "dense", units: 16 }, { id: "L7", type: "activation", fn: "tanh" }] });
 
 // ================================================================ 保存 / 读取
-function nnSave() { lsSet(NN_KEY, { arch: NN.arch, p: NN.p }); }
+function nnSave() { lsSet(NN_KEY, { arch: NN.arch, p: NN.p, style: NN.style }); }
 function nnLoadSaved() {
   const s = lsGet(NN_KEY, null);
-  if (s && s.arch && Array.isArray(s.arch.layers)) { NN.arch = s.arch; NN.p = Math.max(1, Math.min(20, +s.p || 1)); return true; }
+  if (s && s.arch && Array.isArray(s.arch.layers)) {
+    NN.arch = s.arch; NN.p = Math.max(1, Math.min(20, +s.p || 1));
+    if (NN_STYLES.includes(s.style)) NN.style = s.style;
+    return true;
+  }
   return false;
 }
 function nnSetArch(arch, { push = true, keepSel = false } = {}) {
@@ -59,7 +63,7 @@ async function nnValidate() {
   const id = ++NN.seq;
   const tp = nnTrainParams();
   try {
-    const r = await post("/api/nn/validate", { arch: NN.arch, p: NN.p, lang: nnLang(), n_train: nnTrainRows(),
+    const r = await post("/api/nn/validate", { arch: NN.arch, p: NN.p, lang: nnLang(), style: NN.style, n_train: nnTrainRows(),
       epochs: tp.epochs, batch: tp.batch });
     if (id !== NN.seq) return;
     NN.info = r; NN.err = null;
@@ -144,57 +148,27 @@ function nnMsg(text, cls) { const m = $("nnMsg"); if (m) { m.className = "msg" +
 
 // ================================================================ 结构图（服务器排版 → SVG；导出用同一份排版）
 let nnSvgCount = 0;
-function nnEsc(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
-function nnMarkup(L, live) {
-  const c = L.colors, mk = "nnArr" + (++nnSvgCount), out = [];
-  out.push(`<defs><marker id="${mk}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">`
-    + `<path d="M0,0 L10,5 L0,10 z" fill="${c.edge}"/></marker>`
-    + `<marker id="${mk}r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">`
-    + `<path d="M0,0 L10,5 L0,10 z" fill="${c.accent}"/></marker></defs>`);
-  out.push(`<rect x="0" y="0" width="${L.width}" height="${L.height}" fill="#ffffff"/>`);
-  if (L.title) out.push(`<text x="24" y="38" font-size="15" font-weight="700" fill="${c.ink}">${nnEsc(L.title)}</text>`);
-  L.edges.forEach((e, k) => {
-    const pts = e.points.map(p => p.join(",")).join(" ");
-    if (e.kind === "seq") {
-      out.push(`<polyline points="${pts}" fill="none" stroke="${c.edge}" stroke-width="1.4" marker-end="url(#${mk})"/>`);
-    } else {
-      const ri = NN.arch && live ? NN.arch.residuals.findIndex(r => r.from === e.src && r.to === e.dst) : -1;
-      const on = live && NN.sel === "res:" + ri;
-      const [x2, y2] = e.points[e.points.length - 1];
-      out.push(`<g class="nn-res" data-res="${ri}" style="${live ? "cursor:pointer" : ""}">`
-        + (live ? `<polyline points="${pts}" fill="none" stroke="transparent" stroke-width="10"/>` : "")
-        + `<polyline points="${pts}" fill="none" stroke="${c.accent}" stroke-width="${on ? 2.8 : 1.6}" stroke-dasharray="${on ? "" : "5 3"}" marker-end="url(#${mk}r)"/>`
-        + `<circle cx="${x2 + 12}" cy="${y2 - 9}" r="6.5" fill="#ffffff" stroke="${c.accent}" stroke-width="1.2"/>`
-        + `<text x="${x2 + 12}" y="${y2 - 5.5}" text-anchor="middle" font-size="11" font-weight="700" fill="${c.accent}">+</text>`
-        + `<title>${nnEsc(T("残差连接") + " " + e.src + " → " + e.dst + (live ? T("（点击选中，可删除）") : ""))}</title></g>`);
-    }
-  });
-  L.blocks.forEach(b => {
-    const sel = live && NN.sel === b.id, src = live && NN.resFrom === b.id;
-    const stroke = sel || src ? c.accent : b.stroke, sw = sel ? 2.6 : (src ? 2.2 : (b.accent ? 1.8 : 1.2));
-    out.push(`<g class="nn-blk" data-id="${nnEsc(b.id)}" style="${live ? "cursor:pointer" : ""}">`
-      + `<rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="9" fill="${b.fill}" stroke="${stroke}" stroke-width="${sw}"`
-      + (b.dashed ? ` stroke-dasharray="5 3"` : "") + (src ? ` stroke-dasharray="3 2"` : "") + `/>`);
-    const n = b.lines.length, y0 = b.y + b.h / 2 - (n - 1) * 8.5;
-    b.lines.forEach((t, k) => {
-      out.push(`<text x="${b.x + b.w / 2}" y="${y0 + k * 17 + 4}" text-anchor="middle" font-size="${k ? 11 : 12.5}"`
-        + ` font-weight="${k ? 400 : 700}" fill="${k ? c.body : c.ink}">${nnEsc(t)}</text>`);
-    });
-    if (live && b.kind === "layer") out.push(`<text x="${b.x + 6}" y="${b.y - 4}" font-size="9.5" fill="${c.muted}">${nnEsc(b.id)}</text>`);
-    out.push(`<title>${nnEsc(b.explain || "")}</title></g>`);
-  });
-  return out.join("");
+const NN_STYLES = ["blocks3d", "nodes", "flat"];
+// 残差连接在 NN.arch.residuals 里的序号；src 为 null 时取第一条加到 dst 的（点 ⊕ 时用）
+function nnResIndex(src, dst) {
+  if (!NN.arch) return -1;
+  return NN.arch.residuals.findIndex(r => (src === null || r.from === src) && r.to === dst);
 }
-function nnBuildSvg(L, live) {
-  const svg = svgEl("svg", { viewBox: `0 0 ${L.width} ${L.height}`, width: L.width, height: L.height, role: "img",
-    "data-nofs": "1", class: "nn-svg", "font-family": L.font });
-  svg.innerHTML = nnMarkup(L, live);
+// 画法见 nnarch_draw.js（NNDraw）：立体块 / 神经元 / 扁平块；数学用 MathText 排成真正的上下标
+function nnBuildSvg(L, live, svg) {
+  svg = svg || svgEl("svg", {});
+  svg.setAttribute("viewBox", `0 0 ${L.width} ${L.height}`);
+  svg.setAttribute("width", L.width); svg.setAttribute("height", L.height);
+  svg.setAttribute("role", "img"); svg.setAttribute("data-nofs", "1");
+  svg.setAttribute("class", "nn-svg"); svg.setAttribute("font-family", L.font);
+  svg.innerHTML = NNDraw.markup(L, { live, sel: NN.sel, resFrom: NN.resFrom, resIndex: nnResIndex, uid: "nnd" + (++nnSvgCount) });
+  NNDraw.typeset(svg);
   return svg;
 }
 function nnDiagramClick(ev) {
   const t = ev.target;
   const r = t.closest && t.closest("[data-res]"), b = t.closest && t.closest("[data-id]");
-  if (r && +r.dataset.res >= 0) { NN.sel = "res:" + r.dataset.res; NN.resFrom = null; nnRender(); return; }
+  if (r && +r.dataset.res >= 0 && !NN.resFrom) { NN.sel = "res:" + r.dataset.res; nnRender(); return; }
   if (!b) return;
   const id = b.dataset.id;
   if (NN.resFrom) {
@@ -206,6 +180,16 @@ function nnDiagramClick(ev) {
   }
   NN.sel = id; nnRender();
 }
+function nnSetStyle(st) {
+  if (!NN_STYLES.includes(st) || st === NN.style) return;
+  NN.style = st; nnSave(); nnSyncStyleBtns(); nnValidateSoon(0);
+}
+function nnSyncStyleBtns() {
+  document.querySelectorAll("#nnStyleSw button").forEach(b => {
+    const on = b.dataset.style === NN.style;
+    b.classList.toggle("on", on); b.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+}
 
 // ================================================================ 页面
 function nnStyle() {
@@ -215,8 +199,14 @@ function nnStyle() {
 #nnBox .nn-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:4px 0 8px}
 #nnBox .nn-bar label{display:flex;gap:5px;align-items:center;margin:0}
 #nnBox .nn-bar input[type=number]{width:70px}
-#nnBox .nn-diag{overflow-x:auto;border:1px solid var(--line,#dfe5e0);border-radius:8px;background:#fff;padding:2px}
-#nnBox .nn-diag svg{display:block;max-width:none}
+#nnBox .nn-diag{overflow-x:auto;background:#fff;padding:2px 0}
+#nnBox .nn-diag svg{display:block;max-width:100%;height:auto;margin:0 auto}
+#nnBox .nn-sw{display:inline-flex;gap:0;margin-right:6px}
+#nnBox .nn-sw button{border-radius:0;margin:0}
+#nnBox .nn-sw button:first-child{border-radius:6px 0 0 6px}
+#nnBox .nn-sw button:last-child{border-radius:0 6px 6px 0}
+#nnBox .nn-sw button.on{background:var(--dark,#27453a);color:#fff;border-color:var(--dark,#27453a)}
+#nnBox .nn-cap{margin:4px 2px 2px;color:var(--muted,#667);font-size:12.5px;line-height:1.5}
 #nnBox .nn-sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px;color:var(--muted,#667)}
 #nnBox .nn-sum b{color:var(--ink,#223)}
 #nnBox .nn-insp{border:1px solid var(--line,#dfe5e0);border-radius:8px;padding:10px 12px;margin-top:10px;background:var(--panel2,#fafbfa)}
@@ -266,7 +256,7 @@ function nnBuildPage() {
 function nnBuildParts(root) {
   // ---------- 网络结构
   const pA = nnPanel("网络结构", "nnArch");
-  pA.append(el("p", { class: "hint" }, T("层从左到右依次处理数据：点一个方块可以改参数、移动、删除或从它连一条残差连接；最后一层后面会自动接一个输出层（自编码器还原输入窗口，一步预测输出下一时刻的各变量）。")));
+  pA.append(el("p", { class: "hint" }, T("层从左到右依次处理数据：点图中的一层可以改参数、移动、删除或从它连一条残差连接；最后一层后面会自动接一个输出层（自编码器还原输入窗口，一步预测输出下一时刻的各变量）。")));
   const bar = el("div", { class: "nn-bar" });
   const tpl = el("select", { id: "nnTpl" });
   const tplBtn = el("button", { class: "btn-small" }, T("载入模板"));
@@ -289,7 +279,20 @@ function nnBuildParts(root) {
   bar.append(nnField("模板", tpl), tplBtn, nnField("任务", task), nnField("时间窗口", win, "网络每次看最近多少个时刻"),
     nnField("变量个数", pIn, "每个时刻观测几个变量（用数据集训练时自动等于所选列数）"), addSel, addBtn, undo);
   pA.append(bar);
-  pA.append(el("div", { class: "nn-diag", id: "nnDiag" }));
+  // 结构图：.figure 外框（标题栏里是画法切换和“导出 ▾”菜单），图下方是 HTML 说明（不放进图里）
+  const fig = el("div", { class: "figure nn-fig" }), fh = el("div", { class: "ftitle" }), fb = el("span", { class: "fbtns" });
+  const sw = el("span", { class: "nn-sw", id: "nnStyleSw", role: "group", title: T("结构图的画法") });
+  [["blocks3d", "立体块", "每层一块立体板：高度随维数、厚度随通道数变化"], ["nodes", "神经元", "每层一列神经元和层间连线（多的用省略号，个数写在下面）"],
+   ["flat", "扁平块", "紧凑的扁平方块"]].forEach(([v, t, tip]) => {
+    const b = el("button", { type: "button", class: "btn-small", "data-style": v, title: T(tip) }, T(t));
+    b.onclick = () => nnSetStyle(v); sw.append(b);
+  });
+  fb.append(sw);
+  NN.expSvg = svgEl("svg", { viewBox: "0 0 10 10", "data-nofs": "1" });
+  if (typeof FigStyle !== "undefined" && FigStyle && typeof FigStyle.exportMenu === "function") fb.append(FigStyle.exportMenu(NN.expSvg, "nn_architecture"));
+  fh.append(el("span", {}, T("网络结构图")), fb);
+  fig.append(fh, el("div", { class: "nn-diag", id: "nnDiag" }), el("p", { class: "nn-cap", id: "nnCap" }));
+  pA.append(fig);
   pA.append(el("div", { class: "nn-sum", id: "nnSum" }));
   pA.append(el("div", { id: "nnErrs" }));
   pA.append(el("div", { class: "msg", id: "nnMsg" }));
@@ -411,7 +414,16 @@ function nnRender() {
   if (!$("nnDiag")) return;
   const I = NN.info;
   const diag = $("nnDiag"); diag.innerHTML = "";
-  if (I && I.layout) diag.append(nnBuildSvg(I.layout, true));
+  if (I && I.layout) {
+    diag.append(nnBuildSvg(I.layout, true));
+    if (NN.expSvg) nnBuildSvg(I.layout, false, NN.expSvg);   // “导出 ▾”菜单用的干净版本（没有选中框和层编号）
+  }
+  const cap = $("nnCap");
+  if (cap) {
+    const txt = I && I.layout ? I.layout.caption || "" : "";
+    if (typeof MathText !== "undefined" && MathText) MathText.render(cap, txt); else cap.textContent = txt;
+  }
+  nnSyncStyleBtns();
   const sum = $("nnSum"); sum.innerHTML = "";
   if (I) {
     const item = (k, v) => { const s = el("span"); s.append(T(k) + (nnLang() === "en" ? ": " : "："), el("b", {}, v)); sum.append(s); };
@@ -456,7 +468,7 @@ function nnRenderInspector() {
     const c = el("button", { class: "btn-small" }, T("取消")); c.onclick = () => { NN.resFrom = null; nnRender(); };
     box.append(c); return;
   }
-  if (!NN.sel || !I) { box.append(el("p", { class: "hint" }, T("点上面结构图里的一个方块查看和修改这一层；点虚线弧可以选中残差连接。"))); return; }
+  if (!NN.sel || !I) { box.append(el("p", { class: "hint" }, T("点上面结构图里的一层查看和修改它；点红色弧线或 ⊕ 可以选中残差连接。"))); return; }
   if (NN.sel.startsWith("res:")) {
     const k = +NN.sel.slice(4), r = NN.arch.residuals[k];
     if (!r) { NN.sel = null; return nnRenderInspector(); }
@@ -678,7 +690,7 @@ async function nnExport(fmtName, btn) {
     if (fmtName === "json") {
       nnDownload(new Blob([JSON.stringify({ arch: NN.arch, p: NN.p }, null, 2)], { type: "application/json" }), stem + "_architecture.json");
     } else if (fmtName === "drawio" || fmtName === "pptx") {
-      const r = await post("/api/nn/export", { arch: NN.arch, p: NN.p, lang: nnLang(), format: fmtName });
+      const r = await post("/api/nn/export", { arch: NN.arch, p: NN.p, lang: nnLang(), style: NN.style, format: fmtName });
       nnDownload(nnB64Blob(r.base64, r.mime), r.filename);
     } else if (fmtName === "pytorch" || fmtName === "numpy") {
       const same = NN.result && NN.resultArch === JSON.stringify(NN.arch);
@@ -686,7 +698,7 @@ async function nnExport(fmtName, btn) {
         h: same ? NN.result.calibration.h : null });
       nnDownload(new Blob([r.text], { type: "text/x-python" }), r.filename);
     } else {
-      const r = await post("/api/nn/export", { arch: NN.arch, p: NN.p, lang: nnLang(), format: "layout" });
+      const r = await post("/api/nn/export", { arch: NN.arch, p: NN.p, lang: nnLang(), style: NN.style, format: "layout" });
       const svg = nnBuildSvg(r.layout, false);
       const hold = el("div", { style: "position:fixed;left:-100000px;top:0;width:10px;height:10px;overflow:hidden", "aria-hidden": "true" });
       hold.append(svg); document.body.append(hold);
@@ -705,7 +717,7 @@ async function nnExport(fmtName, btn) {
 // ================================================================ 对外接口（项目文件）
 function getNNArchState() {
   if (!NN.arch) return null;
-  const out = { arch: nnClone(NN.arch), p: NN.p };
+  const out = { arch: nnClone(NN.arch), p: NN.p, style: NN.style };
   if (NN.result && NN.resultArch === JSON.stringify(NN.arch)) {
     out.chart_spec = NN.result.chart_spec;
     out.calibration = { h: NN.result.calibration.h, target: NN.result.calibration.target, arl0: NN.result.calibration.arl0 };
@@ -715,6 +727,7 @@ function getNNArchState() {
 function setNNArchState(s) {
   if (!s || typeof s !== "object" || !s.arch || !Array.isArray(s.arch.layers)) return false;
   NN.p = Math.max(1, Math.min(20, +s.p || 1));
+  if (NN_STYLES.includes(s.style)) NN.style = s.style;
   if (!NN.started) { NN.arch = nnClone(s.arch); nnSave(); return true; }   // 页面还没打开：存起来，打开时再画
   nnSetArch(nnClone(s.arch), { push: !!NN.arch });
   return true;

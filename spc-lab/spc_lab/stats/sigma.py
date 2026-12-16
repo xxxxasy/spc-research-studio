@@ -1,6 +1,6 @@
 """组内标准差（σ_within）的估计方法，控制图页和过程能力页共用。
 
-子组大小不等时按 Minitab "Methods and formulas"（Xbar-R / Xbar-S / Normal Capability Analysis）的无偏加权公式：
+子组大小不等时按无偏的方差倒数加权公式（X̄-R、X̄-S 图与正态能力分析共用）：
   - 平均极差法 Rbar：σ̂ = Σ fᵢ·Rᵢ/d₂(nᵢ) / Σ fᵢ，fᵢ = d₂(nᵢ)² / d₃(nᵢ)²
     （每个 Rᵢ/d₂(nᵢ) 都是 σ 的无偏估计，方差为 σ²·d₃²/d₂²，fᵢ 是方差倒数权重）；
   - 平均标准差法 Sbar：σ̂ = Σ hᵢ·sᵢ/c₄(nᵢ) / Σ hᵢ，hᵢ = c₄(nᵢ)² / (1 − c₄(nᵢ)²)；
@@ -67,7 +67,7 @@ def _usable(subs: Sequence[np.ndarray]) -> List[np.ndarray]:
 
 
 def sigma_rbar(subs: Sequence[np.ndarray]) -> float:
-    """Minitab Rbar 法（Xbar-R 图默认）：Σ fᵢRᵢ/d₂(nᵢ) / Σ fᵢ，fᵢ = d₂(nᵢ)²/d₃(nᵢ)²。"""
+    """加权平均极差法 Rbar（X̄-R 图默认）：Σ fᵢRᵢ/d₂(nᵢ) / Σ fᵢ，fᵢ = d₂(nᵢ)²/d₃(nᵢ)²。"""
     s = _usable(subs)
     ns = [x.size for x in s]
     if len(set(ns)) == 1:          # 等子组：R̄ / d₂(n)
@@ -78,7 +78,7 @@ def sigma_rbar(subs: Sequence[np.ndarray]) -> float:
 
 
 def sigma_sbar(subs: Sequence[np.ndarray]) -> float:
-    """Minitab Sbar 法（Xbar-S 图默认）：Σ hᵢsᵢ/c₄(nᵢ) / Σ hᵢ，hᵢ = c₄(nᵢ)²/(1 − c₄(nᵢ)²)。"""
+    """加权平均标准差法 Sbar（X̄-S 图默认）：Σ hᵢsᵢ/c₄(nᵢ) / Σ hᵢ，hᵢ = c₄(nᵢ)²/(1 − c₄(nᵢ)²)。"""
     s = _usable(subs)
     ns = [x.size for x in s]
     if len(set(ns)) == 1:          # 等子组：S̄ / c₄(n)
@@ -89,7 +89,7 @@ def sigma_sbar(subs: Sequence[np.ndarray]) -> float:
 
 
 def sigma_pooled(subs: Sequence[np.ndarray], unbias: bool = True) -> float:
-    """合并标准差 Sp / c₄(d)，d = Σ(nᵢ−1) + 1（Minitab 能力分析、EWMA/CUSUM/MA 图的默认）。"""
+    """合并标准差 Sp / c₄(d)，d = Σ(nᵢ−1) + 1（能力分析、EWMA/CUSUM/MA 图的默认）。"""
     s = _usable(subs)
     dfs = sum(x.size - 1 for x in s)
     sp = math.sqrt(sum(float(np.sum((x - x.mean()) ** 2)) for x in s) / dfs)

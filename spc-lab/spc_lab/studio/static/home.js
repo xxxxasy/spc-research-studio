@@ -113,7 +113,7 @@ const METHOD_CATS = [
   { title: "质量控制", cards: [
     { t: "过程能力分析", d: "Cp、Cpk、Pp、Ppk、Cpm、PPM，可做 Box-Cox 变换。", go: "analysis", kind: "capability", tag: "智能解读" },
     { t: "控制图库", d: "EWMA、CUSUM、MEWMA、MCUSUM、T²、PCA、机器学习等，参数可调。", go: "sim", focus: "charts", tagFn: () => (typeof METHODS !== "undefined" && METHODS.length ? `${METHODS.length} 种` : "") },
-    { t: "经典质量控制图", d: "I-MR、Xbar-R、Xbar-S、P、NP、U、C、Laney、Z-MR，带 8 条判异规则。", go: "cc", ccChart: "xbar_r", tag: "智能解读" },
+    { t: "经典质量控制图", d: "I-MR、X̄-R、X̄-S、P、NP、U、C、Laney、Z-MR，带 8 条判异规则。", go: "cc", ccChart: "xbar_r", tag: "智能解读" },
     { t: "运行图与帕累托图", d: "游程检验看聚集、趋势、振荡；帕累托图找主要缺陷类别。", go: "cc", ccChart: "run", tag: "智能解读" } ] },
   { title: "研究对比", cards: [
     { t: "多图对比与故障定位", d: "一张表一张图：ARL₀、ARL₁、检出率、延迟、误报和定位；模拟或带标签的真实数据。", go: "cmp", tag: "智能解读" },
