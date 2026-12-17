@@ -334,6 +334,15 @@
   function serialize(svgIn, opts = {}) {
     if (typeof svgIn === "string" && svgIn.includes("data-fs-export")) return svgIn;
     const svg = toSvgElement(svgIn);
+    // 画布编辑器（canvaskit.js）：导出前去掉点阵和选中高亮、换回整张图的 viewBox，导出后放回去
+    const ck = typeof window !== "undefined" && window.CanvasKit && typeof window.CanvasKit.exportPrep === "function" ? window.CanvasKit.exportPrep(svg) : null;
+    // 深色模式（ux.js）：导出时临时换回浅色，计算样式按浅色写进文件；同步完成，屏幕不闪
+    const root = typeof document !== "undefined" ? document.documentElement : null;
+    const dark = !!(root && root.dataset && root.dataset.theme === "dark");
+    if (dark) root.dataset.theme = "light";
+    try { return serializeAttached(svg, opts); } finally { if (ck) ck(); if (dark) root.dataset.theme = "dark"; }
+  }
+  function serializeAttached(svg, opts) {
     return withAttached(svg, (s) => {
       decorate(s);
       const th = theme();

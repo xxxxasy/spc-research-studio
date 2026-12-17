@@ -64,6 +64,9 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
   const a0 = markers.find(t => t >= 1 && t <= n && (!tau || t >= tau)) || markers.find(t => t >= 1 && t <= n);
   if (a0 && typeof FigStyle !== "undefined" && Number.isFinite(series[a0 - 1]))
     FigStyle.annotate(svg, X(a0 - 1), Y(series[a0 - 1]), (typeof tr === "function" ? tr("首次报警") : "首次报警") + ` t=${a0}`, { bounds: [L, T, W - L - R, H - T - B] });
+  // 悬停十字线和数值提示用（ux.js 读取；不进导出文件）
+  svg._hv = { n, X, Y, top: T, bottom: H - B, left: L, right: W - R, xLabel: i => i + 1, flagged: new Map(markers.map(t => [t - 1, ["报警"]])),
+    series: [{ name: "统计量", ys: series }].concat(h !== undefined ? [{ name: "h", ys: series.map(() => h) }] : []) };
   return svg;
 }
 

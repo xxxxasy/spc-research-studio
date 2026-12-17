@@ -20,6 +20,7 @@
     addEdge: false, edgeSrc: null, band: null, bandEl: null, sel: null, drag: null, fixedView: null, editorUi: null,
     inline: null,                                 // 边上系数的就地编辑框 { key, box, coef, lag, orig, done }
     seq: 0, pseq: 0, timer: null, ready: false,
+    ck: null,                                     // 画布交互（canvaskit.js）：缩放、小地图、框选、吸附网格、撤销
   };
   let svg = null;
 
@@ -253,12 +254,12 @@
       preview();
     } catch (e) {
       if (seq !== S.seq) return;
-      if (snapshot) { S.nodes = snapshot.nodes; S.edges = snapshot.edges; draw(); }
+      if (snapshot) { S.nodes = snapshot.nodes; S.edges = snapshot.edges; if (S.ck) S.ck.discard(); draw(); }
       msg(e.message, "err");
       if (typeof onFail === "function") onFail(e);
     }
   }
-  const snap = () => ({ nodes: clone(S.nodes), edges: clone(S.edges) });
+  const snap = () => { ckRecord(); return { nodes: clone(S.nodes), edges: clone(S.edges) }; };
 
   // ---------------------------------------------------------------- 故障传播（前端即时计算，与后端标签同一规则）
   function propagation() {
@@ -323,7 +324,7 @@
       m.append(svgEl("path", { d: "M0,0 L10,5 L0,10 z", fill: c })); defs.append(m);
     });
     svg.append(defs);
-    const bg = svgEl("rect", { x: vb[0], y: vb[1], width: vb[2], height: vb[3], fill: "#ffffff" });
+    const bg = svgEl("rect", { x: vb[0], y: vb[1], width: vb[2], height: vb[3], fill: "#ffffff", "data-ck-bg": "1" });
     bg.addEventListener("pointerdown", () => {
       if (S.band) { cancelBand("已取消这条边。"); return; }    // 拖出箭头后点空白处：取消
       S.sel = null; S.edgeSrc = null; hideEditor(); draw();
@@ -396,6 +397,7 @@
         "marker-end": "url(#cas)", "pointer-events": "none" });
       svg.append(l); S.bandEl = l; updateBand();
     }
+    if (S.ck) S.ck.apply();                         // 缩放后的视野、点阵、多选高亮、小地图
     if (S.inline) placeInline();
   }
 
@@ -513,8 +515,10 @@
     if (!S.drag) return;
     const p = svgPoint(ev), d = S.drag;
     if (!d.moved && Math.hypot(p.x - d.sx, p.y - d.sy) < 3) return;
+    if (!d.moved) ckRecord();
     d.moved = true;
-    S.pos[d.name] = { x: Math.round(d.ox + p.x - d.sx), y: Math.round(d.oy + p.y - d.sy) };
+    const g = (v) => Math.round(S.ck ? S.ck.snap(v, ev) : v);       // 吸附网格（按住 Alt 不吸附）
+    S.pos[d.name] = { x: g(d.ox + p.x - d.sx), y: g(d.oy + p.y - d.sy) };
     draw();
   }
   function pointerUp(ev) {
@@ -743,16 +747,22 @@
     ok.onclick = () => {
       const sn = snap(); Object.assign(n, { noise_sd: +sd.value, noise: dist.value, df: +df.value }); commitGraph(sn);
     };
-    del.onclick = () => {
-      const re = new RegExp(`(^|[^\\w])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\w]|$)`, "u");
-      const users = S.nodes.filter((o) => o.name !== name && o.extra && re.test(o.extra)).map((o) => o.name);
-      if (users.length) { msg(`「${name}」出现在 ${users.join("、")} 的非线性项里，请先在方程文本里删掉这些项`, "err"); return; }
-      if (S.nodes.length <= 1) { msg("至少保留一个变量", "err"); return; }
-      const sn = snap();
-      S.nodes = S.nodes.filter((o) => o.name !== name);
-      S.edges = S.edges.filter((e) => e.from !== name && e.to !== name);
-      delete S.pos[name]; S.sel = null; hideEditor(); commitGraph(sn);
-    };
+    del.onclick = () => deleteNodes([name]);
+  }
+  // 删除变量（节点编辑框的“删除这个变量”，以及选中后按 Delete / 框选多个后按 Delete）
+  function deleteNodes(names) {
+    names = names.filter((nm) => nodeByName(nm));
+    if (!names.length) return;
+    const gone = new Set(names);
+    const uses = (extra, nm) => new RegExp(`(^|[^\\w])${nm.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^\\w]|$)`, "u").test(extra);
+    const users = S.nodes.filter((o) => !gone.has(o.name) && o.extra && names.some((nm) => uses(o.extra, nm))).map((o) => o.name);
+    if (users.length) { msg(`「${names.join("、")}」出现在 ${users.join("、")} 的非线性项里，请先在方程文本里删掉这些项`, "err"); return; }
+    if (S.nodes.length - gone.size < 1) { msg("至少保留一个变量", "err"); return; }
+    const sn = snap();
+    S.nodes = S.nodes.filter((o) => !gone.has(o.name));
+    S.edges = S.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to));
+    names.forEach((nm) => { delete S.pos[nm]; });
+    S.sel = null; hideEditor(); closeInline(); commitGraph(sn);
   }
   function addVariable() {
     const used = new Set(S.nodes.map((n) => n.name));
@@ -903,12 +913,46 @@
     syncFault();
   }
 
+  // ---------------------------------------------------------------- 画布交互（canvaskit.js，没加载时跳过）
+  // 缩放按钮、小地图、点阵、框选多个变量一起拖动 / 删除、拖动吸附网格、⌘/Ctrl+Z 撤销（按“方程文本 + 节点位置”的快照）
+  function ckRecord() { if (S.ck) S.ck.record(); }
+  function ckRestore(st) {
+    closeInline(); S.sel = null; S.edgeSrc = null; S.band = null; hideEditor();
+    const same = st.text === $("causalText").value;
+    S.pos = clone(st.pos || {});
+    $("causalText").value = st.text;
+    if (same) { draw(); save(); hint("已撤销。"); return; }
+    parseText().then(() => hint("已撤销。"));
+  }
+  function attachCanvasKit() {
+    const CK = window.CanvasKit;
+    if (!CK || typeof CK.attach !== "function" || !svg || !svg.parentNode) return;
+    S.ck = CK.attach(svg.parentNode, {
+      svg: () => svg,
+      attr: "data-node",
+      noDrag: "[data-handle]",
+      nodes: () => S.nodes.filter((n) => S.pos[n.name]).map((n) => ({ id: n.name, x: S.pos[n.name].x - R, y: S.pos[n.name].y - R, w: 2 * R, h: 2 * R })),
+      canSelect: () => !S.band && !S.addEdge,
+      moveStart: () => { ckRecord(); S.fixedView = viewBox(); },
+      move: (map) => { Object.keys(map).forEach((k) => { S.pos[k] = { x: Math.round(map[k].x + R), y: Math.round(map[k].y + R) }; }); draw(); },
+      moveEnd: () => { S.fixedView = null; draw(); save(); },
+      select: (ids) => { closeInline(); if (ids.length === 1) nodeClick(ids[0]); else { S.sel = null; hideEditor(); draw(); } },
+      current: () => (S.sel && S.sel.kind === "node" && !S.inline ? [S.sel.name] : []),
+      remove: (ids) => deleteNodes(ids),
+      snapshot: () => ({ text: $("causalText").value, pos: clone(S.pos) }),
+      restore: ckRestore,
+      active: () => { const tab = $("tab-causal"); return !tab || !tab.classList.contains("hidden"); },
+      scope: () => $("tab-causal") || $("causalBox"),
+    });
+  }
+
   // ---------------------------------------------------------------- 入口
   async function causalInit() {
     const box = $("causalBox");
     if (!box || S.ready) return;
     S.ready = true;
     build(box);
+    attachCanvasKit();
     svg.addEventListener("pointermove", pointerMove);
     svg.addEventListener("pointerup", pointerUp);
     svg.addEventListener("pointercancel", pointerUp);
@@ -931,7 +975,7 @@
       if (S.addEdge) { ev.preventDefault(); setEdgeMode(false, "已退出连边模式。"); }
     });
     document.addEventListener("figstylechange", () => draw());
-    $("causalRelayout").onclick = () => { if (!S.model) return; S.pos = {}; S.nodes.forEach((n) => { S.pos[n.name] = { ...(S.model.layout[n.name] || { x: 90, y: 70 }) }; }); draw(); save(); };
+    $("causalRelayout").onclick = () => { if (!S.model) return; ckRecord(); S.pos = {}; S.nodes.forEach((n) => { S.pos[n.name] = { ...(S.model.layout[n.name] || { x: 90, y: 70 }) }; }); draw(); save(); };
     ["causalRoot", "causalFtype", "causalMode"].forEach((id) => $(id).addEventListener("change", () => { syncFault(); draw(); preview(); }));
     ["causalDelta", "causalTau", "causalPeriod", "causalProb", "causalN", "causalSeed", "causalBurn"].forEach((id) =>
       $(id).addEventListener("input", () => preview()));

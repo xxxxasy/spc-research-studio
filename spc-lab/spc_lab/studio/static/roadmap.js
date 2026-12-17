@@ -366,6 +366,50 @@ function rmDraw() {
   svg.addEventListener("dblclick", rmDbl);
   box.append(svg);
   box.classList.toggle("rm-connect", RM.connect);
+  rmKit(box);
+}
+// 画布交互（canvaskit.js，没加载时跳过）：点阵、缩放按钮、小地图、框选多个节点一起拖动 / 删除、拖动吸附网格。
+// 撤销 / 重做沿用这里自己的（rmUndo / rmRedo，快捷键在 rmKeys）。
+function rmKit(box) {
+  box = box || $("rmCanvas");
+  const CK = typeof window !== "undefined" ? window.CanvasKit : null;
+  if (!box || !CK || typeof CK.attach !== "function") return null;
+  if (!RM.ck || RM.ck.host !== box) {
+    RM.ck = CK.attach(box, {
+      svg: () => box.querySelector("svg.rm-svg"),
+      viewport: true, maxHeight: 680, attr: "data-node",
+      bg: (svg) => svg.querySelector("rect[data-bg]"),
+      isBackground: (t) => !(t && t.closest && t.closest("[data-node],[data-edge]")),
+      nodes: () => (RM.state && RM.state.nodes ? RM.state.nodes.map(n => ({ id: n.id, x: n.x, y: n.y, w: n.w, h: n.h })) : []),
+      canSelect: () => !RM.connect && !RM.drag,
+      moveStart: () => { RM.ckBefore = JSON.stringify(RM.state); },
+      move: (map) => {
+        Object.keys(map).forEach(id => { const n = rmNode(id); if (n) { n.x = rmNum(map[id].x); n.y = rmNum(map[id].y); } });
+        const svg = box.querySelector("svg.rm-svg"); if (svg) rmDrawKeep(svg);
+      },
+      moveEnd: () => {
+        if (RM.ckBefore) { RM.undo.push(RM.ckBefore); if (RM.undo.length > 60) RM.undo.shift(); RM.redo = []; }
+        RM.ckBefore = null; rmAfter();
+      },
+      select: (ids) => {
+        RM.sel = ids.length === 1 ? { kind: "node", id: ids[0] } : null;
+        const svg = box.querySelector("svg.rm-svg"); if (svg) rmDrawKeep(svg);
+        rmProps();
+      },
+      remove: (ids) => {
+        const S = RM.state; if (!S) return;
+        const gone = new Set(ids);
+        rmPush();
+        S.nodes = S.nodes.filter(n => !gone.has(n.id));
+        S.edges = S.edges.filter(e => !gone.has(e.src) && !gone.has(e.dst));
+        RM.sel = null; rmAfter();
+      },
+      active: () => { const panel = $("roadmapPanel"); return !!(panel && panel.offsetParent !== null); },
+      scope: () => $("roadmapPanel"),
+    });
+  }
+  RM.ck.apply();
+  return RM.ck;
 }
 function rmPt(svg, ev) {
   const p = svg.createSVGPoint(); p.x = ev.clientX; p.y = ev.clientY;
@@ -416,11 +460,12 @@ function rmDrawKeep(svg) {
   svg.setAttribute("viewBox", `0 0 ${rmNum(RM.state.width)} ${rmNum(RM.state.height)}`);
   svg.setAttribute("width", rmNum(RM.state.width)); svg.setAttribute("height", rmNum(RM.state.height));
   svg.innerHTML = rmMarkup(RM.state, { sel: RM.sel, src: RM.src, live: true });
+  if (RM.ck && RM.ck.host.contains(svg)) RM.ck.apply();
 }
 function rmMove(ev) {
   const D = RM.drag; if (!D) return;
   const n = rmNode(D.id); if (!n) return;
-  const p = rmPt(D.svg, ev), snap = ev.altKey ? 1 : 4;
+  const p = rmPt(D.svg, ev), snap = ev.altKey ? 1 : (RM.ck && RM.ck.snapOn ? RM.ck.grid : 4);   // 吸附网格开着时对齐到 10 px
   const nx = Math.round((p.x - D.ox) / snap) * snap, ny = Math.round((p.y - D.oy) / snap) * snap;
   if (nx !== n.x || ny !== n.y) { n.x = nx; n.y = ny; D.moved = true; rmDrawKeep(D.svg); }
 }
