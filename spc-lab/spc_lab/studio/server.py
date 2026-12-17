@@ -27,6 +27,7 @@ from . import simfigs
 from . import nnarch_api
 from . import ml_api
 from . import interpret_api
+from . import datapreview
 
 STATIC = Path(__file__).resolve().parent / "static"
 
@@ -112,6 +113,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **nnarch_api.ROUTES,   # 神经网络结构编辑器（方法设计）
     **ml_api.ROUTES,    # 质量控制图页的机器学习监控
     **interpret_api.ROUTES,   # 方法设计 → 可解释性设计
+    **datapreview.ROUTES,   # 数据中心预览：每列概况条、临时排序 / 筛选
 }
 # 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
 knowledge.enable_meta_prior()

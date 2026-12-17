@@ -1,0 +1,51 @@
+/* canvaskit.css：三个画布编辑器共用的缩放按钮、小地图、框选框、点阵和多选高亮（canvaskit.js）。
+   这些都只在页面上：按钮和小地图是 SVG 外面的 HTML，点阵和高亮在导出前由 CanvasKit.exportPrep 去掉。 */
+.ck-host { position: relative; }
+.ck-host.ck-hand svg, .ck-host.ck-hand svg * { cursor: grab !important; }
+.ck-host.ck-grabbing svg, .ck-host.ck-grabbing svg * { cursor: grabbing !important; }
+.ck-host svg .ck-dot { fill: #c3ccc6; }
+.ck-host svg .ck-sel { filter: drop-shadow(0 0 1.5px #1f6feb) drop-shadow(0 0 3px rgba(31, 111, 235, 0.55)); }
+
+.ck-controls {
+  position: absolute; right: 8px; bottom: 8px; z-index: 4;
+  display: flex; flex-direction: column; gap: 0;
+  background: #fff; border: 1px solid #d8dfda; border-radius: 8px; overflow: hidden;
+  box-shadow: 0 1px 4px rgba(20, 40, 30, 0.12);
+}
+.ck-controls .ck-btn {
+  display: flex; align-items: center; justify-content: center;
+  width: 28px; height: 28px; margin: 0; padding: 0;
+  background: #fff; color: #33433a; border: 0; border-bottom: 1px solid #e6ebe7; border-radius: 0;
+  cursor: pointer; transition: background-color 0.12s ease, color 0.12s ease;
+}
+.ck-controls .ck-btn:last-child { border-bottom: 0; }
+.ck-controls .ck-btn:hover { background: #eef4f0; }
+.ck-controls .ck-btn:focus-visible { outline: 2px solid #1f6feb; outline-offset: -2px; }
+.ck-controls .ck-btn.on { background: #e3efe8; color: #276650; }
+.ck-controls .ck-btn svg { display: block; width: 16px; height: 16px; pointer-events: none; }
+
+.ck-minimap {
+  position: absolute; left: 8px; bottom: 8px; z-index: 4;
+  width: 160px; height: 100px;
+  background: rgba(255, 255, 255, 0.92); border: 1px solid #d8dfda; border-radius: 8px;
+  box-shadow: 0 1px 4px rgba(20, 40, 30, 0.12); cursor: pointer; overflow: hidden;
+}
+.ck-minimap.hidden { display: none; }
+.ck-minimap svg { display: block; width: 100%; height: 100%; }
+.ck-minimap .ck-mini-page { fill: #f4f7f5; stroke: none; }
+.ck-minimap .ck-mini-node { fill: #b9c6be; }
+.ck-minimap .ck-mini-node.on { fill: #1f6feb; }
+.ck-minimap .ck-mini-view { fill: rgba(31, 111, 235, 0.08); stroke: #1f6feb; }
+
+.ck-band {
+  position: absolute; z-index: 3; pointer-events: none;
+  border: 1px solid #1f6feb; background: rgba(31, 111, 235, 0.08); border-radius: 2px;
+}
+.ck-band.hidden { display: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ck-controls .ck-btn { transition: none; }
+}
+@media print {
+  .ck-controls, .ck-minimap, .ck-band { display: none !important; }
+}

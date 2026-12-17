@@ -5,7 +5,7 @@
 
 let ccDs = null;
 const CC = { last: null, req: null, annotations: [], annKey: "", log: [], pendingLog: null, arlTimer: null, arlSeq: 0 };
-const show = (id, on) => { const e = $(id); if (e) e.classList.toggle("hidden", !on); };
+const ccVis = (id, on) => { const e = $(id); if (e) e.classList.toggle("hidden", !on); };
 const CC_KIND = { imr: "var", mr: "var", zmr: "zmr", xbar_r: "sub", xbar_s: "sub", imr_r: "sub", imr_s: "sub",
   ewma: "tw", cusum: "tw", ma: "tw", p: "attr", np: "attr", u: "attr", c: "attr", laney_p: "attr", laney_u: "attr",
   g: "rare", t: "rare", t2: "mv", gv: "mv", np_sign: "np", np_wilcoxon: "np", run: "run", pareto: "pareto" };
@@ -175,34 +175,34 @@ function syncCcForm() {
   if (k !== "tw" && subMode.value === "none") subMode.value = "column";
   const sub = k === "sub" || k === "mv" || k === "np" || k === "tw";
   const grouped = sub && subMode.value !== "none";
-  show("ccColBox", k !== "mv");
-  show("ccColsBox", k === "mv");
-  show("ccSubBox", sub);
-  show("ccByBox", sub && subMode.value === "column");
-  show("ccSizeBox", sub && subMode.value === "size");
-  show("ccPartialBox", sub && k !== "mv" && subMode.value === "size");
-  show("ccMethodBox", (k === "sub" || k === "tw") && grouped);
-  show("ccPartBox", k === "zmr");
-  show("ccAttrBox", k === "attr" && chart !== "c");
-  show("ccNConstBox", $("ccNMode").value === "const");
-  show("ccNColBox", $("ccNMode").value === "column");
-  show("ccEwmaBox", chart === "ewma");
-  show("ccCusumBox", chart === "cusum");
-  show("ccMaBox", chart === "ma");
-  show("ccRareBox", k === "rare");
-  show("ccGBox", chart === "g");
-  show("ccTBox", chart === "t");
-  show("ccNpBox", k === "np");
-  show("ccTransBox", k === "var" || k === "sub" || k === "tw");
-  show("ccLambdaBox", $("ccTransform").value === "boxcox");
-  show("ccParetoBox", k === "pareto");
-  show("ccRulesPanel", k !== "pareto" && k !== "run");
-  show("ccLimWrap", k !== "pareto" && k !== "run");
-  show("ccStageBox", k !== "zmr");
+  ccVis("ccColBox", k !== "mv");
+  ccVis("ccColsBox", k === "mv");
+  ccVis("ccSubBox", sub);
+  ccVis("ccByBox", sub && subMode.value === "column");
+  ccVis("ccSizeBox", sub && subMode.value === "size");
+  ccVis("ccPartialBox", sub && k !== "mv" && subMode.value === "size");
+  ccVis("ccMethodBox", (k === "sub" || k === "tw") && grouped);
+  ccVis("ccPartBox", k === "zmr");
+  ccVis("ccAttrBox", k === "attr" && chart !== "c");
+  ccVis("ccNConstBox", $("ccNMode").value === "const");
+  ccVis("ccNColBox", $("ccNMode").value === "column");
+  ccVis("ccEwmaBox", chart === "ewma");
+  ccVis("ccCusumBox", chart === "cusum");
+  ccVis("ccMaBox", chart === "ma");
+  ccVis("ccRareBox", k === "rare");
+  ccVis("ccGBox", chart === "g");
+  ccVis("ccTBox", chart === "t");
+  ccVis("ccNpBox", k === "np");
+  ccVis("ccTransBox", k === "var" || k === "sub" || k === "tw");
+  ccVis("ccLambdaBox", $("ccTransform").value === "boxcox");
+  ccVis("ccParetoBox", k === "pareto");
+  ccVis("ccRulesPanel", k !== "pareto" && k !== "run");
+  ccVis("ccLimWrap", k !== "pareto" && k !== "run");
+  ccVis("ccStageBox", k !== "zmr");
   const known = $("ccLimSrc").value === "known";
-  show("ccKnownBox", known && (k === "var" || k === "sub" || k === "tw" || chart === "t"));
-  show("ccP0Box", known && (k === "attr" || chart === "g"));
-  show("ccLabelBox", k === "var" || k === "attr" || k === "rare" || (k === "tw" && !grouped));
+  ccVis("ccKnownBox", known && (k === "var" || k === "sub" || k === "tw" || chart === "t"));
+  ccVis("ccP0Box", known && (k === "attr" || chart === "g"));
+  ccVis("ccLabelBox", k === "var" || k === "attr" || k === "rare" || (k === "tw" && !grouped));
   // 子组图按子组数，单值图按点数（第一阶段的单位跟着图走）
   $("ccPhase1Label").textContent = ccSubgrouped(chart) ? "用前几个子组估计控制限（第一阶段）" : "用前几个点估计控制限（第一阶段）";
   $("ccColLabel").textContent = k === "attr" ? (chart.includes("p") ? "不合格品数列" : "缺陷数列") : k === "pareto" ? "类别列"
@@ -385,6 +385,9 @@ function ccPlot(p, opts = {}) {
     svg.append(c);
   });
   axisTicks(svg, X, p.x, H, B);
+  // 悬停十字线和数值提示用（ux.js 读取；不进导出文件）
+  svg._hv = { n, X, Y, top: T, bottom: H - B, left: L, right: W - R, xLabel: i => (p.x && p.x[i] != null ? p.x[i] : i + 1), flagged,
+    series: [{ name: T_("统计量", "Statistic"), ys: p.y }, { name: "UCL", ys: p.ucl || [] }, { name: "CL", ys: p.cl || [] }, { name: "LCL", ys: p.lcl || [] }] };
   // 轴标题
   svgText(svg, { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle", class: "lbl axis-title" }, opts.xTitle || T_("观测序号", "Observation"));
   const yt = opts.yTitle || (isEn() ? p.en : p.zh) || T_("统计量", "Statistic");
