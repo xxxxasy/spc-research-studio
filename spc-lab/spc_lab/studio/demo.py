@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import os
-import traceback
 from typing import Any, Dict, Optional, Tuple, Type
 
 ENV = "SPC_LAB_DEMO"
@@ -161,13 +160,12 @@ def dispatch(method: str, path: str, body: Any = None, filename: str = "") -> Tu
         if not isinstance(req, dict):
             raise api.InputError("请求须为 JSON 对象")
         return 200, _json(fn(req))
-    except (api.InputError, json.JSONDecodeError, UnicodeDecodeError) as e:
+    except ValueError as e:   # InputError、StatsError、JSON 解析错误等输入问题
         return 400, _json({"error": str(e)})
     except RuntimeError as e:
         return 422, _json({"error": str(e)})
-    except Exception as e:   # 程序错误：打印详情，网页显示简要信息
-        traceback.print_exc()
-        return 500, _json({"error": f"计算出错：{type(e).__name__}: {e}"})
+    except Exception:   # 程序错误：日志里记详情，网页显示通用提示和错误编号（不回显可能含路径的原始信息）
+        return 500, _json(server._internal_error(path))
 
 
 def boot() -> Dict[str, Any]:

@@ -204,8 +204,17 @@ def find_running(preferred: Optional[int] = None) -> Optional[str]:
         if mine and build != mine:   # 后台开着的是另一个版本（例如更新前没关掉的旧版）：不用它，另起一份新版
             log.info("端口 %d 上运行的是另一个版本（%s，本程序 %s），不复用", p, build or "旧版", mine)
             continue
-        return url_for(p)
+        return _with_launch_token(url_for(p), p)
     return None
+
+
+def _with_launch_token(url: str, port: int) -> str:
+    """已在运行的控制台：带上它启动时存下的访问令牌（见 spc_lab/studio/auth.py 的“本机启动令牌”）。"""
+    try:
+        from spc_lab.studio import server as studio_server
+        return studio_server.launch_url(url, studio_server.read_launch_token(port))
+    except Exception:
+        return url
 
 
 def wait_until_ready(url: str, timeout: float = 15.0) -> bool:
@@ -218,7 +227,7 @@ def wait_until_ready(url: str, timeout: float = 15.0) -> bool:
 
 
 def start_server(port: Optional[int] = None, load_samples: bool = True,
-                 preferred: Optional[int] = None) -> Tuple[Any, threading.Thread, str]:
+                 preferred: Optional[int] = None, launch_token: Optional[str] = None) -> Tuple[Any, threading.Thread, str]:
     """在后台线程启动控制台网页服务（只监听 127.0.0.1），返回 (服务对象, 线程, 地址)。不打开浏览器。
 
     port=None：依次试上次用过的端口、配置文件里的端口（preferred）、默认端口 8765，都被占用就用随机空闲端口
@@ -244,7 +253,7 @@ def start_server(port: Optional[int] = None, load_samples: bool = True,
     last_err: Optional[OSError] = None
     for p in dict.fromkeys(candidates):   # 去重，保持顺序
         try:
-            httpd = studio_server.make_server(p)
+            httpd = studio_server.make_server(p, launch_token=launch_token)
             break
         except OSError as e:
             last_err = e
@@ -426,7 +435,7 @@ def run_control_window(url: str, stop: threading.Event, lang: str = "zh") -> boo
     frame = tk.Frame(root, padx=18, pady=14)
     frame.pack()
     tk.Label(frame, text=t["running"], font=("", 14, "bold")).pack(anchor="w")
-    tk.Label(frame, text=url, fg="#2f6b4f").pack(anchor="w", pady=(2, 8))
+    tk.Label(frame, text=url.split("?", 1)[0], fg="#2f6b4f").pack(anchor="w", pady=(2, 8))
     tk.Label(frame, text=t["note"], justify="left", fg="#555").pack(anchor="w")
     row = tk.Frame(frame, pady=10)
     row.pack(fill="x")
@@ -626,8 +635,10 @@ def main(argv: Optional[list] = None) -> int:
             open_ui(running, prefer_window)
             return 0
 
+    from spc_lab.studio import server as studio_server
+    token = studio_server.new_launch_token()   # 本次启动的访问令牌（SPC_LAB_NO_LAUNCH_TOKEN=1 时不用）
     try:
-        httpd, thread, url = start_server(args.port, preferred=cfg.get("port"))
+        httpd, thread, url = start_server(args.port, preferred=cfg.get("port"), launch_token=token)
     except OSError as e:
         alert(f"控制台没能启动：{e}\n详情见日志：{log_path}")
         return EXIT_ALERTED
@@ -636,7 +647,9 @@ def main(argv: Optional[list] = None) -> int:
         alert(f"控制台启动后没有应答。详情见日志：{log_path}")
         return EXIT_ALERTED
     write_state(httpd.server_address[1])
+    studio_server.save_launch_token(httpd.server_address[1], token)
     say(f"{TITLE}已启动：{url}（只在本机运行，数据不会上传）")
+    url = studio_server.launch_url(url, token)   # 打开界面用带令牌的地址（日志里不记令牌）
 
     stop = threading.Event()
 
@@ -678,6 +691,7 @@ def main(argv: Optional[list] = None) -> int:
         pass
     finally:
         stop_server(httpd)
+        studio_server.clear_launch_token(httpd.server_address[1], token)
         clear_state()
         log.info("---- 已退出")
     return 0

@@ -25,6 +25,13 @@
 - 连续输错：同一来源 + 同一用户名 15 分钟内错 5 次，同一来源错 20 次，或同一用户名（不论来源）错 30 次，
   锁 15 分钟。同一来源 15 分钟内最多注册 5 个账号。
 - 错误信息、日志、网址里都不出现密码、密钥或令牌。
+
+本机启动令牌（不设密码时）
+- 用启动程序（桌面版、启动控制台.command / .bat，即 python -m spc_lab.studio）打开时，服务每次启动生成一个随机令牌，
+  打开的网址带着它（/?t=令牌）。服务器核对后放进 HttpOnly、SameSite=Strict 的 Cookie（spc_launch）并跳回 /；
+  之后网页的请求都自动带着这个 Cookie。没有令牌的请求（同一台电脑上的其他程序、其他账户）只能看到“请从启动程序打开”的提示页。
+- 令牌只在设置了 server.launch_token 的服务上检查（serve() 和桌面版默认开启；测试里直接 make_server() 时不检查）；
+  环境变量 SPC_LAB_NO_LAUNCH_TOKEN=1 可以关掉，SPC_LAB_LAUNCH_TOKEN 可以指定令牌。设置了密码时以登录为准。
 """
 from __future__ import annotations
 
@@ -42,7 +49,7 @@ import unicodedata
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Tuple
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from . import resources, securestore
 
@@ -61,6 +68,8 @@ MAX_FAILS_IP = 20
 MAX_FAILS_ACCOUNT = 30        # 同一用户名不论来源（防止换来源地址猜密码；代价是可能被别人暂时锁住）
 MAX_REGISTER_IP = 5           # 同一来源 15 分钟内最多注册几个账号
 COOKIE = "spc_session"
+LAUNCH_COOKIE = "spc_launch"
+LAUNCH_MSG = "请从桌面图标或启动程序重新打开控制台（为了安全，每次启动都会换一个访问令牌）"
 CSRF_HEADER = "X-CSRF-Token"
 MAX_AUTH_BODY = 16 * 1024
 _USERNAME_RE = re.compile(r"^[\w.\-]{3,32}$")
@@ -812,13 +821,58 @@ def is_secure(handler: Any) -> bool:
     return False
 
 
-def _cookie_token(handler: Any) -> Optional[str]:
+def _cookie(handler: Any, name: str) -> Optional[str]:
     raw = handler.headers.get("Cookie") or ""
     for part in raw.split(";"):
         k, _, v = part.strip().partition("=")
-        if k == COOKIE and v:
+        if k == name and v:
             return v
     return None
+
+
+def _cookie_token(handler: Any) -> Optional[str]:
+    return _cookie(handler, COOKIE)
+
+
+# ---------------------------------------------------------------------------- 本机启动令牌（见模块说明）
+def launch_token(handler: Any) -> Optional[str]:
+    tok = getattr(getattr(handler, "server", None), "launch_token", None)
+    return tok if isinstance(tok, str) and tok else None
+
+
+def launch_ok(handler: Any) -> bool:
+    """这个请求带着本次启动的令牌 Cookie（服务没有设置令牌时总是 True）。"""
+    tok = launch_token(handler)
+    if tok is None:
+        return True
+    got = _cookie(handler, LAUNCH_COOKIE) or ""
+    return bool(got) and hmac.compare_digest(got.encode("utf-8", "replace"), tok.encode("utf-8"))
+
+
+def _launch_redirect(handler: Any) -> Optional[Reply]:
+    """GET /?t=令牌：令牌对时放进 Cookie 并跳回 /（网址里不留令牌）。"""
+    tok = launch_token(handler)
+    if tok is None:
+        return None
+    try:
+        got = (parse_qs(urlsplit(handler.path).query).get("t") or [""])[0]
+    except ValueError:
+        return None
+    if not got or not hmac.compare_digest(got.encode("utf-8", "replace"), tok.encode("utf-8")):
+        return None
+    cookie = f"{LAUNCH_COOKIE}={tok}; Path=/; HttpOnly; SameSite=Strict" + ("; Secure" if is_secure(handler) else "")
+    return Reply(302, body=b"", ctype="text/plain; charset=utf-8", headers=[("Set-Cookie", cookie), ("Location", "/")])
+
+
+RELAUNCH_HTML = """<!doctype html><html lang="zh"><head><meta charset="utf-8"><title>SPC 科研控制台</title>
+<style>body{font-family:-apple-system,"PingFang SC","Microsoft YaHei",sans-serif;max-width:560px;margin:15vh auto;
+padding:0 20px;color:#223;line-height:1.7}h1{font-size:20px}p{color:#556}</style></head><body>
+<h1>请从启动程序打开 SPC 科研控制台</h1>
+<p>为了防止同一台电脑上的其他程序读取你的数据，控制台每次启动都会生成一个新的访问令牌，只有启动程序打开的页面才带着它。
+请双击桌面图标（或“启动控制台”脚本）重新打开；如果控制台已经在运行，再双击一次也会直接打开这个页面。</p>
+<p lang="en">Please open the SPC Research Console from its launcher (desktop icon or start script).
+For your safety, each start uses a new access token that only the launcher's page carries.</p>
+</body></html>""".encode("utf-8")
 
 
 def session_of(handler: Any) -> Optional[Session]:
@@ -884,6 +938,8 @@ def _login_reply(token: str, s: Session, handler: Any, extra: Optional[Dict[str,
 def route(handler: Any, method: str, path: str) -> Optional[Reply]:
     """登录相关的网址；不是这些网址时返回 None（交给 gate 和原来的处理）。"""
     if method == "GET":
+        if path in ("/", "/index.html"):
+            return _launch_redirect(handler)
         if path in ("/login", "/login.html"):
             return Reply(200, body=(STATIC / "login.html").read_bytes(), ctype="text/html; charset=utf-8")
         if path == "/api/auth/status":
@@ -917,6 +973,8 @@ def route(handler: Any, method: str, path: str) -> Optional[Reply]:
                 raise AuthError("服务器模式请用注册")
             if login_required():
                 raise AuthError("已经设置过密码", 409)
+            if not launch_ok(handler):
+                raise AuthError(LAUNCH_MSG, 403)
             token, s, info = local_setup(req.get("password"), ip)
             return _login_reply(token, s, handler, info)
         sess = session_of(handler)
@@ -960,7 +1018,13 @@ def route(handler: Any, method: str, path: str) -> Optional[Reply]:
 def gate(handler: Any, method: str, path: str) -> Tuple[Optional[Session], Optional[Reply]]:
     """其他网址：需要登录时检查会话（POST 还检查 CSRF 头和来源）。返回 (会话, 拒绝的回复)。"""
     if not login_required():
-        return None, None
+        if launch_ok(handler):
+            return None, None
+        if method == "GET" and path.startswith("/static/"):
+            return None, None            # 界面文件本身不含个人数据
+        if method == "GET" and path in ("/", "/index.html"):
+            return None, Reply(200, body=RELAUNCH_HTML, ctype="text/html; charset=utf-8")
+        return None, Reply(403, {"error": LAUNCH_MSG, "relaunch": True})
     sess = session_of(handler)
     if method == "GET":
         if sess is not None:
