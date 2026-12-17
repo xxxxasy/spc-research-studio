@@ -173,6 +173,7 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
 
     from .phase1_api import _display
     rows, oc_raw, failed, ok_charts = [], [], [], []
+    hs_raw = []
     for ci, chart in enumerate(charts):
         try:
             cal = calibrate_h(process, chart, target, n_cal, horizon, seed, ci)
@@ -182,6 +183,7 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
             continue
         ok_charts.append(chart)
         h = cal["h"]
+        hs_raw.append(h)
         ic = simulate_run_lengths(process, chart, h, n_val, horizon, make_rng(seed, ci, PURPOSE["validation"]))
         ics = summarize(ic)
         status = judge_ic(ics["restricted_mean"], ics["mcse"], target, 0.05, 0.03, cal.get("calibration_mcse"))
@@ -216,13 +218,24 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
                 ties.append(rows[ci]["name"])
         best.append({"delta": fault.delta, "best": rows[b]["name"] if b is not None else None, "ties": ties})
 
+    cv = None
+    if req.get("control_variate"):   # 可选：控制变量法调整（engine/variance_reduction.py），不改变原有字段
+        from ..engine.variance_reduction import control_variate_table
+        cv = control_variate_table(process, charts, hs_raw, faults, oc_raw,
+                                   [r["name"] for r in rows])
+        for ci, row in enumerate(rows):
+            for fi, cell in enumerate(cv["cells"][ci] if cv["cells"] else []):
+                row["oc"][fi]["control_variate"] = {k: _r(v) if isinstance(v, float) else v for k, v in cell.items()}
+
     loc = None
     if n_loc and process.dim > 1:
         loc = _sim_localization(process, charts, [r["h"] for r in rows], faults, seed, n_loc, loc_method, horizon)
 
     out = {"mode": "simulation", "process": process.label(), "dim": process.dim, "fault_type": ftype, "tau": tau,
            "target_arl0": target, "window": window, "metric": key, "results": rows, "best": best,
-           "localization": loc, "failed": failed, "sizes": {"n_cal": n_cal, "n_val": n_val, "n_oc": n_oc, "n_loc": n_loc},
+           "localization": loc, "failed": failed,
+           **({"control_variate": {k: v for k, v in cv.items() if k != "cells"}} if cv else {}),
+           "sizes": {"n_cal": n_cal, "n_val": n_val, "n_oc": n_oc, "n_loc": n_loc},
            "seed": seed, "shift_dir": process.shift_dir if process.dim > 1 else None,
            "config": {"process": process.to_dict(), "charts": [c.to_dict() for c in charts],
                       "fault": {"type": ftype, "deltas": [f.delta for f in faults], "tau": tau,
