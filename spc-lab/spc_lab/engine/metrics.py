@@ -49,6 +49,10 @@ def summarize(r: RunLengths) -> Dict[str, Any]:
         # 删失比例为 0 时受限均值即 ARL 的无偏估计
         "is_complete_arl": censored == 0.0,
     }
+    if censored > 0:
+        # 有删失时另给几何尾外推的 ARL（受限均值保持不变），见 censoring.py
+        from .censoring import tail_adjusted
+        out.update(tail_adjusted(r.run_length, r.event, r.horizon) or {})
     # 分位数只在其不受删失影响时报告
     for q, key in ((0.1, "q10"), (0.5, "median"), (0.9, "q90")):
         out[key] = float(np.quantile(rl, q)) if q < 1.0 - censored else None
