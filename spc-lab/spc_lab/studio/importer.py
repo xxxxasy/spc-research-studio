@@ -1,6 +1,13 @@
 """读取用户导入的 CSV / Excel（.xlsx）文件，只用 Python 标准库与 numpy。
 
 文件内容一律当作数据：不执行公式和宏，不解析外部实体；xlsx 解压前检查每个成员的大小，防止"压缩炸弹"。
+
+CSV：用 csv 模块整段解析（引号里的换行也能读对）；自动判断分隔符（看各行字段数是否一致、能否读成数字）；
+编码依次试 utf-8-sig、utf-8、gb18030，gb18030 读出很多生僻字时再比较 cp1252（西欧）和 shift_jis（日文），选最像的；
+文件开头以 # 开头的注释行跳过（在提示里写明跳过了几行），数据中间以 # 开头的行照常当数据；
+数字支持千分位（1,234）和分号/制表符分隔时的小数逗号（1,5）；N.A.、NA、n/a、- 等记为缺失；
+某列因为少数单元格读不成数字而变成文字列时，提示列名和读不懂的值。
+读取结果里的 warnings 是给用户看的提示（同时附在 note 末尾）。
 """
 from __future__ import annotations
 
@@ -12,12 +19,19 @@ import zipfile
 from typing import Any, Dict, List, Optional, Tuple
 from xml.etree import ElementTree as ET
 
+try:   # 有 defusedxml 时用它解析 xlsx 里的 XML（没有也照样能用：下面自己检查 DOCTYPE/ENTITY）
+    from defusedxml import ElementTree as _DEFUSED
+except ImportError:
+    _DEFUSED = None
+
 import numpy as np
 
 MAX_UPLOAD = 25 * 1024 * 1024
-MAX_XML_MEMBER = 200 * 1024 * 1024  # 单个 xml 解压后上限
+MAX_XML_MEMBER = 50 * 1024 * 1024   # 单个 xml 解压后上限
+MAX_XML_TOTAL = 200 * 1024 * 1024   # 所有成员解压后合计上限
 MAX_RAW_ROWS = 1_000_000
-MISSING = {"", "na", "n/a", "nan", "null", "none", "#n/a", "*", "-", "--", "?", ".", "缺失"}
+MISSING = {"", "na", "n/a", "n.a.", "n.a", "#n/a", "nan", "null", "none", "#null!", "#value!", "#num!", "#div/0!",
+           "*", "-", "--", "—", "?", ".", "缺失", "无"}
 
 NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
       "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships",
@@ -38,30 +52,156 @@ def detect_kind(data: bytes, filename: str = "") -> str:
     return "csv"
 
 
+def _plausible(text: str, enc: str) -> float:
+    """解码结果“像不像正常文字”（0–1）：只看非 ASCII 字符。"""
+    chars = [c for c in text if ord(c) > 127]
+    if not chars:
+        return 1.0
+    good = 0.0
+    for c in chars:
+        o = ord(c)
+        if enc == "gb18030":
+            try:
+                c.encode("gb2312")   # 常用汉字和符号都在 GB2312 里；乱码多落在扩展区的生僻字
+                good += 1
+            except UnicodeEncodeError:
+                pass
+        elif enc == "shift_jis":
+            if 0x3040 <= o <= 0x30FF or 0x3000 <= o <= 0x303F or 0xFF01 <= o <= 0xFF60:
+                good += 1            # 假名、日文标点、全角字符
+            elif 0x4E00 <= o <= 0x9FFF:
+                good += 0.5          # 汉字（西欧文字误读成 shift_jis 时也常出现汉字，只算一半）
+        else:   # cp1252：西欧字母和常见符号
+            if 0xC0 <= o <= 0x24F or c in "°±µ²³×÷€–—‘’“”…·•¼½¾§©®™":
+                good += 1
+    return good / len(chars)
+
+
 def _decode(data: bytes) -> Tuple[str, str]:
-    for enc in ("utf-8-sig", "gb18030"):
+    enc = "utf-8-sig" if data.startswith(b"\xef\xbb\xbf") else "utf-8"
+    try:
+        return data.decode(enc), enc
+    except UnicodeDecodeError:
+        pass
+    cands: List[Tuple[float, int, str, str]] = []
+    for rank, enc in enumerate(("gb18030", "shift_jis", "cp1252")):
         try:
-            return data.decode(enc), enc
+            text = data.decode(enc)
         except UnicodeDecodeError:
             continue
+        score = _plausible(text, enc)
+        if enc == "gb18030" and score >= 0.7:
+            return text, enc   # 中文文件：最常见的情况，直接用
+        cands.append((score, -rank, text, enc))
+    if cands:
+        score, _, text, enc = max(cands)
+        return text, enc
     return data.decode("latin-1"), "latin-1"
 
 
-# ------------------------------------------------------------------ CSV
+_NAMES = {",": "逗号", "\t": "制表符", ";": "分号", "|": "竖线"}
+
+
+def _sniff(lines: List[str]) -> str:
+    """选分隔符：各行字段数一致、字段多能读成数字的那个；都差不多时按 逗号 → 制表符 → 分号 → 竖线。"""
+    best: Optional[Tuple[float, float, int, int]] = None
+    choice = ","
+    for rank, d in enumerate((",", "\t", ";", "|")):
+        if not any(d in ln for ln in lines):
+            continue
+        try:
+            rows = list(csv.reader(lines, delimiter=d))
+        except csv.Error:
+            continue
+        counts = [len(r) for r in rows if any(c.strip() for c in r)]
+        if not counts:
+            continue
+        mode = max(set(counts), key=counts.count)
+        if mode < 2:
+            continue
+        consistency = counts.count(mode) / len(counts)
+        cells = [c.strip() for r in rows[1:] for c in r if c.strip()]
+        numeric = (sum(_num(c, decimal_comma=d in (";", "\t")) is not None for c in cells) / len(cells)) if cells else 0.0
+        key = (round(consistency, 3), round(numeric, 3), mode, -rank)
+        if best is None or key > best:
+            best, choice = key, d
+    return choice
+
+
+_DC_RE = re.compile(r"[+-]?(\d+|\d{1,3}(\.\d{3})+),\d+%?")      # 小数逗号：1,5  1.234,5
+_TH_RE = re.compile(r"[+-]?\d{1,3}(,\d{3})+(\.\d+)?%?")          # 千分位：1,234  1,234.5
+_DOT_RE = re.compile(r"[+-]?\d*\.\d+%?")                          # 普通小数点：2.5
+
+
+def _decimal_commas(rows: List[List[str]], delim: str) -> List[str]:
+    """分号或制表符分隔的文件里，把用小数逗号写的数字列改成小数点（原地修改），返回改过的列（列名或第几列）。
+
+    一列里出现 1,5 这样的数，且没有普通的小数点写法（2.5）、也没有 1,234.5 这样的千分位写法时才改；
+    制表符分隔、而且所有带逗号的数都正好是 1,234 这种三位一组时，按千分位处理（不改）。"""
+    if delim not in (";", "\t") or not rows:
+        return []
+    width = max(len(r) for r in rows)
+    done: List[str] = []
+    for j in range(width):
+        cells = [r[j].strip() for r in rows if j < len(r) and r[j].strip()]
+        dc = [c for c in cells if _DC_RE.fullmatch(c)]
+        if not dc:
+            continue
+        if any(_DOT_RE.fullmatch(c) for c in cells) or any("," in c and "." in c and _TH_RE.fullmatch(c) for c in cells):
+            continue
+        if delim == "\t" and all(_TH_RE.fullmatch(c) for c in dc):
+            continue
+        for r in rows:
+            if j < len(r) and _DC_RE.fullmatch(r[j].strip()):
+                r[j] = r[j].strip().replace(".", "").replace(",", ".")
+        head = rows[0][j].strip() if j < len(rows[0]) else ""
+        done.append(f"「{head}」" if head and not _DC_RE.fullmatch(head) else f"第 {j + 1} 列")
+    return done
+
+
 def read_csv(data: bytes) -> Dict[str, Any]:
     text, enc = _decode(data)
-    lines = [ln for ln in text.splitlines() if ln.strip() and not ln.lstrip().startswith("#")]
-    if not lines:
+    if not text.strip():
         raise ImportError_("文件是空的")
-    sample = "\n".join(lines[:50])
-    counts = {d: sample.count(d) for d in (",", "\t", ";", "|")}
-    delim = max(counts, key=counts.get) if max(counts.values()) > 0 else ","
-    rows = list(csv.reader(lines, delimiter=delim))
-    if len(rows) > MAX_RAW_ROWS:
-        raise ImportError_(f"行数超过上限 {MAX_RAW_ROWS}")
-    names = {",": "逗号", "\t": "制表符", ";": "分号", "|": "竖线"}
-    return {"sheets": [{"name": "CSV", "rows": rows}],
-            "note": f"编码 {enc}，分隔符：{names[delim]}；以 # 开头的行视为注释已跳过"}
+    # 开头的注释行（# 开头）和空行跳过；之后的内容整段交给 csv 模块（引号里的换行也能读对）
+    raw_lines = text.splitlines(keepends=True)
+    start, comments = 0, 0
+    while start < len(raw_lines) and (not raw_lines[start].strip() or raw_lines[start].lstrip().startswith("#")):
+        comments += raw_lines[start].lstrip().startswith("#")
+        start += 1
+    body = "".join(raw_lines[start:])
+    if not body.strip():
+        raise ImportError_("文件是空的")
+    sample = [ln for ln in body.splitlines()[:50] if ln.strip()]
+    delim = _sniff(sample)
+    try:
+        rows = []
+        for r in csv.reader(io.StringIO(body, newline=""), delimiter=delim):
+            if not any(c.strip() for c in r):
+                continue   # 空行
+            rows.append(r)
+            if len(rows) > MAX_RAW_ROWS:
+                raise ImportError_(f"行数超过上限 {MAX_RAW_ROWS}")
+    except csv.Error as e:
+        raise ImportError_(f"CSV 格式有问题：{e}")
+    if not rows:
+        raise ImportError_("文件是空的")
+    warnings: List[str] = []
+    converted = _decimal_commas(rows, delim)
+    if converted:
+        warnings.append("按小数逗号读取的列（例如 1,5 = 1.5）：" + "、".join(converted))
+    if comments:
+        warnings.append(f"文件开头有 {comments} 行以 # 开头的注释，已跳过")
+    later = sum(1 for r in rows if r and r[0].lstrip().startswith("#"))
+    if later:
+        warnings.append(f"数据中间有 {later} 行以 # 开头，按数据保留（如果是注释，请在“跳过行数”里跳过或删掉后重新导入）")
+    if enc not in ("utf-8", "utf-8-sig"):
+        warnings.append(f"文件不是 UTF-8 编码，按 {enc} 读取；如果文字是乱码，请在 Excel 里另存为“CSV UTF-8”再导入")
+    note = f"编码 {enc}，分隔符：{_NAMES[delim]}"
+    if warnings:
+        note += "。" + "；".join(warnings)
+    return {"sheets": [{"name": "CSV", "rows": rows, "delimiter": delim}], "note": note, "warnings": warnings,
+            "encoding": enc}
 
 
 # ------------------------------------------------------------------ XLSX
@@ -77,20 +217,35 @@ def _read_member(z: zipfile.ZipFile, name: str) -> bytes:
 
 def _xml(z: zipfile.ZipFile, name: str) -> ET.Element:
     raw = _read_member(z, name)
-    if b"<!DOCTYPE" in raw[:2048] or b"<!ENTITY" in raw[:4096]:
+    # 整个成员都查（UTF-16 编码的 XML 去掉 0 字节后再查一遍）：不允许 DOCTYPE / ENTITY（实体膨胀、外部实体）
+    flat = raw.replace(b"\x00", b"") if b"\x00" in raw else raw
+    if b"<!DOCTYPE" in flat or b"<!ENTITY" in flat:
         raise ImportError_("Excel 文件包含不允许的 XML 声明")
     try:
+        if _DEFUSED is not None:
+            return _DEFUSED.fromstring(raw, forbid_dtd=True)
         return ET.fromstring(raw)
     except ET.ParseError as e:
         raise ImportError_(f"Excel 文件内容损坏：{e}")
+    except ValueError as e:   # defusedxml 的拒绝（DTDForbidden 等）
+        raise ImportError_(f"Excel 文件包含不允许的 XML 内容：{type(e).__name__}")
 
 
 def _col_index(ref: str) -> int:
-    m = re.match(r"([A-Z]+)", ref)
+    m = re.match(r"\s*([A-Za-z]{1,4})(\d*)\s*$", ref or "")
+    if m is None:
+        raise ImportError_(f"Excel 文件里的单元格位置“{str(ref)[:20]}”格式不对")
     n = 0
-    for ch in m.group(1):
+    for ch in m.group(1).upper():
         n = n * 26 + ord(ch) - 64
     return n - 1
+
+
+def _int_attr(v: Any, what: str) -> int:
+    try:
+        return int(str(v).strip())
+    except (TypeError, ValueError):
+        raise ImportError_(f"Excel 文件里的{what}“{str(v)[:20]}”格式不对")
 
 
 def _text(node: Optional[ET.Element]) -> str:
@@ -105,7 +260,7 @@ def read_xlsx(data: bytes) -> Dict[str, Any]:
     except zipfile.BadZipFile:
         raise ImportError_("无法打开这个 Excel 文件（文件可能损坏或不是 .xlsx）")
     with z:
-        if sum(i.file_size for i in z.infolist()) > 4 * MAX_XML_MEMBER:
+        if sum(i.file_size for i in z.infolist()) > MAX_XML_TOTAL:
             raise ImportError_("Excel 文件解压后过大")
         wb = _xml(z, "xl/workbook.xml")
         rels = _xml(z, "xl/_rels/workbook.xml.rels")
@@ -124,7 +279,9 @@ def read_xlsx(data: bytes) -> Dict[str, Any]:
             ws = _xml(z, path)
             rows: List[List[str]] = []
             for r in ws.iter(f"{{{NS['m']}}}row"):
-                idx = int(r.get("r", len(rows) + 1)) - 1
+                idx = _int_attr(r.get("r", len(rows) + 1), "行号") - 1
+                if idx < 0:
+                    raise ImportError_("Excel 文件里的行号格式不对")
                 if idx >= MAX_RAW_ROWS:
                     raise ImportError_(f"行数超过上限 {MAX_RAW_ROWS}")
                 while len(rows) < idx:
@@ -137,7 +294,8 @@ def read_xlsx(data: bytes) -> Dict[str, Any]:
                     t = c.get("t")
                     v = c.find("m:v", NS)
                     if t == "s":
-                        val = shared[int(v.text)] if v is not None and v.text and int(v.text) < len(shared) else ""
+                        k = _int_attr(v.text, "共享字符串编号") if v is not None and v.text else -1
+                        val = shared[k] if 0 <= k < len(shared) else ""
                     elif t == "inlineStr":
                         val = _text(c.find("m:is", NS))
                     elif t == "b":
@@ -153,7 +311,8 @@ def read_xlsx(data: bytes) -> Dict[str, Any]:
             sheets.append({"name": sh.get("name") or f"Sheet{len(sheets) + 1}", "rows": rows})
     if not sheets:
         raise ImportError_("Excel 文件里没有工作表")
-    return {"sheets": sheets, "note": "读取的是单元格保存的值（公式取上次计算结果）；日期显示为 Excel 序列数"}
+    return {"sheets": sheets, "note": "读取的是单元格保存的值（公式取上次计算结果）；日期显示为 Excel 序列数",
+            "warnings": []}
 
 
 def read_file(data: bytes, filename: str = "") -> Dict[str, Any]:
@@ -168,13 +327,20 @@ def read_file(data: bytes, filename: str = "") -> Dict[str, Any]:
 
 
 # ------------------------------------------------------------------ 转成数据集的列
-def _num(s: str) -> Optional[float]:
+def _num(s: str, decimal_comma: bool = False) -> Optional[float]:
     s = s.strip().replace("−", "-")
     if s.lower() in MISSING:
         return math.nan
     if s.endswith("%"):
-        v = _num(s[:-1])
+        v = _num(s[:-1], decimal_comma)
         return None if v is None else v / 100
+    if "," in s:
+        if decimal_comma and _DC_RE.fullmatch(s):
+            s = s.replace(".", "").replace(",", ".")
+        elif _TH_RE.fullmatch(s):
+            s = s.replace(",", "")   # 千分位
+        else:
+            return None
     try:
         v = float(s)
     except ValueError:
@@ -206,6 +372,7 @@ def to_columns(rows: List[List[str]], header: bool = True, skip: int = 0) -> Dic
         names.append(n)
     cols: Dict[str, Any] = {}
     kinds: Dict[str, str] = {}
+    warnings: List[str] = []
     for j, n in enumerate(names):
         raw = [str(r[j]).strip() if j < len(r) else "" for r in body]
         if not any(raw):
@@ -215,6 +382,12 @@ def to_columns(rows: List[List[str]], header: bool = True, skip: int = 0) -> Dic
             cols[n], kinds[n] = np.array(nums, dtype=float), "number"
         else:
             cols[n], kinds[n] = raw, "text"
+            bad = [v for v, x in zip(raw, nums) if x is None]
+            good = sum(1 for x in nums if x is not None and not math.isnan(x))
+            if good >= 2 * len(bad) and len(bad) <= max(5, len(raw) // 5):   # 大部分是数字，只有少数读不懂
+                shown = "、".join(f"“{v[:20]}”" for v in list(dict.fromkeys(bad))[:3])
+                warnings.append(f"列「{n}」有 {len(bad)} 个单元格读不成数字（例如 {shown}），整列按文字处理；"
+                                "改正或删掉这些单元格后重新导入，就能当数值列用")
     if not cols:
         raise ImportError_("所有列都是空的")
-    return {"columns": cols, "kinds": kinds, "rows": len(body)}
+    return {"columns": cols, "kinds": kinds, "rows": len(body), "warnings": warnings}
