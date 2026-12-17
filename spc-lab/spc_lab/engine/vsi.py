@@ -36,12 +36,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
-_ERFC = np.frompyfunc(math.erfc, 1, 1)
-
-
-def _norm_cdf(x) -> np.ndarray:
-    """标准正态分布函数（逐元素用 math.erfc，双精度准确；VSI 的链很小，不需要近似式）。"""
-    return 0.5 * _ERFC(-np.asarray(x, dtype=float) / math.sqrt(2.0)).astype(float)
+from ..stats.special import norm_cdf as _norm_cdf   # 逐元素 math.erfc，双精度准确；VSI 的链很小，不需要近似式
 
 VSI_PURPOSE = 51
 
