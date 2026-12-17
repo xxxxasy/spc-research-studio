@@ -149,9 +149,9 @@ def parse(text: str) -> Dict[str, Any]:
     for ln, raw in enumerate(text.splitlines(), 1):
         # “#”在行首或空格后面才算注释（节点文字里的 # 保留）；样式行里的 #RRGGBB 是颜色
         if re.match(r"^\s*(样式|style)\b", raw, re.I):
-            line = re.split(r"\s#(?![0-9A-Fa-f]{6}\b)", raw, 1)[0].strip()
+            line = re.split(r"\s#(?![0-9A-Fa-f]{6}\b)", raw, maxsplit=1)[0].strip()
         else:
-            line = re.split(r"(?:^|\s)#", raw, 1)[0].strip()
+            line = re.split(r"(?:^|\s)#", raw, maxsplit=1)[0].strip()
         if not line:
             continue
         if re.match(r"^(样式|style)\b", line, re.I):
