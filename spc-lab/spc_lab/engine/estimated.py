@@ -43,7 +43,6 @@ from __future__ import annotations
 
 import math
 import time
-from functools import lru_cache
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -66,41 +65,9 @@ WHITEN_LIB = ("hotelling_t2", "mewma", "mcusum", "mc1")   # 统计量只依赖�
 
 
 # ====================================================================== 正态分布与常数
-def _erfc(x: np.ndarray) -> np.ndarray:
-    """互补误差函数（Numerical Recipes erfcc，相对误差 < 1.2e-7），向量化。"""
-    x = np.asarray(x, dtype=float)
-    z = np.abs(x)
-    t = 1.0 / (1.0 + 0.5 * z)
-    poly = -z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (
-        -0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277))))))))
-    ans = t * np.exp(poly)
-    return np.where(x >= 0, ans, 2.0 - ans)
-
-
-def norm_cdf(x) -> np.ndarray:
-    return 0.5 * _erfc(-np.asarray(x, dtype=float) / math.sqrt(2.0))
-
-
-def norm_sf(x) -> np.ndarray:
-    return 0.5 * _erfc(np.asarray(x, dtype=float) / math.sqrt(2.0))
-
-
-def c4(k: int) -> float:
-    """E[S] = c4·σ（k 个观测的样本标准差，正态）。"""
-    if k < 2:
-        raise ValueError("c4 需要至少 2 个观测")
-    return math.sqrt(2.0 / (k - 1)) * math.exp(math.lgamma(k / 2.0) - math.lgamma((k - 1) / 2.0))
-
-
-@lru_cache(maxsize=64)
-def d2(k: int) -> float:
-    """E[R] = d2·σ（k 个正态观测的极差）：d2 = ∫ 1 − Φ(x)^k − (1 − Φ(x))^k dx（数值积分，误差 < 1e-8）。"""
-    if k < 2:
-        raise ValueError("d2 需要至少 2 个观测")
-    x = np.linspace(-12.0, 12.0, 48001)
-    F = 0.5 * (1.0 + np.array([math.erf(v / math.sqrt(2.0)) for v in x]))
-    g = 1.0 - F ** k - (1.0 - F) ** k
-    return float(np.sum((g[1:] + g[:-1]) * 0.5 * np.diff(x)))
+# 特殊函数与控制图常数统一放在 stats/special.py、stats/constants.py（这里沿用旧名字）
+from ..stats.constants import c4, d2  # noqa: E402,F401
+from ..stats.special import erfc_nr as _erfc, norm_cdf_nr as norm_cdf, norm_sf_nr as norm_sf  # noqa: E402,F401
 
 
 # ====================================================================== 设置

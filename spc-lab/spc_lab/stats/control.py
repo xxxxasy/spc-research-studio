@@ -22,10 +22,10 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 from ._util import StatsError, r
-from .capability import c4, d2
+from .constants import TABLE_MAX, c4, d2, d3 as _const_d3
 from .dist import norm_cdf, norm_sf
 from . import runrules as RR
-from .sigma import D3_TABLE, d3 as _d3_any, sigma_pooled, sigma_rbar, sigma_sbar
+from .sigma import d3 as _d3_any, sigma_pooled, sigma_rbar, sigma_sbar
 
 MAX_POINTS = 5000
 
@@ -64,12 +64,12 @@ CHARTS = OrderedDict([
 
 
 def d3(n: int) -> float:
-    """极差标准差常数 d₃(n)；n ≤ 25 用 ASTM E2587 / Montgomery 附表 VI 的值。"""
+    """极差标准差常数 d₃(n)；n ≤ 25 用 ASTM E2587 / Montgomery 附表 VI 的值（见 constants.py）。"""
     if n < 2:
         raise StatsError("子组大小至少为 2")
-    if n not in D3_TABLE:
+    if n > TABLE_MAX:
         raise StatsError("极差图的子组大小不能超过 25，请改用 X̄-S 图")
-    return D3_TABLE[n]
+    return float(_const_d3(n))
 
 
 # ------------------------------------------------------------------ 判异规则
