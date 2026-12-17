@@ -16,11 +16,13 @@
 from __future__ import annotations
 
 import concurrent.futures as cf
+import contextlib
 import math
 import multiprocessing as mp
 import os
 import pickle
 import sys
+import threading
 from concurrent.futures.process import BrokenProcessPool
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
@@ -130,6 +132,27 @@ def run_charts(fn: Callable[[Any], Any], tasks: List[Any], parallel: bool) -> Li
     return out
 
 
+_BLAS_VARS = ("OPENBLAS_NUM_THREADS", "OMP_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+_ENV_LOCK = threading.Lock()
+
+
+@contextlib.contextmanager
+def _child_blas_threads(n: int):
+    """子进程启动时继承环境变量：限制每个子进程的线性代数线程数，免得几个进程各开满 CPU 核数的线程互相争抢
+    （用户自己设置过的不动）。只在启动子进程的这一小段时间里改，结束后恢复。"""
+    with _ENV_LOCK:
+        saved = {k: os.environ.get(k) for k in _BLAS_VARS}
+        for k in _BLAS_VARS:
+            if saved[k] is None:
+                os.environ[k] = str(n)
+        try:
+            yield
+        finally:
+            for k, v in saved.items():
+                if v is None:
+                    os.environ.pop(k, None)
+
+
 def _run_pool(fn, tasks, workers) -> List[Any]:
     ctx = mp.get_context("spawn")
     n = len(tasks)
@@ -138,7 +161,8 @@ def _run_pool(fn, tasks, workers) -> List[Any]:
     ex = cf.ProcessPoolExecutor(max_workers=workers, mp_context=ctx, initializer=_init_child, initargs=(ev, arr))
     futs: List[cf.Future] = []
     try:
-        futs = [ex.submit(_child_call, fn, i, t) for i, t in enumerate(tasks)]
+        with _child_blas_threads(max(1, (os.cpu_count() or 1) // workers)):
+            futs = [ex.submit(_child_call, fn, i, t) for i, t in enumerate(tasks)]   # 子进程在这里启动
         while True:
             done, pending = cf.wait(futs, timeout=0.3)
             with arr.get_lock():
