@@ -21,7 +21,7 @@ SPC 科研控制台的本地后端：SPC 实验引擎（P1）、统计方法、�
 - `paper.py`、`paper_api.py`：论文初稿（分章、编号、交叉引用、出处，导出 LaTeX / Markdown / Word，存到 `$SPC_LAB_HOME/papers/`；自动填入的来源有 sweep、method、builtin、health、analysis、repro）；`litcheck.py`：文献与创新性核查（默认关闭，只发送检索词）；`intro.py`：只引用笔记本文献卡片和 Obsidian 笔记的引言，DOI 用 Crossref 核对。
 - `profile.py`：研究档案（`$SPC_LAB_HOME/profile.json`）；`style_prompt()` 把写作风格与术语偏好（最多约 600 字）交给 `assistant.py`，在对话、解读和报告润色时附在系统提示后面，档案为空时不加。
 - `pdftext.py`、`repro.py`、`repro_api.py`：论文复现（PDF 文字提取、提取 ARL 表、固定种子重跑、逐格对照，记录存到 `$SPC_LAB_HOME/repro/`）。
-- `knowledge.py`、`knowledge_api.py`：文献知识库（知识卡片存到 `$SPC_LAB_HOME/knowledge/`，汇总做法，提炼规则和元学习器的文献先验）。
+- `knowledge/`（包：`_base` 常量与头信息、`features` 特征抽取、`cards` 卡片存取、`ingest` 入库、`distill` 汇总与提炼、`ask` 检索问答、`export` 导出）、`knowledge_api.py`：文献知识库（知识卡片存到 `$SPC_LAB_HOME/knowledge/`，汇总做法，提炼规则和元学习器的文献先验）。
 
 `$SPC_LAB_HOME` 默认是 `~/.spc-lab`。所有联网的地方（AI 接口、文献核查、DOI 核对）在测试里都换成了假的网络函数，测试不访问网络。
 
