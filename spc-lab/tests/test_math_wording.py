@@ -131,7 +131,8 @@ class NoRawMathInUi(unittest.TestCase):
 
     def test_interpretation_texts(self):
         bad = []
-        for rel in ("studio/interpret.py", "studio/quality_interpret.py", "studio/samples.py", "studio/realcases.py"):
+        interp = sorted(f"studio/interpret/{f.name}" for f in (PKG / "studio" / "interpret").glob("*.py"))
+        for rel in (*interp, "studio/quality_interpret.py", "studio/samples.py", "studio/realcases.py"):
             src = (PKG / rel).read_text(encoding="utf-8")
             # 只看 b.add / b.check / b.headline 等调用里的字面量和 zh/en 说明，不看文档字符串
             items = [(ln, strip_fields(s)) for ln, s in visible_strings(src) if not s.startswith('""')]
@@ -162,7 +163,7 @@ class MathRendererWiring(unittest.TestCase):
         self.assertIn('"控制限宽度 $L$（$\\\\sigma_z$ 的倍数）": "Limit width $L$ (multiples of $\\\\sigma_z$)"', i18n)
 
     def test_interpretation_strings_carry_math(self):
-        src = (PKG / "studio" / "interpret.py").read_text(encoding="utf-8")
+        src = "".join(f.read_text(encoding="utf-8") for f in sorted((PKG / "studio" / "interpret").glob("*.py")))
         self.assertIn("$\\\\sigma_z$", src)
         self.assertIn("$\\\\sigma_{{\\\\bar{{x}}}}$", src)
         from spc_lab.stats import control_ext

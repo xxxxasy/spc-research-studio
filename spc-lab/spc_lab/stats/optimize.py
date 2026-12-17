@@ -31,17 +31,8 @@ METHODS = {
 
 
 # ---------------------------------------------------------------- 正态分布函数（向量化）
-def _erfc(x: np.ndarray) -> np.ndarray:
-    """Chebyshev 拟合的 erfc，各处相对误差小于 1.2e-7（Numerical Recipes 的 erfcc）。"""
-    z = np.abs(x)
-    t = 1.0 / (1.0 + 0.5 * z)
-    ans = t * np.exp(-z * z - 1.26551223 + t * (1.00002368 + t * (0.37409196 + t * (0.09678418 + t * (
-        -0.18628806 + t * (0.27886807 + t * (-1.13520398 + t * (1.48851587 + t * (-0.82215223 + t * 0.17087277)))))))))
-    return np.where(x >= 0, ans, 2.0 - ans)
-
-
-def phi(x: Any) -> np.ndarray:
-    return 0.5 * _erfc(-np.asarray(x, float) / math.sqrt(2.0))
+# Numerical Recipes 的 erfcc 近似（相对误差 < 1.2e-7），实现见 special.py
+from .special import erfc_nr as _erfc, norm_cdf_nr as phi  # noqa: E402,F401
 
 
 # ---------------------------------------------------------------- ARL（马尔可夫链近似）

@@ -24,37 +24,22 @@
 from __future__ import annotations
 
 import math
-from functools import lru_cache
 from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
 from ._util import StatsError, clean, r
-from .capability import c4, d2, split_subgroups
-from .dist import binom_sf, chi2_ppf, f_sf, norm_cdf, norm_ppf
+from .capability import split_subgroups
+from .constants import c4, d2, d3_exact
+from .dist import binom_sf, chi2_ppf, f_sf, norm_ppf
 from .normality import anderson_darling, probability_plot
 from . import distfit
 
 P_LO, P_MID, P_HI = 0.00134989803163, 0.5, 0.99865010196837   # Φ(−3)、½、Φ(3)
 
 
-@lru_cache(maxsize=None)
-def d3(n: int) -> float:
-    """极差的标准差常数 d₃(n) = SD[R/σ]。E[R²] = 2∫∫_{x<y} [1 − F(y)ⁿ − (1 − F(x))ⁿ + (F(y) − F(x))ⁿ] dx dy
-    （由 P(min > x 或 max < y) 的容斥得到），在 [−9, 9] 网格上用梯形法数值积分。"""
-    if n < 2:
-        raise StatsError("子组大小至少为 2")
-    g = np.linspace(-9, 9, 1801)
-    h = g[1] - g[0]
-    F = norm_cdf(g)
-    Fy, Fx = F[None, :], F[:, None]
-    integ = 1 - Fy ** n - (1 - Fx) ** n + np.clip(Fy - Fx, 0, None) ** n
-    tri = (g[None, :] > g[:, None]) + 0.5 * np.eye(g.size)       # 三角形区域：对角线取一半权重
-    integ = integ * tri
-    w = np.full(g.size, h)
-    w[0] = w[-1] = h / 2
-    er2 = 2 * float(w @ integ @ w)
-    return math.sqrt(max(er2 - d2(n) ** 2, 0.0))
+# d₃(n) 在这里总用数值积分值（不取三位小数的表值），见 constants.d3_exact
+d3 = d3_exact
 
 
 # ---------------------------------------------------------------- 组内标准差的有效自由度

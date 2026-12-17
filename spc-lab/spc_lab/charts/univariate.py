@@ -10,6 +10,7 @@ from typing import Any, Dict
 
 import numpy as np
 
+from . import _kernels as KN
 from .base import Chart, Param, window_push
 
 
@@ -25,7 +26,7 @@ class Shewhart(Chart):
         return {}
 
     def step(self, st, y, t):
-        return np.abs(y)
+        return KN.shewhart_stat(y)
 
 
 class ShewhartRules(Chart):
@@ -111,12 +112,8 @@ class EWMA(Chart):
         return {"z": np.zeros(n)}
 
     def step(self, st, y, t):
-        lam = self.lam
-        st["z"] = lam * y + (1 - lam) * st["z"]
-        v = lam / (2 - lam)
-        if self.limits == "time":
-            v *= 1 - (1 - lam) ** (2 * t)
-        return np.abs(st["z"]) / math.sqrt(v)
+        st["z"] = KN.ewma_update(st["z"], y, self.lam)
+        return KN.ewma_stat(st["z"], self.lam, self.limits, t)
 
 
 class CUSUM(Chart):
@@ -135,9 +132,8 @@ class CUSUM(Chart):
         return {"cp": np.full(n, float(self.headstart)), "cm": np.full(n, float(self.headstart))}
 
     def step(self, st, y, t):
-        st["cp"] = np.maximum(0.0, st["cp"] + y - self.k)
-        st["cm"] = np.maximum(0.0, st["cm"] - y - self.k)
-        return np.maximum(st["cp"], st["cm"])
+        st["cp"], st["cm"], stat = KN.cusum_update(st["cp"], st["cm"], y, self.k)
+        return stat
 
 
 class AdaptiveEWMA(Chart):

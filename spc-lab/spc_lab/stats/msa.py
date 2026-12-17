@@ -17,13 +17,8 @@ from typing import Any, Dict, List, Optional, Sequence
 import numpy as np
 
 from ._util import StatsError, r
+from .constants import A2 as _A2, D3 as _D3, D4 as _D4, TABLE_MAX
 from .dist import f_sf
-
-# 均值—极差图常数（子组大小 2–10）
-_A2 = {2: 1.880, 3: 1.023, 4: 0.729, 5: 0.577, 6: 0.483, 7: 0.419, 8: 0.373, 9: 0.337, 10: 0.308}
-_D3 = {2: 0, 3: 0, 4: 0, 5: 0, 6: 0, 7: 0.076, 8: 0.136, 9: 0.184, 10: 0.223}
-_D4 = {2: 3.267, 3: 2.574, 4: 2.282, 5: 2.114, 6: 2.004, 7: 1.924, 8: 1.864, 9: 1.816, 10: 1.777}
-
 
 def _levels(v: Sequence[Any]) -> List[Any]:
     return list(OrderedDict.fromkeys(v))
@@ -154,11 +149,12 @@ def gauge_rr(y: Any, part: Sequence[Any], operator: Sequence[Any], tolerance: Op
     rbar = float(R.mean())
     xbarbar = float(grand)
     xr = None
-    if rep in _A2:
-        xr = {"rbar": r(rbar), "ucl_r": r(_D4[rep] * rbar), "lcl_r": r(_D3[rep] * rbar),
-              "xbarbar": r(xbarbar), "ucl_x": r(xbarbar + _A2[rep] * rbar), "lcl_x": r(xbarbar - _A2[rep] * rbar),
-              "pct_x_outside": r(100 * float(np.mean((mpo > xbarbar + _A2[rep] * rbar) | (mpo < xbarbar - _A2[rep] * rbar))), 4),
-              "r_out": [[int(i), int(j)] for i in range(p) for j in range(o) if R[i, j] > _D4[rep] * rbar]}
+    if 2 <= rep <= TABLE_MAX:                   # 均值—极差图常数取附表 VI（constants.py）
+        a2, d3c, d4c = _A2(rep), _D3(rep), _D4(rep)
+        xr = {"rbar": r(rbar), "ucl_r": r(d4c * rbar), "lcl_r": r(d3c * rbar),
+              "xbarbar": r(xbarbar), "ucl_x": r(xbarbar + a2 * rbar), "lcl_x": r(xbarbar - a2 * rbar),
+              "pct_x_outside": r(100 * float(np.mean((mpo > xbarbar + a2 * rbar) | (mpo < xbarbar - a2 * rbar))), 4),
+              "r_out": [[int(i), int(j)] for i in range(p) for j in range(o) if R[i, j] > d4c * rbar]}
     by_op = [{"operator": str(O[j]), "mean": r(mo[j]), "sd": r(float(np.std(Y[:, j, :], ddof=1)))} for j in range(o)]
     return {
         "parts": [str(v) for v in P], "operators": [str(v) for v in O], "n_parts": p, "n_operators": o, "replicates": rep,

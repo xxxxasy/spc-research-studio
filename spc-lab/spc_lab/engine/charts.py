@@ -21,6 +21,8 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
+from ..charts import _kernels as KN   # 与控制图库的 Shewhart / EWMA / CUSUM 共用同一份更新公式
+
 CHART_TYPES = ("shewhart", "ewma", "cusum", "library", "plugin")
 
 
@@ -133,7 +135,7 @@ class ChartState:
             self.res_sd = np.sqrt(1.0 - spec.phi_model ** 2)
         if spec.type == "ewma":
             self.z = np.zeros(n)
-            self.var_ss = spec.lam / (2.0 - spec.lam)
+            self.var_ss = KN.ewma_var(spec.lam)
         elif spec.type == "cusum":
             self.cp = np.full(n, float(spec.headstart))
             self.cm = np.full(n, float(spec.headstart))
@@ -158,18 +160,14 @@ class ChartState:
         s = self.spec
         y = self._input(x, t)
         if s.type == "shewhart":
-            return np.abs(y)
+            return KN.shewhart_stat(y)
         if s.type == "library":
             return self.lib.step(self.lst, y, t)
         if s.type == "ewma":
-            self.z = s.lam * y + (1.0 - s.lam) * self.z
-            v = self.var_ss
-            if s.limits == "time":
-                v = v * (1.0 - (1.0 - s.lam) ** (2 * t))
-            return np.abs(self.z) / np.sqrt(v)
-        self.cp = np.maximum(0.0, self.cp + y - s.k)
-        self.cm = np.maximum(0.0, self.cm - y - s.k)
-        return np.maximum(self.cp, self.cm)
+            self.z = KN.ewma_update(self.z, y, s.lam)
+            return KN.ewma_stat(self.z, s.lam, s.limits, t)
+        self.cp, self.cm, stat = KN.cusum_update(self.cp, self.cm, y, s.k)
+        return stat
 
     def keep(self, mask: np.ndarray) -> None:
         if self.spec.residual:

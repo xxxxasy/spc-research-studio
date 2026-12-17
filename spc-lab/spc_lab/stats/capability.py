@@ -10,34 +10,16 @@ from __future__ import annotations
 
 import math
 from collections import OrderedDict
-from functools import lru_cache
 from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
 from ._util import StatsError, clean, r
+from .constants import c4, d2  # noqa: F401（d2、c4 也从这里导出，兼容旧的导入路径）
 from .dist import chi2_ppf, norm_cdf, norm_pdf, norm_ppf, norm_sf
 from .normality import anderson_darling
 
 D2_MEDIAN_MR = 0.954  # 移动极差（跨度 2）中位数的无偏常数
-
-
-@lru_cache(maxsize=None)
-def d2(n: int) -> float:
-    """极差的无偏常数 d₂(n) = E[R/σ]，由数值积分求得。"""
-    if n < 2:
-        raise StatsError("子组大小至少为 2")
-    x = np.linspace(-12, 12, 48001)
-    F = norm_cdf(x)
-    integrand = 1 - (1 - F) ** n - F ** n
-    return float(np.sum((integrand[1:] + integrand[:-1]) / 2) * (x[1] - x[0]))
-
-
-def c4(n: int) -> float:
-    """标准差的无偏常数 c₄(n) = E[s/σ]。"""
-    if n < 2:
-        raise StatsError("子组大小至少为 2")
-    return math.sqrt(2.0 / (n - 1)) * math.exp(math.lgamma(n / 2) - math.lgamma((n - 1) / 2))
 
 
 # ------------------------------------------------------------------ 子组与组内标准差

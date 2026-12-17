@@ -10,9 +10,8 @@ from typing import Callable
 
 import numpy as np
 
-from ..charts.special import log_gammaincc
-
-SQRT2 = math.sqrt(2.0)
+from .special import SQRT2, betainc, betaincc, log_gammaincc, norm_cdf, norm_pdf, norm_sf
+from .special import t_cdf_scalar as _t_cdf_scalar, t_sf_scalar as _t_sf_scalar
 
 
 def _vec(f):
@@ -28,22 +27,7 @@ def _vec(f):
     return g
 
 
-# ------------------------------------------------------------------ 正态
-@_vec
-def norm_cdf(z: float) -> float:
-    return 0.5 * math.erfc(-z / SQRT2)
-
-
-@_vec
-def norm_sf(z: float) -> float:
-    return 0.5 * math.erfc(z / SQRT2)
-
-
-@_vec
-def norm_pdf(z: float) -> float:
-    return math.exp(-0.5 * z * z) / math.sqrt(2 * math.pi)
-
-
+# ------------------------------------------------------------------ 正态（norm_cdf、norm_sf、norm_pdf 见 special.py）
 _A = (-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
       1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00)
 _B = (-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02,
@@ -84,66 +68,15 @@ def norm_ppf(p: float) -> float:
     return x - u / (1 + x * u / 2)
 
 
-# ------------------------------------------------------------------ 不完全贝塔
-def _betacf(a: float, b: float, x: float) -> float:
-    tiny = 1e-300
-    qab, qap, qam = a + b, a + 1.0, a - 1.0
-    c, d = 1.0, 1.0 - qab * x / qap
-    d = tiny if abs(d) < tiny else d
-    d = 1.0 / d
-    h = d
-    for m in range(1, 5000):
-        m2 = 2 * m
-        aa = m * (b - m) * x / ((qam + m2) * (a + m2))
-        d = 1.0 + aa * d
-        d = tiny if abs(d) < tiny else d
-        c = 1.0 + aa / c
-        c = tiny if abs(c) < tiny else c
-        d = 1.0 / d
-        h *= d * c
-        aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2))
-        d = 1.0 + aa * d
-        d = tiny if abs(d) < tiny else d
-        c = 1.0 + aa / c
-        c = tiny if abs(c) < tiny else c
-        d = 1.0 / d
-        de = d * c
-        h *= de
-        if abs(de - 1.0) < 1e-15:
-            break
-    return h
-
-
-def betainc(a: float, b: float, x: float) -> float:
-    """正则化不完全贝塔函数 I_x(a, b)。"""
-    if x <= 0.0:
-        return 0.0
-    if x >= 1.0:
-        return 1.0
-    lbt = math.lgamma(a + b) - math.lgamma(a) - math.lgamma(b) + a * math.log(x) + b * math.log1p(-x)
-    if x < (a + 1.0) / (a + b + 2.0):
-        return math.exp(lbt) * _betacf(a, b, x) / a
-    return 1.0 - math.exp(lbt) * _betacf(b, a, 1.0 - x) / b
-
-
-def betaincc(a: float, b: float, x: float) -> float:
-    """1 − I_x(a, b)，在上尾保持精度。"""
-    return betainc(b, a, 1.0 - x)
-
-
 # ------------------------------------------------------------------ t、F、卡方
 @_vec
 def t_sf(t: float, df: float) -> float:
-    if math.isinf(df):
-        return 0.5 * math.erfc(t / SQRT2)
-    x = df / (df + t * t)
-    half = 0.5 * betainc(df / 2.0, 0.5, x)
-    return half if t >= 0 else 1.0 - half
+    return _t_sf_scalar(t, df)
 
 
 @_vec
 def t_cdf(t: float, df: float) -> float:
-    return t_sf(-t, df)
+    return _t_cdf_scalar(t, df)
 
 
 @_vec

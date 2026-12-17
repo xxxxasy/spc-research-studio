@@ -14,19 +14,13 @@ d₃(n) 在 n ≤ 25 时取 ASTM E2587 / Montgomery 附表 VI 的值，更大的
 from __future__ import annotations
 
 import math
-from functools import lru_cache
 from typing import Dict, List, Sequence
 
 import numpy as np
 
 from ._util import StatsError
-from .capability import c4, d2
-from .dist import norm_cdf
-
-# 极差标准差常数 d₃(n) = sd(R/σ)，n = 2…25（ASTM E2587 / Montgomery 附表 VI）。
-D3_TABLE = {2: 0.853, 3: 0.888, 4: 0.880, 5: 0.864, 6: 0.848, 7: 0.833, 8: 0.820, 9: 0.808, 10: 0.797,
-            11: 0.787, 12: 0.778, 13: 0.770, 14: 0.763, 15: 0.756, 16: 0.750, 17: 0.744, 18: 0.739,
-            19: 0.734, 20: 0.729, 21: 0.724, 22: 0.720, 23: 0.716, 24: 0.712, 25: 0.708}
+from . import constants as _const
+from .constants import D3_TABLE, c4, d2  # noqa: F401（D3_TABLE 供旧代码导入）
 
 METHODS = ("rbar", "sbar", "pooled")
 LABELS = {"rbar": ("平均极差 R̄/d₂（不等子组按 fᵢ = d₂²/d₃² 加权）", "Rbar / d₂ (weights fᵢ = d₂²/d₃² for unequal n)"),
@@ -35,26 +29,14 @@ LABELS = {"rbar": ("平均极差 R̄/d₂（不等子组按 fᵢ = d₂²/d₃²
           "mr": ("平均移动极差 MR̄ / 1.128", "average moving range MR̄ / 1.128")}
 
 
-@lru_cache(maxsize=None)
-def _d3_numeric(n: int) -> float:
-    h, lim = 0.01, 8.0
-    x = np.arange(-lim, lim + h / 2, h)
-    F = norm_cdf(x)
-    X, Y = np.meshgrid(F, F, indexing="ij")
-    g = 1 - Y ** n - (1 - X) ** n + np.clip(Y - X, 0, None) ** n
-    w = np.triu(np.ones_like(g), 1) + 0.5 * np.eye(x.size)
-    ew2 = 2 * float(np.sum(g * w)) * h * h
-    return math.sqrt(ew2 - d2(n) ** 2)
+_d3_numeric = _const.d3_exact   # 旧名字：d₃ 的数值积分值
 
 
 def d3(n: int) -> float:
-    if n < 2:
-        raise StatsError("子组大小至少为 2")
-    if n in D3_TABLE:
-        return D3_TABLE[n]
+    """d₃(n)：n ≤ 25 取表值，26–100 用数值积分（见 constants.py）；超过 100 时极差法不适用。"""
     if n > 100:
         raise StatsError("子组大小超过 100，极差法不适用，请用标准差法")
-    return _d3_numeric(int(n))
+    return _const.d3(n)
 
 
 def _usable(subs: Sequence[np.ndarray]) -> List[np.ndarray]:
