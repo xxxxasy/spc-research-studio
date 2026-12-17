@@ -19,7 +19,8 @@ const NN_DEFAULTS = { dense: { units: 16 }, activation: { fn: "relu" }, dropout:
 const NN_ACTS = ["relu", "tanh", "sigmoid", "gelu"];
 
 const NN = {
-  arch: null, p: 1, style: "blocks3d", info: null, sel: null, resFrom: null, undo: [], templates: [], seq: 0, timer: null,
+  arch: null, p: 1, style: "blocks3d", info: null, sel: null, resFrom: null, undo: [], redo: [], templates: [], seq: 0, timer: null,
+  ck: null,   // 画布交互（canvaskit.js）：点阵、缩放、小地图、框选多层后 Delete、⌘/Ctrl+Z 撤销 / ⌘/Ctrl+Shift+Z 重做
   result: null, resultArch: null, busy: false,
 };
 const nnClone = (o) => JSON.parse(JSON.stringify(o));
@@ -40,7 +41,7 @@ function nnLoadSaved() {
   return false;
 }
 function nnSetArch(arch, { push = true, keepSel = false } = {}) {
-  if (push && NN.arch) { NN.undo.push(JSON.stringify(NN.arch)); if (NN.undo.length > 40) NN.undo.shift(); }
+  if (push && NN.arch) { NN.undo.push(JSON.stringify(NN.arch)); if (NN.undo.length > 40) NN.undo.shift(); NN.redo = []; }
   NN.arch = arch;
   if (!keepSel) NN.sel = null;
   NN.resFrom = null;
@@ -50,8 +51,23 @@ function nnSetArch(arch, { push = true, keepSel = false } = {}) {
 }
 function nnUndo() {
   if (!NN.undo.length) return;
+  if (NN.arch) NN.redo.push(JSON.stringify(NN.arch));
   NN.arch = JSON.parse(NN.undo.pop()); NN.sel = null; NN.resFrom = null;
   nnSave(); nnSyncToolbar(); nnValidateSoon(0);
+}
+function nnRedo() {
+  if (!NN.redo.length) return;
+  if (NN.arch) { NN.undo.push(JSON.stringify(NN.arch)); if (NN.undo.length > 40) NN.undo.shift(); }
+  NN.arch = JSON.parse(NN.redo.pop()); NN.sel = null; NN.resFrom = null;
+  nnSave(); nnSyncToolbar(); nnValidateSoon(0);
+}
+// 一次删掉几层（框选后按 Delete）；输入、自动输出层不能删
+function nnDeleteMany(ids) {
+  const gone = new Set(ids), a = nnClone(NN.arch);
+  const before = a.layers.length;
+  a.layers = a.layers.filter(l => !gone.has(l.id));
+  if (a.layers.length === before) return;
+  nnSetArch(nnFixResiduals(a));
 }
 
 // ================================================================ 服务器检查（形状、参数、建议、排版）
@@ -153,6 +169,34 @@ const NN_STYLES = ["blocks3d", "nodes", "flat"];
 function nnResIndex(src, dst) {
   if (!NN.arch) return -1;
   return NN.arch.residuals.findIndex(r => (src === null || r.from === src) && r.to === dst);
+}
+// 画布交互（canvaskit.js，没加载时跳过）：点阵背景、缩放按钮、小地图、框选多层后按 Delete 删除、撤销 / 重做快捷键。
+// 层的位置由服务器按顺序排版，不能自由拖动，所以没有吸附网格。
+function nnKit(diag) {
+  const CK = typeof window !== "undefined" ? window.CanvasKit : null;
+  if (!diag || !CK || typeof CK.attach !== "function") return null;
+  if (!NN.ck || NN.ck.host !== diag) {
+    const layerIds = () => new Set(((NN.arch && NN.arch.layers) || []).map(l => l.id));
+    NN.ck = CK.attach(diag, {
+      svg: () => diag.querySelector("svg.nn-svg"),
+      viewport: true, maxHeight: 560, minHeight: 160, attr: "data-id",
+      bg: (svg) => [...svg.children].find(c => c.tagName && c.tagName.toLowerCase() === "rect") || null,
+      isBackground: (t) => !(t && t.closest && t.closest("[data-id],[data-res]")),
+      nodes: () => {
+        const L = NN.info && NN.info.layout; if (!L) return [];
+        return (L.blocks || []).map(b => { const h = b.hit || [b.x, b.y, b.w, b.h]; return { id: b.id, x: h[0], y: h[1], w: h[2], h: h[3] }; });
+      },
+      canSelect: () => !NN.resFrom,
+      select: (ids) => { const ok = ids.filter(id => layerIds().has(id) || id === "input"); NN.sel = ok.length === 1 ? ok[0] : null; NN.resFrom = null; nnRender(); },
+      current: () => (NN.sel && layerIds().has(NN.sel) ? [NN.sel] : []),
+      remove: (ids) => { const ok = ids.filter(id => layerIds().has(id)); if (ok.length) nnDeleteMany(ok); },
+      undo: nnUndo, redo: nnRedo,
+      active: () => !!(document.getElementById("nnBox") && document.getElementById("nnBox").offsetParent !== null),
+      scope: () => document.getElementById("nnBox"),
+    });
+  }
+  NN.ck.apply();
+  return NN.ck;
 }
 // 画法见 nnarch_draw.js（NNDraw）：立体块 / 神经元 / 扁平块；数学用 MathText 排成真正的上下标
 function nnBuildSvg(L, live, svg) {
@@ -276,8 +320,10 @@ function nnBuildParts(root) {
   addBtn.onclick = () => nnAddLayer(addSel.value);
   const undo = el("button", { class: "btn-small", id: "nnUndoBtn" }, T("撤销"));
   undo.onclick = nnUndo;
+  const redo = el("button", { class: "btn-small", id: "nnRedoBtn" }, T("重做"));
+  redo.onclick = nnRedo;
   bar.append(nnField("模板", tpl), tplBtn, nnField("任务", task), nnField("时间窗口", win, "网络每次看最近多少个时刻"),
-    nnField("变量个数", pIn, "每个时刻观测几个变量（用数据集训练时自动等于所选列数）"), addSel, addBtn, undo);
+    nnField("变量个数", pIn, "每个时刻观测几个变量（用数据集训练时自动等于所选列数）"), addSel, addBtn, undo, redo);
   pA.append(bar);
   // 结构图：.figure 外框（标题栏里是画法切换和“导出 ▾”菜单），图下方是 HTML 说明（不放进图里）
   const fig = el("div", { class: "figure nn-fig" }), fh = el("div", { class: "ftitle" }), fb = el("span", { class: "fbtns" });
@@ -401,6 +447,7 @@ function nnSyncToolbar() {
   if (!$("nnTask") || !NN.arch) return;
   $("nnTask").value = NN.arch.task; $("nnWin").value = NN.arch.window; $("nnP").value = NN.p;
   $("nnUndoBtn").disabled = !NN.undo.length;
+  if ($("nnRedoBtn")) $("nnRedoBtn").disabled = !NN.redo.length;
   const tpl = $("nnTpl");
   if (tpl.options.length !== NN.templates.length || NN.tplLang !== nnLang()) {
     NN.tplLang = nnLang();
@@ -416,6 +463,7 @@ function nnRender() {
   const diag = $("nnDiag"); diag.innerHTML = "";
   if (I && I.layout) {
     diag.append(nnBuildSvg(I.layout, true));
+    nnKit(diag);
     if (NN.expSvg) nnBuildSvg(I.layout, false, NN.expSvg);   // “导出 ▾”菜单用的干净版本（没有选中框和层编号）
   }
   const cap = $("nnCap");

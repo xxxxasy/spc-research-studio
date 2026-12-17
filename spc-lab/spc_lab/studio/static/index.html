@@ -6,6 +6,9 @@
 <title>SPC 科研控制台</title>
 <link rel="stylesheet" href="/static/console.css">
 <link rel="stylesheet" href="/static/figstyle.css">
+<link rel="stylesheet" href="/static/canvaskit.css">
+<link rel="stylesheet" href="/static/uxextra.css">
+<link rel="stylesheet" href="/static/ux.css">
 </head>
 <body>
 <aside class="sidebar">
@@ -24,6 +27,7 @@
       <div class="modbody">
         <button data-tab="method"><span class="ico" data-icon="sigma"></span>定义统计量 / 复现论文</button>
         <button data-tab="nn"><span class="ico" data-icon="network"></span>神经网络结构</button>
+        <button data-tab="explain"><span class="ico" data-icon="eye"></span>可解释性设计</button>
         <button data-tab="knowledge"><span class="ico" data-icon="books"></span>文献知识库</button>
         <button data-tab="cc"><span class="ico" data-icon="chart"></span>质量控制图</button>
         <button data-tab="opt"><span class="ico" data-icon="target"></span>优化设计</button>
@@ -116,6 +120,11 @@
 <section class="tab hidden" id="tab-nn">
 <div class="pagehead"><h1>神经网络结构（深度学习控制图）</h1><p>像搭积木一样设计用于监控的神经网络：添加或删除层、调整顺序、连残差连接，形状和参数个数随改随算，每一层写明在做什么；再在第一阶段数据上训练、按目标 ARL₀ 校准控制限，送到模拟页和其他控制图比较，或导出结构图和代码。</p></div>
 <div id="nnBox"></div>
+</section>
+
+<section class="tab hidden" id="tab-explain">
+<div class="pagehead"><h1>可解释性设计</h1><p>在设计阶段就考虑可解释性，而不只是报警之后再去解释：先检查你的统计量能不能按变量分解（精确还是近似），画出每个变量的贡献随时间的变化和报警点上的份额；也可以直接用设计上就可解释的神经网络（组 Lasso 稀疏输入、变量注意力），看它的权重。</p></div>
+<div id="explainBox"></div>
 </section>
 
 <section class="tab hidden" id="tab-sim">
@@ -1178,6 +1187,7 @@
 <script src="/static/common.js"></script>
 <script src="/static/jobs.js"></script>
 <script src="/static/figstyle.js"></script>
+<script src="/static/canvaskit.js"></script>
 <script src="/static/sim.js"></script>
 <script src="/static/sweep.js"></script>
 <script src="/static/causal.js"></script>
@@ -1186,6 +1196,7 @@
 <script src="/static/roadmap.js"></script>
 <script src="/static/nnarch_draw.js"></script>
 <script src="/static/nnarch.js"></script>
+<script src="/static/explainability.js"></script>
 <script src="/static/health.js"></script>
 <script src="/static/data.js"></script>
 <script src="/static/structviz.js"></script>
@@ -1220,6 +1231,9 @@
 <script src="/static/guide.js"></script>
 <script src="/static/tour.js"></script>
 <script src="/static/update.js"></script>
+<script src="/static/datapreview.js"></script>
+<script src="/static/analysislog.js"></script>
+<script src="/static/ux.js"></script>
 <script>
 // 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
 for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit", "methodInit", "healthInit", "paperInit", "reproInit", "knowledgeInit"]) {

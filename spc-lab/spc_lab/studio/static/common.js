@@ -64,6 +64,9 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
   const a0 = markers.find(t => t >= 1 && t <= n && (!tau || t >= tau)) || markers.find(t => t >= 1 && t <= n);
   if (a0 && typeof FigStyle !== "undefined" && Number.isFinite(series[a0 - 1]))
     FigStyle.annotate(svg, X(a0 - 1), Y(series[a0 - 1]), (typeof tr === "function" ? tr("首次报警") : "首次报警") + ` t=${a0}`, { bounds: [L, T, W - L - R, H - T - B] });
+  // 悬停十字线和数值提示用（ux.js 读取；不进导出文件）
+  svg._hv = { n, X, Y, top: T, bottom: H - B, left: L, right: W - R, xLabel: i => i + 1, flagged: new Map(markers.map(t => [t - 1, ["报警"]])),
+    series: [{ name: "统计量", ys: series }].concat(h !== undefined ? [{ name: "h", ys: series.map(() => h) }] : []) };
   return svg;
 }
 
@@ -161,6 +164,7 @@ const ICONS = {
   repro: '<path d="M4 12a8 8 0 0113.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 01-13.7 5.6L4 15"/><path d="M4 20v-5h5"/>',
   books: '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M16.5 4.6l3.8 1-3.9 14.8-3.8-1"/>',
   export: '<path d="M12 15V3M7 8l5-5 5 5"/><path d="M5 13v7h14v-7"/>',
+  eye: '<path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   network: '<circle cx="4.5" cy="7" r="1.8"/><circle cx="4.5" cy="17" r="1.8"/><circle cx="12" cy="5" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="12" cy="19" r="1.8"/><circle cx="19.5" cy="12" r="1.8"/><path d="M6.2 7.6l4.1-2M6.2 8l4.2 3.3M6.2 16l4.2-3.3M6.2 16.4l4.1 2M13.7 5.9l4.3 5M13.8 12h3.9M13.7 18.1l4.3-5"/>',
 };
 function icon(name, cls = "ico") {
@@ -183,7 +187,7 @@ function fillIcons(root = document) {
 // ---------------------------------------------------------------- 五个研究模块（侧栏、首页、推荐下一步共用）
 const MODULES = [
   { id: "data", num: 1, name: "数据中心", icon: "database", pages: ["data", "causal"] },
-  { id: "method", num: 2, name: "方法设计", icon: "sigma", pages: ["method", "nn", "knowledge", "cc", "opt"] },
+  { id: "method", num: 2, name: "方法设计", icon: "sigma", pages: ["method", "nn", "explain", "knowledge", "cc", "opt"] },
   { id: "sim", num: 3, name: "仿真实验", icon: "dice", pages: ["sim", "sweep", "cmp"] },
   { id: "empirical", num: 4, name: "案例应用", icon: "search", pages: ["cases", "analysis", "msa", "alarm", "forecast"] },
   { id: "export", num: 5, name: "项目导出", icon: "export", pages: ["project", "paper", "report", "diagram"] },
@@ -191,11 +195,11 @@ const MODULES = [
 ];
 const PAGE_ICONS = { home: "home", data: "table", causal: "causal", method: "sigma", cc: "chart", opt: "target", sim: "wave", sweep: "curve",
   cmp: "compare", analysis: "bars", msa: "layers", alarm: "bell", forecast: "trend", report: "file", diagram: "diagram", flow: "play",
-  ai: "sparkle", notebook: "notebook", help: "help", paper: "paper", profile: "user", repro: "repro", knowledge: "books", project: "export", guide: "books", cases: "database", nn: "network" };
+  ai: "sparkle", notebook: "notebook", help: "help", paper: "paper", profile: "user", repro: "repro", knowledge: "books", project: "export", guide: "books", cases: "database", nn: "network", explain: "eye" };
 const moduleOf = (page) => MODULES.find(m => m.pages.includes(page));
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法设计（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "研究档案", knowledge: "文献知识库", project: "导出项目", guide: "使用指南", cases: "真实数据集与案例分析", nn: "神经网络结构（深度学习控制图）" };
+const PAGE_TITLES = { home: "首页", sim: "模拟与 ARL", sweep: "ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法设计（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "研究档案", knowledge: "文献知识库", project: "导出项目", guide: "使用指南", cases: "真实数据集与案例分析", nn: "神经网络结构（深度学习控制图）", explain: "可解释性设计" };
 const pageShownOnce = {};
 const NAV_BUTTONS = ".sidebar button[data-tab]";
 function showTab(name) {
@@ -296,6 +300,11 @@ const NEXT_STEPS = {
     { t: "和经典控制图比较 ARL", why: "训练后点“送到模拟页比较”，与 EWMA、MEWMA 校准到同一 ARL₀ 再比。", go: "sim" },
     { t: "画进技术路线图", why: "把网络结构写进方法章节的路线图，导出 PowerPoint 或 draw.io。", go: "diagram" },
     { t: "在研究笔记本里记下结构和训练设置", why: "层、窗口、学习率、种子都记下来，结果可以复现。", go: "notebook" },
+  ],
+  explain: [
+    { t: "和经典控制图比较 ARL", why: "可解释的模型在控制图库里（sparse_ae、attn_pred），可以和 MEWMA 等校准到同一 ARL₀ 再比。", go: "sim" },
+    { t: "在真实数据上解释报警", why: "用真实数据集看报警时是哪些变量在起作用。", go: "alarm" },
+    { t: "在研究笔记本里记下分解方法", why: "写明用的是精确分解还是近似分解，以及变量顺序或抽样次数。", go: "notebook" },
   ],
   cc: [
     { t: "做过程能力分析", why: "过程稳定之后再算 Cp、Cpk 才有意义。", go: "analysis", kind: "capability" },
