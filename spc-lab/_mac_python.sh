@@ -40,12 +40,12 @@ else
     pause; exit 1
   fi
   if [ ! -x .venv/bin/python ]; then
-    say "首次运行：在 spc-lab/.venv 创建独立的 Python 环境（用 $BASE）"
+    say "首次运行：在 spc-lab/.venv 创建独立的 Python 环境（用 ${BASE}）"
     "$BASE" -m venv .venv || { echo "创建环境失败"; pause; exit 1; }
   fi
   PY=(.venv/bin/python)
   if ! "${PY[@]}" -c "$DEPS_IMPORT" 2>/dev/null; then
-    say "安装依赖（$DEPS_NAME），首次需要几分钟"
+    say "安装依赖（${DEPS_NAME}），首次需要几分钟"
     "${PY[@]}" -m pip install --upgrade pip >/dev/null
     "${PY[@]}" -m pip install "${DEPS_PIP[@]}" \
       || { echo "依赖安装失败，请检查网络后重试"; pause; exit 1; }

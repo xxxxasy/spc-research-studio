@@ -23,7 +23,7 @@ fail() { echo; echo "制作失败：$*"; exit 1; }
 [ -f "$DESKTOP_DIR/app.py" ] && [ -f "$DESKTOP_DIR/mac_launcher.sh" ] || fail "desktop 文件夹不完整"
 [ -f "$REPO/spc-lab/spc_lab/studio/server.py" ] || fail "没有找到 spc-lab/spc_lab/studio/server.py"
 
-say "制作 $APP_NAME.app（版本 $VERSION）"
+say "制作 $APP_NAME.app（版本 ${VERSION}）"
 echo "仓库位置：$REPO"
 
 # 1. 用来生成图标的 Python（需要 numpy；没有也能做，只是没有自定义图标）

@@ -66,7 +66,7 @@ for a in "$@"; do
 done
 
 cd "$REPO/spc-lab" || exit 1
-echo "$(date '+%Y-%m-%d %H:%M:%S') 启动脚本：仓库 $REPO，Python $PY" >>"$LOG"
+echo "$(date '+%Y-%m-%d %H:%M:%S') 启动脚本：仓库 ${REPO}，Python $PY" >>"$LOG"
 
 if "$PY" -c 'import webview' >/dev/null 2>&1; then
   # 装了 pywebview：独立窗口，关掉窗口程序就退出

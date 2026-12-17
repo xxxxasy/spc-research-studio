@@ -106,7 +106,10 @@ jobs:
           PID=$!
           ok=""
           for i in $(seq 1 60); do
-            if curl -sf http://127.0.0.1:18765/api/presets -o presets.json; then ok=1; break; fi
+            # 本机启动令牌：程序把令牌写在 $SPC_LAB_HOME/launch/18765.token，先用 /?t=令牌 换到 Cookie 再访问接口
+  TOK="$(cat "$SPC_LAB_HOME/launch/18765.token" 2>/dev/null || true)"
+  if [ -n "$TOK" ] && curl -sf -c cookies.txt "http://127.0.0.1:18765/?t=$TOK" -o /dev/null \
+     && curl -sf -b cookies.txt http://127.0.0.1:18765/api/presets -o presets.json; then ok=1; break; fi
             sleep 1
           done
           kill "$PID" 2>/dev/null || true
