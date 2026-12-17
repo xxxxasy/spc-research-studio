@@ -26,6 +26,7 @@ from . import update_api
 from . import simfigs
 from . import nnarch_api
 from . import ml_api
+from . import interpret_api
 
 STATIC = Path(__file__).resolve().parent / "static"
 
@@ -52,7 +53,7 @@ BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 *
             "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
             "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY, **method_api.BIG_BODY,
             **paper_api.BIG_BODY, **profile.BIG_BODY, **projectx.BIG_BODY, **repro_api.BIG_BODY, **knowledge_api.BIG_BODY, **refimport.BIG_BODY, **roadmap.BIG_BODY,
-            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024}
+            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024, **interpret_api.BIG_BODY}
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
     "/api/arl": api.arl_study,
@@ -110,6 +111,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **simfigs.ROUTES,   # 仿真实验的论文图数据
     **nnarch_api.ROUTES,   # 神经网络结构编辑器（方法设计）
     **ml_api.ROUTES,    # 质量控制图页的机器学习监控
+    **interpret_api.ROUTES,   # 方法设计 → 可解释性设计
 }
 # 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
 knowledge.enable_meta_prior()
