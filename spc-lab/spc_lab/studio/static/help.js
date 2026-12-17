@@ -5,13 +5,13 @@ const TUTORIALS = {
   zh: [
     { id: "layout", title: "界面怎么用", time: "2 分钟", page: "home", steps: [
       "左侧导航分成五个模块：1 数据中心、2 方法设计、3 仿真实验、4 案例应用、5 项目导出，最下面是“工具箱”（一键流程、AI 助手、研究笔记本、教程、使用指南）。点模块标题可以折叠或展开，当前页所在的模块会高亮。",
-      "右上角“保存项目”“打开项目”随时可用；“帮助”里有使用指南，还能重新看新手引导。",
+      "右上角“项目文件”菜单里的“保存项目”“打开项目”随时可用；“帮助”里有使用指南，还能重新看新手引导。",
       "首页的“从这里开始”有三个最常用的起点：一键 ARL 对比、载入示例数据、设计因果数据集。下面五张彩色卡片对应五个模块，卡片上的按钮直接打开对应页面。",
-      "右边一栏是“推荐下一步”：按你当前所在的页面给出 2–4 条建议和理由，点一下就跳过去。不需要时点右上角的“推荐下一步”按钮收起，下次打开会记住；屏幕较窄时它浮在内容上面，点 × 关闭。",
+      "右边一栏是“推荐下一步”：按你当前所在的页面给出 2–4 条建议和理由，点一下就跳过去。点右上角的“推荐下一步”按钮打开或收起。窗口很宽时它和内容并排，窗口不够宽时它浮在内容上面，不会把中间挤窄，点 × 或点旁边空白处关闭。",
       "首页的“最近”记着你最近打开过的页面（只存在这台电脑的浏览器里），方便接着上次的工作。",
       "点左上角的标题随时回到首页；点右上角的 English 切换成英文界面。" ] },
     { id: "start", title: "五分钟上手：画第一张控制图", time: "5 分钟", page: "cc", steps: [
-      "点左侧“质量控制图”。数据集默认是示例“轴径，25 组 × 5 件”，控制图默认是 Xbar-R。",
+      "点左侧“质量控制图”。数据集默认是示例“轴径，25 组 × 5 件”，控制图默认是 X̄-R。",
       "直接点“画控制图”。上面是均值图，下面是极差图，超限或违反判异规则的点会标红。",
       "看图下面的“智能解读”：第一行是结论，下面依次是判断依据（✓ 满足、✗ 不满足）、主要发现、注意事项和下一步建议。",
       "想问这个结果说明什么，点右下角“✦ 问 AI”（需要先在“AI 助手”页填密钥）；不填密钥也不影响其他功能。",
@@ -54,7 +54,7 @@ const TUTORIALS = {
       "点“导出 Word”或“打印 / 存为 PDF”。点“保存项目”会把数据、参数、随机种子、流程和报告存成一个文件，以后“打开项目”就能复现。" ] },
     { id: "ai", title: "让 AI 帮你分析", time: "5 分钟", page: "ai", steps: [
       "点“AI 助手”，在“服务”里选一家（国外的 Claude、OpenAI、Gemini 等，国内的 DeepSeek、Kimi、MiniMax、通义千问、智谱等，或本机的 Ollama），填你自己的 API 密钥，点“获取模型列表”选模型，再点“保存设置”和“测试连接”。费用按你自己的账户计。",
-      "直接用中文提问，例如“用轴径数据画 Xbar-R 图，再算 LSL 9.96、USL 10.04 的过程能力”。AI 会调用控制台的功能，回答下面能展开看它用了哪些功能和结果。",
+      "直接用中文提问，例如“用轴径数据画 X̄-R 图，再算 LSL 9.96、USL 10.04 的过程能力”。AI 会调用控制台的功能，回答下面能展开看它用了哪些功能和结果。",
       "在其他页面右下角点“✦ 问 AI”，会带上这一页最近一次的设置、解读和结果摘要。",
       "AI 只能调用控制台的 19 个分析功能，不能运行任意代码，也不能读写你电脑上的文件。",
       "不想用 AI 也没关系：每个结果下面的智能解读是按规则生成的，不联网。" ] },
@@ -62,13 +62,13 @@ const TUTORIALS = {
   en: [
     { id: "layout", title: "Finding your way around", time: "2 min", page: "home", steps: [
       "The left navigation has five modules: 1 Data Center, 2 Method Design, 3 Simulation Experiments, 4 Case Studies, 5 Project Export, with the Toolbox (one-click flows, AI assistant, research notebook, tutorials, user guide) at the bottom. Click a module heading to fold or unfold it; the module of the current page is highlighted.",
-      "Save project and Open project at the top right are always available; Help opens the user guide and replays the new-user tour.",
+      "Save project and Open project in the Project file menu at the top right are always available; Help opens the user guide and replays the new-user tour.",
       "On the home page, Start here offers the three most common starting points: one-click ARL comparison, loading the sample data, and designing a causal dataset. The five coloured cards below are the five modules, and their buttons open the matching pages.",
-      "The column on the right is Next steps: two to four suggestions with reasons for the page you are on; click one to go there. Hide it with the Next steps button at the top right and the choice is remembered; on narrow screens it floats over the page and closes with ×.",
+      "The column on the right is Next steps: two to four suggestions with reasons for the page you are on; click one to go there. Open or hide it with the Next steps button at the top right. On very wide windows it sits beside the page; otherwise it floats over the page without squeezing the middle, and closes with × or a click outside.",
       "Recent on the home page lists the pages you opened lately (stored only in this computer's browser), so you can pick up where you left off.",
       "Click the title at the top left to return home at any time, and 中文 at the top right to switch the interface back to Chinese." ] },
     { id: "start", title: "Five-minute start: your first control chart", time: "5 min", page: "cc", steps: [
-      "Click Control charts on the left. The dataset defaults to the sample “Shaft diameter, 25 subgroups × 5” and the chart to Xbar-R.",
+      "Click Control charts on the left. The dataset defaults to the sample “Shaft diameter, 25 subgroups × 5” and the chart to X̄-R.",
       "Click Draw chart. The top panel is the mean chart and the bottom the range chart; points beyond the limits or breaking a run rule are red.",
       "Read the Interpretation below the chart: the first line is the conclusion, followed by criteria (✓ met, ✗ not met), findings, cautions and next steps.",
       "To ask what it means, click ✦ Ask AI at the bottom right (set an API key on the AI assistant page first); everything else works without a key.",
@@ -111,7 +111,7 @@ const TUTORIALS = {
       "Export Word or Print / save as PDF. Save project stores data, settings, seeds, flows and the report in one file that Open project reproduces." ] },
     { id: "ai", title: "Letting AI help with analysis", time: "5 min", page: "ai", steps: [
       "Open AI assistant, pick a service (Claude, OpenAI, Gemini, DeepSeek, Kimi, MiniMax, Qwen, Zhipu, a local Ollama and more), paste your own API key, click Fetch model list to pick a model, then Save settings and Test connection. Usage is billed to your account.",
-      "Ask in plain words, for example “draw an Xbar-R chart for the shaft data and compute capability with LSL 9.96 and USL 10.04”. The AI calls console functions, and each answer shows which functions it used and their results.",
+      "Ask in plain words, for example “draw an X̄-R chart for the shaft data and compute capability with LSL 9.96 and USL 10.04”. The AI calls console functions, and each answer shows which functions it used and their results.",
       "On any other page, ✦ Ask AI at the bottom right sends that page's latest settings, interpretation and result summary along with your question.",
       "The AI can only call the console's 19 analysis functions; it cannot run arbitrary code or touch files on your computer.",
       "AI is optional: the interpretation under each result is rule-based and works offline." ] },
@@ -123,7 +123,7 @@ const HELP_FAQ = {
     ["双击启动后浏览器没打开？", "手动打开 http://127.0.0.1:8765 。如果提示端口被占用，先关掉之前的控制台窗口再双击。"],
     ["macOS 提示“无法验证开发者”？", "在访达里右键该 .command 文件 → 打开，只需要第一次这样做。"],
     ["数据会上传吗？", "不会。控制台只在本机运行；只有你自己在“AI 助手”里填了密钥并提问时，问题和结果摘要才会发给你选的 AI 服务。"],
-    ["关掉后结果还在吗？", "数据和结果在内存里，关掉就没了。点右上角“保存项目”存成文件，下次点“打开项目”恢复；“导出项目”页还能把代码、数据、图表和设置打成一个压缩包。"],
+    ["关掉后结果还在吗？", "数据和结果在内存里，关掉就没了。点右上角“项目文件 → 保存项目”存成文件，下次点“打开项目”恢复；“导出项目”页还能把代码、数据、图表和设置打成一个压缩包。"],
     ["想再看一遍新手引导？", "点右上角“帮助” → “重新看新手引导”。完整的使用手册在“帮助” → “使用指南”。"],
     ["怎么切换英文界面？", "点右上角 English。数据、列名和 AI 对话不会被翻译。"],
   ],
@@ -131,7 +131,7 @@ const HELP_FAQ = {
     ["The browser did not open after launching?", "Open http://127.0.0.1:8765 yourself. If the port is in use, close the earlier console window first."],
     ["macOS says the developer cannot be verified?", "In Finder, right-click the .command file and choose Open; this is needed only once."],
     ["Is my data uploaded?", "No. The console runs only on your computer; only when you set an API key and ask the AI assistant are your question and result summaries sent to the AI service you chose."],
-    ["Are results kept after closing?", "Data and results live in memory. Click Save project at the top right and Open project next time; the Export project page also packs code, data, figures and settings into one zip."],
+    ["Are results kept after closing?", "Data and results live in memory. Click Project file → Save project at the top right and Open project next time; the Export project page also packs code, data, figures and settings into one zip."],
     ["How do I replay the new-user tour?", "Click Help at the top right and choose Replay the new-user tour. The full manual is under Help → User guide."],
     ["How do I switch to Chinese?", "Click 中文 at the top right. Data, column names and AI conversations are not translated."],
   ],
@@ -149,7 +149,7 @@ const MODULE_GUIDES = {
     method: { title: "方法设计模块入门", steps: [
       "“方法设计”页：用公式或代码定义自己的统计量，先“验证（试运行）”，再“保存到控制图库”。",
       "保存后它会出现在“模拟”页的控制图下拉框、偏移扫描和多图对比里，用同一套 ARL₀ 校准。",
-      "“质量控制图”页画经典控制图（I-MR、Xbar-R、P、U 等）并套用判异规则。",
+      "“质量控制图”页画经典控制图（I-MR、X̄-R、P、U 等）并套用判异规则。",
       "“控制图优化设计”页为 EWMA / CUSUM 或 X̄ 图挑参数；页面顶部有“运行示例”按钮。" ] },
     sim: { title: "仿真实验模块入门", steps: [
       "先在“模拟与 ARL”页依次设定场景、过程、故障和控制图，点“生成数据并画控制图”看一条路径。",
@@ -177,7 +177,7 @@ const MODULE_GUIDES = {
     method: { title: "Getting started: Method Design", steps: [
       "On the Method Design page define your own statistic by formula or code, click Validate (trial run), then Save to chart library.",
       "Once saved it appears in the chart list of the Simulation page, the shift sweep and the multi-chart comparison, calibrated the same way.",
-      "The Control charts page draws classic charts (I-MR, Xbar-R, P, U and more) and applies run rules.",
+      "The Control charts page draws classic charts (I-MR, X̄-R, P, U and more) and applies run rules.",
       "The Optimal control chart design page picks parameters for EWMA / CUSUM or X̄ charts; use Run example at the top of the page." ] },
     sim: { title: "Getting started: Simulation Experiments", steps: [
       "On Simulation & ARL set the scenario, process, fault and charts, then click Simulate and plot charts to see one path.",

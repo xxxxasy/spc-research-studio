@@ -73,7 +73,7 @@
 <div class="shell">
 <header class="topbar">
   <div class="crumb"><a id="crumbHome" href="#home">SPC 科研控制台</a><span>/</span><b id="crumb">首页</b></div>
-  <div class="topactions"><button id="topProjSave" class="btn-small" type="button" title="把数据、各页设置（含随机种子）、方法设计、因果图、模拟设置和报告存成一个项目文件"><span class="ico" data-icon="export"></span>保存项目</button><button id="topProjOpen" class="btn-small" type="button" title="打开以前保存的项目文件，恢复数据和各页设置"><span class="ico" data-icon="file"></span>打开项目</button><span class="helpmenu" id="helpMenuWrap"><button id="helpMenuBtn" class="btn-small" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="helpMenu"><span class="ico" data-icon="help"></span>帮助</button><span id="helpMenu" class="helpmenu-list hidden" role="menu"><button type="button" role="menuitem" data-goto="guide">使用指南</button><button type="button" role="menuitem" id="tourReplay">重新看新手引导</button><button type="button" role="menuitem" data-goto="help">分步教程</button></span></span><button id="langBtn" class="btn-small" title="切换界面语言">English</button><button id="nextBtn" class="btn-small nextbtn" type="button" title="显示或隐藏右侧的“推荐下一步”" aria-controls="nextPanel"><span class="ico" data-icon="compass"></span>推荐下一步</button></div>
+  <div class="topactions"><span class="helpmenu" id="projMenuWrap"><button id="projMenuBtn" class="btn-small" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="projMenu" title="保存或打开项目文件：数据、各页设置、随机种子、方法设计、因果图和报告"><span class="ico" data-icon="file"></span>项目文件</button><span id="projMenu" class="helpmenu-list hidden" role="menu"><button id="topProjSave" type="button" role="menuitem" title="把数据、各页设置（含随机种子）、方法设计、因果图、模拟设置和报告存成一个项目文件">保存项目</button><button id="topProjOpen" type="button" role="menuitem" title="打开以前保存的项目文件，恢复数据和各页设置">打开项目</button><button type="button" role="menuitem" data-goto="project">项目导出页…</button></span></span><span class="helpmenu" id="helpMenuWrap"><button id="helpMenuBtn" class="btn-small" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="helpMenu"><span class="ico" data-icon="help"></span>帮助</button><span id="helpMenu" class="helpmenu-list hidden" role="menu"><button type="button" role="menuitem" data-goto="guide">使用指南</button><button type="button" role="menuitem" id="tourReplay">重新看新手引导</button><button type="button" role="menuitem" data-goto="help">分步教程</button></span></span><button id="langBtn" class="btn-small" title="切换界面语言">English</button><button id="nextBtn" class="btn-small nextbtn" type="button" title="显示或隐藏右侧的“推荐下一步”" aria-controls="nextPanel"><span class="ico" data-icon="compass"></span>推荐下一步</button></div>
 </header>
 <main class="content">
 
@@ -380,8 +380,8 @@
         <option value="zmr">Z-MR 图（标准化单值，多品种短批次）</option>
       </optgroup>
       <optgroup label="计量型（子组）">
-        <option value="xbar_r" selected>Xbar-R 图（均值-极差）</option>
-        <option value="xbar_s">Xbar-S 图（均值-标准差）</option>
+        <option value="xbar_r" selected>X̄-R 图（均值-极差）</option>
+        <option value="xbar_s">X̄-S 图（均值-标准差）</option>
         <option value="imr_r">I-MR-R 图（组间/组内）</option>
         <option value="imr_s">I-MR-S 图（组间/组内）</option>
       </optgroup>
@@ -429,7 +429,7 @@
         <select id="ccPartial"><option value="drop">丢弃（结果里会列出丢弃了哪些）</option><option value="include">保留（子组大小可变）</option></select></div>
       <div id="ccMethodBox">
       <label for="ccMethod">σ 的估计方法</label>
-      <select id="ccMethod"><option value="auto">默认（与 Minitab 相同：Xbar-R 用 R̄/d₂，Xbar-S 用 S̄/c₄，EWMA、CUSUM、MA 用合并标准差）</option><option value="rbar">平均极差 R̄ / d₂（子组不等时按 d₂²/d₃² 加权）</option><option value="sbar">平均标准差 S̄ / c₄（子组不等时按 c₄²/(1−c₄²) 加权）</option><option value="pooled">合并标准差 Sp / c₄(d)</option></select>
+      <select id="ccMethod" title="标准估计方法见 Montgomery《统计质量控制导论》第 6、9 章"><option value="auto">默认：X̄-R 用 R̄/d₂，X̄-S 用 S̄/c₄，EWMA、CUSUM、MA 用合并标准差</option><option value="rbar">平均极差 R̄ / d₂（子组不等时按 d₂²/d₃² 加权）</option><option value="sbar">平均标准差 S̄ / c₄（子组不等时按 c₄²/(1−c₄²) 加权）</option><option value="pooled">合并标准差 Sp / c₄(d)</option></select>
       </div>
     </div>
     <div id="ccPartBox" class="hidden">
@@ -445,7 +445,7 @@
     </div>
     <div id="ccEwmaBox" class="hidden row">
       <div><label for="ccLam">平滑系数 λ</label><input id="ccLam" type="number" min="0.01" max="1" step="0.05" value="0.2"></div>
-      <div><label for="ccLw">控制限宽度 L（σ_z 的倍数）</label><input id="ccLw" type="number" min="0.5" max="6" step="0.1" value="3"></div>
+      <div><label for="ccLw" data-noi18n data-math="控制限宽度 $L$（$\sigma_z$ 的倍数）">控制限宽度 L（σ 的倍数）</label><input id="ccLw" type="number" min="0.5" max="6" step="0.1" value="3"></div>
     </div>
     <div id="ccCusumBox" class="hidden row">
       <div><label for="ccK">参考值 k（σ 单位，约为要检测偏移的一半）</label><input id="ccK" type="number" min="0" max="3" step="0.1" value="0.5"></div>
@@ -457,9 +457,9 @@
       <label for="ccEventInput">这一列是</label>
       <select id="ccEventInput"><option value="gaps">两次事件之间的间隔（数量或时间）</option><option value="stamps">每次事件发生的时刻或累计数（自动相减）</option></select>
       <div id="ccGBox"><label for="ccGLimits">G 图的控制限</label>
-        <select id="ccGLimits"><option value="prob">概率限（几何分布，中心线为中位数，与 Minitab 相同）</option><option value="benneyan">Benneyan 3σ 限（中心线为均值）</option></select></div>
+        <select id="ccGLimits"><option value="prob">概率限（几何分布，中心线为中位数）</option><option value="benneyan">Benneyan 3σ 限（中心线为均值）</option></select></div>
       <div id="ccTBox" class="hidden"><label for="ccTDist">T 图的分布</label>
-        <select id="ccTDist"><option value="weibull">Weibull（默认，形状和尺度由数据估计）</option><option value="exponential">指数分布</option><option value="transform">把时间做 x^(1/3.6) 变换后画 I-MR 图</option></select></div>
+        <select id="ccTDist"><option value="weibull">Weibull（默认，形状和尺度由数据估计）</option><option value="exponential">指数分布</option><option value="transform">把时间做 1/3.6 次幂变换后画 I-MR 图</option></select></div>
     </div>
     <div id="ccNpBox" class="hidden row">
       <div><label for="ccTheta0">目标中位数 θ₀</label><input id="ccTheta0" type="number" step="any" placeholder="空着则用第一阶段数据的中位数"></div>
@@ -485,7 +485,7 @@
       <p class="small" id="ccArl">在控 ARL₀：—</p>
       <details id="ccRuleDetails"><summary>逐条勾选规则、修改参数</summary>
         <div id="ccRuleList" class="rulelist"></div>
-        <p class="small">规则 2 默认 9 点（Minitab、Nelson 的写法；西方电气手册原文为 8 点）。极差、标准差、移动极差和计数型图只做所选规则中的 1–4；EWMA、CUSUM、MA、多元、非参数图只判“超出控制限”。</p>
+        <p class="small">规则 2 默认 9 点（Nelson 1984 的写法；西方电气手册原文为 8 点）。极差、标准差、移动极差和计数型图只做所选规则中的 1–4；EWMA、CUSUM、MA、多元、非参数图只判“超出控制限”。</p>
       </details>
     </div>
   </div>
@@ -923,7 +923,7 @@
       </div>
       <div class="row">
         <div><label for="msaOk">公差百分比 K（默认 20%）</label><input id="msaOk" type="number" min="1" max="100" step="1" value="20"></div>
-        <div><label for="msaOw">研究变异倍数 L</label><select id="msaOw"><option value="6">6（Minitab、Bosch 默认）</option><option value="4">4（Bosch 旧版）</option></select></div>
+        <div><label for="msaOw">研究变异倍数 L</label><select id="msaOw"><option value="6">6（常用默认）</option><option value="4">4（Bosch 旧版）</option></select></div>
       </div>
     </div>
     <div id="msaGlmBox" class="hidden">
@@ -1173,6 +1173,8 @@
 
 <script src="/static/account.js"></script>
 <script src="/static/i18n.js"></script>
+<script src="/static/mathtext.js"></script>
+<script src="/static/mathui.js"></script>
 <script src="/static/common.js"></script>
 <script src="/static/figstyle.js"></script>
 <script src="/static/sim.js"></script>
@@ -1181,6 +1183,7 @@
 <script src="/static/method.js"></script>
 <script src="/static/diagstyle.js"></script>
 <script src="/static/roadmap.js"></script>
+<script src="/static/nnarch_draw.js"></script>
 <script src="/static/nnarch.js"></script>
 <script src="/static/health.js"></script>
 <script src="/static/data.js"></script>

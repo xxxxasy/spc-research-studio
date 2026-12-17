@@ -1,6 +1,6 @@
 """测量系统分析（第 7 批）：交叉型量具 R&R（方差分析法），并给出均值—极差图所需的数据。
 
-做法与 AIAG《测量系统分析》第 4 版和 Minitab“量具 R&R 研究（交叉）”的方差分析法一致：
+按 AIAG《测量系统分析》第 4 版的方差分析法：
 - 双因子方差分析（零件、操作员、交互作用，随机效应）。零件、操作员的 F 检验以交互作用均方为分母。
 - 交互作用的 p 值大于 alpha_int（默认 0.25）时，把交互作用并入重复性误差，重做不含交互作用的表。
 - 方差分量由期望均方解出，负值记为 0。
@@ -191,7 +191,7 @@ def _pct_components(comps, var_total, tol, k):
 def gauge_rr_nested(y: Any, part: Sequence[Any], operator: Sequence[Any], tolerance: Optional[float] = None,
                     k: float = 6.0, process_sd: Optional[float] = None) -> Dict[str, Any]:
     """嵌套型量具 R&R（破坏性试验：每个零件只由一名操作员测量）。
-    模型 y = μ + Oᵢ + P(O)ⱼ₍ᵢ₎ + ε（Montgomery《试验设计与分析》第 14 章两级嵌套设计；Minitab“量具 R&R 研究（嵌套）”）：
+    模型 y = μ + Oᵢ + P(O)ⱼ₍ᵢ₎ + ε（Montgomery《试验设计与分析》第 14 章两级嵌套设计）：
       SS_O = b·n·Σ(ȳᵢ.. − ȳ)²，SS_P(O) = n·ΣΣ(ȳᵢⱼ. − ȳᵢ..)²，SS_E = ΣΣΣ(y − ȳᵢⱼ.)²；
       F_O = MS_O / MS_P(O)，F_P(O) = MS_P(O) / MS_E；
       σ²_重复性 = MS_E，σ²_零件(操作员) = (MS_P(O) − MS_E)/n，σ²_操作员（再现性）= (MS_O − MS_P(O))/(b·n)，负值记 0。
@@ -275,7 +275,7 @@ def gauge_rr_nested(y: Any, part: Sequence[Any], operator: Sequence[Any], tolera
 def fleiss_kappa(counts: np.ndarray) -> Dict[str, Any]:
     """Fleiss (1971) 的 κ：counts 为 N × q 矩阵（每个对象在各类别上被评了几次，每行之和都等于 m ≥ 2）。
     各类别 κⱼ 与总 κ 的标准误按 Fleiss, Nee & Landis (1979) 在“无一致性”零假设下的公式；z 检验单侧（κ > 0），
-    与 Minitab“属性一致性分析”相同。"""
+    属性一致性分析的标准做法。"""
     X = np.asarray(counts, dtype=float)
     N, q = X.shape
     m = X.sum(axis=1)
@@ -387,10 +387,9 @@ def _kappa_rows(counts: np.ndarray, cats: List[str]) -> Dict[str, Any]:
 
 def attribute_agreement(response: Sequence[Any], sample: Sequence[Any], appraiser: Sequence[Any],
                         standard: Optional[Sequence[Any]] = None, ordinal: bool = False, conf: float = 0.95) -> Dict[str, Any]:
-    """属性一致性分析（AIAG MSA 第 4 版第 III 章 C 节；Minitab“属性一致性分析”的四张表）：
+    """属性一致性分析（AIAG MSA 第 4 版第 III 章 C 节；四张一致性表）：
       检验员自身（各次试验之间）、每名检验员 vs 标准、检验员之间、所有检验员 vs 标准。
-    一致率给 Clopper–Pearson 精确置信区间；κ 用 Fleiss κ（检验员 vs 标准时，每次试验的评级与标准配成一对作为两个“评价者”，
-    Minitab 的做法）；有序数据另给 Kendall 和谐系数 W 和与标准的 Kendall 相关系数（各次试验 τ_b 的平均，z 用 ΣS/√ΣVar(S)）。"""
+    一致率给 Clopper–Pearson 精确置信区间；κ 用 Fleiss κ（检验员 vs 标准时，每次试验的评级与标准配成一对作为两个“评价者”）；有序数据另给 Kendall 和谐系数 W 和与标准的 Kendall 相关系数（各次试验 τ_b 的平均，z 用 ΣS/√ΣVar(S)）。"""
     if not (len(response) == len(sample) == len(appraiser)) or (standard is not None and len(standard) != len(response)):
         raise StatsError("评级、样品、检验员（和标准）各列长度须相同")
     rows = [(str(a), s, str(v)) for a, s, v in zip(appraiser, sample, response)
@@ -521,7 +520,7 @@ def attribute_agreement(response: Sequence[Any], sample: Sequence[Any], appraise
 # ---------------------------------------------------------------- 量具线性与偏倚
 def linearity_bias(y: Any, reference: Any, part: Optional[Sequence[Any]] = None, process_var: Optional[float] = None,
                    conf: float = 0.95) -> Dict[str, Any]:
-    """量具线性与偏倚研究（AIAG MSA 第 4 版第 III 章 B 节；Minitab“量具线性和偏倚研究”）。
+    """量具线性与偏倚研究（AIAG MSA 第 4 版第 III 章 B 节）。
     偏倚 = 测量值 − 参考值；对偏倚关于参考值做最小二乘回归：斜率的 t 检验看线性是否显著，
     线性 = |斜率| × 过程变异，%线性 = 100|斜率|；各参考值处的平均偏倚做单样本 t 检验（H₀：偏倚 = 0），
     平均偏倚（全部）也用 t 检验；%偏倚 = 100|平均偏倚| / 过程变异（过程变异 = 6σ_过程，可不填）。"""
@@ -589,10 +588,10 @@ def linearity_bias(y: Any, reference: Any, part: Optional[Sequence[Any]] = None,
 def type1_gage(y: Any, reference: float, tolerance: Optional[float] = None, lsl: Optional[float] = None,
                usl: Optional[float] = None, k_pct: float = 20.0, width: float = 6.0, resolution: Optional[float] = None,
                alpha: float = 0.05) -> Dict[str, Any]:
-    """类型 1 量具研究（Bosch Booklet 10《测量和检验过程的能力》；Minitab“类型 1 量具研究”）：
+    """类型 1 量具研究（Bosch Booklet 10《测量和检验过程的能力》）：
     同一参考件重复测量 n 次（建议 ≥ 25，常用 50），
       Cg = (K/100 · Tol) / (L · s)，Cgk = (K/200 · Tol − |x̄ − Xm|) / (L/2 · s)，
-    K = 公差百分比（默认 20%），L = 研究变异的标准差倍数（Minitab 默认 6；Bosch 旧版与部分企业标准用 4）。
+    K = 公差百分比（默认 20%），L = 研究变异的标准差倍数（常用 6；Bosch 旧版与部分企业标准用 4）。
     %变异（重复性）= K / Cg，%变异（重复性与偏倚）= K / Cgk；常用要求 Cg、Cgk ≥ 1.33。
     偏倚用单样本 t 检验（H₀：μ = Xm）。分辨率（可不填）与公差比较：常用要求 ≤ 5% 公差（AIAG 为 10%）。"""
     y = np.asarray(y, dtype=float)

@@ -151,7 +151,8 @@ _NS = ('xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" '
        'xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" '
        'xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" '
        'xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" '
-       'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"')
+       'xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture" '
+       'xmlns:m="http://schemas.openxmlformats.org/officeDocument/2006/math"')   # 智能解读里的行内公式（OMML）
 EMU_PER_CM = 360000
 PAGE_TEXT_WIDTH_CM = 16.0
 
@@ -181,6 +182,25 @@ def _run(text: str, bold=False, italic=False, size=None, color=None) -> str:
     parts = _txt(text).split("\n")
     body = "<w:br/>".join(f'<w:t xml:space="preserve">{escape(p)}</w:t>' for p in parts)
     return f"<w:r>{rpr}{body}</w:r>"
+
+
+def _math_runs(tex: Any, plain: Any, **kw) -> str:
+    """智能解读里带 $...$ 的句子：公式写成 Word 原生公式（OMML），其余照常；转不了时退回纯文本（Unicode）。"""
+    tex = _txt(tex)
+    if "$" not in tex:
+        return _run(plain, **kw)
+    from . import omml
+    from .paper import split_math
+    out = []
+    for is_math, seg in split_math(tex):
+        if is_math:
+            om = omml.to_omml(seg, display=False)
+            if not om:
+                return _run(plain, **kw)
+            out.append(om)
+        else:
+            out.append(_run(seg.replace("\\$", "$"), **kw))
+    return "".join(out)
 
 
 def _p(runs: str, style: str = None, align: str = None, keep_next=False, space_after=None, indent_cm=None) -> str:
@@ -262,7 +282,7 @@ def _blocks_xml(blocks: List[Dict[str, Any]], L: Dict[str, str], state: Dict[str
         elif t == "insight":
             col = LEVEL_COLOR.get(b.get("level"), LEVEL_COLOR["info"])
             label = _txt(b.get("label") or "", 40)
-            head = _run((label + "  ") if label else "", bold=True, color=col) + _run(b.get("headline", ""), bold=True)
+            head = _run((label + "  ") if label else "", bold=True, color=col) + _math_runs(b.get("headline_tex"), b.get("headline", ""), bold=True)
             out.append(_p(head, style="Insight", keep_next=True))
             for sec in (b.get("sections") or [])[:8]:
                 if not isinstance(sec, dict):
@@ -270,13 +290,14 @@ def _blocks_xml(blocks: List[Dict[str, Any]], L: Dict[str, str], state: Dict[str
                 out.append(_p(_run(sec.get("title", ""), bold=True, size=10, color="4A564F"), style="Insight",
                               keep_next=True, space_after=20))
                 for it in (sec.get("items") or [])[:40]:
+                    tex = None
                     if isinstance(it, dict):
-                        ok, text = it.get("ok"), it.get("text", "")
+                        ok, text, tex = it.get("ok"), it.get("text", ""), it.get("tex")
                     else:
                         ok, text = None, it
                     mark = "✓ " if ok is True else ("✗ " if ok is False else "• ")
                     mcol = "2F7D4F" if ok is True else ("B23B3B" if ok is False else "4A564F")
-                    out.append(_p(_run(mark, color=mcol, size=10) + _run(text, size=10), style="Insight",
+                    out.append(_p(_run(mark, color=mcol, size=10) + _math_runs(tex, text, size=10), style="Insight",
                                   space_after=20, indent_cm=0.4))
         elif t == "table":
             headers = [_txt(h, 200) for h in (b.get("headers") or [])[:MAX_TABLE_COLS]]

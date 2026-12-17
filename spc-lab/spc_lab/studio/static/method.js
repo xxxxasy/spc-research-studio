@@ -1015,7 +1015,7 @@ function methodInit() {
   dimIn.addEventListener("input", () => { dimIn.dataset.touched = "1"; });
   row.append(methodField("名称", el("input", { id: "methodName", type: "text", value: "我的统计量", maxlength: "60" }), "methodName"),
     methodField("变量个数 p（1 = 单变量）", dimIn, "methodDim"),
-    methodField("报警方向", methodSelect("methodDir", [["upper", "单侧上限：S_t > h"], ["two_sided", "双侧：|S_t| > h"]], "upper"), "methodDir"));
+    methodField("报警方向", methodSelect("methodDir", [["upper", "单侧上限：Sₜ > h"], ["two_sided", "双侧：|Sₜ| > h"]], "upper"), "methodDir"));
   p1.append(row);
 
   // 一句话说明 + AI 生成代码

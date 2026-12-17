@@ -284,9 +284,9 @@ def attribute(r: Dict[str, Any]) -> Dict[str, Any]:
         kc = r.get("kendall_all_vs_standard") or {}
         if kc.get("coef") is not None:
             b.add("findings", f"与标准的 Kendall 相关系数 = {_f(kc['coef'], 3)}。", f"Kendall's correlation with the standard = {_f(kc['coef'], 3)}.")
-    b.add("findings", "κ 扣除了碰巧一致的部分：κ = 1 完全一致，κ = 0 与随机一致相同。AIAG 常用 κ ≥ 0.75 为良好，Minitab 建议 ≥ 0.9 为很好、< 0.7 需改进。",
+    b.add("findings", "κ 扣除了碰巧一致的部分：κ = 1 完全一致，κ = 0 与随机一致相同。AIAG 常用 κ ≥ 0.75 为良好；更严格的标准是 κ ≥ 0.9 为很好、κ < 0.7 需改进。",
           "κ removes chance agreement: κ = 1 is perfect, κ = 0 is no better than chance. AIAG treats κ ≥ 0.75 as good; "
-          "Minitab suggests ≥ 0.9 excellent and < 0.7 needs improvement.")
+          "a stricter rule reads κ ≥ 0.9 as excellent and κ < 0.7 as needing improvement.")
     mis = [m for m in (r.get("misclassification") or []) if m.get("mixed")]
     if mis:
         b.add("next", "检查评级前后不一致的样品（“混合”评级），通常是边界样品或判定标准不清。",
@@ -333,9 +333,9 @@ def type1(r: Dict[str, Any]) -> Dict[str, Any]:
                "good" if ok else "bad")
     K, L = r["k_pct"], r["width"]
     b.add("findings", f"Cg = (K/100 × 公差) / (L × s)，Cgk = (K/200 × 公差 − |偏倚|) / (L/2 × s)，K = {_f(K, 1)}%、L = {_f(L, 1)}"
-                      "（Bosch Booklet 10 / Minitab 默认 K = 20%、L = 6）。",
+                      "（常用默认 K = 20%、L = 6，见 Bosch Booklet 10）。",
           f"Cg = (K/100 × tolerance) / (L × s), Cgk = (K/200 × tolerance − |bias|) / (L/2 × s), K = {_f(K, 1)}%, L = {_f(L, 1)} "
-          "(Bosch Booklet 10 / Minitab default K = 20%, L = 6).")
+          "(usual defaults K = 20%, L = 6; see Bosch Booklet 10).")
     b.check(cg is not None and cg >= 1.33, f"Cg = {_f(cg, 2)}（重复性占公差的 {_f(r.get('pct_var_repeat'), 1)}%）",
             f"Cg = {_f(cg, 2)} (repeatability is {_f(r.get('pct_var_repeat'), 1)}% of the tolerance)")
     b.check(not r.get("bias_significant"), f"偏倚 = {_f(r['bias'], 5)}，t 检验 {_pe(r.get('p'))}",

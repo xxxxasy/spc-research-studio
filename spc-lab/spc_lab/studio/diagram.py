@@ -1169,7 +1169,7 @@ style root green
      "text": """标题: 控制图设计流程
 方向 上下
 q1{数据类型？}
-var[计量型：I-MR、Xbar-R、EWMA、CUSUM]
+var[计量型：I-MR、X̄-R、EWMA、CUSUM]
 att[计数型：P、NP、U、C]
 q2{要发现的偏移大小？}
 big[大偏移：Shewhart]
@@ -1190,7 +1190,7 @@ des -> eco -> fin
      "text_en": """title: Control chart design workflow
 direction TB
 q1{Data type?}
-var[Variables: I-MR, Xbar-R, EWMA, CUSUM]
+var[Variables: I-MR, X̄-R, EWMA, CUSUM]
 att[Attributes: P, NP, U, C]
 q2{Size of shift to detect?}
 big[Large shifts: Shewhart]

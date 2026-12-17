@@ -1,5 +1,5 @@
 """正态性检验：Shapiro-Wilk（Royston 1992/1995 算法，即 R shapiro.test 的算法）、
-Anderson-Darling（参数估计情形，D'Agostino & Stephens 1986 的 p 值公式，与 Minitab 相同）、
+Anderson-Darling（参数估计情形，D'Agostino & Stephens 1986 的 p 值公式）、
 以及正态概率图的数据。"""
 from __future__ import annotations
 

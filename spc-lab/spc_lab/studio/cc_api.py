@@ -4,7 +4,7 @@
   - 判异规则：预设（1 / we / nelson）或自选规则编号，rule_params 改各规则的参数；
   - 第一阶段：phase1（前几个点 / 子组估计控制限）、exclude（剔除的点，从 1 数）、auto_exclude（自动迭代：
     剔除第一阶段里触发规则的点后重算，直到没有新的失控点或达到轮数，每轮写进 rounds 日志）；
-  - 分阶段（Minitab 的 Stages）：stage 列每变一次值开始一个新阶段，每个阶段单独估计控制限，图上画成台阶；
+  - 分阶段（stages）：stage 列每变一次值开始一个新阶段，每个阶段单独估计控制限，图上画成台阶；
   - 控制限依据：limits_from = estimate（从数据估计）或 known（用给定的历史 / 标准参数 mu、sigma、p0）；
   - 画图前可做 Box-Cox 或 Johnson 变换；
   - 子组按"每几行"划分时，不完整的子组（只有 1 个值）默认丢弃并告知，也可以选择保留（子组大小可变）；
@@ -338,7 +338,7 @@ class _Ctx:
 
 # ------------------------------------------------------------------ 分阶段
 def _segments(stage: List[Any]) -> List[Dict[str, Any]]:
-    """stage 列每变一次值开始一个新阶段（与 Minitab 相同）；空值沿用上一个阶段。"""
+    """stage 列每变一次值开始一个新阶段；空值沿用上一个阶段。"""
     segs: List[Dict[str, Any]] = []
     cur = None
     for i, v in enumerate(stage):

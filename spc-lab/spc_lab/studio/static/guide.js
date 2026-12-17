@@ -14,9 +14,9 @@ function guideSlug(text, used) {
   return out;
 }
 
-// 行内：`代码`、**粗体**、*斜体*、[文字](链接)、<网址>
+// 行内：`代码`、**粗体**、*斜体*、[文字](链接)、<网址>、$公式$（mathtext.js 排成真正的上下标）
 function guideInline(parent, text) {
-  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\[[^\]]+\]\([^)\s]+\))|(<https?:\/\/[^>\s]+>)|(\*[^*\s][^*]*\*)/g;
+  const re = /(`[^`]+`)|(\*\*[^*]+\*\*)|(\[[^\]]+\]\([^)\s]+\))|(<https?:\/\/[^>\s]+>)|(\*[^*\s][^*]*\*)|(\$[^$\s][^$\n]*?\$)/g;
   let last = 0, m;
   while ((m = re.exec(text))) {
     if (m.index > last) parent.append(document.createTextNode(text.slice(last, m.index)));
@@ -28,6 +28,11 @@ function guideInline(parent, text) {
       parent.append(guideLink(mm[1], mm[2]));
     } else if (m[4]) parent.append(guideLink(t.slice(1, -1), t.slice(1, -1)));
     else if (m[5]) { const i = el("em"); guideInline(i, t.slice(1, -1)); parent.append(i); }
+    else if (m[6]) {
+      const s = el("span");
+      if (typeof MathText !== "undefined") s.innerHTML = MathText.html(t); else s.textContent = t.slice(1, -1);
+      parent.append(s);
+    }
     last = m.index + t.length;
   }
   if (last < text.length) parent.append(document.createTextNode(text.slice(last)));

@@ -320,7 +320,7 @@ function renderAttribute(r, out) {
     if (r.kendall_all_vs_standard && r.kendall_all_vs_standard.coef !== undefined)
       s.append(el("p", { class: "small" }, `与标准的 Kendall 相关系数（平均）= ${fmt(r.kendall_all_vs_standard.coef, 4)}。`));
   }
-  out.append(el("p", { class: "small" }, "κ 的标准误按 Fleiss, Nee & Landis（1979）在“无一致”零假设下的公式，z 检验单侧；检验员 vs 标准时每次评级与标准配对计算（同 Minitab）。Kendall W 带结修正（有序数据）。"));
+  out.append(el("p", { class: "small" }, "κ 的标准误按 Fleiss, Nee & Landis（1979）在“无一致”零假设下的公式，z 检验单侧；检验员 vs 标准时每次评级与标准配对计算。Kendall W 带结修正（有序数据）。"));
 }
 
 // ---------------------------------------------------------------- 线性与偏倚

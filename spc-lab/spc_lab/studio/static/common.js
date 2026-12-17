@@ -391,7 +391,7 @@ const NEXT_STEPS = {
 };
 const NEXT_KEY = "spc-next-open";
 let NEXT_PAGE = "home";
-const nextNarrow = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 1099px)").matches;
+const nextNarrow = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 1479px)").matches;
 
 // 放入自带的示例数据（服务器启动时已放过；删掉之后可以再放一次）。
 // 不带参数 = “恢复内置示例”（全部放回，以后照常放入）；{ match: "轴径" } = 只临时放回名称含这一段的示例（教程、“运行示例”按需取用）
@@ -458,13 +458,16 @@ function nextInit() {
   p._closable = makeClosable(p, { button: false, outside: true, ignore: [b], isOpen: () => nextNarrow() && !p.classList.contains("hidden"),
                     onClose: () => nextSetOpen(false, false) });
   // 窗口从宽变窄时先收起（免得盖住内容），变宽时恢复记住的状态
-  const mq = window.matchMedia && window.matchMedia("(max-width: 1099px)");
+  const mq = window.matchMedia && window.matchMedia("(max-width: 1479px)");
   const onMq = () => nextSetOpen(mq.matches ? false : lsGet(NEXT_KEY, true) !== false, false);
   if (mq && mq.addEventListener) mq.addEventListener("change", onMq);
   else if (mq && mq.addListener) mq.addListener(onMq);
 }
 
 // ---------------------------------------------------------------- 智能解读
+// 数学排版见 mathui.js；没加载它时（单独跑某个脚本的测试）退化成纯文字
+if (typeof mathInto !== "function") var mathInto = (n, s) => { if (n) n.textContent = s == null ? "" : String(s); return n; };
+if (typeof mathPlain !== "function") var mathPlain = (s) => (s == null ? "" : String(s));
 // interp = {level, zh:{headline, findings, checks, cautions, next}, en:{...}}；kind 与 result 用于“AI 增强解读”
 // 发给 AI 之前先把长数组换成说明（服务器同样会省略），免得请求体超过 64 KB 的上限
 function slimForAi(v) {
@@ -488,14 +491,15 @@ function insightBlock(interp, kind, result) {
     const head = el("div", { class: "ihead" });
     head.append(el("span", { class: "ititle" }, "智能解读"), el("span", { class: "tag " + lc }, lt),
                 el("span", { class: "small" }, "按计算结果套用固定规则生成，不联网"));
-    box.append(head, el("div", { class: "ihl" }, d.headline));
+    // 解读里的 $...$ 按数学排版（真上下标、斜体变量）；dataset.plain 留给报告导出用
+    box.append(head, mathInto(el("div", { class: "ihl" }), d.headline, { live: false }));
     const sec = (title, items, cls) => {
       if (!items || !items.length) return;
       box.append(el("h4", {}, title));
       const ul = el("ul", cls ? { class: cls } : {});
       items.forEach(it => {
-        if (Array.isArray(it)) ul.append(el("li", { class: it[0] === true ? "y" : it[0] === false ? "n" : "" }, it[1]));
-        else ul.append(el("li", {}, it));
+        if (Array.isArray(it)) ul.append(mathInto(el("li", { class: it[0] === true ? "y" : it[0] === false ? "n" : "" }), it[1], { live: false }));
+        else ul.append(mathInto(el("li", {}), it, { live: false }));
       });
       box.append(ul);
     };

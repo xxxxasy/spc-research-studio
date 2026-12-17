@@ -13,9 +13,9 @@ const CC_HELP = {
   imr: "I-MR 图：每次只测一个值时用（如每批一个化验结果）。上图看单值，下图看相邻两点的差（移动极差）。",
   mr: "MR 图：只看相邻两点的差，用来监控短期波动。",
   zmr: "Z-MR 图：多个品种、每种批量很小时，把每个品种按自己的均值和 σ 标准化后画在同一张图上。",
-  xbar_r: "Xbar-R 图：每次抽一个小样本（子组，通常 4–5 件）。上图看子组均值，下图看子组极差。子组大于 10 时建议用 Xbar-S。",
-  xbar_s: "Xbar-S 图：子组较大（大于 10）或大小不等时用，下图看子组标准差。",
-  imr_r: "I-MR-R 图（组间/组内）：子组之间本来就有一层额外波动（如每批内测几个点）时，普通 Xbar 图的控制限太窄；这张图把子组均值当单值画 I-MR 图，再用 R 图看组内波动。",
+  xbar_r: "X̄-R 图：每次抽一个小样本（子组，通常 4–5 件）。上图看子组均值，下图看子组极差。子组大于 10 时建议用 X̄-S。",
+  xbar_s: "X̄-S 图：子组较大（大于 10）或大小不等时用，下图看子组标准差。",
+  imr_r: "I-MR-R 图（组间/组内）：子组之间本来就有一层额外波动（如每批内测几个点）时，普通 X̄ 图的控制限太窄；这张图把子组均值当单值画 I-MR 图，再用 R 图看组内波动。",
   imr_s: "I-MR-S 图（组间/组内）：同 I-MR-R，组内波动用标准差图，适合子组较大时。",
   ewma: "EWMA 图：对历史数据指数加权平均，对 0.5–1.5σ 的小偏移比 Shewhart 图灵敏。λ 越小越灵敏，常用 0.05–0.25。",
   cusum: "CUSUM 图（表格法）：把偏离目标的量累加起来，C⁺ 看上升、C⁻ 看下降，超过 h 报警，还能估计偏移从哪一点开始。",
@@ -27,7 +27,7 @@ const CC_HELP = {
   laney_p: "Laney P′ 图：样本量很大时普通 P 图会误报很多（批间有额外波动），Laney 图按实际波动调整控制限。",
   laney_u: "Laney U′ 图：缺陷数的批间波动比泊松分布大时使用。",
   g: "G 图：事件很少发生时（如每千件才有 1 件不良、事故、停机），记录两次事件之间经过了多少件（或多少次机会）。高于上限是好事（事件变少）。",
-  t: "T 图：记录两次稀有事件之间经过的时间（天、小时）。默认按 Weibull 分布算概率限，也可选指数分布或 x^(1/3.6) 变换后画 I-MR 图。",
+  t: "T 图：记录两次稀有事件之间经过的时间（天、小时）。默认按 Weibull 分布算概率限，也可选指数分布或 $x^{1/3.6}$ 变换后画 I-MR 图。",
   t2: "Hotelling T² 图（多元子组）：同时监控几个相关的变量，每个子组算一个 T²。需要多列数据和子组。",
   gv: "广义方差 |S| 图：监控多个变量的整体波动（协方差矩阵的行列式），常与 T² 图一起用。子组大小须大于变量个数。",
   np_sign: "符号控制图：不要求正态，只看子组里有几个值高于、几个低于目标中位数。适合偏态或有离群值的数据。",
@@ -62,7 +62,7 @@ svg .ccpt { cursor:pointer; }
 }
 
 // ---------------------------------------------------------------- 判异规则：逐条勾选、改参数
-// 默认参数与 Minitab / Nelson (1984) 相同；规则 2 默认 9 点（西方电气手册原文为 8 点）
+// 默认参数按 Nelson (1984)；规则 2 默认 9 点（西方电气手册原文为 8 点）
 const RULE_PARAMS = { 1: { k: 3 }, 2: { n: 9 }, 3: { n: 6 }, 4: { n: 14 }, 5: { m: 2, n: 3, k: 2 }, 6: { m: 4, n: 5, k: 1 },
   7: { n: 15, k: 1 }, 8: { n: 8, k: 1 } };
 const RULE_PRESETS = { "1": [1], we: [1, 2, 5, 6], nelson: [1, 2, 3, 4, 5, 6, 7, 8] };
@@ -208,7 +208,7 @@ function syncCcForm() {
   $("ccColLabel").textContent = k === "attr" ? (chart.includes("p") ? "不合格品数列" : "缺陷数列") : k === "pareto" ? "类别列"
     : chart === "g" ? "两次事件之间的数量列" : chart === "t" ? "两次事件之间的时间列" : "数据列";
   $("ccNLabel").textContent = chart === "u" || chart === "laney_u" ? "检验单位数" : "样本量";
-  $("ccHelp").textContent = CC_HELP[chart] || "";
+  mathInto($("ccHelp"), CC_HELP[chart] || "");
   columnSelect($("ccCol"), ccDs, { kind: k === "pareto" ? "all" : "number" });
 }
 
@@ -433,7 +433,7 @@ function rulesLine(p) {
   let note = "";
   if (p.tests_note) note = isEn() ? ` (${p.tests_note[1]})` : `（${p.tests_note[0]}）`;
   else if (["R", "S", "MR", "P", "NP", "U", "C", "P′", "U′"].includes(p.key)) note = T_("（这类图只做所选规则中的 1–4）", " (this kind of chart uses only the selected rules among 1–4)");
-  return el("p", { class: "small ccrules", "data-noi18n": "1" }, T_(`本图套用的判异规则：${txt}${note}`, `Rules applied on this chart: ${txt}${note}`));
+  return mathInto(el("p", { class: "small ccrules", "data-noi18n": "1" }), T_(`本图套用的判异规则：${txt}${note}`, `Rules applied on this chart: ${txt}${note}`), { live: false });
 }
 function phaseMode(r) {
   const e = r.estimates || {};
@@ -474,8 +474,8 @@ function estRows(r) {
   if (e.n_excluded) add("剔除的点数", e.n_excluded);
   if (e.n_stages) add("阶段数", e.n_stages);
   if (e.lag1 !== undefined && e.lag1 !== null) add("一阶自相关", e.lag1);
-  if (e.dispersion !== undefined) add("离散比 σ_z（≈1 正常）", e.dispersion);
-  if (e.sigma_z !== undefined) add("Laney 调整系数 σ_z", e.sigma_z);
+  if (e.dispersion !== undefined) add(mathInto(el("span"), "离散比 $\\sigma_z$（≈1 正常）"), e.dispersion);
+  if (e.sigma_z !== undefined) add(mathInto(el("span"), "Laney 调整系数 $\\sigma_z$"), e.sigma_z);
   if (e.n_parts) add("品种数", e.n_parts);
   if (r.transform) add("变换", r.transform.kind === "boxcox" ? `Box-Cox λ = ${fmt(r.transform.lambda_used, 4)}`
     : `Johnson ${r.transform.family || ""}${r.transform.p_after !== undefined ? `（AD p = ${fmt(r.transform.p_after, 3)}）` : ""}`);

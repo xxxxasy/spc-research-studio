@@ -245,7 +245,7 @@ def anova_oneway(*groups) -> Dict[str, Any]:
 
 
 def levene(*groups, center: str = "median") -> Dict[str, Any]:
-    """Levene 检验；center = median 时即 Brown-Forsythe 检验（Minitab 的默认），对非正态更稳健。"""
+    """Levene 检验；center = median 时即 Brown-Forsythe 检验（常用的默认），对非正态更稳健。"""
     gs = [clean(g, f"第 {i + 1} 组", 2) for i, g in enumerate(groups)]
     c = np.median if center == "median" else np.mean
     z = [np.abs(g - c(g)) for g in gs]

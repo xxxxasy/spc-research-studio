@@ -4,7 +4,7 @@
   - 单值数据：平均移动极差 MR̄/d₂(2)（默认）或移动极差中位数/0.954；
   - 有子组：合并标准差 Sp/c₄(d)（默认，d = Σ(nᵢ−1)+1）、平均极差 R̄/d₂ 或平均标准差 S̄/c₄。
 整体标准差（用于 Pp、Ppk）：样本标准差 s。
-这些与 Minitab "正态能力分析"的默认设置一致。
+这些是正态能力分析的常用默认设置（Montgomery《统计质量控制导论》第 8 章）。
 """
 from __future__ import annotations
 
@@ -80,7 +80,7 @@ def sigma_within(x: np.ndarray, subgroups: Optional[List[np.ndarray]] = None, me
         dfs = sum(len(s) - 1 for s in subs)
         sp = math.sqrt(sum(float(np.sum((s - s.mean()) ** 2)) for s in subs) / dfs)
         return {"sigma": sp / c4(dfs + 1), "method": "pooled", "label": "合并标准差 Sp / c₄"}
-    if method in ("rbar", "sbar"):   # 与控制图页共用：不等子组按 Minitab 的无偏加权公式（见 sigma.py）
+    if method in ("rbar", "sbar"):   # 与控制图页共用：不等子组按无偏加权公式（见 sigma.py）
         from .sigma import sigma_rbar, sigma_sbar
         sig = sigma_rbar(subs) if method == "rbar" else sigma_sbar(subs)
         return {"sigma": sig, "method": method, "label": "平均极差 R̄ / d₂" if method == "rbar" else "平均标准差 S̄ / c₄"}

@@ -2,14 +2,14 @@
 
 时间加权图（Montgomery《统计质量控制导论》第 9 章）
   - EWMA：zᵢ = λx̄ᵢ + (1−λ)zᵢ₋₁，z₀ = μ₀；Var(zᵢ) = λ²σ²·Σⱼ(1−λ)^{2(i−j)}/nⱼ（子组大小相同时即
-    σ²/n·λ/(2−λ)·[1−(1−λ)^{2i}]），控制限 μ₀ ± L·√Var(zᵢ)（精确的时变限，Minitab 的默认）。
+    σ²/n·λ/(2−λ)·[1−(1−λ)^{2i}]），控制限 μ₀ ± L·√Var(zᵢ)（精确的时变限）。
     在控 ARL₀ 用 Brook & Evans (1972) 的马尔可夫链（Lucas & Saccucci 1990 的做法，稳态限）。
   - 表格 CUSUM：标准化值 zᵢ = (x̄ᵢ − μ₀)/(σ/√nᵢ)，C⁺ᵢ = max(0, zᵢ − k + C⁺ᵢ₋₁)，C⁻ᵢ = max(0, −zᵢ − k + C⁻ᵢ₋₁)，
     超过决策区间 h 报警；快速初始响应（FIR，Lucas & Crosier 1982）取 C±₀ = fir·h。
     偏移估计 μ̂ = μ₀ + σ_x̄·(k + C⁺ᵢ/N⁺ᵢ)（Montgomery 式 9.6）。在控 ARL₀ 用 Siegmund (1985) 近似。
   - 移动平均 MA：Mᵢ = 最近 w 个 x̄ 的平均（开头不足 w 个时用已有的），控制限 μ₀ ± 3σ·√(Σ 1/nⱼ)/wᵢ。
 子组数据的组间/组内图
-  - I-MR-R/S（Minitab "I-MR-R/S Chart (Between/Within)"）：子组均值的单值图与移动极差图（σ_B/W = MR̄/d₂(2)），
+  - I-MR-R/S（组间/组内图）：子组均值的单值图与移动极差图（σ_B/W = MR̄/d₂(2)），
     加上组内的 R 或 S 图（σ_within 用 Rbar / Sbar / 合并标准差）。
 多元子组图（Montgomery 第 11.3 节）
   - Hotelling T²：T²ᵢ = n(x̄ᵢ − x̿)ᵀS̄⁻¹(x̄ᵢ − x̿)，S̄ 为各子组协方差的平均；
@@ -17,7 +17,7 @@
   - 广义方差 |S| 图：E|S| = b₁|Σ|，Var|S| = b₂|Σ|²，
     b₁ = Π(n−i)/(n−1)^p，b₂ = Π(n−i)·[Π(n−j+2) − Π(n−j)]/(n−1)^{2p}（i, j = 1…p）；
     CL = |S̄|，UCL/LCL = |S̄|/b₁·(b₁ ± 3√b₂)（式 11.27–11.28，LCL 截为 0）。
-稀有事件图（Minitab G chart / T chart 的方法说明；Benneyan 2001）
+稀有事件图（Benneyan 2001；Nelson 1994）
   - G 图：两次事件之间的机会数（几何分布，从 0 起），p̂ = 1/(ḡ+1)；概率限
     x_q = ln(1−q)/ln(1−p̂) − 1，CL 为中位数（q = 0.5），UCL/LCL 取 q = 1 − α/2、α/2，α = 2Φ(−3) = 0.0027；
     也可选 Benneyan 的 3σ 限 ḡ ± 3√(ḡ(ḡ+1))。
@@ -97,7 +97,7 @@ def _series(x, groups, size, partial, info, labels):
 
 
 def _sigma_for(v: np.ndarray, subs, base: np.ndarray, method: str) -> Tuple[float, str, str]:
-    """组内 σ：单值用 MR̄/d₂（只用两端都参与估计的移动极差）；子组默认合并标准差（Minitab EWMA/CUSUM/MA 的默认）。"""
+    """组内 σ：单值用 MR̄/d₂（只用两端都参与估计的移动极差）；子组默认合并标准差（EWMA/CUSUM/MA 的默认）。"""
     if subs is None:
         ok = base[1:] & base[:-1]
         if not ok.any():
@@ -182,7 +182,7 @@ def ewma_chart(x, groups=None, size=None, lam: float = 0.2, L: float = 3.0, phas
     sd = np.sqrt(var)
     exl = np.flatnonzero(d["ex"]).tolist()
     p = _panel("EWMA", "EWMA", "EWMA", z, mu0, mu0 + L * sd, mu0 - L * sd, sd, [1], d["lab"], d["m"], exclude=exl)
-    p["tests_text"] = [{"t": 1, "zh": f"EWMA 超出 ±{L:g}·σ_z 控制限", "en": f"EWMA beyond ±{L:g}·σ_z"}]
+    p["tests_text"] = [{"t": 1, "zh": f"EWMA 超出 $\\pm {L:g}\\sigma_z$ 控制限", "en": f"EWMA beyond $\\pm {L:g}\\sigma_z$"}]
     p["custom_rule"] = True
     p["raw"] = [r(t) for t in v]
     est = _common_est(d)

@@ -1,14 +1,14 @@
-"""经典（Shewhart 型）控制图：计量型 I-MR、MR、Xbar-R、Xbar-S、Z-MR，计数型 P、NP、U、C、Laney P′/U′，
+"""经典（Shewhart 型）控制图：计量型 I-MR、MR、X̄-R、X̄-S、Z-MR，计数型 P、NP、U、C、Laney P′/U′，
 以及运行图、帕累托图和 8 条判异规则。
 
-约定与 Minitab、Montgomery《统计质量控制导论》一致：
+约定按 Montgomery《统计质量控制导论》：
   - 控制限为中心线 ± 3σ（σ 为所画统计量的标准差）；下限小于 0 的计数型、离散型统计量截为 0。
-  - 单值图 σ = MR̄ / d₂(2)；Xbar-R 图默认 Rbar 法、Xbar-S 图默认 Sbar 法（Minitab 的默认），也可选合并标准差。
-    子组大小不等时按 Minitab 的无偏加权公式（Rbar：fᵢ = d₂²/d₃²；Sbar：hᵢ = c₄²/(1−c₄²)；见 sigma.py）。
+  - 单值图 σ = MR̄ / d₂(2)；X̄-R 图默认 Rbar 法、X̄-S 图默认 Sbar 法，也可选合并标准差。
+    子组大小不等时按无偏加权公式（Rbar：fᵢ = d₂²/d₃²；Sbar：hᵢ = c₄²/(1−c₄²)；见 sigma.py）。
   - 子组大小不等时，Xbar、R、S、P、U 图的控制限逐点计算。
   - 可以只用前 m 个点（子组）估计参数（第一阶段），其余点按这组控制限监控（第二阶段）；
     也可以直接给出已知（历史或标准给定）的均值和标准差。
-  - exclude：剔除的点（下标从 0 数）照样画出、照样判异，但不参与估计控制限（与 Minitab 的"从计算中省略"相同）；
+  - exclude：剔除的点（下标从 0 数）照样画出、照样判异，但不参与估计控制限（“从计算中省略”）；
     单值图里与被剔除点相邻的移动极差也不参与 MR̄。
   - 判异规则可以自选、可以改参数（见 runrules.py）；改了规则 1 的 k 时控制限画在中心线 ± kσ。
 每张图返回若干"面板"（如 Xbar 与 R），每个面板逐点给出统计量、中心线、上下控制限和触发的规则。
@@ -29,16 +29,16 @@ from .sigma import D3_TABLE, d3 as _d3_any, sigma_pooled, sigma_rbar, sigma_sbar
 
 MAX_POINTS = 5000
 
-# 判异规则（Nelson 1984；Minitab 的 8 项检验，默认参数）
+# 判异规则（Nelson 1984 的 8 项检验，默认参数）
 TESTS = OrderedDict((t, dict(zip(("zh", "en"), RR.describe(t)))) for t in RR.RULE_DEFAULTS)
 RULE_SETS = RR.PRESETS
-DISPERSION_TESTS = (1, 2, 3, 4)    # 极差、标准差、计数型图只做前 4 项（与 Minitab 一致）：西方电气预设在这些图上只剩规则 1、2
+DISPERSION_TESTS = (1, 2, 3, 4)    # 极差、标准差、计数型图只做前 4 项：西方电气预设在这些图上只剩规则 1、2
 
 CHARTS = OrderedDict([
     ("imr", {"zh": "I-MR 图（单值-移动极差）", "en": "I-MR chart", "kind": "variable"}),
     ("mr", {"zh": "MR 图（移动极差）", "en": "MR chart", "kind": "variable"}),
-    ("xbar_r", {"zh": "Xbar-R 图（均值-极差）", "en": "Xbar-R chart", "kind": "subgroup"}),
-    ("xbar_s", {"zh": "Xbar-S 图（均值-标准差）", "en": "Xbar-S chart", "kind": "subgroup"}),
+    ("xbar_r", {"zh": "X̄-R 图（均值-极差）", "en": "X̄-R chart", "kind": "subgroup"}),
+    ("xbar_s", {"zh": "X̄-S 图（均值-标准差）", "en": "X̄-S chart", "kind": "subgroup"}),
     ("zmr", {"zh": "Z-MR 图（标准化单值，多品种短批次）", "en": "Z-MR chart", "kind": "variable"}),
     ("p", {"zh": "P 图（不合格品率）", "en": "P chart", "kind": "attribute"}),
     ("np", {"zh": "NP 图（不合格品数）", "en": "NP chart", "kind": "attribute"}),
@@ -68,7 +68,7 @@ def d3(n: int) -> float:
     if n < 2:
         raise StatsError("子组大小至少为 2")
     if n not in D3_TABLE:
-        raise StatsError("极差图的子组大小不能超过 25，请改用 Xbar-S 图")
+        raise StatsError("极差图的子组大小不能超过 25，请改用 X̄-S 图")
     return D3_TABLE[n]
 
 
@@ -90,7 +90,7 @@ def run_rules(y: Sequence, cl: Sequence, sig: Sequence, tests: Sequence[int],
               upper: Optional[Sequence] = None, lower: Optional[Sequence] = None,
               params: Optional[Dict[int, Dict[str, float]]] = None) -> Dict[int, List[int]]:
     """对统计量 y 套用判异规则。sig 为逐点的 σ（统计量的标准差）；upper/lower 为实际控制限
-    （下限被截为 0 时用实际限判断规则 1）。缺失点（NaN）打断连续计数。params 为各规则的参数（默认 Minitab 默认值）。
+    （下限被截为 0 时用实际限判断规则 1）。缺失点（NaN）打断连续计数。params 为各规则的参数（默认 Nelson 1984 的取值）。
     返回 {规则号: [点下标]}。"""
     P = params or _params_of(tests)
     y = np.asarray(y, float)
@@ -257,7 +257,7 @@ def individuals(x, rules: Any = "we", phase1: Any = None, mu: Optional[float] = 
     ex = _excl(exclude, n)
     base = _base_mask(n, m, ex)
     mr_all = np.concatenate([[np.nan], np.abs(np.diff(x))])
-    mr_ok = base[1:] & base[:-1]          # 两端都参与估计的移动极差（与 Minitab 省略点的处理相同）
+    mr_ok = base[1:] & base[:-1]          # 两端都参与估计的移动极差（省略点的标准处理）
     if not mr_ok.any():
         raise StatsError("剔除之后没有相邻的两个点，无法用移动极差估计标准差")
     mrbar = float(np.mean(np.abs(np.diff(x))[mr_ok]))
@@ -336,8 +336,8 @@ def xbar_chart(x, groups: Optional[Sequence] = None, size: Optional[int] = None,
                rules: Any = "we", phase1: Any = None, mu: Optional[float] = None,
                sigma: Optional[float] = None, method: str = "auto", exclude: Optional[Sequence[int]] = None,
                partial: str = "drop") -> Dict[str, Any]:
-    """spread = "r"（Xbar-R）或 "s"（Xbar-S）。method：auto（Minitab 默认：R 图用 Rbar 法，S 图用 Sbar 法）、
-    rbar、sbar、pooled。子组大小不等时 Rbar / Sbar 用 Minitab 的无偏加权公式（sigma.py）。"""
+    """spread = "r"（X̄-R）或 "s"（X̄-S）。method：auto（默认：R 图用 Rbar 法，S 图用 Sbar 法）、
+    rbar、sbar、pooled。子组大小不等时 Rbar / Sbar 用无偏加权公式（sigma.py）。"""
     info: Dict[str, Any] = {}
     subs, lab = _subgroups(x, groups, size, partial, info)
     k = len(subs)
@@ -351,7 +351,7 @@ def xbar_chart(x, groups: Optional[Sequence] = None, size: Optional[int] = None,
     ranges = np.array([np.ptp(s) if s.size >= 2 else np.nan for s in subs])
     sds = np.array([np.std(s, ddof=1) if s.size >= 2 else np.nan for s in subs])
     if spread == "r" and ns.max() > 25:
-        raise StatsError("子组大小超过 25，请改用 Xbar-S 图")
+        raise StatsError("子组大小超过 25，请改用 X̄-S 图")
     if method == "auto":
         method = "rbar" if spread == "r" else "sbar"
     if method not in SIGMA_LABEL:
@@ -550,7 +550,7 @@ def _sigma_z(z: np.ndarray) -> float:
 # ------------------------------------------------------------------ 运行图与帕累托图
 def run_chart(x, labels: Optional[Sequence] = None) -> Dict[str, Any]:
     """运行图：数据与中位线，附游程检验（围绕中位数的游程数检验聚集/混合，上下游程数检验趋势/振荡），
-    正态近似，与 Minitab 运行图相同。"""
+    正态近似（运行图的标准做法）。"""
     x = np.asarray(x, float)
     keep = np.isfinite(x)
     lab = [l for l, k in zip(_labels(labels, len(x)), keep) if k]

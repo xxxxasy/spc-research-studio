@@ -1,7 +1,10 @@
-"""神经网络结构图的排版与导出：论文风格的“从左到右的层块图”（与网页上的编辑器同一套坐标）、
-draw.io（可继续编辑）、PowerPoint（原生形状和连接线）、PyTorch 代码、numpy（本项目引擎）代码。
+"""神经网络结构图的导出：论文风格的结构图（排版在 nnarch_draw.py，网页上的编辑器、SVG / PNG / PDF 用同一份坐标）、
+draw.io（可继续编辑；颜色、形状与屏幕一致）、PowerPoint（原生形状）、PyTorch 代码、numpy（本项目引擎）代码。
 
-配色取自 diagstyle（和技术路线图同一套主题）；PPT 的文件骨架复用 roadmap.pptx_parts。
+三种画法在 draw.io 里的对应：立体块 → draw.io 自带的立方体形状（shape=cube，水平翻转成向右上方的厚度；厚度方向的
+斜度与屏幕上略有不同）；神经元 → 圆（ellipse）加无箭头的细连线；扁平块 → 圆角矩形。⊕ 用 orEllipse（圆里一个加号）。
+PowerPoint 里立体块用预设的立方体（cube），其余同上。数学（$T_t$ 等）在 draw.io 里写成 HTML 的斜体和下标，
+在 PowerPoint 里写成 Unicode 下标字符。
 """
 from __future__ import annotations
 
@@ -12,14 +15,10 @@ import zipfile
 from typing import Any, Dict, List, Optional, Tuple
 from xml.sax.saxutils import escape
 
-from . import diagstyle as DS
-from . import nnarch
+from . import nnarch_draw as D
 
-BW, BH, GAP, M = 112.0, 84.0, 34.0, 24.0
-TITLE_H, LEVEL_H, ARC_PAD = 30.0, 16.0, 14.0
-COLOR_OF = {"input": "gray", "dense": "blue", "activation": "green", "dropout": "white", "batchnorm": "purple",
-            "conv1d": "orange", "lstm": "red", "flatten": "white", "head": "accent", "stat": "teal"}
 ACT_NAME = {"relu": "ReLU", "tanh": "tanh", "sigmoid": "sigmoid", "gelu": "GELU"}
+STYLES = D.STYLES
 
 
 def _shape(s) -> str:
@@ -44,140 +43,130 @@ def block_title(spec: Dict[str, Any], lang: str = "zh") -> str:
     return "Flatten" if en else "摊平"
 
 
-def _levels(spans: List[Tuple[int, int]]) -> List[int]:
-    """残差弧的高度层：区间重叠的弧放到不同层（贪心，短的在下）。"""
-    order = sorted(range(len(spans)), key=lambda k: (spans[k][1] - spans[k][0], spans[k][0]))
-    used: List[List[Tuple[int, int]]] = []
-    lev = [0] * len(spans)
-    for k in order:
-        a, b = spans[k]
-        for L, occ in enumerate(used):
-            if all(b <= c or a >= d for c, d in occ):
-                occ.append((a, b))
-                lev[k] = L
-                break
-        else:
-            used.append([(a, b)])
-            lev[k] = len(used) - 1
-    return lev
-
-
-def layout(info: Dict[str, Any], lang: str = "zh", theme: Any = None, title: Optional[str] = None) -> Dict[str, Any]:
-    """排版：输入块、各层、自动输出层、统计量块从左到右一行；残差连接画成上方的弧线。坐标单位 px。"""
-    en = lang == "en"
-    tid = DS.theme_id(theme)
-    th = DS.theme(tid)
-    a = info["arch"]
-    blocks: List[Dict[str, Any]] = []
-
-    def add(bid, kind, typ, title_, shape, params, explain):
-        fill, stroke = DS.node_colors(tid, COLOR_OF[typ])
-        lines = [title_, _shape(shape) if shape is not None else ""]
-        if params:
-            lines.append((f"{params:,} params" if en else f"参数 {params:,}"))
-        blocks.append({"id": bid, "kind": kind, "type": typ, "lines": [x for x in lines if x], "fill": fill, "stroke": stroke,
-                       "accent": typ == "head", "dashed": typ == "dropout", "explain": explain})
-    add("input", "input", "input", "Input" if en else "输入", info["input_shape"], 0, info.get("input_explain", ""))
-    for r in info["layers"]:
-        add(r["id"], "layer", r["type"], block_title(r["spec"], lang), r["out_shape"], r["params"], r["explain"])
-    if info.get("head"):
-        hd = info["head"]
-        add("head", "head", "head", "Output (auto)" if en else "输出层（自动）", hd["out_shape"], hd["params"], hd["explain"])
-    ae = a["task"] == "autoencoder"
-    stat_txt = ("Reconstruction error" if en else "重构误差") if ae else ("Prediction residual" if en else "预测残差")
-    fill, stroke = DS.node_colors(tid, COLOR_OF["stat"])
-    blocks.append({"id": "stat", "kind": "stat", "type": "stat", "lines": ["Statistic" if en else "监控统计量", stat_txt, "> h ⇒ alarm" if en else "> h 报警"],
-                   "fill": fill, "stroke": stroke, "accent": False, "dashed": False,
-                   "explain": ("mean of r²/v over the outputs; ≈ 1 in control; alarm when above the calibrated limit h"
-                               if en else "各输出的 r²/v 的平均；在控时约为 1；超过校准的控制限 h 就报警")})
-    pos = {b["id"]: k for k, b in enumerate(blocks)}
-    spans = [(pos[r["from"]], pos[r["to"]]) for r in a["residuals"] if r["from"] in pos and r["to"] in pos]
-    lev = _levels(spans)
-    n_lev = (max(lev) + 1) if lev else 0
-    ttl = title if title is not None else (
-        (f"{'Autoencoder' if ae else 'One-step predictor'}: input {_shape(info['input_shape'])}, {info['total_params']:,} parameters")
-        if en else f"{'自编码器' if ae else '一步预测网络'}：输入 {_shape(info['input_shape'])}，参数 {info['total_params']:,} 个")
-    top = M + (TITLE_H if ttl else 0) + (n_lev * LEVEL_H + ARC_PAD if n_lev else 0)
-    for k, b in enumerate(blocks):
-        b.update({"x": M + k * (BW + GAP), "y": top, "w": BW, "h": BH})
-    edges = []
-    for k in range(len(blocks) - 1):
-        a_, b_ = blocks[k], blocks[k + 1]
-        edges.append({"src": a_["id"], "dst": b_["id"], "kind": "seq",
-                      "points": [[a_["x"] + BW, top + BH / 2], [b_["x"], top + BH / 2]]})
-    for (i, j), L in zip(spans, lev):
-        ya = top - ARC_PAD + 4 - L * LEVEL_H
-        xa = blocks[i]["x"] + BW / 2 + 10
-        xb = blocks[j]["x"] + BW / 2 - 10
-        edges.append({"src": blocks[i]["id"], "dst": blocks[j]["id"], "kind": "res", "level": L,
-                      "points": [[xa, top], [xa, ya], [xb, ya], [xb, top]]})
-    width = 2 * M + len(blocks) * BW + (len(blocks) - 1) * GAP
-    width = max(width, DS.text_width(ttl, DS.METRICS["title_px"]) + 2 * M)
-    return {"title": ttl, "theme": tid, "width": round(width, 1), "height": round(top + BH + M, 1), "blocks": blocks,
-            "edges": edges, "font": "Helvetica, Arial, 'PingFang SC', 'Microsoft YaHei', sans-serif",
-            "colors": {"ink": th["ink"], "body": th["body"], "muted": th["muted"], "edge": th["edge"], "accent": th["accent"]}}
+def layout(info: Dict[str, Any], lang: str = "zh", theme: Any = None, title: Optional[str] = None,
+           style: Optional[str] = None) -> Dict[str, Any]:
+    """结构图排版（见 nnarch_draw.layout）。style：blocks3d（默认）/ nodes / flat。"""
+    return D.layout(info, lang, theme, title, style)
 
 
 # ====================================================================== draw.io
+def _attr(s: str) -> str:
+    return escape(s, {'"': "&quot;", "\n": "&#10;"})
+
+
 def to_drawio(lay: Dict[str, Any]) -> str:
-    attr = lambda s: escape(s, {'"': "&quot;", "\n": "&#10;"})  # noqa: E731
     col = lay["colors"]
+    style = lay.get("style", D.DEFAULT_STYLE)
     cells = ['<mxCell id="0"/>', '<mxCell id="1" parent="0"/>']
-    if lay["title"]:
-        cells.append(f'<mxCell id="title" value="{attr(escape(lay["title"]))}" style="text;html=1;align=left;verticalAlign=middle;'
-                     f'whiteSpace=nowrap;fontFamily=Helvetica;fontSize=15;fontStyle=1;fontColor={col["ink"]};" vertex="1" parent="1">'
-                     f'<mxGeometry x="{M:.1f}" y="{M - 4:.1f}" width="{max(200, lay["width"] - 2 * M):.1f}" height="26" as="geometry"/></mxCell>')
+    n = [0]
+
+    def nid(prefix="c"):
+        n[0] += 1
+        return f"{prefix}{n[0]}"
+
+    def vertex(cid, value, st, x, y, w, h):
+        cells.append(f'<mxCell id="{cid}" value="{_attr(value)}" style="{st}" vertex="1" parent="1">'
+                     f'<mxGeometry x="{x:.1f}" y="{y:.1f}" width="{max(w, 1):.1f}" height="{max(h, 1):.1f}" as="geometry"/></mxCell>')
+
+    def edge(pts, color, width, arrow=True, dashed=False):
+        (x1, y1), (x2, y2) = pts[0], pts[-1]
+        way = "".join(f'<mxPoint x="{x:.1f}" y="{y:.1f}"/>' for x, y in pts[1:-1])
+        st = (f"edgeStyle=none;rounded=1;html=1;strokeColor={color};strokeWidth={width};"
+              + ("endArrow=block;endFill=1;endSize=5;" if arrow else "endArrow=none;") + "startArrow=none;"
+              + ("dashed=1;" if dashed else ""))
+        cells.append(f'<mxCell id="{nid("e")}" value="" style="{st}" edge="1" parent="1"><mxGeometry relative="1" as="geometry">'
+                     f'<mxPoint x="{x1:.1f}" y="{y1:.1f}" as="sourcePoint"/><mxPoint x="{x2:.1f}" y="{y2:.1f}" as="targetPoint"/>'
+                     + (f'<Array as="points">{way}</Array>' if way else "") + "</mxGeometry></mxCell>")
+
+    def text_cell(s, x, y, size, weight, color, anchor="middle"):
+        w = D.tw(s, size) + 10
+        x0 = x - w / 2 if anchor == "middle" else x
+        st = (f"text;html=1;align={'center' if anchor == 'middle' else 'left'};verticalAlign=middle;whiteSpace=nowrap;"
+              f"fontFamily=Helvetica;fontSize={size:g};fontColor={color};" + ("fontStyle=1;" if weight >= 600 else ""))
+        vertex(nid("t"), D.math_html(s), st, x0, y - size - 1, w, size + 6)
+
+    def cube(cid, x, y, w, h, ox, oy, b, dashed=False):
+        s_ = max(4.0, (abs(ox) + abs(oy)) / 2)
+        st = (f"shape=cube;whiteSpace=wrap;html=1;flipH=1;size={s_:.0f};darkOpacity=0.05;darkOpacity2=0.12;"
+              f"fillColor={b['fill']};strokeColor={b['stroke']};strokeWidth=0.8;" + ("dashed=1;dashPattern=3 2;" if dashed else ""))
+        vertex(cid, "", st, x, y + oy, w + ox, h - oy)
+
+    if lay.get("title"):
+        text_cell(lay["title"], D.M, D.M + 18, 15, 700, col["ink"], "start")
+    for lk in lay.get("links", []):
+        edge([lk[:2], lk[2:]], col["link"], 0.5, arrow=False)
+    for e in lay["edges"]:
+        color = col["accent"] if e["kind"] in ("res", "res_tail") else col["edge"]
+        edge(e["points"], color, 1.2)
+        if e.get("branch"):
+            x, y = e["points"][0]
+            vertex(nid("d"), "", f"ellipse;fillColor={col['edge']};strokeColor=none;", x - 2.3, y - 2.3, 4.6, 4.6)
     for b in lay["blocks"]:
-        lines = b["lines"]
-        label = f"<b>{escape(lines[0])}</b>" + "".join(f"<br><span style=\"font-size:10px;color:{col['body']}\">{escape(x)}</span>"
-                                                       for x in lines[1:])
-        style = (f"rounded=1;arcSize=12;whiteSpace=wrap;html=1;fillColor={b['fill']};strokeColor={b['stroke']};"
-                 f"strokeWidth={1.6 if b['accent'] else 1.1};fontFamily=Helvetica;fontSize=12;fontColor={col['ink']};"
-                 + ("dashed=1;dashPattern=4 3;" if b["dashed"] else ""))
-        cells.append(f'<mxCell id="b_{b["id"]}" value="{attr(label)}" style="{style}" vertex="1" parent="1">'
-                     f'<mxGeometry x="{b["x"]:.1f}" y="{b["y"]:.1f}" width="{b["w"]:.1f}" height="{b["h"]:.1f}" as="geometry"/></mxCell>')
-    for k, e in enumerate(lay["edges"]):
-        if e["kind"] == "seq":
-            style = (f"endArrow=block;endFill=1;endSize=5;html=1;strokeColor={col['edge']};strokeWidth=1.3;"
-                     "exitX=1;exitY=0.5;exitDx=0;exitDy=0;entryX=0;entryY=0.5;entryDx=0;entryDy=0;")
-            cells.append(f'<mxCell id="e{k}" value="" style="{style}" edge="1" parent="1" source="b_{e["src"]}" target="b_{e["dst"]}">'
-                         '<mxGeometry relative="1" as="geometry"/></mxCell>')
+        cid = f"b_{b['id']}"
+        if b["geo"] == "slab":
+            cube(cid, b["x"], b["y"], b["w"], b["h"], b["ox"], b["oy"], b, b["dashed"])
+        elif b["geo"] in ("box", "stat"):
+            fill = "#FFFFFF" if b["geo"] == "stat" else b["fill"]
+            st = (f"rounded=1;arcSize={20 if b['geo'] == 'stat' else 14};whiteSpace=wrap;html=1;fillColor={fill};strokeColor={b['stroke']};"
+                  f"strokeWidth=0.9;fontFamily=Helvetica;fontSize={13 if b['geo'] == 'stat' else 11};fontColor={col['ink']};"
+                  + ("dashed=1;dashPattern=3 2;" if b["dashed"] else ""))
+            vertex(cid, D.math_html(b.get("inner", "")), st, b["x"], b["y"], b["w"], b["h"])
         else:
-            p = e["points"]
-            src = next(b for b in lay["blocks"] if b["id"] == e["src"])
-            dst = next(b for b in lay["blocks"] if b["id"] == e["dst"])
-            ex = (p[0][0] - src["x"]) / src["w"]
-            nx = (p[-1][0] - dst["x"]) / dst["w"]
-            way = "".join(f'<mxPoint x="{x:.1f}" y="{y:.1f}"/>' for x, y in p[1:-1])
-            style = (f"edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;endArrow=block;endFill=1;endSize=5;strokeColor={col['accent']};"
-                     f"strokeWidth=1.3;dashed=1;dashPattern=5 3;exitX={ex:.3f};exitY=0;exitDx=0;exitDy=0;entryX={nx:.3f};entryY=0;"
-                     f"entryDx=0;entryDy=0;fontSize=11;fontColor={col['accent']};labelBackgroundColor=#FFFFFF;")
-            cells.append(f'<mxCell id="e{k}" value="+" style="{style}" edge="1" parent="1" source="b_{e["src"]}" target="b_{e["dst"]}">'
-                         f'<mxGeometry relative="1" as="geometry"><Array as="points">{way}</Array></mxGeometry></mxCell>')
+            r = b.get("r", D.NEU_R)
+            for k, (x, y, dropped) in enumerate(b.get("neurons", [])):
+                st = (f"ellipse;html=1;fillColor={'#FFFFFF' if dropped else b['fill']};strokeColor={b['stroke']};strokeWidth=0.8;"
+                      + ("dashed=1;dashPattern=2 2;" if dropped else ""))
+                vertex(f"{cid}_{k}", "×" if dropped else "", st + f"fontSize=8;fontColor={b['stroke']};", x - r, y - r, 2 * r, 2 * r)
+            if b.get("dots"):
+                for dy in (-4.5, 0, 4.5):
+                    vertex(nid("d"), "", f"ellipse;fillColor={col['muted']};strokeColor=none;",
+                           b["dots"][0] - 1.25, b["dots"][1] + dy - 1.25, 2.5, 2.5)
+        for s_, x, y, size, weight, color in b.get("labels", []):
+            text_cell(s_, x, y, size, weight, color)
+    for a in lay.get("adds", []):
+        vertex(f"add_{a['to']}", "", f"shape=orEllipse;perimeter=ellipsePerimeter;html=1;fillColor=#FFFFFF;strokeColor={col['accent']};strokeWidth=1.1;",
+               a["cx"] - a["r"], a["cy"] - a["r"], 2 * a["r"], 2 * a["r"])
+    for it in lay.get("legend", []):
+        x, y = it["x"], it["y"] - 4
+        if it["type"] == "add":
+            vertex(nid("l"), "", f"shape=orEllipse;perimeter=ellipsePerimeter;fillColor=#FFFFFF;strokeColor={it['stroke']};", x, y - 5.5, 11, 11)
+        elif it["type"] == "stat":
+            vertex(nid("l"), "", f"rounded=1;fillColor=#FFFFFF;strokeColor={it['stroke']};", x, y - 5, 13, 10)
+        elif style == "blocks3d":
+            cube(nid("l"), x + 1, y - 6, 6, 11, 5, -3.5, it, it["type"] == "dropout")
+        elif style == "nodes":
+            vertex(nid("l"), "", f"ellipse;fillColor={it['fill']};strokeColor={it['stroke']};", x + 1, y - 5, 10, 10)
+        else:
+            vertex(nid("l"), "", f"rounded=1;fillColor={it['fill']};strokeColor={it['stroke']};", x, y - 5, 14, 10)
+        text_cell(it["label"], it["x"] + 20, it["y"], 10, 400, col["body"], "start")
     w, h = int(lay["width"]) + 1, int(lay["height"]) + 1
     now = _dt.datetime.now(_dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000Z")
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             f'<mxfile host="SPC-Research-Studio" modified="{now}" type="device">'
-            f'<diagram id="nnarch" name="{attr(lay["title"] or "network")}">'
+            f'<diagram id="nnarch" name="{_attr(lay.get("title") or "network")}">'
             f'<mxGraphModel dx="{w}" dy="{h}" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" '
             f'page="1" pageScale="1" pageWidth="{max(w, 827)}" pageHeight="{max(h, 583)}" math="0" shadow="0">'
             f'<root>{"".join(cells)}</root></mxGraphModel></diagram></mxfile>\n')
 
 
 # ====================================================================== PowerPoint
-def _polyline(sid: int, name: str, pts: List[Tuple[int, int]], color: str, line_w: int) -> str:
-    """一条带箭头的折线（自定义几何），残差连接用。"""
-    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+def _polyline(sid: int, name: str, pts: List[Tuple[int, int]], color: str, line_w: int, arrow: bool = True,
+              dash: bool = False) -> str:
+    """一条折线（自定义几何）；pts 可以是多段：[[(x, y), ...], ...] 时每段单独起笔（神经元连线合成一个形状）。"""
+    segs = pts if pts and isinstance(pts[0], list) else [pts]
+    xs = [p[0] for sg in segs for p in sg]
+    ys = [p[1] for sg in segs for p in sg]
     x0, y0 = min(xs), min(ys)
     w, h = max(max(xs) - x0, 1), max(max(ys) - y0, 1)
-    path = f'<a:moveTo><a:pt x="{pts[0][0] - x0}" y="{pts[0][1] - y0}"/></a:moveTo>' + "".join(
-        f'<a:lnTo><a:pt x="{x - x0}" y="{y - y0}"/></a:lnTo>' for x, y in pts[1:])
+    path = "".join(f'<a:moveTo><a:pt x="{sg[0][0] - x0}" y="{sg[0][1] - y0}"/></a:moveTo>' + "".join(
+        f'<a:lnTo><a:pt x="{x - x0}" y="{y - y0}"/></a:lnTo>' for x, y in sg[1:]) for sg in segs)
     return (f'<p:sp><p:nvSpPr><p:cNvPr id="{sid}" name="{escape(name)}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr>'
             f'<p:spPr><a:xfrm><a:off x="{x0}" y="{y0}"/><a:ext cx="{w}" cy="{h}"/></a:xfrm>'
             f'<a:custGeom><a:avLst/><a:gdLst/><a:ahLst/><a:cxnLst/><a:rect l="0" t="0" r="r" b="b"/>'
             f'<a:pathLst><a:path w="{w}" h="{h}" fill="none">{path}</a:path></a:pathLst></a:custGeom><a:noFill/>'
-            f'<a:ln w="{line_w}"><a:solidFill><a:srgbClr val="{color}"/></a:solidFill><a:prstDash val="dash"/><a:round/>'
-            '<a:tailEnd type="triangle" w="sm" len="sm"/></a:ln></p:spPr>'
+            f'<a:ln w="{line_w}"><a:solidFill><a:srgbClr val="{color}"/></a:solidFill>'
+            + ('<a:prstDash val="dash"/>' if dash else "") + '<a:round/>'
+            + ('<a:tailEnd type="triangle" w="sm" len="sm"/>' if arrow else "") + '</a:ln></p:spPr>'
             '<p:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="zh-CN"/></a:p></p:txBody></p:sp>')
 
 
@@ -185,40 +174,89 @@ def slide_xml(lay: Dict[str, Any]) -> str:
     from . import roadmap as R
     hx = R._hex
     col = lay["colors"]
+    style = lay.get("style", D.DEFAULT_STYLE)
     margin = 380000
-    title_h = 520000 if lay["title"] else 0
+    title_h = 520000 if lay.get("title") else 0
     avail_w, avail_h = R.SLIDE_W - 2 * margin, R.SLIDE_H - 2 * margin - title_h
     s = min(avail_w / lay["width"], avail_h / lay["height"], R.EMU_PER_PX * 1.6)
     offx = margin + (avail_w - lay["width"] * s) / 2
     offy = margin + title_h + (avail_h - lay["height"] * s) / 2
     X = lambda v: int(round(offx + v * s))  # noqa: E731
     Y = lambda v: int(round(offy + v * s))  # noqa: E731
-    L = lambda v: int(round(v * s))  # noqa: E731
+    L = lambda v: max(1, int(round(v * s)))  # noqa: E731
     pt = lambda px: max(500, min(2400, int(round(px * s / 12700 * 100))))  # noqa: E731
-    lw = lambda px: max(6350, min(28575, int(px * s)))  # noqa: E731
-    shapes, sid, ids = [], 2, {}
-    if lay["title"]:
-        shapes.append(R._sp(sid, "标题", margin, margin - 40000, avail_w, 520000, "rect", None, None,
+    lw = lambda px: max(3175, min(28575, int(px * s)))  # noqa: E731
+    empty = '<a:p><a:endParaRPr lang="zh-CN"/></a:p>'
+    shapes: List[str] = []
+    sid = [2]
+
+    def nxt():
+        sid[0] += 1
+        return sid[0] - 1
+
+    def label(s_, x, y, size, weight, color, anchor="middle"):
+        txt = D.unicode_text(s_)
+        w = D.tw(s_, size) + 12
+        x0 = x - w / 2 if anchor == "middle" else x
+        run = R._paras(txt, pt(size), pt(size), "ctr" if anchor == "middle" else "l", first_bold=weight >= 600, ink=hx(color))
+        shapes.append(R._sp(nxt(), f"文字 {txt[:20]}", X(x0), Y(y - size - 1), L(w), L(size + 6), "rect", None, None, run,
+                            txbox=True, ins=0))
+
+    def cube(x, y, w, h, ox, oy, b, name, dashed=False):
+        W, H = w + ox, h - oy
+        adj = int(100000 * ((abs(ox) + abs(oy)) / 2) / max(min(W, H), 1))
+        shapes.append(R._sp(nxt(), name, X(x), Y(y + oy), L(W), L(H), "cube", hx(b["fill"]), hx(b["stroke"]), empty,
+                            line_w=lw(0.8), dash=dashed, ins=0, adj=min(adj, 100000)))
+
+    if lay.get("title"):
+        shapes.append(R._sp(nxt(), "标题", margin, margin - 40000, avail_w, 520000, "rect", None, None,
                             R._paras(lay["title"], 2000, 2000, "l", ink=hx(col["ink"])), txbox=True, ins=0))
-        sid += 1
-    for b in lay["blocks"]:
-        body = R._paras("\n".join(b["lines"]), pt(12.5), pt(10.5), ink=hx(col["ink"]), body=hx(col["body"]))
-        shapes.append(R._sp(sid, f"层 {b['id']}", X(b["x"]), Y(b["y"]), L(b["w"]), L(b["h"]), "roundRect", hx(b["fill"]),
-                            hx(b["stroke"]), body, line_w=lw(1.6 if b["accent"] else 1.1), dash=b["dashed"], ins=36000, adj=12000))
-        ids[b["id"]] = sid
-        sid += 1
+    if lay.get("links"):
+        segs = [[(X(a), Y(b)), (X(c), Y(d))] for a, b, c, d in lay["links"]]
+        shapes.append(_polyline(nxt(), "神经元连线", segs, hx(col["link"]), lw(0.5), arrow=False))
     for e in lay["edges"]:
-        pts = [(X(x), Y(y)) for x, y in e["points"]]
-        if e["kind"] == "seq":
-            shapes.append(R._connector(sid, f"箭头 {e['src']}→{e['dst']}", pts, True, (ids[e["src"]], 3), (ids[e["dst"]], 1),
-                                       False, hx(col["edge"]), lw(1.3)))
+        color = col["accent"] if e["kind"] in ("res", "res_tail") else col["edge"]
+        shapes.append(_polyline(nxt(), f"{'残差' if e['kind'] == 'res' else '箭头'} {e['src']}→{e['dst']}",
+                                [(X(x), Y(y)) for x, y in e["points"]], hx(color), lw(1.2)))
+        if e.get("branch"):
+            x, y = e["points"][0]
+            shapes.append(R._sp(nxt(), "分支点", X(x - 2.3), Y(y - 2.3), L(4.6), L(4.6), "ellipse", hx(col["edge"]), None, empty, ins=0))
+    for b in lay["blocks"]:
+        name = f"层 {b['id']}"
+        if b["geo"] == "slab":
+            cube(b["x"], b["y"], b["w"], b["h"], b["ox"], b["oy"], b, name, b["dashed"])
+        elif b["geo"] in ("box", "stat"):
+            fill = "FFFFFF" if b["geo"] == "stat" else hx(b["fill"])
+            body = R._paras(D.unicode_text(b.get("inner", "")), pt(13 if b["geo"] == "stat" else 11), pt(11), first_bold=False,
+                            ink=hx(col["ink"]))
+            shapes.append(R._sp(nxt(), name, X(b["x"]), Y(b["y"]), L(b["w"]), L(b["h"]), "roundRect", fill, hx(b["stroke"]), body,
+                                line_w=lw(0.9), dash=b["dashed"], ins=0, adj=18000))
         else:
-            shapes.append(_polyline(sid, f"残差 {e['src']}→{e['dst']}", pts, hx(col["accent"]), lw(1.3)))
-            sid += 1
-            mx, my = (e["points"][1][0] + e["points"][2][0]) / 2, e["points"][1][1]
-            shapes.append(R._sp(sid, f"残差标记 {e['src']}→{e['dst']}", X(mx - 8), Y(my - 8), L(16), L(16), "ellipse", "FFFFFF",
-                                hx(col["accent"]), R._paras("+", pt(11), pt(11), ink=hx(col["accent"])), line_w=lw(1.0), ins=0))
-        sid += 1
+            r = b.get("r", D.NEU_R)
+            for x, y, dropped in b.get("neurons", []):
+                shapes.append(R._sp(nxt(), name, X(x - r), Y(y - r), L(2 * r), L(2 * r), "ellipse",
+                                    "FFFFFF" if dropped else hx(b["fill"]), hx(b["stroke"]), empty, line_w=lw(0.8), dash=bool(dropped), ins=0))
+            if b.get("dots"):
+                for dy in (-4.5, 0, 4.5):
+                    shapes.append(R._sp(nxt(), "省略", X(b["dots"][0] - 1.25), Y(b["dots"][1] + dy - 1.25), L(2.5), L(2.5), "ellipse",
+                                        hx(col["muted"]), None, empty, ins=0))
+        for s_, x, y, size, weight, color in b.get("labels", []):
+            label(s_, x, y, size, weight, color)
+    for a in lay.get("adds", []):
+        shapes.append(R._sp(nxt(), f"残差相加 {a['to']}", X(a["cx"] - a["r"]), Y(a["cy"] - a["r"]), L(2 * a["r"]), L(2 * a["r"]),
+                            "flowChartOr", "FFFFFF", hx(col["accent"]), empty, line_w=lw(1.1), ins=0))
+    for it in lay.get("legend", []):
+        x, y = it["x"], it["y"] - 4
+        if it["type"] == "add":
+            shapes.append(R._sp(nxt(), "图例", X(x), Y(y - 5.5), L(11), L(11), "flowChartOr", "FFFFFF", hx(it["stroke"]), empty, ins=0))
+        elif it["type"] == "stat":
+            shapes.append(R._sp(nxt(), "图例", X(x), Y(y - 5), L(13), L(10), "roundRect", "FFFFFF", hx(it["stroke"]), empty, ins=0))
+        elif style == "blocks3d":
+            cube(x + 1, y - 6, 6, 11, 5, -3.5, it, "图例", it["type"] == "dropout")
+        else:
+            shapes.append(R._sp(nxt(), "图例", X(x + (1 if style == "nodes" else 0)), Y(y - 5), L(10 if style == "nodes" else 14), L(10),
+                                "ellipse" if style == "nodes" else "roundRect", hx(it["fill"]), hx(it["stroke"]), empty, ins=0))
+        label(it["label"], it["x"] + 20, it["y"], 10, 400, col["body"], "start")
     return (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<p:sld xmlns:a="{R.NS_A}" xmlns:r="{R.NS_R}" xmlns:p="{R.NS_P}">'
             '<p:cSld><p:spTree><p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr>'
             '<p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
@@ -228,7 +266,7 @@ def slide_xml(lay: Dict[str, Any]) -> str:
 
 def to_pptx(lay: Dict[str, Any]) -> bytes:
     from . import roadmap as R
-    parts = R.pptx_parts({"title": (lay["title"] or "Network")[:80], "theme": lay["theme"], "nodes": [], "lanes": [], "edges": []})
+    parts = R.pptx_parts({"title": (lay.get("title") or "Network")[:80], "theme": lay["theme"], "nodes": [], "lanes": [], "edges": []})
     parts["ppt/slides/slide1.xml"] = slide_xml(lay)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:

@@ -12,7 +12,7 @@ name: 桌面安装包（Mac / Windows）
 on:
   workflow_dispatch:
   push:
-    branches: [main, claude/native-window]
+    branches: [main, claude/native-window, claude/account-corner]
     tags: ["v*"]          # 打 v1.2.3 这样的标签时也做一份（标签推送不看下面的 paths）
     paths:
       - "desktop/**"

@@ -12,7 +12,7 @@
 const CS = { list: null, plan: null, last: null, ds: null };
 const csEn = () => typeof LANG !== "undefined" && LANG === "en";
 const csT = (zh, en) => (csEn() ? en : zh);
-const CS_CHARTS = [["imr", "I-MR 图（单值-移动极差）", "I-MR"], ["xbar_r", "Xbar-R 图", "Xbar-R"], ["xbar_s", "Xbar-S 图", "Xbar-S"],
+const CS_CHARTS = [["imr", "I-MR 图（单值-移动极差）", "I-MR"], ["xbar_r", "X̄-R 图", "X̄-R"], ["xbar_s", "X̄-S 图", "X̄-S"],
   ["c", "C 图（缺陷数）", "c chart"], ["ewma", "EWMA 图", "EWMA"], ["cusum", "CUSUM 图", "CUSUM"]];
 
 function csMsg(node, text, err) { node.className = "msg" + (err ? " err" : text ? " ok" : ""); node.textContent = text || ""; }
@@ -119,7 +119,7 @@ function csSettings() {
   nums.forEach(c => col.append(el("option", { value: c }, c))); col.value = p.column;
   const chart = mk("csChart", csT("控制图", "Chart"), el("select", { id: "csChart" }));
   CS_CHARTS.forEach(([v, zh, en]) => chart.append(el("option", { value: v }, csEn() ? en : zh))); chart.value = p.chart;
-  const by = mk("csBy", csT("子组列（Xbar 图用）", "Subgroup column (Xbar charts)"), el("select", { id: "csBy" }));
+  const by = mk("csBy", csT("子组列（X̄ 图用）", "Subgroup column (X̄ charts)"), el("select", { id: "csBy" }));
   by.append(el("option", { value: "" }, csT("（不分子组）", "(none)")));
   (ds.columns || []).forEach(c => by.append(el("option", { value: c }, c))); by.value = p.by || "";
   const ph = mk("csPhase1", csT(p.subgrouped ? "第一阶段子组数" : "第一阶段点数", p.subgrouped ? "Phase I subgroups" : "Phase I points"),

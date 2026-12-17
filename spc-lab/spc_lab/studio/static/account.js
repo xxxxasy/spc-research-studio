@@ -2,7 +2,7 @@
 // 账号与安全（见 spc_lab/studio/auth.py）：
 // 1. 给页面里所有发往本站 /api/ 的 POST 请求自动加上 X-CSRF-Token 头（common.js 的 post()、上传文件等都不用改）；
 //    登录过期时（401）转到登录页。要放在其他脚本之前加载。
-// 2. 顶栏加一个“账号”按钮（显示是否登录、数据是否加密），菜单里有“账号与安全”和“退出登录”。
+// 2. 侧栏左下角是账号入口（显示是否登录、数据是否加密），菜单里有“账号与安全”和“退出登录”；顶栏不放账号按钮。
 // 3. 在“研究档案”页末尾加“账号与安全”：设置密码并加密、修改密码、重新生成恢复密钥、取消密码、退出登录。
 // 在线演示（浏览器里运行）没有这些接口：取状态失败时什么都不显示。
 (function () {
@@ -76,36 +76,45 @@
   }
   const mk = (tag, attrs, text) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
 
-  // ------------------------------------------------------------------ 顶栏按钮
+  // ------------------------------------------------------------------ 左下角的账号入口
+  // 账号、登录和加密状态放在侧栏左下角（原来写“只在你自己的电脑上运行”的位置），顶栏只留常用按钮。
+  // 以后有云端功能（同步、共享）也放在这里的菜单里。
   function renderTop() {
-    const bar = document.querySelector(".topactions");
-    if (!bar || !STATUS) return;
-    let wrap = document.getElementById("acctWrap");
-    if (!wrap) {
-      wrap = mk("span", { id: "acctWrap", style: "position:relative;display:inline-flex" });
-      bar.insertBefore(wrap, bar.firstChild);
-    }
-    wrap.textContent = "";
-    const s = STATUS;
-    const label = s.logged_in ? (s.mode === "multiuser" ? s.username : t("已登录", "Signed in")) : t("账号与安全", "Account & security");
-    const lock = s.encrypted ? t("（已加密）", " (encrypted)") : t("（未加密）", " (not encrypted)");
-    const btn = mk("button", { class: "btn-small", type: "button", id: "acctBtn", "aria-haspopup": "true",
-      title: s.encrypted ? t("个人数据已加密保存", "Personal data is stored encrypted")
-        : (s.crypto_note || t("数据未加密：在“研究档案 → 账号与安全”里设置密码后加密", "Data is not encrypted: set a password under Research profile → Account & security")) }, label + lock);
-    const menu = mk("div", { class: "hidden", role: "menu", style: "position:absolute;right:0;top:110%;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow);padding:6px;z-index:20;min-width:150px;display:flex;flex-direction:column;gap:4px" });
-    const go = mk("button", { class: "btn-small", type: "button", role: "menuitem" }, t("账号与安全", "Account & security"));
-    go.onclick = () => { menu.classList.add("hidden"); openSettings(); };
-    menu.append(go);
-    if (s.logged_in) {
-      const out = mk("button", { class: "btn-small", type: "button", role: "menuitem" }, t("退出登录", "Sign out"));
-      out.onclick = logout;
-      menu.append(out);
-    }
-    btn.onclick = (ev) => { ev.stopPropagation(); menu.classList.toggle("hidden"); };
-    document.addEventListener("click", () => menu.classList.add("hidden"));
-    wrap.append(btn, menu);
+    const old = document.getElementById("acctWrap");
+    if (old && old.closest(".topactions")) old.remove();   // 旧版本放在顶栏的按钮
     const foot = document.querySelector(".sidefoot");
-    if (foot && s.mode === "multiuser") foot.textContent = t("服务器版：登录后只看到自己的数据，个人数据按账号加密保存。", "Server edition: each account sees only its own data, stored encrypted per account.");
+    if (!foot || !STATUS) return;
+    const s = STATUS;
+    foot.textContent = "";
+    foot.classList.add("acctcorner");
+    const who = s.logged_in ? (s.mode === "multiuser" ? s.username : t("本机账号", "Local account"))
+      : t("本机使用 · 未登录", "Local use · not signed in");
+    let note;
+    if (s.mode === "multiuser") note = t("服务器版：只看到自己的数据，按账号加密保存", "Server edition: your own data only, encrypted per account");
+    else if (s.encrypted) note = t("数据只在这台电脑，已加密，不会上传", "Data stays on this computer, encrypted, never uploaded");
+    else note = t("数据只在这台电脑，不会上传", "Data stays on this computer, never uploaded");
+    const btn = mk("button", { type: "button", id: "acctBtn", class: "acctbtn", "aria-haspopup": "menu", "aria-expanded": "false",
+      title: s.encrypted ? t("个人数据已加密保存。点开管理账号与安全", "Personal data is stored encrypted. Click to manage account & security")
+        : (s.crypto_note || t("点开可以设置密码：设置后打开软件要先登录，个人数据同时加密", "Click to set a password: the app then asks you to sign in and encrypts your personal data")) });
+    const av = mk("span", { class: "acctav", "aria-hidden": "true" }, s.logged_in && s.mode === "multiuser" ? (s.username || "?").slice(0, 1).toUpperCase() : "");
+    if (!(s.logged_in && s.mode === "multiuser")) av.setAttribute("data-icon", "user");
+    const txt = mk("span", { class: "accttxt" });
+    txt.append(mk("b", {}, who), mk("small", {}, note));
+    btn.append(av, txt, mk("span", { class: "caret", "data-icon": "chevron", "aria-hidden": "true" }));
+    const menu = mk("div", { class: "acctmenu hidden", role: "menu" });
+    const item = (label, fn) => { const b = mk("button", { type: "button", role: "menuitem" }, label); b.onclick = () => { menu.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); fn(); }; menu.append(b); };
+    if (!s.logged_in && s.mode !== "multiuser")
+      item(s.crypto_available ? t("设置密码并加密数据", "Set a password and encrypt data") : t("设置登录密码", "Set a sign-in password"), openSettings);
+    item(t("账号与安全", "Account & security"), openSettings);
+    if (s.logged_in) item(t("退出登录", "Sign out"), logout);
+    menu.append(mk("div", { class: "acctnote" }, s.mode === "multiuser"
+      ? t("云端功能（同步、共享）以后也放在这里。", "Cloud features (sync, sharing) will also live here.")
+      : t("这是本机版，没有云端账号。以后有云端同步也放在这里。", "This is the local edition with no cloud account. Cloud sync, if added later, will live here.")));
+    btn.onclick = (ev) => { ev.stopPropagation(); const open = menu.classList.toggle("hidden"); btn.setAttribute("aria-expanded", open ? "false" : "true"); };
+    document.addEventListener("click", () => { menu.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); });
+    menu.addEventListener("click", (ev) => ev.stopPropagation());
+    foot.append(menu, btn);
+    if (typeof fillIcons === "function") fillIcons(foot);
   }
 
   function openSettings() {

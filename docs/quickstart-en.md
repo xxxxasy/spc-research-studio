@@ -26,7 +26,7 @@ The console opens at <http://127.0.0.1:8765>; if that port is busy it picks a fr
 
 The **Tutorials** page in the console has eight follow-along tutorials using the ten built-in sample datasets (three NIST measurement sets and seven simulated sets with fixed seeds). A five-minute start:
 
-1. Open **Control charts**. The shaft-diameter sample and the Xbar-R chart are preselected. Click **Draw chart**.
+1. Open **Control charts**. The shaft-diameter sample and the X̄-R chart are preselected. Click **Draw chart**.
 2. Read the **Interpretation** above the chart: a one-line conclusion, criteria (✓ / ✗), findings, cautions and next steps. It is rule-based and works offline.
 3. Click **+ Add to report**, open **Report & project**, click **Write draft by rules** and **Export Word**.
 
@@ -36,7 +36,7 @@ The **Tutorials** page in the console has eight follow-along tutorials using the
 |---|---|
 | Simulation & ARL | Processes (i.i.d., AR(1), non-normal, multivariate), faults and a library of charts (EWMA, CUSUM, MEWMA, MCUSUM, T², PCA, machine-learning charts); single paths and Monte Carlo ARL with common ARL₀ calibration |
 | Data | Import CSV / Excel, simulate data, select columns, drop missing rows, stack wide data, add subgroups |
-| Control charts | I-MR, Xbar-R, Xbar-S, P, NP, U, C, Laney P′/U′, Z-MR, run chart, Pareto, with run rules |
+| Control charts | I-MR, X̄-R, X̄-S, P, NP, U, C, Laney P′/U′, Z-MR, run chart, Pareto, with run rules |
 | Statistical analysis | Normality tests, capability (Cp, Cpk, Pp, Ppk, Cpm, PPM, Box-Cox), 12 hypothesis tests |
 | Multi-chart comparison | ARL₀, ARL₁, detection rate, delay, false alarms and fault localisation, on simulated or labelled data |
 | Forecasting models | Trend regression, ARIMA, Holt-Winters, grey GM(1,1), prediction intervals and residual charts |
