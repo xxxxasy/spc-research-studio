@@ -66,9 +66,21 @@ def parse_version(v: Any) -> Optional[Tuple[int, ...]]:
     return parts + (0,) * (4 - len(parts))
 
 
+def _is_prerelease(v: Any) -> bool:
+    """'1.2.3-beta'、'1.2.3rc1'、'1.2.3.dev0' 这类预发布版本；'1.2.3+build5' 这类构建号不算。"""
+    m = re.match(r"^\s*[vV]?\d+(?:\.\d+){0,3}(.*)$", str(v or ""))
+    rest = (m.group(1) if m else "").split("+", 1)[0].strip()
+    return bool(rest)
+
+
 def is_newer(latest: Any, current: Any) -> bool:
+    """按语义版本比较（忽略开头的 v）；数字部分相同时，正式版比同号的预发布版新。"""
     a, b = parse_version(latest), parse_version(current)
-    return bool(a and b and a > b)
+    if not (a and b):
+        return False
+    if a != b:
+        return a > b
+    return _is_prerelease(current) and not _is_prerelease(latest)
 
 
 def _safe_url(u: Any) -> str:

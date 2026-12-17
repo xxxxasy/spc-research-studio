@@ -86,14 +86,14 @@ def arch_label(os_name: str, machine: Optional[str] = None) -> str:
 
 
 def read_version() -> str:
-    """版本号：环境变量 SPC_VERSION → 标签 v1.2.3（GitHub Actions 的 GITHUB_REF_NAME）→ spc-lab/pyproject.toml。"""
+    """版本号：环境变量 SPC_VERSION → 标签 v1.2.3（GitHub Actions 的 GITHUB_REF_NAME）→ spc_lab/__init__.py 的 __version__。"""
     env = os.environ.get("SPC_VERSION", "").strip()
     if env:
         return env
     ref = os.environ.get("GITHUB_REF_NAME", "")
     if os.environ.get("GITHUB_REF_TYPE") == "tag" and re.fullmatch(r"v\d+(\.\d+)*([-.\w]*)", ref):
         return ref[1:]
-    m = re.search(r'^version\s*=\s*"([^"]+)"', (REPO / "spc-lab" / "pyproject.toml").read_text(encoding="utf-8"), re.M)
+    m = re.search(r'^__version__\s*=\s*"([^"]+)"', (REPO / "spc-lab" / "spc_lab" / "__init__.py").read_text(encoding="utf-8"), re.M)
     return m.group(1) if m else "0.0.0"
 
 

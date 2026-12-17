@@ -25,7 +25,16 @@ LAB = REPO / "spc-lab"
 NAME = "SPC 科研控制台"          # Mac 上 .app 的名字（程序坞、访达里显示的名字）
 FOLDER = "SPC-Console"           # 单文件夹版本的文件夹名（用英文，解压到任何电脑都不会乱码）
 EXE_NAME = "spc-console"
-VERSION = os.environ.get("SPC_VERSION", "0.2.0")
+
+
+def _read_version() -> str:
+    """版本号的唯一来源是 spc_lab/__init__.py 的 __version__（pyproject.toml 也从那里读）。"""
+    import re
+    m = re.search(r'^__version__\s*=\s*"([^"]+)"', (LAB / "spc_lab" / "__init__.py").read_text(encoding="utf-8"), re.M)
+    return m.group(1) if m else "0.0.0"
+
+
+VERSION = os.environ.get("SPC_VERSION") or _read_version()
 ICON_ICNS = os.environ.get("SPC_ICON_ICNS", "")
 ICON_ICO = os.environ.get("SPC_ICON_ICO", "")
 

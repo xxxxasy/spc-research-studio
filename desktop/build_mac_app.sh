@@ -14,7 +14,7 @@ APP_NAME="SPC 科研控制台"
 APP="$OUT_DIR/$APP_NAME.app"
 EXE_NAME="spc-console"
 BUNDLE_ID="local.spc-lab.console"
-VERSION="$(sed -n 's/^version = "\(.*\)"/\1/p' "$REPO/spc-lab/pyproject.toml" 2>/dev/null | head -n 1)"
+VERSION="$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$REPO/spc-lab/spc_lab/__init__.py" 2>/dev/null | head -n 1)"
 VERSION="${VERSION:-0.2.0}"
 
 say() { echo; echo "==> $*"; }

@@ -1,11 +1,10 @@
 [project]
 name = "spc-lab"
-version = "0.2.0"
+dynamic = ["version"]   # 版本号写在 spc_lab/__init__.py 的 __version__（唯一来源）
 description = "SPC 科研控制台：统计过程控制的仿真、控制图、过程能力、多元监控、可解释报警和报告，本地运行"
 requires-python = ">=3.10"
 dependencies = [
     "numpy>=1.26",
-    "scipy>=1.11",
 ]
 
 [project.scripts]
@@ -14,11 +13,16 @@ spc-studio = "spc_lab.studio.__main__:main"
 [project.optional-dependencies]
 claude = ["anthropic>=1,<2"]
 openai = ["openai>=1"]
-all = ["anthropic>=1,<2", "openai>=1"]
+crypto = ["cryptography>=42"]   # 设置密码后加密个人数据（AES-256-GCM）
+desktop = ["pywebview>=5"]      # 桌面版的独立程序窗口（没有时用默认浏览器打开）
+all = ["anthropic>=1,<2", "openai>=1", "cryptography>=42", "pywebview>=5"]
 
 [build-system]
 requires = ["setuptools>=68"]
 build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = {attr = "spc_lab.__version__"}
 
 [tool.setuptools.packages.find]
 include = ["spc_lab*"]
