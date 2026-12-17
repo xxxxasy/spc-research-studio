@@ -30,28 +30,28 @@ def erfc(x: Any) -> Any:
     """互补误差函数（逐元素 math.erfc，双精度准确）。标量输入返回 float。"""
     if np.ndim(x) == 0:
         return math.erfc(float(x))
-    return _ERFC(np.asarray(x, dtype=float)).astype(float)
+    return np.asarray(_ERFC(np.asarray(x, dtype=float)), dtype=float)
 
 
 def erf(x: Any) -> Any:
     """误差函数（逐元素 math.erf）。标量输入返回 float。"""
     if np.ndim(x) == 0:
         return math.erf(float(x))
-    return _ERF(np.asarray(x, dtype=float)).astype(float)
+    return np.asarray(_ERF(np.asarray(x, dtype=float)), dtype=float)
 
 
 def norm_cdf(x: Any) -> Any:
     """标准正态分布函数 Φ(x) = erfc(−x/√2)/2（双精度准确）。标量输入返回 float。"""
     if np.ndim(x) == 0:
         return 0.5 * math.erfc(-float(x) / SQRT2)
-    return 0.5 * _ERFC(-np.asarray(x, dtype=float) / SQRT2).astype(float)
+    return 0.5 * np.asarray(_ERFC(-np.asarray(x, dtype=float) / SQRT2), dtype=float)
 
 
 def norm_sf(x: Any) -> Any:
     """标准正态上尾概率 1 − Φ(x) = erfc(x/√2)/2（双精度准确）。标量输入返回 float。"""
     if np.ndim(x) == 0:
         return 0.5 * math.erfc(float(x) / SQRT2)
-    return 0.5 * _ERFC(np.asarray(x, dtype=float) / SQRT2).astype(float)
+    return 0.5 * np.asarray(_ERFC(np.asarray(x, dtype=float) / SQRT2), dtype=float)
 
 
 def _pdf1(z: float) -> float:
@@ -65,13 +65,13 @@ def norm_pdf(x: Any) -> Any:
     """标准正态密度。标量输入返回 float。"""
     if np.ndim(x) == 0:
         return _pdf1(float(x))
-    return _PDF(np.asarray(x, dtype=float)).astype(float)
+    return np.asarray(_PDF(np.asarray(x, dtype=float)), dtype=float)
 
 
 def norm_cdf_erf(x: Any) -> np.ndarray:
     """Φ(x) = 0.5·(1 + erf(x/√2))，返回数组。中心附近准确；尾部请用 norm_cdf / norm_sf。"""
     x = np.asarray(x, dtype=float)
-    return 0.5 * (1.0 + _ERF(x / SQRT2).astype(float))
+    return 0.5 * (1.0 + np.asarray(_ERF(x / SQRT2), dtype=float))
 
 
 def erfc_nr(x: Any) -> np.ndarray:
