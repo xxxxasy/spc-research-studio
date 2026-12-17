@@ -28,7 +28,7 @@ spc_lab（计算引擎，Python + numpy）
 3. 如果能 `import webview`（pywebview），打开标题为“SPC 科研控制台”的独立窗口（1360×880，最小 960×640），
    窗口关闭即关闭服务并退出；否则用默认浏览器打开，进程留在后台，直到收到 Ctrl+C / SIGTERM
    （`app.py --stop` 就是按状态文件里的进程号发送 SIGTERM）。
-4. 日志：`~/.spc-lab/desktop.log`（超过 1 MB 自动换新，保留上一份）。没有终端时（.app、pythonw）标准输出也写进日志，
+4. 日志：`~/.spc-lab/desktop.log`（超过 2 MB 自动换新，保留 3 份旧的 desktop.log.1…3）。没有终端时（.app、pythonw）标准输出也写进日志，
    出错时用系统对话框（macOS 的 osascript、Windows 的 MessageBox）提示。
 5. 设置 `SPC_LAB_HOME`（默认 `~/.spc-lab`）作为个人目录；工作目录切到 `spc-lab/`，与现有启动脚本一致。
 

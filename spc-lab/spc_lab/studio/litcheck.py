@@ -24,8 +24,11 @@ import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from ..log import get_logger
 from . import demo
 from .api import InputError
+
+_log = get_logger(__name__)
 
 USER_AGENT = "SPC-Lab-Console/0.2 (local research tool; literature check)"
 TIMEOUT = 8.0
@@ -320,10 +323,13 @@ def litcheck(req: Dict[str, Any]) -> Dict[str, Any]:
             res = SEARCHERS[s](query, n)
             return s, res, {"ok": True, "count": len(res), "seconds": round(time.time() - t0, 2)}
         except urllib.error.HTTPError as e:
+            _log.info("文献检索 %s：HTTP %s", s, e.code)
             return s, [], {"ok": False, "error": f"HTTP {e.code}"}
         except (urllib.error.URLError, TimeoutError, OSError) as e:
+            _log.info("文献检索 %s：连不上（%s）", s, getattr(e, "reason", e))
             return s, [], {"ok": False, "error": f"连不上（{getattr(e, 'reason', e)}）"}
         except (ValueError, ET.ParseError, KeyError, TypeError, AttributeError, IndexError) as e:
+            _log.warning("文献检索 %s：返回内容看不懂（%s: %s）", s, type(e).__name__, e)
             return s, [], {"ok": False, "error": f"返回内容看不懂（{type(e).__name__}）"}
 
     with ThreadPoolExecutor(max_workers=len(srcs)) as ex:

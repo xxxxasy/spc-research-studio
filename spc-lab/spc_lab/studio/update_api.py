@@ -24,6 +24,9 @@ from pathlib import Path
 from typing import Any, Dict, Optional, Tuple
 
 from .. import __version__
+from ..log import get_logger
+
+_log = get_logger(__name__)
 
 REPO = "xxxxasy/spc-research-studio"
 API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
@@ -97,8 +100,10 @@ def _fetch() -> Dict[str, Any]:
     except urllib.error.HTTPError as e:
         if e.code == 404:
             return {"status": "no_release"}
+        _log.info("检查更新：GitHub 返回 %s", e.code)
         return {"status": "error", "message": f"GitHub 返回 {e.code}"}
     except (urllib.error.URLError, OSError, ValueError) as e:
+        _log.info("检查更新：连不上 GitHub（%s: %s）", type(e).__name__, getattr(e, "reason", e))
         return {"status": "error", "message": f"连不上 GitHub（{type(e).__name__}）"}
     if not isinstance(rel, dict) or rel.get("draft"):
         return {"status": "no_release"}

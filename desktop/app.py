@@ -87,24 +87,50 @@ def state_file() -> Path:
     return home_dir() / "desktop.json"
 
 
+class _LogStream:
+    """没有终端时代替 sys.stdout / sys.stderr：按行写进日志（日志文件轮换时不会写到已关闭的文件上）。"""
+
+    def __init__(self, level: int) -> None:
+        self.level, self.buf, self.busy = level, "", False
+
+    def write(self, text: str) -> int:
+        if self.busy:   # 日志本身出错时 logging 会往 stderr 写，避免递归
+            return len(text)
+        self.busy = True
+        try:
+            self.buf += text
+            while "\n" in self.buf:
+                line, self.buf = self.buf.split("\n", 1)
+                if line.strip():
+                    log.log(self.level, line.rstrip())
+        finally:
+            self.busy = False
+        return len(text)
+
+    def flush(self) -> None:
+        pass
+
+    def isatty(self) -> bool:
+        return False
+
+
 def setup_logging() -> Path:
+    from logging.handlers import RotatingFileHandler
     home = home_dir()
     home.mkdir(parents=True, exist_ok=True)
     path = home / "desktop.log"
-    try:   # 日志超过 1 MB 就换一份，只保留上一份
-        if path.exists() and path.stat().st_size > 1_000_000:
-            path.replace(path.with_suffix(".log.1"))
-    except OSError:
-        pass
-    handler = logging.FileHandler(path, encoding="utf-8")
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
+    # 日志超过 2 MB 就换一份，保留 3 份旧的（desktop.log.1 … .3），运行很久也不会无限变大
+    handler = RotatingFileHandler(path, maxBytes=2_000_000, backupCount=3, encoding="utf-8")
+    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
     log.addHandler(handler)
     log.setLevel(logging.INFO)
+    lab = logging.getLogger("spc_lab")   # 引擎和控制台各模块的诊断信息（spc_lab/log.py）也写进同一个日志
+    lab.addHandler(handler)
+    lab.setLevel(logging.INFO)
     # 用 pythonw 或从 .app 启动时没有终端：把输出也写进日志，程序出错时有据可查
     if sys.stdout is None or sys.stderr is None:
-        stream = open(path, "a", encoding="utf-8", buffering=1)
-        sys.stdout = sys.stdout or stream
-        sys.stderr = sys.stderr or stream
+        sys.stdout = sys.stdout or _LogStream(logging.INFO)
+        sys.stderr = sys.stderr or _LogStream(logging.ERROR)
     return path
 
 
