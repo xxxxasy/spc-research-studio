@@ -25,6 +25,7 @@ from typing import Any, Callable, Dict, Optional, Tuple
 
 import numpy as np
 
+from . import jobctl
 from .charts import ChartSpec
 from .metrics import summarize
 from .process import IC, FaultSpec, ProcessSpec
@@ -395,6 +396,7 @@ def calibrate_mc_bisect(process: ProcessSpec, chart: ChartSpec, target: float, t
         cal = calibrate_h(process, chart, target, n, horizon, _derive(seed, chart_index, CAL_PURPOSE["bisect"], rnd),
                           chart_index)
         used += n
+        jobctl.report(min(0.9, used / float(max_runs)), f"校准第 {rnd} 轮（{n:,} 次运行）")
         history.append({"round": rnd, "n": n, "h": cal["h"], "calibration_arl0": cal["calibration_arl0"],
                         "calibration_se": cal.get("calibration_mcse")})
         precise = 2.0 * (cal.get("calibration_mcse") or math.inf) <= tolerance
@@ -468,6 +470,7 @@ def calibrate_robbins_monro(process: ProcessSpec, chart: ChartSpec, target: floa
     theta = math.log(h0)
     thetas = []
     for k in range(1, k_steps + 1):
+        jobctl.report(0.1 + 0.8 * k / k_steps, f"随机逼近第 {k}/{k_steps} 步")
         rl = simulate_run_lengths(process, chart, math.exp(theta), m, horizon,
                                   make_rng(seed, chart_index, CAL_PURPOSE["rm_step"], k))
         arl_hat = float(rl.run_length.mean())
@@ -499,12 +502,54 @@ def calibrate(process: ProcessSpec, chart: ChartSpec, target: Optional[float] = 
               method: str = "mc_bisect", seed: int = 1, chart_index: int = 0, n_runs: int = 2000,
               max_runs: int = 40000, horizon: Optional[int] = None, states: Optional[int] = None) -> Dict[str, Any]:
     """统一入口。返回 {method, h, arl0, arl0_se, n_runs, within_tolerance, iterations, note, ...}。
-    target 缺省时单变量 370、多元 200。"""
+    target 缺省时单变量 370、多元 200。
+
+    同一组设置（过程、控制图、目标、容差、方法、种子、序号、重复次数、预算、截断长度、状态数）的结果是确定的，
+    算过一次后从内存缓存（calcache）取，结果里多一个 cached: True，其余字段不变。"""
     target = float(target if target is not None else default_target(process))
     if not target > 1:
         raise ValueError("目标 ARL₀ 须大于 1")
     if not tolerance > 0:
         raise ValueError("容差须为正")
+    from . import calcache
+    key = _cal_key(process, chart, target, tolerance, method, seed, chart_index, n_runs, max_runs, horizon, states)
+    hit = calcache.get(key)
+    if hit is not None:
+        return hit
+    res = _calibrate(process, chart, target, tolerance, method, seed, chart_index, n_runs, max_runs, horizon, states)
+    calcache.put(key, res)
+    return res
+
+
+def _cal_key(process, chart, target, tolerance, method, seed, chart_index, n_runs, max_runs, horizon, states):
+    from . import calcache
+    return calcache.make_key("calibrate", process, chart, target=float(target), tolerance=float(tolerance),
+                             method=str(method), seed=int(seed), chart_index=int(chart_index), n_runs=int(n_runs),
+                             max_runs=int(max_runs), horizon=None if horizon is None else int(horizon),
+                             states=None if states is None else int(states))
+
+
+def calibration_lookup(process: ProcessSpec, chart: ChartSpec, target: float, tolerance: float = 1.0,
+                       method: str = "mc_bisect", seed: int = 1, chart_index: int = 0, n_runs: int = 2000,
+                       max_runs: int = 40000, horizon: Optional[int] = None,
+                       states: Optional[int] = None) -> Optional[Dict[str, Any]]:
+    """缓存里有这组设置（参数与 calibrate 相同，target 须已给定）的校准结果时返回它（带 cached: True），否则 None。"""
+    from . import calcache
+    return calcache.get(_cal_key(process, chart, float(target), tolerance, method, seed, chart_index, n_runs,
+                                 max_runs, horizon, states))
+
+
+def calibration_store(process: ProcessSpec, chart: ChartSpec, target: float, tolerance: float, method: str,
+                      seed: int, chart_index: int, n_runs: int, max_runs: int, horizon: Optional[int],
+                      states: Optional[int], result: Dict[str, Any]) -> None:
+    """把别处（例如子进程）算好的校准结果放进本进程的缓存。"""
+    from . import calcache
+    calcache.put(_cal_key(process, chart, float(target), tolerance, method, seed, chart_index, n_runs, max_runs,
+                          horizon, states), result)
+
+
+def _calibrate(process, chart, target, tolerance, method, seed, chart_index, n_runs, max_runs, horizon,
+               states) -> Dict[str, Any]:
     if method == "markov_chain":
         return calibrate_markov(process, chart, target, tolerance, states)
     from .reach import check_reachable
