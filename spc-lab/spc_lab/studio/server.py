@@ -26,6 +26,7 @@ from . import update_api
 from . import simfigs
 from . import nnarch_api
 from . import ml_api
+from . import jobs
 
 STATIC = Path(__file__).resolve().parent / "static"
 
@@ -110,6 +111,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **simfigs.ROUTES,   # 仿真实验的论文图数据
     **nnarch_api.ROUTES,   # 神经网络结构编辑器（方法设计）
     **ml_api.ROUTES,    # 质量控制图页的机器学习监控
+    **jobs.ROUTES,      # 后台任务：偏移扫描、ARL 评价可看进度、可取消
 }
 # 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
 knowledge.enable_meta_prior()

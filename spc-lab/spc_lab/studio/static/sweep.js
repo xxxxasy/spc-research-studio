@@ -233,7 +233,7 @@ async function sweepRun() {
   if (!req.charts.length) return fail(btn, msg, new Error("请先在“模拟”页选择至少一个控制图"));
   busy(btn, msg, "正在校准控制限并扫描偏移，请稍候……");
   try {
-    const res = await post("/api/sweep", req);
+    const res = await (typeof runJob === "function" ? runJob("sweep", "/api/sweep", req, msg) : post("/api/sweep", req));
     sweepLast = res; btn.disabled = false;
     msg.className = "msg";
     msg.textContent = `用时 ${res.seconds} 秒 · ${res.process} · 故障 ${res.fault_type}` + (res.tau > 1 ? `，τ=${res.tau}` : "") +

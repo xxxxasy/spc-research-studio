@@ -1,0 +1,264 @@
+"""后台任务：把耗时的计算（偏移扫描、ARL 评价等）放到后台线程里算，网页轮询进度，可以取消。
+
+    POST /api/jobs/start   {"kind": "sweep" | "arl" | "path", "payload": {...原接口的请求体...}}
+                           → {"job_id": "...", "state": "queued"}；当前环境不能开后台线程（浏览器里的在线演示）时
+                             返回 {"sync": true}，网页改用原来的同步接口
+    POST /api/jobs/status  {"job_id"} → {state, progress (0–1), message, seconds, result（完成时）, error, code（出错时）}
+                           state：queued 排队 / running 运行中 / done 完成 / error 出错 / cancelled 已取消
+    POST /api/jobs/cancel  {"job_id"} → 同 status；排队中的任务直接撤销，运行中的任务在下一次检查时停下
+    POST /api/jobs/list    {} → 当前账号的任务（不含结果）
+
+原来的同步接口（/api/sweep、/api/arl 等）不变。
+- 任务属于启动它的账号（多用户模式下按登录账号区分，别的账号查不到、取消不了），在启动时的账号上下文里运行
+  （数据目录、数据密钥都与同步接口一样）。
+- 后台线程数有上限（SPC_LAB_JOB_THREADS，缺省 2），多出来的排队；每个账号同时排队或运行的任务最多 MAX_ACTIVE 个。
+- 结束的任务保留 30 分钟（最多 50 个），过期或超出时先删最早的。
+- 运行中的任务超过 SPC_LAB_JOB_ABANDON_S 秒（缺省 120）没人查询进度（例如网页已关）就自动取消，免得白白占着 CPU。
+- 出错时的 code 与同步接口的状态码一致：400 输入有误、401 需要登录、422 目标不可达等、500 程序错误。
+"""
+from __future__ import annotations
+
+import contextvars
+import json
+import os
+import secrets
+import sys
+import threading
+import time
+import traceback
+from concurrent.futures import Future, ThreadPoolExecutor
+from typing import Any, Callable, Dict, List, Optional
+
+from ..engine import jobctl
+from . import resources
+
+KEEP_SECONDS = 30 * 60
+KEEP_MAX = 50
+MAX_ACTIVE = 4
+
+
+def _env_num(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+def _kind_fn(kind: str) -> Optional[Callable[[Dict[str, Any]], Dict[str, Any]]]:
+    """可以放到后台的接口（与同步接口是同一个函数）。"""
+    if kind == "sweep":
+        from .sweep import sweep_api
+        return sweep_api
+    if kind == "arl":
+        from .api import arl_study
+        return arl_study
+    if kind == "path":
+        from .api import path_demo
+        return path_demo
+    return EXTRA_KINDS.get(kind)
+
+
+EXTRA_KINDS: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {}   # 其他模块可以登记更多种类
+
+
+class _Token(jobctl.Token):
+    """任务的取消标志：除了用户点“取消”，运行中太久没人查询进度也算取消（网页关了）。"""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.last_seen = time.time()
+        self.abandoned = False
+
+    @property
+    def cancelled(self) -> bool:
+        if self._ev.is_set():
+            return True
+        if time.time() - self.last_seen > _env_num("SPC_LAB_JOB_ABANDON_S", 120.0):
+            self.abandoned = True
+            self._ev.set()
+            return True
+        return False
+
+
+class Job:
+    def __init__(self, kind: str, payload: Dict[str, Any], owner: str) -> None:
+        self.id = secrets.token_urlsafe(12)
+        self.kind, self.payload, self.owner = kind, payload, owner
+        self.token = _Token()
+        self.state = "queued"
+        self.result: Optional[Dict[str, Any]] = None
+        self.error: Optional[str] = None
+        self.code: Optional[int] = None
+        self.created = time.time()
+        self.started: Optional[float] = None
+        self.finished: Optional[float] = None
+        self.future: Optional[Future] = None
+
+    def view(self, with_result: bool = True) -> Dict[str, Any]:
+        now = time.time()
+        out: Dict[str, Any] = {"job_id": self.id, "kind": self.kind, "state": self.state,
+                               "progress": round(1.0 if self.state == "done" else self.token.progress, 4),
+                               "message": self.token.message,
+                               "seconds": round(((self.finished or now) - self.started) if self.started else 0.0, 2)}
+        if self.state == "running" and self.token._ev.is_set():
+            out["cancelling"] = True
+            out["message"] = "正在取消……"
+        if self.state == "error":
+            out.update({"error": self.error, "code": self.code})
+        if self.state == "cancelled":
+            out["message"] = "已取消（网页长时间没有查询进度）" if self.token.abandoned else "已取消"
+        if with_result and self.state == "done":
+            out["result"] = self.result
+        return out
+
+
+_JOBS: Dict[str, Job] = {}
+_LOCK = threading.Lock()
+_POOL: Optional[ThreadPoolExecutor] = None
+
+
+def _pool() -> ThreadPoolExecutor:
+    global _POOL
+    with _LOCK:
+        if _POOL is None:
+            n = int(max(1, _env_num("SPC_LAB_JOB_THREADS", 2)))
+            _POOL = ThreadPoolExecutor(max_workers=n, thread_name_prefix="spc-job")
+        return _POOL
+
+
+def _evict() -> None:
+    now = time.time()
+    with _LOCK:
+        ended = sorted((j for j in _JOBS.values() if j.finished is not None), key=lambda j: j.finished)
+        for j in ended:
+            if now - j.finished > KEEP_SECONDS:
+                _JOBS.pop(j.id, None)
+        ended = [j for j in ended if j.id in _JOBS]
+        for j in ended[:max(0, len(ended) - KEEP_MAX)]:
+            _JOBS.pop(j.id, None)
+
+
+def _error_code(e: BaseException) -> int:
+    """与网页服务（server.py）的同步接口同一套状态码。"""
+    from . import securestore
+    from .api import InputError
+    if isinstance(e, (InputError, json.JSONDecodeError, UnicodeDecodeError)):
+        return 400
+    if isinstance(e, securestore.LockedError):
+        return 401
+    if isinstance(e, RuntimeError):
+        return 422
+    return 500
+
+
+def _run(job: Job, fn: Callable[[Dict[str, Any]], Dict[str, Any]]) -> None:
+    with _LOCK:
+        if job.state != "queued":
+            return
+        job.state, job.started = "running", time.time()
+        job.token.last_seen = job.started
+    try:
+        with jobctl.use(job.token):
+            jobctl.check()
+            res = fn(job.payload)
+        with _LOCK:
+            job.result, job.state = res, "done"
+    except jobctl.JobCancelled:
+        with _LOCK:
+            job.state = "cancelled"
+    except Exception as e:  # 与同步接口一样把错误告诉网页；程序错误在终端打印详情
+        code = _error_code(e)
+        if code == 500:
+            traceback.print_exc()
+        msg = str(e) if code != 500 else f"计算出错：{type(e).__name__}: {e}"
+        if code == 401:
+            msg = "数据已加密，请先登录"
+        with _LOCK:
+            job.state, job.error, job.code = "error", msg, code
+    finally:
+        job.finished = time.time()
+        job.payload = {}
+
+
+def _input_error(msg: str):
+    from .api import InputError
+    return InputError(msg)
+
+
+def _get(req: Dict[str, Any]) -> Job:
+    jid = req.get("job_id")
+    if not isinstance(jid, str) or not jid:
+        raise _input_error("缺少任务编号 job_id")
+    with _LOCK:
+        job = _JOBS.get(jid)
+    if job is None or job.owner != resources.account_key():
+        raise _input_error("没有这个任务（可能已经过期，请重新运行）")
+    return job
+
+
+# ====================================================================== 接口
+def start(req: Dict[str, Any]) -> Dict[str, Any]:
+    kind = req.get("kind")
+    fn = _kind_fn(kind) if isinstance(kind, str) else None
+    if fn is None:
+        raise _input_error("任务种类须为 sweep（偏移扫描）、arl（ARL 评价）或 path（单路径演示）")
+    payload = req.get("payload")
+    if not isinstance(payload, dict):
+        raise _input_error("payload 须为 JSON 对象（与原接口的请求体相同）")
+    if sys.platform == "emscripten":   # 浏览器里的在线演示（Pyodide）没有线程：网页改用同步接口
+        return {"sync": True}
+    _evict()
+    owner = resources.account_key()
+    with _LOCK:
+        active = sum(1 for j in _JOBS.values() if j.owner == owner and j.state in ("queued", "running"))
+    if active >= MAX_ACTIVE:
+        raise _input_error(f"同时排队或运行的任务最多 {MAX_ACTIVE} 个，请等前面的任务结束或取消后再试")
+    job = Job(kind, payload, owner)
+    ctx = contextvars.copy_context()        # 带上当前账号（数据目录、数据密钥）
+    with _LOCK:
+        _JOBS[job.id] = job
+    try:
+        job.future = _pool().submit(ctx.run, _run, job, fn)
+    except RuntimeError:                    # 开不了线程（解释器正在退出等）：网页改用同步接口
+        with _LOCK:
+            _JOBS.pop(job.id, None)
+        return {"sync": True}
+    return {"job_id": job.id, "state": job.state}
+
+
+def status(req: Dict[str, Any]) -> Dict[str, Any]:
+    job = _get(req)
+    job.token.last_seen = time.time()
+    _evict()
+    return job.view()
+
+
+def cancel(req: Dict[str, Any]) -> Dict[str, Any]:
+    job = _get(req)
+    job.token.cancel()
+    with _LOCK:
+        if job.state == "queued" and job.future is not None and job.future.cancel():
+            job.state, job.finished = "cancelled", time.time()
+    return job.view(with_result=False)
+
+
+def list_jobs(req: Dict[str, Any]) -> Dict[str, Any]:
+    _evict()
+    owner = resources.account_key()
+    with _LOCK:
+        mine = sorted((j for j in _JOBS.values() if j.owner == owner), key=lambda j: j.created, reverse=True)
+    return {"jobs": [j.view(with_result=False) for j in mine]}
+
+
+def wait(job_id: str, timeout: float = 600.0) -> Dict[str, Any]:
+    """测试和脚本用：等任务结束（同时当作在查询进度），返回 status。"""
+    t0 = time.time()
+    while True:
+        st = status({"job_id": job_id})
+        if st["state"] in ("done", "error", "cancelled") or time.time() - t0 > timeout:
+            return st
+        time.sleep(0.05)
+
+
+ROUTES = {"/api/jobs/start": start, "/api/jobs/status": status, "/api/jobs/cancel": cancel,
+          "/api/jobs/list": list_jobs}
