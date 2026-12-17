@@ -29,13 +29,20 @@
   - 先用 ast 检查：不允许 import、while、lambda、类、with/try、推导式、global、以下划线开头的名字或属性、
     open/exec/eval/getattr 等函数；属性只允许 np.<白名单函数> 和数组的少数安全属性；for 只能遍历 range（有总次数上限），
     循环里有计时检查，单步太慢会中止并给出中文提示。
+  - 运行时防护：乘方、列表/字符串重复、整数相乘、左移和数组广播都有大小上限；不能递归调用 statistic/init；
+    不能建 dtype=object 的数组。
+  - 在 macOS / Linux 上，代码写法的“验证（试运行）”放在单独的子进程里做（限内存、限 CPU 时间、超时即结束，
+    见 spc_lab/sandbox/codestat.py），病态代码在进入控制台进程之前就被拦下；Windows 和安装包里仍在本进程里试运行。
+  - 服务器多用户模式（SPC_LAB_MULTIUSER=1）和在线演示（SPC_LAB_DEMO=1）不允许代码写法。
   - 注意：这是一层“便利防护”，帮你在自己电脑上及早发现写错的代码（死循环、误读写文件等），
     不是能抵御恶意代码的安全沙箱。请只运行你自己写的或已经读过的代码。
 """
 from __future__ import annotations
 
 import ast
+import copy
 import math
+import os
 import re
 import time
 from types import SimpleNamespace
@@ -44,7 +51,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 import numpy as np
 
 LIMITS = {"text_len": 20000, "params": 10, "statements": 60, "range": 100_000, "array_elems": 10_000_000,
-          "call_seconds": 2.0}
+          "call_seconds": 2.0, "seq_elems": 10_000_000, "int_bits": 10_000}
 DIRECTIONS = ("upper", "two_sided")
 FAMILIES = ("univariate", "multivariate")
 KINDS = ("formula", "code")
@@ -53,6 +60,21 @@ _NAME_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_]{0,31}$")
 
 class CustomStatError(ValueError):
     """自定义统计量写法或运行出错（中文说明，直接显示给用户）。"""
+
+
+CODE_BLOCKED = ("服务器版和在线演示不能运行“代码”写法的自定义统计量（代码会在服务器上执行）。"
+                "请改用“公式”写法，或下载本机版使用代码写法。")
+
+
+def _truthy(v: Optional[str]) -> bool:
+    return (v or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def code_blocked() -> Optional[str]:
+    """服务器多用户模式或在线演示时返回不允许代码写法的原因；本机单用户返回 None。"""
+    if _truthy(os.environ.get("SPC_LAB_MULTIUSER")) or _truthy(os.environ.get("SPC_LAB_DEMO")):
+        return CODE_BLOCKED
+    return None
 
 
 # ====================================================================== 公共：向量/标量的广播
@@ -541,6 +563,8 @@ def check_code(text: str) -> ast.Module:
         if isinstance(node, ast.Name):
             if node.id.startswith("_"):
                 raise CustomStatError(f"第 {node.lineno} 行：名字不能以下划线开头（{node.id}）")
+            if node.id in ("statistic", "init"):
+                raise CustomStatError(f"第 {node.lineno} 行：不能在代码里引用或递归调用 {node.id}（递归请改成 for 循环）")
             if node.id in FORBIDDEN_NAMES:
                 raise CustomStatError(f"第 {node.lineno} 行：不允许使用 {node.id}")
             if isinstance(node.ctx, ast.Store) and node.id in ("np", "mahal", "white", "range"):
@@ -551,6 +575,10 @@ def check_code(text: str) -> ast.Module:
             _check_attr(node)
         if isinstance(node, ast.Constant) and isinstance(node.value, (bytes, complex)):
             raise CustomStatError(f"第 {node.lineno} 行：不支持这种常数")
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and _OBJECT_DTYPE_RE.match(node.value.strip()):
+            raise CustomStatError(f"第 {node.lineno} 行：不支持 object 类型的数组（dtype={node.value!r}）")
+        if isinstance(node, ast.keyword) and node.arg == "dtype":
+            _check_dtype(node.value)
         if isinstance(node, ast.For):
             it = node.iter
             if not (isinstance(it, ast.Call) and isinstance(it.func, ast.Name) and it.func.id == "range"):
@@ -560,6 +588,20 @@ def check_code(text: str) -> ast.Module:
         if isinstance(node, ast.AugAssign) and isinstance(node.op, ast.Pow):
             raise CustomStatError(f"第 {node.lineno} 行：请把 a **= b 写成 a = a ** b")
     return ast.fix_missing_locations(_Guard().visit(tree))
+
+
+_OBJECT_DTYPE_RE = re.compile(r"^([|<>=]?O\d*|object_?)$")
+_DTYPE_NAMES = {"float", "int", "bool"}
+_DTYPE_STRS = {"float", "float64", "float32", "f8", "f4", "int", "int64", "int32", "i8", "i4", "bool"}
+
+
+def _check_dtype(v: ast.AST) -> None:
+    """dtype= 只允许常见的数值类型（float、int、bool 等），不允许 object 等可以装任意 Python 对象的类型。"""
+    if isinstance(v, ast.Name) and v.id in _DTYPE_NAMES:
+        return
+    if isinstance(v, ast.Constant) and isinstance(v.value, str) and v.value.strip() in _DTYPE_STRS:
+        return
+    raise CustomStatError(f"第 {getattr(v, 'lineno', '?')} 行：dtype 只能是 float、int、bool 或 \"float64\" 等数值类型")
 
 
 def _check_attr(node: ast.Attribute) -> None:
@@ -580,7 +622,12 @@ def _check_attr(node: ast.Attribute) -> None:
 
 
 class _Guard(ast.NodeTransformer):
-    """在每个 for 循环体开头插入计时检查；把乘方改成带上限的函数（防止巨大整数乘方卡死）。"""
+    """在每个 for 循环体开头插入计时检查；把乘方、乘法、加法、左移改成带大小上限的函数
+    （防止巨大整数、超长列表/字符串和超大广播数组把内存或时间耗尽）。"""
+
+    _WRAP = {ast.Pow: "_spc_pow", ast.Mult: "_spc_mul", ast.Add: "_spc_add", ast.Sub: "_spc_sub",
+             ast.Div: "_spc_div", ast.LShift: "_spc_lshift"}
+    _IWRAP = {ast.Mult: "_spc_imul", ast.Add: "_spc_iadd", ast.Sub: "_spc_isub", ast.LShift: "_spc_lshift"}
 
     def visit_For(self, node):
         self.generic_visit(node)
@@ -590,9 +637,21 @@ class _Guard(ast.NodeTransformer):
 
     def visit_BinOp(self, node):
         self.generic_visit(node)
-        if isinstance(node.op, ast.Pow):
-            return ast.copy_location(ast.Call(ast.Name("_spc_pow", ast.Load()), [node.left, node.right], []), node)
+        fn = self._WRAP.get(type(node.op))
+        if fn:
+            return ast.copy_location(ast.Call(ast.Name(fn, ast.Load()), [node.left, node.right], []), node)
         return node
+
+    def visit_AugAssign(self, node):
+        """a *= b 改成 a = _spc_imul(a, b)：先检查大小，再原地运算（numpy 数组、列表仍是原地修改，含义不变）。"""
+        self.generic_visit(node)
+        fn = self._IWRAP.get(type(node.op))
+        if not fn:
+            return node
+        load = copy.deepcopy(node.target)
+        load.ctx = ast.Load()
+        call = ast.Call(ast.Name(fn, ast.Load()), [load, node.value], [])
+        return ast.fix_missing_locations(ast.copy_location(ast.Assign([node.target], call), node))
 
 
 def _guard_size(shape) -> None:
@@ -607,7 +666,20 @@ def _guard_size(shape) -> None:
 def _sized(fn):
     def f(shape, *a, **k):
         _guard_size(shape)
-        return fn(shape, *a, **k)
+        return _no_object(fn(shape, *a, **k))
+    return f
+
+
+def _no_object(out):
+    dt = getattr(out, "dtype", None)
+    if dt is not None and getattr(dt, "hasobject", False):
+        raise CustomStatError("不支持 object 类型的数组：数组里只能放数字")
+    return out
+
+
+def _objsafe(fn):
+    def f(*a, **k):
+        return _no_object(fn(*a, **k))
     return f
 
 
@@ -618,15 +690,143 @@ def _safe_arange(*a, **k):
     return np.arange(*a, **k)
 
 
+def _safe_eye(N, M=None, *a, **k):
+    _guard_size((N, N if M is None else M))
+    return _no_object(np.eye(N, M, *a, **k))
+
+
+def _safe_diag(v, *a, **k):
+    shp = getattr(v, "shape", None)
+    if shp is None:
+        try:
+            shp = (len(v),)
+        except TypeError:
+            shp = ()
+    if len(shp) == 1:
+        _guard_size((shp[0], shp[0]))
+    return np.diag(v, *a, **k)
+
+
+def _safe_outer(a, b, *x, **k):
+    _guard_size((np.size(a), np.size(b)))
+    return np.outer(a, b, *x, **k)
+
+
+def _is_pyint(v) -> bool:
+    return isinstance(v, int) and not isinstance(v, bool)
+
+
+def _int_like(v) -> bool:
+    return isinstance(v, (int, np.integer)) and not isinstance(v, (bool, np.bool_))
+
+
+_SEQ = (list, tuple, str, bytes, bytearray)
+
+
+def _seq_check(n: int) -> None:
+    if n > LIMITS["seq_elems"]:
+        raise CustomStatError(f"列表或字符串太长（{n:,} 个元素，上限 {LIMITS['seq_elems']:,}）："
+                              "请用 numpy 数组代替列表重复")
+
+
+def _int_check(bits: int) -> None:
+    if bits > LIMITS["int_bits"]:
+        raise CustomStatError("整数太大（超过上限）：请改用浮点数（例如 2.0 而不是 2）")
+
+
+def _bcast(a, b) -> None:
+    sa, sb = getattr(a, "shape", None), getattr(b, "shape", None)
+    if sa is None or sb is None or sa == sb or not isinstance(sa, tuple) or not isinstance(sb, tuple):
+        return
+    try:
+        shp = np.broadcast_shapes(sa, sb)
+    except ValueError:
+        return   # 形状对不上：交给 numpy 报它自己的错
+    if math.prod(shp) > LIMITS["array_elems"]:
+        raise CustomStatError(f"数组运算的结果太大（形状 {shp}，上限 {LIMITS['array_elems']:,} 个元素）")
+
+
+def _check_mul(a, b) -> None:
+    if isinstance(a, _SEQ) and _int_like(b):
+        _seq_check(len(a) * max(int(b), 0))
+    elif isinstance(b, _SEQ) and _is_pyint(a):
+        _seq_check(len(b) * max(a, 0))
+    elif _is_pyint(a) and _is_pyint(b):
+        _int_check(a.bit_length() + b.bit_length())
+    else:
+        _bcast(a, b)
+
+
+def _check_add(a, b) -> None:
+    if isinstance(a, _SEQ) and isinstance(b, _SEQ):
+        _seq_check(len(a) + len(b))
+    else:
+        _bcast(a, b)
+
+
+def _spc_mul(a, b):
+    _check_mul(a, b)
+    return a * b
+
+
+def _spc_add(a, b):
+    _check_add(a, b)
+    return a + b
+
+
+def _spc_sub(a, b):
+    _bcast(a, b)
+    return a - b
+
+
+def _spc_div(a, b):
+    _bcast(a, b)
+    return a / b
+
+
+def _spc_imul(a, b):
+    _check_mul(a, b)
+    a *= b
+    return a
+
+
+def _spc_iadd(a, b):
+    _check_add(a, b)
+    a += b
+    return a
+
+
+def _spc_isub(a, b):
+    _bcast(a, b)
+    a -= b
+    return a
+
+
+def _spc_lshift(a, b):
+    if _is_pyint(a) and _int_like(b):
+        _int_check(a.bit_length() + max(int(b), 0))
+    return a << b
+
+
 def _spc_pow(a, b):
     if isinstance(a, int) and isinstance(b, int) and not isinstance(a, bool) and abs(b) > 64 and abs(a) > 1:
         raise CustomStatError("整数乘方的指数太大")
+    if _is_pyint(a) and _is_pyint(b) and b > 0:
+        _int_check(a.bit_length() * b)
+    _bcast(a, b)
     return a ** b
+
+
+_GUARD_FUNCS = {"_spc_pow": _spc_pow, "_spc_mul": _spc_mul, "_spc_add": _spc_add, "_spc_sub": _spc_sub,
+                "_spc_div": _spc_div, "_spc_imul": _spc_imul, "_spc_iadd": _spc_iadd, "_spc_isub": _spc_isub,
+                "_spc_lshift": _spc_lshift}
 
 
 def _np_namespace() -> SimpleNamespace:
     d = {k: getattr(np, k) for k in NP_ALLOWED if k != "linalg" and hasattr(np, k)}
-    d.update(zeros=_sized(np.zeros), ones=_sized(np.ones), full=_sized(np.full), arange=_safe_arange)
+    d.update(zeros=_sized(np.zeros), ones=_sized(np.ones), full=_sized(np.full), arange=_safe_arange,
+             eye=_safe_eye, diag=_safe_diag, outer=_safe_outer, array=_objsafe(np.array), asarray=_objsafe(np.asarray),
+             full_like=_objsafe(np.full_like))
     d["linalg"] = SimpleNamespace(**{k: getattr(np.linalg, k) for k in LINALG_ALLOWED})
     return SimpleNamespace(**d)
 
@@ -672,7 +872,7 @@ class CodeStat:
         self.clock = _Clock(time_limit or LIMITS["call_seconds"])
         self.ctx = Ctx()
         g: Dict[str, Any] = {"__builtins__": dict(_SAFE_BUILTINS), "np": _NP, "_spc_tick": self.clock.tick,
-                             "_spc_pow": _spc_pow,
+                             **_GUARD_FUNCS,
                              "mahal": lambda v: self.ctx.mahal(v), "white": lambda v: self.ctx.white(v)}
         try:
             exec(compile(tree, "<自定义统计量>", "exec"), g)  # noqa: S102  已经过白名单检查（见模块说明）
@@ -746,6 +946,9 @@ def compile_definition(defn: Dict[str, Any], time_limit: Optional[float] = None)
     if kind == "formula":
         return FormulaStat(defn.get("text", ""), defn.get("params"), defn.get("init"))
     if kind == "code":
+        why = code_blocked()
+        if why:
+            raise CustomStatError(why)
         return CodeStat(defn.get("text", ""), defn.get("params"), time_limit)
     raise CustomStatError("写法须为 formula（公式）或 code（代码）")
 
@@ -803,7 +1006,29 @@ def _mv_cov(p: int, corr: float) -> np.ndarray:
 
 def validate(defn: Dict[str, Any], dim: int = 1, corr: float = 0.5, n: int = 400, T: int = 200, seed: int = 20261214,
              shift: float = 1.0, time_limit: Optional[float] = None, preview_len: int = 150) -> Dict[str, Any]:
-    """编译并在模拟的在控 / 偏移数据上试运行。返回 {ok, errors, warnings, ic_summary, oc_summary, preview, ...}。"""
+    """编译并在模拟的在控 / 偏移数据上试运行。返回 {ok, errors, warnings, ic_summary, oc_summary, preview, ...}。
+
+    代码写法在支持的平台上先放到受限的子进程里试运行（见 spc_lab/sandbox/codestat.py）：
+    内存、CPU 时间和总时间都有上限，超限就判为不通过，不会拖垮控制台进程。"""
+    if defn.get("kind") == "code" and not code_blocked():
+        try:
+            check_code(defn.get("text", ""))
+        except CustomStatError:
+            pass   # 静态检查不通过：下面照常编译并返回同样的错误（不会执行任何代码）
+        else:
+            from ..sandbox import codestat
+            res = codestat.validate_isolated(defn, dim=dim, corr=corr, n=n, T=T, seed=seed, shift=shift,
+                                             time_limit=time_limit, preview_len=preview_len)
+            if res is not None:
+                return res
+    return _validate(defn, dim=dim, corr=corr, n=n, T=T, seed=seed, shift=shift, time_limit=time_limit,
+                     preview_len=preview_len)
+
+
+def _validate(defn: Dict[str, Any], dim: int = 1, corr: float = 0.5, n: int = 400, T: int = 200,
+              seed: int = 20261214, shift: float = 1.0, time_limit: Optional[float] = None,
+              preview_len: int = 150) -> Dict[str, Any]:
+    """validate 的实际计算（本进程里；隔离子进程里也调用这个）。"""
     errors: List[str] = []
     warnings: List[str] = []
     out: Dict[str, Any] = {"ok": False, "errors": errors, "warnings": warnings}

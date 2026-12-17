@@ -138,6 +138,11 @@ def _definition(req: Dict[str, Any]) -> Dict[str, Any]:
     kind = req.get("kind", "formula")
     if kind not in cs.KINDS:
         raise InputError("写法须为 formula（公式）或 code（代码）")
+    if kind == "code":   # 服务器多用户模式和在线演示：代码会在服务器上执行，不允许
+        from . import demo
+        demo.guard("code_stat")
+        if cs.code_blocked():
+            raise InputError(cs.code_blocked())
     text = req.get("text")
     if not isinstance(text, str):
         raise InputError("缺少公式或代码文本")
