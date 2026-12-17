@@ -12,11 +12,14 @@ from .check import check_plugin_source
 
 RUNNER = Path(__file__).resolve().parent / "run.py"
 SAFE_ENV_KEYS = ("PATH", "LANG", "LC_ALL", "TMPDIR", "HOME")
+# Windows 上 Python 启动离不开 SYSTEMROOT（取随机数种子等），临时目录也要用 TEMP/TMP；这些都不是密钥。
+WINDOWS_ENV_KEYS = ("SYSTEMROOT", "WINDIR", "TEMP", "TMP", "USERPROFILE", "PATHEXT", "COMSPEC")
 
 
 def child_env() -> Dict[str, str]:
     """子进程环境：只保留少数基础变量，任何密钥类变量都不会传入。"""
-    env = {k: os.environ[k] for k in SAFE_ENV_KEYS if k in os.environ}
+    keys = SAFE_ENV_KEYS + (WINDOWS_ENV_KEYS if os.name == "nt" else ())
+    env = {k: os.environ[k] for k in keys if k in os.environ}
     env["OMP_NUM_THREADS"] = "1"
     env["PYTHONDONTWRITEBYTECODE"] = "1"
     return env
