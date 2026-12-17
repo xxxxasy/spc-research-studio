@@ -721,7 +721,8 @@ class StaticTextTests(unittest.TestCase):
         i18n = (STATIC / "i18n.js").read_text(encoding="utf-8")
         for k in ("第一阶段与控制限", "剔除失控点后重算", "EWMA 图（指数加权移动平均）", "第二阶段（监控）"):
             self.assertIn(f'"{k}"', i18n, k)
-        self.assertNotIn('"we": 92', (STATIC.parent / "interpret.py").read_text(encoding="utf-8"))
+        for f in (STATIC.parent / "interpret").glob("*.py"):
+            self.assertNotIn('"we": 92', f.read_text(encoding="utf-8"), f.name)
 
 
 if __name__ == "__main__":

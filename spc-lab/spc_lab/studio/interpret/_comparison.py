@@ -1,0 +1,199 @@
+"""多图对比的解读。"""
+from __future__ import annotations
+
+from typing import Any, Dict, List
+
+from ._common import _B, _f
+
+
+# ---------------------------------------------------------------- 多图对比
+def compare(r: Dict[str, Any]) -> Dict[str, Any]:
+    if r.get("mode") == "labeled":
+        return _compare_labeled(r)
+    b = _B()
+    res = r.get("results") or []
+    if not res:
+        b.headline("没有结果。", "No results.", "info")
+        return b.out()
+    target, W = r.get("target_arl0"), r.get("window")
+    ced = r.get("metric") == "ced"
+    mz, me = ("CED", "CED") if ced else ("ARL₁", "ARL₁")
+    bad = [x["name"] for x in res if x.get("status") == "off_target"]
+    for f in r.get("failed") or []:
+        b.add("cautions", f"{f.get('display') or f['name']} 没有结果：{f['error']}",
+              f"{f.get('display') or f['name']} has no result: {(f.get('info') or {}).get('message_en') or f['error']}")
+    for x in res:
+        st = x.get("status")
+        b.check(st == "ok" if st != "imprecise" else None,
+                f"{x['name']}：ARL₀ = {_f(x.get('arl0'), 1)} ± {_f(x.get('arl0_mcse'), 1)}，为目标 {_f(target, 0)} 的 {_f(x.get('arl0_ratio'), 3)} 倍",
+                f"{x['name']}: ARL₀ = {_f(x.get('arl0'), 1)} ± {_f(x.get('arl0_mcse'), 1)}, {_f(x.get('arl0_ratio'), 3)} × the target {_f(target, 0)}")
+    best = r.get("best") or []
+    names = [bb["best"] for bb in best if bb.get("best")]
+    for j, bb in enumerate(best):
+        if not bb.get("best"):
+            continue
+        i = next(k for k, x in enumerate(res) if x["name"] == bb["best"])
+        o = res[i]["oc"][j]
+        v = o.get("ced") if ced else o.get("arl")
+        tie = bb.get("ties") or []
+        dr = o.get("detect_rate")
+        zh = f"δ = {_f(bb['delta'], 2)}：{bb['best']} 最快，{mz} = {_f(v, 3)}，{W} 个点内检出 {_pct(dr)}"
+        en = f"δ = {_f(bb['delta'], 2)}: {bb['best']} is fastest, {me} = {_f(v, 3)}, detects {_pct(dr)} within {W} points"
+        if tie:
+            zh += "；" + "、".join(tie) + " 与它的差别在成对比较中不显著，可视为相当。"
+            en += "; " + ", ".join(tie) + (" is" if len(tie) == 1 else " are") + " not significantly different in the paired comparison."
+        else:
+            zh += "，成对比较显著优于其他图。"
+            en += ", significantly better than the others in the paired comparison."
+        b.add("findings", zh, en)
+    if names and len(set(names)) == 1:
+        b.headline(f"{names[0]} 在所有偏移量下都最快；各图的 ARL₀ 已校准到同一目标 {_f(target, 0)}。",
+                   f"{names[0]} is fastest at every shift size; all charts were calibrated to the same ARL₀ target {_f(target, 0)}.",
+                   "good" if not bad else "warn")
+    elif names:
+        small, large = names[0], names[-1]
+        b.headline(f"小偏移时 {small} 最快，大偏移时 {large} 最快，没有一张图处处最好。",
+                   f"{small} is fastest for small shifts and {large} for large ones; no chart is best everywhere.",
+                   "good" if not bad else "warn")
+    fa = [x for x in res if x.get("p_false_in_window") is not None]
+    if fa:
+        worst = max(fa, key=lambda x: x["p_false_in_window"])
+        b.add("findings", f"在控时前 {W} 个点内误报的概率约为 {_pct(worst['p_false_in_window'])}（{worst['name']} 最高），每点误报率约 1/ARL₀。",
+              f"In control, the chance of a false alarm within the first {W} points is about {_pct(worst['p_false_in_window'])} (highest for {worst['name']}); the per-point false-alarm rate is about 1/ARL₀.")
+    if ced:
+        hi = [x["name"] for x in res if any((o.get("p_false_before_tau") or 0) > 0.2 for o in x["oc"])]
+        b.add("findings", f"故障从第 τ = {r['tau']} 个点开始，延迟只统计故障前没有误报的运行。",
+              f"The fault starts at τ = {r['tau']}; delays count only runs without a false alarm before it.")
+        if hi:
+            b.add("cautions", "这些图在故障发生前就有超过 20% 的运行误报，实际使用时要考虑：" + "、".join(hi),
+                  "These charts false-alarm in over 20% of runs before the fault starts: " + ", ".join(hi))
+    loc = r.get("localization")
+    if loc:
+        if loc.get("trivial"):
+            b.add("cautions", "所有变量同时偏移，任何一个变量都算“定位正确”，定位准确率没有参考价值。把偏移方向设为“只移动第 1 个变量”可以评价定位。",
+                  "All variables shift together, so any variable counts as correct and localization accuracy is not informative. Set the shift to the first variable only to evaluate localization.")
+        else:
+            for d in loc["by_delta"]:
+                accs = [(c.get("accuracy"), res[i]["name"]) for i, c in enumerate(d["charts"]) if c.get("accuracy") is not None]
+                if accs:
+                    lo_, hi_ = min(accs), max(accs)
+                    b.add("findings", f"δ = {_f(d['delta'], 2)}：报警后判断偏移变量（真实为 x{','.join(map(str, loc['true_vars']))}）的准确率 {_pct(lo_[0])}–{_pct(hi_[0])}，{hi_[1]} 最高。",
+                          f"δ = {_f(d['delta'], 2)}: after the alarm, the shifted variable (truly x{','.join(map(str, loc['true_vars']))}) is identified correctly {_pct(lo_[0])}–{_pct(hi_[0])} of the time, best for {hi_[1]}.")
+            b.check(None, f"定位方法：报警前各变量 EWMA（λ=0.2）的{'条件' if loc['method'] == 'conditional' else '边际'}标准化值取最大者，{loc['n_paths']} 条路径",
+                    f"Localization: largest {'conditional' if loc['method'] == 'conditional' else 'marginal'} standardized EWMA (λ=0.2) before the alarm, {loc['n_paths']} paths")
+            if loc["n_paths"] < 200:
+                b.add("cautions", f"定位只用了 {loc['n_paths']} 条路径，准确率的误差约 ±{_pct(0.5 / (loc['n_paths'] ** 0.5) * 2)}。",
+                      f"Localization used only {loc['n_paths']} paths; accuracy is uncertain by about ±{_pct(0.5 / (loc['n_paths'] ** 0.5) * 2)}.")
+    if bad:
+        b.level = "warn"
+        b.add("cautions", "这些图的 ARL₀ 偏离目标，和其他图比较不公平：" + "、".join(bad),
+              "These charts missed the ARL₀ target, so comparing them is unfair: " + ", ".join(bad))
+    cens = [x["name"] for x in res if any((o.get("censored") or 0) > 0 for o in x["oc"])]
+    if cens:
+        b.add("cautions", "有运行到最大长度仍未报警，表中是受限均值：" + "、".join(cens),
+              "Some runs reached the maximum length without an alarm; the table shows restricted means: " + ", ".join(cens))
+    if any(x.get("status") == "imprecise" for x in res):
+        b.add("next", "有图的 ARL₀ 验证精度不足（相对误差超过 3%）：把精度调到“标准”或“精细”再跑。",
+              "Some ARL₀ checks are imprecise (relative error above 3%): rerun with the standard or fine precision.")
+    n_oc = (r.get("sizes") or {}).get("n_oc", 0)
+    if n_oc and n_oc < 2000:
+        b.add("next", f"现在每个偏移只跑了 {n_oc} 次，正式写论文前把重复次数调大再跑一次。",
+              f"Only {n_oc} runs per shift so far; increase the number of runs before reporting results.")
+    b.add("next", "同一个种子可以完全复现这张表；在“模拟”页改过程、故障或控制图后回到这里重新对比。",
+          "The same seed reproduces this table exactly; change the process, fault or charts on the Simulation page and compare again.")
+    return b.out()
+
+
+def _pct(v: Any) -> str:
+    if v is None:
+        return "—"
+    return f"{100 * float(v):.1f}%"
+
+
+def labeled_winner(top: Dict[str, Any], others: List[Dict[str, Any]]):
+    """带标签数据的胜者判定：top 胜过某图，当且仅当
+       故障段检出率的 95% 区间分开（top 下限 > 对方上限），或检出率区间重叠但平均延迟区间分开（top 上限 < 对方下限）
+       且 top 的误报率区间不在对方之上（top 下限 ≤ 对方上限）。
+    返回 (是否胜过全部, 区间重叠、无法区分的图)。没有区间的旧结果按点估计比较。"""
+    close = []
+    for x in others:
+        st, sx = top.get("segment_rate_ci"), x.get("segment_rate_ci")
+        dt, dx = top.get("mean_delay_ci"), x.get("mean_delay_ci")
+        ft, fx = top.get("false_alarm_ci"), x.get("false_alarm_ci")
+        if st is None or sx is None:
+            continue
+        if st[0] > sx[1]:
+            continue
+        fa_ok = ft is None or fx is None or ft[0] <= fx[1]
+        if dt and dx and dt[1] < dx[0] and fa_ok:
+            continue
+        close.append(x)
+    return (not close), close
+
+
+def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
+    b = _B()
+    res = r.get("results") or []
+    if not res:
+        b.headline("没有结果。", "No results.", "info")
+        return b.out()
+    b.check(None, f"用前 {r['phase1']} 行正常数据估计均值和{'协方差' if len(r['columns']) > 1 else '标准差'}，之后 {r['n_ic']} 个正常点、{r['n_oc']} 个故障点（{r['n_segments']} 段故障）用于评价",
+            f"The first {r['phase1']} normal rows estimate the mean and {'covariance' if len(r['columns']) > 1 else 'SD'}; the remaining {r['n_ic']} normal points and {r['n_oc']} fault points ({r['n_segments']} fault segments) are used for evaluation")
+    b.check(None, "控制限" + ("按目标 ARL₀ 用蒙特卡洛校准（假设标准化后近似独立正态）" if r["calibration"] == "simulated" else "取第一阶段统计量的 1 − 1/ARL₀ 分位数"),
+            "Limits " + ("calibrated by Monte Carlo to the ARL₀ target (assuming roughly independent normal data after standardizing)" if r["calibration"] == "simulated" else "set at the 1 − 1/ARL₀ quantile of the phase I statistics"))
+
+    def score(x):
+        return ((x.get("segments_detected") or 0), -(x.get("mean_delay") or 1e9), -(x.get("false_alarm_rate") or 0))
+    ranked = sorted(res, key=score, reverse=True)
+    top = ranked[0]
+    target = r.get("target_arl0") or 370
+    nm = lambda x: x.get("display") or x["name"]
+    ci_txt = lambda c, pct: (f"（95% 区间 {_pct(c[0])}–{_pct(c[1])}）" if pct else f"（95% 区间 {_f(c[0], 3)}–{_f(c[1], 3)}）") if c else ""
+    ci_en = lambda c, pct: (f" (95% CI {_pct(c[0])}–{_pct(c[1])})" if pct else f" (95% CI {_f(c[0], 3)}–{_f(c[1], 3)})") if c else ""
+    for x in res:
+        far = x.get("false_alarm_rate")
+        b.add("findings",
+              f"{nm(x)}：检出 {x['segments_detected']}/{x['n_segments']} 段故障{ci_txt(x.get('segment_rate_ci'), True)}，平均延迟 {_f(x.get('mean_delay'), 3)} 点{ci_txt(x.get('mean_delay_ci'), False)}，故障点检出率 {_pct(x.get('detect_rate_points'))}，正常点误报率 {_pct(far)}（{x['false_alarms']} 次）{ci_txt(x.get('false_alarm_ci'), True)}。",
+              f"{nm(x)}: detects {x['segments_detected']}/{x['n_segments']} fault segments{ci_en(x.get('segment_rate_ci'), True)}, mean delay {_f(x.get('mean_delay'), 3)} points{ci_en(x.get('mean_delay_ci'), False)}, {_pct(x.get('detect_rate_points'))} of fault points flagged, {_pct(far)} false alarms on normal points ({x['false_alarms']}){ci_en(x.get('false_alarm_ci'), True)}.")
+    hi_fa = [nm(x) for x in res if (x.get("false_alarm_rate") or 0) > 3.0 / target and x["false_alarms"] >= 3]
+    level = "good" if top["segments_detected"] == top["n_segments"] and not hi_fa else "warn"
+    clear, close = labeled_winner(top, [x for x in res if x is not top])
+    if len(res) == 1:
+        b.headline(f"{nm(top)}：检出 {top['segments_detected']}/{top['n_segments']} 段故障，平均延迟 {_f(top.get('mean_delay'), 3)} 点。",
+                   f"{nm(top)}: detects {top['segments_detected']}/{top['n_segments']} fault segments with a mean delay of {_f(top.get('mean_delay'), 3)} points.", level)
+    elif clear:
+        b.headline(f"{nm(top)} 综合最好，且 95% 区间与其他图分开：检出 {top['segments_detected']}/{top['n_segments']} 段故障，平均延迟 {_f(top.get('mean_delay'), 3)} 点。",
+                   f"{nm(top)} does best overall and its 95% intervals separate from the other charts: detects {top['segments_detected']}/{top['n_segments']} fault segments with a mean delay of {_f(top.get('mean_delay'), 3)} points.", level)
+    else:
+        b.headline(f"差异不显著：{nm(top)} 排在第一，但与 {'、'.join(nm(x) for x in close)} 的检出率和延迟区间重叠，不能判定谁更好。",
+                   f"No significant difference: {nm(top)} ranks first, but its detection-rate and delay intervals overlap with {', '.join(nm(x) for x in close)}, so no winner can be declared.", "warn")
+    if r.get("ci_note"):
+        b.add("cautions", r["ci_note"]["zh"], r["ci_note"]["en"])
+    if hi_fa:
+        b.add("cautions", "这些图在正常数据上的误报率明显高于 1/ARL₀，说明第一阶段数据不能很好代表正常状态，或数据有自相关、非正态：" + "、".join(hi_fa),
+              "These charts false-alarm on normal data far more often than 1/ARL₀, so phase I may not represent normal operation well, or the data are autocorrelated or non-normal: " + ", ".join(hi_fa))
+    if r.get("lag1") is not None and abs(r["lag1"]) >= 0.3:
+        b.add("cautions", f"第一阶段数据的一阶自相关为 {_f(r['lag1'], 2)}，按独立数据校准的控制限会误报偏多；可以考虑残差图或改用经验校准。",
+              f"Phase I data have lag-1 autocorrelation {_f(r['lag1'], 2)}; limits calibrated for independent data will false-alarm too often. Consider residual charts or empirical calibration.")
+    if r["phase1"] < 100:
+        b.add("cautions", f"第一阶段只有 {r['phase1']} 行，参数估计误差会让实际误报率偏离目标。",
+              f"Phase I has only {r['phase1']} rows; estimation error will make the actual false-alarm rate differ from the target.")
+    if r.get("has_ml"):
+        b.add("cautions", "机器学习控制图是用模拟的标准正态数据训练的，不是用你的第一阶段数据训练的。",
+              "Machine-learning charts were trained on simulated standard normal data, not on your phase I data.")
+    if r.get("calibration") == "empirical" and r["phase1"] < 5 * target:
+        b.add("cautions", f"经验校准用第一阶段统计量的分位数，第一阶段只有 {r['phase1']} 行，少于 5 × ARL₀，控制限不太稳定。",
+              f"Empirical calibration uses a quantile of phase I statistics; phase I has only {r['phase1']} rows, under 5 × ARL₀, so the limits are unstable.")
+    locs = [(x["name"], x["localization"]) for x in res if x.get("localization")]
+    if locs:
+        chk = [(n, l) for n, l in locs if l.get("accuracy") is not None]
+        if chk:
+            n_, l_ = max(chk, key=lambda t: t[1]["accuracy"])
+            b.add("findings", f"故障定位：按故障变量列核对，{n_} 报警后判对的比例最高，为 {_pct(l_['accuracy'])}（{l_['checked']} 段）。",
+                  f"Fault localization checked against the cause column: {n_} is right most often, {_pct(l_['accuracy'])} ({l_['checked']} segments).")
+        else:
+            b.add("next", "如果数据里有一列写明每段故障是哪个变量引起的，选为“故障变量列”就能评价定位准确率。",
+                  "If the data have a column naming the variable behind each fault, choose it as the cause column to score localization.")
+    if r.get("dropped"):
+        b.add("cautions", f"有 {r['dropped']} 行因缺失值或标签为空被去掉。", f"{r['dropped']} rows with missing values or empty labels were dropped.")
+    return b.out()

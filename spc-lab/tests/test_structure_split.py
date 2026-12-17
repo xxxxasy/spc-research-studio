@@ -31,6 +31,20 @@ class KnowledgePackageTests(unittest.TestCase):
         from setuptools import find_packages
         pkgs = find_packages(where=str(ROOT), include=["spc_lab*"])
         self.assertIn("spc_lab.studio.knowledge", pkgs)
+        self.assertIn("spc_lab.studio.interpret", pkgs)
+
+
+class InterpretPackageTests(unittest.TestCase):
+    def test_old_names_reexported(self):
+        from spc_lab.studio import interpret as I
+        from spc_lab.studio.interpret import _B, _f   # sweep.py、repro.py 这样导入
+        self.assertTrue(hasattr(I, "__path__"))
+        for name in ("normality", "capability", "hypothesis", "arl_study", "path_demo", "control_chart", "compare",
+                     "labeled_winner", "forecast", "optimize", "multivariate", "gauge", "glm", "alarm", "health",
+                     "phrase", "term_table", "angles", "ALPHA_DEFAULT", "_pe", "_p"):
+            self.assertTrue(callable(getattr(I, name)) or name == "ALPHA_DEFAULT", name)
+        self.assertEqual(_f(1.23456, 2), I._f(1.23456, 2))
+        self.assertIs(_B, I._B)
 
 
 if __name__ == "__main__":
