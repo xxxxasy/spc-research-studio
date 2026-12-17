@@ -16,7 +16,9 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Dict
+import threading
+from collections import OrderedDict
+from typing import Any, Dict, Optional
 
 import numpy as np
 
@@ -48,7 +50,26 @@ def _logsumexp(a: np.ndarray, axis: int) -> np.ndarray:
 
 
 TRAIN_PURPOSE = 7  # 与校准(1)/验证(2)/失控评价(3)/单路径(9)的随机流区分开
-_TRAINED: Dict[Any, Dict[str, Any]] = {}  # 同一过程、同一参数只训练一次
+# 同一过程、同一参数只训练一次：线程安全的 LRU（最多 _TRAINED_MAX 个模型，满了删最久没用的，不再整个清空）
+_TRAINED: "OrderedDict[Any, Dict[str, Any]]" = OrderedDict()
+_TRAINED_LOCK = threading.Lock()
+_TRAINED_MAX = 64
+
+
+def _trained_get(key: Any) -> Optional[Dict[str, Any]]:
+    with _TRAINED_LOCK:
+        v = _TRAINED.get(key)
+        if v is not None:
+            _TRAINED.move_to_end(key)
+        return v
+
+
+def _trained_put(key: Any, state: Dict[str, Any]) -> None:
+    with _TRAINED_LOCK:
+        _TRAINED[key] = state
+        _TRAINED.move_to_end(key)
+        while len(_TRAINED) > _TRAINED_MAX:
+            _TRAINED.popitem(last=False)
 
 
 class MLChart(Chart):
@@ -132,15 +153,14 @@ class MLChart(Chart):
             raise ValueError(f"{self.title}需要至少 {self.min_dim} 个变量")
         key = (self.key, tuple(sorted(self.params.items())),
                tuple(sorted((k, repr(v)) for k, v in process.to_dict().items())), dim)
-        if key not in _TRAINED:
+        hit = _trained_get(key)
+        if hit is None:
             ps = ProcessState(process, 1, make_rng(self.seed, TRAIN_PURPOSE))
             X = np.stack([ps.step()[0] for _ in range(self.n_train)])
             self.fit(X)
-            if len(_TRAINED) > 64:
-                _TRAINED.clear()
-            _TRAINED[key] = dict(self.__dict__)
+            _trained_put(key, dict(self.__dict__))
         else:
-            self.__dict__.update(_TRAINED[key])
+            self.__dict__.update(hit)
         return self
 
     def _ready(self):
