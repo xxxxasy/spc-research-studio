@@ -389,7 +389,7 @@ class WiringTests(unittest.TestCase):
         self.assertIn('id="nnBox"', html)
         self.assertIn('src="/static/nnarch.js"', html)
         common = read(STATIC, "common.js")
-        self.assertIn('pages: ["method", "nn", "knowledge", "cc", "opt"]', common)
+        self.assertIn('pages: ["method", "nn", "explain", "knowledge", "cc", "opt"]', common)
         self.assertRegex(common, r'\bnn: "network"')
         self.assertRegex(common, r'\bnn: "神经网络结构')
         self.assertRegex(common, r"\n  network: '")
