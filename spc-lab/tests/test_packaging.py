@@ -627,10 +627,13 @@ class WorkflowTests(unittest.TestCase):
 
     def test_build_desktop(self):
         text, data = self._load("build-desktop.yml")
-        for needle in ("macos-15", "macos-15-intel", "windows-latest", "workflow_dispatch", "claude/native-window", "pywebview==",
-                       '"v*"', "pyinstaller==", "numpy==", "build_installer.py", "/api/presets",
+        for needle in ("macos-15", "macos-15-intel", "windows-latest", "workflow_dispatch", '"claude/**"',
+                       '"v*"', "-c spc-lab/constraints.txt", "build_installer.py", "/api/presets",
                        "upload-artifact", "spc_lab.studio --check", "choco install innosetup"):
             self.assertIn(needle, text)
+        pins = (REPO / "spc-lab" / "constraints.txt").read_text(encoding="utf-8")   # 版本统一写在约束文件里
+        for needle in ("pywebview==", "pyinstaller==", "numpy==2.5.5", "cryptography=="):
+            self.assertIn(needle, pins)
         active = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
         self.assertNotIn("secrets.", active)   # 不含任何签名密钥
         if data is not None:

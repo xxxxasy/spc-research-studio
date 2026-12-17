@@ -1,0 +1,18 @@
+# 固定第三方依赖的版本（pip 约束文件）：测试（.github/workflows/tests.yml）、桌面安装包
+# （build-desktop.yml）和在线演示站（pages-demo.yml）都用它，保证各处装到同一版本。
+#   python -m pip install -c spc-lab/constraints.txt numpy cryptography pytest
+# 约束文件只限定版本、不会额外安装任何包；升级某个依赖时改这里一处即可。
+#
+# numpy 2.5 起要求 Python ≥ 3.12（2.3/2.4 要求 ≥ 3.11）；本软件支持 Python ≥ 3.10，
+# 因此老版本 Python 用各自能装的最新 numpy（测试矩阵里的 3.10 就按这一行安装）。
+numpy==2.5.5; python_version >= "3.12"
+numpy==2.4.6; python_version == "3.11"
+numpy==2.2.6; python_version < "3.11"
+cryptography==50.0.1      # 设置密码后加密个人数据（AES-256-GCM）
+pywebview==6.2.1          # 桌面版的独立程序窗口（Mac 用系统 WebKit，Windows 用系统 Edge WebView2）
+pyinstaller==6.22.3       # 制作桌面安装包
+pytest==9.1.1
+# scipy 只在测试里用作独立的参考值（tests/test_engine.py），软件本身不依赖它
+scipy==1.18.1; python_version >= "3.12"
+scipy==1.17.1; python_version == "3.11"
+scipy==1.15.3; python_version < "3.11"

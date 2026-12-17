@@ -36,7 +36,7 @@ jobs:
           python-version: "3.12"
 
       - name: 安装 numpy（生成接口清单和测试要用）
-        run: python -m pip install "numpy==2.5.5"
+        run: python -m pip install -c spc-lab/constraints.txt numpy
 
       - name: 测试（演示模式、演示包内容、接口清单）
         working-directory: spc-lab
