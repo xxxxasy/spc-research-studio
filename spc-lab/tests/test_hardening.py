@@ -4,6 +4,7 @@
 import http.client
 import json
 import os
+import sys
 import stat
 import tempfile
 import threading
@@ -121,6 +122,7 @@ class IsolationTests(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertNotIn("isolated", r)
 
+    @unittest.skipIf(sys.platform == "darwin", "macOS 不执行 RLIMIT_AS，只靠总时间上限")
     def test_memory_limit(self):
         codestat.ISOLATION.update(mem_bytes=1024 ** 3, wall_seconds=20)
         t0 = time.perf_counter()
@@ -331,7 +333,8 @@ class LaunchTokenTests(ServerBase):
         self.assertEqual(server.launch_url("http://127.0.0.1:1/", "abc"), "http://127.0.0.1:1/?t=abc")
         server.save_launch_token(4321, "abc123")
         f = Path(self.tmp) / "launch" / "4321.token"
-        self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
+        if os.name != "nt":   # Windows 不用 Unix 权限位
+            self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
         self.assertEqual(server.read_launch_token(4321), "abc123")
         server.clear_launch_token(4321, "other")
         self.assertTrue(f.exists())

@@ -222,7 +222,7 @@ for (const f of ["common.js"]) vm.runInThisContext(fs.readFileSync(dir + "/" + f
 
 
 def run_node(scenario):
-    out = subprocess.run(["node", "-e", FAKE_DOM + scenario, str(STATIC)], capture_output=True, text=True, timeout=60)
+    out = subprocess.run(["node", "-", str(STATIC)], input="process.argv.splice(1, 1);\n" + FAKE_DOM + scenario, capture_output=True, text=True, timeout=60)
     if out.returncode:
         raise AssertionError(out.stderr or out.stdout)
     return json.loads(out.stdout.strip().splitlines()[-1])

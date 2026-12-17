@@ -473,7 +473,7 @@ class FrontendTests(unittest.TestCase):
         with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:
             json.dump(out, f, ensure_ascii=False)
         try:
-            res = subprocess.run(["node", "-e", FAKE_DOM, str(STATIC), f.name], capture_output=True, text=True, timeout=30)
+            res = subprocess.run(["node", "-", str(STATIC), f.name], input="process.argv.splice(1, 1);\n" + FAKE_DOM, capture_output=True, text=True, timeout=30)
         finally:
             os.unlink(f.name)
         self.assertEqual(res.returncode, 0, res.stderr)

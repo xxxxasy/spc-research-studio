@@ -34,7 +34,7 @@ jobs:
       - name: 安装依赖（版本见 spc-lab/constraints.txt）
         run: |
           python -m pip install --upgrade pip
-          python -m pip install -c constraints.txt numpy scipy cryptography pytest "anthropic>=1,<2" "openai>=1"
+          python -m pip install -c constraints.txt numpy scipy cryptography pytest setuptools "anthropic>=1,<2" "openai>=1"
           python -c "import sys, numpy, cryptography; print(sys.version); print('numpy', numpy.__version__); print('cryptography', cryptography.__version__)"
       - name: 运行测试（引擎对照 R spc 基准、路由、沙箱、编排器离线空跑、AES 加密）
         run: python -m pytest -q tests

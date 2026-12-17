@@ -251,7 +251,8 @@ class ZoteroTests(Base):
         self.assertEqual(calls[0][2], key)            # 密钥只放在不随跳转转发的请求头里
         f = Path(r["settings_file"])
         self.assertTrue(f.is_file())
-        self.assertEqual(oct(f.stat().st_mode & 0o777), "0o600")
+        if os.name != "nt":   # Windows 不用 Unix 权限位
+            self.assertEqual(oct(f.stat().st_mode & 0o777), "0o600")
         # 重新加载（模拟重启）后还记得
         R.ZOTERO.__init__()
         st = R.zotero_api({"action": "status"})

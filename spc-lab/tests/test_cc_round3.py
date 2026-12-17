@@ -527,7 +527,7 @@ const svgTexts = (root) => root.querySelectorAll("text").map(t => t.textContent)
             post_ = r"""
 } catch (e) { console.log(JSON.stringify({ error: String(e && e.stack || e) })); } })();
 """
-            out = subprocess.run(["node", "-e", self.FAKE_DOM + pre + scenario + post_, str(STATIC)], capture_output=True,
+            out = subprocess.run(["node", "-", str(STATIC)], input="process.argv.splice(1, 1);\n" + self.FAKE_DOM + pre + scenario + post_, capture_output=True,
                                  text=True, timeout=60, env={**os.environ, "CC_JSON": tmp.name})
         finally:
             os.unlink(tmp.name)

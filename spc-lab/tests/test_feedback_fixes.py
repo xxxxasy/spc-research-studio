@@ -65,7 +65,7 @@ const body={nodeType:1,matches:()=>false,hasAttribute:()=>false,childNodes:[node
 const out=[]; for (const l of ["en","zh","en","zh"]) { LANG=l; i18nNode(body); out.push(node.nodeValue); }
 console.log(out.join("|"));`);
 """
-        out = subprocess.run(["node", "-e", script, str(STATIC / "i18n.js")], capture_output=True, text=True, timeout=30)
+        out = subprocess.run(["node", "-", str(STATIC / "i18n.js")], input="process.argv.splice(1, 1);\n" + script, capture_output=True, text=True, timeout=30)
         self.assertEqual(out.stdout.strip(), "Tutorials|教程|Tutorials|教程", out.stderr)
 
     def test_brand_goes_home(self):

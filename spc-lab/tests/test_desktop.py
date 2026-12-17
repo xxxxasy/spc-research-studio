@@ -105,7 +105,7 @@ class IconTests(unittest.TestCase):
         self.assertTrue(ico[offset:].startswith(b"\x89PNG"))
 
 
-@unittest.skipUnless(shutil.which("bash"), "需要 bash")
+@unittest.skipUnless(shutil.which("bash") and os.name != "nt", "需要 bash（Windows 上跳过）")
 class ScriptTests(unittest.TestCase):
     def test_shell_scripts_parse(self):
         for name in ("build_mac_app.sh", "mac_launcher.sh", "制作桌面图标.command", "停止后台控制台.command"):
@@ -117,6 +117,7 @@ class ScriptTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as out:
             env = dict(os.environ, SPC_APP_OUT=out)
             r = subprocess.run(["bash", str(DESKTOP / "build_mac_app.sh")], env=env, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace",
                                timeout=120)
             self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
             app = Path(out) / "SPC 科研控制台.app" / "Contents"

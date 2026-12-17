@@ -101,7 +101,8 @@ class SettingsTests(AssistantBase):
         A.configure({"provider": "openai", "model": "m1", "api_key": KEY, "remember": True})
         f = A._settings_file()
         self.assertTrue(f.exists())
-        self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
+        if os.name != "nt":   # Windows 不用 Unix 权限位
+            self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
         self.assertEqual(json.loads(f.read_text())["keys"]["openai"], KEY)
         A.SETTINGS.__init__()  # 重新启动控制台
         st = A.status()

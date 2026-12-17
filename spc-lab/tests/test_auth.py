@@ -747,7 +747,7 @@ class AccountJsTests(unittest.TestCase):
     def test_fetch_wrapper_adds_csrf_only_to_same_origin_posts(self):
         import subprocess
         static = Path(__file__).resolve().parents[1] / "spc_lab" / "studio" / "static"
-        r = subprocess.run(["node", "-e", FRONT_JS, str(static)], capture_output=True, text=True, timeout=30)
+        r = subprocess.run(["node", "-", str(static)], input="process.argv.splice(1, 1);\n" + FRONT_JS, capture_output=True, text=True, timeout=30)
         self.assertEqual(r.returncode, 0, r.stderr)
         calls = json.loads(r.stdout.strip().splitlines()[-1])
         get = [c for c in calls if c[1] == "/api/data/list"][0]
