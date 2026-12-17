@@ -14,7 +14,6 @@ from __future__ import annotations
 
 import json
 import os
-import traceback
 from typing import Any, Dict, Optional, Tuple, Type
 
 ENV = "SPC_LAB_DEMO"
@@ -40,6 +39,7 @@ FEATURES: Dict[str, str] = {
     "download": "在线演示不能替你下载公开数据集：请点数据集旁的下载链接，把文件存到自己的电脑，"
                 "再用“导入文件”导入（演示版单个文件上限 5 MB），或者下载本机版使用。",
     "desktop": "在线演示不能使用桌面版功能（打开本机文件夹、后台运行等）。请下载本机版。",
+    "code_stat": "在线演示不能运行“代码”写法的自定义统计量。请改用“公式”写法，或下载本机版使用代码写法。",
 }
 
 # 服务器多用户模式（SPC_LAB_MULTIUSER=1，不论是否演示）：读写“这台电脑”上的东西的功能在服务器上没有意义，
@@ -48,6 +48,7 @@ SERVER_BLOCKED: Dict[str, str] = {
     "obsidian": "服务器版不能读写 Obsidian 知识库文件夹（那会是服务器上的文件夹）。请在本机版里使用。",
     "zotero": "服务器版连不到你电脑上的 Zotero。请上传 Zotero 导出的 CSL JSON / RIS / BibTeX 文件，或在本机版里使用。",
     "desktop": "服务器版不能使用桌面版功能（打开本机文件夹、后台运行等）。请下载本机版。",
+    "code_stat": "服务器版不能运行“代码”写法的自定义统计量（代码会在服务器上执行）。请改用“公式”写法，或下载本机版使用代码写法。",
 }
 
 # 多人登录的演示站（同时设置了 SPC_LAB_MULTIUSER=1）的横幅
@@ -159,13 +160,12 @@ def dispatch(method: str, path: str, body: Any = None, filename: str = "") -> Tu
         if not isinstance(req, dict):
             raise api.InputError("请求须为 JSON 对象")
         return 200, _json(fn(req))
-    except (api.InputError, json.JSONDecodeError, UnicodeDecodeError) as e:
+    except ValueError as e:   # InputError、StatsError、JSON 解析错误等输入问题
         return 400, _json({"error": str(e)})
     except RuntimeError as e:
         return 422, _json({"error": str(e)})
-    except Exception as e:   # 程序错误：打印详情，网页显示简要信息
-        traceback.print_exc()
-        return 500, _json({"error": f"计算出错：{type(e).__name__}: {e}"})
+    except Exception:   # 程序错误：日志里记详情，网页显示通用提示和错误编号（不回显可能含路径的原始信息）
+        return 500, _json(server._internal_error(path))
 
 
 def boot() -> Dict[str, Any]:

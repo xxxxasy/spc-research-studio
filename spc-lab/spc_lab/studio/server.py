@@ -10,12 +10,14 @@
 from __future__ import annotations
 
 import json
+import logging
+import os
+import secrets
 import threading
-import traceback
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from typing import Any, Callable, Dict
+from typing import Any, Callable, Dict, Optional
 
 from urllib.parse import unquote
 
@@ -28,6 +30,15 @@ from . import nnarch_api
 from . import ml_api
 
 STATIC = Path(__file__).resolve().parent / "static"
+log = logging.getLogger("spc_lab.studio.server")
+INTERNAL_ERROR = "计算出错（程序内部错误，编号 {eid}）。请把这个编号和操作步骤告诉开发者；详情已写进日志。"
+
+
+def _internal_error(what: str = "") -> Dict[str, Any]:
+    """程序错误：完整的出错位置写进日志（带一个短编号），网页只显示通用提示和编号（不回显可能含文件路径的原始信息）。"""
+    eid = secrets.token_hex(4)
+    log.error("请求出错 [%s] %s", eid, what, exc_info=True)
+    return {"error": INTERNAL_ERROR.format(eid=eid), "error_id": eid}
 
 
 def _build_id() -> str:
@@ -145,6 +156,7 @@ def _static_file(path: str):
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "SPCConsole/0.2"
+    timeout = 60   # 连接上读写超时（秒）：半开的连接不会一直占着线程
 
     def log_message(self, fmt, *args):  # 安静一点：只打印错误
         pass
@@ -228,11 +240,10 @@ class Handler(BaseHTTPRequestHandler):
         data = self.rfile.read(n)
         try:
             self._send(200, api.data_upload(data, name))
-        except api.InputError as e:
+        except ValueError as e:   # InputError 及各模块的输入错误（都是 ValueError 的子类）
             self._send(400, {"error": str(e)})
-        except Exception as e:
-            traceback.print_exc()
-            self._send(500, {"error": f"读取文件出错：{type(e).__name__}: {e}"})
+        except Exception:
+            self._send(500, _internal_error(self.path))
 
     def do_POST(self):
         if not self._check():
@@ -266,28 +277,86 @@ class Handler(BaseHTTPRequestHandler):
             if not isinstance(req, dict):
                 raise api.InputError("请求须为 JSON 对象")
             self._send(200, fn(req))
-        except (api.InputError, json.JSONDecodeError, UnicodeDecodeError) as e:
-            self._send(400, {"error": str(e)})
         except securestore.LockedError:   # 数据已加密但没有数据密钥（例如会话刚失效）
             self._send(401, {"error": "数据已加密，请先登录", "login": True})
+        except ValueError as e:   # InputError、StatsError、CustomStatError、JSON 解析错误等输入问题
+            self._send(400, {"error": str(e)})
         except RuntimeError as e:  # 例如校准范围内达不到目标 ARL₀
             self._send(422, {"error": str(e)})
-        except Exception as e:  # 程序错误：终端打印详情，网页显示简要信息
-            traceback.print_exc()
-            self._send(500, {"error": f"计算出错：{type(e).__name__}: {e}"})
+        except Exception:  # 程序错误：日志里记详情，网页显示通用提示和错误编号
+            self._send(500, _internal_error(self.path))
 
 
-def make_server(port: int = 8765) -> ThreadingHTTPServer:
+def make_server(port: int = 8765, launch_token: Optional[str] = None) -> ThreadingHTTPServer:
+    """launch_token：本次启动的访问令牌（见 auth.py 的“本机启动令牌”）；None 表示不检查（测试和内部调用）。"""
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     httpd.daemon_threads = True
+    httpd.launch_token = launch_token or None
     return httpd
 
 
+# ---------------------------------------------------------------------------- 本机启动令牌
+def new_launch_token() -> Optional[str]:
+    """启动程序用的访问令牌：SPC_LAB_NO_LAUNCH_TOKEN=1 时返回 None（不检查）；SPC_LAB_LAUNCH_TOKEN 可以指定。"""
+    from .resources import _truthy
+    if _truthy(os.environ.get("SPC_LAB_NO_LAUNCH_TOKEN")):
+        return None
+    given = (os.environ.get("SPC_LAB_LAUNCH_TOKEN") or "").strip()
+    if given and all(c.isalnum() or c in "-_" for c in given) and 16 <= len(given) <= 200:
+        return given
+    return secrets.token_urlsafe(24)
+
+
+def launch_url(url: str, token: Optional[str]) -> str:
+    """带令牌的首页地址（第一次打开时用；服务器把令牌放进 Cookie 后跳回不带令牌的地址）。"""
+    return f"{url}?t={token}" if token else url
+
+
+def _launch_file(port: int) -> Path:
+    from .resources import base_home
+    return base_home() / "launch" / f"{int(port)}.token"
+
+
+def save_launch_token(port: int, token: Optional[str]) -> None:
+    """把令牌存在个人目录里（权限 600），让第二次双击图标时能打开已经在运行的控制台。"""
+    if not token:
+        return
+    f = _launch_file(port)
+    try:
+        f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        fd = os.open(str(f), os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as fh:
+            fh.write(token)
+    except OSError as e:
+        log.warning("写不了启动令牌文件：%s", e)
+
+
+def read_launch_token(port: int) -> Optional[str]:
+    try:
+        tok = _launch_file(port).read_text(encoding="utf-8").strip()
+    except (OSError, ValueError):
+        return None
+    return tok or None
+
+
+def clear_launch_token(port: int, token: Optional[str]) -> None:
+    if token and read_launch_token(port) == token:
+        try:
+            _launch_file(port).unlink()
+        except OSError:
+            pass
+
+
 def serve(port: int = 8765, open_browser: bool = True) -> None:
-    httpd = make_server(port)
+    token = new_launch_token()
+    httpd = make_server(port, launch_token=token)
+    real_port = httpd.server_address[1]
     added = samples.load_samples()
-    url = f"http://127.0.0.1:{httpd.server_address[1]}/"
+    url = launch_url(f"http://127.0.0.1:{real_port}/", token)
+    save_launch_token(real_port, token)
     print(f"SPC 科研控制台已启动：{url}")
+    if token:
+        print("（网址里的 t=… 是本次启动的访问令牌，请不要发给别人。）")
     if added:
         print(f"已放入 {len(added)} 份示例数据，可在“数据”页删除。")
     print("关闭此窗口或按 Ctrl+C 即可停止。")
@@ -299,3 +368,4 @@ def serve(port: int = 8765, open_browser: bool = True) -> None:
         pass
     finally:
         httpd.server_close()
+        clear_launch_token(real_port, token)

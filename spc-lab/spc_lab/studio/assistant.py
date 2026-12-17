@@ -5,8 +5,10 @@
 - 模型只能调用下面 TOOLS 里列出的控制台功能（生成模拟数据、跑 ARL、正态性、过程能力、假设检验、整理数据等），
   每个功能都走与网页相同的输入检查。没有“执行代码”之类的工具，模型不能运行任意程序，也不能删除数据集。
 - 数字只来自工具返回的计算结果；系统提示要求模型没算过的数字不要说，网页上会列出每次调用和它的结果，便于核对。
-- 密钥默认只放在内存里（关闭控制台就没了）；勾选“记住”才写到你电脑上的 ~/.spc-lab/assistant.json（权限 600），
-  不在项目文件夹里，也不会提交到仓库。单用户时也可以用环境变量（每个服务的变量名见 ai_providers.PROVIDERS 的 env）。
+- 密钥默认只放在内存里（关闭控制台就没了）；勾选“记住”时，装了 keyring 包就存进系统钥匙串
+  （macOS 钥匙串 / Windows 凭据管理器 / Linux Secret Service，服务名 spc-lab），assistant.json 里只记“在钥匙串里”；
+  没有 keyring 时写到你电脑上的 ~/.spc-lab/assistant.json（权限 600；设置了登录密码时加密），
+  不在项目文件夹里，也不会提交到仓库。以前写在文件里的明文密钥，有 keyring 时读取时自动搬进钥匙串。单用户时也可以用环境变量（每个服务的变量名见 ai_providers.PROVIDERS 的 env）。
 - 只用 Python 标准库（urllib）发请求，控制台不需要安装任何 AI 的 SDK。
 - 各家接口格式（anthropic / openai_compat / gemini / azure / bedrock / ollama）的请求构造和回复解析在 ai_providers.py；
   其他模块要单轮调用 AI 时用 llm_chat()。
@@ -15,9 +17,11 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
+import socket
 import threading
 import urllib.error
 import urllib.parse
@@ -39,6 +43,7 @@ MAX_TOOL_CALLS = 16         # 每个问题最多调用几次控制台功能
 MAX_HISTORY = 80            # 对话消息上限，超过请开新对话
 MAX_RESULT_CHARS = 8000     # 每次工具结果交给模型的字数上限
 HTTP_TIMEOUT = 180
+MAX_RESPONSE = 10 * 1024 * 1024   # AI 服务一次回复最多读这么多字节
 
 
 # ====================================================================== 设置与密钥
@@ -49,6 +54,29 @@ def _home() -> Path:
 
 def _settings_file() -> Path:
     return _home() / "assistant.json"
+
+
+KEYRING_SERVICE = "spc-lab"
+
+
+def _keyring():
+    """系统钥匙串（可选的 keyring 包）；没装、只有“不能用”的后端、或服务器多用户模式时返回 None。"""
+    if resources.multiuser():
+        return None   # 服务器上的钥匙串是整台服务器共用的，不能放访客的密钥
+    try:
+        import keyring
+        backend = keyring.get_keyring()
+    except Exception:
+        return None
+    name = type(backend).__module__ + "." + type(backend).__name__
+    if "fail" in name.lower() or "null" in name.lower():
+        return None
+    return keyring
+
+
+def _keyring_user(provider: str) -> str:
+    """钥匙串里的账户名：服务名 + 个人目录的指纹（不同数据目录的设置互不干扰）。"""
+    return f"{provider}@{hashlib.sha256(str(_home()).encode('utf-8')).hexdigest()[:12]}"
 
 
 _MODEL_RE = re.compile(r"^[A-Za-z0-9._:/@+\-]{1,200}$")
@@ -79,7 +107,7 @@ def _check_base_url(url: str, provider: str) -> str:
     sp = urllib.parse.urlsplit(url)
     if sp.scheme not in ("https", "http") or not sp.hostname or sp.username or sp.password or sp.query or sp.fragment:
         raise InputError("接口地址格式不对，例如 https://api.openai.com/v1")
-    if resources.multiuser() and _private_host(sp.hostname):
+    if resources.multiuser() and (_private_host(sp.hostname) or _resolves_private(sp.hostname)):
         raise InputError("服务器多用户模式下，接口地址不能是服务器本机或内网地址")
     if sp.scheme == "http" and sp.hostname not in _LOOPBACK:   # 本机地址（单用户模式）可以用 http
         raise InputError("接口地址须为 https（本机的模型服务除外，例如 http://127.0.0.1:11434）")
@@ -99,6 +127,31 @@ def _private_host(host: Optional[str]) -> bool:
     except ValueError:
         return False
     return ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified
+
+
+def _private_ip(addr: str) -> bool:
+    import ipaddress
+    try:
+        ip = ipaddress.ip_address(addr.split("%", 1)[0])
+    except ValueError:
+        return True   # 看不懂的地址按内网处理
+    if getattr(ip, "ipv4_mapped", None) is not None:
+        ip = ip.ipv4_mapped
+    return (ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_unspecified
+            or ip.is_multicast)
+
+
+def _resolves_private(host: Optional[str]) -> bool:
+    """把主机名解析成 IP：只要有一个是本机、内网、链路本地或保留地址就返回 True（防止用公网域名指向内网）。
+    解析失败时返回 False（请求时会再解析一次，连不上自然会报错）。"""
+    h = (host or "").strip("[]")
+    if not h:
+        return True
+    try:
+        infos = socket.getaddrinfo(h, None, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError, ValueError):
+        return False
+    return any(_private_ip(str(info[4][0])) for info in infos)
 
 
 def _migrate_provider(provider: Any, base_url: str) -> Tuple[Optional[str], str]:
@@ -123,7 +176,8 @@ class Settings:
         self.base_url = ""
         self.api_version = ""                # 只用于 Azure OpenAI（空 = v1 接口）
         self._keys: Dict[str, str] = {}      # 本次运行输入的密钥
-        self._saved: Dict[str, str] = {}     # 文件里记住的密钥
+        self._saved: Dict[str, str] = {}     # 记住的密钥（钥匙串或文件里）
+        self._in_keyring: set = set()        # 存在系统钥匙串里的服务
         self.remember = False
         self.load()
 
@@ -153,20 +207,68 @@ class Settings:
             self.base_url = ""
         keys = data.get("keys") if isinstance(data.get("keys"), dict) else {}
         keys = {p: k for p, k in keys.items() if isinstance(k, str)}
+        plain = bool(keys)
+        kr = _keyring()
+        marked = data.get("keyring") if isinstance(data.get("keyring"), list) else []
+        for p in marked:
+            if kr is None or p not in PROVIDERS or p in keys:
+                continue
+            try:
+                v = kr.get_password(KEYRING_SERVICE, _keyring_user(p))
+            except Exception:
+                v = None
+            if isinstance(v, str) and v:
+                keys[p] = v
+                self._in_keyring.add(p)
         if old == "openai" and provider not in (None, "openai") and "openai" in keys and provider not in keys:
             keys[provider] = keys.pop("openai")   # 旧的“OpenAI 兼容”密钥其实是这个服务的
         self._saved = {p: k for p, k in keys.items() if p in PROVIDERS}
         self.remember = bool(self._saved)
+        if kr is not None and plain and self._saved:
+            try:   # 以前写在文件里的明文密钥：搬进系统钥匙串，文件里只留标记
+                self._write()
+            except Exception:
+                pass
 
     def _write(self) -> None:
         home = _home()
         home.mkdir(mode=0o700, parents=True, exist_ok=True)
         f = _settings_file()
+        plain, marked = self._store_keys()
         payload = {"provider": self.provider, "model": self.model,
                    "base_url": self.base_url if self.base_url != PROVIDERS[self.provider]["base_url"] else "",
-                   "api_version": self.api_version, "keys": self._saved}
+                   "api_version": self.api_version, "keys": plain}
+        if marked:
+            payload["keyring"] = marked   # 这些服务的密钥在系统钥匙串里
         # 只有自己能读写（权限 600）；登录并加密时写成密文
         securestore.write_json(f, payload, indent=1)
+
+    def _store_keys(self) -> Tuple[Dict[str, str], List[str]]:
+        """能用系统钥匙串时把记住的密钥存进去，返回 (留在文件里的密钥, 在钥匙串里的服务)。"""
+        kr = _keyring()
+        if kr is None:
+            return dict(self._saved), []
+        plain: Dict[str, str] = {}
+        marked: List[str] = []
+        for p, k in self._saved.items():
+            try:
+                kr.set_password(KEYRING_SERVICE, _keyring_user(p), k)
+                marked.append(p)
+            except Exception:
+                plain[p] = k   # 钥匙串写不进去：退回原来的做法
+        self._drop_keyring(self._in_keyring - set(marked), kr)
+        self._in_keyring = set(marked)
+        return plain, sorted(marked)
+
+    def _drop_keyring(self, providers: Any, kr: Any = None) -> None:
+        kr = kr or _keyring()
+        if kr is None:
+            return
+        for p in list(providers):
+            try:
+                kr.delete_password(KEYRING_SERVICE, _keyring_user(p))
+            except Exception:
+                pass
 
     # -------------------------------------------------------------- 读写
     def key(self) -> Tuple[Optional[str], str]:
@@ -219,6 +321,7 @@ class Settings:
                 "region": P.region_of(self.provider, base), "api_version": self.api_version,
                 "has_key": source != "none", "key_source": source, "key_required": info["key_required"],
                 "remember": bool(self._saved), "settings_file": str(_settings_file()),
+                "key_store": "keyring" if self._in_keyring else ("file" if self._saved else "none"),
                 "ready": self.ready(), "missing": self.missing(), "blocked": self.blocked(),
                 "multiuser": resources.multiuser(), "vision": info["vision"], "tools": info["tools"],
                 "groups": P.GROUPS, "providers": P.public_list()}
@@ -229,6 +332,8 @@ class Settings:
             if req.get("forget"):
                 self._keys.clear()
                 self._saved.clear()
+                self._drop_keyring(self._in_keyring)
+                self._in_keyring = set()
                 self.remember = False
                 try:
                     _settings_file().unlink()
@@ -700,7 +805,7 @@ def with_style(prompt: str, lang: str = "zh") -> str:
 # ====================================================================== 发请求（可在测试里替换）
 def _read_error(e: urllib.error.HTTPError) -> Any:
     try:
-        return json.loads(e.read().decode("utf-8", "replace"))
+        return json.loads(e.read(1024 * 1024).decode("utf-8", "replace"))
     except (ValueError, OSError):
         return {}
 
@@ -712,13 +817,46 @@ def _net_error(e: urllib.error.URLError) -> AssistantError:
     return AssistantError(f"连不上 AI 服务（{reason}）。请检查网络和接口地址；本机服务请确认已经启动。")
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """服务器多用户模式：不跟随跳转（免得公网地址把请求转到服务器内网）。"""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise AssistantError(f"AI 服务要求跳转到其他地址（HTTP {code}），服务器版不跟随跳转：请填写最终的接口地址")
+
+
+_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
+def _open(req: urllib.request.Request, timeout: float):
+    """发请求。服务器多用户模式下先确认地址解析到的不是本机或内网，并且不跟随跳转。"""
+    if resources.multiuser():
+        host = urllib.parse.urlsplit(req.full_url).hostname
+        if _private_host(host) or _resolves_private(host):
+            raise AssistantError("服务器多用户模式下，接口地址不能是服务器本机或内网地址")
+        return _NO_REDIRECT_OPENER.open(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def _read_capped(r) -> bytes:
+    """最多读 MAX_RESPONSE 字节；更长的回复不是正常的 AI 回复，直接报错。"""
+    try:
+        data = r.read(MAX_RESPONSE + 1)
+    except TypeError:   # 不接受长度参数的类文件对象
+        data = r.read()
+    if len(data) > MAX_RESPONSE:
+        raise AssistantError(f"AI 服务返回的内容太大（超过 {MAX_RESPONSE // 1024 // 1024} MB），已停止读取")
+    return data
+
+
 def _urllib_post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeout: float) -> Dict[str, Any]:
     data = json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(url, data=data, method="POST",
                                  headers={**headers, "Content-Type": "application/json"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read().decode("utf-8"))
+        with _open(req, timeout) as r:
+            return json.loads(_read_capped(r).decode("utf-8"))
+    except AssistantError:
+        raise
     except urllib.error.HTTPError as e:
         raise _http_error(e.code, _read_error(e)) from None
     except urllib.error.URLError as e:
@@ -732,8 +870,10 @@ def _urllib_post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeou
 def _urllib_get(url: str, headers: Dict[str, str], timeout: float) -> Any:
     req = urllib.request.Request(url, method="GET", headers=dict(headers))
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return json.loads(r.read().decode("utf-8"))
+        with _open(req, timeout) as r:
+            return json.loads(_read_capped(r).decode("utf-8"))
+    except AssistantError:
+        raise
     except urllib.error.HTTPError as e:
         raise _http_error(e.code, _read_error(e)) from None
     except urllib.error.URLError as e:

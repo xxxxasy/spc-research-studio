@@ -85,6 +85,19 @@ def extras_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
     return {"methods": _saved_methods(), "papers": _saved_papers()}
 
 
+def _id_taken(mid: str) -> bool:
+    from ..charts import REGISTRY
+    from . import method_api
+    return mid in REGISTRY or (method_api.methods_dir() / f"{mid}.json").exists()
+
+
+def _fresh_id() -> str:
+    while True:
+        mid = "custom_" + secrets.token_hex(5)
+        if not _id_taken(mid):
+            return mid
+
+
 def restore_methods(methods: Any, allow_code: bool = False) -> Dict[str, Any]:
     """把项目里的自定义统计量放回方法库。编号没被占用时沿用原编号（模拟页的控制图设置才对得上），
     同名的已经在库里就跳过；每个都按“保存”时一样重新验证。返回 {restored, skipped, errors, id_map}。"""
@@ -125,7 +138,9 @@ def restore_methods(methods: Any, allow_code: bool = False) -> Dict[str, Any]:
                 if not res["ok"]:
                     errors.append(f"{name}：" + "；".join(res["errors"]))
                     continue
-                mid = old_id if method_api._ID_RE.match(old_id) else "custom_" + secrets.token_hex(5)
+                # 项目文件不可信：编号只在格式正确、且控制图库里还没有这个编号时沿用（否则会顶掉库里已有的方法，
+                # 多用户时还可能是别的账号登记的），其他情况一律换一个新编号，经 id_map 告诉调用方
+                mid = old_id if method_api._ID_RE.match(old_id) and not _id_taken(old_id) else _fresh_id()
                 now = time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime())
                 new = {**d, "id": mid, "params": res["params"], "needs_incontrol": res["needs_incontrol"],
                        "h_hi": res["h_hi"],
@@ -260,6 +275,17 @@ def remap(obj, mapping):
     return obj
 
 
+def remap_methods(obj, ids):
+    """放回时换了编号的自定义统计量（custom_…）：把计算设置里引用旧编号的地方换成新编号。"""
+    if isinstance(obj, list):
+        return [remap_methods(x, ids) for x in obj]
+    if isinstance(obj, dict):
+        return {k: remap_methods(v, ids) for k, v in obj.items()}
+    if isinstance(obj, str) and obj in ids:
+        return ids[obj]
+    return obj
+
+
 def main():
     try:
         from spc_lab.studio import projectx, report, server
@@ -267,8 +293,10 @@ def main():
         sys.exit("没有找到 spc_lab：请先在控制台源码的 spc-lab 目录里运行 pip install -e .")
     proj = json.loads((ROOT / "project.spcproj.json").read_text("utf-8"))
     extras = proj.get("extras") or {}
+    ids = {}
     if extras.get("methods"):
         r = projectx.restore_methods(extras["methods"], allow_code=True)
+        ids = {k: v for k, v in r["id_map"].items() if k != v}
         for e in r["errors"]:
             print("自定义统计量没能登记：", e)
     r = report.project_import({"format": proj["format"], "version": proj["version"], "datasets": proj.get("datasets") or []})
@@ -283,7 +311,7 @@ def main():
         if handler is None:
             print("跳过（这个版本没有这个功能）：", url)
             continue
-        req = remap(call.get("request") or {}, mapping)
+        req = remap_methods(remap(call.get("request") or {}, mapping), ids)
         try:
             res, status = handler(req), "完成"
         except Exception as e:  # 单个计算出错不影响其他
