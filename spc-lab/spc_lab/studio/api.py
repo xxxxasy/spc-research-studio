@@ -354,7 +354,7 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     if steady_mode == "cyclic" and faults[0].tau <= 1:
         raise InputError("循环稳态需要故障起点 τ > 1（建议 τ ≥ 50，让控制图先进入稳态）")
     ml_reps = _num(req, "ml_reps", 1, 1, 20, int)
-    res = run_experiment(cfg, skip_failed=True)
+    res = _run_arl_experiment(cfg, process, charts, len(faults))
     rows = []
     for r in res["results"]:
         ic = r["ic_validation"]
@@ -372,6 +372,52 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
            "seconds": res["seconds"], "config": cfg, "failed": res.get("failed", []), "steady": steady_mode,
            "arl_kind": _arl_kind(faults[0].tau, steady_mode)}
     out["interpretation"] = interpret.arl_study(out)
+    return out
+
+
+def _run_arl_experiment(cfg: Dict[str, Any], process, charts, n_faults: int) -> Dict[str, Any]:
+    """运行 ARL 实验。计算量大且控制图不止一张时，各图放进进程池并行（parallel.py），
+    结果与 run_experiment 逐个算完全相同；否则直接调用 run_experiment。两种方式都向后台任务报告进度。"""
+    import time as _time
+    from ..engine import calcache, experiment as ex, jobctl
+    from ..engine.simulate import calibrate_h_key
+    from . import parallel
+    full = ex._defaults(cfg)
+    cal = full["calibration"]
+    target, seed = float(cal["target_arl0"]), int(full["seed"])
+    keys = [calibrate_h_key(process, c, target, int(cal["n_cal"]), int(cal["horizon"]), seed, ci)
+            for ci, c in enumerate(charts)]
+    todo = [c for c, k in zip(charts, keys) if calcache.get(k) is None]
+    est = len(todo) * process.dim * target * (2.0 * cal["n_cal"] + cal["n_val"] + 0.3 * full["n_oc"] * n_faults)
+    if not parallel.worth_parallel(todo, est):
+        total, count = max(1, len(charts) * (2 + n_faults)), [0]
+
+        def prog(msg: str) -> None:
+            jobctl.check()
+            jobctl.report(count[0] / total, msg)
+            count[0] += 1
+        return run_experiment(cfg, skip_failed=True, progress=prog)
+    t_start = _time.time()
+    proc = ProcessSpec.from_dict(full["process"])     # 与 run_experiment 一样从规范化配置重建
+    tasks = [{"cfg": full, "process": proc, "chart": ChartSpec.from_dict(c), "ci": ci} for ci, c in enumerate(full["charts"])]
+    done = parallel.run_charts(parallel.arl_chart, tasks, True)
+    results, failed, first_err = [], [], None
+    for k, d in zip(keys, done):
+        if d["ok"]:
+            results.append(d["result"])
+            if not d["result"]["calibration"].get("cached"):
+                calcache.put(k, d["result"]["calibration"])   # 子进程算的校准放进本进程的缓存
+        else:
+            first_err = first_err or d.get("exc") or RuntimeError(d["error"])
+            failed.append({"name": d["name"], "error": d["error"], "info": d["info"]})
+    if failed and not results:
+        raise first_err
+    out: Dict[str, Any] = {"schema": ex.RESULT_SCHEMA, "protocol_hash": ex.protocol_hash(full), "config": full,
+                           "environment": ex.environment(), "process": proc.to_dict(), "results": results,
+                           "seconds": round(_time.time() - t_start, 2), "warnings": ex._warnings(full, results)}
+    if failed:
+        out["failed"] = failed
+        out["warnings"] += [f"{f['name']}: 未完成 —— {f['error']}" for f in failed]
     return out
 
 

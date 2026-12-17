@@ -336,7 +336,8 @@ $("runArl").onclick = async () => {
       out.innerHTML = ""; renderEstimated(res, out);
       return;
     }
-    const res = await post("/api/arl", { ...base(), fault: f, n_cal, n_val, n_oc, steady: $("arlSteady").value, ml_reps: +$("mlReps").value });
+    const arlReq = { ...base(), fault: f, n_cal, n_val, n_oc, steady: $("arlSteady").value, ml_reps: +$("mlReps").value };
+    const res = await (typeof runJob === "function" ? runJob("arl", "/api/arl", arlReq, msg) : post("/api/arl", arlReq));
     btn.disabled = false;
     msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type}` + (res.tau > 1 ? `，τ=${res.tau}` : "") +
                       ` · 协议哈希 ${res.protocol_hash.slice(0, 12)}`;

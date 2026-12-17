@@ -8,15 +8,17 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any, Callable, Dict, Optional
 
 import numpy as np
 
+from . import jobctl
 from .charts import ChartSpec, make_chart_state
 from .metrics import RunLengths, summarize
 from .process import IC, FaultSpec, ProcessSpec, ProcessState
 
 PURPOSE = {"calibration": 1, "validation": 2, "oc": 3}
+CHECK_EVERY = 64   # 每推进这么多步检查一次取消标志、报告一次进度（开销可以忽略）
 
 
 def make_rng(seed: int, *path: int) -> np.random.Generator:
@@ -25,9 +27,13 @@ def make_rng(seed: int, *path: int) -> np.random.Generator:
 
 
 def simulate_run_lengths(process: ProcessSpec, chart: ChartSpec, h: float, n: int, horizon: int,
-                         rng: np.random.Generator, fault: FaultSpec = IC, paired: bool = False) -> RunLengths:
+                         rng: np.random.Generator, fault: FaultSpec = IC, paired: bool = False, *,
+                         progress: Optional[Callable[[float], None]] = None, cancel: Any = None) -> RunLengths:
     """paired=True 时每一步都为全部 n 条路径生成观测（已报警的路径也继续推进），
-    使不同方法在同一种子下看到完全相同的观测序列，可做逐路径成对比较。"""
+    使不同方法在同一种子下看到完全相同的观测序列，可做逐路径成对比较。
+
+    progress(frac)：可选，按已报警路径的比例报告进度；cancel：可选的取消标志（见 jobctl.check_token）。
+    两者都缺省时仍会检查后台任务的当前取消标志（jobctl），被取消时抛出 jobctl.JobCancelled。"""
     if n < 1 or horizon < 1:
         raise ValueError("n 与 horizon 须为正")
     ps, cs = ProcessState(process, n, rng, fault), make_chart_state(chart, n, process)
@@ -35,6 +41,10 @@ def simulate_run_lengths(process: ProcessSpec, chart: ChartSpec, h: float, n: in
     rl = np.full(n, horizon, dtype=np.int64)
     ev = np.zeros(n, dtype=bool)
     for t in range(1, horizon + 1):
+        if t % CHECK_EVERY == 0:
+            jobctl.check_token(cancel)
+            if progress is not None:
+                progress(1.0 - idx.size / n)
         x = fault.apply(ps.step(t), t, ps.direction, ps.rng)
         s = cs.update(x[idx] if paired else x, t)
         alarm = s > h
@@ -77,12 +87,18 @@ class Records:
 
 
 def simulate_records(process: ProcessSpec, chart: ChartSpec, n: int, horizon: int,
-                     rng: np.random.Generator, h_stop: float) -> Records:
+                     rng: np.random.Generator, h_stop: float, *,
+                     progress: Optional[Callable[[float], None]] = None, cancel: Any = None) -> Records:
+    """progress / cancel 的含义同 simulate_run_lengths。"""
     ps, cs = ProcessState(process, n, rng), make_chart_state(chart, n, process)
     idx = np.arange(n)
     runmax = np.full(n, -np.inf)
     reps, times, vals = [], [], []
     for t in range(1, horizon + 1):
+        if t % CHECK_EVERY == 0:
+            jobctl.check_token(cancel)
+            if progress is not None:
+                progress(1.0 - idx.size / n)
         s = cs.update(ps.step(), t)
         better = s > runmax
         if better.any():
@@ -107,7 +123,29 @@ def calibrate_h(process: ProcessSpec, chart: ChartSpec, target: float, n: int, h
     """搜索使在控受限 ARL 达到 target 的控制限 h（共同随机数 + 二分）。
 
     目标不可达时抛出 reach.UnreachableTargetError（RuntimeError 的子类），说明是哪个控制图、为什么：
-    已知有上限的规则（如"连续 r 点同侧"）在模拟前就判断；其他情形在放大 h 时检测 ARL 的平台。"""
+    已知有上限的规则（如"连续 r 点同侧"）在模拟前就判断；其他情形在放大 h 时检测 ARL 的平台。
+
+    同一组设置的结果是确定的，算过一次后从内存缓存（calcache）取，结果里多一个 cached: True。"""
+    from . import calcache
+    key = calibrate_h_key(process, chart, target, n, horizon, rng_seed, chart_index, max_expand)
+    hit = calcache.get(key)
+    if hit is not None:
+        return hit
+    res = _calibrate_h(process, chart, target, n, horizon, rng_seed, chart_index, max_expand)
+    calcache.put(key, res)
+    return res
+
+
+def calibrate_h_key(process: ProcessSpec, chart: ChartSpec, target: float, n: int, horizon: int,
+                    rng_seed: int, chart_index: int = 0, max_expand: int = 12) -> Optional[str]:
+    """calibrate_h 的缓存键（不可缓存时为 None）。"""
+    from . import calcache
+    return calcache.make_key("calibrate_h", process, chart, target=float(target), n=int(n), horizon=int(horizon),
+                             seed=int(rng_seed), chart_index=int(chart_index), max_expand=int(max_expand))
+
+
+def _calibrate_h(process: ProcessSpec, chart: ChartSpec, target: float, n: int, horizon: int,
+                 rng_seed: int, chart_index: int = 0, max_expand: int = 12) -> Dict[str, Any]:
     from .reach import UnreachableTargetError, check_reachable, unreachable_info
     check_reachable(process, chart, target)
     h_hi = chart.initial_h_hi(process)

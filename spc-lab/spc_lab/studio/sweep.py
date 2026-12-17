@@ -32,18 +32,15 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
-from ..engine.calibrate import METHODS, METHOD_NOTES, arl_markov, calibrate, default_horizon, default_target, \
-    markov_unsupported
-from ..engine.metrics import summarize
-from ..engine.simulate import make_rng, simulate_run_lengths
-from ..engine.steady import cyclic_delays
+from ..engine.calibrate import METHODS, METHOD_NOTES, arl_markov, calibrate, calibration_lookup, calibration_store, \
+    default_horizon, default_target, markov_unsupported
+from . import parallel
+# 随机流用途：31 失控扫描、32 δ = 0 在控复核、33 循环稳态（与校准、验证、对比页分开；定义在 parallel.py）
+from .parallel import SWEEP_IC_PURPOSE, SWEEP_PURPOSE, SWEEP_STEADY_PURPOSE  # noqa: F401
 from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process
 from .compare import _paired
 from .interpret import _B, _f
 
-SWEEP_PURPOSE = 31          # 失控扫描的随机流（与校准、验证、对比页分开）
-SWEEP_IC_PURPOSE = 32       # δ = 0 在控复核的随机流
-SWEEP_STEADY_PURPOSE = 33   # 循环稳态的随机流
 SWEEP_LIMITS = {"deltas": 41, "n_oc": 20000, "n_runs": 50000, "max_runs": 1_000_000, "obs": 2.0e9,
                 "states": 1000}
 PRESETS = {"fast": {"n_runs": 1000, "max_runs": 4000, "n_oc": 500},
@@ -146,41 +143,29 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
 
     markov_ok = [process.dim == 1 and ftype in MARKOV_FAULTS and tau == 1 and markov_unsupported(process, c) is None
                  for c in charts]
+    # 各图独立（随机流按图序号派生）：计算量大时放进进程池并行，结果与逐个算相同（见 parallel.py）
+    tasks = []
+    for ci, chart in enumerate(charts):
+        cached = calibration_lookup(process, chart, target, tolerance, method, seed, ci, n_runs, max_runs, horizon, states)
+        tasks.append({"process": process, "chart": chart, "ci": ci, "faults": faults, "target": target,
+                      "tolerance": tolerance, "method": method, "seed": seed, "n_runs": n_runs, "max_runs": max_runs,
+                      "horizon": horizon, "states": states, "n_oc": n_oc, "tau": tau, "steady": steady, "ftype": ftype,
+                      "markov_ok": markov_ok[ci], "cal": cached})
+    todo = [c for c, t in zip(charts, tasks) if t["cal"] is None]
+    par = parallel.worth_parallel(todo, est * len(todo) / max(1, len(charts)))
+    done = parallel.run_charts(parallel.sweep_chart, tasks, par)
     out_charts, raws, failed = [], [], []
     from .phase1_api import _display
-    for ci, chart in enumerate(charts):
-        try:
-            cal = calibrate(process, chart, target, tolerance, method, seed, ci, n_runs, max_runs, horizon, states)
-        except (ValueError, RuntimeError) as e:
-            failed.append({"name": chart.label(), "display": _display(chart), "error": f"{chart.label()} 校准失败：{e}",
-                           "info": getattr(e, "info", None)})
+    for ci, (chart, task, d) in enumerate(zip(charts, tasks, done)):
+        if not d["ok"]:
+            failed.append({"name": chart.label(), "display": _display(chart), "error": d["error"], "info": d["info"]})
             continue
+        cal = d["cal"]
+        if task["cal"] is None and par:      # 子进程算的校准：放进本进程的缓存
+            calibration_store(process, chart, target, tolerance, method, seed, ci, n_runs, max_runs, horizon, states, cal)
         h = cal["h"]
-        rows, rr = [], []
-        for fi, fault in enumerate(faults):
-            rng = make_rng(seed, SWEEP_IC_PURPOSE) if fault.delta == 0 else make_rng(seed, SWEEP_PURPOSE, fi)
-            r = simulate_run_lengths(process, chart, h, n_oc, horizon, rng, fault, paired=True)
-            rr.append(r)
-            s = summarize(r)
-            row = {"delta": fault.delta, "arl": _r(s["restricted_mean"]), "se": _r(s["mcse"]), "sdrl": _r(s["sd"]),
-                   "mrl": _r(s["median"]), "n": n_oc, "censored": _r(s["censored"])}
-            if tau > 1:
-                row.update({"ced": _r(s.get("restricted_ced")), "ced_se": _r(s.get("ced_mcse")),
-                            "p_false_before_tau": _r(s.get("p_alarm_before_tau"))})
-                if steady == "cyclic" and fault.delta != 0:
-                    try:
-                        cy = cyclic_delays(process, chart, h, n_oc, horizon, make_rng(seed, SWEEP_STEADY_PURPOSE, fi), fault)
-                        row.update({"steady_ced": _r(cy["steady_ced"]), "steady_ced_se": _r(cy["steady_ced_se"]),
-                                    "false_alarms_before_tau": _r(cy["false_alarms_before_tau"])})
-                    except ValueError as e:
-                        row["steady_error"] = str(e)
-            if markov_ok[ci]:
-                try:
-                    row["arl_markov"] = _r(arl_markov(chart, process, h, fault.delta, ftype, states))
-                except (ValueError, RuntimeError, np.linalg.LinAlgError):
-                    row["arl_markov"] = None
-            rows.append(row)
-        raws.append(rr)
+        rows = d["rows"]
+        raws.append(d["raws"])
         calib = {k: (_r(v) if isinstance(v, float) else v) for k, v in cal.items() if k != "history"}
         if "history" in cal:
             calib["history"] = [{k: (_r(v) if isinstance(v, float) else v) for k, v in hst.items()} for hst in cal["history"]]

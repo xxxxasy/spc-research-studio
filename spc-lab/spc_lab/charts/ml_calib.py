@@ -27,8 +27,9 @@ import numpy as np
 
 
 def _sf(z: np.ndarray) -> np.ndarray:
-    """标准正态的上尾概率 Φ̄(z) = erfc(z/√2)/2（逐元素，用 math.erfc 保证尾部精度）。"""
-    return 0.5 * np.vectorize(math.erfc, otypes=[float])(np.asarray(z, float) / math.sqrt(2.0))
+    """标准正态的上尾概率 Φ̄(z) = erfc(z/√2)/2（向量化 erfc，各处相对误差 < 1.2e-7，尾部也保持相对精度）。"""
+    from ..engine.estimated import norm_sf
+    return norm_sf(np.asarray(z, float))
 
 
 def silverman_bw(s: np.ndarray) -> float:
