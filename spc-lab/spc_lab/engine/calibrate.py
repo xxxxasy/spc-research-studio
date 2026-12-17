@@ -7,6 +7,7 @@ robbins_monro  随机逼近（Robbins–Monro）：在 log h 上迭代，每步�
 markov_chain   Brook–Evans 马尔可夫链近似（单变量、独立同分布观测）：把统计量的继续区间离散成
                若干状态，ARL 由线性方程组 (I − Q)·ARL = 1 求出，再对 h 求根。没有蒙特卡洛误差，
                只有离散化误差（状态数 150–200 时一般在 0.5% 以内）。Shewhart 图用闭式解。
+               多元过程只支持正态、独立观测下稳态限的 MEWMA（Runger & Prabhu 1996，见 markov_mv.py）。
 
 关于容差：蒙特卡洛估计的标准误 SE ≈ SDRL/√n ≈ ARL/√n（运行长度近似几何分布）。
 ARL₀ = 370、容差 ±1 时，要让 95% 置信区间落在容差带内约需 (1.96·370/1)² ≈ 53 万次运行。
@@ -34,7 +35,7 @@ METHODS = ("mc_bisect", "robbins_monro", "markov_chain")
 METHOD_NOTES = {
     "mc_bisect": "蒙特卡洛 + 二分（共同随机数），精度不够时加倍重复次数，停止后用全新随机流独立验证",
     "robbins_monro": "随机逼近：在 log h 上迭代，Polyak 平均，最后独立验证",
-    "markov_chain": "Brook–Evans 马尔可夫链近似，解线性方程组求 ARL，无蒙特卡洛误差（仅单变量独立同分布）",
+    "markov_chain": "Brook–Evans 马尔可夫链近似，解线性方程组求 ARL，无蒙特卡洛误差（单变量独立同分布；多元只支持正态 MEWMA 稳态限）",
 }
 # 随机流用途编号：与 simulate.PURPOSE（1–3）、path（9）、compare（11）区分
 CAL_PURPOSE = {"bisect": 21, "validate": 22, "rm_pilot": 23, "rm_step": 24, "final_check": 25}
@@ -191,7 +192,8 @@ def obs_cdf(process: ProcessSpec, fault_type: str = "none", delta: float = 0.0):
 def markov_unsupported(process: ProcessSpec, chart: ChartSpec) -> Optional[str]:
     """不能用马尔可夫链（或闭式解）时返回中文原因，可以时返回 None。"""
     if getattr(process, "dim", 1) > 1:
-        return "马尔可夫链方法只适用于单变量过程；多元过程请用蒙特卡洛二分或随机逼近"
+        from .markov_mv import mewma_markov_unsupported   # 多元：只有 MEWMA（稳态限）有链（Runger & Prabhu 1996）
+        return mewma_markov_unsupported(process, chart)
     if process.model != "iid":
         return "马尔可夫链方法要求观测独立同分布；AR(1) 自相关过程请用蒙特卡洛方法"
     if chart.type not in ("shewhart", "ewma", "cusum"):
@@ -249,6 +251,9 @@ def arl_markov(chart: ChartSpec, process: ProcessSpec, h: float, delta: float = 
     _check(process, chart)
     if not h > 0:
         raise ValueError("控制限 h 须为正")
+    if getattr(process, "dim", 1) > 1:
+        from .markov_mv import mewma_chart_arl
+        return mewma_chart_arl(process, chart, h, delta, fault_type, states)
     G = obs_cdf(process, fault_type if delta else "none", float(delta))
     if chart.type == "shewhart":
         p = float(1.0 - G(np.array([h]))[0] + G(np.array([-h]))[0])
@@ -303,6 +308,9 @@ def _solve_h(f: Callable[[float], float], target: float, h0: float, tol: float =
 def calibrate_markov(process: ProcessSpec, chart: ChartSpec, target: float, tolerance: float = 1.0,
                      states: Optional[int] = None) -> Dict[str, Any]:
     _check(process, chart)
+    if getattr(process, "dim", 1) > 1:
+        from .markov_mv import calibrate_mewma_markov
+        return calibrate_mewma_markov(process, chart, target, tolerance, states)
     h, it = _solve_h(lambda hh: arl_markov(chart, process, hh, 0.0, states=states), target,
                      chart.initial_h_hi(process))
     arl0 = arl_markov(chart, process, h, 0.0, states=states)

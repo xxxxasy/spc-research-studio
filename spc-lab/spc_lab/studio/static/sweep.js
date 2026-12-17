@@ -7,7 +7,7 @@
 const SWEEP_METHODS = [
   ["mc_bisect", "蒙特卡洛二分", "共同随机数 + 二分求 h，再用独立随机数验证；不在容差内就把重复次数加倍，直到达标或用完预算。适用于所有控制图。"],
   ["robbins_monro", "随机逼近（Robbins–Monro）", "在 log h 上逐批迭代、步长递减，取后半段平均（Polyak 平均），最后独立验证。适用于所有控制图。"],
-  ["markov_chain", "马尔可夫链（Brook–Evans）", "把统计量离散成约 200 个状态，解线性方程组得 ARL，没有蒙特卡洛误差、几乎瞬间完成。只适用于单变量独立同分布的 Shewhart、EWMA（稳态限）、CUSUM。"],
+  ["markov_chain", "马尔可夫链（Brook–Evans）", "把统计量离散成约 200 个状态，解线性方程组得 ARL，没有蒙特卡洛误差、几乎瞬间完成。只适用于单变量独立同分布的 Shewhart、EWMA（稳态限）、CUSUM，以及多元正态下稳态限的 MEWMA（Runger–Prabhu 链）。"],
 ];
 const SWEEP_PRECISION = [["fast", "快速（每个偏移 500 次）"], ["std", "标准（每个偏移 2000 次）"], ["fine", "精细（每个偏移 10000 次）"]];
 let sweepLast = null, sweepInited = false;
