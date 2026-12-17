@@ -684,6 +684,8 @@ def main(argv: Optional[list] = None) -> int:
 
 
 if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()   # 打包版：偏移扫描等多图并行计算用 spawn 子进程，子进程从这里进入后直接去干活
     code = main()
     if FROZEN:   # 打包版：窗口关掉后立刻结束整个程序（不等可能还在算的后台线程）
         logging.shutdown()
