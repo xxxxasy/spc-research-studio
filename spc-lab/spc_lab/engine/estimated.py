@@ -550,7 +550,10 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
     # 参数已知的控制限：估计值 = 真值时，用同一套模拟口径校准
     if h_known is None:
         zero_mu = np.zeros((1,) + mu.shape[1:])
-        one = (np.eye(process.dim)[None] * math.sqrt(n)) if mv else np.full(1, math.sqrt(n))
+        # 多元：用真实协方差白化（√n·L⁻¹，L 是 Σ 的 Cholesky 因子）。以前这里用单位矩阵，
+        # 相关的变量没有白化，T²/MEWMA/MCUSUM 的"参数已知"控制限被校准到了相关数据上，明显偏大。
+        one = ((np.linalg.inv(np.linalg.cholesky(process.covariance())) * math.sqrt(n))[None] if mv
+               else np.full(1, math.sqrt(n)))
         n_cal = max(2000, N // 2)
         h_hi = chart.initial_h_hi(process)
         for _ in range(14):
