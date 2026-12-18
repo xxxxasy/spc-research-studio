@@ -82,7 +82,7 @@ svg.icon * { fill:none; }
 .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:16px 18px; margin-bottom:18px; box-shadow:var(--shadow); }
 h2 { font-size:15px; margin:0 0 10px; color:var(--dark); }
 label { display:block; margin:9px 0 3px; color:var(--muted); font-size:13px; }
-input, select, textarea { width:100%; padding:7px 9px; border:1px solid #dfe6df; border-radius:6px; background:#fff; color:var(--ink); font:inherit; }
+input, select, textarea { max-width:100%; width:100%; padding:7px 9px; border:1px solid #dfe6df; border-radius:6px; background:#fff; color:var(--ink); font:inherit; }
 input:focus, select:focus, textarea:focus { outline:none; border-color:var(--green); box-shadow:0 0 0 3px rgba(39,102,80,.12); }
 select:not([multiple]) { appearance:none; padding-right:28px;
   background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%237b877e' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center; }
@@ -96,6 +96,11 @@ button:disabled { opacity:.55; cursor:progress; }
 .actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:12px; }
 .chart-item { border:1px solid var(--line); border-radius:8px; padding:6px 8px; margin:6px 0; display:flex; gap:6px; align-items:center; flex-wrap:wrap; background:var(--mint2); }
 .chart-item select, .chart-item input { width:auto; background-color:#fff; }
+/* 控制图名称很长时不撑出边框：下拉框最宽到整行，放不下的用省略号，悬停看全名 */
+.chart-item { min-width:0; max-width:100%; box-sizing:border-box; }
+.chart-item > select:first-child { flex:1 1 160px; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.chart-item .libparams { display:flex; flex-wrap:wrap; gap:6px; min-width:0; max-width:100%; }
+.chart-item .hint { flex:1 1 100%; min-width:0; overflow-wrap:anywhere; }
 .chart-item input[type=number] { width:72px; }
 .chart-item .x { margin-left:auto; padding:2px 8px; }
 .chart-item .param { display:inline-flex; gap:4px; align-items:center; }
@@ -130,7 +135,7 @@ svg text.lbl { font-size:10.5px; font-weight:600; }
 .figure { border:1px solid var(--line); border-radius:8px; padding:8px 10px 4px; margin:8px 0 12px; background:#fff; }
 .figure .ftitle { font-size:13px; font-weight:600; color:var(--dark); display:flex; justify-content:space-between; gap:8px; }
 .figure .ftitle button { font-weight:400; }
-.legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:4px 0; }
+.legend { display:flex; gap:12px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin:4px 0; overflow-wrap:anywhere; min-width:0; }
 .legend span::before { content:""; display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; background:var(--c); vertical-align:-1px; }
 
 /* ---------------------------------------------------------------- 首页 */
@@ -420,6 +425,12 @@ a.dp-link { text-decoration:none; display:inline-block; }
 .cs-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
 .cs-group h3 { margin:14px 0 4px; }
 .cs-card p { margin:4px 0; }
+/* 卡片网格：每张至少 280px，最多一行 4 张；窄窗口自动变成 1–2 列 */
+.cs-cards { display:grid; gap:12px; grid-template-columns:repeat(auto-fill, minmax(max(280px, calc((100% - 36px) / 4)), 1fr)); align-items:stretch; }
+.cs-cards > .cs-card { margin:0; display:flex; flex-direction:column; min-width:0; overflow-wrap:anywhere; }
+.cs-cards > .cs-card > .actions { margin-top:auto; padding-top:6px; }
+.cs-cards .cs-vars { display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+@media (max-width:640px) { .cs-cards { grid-template-columns:1fr; } }
 .cs-how > summary, .cs-adv > summary { cursor:pointer; font-size:12px; color:var(--m1); margin:4px 0; }
 .cs-next { flex-wrap:wrap; gap:6px; align-items:center; }
 .dp-crosslink { display:block; margin-top:4px; }
