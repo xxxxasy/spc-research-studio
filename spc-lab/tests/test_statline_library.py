@@ -65,3 +65,19 @@ class StatlineApiTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoopAarlLimitTests(unittest.TestCase):
+    def test_statline_chart_adjusted_to_target_under_estimation(self):
+        from spc_lab.engine import estimated
+        from spc_lab.engine.charts import ChartSpec
+        proc = ProcessSpec(dim=4)
+        st = estimated.parse_settings({"m": 200, "n": 1, "sigma_est": "mr", "limits": "aarl"}, 4)
+        st.update(reps=20, inner=30, ml_reps=6)
+        out = estimated.evaluate(proc, [ChartSpec(type="library", method="bayes_struct", params={})], [1.0], 100.0,
+                                 st, 3, "fast", fault_extra={"vars": (0,)})
+        r = out["results"][0]
+        self.assertEqual(r["limits"], "aarl")
+        self.assertAlmostEqual(r["ic"]["aarl"], 100.0, delta=8)
+        self.assertGreater(r["h"], r["h_known"] * 0.8)
+        self.assertLess(r["oc"][0]["aarl"], r["ic"]["aarl"])

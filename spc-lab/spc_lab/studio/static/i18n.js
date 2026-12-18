@@ -2326,7 +2326,7 @@ Object.assign(I18N_DICT, {
 // 可解释性设计 → 统计线方法（explainability.js）
 Object.assign(I18N_DICT, {
   "四、统计线方法：报警诊断与冷启动故障库": "4. Statistical-line method: alarm diagnosis and cold-start fault library",
-  "冷启动故障库": "Cold-start fault library", "确认窗口 m_confirm": "Confirmation window m_confirm",
+  "冷启动故障库": "Cold-start fault library", "确认窗口长度（报警后的观测个数）": "Confirmation window (observations after the alarm)",
   "控制限 h（留空 = 按 ARL₀ 校准）": "Control limit h (blank = calibrate to ARL₀)", "监控并诊断": "Monitor and diagnose",
   "报警时的诊断": "Diagnosis at alarms", "后验前 3 名": "Top 3 by posterior", "90% 可信集": "90% credible set",
   "学到的故障库": "Learned fault library", "故障库是空的。": "The fault library is empty.", "出现次数": "Occurrences",

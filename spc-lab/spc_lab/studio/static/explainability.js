@@ -519,7 +519,7 @@ function explainInit() {
   const coldL = el("label", { style: "flex-direction:row;align-items:center;gap:6px;min-width:0" }); coldL.append(cold, document.createTextNode(XPL_T("冷启动故障库")));
   const sb = el("button", { id: "xplSlBtn", class: "primary" }, XPL_T("监控并诊断"));
   sb.onclick = xplStatline;
-  r4.append(coldL, xplField(XPL_T("确认窗口 m_confirm"), xplNum("xplSlConfirm", 30, { min: "5", max: "500", step: "1" })),
+  r4.append(coldL, xplField(XPL_T("确认窗口长度（报警后的观测个数）"), xplNum("xplSlConfirm", 30, { min: "5", max: "500", step: "1" })),
     xplField(XPL_T("控制限 h（留空 = 按 ARL₀ 校准）"), xplNum("xplSlH", "", { step: "any" })), sb);
   p4.append(r4, el("div", { id: "xplSlMsg", class: "msg" }), el("div", { id: "xplSlOut", class: "xpl-out" }));
   box.append(p4);

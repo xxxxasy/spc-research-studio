@@ -34,3 +34,17 @@ class EstimatedMultivariateCalibration(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EstimatedCED(unittest.TestCase):
+    def test_tau_gives_ced(self):
+        proc = ProcessSpec(dim=4)
+        st = estimated.parse_settings({"m": 300, "n": 1, "sigma_est": "mr", "limits": "known"}, 4)
+        st.update(reps=30, inner=40)
+        ch = [ChartSpec(type="library", method="mewma", params={"lam": 0.1})]
+        a = estimated.evaluate(proc, ch, [1.0], 200.0, st, 5, "fast", fault_extra={"vars": (0,)})
+        c = estimated.evaluate(proc, ch, [1.0], 200.0, st, 5, "fast", fault_extra={"vars": (0,)}, tau=20)
+        self.assertEqual((a["oc_kind"], c["oc_kind"]), ("ARL1", "CED"))
+        self.assertAlmostEqual(a["results"][0]["ic"]["aarl"], c["results"][0]["ic"]["aarl"])   # 在控部分不变
+        self.assertGreater(c["results"][0]["oc"][0]["aarl"], 3)
+        self.assertLess(c["results"][0]["oc"][0]["aarl"], a["results"][0]["oc"][0]["aarl"] * 1.5)
