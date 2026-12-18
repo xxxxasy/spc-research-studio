@@ -2322,3 +2322,13 @@ Object.assign(I18N_DICT, {
   "在研究笔记本里记下分解方法": "Record the decomposition in the notebook",
   "写明用的是精确分解还是近似分解，以及变量顺序或抽样次数。": "Note whether it was exact or approximate, and the variable order or number of permutations.",
 });
+
+// 可解释性设计 → 统计线方法（explainability.js）
+Object.assign(I18N_DICT, {
+  "四、统计线方法：报警诊断与冷启动故障库": "4. Statistical-line method: alarm diagnosis and cold-start fault library",
+  "冷启动故障库": "Cold-start fault library", "确认窗口 m_confirm": "Confirmation window m_confirm",
+  "控制限 h（留空 = 按 ARL₀ 校准）": "Control limit h (blank = calibrate to ARL₀)", "监控并诊断": "Monitor and diagnose",
+  "报警时的诊断": "Diagnosis at alarms", "后验前 3 名": "Top 3 by posterior", "90% 可信集": "90% credible set",
+  "学到的故障库": "Learned fault library", "故障库是空的。": "The fault library is empty.", "出现次数": "Occurrences",
+  "结构化贝叶斯混合 CUSUM（统计线）": "Structured Bayesian mixture CUSUM (statistical line)",
+});

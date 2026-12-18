@@ -270,7 +270,69 @@ def _model_notes(model: str) -> List[str]:
             "它说明预测依赖哪些变量，不是因果关系，也不是报警原因。相关很强的变量之间注意力可能互相替代。"]
 
 
+
+# ---------------------------------------------------------------- 统计线：结构化贝叶斯混合 CUSUM 的报警诊断
+_STATLINE_H: Dict[tuple, float] = {}
+
+
+def _statline_h(p: int, params: Dict[str, Any], arl0: float) -> float:
+    """参数已知（标准化后 N(0, I)）时把 bayes_struct 校准到目标 ARL₀；同一设置只算一次。"""
+    from ..engine.charts import ChartSpec
+    from ..engine.process import ProcessSpec
+    from ..engine.simulate import calibrate_h
+    key = (p, tuple(sorted(params.items())), float(arl0))
+    if key not in _STATLINE_H:
+        spec = ChartSpec(type="library", method="bayes_struct", params=dict(params))
+        _STATLINE_H[key] = float(calibrate_h(ProcessSpec(dim=p), spec, arl0, 800, int(max(10 * arl0, 2000)), 7, 0)["h"])
+    return _STATLINE_H[key]
+
+
+def statline_api(req: Dict[str, Any]) -> Dict[str, Any]:
+    """POST /api/interpret/statline {data, params, arl0, h?, coldstart, m_confirm}
+    用统计线的方法监控一条路径，报警时给出类型、变量、后验前 3 名、可信集；coldstart 时从空故障库开始学习。"""
+    from ..charts.statline_chart import coldstart_monitor
+    params = req.get("params") or {}
+    if not isinstance(params, dict) or len(params) > 20:
+        raise InputError("参数格式不对")
+    data = _data(req, 10, need_phase1=60)
+    p = data["p"]
+    try:
+        chart = get_chart("bayes_struct", params)
+        chart.set_incontrol(np.zeros(p), data["cov"])
+    except ValueError as e:
+        raise InputError(str(e))
+    arl0 = _num(req, "arl0", 200.0, 10.0, 2000.0)
+    if req.get("h") not in (None, ""):
+        h = _num(req, "h", 10.0, 1e-6, 1e6)
+        h_note = "控制限由你给定"
+    else:
+        h = _statline_h(p, chart.params, arl0)
+        h_note = f"按目标 ARL₀ = {arl0:g} 在参数已知（标准化后 N(0, I)）的情形下模拟校准"
+    start = data["monitor_from"] - 1
+    X = data["X"][start:]
+    t = data["t"][start:]
+    if req.get("coldstart"):
+        m_confirm = _num(req, "m_confirm", 30, 5, 500, int)
+        r = coldstart_monitor(chart, X, h, m_confirm)
+        events = r["events"]
+        stat = r["stat"]
+        library = r["library"]
+    else:
+        r = chart.monitor(X, h, standardized=True)
+        stat, events, library = r["stat"], r["diagnosis"], None
+    for e in events:
+        e["t"] = t[e["t"] - 1]
+        e.pop("inclusion", None)
+    alarms = [t[i] for i in np.flatnonzero(np.nan_to_num(stat) > h)][:200]
+    return {"names": chart.names if data["source"] == "sim" else data["names"], "t": t, "stat": _rl(np.nan_to_num(stat)),
+            "h": _r(h), "h_note": h_note, "alarms": alarms, "events": events, "library": library,
+            "coldstart": bool(req.get("coldstart")), "data": {k: data[k] for k in ("source", "tau", "shift_vars", "delta",
+                                                                                       "phase1", "corr") if k in data},
+            "notes": ["算法是统计线的原样代码（结构化贝叶斯混合 CUSUM）；输入按 Σ̂^(-1/2)(x − μ̂) 标准化。",
+                      "冷启动故障库：判断复发和更新条目的流程按 library.py 的函数推测，原实验脚本拿到后再核对。"]}
+
 ROUTES = {
+    "/api/interpret/statline": statline_api,
     "/api/interpret/check": check_api,
     "/api/interpret/decompose": decompose_api,
     "/api/interpret/model": model_api,

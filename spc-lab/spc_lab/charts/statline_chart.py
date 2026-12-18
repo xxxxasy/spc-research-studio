@@ -133,3 +133,108 @@ class BayesStructChart(MultivariateChart):
 
 
 STATLINE = (BayesStructChart,)
+
+
+# ====================================================================== 冷启动在线故障库
+def _chi2_ppf(q, df):
+    """χ² 分位数（只给 library.py 在没有 scipy 时用）：对 chi2_logsf 二分。"""
+    from .special import chi2_logsf
+    out = []
+    for qq in np.atleast_1d(q):
+        lo, hi = 0.0, max(10.0, df + 20.0 * np.sqrt(2.0 * df))
+        target = np.log1p(-qq)
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            if float(chi2_logsf(mid, df)) > target:
+                lo = mid
+            else:
+                hi = mid
+        out.append(0.5 * (lo + hi))
+    return np.array(out)
+
+
+def load_library_module():
+    """导入用户原样的 library.py。它写的是 from scipy import stats，只用到 stats.chi2.ppf；
+    装了 scipy 就用 scipy，没装（安装包里不带 scipy）就只在导入这一刻借一个最小替身，导入后立刻撤掉，
+    不影响控制台其他地方判断 scipy 是否存在。"""
+    import importlib
+    import sys
+    import types
+    try:
+        import scipy.stats  # noqa: F401
+        return importlib.import_module("spc_lab.charts.statline.library")
+    except ImportError:
+        pass
+    name = "spc_lab.charts.statline.library"
+    if name in sys.modules:
+        return sys.modules[name]
+    fake_scipy, fake_stats = types.ModuleType("scipy"), types.ModuleType("scipy.stats")
+    fake_stats.chi2 = types.SimpleNamespace(ppf=_chi2_ppf)
+    fake_scipy.stats = fake_stats
+    saved = {k: sys.modules.get(k) for k in ("scipy", "scipy.stats")}
+    sys.modules["scipy"], sys.modules["scipy.stats"] = fake_scipy, fake_stats
+    try:
+        return importlib.import_module(name)
+    finally:
+        for k, v in saved.items():
+            if v is None:
+                sys.modules.pop(k, None)
+            else:
+                sys.modules[k] = v
+
+
+def coldstart_monitor(chart: BayesStructChart, X: np.ndarray, h: float, m_confirm: int = 30,
+                      max_alarms: int = 30) -> Dict[str, Any]:
+    """从空故障库开始监控一条序列 X（T×p，已减去在控均值）。
+
+    每次报警：记下当时的诊断；再取报警后的 m_confirm 个观测（统计线 config 的 COLDSTART.m_confirm），
+    用 library.window_diagnosis 判断是否为库中已有故障的复发；是复发就把该条目的次数 n 加 1，
+    否则用 library.estimate_entry 估计新条目 (μ, S) 加入库；确认窗口结束后图从 0 重新开始。
+
+    注意：判断复发、更新条目的这几步是按 library.py 的函数推测的流程，用户原来的实验脚本还没拿到，
+    拿到后要核对（例如复发时是否也重新估计 μ、S）。"""
+    lib_mod = load_library_module()
+    core = chart.core
+    library: List[Dict[str, Any]] = []
+    core.set_library(library)
+    T = X.shape[0]
+    stat = np.full(T, np.nan)
+    events: List[Dict[str, Any]] = []
+    t = 0
+    while t < T and len(events) < max_alarms:
+        st = chart.start(1)
+        a = None
+        while t < T:
+            s = chart.step(st, X[t:t + 1], t + 1)[0]
+            stat[t] = s
+            t += 1
+            if s > h:
+                a = t
+                break
+        if a is None:
+            break
+        ev = {"t": a, "library_size": len(library), **chart.diagnose_state(st)}
+        win = X[a:a + m_confirm]
+        if win.shape[0] < m_confirm:
+            ev["library_action"] = "报警后数据不足 m_confirm 个，没有更新故障库"
+            events.append(ev)
+            break
+        W = chart._w(win)
+        d = lib_mod.window_diagnosis(core, W)
+        if d.ftype == "lib" and d.lib_id is not None:
+            for e in library:
+                if e["id"] == d.lib_id:
+                    e["n"] += 1
+            ev["library_action"] = f"判为故障库 #{d.lib_id} 的复发（次数 +1）"
+        else:
+            mu, S = lib_mod.estimate_entry(W)
+            kind, vs = lib_mod.describe_entry(mu, S)
+            new_id = len(library)
+            library.append({"id": new_id, "mu": mu, "S": S, "n": 1, "kind": kind, "vars": vs})
+            ev["library_action"] = f"新故障，存为故障库 #{new_id}（{kind}，变量 {', '.join(chart.names[j] for j in vs) or '无'}）"
+        core.set_library(library)
+        events.append(ev)
+        t = a + m_confirm
+    lib_out = [{"id": e["id"], "n": e["n"], "kind": e.get("kind"), "vars": [chart.names[j] for j in e.get("vars", [])]}
+               for e in library]
+    return {"stat": stat, "h": float(h), "events": events, "library": lib_out}

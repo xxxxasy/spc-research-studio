@@ -401,6 +401,39 @@ function xplModelChanged() {
   $("xplEpochs").value = sa ? 1500 : 800;
 }
 
+// ---------------------------------------------------------------- 四、统计线方法的报警诊断
+async function xplStatline() {
+  const btn = $("xplSlBtn"), msg = $("xplSlMsg"), out = $("xplSlOut");
+  const body = { dim: Math.round(xplNumVal("xplDim") || 4), corr: xplNumVal("xplCorr") ?? 0.5, data: xplData(),
+    arl0: xplNumVal("xplArl0") || 200, coldstart: $("xplSlCold").checked, m_confirm: Math.round(xplNumVal("xplSlConfirm") || 30) };
+  const h = xplNumVal("xplSlH"); if (h !== undefined) body.h = h;
+  busy(btn, msg, XPL_T("监控并诊断……第一次用某个变量个数时要先校准控制限，大约半分钟"));
+  try {
+    const r = await post("/api/interpret/statline", body);
+    btn.disabled = false; msg.textContent = "";
+    out.innerHTML = "";
+    const tau = r.data && r.data.source === "sim" ? r.data.tau : undefined;
+    const idx = r.alarms.map(t => r.t.indexOf(t) + 1).filter(i => i > 0);
+    out.append(el("h3", {}, XPL_T("统计量与控制限")), linePlot(r.stat, { h: r.h, tau, markers: idx, color: "var(--c1, #0072B2)" }),
+      el("p", { class: "xpl-note" }, XPL_T(r.h_note)));
+    out.append(el("h3", {}, XPL_T("报警时的诊断")));
+    if (!r.events.length) out.append(el("p", { class: "xpl-note" }, XPL_T("这条路径上没有报警。")));
+    else {
+      const head = [XPL_T("时刻"), XPL_T("诊断"), XPL_T("后验前 3 名"), XPL_T("90% 可信集")].concat(r.coldstart ? [XPL_T("故障库")] : []);
+      const rows = r.events.map(e => [e.t, e.text, e.top3.map(x => `${x.label} ${fmt(x.prob, 2)}`).join("；"), e.credible_set.join("；")]
+        .concat(r.coldstart ? [e.library_action || ""] : []));
+      out.append(table(head, rows, { left: 5 }));
+    }
+    if (r.library) {
+      out.append(el("h3", {}, XPL_T("学到的故障库")));
+      if (!r.library.length) out.append(el("p", { class: "xpl-note" }, XPL_T("故障库是空的。")));
+      else out.append(table([XPL_T("编号"), XPL_T("类型"), XPL_T("变量"), XPL_T("出现次数")],
+        r.library.map(e => ["#" + e.id, e.kind || "", (e.vars || []).join("、"), e.n]), { left: 3 }));
+    }
+    (r.notes || []).forEach(t => out.append(el("p", { class: "xpl-note" }, XPL_T(t))));
+  } catch (e) { fail(btn, msg, e); }
+}
+
 // ---------------------------------------------------------------- 页面
 function explainInit() {
   const box = $("explainBox");
@@ -476,6 +509,20 @@ function explainInit() {
     xplField(XPL_T("时间平滑 λ（1 = 不平滑）"), xplNum("xplSmooth", 1, { min: "0.01", max: "1", step: "0.05" })), mb);
   p3.append(r3, el("div", { id: "xplModelMsg", class: "msg" }), el("div", { id: "xplModelOut", class: "xpl-out" }));
   box.append(p3);
+
+  // 四、统计线方法
+  const p4 = el("div", { class: "panel", id: "xplSlPanel" });
+  p4.append(el("h2", {}, XPL_T("四、统计线方法：报警诊断与冷启动故障库")));
+  p4.append(el("p", { class: "small" }, XPL_T("用控制图库里的“结构化贝叶斯混合 CUSUM（统计线）”监控上面选的数据，每次报警给出故障类型、变量、后验前 3 名和 90% 可信集；勾选“冷启动故障库”时从空库开始，把报警后确认窗口里的故障存进库，再次出现时认作复发。变量个数和相关用第一块里的设置。")));
+  const r4 = el("div", { class: "xpl-row" });
+  const cold = el("input", { id: "xplSlCold", type: "checkbox", style: "width:auto" });
+  const coldL = el("label", { style: "flex-direction:row;align-items:center;gap:6px;min-width:0" }); coldL.append(cold, document.createTextNode(XPL_T("冷启动故障库")));
+  const sb = el("button", { id: "xplSlBtn", class: "primary" }, XPL_T("监控并诊断"));
+  sb.onclick = xplStatline;
+  r4.append(coldL, xplField(XPL_T("确认窗口 m_confirm"), xplNum("xplSlConfirm", 30, { min: "5", max: "500", step: "1" })),
+    xplField(XPL_T("控制限 h（留空 = 按 ARL₀ 校准）"), xplNum("xplSlH", "", { step: "any" })), sb);
+  p4.append(r4, el("div", { id: "xplSlMsg", class: "msg" }), el("div", { id: "xplSlOut", class: "xpl-out" }));
+  box.append(p4);
 
   if (typeof onDatasets === "function") onDatasets(() => { if (xplVal("xplData") === "dataset") xplFillDatasets(); });
   xplVarBoxes();
