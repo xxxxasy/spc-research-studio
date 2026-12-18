@@ -62,7 +62,6 @@ function chartRow(c = { type: "ewma" }) {
     libParams = m.params.map(p => paramInput(p, initial ? initial[p.name] : undefined));
     libBox.append(...libParams);
     info.textContent = "针对：" + m.detects;
-    type.title = m.note + "（" + m.reference + "）";
   };
   const sync = () => {
     const t = type.value;
@@ -76,7 +75,12 @@ function chartRow(c = { type: "ewma" }) {
     });
     type.classList.toggle("bad", type.selectedOptions[0] && type.selectedOptions[0].disabled);
   };
-  type.onchange = () => { buildLib(); sync(); };
+  const nameTip = () => {   // 下拉框里名称被省略号截断时，悬停可看全名
+    const o = type.selectedOptions[0], full = o ? o.textContent : "";
+    const m = METHODS.find(x => "lib:" + x.key === type.value);
+    type.title = m ? `${full}\n${m.note}（${m.reference}）` : full;
+  };
+  type.onchange = () => { buildLib(); sync(); nameTip(); };
   row.append(type, lamL, lam, lim, kL, k, libBox, info, resL, del);
   row.read = () => {
     const residual = !resL.classList.contains("hidden") && res.checked;
@@ -86,7 +90,7 @@ function chartRow(c = { type: "ewma" }) {
     }
     return { type: type.value, lambda: +lam.value, limits: lim.value, k: +k.value, residual };
   };
-  row.sync = sync; buildLib(c.params); sync();
+  row.sync = sync; buildLib(c.params); sync(); nameTip();
   $("charts").append(row);
 }
 const readCharts = () => [...$("charts").children].map(r => r.read());

@@ -39,7 +39,7 @@ function csCard(item) {
   if (item.rows) size.push(csT(`${item.rows} 行 × ${item.cols} 列`, `${item.rows} rows × ${item.cols} columns`));
   if (item.size) size.push(csT(`文件约 ${item.size}`, `file about ${item.size}`));
   if (size.length) card.append(el("p", { class: "small cs-size" }, csT("规模：", "Size: ") + size.join(csT("，", ", "))));
-  if ((item.variables || []).length) card.append(el("p", { class: "small cs-vars" }, csT("变量：", "Variables: ") + item.variables.join(csT("、", ", "))));
+  if ((item.variables || []).length) card.append(el("p", { class: "small cs-vars", title: item.variables.join(", ") }, csT("变量：", "Variables: ") + item.variables.join(csT("、", ", "))));
   const purpose = csEn() && item.purpose_en ? item.purpose_en : item.purpose;
   if (purpose) card.append(el("p", { class: "dp-purpose" }, purpose));
   if (item.note) card.append(el("p", { class: "small" }, item.note));
@@ -75,7 +75,9 @@ function csGroup(title, desc, items) {
   const g = el("div", { class: "cs-group" });
   g.append(el("h3", {}, `${title}（${items.length}）`));
   if (desc) g.append(el("p", { class: "small" }, desc));
-  items.forEach(it => g.append(csCard(it)));
+  const cards = el("div", { class: "cs-cards" });   // 卡片网格：按宽度一行 1–4 张
+  items.forEach(it => cards.append(csCard(it)));
+  if (items.length) g.append(cards);
   return g;
 }
 
@@ -233,16 +235,15 @@ function casesInit() {
   const box = $("casesBox"); if (!box || box.dataset.ready) return;
   box.dataset.ready = "1";
   box.setAttribute("data-noi18n", "");
-  const grid = el("div", { class: "grid2" });
-  const left = el("div", { class: "panel" });
-  left.append(el("h2", {}, csT("真实数据集", "Real datasets")));
-  left.append(el("div", { id: "casesList" }, csT("正在读取……", "Loading…")));
-  const right = el("div", { id: "caseOut" });
-  right.append(el("div", { class: "panel", id: "caseSummary" }, csT("在左边选一份数据，点“用这个数据做案例分析”：自动选列和控制图，第一阶段估计控制限、第二阶段监控，再给出诊断和下一步。",
-    "Pick a dataset on the left and click “Run a case study”: the column and chart are chosen automatically, Phase I estimates the limits, Phase II monitors, and a diagnosis with next steps follows.")));
-  right.append(el("div", { class: "panel hidden", id: "caseChartOut" }));
-  grid.append(left, right);
-  box.append(grid);
+  // 数据集铺满整行（卡片网格），案例分析结果放在下面，点按钮后自动滚到结果
+  const list = el("div", { class: "panel cs-listpanel" });
+  list.append(el("h2", {}, csT("真实数据集", "Real datasets")));
+  list.append(el("div", { id: "casesList" }, csT("正在读取……", "Loading…")));
+  const out = el("div", { id: "caseOut" });
+  out.append(el("div", { class: "panel", id: "caseSummary" }, csT("在上面选一份数据，点“用这个数据做案例分析”：自动选列和控制图，第一阶段估计控制限、第二阶段监控，再给出诊断和下一步。",
+    "Pick a dataset above and click “Run a case study”: the column and chart are chosen automatically, Phase I estimates the limits, Phase II monitors, and a diagnosis with next steps follows.")));
+  out.append(el("div", { class: "panel hidden", id: "caseChartOut" }));
+  box.append(list, out);
   // 结果上方的“＋ 加入报告”（report.js 在本文件之后载入，所以在这里才登记）
   if (typeof REP_TARGETS !== "undefined" && typeof attachRepBar === "function") {
     REP_TARGETS.caseChartOut = { label: "真实数据案例分析", api: ["/api/stats/chart"] };
