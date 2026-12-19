@@ -30,6 +30,7 @@ class Token:
         self._lock = threading.Lock()
         self.progress = 0.0
         self.message = ""
+        self.detail: Optional[Any] = None   # 结构化进度（例如每张图的进度），网页用来画分图进度条
 
     def cancel(self) -> None:
         self._ev.set()
@@ -89,6 +90,13 @@ def report(frac: float, msg: Optional[str] = None) -> None:
     tok, a, b = cur
     f = min(1.0, max(0.0, float(frac)))
     tok.set_progress(a + (b - a) * f, msg)
+
+
+def set_detail(detail: Any) -> None:
+    """给当前任务挂上结构化进度（没有当前任务、或任务不支持时什么都不做）。"""
+    tok = current()
+    if tok is not None and hasattr(tok, "detail"):
+        tok.detail = detail
 
 
 def cancelled() -> bool:

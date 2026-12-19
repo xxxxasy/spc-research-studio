@@ -2332,3 +2332,7 @@ Object.assign(I18N_DICT, {
   "学到的故障库": "Learned fault library", "故障库是空的。": "The fault library is empty.", "出现次数": "Occurrences",
   "结构化贝叶斯混合 CUSUM（统计线）": "Structured Bayesian mixture CUSUM (statistical line)",
 });
+
+Object.assign(I18N_DICT, { "笔记本": "Notebook", "深色": "Dark", "浅色": "Light",
+  "故障预览：加入这个故障后数据长什么样（点开查看）": "Fault preview: what the data look like with this fault (click to open)",
+  "故障前后的相关热图": "Correlation heatmaps before and after the fault" });

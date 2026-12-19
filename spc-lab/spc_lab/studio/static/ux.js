@@ -187,12 +187,13 @@ document.addEventListener("keydown", (e) => {
 
 // ---------------------------------------------------------------- C1 深色模式（导出的图始终是浅色）
 const UX_THEME_KEY = "spc-theme";
+const UX_TOOL_SHORT = { flow: "一键流程", ai: "AI 助手", notebook: "笔记本", profile: "研究档案", help: "教程", guide: "使用指南" };
 function uxApplyTheme() {
   const t = UX.theme, sys = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   const dark = t === "dark" || (t === "auto" && sys);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   const b = document.getElementById("uxThemeBtn");
-  if (b) { b.innerHTML = iconSvg(dark ? "sun" : "moon"); b.title = uxT(dark ? "浅色模式" : "深色模式") + "（" + uxT(t === "auto" ? "跟随系统" : t === "dark" ? "深色模式" : "浅色模式") + "）"; }
+  if (b) { b.innerHTML = iconSvg(dark ? "sun" : "moon") + `<span class="uxtl">${uxT(dark ? "浅色" : "深色")}</span>`; b.title = uxT(dark ? "浅色模式" : "深色模式") + "（" + uxT(t === "auto" ? "跟随系统" : t === "dark" ? "深色模式" : "浅色模式") + "）"; }
 }
 function uxSetTheme(t) { UX.theme = t; lsSet(UX_THEME_KEY, t); uxApplyTheme(); }
 UX.theme = (typeof lsGet === "function" ? lsGet(UX_THEME_KEY, "auto") : "auto");
@@ -247,14 +248,16 @@ function uxNav() {
     more.onclick = () => { const open = !mod.classList.contains("moreopen"); setMore(open); const st = lsGet(UX_NAVMORE_KEY, {}); st[mid] = open; lsSet(UX_NAVMORE_KEY, st); };
     body.append(more); setMore(!!openMore[mid]);
   });
-  // 工具箱 → 底部图标行
+  // 工具箱 → 底部图标行（每个图标下面有两三个字的名字）
   const tools = nav.querySelector('.navmod[data-mod="tools"]');
   const side = document.querySelector(".sidebar"), foot = side && side.querySelector(".sidefoot");
   if (tools && side) {
     const row = el("div", { class: "uxtoolrow", role: "toolbar", "aria-label": "工具" });
     tools.querySelectorAll(".modbody button[data-tab]").forEach(b => {
-      const nb = el("button", { type: "button", "data-tab": b.dataset.tab, title: b.textContent.trim(), "aria-label": b.textContent.trim() });
+      const full = b.textContent.trim();
+      const nb = el("button", { type: "button", "data-tab": b.dataset.tab, title: full, "aria-label": full });
       const ic = b.querySelector(".ico"); nb.append(ic ? ic.cloneNode(true) : icon("arrow"));
+      nb.append(el("span", { class: "uxtl" }, UX_TOOL_SHORT[b.dataset.tab] || full));   // 图标下面直接写名字，不用等悬停提示
       row.append(nb);
     });
     const th = el("button", { type: "button", id: "uxThemeBtn", class: "uxtheme" });
