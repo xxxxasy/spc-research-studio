@@ -59,8 +59,11 @@ def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
     st = _settings(req, process.dim)
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     names = [_display(c) for c in charts]
+    # 故障起点 τ（第 τ 个观测起失控）：τ = 1 时是零态 ARL₁；τ > 1 时前 τ − 1 个观测在控，失控结果是条件检测延迟 CED
+    tau_fault = _num(fault_req, "tau", 1, 1, 2000, int) if isinstance(fault_req, dict) else 1
     out = estimated.evaluate(process, charts, [f.delta for f in faults], target, st, seed, precision,
-                             fault_type=ftype, fault_extra=extra, labels=names)
+                             fault_type=ftype, fault_extra=extra, labels=names, tau=tau_fault - 1)
+    out["tau_fault"] = tau_fault
     if not out["results"]:
         raise InputError("没有一个控制图能在估计参数模式下评价：" + "；".join(f"{f['name']}：{f['error']}" for f in out["failed"]))
     out.update({"process": process.label(), "fault_type": ftype, "names": names,

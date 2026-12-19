@@ -324,7 +324,12 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
   // 模拟页：故障图示条 + 预览
   await wait(700);
   out.simGallery = settings.querySelectorAll(".sv-fbtn").length;
-  out.simPrevFigs = $("svFaultPrev") ? $("svFaultPrev").querySelectorAll(".figure").length : -1;
+  // 故障预览默认折叠（不画图），点开后才算、才画
+  const fp = $("svFaultPrev");
+  out.simPrevClosedFigs = fp ? fp.querySelectorAll(".figure").length : -1;
+  out.simPrevOpen0 = fp ? !!fp.open : null;
+  if (fp) { fp.open = true; fp.dispatchEvent(new Event("toggle")); await wait(700); }
+  out.simPrevFigs = fp ? fp.querySelectorAll(".figure").length : -1;
   out.procFigs = $("svProcViz") ? $("svProcViz").querySelectorAll(".figure").length : -1;
   const sb = settings.querySelectorAll(".sv-fbtn").find(b => b.getAttribute("data-ftype") === "drift"); sb.click();
   out.simFtype = $("ftype").value;
@@ -357,6 +362,8 @@ const wait = (ms) => new Promise(r => setTimeout(r, ms));
         self.assertGreaterEqual(res["viewFigs"], 3)
         self.assertIn("故障", res["viewSummary"])
         self.assertEqual(res["simGallery"], len(data["faults"]))
+        self.assertFalse(res["simPrevOpen0"])
+        self.assertEqual(res["simPrevClosedFigs"], 0)
         self.assertGreaterEqual(res["simPrevFigs"], 1)
         self.assertGreaterEqual(res["procFigs"], 2)
         self.assertEqual(res["simFtype"], "drift")

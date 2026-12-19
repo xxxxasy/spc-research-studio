@@ -454,3 +454,10 @@ a.dp-link { text-decoration:none; display:inline-block; }
 .acctmenu button { text-align:left; background:none; border:0; border-radius:7px; padding:7px 9px; font:inherit; font-size:13px; cursor:pointer; color:var(--ink); }
 .acctmenu button:hover { background:#f1f5f0; }
 .acctnote { font-size:11px; color:var(--muted); padding:6px 9px 3px; border-top:1px solid var(--line); margin-top:4px; }
+
+/* ARL 校准与扫描的结果表：表头短名称可换行，完整参数在悬停提示里；列多时框内横向滚动 */
+.swtable-wrap { overflow-x:auto; max-width:100%; margin:4px 0; }
+.swtable-wrap table.swtable { width:auto; min-width:60%; }
+.swtable-wrap th.swhead { white-space:normal; max-width:150px; min-width:72px; line-height:1.25; vertical-align:bottom; overflow-wrap:anywhere; cursor:help; }
+.swtable-wrap .swname { display:inline-block; max-width:260px; white-space:normal; line-height:1.25; cursor:help; }
+.swtable-wrap td .se { color:var(--muted); font-size:11px; }

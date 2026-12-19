@@ -17,12 +17,15 @@ async function runJob(kind, url, body, msgEl) {
   if (!r.ok) throw new Error(j.error || `服务器返回 ${r.status}`);
   const id = j.job_id, base = msgEl ? msgEl.textContent : "";
   JOB_RUNNING.add(id);
-  let stopBtn = null;
+  let stopBtn = null, box = null;
+  const t0 = Date.now();
   if (msgEl && msgEl.parentNode) {
     stopBtn = el("button", { type: "button", class: "btn-small", style: "margin-left:8px" }, tx("取消", "Cancel"));
     stopBtn.onclick = () => { stopBtn.disabled = true; stopBtn.textContent = tx("正在取消…", "Cancelling…");
       call("/api/jobs/cancel", { job_id: id }).catch(() => {}); };
     msgEl.after(stopBtn);
+    box = el("div", { class: "jobprog", "aria-live": "polite" });   // 总进度条 + 每张图一行
+    stopBtn.after(box);
   }
   try {
     for (;;) {
@@ -41,11 +44,58 @@ async function runJob(kind, url, body, msgEl) {
         const pct = st.state === "queued" ? tx("排队中", "queued") : `${Math.round((st.progress || 0) * 100)}%`;
         msgEl.textContent = `${base}（${pct}${st.message ? " · " + st.message : ""}）`;
       }
+      if (box) jobRenderProgress(box, st, (Date.now() - t0) / 1000, tx);
     }
   } finally {
     JOB_RUNNING.delete(id);
     if (stopBtn) stopBtn.remove();
+    if (box) box.remove();
   }
+}
+
+// 进度：一条总进度条（含已用时间和粗估剩余时间），有分图信息时每张图一行（名称、进度条、正在做什么）
+function jobBar(frac) {
+  const f = Math.max(0, Math.min(1, +frac || 0));
+  const bar = el("div", { class: "jobbar", role: "progressbar", "aria-valuemin": "0", "aria-valuemax": "100", "aria-valuenow": String(Math.round(f * 100)) });
+  bar.append(el("div", { class: "jobbar-fill", style: `width:${(f * 100).toFixed(1)}%` }));
+  return bar;
+}
+
+function jobFmtSec(s, tx) {
+  s = Math.max(0, Math.round(s));
+  const t = tx || ((zh) => zh);
+  return s < 60 ? t(`${s} 秒`, `${s} s`) : t(`${Math.floor(s / 60)} 分 ${s % 60} 秒`, `${Math.floor(s / 60)} min ${s % 60} s`);
+}
+
+function jobRenderProgress(box, st, elapsed, tx) {
+  jobStyle();
+  const f = st.state === "queued" ? 0 : Math.max(0, Math.min(1, +st.progress || 0));
+  box.innerHTML = "";
+  const top = el("div", { class: "jobrow jobtotal" });
+  let eta = "";
+  if (f > 0.03 && f < 1 && elapsed > 3) eta = tx("，大约还要 ", ", about ") + jobFmtSec(elapsed * (1 - f) / f, tx) + tx("", " left");
+  top.append(el("span", { class: "jobname" }, tx("总进度", "Overall")), jobBar(f),
+    el("span", { class: "jobtxt" }, `${Math.round(f * 100)}%${tx("，已用 ", ", ")}${jobFmtSec(elapsed, tx)}${tx("", " elapsed")}${eta}`));
+  box.append(top);
+  const charts = (st.detail && st.detail.charts) || [];
+  charts.slice(0, 20).forEach(c => {
+    const row = el("div", { class: "jobrow" });
+    row.append(el("span", { class: "jobname", title: c.name }, c.name), jobBar(c.frac),
+      el("span", { class: "jobtxt" }, c.text || `${Math.round((c.frac || 0) * 100)}%`));
+    box.append(row);
+  });
+}
+
+function jobStyle() {
+  if (typeof document === "undefined" || document.getElementById("jobprogStyle")) return;
+  const css = `.jobprog{margin:6px 0 4px;display:flex;flex-direction:column;gap:3px;max-width:760px}
+.jobrow{display:grid;grid-template-columns:minmax(90px,200px) minmax(80px,1fr) minmax(120px,2fr);gap:8px;align-items:center;font-size:12px}
+.jobtotal{font-weight:600}
+.jobname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jobtxt{color:var(--muted,#666);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jobbar{height:8px;border-radius:4px;background:var(--line,#ddd);overflow:hidden}
+.jobbar-fill{height:100%;background:var(--accent,#0072B2);transition:width .4s}`;
+  document.head.append(el("style", { id: "jobprogStyle" }, css));
 }
 
 // 关掉或刷新页面：取消还在算的任务（服务器那边 2 分钟没人查询进度也会自动取消）

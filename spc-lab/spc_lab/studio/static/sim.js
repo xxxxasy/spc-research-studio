@@ -248,6 +248,18 @@ function phase1Req() {
   return { m: +$("p1m").value, n: +$("p1n").value, sigma_est: $("p1est").value, limits: $("p1lim").value,
            eps: +$("p1eps").value, p: +$("p1p").value };
 }
+// 比较几张控制图时，估计参数模式默认用“调整到 AARL = 目标”：代入法下各图实际的在控水平不同，比失控 ARL 不公平。
+// 你自己改过“控制限”以后就不再替你改。
+function p1LimDefault() {
+  const sel = $("p1lim"), hint = $("p1limHint");
+  if (!sel) return;
+  const n = readCharts().length;
+  if (!sel.dataset.touched && n >= 2 && sel.value === "known") sel.value = "aarl";
+  if (hint) hint.textContent = n >= 2 && sel.value === "known"
+    ? "提示：比较几种方法时建议用“调整到 AARL = 目标”。代入法下各图实际的在控 ARL 不一样（同样设目标 200，有的图实际只有一百二三十），失控 ARL 就不能公平比较。"
+    : (n >= 2 && sel.value === "aarl" ? "已用“调整到 AARL = 目标”：每张图的控制限都调到第一阶段估计误差算在内时平均在控 ARL 等于目标，几种方法的在控水平一致，失控结果可以直接比较。" : "");
+}
+
 function syncP1Est() {
   const sel = $("p1est"); if (!sel) return;
   const n = +$("p1n").value, cur = sel.value;
@@ -321,7 +333,9 @@ function renderEstimated(res, out) {
     ciTxt(r.ic.p_below, r.ic.p_below_se, 3)])));
   if (res.deltas.some(d => d !== 0)) {
     const ds = res.results[0].oc.map(o => o.delta);
-    out.append(el("h2", { style: "margin-top:10px" }, "失控：AARL₁（SDARL₁）"));
+    const ced = res.oc_kind === "CED";
+    out.append(el("h2", { style: "margin-top:10px" }, ced ? `失控：平均条件检测延迟 CED（SD），故障从第 ${res.tau_fault} 个观测开始` : "失控：AARL₁（SDARL₁）"));
+    if (ced) out.append(el("p", { class: "small" }, `CED = E[T − τ | T > τ]：前 ${res.tau} 个观测在控，故障出现前就报警的路径不计入；括号内是 CED 在第一阶段样本之间的标准差。估计参数模式下只算条件 CED，不算循环稳态。`));
     out.append(table(["控制图", ...ds.map(d => `δ=${d}`)], res.results.map(r => [r.name, ...r.oc.map(o => `${fmt(o.aarl, 2)}（${fmt(o.sdarl, 2)}）`)])));
   }
   const ul = el("ul", { class: "small" });
@@ -338,6 +352,7 @@ $("runArl").onclick = async () => {
   f.deltas = deltas;
   const prec = $("precision").value, [n_cal, n_val, n_oc] = SIZES[prec];
   const est = $("arlMode").value === "estimated";
+  if (est) p1LimDefault();
   busy(btn, msg, est ? "正在抽取第一阶段样本、估计参数并评价，请稍候……" : "正在校准、验证并评价，请稍候……");
   try {
     const out = $("arlOut");
@@ -402,6 +417,8 @@ $("runVsi").onclick = async () => {
 function syncVsi() { $("vsiLamBox").classList.toggle("hidden", $("vsiChart").value !== "ewma"); }
 $("vsiChart").addEventListener("change", syncVsi); syncVsi();
 $("arlMode").addEventListener("change", syncForm);
+$("arlMode").addEventListener("change", () => { if ($("arlMode").value === "estimated") p1LimDefault(); });
+if ($("p1lim")) $("p1lim").addEventListener("change", () => { $("p1lim").dataset.touched = "1"; p1LimDefault(); });
 $("p1n").addEventListener("change", syncP1Est); syncP1Est();
 
 // ---------------------------------------------------------------- 与“偏移扫描”“多图对比”共用设置
