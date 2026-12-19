@@ -538,6 +538,11 @@ def load_samples(include_hidden: bool = False, only=None) -> List[str]:
         method_api.autoload_once()   # “方法论”页保存的自定义统计量重新登记到控制图库
     except Exception:
         pass
+    try:
+        from . import local_plugins
+        local_plugins.load_once()   # 本机插件文件夹里的统计量（只在本机）
+    except Exception:
+        pass
     hidden = set() if include_hidden else set(hidden_examples())
     wanted = None if only is None else set(only)
 

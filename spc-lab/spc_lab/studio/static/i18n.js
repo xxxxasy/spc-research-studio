@@ -2322,3 +2322,19 @@ Object.assign(I18N_DICT, {
   "在研究笔记本里记下分解方法": "Record the decomposition in the notebook",
   "写明用的是精确分解还是近似分解，以及变量顺序或抽样次数。": "Note whether it was exact or approximate, and the variable order or number of permutations.",
 });
+
+// 可解释性设计 → 本机统计量的报警诊断（explainability.js）
+Object.assign(I18N_DICT, {
+  "四、本机统计量：报警诊断与冷启动故障库": "4. Your local statistics: alarm diagnosis and cold-start fault library",
+  "冷启动故障库": "Cold-start fault library", "确认窗口长度（报警后的观测个数）": "Confirmation window (observations after the alarm)",
+  "控制限 h（留空 = 按 ARL₀ 校准）": "Control limit h (blank = calibrate to ARL₀)", "监控并诊断": "Monitor and diagnose",
+  "报警时的诊断": "Diagnosis at alarms", "后验前 3 名": "Top 3 by posterior", "可信集": "Credible set",
+  "学到的故障库": "Learned fault library", "故障库是空的。": "The fault library is empty.", "出现次数": "Occurrences",
+  "用你装在本机的、带诊断功能的统计量监控上面选的数据，每次报警给出它自己的诊断（例如故障类型、变量、后验前 3 名、可信集）；统计量支持时，勾选“冷启动故障库”从空库开始，把报警后确认窗口里的故障存进库，再次出现时认作复发。变量个数和相关用第一块里的设置。":
+    "Monitor the data chosen above with a statistic installed on this computer that can diagnose alarms; each alarm gets the statistic's own diagnosis (e.g. fault type, variables, top 3 by posterior, credible set). If the statistic supports it, tick “Cold-start fault library” to start from an empty library, store the fault seen in the confirmation window after an alarm, and recognise it when it recurs. The number of variables and the correlation come from the first panel.",
+  "这台电脑上还没有带诊断功能的统计量。把你的统计量插件放进本机插件文件夹，再到“方法设计”页点“重新读取插件”。插件文件夹：":
+    "No statistic with alarm diagnosis is installed on this computer. Put your statistic plugin in the local plugins folder, then click “Reload plugins” on the Method design page. Plugins folder:",
+  "这些统计量来自本机插件，代码只在你的电脑上，控制台不会提交或上传它们。": "These statistics come from local plugins: the code stays on your computer and the console never commits or uploads it.",
+  "这个统计量来自本机插件：代码只在你的电脑上，控制台不会提交或上传它。": "This statistic comes from a local plugin: the code stays on your computer and the console never commits or uploads it.",
+  "输入先减去第一阶段估计的均值；白化方式由统计量自己决定。": "The Phase I mean is subtracted first; the statistic decides how to whiten.",
+});

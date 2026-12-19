@@ -401,6 +401,65 @@ function xplModelChanged() {
   $("xplEpochs").value = sa ? 1500 : 800;
 }
 
+// ---------------------------------------------------------------- 四、本机统计量（插件）的报警诊断
+async function xplDiagMethods() {
+  const sel = $("xplSlMethod"), hint = $("xplSlHint"), btn = $("xplSlBtn");
+  if (!sel) return;
+  try {
+    const r = await post("/api/interpret/diagnosis_methods", {});
+    sel.innerHTML = "";
+    (r.methods || []).forEach(m => sel.append(el("option", { value: m.key, "data-cold": m.coldstart ? "1" : "" }, `${XPL_T(m.title)}（${XPL_T("本机")}）`)));
+    const none = !(r.methods || []).length;
+    btn.disabled = none; sel.disabled = none;
+    hint.textContent = none
+      ? XPL_T("这台电脑上还没有带诊断功能的统计量。把你的统计量插件放进本机插件文件夹，再到“方法设计”页点“重新读取插件”。插件文件夹：") + " " + (r.plugins_dir || "")
+      : XPL_T("这些统计量来自本机插件，代码只在你的电脑上，控制台不会提交或上传它们。");
+    xplDiagMethodChanged();
+  } catch (e) { hint.textContent = String(e.message || e); }
+}
+
+function xplDiagMethodChanged() {
+  const sel = $("xplSlMethod"), opt = sel && sel.selectedOptions[0];
+  const ok = !!(opt && opt.getAttribute("data-cold"));
+  $("xplSlCold").disabled = !ok;
+  if (!ok) $("xplSlCold").checked = false;
+}
+
+async function xplStatline() {
+  const btn = $("xplSlBtn"), msg = $("xplSlMsg"), out = $("xplSlOut");
+  const body = { method: xplVal("xplSlMethod"), dim: Math.round(xplNumVal("xplDim") || 4), corr: xplNumVal("xplCorr") ?? 0.5, data: xplData(),
+    arl0: xplNumVal("xplArl0") || 200, coldstart: $("xplSlCold").checked, m_confirm: Math.round(xplNumVal("xplSlConfirm") || 30) };
+  const h = xplNumVal("xplSlH"); if (h !== undefined) body.h = h;
+  busy(btn, msg, XPL_T("监控并诊断……第一次用某个变量个数时要先校准控制限，大约半分钟"));
+  try {
+    const r = await post("/api/interpret/diagnosis", body);
+    btn.disabled = false; msg.textContent = "";
+    out.innerHTML = "";
+    const tau = r.data && r.data.source === "sim" ? r.data.tau : undefined;
+    const idx = r.alarms.map(t => r.t.indexOf(t) + 1).filter(i => i > 0);
+    out.append(el("h3", {}, XPL_T("统计量与控制限")), linePlot(r.stat, { h: r.h, tau, markers: idx, color: "var(--c1, #0072B2)" }),
+      el("p", { class: "xpl-note" }, XPL_T(r.h_note)));
+    out.append(el("h3", {}, XPL_T("报警时的诊断")));
+    if (!r.events.length) out.append(el("p", { class: "xpl-note" }, XPL_T("这条路径上没有报警。")));
+    else {
+      const hasTop = r.events.some(e => e.top3), hasCred = r.events.some(e => e.credible_set);
+      const head = [XPL_T("时刻"), XPL_T("诊断")].concat(hasTop ? [XPL_T("后验前 3 名")] : [], hasCred ? [XPL_T("可信集")] : [],
+        r.coldstart ? [XPL_T("故障库")] : []);
+      const rows = r.events.map(e => [e.t, e.text || ""].concat(
+        hasTop ? [(e.top3 || []).map(x => `${x.label} ${fmt(x.prob, 2)}`).join("；")] : [],
+        hasCred ? [(e.credible_set || []).join("；")] : [], r.coldstart ? [e.library_action || ""] : []));
+      out.append(table(head, rows, { left: 5 }));
+    }
+    if (r.library) {
+      out.append(el("h3", {}, XPL_T("学到的故障库")));
+      if (!r.library.length) out.append(el("p", { class: "xpl-note" }, XPL_T("故障库是空的。")));
+      else out.append(table([XPL_T("编号"), XPL_T("类型"), XPL_T("变量"), XPL_T("出现次数")],
+        r.library.map(e => ["#" + e.id, e.kind || "", (e.vars || []).join("、"), e.n]), { left: 3 }));
+    }
+    (r.notes || []).forEach(t => out.append(el("p", { class: "xpl-note" }, XPL_T(t))));
+  } catch (e) { fail(btn, msg, e); }
+}
+
 // ---------------------------------------------------------------- 页面
 function explainInit() {
   const box = $("explainBox");
@@ -477,9 +536,26 @@ function explainInit() {
   p3.append(r3, el("div", { id: "xplModelMsg", class: "msg" }), el("div", { id: "xplModelOut", class: "xpl-out" }));
   box.append(p3);
 
+  // 四、本机统计量的报警诊断（插件提供；控制台自带的方法里没有）
+  const p4 = el("div", { class: "panel", id: "xplSlPanel" });
+  p4.append(el("h2", {}, XPL_T("四、本机统计量：报警诊断与冷启动故障库")));
+  p4.append(el("p", { class: "small" }, XPL_T("用你装在本机的、带诊断功能的统计量监控上面选的数据，每次报警给出它自己的诊断（例如故障类型、变量、后验前 3 名、可信集）；统计量支持时，勾选“冷启动故障库”从空库开始，把报警后确认窗口里的故障存进库，再次出现时认作复发。变量个数和相关用第一块里的设置。")));
+  p4.append(el("p", { id: "xplSlHint", class: "xpl-note" }, ""));
+  const r4 = el("div", { class: "xpl-row" });
+  const msel = el("select", { id: "xplSlMethod" }); msel.onchange = xplDiagMethodChanged;
+  const cold = el("input", { id: "xplSlCold", type: "checkbox", style: "width:auto" });
+  const coldL = el("label", { style: "flex-direction:row;align-items:center;gap:6px;min-width:0" }); coldL.append(cold, document.createTextNode(XPL_T("冷启动故障库")));
+  const sb = el("button", { id: "xplSlBtn", class: "primary" }, XPL_T("监控并诊断"));
+  sb.onclick = xplStatline;
+  r4.append(xplField(XPL_T("统计量"), msel), coldL, xplField(XPL_T("确认窗口长度（报警后的观测个数）"), xplNum("xplSlConfirm", 30, { min: "5", max: "500", step: "1" })),
+    xplField(XPL_T("控制限 h（留空 = 按 ARL₀ 校准）"), xplNum("xplSlH", "", { step: "any" })), sb);
+  p4.append(r4, el("div", { id: "xplSlMsg", class: "msg" }), el("div", { id: "xplSlOut", class: "xpl-out" }));
+  box.append(p4);
+
   if (typeof onDatasets === "function") onDatasets(() => { if (xplVal("xplData") === "dataset") xplFillDatasets(); });
   xplVarBoxes();
   xplLoadMethods();
+  xplDiagMethods();
 }
 
 if (typeof window !== "undefined") Object.assign(window, { explainInit });

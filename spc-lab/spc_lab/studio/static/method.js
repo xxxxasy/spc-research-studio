@@ -1112,6 +1112,23 @@ function methodInit() {
   p2.append(el("div", { id: "methodList" }), el("div", { id: "methodTextOut" }));
   box.append(p2);
 
+  // 3. 本机统计量插件：研究者自己的统计量只放在自己电脑上
+  const p3 = el("div", { class: "panel", id: "methodPluginPanel" });
+  p3.append(el("h2", {}, "本机统计量插件（只在这台电脑上）"));
+  p3.append(el("p", { class: "small" }, "你自己的统计量可以做成插件放在本机插件文件夹里：控制台启动时识别，登记到控制图库，列表里标“本机”。" +
+    "这个文件夹不在安装目录、也不在代码仓库里，控制台不会提交、同步或上传它。上面“我的控制图库”里定义的统计量也只保存在本机。"));
+  p3.append(el("p", { class: "small" }, "插件 = 文件夹里的一个子文件夹（或一个 .zip），里面的 __init__.py 写 CHARTS = [控制图类]。插件是你自己的 Python 代码，在本机运行，只放你信任的代码。"));
+  const pr = el("div", { class: "row" });
+  const reload = el("button", { class: "btn-small" }, "重新读取插件");
+  reload.onclick = () => methodPluginsLoad(true);
+  const pick = el("input", { type: "file", accept: ".zip,application/zip", style: "display:none", id: "methodPluginFile" });
+  pick.onchange = methodPluginImport;
+  const imp = el("button", { class: "btn-small" }, "导入插件 zip（复制到本机插件文件夹）");
+  imp.onclick = () => pick.click();
+  pr.append(reload, imp, pick);
+  p3.append(pr, el("div", { id: "methodPluginMsg", class: "msg" }), el("div", { id: "methodPluginOut" }));
+  box.append(p3);
+
   try {   // “四种写法”说明可以收起，下次沿用
     if (typeof window !== "undefined" && typeof window.makeCollapsible === "function") window.makeCollapsible(ways, { title: "四种写法怎么用", key: "method-ways" });
   } catch (e) { /* 收起开关不影响使用 */ }
@@ -1119,6 +1136,58 @@ function methodInit() {
   methodRenderTex();
   methodLoadList();
   methodLoadAiState();
+  methodPluginsLoad(false);
+}
+
+function methodPluginsRender(r) {
+  const out = $("methodPluginOut");
+  if (!out) return;
+  out.innerHTML = "";
+  const dir = el("p", { class: "small" });
+  dir.append(document.createTextNode("本机插件文件夹："), el("code", { style: "user-select:all" }, r.dir || ""));
+  out.append(dir);
+  if (r.enabled === false) out.append(el("p", { class: "small" }, "多用户服务器模式下不加载本机插件。"));
+  const ps = r.plugins || [];
+  if (!ps.length) out.append(el("p", { class: "small" }, "还没有插件。把插件文件夹或 .zip 放进上面的文件夹，再点“重新读取插件”；也可以用“导入插件 zip”。"));
+  else {
+    const t = el("table", { class: "tbl" });
+    t.append(el("tr", {}, el("th", {}, "插件"), el("th", {}, "版本"), el("th", {}, "控制图"), el("th", {}, "状态")));
+    ps.forEach(p => t.append(el("tr", {},
+      el("td", { title: p.description || "" }, p.title || p.name), el("td", {}, p.version || ""),
+      el("td", {}, (p.charts || []).map(c => c.title + (c.diagnosis ? "（带报警诊断）" : "")).join("；")),
+      el("td", {}, p.ok ? "已登记（本机）" : "没加载上：" + (p.error || "")))));
+    out.append(t);
+  }
+  (r.errors || []).forEach(e => out.append(el("p", { class: "small", style: "color:var(--bad, #b00)" }, e)));
+}
+
+async function methodPluginsLoad(force) {
+  const msg = $("methodPluginMsg");
+  try {
+    const r = await post(force ? "/api/plugins/reload" : "/api/plugins/list", {});
+    methodPluginsRender(r);
+    if (msg) { msg.className = "msg"; msg.textContent = force ? `已重新读取：${(r.keys || []).length} 个本机控制图。其他页面刷新后可以选到它们。` : ""; }
+    if (force && typeof METHODS !== "undefined") { try { METHODS = (await getJSON("/api/methods")).methods; } catch (e) { /* 不影响本页 */ } }
+  } catch (e) { if (msg) { msg.className = "msg err"; msg.textContent = String(e.message || e); } }
+}
+
+function methodPluginImport(ev) {
+  const file = ev.target.files && ev.target.files[0], msg = $("methodPluginMsg");
+  ev.target.value = "";
+  if (!file) return;
+  if (file.size > 20 * 1024 * 1024) { msg.className = "msg err"; msg.textContent = "插件 zip 太大（上限 20 MB）"; return; }
+  const fr = new FileReader();
+  fr.onload = async () => {
+    try {
+      msg.className = "msg"; msg.textContent = "正在复制到本机插件文件夹……";
+      const data = String(fr.result).split(",")[1] || "";
+      const r = await post("/api/plugins/import", { filename: file.name, data, replace: true });
+      methodPluginsRender(r);
+      msg.textContent = `已导入“${r.imported}”，复制到了本机插件文件夹（没有上传到任何地方）。其他页面刷新后可以选到它。`;
+      if (typeof METHODS !== "undefined") { try { METHODS = (await getJSON("/api/methods")).methods; } catch (e) { /* 不影响本页 */ } }
+    } catch (e) { msg.className = "msg err"; msg.textContent = String(e.message || e); }
+  };
+  fr.readAsDataURL(file);
 }
 
 if (typeof window !== "undefined") Object.assign(window, { methodInit, methodChartSpec, methodCodeView, methodHighlightPy, methodTexHtml });

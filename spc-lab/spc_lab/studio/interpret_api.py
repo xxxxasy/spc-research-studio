@@ -270,7 +270,105 @@ def _model_notes(model: str) -> List[str]:
             "它说明预测依赖哪些变量，不是因果关系，也不是报警原因。相关很强的变量之间注意力可能互相替代。"]
 
 
+
+# ---------------------------------------------------------------- 带诊断的统计量（本机插件）：报警诊断与冷启动故障库
+_DIAG_H: Dict[tuple, float] = {}
+
+
+def diagnosis_methods() -> List[Dict[str, Any]]:
+    """控制图库里能给报警诊断的多元方法（类上有 diagnose_state；有 coldstart 时还能做冷启动故障库）。
+    控制台自带的方法里没有这种图；它们来自本机插件，所以只在你自己的电脑上出现。"""
+    from .local_plugins import load_once
+    from ..charts import REGISTRY
+    load_once()
+    out = []
+    for key, cls in REGISTRY.items():
+        if callable(getattr(cls, "diagnose_state", None)) and getattr(cls, "family", "") == "multivariate":
+            out.append({"key": key, "title": getattr(cls, "title", key), "origin": getattr(cls, "origin", "builtin"),
+                        "coldstart": callable(getattr(cls, "coldstart", None))})
+    return out
+
+
+def _diag_h(method: str, p: int, params: Dict[str, Any], arl0: float) -> float:
+    """参数已知（标准化后 N(0, I)）时把这张图校准到目标 ARL₀；同一设置只算一次（插件重新读取后重算）。"""
+    from ..charts import REGISTRY
+    from ..engine.charts import ChartSpec
+    from ..engine.process import ProcessSpec
+    from ..engine.simulate import calibrate_h
+    key = (method, id(REGISTRY.get(method)), p, tuple(sorted(params.items())), float(arl0))
+    if key not in _DIAG_H:
+        spec = ChartSpec(type="library", method=method, params=dict(params))
+        _DIAG_H[key] = float(calibrate_h(ProcessSpec(dim=p), spec, arl0, 800, int(max(10 * arl0, 2000)), 7, 0)["h"])
+    return _DIAG_H[key]
+
+
+def diagnosis_methods_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
+    """POST /api/interpret/diagnosis_methods"""
+    from .local_plugins import plugins_dir
+    return {"methods": diagnosis_methods(), "plugins_dir": str(plugins_dir())}
+
+
+def diagnosis_api(req: Dict[str, Any]) -> Dict[str, Any]:
+    """POST /api/interpret/diagnosis {method, data, params, arl0, h?, coldstart, m_confirm}
+    用一张带诊断的统计量监控一条路径，报警时给出它自己的诊断；coldstart 时从空故障库开始学习。"""
+    method = str(req.get("method") or "")
+    avail = {m["key"]: m for m in diagnosis_methods()}
+    if method not in avail:
+        raise InputError("没有这个带诊断功能的统计量（它来自本机插件；请先把插件放进本机插件文件夹并重新读取）"
+                         if avail else "这台电脑上还没有带诊断功能的统计量：把本机插件放进插件文件夹并重新读取后再用")
+    params = req.get("params") or {}
+    if not isinstance(params, dict) or len(params) > 20:
+        raise InputError("参数格式不对")
+    data = _data(req, 10, need_phase1=60)
+    p = data["p"]
+    try:
+        chart = get_chart(method, params)
+        chart.set_incontrol(np.zeros(p), data["cov"])
+    except ValueError as e:
+        raise InputError(str(e))
+    arl0 = _num(req, "arl0", 200.0, 10.0, 2000.0)
+    if req.get("h") not in (None, ""):
+        h = _num(req, "h", 10.0, 1e-6, 1e6)
+        h_note = "控制限由你给定"
+    else:
+        h = _diag_h(method, p, chart.params, arl0)
+        h_note = f"按目标 ARL₀ = {arl0:g} 在参数已知（标准化后 N(0, I)）的情形下模拟校准"
+    start = data["monitor_from"] - 1
+    X = data["X"][start:]
+    t = data["t"][start:]
+    coldstart = bool(req.get("coldstart"))
+    if coldstart and not avail[method]["coldstart"]:
+        raise InputError("这个统计量没有冷启动故障库功能")
+    try:
+        if coldstart:
+            m_confirm = _num(req, "m_confirm", 30, 5, 500, int)
+            r = chart.coldstart(X, h, m_confirm)
+            events, stat, library = r["events"], r["stat"], r.get("library")
+        else:
+            r = chart.monitor(X, h, standardized=True)
+            stat, events, library = r["stat"], r.get("diagnosis") or [], None
+    except (ValueError, ArithmeticError) as e:
+        raise InputError(f"计算出错：{e}")
+    stat = np.asarray(stat, dtype=float)
+    out_events = []
+    for e in list(events)[:200]:
+        e = dict(e)
+        e["t"] = t[int(e["t"]) - 1]
+        e.pop("inclusion", None)
+        out_events.append(e)
+    alarms = [t[i] for i in np.flatnonzero(np.nan_to_num(stat) > h)][:200]
+    names = getattr(chart, "names", None) if data["source"] == "sim" else data["names"]
+    return {"method": method, "title": avail[method]["title"], "names": names, "t": t,
+            "stat": _rl(np.nan_to_num(stat)), "h": _r(h), "h_note": h_note, "alarms": alarms, "events": out_events,
+            "library": library, "coldstart": coldstart,
+            "data": {k: data[k] for k in ("source", "tau", "shift_vars", "delta", "phase1", "corr") if k in data},
+            "notes": ["这个统计量来自本机插件：代码只在你的电脑上，控制台不会提交或上传它。",
+                      "输入先减去第一阶段估计的均值；白化方式由统计量自己决定。"]}
+
+
 ROUTES = {
+    "/api/interpret/diagnosis": diagnosis_api,
+    "/api/interpret/diagnosis_methods": diagnosis_methods_api,
     "/api/interpret/check": check_api,
     "/api/interpret/decompose": decompose_api,
     "/api/interpret/model": model_api,

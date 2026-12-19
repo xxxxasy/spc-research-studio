@@ -1310,6 +1310,7 @@ def chart_class(defn: Dict[str, Any]):
     CustomChart.PARAMS = params
     CustomChart.h_hi = h_hi
     CustomChart.custom = True
+    CustomChart.origin = "local_custom"
     if family == "multivariate":
         CustomChart.min_dim = 2
     return CustomChart

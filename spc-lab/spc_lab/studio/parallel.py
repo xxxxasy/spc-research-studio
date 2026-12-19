@@ -72,7 +72,8 @@ def worth_parallel(charts: Sequence[Any], est_obs: float) -> bool:
     """控制图不止一张、都是内置方法、计算量够大时才值得开进程池。"""
     if len(charts) < 2 or max_workers() < 2:
         return False
-    if not all(calcache.builtin_chart(c) for c in charts):
+    from .local_plugins import is_plugin_chart   # 本机插件的图：子进程启动时会重新读插件文件夹
+    if not all(calcache.builtin_chart(c) or is_plugin_chart(c) for c in charts):
         return False
     return est_obs * max(chart_cost(c) for c in charts) >= min_parallel_obs()
 
@@ -83,6 +84,11 @@ _CHILD: Dict[str, Any] = {}
 
 def _init_child(ev, arr) -> None:
     _CHILD["ev"], _CHILD["arr"] = ev, arr
+    try:
+        from .local_plugins import load_once
+        load_once()   # 本机插件里的控制图在子进程里也要登记（spawn 启动的子进程是全新的）
+    except Exception:
+        pass
 
 
 class _ChildToken:

@@ -28,7 +28,8 @@
     ar_change       t≥τ 起 AR 系数变为 phi_new（默认 0.5），创新标准差 sqrt(1−phi_new²)，边际方差仍为 1；
                     iid 过程视为原 φ = 0
     shape_change    t≥τ 起噪声换为标准化 t 分布（自由度 shape_df，默认 3；均值 0、方差 1），分布变厚尾
-    corr_change     t≥τ 起噪声相关系数 ρ 变为 corr_new（默认 0，相关结构类型不变，对角线仍为 1，须正定；多元专用）
+    corr_change     t≥τ 起噪声相关系数 ρ 变为 corr_new（默认 0，相关结构类型不变，对角线仍为 1，须正定；多元专用）；
+                    给出 vars（恰好两个变量 i、j）时只把这一对的相关系数改成 corr_new，其余不变
 - 指定变量 vars（0 起算的变量下标元组，默认 None = 原有行为）：
   均值类故障给出 vars 时，方向 d 只在这些变量上非零，取值为 var_deltas（各变量的相对大小，默认全为 1，可为负），
   再整体标准化使 dᵀΣ⁻¹d = 1，所以 δ 仍是马氏距离意义下的偏移大小；var_deltas 只决定偏移的“形状”。
@@ -61,7 +62,7 @@ MEAN_FAULTS = ("mean_shift", "drift", "cyclic", "spike", "mixture", "sawtooth", 
 SCALE_FAULTS = ("sd_scale", "variance_scale")
 PROCESS_FAULTS = ("ar_change", "shape_change", "corr_change")  # 改变过程本身，在 ProcessState 中实现
 RANDOM_FAULTS = ("spike", "mixture", "meas_error")              # apply 需要 rng
-VARS_FAULTS = MEAN_FAULTS + SCALE_FAULTS + ("meas_error",)       # 可以指定变量
+VARS_FAULTS = MEAN_FAULTS + SCALE_FAULTS + ("meas_error", "corr_change")       # 可以指定变量
 MULTIVARIATE_ONLY = ("corr_change", "sparse_shift", "sequential")
 # 每种故障除 type/delta/tau/drift_period 外用到的参数（to_dict 只额外写这些，旧故障类型的输出与协议哈希保持不变）
 FAULT_PARAMS = {
@@ -268,10 +269,26 @@ class FaultSpec:
             raise ValueError(f"{self.type} 故障只用于多元过程（变量个数 ≥ 2）")
         if self.vars is not None and max(self.vars) >= p:
             raise ValueError(f"vars 中的变量下标须在 0–{p - 1} 之间")
-        if self.type == "corr_change":
+        if self.type == "corr_change" and self.vars is not None:
+            if len(self.vars) != 2:
+                raise ValueError("相关变化指定变量时须恰好给出两个变量（一对）")
+            try:
+                np.linalg.cholesky(self.new_covariance(process))
+            except np.linalg.LinAlgError:
+                raise ValueError("把这一对变量的相关系数改成 corr_new 后协方差矩阵不正定，请换一个值")
+        elif self.type == "corr_change":
             lo = -1.0 / (p - 1) if process.corr_type == "equi" else -1.0
             if not lo < self.corr_new < 1:
                 raise ValueError(f"新的相关系数 corr_new 须在 ({lo:g}, 1) 之间，协方差矩阵才正定")
+
+    def new_covariance(self, process: "ProcessSpec") -> np.ndarray:
+        """corr_change 之后的协方差：指定一对变量时只改这一对，否则整体换成 corr_new。"""
+        if self.vars is not None:
+            S = process.covariance().copy()
+            i, j = self.vars
+            S[i, j] = S[j, i] = self.corr_new
+            return S
+        return replace(process, corr=self.corr_new).covariance()
 
     def direction_for(self, process: "ProcessSpec"):
         """均值类故障的偏移方向。未指定 vars 时与 ProcessSpec.shift_direction 相同（单变量为 None）；
@@ -366,7 +383,7 @@ class ProcessState:
             self.direction = spec.shift_direction() if self.p > 1 else None
         self.chol_new = None
         if self.fault is not None and self.fault.type == "corr_change":
-            self.chol_new = np.linalg.cholesky(replace(spec, corr=self.fault.corr_new).covariance())
+            self.chol_new = np.linalg.cholesky(self.fault.new_covariance(spec))
         self.latent = np.zeros(self.shape)
         if spec.model == "ar1":
             for _ in range(spec.burn_in):
