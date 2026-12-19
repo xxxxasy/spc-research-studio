@@ -1058,25 +1058,43 @@ svg .sv-hot:hover{opacity:.7}
     procOut.append(el("summary", {}, "过程结构图示（相关热图 / 网络图、自相关、分布形状）"));
     const procBody = el("div"); procOut.append(procBody);
     if (procPanel) procPanel.append(procOut);
-    const fOut = el("details", { class: "sv-box", id: "svFaultPrev", open: "" });
-    fOut.append(el("summary", {}, "故障预览：加入这个故障后数据长什么样"));
+    // 默认收起（占地方、平时用不上）；打开或收起记在本机，下次照旧
+    const FP_KEY = "spc-fault-preview-open";
+    const fOut = el("details", { class: "sv-box", id: "svFaultPrev" });
+    if (lsGet(FP_KEY, false)) fOut.open = true;
+    fOut.append(el("summary", {}, "故障预览：加入这个故障后数据长什么样（点开查看）"));
     const ctl = el("label", { class: "check", style: "margin:4px 0" }); const ic = el("input", { type: "checkbox", style: "width:auto" }); ic.checked = true;
     ctl.append(ic, document.createTextNode("同时画同一种子下的无故障路径（灰色虚线）"));
     const fBody = el("div"), fMsg = el("div", { class: "msg" });
     fOut.append(ctl, fMsg, fBody);
     $("faultDesc").after(fOut);
     let last = null;
+    // 紧凑视图：只画出问题的变量，再加一个没受影响的变量作对照
+    const compactVars = (r) => {
+      const hit = new Set(Object.keys(r.onset || {}));
+      const keep = r.vars.filter(v => hit.has(v));
+      const calm = r.vars.find(v => !hit.has(v));
+      if (calm) keep.push(calm);
+      return keep.length ? keep : r.vars.slice(0, 2);
+    };
     const draw = () => {
       if (!last) return;
       fBody.innerHTML = "";
-      fBody.append(faultView({ t: last.t, vars: last.vars, series: last.series, ic: ic.checked ? last.ic : null, tau: last.tau, onset: last.onset, total_vars: last.total_vars },
-        { title: `故障预览（${last.n} 点，种子同第 4 步；${last.fault_desc}）`, showIc: ic.checked, height: last.vars.length > 3 ? 46 : 60 }));
-      if (last.corr_before && last.tau) fBody.append(corrPair(last.corr_names, last.corr_before, last.corr_after));
+      const vs = compactVars(last);
+      const note = vs.length < last.total_vars ? `；只画出问题的变量和 1 个对照变量，共 ${last.total_vars} 个变量` : "";
+      fBody.append(faultView({ t: last.t, vars: vs, series: last.series, ic: ic.checked ? last.ic : null, tau: last.tau, onset: last.onset, total_vars: last.total_vars },
+        { title: `故障预览（${last.n} 点，种子同第 4 步；${last.fault_desc}${note}）`, showIc: ic.checked, height: vs.length > 3 ? 46 : 60 }));
+      if (last.corr_before && last.tau) {
+        const hm = el("details", { class: "sv-box" });
+        hm.append(el("summary", {}, "故障前后的相关热图"), corrPair(last.corr_names, last.corr_before, last.corr_after));
+        fBody.append(hm);
+      }
       procBody.innerHTML = ""; procBody.append(vizFigure(last.process_viz, "过程结构"));
     };
     ic.onchange = draw;
+    fOut.addEventListener("toggle", () => { lsSet(FP_KEY, fOut.open); if (fOut.open) run(); });
     async function run() {
-      if (!simReadable()) return;
+      if (!simReadable() || !fOut.open) return;     // 收起时不算，省时间
       const my = ++SIM.seq;
       try {
         const b = base(), f = faultBase(); f.delta = +$("delta").value;

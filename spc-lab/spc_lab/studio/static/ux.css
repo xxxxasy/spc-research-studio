@@ -67,11 +67,14 @@ kbd { display:inline-block; min-width:20px; padding:1px 6px; border:1px solid va
 .nav .modbody .navmore { font-size:var(--fs-xs); color:var(--muted); padding:4px 10px; }
 .nav .modbody .navmore .cnt { margin-left:2px; }
 .uxhidden { display:none !important; }
-.uxtoolrow { display:flex; flex-wrap:wrap; gap:2px; padding:10px 2px 4px; margin-top:auto; border-top:1px solid var(--line); }
-.uxtoolrow button { width:32px; height:32px; display:grid; place-items:center; border:none; background:none; border-radius:7px; color:#5d6b62; cursor:pointer; }
+.uxtoolrow { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:2px; padding:10px 2px 4px; margin-top:auto; border-top:1px solid var(--line); }
+.uxtoolrow button { min-width:0; height:46px; padding:4px 0 3px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
+  border:none; background:none; border-radius:7px; color:#5d6b62; cursor:pointer; text-align:center; }
 .uxtoolrow button:hover { background:var(--mint2); color:var(--dark); }
 .uxtoolrow button.on { background:var(--mint); color:var(--green); }
-.uxtoolrow svg.icon { width:17px; height:17px; }
+.uxtoolrow .ico { margin:0; padding:0; display:flex; align-items:center; justify-content:center; width:auto; }
+.uxtoolrow svg.icon { width:17px; height:17px; display:block; margin:0 auto; }
+.uxtoolrow .uxtl { font-size:10.5px; line-height:1.1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
 .uxtoolrow + .sidefoot { margin-top:0; border-top:none; padding-top:6px; }
 
 /* ---------------------------------------------------------------- A3 卡片式选择 */

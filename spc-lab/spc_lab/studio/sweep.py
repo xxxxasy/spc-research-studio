@@ -153,12 +153,23 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
                       "markov_ok": markov_ok[ci], "cal": cached})
     todo = [c for c, t in zip(charts, tasks) if t["cal"] is None]
     par = parallel.worth_parallel(todo, est * len(todo) / max(1, len(charts)))
-    done = parallel.run_charts(parallel.sweep_chart, tasks, par)
-    out_charts, raws, failed = [], [], []
     from .phase1_api import _display
+    nf = len(faults)
+
+    def describe(i: int, f: float) -> str:     # 由每张图的进度算出它在哪一步、模拟到第几条路径
+        if f >= 1.0:
+            return "完成"
+        if f < 0.5:
+            return "已用缓存的控制限" if tasks[i]["cal"] is not None else f"校准控制限（约 {round(f / 0.5 * 100)}%）"
+        stage = (f - 0.5) * 2 * nf
+        fi = min(nf - 1, int(stage))
+        k = min(n_oc, int(round((stage - fi) * n_oc)))
+        return f"偏移 δ = {faults[fi].delta:g}（{fi + 1}/{nf}）：{k:,}/{n_oc:,} 条路径"
+    done = parallel.run_charts(parallel.sweep_chart, tasks, par, labels=[_display(c) for c in charts], describe=describe)
+    out_charts, raws, failed = [], [], []
     for ci, (chart, task, d) in enumerate(zip(charts, tasks, done)):
         if not d["ok"]:
-            failed.append({"name": chart.label(), "display": _display(chart), "error": d["error"], "info": d["info"]})
+            failed.append({"name": chart.label(), "display": _display(chart), "display_full": _display(chart, True), "error": d["error"], "info": d["info"]})
             continue
         cal = d["cal"]
         if task["cal"] is None and par:      # 子进程算的校准：放进本进程的缓存
@@ -169,7 +180,7 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
         calib = {k: (_r(v) if isinstance(v, float) else v) for k, v in cal.items() if k != "history"}
         if "history" in cal:
             calib["history"] = [{k: (_r(v) if isinstance(v, float) else v) for k, v in hst.items()} for hst in cal["history"]]
-        out_charts.append({"name": chart.label(), "display": _display(chart), "type": chart.type, "h": _r(h, 8),
+        out_charts.append({"name": chart.label(), "display": _display(chart), "display_full": _display(chart, True), "type": chart.type, "h": _r(h, 8),
                            "calibration": calib, "rows": rows})
     if not out_charts:
         raise InputError("所有控制图都没有完成：" + "；".join(f["error"] for f in failed))

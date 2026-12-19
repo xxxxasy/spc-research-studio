@@ -731,7 +731,13 @@ function enhancePanels(root) {
     if (!first) return;
     const sec = typeof p.closest === "function" ? p.closest("section.tab") : null, page = sec ? sec.id.replace(/^tab-/, "") : "";
     let opts = null;
-    if (/^H[234]$/i.test(first.tagName || "")) opts = { header: first, key: p.id ? "#" + p.id : `${page}:${first.textContent.trim().slice(0, 40)}` };
+    if (/^H[234]$/i.test(first.tagName || "")) {
+      opts = { header: first, key: p.id ? "#" + p.id : `${page}:${first.textContent.trim().slice(0, 40)}` };
+      // 设置面板（有输入框、下拉框）默认收起，页面一打开不显得乱；放着主按钮的面板保持展开，免得找不到“运行”
+      const isSettings = typeof p.querySelector === "function" && p.querySelector("input, select, textarea")
+        && !p.querySelector("button.primary") && !p.hasAttribute("data-open");
+      if (isSettings) opts.open = false;
+    }
     else if (p.children.length === 1 && /Out$/.test(first.id || "")) opts = { title: PU_LABEL.result, key: `${page}:#${first.id}` };
     if (opts && makeCollapsible(p, opts)) n++;
   });

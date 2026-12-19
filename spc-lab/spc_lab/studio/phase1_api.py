@@ -14,12 +14,21 @@ from ..engine.process import FAULT_EXTRA_FIELDS
 from .api import InputError, LIMITS, _charts, _num, parse_chart, parse_fault, parse_process
 
 
-def _display(c) -> str:
-    """登记表里的中文名 + 参数（内部名如 hotelling_t2 不直接给用户看）。"""
+def _fmt_param(v) -> str:
+    return f"{v:g}" if isinstance(v, float) else str(v)
+
+
+def _display(c, full: bool = False) -> str:
+    """登记表里的中文名 + 参数（内部名如 hotelling_t2 不直接给用户看）。
+    full=False 时只列与缺省值不同的参数（表头简短）；full=True 列出全部参数（放进鼠标悬停提示）。"""
     if c.type == "library" and c.method in REGISTRY:
         lib = c.library_chart()
         title = getattr(lib, "title", None) or c.method
-        ps = ", ".join(f"{k}={v}" for k, v in sorted((c.params or {}).items()) if k != "seed")
+        defaults = {p.name: p.default for p in getattr(lib, "PARAMS", ())}
+        items = [(k, v) for k, v in sorted((lib.params or {}).items()) if k != "seed"]
+        if not full:
+            items = [(k, v) for k, v in items if k not in defaults or v != defaults[k]]
+        ps = ", ".join(f"{k}={_fmt_param(v)}" for k, v in items)
         return f"{title}（{ps}）" if ps else str(title)
     return {"shewhart": "Shewhart 单值/均值图", "ewma": f"EWMA（λ={c.lam:g}）", "cusum": f"CUSUM（k={c.k:g}）"}[c.type]
 
