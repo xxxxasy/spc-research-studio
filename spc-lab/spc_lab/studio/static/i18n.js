@@ -2338,3 +2338,7 @@ Object.assign(I18N_DICT, {
   "这个统计量来自本机插件：代码只在你的电脑上，控制台不会提交或上传它。": "This statistic comes from a local plugin: the code stays on your computer and the console never commits or uploads it.",
   "输入先减去第一阶段估计的均值；白化方式由统计量自己决定。": "The Phase I mean is subtracted first; the statistic decides how to whiten.",
 });
+
+Object.assign(I18N_DICT, { "笔记本": "Notebook", "深色": "Dark", "浅色": "Light",
+  "故障预览：加入这个故障后数据长什么样（点开查看）": "Fault preview: what the data look like with this fault (click to open)",
+  "故障前后的相关热图": "Correlation heatmaps before and after the fault" });

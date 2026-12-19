@@ -99,6 +99,7 @@ class Job:
         out: Dict[str, Any] = {"job_id": self.id, "kind": self.kind, "state": self.state,
                                "progress": round(1.0 if self.state == "done" else self.token.progress, 4),
                                "message": self.token.message,
+                               "detail": None if self.state == "done" else getattr(self.token, "detail", None),
                                "seconds": round(((self.finished or now) - self.started) if self.started else 0.0, 2)}
         if self.state == "running" and self.token._ev.is_set():
             out["cancelling"] = True

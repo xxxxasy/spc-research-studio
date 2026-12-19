@@ -14,12 +14,21 @@ from ..engine.process import FAULT_EXTRA_FIELDS
 from .api import InputError, LIMITS, _charts, _num, parse_chart, parse_fault, parse_process
 
 
-def _display(c) -> str:
-    """登记表里的中文名 + 参数（内部名如 hotelling_t2 不直接给用户看）。"""
+def _fmt_param(v) -> str:
+    return f"{v:g}" if isinstance(v, float) else str(v)
+
+
+def _display(c, full: bool = False) -> str:
+    """登记表里的中文名 + 参数（内部名如 hotelling_t2 不直接给用户看）。
+    full=False 时只列与缺省值不同的参数（表头简短）；full=True 列出全部参数（放进鼠标悬停提示）。"""
     if c.type == "library" and c.method in REGISTRY:
         lib = c.library_chart()
         title = getattr(lib, "title", None) or c.method
-        ps = ", ".join(f"{k}={v}" for k, v in sorted((c.params or {}).items()) if k != "seed")
+        defaults = {p.name: p.default for p in getattr(lib, "PARAMS", ())}
+        items = [(k, v) for k, v in sorted((lib.params or {}).items()) if k != "seed"]
+        if not full:
+            items = [(k, v) for k, v in items if k not in defaults or v != defaults[k]]
+        ps = ", ".join(f"{k}={_fmt_param(v)}" for k, v in items)
         return f"{title}（{ps}）" if ps else str(title)
     return {"shewhart": "Shewhart 单值/均值图", "ewma": f"EWMA（λ={c.lam:g}）", "cusum": f"CUSUM（k={c.k:g}）"}[c.type]
 
@@ -50,8 +59,11 @@ def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
     st = _settings(req, process.dim)
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     names = [_display(c) for c in charts]
+    # 故障起点 τ（第 τ 个观测起失控）：τ = 1 时是零态 ARL₁；τ > 1 时前 τ − 1 个观测在控，失控结果是条件检测延迟 CED
+    tau_fault = _num(fault_req, "tau", 1, 1, 2000, int) if isinstance(fault_req, dict) else 1
     out = estimated.evaluate(process, charts, [f.delta for f in faults], target, st, seed, precision,
-                             fault_type=ftype, fault_extra=extra, labels=names)
+                             fault_type=ftype, fault_extra=extra, labels=names, tau=tau_fault - 1)
+    out["tau_fault"] = tau_fault
     if not out["results"]:
         raise InputError("没有一个控制图能在估计参数模式下评价：" + "；".join(f"{f['name']}：{f['error']}" for f in out["failed"]))
     out.update({"process": process.label(), "fault_type": ftype, "names": names,

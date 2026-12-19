@@ -153,6 +153,14 @@ function sweepDownload(kind) {
     .catch(e => { $("swMsg").className = "msg err"; $("swMsg").textContent = e.message; });
 }
 
+// 结果表放进可横向滚动的框里：控制图多时表头换行、列不会被挤出页面
+function swWrap(tbl) {
+  tbl.classList.add("swtable");
+  const d = el("div", { class: "swtable-wrap" });
+  d.append(tbl);
+  return d;
+}
+
 function sweepRender(res) {
   const out = $("swOut"); out.innerHTML = "";
   const useCed = res.metric === "ced" || res.metric === "steady_ced";
@@ -174,12 +182,13 @@ function sweepRender(res) {
     const band = cal.pass_band != null ? `（±${fmt(cal.pass_band, 2)}）` : "";
     sp.textContent = (ok ? "✓ 通过" : (cal.consistent ? "✗ 未通过（在合成误差内）" : "✗ 偏离目标")) + band; return sp;
   };
-  out.append(table(["控制图", "控制限 h", "最终独立验证 ARL₀ ± SE", "判据 max(容差, 2SE)", "运行次数", "迭代"],
+  const nameCell = c => el("span", { class: "swname", title: c.display_full || nm(c) }, nm(c));
+  out.append(swWrap(table(["控制图", "控制限 h", "最终独立验证 ARL₀ ± SE", "判据 max(容差, 2SE)", "运行次数", "迭代"],
     res.charts.map(c => {
       const cal = c.calibration;
       const a = cal.method === "markov_chain" ? `${fmt(cal.arl0, 2)}（数值解）` : `${fmt(cal.arl0, 1)} ± ${fmt(cal.arl0_se ?? 0, 1)}`;
-      return [nm(c), fmt(c.h, 4), a, mark(c), cal.n_runs, cal.iterations];
-    })));
+      return [nameCell(c), fmt(c.h, 4), a, mark(c), cal.n_runs, cal.iterations];
+    }))));
   if (res.pass_rule) out.append(el("p", { class: "small" }, res.pass_rule.zh
     + " 二分法的停止只看校准本身的精度，报告的 ARL₀ 来自停止之后用全新随机流做的独立验证，不参与停止判断（避免“停在碰巧达标的一轮”）。"));
   const notes = el("ul", { class: "small" });
@@ -189,7 +198,8 @@ function sweepRender(res) {
   // 主结果表：行为偏移，列为控制图
   out.append(el("h2", { style: "margin-top:12px" }, `2. ${key === "steady_ced" ? "循环稳态检测延迟" : useCed ? "条件检测延迟 CED" : "各偏移下的 ARL"}（括号内为蒙特卡洛标准误）`));
   const t = el("table"), hr = el("tr");
-  ["δ", ...res.charts.map(nm)].forEach((h, i) => hr.append(el("th", { class: i ? "" : "left" }, h)));
+  hr.append(el("th", { class: "left" }, "δ"));
+  res.charts.forEach(c => hr.append(el("th", { class: "swhead", title: c.display_full || nm(c) }, nm(c))));   // 短名称；完整参数在悬停提示里
   t.append(hr);
   res.deltas.forEach((d, fi) => {
     const tr = el("tr");
@@ -197,15 +207,16 @@ function sweepRender(res) {
     const bst = res.best[fi] || {};
     res.charts.forEach(c => {
       const r = c.rows[fi], v = r[key];
-      const td = el("td", { title: `SDRL ${fmt(r.sdrl, 1)} · 中位运行长度 ${fmt(r.mrl, 1)} · ${r.n} 次` + (r.arl_markov ? ` · 马尔可夫链 ${fmt(r.arl_markov, 2)}` : "") },
-                    v == null ? "—" : `${fmt(v, v >= 100 ? 1 : 2)} (${fmt(r[sek] ?? 0, 2)})`);
+      const td = el("td", { title: `${nm(c)} · SDRL ${fmt(r.sdrl, 1)} · 中位运行长度 ${fmt(r.mrl, 1)} · ${r.n} 次` + (r.arl_markov ? ` · 马尔可夫链 ${fmt(r.arl_markov, 2)}` : "") });
+      if (v == null) td.textContent = "—";
+      else td.append(document.createTextNode(fmt(v, v >= 100 ? 1 : 2) + " "), el("span", { class: "se" }, `(${fmt(r[sek] ?? 0, 2)})`));
       if (bst.best === c.name) { td.style.fontWeight = "700"; if (bst.significant === false) td.title += " · 与其他图的差在误差内"; }
       tr.append(td);
     });
     t.append(tr);
   });
-  out.append(t, el("p", { class: "small" },
-    "粗体为该偏移下 ARL 最小（检出最快）的图；δ = 0 一行是用独立随机数复核的在控 ARL₀。把鼠标停在单元格上可看 SDRL、中位运行长度和马尔可夫链参考值。"
+  out.append(swWrap(t), el("p", { class: "small" },
+    "粗体为该偏移下 ARL 最小（检出最快）的图；δ = 0 一行是用独立随机数复核的在控 ARL₀。把鼠标停在表头上可看控制图的全部参数，停在单元格上可看 SDRL、中位运行长度和马尔可夫链参考值。"
     + (key === "steady_ced" ? ` 故障从第 τ = ${res.tau} 个点开始，表中为循环稳态检测延迟（τ 前误报后重置继续）。`
        : useCed ? ` 故障从第 τ = ${res.tau} 个点开始，表中为条件检测延迟。` : "")));
 

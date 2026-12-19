@@ -114,14 +114,40 @@ def _child_call(fn: Callable[[Any], Any], slot: int, task: Any) -> Any:
 
 
 # ====================================================================== 调度
-def run_charts(fn: Callable[[Any], Any], tasks: List[Any], parallel: bool) -> List[Any]:
+def _detail(labels, fracs, describe) -> Dict[str, Any]:
+    return {"charts": [{"name": labels[i], "frac": round(float(f), 4), "text": describe(i, float(f)) if describe else ""}
+                       for i, f in enumerate(fracs)]}
+
+
+class _SerialToken:
+    """逐个计算时第 i 张图的“当前任务”：记下本图进度，并按 (i + frac)/n 换算后报告给外层任务。"""
+
+    def __init__(self, outer, a, b, i, n, fracs, labels, describe):
+        self.outer, self.a, self.b, self.i, self.n = outer, a, b, i, n
+        self.fracs, self.labels, self.describe = fracs, labels, describe
+
+    @property
+    def cancelled(self) -> bool:
+        return bool(self.outer.cancelled)
+
+    def set_progress(self, frac: float, msg: Optional[str] = None) -> None:
+        f = min(1.0, max(0.0, float(frac)))
+        if f > self.fracs[self.i]:
+            self.fracs[self.i] = f
+        self.outer.set_progress(self.a + (self.b - self.a) * (self.i + f) / self.n, msg)
+        if hasattr(self.outer, "detail") and self.labels:
+            self.outer.detail = _detail(self.labels, self.fracs, self.describe)
+
+
+def run_charts(fn: Callable[[Any], Any], tasks: List[Any], parallel: bool, labels: Optional[List[str]] = None,
+               describe: Optional[Callable[[int, float], str]] = None) -> List[Any]:
     """对每个任务调用 fn（顶层函数），按任务顺序返回结果。parallel=False 或不能并行时逐个算。
     进度按图平均分配（每张图占 1/n），报告到调用处的当前进度区间。"""
     n = len(tasks)
     workers = min(max_workers(), n)
     if parallel and workers >= 2 and not jobctl.cancelled():
         try:
-            out = _run_pool(fn, tasks, workers)
+            out = _run_pool(fn, tasks, workers, labels, describe)
             LAST_MODE.update(mode="parallel", workers=workers, note="")
             return out
         except _FALLBACK_ERRORS as e:   # 进程池开不起来或崩溃：改为逐个算（结果相同）
@@ -131,10 +157,17 @@ def run_charts(fn: Callable[[Any], Any], tasks: List[Any], parallel: bool) -> Li
         LAST_MODE.update(note="")
     LAST_MODE.update(mode="serial", workers=1)
     out = []
+    cur = jobctl._CUR.get()
+    fracs = [0.0] * n
     for i, t in enumerate(tasks):
         jobctl.check()
-        with jobctl.scope(i / n, (i + 1) / n):
+        if cur is None:
             out.append(fn(t))
+            continue
+        tok, a, b = cur
+        with jobctl.use(_SerialToken(tok, a, b, i, n, fracs, labels, describe)):
+            out.append(fn(t))
+        fracs[i] = 1.0
     return out
 
 
@@ -159,7 +192,7 @@ def _child_blas_threads(n: int):
                     os.environ.pop(k, None)
 
 
-def _run_pool(fn, tasks, workers) -> List[Any]:
+def _run_pool(fn, tasks, workers, labels=None, describe=None) -> List[Any]:
     ctx = mp.get_context("spawn")
     n = len(tasks)
     ev = ctx.Event()
@@ -172,8 +205,11 @@ def _run_pool(fn, tasks, workers) -> List[Any]:
         while True:
             done, pending = cf.wait(futs, timeout=0.3)
             with arr.get_lock():
-                prog = sum(min(1.0, arr[i]) if not futs[i].done() else 1.0 for i in range(n)) / n
+                fr = [min(1.0, arr[i]) if not futs[i].done() else 1.0 for i in range(n)]
+            prog = sum(fr) / n
             jobctl.report(prog, f"并行计算 {len(done)}/{n} 张控制图（{workers} 个进程）")
+            if labels:
+                jobctl.set_detail(_detail(labels, fr, describe))
             if jobctl.cancelled():
                 ev.set()                    # 正在算的图在下一次检查时停下
                 for f in pending:
@@ -217,7 +253,8 @@ def sweep_chart(task: Dict[str, Any]) -> Dict[str, Any]:
     for fi, fault in enumerate(faults):
         jobctl.report(0.5 + 0.5 * fi / nf, f"{chart.label()}：偏移 δ = {fault.delta:g}")
         rng = make_rng(seed, SWEEP_IC_PURPOSE) if fault.delta == 0 else make_rng(seed, SWEEP_PURPOSE, fi)
-        r = simulate_run_lengths(process, chart, h, n_oc, horizon, rng, fault, paired=True)
+        r = simulate_run_lengths(process, chart, h, n_oc, horizon, rng, fault, paired=True,
+                                 progress=lambda f, fi=fi: jobctl.report(0.5 + 0.5 * (fi + f) / nf))
         rr.append(r)
         s = summarize(r)
         row = {"delta": fault.delta, "arl": _r(s["restricted_mean"]), "se": _r(s["mcse"]), "sdrl": _r(s["sd"]),
