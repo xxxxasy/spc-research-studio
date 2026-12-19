@@ -16,15 +16,15 @@ from .ml import ML
 from .ml_extra import ML_EXTRA
 from .multivariate import MULTIVARIATE
 from .nn import NN
-from .statline_chart import STATLINE
 from .univariate import UNIVARIATE
 
-REGISTRY: Dict[str, Type[Chart]] = {c.key: c for c in UNIVARIATE + MULTIVARIATE + ML + ML_EXTRA + NN + INTERPRETABLE + STATLINE}
+REGISTRY: Dict[str, Type[Chart]] = {c.key: c for c in UNIVARIATE + MULTIVARIATE + ML + ML_EXTRA + NN + INTERPRETABLE}
 
 
 def get_chart(method: str, params: Optional[Dict[str, Any]] = None, **kw: Any) -> Chart:
     if method not in REGISTRY:
-        raise ValueError(f"控制图库中没有 {method}；可用：{', '.join(REGISTRY)}")
+        raise ValueError(f"控制图库中没有 {method}（如果它是你本机插件里的统计量，请确认插件在本机插件文件夹里、并已重新读取）；"
+                         f"可用：{', '.join(REGISTRY)}")
     p = dict(params or {})
     p.update(kw)
     return REGISTRY[method](**p)

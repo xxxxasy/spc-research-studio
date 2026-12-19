@@ -125,7 +125,11 @@ class Chart:
         return {"key": self.key, "title": self.title, "family": self.family, "min_dim": getattr(self, "min_dim", 1),
                 "detects": self.detects,
                 "reference": self.reference, "note": self.note,
-                "params": [p.schema() for p in self.PARAMS]}
+                "params": [p.schema() for p in self.PARAMS],
+                # builtin：控制台自带；local_plugin：本机插件文件夹里的；local_custom：“方法设计”页定义的（都只在本机）
+                "origin": getattr(self, "origin", "builtin"),
+                "diagnosis": callable(getattr(self, "diagnose_state", None)),
+                "coldstart": callable(getattr(self, "coldstart", None))}
 
     def fit(self, x, scale: str = "mr") -> "Chart":
         """第一阶段：由在控数据估计中心（均值）和尺度。

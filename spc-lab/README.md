@@ -17,6 +17,7 @@ SPC 科研控制台的本地后端：SPC 实验引擎（P1）、统计方法、�
 - `sweep.py`：ARL₀ 校准与偏移扫描；`causal_api.py`（调用 `spc_lab/engine/causal.py`）：指定变量注入故障与因果结构方程生成数据。
 - `library.py`：“我的数据集”，存到 `$SPC_LAB_HOME/datasets/`，启动时放回。
 - `method_api.py`（调用 `spc_lab/engine/custom_stat.py`）：公式 / 代码 / AI 起草的自定义统计量，试运行验证后注册进控制图库，存到 `$SPC_LAB_HOME/methods/`；方案文档生成模拟设计建议。
+- `local_plugins.py`：本机统计量插件。研究者自己的统计量放在本机插件文件夹 `$SPC_LAB_HOME/plugins/`（默认 `~/.spc-lab/plugins`），每个插件是一个子文件夹（或 .zip），`__init__.py` 里写 `CHARTS = [控制图类]`；启动时登记到控制图库，列表里标“本机”。这个文件夹不在安装目录和代码仓库里，控制台不会提交、同步或上传它。控制图类另有 `diagnose_state` / `coldstart` 时，“可解释性设计”页的报警诊断面板可以用它。
 - `health.py`、`health_api.py`、`advice_rules.py`、`meta_learner.py`：数据体检、规则建议和本机 k 近邻元学习器（案例存到 `$SPC_LAB_HOME/cases.jsonl`）。
 - `paper.py`、`paper_api.py`：论文初稿（分章、编号、交叉引用、出处，导出 LaTeX / Markdown / Word，存到 `$SPC_LAB_HOME/papers/`；自动填入的来源有 sweep、method、builtin、health、analysis、repro）；`litcheck.py`：文献与创新性核查（默认关闭，只发送检索词）；`intro.py`：只引用笔记本文献卡片和 Obsidian 笔记的引言，DOI 用 Crossref 核对。
 - `profile.py`：研究档案（`$SPC_LAB_HOME/profile.json`）；`style_prompt()` 把写作风格与术语偏好（最多约 600 字）交给 `assistant.py`，在对话、解读和报告润色时附在系统提示后面，档案为空时不加。

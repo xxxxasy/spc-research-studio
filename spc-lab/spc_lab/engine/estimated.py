@@ -727,7 +727,7 @@ def _eval_loop(process, chart, deltas, target, P1, mu, disp, n, eps, B, K, horiz
 
 
 def _loop_aarl_h(process, chart, P1, mu, disp, n, B, K, horizon, seed, ci, target, h_known) -> float:
-    """逐份循环途径的 AARL 调整限（非机器学习的多元图，例如统计线方法）。在控路径与评价时用同一随机流。"""
+    """逐份循环途径的 AARL 调整限（非机器学习的多元图，例如本机插件里的统计量）。在控路径与评价时用同一随机流。"""
     ic_fault = FaultSpec()
     h_hi = float(h_known) * 1.5
     for _ in range(12):

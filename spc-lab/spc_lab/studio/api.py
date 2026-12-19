@@ -224,6 +224,15 @@ def _custom_autoload() -> None:
         pass
 
 
+def _plugins_autoload() -> None:
+    """第一次用到时读取本机插件文件夹（每个进程一次；出错不影响其他功能）。"""
+    try:
+        from .local_plugins import load_once
+        load_once()
+    except Exception:
+        pass
+
+
 def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
     ctype = d.get("type")
     if ctype not in ("shewhart", "ewma", "cusum", "library"):
@@ -235,6 +244,8 @@ def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
         method, params = d.get("method"), d.get("params") or {}
         if method not in REGISTRY and str(method).startswith("custom_"):
             _custom_autoload()
+        elif method not in REGISTRY:
+            _plugins_autoload()
         if method not in REGISTRY or not _custom_visible(method):
             raise InputError("控制图库中没有这个方法")
         if not isinstance(params, dict) or len(params) > max(10, len(REGISTRY[method].PARAMS)):
@@ -288,6 +299,7 @@ def presets() -> Dict[str, Any]:
 def methods() -> Dict[str, Any]:
     """控制图库中的方法及其可调参数（网页据此生成参数输入框）。含“方法论”页保存的自定义统计量。"""
     _custom_autoload()
+    _plugins_autoload()
     return {"methods": [m for m in list_methods() if _custom_visible(m.get("key", m.get("id", "")))]}
 
 

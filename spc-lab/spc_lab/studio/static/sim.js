@@ -29,6 +29,8 @@ function paramInput(p, value) {
   return wrap;
 }
 
+function isLocalMethod(m) { return !!(m && (m.origin === "local_plugin" || m.origin === "local_custom" || m.custom)); }
+
 function chartRow(c = { type: "ewma" }) {
   const row = el("div", { class: "chart-item" });
   const type = el("select");
@@ -37,10 +39,16 @@ function chartRow(c = { type: "ewma" }) {
   type.append(basic);
   [["univariate", "控制图库 · 单变量"], ["multivariate", "控制图库 · 多元"], ["ml", "控制图库 · 机器学习"]].forEach(([fam, label]) => {
     const g = el("optgroup", { label });
-    METHODS.filter(m => m.family === fam).forEach(m =>
+    METHODS.filter(m => m.family === fam && !isLocalMethod(m)).forEach(m =>
       g.append(el("option", { value: "lib:" + m.key, title: m.detects, "data-family": fam, "data-mindim": m.min_dim || 1 }, m.title)));
     if (g.children.length) type.append(g);
   });
+  // 本机的统计量（插件文件夹里的、“方法设计”页定义的）：只在这台电脑上，单独一组，标“本机”
+  const loc = el("optgroup", { label: "本机（只在这台电脑上）" });
+  METHODS.filter(isLocalMethod).forEach(m =>
+    loc.append(el("option", { value: "lib:" + m.key, title: (m.detects || "") + "（本机统计量，不在代码仓库里）", "data-family": m.family,
+      "data-mindim": m.min_dim || 1 }, `${m.title}（本机）`)));
+  if (loc.children.length) type.append(loc);
   type.value = c.type === "library" ? "lib:" + c.method : c.type;
   const lamL = el("span", {}, "λ"), lam = el("input", { type: "number", step: "0.05", min: "0.01", max: "1", value: c.lambda ?? 0.1 });
   const lim = el("select"); [["steady", "稳态限"], ["time", "时变限"]].forEach(([v, t]) => lim.append(el("option", { value: v }, t)));
