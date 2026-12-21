@@ -165,25 +165,31 @@
     const dk = ced ? "ced_sd" : "sdrl", dsk = ced ? "ced_sd_se" : "sdrl_se";
     const xs = d.deltas, xlo = Math.min(...xs), xhi = Math.max(...xs);
     const pad = (xhi - xlo) * 0.04 || 0.5;
+    // δ = 0 的点和表格一致：画在控 ARL₀ / SDRL（从第 1 点算的验证值），不画 CED 口径的值（δ = 0 时 CED 不是 ARL₀）
+    const k0 = { ced: "arl", ced_se: "se", ced_sd: "sdrl", ced_sd_se: "sdrl_se" };
+    const pick = (r, k) => (r.delta === 0 && k0[k] ? r[k0[k]] : r[k]);
     const panel = (k, ek, box, title, withTarget) => {
-      const vals = d.charts.flatMap(c => c.rows.flatMap(r => [r[k], r[k] != null && r[ek] ? r[k] + 2 * r[ek] : null])).filter(v => v > 0);
-      if (withTarget && !ced) vals.push(d.target_arl0);
+      const vals = d.charts.flatMap(c => c.rows.flatMap(r => { const v = pick(r, k), e = pick(r, ek); return [v, v != null && e ? v + 2 * e : null]; })).filter(v => v > 0);
+      if (withTarget) vals.push(d.target_arl0);
       if (!vals.length) return;
       let lo = Math.min(...vals), hi = Math.max(...vals);
       if (logY) { lo = Math.max(0.8, lo * 0.8); hi *= 1.3; } else { lo = 0; hi *= 1.08; }
       const { X, Y } = axes(svg, box, { xlo: xlo - pad, xhi: xhi + pad, ylo: lo, yhi: hi, logY, xTicks: xs.length <= 9 ? xs : null,
         xTitle: T("偏移量 δ", "Shift size δ"), yTitle: title, title: logY ? T("对数纵轴", "log scale") : "" });
-      if (withTarget && !ced && d.target_arl0 <= hi) {
+      if (withTarget && d.target_arl0 <= hi) {
         svg.append(S("line", { x1: box[0], x2: box[0] + box[2], y1: Y(d.target_arl0), y2: Y(d.target_arl0), stroke: "var(--bad)", "stroke-dasharray": "6 3" }));
         txt(svg, box[0] + box[2] - 4, Y(d.target_arl0) - 4, `ARL₀ = ${d.target_arl0}`, { "text-anchor": "end", class: "lbl", fill: "var(--bad)" });
       }
       const nC = d.charts.length;
       d.charts.forEach((c, i) => {
         const cc = col(i), off = (i - (nC - 1) / 2) * 2.5;
-        const pts = c.rows.filter(r => r[k] > 0);
-        pts.forEach(r => { if (r[ek] > 0) errBar(svg, X(r.delta) + off, Y(Math.max(r[k] - 2 * r[ek], logY ? lo : 0)), Y(Math.min(r[k] + 2 * r[ek], hi)), cc); });
-        svg.append(S("path", { d: path(pts.map(r => [X(r.delta) + off, Y(r[k])])), fill: "none", stroke: cc, "stroke-width": 1.7 }));
-        pts.forEach(r => svg.append(S("circle", { cx: X(r.delta) + off, cy: Y(r[k]), r: 3, fill: cc, stroke: "#fff", "stroke-width": 0.8 })));
+        const pts = c.rows.filter(r => pick(r, k) > 0);
+        pts.forEach(r => { const v = pick(r, k), e = pick(r, ek); if (e > 0) errBar(svg, X(r.delta) + off, Y(Math.max(v - 2 * e, logY ? lo : 0)), Y(Math.min(v + 2 * e, hi)), cc); });
+        // CED 图里 δ = 0（在控 ARL₀）和其余点口径不同：不用线连起来，画成空心点
+        const line = ced ? pts.filter(r => r.delta !== 0) : pts;
+        svg.append(S("path", { d: path(line.map(r => [X(r.delta) + off, Y(pick(r, k))])), fill: "none", stroke: cc, "stroke-width": 1.7 }));
+        pts.forEach(r => { const hollow = ced && r.delta === 0;
+          svg.append(S("circle", { cx: X(r.delta) + off, cy: Y(pick(r, k)), r: 3, fill: hollow ? "#fff" : cc, stroke: hollow ? cc : "#fff", "stroke-width": hollow ? 1.4 : 0.8, "data-delta": String(r.delta) })); });
       });
     };
     panel(vk, sk, [L, TOP, pw, ph], ced ? T("条件检测延迟 CED", "Conditional expected delay") : "ARL", true);
@@ -201,11 +207,11 @@
     const ced = d.metric === "ced", mg = markovGap(d);
     return T(`各控制图的${ced ? "条件检测延迟 CED" : " ARL"}（左）与${ced ? "延迟标准差" : " SDRL"}（右）随偏移量 δ 的变化。所有控制图先校准到 ARL₀ = ${d.target_arl0}，`
       + `失控评价对各图用同一批随机路径（成对设计），每个点 ${d.n} 次重复；竖线为 ±2 倍蒙特卡洛标准误${d.reused ? "（SDRL 的标准误未保存，不画）" : ""}。`
-      + (ced ? `故障从第 τ = ${d.tau} 个点开始，只统计 τ 前未误报的运行。` : "") + (d.reused ? " 数据取自最近一次“偏移扫描”。" : "")
+      + (ced ? `故障从第 τ = ${d.tau} 个点开始，只统计 τ 前未误报的运行；δ = 0 的空心点是在控 ARL₀ 和 SDRL（从第 1 点算的验证值，与表格一致），和其余点口径不同，不连线。` : "") + (d.reused ? " 数据取自最近一次“偏移扫描”。" : "")
       + (mg !== null ? ` 能用马尔可夫链（Brook–Evans）精确计算的点已核对：模拟值与之差最大为 ${mg.toFixed(1)} 倍标准误${mg > 3 ? "（偏大，可提高精度或检查设置）" : ""}。` : ""),
       `${ced ? "Conditional expected delay" : "ARL"} (left) and ${ced ? "SD of the delay" : "SDRL"} (right) versus shift size δ. All charts are calibrated to ARL₀ = ${d.target_arl0}; `
       + `out-of-control runs use common random numbers across charts (paired design), ${d.n} replications per point; bars show ±2 Monte Carlo standard errors.`
-      + (ced ? ` The fault starts at τ = ${d.tau}; only runs without a false alarm before τ count.` : "") + (d.reused ? " Data from the latest shift sweep." : "")
+      + (ced ? ` The fault starts at τ = ${d.tau}; only runs without a false alarm before τ count. The hollow point at δ = 0 is the in-control ARL₀ and SDRL (validated from the first point, as in the table); it is on a different scale and not joined to the line.` : "") + (d.reused ? " Data from the latest shift sweep." : "")
       + (mg !== null ? ` Points with an exact Brook–Evans Markov-chain value were checked: the largest gap is ${mg.toFixed(1)} standard errors${mg > 3 ? " (large; raise the precision or check the settings)" : ""}.` : ""));
   }
 
@@ -284,7 +290,7 @@
     d.charts.forEach(c => {
       const cells = c.rows.map((r, j) => { const k = r.delta === 0 ? "arl" : vk, kk = r.delta === 0 ? "se" : sk;
         if (r[k] == null) return "--";
-        const t = `${fmt(r[k], r[k] < 10 ? 2 : 1)} (${fmt(r[kk], r[kk] < 1 ? 2 : 1)})`; return r.delta !== 0 && r[k] === best[j] ? `\\textbf{${t}}` : t; });
+        const t = `${fmt(r[k], r[k] < 10 ? 2 : 1)} (${fmt(r[kk], r[kk] < 1 ? 2 : 1)})`; return tiedCell(r, j) ? `\\textbf{${t}}` : t; });
       out.push(`${texEsc(c.name)} & ${fmt(c.h, 3)} & ${cells.join(" & ")} \\\\`);
     });
     out.push("\\bottomrule", "\\end{tabular}", "\\label{tab:arl}", "\\end{table}");
