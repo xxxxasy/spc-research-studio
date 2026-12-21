@@ -581,14 +581,14 @@ class LauncherPackagingTests(KeepStoreClean):
         api = self.app.WindowApi()
         with tempfile.TemporaryDirectory() as d:
             target = Path(d) / "out.csv"
-            api.window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: (str(target),))
+            api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: (str(target),))
             old = sys.modules.get("webview")
             sys.modules["webview"] = fake
             try:
                 r = api.save_file("../../x.csv", base64.b64encode("a,b\n1,2\n".encode()).decode())
                 self.assertTrue(r["ok"], r)
                 self.assertEqual(target.read_text(), "a,b\n1,2\n")
-                api.window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: None)
+                api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: None)
                 self.assertTrue(api.save_file("y.csv", "")["cancelled"])
             finally:
                 if old is None:
