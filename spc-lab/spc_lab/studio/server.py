@@ -24,6 +24,7 @@ from urllib.parse import unquote
 from . import (analysis, api, assistant, auth, causal_api, cc_api, compare, demo, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, phase1_api, profile, projectx, quality_api, refimport, report, repro_api,
                roadmap, samples, securestore, structures, sweep)
 from . import realcases
+from . import desktop_io
 from . import update_api
 from . import simfigs
 from . import nnarch_api
@@ -67,7 +68,7 @@ BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 *
             "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
             "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY, **method_api.BIG_BODY,
             **paper_api.BIG_BODY, **profile.BIG_BODY, **projectx.BIG_BODY, **repro_api.BIG_BODY, **knowledge_api.BIG_BODY, **refimport.BIG_BODY, **roadmap.BIG_BODY,
-            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024, **interpret_api.BIG_BODY, **local_plugins.BIG_BODY}
+            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024, **interpret_api.BIG_BODY, **local_plugins.BIG_BODY, **desktop_io.BIG_BODY}
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
     "/api/arl": api.arl_study,
@@ -104,6 +105,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/data/load_public": samples.load_public_api,
     "/api/sweep": sweep.sweep_api,
     **causal_api.ROUTES,
+    **desktop_io.ROUTES,   # 桌面版的保存 / 预览兜底（只在桌面程序启动时打开）
     **method_api.ROUTES,
     **health_api.ROUTES,
     **notebook.ROUTES,
@@ -141,6 +143,7 @@ GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/faults": lambda: {"faults": api.fault_catalog()},
     "/api/causal/templates": causal_api.causal_templates,
     "/api/demo/status": demo.status,   # 在线演示模式（SPC_LAB_DEMO=1）的开关和提示
+    **desktop_io.GET_ROUTES,   # 桌面版：是否在桌面程序里、兜底保存到哪个文件夹
 }
 STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 # 只提供这个文件夹里列出的静态文件（不接受任意路径）

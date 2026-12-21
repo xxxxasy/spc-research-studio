@@ -839,28 +839,155 @@ document.addEventListener("DOMContentLoaded", () => {
 
 if (typeof module !== "undefined") module.exports = { ICONS, MODULES, PAGE_ICONS, PAGE_TITLES, NEXT_STEPS, iconSvg, moduleOf, makeCollapsible, makeClosable, closeButton, enhancePanels };
 
-// ---------------------------------------------------------------- 独立窗口（桌面版）里的下载与打印
-// 桌面安装包把界面放在独立程序窗口里（pywebview）。那里没有浏览器的下载栏和弹出窗口，
-// 所以凡是“<a download> + blob 链接”的下载都交给桌面程序：弹出系统的“存储为”对话框保存。
+// ---------------------------------------------------------------- 独立窗口（桌面版）里的保存与打印
+// 桌面安装包把界面放在独立程序窗口里（pywebview）。那里没有浏览器的下载栏和弹出窗口。
+// 保存文件按这个顺序：
+//   1. 桌面程序的“桥”（window.pywebview.api.save_file）：弹出系统的“存储为”对话框；
+//   2. 桥没接上时：交给本机服务器直接存进“下载”文件夹（/api/desktop/save，不覆盖同名文件）；
+//   3. 普通浏览器：交给浏览器下载。
+// 每次保存都会在右下角告诉你结果（存到了哪里 / 取消了 / 没存成），不会再把文件内容直接显示在窗口里。
+const DESKTOP = { shell: false, downloads: null, checked: false };
+function desktopShell() { return DESKTOP.shell || !!(typeof window !== "undefined" && window.pywebview); }
 function inDesktopWindow() { return !!(window.pywebview && window.pywebview.api && window.pywebview.api.save_file); }
+function desktopStatus() {
+  if (DESKTOP.checked || typeof fetch !== "function") return Promise.resolve(DESKTOP);
+  return fetch("/api/desktop/status", { credentials: "same-origin" }).then(r => r.ok ? r.json() : {}).then(j => {
+    DESKTOP.shell = !!(j && j.desktop); DESKTOP.downloads = (j && j.downloads) || null; DESKTOP.checked = true; return DESKTOP;
+  }).catch(() => { DESKTOP.checked = true; return DESKTOP; });
+}
+if (typeof window !== "undefined" && typeof document !== "undefined" && typeof fetch === "function") desktopStatus();
+// 等桌面程序的桥接好（窗口刚打开时它可能还没就绪），最多等 timeout 毫秒；没有桥就返回 null
+function desktopBridge(method, timeout = 1500) {
+  const has = () => window.pywebview && window.pywebview.api && typeof window.pywebview.api[method] === "function";
+  if (has()) return Promise.resolve(window.pywebview.api);
+  if (!window.pywebview) return Promise.resolve(null);
+  return new Promise(res => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; res(has() ? window.pywebview.api : null); } };
+    window.addEventListener("pywebviewready", finish, { once: true });
+    setTimeout(finish, timeout);
+  });
+}
+function blobWithCharset(blob) {   // 文本类文件写明 UTF-8，浏览器打开时中文不会乱码
+  const t = blob.type || "";
+  if (/^(text\/|application\/(json|xml|x-tex|javascript))/.test(t) && !/charset=/i.test(t)) return new Blob([blob], { type: t + ";charset=utf-8" });
+  return blob;
+}
+async function blobToB64(blob) {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const _nativeAnchorClick = typeof HTMLAnchorElement !== "undefined" ? HTMLAnchorElement.prototype.click : null;
+function browserDownload(blob, name) {
+  const url = URL.createObjectURL(blobWithCharset(blob));
+  const a = document.createElement("a"); a.href = url; a.setAttribute("download", name); a.setAttribute("data-spc-native", "1");
+  document.body.append(a);
+  if (_nativeAnchorClick) _nativeAnchorClick.call(a); else a.click();
+  a.remove(); setTimeout(() => URL.revokeObjectURL(url), 8000);
+  return { ok: true, mode: "browser", name };
+}
+// 保存一个文件，返回 {ok, mode: "dialog"|"desktop-server"|"browser", path?, cancelled?, error?}
+async function saveFile(blob, name, opts = {}) {
+  name = String(name || "download");
+  let r;
+  try {
+    if (desktopShell() || (await desktopStatus()).shell) {
+      const api = await desktopBridge("save_file");
+      if (api) {
+        r = await api.save_file(name, await blobToB64(blob));
+        r = Object.assign({ mode: "dialog", name }, r || { ok: false, error: "没有回应" });
+        if (r.ok || r.cancelled) { if (opts.notice !== false) showSaveNotice(r); return r; }
+      }
+      // 桥没接上，或对话框打不开：由本机服务器存进“下载”文件夹
+      const j = await post("/api/desktop/save", { filename: name, data_b64: await blobToB64(blob) });
+      r = Object.assign({ mode: "desktop-server", name }, j);
+    } else {
+      r = browserDownload(blob, name);
+    }
+  } catch (e) {
+    r = { ok: false, name, error: (e && e.message) || String(e) };
+  }
+  if (opts.notice !== false) showSaveNotice(r);
+  return r;
+}
+// 保存结果的一句话说明（项目导出页等也用它写自己的提示）
+function saveResultText(r) {
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  if (!r) return "";
+  if (r.cancelled) return en ? "Saving was cancelled; no file was written." : "已取消保存，没有写入文件。";
+  if (!r.ok) return (en ? "The file was not saved: " : "文件没有存成：") + (r.error || "");
+  if (r.mode === "browser") return en ? `Handed to the browser as ${r.name}; see the browser's downloads list for where it went.`
+    : `已交给浏览器下载：${r.name}（保存位置见浏览器的下载列表）`;
+  return (en ? "Saved to: " : "已保存到：") + (r.path || r.name);
+}
+function showSaveNotice(r) {
+  if (typeof document === "undefined" || !document.body) return;
+  let box = document.getElementById("saveNotice");
+  if (!box) {
+    box = document.createElement("div"); box.id = "saveNotice"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
+    document.body.append(box);
+  }
+  box.className = "save-notice " + (r && r.ok ? "ok" : r && r.cancelled ? "" : "err");
+  box.textContent = "";
+  const t = document.createElement("span"); t.textContent = saveResultText(r); box.append(t);
+  const x = document.createElement("button"); x.type = "button"; x.className = "save-notice-x"; x.textContent = "×";
+  x.setAttribute("aria-label", typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭"); x.addEventListener("click", () => box.remove()); box.append(x);
+  clearTimeout(showSaveNotice._t);
+  if (r && (r.ok || r.cancelled)) showSaveNotice._t = setTimeout(() => { if (box.isConnected) box.remove(); }, 12000);
+}
+// 打开一份 HTML（报告打印页、论文预览）。返回 {ok, mode, blocked?, error?}
+async function openHtmlPage(html, filename, opts = {}) {
+  const printable = opts.print ? html.replace("</body>", "<script>setTimeout(function(){window.print()},400)</script></body>") : html;
+  try {
+    if (desktopShell() || (await desktopStatus()).shell) {
+      const api = await desktopBridge("open_in_browser");
+      if (api) {
+        const r = await api.open_in_browser(printable, filename);
+        if (r && r.ok) return { ok: true, mode: "dialog" };
+      }
+      const j = await post("/api/desktop/open_html", { html: printable, filename });
+      if (j && j.ok) return { ok: true, mode: "desktop-server" };
+      return { ok: false, mode: "desktop-server", error: (j && j.error) || "" };
+    }
+  } catch (e) {
+    return { ok: false, mode: "desktop-server", error: (e && e.message) || String(e) };
+  }
+  const w = window.open("", "_blank");
+  if (!w) return { ok: false, mode: "browser", blocked: true };
+  w.document.open(); w.document.write(html); w.document.close();
+  if (opts.print) setTimeout(() => { w.focus(); w.print(); }, 400);
+  return { ok: true, mode: "browser" };
+}
+// 在应用里直接看预览（打不开浏览器时的最后一步）：iframe 不允许运行脚本，预览里的代码都不会执行
+function showInlinePreview(html, title) {
+  const old = document.getElementById("inlinePreview"); if (old) old.remove();
+  const wrap = document.createElement("div"); wrap.id = "inlinePreview"; wrap.className = "inline-preview";
+  wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", title || "预览");
+  const bar = document.createElement("div"); bar.className = "inline-preview-bar";
+  const h = document.createElement("strong"); h.textContent = title || "预览";
+  const close = document.createElement("button"); close.type = "button"; close.textContent = typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭";
+  close.addEventListener("click", () => wrap.remove());
+  bar.append(h, close);
+  const fr = document.createElement("iframe"); fr.setAttribute("sandbox", ""); fr.srcdoc = html.replace(/<script[\s\S]*?<\/script>/gi, "");
+  wrap.append(bar, fr); document.body.append(wrap);
+}
 (function () {
   if (typeof HTMLAnchorElement === "undefined") return;   // 不在浏览器里（例如用 node 跑的测试）
-  const nativeClick = HTMLAnchorElement.prototype.click;
-  async function saveViaDesktop(a) {
+  async function saveFromAnchor(a) {
     try {
-      const blob = await (await fetch(a.href)).blob();
-      const buf = new Uint8Array(await blob.arrayBuffer());
-      let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
-      const r = await window.pywebview.api.save_file(a.getAttribute("download") || "download", btoa(bin));
-      if (r && r.ok === false && !r.cancelled) alert((typeof LANG !== "undefined" && LANG === "en" ? "Could not save the file: " : "文件没有存成：") + (r.error || ""));
-    } catch (e) { alert(String(e)); }
+      const blob = await (await fetch(a.href || a.getAttribute("href"))).blob();
+      await saveFile(blob, a.getAttribute("download") || "download");
+    } catch (e) { showSaveNotice({ ok: false, error: (e && e.message) || String(e) }); }
   }
+  const isDl = (a) => !!a && a.hasAttribute("download") && !a.hasAttribute("data-spc-native") && /^(blob:|data:)/.test(a.href || a.getAttribute("href") || "");
   HTMLAnchorElement.prototype.click = function () {
-    if (inDesktopWindow() && this.hasAttribute("download") && /^(blob:|data:)/.test(this.href || "")) { saveViaDesktop(this); return; }
-    return nativeClick.apply(this, arguments);
+    // 桌面版：任何“<a download> + blob 链接”的下载都改走 saveFile（弹对话框或存进“下载”文件夹）
+    if (isDl(this) && desktopShell()) { saveFromAnchor(this); return; }
+    return _nativeAnchorClick.apply(this, arguments);
   };
   document.addEventListener("click", (ev) => {   // 用户直接点页面上的下载链接
     const a = ev.target && ev.target.closest ? ev.target.closest("a[download]") : null;
-    if (a && inDesktopWindow() && /^(blob:|data:)/.test(a.href || "")) { ev.preventDefault(); saveViaDesktop(a); }
+    if (isDl(a) && desktopShell()) { ev.preventDefault(); saveFromAnchor(a); }
   }, true);
 })();

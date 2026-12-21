@@ -1622,6 +1622,19 @@ Object.assign(I18N_DICT, {
   "还没有自己的数据集。可以在上面生成模拟数据，或点右上角“导入文件”；下面收起的“内置示例”可以直接用来练习。":
     "No datasets of your own yet. Simulate one above or click “Import a file” at the top right; the collapsed “Built-in examples” below are ready for practice.",
 });
+Object.assign(I18N_DICT, {   // 保存与预览（common.js saveFile / openHtmlPage）
+  "已打开打印窗口：在打印窗口里选“存储为 PDF”即可。": "Print window opened: choose “Save as PDF” there.",
+  "报告已在默认浏览器中打开，请在那里打印或存储为 PDF。": "The report is open in your default browser; print it or save it as PDF there.",
+  "浏览器拦截了新窗口：请允许本页打开新窗口，或者点“下载 HTML”后用浏览器打开再打印。": "The browser blocked the new window: allow new windows for this page, or click “Download HTML” and print it from the browser.",
+  "报告预览": "Report preview",
+  "没能打开默认浏览器，已在本窗口里显示预览；要存成 PDF，请点“下载 HTML”，再用浏览器打开后打印。": "Could not open the default browser, so the preview is shown in this window; to get a PDF, click “Download HTML”, open it in a browser and print.",
+  "项目文件已交给浏览器下载": "The project file was handed to the browser to download",
+  "保存位置见浏览器的下载列表": "see the browser's downloads list for where it went",
+  "已保存项目到": "Project saved to",
+  "包含": "contains",
+  "已取消保存，项目文件没有写入。": "Saving was cancelled; no project file was written.",
+  "项目文件没有存成": "The project file was not saved",
+});
 Object.assign(I18N_DICT, {
   "报告已在浏览器中打开，请在那里打印或存储为 PDF。": "The report is open in your browser; print it or save it as PDF there.",
 });

@@ -324,7 +324,9 @@ class WindowApi:
     """
 
     def __init__(self) -> None:
-        self.window: Any = None
+        # 下划线开头：pywebview 只把公开的属性和方法交给网页。窗口对象若是公开属性，
+        # pywebview 会试着把它也整个交给网页，可能导致这座“桥”接不上（网页里就没有 save_file）。
+        self._window: Any = None
 
     def save_file(self, filename: str, data_b64: str) -> Dict[str, Any]:
         import base64
@@ -334,7 +336,7 @@ class WindowApi:
             dialog = getattr(getattr(webview, "FileDialog", None), "SAVE", None)
             if dialog is None:
                 dialog = webview.SAVE_DIALOG
-            picked = self.window.create_file_dialog(dialog, directory=str(Path.home() / "Downloads"),
+            picked = self._window.create_file_dialog(dialog, directory=str(Path.home() / "Downloads"),
                                                     save_filename=name)
         except Exception as e:
             log.exception("存储对话框打不开")
@@ -371,6 +373,7 @@ def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
         log.info("没有 pywebview（%s），改用浏览器", e)
         return False
     api = WindowApi()
+    os.environ["SPC_LAB_DESKTOP"] = "1"   # 本机服务器的保存 / 预览兜底（见 spc_lab/studio/desktop_io.py）
     try:
         settings = getattr(webview, "settings", None)
         if isinstance(settings, dict):   # pywebview 5+：允许下载，外部链接（数据来源、密钥申请页等）用浏览器打开
@@ -378,7 +381,7 @@ def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
             settings["OPEN_EXTERNAL_LINKS_IN_BROWSER"] = True
         window = webview.create_window(TITLE, url, width=WINDOW_SIZE[0], height=WINDOW_SIZE[1], min_size=MIN_SIZE,
                                        js_api=api, confirm_close=False, text_select=True)
-        api.window = window
+        api._window = window
         if stop is not None:   # --stop 或系统要求退出时，把窗口关掉
             def watch():
                 stop.wait()
@@ -651,6 +654,8 @@ def main(argv: Optional[list] = None) -> int:
     # 打包版默认用独立窗口；--browser 或窗口打不开时，改用浏览器 +“正在运行 / 退出”小窗口
     prefer_window = not args.browser and not args.control_window and not args.server_only and webview_available()
     use_control = (FROZEN or args.control_window) and not args.server_only
+    if prefer_window:
+        os.environ["SPC_LAB_DESKTOP"] = "1"   # 服务器启动前就打开桌面版的保存 / 预览兜底
     want_browser = bool(cfg.get("open_browser", True))
     lang = cfg.get("language") or "zh"
 

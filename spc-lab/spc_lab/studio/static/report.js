@@ -187,10 +187,14 @@ function canvasBytes(canvas, type, q) {
 }
 function bytesToB64(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); }
 function b64ToBlob(b64, mime) { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: mime }); }
-function downloadBlob(blob, name) {
+// 保存文件：桌面版弹出“存储为”对话框（或存进“下载”文件夹），浏览器里交给浏览器下载；右下角会说明结果。
+// 返回 Promise<{ok, mode, path?, cancelled?, error?}>，需要写自己提示的地方可以 await 它（opts.notice=false 不弹右下角提示）。
+function downloadBlob(blob, name, opts) {
+  if (typeof saveFile === "function") return saveFile(blob, name, opts || {});
   const url = URL.createObjectURL(blob);
   const a = el("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return Promise.resolve({ ok: true, mode: "browser", name });
 }
 const repDpi = () => +(REPORT.dpi || 300);
 const repWidth = () => Math.min(16, Math.max(6, +(REPORT.width || 16)));
@@ -338,16 +342,19 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:10px;background:#f6f6f6;
 }
 function repPrint() {
   if (!REPORT.items.length) { $("repMsg").className = "msg err"; $("repMsg").textContent = tr("报告里还没有内容：先在各页结果上方点“加入报告”。"); return; }
-  if (typeof inDesktopWindow === "function" && inDesktopWindow() && window.pywebview.api.open_in_browser) {
-    // 独立窗口里不能弹出打印页：用默认浏览器打开报告，再在那里打印 / 存储为 PDF
-    window.pywebview.api.open_in_browser(reportHtml().replace("</body>", "<script>setTimeout(function(){window.print()},400)</script></body>"), "report.html");
-    $("repMsg").className = "msg ok"; $("repMsg").textContent = tr("报告已在浏览器中打开，请在那里打印或存储为 PDF。");
-    return;
-  }
-  const w = window.open("", "_blank");
-  if (!w) { $("repMsg").className = "msg err"; $("repMsg").textContent = tr("浏览器拦截了新窗口，请允许本页弹出窗口后再试。"); return; }
-  w.document.open(); w.document.write(reportHtml()); w.document.close();
-  setTimeout(() => { w.focus(); w.print(); }, 400);
+  const m = $("repMsg"), html = reportHtml();
+  // 桌面版：用默认浏览器打开报告（独立窗口里不能弹出打印页）；浏览器里：新窗口打印
+  openHtmlPage(html, "report.html", { print: true }).then(r => {
+    if (r.ok) {
+      m.className = "msg ok";
+      m.textContent = r.mode === "browser" ? tr("已打开打印窗口：在打印窗口里选“存储为 PDF”即可。") : tr("报告已在默认浏览器中打开，请在那里打印或存储为 PDF。");
+    } else if (r.blocked) {
+      m.className = "msg err"; m.textContent = tr("浏览器拦截了新窗口：请允许本页打开新窗口，或者点“下载 HTML”后用浏览器打开再打印。");
+    } else {
+      showInlinePreview(html, tr("报告预览"));
+      m.className = "msg err"; m.textContent = tr("没能打开默认浏览器，已在本窗口里显示预览；要存成 PDF，请点“下载 HTML”，再用浏览器打开后打印。") + (r.error ? `（${r.error}）` : "");
+    }
+  });
 }
 function repHtmlDownload() {
   if (!REPORT.items.length) return;
@@ -463,9 +470,19 @@ async function projectSave() {
                    datasets: data.datasets, forms: captureForms(), hooks, report: REPORT, calls: LAST_CALLS,
                    page: (document.querySelector("section.tab:not(.hidden)") || { id: "tab-home" }).id.slice(4) };
     const name = `SPC项目_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.spcproj.json`;
-    downloadBlob(new Blob([JSON.stringify(proj)], { type: "application/json" }), name);
-    btn.disabled = false; msg.className = "msg ok";
-    msg.textContent = tr("已保存项目") + `：${data.datasets.length} ${tr("份数据集")}、${REPORT.items.length} ${tr("项报告内容")}`;
+    const r = await downloadBlob(new Blob([JSON.stringify(proj)], { type: "application/json" }), name, { notice: false });
+    btn.disabled = false;
+    // 只有真正写进文件（或交给了浏览器下载）才说“已保存”，并写明位置；取消或失败照实说
+    const what = `${data.datasets.length} ${tr("份数据集")}、${REPORT.items.length} ${tr("项报告内容")}`;
+    if (r && r.ok) {
+      msg.className = "msg ok";
+      msg.textContent = (r.mode === "browser" ? tr("项目文件已交给浏览器下载") + `（${name}，${tr("保存位置见浏览器的下载列表")}）`
+                                              : tr("已保存项目到") + `：${r.path || name}`) + `；${tr("包含")} ${what}`;
+    } else if (r && r.cancelled) {
+      msg.className = "msg"; msg.textContent = tr("已取消保存，项目文件没有写入。");
+    } else {
+      msg.className = "msg err"; msg.textContent = tr("项目文件没有存成") + (r && r.error ? `：${r.error}` : "");
+    }
   } catch (e) { fail(btn, msg, e); }
 }
 async function projectOpen(file) {

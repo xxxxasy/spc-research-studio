@@ -477,17 +477,15 @@
     return out;
   }
   function openPreview(html, m) {
-    if (typeof inDesktopWindow === "function" && inDesktopWindow() && window.pywebview.api.open_in_browser) {
-      // 独立窗口里不能弹出打印页：用默认浏览器打开，再在那里打印 / 存储为 PDF
-      window.pywebview.api.open_in_browser(html.replace("</body>", "<script>setTimeout(function(){window.print()},400)</script></body>"), "paper_preview.html");
-      setMsg(m, "预览已在浏览器中打开，可在那里打印或存成 PDF。");
-      return;
-    }
-    const w = window.open("", "_blank");
-    if (!w) { setMsg(m, "浏览器拦截了新窗口，请允许本页弹出窗口后再试。", true); return; }
-    w.document.open(); w.document.write(html); w.document.close();
-    setTimeout(() => { w.focus(); w.print(); }, 400);
-    setMsg(m, "已打开预览（打印窗口里选“存储为 PDF”即可）。");
+    // 桌面版：用默认浏览器打开（独立窗口里不能弹出新窗口）；浏览器里：新窗口打印
+    openHtmlPage(html, "paper_preview.html", { print: true }).then(r => {
+      if (r.ok) setMsg(m, r.mode === "browser" ? "已打开预览（打印窗口里选“存储为 PDF”即可）。" : "预览已在默认浏览器中打开，可在那里打印或存成 PDF。");
+      else if (r.blocked) setMsg(m, "浏览器拦截了新窗口：请允许本页打开新窗口，或者导出 HTML 后用浏览器打开再打印。", true);
+      else {
+        showInlinePreview(html, "论文预览");
+        setMsg(m, "没能打开默认浏览器，已在本窗口里显示预览；要存成 PDF，请导出 HTML 后用浏览器打开再打印。" + (r.error ? `（${r.error}）` : ""), true);
+      }
+    });
   }
 
   function exportPanel() {
