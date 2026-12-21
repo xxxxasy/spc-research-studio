@@ -1118,9 +1118,10 @@ function methodInit() {
   p3.append(el("p", { class: "small" }, "你自己的统计量可以做成插件放在本机插件文件夹里：控制台启动时识别，登记到控制图库，列表里标“本机”。" +
     "这个文件夹不在安装目录、也不在代码仓库里，控制台不会提交、同步或上传它。上面“我的控制图库”里定义的统计量也只保存在本机。"));
   p3.append(el("p", { class: "small" }, "插件 = 文件夹里的一个子文件夹（或一个 .zip），里面的 __init__.py 写 CHARTS = [控制图类]。插件是你自己的 Python 代码，在本机运行，只放你信任的代码。"));
+  p3.append(el("p", { class: "small", style: "color:var(--warn, #a86a12)" }, "插件会在你的电脑上运行代码，只导入你信任的来源。导入前会先列出 zip 里的文件请你确认；默认不覆盖同名插件。"));
   const pr = el("div", { class: "row" });
   const reload = el("button", { class: "btn-small" }, "重新读取插件");
-  reload.onclick = () => methodPluginsLoad(true);
+  reload.onclick = () => { if (confirm(methodTr("重新读取会运行插件文件夹里全部插件的代码。插件会在你的电脑上运行代码，只导入你信任的来源。要继续吗？"))) methodPluginsLoad(true); };
   const pick = el("input", { type: "file", accept: ".zip,application/zip", style: "display:none", id: "methodPluginFile" });
   pick.onchange = methodPluginImport;
   const imp = el("button", { class: "btn-small" }, "导入插件 zip（复制到本机插件文件夹）");
@@ -1164,11 +1165,23 @@ function methodPluginsRender(r) {
 async function methodPluginsLoad(force) {
   const msg = $("methodPluginMsg");
   try {
-    const r = await post(force ? "/api/plugins/reload" : "/api/plugins/list", {});
+    const r = await post(force ? "/api/plugins/reload" : "/api/plugins/list", force ? { confirm: true } : {});
     methodPluginsRender(r);
     if (msg) { msg.className = "msg"; msg.textContent = force ? `已重新读取：${(r.keys || []).length} 个本机控制图。其他页面刷新后可以选到它们。` : ""; }
     if (force && typeof METHODS !== "undefined") { try { METHODS = (await getJSON("/api/methods")).methods; } catch (e) { /* 不影响本页 */ } }
   } catch (e) { if (msg) { msg.className = "msg err"; msg.textContent = String(e.message || e); } }
+}
+
+const methodTr = (t) => (typeof tr === "function" ? tr(t) : t);
+// 导入前的确认：插件名、文件清单和“会运行代码”的提醒；没有 __init__.py 的 zip 直接说明装不上
+function methodPluginConfirm(info, filename) {
+  if (!info.has_init) { alert(methodTr("这个 zip 里没有找到插件的 __init__.py，不能作为插件导入。")); return false; }
+  const shown = (info.files || []).slice(0, 15);
+  const more = info.n_files > shown.length ? `\n… ${methodTr("另有")} ${info.n_files - shown.length} ${methodTr("个文件")}` : "";
+  return confirm(`${methodTr("插件会在你的电脑上运行代码，只导入你信任的来源。")}\n\n`
+    + `${methodTr("插件名")}：${info.name}\n${methodTr("文件")}（${info.n_files}，${methodTr("其中 Python 文件")} ${info.n_python}）：\n`
+    + shown.map(f => "  " + f).join("\n") + more
+    + `\n\n${methodTr("确定要导入并运行这个插件吗？")}（${filename}）`);
 }
 
 function methodPluginImport(ev) {
@@ -1179,9 +1192,14 @@ function methodPluginImport(ev) {
   const fr = new FileReader();
   fr.onload = async () => {
     try {
-      msg.className = "msg"; msg.textContent = "正在复制到本机插件文件夹……";
       const data = String(fr.result).split(",")[1] || "";
-      const r = await post("/api/plugins/import", { filename: file.name, data, replace: true });
+      // 先只看 zip 里有什么（不解压、不运行），列给用户确认；默认不覆盖同名插件
+      const info = await post("/api/plugins/inspect", { filename: file.name, data });
+      if (!methodPluginConfirm(info, file.name)) { msg.className = "msg"; msg.textContent = methodTr("已取消导入，没有复制或运行任何文件。"); return; }
+      const replace = info.exists ? confirm(methodTr("本机已经有同名插件") + `“${info.name}”。` + methodTr("要用这个 zip 覆盖它吗？点“取消”则保留原来的插件、不导入。")) : false;
+      if (info.exists && !replace) { msg.className = "msg"; msg.textContent = methodTr("已保留原来的插件，没有导入。"); return; }
+      msg.className = "msg"; msg.textContent = "正在复制到本机插件文件夹……";
+      const r = await post("/api/plugins/import", { filename: file.name, data, replace, confirm: true });
       methodPluginsRender(r);
       msg.textContent = `已导入“${r.imported}”，复制到了本机插件文件夹（没有上传到任何地方）。其他页面刷新后可以选到它。`;
       if (typeof METHODS !== "undefined") { try { METHODS = (await getJSON("/api/methods")).methods; } catch (e) { /* 不影响本页 */ } }

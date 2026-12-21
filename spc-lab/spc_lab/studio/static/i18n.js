@@ -2375,3 +2375,19 @@ Object.assign(I18N_DICT, {
 Object.assign(I18N_DICT, { "笔记本": "Notebook", "深色": "Dark", "浅色": "Light",
   "故障预览：加入这个故障后数据长什么样（点开查看）": "Fault preview: what the data look like with this fault (click to open)",
   "故障前后的相关热图": "Correlation heatmaps before and after the fault" });
+
+// 安全：插件导入前确认（method.js）
+Object.assign(I18N_DICT, {
+  "插件会在你的电脑上运行代码，只导入你信任的来源。": "A plugin runs code on your computer. Only import plugins from sources you trust.",
+  "插件会在你的电脑上运行代码，只导入你信任的来源。导入前会先列出 zip 里的文件请你确认；默认不覆盖同名插件。":
+    "A plugin runs code on your computer. Only import plugins from sources you trust. Before importing, the files in the zip are listed for you to confirm; a plugin with the same name is not overwritten unless you say so.",
+  "重新读取会运行插件文件夹里全部插件的代码。插件会在你的电脑上运行代码，只导入你信任的来源。要继续吗？":
+    "Reloading runs the code of every plugin in the plugins folder. A plugin runs code on your computer; only use plugins from sources you trust. Continue?",
+  "已取消导入，没有复制或运行任何文件。": "Import cancelled: nothing was copied or run.",
+  "本机已经有同名插件": "A plugin with this name already exists on this computer: ",
+  "要用这个 zip 覆盖它吗？点“取消”则保留原来的插件、不导入。": "Replace it with this zip? Cancel keeps the existing plugin and imports nothing.",
+  "已保留原来的插件，没有导入。": "Kept the existing plugin; nothing was imported.",
+  "这个 zip 里没有找到插件的 __init__.py，不能作为插件导入。": "This zip has no plugin __init__.py, so it cannot be imported as a plugin.",
+  "另有": "plus", "个文件": "more file(s)", "插件名": "Plugin name", "其中 Python 文件": "Python files:",
+  "确定要导入并运行这个插件吗？": "Import and run this plugin?",
+});

@@ -32,6 +32,7 @@ from . import ml_api
 from . import jobs
 from . import interpret_api
 from . import local_plugins
+from . import plugin_guard
 from . import datapreview
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -68,7 +69,7 @@ BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 *
             "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
             "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY, **method_api.BIG_BODY,
             **paper_api.BIG_BODY, **profile.BIG_BODY, **projectx.BIG_BODY, **repro_api.BIG_BODY, **knowledge_api.BIG_BODY, **refimport.BIG_BODY, **roadmap.BIG_BODY,
-            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024, **interpret_api.BIG_BODY, **local_plugins.BIG_BODY, **desktop_io.BIG_BODY}
+            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024, **interpret_api.BIG_BODY, **local_plugins.BIG_BODY, **plugin_guard.BIG_BODY, **desktop_io.BIG_BODY}
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
     "/api/arl": api.arl_study,
@@ -130,6 +131,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **jobs.ROUTES,      # 后台任务：偏移扫描、ARL 评价可看进度、可取消
     **interpret_api.ROUTES,   # 方法设计 → 可解释性设计
     **local_plugins.ROUTES,   # 本机统计量插件（只在本机，不进仓库）
+    **plugin_guard.ROUTES,    # 导入 / 重新读取插件会运行代码：先预览、须确认（覆盖上面同名的两个接口）
     **datapreview.ROUTES,   # 数据中心预览：每列概况条、临时排序 / 筛选
 }
 # 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
