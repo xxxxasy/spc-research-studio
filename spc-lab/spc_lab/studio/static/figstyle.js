@@ -328,6 +328,8 @@
   }
   function toSvgElement(src) {
     if (typeof src !== "string") return src;
+    // 文字形式的图可能来自项目文件：先按白名单清理，再放进页面
+    if (typeof SafeHTML !== "undefined") src = SafeHTML.svgString(src);
     const doc = new DOMParser().parseFromString(src, "image/svg+xml");
     return document.importNode(doc.documentElement, true);
   }

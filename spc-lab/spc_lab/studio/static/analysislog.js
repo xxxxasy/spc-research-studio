@@ -278,15 +278,18 @@ function alogFigTools(svgStr, title) {
   bar.append(cp, dl);
   return bar;
 }
+// 记录里的 HTML 和 SVG 可能来自别人发来的项目文件：一律经 sanitize.js 按白名单清理后再放进页面（不用 innerHTML）
+const alogSafe = () => typeof SafeHTML !== "undefined";
+function alogSetSvg(holder, s) { if (alogSafe()) SafeHTML.setSvg(holder, s); return holder; }
 function alogResultNode(it) {
   const box = el("div", { class: "alog-result" });
-  const figs = it.figs || [];
-  if (it.html) {
-    box.innerHTML = it.html;
+  const figs = (it.figs || []).map(s => (typeof s === "string" ? s : ""));
+  if (it.html && typeof it.html === "string" && alogSafe()) {
+    SafeHTML.setHtml(box, it.html);
     box.querySelectorAll(".alog-figslot").forEach(slot => {
       const k = +slot.dataset.fig, s = figs[k];
       if (!s) { slot.remove(); return; }
-      const holder = el("div", { class: "alog-svg" }); holder.innerHTML = alogIdPrefix(s, `al${it.id}_${k}_`);
+      const holder = alogSetSvg(el("div", { class: "alog-svg" }), alogIdPrefix(s, `al${it.id}_${k}_`));
       slot.replaceWith(holder);
       const f = holder.closest(".figure");
       const head = f && f.querySelector(".ftitle");
@@ -298,10 +301,10 @@ function alogResultNode(it) {
   // 没有 HTML 副本（超出存储上限时去掉了）：按结构化内容画
   (it.blocks || []).forEach(b => {
     if (b.type === "figure") {
-      const s = b.svg || figs[b.fig]; if (!s) return;
+      const s = (typeof b.svg === "string" && b.svg) || figs[b.fig]; if (!s) return;
       const f = el("div", { class: "figure" }), head = el("div", { class: "ftitle" });
       head.append(el("span", {}, b.title || ""), alogFigTools(s, b.title));
-      const holder = el("div", { class: "alog-svg" }); holder.innerHTML = alogIdPrefix(s, `al${it.id}_${b.fig}_`);
+      const holder = alogSetSvg(el("div", { class: "alog-svg" }), alogIdPrefix(s, `al${it.id}_${b.fig}_`));
       f.append(head, holder); box.append(f);
     } else if (b.type === "table") {
       const sc = el("div", { class: "scroll" }); sc.append(table(b.headers || [], b.rows || [])); box.append(sc);
@@ -317,7 +320,8 @@ function alogResultNode(it) {
 }
 // 送进报告：图编号换回 SVG，按 report.js 的报告条目格式放进 REPORT
 function alogExpandBlocks(it) {
-  return (it.blocks || []).map(b => (b.type === "figure" && b.svg === undefined ? { type: "figure", title: b.title || "", svg: (it.figs || [])[b.fig] || "" } : b))
+  const clean = (s) => (typeof s !== "string" || !s ? "" : alogSafe() ? SafeHTML.svgString(s) : s);
+  return (it.blocks || []).map(b => (b.type === "figure" ? { type: "figure", title: b.title || "", svg: clean(b.svg === undefined ? (it.figs || [])[b.fig] : b.svg) } : b))
     .filter(b => b.type !== "figure" || b.svg);
 }
 function alogToReport(it, btn) {

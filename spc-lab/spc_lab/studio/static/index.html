@@ -1144,9 +1144,11 @@
     <label for="aiBase">接口地址</label><input id="aiBase" autocomplete="off" spellcheck="false">
     <p class="small" id="aiBaseHint">已按所选服务和地域填好，一般不用改；用其他 OpenAI 兼容服务时填它的地址。</p>
     <label class="check"><input type="checkbox" id="aiRemember"> 记住：在这台电脑上保存设置和密钥</label>
+    <label class="check hidden" id="aiPlainRow"><input type="checkbox" id="aiAllowPlain"> 我明白，允许明文保存（这台电脑上没有系统钥匙串，密钥会以未加密的文字写进下面的文件）</label>
     <p class="small" id="aiFile"></p>
     <div class="actions"><button class="primary" id="aiSave">保存设置</button><button id="aiTest">测试连接</button><button id="aiForget">忘记密钥</button></div>
     <div id="aiMsg" class="msg"></div>
+    <div class="row"><button class="btn-small" id="aiClearCache" type="button">清除 AI 缓存</button><span class="small" id="aiCacheInfo"></span></div>
   </div>
   <div class="panel">
     <h2>它能做什么</h2>
@@ -1166,6 +1168,8 @@
     <h2>对话</h2>
     <div id="aiLog" data-noi18n class="chat"><p class="small" id="aiEmpty">先在左边填好服务、模型名和密钥，然后在下面提问。</p></div>
     <textarea id="aiInput" rows="3" placeholder="例如：用模拟比较几种控制图对小偏移的检测速度（Ctrl 或 ⌘ + 回车发送）"></textarea>
+    <label class="check"><input type="checkbox" id="aiRawRows"> 这次提问允许 AI 查看原始数据行（每次最多 50 行；不勾选时只发每列的摘要统计）</label>
+    <details class="small" id="aiOutgoing"><summary>发送前看看：哪些内容会离开这台电脑</summary><div id="aiOutgoingBody"></div></details>
     <div class="actions"><button class="primary" id="aiSend">发送</button><button id="aiReset">新对话</button></div>
     <div id="aiChatMsg" class="msg"></div>
   </div>
@@ -1184,6 +1188,7 @@
 
 <script src="/static/account.js"></script>
 <script src="/static/i18n.js"></script>
+<script src="/static/sanitize.js"></script>
 <script src="/static/mathtext.js"></script>
 <script src="/static/mathui.js"></script>
 <script src="/static/common.js"></script>
@@ -1233,17 +1238,11 @@
 <script src="/static/projectx.js"></script>
 <script src="/static/guide.js"></script>
 <script src="/static/tour.js"></script>
+<script src="/static/privacy.js"></script>
 <script src="/static/update.js"></script>
 <script src="/static/datapreview.js"></script>
 <script src="/static/analysislog.js"></script>
 <script src="/static/ux.js"></script>
-<script>
-// 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
-for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit", "methodInit", "healthInit", "paperInit", "reproInit", "knowledgeInit"]) {
-  try { if (typeof window[name] === "function") window[name](); else console.warn("缺少模块：" + name + "（请关掉旧窗口重新启动控制台）"); }
-  catch (e) { console.error(name, e); }
-}
-refreshDatasets().catch(() => {});
-</script>
+<script src="/static/boot.js"></script>
 </body>
 </html>

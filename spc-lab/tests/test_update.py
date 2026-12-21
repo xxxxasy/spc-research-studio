@@ -66,6 +66,7 @@ class UpdateTests(unittest.TestCase):
     def test_update_and_cache(self):
         self.reply = {"tag_name": "v99.0.0", "html_url": "https://github.com/xxxxasy/spc-research-studio/releases/tag/v99.0.0",
                       "published_at": "2027-01-02T00:00:00Z", "body": "新功能\n\n修复"}
+        U.settings_api({"auto": True})   # 用户在第一次打开时选了“自动检查”
         r = U.check_api({})
         self.assertEqual(r["status"], "update")
         self.assertEqual(r["latest"], "v99.0.0")
@@ -85,14 +86,20 @@ class UpdateTests(unittest.TestCase):
 
     def test_error_not_cached(self):
         self.reply = urllib.error.URLError("offline")
+        U.settings_api({"auto": True})
         r = U.check_api({})
         self.assertEqual(r["status"], "error")
         self.reply = urllib.error.HTTPError(U.API_URL, 404, "x", {}, None)
         self.assertEqual(U.check_api({})["status"], "no_release")
 
     def test_auto_off(self):
-        self.assertTrue(U.settings_api({})["auto"])
+        st = U.settings_api({})
+        self.assertFalse(st["auto"])            # 没问过用户之前不自动检查
+        self.assertFalse(st["asked"])
+        self.assertEqual(U.check_api({})["status"], "ask")
+        self.assertEqual(self.calls, [])
         self.assertFalse(U.settings_api({"auto": False})["auto"])
+        self.assertTrue(U.settings_api({})["asked"])
         r = U.check_api({})
         self.assertEqual(r["status"], "off")
         self.assertEqual(self.calls, [])

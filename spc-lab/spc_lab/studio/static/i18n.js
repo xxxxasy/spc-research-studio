@@ -2375,3 +2375,57 @@ Object.assign(I18N_DICT, {
 Object.assign(I18N_DICT, { "笔记本": "Notebook", "深色": "Dark", "浅色": "Light",
   "故障预览：加入这个故障后数据长什么样（点开查看）": "Fault preview: what the data look like with this fault (click to open)",
   "故障前后的相关热图": "Correlation heatmaps before and after the fault" });
+
+// 安全：插件导入前确认（method.js）
+Object.assign(I18N_DICT, {
+  "插件会在你的电脑上运行代码，只导入你信任的来源。": "A plugin runs code on your computer. Only import plugins from sources you trust.",
+  "插件会在你的电脑上运行代码，只导入你信任的来源。导入前会先列出 zip 里的文件请你确认；默认不覆盖同名插件。":
+    "A plugin runs code on your computer. Only import plugins from sources you trust. Before importing, the files in the zip are listed for you to confirm; a plugin with the same name is not overwritten unless you say so.",
+  "重新读取会运行插件文件夹里全部插件的代码。插件会在你的电脑上运行代码，只导入你信任的来源。要继续吗？":
+    "Reloading runs the code of every plugin in the plugins folder. A plugin runs code on your computer; only use plugins from sources you trust. Continue?",
+  "已取消导入，没有复制或运行任何文件。": "Import cancelled: nothing was copied or run.",
+  "本机已经有同名插件": "A plugin with this name already exists on this computer: ",
+  "要用这个 zip 覆盖它吗？点“取消”则保留原来的插件、不导入。": "Replace it with this zip? Cancel keeps the existing plugin and imports nothing.",
+  "已保留原来的插件，没有导入。": "Kept the existing plugin; nothing was imported.",
+  "这个 zip 里没有找到插件的 __init__.py，不能作为插件导入。": "This zip has no plugin __init__.py, so it cannot be imported as a plugin.",
+  "另有 {n} 个文件没有列出": "{n} more file(s) not listed", "插件名": "Plugin name", "其中 Python 文件": "Python files:",
+  "确定要导入并运行这个插件吗？": "Import and run this plugin?",
+});
+
+// 安全：AI 密钥保存、发送前说明、原始数据开关、AI 缓存（assistant.js、index.html）
+Object.assign(I18N_DICT, {
+  "我明白，允许明文保存（这台电脑上没有系统钥匙串，密钥会以未加密的文字写进下面的文件）":
+    "I understand: store it as plain text (this computer has no system keychain, so the key is written unencrypted to the file below)",
+  "这次提问允许 AI 查看原始数据行（每次最多 50 行；不勾选时只发每列的摘要统计）":
+    "Let the AI see raw data rows for this question (up to 50 rows; otherwise only per-column summary statistics are sent)",
+  "发送前看看：哪些内容会离开这台电脑": "Before sending: what leaves this computer",
+  "清除 AI 缓存": "Clear AI cache",
+  "你选择的 AI 服务": "the AI service you chose", "你的问题，发送给": "Your question, sent to",
+  "；服务商按它自己的政策保存请求，本软件没有云端。": "; the provider keeps requests under its own policy. This software has no cloud of its own.",
+  "AI 可以读取下面这些数据集的": "The AI can read these datasets: ",
+  "每列摘要统计和最多 50 行原始数据：": "per-column summary statistics and up to 50 raw rows:",
+  "每列摘要统计（个数、缺失、均值、标准差、最小最大值），不发原始数据行：": "per-column summary statistics only (count, missing, mean, SD, min, max), no raw rows:",
+  "{r} 行 × {c} 列": "{r} rows × {c} columns",
+  "现在没有数据集，AI 读不到任何数据。": "There are no datasets now, so the AI cannot read any data.",
+  "AI 调用控制台功能算出的结果（统计量、检验结果、控制限等）也会发给它，每一步都列在回答下面。":
+    "Results of console functions the AI calls (statistics, test results, control limits and so on) are sent to it too; every step is listed under the answer.",
+  "本机保存的 AI 回复缓存：{n} 个文件（{kb} KB），超过 {d} 天自动删除。": "AI reply cache on this computer: {n} file(s) ({kb} KB), deleted automatically after {d} days.",
+  "清除 AI 缓存？论文复现和文献知识库里保存的 AI 回复都会删除（下次需要时重新请求，会再花费 token）；你的数据、卡片和设置不受影响。":
+    "Clear the AI cache? Saved AI replies for paper reproduction and the literature knowledge base are deleted (they are requested again when needed, which costs tokens again); your data, cards and settings are not affected.",
+  "正在清除…": "Clearing…", "已清除 AI 缓存（{n} 个文件）。": "AI cache cleared ({n} file(s)).",
+  "已记住密钥": "Key remembered",
+  "（存在系统钥匙串里）": " (in the system keychain)", "（加密保存在这台电脑上）": " (stored encrypted on this computer)",
+});
+
+// 隐私与联网（privacy.js）、第一次打开时问要不要自动检查更新（update.js）
+Object.assign(I18N_DICT, {
+  "隐私与联网": "Privacy and network", "隐私与联网说明": "Privacy and network",
+  "控制台只在下面这些地方联网，每一处都要你打开对应功能才会连。": "The console connects to the network only in the places below, and each one only when you use that feature.",
+  "连到哪里": "Connects to", "发送什么": "What is sent", "什么时候": "When", "怎么关掉": "How to turn it off",
+  "不会做的事": "What it never does", "自动检查更新：": "Automatic update check: ", "已打开": "on", "已关闭": "off",
+  "还没有决定（不会自动连）": "not decided yet (no automatic connection)", "正在读取…": "Loading…",
+  "要自动检查更新吗？": "Check for updates automatically?",
+  "控制台可以每天最多一次连到 GitHub（api.github.com），只读本软件最新发布的版本号和说明，不发送你的数据或个人信息。不检查也完全不影响使用，随时可以在“帮助 → 检查更新”里手动查。":
+    "The console can connect to GitHub (api.github.com) at most once a day to read the latest release number and notes of this software; none of your data or personal information is sent. Not checking does not affect anything, and you can always check by hand under Help → Check for updates.",
+  "自动检查（每天最多一次）": "Check automatically (at most once a day)", "不用，我自己检查": "No, I'll check myself",
+});

@@ -32,6 +32,9 @@ from . import ml_api
 from . import jobs
 from . import interpret_api
 from . import local_plugins
+from . import plugin_guard
+from . import ai_cache
+from . import privacy
 from . import datapreview
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -68,7 +71,7 @@ BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 *
             "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
             "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY, **method_api.BIG_BODY,
             **paper_api.BIG_BODY, **profile.BIG_BODY, **projectx.BIG_BODY, **repro_api.BIG_BODY, **knowledge_api.BIG_BODY, **refimport.BIG_BODY, **roadmap.BIG_BODY,
-            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024, **interpret_api.BIG_BODY, **local_plugins.BIG_BODY, **desktop_io.BIG_BODY}
+            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024, **interpret_api.BIG_BODY, **local_plugins.BIG_BODY, **plugin_guard.BIG_BODY, **desktop_io.BIG_BODY}
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
     "/api/arl": api.arl_study,
@@ -130,6 +133,8 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **jobs.ROUTES,      # 后台任务：偏移扫描、ARL 评价可看进度、可取消
     **interpret_api.ROUTES,   # 方法设计 → 可解释性设计
     **local_plugins.ROUTES,   # 本机统计量插件（只在本机，不进仓库）
+    **ai_cache.ROUTES,        # AI 回复缓存：保留期限和一键清除
+    **plugin_guard.ROUTES,    # 导入 / 重新读取插件会运行代码：先预览、须确认（覆盖上面同名的两个接口）
     **datapreview.ROUTES,   # 数据中心预览：每列概况条、临时排序 / 筛选
 }
 # 文献知识库提炼出的先验案例接入本地推荐（没提炼过时不起作用）
@@ -144,6 +149,7 @@ GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/causal/templates": causal_api.causal_templates,
     "/api/demo/status": demo.status,   # 在线演示模式（SPC_LAB_DEMO=1）的开关和提示
     **desktop_io.GET_ROUTES,   # 桌面版：是否在桌面程序里、兜底保存到哪个文件夹
+    **privacy.GET_ROUTES,      # 隐私与联网：联网的每一个地方和发送的内容
 }
 STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 # 只提供这个文件夹里列出的静态文件（不接受任意路径）
@@ -164,6 +170,12 @@ def _static_file(path: str):
         return f
     return None
 
+
+
+# 页面安全策略：脚本只认本程序自己的 /static 文件，不允许内嵌脚本和 on* 事件属性（项目文件里夹带的脚本因此不会运行）；
+# 样式仍允许内嵌（界面大量用 style 属性），图片只认本机、data: 和 blob:，不连别的网站，不嵌插件。
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+       "connect-src 'self'; object-src 'none'; base-uri 'self'")
 
 class Handler(BaseHTTPRequestHandler):
     server_version = "SPCConsole/0.2"
@@ -201,9 +213,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-SPC-Build", BUILD_ID)
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-                         "img-src 'self' data: blob:; connect-src 'self'")
+        self.send_header("Content-Security-Policy", CSP)
         self.end_headers()
         self.wfile.write(body)
 
@@ -304,6 +314,8 @@ def make_server(port: int = 8765, launch_token: Optional[str] = None) -> Threadi
     httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
     httpd.daemon_threads = True
     httpd.launch_token = launch_token or None
+    # 启动时顺手删掉过期的 AI 回复缓存（后台做，不拖慢启动）
+    threading.Thread(target=ai_cache.maybe_prune, daemon=True).start()
     return httpd
 
 

@@ -121,7 +121,8 @@ def keywords(desc: str, k: int = 8) -> Dict[str, Any]:
 def _fetch(url: str, timeout: float = TIMEOUT, accept: str = "application/json") -> bytes:
     demo.guard("litcheck")   # 在线演示：不联网
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": accept})
-    with urllib.request.urlopen(req, timeout=timeout) as r:
+    from . import netsafe
+    with netsafe.urlopen(req, timeout=timeout) as r:      # 证书按 netsafe 的规则验证（安装包里也找得到根证书）
         data = r.read(MAX_BYTES + 1)
     if len(data) > MAX_BYTES:
         raise ValueError("返回内容过大")
@@ -327,6 +328,9 @@ def litcheck(req: Dict[str, Any]) -> Dict[str, Any]:
             return s, [], {"ok": False, "error": f"HTTP {e.code}"}
         except (urllib.error.URLError, TimeoutError, OSError) as e:
             _log.info("文献检索 %s：连不上（%s）", s, getattr(e, "reason", e))
+            from . import netsafe
+            if netsafe.is_cert_error(e):
+                return s, [], {"ok": False, "error": netsafe.friendly_error(e, s)}
             return s, [], {"ok": False, "error": f"连不上（{getattr(e, 'reason', e)}）"}
         except (ValueError, ET.ParseError, KeyError, TypeError, AttributeError, IndexError) as e:
             _log.warning("文献检索 %s：返回内容看不懂（%s: %s）", s, type(e).__name__, e)

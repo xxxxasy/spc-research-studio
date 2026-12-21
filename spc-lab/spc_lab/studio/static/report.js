@@ -251,7 +251,9 @@ async function repDocx() {
 }
 function escHtml(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function svgClean(svgStr) {
-  // 只保留 SVG 元素本身（防止报告里夹带脚本）：解析后去掉 script 和 on* 属性
+  // 只保留 SVG 元素本身（防止报告里夹带脚本）：有 sanitize.js 时按白名单清理（报告会在别的浏览器里打开，那里没有本页的安全策略）
+  if (typeof SafeHTML !== "undefined") return SafeHTML.svgString(svgStr);
+  // 退路：解析后去掉 script 和 on* 属性
   const doc = new DOMParser().parseFromString(svgStr, "image/svg+xml");
   doc.querySelectorAll("script, foreignObject").forEach(n => n.remove());
   doc.querySelectorAll("*").forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || /javascript:/i.test(a.value)) n.removeAttribute(a.name); }));
