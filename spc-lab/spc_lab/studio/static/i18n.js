@@ -153,8 +153,8 @@ const I18N_DICT = {
     "The red dashed line is the control limit, red dots are points beyond it, and the orange band is the fault segment. Statistics are standardized by the in-control SD, so vertical scales differ between charts.",
   "正在生成数据集……": "Creating dataset…", "偏移量请用逗号分隔的数字": "Enter shift sizes as comma-separated numbers", "正在校准、验证并评价，请稍候……": "Calibrating, validating and evaluating…",
   "验证 ARL₀": "Validated ARL₀", "状态": "Status", "精度不足": "Imprecise", "偏离目标": "Off target",
-  "粗体为该偏移下最快的方法。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。":
-    "Bold marks the fastest method at each shift. ± is the Monte Carlo standard error. ARL₀ status comes from independent validation: “Meets criteria” means the calibration is reliable.",
+  "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。":
+    "Bold marks the fastest method at each shift together with any method within 2 combined standard errors of it, treated as tied (no multiple-comparison adjustment). ± is the Monte Carlo standard error. ARL₀ status comes from independent validation: “Meets criteria” means the calibration is reliable.",
   "无法连接本地服务，请确认终端窗口里的控制台仍在运行。": "Cannot reach the local service; make sure the console is still running in the terminal window.",
   "示例（模拟）：轴径，25 组 × 5 件": "Sample (simulated): shaft diameter, 25 × 5",
   "示例（模拟）：均值偏移 1σ，从第 101 点开始": "Sample (simulated): 1σ mean shift from point 101",
@@ -338,6 +338,9 @@ const I18N_DICT = {
 
 const I18N_RULES = [
   [/^前 (\d+) 点内误报概率$/, m => `False alarm within first ${m[1]} points`],
+  [/^粗体为该偏移下数值最小（检出最快）的图，以及与它的成对差在 2 倍标准误以内、视为并列的图（没有做多重比较校正）；δ = 0 一行是用独立随机数复核的在控 ARL₀。把鼠标停在表头上可看控制图的全部参数，停在单元格上可看 SDRL、中位运行长度和马尔可夫链参考值。(?: 故障从第 τ = (\d+) 个点开始，表中为(循环稳态检测延迟（τ 前误报后重置继续）|条件检测延迟)。)?$/,
+    m => "Bold marks the chart with the smallest value (fastest detection) at each shift, together with any chart whose paired difference from it is within 2 standard errors, treated as tied (no multiple-comparison adjustment); the δ = 0 row is the in-control ARL₀ re-checked with independent random numbers. Hover over a column header for the chart's full parameters and over a cell for SDRL, median run length and the Markov-chain reference value."
+      + (m[1] ? ` The fault starts at point τ = ${m[1]}; the table shows ${m[2].startsWith("循环") ? "the cyclic steady-state delay (reset after a false alarm before τ)" : "the conditional expected delay"}.` : "")],
   [/^(\d+) 点内检出率$/, m => `Detected within ${m[1]} points`],
   [/^判为 x(\d+)$/, m => `Picked x${m[1]}`],
   [/^★ (.+)$/, m => `★ ${m[1]}`],
@@ -1492,8 +1495,8 @@ Object.assign(I18N_DICT, {
     "Each replication draws one Phase I sample (shared by all charts), estimates μ and σ (μ and Σ for multivariate charts; ML charts train on it), sets the limits and computes the Phase II conditional ARL. Results give AARL, SDARL, the 10/50/90% quantiles and P(CARL₀ < (1−ε)·target). References: Jensen et al. (2006); Saleh et al. (2015); Gandy & Kvaløy (2013).",
   "零状态 ARL、条件 CED 与稳态 ARL 有什么不同？": "How do zero-state ARL, conditional CED and steady-state ARL differ?",
   "零状态 ARL": "Zero-state ARL", "条件 CED（τ > 1）": "Conditional CED (τ > 1)", "循环稳态": "Cyclic steady state",
-  "：控制图从初值开始，故障从第 1 个点就存在（τ = 1）。EWMA、CUSUM 从初值起步，对刚开始就存在的偏移反应最快，所以零状态 ARL 偏乐观。":
-    ": the chart starts from its initial value and the fault is present from the first point (τ = 1). EWMA and CUSUM react fastest to a shift present from the start, so zero-state ARL is optimistic.",
+  "：控制图从初值开始，故障从第 1 个点就存在（τ = 1）。它和条件 CED、循环稳态的数值不同，哪个更大因图而异：例如 δ = 1 时，从 0 起步的 CUSUM 零状态延迟反而比条件 CED 和循环稳态都长。":
+    ": the chart starts from its initial value and the fault is present from the first point (τ = 1). Its value differs from the conditional CED and the cyclic steady state, and which is larger depends on the chart: for example, at δ = 1 a CUSUM starting at 0 takes longer in the zero state than its conditional CED and cyclic steady-state delay.",
   "：故障从第 τ 个点开始，只统计 τ 之前没有误报的运行，延迟 = 报警时刻 − τ + 1。τ 足够大时，控制图状态是“至今没有报警”条件下的稳态分布（条件稳态）。":
     ": the fault starts at point τ; only runs without a false alarm before τ count, and delay = alarm time − τ + 1. For large τ the chart state follows the steady-state distribution given no alarm so far (conditional steady state).",
   "：τ 之前每次误报后把控制图重置为初值继续监控，故障出现时控制图处于这种“循环”分布，所有运行都计入。适合“误报后查无问题、重新开始”的实际流程。":
@@ -1525,8 +1528,8 @@ Object.assign(I18N_DICT, {
   "沿用“模拟”页的 τ：循环稳态（τ 前误报后重置继续）": "Use the Simulation page's τ: cyclic steady state (reset after a false alarm before τ)",
   "通过判据：|ARL₀ − 目标| ≤ max(容差, 2·SE)。快速精度每图只有几千次运行，ARL₀ = 370 时 SE 约 6–12，远大于 ±1 的容差，这时只要求差在 2 倍标准误内；要真正达到 ±1 需要几十万次运行，可改用马尔可夫链（单变量独立同分布）。":
     "Pass rule: |ARL₀ − target| ≤ max(tolerance, 2·SE). Quick precision uses only a few thousand runs per chart, so at ARL₀ = 370 the SE is about 6–12, far above a ±1 tolerance; then only a difference within 2 SE is required. Reaching ±1 needs hundreds of thousands of runs; use the Markov chain (univariate iid) instead.",
-  "零状态 ARL（τ = 1）：控制图从初值开始、故障从第 1 点就存在，EWMA/CUSUM 显得偏快；条件 CED（τ > 1）只统计 τ 前没误报的运行；循环稳态则在 τ 前误报后重置继续，所有运行都计入。三者数值不同，论文里要写明口径。":
-    "Zero-state ARL (τ = 1): the chart starts from its initial value with the fault present from the first point, which flatters EWMA/CUSUM. Conditional CED (τ > 1) counts only runs without a false alarm before τ; the cyclic steady state resets after a false alarm before τ and counts every run. The values differ, so state which one you report.",
+  "零状态 ARL（τ = 1）：控制图从初值开始、故障从第 1 点就存在；条件 CED（τ > 1）只统计 τ 前没误报的运行；循环稳态则在 τ 前误报后重置继续，所有运行都计入。三者数值不同，哪个更大因图而异（例如从 0 起步的 CUSUM 零状态可能比稳态更慢），论文里要写明口径。":
+    "Zero-state ARL (τ = 1): the chart starts from its initial value with the fault present from the first point. Conditional CED (τ > 1) counts only runs without a false alarm before τ; the cyclic steady state resets after a false alarm before τ and counts every run. The three values differ and which is larger depends on the chart (a CUSUM starting at 0 can be slower in the zero state than in steady state), so state which one you report.",
   "循环稳态检测延迟": "Cyclic steady-state delay", "稳态延迟": "Steady-state delay",
   "检出段数（95% 区间）": "Segments detected (95% CI)", "平均延迟（95% 区间）": "Mean delay (95% CI)",
   "正常点误报率（95% 区间）": "False-alarm rate on normal points (95% CI)",

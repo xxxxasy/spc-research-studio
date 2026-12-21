@@ -210,13 +210,13 @@ function sweepRender(res) {
       const td = el("td", { title: `${nm(c)} · SDRL ${fmt(r.sdrl, 1)} · 中位运行长度 ${fmt(r.mrl, 1)} · ${r.n} 次` + (r.arl_markov ? ` · 马尔可夫链 ${fmt(r.arl_markov, 2)}` : "") });
       if (v == null) td.textContent = "—";
       else td.append(document.createTextNode(fmt(v, v >= 100 ? 1 : 2) + " "), el("span", { class: "se" }, `(${fmt(r[sek] ?? 0, 2)})`));
-      if (bst.best === c.name) { td.style.fontWeight = "700"; if (bst.significant === false) td.title += " · 与其他图的差在误差内"; }
+      if (bst.best === c.name || (bst.ties || []).includes(c.name)) { td.style.fontWeight = "700"; if (bst.significant === false) td.title += " · 与最小值的差在误差内（并列）"; }
       tr.append(td);
     });
     t.append(tr);
   });
   out.append(swWrap(t), el("p", { class: "small" },
-    "粗体为该偏移下 ARL 最小（检出最快）的图；δ = 0 一行是用独立随机数复核的在控 ARL₀。把鼠标停在表头上可看控制图的全部参数，停在单元格上可看 SDRL、中位运行长度和马尔可夫链参考值。"
+    "粗体为该偏移下数值最小（检出最快）的图，以及与它的成对差在 2 倍标准误以内、视为并列的图（没有做多重比较校正）；δ = 0 一行是用独立随机数复核的在控 ARL₀。把鼠标停在表头上可看控制图的全部参数，停在单元格上可看 SDRL、中位运行长度和马尔可夫链参考值。"
     + (key === "steady_ced" ? ` 故障从第 τ = ${res.tau} 个点开始，表中为循环稳态检测延迟（τ 前误报后重置继续）。`
        : useCed ? ` 故障从第 τ = ${res.tau} 个点开始，表中为条件检测延迟。` : "")));
 
@@ -314,8 +314,8 @@ function sweepInit() {
             el("p", { class: "small" }, "各图先校准到同一 ARL₀（误报率相同），再在同一批随机路径上比较 ARL₁，比较才公平。多元过程 δ 为马氏距离。"),
             el("p", { class: "small" }, "通过判据：|ARL₀ − 目标| ≤ max(容差, 2·SE)。快速精度每图只有几千次运行，ARL₀ = 370 时 SE 约 6–12，远大于 ±1 的容差，"
               + "这时只要求差在 2 倍标准误内；要真正达到 ±1 需要几十万次运行，可改用马尔可夫链（单变量独立同分布）。"),
-            el("p", { class: "small" }, "零状态 ARL（τ = 1）：控制图从初值开始、故障从第 1 点就存在，EWMA/CUSUM 显得偏快；条件 CED（τ > 1）只统计 τ 前没误报的运行；"
-              + "循环稳态则在 τ 前误报后重置继续，所有运行都计入。三者数值不同，论文里要写明口径。"));
+            el("p", { class: "small" }, "零状态 ARL（τ = 1）：控制图从初值开始、故障从第 1 点就存在；条件 CED（τ > 1）只统计 τ 前没误报的运行；"
+              + "循环稳态则在 τ 前误报后重置继续，所有运行都计入。三者数值不同，哪个更大因图而异（例如从 0 起步的 CUSUM 零状态可能比稳态更慢），论文里要写明口径。"));
   left.append(p1);
   const p2 = el("div", { class: "panel" });
   p2.append(el("div", { id: "swOut" }, ""));

@@ -300,49 +300,80 @@ def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("cautions", f"{f.get('display') or f['name']} 没有结果：{f['error']}",
               f"{f.get('display') or f['name']} has no result: {(f.get('info') or {}).get('message_en') or f['error']}")
     # ---- 主要发现
-    b.add("findings", f"{mz} 越小，检测延迟越短、检出越快。各图的 ARL₀ 都先校准到 {_f(target, 0)} 附近（每点误报率约 1/{_f(target, 0)}），"
-                      f"误报水平相同，比较 {mz} 才公平。",
-          f"A smaller {me} means a shorter detection delay, i.e. faster detection. Every chart was first calibrated to ARL₀ ≈ {_f(target, 0)} "
-          f"(per-point false-alarm rate ≈ 1/{_f(target, 0)}), so comparing {me} is fair.")
+    rechk_bad = []
+    for c in charts:
+        row0 = c["rows"][i0]
+        a0, s0 = row0.get("arl"), row0.get("se") or 0.0
+        if a0 is not None and abs(a0 - target) > max(tol, 2.0 * math.hypot(s0, c["calibration"].get("arl0_se") or 0.0)):
+            rechk_bad.append(c["name"])
+    unfair = sorted(set(bad) | set(loose) | set(rechk_bad), key=[c["name"] for c in charts].index)
+    if not unfair:
+        b.add("findings", f"{mz} 越小，检测延迟越短、检出越快。各图的 ARL₀ 都通过了校准判据（目标 {_f(target, 0)}，每点误报率约 1/{_f(target, 0)}），"
+                          f"并经独立随机数复核，误报水平相同，比较 {mz} 才公平。",
+              f"A smaller {me} means a shorter detection delay, i.e. faster detection. Every chart passed the ARL₀ calibration rule (target {_f(target, 0)}, "
+              f"per-point false-alarm rate ≈ 1/{_f(target, 0)}) and the independent re-check, so the false-alarm level is the same and comparing {me} is fair.")
+    else:
+        b.add("findings", f"{mz} 越小，检测延迟越短、检出越快。但 {'、'.join(unfair)} 的 ARL₀ 没有通过校准判据或独立复核，误报水平和其他图不完全相同，"
+                          f"它们的 {mz} 与其他图的比较不完全公平（ARL₀ 偏高的图检出会显得偏慢，偏低的显得偏快）。",
+              f"A smaller {me} means a shorter detection delay, i.e. faster detection. However, {', '.join(unfair)} did not pass the ARL₀ calibration rule or the re-check, "
+              f"so their false-alarm level differs from the others and comparing their {me} is not fully fair (a higher ARL₀ makes a chart look slower, a lower one faster).")
     best = [x for x in r["best"] if not x.get("in_control") and x.get("best")]
     if len(charts) > 1 and best:
-        small = [x for x in best if abs(x["delta"]) <= 1.0 + 1e-9]
-        large = [x for x in best if abs(x["delta"]) >= 2.0 - 1e-9]
-
-        def top(items):
-            cnt: Dict[str, int] = {}
-            for x in items:
-                cnt[x["best"]] = cnt.get(x["best"], 0) + 1
-            return max(cnt, key=lambda k: (cnt[k], k)) if cnt else None
-        winners = {x["best"] for x in best}
-        if len(winners) == 1:
-            w = next(iter(winners))
-            b.headline(f"在扫描的所有偏移下 {w} 的 {mz} 都最小（检出最快）；各图 ARL₀ 已校准到 {_f(target, 0)}。",
-                       f"{w} has the smallest {me} (fastest detection) at every shift scanned; all charts were calibrated to ARL₀ = {_f(target, 0)}.",
-                       "good")
-        else:
-            ts, tl = top(small), top(large)
-            b.headline((f"小偏移（|δ| ≤ 1{unit_zh}）下 {ts} 最灵敏，大偏移（|δ| ≥ 2{unit_zh}）下 {tl} 更好：没有一张图处处最优。" if ts and tl and ts != tl
-                        else "没有一张图在所有偏移下都最好，最佳方法随偏移大小而变。"),
-                       (f"{ts} is most sensitive to small shifts (|δ| ≤ 1{unit_en}) while {tl} is better for large shifts (|δ| ≥ 2{unit_en}); no chart is best everywhere." if ts and tl and ts != tl
-                        else "No chart is best at every shift; the best method depends on the shift size."),
-                       "good")
-            if ts and tl and ts != tl:
-                types = {c["name"]: c.get("type") for c in charts}
-                if types.get(ts) in ("ewma", "cusum") and types.get(tl) == "shewhart":
-                    b.add("findings", f"这与理论一致：{ts} 累积历史信息，对小而持续的偏移敏感；Shewhart 只看当前点，对大偏移反应最快。",
-                          f"This matches theory: {ts} accumulates past information and is sensitive to small persistent shifts, while Shewhart looks only at the current point and reacts fastest to large shifts.")
-        # 各偏移区间的最优图（连续相同者合并）
+        rng = lambda a, z: _f(a, 2) if a == z else f"{_f(a, 2)}–{_f(z, 2)}"
+        # 每个偏移：显著领先者，或在误差内并列的一组
+        order = [c["name"] for c in charts]
         segs: List[List[Any]] = []
         for x in best:
-            if segs and segs[-1][0] == x["best"]:
+            grp = tuple(sorted({x["best"], *(x.get("ties") or [])}, key=lambda n: order.index(n) if n in order else len(order)))
+            key = (x.get("significant") is not False, grp)
+            if segs and segs[-1][0] == key:
                 segs[-1][2] = x["delta"]
             else:
-                segs.append([x["best"], x["delta"], x["delta"]])
-        if len(segs) > 1:
-            rng = lambda a, z: _f(a, 2) if a == z else f"{_f(a, 2)}–{_f(z, 2)}"
-            b.add("findings", "各偏移区间 " + mz + " 最小的图：" + "；".join(f"δ = {rng(a, z)}：{n}" for n, a, z in segs) + "。",
-                  "Smallest " + me + " by shift range: " + "; ".join(f"δ = {rng(a, z)}: {n}" for n, a, z in segs) + ".")
+                segs.append([key, x["delta"], x["delta"]])
+
+        def say(key):
+            sig_, grp = key
+            if len(grp) == 1:
+                return f"{grp[0]} 最快", f"{grp[0]} is fastest"
+            if sig_:
+                return f"{grp[0]} 最快", f"{grp[0]} is fastest"
+            jz = " 与 ".join(grp) if len(grp) == 2 else "、".join(grp)
+            je = " and ".join(grp) if len(grp) == 2 else ", ".join(grp)
+            return f"{jz} 相当（差别在误差内）", f"{je} are level (differences within Monte Carlo error)"
+        parts = [(f"δ = {rng(a, z)}{unit_zh}：{say(k)[0]}", f"δ = {rng(a, z)}{unit_en}: {say(k)[1]}") for k, a, z in segs]
+        lvl = "warn" if unfair else "good"
+        pre_z = f"按 {mz} 比较（{'、'.join(unfair)} 的 ARL₀ 没有通过判据，比较需谨慎）：" if unfair else f"按 {mz} 比较："
+        pre_e = f"Comparing {me} (ARL₀ of {', '.join(unfair)} did not pass the rule, so read with care): " if unfair else f"Comparing {me}: "
+        if len(segs) == 1:
+            (sig_, grp), a, z = segs[0]
+            if len(grp) == 1:
+                hz = f"在扫描的所有偏移下 {grp[0]} 都显著最快。"
+                he = f"{grp[0]} is significantly fastest at every shift scanned."
+            else:
+                hz = f"在扫描的所有偏移下，{say(segs[0][0])[0]}。"
+                he = f"At every shift scanned, {say(segs[0][0])[1]}."
+            b.headline(pre_z + hz, pre_e + he, lvl)
+        else:
+            shown = parts[:4]
+            more_z = "；其余见下文" if len(parts) > 4 else ""
+            more_e = "; see below for the rest" if len(parts) > 4 else ""
+            b.headline(pre_z + "；".join(p_[0] for p_ in shown) + more_z + "。",
+                       pre_e + "; ".join(p_[1] for p_ in shown) + more_e + ".", lvl)
+            if len(parts) > 4:
+                b.add("findings", "各偏移区间：" + "；".join(p_[0] for p_ in parts) + "。",
+                      "By shift range: " + "; ".join(p_[1] for p_ in parts) + ".")
+        b.add("findings", "“最快”指成对比较中显著领先（与其余每张图之差都超过 2 倍标准误）；差别在 2 倍标准误以内的图写作“相当”，只看数值大小不能判定谁更好。",
+              "'Fastest' means significantly ahead in the paired comparison (more than 2 SE ahead of every other chart); charts within 2 SE are called level, and the raw numbers alone cannot rank them.")
+        # 只有结果和经典结论一致时才提理论
+        types = {c["name"]: c.get("type") for c in charts}
+        (_, g_lo), d_lo, _z = segs[0]
+        (sig_hi, g_hi), _a, d_hi = segs[-1]
+        if (len(segs) > 1 and abs(d_lo) <= 1.0 + 1e-9 and abs(d_hi) >= 2.0 - 1e-9
+                and all(types.get(n) in ("ewma", "cusum") for n in g_lo)
+                and len(g_hi) == 1 and types.get(g_hi[0]) == "shewhart"):
+            mem_z, mem_e = "、".join(g_lo), ", ".join(g_lo)
+            b.add("findings", f"这与经典结论一致：{mem_z} 累积历史信息，对小而持续的偏移敏感；Shewhart 只看当前点，对大偏移反应最快。",
+                  f"This agrees with the classical result: {mem_e} accumulate past information and are sensitive to small persistent shifts, while Shewhart looks only at the current point and reacts fastest to large shifts.")
         # 量化：最接近 1 的偏移
         cand = [x for x in best if x["delta"] != 0]
         ref = min(cand, key=lambda x: abs(abs(x["delta"]) - 1.0)) if cand else None
@@ -513,7 +544,7 @@ def _fmt_se(v) -> str:
 
 
 def sweep_latex(res: Dict[str, Any]) -> str:
-    """booktabs 三线表：行 = 偏移 δ，列 = 控制图，单元格为 “ARL (SE)”，每行最小的 ARL（δ ≠ 0）加粗。"""
+    """booktabs 三线表：行 = 偏移 δ，列 = 控制图，单元格为 “ARL (SE)”；每行（δ ≠ 0）最小值和与它在误差内并列的图一起加粗。"""
     charts, deltas = res["charts"], res["deltas"]
     ced = res.get("metric") in ("ced", "steady_ced")
     key, sek = ("ced", "ced_se") if ced else ("arl", "se")
@@ -526,21 +557,26 @@ def sweep_latex(res: Dict[str, Any]) -> str:
              r"\begin{table}[htbp]", r"\centering",
              r"\caption{" + (("Cyclic steady-state delay" if key == "steady_ced" else "Conditional expected delay") if ced else "ARL") + f" profile under {_tex(res.get('fault_type', 'mean_shift'))}"
              + f" after calibrating every chart to ARL$_0$ = {_f(target, 1) if target else '--'} ({method}). "
-             + "Monte Carlo standard errors in parentheses; bold marks the smallest value at each shift.}",
+             + "Monte Carlo standard errors in parentheses; at each shift, bold marks the smallest value together with every chart "
+             + "whose paired difference from it is within 2 standard errors (ties within Monte Carlo error; no multiple-comparison adjustment).}",
              r"\label{tab:arl-sweep}",
              r"\begin{tabular}{l" + "c" * len(charts) + "}", r"\toprule",
              r"$\delta$ & " + " & ".join(_tex(c.get("name", "")) for c in charts) + r" \\",
              r"\midrule",
              r"$h$ & " + " & ".join(f"{float(c['h']):.4f}" if c.get("h") is not None else "--" for c in charts) + r" \\",
              r"\midrule"]
+    bests = res.get("best") or []
     for fi, d in enumerate(deltas):
         vals = [c["rows"][fi].get(key) for c in charts]
         finite = [v for v in vals if v is not None]
         bmin = min(finite) if (finite and d != 0 and len(charts) > 1) else None
+        bx = bests[fi] if fi < len(bests) and isinstance(bests[fi], dict) else {}
+        bold = ({bx["best"], *(bx.get("ties") or [])} if bmin is not None and bx.get("best") else set())
         cells = []
         for c, v in zip(charts, vals):
             txt = f"{_fmt_arl(v)} ({_fmt_se(c['rows'][fi].get(sek))})"
-            cells.append(r"\textbf{" + txt + "}" if bmin is not None and v == bmin else txt)
+            on = (c.get("name") in bold) if bold else (bmin is not None and v == bmin)
+            cells.append(r"\textbf{" + txt + "}" if on and v is not None else txt)
         lines.append(f"{float(d):.2f} & " + " & ".join(cells) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]
     return "\n".join(lines)
