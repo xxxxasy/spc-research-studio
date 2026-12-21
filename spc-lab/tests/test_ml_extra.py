@@ -283,10 +283,14 @@ class MonitorApiTests(unittest.TestCase):
     def test_input_validation(self):
         from spc_lab.studio.api import InputError
         for kw in ({"columns": []}, {"columns": ["zz"]}, {"method": "ewma"}, {"phase1": 10},
-                   {"phase1": 40, "holdout": 0.3}, {"params": {"k": 0}}, {"target_arl0": 1},
+                   {"params": {"k": 0}}, {"target_arl0": 1},
                    {"method": "autoencoder", "columns": ["a"]}):
             with self.subTest(kw=kw), self.assertRaises(InputError):
                 self.call(**kw)
+        # 训练 / 保留部分按比例不够 20 行时自动调整并写明（第 4 批 S11），不再报错
+        r = self.call(phase1=40, holdout=0.3)
+        self.assertEqual((r["n_train"], r["n_hold"]), (20, 20))
+        self.assertTrue(any("自动调整" in n for n in r["notes"]))
         r = self.call(holdout=0, method="svdd")
         self.assertTrue(any("样本内" in n for n in r["notes"]))
 

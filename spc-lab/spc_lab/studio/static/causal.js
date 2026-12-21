@@ -124,7 +124,7 @@
     row2.append(field("根因变量", root, "causalRoot"), field("故障类型", ftype, "causalFtype"));
     const row3 = el("div", { class: "row" });
     row3.append(field("δ（噪声标准差的倍数）", el("input", { id: "causalDelta", type: "number", step: "0.25", value: "2" }), "causalDelta"),
-                field("τ（第几个点开始）", el("input", { id: "causalTau", type: "number", step: "10", min: "1", value: "150" }), "causalTau"));
+                field("τ（第几个点开始；t 从 1 数，τ = 150 表示前 149 行无故障）", el("input", { id: "causalTau", type: "number", step: "10", min: "1", value: "150" }), "causalTau"));
     const row4 = el("div", { class: "row" });
     const perBox = field("周期", el("input", { id: "causalPeriod", type: "number", step: "10", min: "1", value: "50" }), "causalPeriod");
     perBox.id = "causalPeriodBox";

@@ -232,14 +232,14 @@ def rational(r: Dict[str, Any]) -> Dict[str, Any]:
         if cr > 0:
             zh = ("组内相邻值正相关：组内样本方差会偏小，组内 σ 可能被低估，按它定的 X̄ 图控制限偏窄、误报增多。"
                   "常见原因是一个子组的数据取得太近（同一时刻、同一刀具状态）。")
-            en = ("Positive within-subgroup correlation: the within-subgroup variance is biased low, so σ_within may be "
+            en = ("Positive within-subgroup correlation: the within-subgroup variance is biased low, so the within-subgroup σ may be "
                   "underestimated and the X̄ limits are too narrow (more false alarms). Values taken too close together "
                   "(same instant, same tool state) are a common cause.")
         else:
             zh = ("组内相邻值负相关（例如高低交替）：组内样本方差会偏大，组内 σ 可能被高估，控制限偏宽、可能漏报。"
                   "可检查子组内是否交替来自两个来源。")
             en = ("Negative within-subgroup correlation (e.g. alternating high/low): the within-subgroup variance is biased "
-                  "high, so σ_within may be overestimated and the limits too wide (missed signals). Check whether values "
+                  "high, so the within-subgroup σ may be overestimated and the limits too wide (missed signals). Check whether values "
                   "alternate between two sources within a subgroup.")
         b.add("cautions", f"子组内相邻值的自相关 r₁ = {_f(r.get('within_lag1'), 2)}；按子组均值中心化后，即使数据独立 r₁ 的期望也约为 "
                           f"{_f(e0, 2)}，校正后 {_f(cr, 2)}（置换检验 {_pe(wl['p'])}）。" + zh,

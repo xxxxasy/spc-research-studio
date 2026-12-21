@@ -121,6 +121,8 @@ async function preview(id) {
       [s.name, s.kind === "number" ? "数值" : `文字（${s.levels} 种）`, s.n, s.missing, s.mean, s.sd, s.min, s.max])));
     const miss = r.summary.filter(s => s.missing > 0);
     if (miss.length) out.append(el("p", { class: "msg err" }, `有缺失值：${miss.map(s => `${s.name} 缺 ${s.missing} 个`).join("，")}。计算时会跳过缺失值，结果里会注明用了多少个观测。`));
+    const lab = r.summary.filter(s => s.role === "label" && s.not_applicable > 0);
+    if (lab.length) out.append(el("p", { class: "small" }, `事件标签列：${lab.map(s => `${s.name}（${s.not_applicable} 行为空 = 故障开始前，不适用）`).join("，")}。这些空值不是缺失，不会被删除或填补。`));
     out.append(el("h2", { style: "margin-top:10px" }, `前 ${r.rows.length} 行`));
     const sc = el("div", { class: "scroll" }); sc.append(table(d.columns, r.rows, { left: 0 })); out.append(sc);
   } catch (e) { out.append(el("p", { class: "msg err" }, e.message)); }

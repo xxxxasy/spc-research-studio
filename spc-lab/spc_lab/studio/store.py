@@ -64,8 +64,15 @@ class Dataset:
                     for v in col]
         return list(col)
 
+    def label_columns(self) -> List[str]:
+        """事件标签列（如因果模拟数据的 fault_type、root_cause、affected）：故障开始之前为空表示“不适用”，不是缺失值；
+        体检和概况不把它们算作缺失，也不会自动删除或填补。"""
+        names = {"fault_type", "root_cause", "affected"}
+        return [c for c in self.columns if c in names and not isinstance(self.columns[c], np.ndarray)]
+
     def summary(self) -> List[Dict[str, Any]]:
         out = []
+        labels = set(self.label_columns())
         for name, col in self.columns.items():
             if isinstance(col, np.ndarray):
                 ok = col[np.isfinite(col)]
@@ -77,6 +84,8 @@ class Dataset:
                 filled = [v for v in col if v != ""]
                 s = {"name": name, "kind": "text", "n": len(filled), "missing": len(col) - len(filled),
                      "levels": len(set(filled))}
+                if name in labels:          # 标签列：空 = 故障前“不适用”
+                    s.update(role="label", not_applicable=s["missing"], missing=0)
             out.append(s)
         return out
 
