@@ -70,16 +70,26 @@ function kbChip(id) {
   if (known) c.onclick = () => { kbShowTab("cards"); kbOpen(id); };
   return c;
 }
-// 把文字里的 [编号] 换成可点的卡片标签（不用 innerHTML）
+// 一段文字：含 $...$ 公式时用本机的 mathtext.js 排版（安全：$ 外面的文字照原样转义，不把卡片文字当 HTML），
+// 没有公式或没加载排版器时照原样放文字
+function kbText(text) {
+  if (typeof MathText !== "undefined" && MathText.hasMath && MathText.hasMath(text)) {
+    const sp = el("span", { class: "kb-math", "data-tex": text });
+    try { MathText.render(sp, text); return sp; } catch (e) { sp.textContent = text; return sp; }
+  }
+  return document.createTextNode(text);
+}
+// 把文字里的 [编号] 换成可点的卡片标签（不用 innerHTML）；其余文字按 kbText 放（公式排版）
 function kbInline(text) {
   const span = el("span"), re = /\[([A-Za-z0-9][A-Za-z0-9._\-/]{0,79})\]/g;
+  text = String(text ?? "");
   let last = 0, m;
   while ((m = re.exec(text)) !== null) {
-    if (m.index > last) span.append(document.createTextNode(text.slice(last, m.index)));
+    if (m.index > last) span.append(kbText(text.slice(last, m.index)));
     span.append(kbChip(m[1]));
     last = m.index + m[0].length;
   }
-  if (last < text.length) span.append(document.createTextNode(text.slice(last)));
+  if (last < text.length) span.append(kbText(text.slice(last)));
   return span;
 }
 // 简单渲染：**标题**、- 列表、普通段落
@@ -101,6 +111,8 @@ function kbRender(text, cls) {
 function kbShowTab(name) {
   document.querySelectorAll("#knowledgeBox .kb-tabs button").forEach(b => b.classList.toggle("on", b.dataset.kb === name));
   document.querySelectorAll("#knowledgeBox .kb-pane").forEach(p => p.classList.toggle("kb-hidden", p.dataset.kb !== name));
+  // 每次切到“知识卡片”都重新读一遍列表和规则状态（提炼规则、保存卡片之后，这里的“还没有提炼规则 / 需要重新提炼”跟着更新）
+  if (name === "cards" && typeof kbLoadList === "function") kbLoadList();
 }
 function kbReadFile(file, asDataUrl) {
   return new Promise((resolve, reject) => {
@@ -262,6 +274,18 @@ function kbRenderList() {
   const list = KB.cards.filter(c => (!fc || c.charts.includes(fc)) && (!ft || c.data_type === ft) && (!fy || String(c.year) === fy)
     && (!fs || c.source === fs) && (!q || (c.title + " " + c.id + " " + c.authors + " " + c.topics.join(" ")).toLowerCase().includes(q)));
   box.innerHTML = "";
+  // 已打开的卡片不在新的筛选结果里：收起它的详情并说明，免得看着上一张卡片以为是筛选出来的
+  const v = $("kbViewer");
+  if (v) v.querySelectorAll(".kb-offfilter").forEach(n => n.remove());
+  if (KB.current && KB.current.card && !list.some(c => c.id === KB.current.card.id) && v) {
+    const id = KB.current.card.id;
+    if (v.querySelector(".kb-form")) {   // 正在编辑：不收起（免得丢掉没保存的修改），只在上面说明
+      v.prepend(el("p", { class: "kb-note kb-offfilter" }, `正在编辑的卡片 ${id} 不在当前筛选结果里。`));
+    } else {
+      KB.current = null; v.innerHTML = "";
+      v.append(el("p", { class: "kb-note kb-offfilter" }, `之前打开的卡片 ${id} 不在当前筛选结果里，已收起它的详情。`));
+    }
+  }
   if (!list.length) { box.append(el("p", { class: "small" }, "没有符合条件的卡片。")); return; }
   const rows = list.map(c => {
     const src = el("span"); src.append(kbTag(KB_SOURCE[c.source] || c.source, c.builtin ? "gray" : "blue"));
@@ -284,7 +308,7 @@ function kbRenderViewer() {
   const r = KB.current; if (!r) return;
   const c = r.card, f = c.features || {};
   const box = el("div", { class: "kb-viewer" });
-  box.append(el("h3", {}, c.title));
+  const h3 = el("h3"); h3.append(kbText(String(c.title || ""))); box.append(h3);
   box.append(el("div", { class: "kb-meta" }, [c.id, c.authors, c.year, c.venue, c.doi ? "DOI " + c.doi : "", (KB_SOURCE[c.source] || c.source) + (c.source_detail ? `（${c.source_detail}）` : ""), c.status].filter(Boolean).join(" · ")));
   const tags = el("div", { class: "kb-row" });
   [["数据", f.data_type], ["维度", f.dimension], ["自相关", { yes: "有", no: "假设独立" }[f.autocorrelation]], ["ARL₀", (f.arl0 || []).join("、")],
@@ -301,8 +325,23 @@ function kbRenderViewer() {
     c.related.forEach(x => { const ch = kbChip(x.id); ch.textContent = x.title || x.id; ch.title = x.id; back.append(ch); });
   }
   if (back.children.length) box.append(back);
-  Object.entries(c.sections || {}).forEach(([h, t]) => { box.append(el("h4", {}, h)); const d = el("div", { class: "kb-sec" }); d.append(kbInline(t || "")); box.append(d); });
+  // 公式按排版显示；“查看源码”切换成卡片里的原文（LaTeX 源码），卡片内容本身不改
+  const secs = [];
+  Object.entries(c.sections || {}).forEach(([h, t]) => {
+    box.append(el("h4", {}, h));
+    const d = el("div", { class: "kb-sec" }); d.append(kbInline(t || "")); box.append(d);
+    const raw = el("div", { class: "kb-sec kb-src hidden" }, t || ""); box.append(raw);
+    secs.push([d, raw]);
+  });
   const ops = el("div", { class: "kb-row" });
+  if (Object.values(c.sections || {}).some(t => /\$|\\[A-Za-z]/.test(t || ""))) {
+    const src = kbBtn("查看源码", () => {
+      const on = src.textContent === "查看源码";
+      secs.forEach(([d, raw]) => { d.classList.toggle("hidden", on); raw.classList.toggle("hidden", !on); });
+      src.textContent = on ? "显示排版" : "查看源码";
+    });
+    ops.append(src);
+  }
   ops.append(kbBtn("编辑", () => kbEdit(r)), kbBtn("复制 Markdown", () => { if (navigator.clipboard) navigator.clipboard.writeText(r.markdown); }));
   if (!c.builtin) ops.append(kbBtn(c.overrides_builtin ? "删除我的修改（恢复内置）" : "删除", () => kbDelete(c.id)));
   ops.append(kbBtn("关闭", () => { KB.current = null; v.innerHTML = ""; }));
@@ -402,6 +441,7 @@ async function kbDistill(rebuild) {
     const r = await post("/api/knowledge/distill", { rebuild });
     b.disabled = false;
     kbMsg(m, `${r.built} 用 ${r.card_ids.length} 张卡片提炼出 ${r.rules.length} 条规则、${r.meta_table.length} 条文献先验（保存在 ${r.path}）。`);
+    kbLoadList();   // 卡片页上的“规则状态”跟着更新
     out.innerHTML = "";
     if (!r.rules.length) out.append(el("p", { class: "small" }, "卡片还太少：没有任何做法得到 2 篇以上论文的支持。"));
     r.rules.forEach(rule => {
@@ -424,13 +464,16 @@ async function kbDistill(rebuild) {
 function kbAskPane() {
   const p = el("div", { class: "panel kb-pane kb-hidden", "data-kb": "ask" });
   p.append(el("h2", {}, "问知识库"),
-    el("p", { class: "small" }, "先用卡片统计和提炼出的规则在本机回答（不花 token），每条结论注明出自哪张卡片。需要时再点“问 AI”：只发送你的问题和最相关的几张卡片摘要（每张 ≤ 600 字），发送前显示预计 token；同样的问题不重复花钱。"));
+    el("p", { class: "small" }, "先用卡片统计和提炼出的规则在本机回答（不花 token），每条结论注明出自哪张卡片。需要时再点“问 AI”：只发送你的问题和最相关的几张卡片摘要（每张 ≤ 600 字），发送前显示预计 token；同样的问题不重复花钱。"),
+    el("p", { class: "small kb-boundary" }, "本地回答只按关键词和卡片特征检索：能回答卡片里写到的研究设计问题（对比方法、ARL₀、偏移和故障、重复次数、数据集、第一阶段、评价指标），不理解一般对话；问题和卡片对不上时会直说“没有能回答的内容”。"));
   const ta = el("textarea", { id: "kbQuestion", class: "kb-text", style: "min-height:60px", placeholder: "例如：多元自相关数据，我该和哪些方法比较、ARL₀ 怎么设？" });
   const r = el("div", { class: "kb-row" });
-  const b1 = kbBtn("本地回答", kbAskLocal, "primary"); b1.id = "kbAskBtn";
+  const b1 = el("button", { class: "primary", id: "kbAskBtn" }, "本地回答"); b1.onclick = kbAskLocal;
   const b2 = kbBtn("问 AI", kbAskEstimate); b2.id = "kbAskAiBtn"; b2.disabled = true;
   r.append(b1, b2);
   p.append(ta, r, el("div", { id: "kbAskMsg", class: "msg" }), el("div", { id: "kbAskOut" }), el("div", { id: "kbAskAi" }));
+  // 问题改了：下面的回答是旧问题的（resultstate.js 标“旧结果”）；“问 AI”也先不可点，免得把旧问题发出去
+  ta.addEventListener("input", () => { if (ta.value.trim() !== (KB.lastQuestion || "")) { const a = $("kbAskAiBtn"); if (a) a.disabled = true; } });
   return p;
 }
 async function kbAskLocal() {
@@ -442,11 +485,12 @@ async function kbAskLocal() {
     b.disabled = false; kbMsg(m, "本地回答（没有花 token）：");
     KB.lastQuestion = q;
     out.innerHTML = ""; $("kbAskAi").innerHTML = "";
-    out.append(kbRender(r.local.text));
+    const res = el("div", { class: "rs-result" }); out.append(res);
+    res.append(kbRender(r.local.text));
     if (r.cards.length) {
       const rel = el("div", { class: "kb-row" }); rel.append(el("span", { class: "kb-note" }, "最相关的卡片："));
       r.cards.forEach(c => rel.append(kbChip(c.id)));
-      out.append(rel);
+      res.append(rel);
     }
     $("kbAskAiBtn").disabled = false;
   } catch (e) { fail(b, m, e); }
@@ -492,7 +536,7 @@ function knowledgeInit() {
   const tabs = el("div", { class: "kb-tabs" });
   [["upload", "批量上传"], ["cards", "知识卡片"], ["patterns", "常见做法"], ["distill", "提炼规则"], ["ask", "问知识库"]].forEach(([k, label]) => {
     const b = el("button", { "data-kb": k }, label);
-    b.onclick = () => { kbShowTab(k); if (k === "cards") kbLoadList(); };
+    b.onclick = () => kbShowTab(k);
     tabs.append(b);
   });
   box.append(tabs);
@@ -554,6 +598,9 @@ const KNOWLEDGE_I18N = {
   "最相关的卡片：": "Most relevant cards:", "AI 回答：": "AI answer:", "AI 回答（来自缓存，没有再花 token）：": "AI answer (from cache, no tokens spent):",
   "还没有配置 AI：请先在“AI 助手”页填写你自己的 API 密钥和模型名。": "AI is not configured: enter your own API key and model name on the AI assistant page first.",
   "请输入问题": "Please enter a question", "请先粘贴文字或 BibTeX": "Paste text or BibTeX first",
+  "查看源码": "View source", "显示排版": "Show formatted",
+  "本地回答只按关键词和卡片特征检索：能回答卡片里写到的研究设计问题（对比方法、ARL₀、偏移和故障、重复次数、数据集、第一阶段、评价指标），不理解一般对话；问题和卡片对不上时会直说“没有能回答的内容”。":
+    "Local answers come from keyword and card-feature retrieval: they cover study-design questions the cards address (baselines, ARL₀, shifts and faults, replications, datasets, Phase I, metrics). General conversation is not understood; when a question does not match the cards, the answer says so.",
 };
 if (typeof window !== "undefined") window.KNOWLEDGE_I18N = KNOWLEDGE_I18N;
 if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, KNOWLEDGE_I18N);

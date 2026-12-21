@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from .. import stats
-from .api import InputError, _dataset, _num
+from .api import InputError, _dataset, _num, field_name
 from . import interpret
 from .store import Dataset
 
@@ -23,16 +23,20 @@ def _col(ds: Dataset, name: Any, label: str = "数据列") -> np.ndarray:
     return ds.numeric(name)
 
 
+_OPT_LABELS = {"lsl": "规格下限", "usl": "规格上限", "target": "目标值", "lambda": "λ", "event": "事件对应的值"}
+
+
 def _opt_float(req: Dict[str, Any], key: str) -> Optional[float]:
     v = req.get(key)
     if v is None or v == "":
         return None
+    label = _OPT_LABELS.get(key, key)
     try:
         v = float(v)
     except (TypeError, ValueError):
-        raise InputError(f"{key} 须为数字")
+        raise InputError(f"{label}须为数字", field=key)
     if not math.isfinite(v):
-        raise InputError(f"{key} 须为有限数")
+        raise InputError(f"{label}须为有限数", field=key)
     return v
 
 
@@ -83,6 +87,11 @@ def _counts(ds: Dataset, col: str, event: Any) -> Tuple[int, int, str]:
     if ds.is_numeric(col):
         x = ds.numeric(col)
         x = x[np.isfinite(x)]
+        if event in (None, ""):
+            levels = int(np.unique(x).size)
+            if not set(np.unique(x).tolist()) <= {0.0, 1.0}:
+                raise InputError(f"列「{col}」有 {levels} 个不同的数值，不是 0/1 事件列：请在“事件对应的值”里填写算作事件的值"
+                                 "（连续测量值一般应先按规格判成合格 / 不合格再做比例检验）", field="event")
         ev = 1.0 if event in (None, "") else _opt_float({"event": event}, "event")
         return int(np.sum(x == ev)), int(x.size), f"{col} = {ev:g}"
     vals = [v for v in ds.text(col) if v != ""]
@@ -113,7 +122,7 @@ def capability(req: Dict[str, Any]) -> Dict[str, Any]:
         groups = _labels(ds, sub["column"])
         groups = [float("nan") if g is None else g for g in groups]
     elif sub.get("size"):
-        size = _num(sub, "size", 1, 1, 1000, int)
+        size = _num(sub, "size", 1, 1, 1000, int, label="子组大小")
     within = req.get("within", "auto")
     if within not in ("auto", "pooled", "rbar", "sbar", "mr", "median_mr"):
         raise InputError("组内标准差方法无效")
@@ -143,10 +152,34 @@ TESTS = {
 }
 
 
+PAIRED = ("t_paired", "wilcoxon")
+TWO_GROUP = ("t_two", "var_two", "mann_whitney", "prop_two", "anova", "levene")
+
+
+def _same_column_guard(kind: str, req: Dict[str, Any]) -> None:
+    """同一列选了两次、或数据列和分组列是同一列：不是两组独立样本（配对时差值全为 0），直接拒绝。"""
+    if req.get("summary"):
+        return
+    col, col2, by = req.get("column"), req.get("column2"), req.get("by")
+    if kind in TWO_GROUP or kind in PAIRED:
+        if by and by == col:
+            raise InputError("数据列和分组列选了同一列：同一列不能既当数值又当分组。请另选一列作分组列。", field="by")
+    if kind in PAIRED and col2 and col2 == col:
+        raise InputError("两列相同，配对差全为 0，无法检验。请选择另一列作为第 2 列。", field="col2")
+    if kind in TWO_GROUP and not by:
+        cols = req.get("columns")
+        if isinstance(cols, list):
+            if len(set(map(str, cols))) != len(cols):
+                raise InputError("各组所在的列里有重复的列：同一批观测不是两组独立样本。", field="cols")
+        elif col2 and col2 == col:
+            raise InputError("两组选了同一列：同一批观测不是两组独立样本，无法比较。请选择另一列作为第 2 列。", field="col2")
+
+
 def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
     kind = req.get("test")
     if kind not in TESTS:
         raise InputError("不支持的检验")
+    _same_column_guard(kind, req)
     alt, conf = _alt(req)
     info: Dict[str, Any] = {"test": kind}
     try:
@@ -179,6 +212,7 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
         elif kind == "prop_one":
             k, n, ev = _counts(ds, req.get("column"), req.get("event"))
             info["event"] = ev
+            info["event_counts"] = [[k, n]]
             res = stats.prop_one(k, n, _num(req, "p0", 0.5, 1e-9, 1 - 1e-9), alt, conf, req.get("method", "exact"))
         elif kind == "prop_two":
             if req.get("by"):
@@ -200,6 +234,7 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
                        _counts(ds, req.get("column2"), req.get("event"))]
                 info["groups"] = [req.get("column"), req.get("column2")]
             info["event"] = cnt[0][2]
+            info["event_counts"] = [[c[0], c[1]] for c in cnt]
             res = stats.prop_two(cnt[0][0], cnt[0][1], cnt[1][0], cnt[1][1], alt, conf, bool(req.get("pooled", True)))
         elif kind == "var_one":
             res = stats.var_one(_col(ds, req.get("column")), _num(req, "sigma0", 1.0, 1e-300), alt, conf)
@@ -310,13 +345,13 @@ def optimize(req: Dict[str, Any]) -> Dict[str, Any]:
         if v in (None, ""):
             return None
         if not isinstance(v, list) or len(v) != 2:
-            raise InputError(f"{key} 须为 [下限, 上限]")
+            raise InputError(f"{field_name(key)}须为 [下限, 上限]", field=key)
         try:
             lo, hi = float(v[0]), float(v[1])
         except (TypeError, ValueError):
-            raise InputError(f"{key} 须为数字")
+            raise InputError(f"{field_name(key)}须为数字", field=key)
         if not (math.isfinite(lo) and math.isfinite(hi)):
-            raise InputError(f"{key} 须为有限数")
+            raise InputError(f"{field_name(key)}须为有限数", field=key)
         return [lo, hi]
 
     try:

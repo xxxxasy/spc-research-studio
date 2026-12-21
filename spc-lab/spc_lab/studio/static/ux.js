@@ -274,6 +274,17 @@ function uxNav() {
 // 把分组很多的长下拉框换成“先选类型、再挑卡片”的选择器；原下拉框还在（隐藏），各页脚本照常读写它。
 const UX_GROUP_ICON = (label) => /多元/.test(label) ? "layers" : /计数|不合格|缺陷/.test(label) ? "bars" : /稀有/.test(label) ? "clock"
   : /时间加权|小偏移/.test(label) ? "curve" : /非参数/.test(label) ? "wave" : /运行|帕累托|其他/.test(label) ? "trend" : "chart";
+// 弹出面板放得下就往下开，下面放不下而上面空间更大就往上开；高度限制在可见空间里，面板内部滚动，候选项始终看得见
+function uxFitPane(anchor, pane, gap = 6) {
+  if (!anchor || !pane || typeof window === "undefined" || !anchor.getBoundingClientRect) return "down";
+  const r = anchor.getBoundingClientRect(), vh = window.innerHeight || (document.documentElement && document.documentElement.clientHeight) || 800;
+  const below = vh - r.bottom - gap - 8, above = r.top - gap - 8;
+  const want = Math.min(pane.scrollHeight || 0, vh * 0.6) || vh * 0.6;
+  const up = below < Math.min(want, 240) && above > below;
+  pane.classList.toggle("uxup", up);
+  pane.style.maxHeight = Math.max(120, Math.floor(up ? above : below)) + "px";
+  return up ? "up" : "down";
+}
 function uxCardPick(sel) {
   if (!sel || sel.dataset.uxcards) return;
   sel.dataset.uxcards = "1";
@@ -324,7 +335,7 @@ function uxCardPick(sel) {
       c.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); toggle(false); }; grid.append(c); shown++; });
     if (!shown) grid.append(el("div", { class: "uxpalnone" }, "没有找到匹配的项目"));
   };
-  const toggle = (open) => { pane.classList.toggle("hidden", !open); cur.setAttribute("aria-expanded", open ? "true" : "false"); if (open) { drawChips(); drawGrid(); q.focus(); } };
+  const toggle = (open) => { pane.classList.toggle("hidden", !open); cur.setAttribute("aria-expanded", open ? "true" : "false"); if (open) { drawChips(); drawGrid(); uxFitPane(cur, pane); q.focus(); } };
   cur.onclick = () => toggle(pane.classList.contains("hidden"));
   q.addEventListener("input", drawGrid);
   q.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); toggle(false); cur.focus(); }

@@ -81,7 +81,7 @@ def detect_intents(question: str) -> Dict[str, Any]:
     asks = [k for k, rx in INTENT_ASK if re.search(rx, q, re.I)]
     if "univariate" in data and "multivariate" in data:
         data.remove("univariate")
-    return {"data": data, "asks": asks or ["baseline", "arl0", "shift", "datasets"]}
+    return {"data": data, "asks": asks or ["baseline", "arl0", "shift", "datasets"], "asked": bool(data or asks)}
 
 
 def _intent_match(c: Dict[str, Any], intents: Dict[str, Any]) -> int:
@@ -123,10 +123,22 @@ def _top(cs: List[Dict[str, Any]], getter: Callable[[Dict[str, Any]], Iterable[A
     return sorted(cnt.items(), key=lambda kv: (-len(kv[1]), str(kv[0])))[:n]
 
 
+MATCH_MIN = 0.015       # 问题既没有可识别的研究设计意图、和任何卡片的文字相似度又低于它：说“没有能回答的内容”
+NO_MATCH_TEXT = ("知识库里没有能回答这个问题的内容。\n"
+                 "本地回答只按关键词和卡片特征检索，能回答的是卡片里写到的研究设计问题"
+                 "（常和哪些方法比较、ARL₀ / 控制限、偏移和故障、重复次数、实证数据集、第一阶段、评价指标），不理解一般对话。")
+
+
 def local_answer(question: str, cl: Optional[List[Dict[str, Any]]] = None) -> Dict[str, Any]:
-    """只用卡片统计和提炼的规则回答（不花 token），每条结论带卡片编号。"""
+    """只用卡片统计和提炼的规则回答（不花 token），每条结论带卡片编号。
+    问题和知识库对不上（没有可识别的意图，和每张卡片的相似度都很低，例如一句问候）时不硬凑一份总体总结。"""
     cl = _cards_list(None) if cl is None else cl
     intents = detect_intents(question)
+    if not intents.get("asked"):
+        hits = retrieve(question, cl, 3)
+        if not hits or hits[0][0] < MATCH_MIN:
+            return {"text": NO_MATCH_TEXT, "sections": [], "rules": [], "intents": intents, "scope_cards": [], "cited": [],
+                    "layer": "local", "tokens_used": 0, "no_match": True, "best_score": hits[0][0] if hits else 0.0}
     sub, how = _subset(cl, intents)
     sections = []
     names = {"multivariate": "多元", "univariate": "单变量", "high_dim": "高维", "profile": "轮廓", "multi_stream": "多流",
@@ -293,7 +305,7 @@ def ask(question: str, use_ai: bool = False, estimate_only: bool = False) -> Dic
         raise InputError("知识库里还没有卡片")
     local = local_answer(question, cl)
     intents = local["intents"]
-    retrieved = retrieve(question, cl, MAX_ASK_CARDS, intents)
+    retrieved = [] if local.get("no_match") else retrieve(question, cl, MAX_ASK_CARDS, intents)
     out = {"question": question, "local": local,
            "cards": [{"id": c["id"], "title": c["title"], "year": c["year"], "score": s} for s, c in retrieved]}
     if not use_ai and not estimate_only:

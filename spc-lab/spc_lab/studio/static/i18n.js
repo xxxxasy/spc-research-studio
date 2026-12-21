@@ -66,7 +66,7 @@ const I18N_DICT = {
   "数据来源": "Data source", "用数据集里的列": "Columns in a dataset", "直接填汇总数（事件数 / 试验数）": "Summary counts (events / trials)",
   "数据列": "Data column", "两组数据的格式": "Two-group layout", "一列数据 + 一列分组": "Values + group column", "每组一列": "One column per group",
   "分组列": "Group column", "第 2 列": "Column 2", "各组所在的列（按住 ⌘ 多选）": "Group columns (hold ⌘)",
-  "“事件”对应的值（数值列默认 1）": "Value counted as an event (numeric default 1)", "事件数": "Events", "试验数": "Trials",
+  "“事件”对应的值（0/1 列默认 1，其他列须填写）": "Value counted as an event (default 1 for 0/1 columns; required otherwise)", "事件数": "Events", "试验数": "Trials",
   "第 2 组事件数": "Group 2 events", "第 2 组试验数": "Group 2 trials", "计算方法": "Method", "精确二项检验": "Exact binomial",
   "正态近似": "Normal approximation", "假设值": "Hypothesized value", "方差": "Variances", "不假定相等（Welch，推荐）": "Not assumed equal (Welch, recommended)",
   "假定相等": "Assumed equal", "备择假设": "Alternative", "不等于（双侧）": "Not equal (two-sided)", "大于": "Greater than", "小于": "Less than",
@@ -334,6 +334,19 @@ const I18N_DICT = {
   "正在校准、验证并评价各控制图，请稍候……": "Calibrating, validating and evaluating the charts…",
   "正在估计参数、校准控制限并评价……": "Estimating parameters, calibrating limits and evaluating…",
   "一张表一张图：ARL₀、ARL₁、检出率、延迟、误报和定位；模拟或带标签的真实数据。": "One table, one figure: ARL₀, ARL₁, detection rate, delay, false alarms and localization; simulated or labeled real data.",
+  // 2026-12-21 界面修复（第 4 批）：检验结果的各组明细、列角色、同列保护、机器学习结果的设置说明
+  "各组明细": "Per-group details", "事件数 / 有效个数": "Events / valid count",
+  "（请选择数据列）": "(choose a data column)", "（请选择分组列）": "(choose a group column)", "（请选择样本量列）": "(choose a sample-size column)",
+  "（请选择事件列）": "(choose an event column)", "（请选择类别列）": "(choose a category column)", "（请选择一列）": "(choose a column)",
+  "清空 JSON，改用模板": "Clear the JSON and use the template",
+  "请选择分组列": "Choose a group column", "请选择第 2 列": "Choose the second column", "请选择数据列": "Choose a data column",
+  "两组选了同一列：同一批观测不是两组独立样本，无法比较。请选择另一列作为第 2 列。": "Both groups use the same column: the same observations are not two independent samples. Choose another column as the second column.",
+  "两列相同，配对差全为 0，无法检验。请选择另一列作为第 2 列。": "The two columns are the same, so every paired difference is 0 and there is nothing to test. Choose another column as the second column.",
+  "数据列和分组列选了同一列：同一列不能既当数值又当分组。请另选一列作分组列。": "The data column and the group column are the same: one column cannot be both the values and the groups. Choose another group column.",
+  "各组所在的列里有重复的列：同一批观测不是两组独立样本。": "A column is listed twice among the group columns: the same observations are not independent samples.",
+  "请选择子组列（或改成“每几行一个子组”）": "Choose a subgroup column (or switch to “every k rows is a subgroup”)",
+  "请选择样本量列（每个点的样本量或检验单位数）": "Choose a sample-size column (sample size or inspection units per point)",
+  "请选择计数列（不合格品数或缺陷数）": "Choose a count column (defectives or defects)", "请选择品种列": "Choose a part column",
 };
 
 const I18N_RULES = [

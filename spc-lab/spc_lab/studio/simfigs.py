@@ -42,7 +42,7 @@ from ..engine.charts import ChartSpec, make_chart_state
 from ..engine.path import chart_on_path, simulate_path
 from ..engine.process import IC, FaultSpec, ProcessSpec, ProcessState
 from ..engine.simulate import calibrate_h, make_rng, simulate_records, simulate_run_lengths
-from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process, range_text
+from .api import LIMITS, InputError, _charts, _num, field_name, parse_fault, parse_process, range_text
 
 FIGURES = ("arl", "heatmap", "tuning", "rldist", "delay", "calib", "mv")
 P_ARL, P_GRID, P_RL, P_DELAY, P_CONV, P_MV, P_PATH = 71, 72, 73, 74, 75, 76, 77
@@ -67,14 +67,14 @@ def _list(req: Dict[str, Any], key: str, default: Sequence[float], n_max: int, l
     if v is None or v == []:
         v = default
     if not isinstance(v, (list, tuple)) or not 1 <= len(v) <= n_max:
-        raise InputError(f"{key} 须为 1–{n_max} 个数字")
+        raise InputError(f"{field_name(key)}须为 1–{n_max} 个数字", field=key)
     out = []
     for a in v:
         if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a:
-            raise InputError(f"{key} 须为数字")
+            raise InputError(f"{field_name(key)}须为数字", field=key)
         a = kind(a)
         if not lo <= a <= hi:
-            raise InputError(f"{key} 的取值{range_text(lo, hi)}", field=key)
+            raise InputError(f"{field_name(key)}的取值{range_text(lo, hi)}", field=key)
         out.append(a)
     return out
 

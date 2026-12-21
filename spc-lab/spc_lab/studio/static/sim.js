@@ -174,7 +174,7 @@ function renderFaultExtra() {
     inp.dataset.fkey = p.key;
     if (p.default !== null && p.default !== undefined) inp.value = Array.isArray(p.default) ? (p.key === "vars" ? p.default.map(i => i + 1) : p.default).join(",") : p.default;
     if (p.key === "vars") inp.addEventListener("input", () => {   // 即时提示：只接受 1–p 之间的整数
-      const dim = +$("dim").value || 1, bad = inp.value.split(/[,，\s]+/).filter(Boolean).filter(x => !/^\d+$/.test(x) || +x < 1 || +x > dim);
+      const dimIn = numIn("dim", 1), dim = Number.isFinite(dimIn) && dimIn >= 1 ? dimIn : 1, bad = inp.value.split(/[,，\s]+/).filter(Boolean).filter(x => !/^\d+$/.test(x) || +x < 1 || +x > dim);
       inp.setCustomValidity(bad.length ? `指定变量须为 1–${dim} 之间的整数（从 1 开始编号）：${bad.join("、")} 不对` : "");
       inp.title = inp.validationMessage || "";
     });

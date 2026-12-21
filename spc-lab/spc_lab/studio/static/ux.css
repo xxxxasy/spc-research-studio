@@ -89,6 +89,7 @@ select.uxsrc { display:none !important; }
 .uxpickcur .chg { grid-area:chg; font-size:var(--fs-xs); color:var(--green); }
 .uxpickpane { position:absolute; left:0; top:calc(100% + 6px); z-index:30; width:min(560px, 80vw); max-height:60vh; overflow:auto;
               background:var(--panel); border:1px solid var(--line); border-radius:10px; box-shadow:0 14px 40px rgba(20,32,27,.18); padding:10px; }
+.uxpickpane.uxup { top:auto; bottom:calc(100% + 6px); }
 .uxchips { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
 .uxchip { border:1px solid var(--line); background:var(--panel); border-radius:999px; padding:2px 10px; font:inherit; font-size:var(--fs-xs); cursor:pointer; color:var(--ink); width:auto; }
 .uxchip.on { background:var(--green); border-color:var(--green); color:#fff; }

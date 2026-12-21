@@ -9,7 +9,9 @@ const MLCC_HIDE = new Set(["n_train"]);   // 真实数据：训练样本量就�
 
 function mlccParam(p) {
   const wrap = el("div", { title: p.help || "" });
-  wrap.append(el("label", {}, p.label));
+  // 输入框带 id、标签带 for：后端报错（“核密度带宽倍数须不小于 0.05”）能贴到这个输入框旁边
+  const id = "mlccP" + String(p.name).split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+  wrap.append(el("label", { for: id }, p.label));
   let inp;
   if (p.kind === "bool") { inp = el("input", { type: "checkbox", style: "width:auto" }); inp.checked = !!p.default; inp.get = () => inp.checked; }
   else if (p.kind === "choice") { inp = el("select"); p.choices.forEach(c => inp.append(el("option", { value: c }, c))); inp.value = p.default; inp.get = () => inp.value; }
@@ -19,6 +21,7 @@ function mlccParam(p) {
     if (p.lo !== null && p.lo !== undefined) a.min = p.lo; if (p.hi !== null && p.hi !== undefined) a.max = p.hi;
     inp = el("input", a); inp.get = () => +inp.value;
   }
+  inp.setAttribute("id", id);
   wrap.append(inp); wrap.pname = p.name; wrap.input = inp;
   return wrap;
 }
@@ -32,7 +35,7 @@ function mlccBuild(host) {
   const left = el("div"), right = el("div", { id: "mlccOut" });
   const f = (id, label, input) => { const d = el("div"); d.append(el("label", { for: id }, label), input); return d; };
   const ds = el("select", { id: "mlccDs" }), cols = el("select", { id: "mlccCols", multiple: "", size: "5" });
-  const meth = el("select", { id: "mlccMethod" }), info = el("p", { class: "small", id: "mlccInfo" }), pbox = el("div", { class: "row", id: "mlccParams" });
+  const meth = el("select", { id: "mlccMethod" }), info = el("p", { class: "small", id: "mlccInfo" }), pbox = el("div", { class: "pgrid", id: "mlccParams" });
   const p1 = el("input", { id: "mlccPhase1", type: "number", min: "30", step: "1", placeholder: "空着 = 前一半" });
   const hold = el("input", { id: "mlccHold", type: "number", min: "0", max: "0.6", step: "0.05", value: "0.3" });
   const arl = el("input", { id: "mlccArl0", type: "number", min: "10", max: "5000", step: "10", placeholder: "空着：单变量 370，多变量 200" });
@@ -63,11 +66,45 @@ function mlccBuild(host) {
     if (!m) return;
     m.params.filter(p => !MLCC_HIDE.has(p.name)).forEach(p => pbox.append(mlccParam(p)));
     info.textContent = `针对：${m.detects}。${m.note}（${m.reference}）`;
+    mlccNnHint(pbox);
   };
   meth.onchange = buildParams;
   datasetSelect(ds, d => { mlccDs = d; columnSelect(cols, d, { kind: "number", multiple: true }); });
   getJSON("/api/methods").then(j => { MLCC_METHODS = (j.methods || []).filter(m => m.family === "ml"); fillMethods(); }).catch(() => {});
   run.onclick = () => mlccRun();
+}
+
+// 自定义神经网络：结构 JSON 不为空时训练用 JSON，模板下拉框不起作用。换模板时说清楚这一点，并给一个“清空 JSON、改用模板”的按钮
+function mlccNnHint(pbox) {
+  const w = (n) => [...pbox.children].find(x => x.pname === n);
+  const tpl = w("template"), arch = w("arch");
+  if (!tpl || !arch) return;
+  const note = el("div", { class: "small mlcc-nnnote hidden", role: "status" });
+  const txt = el("span"), clr = el("button", { type: "button", class: "btn-small" }, "清空 JSON，改用模板");
+  note.append(txt, document.createTextNode(" "), clr);
+  pbox.insertAdjacentElement("afterend", note);
+  const sync = () => {
+    const has = String(arch.input.value || "").trim() !== "";
+    note.classList.toggle("hidden", !has);
+    txt.textContent = has ? `结构 JSON 不为空：训练时用 JSON 里的结构，模板“${tpl.input.value}”不起作用。` : "";
+  };
+  clr.onclick = () => { arch.input.value = ""; arch.input.dispatchEvent(new Event("input", { bubbles: true })); sync(); };
+  tpl.input.addEventListener("change", sync); arch.input.addEventListener("input", sync);
+  sync();
+}
+
+// 这次实际用的方法设置（后端 settings）：标题写明关键选项（统计量、网络模板 / 结构），下面列出全部参数
+const MLCC_STAT = { t2: "T²", spe: "SPE", max: "T² 与 SPE 归一化后取较大者" };
+function mlccSettingsText(r) {
+  const st = r.settings || {}, ps = st.params || [];
+  const key = [];
+  ps.forEach(p => { if (p.kind === "choice" && p.name !== "template") key.push(`${String(p.label).replace(/[（(].*$/, "")}：${p.name === "stat" ? (MLCC_STAT[p.value] || p.value) : p.value}`); });
+  if (st.nn) key.push(st.nn.source === "json" ? `结构：自己写的 JSON（${st.nn.n_layers} 层）` : `模板：${st.nn.template_title}`);
+  const all = ps.filter(p => p.name !== "arch").map(p => `${String(p.label).replace(/[（(].*$/, "")} = ${p.value === true ? "是" : p.value === false ? "否" : p.value}`);
+  let nn = "";
+  if (st.nn) nn = `网络结构（${st.nn.source === "json" ? "来自结构 JSON" + (st.nn.arch_hash ? "，指纹 " + st.nn.arch_hash : "") : "来自模板 " + st.nn.template_title}）：` +
+    `${st.nn.task === "predict" ? "一步预测" : "自编码器"}，窗口 ${st.nn.window ?? "—"}，${st.nn.n_layers} 层：${(st.nn.layers || []).join(" → ")}。`;
+  return { key: key.join("；"), all: all.join("，"), nn };
 }
 
 function mlccRequest() {
@@ -244,7 +281,10 @@ function mlccContrib(c) {
 
 function mlccRender(r, out) {
   out.innerHTML = "";
-  out.append(el("h3", {}, `${r.title}（${r.columns.join("、")}）`));
+  const stx = mlccSettingsText(r);
+  out.append(el("h3", {}, `${r.title}${stx.key ? " · " + stx.key : ""}（${r.columns.join("、")}）`));
+  if (stx.all) out.append(el("p", { class: "small mlcc-settings" }, "本次设置：" + stx.all + "。"));
+  if (stx.nn) out.append(el("p", { class: "small mlcc-settings" }, stx.nn));
   const cal = r.calibration || {};
   const how = cal.method === "kde_tail" ? "异常分核密度上尾" : cal.method === "stationary_bootstrap" ? `平稳自助法（平均块长 ${fmt(cal.block, 0)}）` : "平滑自助法";
   out.append(table(["项目", "数值"], [

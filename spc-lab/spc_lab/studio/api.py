@@ -60,8 +60,42 @@ def range_text(lo=None, hi=None) -> str:
     return f"须在 {num_text(lo)}–{num_text(hi)} 之间"
 
 
+# 没写 label 的数字字段：报错时用这里的界面名字，不把内部字段名（sigma0、bw_scale、phase1……）露给用户。
+# 单个数学符号（k、h、L、λ……）在界面上本来就这样写，不在表里。
+FIELD_LABELS = {
+    "seed": "随机种子", "target_arl0": "目标 ARL₀", "arl0": "目标 ARL₀", "phase1": "第一阶段的点数（子组数）", "delta": "偏移量 δ",
+    "conf": "置信水平", "alpha": "显著性水平 α", "size": "样本量（子组大小）", "tau": "故障开始点 τ", "n_cal": "校准路径数",
+    "length": "序列长度", "n_oc": "失控路径数", "limit": "上限", "dim": "变量个数", "corr": "相关系数 ρ", "window": "窗口长度",
+    "ref_rows": "参考数据行数", "period": "周期", "p0": "假设比例 p₀", "n_val": "验证样本数", "n_train": "训练样本数",
+    "m0": "假设中位数", "level": "水平", "holdout": "保留不训练的比例", "epochs": "训练轮数", "diff0": "假设的均值差",
+    "budget": "计算预算", "batch": "批大小", "width": "宽度", "weight_decay": "权重衰减", "verify": "验证路径数",
+    "var_target": "目标方差", "train_frac": "训练集比例", "tolerance": "公差", "stop": "终点", "step": "步长", "states": "状态数",
+    "start": "起点", "spike_prob": "尖峰概率", "span": "移动平均跨度", "smooth": "平滑系数", "skip": "跳过的行数",
+    "sigma0": "假设标准差 σ₀", "shape_df": "形状参数（自由度）", "seq_gap": "序列间隔", "sd": "标准差", "rl_delta": "偏移量 δ",
+    "reps": "模拟次数", "phi_new": "新的自相关系数 φ", "phi": "自相关系数 φ", "patience": "提前停止的耐心轮数",
+    "other_after": "“其他”类的累计比例阈值", "offset": "偏移", "n_sim": "模拟次数", "n_runs": "运行次数", "n_perm": "置换次数",
+    "n_paths": "自助法路径数", "n_max": "最大样本量", "n_loc": "定位样本数", "n_components": "主成分个数", "n2": "第 2 组样本量",
+    "n1": "第 1 组样本量", "mu0": "假设均值 μ₀", "ml_reps": "模拟次数", "mix_prob": "混合概率", "mean": "均值",
+    "max_runs": "最多运行次数", "max_order": "最大阶数", "max_lag": "最大滞后", "m_max": "第一阶段样本量上限", "m_confirm": "确认次数",
+    "lr": "学习率", "lognorm_sigma": "对数正态 σ", "last": "只用最后几个点", "lambda": "λ", "lam": "平滑系数 λ", "k_pct": "百分比 k",
+    "k2": "第 2 组事件数", "k1": "第 1 组事件数", "iterate": "迭代次数", "headstart": "快速启动值", "gamma_shape": "伽马形状 k",
+    "fir": "快速初始响应 FIR", "drift_period": "漂移周期", "corr_new": "新的相关系数", "contrib_len": "贡献窗口长度",
+    "burn_in": "预热期", "block": "块长度", "auto_exclude": "自动剔除轮数", "angles": "角度数", "alpha_int": "交互作用阈值",
+    "alarm": "报警所在的行", "after": "之后的点数", "bw_scale": "核密度带宽倍数", "h_steps": "预测步数",
+    "theta0": "目标中位数 θ₀", "mu": "均值 μ", "sigma": "标准差 σ", "lsl": "规格下限", "usl": "规格上限", "target": "目标值",
+    "resolution": "分辨率", "event": "事件对应的值", "label": "标签列", "time": "时间列", "group": "分组列",
+}
+
+
+def field_name(key: str) -> str:
+    """报错里用的字段名：界面上的名字；没有登记的才用字段名本身。"""
+    return FIELD_LABELS.get(key, key)
+
+
 def _num(d: Dict[str, Any], key: str, default, lo=None, hi=None, kind=float, label: Optional[str] = None):
-    """读一个数字字段并检查范围。label 是界面上的名字（例如“标准差”），报错时用它代替内部字段名。"""
+    """读一个数字字段并检查范围。label 是界面上的名字（例如“标准差”），报错时用它代替内部字段名；
+    没写 label 时查 FIELD_LABELS，都没有才用字段名。"""
+    label = label or FIELD_LABELS.get(key)
     name = label or f"{key} "
     if label and not ("\u4e00" <= label[-1] <= "\u9fff" or label[-1] in "）」”"):
         name = label + " "      # “训练样本 N 须在……”：以字母、符号结尾的名字后面空一格

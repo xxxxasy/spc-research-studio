@@ -4,10 +4,14 @@ const COLORS = ["--c1","--c2","--c3","--c4","--c5","--c6","--c7","--c8"];
 // 调色板由 figstyle.js 的当前样式决定（色盲友好）；没有加载 figstyle.js 时用 console.css 里的 --c1..--c8
 const color = (i) => (typeof FigStyle !== "undefined" ? FigStyle.color(i) : getComputedStyle(document.documentElement).getPropertyValue(COLORS[i % COLORS.length]).trim());
 
-function el(tag, attrs = {}, text) {
+// 第三个参数起是内容：文字照原样当文字放进去；元素（例如 summary 里的 h2、tr 里的几个 td）当子元素放进去，
+// 不会变成 “[object HTMLHeadingElement]” 这样的文字
+function el(tag, attrs = {}, text, ...more) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  if (text !== undefined) e.textContent = text;
+  const isNode = (x) => typeof Node !== "undefined" && x instanceof Node;
+  if (!more.length && !isNode(text)) { if (text !== undefined) e.textContent = text; return e; }
+  [text, ...more].forEach(c => { if (c === undefined || c === null || c === false) return; e.append(isNode(c) ? c : String(c)); });
   return e;
 }
 const svgEl = (tag, attrs = {}) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -129,14 +133,65 @@ function datasetSelect(sel, onPick) {
   sel.addEventListener("change", () => onPick && onPick(DATASETS.find(d => d.id === sel.value)));
   onDatasets(fill); fill(DATASETS);
 }
-// 列选择器：kind="number" 只列数值列
-function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = "（不用）", multiple = false } = {}) {
+// ---------------------------------------------------------------- 列的角色
+// 后端按列名和取值给每列一个角色（ds.roles）；没有时按列名猜。自动选列只在合适角色的列里挑：
+// 不把编号 / 序号 / 时间列当测量值、样本量或事件列，不把测量列当分组 / 子组列；没有合适的列就留空，让用户自己选。
+const COL_ROLE_NAMES = { measure: ["测量", "measurement"], count: ["计数", "count"], group: ["分组", "group"], id: ["编号", "ID"],
+  time: ["时间", "time"], size: ["样本量", "sample size"], label: ["标签", "label"], text: ["文字", "text"] };
+function colRoleGuess(name) {
+  const nm = String(name || "").trim();
+  if (/^(t|time|date|timestamp|时间|时刻|日期)$|时间|日期/i.test(nm)) return "time";
+  if (/^(id|no|idx|index|sn|serial|row|行号|序号|编号)$|(^|[_\s-])(id|no|idx|index)$|^id[_\s-]|编号|序号/i.test(nm)) return "id";
+  if (/^(n|size|sample_?size|units|trials)$|样本量|检验单位|试验数/i.test(nm)) return "size";
+  if (/subgroup|子组|分组|^group|group$|batch|批次|^lot|shift|班次|operator|操作员|machine|机台|^part$|零件|品种|stage|阶段/i.test(nm)) return "group";
+  if (/fault|label|event|事件|类型|^type$|class|类别|cause|原因|status|状态/i.test(nm)) return "label";
+  return "";
+}
+function colRole(ds, c) {
+  const r = ds && ds.roles && ds.roles[c];
+  if (r) return r;
+  const g = colRoleGuess(c);
+  if (g) return g;
+  return ds && Array.isArray(ds.numeric) && !ds.numeric.includes(c) ? "text" : "measure";
+}
+const colRoleName = (role) => { const n = COL_ROLE_NAMES[role]; return n ? n[(typeof LANG !== "undefined" && LANG === "en") ? 1 : 0] : ""; };
+// 每种用途可以自动选的角色（按优先顺序）；不在表里的角色只能由用户自己选
+const COL_ROLE_FOR = {
+  measure: ["measure", "count"],
+  count: ["count", "measure"],
+  group: ["group", "label"],
+  size: ["size"],
+  event: ["label"],
+  category: ["label", "group", "text"],
+};
+const COL_ROLE_EMPTY = { measure: "（请选择数据列）", count: "（请选择数据列）", group: "（请选择分组列）", size: "（请选择样本量列）",
+  event: "（请选择事件列）", category: "（请选择类别列）" };
+// 列选择器：kind="number" 只列数值列；role 给了时选项后面标出列的角色，并按角色自动选列（见上）。
+// 用户自己选过的列（触发过 change）保留，不按角色改掉。
+function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = "（不用）", multiple = false, role = null } = {}) {
   const keep = multiple ? [...sel.selectedOptions].map(o => o.value) : [sel.value];
+  if (!sel._colWatch && sel.addEventListener) { sel._colWatch = true; sel.addEventListener("change", () => { sel._userCol = sel.value; }); }
   sel.innerHTML = "";
   if (allowNone) sel.append(el("option", { value: "" }, noneText));
   if (!ds) return;
-  (kind === "number" ? ds.numeric : ds.columns).forEach(c => sel.append(el("option", { value: c }, c)));
-  [...sel.options].forEach(o => { if (keep.includes(o.value)) o.selected = true; });
+  const cols = kind === "number" ? ds.numeric : ds.columns;
+  const tagged = !!(ds.roles || role);
+  cols.forEach(c => {
+    const rn = tagged ? colRoleName(colRole(ds, c)) : "";
+    const o = el("option", { value: c }, rn ? `${c} · ${rn}` : c);
+    if (rn) o.setAttribute("data-role", colRole(ds, c));
+    sel.append(o);
+  });
+  if (multiple || !role) { [...sel.options].forEach(o => { if (keep.includes(o.value)) o.selected = true; }); return; }
+  const ok = COL_ROLE_FOR[role] || null;
+  const fits = (c) => !ok || ok.includes(colRole(ds, c));
+  const k = keep[0];
+  if (k && cols.includes(k) && (k === sel._userCol || fits(k))) { sel.value = k; return; }
+  if (k === "" && allowNone && sel._userCol === "") { sel.value = ""; return; }
+  let pick = "";
+  if (ok) for (const r of ok) { const c = cols.find(x => colRole(ds, x) === r); if (c) { pick = c; break; } }
+  if (!pick && !allowNone) sel.prepend(el("option", { value: "" }, COL_ROLE_EMPTY[role] || "（请选择一列）"));
+  sel.value = pick;
 }
 
 // ---------------------------------------------------------------- 图标（统一的线性 SVG 图标，24×24 画布，描边用 currentColor）

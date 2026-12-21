@@ -22,7 +22,7 @@ from .. import stats
 from ..stats import control as cc
 from ..stats import control_ext as cx
 from ..stats import runrules as RR
-from .api import InputError, _dataset, _num
+from .api import InputError, _dataset, _num, field_name
 from . import interpret
 
 LOCATION_KEYS = {"I", "Xbar", "Z"}          # 用正态判异规则的位置图面板（ARL₀ 对它们成立）
@@ -50,9 +50,9 @@ def _opt_float(req: Dict[str, Any], key: str) -> Optional[float]:
     try:
         v = float(v)
     except (TypeError, ValueError):
-        raise InputError(f"{key} 须为数字")
+        raise InputError(f"{field_name(key)}须为数字", field=key)
     if not math.isfinite(v):
-        raise InputError(f"{key} 须为有限数")
+        raise InputError(f"{field_name(key)}须为有限数", field=key)
     return v
 
 
@@ -204,7 +204,7 @@ class _Ctx:
         unit = "子组" if self.chart in sub_charts else "点"
         self.phase1 = None
         if req.get("phase1") not in (None, "", 0):
-            self.phase1 = _num(req, "phase1", None, 2, cc.MAX_POINTS, int)
+            self.phase1 = _num(req, "phase1", None, 2, cc.MAX_POINTS, int, label="用于估计控制限的点数（子组数）")
         known = req.get("limits_from", "auto")
         if known not in ("auto", "estimate", "known"):
             raise InputError("控制限依据须为 estimate（从数据估计）或 known（给定参数）")
@@ -258,7 +258,7 @@ class _Ctx:
             elif self.chart in OPT_SUBGROUP and req.get("size") in (None, "", 1, "1"):
                 pass
             else:
-                self.size = _num(req, "size", 5, 2, 1000, int)
+                self.size = _num(req, "size", 5, 2, 1000, int, label="子组大小")
         self.lab = None
         if req.get("label"):
             self.lab = [("" if v is None else v) for v in _labels(self.ds, req["label"], "标签列")]
@@ -268,7 +268,7 @@ class _Ctx:
             elif self.chart == "c":
                 self.sizes = None
             else:
-                v = _num(req, "size", 0, 1, 1e9)
+                v = _num(req, "size", 0, 1, 1e9, label="样本量（检验单位数）" if self.chart in ("u", "laney_u") else "样本量")
                 if not v:
                     raise InputError("请填写样本量，或选择一列样本量")
                 self.sizes = float(v)

@@ -219,21 +219,25 @@ function syncCcForm() {
     : chart === "g" ? "两次事件之间的数量列" : chart === "t" ? "两次事件之间的时间列" : "数据列";
   $("ccNLabel").textContent = chart === "u" || chart === "laney_u" ? "检验单位数" : "样本量";
   mathInto($("ccHelp"), CC_HELP[chart] || "");
-  columnSelect($("ccCol"), ccDs, { kind: k === "pareto" ? "all" : "number" });
+  columnSelect($("ccCol"), ccDs, { kind: k === "pareto" ? "all" : "number", role: ccColRole(chart) });
 }
+// 数据列按图的种类挑角色：计数图优先计数列，帕累托图用类别列，其余用测量列；编号 / 时间列不会被自动选上
+function ccColRole(chart) { const k = CC_KIND[chart]; return k === "pareto" ? "category" : k === "attr" ? "count" : "measure"; }
 
 function fillCcColumns(ds) {
   ccDs = ds;
-  columnSelect($("ccCol"), ds);
+  columnSelect($("ccCol"), ds, { role: ccColRole($("ccChart").value) });
   columnSelect($("ccCols"), ds, { multiple: true });
-  columnSelect($("ccBy"), ds, { kind: "all" });
-  columnSelect($("ccPart"), ds, { kind: "all" });
-  columnSelect($("ccNCol"), ds);
+  // 子组列、品种列只自动选像分组的列；样本量列只自动选像样本量的列（n、size、样本量……），都没有就留空让用户选
+  columnSelect($("ccBy"), ds, { kind: "all", role: "group" });
+  columnSelect($("ccPart"), ds, { kind: "all", role: "group" });
+  columnSelect($("ccNCol"), ds, { role: "size" });
   columnSelect($("ccCount"), ds, { allowNone: true });
   columnSelect($("ccLabel"), ds, { kind: "all", allowNone: true });
   columnSelect($("ccStage"), ds, { kind: "all", allowNone: true, noneText: "（不分阶段）" });
-  if (ds) {   // 猜一下常见列名：子组列、品种列
-    const pick = (sel, re) => { const o = [...sel.options].find(o => re.test(o.value)); if (o) sel.value = o.value; };
+  if (ds) {   // 猜一下常见列名：有名字像子组 / 品种的列就优先选它（用户自己选过的不改）
+    const pick = (sel, re) => { if (sel._userCol !== undefined && sel.value === sel._userCol) return;
+      const o = [...sel.options].find(o => o.value && re.test(o.value)); if (o) sel.value = o.value; };
     pick($("ccBy"), /subgroup|子组|group|batch|批/i);
     pick($("ccPart"), /part|品种|零件|product/i);
   }
@@ -260,8 +264,10 @@ function ccRequest() {
   }
   const grouped = ccSubgrouped(chart);
   if ($("ccLabel").value && (k === "var" || k === "attr" || k === "rare" || (k === "tw" && !grouped))) req.label = $("ccLabel").value;
+  const need = (v, msg, field) => { if (!v) { const e = new Error(msg); e.field = field; throw e; } };
+  if (k !== "mv") need(req.column, k === "attr" ? "请选择计数列（不合格品数或缺陷数）" : "请选择数据列", "col");
   if (grouped) {
-    if ($("ccSubMode").value === "column") req.by = $("ccBy").value;
+    if ($("ccSubMode").value === "column") { req.by = $("ccBy").value; need(req.by, "请选择子组列（或改成“每几行一个子组”）", "by"); }
     else { req.size = +$("ccSize").value; if (k !== "mv") req.partial = $("ccPartial").value; }
     if (k === "sub" || k === "tw") req.method = $("ccMethod").value;
   }
@@ -276,7 +282,11 @@ function ccRequest() {
   if (k === "rare") { req.event_input = $("ccEventInput").value; if (chart === "g") req.g_limits = $("ccGLimits").value; else req.t_dist = $("ccTDist").value; }
   if (k === "np") { const th = numOrNull("ccTheta0"); if (th !== null) req.theta0 = th; req.alpha = +$("ccAlpha").value; }
   if (k === "zmr") { req.by = $("ccPart").value; req.sigma_by = $("ccSigmaBy").value; }
-  if (k === "attr" && chart !== "c") { if ($("ccNMode").value === "column") req.size_column = $("ccNCol").value; else req.size = +$("ccN").value; }
+  if (k === "attr" && chart !== "c") {
+    if ($("ccNMode").value === "column") { req.size_column = $("ccNCol").value; need(req.size_column, "请选择样本量列（每个点的样本量或检验单位数）", "nCol"); }
+    else req.size = +$("ccN").value;
+  }
+  if (k === "zmr") need($("ccPart").value, "请选择品种列", "part");
   if (k === "pareto") { if ($("ccCount").value) req.count_column = $("ccCount").value; req.other_after = +$("ccOther").value; }
   // 标注和剔除记录跟着同一个数据集、同一列、同一种图走；换了就清空
   const key = [req.dataset, chart, req.column || (req.columns || []).join("+")].join("|");
