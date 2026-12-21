@@ -256,7 +256,7 @@ class LocalPasswordTests(_ServerCase):
         code, j = c.post("/api/knowledge/save", {"card": {"id": "secret-card", "title": "CARD-SECRET-TITLE", "year": "2024"}})
         self.assertEqual(code, 200, j)
         code, j = c.post("/api/ai/config", {"provider": "openai", "model": "m-1", "api_key": "sk-test-SECRET-1234567890",
-                                            "remember": True})
+                                            "remember": True, "allow_plaintext": True})
         self.assertEqual(code, 200, j)
         code, j = c.post("/api/data/simulate", {"process": {"model": "iid", "dim": 1}, "length": 40, "seed": 5,
                                                 "name": "LIB-DATA"})

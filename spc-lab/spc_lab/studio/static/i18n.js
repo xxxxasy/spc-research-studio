@@ -2388,6 +2388,31 @@ Object.assign(I18N_DICT, {
   "要用这个 zip 覆盖它吗？点“取消”则保留原来的插件、不导入。": "Replace it with this zip? Cancel keeps the existing plugin and imports nothing.",
   "已保留原来的插件，没有导入。": "Kept the existing plugin; nothing was imported.",
   "这个 zip 里没有找到插件的 __init__.py，不能作为插件导入。": "This zip has no plugin __init__.py, so it cannot be imported as a plugin.",
-  "另有": "plus", "个文件": "more file(s)", "插件名": "Plugin name", "其中 Python 文件": "Python files:",
+  "另有 {n} 个文件没有列出": "{n} more file(s) not listed", "插件名": "Plugin name", "其中 Python 文件": "Python files:",
   "确定要导入并运行这个插件吗？": "Import and run this plugin?",
+});
+
+// 安全：AI 密钥保存、发送前说明、原始数据开关、AI 缓存（assistant.js、index.html）
+Object.assign(I18N_DICT, {
+  "我明白，允许明文保存（这台电脑上没有系统钥匙串，密钥会以未加密的文字写进下面的文件）":
+    "I understand: store it as plain text (this computer has no system keychain, so the key is written unencrypted to the file below)",
+  "这次提问允许 AI 查看原始数据行（每次最多 50 行；不勾选时只发每列的摘要统计）":
+    "Let the AI see raw data rows for this question (up to 50 rows; otherwise only per-column summary statistics are sent)",
+  "发送前看看：哪些内容会离开这台电脑": "Before sending: what leaves this computer",
+  "清除 AI 缓存": "Clear AI cache",
+  "你选择的 AI 服务": "the AI service you chose", "你的问题，发送给": "Your question, sent to",
+  "；服务商按它自己的政策保存请求，本软件没有云端。": "; the provider keeps requests under its own policy. This software has no cloud of its own.",
+  "AI 可以读取下面这些数据集的": "The AI can read these datasets: ",
+  "每列摘要统计和最多 50 行原始数据：": "per-column summary statistics and up to 50 raw rows:",
+  "每列摘要统计（个数、缺失、均值、标准差、最小最大值），不发原始数据行：": "per-column summary statistics only (count, missing, mean, SD, min, max), no raw rows:",
+  "{r} 行 × {c} 列": "{r} rows × {c} columns",
+  "现在没有数据集，AI 读不到任何数据。": "There are no datasets now, so the AI cannot read any data.",
+  "AI 调用控制台功能算出的结果（统计量、检验结果、控制限等）也会发给它，每一步都列在回答下面。":
+    "Results of console functions the AI calls (statistics, test results, control limits and so on) are sent to it too; every step is listed under the answer.",
+  "本机保存的 AI 回复缓存：{n} 个文件（{kb} KB），超过 {d} 天自动删除。": "AI reply cache on this computer: {n} file(s) ({kb} KB), deleted automatically after {d} days.",
+  "清除 AI 缓存？论文复现和文献知识库里保存的 AI 回复都会删除（下次需要时重新请求，会再花费 token）；你的数据、卡片和设置不受影响。":
+    "Clear the AI cache? Saved AI replies for paper reproduction and the literature knowledge base are deleted (they are requested again when needed, which costs tokens again); your data, cards and settings are not affected.",
+  "正在清除…": "Clearing…", "已清除 AI 缓存（{n} 个文件）。": "AI cache cleared ({n} file(s)).",
+  "已记住密钥": "Key remembered",
+  "（存在系统钥匙串里）": " (in the system keychain)", "（加密保存在这台电脑上）": " (stored encrypted on this computer)",
 });

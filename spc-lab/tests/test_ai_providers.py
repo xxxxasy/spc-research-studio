@@ -464,7 +464,7 @@ class ErrorTests(Base):
             A.llm_chat("x")
 
     def test_key_never_in_messages_or_status(self):
-        self.setup_provider("anthropic", remember=True)
+        self.setup_provider("anthropic", remember=True, allow_plaintext=True)
         A._transport = lambda url, h, b, t: (_ for _ in ()).throw(A.AssistantError(f"boom {KEY}"))
         t = A.test_connection()
         self.assertEqual(t["status"], "error")

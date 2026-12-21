@@ -1177,7 +1177,7 @@ const methodTr = (t) => (typeof tr === "function" ? tr(t) : t);
 function methodPluginConfirm(info, filename) {
   if (!info.has_init) { alert(methodTr("这个 zip 里没有找到插件的 __init__.py，不能作为插件导入。")); return false; }
   const shown = (info.files || []).slice(0, 15);
-  const more = info.n_files > shown.length ? `\n… ${methodTr("另有")} ${info.n_files - shown.length} ${methodTr("个文件")}` : "";
+  const more = info.n_files > shown.length ? "\n… " + methodTr("另有 {n} 个文件没有列出").replace("{n}", info.n_files - shown.length) : "";
   return confirm(`${methodTr("插件会在你的电脑上运行代码，只导入你信任的来源。")}\n\n`
     + `${methodTr("插件名")}：${info.name}\n${methodTr("文件")}（${info.n_files}，${methodTr("其中 Python 文件")} ${info.n_python}）：\n`
     + shown.map(f => "  " + f).join("\n") + more

@@ -4,10 +4,11 @@
 let AI_STATUS = null;
 const KEY_SOURCE = {
   entered: "已填写密钥（只在本次运行的内存里）",
-  saved: "已记住密钥（保存在这台电脑上，只有你能读）",
+  saved: "已记住密钥",
   env: "使用环境变量里的密钥",
   none: "还没有密钥",
 };
+const aiTr = (t) => (typeof tr === "function" ? tr(t) : t);
 const aiIsEn = () => typeof LANG !== "undefined" && LANG === "en";
 const aiLabel = (x) => (aiIsEn() && x.label_en) ? x.label_en : x.label;
 const aiProv = (id) => AI_STATUS && AI_STATUS.providers.find(p => p.id === id);
@@ -76,12 +77,50 @@ function renderAiStatus(st) {
   if (!st.key_required && st.key_source === "none") ks = "这个服务不需要密钥";
   $("aiKeyState").textContent = ks;
   $("aiKeyState").className = "small" + (st.has_key || !st.key_required ? "" : " imprecise");
+  if (st.key_source === "saved") ks += st.key_store === "keyring" ? "（存在系统钥匙串里）"
+    : st.key_plaintext ? `（以未加密的明文保存在 ${st.settings_file}，权限 600）` : "（加密保存在这台电脑上）";
+  $("aiKeyState").textContent = ks;
   $("aiRemember").checked = !!st.remember;
-  $("aiFile").textContent = `记住时保存到 ${st.settings_file}（不在项目文件夹里，不会进入代码仓库）。`;
+  $("aiAllowPlain").checked = !!st.key_plaintext;
+  aiPlainToggle();
+  $("aiFile").textContent = st.secure_key_store === false
+    ? `这台电脑上没有可用的系统钥匙串：记住时密钥会以未加密的明文写进 ${st.settings_file}（权限 600，只有你的账号能读；Windows 上这个权限不起作用）。要记住，请同时勾选“我明白，允许明文保存”。`
+    : st.key_file_encrypted && !(st.key_store === "keyring")
+      ? `记住时加密保存到 ${st.settings_file}（不在项目文件夹里，不会进入代码仓库）。`
+      : `记住时密钥存进系统钥匙串，其他设置保存到 ${st.settings_file}（不在项目文件夹里，不会进入代码仓库）。`;
   if (st.blocked) { $("aiMsg").className = "msg err"; $("aiMsg").textContent = st.blocked; }
+  aiOutgoingRender();
 }
 
+// 没有系统钥匙串时，“记住”需要另外勾选同意明文保存
+function aiPlainToggle() {
+  const need = !!(AI_STATUS && AI_STATUS.secure_key_store === false) && $("aiRemember").checked;
+  $("aiPlainRow").classList.toggle("hidden", !need);
+}
+$("aiRemember").addEventListener("change", aiPlainToggle);
+
+// AI 回复缓存（论文复现、文献知识库）：显示占用，超过保留天数自动删除，也可以一键清除
+async function aiCacheInfo() {
+  const info = $("aiCacheInfo"); if (!info) return;
+  try {
+    const r = await post("/api/ai/cache", { action: "status" });
+    info.textContent = aiTr("本机保存的 AI 回复缓存：{n} 个文件（{kb} KB），超过 {d} 天自动删除。")
+      .replace("{n}", r.files).replace("{kb}", Math.ceil(r.bytes / 1024)).replace("{d}", r.max_age_days);
+  } catch (e) { info.textContent = ""; }
+}
+if ($("aiClearCache")) $("aiClearCache").addEventListener("click", async () => {
+  if (!confirm(aiTr("清除 AI 缓存？论文复现和文献知识库里保存的 AI 回复都会删除（下次需要时重新请求，会再花费 token）；你的数据、卡片和设置不受影响。"))) return;
+  const btn = $("aiClearCache"), msg = $("aiMsg");
+  busy(btn, msg, aiTr("正在清除…"));
+  try {
+    const r = await post("/api/ai/cache", { action: "clear", confirm: true });
+    btn.disabled = false; msg.className = "msg ok"; msg.textContent = aiTr("已清除 AI 缓存（{n} 个文件）。").replace("{n}", r.removed);
+    aiCacheInfo();
+  } catch (e) { fail(btn, msg, e); }
+});
+
 async function loadAiStatus() {
+  aiCacheInfo();
   try { renderAiStatus(await getJSON("/api/ai/status")); }
   catch (e) { $("aiMsg").className = "msg err"; $("aiMsg").textContent = e.message; }
 }
@@ -101,6 +140,7 @@ function aiFormRequest() {
   return {
     provider: $("aiProvider").value, model: $("aiModel").value.trim(), base_url: $("aiBase").value.trim(),
     api_version: $("aiApiVersion").value.trim(), api_key: $("aiKey").value, remember: $("aiRemember").checked,
+    allow_plaintext: $("aiRemember").checked && $("aiAllowPlain").checked,
   };
 }
 
@@ -206,6 +246,32 @@ function addBubble(cls, text) {
   return b;
 }
 
+// 发送前写明哪些内容会离开这台电脑：问题本身、AI 能读取的数据集（列、行数），以及这次是否允许原始数据行
+function aiOutgoingRender() {
+  const box = $("aiOutgoingBody"); if (!box) return;
+  box.innerHTML = "";
+  const st = AI_STATUS, raw = $("aiRawRows") && $("aiRawRows").checked;
+  const where = st ? `${st.provider_label}${st.base_url ? "（" + st.base_url + "）" : ""}` : aiTr("你选择的 AI 服务");
+  const ul = el("ul");
+  ul.append(el("li", {}, aiTr("你的问题，发送给") + " " + where + aiTr("；服务商按它自己的政策保存请求，本软件没有云端。")));
+  const list = typeof DATASETS !== "undefined" ? DATASETS : [];
+  if (list.length) {
+    const li = el("li", {}, aiTr("AI 可以读取下面这些数据集的") + (raw ? aiTr("每列摘要统计和最多 50 行原始数据：") : aiTr("每列摘要统计（个数、缺失、均值、标准差、最小最大值），不发原始数据行：")));
+    const inner = el("ul");
+    list.slice(0, 12).forEach(d => {
+      const cols = Array.isArray(d.columns) ? d.columns : [];
+      const size = aiTr("{r} 行 × {c} 列").replace("{r}", d.rows).replace("{c}", cols.length);
+      inner.append(el("li", {}, `${d.name}：${size}（${cols.slice(0, 8).join("、")}${cols.length > 8 ? "…" : ""}）`));
+    });
+    if (list.length > 12) inner.append(el("li", {}, `… ${list.length - 12}`));
+    li.append(inner); ul.append(li);
+  } else ul.append(el("li", {}, aiTr("现在没有数据集，AI 读不到任何数据。")));
+  ul.append(el("li", {}, aiTr("AI 调用控制台功能算出的结果（统计量、检验结果、控制限等）也会发给它，每一步都列在回答下面。")));
+  box.append(ul);
+}
+if ($("aiRawRows")) $("aiRawRows").addEventListener("change", aiOutgoingRender);
+if (typeof onDatasets === "function") onDatasets(aiOutgoingRender);
+
 async function sendAi() {
   const input = $("aiInput"), btn = $("aiSend"), msg = $("aiChatMsg");
   const text = input.value.trim();
@@ -216,7 +282,9 @@ async function sendAi() {
   busy(btn, msg, "");
   $("aiReset").disabled = true;
   try {
-    const r = await post("/api/ai/chat", { message: text });
+    const raw = !!($("aiRawRows") && $("aiRawRows").checked);
+    const r = await post("/api/ai/chat", { message: text, raw_rows: raw });
+    if ($("aiRawRows")) { $("aiRawRows").checked = false; aiOutgoingRender(); }   // 每次提问单独决定
     pending.textContent = r.reply;
     if (r.note) pending.append(el("div", { class: "note" }, r.note));
     if (r.steps && r.steps.length) pending.append(renderSteps(r.steps));

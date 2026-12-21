@@ -74,6 +74,16 @@ def _keyring():
     return keyring
 
 
+PLAINTEXT_NEEDED = ("这台电脑上没有可用的系统钥匙串，也没有设置登录密码加密：记住的密钥会以未加密的明文写进 {file}"
+                    "（文件权限 600，只有你的账号能读；Windows 上这个权限设置不起作用）。"
+                    "如果仍要记住，请勾选“我明白，允许明文保存”后再保存；不勾选时密钥只在本次运行中有效。")
+
+
+def secure_key_store() -> bool:
+    """记住的密钥能不能不以明文落盘：有系统钥匙串，或数据目录设置了登录密码加密。"""
+    return _keyring() is not None or securestore.home_encrypted()
+
+
 def _keyring_user(provider: str) -> str:
     """钥匙串里的账户名：服务名 + 个人目录的指纹（不同数据目录的设置互不干扰）。"""
     return f"{provider}@{hashlib.sha256(str(_home()).encode('utf-8')).hexdigest()[:12]}"
@@ -178,6 +188,7 @@ class Settings:
         self._keys: Dict[str, str] = {}      # 本次运行输入的密钥
         self._saved: Dict[str, str] = {}     # 记住的密钥（钥匙串或文件里）
         self._in_keyring: set = set()        # 存在系统钥匙串里的服务
+        self._allow_plain = False            # 用户明确同意过把密钥以明文写进文件
         self.remember = False
         self.load()
 
@@ -224,6 +235,8 @@ class Settings:
             keys[provider] = keys.pop("openai")   # 旧的“OpenAI 兼容”密钥其实是这个服务的
         self._saved = {p: k for p, k in keys.items() if p in PROVIDERS}
         self.remember = bool(self._saved)
+        if plain and kr is None:
+            self._allow_plain = True   # 以前已经以明文记在文件里（界面会标出“明文保存”）：保持原样
         if kr is not None and plain and self._saved:
             try:   # 以前写在文件里的明文密钥：搬进系统钥匙串，文件里只留标记
                 self._write()
@@ -244,18 +257,24 @@ class Settings:
         securestore.write_json(f, payload, indent=1)
 
     def _store_keys(self) -> Tuple[Dict[str, str], List[str]]:
-        """能用系统钥匙串时把记住的密钥存进去，返回 (留在文件里的密钥, 在钥匙串里的服务)。"""
+        """能用系统钥匙串时把记住的密钥存进去，返回 (留在文件里的密钥, 在钥匙串里的服务)。
+        没有钥匙串时，只有用户明确同意明文保存（或数据目录加密）才写进文件。"""
         kr = _keyring()
         if kr is None:
+            if not (self._allow_plain or securestore.home_encrypted()):
+                return {}, []
             return dict(self._saved), []
         plain: Dict[str, str] = {}
         marked: List[str] = []
-        for p, k in self._saved.items():
+        for p, k in list(self._saved.items()):
             try:
                 kr.set_password(KEYRING_SERVICE, _keyring_user(p), k)
                 marked.append(p)
             except Exception:
-                plain[p] = k   # 钥匙串写不进去：退回原来的做法
+                if self._allow_plain or securestore.home_encrypted():
+                    plain[p] = k   # 钥匙串写不进去：用户同意过明文（或文件会加密）时退回写文件
+                else:
+                    self._saved.pop(p, None)   # 否则不记住（只在本次运行的内存里）
         self._drop_keyring(self._in_keyring - set(marked), kr)
         self._in_keyring = set(marked)
         return plain, sorted(marked)
@@ -322,6 +341,8 @@ class Settings:
                 "has_key": source != "none", "key_source": source, "key_required": info["key_required"],
                 "remember": bool(self._saved), "settings_file": str(_settings_file()),
                 "key_store": "keyring" if self._in_keyring else ("file" if self._saved else "none"),
+                "secure_key_store": secure_key_store(), "key_file_encrypted": securestore.home_encrypted(),
+                "key_plaintext": bool(self._saved) and not self._in_keyring and not securestore.home_encrypted(),
                 "ready": self.ready(), "missing": self.missing(), "blocked": self.blocked(),
                 "multiuser": resources.multiuser(), "vision": info["vision"], "tools": info["tools"],
                 "groups": P.GROUPS, "providers": P.public_list()}
@@ -335,6 +356,7 @@ class Settings:
                 self._drop_keyring(self._in_keyring)
                 self._in_keyring = set()
                 self.remember = False
+                self._allow_plain = False
                 try:
                     _settings_file().unlink()
                 except FileNotFoundError:
@@ -359,6 +381,13 @@ class Settings:
             base_url = _check_base_url(raw_base, provider)
             key = str(req.get("api_key") or "")
             key = _check_key(key) if key.strip() else None
+            if req.get("remember"):
+                # 没有钥匙串、也不加密时，密钥只会以明文落盘：要用户明确同意（先检查，什么都还没改）
+                would_store = key or self._keys.get(provider) or self._saved.get(provider)
+                if would_store and not secure_key_store():
+                    if req.get("allow_plaintext") is not True:
+                        raise InputError(PLAINTEXT_NEEDED.format(file=_settings_file()))
+                    self._allow_plain = True
             changed = (provider, model, base_url, api_version) != (self.provider, self.model, self.endpoint(),
                                                                    self.api_version)
             self.provider, self.model, self.api_version = provider, model, api_version
@@ -437,10 +466,41 @@ def _t_list_datasets(a):
     return {"datasets": [_ds_brief(d) for d in STORE.list()]}
 
 
+RAW_OFF_NOTE = "用户这次没有允许发送原始数据行：只有每列的摘要统计（个数、缺失、均值、标准差、最小最大值）。需要看具体数值时，请让用户在提问时勾选“允许查看原始数据行”。"
+MAX_RAW_ROWS = 50
+RAW_LIST_LIMIT = 30   # 不允许原始数据时，结果里长于这个的数字列表（逐点数值）只报个数
+
+
 def _t_preview(a):
     r = api.data_preview({"dataset": a.get("dataset"), "offset": a.get("offset", 0),
-                          "limit": min(int(a.get("limit", 20) or 20), 50)})
-    return {"dataset": _ds_brief(r["dataset"]), "summary": r["summary"], "offset": r["offset"], "rows": r["rows"]}
+                          "limit": min(int(a.get("limit", 20) or 20), MAX_RAW_ROWS)})
+    out = {"dataset": _ds_brief(r["dataset"]), "summary": r["summary"], "offset": r["offset"], "rows": r["rows"]}
+    if not _RAW.get():
+        out["rows"] = []
+        out["note"] = RAW_OFF_NOTE
+    return out
+
+
+class _RawFlag(threading.local):
+    """这一问是否允许把原始数据行交给模型（每次提问单独决定，默认不允许）。"""
+    on = False
+
+    def get(self) -> bool:
+        return bool(self.on)
+
+
+_RAW = _RawFlag()
+
+
+def _strip_raw_values(v: Any) -> Any:
+    """不允许原始数据时：结果里成串的逐点数值只留个数（表格、文字、少量数字照常）。"""
+    if isinstance(v, dict):
+        return {k: _strip_raw_values(x) for k, x in v.items()}
+    if isinstance(v, list):
+        if len(v) > RAW_LIST_LIMIT and all(isinstance(x, (int, float)) and not isinstance(x, bool) or x is None for x in v):
+            return f"（{len(v)} 个数值，未发送：用户没有允许发送原始数据）"
+        return [_strip_raw_values(x) for x in v]
+    return v
 
 
 def _t_methods(a):
@@ -571,7 +631,7 @@ Tool = Tuple[str, str, Dict[str, Any], Callable[[Dict[str, Any]], Dict[str, Any]
 TOOLS: List[Tool] = [
     ("list_datasets", "列出数据集：控制台内存里所有模拟或导入的数据集（编号、名称、列名、哪些是数值列）。",
      {"type": "object", "properties": {}}, _t_list_datasets),
-    ("preview_dataset", "查看一个数据集：每列的个数、缺失、均值、标准差、最小最大值，以及若干行原始数据。",
+    ("preview_dataset", "查看一个数据集：每列的个数、缺失、均值、标准差、最小最大值；用户这次允许时还有若干行原始数据。",
      {"type": "object", "properties": {
          "dataset": {"type": "string", "description": "数据集编号，如 d1"},
          "offset": {"type": "integer", "description": "从第几行开始（0 起）"},
@@ -747,21 +807,27 @@ TOOL_TITLES = {"list_datasets": "列出数据集", "preview_dataset": "查看数
                "anova_glm": "方差分析", "explain_alarm": "可解释报警"}
 
 
-def run_tool(name: str, args: Any) -> Tuple[bool, str]:
-    """执行一个控制台功能，返回 (是否成功, 给模型的 JSON 文本)。只接受 TOOLS 里的名字。"""
+def run_tool(name: str, args: Any, raw_rows: bool = False) -> Tuple[bool, str]:
+    """执行一个控制台功能，返回 (是否成功, 给模型的 JSON 文本)。只接受 TOOLS 里的名字。
+    raw_rows 为假（默认）时不把原始数据行和成串的逐点数值交给模型。"""
     tool = TOOL_INDEX.get(name)
     if tool is None:
         return False, json.dumps({"error": f"没有这个功能：{name}"}, ensure_ascii=False)
     if not isinstance(args, dict):
         return False, json.dumps({"error": "参数须为 JSON 对象"}, ensure_ascii=False)
+    _RAW.on = raw_rows is True
     try:
         result = _strip_plot_points(tool[3](args))
+        if not _RAW.get():
+            result = _strip_raw_values(result)
         it = result.get("interpretation")
         if isinstance(it, dict) and "zh" in it:   # 只把中文规则解读交给模型，省篇幅
             result["interpretation"] = {"level": it.get("level"), **it["zh"]}
         ok = True
     except (InputError, RuntimeError, ValueError, TypeError, KeyError) as e:
         result, ok = {"error": str(e) or type(e).__name__}, False
+    finally:
+        _RAW.on = False
     text = json.dumps(result, ensure_ascii=False, default=str)
     if len(text) > MAX_RESULT_CHARS:
         text = text[:MAX_RESULT_CHARS] + "…（结果太长，已截断）"
@@ -956,6 +1022,8 @@ def llm_chat_full(messages: Any, system: str = "", max_tokens: int = 4000, image
     附在最后一条用户消息上（服务的接口不支持图片时报错，调用方可以改为只发文字）。"""
     s = SETTINGS
     key = _require(s)
+    from . import ai_cache
+    ai_cache.maybe_prune()      # 顺手删掉过期的 AI 回复缓存（每小时最多一次）
     url, headers, body = P.build_chat(s.provider, s.endpoint(), key, s.model, messages, system, max_tokens,
                                       images, temperature, s.api_version)
     r = _post(url, headers, body, key, timeout)
@@ -1207,6 +1275,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError(f"{s.info()['label']} 的接口不支持工具调用，不能用于 AI 助手对话（AI 解读、润色等单轮功能可以用）。"
                          "请换一个服务。")
     ctx_text = _context_text(req.get("context"))
+    raw_rows = req.get("raw_rows") is True      # 这一问是否允许模型查看原始数据行（网页上每次单独勾选，默认否）
     if not CONV.lock.acquire(blocking=False):
         raise InputError("上一个问题还在处理中，请稍等")
     try:
@@ -1239,7 +1308,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                     elif args is None:
                         ok, out = False, json.dumps({"error": "参数不是合法的 JSON"}, ensure_ascii=False)
                     else:
-                        ok, out = run_tool(str(name), args)
+                        ok, out = run_tool(str(name), args, raw_rows=raw_rows)
                     steps.append({"tool": name, "title": TOOL_TITLES.get(str(name), str(name)),
                                   "input": args, "ok": ok, "result": out})
                     results.append((cid, ok, out))
@@ -1248,7 +1317,8 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
             del messages[start:]   # 出错时撤回这一问，对话保持可继续的状态
             raise
         reply = "\n\n".join(texts) or ("（模型没有给出文字回答）" if not note else "")
-        return {"reply": reply, "note": note, "steps": steps, "datasets": STORE.list(), "history": len(messages)}
+        return {"reply": reply, "note": note, "steps": steps, "datasets": STORE.list(), "history": len(messages),
+                "raw_rows": raw_rows}
     finally:
         CONV.lock.release()
 
