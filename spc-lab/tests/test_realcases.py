@@ -346,3 +346,27 @@ class PageTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Phase1RangeUnifiedTests(unittest.TestCase):
+    """第一阶段点数的有效范围：质量控制图页和案例分析页都是 2–N；等于 N 时两页都明确写出“没有第二阶段”。"""
+
+    def test_same_range_and_note_on_both_pages(self):
+        import numpy as np
+        from spc_lab.studio import api, cc_api, realcases
+        from spc_lab.studio.store import STORE
+        ds = STORE.add("范围", {"x": np.random.default_rng(3).normal(size=30)}, "imported", {})
+        full_cc = cc_api.control_chart({"dataset": ds.id, "column": "x", "chart": "imr", "phase1": 30})
+        self.assertEqual(full_cc["phase1_all"], 30)
+        self.assertNotIn("phase1_all", cc_api.control_chart({"dataset": ds.id, "column": "x", "chart": "imr", "phase1": 29}))
+        with self.assertRaises(api.InputError) as cm:
+            cc_api.control_chart({"dataset": ds.id, "column": "x", "chart": "imr", "phase1": 31})
+        self.assertIn("2 到 30", str(cm.exception))
+        case = realcases.run_api({"dataset": ds.id, "column": "x", "chart": "imr", "phase1": 30})
+        self.assertEqual(case["plan"]["phase1"], 30)
+        self.assertTrue(any("没有第二阶段" in t for t in case["diagnosis"]["zh"]))
+        with self.assertRaises(api.InputError) as cm:
+            realcases.run_api({"dataset": ds.id, "column": "x", "chart": "imr", "phase1": 31})
+        self.assertIn("2–30", str(cm.exception))
+        js = (Path(__file__).resolve().parents[1] / "spc_lab" / "studio" / "static" / "cc.js").read_text(encoding="utf-8")
+        self.assertIn("r.phase1_all", js)

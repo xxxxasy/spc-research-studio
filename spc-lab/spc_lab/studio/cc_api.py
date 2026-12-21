@@ -565,6 +565,10 @@ def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     out["params_given"] = "all" if _all_given(ctx) else ("partial" if out["limits_from"] == "known" else "none")
     if phase1_ignored:
         out["phase1_ignored"] = phase1_ignored
+    n_units = len((out.get("panels") or [{}])[0].get("x") or [])
+    if ctx.phase1 and n_units and ctx.phase1 >= n_units:
+        # “用前几个点估计控制限”填了全部点数：全部用来估计控制限，没有第二阶段（和案例分析页同一个有效范围 2–N）
+        out["phase1_all"] = int(ctx.phase1)
     out["annotations"] = ctx.annotations
     out["axis"] = {"x": _x_title(req, chart), "unit": ctx.unit()}
     keys = ("column", "columns", "by", "size", "size_column", "count_column", "phase1", "mu", "sigma", "p0", "rules",
