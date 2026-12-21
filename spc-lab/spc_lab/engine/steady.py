@@ -21,6 +21,7 @@ import numpy as np
 
 from .charts import ChartSpec, ChartState, make_chart_state
 from .process import FaultSpec, ProcessSpec, ProcessState
+from .simulate import check_stat
 
 
 def _reset(cs: ChartState, mask: np.ndarray) -> None:
@@ -59,6 +60,7 @@ def cyclic_delays(process: ProcessSpec, chart: ChartSpec, h: float, n: int, hori
     for t in range(1, horizon + 1):
         x = fault.apply(ps.step(t), t, ps.direction, ps.rng)
         s = cs.update(x, t)
+        check_stat(s, chart, t)
         alarm = s > h
         if t < tau:
             if alarm.any():

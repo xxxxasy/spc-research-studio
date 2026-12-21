@@ -380,6 +380,33 @@ class ShaftSpecLimitsConsistent(unittest.TestCase):
         self.assertIn("9.95", (root / "static" / "help.js").read_text("utf-8"))
 
 
+class NaNStatistics(unittest.TestCase):
+    """第 10 条：统计量出现 NaN 时明确报错，不再当成“没报警”记为截尾。"""
+
+    def test_simulation_raises(self):
+        from unittest import mock
+        from spc_lab.engine import charts as CH
+        from spc_lab.engine.simulate import NaNStatisticError, calibrate_h
+        orig = CH.ChartState.update
+
+        def bad(self, x, t):
+            s = orig(self, x, t)
+            if t == 5:
+                s = s.copy()
+                s[0] = np.nan
+            return s
+        with mock.patch.object(CH.ChartState, "update", bad):
+            with self.assertRaises(NaNStatisticError) as cm:
+                simulate_run_lengths(ProcessSpec(), ChartSpec(type="ewma", lam=0.1), 3.0, 50, 100, make_rng(1, 1))
+            self.assertIn("NaN", str(cm.exception))
+            with self.assertRaises(ValueError):
+                calibrate_h(ProcessSpec(), ChartSpec(type="ewma", lam=0.2), 50.0, 100, 500, 99, 7)
+
+    def test_infinite_counts_as_alarm(self):
+        from spc_lab.engine.simulate import check_stat
+        check_stat(np.array([np.inf, 1.0]), "x", 1)      # +∞ 不报错（视为超出控制限）
+
+
 def json_text(obj):
     import json
     return json.dumps(obj, ensure_ascii=False)

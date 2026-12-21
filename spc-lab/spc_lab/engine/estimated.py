@@ -49,7 +49,7 @@ import numpy as np
 
 from .charts import ChartSpec, ChartState
 from .process import FaultSpec, ProcessSpec, ProcessState
-from .simulate import make_rng
+from .simulate import check_stat, make_rng
 
 PH1_PURPOSE = 41      # 第一阶段样本
 PH2_PURPOSE = 42      # 第二阶段路径（模拟途径）
@@ -323,6 +323,7 @@ def _run(obj, N: int, h: float, horizon: int) -> Tuple[np.ndarray, np.ndarray]:
     ev = np.zeros(N, dtype=bool)
     for t in range(1, horizon + 1):
         s = obj.step(t)
+        check_stat(s, "控制图", t)
         alarm = s > h
         if alarm.any():
             rl[idx[alarm]] = t
@@ -342,6 +343,7 @@ def _records(obj, N: int, horizon: int, h_stop: float):
     reps, times, vals = [], [], []
     for t in range(1, horizon + 1):
         s = obj.step(t)
+        check_stat(s, "控制图", t)
         better = s > runmax
         if better.any():
             reps.append(idx[better])

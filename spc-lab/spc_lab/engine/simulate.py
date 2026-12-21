@@ -21,6 +21,19 @@ PURPOSE = {"calibration": 1, "validation": 2, "oc": 3}
 CHECK_EVERY = 64   # 每推进这么多步检查一次取消标志、报告一次进度（开销可以忽略）
 
 
+class NaNStatisticError(ValueError):
+    """控制图统计量出现 NaN。NaN 与控制限比较永远为假，以前会被当成“没报警”而静默记为截尾。"""
+
+
+def check_stat(s: np.ndarray, chart: Any, t: int) -> None:
+    """统计量里有 NaN 就报错（与自编统计量、插件的检查一致）；+∞ 视为超出控制限，照常报警。"""
+    if np.isnan(s).any():
+        k = int(np.isnan(s).sum())
+        name = chart.label() if hasattr(chart, "label") else str(chart)
+        raise NaNStatisticError(f"{name}：第 {t} 步有 {k} 条路径的统计量为 NaN（常见原因：除以 0、对负数开方或取对数、"
+                                "协方差矩阵奇异、数值溢出），无法判断是否报警；请检查方法的参数或实现")
+
+
 def make_rng(seed: int, *path: int) -> np.random.Generator:
     """由根种子和用途路径派生独立随机流，保证可复现且各用途互不重叠。"""
     return np.random.default_rng(np.random.SeedSequence([int(seed), *map(int, path)]))
@@ -47,6 +60,7 @@ def simulate_run_lengths(process: ProcessSpec, chart: ChartSpec, h: float, n: in
                 progress(1.0 - idx.size / n)
         x = fault.apply(ps.step(t), t, ps.direction, ps.rng)
         s = cs.update(x[idx] if paired else x, t)
+        check_stat(s, chart, t)
         alarm = s > h
         if alarm.any():
             hit = idx[alarm]
@@ -100,6 +114,7 @@ def simulate_records(process: ProcessSpec, chart: ChartSpec, n: int, horizon: in
             if progress is not None:
                 progress(1.0 - idx.size / n)
         s = cs.update(ps.step(), t)
+        check_stat(s, chart, t)
         better = s > runmax
         if better.any():
             reps.append(idx[better])
