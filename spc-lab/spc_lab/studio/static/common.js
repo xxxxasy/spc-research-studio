@@ -342,7 +342,7 @@ function recentPages() {
 
 // ---------------------------------------------------------------- 右侧“推荐下一步”
 // 固定规则：每页 2–4 条建议。go = 跳到哪一页；focus = 跳过去后滚到哪个元素；kind = 统计分析页选哪种分析；
-// act = 特殊动作（samples：先放入示例数据）。
+// act = 特殊动作（samples：先放入示例数据；repbtn：指到本页结果区 out 上方的“＋ 加入报告”按钮，还没有结果时提示先计算）。
 const NEXT_STEPS = {
   home: [
     { t: "载入示例数据", why: "自带 NIST 公开数据和几份模拟数据，各页功能马上能试。", go: "data", act: "samples" },
@@ -378,7 +378,7 @@ const NEXT_STEPS = {
   cc: [
     { t: "做过程能力分析", why: "过程稳定之后再算 Cp、Cpk 才有意义。", go: "analysis", kind: "capability" },
     { t: "解释超限点", why: "找出变化从哪一行开始、是阶跃还是漂移、哪个变量出问题。", go: "alarm" },
-    { t: "整理进报告", why: "点结果上方的“＋ 加入报告”后，到报告页统一编号、导出。", go: "report" },
+    { t: "整理进报告", why: "点结果上方的“＋ 加入报告”后，到报告页统一编号、导出。", go: "cc", act: "repbtn", out: "ccOut" },
   ],
   opt: [
     { t: "用优化后的参数做偏移扫描", why: "把得到的参数填回控制图，在整串偏移上验证 ARL。", go: "sweep" },
@@ -390,32 +390,32 @@ const NEXT_STEPS = {
     { t: "把这条模拟序列存为数据集", why: "存下来以后，可以在分析页做能力分析和检验。", go: "sim", focus: "saveDs" },
   ],
   sweep: [
-    { t: "加入报告", why: "ARL 表和曲线是论文数值模拟一节的核心，收进报告统一编号导出。", go: "report" },
+    { t: "把结果加入报告", why: "ARL 表和曲线是论文数值模拟一节的核心，收进报告统一编号导出。", go: "sweep", act: "repbtn", out: "swOut" },
     { t: "再做多图对比与故障定位", why: "除了 ARL，再比较检出率、延迟和故障定位。", go: "cmp" },
     { t: "换一种故障再扫一遍", why: "在模拟页改故障类型（方差放大、漂移等），检验结论是否稳健。", go: "sim", focus: "ftype" },
   ],
   cmp: [
     { t: "解释报警，找出根因变量", why: "对比找到差异后，用可解释报警看每次报警的原因。", go: "alarm" },
-    { t: "加入报告", why: "对比表可以直接作为论文里的结果表。", go: "report" },
+    { t: "把结果加入报告", why: "对比表可以直接作为论文里的结果表。", go: "cmp", act: "repbtn", out: "cmpOut" },
     { t: "换成带标签的真实数据再比一次", why: "模拟结论在真实数据上成立，论文才更有说服力。", go: "data" },
   ],
   analysis: [
     { t: "画控制图", why: "检验和能力分析之外，用控制图看过程随时间的变化。", go: "cc" },
     { t: "用一键流程一次跑完", why: "正态性、控制图、过程能力几步一起做，还能换数据重放。", go: "flow" },
-    { t: "加入报告", why: "结果和解读收进报告，一键导出 Word / PDF。", go: "report" },
+    { t: "把结果加入报告", why: "结果和解读收进报告，一键导出 Word / PDF。", go: "analysis", act: "repbtn", out: "anOut" },
   ],
   msa: [
     { t: "解释多元报警", why: "T² 超限之后，进一步看变化从哪行开始、哪个变量出问题。", go: "alarm" },
-    { t: "加入报告", why: "多元图和量具 R&R 的结果收进报告统一导出。", go: "report" },
+    { t: "把结果加入报告", why: "多元图和量具 R&R 的结果收进报告统一导出。", go: "msa", act: "repbtn", out: "msaOut" },
   ],
   alarm: [
-    { t: "加入报告", why: "报警解释可以写进论文的实证分析一节。", go: "report" },
+    { t: "把结果加入报告", why: "报警解释可以写进论文的实证分析一节。", go: "alarm", act: "repbtn", out: "alOut" },
     { t: "在模拟数据上检验定位准确率", why: "用带根因标签的模拟数据，量化解释方法找对变量的比例。", go: "cmp" },
     { t: "设计一个因果数据集", why: "按因果结构注入故障，造出知道答案的测试数据。", go: "causal" },
   ],
   forecast: [
     { t: "解释残差超限的时段", why: "找出变化点和变化类型。", go: "alarm" },
-    { t: "加入报告", why: "预测区间和残差控制图收进报告。", go: "report" },
+    { t: "把结果加入报告", why: "预测区间和残差控制图收进报告。", go: "forecast", act: "repbtn", out: "fcOut" },
   ],
   knowledge: [
     { t: "复现其中一篇论文", why: "在方法设计页最上方上传 PDF，选“复现这篇论文”：读出统计量和模拟设定后重跑，对照论文里的 ARL 表。", go: "method" },
@@ -437,11 +437,11 @@ const NEXT_STEPS = {
     { t: "回到首页看还缺哪个模块", why: "按数据中心、方法设计、仿真实验、案例应用、项目导出的顺序检查一遍。", go: "home" },
   ],
   diagram: [
-    { t: "加入报告", why: "画好的图和其他结果一起编号导出。", go: "report" },
+    { t: "把结果加入报告", why: "画好的图和其他结果一起编号导出。", go: "diagram", act: "repbtn", out: "diagOut" },
     { t: "在研究笔记本里写研究方案", why: "路线图的每一步对应方案里的一个任务。", go: "notebook" },
   ],
   flow: [
-    { t: "加入报告", why: "流程各步的结果可以一起收进报告。", go: "report" },
+    { t: "把结果加入报告", why: "流程各步的结果可以一起收进报告。", go: "flow", act: "repbtn", out: "flowOut" },
     { t: "问 AI 这些结论合起来说明什么", why: "AI 助手会核对数字并给出综合解读（需要你自己的密钥）。", go: "ai" },
   ],
   ai: [
@@ -479,10 +479,41 @@ async function loadSampleData(body = {}) {
   return r;
 }
 // 执行一条建议：跳页、选分析种类、滚动到按钮并闪一下
+// 推荐下一步里的“把结果加入报告”：滚到本页结果上方的“＋ 加入报告”按钮并闪一下（不替你点，旧结果时按钮本来就不能点）
+function nextRepButton(outId) {
+  const out = $(outId);
+  return out ? out.querySelector(":scope > .repbar:not(.alogbar) button") : null;
+}
+function showHintNotice(text) {
+  if (typeof document === "undefined" || !document.body) return;
+  let box = document.getElementById("saveNotice");
+  if (!box) {
+    box = document.createElement("div"); box.id = "saveNotice"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
+    document.body.append(box);
+  }
+  box.className = "save-notice";
+  box.textContent = "";
+  const t = document.createElement("span"); t.textContent = text; box.append(t);
+  const x = document.createElement("button"); x.type = "button"; x.className = "save-notice-x"; x.textContent = "×";
+  x.setAttribute("aria-label", typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭"); x.addEventListener("click", () => box.remove()); box.append(x);
+  clearTimeout(showSaveNotice._t);
+  showSaveNotice._t = setTimeout(() => { if (box.isConnected) box.remove(); }, 8000);
+}
 async function doStep(step) {
   if (!step) return;
   if (step.act === "samples") { try { await loadSampleData(); } catch (e) { console.warn(e); } }
   goPage(step.go);
+  if (step.act === "repbtn") {
+    setTimeout(() => {
+      const b = nextRepButton(step.out);
+      if (!b) { showHintNotice(tr("这一页还没有结果：先算出结果，结果上方就会出现“＋ 加入报告”按钮。")); return; }
+      b.scrollIntoView({ behavior: "smooth", block: "center" });
+      b.classList.remove("pulse"); void b.offsetWidth; b.classList.add("pulse");
+      setTimeout(() => b.classList.remove("pulse"), 2200);
+      if (b.disabled) showHintNotice(tr("结果是旧的或正在计算：先重算，再加入报告。"));
+    }, 60);
+    return;
+  }
   if (step.kind && $("anKind")) { $("anKind").value = step.kind; $("anKind").dispatchEvent(new Event("change")); }
   if (step.focus) {
     let tries = 0;
