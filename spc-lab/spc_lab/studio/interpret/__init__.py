@@ -11,7 +11,7 @@ from __future__ import annotations
 from ._common import (  # noqa: F401
     _B, _f, _p, _pe, ALPHA_DEFAULT, angles, phrase, PHRASES, term_table, TERMS)
 from ._basic import (  # noqa: F401
-    _cap_grade, arl_study, capability, hypothesis, normality, path_demo, TEST_EN)
+    _cap_grade, arl_estimated, arl_study, capability, hypothesis, normality, path_demo, TEST_EN)
 from ._control import (  # noqa: F401
     _ARL_PANEL, _ATTR, _cc_extra, _lbls, _lbls_en, _pareto, _phase1_signals, _RARE, _rule_txt, _run_chart,
     _TEST_MEANING, _TEST_TXT, control_chart)

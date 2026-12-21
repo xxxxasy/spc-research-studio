@@ -1,6 +1,6 @@
 """后台任务：把耗时的计算（偏移扫描、ARL 评价等）放到后台线程里算，网页轮询进度，可以取消。
 
-    POST /api/jobs/start   {"kind": "sweep" | "arl" | "path", "payload": {...原接口的请求体...}}
+    POST /api/jobs/start   {"kind": "sweep" | "arl" | "arl_estimated" | "phase1_size" | "path", "payload": {...原接口的请求体...}}
                            → {"job_id": "...", "state": "queued"}；当前环境不能开后台线程（浏览器里的在线演示）时
                              返回 {"sync": true}，网页改用原来的同步接口
     POST /api/jobs/status  {"job_id"} → {state, progress (0–1), message, seconds, result（完成时）, error, code（出错时）}
@@ -62,6 +62,12 @@ def _kind_fn(kind: str) -> Optional[Callable[[Dict[str, Any]], Dict[str, Any]]]:
     if kind == "path":
         from .api import path_demo
         return path_demo
+    if kind == "arl_estimated":
+        from .phase1_api import arl_estimated
+        return arl_estimated
+    if kind == "phase1_size":
+        from .phase1_api import phase1_size
+        return phase1_size
     return EXTRA_KINDS.get(kind)
 
 
@@ -213,7 +219,8 @@ def start(req: Dict[str, Any]) -> Dict[str, Any]:
     kind = req.get("kind")
     fn = _kind_fn(kind) if isinstance(kind, str) else None
     if fn is None:
-        raise _input_error("任务种类须为 sweep（偏移扫描）、arl（ARL 评价）或 path（单路径演示）")
+        raise _input_error("任务种类须为 sweep（偏移扫描）、arl（ARL 评价）、arl_estimated（估计参数下的 ARL）、"
+                           "phase1_size（第一阶段样本量建议）或 path（单路径演示）")
     payload = req.get("payload")
     if not isinstance(payload, dict):
         raise _input_error("payload 须为 JSON 对象（与原接口的请求体相同）")

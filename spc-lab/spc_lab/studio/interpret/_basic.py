@@ -582,3 +582,125 @@ def path_demo(r: Dict[str, Any]) -> Dict[str, Any]:
     b.add("next", "换几个随机种子看看结论是否稳定，或运行蒙特卡洛比较。",
           "Try a few seeds to see if the picture holds, or run the Monte Carlo comparison.")
     return b.out()
+
+
+def _share(v: Any) -> str:
+    return "—" if v is None else f"{100 * float(v):.1f}%"
+
+
+_LIM_ZH = {"known": "代入法", "aarl": "AARL 调整限", "gicp": "GICP 调整限", "bootstrap": "自助法调整限"}
+_LIM_EN = {"known": "plug-in", "aarl": "AARL-adjusted", "gicp": "GICP-adjusted", "bootstrap": "bootstrap-adjusted"}
+
+
+def arl_estimated(r: Dict[str, Any]) -> Dict[str, Any]:
+    """估计参数模式（/api/arl_estimated）的解读。规则：
+    - 在控：代入法看 AARL₀ 与目标、SDARL₀/目标（≤ 0.1 视为不同第一阶段样本之间足够一致，Zhang et al. 2014）、
+      P(CARL₀ < (1−ε)·目标) 与 p（Saleh et al. 2015）；调整限的 AARL₀ 或 P 是按构造等于目标，不当作独立验证。
+    - 失控：各偏移量下 AARL₁（或条件 CED）最小的图，相差在 2 倍合成标准误内视为并列。"""
+    b = _B()
+    res = r.get("results") or []
+    if not res:
+        b.headline("没有结果。", "No results.", "info")
+        for f in r.get("failed") or []:
+            b.add("cautions", f"{f.get('name')} 没有结果：{f.get('error')}", f"{f.get('name')} has no result: {f.get('error')}")
+        return b.out()
+    st = r.get("settings") or {}
+    target = float(r.get("target_arl0") or 0)
+    eps, pp = float(st.get("eps", 0.1)), float(st.get("p", 0.1))
+    m, n = st.get("m"), st.get("n", 1)
+    thr = (1 - eps) * target
+    risky, spread = [], []
+    for x in res:
+        ic, lim = x.get("ic") or {}, x.get("limits")
+        a0, se, sd, pb = ic.get("aarl"), ic.get("aarl_se") or 0, ic.get("sdarl"), ic.get("p_below")
+        ratio = (sd / target) if (sd is not None and target) else None
+        nm = x.get("name", "?")
+        if lim == "aarl":
+            b.check(None, f"{nm}（{_LIM_ZH[lim]}）：AARL₀ = {_f(a0, 1)} 按构造等于目标 {_f(target, 0)}，不是独立验证",
+                    f"{nm} ({_LIM_EN[lim]}): AARL₀ = {_f(a0, 1)} equals the target {_f(target, 0)} by construction, not an independent check")
+        else:
+            ok0 = a0 is not None and a0 >= target - 2 * se
+            b.check(ok0, f"{nm}（{_LIM_ZH.get(lim, lim)}）：AARL₀ = {_f(a0, 1)} ± {_f(se, 1)}（目标 {_f(target, 0)}）",
+                    f"{nm} ({_LIM_EN.get(lim, lim)}): AARL₀ = {_f(a0, 1)} ± {_f(se, 1)} (target {_f(target, 0)})")
+        if lim == "gicp":
+            b.check(None, f"{nm}：P(CARL₀ < {_f(thr, 1)}) = {_f(pb, 3)} 按构造约等于 p = {_f(pp, 2)}",
+                    f"{nm}: P(CARL₀ < {_f(thr, 1)}) = {_f(pb, 3)} is about p = {_f(pp, 2)} by construction")
+        elif pb is not None:
+            okp = pb <= pp + 2 * (ic.get("p_below_se") or 0)
+            b.check(okp, f"{nm}：{_share(pb)} 的第一阶段样本让在控条件 ARL 低于 {_f(thr, 1)}（容许 p = {_f(pp, 2)}）",
+                    f"{nm}: {_share(pb)} of Phase I samples give an in-control conditional ARL below {_f(thr, 1)} (allowed p = {_f(pp, 2)})")
+            if not okp:
+                risky.append(nm)
+        if ratio is not None:
+            b.check(ratio <= 0.1, f"{nm}：SDARL₀ / 目标 = {_f(ratio, 2)}（≤ 0.1 时不同第一阶段样本给出的误报水平足够一致）",
+                    f"{nm}: SDARL₀ / target = {_f(ratio, 2)} (≤ 0.1 means different Phase I samples give similar false-alarm rates)")
+            if ratio > 0.1:
+                spread.append(nm)
+    # 失控比较
+    oc_kind = r.get("oc_kind") or "ARL1"
+    mzh, men = ("条件检测延迟 CED", "conditional expected delay (CED)") if oc_kind == "CED" else ("AARL₁", "AARL₁")
+    deltas = [o["delta"] for o in res[0].get("oc", [])]
+    winners = []
+    for j, d in enumerate(deltas):
+        vals = []
+        for x in res:
+            o = x["oc"][j] if j < len(x.get("oc", [])) else {}
+            if o.get("aarl") is not None:
+                vals.append((o["aarl"], x["name"], o.get("aarl_se") or 0))
+        if not vals:
+            continue
+        vals.sort()
+        group = _tie_group(vals)
+        winners.append({g[1] for g in group})
+        if len(group) > 1:
+            b.add("findings", f"δ = {_f(d, 2)}：" + "、".join(f"{g[1]}（{_f(g[0], 2)}）" for g in group) + " 相差在蒙特卡洛误差内，视为相当。",
+                  f"δ = {_f(d, 2)}: " + ", ".join(f"{g[1]} ({_f(g[0], 2)})" for g in group) + " are within Monte Carlo error; treat them as tied.")
+        else:
+            b.add("findings", f"δ = {_f(d, 2)}：{vals[0][1]} 最快，{mzh} = {_f(vals[0][0], 2)}（各第一阶段样本的平均）。",
+                  f"δ = {_f(d, 2)}: {vals[0][1]} is fastest, {men} = {_f(vals[0][0], 2)} (averaged over Phase I samples).")
+    lvl = "warn" if (risky or spread) else "good"
+    if risky:
+        b.headline(f"估计参数会让误报明显多于设计：{'、'.join(risky)} 有超过 p = {_f(pp, 2)} 的第一阶段样本使在控 ARL 低于 {_f(thr, 1)}。",
+                   f"Estimating the parameters makes false alarms clearly more frequent than designed: for {', '.join(risky)} more than p = {_f(pp, 2)} of Phase I samples give an in-control ARL below {_f(thr, 1)}.", lvl)
+    elif spread:
+        b.headline(f"平均误报水平达标，但不同第一阶段样本之间差别大（SDARL₀ / 目标 > 0.1）：{'、'.join(spread)}。",
+                   f"The average false-alarm level is on target, but it varies a lot between Phase I samples (SDARL₀ / target > 0.1): {', '.join(spread)}.", lvl)
+    else:
+        b.headline(f"第一阶段 m = {m}{'' if n == 1 else f'（子组大小 {n}）'} 时，所有图的在控表现都稳定达标。",
+                   f"With m = {m} Phase I {'observations' if n == 1 else f'subgroups of size {n}'}, every chart's in-control performance is on target and stable.", lvl)
+    common = set.intersection(*winners) if winners else set()
+    if common and len(res) > 1:
+        top = sorted(common)[0]
+        b.add("findings", f"在所有偏移量下 {top} 都最快或并列最快。", f"{top} is fastest or tied for fastest at every shift size.")
+    for x in res:
+        if x.get("known_arl1") and x.get("oc"):
+            k1 = x["known_arl1"][0]
+            o1 = x["oc"][0]
+            if k1 and o1.get("aarl"):
+                b.add("findings", f"{x['name']}：δ = {_f(o1['delta'], 2)} 时，参数已知的 ARL₁ = {_f(k1, 2)}，估计参数下平均为 {_f(o1['aarl'], 2)}。",
+                      f"{x['name']}: at δ = {_f(o1['delta'], 2)} the known-parameter ARL₁ is {_f(k1, 2)}; with estimated parameters it averages {_f(o1['aarl'], 2)}.")
+                break
+    if any(x.get("limits") in ("aarl", "gicp") for x in res):
+        b.add("cautions", "调整限是在同一批第一阶段样本上求出来的，调整后的 AARL₀ 或 P(低于) 按构造等于目标；要独立验证请换一个随机种子再跑一次（用表里的 h）。",
+              "Adjusted limits are solved on the same Phase I samples, so the adjusted AARL₀ or P(below) equals the target by construction; to check independently, rerun with another seed (using the h in the table).")
+    if any((x.get("ic") or {}).get("approx") for x in res):
+        b.add("cautions", "模拟途径的 SDARL 和分位数扣除了内层模拟噪声（近似）；内层路径越多越准。",
+              "On the simulation route the SDARL and quantiles have the inner simulation noise removed (approximate); more inner paths make them more accurate.")
+    cens = [x["name"] for x in res if (x.get("ic") or {}).get("censored")]
+    if cens:
+        b.add("cautions", "有在控路径到最大长度仍未报警（截断），AARL₀ 是受限均值，真实值会更大：" + "、".join(cens),
+              "Some in-control runs hit the maximum length without an alarm (censored); AARL₀ is a restricted mean and the true value is larger: " + ", ".join(cens))
+    for f in r.get("failed") or []:
+        b.level = "warn"
+        b.add("cautions", f"{f.get('name')} 没有结果：{f.get('error')}", f"{f.get('name')} has no result: {f.get('error')}")
+    b.add("cautions", "第一阶段样本假定来自在控过程、相互独立；实际第一阶段里混入失控点时，估计偏差会更大。",
+          "The Phase I sample is assumed in control and independent; if real Phase I data contain out-of-control points, the estimation error is larger.")
+    if risky:
+        b.add("next", "把“控制限方法”改成 GICP 调整限（保证大多数第一阶段样本下误报不明显偏多），或增大第一阶段样本量 m。",
+              "Switch the limit method to GICP-adjusted limits (so that most Phase I samples do not give clearly more false alarms), or increase the Phase I size m.")
+    if spread:
+        b.add("next", "点“第一阶段样本量建议”，找让 SDARL₀ / 目标 ≤ 0.1 的最小 m。",
+              "Use 'Phase I sample size' to find the smallest m with SDARL₀ / target ≤ 0.1.")
+    b.add("next", "用相同种子可以复现这组结果；比较两种设置时保持种子相同（共同随机数）。",
+          "The same seed reproduces these results; keep the seed fixed when comparing two settings (common random numbers).")
+    return b.out()
