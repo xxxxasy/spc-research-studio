@@ -109,6 +109,10 @@ def obs_cdf(process: ProcessSpec, fault_type: str = "none", delta: float = 0.0):
 
 
 # ====================================================================== 马尔可夫链
+class UnreachableLimitError(ValueError):
+    """马尔可夫链：两侧（或唯一的一侧）都永远到不了控制限，ARL 为无穷大。"""
+
+
 def markov_unsupported(process: ProcessSpec, chart: ChartSpec) -> Optional[str]:
     """不能用马尔可夫链（或闭式解）时返回中文原因，可以时返回 None。"""
     if getattr(process, "dim", 1) > 1:
@@ -143,8 +147,7 @@ def _ewma_arl(G, lam: float, h: float, n: int) -> float:
     c = edges[:-1] + w / 2.0
     gb = G((edges[None, :] - (1.0 - lam) * c[:, None]) / lam)
     q = np.diff(gb, axis=1)
-    arl = np.linalg.solve(np.eye(n) - q, np.ones(n))
-    return float(arl[n // 2])
+    return _absorb_arl(q, n // 2)
 
 
 def _cusum_one_sided(G, k: float, h: float, n: int) -> float:
@@ -158,8 +161,27 @@ def _cusum_one_sided(G, k: float, h: float, n: int) -> float:
     up = v[j - i + n]
     lo = np.where(j == 0, 0.0, v[np.maximum(j - i - 1 + n, 0)])
     q = up - lo
-    arl = np.linalg.solve(np.eye(n) - q, np.ones(n))
-    return float(arl[0])
+    return _absorb_arl(q, 0)
+
+
+# 每一步离开继续区间的概率都低于这个值时，视为永远到不了控制限（ARL = ∞）
+_EXIT_EPS = 1e-14
+
+
+def _absorb_arl(q: np.ndarray, start: int) -> float:
+    """继续区间内转移矩阵 q 的吸收时间期望（从状态 start 出发）。
+
+    有下界（或上界）的噪声（如 gamma、对数正态）下，CUSUM 的某一侧可能永远到不了 h：每个状态的
+    转移概率之和都是 1，I − Q 奇异。这时返回 ∞（两侧合成时 1/∞ = 0），而不是抛 LinAlgError。"""
+    exit_p = 1.0 - q.sum(axis=1)
+    if not np.any(exit_p > _EXIT_EPS):
+        return math.inf
+    try:
+        arl = np.linalg.solve(np.eye(q.shape[0]) - q, np.ones(q.shape[0]))
+    except np.linalg.LinAlgError:
+        return math.inf
+    a = float(arl[start])
+    return a if math.isfinite(a) and a > 0 else math.inf
 
 
 def arl_markov(chart: ChartSpec, process: ProcessSpec, h: float, delta: float = 0.0,
@@ -185,7 +207,11 @@ def arl_markov(chart: ChartSpec, process: ProcessSpec, h: float, delta: float = 
         return _ewma_arl(G, chart.lam, h, n)
     up = _cusum_one_sided(G, chart.k, h, n)
     dn = _cusum_one_sided(lambda x: 1.0 - G(-np.asarray(x, dtype=float)), chart.k, h, n)  # −y 的分布
-    return 1.0 / (1.0 / up + 1.0 / dn)
+    if math.isinf(up) and math.isinf(dn):
+        raise UnreachableLimitError(
+            f"{chart.label()}：在这个噪声分布和偏移下，上下两侧的 CUSUM 都不可达控制限 h = {h:.4g}"
+            "（每一步的增量都到不了参考值 k），ARL 为无穷大；请减小 k 或改用其他噪声设置")
+    return 1.0 / (1.0 / up + 1.0 / dn)        # 一侧不可达时该侧 1/ARL = 0
 
 
 def _solve_h(f: Callable[[float], float], target: float, h0: float, tol: float = 1e-9) -> Tuple[float, int]:

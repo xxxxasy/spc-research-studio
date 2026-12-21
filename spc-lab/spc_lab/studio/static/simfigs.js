@@ -300,6 +300,7 @@
     const cw = (W - L - R) / nCo, ch = Math.min(40, Math.max(26, 260 / nR)), H = T0 + ch * nR + B;
     const svg = svgBox(W, H);
     const all = d.cells.flat().map(c => c.arl).filter(v => v > 0);
+    if (!all.length) all.push(1);   // 全部格子都不可达或校准失败：色标退化为一个值，格子显示“—”
     const lo = Math.log10(Math.min(...all)), hi = Math.log10(Math.max(...all));
     const tt = v => (hi - lo < 1e-9 ? 0.5 : (Math.log10(v) - lo) / (hi - lo));
     const rowName = d.param === "lambda" ? "λ" : "k", colName = d.col_param === "L" ? "L" : "δ";
@@ -331,6 +332,10 @@
     return svg;
   }
   function capHeat(d) {
+    const extra = (d.notes && d.notes.length) ? T("灰色“—”格子：", " Grey “—” cells: ") + d.notes.join(T("；", "; ")) : "";
+    return capHeat0(d) + extra;
+  }
+  function capHeat0(d) {
     const m = d.method === "markov" ? T("Brook–Evans 马尔可夫链（无蒙特卡洛误差）", "the Brook–Evans Markov chain (no Monte Carlo error)") : T("蒙特卡洛", "Monte Carlo");
     if (d.col_param === "L") return T(`EWMA 在 λ × L 网格上的 ${d.delta ? "ARL（δ = " + d.delta + "）" : "在控 ARL₀"}，用${m}计算；控制限不校准，L 即标准化统计量的控制限。加框的格子与目标 ARL₀ = ${d.target_arl0} 相差不超过 10%。`,
       `EWMA ${d.delta ? "ARL at δ = " + d.delta : "in-control ARL₀"} over a λ × L grid, computed with ${m}; limits are not calibrated (L is the limit of the standardized statistic). Framed cells are within 10% of the target ARL₀ = ${d.target_arl0}.`);

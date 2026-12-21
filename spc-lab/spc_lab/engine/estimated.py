@@ -202,9 +202,31 @@ def _ewma_carl(F, lam: float, h: float, a: np.ndarray, b: np.ndarray, states: in
         aa, bb = a[s:s + 64, None, None], b[s:s + 64, None, None]
         gb = F((base[None] - aa) / bb)
         q = np.diff(gb, axis=2)
-        arl = np.linalg.solve(eye[None] - q, np.ones((q.shape[0], n, 1)))
-        out[s:s + 64] = arl[:, n // 2, 0]
+        out[s:s + 64] = _absorb_batch(q, n // 2)
     return out
+
+
+def _absorb_batch(q: np.ndarray, start: int) -> np.ndarray:
+    """批量吸收时间期望（与 calibrate._absorb_arl 同一口径）：某一份估计下永远离不开继续区间
+    （有界噪声、该侧不可达）时记为 ∞，不让整批 np.linalg.solve 因一个奇异矩阵失败。"""
+    rows, n = q.shape[0], q.shape[1]
+    out = np.full(rows, np.inf)
+    ok = np.any(1.0 - q.sum(axis=2) > 1e-14, axis=1)
+    if ok.any():
+        eye = np.eye(n)[None]
+        try:
+            arl = np.linalg.solve(eye - q[ok], np.ones((int(ok.sum()), n, 1)))[:, start, 0]
+        except np.linalg.LinAlgError:
+            arl = np.array([_absorb_one(qq, start) for qq in q[ok]])
+        out[ok] = np.where(np.isfinite(arl) & (arl > 0), arl, np.inf)
+    return out
+
+
+def _absorb_one(q: np.ndarray, start: int) -> float:
+    try:
+        return float(np.linalg.solve(np.eye(q.shape[0]) - q, np.ones(q.shape[0]))[start])
+    except np.linalg.LinAlgError:
+        return math.inf
 
 
 def _cusum_one(G, k: float, h: float, n: int, rows: int) -> np.ndarray:
@@ -217,8 +239,7 @@ def _cusum_one(G, k: float, h: float, n: int, rows: int) -> np.ndarray:
     up = v[:, j - i + n]
     lo = np.where(j == 0, 0.0, v[:, np.maximum(j - i - 1 + n, 0)])
     q = up - lo
-    arl = np.linalg.solve(np.eye(n)[None] - q, np.ones((rows, n, 1)))
-    return arl[:, 0, 0]
+    return _absorb_batch(q, 0)
 
 
 def _cusum_carl(F, k: float, h: float, a: np.ndarray, b: np.ndarray, states: int) -> np.ndarray:
@@ -228,7 +249,8 @@ def _cusum_carl(F, k: float, h: float, a: np.ndarray, b: np.ndarray, states: int
         aa, bb = a[s:s + 64, None], b[s:s + 64, None]
         up = _cusum_one(lambda x: F((x - aa) / bb), k, h, n, aa.shape[0])
         dn = _cusum_one(lambda x: 1.0 - F((-x - aa) / bb), k, h, n, aa.shape[0])
-        out[s:s + 64] = 1.0 / (1.0 / up + 1.0 / dn)
+        with np.errstate(divide="ignore"):
+            out[s:s + 64] = 1.0 / (1.0 / up + 1.0 / dn)       # 一侧不可达：该侧 1/ARL = 0；两侧都不可达：∞
     return out
 
 
