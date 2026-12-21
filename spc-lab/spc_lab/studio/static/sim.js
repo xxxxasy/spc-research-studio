@@ -293,7 +293,13 @@ function renderKnownArl(res, out) {
   tbl.append(hr);
   const val = o => cyc ? o.steady_ced : (useCed ? o.ced : o.arl);
   const sev = o => cyc ? o.steady_ced_se : (useCed ? o.ced_mcse : o.mcse);
-  const best = res.results[0].oc.map((_, j) => Math.min(...res.results.map(r => val(r.oc[j]) ?? Infinity)));
+  // 每个偏移：最小值，以及与最小值相差在 2·√(SE₁² + SE₂²) 以内的图（视为并列，一起加粗）
+  const best = res.results[0].oc.map((_, j) => {
+    let bv = Infinity, bs = 0;
+    res.results.forEach(r => { const v = val(r.oc[j]); if (v != null && v < bv) { bv = v; bs = sev(r.oc[j]) ?? 0; } });
+    return { v: bv, se: bs };
+  });
+  const tied = (o, j) => { const v = val(o); return v != null && Number.isFinite(best[j].v) && v - best[j].v <= 2 * Math.hypot(best[j].se, sev(o) ?? 0); };
   const statusText = { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" };
   res.results.forEach(r => {
     const tr = el("tr");
@@ -305,7 +311,7 @@ function renderKnownArl(res, out) {
       let txt = v == null ? "—" : `${v.toFixed(2)} ± ${(se ?? 0).toFixed(2)}`;
       if (o.arl_train_sd != null && !useCed) txt += `；训练间 SD ${o.arl_train_sd.toFixed(2)}，总 SE ${o.arl_train_se.toFixed(2)}`;
       const td = el("td", {}, txt);
-      if (v != null && v === best[j]) td.style.fontWeight = "700";
+      if (tied(o, j)) td.style.fontWeight = "700";
       tr.append(td);
     });
     tbl.append(tr);
@@ -313,7 +319,7 @@ function renderKnownArl(res, out) {
   out.append(insightBlock(res.interpretation, "arl_study", res));
   renderFailed(out, res.failed);
   if (res.arl_kind) out.append(el("p", { class: "small" }, "口径：" + res.arl_kind.zh));
-  out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"
+  out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"
     + (cyc ? " 表中为循环稳态检测延迟。" : useCed ? " 表中为条件检测延迟 CED。" : "")));
   const ml = res.results.filter(r => r.ml);
   if (ml.length) {

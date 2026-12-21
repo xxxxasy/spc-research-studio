@@ -1,31 +1,45 @@
 """正态性、过程能力、假设检验、蒙特卡洛 ARL、单条路径的解读。"""
 from __future__ import annotations
 
-from typing import Any, Dict
+import math
+import re
+from typing import Any, Dict, List, Optional
 
 from ._common import ALPHA_DEFAULT, _B, _f, _pe, phrase
 
 
 # ---------------------------------------------------------------- 正态性
 def normality(r: Dict[str, Any]) -> Dict[str, Any]:
+    """按样本量分级：n < 8 无法判断；8 ≤ n < 30 把握度低；n ≥ 30 正常；n 很大时轻微偏离也会显著。
+    “没有拒绝”从不写成“是正态”。"""
     b = _B()
     sw, ad, ds = r.get("shapiro_wilk") or {}, r.get("anderson_darling") or {}, r.get("describe") or {}
-    n = ds.get("n") or ad.get("n") or 0
+    n = ds.get("n") or ad.get("n") or sw.get("n") or 0
     p_sw, p_ad = sw.get("p"), ad.get("p")
     ps = [p for p in (p_sw, p_ad) if p is not None]
     reject = any(p < ALPHA_DEFAULT for p in ps)
-    if not ps:
-        b.headline("样本太少，无法检验正态性。", "Too few values to test normality.", "warn")
-    elif reject:
-        b.headline("数据很可能不服从正态分布。", "The data are probably not normally distributed.", "warn")
+    tiny = (not ps) or (n and n < 8)
+    if reject:
+        if n and n < 8:
+            b.headline(f"数据很可能不服从正态分布（只有 {n} 个值，结论仍需更多数据确认）。",
+                       f"The data are probably not normally distributed (only {n} values; more data are needed to confirm).", "warn")
+        else:
+            b.headline("数据很可能不服从正态分布。", "The data are probably not normally distributed.", "warn")
+    elif tiny:
+        b.headline(f"样本太少（{n} 个值），无法判断分布。" if n else "样本太少，无法判断分布。",
+                   f"Too few values ({n}) to judge the distribution." if n else "Too few values to judge the distribution.", "warn")
+    elif n < 30:
+        b.headline(f"没有拒绝正态假设（样本较少，n = {n}，把握度低）。",
+                   f"Normality is not rejected (small sample, n = {n}, so the test has little power).", "info")
     else:
-        b.headline("没有发现偏离正态的证据，可以按正态处理。",
-                   "No evidence against normality; treating the data as normal is reasonable.", "good")
+        b.headline("没有拒绝正态假设。", "Normality is not rejected.", "good")
     if p_sw is not None:
-        b.check(p_sw >= ALPHA_DEFAULT, f"Shapiro-Wilk {_pe(p_sw)}（≥ 0.05 视为正态）",
-                f"Shapiro-Wilk {_pe(p_sw)} (≥ 0.05 treated as normal)")
+        b.check(p_sw >= ALPHA_DEFAULT, f"Shapiro-Wilk {_pe(p_sw)}（≥ 0.05：没有拒绝正态）",
+                f"Shapiro-Wilk {_pe(p_sw)} (≥ 0.05: normality not rejected)")
     if p_ad is not None:
         b.check(p_ad >= ALPHA_DEFAULT, f"Anderson-Darling {_pe(p_ad)}", f"Anderson-Darling {_pe(p_ad)}")
+    elif n and n < 8:
+        b.check(None, "Anderson-Darling 检验需要至少 8 个值，没有计算", "The Anderson-Darling test needs at least 8 values and was not run")
     sk, ku = ds.get("skewness"), ds.get("kurtosis")
     if sk is not None:
         if abs(sk) >= 1:
@@ -39,11 +53,14 @@ def normality(r: Dict[str, Any]) -> Dict[str, Any]:
     if ku is not None and abs(ku) >= 1:
         b.add("findings", f"超额峰度 {_f(ku, 2)}，尾部比正态{'更厚' if ku > 0 else '更薄'}。",
               f"Excess kurtosis {_f(ku, 2)}: tails are {'heavier' if ku > 0 else 'lighter'} than normal.")
-    if n and n < 20:
+    if n and n < 30:
         b.add("cautions", f"样本只有 {n} 个，检验的把握度低：“没有拒绝”不等于“证明是正态”。",
               f"Only {n} values: the test has little power, so 'not rejected' does not prove normality.")
+    elif not reject:
+        b.add("cautions", "“没有拒绝正态假设”只说明数据和正态不矛盾，不等于证明数据就是正态；请结合正态概率图看。",
+              "'Normality not rejected' only means the data do not contradict normality; it does not prove it. Check the probability plot.")
     if n and n > 2000:
-        b.add("cautions", f"样本有 {n} 个，很小的偏离也会显著；请结合概率图看偏离是否有实际影响。",
+        b.add("cautions", f"样本有 {n} 个，很轻微的偏离也会被判为显著；请结合概率图看偏离是否有实际影响。",
               f"With {n} values even tiny departures are significant; check the probability plot for practical impact.")
     b.add("cautions", "如果数据有时间顺序，先看控制图：过程不稳定（有偏移、漂移或自相关）时，正态性检验的结论没有意义。",
           "If the data are time-ordered, check a control chart first: when the process is unstable (shifts, drift, autocorrelation), a normality test is not meaningful.")
@@ -52,8 +69,21 @@ def normality(r: Dict[str, Any]) -> Dict[str, Any]:
               "For capability analysis choose the Box-Cox transform, or use nonparametric tests.")
         b.add("next", "画单值控制图时注意误报会增多；EWMA 对非正态更稳健。",
               "Individuals charts give more false alarms on non-normal data; EWMA is more robust.")
+        if n and n > 2000:
+            b.add("next", "样本很大时先看概率图：如果偏离很轻微，按正态计算的结果可能仍然够用。",
+                  "With a very large sample, look at the probability plot first: if the departure is slight, normal-theory results may still be adequate.")
+    elif tiny:
+        b.add("next", "先多收集数据（至少 8 个才能做 Anderson-Darling 检验，30 个以上结论才比较可靠），或改用不依赖正态的方法（如符号检验、Wilcoxon 检验）。",
+              "Collect more data first (at least 8 for the Anderson-Darling test, 30+ for a reliable conclusion), or use methods that do not assume normality (sign or Wilcoxon tests).")
+        b.add("next", "这么少的数据不建议直接做过程能力分析。", "With this few values, do not go straight to a capability analysis.")
+    elif n < 30:
+        b.add("next", "结合正态概率图看点是否大致落在直线上；能多收集数据就多收集，再重新检验。",
+              "Check whether the points on the probability plot lie roughly on a line; collect more data if you can and test again.")
+        b.add("next", "可以做 t 检验；做过程能力分析时注意样本偏少，指数的置信区间会很宽。",
+              "A t-test is reasonable; for capability analysis note the small sample, so the index intervals will be wide.")
     else:
-        b.add("next", "可以直接做过程能力分析或 t 检验。", "You can go on to capability analysis or t-tests.")
+        b.add("next", "可以继续做过程能力分析或 t 检验；正态概率图可以帮助确认尾部有没有偏离。",
+              "You can go on to capability analysis or t-tests; the probability plot helps confirm the tails do not depart.")
     return b.out()
 
 
@@ -68,7 +98,22 @@ def _cap_grade(v: float) -> tuple:
     return "bad", "不达标（< 1.00）", "not capable (< 1.00)"
 
 
+def _conf_pct(c: Any) -> str:
+    try:
+        return f"{float(c) * 100:g}%"
+    except (TypeError, ValueError):
+        return "95%"
+
+
+def _ci_row(r: Dict[str, Any], name: str) -> Optional[Dict[str, Any]]:
+    for row in (r.get("ci") or {}).get("rows") or []:
+        if row.get("index") == name:
+            return row
+    return None
+
+
 def capability(r: Dict[str, Any]) -> Dict[str, Any]:
+    """按样本量分级（n < 30 只作参考，30 ≤ n < 100 标“样本偏少”）；过程不稳定或有明显自相关时降为警告并以 Ppk 为主。"""
     b = _B()
     w, o = r.get("within") or {}, r.get("overall") or {}
     cpk, ppk, cp, pp = w.get("Cpk"), o.get("Ppk"), w.get("Cp"), o.get("Pp")
@@ -76,27 +121,81 @@ def capability(r: Dict[str, Any]) -> Dict[str, Any]:
     if main is None:
         b.headline("没有规格限，无法计算能力指数。", "No specification limits, so no capability index.", "info")
         return b.out()
+    n = r.get("n") or 0
+    stab = r.get("stability") or {}
+    unstable = bool(stab.get("unstable"))
+    citab = r.get("ci") or {}
+    conf = citab.get("conf") or o.get("conf") or 0.95
+    cpct = _conf_pct(conf)
+    one_sided = citab.get("bound") == "lower"
     lvl, gz, ge = _cap_grade(main)
     name = "Cpk" if cpk is not None else "Ppk"
-    if lvl == "good":
-        b.headline(f"过程能力{gz[:2]}：{name} = {_f(main, 2)}。", f"The process is capable: {name} = {_f(main, 2)}.", lvl)
-    elif lvl == "warn":
-        b.headline(f"过程能力勉强：{name} = {_f(main, 2)}，低于常用的 1.33。",
-                   f"Capability is marginal: {name} = {_f(main, 2)}, below the usual 1.33.", lvl)
+    if unstable and ppk is not None:
+        # 不稳定时组内（短期）σ 不代表实际波动，Cpk 会高估；以整体的 Ppk 为主
+        plvl = _cap_grade(ppk)[0]
+        cz = f"（Cpk = {_f(cpk, 2)} 只反映短期波动，会高估实际能力）" if cpk is not None else ""
+        ce = f" (Cpk = {_f(cpk, 2)} reflects only short-term variation and overstates the real capability)" if cpk is not None else ""
+        b.headline(f"过程不稳定或有明显自相关，能力指数不可靠：以 Ppk = {_f(ppk, 2)} 为准{cz}。",
+                   f"The process is unstable or clearly autocorrelated, so the indices are unreliable: rely on Ppk = {_f(ppk, 2)}{ce}.",
+                   "bad" if plvl == "bad" else "warn")
+    elif n and n < 30:
+        row = _ci_row(r, name)
+        lo = row.get("lower") if row else None
+        lz = ((f"，单侧 {cpct} 置信下限 {_f(lo, 2)}" if one_sided else f"，{cpct} 置信区间下限 {_f(lo, 2)}") if lo is not None else "")
+        le = ((f", one-sided {cpct} lower confidence limit {_f(lo, 2)}" if one_sided else f", lower end of the {cpct} CI {_f(lo, 2)}") if lo is not None else "")
+        b.headline(f"样本太少（n = {n}），能力指数只作参考：{name} = {_f(main, 2)}{lz}。",
+                   f"Too few values (n = {n}); treat the index as a rough guide only: {name} = {_f(main, 2)}{le}.",
+                   "bad" if lvl == "bad" else "warn")
     else:
-        b.headline(f"过程能力不足：{name} = {_f(main, 2)}，会产生较多不合格品。",
-                   f"The process is not capable: {name} = {_f(main, 2)}; expect many nonconforming parts.", lvl)
+        sz = "（样本偏少）" if n and n < 100 else ""
+        se = " (small sample)" if n and n < 100 else ""
+        if lvl == "good":
+            b.headline(f"过程能力{gz[:2]}：{name} = {_f(main, 2)}{sz}。", f"The process is capable: {name} = {_f(main, 2)}{se}.", lvl)
+        elif lvl == "warn":
+            b.headline(f"过程能力勉强：{name} = {_f(main, 2)}，低于常用的 1.33{sz}。",
+                       f"Capability is marginal: {name} = {_f(main, 2)}, below the usual 1.33{se}.", lvl)
+        else:
+            b.headline(f"过程能力不足：{name} = {_f(main, 2)}，会产生较多不合格品{sz}。",
+                       f"The process is not capable: {name} = {_f(main, 2)}; expect many nonconforming parts{se}.", lvl)
+    if unstable:
+        why_z, why_e = [], []
+        if stab.get("lag1_notable"):
+            why_z.append(f"一阶自相关 {_f(stab.get('lag1'), 2)}")
+            why_e.append(f"lag-1 autocorrelation {_f(stab.get('lag1'), 2)}")
+        if stab.get("beyond_notable"):
+            cz_ = "单值图" if stab.get("chart") == "I" else "X̄ 图"
+            ce_ = "individuals chart" if stab.get("chart") == "I" else "X̄ chart"
+            why_z.append(f"{cz_}有 {stab.get('n_beyond')} 个点超出 3σ 控制限（在控时预计约 {_f(stab.get('expected_beyond'), 1)} 个）")
+            why_e.append(f"{stab.get('n_beyond')} point(s) beyond the 3σ limits of the {ce_} (about {_f(stab.get('expected_beyond'), 1)} expected in control)")
+        b.check(False, "稳定性：" + "；".join(why_z), "Stability: " + "; ".join(why_e))
+        b.add("cautions", "能力指数假设过程稳定、各点独立。正自相关或均值漂移时，组内（移动极差或子组内）σ 偏小，Cpk 会明显高于实际能力；这时 Ppk 更接近实际，但也只描述这批数据。",
+              "Capability indices assume a stable process with independent points. With positive autocorrelation or a drifting mean the within (moving-range or subgroup) σ is too small and Cpk overstates the real capability; Ppk is closer to reality but describes only this data set.")
+        b.add("next", "先用控制图（单值图或 X̄ 图）找出不稳定的原因并消除；有自相关时可到“预测”页用时间序列模型处理，再评价能力。",
+              "First find and remove the causes of instability with a control chart (individuals or X̄); for autocorrelation, model it on the Forecast page, then assess capability.")
+    elif stab.get("lag1") is not None:
+        b.check(True, f"稳定性：一阶自相关 {_f(stab.get('lag1'), 2)}，超出 3σ 的点 {stab.get('n_beyond', 0)} 个，没有发现明显不稳定",
+                f"Stability: lag-1 autocorrelation {_f(stab.get('lag1'), 2)}, {stab.get('n_beyond', 0)} point(s) beyond 3σ, no clear instability")
     if cpk is not None:
         g = _cap_grade(cpk)
         b.check(cpk >= 1.33, f"Cpk（组内，短期）= {_f(cpk, 2)}，{g[1]}", f"Cpk (within, short-term) = {_f(cpk, 2)}, {g[2]}")
     if ppk is not None:
         g = _cap_grade(ppk)
-        ci = o.get("Ppk_ci")
-        cz = f"，95% 置信区间 {_f(ci[0], 2)}–{_f(ci[1], 2)}" if ci else ""
-        ce = f", 95% CI {_f(ci[0], 2)}–{_f(ci[1], 2)}" if ci else ""
+        row = _ci_row(r, "Ppk")
+        if row and (row.get("lower") is not None or row.get("upper") is not None):
+            lo, hi = row.get("lower"), row.get("upper")
+        else:
+            ci = o.get("Ppk_ci")
+            lo, hi = (ci[0], ci[1]) if ci else (None, None)
+            one_sided = False
+        if lo is not None and hi is None or one_sided and lo is not None:
+            cz, ce = f"，单侧 {cpct} 置信下限 {_f(lo, 2)}", f", one-sided {cpct} lower confidence limit {_f(lo, 2)}"
+        elif lo is not None and hi is not None:
+            cz, ce = f"，{cpct} 置信区间 {_f(lo, 2)}–{_f(hi, 2)}", f", {cpct} CI {_f(lo, 2)}–{_f(hi, 2)}"
+        else:
+            cz = ce = ""
         b.check(ppk >= 1.33, f"Ppk（整体，长期）= {_f(ppk, 2)}，{g[1]}{cz}", f"Ppk (overall, long-term) = {_f(ppk, 2)}, {g[2]}{ce}")
-        if ci and ci[0] < 1.33 <= ppk:
-            b.add("cautions", "Ppk 的点估计达标，但置信区间下限低于 1.33，样本还不足以确认达标。",
+        if lo is not None and lo < 1.33 <= ppk:
+            b.add("cautions", "Ppk 的点估计达标，但置信下限低于 1.33，样本还不足以确认达标。",
                   "The Ppk estimate meets 1.33 but its lower confidence limit does not; more data are needed to confirm.")
     if cp is not None and cpk is not None and cp - cpk > 0.2:
         b.add("findings", f"Cp = {_f(cp, 2)} 明显高于 Cpk = {_f(cpk, 2)}：过程均值偏离规格中心。把均值调回中心，Cpk 最多可升到 {_f(cp, 2)}。",
@@ -105,10 +204,11 @@ def capability(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("findings", "过程基本居中（Cp 与 Cpk 接近）；要提高能力需要减小波动。",
               "The process is roughly centered (Cp ≈ Cpk); improving capability means reducing variation.")
     if cpk and ppk and ppk < 0.85 * cpk:
-        b.add("findings", f"Ppk（{_f(ppk, 2)}）比 Cpk（{_f(cpk, 2)}）低很多：长期波动大于短期波动，过程可能有偏移或漂移。",
-              f"Ppk ({_f(ppk, 2)}) is much lower than Cpk ({_f(cpk, 2)}): long-term variation exceeds short-term, suggesting shifts or drift.")
-        b.add("next", "先用控制图检查过程是否稳定，找到并消除偏移原因后再评价能力。",
-              "Check stability with a control chart first; remove the causes of shifts before judging capability.")
+        b.add("findings", f"Ppk（{_f(ppk, 2)}）比 Cpk（{_f(cpk, 2)}）低很多：长期波动大于短期波动，过程可能有偏移、漂移或自相关。",
+              f"Ppk ({_f(ppk, 2)}) is much lower than Cpk ({_f(cpk, 2)}): long-term variation exceeds short-term, suggesting shifts, drift or autocorrelation.")
+        if not unstable:
+            b.add("next", "先用控制图检查过程是否稳定，找到并消除偏移原因后再评价能力。",
+                  "Check stability with a control chart first; remove the causes of shifts before judging capability.")
     ppm = (r.get("ppm") or {}).get("expected_overall") or {}
     if ppm.get("total") is not None:
         b.add("findings", f"按整体正态模型预计不合格品率约 {_f(ppm['total'], 1)} PPM（每百万件）。",
@@ -119,18 +219,21 @@ def capability(r: Dict[str, Any]) -> Dict[str, Any]:
               f"Observed out-of-spec rate in the sample: {_f(obs['total'], 1)} PPM.")
     norm = r.get("normality") or {}
     p = norm.get("p")
-    transformed = bool(r.get("boxcox"))
+    transformed = bool(r.get("boxcox") or r.get("johnson"))
     if p is not None:
         b.check(p >= ALPHA_DEFAULT, f"{'变换后' if transformed else ''}正态性（{norm.get('test', 'AD')}）{_pe(p)}",
                 f"Normality{' after transform' if transformed else ''} ({norm.get('test', 'AD')}) {_pe(p)}")
         if p < ALPHA_DEFAULT:
-            b.add("cautions", "数据不服从正态，能力指数和 PPM 可能不准。" + ("" if transformed else "可以选“Box-Cox 变换”重算。"),
-                  "The data are not normal, so the indices and PPM may be inaccurate." + ("" if transformed else " Try the Box-Cox transform."))
-    if transformed:
+            b.add("cautions", "数据不服从正态，能力指数和 PPM 可能不准。" + ("" if transformed else "可以选“Box-Cox 变换”或“Johnson 变换”重算。"),
+                  "The data are not normal, so the indices and PPM may be inaccurate." + ("" if transformed else " Try the Box-Cox or Johnson transform."))
+    if r.get("boxcox"):
         lam = (r.get("boxcox") or {}).get("lambda_used")
         b.add("findings", f"已做 Box-Cox 变换（λ = {_f(lam, 2)}），指数在变换后的尺度上计算。",
               f"Box-Cox transform applied (λ = {_f(lam, 2)}); indices are on the transformed scale.")
-    n = r.get("n") or 0
+    elif r.get("johnson"):
+        fam = (r.get("johnson") or {}).get("family") or ""
+        b.add("findings", f"已做 Johnson {fam} 变换，指数在变换后的尺度上计算。",
+              f"Johnson {fam} transform applied; indices are on the transformed scale.")
     if n and n < 100:
         b.add("cautions", f"样本只有 {n} 个，能力指数的不确定性较大，常用建议是至少 100 个数据。",
               f"Only {n} values: the indices are uncertain; at least 100 is a common recommendation.")
@@ -138,6 +241,9 @@ def capability(r: Dict[str, Any]) -> Dict[str, Any]:
     if (spec.get("lsl") is None) != (spec.get("usl") is None):
         b.add("cautions", "只给了单侧规格限，所以没有 Cp / Pp，只看单侧指数。",
               "Only one specification limit, so Cp/Pp are not defined; read the one-sided index.")
+    if n and n < 30:
+        b.add("next", "继续收集数据（至少 30 个，最好 100 个以上）再下结论；在那之前只看置信下限。",
+              "Collect more data (at least 30, preferably 100+) before drawing conclusions; until then rely on the lower confidence limit.")
     if lvl != "good":
         b.add("next", "找出波动的主要来源（量具、原料、设备、班次），用假设检验或方差分析比较各因素。",
               "Look for the main sources of variation (gauge, material, machine, shift) and compare them with tests or ANOVA.")
@@ -158,6 +264,41 @@ TEST_EN = {
 }
 
 
+# 各检验的参数名（用于按备择假设的方向写结论）：(中文, 英文, 参数非负)
+_PARAM = {
+    "t_one": ("均值", "the mean", False), "t_paired": ("配对差值的均值", "the mean paired difference", False),
+    "t_two": ("两组均值之差（μ₁ − μ₂）", "the difference in means (μ₁ − μ₂)", False),
+    "prop_one": ("比例", "the proportion", True), "prop_two": ("两组比例之差（p₁ − p₂）", "the difference in proportions (p₁ − p₂)", False),
+    "var_one": ("标准差", "the standard deviation", True), "var_two": ("方差比（σ₁²/σ₂²）", "the variance ratio (σ₁²/σ₂²)", True),
+    "sign": ("中位数", "the median", False), "wilcoxon": ("中位数", "the median", False),
+}
+_REL = {"greater": ("大于", "greater than"), "less": ("小于", "less than"), "two-sided": ("不等于", "different from")}
+
+
+def _null_value(hyp: str) -> Optional[str]:
+    """从 “H₀: μ = 1.3；H₁: …” 里取出原假设的数值。"""
+    m = re.search(r"H₀:\s*[^=；;]*=\s*([-+0-9.eE]+)", hyp or "")
+    return m.group(1) if m else None
+
+
+def _claim(tid: str, alt: str, hyp: str) -> Optional[tuple]:
+    """(中文, 英文) 备择假设的说法，例如 (“均值大于 1.3”, “the mean is greater than 1.3”)。"""
+    par, rel, v = _PARAM.get(tid), _REL.get(alt), _null_value(hyp)
+    if not par or not rel or v is None:
+        return None
+    return f"{par[0]}{rel[0]} {v}", f"{par[1]} is {rel[1]} {v}"
+
+
+def _n_min(n: Any) -> Optional[int]:
+    if isinstance(n, bool):
+        return None
+    if isinstance(n, (int, float)):
+        return int(n)
+    if isinstance(n, (list, tuple)) and n and all(isinstance(v, (int, float)) for v in n):
+        return int(min(n))
+    return None
+
+
 def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
     b = _B()
     tid = (r.get("input") or {}).get("test") or ""
@@ -170,12 +311,25 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
         return b.out()
     sig = p < alpha
     hyp = r.get("hypothesis") or ""
+    alt = r.get("alternative") or "two-sided"
+    claim = _claim(tid, alt, hyp)
+    nmin = _n_min(r.get("n"))
+    small = nmin is not None and nmin < 20
+    cz, ce = claim if claim else (None, None)
+    if cz is None and "H₁:" in hyp:   # 没有参数名的检验（如 Mann-Whitney、Levene）：中文直接用 H₁ 的说法
+        cz = hyp.split("H₁:", 1)[1].strip() or None
     if sig:
-        b.headline(f"在 {alpha:g} 水平上拒绝原假设：差异有统计学意义（{_pe(p)}）。",
-                   f"Reject the null hypothesis at the {alpha:g} level: the difference is statistically significant ({_pe(p)}).", "warn")
+        hz = f"有证据表明{cz}" if cz else "差异有统计学意义"
+        he = f"there is evidence that {ce}" if ce else "the difference is statistically significant"
+        b.headline(f"在 {alpha:g} 水平上拒绝原假设：{hz}（{_pe(p)}）。",
+                   f"Reject the null hypothesis at the {alpha:g} level: {he} ({_pe(p)}).", "warn")
     else:
-        b.headline(f"在 {alpha:g} 水平上不能拒绝原假设（{_pe(p)}）：没有足够证据说明存在差异。",
-                   f"Fail to reject the null hypothesis at the {alpha:g} level ({_pe(p)}): not enough evidence of a difference.", "info")
+        sz = "（可能是样本太少）" if small else ""
+        se = " (possibly because the sample is small)" if small else ""
+        hz = f"没有足够证据说明{cz}" if cz else "没有足够证据说明存在差异"
+        he = f"not enough evidence that {ce}" if ce else "not enough evidence of a difference"
+        b.headline(f"在 {alpha:g} 水平上不能拒绝原假设（{_pe(p)}）：{hz}{sz}。",
+                   f"Fail to reject the null hypothesis at the {alpha:g} level ({_pe(p)}): {he}{se}.", "info")
     if hyp:
         b.add("findings", f"检验：{name_zh}；{hyp}", f"Test: {name_en}; {hyp}")
     st = r.get("statistic") or {}
@@ -183,15 +337,24 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("findings", f"统计量 {st.get('name', '')} = {_f(st['value'])}" + (f"，自由度 {_f(r['df'])}" if r.get("df") is not None else ""),
               f"Statistic {st.get('name', '')} = {_f(st['value'])}" + (f", df = {_f(r['df'])}" if r.get("df") is not None else ""))
     ci = r.get("ci")
-    if isinstance(ci, (list, tuple)) and len(ci) == 2:
-        cc = r.get("ci_conf") or conf     # 符号检验：次序统计量区间实际达到的置信度，与检验水平分开
-        b.add("findings", f"{cc * 100:.4g}% 置信区间：{_f(ci[0])} 到 {_f(ci[1])}。",
-              f"{cc * 100:.4g}% confidence interval: {_f(ci[0])} to {_f(ci[1])}.")
+    if isinstance(ci, (list, tuple)) and len(ci) == 2 and (ci[0] is not None or ci[1] is not None):
+        cp = _conf_pct(r.get("ci_conf") or conf)   # 符号检验：次序统计量区间实际达到的置信度
+        nonneg = (_PARAM.get(tid) or ("", "", False))[2]
+        if ci[0] is not None and ci[1] is not None:
+            b.add("findings", f"{cp} 置信区间：{_f(ci[0])} 到 {_f(ci[1])}。", f"{cp} confidence interval: {_f(ci[0])} to {_f(ci[1])}.")
+        elif ci[0] is not None:
+            b.add("findings", f"单侧 {cp} 下置信限 {_f(ci[0])}（上限为正无穷）。",
+                  f"One-sided {cp} lower confidence bound {_f(ci[0])} (no upper limit).")
+        else:
+            lo_z, lo_e = ("（下限为 0）", " (lower end 0)") if nonneg else ("（下限为负无穷）", " (no lower limit)")
+            b.add("findings", f"单侧 {cp} 上置信限 {_f(ci[1])}{lo_z}。", f"One-sided {cp} upper confidence bound {_f(ci[1])}{lo_e}.")
     b.check(not sig, f"{_pe(p)}，显著性水平 α = {alpha:g}", f"{_pe(p)}, significance level α = {alpha:g}")
     n = r.get("n")
-    if tid in ("t_one", "t_two", "t_paired", "anova") and isinstance(n, int) and n < 30:
-        b.add("cautions", f"样本较小（n = {n}），t 检验和方差分析要求数据近似正态；可先做正态性检验，或改用非参数检验。",
-              f"Small sample (n = {n}): t-tests and ANOVA assume approximate normality; check normality or use a nonparametric test.")
+    if tid in ("t_one", "t_two", "t_paired", "anova") and nmin is not None and nmin < 30:
+        nz = f"n = {n}" if isinstance(n, int) else f"各组 n = {', '.join(str(v) for v in n)}" if isinstance(n, (list, tuple)) else f"n = {nmin}"
+        ne = f"n = {n}" if isinstance(n, int) else f"group n = {', '.join(str(v) for v in n)}" if isinstance(n, (list, tuple)) else f"n = {nmin}"
+        b.add("cautions", f"样本较小（{nz}），t 检验和方差分析要求数据近似正态；可先做正态性检验，或改用非参数检验。",
+              f"Small sample ({ne}): t-tests and ANOVA assume approximate normality; check normality or use a nonparametric test.")
     if tid in ("var_one", "var_two"):
         b.add("cautions", "卡方和 F 检验对非正态很敏感；数据不正态时请看 Levene / Brown-Forsythe 的结果。",
               "Chi-square and F tests are very sensitive to non-normality; rely on Levene/Brown-Forsythe if the data are not normal.")
@@ -206,10 +369,27 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
     else:
         b.add("cautions", "“不能拒绝”不等于“证明相同”；样本小时检验的把握度可能不够。",
               "Failing to reject is not proof of equality; with small samples the test may lack power.")
+        if small:
+            b.add("next", "如果这个差别在实际中重要，先估算需要多少样本才能检出它，再收集更多数据重新检验。",
+                  "If such a difference matters in practice, work out the sample size needed to detect it and collect more data before testing again.")
     return b.out()
 
 
 # ---------------------------------------------------------------- 蒙特卡洛 ARL
+def _tie_group(vals: list) -> list:
+    """vals = [(值, 名称, 标准误)]，已按值排好。返回和最小值相差在 2·√(SE₁² + SE₂²) 以内的所有图（含最小者）。"""
+    best = vals[0]
+    return [v for v in vals if v is best or v[0] - best[0] <= 2 * math.hypot(best[2], v[2])]
+
+
+def _chart_kind(x: Dict[str, Any]) -> str:
+    c = x.get("chart") or {}
+    t = c.get("type") or ""
+    if t == "library":
+        t = str(c.get("method") or "")
+    return t
+
+
 def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
     b = _B()
     res = r.get("results") or []
@@ -218,7 +398,16 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
         return b.out()
     target = r.get("target_arl0")
     ced = (r.get("tau") or 1) > 1
-    metric_zh, metric_en = ("条件检测延迟 CED", "conditional expected delay (CED)") if ced else ("失控 ARL₁", "out-of-control ARL₁")
+    cyc = ced and r.get("steady") == "cyclic"
+    if cyc:
+        metric_zh, metric_en = "循环稳态检测延迟", "cyclic steady-state delay"
+        vk, sk = "steady_ced", "steady_ced_se"
+    elif ced:
+        metric_zh, metric_en = "条件检测延迟 CED", "conditional expected delay (CED)"
+        vk, sk = "ced", "ced_mcse"
+    else:
+        metric_zh, metric_en = "失控 ARL₁", "out-of-control ARL₁"
+        vk, sk = "arl", "mcse"
     bad = [x for x in res if x.get("status") == "off_target"]
     imp = [x for x in res if x.get("status") == "imprecise"]
     for x in res:
@@ -228,48 +417,56 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
                 f"{x['name']}：验证 ARL₀ = {_f(a0, 1)} ± {_f(se, 1)}（目标 {_f(target, 0)}）" + {"ok": "，达标", "imprecise": "，精度不足", "off_target": "，偏离目标"}.get(st, ""),
                 f"{x['name']}: validated ARL₀ = {_f(a0, 1)} ± {_f(se, 1)} (target {_f(target, 0)})" + {"ok": ", on target", "imprecise": ", imprecise", "off_target": ", off target"}.get(st, ""))
     deltas = [o["delta"] for o in res[0].get("oc", [])]
-    winners = []
+    winners, per_delta = [], []
     for j, d in enumerate(deltas):
         vals = []
         for x in res:
             o = x["oc"][j] if j < len(x.get("oc", [])) else {}
-            v = o.get("ced") if ced else o.get("arl")
+            v = o.get(vk)
             if v is not None:
-                vals.append((v, x["name"], (o.get("ced_mcse") if ced else o.get("mcse")) or 0))
+                vals.append((v, x["name"], o.get(sk) or 0))
         if not vals:
             continue
         vals.sort()
-        best, second = vals[0], (vals[1] if len(vals) > 1 else None)
-        tied = second is not None and second[0] - best[0] <= 2 * (best[2] + second[2])
-        winners.append({best[1], second[1]} if tied else {best[1]})
-        if tied:
-            b.add("findings", f"δ = {_f(d, 2)}：{best[1]}（{_f(best[0], 2)}）与 {second[1]}（{_f(second[0], 2)}）相差在蒙特卡洛误差内，视为相当。",
-                  f"δ = {_f(d, 2)}: {best[1]} ({_f(best[0], 2)}) and {second[1]} ({_f(second[0], 2)}) are within Monte Carlo error; treat them as tied.")
+        group = _tie_group(vals)
+        names = [g[1] for g in group]
+        winners.append(set(names))
+        per_delta.append((d, names, vals[0]))
+        if len(group) > 1:
+            lst = "、".join(f"{g[1]}（{_f(g[0], 2)}）" for g in group)
+            lst_en = ", ".join(f"{g[1]} ({_f(g[0], 2)})" for g in group)
+            b.add("findings", f"δ = {_f(d, 2)}：{lst} 相差在蒙特卡洛误差内，视为相当。",
+                  f"δ = {_f(d, 2)}: {lst_en} are within Monte Carlo error; treat them as tied.")
         else:
+            best = vals[0]
             b.add("findings", f"δ = {_f(d, 2)}：{best[1]} 最快，{metric_zh} = {_f(best[0], 2)}。",
                   f"δ = {_f(d, 2)}: {best[1]} is fastest, {metric_en} = {_f(best[0], 2)}.")
     common = set.intersection(*winners) if winners else set()
+    lvl = "good" if not bad else "warn"
     if common:
         top = sorted(common)[0]
         b.headline(f"在所有偏移量下 {top} 都最快或并列最快（{metric_zh}最小）。",
-                   f"{top} is fastest or tied for fastest at every shift size (smallest {metric_en}).", "good" if not bad else "warn")
+                   f"{top} is fastest or tied for fastest at every shift size (smallest {metric_en}).", lvl)
     elif winners:
-        b.headline("没有一张图在所有偏移下都最好：小偏移和大偏移的最佳方法不同。",
-                   "No single chart is best at every shift: the best method differs between small and large shifts.", "good" if not bad else "warn")
+        b.headline("没有一张图在所有偏移下都最好：不同偏移量下最快的图不同。",
+                   "No single chart is best at every shift: the fastest chart differs between shift sizes.", lvl)
     if bad:
         b.level = "warn"
-        b.add("cautions", "有控制图的验证 ARL₀ 偏离目标，它的 ARL₁ 不能和其他图公平比较：" + "、".join(x["name"] for x in bad),
-              "Some charts missed the ARL₀ target, so their ARL₁ is not a fair comparison: " + ", ".join(x["name"] for x in bad))
+        b.add("cautions", "有控制图的验证 ARL₀ 偏离目标，它的检测延迟不能和其他图公平比较：" + "、".join(x["name"] for x in bad),
+              "Some charts missed the ARL₀ target, so their detection delay is not a fair comparison: " + ", ".join(x["name"] for x in bad))
     if imp:
         b.add("next", "有图的 ARL₀ 精度不足：把“精度”调到“精细”再跑一次。",
               "Some ARL₀ estimates are imprecise: rerun with the 'fine' precision setting.")
-    if ced:
+    if cyc:
+        b.add("findings", f"故障从第 τ = {r['tau']} 个点开始，表中是循环稳态检测延迟（τ 之前误报后把控制图重置为初值继续，所有运行都计入）。",
+              f"The fault starts at τ = {r['tau']}; the table shows the cyclic steady-state delay (a false alarm before τ resets the chart and the run continues, so every run counts).")
+    elif ced:
         b.add("findings", f"故障从第 τ = {r['tau']} 个点开始，表中是条件检测延迟（只统计故障前没有误报的运行）。",
               f"The fault starts at τ = {r['tau']}; the table shows conditional expected delay (runs without a false alarm before τ).")
     cens = [x["name"] for x in res if any((o.get("censored") or 0) > 0 for o in x.get("oc", []))]
     if cens:
-        b.add("cautions", "部分运行到最大长度仍未报警（截断），表中是受限均值，真实 ARL₁ 会更大：" + "、".join(cens),
-              "Some runs hit the maximum length without an alarm (censored); the table shows restricted means and the true ARL₁ is larger: " + ", ".join(cens))
+        b.add("cautions", "部分运行到最大长度仍未报警（截断），表中是受限均值，真实值会更大：" + "、".join(cens),
+              "Some runs hit the maximum length without an alarm (censored); the table shows restricted means and the true value is larger: " + ", ".join(cens))
     for f in r.get("failed") or []:
         b.level = "warn"
         b.add("cautions", f"{f.get('name')} 没有结果：{f.get('error')}",
@@ -277,15 +474,23 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
     for x in res:
         if x.get("ml"):
             b.add("cautions", f"{x['name']}：{x['ml']['note']}", f"{x['name']}: {x['ml']['note_en']}")
+    b.add("cautions", "相差在 2 倍合成标准误（√(SE₁² + SE₂²)）以内的图视为并列；多个偏移、多张图同时比较时没有做多重比较校正。",
+          "Charts within 2 combined standard errors (√(SE₁² + SE₂²)) are treated as tied; no multiple-comparison adjustment is made across shifts and charts.")
     b.add("next", "用“单条路径演示”看一条具体数据上各图何时报警；用相同种子可以复现这组结果。",
           "Use the single-path demo to see when each chart alarms on one series; the same seed reproduces these results.")
     b.alts("arl1_small", skip=-1)
     b.alts("fair_compare", skip=-1)
     if ced:
         b.alts("ced", skip=-1)
-    if len(deltas) > 1 and not common:
-        b.alt(*phrase("small_shift"))
-        b.alt(*phrase("large_shift"))
+    # 只有结果和经典结论一致时才写“小偏移记忆型图快、大偏移 Shewhart 快”
+    kinds = {x["name"]: _chart_kind(x) for x in res}
+    sole = [(d, n[0]) for d, n, _ in per_delta if len(n) == 1]
+    if len(deltas) > 1 and not common and sole:
+        lo, hi = min(sole, key=lambda t: abs(t[0])), max(sole, key=lambda t: abs(t[0]))
+        if abs(lo[0]) <= 1.0 and kinds.get(lo[1]) in ("ewma", "cusum"):
+            b.alt(*phrase("small_shift"))
+        if abs(hi[0]) >= 2.0 and kinds.get(hi[1]) == "shewhart":
+            b.alt(*phrase("large_shift"))
     return b.out()
 
 

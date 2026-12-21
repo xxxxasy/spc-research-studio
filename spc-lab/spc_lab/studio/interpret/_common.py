@@ -102,15 +102,15 @@ PHRASES: Dict[str, Dict[str, List[str]]] = {
         "en": ["a large SDRL means run lengths vary widely, so detection time is unstable", "the run-length distribution is very spread out and the ARL alone does not summarise it",
                "at equal ARL, a smaller SDRL means more predictable detection"]},
     "ced": {
-        "zh": ["CED 是故障在 τ 时刻才发生时的条件检测延迟（稳态表现）", "只统计故障发生前没有误报的运行，更接近实际监控", "CED 避免了 EWMA / CUSUM 在零状态下过于乐观的 ARL₁"],
+        "zh": ["CED 是故障在 τ 时刻才发生时的条件检测延迟（稳态表现）", "只统计故障发生前没有误报的运行，更接近实际监控", "零状态 ARL₁、条件 CED 和循环稳态延迟数值不同，大小关系因图而异（从 0 起步的 CUSUM 零状态反而可能更慢），要写明口径"],
         "en": ["CED is the conditional detection delay when the fault starts at τ (steady-state performance)", "it counts only runs with no false alarm before the fault, closer to real monitoring",
-               "CED avoids the over-optimistic zero-state ARL₁ of EWMA / CUSUM"]},
+               "zero-state ARL₁, conditional CED and cyclic steady-state delay differ, and which is larger depends on the chart (a CUSUM starting at 0 can be slower in the zero state), so state which one you report"]},
     "zero_state": {
         "zh": ["零状态：故障从监控一开始就存在", "零状态 ARL₁ 假设统计量从初值出发就遇到偏移"],
         "en": ["zero-state: the fault is present from the start of monitoring", "zero-state ARL₁ assumes the shift hits a statistic at its starting value"]},
     "steady_state": {
-        "zh": ["稳态：过程先在控运行一段时间后才发生故障", "稳态表现更接近实际，记忆型控制图的优势可能变小"],
-        "en": ["steady-state: the process runs in control for a while before the fault", "steady-state performance is closer to practice; memory-based charts may lose some of their edge"]},
+        "zh": ["稳态：过程先在控运行一段时间后才发生故障", "稳态反映故障在长期运行中途发生的情形，数值与零状态不同，哪个更大因图而异"],
+        "en": ["steady-state: the process runs in control for a while before the fault", "steady state reflects a fault that starts partway through long-run monitoring; its value differs from the zero state, and which is larger depends on the chart"]},
     "small_shift": {
         "zh": ["小偏移（约 0.5–1σ）下 EWMA / CUSUM 类优于 Shewhart 类", "累积历史信息的控制图对小而持续的偏移更灵敏"],
         "en": ["for small shifts (about 0.5–1σ) EWMA / CUSUM-type charts beat Shewhart-type charts", "charts that accumulate past information are more sensitive to small persistent shifts"]},

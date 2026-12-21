@@ -47,6 +47,55 @@ def _rule_txt(p: Dict[str, Any], t: int) -> tuple:
 
 
 _ATTR = ("p", "np", "u", "c", "laney_p", "laney_u")
+_FEW = 20          # 点数（或子组数）少于这个数时不说“受控”
+_INDIV = ("imr", "mr", "zmr")
+
+
+def _n_valid(p: Dict[str, Any]) -> int:
+    return sum(1 for v in p.get("y") or [] if v is not None)
+
+
+def _rule_need(p: Dict[str, Any], t: int) -> int:
+    """规则 t 至少需要几个点才能触发（规则 1 一个点；连串和“n 点中 m 点”类规则需要 n 个点）。"""
+    if t == 1:
+        return 1
+    from ...stats.runrules import RULE_DEFAULTS
+    q = dict(RULE_DEFAULTS.get(t, {}))
+    q.update((p.get("rule_params") or {}).get(str(t)) or {})
+    return int(q.get("n", 1) or 1)
+
+
+def _unevaluated(panels: List[Dict[str, Any]]) -> List[tuple]:
+    """[(面板, 规则号, 需要的点数, 现有点数)]：点数不够、根本无法触发的规则。"""
+    out = []
+    for p in panels:
+        if p.get("custom_rule"):
+            continue
+        k = _n_valid(p)
+        for t in p.get("tests") or []:
+            need = _rule_need(p, int(t))
+            if k < need:
+                out.append((p, int(t), need, k))
+    return out
+
+
+def _indiv_normality(r: Dict[str, Any], panels: List[Dict[str, Any]]):
+    """单值图：用 Anderson-Darling 检验单值数据是否近似正态；返回 (p, n) 或 None。"""
+    if r.get("chart") not in ("imr", "zmr") or r.get("transform"):
+        return None
+    p0 = next((p for p in panels if p.get("key") in ("I", "Z")), None)
+    if p0 is None:
+        return None
+    y = [v for v in p0.get("y") or [] if v is not None]
+    if len(y) < 8:
+        return None
+    from ...stats import StatsError
+    from ...stats.normality import anderson_darling
+    try:
+        ad = anderson_darling(y)
+    except (StatsError, ValueError, FloatingPointError):
+        return None
+    return ad["p"], len(y)
 _RARE = ("g", "t")
 
 
@@ -66,10 +115,16 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
     first = [(p, p["flagged"][0]) for p in panels if p["flagged"]]
     unit = "子组" if (r.get("axis") or {}).get("unit") == "子组" else "点"
     unit_en = "subgroups" if unit == "子组" else "points"
-    if not anyf:
-        npts = len(panels[0]["y"]) if panels else 0
-        b.headline(f"过程处于统计受控状态：{npts} 个{unit}都没有触发所选判异规则。",
-                   f"The process is in statistical control: none of the {npts} {unit_en} triggered the selected rules.", "good")
+    npts = _n_valid(panels[0]) if panels else 0
+    unev = _unevaluated(panels)
+    if not anyf and npts < _FEW:
+        b.headline(f"当前 {npts} 个{unit}没有触发所选判异规则；点数太少，不能据此认定受控。",
+                   f"None of the current {npts} {unit_en} triggered the selected rules, but that is too few to conclude the process is in control.", "info")
+    elif not anyf:
+        miss = "（有的规则点数不够，未评估）" if unev else ""
+        miss_en = " (some rules could not be evaluated with this many points)" if unev else ""
+        b.headline(f"没有发现失控信号：{npts} 个{unit}都没有触发所选判异规则，可以认为过程处于统计受控状态{miss}。",
+                   f"No out-of-control signal: none of the {npts} {unit_en} triggered the selected rules, so the process can be regarded as in statistical control{miss_en}.", "good")
     else:
         p0, it = min(first, key=lambda t: t[1]["i"])
         if any1:
@@ -108,6 +163,21 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
             b.check(False, f"{p['zh']}图：{p['n_flagged']} 个点触发规则", f"{p['en']} chart: {p['n_flagged']} point(s) flagged")
         else:
             b.check(True, f"{p['zh']}图：没有异常", f"{p['en']} chart: no signals")
+    for p, t, need, k in unev:
+        zh, en = _rule_txt(p, t)
+        b.check(None, f"{p['zh']}图 规则 {t}（{zh}）：未评估（需要至少 {need} 个{unit}，现有 {k} 个）",
+                f"{p['en']} chart rule {t} ({en}): not evaluated (needs at least {need} {unit_en}, only {k})")
+    if not anyf and npts < _FEW:
+        b.add("cautions", f"只有 {npts} 个{unit}：控制限本身误差很大，连串类规则也需要足够多的点才可能触发；没有信号不等于过程受控，通常要 {_FEW} 个以上{unit}才能下结论。",
+              f"Only {npts} {unit_en}: the limits themselves are very uncertain and run rules need enough points to trigger at all; no signal does not mean in control. At least {_FEW} {unit_en} are usually needed.")
+    nt = _indiv_normality(r, panels)
+    if nt and nt[0] < ALPHA_DEFAULT:
+        b.check(False, f"单值数据的正态性（Anderson-Darling）{_pe(nt[0])}，n = {nt[1]}：不像正态分布",
+                f"Normality of the individual values (Anderson-Darling) {_pe(nt[0])}, n = {nt[1]}: not normal")
+        b.add("cautions", "单值数据明显不服从正态（也可能是过程有偏移造成的）。单值图的 ±3σ 控制限按正态计算，这时每个点的误报率不再是约 1/370，"
+                          "偏态时一侧会误报偏多，报出的失控点里可能有不少是分布形状造成的。建议先做 Box-Cox 或 Johnson 变换再画，或改用非参数控制图。",
+              "The individual values are clearly not normal (a shifting process can also cause this). Individuals-chart ±3σ limits assume normality, so the per-point false-alarm rate "
+              "is no longer about 1/370; with skew one side gives extra false alarms and some flagged points may reflect the distribution's shape. Transform the data (Box-Cox or Johnson) first, or use a nonparametric chart.")
     # 主要发现
     for p in panels:
         for t in sorted(int(k) for k in p["violations"]):
@@ -194,10 +264,17 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
               "The limits were estimated from all data, including the flagged points. After finding the causes, exclude those points (click them on the chart or use 'exclude signals and recompute') and recompute.")
     npts = est.get("n_subgroups") or est.get("n_points") or 0
     base_n = est.get("n_base") or m or npts
-    if chart in ("xbar_r", "xbar_s", "imr_r", "imr_s", "t2", "gv") and base_n < 20:
-        b.add("cautions", f"只用 {base_n} 个子组估计控制限，少于常用的 20–25 个，控制限误差较大。",
-              f"Only {base_n} subgroups were used to estimate the limits, fewer than the usual 20–25, so the limits are imprecise.")
-    elif chart not in ("xbar_r", "xbar_s", "imr_r", "imr_s", "t2", "gv") and base_n < 25 and not est.get("sigma_known"):
+    p1_tip = "可以用“模拟与 ARL”页（参数选“估计参数”）里的“第一阶段样本量建议”估算需要多少。"
+    p1_tip_en = "Use 'Phase I sample-size advice' on the Simulation page (with parameters set to 'estimated') to see how many you need."
+    indiv = chart in _INDIV or (chart in ("ewma", "cusum", "ma") and unit == "点")
+    known = est.get("sigma_known") or est.get("mean_known") or est.get("p_known")
+    if chart in ("xbar_r", "xbar_s", "imr_r", "imr_s", "t2", "gv") and base_n < 25:
+        b.add("cautions", f"只用 {base_n} 个子组估计控制限，少于常用的 25 个，控制限误差较大，实际误报率可能和名义值差很多。" + p1_tip,
+              f"Only {base_n} subgroups were used to estimate the limits, fewer than the usual 25, so the limits are imprecise and the actual false-alarm rate may differ a lot from nominal. " + p1_tip_en)
+    elif indiv and base_n < 100 and not known:
+        b.add("cautions", f"只用 {base_n} 个点估计控制限。单值数据估计的 σ 误差大，要让实际误报率接近名义值通常需要上百个点；点数少时，不同的第一阶段样本给出的误报率差别很大。" + p1_tip,
+              f"Only {base_n} points were used to estimate the limits. σ estimated from individual values is noisy, and keeping the actual false-alarm rate near nominal usually takes 100 or more points; with fewer, different Phase I samples give very different false-alarm rates. " + p1_tip_en)
+    elif not indiv and chart not in ("xbar_r", "xbar_s", "imr_r", "imr_s", "t2", "gv") and base_n < 25 and not known:
         b.add("cautions", f"只用 {base_n} 个点估计控制限，少于常用的 25 个，控制限误差较大。",
               f"Only {base_n} points were used to estimate the limits, fewer than the usual 25, so the limits are imprecise.")
     a0 = r.get("arl0")
@@ -245,10 +322,13 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
               "Check production records around the flagged points (shift change, new material, adjustments) and note the causes; click a point to annotate it.")
         b.add("next", "找到原因后剔除这些点重新估计控制限（“剔除失控点后重算”），直到第一阶段数据受控，再用这组控制限做第二阶段监控。",
               "After removing points with known causes, re-estimate the limits ('exclude signals and recompute') until the phase I data are in control, then use those limits for phase II monitoring.")
+    elif npts < _FEW:
+        b.add("next", f"继续收集数据，至少 {_FEW}–25 个{unit}后再判断是否受控；在那之前不建议用这组控制限做长期监控或能力分析。",
+              f"Keep collecting data and judge control once you have at least {_FEW}–25 {unit_en}; until then do not use these limits for long-term monitoring or capability analysis.")
     else:
         if chart in ("imr", "xbar_r", "xbar_s", "imr_r", "imr_s"):
-            b.add("next", "过程受控后可以到“统计分析”页做过程能力分析，看是否满足规格。",
-                  "Now that the process is in control, run a capability analysis on the Analysis page against the specs.")
+            b.add("next", "没有发现失控信号时，可以到“统计分析”页做过程能力分析，看是否满足规格。",
+                  "With no out-of-control signal, you can run a capability analysis on the Analysis page against the specs.")
         if chart in ("imr", "xbar_r", "xbar_s", "zmr"):
             b.add("next", "Shewhart 图对小于 1.5σ 的偏移反应慢；如果关心小偏移，可以在本页改画 EWMA 或 CUSUM 图，或在“模拟与 ARL”页比较它们的检测速度。",
                   "Shewhart charts react slowly to shifts below about 1.5σ; to catch small shifts, draw an EWMA or CUSUM chart on this page, or compare them on the Simulation page.")

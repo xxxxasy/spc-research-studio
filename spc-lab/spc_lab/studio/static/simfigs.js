@@ -219,7 +219,13 @@
     const rowH = 32, top = 22, H = top + 30 + rowH * nC + 48;
     const svg = svgBox(W, H);
     const x0 = 10, x1 = x0 + c0 + c1 + cw * ds.length;
-    const best = ds.map((_, j) => Math.min(...d.charts.map(c => (c.rows[j] && c.rows[j][vk] > 0 && c.rows[j].delta !== 0) ? c.rows[j][vk] : Infinity)));
+    // 每个偏移的最小值及其标准误；与最小值相差在 2·√(SE₁² + SE₂²) 以内的格子视为并列，一起加粗
+    const best = ds.map((_, j) => {
+      let bv = Infinity, bs = 0;
+      d.charts.forEach(c => { const rr = c.rows[j]; if (rr && rr[vk] > 0 && rr.delta !== 0 && rr[vk] < bv) { bv = rr[vk]; bs = rr[sk] || 0; } });
+      return { v: bv, se: bs };
+    });
+    const tiedCell = (rr, j) => rr && rr[vk] > 0 && rr.delta !== 0 && Number.isFinite(best[j].v) && rr[vk] - best[j].v <= 2 * Math.hypot(best[j].se, rr[sk] || 0);
     txt(svg, x0, 14, T(`表：各控制图的 ${ced ? "CED" : "ARL"}（括号内为蒙特卡洛标准误）`, `Table: ${ced ? "CED" : "ARL"} of each chart (Monte Carlo standard error in parentheses)`), { class: "lbl" });
     const rule = (y, w) => svg.append(S("line", { x1: x0, x2: x1, y1: y, y2: y, stroke: "#222222", "stroke-width": w }));
     rule(top, 1.4);
@@ -236,14 +242,14 @@
         const cx = x0 + c0 + c1 + cw * (j + 0.5);
         const k = r.delta === 0 ? "arl" : vk, kk = r.delta === 0 ? "se" : sk;   // δ = 0 一列固定为在控 ARL₀（CED 口径在 δ = 0 时不是 ARL₀）
         const t = txt(svg, cx, y, r[k] == null ? "—" : nf(r[k], r[k] < 10 ? 2 : 1), { "text-anchor": "middle" });
-        if (r[k] != null && r.delta !== 0 && r[k] === best[j]) t.setAttribute("font-weight", "700");
+        if (tiedCell(r, j)) t.setAttribute("font-weight", "700");
         if (r[k] != null && r[kk] != null) txt(svg, cx, y + 12, `(${nf(r[kk], r[kk] < 1 ? 2 : 1)})`, { "text-anchor": "middle", "font-size": "9.5" });
       });
     });
     const yb = top + 26 + rowH * nC + 4;
     rule(yb, 1.4);
-    const note = T(`注：ARL₀ 校准到 ${d.target_arl0}；每格 ${d.n} 次重复；粗体为该偏移下最小值（δ = 0 一列为在控 ARL₀，不比较）。`,
-      `Note: ARL₀ calibrated to ${d.target_arl0}; ${d.n} replications per cell; bold marks the smallest value at each shift (δ = 0 is the in-control ARL₀).`);
+    const note = T(`注：ARL₀ 校准到 ${d.target_arl0}；每格 ${d.n} 次重复；粗体为该偏移下最小值及与它相差在 2 倍合成标准误以内的并列项（δ = 0 一列为在控 ARL₀，不比较）。`,
+      `Note: ARL₀ calibrated to ${d.target_arl0}; ${d.n} replications per cell; bold marks the smallest value at each shift and any value within 2 combined standard errors of it (δ = 0 is the in-control ARL₀).`);
     txt(svg, x0, yb + 18, note, { "font-size": "10.5" });
     return svg;
   }
@@ -263,7 +269,13 @@
   function tableLatex(d) {
     const ced = d.metric === "ced", vk = ced ? "ced" : "arl", sk = ced ? "ced_se" : "se";
     const ds = d.deltas;
-    const best = ds.map((_, j) => Math.min(...d.charts.map(c => (c.rows[j] && c.rows[j][vk] > 0 && c.rows[j].delta !== 0) ? c.rows[j][vk] : Infinity)));
+    // 每个偏移的最小值及其标准误；与最小值相差在 2·√(SE₁² + SE₂²) 以内的格子视为并列，一起加粗
+    const best = ds.map((_, j) => {
+      let bv = Infinity, bs = 0;
+      d.charts.forEach(c => { const rr = c.rows[j]; if (rr && rr[vk] > 0 && rr.delta !== 0 && rr[vk] < bv) { bv = rr[vk]; bs = rr[sk] || 0; } });
+      return { v: bv, se: bs };
+    });
+    const tiedCell = (rr, j) => rr && rr[vk] > 0 && rr.delta !== 0 && Number.isFinite(best[j].v) && rr[vk] - best[j].v <= 2 * Math.hypot(best[j].se, rr[sk] || 0);
     const fmt = (v, dd) => (v === null || v === undefined ? "--" : nf(v, dd));
     const out = ["% booktabs: \\usepackage{booktabs}", "\\begin{table}[htbp]", "\\centering",
       `\\caption{${ced ? "Conditional expected delay" : "ARL"} of each chart (Monte Carlo standard error in parentheses); ARL$_0$ calibrated to ${d.target_arl0}, ${d.n} replications per cell${ced && ds.includes(0) ? "; the $\\delta = 0$ column is the in-control ARL$_0$" : ""}.}`,
@@ -486,9 +498,9 @@
   function capDelay(d) {
     const fa = d.charts.map(c => `${c.name} ${c.by_tau.map(s => s.p_false_before_tau != null ? (100 * s.p_false_before_tau).toFixed(0) + "%" : "—").join("/")}`).join("；");
     return T(`偏移 δ = ${d.delta}（${d.fault_type}）从第 τ 个点开始时的检测延迟分布，只统计 τ 之前没有误报的运行（条件延迟）；每个 τ 模拟 ${d.n} 条路径。箱为四分位数，须为 1.5 倍四分位距，菱形为均值（即 CED）。`
-      + `τ 越大，EWMA、CUSUM 越接近条件稳态，零状态（τ = 1）往往偏乐观。τ 前误报比例（按 τ 顺序）：${fa}。`,
+      + `τ 越大，控制图在故障发生时越接近条件稳态；零状态（τ = 1）的延迟与稳态不同，哪个更大因图而异。τ 前误报比例（按 τ 顺序）：${fa}。`,
     `Detection delay when a shift δ = ${d.delta} (${d.fault_type}) starts at point τ, counting only runs without a false alarm before τ (conditional delay); ${d.n} paths per τ. `
-      + `Boxes show quartiles, whiskers 1.5 IQR, diamonds the mean (CED). As τ grows EWMA and CUSUM approach the conditional steady state; the zero-state case (τ = 1) is often optimistic. False-alarm share before τ (in τ order): ${fa}.`);
+      + `Boxes show quartiles, whiskers 1.5 IQR, diamonds the mean (CED). As τ grows the chart is closer to its conditional steady state when the fault starts; the zero-state delay (τ = 1) differs from the steady state, and which is larger depends on the chart. False-alarm share before τ (in τ order): ${fa}.`);
   }
 
   // ---------------------------------------------------------------- (5) ARL₀ 校准收敛

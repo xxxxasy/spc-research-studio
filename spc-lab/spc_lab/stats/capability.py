@@ -138,6 +138,52 @@ def _histogram(x: np.ndarray, mean: float, sw: float, so: float, lsl, usl) -> Di
             "overall": [r(v, 5) for v in norm_pdf((grid - mean) / so) / so * scale]}
 
 
+def _binom_tail(k: int, n: int, p: float) -> float:
+    """P(X ≥ k)，X ~ 二项(n, p)。"""
+    if k <= 0:
+        return 1.0
+    if k > n:
+        return 0.0
+    lp, lq = math.log(p), math.log1p(-p)
+    tot = 0.0
+    for i in range(k):
+        tot += math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * lp + (n - i) * lq)
+    return float(max(0.0, 1.0 - tot))
+
+
+def stability_check(subs: List[np.ndarray], sw: float, single: bool) -> Dict[str, Any]:
+    """能力分析前的简易稳定性检查（数据按给定顺序）：
+    一阶自相关（|r₁| ≥ 0.3 且超过 2/√n 视为明显）；单值图（单值数据）或 X̄ 图（有子组时）超出 3σ 控制限的点数，
+    超限点数在在控时出现的概率（二项尾概率，单点概率 0.0027）低于 0.05 视为不稳定。σ 用能力分析的组内 σ。"""
+    seq = np.concatenate([s[np.isfinite(s)] for s in subs]) if subs else np.array([])
+    out: Dict[str, Any] = {"lag1": None, "lag1_notable": False}
+    if seq.size >= 10:
+        d = seq - seq.mean()
+        den = float(np.sum(d * d))
+        if den > 0:
+            r1 = float(np.sum(d[1:] * d[:-1]) / den)
+            out["lag1"] = r(r1, 4)
+            out["lag1_notable"] = bool(abs(r1) >= 0.3 and abs(r1) > 2 / math.sqrt(seq.size))
+    if single:
+        pts, center = seq, float(seq.mean()) if seq.size else 0.0
+        width = 3 * sw * np.ones(seq.size)
+        chart = "I"
+    else:
+        ok = [s[np.isfinite(s)] for s in subs]
+        ok = [s for s in ok if s.size]
+        pts = np.array([s.mean() for s in ok])
+        center = float(np.concatenate(ok).mean()) if ok else 0.0
+        width = np.array([3 * sw / math.sqrt(s.size) for s in ok])
+        chart = "Xbar"
+    k = int(np.sum(np.abs(pts - center) > width)) if pts.size else 0
+    m = int(pts.size)
+    tail = _binom_tail(k, m, 0.0027) if m else 1.0
+    out.update({"chart": chart, "n_points": m, "n_beyond": k, "expected_beyond": r(m * 0.0027, 3),
+                "p_excess": r(tail, 4), "beyond_notable": bool(k > 0 and tail < 0.05)})
+    out["unstable"] = bool(out["lag1_notable"] or out["beyond_notable"])
+    return out
+
+
 def capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, target: Optional[float] = None,
                groups: Optional[Sequence] = None, size: Optional[int] = None, within: str = "auto",
                transform: str = "none", lam: Optional[float] = None, conf: float = 0.95,
@@ -242,6 +288,7 @@ def capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, targ
         "histogram": _histogram(y, mean, sw, so, t_lsl, t_usl),
         "notes": notes,
     })
+    out["stability"] = stability_check(subs, sw, single)
     # 第 3 轮：Cp、Cpk、Pp、Ppk、Cpm 的置信区间（方法见 capability_ext.ci_table）
     from .capability_ext import ci_table, within_df
     wdf = within_df(sw_info["method"], None if single else subs, int(np.isfinite(data).sum()) if single else n)
