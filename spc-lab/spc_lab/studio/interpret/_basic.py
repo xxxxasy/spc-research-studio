@@ -184,8 +184,9 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
               f"Statistic {st.get('name', '')} = {_f(st['value'])}" + (f", df = {_f(r['df'])}" if r.get("df") is not None else ""))
     ci = r.get("ci")
     if isinstance(ci, (list, tuple)) and len(ci) == 2:
-        b.add("findings", f"{int(conf * 100)}% 置信区间：{_f(ci[0])} 到 {_f(ci[1])}。",
-              f"{int(conf * 100)}% confidence interval: {_f(ci[0])} to {_f(ci[1])}.")
+        cc = r.get("ci_conf") or conf     # 符号检验：次序统计量区间实际达到的置信度，与检验水平分开
+        b.add("findings", f"{cc * 100:.4g}% 置信区间：{_f(ci[0])} 到 {_f(ci[1])}。",
+              f"{cc * 100:.4g}% confidence interval: {_f(ci[0])} to {_f(ci[1])}.")
     b.check(not sig, f"{_pe(p)}，显著性水平 α = {alpha:g}", f"{_pe(p)}, significance level α = {alpha:g}")
     n = r.get("n")
     if tid in ("t_one", "t_two", "t_paired", "anova") and isinstance(n, int) and n < 30:

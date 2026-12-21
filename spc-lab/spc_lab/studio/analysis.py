@@ -215,13 +215,14 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
             res = stats.sign_test(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, conf)
         elif kind == "wilcoxon":
             y = _col(ds, req.get("column2"), "第 2 列") if req.get("column2") else None
-            res = stats.wilcoxon(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, y)
+            res = stats.wilcoxon(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, y, conf)
         else:
             (l1, x), (l2, y) = _groups(ds, req, 2)
             info["groups"] = [l1, l2]
-            res = stats.mann_whitney(x, y, alt)
+            res = stats.mann_whitney(x, y, alt, conf)
     except stats.StatsError as e:
         raise InputError(str(e))
+    res.setdefault("conf", conf)        # 每种检验都带回用户的置信水平：界面结论句与解读按同一个 α = 1 − conf
     for k in ("column", "column2", "by"):
         if req.get(k):
             info[k] = req[k]

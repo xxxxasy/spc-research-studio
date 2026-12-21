@@ -316,7 +316,10 @@ def sign_test(x, m0: float = 0.0, alternative: str = "two-sided", conf: float = 
     return _result("符号检验（单样本中位数）", "大于假设值的个数", pos, p, alternative,
                    f"H₀: 中位数 = {m0:g}；H₁: 中位数 {ALT_SIGN[alternative]} {m0:g}", n=n,
                    counts={"above": pos, "below": neg, "equal": int(N - n)}, estimate=float(np.median(x)), ci=ci,
-                   conf=r(achieved) if achieved else None)
+                   conf=conf, ci_conf=r(achieved) if achieved else None,
+                   notes=([f"次序统计量给出的置信区间只能取离散的置信度：实际达到 {achieved * 100:.2f}%"
+                           f"（要求 {conf * 100:g}%）；检验本身按 α = {1 - conf:.4g} 判断。"] if achieved else
+                          [f"样本太少，给不出 {conf * 100:g}% 置信区间；检验本身按 α = {1 - conf:.4g} 判断。"]))
 
 
 def _signed_rank_dist(n: int) -> np.ndarray:
@@ -347,10 +350,11 @@ def _ranks(a: np.ndarray):
     return ranks, ties
 
 
-def wilcoxon(x, m0: float = 0.0, alternative: str = "two-sided", y=None) -> Dict[str, Any]:
+def wilcoxon(x, m0: float = 0.0, alternative: str = "two-sided", y=None, conf: float = 0.95) -> Dict[str, Any]:
     """Wilcoxon 符号秩检验（单样本中位数；给出 y 时为配对差 x − y）。
-    n ≤ 50 且无结时用精确分布，否则用带结校正和连续性校正的正态近似。估计值为 Hodges-Lehmann 中位数。"""
-    _check_alt(alternative, 0.95)
+    n ≤ 50 且无结时用精确分布，否则用带结校正和连续性校正的正态近似。估计值为 Hodges-Lehmann 中位数。
+    conf：用户选的置信水平，检验按 α = 1 − conf 判断（随结果返回，界面与解读用同一个 α）。"""
+    _check_alt(alternative, conf)
     if y is not None:
         x, y = _pairs(x, y)
         x = x - y
@@ -390,7 +394,8 @@ def wilcoxon(x, m0: float = 0.0, alternative: str = "two-sided", y=None) -> Dict
     else:
         hl = float(np.median(x))
     return _result("Wilcoxon 符号秩检验" + ("（配对）" if y is not None else ""), "W⁺", wplus, p, alternative,
-                   f"H₀: 中位数 = {m0:g}；H₁: 中位数 {ALT_SIGN[alternative]} {m0:g}", n=n, estimate=hl, method=method)
+                   f"H₀: 中位数 = {m0:g}；H₁: 中位数 {ALT_SIGN[alternative]} {m0:g}", n=n, estimate=hl, method=method,
+                   conf=conf)
 
 
 def _mw_dist(m: int, n: int) -> np.ndarray:
@@ -409,10 +414,10 @@ def _mw_dist(m: int, n: int) -> np.ndarray:
     return prev[n]
 
 
-def mann_whitney(x, y, alternative: str = "two-sided") -> Dict[str, Any]:
+def mann_whitney(x, y, alternative: str = "two-sided", conf: float = 0.95) -> Dict[str, Any]:
     """Mann-Whitney（Wilcoxon 秩和）检验。两组都 ≤ 50 且无结时用精确分布，否则用正态近似（结校正、连续性校正）。
-    估计值为两组差的 Hodges-Lehmann 估计（第 1 组 − 第 2 组）。"""
-    _check_alt(alternative, 0.95)
+    估计值为两组差的 Hodges-Lehmann 估计（第 1 组 − 第 2 组）。conf 同 wilcoxon。"""
+    _check_alt(alternative, conf)
     x, y = clean(x, "第 1 组", 1), clean(y, "第 2 组", 1)
     n1, n2 = x.size, y.size
     ranks, ties = _ranks(np.concatenate([x, y]))
@@ -439,4 +444,5 @@ def mann_whitney(x, y, alternative: str = "two-sided") -> Dict[str, Any]:
     hl = float(np.median(np.subtract.outer(x, y))) if n1 * n2 <= 4_000_000 else float(np.median(x) - np.median(y))
     return _result("Mann-Whitney 检验", "U", u, p, alternative,
                    f"H₀: 两组分布相同；H₁: 第 1 组 {'偏大或偏小' if alternative == 'two-sided' else ('偏大' if alternative == 'greater' else '偏小')}",
-                   n=[n1, n2], medians=[float(np.median(x)), float(np.median(y))], estimate=hl, method=method)
+                   n=[n1, n2], medians=[float(np.median(x)), float(np.median(y))], estimate=hl, method=method,
+                   conf=conf)

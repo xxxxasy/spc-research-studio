@@ -106,5 +106,54 @@ class LargeShapeGamma(unittest.TestCase):
             log_gammaincc(50000.0, np.array([50000.0]), iters=50)
 
 
+
+class HypothesisConfidenceLevel(unittest.TestCase):
+    """F1–F3：结论句、Wilcoxon / Mann-Whitney、符号检验都按用户的 α = 1 − conf 判断。"""
+
+    @classmethod
+    def setUpClass(cls):
+        from collections import OrderedDict
+        from spc_lab.studio.store import STORE
+        rng = np.random.default_rng(3)
+        x = rng.normal(0.35, 1.0, 40)
+        cls.ds = STORE.add("置信水平测试", OrderedDict([("x", x), ("y", rng.normal(0, 1, 40)),
+                                                    ("g", ["a"] * 20 + ["b"] * 20)]), "imported", {})
+
+    def run_test(self, **req):
+        from spc_lab.studio import analysis
+        return analysis.hypothesis_test({"dataset": self.ds.id, "column": "x", **req})
+
+    def test_conf_reaches_every_test(self):
+        for test, extra in (("wilcoxon", {}), ("mann_whitney", {"by": "g"}), ("sign", {}), ("anova", {"by": "g"}),
+                            ("t_one", {})):
+            r = self.run_test(test=test, conf=0.99, **extra)
+            self.assertEqual(r["conf"], 0.99, test)
+            text = json_text(r["interpretation"])
+            self.assertIn("0.01", text, test)
+
+    def test_sign_test_level_separate_from_ci(self):
+        from spc_lab import stats
+        r = stats.sign_test(np.arange(1.0, 16.0), 8.0, conf=0.9)
+        self.assertEqual(r["conf"], 0.9)
+        self.assertNotEqual(r["ci_conf"], 0.9)
+        self.assertGreaterEqual(r["ci_conf"], 0.9)
+
+    def test_wilcoxon_rejects_bad_conf(self):
+        from spc_lab import stats
+        with self.assertRaises(stats.StatsError):
+            stats.wilcoxon([1.0, 2.0, 3.0], conf=1.0)
+
+    def test_front_end_uses_backend_conf(self):
+        from pathlib import Path
+        js = (Path(__file__).resolve().parents[1] / "spc_lab/studio/static/analysis.js").read_text("utf-8")
+        self.assertNotIn("verdict(r.p))", js)
+        self.assertIn("verdict(r.p, 1 - (r.conf", js)
+
+
+def json_text(obj):
+    import json
+    return json.dumps(obj, ensure_ascii=False)
+
+
 if __name__ == "__main__":
     unittest.main()
