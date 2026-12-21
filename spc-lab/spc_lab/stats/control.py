@@ -77,9 +77,10 @@ class TestList(list):
     """规则编号列表，另带各规则的参数（params）。普通 list 也可以用，那时用默认参数。"""
     params: Dict[int, Dict[str, float]]
 
-    def __init__(self, items=(), params: Optional[Dict[int, Dict[str, float]]] = None):
+    def __init__(self, items=(), params: Optional[Dict[int, Dict[str, float]]] = None, preset: Optional[str] = None):
         super().__init__(items)
-        self.params = params or RR.normalize_params(None)
+        self.params = params or RR.normalize_params(None, preset=preset)
+        self.preset = preset          # 预设名（we 的规则 2 默认 8 点），用于判断哪些参数“改过”
 
 
 def _params_of(tests: Sequence[int]) -> Dict[int, Dict[str, float]]:
@@ -152,13 +153,16 @@ def missing_note(n_missing: int, missing: str, chart: str = "I-MR") -> Optional[
 # ------------------------------------------------------------------ 公共部分
 def _tests(rules: Any, dispersion: bool = False, params: Any = None) -> List[int]:
     """rules：预设名（1 / we / nelson）、规则编号列表，或 {"tests": [...], "params": {...}}。"""
+    preset = None
     if isinstance(rules, dict):
         params = rules.get("params", params)
+        preset = rules.get("preset")
         rules = rules.get("tests", "we")
     if isinstance(rules, str):
         if rules not in RULE_SETS:
             raise StatsError("判异规则须为 1、we 或 nelson，或规则编号列表")
         t = RULE_SETS[rules]
+        preset = rules
     else:
         try:
             t = sorted({int(v) for v in rules})
@@ -167,8 +171,8 @@ def _tests(rules: Any, dispersion: bool = False, params: Any = None) -> List[int
         if any(v not in TESTS for v in t):
             raise StatsError("判异规则编号须为 1–8")
     P = params if isinstance(params, dict) and params and all(isinstance(k, int) for k in params) and \
-        set(params) == set(RR.RULE_DEFAULTS) else RR.normalize_params(params)
-    return TestList([v for v in t if v in DISPERSION_TESTS] if dispersion else list(t), P)
+        set(params) == set(RR.RULE_DEFAULTS) else RR.normalize_params(params, preset=preset)
+    return TestList([v for v in t if v in DISPERSION_TESTS] if dispersion else list(t), P, preset)
 
 
 def _panel(key: str, zh: str, en: str, y, cl, ucl, lcl, sig, tests: List[int],
@@ -212,7 +216,7 @@ def _panel(key: str, zh: str, en: str, y, cl, ucl, lcl, sig, tests: List[int],
     }
     if breaks is not None and len(breaks):
         out["gaps"] = sorted(int(i) for i in breaks)      # 这些点前面有缺失值（画图时可在此断线）
-    nd = RR.nondefault(P, tests)
+    nd = RR.nondefault(P, tests, getattr(tests, "preset", None))
     if nd:
         out["rule_params"] = nd
     out["tests_text"] = [{"t": t, "zh": RR.describe(t, P[t])[0], "en": RR.describe(t, P[t])[1]} for t in tests]

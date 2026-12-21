@@ -1430,7 +1430,7 @@ Object.assign(I18N_DICT, {
   "Nelson 全部 8 条（极差、标准差、计数型图只用 1–4）": "All 8 Nelson rules (only 1–4 on range, SD and attribute charts)",
   "自选规则（在下面勾选、改参数）": "Custom (tick rules and set parameters below)", "在控 ARL₀：—": "In-control ARL₀: —",
   "逐条勾选规则、修改参数": "Tick individual rules and change their parameters",
-  "规则 2 默认 9 点（Nelson 1984 的写法；西方电气手册原文为 8 点）。极差、标准差、移动极差和计数型图只做所选规则中的 1–4；EWMA、CUSUM、MA、多元、非参数图只判“超出控制限”。": "Rule 2 uses 9 points by default (as in Nelson 1984; the Western Electric handbook uses 8). Range, SD, moving-range and attribute charts use only the selected rules among 1–4; EWMA, CUSUM, MA, multivariate and nonparametric charts only test “beyond the limits”.",
+  "规则 2：选“西方电气 4 条”时为连续 8 点（Western Electric 1956 手册原文），Nelson 8 条和自选规则默认 9 点（Nelson 1984）。极差、标准差、移动极差和计数型图只做所选规则中的 1–4；EWMA、CUSUM、MA、多元、非参数图只判“超出控制限”。": "Rule 2 uses 8 points in a row with the Western Electric preset (as in the 1956 handbook) and 9 points by default for Nelson's 8 rules and custom rules (Nelson 1984). Range, SD, moving-range and attribute charts use only the selected rules among 1–4; EWMA, CUSUM, MA, multivariate and nonparametric charts only test “beyond the limits”.",
   "第一阶段与控制限": "Phase I and control limits", "控制限依据": "Limits from", "从数据估计（第一阶段）": "Estimated from the data (phase I)",
   "历史或标准给定的参数（整张图为第二阶段）": "Historical or standard parameters (whole chart is phase II)",
   "用前几个点估计控制限（第一阶段）": "Estimate the limits from the first points (phase I)", "用前几个子组估计控制限（第一阶段）": "Estimate the limits from the first subgroups (phase I)",

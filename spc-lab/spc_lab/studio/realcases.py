@@ -14,7 +14,7 @@
 
 在控 ARL₀ 的出处（正态、参数已知、各点独立时；第一阶段估计的控制限会让实际 ARL₀ 偏离，见 Jensen et al. 2006,
 JQT 38:349）：
-  - 只用规则 1（3σ）：370.4；西方电气 4 条（规则 2 为 9 点）：约 109（stats/runrules.PRESET_ARL，200 万次模拟）；
+  - 只用规则 1（3σ）：370.4；西方电气 4 条（规则 2 为 8 点）：91.75（Champ & Woodall 1987 的马尔可夫链精确值，stats/runrules.PRESET_ARL）；
   - EWMA λ = 0.2、L = 2.962：约 500（Lucas & Saccucci 1990, Technometrics 32:1, 表 3）；
   - 双侧表格 CUSUM k = 0.5、h = 4.77：约 370（Montgomery,《统计质量控制导论》第 6 版 §9.1.3）。
 

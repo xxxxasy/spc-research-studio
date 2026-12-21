@@ -108,7 +108,7 @@ def _rules(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("判异规则格式无效")
     try:
         tests = list(cc._tests(rules))
-        params = RR.normalize_params(req.get("rule_params"))
+        params = RR.normalize_params(req.get("rule_params"), preset=rules if isinstance(rules, str) else None)
     except stats.StatsError as e:
         raise InputError(str(e))
     if not tests:
@@ -198,7 +198,8 @@ class _Ctx:
             raise InputError("请选择控制图类型")
         self.ds = _dataset(req)
         self.rules = _rules(req) if self.chart not in ("run", "pareto") else None
-        self.rule_arg = {"tests": self.rules["tests"], "params": self.rules["params"]} if self.rules else None
+        self.rule_arg = ({"tests": self.rules["tests"], "params": self.rules["params"],
+                          "preset": self.rules["name"] if self.rules["name"] != "custom" else None} if self.rules else None)
         sub_charts = SUBGROUPED | {"xbar_r", "xbar_s"}
         unit = "子组" if self.chart in sub_charts else "点"
         self.phase1 = None
@@ -518,7 +519,8 @@ def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     if ctx.rules:
         out["rules_set"] = ctx.rules["name"] if ctx.rules["name"] != "custom" else None
         out["rules"] = {"tests": ctx.rules["tests"], "name": ctx.rules["name"],
-                        "params": RR.nondefault(ctx.rules["params"], ctx.rules["tests"])}
+                        "params": RR.nondefault(ctx.rules["params"], ctx.rules["tests"],
+                                                ctx.rules["name"] if ctx.rules["name"] != "custom" else None)}
         loc = [p for p in out.get("panels", []) if p["key"] in LOCATION_KEYS]
         if loc:
             try:

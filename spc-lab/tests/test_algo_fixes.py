@@ -339,6 +339,32 @@ class PcaComponentsAndCounts(unittest.TestCase):
         self.assertIn("只作粗略对照", text)
 
 
+class WesternElectricRule2(unittest.TestCase):
+    """第 8 条：西方电气 4 条的规则 2 是连续 8 点（9 点是 Nelson 的写法）。"""
+
+    def test_presets(self):
+        from spc_lab.stats import control as cc
+        from spc_lab.stats import runrules as RR
+        x = np.array([1.0, -1.0] * 5 + [0.5] * 8 + [-1.0, 1.0] * 5)
+        we = cc.individuals(x, "we", mu=0, sigma=1)["panels"][0]
+        nel = cc.individuals(x, "nelson", mu=0, sigma=1)["panels"][0]
+        self.assertEqual(we["violations"].get("2"), [17])
+        self.assertNotIn("2", nel["violations"])
+        self.assertIn("连续 8 点", json_text(we["tests_text"]))
+        self.assertNotIn("rule_params", we)
+        self.assertEqual(RR.in_control_arl([1, 2, 5, 6], RR.normalize_params(None, preset="we"))["arl"], 91.75)
+        # 改成 9 点就不再是预设常数，按模拟给出（约 109）
+        a9 = RR.in_control_arl([1, 2, 5, 6], RR.normalize_params({2: {"n": 9}}, preset="we"), reps=4000)
+        self.assertEqual(a9["method"], "simulation")
+        self.assertIn("西方电气", RR.preset_note("we"))
+        self.assertIn("8 点", RR.preset_note("we"))
+
+    def test_front_end(self):
+        from pathlib import Path
+        js = (Path(__file__).resolve().parents[1] / "spc_lab/studio/static/cc.js").read_text("utf-8")
+        self.assertIn("RULE_PRESET_PARAMS = { we: { 2: { n: 8 } } }", js)
+
+
 def json_text(obj):
     import json
     return json.dumps(obj, ensure_ascii=False)

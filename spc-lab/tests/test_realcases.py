@@ -216,7 +216,7 @@ class RunTests(TempHome):
         self.assertAlmostEqual(r["arl0"]["arl"], 370.0)
         self.assertEqual((r["request"]["k"], r["request"]["h"]), (0.5, 4.77))
         imr = realcases.run_api({"dataset": ds.id})["arl0"]["arl"]
-        self.assertTrue(100 < imr < 120, imr)                # 西方电气 4 条（规则 2 为 9 点）约 109
+        self.assertAlmostEqual(imr, 91.75, delta=0.01)      # 西方电气 4 条（规则 2 为 8 点）：Champ & Woodall 1987
 
     def test_autocorrelation_warning(self):
         rng = np.random.default_rng(12)

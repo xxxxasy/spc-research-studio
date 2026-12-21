@@ -101,10 +101,13 @@ class RulesArlTests(unittest.TestCase):
         self.assertAlmostEqual(a["arl"], 370.4, places=1)
 
     def test_we_and_nelson_presets_by_simulation(self):
-        # 预设常数（200 万次模拟）与这里独立的 5 万次模拟一致；WE 不再写成 92
-        self.assertAlmostEqual(RR.PRESET_ARL["we"]["arl"], 109.0, delta=0.3)
-        s = RR.simulate_arl([1, 2, 5, 6], reps=50000, seed=7)
-        self.assertLess(abs(s["arl"] - 109.03), 4 * s["se"] + 0.2, s)
+        # 西方电气 4 条的规则 2 是 8 点：预设常数为 Champ & Woodall (1987) 的马尔可夫链精确值 91.75，与独立的 5 万次模拟一致
+        self.assertAlmostEqual(RR.PRESET_ARL["we"]["arl"], 91.75, delta=0.01)
+        s = RR.simulate_arl([1, 2, 5, 6], RR.normalize_params(None, preset="we"), reps=50000, seed=7)
+        self.assertLess(abs(s["arl"] - 91.75), 4 * s["se"] + 0.2, s)
+        # 规则 2 改成 9 点（Nelson 的写法）时约 109（旧版“西方电气 4 条”）
+        s9 = RR.simulate_arl([1, 2, 5, 6], reps=50000, seed=7)
+        self.assertLess(abs(s9["arl"] - 109.03), 4 * s9["se"] + 0.2, s9)
         n = RR.simulate_arl([1, 2, 3, 4, 5, 6, 7, 8], reps=50000, seed=8)
         self.assertLess(abs(n["arl"] - 73.46), 4 * n["se"] + 0.2, n)
 
@@ -397,11 +400,13 @@ class ApiTests(unittest.TestCase):
         txt = json.dumps(r["interpretation"], ensure_ascii=False)
         self.assertNotIn("每 92", txt)
         self.assertNotIn("every 92", txt)
-        self.assertIn("109", txt)
+        self.assertIn("91.8", txt)                          # 西方电气 4 条（规则 2 为 8 点）：91.75
+        self.assertIn("连续 8 点", txt)
         self.assertIn("预测", txt)
         self.assertIn("ARIMA", txt)
         self.assertNotIn("模拟”页", txt)
-        self.assertAlmostEqual(r["arl0"]["arl"], 109.0, delta=0.5)
+        self.assertAlmostEqual(r["arl0"]["arl"], 91.75, delta=0.01)
+        self.assertNotIn("rule_params", r["panels"][0])        # 规则 2 的 8 点是西方电气预设自己的默认值，不算“改过”
 
     def test_annotations_round_trip_and_validation(self):
         ann = [{"panel": "I", "i": 40, "text": "换料"}, {"panel": "I", "i": 10, "i2": 20, "text": "新操作员"}]
