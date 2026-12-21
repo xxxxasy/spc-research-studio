@@ -261,10 +261,17 @@ async function kbLoadList() {
     fill("kbFYear", r.facets.years.map(y => [y, String(y)]));
     fill("kbFSource", r.facets.sources.map(s => [s, KB_SOURCE[s] || s]));
     const info = $("kbListInfo");
-    if (info) info.textContent = `共 ${r.total} 张卡片：内置 ${r.n_builtin} 张、你的 ${r.n_user} 张（存放在 ${r.user_dir}）。`
-      + (r.n_excluded ? `其中 ${r.n_excluded} 张标为“测试/排除”，不参与汇总和规则。` : "")
-      + (r.builtin_dir_found ? "" : "没找到仓库里的内置卡片文件夹。")
-      + (r.distilled && r.distilled.built ? (r.distilled.stale ? " 卡片有变动，规则需要重新提炼。" : "") : " 还没有提炼规则。");
+    // 一整句里带数字，界面词典对不上：中英文各拼一份
+    const en = typeof LANG !== "undefined" && LANG === "en";
+    if (info) info.textContent = en
+      ? `${r.total} cards: ${r.n_builtin} built-in, ${r.n_user} yours (stored in ${r.user_dir}).`
+        + (r.n_excluded ? ` ${r.n_excluded} marked test / excluded, left out of summaries and rules.` : "")
+        + (r.builtin_dir_found ? "" : " The built-in card folder of the repository was not found.")
+        + (r.distilled && r.distilled.built ? (r.distilled.stale ? " Cards changed: distil the rules again." : "") : " No rules distilled yet.")
+      : `共 ${r.total} 张卡片：内置 ${r.n_builtin} 张、你的 ${r.n_user} 张（存放在 ${r.user_dir}）。`
+        + (r.n_excluded ? `其中 ${r.n_excluded} 张标为“测试/排除”，不参与汇总和规则。` : "")
+        + (r.builtin_dir_found ? "" : "没找到仓库里的内置卡片文件夹。")
+        + (r.distilled && r.distilled.built ? (r.distilled.stale ? " 卡片有变动，规则需要重新提炼。" : "") : " 还没有提炼规则。");
     kbRenderList();
   } catch (e) { const m = $("kbCardMsg"); if (m) kbMsg(m, e.message, "err"); }
 }

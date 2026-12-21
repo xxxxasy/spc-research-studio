@@ -191,7 +191,9 @@ $("simDs").onclick = async () => {
     const res = await post("/api/data/simulate", req);
     setDatasets(res.datasets); btn.disabled = false;
     simDsSettingsBox(res.settings, req);
-    msg.textContent = `已生成“${res.dataset.name}”。` + (res.settings && res.settings.fault_free ? "（无故障）" : "（带故障，参数见上）");
+    const ff = res.settings && res.settings.fault_free;
+    msg.textContent = dpEn() ? `Generated “${res.dataset.name}”${ff ? " (no fault)." : " (contains a fault; settings above)."}`
+      : `已生成“${res.dataset.name}”。` + (ff ? "（无故障）" : "（带故障，参数见上）");
     preview(res.dataset.id);
   } catch (e) { fail(btn, msg, e); }
 };
