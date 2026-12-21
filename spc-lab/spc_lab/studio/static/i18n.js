@@ -2416,3 +2416,16 @@ Object.assign(I18N_DICT, {
   "已记住密钥": "Key remembered",
   "（存在系统钥匙串里）": " (in the system keychain)", "（加密保存在这台电脑上）": " (stored encrypted on this computer)",
 });
+
+// 隐私与联网（privacy.js）、第一次打开时问要不要自动检查更新（update.js）
+Object.assign(I18N_DICT, {
+  "隐私与联网": "Privacy and network", "隐私与联网说明": "Privacy and network",
+  "控制台只在下面这些地方联网，每一处都要你打开对应功能才会连。": "The console connects to the network only in the places below, and each one only when you use that feature.",
+  "连到哪里": "Connects to", "发送什么": "What is sent", "什么时候": "When", "怎么关掉": "How to turn it off",
+  "不会做的事": "What it never does", "自动检查更新：": "Automatic update check: ", "已打开": "on", "已关闭": "off",
+  "还没有决定（不会自动连）": "not decided yet (no automatic connection)", "正在读取…": "Loading…",
+  "要自动检查更新吗？": "Check for updates automatically?",
+  "控制台可以每天最多一次连到 GitHub（api.github.com），只读本软件最新发布的版本号和说明，不发送你的数据或个人信息。不检查也完全不影响使用，随时可以在“帮助 → 检查更新”里手动查。":
+    "The console can connect to GitHub (api.github.com) at most once a day to read the latest release number and notes of this software; none of your data or personal information is sent. Not checking does not affect anything, and you can always check by hand under Help → Check for updates.",
+  "自动检查（每天最多一次）": "Check automatically (at most once a day)", "不用，我自己检查": "No, I'll check myself",
+});

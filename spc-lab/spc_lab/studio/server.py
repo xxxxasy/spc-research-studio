@@ -34,6 +34,7 @@ from . import interpret_api
 from . import local_plugins
 from . import plugin_guard
 from . import ai_cache
+from . import privacy
 from . import datapreview
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -148,6 +149,7 @@ GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/causal/templates": causal_api.causal_templates,
     "/api/demo/status": demo.status,   # 在线演示模式（SPC_LAB_DEMO=1）的开关和提示
     **desktop_io.GET_ROUTES,   # 桌面版：是否在桌面程序里、兜底保存到哪个文件夹
+    **privacy.GET_ROUTES,      # 隐私与联网：联网的每一个地方和发送的内容
 }
 STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 # 只提供这个文件夹里列出的静态文件（不接受任意路径）

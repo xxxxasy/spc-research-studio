@@ -1,15 +1,16 @@
 """软件内更新提醒：查 GitHub Releases 上有没有比当前更新的版本。
 
 POST /api/update/check   {force?: bool}
-  → {status: latest | update | no_release | error | off, current, latest?, url?, published?, notes?, checked_at, message}
+  → {status: latest | update | no_release | error | off | ask, current, latest?, url?, published?, notes?, checked_at, message}
 POST /api/update/settings {auto?: bool}
-  → {auto, last?}
+  → {auto, asked, last?}
 
 - 只读 GitHub 的公开接口 https://api.github.com/repos/<仓库>/releases/latest，不发送任何个人信息，
   请求头只有通用的 User-Agent 和 Accept；超时 6 秒；网络不通时返回 error，不影响使用。
 - 仓库还没有发布版本时 GitHub 返回 404：这时返回 no_release（“还没有发布版本”），不算出错。
-- 自动检查（auto，默认开）最多每 24 小时一次，结果缓存在 $SPC_LAB_HOME/update_check.json；
-  在“帮助 → 检查更新”里点按钮会强制重新检查。关闭自动检查后只在手动点按钮时联网。
+- 自动检查默认关闭：用户在第一次打开时回答“要不要自动检查”之前，自动检查返回 ask、不联网；
+  选了“自动检查”以后最多每 24 小时一次，结果和选择都存在 $SPC_LAB_HOME/update_check.json；
+  在“帮助 → 检查更新”里点按钮会强制重新检查（用户自己点的，随时可以）。
 - 只返回发布页链接（必须是本仓库在 github.com 上的地址），不自动下载、不自动安装。
 """
 from __future__ import annotations
@@ -124,18 +125,27 @@ MESSAGES = {
     "no_release": "还没有发布版本，你用的就是最新的开发版",
     "error": "暂时查不到更新：{message}",
     "off": "自动检查更新已关闭",
+    "ask": "还没有决定要不要自动检查更新",
 }
+
+
+def _auto(st: Dict[str, Any]) -> Tuple[bool, bool]:
+    """(是否自动检查, 用户是否回答过)。没回答过时不自动检查。"""
+    asked = isinstance(st.get("auto"), bool)
+    return (st.get("auto") is True), asked
 
 
 def check_api(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     req = req or {}
     force = bool(req.get("force"))
     st = _load()
-    auto = st.get("auto", True) is not False
+    auto, asked = _auto(st)
     last = st.get("last") if isinstance(st.get("last"), dict) else None
     now = time.time()
-    if not force and not auto:
-        res: Dict[str, Any] = {"status": "off"}
+    if not force and not asked:
+        res: Dict[str, Any] = {"status": "ask"}      # 第一次：先问用户，不联网
+    elif not force and not auto:
+        res = {"status": "off"}
     elif not force and last and now - float(last.get("checked_at") or 0) < CACHE_SECONDS and last.get("current") == __version__:
         res = dict(last)
         res["cached"] = True
@@ -148,6 +158,7 @@ def check_api(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             _save(st)
     res.setdefault("current", __version__)
     res["auto"] = auto
+    res["asked"] = asked
     res["releases_url"] = RELEASES_URL
     msg = MESSAGES.get(res["status"], "")
     res["text"] = msg.format(latest=res.get("latest", ""), message=res.get("message", ""))
@@ -158,9 +169,11 @@ def settings_api(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     req = req or {}
     st = _load()
     if "auto" in req:
-        st["auto"] = bool(req.get("auto"))
+        st["auto"] = req.get("auto") is True
+        st["asked_at"] = time.strftime("%Y-%m-%dT%H:%M:%S")
         _save(st)
-    return {"auto": st.get("auto", True) is not False, "current": __version__, "last": st.get("last")}
+    auto, asked = _auto(st)
+    return {"auto": auto, "asked": asked, "current": __version__, "last": st.get("last")}
 
 
 ROUTES = {"/api/update/check": check_api, "/api/update/settings": settings_api}
