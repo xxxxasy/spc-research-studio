@@ -151,7 +151,9 @@ const faultBase = () => {
   document.querySelectorAll("#faultExtra [data-fkey]").forEach(inp => {
     const k = inp.dataset.fkey, v = inp.value.trim();
     if (v === "") return;
-    if (k === "vars") f.vars = v.split(/[,，\s]+/).filter(Boolean).map(x => parseInt(x, 10) - 1);
+    // 界面从 1 开始编号，接口用 0 起算下标。按数值换算（不用 parseInt）：填 0、小数或超出变量个数时由后端拒绝并说明，
+    // 不会静默移到别的变量（以前 1.5 会被截成 1）
+    if (k === "vars") f.vars = v.split(/[,，\s]+/).filter(Boolean).map(x => Number(x) - 1);
     else if (k === "var_deltas") f.var_deltas = v.split(/[,，\s]+/).filter(Boolean).map(Number);
     else f[k] = +v;
   });
@@ -170,7 +172,12 @@ function renderFaultExtra() {
     d.append(el("label", { for: id }, lab));
     const inp = el("input", { id, type: (p.key === "vars" || p.key === "var_deltas") ? "text" : "number", step: "any" });
     inp.dataset.fkey = p.key;
-    if (p.default !== null && p.default !== undefined) inp.value = Array.isArray(p.default) ? p.default.join(",") : p.default;
+    if (p.default !== null && p.default !== undefined) inp.value = Array.isArray(p.default) ? (p.key === "vars" ? p.default.map(i => i + 1) : p.default).join(",") : p.default;
+    if (p.key === "vars") inp.addEventListener("input", () => {   // 即时提示：只接受 1–p 之间的整数
+      const dim = +$("dim").value || 1, bad = inp.value.split(/[,，\s]+/).filter(Boolean).filter(x => !/^\d+$/.test(x) || +x < 1 || +x > dim);
+      inp.setCustomValidity(bad.length ? `指定变量须为 1–${dim} 之间的整数（从 1 开始编号）：${bad.join("、")} 不对` : "");
+      inp.title = inp.validationMessage || "";
+    });
     d.append(inp); box.append(d);
   }
 }

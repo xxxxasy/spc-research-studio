@@ -361,7 +361,7 @@ function msaRequest() {
   }
   if (k === "gauge") {
     Object.assign(req, { column: $("msaGy").value, part: $("msaGpart").value, operator: $("msaGop").value,
-                         k: +$("msaGk").value || 6, alpha_int: +$("msaGint").value || 0.25 });
+                         k: +$("msaGk").value || 6, alpha_int: $("msaGint").value.trim() === "" ? 0.25 : +$("msaGint").value });   // 填 0 = 始终保留交互作用项，不能被换成 0.25
     if ($("msaGtol").value) req.tolerance = +$("msaGtol").value;
     if ($("msaGsd").value) req.process_sd = +$("msaGsd").value;
     return ["/api/stats/gage", req];

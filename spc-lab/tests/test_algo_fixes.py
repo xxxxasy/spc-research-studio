@@ -222,6 +222,32 @@ class DelayColumnsAndInControlRow(unittest.TestCase):
         self.assertIn('const k0 = d === 0 ? "arl" : key', sw)
 
 
+class FaultVariableNumbering(unittest.TestCase):
+    """F7：故障“指定变量”只用“从 1 开始编号”，越界时报错写清编号范围。F8：交互作用阈值填 0 不被换成 0.25。"""
+
+    def test_backend_message_and_catalog(self):
+        from spc_lab.studio import api
+        with self.assertRaises(api.InputError) as cm:
+            api.parse_fault({"type": "mean_shift", "vars": [-1]}, 1.0, dim=3)
+        self.assertIn("第 1–3 个变量", str(cm.exception))
+        with self.assertRaises(api.InputError):
+            api.parse_fault({"type": "mean_shift", "vars": [0.5]}, 1.0, dim=3)
+        f = api.parse_fault({"type": "mean_shift", "vars": [2]}, 1.0, dim=3)
+        self.assertEqual(tuple(f.vars), (2,))
+        labels = [p.get("label_zh", "") for x in api.fault_catalog() for p in x.get("params", []) if p.get("key") == "vars"]
+        self.assertTrue(labels)
+        self.assertFalse(any("0 起算" in s for s in labels))
+
+    def test_front_end(self):
+        from pathlib import Path
+        st = Path(__file__).resolve().parents[1] / "spc_lab/studio/static"
+        sim = (st / "sim.js").read_text("utf-8")
+        self.assertIn("从 1 开始编号", sim)
+        self.assertNotIn("parseInt(x, 10) - 1", sim)       # 1.5 不再被截成 1
+        msa = (st / "msa.js").read_text("utf-8")
+        self.assertNotIn('+$("msaGint").value || 0.25', msa)
+
+
 def json_text(obj):
     import json
     return json.dumps(obj, ensure_ascii=False)

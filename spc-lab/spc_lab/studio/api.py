@@ -72,7 +72,7 @@ def _int_list(d: Dict[str, Any], key: str, label: str) -> Optional[List[int]]:
     out = []
     for a in v:
         if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a or int(a) != a:
-            raise InputError(f"{label}须为整数下标（0 起算）")
+            raise InputError(f"{label}须为整数编号（界面从 1 开始编号；接口为 0 起算下标）")
         out.append(int(a))
     return out
 
@@ -90,7 +90,7 @@ def parse_fault(d: Dict[str, Any], delta=None, dim: Optional[int] = None,
         if ftype not in VARS_FAULTS:
             raise InputError(f"{ftype} 故障不支持指定变量")
         if dim is not None and not all(0 <= i < dim for i in vars_):
-            raise InputError(f"指定变量 vars 的下标须在 0–{dim - 1} 之间（0 起算）")
+            raise InputError(f"指定变量须在第 1–{dim} 个变量之间（界面从 1 开始编号；接口 vars 为 0 起算下标 0–{dim - 1}）")
         if len(set(vars_)) != len(vars_):
             raise InputError("指定变量 vars 不能重复")
     var_deltas = d.get("var_deltas")
@@ -131,7 +131,7 @@ def _p(key, zh, en, default):
 
 
 _TAU = _p("tau", "失控起点 τ", "Change point τ", 1)
-_VARS = _p("vars", "指定变量（0 起算，可留空）", "Variables (0-based, optional)", None)
+_VARS = _p("vars", "指定变量（可留空）", "Variables (optional)", None)   # 界面从 1 开始编号；接口 vars 为 0 起算下标
 _VD = _p("var_deltas", "各变量相对大小（与指定变量等长）", "Relative sizes per variable", None)
 _DP = _p("drift_period", "漂移周期", "Drift period", 50.0)
 _FAULT_INFO = [
@@ -185,11 +185,11 @@ _FAULT_INFO = [
      "t≥τ 起变量间相关系数变为新值（相关结构类型不变，须正定）；不使用 δ。只用于多元过程。",
      "From τ the correlation ρ changes (same structure type, must stay positive definite); δ unused. Multivariate only."),
     ("sparse_shift", "稀疏偏移（指定变量）", "Sparse shift", [_p("delta", "偏移 δ（马氏距离）", "Shift δ (Mahalanobis)", 1.0), _TAU,
-                                                       {**_VARS, "label_zh": "指定变量（0 起算，必填）", "label_en": "Variables (0-based, required)"}, _VD],
+                                                       {**_VARS, "label_zh": "指定变量（必填）", "label_en": "Variables (required)"}, _VD],
      "只在指定的几个变量上发生均值偏移，方向按 dᵀΣ⁻¹d = 1 标准化，δ 为马氏距离。只用于多元过程。",
      "Mean shift on chosen variables only, direction normalised so dᵀΣ⁻¹d = 1. Multivariate only."),
     ("sequential", "依次传播偏移", "Sequential shift", [_p("delta", "偏移 δ（全部加入后的马氏距离）", "Shift δ (final Mahalanobis)", 1.0), _TAU,
-                                                    {**_VARS, "label_zh": "按顺序的变量（0 起算，必填）", "label_en": "Variables in order (0-based, required)"},
+                                                    {**_VARS, "label_zh": "按顺序的变量（必填）", "label_en": "Variables in order (required)"},
                                                     _VD, _p("seq_gap", "相邻变量间隔（步）", "Gap between variables", 20)],
      "故障沿指定变量依次出现：第 i 个变量从 τ + i·间隔 起偏移，全部加入后与稀疏偏移相同。只用于多元过程。",
      "Shift appears in the chosen variables one after another, the i-th starting at τ + i·gap. Multivariate only."),
