@@ -202,8 +202,10 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
               f"Only {base_n} points were used to estimate the limits, fewer than the usual 25, so the limits are imprecise.")
     a0 = r.get("arl0")
     if a0 and a0.get("arl"):
-        how = "解析值" if a0.get("method") == "exact" else f"模拟估计，标准误 {_f(a0.get('se'), 2)}"
-        how_en = "exact" if a0.get("method") == "exact" else f"simulated, SE {_f(a0.get('se'), 2)}"
+        how = ("解析值" if a0.get("method") == "exact" else "马尔可夫链精确值（Champ & Woodall 1987）" if a0.get("method") == "markov"
+               else f"模拟估计，标准误 {_f(a0.get('se'), 2)}")
+        how_en = ("exact" if a0.get("method") == "exact" else "exact Markov-chain value (Champ & Woodall 1987)" if a0.get("method") == "markov"
+                  else f"simulated, SE {_f(a0.get('se'), 2)}")
         ts = "、".join(str(t) for t in a0.get("tests", []))
         b.add("cautions", f"规则越多，误报越多：{_ARL_PANEL.get(a0.get('panel'), ('位置', 'location'))[0]}图用规则 {ts} 时，在控时平均约每 {_f(a0['arl'], 1)} 个点误报一次（{how}；正态、参数已知、各点独立）。",
               f"More rules mean more false alarms: with rules {', '.join(str(t) for t in a0.get('tests', []))} on the {_ARL_PANEL.get(a0.get('panel'), ('位置', 'location'))[1]} chart, a false alarm occurs about every {_f(a0['arl'], 1)} points when in control ({how_en}; normal data, known parameters, independent points).")

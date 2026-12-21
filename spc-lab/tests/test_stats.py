@@ -204,7 +204,8 @@ class HypothesisTests(unittest.TestCase):
         r = stats.sign_test(x, 8.0)
         self.assertEqual(r["counts"], {"above": 7, "below": 7, "equal": 1})
         self.assertAlmostEqual(r["p"], 1.0)
-        self.assertGreaterEqual(r["conf"], 0.95)
+        self.assertEqual(r["conf"], 0.95)                 # 检验水平 = 用户的置信水平
+        self.assertGreaterEqual(r["ci_conf"], 0.95)       # 区间实际达到的置信度另报
         self.assertEqual(r["ci"], [4.0, 12.0])  # 次序统计量 x(4)、x(12)，置信度 0.9648
 
     def test_bad_inputs(self):

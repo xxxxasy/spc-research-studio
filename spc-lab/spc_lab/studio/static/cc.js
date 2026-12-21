@@ -4,7 +4,7 @@
 // 点图上的点 → 剔除 / 恢复、加标注；“剔除失控点后重算”逐轮记录；判异规则逐条勾选、改参数并显示在控 ARL₀。
 
 let ccDs = null;
-const CC = { last: null, req: null, annotations: [], annKey: "", log: [], pendingLog: null, arlTimer: null, arlSeq: 0 };
+const CC = { last: null, req: null, annotations: [], annKey: "", log: [], pendingLog: null, arlTimer: null, arlSeq: 0, missing: "break" };
 const ccVis = (id, on) => { const e = $(id); if (e) e.classList.toggle("hidden", !on); };
 const CC_KIND = { imr: "var", mr: "var", zmr: "zmr", xbar_r: "sub", xbar_s: "sub", imr_r: "sub", imr_s: "sub",
   ewma: "tw", cusum: "tw", ma: "tw", p: "attr", np: "attr", u: "attr", c: "attr", laney_p: "attr", laney_u: "attr",
@@ -62,7 +62,13 @@ svg .ccpt { cursor:pointer; }
 }
 
 // ---------------------------------------------------------------- 判异规则：逐条勾选、改参数
-// 默认参数按 Nelson (1984)；规则 2 默认 9 点（西方电气手册原文为 8 点）
+// 默认参数按 Nelson (1984)；规则 2 默认 9 点。“西方电气 4 条”预设的规则 2 用手册原文的 8 点（与后端 runrules.PRESET_PARAMS 一致）
+const RULE_PRESET_PARAMS = { we: { 2: { n: 8 } } };
+function ruleDefault(t, name, preset) {
+  const pv = preset ?? ($("ccRules") ? $("ccRules").value : "we");
+  const over = (RULE_PRESET_PARAMS[pv] || {})[t];
+  return over && over[name] !== undefined ? over[name] : RULE_PARAMS[t][name];
+}
 const RULE_PARAMS = { 1: { k: 3 }, 2: { n: 9 }, 3: { n: 6 }, 4: { n: 14 }, 5: { m: 2, n: 3, k: 2 }, 6: { m: 4, n: 5, k: 1 },
   7: { n: 15, k: 1 }, 8: { n: 8, k: 1 } };
 const RULE_PRESETS = { "1": [1], we: [1, 2, 5, 6], nelson: [1, 2, 3, 4, 5, 6, 7, 8] };
@@ -78,9 +84,9 @@ const RULE_TPL = {
 };
 function ruleValue(t, name) {
   const e = $(`ccR${t}_${name}`);
-  if (!e || String(e.value).trim() === "") return RULE_PARAMS[t][name];
+  if (!e || String(e.value).trim() === "") return ruleDefault(t, name);
   const v = Number(e.value);
-  return Number.isFinite(v) ? v : RULE_PARAMS[t][name];
+  return Number.isFinite(v) ? v : ruleDefault(t, name);
 }
 function presetValue() { const v = $("ccRules").value; return RULE_PRESETS[v] ? v : "we"; }
 function buildRuleList() {
@@ -121,6 +127,9 @@ function syncTicksFromPreset() {
   const v = $("ccRules").value;
   if (v === "custom") { if ($("ccRuleDetails")) $("ccRuleDetails").open = true; return; }
   for (let t = 1; t <= 8; t++) if ($(`ccR${t}`)) $(`ccR${t}`).checked = RULE_PRESETS[v].includes(t);
+  // 规则 2 的点数跟着预设走（西方电气 8 点、Nelson 9 点）；用户改成别的值时不动
+  const n2 = $("ccR2_n");
+  if (n2 && [8, 9].includes(Number(n2.value))) n2.value = String(ruleDefault(2, "n", v));
 }
 // 请求里的判异规则：预设名或勾选的规则号，加上与默认值不同的参数
 function rulesRequest() {
@@ -129,7 +138,7 @@ function rulesRequest() {
   const params = {};
   for (let t = 1; t <= 8; t++) Object.keys(RULE_PARAMS[t]).forEach(k => {
     const x = ruleValue(t, k);
-    if (x !== RULE_PARAMS[t][k]) (params[t] = params[t] || {})[k] = x;
+    if (x !== ruleDefault(t, k, v)) (params[t] = params[t] || {})[k] = x;   // 与该预设自己的默认值比较（后端同一口径）
   });
   if (Object.keys(params).length) out.rule_params = params;
   return out;
@@ -137,6 +146,7 @@ function rulesRequest() {
 function arlText(a) {
   if (!a || !a.arl) return T_("在控 ARL₀：—", "In-control ARL₀: —");
   const how = a.method === "exact" ? T_("解析值", "exact")
+    : a.method === "markov" ? T_("马尔可夫链精确值（Champ & Woodall 1987）", "exact Markov-chain value (Champ & Woodall 1987)")
     : a.reps ? T_(`${Number(a.reps).toLocaleString()} 次模拟，标准误 ${fmt(a.se, 2)}`, `${Number(a.reps).toLocaleString()} simulations, SE ${fmt(a.se, 2)}`)
     : T_(`标准误 ${fmt(a.se, 2)}`, `SE ${fmt(a.se, 2)}`);
   return T_(`在控 ARL₀ ≈ ${fmt(a.arl, 4)}（${how}；用于均值/单值图，假定正态、参数已知、各点独立）`,
@@ -259,6 +269,7 @@ function ccRequest() {
     req.transform = $("ccTransform").value;
     if (req.transform === "boxcox" && numOrNull("ccLambda") !== null) req.lambda = numOrNull("ccLambda");
   }
+  if (CC.missing === "connect" && !grouped && (k === "var" || k === "tw")) req.missing = "connect";
   if (chart === "ewma") { req.lam = +$("ccLam").value; req.L = +$("ccLw").value; }
   if (chart === "cusum") { req.k = +$("ccK").value; req.h = +$("ccH").value; req.fir = +$("ccFir").value; }
   if (chart === "ma") req.span = +$("ccSpan").value;
@@ -353,7 +364,9 @@ function ccPlot(p, opts = {}) {
   });
   const line = (arr, col) => {
     let d = "", open = false;
-    arr.forEach((v, i) => { if (!Number.isFinite(v)) { open = false; return; } d += `${open ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; open = true; });
+    const gaps = new Set(p.gaps || []);   // 这些点前面有缺失值：在此断线（后端默认在缺失处断开）
+    arr.forEach((v, i) => { if (!Number.isFinite(v)) { open = false; return; } if (gaps.has(i)) open = false;
+      d += `${open ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; open = true; });
     svg.append(svgEl("path", { d, fill: "none", stroke: col, "stroke-width": 1.2, "stroke-linejoin": "round" }));
   };
   if (y2.length) line(y2, color(2));
@@ -574,6 +587,18 @@ function renderCc(r, out, opts = {}) {
 
 // 不完整子组、自相关：说清楚，并给出下一步的按钮
 function ccNotices(r, out, interactive) {
+  const ms = r.missing;
+  if (ms && ms.note) {   // 单值数据有缺失值：说明怎么处理的，可以切换“在缺失处断开 / 跨缺失连接”
+    const box = el("div", { class: "ccnote small", "data-noi18n": "1" });
+    box.append(el("span", {}, T_(ms.note.zh, ms.note.en)));
+    if (interactive) {
+      const conn = ms.mode === "connect";
+      const b = el("button", { class: "btn-small", type: "button" }, conn ? T_("改回在缺失处断开并重算", "Break at gaps and recompute") : T_("改为跨缺失连接并重算", "Join across gaps and recompute"));
+      b.onclick = () => { CC.missing = conn ? "break" : "connect"; ccRunNow(); };
+      box.append(" ", b);
+    }
+    out.append(box);
+  }
   const sg = r.subgroups || {};
   if (sg.dropped && sg.dropped.length) {
     const box = el("div", { class: "ccnote small", "data-noi18n": "1" });

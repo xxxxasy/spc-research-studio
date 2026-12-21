@@ -387,7 +387,7 @@ function nnBuildParts(root) {
     nnField("小批量大小", nnNum("nnBatch", 64, { step: 8, min: 4 })), nnField("早停耐心", nnNum("nnPatience", 10, { step: 1, min: 1 }), "验证损失连续这么多轮不下降就停止"),
     nnField("权重衰减", nnNum("nnWd", 0.0001, { step: 0.0001, min: 0 }), "L2 正则"),
     nnField("EWMA 平滑 λ", nnNum("nnSmooth", 1, { step: 0.05, min: 0.01, max: 1 }), "1 = 不平滑；小于 1 时对统计量做 EWMA，对小偏移更敏感"),
-    nnField("目标 ARL₀", nnNum("nnTarget", 200, { step: 10, min: 10, max: 2000 })), nnField("随机种子", nnNum("nnSeed", 1, { step: 1, min: 0 })),
+    nnField("目标 ARL₀", nnNum("nnTarget", "", { step: 10, min: 10, max: 2000, placeholder: T("默认：单变量 370，多变量 200") }), "留空时按变量个数取默认值"), nnField("随机种子", nnNum("nnSeed", 1, { step: 1, min: 0 })),
     nnField("精度档", nnSelect("nnBudget", [["fast", "快速（约 300 次运行）"], ["std", "标准（约 1000 次运行）"]], "fast")));
   ["nnEpochs", "nnBatch", "nnNTrain", "nnPhase1", "nnFrac"].forEach(id => { const e = tBox.querySelector("#" + id) || simBox.querySelector("#" + id) || dsBox.querySelector("#" + id); if (e) e.addEventListener("change", () => nnValidateSoon()); });
   pR.append(tBox);
@@ -598,8 +598,8 @@ function nnTrainParams() {
     weight_decay: n("nnWd", 1e-4), n_train: n("nnNTrain", 600), smooth: n("nnSmooth", 1), seed: n("nnSeed", 1) };
 }
 function nnTrainRequest() {
-  const req = { arch: NN.arch, lang: nnLang(), source: nnVal("nnSource"), train: nnTrainParams(), budget: nnVal("nnBudget"),
-    target_arl0: +nnVal("nnTarget") || 200 };
+  const req = { arch: NN.arch, lang: nnLang(), source: nnVal("nnSource"), train: nnTrainParams(), budget: nnVal("nnBudget") };
+  if (nnVal("nnTarget") !== "") req.target_arl0 = +nnVal("nnTarget");   // 留空：后端按维数取默认（单变量 370、多变量 200）
   if (req.source === "dataset") {
     req.dataset = nnVal("nnDs");
     req.columns = [...$("nnCols").selectedOptions].map(o => o.value);

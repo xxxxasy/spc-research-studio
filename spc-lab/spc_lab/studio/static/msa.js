@@ -226,8 +226,17 @@ function renderMultivariate(r, out) {
       r.eigen.map((v, i) => ["PC" + (i + 1), v, msaPct(r.explained[i]), msaPct(r.cumulative[i])]), { digits: 4 }));
     out.append(el("h3", {}, "载荷（保留的主成分）"), table(["变量", ...Array.from({ length: r.k }, (_, i) => "PC" + (i + 1))],
       r.names.map((nm, i) => [nm, ...r.loadings[i].slice(0, r.k)]), { digits: 3 }));
-    out.append(el("h3", {}, "控制限与报警"), table(["项目", "数值"], [["T² 控制上限", r.ucl_t2], ["SPE 控制上限", r.ucl_spe],
-      ["T² 报警点数", r.n_flag_t2], ["SPE 报警点数", r.n_flag_spe]], { digits: 4 }));
+    out.append(el("h3", {}, "控制限与报警"), table(["项目", "数值"], [["T² 控制上限", r.ucl_t2], ["SPE 控制上限", r.ucl_spe]], { digits: 4 }));
+    // 超限次数：参考段、监控段各一行，T²、SPE、任一图（联合）同一范围
+    const cs = r.counts || {}, segRows = [];
+    if (cs.ref) segRows.push([cs.monitor ? "参考段（估计参数）" : "全部数据", cs.ref.rows, cs.ref.t2, cs.ref.spe, cs.ref.joint, fmt(r.expected_ref_joint, 2)]);
+    if (cs.monitor) segRows.push(["监控段", cs.monitor.rows, cs.monitor.t2, cs.monitor.spe, cs.monitor.joint, fmt(r.joint_alpha * cs.monitor.rows, 2)]);
+    if (segRows.length) {
+      out.append(table(["范围", "行数", "T² 超限", "SPE 超限", "任一图超限", "任一图预计（1 − (1 − α)²，独立近似）"], segRows));
+      out.append(el("p", { class: "small" }, "参考段的行也用于估计均值、方差和主成分，样本内的超限数只作粗略对照。"));
+    }
+    if (r.k_capped) out.append(el("p", { class: "small" }, `为保留 SPE 残差，主成分最多取 p−1 = ${r.p - 1} 个；实际累计 ${(100 * r.achieved_var).toFixed(2)}%` +
+      (r.target_met === false && r.var_target != null ? `，未达到目标 ${+(100 * r.var_target).toFixed(2)}%。` : "。")));
     if (r.flagged.length) {
       out.append(el("h3", {}, en ? `Alarms (first ${Math.min(50, r.flagged.length)})` : `报警点（前 ${Math.min(50, r.flagged.length)} 个）`));
       out.append(table(["行", "T²", "SPE", "超限", "SPE 贡献最大的变量", "份额", "T² 贡献最大的变量", "份额"], r.flagged.slice(0, 50).map(f => {
@@ -361,7 +370,7 @@ function msaRequest() {
   }
   if (k === "gauge") {
     Object.assign(req, { column: $("msaGy").value, part: $("msaGpart").value, operator: $("msaGop").value,
-                         k: +$("msaGk").value || 6, alpha_int: +$("msaGint").value || 0.25 });
+                         k: +$("msaGk").value || 6, alpha_int: $("msaGint").value.trim() === "" ? 0.25 : +$("msaGint").value });   // 填 0 = 始终保留交互作用项，不能被换成 0.25
     if ($("msaGtol").value) req.tolerance = +$("msaGtol").value;
     if ($("msaGsd").value) req.process_sd = +$("msaGsd").value;
     return ["/api/stats/gage", req];

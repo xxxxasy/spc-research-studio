@@ -203,13 +203,18 @@ function sweepRender(res) {
   t.append(hr);
   res.deltas.forEach((d, fi) => {
     const tr = el("tr");
-    tr.append(el("td", { class: "left" }, d === 0 ? "0（在控）" : String(d)));
+    tr.append(el("td", { class: "left" }, d === 0 ? (key === "arl" ? "0（在控）" : "0（在控 ARL₀）") : String(d)));
     const bst = res.best[fi] || {};
+    // δ = 0 一行固定显示复核的在控 ARL₀（从第 1 个点算起）；CED / 循环稳态口径在 δ = 0 时不是 ARL₀
+    const k0 = d === 0 ? "arl" : key, s0 = d === 0 ? "se" : sek;
     res.charts.forEach(c => {
-      const r = c.rows[fi], v = r[key];
-      const td = el("td", { title: `${nm(c)} · SDRL ${fmt(r.sdrl, 1)} · 中位运行长度 ${fmt(r.mrl, 1)} · ${r.n} 次` + (r.arl_markov ? ` · 马尔可夫链 ${fmt(r.arl_markov, 2)}` : "") });
+      const r = c.rows[fi], v = r[k0];
+      const med = res.tau > 1 && d !== 0
+        ? ` · 延迟中位数 ${r.ced_median == null ? "—" : fmt(r.ced_median, 1)}（从故障起点算，只计 τ 之后报警的运行）· 报警时刻中位数 ${fmt(r.mrl, 1)}（从第 1 点算）`
+        : ` · 中位运行长度 ${fmt(r.mrl, 1)}`;
+      const td = el("td", { title: `${nm(c)} · SDRL ${fmt(r.sdrl, 1)}${med} · ${r.n} 次` + (r.arl_markov ? ` · 马尔可夫链 ${fmt(r.arl_markov, 2)}` : "") });
       if (v == null) td.textContent = "—";
-      else td.append(document.createTextNode(fmt(v, v >= 100 ? 1 : 2) + " "), el("span", { class: "se" }, `(${fmt(r[sek] ?? 0, 2)})`));
+      else td.append(document.createTextNode(fmt(v, v >= 100 ? 1 : 2) + " "), el("span", { class: "se" }, `(${fmt(r[s0] ?? 0, 2)})`));
       if (bst.best === c.name) { td.style.fontWeight = "700"; if (bst.significant === false) td.title += " · 与其他图的差在误差内"; }
       tr.append(td);
     });

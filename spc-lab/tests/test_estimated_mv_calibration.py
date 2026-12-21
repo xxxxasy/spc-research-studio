@@ -48,3 +48,32 @@ class EstimatedCED(unittest.TestCase):
         self.assertAlmostEqual(a["results"][0]["ic"]["aarl"], c["results"][0]["ic"]["aarl"])   # 在控部分不变
         self.assertGreater(c["results"][0]["oc"][0]["aarl"], 3)
         self.assertLess(c["results"][0]["oc"][0]["aarl"], a["results"][0]["oc"][0]["aarl"] * 1.5)
+
+
+class EstimatedLoopSubgroups(unittest.TestCase):
+    """回归测试：逐份循环途径（PCA、本机插件）在子组 n > 1 时，控制限要和送入的统计量同一尺度。
+    以前把按单个观测校准的 h 用在 x̄ 上（图用 Σ̂/n 建），不标准化的 SPE 永远到不了 h，n = 4 时 AARL₀ = 6000（全部截尾）。"""
+
+    def _pca_spe(self, n):
+        proc = ProcessSpec(dim=3, corr=0.6, corr_type="ar1")
+        st = estimated.parse_settings({"m": 500, "n": n, "sigma_est": "mr" if n == 1 else "pooled",
+                                       "limits": "known"}, 3)
+        st.update(reps=20, inner=40)
+        ch = ChartSpec(type="library", method="pca", params={"stat": "spe", "use_corr": False})
+        out = estimated.evaluate(proc, [ch], [1.0], 200.0, st, 5, "fast", fault_extra={"vars": (0,)})
+        self.assertFalse(out["failed"], out["failed"])
+        r = out["results"][0]
+        self.assertEqual(r["route"], "loop")
+        return r
+
+    def test_pca_spe_subgroups_near_target(self):
+        r4 = self._pca_spe(4)
+        self.assertGreater(r4["ic"]["aarl"], 130)
+        self.assertLess(r4["ic"]["aarl"], 280)
+        self.assertLess(r4["ic"].get("censored", 0.0), 0.2)
+        self.assertLess(r4["oc"][0]["aarl"], r4["ic"]["aarl"])
+
+    def test_pca_spe_individuals_unchanged(self):
+        r1 = self._pca_spe(1)
+        self.assertGreater(r1["ic"]["aarl"], 130)
+        self.assertLess(r1["ic"]["aarl"], 280)

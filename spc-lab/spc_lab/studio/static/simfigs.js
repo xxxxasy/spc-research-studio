@@ -234,9 +234,10 @@
       txt(svg, x0 + c0 + c1 / 2, y + 5, nf(c.h, 3), { "text-anchor": "middle" });
       c.rows.forEach((r, j) => {
         const cx = x0 + c0 + c1 + cw * (j + 0.5);
-        const t = txt(svg, cx, y, r[vk] == null ? "—" : nf(r[vk], r[vk] < 10 ? 2 : 1), { "text-anchor": "middle" });
-        if (r[vk] != null && r[vk] === best[j]) t.setAttribute("font-weight", "700");
-        if (r[vk] != null && r[sk] != null) txt(svg, cx, y + 12, `(${nf(r[sk], r[sk] < 1 ? 2 : 1)})`, { "text-anchor": "middle", "font-size": "9.5" });
+        const k = r.delta === 0 ? "arl" : vk, kk = r.delta === 0 ? "se" : sk;   // δ = 0 一列固定为在控 ARL₀（CED 口径在 δ = 0 时不是 ARL₀）
+        const t = txt(svg, cx, y, r[k] == null ? "—" : nf(r[k], r[k] < 10 ? 2 : 1), { "text-anchor": "middle" });
+        if (r[k] != null && r.delta !== 0 && r[k] === best[j]) t.setAttribute("font-weight", "700");
+        if (r[k] != null && r[kk] != null) txt(svg, cx, y + 12, `(${nf(r[kk], r[kk] < 1 ? 2 : 1)})`, { "text-anchor": "middle", "font-size": "9.5" });
       });
     });
     const yb = top + 26 + rowH * nC + 4;
@@ -251,10 +252,10 @@
   const csvCell = (v) => (v === null || v === undefined ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   function tableCsv(d) {
     const ced = d.metric === "ced";
-    const head = ["chart", "h", "delta", ced ? "ced" : "arl", ced ? "ced_se" : "se", ced ? "ced_sd" : "sdrl", ced ? "ced_sd_se" : "sdrl_se", "mrl", "arl_markov", "n"];
+    const head = ["chart", "h", "delta", ced ? "ced" : "arl", ced ? "ced_se" : "se", ced ? "ced_sd" : "sdrl", ced ? "ced_sd_se" : "sdrl_se", ced ? "ced_median" : "mrl", "arl_markov", "n"];
     const lines = [head.join(",")];
     d.charts.forEach(c => c.rows.forEach(r => lines.push([c.name, c.h, r.delta, ced ? r.ced : r.arl, ced ? r.ced_se : r.se, ced ? r.ced_sd : r.sdrl,
-      ced ? r.ced_sd_se : r.sdrl_se, r.mrl, r.arl_markov, r.n ?? d.n].map(csvCell).join(","))));
+      ced ? r.ced_sd_se : r.sdrl_se, ced ? r.ced_median : r.mrl, r.arl_markov, r.n ?? d.n].map(csvCell).join(","))));
     return lines.join("\n") + "\n";
   }
   const texEsc = (s) => String(s).replace(/\\/g, "\\textbackslash{}").replace(/([&%$#_{}])/g, "\\$1").replace(/~/g, "\\textasciitilde{}").replace(/\^/g, "\\textasciicircum{}")
@@ -265,12 +266,13 @@
     const best = ds.map((_, j) => Math.min(...d.charts.map(c => (c.rows[j] && c.rows[j][vk] > 0 && c.rows[j].delta !== 0) ? c.rows[j][vk] : Infinity)));
     const fmt = (v, dd) => (v === null || v === undefined ? "--" : nf(v, dd));
     const out = ["% booktabs: \\usepackage{booktabs}", "\\begin{table}[htbp]", "\\centering",
-      `\\caption{${ced ? "Conditional expected delay" : "ARL"} of each chart (Monte Carlo standard error in parentheses); ARL$_0$ calibrated to ${d.target_arl0}, ${d.n} replications per cell.}`,
+      `\\caption{${ced ? "Conditional expected delay" : "ARL"} of each chart (Monte Carlo standard error in parentheses); ARL$_0$ calibrated to ${d.target_arl0}, ${d.n} replications per cell${ced && ds.includes(0) ? "; the $\\delta = 0$ column is the in-control ARL$_0$" : ""}.}`,
       `\\begin{tabular}{l r ${ds.map(() => "c").join(" ")}}`, "\\toprule",
       `Chart & $h$ & ${ds.map(v => `$\\delta = ${v}$`).join(" & ")} \\\\`, "\\midrule"];
     d.charts.forEach(c => {
-      const cells = c.rows.map((r, j) => { if (r[vk] == null) return "--";
-        const t = `${fmt(r[vk], r[vk] < 10 ? 2 : 1)} (${fmt(r[sk], r[sk] < 1 ? 2 : 1)})`; return r[vk] === best[j] ? `\\textbf{${t}}` : t; });
+      const cells = c.rows.map((r, j) => { const k = r.delta === 0 ? "arl" : vk, kk = r.delta === 0 ? "se" : sk;
+        if (r[k] == null) return "--";
+        const t = `${fmt(r[k], r[k] < 10 ? 2 : 1)} (${fmt(r[kk], r[kk] < 1 ? 2 : 1)})`; return r.delta !== 0 && r[k] === best[j] ? `\\textbf{${t}}` : t; });
       out.push(`${texEsc(c.name)} & ${fmt(c.h, 3)} & ${cells.join(" & ")} \\\\`);
     });
     out.push("\\bottomrule", "\\end{tabular}", "\\label{tab:arl}", "\\end{table}");
@@ -300,6 +302,7 @@
     const cw = (W - L - R) / nCo, ch = Math.min(40, Math.max(26, 260 / nR)), H = T0 + ch * nR + B;
     const svg = svgBox(W, H);
     const all = d.cells.flat().map(c => c.arl).filter(v => v > 0);
+    if (!all.length) all.push(1);   // 全部格子都不可达或校准失败：色标退化为一个值，格子显示“—”
     const lo = Math.log10(Math.min(...all)), hi = Math.log10(Math.max(...all));
     const tt = v => (hi - lo < 1e-9 ? 0.5 : (Math.log10(v) - lo) / (hi - lo));
     const rowName = d.param === "lambda" ? "λ" : "k", colName = d.col_param === "L" ? "L" : "δ";
@@ -331,6 +334,10 @@
     return svg;
   }
   function capHeat(d) {
+    const extra = (d.notes && d.notes.length) ? T("灰色“—”格子：", " Grey “—” cells: ") + d.notes.join(T("；", "; ")) : "";
+    return capHeat0(d) + extra;
+  }
+  function capHeat0(d) {
     const m = d.method === "markov" ? T("Brook–Evans 马尔可夫链（无蒙特卡洛误差）", "the Brook–Evans Markov chain (no Monte Carlo error)") : T("蒙特卡洛", "Monte Carlo");
     if (d.col_param === "L") return T(`EWMA 在 λ × L 网格上的 ${d.delta ? "ARL（δ = " + d.delta + "）" : "在控 ARL₀"}，用${m}计算；控制限不校准，L 即标准化统计量的控制限。加框的格子与目标 ARL₀ = ${d.target_arl0} 相差不超过 10%。`,
       `EWMA ${d.delta ? "ARL at δ = " + d.delta : "in-control ARL₀"} over a λ × L grid, computed with ${m}; limits are not calibrated (L is the limit of the standardized statistic). Framed cells are within 10% of the target ARL₀ = ${d.target_arl0}.`);

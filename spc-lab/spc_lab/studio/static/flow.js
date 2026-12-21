@@ -50,7 +50,7 @@ const FLOW_TEMPLATES = [
     desc: "X̄-R 控制图（先看过程是否稳定）→ 正态性检验 → 按子组估计组内波动的过程能力。",
     fields: [{ key: "column", label: "测量值列", kind: "number", def: "diameter" },
              { key: "by", label: "子组列", kind: "any", def: "subgroup" },
-             { key: "lsl", label: "规格下限 LSL（可不填）", kind: "num", def: "9.96" }, { key: "usl", label: "规格上限 USL（可不填）", kind: "num", def: "10.04" }],
+             { key: "lsl", label: "规格下限 LSL（可不填）", kind: "num", def: "9.95" }, { key: "usl", label: "规格上限 USL（可不填）", kind: "num", def: "10.05" }],
     steps: p => [
       { title: "X̄-R 控制图", api: "/api/stats/chart", request: { dataset: p.dataset, chart: "xbar_r", column: p.column, by: p.by, rules: "we" } },
       { title: "正态性检验", api: "/api/stats/normality", request: { dataset: p.dataset, column: p.column } },

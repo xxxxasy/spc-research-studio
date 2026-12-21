@@ -92,7 +92,7 @@ const EXPLAINERS = {
          "When to use it: before an empirical study, to check normality and whether the process meets its specs, or to compare groups.",
          "How to fill it in: choose the dataset, the analysis and the column; for capability enter the spec limits and subgrouping; click Compute."],
     examples: [{ zh: "运行示例：轴径的过程能力", en: "Run example: capability of the shaft diameter",
-      steps: [["ds", "anDs", "轴径"], ["set", "anKind", "capability"], ["set", "anCol", "diameter"], ["set", "anLsl", "9.96"], ["set", "anUsl", "10.04"],
+      steps: [["ds", "anDs", "轴径"], ["set", "anKind", "capability"], ["set", "anCol", "diameter"], ["set", "anLsl", "9.95"], ["set", "anUsl", "10.05"],
               ["set", "anSubMode", "column"], ["set", "anSubCol", "subgroup"], ["click", "anRun"]] }] },
   cc: {
     zh: ["这是做什么的：用真实或模拟数据画经典控制图（I-MR、X̄-R、P、U 等），自动套用判异规则并给出解读。",

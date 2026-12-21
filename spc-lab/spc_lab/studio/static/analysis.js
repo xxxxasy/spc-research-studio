@@ -157,8 +157,10 @@ function probPlot(pl) {
 }
 
 // ---------------------------------------------------------------- 显示结果
-const verdict = (p, alpha = 0.05) => p === null || p === undefined ? "" :
-  (p < alpha ? `p = ${fmt(p, 4)} < ${alpha}：在 ${alpha * 100}% 水平上拒绝原假设。` : `p = ${fmt(p, 4)} ≥ ${alpha}：没有足够证据拒绝原假设。`);
+// α = 1 − 用户选的置信水平（后端随结果带回 conf），与智能解读用同一个 α
+const verdict = (p, alpha = 0.05) => { if (p === null || p === undefined) return "";
+  const a = +alpha.toFixed(4), pct = +(a * 100).toFixed(2);
+  return p < a ? `p = ${fmt(p, 4)} < ${a}：在 ${pct}% 水平上拒绝原假设。` : `p = ${fmt(p, 4)} ≥ ${a}：没有足够证据拒绝原假设。`; };
 const ciText = (ci) => !ci ? "—" : `[${ci[0] === null ? "−∞" : fmt(ci[0])}, ${ci[1] === null ? "+∞" : fmt(ci[1])}]`;
 const notesList = (notes) => { const box = el("div"); (notes || []).forEach(n => box.append(el("div", { class: "why" }, n))); return box; };
 
@@ -210,11 +212,11 @@ function renderCapability(r, out) {
 function renderTest(r, out) {
   out.append(el("h2", {}, r.name));
   out.append(el("p", {}, r.hypothesis));
-  out.append(el("p", {}, verdict(r.p)));
+  out.append(el("p", {}, verdict(r.p, 1 - (r.conf > 0.5 && r.conf < 1 ? r.conf : 0.95))));
   const rows = [[r.statistic.name, r.statistic.value], ["p 值", r.p]];
   if (r.df !== undefined) rows.push(["自由度", Array.isArray(r.df) ? r.df.map(v => fmt(v, 2)).join("，") : fmt(r.df, 2)]);
   if (r.estimate !== undefined) rows.push(["估计值", r.estimate]);
-  if (r.ci) rows.push([`${fmt((r.conf || 0.95) * 100, 1)}% 置信${r.alternative === "two-sided" ? "区间" : "界"}`, ciText(r.ci)]);
+  if (r.ci) rows.push([`${fmt((r.ci_conf || r.conf || 0.95) * 100, r.ci_conf ? 2 : 1)}% 置信${r.alternative === "two-sided" ? "区间" : "界"}${r.ci_conf ? "（实际达到）" : ""}`, ciText(r.ci)]);
   if (r.n !== undefined) rows.push(["样本量", Array.isArray(r.n) ? r.n.join("，") : r.n]);
   if (r.means) rows.push(["各组均值", r.means.map(v => fmt(v)).join("，")]);
   if (r.sds) rows.push(["各组标准差", r.sds.map(v => fmt(v)).join("，")]);

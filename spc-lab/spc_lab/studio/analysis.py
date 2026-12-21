@@ -215,13 +215,14 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
             res = stats.sign_test(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, conf)
         elif kind == "wilcoxon":
             y = _col(ds, req.get("column2"), "第 2 列") if req.get("column2") else None
-            res = stats.wilcoxon(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, y)
+            res = stats.wilcoxon(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, y, conf)
         else:
             (l1, x), (l2, y) = _groups(ds, req, 2)
             info["groups"] = [l1, l2]
-            res = stats.mann_whitney(x, y, alt)
+            res = stats.mann_whitney(x, y, alt, conf)
     except stats.StatsError as e:
         raise InputError(str(e))
+    res.setdefault("conf", conf)        # 每种检验都带回用户的置信水平：界面结论句与解读按同一个 α = 1 − conf
     for k in ("column", "column2", "by"):
         if req.get(k):
             info[k] = req[k]
@@ -490,6 +491,8 @@ def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
     try:
         arl0 = req.get("arl0")
         arl0 = None if arl0 in (None, "") else _num(req, "arl0", 370, 10, 1e5)
+        if arl0 is None and req.get("alpha") in (None, ""):
+            arl0 = 200.0 if len(cols) > 1 else 370.0      # 默认：单变量 370、多变量 200
         out = al.explain(X, cols, ref_rows, alarm=alarm, method=method, alpha=_num(req, "alpha", 0.0027, 1e-6, 0.2),
                          window=_num(req, "window", 200, 5, al.MAX_WINDOW, int), labels=labels,
                          row_labels=row_labels, after=after, arl0=arl0)

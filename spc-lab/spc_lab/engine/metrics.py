@@ -62,10 +62,14 @@ def summarize(r: RunLengths) -> Dict[str, Any]:
         surv = r.run_length >= tau
         delays = (r.run_length[surv] - tau + 1).astype(float)
         dm, dsd, dmcse = _mean_sd_mcse(delays)
+        # 延迟中位数：与 CED 同一口径（只计 τ 之后才报警的运行，从故障起点算起）；
+        # 存活路径中删失的比例 ≥ 50% 时中位数受删失影响，不报告
+        cens_s = float(np.mean(~r.event[surv])) if surv.any() else 1.0
         out.update({
             "p_alarm_before_tau": float(np.mean(before)),
             "n_survivors": int(surv.sum()),
             "restricted_ced": dm, "ced_sd": dsd, "ced_mcse": dmcse,
+            "ced_median": float(np.median(delays)) if delays.size and cens_s < 0.5 else None,
         })
     return out
 

@@ -108,7 +108,7 @@ def _rules(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("判异规则格式无效")
     try:
         tests = list(cc._tests(rules))
-        params = RR.normalize_params(req.get("rule_params"))
+        params = RR.normalize_params(req.get("rule_params"), preset=rules if isinstance(rules, str) else None)
     except stats.StatsError as e:
         raise InputError(str(e))
     if not tests:
@@ -198,7 +198,8 @@ class _Ctx:
             raise InputError("请选择控制图类型")
         self.ds = _dataset(req)
         self.rules = _rules(req) if self.chart not in ("run", "pareto") else None
-        self.rule_arg = {"tests": self.rules["tests"], "params": self.rules["params"]} if self.rules else None
+        self.rule_arg = ({"tests": self.rules["tests"], "params": self.rules["params"],
+                          "preset": self.rules["name"] if self.rules["name"] != "custom" else None} if self.rules else None)
         sub_charts = SUBGROUPED | {"xbar_r", "xbar_s"}
         unit = "子组" if self.chart in sub_charts else "点"
         self.phase1 = None
@@ -220,6 +221,9 @@ class _Ctx:
         self.partial = req.get("partial", "drop")
         if self.partial not in ("drop", "include"):
             raise InputError("不完整子组的处理须为 drop 或 include")
+        self.missing = req.get("missing") or "break"     # 单值数据的缺失值：break 在缺失处断开（默认）/ connect 跨缺失连接
+        if self.missing not in ("break", "connect"):
+            raise InputError("缺失值处理须为 break（在缺失处断开）或 connect（跨缺失连接）")
         self.method = req.get("method", "auto")
         if self.method not in ("auto", "rbar", "sbar", "pooled"):
             raise InputError("标准差估计方法须为 auto、rbar、sbar 或 pooled")
@@ -290,7 +294,8 @@ class _Ctx:
         ra = self.rule_arg
         ex = list(exclude)
         if c in ("imr", "mr"):
-            return cc.individuals(x, ra, phase1, self.mu, self.sigma, labels=lab, mr_only=c == "mr", exclude=ex)
+            return cc.individuals(x, ra, phase1, self.mu, self.sigma, labels=lab, mr_only=c == "mr", exclude=ex,
+                                  missing=self.missing)
         if c in ("xbar_r", "xbar_s"):
             if self.size is None and groups is None:
                 raise InputError("请指定子组")
@@ -309,14 +314,14 @@ class _Ctx:
             return cc.run_chart(x, labels=lab)
         if c == "ewma":
             return cx.ewma_chart(x, groups, self.size, _num(req, "lam", 0.2, 0.01, 1.0), _num(req, "L", 3.0, 0.5, 6.0),
-                                 phase1, self.mu, self.sigma, self.method, ex, lab, self.partial)
+                                 phase1, self.mu, self.sigma, self.method, ex, lab, self.partial, missing=self.missing)
         if c == "cusum":
             return cx.cusum_chart(x, groups, self.size, _num(req, "k", 0.5, 0.0, 3.0), _num(req, "h", 4.0, 0.5, 20.0),
                                   _num(req, "fir", 0.0, 0.0, 1.0), phase1, self.mu, self.sigma, self.method, ex, lab,
-                                  self.partial)
+                                  self.partial, missing=self.missing)
         if c == "ma":
             return cx.ma_chart(x, groups, self.size, _num(req, "span", 3, 2, 50, int), phase1, self.mu, self.sigma,
-                               self.method, ex, lab, self.partial)
+                               self.method, ex, lab, self.partial, missing=self.missing)
         if c in ("imr_r", "imr_s"):
             return cx.between_within(x, groups, self.size, "r" if c == "imr_r" else "s", ra, phase1, self.mu,
                                      self.method, ex, self.partial)
@@ -363,6 +368,7 @@ def _merge(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
             if key in p0:
                 acc[key] = []
         acc.update(flagged=[], violations={}, excluded=[], n_flagged=0, first_flag=None, stages=[], phase1=None)
+        acc.pop("gaps", None)
         for k in ("shifts", "contributions"):
             if k in p0:
                 acc[k] = []
@@ -381,6 +387,8 @@ def _merge(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
             for k in ("shifts", "contributions"):
                 if k in acc:
                     acc[k].extend(dict(e, i=e["i"] + off) for e in p.get(k, []))
+            if p.get("gaps"):
+                acc.setdefault("gaps", []).extend(i + off for i in p["gaps"])
             last = lambda a: next((v for v in reversed(a) if v is not None), None)
             acc["stages"].append({"name": part["name"], "start": off, "end": off + n - 1,
                                   "cl": last(p["cl"]), "ucl": last(p["ucl"]), "lcl": last(p["lcl"])})
@@ -402,6 +410,12 @@ def _merge(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
     out["estimates"] = est
     out["stages"] = [{"name": p["name"], "n": len(p["out"]["panels"][0]["y"]), "estimates": p["out"]["estimates"]}
                      for p in parts]
+    miss = [p["out"]["missing"] for p in parts if p["out"].get("missing")]
+    if miss:
+        nm = sum(m["n"] for m in miss)
+        note = cc.missing_note(nm, miss[0]["mode"])
+        out["missing"] = {"n": nm, "mode": miss[0]["mode"], "note": note}
+        out["notes"] = [note["zh"]]
     infos = [p["out"].get("subgroups") for p in parts if p["out"].get("subgroups")]
     if infos:
         out["subgroups"] = {"dropped": [d for i in infos for d in i.get("dropped", [])],
@@ -505,7 +519,8 @@ def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     if ctx.rules:
         out["rules_set"] = ctx.rules["name"] if ctx.rules["name"] != "custom" else None
         out["rules"] = {"tests": ctx.rules["tests"], "name": ctx.rules["name"],
-                        "params": RR.nondefault(ctx.rules["params"], ctx.rules["tests"])}
+                        "params": RR.nondefault(ctx.rules["params"], ctx.rules["tests"],
+                                                ctx.rules["name"] if ctx.rules["name"] != "custom" else None)}
         loc = [p for p in out.get("panels", []) if p["key"] in LOCATION_KEYS]
         if loc:
             try:

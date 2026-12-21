@@ -77,9 +77,10 @@ class TestList(list):
     """规则编号列表，另带各规则的参数（params）。普通 list 也可以用，那时用默认参数。"""
     params: Dict[int, Dict[str, float]]
 
-    def __init__(self, items=(), params: Optional[Dict[int, Dict[str, float]]] = None):
+    def __init__(self, items=(), params: Optional[Dict[int, Dict[str, float]]] = None, preset: Optional[str] = None):
         super().__init__(items)
-        self.params = params or RR.normalize_params(None)
+        self.params = params or RR.normalize_params(None, preset=preset)
+        self.preset = preset          # 预设名（we 的规则 2 默认 8 点），用于判断哪些参数“改过”
 
 
 def _params_of(tests: Sequence[int]) -> Dict[int, Dict[str, float]]:
@@ -88,10 +89,12 @@ def _params_of(tests: Sequence[int]) -> Dict[int, Dict[str, float]]:
 
 def run_rules(y: Sequence, cl: Sequence, sig: Sequence, tests: Sequence[int],
               upper: Optional[Sequence] = None, lower: Optional[Sequence] = None,
-              params: Optional[Dict[int, Dict[str, float]]] = None) -> Dict[int, List[int]]:
+              params: Optional[Dict[int, Dict[str, float]]] = None,
+              breaks: Optional[Sequence[int]] = None) -> Dict[int, List[int]]:
     """对统计量 y 套用判异规则。sig 为逐点的 σ（统计量的标准差）；upper/lower 为实际控制限
-    （下限被截为 0 时用实际限判断规则 1）。缺失点（NaN）打断连续计数。params 为各规则的参数（默认 Nelson 1984 的取值）。
-    返回 {规则号: [点下标]}。"""
+    （下限被截为 0 时用实际限判断规则 1）。缺失点（NaN）打断连续计数：缺失之后重新开始数“连续 k 点”。
+    breaks：另外要断开的位置（点下标；该点前面有被删掉的缺失值），从这一点起重新计数。
+    params 为各规则的参数（默认 Nelson 1984 的取值）。返回 {规则号: [点下标]}。"""
     P = params or _params_of(tests)
     y = np.asarray(y, float)
     cl = np.asarray(cl, float)
@@ -110,25 +113,56 @@ def run_rules(y: Sequence, cl: Sequence, sig: Sequence, tests: Sequence[int],
     up = np.where(np.isfinite(up), up, np.inf)
     lo = np.where(np.isfinite(lo), lo, -np.inf)
     yy = y[idx]
+    # 分段：缺失点（idx 不连续）和 breaks 处开始新的一段，各段分别判定（规则 1 逐点判断，不受影响）
+    start = np.zeros(idx.size, bool)
+    start[0] = True
+    start[1:] = np.diff(idx) > 1
+    if breaks is not None and len(breaks):
+        start |= np.isin(idx, np.asarray(list(breaks), int))
+    cuts = np.flatnonzero(start).tolist() + [idx.size]
     for t in tests:
         if t not in RR.RULE_DEFAULTS:
             raise StatsError(f"没有第 {t} 条判异规则")
-        hit = RR.evaluate(zz, yy, up, lo, t, P[t])
+        hit = np.zeros(idx.size, bool)
+        for a, b in zip(cuts[:-1], cuts[1:]):
+            hit[a:b] = RR.evaluate(zz[a:b], yy[a:b], up[a:b], lo[a:b], t, P[t])
         if hit.any():
             res[t] = [int(i) for i in idx[hit]]
     return res
 
 
+def gap_before(keep: np.ndarray) -> np.ndarray:
+    """删掉缺失值之后，每个保留的点前面是否紧挨着缺失值（第一个点为 False）。"""
+    orig = np.flatnonzero(np.asarray(keep, bool))
+    g = np.zeros(orig.size, bool)
+    g[1:] = np.diff(orig) > 1
+    return g
+
+
+def missing_note(n_missing: int, missing: str, chart: str = "I-MR") -> Optional[Dict[str, str]]:
+    """缺失值处理的说明（界面和智能解读可以直接显示）。"""
+    if not n_missing:
+        return None
+    if missing == "connect":
+        return {"zh": f"有 {n_missing} 个缺失值，已跨缺失连接：移动极差和判异规则把缺失两侧的点当作相邻点。",
+                "en": f"{n_missing} missing value(s); the series is joined across them (moving ranges and run rules treat the points on either side as adjacent)."}
+    return {"zh": f"有 {n_missing} 个缺失值，已在缺失处断开：跨缺失的移动极差不计算，判异规则的连续计数在缺失处重新开始。",
+            "en": f"{n_missing} missing value(s); the series is broken at each gap: no moving range spans a gap and run-rule counts restart after it."}
+
+
 # ------------------------------------------------------------------ 公共部分
 def _tests(rules: Any, dispersion: bool = False, params: Any = None) -> List[int]:
     """rules：预设名（1 / we / nelson）、规则编号列表，或 {"tests": [...], "params": {...}}。"""
+    preset = None
     if isinstance(rules, dict):
         params = rules.get("params", params)
+        preset = rules.get("preset")
         rules = rules.get("tests", "we")
     if isinstance(rules, str):
         if rules not in RULE_SETS:
             raise StatsError("判异规则须为 1、we 或 nelson，或规则编号列表")
         t = RULE_SETS[rules]
+        preset = rules
     else:
         try:
             t = sorted({int(v) for v in rules})
@@ -137,13 +171,14 @@ def _tests(rules: Any, dispersion: bool = False, params: Any = None) -> List[int
         if any(v not in TESTS for v in t):
             raise StatsError("判异规则编号须为 1–8")
     P = params if isinstance(params, dict) and params and all(isinstance(k, int) for k in params) and \
-        set(params) == set(RR.RULE_DEFAULTS) else RR.normalize_params(params)
-    return TestList([v for v in t if v in DISPERSION_TESTS] if dispersion else list(t), P)
+        set(params) == set(RR.RULE_DEFAULTS) else RR.normalize_params(params, preset=preset)
+    return TestList([v for v in t if v in DISPERSION_TESTS] if dispersion else list(t), P, preset)
 
 
 def _panel(key: str, zh: str, en: str, y, cl, ucl, lcl, sig, tests: List[int],
            labels: Sequence, phase1: Optional[int], clip_low: Optional[float] = None,
-           cap_high: Optional[float] = None, exclude: Optional[Sequence[int]] = None) -> Dict[str, Any]:
+           cap_high: Optional[float] = None, exclude: Optional[Sequence[int]] = None,
+           breaks: Optional[Sequence[int]] = None) -> Dict[str, Any]:
     y = np.asarray(y, float)
     n = len(y)
     cl = np.broadcast_to(np.asarray(cl, float), (n,)).copy()
@@ -159,7 +194,7 @@ def _panel(key: str, zh: str, en: str, y, cl, ucl, lcl, sig, tests: List[int],
         ucl = np.minimum(ucl, cap_high)
     if clip_low is not None:
         lcl = np.maximum(lcl, clip_low)
-    viol = run_rules(y, cl, sig, tests, ucl, lcl, P)
+    viol = run_rules(y, cl, sig, tests, ucl, lcl, P, breaks=breaks)
     points: Dict[int, List[int]] = {}
     for t, ii in viol.items():
         for i in ii:
@@ -179,7 +214,9 @@ def _panel(key: str, zh: str, en: str, y, cl, ucl, lcl, sig, tests: List[int],
         "phase1": phase1,
         "excluded": sorted(int(i) for i in (exclude or []) if 0 <= int(i) < n),
     }
-    nd = RR.nondefault(P, tests)
+    if breaks is not None and len(breaks):
+        out["gaps"] = sorted(int(i) for i in breaks)      # 这些点前面有缺失值（画图时可在此断线）
+    nd = RR.nondefault(P, tests, getattr(tests, "preset", None))
     if nd:
         out["rule_params"] = nd
     out["tests_text"] = [{"t": t, "zh": RR.describe(t, P[t])[0], "en": RR.describe(t, P[t])[1]} for t in tests]
@@ -243,9 +280,16 @@ def _lag1(x: np.ndarray) -> Optional[float]:
 # ------------------------------------------------------------------ 计量型
 def individuals(x, rules: Any = "we", phase1: Any = None, mu: Optional[float] = None,
                 sigma: Optional[float] = None, labels: Optional[Sequence] = None,
-                mr_only: bool = False, exclude: Optional[Sequence[int]] = None) -> Dict[str, Any]:
+                mr_only: bool = False, exclude: Optional[Sequence[int]] = None,
+                missing: str = "break") -> Dict[str, Any]:
+    """单值-移动极差图。缺失值（NaN）不画，保留其余点的原标签。
+    missing = "break"（默认）：在缺失处断开，跨缺失的移动极差不计算、不参与 σ 估计，判异规则的连续计数在缺失后重新开始；
+    missing = "connect"：把缺失两侧的点当作相邻点（以前的做法）。"""
+    if missing not in ("break", "connect"):
+        raise StatsError("缺失值处理方式须为 break（在缺失处断开）或 connect（跨缺失连接）")
     x = np.asarray(x, float)
     keep = np.isfinite(x)
+    n_missing = int((~keep).sum())
     lab = _labels(labels, len(x))
     x = x[keep]
     lab = [l for l, k in zip(lab, keep) if k]
@@ -256,10 +300,12 @@ def individuals(x, rules: Any = "we", phase1: Any = None, mu: Optional[float] = 
     m = _phase(n, phase1)
     ex = _excl(exclude, n)
     base = _base_mask(n, m, ex)
+    gap = gap_before(keep) if missing == "break" else np.zeros(n, bool)
     mr_all = np.concatenate([[np.nan], np.abs(np.diff(x))])
-    mr_ok = base[1:] & base[:-1]          # 两端都参与估计的移动极差（省略点的标准处理）
+    mr_all[gap] = np.nan                  # 跨缺失的移动极差不计算
+    mr_ok = base[1:] & base[:-1] & ~gap[1:]   # 两端都参与估计、且中间没有缺失的移动极差（省略点的标准处理）
     if not mr_ok.any():
-        raise StatsError("剔除之后没有相邻的两个点，无法用移动极差估计标准差")
+        raise StatsError("剔除（及在缺失处断开）之后没有相邻的两个点，无法用移动极差估计标准差")
     mrbar = float(np.mean(np.abs(np.diff(x))[mr_ok]))
     est_sigma = mrbar / d2(2)
     sig = float(sigma) if sigma is not None else est_sigma
@@ -270,17 +316,20 @@ def individuals(x, rules: Any = "we", phase1: Any = None, mu: Optional[float] = 
     mr_sd = d3(2) * sig
     panels = []
     exl = np.flatnonzero(ex).tolist()
+    brk = np.flatnonzero(gap).tolist()
     if not mr_only:
         panels.append(_panel("I", "单值", "Individuals", x, center, center + 3 * sig, center - 3 * sig, sig,
-                             _tests(rules), lab, m, exclude=exl))
+                             _tests(rules), lab, m, exclude=exl, breaks=brk))
     panels.append(_panel("MR", "移动极差", "Moving range", mr_all, mr_cl, mr_cl + 3 * mr_sd, mr_cl - 3 * mr_sd,
-                         mr_sd, [1], lab, m, clip_low=0.0, exclude=exl))
-    return {"panels": panels, "estimates": {
+                         mr_sd, [1], lab, m, clip_low=0.0, exclude=exl, breaks=brk))
+    note = missing_note(n_missing, missing)
+    return {"panels": panels, "missing": {"n": n_missing, "mode": missing, "note": note} if n_missing else None,
+            "notes": [note["zh"]] if note else [], "estimates": {
         "mean": r(center), "sigma": r(sig), "sigma_estimated": r(est_sigma), "mrbar": r(mrbar),
         "sigma_method": "已知 σ" if sigma is not None else "MR̄ / 1.128",
         "sigma_method_en": "known σ" if sigma is not None else "MR̄ / 1.128",
         "mean_known": mu is not None, "sigma_known": sigma is not None,
-        "n_points": n, "phase1": m, "n_excluded": int(ex.sum()), "n_base": int(base.sum()),
+        "n_points": n, "phase1": m, "n_excluded": int(ex.sum()), "n_base": int(base.sum()), "n_missing": n_missing,
         "lag1": r(_lag1(x)) if _lag1(x) is not None else None}}
 
 

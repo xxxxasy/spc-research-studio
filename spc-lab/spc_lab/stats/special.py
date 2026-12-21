@@ -13,7 +13,7 @@ engine/vsi.py、charts/special.py 里各有一份）。
 from __future__ import annotations
 
 import math
-from typing import Any, Union
+from typing import Any, Optional, Union
 
 import numpy as np
 
@@ -95,23 +95,37 @@ def norm_sf_nr(x: Any) -> np.ndarray:
 
 
 # ====================================================================== 不完全伽马函数
+def _gamma_iters(a: float, floor: int = 0) -> int:
+    """级数 / 连分式需要的项数：x 靠近 a 时约需 O(√a) 项（相邻项比约为 1 − j/a），上限随形状参数增大。
+    以前固定 300 / 1000 项，形状参数很大时静默截断（chi2_sf(50000, 50000) 得 0.528，应约 0.499）。"""
+    return max(int(floor), int(30.0 * math.sqrt(max(a, 0.0))) + 100)
+
+
+class GammaConvergenceError(ArithmeticError):
+    """不完全伽马函数的级数或连分式在迭代上限内没有收敛。"""
+
+
 def gammp(a: float, x: float) -> float:
-    """正则化下不完全伽马函数 P(a, x)（标量；级数 / 连分式，Numerical Recipes 6.2）。"""
+    """正则化下不完全伽马函数 P(a, x)（标量；级数 / 连分式，Numerical Recipes 6.2）。
+    迭代上限随 a 增大；不收敛时抛 GammaConvergenceError，不再返回截断后的错误值。"""
     if x <= 0.0:
         return 0.0
     gln = math.lgamma(a)
+    iters = _gamma_iters(a, 1000)
     if x < a + 1.0:
         ap, s, d = a, 1.0 / a, 1.0 / a
-        for _ in range(1000):
+        for _ in range(iters):
             ap += 1.0
             d *= x / ap
             s += d
             if abs(d) < abs(s) * 1e-15:
                 break
+        else:
+            raise GammaConvergenceError(f"不完全伽马函数 P({a:g}, {x:g}) 的级数未收敛")
         return min(1.0, s * math.exp(-x + a * math.log(x) - gln))
     b, c, d = x + 1.0 - a, 1e300, 1.0 / (x + 1.0 - a)
     hh = d
-    for i in range(1, 1000):
+    for i in range(1, iters):
         an = -i * (i - a)
         b += 2.0
         d = an * d + b
@@ -123,14 +137,18 @@ def gammp(a: float, x: float) -> float:
         hh *= de
         if abs(de - 1.0) < 1e-15:
             break
+    else:
+        raise GammaConvergenceError(f"不完全伽马函数 P({a:g}, {x:g}) 的连分式未收敛")
     return max(0.0, 1.0 - math.exp(-x + a * math.log(x) - gln) * hh)
 
 
-def log_gammaincc(s: float, x: Any, iters: int = 300) -> np.ndarray:
+def log_gammaincc(s: float, x: Any, iters: Optional[int] = None) -> np.ndarray:
     """正则化上不完全伽马函数的对数 ln Q(s, x)，s > 0，x ≥ 0（向量化）。
 
     x < s + 1 用级数求 P = 1 − Q；否则用 Lentz 连分式直接求 Q，后者在尾部不会下溢。
+    迭代上限默认随 s 增大（约 30√s + 300）；不收敛时抛 GammaConvergenceError。
     """
+    iters = _gamma_iters(s, 300) if iters is None else int(iters)
     x = np.asarray(x, dtype=float)
     out = np.zeros_like(x)
     lg = math.lgamma(s)
@@ -150,6 +168,8 @@ def log_gammaincc(s: float, x: Any, iters: int = 300) -> np.ndarray:
             total += term
             if np.all(term < total * 1e-16):
                 break
+        else:
+            raise GammaConvergenceError(f"不完全伽马函数 Q({s:g}, x) 的级数未收敛")
         p = np.exp(lead[ser]) * total
         out[ser] = np.log1p(-np.minimum(p, 1.0 - 1e-300))
 
@@ -173,6 +193,8 @@ def log_gammaincc(s: float, x: Any, iters: int = 300) -> np.ndarray:
             h = h * delta
             if np.all(np.abs(delta - 1.0) < 1e-15):
                 break
+        else:
+            raise GammaConvergenceError(f"不完全伽马函数 Q({s:g}, x) 的连分式未收敛")
         out[cf] = lead[cf] + np.log(h)
     return out
 
@@ -246,5 +268,5 @@ def t_cdf_scalar(t: float, df: float) -> float:
 
 
 __all__ = ["SQRT2", "erfc", "erf", "norm_cdf", "norm_sf", "norm_pdf", "norm_cdf_erf", "erfc_nr", "norm_cdf_nr",
-           "norm_sf_nr", "gammp", "log_gammaincc", "chi2_logsf", "betacf", "betainc", "betaincc", "t_sf_scalar",
+           "norm_sf_nr", "gammp", "GammaConvergenceError", "log_gammaincc", "chi2_logsf", "betacf", "betainc", "betaincc", "t_sf_scalar",
            "t_cdf_scalar"]
