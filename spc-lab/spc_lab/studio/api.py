@@ -15,7 +15,7 @@ from ..engine.experiment import run_experiment
 from ..engine.path import chart_on_path, simulate_path
 from ..engine.process import (FAULT_EXTRA_FIELDS, FAULT_TYPES, MEAN_FAULTS, MULTIVARIATE_ONLY, NOISE_TYPES,
                               VARS_FAULTS, FaultSpec, ProcessSpec)
-from ..engine.simulate import calibrate_h
+from ..engine.simulate import PASS_REL_TOL, calibrate_h, pass_band, pass_rule_text
 from . import interpret
 from .presets import PRESETS
 
@@ -424,7 +424,7 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
         "calibration": {"mode": "calibrated", "target_arl0": target,
                         "n_cal": _num(req, "n_cal", 5000, 500, LIMITS["n_cal"], int),
                         "n_val": _num(req, "n_val", 5000, 500, LIMITS["n_val"], int),
-                        "tolerance": 0.05, "precision": 0.03},
+                        "tolerance": PASS_REL_TOL, "precision": 0.03},
         "faults": [{"type": ftype, "deltas": [f.delta for f in faults], "tau": faults[0].tau,
                     "drift_period": faults[0].drift_period,
                     # 扩展故障参数只在用到时写入，旧故障类型的配置与协议哈希不变
@@ -441,8 +441,10 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     rows = []
     for r in res["results"]:
         ic = r["ic_validation"]
+        se_comb = math.hypot(ic["mcse"] or 0.0, (r.get("calibration") or {}).get("calibration_mcse") or 0.0)
         rows.append({"name": r["name"], "h": r["h"], "arl0": ic["restricted_mean"], "arl0_mcse": ic["mcse"],
                      "status": ic["status"], "chart": r["chart"],
+                     "pass_band": pass_band(target, se_comb, cfg["calibration"]["tolerance"]),
                      "oc": [{"delta": o["fault"]["delta"], "arl": o["restricted_mean"], "mcse": o["mcse"],
                              "censored": o["censored"], "ced": o.get("restricted_ced"),
                              "ced_mcse": o.get("ced_mcse"), "p_alarm_before_tau": o.get("p_alarm_before_tau")}
@@ -453,7 +455,8 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     out = {"process": process.label(), "fault_type": ftype, "tau": faults[0].tau, "target_arl0": target,
            "results": rows, "warnings": res["warnings"], "protocol_hash": res["protocol_hash"],
            "seconds": res["seconds"], "config": cfg, "failed": res.get("failed", []), "steady": steady_mode,
-           "arl_kind": _arl_kind(faults[0].tau, steady_mode)}
+           "arl_kind": _arl_kind(faults[0].tau, steady_mode),
+           "pass_rule": pass_rule_text(target, cfg["calibration"]["tolerance"])}
     out["interpretation"] = interpret.arl_study(out)
     return out
 

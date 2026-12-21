@@ -185,7 +185,7 @@ function pfRenderParams(box) {
   const r1 = el("div", { class: "row" });
   r1.append(pfField("目标 ARL₀（单变量）", num("pfUni", cur.target_arl0_uni, { placeholder: "370" })),
             pfField("目标 ARL₀（多元）", num("pfMulti", cur.target_arl0_multi, { placeholder: "200" })),
-            pfField("ARL₀ 容差 ±", num("pfTol", cur.tolerance, { placeholder: "1" })));
+            pfField("ARL₀ 相对容差（%）", num("pfTol", cur.tolerance, { placeholder: "5" })));
   const r2 = el("div", { class: "row" });
   r2.append(pfField("δ 起点", num("pfGStart", g.start, { placeholder: "0" })), pfField("δ 终点", num("pfGStop", g.stop, { placeholder: "3" })),
             pfField("步长", num("pfGStep", g.step, { placeholder: "0.25" })));

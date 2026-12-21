@@ -305,7 +305,8 @@ function renderKnownArl(res, out) {
     const tr = el("tr");
     tr.append(el("td", {}, r.ml ? `${r.name}（训练 N=${r.ml.n_train}）` : r.name), el("td", {}, r.h.toFixed(3)),
               el("td", {}, `${r.arl0.toFixed(1)} ± ${(r.arl0_mcse ?? 0).toFixed(1)}`),
-              el("td", { class: r.status }, statusText[r.status] || r.status));
+              el("td", { class: r.status, title: r.pass_band != null ? `通过带 ±${r.pass_band.toFixed(1)}` : "" },
+                 (statusText[r.status] || r.status) + (r.pass_band != null ? `（±${r.pass_band.toFixed(1)}）` : "")));
     r.oc.forEach((o, j) => {
       const v = val(o), se = sev(o);
       let txt = v == null ? "—" : `${v.toFixed(2)} ± ${(se ?? 0).toFixed(2)}`;
@@ -320,6 +321,7 @@ function renderKnownArl(res, out) {
   renderFailed(out, res.failed);
   if (res.arl_kind) out.append(el("p", { class: "small" }, "口径：" + res.arl_kind.zh));
   out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"
+    + (res.pass_rule ? " " + res.pass_rule.zh + " 括号里是每张图实际的通过带。" : "")
     + (cyc ? " 表中为循环稳态检测延迟。" : useCed ? " 表中为条件检测延迟 CED。" : "")));
   const ml = res.results.filter(r => r.ml);
   if (ml.length) {
