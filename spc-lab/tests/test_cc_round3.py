@@ -616,7 +616,7 @@ out.hot = svgs[0].querySelectorAll("circle").filter(c => c.getAttribute("class")
 out.rules = box.querySelectorAll("p").map(p => p.textContent).filter(t => t.startsWith("本图套用的判异规则"));
 out.tables = box.querySelectorAll("h3").map(h => h.textContent);
 const k = document.createElement("div");
-const known = JSON.parse(JSON.stringify(DATA.res)); known.limits_from = "known"; known.panels.forEach(p => { p.phase1 = null; p.stages = null; });
+const known = JSON.parse(JSON.stringify(DATA.res)); known.limits_from = "known"; known.params_given = "all"; known.panels.forEach(p => { p.phase1 = null; p.stages = null; });
 renderCc(known, k); out.known = svgTexts(k.querySelectorAll("svg")[0]);
 const f = document.createElement("div");
 const p1 = JSON.parse(JSON.stringify(DATA.auto)); p1.estimates.phase1 = 50; p1.panels.forEach(p => { p.phase1 = 50; });

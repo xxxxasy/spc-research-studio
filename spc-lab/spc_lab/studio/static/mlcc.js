@@ -290,7 +290,10 @@ function mlccRender(r, out) {
   out.append(table(["项目", "数值"], [
     ["数据行数（第一阶段 / 第二阶段）", `${r.phase1} / ${r.n - r.phase1}${r.dropped ? `（去掉有缺失的 ${r.dropped} 行）` : ""}`],
     ["训练 / 保留（定控制限）", `${r.n_train} / ${r.n_hold}`],
-    ["控制限 h", fmt(r.h, 4)], ["目标 ARL₀（自助法估计 ± 标准误）", `${fmt(r.target_arl0, 0)}（${fmt(cal.arl0, 1)} ± ${fmt(cal.mcse, 1)}）`],
+    ["控制限 h", fmt(r.h, 4)],
+    cal.method === "kde_tail"
+      ? ["目标 ARL₀ / 在控 ARL₀（核密度上尾法：解方程使 ARL₀ 等于目标）", `${fmt(r.target_arl0, 0)} / 按构造等于目标，未估计不确定性`]
+      : ["目标 ARL₀ / 自助法估计的在控 ARL₀ ± 蒙特卡洛标准误（不含尾部模型与 h 选择的不确定性）", `${fmt(r.target_arl0, 0)} / ${fmt(cal.arl0, 1)} ± ${fmt(cal.mcse, 1)}`],
     ["定控制限的方法", how], ["时间平滑 λ", fmt(r.lam, 3)],
     ["第二阶段首次报警（行）", r.first_alarm ? (r.rows ? r.rows[r.first_alarm - 1] : r.first_alarm) : "无"],
     ["第二阶段超限点数", r.n > r.phase1 ? `${r.alarms.length}（${fmt(100 * (r.alarm_rate_phase2 || 0), 2)}%）` : "—"],
@@ -313,7 +316,9 @@ function mlccRender(r, out) {
   }
   if (r.contrib && r.contrib.length) {
     const c = r.contrib[0], t = r.rows ? r.rows[c.t - 1] : c.t;
-    out.append(figure(c.kind === "reconstruction" ? `第 ${t} 行（第二阶段首次报警）各变量的重构误差` : `第 ${t} 行（第二阶段首次报警）的变量贡献：把该变量换成在控均值后异常分下降多少`, mlccContrib(c)));
+    out.append(figure(c.kind === "reconstruction" ? `第 ${t} 行（第二阶段首次报警）各变量的重构误差`
+      : c.kind === "additive" ? `第 ${t} 行（第二阶段首次报警）各变量的贡献 rⱼ²/vⱼ（标准化残差平方，加起来正好等于该点未平滑的异常分 ${fmt(c.score, 4)}）`
+      : `第 ${t} 行（第二阶段首次报警）的变量贡献：把该变量换成在控均值后异常分下降多少（替换效应：各变量之和不等于异常分，不能按比例分摊；负值表示换成在控均值后异常分反而变大，通常是变量间的关系被破坏）`, mlccContrib(c)));
   }
   out.append(el("p", { class: "small" }, `${r.note}（${r.reference}）随机种子 ${r.seed}。`));
 }

@@ -270,7 +270,7 @@ _PARAM = {
     "t_two": ("两组均值之差（μ₁ − μ₂）", "the difference in means (μ₁ − μ₂)", False),
     "prop_one": ("比例", "the proportion", True), "prop_two": ("两组比例之差（p₁ − p₂）", "the difference in proportions (p₁ − p₂)", False),
     "var_one": ("标准差", "the standard deviation", True), "var_two": ("方差比（σ₁²/σ₂²）", "the variance ratio (σ₁²/σ₂²)", True),
-    "sign": ("中位数", "the median", False), "wilcoxon": ("中位数", "the median", False),
+    "sign": ("中位数", "the median", False), "wilcoxon": ("位置（伪中位数）", "the location (pseudo-median)", False),
 }
 _REL = {"greater": ("大于", "greater than"), "less": ("小于", "less than"), "two-sided": ("不等于", "different from")}
 
@@ -336,33 +336,81 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
     if st.get("value") is not None:
         b.add("findings", f"统计量 {st.get('name', '')} = {_f(st['value'])}" + (f"，自由度 {_f(r['df'])}" if r.get("df") is not None else ""),
               f"Statistic {st.get('name', '')} = {_f(st['value'])}" + (f", df = {_f(r['df'])}" if r.get("df") is not None else ""))
+    ds_ = (r.get("input") or {}).get("data") or {}
+    if ds_.get("text_zh"):
+        b.add("findings", "数据：" + ds_["text_zh"], "Data: " + ds_.get("text_en", ""))
+    if r.get("estimate") is not None and r.get("estimate_label"):
+        el_en = {"样本中位数": "sample median"}.get(r["estimate_label"], "Hodges–Lehmann estimate" if "Hodges" in r["estimate_label"] else "estimate")
+        b.add("findings", f"估计值 {_f(r['estimate'], 4)}：{r['estimate_label']}。", f"Estimate {_f(r['estimate'], 4)}: {el_en}.")
     ci = r.get("ci")
+    if tid == "sign" and isinstance(ci, (list, tuple)) and ci[0] is None and ci[1] is None:
+        mc = r.get("ci_max_conf")
+        b.add("findings", f"样本太少，给不出有限的 {_conf_pct(conf)} 置信区间（{r.get('n_total', '')} 个值最多只能给出 {_f(100 * mc, 4)}% 的区间）。" if mc else
+              f"样本太少，给不出有限的 {_conf_pct(conf)} 置信区间。",
+              f"Too few values for a finite {_conf_pct(conf)} confidence interval ({r.get('n_total', '')} values allow at most {_f(100 * mc, 4)}%)." if mc else
+              f"Too few values for a finite {_conf_pct(conf)} confidence interval.")
+    if tid == "sign" and r.get("n_total") is not None and r["n_total"] != r.get("n"):
+        b.add("findings", f"原始 {r['n_total']} 个值，{r['n_total'] - r['n']} 个等于假设中位数被去掉，检验用 n = {r['n']} 个。",
+              f"{r['n_total']} values, {r['n_total'] - r['n']} equal to the hypothesised median dropped; the test uses n = {r['n']}.")
     if isinstance(ci, (list, tuple)) and len(ci) == 2 and (ci[0] is not None or ci[1] is not None):
         cp = _conf_pct(r.get("ci_conf") or conf)   # 符号检验：次序统计量区间实际达到的置信度
         nonneg = (_PARAM.get(tid) or ("", "", False))[2]
+        rng = r.get("param_range") if isinstance(r.get("param_range"), (list, tuple)) else [0 if nonneg else None, None]
+        meth_z = f"（{r['ci_method']}）" if r.get("ci_method") else ""
+        meth_e = {"Newcombe 混合得分区间": " (Newcombe hybrid score)", "Clopper-Pearson 精确区间": " (Clopper-Pearson exact)",
+                  "Wilson 得分区间": " (Wilson score)"}.get(r.get("ci_method"), "")
         if ci[0] is not None and ci[1] is not None:
-            b.add("findings", f"{cp} 置信区间：{_f(ci[0])} 到 {_f(ci[1])}。", f"{cp} confidence interval: {_f(ci[0])} to {_f(ci[1])}.")
+            b.add("findings", f"{cp} 置信区间{meth_z}：{_f(ci[0])} 到 {_f(ci[1])}。",
+                  f"{cp} confidence interval{meth_e}: {_f(ci[0])} to {_f(ci[1])}.")
         elif ci[0] is not None:
-            b.add("findings", f"单侧 {cp} 下置信限 {_f(ci[0])}（上限为正无穷）。",
-                  f"One-sided {cp} lower confidence bound {_f(ci[0])} (no upper limit).")
+            hi_z, hi_e = (f"（上限为 {_f(rng[1])}）", f" (upper end {_f(rng[1])})") if rng[1] is not None else ("（上限为正无穷）", " (no upper limit)")
+            b.add("findings", f"单侧 {cp} 下置信限 {_f(ci[0])}{hi_z}{meth_z}。",
+                  f"One-sided {cp} lower confidence bound {_f(ci[0])}{hi_e}{meth_e}.")
         else:
-            lo_z, lo_e = ("（下限为 0）", " (lower end 0)") if nonneg else ("（下限为负无穷）", " (no lower limit)")
-            b.add("findings", f"单侧 {cp} 上置信限 {_f(ci[1])}{lo_z}。", f"One-sided {cp} upper confidence bound {_f(ci[1])}{lo_e}.")
+            lo_z, lo_e = (f"（下限为 {_f(rng[0])}）", f" (lower end {_f(rng[0])})") if rng[0] is not None else ("（下限为负无穷）", " (no lower limit)")
+            b.add("findings", f"单侧 {cp} 上置信限 {_f(ci[1])}{lo_z}{meth_z}。", f"One-sided {cp} upper confidence bound {_f(ci[1])}{lo_e}{meth_e}.")
+    if tid == "prop_two" and r.get("primary") == "fisher":
+        b.add("cautions", f"2×2 表有期望频数小于 5（最小 {_f(r.get('expected_min'))}），z 检验的正态近似不可靠，"
+                          f"上面的结论按 Fisher 精确检验（p = {_f(r.get('fisher_p'))}）；z 检验 p = {_f(r.get('z_p'))} 仅供参考。",
+              f"An expected cell count is below 5 (smallest {_f(r.get('expected_min'))}), so the z test's normal approximation is unreliable; "
+              f"the conclusion uses Fisher's exact test (p = {_f(r.get('fisher_p'))}); the z-test p = {_f(r.get('z_p'))} is for reference only.")
     b.check(not sig, f"{_pe(p)}，显著性水平 α = {alpha:g}", f"{_pe(p)}, significance level α = {alpha:g}")
     n = r.get("n")
-    if tid in ("t_one", "t_two", "t_paired", "anova") and nmin is not None and nmin < 30:
+    weak = "样本这么小时，正态性检验几乎没有检验力，不显著也不能说明数据正态，主要靠对数据来源的了解和图形判断。" if nmin is not None and nmin < 8 else ""
+    weak_e = " With so few values a normality test has almost no power: a non-significant result does not show normality, so rely on subject knowledge and plots." if nmin is not None and nmin < 8 else ""
+    if tid == "t_paired" and nmin is not None and nmin < 30:
+        b.add("cautions", f"样本较小（n = {nmin} 对）：配对 t 检验要求的是配对差值近似正态、各对之间相互独立（两列各自是否正态并不重要）；"
+                          "请看差值的分布，或改用 Wilcoxon 符号秩检验（要求差值对称）。" + weak,
+              f"Small sample (n = {nmin} pairs): the paired t-test needs the paired differences to be roughly normal and the pairs to be "
+              "independent (normality of each column does not matter); look at the differences or use the Wilcoxon signed-rank test (needs symmetric differences)." + weak_e)
+    elif tid in ("t_one", "t_two", "anova") and nmin is not None and nmin < 30:
         nz = f"n = {n}" if isinstance(n, int) else f"各组 n = {', '.join(str(v) for v in n)}" if isinstance(n, (list, tuple)) else f"n = {nmin}"
         ne = f"n = {n}" if isinstance(n, int) else f"group n = {', '.join(str(v) for v in n)}" if isinstance(n, (list, tuple)) else f"n = {nmin}"
-        b.add("cautions", f"样本较小（{nz}），t 检验和方差分析要求数据近似正态；可先做正态性检验，或改用非参数检验。",
-              f"Small sample ({ne}): t-tests and ANOVA assume approximate normality; check normality or use a nonparametric test.")
-    if tid in ("var_one", "var_two"):
-        b.add("cautions", "卡方和 F 检验对非正态很敏感；数据不正态时请看 Levene / Brown-Forsythe 的结果。",
-              "Chi-square and F tests are very sensitive to non-normality; rely on Levene/Brown-Forsythe if the data are not normal.")
+        b.add("cautions", f"样本较小（{nz}），t 检验和方差分析要求数据近似正态、观测相互独立；可先看数据分布，或改用非参数检验。" + weak,
+              f"Small sample ({ne}): t-tests and ANOVA assume approximate normality and independent observations; look at the distribution or use a nonparametric test." + weak_e)
+    if tid == "var_one":
+        b.add("cautions", "卡方检验对非正态很敏感，样本再大也不会改善；数据明显偏态或有离群值时结论不可靠。" + weak,
+              "The chi-square test is very sensitive to non-normality, and a larger sample does not fix this; with skew or outliers the result is unreliable." + weak_e)
+    if tid == "var_two":
+        b.add("cautions", "F 检验对非正态很敏感；数据偏态时可参考 Brown–Forsythe（基于中位数的 Levene 检验，对偏态更稳健）。"
+                          "它比较的也是离散程度，同样要求观测独立，样本很小时检验力很低。",
+              "The F test is very sensitive to non-normality; with skewed data refer to Brown–Forsythe (the median-centred Levene test, more robust to skew). "
+              "It also compares spread, still assumes independent observations, and has little power in very small samples.")
+    if tid == "wilcoxon":
+        b.add("cautions", "Wilcoxon 符号秩检验不要求正态，但要求观测（配对时为各对）相互独立、差值分布关于中心对称；不对称时结论不能读作“中位数不同”。",
+              "The Wilcoxon signed-rank test needs no normality but assumes independent observations (pairs) and a distribution symmetric about its centre; "
+              "without symmetry the result cannot be read as 'the median differs'.")
+    if tid == "mann_whitney":
+        b.add("cautions", "Mann-Whitney 检验要求两组独立；只有两组分布形状相近时，才能把结论读作“中位数（位置）不同”。",
+              "The Mann-Whitney test assumes independent groups; only when the two distributions have similar shapes can the result be read as a difference in medians (location).")
     if tid == "anova" and sig:
         b.add("next", "方差分析只说明“至少有一组不同”；要知道是哪几组，请两两比较并校正多重比较。",
               "ANOVA only says at least one group differs; use pairwise comparisons with a multiple-comparison correction to find which.")
     if tid == "anova":
-        b.add("next", "用“等方差检验”确认各组方差相近。", "Use the equal-variances test to confirm similar group variances.")
+        b.add("next", "评估各组方差差异：比较各组标准差、看残差图，并结合各组样本量和观测独立性判断；"
+                      "方差相差明显（尤其各组样本量不等）时改用 Welch 方差分析。等方差检验不显著不能证明方差相等，不要只凭预检验下结论。",
+              "Assess differences in group variances: compare the group SDs and residual plots, considering group sizes and independence; "
+              "if they differ clearly (especially with unequal group sizes) use Welch's ANOVA. A non-significant equal-variance test does not prove equal variances, so do not rely on a pre-test alone.")
     if sig:
         b.add("cautions", "统计显著不等于实际重要：请看估计值和置信区间，判断差异是否大到有工程意义。",
               "Statistical significance is not practical importance: judge from the estimate and interval whether the difference matters in practice.")

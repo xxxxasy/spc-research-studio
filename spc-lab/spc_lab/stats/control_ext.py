@@ -361,6 +361,9 @@ def between_within(x, groups=None, size=None, spread: str = "r", rules: Any = "w
         ssd = np.sqrt(1 - c4n ** 2) * s_w
         panels.append(_panel("S", "子组标准差（组内）", "Subgroup SD (within)", sds, c4n * s_w, c4n * s_w + 3 * ssd,
                              c4n * s_w - 3 * ssd, ssd, _tests(rules, True), lab, m, clip_low=0.0, exclude=exl))
+    one = [str(lab[i]) for i in np.flatnonzero(ns < 2)]
+    if one:
+        panels[2]["not_computable"] = one
     zh, en = sigma_label(method, len({s.size for s in bsubs}) > 1)
     return {"panels": panels, "subgroups": info, "estimates": {
         "mean": r(center), "sigma": r(s_bw), "sigma_method": "子组均值的 MR̄ / 1.128（组间/组内合成）",
@@ -501,14 +504,27 @@ def g_chart(counts, method: str = "prob", rules: Any = "we", phase1: Any = None,
     ex = _excl(exclude, n)
     base = _base_mask(n, m, ex)
     gbar = float(g[base].mean())
+    if p0 is None and gbar <= 0:
+        raise StatsError("用于估计的间隔全部是 0：相邻两次事件之间没有不发生事件的机会（例如事件序号是 1, 2, 3, …，每个机会都发生了事件），"
+                         "几何分布退化（事件概率 = 1），无法画 G 图")
     p = float(p0) if p0 is not None else 1.0 / (gbar + 1.0)
     if not 0 < p < 1:
         raise StatsError("事件概率须在 0 和 1 之间")
+    notes = [("G 图的量是两次事件之间没有发生事件的机会数 X（取 0, 1, 2, …），按几何分布 P(X = x) = (1 − p)ˣ·p，"
+              "p 由 1/(ḡ + 1) 估计；画出的点、中心线、控制限和判异规则都按这一口径。",
+              "The G chart plots X, the number of non-event opportunities between events (0, 1, 2, …), modelled as "
+              "geometric P(X = x) = (1 − p)ˣ·p with p estimated by 1/(ḡ + 1); points, centre line, limits and rules all use this.")]
     if method == "prob":
-        cl = _quant_geom(0.5, p)
+        cl_raw = _quant_geom(0.5, p)
+        cl = max(0.0, cl_raw)
         ucl = _quant_geom(1 - ALPHA3 / 2, p)
         lcl = max(0.0, _quant_geom(ALPHA3 / 2, p))
         mz, me = "概率限（几何分布，α = 0.0027，CL 为中位数）", "probability limits (geometric, α = 0.0027, CL = median)"
+        if cl_raw <= 1e-12:
+            notes.append(("事件很频繁（估计的事件概率 p ≥ 0.5），至少一半的间隔为 0，所以中位数（中心线）是 0；"
+                          "上控制限来自几何分布 99.865% 分位数，并不以中心线为对称中心。",
+                          "Events are frequent (estimated p ≥ 0.5), so at least half the gaps are 0 and the median (centre line) is 0; "
+                          "the UCL is the 99.865% geometric quantile and is not symmetric about the centre line."))
     elif method == "benneyan":
         mean = (1 - p) / p
         s = math.sqrt((1 - p) / (p * p))
@@ -524,6 +540,8 @@ def g_chart(counts, method: str = "prob", rules: Any = "we", phase1: Any = None,
     pn["tests_note"] = ("G 图只套用规则 1 和规则 2（同侧连串）；低于中心线的连串表示事件变频繁",
                         "Only rules 1 and 2 apply on a G chart; a run below the centre line means events became more frequent")
     return {"panels": [pn], "estimates": {"center": r(cl), "center_label": "中位数" if method == "prob" else "ḡ",
+                                          "convention": "non_events_between", "notes": [z for z, _ in notes],
+                                          "notes_en": [e for _, e in notes],
                                           "gbar": r(gbar), "p_event": r(p), "limits": mz, "limits_en": me,
                                           "n_points": n, "phase1": m, "n_excluded": int(ex.sum()),
                                           "n_base": int(base.sum()), "p_known": p0 is not None}}
@@ -535,7 +553,7 @@ def weibull_mle(x: np.ndarray) -> Tuple[float, float]:
     if x.size < 3 or np.any(x <= 0):
         raise StatsError("Weibull 拟合要求至少 3 个正数")
     if np.ptp(x) == 0:
-        raise StatsError("数据全部相同，无法拟合 Weibull 分布")
+        raise StatsError("数据全部相同（没有波动），无法拟合 Weibull 分布；分布拟合可能不合适，请检查数据是否被取整或录入有误")
     s = x / x.max()
     ls = np.log(s)
 
@@ -602,6 +620,17 @@ def t_chart(times, dist: str = "weibull", rules: Any = "we", phase1: Any = None,
                         "Only rules 1 and 2 apply on a T chart; a run below the centre line means events became more frequent")
     est.update(center=r(cl), center_label="中位数", limits=mz, limits_en=me, dist=dist, n_points=n, phase1=m,
                n_excluded=int(ex.sum()), n_base=int(base.sum()))
+    tb = t[base]
+    if np.ptp(tb) == 0:
+        est["notes"] = ["分布拟合可能不合适：用来估计的时间间隔全部相同（数据没有波动），而指数分布的间隔本应有很大波动"
+                        "（标准差等于均值）；控制限只是形式上算出来的，请检查数据是否被取整或录入有误。"]
+        est["notes_en"] = ["The distribution fit may be inappropriate: all time gaps used for estimation are identical (no variation), "
+                           "whereas exponential gaps vary a lot (SD equals the mean); the limits are only formal. Check for rounding or entry errors."]
+    elif dist == "exponential" and tb.size >= 5 and float(np.std(tb, ddof=1) / np.mean(tb)) < 0.3:
+        cv = float(np.std(tb, ddof=1) / np.mean(tb))
+        est["notes"] = [f"分布拟合可能不合适：时间间隔的变异系数只有 {cv:.2f}，远小于指数分布的 1，间隔比指数分布规则得多；可改用 Weibull。"]
+        est["notes_en"] = [f"The exponential fit may be inappropriate: the coefficient of variation of the gaps is only {cv:.2f}, far below the "
+                           "exponential's 1, so the gaps are much more regular; consider the Weibull option."]
     return {"panels": [pn], "estimates": est}
 
 
@@ -632,24 +661,47 @@ def _two_sided_limit(vals: Sequence[int], prob: Sequence[float], alpha: float) -
     return c, float(pr[v >= c - 1e-9].sum())
 
 
+def _arl_cycle(a: Sequence[float]) -> Optional[float]:
+    """各点误报率依次为 a₁…a_k（独立）、按这个顺序循环重复时，从第 1 点起的平均运行长度：
+    ARL = Σ_{t=1}^{k} Π_{i<t}(1 − aᵢ) / (1 − Π_{i≤k}(1 − aᵢ))。"""
+    a = [float(v) for v in a if v == v]
+    if not a:
+        return None
+    surv, s_ = 1.0, 0.0
+    for v in a:
+        s_ += surv
+        surv *= 1 - v
+    return s_ / (1 - surv) if surv < 1 else None
+
+
 def nonparametric_chart(x, groups=None, size=None, kind: str = "sign", theta0: Optional[float] = None,
                         alpha: float = ALPHA3, phase1: Any = None, exclude: Optional[Sequence[int]] = None,
                         partial: str = "drop") -> Dict[str, Any]:
+    """符号图 / Wilcoxon 符号秩图（Amin、Reynolds & Bakir 1995；Bakir 2004）。
+    给定目标中位数 θ₀ 时控制限只来自精确分布、不从数据估计任何量，所以没有第一阶段，整张图都是监控；
+    θ₀ 留空时用前 phase1 个子组（剔除点除外）的中位数估计 θ₀。
+    与 θ₀ 相等的值不计（有效子组大小 n_eff 因此可能变小）；n_eff = 1 的子组任何结果都“达到控制限”（误报率 1），不判异。"""
     info: Dict[str, Any] = {}
     subs, lab = _subgroups(x, groups, size, partial, info)
     k = len(subs)
     _limit_n(k)
     m = _phase(k, phase1, "子组")
+    phase1_ignored = None
+    if theta0 is not None and m:
+        phase1_ignored, m = m, None              # 给定 θ₀：没有要估计的量，不分第一 / 第二阶段
     ex = _excl(exclude, k)
     base = _base_mask(k, m, ex, unit="子组")
     th = float(theta0) if theta0 is not None else float(np.median(np.concatenate([s for s, b in zip(subs, base) if b])))
-    stat, cl_, ucl, lcl, act = [], [], [], [], []
+    stat, ucl, lcl, act, neff = [], [], [], [], []
+    ties = 0
     for s in subs:
         dlt = s - th
         dlt = dlt[np.abs(dlt) > 1e-12]          # 与 θ₀ 相等的值不计（符号检验的惯例）
         nn = dlt.size
-        if nn == 0:
-            stat.append(0.0); ucl.append(np.nan); lcl.append(np.nan); act.append(np.nan); continue
+        neff.append(nn)
+        if nn <= 1:                              # n_eff = 0 或 1：无法控制误报率（n_eff = 1 时误报率为 1），不判异
+            stat.append(float(np.sum(np.sign(dlt))) if nn else 0.0)
+            ucl.append(np.nan); lcl.append(np.nan); act.append(np.nan); continue
         if kind == "sign":
             val = float(np.sum(np.sign(dlt)))
             bvals = [2 * j - nn for j in range(nn + 1)]
@@ -664,6 +716,7 @@ def nonparametric_chart(x, groups=None, size=None, kind: str = "sign", theta0: O
                 idx = a_ == u
                 if idx.sum() > 1:
                     ranks[idx] = ranks[idx].mean()
+                    ties += 1
             val = float(np.sum(np.sign(dlt) * ranks))
             vals, pr = signrank_dist(nn)
             c, a = _two_sided_limit(vals, pr, alpha)
@@ -677,11 +730,26 @@ def nonparametric_chart(x, groups=None, size=None, kind: str = "sign", theta0: O
     nm = ("符号统计量 SN", "Sign statistic SN") if kind == "sign" else ("符号秩统计量 SR", "Signed-rank statistic SR")
     pn = _panel_custom("SN" if kind == "sign" else "SR", nm[0], nm[1], stat, 0.0, ucl_a, lcl_a, lab, m, hit,
                        "统计量达到或超过控制限（精确分布）", "statistic at or beyond the limit (exact distribution)", exl)
+    small = [str(lab[i]) for i, v in enumerate(neff) if v <= 1]
+    if small:
+        pn["not_computable"] = small
     acts = np.array([a for a in act if a == a])
     a_mean = float(np.mean(acts)) if acts.size else float("nan")
+    varying = acts.size > 0 and float(np.ptp(acts)) > 1e-12
+    arl = _arl_cycle(act) if acts.size else None
     ns = np.array([s.size for s in subs])
+    # 两种统计量最极端的取值（全正或全负）双侧概率都是 2·0.5^n：n_eff 小于这个值时误报率无法压到名义值以下
+    nmin_ctrl = next((nn for nn in range(2, 61) if 2 * 0.5 ** nn <= alpha), None)
+    over = sorted({int(v) for v, a in zip(neff, act) if a == a and a > alpha + 1e-12})
     return {"panels": [pn], "subgroups": info, "estimates": {
         "theta0": r(th), "theta0_known": theta0 is not None, "kind": kind, "alpha_target": alpha,
-        "alpha_actual": r(a_mean), "arl0": r(1 / a_mean) if a_mean > 0 else None,
+        "alpha_actual": r(a_mean), "alpha_actual_varies": bool(varying),
+        "alpha_actual_range": [r(float(acts.min())), r(float(acts.max()))] if acts.size else None,
+        "arl0": r(1 / a_mean) if a_mean > 0 and not varying else None,
+        "arl0_sequence": r(arl) if arl is not None else None,
+        "n_eff": [int(v) for v in neff], "n_eff_range": [int(min(neff)), int(max(neff))],
+        "not_evaluated": small, "n_eff_over_alpha": over, "n_eff_needed": nmin_ctrl, "ties": int(ties),
+        "n_zero": int(ns.sum() - sum(neff)),
+        "phase1_ignored": phase1_ignored,
         "n_subgroups": k, "subgroup_size_range": [int(ns.min()), int(ns.max())], "n_points": int(ns.sum()),
         "phase1": m, "n_excluded": int(ex.sum()), "n_base": int(base.sum())}}

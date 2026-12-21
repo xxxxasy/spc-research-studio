@@ -463,7 +463,8 @@ function rulesLine(p) {
 }
 function phaseMode(r) {
   const e = r.estimates || {};
-  if (r.limits_from === "known" || e.mean_known || e.sigma_known || e.p_known) return "known";
+  if (r.params_given === "all") return "known";
+  if (r.params_given === undefined && (r.limits_from === "known" || e.mean_known || e.sigma_known || e.p_known || e.theta0_known)) return "known";
   return e.phase1 ? "phase1" : "all";
 }
 const ccUnit = (r) => ((r.axis && r.axis.unit) === "子组" ? "子组" : "点");
@@ -472,7 +473,8 @@ function estRows(r) {
   const e = r.estimates || {}, rows = [];
   const add = (k, v) => { if (v !== undefined && v !== null && v !== "") rows.push([k, v]); };
   if (e.mean !== undefined && e.mean !== null && !["p", "np", "u", "c", "laney_p", "laney_u"].includes(r.chart)) add("中心线（均值）", e.mean);
-  if (e.center !== undefined) add(`中心线 ${e.center_label}`, e.center);
+  if (e.center !== undefined) add(e.np_center !== undefined ? e.center_label : `中心线 ${e.center_label}`, e.center);
+  if (e.np_center !== undefined) add("NP 图中心线 n·p̄", e.np_center);
   if (e.sigma !== undefined && e.sigma !== null) add("σ", `${fmt(e.sigma)}（${(isEn() && e.sigma_method_en) || e.sigma_method}）`);
   if (e.sigma_within !== undefined) add("组内 σ", `${fmt(e.sigma_within)}（${(isEn() && e.sigma_within_method_en) || e.sigma_within_method}）`);
   if (e.sigma_between !== undefined) add("组间 σ", e.sigma_between);
@@ -489,7 +491,8 @@ function estRows(r) {
   if (e.mean_time !== undefined) add("平均间隔时间", e.mean_time);
   if (e.limits) add("控制限", (isEn() && e.limits_en) || e.limits);
   if (e.theta0 !== undefined) add("目标中位数 θ₀", `${fmt(e.theta0)}${e.theta0_known ? "" : "（由数据估计）"}`);
-  if (e.alpha_actual !== undefined) add("实际误报率 / 名义值", `${fmt(e.alpha_actual, 4)} / ${fmt(e.alpha_target, 4)}`);
+  if (e.alpha_actual !== undefined) add(e.alpha_actual_varies ? "平均单点误报率（各子组有效大小不同）/ 名义值" : "实际误报率 / 名义值", `${fmt(e.alpha_actual, 4)} / ${fmt(e.alpha_target, 4)}`);
+  if (e.arl0_sequence !== undefined && e.arl0_sequence !== null && (e.arl0 === null || e.arl0 === undefined)) add("在控 ARL₀（按本次各子组有效大小依次循环计算，近似）", fmt(e.arl0_sequence, 4));
   if (e.n_vars) add("变量", (e.variables || []).join("、"));
   if (e.ucl_phase1 !== undefined && r.chart !== "gv") add("T² 上限（第一阶段 / 第二阶段）", `${e.ucl_phase1} / ${e.ucl_phase2}`);
   if (e.b1 !== undefined) add("b₁ / b₂ / |S̄|", `${e.b1} / ${e.b2} / ${e.det_S}`);
@@ -546,7 +549,9 @@ function renderCc(r, out, opts = {}) {
         `Phase I: the first ${r.estimates.phase1} ${ccUnitEn(r)}${nEx ? " (except excluded ones)" : ""} estimate the limits; the rest is phase II (monitoring with those limits).`)
       : T_(`第一阶段（回顾性分析）：全部${ccUnit(r)}${nEx ? "（剔除的除外）" : ""}都用来估计控制限。`,
         `Phase I (retrospective): all ${ccUnitEn(r)}${nEx ? " (except excluded ones)" : ""} are used to estimate the limits.`);
-  out.append(el("p", { class: "small", "data-noi18n": "1" }, phaseTxt + (interactive ? T_(" 点图上的点可以剔除 / 恢复它，或加标注。", " Click a point to exclude / restore it or to annotate it.") : "")));
+  const partTxt = r.params_given === "partial" ? T_("部分参数用了你给定的值，其余参数从上述数据估计。", " Some parameters use the values you entered; the rest are estimated from the data above.") : "";
+  const ignTxt = r.phase1_ignored ? T_(`（“用前 ${r.phase1_ignored} 个估计控制限”的设置没有用到：不需要估计任何参数。）`, ` (The 'first ${r.phase1_ignored} estimate the limits' setting was not used: nothing needs estimating.)`) : "";
+  out.append(el("p", { class: "small", "data-noi18n": "1" }, phaseTxt + partTxt + ignTxt + (interactive ? T_(" 点图上的点可以剔除 / 恢复它，或加标注。", " Click a point to exclude / restore it or to annotate it.") : "")));
   const anns = r.annotations || [];
   r.panels.forEach((p, j) => {
     let fig = null;

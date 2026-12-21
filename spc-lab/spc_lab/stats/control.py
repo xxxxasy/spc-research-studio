@@ -434,6 +434,9 @@ def xbar_chart(x, groups: Optional[Sequence] = None, size: Optional[int] = None,
         ssd = np.sqrt(1 - c4n ** 2) * sig
         panels.append(_panel("S", "子组标准差", "Subgroup SD", sds, c4n * sig, c4n * sig + 3 * ssd,
                              c4n * sig - 3 * ssd, ssd, _tests(rules, True), lab, m, clip_low=0.0, exclude=exl))
+    one = [str(lab[i]) for i in np.flatnonzero(ns < 2)]
+    if one:      # 只有 1 个值的子组：均值图按 n = 1 画，极差 / 标准差算不出来（图上留空，不参与判异）
+        panels[1]["not_computable"] = one
     return {"panels": panels, "subgroups": info, "estimates": {
         "mean": r(center), "sigma": r(sig), "sigma_estimated": r(est),
         "sigma_method": "已知 σ" if sigma is not None else lbl[0],
@@ -544,6 +547,10 @@ def attribute(chart: str, counts, sizes=1, rules: Any = "we", phase1: Any = None
         if chart == "np":
             if s.min() != s.max():
                 raise StatsError("NP 图要求每次的样本量相同；样本量不等请用 P 图")
+            # p̄ 是估计（或给定）的不合格品率；NP 图的中心线是 n·p̄
+            est.update(center_label="估计不合格品率 p̄" if p0 is None else "给定不合格品率 p₀",
+                       center_label_en="estimated proportion p̄" if p0 is None else "given proportion p₀",
+                       np_center=r(pbar * s[0]))
             sdn = sd * s
             panel = _panel("NP", "不合格品数", "Defectives", c, pbar * s, pbar * s + 3 * sdn, pbar * s - 3 * sdn,
                            sdn, tests, lab, m, clip_low=0.0, cap_high=None, exclude=exl)
@@ -551,14 +558,14 @@ def attribute(chart: str, counts, sizes=1, rules: Any = "we", phase1: Any = None
             y = c / s
             sz = 1.0
             if chart == "laney_p":
-                sz = _sigma_z((cb / sb - pbar) / np.sqrt(pbar * (1 - pbar) / sb))
+                sz = _sigma_z((c / s - pbar) / np.sqrt(pbar * (1 - pbar) / s), base)
                 est["sigma_z"] = r(sz)
             panel = _panel("P", "不合格品率" if chart == "p" else "不合格品率（Laney 调整）",
                            "Proportion defective" if chart == "p" else "Proportion (Laney adjusted)",
                            y, pbar, np.minimum(pbar + 3 * sd * sz, 1.0), pbar - 3 * sd * sz, sd * sz, tests, lab, m,
                            clip_low=0.0, cap_high=1.0, exclude=exl)
         if chart != "laney_p":
-            est["dispersion"] = r(_sigma_z((cb / sb - pbar) / np.sqrt(pbar * (1 - pbar) / sb)))
+            est["dispersion"] = r(_sigma_z((c / s - pbar) / np.sqrt(pbar * (1 - pbar) / s), base))
     elif chart in ("u", "c", "laney_u"):
         ubar = float(p0) if p0 is not None else float(cb.sum() / sb.sum())
         if not ubar > 0:
@@ -574,26 +581,29 @@ def attribute(chart: str, counts, sizes=1, rules: Any = "we", phase1: Any = None
         else:
             sz = 1.0
             if chart == "laney_u":
-                sz = _sigma_z((cb / sb - ubar) / np.sqrt(ubar / sb))
+                sz = _sigma_z((c / s - ubar) / np.sqrt(ubar / s), base)
                 est["sigma_z"] = r(sz)
             panel = _panel("U", "单位缺陷数" if chart == "u" else "单位缺陷数（Laney 调整）",
                            "Defects per unit" if chart == "u" else "Defects per unit (Laney adjusted)",
                            c / s, ubar, ubar + 3 * sd * sz, ubar - 3 * sd * sz, sd * sz, tests, lab, m, clip_low=0.0,
                            exclude=exl)
         if chart != "laney_u":
-            est["dispersion"] = r(_sigma_z((cb / sb - ubar) / np.sqrt(ubar / sb)))
+            est["dispersion"] = r(_sigma_z((c / s - ubar) / np.sqrt(ubar / s), base))
     else:
         raise StatsError("计数型控制图须为 p、np、u、c、laney_p 或 laney_u")
     est["size_range"] = [r(s.min()), r(s.max())]
     return {"panels": [panel], "estimates": est}
 
 
-def _sigma_z(z: np.ndarray) -> float:
-    """Laney 的 σ_z = 标准化值的平均移动极差 / 1.128（衡量批间额外波动；≈1 表示没有过度离散）。"""
-    z = z[np.isfinite(z)]
-    if z.size < 2:
+def _sigma_z(z: np.ndarray, base: Optional[np.ndarray] = None) -> float:
+    """Laney 的 σ_z = 标准化值 zᵢ = (pᵢ − p̄)/√(p̄(1−p̄)/nᵢ) 的平均移动极差 / 1.128（衡量批间额外波动；≈1 表示没有过度离散）。
+    base：参与估计的点。只用两端都参与估计的相邻移动极差（与 I-MR 图对剔除点的处理相同，不跨过剔除点相连）。"""
+    z = np.asarray(z, float)
+    ok = np.isfinite(z) if base is None else (np.asarray(base, bool) & np.isfinite(z))
+    pair = ok[1:] & ok[:-1]
+    if not pair.any():
         return 1.0
-    return float(np.mean(np.abs(np.diff(z)))) / d2(2)
+    return float(np.mean(np.abs(np.diff(z))[pair])) / d2(2)
 
 
 # ------------------------------------------------------------------ 运行图与帕累托图
