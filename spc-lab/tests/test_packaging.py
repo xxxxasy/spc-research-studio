@@ -261,7 +261,7 @@ class DirectRouteTests(KeepStoreClean):
         r = server.ROUTES["/api/stats/chart"]({"dataset": shaft, "chart": "xbar_r", "column": "diameter",
                                                "by": "subgroup", "rules": "we"})
         self.assertIn("interpretation", r)
-        r = server.ROUTES["/api/stats/capability"]({"dataset": shaft, "column": "diameter", "lsl": 9.96, "usl": 10.04,
+        r = server.ROUTES["/api/stats/capability"]({"dataset": shaft, "column": "diameter", "lsl": 9.95, "usl": 10.05,
                                                     "subgroup": {"column": "subgroup"}})
         self.assertIn("interpretation", r)
         r = server.ROUTES["/api/data/catalog"]({})

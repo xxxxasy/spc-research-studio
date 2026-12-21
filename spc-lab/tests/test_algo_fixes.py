@@ -365,6 +365,21 @@ class WesternElectricRule2(unittest.TestCase):
         self.assertIn("RULE_PRESET_PARAMS = { we: { 2: { n: 8 } } }", js)
 
 
+class ShaftSpecLimitsConsistent(unittest.TestCase):
+    """第 9 条：轴径示例的规格限在数据说明、教程、一键流程、讲解里一致（9.95 / 10.05）。"""
+
+    def test_same_everywhere(self):
+        from pathlib import Path
+        root = Path(__file__).resolve().parents[1] / "spc_lab" / "studio"
+        files = [root / "samples.py", root / "__main__.py"] + [root / "static" / f for f in ("help.js", "flow.js", "explainers.js")]
+        for f in files:
+            txt = f.read_text("utf-8")
+            self.assertNotIn("9.96", txt, f.name)
+            self.assertNotIn("10.04", txt, f.name)
+        self.assertIn("9.95", (root / "samples.py").read_text("utf-8"))
+        self.assertIn("9.95", (root / "static" / "help.js").read_text("utf-8"))
+
+
 def json_text(obj):
     import json
     return json.dumps(obj, ensure_ascii=False)

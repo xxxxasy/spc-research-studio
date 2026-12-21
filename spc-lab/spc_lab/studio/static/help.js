@@ -18,7 +18,7 @@ const TUTORIALS = {
       "点结果上方的“＋ 加入报告”，这张图和解读就收进了“报告与项目”页。" ] },
     { id: "capability", title: "过程能力和正态性", time: "10 分钟", page: "analysis", steps: [
       "点“统计分析”，数据集选“轴径”，分析选“正态性检验”，数据列选 diameter，点“计算”。看 Shapiro-Wilk 的 p 值和概率图。",
-      "分析改成“过程能力”，填 LSL = 9.96、USL = 10.04，子组列选 subgroup，点“计算”。",
+      "分析改成“过程能力”，填 LSL = 9.95、USL = 10.05，子组列选 subgroup，点“计算”。",
       "Cp、Cpk 用组内标准差，Pp、Ppk 用整体标准差；两者差得多，说明组间有波动。",
       "如果数据明显不正态，把“非正态处理”改成“Box-Cox 变换”再算，解读里会提示。",
       "这三步也能在“一键流程”页一次跑完（选“子组数据过程体检”流程）。" ] },
@@ -54,7 +54,7 @@ const TUTORIALS = {
       "点“导出 Word”或“打印 / 存为 PDF”。点“保存项目”会把数据、参数、随机种子、流程和报告存成一个文件，以后“打开项目”就能复现。" ] },
     { id: "ai", title: "让 AI 帮你分析", time: "5 分钟", page: "ai", steps: [
       "点“AI 助手”，在“服务”里选一家（国外的 Claude、OpenAI、Gemini 等，国内的 DeepSeek、Kimi、MiniMax、通义千问、智谱等，或本机的 Ollama），填你自己的 API 密钥，点“获取模型列表”选模型，再点“保存设置”和“测试连接”。费用按你自己的账户计。",
-      "直接用中文提问，例如“用轴径数据画 X̄-R 图，再算 LSL 9.96、USL 10.04 的过程能力”。AI 会调用控制台的功能，回答下面能展开看它用了哪些功能和结果。",
+      "直接用中文提问，例如“用轴径数据画 X̄-R 图，再算 LSL 9.95、USL 10.05 的过程能力”。AI 会调用控制台的功能，回答下面能展开看它用了哪些功能和结果。",
       "在其他页面右下角点“✦ 问 AI”，会带上这一页最近一次的设置、解读和结果摘要。",
       "AI 只能调用控制台的 19 个分析功能，不能运行任意代码，也不能读写你电脑上的文件。",
       "不想用 AI 也没关系：每个结果下面的智能解读是按规则生成的，不联网。" ] },
@@ -75,7 +75,7 @@ const TUTORIALS = {
       "Click + Add to report above the result to collect the chart and its interpretation on the Report page." ] },
     { id: "capability", title: "Process capability and normality", time: "10 min", page: "analysis", steps: [
       "Open Statistical analysis, pick the shaft dataset, choose Normality test and column diameter, then click Compute. Check the Shapiro-Wilk p-value and the probability plot.",
-      "Switch to Process capability, enter LSL = 9.96 and USL = 10.04, choose subgroup as the subgroup column and click Compute.",
+      "Switch to Process capability, enter LSL = 9.95 and USL = 10.05, choose subgroup as the subgroup column and click Compute.",
       "Cp and Cpk use the within-subgroup SD, Pp and Ppk the overall SD; a large gap means variation between subgroups.",
       "If the data are clearly non-normal, set Non-normal data to Box-Cox transform and compute again; the interpretation will say so.",
       "All three steps can also run at once on the One-click flows page (the Subgroup process check-up flow)." ] },
@@ -111,7 +111,7 @@ const TUTORIALS = {
       "Export Word or Print / save as PDF. Save project stores data, settings, seeds, flows and the report in one file that Open project reproduces." ] },
     { id: "ai", title: "Letting AI help with analysis", time: "5 min", page: "ai", steps: [
       "Open AI assistant, pick a service (Claude, OpenAI, Gemini, DeepSeek, Kimi, MiniMax, Qwen, Zhipu, a local Ollama and more), paste your own API key, click Fetch model list to pick a model, then Save settings and Test connection. Usage is billed to your account.",
-      "Ask in plain words, for example “draw an X̄-R chart for the shaft data and compute capability with LSL 9.96 and USL 10.04”. The AI calls console functions, and each answer shows which functions it used and their results.",
+      "Ask in plain words, for example “draw an X̄-R chart for the shaft data and compute capability with LSL 9.95 and USL 10.05”. The AI calls console functions, and each answer shows which functions it used and their results.",
       "On any other page, ✦ Ask AI at the bottom right sends that page's latest settings, interpretation and result summary along with your question.",
       "The AI can only call the console's 19 analysis functions; it cannot run arbitrary code or touch files on your computer.",
       "AI is optional: the interpretation under each result is rule-based and works offline." ] },
