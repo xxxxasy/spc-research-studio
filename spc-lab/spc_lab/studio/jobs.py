@@ -13,7 +13,9 @@
   （数据目录、数据密钥都与同步接口一样）。
 - 后台线程数有上限（SPC_LAB_JOB_THREADS，缺省 2），多出来的排队；每个账号同时排队或运行的任务最多 MAX_ACTIVE 个。
 - 结束的任务保留 30 分钟（最多 50 个），过期或超出时先删最早的。
-- 运行中的任务超过 SPC_LAB_JOB_ABANDON_S 秒（缺省 120）没人查询进度（例如网页已关）就自动取消，免得白白占着 CPU。
+- 运行中的任务超过 SPC_LAB_JOB_ABANDON_S 秒（缺省 1800，即 30 分钟）没人查询进度就自动取消，免得网页关掉后白白占着 CPU。
+  网页藏到后台时浏览器会把计时器放慢到每分钟一次左右，所以时限放得很宽；时间用单调时钟（time.monotonic）算，
+  电脑睡眠的那段时间不计入，醒来后接着查进度，任务照常继续。用户点“取消”或关掉页面时立刻取消，不受这个时限影响。
 - 出错时的 code 与同步接口的状态码一致：400 输入有误、401 需要登录、422 目标不可达等、500 程序错误。
 """
 from __future__ import annotations
@@ -35,6 +37,11 @@ from . import resources
 KEEP_SECONDS = 30 * 60
 KEEP_MAX = 50
 MAX_ACTIVE = 4
+ABANDON_S = 30 * 60      # 多久没人查询进度算“网页已经不在了”（可用 SPC_LAB_JOB_ABANDON_S 改）
+
+
+def abandon_seconds() -> float:
+    return max(5.0, _env_num("SPC_LAB_JOB_ABANDON_S", ABANDON_S))
 
 
 def _env_num(name: str, default: float) -> float:
@@ -66,14 +73,17 @@ class _Token(jobctl.Token):
 
     def __init__(self) -> None:
         super().__init__()
-        self.last_seen = time.time()
+        self.last_seen = time.monotonic()   # 单调时钟：电脑睡眠时不走，醒来不会被当成“很久没人查”
         self.abandoned = False
+
+    def seen(self) -> None:
+        self.last_seen = time.monotonic()
 
     @property
     def cancelled(self) -> bool:
         if self._ev.is_set():
             return True
-        if time.time() - self.last_seen > _env_num("SPC_LAB_JOB_ABANDON_S", 120.0):
+        if time.monotonic() - self.last_seen > abandon_seconds():
             self.abandoned = True
             self._ev.set()
             return True
@@ -107,7 +117,8 @@ class Job:
         if self.state == "error":
             out.update({"error": self.error, "code": self.code})
         if self.state == "cancelled":
-            out["message"] = "已取消（网页长时间没有查询进度）" if self.token.abandoned else "已取消"
+            out["message"] = (f"已取消：网页超过 {round(abandon_seconds() / 60)} 分钟没有查询进度，服务器认为页面已经关掉"
+                              if self.token.abandoned else "已取消")
         if with_result and self.state == "done":
             out["result"] = self.result
         return out
@@ -157,7 +168,7 @@ def _run(job: Job, fn: Callable[[Dict[str, Any]], Dict[str, Any]]) -> None:
         if job.state != "queued":
             return
         job.state, job.started = "running", time.time()
-        job.token.last_seen = job.started
+        job.token.seen()
     try:
         with jobctl.use(job.token):
             jobctl.check()
@@ -229,7 +240,7 @@ def start(req: Dict[str, Any]) -> Dict[str, Any]:
 
 def status(req: Dict[str, Any]) -> Dict[str, Any]:
     job = _get(req)
-    job.token.last_seen = time.time()
+    job.token.seen()
     _evict()
     return job.view()
 

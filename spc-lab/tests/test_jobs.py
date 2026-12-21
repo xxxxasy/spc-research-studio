@@ -234,6 +234,88 @@ class JobApiTests(unittest.TestCase):
             self.assertEqual(jobs.start({"kind": "arl", "payload": {}}), {"sync": True})
 
 
+class JobKeepAliveTests(unittest.TestCase):
+    """长时间实验不因页面藏到后台、电脑睡眠或一次查询失败而丢掉（用户 2026-12-21 检查报告第 13 条）。"""
+
+    def test_default_timeout_is_30_minutes_and_monotonic(self):
+        with mock.patch.dict(os.environ, {}, clear=False):
+            os.environ.pop("SPC_LAB_JOB_ABANDON_S", None)
+            self.assertEqual(jobs.abandon_seconds(), 1800.0)
+            tok = jobs._Token()
+            tok.last_seen -= 600            # 10 分钟没人查（页面藏在后台）：不取消
+            self.assertFalse(tok.cancelled)
+            tok.last_seen -= 1300           # 超过 30 分钟：自动取消，并说清原因
+            self.assertTrue(tok.cancelled and tok.abandoned)
+        with mock.patch.object(jobs.time, "time", return_value=time.time() + 7200):   # 墙上时钟跳了 2 小时（睡眠）
+            tok = jobs._Token()
+            self.assertFalse(tok.cancelled)
+
+    def test_abandoned_message_and_explicit_cancel(self):
+        job = jobs.Job("path", {}, "me")
+        job.token.last_seen -= 4000
+        self.assertTrue(job.token.cancelled)
+        job.state = "cancelled"
+        self.assertIn("30 分钟", job.view()["message"])
+        job2 = jobs.Job("path", {}, "me")
+        job2.token.cancel()                 # 用户点“取消”：立刻生效，不受时限影响
+        self.assertTrue(job2.token.cancelled)
+        self.assertFalse(job2.token.abandoned)
+
+    @unittest.skipUnless(__import__("shutil").which("node"), "需要 node")
+    def test_frontend_retries_failed_polls_and_reports_lost_job(self):
+        import subprocess
+        from test_panels import FAKE_DOM
+        scen = r"""
+const handlers = {}; global.addEventListener = (t, f) => { handlers[t] = f; };
+global.navigator = { sendBeacon: () => true };
+const delays = []; const realST = setTimeout; global.setTimeout = (f, ms) => { delays.push(ms); return realST(f, 0); };
+global.LANG = "zh"; global.recordCall = () => {}; global.recordResult = () => {};
+vm.runInThisContext(fs.readFileSync(dir + "/jobs.js", "utf8"), { filename: "jobs.js" });
+(async () => {
+  const out = {};
+  let n = 0;
+  global.fetch = (url, opt) => {
+    if (url === "/api/jobs/start") return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ job_id: "J1" }) });
+    n += 1;
+    if (n === 1) return Promise.reject(new TypeError("Failed to fetch"));
+    if (n === 2) return Promise.resolve({ ok: false, status: 503, json: () => Promise.resolve({}) });
+    if (n === 3) return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ state: "running", progress: 0.5 }) });
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ state: "done", result: { ok: 42 } }) });
+  };
+  const msg = el("div");   // 不放进页面：只看提示文字
+  const res = await runJob("sweep", "/api/sweep", {}, msg);
+  out.result = res.ok; out.delays = delays.slice(); out.polls = n;
+  // 服务器上已经没有这个任务：明确告诉用户任务结束了
+  delays.length = 0;
+  global.fetch = (url) => url === "/api/jobs/start" ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ job_id: "J2" }) })
+    : Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve({ error: "没有这个任务（可能已经过期，请重新运行）" }) });
+  try { await runJob("sweep", "/api/sweep", {}, msg); out.lost = "no error"; } catch (e) { out.lost = e.message; }
+  // 一直连不上：退避重试，超过时限才停下，并说清任务可能还在后台
+  let calls = 0; const realNow = Date.now; let fake = realNow();
+  Date.now = () => (fake += 20000);
+  global.fetch = (url) => url === "/api/jobs/start" ? Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ job_id: "J3" }) })
+    : (calls++, Promise.reject(new TypeError("Failed to fetch")));
+  try { await runJob("sweep", "/api/sweep", {}, msg); out.giveup = "no error"; } catch (e) { out.giveup = e.message; }
+  Date.now = realNow;
+  out.giveupCalls = calls; out.maxDelay = Math.max(...delays);
+  out.hasVis = typeof handlers.pagehide === "function";
+  console.log(JSON.stringify(out));
+})().catch(e => { console.error(e.stack); process.exit(1); });
+"""
+        src = "process.argv.splice(1, 1);\n" + FAKE_DOM + scen
+        r = subprocess.run(["node", "-", str(STATIC)], input=src, capture_output=True, text=True, timeout=60)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        out = json.loads(r.stdout.strip().splitlines()[-1])
+        self.assertEqual(out["result"], 42)
+        self.assertEqual(out["polls"], 4)
+        self.assertEqual(out["delays"][:4], [500, 500, 1000, 500])      # 失败后退避，成功后回到 0.5 秒
+        self.assertIn("任务已经结束", out["lost"])
+        self.assertIn("可能还在后台运行", out["giveup"])
+        self.assertGreater(out["giveupCalls"], 3)
+        self.assertLessEqual(out["maxDelay"], 10000)
+        self.assertTrue(out["hasVis"])
+
+
 class MLChartTests(unittest.TestCase):
     def test_sf_vectorised_matches_erfc(self):
         from spc_lab.charts.ml_calib import _sf
