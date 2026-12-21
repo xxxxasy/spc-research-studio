@@ -25,7 +25,7 @@ function repCount() {
 // ---------------------------------------------------------------- 记录每个结果用的计算设置（写进报告附录，便于复现）
 const LAST_CALLS = {};
 function recordCall(url, body) {
-  if (!/^\/api\/(path|arl|stats\/|compare|diagram$|optimize$)/.test(url)) return;
+  if (!/^\/api\/(path|arl|stats\/|compare|diagram$|optimize$|sweep$)/.test(url)) return;
   try { LAST_CALLS[url] = { api: url, request: JSON.parse(JSON.stringify(body)), time: new Date().toISOString() }; }
   catch (e) { /* 忽略无法复制的请求 */ }
 }
@@ -35,6 +35,8 @@ const REP_TARGETS = {
   arlOut: { label: "蒙特卡洛 ARL 比较", api: ["/api/arl"] },
   ccOut: { label: "质量控制图", api: ["/api/stats/chart"] },
   cmpOut: { label: "多图对比与故障定位", api: ["/api/compare"] },
+  // 扫描页的结果区是 sweep.js 在页面载入后才建的，所以由 sweep.js 自己调用 attachRepBar("swOut")
+  swOut: { label: "ARL₀ 校准与偏移扫描", api: ["/api/sweep"] },
   anOut: { label: "统计分析", api: Object.keys(ANALYSIS_NAMES) },
   diagOut: { label: "流程图与技术路线图", api: ["/api/diagram"] },
   fcOut: { label: "预测模型", api: ["/api/stats/forecast"] },

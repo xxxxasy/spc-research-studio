@@ -334,10 +334,12 @@ function sweepInit() {
   left.append(p1);
   const p2 = el("div", { class: "panel" });
   p2.append(el("div", { id: "swOut" }, ""));
-  p2.querySelector("#swOut").append(el("p", { class: "small" }, "设好后点“一键校准并扫描”。结果包括校准汇总、ARL 表、ARL 曲线和智能解读，可下载 CSV 与 LaTeX 表。"));
+  p2.querySelector("#swOut").append(el("p", { class: "small" }, "设好后点“一键校准并扫描”。结果包括校准汇总、ARL 表、ARL 曲线和智能解读，可下载 CSV 与 LaTeX 表，也可以点结果上方的“＋ 加入报告”。"));
   right.append(p2);
   grid.append(left, right);
   box.append(grid);
+  // 结果上方的“＋ 加入报告”（与其他页同一套：report.js 的 REP_TARGETS / attachRepBar；旧结果或计算中不能加入，见 resultstate.js）
+  if (typeof REP_TARGETS !== "undefined" && REP_TARGETS.swOut && typeof attachRepBar === "function") attachRepBar("swOut");
   syncNote(); sweepDefaultTarget(); sweepSummary();
   if ($("dim")) $("dim").addEventListener("change", () => { sweepDefaultTarget(); sweepSummary(); });
   if ($("simSettings")) $("simSettings").addEventListener("change", () => { sweepDefaultTarget(); sweepSummary(); });

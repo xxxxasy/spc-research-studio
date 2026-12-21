@@ -120,22 +120,121 @@ const TUTORIALS = {
 
 const HELP_FAQ = {
   zh: [
-    ["双击启动后浏览器没打开？", "手动打开 http://127.0.0.1:8765 。如果提示端口被占用，先关掉之前的控制台窗口再双击。"],
-    ["macOS 提示“无法验证开发者”？", "在访达里右键该 .command 文件 → 打开，只需要第一次这样做。"],
-    ["数据会上传吗？", "不会。控制台只在本机运行；只有你自己在“AI 助手”里填了密钥并提问时，问题和结果摘要才会发给你选的 AI 服务。"],
-    ["关掉后结果还在吗？", "数据和结果在内存里，关掉就没了。点右上角“项目文件 → 保存项目”存成文件，下次点“打开项目”恢复；“导出项目”页还能把代码、数据、图表和设置打成一个压缩包。"],
+    ["双击后没看到控制台？", "等几秒：控制台会显示在自己的窗口里，或自动在浏览器里打开。不要自己在浏览器里输入 127.0.0.1:8765，那样只会看到“请从启动程序打开”的提示（网址里要带启动程序给的一次性令牌）。Mac 上点程序坞里的图标、Windows 上点“正在运行”小窗口的“在浏览器中打开”，都能重新打开页面。还不行就退出后再双击一次。"],
+    ["第一次打开被系统拦住？", "安装包没有购买付费签名。Mac：先双击一次，再到“系统设置 → 隐私与安全性”最下面点“仍要打开”；Windows：在蓝色提示里点“更多信息 → 仍要运行”。只需要做一次。"],
+    ["数据会上传吗？", "不会。计算都在你的电脑上完成。只有你自己用 AI 助手（用你自己的密钥）、文献检索或 DOI 核对、下载公开数据集、检查更新时才会联网；每个功能发什么、发给谁见“帮助”菜单下的隐私说明。"],
+    ["关掉后数据和结果还在吗？", "存进“我的数据集”的数据、自定义统计量和本机插件、论文初稿、研究笔记本、知识卡片和设置都在 ~/.spc-lab 文件夹里，关掉、重启或更新程序都还在。导入或生成后还没保存的数据集，以及屏幕上的计算结果，关掉就没了：数据集在“数据中心”点“保存到我的数据集”；结果用“＋ 加入报告”、“一键导出本页全部图表和数据”或“保存项目”存下来。"],
+    ["导出的文件存到哪里了？", "导出和下载时会弹出“存储为”对话框让你选位置；对话框打不开时存进“下载”文件夹，同名文件不会被覆盖。右下角的提示会写明“已保存到：完整路径”，没存成也会写明原因。"],
+    ["我该用哪个页面做 ARL 比较？", "“模拟与 ARL”看单条路径、做单个偏移的比较，也是唯一能做“估计参数”的页面；“ARL₀ 校准与偏移扫描”在一串偏移上比较，论文初稿只读它的结果；“多图对比与故障定位”另外比较检出率、延迟、误报和报警后定位到哪个变量。三页顶部都有“我该用哪个页面？”的对照表。"],
+    ["怎么更新到新版本又不丢数据？", "先在旧版本“数据中心”把临时数据集都“保存到我的数据集”，退出旧版本，再安装新版本。我的数据集、论文初稿、本机插件和设置在 ~/.spc-lab 里，会自动保留。"],
     ["想再看一遍新手引导？", "点右上角“帮助” → “重新看新手引导”。完整的使用手册在“帮助” → “使用指南”。"],
     ["怎么切换英文界面？", "点右上角 English。数据、列名和 AI 对话不会被翻译。"],
   ],
   en: [
-    ["The browser did not open after launching?", "Open http://127.0.0.1:8765 yourself. If the port is in use, close the earlier console window first."],
-    ["macOS says the developer cannot be verified?", "In Finder, right-click the .command file and choose Open; this is needed only once."],
-    ["Is my data uploaded?", "No. The console runs only on your computer; only when you set an API key and ask the AI assistant are your question and result summaries sent to the AI service you chose."],
-    ["Are results kept after closing?", "Data and results live in memory. Click Project file → Save project at the top right and Open project next time; the Export project page also packs code, data, figures and settings into one zip."],
+    ["Nothing appeared after double-clicking?", "Wait a few seconds: the console opens in its own window or in your browser. Do not type 127.0.0.1:8765 into the browser yourself; that only shows a “please open from the launcher” page, because the address must carry the one-time token from the launcher. Click the Dock icon on a Mac, or Open in browser in the small “running” window on Windows, to bring the page back. If that fails, quit and double-click again."],
+    ["The system blocked the first launch?", "The installers are not paid-signed. Mac: double-click once, then go to System Settings → Privacy & Security and click Open Anyway at the bottom. Windows: in the blue prompt click More info → Run anyway. This is needed only once."],
+    ["Is my data uploaded?", "No. All calculations run on your computer. The network is used only when you use the AI assistant (with your own key), literature or DOI lookup, public-dataset download or the update check; the privacy page under the Help menu lists what each sends and to whom."],
+    ["Are data and results kept after closing?", "Datasets saved to My datasets, custom statistics and local plugins, paper drafts, the research notebook, knowledge cards and settings live in the ~/.spc-lab folder and survive closing, restarting and updating. Datasets you imported or generated but did not save, and the results on screen, are gone after closing: save datasets with Save to my datasets in the Data centre, and keep results with + Add to report, Export all figures and data on this page, or Save project."],
+    ["Where did my exported file go?", "Exports and downloads open a Save As dialog; if the dialog cannot open, the file goes to your Downloads folder without overwriting a file of the same name. The notice at the bottom right shows “Saved to: full path”, or why the file was not saved."],
+    ["Which page should I use for ARL comparisons?", "Simulation & ARL shows a single path and compares charts at one shift, and is the only page with the estimated-parameters mode; ARL₀ calibration & shift sweep compares over a range of shifts, and the paper draft reads only its results; Chart comparison & fault localization also compares detection rate, delay, false alarms and which variable an alarm points to. All three pages show a “Which page should I use?” table at the top."],
+    ["How do I update without losing data?", "In the old version, save every temporary dataset to My datasets in the Data centre, quit it, then install the new version. My datasets, paper drafts, local plugins and settings live in ~/.spc-lab and are kept."],
     ["How do I replay the new-user tour?", "Click Help at the top right and choose Replay the new-user tour. The full manual is under Help → User guide."],
     ["How do I switch to Chinese?", "Click 中文 at the top right. Data, column names and AI conversations are not translated."],
   ],
 };
+
+// ---------------------------------------------------------------- “我该用哪个页面？”：模拟 / 扫描 / 多图对比三页顶部和“教程”页
+// 三页都做“校准到同一个 ARL₀ 再比较”，但能做的事不同（估计参数只在模拟页、故障定位只在多图对比页、论文初稿只读扫描页）。
+const ARL_PAGE_GUIDE = {
+  zh: {
+    title: "我该用哪个页面？（模拟 / 扫描 / 多图对比）",
+    intro: "这三页都先把控制图校准到同一个 ARL₀ 再比较，共用“模拟与 ARL”页的过程、故障和控制图设置，但能做的事不同：",
+    head: ["页面", "适合做什么", "参数", "结果去哪"],
+    rows: [
+      { page: "sim", name: "模拟与 ARL",
+        what: "看一条带故障的模拟路径；在一个偏移量下比较几张图的 ARL；变采样区间",
+        params: "已知，或“估计参数”（用第一阶段样本估计，给出 AARL、SDARL）。目前只有这一页能做估计参数",
+        out: "“＋ 加入报告”" },
+      { page: "sweep", name: "ARL₀ 校准与偏移扫描",
+        what: "在一串偏移上比较 ARL₁ / CED，画 ARL 曲线，出论文用的 CSV / LaTeX 表",
+        params: "已知",
+        out: "“＋ 加入报告”；论文初稿页“从‘ARL 校准与扫描’结果填入”只读这一页最近一次结果" },
+      { page: "cmp", name: "多图对比与故障定位",
+        what: "除了 ARL，还比检出率、延迟、误报；多元时报警后定位是哪个变量出问题；也能用带故障标签的真实数据",
+        params: "已知（真实数据模式用第一阶段数据估计）",
+        out: "“＋ 加入报告”、下载对比表 CSV" },
+    ],
+    note: "写论文的数值模拟一节：先在扫描页出 ARL 表和曲线；要讨论参数估计误差时到模拟页把“参数”换成“估计参数”；要比较故障定位时到多图对比页。",
+    here: "当前页", open: "打开",
+  },
+  en: {
+    title: "Which page should I use? (simulation / sweep / comparison)",
+    intro: "All three pages calibrate the charts to the same ARL₀ before comparing them, and share the process, fault and chart settings of the Simulation & ARL page, but they do different things:",
+    head: ["Page", "Use it to", "Parameters", "Where results go"],
+    rows: [
+      { page: "sim", name: "Simulation & ARL",
+        what: "See one simulated path with a fault; compare charts' ARL at one shift; variable sampling intervals",
+        params: "Known, or estimated (from a phase I sample, giving AARL and SDARL). Only this page has the estimated-parameters mode",
+        out: "+ Add to report" },
+      { page: "sweep", name: "ARL₀ calibration & shift sweep",
+        what: "Compare ARL₁ / CED over a range of shifts, draw ARL curves, export CSV / LaTeX tables for a paper",
+        params: "Known",
+        out: "+ Add to report; the paper draft's “Fill from ARL calibration & sweep” reads only this page's latest result" },
+      { page: "cmp", name: "Chart comparison & fault localization",
+        what: "Compare detection rate, delay and false alarms as well as ARL; for several variables, which variable an alarm points to; or use real data with fault labels",
+        params: "Known (the real-data mode estimates from phase I data)",
+        out: "+ Add to report, download the comparison CSV" },
+    ],
+    note: "For a paper's simulation section: make the ARL table and curves on the sweep page; switch Parameters to estimated on the simulation page to discuss estimation error; use the comparison page for fault localization.",
+    here: "this page", open: "Open",
+  },
+};
+const ARL_GUIDE_KEY = "spc-arlguide-open";
+function arlGuideTable(g, current) {
+  const t = el("table", { class: "arlguide-table" });
+  const hr = el("tr");
+  g.head.forEach(h => hr.appendChild(el("th", {}, h)));
+  t.appendChild(hr);
+  g.rows.forEach(r => {
+    const tr = el("tr", r.page === current ? { class: "here" } : {});
+    const c0 = el("td");
+    if (r.page === current) { c0.appendChild(el("b", {}, r.name)); c0.appendChild(el("span", { class: "small" }, `（${g.here}）`)); }
+    else {
+      const b = el("button", { type: "button", class: "btn-small linkish" }, r.name);
+      b.onclick = () => { if (typeof goPage === "function") goPage(r.page); };
+      c0.appendChild(b);
+    }
+    tr.appendChild(c0);
+    [r.what, r.params, r.out].forEach(x => tr.appendChild(el("td", {}, x)));
+    t.appendChild(tr);
+  });
+  return t;
+}
+// 页面顶部的折叠框（默认收起，展开状态记在本机）；教程页用 open = true 的卡片
+function arlGuideBox(current, open) {
+  const g = ARL_PAGE_GUIDE[typeof LANG !== "undefined" && LANG === "en" ? "en" : "zh"];
+  const d = el("details", { class: "panel arlguide", "data-noi18n": "", "data-arlguide": current || "" });
+  d.appendChild(el("summary", {}, g.title));
+  d.appendChild(el("p", { class: "small" }, g.intro));
+  const wrap = el("div", { class: "arlguide-wrap" });
+  wrap.appendChild(arlGuideTable(g, current));
+  d.appendChild(wrap);
+  d.appendChild(el("p", { class: "small" }, g.note));
+  const saved = typeof lsGet === "function" ? lsGet(ARL_GUIDE_KEY, false) : false;
+  if (open || saved) d.open = true;
+  if (!open) d.addEventListener("toggle", () => { if (typeof lsSet === "function") lsSet(ARL_GUIDE_KEY, d.open); });
+  return d;
+}
+const ARL_GUIDE_PAGES = ["sim", "sweep", "cmp"];
+function arlGuideInit() {
+  ARL_GUIDE_PAGES.forEach(p => {
+    const sec = $("tab-" + p); if (!sec) return;
+    const old = sec.querySelector(":scope > details.arlguide"); if (old) old.remove();
+    const head = sec.querySelector(":scope > .pagehead");
+    const box = arlGuideBox(p, false);
+    if (head) head.after(box); else sec.prepend(box);
+  });
+}
 
 // ---------------------------------------------------------------- 每个模块的入门引导（第一次打开该模块的页面时自动弹出）
 // 小卡片贴在页面标题下面，可以逐步翻看、关闭，或选“不再提示”关掉所有自动引导；“教程”页可以随时重看。
@@ -300,6 +399,7 @@ function helpRender() {
   });
   box.appendChild(toc);
   box.appendChild(guideHelpCard(en));
+  box.appendChild(arlGuideBox("", true));
   list.forEach((t, i) => {
     const card = el("div", { class: "card helpcard", id: "help-" + t.id });
     const head = el("div", { class: "helphead" });
@@ -332,9 +432,10 @@ const PAGE_TITLES_EN = { home: "Home", sim: "Simulation & ARL", sweep: "ARL₀ c
 
 function helpInit() {
   helpRender();
-  document.addEventListener("langchange", () => { helpRender(); guideClose(); });
+  arlGuideInit();
+  document.addEventListener("langchange", () => { helpRender(); guideClose(); arlGuideInit(); });
 }
 if (typeof document !== "undefined" && typeof module === "undefined")
   document.addEventListener("pageshown", (ev) => { try { guideOnPage(ev.detail && ev.detail.name); } catch (e) { console.warn(e); } });
 
-if (typeof module !== "undefined") module.exports = { TUTORIALS, HELP_FAQ, PAGE_TITLES_EN, MODULE_GUIDES };
+if (typeof module !== "undefined") module.exports = { TUTORIALS, HELP_FAQ, PAGE_TITLES_EN, MODULE_GUIDES, ARL_PAGE_GUIDE };

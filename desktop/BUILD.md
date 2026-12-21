@@ -61,9 +61,13 @@ spc_lab（计算引擎，Python + numpy）
 （GitHub 已停用 `macos-13`，`macos-14` 也在 2026 年 11 月停用，所以用 `macos-15` 和 `macos-15-intel`；
 Intel 机器 GitHub 只提供到 2027 年秋。numpy 没有 universal2 安装包，所以 Apple 芯片和 Intel 各打一份。）
 
-**什么时候运行**：推送到 `main` 或 `claude/round2-feedback` 且改动了 `desktop/`、`spc-lab/`、`datasets/`、`docs/knowledge/` 时；
-推送 `v1.2.3` 这样的标签时；或在 Actions 页手动点 **Run workflow**。做好的文件在那次运行页面最下方的 **Artifacts** 里（保留 30 天）。
-以后想放到 Releases 页长期下载，可以把 Artifacts 里的文件手动上传到一个 Release。
+**什么时候运行**：推送到 `main` 或 `claude/…` 分支且改动了 `desktop/`、`spc-lab/`、`datasets/`、`docs/knowledge/` 时；
+推送 `v1.2.3` 这样的标签时；或在 Actions 页手动点 **Run workflow**。做好的文件在那次运行页面最下方的 **Artifacts** 里
+（要登录 GitHub，保留 30 天）。推送 `v` 标签时还会自动做一个 Release 草稿，见第 7 节。
+
+**系统要求**：Mac 版 `Info.plist` 里写的最低系统是 macOS 14.0（`pyinstaller.spec` 的 `LSMinimumSystemVersion`）。
+原因：CI 机器是 macOS 15，pip 装的 numpy 2.5.x 是 `macosx_14_0` 轮子（用苹果 Accelerate），在 macOS 11–13 上载入就失败。
+如果以后要支持旧系统，需要单独给 Intel 版装支持旧系统的 numpy 并在旧系统真机上实测，再把这一行改回去。
 
 **每台机器上的步骤**：装固定版本的 numpy 和 PyInstaller → `python -m spc_lab.studio --check` →
 `tests/test_packaging.py` → `python desktop/build_installer.py --require-setup`（画图标 → PyInstaller → 运行打包好的程序
@@ -138,3 +142,23 @@ Electron 也可行，但体积大（150 MB 以上），对本项目收益不大�
 
 演示模式（`SPC_LAB_DEMO=1`，`spc_lab/studio/demo.py`）：AI、联网查文献、Zotero、Obsidian、替访客下载数据集一律拒绝并给出提示，
 不保存密钥；计算规模和上传大小设上限；`GET /api/demo/status` 返回开关和横幅文字。本机版不受影响。
+
+## 7. 发布新版本（GitHub Release）
+
+版本号只写在一个地方：`spc-lab/spc_lab/__init__.py` 的 `__version__`。`pyproject.toml`、PyInstaller 的 `Info.plist`
+（`CFBundleShortVersionString`）、Inno Setup 的版本、安装包文件名、应用里“帮助 → 检查更新”显示的当前版本都从这里读；
+`python desktop/release_tools.py version` 可以打印出来。
+
+发布步骤（每一步都由维护者自己决定、自己操作，CI 不会自己打标签）：
+
+1. 把 `__version__` 改成新版本（例如 `0.3.0`），在根目录 `CHANGELOG.md` 最上面写一节 `## [0.3.0] — 日期`，用大白话写这一版改了什么。
+2. 合并到 `main`，等测试和安装包构建都通过。
+3. 打标签并推送：`git tag v0.3.0 && git push origin v0.3.0`。标签必须正好是 `v` + `__version__`，否则构建一开始就停下。
+4. 三个平台打包成功后，`release` 任务会创建一个 **Release 草稿**：附三个平台的安装包、一份总的 `SHA256SUMS.txt`
+   （先逐个核对构建时记下的校验和），说明文字取自 `CHANGELOG.md` 里这个版本的一节，后面自动加上“下载哪个文件、系统要求、
+   第一次怎么打开、怎么校验、怎么更新不丢数据”。
+5. 到仓库的 **Releases** 页面看一遍草稿，没问题再点 **Publish release**。发布以后，所有人不用登录就能下载，文件不会过期，
+   应用里的“检查更新”也能看到这个版本。标签里带 `-`（例如 `v0.4.0-beta.1`）的会标成预发布版。
+
+本机检查：`python desktop/release_tools.py check-tag v0.3.0`（标签和版本号是否一致）、
+`python desktop/release_tools.py notes v0.3.0`（看发布说明会是什么样）。

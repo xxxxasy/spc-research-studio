@@ -472,6 +472,12 @@ class DesktopPackagingTests(unittest.TestCase):
                        "spc_lab.studio.__main__", "console=False", "BUNDLE(", 'name=f"{NAME}.app"'):
             self.assertIn(needle, spec)
         self.assertNotIn('"tkinter"', spec)        # 小窗口要用 tkinter，不能排除
+        # numpy 2.5.x 的 Mac 轮子要求 macOS 14：Info.plist 的最低系统必须写 14.0，说明里也要写
+        self.assertRegex(spec, r'"LSMinimumSystemVersion":\s*"14\.0"')
+        self.assertNotIn('"LSMinimumSystemVersion": "11.0"', spec)
+        self.assertIn("macOS 14", self.bi.README_MAC)
+        for doc in (REPO / "README.md", DESKTOP / "README.md", DESKTOP / "BUILD.md", REPO / "docs" / "使用手册.md"):
+            self.assertIn("macOS 14", doc.read_text(encoding="utf-8"), doc.name)
         self.assertIn('"scipy"', spec)             # scipy 可选，不打进去
 
     def test_names_and_version(self):
@@ -483,8 +489,12 @@ class DesktopPackagingTests(unittest.TestCase):
                           "portable": "SPC-Console-1.0-Windows-x64-portable.zip"})
         self.assertEqual(self.bi.arch_label("mac", "arm64"), "arm64")
         self.assertEqual(self.bi.arch_label("windows", "AMD64"), "x64")
+        # 版本号只认 __version__：标签必须正好是 v + __version__，对不上就停下（安装包和程序里的版本不会不一致）
+        with env(SPC_VERSION=None, GITHUB_REF_TYPE="tag", GITHUB_REF_NAME="v" + v):
+            self.assertEqual(self.bi.read_version(), v)
         with env(SPC_VERSION=None, GITHUB_REF_TYPE="tag", GITHUB_REF_NAME="v9.8.7"):
-            self.assertEqual(self.bi.read_version(), "9.8.7")
+            with self.assertRaises(SystemExit):
+                self.bi.read_version()
         self.assertTrue(self.bi.built_exe(Path("d"), "mac").as_posix().endswith("Contents/MacOS/spc-console"))
         self.assertEqual(self.bi.built_exe(Path("d"), "windows").name, "spc-console.exe")
 
@@ -650,6 +660,33 @@ class WorkflowTests(unittest.TestCase):
             oses = [m["os"] for m in data["jobs"]["build"]["strategy"]["matrix"]["include"]]
             self.assertEqual(oses, ["macos-15", "macos-15-intel", "windows-latest"])
             self.assertEqual(data["permissions"], {"contents": "read"})
+
+    def test_release_on_tag(self):
+        """推送 v 标签：三个平台打包后创建 Release 草稿，附安装包、SHA256SUMS.txt 和 CHANGELOG 里的说明。"""
+        text, data = self._load("build-desktop.yml")
+        for needle in ("release_tools.py check-tag", "release_tools.py notes", "release_tools.py collect",
+                       "download-artifact", "gh release create", "--notes-file release-notes.md", "--verify-tag",
+                       "--draft", "SHA256SUMS.txt", "startsWith(github.ref, 'refs/tags/v')", "github.token"):
+            self.assertIn(needle, text, needle)
+        active = "\n".join(ln for ln in text.splitlines() if not ln.lstrip().startswith("#"))
+        self.assertNotIn("secrets.", active)
+        self.assertNotIn("${{ github.ref_name }}\"", active)   # 标签名经环境变量传入，不直接拼进命令
+        if data is not None:
+            jobs = data["jobs"]
+            self.assertIn("release", jobs)
+            rel = jobs["release"]
+            self.assertEqual(rel["needs"], "build")
+            self.assertIn("refs/tags/v", rel["if"])
+            self.assertEqual(rel["permissions"], {"contents": "write"})   # 只有发布任务能写
+            self.assertNotIn("permissions", jobs["build"])                  # 打包任务沿用全局只读
+            runs = "\n".join(st.get("run", "") for st in rel["steps"])
+            self.assertLess(runs.index("check-tag"), runs.index("collect"))
+            self.assertLess(runs.index("collect"), runs.index("gh release create"))
+            dl = [st for st in rel["steps"] if str(st.get("uses", "")).startswith("actions/download-artifact")]
+            self.assertEqual(dl[0]["with"]["pattern"], "SPC-Console-*")
+            # 打包任务在标签推送时先核对版本号
+            pre = [st for st in jobs["build"]["steps"] if "check-tag" in st.get("run", "")]
+            self.assertTrue(pre and "refs/tags/v" in pre[0]["if"])
 
     def test_pages_manual_only(self):
         text, data = self._load("pages-demo.yml")

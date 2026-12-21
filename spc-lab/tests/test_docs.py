@@ -16,7 +16,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 LAB = os.path.dirname(HERE)
 ROOT = os.path.dirname(LAB)
 STATIC = os.path.join(LAB, "spc_lab", "studio", "static")
-DOCS = ["使用手册.md", "quickstart-en.md", "开发者说明.md", "更新记录.md"]
+DOCS = ["使用手册.md", "quickstart-en.md", "开发者说明.md", "更新记录.md", "功能一览.md"]
 
 
 def read(*parts):
@@ -26,7 +26,7 @@ def read(*parts):
 
 class DocsTests(unittest.TestCase):
     def test_local_links_resolve(self):
-        files = [os.path.join(ROOT, "README.md")] + [os.path.join(ROOT, "docs", d) for d in DOCS]
+        files = [os.path.join(ROOT, "README.md"), os.path.join(ROOT, "CHANGELOG.md")] + [os.path.join(ROOT, "docs", d) for d in DOCS]
         for path in files:
             self.assertTrue(os.path.isfile(path), path)
             text = read(path)

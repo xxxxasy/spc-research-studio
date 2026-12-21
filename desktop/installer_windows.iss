@@ -1,12 +1,12 @@
 ﻿; SPC 科研控制台 · Windows 安装程序（Inno Setup 6）
 ; 由 build_installer.py 调用，一般不需要手动运行。手动编译：
-;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.2.0 /DSourceDir=<PyInstaller 输出的 SPC-Console 文件夹> ^
-;       /DOutputDir=<输出文件夹> /DOutputName=SPC-Console-0.2.0-Windows-x64-Setup /DIconFile=<spc-console.ico> installer_windows.iss
+;   "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.3.0 /DSourceDir=<PyInstaller 输出的 SPC-Console 文件夹> ^
+;       /DOutputDir=<输出文件夹> /DOutputName=SPC-Console-0.3.0-Windows-x64-Setup /DIconFile=<spc-console.ico> installer_windows.iss
 ; 本文件须保存为带 BOM 的 UTF-8（Inno Setup 据此正确读中文）。
 ; 安装到当前用户自己的文件夹（不需要管理员权限）；个人数据在 %USERPROFILE%\.spc-lab，卸载时保留。
 
 #ifndef AppVersion
-  #define AppVersion "0.2.0"
+  #define AppVersion "0.3.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "build-pyi\dist\SPC-Console"
