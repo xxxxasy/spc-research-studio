@@ -31,7 +31,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..engine.process import FAULT_TYPES, NOISE_TYPES
 from . import ai_providers as P
-from . import analysis, api, demo, resources, securestore
+from . import analysis, api, demo, netsafe, resources, securestore
 from .ai_providers import ANTHROPIC_VERSION, AssistantError  # noqa: F401  （其他模块用 A.AssistantError）
 from .api import InputError
 from .store import STORE
@@ -812,6 +812,8 @@ def _read_error(e: urllib.error.HTTPError) -> Any:
 
 def _net_error(e: urllib.error.URLError) -> AssistantError:
     reason = getattr(e, "reason", e)
+    if netsafe.is_cert_error(e):     # 证书问题：说明原因，不建议关闭验证
+        return AssistantError(netsafe.friendly_error(e, "AI 服务"))
     if isinstance(reason, TimeoutError) or "timed out" in str(reason):
         return AssistantError("AI 服务响应超时，请稍后再试（或检查网络和接口地址）")
     return AssistantError(f"连不上 AI 服务（{reason}）。请检查网络和接口地址；本机服务请确认已经启动。")
@@ -824,17 +826,30 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         raise AssistantError(f"AI 服务要求跳转到其他地址（HTTP {code}），服务器版不跟随跳转：请填写最终的接口地址")
 
 
-_NO_REDIRECT_OPENER = urllib.request.build_opener(_NoRedirect)
+def _no_redirect_opener():
+    return urllib.request.build_opener(urllib.request.HTTPSHandler(context=netsafe.ssl_context()), _NoRedirect)
 
 
 def _open(req: urllib.request.Request, timeout: float):
-    """发请求。服务器多用户模式下先确认地址解析到的不是本机或内网，并且不跟随跳转。"""
+    """发请求。证书按 netsafe 的规则验证（安装包里也找得到根证书）；带密钥的请求头不随跳转转发。
+    服务器多用户模式下先确认地址解析到的不是本机或内网，并且不跟随跳转。"""
     if resources.multiuser():
         host = urllib.parse.urlsplit(req.full_url).hostname
         if _private_host(host) or _resolves_private(host):
             raise AssistantError("服务器多用户模式下，接口地址不能是服务器本机或内网地址")
-        return _NO_REDIRECT_OPENER.open(req, timeout=timeout)
+        return _no_redirect_opener().open(req, timeout=timeout)
+    netsafe.install()
     return urllib.request.urlopen(req, timeout=timeout)
+
+
+def _request(url: str, method: str, headers: Dict[str, str], data: Optional[bytes] = None) -> urllib.request.Request:
+    """密钥类请求头（Authorization、x-api-key 等）用 add_unredirected_header：服务器要求跳转时不会带到新地址。"""
+    plain = {k: v for k, v in headers.items() if k.lower() not in netsafe.SENSITIVE_HEADERS}
+    req = urllib.request.Request(url, data=data, method=method, headers=plain)
+    for k, v in headers.items():
+        if k.lower() in netsafe.SENSITIVE_HEADERS:
+            req.add_unredirected_header(k, v)
+    return req
 
 
 def _read_capped(r) -> bytes:
@@ -850,8 +865,7 @@ def _read_capped(r) -> bytes:
 
 def _urllib_post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeout: float) -> Dict[str, Any]:
     data = json.dumps(body, ensure_ascii=False).encode("utf-8")
-    req = urllib.request.Request(url, data=data, method="POST",
-                                 headers={**headers, "Content-Type": "application/json"})
+    req = _request(url, "POST", {**headers, "Content-Type": "application/json"}, data)
     try:
         with _open(req, timeout) as r:
             return json.loads(_read_capped(r).decode("utf-8"))
@@ -868,7 +882,7 @@ def _urllib_post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeou
 
 
 def _urllib_get(url: str, headers: Dict[str, str], timeout: float) -> Any:
-    req = urllib.request.Request(url, method="GET", headers=dict(headers))
+    req = _request(url, "GET", dict(headers))
     try:
         with _open(req, timeout) as r:
             return json.loads(_read_capped(r).decode("utf-8"))

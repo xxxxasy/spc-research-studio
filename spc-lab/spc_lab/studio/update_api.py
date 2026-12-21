@@ -25,6 +25,7 @@ from typing import Any, Dict, Optional, Tuple
 
 from .. import __version__
 from ..log import get_logger
+from . import netsafe
 
 _log = get_logger(__name__)
 
@@ -33,7 +34,7 @@ API_URL = f"https://api.github.com/repos/{REPO}/releases/latest"
 RELEASES_URL = f"https://github.com/{REPO}/releases"
 TIMEOUT = 6.0
 CACHE_SECONDS = 24 * 3600
-_urlopen = urllib.request.urlopen     # 测试里替换成假的，不联网
+_urlopen = netsafe.urlopen     # 证书按 netsafe 的规则验证；测试里替换成假的，不联网
 
 
 def _state_file() -> Path:
@@ -104,6 +105,8 @@ def _fetch() -> Dict[str, Any]:
         return {"status": "error", "message": f"GitHub 返回 {e.code}"}
     except (urllib.error.URLError, OSError, ValueError) as e:
         _log.info("检查更新：连不上 GitHub（%s: %s）", type(e).__name__, getattr(e, "reason", e))
+        if netsafe.is_cert_error(e):
+            return {"status": "error", "message": netsafe.friendly_error(e, "GitHub")}
         return {"status": "error", "message": f"连不上 GitHub（{type(e).__name__}）"}
     if not isinstance(rel, dict) or rel.get("draft"):
         return {"status": "no_release"}

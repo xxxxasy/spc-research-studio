@@ -733,9 +733,13 @@ def load_public_api(req):
             raise InputError("这个安装里没有下载脚本：请用浏览器打开下载链接，下载后用“导入文件”导入")
         log: List[str] = []
         out_dir = _download_root() / name
+        from . import netsafe
+        netsafe.install()        # 下载脚本用 urllib：装上验证证书的 opener（安装包里也找得到根证书）
         try:
             code = mod.fetch_dataset(mod.BY_NAME[name], str(out_dir), log=log.append)
         except Exception as e:   # 网络、校验、解压出错都转成提示
+            if netsafe.is_cert_error(e):
+                raise InputError("下载没有成功：" + netsafe.friendly_error(e, "数据集网站")) from e
             raise InputError(f"下载没有成功：{e}") from e
         if code != 0:
             raise InputError("下载没有成功：" + "；".join(x.strip() for x in log[-3:]))
