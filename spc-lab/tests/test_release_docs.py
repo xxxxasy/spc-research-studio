@@ -125,7 +125,7 @@ class ReadmeAndManualTests(unittest.TestCase):
         first = text[:text.index("## 能做什么")]
         for need in ("## 系统要求", "macOS 14", "Windows 10", "## 下载", "Releases", "Actions", "30 天", "登录",
                      "## 三步出第一个结果", "## 数据存在哪里", "~/.spc-lab", "我的数据集", "临时",
-                     "“下载”文件夹", "## 隐私", "隐私说明", "检查更新", "## 更新到新版本", "CHANGELOG.md"):
+                     "“下载”文件夹", "## 隐私", "隐私与联网", "检查更新", "## 更新到新版本", "CHANGELOG.md"):
             self.assertIn(need, first, need)
         self.assertNotIn("ScientistTwo", text)
         self.assertNotIn("唯一入口", text)
