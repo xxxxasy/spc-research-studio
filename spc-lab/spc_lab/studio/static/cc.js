@@ -4,7 +4,7 @@
 // 点图上的点 → 剔除 / 恢复、加标注；“剔除失控点后重算”逐轮记录；判异规则逐条勾选、改参数并显示在控 ARL₀。
 
 let ccDs = null;
-const CC = { last: null, req: null, annotations: [], annKey: "", log: [], pendingLog: null, arlTimer: null, arlSeq: 0 };
+const CC = { last: null, req: null, annotations: [], annKey: "", log: [], pendingLog: null, arlTimer: null, arlSeq: 0, missing: "break" };
 const ccVis = (id, on) => { const e = $(id); if (e) e.classList.toggle("hidden", !on); };
 const CC_KIND = { imr: "var", mr: "var", zmr: "zmr", xbar_r: "sub", xbar_s: "sub", imr_r: "sub", imr_s: "sub",
   ewma: "tw", cusum: "tw", ma: "tw", p: "attr", np: "attr", u: "attr", c: "attr", laney_p: "attr", laney_u: "attr",
@@ -259,6 +259,7 @@ function ccRequest() {
     req.transform = $("ccTransform").value;
     if (req.transform === "boxcox" && numOrNull("ccLambda") !== null) req.lambda = numOrNull("ccLambda");
   }
+  if (CC.missing === "connect" && !grouped && (k === "var" || k === "tw")) req.missing = "connect";
   if (chart === "ewma") { req.lam = +$("ccLam").value; req.L = +$("ccLw").value; }
   if (chart === "cusum") { req.k = +$("ccK").value; req.h = +$("ccH").value; req.fir = +$("ccFir").value; }
   if (chart === "ma") req.span = +$("ccSpan").value;
@@ -353,7 +354,9 @@ function ccPlot(p, opts = {}) {
   });
   const line = (arr, col) => {
     let d = "", open = false;
-    arr.forEach((v, i) => { if (!Number.isFinite(v)) { open = false; return; } d += `${open ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; open = true; });
+    const gaps = new Set(p.gaps || []);   // 这些点前面有缺失值：在此断线（后端默认在缺失处断开）
+    arr.forEach((v, i) => { if (!Number.isFinite(v)) { open = false; return; } if (gaps.has(i)) open = false;
+      d += `${open ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; open = true; });
     svg.append(svgEl("path", { d, fill: "none", stroke: col, "stroke-width": 1.2, "stroke-linejoin": "round" }));
   };
   if (y2.length) line(y2, color(2));
@@ -574,6 +577,18 @@ function renderCc(r, out, opts = {}) {
 
 // 不完整子组、自相关：说清楚，并给出下一步的按钮
 function ccNotices(r, out, interactive) {
+  const ms = r.missing;
+  if (ms && ms.note) {   // 单值数据有缺失值：说明怎么处理的，可以切换“在缺失处断开 / 跨缺失连接”
+    const box = el("div", { class: "ccnote small", "data-noi18n": "1" });
+    box.append(el("span", {}, T_(ms.note.zh, ms.note.en)));
+    if (interactive) {
+      const conn = ms.mode === "connect";
+      const b = el("button", { class: "btn-small", type: "button" }, conn ? T_("改回在缺失处断开并重算", "Break at gaps and recompute") : T_("改为跨缺失连接并重算", "Join across gaps and recompute"));
+      b.onclick = () => { CC.missing = conn ? "break" : "connect"; ccRunNow(); };
+      box.append(" ", b);
+    }
+    out.append(box);
+  }
   const sg = r.subgroups || {};
   if (sg.dropped && sg.dropped.length) {
     const box = el("div", { class: "ccnote small", "data-noi18n": "1" });

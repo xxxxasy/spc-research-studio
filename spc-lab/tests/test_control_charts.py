@@ -48,9 +48,12 @@ class RuleTests(unittest.TestCase):
         self.assertEqual(self.rr([0.2] * 15, [7]), {7: [14]})
         self.assertEqual(self.rr([1.5, -1.5] * 4, [8]), {8: [7]})
 
-    def test_missing_points_are_skipped(self):
+    def test_missing_points_break_counts(self):
+        # 缺失点打断连续计数（与函数说明一致）：5 点 + 缺失 + 4 点不算“连续 9 点”；缺失后重新数满 9 点才报警
         y = [0.5] * 5 + [np.nan] + [0.5] * 4
-        self.assertEqual(self.rr(y, [2]), {2: [9]})
+        self.assertEqual(self.rr(y, [2]), {})
+        y = [0.5] * 5 + [np.nan] + [0.5] * 9
+        self.assertEqual(self.rr(y, [2]), {2: [14]})
 
     def test_rule1_false_alarm_rate(self):
         rng = np.random.default_rng(3)

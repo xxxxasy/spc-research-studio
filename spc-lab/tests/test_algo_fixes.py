@@ -248,6 +248,55 @@ class FaultVariableNumbering(unittest.TestCase):
         self.assertNotIn('+$("msaGint").value || 0.25', msa)
 
 
+class IndividualsMissingValues(unittest.TestCase):
+    """第 5 条：单值图默认在缺失处断开（不跨缺失求移动极差，判异规则的连续计数重新开始），并给出说明。"""
+
+    def test_user_example(self):
+        from spc_lab.stats import control as cc
+        r = cc.individuals([1.2, 1.3, np.nan, 1.5])
+        self.assertEqual(r["panels"][0]["x"], ["1", "2", "4"])          # 原标签保留
+        self.assertAlmostEqual(r["estimates"]["mrbar"], 0.1)            # 以前跨缺失求 0.2，MR̄ = 0.15
+        self.assertIsNone(r["panels"][1]["y"][2])                       # 跨缺失的移动极差不画
+        self.assertEqual(r["missing"]["n"], 1)
+        self.assertIn("已在缺失处断开", r["missing"]["note"]["zh"])
+        self.assertEqual(r["panels"][0]["gaps"], [2])
+        c = cc.individuals([1.2, 1.3, np.nan, 1.5], missing="connect")
+        self.assertAlmostEqual(c["estimates"]["mrbar"], 0.15)
+        self.assertIsNone(cc.individuals([1.2, 1.3, 1.5])["missing"])
+
+    def test_run_counts_restart_after_gap(self):
+        from spc_lab.stats import control as cc
+        x = np.array([-1.0, 1.0] * 5 + [0.5] * 5 + [np.nan] + [0.5] * 4 + [-1.0, 1.0] * 5)
+        brk = cc.individuals(x, "nelson", mu=0, sigma=1)
+        con = cc.individuals(x, "nelson", mu=0, sigma=1, missing="connect")
+        self.assertNotIn("2", brk["panels"][0]["violations"])           # 5 + 4 点隔着缺失，不算连续 9 点
+        self.assertIn("2", con["panels"][0]["violations"])
+
+    def test_nan_in_statistic_breaks_counts(self):
+        from spc_lab.stats import control as cc
+        y = np.array([0.5] * 5 + [np.nan] + [0.5] * 4)
+        self.assertNotIn(2, cc.run_rules(y, np.zeros(10), np.ones(10), [2]))
+        self.assertIn(2, cc.run_rules(np.full(10, 0.5), np.zeros(10), np.ones(10), [2]))
+
+    def test_ewma_sigma_ignores_gap(self):
+        from spc_lab.stats import control_ext as cx
+        x = [1.0, 1.1, np.nan, 3.0, 3.1, 3.0]
+        brk = cx.ewma_chart(x)
+        con = cx.ewma_chart(x, missing="connect")
+        self.assertLess(brk["estimates"]["sigma"], con["estimates"]["sigma"])
+        self.assertEqual(brk["missing"]["n"], 1)
+
+    def test_api_option(self):
+        from collections import OrderedDict
+        from spc_lab.studio import cc_api
+        from spc_lab.studio.store import STORE
+        ds = STORE.add("缺失值测试", OrderedDict([("y", np.array([1.2, 1.3, np.nan, 1.5, 1.4, 1.35]))]), "imported", {})
+        r = cc_api.control_chart({"dataset": ds.id, "chart": "imr", "column": "y"})
+        self.assertEqual(r["missing"]["mode"], "break")
+        r2 = cc_api.control_chart({"dataset": ds.id, "chart": "imr", "column": "y", "missing": "connect"})
+        self.assertEqual(r2["missing"]["mode"], "connect")
+
+
 def json_text(obj):
     import json
     return json.dumps(obj, ensure_ascii=False)

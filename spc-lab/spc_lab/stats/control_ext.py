@@ -41,7 +41,7 @@ import numpy as np
 from ._util import StatsError, r
 from .capability import c4, d2
 from .control import (TestList, _base_mask, _excl, _labels, _lag1, _limit_n, _panel, _phase, _subgroups, _tests,
-                      d3, sigma_label)
+                      d3, gap_before, missing_note, sigma_label)
 from .dist import f_ppf, norm_cdf, norm_sf
 from .sigma import sigma_mr, sigma_pooled, sigma_rbar, sigma_sbar
 from . import runrules as RR
@@ -93,15 +93,21 @@ def _series(x, groups, size, partial, info, labels):
     v = x[keep]
     if v.size < 3:
         raise StatsError("至少需要 3 个有效值")
+    if info is not None:
+        info["_gap"] = gap_before(keep)
+        info["_n_missing"] = int((~keep).sum())
     return v, np.ones(v.size), lab, None
 
 
-def _sigma_for(v: np.ndarray, subs, base: np.ndarray, method: str) -> Tuple[float, str, str]:
-    """组内 σ：单值用 MR̄/d₂（只用两端都参与估计的移动极差）；子组默认合并标准差（EWMA/CUSUM/MA 的默认）。"""
+def _sigma_for(v: np.ndarray, subs, base: np.ndarray, method: str,
+               gap: Optional[np.ndarray] = None) -> Tuple[float, str, str]:
+    """组内 σ：单值用 MR̄/d₂（只用两端都参与估计、且中间没有缺失值的移动极差）；子组默认合并标准差（EWMA/CUSUM/MA 的默认）。"""
     if subs is None:
         ok = base[1:] & base[:-1]
+        if gap is not None:
+            ok &= ~gap[1:]
         if not ok.any():
-            raise StatsError("剔除之后没有相邻的两个点，无法估计标准差")
+            raise StatsError("剔除（及在缺失处断开）之后没有相邻的两个点，无法估计标准差")
         return float(np.mean(np.abs(np.diff(v))[ok])) / d2(2), "MR̄ / 1.128", "MR̄ / 1.128"
     bs = [s for s, b in zip(subs, base) if b]
     if method in ("auto", "pooled"):
@@ -113,15 +119,20 @@ def _sigma_for(v: np.ndarray, subs, base: np.ndarray, method: str) -> Tuple[floa
     return fn(bs), zh, en
 
 
-def _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method):
+def _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method, missing="break"):
+    if missing not in ("break", "connect"):
+        raise StatsError("缺失值处理方式须为 break（在缺失处断开）或 connect（跨缺失连接）")
     info: Dict[str, Any] = {}
     v, ns, lab, subs = _series(x, groups, size, partial, info, labels)
+    gap = info.pop("_gap", None)
+    n_missing = info.pop("_n_missing", 0)
     n = v.size
     _limit_n(n)
     m = _phase(n, phase1, "子组" if subs is not None else "点")
     ex = _excl(exclude, n)
     base = _base_mask(n, m, ex, unit="子组" if subs is not None else "点")
-    est, zh, en = _sigma_for(v, subs, base, method)
+    # 单值数据有缺失值时：σ 不用跨缺失的移动极差（break）；EWMA/CUSUM/MA 的递推照常跳过缺失点继续
+    est, zh, en = _sigma_for(v, subs, base, method, gap if missing == "break" else None)
     sig = float(sigma) if sigma is not None else est
     if not sig > 0:
         raise StatsError("标准差估计为 0（数据全部相同？），无法画控制图")
@@ -135,7 +146,27 @@ def _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method):
     return {"v": v, "ns": ns, "lab": lab, "subs": subs, "n": n, "m": m, "ex": ex, "base": base, "sig": sig,
             "est": est, "mu0": mu0, "sig_zh": "已知 σ" if sigma is not None else zh,
             "sig_en": "known σ" if sigma is not None else en, "info": info,
-            "mu_known": mu is not None, "sigma_known": sigma is not None}
+            "mu_known": mu is not None, "sigma_known": sigma is not None,
+            "missing": _missing_info(n_missing, missing)}
+
+
+def _with_missing(out: Dict[str, Any], d: Dict[str, Any]) -> Dict[str, Any]:
+    if d.get("missing"):
+        out["missing"] = d["missing"]
+        out["notes"] = [d["missing"]["note"]["zh"]]
+        out["estimates"]["n_missing"] = d["missing"]["n"]
+    return out
+
+
+def _missing_info(n_missing: int, missing: str) -> Optional[Dict[str, Any]]:
+    if not n_missing:
+        return None
+    if missing == "connect":
+        note = missing_note(n_missing, missing)
+    else:
+        note = {"zh": f"有 {n_missing} 个缺失值，已在缺失处断开：估计 σ 时不用跨缺失的移动极差；统计量的递推跳过缺失点继续。",
+                "en": f"{n_missing} missing value(s); σ is estimated without moving ranges that span a gap, and the statistic's recursion skips the missing points."}
+    return {"n": n_missing, "mode": missing, "note": note}
 
 
 def _common_est(d: Dict[str, Any]) -> Dict[str, Any]:
@@ -165,12 +196,13 @@ def ewma_arl(lam: float, L: float, shift: float = 0.0, states: int = 151) -> flo
 
 def ewma_chart(x, groups=None, size=None, lam: float = 0.2, L: float = 3.0, phase1: Any = None,
                mu: Optional[float] = None, sigma: Optional[float] = None, method: str = "auto",
-               exclude: Optional[Sequence[int]] = None, labels=None, partial: str = "drop") -> Dict[str, Any]:
+               exclude: Optional[Sequence[int]] = None, labels=None, partial: str = "drop",
+               missing: str = "break") -> Dict[str, Any]:
     if not 0 < lam <= 1:
         raise StatsError("λ 须在 0 和 1 之间")
     if not 0.5 <= L <= 6:
         raise StatsError("L 须在 0.5 到 6 之间")
-    d = _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method)
+    d = _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method, missing)
     v, ns, mu0, sig = d["v"], d["ns"], d["mu0"], d["sig"]
     z = np.empty(d["n"])
     var = np.empty(d["n"])
@@ -189,7 +221,7 @@ def ewma_chart(x, groups=None, size=None, lam: float = 0.2, L: float = 3.0, phas
     asym = sig * math.sqrt(lam / (2 - lam) / float(np.mean(ns)))
     est.update(lam=lam, L=L, ucl_steady=r(mu0 + L * asym), lcl_steady=r(mu0 - L * asym),
                arl0=r(ewma_arl(lam, L), 4), arl0_method="Brook & Evans 马尔可夫链（稳态限）")
-    return {"panels": [p], "estimates": est, "subgroups": d["info"] or None}
+    return _with_missing({"panels": [p], "estimates": est, "subgroups": d["info"] or None}, d)
 
 
 # ------------------------------------------------------------------ CUSUM
@@ -204,14 +236,15 @@ def cusum_arl_siegmund(k: float, h: float, delta: float = 0.0) -> float:
 
 def cusum_chart(x, groups=None, size=None, k: float = 0.5, h: float = 4.0, fir: float = 0.0, phase1: Any = None,
                 mu: Optional[float] = None, sigma: Optional[float] = None, method: str = "auto",
-                exclude: Optional[Sequence[int]] = None, labels=None, partial: str = "drop") -> Dict[str, Any]:
+                exclude: Optional[Sequence[int]] = None, labels=None, partial: str = "drop",
+                missing: str = "break") -> Dict[str, Any]:
     if not 0 <= k <= 3:
         raise StatsError("参考值 k 须在 0 到 3 之间")
     if not 0.5 <= h <= 20:
         raise StatsError("决策区间 h 须在 0.5 到 20 之间")
     if not 0 <= fir <= 1:
         raise StatsError("快速初始响应（FIR）须在 0 到 1 之间（C±₀ = FIR × h，常用 0.5）")
-    d = _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method)
+    d = _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method, missing)
     v, ns, mu0, sig = d["v"], d["ns"], d["mu0"], d["sig"]
     zs = (v - mu0) / (sig / np.sqrt(ns))
     n = d["n"]
@@ -250,17 +283,17 @@ def cusum_chart(x, groups=None, size=None, k: float = 0.5, h: float = 4.0, fir: 
     one = cusum_arl_siegmund(k, h)
     est.update(k=k, h=h, fir=fir, K=r(k * scale), H=r(h * scale), units="data" if const else "standardized",
                arl0=r(one / 2, 4), arl0_method="Siegmund (1985) 近似（双侧，未计 FIR）")
-    return {"panels": [p], "estimates": est, "subgroups": d["info"] or None}
+    return _with_missing({"panels": [p], "estimates": est, "subgroups": d["info"] or None}, d)
 
 
 # ------------------------------------------------------------------ 移动平均
 def ma_chart(x, groups=None, size=None, span: int = 3, phase1: Any = None, mu: Optional[float] = None,
              sigma: Optional[float] = None, method: str = "auto", exclude: Optional[Sequence[int]] = None,
-             labels=None, partial: str = "drop") -> Dict[str, Any]:
+             labels=None, partial: str = "drop", missing: str = "break") -> Dict[str, Any]:
     span = int(span)
     if not 2 <= span <= 50:
         raise StatsError("移动平均的跨度 w 须在 2 到 50 之间")
-    d = _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method)
+    d = _prep(x, groups, size, partial, labels, phase1, exclude, mu, sigma, method, missing)
     v, ns, mu0, sig = d["v"], d["ns"], d["mu0"], d["sig"]
     n = d["n"]
     M, sd = np.empty(n), np.empty(n)
@@ -277,7 +310,7 @@ def ma_chart(x, groups=None, size=None, span: int = 3, phase1: Any = None, mu: O
     p["custom_rule"] = True
     est = _common_est(d)
     est["span"] = span
-    return {"panels": [p], "estimates": est, "subgroups": d["info"] or None}
+    return _with_missing({"panels": [p], "estimates": est, "subgroups": d["info"] or None}, d)
 
 
 # ------------------------------------------------------------------ I-MR-R/S（组间/组内）
