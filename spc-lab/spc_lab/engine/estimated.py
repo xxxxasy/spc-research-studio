@@ -47,6 +47,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from . import jobctl
 from .charts import ChartSpec, ChartState
 from .process import FaultSpec, ProcessSpec, ProcessState
 from .simulate import check_stat, make_rng
@@ -322,6 +323,8 @@ def _run(obj, N: int, h: float, horizon: int) -> Tuple[np.ndarray, np.ndarray]:
     rl = np.full(N, horizon, dtype=np.int64)
     ev = np.zeros(N, dtype=bool)
     for t in range(1, horizon + 1):
+        if not t & 63:
+            jobctl.check()                 # 后台任务被取消时尽快停下（没有当前任务时什么都不做）
         s = obj.step(t)
         check_stat(s, "控制图", t)
         alarm = s > h
@@ -342,6 +345,8 @@ def _records(obj, N: int, horizon: int, h_stop: float):
     runmax = np.full(N, -np.inf)
     reps, times, vals = [], [], []
     for t in range(1, horizon + 1):
+        if not t & 63:
+            jobctl.check()
         s = obj.step(t)
         check_stat(s, "控制图", t)
         better = s > runmax
@@ -448,6 +453,8 @@ def _bootstrap_h(process: ProcessSpec, est: str, m: int, n: int, B: int, n_boot:
     out = np.empty(B)
     p_goal = 1.0 / goal
     for r in range(B):
+        jobctl.check()
+        jobctl.report(r / B)
         e = phase1_sample(proc_iid, m, n, n_boot, rng)
         mu_e, sd_e = estimate_univariate(e, est)
         a, b = -mu_e * math.sqrt(n) / sd_e, 1.0 / sd_e
@@ -499,8 +506,11 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
         cov_hat = W = None
     extra = dict(fault_extra or {})
     results, failed = [], []
+    nch = max(1, len(charts))
     for ci, chart in enumerate(charts):
         name = labels[ci] if labels else chart.label()
+        jobctl.check()
+        jobctl.report(ci / nch, f"第 {ci + 1}/{nch} 张图：{name}")
         route, why = route_for(process, chart, n)
         if route == "unsupported":
             failed.append({"name": name, "error": why, "route": route})
@@ -513,25 +523,26 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
             notes.append("自助法调整限只对 Shewhart 图实现（EWMA/CUSUM 每份样本要上千次马尔可夫链求根），这里改用 GICP 调整限，两者针对同一目标")
             lim = "gicp"
         try:
-            if route == "exact":
-                res = _eval_exact(process, chart, deltas, target, mu_hat, sd_hat, n, lim, eps, p, est, m, B, pre, seed,
-                                  ci, notes, fault_type)
-            elif route == "stack":
-                if lim in ("bootstrap",):
-                    notes.append("自助法调整限只对精确途径的 Shewhart 图实现，这里改用 GICP 调整限")
-                    lim = "gicp"
-                res = _eval_stack(process, chart, deltas, target, mu_hat, sd_hat if not mv else None, W, n, lim, eps, p,
-                                  B, K, horizon, seed, ci, notes, fault_type, extra,
-                                  None if known_h is None else known_h[ci], tau)
-            else:
-                is_ml = chart.library_chart().family == "ml"
-                if lim != "known" and (is_ml or lim != "aarl"):
-                    notes.append("逐份建图的控制图（PCA、机器学习）只支持代入法控制限"
-                                 + ("" if is_ml else "和 AARL 调整限") + "，已改用 known")
-                    lim = "known"
-                res = _eval_loop(process, chart, deltas, target, P1, mu_hat, cov_hat if mv else sd_hat, n, eps,
-                                 min(B, pre["ml_reps"]), K, horizon, seed, ci, notes, fault_type, extra,
-                                 None if known_h is None else known_h[ci], lim, tau)
+            with jobctl.scope(ci / nch, (ci + 1) / nch):
+                if route == "exact":
+                    res = _eval_exact(process, chart, deltas, target, mu_hat, sd_hat, n, lim, eps, p, est, m, B, pre, seed,
+                                      ci, notes, fault_type)
+                elif route == "stack":
+                    if lim in ("bootstrap",):
+                        notes.append("自助法调整限只对精确途径的 Shewhart 图实现，这里改用 GICP 调整限")
+                        lim = "gicp"
+                    res = _eval_stack(process, chart, deltas, target, mu_hat, sd_hat if not mv else None, W, n, lim, eps, p,
+                                      B, K, horizon, seed, ci, notes, fault_type, extra,
+                                      None if known_h is None else known_h[ci], tau)
+                else:
+                    is_ml = chart.library_chart().family == "ml"
+                    if lim != "known" and (is_ml or lim != "aarl"):
+                        notes.append("逐份建图的控制图（PCA、机器学习）只支持代入法控制限"
+                                     + ("" if is_ml else "和 AARL 调整限") + "，已改用 known")
+                        lim = "known"
+                    res = _eval_loop(process, chart, deltas, target, P1, mu_hat, cov_hat if mv else sd_hat, n, eps,
+                                     min(B, pre["ml_reps"]), K, horizon, seed, ci, notes, fault_type, extra,
+                                     None if known_h is None else known_h[ci], lim, tau)
         except (ValueError, RuntimeError, np.linalg.LinAlgError) as e:
             failed.append({"name": name, "error": str(e), "route": route})
             continue
@@ -594,6 +605,7 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
     ic_fault = FaultSpec()
     # 参数已知的控制限：估计值 = 真值时，用同一套模拟口径校准
     if h_known is None:
+        jobctl.report(0.02, "校准参数已知时的控制限")
         zero_mu = np.zeros((1,) + mu.shape[1:])
         # 多元：用真实协方差白化（√n·L⁻¹，L 是 Σ 的 Cholesky 因子）。以前这里用单位矩阵，
         # 相关的变量没有白化，T²/MEWMA/MCUSUM 的"参数已知"控制限被校准到了相关数据上，明显偏大。
@@ -614,7 +626,9 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
                                     target, h_hi * 0.8)
     goal = (1.0 - eps) * target
     h = h_known
+    jobctl.report(0.15)
     if lim in ("aarl", "gicp"):
+        jobctl.report(0.15, "求调整后的控制限")
         h_hi = h_known * 1.2
         for _ in range(14):
             obj, rep = _stack_obj(process, chart, B, K, n, ic_fault, make_rng(seed, PH2_PURPOSE, ci, 0), mu, scale)
@@ -632,6 +646,8 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
         else:
             h = _quantile_solve(lambda hh: _per_rep(rl_at(cap(hh)), rep, B, K)[0], p, goal, h_known)
         notes.append("调整限由同一批路径的运行最大值记录求出（共同随机数）；分位数含内层模拟噪声，结果偏保守")
+    nsteps = 1 + sum(1 for d in deltas if d != 0)
+    jobctl.report(0.4 if lim in ("aarl", "gicp") else 0.2, "在控评价")
     obj, rep = _stack_obj(process, chart, B, K, n, ic_fault, make_rng(seed, PH2_PURPOSE, ci, 1), mu, scale)
     rl, ev = _run(obj, N, h, horizon)
     carl, nv = _per_rep(rl, rep, B, K)
@@ -640,6 +656,7 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
     for fi, d in enumerate(deltas):
         if d == 0:
             continue
+        jobctl.report(0.5 + 0.5 * (fi + 1) / nsteps, f"失控评价 δ = {float(d):g}")
         f = FaultSpec.from_dict({**extra, "type": ftype, "delta": float(d), "tau": tau + 1})
         obj, rep = _stack_obj(process, chart, B, K, n, f, make_rng(seed, PH2_PURPOSE, ci, 10 + fi), mu, scale)
         rl, ev = _run(obj, N, h, horizon + tau)
@@ -747,6 +764,8 @@ def _eval_loop(process, chart, deltas, target, P1, mu, disp, n, eps, B, K, horiz
     hs = np.zeros(B)
     cens = 0
     for r in range(B):
+        jobctl.check()
+        jobctl.report(0.2 + 0.8 * r / B, f"第 {r + 1}/{B} 份第一阶段样本")
         ch = chart.library_chart()
         if ml:
             X = P1[r].reshape((-1,) + P1.shape[3:]) if P1.ndim == 4 else P1[r].reshape(-1)

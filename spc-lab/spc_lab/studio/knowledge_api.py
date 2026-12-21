@@ -13,6 +13,8 @@
   /api/knowledge/distill  {rebuild?: true}                            → 规则（≥ 2 篇支持）、元学习器先验表，存 distilled.json
   /api/knowledge/ask      {question, mode: "local" | "estimate" | "ai"} → 本地答案（不花 token）/ 估计 token / 问 AI
   /api/knowledge/export   {}                                          → 你的卡片 + 生成的 index.md 打包成 zip（base64）
+  /api/knowledge/exclude  {id, excluded: true|false, note?}           → 标为“测试 / 排除”（旁挂文件 excluded.json，不改卡片）：
+                                                                        不进汇总、提炼的规则、元学习器先验和问答；列表里照常显示并带标记
 """
 from __future__ import annotations
 
@@ -53,6 +55,7 @@ def list_api(req: Dict[str, Any]) -> Dict[str, Any]:
     cards = _cards_filtered(req)
     charts = sorted({k for c in allc for k in c["features"]["charts"]})
     return {"cards": [K._brief(c) for c in cards], "total": len(allc),
+            "n_excluded": sum(1 for c in allc if c.get("excluded")),
             "n_builtin": sum(1 for c in allc if c["builtin"]), "n_user": sum(1 for c in allc if not c["builtin"]),
             "facets": {"charts": [{"key": k, "label": K.CHARTS[k][0] if k in K.CHARTS else k} for k in charts],
                        "data_types": [{"key": k, "label": v} for k, v in K.DATA_TYPES.items()
@@ -75,6 +78,7 @@ def get_api(req: Dict[str, Any]) -> Dict[str, Any]:
     card = {k: c[k] for k in ("id", "title", "authors", "year", "venue", "doi", "arxiv", "source", "source_detail",
                               "status", "confidence", "builtin")}
     card.update(overrides_builtin=bool(c.get("overrides_builtin")), sections=c["sections"], front=c["front"],
+                excluded=bool(c.get("excluded")), excluded_note=c.get("excluded_note", ""),
                 features={k: v for k, v in f.items()},
                 chart_labels=[K.CHARTS[k][0] for k in f["charts"] if k in K.CHARTS], related=related)
     return {"card": card, "markdown": K.card_markdown(c), "editable": True,
@@ -170,6 +174,18 @@ def export_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
     return K.export_zip()
 
 
+def exclude_api(req: Dict[str, Any]) -> Dict[str, Any]:
+    req = req if isinstance(req, dict) else {}
+    cid = str(req.get("id") or "")
+    if cid not in K.all_cards():
+        raise InputError("找不到这张卡片")
+    flag = req.get("excluded", True)
+    if not isinstance(flag, bool):
+        raise InputError("excluded 须为 true 或 false")
+    ex = K.set_excluded(cid, flag, str(req.get("note") or ""))
+    return {"id": cid, "excluded": cid in ex, "n_excluded": len(ex), "distilled": K.distilled_status()}
+
+
 ROUTES: Dict[str, Any] = {
     "/api/knowledge/list": list_api,
     "/api/knowledge/get": get_api,
@@ -180,6 +196,7 @@ ROUTES: Dict[str, Any] = {
     "/api/knowledge/distill": distill_api,
     "/api/knowledge/ask": ask_api,
     "/api/knowledge/export": export_api,
+    "/api/knowledge/exclude": exclude_api,
 }
 
 # 上传的 PDF 以 base64 放在 JSON 里（每篇 ≤ 40 MB，base64 后约 54 MB）；server.py 并入 BIG_BODY

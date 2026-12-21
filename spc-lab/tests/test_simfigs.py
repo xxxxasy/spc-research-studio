@@ -355,5 +355,50 @@ class SimFigsRenderTests(unittest.TestCase):
                     self.assertTrue(r["enCap"].startswith("ARL (left)"), r["enCap"])
 
 
+CED_SMOKE = r"""
+const fs = require("fs"), vm = require("vm");
+function mk(tag) { return { tag, attrs: {}, children: [], style: {}, textContent: "",
+  setAttribute(k, v) { this.attrs[k] = String(v); }, getAttribute(k) { return this.attrs[k]; },
+  append(...c) { this.children.push(...c); }, prepend(...c) { this.children.unshift(...c); } }; }
+global.window = global;
+global.localStorage = { getItem() { return null; }, setItem() {} };
+global.document = { readyState: "complete", createElementNS: (ns, t) => mk(t), createElement: t => mk(t),
+  getElementById: () => null, addEventListener() {}, head: mk("head"), body: mk("body") };
+global.LANG = "zh";
+vm.runInThisContext(fs.readFileSync(process.argv[2], "utf8"));
+const F = window.SimFigs;
+// δ = 0：验证的在控 ARL₀ = 370，而 CED 口径的值只有 40（假数据，故意差得很远）
+const d = { deltas: [0, 1, 2], metric: "ced", tau: 50, target_arl0: 370, fault_type: "mean_shift", n: 100,
+  charts: [{ name: "EWMA", h: 2.7, rows: [
+    { delta: 0, arl: 370, se: 10, sdrl: 360, sdrl_se: 8, ced: 40, ced_se: 1, ced_sd: 30, ced_sd_se: 1 },
+    { delta: 1, arl: 60, se: 1, sdrl: 20, sdrl_se: 1, ced: 10, ced_se: 0.5, ced_sd: 6, ced_sd_se: 0.3 },
+    { delta: 2, arl: 55, se: 1, sdrl: 10, sdrl_se: 1, ced: 4, ced_se: 0.2, ced_sd: 2, ced_sd_se: 0.1 }] }] };
+const svg = F.drawArl(d, false);
+const circles = [], lines = [];
+const walk = n => { if (n.tag === "circle" && n.attrs["data-delta"] !== undefined) circles.push(n.attrs); if (n.tag === "line") lines.push(n.attrs); (n.children || []).forEach(walk); };
+walk(svg);
+const left = circles.slice(0, 3);   // 左边一幅：均值（CED / ARL₀）
+console.log(JSON.stringify({ cy: left.map(c => +c.cy), hollow0: left[0].fill === "#fff", filled1: left[1].fill !== "#fff",
+  cap: F.caps.capArl(d), tex: F.tableLatex(d) }));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "需要 node")
+class SimFigsCedZeroTests(unittest.TestCase):
+    def test_curve_uses_verified_arl0_at_delta_zero(self):
+        with tempfile.TemporaryDirectory() as td:
+            script = Path(td) / "ced.js"
+            script.write_text(CED_SMOKE, encoding="utf-8")
+            out = subprocess.run(["node", str(script), str(STATIC / "simfigs.js")], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        r = json.loads(out.stdout.strip().splitlines()[-1])
+        y0, y1, y2 = r["cy"]
+        # 线性纵轴、y 向下：δ = 0 的点画的是 370（远高于 CED 的 10、4），不是 CED 口径的 40
+        self.assertLess(y0, y1 - 100)
+        self.assertTrue(r["hollow0"] and r["filled1"])
+        self.assertIn("空心点是在控 ARL₀", r["cap"])
+        self.assertIn("\\textbf{4.00 (0.20)}", r["tex"])          # 三线表 LaTeX 的并列加粗也生效了
+
+
 if __name__ == "__main__":
     unittest.main()

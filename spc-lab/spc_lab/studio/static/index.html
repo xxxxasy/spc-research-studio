@@ -315,7 +315,17 @@
 
 <details class="panel dp-sec" id="dpSim" open>
   <summary><h2>生成模拟数据</h2><span class="dp-sum">按设定的过程和故障生成一份数据集</span></summary>
-  <p class="small">过程、故障和 δ、τ 沿用“模拟与 ARL”页左侧的设置。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。</p>
+  <p class="small">生成器有自己的过程和故障设置，默认<b>无故障</b>；也可以选择沿用“模拟与 ARL”页的设置。生成前下面会列出将要使用的全部参数，生成后记在数据集里。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。</p>
+  <div class="row">
+    <div><label for="simProc">过程</label><select id="simProc">
+      <option value="own">独立同分布、正态、单变量</option><option value="simpage">沿用“模拟与 ARL”页的过程</option></select></div>
+    <div><label for="simFault">故障</label><select id="simFault">
+      <option value="none" selected>无故障（在控）</option><option value="mean_shift">均值阶跃偏移</option>
+      <option value="sd_scale">标准差放大</option><option value="drift">线性漂移</option>
+      <option value="simpage">沿用“模拟与 ARL”页的故障</option></select></div>
+    <div id="simFaultBox" class="hidden"><label for="simDelta">δ（偏移大小，单位 σ）</label><input id="simDelta" type="number" step="0.25" value="1"></div>
+    <div id="simTauBox" class="hidden"><label for="simTau">从第几行开始（τ）</label><input id="simTau" type="number" step="1" min="1" value="101"></div>
+  </div>
   <div class="row">
     <div><label for="simLen">行数</label><input id="simLen" type="number" min="10" max="100000" step="50" value="200"></div>
     <div><label for="simMean">均值</label><input id="simMean" type="number" step="any" value="0"></div>
@@ -323,6 +333,7 @@
     <div><label for="simSeed">随机种子</label><input id="simSeed" type="number" step="1" min="0" value="1"></div>
   </div>
   <label for="simName">名称（可不填）</label><input id="simName" placeholder="例如：模拟轴径，均值偏移 1σ">
+  <div id="simDsSettings" class="dp-gensettings" role="status" aria-live="polite"></div>
   <div class="actions"><button class="primary" id="simDs">生成数据集</button></div>
   <div id="simDsMsg" class="msg"></div>
 </details>

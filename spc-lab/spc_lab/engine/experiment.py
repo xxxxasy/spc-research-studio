@@ -43,7 +43,7 @@ def _defaults(cfg: Dict[str, Any]) -> Dict[str, Any]:
     target = float(cal.get("target_arl0") or 0)
     cal.setdefault("n_cal", 10000)
     cal.setdefault("n_val", 10000)
-    cal.setdefault("tolerance", 0.02)
+    cal.setdefault("tolerance", 0.05)      # 相对容差：与界面的统一判据 max(5% × 目标, 3·SE) 一致
     cal.setdefault("precision", 0.01)
     cal.setdefault("horizon", int(max(20 * target, 2000)) if target else 20000)
     out = dict(cfg)
@@ -153,7 +153,7 @@ def _warnings(cfg: Dict[str, Any], results: List[Dict[str, Any]]) -> List[str]:
     for r in results:
         st = r["ic_validation"]["status"]
         if st == "off_target":
-            w.append(f"{r['name']}: 独立验证 ARL0 显著偏离目标（超过 3 倍合成标准误且超出容差），"
+            w.append(f"{r['name']}: 独立验证 ARL0 显著偏离目标（超出通过带 max(相对容差 × 目标, 3 倍合成标准误)），"
                      "请增大 n_cal 与 n_val 重跑；若仍偏离，检查控制图实现或校准设置")
         elif st == "imprecise":
             w.append(f"{r['name']}: ARL₀ 的相对 MCSE 超过精度要求，需增大 n_val")

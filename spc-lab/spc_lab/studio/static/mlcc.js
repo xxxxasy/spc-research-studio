@@ -95,16 +95,24 @@ function mlccNnHint(pbox) {
 
 // 这次实际用的方法设置（后端 settings）：标题写明关键选项（统计量、网络模板 / 结构），下面列出全部参数
 const MLCC_STAT = { t2: "T²", spe: "SPE", max: "T² 与 SPE 归一化后取较大者" };
+const MLCC_STAT_EN = { t2: "T²", spe: "SPE", max: "the larger of normalized T² and SPE" };
+// 设置说明是拼出来的一整句，界面词典对不上：中英文各拼一份（参数名用词典翻）
+const mlT = (zh, en) => (typeof LANG !== "undefined" && LANG === "en" ? en : zh);
+const mlLabel = l => { const s = String(l).replace(/[（(].*$/, ""); return typeof tr === "function" ? tr(s) : s; };
 function mlccSettingsText(r) {
   const st = r.settings || {}, ps = st.params || [];
   const key = [];
-  ps.forEach(p => { if (p.kind === "choice" && p.name !== "template") key.push(`${String(p.label).replace(/[（(].*$/, "")}：${p.name === "stat" ? (MLCC_STAT[p.value] || p.value) : p.value}`); });
-  if (st.nn) key.push(st.nn.source === "json" ? `结构：自己写的 JSON（${st.nn.n_layers} 层）` : `模板：${st.nn.template_title}`);
-  const all = ps.filter(p => p.name !== "arch").map(p => `${String(p.label).replace(/[（(].*$/, "")} = ${p.value === true ? "是" : p.value === false ? "否" : p.value}`);
+  const sep = mlT("：", ": ");
+  ps.forEach(p => { if (p.kind === "choice" && p.name !== "template") key.push(`${mlLabel(p.label)}${sep}${p.name === "stat" ? (mlT(MLCC_STAT[p.value], MLCC_STAT_EN[p.value]) || p.value) : p.value}`); });
+  if (st.nn) key.push(st.nn.source === "json" ? mlT(`结构：自己写的 JSON（${st.nn.n_layers} 层）`, `Structure: your own JSON (${st.nn.n_layers} layers)`)
+                                               : mlT(`模板：${st.nn.template_title}`, `Template: ${st.nn.template_title}`));
+  const all = ps.filter(p => p.name !== "arch").map(p => `${mlLabel(p.label)} = ${p.value === true ? mlT("是", "yes") : p.value === false ? mlT("否", "no") : p.value}`);
   let nn = "";
-  if (st.nn) nn = `网络结构（${st.nn.source === "json" ? "来自结构 JSON" + (st.nn.arch_hash ? "，指纹 " + st.nn.arch_hash : "") : "来自模板 " + st.nn.template_title}）：` +
-    `${st.nn.task === "predict" ? "一步预测" : "自编码器"}，窗口 ${st.nn.window ?? "—"}，${st.nn.n_layers} 层：${(st.nn.layers || []).join(" → ")}。`;
-  return { key: key.join("；"), all: all.join("，"), nn };
+  if (st.nn) nn = mlT(`网络结构（${st.nn.source === "json" ? "来自结构 JSON" + (st.nn.arch_hash ? "，指纹 " + st.nn.arch_hash : "") : "来自模板 " + st.nn.template_title}）：` +
+    `${st.nn.task === "predict" ? "一步预测" : "自编码器"}，窗口 ${st.nn.window ?? "—"}，${st.nn.n_layers} 层：${(st.nn.layers || []).join(" → ")}。`,
+    `Network (${st.nn.source === "json" ? "from structure JSON" + (st.nn.arch_hash ? ", fingerprint " + st.nn.arch_hash : "") : "from template " + st.nn.template_title}): ` +
+    `${st.nn.task === "predict" ? "one-step prediction" : "autoencoder"}, window ${st.nn.window ?? "—"}, ${st.nn.n_layers} layers: ${(st.nn.layers || []).join(" → ")}.`);
+  return { key: key.join(mlT("；", "; ")), all: all.join(mlT("，", ", ")), nn };
 }
 
 function mlccRequest() {
@@ -283,7 +291,7 @@ function mlccRender(r, out) {
   out.innerHTML = "";
   const stx = mlccSettingsText(r);
   out.append(el("h3", {}, `${r.title}${stx.key ? " · " + stx.key : ""}（${r.columns.join("、")}）`));
-  if (stx.all) out.append(el("p", { class: "small mlcc-settings" }, "本次设置：" + stx.all + "。"));
+  if (stx.all) out.append(el("p", { class: "small mlcc-settings" }, mlT("本次设置：", "Settings used: ") + stx.all + mlT("。", ".")));
   if (stx.nn) out.append(el("p", { class: "small mlcc-settings" }, stx.nn));
   const cal = r.calibration || {};
   const how = cal.method === "kde_tail" ? "异常分核密度上尾" : cal.method === "stationary_bootstrap" ? `平稳自助法（平均块长 ${fmt(cal.block, 0)}）` : "平滑自助法";

@@ -55,7 +55,7 @@ function sweepRequest() {
   }
   return {
     process: b.process, charts: b.charts, seed: b.seed, fault,
-    target_arl0: +$("swTarget").value, tolerance: +$("swTol").value, method: $("swMethod").value,
+    target_arl0: +$("swTarget").value, rel_tol: +$("swTol").value / 100, method: $("swMethod").value,
     precision: $("swPrecision").value, steady: $("swTau").value === "cyclic" ? "cyclic" : "conditional",
     grid: { start: +$("swStart").value, stop: +$("swStop").value, step: +$("swStep").value },
   };
@@ -183,7 +183,7 @@ function sweepRender(res) {
     sp.textContent = (ok ? "✓ 通过" : (cal.consistent ? "✗ 未通过（在合成误差内）" : "✗ 偏离目标")) + band; return sp;
   };
   const nameCell = c => el("span", { class: "swname", title: c.display_full || nm(c) }, nm(c));
-  out.append(swWrap(table(["控制图", "控制限 h", "最终独立验证 ARL₀ ± SE", "判据 max(容差, 2SE)", "运行次数", "迭代"],
+  out.append(swWrap(table(["控制图", "控制限 h", "最终独立验证 ARL₀ ± SE", `通过带 max(${+(100 * (res.rel_tol ?? 0.05)).toFixed(3)}% × 目标, ${res.k_se ?? 3}·SE)`, "运行次数", "迭代"],
     res.charts.map(c => {
       const cal = c.calibration;
       const a = cal.method === "markov_chain" ? `${fmt(cal.arl0, 2)}（数值解）` : `${fmt(cal.arl0, 1)} ± ${fmt(cal.arl0_se ?? 0, 1)}`;
@@ -278,9 +278,19 @@ function sweepInit() {
 
   const target = num("swTarget", 370, { step: "10", min: "10", max: "2000" });
   target.addEventListener("input", () => { target.dataset.touched = "1"; });
-  const tol = num("swTol", 1, { step: "0.5", min: "0.01" });
+  // 相对容差（% 目标）：和“模拟与 ARL”页同一判据 |ARL₀ − 目标| ≤ max(容差 × 目标, 3·SE)；下面直接写出这次的通过带
+  const tol = num("swTol", 5, { step: "1", min: "0.1", max: "50" });
   const r1 = el("div", { class: "row" });
-  r1.append(fld("目标 ARL₀（单变量 370、多元 200）", target, "swTarget"), fld("容差 ±", tol, "swTol"));
+  r1.append(fld("目标 ARL₀（单变量 370、多元 200）", target, "swTarget"), fld("相对容差（% 目标）", tol, "swTol"));
+  const bandNote = el("p", { class: "small", id: "swBand" });
+  const syncBand = () => {
+    const T = +target.value, rt = +tol.value;
+    bandNote.textContent = (T > 0 && rt > 0)
+      ? `通过判据：|ARL₀ − 目标| ≤ max(${rt}% × 目标, 3 × SE)。目标 ${T} 时通过带至少 ±${+(rt / 100 * T).toFixed(2)}；`
+        + "SE 是独立验证的蒙特卡洛标准误，精度越低 SE 越大，通过带也跟着放宽到 ±3·SE（结果表里写出每张图实际的通过带）。“模拟与 ARL”页用同一判据。"
+      : "请填正的目标 ARL₀ 和相对容差。";
+  };
+  target.addEventListener("input", syncBand); tol.addEventListener("input", syncBand); syncBand();
 
   const method = sel("swMethod", SWEEP_METHODS.map(m => [m[0], m[1]]), "mc_bisect");
   const mnote = el("p", { class: "small", id: "swMethodNote" });
@@ -305,7 +315,7 @@ function sweepInit() {
   r3.append(fld("δ 起点", num("swStart", 0, { step: "0.25" }), "swStart"),
             fld("δ 终点", num("swStop", 3, { step: "0.25" }), "swStop"),
             fld("步长", num("swStep", 0.25, { step: "0.05", min: "0.01" }), "swStep"));
-  const prec = sel("swPrecision", SWEEP_PRECISION, "fast");
+  const prec = sel("swPrecision", SWEEP_PRECISION, "std");
 
   const acts = el("div", { class: "actions" });
   const run = el("button", { class: "primary", id: "swRun" }, "一键校准并扫描");
@@ -313,12 +323,12 @@ function sweepInit() {
   acts.append(run);
   const msg = el("div", { class: "msg", id: "swMsg" });
 
-  p1.append(r1, fld("校准方法", method, "swMethod"), mnote, r2,
+  p1.append(r1, bandNote, fld("校准方法", method, "swMethod"), mnote, r2,
             el("label", {}, "偏移网格（δ = 0 的在控行会自动加入）"), r3,
             fld("精度", prec, "swPrecision"), acts, msg,
             el("p", { class: "small" }, "各图先校准到同一 ARL₀（误报率相同），再在同一批随机路径上比较 ARL₁，比较才公平。多元过程 δ 为马氏距离。"),
-            el("p", { class: "small" }, "通过判据：|ARL₀ − 目标| ≤ max(容差, 2·SE)。快速精度每图只有几千次运行，ARL₀ = 370 时 SE 约 6–12，远大于 ±1 的容差，"
-              + "这时只要求差在 2 倍标准误内；要真正达到 ±1 需要几十万次运行，可改用马尔可夫链（单变量独立同分布）。"),
+            el("p", { class: "small" }, "精度缺省为“标准”。快速精度每图只有几千次运行，ARL₀ = 370 时 SE 约 6–12，通过带会放宽到 ±3·SE；"
+              + "单变量独立同分布过程可改用马尔可夫链校准（数值解，没有抽样误差）。"),
             el("p", { class: "small" }, "零状态 ARL（τ = 1）：控制图从初值开始、故障从第 1 点就存在；条件 CED（τ > 1）只统计 τ 前没误报的运行；"
               + "循环稳态则在 τ 前误报后重置继续，所有运行都计入。三者数值不同，哪个更大因图而异（例如从 0 起步的 CUSUM 零状态可能比稳态更慢），论文里要写明口径。"));
   left.append(p1);

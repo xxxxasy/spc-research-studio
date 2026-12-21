@@ -286,7 +286,7 @@ vm.runInThisContext('CS.ds = { id: "d1", name: "晶圆缺陷数", numeric: ["def
 const plan = (p1) => ({ dataset_name: "晶圆缺陷数", column: "defects", chart: "c", by: null, size: null, phase1: p1, units: 25, subgrouped: false, reasons: [], preset: "" });
 const sent = [];
 reply({ "/api/case/run": (b) => { sent.push(b.phase1);
-  if (b.phase1 !== undefined && !(b.phase1 >= 2 && b.phase1 <= 24)) return { status: 400, json: { error: "第一阶段点数须在 2–24 之间（本数据共 25 个点，第二阶段至少留 1 个点）", field: "phase1" } };
+  if (b.phase1 !== undefined && !(b.phase1 >= 2 && b.phase1 <= 25)) return { status: 400, json: { error: "第一阶段点数须在 2–25 之间（本数据共 25 个点；填 25 表示没有第二阶段）", field: "phase1" } };
   const p1 = b.phase1 || 15;
   return { plan: plan(p1), request: {}, result: { chart_name: { zh: "C 图", en: "c chart" }, cl: p1 === 15 ? 15.7333 : 15.9, interpretation: null }, next: [], arl0: null }; } });
 await csRun({}); await settle();
@@ -435,13 +435,13 @@ class StaleResultUiTests(unittest.TestCase):
     def test_d8_case_phase1_out_of_range_rejected_not_silently_12(self):
         r = run_ui(SCEN_CASES)
         self.assertEqual(r["c1"]["state"], "fresh")
-        self.assertIn("2–24", r["c1"]["label"])
-        self.assertEqual(r["c1"]["max"], "24")
+        self.assertIn("2–25", r["c1"]["label"])          # 和质量控制图页同一个有效范围 2–N
+        self.assertEqual(r["c1"]["max"], "25")
         self.assertEqual(r["c2"], {"state": "stale", "dim": True})
         c = r["c3"]
         self.assertEqual(c["state"], "failed")
         self.assertIn(FAILED_NOTE, c["note"])
-        self.assertIn("2–24", c["msg"])
+        self.assertIn("2–25", c["msg"])
         self.assertTrue(c["field"] and c["still"] and c["steps"])
         self.assertEqual(c["phase1Field"], "100", "字段不能被悄悄改掉")
         self.assertEqual(r["c4"]["state"], "failed")
@@ -605,13 +605,16 @@ class BackendMessageTests(unittest.TestCase):
     def test_d8_case_phase1_rejected_with_range(self):
         from spc_lab.studio import realcases
         ds = self.api.STORE.add("缺陷", {"defects": (np.arange(25.0) * 7) % 11 + 10}, "imported", {})
-        for bad in (100, 0, 25, 1):
+        for bad in (100, 0, 26, 1):
             with self.assertRaises(self.api.InputError) as cm:
                 realcases.run_api({"dataset": ds.id, "chart": "c", "phase1": bad})
-            self.assertIn("2–24", str(cm.exception), bad)
+            self.assertIn("2–25", str(cm.exception), bad)
             self.assertEqual(cm.exception.field, "phase1")
         self.assertEqual(realcases.run_api({"dataset": ds.id, "chart": "c", "phase1": 15})["plan"]["phase1"], 15)
         self.assertEqual(realcases.run_api({"dataset": ds.id, "chart": "c", "phase1": 24})["plan"]["phase1"], 24)
+        full = realcases.run_api({"dataset": ds.id, "chart": "c", "phase1": 25})     # 全部：没有第二阶段，明确写出
+        self.assertEqual(full["plan"]["phase1"], 25)
+        self.assertTrue(any("没有第二阶段" in t for t in full["plan"]["reasons"]))
         self.assertEqual(realcases.run_api({"dataset": ds.id, "chart": "c"})["plan"]["phase1"], 12)   # 空着：默认值
 
     def test_d5_model_reports_epochs(self):

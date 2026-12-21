@@ -9,7 +9,7 @@ POST /api/sweep 请求体：
   process, charts       与其他接口相同
   fault                 {type, tau, drift_period, ...}（不能是 none）
   target_arl0           缺省：单变量 370，多元 200
-  tolerance             ARL₀ 容差，缺省 1
+  rel_tol               ARL₀ 相对容差（目标的比例），缺省 0.05（5%）；旧版的 tolerance（ARL 单位的绝对容差）仍可用
   method                mc_bisect | robbins_monro | markov_chain（缺省 mc_bisect）
   grid                  {start, stop, step}（缺省 0、3、0.25）或 {deltas: [...]}；也可直接给 deltas
   precision             fast | std | fine：决定 n_runs、max_runs、n_oc 的缺省值
@@ -19,7 +19,8 @@ POST /api/sweep 请求体：
   steady                conditional | cyclic：τ > 1 时的口径（条件 CED，或循环稳态：τ 前误报只重置控制图）
   format                csv | latex：返回 {text, filename}（可附 result 直接转换已有结果，不重算）
 
-通过判据：|ARL₀ − 目标| ≤ max(容差, 2·SE)（SE 为最终独立验证的标准误），与校准停止规则同一口径。
+通过判据（与“模拟与 ARL”页同一个，见 engine/simulate.py 的 pass_band）：
+    |ARL₀ − 目标| ≤ max(相对容差 × 目标, 3·SE)，缺省相对容差 5%；SE 为最终独立验证与校准的合成标准误。
 某个控制图校准失败（例如目标 ARL₀ 不可达）时不终止整批：它列在结果的 failed 里，其余图照常扫描。
 """
 from __future__ import annotations
@@ -27,6 +28,7 @@ from __future__ import annotations
 import csv
 import io
 import math
+import re
 import time
 from typing import Any, Dict, List, Optional
 
@@ -40,6 +42,7 @@ from .parallel import SWEEP_IC_PURPOSE, SWEEP_PURPOSE, SWEEP_STEADY_PURPOSE  # n
 from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process
 from .compare import _paired
 from .interpret import _B, _f
+from ..engine.simulate import PASS_K_SE, PASS_REL_TOL, pass_rule_text
 
 SWEEP_LIMITS = {"deltas": 41, "n_oc": 20000, "n_runs": 50000, "max_runs": 1_000_000, "obs": 2.0e9,
                 "states": 1000}
@@ -122,7 +125,16 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("精度须为 fast、std 或 fine")
     pre = PRESETS[precision]
     target = _num(req, "target_arl0", default_target(process), 10, LIMITS["target_arl0"])
-    tolerance = _num(req, "tolerance", 1.0, 0.01, 1000)
+    # 统一判据：相对容差（缺省 5%）。旧请求只给 tolerance（ARL 单位）时按绝对容差换算。
+    # 校准本身的停止精度和判据分开：校准仍按“精度”档的运行预算算到底（停止容差 STOP_TOL，与以前相同），
+    # 算完再用统一判据 max(相对容差 × 目标, 3·SE) 判断通过与否（_judge）。
+    if req.get("rel_tol") in (None, "") and req.get("tolerance") not in (None, ""):
+        tolerance = _num(req, "tolerance", 1.0, 0.01, 1000)
+        rel_tol = tolerance / target
+    else:
+        rel_tol = _num(req, "rel_tol", PASS_REL_TOL, 0.001, 0.5, label="相对容差")
+        tolerance = rel_tol * target
+    stop_tol = min(STOP_TOL, tolerance)
     n_runs = _num(req, "n_runs", pre["n_runs"], 200, SWEEP_LIMITS["n_runs"], int)
     max_runs = _num(req, "max_runs", pre["max_runs"], 400, SWEEP_LIMITS["max_runs"], int)
     n_oc = _num(req, "n_oc", pre["n_oc"], 100, SWEEP_LIMITS["n_oc"], int)
@@ -146,9 +158,9 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
     # 各图独立（随机流按图序号派生）：计算量大时放进进程池并行，结果与逐个算相同（见 parallel.py）
     tasks = []
     for ci, chart in enumerate(charts):
-        cached = calibration_lookup(process, chart, target, tolerance, method, seed, ci, n_runs, max_runs, horizon, states)
+        cached = calibration_lookup(process, chart, target, stop_tol, method, seed, ci, n_runs, max_runs, horizon, states)
         tasks.append({"process": process, "chart": chart, "ci": ci, "faults": faults, "target": target,
-                      "tolerance": tolerance, "method": method, "seed": seed, "n_runs": n_runs, "max_runs": max_runs,
+                      "tolerance": stop_tol, "method": method, "seed": seed, "n_runs": n_runs, "max_runs": max_runs,
                       "horizon": horizon, "states": states, "n_oc": n_oc, "tau": tau, "steady": steady, "ftype": ftype,
                       "markov_ok": markov_ok[ci], "cal": cached})
     todo = [c for c, t in zip(charts, tasks) if t["cal"] is None]
@@ -173,7 +185,8 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
             continue
         cal = d["cal"]
         if task["cal"] is None and par:      # 子进程算的校准：放进本进程的缓存
-            calibration_store(process, chart, target, tolerance, method, seed, ci, n_runs, max_runs, horizon, states, cal)
+            calibration_store(process, chart, target, stop_tol, method, seed, ci, n_runs, max_runs, horizon, states, cal)
+        cal = _judge(cal, target, rel_tol)
         h = cal["h"]
         rows = d["rows"]
         raws.append(d["raws"])
@@ -190,15 +203,12 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
     res = {"target_arl0": target, "tolerance": tolerance, "method": method, "method_note": METHOD_NOTES[method],
            "precision": precision, "process": process.label(), "dim": process.dim, "fault_type": ftype, "tau": tau,
            "metric": metric, "deltas": deltas, "charts": out_charts, "best": best, "failed": failed, "steady": steady,
-           "arl_kind": _arl_kind(tau, steady), "pass_rule": {
-               "zh": "通过判据：|ARL₀ − 目标| ≤ max(容差, 2·SE)。ARL₀ 来自最终独立验证（全新随机流、不参与停止判断），SE 为验证与校准的合成标准误；"
-                     "快速精度下 SE 往往大于容差，这时只要求差在 2 倍标准误内。",
-               "en": "Pass rule: |ARL₀ − target| ≤ max(tolerance, 2·SE). ARL₀ comes from the final independent verification (fresh random "
-                     "stream, not used for stopping) and SE combines verification and calibration error; with quick precision the SE often exceeds the tolerance."},
+           "arl_kind": _arl_kind(tau, steady), "rel_tol": rel_tol, "k_se": PASS_K_SE,
+           "pass_rule": pass_rule_text(target, rel_tol, PASS_K_SE),
            "sizes": {"n_runs": n_runs, "max_runs": max_runs, "n_oc": n_oc, "horizon": horizon},
            "config": {"process": dict(req.get("process") or {}), "process_spec": process.to_dict(),
                       "charts": [dict(c) for c in req.get("charts", [])], "chart_specs": [c.to_dict() for c in charts],
-                      "fault": fault_req, "grid": {"deltas": deltas}, "target_arl0": target, "tolerance": tolerance,
+                      "fault": fault_req, "grid": {"deltas": deltas}, "target_arl0": target, "tolerance": tolerance, "rel_tol": rel_tol,
                       "method": method, "precision": precision, "n_runs": n_runs, "max_runs": max_runs,
                       "n_oc": n_oc, "seed": seed, "states": states, "horizon": horizon},
            "seconds": round(time.time() - t0, 2)}
@@ -249,8 +259,32 @@ def _arl_kind(tau: int, steady: str) -> Dict[str, str]:
     return k(tau, steady)
 
 
+STOP_TOL = 1.0   # 校准的停止容差（ARL 单位）：二分法一直加倍到用完“精度”档的预算，和以前的缺省一样
+
+
+def _judge(cal: Dict[str, Any], target: float, rel_tol: float) -> Dict[str, Any]:
+    """用统一判据重新判断一张图的校准结果（不改原字典，缓存里的校准结果保持原样）。"""
+    out = dict(cal)
+    tol = rel_tol * target
+    dev = abs(float(cal["arl0"]) - target)
+    if cal.get("method") == "markov_chain":          # 数值解，没有抽样误差
+        se = 0.0
+    else:
+        se = cal.get("arl0_se_combined")
+        se = float(se if se is not None else (cal.get("arl0_se") or 0.0))
+    band = max(tol, PASS_K_SE * se)
+    out.update(tolerance=tol, rel_tol=rel_tol, pass_band=band, passed=dev <= band, within_tolerance=dev <= tol,
+               consistent=dev <= tol + PASS_K_SE * se)
+    # 校准内部按停止容差写的两句判断（“相差（不）超过容差 ±1”“要让 95% 置信区间也落在 ±1 内……”）换成统一判据的说法
+    note = re.sub(r"独立验证 ARL₀ 与目标相差(不)?超过容差 ±[^。]*。", "", str(cal.get("note") or ""))
+    note = re.sub(r"要让 95% 置信区间也落在 ±[^。]*。", "", note)
+    out["note"] = note + (f"统一判据：|ARL₀ − 目标| = {dev:.3g}，通过带 ±{band:.3g} = max({rel_tol * 100:g}% × 目标, "
+                          f"{PASS_K_SE:g}·SE)，{'通过' if dev <= band else '未通过'}。")
+    return out
+
+
 def _cal_status(cal: Dict[str, Any]) -> Optional[bool]:
-    """True：通过（|ARL₀ − 目标| ≤ max(容差, 2·SE)）；None：未通过但在合成误差内；False：偏离目标。"""
+    """True：通过（|ARL₀ − 目标| ≤ max(相对容差 × 目标, 3·SE)）；None：未通过但在合成误差内；False：偏离目标。"""
     if cal.get("passed", cal.get("within_tolerance")):
         return True
     return None if cal.get("consistent") else False
@@ -259,6 +293,7 @@ def _cal_status(cal: Dict[str, Any]) -> Optional[bool]:
 def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
     b = _B()
     charts, deltas, target, tol = r["charts"], r["deltas"], r["target_arl0"], r["tolerance"]
+    rel = r.get("rel_tol", tol / target if target else PASS_REL_TOL)
     ced = r.get("metric") in ("ced", "steady_ced")
     mz, me = ("条件检测延迟 CED", "conditional expected delay (CED)") if ced else ("ARL₁", "ARL₁")
     if r.get("metric") == "steady_ced":
@@ -274,16 +309,17 @@ def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
         st = _cal_status(cal)
         se = cal.get("arl0_se") or 0.0
         band = cal.get("pass_band")
-        bz = f"（判据 ±{_f(band, 2)} = max(容差, 2·SE)）" if band is not None else ""
-        be = f" (band ±{_f(band, 2)} = max(tolerance, 2·SE))" if band is not None else ""
+        kk = r.get("k_se", PASS_K_SE)
+        bz = f"（通过带 ±{_f(band, 2)} = max({_f(100 * rel, 3)}% × 目标, {_f(kk, 2)}·SE)）" if band is not None else ""
+        be = f" (band ±{_f(band, 2)} = max({_f(100 * rel, 3)}% × target, {_f(kk, 2)}·SE))" if band is not None else ""
         tail_zh = {True: "，通过" + bz, None: "，未通过但在合成蒙特卡洛误差内" + bz, False: "，偏离目标" + bz}[st]
         tail_en = {True: ", passed" + be, None: ", not passed but within combined Monte Carlo error" + be, False: ", off target" + be}[st]
         if cal.get("method") == "markov_chain":
             v_zh, v_en = f"{_f(cal.get('arl0'), 2)}（数值解，无抽样误差）", f"{_f(cal.get('arl0'), 2)} (numerical, no sampling error)"
         else:
             v_zh = v_en = f"{_f(cal.get('arl0'), 1)} ± {_f(se, 1)}"
-        b.check(st, f"{c['name']}：h = {_f(c['h'], 4)}，校准 ARL₀ = {v_zh}（目标 {_f(target, 0)}，容差 ±{_f(tol, 2)}）{tail_zh}",
-                f"{c['name']}: h = {_f(c['h'], 4)}, calibrated ARL₀ = {v_en} (target {_f(target, 0)}, tolerance ±{_f(tol, 2)}){tail_en}")
+        b.check(st, f"{c['name']}：h = {_f(c['h'], 4)}，校准 ARL₀ = {v_zh}（目标 {_f(target, 0)}）{tail_zh}",
+                f"{c['name']}: h = {_f(c['h'], 4)}, calibrated ARL₀ = {v_en} (target {_f(target, 0)}){tail_en}")
         if st is False:
             bad.append(c["name"])
         elif st is None:
@@ -291,9 +327,12 @@ def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
         row0 = c["rows"][i0]
         a0, s0 = row0.get("arl"), row0.get("se") or 0.0
         if a0 is not None:
-            ok0 = abs(a0 - target) <= max(tol, 2.0 * math.hypot(s0, se))
-            b.check(ok0, f"{c['name']}：独立随机数复核在控 ARL₀ = {_f(a0, 1)} ± {_f(s0, 1)}（{row0['n']} 次运行）" + ("，与目标一致" if ok0 else "，与目标的差超过 2 倍标准误"),
-                    f"{c['name']}: independent in-control re-check ARL₀ = {_f(a0, 1)} ± {_f(s0, 1)} ({row0['n']} runs)" + (", consistent with the target" if ok0 else ", more than 2 SE from the target"))
+            band0 = max(tol, PASS_K_SE * math.hypot(s0, se))
+            ok0 = abs(a0 - target) <= band0
+            b.check(ok0, f"{c['name']}：独立随机数复核在控 ARL₀ = {_f(a0, 1)} ± {_f(s0, 1)}（{row0['n']} 次运行）"
+                    + (f"，在通过带 ±{_f(band0, 2)} 内" if ok0 else f"，超出通过带 ±{_f(band0, 2)}"),
+                    f"{c['name']}: independent in-control re-check ARL₀ = {_f(a0, 1)} ± {_f(s0, 1)} ({row0['n']} runs)"
+                    + (f", within the band ±{_f(band0, 2)}" if ok0 else f", outside the band ±{_f(band0, 2)}"))
 
     for f in r.get("failed") or []:
         b.level = "warn"
@@ -304,7 +343,7 @@ def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
     for c in charts:
         row0 = c["rows"][i0]
         a0, s0 = row0.get("arl"), row0.get("se") or 0.0
-        if a0 is not None and abs(a0 - target) > max(tol, 2.0 * math.hypot(s0, c["calibration"].get("arl0_se") or 0.0)):
+        if a0 is not None and abs(a0 - target) > max(tol, PASS_K_SE * math.hypot(s0, c["calibration"].get("arl0_se") or 0.0)):
             rechk_bad.append(c["name"])
     unfair = sorted(set(bad) | set(loose) | set(rechk_bad), key=[c["name"] for c in charts].index)
     if not unfair:
@@ -433,10 +472,10 @@ def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("cautions", "这些图的校准 ARL₀ 明显偏离目标，它们的 ARL₁ 不能和其他图公平比较：" + "、".join(bad),
               "These charts are clearly off the ARL₀ target, so their ARL₁ is not a fair comparison: " + ", ".join(bad))
     if loose:
-        b.add("cautions", f"这些图的校准 ARL₀ 超出 ±{_f(tol, 2)} 但仍在蒙特卡洛误差内：" + "、".join(loose)
-                          + f"。ARL₀ = {_f(target, 0)} 时 SE ≈ ARL/√n，±{_f(tol, 2)} 的容差要几十万次运行才能稳定满足，可改用马尔可夫链（单变量独立同分布时）或“精细”精度。",
-              f"These charts are outside ±{_f(tol, 2)} but within Monte Carlo error: " + ", ".join(loose)
-              + f". With ARL₀ = {_f(target, 0)}, SE ≈ ARL/√n, so a ±{_f(tol, 2)} tolerance needs hundreds of thousands of runs; use the Markov-chain method (univariate iid) or the fine precision.")
+        b.add("cautions", f"这些图的校准 ARL₀ 超出通过带，但差距仍在相对容差加 {_f(PASS_K_SE, 2)} 倍合成标准误以内：" + "、".join(loose)
+                          + "。把“精度”调到“精细”再跑一次（单变量独立同分布时也可以改用马尔可夫链）。",
+              f"These charts are outside the pass band but within the relative tolerance plus {_f(PASS_K_SE, 2)} combined SE: " + ", ".join(loose)
+              + ". Rerun with the fine precision (or use the Markov-chain method for a univariate iid process).")
     if r["method"] == "markov_chain" and any(c.get("type") == "cusum" for c in charts):
         b.add("cautions", "两侧 CUSUM 的马尔可夫链 ARL 按 1/ARL = 1/ARL⁺ + 1/ARL⁻ 合成（Lucas & Crosier 近似），k = 0.5 时误差很小。",
               "For the two-sided CUSUM the Markov-chain ARL combines the one-sided ARLs via 1/ARL = 1/ARL⁺ + 1/ARL⁻ (Lucas & Crosier approximation); the error is small for k = 0.5.")

@@ -15,7 +15,7 @@ from ..engine.experiment import run_experiment
 from ..engine.path import chart_on_path, simulate_path
 from ..engine.process import (FAULT_EXTRA_FIELDS, FAULT_TYPES, MEAN_FAULTS, MULTIVARIATE_ONLY, NOISE_TYPES,
                               VARS_FAULTS, FaultSpec, ProcessSpec)
-from ..engine.simulate import calibrate_h
+from ..engine.simulate import PASS_REL_TOL, calibrate_h, pass_band, pass_rule_text
 from . import interpret
 from .presets import PRESETS
 
@@ -424,7 +424,7 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
         "calibration": {"mode": "calibrated", "target_arl0": target,
                         "n_cal": _num(req, "n_cal", 5000, 500, LIMITS["n_cal"], int),
                         "n_val": _num(req, "n_val", 5000, 500, LIMITS["n_val"], int),
-                        "tolerance": 0.05, "precision": 0.03},
+                        "tolerance": PASS_REL_TOL, "precision": 0.03},
         "faults": [{"type": ftype, "deltas": [f.delta for f in faults], "tau": faults[0].tau,
                     "drift_period": faults[0].drift_period,
                     # 扩展故障参数只在用到时写入，旧故障类型的配置与协议哈希不变
@@ -441,8 +441,10 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     rows = []
     for r in res["results"]:
         ic = r["ic_validation"]
+        se_comb = math.hypot(ic["mcse"] or 0.0, (r.get("calibration") or {}).get("calibration_mcse") or 0.0)
         rows.append({"name": r["name"], "h": r["h"], "arl0": ic["restricted_mean"], "arl0_mcse": ic["mcse"],
                      "status": ic["status"], "chart": r["chart"],
+                     "pass_band": pass_band(target, se_comb, cfg["calibration"]["tolerance"]),
                      "oc": [{"delta": o["fault"]["delta"], "arl": o["restricted_mean"], "mcse": o["mcse"],
                              "censored": o["censored"], "ced": o.get("restricted_ced"),
                              "ced_mcse": o.get("ced_mcse"), "p_alarm_before_tau": o.get("p_alarm_before_tau")}
@@ -453,7 +455,8 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     out = {"process": process.label(), "fault_type": ftype, "tau": faults[0].tau, "target_arl0": target,
            "results": rows, "warnings": res["warnings"], "protocol_hash": res["protocol_hash"],
            "seconds": res["seconds"], "config": cfg, "failed": res.get("failed", []), "steady": steady_mode,
-           "arl_kind": _arl_kind(faults[0].tau, steady_mode)}
+           "arl_kind": _arl_kind(faults[0].tau, steady_mode),
+           "pass_rule": pass_rule_text(target, cfg["calibration"]["tolerance"])}
     out["interpretation"] = interpret.arl_study(out)
     return out
 
@@ -600,10 +603,48 @@ def data_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
     return {"datasets": STORE.list()}
 
 
+_NOISE_ZH = {"normal": "正态", "t": "t 分布", "gamma": "伽马（右偏）", "lognormal": "对数正态（右偏）"}
+_NOISE_EN = {"normal": "normal", "t": "t", "gamma": "gamma (right-skewed)", "lognormal": "lognormal (right-skewed)"}
+
+
+def describe_generation(process, fault, length: int, seed: int, mean: float, sd: float) -> Dict[str, Any]:
+    """数据生成器用到的完整参数，写成人能读的中英文（生成前显示在页面上，生成后存进数据集的元信息）。"""
+    nz = {"normal": "", "t": f"（自由度 {process.df:g}）", "gamma": f"（形状 {process.gamma_shape:g}）",
+          "lognormal": f"（σ = {process.lognorm_sigma:g}）"}[process.noise]
+    nz_en = {"normal": "", "t": f" (df {process.df:g})", "gamma": f" (shape {process.gamma_shape:g})",
+             "lognormal": f" (σ = {process.lognorm_sigma:g})"}[process.noise]
+    model = "独立同分布" if process.model == "iid" else f"AR(1) 自相关，φ = {process.phi:g}"
+    model_en = "i.i.d." if process.model == "iid" else f"AR(1), φ = {process.phi:g}"
+    if process.dim > 1:
+        dims = f"{process.dim} 个变量，{'等相关' if process.corr_type == 'equi' else '递减相关'} ρ = {process.corr:g}"
+        dims_en = f"{process.dim} variables, {'equicorrelated' if process.corr_type == 'equi' else 'decaying'} ρ = {process.corr:g}"
+    else:
+        dims, dims_en = "单变量", "univariate"
+    proc_zh = f"{model}，{_NOISE_ZH[process.noise]}噪声{nz}，{dims}"
+    proc_en = f"{model_en}, {_NOISE_EN[process.noise]} noise{nz_en}, {dims_en}"
+    info = next((x for x in _FAULT_INFO if x[0] == fault.type), None)
+    fz, fe = (info[1], info[2]) if info else (fault.type, fault.type)
+    if fault.type == "none":
+        f_zh, f_en = "无故障（全程在控）", "No fault (in control throughout)"
+    else:
+        uses_delta = info is None or any(q["key"] == "delta" for q in info[3])
+        dz = f"，δ = {fault.delta:g}" if uses_delta else ""
+        f_zh = f"{fz}{dz}，从第 {fault.tau} 行开始（共 {length} 行，前 {min(fault.tau - 1, length)} 行在控）"
+        f_en = f"{fe}{(', δ = %g' % fault.delta) if uses_delta else ''}, starting at row {fault.tau} (of {length}; the first {min(fault.tau - 1, length)} rows are in control)"
+        if fault.tau > length:
+            f_zh += "；起点超过行数，数据里其实没有故障"
+            f_en += "; the start is beyond the last row, so the data contain no fault"
+    return {"process_zh": proc_zh, "process_en": proc_en, "fault_zh": f_zh, "fault_en": f_en,
+            "fault_free": fault.type == "none" or fault.tau > length,
+            "other_zh": f"{length} 行，随机种子 {seed}，换算到均值 {mean:g}、标准差 {sd:g}",
+            "other_en": f"{length} rows, seed {seed}, rescaled to mean {mean:g} and SD {sd:g}"}
+
+
 def data_simulate(req: Dict[str, Any]) -> Dict[str, Any]:
-    """按"模拟"页的过程与故障设置生成一个数据集，供控制图、能力分析、检验使用。"""
+    """数据页的通用生成器：按请求里明确给出的过程与故障生成一个数据集（不再悄悄沿用“模拟与 ARL”页的设置；
+    没给故障时就是无故障）。dry_run = true 时只返回将要使用的完整参数，供页面在生成前显示。"""
     process = parse_process(req.get("process", {}))
-    fault = parse_fault(req.get("fault", {}), process=process)
+    fault = parse_fault(req.get("fault") or {"type": "none"}, process=process)
     length = _num(req, "length", 300, 10, LIMITS["length"] * 20, int, label="行数")
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int, label="随机种子")
     shift = _num(req, "mean", 0.0, -1e9, 1e9, label="均值")
@@ -611,6 +652,9 @@ def data_simulate(req: Dict[str, Any]) -> Dict[str, Any]:
     if isinstance(sd, (int, float)) and not isinstance(sd, bool) and sd == 0:
         raise InputError("标准差须大于 0（标准差为 0 时数据全相同，没法做控制图和能力分析）", field="sd")
     scale = _num(req, "sd", 1.0, 1e-12, 1e9, label="标准差")
+    desc = describe_generation(process, fault, length, seed, shift, scale)
+    if req.get("dry_run"):
+        return {"settings": desc}
     x = simulate_path(process, length, seed, fault) * scale + shift
     cols: Dict[str, Any] = {"t": np.arange(1, length + 1, dtype=float)}
     if x.ndim == 1:
@@ -620,14 +664,15 @@ def data_simulate(req: Dict[str, Any]) -> Dict[str, Any]:
             cols[f"x{j + 1}"] = x[:, j]
     name = str(req.get("name") or f"模拟：{process.label()}，{fault.label()}")
     meta = {"process": process.label(), "fault": fault.label(), "seed": seed, "length": length,
-            "tau": fault.tau if fault.type != "none" else None, "mean": shift, "sd": scale}
+            "tau": fault.tau if fault.type != "none" else None, "mean": shift, "sd": scale,
+            "generator_settings": desc}
     # 保存完整请求参数，存入“我的数据集”后可以原样重新生成
     meta["request"] = {k: req[k] for k in ("process", "fault", "length", "seed", "mean", "sd") if k in req}
     try:
         ds = STORE.add(name, cols, "simulated", meta)
     except DataError as e:
         raise InputError(str(e))
-    return {"dataset": ds.info(), "datasets": STORE.list()}
+    return {"dataset": ds.info(), "datasets": STORE.list(), "settings": desc}
 
 
 def _cell(v):
@@ -729,7 +774,10 @@ def data_import(req: Dict[str, Any]) -> Dict[str, Any]:
         ds = STORE.add(name, cols["columns"], "imported", meta)
     except DataError as e:
         raise InputError(str(e))
-    return {"dataset": ds.info(), "datasets": STORE.list()}
+    # 导入的数据只在内存里：按设置自动存进“我的数据集”（只新建，不覆盖）；没存时网页会明确提示“关掉会丢失”
+    from .library import auto_save_import
+    lib = auto_save_import(ds)
+    return {"dataset": ds.info(), "datasets": STORE.list(), "library": lib}
 
 
 # ---------------------------------------------------------------------- 数据整理（生成新数据集，原数据不变）

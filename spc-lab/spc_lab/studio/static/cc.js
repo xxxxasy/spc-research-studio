@@ -550,8 +550,10 @@ function renderCc(r, out, opts = {}) {
       : T_(`第一阶段（回顾性分析）：全部${ccUnit(r)}${nEx ? "（剔除的除外）" : ""}都用来估计控制限。`,
         `Phase I (retrospective): all ${ccUnitEn(r)}${nEx ? " (except excluded ones)" : ""} are used to estimate the limits.`);
   const partTxt = r.params_given === "partial" ? T_("部分参数用了你给定的值，其余参数从上述数据估计。", " Some parameters use the values you entered; the rest are estimated from the data above.") : "";
+  const allTxt = r.phase1_all ? T_(`（“用前 ${r.phase1_all} 个估计控制限”等于全部${ccUnit(r)}数：没有第二阶段（监控段）。要留监控段请填小于 ${r.phase1_all} 的数。）`,
+    ` ('First ${r.phase1_all}' equals all ${ccUnitEn(r)}: there is no phase II (monitoring) segment. Enter fewer than ${r.phase1_all} to keep one.)`) : "";
   const ignTxt = r.phase1_ignored ? T_(`（“用前 ${r.phase1_ignored} 个估计控制限”的设置没有用到：不需要估计任何参数。）`, ` (The 'first ${r.phase1_ignored} estimate the limits' setting was not used: nothing needs estimating.)`) : "";
-  out.append(el("p", { class: "small", "data-noi18n": "1" }, phaseTxt + partTxt + ignTxt + (interactive ? T_(" 点图上的点可以剔除 / 恢复它，或加标注。", " Click a point to exclude / restore it or to annotate it.") : "")));
+  out.append(el("p", { class: "small", "data-noi18n": "1" }, phaseTxt + allTxt + partTxt + ignTxt + (interactive ? T_(" 点图上的点可以剔除 / 恢复它，或加标注。", " Click a point to exclude / restore it or to annotate it.") : "")));
   const anns = r.annotations || [];
   r.panels.forEach((p, j) => {
     let fig = null;

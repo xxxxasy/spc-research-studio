@@ -293,9 +293,10 @@ def _combined(se_val: Optional[float], se_cal: Optional[float]) -> Optional[floa
 
 def _consistent(est: float, target: float, tolerance: float, se_val: Optional[float],
                 se_cal: Optional[float]) -> bool:
-    """与目标在统计上一致：|估计 − 目标| ≤ 容差 + 2·合成标准误（验证误差与校准误差都算进去）。"""
+    """与目标在统计上一致：|估计 − 目标| ≤ 容差 + 3·合成标准误（验证误差与校准误差都算进去）。"""
+    from .simulate import PASS_K_SE
     se = _combined(se_val, se_cal)
-    return se is not None and abs(est - target) <= tolerance + 2.0 * se
+    return se is not None and abs(est - target) <= tolerance + PASS_K_SE * se
 
 
 def _tolerance_note(target, tolerance, se, sdrl, used, max_runs, within, budget_reached=False) -> str:
@@ -316,11 +317,13 @@ def _tolerance_note(target, tolerance, se, sdrl, used, max_runs, within, budget_
 
 
 def pass_band(target: float, tolerance: float, se: Optional[float]) -> float:
-    """在控核对的通过带：|ARL₀ − 目标| ≤ max(容差, 2·SE)。
+    """在控核对的通过带：|ARL₀ − 目标| ≤ max(容差, 3·SE)，容差为 ARL 单位（偏移扫描传入 相对容差 × 目标）。
 
-    容差是研究者想要的精度，2·SE 是这次蒙特卡洛验证本身能分辨的精度；容差小于 2·SE 时，
-    单凭点估计判"超出容差"只是在看随机误差，所以通过带取两者中较大者（SE 为验证与校准的合成标准误）。"""
-    return max(float(tolerance), 2.0 * float(se or 0.0))
+    与“模拟与 ARL”页的判据（simulate.pass_band，max(5% × 目标, 3·SE)）是同一口径：容差是研究者想要的精度，
+    3·SE 是这次蒙特卡洛验证本身能分辨的精度；容差小于 3·SE 时，单凭点估计判"超出容差"只是在看随机误差，
+    所以通过带取两者中较大者（SE 为验证与校准的合成标准误）。"""
+    from .simulate import PASS_K_SE
+    return max(float(tolerance), PASS_K_SE * float(se or 0.0))
 
 
 def _final_check(process, chart, h, n, horizon, seed, ci) -> Dict[str, Any]:

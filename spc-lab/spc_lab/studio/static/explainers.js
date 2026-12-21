@@ -52,12 +52,12 @@ const EXPLAINERS = {
   sweep: {
     zh: ["这是做什么的：把几张控制图校准到同一个 ARL₀，再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，给出表格和曲线。",
          "什么时候用：论文仿真一节要比较新方法和基准图，或者想看某张图对哪种大小的偏移最敏感。",
-         "怎么填：过程和控制图在“模拟与 ARL”页设好；这里填目标 ARL₀、容差和偏移网格（起点、终点、步长），点“一键校准并扫描”。"],
+         "怎么填：过程和控制图在“模拟与 ARL”页设好；这里填目标 ARL₀、相对容差（% 目标）和偏移网格（起点、终点、步长），点“一键校准并扫描”。"],
     en: ["What it does: calibrates several charts to the same ARL₀, then compares ARL₁, SDRL and median run length over a grid of shifts, with a table and curves.",
          "When to use it: the simulation section of a paper compares a new method with benchmarks, or you want to see which shift sizes a chart detects best.",
-         "How to fill it in: set the process and charts on the Simulation & ARL page; here enter the target ARL₀, the tolerance and the shift grid (start, stop, step), then click Calibrate and sweep."],
+         "How to fill it in: set the process and charts on the Simulation & ARL page; here enter the target ARL₀, the relative tolerance (% of target) and the shift grid (start, stop, step), then click Calibrate and sweep."],
     examples: [{ zh: "运行示例：0–3σ 快速扫描", en: "Run example: quick sweep from 0 to 3σ",
-      steps: [["set", "swTarget", "370"], ["set", "swTol", "1"], ["set", "swMethod", "mc_bisect"], ["set", "swStart", "0"], ["set", "swStop", "3"],
+      steps: [["set", "swTarget", "370"], ["set", "swTol", "5"], ["set", "swMethod", "mc_bisect"], ["set", "swStart", "0"], ["set", "swStop", "3"],
               ["set", "swStep", "0.5"], ["set", "swPrecision", "fast"], ["click", "swRun"]] }] },
   causal: {
     zh: ["这是做什么的：用结构方程写变量之间的因果关系，在根因变量上加故障，生成带故障、根因和受影响变量标签的数据集。",

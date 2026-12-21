@@ -453,6 +453,99 @@ class PatternTests(HomeCase):
         self.assertTrue(K.distilled_status()["stale"])
 
 
+class RuleSupportTests(HomeCase):
+    """规则的“几篇支持”只数真正支持标题那句话的卡片，并按每个取值分别计数（检查报告：多元 ARL₀ 规则写“常用 200、3 篇支持”，
+    实际 200 和 1000 各 2 篇）。"""
+
+    def _cards(self, arl_lists):
+        md = [card_md(f"m{i}", f"M{i}", limits="目标 " + "、".join(f"ARL₀ = {v}" for v in vals) + "。")
+              for i, vals in enumerate(arl_lists)]
+        return {c["id"]: c for c in (K.parse_card(t) for t in md)}
+
+    def test_tied_values_named_together_and_counted_per_value(self):
+        self.no_builtin()
+        cards = self._cards([[200], [200, 1000], [1000]])
+        rule = next(r for r in K.distill(cards, save=False)["rules"] if r["id"] == "kb_arl0_multivariate")
+        self.assertIn("普遍做共同 ARL₀ 校准", rule["zh"]["title"])
+        self.assertIn("200（2 篇）", rule["zh"]["title"])
+        self.assertIn("1000（2 篇）", rule["zh"]["title"])
+        self.assertEqual(rule["value_support"], {"200": ["m0", "m1"], "1000": ["m1", "m2"]})
+        self.assertEqual(rule["support"], 3)                      # 用了 200 或 1000 的卡片
+        self.assertEqual(sorted(rule["value"]), [200, 1000])
+
+    def test_single_top_value_counts_only_its_cards(self):
+        self.no_builtin()
+        cards = self._cards([[200], [200], [200, 1000], [1000], [500]])
+        rule = next(r for r in K.distill(cards, save=False)["rules"] if r["id"] == "kb_arl0_multivariate")
+        self.assertIn("常用的 ARL₀：200（3 篇）", rule["zh"]["title"])
+        self.assertEqual(rule["support"], 3)
+        self.assertEqual(sorted(rule["cites"]), ["m0", "m1", "m2"])   # 只用 1000 的 m3 不算支持“常用 200”
+        self.assertEqual(rule["value_support"]["1000"], ["m2", "m3"])
+
+    def test_every_builtin_rule_counts_consistently(self):
+        d = KA.distill_api({"rebuild": True})
+        cards = K.all_cards()
+        for r in d["rules"]:
+            self.assertEqual(r["support"], len(r["cites"]), r["id"])
+            if r["id"].startswith("kb_arl0_"):
+                vals = set(r["value"])
+                self.assertTrue(all(set(cards[c]["features"]["arl0"]) & vals for c in r["cites"]), r)
+                for v, ids in r["value_support"].items():
+                    self.assertTrue(all(int(v) in cards[c]["features"]["arl0"] for c in ids))
+        mv = next(r for r in d["rules"] if r["id"] == "kb_arl0_multivariate")
+        self.assertNotRegex(mv["zh"]["title"], r"常用的 ARL₀：200$")    # 200 和 1000 各 2 篇时不再只写 200
+
+    def test_old_distilled_file_is_regenerated(self):
+        (Path(self.tmp) / "knowledge").mkdir(parents=True, exist_ok=True)
+        (Path(self.tmp) / "knowledge" / "distilled.json").write_text(
+            json.dumps({"format": "spc-knowledge-distilled", "version": 1, "rules": []}), encoding="utf-8")
+        self.assertIsNone(K.load_distilled())
+        d = KA.distill_api({})
+        self.assertEqual(d["version"], K.DISTILL_VERSION)
+        self.assertTrue(d["rules"])
+
+
+class ExcludeCardTests(HomeCase):
+    """把卡片标为“测试 / 排除”：旁挂文件记录、不改卡片内容；不进汇总、规则、先验和问答；列表里带标记。"""
+
+    def test_exclude_and_restore(self):
+        self.no_builtin()
+        for cid in ("c1", "c2", "c3"):
+            md = {c["id"]: c for c in [K.parse_card(t) for t in [card_md("c1", "One"), card_md("c2", "Two"), card_md("c3", "Three")]]}
+            KA.save_api({"markdown": K.card_markdown(md[cid])})
+        f2 = Path(self.tmp) / "knowledge" / "cards" / "c2.md"
+        before = f2.read_bytes()
+        d0 = KA.distill_api({"rebuild": True})
+        self.assertIn("c2", d0["card_ids"])
+        self.assertIn("kb_arl0_multivariate", {r["id"] for r in d0["rules"]})
+        r = KA.exclude_api({"id": "c2", "excluded": True, "note": "测试卡"})
+        self.assertTrue(r["excluded"])
+        self.assertTrue(r["distilled"]["stale"])                  # 排除以后规则要重新提炼
+        self.assertEqual(f2.read_bytes(), before)                 # 卡片文件没改
+        lst = KA.list_api({})
+        self.assertEqual(lst["n_excluded"], 1)
+        self.assertEqual({c["id"]: c["excluded"] for c in lst["cards"]}, {"c1": False, "c2": True, "c3": False})
+        self.assertTrue(KA.get_api({"id": "c2"})["card"]["excluded"])
+        self.assertEqual(K.patterns()["n_cards"], 2)
+        d1 = KA.distill_api({})
+        self.assertNotIn("c2", d1["card_ids"])
+        self.assertTrue(all("c2" not in rr["cites"] for rr in d1["rules"]))
+        self.assertTrue(all(row["card_id"] != "c2" for row in d1["meta_table"]))
+        self.assertTrue(all(pc["cites"] != ["c2"] for pc in K.prior_cases()))
+        ans = K.local_answer("多元数据 ARL₀ 怎么设？")
+        self.assertNotIn("[c2]", json.dumps(ans, ensure_ascii=False))
+        KA.exclude_api({"id": "c2", "excluded": False})
+        self.assertEqual(K.patterns()["n_cards"], 3)
+        with self.assertRaises(InputError):
+            KA.exclude_api({"id": "nope"})
+        with self.assertRaises(InputError):
+            KA.exclude_api({"id": "c1", "excluded": "yes"})
+        self.assertIn("/api/knowledge/exclude", KA.ROUTES)
+        js = (Path(K.__file__).resolve().parents[1] / "static" / "knowledge.js").read_text(encoding="utf-8")
+        self.assertIn("/api/knowledge/exclude", js)
+        self.assertIn("测试/排除", js)
+
+
 class MetaPriorTests(HomeCase):
     def test_prior_hook(self):
         self.no_builtin()
@@ -557,7 +650,7 @@ class ExportRouteTests(HomeCase):
 
     def test_routes(self):
         self.assertEqual(set(KA.ROUTES), {f"/api/knowledge/{k}" for k in
-                                          ("list", "get", "save", "delete", "ingest", "patterns", "distill", "ask", "export")})
+                                          ("list", "get", "save", "delete", "ingest", "patterns", "distill", "ask", "export", "exclude")})
         self.assertGreaterEqual(KA.BIG_BODY["/api/knowledge/ingest"], 40 * 1024 * 1024 * 4 // 3)
         self.assertTrue(all(callable(f) for f in KA.ROUTES.values()))
         with self.assertRaises(InputError):

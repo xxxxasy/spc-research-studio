@@ -397,11 +397,15 @@ def plan_case(ds, req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
                 raise ValueError
         except (TypeError, ValueError):
             raise InputError(f"{label_zh}须为整数", field="phase1") from None
-        if n_units < 3:
-            raise InputError(f"数据只有 {n_units} {unit_zh}，不够分成第一阶段和第二阶段", field="phase1")
-        if not 2 <= phase1 < n_units:
-            raise InputError(f"{label_zh}须在 2–{n_units - 1} 之间（本数据共 {n_units} {unit_zh}，第二阶段至少留 1 {unit_zh}）",
-                             field="phase1")
+        # 有效范围和质量控制图页一样：2 到全部（等于全部时没有第二阶段，结果里会明确写出）
+        if n_units < 2:
+            raise InputError(f"数据只有 {n_units} {unit_zh}，不够估计控制限", field="phase1")
+        if not 2 <= phase1 <= n_units:
+            raise InputError(f"{label_zh}须在 2–{n_units} 之间（本数据共 {n_units} {unit_zh}；填 {n_units} 表示全部用来估计控制限，"
+                             f"没有第二阶段（监控段）；要留监控段请填 {n_units - 1} 以下）", field="phase1")
+        if phase1 == n_units:
+            reasons_zh.append(f"第一阶段用了全部 {n_units} {unit_zh}估计控制限：没有第二阶段（监控段），只做回顾性分析。")
+            reasons_en.append(f"Phase I uses all {n_units} {'subgroups' if subgrouped else 'points'}: there is no Phase II (monitoring) segment, only a retrospective analysis.")
     else:
         default = _default_phase1(n_units) if not subgrouped else int(min(max(10, n_units * 2 // 3), 50, n_units - 1))
         phase1 = preset.get("phase1")
@@ -520,6 +524,9 @@ def diagnose(ds, plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, List[st
         else:
             zh.append(f"第二阶段：{n2} 个{unit_zh}都没有报警（受控时按 ARL₀≈{a0} 预计约 {expected:.2g} 次误报）。")
             en.append(f"Phase II: no signal in {n2} {unit_en} (about {expected:.2g} false alarms expected at ARL₀≈{a0e}).")
+    else:
+        zh.append(f"没有第二阶段：第一阶段用了全部 {n_pts} 个{unit_zh}，这张图只是回顾性分析，没有用这组控制限监控新数据。")
+        en.append(f"No Phase II: Phase I uses all {n_pts} {unit_en}, so this is a retrospective analysis only; the limits were not used to monitor new data.")
     x = ds.numeric(plan["column"])
     x = x[np.isfinite(x)]
     from . import health
