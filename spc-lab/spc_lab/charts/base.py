@@ -38,29 +38,36 @@ class Param:
     lo_open: bool = False          # True 表示下界不可取
     choices: Tuple[str, ...] = field(default_factory=tuple)
 
+    def disp(self) -> str:
+        """报错里用的名字：界面上的中文名 + 内部名，例如“训练轮数（epochs）”；没有可读的中文名时写“参数 epochs ”。"""
+        lab = (self.label or "").strip()
+        if lab and lab != self.name and "$" not in lab and "\\" not in lab:
+            return f"{lab}（{self.name}）"
+        return f"参数 {self.name} "
+
     def coerce(self, v: Any) -> Any:
         if self.kind == "bool":
             if isinstance(v, bool):
                 return v
             if v in (0, 1, "0", "1", "true", "false", "True", "False"):
                 return str(v).lower() in ("1", "true")
-            raise ValueError(f"参数 {self.name} 须为真/假")
+            raise ValueError(f"{self.disp()}须为真/假")
         if self.kind == "choice":
             if v not in self.choices:
-                raise ValueError(f"参数 {self.name} 须为 {', '.join(self.choices)} 之一")
+                raise ValueError(f"{self.disp()}须为 {', '.join(self.choices)} 之一")
             return v
         try:
             x = int(v) if self.kind == "int" else float(v)
         except (TypeError, ValueError):
-            raise ValueError(f"参数 {self.name} 须为数字")
+            raise ValueError(f"{self.disp()}须为数字")
         if self.kind == "int" and float(v) != x:
-            raise ValueError(f"参数 {self.name} 须为整数")
+            raise ValueError(f"{self.disp()}须为整数")
         if x != x or x in (float("inf"), float("-inf")):
-            raise ValueError(f"参数 {self.name} 须为有限数字")
+            raise ValueError(f"{self.disp()}须为有限数字")
         if self.lo is not None and (x < self.lo or (self.lo_open and x == self.lo)):
-            raise ValueError(f"参数 {self.name} 须{'大于' if self.lo_open else '不小于'} {self.lo:g}")
+            raise ValueError(f"{self.disp()}须{'大于' if self.lo_open else '不小于'} {self.lo:g}")
         if self.hi is not None and x > self.hi:
-            raise ValueError(f"参数 {self.name} 须不大于 {self.hi:g}")
+            raise ValueError(f"{self.disp()}须不大于 {self.hi:g}")
         return x
 
     def schema(self) -> Dict[str, Any]:

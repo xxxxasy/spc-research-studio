@@ -217,7 +217,7 @@ function alNextAfter(r) {
 function alRequest() {
   const cols = [...$("alCols").selectedOptions].map(o => o.value);
   const req = { dataset: $("alDs").value, columns: cols, ref_rows: +$("alRef").value, method: $("alMethod").value,
-    arl0: +$("alArl0").value || alDefaultArl0(cols.length), window: +$("alWindow").value };
+    arl0: numIn("alArl0", alDefaultArl0(cols.length)), window: +$("alWindow").value };
   if ($("alAlarm").value) req.alarm = +$("alAlarm").value;
   else if ($("alAfter").value) req.after = +$("alAfter").value;
   if ($("alLabel").value) req.label = $("alLabel").value;

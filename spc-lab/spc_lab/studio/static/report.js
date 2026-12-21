@@ -102,8 +102,15 @@ function snapshot(out) {
 }
 function addToReport(outId, btn) {
   const target = REP_TARGETS[outId], out = $(outId);
+  // 旧结果（参数改了还没重算、这次输入有误没算成）或正在计算：不收进报告，免得和当前输入对不上
+  if (typeof ResultState !== "undefined" && !ResultState.canCollect(outId)) {
+    if (btn) { btn.disabled = true; btn.textContent = tr(ResultState.blockedText()); setTimeout(() => { btn.textContent = tr("＋ 加入报告"); }, 2500); }
+    return false;
+  }
   const blocks = snapshot(out);
   if (!blocks.length) return;
+  const rsCtx = typeof ResultState !== "undefined" ? ResultState.contextLine(outId) : "";
+  if (rsCtx) blocks.unshift({ type: "paragraph", text: rsCtx });
   const call = lastCallFor(target);
   const label = (call && ANALYSIS_NAMES[call.api]) || target.label;
   const ins = blocks.find(b => b.type === "insight");

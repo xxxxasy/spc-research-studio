@@ -159,8 +159,15 @@ function alogHasResult(out) { return !!(out && out.querySelector(".figure, table
 function addAnalysisLog(outId, btn) {
   const out = $(outId);
   if (!alogHasResult(out)) return null;
+  // 旧结果或正在计算时不记（resultstate.js）
+  if (typeof ResultState !== "undefined" && !ResultState.canCollect(outId)) {
+    if (btn) { const old = btn.textContent; btn.disabled = true; btn.textContent = alTr(ResultState.blockedText()); setTimeout(() => { btn.textContent = old; }, 2500); }
+    return null;
+  }
   const info = alogPageInfo(out, outId);
   const cap = alogCapture(out);
+  const rsCtx = typeof ResultState !== "undefined" ? ResultState.contextLine(outId) : "";
+  if (rsCtx) cap.blocks.unshift({ type: "paragraph", text: rsCtx });
   const ins = cap.blocks.find(b => b.type === "insight");
   const now = new Date();
   const label = info.part || info.page || alT("title");
@@ -169,7 +176,7 @@ function addAnalysisLog(outId, btn) {
     title: label + (ins && ins.headline ? "：" + ins.headline.slice(0, 60) : ""),
     page: info.page, part: info.part, pageId: info.pageId, out: outId,
     time: now.toLocaleString(), iso: now.toISOString(), lang: typeof LANG !== "undefined" ? LANG : "zh",
-    note: "", collapsed: false, params: alogParams(out),
+    note: "", collapsed: false, params: alogParams(out), context: rsCtx || undefined,
     html: cap.html, figs: cap.figs, blocks: cap.blocks,
     config: info.call ? { api: info.call.api, request: info.call.request } : null,
   };

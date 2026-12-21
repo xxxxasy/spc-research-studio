@@ -95,9 +95,9 @@ function nnTrainRows() {
   if (nnVal("nnSource") === "dataset") {
     const ds = typeof DATASETS !== "undefined" ? DATASETS.find(d => d.id === nnVal("nnDs")) : null;
     const ph1 = +nnVal("nnPhase1") || (ds ? Math.floor(ds.rows / 2) : 300);
-    return Math.max(20, Math.round(ph1 * (+nnVal("nnFrac") || 0.7)));
+    return Math.max(20, Math.round(ph1 * numIn("nnFrac", 0.7)));
   }
-  return +nnVal("nnNTrain") || 600;
+  return numIn("nnNTrain", 600);
 }
 const nnVal = (id) => { const e = $(id); return e ? e.value : ""; };
 
@@ -604,12 +604,12 @@ function nnTrainRequest() {
     req.dataset = nnVal("nnDs");
     req.columns = [...$("nnCols").selectedOptions].map(o => o.value);
     if (nnVal("nnPhase1") !== "") req.phase1 = +nnVal("nnPhase1");
-    req.train_frac = +nnVal("nnFrac") || 0.7;
+    req.train_frac = numIn("nnFrac", 0.7);
   } else {
     req.process = { model: nnVal("nnModel"), phi: +nnVal("nnPhi"), noise: "normal", dim: NN.p, corr: +nnVal("nnCorr"), corr_type: "equi", shift_dir: "first" };
     const ft = nnVal("nnFault");
-    req.fault = ft === "none" ? { type: "none" } : { type: ft, delta: +nnVal("nnDelta"), tau: +nnVal("nnTau") || 101 };
-    req.length = +nnVal("nnLen") || 300;
+    req.fault = ft === "none" ? { type: "none" } : { type: ft, delta: +nnVal("nnDelta"), tau: numIn("nnTau", 101) };
+    req.length = numIn("nnLen", 300);
   }
   return req;
 }
@@ -626,6 +626,7 @@ async function nnTrain() {
     NN.result = r; NN.resultArch = JSON.stringify(NN.arch);
     msg.className = "msg ok"; msg.textContent = T("完成。");
     nnRenderResult();
+    if (typeof ResultState !== "undefined") ResultState.done("nn");   // 新结果画好了：去掉“旧结果”标记
   } catch (e) { fail(btn, msg, e); }
   NN.busy = false; btn.disabled = !NN.info || !NN.info.ok;
 }

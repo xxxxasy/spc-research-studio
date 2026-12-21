@@ -96,14 +96,15 @@ def validate_api(req: Dict[str, Any]) -> Dict[str, Any]:
 def _train_params(req: Dict[str, Any], arch: Dict[str, Any], budget: Dict[str, Any]) -> Dict[str, Any]:
     t = req.get("train") if isinstance(req.get("train"), dict) else {}
     return {"arch": nnarch.canonical(arch),
-            "epochs": _num(t, "epochs", 60, 1, budget["epochs"], int),
-            "lr": _num(t, "lr", 0.003, 1e-6, 1.0),
-            "batch": _num(t, "batch", 64, 4, 1024, int),
-            "patience": _num(t, "patience", 10, 1, 500, int),
-            "weight_decay": _num(t, "weight_decay", 1e-4, 0.0, 1.0),
-            "n_train": _num(t, "n_train", 600, 50, 5000, int),
-            "smooth": _num(t, "smooth", 1.0, 0.01, 1.0),
-            "seed": _num(t, "seed", 1, 0, 10**6, int)}
+            # label 用界面上的名字，报错写成“训练样本 N 须在 50–5000 之间”而不是内部字段名
+            "epochs": _num(t, "epochs", 60, 1, budget["epochs"], int, label="最多训练轮数"),
+            "lr": _num(t, "lr", 0.003, 1e-6, 1.0, label="学习率"),
+            "batch": _num(t, "batch", 64, 4, 1024, int, label="小批量大小"),
+            "patience": _num(t, "patience", 10, 1, 500, int, label="早停耐心"),
+            "weight_decay": _num(t, "weight_decay", 1e-4, 0.0, 1.0, label="权重衰减"),
+            "n_train": _num(t, "n_train", 600, 50, 5000, int, label="训练样本 N"),
+            "smooth": _num(t, "smooth", 1.0, 0.01, 1.0, label="EWMA 平滑 λ"),
+            "seed": _num(t, "seed", 1, 0, 10**6, int, label="随机种子")}
 
 
 def _check_time(info, params, n_win, budget):

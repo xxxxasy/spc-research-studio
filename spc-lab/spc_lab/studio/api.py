@@ -24,19 +24,56 @@ LIMITS = {"dim": 20, "length": 5000, "charts": 8, "deltas": 12, "n_cal": 20000, 
 
 
 class InputError(ValueError):
-    """用户输入不合法（返回给网页显示，不是程序错误）。"""
+    """用户输入不合法（返回给网页显示，不是程序错误）。field：出错的请求字段名（网页据此把报错贴到对应的输入框旁）。"""
+
+    def __init__(self, msg: str = "", field: Optional[str] = None):
+        super().__init__(msg)
+        self.field = field
 
 
-def _num(d: Dict[str, Any], key: str, default, lo=None, hi=None, kind=float):
+def num_text(v) -> str:
+    """把界限写成普通人看得懂的数：整数不带“.0”，100000 以上的整万、整亿写成“10 万”“10 亿”，其余按 %g。"""
+    x = float(v)
+    if math.isfinite(x) and x == int(x):
+        i = int(x)
+        if abs(i) >= 100000000 and i % 100000000 == 0:
+            return f"{i // 100000000} 亿"
+        if abs(i) >= 100000 and i % 10000 == 0:
+            return f"{i // 10000} 万"
+        return str(i)
+    return f"{x:g}"
+
+
+def range_text(lo=None, hi=None) -> str:
+    """“须在 1–5000 之间”“须大于 0、不超过 10 亿”这样的范围说明（不带主语）。很小的正下界（≤ 1e-6）当作“大于 0”。"""
+    tiny = lo is not None and 0 < float(lo) <= 1e-6
+    if tiny and hi is None:
+        return "须大于 0"
+    if tiny:
+        return f"须大于 0、不超过 {num_text(hi)}"
+    if lo is None and hi is None:
+        return "须为数字"
+    if lo is None:
+        return f"须不超过 {num_text(hi)}"
+    if hi is None:
+        return f"须不小于 {num_text(lo)}"
+    return f"须在 {num_text(lo)}–{num_text(hi)} 之间"
+
+
+def _num(d: Dict[str, Any], key: str, default, lo=None, hi=None, kind=float, label: Optional[str] = None):
+    """读一个数字字段并检查范围。label 是界面上的名字（例如“标准差”），报错时用它代替内部字段名。"""
+    name = label or f"{key} "
+    if label and not ("\u4e00" <= label[-1] <= "\u9fff" or label[-1] in "）」”"):
+        name = label + " "      # “训练样本 N 须在……”：以字母、符号结尾的名字后面空一格
     v = d.get(key, default)
     try:
         v = kind(v)
     except (TypeError, ValueError):
-        raise InputError(f"{key} 须为数字")
-    if kind is float and v != v:
-        raise InputError(f"{key} 须为数字")
+        raise InputError(f"{name}须为{'整数' if kind is int else '数字'}", field=key)
+    if kind is float and (v != v or v in (float("inf"), float("-inf"))):
+        raise InputError(f"{name}须为数字", field=key)
     if (lo is not None and v < lo) or (hi is not None and v > hi):
-        raise InputError(f"{key} 须在 {lo}–{hi} 之间")
+        raise InputError(f"{name}{range_text(lo, hi)}", field=key)
     return v
 
 
@@ -533,9 +570,13 @@ def data_simulate(req: Dict[str, Any]) -> Dict[str, Any]:
     """按"模拟"页的过程与故障设置生成一个数据集，供控制图、能力分析、检验使用。"""
     process = parse_process(req.get("process", {}))
     fault = parse_fault(req.get("fault", {}), process=process)
-    length = _num(req, "length", 300, 10, LIMITS["length"] * 20, int)
-    seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
-    shift, scale = _num(req, "mean", 0.0, -1e9, 1e9), _num(req, "sd", 1.0, 1e-12, 1e9)
+    length = _num(req, "length", 300, 10, LIMITS["length"] * 20, int, label="行数")
+    seed = _num(req, "seed", 1, 0, 2**31 - 1, int, label="随机种子")
+    shift = _num(req, "mean", 0.0, -1e9, 1e9, label="均值")
+    sd = req.get("sd", 1.0)
+    if isinstance(sd, (int, float)) and not isinstance(sd, bool) and sd == 0:
+        raise InputError("标准差须大于 0（标准差为 0 时数据全相同，没法做控制图和能力分析）", field="sd")
+    scale = _num(req, "sd", 1.0, 1e-12, 1e9, label="标准差")
     x = simulate_path(process, length, seed, fault) * scale + shift
     cols: Dict[str, Any] = {"t": np.arange(1, length + 1, dtype=float)}
     if x.ndim == 1:

@@ -51,6 +51,11 @@ class NNArchError(ValueError):
 
 
 # ====================================================================== 结构：读入、检查、推形状
+def _range_text(lo, hi) -> str:
+    from .api import range_text   # 延迟导入，避免循环引用
+    return range_text(lo, hi)
+
+
 def _int(v: Any, name: str, lo: int, hi: int, where: str) -> int:
     try:
         x = int(v)
@@ -59,7 +64,7 @@ def _int(v: Any, name: str, lo: int, hi: int, where: str) -> int:
     except (TypeError, ValueError):
         raise NNArchError(f"{where}：{name} 须为整数")
     if not lo <= x <= hi:
-        raise NNArchError(f"{where}：{name} 须在 {lo}–{hi} 之间")
+        raise NNArchError(f"{where}：{name} {_range_text(lo, hi)}")
     return x
 
 
@@ -69,7 +74,7 @@ def _float(v: Any, name: str, lo: float, hi: float, where: str) -> float:
     except (TypeError, ValueError):
         raise NNArchError(f"{where}：{name} 须为数字")
     if not (math.isfinite(x) and lo <= x <= hi):
-        raise NNArchError(f"{where}：{name} 须在 {lo:g}–{hi:g} 之间")
+        raise NNArchError(f"{where}：{name} {_range_text(lo, hi)}")
     return x
 
 

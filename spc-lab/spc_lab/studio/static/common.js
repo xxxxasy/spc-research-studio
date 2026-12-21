@@ -15,13 +15,27 @@ const svgEl = (tag, attrs = {}) => { const e = document.createElementNS("http://
 async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error: `服务器返回 ${r.status}` }));
-  if (!r.ok) throw new Error(j.error || `服务器返回 ${r.status}`);
+  if (!r.ok) { const err = new Error(j.error || `服务器返回 ${r.status}`); if (j.field) err.field = j.field; throw err; }
   if (typeof recordCall === "function") recordCall(url, body);
   if (typeof recordResult === "function") recordResult(url, j);
   return j;
 }
-function busy(btn, msgEl, text) { btn.disabled = true; msgEl.className = "msg"; msgEl.textContent = text; }
-function fail(btn, msgEl, e) { btn.disabled = false; msgEl.className = "msg err"; msgEl.textContent = e.message; }
+// busy / fail 顺带通知 resultstate.js：结果区标“计算中”，失败时继续标“旧结果”，报错贴到对应的输入框旁
+function busy(btn, msgEl, text) {
+  if (typeof ResultState !== "undefined") try { ResultState.onBusy(btn); } catch (e) { console.error(e); }
+  btn.disabled = true; msgEl.className = "msg"; msgEl.textContent = text;
+}
+function fail(btn, msgEl, e) {
+  msgEl.className = "msg err"; msgEl.textContent = e.message;
+  if (typeof ResultState !== "undefined") try { ResultState.onFail(btn, msgEl, e); } catch (err) { console.error(err); }
+  btn.disabled = false;
+}
+// 读数字输入框：空着才用默认值；填了什么就按填的值发给后端（0、负数等不合法的值由后端拒绝并说明），不再用 “|| 默认值” 悄悄替换
+function numIn(id, def) {
+  const e = typeof id === "string" ? $(id) : id;
+  const v = e ? String(e.value ?? "").trim().replace("−", "-") : "";
+  return v === "" ? def : Number(v);
+}
 
 // ---------------------------------------------------------------- 画图
 // 统一的论文风格：浅色网格、故障段浅橙底色、控制限红色虚线并标注数值、报警点红色实心点

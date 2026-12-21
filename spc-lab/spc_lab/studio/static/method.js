@@ -469,7 +469,7 @@ function methodDefinition() {
   return {
     kind: METHOD_KIND === "code" ? "code" : "formula",
     text: $("methodText").value, params: methodReadParams(), direction: $("methodDir").value,
-    dim: +$("methodDim").value || 1, name: $("methodName").value.trim(), description: $("methodDesc").value.trim(),
+    dim: numIn("methodDim", 1), name: $("methodName").value.trim(), description: $("methodDesc").value.trim(),
     formula_tex: ($("methodTex") ? $("methodTex").value : "").split("\n").map(s => s.trim()).filter(Boolean),
     notes: $("methodNotes") ? $("methodNotes").value.trim() : "",
   };
@@ -648,7 +648,7 @@ function methodGenBody() {
   const txt = $("methodText").value.trim();
   if (txt && txt !== METHOD_TEMPLATES.formula.trim() && txt !== METHOD_TEMPLATES.code.trim()) formulas.push(txt);
   return { description: $("methodDesc").value.trim(), formula: formulas.join("\n\n"), notes: $("methodNotes").value.trim(),
-    dim: +$("methodDim").value || 1, direction: $("methodDir").value, params: methodReadParams() };
+    dim: numIn("methodDim", 1), direction: $("methodDir").value, params: methodReadParams() };
 }
 
 async function methodAiGenerate() {
