@@ -236,7 +236,12 @@ class DemoModeTests(KeepStoreClean):
         code, text = d.dispatch("POST", "/api/data/upload", b"a,b\n1,2\n3,4\n", "x.csv")
         self.assertEqual(code, 200, text)
         tok = json.loads(text)["token"]
-        code, text = d.dispatch("POST", "/api/data/import", json.dumps({"token": tok, "name": "打包测试导入"}))
+        import os as _os
+        import tempfile as _tf
+        from unittest import mock as _mock
+        with _tf.TemporaryDirectory() as home, _mock.patch.dict(_os.environ, {"SPC_LAB_HOME": home}):
+            # 导入后会按设置自动存进“我的数据集”：用临时个人目录，不碰电脑上的真实数据集库
+            code, text = d.dispatch("POST", "/api/data/import", json.dumps({"token": tok, "name": "打包测试导入"}))
         self.assertEqual(code, 200, text)
         ds = json.loads(text)["dataset"]["id"]
         self.assertEqual(d.dispatch("POST", "/api/data/delete", {"dataset": ds})[0], 200)
