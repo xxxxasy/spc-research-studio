@@ -16,6 +16,27 @@ if HAVE_NUMPY:
     from spc_lab.studio.store import STORE
 
 
+# 导入后会按设置自动存进“我的数据集”：用临时个人目录，不碰电脑上的真实数据集库
+import os as _os
+import shutil as _shutil
+import tempfile as _tempfile
+_HOME = {}
+
+
+def setUpModule():
+    _HOME["old"] = _os.environ.get("SPC_LAB_HOME")
+    _HOME["tmp"] = _tempfile.mkdtemp()
+    _os.environ["SPC_LAB_HOME"] = _HOME["tmp"]
+
+
+def tearDownModule():
+    if _HOME.get("old") is None:
+        _os.environ.pop("SPC_LAB_HOME", None)
+    else:
+        _os.environ["SPC_LAB_HOME"] = _HOME["old"]
+    _shutil.rmtree(_HOME.get("tmp", ""), ignore_errors=True)
+
+
 @unittest.skipUnless(HAVE_NUMPY, "需要 numpy")
 class AnalysisApiTests(unittest.TestCase):
     @classmethod
