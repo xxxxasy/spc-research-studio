@@ -180,6 +180,48 @@ class MultivariateDefaultArl0(unittest.TestCase):
         self.assertNotIn('nnNum("nnTarget", 200', nn)
 
 
+class DelayColumnsAndInControlRow(unittest.TestCase):
+    """F6 与第 6 条：CED 口径下 δ = 0 一行给在控 ARL₀；“中位数”分成延迟中位数（与 CED 同口径）和报警时刻中位数。"""
+
+    def test_compare_delay_median(self):
+        from spc_lab.studio import compare
+        r = compare.simulation({"process": {"dim": 1}, "charts": [{"type": "shewhart"}],
+                                "fault": {"type": "mean_shift", "tau": 100, "deltas": [3]}, "target_arl0": 370,
+                                "n_cal": 300, "n_val": 300, "n_oc": 400, "seed": 2})
+        o = r["results"][0]["oc"][0]
+        self.assertLess(o["delay_median"], 5)          # 从故障起点算：δ = 3 时约 2
+        self.assertGreaterEqual(o["median"], 99)       # 报警时刻中位数从第 1 点算
+        self.assertLess(abs(o["delay_median"] - o["ced"]), 2)
+
+    def test_sweep_in_control_row_and_exports(self):
+        from spc_lab.studio import sweep
+        s = sweep.sweep({"process": {"dim": 1}, "charts": [{"type": "shewhart"}], "fault": {"type": "mean_shift", "tau": 50},
+                         "grid": {"deltas": [0, 3]}, "precision": "fast", "seed": 3})
+        self.assertEqual(s["metric"], "ced")
+        row0 = s["charts"][0]["rows"][0]
+        tex = s["exports"]["latex"]
+        line0 = [ln for ln in tex.splitlines() if ln.startswith("0.00 &")][0]
+        self.assertIn(f"{row0['arl']:.1f}", line0)      # δ = 0 一行是复核的 ARL₀，不是 δ = 0 时的 CED
+        self.assertIn("in-control ARL$_0$", tex)
+        self.assertIn("ced_median", s["exports"]["csv"].splitlines()[0])
+        self.assertLess(s["charts"][0]["rows"][1]["ced_median"], 5)
+
+    def test_metrics_ced_median(self):
+        from spc_lab.engine.metrics import RunLengths, summarize
+        rl = RunLengths(np.array([5, 60, 61, 70, 1000]), np.array([True, True, True, True, False]), 1000, tau=60)
+        s = summarize(rl)
+        self.assertEqual(s["ced_median"], 6.5)          # 存活：60、61、70、1000 → 延迟 1、2、11、941，中位数 6.5
+
+    def test_front_end_labels(self):
+        from pathlib import Path
+        st = Path(__file__).resolve().parents[1] / "spc_lab/studio/static"
+        cmp = (st / "cmp.js").read_text("utf-8")
+        self.assertIn("延迟中位数", cmp)
+        self.assertIn("报警时刻中位数（从第 1 点算）", cmp)
+        sw = (st / "sweep.js").read_text("utf-8")
+        self.assertIn('const k0 = d === 0 ? "arl" : key', sw)
+
+
 def json_text(obj):
     import json
     return json.dumps(obj, ensure_ascii=False)

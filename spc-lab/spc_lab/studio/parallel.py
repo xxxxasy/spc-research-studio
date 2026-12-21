@@ -261,6 +261,7 @@ def sweep_chart(task: Dict[str, Any]) -> Dict[str, Any]:
                "mrl": _r(s["median"]), "n": n_oc, "censored": _r(s["censored"])}
         if tau > 1:
             row.update({"ced": _r(s.get("restricted_ced")), "ced_se": _r(s.get("ced_mcse")),
+                        "ced_median": _r(s.get("ced_median")),     # 与 CED 同口径的延迟中位数（mrl 从第 1 点算）
                         "p_false_before_tau": _r(s.get("p_alarm_before_tau"))})
             if steady == "cyclic" and fault.delta != 0:
                 try:

@@ -126,7 +126,10 @@ def _rl_metrics(rl: RunLengths, window: int) -> Dict[str, Any]:
     det = rl.event & surv & (delay <= window)
     n_surv = int(surv.sum())
     rate = float(det.sum() / n_surv) if n_surv else None
+    # median：从第 1 个观测算起的运行长度中位数（报警时刻）；delay_median：从故障起点算起的检测延迟中位数，
+    # τ > 1 时与 CED、SDRL 同一口径（只计 τ 之后才报警的运行）。τ = 1 时两者相同。
     out = {"arl": s["restricted_mean"], "mcse": s["mcse"], "sdrl": s["sd"], "median": s["median"], "q90": s["q90"],
+           "delay_median": s.get("ced_median") if tau > 1 else s["median"],
            "censored": s["censored"], "detect_rate": rate,
            "detect_rate_se": math.sqrt(rate * (1 - rate) / n_surv) if n_surv and rate is not None else None}
     if tau > 1:

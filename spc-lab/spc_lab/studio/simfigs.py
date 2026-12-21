@@ -191,7 +191,8 @@ def fig_arl(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
                 dl = (rl.run_length[surv] - ctx.tau + 1).astype(float)
                 if dl.size > 1:
                     row.update({"ced": _r(dl.mean()), "ced_se": _r(dl.std(ddof=1) / math.sqrt(dl.size)),
-                                "ced_sd": _r(dl.std(ddof=1)), "ced_sd_se": _r(_sdrl_se(dl))})
+                                "ced_sd": _r(dl.std(ddof=1)), "ced_sd_se": _r(_sdrl_se(dl)),
+                                "ced_median": _r(np.median(dl))})     # 与 CED 同口径；mrl 是从第 1 点算的报警时刻中位数
                 row["p_false_before_tau"] = _r(np.mean(rl.event & (rl.run_length < ctx.tau)))
             rows.append(row)
         out.append({"name": chart.label(), "h": _r(h, 8), "rows": rows})

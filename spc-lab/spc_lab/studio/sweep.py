@@ -467,7 +467,7 @@ def sweep_csv(res: Dict[str, Any]) -> str:
     head = ["chart", "h", "calibration_method", "calibration_arl0", "calibration_se", "target_arl0", "delta",
             "arl", "se", "sdrl", "mrl", "n", "censored"]
     has_ss = any("steady_ced" in row for c in res["charts"] for row in c["rows"])
-    head += ["ced", "ced_se"] if tau_gt1 else []
+    head += ["ced", "ced_se", "ced_median"] if tau_gt1 else []     # mrl 从第 1 个观测算起；ced_median 从故障起点算、只计 τ 之后报警的运行
     head += ["steady_ced", "steady_ced_se"] if has_ss else []
     head += ["arl_markov"] if has_mk else []
     w.writerow(head)
@@ -480,7 +480,7 @@ def sweep_csv(res: Dict[str, Any]) -> str:
                     _num_or_blank(row.get("sdrl")), _num_or_blank(row.get("mrl")), _num_or_blank(row.get("n")),
                     _num_or_blank(row.get("censored"))]
             if tau_gt1:
-                line += [_num_or_blank(row.get("ced")), _num_or_blank(row.get("ced_se"))]
+                line += [_num_or_blank(row.get("ced")), _num_or_blank(row.get("ced_se")), _num_or_blank(row.get("ced_median"))]
             if has_ss:
                 line += [_num_or_blank(row.get("steady_ced")), _num_or_blank(row.get("steady_ced_se"))]
             if has_mk:
@@ -526,7 +526,9 @@ def sweep_latex(res: Dict[str, Any]) -> str:
              r"\begin{table}[htbp]", r"\centering",
              r"\caption{" + (("Cyclic steady-state delay" if key == "steady_ced" else "Conditional expected delay") if ced else "ARL") + f" profile under {_tex(res.get('fault_type', 'mean_shift'))}"
              + f" after calibrating every chart to ARL$_0$ = {_f(target, 1) if target else '--'} ({method}). "
-             + "Monte Carlo standard errors in parentheses; bold marks the smallest value at each shift.}",
+             + "Monte Carlo standard errors in parentheses; bold marks the smallest value at each shift"
+             + ("; the $\\delta = 0$ row is the independently verified in-control ARL$_0$ (run length from the first observation)"
+                if ced and 0 in [float(d) for d in deltas] else "") + ".}",
              r"\label{tab:arl-sweep}",
              r"\begin{tabular}{l" + "c" * len(charts) + "}", r"\toprule",
              r"$\delta$ & " + " & ".join(_tex(c.get("name", "")) for c in charts) + r" \\",
@@ -534,12 +536,14 @@ def sweep_latex(res: Dict[str, Any]) -> str:
              r"$h$ & " + " & ".join(f"{float(c['h']):.4f}" if c.get("h") is not None else "--" for c in charts) + r" \\",
              r"\midrule"]
     for fi, d in enumerate(deltas):
-        vals = [c["rows"][fi].get(key) for c in charts]
+        # δ = 0 一行固定给复核的在控 ARL₀（从第 1 个观测算起）：CED / 循环稳态口径在 δ = 0 时不是 ARL₀
+        k, sk = ("arl", "se") if d == 0 else (key, sek)
+        vals = [c["rows"][fi].get(k) for c in charts]
         finite = [v for v in vals if v is not None]
         bmin = min(finite) if (finite and d != 0 and len(charts) > 1) else None
         cells = []
         for c, v in zip(charts, vals):
-            txt = f"{_fmt_arl(v)} ({_fmt_se(c['rows'][fi].get(sek))})"
+            txt = f"{_fmt_arl(v)} ({_fmt_se(c['rows'][fi].get(sk))})"
             cells.append(r"\textbf{" + txt + "}" if bmin is not None and v == bmin else txt)
         lines.append(f"{float(d):.2f} & " + " & ".join(cells) + r" \\")
     lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}", ""]

@@ -306,7 +306,7 @@ const I18N_DICT = {
   "在控性能": "In-control performance",
   "ARL₀ ± 误差": "ARL₀ ± error",
   "与目标之比": "Ratio to target",
-  "与最优者之差（成对）": "Difference from best (paired)",
+  "与最优者之差（成对）": "Difference from best (paired)", "延迟中位数": "Median delay", "报警时刻中位数（从第 1 点算）": "Median alarm time (from point 1)",
   "最优": "best",
   "（显著）": " (significant)",
   "（不显著）": " (not significant)",

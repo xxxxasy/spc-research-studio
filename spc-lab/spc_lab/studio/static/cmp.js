@@ -127,13 +127,16 @@ function renderSim(r, out) {
     r.results.map(x => [x.display || x.name, fmt(x.h, 4), pm(x.arl0, x.arl0_mcse, 4), fmt(x.arl0_ratio, 3), { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" }[x.status] || x.status, pct(x.p_false_in_window)])));
   r.best.forEach((bb, j) => {
     out.append(el("h2", { style: "margin-top:14px" }, `δ = ${bb.delta}`));
-    out.append(table(["控制图", `${K} ± 误差`, "SDRL", "中位数", `${r.window} 点内检出率`, "与最优者之差（成对）"].concat(r.tau > 1 ? ["故障前误报"] : []),
+    out.append(table(["控制图", `${K} ± 误差`, "SDRL", "延迟中位数", `${r.window} 点内检出率`, "与最优者之差（成对）"].concat(r.tau > 1 ? ["报警时刻中位数（从第 1 点算）", "故障前误报"] : []),
       r.results.map(x => { const o = x.oc[j], v = o.vs_best;
         const best = x.name === bb.best;
-        return [best ? `★ ${x.display || x.name}` : (x.display || x.name), pm(o[key], key === "ced" ? o.ced_mcse : o.mcse), fmt(key === "ced" ? o.ced_sd : o.sdrl, 3), o.median ?? "—", pct(o.detect_rate),
+        return [best ? `★ ${x.display || x.name}` : (x.display || x.name), pm(o[key], key === "ced" ? o.ced_mcse : o.mcse), fmt(key === "ced" ? o.ced_sd : o.sdrl, 3), (r.tau > 1 ? o.delay_median : (o.delay_median ?? o.median)) ?? "—", pct(o.detect_rate),
                 best ? "最优" : v ? `${v.diff > 0 ? "+" : ""}${fmt(v.diff, 3)} ± ${fmt(v.se, 2)}${v.significant ? "（显著）" : "（不显著）"}` : "—"]
-               .concat(r.tau > 1 ? [pct(o.p_false_before_tau)] : []); })));
+               .concat(r.tau > 1 ? [o.median ?? "—", pct(o.p_false_before_tau)] : []); })));
   });
+  out.append(el("p", { class: "small" }, r.tau > 1
+    ? `${K}、SDRL 和延迟中位数都从故障起点（第 ${r.tau} 个点）算起，只计故障开始之后才报警的运行；“报警时刻中位数”从第 1 个点算起，包括故障前就误报的运行。`
+    : "延迟中位数即运行长度的中位数（故障从第 1 个点开始）。"));
   const loc = r.localization;
   if (loc) {
     out.append(el("h2", { style: "margin-top:14px" }, "故障定位"));
@@ -168,9 +171,9 @@ function renderLabeled(r, out) {
 function cmpCsv(r) {
   let head, rows;
   if (r.mode === "simulation") {
-    head = ["chart", "h", "arl0", "arl0_mcse", "status", "delta", r.metric, "mcse", "sdrl", "median", "detect_rate", "diff_vs_best", "diff_se", "significant"];
+    head = ["chart", "h", "arl0", "arl0_mcse", "status", "delta", r.metric, "mcse", "sdrl", "delay_median", "alarm_time_median", "detect_rate", "diff_vs_best", "diff_se", "significant"];
     rows = r.results.flatMap(x => x.oc.map(o => [x.name, x.h, x.arl0, x.arl0_mcse, x.status, o.delta, o[r.metric], r.metric === "ced" ? o.ced_mcse : o.mcse,
-      r.metric === "ced" ? o.ced_sd : o.sdrl, o.median, o.detect_rate, o.vs_best?.diff, o.vs_best?.se, o.vs_best?.significant]));
+      r.metric === "ced" ? o.ced_sd : o.sdrl, o.delay_median, o.median, o.detect_rate, o.vs_best?.diff, o.vs_best?.se, o.vs_best?.significant]));
   } else {
     head = ["chart", "h", "segments_detected", "n_segments", "mean_delay", "median_delay", "detect_rate_points", "false_alarms", "false_alarm_rate", "empirical_arl0", "localization_accuracy"];
     rows = r.results.map(x => [x.name, x.h, x.segments_detected, x.n_segments, x.mean_delay, x.median_delay, x.detect_rate_points, x.false_alarms, x.false_alarm_rate, x.empirical_arl0, x.localization?.accuracy]);
