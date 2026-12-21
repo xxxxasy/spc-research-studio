@@ -330,14 +330,23 @@ function renderEstimated(res, out) {
   out.append(el("p", { class: "small" }, res.explain.zh));
   renderFailed(out, res.failed);
   const st = res.settings, limName = { known: "代入法", aarl: "AARL 调整", gicp: "GICP 调整", bootstrap: "自助法调整" };
+  // 每张图实际用的途径（精确 / 模拟 / 逐份循环）：设置行按实际情况写，不再一律写“模拟途径”
+  const routeName = { exact: "精确途径", stack: "模拟途径", loop: "逐份循环" };
+  const routes = [...new Set(res.results.map(r => r.route))];
+  const simRoutes = routes.filter(x => x !== "exact");
+  const routeTxt = !routes.length ? "" : routes.length === 1 ? `（${routeName[routes[0]] || routes[0]}）` : "（各图的途径见表）";
+  const innerTxt = !simRoutes.length ? "精确途径没有内层模拟" :
+    `每份 ${st.inner} 条第二阶段路径${simRoutes.length < routes.length ? "（模拟途径与逐份循环用；精确途径没有内层模拟）" : ""}`;
   out.append(el("p", { class: "small" }, `第一阶段 m = ${st.m}${st.n > 1 ? ` 个子组（n = ${st.n}）` : " 个个体观测"} · σ 估计 ${st.sigma_est} · `
-    + `${st.reps} 份第一阶段样本 · 每份 ${st.inner} 条第二阶段路径（模拟途径）· ε = ${st.eps}，p = ${st.p} · 用时 ${res.seconds} 秒`));
-  const head = ["控制图", "控制限", "h（中位）", "AARL₀", "SDARL₀", "10% / 50% / 90%", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})`];
+    + `${st.reps} 份第一阶段样本${routeTxt} · ${innerTxt} · ε = ${st.eps}，p = ${st.p} · 用时 ${res.seconds} 秒`));
+  const head = ["控制图", "途径", "控制限", "h（中位）", "AARL₀", "SDARL₀", "10% / 50% / 90%", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})`];
+  // AARL / GICP 调整限是在同一批第一阶段样本上求出的：调整后的 AARL₀（或 P 值）按构造等于目标，不是独立验证
+  const byBuild = "（调整后，按构造等于目标，不是独立验证）";
   out.append(table(head, res.results.map(r => [
-    r.name, limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
-    ciTxt(r.ic.aarl, r.ic.aarl_se, 1), fmt(r.ic.sdarl, 1),
+    r.name, routeName[r.route] || r.route || "—", limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
+    ciTxt(r.ic.aarl, r.ic.aarl_se, 1) + (r.limits === "aarl" ? byBuild : ""), fmt(r.ic.sdarl, 1),
     `${fmt(r.ic.q10, 1)} / ${fmt(r.ic.q50, 1)} / ${fmt(r.ic.q90, 1)}`,
-    ciTxt(r.ic.p_below, r.ic.p_below_se, 3)])));
+    ciTxt(r.ic.p_below, r.ic.p_below_se, 3) + (r.limits === "gicp" ? byBuild : "")])));
   if (res.deltas.some(d => d !== 0)) {
     const ds = res.results[0].oc.map(o => o.delta);
     const ced = res.oc_kind === "CED";

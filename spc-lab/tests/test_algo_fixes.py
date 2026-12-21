@@ -407,6 +407,24 @@ class NaNStatistics(unittest.TestCase):
         check_stat(np.array([np.inf, 1.0]), "x", 1)      # +∞ 不报错（视为超出控制限）
 
 
+class EstimatedModeDisplay(unittest.TestCase):
+    """第 11 条：估计参数模式的设置行按实际途径显示；AARL 调整后的 AARL₀ 标明按构造等于目标。"""
+
+    def test_route_returned_and_labelled(self):
+        from pathlib import Path
+        from spc_lab.engine import estimated
+        st = estimated.parse_settings({"m": 50, "n": 1, "sigma_est": "mr", "limits": "aarl"}, 1)
+        st.update(reps=40)
+        out = estimated.evaluate(ProcessSpec(), [ChartSpec(type="shewhart")], [1.0], 370.0, st, 3, "fast")
+        r = out["results"][0]
+        self.assertEqual(r["route"], "exact")
+        self.assertAlmostEqual(r["ic"]["aarl"], 370.0, delta=0.5)      # 按构造等于目标
+        js = (Path(__file__).resolve().parents[1] / "spc_lab/studio/static/sim.js").read_text("utf-8")
+        self.assertNotIn("条第二阶段路径（模拟途径）·", js)
+        self.assertIn("（调整后，按构造等于目标，不是独立验证）", js)
+        self.assertIn('routeName = { exact: "精确途径", stack: "模拟途径", loop: "逐份循环" }', js)
+
+
 def json_text(obj):
     import json
     return json.dumps(obj, ensure_ascii=False)
