@@ -262,6 +262,7 @@ async function kbLoadList() {
     fill("kbFSource", r.facets.sources.map(s => [s, KB_SOURCE[s] || s]));
     const info = $("kbListInfo");
     if (info) info.textContent = `共 ${r.total} 张卡片：内置 ${r.n_builtin} 张、你的 ${r.n_user} 张（存放在 ${r.user_dir}）。`
+      + (r.n_excluded ? `其中 ${r.n_excluded} 张标为“测试/排除”，不参与汇总和规则。` : "")
       + (r.builtin_dir_found ? "" : "没找到仓库里的内置卡片文件夹。")
       + (r.distilled && r.distilled.built ? (r.distilled.stale ? " 卡片有变动，规则需要重新提炼。" : "") : " 还没有提炼规则。");
     kbRenderList();
@@ -290,6 +291,8 @@ function kbRenderList() {
   const rows = list.map(c => {
     const src = el("span"); src.append(kbTag(KB_SOURCE[c.source] || c.source, c.builtin ? "gray" : "blue"));
     if (c.status) src.append(document.createTextNode(" "), kbTag(c.status, c.status === "待补全" ? "amber" : "purple"));
+    // 标为“测试 / 排除”的卡片：列表里照常显示，但不进汇总、规则、先验和问答
+    if (c.excluded) { const t = kbTag("测试/排除", "amber"); t.title = "不进汇总、提炼的规则、元学习器先验和问答" + (c.excluded_note ? `（${c.excluded_note}）` : ""); src.append(document.createTextNode(" "), t); }
     return [kbChip(c.id), c.year || "—", c.title, c.data_type_label, c.chart_labels.join("、") || "—", src];
   });
   box.append(table(["编号", "年份", "题目", "数据类型", "控制图 / 方法", "来源"], rows, { left: 6 }));
@@ -316,6 +319,7 @@ function kbRenderViewer() {
   (c.chart_labels || []).forEach(l => tags.append(kbTag(l)));
   box.append(tags);
   if (r.note) box.append(el("div", { class: "kb-note" }, r.note));
+  if (c.excluded) box.append(el("div", { class: "kb-note kb-excluded" }, "这张卡片标为“测试/排除”：不进汇总、提炼的规则、元学习器先验和问答。卡片内容没有改动。"));
   const fr = c.front || {}, back = el("div", { class: "kb-row" });
   // 回到 Zotero / Obsidian 的链接：只认本程序生成的两种格式
   if (typeof fr.zotero_url === "string" && /^zotero:\/\/select\//.test(fr.zotero_url)) back.append(el("a", { href: fr.zotero_url }, "在 Zotero 里打开"));
@@ -344,6 +348,7 @@ function kbRenderViewer() {
   }
   ops.append(kbBtn("编辑", () => kbEdit(r)), kbBtn("复制 Markdown", () => { if (navigator.clipboard) navigator.clipboard.writeText(r.markdown); }));
   if (!c.builtin) ops.append(kbBtn(c.overrides_builtin ? "删除我的修改（恢复内置）" : "删除", () => kbDelete(c.id)));
+  ops.append(kbBtn(c.excluded ? "取消“测试/排除”" : "标为测试/排除", () => kbSetExcluded(c.id, !c.excluded)));
   ops.append(kbBtn("关闭", () => { KB.current = null; v.innerHTML = ""; }));
   box.append(ops);
   v.append(box);
@@ -371,6 +376,16 @@ function kbEdit(r) {
   const ops = el("div", { class: "kb-row" }); ops.append(save, kbBtn("取消", () => (r ? kbRenderViewer() : (v.innerHTML = ""))));
   box.append(ops, msg);
   v.append(box);
+}
+// 标为“测试 / 排除”（旁挂文件记录，不改卡片内容）；之后规则会提示需要重新提炼
+async function kbSetExcluded(id, on) {
+  const m = $("kbCardMsg");
+  try {
+    const r = await post("/api/knowledge/exclude", { id, excluded: on });
+    if (KB.current && KB.current.card && KB.current.card.id === id) { KB.current.card.excluded = r.excluded; kbRenderViewer(); }
+    if (m) kbMsg(m, r.excluded ? `已把 ${id} 标为“测试/排除”：不再参与汇总、规则、先验和问答（规则需要重新提炼）。` : `已取消 ${id} 的“测试/排除”标记。`);
+    kbLoadList();
+  } catch (e) { if (m) kbMsg(m, e.message, "err"); }
 }
 async function kbDelete(id) {
   if (!window.confirm(`删除卡片 ${id}？`)) return;
@@ -448,8 +463,13 @@ async function kbDistill(rebuild) {
       const d = el("div", { class: "kb-rule" }), t = el("div", { class: "kb-rt" });
       t.append(document.createTextNode(rule.zh.title), el("span", { class: "kb-support" }, `${rule.support} 篇支持`));
       const cites = el("div"); rule.cites.forEach(id => cites.append(kbChip(id)));
+      // 规则列了几个取值时，分别写出每个取值有几篇（“3 篇支持”是支持标题这句话的卡片数）
+      const vs = Object.entries(rule.value_support || {});
+      const per = vs.length > 1 ? el("div", { class: "kb-note" }, "各取值的支持：" + vs.map(([k, ids]) => `${k}：${ids.length} 篇`).join("；")) : null;
       d.append(t, el("div", { class: "kb-note" }, `适用：${rule.condition_name} · 类别：${rule.category}`), el("div", { class: "small" }, rule.zh.action),
-               el("div", { class: "kb-note" }, "理由：" + rule.zh.why), cites);
+               el("div", { class: "kb-note" }, "理由：" + rule.zh.why));
+      if (per) d.append(per);
+      d.append(cites);
       out.append(d);
     });
     if (r.meta_table.length) {

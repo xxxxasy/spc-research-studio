@@ -12,7 +12,7 @@ from .. import securestore
 from ..api import InputError
 from ._base import (
     MAX_CARD_BYTES, SAFE_ID, SOURCES, _LOCK, _atomic_write, _h1, _scalar, builtin_dir, cards_dir, dump_front_matter,
-    parse_front_matter, parse_sections, safe_id)
+    excluded_file, parse_front_matter, parse_sections, safe_id)
 from .features import CHARTS, DATA_TYPES, features
 
 
@@ -81,14 +81,54 @@ def _read_dir(d: Optional[Path], builtin: bool) -> Dict[str, Dict[str, Any]]:
     return out
 
 
+def load_excluded() -> Dict[str, str]:
+    """标为“测试 / 排除”的卡片：{编号: 备注}。存在旁挂文件 excluded.json 里，不改卡片本身。"""
+    import json
+    try:
+        d = json.loads(securestore.read_text(excluded_file()))
+    except (OSError, ValueError):
+        return {}
+    items = d.get("excluded") if isinstance(d, dict) else None
+    if not isinstance(items, dict):
+        return {}
+    return {str(k): str(v or "")[:200] for k, v in items.items() if SAFE_ID.match(str(k))}
+
+
+def set_excluded(cid: str, excluded: bool, note: str = "") -> Dict[str, str]:
+    """把一张卡片标为“测试 / 排除”（或取消）。被排除的卡片不进汇总、提炼的规则、元学习器先验和问答，卡片列表里照常显示并带标记。"""
+    import json
+    cid = str(cid or "")
+    if not SAFE_ID.match(cid):
+        raise InputError("卡片编号不对")
+    with _LOCK:
+        cur = load_excluded()
+        if excluded:
+            cur[cid] = _clean_text(note, 200) or "测试"
+        else:
+            cur.pop(cid, None)
+        _atomic_write(excluded_file(), json.dumps({"format": "spc-knowledge-excluded", "excluded": cur},
+                                                  ensure_ascii=False, indent=1))
+    return cur
+
+
 def all_cards() -> Dict[str, Dict[str, Any]]:
-    """内置卡片 + 你的卡片（同编号时你的卡片覆盖内置卡片）。"""
+    """内置卡片 + 你的卡片（同编号时你的卡片覆盖内置卡片）。标为“测试 / 排除”的卡片也在内，带 excluded 标记。"""
     cards = _read_dir(builtin_dir(), True)
     for cid, c in _read_dir(cards_dir(), False).items():
         if cid in cards:
             c["overrides_builtin"] = True
         cards[cid] = c
+    ex = load_excluded()
+    for cid, c in cards.items():
+        c["excluded"] = cid in ex
+        if cid in ex:
+            c["excluded_note"] = ex[cid]
     return cards
+
+
+def active_cards() -> Dict[str, Dict[str, Any]]:
+    """参与汇总、提炼、先验和问答的卡片：去掉标为“测试 / 排除”的。"""
+    return {cid: c for cid, c in all_cards().items() if not c.get("excluded")}
 
 
 def _brief(c: Dict[str, Any]) -> Dict[str, Any]:
@@ -98,7 +138,8 @@ def _brief(c: Dict[str, Any]) -> Dict[str, Any]:
             "overrides_builtin": bool(c.get("overrides_builtin")), "charts": f["charts"],
             "chart_labels": [CHARTS[k][0] for k in f["charts"] if k in CHARTS], "data_type": f["data_type"],
             "data_type_label": DATA_TYPES.get(f["data_type"], f["data_type"]), "autocorrelation": f["autocorrelation"],
-            "arl0": f["arl0"], "datasets": f["datasets"], "topics": f["topics"][:8], "confidence": c["confidence"]}
+            "arl0": f["arl0"], "datasets": f["datasets"], "topics": f["topics"][:8], "confidence": c["confidence"],
+            "excluded": bool(c.get("excluded")), "excluded_note": c.get("excluded_note", "")}
 
 
 def card_markdown(card: Dict[str, Any]) -> str:

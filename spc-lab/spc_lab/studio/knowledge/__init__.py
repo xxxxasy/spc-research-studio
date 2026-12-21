@@ -25,14 +25,15 @@ from ._base import (  # noqa: F401
     FORMAT_VERSION, FRONT_ORDER, kb_dir, MAX_ASK_CARDS, MAX_CARD_BYTES, MAX_PDF_BYTES, MAX_QUEUE, MAX_TEXT_CHARS,
     MIN_SUPPORT, parse_front_matter, parse_sections, PENDING, PRIOR_WEIGHT, PROMPT_VERSION, queue_file, SAFE_ID,
     safe_id, SECTION_ALIASES, SECTION_KEY, section_key, SECTION_TITLE, SECTIONS, SNIPPET_BUDGET, SOURCES,
-    SUMMARY_CHARS)
+    SUMMARY_CHARS, excluded_file)
 from .features import (  # noqa: F401
     _autocorr, _baselines_from_text, _data_type, _hits, _INT, _nonnormal, _num_list, _str_items, ALPHA_RE,
     ARL0_ALT_RE, ARL0_RE, canonical_chart, CHARTS, DATA_TYPES, DATASETS, DIM_RES, extract_arl0, extract_dimension,
     extract_replications, FAMILIES, FAULT_TYPES, features, GRID_RE, LIMIT_METHODS, METRICS, PHASE1, REPL_RES,
     SHIFT_UNITS)
 from .cards import (  # noqa: F401
-    _brief, _card_path, _clean_text, _read_dir, _year, all_cards, card_markdown, delete_card, parse_card, save_card)
+    _brief, _card_path, _clean_text, _read_dir, _year, active_cards, all_cards, card_markdown, delete_card, load_excluded,
+    parse_card, save_card, set_excluded)
 from .ingest import (  # noqa: F401
     _ai_once, _ai_ready, _ai_signature, _bul, _cache_get, _cache_put, _clip, _enum, _failed_item, _heading_kind,
     _ingest_payload, _load_queue, _make_item, _new_card_id, _pdf_text, _process, _public_item, _save_queue,
