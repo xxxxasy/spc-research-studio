@@ -3,15 +3,75 @@
     POST /api/arl_estimated   {process, charts, fault{type, deltas, ...}, target_arl0, seed, precision, phase1{m, n, sigma_est, limits, eps, p}}
     POST /api/phase1_size     {process, chart, target_arl0, seed, precision, phase1{...}, criterion: "sdarl"|"prob", level}
     POST /api/vsi             {chart: "xbar"|"ewma", lam, w, n0, n1, n2, d2, d1, match, target_arl0, deltas, n_sim, seed}
+
+估计参数下的 ARL、样本量建议都可能算几十秒到几十分钟：网页通过后台任务（/api/jobs/start，kind 为
+arl_estimated / phase1_size）调用它们，有进度、能取消。计算前先粗估计算量（estimate_work），超过上限
+（MAX_WORK，约相当于 30 分钟）时直接说明原因和减小计算量的办法，不开始计算。
 """
 from __future__ import annotations
 
-from typing import Any, Dict
+import math
+import os
+from typing import Any, Dict, List, Sequence
 
 from ..charts import REGISTRY
 from ..engine import estimated, vsi
 from ..engine.process import FAULT_EXTRA_FIELDS
 from .api import InputError, LIMITS, _charts, _num, parse_chart, parse_fault, parse_process
+from . import interpret
+
+# 计算量的单位：一条第二阶段路径推进一步、每个变量算一次（≈ 每秒 1000 万个单位，因机器而异）
+WORK_PER_SECOND = 1.0e7
+MAX_WORK = 2.0e10           # 约 30 分钟；可用环境变量 SPC_LAB_EST_MAX_WORK 改
+
+
+def max_work() -> float:
+    try:
+        return float(os.environ.get("SPC_LAB_EST_MAX_WORK", MAX_WORK))
+    except ValueError:
+        return MAX_WORK
+
+
+def estimate_work(process, charts: Sequence[Any], deltas: Sequence[float], target: float, st: Dict[str, Any],
+                  precision: str) -> Dict[str, Any]:
+    """粗估估计参数模式的计算量（只用来设上限和提示，不追求准确）。
+    模拟途径：B 份估计 × K 条路径 × 每条约 目标 ARL₀ 步 × 子组大小 n × 变量个数，再乘遍数
+    （校准 1 遍 + 在控 1 遍 + 调整限 1 遍 + 每个失控偏移约半遍）；逐份循环再乘 10（每份单独建图）；
+    精确途径几乎不花时间，只有自助法调整限按 B × 自助次数 × m·n 计。"""
+    pre = dict(estimated.PRECISION[precision])
+    B, K, n, m = pre["reps"], pre["inner"], st["n"], st["m"]
+    n_oc = sum(1 for d in deltas if d != 0)
+    dim = max(1, process.dim)
+    total, per = 0.0, []
+    for c in charts:
+        route, _ = estimated.route_for(process, c, n)
+        adjust = 1.0 if st["limits"] in ("aarl", "gicp") else 0.0
+        if route == "stack":
+            w = B * K * n * target * dim * (2.0 + adjust + 0.5 * n_oc)
+        elif route == "loop":
+            w = min(B, pre["ml_reps"]) * K * n * target * dim * (1.0 + adjust + 0.5 * n_oc) * 10.0
+        elif route == "exact":
+            w = B * pre["boot"] * m * n * 0.1 if st["limits"] == "bootstrap" else B * 200.0
+        else:
+            w = 0.0
+        per.append(w)
+        total += w
+    return {"units": total, "seconds": total / WORK_PER_SECOND, "per_chart": per, "max_units": max_work()}
+
+
+def _fmt_dur(sec: float) -> str:
+    if sec < 90:
+        return f"{max(1, round(sec))} 秒"
+    if sec < 5400:
+        return f"{round(sec / 60)} 分钟"
+    return f"{sec / 3600:.1f} 小时"
+
+
+def check_work(work: Dict[str, Any]) -> None:
+    if work["units"] > work["max_units"]:
+        raise InputError(
+            f"计算量太大：粗估要算约 {_fmt_dur(work['seconds'])}，超过上限（约 {_fmt_dur(work['max_units'] / WORK_PER_SECOND)}）。"
+            "可以把“精度”调低、减少控制图或偏移量、降低目标 ARL₀、减少变量个数或子组大小后再试。")
 
 
 def _fmt_param(v) -> str:
@@ -59,6 +119,8 @@ def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
     st = _settings(req, process.dim)
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     names = [_display(c) for c in charts]
+    work = estimate_work(process, charts, [f.delta for f in faults], target, st, precision)
+    check_work(work)
     # 故障起点 τ（第 τ 个观测起失控）：τ = 1 时是零态 ARL₁；τ > 1 时前 τ − 1 个观测在控，失控结果是条件检测延迟 CED
     tau_fault = _num(fault_req, "tau", 1, 1, 2000, int) if isinstance(fault_req, dict) else 1
     out = estimated.evaluate(process, charts, [f.delta for f in faults], target, st, seed, precision,
@@ -73,6 +135,8 @@ def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
                             "en": "Each replication draws one Phase I sample (shared by all charts), estimates the parameters, sets "
                                   "the limits and computes the conditional ARL (CARL) in Phase II. AARL is the mean CARL, SDARL its SD "
                                   "across Phase I samples; P(below) is the share of CARL₀ below (1−ε)·target."}})
+    out["work"] = {"estimated_seconds": round(work["seconds"], 1), "max_seconds": round(work["max_units"] / WORK_PER_SECOND)}
+    out["interpretation"] = interpret.arl_estimated(out)
     return out
 
 

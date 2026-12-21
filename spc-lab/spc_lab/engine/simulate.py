@@ -21,6 +21,19 @@ PURPOSE = {"calibration": 1, "validation": 2, "oc": 3}
 CHECK_EVERY = 64   # 每推进这么多步检查一次取消标志、报告一次进度（开销可以忽略）
 
 
+class NaNStatisticError(ValueError):
+    """控制图统计量出现 NaN。NaN 与控制限比较永远为假，以前会被当成“没报警”而静默记为截尾。"""
+
+
+def check_stat(s: np.ndarray, chart: Any, t: int) -> None:
+    """统计量里有 NaN 就报错（与自编统计量、插件的检查一致）；+∞ 视为超出控制限，照常报警。"""
+    if np.isnan(s).any():
+        k = int(np.isnan(s).sum())
+        name = chart.label() if hasattr(chart, "label") else str(chart)
+        raise NaNStatisticError(f"{name}：第 {t} 步有 {k} 条路径的统计量为 NaN（常见原因：除以 0、对负数开方或取对数、"
+                                "协方差矩阵奇异、数值溢出），无法判断是否报警；请检查方法的参数或实现")
+
+
 def make_rng(seed: int, *path: int) -> np.random.Generator:
     """由根种子和用途路径派生独立随机流，保证可复现且各用途互不重叠。"""
     return np.random.default_rng(np.random.SeedSequence([int(seed), *map(int, path)]))
@@ -47,6 +60,7 @@ def simulate_run_lengths(process: ProcessSpec, chart: ChartSpec, h: float, n: in
                 progress(1.0 - idx.size / n)
         x = fault.apply(ps.step(t), t, ps.direction, ps.rng)
         s = cs.update(x[idx] if paired else x, t)
+        check_stat(s, chart, t)
         alarm = s > h
         if alarm.any():
             hit = idx[alarm]
@@ -100,6 +114,7 @@ def simulate_records(process: ProcessSpec, chart: ChartSpec, n: int, horizon: in
             if progress is not None:
                 progress(1.0 - idx.size / n)
         s = cs.update(ps.step(), t)
+        check_stat(s, chart, t)
         better = s > runmax
         if better.any():
             reps.append(idx[better])
@@ -184,13 +199,36 @@ def _calibrate_h(process: ProcessSpec, chart: ChartSpec, target: float, n: int, 
             "calibration_censored": cal["censored"], "n_cal": n, "horizon": horizon}
 
 
+# 在控 ARL₀ 的统一通过判据（“模拟与 ARL”页的 ARL 评价、偏移扫描、多图对比共用）：
+#     |ARL₀̂ − 目标| ≤ max(PASS_REL_TOL × 目标, PASS_K_SE × SE)
+# ARL₀̂ 是独立验证的估计，SE 是验证与校准的合成蒙特卡洛标准误。相对容差 5% 是研究者想要的精度；
+# 3·SE 是这次模拟本身能分辨的精度（偏差小于 3 倍标准误时，单凭点估计判“偏离”只是在看随机误差）。
+PASS_REL_TOL = 0.05
+PASS_K_SE = 3.0
+
+
+def pass_band(target: float, se: Optional[float], rel_tol: float = PASS_REL_TOL, k: float = PASS_K_SE) -> float:
+    """统一判据的通过带（ARL 单位）：max(rel_tol·目标, k·SE)。"""
+    return max(float(rel_tol) * float(target), float(k) * float(se or 0.0))
+
+
+def pass_rule_text(target: float, rel_tol: float = PASS_REL_TOL, k: float = PASS_K_SE) -> Dict[str, str]:
+    t = float(target)
+    return {"zh": f"通过判据：|ARL₀ − 目标| ≤ max({rel_tol * 100:g}% × 目标, {k:g} × SE)；目标 {t:g} 时至少 ±{rel_tol * t:.3g}，"
+                  f"SE 大时放宽到 ±{k:g}·SE。ARL₀ 来自独立验证，SE 为验证与校准的合成标准误。“模拟与 ARL”页和偏移扫描用同一判据。",
+            "en": f"Pass rule: |ARL₀ − target| ≤ max({rel_tol * 100:g}% × target, {k:g} × SE); for target {t:g} that is at least "
+                  f"±{rel_tol * t:.3g}, widened to ±{k:g}·SE when the SE is larger. ARL₀ comes from independent validation and SE "
+                  f"combines validation and calibration error. The Simulation & ARL page and the shift sweep use the same rule."}
+
+
 def judge_ic(arl0: float, mcse: Optional[float], target: float, tolerance: float,
              precision: float, mcse_cal: Optional[float] = None) -> str:
     """独立验证的在控判定。
 
     验证值与目标之差同时含有校准抽样误差和验证抽样误差，故用合成标准误
     se = sqrt(mcse_val² + mcse_cal²)。
-    - off_target：偏差超过 3·se（统计上显著）且相对偏差超过 tolerance（实际上不可忽略）
+    - off_target：偏差超出统一判据的通过带 max(tolerance·目标, 3·se)（tolerance 为相对容差，界面用 5%），
+      即统计上显著且实际上不可忽略
     - imprecise：验证的相对 MCSE 超过 precision
     - ok：其余情况
     """
@@ -198,7 +236,7 @@ def judge_ic(arl0: float, mcse: Optional[float], target: float, tolerance: float
         return "imprecise"
     se = (mcse ** 2 + (mcse_cal or 0.0) ** 2) ** 0.5
     dev = abs(arl0 - target)
-    if dev > 3 * se and dev / target > tolerance:
+    if dev > pass_band(target, se, tolerance):
         return "off_target"
     if mcse / target > precision:
         return "imprecise"

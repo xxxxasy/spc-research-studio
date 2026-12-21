@@ -249,6 +249,17 @@ def sixpack(x, lsl: Optional[float] = None, usl: Optional[float] = None, target:
                             "lcl": [r(v) for v in l_], "flags": [int(i) for i in np.nonzero(np.isfinite(vals) & (vals > u))[0]]}
         last = [[r(v) for v in s] for s in subs[-25:]]
         last_idx = list(range(max(1, len(subs) - 24), len(subs) + 1))
+    # 位置图（单值 / X̄）另按西方电气规则（与“质量控制图”页的 we 预设相同）检查非随机模式；
+    # 上面的 flags 只是规则 1（超出控制限）
+    from .control import _tests as _cc_tests, run_rules as _cc_run_rules
+    top = charts["top"]
+    tv = np.array([np.nan if v is None else v for v in top["values"]], float)
+    tsig = (np.array(top["ucl"], float) - float(top["cl"])) / 3
+    we = _cc_tests("we")
+    viol = _cc_run_rules(tv, np.full(tv.size, float(top["cl"])), tsig, we, np.array(top["ucl"], float),
+                         np.array(top["lcl"], float), we.params)
+    top["rules_checked"] = list(we)
+    top["rule_flags"] = {str(t): ii for t, ii in viol.items() if t != 1}
     y_all = raw[np.isfinite(raw)]
     try:
         ad = anderson_darling(y_all)
@@ -266,6 +277,33 @@ def sixpack(x, lsl: Optional[float] = None, usl: Optional[float] = None, target:
 
 
 # ---------------------------------------------------------------- 合理子组检验
+def within_lag1_test(subs: Sequence[np.ndarray], n_perm: int = 4000, seed: int = 20261221) -> Optional[Dict[str, Any]]:
+    """子组内相邻值的合并一阶自相关 r₁ = Σ d_t·d_{t+1} / Σ d²（d 为减去本子组均值后的值），
+    及其在“组内独立（顺序可交换）”下的期望、置换标准误与双侧置换 p 值。只用大小 ≥ 3 的子组。"""
+    use = [np.asarray(s, float) for s in subs if np.asarray(s).size >= 3]
+    if not use:
+        return None
+    ds = [s - s.mean() for s in use]
+    den = float(sum(np.sum(d * d) for d in ds))
+    if den <= 0:
+        return None
+    num = float(sum(np.sum(d[1:] * d[:-1]) for d in ds))
+    r1 = num / den
+    expected = -float(sum(np.sum(d * d) / d.size for d in ds)) / den
+    rng = np.random.default_rng(seed)
+    sims = np.zeros(n_perm)
+    for d in ds:                                   # 每个子组各自置换，向量化
+        P = np.argsort(rng.random((n_perm, d.size)), axis=1)
+        v = d[P]
+        sims += np.sum(v[:, 1:] * v[:, :-1], axis=1)
+    sims /= den
+    se = float(np.std(sims, ddof=1))
+    dev = abs(r1 - expected)
+    p = float((1 + np.sum(np.abs(sims - expected) >= dev - 1e-12)) / (n_perm + 1))
+    return {"r1": r1, "expected_independent": expected, "corrected": r1 - expected, "se": se, "p": p,
+            "n_perm": n_perm, "n_subgroups": len(use)}
+
+
 def rational_subgroups(x, groups: Optional[Sequence] = None, size: Optional[int] = None) -> Dict[str, Any]:
     raw = np.asarray(x, dtype=float)
     subs = [s for s in _subgroups(raw, groups, size) if s.size >= 1]
@@ -303,14 +341,11 @@ def rational_subgroups(x, groups: Optional[Sequence] = None, size: Optional[int]
     sd_means_mr = float(mr.mean()) / d2(2)
     sd_means_expected = sw / math.sqrt(nbar)
     ratio_means = sd_means_mr / sd_means_expected if sd_means_expected > 0 else None
-    # 子组内相邻值的自相关（合并）
-    num = den = 0.0
-    for s in use:
-        if s.size >= 3:
-            d = s - s.mean()
-            num += float(np.sum(d[1:] * d[:-1]))
-            den += float(np.sum(d * d))
-    r1 = num / den if den > 0 else None
+    # 子组内相邻值的自相关（合并）。按各自子组均值中心化后，即使数据独立，r₁ 也偏负：
+    # 子组内数值可交换时 E[Σd_t·d_{t+1}] = −SS/n（Moran 1948），所以独立时 E[r₁] = −Σ(SSᵢ/nᵢ)/ΣSSᵢ（等子组即 −1/n）。
+    # 用组内随机置换（固定种子）得到独立时 r₁ 的分布，报告偏差校正值和双侧置换 p 值。
+    wl = within_lag1_test(use)
+    r1 = wl["r1"] if wl else None
     verdict = "ok"
     if frac > 0.2 and (ratio_means or 0) > 2:
         verdict = "not_rational"
@@ -326,5 +361,7 @@ def rational_subgroups(x, groups: Optional[Sequence] = None, size: Optional[int]
                  "out": out_idx, "frac_out": r(frac, 4), "expected_frac": 0.0027, "p_binom": r(p_out, 4)},
         "sd_means_mr": r(sd_means_mr), "sd_means_expected": r(sd_means_expected),
         "ratio_means": r(ratio_means, 4) if ratio_means is not None else None,
-        "within_lag1": r(r1, 4) if r1 is not None else None, "verdict": verdict,
+        "within_lag1": r(r1, 4) if r1 is not None else None,
+        "within_lag1_test": ({k_: r(v_, 4) if isinstance(v_, float) else v_ for k_, v_ in wl.items()} if wl else None),
+        "verdict": verdict,
     }

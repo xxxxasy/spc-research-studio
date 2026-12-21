@@ -109,6 +109,10 @@ def obs_cdf(process: ProcessSpec, fault_type: str = "none", delta: float = 0.0):
 
 
 # ====================================================================== 马尔可夫链
+class UnreachableLimitError(ValueError):
+    """马尔可夫链：两侧（或唯一的一侧）都永远到不了控制限，ARL 为无穷大。"""
+
+
 def markov_unsupported(process: ProcessSpec, chart: ChartSpec) -> Optional[str]:
     """不能用马尔可夫链（或闭式解）时返回中文原因，可以时返回 None。"""
     if getattr(process, "dim", 1) > 1:
@@ -143,8 +147,7 @@ def _ewma_arl(G, lam: float, h: float, n: int) -> float:
     c = edges[:-1] + w / 2.0
     gb = G((edges[None, :] - (1.0 - lam) * c[:, None]) / lam)
     q = np.diff(gb, axis=1)
-    arl = np.linalg.solve(np.eye(n) - q, np.ones(n))
-    return float(arl[n // 2])
+    return _absorb_arl(q, n // 2)
 
 
 def _cusum_one_sided(G, k: float, h: float, n: int) -> float:
@@ -158,8 +161,27 @@ def _cusum_one_sided(G, k: float, h: float, n: int) -> float:
     up = v[j - i + n]
     lo = np.where(j == 0, 0.0, v[np.maximum(j - i - 1 + n, 0)])
     q = up - lo
-    arl = np.linalg.solve(np.eye(n) - q, np.ones(n))
-    return float(arl[0])
+    return _absorb_arl(q, 0)
+
+
+# 每一步离开继续区间的概率都低于这个值时，视为永远到不了控制限（ARL = ∞）
+_EXIT_EPS = 1e-14
+
+
+def _absorb_arl(q: np.ndarray, start: int) -> float:
+    """继续区间内转移矩阵 q 的吸收时间期望（从状态 start 出发）。
+
+    有下界（或上界）的噪声（如 gamma、对数正态）下，CUSUM 的某一侧可能永远到不了 h：每个状态的
+    转移概率之和都是 1，I − Q 奇异。这时返回 ∞（两侧合成时 1/∞ = 0），而不是抛 LinAlgError。"""
+    exit_p = 1.0 - q.sum(axis=1)
+    if not np.any(exit_p > _EXIT_EPS):
+        return math.inf
+    try:
+        arl = np.linalg.solve(np.eye(q.shape[0]) - q, np.ones(q.shape[0]))
+    except np.linalg.LinAlgError:
+        return math.inf
+    a = float(arl[start])
+    return a if math.isfinite(a) and a > 0 else math.inf
 
 
 def arl_markov(chart: ChartSpec, process: ProcessSpec, h: float, delta: float = 0.0,
@@ -185,7 +207,11 @@ def arl_markov(chart: ChartSpec, process: ProcessSpec, h: float, delta: float = 
         return _ewma_arl(G, chart.lam, h, n)
     up = _cusum_one_sided(G, chart.k, h, n)
     dn = _cusum_one_sided(lambda x: 1.0 - G(-np.asarray(x, dtype=float)), chart.k, h, n)  # −y 的分布
-    return 1.0 / (1.0 / up + 1.0 / dn)
+    if math.isinf(up) and math.isinf(dn):
+        raise UnreachableLimitError(
+            f"{chart.label()}：在这个噪声分布和偏移下，上下两侧的 CUSUM 都不可达控制限 h = {h:.4g}"
+            "（每一步的增量都到不了参考值 k），ARL 为无穷大；请减小 k 或改用其他噪声设置")
+    return 1.0 / (1.0 / up + 1.0 / dn)        # 一侧不可达时该侧 1/ARL = 0
 
 
 def _solve_h(f: Callable[[float], float], target: float, h0: float, tol: float = 1e-9) -> Tuple[float, int]:
@@ -267,9 +293,10 @@ def _combined(se_val: Optional[float], se_cal: Optional[float]) -> Optional[floa
 
 def _consistent(est: float, target: float, tolerance: float, se_val: Optional[float],
                 se_cal: Optional[float]) -> bool:
-    """与目标在统计上一致：|估计 − 目标| ≤ 容差 + 2·合成标准误（验证误差与校准误差都算进去）。"""
+    """与目标在统计上一致：|估计 − 目标| ≤ 容差 + 3·合成标准误（验证误差与校准误差都算进去）。"""
+    from .simulate import PASS_K_SE
     se = _combined(se_val, se_cal)
-    return se is not None and abs(est - target) <= tolerance + 2.0 * se
+    return se is not None and abs(est - target) <= tolerance + PASS_K_SE * se
 
 
 def _tolerance_note(target, tolerance, se, sdrl, used, max_runs, within, budget_reached=False) -> str:
@@ -290,11 +317,13 @@ def _tolerance_note(target, tolerance, se, sdrl, used, max_runs, within, budget_
 
 
 def pass_band(target: float, tolerance: float, se: Optional[float]) -> float:
-    """在控核对的通过带：|ARL₀ − 目标| ≤ max(容差, 2·SE)。
+    """在控核对的通过带：|ARL₀ − 目标| ≤ max(容差, 3·SE)，容差为 ARL 单位（偏移扫描传入 相对容差 × 目标）。
 
-    容差是研究者想要的精度，2·SE 是这次蒙特卡洛验证本身能分辨的精度；容差小于 2·SE 时，
-    单凭点估计判"超出容差"只是在看随机误差，所以通过带取两者中较大者（SE 为验证与校准的合成标准误）。"""
-    return max(float(tolerance), 2.0 * float(se or 0.0))
+    与“模拟与 ARL”页的判据（simulate.pass_band，max(5% × 目标, 3·SE)）是同一口径：容差是研究者想要的精度，
+    3·SE 是这次蒙特卡洛验证本身能分辨的精度；容差小于 3·SE 时，单凭点估计判"超出容差"只是在看随机误差，
+    所以通过带取两者中较大者（SE 为验证与校准的合成标准误）。"""
+    from .simulate import PASS_K_SE
+    return max(float(tolerance), PASS_K_SE * float(se or 0.0))
 
 
 def _final_check(process, chart, h, n, horizon, seed, ci) -> Dict[str, Any]:

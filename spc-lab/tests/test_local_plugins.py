@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import textwrap
 import unittest
+import unittest.mock
 import zipfile
 from pathlib import Path
 
@@ -183,6 +184,65 @@ class LoaderTests(PluginCase):
         lp.load_all(force=True)
         self.assertTrue(lp.is_plugin_chart(ChartSpec(type="library", method="demo_t2diag", params={})))
         self.assertFalse(lp.is_plugin_chart(ChartSpec(type="library", method="mewma", params={})))
+
+
+class ReloadRaceTests(PluginCase):
+    """重读或导入插件时控制图库一次性替换：正在跑的任务随时都查得到插件里的图（以前先删后登记，中间会报 500）。"""
+
+    def test_registry_never_misses_plugin_chart_during_reload(self):
+        import threading
+        make_plugin(self.dir)
+        lp.load_all(force=True)
+        stop, missing, seen = threading.Event(), [], set()
+
+        def reader():
+            while not stop.is_set():
+                cls = REGISTRY.get("demo_t2diag")
+                if cls is None:
+                    missing.append(1)
+                else:
+                    seen.add(id(cls))
+
+        t = threading.Thread(target=reader)
+        t.start()
+        try:
+            for _ in range(15):
+                lp.reload_api({})
+        finally:
+            stop.set()
+            t.join()
+        self.assertEqual(missing, [])
+        self.assertGreater(len(seen), 1)            # 确实换成了新读到的类
+        self.assertIs(REGISTRY["demo_t2diag"], lp._STATE["keys"]["demo_t2diag"])
+
+    def test_running_job_survives_reload_and_import(self):
+        from spc_lab.studio import jobs
+        src = make_plugin(self.tmp / "src")
+        make_plugin(self.dir)
+        lp.load_all(force=True)
+        req = {"process": {"dim": 3}, "charts": [{"type": "library", "method": "demo_t2diag"}],
+               "fault": {"type": "mean_shift"}, "deltas": [0.5, 1.0, 1.5, 2.0], "precision": "fast",
+               "n_runs": 200, "max_runs": 600, "n_oc": 200, "seed": 4}
+        with unittest.mock.patch.dict(os.environ, {"SPC_LAB_CALCACHE": "0", "SPC_LAB_WORKERS": "1"}):
+            j = jobs.start({"kind": "sweep", "payload": req})
+            data = base64.b64encode(zip_folder(src)).decode()
+            for i in range(6):
+                if i % 2:
+                    lp.import_api({"filename": "demo_diag.zip", "data": data, "replace": True})
+                else:
+                    lp.reload_api({})
+            st = jobs.wait(j["job_id"], timeout=120)
+        self.assertEqual(st["state"], "done", st)
+        self.assertIn("demo_t2diag", REGISTRY)
+
+    def test_broken_reload_drops_only_that_plugin(self):
+        make_plugin(self.dir)
+        lp.load_all(force=True)
+        (self.dir / "demo_diag" / "__init__.py").write_text("raise RuntimeError('改坏了')\n", encoding="utf-8")
+        st = lp.reload_api({})
+        self.assertNotIn("demo_t2diag", REGISTRY)
+        self.assertEqual(st["keys"], [])
+        self.assertTrue(any("改坏了" in e for e in st["errors"]))
 
 
 class DiagnosisApiTests(PluginCase):

@@ -151,7 +151,9 @@ const faultBase = () => {
   document.querySelectorAll("#faultExtra [data-fkey]").forEach(inp => {
     const k = inp.dataset.fkey, v = inp.value.trim();
     if (v === "") return;
-    if (k === "vars") f.vars = v.split(/[,，\s]+/).filter(Boolean).map(x => parseInt(x, 10) - 1);
+    // 界面从 1 开始编号，接口用 0 起算下标。按数值换算（不用 parseInt）：填 0、小数或超出变量个数时由后端拒绝并说明，
+    // 不会静默移到别的变量（以前 1.5 会被截成 1）
+    if (k === "vars") f.vars = v.split(/[,，\s]+/).filter(Boolean).map(x => Number(x) - 1);
     else if (k === "var_deltas") f.var_deltas = v.split(/[,，\s]+/).filter(Boolean).map(Number);
     else f[k] = +v;
   });
@@ -170,7 +172,12 @@ function renderFaultExtra() {
     d.append(el("label", { for: id }, lab));
     const inp = el("input", { id, type: (p.key === "vars" || p.key === "var_deltas") ? "text" : "number", step: "any" });
     inp.dataset.fkey = p.key;
-    if (p.default !== null && p.default !== undefined) inp.value = Array.isArray(p.default) ? p.default.join(",") : p.default;
+    if (p.default !== null && p.default !== undefined) inp.value = Array.isArray(p.default) ? (p.key === "vars" ? p.default.map(i => i + 1) : p.default).join(",") : p.default;
+    if (p.key === "vars") inp.addEventListener("input", () => {   // 即时提示：只接受 1–p 之间的整数
+      const dimIn = numIn("dim", 1), dim = Number.isFinite(dimIn) && dimIn >= 1 ? dimIn : 1, bad = inp.value.split(/[,，\s]+/).filter(Boolean).filter(x => !/^\d+$/.test(x) || +x < 1 || +x > dim);
+      inp.setCustomValidity(bad.length ? `指定变量须为 1–${dim} 之间的整数（从 1 开始编号）：${bad.join("、")} 不对` : "");
+      inp.title = inp.validationMessage || "";
+    });
     d.append(inp); box.append(d);
   }
 }
@@ -286,19 +293,26 @@ function renderKnownArl(res, out) {
   tbl.append(hr);
   const val = o => cyc ? o.steady_ced : (useCed ? o.ced : o.arl);
   const sev = o => cyc ? o.steady_ced_se : (useCed ? o.ced_mcse : o.mcse);
-  const best = res.results[0].oc.map((_, j) => Math.min(...res.results.map(r => val(r.oc[j]) ?? Infinity)));
+  // 每个偏移：最小值，以及与最小值相差在 2·√(SE₁² + SE₂²) 以内的图（视为并列，一起加粗）
+  const best = res.results[0].oc.map((_, j) => {
+    let bv = Infinity, bs = 0;
+    res.results.forEach(r => { const v = val(r.oc[j]); if (v != null && v < bv) { bv = v; bs = sev(r.oc[j]) ?? 0; } });
+    return { v: bv, se: bs };
+  });
+  const tied = (o, j) => { const v = val(o); return v != null && Number.isFinite(best[j].v) && v - best[j].v <= 2 * Math.hypot(best[j].se, sev(o) ?? 0); };
   const statusText = { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" };
   res.results.forEach(r => {
     const tr = el("tr");
     tr.append(el("td", {}, r.ml ? `${r.name}（训练 N=${r.ml.n_train}）` : r.name), el("td", {}, r.h.toFixed(3)),
               el("td", {}, `${r.arl0.toFixed(1)} ± ${(r.arl0_mcse ?? 0).toFixed(1)}`),
-              el("td", { class: r.status }, statusText[r.status] || r.status));
+              el("td", { class: r.status, title: r.pass_band != null ? `通过带 ±${r.pass_band.toFixed(1)}` : "" },
+                 (statusText[r.status] || r.status) + (r.pass_band != null ? `（±${r.pass_band.toFixed(1)}）` : "")));
     r.oc.forEach((o, j) => {
       const v = val(o), se = sev(o);
       let txt = v == null ? "—" : `${v.toFixed(2)} ± ${(se ?? 0).toFixed(2)}`;
       if (o.arl_train_sd != null && !useCed) txt += `；训练间 SD ${o.arl_train_sd.toFixed(2)}，总 SE ${o.arl_train_se.toFixed(2)}`;
       const td = el("td", {}, txt);
-      if (v != null && v === best[j]) td.style.fontWeight = "700";
+      if (tied(o, j)) td.style.fontWeight = "700";
       tr.append(td);
     });
     tbl.append(tr);
@@ -306,7 +320,8 @@ function renderKnownArl(res, out) {
   out.append(insightBlock(res.interpretation, "arl_study", res));
   renderFailed(out, res.failed);
   if (res.arl_kind) out.append(el("p", { class: "small" }, "口径：" + res.arl_kind.zh));
-  out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"
+  out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"
+    + (res.pass_rule ? " " + res.pass_rule.zh + " 括号里是每张图实际的通过带。" : "")
     + (cyc ? " 表中为循环稳态检测延迟。" : useCed ? " 表中为条件检测延迟 CED。" : "")));
   const ml = res.results.filter(r => r.ml);
   if (ml.length) {
@@ -323,14 +338,23 @@ function renderEstimated(res, out) {
   out.append(el("p", { class: "small" }, res.explain.zh));
   renderFailed(out, res.failed);
   const st = res.settings, limName = { known: "代入法", aarl: "AARL 调整", gicp: "GICP 调整", bootstrap: "自助法调整" };
+  // 每张图实际用的途径（精确 / 模拟 / 逐份循环）：设置行按实际情况写，不再一律写“模拟途径”
+  const routeName = { exact: "精确途径", stack: "模拟途径", loop: "逐份循环" };
+  const routes = [...new Set(res.results.map(r => r.route))];
+  const simRoutes = routes.filter(x => x !== "exact");
+  const routeTxt = !routes.length ? "" : routes.length === 1 ? `（${routeName[routes[0]] || routes[0]}）` : "（各图的途径见表）";
+  const innerTxt = !simRoutes.length ? "精确途径没有内层模拟" :
+    `每份 ${st.inner} 条第二阶段路径${simRoutes.length < routes.length ? "（模拟途径与逐份循环用；精确途径没有内层模拟）" : ""}`;
   out.append(el("p", { class: "small" }, `第一阶段 m = ${st.m}${st.n > 1 ? ` 个子组（n = ${st.n}）` : " 个个体观测"} · σ 估计 ${st.sigma_est} · `
-    + `${st.reps} 份第一阶段样本 · 每份 ${st.inner} 条第二阶段路径（模拟途径）· ε = ${st.eps}，p = ${st.p} · 用时 ${res.seconds} 秒`));
-  const head = ["控制图", "控制限", "h（中位）", "AARL₀", "SDARL₀", "10% / 50% / 90%", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})`];
+    + `${st.reps} 份第一阶段样本${routeTxt} · ${innerTxt} · ε = ${st.eps}，p = ${st.p} · 用时 ${res.seconds} 秒`));
+  const head = ["控制图", "途径", "控制限", "h（中位）", "AARL₀", "SDARL₀", "10% / 50% / 90%", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})`];
+  // AARL / GICP 调整限是在同一批第一阶段样本上求出的：调整后的 AARL₀（或 P 值）按构造等于目标，不是独立验证
+  const byBuild = "（调整后，按构造等于目标，不是独立验证）";
   out.append(table(head, res.results.map(r => [
-    r.name, limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
-    ciTxt(r.ic.aarl, r.ic.aarl_se, 1), fmt(r.ic.sdarl, 1),
+    r.name, routeName[r.route] || r.route || "—", limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
+    ciTxt(r.ic.aarl, r.ic.aarl_se, 1) + (r.limits === "aarl" ? byBuild : ""), fmt(r.ic.sdarl, 1),
     `${fmt(r.ic.q10, 1)} / ${fmt(r.ic.q50, 1)} / ${fmt(r.ic.q90, 1)}`,
-    ciTxt(r.ic.p_below, r.ic.p_below_se, 3)])));
+    ciTxt(r.ic.p_below, r.ic.p_below_se, 3) + (r.limits === "gicp" ? byBuild : "")])));
   if (res.deltas.some(d => d !== 0)) {
     const ds = res.results[0].oc.map(o => o.delta);
     const ced = res.oc_kind === "CED";
@@ -338,6 +362,7 @@ function renderEstimated(res, out) {
     if (ced) out.append(el("p", { class: "small" }, `CED = E[T − τ | T > τ]：前 ${res.tau} 个观测在控，故障出现前就报警的路径不计入；括号内是 CED 在第一阶段样本之间的标准差。估计参数模式下只算条件 CED，不算循环稳态。`));
     out.append(table(["控制图", ...ds.map(d => `δ=${d}`)], res.results.map(r => [r.name, ...r.oc.map(o => `${fmt(o.aarl, 2)}（${fmt(o.sdarl, 2)}）`)])));
   }
+  if (res.interpretation) out.append(insightBlock(res.interpretation, "arl_estimated", res));
   const ul = el("ul", { class: "small" });
   res.results.forEach(r => (r.notes || []).forEach(n => ul.append(el("li", {}, `${r.name}：${n}`))));
   out.append(ul, el("p", { class: "small" }, "AARL 是条件 ARL 在第一阶段样本之间的平均；SDARL 越小，不同的第一阶段样本给出的实际误报水平越一致。"
@@ -357,7 +382,9 @@ $("runArl").onclick = async () => {
   try {
     const out = $("arlOut");
     if (est) {
-      const res = await post("/api/arl_estimated", { ...base(), fault: f, precision: prec, phase1: phase1Req() });
+      // 估计参数模式可能要算几分钟：走后台任务（有进度、能取消；计算量超过上限时服务器直接说明）
+      const estReq = { ...base(), fault: f, precision: prec, phase1: phase1Req() };
+      const res = await (typeof runJob === "function" ? runJob("arl_estimated", "/api/arl_estimated", estReq, msg) : post("/api/arl_estimated", estReq));
       btn.disabled = false;
       msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type} · 估计参数（第一阶段 m = ${res.settings.m}）`;
       out.innerHTML = ""; renderEstimated(res, out);
@@ -380,8 +407,9 @@ $("runP1Size").onclick = async () => {
   const rows = [];
   for (const c of b.charts) {
     try {
-      const r = await post("/api/phase1_size", { process: b.process, chart: c, target_arl0: b.target_arl0, seed: b.seed,
-        phase1: phase1Req(), criterion: $("p1crit").value, level: +$("p1level").value, precision: $("precision").value === "fine" ? "std" : "fast" });
+      const sizeReq = { process: b.process, chart: c, target_arl0: b.target_arl0, seed: b.seed,
+        phase1: phase1Req(), criterion: $("p1crit").value, level: +$("p1level").value, precision: $("precision").value === "fine" ? "std" : "fast" };
+      const r = await (typeof runJob === "function" ? runJob("phase1_size", "/api/phase1_size", sizeReq, msg) : post("/api/phase1_size", sizeReq));
       rows.push([r.chart, r.criterion_zh, r.m == null ? "未找到" : String(r.m), r.note, `${r.seconds} 秒`]);
     } catch (e) { rows.push([c.method || c.type, "—", "—", e.message, "—"]); }
   }

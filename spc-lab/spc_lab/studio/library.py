@@ -514,6 +514,77 @@ def regenerate_api(req: Dict[str, Any]) -> Dict[str, Any]:
     return {"dataset": r["dataset"], "datasets": STORE.list(), "identical": identical}
 
 
+# ====================================================================== 导入后自动保存
+# 设置存在 datasets/preferences.json（文件名不以 lib_ 开头，不会被当成一份数据集）。
+# 自动保存总是新建一份库条目（刚导入的数据集还没有库编号），所以不会覆盖已经保存过的任何数据。
+PREF_DEFAULTS = {"auto_save_imports": True}
+
+
+def _prefs_file() -> Path:
+    return library_dir() / "preferences.json"
+
+
+def get_prefs() -> Dict[str, Any]:
+    out = dict(PREF_DEFAULTS)
+    try:
+        f = _prefs_file()
+        if f.is_file():
+            m = json.loads(securestore.read_text(f))
+            if isinstance(m, dict) and isinstance(m.get("auto_save_imports"), bool):
+                out["auto_save_imports"] = m["auto_save_imports"]
+    except Exception:   # 读不了（损坏、加密且未登录）就按缺省
+        pass
+    return out
+
+
+def prefs_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
+    """{auto_save_imports?: bool} → 当前设置。不带参数时只读。"""
+    req = req or {}
+    cur = get_prefs()
+    if "auto_save_imports" in req:
+        v = req["auto_save_imports"]
+        if not isinstance(v, bool):
+            raise InputError("auto_save_imports 须为 true 或 false")
+        cur["auto_save_imports"] = v
+        with _LOCK:
+            try:
+                library_dir().mkdir(parents=True, exist_ok=True)
+                _atomic_write(_prefs_file(), json.dumps(cur, ensure_ascii=False).encode("utf-8"))
+            except OSError as e:
+                raise InputError(f"设置没存上（{library_dir()}）：{e}")
+    return cur
+
+
+def auto_save_import(ds: Dataset) -> Dict[str, Any]:
+    """导入以后按设置自动存进“我的数据集”。返回 {auto, saved（条目或 None）, error（没存成时的原因）}；
+    保存失败不影响导入本身。"""
+    if not get_prefs()["auto_save_imports"]:
+        return {"auto": False, "saved": None, "error": None}
+    if (ds.meta or {}).get("library_id"):
+        return {"auto": True, "saved": None, "error": None}
+    try:
+        return {"auto": True, "saved": save_dataset(ds), "error": None}
+    except InputError as e:
+        return {"auto": True, "saved": None, "error": str(e)}
+    except securestore.LockedError:
+        return {"auto": True, "saved": None, "error": "数据已加密，请先登录再保存"}
+
+
+def unsaved_datasets() -> List[Dict[str, Any]]:
+    """内存里还没存进“我的数据集”的数据集（示例和内置数据集每次都能重新载入，不算）。"""
+    out = []
+    for d in STORE.list():
+        m = d.get("meta") or {}
+        if m.get("library_id") or m.get("sample") or m.get("builtin"):
+            continue
+        out.append({"id": d["id"], "name": d["name"], "source": d["source"]})
+    return out
+
+
+def unsaved_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
+    return {"unsaved": unsaved_datasets()}
+
+
 ROUTES = {
     "/api/library/list": list_api,
     "/api/library/save": save_api,
@@ -522,6 +593,8 @@ ROUTES = {
     "/api/library/load": load_api,
     "/api/library/export": export_api,
     "/api/library/regenerate": regenerate_api,
+    "/api/library/prefs": prefs_api,
+    "/api/library/unsaved": unsaved_api,
 }
 
 

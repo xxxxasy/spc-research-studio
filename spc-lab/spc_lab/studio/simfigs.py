@@ -42,7 +42,7 @@ from ..engine.charts import ChartSpec, make_chart_state
 from ..engine.path import chart_on_path, simulate_path
 from ..engine.process import IC, FaultSpec, ProcessSpec, ProcessState
 from ..engine.simulate import calibrate_h, make_rng, simulate_records, simulate_run_lengths
-from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process
+from .api import LIMITS, InputError, _charts, _num, field_name, parse_fault, parse_process, range_text
 
 FIGURES = ("arl", "heatmap", "tuning", "rldist", "delay", "calib", "mv")
 P_ARL, P_GRID, P_RL, P_DELAY, P_CONV, P_MV, P_PATH = 71, 72, 73, 74, 75, 76, 77
@@ -67,14 +67,14 @@ def _list(req: Dict[str, Any], key: str, default: Sequence[float], n_max: int, l
     if v is None or v == []:
         v = default
     if not isinstance(v, (list, tuple)) or not 1 <= len(v) <= n_max:
-        raise InputError(f"{key} 须为 1–{n_max} 个数字")
+        raise InputError(f"{field_name(key)}须为 1–{n_max} 个数字", field=key)
     out = []
     for a in v:
         if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a:
-            raise InputError(f"{key} 须为数字")
+            raise InputError(f"{field_name(key)}须为数字", field=key)
         a = kind(a)
         if not lo <= a <= hi:
-            raise InputError(f"{key} 的取值须在 {lo}–{hi} 之间")
+            raise InputError(f"{field_name(key)}的取值{range_text(lo, hi)}", field=key)
         out.append(a)
     return out
 
@@ -191,7 +191,8 @@ def fig_arl(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
                 dl = (rl.run_length[surv] - ctx.tau + 1).astype(float)
                 if dl.size > 1:
                     row.update({"ced": _r(dl.mean()), "ced_se": _r(dl.std(ddof=1) / math.sqrt(dl.size)),
-                                "ced_sd": _r(dl.std(ddof=1)), "ced_sd_se": _r(_sdrl_se(dl))})
+                                "ced_sd": _r(dl.std(ddof=1)), "ced_sd_se": _r(_sdrl_se(dl)),
+                                "ced_median": _r(np.median(dl))})     # 与 CED 同口径；mrl 是从第 1 点算的报警时刻中位数
                 row["p_false_before_tau"] = _r(np.mean(rl.event & (rl.run_length < ctx.tau)))
             rows.append(row)
         out.append({"name": chart.label(), "h": _r(h, 8), "rows": rows})
@@ -213,21 +214,34 @@ def _param_grid(ctx: _Ctx, kind: str, values: List[float], deltas: List[float]) 
     key = (kind, tuple(values), tuple(deltas))
     if key in ctx.grid_cache:
         return ctx.grid_cache[key]
-    cells, hs, method = [], [], None
+    cells, hs, method, notes = [], [], None, []
     n = ctx.sizes["n_grid"]
+    nm = "λ" if kind == "lambda" else "k"
     for vi, v in enumerate(values):
         spec = _grid_spec(kind, v)
         mk = ctx.markov_ok(spec, ctx.ftype)
         method = "markov" if mk else "monte_carlo"
-        if mk:
-            h = calibrate_markov(ctx.process, spec, ctx.target)["h"]
-        else:
-            h = calibrate_h(ctx.process, spec, ctx.target, ctx.sizes["n_cal"], ctx.horizon, ctx.seed, 40 + vi)["h"]
+        try:
+            if mk:
+                h = calibrate_markov(ctx.process, spec, ctx.target)["h"]
+            else:
+                h = calibrate_h(ctx.process, spec, ctx.target, ctx.sizes["n_cal"], ctx.horizon, ctx.seed, 40 + vi)["h"]
+        except (ValueError, RuntimeError, np.linalg.LinAlgError) as e:
+            # 某个参数值校准不了（例如有界噪声下两侧都不可达）：这一行留空并说明，其余格子照常给出
+            notes.append(f"{nm} = {v:g}：校准失败（{e}）")
+            hs.append(None)
+            cells.append([{"arl": None, "se": None, "unreachable": True} for _ in deltas])
+            continue
         hs.append(_r(h, 8))
         row = []
         for di, d in enumerate(deltas):
             if mk:
-                a = arl_markov(spec, ctx.process, h, d, ctx.ftype)
+                try:
+                    a = arl_markov(spec, ctx.process, h, d, ctx.ftype)
+                except (ValueError, np.linalg.LinAlgError):
+                    notes.append(f"{nm} = {v:g}、δ = {d:g}：两侧都不可达控制限，ARL 为无穷大")
+                    row.append({"arl": None, "se": None, "unreachable": True})
+                    continue
                 row.append({"arl": _r(a), "se": 0.0})
             else:
                 fault = _fault_at(ctx.fault_req, ctx.process, d)
@@ -240,7 +254,7 @@ def _param_grid(ctx: _Ctx, kind: str, values: List[float], deltas: List[float]) 
                             "se": _r(x.std(ddof=1) / math.sqrt(x.size)) if x.size > 1 else None})
         cells.append(row)
     res = {"param": kind, "values": values, "deltas": deltas, "h": hs, "cells": cells, "method": method,
-           "metric": "ced" if (ctx.tau > 1 and method != "markov") else "arl", "target_arl0": ctx.target}
+           "metric": "ced" if (ctx.tau > 1 and method != "markov") else "arl", "target_arl0": ctx.target, "notes": notes}
     ctx.grid_cache[key] = res
     return res
 
@@ -259,7 +273,10 @@ def _lambda_L(ctx: _Ctx, lams: List[float], Ls: List[float], delta: float) -> Di
         row = []
         for li, L in enumerate(Ls):
             if mk:
-                row.append({"arl": _r(arl_markov(spec, ctx.process, L, delta, ctx.ftype)), "se": 0.0})
+                try:
+                    row.append({"arl": _r(arl_markov(spec, ctx.process, L, delta, ctx.ftype)), "se": 0.0})
+                except (ValueError, np.linalg.LinAlgError):
+                    row.append({"arl": None, "se": None, "unreachable": True})
             else:
                 fault = _fault_at(ctx.fault_req, ctx.process, delta, tau=1)
                 rl = simulate_run_lengths(ctx.process, spec, L, n, horizon, make_rng(ctx.seed, P_GRID, 50 + vi, li), fault)

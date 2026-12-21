@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import securestore
-from .api import InputError
+from .api import InputError, range_text
 
 VERSION = 1
 SRC_MANUAL = "我填写的"
@@ -54,7 +54,7 @@ SECTIONS = tuple(SECTION_TITLES)
 PARAM_KEYS: Dict[str, tuple] = {
     "target_arl0_uni": ("目标 ARL₀（单变量）", float, 10, 100000),
     "target_arl0_multi": ("目标 ARL₀（多元）", float, 10, 100000),
-    "tolerance": ("ARL₀ 容差 ±", float, 0.01, 1000),
+    "tolerance": ("ARL₀ 相对容差（%，偏移扫描的通过判据 max(容差 × 目标, 3·SE)）", float, 0.1, 50),
     "shift_grid": ("偏移网格 δ（起点、终点、步长）", "grid", None, None),
     "replications": ("重复次数", int, 50, 1000000),
     "seed_habit": ("随机种子习惯", "seed", None, None),
@@ -134,7 +134,7 @@ def _num(v: Any, kind, lo: float, hi: float, label: str):
     except (TypeError, ValueError):
         raise InputError(f"“{label}”须为数字") from None
     if not math.isfinite(x) or not lo <= x <= hi:
-        raise InputError(f"“{label}”须在 {lo:g}–{hi:g} 之间")
+        raise InputError(f"“{label}”{range_text(lo, hi)}")
     return int(round(x)) if kind is int else round(x, 6)
 
 

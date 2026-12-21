@@ -199,7 +199,9 @@ function renderRational(r, out) {
     ["组间方差分量", r.var_between, `组内相关系数 ICC = ${fmt(r.icc, 3)}`],
     ["X̄ 图超限比例", qPct(100 * xb.frac_out, 1), `稳定过程约 0.27%；二项检验 p = ${fmt(xb.p_binom, 4)}`],
     ["子组均值的标准差（MR 法）", r.sd_means_mr, `组内推算 σw/√n = ${fmt(r.sd_means_expected, 4)}，比值 ${fmt(r.ratio_means, 3)}`],
-    ["子组内相邻值自相关", r.within_lag1 ?? "—", "接近 0 为好"]], { digits: 4 }));
+    ["子组内相邻值自相关", r.within_lag1 ?? "—", r.within_lag1_test
+      ? `数据独立时期望约 ${fmt(r.within_lag1_test.expected_independent, 3)}（按子组均值中心化造成的偏负），校正后 ${fmt(r.within_lag1_test.corrected, 3)}，置换检验 p = ${fmt(r.within_lag1_test.p, 3)}`
+      : "子组大小不足 3，未计算"]], { digits: 4 }));
   out.append(el("p", { class: "small" }, "判断：比值（子组均值的实际标准差 / 组内推算值）接近 1、X̄ 图超限很少，说明组内波动能代表短期随机波动；比值远大于 1 且大量点超限，通常说明子组内的数据过于相似（同一时刻、同一模具），按组内波动算出的控制限太窄。"));
 }
 

@@ -9,7 +9,9 @@ const MLCC_HIDE = new Set(["n_train"]);   // 真实数据：训练样本量就�
 
 function mlccParam(p) {
   const wrap = el("div", { title: p.help || "" });
-  wrap.append(el("label", {}, p.label));
+  // 输入框带 id、标签带 for：后端报错（“核密度带宽倍数须不小于 0.05”）能贴到这个输入框旁边
+  const id = "mlccP" + String(p.name).split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join("");
+  wrap.append(el("label", { for: id }, p.label));
   let inp;
   if (p.kind === "bool") { inp = el("input", { type: "checkbox", style: "width:auto" }); inp.checked = !!p.default; inp.get = () => inp.checked; }
   else if (p.kind === "choice") { inp = el("select"); p.choices.forEach(c => inp.append(el("option", { value: c }, c))); inp.value = p.default; inp.get = () => inp.value; }
@@ -19,6 +21,7 @@ function mlccParam(p) {
     if (p.lo !== null && p.lo !== undefined) a.min = p.lo; if (p.hi !== null && p.hi !== undefined) a.max = p.hi;
     inp = el("input", a); inp.get = () => +inp.value;
   }
+  inp.setAttribute("id", id);
   wrap.append(inp); wrap.pname = p.name; wrap.input = inp;
   return wrap;
 }
@@ -32,7 +35,7 @@ function mlccBuild(host) {
   const left = el("div"), right = el("div", { id: "mlccOut" });
   const f = (id, label, input) => { const d = el("div"); d.append(el("label", { for: id }, label), input); return d; };
   const ds = el("select", { id: "mlccDs" }), cols = el("select", { id: "mlccCols", multiple: "", size: "5" });
-  const meth = el("select", { id: "mlccMethod" }), info = el("p", { class: "small", id: "mlccInfo" }), pbox = el("div", { class: "row", id: "mlccParams" });
+  const meth = el("select", { id: "mlccMethod" }), info = el("p", { class: "small", id: "mlccInfo" }), pbox = el("div", { class: "pgrid", id: "mlccParams" });
   const p1 = el("input", { id: "mlccPhase1", type: "number", min: "30", step: "1", placeholder: "空着 = 前一半" });
   const hold = el("input", { id: "mlccHold", type: "number", min: "0", max: "0.6", step: "0.05", value: "0.3" });
   const arl = el("input", { id: "mlccArl0", type: "number", min: "10", max: "5000", step: "10", placeholder: "空着：单变量 370，多变量 200" });
@@ -63,11 +66,53 @@ function mlccBuild(host) {
     if (!m) return;
     m.params.filter(p => !MLCC_HIDE.has(p.name)).forEach(p => pbox.append(mlccParam(p)));
     info.textContent = `针对：${m.detects}。${m.note}（${m.reference}）`;
+    mlccNnHint(pbox);
   };
   meth.onchange = buildParams;
   datasetSelect(ds, d => { mlccDs = d; columnSelect(cols, d, { kind: "number", multiple: true }); });
   getJSON("/api/methods").then(j => { MLCC_METHODS = (j.methods || []).filter(m => m.family === "ml"); fillMethods(); }).catch(() => {});
   run.onclick = () => mlccRun();
+}
+
+// 自定义神经网络：结构 JSON 不为空时训练用 JSON，模板下拉框不起作用。换模板时说清楚这一点，并给一个“清空 JSON、改用模板”的按钮
+function mlccNnHint(pbox) {
+  const w = (n) => [...pbox.children].find(x => x.pname === n);
+  const tpl = w("template"), arch = w("arch");
+  if (!tpl || !arch) return;
+  const note = el("div", { class: "small mlcc-nnnote hidden", role: "status" });
+  const txt = el("span"), clr = el("button", { type: "button", class: "btn-small" }, "清空 JSON，改用模板");
+  note.append(txt, document.createTextNode(" "), clr);
+  pbox.insertAdjacentElement("afterend", note);
+  const sync = () => {
+    const has = String(arch.input.value || "").trim() !== "";
+    note.classList.toggle("hidden", !has);
+    txt.textContent = has ? `结构 JSON 不为空：训练时用 JSON 里的结构，模板“${tpl.input.value}”不起作用。` : "";
+  };
+  clr.onclick = () => { arch.input.value = ""; arch.input.dispatchEvent(new Event("input", { bubbles: true })); sync(); };
+  tpl.input.addEventListener("change", sync); arch.input.addEventListener("input", sync);
+  sync();
+}
+
+// 这次实际用的方法设置（后端 settings）：标题写明关键选项（统计量、网络模板 / 结构），下面列出全部参数
+const MLCC_STAT = { t2: "T²", spe: "SPE", max: "T² 与 SPE 归一化后取较大者" };
+const MLCC_STAT_EN = { t2: "T²", spe: "SPE", max: "the larger of normalized T² and SPE" };
+// 设置说明是拼出来的一整句，界面词典对不上：中英文各拼一份（参数名用词典翻）
+const mlT = (zh, en) => (typeof LANG !== "undefined" && LANG === "en" ? en : zh);
+const mlLabel = l => { const s = String(l).replace(/[（(].*$/, ""); return typeof tr === "function" ? tr(s) : s; };
+function mlccSettingsText(r) {
+  const st = r.settings || {}, ps = st.params || [];
+  const key = [];
+  const sep = mlT("：", ": ");
+  ps.forEach(p => { if (p.kind === "choice" && p.name !== "template") key.push(`${mlLabel(p.label)}${sep}${p.name === "stat" ? (mlT(MLCC_STAT[p.value], MLCC_STAT_EN[p.value]) || p.value) : p.value}`); });
+  if (st.nn) key.push(st.nn.source === "json" ? mlT(`结构：自己写的 JSON（${st.nn.n_layers} 层）`, `Structure: your own JSON (${st.nn.n_layers} layers)`)
+                                               : mlT(`模板：${st.nn.template_title}`, `Template: ${st.nn.template_title}`));
+  const all = ps.filter(p => p.name !== "arch").map(p => `${mlLabel(p.label)} = ${p.value === true ? mlT("是", "yes") : p.value === false ? mlT("否", "no") : p.value}`);
+  let nn = "";
+  if (st.nn) nn = mlT(`网络结构（${st.nn.source === "json" ? "来自结构 JSON" + (st.nn.arch_hash ? "，指纹 " + st.nn.arch_hash : "") : "来自模板 " + st.nn.template_title}）：` +
+    `${st.nn.task === "predict" ? "一步预测" : "自编码器"}，窗口 ${st.nn.window ?? "—"}，${st.nn.n_layers} 层：${(st.nn.layers || []).join(" → ")}。`,
+    `Network (${st.nn.source === "json" ? "from structure JSON" + (st.nn.arch_hash ? ", fingerprint " + st.nn.arch_hash : "") : "from template " + st.nn.template_title}): ` +
+    `${st.nn.task === "predict" ? "one-step prediction" : "autoencoder"}, window ${st.nn.window ?? "—"}, ${st.nn.n_layers} layers: ${(st.nn.layers || []).join(" → ")}.`);
+  return { key: key.join(mlT("；", "; ")), all: all.join(mlT("，", ", ")), nn };
 }
 
 function mlccRequest() {
@@ -76,8 +121,8 @@ function mlccRequest() {
   if ($("mlccPhase1").value !== "") req.phase1 = +$("mlccPhase1").value;
   req.holdout = +$("mlccHold").value;
   if ($("mlccArl0").value !== "") req.target_arl0 = +$("mlccArl0").value;
-  req.n_paths = +$("mlccPaths").value || 2000;
-  req.seed = +$("mlccSeed").value || 0;
+  req.n_paths = numIn("mlccPaths", 2000);
+  req.seed = numIn("mlccSeed", 0);
   return req;
 }
 
@@ -244,13 +289,19 @@ function mlccContrib(c) {
 
 function mlccRender(r, out) {
   out.innerHTML = "";
-  out.append(el("h3", {}, `${r.title}（${r.columns.join("、")}）`));
+  const stx = mlccSettingsText(r);
+  out.append(el("h3", {}, `${r.title}${stx.key ? " · " + stx.key : ""}（${r.columns.join("、")}）`));
+  if (stx.all) out.append(el("p", { class: "small mlcc-settings" }, mlT("本次设置：", "Settings used: ") + stx.all + mlT("。", ".")));
+  if (stx.nn) out.append(el("p", { class: "small mlcc-settings" }, stx.nn));
   const cal = r.calibration || {};
   const how = cal.method === "kde_tail" ? "异常分核密度上尾" : cal.method === "stationary_bootstrap" ? `平稳自助法（平均块长 ${fmt(cal.block, 0)}）` : "平滑自助法";
   out.append(table(["项目", "数值"], [
     ["数据行数（第一阶段 / 第二阶段）", `${r.phase1} / ${r.n - r.phase1}${r.dropped ? `（去掉有缺失的 ${r.dropped} 行）` : ""}`],
     ["训练 / 保留（定控制限）", `${r.n_train} / ${r.n_hold}`],
-    ["控制限 h", fmt(r.h, 4)], ["目标 ARL₀（自助法估计 ± 标准误）", `${fmt(r.target_arl0, 0)}（${fmt(cal.arl0, 1)} ± ${fmt(cal.mcse, 1)}）`],
+    ["控制限 h", fmt(r.h, 4)],
+    cal.method === "kde_tail"
+      ? ["目标 ARL₀ / 在控 ARL₀（核密度上尾法：解方程使 ARL₀ 等于目标）", `${fmt(r.target_arl0, 0)} / 按构造等于目标，未估计不确定性`]
+      : ["目标 ARL₀ / 自助法估计的在控 ARL₀ ± 蒙特卡洛标准误（不含尾部模型与 h 选择的不确定性）", `${fmt(r.target_arl0, 0)} / ${fmt(cal.arl0, 1)} ± ${fmt(cal.mcse, 1)}`],
     ["定控制限的方法", how], ["时间平滑 λ", fmt(r.lam, 3)],
     ["第二阶段首次报警（行）", r.first_alarm ? (r.rows ? r.rows[r.first_alarm - 1] : r.first_alarm) : "无"],
     ["第二阶段超限点数", r.n > r.phase1 ? `${r.alarms.length}（${fmt(100 * (r.alarm_rate_phase2 || 0), 2)}%）` : "—"],
@@ -273,7 +324,9 @@ function mlccRender(r, out) {
   }
   if (r.contrib && r.contrib.length) {
     const c = r.contrib[0], t = r.rows ? r.rows[c.t - 1] : c.t;
-    out.append(figure(c.kind === "reconstruction" ? `第 ${t} 行（第二阶段首次报警）各变量的重构误差` : `第 ${t} 行（第二阶段首次报警）的变量贡献：把该变量换成在控均值后异常分下降多少`, mlccContrib(c)));
+    out.append(figure(c.kind === "reconstruction" ? `第 ${t} 行（第二阶段首次报警）各变量的重构误差`
+      : c.kind === "additive" ? `第 ${t} 行（第二阶段首次报警）各变量的贡献 rⱼ²/vⱼ（标准化残差平方，加起来正好等于该点未平滑的异常分 ${fmt(c.score, 4)}）`
+      : `第 ${t} 行（第二阶段首次报警）的变量贡献：把该变量换成在控均值后异常分下降多少（替换效应：各变量之和不等于异常分，不能按比例分摊；负值表示换成在控均值后异常分反而变大，通常是变量间的关系被破坏）`, mlccContrib(c)));
   }
   out.append(el("p", { class: "small" }, `${r.note}（${r.reference}）随机种子 ${r.seed}。`));
 }

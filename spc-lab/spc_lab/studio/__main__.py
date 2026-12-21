@@ -19,7 +19,7 @@ def self_check() -> int:
     steps = [
         ("控制图 X̄-R", "/api/stats/chart", {"dataset": shaft, "chart": "xbar_r", "column": "diameter",
                                               "by": "subgroup", "rules": "we"}),
-        ("过程能力", "/api/stats/capability", {"dataset": shaft, "column": "diameter", "lsl": 9.96, "usl": 10.04,
+        ("过程能力", "/api/stats/capability", {"dataset": shaft, "column": "diameter", "lsl": 9.95, "usl": 10.05,
                                              "subgroup": {"column": "subgroup"}}),
     ]
     items = []

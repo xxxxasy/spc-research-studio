@@ -328,6 +328,8 @@
   }
   function toSvgElement(src) {
     if (typeof src !== "string") return src;
+    // 文字形式的图可能来自项目文件：先按白名单清理，再放进页面
+    if (typeof SafeHTML !== "undefined") src = SafeHTML.svgString(src);
     const doc = new DOMParser().parseFromString(src, "image/svg+xml");
     return document.importNode(doc.documentElement, true);
   }
@@ -517,8 +519,13 @@
     build(pop);
     document.body.append(pop);
     const r = anchor.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
-    const below = r.bottom + 4 + ph <= window.innerHeight - 8 || r.top - ph - 4 < 8;
-    pop.style.top = `${Math.round(below ? r.bottom + 4 : r.top - ph - 4)}px`;
+    // 下面放得下就往下开；放不下而上面空间更大就往上开；两边都放不下时限制高度、菜单内部滚动
+    const spaceBelow = window.innerHeight - r.bottom - 12, spaceAbove = r.top - 12;
+    const below = ph <= spaceBelow || spaceBelow >= spaceAbove;
+    const room = Math.max(120, below ? spaceBelow : spaceAbove);
+    if (ph > room) pop.style.maxHeight = `${Math.floor(room)}px`;
+    const h2 = Math.min(ph, room);
+    pop.style.top = `${Math.round(below ? r.bottom + 4 : r.top - h2 - 4)}px`;
     pop.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - pw - 8, r.right - pw)))}px`;
     popFor = anchor; anchor.setAttribute("aria-expanded", "true");
   }

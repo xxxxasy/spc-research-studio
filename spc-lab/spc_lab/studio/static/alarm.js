@@ -217,7 +217,7 @@ function alNextAfter(r) {
 function alRequest() {
   const cols = [...$("alCols").selectedOptions].map(o => o.value);
   const req = { dataset: $("alDs").value, columns: cols, ref_rows: +$("alRef").value, method: $("alMethod").value,
-    arl0: +$("alArl0").value || 370, window: +$("alWindow").value };
+    arl0: numIn("alArl0", alDefaultArl0(cols.length)), window: +$("alWindow").value };
   if ($("alAlarm").value) req.alarm = +$("alAlarm").value;
   else if ($("alAfter").value) req.after = +$("alAfter").value;
   if ($("alLabel").value) req.label = $("alLabel").value;
@@ -251,6 +251,15 @@ function alPick(ds) {
     pickMany(ds.numeric.slice(0, Math.min(4, ds.numeric.length)));
   }
   alMethodHint();
+  alSyncArl0();
+}
+
+// 在控 ARL0 默认：单变量 370，多变量 200（与模拟页一致）。用户自己改过就不再自动切换。
+function alDefaultArl0(k) { return k > 1 ? 200 : 370; }
+function alSyncArl0() {
+  const box = $("alArl0");
+  if (!box || box.dataset.userSet === "1") return;
+  box.value = alDefaultArl0([...$("alCols").selectedOptions].length);
 }
 
 function alMethodHint() {
@@ -263,6 +272,8 @@ function alInit() {
   datasetSelect($("alDs"), alPick);
   $("alMethod").addEventListener("change", alMethodHint);
   $("alCols").addEventListener("change", alMethodHint);
+  $("alCols").addEventListener("change", alSyncArl0);
+  $("alArl0").addEventListener("input", () => { $("alArl0").dataset.userSet = "1"; });
   $("alAlarm").addEventListener("input", () => { if ($("alAlarm").value) $("alAfter").value = ""; });
   $("alRun").onclick = alRun;
   document.addEventListener("pageshown", e => {
@@ -272,4 +283,4 @@ function alInit() {
   });
 }
 if (typeof document !== "undefined") alInit();
-if (typeof module !== "undefined") module.exports = { alRequest, alStatPlot, alWindowPlot, alShiftPlot, alProfilePlot, alNextAfter };
+if (typeof module !== "undefined") module.exports = { alDefaultArl0, alRequest, alStatPlot, alWindowPlot, alShiftPlot, alProfilePlot, alNextAfter };

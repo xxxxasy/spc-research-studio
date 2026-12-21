@@ -100,7 +100,30 @@ def sixpack(r: Dict[str, Any]) -> Dict[str, Any]:
         if b.level == "good":
             b.level = "warn"
     else:
-        b.check(True, f"稳定性：{tz}和{bz}都没有超出控制限的点", f"Stability: no points beyond the limits on the {top} or {bot} chart")
+        b.check(True, f"稳定性（只查超出控制限，即规则 1）：{tz}和{bz}都没有超出控制限的点",
+                f"Stability (points beyond the limits only, rule 1): none on the {top} or {bot} chart")
+    rf = r["charts"]["top"].get("rule_flags")
+    if rf is not None:
+        pts = sorted({i for ii in rf.values() for i in ii})
+        lab = lambda i: str(i + 1)
+        rules_z = "、".join(f"规则 {t}" for t in sorted(rf, key=int))
+        if pts:
+            b.check(False, f"非随机模式（西方电气规则 1、2、5、6，与控制图页的 we 预设相同）：{tz}第 {'、'.join(lab(i) for i in pts[:10])} "
+                           f"{'等 ' if len(pts) > 10 else ''}个{'子组' if top == 'Xbar' else '点'}触发{rules_z}",
+                    f"Non-random patterns (Western Electric rules 1, 2, 5, 6, as the control-chart page's 'we' preset): "
+                    f"{', '.join(lab(i) for i in pts[:10])}{' …' if len(pts) > 10 else ''} on the {top} chart triggered "
+                    + ", ".join(f"rule {t}" for t in sorted(rf, key=int)))
+            b.add("cautions", "位置图上有连串类信号（没有点超限，但出现了偏移或趋势的模式），过程可能不稳定；"
+                              "能力指数只描述这批数据。请到“质量控制图”页用同样的规则核查。",
+                  "Run-rule signals on the location chart (a shift or trend pattern without points beyond the limits) suggest "
+                  "the process may be unstable; the indices describe this sample only. Check on the control-chart page with the same rules.")
+            if b.level == "good":
+                b.level = "warn"
+            for lang, pre in (("zh", "稳定性：一阶自相关"), ("en", "Stability: lag-1")):   # 能力解读里“没有发现明显不稳定”的勾不再成立
+                b.d[lang]["checks"] = [c for c in b.d[lang]["checks"] if not (c[0] is True and str(c[1]).startswith(pre))]
+        else:
+            b.check(True, f"非随机模式：{tz}按西方电气规则 1、2、5、6 没有信号",
+                    f"Non-random patterns: no Western Electric rule 1, 2, 5, 6 signals on the {top} chart")
     b.add("findings", "六合图的读法：先看左边两张控制图和最后 25 个子组（是否稳定、有无趋势），再看概率图（是否正态），"
                       "最后看直方图和能力图（组内 / 整体区间相对规格的位置）。",
           "How to read the sixpack: check the two control charts and the last 25 subgroups first (stability, trends), then the "
@@ -162,8 +185,16 @@ def rational(r: Dict[str, Any]) -> Dict[str, Any]:
     xb = r["xbar"]
     nout, k = len(xb["out"]), r["k"]
     if v == "ok":
-        b.headline("子组划分看起来合理：子组间波动与组内波动相比没有异常。",
-                   "The subgrouping looks rational: between-subgroup variation is not unusual relative to within.", "good")
+        b.headline("没有检出子组间的异常波动（这不能证明子组划分合理）。",
+                   "No unusual between-subgroup variation was detected (this does not prove the subgrouping is rational).", "info")
+        b.add("cautions", "这项检验只看两件事：子组均值之间的差异相对组内波动是否过大（方差分析），以及 X̄ 图超限的比例。"
+                          f"不显著可能只是子组数或组内样本少、检验把握度不够（本例 {k} 个子组）；它也发现不了组内混入多个流"
+                          "（多腔、多台设备）这类问题——那样组内波动反而偏大、组间差异显得更小。是否合理还要结合取样方式判断。",
+              "The check looks at only two things: whether subgroup means differ too much relative to within-subgroup variation "
+              f"(ANOVA), and the share of points beyond the X̄ limits. A non-significant result may simply reflect low power "
+              f"with few subgroups or small subgroups ({k} subgroups here); it also cannot detect several streams mixed within "
+              "subgroups (cavities, machines), which inflate within variation and make between-subgroup differences look smaller. "
+              "Judge rationality from how the samples were taken as well.")
     elif v == "check":
         b.headline("子组划分需要核查：子组之间有明显差异。", "Check the subgrouping: subgroups differ noticeably.", "warn")
     else:
@@ -194,10 +225,27 @@ def rational(r: Dict[str, Any]) -> Dict[str, Any]:
                       "若批间差异是过程固有的，可改用 I-MR 图监控子组均值，或用三向图（I-MR-R/S）。",
               "Check whether subgroups mix streams (multi-cavity moulds, several machines) or whether batch-to-batch differences "
               "are inherent. If they are, monitor the subgroup means with an I-MR chart or use a three-way (I-MR-R/S) chart.")
-    if r.get("within_lag1") is not None and abs(r["within_lag1"]) > 0.3:
-        b.add("cautions", f"子组内相邻值的自相关 {_f(r['within_lag1'], 2)}，组内数据不独立，组内 σ 可能被低估。",
-              f"Lag-1 autocorrelation within subgroups is {_f(r['within_lag1'], 2)}; the data are not independent within "
-              "subgroups and the within σ may be underestimated.")
+    wl = r.get("within_lag1_test") or {}
+    if wl.get("p") is not None and wl["p"] < ALPHA_DEFAULT:
+        # 组内相关对 s² 的影响：E[s²] = σ²·[1 − (2/(n(n−1)))·Σ_k (n−k)ρ_k]，负相关使 s² 偏大，正相关使 s² 偏小
+        e0, cr = wl.get("expected_independent"), wl.get("corrected")
+        if cr > 0:
+            zh = ("组内相邻值正相关：组内样本方差会偏小，组内 σ 可能被低估，按它定的 X̄ 图控制限偏窄、误报增多。"
+                  "常见原因是一个子组的数据取得太近（同一时刻、同一刀具状态）。")
+            en = ("Positive within-subgroup correlation: the within-subgroup variance is biased low, so the within-subgroup σ may be "
+                  "underestimated and the X̄ limits are too narrow (more false alarms). Values taken too close together "
+                  "(same instant, same tool state) are a common cause.")
+        else:
+            zh = ("组内相邻值负相关（例如高低交替）：组内样本方差会偏大，组内 σ 可能被高估，控制限偏宽、可能漏报。"
+                  "可检查子组内是否交替来自两个来源。")
+            en = ("Negative within-subgroup correlation (e.g. alternating high/low): the within-subgroup variance is biased "
+                  "high, so the within-subgroup σ may be overestimated and the limits too wide (missed signals). Check whether values "
+                  "alternate between two sources within a subgroup.")
+        b.add("cautions", f"子组内相邻值的自相关 r₁ = {_f(r.get('within_lag1'), 2)}；按子组均值中心化后，即使数据独立 r₁ 的期望也约为 "
+                          f"{_f(e0, 2)}，校正后 {_f(cr, 2)}（置换检验 {_pe(wl['p'])}）。" + zh,
+              f"Within-subgroup lag-1 autocorrelation r₁ = {_f(r.get('within_lag1'), 2)}; after centring by subgroup means its "
+              f"expectation under independence is about {_f(e0, 2)}, so the corrected value is {_f(cr, 2)} (permutation test "
+              f"{_pe(wl['p'])}). " + en)
     if k < 20:
         b.add("cautions", f"只有 {k} 个子组，结论不稳（常用建议 20–25 个）。",
               f"Only {k} subgroups; conclusions are tentative (20–25 is the usual advice).")

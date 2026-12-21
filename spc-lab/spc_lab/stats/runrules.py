@@ -2,25 +2,24 @@
 
 规则定义（括号里是默认参数，按 Nelson 1984）：
   1. 1 个点落在中心线 kσ 以外（k = 3，即控制限）
-  2. 连续 n 点落在中心线同一侧（n = 9；Western Electric 手册原文为 8，Nelson 用 9）
+  2. 连续 n 点落在中心线同一侧（n = 9，Nelson 的写法；“西方电气 4 条”预设用手册原文的 8 点）
   3. 连续 n 点持续上升或下降（n = 6）
   4. 连续 n 点上下交替（n = 14）
   5. n 点中有 m 点落在同侧 kσ 以外（2 of 3，k = 2）
   6. n 点中有 m 点落在同侧 kσ 以外（4 of 5，k = 1）
   7. 连续 n 点落在 ±kσ 以内（n = 15，k = 1）
   8. 连续 n 点落在 ±kσ 以外、两侧均可（n = 8，k = 1）
-"西方电气 4 条"预设 = 规则 1、2、5、6（规则 2 用 9 点，即 Nelson 的版本）。
+"西方电气 4 条"预设 = 规则 1、2、5、6，规则 2 用 8 点（Western Electric 1956 手册原文；9 点是 Nelson 的写法）。
+“Nelson 8 条”预设和自选规则里规则 2 默认 9 点。预设各自的默认参数见 PRESET_PARAMS。
 
 在控 ARL₀（正态、参数已知、各点独立）：
   - 只用规则 1：ARL₀ = 1 / (2Φ(−k))，k = 3 时为 370.4（解析值）。
-  - 其他组合用蒙特卡洛模拟（向量化逐点推进，与 control.run_rules 的判定完全相同）。
-    下面两个预设的数值用 2,000,000 次模拟得到（种子 20261215，脚本见 tests/test_cc_round3.py 的说明）：
-      西方电气 4 条（1、2[9 点]、5、6）：ARL₀ ≈ 109.0（SE ≈ 0.075，SDRL ≈ 106）
-      Nelson 8 条：                    ARL₀ ≈ 73.5（SE ≈ 0.048，SDRL ≈ 68）
-    作为对照，Champ & Woodall (1987, Technometrics 29:393) 的马尔可夫链精确值：规则 1、2[8 点]、5、6
-    为 91.75，本模拟器 20 万次给出 91.4 ± 0.2，吻合。本软件旧版解读写的“约 92”就是这个 8 点版本，
-    与这里实现的 9 点版本规则 2 不符。
-  - 自选组合默认 20,000 次模拟，给出标准误，并按规则与参数缓存结果。
+  - 西方电气 4 条（1、2[8 点]、5、6）：Champ & Woodall (1987, Technometrics 29:393) 的马尔可夫链精确值 91.75；
+    本模拟器 20 万次给出 91.4 ± 0.2，吻合。
+  - Nelson 8 条：2,000,000 次模拟（种子 20261215，脚本见 tests/test_cc_round3.py 的说明）ARL₀ ≈ 73.5（SE ≈ 0.048，SDRL ≈ 68）。
+    作为对照，规则 1、2[9 点]、5、6 的组合（旧版“西方电气 4 条”）同样 200 万次为 109.0（SE ≈ 0.075）。
+  - 其他组合（含改过参数的预设）用蒙特卡洛模拟（向量化逐点推进，与 control.run_rules 的判定完全相同），
+    默认 20,000 次，给出标准误，并按规则与参数缓存结果。
 """
 from __future__ import annotations
 
@@ -44,11 +43,21 @@ RULE_DEFAULTS: "OrderedDict[int, Dict[str, float]]" = OrderedDict([
     (8, {"n": 8, "k": 1.0}),
 ])
 PRESETS = {"1": [1], "we": [1, 2, 5, 6], "nelson": [1, 2, 3, 4, 5, 6, 7, 8]}
+# 预设与 RULE_DEFAULTS 不同的默认参数：西方电气手册的规则 2 是连续 8 点（Nelson 用 9 点）
+PRESET_PARAMS: Dict[str, Dict[int, Dict[str, float]]] = {"we": {2: {"n": 8}}}
 
 # 预设组合在默认参数下的 ARL₀（见模块说明；规则 1 单独时为解析值）
 PRESET_ARL = {"1": {"arl": 370.398, "se": 0.0, "method": "exact"},
-              "we": {"arl": 109.0, "se": 0.075, "method": "simulation", "reps": 2000000},
+              "we": {"arl": 91.75, "se": 0.0, "method": "markov", "source": "Champ & Woodall (1987)"},
               "nelson": {"arl": 73.5, "se": 0.048, "method": "simulation", "reps": 2000000}}
+
+
+def preset_defaults(preset: Optional[str] = None) -> Dict[int, Dict[str, float]]:
+    """预设的完整默认参数（RULE_DEFAULTS 加上 PRESET_PARAMS 里该预设的改动）。"""
+    out: Dict[int, Dict[str, float]] = {t: dict(v) for t, v in RULE_DEFAULTS.items()}
+    for t, v in PRESET_PARAMS.get(preset or "", {}).items():
+        out[t].update(v)
+    return out
 
 _N_MIN = {2: 2, 3: 3, 4: 4, 5: 2, 6: 2, 7: 2, 8: 2}
 
@@ -71,9 +80,11 @@ def describe(t: int, p: Optional[Dict[str, Any]] = None) -> Tuple[str, str]:
     }[t]
 
 
-def normalize_params(params: Any, tests: Optional[Sequence[int]] = None) -> Dict[int, Dict[str, float]]:
-    """把用户给的规则参数 {规则号: {k/n/m: 值}} 检查后补全为完整参数；只返回与默认值不同的规则以外也保留全部。"""
-    out: Dict[int, Dict[str, float]] = {t: dict(v) for t, v in RULE_DEFAULTS.items()}
+def normalize_params(params: Any, tests: Optional[Sequence[int]] = None,
+                     preset: Optional[str] = None) -> Dict[int, Dict[str, float]]:
+    """把用户给的规则参数 {规则号: {k/n/m: 值}} 检查后补全为完整参数；只返回与默认值不同的规则以外也保留全部。
+    preset：预设名（如 "we"）；没给的参数取该预设的默认值（西方电气规则 2 为 8 点）。"""
+    out: Dict[int, Dict[str, float]] = preset_defaults(preset)
     if params in (None, "", {}):
         return out
     if not isinstance(params, dict):
@@ -112,9 +123,11 @@ def normalize_params(params: Any, tests: Optional[Sequence[int]] = None) -> Dict
     return out
 
 
-def nondefault(params: Dict[int, Dict[str, float]], tests: Sequence[int]) -> Dict[str, Dict[str, float]]:
-    """只留下所选规则里改过的参数（输出用）。"""
-    return {str(t): params[t] for t in tests if params.get(t) != RULE_DEFAULTS[t]}
+def nondefault(params: Dict[int, Dict[str, float]], tests: Sequence[int],
+               preset: Optional[str] = None) -> Dict[str, Dict[str, float]]:
+    """只留下所选规则里改过的参数（输出用；与预设自己的默认值比较）。"""
+    base = preset_defaults(preset)
+    return {str(t): params[t] for t in tests if params.get(t) != base[t]}
 
 
 # ------------------------------------------------------------------ 逐点判定（与 control.run_rules 相同）
@@ -253,12 +266,12 @@ def in_control_arl(tests: Sequence[int], params: Optional[Dict[int, Dict[str, fl
     tests = sorted({int(t) for t in tests})
     P = params or normalize_params(None)
     used = {t: P[t] for t in tests}
-    default = all(P[t] == RULE_DEFAULTS[t] for t in tests)
     if tests == [1]:
         p = 2 * float(norm_sf(P[1]["k"]))
         return {"arl": 1.0 / p, "se": 0.0, "method": "exact", "tests": tests}
     for name, ts in PRESETS.items():
-        if default and tests == ts and name in PRESET_ARL:
+        base = preset_defaults(name)
+        if tests == ts and name in PRESET_ARL and all(P[t] == base[t] for t in tests):
             return dict(PRESET_ARL[name], tests=tests, preset=name)
     key = repr((tests, sorted((t, sorted(v.items())) for t, v in used.items()), int(reps), seed))
     if key in _CACHE:
@@ -273,4 +286,4 @@ def in_control_arl(tests: Sequence[int], params: Optional[Dict[int, Dict[str, fl
 
 
 def preset_note(rules: Any) -> str:
-    return {"1": "规则 1", "we": "西方电气 4 条（1、2、5、6）", "nelson": "Nelson 8 条"}.get(rules, "自选规则")
+    return {"1": "规则 1", "we": "西方电气 4 条（1、2[8 点]、5、6）", "nelson": "Nelson 8 条"}.get(rules, "自选规则")

@@ -127,6 +127,7 @@ class DraftTests(unittest.TestCase):
         import os
         static = os.path.join(os.path.dirname(report.__file__), "static")
         html = open(os.path.join(static, "index.html"), encoding="utf-8").read()
+        html += open(os.path.join(static, "boot.js"), encoding="utf-8").read()   # 启动顺序在 boot.js
         for need in ('data-tab="flow"', 'id="tab-flow"', "aidock.js", "flow.js", 'id="repBody"', "\"dockInit\"",
                      "\"flowInit\""):
             self.assertIn(need, html)

@@ -176,17 +176,17 @@ class IndependentVerification(unittest.TestCase):
         self.assertAlmostEqual(summarize(rl)["restricted_mean"], r["arl0"], places=9)
         # 校准各轮的 ARL₀ 来自另外的随机数：与验证值不同
         self.assertTrue(all(abs(hh["calibration_arl0"] - r["arl0"]) > 1e-9 for hh in r["history"]))
-        self.assertAlmostEqual(r["pass_band"], max(1.0, 2 * r["arl0_se_combined"]))
+        self.assertAlmostEqual(r["pass_band"], max(1.0, 3 * r["arl0_se_combined"]))   # 统一判据：3·SE
         self.assertEqual(r["passed"], abs(r["arl0"] - 370) <= r["pass_band"])
 
-    def test_sweep_quick_precision_passes_with_2se(self):
+    def test_sweep_quick_precision_passes_with_3se(self):
         s = sweep.sweep({"charts": [{"type": "shewhart"}, {"type": "ewma", "lambda": 0.1}], "fault": {"type": "mean_shift"},
                          "grid": {"deltas": [0, 1]}, "precision": "fast", "tolerance": 1})
         for c in s["charts"]:
             cal = c["calibration"]
             self.assertGreaterEqual(cal["pass_band"], 1.0)
             self.assertEqual(cal["passed"], abs(cal["arl0"] - 370) <= cal["pass_band"])
-        self.assertIn("max(容差, 2·SE)", s["pass_rule"]["zh"])
+        self.assertIn("3 × SE", s["pass_rule"]["zh"])
         js = read("sweep.js")
         self.assertIn("✓ 通过", js)
         self.assertNotIn("✓ 在容差内", js)

@@ -15,7 +15,8 @@
     一个变量时画异常分曲线和训练数据直方图。等高线 "边界" 是单个观测本身就报警的异常分水平（不平滑时的控制限）。
   - 孤立森林 / 随机森林：第一棵树的前 3 层切分。
   - KDE 带宽、SVDD 与核 PCA 的核宽度、kNN 的 k：取 0.5 倍、1 倍、2 倍，画沿第一个坐标轴的相对异常分剖面。
-  - 变量贡献：报警点上把某个变量换成在控均值后异常分下降多少（深度自编码器用按变量拆开的重构误差）。
+  - 变量贡献：报警点上把某个变量换成在控均值后异常分下降多少（替换效应，不可加，可为负）；深度自编码器用按变量拆开的重构误差；
+    统计量本身按变量可加的模型（sparse_ae、attn_pred）直接给出各变量的 rⱼ²/vⱼ，加起来等于异常分。
 """
 from __future__ import annotations
 
@@ -194,6 +195,10 @@ def _contrib(chart, Zall: np.ndarray, t: int, names: List[str]) -> Dict[str, Any
         c = chart.reconstruction_contributions(u)[0]
         return {"t": t, "kind": "reconstruction", "values": _rl(c, 4), "names": names}
     u = Zall[t - 1:t]
+    if hasattr(chart, "contributions_std"):
+        # 统计量本身是按变量的标准化残差平方和 Σⱼ rⱼ²/vⱼ：贡献精确可加（与图的说明“精确可加”一致）
+        c = chart.contributions_std(u)[0]
+        return {"t": t, "kind": "additive", "score": _r(float(np.sum(c))), "values": _rl(c, 4), "names": names}
     s0 = float(_rescore(chart, u)[0])
     drops = []
     for j in range(u.shape[1]):
@@ -226,24 +231,34 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
     if n > MAX_ROWS:
         raise InputError(f"最多 {MAX_ROWS} 行")
     p = X.shape[1]
-    phase1 = _num(req, "phase1", max(40, n // 2), 30, n, int)
+    phase1 = _num(req, "phase1", max(40, n // 2), 30, n, int, label="第一阶段行数")
     holdout = _num(req, "holdout", 0.3, 0.0, 0.6)
     target = _num(req, "target_arl0", 370.0 if p == 1 else 200.0, 10, 5000)
     n_paths = _num(req, "n_paths", 2000, 200, 20000, int)
     seed = _num(req, "seed", 1, 0, 2 ** 31 - 1, int)
     n_tr = int(round(phase1 * (1 - holdout)))
     n_hold = phase1 - n_tr
+    notes: List[str] = []
+    if holdout > 0 and (n_tr < 20 or n_hold < 20):
+        # 训练和保留两部分各至少 20 行；按比例分不够时自动调整（结果里写明），不让默认设置直接报错
+        if phase1 >= 40:
+            n_hold = max(20, min(n_hold, phase1 - 20))
+            n_tr = phase1 - n_hold
+            notes.append(f"第一阶段 {phase1} 行按保留比例 {holdout:g} 分，训练或保留部分不足 20 行；已自动调整为训练 {n_tr} 行、"
+                         f"保留 {n_hold} 行（实际保留比例 {n_hold / phase1:.2f}）。想按原比例分，请把第一阶段增大到至少 "
+                         f"{int(math.ceil(20 / min(holdout, 1 - holdout)))} 行")
+        else:
+            n_tr, n_hold = phase1, 0
+            notes.append(f"第一阶段只有 {phase1} 行，不够分出各至少 20 行的训练和保留部分；已改为不保留（保留比例 0），"
+                         "控制限用训练集自己的异常分（样本内，偏小），第二阶段误报可能偏多")
     if n_tr < 20:
         raise InputError("训练部分至少需要 20 行：请增大第一阶段或减小保留比例")
-    if holdout > 0 and n_hold < 20:
-        raise InputError("保留部分至少需要 20 行：请增大第一阶段或把保留比例设为 0")
     try:
         chart = get_chart(method, params)
     except ValueError as e:
         raise InputError(str(e))
     if p < getattr(chart, "min_dim", 1):
         raise InputError(f"{chart.title}需要至少 {chart.min_dim} 个变量")
-    notes: List[str] = []
     tr_idx = np.arange(n_tr)
     cap = next((pp.hi for pp in chart.PARAMS if pp.name == "n_train"), None)
     if cap and n_tr > cap:
@@ -312,12 +327,40 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
            "stat": _rl(stat), "raw": _rl(raw), "h": _r(h), "h_raw": _r(h_raw), "z0": _r(chart.z0), "lam": lam,
            "alarms": alarms, "phase1_exceed": p1_exceed, "first_alarm": first,
            "alarm_rate_phase2": _r(len(alarms) / p2, 4) if p2 > 0 else None,
-           "calibration": {k: (_r(v) if isinstance(v, float) else v) for k, v in cal.items()},
+           "calibration": dict({k: (_r(v) if isinstance(v, float) else v) for k, v in cal.items()},
+                               # 核密度上尾法按构造让 ARL₀ 等于目标（解方程定 h），没有估计它的不确定性；
+                               # 自助法的 ± 只是蒙特卡洛误差，不含尾部模型和 h 选择本身的不确定性
+                               arl0_by_construction=cal.get("method") == "kde_tail",
+                               mcse_meaning="none" if cal.get("method") == "kde_tail" else "monte_carlo_only"),
            "calibration_source": source, "target_arl0": target, "seed": seed,
            "explain": explain, "tree": _safe_tree(chart, names), "sensitivity": sens, "contrib": contrib, "notes": notes,
            "train_info": {k: v for k, v in (getattr(chart, "train_info", None) or {}).items() if k in ("epochs_run", "n_val", "sizes")}
            or None}
+    out["settings"] = _settings(chart)
     return out
+
+
+def _settings(chart) -> Dict[str, Any]:
+    """这次实际用的方法设置：每个参数的界面名字和取值；自定义神经网络另记模板名、结构来源和结构摘要。
+    结果标题和报告据此写明真正跑的是什么（例如 KPCA 用的是 SPE 还是 T²），不只写方法的总称。"""
+    items = []
+    for pp in chart.PARAMS:
+        v = chart.params.get(pp.name)
+        items.append({"name": pp.name, "label": pp.label, "value": v if not isinstance(v, float) else _r(v),
+                      "kind": pp.kind, "default": v == pp.default})
+    st: Dict[str, Any] = {"params": items}
+    if getattr(chart, "key", "") == "nn_custom":
+        from . import nnarch
+        arch = chart.params.get("arch") or ""
+        tpl = chart.params.get("template")
+        t = nnarch.TEMPLATES.get(tpl, {})
+        layers = [str(layer.get("type")) for layer in (chart.spec.get("layers") or [])]
+        st["nn"] = {"source": "json" if arch else "template", "template": tpl,
+                    "template_title": t.get("title") or t.get("name") or tpl,
+                    "task": chart.spec.get("task"), "window": chart.spec.get("window"),
+                    "layers": layers, "n_layers": len(layers),
+                    "arch_hash": __import__("hashlib").sha1(arch.encode("utf-8")).hexdigest()[:6] if arch else None}
+    return st
 
 
 ROUTES = {"/api/ml/monitor": ml_monitor}

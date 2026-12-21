@@ -139,20 +139,24 @@ def prop_one(k: int, n: int, p0: float = 0.5, alternative: str = "two-sided", co
         else:
             d = binom_pmf(k, n, p0) * (1 + 1e-7)
             p = min(1.0, sum(binom_pmf(i, n, p0) for i in range(n + 1) if binom_pmf(i, n, p0) <= d))
-        return _result("单比例检验（精确二项）", "事件数", k, p, alternative, hyp, n=n, estimate=ph,
-                       ci=_cp_ci(k, n, conf, alternative), conf=conf)
+        return _result("单比例检验（精确二项）", "事件数", k, p, alternative, hyp, n=n, events=k, estimate=ph,
+                       ci=_cp_ci(k, n, conf, alternative), conf=conf, ci_method="Clopper-Pearson 精确区间",
+                       param_range=[0, 1])
     if method != "normal":
         raise StatsError("方法须为 exact 或 normal")
     z = (ph - p0) / math.sqrt(p0 * (1 - p0) / n)
     p = p_from_stat(norm_sf(z), norm_cdf(z), alternative)
     a = 1 - conf
-    se = math.sqrt(ph * (1 - ph) / n)
-    ci = _ci_sym(ph, se, float(norm_ppf(1 - a / 2)), float(norm_ppf(1 - a)), alternative)
-    notes = []
+    if alternative == "two-sided":
+        ci = list(_wilson(k, n, float(norm_ppf(1 - a / 2))))
+    else:
+        lo1, hi1 = _wilson(k, n, float(norm_ppf(1 - a)))
+        ci = [lo1, None] if alternative == "greater" else [None, hi1]
+    notes = ["置信区间用 Wilson 得分区间（Wald 区间在 0 或全部事件时会塌缩成一点）。"]
     if min(n * p0, n * (1 - p0)) < 5:
         notes.append("n·p₀ 或 n·(1−p₀) 小于 5，正态近似不可靠，建议用精确检验。")
-    return _result("单比例检验（正态近似）", "z", z, p, alternative, hyp, n=n, estimate=ph, ci=ci, conf=conf,
-                   notes=notes)
+    return _result("单比例检验（正态近似）", "z", z, p, alternative, hyp, n=n, events=k, estimate=ph, ci=ci, conf=conf,
+                   ci_method="Wilson 得分区间", param_range=[0, 1], notes=notes)
 
 
 def _hyper_pmf(a: int, r1: int, c1: int, n: int) -> float:
@@ -174,9 +178,39 @@ def fisher_exact(k1: int, n1: int, k2: int, n2: int, alternative: str = "two-sid
     return min(1.0, sum(v for v in probs.values() if v <= d))
 
 
+def _wilson(k: int, n: int, z: float) -> tuple:
+    """Wilson 得分区间 (下限, 上限)，在 k = 0 或 k = n 时也不会塌缩成一点。"""
+    ph = k / n
+    den = 1 + z * z / n
+    c = (ph + z * z / (2 * n)) / den
+    h = z / den * math.sqrt(ph * (1 - ph) / n + z * z / (4 * n * n))
+    return max(0.0, c - h), min(1.0, c + h)
+
+
+def newcombe_ci(k1: int, n1: int, k2: int, n2: int, conf: float = 0.95,
+                alternative: str = "two-sided") -> List[Optional[float]]:
+    """p₁ − p₂ 的 Newcombe 混合得分区间（Newcombe 1998 方法 10，由两组 Wilson 区间合成）。
+    单侧时只给一端（另一端为 None，取值范围的端点是 −1 或 1）。"""
+    a = 1 - conf
+    z = float(norm_ppf(1 - a / 2)) if alternative == "two-sided" else float(norm_ppf(1 - a))
+    p1, p2 = k1 / n1, k2 / n2
+    l1, u1 = _wilson(k1, n1, z)
+    l2, u2 = _wilson(k2, n2, z)
+    d = p1 - p2
+    lo = max(-1.0, d - math.sqrt((p1 - l1) ** 2 + (u2 - p2) ** 2))
+    hi = min(1.0, d + math.sqrt((u1 - p1) ** 2 + (p2 - l2) ** 2))
+    if alternative == "greater":
+        return [lo, None]
+    if alternative == "less":
+        return [None, hi]
+    return [lo, hi]
+
+
 def prop_two(k1: int, n1: int, k2: int, n2: int, alternative: str = "two-sided", conf: float = 0.95,
              pooled: bool = True) -> Dict[str, Any]:
-    """双比例检验：z 检验（默认合并比例估计标准误）加 Fisher 精确检验。估计值为 p₁ − p₂。"""
+    """双比例检验：z 检验（默认合并比例估计标准误）加 Fisher 精确检验。估计值为 p₁ − p₂。
+    置信区间用 Newcombe 混合得分法（不用 Wald：Wald 在 0 或全部事件时塌缩成 [0, 0]）。
+    2×2 表任一期望频数小于 5 时，以 Fisher 精确检验为主要结论（p 取 Fisher 的值）。"""
     _check_alt(alternative, conf)
     k1, n1, k2, n2 = int(k1), int(n1), int(k2), int(n2)
     if n1 < 1 or n2 < 1 or not (0 <= k1 <= n1 and 0 <= k2 <= n2):
@@ -184,19 +218,31 @@ def prop_two(k1: int, n1: int, k2: int, n2: int, alternative: str = "two-sided",
     p1, p2 = k1 / n1, k2 / n2
     d = p1 - p2
     se_u = math.sqrt(p1 * (1 - p1) / n1 + p2 * (1 - p2) / n2)
+    pp = (k1 + k2) / (n1 + n2)
     if pooled:
-        pp = (k1 + k2) / (n1 + n2)
         se0 = math.sqrt(pp * (1 - pp) * (1 / n1 + 1 / n2))
     else:
         se0 = se_u
     z = d / se0 if se0 > 0 else 0.0
-    p = p_from_stat(norm_sf(z), norm_cdf(z), alternative) if se0 > 0 else 1.0
-    a = 1 - conf
-    ci = _ci_sym(d, se_u, float(norm_ppf(1 - a / 2)), float(norm_ppf(1 - a)), alternative)
-    return _result("双比例检验", "z", z, p, alternative,
-                   f"H₀: p₁ − p₂ = 0；H₁: p₁ − p₂ {ALT_SIGN[alternative]} 0",
-                   n=[n1, n2], props=[p1, p2], estimate=d, ci=ci, conf=conf,
-                   fisher_p=r(fisher_exact(k1, n1, k2, n2, alternative)))
+    p_z = p_from_stat(norm_sf(z), norm_cdf(z), alternative) if se0 > 0 else 1.0
+    p_f = fisher_exact(k1, n1, k2, n2, alternative)
+    ci = newcombe_ci(k1, n1, k2, n2, conf, alternative)
+    expected = [n1 * pp, n1 * (1 - pp), n2 * pp, n2 * (1 - pp)]
+    small = min(expected) < 5
+    notes = ["置信区间用 Newcombe 混合得分法（由两组 Wilson 得分区间合成），在比例接近 0 或 1、样本小时比 Wald 区间可靠。"]
+    if small:
+        notes.insert(0, f"2×2 表最小期望频数 {min(expected):.3g} < 5，正态近似（z 检验）不可靠，结论以 Fisher 精确检验为准；"
+                        f"z 检验 p = {p_z:.4g} 仅供参考。")
+    if se0 == 0:
+        notes.append("两组事件数都是 0（或都等于试验数），数据里没有差异的信息，z 统计量无定义。")
+    out = _result("双比例检验" + ("（期望频数小，以 Fisher 精确检验为准）" if small else ""), "z", z,
+                  p_f if small else p_z, alternative,
+                  f"H₀: p₁ − p₂ = 0；H₁: p₁ − p₂ {ALT_SIGN[alternative]} 0",
+                  n=[n1, n2], events=[k1, k2], props=[p1, p2], estimate=d, ci=ci, conf=conf,
+                  ci_method="Newcombe 混合得分区间", param_range=[-1, 1],
+                  fisher_p=r(p_f), z_p=r(p_z), primary="fisher" if small else "z", expected_min=r(min(expected)),
+                  notes=notes)
+    return out
 
 
 # ------------------------------------------------------------------ 方差
@@ -220,7 +266,7 @@ def var_one(x, sigma0: float, alternative: str = "two-sided", conf: float = 0.95
         ci = [None, math.sqrt(df * s2 / float(chi2_ppf(a, df)))]
     return _result("单方差检验（卡方）", "χ²", chi, p, alternative,
                    f"H₀: σ = {sigma0:g}；H₁: σ {ALT_SIGN[alternative]} {sigma0:g}", df=df, n=n,
-                   estimate=math.sqrt(s2), ci=ci, conf=conf, notes=["卡方检验对非正态数据很敏感，请先看正态性检验。"])
+                   estimate=math.sqrt(s2), ci=ci, conf=conf, param_range=[0, None], notes=["卡方检验对非正态数据很敏感（样本大也不会改善）；请先看正态性，但样本很小时正态性检验几乎没有检验力。"])
 
 
 def anova_oneway(*groups) -> Dict[str, Any]:
@@ -276,9 +322,10 @@ def var_two(x, y, ratio0: float = 1.0, alternative: str = "two-sided", conf: flo
     bf = levene(x, y)
     return _result("双方差检验（F）", "F", f, p, alternative,
                    f"H₀: σ₁²/σ₂² = {ratio0:g}；H₁: σ₁²/σ₂² {ALT_SIGN[alternative]} {ratio0:g}", df=[d1, d2],
-                   n=[x.size, y.size], sds=[math.sqrt(v1), math.sqrt(v2)], estimate=ratio, ci=ci, conf=conf,
+                   n=[x.size, y.size], sds=[math.sqrt(v1), math.sqrt(v2)], estimate=ratio, ci=ci, conf=conf, param_range=[0, None],
                    levene={"W": bf["statistic"]["value"], "p": bf["p"]},
-                   notes=["F 检验要求两组都近似正态；数据偏态时以 Brown-Forsythe（Levene）检验的 p 值为准。"])
+                   notes=["F 检验要求两组都近似正态，对偏态很敏感。数据偏态时可参考 Brown–Forsythe 检验（基于中位数的 Levene 检验，"
+                          "对偏态更稳健）；它同样比较离散程度，也要求观测独立，样本很小时检验力很低。"])
 
 
 # ------------------------------------------------------------------ 非参数检验
@@ -313,10 +360,19 @@ def sign_test(x, m0: float = 0.0, alternative: str = "two-sided", conf: float = 
             ci, achieved = [lo, None], 1 - miss
         else:
             ci, achieved = [None, hi], 1 - miss
+    # N 个值的次序统计量区间最高能达到的置信度：双侧 1 − 2·0.5^N（[最小值, 最大值]），单侧 1 − 0.5^N
+    max_conf = 1 - (2 if alternative == "two-sided" else 1) * 0.5 ** N
     return _result("符号检验（单样本中位数）", "大于假设值的个数", pos, p, alternative,
-                   f"H₀: 中位数 = {m0:g}；H₁: 中位数 {ALT_SIGN[alternative]} {m0:g}", n=n,
-                   counts={"above": pos, "below": neg, "equal": int(N - n)}, estimate=float(np.median(x)), ci=ci,
-                   conf=r(achieved) if achieved else None)
+                   f"H₀: 中位数 = {m0:g}；H₁: 中位数 {ALT_SIGN[alternative]} {m0:g}", n=n, n_total=N,
+                   counts={"above": pos, "below": neg, "equal": int(N - n)}, estimate=float(np.median(x)),
+                   estimate_label="样本中位数", ci=ci,
+                   conf=conf, ci_conf=r(achieved) if achieved else None, ci_max_conf=r(max_conf),
+                   notes=([f"次序统计量给出的置信区间只能取离散的置信度：实际达到 {achieved * 100:.2f}%"
+                           f"（要求 {conf * 100:g}%）；检验本身按 α = {1 - conf:.4g} 判断。"] if achieved else
+                          [f"样本太少（{N} 个值），给不出有限的 {conf * 100:g}% 置信区间：{N} 个值的次序统计量区间最高只能达到 "
+                           f"{max_conf * 100:.4g}%；检验本身按 α = {1 - conf:.4g} 判断。"])
+                   + [f"原始 {N} 个值中 {N - n} 个等于假设中位数，已去掉；检验用其余 n = {n} 个值的正负号。"
+                      if N > n else f"共 {n} 个值，没有等于假设中位数的值。"])
 
 
 def _signed_rank_dist(n: int) -> np.ndarray:
@@ -347,10 +403,11 @@ def _ranks(a: np.ndarray):
     return ranks, ties
 
 
-def wilcoxon(x, m0: float = 0.0, alternative: str = "two-sided", y=None) -> Dict[str, Any]:
+def wilcoxon(x, m0: float = 0.0, alternative: str = "two-sided", y=None, conf: float = 0.95) -> Dict[str, Any]:
     """Wilcoxon 符号秩检验（单样本中位数；给出 y 时为配对差 x − y）。
-    n ≤ 50 且无结时用精确分布，否则用带结校正和连续性校正的正态近似。估计值为 Hodges-Lehmann 中位数。"""
-    _check_alt(alternative, 0.95)
+    n ≤ 50 且无结时用精确分布，否则用带结校正和连续性校正的正态近似。估计值为 Hodges-Lehmann 中位数。
+    conf：用户选的置信水平，检验按 α = 1 − conf 判断（随结果返回，界面与解读用同一个 α）。"""
+    _check_alt(alternative, conf)
     if y is not None:
         x, y = _pairs(x, y)
         x = x - y
@@ -389,8 +446,15 @@ def wilcoxon(x, m0: float = 0.0, alternative: str = "two-sided", y=None) -> Dict
         hl = float(np.median(walsh)) + m0
     else:
         hl = float(np.median(x))
+    what = "差值" if y is not None else "数据"
     return _result("Wilcoxon 符号秩检验" + ("（配对）" if y is not None else ""), "W⁺", wplus, p, alternative,
-                   f"H₀: 中位数 = {m0:g}；H₁: 中位数 {ALT_SIGN[alternative]} {m0:g}", n=n, estimate=hl, method=method)
+                   f"H₀: {what}分布关于 {m0:g} 对称（位置 = {m0:g}）；H₁: 位置 {ALT_SIGN[alternative]} {m0:g}",
+                   n=n, n_total=int(x.size), n_zero=int(x.size - n), estimate=hl,
+                   estimate_label="Hodges–Lehmann 伪中位数（Walsh 平均的中位数）", method=method, conf=conf,
+                   notes=[f"假设：各{'对' if y is not None else '个'}观测相互独立，{what}分布关于其中心对称；"
+                          "分布不对称时，拒绝原假设不一定说明中位数不等于假设值。",
+                          (f"{x.size - n} 个{what}正好等于 {m0:g}，已去掉；检验用其余 n = {n} 个。" if x.size > n
+                           else f"共 {n} 个{what}，没有等于 {m0:g} 的值。")])
 
 
 def _mw_dist(m: int, n: int) -> np.ndarray:
@@ -409,10 +473,10 @@ def _mw_dist(m: int, n: int) -> np.ndarray:
     return prev[n]
 
 
-def mann_whitney(x, y, alternative: str = "two-sided") -> Dict[str, Any]:
+def mann_whitney(x, y, alternative: str = "two-sided", conf: float = 0.95) -> Dict[str, Any]:
     """Mann-Whitney（Wilcoxon 秩和）检验。两组都 ≤ 50 且无结时用精确分布，否则用正态近似（结校正、连续性校正）。
-    估计值为两组差的 Hodges-Lehmann 估计（第 1 组 − 第 2 组）。"""
-    _check_alt(alternative, 0.95)
+    估计值为两组差的 Hodges-Lehmann 估计（第 1 组 − 第 2 组）。conf 同 wilcoxon。"""
+    _check_alt(alternative, conf)
     x, y = clean(x, "第 1 组", 1), clean(y, "第 2 组", 1)
     n1, n2 = x.size, y.size
     ranks, ties = _ranks(np.concatenate([x, y]))
@@ -438,5 +502,9 @@ def mann_whitney(x, y, alternative: str = "two-sided") -> Dict[str, Any]:
         method = "正态近似"
     hl = float(np.median(np.subtract.outer(x, y))) if n1 * n2 <= 4_000_000 else float(np.median(x) - np.median(y))
     return _result("Mann-Whitney 检验", "U", u, p, alternative,
-                   f"H₀: 两组分布相同；H₁: 第 1 组 {'偏大或偏小' if alternative == 'two-sided' else ('偏大' if alternative == 'greater' else '偏小')}",
-                   n=[n1, n2], medians=[float(np.median(x)), float(np.median(y))], estimate=hl, method=method)
+                   f"H₀: 两组分布位置相同；H₁: 第 1 组 {'偏大或偏小' if alternative == 'two-sided' else ('偏大' if alternative == 'greater' else '偏小')}",
+                   n=[n1, n2], medians=[float(np.median(x)), float(np.median(y))], estimate=hl,
+                   estimate_label="Hodges–Lehmann 两样本位移（第 1 组 − 第 2 组，两组间所有差值的中位数）",
+                   method=method, conf=conf,
+                   notes=["假设：两组相互独立、组内观测独立；把结论读作“位置（中位数）不同”还需要两组分布形状相近，"
+                          "形状不同时检验的是 P(X > Y) 是否等于 1/2。"])

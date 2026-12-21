@@ -4,7 +4,7 @@
 // 点图上的点 → 剔除 / 恢复、加标注；“剔除失控点后重算”逐轮记录；判异规则逐条勾选、改参数并显示在控 ARL₀。
 
 let ccDs = null;
-const CC = { last: null, req: null, annotations: [], annKey: "", log: [], pendingLog: null, arlTimer: null, arlSeq: 0 };
+const CC = { last: null, req: null, annotations: [], annKey: "", log: [], pendingLog: null, arlTimer: null, arlSeq: 0, missing: "break" };
 const ccVis = (id, on) => { const e = $(id); if (e) e.classList.toggle("hidden", !on); };
 const CC_KIND = { imr: "var", mr: "var", zmr: "zmr", xbar_r: "sub", xbar_s: "sub", imr_r: "sub", imr_s: "sub",
   ewma: "tw", cusum: "tw", ma: "tw", p: "attr", np: "attr", u: "attr", c: "attr", laney_p: "attr", laney_u: "attr",
@@ -62,7 +62,13 @@ svg .ccpt { cursor:pointer; }
 }
 
 // ---------------------------------------------------------------- 判异规则：逐条勾选、改参数
-// 默认参数按 Nelson (1984)；规则 2 默认 9 点（西方电气手册原文为 8 点）
+// 默认参数按 Nelson (1984)；规则 2 默认 9 点。“西方电气 4 条”预设的规则 2 用手册原文的 8 点（与后端 runrules.PRESET_PARAMS 一致）
+const RULE_PRESET_PARAMS = { we: { 2: { n: 8 } } };
+function ruleDefault(t, name, preset) {
+  const pv = preset ?? ($("ccRules") ? $("ccRules").value : "we");
+  const over = (RULE_PRESET_PARAMS[pv] || {})[t];
+  return over && over[name] !== undefined ? over[name] : RULE_PARAMS[t][name];
+}
 const RULE_PARAMS = { 1: { k: 3 }, 2: { n: 9 }, 3: { n: 6 }, 4: { n: 14 }, 5: { m: 2, n: 3, k: 2 }, 6: { m: 4, n: 5, k: 1 },
   7: { n: 15, k: 1 }, 8: { n: 8, k: 1 } };
 const RULE_PRESETS = { "1": [1], we: [1, 2, 5, 6], nelson: [1, 2, 3, 4, 5, 6, 7, 8] };
@@ -78,9 +84,9 @@ const RULE_TPL = {
 };
 function ruleValue(t, name) {
   const e = $(`ccR${t}_${name}`);
-  if (!e || String(e.value).trim() === "") return RULE_PARAMS[t][name];
+  if (!e || String(e.value).trim() === "") return ruleDefault(t, name);
   const v = Number(e.value);
-  return Number.isFinite(v) ? v : RULE_PARAMS[t][name];
+  return Number.isFinite(v) ? v : ruleDefault(t, name);
 }
 function presetValue() { const v = $("ccRules").value; return RULE_PRESETS[v] ? v : "we"; }
 function buildRuleList() {
@@ -121,6 +127,9 @@ function syncTicksFromPreset() {
   const v = $("ccRules").value;
   if (v === "custom") { if ($("ccRuleDetails")) $("ccRuleDetails").open = true; return; }
   for (let t = 1; t <= 8; t++) if ($(`ccR${t}`)) $(`ccR${t}`).checked = RULE_PRESETS[v].includes(t);
+  // 规则 2 的点数跟着预设走（西方电气 8 点、Nelson 9 点）；用户改成别的值时不动
+  const n2 = $("ccR2_n");
+  if (n2 && [8, 9].includes(Number(n2.value))) n2.value = String(ruleDefault(2, "n", v));
 }
 // 请求里的判异规则：预设名或勾选的规则号，加上与默认值不同的参数
 function rulesRequest() {
@@ -129,7 +138,7 @@ function rulesRequest() {
   const params = {};
   for (let t = 1; t <= 8; t++) Object.keys(RULE_PARAMS[t]).forEach(k => {
     const x = ruleValue(t, k);
-    if (x !== RULE_PARAMS[t][k]) (params[t] = params[t] || {})[k] = x;
+    if (x !== ruleDefault(t, k, v)) (params[t] = params[t] || {})[k] = x;   // 与该预设自己的默认值比较（后端同一口径）
   });
   if (Object.keys(params).length) out.rule_params = params;
   return out;
@@ -137,6 +146,7 @@ function rulesRequest() {
 function arlText(a) {
   if (!a || !a.arl) return T_("在控 ARL₀：—", "In-control ARL₀: —");
   const how = a.method === "exact" ? T_("解析值", "exact")
+    : a.method === "markov" ? T_("马尔可夫链精确值（Champ & Woodall 1987）", "exact Markov-chain value (Champ & Woodall 1987)")
     : a.reps ? T_(`${Number(a.reps).toLocaleString()} 次模拟，标准误 ${fmt(a.se, 2)}`, `${Number(a.reps).toLocaleString()} simulations, SE ${fmt(a.se, 2)}`)
     : T_(`标准误 ${fmt(a.se, 2)}`, `SE ${fmt(a.se, 2)}`);
   return T_(`在控 ARL₀ ≈ ${fmt(a.arl, 4)}（${how}；用于均值/单值图，假定正态、参数已知、各点独立）`,
@@ -209,21 +219,25 @@ function syncCcForm() {
     : chart === "g" ? "两次事件之间的数量列" : chart === "t" ? "两次事件之间的时间列" : "数据列";
   $("ccNLabel").textContent = chart === "u" || chart === "laney_u" ? "检验单位数" : "样本量";
   mathInto($("ccHelp"), CC_HELP[chart] || "");
-  columnSelect($("ccCol"), ccDs, { kind: k === "pareto" ? "all" : "number" });
+  columnSelect($("ccCol"), ccDs, { kind: k === "pareto" ? "all" : "number", role: ccColRole(chart) });
 }
+// 数据列按图的种类挑角色：计数图优先计数列，帕累托图用类别列，其余用测量列；编号 / 时间列不会被自动选上
+function ccColRole(chart) { const k = CC_KIND[chart]; return k === "pareto" ? "category" : k === "attr" ? "count" : "measure"; }
 
 function fillCcColumns(ds) {
   ccDs = ds;
-  columnSelect($("ccCol"), ds);
+  columnSelect($("ccCol"), ds, { role: ccColRole($("ccChart").value) });
   columnSelect($("ccCols"), ds, { multiple: true });
-  columnSelect($("ccBy"), ds, { kind: "all" });
-  columnSelect($("ccPart"), ds, { kind: "all" });
-  columnSelect($("ccNCol"), ds);
+  // 子组列、品种列只自动选像分组的列；样本量列只自动选像样本量的列（n、size、样本量……），都没有就留空让用户选
+  columnSelect($("ccBy"), ds, { kind: "all", role: "group" });
+  columnSelect($("ccPart"), ds, { kind: "all", role: "group" });
+  columnSelect($("ccNCol"), ds, { role: "size" });
   columnSelect($("ccCount"), ds, { allowNone: true });
   columnSelect($("ccLabel"), ds, { kind: "all", allowNone: true });
   columnSelect($("ccStage"), ds, { kind: "all", allowNone: true, noneText: "（不分阶段）" });
-  if (ds) {   // 猜一下常见列名：子组列、品种列
-    const pick = (sel, re) => { const o = [...sel.options].find(o => re.test(o.value)); if (o) sel.value = o.value; };
+  if (ds) {   // 猜一下常见列名：有名字像子组 / 品种的列就优先选它（用户自己选过的不改）
+    const pick = (sel, re) => { if (sel._userCol !== undefined && sel.value === sel._userCol) return;
+      const o = [...sel.options].find(o => o.value && re.test(o.value)); if (o) sel.value = o.value; };
     pick($("ccBy"), /subgroup|子组|group|batch|批/i);
     pick($("ccPart"), /part|品种|零件|product/i);
   }
@@ -250,8 +264,10 @@ function ccRequest() {
   }
   const grouped = ccSubgrouped(chart);
   if ($("ccLabel").value && (k === "var" || k === "attr" || k === "rare" || (k === "tw" && !grouped))) req.label = $("ccLabel").value;
+  const need = (v, msg, field) => { if (!v) { const e = new Error(msg); e.field = field; throw e; } };
+  if (k !== "mv") need(req.column, k === "attr" ? "请选择计数列（不合格品数或缺陷数）" : "请选择数据列", "col");
   if (grouped) {
-    if ($("ccSubMode").value === "column") req.by = $("ccBy").value;
+    if ($("ccSubMode").value === "column") { req.by = $("ccBy").value; need(req.by, "请选择子组列（或改成“每几行一个子组”）", "by"); }
     else { req.size = +$("ccSize").value; if (k !== "mv") req.partial = $("ccPartial").value; }
     if (k === "sub" || k === "tw") req.method = $("ccMethod").value;
   }
@@ -259,13 +275,18 @@ function ccRequest() {
     req.transform = $("ccTransform").value;
     if (req.transform === "boxcox" && numOrNull("ccLambda") !== null) req.lambda = numOrNull("ccLambda");
   }
+  if (CC.missing === "connect" && !grouped && (k === "var" || k === "tw")) req.missing = "connect";
   if (chart === "ewma") { req.lam = +$("ccLam").value; req.L = +$("ccLw").value; }
   if (chart === "cusum") { req.k = +$("ccK").value; req.h = +$("ccH").value; req.fir = +$("ccFir").value; }
   if (chart === "ma") req.span = +$("ccSpan").value;
   if (k === "rare") { req.event_input = $("ccEventInput").value; if (chart === "g") req.g_limits = $("ccGLimits").value; else req.t_dist = $("ccTDist").value; }
   if (k === "np") { const th = numOrNull("ccTheta0"); if (th !== null) req.theta0 = th; req.alpha = +$("ccAlpha").value; }
   if (k === "zmr") { req.by = $("ccPart").value; req.sigma_by = $("ccSigmaBy").value; }
-  if (k === "attr" && chart !== "c") { if ($("ccNMode").value === "column") req.size_column = $("ccNCol").value; else req.size = +$("ccN").value; }
+  if (k === "attr" && chart !== "c") {
+    if ($("ccNMode").value === "column") { req.size_column = $("ccNCol").value; need(req.size_column, "请选择样本量列（每个点的样本量或检验单位数）", "nCol"); }
+    else req.size = +$("ccN").value;
+  }
+  if (k === "zmr") need($("ccPart").value, "请选择品种列", "part");
   if (k === "pareto") { if ($("ccCount").value) req.count_column = $("ccCount").value; req.other_after = +$("ccOther").value; }
   // 标注和剔除记录跟着同一个数据集、同一列、同一种图走；换了就清空
   const key = [req.dataset, chart, req.column || (req.columns || []).join("+")].join("|");
@@ -353,7 +374,9 @@ function ccPlot(p, opts = {}) {
   });
   const line = (arr, col) => {
     let d = "", open = false;
-    arr.forEach((v, i) => { if (!Number.isFinite(v)) { open = false; return; } d += `${open ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; open = true; });
+    const gaps = new Set(p.gaps || []);   // 这些点前面有缺失值：在此断线（后端默认在缺失处断开）
+    arr.forEach((v, i) => { if (!Number.isFinite(v)) { open = false; return; } if (gaps.has(i)) open = false;
+      d += `${open ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; open = true; });
     svg.append(svgEl("path", { d, fill: "none", stroke: col, "stroke-width": 1.2, "stroke-linejoin": "round" }));
   };
   if (y2.length) line(y2, color(2));
@@ -440,7 +463,8 @@ function rulesLine(p) {
 }
 function phaseMode(r) {
   const e = r.estimates || {};
-  if (r.limits_from === "known" || e.mean_known || e.sigma_known || e.p_known) return "known";
+  if (r.params_given === "all") return "known";
+  if (r.params_given === undefined && (r.limits_from === "known" || e.mean_known || e.sigma_known || e.p_known || e.theta0_known)) return "known";
   return e.phase1 ? "phase1" : "all";
 }
 const ccUnit = (r) => ((r.axis && r.axis.unit) === "子组" ? "子组" : "点");
@@ -449,7 +473,8 @@ function estRows(r) {
   const e = r.estimates || {}, rows = [];
   const add = (k, v) => { if (v !== undefined && v !== null && v !== "") rows.push([k, v]); };
   if (e.mean !== undefined && e.mean !== null && !["p", "np", "u", "c", "laney_p", "laney_u"].includes(r.chart)) add("中心线（均值）", e.mean);
-  if (e.center !== undefined) add(`中心线 ${e.center_label}`, e.center);
+  if (e.center !== undefined) add(e.np_center !== undefined ? e.center_label : `中心线 ${e.center_label}`, e.center);
+  if (e.np_center !== undefined) add("NP 图中心线 n·p̄", e.np_center);
   if (e.sigma !== undefined && e.sigma !== null) add("σ", `${fmt(e.sigma)}（${(isEn() && e.sigma_method_en) || e.sigma_method}）`);
   if (e.sigma_within !== undefined) add("组内 σ", `${fmt(e.sigma_within)}（${(isEn() && e.sigma_within_method_en) || e.sigma_within_method}）`);
   if (e.sigma_between !== undefined) add("组间 σ", e.sigma_between);
@@ -466,7 +491,8 @@ function estRows(r) {
   if (e.mean_time !== undefined) add("平均间隔时间", e.mean_time);
   if (e.limits) add("控制限", (isEn() && e.limits_en) || e.limits);
   if (e.theta0 !== undefined) add("目标中位数 θ₀", `${fmt(e.theta0)}${e.theta0_known ? "" : "（由数据估计）"}`);
-  if (e.alpha_actual !== undefined) add("实际误报率 / 名义值", `${fmt(e.alpha_actual, 4)} / ${fmt(e.alpha_target, 4)}`);
+  if (e.alpha_actual !== undefined) add(e.alpha_actual_varies ? "平均单点误报率（各子组有效大小不同）/ 名义值" : "实际误报率 / 名义值", `${fmt(e.alpha_actual, 4)} / ${fmt(e.alpha_target, 4)}`);
+  if (e.arl0_sequence !== undefined && e.arl0_sequence !== null && (e.arl0 === null || e.arl0 === undefined)) add("在控 ARL₀（按本次各子组有效大小依次循环计算，近似）", fmt(e.arl0_sequence, 4));
   if (e.n_vars) add("变量", (e.variables || []).join("、"));
   if (e.ucl_phase1 !== undefined && r.chart !== "gv") add("T² 上限（第一阶段 / 第二阶段）", `${e.ucl_phase1} / ${e.ucl_phase2}`);
   if (e.b1 !== undefined) add("b₁ / b₂ / |S̄|", `${e.b1} / ${e.b2} / ${e.det_S}`);
@@ -523,7 +549,11 @@ function renderCc(r, out, opts = {}) {
         `Phase I: the first ${r.estimates.phase1} ${ccUnitEn(r)}${nEx ? " (except excluded ones)" : ""} estimate the limits; the rest is phase II (monitoring with those limits).`)
       : T_(`第一阶段（回顾性分析）：全部${ccUnit(r)}${nEx ? "（剔除的除外）" : ""}都用来估计控制限。`,
         `Phase I (retrospective): all ${ccUnitEn(r)}${nEx ? " (except excluded ones)" : ""} are used to estimate the limits.`);
-  out.append(el("p", { class: "small", "data-noi18n": "1" }, phaseTxt + (interactive ? T_(" 点图上的点可以剔除 / 恢复它，或加标注。", " Click a point to exclude / restore it or to annotate it.") : "")));
+  const partTxt = r.params_given === "partial" ? T_("部分参数用了你给定的值，其余参数从上述数据估计。", " Some parameters use the values you entered; the rest are estimated from the data above.") : "";
+  const allTxt = r.phase1_all ? T_(`（“用前 ${r.phase1_all} 个估计控制限”等于全部${ccUnit(r)}数：没有第二阶段（监控段）。要留监控段请填小于 ${r.phase1_all} 的数。）`,
+    ` ('First ${r.phase1_all}' equals all ${ccUnitEn(r)}: there is no phase II (monitoring) segment. Enter fewer than ${r.phase1_all} to keep one.)`) : "";
+  const ignTxt = r.phase1_ignored ? T_(`（“用前 ${r.phase1_ignored} 个估计控制限”的设置没有用到：不需要估计任何参数。）`, ` (The 'first ${r.phase1_ignored} estimate the limits' setting was not used: nothing needs estimating.)`) : "";
+  out.append(el("p", { class: "small", "data-noi18n": "1" }, phaseTxt + allTxt + partTxt + ignTxt + (interactive ? T_(" 点图上的点可以剔除 / 恢复它，或加标注。", " Click a point to exclude / restore it or to annotate it.") : "")));
   const anns = r.annotations || [];
   r.panels.forEach((p, j) => {
     let fig = null;
@@ -574,6 +604,18 @@ function renderCc(r, out, opts = {}) {
 
 // 不完整子组、自相关：说清楚，并给出下一步的按钮
 function ccNotices(r, out, interactive) {
+  const ms = r.missing;
+  if (ms && ms.note) {   // 单值数据有缺失值：说明怎么处理的，可以切换“在缺失处断开 / 跨缺失连接”
+    const box = el("div", { class: "ccnote small", "data-noi18n": "1" });
+    box.append(el("span", {}, T_(ms.note.zh, ms.note.en)));
+    if (interactive) {
+      const conn = ms.mode === "connect";
+      const b = el("button", { class: "btn-small", type: "button" }, conn ? T_("改回在缺失处断开并重算", "Break at gaps and recompute") : T_("改为跨缺失连接并重算", "Join across gaps and recompute"));
+      b.onclick = () => { CC.missing = conn ? "break" : "connect"; ccRunNow(); };
+      box.append(" ", b);
+    }
+    out.append(box);
+  }
   const sg = r.subgroups || {};
   if (sg.dropped && sg.dropped.length) {
     const box = el("div", { class: "ccnote small", "data-noi18n": "1" });

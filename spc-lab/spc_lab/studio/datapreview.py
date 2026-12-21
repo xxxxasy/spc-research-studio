@@ -63,7 +63,12 @@ def column_profile(name: str, col) -> Dict[str, Any]:
 
 def data_profile(req: Dict[str, Any]) -> Dict[str, Any]:
     ds = _dataset(req)
-    return {"dataset": ds.id, "rows": ds.rows, "columns": [column_profile(n, c) for n, c in ds.columns.items()]}
+    cols = [column_profile(n, c) for n, c in ds.columns.items()]
+    labels = set(ds.label_columns()) if hasattr(ds, "label_columns") else set()
+    for p in cols:
+        if p["name"] in labels:     # 事件标签列：故障前为空表示“不适用”，不算缺失
+            p.update(role="label", not_applicable=p["missing"], missing=0, missing_rate=0.0)
+    return {"dataset": ds.id, "rows": ds.rows, "columns": cols}
 
 
 def _mask(ds, flt: Dict[str, Any]) -> np.ndarray:

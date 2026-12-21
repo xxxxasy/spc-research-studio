@@ -43,7 +43,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import demo, knowledge as K, resources, securestore
+from . import demo, knowledge as K, netsafe, resources, securestore
 from .api import InputError
 
 MAX_REF_TEXT = 10 * 1024 * 1024      # 一个文献文件的上限
@@ -65,7 +65,7 @@ _LOCK = threading.RLock()
 
 LOCAL_BLOCKED = ("服务器版和在线演示不能读写你电脑上的文件夹（那会是服务器上的文件夹）。"
                  "请在本机版里使用；或者直接上传 PDF / 文献文件。")
-_urlopen = urllib.request.urlopen    # 测试里替换成假的，不联网
+_urlopen = netsafe.urlopen    # 证书按 netsafe 的规则验证；测试里替换成假的，不联网
 
 
 # ====================================================================== 通用：规范化与去重

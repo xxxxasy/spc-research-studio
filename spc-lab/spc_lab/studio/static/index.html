@@ -248,7 +248,7 @@
     <div id="arlMsg" class="msg"></div>
     <div id="arlOut" class="scroll"></div>
     <details class="small" id="arlKindHelp"><summary>零状态 ARL、条件 CED 与稳态 ARL 有什么不同？</summary>
-      <p><b>零状态 ARL</b>：控制图从初值开始，故障从第 1 个点就存在（τ = 1）。EWMA、CUSUM 从初值起步，对刚开始就存在的偏移反应最快，所以零状态 ARL 偏乐观。</p>
+      <p><b>零状态 ARL</b>：控制图从初值开始，故障从第 1 个点就存在（τ = 1）。它和条件 CED、循环稳态的数值不同，哪个更大因图而异：例如 δ = 1 时，从 0 起步的 CUSUM 零状态延迟反而比条件 CED 和循环稳态都长。</p>
       <p><b>条件 CED（τ &gt; 1）</b>：故障从第 τ 个点开始，只统计 τ 之前没有误报的运行，延迟 = 报警时刻 − τ + 1。τ 足够大时，控制图状态是“至今没有报警”条件下的稳态分布（条件稳态）。</p>
       <p><b>循环稳态</b>：τ 之前每次误报后把控制图重置为初值继续监控，故障出现时控制图处于这种“循环”分布，所有运行都计入。适合“误报后查无问题、重新开始”的实际流程。</p>
       <p>同一张图三种口径的数值不同，论文里要写明用的是哪一种（Lucas &amp; Saccucci 1990；Knoth 2006）。</p>
@@ -315,7 +315,17 @@
 
 <details class="panel dp-sec" id="dpSim" open>
   <summary><h2>生成模拟数据</h2><span class="dp-sum">按设定的过程和故障生成一份数据集</span></summary>
-  <p class="small">过程、故障和 δ、τ 沿用“模拟与 ARL”页左侧的设置。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。</p>
+  <p class="small">生成器有自己的过程和故障设置，默认<b>无故障</b>；也可以选择沿用“模拟与 ARL”页的设置。生成前下面会列出将要使用的全部参数，生成后记在数据集里。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。</p>
+  <div class="row">
+    <div><label for="simProc">过程</label><select id="simProc">
+      <option value="own">独立同分布、正态、单变量</option><option value="simpage">沿用“模拟与 ARL”页的过程</option></select></div>
+    <div><label for="simFault">故障</label><select id="simFault">
+      <option value="none" selected>无故障（在控）</option><option value="mean_shift">均值阶跃偏移</option>
+      <option value="sd_scale">标准差放大</option><option value="drift">线性漂移</option>
+      <option value="simpage">沿用“模拟与 ARL”页的故障</option></select></div>
+    <div id="simFaultBox" class="hidden"><label for="simDelta">δ（偏移大小，单位 σ）</label><input id="simDelta" type="number" step="0.25" value="1"></div>
+    <div id="simTauBox" class="hidden"><label for="simTau">从第几行开始（τ）</label><input id="simTau" type="number" step="1" min="1" value="101"></div>
+  </div>
   <div class="row">
     <div><label for="simLen">行数</label><input id="simLen" type="number" min="10" max="100000" step="50" value="200"></div>
     <div><label for="simMean">均值</label><input id="simMean" type="number" step="any" value="0"></div>
@@ -323,6 +333,7 @@
     <div><label for="simSeed">随机种子</label><input id="simSeed" type="number" step="1" min="0" value="1"></div>
   </div>
   <label for="simName">名称（可不填）</label><input id="simName" placeholder="例如：模拟轴径，均值偏移 1σ">
+  <div id="simDsSettings" class="dp-gensettings" role="status" aria-live="polite"></div>
   <div class="actions"><button class="primary" id="simDs">生成数据集</button></div>
   <div id="simDsMsg" class="msg"></div>
 </details>
@@ -466,7 +477,7 @@
     <div id="ccMaBox" class="hidden"><label for="ccSpan">移动平均的跨度 w</label><input id="ccSpan" type="number" min="2" max="50" step="1" value="3"></div>
     <div id="ccRareBox" class="hidden">
       <label for="ccEventInput">这一列是</label>
-      <select id="ccEventInput"><option value="gaps">两次事件之间的间隔（数量或时间）</option><option value="stamps">每次事件发生的时刻或累计数（自动相减）</option></select>
+      <select id="ccEventInput"><option value="gaps">两次事件之间的间隔（G 图：中间没有事件的机会数，从 0 起；T 图：时间）</option><option value="stamps">每次事件所在的机会序号或时刻（自动相减；G 图再减 1）</option></select>
       <div id="ccGBox"><label for="ccGLimits">G 图的控制限</label>
         <select id="ccGLimits"><option value="prob">概率限（几何分布，中心线为中位数）</option><option value="benneyan">Benneyan 3σ 限（中心线为均值）</option></select></div>
       <div id="ccTBox" class="hidden"><label for="ccTDist">T 图的分布</label>
@@ -496,7 +507,7 @@
       <p class="small" id="ccArl">在控 ARL₀：—</p>
       <details id="ccRuleDetails"><summary>逐条勾选规则、修改参数</summary>
         <div id="ccRuleList" class="rulelist"></div>
-        <p class="small">规则 2 默认 9 点（Nelson 1984 的写法；西方电气手册原文为 8 点）。极差、标准差、移动极差和计数型图只做所选规则中的 1–4；EWMA、CUSUM、MA、多元、非参数图只判“超出控制限”。</p>
+        <p class="small">规则 2：选“西方电气 4 条”时为连续 8 点（Western Electric 1956 手册原文），Nelson 8 条和自选规则默认 9 点（Nelson 1984）。极差、标准差、移动极差和计数型图只做所选规则中的 1–4；EWMA、CUSUM、MA、多元、非参数图只判“超出控制限”。</p>
       </details>
     </div>
   </div>
@@ -659,7 +670,7 @@
       <div id="anColsBox" class="hidden"><label for="anCols">各组所在的列（按住 ⌘ 多选）</label><select id="anCols" multiple size="5"></select></div>
     </div>
     <div id="anPropBox" class="hidden">
-      <div id="anEventBox"><label for="anEvent">“事件”对应的值（数值列默认 1）</label><input id="anEvent" placeholder="例如 1 或 不合格"></div>
+      <div id="anEventBox"><label for="anEvent">“事件”对应的值（0/1 列默认 1，其他列须填写）</label><input id="anEvent" placeholder="例如 1 或 不合格"></div>
       <div id="anCountBox" class="hidden">
         <div class="row"><div><label for="anK1">事件数</label><input id="anK1" type="number" min="0" step="1" value="7"></div>
           <div><label for="anN1">试验数</label><input id="anN1" type="number" min="1" step="1" value="20"></div></div>
@@ -973,7 +984,7 @@
     </div>
     <div class="row">
       <div><label for="alWindow">往前看多少个点（分析窗口）</label><input id="alWindow" type="number" min="5" max="1000" step="1" value="200"></div>
-      <div><label for="alArl0">各方法共同的在控 ARL0（T² 取 α = 1/ARL0）</label><input id="alArl0" type="number" min="10" max="100000" step="10" value="370"></div>
+      <div><label for="alArl0">各方法共同的在控 ARL0（T² 取 α = 1/ARL0；默认单变量 370、多变量 200）</label><input id="alArl0" type="number" min="10" max="100000" step="10" value="200"></div>
     </div>
     <label for="alLabel">历史故障记录列（可不选；有它才能比对“像哪类旧故障”）</label><select id="alLabel"></select>
     <div class="actions"><button class="primary" id="alRun">解释报警</button></div>
@@ -1144,9 +1155,11 @@
     <label for="aiBase">接口地址</label><input id="aiBase" autocomplete="off" spellcheck="false">
     <p class="small" id="aiBaseHint">已按所选服务和地域填好，一般不用改；用其他 OpenAI 兼容服务时填它的地址。</p>
     <label class="check"><input type="checkbox" id="aiRemember"> 记住：在这台电脑上保存设置和密钥</label>
+    <label class="check hidden" id="aiPlainRow"><input type="checkbox" id="aiAllowPlain"> 我明白，允许明文保存（这台电脑上没有系统钥匙串，密钥会以未加密的文字写进下面的文件）</label>
     <p class="small" id="aiFile"></p>
     <div class="actions"><button class="primary" id="aiSave">保存设置</button><button id="aiTest">测试连接</button><button id="aiForget">忘记密钥</button></div>
     <div id="aiMsg" class="msg"></div>
+    <div class="row"><button class="btn-small" id="aiClearCache" type="button">清除 AI 缓存</button><span class="small" id="aiCacheInfo"></span></div>
   </div>
   <div class="panel">
     <h2>它能做什么</h2>
@@ -1166,6 +1179,8 @@
     <h2>对话</h2>
     <div id="aiLog" data-noi18n class="chat"><p class="small" id="aiEmpty">先在左边填好服务、模型名和密钥，然后在下面提问。</p></div>
     <textarea id="aiInput" rows="3" placeholder="例如：用模拟比较几种控制图对小偏移的检测速度（Ctrl 或 ⌘ + 回车发送）"></textarea>
+    <label class="check"><input type="checkbox" id="aiRawRows"> 这次提问允许 AI 查看原始数据行（每次最多 50 行；不勾选时只发每列的摘要统计）</label>
+    <details class="small" id="aiOutgoing"><summary>发送前看看：哪些内容会离开这台电脑</summary><div id="aiOutgoingBody"></div></details>
     <div class="actions"><button class="primary" id="aiSend">发送</button><button id="aiReset">新对话</button></div>
     <div id="aiChatMsg" class="msg"></div>
   </div>
@@ -1184,9 +1199,11 @@
 
 <script src="/static/account.js"></script>
 <script src="/static/i18n.js"></script>
+<script src="/static/sanitize.js"></script>
 <script src="/static/mathtext.js"></script>
 <script src="/static/mathui.js"></script>
 <script src="/static/common.js"></script>
+<script src="/static/resultstate.js"></script>
 <script src="/static/jobs.js"></script>
 <script src="/static/figstyle.js"></script>
 <script src="/static/canvaskit.js"></script>
@@ -1232,17 +1249,11 @@
 <script src="/static/projectx.js"></script>
 <script src="/static/guide.js"></script>
 <script src="/static/tour.js"></script>
+<script src="/static/privacy.js"></script>
 <script src="/static/update.js"></script>
 <script src="/static/datapreview.js"></script>
 <script src="/static/analysislog.js"></script>
 <script src="/static/ux.js"></script>
-<script>
-// 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
-for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit", "methodInit", "healthInit", "paperInit", "reproInit", "knowledgeInit"]) {
-  try { if (typeof window[name] === "function") window[name](); else console.warn("缺少模块：" + name + "（请关掉旧窗口重新启动控制台）"); }
-  catch (e) { console.error(name, e); }
-}
-refreshDatasets().catch(() => {});
-</script>
+<script src="/static/boot.js"></script>
 </body>
 </html>

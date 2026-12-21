@@ -4,7 +4,16 @@ The SPC Research Console is a statistical process control (SPC) application that
 
 Switch the interface to English with the button at the bottom left. Data, column names and AI conversations are not translated, and some server messages are still in Chinese.
 
-## Install and run
+## Installers (recommended)
+
+- **Requirements**: macOS 14 (Sonoma) or later, Apple silicon or Intel (macOS 13 and older cannot open the app because the bundled numpy needs macOS 14); Windows 10/11 64-bit (not yet fully tested on real machines). No Python needed.
+- **Download**: from the repository's **Releases** page once a version is published (no login, files do not expire, with `SHA256SUMS.txt`). Until then, from **Actions → 桌面安装包（Mac / Windows）** → latest green run → **Artifacts** (needs a GitHub login; files are kept for 30 days).
+- **First launch**: the installers are not paid-signed. Mac: double-click once, then System Settings → Privacy & Security → Open Anyway. Windows: More info → Run anyway.
+- The console opens in its own window (or your browser). Do not type `127.0.0.1:8765` yourself: the address carries a one-time token from the launcher, and without it you only see a "please open from the launcher" page.
+- **Your data**: My datasets, custom statistics, local plugins, paper drafts and settings live in `~/.spc-lab` and survive closing and updating. Imported or generated datasets that you have not saved are temporary. Exports open a Save As dialog, or go to your Downloads folder if the dialog cannot open; the notice at the bottom right shows the path.
+- **Updating**: save temporary datasets to My datasets, quit the old version, install the new one. See [CHANGELOG.md](../CHANGELOG.md).
+
+## Run from source
 
 You need Python 3.10 or newer.
 
@@ -20,7 +29,7 @@ spc-studio                 # same as: python -m spc_lab.studio
 spc-studio --check         # quick self-check only
 ```
 
-The console opens at <http://127.0.0.1:8765>; if that port is busy it picks a free one and tells you.
+The console opens in your browser at an address with a one-time token (printed in the terminal, starting with <http://127.0.0.1:8765/>); if that port is busy it picks a free one and tells you.
 
 ## First steps
 

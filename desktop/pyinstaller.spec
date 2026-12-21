@@ -104,7 +104,7 @@ if sys.platform == "darwin":
             "CFBundleDisplayName": NAME,
             "CFBundleShortVersionString": VERSION,
             "CFBundleVersion": VERSION,
-            "LSMinimumSystemVersion": "11.0",
+            "LSMinimumSystemVersion": "14.0",   # 打包用的 numpy 2.5.x（macosx_14_0 轮子）要求 macOS 14；更早的系统打不开
             "NSHighResolutionCapable": True,
             "LSApplicationCategoryType": "public.app-category.education",
             "NSHumanReadableCopyright": "开源软件，只在本机运行",

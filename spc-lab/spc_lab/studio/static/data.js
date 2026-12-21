@@ -114,6 +114,16 @@ async function preview(id) {
     out.append(el("h2", {}, d.name));
     const meta = Object.entries(d.meta || {}).filter(([, v]) => v !== null && v !== undefined && typeof v !== "object").map(([k, v]) => `${k}=${v}`).join(" · ");
     if (meta) out.append(el("p", { class: "small" }, meta));
+    const gs = (d.meta || {}).generator_settings;
+    if (gs && typeof gs === "object") {          // 生成器数据：完整的生成参数（过程、故障）醒目列出
+      const g = el("div", { class: "dp-gensettings " + (gs.fault_free ? "ok" : "warn") });
+      g.append(el("b", {}, dpT("生成参数")));
+      const ul = el("ul");
+      ul.append(el("li", {}, `${dpT("过程：")}${dpEn() ? gs.process_en : gs.process_zh}`),
+                el("li", {}, `${dpT("故障：")}${dpEn() ? gs.fault_en : gs.fault_zh}`),
+                el("li", {}, dpEn() ? gs.other_en : gs.other_zh));
+      g.append(ul); out.append(g); dpGenStyle();
+    }
     if (window.SV && SV.datasetView) SV.datasetView(d, out);   // 模拟数据：结构图示与故障视图（structviz.js）
     out.append(el("h2", { style: "margin-top:10px" }, "列概况"));
     out.append(el("div", { class: "scroll" }, ""));
@@ -121,23 +131,90 @@ async function preview(id) {
       [s.name, s.kind === "number" ? "数值" : `文字（${s.levels} 种）`, s.n, s.missing, s.mean, s.sd, s.min, s.max])));
     const miss = r.summary.filter(s => s.missing > 0);
     if (miss.length) out.append(el("p", { class: "msg err" }, `有缺失值：${miss.map(s => `${s.name} 缺 ${s.missing} 个`).join("，")}。计算时会跳过缺失值，结果里会注明用了多少个观测。`));
+    const lab = r.summary.filter(s => s.role === "label" && s.not_applicable > 0);
+    if (lab.length) out.append(el("p", { class: "small" }, `事件标签列：${lab.map(s => `${s.name}（${s.not_applicable} 行为空 = 故障开始前，不适用）`).join("，")}。这些空值不是缺失，不会被删除或填补。`));
     out.append(el("h2", { style: "margin-top:10px" }, `前 ${r.rows.length} 行`));
     const sc = el("div", { class: "scroll" }); sc.append(table(d.columns, r.rows, { left: 0 })); out.append(sc);
   } catch (e) { out.append(el("p", { class: "msg err" }, e.message)); }
 }
 
+// 生成器自己的过程和故障设置（默认无故障）；只有明确选“沿用”时才取“模拟与 ARL”页的设置
+function simDsVal(id, def) { const n = $(id); return n ? n.value : def; }
+function simDsRequest() {
+  const sp = typeof base === "function" ? base() : { process: {} };
+  const process = simDsVal("simProc", "own") === "simpage" ? sp.process : { model: "iid", noise: "normal", dim: 1 };
+  const ft = simDsVal("simFault", "none");
+  let fault;
+  if (ft === "simpage") { fault = typeof faultBase === "function" ? faultBase() : { type: "none" }; fault.delta = +$("delta").value; }
+  else if (ft === "none") fault = { type: "none" };
+  else fault = { type: ft, delta: +simDsVal("simDelta", 1), tau: +simDsVal("simTau", 1) };
+  return { process, fault, length: +$("simLen").value, mean: +$("simMean").value, sd: +$("simSd").value,
+           name: $("simName").value, seed: +$("simSeed").value };
+}
+const SIM_IC_WORDS = /基线|在控|无故障|baseline|in[- ]?control/i;
+function simDsSettingsBox(st, req) {
+  const box = $("simDsSettings"); if (!box) return;
+  box.innerHTML = "";
+  if (!st) return;
+  const en = dpEn();
+  box.className = "dp-gensettings " + (st.fault_free ? "ok" : "warn");
+  box.append(el("b", {}, dpT("将要使用的生成参数")));
+  const ul = el("ul");
+  ul.append(el("li", {}, `${dpT("过程：")}${en ? st.process_en : st.process_zh}`),
+            el("li", {}, `${dpT("故障：")}${en ? st.fault_en : st.fault_zh}`),
+            el("li", {}, en ? st.other_en : st.other_zh));
+  box.append(ul);
+  if (!st.fault_free && req && SIM_IC_WORDS.test(req.name || ""))
+    box.append(el("div", { class: "msg err" }, dpT("名称里写着“基线/在控/无故障”，但这份数据带故障。请改名称，或把故障改成“无故障”。")));
+}
+let SIM_DS_TIMER = null;
+function simDsRefresh() {
+  const fb = $("simFault") ? $("simFault").value : "none";
+  if ($("simFaultBox")) $("simFaultBox").classList.toggle("hidden", fb === "none" || fb === "simpage");
+  if ($("simTauBox")) $("simTauBox").classList.toggle("hidden", fb === "none" || fb === "simpage");
+  if (!$("simDsSettings")) return;
+  const run = async () => {
+    const req = simDsRequest();
+    try { const r = await post("/api/data/simulate", { ...req, dry_run: true }); simDsSettingsBox(r.settings, req); }
+    catch (e) { const b = $("simDsSettings"); if (b) { b.className = "dp-gensettings warn"; b.textContent = e.message; } }
+  };
+  if (typeof setTimeout !== "function") { run(); return; }
+  if (SIM_DS_TIMER) clearTimeout(SIM_DS_TIMER);
+  SIM_DS_TIMER = setTimeout(run, 150);
+}
+
 $("simDs").onclick = async () => {
   const btn = $("simDs"), msg = $("simDsMsg");
+  const req = simDsRequest();
   busy(btn, msg, "正在生成……");
   try {
-    const f = faultBase(); f.delta = +$("delta").value;
-    const res = await post("/api/data/simulate", { ...base(), fault: f, length: +$("simLen").value,
-      mean: +$("simMean").value, sd: +$("simSd").value, name: $("simName").value, seed: +$("simSeed").value });
+    const res = await post("/api/data/simulate", req);
     setDatasets(res.datasets); btn.disabled = false;
-    msg.textContent = `已生成“${res.dataset.name}”。`;
+    simDsSettingsBox(res.settings, req);
+    const ff = res.settings && res.settings.fault_free;
+    msg.textContent = dpEn() ? `Generated “${res.dataset.name}”${ff ? " (no fault)." : " (contains a fault; settings above)."}`
+      : `已生成“${res.dataset.name}”。` + (ff ? "（无故障）" : "（带故障，参数见上）");
     preview(res.dataset.id);
   } catch (e) { fail(btn, msg, e); }
 };
+function simDsInit() {
+  ["simProc", "simFault", "simDelta", "simTau", "simLen", "simMean", "simSd", "simSeed", "simName"].forEach(id => {
+    const n = $(id); if (n) { n.addEventListener("change", simDsRefresh); n.addEventListener("input", simDsRefresh); }
+  });
+  // 选了“沿用”时，“模拟与 ARL”页的设置一改，这里列出的参数也跟着更新
+  ["model", "phi", "noise", "dim", "corr", "corr_type", "ftype", "delta", "tau", "drift_period"].forEach(id => {
+    const n = $(id); if (n) n.addEventListener("change", () => { if (simDsVal("simProc") === "simpage" || simDsVal("simFault") === "simpage") simDsRefresh(); });
+  });
+  dpGenStyle();
+  simDsRefresh();
+}
+function dpGenStyle() {
+  if (typeof document === "undefined" || document.getElementById("dpGenStyle")) return;
+  document.head.append(el("style", { id: "dpGenStyle" },
+    ".dp-gensettings{margin:8px 0;padding:6px 10px;border-radius:6px;font-size:13px;border:1px solid var(--line,#ddd)}"
+    + ".dp-gensettings ul{margin:4px 0 0 18px;padding:0}"
+    + ".dp-gensettings.warn{background:#fff4e5;border-color:#e69f00}.dp-gensettings.ok{background:#eaf6ee;border-color:#009e73}"));
+}
 
 // ---------------------------------------------------------------- 导入
 let upload = null;
@@ -176,9 +253,57 @@ $("doImport").onclick = async () => {
     setDatasets(r.datasets); btn.disabled = false;
     const d = r.dataset;
     msg.textContent = `已导入“${d.name}”：${d.rows} 行，${d.cols} 列，其中数值列 ${d.numeric.length} 个。`;
+    dpImportNotice(d, r.library || {});
     preview(d.id);
   } catch (e) { fail(btn, msg, e); }
 };
+
+// 导入以后说清楚数据存没存：导入的数据只在内存里，关掉控制台会丢失，除非存进“我的数据集”
+function dpImportNotice(d, lib) {
+  const old = $("impSaveNote"); if (old) old.remove();
+  const box = el("div", { id: "impSaveNote", class: "dp-savenote", role: "status" });
+  if (lib.saved) {
+    box.className = "dp-savenote ok";
+    box.append(el("span", {}, `${dpT("已自动保存到“我的数据集”")}：${lib.saved.name}${dpT("。关掉控制台也不会丢，下次打开自动放回。")}`));
+  } else {
+    box.className = "dp-savenote warn";
+    box.append(el("b", {}, dpT("已导入，但还没保存：关掉控制台会丢失。")));
+    if (lib.error) box.append(el("span", { class: "small" }, ` ${dpT("自动保存没成功：")}${lib.error}`));
+    const b = el("button", { type: "button", class: "btn-small primary", style: "margin-left:8px" }, dpT("保存到我的数据集"));
+    b.onclick = async () => {
+      b.disabled = true;
+      try {
+        const it = await saveToLibrary(d.id);
+        box.className = "dp-savenote ok"; box.innerHTML = "";
+        box.append(el("span", {}, `${dpT("已保存到“我的数据集”")}：${it.name}`));
+      } catch (e) { b.disabled = false; box.append(el("div", { class: "msg err" }, e.message)); }
+    };
+    box.append(b);
+  }
+  const msg = $("impMsg");
+  if (msg && msg.parentNode) msg.parentNode.insertBefore(box, msg.nextSibling);
+  dpSaveNoteStyle();
+}
+function dpSaveNoteStyle() {
+  if (typeof document === "undefined" || document.getElementById("dpSaveNoteStyle")) return;
+  document.head.append(el("style", { id: "dpSaveNoteStyle" },
+    ".dp-savenote{margin:6px 0;padding:6px 10px;border-radius:6px;font-size:13px}"
+    + ".dp-savenote.warn{background:#fff4e5;border:1px solid #e69f00}"
+    + ".dp-savenote.ok{background:#eaf6ee;border:1px solid #009e73}"));
+}
+// 导入框里的“导入后自动保存”开关（设置存在本机“我的数据集”文件夹里；自动保存只新建，不覆盖已保存的数据）
+async function dpInitAutoSave() {
+  const imp = $("doImport"); if (!imp || $("impAutoSave")) return;
+  const cb = el("input", { type: "checkbox", id: "impAutoSave" });
+  const lab = el("label", { class: "small", for: "impAutoSave", style: "margin-left:10px" });
+  lab.append(cb, document.createTextNode(" " + dpT("导入后自动保存到“我的数据集”（只新建，不覆盖已保存的数据）")));
+  if (imp.parentNode) imp.parentNode.append(lab);
+  try { const r = await post("/api/library/prefs", {}); cb.checked = !!r.auto_save_imports; } catch (e) { cb.checked = false; }
+  cb.addEventListener("change", async () => {
+    try { const r = await post("/api/library/prefs", { auto_save_imports: cb.checked }); cb.checked = !!r.auto_save_imports; }
+    catch (e) { const m = $("impMsg"); if (m) { m.className = "msg err"; m.textContent = e.message; } }
+  });
+}
 
 // ---------------------------------------------------------------- 整理
 async function transform(op, extra = {}) {
@@ -467,8 +592,17 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "这个安装里没有内置数据文件（单独安装 spc-lab 时没有仓库的 datasets 目录）。": "This installation has no built-in data files (a stand-alone spc-lab install has no datasets folder).",
   "从官方来源下载": "Download from the official source", "遵守许可是使用者的责任。": "Following the license is your responsibility.",
   "在终端里运行：": "Run in a terminal:",
+  "已自动保存到“我的数据集”": "Saved automatically to “My datasets”",
+  "。关掉控制台也不会丢，下次打开自动放回。": ". It stays after you close the console and comes back next time.",
+  "已导入，但还没保存：关掉控制台会丢失。": "Imported, but not saved yet: it will be lost when you close the console.",
+  "自动保存没成功：": "Automatic save failed: ", "已保存到“我的数据集”": "Saved to “My datasets”",
+  "将要使用的生成参数": "Settings that will be used", "过程：": "Process: ", "故障：": "Fault: ", "生成参数": "Generation settings",
+  "名称里写着“基线/在控/无故障”，但这份数据带故障。请改名称，或把故障改成“无故障”。": "The name says baseline / in control, but these data contain a fault. Change the name or set the fault to “No fault”.",
+  "导入后自动保存到“我的数据集”（只新建，不覆盖已保存的数据）": "Save imports to “My datasets” automatically (adds new entries, never overwrites saved data)",
 });
 
 dpInitLayout();
+dpInitAutoSave();
+simDsInit();
 document.addEventListener("pageshown", ev => { if (ev.detail.name === "data") renderCatalog(); });
 onDatasets(() => { if (DP_CATALOG) dpRender(); });

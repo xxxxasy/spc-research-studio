@@ -74,6 +74,9 @@
     const t = svgEl("text", { x, y, "text-anchor": anchor, style }); t.textContent = s; return t;
   };
   const msg = (text, cls = "") => { const m = $("causalMsg"); m.className = "msg " + cls; m.textContent = text; };
+  // 结果状态（resultstate.js）：方程改了还没解析、解析失败（例如同期方程有环）时，图、生成顺序和相关预览都标“旧结果”
+  const RS = (fn) => { if (typeof ResultState !== "undefined") try { fn(ResultState); } catch (e) { console.error(e); } };
+  const markFresh = () => RS(r => { r.begin("causal"); r.done("causal"); });
   const nodeByName = (nm) => S.nodes.find((n) => n.name === nm);
   const edgeKey = (e) => `${e.from}>${e.to}>${e.lag || 0}`;
   const edgeName = (e) => `${e.from} → ${e.to}${e.lag ? `（滞后 ${e.lag} 期）` : ""}`;
@@ -90,7 +93,7 @@
     }
     box.innerHTML = "";
     const grid = el("div", { class: "causal-grid" });
-    const left = el("section"), right = el("section");
+    const left = el("section", { id: "causalLeft" }), right = el("section");
 
     // 左：模板、方程、样本量、故障
     const p1 = el("div", { class: "panel" });
@@ -124,7 +127,7 @@
     row2.append(field("根因变量", root, "causalRoot"), field("故障类型", ftype, "causalFtype"));
     const row3 = el("div", { class: "row" });
     row3.append(field("δ（噪声标准差的倍数）", el("input", { id: "causalDelta", type: "number", step: "0.25", value: "2" }), "causalDelta"),
-                field("τ（第几个点开始）", el("input", { id: "causalTau", type: "number", step: "10", min: "1", value: "150" }), "causalTau"));
+                field("τ（第几个点开始；t 从 1 数，τ = 150 表示前 149 行无故障）", el("input", { id: "causalTau", type: "number", step: "10", min: "1", value: "150" }), "causalTau"));
     const row4 = el("div", { class: "row" });
     const perBox = field("周期", el("input", { id: "causalPeriod", type: "number", step: "10", min: "1", value: "50" }), "causalPeriod");
     perBox.id = "causalPeriodBox";
@@ -227,6 +230,8 @@
     $("causalEditor").classList.add("hidden");
     draw();
     save();
+    S.textDirty = false;
+    markFresh();
   }
 
   async function parseText() {
@@ -237,7 +242,7 @@
       applyModel(r);
       msg(`已解析：${r.variables.length} 个变量。`);
       preview(true);
-    } catch (e) { msg(e.message, "err"); }
+    } catch (e) { msg(e.message, "err"); RS(r => r.failed("causal")); }
     btn.disabled = false;
   }
 
@@ -785,8 +790,10 @@
   async function runPreview() {
     if (!S.model) return;
     const seq = ++S.pseq;
-    let n = Math.max(10, Math.min(2000, Math.round(+$("causalN").value) || 300));
-    let fault = readFault(), note = "";
+    // 预览长度：空着用 300；填了就按填的值，只限制在 10–2000 之内，并在预览里写明（不再把 0 悄悄换成 300）
+    const nRaw = numIn("causalN", 300), nIn = Number.isFinite(nRaw) ? Math.round(nRaw) : 300;
+    let n = Math.max(10, Math.min(2000, nIn));
+    let fault = readFault(), note = n !== nIn ? `预览长度限制在 10–2000 点，这里用 ${n} 点。` : "";
     if (fault) {
       if (fault.tau > 1900) { note = "τ 超出预览长度（最多 2000 点），预览中不注入故障；生成数据集时照常注入。"; fault = null; }
       else if (fault.tau > n - 10) n = Math.min(2000, fault.tau + 100);
@@ -798,7 +805,8 @@
       renderPreview(r, note);
     } catch (e) {
       if (seq !== S.pseq) return;
-      $("causalPreview").innerHTML = ""; $("causalWarn").innerHTML = "";
+      RS(r => r.failed("causal"));
+      $("causalWarn").innerHTML = "";
       $("causalWarn").append(el("div", { class: "msg err" }, e.message));
     }
   }
@@ -875,6 +883,7 @@
     box.append(el("h2", { style: "margin-top:10px" }, "相关系数矩阵（预览样本）"));
     const sc = el("div", { class: "scroll" }); sc.append(corrTable(r.corr)); box.append(sc);
     box.append(el("p", { class: "small" }, "相关来自因果结构：链式和分叉中变量相关，汇合结构中两个原因彼此不相关。预览只用较短样本，数字有抽样波动。"));
+    if (!S.textDirty) markFresh();   // 方程改了还没重新解析时，预览虽然更新了，图仍是旧的，继续标旧
   }
 
   // ---------------------------------------------------------------- 生成数据集
@@ -959,7 +968,7 @@
     $("causalParse").onclick = parseText;
     $("causalSave").onclick = saveDataset;
     $("causalText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); parseText(); } });
-    $("causalText").addEventListener("input", () => { $("causalTpl").value = ""; });
+    $("causalText").addEventListener("input", () => { $("causalTpl").value = ""; S.textDirty = true; });
     $("causalTpl").onchange = () => applyTemplate($("causalTpl").value);
     $("causalAddVar").onclick = addVariable;
     $("causalAddEdge").onclick = () => setEdgeMode(!S.addEdge);

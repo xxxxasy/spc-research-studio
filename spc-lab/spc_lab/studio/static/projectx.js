@@ -212,8 +212,16 @@ async function pxZip(btn, msg, opts = {}) {
       }
       figures.push(f);
     }
+    // 复现脚本默认不运行用代码写的统计量：先列出名字，用户确认后才让脚本默认登记它们
+    const code = ((project.extras && project.extras.methods) || []).filter(m => m && m.kind === "code");
+    let allowCode = false;
+    if (code.length) {
+      allowCode = confirm(pxT(
+        `项目里有 ${code.length} 个用代码写的统计量：${code.map(m => m.name).join("、")}。\n压缩包里的复现脚本（code/reproduce.py）运行时会在电脑上执行这些代码。点“确定”让脚本默认一起重算；点“取消”则默认不运行它们（以后可以用 --allow-code 手动打开）。复现脚本只重放控制图、ARL、统计分析等纯计算，不会导入插件、写别的文件或联网。`,
+        `The project contains ${code.length} statistic(s) written as code: ${code.map(m => m.name).join(", ")}.\nThe reproduction script (code/reproduce.py) in the ZIP would run this code on the computer. Click OK to let the script rerun them by default; Cancel leaves them off (you can turn them on later with --allow-code). The script only replays pure computations such as control charts, ARL and statistical analyses; it never imports plugins, writes other files or uses the network.`));
+    }
     pxSay(msg, pxT("正在打包…", "Packing…"));
-    const r = await post("/api/project/zip", { project, figures, lang: pxEn() ? "en" : "zh" });
+    const r = await post("/api/project/zip", { project, figures, lang: pxEn() ? "en" : "zh", allow_code: allowCode });
     downloadBlob(b64ToBlob(r.base64, "application/zip"), r.filename);
     const kb = Math.max(1, Math.round(r.bytes / 1024));
     pxSay(msg, pxT(`已下载 ${r.filename}（${kb} KB，${r.files.length} 个文件，${figures.length} 张图，${r.seeds.length} 个随机种子）。`,

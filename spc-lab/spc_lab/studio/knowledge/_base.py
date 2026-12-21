@@ -13,7 +13,7 @@ from .. import securestore
 
 
 FORMAT_VERSION = 1
-DISTILL_VERSION = 1
+DISTILL_VERSION = 2   # 2：规则按每个取值分别计数（value_support），排除标为“测试/排除”的卡片
 PROMPT_VERSION = "card-v1"
 ASK_PROMPT_VERSION = "ask-v1"
 MIN_SUPPORT = 2                    # 至少几篇论文支持才提炼成规则
@@ -57,6 +57,11 @@ def queue_file() -> Path:
 
 def distilled_file() -> Path:
     return kb_dir() / "distilled.json"
+
+
+def excluded_file() -> Path:
+    """标为“测试 / 排除”的卡片编号（旁挂文件，不改卡片内容；内置卡片也能标）。"""
+    return kb_dir() / "excluded.json"
 
 
 def builtin_dir() -> Optional[Path]:

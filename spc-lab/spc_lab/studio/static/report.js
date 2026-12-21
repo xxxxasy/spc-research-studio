@@ -25,7 +25,7 @@ function repCount() {
 // ---------------------------------------------------------------- 记录每个结果用的计算设置（写进报告附录，便于复现）
 const LAST_CALLS = {};
 function recordCall(url, body) {
-  if (!/^\/api\/(path|arl|stats\/|compare|diagram$|optimize$)/.test(url)) return;
+  if (!/^\/api\/(path|arl|stats\/|compare|diagram$|optimize$|sweep$)/.test(url)) return;
   try { LAST_CALLS[url] = { api: url, request: JSON.parse(JSON.stringify(body)), time: new Date().toISOString() }; }
   catch (e) { /* 忽略无法复制的请求 */ }
 }
@@ -35,6 +35,8 @@ const REP_TARGETS = {
   arlOut: { label: "蒙特卡洛 ARL 比较", api: ["/api/arl"] },
   ccOut: { label: "质量控制图", api: ["/api/stats/chart"] },
   cmpOut: { label: "多图对比与故障定位", api: ["/api/compare"] },
+  // 扫描页的结果区是 sweep.js 在页面载入后才建的，所以由 sweep.js 自己调用 attachRepBar("swOut")
+  swOut: { label: "ARL₀ 校准与偏移扫描", api: ["/api/sweep"] },
   anOut: { label: "统计分析", api: Object.keys(ANALYSIS_NAMES) },
   diagOut: { label: "流程图与技术路线图", api: ["/api/diagram"] },
   fcOut: { label: "预测模型", api: ["/api/stats/forecast"] },
@@ -102,8 +104,15 @@ function snapshot(out) {
 }
 function addToReport(outId, btn) {
   const target = REP_TARGETS[outId], out = $(outId);
+  // 旧结果（参数改了还没重算、这次输入有误没算成）或正在计算：不收进报告，免得和当前输入对不上
+  if (typeof ResultState !== "undefined" && !ResultState.canCollect(outId)) {
+    if (btn) { btn.disabled = true; btn.textContent = tr(ResultState.blockedText()); setTimeout(() => { btn.textContent = tr("＋ 加入报告"); }, 2500); }
+    return false;
+  }
   const blocks = snapshot(out);
   if (!blocks.length) return;
+  const rsCtx = typeof ResultState !== "undefined" ? ResultState.contextLine(outId) : "";
+  if (rsCtx) blocks.unshift({ type: "paragraph", text: rsCtx });
   const call = lastCallFor(target);
   const label = (call && ANALYSIS_NAMES[call.api]) || target.label;
   const ins = blocks.find(b => b.type === "insight");
@@ -180,10 +189,14 @@ function canvasBytes(canvas, type, q) {
 }
 function bytesToB64(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); }
 function b64ToBlob(b64, mime) { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: mime }); }
-function downloadBlob(blob, name) {
+// 保存文件：桌面版弹出“存储为”对话框（或存进“下载”文件夹），浏览器里交给浏览器下载；右下角会说明结果。
+// 返回 Promise<{ok, mode, path?, cancelled?, error?}>，需要写自己提示的地方可以 await 它（opts.notice=false 不弹右下角提示）。
+function downloadBlob(blob, name, opts) {
+  if (typeof saveFile === "function") return saveFile(blob, name, opts || {});
   const url = URL.createObjectURL(blob);
   const a = el("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return Promise.resolve({ ok: true, mode: "browser", name });
 }
 const repDpi = () => +(REPORT.dpi || 300);
 const repWidth = () => Math.min(16, Math.max(6, +(REPORT.width || 16)));
@@ -240,7 +253,9 @@ async function repDocx() {
 }
 function escHtml(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
 function svgClean(svgStr) {
-  // 只保留 SVG 元素本身（防止报告里夹带脚本）：解析后去掉 script 和 on* 属性
+  // 只保留 SVG 元素本身（防止报告里夹带脚本）：有 sanitize.js 时按白名单清理（报告会在别的浏览器里打开，那里没有本页的安全策略）
+  if (typeof SafeHTML !== "undefined") return SafeHTML.svgString(svgStr);
+  // 退路：解析后去掉 script 和 on* 属性
   const doc = new DOMParser().parseFromString(svgStr, "image/svg+xml");
   doc.querySelectorAll("script, foreignObject").forEach(n => n.remove());
   doc.querySelectorAll("*").forEach(n => [...n.attributes].forEach(a => { if (/^on/i.test(a.name) || /javascript:/i.test(a.value)) n.removeAttribute(a.name); }));
@@ -331,16 +346,19 @@ pre{white-space:pre-wrap;word-break:break-all;font-size:10px;background:#f6f6f6;
 }
 function repPrint() {
   if (!REPORT.items.length) { $("repMsg").className = "msg err"; $("repMsg").textContent = tr("报告里还没有内容：先在各页结果上方点“加入报告”。"); return; }
-  if (typeof inDesktopWindow === "function" && inDesktopWindow() && window.pywebview.api.open_in_browser) {
-    // 独立窗口里不能弹出打印页：用默认浏览器打开报告，再在那里打印 / 存储为 PDF
-    window.pywebview.api.open_in_browser(reportHtml().replace("</body>", "<script>setTimeout(function(){window.print()},400)</script></body>"), "report.html");
-    $("repMsg").className = "msg ok"; $("repMsg").textContent = tr("报告已在浏览器中打开，请在那里打印或存储为 PDF。");
-    return;
-  }
-  const w = window.open("", "_blank");
-  if (!w) { $("repMsg").className = "msg err"; $("repMsg").textContent = tr("浏览器拦截了新窗口，请允许本页弹出窗口后再试。"); return; }
-  w.document.open(); w.document.write(reportHtml()); w.document.close();
-  setTimeout(() => { w.focus(); w.print(); }, 400);
+  const m = $("repMsg"), html = reportHtml();
+  // 桌面版：用默认浏览器打开报告（独立窗口里不能弹出打印页）；浏览器里：新窗口打印
+  openHtmlPage(html, "report.html", { print: true }).then(r => {
+    if (r.ok) {
+      m.className = "msg ok";
+      m.textContent = r.mode === "browser" ? tr("已打开打印窗口：在打印窗口里选“存储为 PDF”即可。") : tr("报告已在默认浏览器中打开，请在那里打印或存储为 PDF。");
+    } else if (r.blocked) {
+      m.className = "msg err"; m.textContent = tr("浏览器拦截了新窗口：请允许本页打开新窗口，或者点“下载 HTML”后用浏览器打开再打印。");
+    } else {
+      showInlinePreview(html, tr("报告预览"));
+      m.className = "msg err"; m.textContent = tr("没能打开默认浏览器，已在本窗口里显示预览；要存成 PDF，请点“下载 HTML”，再用浏览器打开后打印。") + (r.error ? `（${r.error}）` : "");
+    }
+  });
 }
 function repHtmlDownload() {
   if (!REPORT.items.length) return;
@@ -456,9 +474,19 @@ async function projectSave() {
                    datasets: data.datasets, forms: captureForms(), hooks, report: REPORT, calls: LAST_CALLS,
                    page: (document.querySelector("section.tab:not(.hidden)") || { id: "tab-home" }).id.slice(4) };
     const name = `SPC项目_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.spcproj.json`;
-    downloadBlob(new Blob([JSON.stringify(proj)], { type: "application/json" }), name);
-    btn.disabled = false; msg.className = "msg ok";
-    msg.textContent = tr("已保存项目") + `：${data.datasets.length} ${tr("份数据集")}、${REPORT.items.length} ${tr("项报告内容")}`;
+    const r = await downloadBlob(new Blob([JSON.stringify(proj)], { type: "application/json" }), name, { notice: false });
+    btn.disabled = false;
+    // 只有真正写进文件（或交给了浏览器下载）才说“已保存”，并写明位置；取消或失败照实说
+    const what = `${data.datasets.length} ${tr("份数据集")}、${REPORT.items.length} ${tr("项报告内容")}`;
+    if (r && r.ok) {
+      msg.className = "msg ok";
+      msg.textContent = (r.mode === "browser" ? tr("项目文件已交给浏览器下载") + `（${name}，${tr("保存位置见浏览器的下载列表")}）`
+                                              : tr("已保存项目到") + `：${r.path || name}`) + `；${tr("包含")} ${what}`;
+    } else if (r && r.cancelled) {
+      msg.className = "msg"; msg.textContent = tr("已取消保存，项目文件没有写入。");
+    } else {
+      msg.className = "msg err"; msg.textContent = tr("项目文件没有存成") + (r && r.error ? `：${r.error}` : "");
+    }
   } catch (e) { fail(btn, msg, e); }
 }
 async function projectOpen(file) {

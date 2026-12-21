@@ -57,7 +57,7 @@ const xplNumVal = (id) => { const v = parseFloat(xplVal(id)); return Number.isFi
 // ---------------------------------------------------------------- 统计量来源
 function xplDefinition() {
   const src = xplVal("xplSource");
-  const dim = Math.round(xplNumVal("xplDim") || 4), corr = xplNumVal("xplCorr") ?? 0.5;
+  const dim = Math.round(xplNumVal("xplDim") ?? 4), corr = xplNumVal("xplCorr") ?? 0.5;
   if (src.startsWith("preset:")) {
     const p = XPL_PRESETS.find(x => x[0] === src.slice(7));
     return { kind: "formula", text: p[2], name: p[1], dim, corr, direction: "upper" };
@@ -159,7 +159,7 @@ function xplMethodChanged() {
 // ---------------------------------------------------------------- 数据来源（分解和模型共用）
 function xplVarBoxes() {
   const box = $("xplShiftVars"); if (!box) return;
-  const p = Math.max(2, Math.min(20, Math.round(xplNumVal("xplDim") || 4)));
+  const p = Math.max(2, Math.min(20, Math.round(xplNumVal("xplDim") ?? 4)));
   const old = new Set([...box.querySelectorAll("input:checked")].map(i => +i.value));
   if (!old.size) old.add(0);
   box.innerHTML = "";
@@ -208,7 +208,7 @@ function xplData() {
     return d;
   }
   const sv = [...document.querySelectorAll("#xplShiftVars input:checked")].map(i => +i.value);
-  return { source: "sim", length: Math.round(xplNumVal("xplLen") || 200), tau: Math.round(xplNumVal("xplTau") || 101),
+  return { source: "sim", length: Math.round(xplNumVal("xplLen") ?? 200), tau: Math.round(xplNumVal("xplTau") ?? 101),
     shift_vars: sv, delta: xplNumVal("xplDelta") ?? 1.5, seed: Math.round(xplNumVal("xplSeed") ?? 1) };
 }
 
@@ -312,7 +312,7 @@ function xplAlarmPicker(items, names, render) {
 async function xplDecompose() {
   const btn = $("xplDecBtn"), msg = $("xplDecMsg"), out = $("xplDecOut");
   let body;
-  try { body = { ...xplDefinition(), data: xplData(), method: xplVal("xplMethod") || "auto", arl0: xplNumVal("xplArl0") || 200 }; }
+  try { body = { ...xplDefinition(), data: xplData(), method: xplVal("xplMethod") || "auto", arl0: xplNumVal("xplArl0") ?? 200 }; }
   catch (e) { msg.className = "msg err"; msg.textContent = e.message; return; }
   const h = xplNumVal("xplH"); if (h !== undefined) body.h = h;
   if (body.method === "myt") {
@@ -356,11 +356,11 @@ async function xplDecompose() {
 async function xplModel() {
   const btn = $("xplModelBtn"), msg = $("xplModelMsg"), out = $("xplModelOut");
   const model = xplVal("xplModel");
-  const params = { epochs: Math.round(xplNumVal("xplEpochs") || (model === "sparse_ae" ? 1500 : 800)) };
+  const params = { epochs: Math.round(xplNumVal("xplEpochs") ?? (model === "sparse_ae" ? 1500 : 800)) };
   const sm = xplNumVal("xplSmooth"); if (sm !== undefined) params.smooth = sm;
   if (model === "sparse_ae") { const g = xplNumVal("xplGamma"); if (g !== undefined) params.group_lasso = g; }
-  const body = { model, params, dim: Math.round(xplNumVal("xplDim") || 4), corr: xplNumVal("xplCorr") ?? 0.5,
-    data: xplData(), arl0: xplNumVal("xplArl0") || 200 };
+  const body = { model, params, dim: Math.round(xplNumVal("xplDim") ?? 4), corr: xplNumVal("xplCorr") ?? 0.5,
+    data: xplData(), arl0: xplNumVal("xplArl0") ?? 200 };
   busy(btn, msg, XPL_T("训练模型并按目标 ARL₀ 定控制限……"));
   try {
     const r = await post("/api/interpret/model", body);
@@ -368,7 +368,10 @@ async function xplModel() {
     out.innerHTML = "";
     const tau = r.data && r.data.source === "sim" ? r.data.tau : undefined;
     const idx = r.alarms.map(t => r.t.indexOf(t) + 1);
-    out.append(el("p", {}, XPL_T(r.title) + XPL_T("：训练样本 ") + r.n_train + XPL_T(" 个；") + XPL_T(r.h_note) + "。"));
+    // 写明实际训练了多少轮（训练轮数不合法时后端会拒绝，不会悄悄换成默认值）
+    const ep = r.epochs_run ?? r.epochs;
+    out.append(el("p", { class: "xpl-epochs" }, XPL_T(r.title) + XPL_T("：训练样本 ") + r.n_train + XPL_T(" 个；") +
+      (ep !== undefined ? XPL_T("实际训练 ") + ep + XPL_T(" 轮；") : "") + XPL_T(r.h_note) + "。"));
     const w = r.weights, grid = el("div", { class: "xpl-grid2" });
     if (w.kind === "group_norms") {
       const g = el("div"); g.append(el("h3", {}, XPL_T("编码器的输入权重范数（组 Lasso）")),
@@ -427,8 +430,8 @@ function xplDiagMethodChanged() {
 
 async function xplStatline() {
   const btn = $("xplSlBtn"), msg = $("xplSlMsg"), out = $("xplSlOut");
-  const body = { method: xplVal("xplSlMethod"), dim: Math.round(xplNumVal("xplDim") || 4), corr: xplNumVal("xplCorr") ?? 0.5, data: xplData(),
-    arl0: xplNumVal("xplArl0") || 200, coldstart: $("xplSlCold").checked, m_confirm: Math.round(xplNumVal("xplSlConfirm") || 30) };
+  const body = { method: xplVal("xplSlMethod"), dim: Math.round(xplNumVal("xplDim") ?? 4), corr: xplNumVal("xplCorr") ?? 0.5, data: xplData(),
+    arl0: xplNumVal("xplArl0") ?? 200, coldstart: $("xplSlCold").checked, m_confirm: Math.round(xplNumVal("xplSlConfirm") ?? 30) };
   const h = xplNumVal("xplSlH"); if (h !== undefined) body.h = h;
   busy(btn, msg, XPL_T("监控并诊断……第一次用某个变量个数时要先校准控制限，大约半分钟"));
   try {

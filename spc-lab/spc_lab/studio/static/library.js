@@ -164,3 +164,15 @@ if (typeof window !== "undefined") {
   const auto = () => { if (!LIB_INITED && document.getElementById("libraryBox")) libraryInit(); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", auto); else auto();
 }
+
+// 关窗口或刷新时：还有没保存的数据集就请浏览器先问一声（浏览器只显示它自己的通用提示文字）
+function libBeforeUnload(ev) {
+  let n = 0;
+  try { n = libUnsaved().length; } catch (e) { n = 0; }
+  if (!n) return undefined;
+  const text = `${n} ${libT("份数据集还没保存到“我的数据集”，关掉控制台会丢失。")}`;
+  ev.preventDefault();
+  ev.returnValue = text;
+  return text;
+}
+if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("beforeunload", libBeforeUnload);

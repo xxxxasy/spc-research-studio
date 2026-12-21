@@ -95,9 +95,9 @@ function nnTrainRows() {
   if (nnVal("nnSource") === "dataset") {
     const ds = typeof DATASETS !== "undefined" ? DATASETS.find(d => d.id === nnVal("nnDs")) : null;
     const ph1 = +nnVal("nnPhase1") || (ds ? Math.floor(ds.rows / 2) : 300);
-    return Math.max(20, Math.round(ph1 * (+nnVal("nnFrac") || 0.7)));
+    return Math.max(20, Math.round(ph1 * numIn("nnFrac", 0.7)));
   }
-  return +nnVal("nnNTrain") || 600;
+  return numIn("nnNTrain", 600);
 }
 const nnVal = (id) => { const e = $(id); return e ? e.value : ""; };
 
@@ -242,7 +242,7 @@ function nnStyle() {
   s.textContent = `
 #nnBox .nn-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:4px 0 8px}
 #nnBox .nn-bar label{display:flex;gap:5px;align-items:center;margin:0}
-#nnBox .nn-bar input[type=number]{width:70px}
+#nnBox .nn-bar input[type=number]{width:96px}
 #nnBox .nn-diag{overflow-x:auto;background:#fff;padding:2px 0}
 #nnBox .nn-diag svg{display:block;max-width:100%;height:auto;margin:0 auto}
 #nnBox .nn-sw{display:inline-flex;gap:0;margin-right:6px}
@@ -257,7 +257,7 @@ function nnStyle() {
 #nnBox .nn-insp h4{margin:0 0 6px}
 #nnBox .nn-insp .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0}
 #nnBox .nn-insp .row label{display:flex;gap:5px;align-items:center;margin:0}
-#nnBox .nn-insp input[type=number]{width:80px}
+#nnBox .nn-insp input[type=number]{width:96px}
 #nnBox .nn-list{margin:6px 0 0 0;padding-left:18px}
 #nnBox .nn-list li{margin:3px 0}
 #nnBox .nn-tip-warn{color:var(--bad,#b33)}
@@ -387,7 +387,7 @@ function nnBuildParts(root) {
     nnField("小批量大小", nnNum("nnBatch", 64, { step: 8, min: 4 })), nnField("早停耐心", nnNum("nnPatience", 10, { step: 1, min: 1 }), "验证损失连续这么多轮不下降就停止"),
     nnField("权重衰减", nnNum("nnWd", 0.0001, { step: 0.0001, min: 0 }), "L2 正则"),
     nnField("EWMA 平滑 λ", nnNum("nnSmooth", 1, { step: 0.05, min: 0.01, max: 1 }), "1 = 不平滑；小于 1 时对统计量做 EWMA，对小偏移更敏感"),
-    nnField("目标 ARL₀", nnNum("nnTarget", 200, { step: 10, min: 10, max: 2000 })), nnField("随机种子", nnNum("nnSeed", 1, { step: 1, min: 0 })),
+    nnField("目标 ARL₀", nnNum("nnTarget", "", { step: 10, min: 10, max: 2000, placeholder: T("默认：单变量 370，多变量 200") }), "留空时按变量个数取默认值"), nnField("随机种子", nnNum("nnSeed", 1, { step: 1, min: 0 })),
     nnField("精度档", nnSelect("nnBudget", [["fast", "快速（约 300 次运行）"], ["std", "标准（约 1000 次运行）"]], "fast")));
   ["nnEpochs", "nnBatch", "nnNTrain", "nnPhase1", "nnFrac"].forEach(id => { const e = tBox.querySelector("#" + id) || simBox.querySelector("#" + id) || dsBox.querySelector("#" + id); if (e) e.addEventListener("change", () => nnValidateSoon()); });
   pR.append(tBox);
@@ -598,18 +598,18 @@ function nnTrainParams() {
     weight_decay: n("nnWd", 1e-4), n_train: n("nnNTrain", 600), smooth: n("nnSmooth", 1), seed: n("nnSeed", 1) };
 }
 function nnTrainRequest() {
-  const req = { arch: NN.arch, lang: nnLang(), source: nnVal("nnSource"), train: nnTrainParams(), budget: nnVal("nnBudget"),
-    target_arl0: +nnVal("nnTarget") || 200 };
+  const req = { arch: NN.arch, lang: nnLang(), source: nnVal("nnSource"), train: nnTrainParams(), budget: nnVal("nnBudget") };
+  if (nnVal("nnTarget") !== "") req.target_arl0 = +nnVal("nnTarget");   // 留空：后端按维数取默认（单变量 370、多变量 200）
   if (req.source === "dataset") {
     req.dataset = nnVal("nnDs");
     req.columns = [...$("nnCols").selectedOptions].map(o => o.value);
     if (nnVal("nnPhase1") !== "") req.phase1 = +nnVal("nnPhase1");
-    req.train_frac = +nnVal("nnFrac") || 0.7;
+    req.train_frac = numIn("nnFrac", 0.7);
   } else {
     req.process = { model: nnVal("nnModel"), phi: +nnVal("nnPhi"), noise: "normal", dim: NN.p, corr: +nnVal("nnCorr"), corr_type: "equi", shift_dir: "first" };
     const ft = nnVal("nnFault");
-    req.fault = ft === "none" ? { type: "none" } : { type: ft, delta: +nnVal("nnDelta"), tau: +nnVal("nnTau") || 101 };
-    req.length = +nnVal("nnLen") || 300;
+    req.fault = ft === "none" ? { type: "none" } : { type: ft, delta: +nnVal("nnDelta"), tau: numIn("nnTau", 101) };
+    req.length = numIn("nnLen", 300);
   }
   return req;
 }
@@ -626,6 +626,7 @@ async function nnTrain() {
     NN.result = r; NN.resultArch = JSON.stringify(NN.arch);
     msg.className = "msg ok"; msg.textContent = T("完成。");
     nnRenderResult();
+    if (typeof ResultState !== "undefined") ResultState.done("nn");   // 新结果画好了：去掉“旧结果”标记
   } catch (e) { fail(btn, msg, e); }
   NN.busy = false; btn.disabled = !NN.info || !NN.info.ok;
 }

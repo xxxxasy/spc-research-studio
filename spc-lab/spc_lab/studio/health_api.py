@@ -19,7 +19,7 @@ from typing import Any, Dict, List
 import numpy as np
 
 from . import advice_rules, health, interpret, meta_learner
-from .api import InputError, _dataset, _num
+from .api import InputError, _dataset, _num, field_name
 
 
 def _opt_col(req: Dict[str, Any], key: str) -> Any:
@@ -27,7 +27,7 @@ def _opt_col(req: Dict[str, Any], key: str) -> Any:
     if v is None:
         return None
     if not isinstance(v, str):
-        raise InputError(f"{key} 须为列名")
+        raise InputError(f"{field_name(key)}须为列名", field=key)
     return v
 
 

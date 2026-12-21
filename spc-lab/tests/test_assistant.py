@@ -98,7 +98,7 @@ class SettingsTests(AssistantBase):
         self.assertFalse(os.path.exists(A._settings_file()))
 
     def test_remember_writes_private_file_outside_repo_and_forget_deletes_it(self):
-        A.configure({"provider": "openai", "model": "m1", "api_key": KEY, "remember": True})
+        A.configure({"provider": "openai", "model": "m1", "api_key": KEY, "remember": True, "allow_plaintext": True})
         f = A._settings_file()
         self.assertTrue(f.exists())
         if os.name != "nt":   # Windows 不用 Unix 权限位

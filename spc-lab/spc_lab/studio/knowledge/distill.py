@@ -11,7 +11,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 from .. import securestore
 from ._base import DISTILL_VERSION, MIN_SUPPORT, PRIOR_WEIGHT, _LOCK, _atomic_write, distilled_file, safe_id
 from .features import CHARTS, DATASETS, DATA_TYPES, FAMILIES, FAULT_TYPES, LIMIT_METHODS, METRICS, PHASE1, SHIFT_UNITS
-from .cards import all_cards
+from .cards import active_cards, all_cards
 from .ingest import _sha
 
 
@@ -39,8 +39,10 @@ def _label(facet: str, value: Any) -> str:
 
 
 def _cards_list(cards: Optional[Dict[str, Dict[str, Any]]]) -> List[Dict[str, Any]]:
-    cs = all_cards() if cards is None else cards
-    return list(cs.values()) if isinstance(cs, dict) else list(cs)
+    """参与汇总、提炼和问答的卡片：缺省是全部卡片里没标“测试 / 排除”的；传入的卡片也去掉标了排除的。"""
+    cs = active_cards() if cards is None else cards
+    cl = list(cs.values()) if isinstance(cs, dict) else list(cs)
+    return [c for c in cl if not c.get("excluded")]
 
 
 def patterns(cards: Any = None) -> Dict[str, Any]:
@@ -166,10 +168,12 @@ def _chart_name(k: str) -> str:
 
 def _rule(rid: str, category: str, priority: int, cond: str, cards: List[str], zh: Tuple[str, str, str],
           en: Tuple[str, str, str], charts: Optional[List[str]] = None, tags: Optional[List[str]] = None,
-          facet: str = "", value: Any = None) -> Dict[str, Any]:
+          facet: str = "", value: Any = None, value_support: Optional[Dict[str, List[str]]] = None) -> Dict[str, Any]:
+    """support 只数真正支持标题这句话的卡片；value_support 给出每个取值各有哪几篇（规则里列了多个取值时）。"""
     cards = list(dict.fromkeys(cards))
+    out_vs = {str(k): list(dict.fromkeys(v)) for k, v in (value_support or {}).items()}
     return {"id": rid, "category": category, "priority": priority, "condition": cond,
-            "condition_name": CONDITIONS[cond][0], "support": len(cards), "cites": cards,
+            "condition_name": CONDITIONS[cond][0], "support": len(cards), "cites": cards, "value_support": out_vs,
             "charts": list(dict.fromkeys(charts or [])), "tags": tags or [], "facet": facet, "value": value,
             "zh": {"title": zh[0], "action": zh[1], "why": zh[2]}, "en": {"title": en[0], "action": en[1], "why": en[2]}}
 
@@ -182,23 +186,35 @@ def derive_rule_specs(cl: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     gz = {"univariate": "单变量", "multivariate": "多元"}
     ge = {"univariate": "univariate", "multivariate": "multivariate"}
     for g, cs in groups.items():
-        # ARL₀ 目标
-        cnt = Counter(v for c in cs for v in c["features"]["arl0"])
+        # ARL₀ 目标：每个取值分别计数。只有一个最常用值时标题写它、只数用它的卡片；
+        # 几个值并列最常用时（例如 200 和 1000 各 2 篇）标题写“普遍做共同 ARL₀ 校准，常用值 … 或 …”，数用其中任一值的卡片
+        cnt = Counter(v for c in cs for v in dict.fromkeys(c["features"]["arl0"]))
         common = [(v, n) for v, n in cnt.most_common() if n >= MIN_SUPPORT]
         if common:
-            sup = [c["id"] for c in cs if set(c["features"]["arl0"]) & {v for v, _ in common}]
+            per = {v: [c["id"] for c in cs if v in c["features"]["arl0"]] for v, _ in common}
+            top_n = common[0][1]
+            tops = [v for v, n in common if n == top_n]
+            sup = [i for v in tops for i in per[v]]
             txt = "、".join(f"{v}（{n} 篇）" for v, n in common)
+            if len(tops) == 1:
+                tz = f"文献中{gz[g]}比较常用的 ARL₀：{tops[0]}（{top_n} 篇）"
+                te = f"Common ARL₀ in {ge[g]} papers: {tops[0]} ({top_n} papers)"
+            else:
+                tz = (f"文献中{gz[g]}比较普遍做共同 ARL₀ 校准，常用值 "
+                      + " 或 ".join(f"{v}（{top_n} 篇）" for v in tops))
+                te = (f"{ge[g].capitalize()} papers usually calibrate to a common ARL₀; usual values "
+                      + " or ".join(f"{v} ({top_n} papers each)" for v in tops))
             rules.append(_rule(f"kb_arl0_{g}", "limits", 2, g, sup,
-                               (f"文献中{gz[g]}比较常用的 ARL₀：{common[0][0]}",
+                               (tz,
                                 f"同类论文的在控 ARL₀ 目标：{txt}。在 ARL₀ 校准页把所有对比方法校准到同一个目标再比较 ARL₁。",
                                 "只有在相同 ARL₀ 下比较失控 ARL 才公平；沿用文献常用目标便于和已发表结果对照。"),
-                               (f"Common ARL₀ in {ge[g]} papers: {common[0][0]}",
+                               (te,
                                 f"In-control ARL₀ targets used by similar papers: "
                                 + ", ".join(f"{v} ({n} papers)" for v, n in common)
                                 + ". Calibrate every method to one target on the ARL₀ calibration page before comparing ARL₁.",
                                 "Out-of-control ARLs are only comparable at equal ARL₀; reusing the usual target eases "
                                 "comparison with published results."),
-                               tags=["limits", "kb"], facet="arl0", value=[v for v, _ in common]))
+                               tags=["limits", "kb"], facet="arl0", value=tops, value_support=per))
         # 固定 α 与 ARL₀ 混用
         alp = [c for c in cs if "alpha" in c["features"]["limit_style"] and "arl0" not in c["features"]["limit_style"]]
         arl = [c for c in cs if "arl0" in c["features"]["limit_style"]]
@@ -223,7 +239,9 @@ def derive_rule_specs(cl: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
         common_b = [(b, n) for b, n in bc.most_common() if n >= MIN_SUPPORT]
         if common_b:
             keys = [b for b, _ in common_b]
-            sup = [c["id"] for c in cs if set(c["features"]["baselines"] + c["features"]["charts"]) & set(keys)]
+            per_b = {b: [c["id"] for c in cs if b in c["features"]["baselines"] + c["features"]["charts"]] for b in keys[:8]}
+            # 标题列出前 4 个方法：只数至少用了其中一个的卡片
+            sup = [c["id"] for c in cs if set(c["features"]["baselines"] + c["features"]["charts"]) & set(keys[:4])]
             lib = [CHARTS[b][3] for b in keys if b in CHARTS and CHARTS[b][3]]
             rules.append(_rule(f"kb_baselines_{g}", "charts", 2, g, sup,
                                (f"同类文献常用的对比方法：{'、'.join(_chart_name(b) for b in keys[:4])}",
@@ -236,7 +254,7 @@ def derive_rule_specs(cl: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                                 + ", ".join(f"{_chart_name(b)} ({n})" for b, n in common_b[:8])
                                 + ". Compare yours with the classical ones at the same ARL₀.",
                                 "Reviewers expect comparisons with the accepted benchmarks of the field."),
-                               charts=lib, tags=["bench", "kb"], facet="baselines", value=keys))
+                               charts=lib, tags=["bench", "kb"], facet="baselines", value=keys, value_support=per_b))
     mv = groups["multivariate"]
     g2 = [c["id"] for c in mv if c["features"]["grid2d"]]
     if len(g2) >= MIN_SUPPORT:
@@ -340,6 +358,7 @@ def derive_rule_specs(cl: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     common_m = [(m, n) for m, n in mc.most_common() if n >= MIN_SUPPORT]
     if common_m:
         sup = [c["id"] for c in cl if set(c["features"]["metrics"]) & {m for m, _ in common_m}]
+        per_m = {m: [c["id"] for c in cl if m in c["features"]["metrics"]] for m, _ in common_m}
         rules.append(_rule("kb_metrics", "evaluation", 3, "always", sup,
                            ("文献常用的评价指标",
                             "同类论文报告的指标：" + "、".join(f"{METRICS[m][0]}（{n} 篇）" for m, n in common_m) + "。",
@@ -347,7 +366,7 @@ def derive_rule_specs(cl: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
                            ("Evaluation metrics used in the literature",
                             "Metrics reported by similar papers: " + ", ".join(f"{m} ({n})" for m, n in common_m) + ".",
                             "Using the usual metrics eases comparison with published results."),
-                           tags=["eval", "kb"], facet="metrics", value=[m for m, _ in common_m]))
+                           tags=["eval", "kb"], facet="metrics", value=[m for m, _ in common_m], value_support=per_m))
     return rules
 
 

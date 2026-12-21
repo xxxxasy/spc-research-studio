@@ -165,25 +165,31 @@
     const dk = ced ? "ced_sd" : "sdrl", dsk = ced ? "ced_sd_se" : "sdrl_se";
     const xs = d.deltas, xlo = Math.min(...xs), xhi = Math.max(...xs);
     const pad = (xhi - xlo) * 0.04 || 0.5;
+    // δ = 0 的点和表格一致：画在控 ARL₀ / SDRL（从第 1 点算的验证值），不画 CED 口径的值（δ = 0 时 CED 不是 ARL₀）
+    const k0 = { ced: "arl", ced_se: "se", ced_sd: "sdrl", ced_sd_se: "sdrl_se" };
+    const pick = (r, k) => (r.delta === 0 && k0[k] ? r[k0[k]] : r[k]);
     const panel = (k, ek, box, title, withTarget) => {
-      const vals = d.charts.flatMap(c => c.rows.flatMap(r => [r[k], r[k] != null && r[ek] ? r[k] + 2 * r[ek] : null])).filter(v => v > 0);
-      if (withTarget && !ced) vals.push(d.target_arl0);
+      const vals = d.charts.flatMap(c => c.rows.flatMap(r => { const v = pick(r, k), e = pick(r, ek); return [v, v != null && e ? v + 2 * e : null]; })).filter(v => v > 0);
+      if (withTarget) vals.push(d.target_arl0);
       if (!vals.length) return;
       let lo = Math.min(...vals), hi = Math.max(...vals);
       if (logY) { lo = Math.max(0.8, lo * 0.8); hi *= 1.3; } else { lo = 0; hi *= 1.08; }
       const { X, Y } = axes(svg, box, { xlo: xlo - pad, xhi: xhi + pad, ylo: lo, yhi: hi, logY, xTicks: xs.length <= 9 ? xs : null,
         xTitle: T("偏移量 δ", "Shift size δ"), yTitle: title, title: logY ? T("对数纵轴", "log scale") : "" });
-      if (withTarget && !ced && d.target_arl0 <= hi) {
+      if (withTarget && d.target_arl0 <= hi) {
         svg.append(S("line", { x1: box[0], x2: box[0] + box[2], y1: Y(d.target_arl0), y2: Y(d.target_arl0), stroke: "var(--bad)", "stroke-dasharray": "6 3" }));
         txt(svg, box[0] + box[2] - 4, Y(d.target_arl0) - 4, `ARL₀ = ${d.target_arl0}`, { "text-anchor": "end", class: "lbl", fill: "var(--bad)" });
       }
       const nC = d.charts.length;
       d.charts.forEach((c, i) => {
         const cc = col(i), off = (i - (nC - 1) / 2) * 2.5;
-        const pts = c.rows.filter(r => r[k] > 0);
-        pts.forEach(r => { if (r[ek] > 0) errBar(svg, X(r.delta) + off, Y(Math.max(r[k] - 2 * r[ek], logY ? lo : 0)), Y(Math.min(r[k] + 2 * r[ek], hi)), cc); });
-        svg.append(S("path", { d: path(pts.map(r => [X(r.delta) + off, Y(r[k])])), fill: "none", stroke: cc, "stroke-width": 1.7 }));
-        pts.forEach(r => svg.append(S("circle", { cx: X(r.delta) + off, cy: Y(r[k]), r: 3, fill: cc, stroke: "#fff", "stroke-width": 0.8 })));
+        const pts = c.rows.filter(r => pick(r, k) > 0);
+        pts.forEach(r => { const v = pick(r, k), e = pick(r, ek); if (e > 0) errBar(svg, X(r.delta) + off, Y(Math.max(v - 2 * e, logY ? lo : 0)), Y(Math.min(v + 2 * e, hi)), cc); });
+        // CED 图里 δ = 0（在控 ARL₀）和其余点口径不同：不用线连起来，画成空心点
+        const line = ced ? pts.filter(r => r.delta !== 0) : pts;
+        svg.append(S("path", { d: path(line.map(r => [X(r.delta) + off, Y(pick(r, k))])), fill: "none", stroke: cc, "stroke-width": 1.7 }));
+        pts.forEach(r => { const hollow = ced && r.delta === 0;
+          svg.append(S("circle", { cx: X(r.delta) + off, cy: Y(pick(r, k)), r: 3, fill: hollow ? "#fff" : cc, stroke: hollow ? cc : "#fff", "stroke-width": hollow ? 1.4 : 0.8, "data-delta": String(r.delta) })); });
       });
     };
     panel(vk, sk, [L, TOP, pw, ph], ced ? T("条件检测延迟 CED", "Conditional expected delay") : "ARL", true);
@@ -201,11 +207,11 @@
     const ced = d.metric === "ced", mg = markovGap(d);
     return T(`各控制图的${ced ? "条件检测延迟 CED" : " ARL"}（左）与${ced ? "延迟标准差" : " SDRL"}（右）随偏移量 δ 的变化。所有控制图先校准到 ARL₀ = ${d.target_arl0}，`
       + `失控评价对各图用同一批随机路径（成对设计），每个点 ${d.n} 次重复；竖线为 ±2 倍蒙特卡洛标准误${d.reused ? "（SDRL 的标准误未保存，不画）" : ""}。`
-      + (ced ? `故障从第 τ = ${d.tau} 个点开始，只统计 τ 前未误报的运行。` : "") + (d.reused ? " 数据取自最近一次“偏移扫描”。" : "")
+      + (ced ? `故障从第 τ = ${d.tau} 个点开始，只统计 τ 前未误报的运行；δ = 0 的空心点是在控 ARL₀ 和 SDRL（从第 1 点算的验证值，与表格一致），和其余点口径不同，不连线。` : "") + (d.reused ? " 数据取自最近一次“偏移扫描”。" : "")
       + (mg !== null ? ` 能用马尔可夫链（Brook–Evans）精确计算的点已核对：模拟值与之差最大为 ${mg.toFixed(1)} 倍标准误${mg > 3 ? "（偏大，可提高精度或检查设置）" : ""}。` : ""),
       `${ced ? "Conditional expected delay" : "ARL"} (left) and ${ced ? "SD of the delay" : "SDRL"} (right) versus shift size δ. All charts are calibrated to ARL₀ = ${d.target_arl0}; `
       + `out-of-control runs use common random numbers across charts (paired design), ${d.n} replications per point; bars show ±2 Monte Carlo standard errors.`
-      + (ced ? ` The fault starts at τ = ${d.tau}; only runs without a false alarm before τ count.` : "") + (d.reused ? " Data from the latest shift sweep." : "")
+      + (ced ? ` The fault starts at τ = ${d.tau}; only runs without a false alarm before τ count. The hollow point at δ = 0 is the in-control ARL₀ and SDRL (validated from the first point, as in the table); it is on a different scale and not joined to the line.` : "") + (d.reused ? " Data from the latest shift sweep." : "")
       + (mg !== null ? ` Points with an exact Brook–Evans Markov-chain value were checked: the largest gap is ${mg.toFixed(1)} standard errors${mg > 3 ? " (large; raise the precision or check the settings)" : ""}.` : ""));
   }
 
@@ -219,7 +225,13 @@
     const rowH = 32, top = 22, H = top + 30 + rowH * nC + 48;
     const svg = svgBox(W, H);
     const x0 = 10, x1 = x0 + c0 + c1 + cw * ds.length;
-    const best = ds.map((_, j) => Math.min(...d.charts.map(c => (c.rows[j] && c.rows[j][vk] > 0 && c.rows[j].delta !== 0) ? c.rows[j][vk] : Infinity)));
+    // 每个偏移的最小值及其标准误；与最小值相差在 2·√(SE₁² + SE₂²) 以内的格子视为并列，一起加粗
+    const best = ds.map((_, j) => {
+      let bv = Infinity, bs = 0;
+      d.charts.forEach(c => { const rr = c.rows[j]; if (rr && rr[vk] > 0 && rr.delta !== 0 && rr[vk] < bv) { bv = rr[vk]; bs = rr[sk] || 0; } });
+      return { v: bv, se: bs };
+    });
+    const tiedCell = (rr, j) => rr && rr[vk] > 0 && rr.delta !== 0 && Number.isFinite(best[j].v) && rr[vk] - best[j].v <= 2 * Math.hypot(best[j].se, rr[sk] || 0);
     txt(svg, x0, 14, T(`表：各控制图的 ${ced ? "CED" : "ARL"}（括号内为蒙特卡洛标准误）`, `Table: ${ced ? "CED" : "ARL"} of each chart (Monte Carlo standard error in parentheses)`), { class: "lbl" });
     const rule = (y, w) => svg.append(S("line", { x1: x0, x2: x1, y1: y, y2: y, stroke: "#222222", "stroke-width": w }));
     rule(top, 1.4);
@@ -234,15 +246,16 @@
       txt(svg, x0 + c0 + c1 / 2, y + 5, nf(c.h, 3), { "text-anchor": "middle" });
       c.rows.forEach((r, j) => {
         const cx = x0 + c0 + c1 + cw * (j + 0.5);
-        const t = txt(svg, cx, y, r[vk] == null ? "—" : nf(r[vk], r[vk] < 10 ? 2 : 1), { "text-anchor": "middle" });
-        if (r[vk] != null && r[vk] === best[j]) t.setAttribute("font-weight", "700");
-        if (r[vk] != null && r[sk] != null) txt(svg, cx, y + 12, `(${nf(r[sk], r[sk] < 1 ? 2 : 1)})`, { "text-anchor": "middle", "font-size": "9.5" });
+        const k = r.delta === 0 ? "arl" : vk, kk = r.delta === 0 ? "se" : sk;   // δ = 0 一列固定为在控 ARL₀（CED 口径在 δ = 0 时不是 ARL₀）
+        const t = txt(svg, cx, y, r[k] == null ? "—" : nf(r[k], r[k] < 10 ? 2 : 1), { "text-anchor": "middle" });
+        if (tiedCell(r, j)) t.setAttribute("font-weight", "700");
+        if (r[k] != null && r[kk] != null) txt(svg, cx, y + 12, `(${nf(r[kk], r[kk] < 1 ? 2 : 1)})`, { "text-anchor": "middle", "font-size": "9.5" });
       });
     });
     const yb = top + 26 + rowH * nC + 4;
     rule(yb, 1.4);
-    const note = T(`注：ARL₀ 校准到 ${d.target_arl0}；每格 ${d.n} 次重复；粗体为该偏移下最小值（δ = 0 一列为在控 ARL₀，不比较）。`,
-      `Note: ARL₀ calibrated to ${d.target_arl0}; ${d.n} replications per cell; bold marks the smallest value at each shift (δ = 0 is the in-control ARL₀).`);
+    const note = T(`注：ARL₀ 校准到 ${d.target_arl0}；每格 ${d.n} 次重复；粗体为该偏移下最小值及与它相差在 2 倍合成标准误以内的并列项（δ = 0 一列为在控 ARL₀，不比较）。`,
+      `Note: ARL₀ calibrated to ${d.target_arl0}; ${d.n} replications per cell; bold marks the smallest value at each shift and any value within 2 combined standard errors of it (δ = 0 is the in-control ARL₀).`);
     txt(svg, x0, yb + 18, note, { "font-size": "10.5" });
     return svg;
   }
@@ -251,10 +264,10 @@
   const csvCell = (v) => (v === null || v === undefined ? "" : /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v));
   function tableCsv(d) {
     const ced = d.metric === "ced";
-    const head = ["chart", "h", "delta", ced ? "ced" : "arl", ced ? "ced_se" : "se", ced ? "ced_sd" : "sdrl", ced ? "ced_sd_se" : "sdrl_se", "mrl", "arl_markov", "n"];
+    const head = ["chart", "h", "delta", ced ? "ced" : "arl", ced ? "ced_se" : "se", ced ? "ced_sd" : "sdrl", ced ? "ced_sd_se" : "sdrl_se", ced ? "ced_median" : "mrl", "arl_markov", "n"];
     const lines = [head.join(",")];
     d.charts.forEach(c => c.rows.forEach(r => lines.push([c.name, c.h, r.delta, ced ? r.ced : r.arl, ced ? r.ced_se : r.se, ced ? r.ced_sd : r.sdrl,
-      ced ? r.ced_sd_se : r.sdrl_se, r.mrl, r.arl_markov, r.n ?? d.n].map(csvCell).join(","))));
+      ced ? r.ced_sd_se : r.sdrl_se, ced ? r.ced_median : r.mrl, r.arl_markov, r.n ?? d.n].map(csvCell).join(","))));
     return lines.join("\n") + "\n";
   }
   const texEsc = (s) => String(s).replace(/\\/g, "\\textbackslash{}").replace(/([&%$#_{}])/g, "\\$1").replace(/~/g, "\\textasciitilde{}").replace(/\^/g, "\\textasciicircum{}")
@@ -262,15 +275,22 @@
   function tableLatex(d) {
     const ced = d.metric === "ced", vk = ced ? "ced" : "arl", sk = ced ? "ced_se" : "se";
     const ds = d.deltas;
-    const best = ds.map((_, j) => Math.min(...d.charts.map(c => (c.rows[j] && c.rows[j][vk] > 0 && c.rows[j].delta !== 0) ? c.rows[j][vk] : Infinity)));
+    // 每个偏移的最小值及其标准误；与最小值相差在 2·√(SE₁² + SE₂²) 以内的格子视为并列，一起加粗
+    const best = ds.map((_, j) => {
+      let bv = Infinity, bs = 0;
+      d.charts.forEach(c => { const rr = c.rows[j]; if (rr && rr[vk] > 0 && rr.delta !== 0 && rr[vk] < bv) { bv = rr[vk]; bs = rr[sk] || 0; } });
+      return { v: bv, se: bs };
+    });
+    const tiedCell = (rr, j) => rr && rr[vk] > 0 && rr.delta !== 0 && Number.isFinite(best[j].v) && rr[vk] - best[j].v <= 2 * Math.hypot(best[j].se, rr[sk] || 0);
     const fmt = (v, dd) => (v === null || v === undefined ? "--" : nf(v, dd));
     const out = ["% booktabs: \\usepackage{booktabs}", "\\begin{table}[htbp]", "\\centering",
-      `\\caption{${ced ? "Conditional expected delay" : "ARL"} of each chart (Monte Carlo standard error in parentheses); ARL$_0$ calibrated to ${d.target_arl0}, ${d.n} replications per cell.}`,
+      `\\caption{${ced ? "Conditional expected delay" : "ARL"} of each chart (Monte Carlo standard error in parentheses); ARL$_0$ calibrated to ${d.target_arl0}, ${d.n} replications per cell${ced && ds.includes(0) ? "; the $\\delta = 0$ column is the in-control ARL$_0$" : ""}.}`,
       `\\begin{tabular}{l r ${ds.map(() => "c").join(" ")}}`, "\\toprule",
       `Chart & $h$ & ${ds.map(v => `$\\delta = ${v}$`).join(" & ")} \\\\`, "\\midrule"];
     d.charts.forEach(c => {
-      const cells = c.rows.map((r, j) => { if (r[vk] == null) return "--";
-        const t = `${fmt(r[vk], r[vk] < 10 ? 2 : 1)} (${fmt(r[sk], r[sk] < 1 ? 2 : 1)})`; return r[vk] === best[j] ? `\\textbf{${t}}` : t; });
+      const cells = c.rows.map((r, j) => { const k = r.delta === 0 ? "arl" : vk, kk = r.delta === 0 ? "se" : sk;
+        if (r[k] == null) return "--";
+        const t = `${fmt(r[k], r[k] < 10 ? 2 : 1)} (${fmt(r[kk], r[kk] < 1 ? 2 : 1)})`; return tiedCell(r, j) ? `\\textbf{${t}}` : t; });
       out.push(`${texEsc(c.name)} & ${fmt(c.h, 3)} & ${cells.join(" & ")} \\\\`);
     });
     out.push("\\bottomrule", "\\end{tabular}", "\\label{tab:arl}", "\\end{table}");
@@ -300,6 +320,7 @@
     const cw = (W - L - R) / nCo, ch = Math.min(40, Math.max(26, 260 / nR)), H = T0 + ch * nR + B;
     const svg = svgBox(W, H);
     const all = d.cells.flat().map(c => c.arl).filter(v => v > 0);
+    if (!all.length) all.push(1);   // 全部格子都不可达或校准失败：色标退化为一个值，格子显示“—”
     const lo = Math.log10(Math.min(...all)), hi = Math.log10(Math.max(...all));
     const tt = v => (hi - lo < 1e-9 ? 0.5 : (Math.log10(v) - lo) / (hi - lo));
     const rowName = d.param === "lambda" ? "λ" : "k", colName = d.col_param === "L" ? "L" : "δ";
@@ -331,6 +352,10 @@
     return svg;
   }
   function capHeat(d) {
+    const extra = (d.notes && d.notes.length) ? T("灰色“—”格子：", " Grey “—” cells: ") + d.notes.join(T("；", "; ")) : "";
+    return capHeat0(d) + extra;
+  }
+  function capHeat0(d) {
     const m = d.method === "markov" ? T("Brook–Evans 马尔可夫链（无蒙特卡洛误差）", "the Brook–Evans Markov chain (no Monte Carlo error)") : T("蒙特卡洛", "Monte Carlo");
     if (d.col_param === "L") return T(`EWMA 在 λ × L 网格上的 ${d.delta ? "ARL（δ = " + d.delta + "）" : "在控 ARL₀"}，用${m}计算；控制限不校准，L 即标准化统计量的控制限。加框的格子与目标 ARL₀ = ${d.target_arl0} 相差不超过 10%。`,
       `EWMA ${d.delta ? "ARL at δ = " + d.delta : "in-control ARL₀"} over a λ × L grid, computed with ${m}; limits are not calibrated (L is the limit of the standardized statistic). Framed cells are within 10% of the target ARL₀ = ${d.target_arl0}.`);
@@ -479,9 +504,9 @@
   function capDelay(d) {
     const fa = d.charts.map(c => `${c.name} ${c.by_tau.map(s => s.p_false_before_tau != null ? (100 * s.p_false_before_tau).toFixed(0) + "%" : "—").join("/")}`).join("；");
     return T(`偏移 δ = ${d.delta}（${d.fault_type}）从第 τ 个点开始时的检测延迟分布，只统计 τ 之前没有误报的运行（条件延迟）；每个 τ 模拟 ${d.n} 条路径。箱为四分位数，须为 1.5 倍四分位距，菱形为均值（即 CED）。`
-      + `τ 越大，EWMA、CUSUM 越接近条件稳态，零状态（τ = 1）往往偏乐观。τ 前误报比例（按 τ 顺序）：${fa}。`,
+      + `τ 越大，控制图在故障发生时越接近条件稳态；零状态（τ = 1）的延迟与稳态不同，哪个更大因图而异。τ 前误报比例（按 τ 顺序）：${fa}。`,
     `Detection delay when a shift δ = ${d.delta} (${d.fault_type}) starts at point τ, counting only runs without a false alarm before τ (conditional delay); ${d.n} paths per τ. `
-      + `Boxes show quartiles, whiskers 1.5 IQR, diamonds the mean (CED). As τ grows EWMA and CUSUM approach the conditional steady state; the zero-state case (τ = 1) is often optimistic. False-alarm share before τ (in τ order): ${fa}.`);
+      + `Boxes show quartiles, whiskers 1.5 IQR, diamonds the mean (CED). As τ grows the chart is closer to its conditional steady state when the fault starts; the zero-state delay (τ = 1) differs from the steady state, and which is larger depends on the chart. False-alarm share before τ (in τ order): ${fa}.`);
   }
 
   // ---------------------------------------------------------------- (5) ARL₀ 校准收敛

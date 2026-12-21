@@ -4,10 +4,14 @@ const COLORS = ["--c1","--c2","--c3","--c4","--c5","--c6","--c7","--c8"];
 // 调色板由 figstyle.js 的当前样式决定（色盲友好）；没有加载 figstyle.js 时用 console.css 里的 --c1..--c8
 const color = (i) => (typeof FigStyle !== "undefined" ? FigStyle.color(i) : getComputedStyle(document.documentElement).getPropertyValue(COLORS[i % COLORS.length]).trim());
 
-function el(tag, attrs = {}, text) {
+// 第三个参数起是内容：文字照原样当文字放进去；元素（例如 summary 里的 h2、tr 里的几个 td）当子元素放进去，
+// 不会变成 “[object HTMLHeadingElement]” 这样的文字
+function el(tag, attrs = {}, text, ...more) {
   const e = document.createElement(tag);
   for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v);
-  if (text !== undefined) e.textContent = text;
+  const isNode = (x) => typeof Node !== "undefined" && x instanceof Node;
+  if (!more.length && !isNode(text)) { if (text !== undefined) e.textContent = text; return e; }
+  [text, ...more].forEach(c => { if (c === undefined || c === null || c === false) return; e.append(isNode(c) ? c : String(c)); });
   return e;
 }
 const svgEl = (tag, attrs = {}) => { const e = document.createElementNS("http://www.w3.org/2000/svg", tag);
@@ -15,13 +19,27 @@ const svgEl = (tag, attrs = {}) => { const e = document.createElementNS("http://
 async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error: `服务器返回 ${r.status}` }));
-  if (!r.ok) throw new Error(j.error || `服务器返回 ${r.status}`);
+  if (!r.ok) { const err = new Error(j.error || `服务器返回 ${r.status}`); if (j.field) err.field = j.field; throw err; }
   if (typeof recordCall === "function") recordCall(url, body);
   if (typeof recordResult === "function") recordResult(url, j);
   return j;
 }
-function busy(btn, msgEl, text) { btn.disabled = true; msgEl.className = "msg"; msgEl.textContent = text; }
-function fail(btn, msgEl, e) { btn.disabled = false; msgEl.className = "msg err"; msgEl.textContent = e.message; }
+// busy / fail 顺带通知 resultstate.js：结果区标“计算中”，失败时继续标“旧结果”，报错贴到对应的输入框旁
+function busy(btn, msgEl, text) {
+  if (typeof ResultState !== "undefined") try { ResultState.onBusy(btn); } catch (e) { console.error(e); }
+  btn.disabled = true; msgEl.className = "msg"; msgEl.textContent = text;
+}
+function fail(btn, msgEl, e) {
+  msgEl.className = "msg err"; msgEl.textContent = e.message;
+  if (typeof ResultState !== "undefined") try { ResultState.onFail(btn, msgEl, e); } catch (err) { console.error(err); }
+  btn.disabled = false;
+}
+// 读数字输入框：空着才用默认值；填了什么就按填的值发给后端（0、负数等不合法的值由后端拒绝并说明），不再用 “|| 默认值” 悄悄替换
+function numIn(id, def) {
+  const e = typeof id === "string" ? $(id) : id;
+  const v = e ? String(e.value ?? "").trim().replace("−", "-") : "";
+  return v === "" ? def : Number(v);
+}
 
 // ---------------------------------------------------------------- 画图
 // 统一的论文风格：浅色网格、故障段浅橙底色、控制限红色虚线并标注数值、报警点红色实心点
@@ -115,14 +133,65 @@ function datasetSelect(sel, onPick) {
   sel.addEventListener("change", () => onPick && onPick(DATASETS.find(d => d.id === sel.value)));
   onDatasets(fill); fill(DATASETS);
 }
-// 列选择器：kind="number" 只列数值列
-function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = "（不用）", multiple = false } = {}) {
+// ---------------------------------------------------------------- 列的角色
+// 后端按列名和取值给每列一个角色（ds.roles）；没有时按列名猜。自动选列只在合适角色的列里挑：
+// 不把编号 / 序号 / 时间列当测量值、样本量或事件列，不把测量列当分组 / 子组列；没有合适的列就留空，让用户自己选。
+const COL_ROLE_NAMES = { measure: ["测量", "measurement"], count: ["计数", "count"], group: ["分组", "group"], id: ["编号", "ID"],
+  time: ["时间", "time"], size: ["样本量", "sample size"], label: ["标签", "label"], text: ["文字", "text"] };
+function colRoleGuess(name) {
+  const nm = String(name || "").trim();
+  if (/^(t|time|date|timestamp|时间|时刻|日期)$|时间|日期/i.test(nm)) return "time";
+  if (/^(id|no|idx|index|sn|serial|row|行号|序号|编号)$|(^|[_\s-])(id|no|idx|index)$|^id[_\s-]|编号|序号/i.test(nm)) return "id";
+  if (/^(n|size|sample_?size|units|trials)$|样本量|检验单位|试验数/i.test(nm)) return "size";
+  if (/subgroup|子组|分组|^group|group$|batch|批次|^lot|shift|班次|operator|操作员|machine|机台|^part$|零件|品种|stage|阶段/i.test(nm)) return "group";
+  if (/fault|label|event|事件|类型|^type$|class|类别|cause|原因|status|状态/i.test(nm)) return "label";
+  return "";
+}
+function colRole(ds, c) {
+  const r = ds && ds.roles && ds.roles[c];
+  if (r) return r;
+  const g = colRoleGuess(c);
+  if (g) return g;
+  return ds && Array.isArray(ds.numeric) && !ds.numeric.includes(c) ? "text" : "measure";
+}
+const colRoleName = (role) => { const n = COL_ROLE_NAMES[role]; return n ? n[(typeof LANG !== "undefined" && LANG === "en") ? 1 : 0] : ""; };
+// 每种用途可以自动选的角色（按优先顺序）；不在表里的角色只能由用户自己选
+const COL_ROLE_FOR = {
+  measure: ["measure", "count"],
+  count: ["count", "measure"],
+  group: ["group", "label"],
+  size: ["size"],
+  event: ["label"],
+  category: ["label", "group", "text"],
+};
+const COL_ROLE_EMPTY = { measure: "（请选择数据列）", count: "（请选择数据列）", group: "（请选择分组列）", size: "（请选择样本量列）",
+  event: "（请选择事件列）", category: "（请选择类别列）" };
+// 列选择器：kind="number" 只列数值列；role 给了时选项后面标出列的角色，并按角色自动选列（见上）。
+// 用户自己选过的列（触发过 change）保留，不按角色改掉。
+function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = "（不用）", multiple = false, role = null } = {}) {
   const keep = multiple ? [...sel.selectedOptions].map(o => o.value) : [sel.value];
+  if (!sel._colWatch && sel.addEventListener) { sel._colWatch = true; sel.addEventListener("change", () => { sel._userCol = sel.value; }); }
   sel.innerHTML = "";
   if (allowNone) sel.append(el("option", { value: "" }, noneText));
   if (!ds) return;
-  (kind === "number" ? ds.numeric : ds.columns).forEach(c => sel.append(el("option", { value: c }, c)));
-  [...sel.options].forEach(o => { if (keep.includes(o.value)) o.selected = true; });
+  const cols = kind === "number" ? ds.numeric : ds.columns;
+  const tagged = !!(ds.roles || role);
+  cols.forEach(c => {
+    const rn = tagged ? colRoleName(colRole(ds, c)) : "";
+    const o = el("option", { value: c }, rn ? `${c} · ${rn}` : c);
+    if (rn) o.setAttribute("data-role", colRole(ds, c));
+    sel.append(o);
+  });
+  if (multiple || !role) { [...sel.options].forEach(o => { if (keep.includes(o.value)) o.selected = true; }); return; }
+  const ok = COL_ROLE_FOR[role] || null;
+  const fits = (c) => !ok || ok.includes(colRole(ds, c));
+  const k = keep[0];
+  if (k && cols.includes(k) && (k === sel._userCol || fits(k))) { sel.value = k; return; }
+  if (k === "" && allowNone && sel._userCol === "") { sel.value = ""; return; }
+  let pick = "";
+  if (ok) for (const r of ok) { const c = cols.find(x => colRole(ds, x) === r); if (c) { pick = c; break; } }
+  if (!pick && !allowNone) sel.prepend(el("option", { value: "" }, COL_ROLE_EMPTY[role] || "（请选择一列）"));
+  sel.value = pick;
 }
 
 // ---------------------------------------------------------------- 图标（统一的线性 SVG 图标，24×24 画布，描边用 currentColor）
@@ -273,7 +342,7 @@ function recentPages() {
 
 // ---------------------------------------------------------------- 右侧“推荐下一步”
 // 固定规则：每页 2–4 条建议。go = 跳到哪一页；focus = 跳过去后滚到哪个元素；kind = 统计分析页选哪种分析；
-// act = 特殊动作（samples：先放入示例数据）。
+// act = 特殊动作（samples：先放入示例数据；repbtn：指到本页结果区 out 上方的“＋ 加入报告”按钮，还没有结果时提示先计算）。
 const NEXT_STEPS = {
   home: [
     { t: "载入示例数据", why: "自带 NIST 公开数据和几份模拟数据，各页功能马上能试。", go: "data", act: "samples" },
@@ -309,7 +378,7 @@ const NEXT_STEPS = {
   cc: [
     { t: "做过程能力分析", why: "过程稳定之后再算 Cp、Cpk 才有意义。", go: "analysis", kind: "capability" },
     { t: "解释超限点", why: "找出变化从哪一行开始、是阶跃还是漂移、哪个变量出问题。", go: "alarm" },
-    { t: "整理进报告", why: "点结果上方的“＋ 加入报告”后，到报告页统一编号、导出。", go: "report" },
+    { t: "整理进报告", why: "点结果上方的“＋ 加入报告”后，到报告页统一编号、导出。", go: "cc", act: "repbtn", out: "ccOut" },
   ],
   opt: [
     { t: "用优化后的参数做偏移扫描", why: "把得到的参数填回控制图，在整串偏移上验证 ARL。", go: "sweep" },
@@ -321,32 +390,32 @@ const NEXT_STEPS = {
     { t: "把这条模拟序列存为数据集", why: "存下来以后，可以在分析页做能力分析和检验。", go: "sim", focus: "saveDs" },
   ],
   sweep: [
-    { t: "加入报告", why: "ARL 表和曲线是论文数值模拟一节的核心，收进报告统一编号导出。", go: "report" },
+    { t: "把结果加入报告", why: "ARL 表和曲线是论文数值模拟一节的核心，收进报告统一编号导出。", go: "sweep", act: "repbtn", out: "swOut" },
     { t: "再做多图对比与故障定位", why: "除了 ARL，再比较检出率、延迟和故障定位。", go: "cmp" },
     { t: "换一种故障再扫一遍", why: "在模拟页改故障类型（方差放大、漂移等），检验结论是否稳健。", go: "sim", focus: "ftype" },
   ],
   cmp: [
     { t: "解释报警，找出根因变量", why: "对比找到差异后，用可解释报警看每次报警的原因。", go: "alarm" },
-    { t: "加入报告", why: "对比表可以直接作为论文里的结果表。", go: "report" },
+    { t: "把结果加入报告", why: "对比表可以直接作为论文里的结果表。", go: "cmp", act: "repbtn", out: "cmpOut" },
     { t: "换成带标签的真实数据再比一次", why: "模拟结论在真实数据上成立，论文才更有说服力。", go: "data" },
   ],
   analysis: [
     { t: "画控制图", why: "检验和能力分析之外，用控制图看过程随时间的变化。", go: "cc" },
     { t: "用一键流程一次跑完", why: "正态性、控制图、过程能力几步一起做，还能换数据重放。", go: "flow" },
-    { t: "加入报告", why: "结果和解读收进报告，一键导出 Word / PDF。", go: "report" },
+    { t: "把结果加入报告", why: "结果和解读收进报告，一键导出 Word / PDF。", go: "analysis", act: "repbtn", out: "anOut" },
   ],
   msa: [
     { t: "解释多元报警", why: "T² 超限之后，进一步看变化从哪行开始、哪个变量出问题。", go: "alarm" },
-    { t: "加入报告", why: "多元图和量具 R&R 的结果收进报告统一导出。", go: "report" },
+    { t: "把结果加入报告", why: "多元图和量具 R&R 的结果收进报告统一导出。", go: "msa", act: "repbtn", out: "msaOut" },
   ],
   alarm: [
-    { t: "加入报告", why: "报警解释可以写进论文的实证分析一节。", go: "report" },
+    { t: "把结果加入报告", why: "报警解释可以写进论文的实证分析一节。", go: "alarm", act: "repbtn", out: "alOut" },
     { t: "在模拟数据上检验定位准确率", why: "用带根因标签的模拟数据，量化解释方法找对变量的比例。", go: "cmp" },
     { t: "设计一个因果数据集", why: "按因果结构注入故障，造出知道答案的测试数据。", go: "causal" },
   ],
   forecast: [
     { t: "解释残差超限的时段", why: "找出变化点和变化类型。", go: "alarm" },
-    { t: "加入报告", why: "预测区间和残差控制图收进报告。", go: "report" },
+    { t: "把结果加入报告", why: "预测区间和残差控制图收进报告。", go: "forecast", act: "repbtn", out: "fcOut" },
   ],
   knowledge: [
     { t: "复现其中一篇论文", why: "在方法设计页最上方上传 PDF，选“复现这篇论文”：读出统计量和模拟设定后重跑，对照论文里的 ARL 表。", go: "method" },
@@ -368,11 +437,11 @@ const NEXT_STEPS = {
     { t: "回到首页看还缺哪个模块", why: "按数据中心、方法设计、仿真实验、案例应用、项目导出的顺序检查一遍。", go: "home" },
   ],
   diagram: [
-    { t: "加入报告", why: "画好的图和其他结果一起编号导出。", go: "report" },
+    { t: "把结果加入报告", why: "画好的图和其他结果一起编号导出。", go: "diagram", act: "repbtn", out: "diagOut" },
     { t: "在研究笔记本里写研究方案", why: "路线图的每一步对应方案里的一个任务。", go: "notebook" },
   ],
   flow: [
-    { t: "加入报告", why: "流程各步的结果可以一起收进报告。", go: "report" },
+    { t: "把结果加入报告", why: "流程各步的结果可以一起收进报告。", go: "flow", act: "repbtn", out: "flowOut" },
     { t: "问 AI 这些结论合起来说明什么", why: "AI 助手会核对数字并给出综合解读（需要你自己的密钥）。", go: "ai" },
   ],
   ai: [
@@ -410,10 +479,41 @@ async function loadSampleData(body = {}) {
   return r;
 }
 // 执行一条建议：跳页、选分析种类、滚动到按钮并闪一下
+// 推荐下一步里的“把结果加入报告”：滚到本页结果上方的“＋ 加入报告”按钮并闪一下（不替你点，旧结果时按钮本来就不能点）
+function nextRepButton(outId) {
+  const out = $(outId);
+  return out ? out.querySelector(":scope > .repbar:not(.alogbar) button") : null;
+}
+function showHintNotice(text) {
+  if (typeof document === "undefined" || !document.body) return;
+  let box = document.getElementById("saveNotice");
+  if (!box) {
+    box = document.createElement("div"); box.id = "saveNotice"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
+    document.body.append(box);
+  }
+  box.className = "save-notice";
+  box.textContent = "";
+  const t = document.createElement("span"); t.textContent = text; box.append(t);
+  const x = document.createElement("button"); x.type = "button"; x.className = "save-notice-x"; x.textContent = "×";
+  x.setAttribute("aria-label", typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭"); x.addEventListener("click", () => box.remove()); box.append(x);
+  clearTimeout(showSaveNotice._t);
+  showSaveNotice._t = setTimeout(() => { if (box.isConnected) box.remove(); }, 8000);
+}
 async function doStep(step) {
   if (!step) return;
   if (step.act === "samples") { try { await loadSampleData(); } catch (e) { console.warn(e); } }
   goPage(step.go);
+  if (step.act === "repbtn") {
+    setTimeout(() => {
+      const b = nextRepButton(step.out);
+      if (!b) { showHintNotice(tr("这一页还没有结果：先算出结果，结果上方就会出现“＋ 加入报告”按钮。")); return; }
+      b.scrollIntoView({ behavior: "smooth", block: "center" });
+      b.classList.remove("pulse"); void b.offsetWidth; b.classList.add("pulse");
+      setTimeout(() => b.classList.remove("pulse"), 2200);
+      if (b.disabled) showHintNotice(tr("结果是旧的或正在计算：先重算，再加入报告。"));
+    }, 60);
+    return;
+  }
   if (step.kind && $("anKind")) { $("anKind").value = step.kind; $("anKind").dispatchEvent(new Event("change")); }
   if (step.focus) {
     let tries = 0;
@@ -770,28 +870,155 @@ document.addEventListener("DOMContentLoaded", () => {
 
 if (typeof module !== "undefined") module.exports = { ICONS, MODULES, PAGE_ICONS, PAGE_TITLES, NEXT_STEPS, iconSvg, moduleOf, makeCollapsible, makeClosable, closeButton, enhancePanels };
 
-// ---------------------------------------------------------------- 独立窗口（桌面版）里的下载与打印
-// 桌面安装包把界面放在独立程序窗口里（pywebview）。那里没有浏览器的下载栏和弹出窗口，
-// 所以凡是“<a download> + blob 链接”的下载都交给桌面程序：弹出系统的“存储为”对话框保存。
+// ---------------------------------------------------------------- 独立窗口（桌面版）里的保存与打印
+// 桌面安装包把界面放在独立程序窗口里（pywebview）。那里没有浏览器的下载栏和弹出窗口。
+// 保存文件按这个顺序：
+//   1. 桌面程序的“桥”（window.pywebview.api.save_file）：弹出系统的“存储为”对话框；
+//   2. 桥没接上时：交给本机服务器直接存进“下载”文件夹（/api/desktop/save，不覆盖同名文件）；
+//   3. 普通浏览器：交给浏览器下载。
+// 每次保存都会在右下角告诉你结果（存到了哪里 / 取消了 / 没存成），不会再把文件内容直接显示在窗口里。
+const DESKTOP = { shell: false, downloads: null, checked: false };
+function desktopShell() { return DESKTOP.shell || !!(typeof window !== "undefined" && window.pywebview); }
 function inDesktopWindow() { return !!(window.pywebview && window.pywebview.api && window.pywebview.api.save_file); }
+function desktopStatus() {
+  if (DESKTOP.checked || typeof fetch !== "function") return Promise.resolve(DESKTOP);
+  return fetch("/api/desktop/status", { credentials: "same-origin" }).then(r => r.ok ? r.json() : {}).then(j => {
+    DESKTOP.shell = !!(j && j.desktop); DESKTOP.downloads = (j && j.downloads) || null; DESKTOP.checked = true; return DESKTOP;
+  }).catch(() => { DESKTOP.checked = true; return DESKTOP; });
+}
+if (typeof window !== "undefined" && typeof document !== "undefined" && typeof fetch === "function") desktopStatus();
+// 等桌面程序的桥接好（窗口刚打开时它可能还没就绪），最多等 timeout 毫秒；没有桥就返回 null
+function desktopBridge(method, timeout = 1500) {
+  const has = () => window.pywebview && window.pywebview.api && typeof window.pywebview.api[method] === "function";
+  if (has()) return Promise.resolve(window.pywebview.api);
+  if (!window.pywebview) return Promise.resolve(null);
+  return new Promise(res => {
+    let done = false;
+    const finish = () => { if (!done) { done = true; res(has() ? window.pywebview.api : null); } };
+    window.addEventListener("pywebviewready", finish, { once: true });
+    setTimeout(finish, timeout);
+  });
+}
+function blobWithCharset(blob) {   // 文本类文件写明 UTF-8，浏览器打开时中文不会乱码
+  const t = blob.type || "";
+  if (/^(text\/|application\/(json|xml|x-tex|javascript))/.test(t) && !/charset=/i.test(t)) return new Blob([blob], { type: t + ";charset=utf-8" });
+  return blob;
+}
+async function blobToB64(blob) {
+  const buf = new Uint8Array(await blob.arrayBuffer());
+  let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
+  return btoa(bin);
+}
+const _nativeAnchorClick = typeof HTMLAnchorElement !== "undefined" ? HTMLAnchorElement.prototype.click : null;
+function browserDownload(blob, name) {
+  const url = URL.createObjectURL(blobWithCharset(blob));
+  const a = document.createElement("a"); a.href = url; a.setAttribute("download", name); a.setAttribute("data-spc-native", "1");
+  document.body.append(a);
+  if (_nativeAnchorClick) _nativeAnchorClick.call(a); else a.click();
+  a.remove(); setTimeout(() => URL.revokeObjectURL(url), 8000);
+  return { ok: true, mode: "browser", name };
+}
+// 保存一个文件，返回 {ok, mode: "dialog"|"desktop-server"|"browser", path?, cancelled?, error?}
+async function saveFile(blob, name, opts = {}) {
+  name = String(name || "download");
+  let r;
+  try {
+    if (desktopShell() || (await desktopStatus()).shell) {
+      const api = await desktopBridge("save_file");
+      if (api) {
+        r = await api.save_file(name, await blobToB64(blob));
+        r = Object.assign({ mode: "dialog", name }, r || { ok: false, error: "没有回应" });
+        if (r.ok || r.cancelled) { if (opts.notice !== false) showSaveNotice(r); return r; }
+      }
+      // 桥没接上，或对话框打不开：由本机服务器存进“下载”文件夹
+      const j = await post("/api/desktop/save", { filename: name, data_b64: await blobToB64(blob) });
+      r = Object.assign({ mode: "desktop-server", name }, j);
+    } else {
+      r = browserDownload(blob, name);
+    }
+  } catch (e) {
+    r = { ok: false, name, error: (e && e.message) || String(e) };
+  }
+  if (opts.notice !== false) showSaveNotice(r);
+  return r;
+}
+// 保存结果的一句话说明（项目导出页等也用它写自己的提示）
+function saveResultText(r) {
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  if (!r) return "";
+  if (r.cancelled) return en ? "Saving was cancelled; no file was written." : "已取消保存，没有写入文件。";
+  if (!r.ok) return (en ? "The file was not saved: " : "文件没有存成：") + (r.error || "");
+  if (r.mode === "browser") return en ? `Handed to the browser as ${r.name}; see the browser's downloads list for where it went.`
+    : `已交给浏览器下载：${r.name}（保存位置见浏览器的下载列表）`;
+  return (en ? "Saved to: " : "已保存到：") + (r.path || r.name);
+}
+function showSaveNotice(r) {
+  if (typeof document === "undefined" || !document.body) return;
+  let box = document.getElementById("saveNotice");
+  if (!box) {
+    box = document.createElement("div"); box.id = "saveNotice"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
+    document.body.append(box);
+  }
+  box.className = "save-notice " + (r && r.ok ? "ok" : r && r.cancelled ? "" : "err");
+  box.textContent = "";
+  const t = document.createElement("span"); t.textContent = saveResultText(r); box.append(t);
+  const x = document.createElement("button"); x.type = "button"; x.className = "save-notice-x"; x.textContent = "×";
+  x.setAttribute("aria-label", typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭"); x.addEventListener("click", () => box.remove()); box.append(x);
+  clearTimeout(showSaveNotice._t);
+  if (r && (r.ok || r.cancelled)) showSaveNotice._t = setTimeout(() => { if (box.isConnected) box.remove(); }, 12000);
+}
+// 打开一份 HTML（报告打印页、论文预览）。返回 {ok, mode, blocked?, error?}
+async function openHtmlPage(html, filename, opts = {}) {
+  const printable = opts.print ? html.replace("</body>", "<script>setTimeout(function(){window.print()},400)</script></body>") : html;
+  try {
+    if (desktopShell() || (await desktopStatus()).shell) {
+      const api = await desktopBridge("open_in_browser");
+      if (api) {
+        const r = await api.open_in_browser(printable, filename);
+        if (r && r.ok) return { ok: true, mode: "dialog" };
+      }
+      const j = await post("/api/desktop/open_html", { html: printable, filename });
+      if (j && j.ok) return { ok: true, mode: "desktop-server" };
+      return { ok: false, mode: "desktop-server", error: (j && j.error) || "" };
+    }
+  } catch (e) {
+    return { ok: false, mode: "desktop-server", error: (e && e.message) || String(e) };
+  }
+  const w = window.open("", "_blank");
+  if (!w) return { ok: false, mode: "browser", blocked: true };
+  w.document.open(); w.document.write(html); w.document.close();
+  if (opts.print) setTimeout(() => { w.focus(); w.print(); }, 400);
+  return { ok: true, mode: "browser" };
+}
+// 在应用里直接看预览（打不开浏览器时的最后一步）：iframe 不允许运行脚本，预览里的代码都不会执行
+function showInlinePreview(html, title) {
+  const old = document.getElementById("inlinePreview"); if (old) old.remove();
+  const wrap = document.createElement("div"); wrap.id = "inlinePreview"; wrap.className = "inline-preview";
+  wrap.setAttribute("role", "dialog"); wrap.setAttribute("aria-label", title || "预览");
+  const bar = document.createElement("div"); bar.className = "inline-preview-bar";
+  const h = document.createElement("strong"); h.textContent = title || "预览";
+  const close = document.createElement("button"); close.type = "button"; close.textContent = typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭";
+  close.addEventListener("click", () => wrap.remove());
+  bar.append(h, close);
+  const fr = document.createElement("iframe"); fr.setAttribute("sandbox", ""); fr.srcdoc = html.replace(/<script[\s\S]*?<\/script>/gi, "");
+  wrap.append(bar, fr); document.body.append(wrap);
+}
 (function () {
   if (typeof HTMLAnchorElement === "undefined") return;   // 不在浏览器里（例如用 node 跑的测试）
-  const nativeClick = HTMLAnchorElement.prototype.click;
-  async function saveViaDesktop(a) {
+  async function saveFromAnchor(a) {
     try {
-      const blob = await (await fetch(a.href)).blob();
-      const buf = new Uint8Array(await blob.arrayBuffer());
-      let bin = ""; for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000));
-      const r = await window.pywebview.api.save_file(a.getAttribute("download") || "download", btoa(bin));
-      if (r && r.ok === false && !r.cancelled) alert((typeof LANG !== "undefined" && LANG === "en" ? "Could not save the file: " : "文件没有存成：") + (r.error || ""));
-    } catch (e) { alert(String(e)); }
+      const blob = await (await fetch(a.href || a.getAttribute("href"))).blob();
+      await saveFile(blob, a.getAttribute("download") || "download");
+    } catch (e) { showSaveNotice({ ok: false, error: (e && e.message) || String(e) }); }
   }
+  const isDl = (a) => !!a && a.hasAttribute("download") && !a.hasAttribute("data-spc-native") && /^(blob:|data:)/.test(a.href || a.getAttribute("href") || "");
   HTMLAnchorElement.prototype.click = function () {
-    if (inDesktopWindow() && this.hasAttribute("download") && /^(blob:|data:)/.test(this.href || "")) { saveViaDesktop(this); return; }
-    return nativeClick.apply(this, arguments);
+    // 桌面版：任何“<a download> + blob 链接”的下载都改走 saveFile（弹对话框或存进“下载”文件夹）
+    if (isDl(this) && desktopShell()) { saveFromAnchor(this); return; }
+    return _nativeAnchorClick.apply(this, arguments);
   };
   document.addEventListener("click", (ev) => {   // 用户直接点页面上的下载链接
     const a = ev.target && ev.target.closest ? ev.target.closest("a[download]") : null;
-    if (a && inDesktopWindow() && /^(blob:|data:)/.test(a.href || "")) { ev.preventDefault(); saveViaDesktop(a); }
+    if (isDl(a) && desktopShell()) { ev.preventDefault(); saveFromAnchor(a); }
   }, true);
 })();

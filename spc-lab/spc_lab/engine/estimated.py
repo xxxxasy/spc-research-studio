@@ -47,9 +47,10 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from . import jobctl
 from .charts import ChartSpec, ChartState
 from .process import FaultSpec, ProcessSpec, ProcessState
-from .simulate import make_rng
+from .simulate import check_stat, make_rng
 
 PH1_PURPOSE = 41      # 第一阶段样本
 PH2_PURPOSE = 42      # 第二阶段路径（模拟途径）
@@ -202,9 +203,31 @@ def _ewma_carl(F, lam: float, h: float, a: np.ndarray, b: np.ndarray, states: in
         aa, bb = a[s:s + 64, None, None], b[s:s + 64, None, None]
         gb = F((base[None] - aa) / bb)
         q = np.diff(gb, axis=2)
-        arl = np.linalg.solve(eye[None] - q, np.ones((q.shape[0], n, 1)))
-        out[s:s + 64] = arl[:, n // 2, 0]
+        out[s:s + 64] = _absorb_batch(q, n // 2)
     return out
+
+
+def _absorb_batch(q: np.ndarray, start: int) -> np.ndarray:
+    """批量吸收时间期望（与 calibrate._absorb_arl 同一口径）：某一份估计下永远离不开继续区间
+    （有界噪声、该侧不可达）时记为 ∞，不让整批 np.linalg.solve 因一个奇异矩阵失败。"""
+    rows, n = q.shape[0], q.shape[1]
+    out = np.full(rows, np.inf)
+    ok = np.any(1.0 - q.sum(axis=2) > 1e-14, axis=1)
+    if ok.any():
+        eye = np.eye(n)[None]
+        try:
+            arl = np.linalg.solve(eye - q[ok], np.ones((int(ok.sum()), n, 1)))[:, start, 0]
+        except np.linalg.LinAlgError:
+            arl = np.array([_absorb_one(qq, start) for qq in q[ok]])
+        out[ok] = np.where(np.isfinite(arl) & (arl > 0), arl, np.inf)
+    return out
+
+
+def _absorb_one(q: np.ndarray, start: int) -> float:
+    try:
+        return float(np.linalg.solve(np.eye(q.shape[0]) - q, np.ones(q.shape[0]))[start])
+    except np.linalg.LinAlgError:
+        return math.inf
 
 
 def _cusum_one(G, k: float, h: float, n: int, rows: int) -> np.ndarray:
@@ -217,8 +240,7 @@ def _cusum_one(G, k: float, h: float, n: int, rows: int) -> np.ndarray:
     up = v[:, j - i + n]
     lo = np.where(j == 0, 0.0, v[:, np.maximum(j - i - 1 + n, 0)])
     q = up - lo
-    arl = np.linalg.solve(np.eye(n)[None] - q, np.ones((rows, n, 1)))
-    return arl[:, 0, 0]
+    return _absorb_batch(q, 0)
 
 
 def _cusum_carl(F, k: float, h: float, a: np.ndarray, b: np.ndarray, states: int) -> np.ndarray:
@@ -228,7 +250,8 @@ def _cusum_carl(F, k: float, h: float, a: np.ndarray, b: np.ndarray, states: int
         aa, bb = a[s:s + 64, None], b[s:s + 64, None]
         up = _cusum_one(lambda x: F((x - aa) / bb), k, h, n, aa.shape[0])
         dn = _cusum_one(lambda x: 1.0 - F((-x - aa) / bb), k, h, n, aa.shape[0])
-        out[s:s + 64] = 1.0 / (1.0 / up + 1.0 / dn)
+        with np.errstate(divide="ignore"):
+            out[s:s + 64] = 1.0 / (1.0 / up + 1.0 / dn)       # 一侧不可达：该侧 1/ARL = 0；两侧都不可达：∞
     return out
 
 
@@ -300,7 +323,10 @@ def _run(obj, N: int, h: float, horizon: int) -> Tuple[np.ndarray, np.ndarray]:
     rl = np.full(N, horizon, dtype=np.int64)
     ev = np.zeros(N, dtype=bool)
     for t in range(1, horizon + 1):
+        if not t & 63:
+            jobctl.check()                 # 后台任务被取消时尽快停下（没有当前任务时什么都不做）
         s = obj.step(t)
+        check_stat(s, "控制图", t)
         alarm = s > h
         if alarm.any():
             rl[idx[alarm]] = t
@@ -319,7 +345,10 @@ def _records(obj, N: int, horizon: int, h_stop: float):
     runmax = np.full(N, -np.inf)
     reps, times, vals = [], [], []
     for t in range(1, horizon + 1):
+        if not t & 63:
+            jobctl.check()
         s = obj.step(t)
+        check_stat(s, "控制图", t)
         better = s > runmax
         if better.any():
             reps.append(idx[better])
@@ -424,6 +453,8 @@ def _bootstrap_h(process: ProcessSpec, est: str, m: int, n: int, B: int, n_boot:
     out = np.empty(B)
     p_goal = 1.0 / goal
     for r in range(B):
+        jobctl.check()
+        jobctl.report(r / B)
         e = phase1_sample(proc_iid, m, n, n_boot, rng)
         mu_e, sd_e = estimate_univariate(e, est)
         a, b = -mu_e * math.sqrt(n) / sd_e, 1.0 / sd_e
@@ -475,8 +506,11 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
         cov_hat = W = None
     extra = dict(fault_extra or {})
     results, failed = [], []
+    nch = max(1, len(charts))
     for ci, chart in enumerate(charts):
         name = labels[ci] if labels else chart.label()
+        jobctl.check()
+        jobctl.report(ci / nch, f"第 {ci + 1}/{nch} 张图：{name}")
         route, why = route_for(process, chart, n)
         if route == "unsupported":
             failed.append({"name": name, "error": why, "route": route})
@@ -489,25 +523,26 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
             notes.append("自助法调整限只对 Shewhart 图实现（EWMA/CUSUM 每份样本要上千次马尔可夫链求根），这里改用 GICP 调整限，两者针对同一目标")
             lim = "gicp"
         try:
-            if route == "exact":
-                res = _eval_exact(process, chart, deltas, target, mu_hat, sd_hat, n, lim, eps, p, est, m, B, pre, seed,
-                                  ci, notes, fault_type)
-            elif route == "stack":
-                if lim in ("bootstrap",):
-                    notes.append("自助法调整限只对精确途径的 Shewhart 图实现，这里改用 GICP 调整限")
-                    lim = "gicp"
-                res = _eval_stack(process, chart, deltas, target, mu_hat, sd_hat if not mv else None, W, n, lim, eps, p,
-                                  B, K, horizon, seed, ci, notes, fault_type, extra,
-                                  None if known_h is None else known_h[ci], tau)
-            else:
-                is_ml = chart.library_chart().family == "ml"
-                if lim != "known" and (is_ml or lim != "aarl"):
-                    notes.append("逐份建图的控制图（PCA、机器学习）只支持代入法控制限"
-                                 + ("" if is_ml else "和 AARL 调整限") + "，已改用 known")
-                    lim = "known"
-                res = _eval_loop(process, chart, deltas, target, P1, mu_hat, cov_hat if mv else sd_hat, n, eps,
-                                 min(B, pre["ml_reps"]), K, horizon, seed, ci, notes, fault_type, extra,
-                                 None if known_h is None else known_h[ci], lim, tau)
+            with jobctl.scope(ci / nch, (ci + 1) / nch):
+                if route == "exact":
+                    res = _eval_exact(process, chart, deltas, target, mu_hat, sd_hat, n, lim, eps, p, est, m, B, pre, seed,
+                                      ci, notes, fault_type)
+                elif route == "stack":
+                    if lim in ("bootstrap",):
+                        notes.append("自助法调整限只对精确途径的 Shewhart 图实现，这里改用 GICP 调整限")
+                        lim = "gicp"
+                    res = _eval_stack(process, chart, deltas, target, mu_hat, sd_hat if not mv else None, W, n, lim, eps, p,
+                                      B, K, horizon, seed, ci, notes, fault_type, extra,
+                                      None if known_h is None else known_h[ci], tau)
+                else:
+                    is_ml = chart.library_chart().family == "ml"
+                    if lim != "known" and (is_ml or lim != "aarl"):
+                        notes.append("逐份建图的控制图（PCA、机器学习）只支持代入法控制限"
+                                     + ("" if is_ml else "和 AARL 调整限") + "，已改用 known")
+                        lim = "known"
+                    res = _eval_loop(process, chart, deltas, target, P1, mu_hat, cov_hat if mv else sd_hat, n, eps,
+                                     min(B, pre["ml_reps"]), K, horizon, seed, ci, notes, fault_type, extra,
+                                     None if known_h is None else known_h[ci], lim, tau)
         except (ValueError, RuntimeError, np.linalg.LinAlgError) as e:
             failed.append({"name": name, "error": str(e), "route": route})
             continue
@@ -570,6 +605,7 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
     ic_fault = FaultSpec()
     # 参数已知的控制限：估计值 = 真值时，用同一套模拟口径校准
     if h_known is None:
+        jobctl.report(0.02, "校准参数已知时的控制限")
         zero_mu = np.zeros((1,) + mu.shape[1:])
         # 多元：用真实协方差白化（√n·L⁻¹，L 是 Σ 的 Cholesky 因子）。以前这里用单位矩阵，
         # 相关的变量没有白化，T²/MEWMA/MCUSUM 的"参数已知"控制限被校准到了相关数据上，明显偏大。
@@ -590,7 +626,9 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
                                     target, h_hi * 0.8)
     goal = (1.0 - eps) * target
     h = h_known
+    jobctl.report(0.15)
     if lim in ("aarl", "gicp"):
+        jobctl.report(0.15, "求调整后的控制限")
         h_hi = h_known * 1.2
         for _ in range(14):
             obj, rep = _stack_obj(process, chart, B, K, n, ic_fault, make_rng(seed, PH2_PURPOSE, ci, 0), mu, scale)
@@ -608,6 +646,8 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
         else:
             h = _quantile_solve(lambda hh: _per_rep(rl_at(cap(hh)), rep, B, K)[0], p, goal, h_known)
         notes.append("调整限由同一批路径的运行最大值记录求出（共同随机数）；分位数含内层模拟噪声，结果偏保守")
+    nsteps = 1 + sum(1 for d in deltas if d != 0)
+    jobctl.report(0.4 if lim in ("aarl", "gicp") else 0.2, "在控评价")
     obj, rep = _stack_obj(process, chart, B, K, n, ic_fault, make_rng(seed, PH2_PURPOSE, ci, 1), mu, scale)
     rl, ev = _run(obj, N, h, horizon)
     carl, nv = _per_rep(rl, rep, B, K)
@@ -616,6 +656,7 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
     for fi, d in enumerate(deltas):
         if d == 0:
             continue
+        jobctl.report(0.5 + 0.5 * (fi + 1) / nsteps, f"失控评价 δ = {float(d):g}")
         f = FaultSpec.from_dict({**extra, "type": ftype, "delta": float(d), "tau": tau + 1})
         obj, rep = _stack_obj(process, chart, B, K, n, f, make_rng(seed, PH2_PURPOSE, ci, 10 + fi), mu, scale)
         rl, ev = _run(obj, N, h, horizon + tau)
@@ -657,14 +698,61 @@ def _fit_gauss_h(chart_obj, mu, cov, target, rng, n_cal: int = 300, horizon: int
     return _solve_increasing(lambda hh: float(rl_at(min(hh, h_hi)).mean()), target, h_hi * 0.8)
 
 
+class _LoopObj:
+    """逐份循环途径的一组 K 条第二阶段路径（一份估计、一个已建好的图）。
+
+    子组 n > 1 时送入 (x̄ − μ̂)·√n，图用 Σ̂（单个观测的协方差）建：在控且估计准确时，它与单个观测
+    同分布，所以按单个观测校准的控制限对子组同样适用（与模拟途径的 √n·L̂⁻¹ 标准化一致）。
+    以前送入 x̄ − μ̂、图用 Σ̂/n 建：尺度不变的统计量（T²、按尾概率合并的 max、标准化 SPE）不受影响，
+    但不标准化的 SPE、本机插件的统计量会把控制限用错尺度（PCA SPE、n = 4 时 AARL₀ 显示 6000）。
+    机器学习图（raw = True）只支持 n = 1，直接送原始观测。"""
+
+    def __init__(self, ch, ps, fault, n, off, K, raw=False):
+        self.ch, self.ps, self.fault, self.n, self.off, self.raw = ch, ps, fault, n, off, raw
+        self.rt = math.sqrt(n)
+        self.st = ch.start(K)
+
+    def step(self, t):
+        acc = 0.0
+        for _ in range(self.n):
+            acc = acc + self.fault.apply(self.ps.step(t), t, self.ps.direction, self.ps.rng)
+        xb = acc / self.n
+        return self.ch.step(self.st, xb if self.raw else (xb - self.off) * self.rt, t)
+
+    def keep(self, mask):
+        self.ps.keep(mask)
+        self.st = self.ch.select(self.st, mask)
+
+
+def _loop_known_h(process, chart, n, target, horizon, seed, ci) -> float:
+    """逐份循环途径、参数已知（估计值 = 真值）的控制限。n = 1 时与"参数已知"模式同一口径（calibrate_h）；
+    n > 1 时按同样的子组口径（送入 x̄·√n）校准，非正态或自相关过程的子组均值分布也被如实考虑。"""
+    if n == 1:
+        from .simulate import calibrate_h
+        return calibrate_h(process, chart, target, 1000, int(max(10 * target, 2000)), seed, ci)["h"]
+    ch = chart.library_chart()
+    ch.set_incontrol(np.zeros(process.dim), process.covariance())
+    n_cal = 1000
+    h_hi = chart.initial_h_hi(process)
+    for _ in range(14):
+        ps = ProcessState(process, n_cal, make_rng(seed, CAL_PURPOSE, ci), None)
+        rl_at = _records(_LoopObj(ch, ps, FaultSpec(), n, np.zeros(process.dim), n_cal), n_cal, horizon, h_hi)
+        if rl_at(h_hi).mean() >= target:
+            break
+        h_hi *= 1.3
+    else:
+        raise RuntimeError(f"{chart.label()}：参数已知时也达不到目标 ARL₀")
+    return _solve_increasing(lambda hh: float(rl_at(min(hh, h_hi)).mean()) if hh <= h_hi else 1e300,
+                             target, h_hi * 0.8)
+
+
 def _eval_loop(process, chart, deltas, target, P1, mu, disp, n, eps, B, K, horizon, seed, ci, notes, ftype, extra,
                h_known, lim="known", tau=0):
     """PCA、机器学习图：每份第一阶段样本单独建图，再模拟 K 条第二阶段路径。"""
     lib = chart.library_chart()
     ml = lib.family == "ml"
     if not ml and h_known is None:
-        from .simulate import calibrate_h
-        h_known = calibrate_h(process, chart, target, 1000, int(max(10 * target, 2000)), seed, ci)["h"]
+        h_known = _loop_known_h(process, chart, n, target, int(max(10 * target, 2000)), seed, ci)
     faults = [FaultSpec()] + [FaultSpec.from_dict({**extra, "type": ftype, "delta": float(d), "tau": tau + 1})
                               for d in deltas if d != 0]
     h_adj = None
@@ -676,6 +764,8 @@ def _eval_loop(process, chart, deltas, target, P1, mu, disp, n, eps, B, K, horiz
     hs = np.zeros(B)
     cens = 0
     for r in range(B):
+        jobctl.check()
+        jobctl.report(0.2 + 0.8 * r / B, f"第 {r + 1}/{B} 份第一阶段样本")
         ch = chart.library_chart()
         if ml:
             X = P1[r].reshape((-1,) + P1.shape[3:]) if P1.ndim == 4 else P1[r].reshape(-1)
@@ -683,28 +773,12 @@ def _eval_loop(process, chart, deltas, target, P1, mu, disp, n, eps, B, K, horiz
             cov_r = disp[r] if process.dim > 1 else np.array([[disp[r] ** 2]])
             h = _fit_gauss_h(ch, np.atleast_1d(mu[r]), cov_r, target, make_rng(seed, CAL_PURPOSE, ci, r), horizon=horizon)
         else:
-            ch.set_incontrol(np.zeros(process.dim), disp[r] / n)
+            ch.set_incontrol(np.zeros(process.dim), disp[r])
             h = h_known if h_adj is None else h_adj
         hs[r] = h
         for fi, f in enumerate(faults):
             ps = ProcessState(process, K, make_rng(seed, PH2_PURPOSE, ci, 100 + fi, r), f if f.type != "none" else None)
-            off = mu[r]
-
-            class O:
-                def __init__(self):
-                    self.st = ch.start(K)
-
-                def step(self, t):
-                    acc = 0.0
-                    for _ in range(n):
-                        acc = acc + f.apply(ps.step(t), t, ps.direction, ps.rng)
-                    xb = acc / n
-                    return ch.step(self.st, xb if ml else xb - off, t)
-
-                def keep(self, mask):
-                    ps.keep(mask)
-                    self.st = ch.select(self.st, mask)
-            rl, ev = _run(O(), K, h, horizon + (tau if fi else 0))
+            rl, ev = _run(_LoopObj(ch, ps, f, n, mu[r], K, raw=ml), K, h, horizon + (tau if fi else 0))
             if fi == 0:
                 cens += int((~ev).sum())
             if fi and tau > 0:                      # CED：只算 tau 之后才报警的路径
@@ -734,24 +808,9 @@ def _loop_aarl_h(process, chart, P1, mu, disp, n, B, K, horizon, seed, ci, targe
         fns = []
         for r in range(B):
             ch = chart.library_chart()
-            ch.set_incontrol(np.zeros(process.dim), disp[r] / n)
+            ch.set_incontrol(np.zeros(process.dim), disp[r])
             ps = ProcessState(process, K, make_rng(seed, PH2_PURPOSE, ci, 100, r), None)
-            off = mu[r]
-
-            class O:
-                def __init__(self):
-                    self.st = ch.start(K)
-
-                def step(self, t, ch=ch, ps=ps, off=off):
-                    acc = 0.0
-                    for _ in range(n):
-                        acc = acc + ic_fault.apply(ps.step(t), t, ps.direction, ps.rng)
-                    return ch.step(self.st, acc / n - off, t)
-
-                def keep(self, mask, ch=ch, ps=ps):
-                    ps.keep(mask)
-                    self.st = ch.select(self.st, mask)
-            fns.append(_records(O(), K, horizon, h_hi))
+            fns.append(_records(_LoopObj(ch, ps, ic_fault, n, mu[r], K), K, horizon, h_hi))
         if np.mean([f(h_hi).mean() for f in fns]) >= target:
             break
         h_hi *= 1.3

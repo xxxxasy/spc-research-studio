@@ -899,8 +899,13 @@ def _cache_key(system: str, user: str) -> str:
 
 
 def _cache_get(key: str) -> Optional[str]:
+    from . import ai_cache
+    ai_cache.maybe_prune()
+    p = cache_dir() / f"{key}.json"
+    if not ai_cache.is_fresh(p):          # 超过保留天数（或不存在）：当作没有缓存
+        return None
     try:
-        d = json.loads(_read_text(cache_dir() / f"{key}.json"))
+        d = json.loads(_read_text(p))
         return d.get("reply") if isinstance(d, dict) and isinstance(d.get("reply"), str) else None
     except (OSError, ValueError):
         return None

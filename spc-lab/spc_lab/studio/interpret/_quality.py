@@ -31,8 +31,17 @@ def multivariate(r: Dict[str, Any]) -> Dict[str, Any]:
             b.headline(f"{tag_zh}在 {n_new} 个新观测中没有报警，过程与参考数据一致", f"{tag_en} flags none of the {n_new} new observations; the process matches the reference data", "good")
         ref_flag = r.get("n_flagged_ref") if not pca else r.get("n_flag_ref")
         exp = (r.get("alpha") or 0) * m
-        b.check(ref_flag <= max(2, 3 * exp), f"参考数据 {m} 行中有 {ref_flag} 个点超限（按 α 预计约 {_f(exp, 1)} 个）",
-                f"{ref_flag} of the {m} reference rows exceed the limit (about {_f(exp, 1)} expected from α)")
+        if pca and r.get("expected_ref_joint") is not None:
+            # PCA：超限数是 T² 或 SPE 任一超限（两图联合），预计数按 1 − (1 − α)²（两图独立近似）
+            exp = r["expected_ref_joint"]
+            b.check(ref_flag <= max(2, 3 * exp),
+                    f"参考数据 {m} 行中有 {ref_flag} 个点在 T² 或 SPE 任一图超限（两图联合，按 1 − (1 − α)² 预计约 {_f(exp, 1)} 个；"
+                    "参考数据也用于估计参数，只作粗略对照）",
+                    f"{ref_flag} of the {m} reference rows exceed the T² or SPE limit (either chart; about {_f(exp, 1)} expected from "
+                    "1 − (1 − α)²; the reference rows were also used for estimation, so this is only a rough comparison)")
+        else:
+            b.check(ref_flag <= max(2, 3 * exp), f"参考数据 {m} 行中有 {ref_flag} 个点超限（按 α 预计约 {_f(exp, 1)} 个）",
+                    f"{ref_flag} of the {m} reference rows exceed the limit (about {_f(exp, 1)} expected from α)")
         if ref_flag and ref_flag > max(2, 3 * exp):
             b.add("cautions", "参考数据本身可能不全是受控状态，建议先用第一阶段检查并剔除异常点，再作为基准",
                   "The reference data may not be fully in control; check it in Phase I and remove special causes before using it as the baseline")
@@ -72,8 +81,27 @@ def multivariate(r: Dict[str, Any]) -> Dict[str, Any]:
         if r.get("cov") == "successive":
             b.add("cautions", "逐差协方差下的控制限沿用了普通公式，是近似值", "With the successive-difference covariance the limit uses the usual formula and is approximate")
     else:
-        b.add("findings", f"保留 {r['k']} 个主成分，解释 {_f(100 * r['cumulative'][r['k'] - 1], 1)}% 的方差；T² 报警 {r['n_flag_t2']} 次，SPE 报警 {r['n_flag_spe']} 次",
-              f"{r['k']} components kept, explaining {_f(100 * r['cumulative'][r['k'] - 1], 1)}% of variance; T² flags {r['n_flag_t2']}, SPE flags {r['n_flag_spe']}")
+        cum_k = r.get("achieved_var") if r.get("achieved_var") is not None else r["cumulative"][r["k"] - 1]
+        tgt = r.get("var_target")
+        b.add("findings", f"保留 {r['k']} 个主成分，累计解释 {100 * cum_k:.2f}% 的方差",
+              f"{r['k']} components kept, explaining {100 * cum_k:.2f}% of the variance in total")
+        if r.get("k_capped"):
+            miss_zh = f"，未达到目标 {100 * tgt:g}%" if tgt is not None and r.get("target_met") is False else ""
+            miss_en = f", short of the {100 * tgt:g}% target" if tgt is not None and r.get("target_met") is False else ""
+            b.add("cautions", f"为保留 SPE 残差，主成分最多取 p−1 = {r['p'] - 1} 个；实际累计 {100 * cum_k:.2f}%{miss_zh}",
+                  f"To keep a residual space for SPE, at most p−1 = {r['p'] - 1} components are used; cumulative {100 * cum_k:.2f}%{miss_en}")
+        c = r.get("counts") or {}
+        seg = lambda d: f"T² {d['t2']} 次、SPE {d['spe']} 次、任一图 {d['joint']} 次"
+        seg_en = lambda d: f"T² {d['t2']}, SPE {d['spe']}, either chart {d['joint']}"
+        if c.get("ref"):
+            if c.get("monitor"):
+                b.add("findings", f"超限次数——参考段（{c['ref']['rows']} 行）：{seg(c['ref'])}；监控段（{c['monitor']['rows']} 行）：{seg(c['monitor'])}",
+                      f"Points beyond the limits — reference ({c['ref']['rows']} rows): {seg_en(c['ref'])}; monitoring ({c['monitor']['rows']} rows): {seg_en(c['monitor'])}")
+            else:
+                b.add("findings", f"超限次数（{c['ref']['rows']} 行）：{seg(c['ref'])}",
+                      f"Points beyond the limits ({c['ref']['rows']} rows): {seg_en(c['ref'])}")
+        else:
+            b.add("findings", f"T² 报警 {r['n_flag_t2']} 次，SPE 报警 {r['n_flag_spe']} 次", f"T² flags {r['n_flag_t2']}, SPE flags {r['n_flag_spe']}")
         b.add("findings", "T² 报警说明观测在主成分方向上偏离（变量一起变大或变小）；SPE 报警说明变量之间的相关结构被破坏",
               "A T² alarm means a move along the main directions (variables shifting together); an SPE alarm means the correlation structure broke")
         b.add("cautions", "SPE 控制限用 Jackson–Mudholkar 近似；主成分个数会影响两张图的分工，可以换个数比较",

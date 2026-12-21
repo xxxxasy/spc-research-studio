@@ -14,7 +14,7 @@
 
 在控 ARL₀ 的出处（正态、参数已知、各点独立时；第一阶段估计的控制限会让实际 ARL₀ 偏离，见 Jensen et al. 2006,
 JQT 38:349）：
-  - 只用规则 1（3σ）：370.4；西方电气 4 条（规则 2 为 9 点）：约 109（stats/runrules.PRESET_ARL，200 万次模拟）；
+  - 只用规则 1（3σ）：370.4；西方电气 4 条（规则 2 为 8 点）：91.75（Champ & Woodall 1987 的马尔可夫链精确值，stats/runrules.PRESET_ARL）；
   - EWMA λ = 0.2、L = 2.962：约 500（Lucas & Saccucci 1990, Technometrics 32:1, 表 3）；
   - 双侧表格 CUSUM k = 0.5、h = 4.77：约 370（Montgomery,《统计质量控制导论》第 6 版 §9.1.3）。
 
@@ -386,15 +386,38 @@ def plan_case(ds, req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         reasons_zh.append(f"有 {ds.rows} 行，超过一张控制图能画的 {MAX_POINTS} 个点：每 {size} 个相邻点取均值，用 EWMA 图。")
         reasons_en.append(f"{ds.rows} rows exceed the {MAX_POINTS}-point limit: means of {size} consecutive points on an EWMA chart.")
     n_units = (len(set(ds.text(by))) if by else int(math.ceil(ds.rows / size)) if size else ds.rows)
-    phase1 = req.get("phase1") or preset.get("phase1")
-    if phase1 in (None, "", 0):
-        phase1 = _default_phase1(n_units) if not subgrouped else int(min(max(10, n_units * 2 // 3), 50, n_units - 1))
-        unit_zh = "个子组" if subgrouped else "个点"
-        reasons_zh.append(f"第一阶段用前 {phase1} {unit_zh}估计控制限，后面 {n_units - phase1} {unit_zh}是第二阶段（监控）。")
-        reasons_en.append(f"Phase I: the first {phase1} {'subgroups' if subgrouped else 'points'} estimate the limits; the remaining {n_units - phase1} are Phase II.")
+    unit_zh = "个子组" if subgrouped else "个点"
+    label_zh = "第一阶段子组数" if subgrouped else "第一阶段点数"
+    user_p1 = req.get("phase1")
+    if user_p1 not in (None, ""):
+        # 用户填了：不合法就拒绝并说明有效范围，不再悄悄换成默认值（以前 25 点的数据填 100 会变成 12）
+        try:
+            phase1 = int(user_p1)
+            if isinstance(user_p1, bool) or float(user_p1) != phase1:
+                raise ValueError
+        except (TypeError, ValueError):
+            raise InputError(f"{label_zh}须为整数", field="phase1") from None
+        # 有效范围和质量控制图页一样：2 到全部（等于全部时没有第二阶段，结果里会明确写出）
+        if n_units < 2:
+            raise InputError(f"数据只有 {n_units} {unit_zh}，不够估计控制限", field="phase1")
+        if not 2 <= phase1 <= n_units:
+            raise InputError(f"{label_zh}须在 2–{n_units} 之间（本数据共 {n_units} {unit_zh}；填 {n_units} 表示全部用来估计控制限，"
+                             f"没有第二阶段（监控段）；要留监控段请填 {n_units - 1} 以下）", field="phase1")
+        if phase1 == n_units:
+            reasons_zh.append(f"第一阶段用了全部 {n_units} {unit_zh}估计控制限：没有第二阶段（监控段），只做回顾性分析。")
+            reasons_en.append(f"Phase I uses all {n_units} {'subgroups' if subgrouped else 'points'}: there is no Phase II (monitoring) segment, only a retrospective analysis.")
+    else:
+        default = _default_phase1(n_units) if not subgrouped else int(min(max(10, n_units * 2 // 3), 50, n_units - 1))
+        phase1 = preset.get("phase1")
+        if phase1 not in (None, "", 0) and not 2 <= int(phase1) < n_units:
+            reasons_zh.append(f"案例预设的第一阶段 {int(phase1)} {unit_zh}超出这份数据的范围（共 {n_units} {unit_zh}），已改用 {default}。")
+            reasons_en.append(f"The preset Phase I size {int(phase1)} exceeds these data ({n_units}); {default} is used instead.")
+            phase1 = None
+        if phase1 in (None, "", 0):
+            phase1 = max(2, min(n_units - 1, default))
+            reasons_zh.append(f"第一阶段用前 {phase1} {unit_zh}估计控制限，后面 {n_units - phase1} {unit_zh}是第二阶段（监控）。")
+            reasons_en.append(f"Phase I: the first {phase1} {'subgroups' if subgrouped else 'points'} estimate the limits; the remaining {n_units - phase1} are Phase II.")
     phase1 = int(phase1)
-    if not 2 <= phase1 < n_units:
-        phase1 = max(2, min(n_units - 1, _default_phase1(n_units)))
     plan = {"column": column, "chart": chart, "by": by or None, "size": size, "phase1": phase1, "label_col": label,
             "units": n_units, "subgrouped": subgrouped, "builtin": key, "dataset": ds.id, "dataset_name": ds.name,
             "reasons": reasons_zh, "reasons_en": reasons_en,
@@ -501,6 +524,9 @@ def diagnose(ds, plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, List[st
         else:
             zh.append(f"第二阶段：{n2} 个{unit_zh}都没有报警（受控时按 ARL₀≈{a0} 预计约 {expected:.2g} 次误报）。")
             en.append(f"Phase II: no signal in {n2} {unit_en} (about {expected:.2g} false alarms expected at ARL₀≈{a0e}).")
+    else:
+        zh.append(f"没有第二阶段：第一阶段用了全部 {n_pts} 个{unit_zh}，这张图只是回顾性分析，没有用这组控制限监控新数据。")
+        en.append(f"No Phase II: Phase I uses all {n_pts} {unit_en}, so this is a retrospective analysis only; the limits were not used to monitor new data.")
     x = ds.numeric(plan["column"])
     x = x[np.isfinite(x)]
     from . import health
@@ -591,7 +617,8 @@ def run_api(req: Dict[str, Any]) -> Dict[str, Any]:
     ds = _dataset(req)
     over = {k: req.get(k) for k in ("column", "by", "chart", "label_col") if req.get(k) not in (None, "")}
     if "phase1" in req and req.get("phase1") not in (None, ""):
-        over["phase1"] = _num(req, "phase1", None, 2, MAX_POINTS, int)
+        # 范围（2 到 总点数 − 1）在 plan_case 里按这份数据检查，报错里写明有效范围
+        over["phase1"] = _num(req, "phase1", None, None, None, int, label="第一阶段点数")
     if over.get("chart") and over["chart"] not in ("imr", "xbar_r", "xbar_s", "c", "ewma", "cusum"):
         raise InputError("一键案例分析的控制图须为 imr、xbar_r、xbar_s、c、ewma 或 cusum；其他图请在质量控制图页画")
     if over.get("chart") in ("imr", "c") and "by" not in over:

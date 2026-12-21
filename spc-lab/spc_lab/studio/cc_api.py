@@ -22,7 +22,7 @@ from .. import stats
 from ..stats import control as cc
 from ..stats import control_ext as cx
 from ..stats import runrules as RR
-from .api import InputError, _dataset, _num
+from .api import InputError, _dataset, _num, field_name
 from . import interpret
 
 LOCATION_KEYS = {"I", "Xbar", "Z"}          # 用正态判异规则的位置图面板（ARL₀ 对它们成立）
@@ -50,9 +50,9 @@ def _opt_float(req: Dict[str, Any], key: str) -> Optional[float]:
     try:
         v = float(v)
     except (TypeError, ValueError):
-        raise InputError(f"{key} 须为数字")
+        raise InputError(f"{field_name(key)}须为数字", field=key)
     if not math.isfinite(v):
-        raise InputError(f"{key} 须为有限数")
+        raise InputError(f"{field_name(key)}须为有限数", field=key)
     return v
 
 
@@ -108,7 +108,7 @@ def _rules(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("判异规则格式无效")
     try:
         tests = list(cc._tests(rules))
-        params = RR.normalize_params(req.get("rule_params"))
+        params = RR.normalize_params(req.get("rule_params"), preset=rules if isinstance(rules, str) else None)
     except stats.StatsError as e:
         raise InputError(str(e))
     if not tests:
@@ -198,12 +198,13 @@ class _Ctx:
             raise InputError("请选择控制图类型")
         self.ds = _dataset(req)
         self.rules = _rules(req) if self.chart not in ("run", "pareto") else None
-        self.rule_arg = {"tests": self.rules["tests"], "params": self.rules["params"]} if self.rules else None
+        self.rule_arg = ({"tests": self.rules["tests"], "params": self.rules["params"],
+                          "preset": self.rules["name"] if self.rules["name"] != "custom" else None} if self.rules else None)
         sub_charts = SUBGROUPED | {"xbar_r", "xbar_s"}
         unit = "子组" if self.chart in sub_charts else "点"
         self.phase1 = None
         if req.get("phase1") not in (None, "", 0):
-            self.phase1 = _num(req, "phase1", None, 2, cc.MAX_POINTS, int)
+            self.phase1 = _num(req, "phase1", None, 2, cc.MAX_POINTS, int, label="用于估计控制限的点数（子组数）")
         known = req.get("limits_from", "auto")
         if known not in ("auto", "estimate", "known"):
             raise InputError("控制限依据须为 estimate（从数据估计）或 known（给定参数）")
@@ -220,6 +221,9 @@ class _Ctx:
         self.partial = req.get("partial", "drop")
         if self.partial not in ("drop", "include"):
             raise InputError("不完整子组的处理须为 drop 或 include")
+        self.missing = req.get("missing") or "break"     # 单值数据的缺失值：break 在缺失处断开（默认）/ connect 跨缺失连接
+        if self.missing not in ("break", "connect"):
+            raise InputError("缺失值处理须为 break（在缺失处断开）或 connect（跨缺失连接）")
         self.method = req.get("method", "auto")
         if self.method not in ("auto", "rbar", "sbar", "pooled"):
             raise InputError("标准差估计方法须为 auto、rbar、sbar 或 pooled")
@@ -254,7 +258,7 @@ class _Ctx:
             elif self.chart in OPT_SUBGROUP and req.get("size") in (None, "", 1, "1"):
                 pass
             else:
-                self.size = _num(req, "size", 5, 2, 1000, int)
+                self.size = _num(req, "size", 5, 2, 1000, int, label="子组大小")
         self.lab = None
         if req.get("label"):
             self.lab = [("" if v is None else v) for v in _labels(self.ds, req["label"], "标签列")]
@@ -264,7 +268,7 @@ class _Ctx:
             elif self.chart == "c":
                 self.sizes = None
             else:
-                v = _num(req, "size", 0, 1, 1e9)
+                v = _num(req, "size", 0, 1, 1e9, label="样本量（检验单位数）" if self.chart in ("u", "laney_u") else "样本量")
                 if not v:
                     raise InputError("请填写样本量，或选择一列样本量")
                 self.sizes = float(v)
@@ -276,6 +280,13 @@ class _Ctx:
             dx = np.diff(x)
             if np.any(dx < 0):
                 raise InputError("事件时刻须按先后顺序排列（不能减小）")
+            if self.chart == "g":
+                # G 图的量是“两次事件之间没有发生事件的机会数”（几何分布，从 0 起）：
+                # 相邻两次事件的机会序号相减得到间隔 Y，中间没有事件的机会数 X = Y − 1
+                if np.any(dx < 1) or np.any(np.abs(dx - np.round(dx)) > 1e-9):
+                    raise InputError("G 图按事件所在的机会序号相减：序号须为整数且严格递增"
+                                     "（同一个机会不能记两次事件）")
+                dx = dx - 1
             self.x = np.concatenate([[np.nan], dx])
         self.annotations = annotations(req.get("annotations"))
 
@@ -290,7 +301,8 @@ class _Ctx:
         ra = self.rule_arg
         ex = list(exclude)
         if c in ("imr", "mr"):
-            return cc.individuals(x, ra, phase1, self.mu, self.sigma, labels=lab, mr_only=c == "mr", exclude=ex)
+            return cc.individuals(x, ra, phase1, self.mu, self.sigma, labels=lab, mr_only=c == "mr", exclude=ex,
+                                  missing=self.missing)
         if c in ("xbar_r", "xbar_s"):
             if self.size is None and groups is None:
                 raise InputError("请指定子组")
@@ -309,14 +321,14 @@ class _Ctx:
             return cc.run_chart(x, labels=lab)
         if c == "ewma":
             return cx.ewma_chart(x, groups, self.size, _num(req, "lam", 0.2, 0.01, 1.0), _num(req, "L", 3.0, 0.5, 6.0),
-                                 phase1, self.mu, self.sigma, self.method, ex, lab, self.partial)
+                                 phase1, self.mu, self.sigma, self.method, ex, lab, self.partial, missing=self.missing)
         if c == "cusum":
             return cx.cusum_chart(x, groups, self.size, _num(req, "k", 0.5, 0.0, 3.0), _num(req, "h", 4.0, 0.5, 20.0),
                                   _num(req, "fir", 0.0, 0.0, 1.0), phase1, self.mu, self.sigma, self.method, ex, lab,
-                                  self.partial)
+                                  self.partial, missing=self.missing)
         if c == "ma":
             return cx.ma_chart(x, groups, self.size, _num(req, "span", 3, 2, 50, int), phase1, self.mu, self.sigma,
-                               self.method, ex, lab, self.partial)
+                               self.method, ex, lab, self.partial, missing=self.missing)
         if c in ("imr_r", "imr_s"):
             return cx.between_within(x, groups, self.size, "r" if c == "imr_r" else "s", ra, phase1, self.mu,
                                      self.method, ex, self.partial)
@@ -363,6 +375,7 @@ def _merge(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
             if key in p0:
                 acc[key] = []
         acc.update(flagged=[], violations={}, excluded=[], n_flagged=0, first_flag=None, stages=[], phase1=None)
+        acc.pop("gaps", None)
         for k in ("shifts", "contributions"):
             if k in p0:
                 acc[k] = []
@@ -381,6 +394,8 @@ def _merge(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
             for k in ("shifts", "contributions"):
                 if k in acc:
                     acc[k].extend(dict(e, i=e["i"] + off) for e in p.get(k, []))
+            if p.get("gaps"):
+                acc.setdefault("gaps", []).extend(i + off for i in p["gaps"])
             last = lambda a: next((v for v in reversed(a) if v is not None), None)
             acc["stages"].append({"name": part["name"], "start": off, "end": off + n - 1,
                                   "cl": last(p["cl"]), "ucl": last(p["ucl"]), "lcl": last(p["lcl"])})
@@ -402,6 +417,12 @@ def _merge(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
     out["estimates"] = est
     out["stages"] = [{"name": p["name"], "n": len(p["out"]["panels"][0]["y"]), "estimates": p["out"]["estimates"]}
                      for p in parts]
+    miss = [p["out"]["missing"] for p in parts if p["out"].get("missing")]
+    if miss:
+        nm = sum(m["n"] for m in miss)
+        note = cc.missing_note(nm, miss[0]["mode"])
+        out["missing"] = {"n": nm, "mode": miss[0]["mode"], "note": note}
+        out["notes"] = [note["zh"]]
     infos = [p["out"].get("subgroups") for p in parts if p["out"].get("subgroups")]
     if infos:
         out["subgroups"] = {"dropped": [d for i in infos for d in i.get("dropped", [])],
@@ -467,11 +488,31 @@ def _signals(out: Dict[str, Any], phase1: Optional[int], which: str, already: se
     return sorted(pts)
 
 
+def _all_given(ctx: "_Ctx") -> bool:
+    """控制限需要的参数是否全部由用户给定（这时不从数据估计任何量）。"""
+    c = ctx.chart
+    if c in ("imr", "mr", "xbar_r", "xbar_s", "ewma", "cusum", "ma"):
+        return ctx.mu is not None and ctx.sigma is not None
+    if c in ("p", "np", "u", "c", "laney_p", "laney_u"):
+        return ctx.p0 is not None and c not in ("laney_p", "laney_u")   # Laney 的 σz 总是从数据估计
+    if c == "g":
+        return ctx.p0 is not None
+    if c == "t":
+        return ctx.req.get("t_dist", "weibull") == "exponential" and ctx.mu is not None
+    if c in ("np_sign", "np_wilcoxon"):
+        return _opt_float(ctx.req, "theta0") is not None
+    return False
+
+
 def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     chart = req.get("chart")
     if chart == "pareto":
         return _pareto(req)
     ctx = _Ctx(req)
+    phase1_ignored = None
+    if ctx.phase1 and _all_given(ctx):
+        # 全部参数都给定时控制限不从数据估计：没有第一阶段，整张图都是第二阶段（监控）
+        phase1_ignored, ctx.phase1 = ctx.phase1, None
     excl = [i - 1 for i in parse_points(req.get("exclude"))]
     if excl and chart not in EXCLUDABLE:
         raise InputError("这种图不支持剔除点")
@@ -505,7 +546,8 @@ def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     if ctx.rules:
         out["rules_set"] = ctx.rules["name"] if ctx.rules["name"] != "custom" else None
         out["rules"] = {"tests": ctx.rules["tests"], "name": ctx.rules["name"],
-                        "params": RR.nondefault(ctx.rules["params"], ctx.rules["tests"])}
+                        "params": RR.nondefault(ctx.rules["params"], ctx.rules["tests"],
+                                                ctx.rules["name"] if ctx.rules["name"] != "custom" else None)}
         loc = [p for p in out.get("panels", []) if p["key"] in LOCATION_KEYS]
         if loc:
             try:
@@ -520,6 +562,13 @@ def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     if ctx.transform:
         out["transform"] = ctx.transform
     out["limits_from"] = "known" if any(v is not None for v in (ctx.mu, ctx.sigma, ctx.p0)) else "estimate"
+    out["params_given"] = "all" if _all_given(ctx) else ("partial" if out["limits_from"] == "known" else "none")
+    if phase1_ignored:
+        out["phase1_ignored"] = phase1_ignored
+    n_units = len((out.get("panels") or [{}])[0].get("x") or [])
+    if ctx.phase1 and n_units and ctx.phase1 >= n_units:
+        # “用前几个点估计控制限”填了全部点数：全部用来估计控制限，没有第二阶段（和案例分析页同一个有效范围 2–N）
+        out["phase1_all"] = int(ctx.phase1)
     out["annotations"] = ctx.annotations
     out["axis"] = {"x": _x_title(req, chart), "unit": ctx.unit()}
     keys = ("column", "columns", "by", "size", "size_column", "count_column", "phase1", "mu", "sigma", "p0", "rules",

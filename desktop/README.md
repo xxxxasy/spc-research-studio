@@ -7,19 +7,29 @@
 
 安装包由 GitHub 自动制作，里面已经带好 Python 和 numpy。
 
-1. 打开仓库网页 → 上方的 **Actions** → 左边选 **桌面安装包（Mac / Windows）** → 点最上面一次绿色对勾的运行
-   → 拉到页面最下方 **Artifacts**，下载适合你电脑的那一个（需要登录 GitHub）：
-   - Mac，Apple 芯片（M1/M2/M3/M4…，2020 年底以后的大多数 Mac）：`SPC-Console-macOS-arm64`
-   - Mac，Intel 芯片（较老的 Mac）：`SPC-Console-macOS-x86_64`
-   - Windows：`SPC-Console-Windows-x64`
+**系统要求**：macOS 14（Sonoma）或更新版本（Apple 芯片和 Intel 芯片各有一个安装包；macOS 13 及更早的系统打不开，
+因为安装包自带的 numpy 需要 macOS 14）；Windows 10 / 11 64 位（Windows 版还没有在真机上完整实测过）。
 
-   不知道自己是哪种芯片：点屏幕左上角苹果图标 →“关于本机”，“芯片”一栏写 Apple M… 就是 Apple 芯片，写 Intel 就是 Intel。
-   下载的是一个 zip，双击解压后得到 `.dmg`（Mac）或 `Setup.exe` / `portable.zip`（Windows）。
+1. **正式版**（发布以后）：打开仓库网页右侧的 **Releases**，在最新版本下面的 “Assets” 里下载适合你电脑的文件，
+   不用登录、不会过期：
+   - Mac，Apple 芯片（M1/M2/M3/M4…，2020 年底以后的大多数 Mac）：`SPC-Console-<版本>-macOS-arm64.dmg`
+   - Mac，Intel 芯片（较老的 Mac）：`SPC-Console-<版本>-macOS-x86_64.dmg`
+   - Windows：`SPC-Console-<版本>-Windows-x64-Setup.exe`（或免安装的 `-portable.zip`）
+
+   同一页的 `SHA256SUMS.txt` 可以用来核对下载的文件没有损坏或被替换（Mac 终端：`shasum -a 256 文件名`）。
+
+   **还没有正式版时**（或想试最新的开发版）：打开仓库网页 → 上方的 **Actions** → 左边选 **桌面安装包（Mac / Windows）**
+   → 点最上面一次绿色对勾的运行 → 拉到页面最下方 **Artifacts** 下载：`SPC-Console-macOS-arm64`、`SPC-Console-macOS-x86_64`
+   或 `SPC-Console-Windows-x64`。这里**要登录 GitHub，文件只保留 30 天**；下载的是一个 zip，双击解压后得到 `.dmg`（Mac）
+   或 `Setup.exe` / `portable.zip`（Windows）。
+
+   不知道自己是哪种芯片：点屏幕左上角苹果图标 →“关于本机”，“芯片”一栏写 Apple M… 就是 Apple 芯片，写 Intel 就是 Intel；
+   同一页的“macOS”一栏能看到系统版本（要 14 或更大）。
 
 2. **Mac**：双击 `.dmg`，把“SPC 科研控制台”拖到旁边的“应用程序”文件夹。
    **第一次打开**：在“应用程序”里双击它，如果提示“无法打开”或“无法验证开发者”，先点“完成”；
    然后打开“系统设置 → 隐私与安全性”，往下拉，点“已阻止打开‘SPC 科研控制台’”旁边的 **仍要打开**，输入开机密码，再点 **仍要打开**。
-   只有第一次需要这样（这个版本没有购买苹果的付费签名）。macOS 14 及更早的系统也可以：按住 Control 点按程序 → 打开 → 打开。
+   只有第一次需要这样（这个版本没有购买苹果的付费签名）。macOS 14 上也可以：按住 Control 点按程序 → 打开 → 打开（macOS 15 起这一招不再管用）。
    如果提示“已损坏，无法打开”：打开“终端”，粘贴 `xattr -dr com.apple.quarantine "/Applications/SPC 科研控制台.app"` 回车后再双击。
 
    **Windows**：双击 `Setup.exe` 一路“下一步”（不需要管理员权限），或者把 `portable.zip` 解压后双击里面的 `spc-console.exe`。

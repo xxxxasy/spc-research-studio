@@ -8,7 +8,7 @@ from typing import Any, Dict, List, Optional, Tuple
 import numpy as np
 
 from .. import stats
-from .api import InputError, _dataset, _num
+from .api import InputError, _dataset, _num, field_name
 from . import interpret
 from .store import Dataset
 
@@ -23,16 +23,20 @@ def _col(ds: Dataset, name: Any, label: str = "数据列") -> np.ndarray:
     return ds.numeric(name)
 
 
+_OPT_LABELS = {"lsl": "规格下限", "usl": "规格上限", "target": "目标值", "lambda": "λ", "event": "事件对应的值"}
+
+
 def _opt_float(req: Dict[str, Any], key: str) -> Optional[float]:
     v = req.get(key)
     if v is None or v == "":
         return None
+    label = _OPT_LABELS.get(key, key)
     try:
         v = float(v)
     except (TypeError, ValueError):
-        raise InputError(f"{key} 须为数字")
+        raise InputError(f"{label}须为数字", field=key)
     if not math.isfinite(v):
-        raise InputError(f"{key} 须为有限数")
+        raise InputError(f"{label}须为有限数", field=key)
     return v
 
 
@@ -83,6 +87,11 @@ def _counts(ds: Dataset, col: str, event: Any) -> Tuple[int, int, str]:
     if ds.is_numeric(col):
         x = ds.numeric(col)
         x = x[np.isfinite(x)]
+        if event in (None, ""):
+            levels = int(np.unique(x).size)
+            if not set(np.unique(x).tolist()) <= {0.0, 1.0}:
+                raise InputError(f"列「{col}」有 {levels} 个不同的数值，不是 0/1 事件列：请在“事件对应的值”里填写算作事件的值"
+                                 "（连续测量值一般应先按规格判成合格 / 不合格再做比例检验）", field="event")
         ev = 1.0 if event in (None, "") else _opt_float({"event": event}, "event")
         return int(np.sum(x == ev)), int(x.size), f"{col} = {ev:g}"
     vals = [v for v in ds.text(col) if v != ""]
@@ -113,7 +122,7 @@ def capability(req: Dict[str, Any]) -> Dict[str, Any]:
         groups = _labels(ds, sub["column"])
         groups = [float("nan") if g is None else g for g in groups]
     elif sub.get("size"):
-        size = _num(sub, "size", 1, 1, 1000, int)
+        size = _num(sub, "size", 1, 1, 1000, int, label="子组大小")
     within = req.get("within", "auto")
     if within not in ("auto", "pooled", "rbar", "sbar", "mr", "median_mr"):
         raise InputError("组内标准差方法无效")
@@ -143,10 +152,34 @@ TESTS = {
 }
 
 
+PAIRED = ("t_paired", "wilcoxon")
+TWO_GROUP = ("t_two", "var_two", "mann_whitney", "prop_two", "anova", "levene")
+
+
+def _same_column_guard(kind: str, req: Dict[str, Any]) -> None:
+    """同一列选了两次、或数据列和分组列是同一列：不是两组独立样本（配对时差值全为 0），直接拒绝。"""
+    if req.get("summary"):
+        return
+    col, col2, by = req.get("column"), req.get("column2"), req.get("by")
+    if kind in TWO_GROUP or kind in PAIRED:
+        if by and by == col:
+            raise InputError("数据列和分组列选了同一列：同一列不能既当数值又当分组。请另选一列作分组列。", field="by")
+    if kind in PAIRED and col2 and col2 == col:
+        raise InputError("两列相同，配对差全为 0，无法检验。请选择另一列作为第 2 列。", field="col2")
+    if kind in TWO_GROUP and not by:
+        cols = req.get("columns")
+        if isinstance(cols, list):
+            if len(set(map(str, cols))) != len(cols):
+                raise InputError("各组所在的列里有重复的列：同一批观测不是两组独立样本。", field="cols")
+        elif col2 and col2 == col:
+            raise InputError("两组选了同一列：同一批观测不是两组独立样本，无法比较。请选择另一列作为第 2 列。", field="col2")
+
+
 def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
     kind = req.get("test")
     if kind not in TESTS:
         raise InputError("不支持的检验")
+    _same_column_guard(kind, req)
     alt, conf = _alt(req)
     info: Dict[str, Any] = {"test": kind}
     try:
@@ -179,6 +212,7 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
         elif kind == "prop_one":
             k, n, ev = _counts(ds, req.get("column"), req.get("event"))
             info["event"] = ev
+            info["event_counts"] = [[k, n]]
             res = stats.prop_one(k, n, _num(req, "p0", 0.5, 1e-9, 1 - 1e-9), alt, conf, req.get("method", "exact"))
         elif kind == "prop_two":
             if req.get("by"):
@@ -200,6 +234,7 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
                        _counts(ds, req.get("column2"), req.get("event"))]
                 info["groups"] = [req.get("column"), req.get("column2")]
             info["event"] = cnt[0][2]
+            info["event_counts"] = [[c[0], c[1]] for c in cnt]
             res = stats.prop_two(cnt[0][0], cnt[0][1], cnt[1][0], cnt[1][1], alt, conf, bool(req.get("pooled", True)))
         elif kind == "var_one":
             res = stats.var_one(_col(ds, req.get("column")), _num(req, "sigma0", 1.0, 1e-300), alt, conf)
@@ -215,19 +250,60 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
             res = stats.sign_test(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, conf)
         elif kind == "wilcoxon":
             y = _col(ds, req.get("column2"), "第 2 列") if req.get("column2") else None
-            res = stats.wilcoxon(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, y)
+            res = stats.wilcoxon(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, y, conf)
         else:
             (l1, x), (l2, y) = _groups(ds, req, 2)
             info["groups"] = [l1, l2]
-            res = stats.mann_whitney(x, y, alt)
+            res = stats.mann_whitney(x, y, alt, conf)
     except stats.StatsError as e:
         raise InputError(str(e))
+    try:
+        info["data"] = _data_summary(ds, req, kind)
+    except Exception:     # 说明性信息，算不出来不影响检验结果
+        pass
+    res.setdefault("conf", conf)        # 每种检验都带回用户的置信水平：界面结论句与解读按同一个 α = 1 − conf
     for k in ("column", "column2", "by"):
         if req.get(k):
             info[k] = req[k]
     res["input"] = info
     res["interpretation"] = interpret.hypothesis(res)
     return res
+
+
+def _data_summary(ds: Dataset, req: Dict[str, Any], kind: str) -> Dict[str, Any]:
+    """原始行数、因缺失去掉的个数和有效 n（每个检验都报告，界面和解读据此写明用了多少数据）。"""
+    rows = ds.rows() if callable(getattr(ds, "rows", None)) else len(next(iter(ds.columns.values())))
+    c1, c2, by = req.get("column"), req.get("column2"), req.get("by")
+    fin = lambda name: np.isfinite(ds.numeric(name)) if ds.is_numeric(name) else np.array([v != "" for v in ds.text(name)])
+    out: Dict[str, Any] = {"rows": int(rows)}
+    if kind in ("t_paired",) or (kind == "wilcoxon" and c2):
+        a, b = fin(c1), fin(c2)
+        both = a & b
+        out.update(pairs=int(both.sum()), excluded_pairs=int(rows - both.sum()), columns=[c1, c2])
+        out["text_zh"] = (f"原始 {rows} 行，按行配对（同一行的「{c1}」与「{c2}」为一对，差 = 第 1 列 − 第 2 列）；"
+                          f"{rows - int(both.sum())} 行至少一列缺失被去掉，有效 {int(both.sum())} 对。")
+        out["text_en"] = (f"{rows} rows, paired by row ('{c1}' with '{c2}' in the same row, difference = column 1 − column 2); "
+                          f"{rows - int(both.sum())} row(s) with a missing value dropped, {int(both.sum())} pairs used.")
+    elif by:
+        a = fin(c1)
+        g = np.array([v is not None for v in _labels(ds, by)])
+        out.update(missing_value=int((~a).sum()), missing_group=int((a & ~g).sum()), used=int((a & g).sum()))
+        out["text_zh"] = (f"原始 {rows} 行；数据列「{c1}」缺失 {int((~a).sum())} 个，分组列「{by}」缺失 {int((a & ~g).sum())} 个，"
+                          f"有效 {int((a & g).sum())} 个观测。")
+        out["text_en"] = (f"{rows} rows; '{c1}' missing {int((~a).sum())}, group column '{by}' missing {int((a & ~g).sum())}; "
+                          f"{int((a & g).sum())} observations used.")
+    else:
+        cols = req.get("columns") if isinstance(req.get("columns"), list) else [c for c in (c1, c2) if c]
+        parts_z, parts_e, per = [], [], []
+        for c in cols:
+            a = fin(c)
+            per.append({"column": c, "missing": int((~a).sum()), "used": int(a.sum())})
+            parts_z.append(f"「{c}」缺失 {int((~a).sum())} 个、有效 {int(a.sum())} 个")
+            parts_e.append(f"'{c}' missing {int((~a).sum())}, used {int(a.sum())}")
+        out["columns"] = per
+        out["text_zh"] = f"原始 {rows} 行；" + "；".join(parts_z) + "。"
+        out["text_en"] = f"{rows} rows; " + "; ".join(parts_e) + "."
+    return out
 
 
 def tests_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
@@ -255,8 +331,8 @@ def forecast(req: Dict[str, Any]) -> Dict[str, Any]:
     if last not in (None, ""):
         last = _num(req, "last", None, 4, fc.MAX_N_REG, int)
         x = x[-last:]
-    h = _num(req, "h", 12, 0, fc.MAX_H, int)
-    level = _num(req, "level", 0.95, 0.5, 0.999)
+    h = _num(req, "h", 12, 0, fc.MAX_H, int, label="预测期数（向后预测几期）")
+    level = _num(req, "level", 0.95, 0.5, 0.999, label="预测区间置信水平")
     rules = req.get("rules", "we")
     if not (isinstance(rules, str) or isinstance(rules, list)):
         raise InputError("判异规则格式无效")
@@ -309,13 +385,13 @@ def optimize(req: Dict[str, Any]) -> Dict[str, Any]:
         if v in (None, ""):
             return None
         if not isinstance(v, list) or len(v) != 2:
-            raise InputError(f"{key} 须为 [下限, 上限]")
+            raise InputError(f"{field_name(key)}须为 [下限, 上限]", field=key)
         try:
             lo, hi = float(v[0]), float(v[1])
         except (TypeError, ValueError):
-            raise InputError(f"{key} 须为数字")
+            raise InputError(f"{field_name(key)}须为数字", field=key)
         if not (math.isfinite(lo) and math.isfinite(hi)):
-            raise InputError(f"{key} 须为有限数")
+            raise InputError(f"{field_name(key)}须为有限数", field=key)
         return [lo, hi]
 
     try:
@@ -482,16 +558,21 @@ def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
     method = req.get("method") or "auto"
     if method not in ("auto", "shewhart", "ewma", "cusum", "t2"):
         raise InputError("报警方法须为 auto、shewhart、ewma、cusum 或 t2")
-    ref_rows = _num(req, "ref_rows", None, 3, al.MAX_ROWS, int)
+    ref_rows = _num(req, "ref_rows", None, 3, al.MAX_ROWS, int, label="参考数据行数")
     alarm = req.get("alarm")
-    alarm = None if alarm in (None, "") else _num(req, "alarm", None, 1, al.MAX_ROWS, int) - 1
+    alarm = None if alarm in (None, "") else _num(req, "alarm", None, 1, al.MAX_ROWS, int, label="报警所在的行") - 1
     after = req.get("after")
-    after = None if after in (None, "") else _num(req, "after", None, 1, al.MAX_ROWS, int) - 1
+    after = None if after in (None, "") else _num(req, "after", None, 1, al.MAX_ROWS, int, label="从第几行起找报警") - 1
+    if alarm is not None and isinstance(ref_rows, int) and ref_rows < n and not ref_rows <= alarm < n:
+        # 两个界限分开说清楚：报警行要在参考数据之后，也不能超过数据的总行数（界面上的行号从 1 数）
+        raise InputError(f"报警所在的行须在 {ref_rows + 1}–{n} 之间（前 {ref_rows} 行是参考数据，数据共 {n} 行）", field="alarm")
     try:
         arl0 = req.get("arl0")
-        arl0 = None if arl0 in (None, "") else _num(req, "arl0", 370, 10, 1e5)
+        arl0 = None if arl0 in (None, "") else _num(req, "arl0", 370, 10, 1e5, label="在控 ARL0")
+        if arl0 is None and req.get("alpha") in (None, ""):
+            arl0 = 200.0 if len(cols) > 1 else 370.0      # 默认：单变量 370、多变量 200
         out = al.explain(X, cols, ref_rows, alarm=alarm, method=method, alpha=_num(req, "alpha", 0.0027, 1e-6, 0.2),
-                         window=_num(req, "window", 200, 5, al.MAX_WINDOW, int), labels=labels,
+                         window=_num(req, "window", 200, 5, al.MAX_WINDOW, int, label="分析窗口（往前看多少个点）"), labels=labels,
                          row_labels=row_labels, after=after, arl0=arl0)
     except stats.StatsError as e:
         raise InputError(str(e))

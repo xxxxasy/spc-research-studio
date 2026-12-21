@@ -414,7 +414,7 @@ class KeyringTests(AssistantBase):
 
     def test_without_keyring_file_fallback(self):
         with mock.patch.object(A, "_keyring", return_value=None):
-            A.configure({"provider": "openai", "model": "m1", "api_key": KEY, "remember": True})
+            A.configure({"provider": "openai", "model": "m1", "api_key": KEY, "remember": True, "allow_plaintext": True})
         self.assertEqual(self.file()["keys"], {"openai": KEY})
         self.assertNotIn("keyring", self.file())
 
