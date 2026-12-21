@@ -23,7 +23,7 @@ def _subgroup(ds, req: Dict[str, Any]):
     if sub.get("column"):
         groups = [float("nan") if g is None else g for g in _labels(ds, sub["column"])]
     elif sub.get("size"):
-        size = _num(sub, "size", 1, 1, 1000, int)
+        size = _num(sub, "size", 1, 1, 1000, int, label="子组大小")
     return groups, size, sub
 
 

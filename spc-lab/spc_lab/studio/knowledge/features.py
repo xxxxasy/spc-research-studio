@@ -15,8 +15,11 @@ CHARTS: "OrderedDict[str, Tuple[str, str, str, Optional[str]]]" = OrderedDict([
     ("hotelling_t2", ("Hotelling T²", r"Hotelling|T\s*²|T\^\{?2\}?|\bT2\b", "classical_multivariate", "hotelling_t2")),
     ("mewma", ("MEWMA", r"MEWMA", "classical_multivariate", "mewma")),
     ("mcusum", ("MCUSUM", r"MCUSUM|\bMC1\b|Crosier|Sum-CUSUM", "classical_multivariate", "mcusum")),
-    ("ewma", ("EWMA", r"(?<![MA])EWMA(?!S)", "classical_univariate", "ewma")),
-    ("cusum", ("CUSUM", r"(?<![M\-])CUSUM", "classical_univariate", "cusum")),
+    # EWMA / CUSUM：大小写都认（EWMA、ewma、Ewma 图），也认中英文全称；前面紧挨字母的（MEWMA、MCUSUM、AEWMA）不算
+    ("ewma", ("EWMA", r"(?<![A-Za-z\-])[Ee][Ww][Mm][Aa](?:s(?![A-Za-z]))?(?![A-Za-z])|指数加权移动平均|指数加权滑动平均|"
+                      r"[Ee]xponentially[\s\-]+[Ww]eighted[\s\-]+[Mm]oving[\s\-]+[Aa]verage", "classical_univariate", "ewma")),
+    ("cusum", ("CUSUM", r"(?<![A-Za-z\-])(?:CUSUM|[Cc]usum)(?:s(?![A-Za-z]))?(?![A-Za-z])|累积和控制图|累积和图|累计和控制图|"
+                        r"[Cc]umulative[\s\-]+[Ss]um", "classical_univariate", "cusum")),
     ("shewhart", ("Shewhart", r"Shewhart|I-MR|单值图|X̄", "classical_univariate", "shewhart")),
     ("glr", ("GLR", r"\bGLR\b|广义似然比", "classical_univariate", "glr_mean")),
     ("sr", ("Shiryaev–Roberts", r"Shiryaev|\bSR\s*(?:图|统计量|chart|procedure)", "classical_univariate", None)),
@@ -242,8 +245,8 @@ def features(card: Dict[str, Any]) -> Dict[str, Any]:
 
     charts_raw = _str_items(f.get("charts"))
     charts = [c for c in (canonical_chart(x) for x in charts_raw) if c]
-    if not charts:
-        charts = _hits(sec("method", "innovation") or full, CHARTS)
+    if not charts:   # 方法段里没有写到控制图名时，再在全文里找（规则提取的卡片常常没有切出方法段）
+        charts = _hits(sec("method", "innovation") or "", CHARTS) or _hits(full or "", CHARTS)
     bl_raw = _str_items(f.get("baselines")) or _baselines_from_text(sim_emp)
     baselines = []
     for b in bl_raw:

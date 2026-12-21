@@ -25,6 +25,7 @@ const ResultState = (() => {
     rerun: ["点这里重算", "Recalculate"],
     ctx: ["本结果：", "This result: "],
     blocked: ["结果是旧的或正在计算，不能加入", "The result is out of date or still calculating"],
+    blockedExport: ["结果是旧的或正在计算：先重算，再导出", "The result is out of date or still calculating: recalculate before exporting"],
   };
   const t = (k) => tx(S[k][0], S[k][1]);
 
@@ -68,6 +69,12 @@ const ResultState = (() => {
     { key: "xplModel", page: "explain", out: "xplModelOut", btns: ["xplModelBtn"], forms: ["xplModelPanel", "xplCheckPanel", "xplDataPanel"] },
     { key: "xplSl", page: "explain", out: "xplSlOut", btns: ["xplSlBtn"], forms: ["xplSlPanel", "xplCheckPanel", "xplDataPanel"] },
     { key: "nn", page: "nn", out: "nnResult", btns: ["nnTrainBtn"] },
+    // 因果数据集页：方程改了（或解析失败、方程有环）时，图、生成顺序、相关预览一起标旧
+    { key: "causal", page: "causal", out: "causalGraph", btns: ["causalParse"], forms: ["causalLeft"], also: ["causalOrder", "causalPreview", "causalWarn"],
+      head: () => join([val("causalTpl") ? opt("causalTpl") : "", "n = " + val("causalN"), tx("种子 ", "seed ") + val("causalSeed")]) },
+    // 文献知识库的本地问答：问题改了，旧回答标旧
+    { key: "kbqa", page: "knowledge", out: "kbAskOut", btns: ["kbAskBtn"], forms: ["kbQuestion"], also: ["kbAskAi"],
+      head: () => tx("问题：", "Question: ") + val("kbQuestion").slice(0, 60) },
     { key: "cases", page: "cases", out: "caseChartOut", btns: ["csRerun"], forms: [".cs-settings"], also: [".cs-steps"],
       head: () => join([CASE_HEAD()]) },
     // 只有报错、没有结果区的表单：报错贴着输入框显示，改了输入就清掉
@@ -104,7 +111,7 @@ const ResultState = (() => {
   }
   function hasResult(u) {
     const o = outOf(u);
-    return !!(o && o.querySelector(".figure, table, .insight, svg, canvas"));
+    return !!(o && o.querySelector(".figure, table, .insight, svg, canvas, .rs-result"));
   }
 
   // ---------------------------------------------------------------- 结果上方的提示条
@@ -141,14 +148,24 @@ const ResultState = (() => {
     }
     syncButtons(u);
   }
-  // 结果上方的“加入报告”“加入分析记录”：旧结果或计算中时不可点
+  // 结果上方的“加入报告”“加入分析记录”，以及结果里的导出按钮（CSV、LaTeX、图片……）：旧结果或计算中时不可点
+  const EXPORT_RE = /CSV|LaTeX|TeX|SVG|PNG|PDF|JSON|Word|导出|下载|复制|图片|加入报告|加入分析记录|Export|Download|Copy/i;
+  const exportButtons = (root) => [...root.querySelectorAll("button")].filter(isExport);
+  function isExport(b) {
+    if (b.dataset && b.dataset.rsoff) return true;
+    if (b.classList.contains("linkish") || b.classList.contains("rs-rerun") || (b.closest && b.closest(".rsbar"))) return false;
+    if (b.closest && b.closest(".repbar")) return true;
+    if (b.classList.contains("fs-expbtn") || b.hasAttribute("data-fname") || b.hasAttribute("data-export")) return true;
+    return EXPORT_RE.test(b.textContent || "") || EXPORT_RE.test(b.getAttribute("title") || "");
+  }
   function syncButtons(u) {
     const o = outOf(u); if (!o) return;
     const block = blocked(u);
-    o.querySelectorAll(".repbar button").forEach(b => {
+    [o, ...alsoOf(u)].flatMap(r => exportButtons(r)).forEach(b => {
       if (b.classList.contains("linkish")) return;
-      if (block) { if (!b.dataset.rsoff) { b.dataset.rsoff = "1"; b.dataset.rstitle = b.getAttribute("title") || ""; } b.disabled = true; b.setAttribute("title", t("blocked")); }
-      else if (b.dataset.rsoff) { b.disabled = false; delete b.dataset.rsoff; if (b.dataset.rstitle) b.setAttribute("title", b.dataset.rstitle); else b.removeAttribute("title"); }
+      if (block) { if (!b.dataset.rsoff) { b.dataset.rsoff = "1"; b.dataset.rswas = b.disabled ? "1" : ""; b.dataset.rstitle = b.getAttribute("title") || ""; } b.disabled = true;
+        b.setAttribute("title", t(b.closest && b.closest(".repbar") ? "blocked" : "blockedExport")); }
+      else if (b.dataset.rsoff) { b.disabled = b.dataset.rswas === "1"; delete b.dataset.rsoff; delete b.dataset.rswas; if (b.dataset.rstitle) b.setAttribute("title", b.dataset.rstitle); else b.removeAttribute("title"); }
     });
   }
   const blocked = (u) => !!u && ["stale", "busy", "failed"].includes(u.state);

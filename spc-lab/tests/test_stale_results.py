@@ -199,7 +199,7 @@ load(["explainability.js"]);
 try { explainInit(); } catch (e) { out.initErr = String(e.stack).slice(0, 400); }
 const sent = [];
 const model = (b) => { sent.push(b.params.epochs);
-  if (!(b.params.epochs >= 50)) return { status: 400, json: { error: "训练轮数（epochs）须不小于 50" } };
+  if (!(b.params.epochs >= 50)) return { status: 400, json: { error: "训练轮数须不小于 50" } };
   return { model: b.model, title: "变量注意力预测器", n_train: 2000, h_note: "按目标 ARL₀ 校准", epochs: b.params.epochs, epochs_run: b.params.epochs,
     weights: { kind: "group_norms", input_norm: [1, 0.5], pruned: [] }, names: ["x1", "x2"], stat: [1, 2, 3], h: 2.5, t: [1, 2, 3], alarms: [3],
     contrib: [[0.5, 0.5], [1, 1], [2, 1]], at_alarm: [], data: { source: "sim", tau: 2 }, notes: [] }; };
@@ -420,7 +420,7 @@ class StaleResultUiTests(unittest.TestCase):
         self.assertFalse(a["canCollect"])
         self.assertEqual(r["r4"], {"state": "failed", "dim": True}, "失败后按钮恢复可点，旧结果也不能恢复成正常亮度")
         self.assertEqual(r["arl0Zero"], 0)
-        self.assertEqual(r["arl0Empty"], 370)
+        self.assertEqual(r["arl0Empty"], 200, "选了 2 个变量列：空着时按多元默认 ARL0 = 200（单变量才是 370）")
 
     def test_d7_datagen_sd_zero_readable_and_clears(self):
         r = run_ui(SCEN_DATAGEN)
@@ -583,7 +583,7 @@ class BackendMessageTests(unittest.TestCase):
         for m in ("attn_pred", "sparse_ae"):
             with self.assertRaises(ValueError) as cm:
                 get_chart(m, {"epochs": 0})
-            self.assertEqual(str(cm.exception), "训练轮数（epochs）须不小于 50")
+            self.assertEqual(str(cm.exception), "训练轮数须不小于 50")
 
     def test_d6_alarm_row_range(self):
         from spc_lab.studio import analysis

@@ -242,7 +242,7 @@ function nnStyle() {
   s.textContent = `
 #nnBox .nn-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:4px 0 8px}
 #nnBox .nn-bar label{display:flex;gap:5px;align-items:center;margin:0}
-#nnBox .nn-bar input[type=number]{width:70px}
+#nnBox .nn-bar input[type=number]{width:96px}
 #nnBox .nn-diag{overflow-x:auto;background:#fff;padding:2px 0}
 #nnBox .nn-diag svg{display:block;max-width:100%;height:auto;margin:0 auto}
 #nnBox .nn-sw{display:inline-flex;gap:0;margin-right:6px}
@@ -257,7 +257,7 @@ function nnStyle() {
 #nnBox .nn-insp h4{margin:0 0 6px}
 #nnBox .nn-insp .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0}
 #nnBox .nn-insp .row label{display:flex;gap:5px;align-items:center;margin:0}
-#nnBox .nn-insp input[type=number]{width:80px}
+#nnBox .nn-insp input[type=number]{width:96px}
 #nnBox .nn-list{margin:6px 0 0 0;padding-left:18px}
 #nnBox .nn-list li{margin:3px 0}
 #nnBox .nn-tip-warn{color:var(--bad,#b33)}

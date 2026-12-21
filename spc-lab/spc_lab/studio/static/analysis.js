@@ -66,17 +66,42 @@ function syncAnalysisForm() {
   show("anSubSizeBox", capLike && $("anSubMode").value === "size");
   show("anLamBox", kind === "capability" && $("anTransform").value === "boxcox");
   // 文字列也能作为比例检验的数据列
-  columnSelect($("anCol"), anDs, { kind: kind === "test" && f.prop ? "all" : "number" });
+  const propCol = kind === "test" && f.prop;
+  columnSelect($("anCol"), anDs, { kind: propCol ? "all" : "number", role: propCol ? "event" : "measure" });
 }
 
 function fillAnalysisColumns(ds) {
   anDs = ds;
-  columnSelect($("anCol"), ds);
+  columnSelect($("anCol"), ds, { role: "measure" });
   columnSelect($("anCol2"), ds, { allowNone: true, noneText: "（选择一列）" });
   columnSelect($("anCols"), ds, { multiple: true });
-  columnSelect($("anBy"), ds, { kind: "all" });
-  columnSelect($("anSubCol"), ds, { kind: "all" });
+  // 分组列 / 子组列：只自动选像分组的列（subgroup、batch、文字类别……），不拿测量列或编号列；没有就留空让用户选
+  columnSelect($("anBy"), ds, { kind: "all", role: "group" });
+  columnSelect($("anSubCol"), ds, { kind: "all", role: "group" });
   syncAnalysisForm();
+}
+
+// 两组 / 配对 / 多组检验：同一列选了两次（或数据列和分组列是同一列）时直接拒绝，说明为什么不能这样比
+function sameColumnGuard(test, f, req) {
+  const bad = (msg, field) => { const e = new Error(msg); e.field = field; throw e; };
+  if (req.summary) return;
+  if (req.by !== undefined) {
+    if (!req.by) bad("请选择分组列", "by");
+    if (req.by === req.column) bad("数据列和分组列选了同一列：同一列不能既当数值又当分组。请另选一列作分组列。", "by");
+  }
+  if (Array.isArray(req.columns)) {
+    if (new Set(req.columns).size !== req.columns.length) bad("各组所在的列里有重复的列：同一批观测不是两组独立样本。", "cols");
+    return;
+  }
+  if (f.paired || (f.optPaired && req.column2)) {
+    if (f.paired && !req.column2) bad("请选择第 2 列", "col2");
+    if (req.column2 && req.column2 === req.column) bad("两列相同，配对差全为 0，无法检验。请选择另一列作为第 2 列。", "col2");
+    return;
+  }
+  if (f.col2 && req.by === undefined) {
+    if (!req.column2) bad("请选择第 2 列", "col2");
+    if (req.column2 === req.column) bad("两组选了同一列：同一批观测不是两组独立样本，无法比较。请选择另一列作为第 2 列。", "col2");
+  }
 }
 
 function analysisRequest() {
@@ -108,6 +133,7 @@ function analysisRequest() {
     else if ($("anCol2").value) req.column2 = $("anCol2").value;
   }
   if (f.prop) { req.event = $("anEvent").value; req.method = $("anMethod").value; }
+  sameColumnGuard(test, f, req);
   if (f.eq) req.equal_var = $("anEq").value === "1";
   const h0Key = { t_one: "mu0", t_two: "diff0", t_paired: "diff0", prop_one: "p0", var_one: "sigma0", sign: "m0", wilcoxon: "m0" }[test];
   if (h0Key) req[h0Key] = Number($("anH0").value);
@@ -209,28 +235,43 @@ function renderCapability(r, out) {
   if (r.ci) out.append(capCiBlock(r.ci));
 }
 
+// 各组明细：纵向表（组名、n、均值、标准差、中位数、比例），组多时在自己的框里滚动，不再拼成一长行把页面撑宽
+function groupDetailTable(r) {
+  const inp = r.input || {};
+  const cols = [["n", Array.isArray(r.n) ? r.n : null, 0], ["均值", r.means, 4], ["标准差", r.sds, 4], ["中位数", r.medians, 4], ["比例", r.props, 4]]
+    .filter(c => Array.isArray(c[1]) && c[1].length);
+  const k = Math.max(0, ...cols.map(c => c[1].length), Array.isArray(inp.groups) ? inp.groups.length : 0);
+  if (!k || (!cols.length && !(Array.isArray(inp.groups) && inp.groups.length > 2))) return null;
+  const names = Array.from({ length: k }, (_, i) => (Array.isArray(inp.groups) && inp.groups[i] !== undefined ? String(inp.groups[i]) : `第 ${i + 1} 组`));
+  const rows = names.map((g, i) => [g, ...cols.map(c => (c[1][i] === undefined || c[1][i] === null ? "—" : (typeof c[1][i] === "number" ? fmt(c[1][i], c[2] || 4) : String(c[1][i]))))]);
+  const box = el("div", { class: "grp-detail", role: "region", "aria-label": "各组明细" });
+  box.append(table(["组", ...cols.map(c => c[0])], rows));
+  return box;
+}
+
 function renderTest(r, out) {
   out.append(el("h2", {}, r.name));
-  out.append(el("p", {}, r.hypothesis));
-  out.append(el("p", {}, verdict(r.p, 1 - (r.conf > 0.5 && r.conf < 1 ? r.conf : 0.95))));
+  // 标量结果（统计量、p 值、自由度……）放在最上面，始终在视口里
   const rows = [[r.statistic.name, r.statistic.value], ["p 值", r.p]];
   if (r.df !== undefined) rows.push(["自由度", Array.isArray(r.df) ? r.df.map(v => fmt(v, 2)).join("，") : fmt(r.df, 2)]);
   if (r.estimate !== undefined) rows.push(["估计值", r.estimate]);
   if (r.ci) rows.push([`${fmt((r.ci_conf || r.conf || 0.95) * 100, r.ci_conf ? 2 : 1)}% 置信${r.alternative === "two-sided" ? "区间" : "界"}${r.ci_conf ? "（实际达到）" : ""}`, ciText(r.ci)]);
-  if (r.n !== undefined) rows.push(["样本量", Array.isArray(r.n) ? r.n.join("，") : r.n]);
-  if (r.means) rows.push(["各组均值", r.means.map(v => fmt(v)).join("，")]);
-  if (r.sds) rows.push(["各组标准差", r.sds.map(v => fmt(v)).join("，")]);
-  if (r.medians) rows.push(["各组中位数", r.medians.map(v => fmt(v)).join("，")]);
-  if (r.props) rows.push(["各组比例", r.props.map(v => fmt(v)).join("，")]);
+  if (r.n !== undefined) rows.push(["样本量", Array.isArray(r.n) ? (r.n.length <= 2 ? r.n.join("，") : `${r.n.length} 组，共 ${r.n.reduce((a, b) => a + (+b || 0), 0)}`) : r.n]);
   if (r.fisher_p !== undefined) rows.push(["Fisher 精确检验 p 值", r.fisher_p]);
   if (r.levene) rows.push(["Brown-Forsythe（Levene）p 值", r.levene.p]);
   if (r.counts) rows.push(["大于 / 小于 / 等于假设值", `${r.counts.above} / ${r.counts.below} / ${r.counts.equal}`]);
   if (r.method) rows.push(["p 值算法", r.method]);
   if (r.r2 !== undefined) rows.push(["R²（组间平方和占比）", r.r2]);
   const inp = r.input || {};
-  if (inp.groups) rows.push(["组", inp.groups.join("，")]);
   if (inp.event) rows.push(["事件", inp.event]);
-  out.append(table(["项目", "值"], rows));
+  if (Array.isArray(inp.event_counts) && inp.event_counts.length)
+    rows.push(["事件数 / 有效个数", inp.event_counts.map(c => `${c[0]} / ${c[1]}`).join("；")]);
+  const sc = table(["项目", "值"], rows); sc.classList.add("an-scalars");
+  out.append(sc);
+  out.append(el("p", {}, verdict(r.p, 1 - (r.conf > 0.5 && r.conf < 1 ? r.conf : 0.95))));
+  out.append(el("p", {}, r.hypothesis));
+  const g = groupDetailTable(r);
+  if (g) { out.append(el("h3", { class: "small" }, `各组明细（${g.querySelectorAll("tr").length - 1} 组）`)); out.append(g); }
   out.append(notesList(r.notes));
 }
 
@@ -248,9 +289,16 @@ $("anRun").onclick = async () => {
     const kind = { "/api/stats/normality": "normality", "/api/stats/capability": "capability", "/api/stats/test": "hypothesis",
       "/api/stats/capability_nonnormal": "capability", "/api/stats/sixpack": "capability", "/api/stats/rational": "capability",
       "/api/stats/tolerance": "capability" }[url];
-    out.prepend(insightBlock(r.interpretation, kind, r));
+    const ib = insightBlock(r.interpretation, kind, r);
+    // 检验：统计量和 p 值的表在最上面，智能解读跟在它后面
+    const sc = out.querySelector(".an-scalars");
+    if (sc && sc.parentNode === out) sc.insertAdjacentElement("afterend", ib); else out.prepend(ib);
   } catch (e) { fail(btn, msg, e); }
 };
 ["anKind", "anTest", "anSum", "anLayout", "anSubMode", "anTransform"].forEach(id => $(id).addEventListener("change", syncAnalysisForm));
-$("anTest").addEventListener("change", () => { const f = TEST_FORM[$("anTest").value]; $("anH0").value = f.h0Default ?? 0; });
+$("anTest").addEventListener("change", () => {
+  const f = TEST_FORM[$("anTest").value]; $("anH0").value = f.h0Default ?? 0;
+  // 换检验时第 2 列默认留空，免得沿用上一次的列（尤其是和第 1 列相同的列）
+  const c2 = $("anCol2"); if (c2) { c2.value = ""; c2._userCol = undefined; }
+});
 datasetSelect($("anDs"), fillAnalysisColumns);

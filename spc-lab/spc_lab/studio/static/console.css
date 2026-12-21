@@ -86,7 +86,15 @@ input, select, textarea { max-width:100%; width:100%; padding:7px 9px; border:1p
 input:focus, select:focus, textarea:focus { outline:none; border-color:var(--green); box-shadow:0 0 0 3px rgba(39,102,80,.12); }
 select:not([multiple]) { appearance:none; padding-right:28px;
   background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%237b877e' fill='none' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center; }
-.row { display:flex; gap:10px; } .row > div { flex:1; min-width:0; }
+/* 参数行：放不下就自动换行；每个字段至少留够显示 0.0027、1e-4 这类值的宽度，标签不被挤成一字一行 */
+.row { display:flex; flex-wrap:wrap; gap:0 10px; align-items:flex-end; }
+.row > div { flex:1 1 var(--field-min, 92px); min-width:min(var(--field-min, 92px), 100%); }
+/* 参数网格（字段多、个数随方法变的参数区用）：按可用宽度自动排几列 */
+.pgrid { display:grid; grid-template-columns:repeat(auto-fill, minmax(min(var(--field-min, 128px), 100%), 1fr)); gap:0 10px; align-items:end; }
+.pgrid > div { min-width:0; }
+.row label, .pgrid label { overflow-wrap:break-word; word-break:normal; line-break:auto; }
+.row input[type=number], .pgrid input[type=number] { min-width:84px; }
+select { min-width:0; text-overflow:ellipsis; }
 .hidden { display:none !important; }
 button { padding:8px 14px; border-radius:7px; border:1px solid #d6ded7; background:#fff; color:var(--ink); font:inherit; cursor:pointer; }
 button:hover { border-color:var(--green); color:var(--green); }
@@ -101,7 +109,7 @@ button:disabled { opacity:.55; cursor:progress; }
 .chart-item > select:first-child { flex:1 1 160px; min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .chart-item .libparams { display:flex; flex-wrap:wrap; gap:6px; min-width:0; max-width:100%; }
 .chart-item .hint { flex:1 1 100%; min-width:0; overflow-wrap:anywhere; }
-.chart-item input[type=number] { width:72px; }
+.chart-item input[type=number] { width:96px; min-width:84px; }
 .chart-item .x { margin-left:auto; padding:2px 8px; }
 .chart-item .param { display:inline-flex; gap:4px; align-items:center; }
 .chart-item .hint { color:var(--muted); font-size:12px; }
@@ -110,6 +118,17 @@ button:disabled { opacity:.55; cursor:progress; }
 .msg { margin-top:10px; font-size:13px; color:var(--muted); } .msg.err { color:var(--bad); }
 .small { font-size:12px; color:var(--muted); }
 .scroll { overflow-x:auto; }
+/* 结果区：任何结果都不能把整页撑宽，太宽的表格、长行在结果区里横向滚动 */
+.grid2 > * { min-width:0; }
+.panel { min-width:0; max-width:100%; }
+[id$="Out"], .result-box { min-width:0; max-width:100%; overflow-x:auto; overflow-wrap:anywhere; }
+[id$="Out"] table td.wrap, [id$="Out"] table td.left { white-space:normal; overflow-wrap:anywhere; }
+/* 检验结果：统计量、p 值、自由度放在最上面；各组明细是纵向表，组多时在自己的框里滚动 */
+.an-scalars { margin:6px 0 10px; }
+.an-scalars td:last-child { font-variant-numeric:tabular-nums; }
+.grp-detail { max-height:340px; overflow:auto; border:1px solid var(--line); border-radius:7px; margin:6px 0 10px; }
+.grp-detail table { margin:0; }
+.grp-detail th { position:sticky; top:0; z-index:1; }
 textarea { resize:vertical; }
 label.check { display:flex; gap:6px; align-items:center; color:var(--ink); margin-top:12px; }
 label.check input { width:auto; }

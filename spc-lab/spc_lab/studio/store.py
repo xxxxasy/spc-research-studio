@@ -80,10 +80,20 @@ class Dataset:
             out.append(s)
         return out
 
+    def roles(self) -> Dict[str, str]:
+        """各列的角色（测量 / 分组 / 编号 / 时间……），页面自动选列时用；列变了就重算。"""
+        key = tuple((k, id(v), len(v)) for k, v in self.columns.items())
+        cache = getattr(self, "_roles_cache", None)
+        if not cache or cache[0] != key:
+            from .colroles import roles
+            cache = (key, roles(self.columns))
+            self._roles_cache = cache
+        return dict(cache[1])
+
     def info(self) -> Dict[str, Any]:
         return {"id": self.id, "name": self.name, "source": self.source, "rows": self.rows,
                 "cols": len(self.columns), "columns": list(self.columns), "meta": self.meta,
-                "numeric": [c for c in self.columns if self.is_numeric(c)]}
+                "numeric": [c for c in self.columns if self.is_numeric(c)], "roles": self.roles()}
 
 
 def _cells(ds: Dataset) -> int:

@@ -228,7 +228,7 @@ class KDEChart(MLChart):
     detects = "落在低密度区域的观测"
     reference = "Parzen (1962)；Scott (1992)《Multivariate Density Estimation》"
     note = "异常分 = −ln 平均核值 = −ln[(1/m)Σ exp(−‖x−x_i‖²/(2b²))]，带宽 b = 倍数 × m^(−1/(p+4))（Scott 规则）。"
-    PARAMS = (Param("bw_scale", 1.0, "带宽倍数", "越小越贴合训练数据，越大越平滑", lo=0.05, hi=10.0),) + _common(200, 3000)
+    PARAMS = (Param("bw_scale", 1.0, "核密度带宽倍数", "越小越贴合训练数据，越大越平滑", lo=0.05, hi=10.0),) + _common(200, 3000)
 
     def _train(self, Z, rng):
         m, p = Z.shape

@@ -40,7 +40,7 @@ html.fs-dark .figure .ftitle .btn-small:hover { background:#30363d; }
 .legend span::before { border-radius:2px; }
 
 /* 弹出菜单 */
-.fs-pop { position:fixed; z-index:1000; min-width:220px; max-width:440px; background:#fff; border:1px solid #dfe5e0; border-radius:10px;
+.fs-pop { position:fixed; z-index:1000; max-height:calc(100vh - 16px); overflow:auto; min-width:220px; max-width:440px; background:#fff; border:1px solid #dfe5e0; border-radius:10px;
   box-shadow:0 10px 30px rgba(20,35,28,.14), 0 2px 6px rgba(20,35,28,.06); padding:6px; font-size:13px; color:#24392f; }
 .fs-pop-wide { width:420px; }
 .fs-pop-h { font-weight:600; font-size:12.5px; color:#5d6b62; padding:6px 8px 4px; }

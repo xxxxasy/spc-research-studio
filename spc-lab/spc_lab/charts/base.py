@@ -39,10 +39,10 @@ class Param:
     choices: Tuple[str, ...] = field(default_factory=tuple)
 
     def disp(self) -> str:
-        """报错里用的名字：界面上的中文名 + 内部名，例如“训练轮数（epochs）”；没有可读的中文名时写“参数 epochs ”。"""
+        """报错里用的名字：界面上看得到的中文名，例如“训练轮数”；没有可读的中文名时才写“参数 epochs ”。"""
         lab = (self.label or "").strip()
         if lab and lab != self.name and "$" not in lab and "\\" not in lab:
-            return f"{lab}（{self.name}）"
+            return lab if "\u4e00" <= lab[-1] <= "\u9fff" or lab[-1] in "）」”" else lab + " "
         return f"参数 {self.name} "
 
     def coerce(self, v: Any) -> Any:

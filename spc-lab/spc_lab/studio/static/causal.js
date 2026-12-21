@@ -74,6 +74,9 @@
     const t = svgEl("text", { x, y, "text-anchor": anchor, style }); t.textContent = s; return t;
   };
   const msg = (text, cls = "") => { const m = $("causalMsg"); m.className = "msg " + cls; m.textContent = text; };
+  // 结果状态（resultstate.js）：方程改了还没解析、解析失败（例如同期方程有环）时，图、生成顺序和相关预览都标“旧结果”
+  const RS = (fn) => { if (typeof ResultState !== "undefined") try { fn(ResultState); } catch (e) { console.error(e); } };
+  const markFresh = () => RS(r => { r.begin("causal"); r.done("causal"); });
   const nodeByName = (nm) => S.nodes.find((n) => n.name === nm);
   const edgeKey = (e) => `${e.from}>${e.to}>${e.lag || 0}`;
   const edgeName = (e) => `${e.from} → ${e.to}${e.lag ? `（滞后 ${e.lag} 期）` : ""}`;
@@ -90,7 +93,7 @@
     }
     box.innerHTML = "";
     const grid = el("div", { class: "causal-grid" });
-    const left = el("section"), right = el("section");
+    const left = el("section", { id: "causalLeft" }), right = el("section");
 
     // 左：模板、方程、样本量、故障
     const p1 = el("div", { class: "panel" });
@@ -227,6 +230,8 @@
     $("causalEditor").classList.add("hidden");
     draw();
     save();
+    S.textDirty = false;
+    markFresh();
   }
 
   async function parseText() {
@@ -237,7 +242,7 @@
       applyModel(r);
       msg(`已解析：${r.variables.length} 个变量。`);
       preview(true);
-    } catch (e) { msg(e.message, "err"); }
+    } catch (e) { msg(e.message, "err"); RS(r => r.failed("causal")); }
     btn.disabled = false;
   }
 
@@ -800,7 +805,8 @@
       renderPreview(r, note);
     } catch (e) {
       if (seq !== S.pseq) return;
-      $("causalPreview").innerHTML = ""; $("causalWarn").innerHTML = "";
+      RS(r => r.failed("causal"));
+      $("causalWarn").innerHTML = "";
       $("causalWarn").append(el("div", { class: "msg err" }, e.message));
     }
   }
@@ -877,6 +883,7 @@
     box.append(el("h2", { style: "margin-top:10px" }, "相关系数矩阵（预览样本）"));
     const sc = el("div", { class: "scroll" }); sc.append(corrTable(r.corr)); box.append(sc);
     box.append(el("p", { class: "small" }, "相关来自因果结构：链式和分叉中变量相关，汇合结构中两个原因彼此不相关。预览只用较短样本，数字有抽样波动。"));
+    if (!S.textDirty) markFresh();   // 方程改了还没重新解析时，预览虽然更新了，图仍是旧的，继续标旧
   }
 
   // ---------------------------------------------------------------- 生成数据集
@@ -961,7 +968,7 @@
     $("causalParse").onclick = parseText;
     $("causalSave").onclick = saveDataset;
     $("causalText").addEventListener("keydown", (e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); parseText(); } });
-    $("causalText").addEventListener("input", () => { $("causalTpl").value = ""; });
+    $("causalText").addEventListener("input", () => { $("causalTpl").value = ""; S.textDirty = true; });
     $("causalTpl").onchange = () => applyTemplate($("causalTpl").value);
     $("causalAddVar").onclick = addVariable;
     $("causalAddEdge").onclick = () => setEdgeMode(!S.addEdge);

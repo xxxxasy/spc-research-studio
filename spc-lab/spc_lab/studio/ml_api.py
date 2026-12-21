@@ -226,7 +226,7 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
     if n > MAX_ROWS:
         raise InputError(f"最多 {MAX_ROWS} 行")
     p = X.shape[1]
-    phase1 = _num(req, "phase1", max(40, n // 2), 30, n, int)
+    phase1 = _num(req, "phase1", max(40, n // 2), 30, n, int, label="第一阶段行数")
     holdout = _num(req, "holdout", 0.3, 0.0, 0.6)
     target = _num(req, "target_arl0", 370.0 if p == 1 else 200.0, 10, 5000)
     n_paths = _num(req, "n_paths", 2000, 200, 20000, int)
@@ -317,7 +317,31 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
            "explain": explain, "tree": _safe_tree(chart, names), "sensitivity": sens, "contrib": contrib, "notes": notes,
            "train_info": {k: v for k, v in (getattr(chart, "train_info", None) or {}).items() if k in ("epochs_run", "n_val", "sizes")}
            or None}
+    out["settings"] = _settings(chart)
     return out
+
+
+def _settings(chart) -> Dict[str, Any]:
+    """这次实际用的方法设置：每个参数的界面名字和取值；自定义神经网络另记模板名、结构来源和结构摘要。
+    结果标题和报告据此写明真正跑的是什么（例如 KPCA 用的是 SPE 还是 T²），不只写方法的总称。"""
+    items = []
+    for pp in chart.PARAMS:
+        v = chart.params.get(pp.name)
+        items.append({"name": pp.name, "label": pp.label, "value": v if not isinstance(v, float) else _r(v),
+                      "kind": pp.kind, "default": v == pp.default})
+    st: Dict[str, Any] = {"params": items}
+    if getattr(chart, "key", "") == "nn_custom":
+        from . import nnarch
+        arch = chart.params.get("arch") or ""
+        tpl = chart.params.get("template")
+        t = nnarch.TEMPLATES.get(tpl, {})
+        layers = [str(layer.get("type")) for layer in (chart.spec.get("layers") or [])]
+        st["nn"] = {"source": "json" if arch else "template", "template": tpl,
+                    "template_title": t.get("title") or t.get("name") or tpl,
+                    "task": chart.spec.get("task"), "window": chart.spec.get("window"),
+                    "layers": layers, "n_layers": len(layers),
+                    "arch_hash": __import__("hashlib").sha1(arch.encode("utf-8")).hexdigest()[:6] if arch else None}
+    return st
 
 
 ROUTES = {"/api/ml/monitor": ml_monitor}
