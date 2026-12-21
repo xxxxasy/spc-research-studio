@@ -146,14 +146,32 @@ def install_zip(path: Path, replace: bool = False) -> str:
 
 
 # ====================================================================== 加载
+def _drop_modules() -> None:
+    """把插件模块从 sys.modules 里拿掉，下次加载时重新执行插件代码。已经登记的控制图类仍引用自己的模块，照常能用。"""
+    for m in [m for m in sys.modules if m == PKG or m.startswith(PKG + ".")]:
+        sys.modules.pop(m, None)
+
+
 def _unload() -> None:
     from ..charts import REGISTRY
     for key, cls in list(_STATE["keys"].items()):
         if REGISTRY.get(key) is cls:
             REGISTRY.pop(key, None)
     _STATE["keys"] = {}
-    for m in [m for m in sys.modules if m == PKG or m.startswith(PKG + ".")]:
-        sys.modules.pop(m, None)
+    _drop_modules()
+
+
+def _swap(staged: Dict[str, Any]) -> None:
+    """一次性把控制图库换成新读到的插件图：先放进新的，再拿掉这次没有了的旧图。
+    这样正在跑的扫描、ARL 评价在重读期间随时查控制图库都查得到（要么是旧类，要么是新类），不会出现“查无此图”的空档。"""
+    from ..charts import REGISTRY
+    old = dict(_STATE["keys"])
+    for key, cls in staged.items():       # dict 的单个赋值是原子的
+        REGISTRY[key] = cls
+    for key, cls in old.items():
+        if key not in staged and REGISTRY.get(key) is cls:
+            REGISTRY.pop(key, None)
+    _STATE["keys"] = dict(staged)
 
 
 def _meta(folder: Path) -> Dict[str, Any]:
@@ -164,8 +182,13 @@ def _meta(folder: Path) -> Dict[str, Any]:
         return {}
 
 
-def _load_one(folder: Path) -> Dict[str, Any]:
+def _load_one(folder: Path, staged: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """读一个插件文件夹。控制图先放进 staged（还没登记到控制图库），全部读完后由 _swap 一次性换进去。
+    不传 staged 时（旧用法）读完直接换进去。"""
     from ..charts import REGISTRY
+    direct = staged is None
+    staged = {} if direct else staged
+    mine: Dict[str, Any] = {}
     from ..charts.base import Chart
     from ..engine.calcache import builtin_methods
     name = folder.name
@@ -201,15 +224,17 @@ def _load_one(folder: Path) -> Dict[str, Any]:
         old = REGISTRY.get(key)
         if key in builtin or (old is not None and getattr(old, "origin", "builtin") != "local_plugin"):
             raise ValueError(f"控制图编号 {key} 和控制图库里已有的方法重名，请在插件里换一个编号")
-        if key in _STATE["keys"]:
+        if key in staged or key in mine:
             raise ValueError(f"控制图编号 {key} 已被另一个本机插件用了")
         cls.origin = "local_plugin"
         cls.plugin_name = name
-        REGISTRY[key] = cls
-        _STATE["keys"][key] = cls
+        mine[key] = cls
         info["charts"].append({"key": key, "title": getattr(cls, "title", key),
                                "diagnosis": callable(getattr(cls, "diagnose_state", None)),
                                "coldstart": callable(getattr(cls, "coldstart", None))})
+    staged.update(mine)                     # 这个插件全部图都没问题才放进去
+    if direct:
+        _swap({**_STATE["keys"], **staged})
     info["ok"] = True
     return info
 
@@ -219,10 +244,14 @@ def load_all(force: bool = False) -> Dict[str, Any]:
     with _LOCK:
         if _STATE["loaded"] and not force:
             return status()
-        _unload()
-        _STATE.update(loaded=True, plugins=[], errors=[])
+        _drop_modules()                    # 只让插件代码重新执行；控制图库里的旧图先留着，读完再一次性替换
+        plugins: List[Dict[str, Any]] = []
+        errors: List[str] = []
+        staged: Dict[str, Any] = {}
         if not enabled():
-            _STATE["errors"].append("多用户服务器模式下不加载本机插件（需要时设置 SPC_LAB_PLUGINS=1）")
+            _swap({})
+            _STATE.update(loaded=True, plugins=[],
+                          errors=["多用户服务器模式下不加载本机插件（需要时设置 SPC_LAB_PLUGINS=1）"])
             return status()
         d = _ensure_dir()
         try:
@@ -233,7 +262,7 @@ def load_all(force: bool = False) -> Dict[str, Any]:
             try:
                 install_zip(z)
             except (OSError, ValueError, zipfile.BadZipFile) as e:
-                _STATE["errors"].append(f"{z.name}：解压失败（{e}）")
+                errors.append(f"{z.name}：解压失败（{e}）")
         extra = [Path(x) for x in os.environ.get("SPC_LAB_PLUGIN_EXTRA", "").split(os.pathsep) if x]
         try:
             folders = sorted(p for p in d.iterdir()
@@ -244,18 +273,18 @@ def load_all(force: bool = False) -> Dict[str, Any]:
         folders = [f for f in extra if (f / "__init__.py").is_file()] + [f for f in folders if f.name not in names]
         for f in folders:
             if not _NAME_RE.match(f.name):
-                _STATE["errors"].append(f"{f.name}：文件夹名须以字母开头，只含字母、数字、下划线")
+                errors.append(f"{f.name}：文件夹名须以字母开头，只含字母、数字、下划线")
                 continue
             try:
-                _STATE["plugins"].append(_load_one(f))
+                plugins.append(_load_one(f, staged))
             except BaseException as e:   # 插件出错不影响控制台本身
                 if isinstance(e, (KeyboardInterrupt, SystemExit)):
                     raise
-                _STATE["errors"].append(f"{f.name}：没加载上（{type(e).__name__}: {e}）")
-                _STATE["plugins"].append({"name": f.name, "title": _meta(f).get("name") or f.name, "path": str(f),
+                errors.append(f"{f.name}：没加载上（{type(e).__name__}: {e}）")
+                plugins.append({"name": f.name, "title": _meta(f).get("name") or f.name, "path": str(f),
                                           "charts": [], "ok": False, "error": f"{type(e).__name__}: {e}"})
-                for key in [k for k, c in _STATE["keys"].items() if getattr(c, "plugin_name", None) == f.name]:
-                    _drop(key)
+        _swap(staged)
+        _STATE.update(loaded=True, plugins=plugins, errors=errors)
         return status()
 
 
