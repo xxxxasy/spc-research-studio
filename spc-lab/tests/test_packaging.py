@@ -601,6 +601,8 @@ class LauncherPackagingTests(KeepStoreClean):
         stop.set()   # 万一有图形界面，小窗口也会立即关闭
         with env(DISPLAY=None):
             result = self.app.run_control_window("http://127.0.0.1:1/", stop, "zh")
+        import gc
+        gc.collect()   # 在主线程里回收 Tk 对象，别留给后面测试里网页服务的线程（Windows 上会崩溃）
         self.assertIsInstance(result, bool)
         self.assertTrue(stop.is_set())
 

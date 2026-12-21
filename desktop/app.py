@@ -492,6 +492,11 @@ def run_control_window(url: str, stop: threading.Event, lang: str = "zh") -> boo
     except KeyboardInterrupt:
         pass
     stop.set()
+    # 在创建 Tk 的这个线程里把窗口对象回收掉。否则它们可能在别的线程（例如网页服务的线程）里被垃圾回收，
+    # Tcl 会报“async handler deleted by the wrong thread”并让整个程序崩溃（Windows 上是 0x80000003）。
+    del frame, row, root
+    import gc
+    gc.collect()
     return True
 
 
