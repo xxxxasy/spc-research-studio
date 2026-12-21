@@ -165,6 +165,12 @@ def _static_file(path: str):
     return None
 
 
+
+# 页面安全策略：脚本只认本程序自己的 /static 文件，不允许内嵌脚本和 on* 事件属性（项目文件里夹带的脚本因此不会运行）；
+# 样式仍允许内嵌（界面大量用 style 属性），图片只认本机、data: 和 blob:，不连别的网站，不嵌插件。
+CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
+       "connect-src 'self'; object-src 'none'; base-uri 'self'")
+
 class Handler(BaseHTTPRequestHandler):
     server_version = "SPCConsole/0.2"
     timeout = 60   # 连接上读写超时（秒）：半开的连接不会一直占着线程
@@ -201,9 +207,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-SPC-Build", BUILD_ID)
         self.send_header("X-Content-Type-Options", "nosniff")
-        self.send_header("Content-Security-Policy",
-                         "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-                         "img-src 'self' data: blob:; connect-src 'self'")
+        self.send_header("Content-Security-Policy", CSP)
         self.end_headers()
         self.wfile.write(body)
 

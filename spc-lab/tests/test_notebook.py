@@ -356,7 +356,8 @@ class PageWiringTests(unittest.TestCase):
         self.assertIn('id="notebookBox"', self.html)
         self.assertIn('data-tab="notebook"', self.html)
         self.assertIn('<script src="/static/notebook.js"></script>', self.html)
-        loop = re.search(r'for \(const name of \[([^\]]*)\]', self.html).group(1)
+        boot = (STATIC / "boot.js").read_text("utf-8")      # 启动顺序在 boot.js（index.html 不再有内嵌脚本）
+        loop = re.search(r'for \(const name of \[([^\]]*)\]', boot).group(1)
         self.assertIn('"notebookInit"', loop)
         self.assertLess(loop.index("notebookInit"), loop.index("initTabs"))   # 先挂好监听再切页
         self.assertIn('notebook: "研究笔记本"', (STATIC / "common.js").read_text("utf-8"))

@@ -1184,6 +1184,7 @@
 
 <script src="/static/account.js"></script>
 <script src="/static/i18n.js"></script>
+<script src="/static/sanitize.js"></script>
 <script src="/static/mathtext.js"></script>
 <script src="/static/mathui.js"></script>
 <script src="/static/common.js"></script>
@@ -1237,13 +1238,6 @@
 <script src="/static/datapreview.js"></script>
 <script src="/static/analysislog.js"></script>
 <script src="/static/ux.js"></script>
-<script>
-// 每个模块单独启动：某一个出错（比如浏览器还拿着旧文件）也不会让整页停摆
-for (const name of ["dockInit", "flowInit", "helpInit", "notebookInit", "initTabs", "causalInit", "methodInit", "healthInit", "paperInit", "reproInit", "knowledgeInit"]) {
-  try { if (typeof window[name] === "function") window[name](); else console.warn("缺少模块：" + name + "（请关掉旧窗口重新启动控制台）"); }
-  catch (e) { console.error(name, e); }
-}
-refreshDatasets().catch(() => {});
-</script>
+<script src="/static/boot.js"></script>
 </body>
 </html>

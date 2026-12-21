@@ -40,9 +40,9 @@ class UxStaticTests(unittest.TestCase):
         order = script_order()
         assert order.index("canvaskit.js") == order.index("figstyle.js") + 1
         # ux.js 要在 report/projectx/update 之后、页面初始化（initTabs）之前，侧栏新加的按钮才会被绑定
-        assert order[-3:] == ["datapreview.js", "analysislog.js", "ux.js"]
-        html = read("index.html")
-        assert html.index('src="/static/ux.js"') < html.index('"initTabs"')
+        # 页面初始化（initTabs 等）在最后的 boot.js 里（index.html 不再有内嵌脚本）
+        assert order[-4:] == ["datapreview.js", "analysislog.js", "ux.js", "boot.js"]
+        assert '"initTabs"' in read("boot.js") and '"initTabs"' not in read("index.html")
 
 
 

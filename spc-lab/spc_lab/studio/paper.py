@@ -133,8 +133,13 @@ def _s(v: Any, n: int, keep_newlines: bool = True) -> str:
 
 
 _SVG_BAD = [re.compile(r"<script\b.*?</script\s*>", re.S | re.I), re.compile(r"<script\b[^>]*/>", re.I),
-            re.compile(r"\son[a-zA-Z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)"),
-            re.compile(r"<foreignObject\b.*?</foreignObject\s*>", re.S | re.I)]
+            re.compile(r"<script\b.*", re.S | re.I),     # 没有结束标签的 script：后面全部不要
+            # 事件属性：前面可以是空白、斜杠（<image/onerror=…>）或上一个属性的引号
+            re.compile(r"(?<=[\s/\"'])on[a-zA-Z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I),
+            re.compile(r"<foreignObject\b.*?</foreignObject\s*>", re.S | re.I),
+            re.compile(r"<(iframe|object|embed|animate|animateMotion|animateTransform|set)\b.*?(</\1\s*>|/>)", re.S | re.I)]
+# 链接只留图内的 #id 和 PNG/JPEG 图片数据；别的（javascript:、实体编码的写法、外部地址）都换成 #
+_SVG_HREF = re.compile(r"((?:xlink:)?href\s*=\s*)([\"'])(.*?)\2", re.S | re.I)
 
 
 def clean_svg(svg: Any) -> str:
@@ -150,7 +155,8 @@ def clean_svg(svg: Any) -> str:
         raise InputError("图须为 SVG（以 <svg 开头）")
     for rx in _SVG_BAD:      # 去掉脚本与事件属性：文件会被别的软件打开
         s = rx.sub("", s)
-    s = re.sub(r"(href\s*=\s*[\"'])\s*javascript:[^\"']*", r"\1#", s, flags=re.I)
+    s = _SVG_HREF.sub(lambda m: m.group(0) if re.match(r"#[\w.:-]*$|data:image/(png|jpe?g);base64,[A-Za-z0-9+/=\s]*$", m.group(3).strip())
+                      else f"{m.group(1)}{m.group(2)}#{m.group(2)}", s)
     if "xmlns=" not in s[:400]:
         s = s.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
     return s
