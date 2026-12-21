@@ -280,6 +280,13 @@ class _Ctx:
             dx = np.diff(x)
             if np.any(dx < 0):
                 raise InputError("事件时刻须按先后顺序排列（不能减小）")
+            if self.chart == "g":
+                # G 图的量是“两次事件之间没有发生事件的机会数”（几何分布，从 0 起）：
+                # 相邻两次事件的机会序号相减得到间隔 Y，中间没有事件的机会数 X = Y − 1
+                if np.any(dx < 1) or np.any(np.abs(dx - np.round(dx)) > 1e-9):
+                    raise InputError("G 图按事件所在的机会序号相减：序号须为整数且严格递增"
+                                     "（同一个机会不能记两次事件）")
+                dx = dx - 1
             self.x = np.concatenate([[np.nan], dx])
         self.annotations = annotations(req.get("annotations"))
 
@@ -481,11 +488,31 @@ def _signals(out: Dict[str, Any], phase1: Optional[int], which: str, already: se
     return sorted(pts)
 
 
+def _all_given(ctx: "_Ctx") -> bool:
+    """控制限需要的参数是否全部由用户给定（这时不从数据估计任何量）。"""
+    c = ctx.chart
+    if c in ("imr", "mr", "xbar_r", "xbar_s", "ewma", "cusum", "ma"):
+        return ctx.mu is not None and ctx.sigma is not None
+    if c in ("p", "np", "u", "c", "laney_p", "laney_u"):
+        return ctx.p0 is not None and c not in ("laney_p", "laney_u")   # Laney 的 σz 总是从数据估计
+    if c == "g":
+        return ctx.p0 is not None
+    if c == "t":
+        return ctx.req.get("t_dist", "weibull") == "exponential" and ctx.mu is not None
+    if c in ("np_sign", "np_wilcoxon"):
+        return _opt_float(ctx.req, "theta0") is not None
+    return False
+
+
 def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     chart = req.get("chart")
     if chart == "pareto":
         return _pareto(req)
     ctx = _Ctx(req)
+    phase1_ignored = None
+    if ctx.phase1 and _all_given(ctx):
+        # 全部参数都给定时控制限不从数据估计：没有第一阶段，整张图都是第二阶段（监控）
+        phase1_ignored, ctx.phase1 = ctx.phase1, None
     excl = [i - 1 for i in parse_points(req.get("exclude"))]
     if excl and chart not in EXCLUDABLE:
         raise InputError("这种图不支持剔除点")
@@ -535,6 +562,9 @@ def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     if ctx.transform:
         out["transform"] = ctx.transform
     out["limits_from"] = "known" if any(v is not None for v in (ctx.mu, ctx.sigma, ctx.p0)) else "estimate"
+    out["params_given"] = "all" if _all_given(ctx) else ("partial" if out["limits_from"] == "known" else "none")
+    if phase1_ignored:
+        out["phase1_ignored"] = phase1_ignored
     out["annotations"] = ctx.annotations
     out["axis"] = {"x": _x_title(req, chart), "unit": ctx.unit()}
     keys = ("column", "columns", "by", "size", "size_column", "count_column", "phase1", "mu", "sigma", "p0", "rules",

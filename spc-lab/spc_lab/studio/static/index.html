@@ -466,7 +466,7 @@
     <div id="ccMaBox" class="hidden"><label for="ccSpan">移动平均的跨度 w</label><input id="ccSpan" type="number" min="2" max="50" step="1" value="3"></div>
     <div id="ccRareBox" class="hidden">
       <label for="ccEventInput">这一列是</label>
-      <select id="ccEventInput"><option value="gaps">两次事件之间的间隔（数量或时间）</option><option value="stamps">每次事件发生的时刻或累计数（自动相减）</option></select>
+      <select id="ccEventInput"><option value="gaps">两次事件之间的间隔（G 图：中间没有事件的机会数，从 0 起；T 图：时间）</option><option value="stamps">每次事件所在的机会序号或时刻（自动相减；G 图再减 1）</option></select>
       <div id="ccGBox"><label for="ccGLimits">G 图的控制限</label>
         <select id="ccGLimits"><option value="prob">概率限（几何分布，中心线为中位数）</option><option value="benneyan">Benneyan 3σ 限（中心线为均值）</option></select></div>
       <div id="ccTBox" class="hidden"><label for="ccTDist">T 图的分布</label>

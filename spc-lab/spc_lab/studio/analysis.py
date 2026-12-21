@@ -222,6 +222,10 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
             res = stats.mann_whitney(x, y, alt, conf)
     except stats.StatsError as e:
         raise InputError(str(e))
+    try:
+        info["data"] = _data_summary(ds, req, kind)
+    except Exception:     # 说明性信息，算不出来不影响检验结果
+        pass
     res.setdefault("conf", conf)        # 每种检验都带回用户的置信水平：界面结论句与解读按同一个 α = 1 − conf
     for k in ("column", "column2", "by"):
         if req.get(k):
@@ -229,6 +233,42 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
     res["input"] = info
     res["interpretation"] = interpret.hypothesis(res)
     return res
+
+
+def _data_summary(ds: Dataset, req: Dict[str, Any], kind: str) -> Dict[str, Any]:
+    """原始行数、因缺失去掉的个数和有效 n（每个检验都报告，界面和解读据此写明用了多少数据）。"""
+    rows = ds.rows() if callable(getattr(ds, "rows", None)) else len(next(iter(ds.columns.values())))
+    c1, c2, by = req.get("column"), req.get("column2"), req.get("by")
+    fin = lambda name: np.isfinite(ds.numeric(name)) if ds.is_numeric(name) else np.array([v != "" for v in ds.text(name)])
+    out: Dict[str, Any] = {"rows": int(rows)}
+    if kind in ("t_paired",) or (kind == "wilcoxon" and c2):
+        a, b = fin(c1), fin(c2)
+        both = a & b
+        out.update(pairs=int(both.sum()), excluded_pairs=int(rows - both.sum()), columns=[c1, c2])
+        out["text_zh"] = (f"原始 {rows} 行，按行配对（同一行的「{c1}」与「{c2}」为一对，差 = 第 1 列 − 第 2 列）；"
+                          f"{rows - int(both.sum())} 行至少一列缺失被去掉，有效 {int(both.sum())} 对。")
+        out["text_en"] = (f"{rows} rows, paired by row ('{c1}' with '{c2}' in the same row, difference = column 1 − column 2); "
+                          f"{rows - int(both.sum())} row(s) with a missing value dropped, {int(both.sum())} pairs used.")
+    elif by:
+        a = fin(c1)
+        g = np.array([v is not None for v in _labels(ds, by)])
+        out.update(missing_value=int((~a).sum()), missing_group=int((a & ~g).sum()), used=int((a & g).sum()))
+        out["text_zh"] = (f"原始 {rows} 行；数据列「{c1}」缺失 {int((~a).sum())} 个，分组列「{by}」缺失 {int((a & ~g).sum())} 个，"
+                          f"有效 {int((a & g).sum())} 个观测。")
+        out["text_en"] = (f"{rows} rows; '{c1}' missing {int((~a).sum())}, group column '{by}' missing {int((a & ~g).sum())}; "
+                          f"{int((a & g).sum())} observations used.")
+    else:
+        cols = req.get("columns") if isinstance(req.get("columns"), list) else [c for c in (c1, c2) if c]
+        parts_z, parts_e, per = [], [], []
+        for c in cols:
+            a = fin(c)
+            per.append({"column": c, "missing": int((~a).sum()), "used": int(a.sum())})
+            parts_z.append(f"「{c}」缺失 {int((~a).sum())} 个、有效 {int(a.sum())} 个")
+            parts_e.append(f"'{c}' missing {int((~a).sum())}, used {int(a.sum())}")
+        out["columns"] = per
+        out["text_zh"] = f"原始 {rows} 行；" + "；".join(parts_z) + "。"
+        out["text_en"] = f"{rows} rows; " + "; ".join(parts_e) + "."
+    return out
 
 
 def tests_list(req: Dict[str, Any] = None) -> Dict[str, Any]:

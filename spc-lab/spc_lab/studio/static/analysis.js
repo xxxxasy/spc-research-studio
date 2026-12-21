@@ -215,14 +215,23 @@ function renderTest(r, out) {
   out.append(el("p", {}, verdict(r.p, 1 - (r.conf > 0.5 && r.conf < 1 ? r.conf : 0.95))));
   const rows = [[r.statistic.name, r.statistic.value], ["p 值", r.p]];
   if (r.df !== undefined) rows.push(["自由度", Array.isArray(r.df) ? r.df.map(v => fmt(v, 2)).join("，") : fmt(r.df, 2)]);
-  if (r.estimate !== undefined) rows.push(["估计值", r.estimate]);
-  if (r.ci) rows.push([`${fmt((r.ci_conf || r.conf || 0.95) * 100, r.ci_conf ? 2 : 1)}% 置信${r.alternative === "two-sided" ? "区间" : "界"}${r.ci_conf ? "（实际达到）" : ""}`, ciText(r.ci)]);
-  if (r.n !== undefined) rows.push(["样本量", Array.isArray(r.n) ? r.n.join("，") : r.n]);
+  if (r.estimate !== undefined) rows.push([r.estimate_label ? `估计值（${r.estimate_label}）` : "估计值", r.estimate]);
+  if (r.ci && !(r.ci[0] === null && r.ci[1] === null)) {
+    // 单侧界：另一端用参数的取值范围（比例为 0 / 1，比例差为 −1 / 1，标准差为 0），不写 −∞
+    const rg = r.param_range || [null, null];
+    const ci = [r.ci[0] === null ? rg[0] : r.ci[0], r.ci[1] === null ? rg[1] : r.ci[1]];
+    const side = r.alternative === "two-sided" ? "" : r.ci[0] === null ? `（单侧上限 ${fmt(r.ci[1])}）` : `（单侧下限 ${fmt(r.ci[0])}）`;
+    rows.push([`${fmt((r.ci_conf || r.conf || 0.95) * 100, r.ci_conf ? 2 : 1)}% 置信${r.alternative === "two-sided" ? "区间" : "界"}${r.ci_conf ? "（实际达到）" : ""}${r.ci_method ? `（${r.ci_method}）` : ""}`, ciText(ci) + side]);
+  }
+  if (r.n !== undefined) rows.push([r.n_total !== undefined && r.n_total !== r.n ? "有效样本量（去掉等于假设值的）" : "样本量", Array.isArray(r.n) ? r.n.join("，") : r.n]);
+  if (r.n_total !== undefined && r.n_total !== r.n) rows.push(["原始个数", r.n_total]);
+  if (r.ci && r.ci[0] === null && r.ci[1] === null && r.ci_max_conf) rows.push(["置信区间", `给不出（最多只能达到 ${fmt(r.ci_max_conf * 100, 4)}%）`]);
   if (r.means) rows.push(["各组均值", r.means.map(v => fmt(v)).join("，")]);
   if (r.sds) rows.push(["各组标准差", r.sds.map(v => fmt(v)).join("，")]);
   if (r.medians) rows.push(["各组中位数", r.medians.map(v => fmt(v)).join("，")]);
   if (r.props) rows.push(["各组比例", r.props.map(v => fmt(v)).join("，")]);
-  if (r.fisher_p !== undefined) rows.push(["Fisher 精确检验 p 值", r.fisher_p]);
+  if (r.fisher_p !== undefined) rows.push(["Fisher 精确检验 p 值" + (r.primary === "fisher" ? "（主要结论）" : ""), r.fisher_p]);
+  if (r.z_p !== undefined && r.primary === "fisher") rows.push(["z 检验 p 值（正态近似，仅供参考）", r.z_p]);
   if (r.levene) rows.push(["Brown-Forsythe（Levene）p 值", r.levene.p]);
   if (r.counts) rows.push(["大于 / 小于 / 等于假设值", `${r.counts.above} / ${r.counts.below} / ${r.counts.equal}`]);
   if (r.method) rows.push(["p 值算法", r.method]);
@@ -230,6 +239,7 @@ function renderTest(r, out) {
   const inp = r.input || {};
   if (inp.groups) rows.push(["组", inp.groups.join("，")]);
   if (inp.event) rows.push(["事件", inp.event]);
+  if (inp.data && inp.data.text_zh) rows.push(["数据", inp.data.text_zh]);
   out.append(table(["项目", "值"], rows));
   out.append(notesList(r.notes));
 }
