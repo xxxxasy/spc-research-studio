@@ -39,13 +39,15 @@ EXE_NAME = "spc-console"
 
 README_MAC = """SPC 科研控制台（Mac 版）
 
+系统要求：macOS 14（Sonoma）或更新版本。macOS 13 及更早的系统打不开这个版本（自带的 numpy 需要 macOS 14）。
+
 安装：把左边的“SPC 科研控制台”拖到右边的“应用程序”文件夹。
 
 第一次打开（这个版本没有苹果的付费签名，系统会拦一下，只需要做一次）：
 1. 在“应用程序”里双击“SPC 科研控制台”。如果提示“无法打开”或“无法验证开发者”，点“完成”（或“取消”）。
 2. 打开“系统设置”→ 左边点“隐私与安全性”→ 往下拉，看到“已阻止打开‘SPC 科研控制台’”，点旁边的“仍要打开”，
    输入开机密码，再点一次“仍要打开”。
-   （macOS 14 及更早的系统也可以：按住 Control 键点按程序 → 打开 → 打开。）
+   （macOS 14 上也可以：按住 Control 键点按程序 → 打开 → 打开；macOS 15 起这一招不再管用，请用上面的办法。）
 3. 以后直接双击即可。
 
 打开后：浏览器会自动打开控制台页面，同时出现一个小窗口“SPC 科研控制台正在运行”。
@@ -86,15 +88,20 @@ def arch_label(os_name: str, machine: Optional[str] = None) -> str:
 
 
 def read_version() -> str:
-    """版本号：环境变量 SPC_VERSION → 标签 v1.2.3（GitHub Actions 的 GITHUB_REF_NAME）→ spc_lab/__init__.py 的 __version__。"""
+    """版本号只有一个来源：spc_lab/__init__.py 的 __version__（应用里的“关于 / 检查更新”、Info.plist、安装包文件名都用它）。
+
+    环境变量 SPC_VERSION 只给本机调试用。推送 v 标签时（GitHub Actions 的 GITHUB_REF_NAME），标签必须正好是
+    v + __version__，否则报错停下，免得安装包写着新版本、程序里却还是旧版本。
+    """
     env = os.environ.get("SPC_VERSION", "").strip()
     if env:
         return env
-    ref = os.environ.get("GITHUB_REF_NAME", "")
-    if os.environ.get("GITHUB_REF_TYPE") == "tag" and re.fullmatch(r"v\d+(\.\d+)*([-.\w]*)", ref):
-        return ref[1:]
     m = re.search(r'^__version__\s*=\s*"([^"]+)"', (REPO / "spc-lab" / "spc_lab" / "__init__.py").read_text(encoding="utf-8"), re.M)
-    return m.group(1) if m else "0.0.0"
+    version = m.group(1) if m else "0.0.0"
+    ref = os.environ.get("GITHUB_REF_NAME", "")
+    if os.environ.get("GITHUB_REF_TYPE") == "tag" and ref.startswith("v") and ref[1:] != version:
+        raise SystemExit(f"标签 {ref} 和 spc_lab/__init__.py 里的版本号 {version} 不一致：先改 __version__ 再打标签")
+    return version
 
 
 def artifact_names(version: str, os_name: str, arch: str) -> Dict[str, str]:
