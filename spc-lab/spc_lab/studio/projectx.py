@@ -3,8 +3,9 @@
 接口（都只在本机运行，不联网）
   POST /api/project/extras          → {methods, papers}：方法设计页保存的自定义统计量（完整定义）和论文初稿，网页写进项目文件
   POST /api/project/restore_extras  {methods, papers, allow_code} → 放回上面两样；用代码写的统计量只有 allow_code 为真时才放回
-  POST /api/project/zip             {project, figures, lang} → 整个项目的 ZIP：代码、数据、图表、设置（含随机种子）、
-                                     论文初稿、README 和复现脚本（base64）
+  POST /api/project/zip             {project, figures, lang, allow_code} → 整个项目的 ZIP：代码、数据、图表、设置（含随机种子）、
+                                     论文初稿、README 和复现脚本（base64）。复现脚本只重放 REPLAY_ALLOW 里的纯计算接口；
+                                     用代码写的统计量只有 allow_code 为真（网页列出名字、用户确认过）时才默认登记
   POST /api/guide/manual            {lang} → 使用手册（docs/使用手册.md）的 Markdown 原文，供“使用指南”页显示
 
 用代码写的自定义统计量会在本机运行（custom_stat 的检查只是便利防护，不是安全沙箱），所以打开别人给的项目文件时
@@ -192,6 +193,38 @@ def restore_extras_api(req: Dict[str, Any]) -> Dict[str, Any]:
     return {"methods": m, "papers": p}
 
 
+# ---------------------------------------------------------------- 复现脚本能重放哪些计算
+# 项目文件里的 calls（各页最近一次计算的请求）可能来自别人发来的项目，不可信：复现脚本只重放下面这些纯计算接口
+# （读内存里的数据、算出结果），不重放导入插件、写文件、桌面保存或打开、AI、设置、删除、联网下载等任何别的接口。
+REPLAY_ALLOW = frozenset({
+    "/api/path", "/api/arl", "/api/arl_estimated", "/api/compare", "/api/diagram", "/api/optimize",
+    "/api/stats/alarm", "/api/stats/attribute", "/api/stats/capability", "/api/stats/capability_nonnormal",
+    "/api/stats/chart", "/api/stats/forecast", "/api/stats/gage", "/api/stats/gage_linearity", "/api/stats/gage_nested",
+    "/api/stats/gage_type1", "/api/stats/glm", "/api/stats/normality", "/api/stats/rational", "/api/stats/rules_arl",
+    "/api/stats/sixpack", "/api/stats/t2", "/api/stats/test", "/api/stats/tolerance",
+})
+
+
+def replay_allowed(url: Any) -> bool:
+    return isinstance(url, str) and url in REPLAY_ALLOW
+
+
+def code_method_names(methods: Any) -> List[str]:
+    """项目里用 Python 代码写的自定义统计量的名字（这类统计量登记后会在本机运行代码）。"""
+    if not isinstance(methods, list):
+        return []
+    return [str(m.get("name") or m.get("id") or "?")[:80] for m in methods[:MAX_METHODS_RESTORE]
+            if isinstance(m, dict) and m.get("kind") == "code"]
+
+
+def replay_plan(calls: Any) -> Dict[str, List[str]]:
+    """把项目里记录的计算分成“会重放”和“不重放”两组（给网页显示、给复现脚本用）。"""
+    run, skip = [], []
+    for url in sorted(calls) if isinstance(calls, dict) else []:
+        (run if replay_allowed(url) and isinstance(calls[url], dict) else skip).append(str(url)[:120])
+    return {"run": run, "skip": skip}
+
+
 # ---------------------------------------------------------------- 整个项目的压缩包
 def _safe(s: Any, fallback: str = "file", limit: int = 80) -> str:
     t = re.sub(r'[\\/:：*?"<>|\x00-\x1f\s]+', "_", str(s or "")).strip("._")
@@ -252,16 +285,20 @@ def find_seeds(obj: Any, path: str = "", out: Optional[List[str]] = None, depth:
 REPRODUCE_PY = '''"""重新运行项目里各页最近一次的计算，结果写进 results/ 文件夹。
 
 用法（需要装好 spc-lab：在 SPC 科研控制台的源码目录 spc-lab 里运行 pip install -e .）：
-    python code/reproduce.py
+    python code/reproduce.py              （默认不运行用 Python 代码写的统计量）
+    python code/reproduce.py --allow-code （确认来源可信后，连代码写的统计量一起登记并重算）
 
 脚本把 project.spcproj.json 里的数据集放回一个临时的控制台，再按记录下来的设置（含随机种子）逐个重算。
 同样的随机种子得到同样的结果。用到的自定义统计量也会先登记（只放在本文件夹的 .spc-lab-home 里，不碰你电脑上的设置）。
+只重放纯计算功能（控制图、ARL、统计分析等），不会导入插件、写别的文件、联网或改设置。
 """
 import json
 import os
 import sys
 from pathlib import Path
 
+# 导出时在控制台里确认过“运行代码写的统计量”才为 True
+ALLOW_CODE_DEFAULT = __ALLOW_CODE__
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 os.environ.setdefault("SPC_LAB_HOME", str(ROOT / ".spc-lab-home"))
@@ -291,11 +328,21 @@ def main():
         from spc_lab.studio import projectx, report, server
     except ImportError:
         sys.exit("没有找到 spc_lab：请先在控制台源码的 spc-lab 目录里运行 pip install -e .")
+    allow = getattr(projectx, "REPLAY_ALLOW", None)
+    if allow is None:
+        sys.exit("这个版本的 spc_lab 太旧，不能安全地重放计算：请先更新 spc-lab 再运行。")
+    allow_code = ALLOW_CODE_DEFAULT is True or "--allow-code" in sys.argv[1:]
     proj = json.loads((ROOT / "project.spcproj.json").read_text("utf-8"))
     extras = proj.get("extras") or {}
     ids = {}
     if extras.get("methods"):
-        r = projectx.restore_methods(extras["methods"], allow_code=True)
+        code = projectx.code_method_names(extras["methods"])
+        if code and not allow_code:
+            print("下面这些自定义统计量是用 Python 代码写的，登记后会在你的电脑上运行代码，默认不登记（用到它们的计算会出错或跳过）：")
+            for n in code:
+                print("  -", n)
+            print("确认项目来源可信后，用 python code/reproduce.py --allow-code 再运行。")
+        r = projectx.restore_methods(extras["methods"], allow_code=allow_code)
         ids = {k: v for k, v in r["id_map"].items() if k != v}
         for e in r["errors"]:
             print("自定义统计量没能登记：", e)
@@ -307,11 +354,18 @@ def main():
     if not calls:
         print("项目里没有记录到计算设置：先在控制台里算一次，再保存项目。")
     for url, call in sorted(calls.items()):
+        if url not in allow or not isinstance(call, dict):
+            print("跳过（不是纯计算功能，复现脚本不重放）：", url)
+            continue
         handler = server.ROUTES.get(url)
         if handler is None:
             print("跳过（这个版本没有这个功能）：", url)
             continue
-        req = remap_methods(remap(call.get("request") or {}, mapping), ids)
+        request = call.get("request") or {}
+        if not isinstance(request, dict):
+            print("跳过（记录的设置格式不对）：", url)
+            continue
+        req = remap_methods(remap(request, mapping), ids)
         try:
             res, status = handler(req), "完成"
         except Exception as e:  # 单个计算出错不影响其他
@@ -344,7 +398,8 @@ def _readme(lang: str, proj: Dict[str, Any], listing: List[str], seeds: List[str
             "", "## Random seeds", "",
         ]
         lines += [f"- {s}" for s in seeds] or ["- (no random seed found in the settings; check the pages)"]
-        lines += ["", "## Reproduce", "", "Install spc-lab (`pip install -e .` in the console's spc-lab folder), then run `python code/reproduce.py`; results go to `results/`."]
+        lines += ["", "## Reproduce", "", "Install spc-lab (`pip install -e .` in the console's spc-lab folder), then run `python code/reproduce.py`; results go to `results/`.",
+                  "The script only replays pure computations (control charts, ARL, statistical analyses); it never imports plugins, writes other files or uses the network. Statistics written as Python code are not run unless you confirmed it when exporting or add `--allow-code`."]
         if errors:
             lines += ["", "## Not exported", ""] + [f"- {e}" for e in errors]
         lines += ["", "## Files", ""] + [f"- `{f}`" for f in listing]
@@ -362,7 +417,8 @@ def _readme(lang: str, proj: Dict[str, Any], listing: List[str], seeds: List[str
             "", "## 随机种子", "",
         ]
         lines += [f"- {s}" for s in seeds] or ["- （设置里没有找到随机种子，请在各页核对）"]
-        lines += ["", "## 怎么复现", "", "装好 spc-lab（在控制台源码的 spc-lab 目录里运行 `pip install -e .`），再运行 `python code/reproduce.py`，结果写进 `results/` 文件夹。也可以直接在控制台里“打开项目”，到各页点计算按钮重算。"]
+        lines += ["", "## 怎么复现", "", "装好 spc-lab（在控制台源码的 spc-lab 目录里运行 `pip install -e .`），再运行 `python code/reproduce.py`，结果写进 `results/` 文件夹。也可以直接在控制台里“打开项目”，到各页点计算按钮重算。",
+                  "复现脚本只重放纯计算（控制图、ARL、统计分析等），不会导入插件、写别的文件或联网。用 Python 代码写的统计量默认不运行：导出时确认过才会运行，或者确认来源可信后加 `--allow-code`。"]
         if errors:
             lines += ["", "## 没能导出的文件", ""] + [f"- {e}" for e in errors]
         lines += ["", "## 文件清单", ""] + [f"- `{f}`" for f in listing]
@@ -481,7 +537,7 @@ def build_zip(req: Dict[str, Any]) -> Dict[str, Any]:
                 add("code/nn_model_numpy.py", _nnx.numpy_code(info, train, h))
         except (TypeError, ValueError, KeyError) as e:
             errors.append(f"code/nn_architecture.json：{e}")
-    add("code/reproduce.py", REPRODUCE_PY)
+    add("code/reproduce.py", REPRODUCE_PY.replace("__ALLOW_CODE__", "True" if req.get("allow_code") is True else "False"))
     # 图
     for i, f in enumerate(figs):
         if not isinstance(f, dict):
