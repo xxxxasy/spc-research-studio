@@ -217,10 +217,12 @@ def pca_monitor(X: Any, names: Sequence[str], ref_rows: Optional[int] = None, n_
     if n_components is None:
         if not 0.5 <= var_target < 1:
             raise StatsError("累计方差目标须在 0.5 到 1 之间")
-        k = int(np.searchsorted(cum, var_target) + 1)
+        k_req = int(np.searchsorted(cum, var_target - 1e-12) + 1)
     else:
-        k = int(n_components)
-    k = max(1, min(k, p - 1))
+        k_req = int(n_components)
+    # 为了给 SPE 留下残差空间，主成分最多取 p − 1 个；被压回时把这件事和实际累计比例一起报告
+    k = max(1, min(k_req, p - 1))
+    k_capped = k_req > p - 1
     T = Z @ P[:, :k]
     t2 = np.sum(T ** 2 / lam[:k], axis=1)
     E = Z - T @ P[:, :k].T
@@ -239,8 +241,20 @@ def pca_monitor(X: Any, names: Sequence[str], ref_rows: Optional[int] = None, n_
                         "in_t2": bool(f_t2[i]), "in_spe": bool(f_spe[i]),
                         "top_spe": [{"var": names[j], "share": r(ce[j] / spe[i] if spe[i] > 0 else 0, 4)} for j in top_spe],
                         "top_t2": [{"var": names[j], "contrib": r(ct[j])} for j in np.argsort(-ct)[:3]]})
+    # 超限计数按段给出：参考段（估计参数用的行）和监控段（之后的行），T²、SPE、任一（联合）三项同一范围
+    rows = np.arange(n)
+    seg_ref = ok & (rows < m0)
+    seg_mon = ok & (rows >= m0)
+    cnt = lambda seg: {"rows": int(seg.sum()), "t2": int((f_t2 & seg).sum()), "spe": int((f_spe & seg).sum()),
+                       "joint": int(((f_t2 | f_spe) & seg).sum())}
+    joint_rate = 1.0 - (1.0 - alpha) ** 2          # 两图任一超限的名义概率（按两图独立近似）
     return {
         "method": "pca", "alpha": alpha, "p": p, "n": n, "m": m, "k": k, "ref_rows": ref_rows, "names": list(names),
+        "k_requested": k_req, "k_capped": bool(k_capped), "var_target": None if n_components is not None else var_target,
+        "achieved_var": r(float(cum[k - 1]), 6),
+        "target_met": None if n_components is not None else bool(cum[k - 1] >= var_target - 1e-12),
+        "counts": {"ref": cnt(seg_ref), "monitor": cnt(seg_mon) if ref_rows is not None else None},
+        "joint_alpha": r(joint_rate, 6), "expected_ref_joint": r(joint_rate * int(seg_ref.sum()), 4),
         "labels": lab, "eigen": [r(v) for v in lam], "explained": [r(v, 4) for v in lam / lam.sum()],
         "cumulative": [r(v, 4) for v in cum],
         "loadings": [[r(v, 4) for v in P[j, :k]] for j in range(p)],

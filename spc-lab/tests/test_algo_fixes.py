@@ -297,6 +297,48 @@ class IndividualsMissingValues(unittest.TestCase):
         self.assertEqual(r2["missing"]["mode"], "connect")
 
 
+class PcaComponentsAndCounts(unittest.TestCase):
+    """第 7 条：主成分被压到 p−1 个时如实报告；超限次数按参考段 / 监控段分别给出，参考段预计数用联合率。"""
+
+    @classmethod
+    def setUpClass(cls):
+        from spc_lab.studio import samples
+        from spc_lab.studio.store import STORE
+        samples._labeled_mv()
+        cls.ds = [x for x in STORE.list() if "三变量" in x["name"]][-1]["id"]
+
+    def run_pca(self, **kw):
+        from spc_lab.studio import analysis
+        return analysis.multivariate({"dataset": self.ds, "columns": ["temperature", "pressure", "flow"], "method": "pca",
+                                      "phase": "phase2", "ref_rows": 300, **kw})
+
+    def test_cap_reported(self):
+        for tgt in (0.85, 0.86):
+            r = self.run_pca(var_target=tgt)
+            self.assertEqual(r["k"], 2)
+            self.assertTrue(r["k_capped"])
+            self.assertFalse(r["target_met"])
+            text = json_text(r["interpretation"]["zh"])
+            self.assertIn(f"为保留 SPE 残差，主成分最多取 p−1 = 2 个；实际累计 {100 * r['achieved_var']:.2f}%，未达到目标 {100 * tgt:g}%", text)
+        r = self.run_pca(var_target=0.6)
+        self.assertFalse(r["k_capped"])
+        self.assertTrue(r["target_met"])
+
+    def test_counts_by_segment(self):
+        r = self.run_pca(var_target=0.85)
+        c = r["counts"]
+        self.assertEqual(c["ref"]["rows"] + c["monitor"]["rows"], r["n"] - r["missing_rows"])
+        for seg in ("ref", "monitor"):
+            self.assertGreaterEqual(c[seg]["t2"] + c[seg]["spe"], c[seg]["joint"])
+            self.assertGreaterEqual(c[seg]["joint"], max(c[seg]["t2"], c[seg]["spe"]))
+        self.assertEqual(c["ref"]["t2"] + c["monitor"]["t2"], r["n_flag_t2"])
+        self.assertEqual(c["monitor"]["joint"], r["n_flag_new"])
+        self.assertAlmostEqual(r["expected_ref_joint"], 300 * (1 - (1 - 0.0027) ** 2), places=3)
+        text = json_text(r["interpretation"]["zh"])
+        self.assertIn("1 − (1 − α)²", text)
+        self.assertIn("只作粗略对照", text)
+
+
 def json_text(obj):
     import json
     return json.dumps(obj, ensure_ascii=False)
