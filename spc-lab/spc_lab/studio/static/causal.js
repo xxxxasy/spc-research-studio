@@ -785,8 +785,10 @@
   async function runPreview() {
     if (!S.model) return;
     const seq = ++S.pseq;
-    let n = Math.max(10, Math.min(2000, Math.round(+$("causalN").value) || 300));
-    let fault = readFault(), note = "";
+    // 预览长度：空着用 300；填了就按填的值，只限制在 10–2000 之内，并在预览里写明（不再把 0 悄悄换成 300）
+    const nRaw = numIn("causalN", 300), nIn = Number.isFinite(nRaw) ? Math.round(nRaw) : 300;
+    let n = Math.max(10, Math.min(2000, nIn));
+    let fault = readFault(), note = n !== nIn ? `预览长度限制在 10–2000 点，这里用 ${n} 点。` : "";
     if (fault) {
       if (fault.tau > 1900) { note = "τ 超出预览长度（最多 2000 点），预览中不注入故障；生成数据集时照常注入。"; fault = null; }
       else if (fault.tau > n - 10) n = Math.min(2000, fault.tau + 100);

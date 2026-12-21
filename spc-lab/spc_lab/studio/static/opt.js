@@ -295,7 +295,7 @@ function optPair(a, b) { const x = $(a).value, y = $(b).value; return x !== "" &
 
 function optRequest() {
   const methods = OPT_METHODS.filter(m => $("optM_" + m).checked);
-  const req = { problem: $("optProblem").value, methods, budget: +$("optBudget").value || 400, seed: +$("optSeed").value || 1 };
+  const req = { problem: $("optProblem").value, methods, budget: numIn("optBudget", 400), seed: numIn("optSeed", 1) };
   if (req.problem === "statistical") {
     Object.assign(req, { chart: $("optChart").value, delta: +$("optDelta").value, arl0: +$("optArl0").value });
     if ($("optDeltaHi").value !== "") req.delta_hi = +$("optDeltaHi").value;
@@ -305,7 +305,7 @@ function optRequest() {
   } else {
     req.params = {};
     OPT_ECON_KEYS.forEach(k => { const v = $("optE_" + k).value; if (v !== "") req.params[k] = +v; });
-    req.n_max = +$("optNmax").value || 30;
+    req.n_max = numIn("optNmax", 30);
     req.econ_chart = $("optEconChart").value;
     const hr = optPair("optHlo", "optHhi"), lr = optPair("optLlo", "optLhi");
     if (hr) req.h_range = hr;

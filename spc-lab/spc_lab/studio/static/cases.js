@@ -124,12 +124,15 @@ function csSettings() {
   const by = mk("csBy", csT("子组列（X̄ 图用）", "Subgroup column (X̄ charts)"), el("select", { id: "csBy" }));
   by.append(el("option", { value: "" }, csT("（不分子组）", "(none)")));
   (ds.columns || []).forEach(c => by.append(el("option", { value: c }, c))); by.value = p.by || "";
-  const ph = mk("csPhase1", csT(p.subgrouped ? "第一阶段子组数" : "第一阶段点数", p.subgrouped ? "Phase I subgroups" : "Phase I points"),
-    el("input", { id: "csPhase1", type: "number", min: "2", step: "1", value: String(p.phase1 || "") }));
+  // 字段旁写明有效范围（2 到 总点数 − 1）；超出范围时后端拒绝并说明，不会悄悄换成别的值
+  const maxP1 = p.units ? p.units - 1 : null;
+  const rng = maxP1 ? `（${csT("有效范围", "valid")} 2–${maxP1}）` : "";
+  const ph = mk("csPhase1", csT(p.subgrouped ? "第一阶段子组数" : "第一阶段点数", p.subgrouped ? "Phase I subgroups" : "Phase I points") + rng,
+    el("input", { id: "csPhase1", type: "number", min: "2", step: "1", value: String(p.phase1 || ""), ...(maxP1 ? { max: String(maxP1) } : {}) }));
   const again = el("button", { type: "button", id: "csRerun" }, csT("按这些设置重新分析", "Re-run with these settings"));
   const m = el("div", { class: "msg", id: "csRunMsg" });
   again.onclick = () => {
-    const req = { column: col.value, chart: chart.value, phase1: +ph.value || undefined };
+    const req = { column: col.value, chart: chart.value, phase1: ph.value.trim() === "" ? undefined : Number(ph.value) };
     if (chart.value === "xbar_r" || chart.value === "xbar_s") req.by = by.value;
     csRun(req, again, m);
   };
@@ -142,6 +145,8 @@ function csSettings() {
 
 async function csRun(over, btn, m) {
   const out = $("caseSummary"); if (!out || !CS.ds) return;
+  const rs = typeof ResultState !== "undefined" ? ResultState : null;   // 结果区的“旧结果 / 计算中”标记
+  if (rs) rs.begin("cases");
   if (btn) btn.disabled = true;
   if (m) csMsg(m, csT("正在分析……", "Analysing…"));
   else { out.innerHTML = ""; out.append(el("p", { class: "msg" }, csT("正在分析……", "Analysing…"))); const c = $("caseChartOut"); if (c) { c.innerHTML = ""; c.classList.add("hidden"); } }
@@ -150,9 +155,10 @@ async function csRun(over, btn, m) {
     CS.last = r; CS.plan = r.plan;
     csRecord(r);
     csShow(r);
+    if (rs) rs.done("cases");
   } catch (e) {
-    if (m) csMsg(m, e.message, true);
-    else { out.innerHTML = ""; out.append(el("p", { class: "msg err" }, e.message)); }
+    if (m) { csMsg(m, e.message, true); if (rs) rs.onFail(btn, m, e); }
+    else { out.innerHTML = ""; out.append(el("p", { class: "msg err" }, e.message)); if (rs) rs.failed("cases"); }
   } finally { if (btn) btn.disabled = false; }
 }
 

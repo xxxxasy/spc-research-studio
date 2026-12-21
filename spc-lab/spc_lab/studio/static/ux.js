@@ -371,8 +371,10 @@ function uxToggleForm() {
   const g = sec.querySelector(".grid2[data-uxgrid]"); if (g) uxSetForm(g, !g.classList.contains("formcollapsed"));
 }
 
-// ---------------------------------------------------------------- A4 改参数自动重算 / 结果过期提示；C2 空状态、耗时提示
-// fast：计算快，改了参数（停手约半秒）自动再算一次（只在算过一次之后，且可以关掉）；其余只把结果标成“过期”。
+// ---------------------------------------------------------------- A4 改参数自动重算；C2 空状态、耗时提示
+// fast：计算快，改了参数（停手约半秒）自动再算一次（只在算过一次之后，且可以关掉）。
+// “旧结果 / 计算中 / 这次没算成”的标记（uxstale 提示条）统一由 resultstate.js 处理：输入一改就标旧，计算成功才去掉，
+// 失败时继续标旧；这里不再自己加或去掉标记。
 const UX_RUN = { cc: { btn: "ccRun", fast: true }, analysis: { btn: "anRun", fast: true }, msa: { btn: "msaRun", fast: true },
   forecast: { btn: "fcRun", fast: true }, cmp: { btn: "cmpRun" }, opt: { btn: "optRun" }, alarm: { btn: "alRun" } };
 const UX_AUTO_KEY = "spc-auto-recalc";
@@ -384,10 +386,6 @@ function uxRunPage(page) {
   const res = g && g.children[1]; if (!res) return;
   sec.dataset.uxrun = "1";
   let ran = false, timer = null, t0 = 0, tick = null;
-  const note = el("div", { class: "uxstale hidden" });
-  note.append(el("span", {}, "参数已改，结果还是旧的。"), el("button", { type: "button", class: "btn-small" }, "点这里重算"));
-  note.lastChild.onclick = () => btn.click();
-  res.prepend(note);
   if (cfg.fast) {
     const lab = el("label", { class: "uxauto", title: "改了参数就自动重新计算（停手约半秒后）" });
     const cb = el("input", { type: "checkbox" }); cb.checked = lsGet(UX_AUTO_KEY, {})[page] !== false;
@@ -403,7 +401,7 @@ function uxRunPage(page) {
     if (btn.disabled && !tick) { t0 = Date.now(); tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); if (s >= 2) { timerEl.textContent = uxT("已用时") + " " + s + " s"; timerEl.classList.remove("hidden"); } }, 500); res.classList.add("uxbusy"); }
     else if (!btn.disabled && tick) { clearInterval(tick); tick = null; timerEl.classList.add("hidden"); res.classList.remove("uxbusy"); }
   }).observe(btn, { attributes: true, attributeFilter: ["disabled"] });
-  btn.addEventListener("click", () => { ran = true; clearTimeout(timer); res.classList.remove("uxstaleon"); note.classList.add("hidden"); });
+  btn.addEventListener("click", () => { ran = true; clearTimeout(timer); });
   const left = g.children[0];
   const onEdit = (e) => {
     const t = e.target;
@@ -412,7 +410,7 @@ function uxRunPage(page) {
     if (cfg.cb && cfg.cb.checked) {
       clearTimeout(timer);
       timer = setTimeout(() => { if (!btn.disabled && sec.offsetParent !== null) btn.click(); }, 450);
-    } else { res.classList.add("uxstaleon"); note.classList.remove("hidden"); }
+    }
   };
   left.addEventListener("change", onEdit);
   left.addEventListener("input", (e) => { if (e.target && e.target.tagName !== "SELECT" && e.target.type !== "checkbox" && e.target.type !== "radio") onEdit(e); });
@@ -437,7 +435,7 @@ function uxEmpty(page) {
   }
   res.append(box);
   const check = () => {
-    const kids = [...res.children].filter(n => n !== box && !n.classList.contains("uxstale") && !n.classList.contains("hidden"));
+    const kids = [...res.children].filter(n => n !== box && !n.classList.contains("uxstale") && !n.classList.contains("rsbar") && !n.classList.contains("hidden"));
     const has = kids.some(n => n.querySelector("svg, table, .insight, canvas, img") || (n.textContent || "").trim().length > 0 && !/^(SCRIPT|STYLE)$/.test(n.tagName) && n.offsetHeight !== 0);
     box.classList.toggle("hidden", has);
   };

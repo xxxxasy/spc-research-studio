@@ -288,7 +288,8 @@ class Handler(BaseHTTPRequestHandler):
         except securestore.LockedError:   # 数据已加密但没有数据密钥（例如会话刚失效）
             self._send(401, {"error": "数据已加密，请先登录", "login": True})
         except ValueError as e:   # InputError、StatsError、CustomStatError、JSON 解析错误等输入问题
-            self._send(400, {"error": str(e)})
+            f = getattr(e, "field", None)   # 出错的字段名：网页据此把报错贴到对应的输入框旁
+            self._send(400, {"error": str(e), **({"field": f} if isinstance(f, str) and f else {})})
         except RuntimeError as e:  # 例如校准范围内达不到目标 ARL₀
             self._send(422, {"error": str(e)})
         except Exception:  # 程序错误：日志里记详情，网页显示通用提示和错误编号

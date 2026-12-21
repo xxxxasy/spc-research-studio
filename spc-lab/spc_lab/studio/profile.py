@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import securestore
-from .api import InputError
+from .api import InputError, range_text
 
 VERSION = 1
 SRC_MANUAL = "我填写的"
@@ -134,7 +134,7 @@ def _num(v: Any, kind, lo: float, hi: float, label: str):
     except (TypeError, ValueError):
         raise InputError(f"“{label}”须为数字") from None
     if not math.isfinite(x) or not lo <= x <= hi:
-        raise InputError(f"“{label}”须在 {lo:g}–{hi:g} 之间")
+        raise InputError(f"“{label}”{range_text(lo, hi)}")
     return int(round(x)) if kind is int else round(x, 6)
 
 

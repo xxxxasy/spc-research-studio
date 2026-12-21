@@ -258,8 +258,8 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
         auto = True
     else:
         alarm = int(alarm)
-        if not ref_rows <= alarm < n:
-            raise StatsError("报警行须在参考数据之后")
+        if not ref_rows <= alarm < n:   # alarm 从 0 起；报错里换成从 1 数的行号
+            raise StatsError(f"报警行须在 {ref_rows + 1}–{n} 之间（从 1 数：前 {ref_rows} 行是参考数据，数据共 {n} 行）")
         auto = False
     window = int(min(max(window, 5), MAX_WINDOW))
     s = max(ref_rows, alarm - window + 1)

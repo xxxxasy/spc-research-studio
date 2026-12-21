@@ -76,8 +76,8 @@ function mlccRequest() {
   if ($("mlccPhase1").value !== "") req.phase1 = +$("mlccPhase1").value;
   req.holdout = +$("mlccHold").value;
   if ($("mlccArl0").value !== "") req.target_arl0 = +$("mlccArl0").value;
-  req.n_paths = +$("mlccPaths").value || 2000;
-  req.seed = +$("mlccSeed").value || 0;
+  req.n_paths = numIn("mlccPaths", 2000);
+  req.seed = numIn("mlccSeed", 0);
   return req;
 }
 

@@ -239,6 +239,7 @@ def model_api(req: Dict[str, Any]) -> Dict[str, Any]:
            "contrib": _rm(C), "h": _r(h), "arl0": arl0, "alarms": [data["t"][i] for i in idx],
            "at_alarm": _at_alarm(C, idx[:8], data["t"], names, extra), "weights": _round_weights(w),
            "loss": _rl(chart.loss[:: max(1, len(chart.loss) // 200)]), "n_train": int(fit.shape[0]),
+           "epochs": int(chart.params.get("epochs", len(chart.loss))), "epochs_run": int(len(chart.loss)),
            "n_holdout": int(hold.shape[0]), "data": {k: data[k] for k in ("source", "tau", "shift_vars", "delta",
                                                                             "phase1", "corr") if k in data},
            "h_note": (f"按目标 ARL₀ = {arl0:g}，用{'另外模拟的' if data['source'] == 'sim' else '第一阶段留出的'} {hold.shape[0]} 个在控观测的异常分校准（核密度上尾）"

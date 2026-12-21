@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..engine import custom_stat as cs
-from .api import LIMITS as API_LIMITS, InputError, fault_catalog
+from .api import LIMITS as API_LIMITS, InputError, fault_catalog, num_text, range_text
 
 MAX_METHODS = 60
 MAX_NAME = 60
@@ -194,7 +194,7 @@ def _int(d: Dict[str, Any], key: str, default: int, lo: int, hi: int) -> int:
     except (TypeError, ValueError):
         raise InputError(f"{key} 须为整数")
     if float(v) != x or not lo <= x <= hi:
-        raise InputError(f"{key} 须为 {lo}–{hi} 之间的整数")
+        raise InputError(f"{key} 须为 {num_text(lo)}–{num_text(hi)} 之间的整数", field=key)
     return x
 
 
@@ -205,7 +205,7 @@ def _float(d: Dict[str, Any], key: str, default: float, lo: float, hi: float) ->
     except (TypeError, ValueError):
         raise InputError(f"{key} 须为数字")
     if not (math.isfinite(x) and lo <= x <= hi):
-        raise InputError(f"{key} 须在 {lo:g}–{hi:g} 之间")
+        raise InputError(f"{key} {range_text(lo, hi)}", field=key)
     return x
 
 

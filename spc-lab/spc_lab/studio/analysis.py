@@ -255,8 +255,8 @@ def forecast(req: Dict[str, Any]) -> Dict[str, Any]:
     if last not in (None, ""):
         last = _num(req, "last", None, 4, fc.MAX_N_REG, int)
         x = x[-last:]
-    h = _num(req, "h", 12, 0, fc.MAX_H, int)
-    level = _num(req, "level", 0.95, 0.5, 0.999)
+    h = _num(req, "h", 12, 0, fc.MAX_H, int, label="预测期数（向后预测几期）")
+    level = _num(req, "level", 0.95, 0.5, 0.999, label="预测区间置信水平")
     rules = req.get("rules", "we")
     if not (isinstance(rules, str) or isinstance(rules, list)):
         raise InputError("判异规则格式无效")
@@ -482,16 +482,19 @@ def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
     method = req.get("method") or "auto"
     if method not in ("auto", "shewhart", "ewma", "cusum", "t2"):
         raise InputError("报警方法须为 auto、shewhart、ewma、cusum 或 t2")
-    ref_rows = _num(req, "ref_rows", None, 3, al.MAX_ROWS, int)
+    ref_rows = _num(req, "ref_rows", None, 3, al.MAX_ROWS, int, label="参考数据行数")
     alarm = req.get("alarm")
-    alarm = None if alarm in (None, "") else _num(req, "alarm", None, 1, al.MAX_ROWS, int) - 1
+    alarm = None if alarm in (None, "") else _num(req, "alarm", None, 1, al.MAX_ROWS, int, label="报警所在的行") - 1
     after = req.get("after")
-    after = None if after in (None, "") else _num(req, "after", None, 1, al.MAX_ROWS, int) - 1
+    after = None if after in (None, "") else _num(req, "after", None, 1, al.MAX_ROWS, int, label="从第几行起找报警") - 1
+    if alarm is not None and isinstance(ref_rows, int) and ref_rows < n and not ref_rows <= alarm < n:
+        # 两个界限分开说清楚：报警行要在参考数据之后，也不能超过数据的总行数（界面上的行号从 1 数）
+        raise InputError(f"报警所在的行须在 {ref_rows + 1}–{n} 之间（前 {ref_rows} 行是参考数据，数据共 {n} 行）", field="alarm")
     try:
         arl0 = req.get("arl0")
-        arl0 = None if arl0 in (None, "") else _num(req, "arl0", 370, 10, 1e5)
+        arl0 = None if arl0 in (None, "") else _num(req, "arl0", 370, 10, 1e5, label="在控 ARL0")
         out = al.explain(X, cols, ref_rows, alarm=alarm, method=method, alpha=_num(req, "alpha", 0.0027, 1e-6, 0.2),
-                         window=_num(req, "window", 200, 5, al.MAX_WINDOW, int), labels=labels,
+                         window=_num(req, "window", 200, 5, al.MAX_WINDOW, int, label="分析窗口（往前看多少个点）"), labels=labels,
                          row_labels=row_labels, after=after, arl0=arl0)
     except stats.StatsError as e:
         raise InputError(str(e))

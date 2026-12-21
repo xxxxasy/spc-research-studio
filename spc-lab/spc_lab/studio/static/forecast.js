@@ -76,7 +76,10 @@ function renderForecast(r, out) {
   [["观测值", color(0)], ["拟合值", "var(--green)"], ["预测值", "var(--orange)"]].forEach(([t, c]) => {
     const s = el("span", {}, t); s.style.setProperty("--c", c); lg.append(s); });
   if (r.forecast && r.forecast.lo) { const s = el("span", {}, `${fmt(r.forecast.level * 100, 1)}% 预测区间`); s.style.setProperty("--c", "var(--orange)"); lg.append(s); }
-  out.append(figure("数据、拟合与预测", fcPlot(r)));
+  // 预测期数为 0：只画拟合，不画未来的预测；写明这一点，免得以为预测没算出来
+  const noFc = !(r.forecast && r.forecast.mean && r.forecast.mean.length) && r.input && Number(r.input.h) === 0;
+  if (noFc) out.append(el("p", { class: "small fc-h0" }, en ? "Forecast horizon is 0: only the fit is shown (no future forecast)." : "预测期数为 0：只显示拟合，不做向后预测。"));
+  out.append(figure(noFc ? "数据与拟合" : "数据、拟合与预测", fcPlot(r)));
   out.append(insightBlock(r.interpretation, "forecast", r));
 
   const m = r.metrics || {}, lb = r.ljung_box || {};
@@ -138,8 +141,8 @@ function fcShow() {
 
 function fcRequest() {
   const m = $("fcModel").value;
-  const req = { dataset: $("fcDs").value, column: $("fcCol").value, model: m, h: +$("fcH").value || 0,
-                level: +$("fcLevel").value || 0.95, rules: $("fcRules").value };
+  const req = { dataset: $("fcDs").value, column: $("fcCol").value, model: m, h: numIn("fcH", 12),
+                level: numIn("fcLevel", 0.95), rules: $("fcRules").value };
   if ($("fcLast").value) req.last = +$("fcLast").value;
   if (m === "regression") { req.trend = $("fcTrend").value; if ($("fcPeriod").value) req.period = +$("fcPeriod").value; }
   if (m === "arima") {
