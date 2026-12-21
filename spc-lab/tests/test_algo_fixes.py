@@ -150,6 +150,36 @@ class HypothesisConfidenceLevel(unittest.TestCase):
         self.assertIn("verdict(r.p, 1 - (r.conf", js)
 
 
+class MultivariateDefaultArl0(unittest.TestCase):
+    """F4、F5：可解释报警页和神经网络结构页的默认 ARL₀ 按维数取（单变量 370、多变量 200）。"""
+
+    def test_alarm_backend_default(self):
+        from collections import OrderedDict
+        from spc_lab.studio import analysis
+        from spc_lab.studio.store import STORE
+        rng = np.random.default_rng(11)
+        X = rng.normal(size=(400, 3))
+        X[300:, 0] += 3
+        ds = STORE.add("ARL0 默认测试", OrderedDict([("a", X[:, 0]), ("b", X[:, 1]), ("c", X[:, 2])]), "simulated", {})
+        mv = analysis.explain_alarm({"dataset": ds.id, "columns": ["a", "b", "c"], "ref_rows": 200})
+        uv = analysis.explain_alarm({"dataset": ds.id, "columns": ["a"], "ref_rows": 200})
+        self.assertAlmostEqual(mv["arl0"], 200)
+        self.assertAlmostEqual(uv["arl0"], 370)
+        given = analysis.explain_alarm({"dataset": ds.id, "columns": ["a", "b"], "ref_rows": 200, "arl0": 500})
+        self.assertAlmostEqual(given["arl0"], 500)
+
+    def test_front_end_defaults(self):
+        from pathlib import Path
+        st = Path(__file__).resolve().parents[1] / "spc_lab/studio/static"
+        alarm = (st / "alarm.js").read_text("utf-8")
+        self.assertIn("alDefaultArl0", alarm)
+        self.assertNotIn('|| 370', alarm)
+        self.assertIn('dataset.userSet', alarm)       # 用户改过就不再自动切换
+        nn = (st / "nnarch.js").read_text("utf-8")
+        self.assertNotIn('|| 200', nn)
+        self.assertNotIn('nnNum("nnTarget", 200', nn)
+
+
 def json_text(obj):
     import json
     return json.dumps(obj, ensure_ascii=False)

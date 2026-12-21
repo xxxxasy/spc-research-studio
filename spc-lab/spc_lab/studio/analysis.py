@@ -491,6 +491,8 @@ def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
     try:
         arl0 = req.get("arl0")
         arl0 = None if arl0 in (None, "") else _num(req, "arl0", 370, 10, 1e5)
+        if arl0 is None and req.get("alpha") in (None, ""):
+            arl0 = 200.0 if len(cols) > 1 else 370.0      # 默认：单变量 370、多变量 200
         out = al.explain(X, cols, ref_rows, alarm=alarm, method=method, alpha=_num(req, "alpha", 0.0027, 1e-6, 0.2),
                          window=_num(req, "window", 200, 5, al.MAX_WINDOW, int), labels=labels,
                          row_labels=row_labels, after=after, arl0=arl0)

@@ -2134,7 +2134,7 @@ Object.assign(I18N_DICT, {
   "方差放大": "Variance inflation",
   "早停耐心": "Early-stopping patience",
   "时间窗口": "Time window",
-  "最多训练轮数": "Maximum epochs",
+  "最多训练轮数": "Maximum epochs", "默认：单变量 370，多变量 200": "Default: 370 univariate, 200 multivariate", "留空时按变量个数取默认值": "Leave blank to use the default for the number of variables",
   "最好：第 {k} 轮": "best: epoch {k}",
   "权重衰减": "Weight decay",
   "模拟过程": "Simulated process",
