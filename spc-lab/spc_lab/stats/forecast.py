@@ -756,6 +756,12 @@ def holt_winters(x: Sequence, trend: bool = True, seasonal: str = "none", period
     notes = []
     if seasonal == "mul":
         notes.append({"zh": "乘法季节模型的预测区间是近似值", "en": "Prediction intervals for the multiplicative seasonal model are approximate"})
+    if trend or m:
+        notes.append({"zh": "预测区间把估计出的平滑系数当作真值，没有计入它们的估计误差：数据少（例如 100 点以内）时，"
+                            "远期（5 步以上）区间往往偏窄，实际覆盖率可能只有 85%–92%",
+                      "en": "Prediction intervals treat the estimated smoothing parameters as known and ignore their estimation error: "
+                            "with little data (say under 100 points) intervals more than about 5 steps ahead tend to be too narrow, "
+                            "covering perhaps 85%–92% instead of the nominal level"})
     extra = {"holt_winters": {"kind": kind, "kind_en": kind_en, "trend": trend, "seasonal": seasonal, "period": m or None,
                               "aic": r(aic) if aic is not None else None, "sigma": r(math.sqrt(sig2))}, "notes": notes}
     out = _finish("holt_winters", y, fitted, h, mean, lo, hi, level, params, len(free), extra, rules)
