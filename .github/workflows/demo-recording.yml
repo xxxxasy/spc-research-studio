@@ -1,0 +1,128 @@
+# 录制“项目汇报与演示”视频：在 GitHub 的免费 Ubuntu 机器上启动控制台，用无界面 Chrome 按 tools/demo/record.mjs
+# 一步步真实操作软件（点击、输入、等待结果），按时间戳截帧并在关键步骤截高清图，最后合成一段真实节奏的视频，
+# 连同步骤截图、软件自己导出的演示项目文件一起推送到孤立分支 claude/demo-media（每次运行覆盖上一次）。
+#
+# 手动重跑：仓库页面 → Actions → “演示录制” → Run workflow（mode 选 record；probe 只逐页截图，用来写脚本）。
+# 演示只用内置统计量、内置模拟数据和内置公开数据集，不用任何本机私有插件。
+name: 演示录制
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "record = 录制完整演示；probe = 逐页截图探路"
+        default: record
+        type: choice
+        options: [record, probe]
+  push:
+    branches: ["claude/demo-recording"]
+    paths:
+      - "tools/demo/**"
+      - ".github/workflows/demo-recording.yml"
+
+permissions:
+  contents: write     # 只用来把录制结果推到 claude/demo-media 分支
+
+concurrency:
+  group: demo-recording-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  record:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      PYTHONUTF8: "1"
+      PORT: "18765"
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: 临时目录
+        run: |
+          echo "OUT=$RUNNER_TEMP/demo-out" >> "$GITHUB_ENV"
+          echo "SPC_LAB_HOME=$RUNNER_TEMP/spc-home" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            spc-lab/constraints.txt
+            spc-lab/pyproject.toml
+
+      - name: 安装依赖（和 tests.yml 一样，版本见 spc-lab/constraints.txt）
+        working-directory: spc-lab
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c constraints.txt numpy scipy cryptography pytest setuptools "anthropic>=1,<2" "openai>=1"
+
+      - name: 中文字体和视频工具
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg > /dev/null
+          fc-list :lang=zh | head -3
+          google-chrome --version; node --version; ffmpeg -version | head -1
+
+      - name: 启动控制台（临时数据目录、本次启动令牌）
+        working-directory: spc-lab
+        run: |
+          mkdir -p "$SPC_LAB_HOME" "$OUT"
+          nohup python -m spc_lab.studio --port "$PORT" --no-browser > "$RUNNER_TEMP/server.log" 2>&1 &
+          for i in $(seq 1 60); do
+            if [ -s "$SPC_LAB_HOME/launch/$PORT.token" ]; then break; fi; sleep 1
+          done
+          cat "$RUNNER_TEMP/server.log" | sed 's/t=[A-Za-z0-9_-]*/t=***/'
+          test -s "$SPC_LAB_HOME/launch/$PORT.token"
+
+      - name: 启动无界面 Chrome
+        run: |
+          nohup google-chrome --headless=new --no-sandbox --disable-gpu --remote-debugging-port=9222 \
+            --window-size=1600,1000 --user-data-dir="$RUNNER_TEMP/chrome-profile" --no-first-run --no-default-browser-check \
+            --hide-scrollbars --lang=zh-CN --force-color-profile=srgb --disable-features=Translate about:blank \
+            > "$RUNNER_TEMP/chrome.log" 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:9222/json/version > /dev/null && break; sleep 1; done
+          curl -s http://127.0.0.1:9222/json/version
+
+      - name: 录制
+        run: |
+          MODE="${{ github.event.inputs.mode }}"
+          if [ -z "$MODE" ]; then MODE="$(cat tools/demo/mode.txt 2>/dev/null || echo record)"; fi
+          echo "mode=$MODE"
+          TOK="$(cat "$SPC_LAB_HOME/launch/$PORT.token")"
+          node "tools/demo/$MODE.mjs" "http://127.0.0.1:$PORT/?t=$TOK" "$OUT"
+
+      - name: 合成原始节奏视频
+        if: always()
+        run: |
+          if [ -s "$OUT/frames.json" ]; then
+            python tools/demo/make_video.py "$OUT" "$OUT/master.mp4" --crf 20 --fps 10
+            ls -la "$OUT/master.mp4"
+          fi
+
+      - name: 推送结果到 claude/demo-media
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          M="$RUNNER_TEMP/media"; rm -rf "$M"; mkdir -p "$M"
+          for x in shots dumps downloads log.txt events.json frames.json master.mp4 result.json; do
+            [ -e "$OUT/$x" ] && cp -r "$OUT/$x" "$M/" || true
+          done
+          sed 's/t=[A-Za-z0-9_-]*/t=***/g' "$RUNNER_TEMP/server.log" > "$M/server.log" 2>/dev/null || true
+          tail -50 "$RUNNER_TEMP/chrome.log" > "$M/chrome.log" 2>/dev/null || true
+          # 帧序列：总量不超过 70 MB 时一起打包（否则只留合成好的视频）
+          if [ -d "$OUT/frames" ]; then
+            tar -czf "$RUNNER_TEMP/frames.tar.gz" -C "$OUT" frames
+            S=$(stat -c %s "$RUNNER_TEMP/frames.tar.gz"); echo "frames.tar.gz $S bytes"
+            if [ "$S" -lt 70000000 ]; then cp "$RUNNER_TEMP/frames.tar.gz" "$M/"; fi
+          fi
+          echo "run ${{ github.run_number }} (${{ github.run_id }}) sha ${{ github.sha }}" > "$M/RUN.txt"
+          du -sh "$M"; ls -la "$M"
+          cd "$M"
+          git init -q -b demo-media
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "演示录制结果（运行 ${{ github.run_number }}）"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/claude/demo-media
+          echo "已推送到 claude/demo-media"
