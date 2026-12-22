@@ -153,3 +153,19 @@
   --shadow-4:0 6px 22px rgba(0,0,0,.5);
   --shadow-drawer:-8px 0 30px rgba(0,0,0,.45);
 }
+
+/* 图表区是“纸面”（和导出的论文图一致）：深色模式下，图框里面仍用浅色那一套颜色，
+   线条、控制限、图内的按钮都和浅色模式一样。原色（--gray-*、--green-*）不随主题变，这里直接引用。 */
+:root[data-theme="dark"] :is(.figure, .alog-svg) {
+  --text:var(--gray-800); --text-strong:var(--gray-900); --text-2:var(--gray-600); --text-muted:var(--gray-500); --text-disabled:var(--gray-400);
+  --text-link:var(--green-600); --text-on-accent:#ffffff;
+  --surface:#ffffff; --surface-subtle:var(--gray-25); --surface-sunken:var(--gray-75); --surface-hover:var(--green-50); --surface-selected:var(--green-150);
+  --border:var(--gray-150); --border-strong:var(--gray-200); --border-hover:#b3bfb7;
+  --accent:var(--green-600); --accent-hover:var(--green-500); --accent-active:var(--green-700); --accent-subtle:var(--green-100); --accent-text:var(--green-800);
+  --success:#2e7d4f; --success-text:#256b42; --warning:#9a6514; --warning-text:#7a4d12; --danger:#c0392b; --danger-text:#a8302a;
+  --info:#3a6ea5; --info-text:#2f5f93;
+  --green:var(--accent); --green2:var(--accent-hover); --dark:var(--text-strong); --ink:var(--text); --muted:var(--text-muted);
+  --mint:var(--accent-subtle); --mint2:var(--surface-hover); --soft:var(--surface-hover); --line:var(--border); --panel:var(--surface);
+  --orange:var(--warning); --good:var(--success); --warn:var(--warning); --bad:var(--danger);
+  color-scheme:light;
+}

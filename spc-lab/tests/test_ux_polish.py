@@ -316,9 +316,9 @@ class ControlTests(unittest.TestCase):
                 continue
             src = f.read_text(encoding="utf-8")
             for sel2, body2 in re.findall(r"([^{}`\"]+)\{([^{}]*outline:\s*(?:none|0)\b[^{}]*)\}", src):
-                sel2 = sel2.strip()
-                ok = "box-shadow" in body2 or sel2 in ("main.content:focus", ".method-code textarea") \
-                    or "focus-within" in src and sel2 == ".method-code textarea"
+                sel2 = sel2.strip().split("\n")[-1].strip()
+                # 正文区本身（跳到正文后获得焦点，不需要框）、代码编辑框（整个框用 :focus-within 显示焦点，见下）
+                ok = "box-shadow" in body2 or sel2 in ("main.content:focus", ".method-code textarea")
                 self.assertTrue(ok, f"{f.name}: {sel2} 去掉了焦点框却没有替代")
         self.assertIn(".method-code:focus-within{border-color:var(--accent);box-shadow:var(--focus-ring)}", read("method.js"))
 

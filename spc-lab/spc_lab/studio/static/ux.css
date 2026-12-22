@@ -175,8 +175,7 @@ body.uxresizing { cursor:col-resize; user-select:none; }
 :root[data-theme="dark"] :is(input, textarea) { background-color:var(--surface-sunken); }
 :root[data-theme="dark"] .figure { background:#fff; color:var(--text-paper); }      /* 图表区当作“纸面”，和导出效果一致 */
 :root[data-theme="dark"] .figure .ftitle { color:var(--text-paper); }
-:root[data-theme="dark"] .figure .ftitle button { background:var(--surface-paper); color:var(--text-paper); border-color:var(--gray-200); }
-:root[data-theme="dark"] .figure .ftitle button:hover { background:var(--gray-75); color:var(--text-paper); border-color:var(--gray-300); }
+/* 图框里的按钮、线条颜色：tokens.css 在深色模式下给图框换回浅色那套变量 */
 :root[data-theme="dark"] .welcome button.primary { color:var(--green-600); }
 
 /* ---------------------------------------------------------------- 设计系统收尾：几个零散组件统一到同一套尺寸和颜色 */
