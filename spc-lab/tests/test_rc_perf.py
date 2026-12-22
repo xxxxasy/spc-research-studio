@@ -301,5 +301,206 @@ class BackgroundJobKindsTests(_TmpHome):
         self.assertIn('runJob("nonnormal", url', (STATIC / "analysis.js").read_text("utf-8"))
 
 
+# ====================================================================== 数据集仓库：满了也不悄悄删没保存的数据
+class StoreNoSilentLossTests(_TmpHome):
+    def setUp(self):
+        super().setUp()
+        from spc_lab.studio.store import STORE
+        STORE.clear()
+
+    def test_generated_data_survives_30_imports(self):
+        """复现 A1：生成一份数据（不保存）→ 再导入 30 个小数据集。以前生成的那份被悄悄删掉。"""
+        from spc_lab.studio import api, library, samples
+        from spc_lab.studio.store import STORE
+        library.prefs_api({"auto_save_imports": False})
+        samples.load_samples()
+        gen = api.data_simulate({"length": 50, "process": {"dim": 1, "model": "iid"}, "seed": 1, "name": "我的仿真基线"})["dataset"]["id"]
+        n_ex = sum(1 for d in STORE.list() if samples.is_example(d))
+        refused = 0
+        for i in range(30):
+            try:
+                STORE.add(f"导入{i}", {"y": np.arange(5.0)}, "imported", {"file": f"f{i}.csv"})
+            except Exception as e:
+                refused += 1
+                msg = str(e)
+        self.assertIs(STORE.get(gen).name, "我的仿真基线")       # 没保存的生成数据还在
+        self.assertGreater(refused, 0)
+        self.assertIn("保存到我的数据集", msg)
+        self.assertIn("不会自动删掉没保存的数据", msg)
+        self.assertEqual(sum(1 for d in STORE.list() if samples.is_example(d)), 0)   # 示例先被移走
+        self.assertGreater(n_ex, 0)
+        # 被移走的示例：网页可以问到“移走了什么、去哪里找回”；再用它算会说清原因
+        ev = library.evicted_api({"ids": [d for d in list(STORE._evicted)]})["evicted"]
+        self.assertEqual(len(ev), n_ex)
+        self.assertTrue(all("示例" in e["where"] or "内置" in e["where"] for e in ev))
+        with self.assertRaises(Exception) as cm:
+            api.data_preview({"dataset": ev[0]["id"]})
+        self.assertIn("为腾出内存", str(cm.exception))
+        # 用户自己删掉的不算“被移走”
+        STORE.remove(gen)
+        self.assertEqual(library.evicted_api({"ids": [gen]})["evicted"], [])
+
+    def test_saved_copies_go_before_unsaved_and_big_import_refused(self):
+        from spc_lab.studio import api, library
+        from spc_lab.studio.store import MAX_CELLS, STORE
+        unsaved = STORE.add("没保存", {"y": np.zeros(1000)}, "imported")
+        saved = STORE.add("已保存", {"y": np.zeros(1000)}, "imported")
+        library.save_dataset(saved)
+        # 一份接近上限的大数据：能腾出来的（已保存那份的内存副本）先移走；没保存的那份不动
+        cols = {f"c{j}": np.zeros((MAX_CELLS - 1500) // 5) for j in range(5)}
+        big = STORE.add("大", cols, "imported")
+        self.assertEqual([e["name"] for e in big.evicted], ["已保存"])
+        self.assertIn("我的数据集", big.evicted[0]["where"])
+        self.assertIs(STORE.get(unsaved.id), unsaved)
+        with self.assertRaises(Exception) as cm:
+            STORE.add("再大一点", {"a": np.zeros(10_000)}, "imported")
+        self.assertIn("百万格", str(cm.exception))
+        self.assertIs(STORE.get(unsaved.id), unsaved)
+        self.assertIs(STORE.get(big.id), big)
+        # 已保存那份随时载回来
+        lid = saved.meta["library_id"]
+        STORE.remove(big.id)
+        back = library.load_entry(lid)
+        self.assertEqual(back.name, "已保存")
+        cap = api.data_list()["capacity"]
+        self.assertEqual(cap["max"], 30)
+        self.assertEqual(cap["unsaved"], 1)
+
+    def test_project_with_30_datasets_refused_up_front_and_examples_not_duplicated(self):
+        from spc_lab.studio import report, samples
+        from spc_lab.studio.store import STORE
+        samples.load_samples()
+        mine = STORE.add("没保存的重要数据", {"y": np.arange(4.0)}, "imported")
+        proj = report.project_export({})
+        before = len(STORE.list())
+        r = report.project_import(dict(proj))     # 示例：用本机那份，不再放同名副本
+        self.assertEqual(len(r["added"]), 1)
+        self.assertGreaterEqual(len(r["reused"]), 1)
+        self.assertEqual(len(STORE.list()), before + 1)
+        names = [d["name"] for d in STORE.list()]
+        self.assertEqual(len([n for n in names if n.startswith("示例（模拟）：轴径")]), 1)
+        for old_id, new_id in r["mapping"].items():
+            self.assertIn(new_id, {d["id"] for d in STORE.list()})
+        big = {"format": proj["format"], "version": proj["version"],
+               "datasets": [{"id": f"x{i}", "name": f"p{i}", "source": "imported", "meta": {},
+                             "columns": [{"name": "y", "kind": "number", "values": [1, 2, 3]}]} for i in range(30)]}
+        n0 = len(STORE.list())
+        with self.assertRaises(Exception) as cm:
+            report.project_import(big)
+        self.assertIn("放不下", str(cm.exception))
+        self.assertEqual(len(STORE.list()), n0)
+        self.assertIs(STORE.get(mine.id), mine)
+
+    def test_unsaved_list_treats_public_as_reloadable(self):
+        from spc_lab.studio import library
+        from spc_lab.studio.store import STORE
+        STORE.add("公开数据集：x", {"y": np.zeros(3)}, "imported", {"public": "x"})
+        u = STORE.add("u", {"y": np.zeros(3)}, "imported")
+        self.assertEqual([d["id"] for d in library.unsaved_datasets()], [u.id])
+
+
+def run_ui(scenario):
+    from test_stale_results import run_ui as _run
+    return _run(scenario)
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class EvictNoticeUiTests(unittest.TestCase):
+    def test_notice_only_for_evicted_and_capacity_note(self):
+        r = run_ui(r"""
+(async () => {
+const out = {};
+const asked = [];
+reply({ "/api/data/evicted": (b) => { asked.push(b.ids); return { evicted: b.ids.filter(i => i === "d1").map(i => ({ id: i, name: "示例 A", where: "它是示例数据，在数据中心点“放入示例数据”即可重新放入" })) }; } });
+setDatasets([{ id: "d1", name: "示例 A" }, { id: "d2", name: "我的" }, { id: "d3", name: "删掉的" }]);
+setDatasets([{ id: "d2", name: "我的" }, { id: "d3", name: "删掉的" }, { id: "d4", name: "新" }]);
+await settle();
+const box = document.getElementById("evictNotice");
+out.notice = box ? box.textContent : null;
+out.role = box ? box.getAttribute("role") : null;
+box.remove();
+setDatasets([{ id: "d2", name: "我的" }, { id: "d4", name: "新" }]);     // 用户自己删掉 d3：服务器说不是被移走的
+await settle();
+out.second = !!document.getElementById("evictNotice");
+out.asked = asked;
+{ const src = fs.readFileSync(dir + "/data.js", "utf8"); const a = src.indexOf("const DS_MAX"), b = src.indexOf("function renderDatasetList");
+  vm.runInThisContext("const dpEn = () => false;\n" + src.slice(a, b) + "\nglobal.dpCapacityNote = dpCapacityNote;"); }
+const mk = (n, meta) => Array.from({ length: n }, (_, i) => ({ id: "x" + i, name: "n" + i, rows: 10, cols: 2, meta: meta || {} }));
+out.capFew = dpCapacityNote(mk(5)) === null;
+const near = dpCapacityNote(mk(28));
+out.capNear = near ? [near.textContent, near.className] : null;
+const full = dpCapacityNote(mk(30));
+out.capFull = full ? full.className : null;
+out.capSaved = dpCapacityNote(mk(28, { library_id: "lib_1" })).textContent;
+console.log(JSON.stringify(out));
+})().catch(e => { console.error(e.stack); process.exit(1); });
+""")
+        self.assertIn("示例 A", r["notice"])
+        self.assertIn("没保存的数据不会被移走", r["notice"])
+        self.assertEqual(r["role"], "alert")
+        self.assertFalse(r["second"])
+        self.assertEqual(r["asked"], [["d1"], ["d3"]])
+        self.assertTrue(r["capFew"])
+        self.assertIn("28 份", r["capNear"][0])
+        self.assertIn("没保存的 28 份不会被移走", r["capNear"][0])
+        self.assertIn("warn", r["capNear"][1])
+        self.assertIn("err", r["capFull"])
+        self.assertIn("没保存的 0 份", r["capSaved"])
+
+    def test_constants_match_store(self):
+        from spc_lab.studio import store
+        js = (STATIC / "data.js").read_text("utf-8")
+        self.assertIn(f"const DS_MAX = {store.MAX_DATASETS}, DS_MAX_CELLS = {store.MAX_CELLS};", js)
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class FlowRestoreUiTests(unittest.TestCase):
+    """A12：一键流程用“轴径”数据、列 diameter → 保存项目 → 在新的控制台打开：数据集和列要按原样放回
+    （以前恢复成“均值偏移”示例和列 x：放回流程模板时自动选了模板的示例数据）。"""
+
+    def test_project_roundtrip_keeps_flow_dataset_and_column(self):
+        r = run_ui(r"""
+(async () => {
+const out = {};
+const sec = el("section", { class: "tab", id: "tab-flow" }); document.body.append(sec);
+["flowPick", "flowDs"].forEach(id => sec.append(el("select", { id })));
+["flowFields", "flowDesc", "flowMsg", "flowOut"].forEach(id => sec.append(el("div", { id })));
+["flowRun", "flowDelete", "flowSaveRecent"].forEach(id => sec.append(el("button", { id })));
+loadLoose(["flow.js", "projectx.js"]);
+const shaft = (id) => ({ id, name: "示例（模拟）：轴径，25 组 × 5 件", rows: 125, columns: ["diameter", "subgroup"], numeric: ["diameter", "subgroup"], roles: { diameter: "measure", subgroup: "group" }, meta: {} });
+const shift = (id) => ({ id, name: "示例（模拟）：均值偏移 1σ", rows: 200, columns: ["t", "x"], numeric: ["t", "x"], roles: { t: "time", x: "measure" }, meta: {} });
+setDatasets([shaft("d10"), shift("d12")]);
+flowInit();
+$("flowPick").value = "t:uni"; $("flowPick").dispatchEvent(new Event("change", { bubbles: true })); await settle();
+$("flowDs").value = "d10"; $("flowDs").dispatchEvent(new Event("change", { bubbles: true })); await settle();
+$("flowF_column").value = "diameter"; $("flowF_lsl").value = "9.95";
+const proj = { format: PROJECT_FORMAT, version: 1, datasets: [{ id: "d10" }], forms: captureForms(), hooks: {} };
+out.saved = { ds: proj.forms.flowDs, col: proj.forms.flowF_column, lsl: proj.forms.flowF_lsl };
+// 新的控制台：示例“均值偏移”是 d12，项目里的轴径放回成 d11；流程页还没打开过
+$("flowDs").value = "d12"; $("flowDs").dispatchEvent(new Event("change", { bubbles: true })); await settle();
+$("flowPick").value = "t:sub"; $("flowPick").dispatchEvent(new Event("change", { bubbles: true })); await settle();
+FLOW_DS_CHOSEN = false;
+const list = [shift("d12"), shaft("d11")];
+global.fetch = (url, opt) => {
+  const j = url === "/api/project/import" ? { mapping: { d10: "d11" }, added: [{ id: "d11" }], errors: [], reused: [] }
+          : url === "/api/data/list" ? { datasets: list } : url === "/api/data/evicted" ? { evicted: [] } : { error: "离线测试" };
+  return Promise.resolve({ ok: !j.error, status: j.error ? 500 : 200, json: () => Promise.resolve(j) });
+};
+const file = { size: 100, text: async () => JSON.stringify(proj) };
+const msg = el("div"); sec.append(msg);
+await pxOpen(file, null, msg); await settle();
+document.dispatchEvent(new CustomEvent("pageshown", { detail: { name: "flow", first: true } })); await settle();
+out.after = { ds: $("flowDs").value, col: $("flowF_column").value, lsl: $("flowF_lsl").value, pick: $("flowPick").value, msg: msg.textContent };
+console.log(JSON.stringify(out));
+})().catch(e => { console.error(e.stack); process.exit(1); });
+""")
+        self.assertEqual(r["saved"]["ds"]["v"], "d10")
+        self.assertEqual(r["after"]["pick"], "t:uni")
+        self.assertEqual(r["after"]["ds"], "d11", r)
+        self.assertEqual(r["after"]["col"], "diameter", r)
+        self.assertEqual(r["after"]["lsl"], "9.95")
+        self.assertIn("已打开项目", r["after"]["msg"])
+
+
 if __name__ == "__main__":
     unittest.main()

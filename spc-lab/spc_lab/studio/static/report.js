@@ -533,6 +533,42 @@ function applyField(e, s, mapping, fire) {
   }
   if (fire) e.dispatchEvent(new Event(e.tagName === "SELECT" || e.type === "checkbox" ? "change" : "input", { bubbles: true }));
 }
+// 打开项目的最后一步：各页的联动（换流程时自动选示例数据等）可能把已放回的数据集下拉框又改掉了。
+// 再核对一遍：数据集不是项目里存的那份就重新设一次（触发联动重建列），然后把其余字段（列、参数）再填一遍
+function projectReapplyDs(forms, byId, mapping) {
+  let changed = false;
+  Object.entries(forms).filter(([, s]) => s && s.ds && "v" in s).forEach(([id, s]) => {
+    const e = byId[id]; if (!e) return;
+    const want = mapping[s.v] || s.v;
+    if (e.value !== want && [...e.options].some(o => o.value === want)) { applyField(e, s, mapping, true); changed = true; }
+  });
+  if (changed) {
+    const fresh = Object.fromEntries(projectFields().map(e => [e.id, e]));
+    Object.entries(forms).filter(([, s]) => s && !s.ds).forEach(([id, s]) => fresh[id] && applyField(fresh[id], s, mapping, false));
+  }
+  return changed;
+}
+async function projectRestoreForms(proj, mapping) {
+  window.PROJECT_RESTORING = true;      // 各页的自动联动（如一键流程自动选示例）在放回期间不动手
+  try {
+    const forms = proj.forms || {};
+    // 联动会重建某些页的字段（如一键流程换流程时重画参数框），所以每一遍都重新找一次元素，不用旧的
+    let cache = null;
+    const byId = () => (cache = Object.fromEntries(projectFields().map(e => [e.id, e])));
+    const find = (id) => { let e = (cache || byId())[id]; if (e && !e.isConnected) e = byId()[id]; return e; };
+    const pass = (ds, fire) => Object.entries(forms).filter(([, s]) => s && !!s.ds === ds).forEach(([id, s]) => {
+      const e = find(id); if (e) applyField(e, s, mapping, fire);
+    });
+    // 先放数据集和下拉框（会触发联动、重填列），再填其他框，再放各页自己的内容，最后把列选择再设一遍
+    pass(true, true);
+    pass(false, true);
+    if (typeof PROJECT_HOOKS !== "undefined")
+      Object.entries(PROJECT_HOOKS).forEach(([k, h]) => { try { h.load((proj.hooks || {})[k], mapping); } catch (e) { console.error(e); } });
+    pass(false, false);
+    await new Promise(ok => setTimeout(ok, 0));     // 等联动里同步可完成的部分跑完
+    projectReapplyDs(forms, byId(), mapping);
+  } finally { window.PROJECT_RESTORING = false; }
+}
 function remapIds(obj, mapping) {
   if (Array.isArray(obj)) return obj.map(x => remapIds(x, mapping));
   if (obj && typeof obj === "object") {
@@ -578,20 +614,16 @@ async function projectOpen(file) {
     const r = await post("/api/project/import", { format: proj.format, version: proj.version, datasets: proj.datasets || [] });
     const mapping = r.mapping || {};
     await refreshDatasets();
-    const forms = proj.forms || {}, fields = projectFields();
-    const byId = Object.fromEntries(fields.map(e => [e.id, e]));
-    // 先放数据集和下拉框（会触发联动、重填列），再填其他框，最后把列选择再设一遍
-    Object.entries(forms).filter(([, s]) => s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, true));
-    Object.entries(forms).filter(([, s]) => !s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, true));
-    Object.entries(PROJECT_HOOKS).forEach(([k, h]) => { try { h.load((proj.hooks || {})[k], mapping); } catch (e) { console.error(e); } });
-    Object.entries(forms).filter(([, s]) => !s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, false));
+    await projectRestoreForms(proj, mapping);
     if (proj.report && Array.isArray(proj.report.items)) {
       REPORT = remapIds(proj.report, mapping); repSave(); repInitFields(); repRender();
     }
     Object.entries(proj.calls || {}).forEach(([k, v]) => { LAST_CALLS[k] = remapIds(v, mapping); });
     if (typeof repIndexCalls === "function") repIndexCalls();
     btn.disabled = false; msg.className = r.errors && r.errors.length ? "msg err" : "msg ok";
-    msg.textContent = tr("已打开项目") + `：${tr("放回")} ${r.added.length} ${tr("份数据集")}，${tr("恢复了各页设置（含随机种子）和报告")} ${REPORT.items.length} ${tr("项")}。${tr("在各页点计算按钮即可按原设置重算。")}`
+    msg.textContent = tr("已打开项目") + `：${tr("放回")} ${r.added.length} ${tr("份数据集")}`
+      + ((r.reused || []).length ? `（${tr("另有")} ${r.reused.length} ${tr("份内置示例用本机已有的那份")}）` : "")
+      + `，${tr("恢复了各页设置（含随机种子）和报告")} ${REPORT.items.length} ${tr("项")}。${tr("在各页点计算按钮即可按原设置重算。")}`
       + (r.errors && r.errors.length ? " " + tr("有的数据集没能放回：") + r.errors.join("；") : "");
   } catch (e) { fail(btn, msg, e); }
 }

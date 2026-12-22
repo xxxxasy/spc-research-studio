@@ -510,8 +510,25 @@ def project_import(req: Dict[str, Any]) -> Dict[str, Any]:
     if not isinstance(dss, list) or len(dss) > 30:
         raise InputError("项目里的数据集数量不合理")
     mapping, added, errors = {}, [], []
+    reused: List[str] = []
+    # 先估算放不放得下（没保存的数据不会为了打开项目被挤掉）；放不下就一份都不放，并说清怎么腾地方
+    sizes = []
+    for d in dss:
+        if isinstance(d, dict) and isinstance(d.get("columns"), list) and d["columns"]:
+            vals = d["columns"][0].get("values") if isinstance(d["columns"][0], dict) else None
+            if not _same_example(d):
+                sizes.append((len(vals) if isinstance(vals, list) else 0, len(d["columns"])))
+    try:
+        STORE.check_room(sizes)
+    except DataError as e:
+        raise InputError(str(e))
     for d in dss:
         if not isinstance(d, dict):
+            continue
+        same = _same_example(d)
+        if same is not None:             # 内置示例：本机已有同一份，就用本机那份，不再放一份同名副本
+            mapping[str(d.get("id"))] = same.id
+            reused.append(same.name)
             continue
         try:
             cols = OrderedDict()
@@ -536,4 +553,51 @@ def project_import(req: Dict[str, Any]) -> Dict[str, Any]:
             added.append(ds.info())
         except (InputError, DataError, ValueError, TypeError) as e:
             errors.append(f"{d.get('name')}: {e}")
-    return {"mapping": mapping, "added": added, "errors": errors}
+    evicted = [e for ds in added for e in (STORE.get(ds["id"]).evicted if _in_store(ds["id"]) else [])]
+    return {"mapping": mapping, "added": added, "errors": errors, "reused": reused,
+            "evicted": [{k: e[k] for k in ("id", "name", "where")} for e in evicted]}
+
+
+def _in_store(ds_id: str) -> bool:
+    try:
+        STORE.get(ds_id)
+        return True
+    except DataError:
+        return False
+
+
+def _same_example(d: Dict[str, Any]):
+    """项目里的这份是内置示例（sample / builtin），而且本机列表里有内容完全相同的同名示例：返回本机那份。"""
+    meta = d.get("meta") if isinstance(d.get("meta"), dict) else {}
+    if not (meta.get("sample") or meta.get("builtin")) or meta.get("library_id"):
+        return None
+    for info in STORE.list():
+        m = info.get("meta") or {}
+        if info["name"] != d.get("name") or not (m.get("sample") or m.get("builtin")) or m.get("library_id"):
+            continue
+        if bool(m.get("sample")) != bool(meta.get("sample")) or m.get("builtin") != meta.get("builtin"):
+            continue
+        try:
+            ds = STORE.get(info["id"])
+        except DataError:
+            continue
+        cols = d.get("columns") or []
+        if [c.get("name") for c in cols if isinstance(c, dict)] != list(ds.columns):
+            continue
+        ok = True
+        for c in cols:
+            vals, mine = c.get("values"), ds.columns[c.get("name")]
+            if not isinstance(vals, list) or len(vals) != len(mine):
+                ok = False
+                break
+            if isinstance(mine, np.ndarray):
+                arr = np.array([float(v) if isinstance(v, (int, float)) and not isinstance(v, bool) else np.nan for v in vals])
+                if not np.array_equal(np.round(arr, 10), np.round(mine, 10), equal_nan=True):
+                    ok = False
+                    break
+            elif ["" if v is None else str(v) for v in vals] != list(mine):
+                ok = False
+                break
+        if ok:
+            return ds
+    return None

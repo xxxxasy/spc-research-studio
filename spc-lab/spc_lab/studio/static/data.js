@@ -80,12 +80,31 @@ function dpDatasetTable(list, examples) {
   }));
 }
 
+// 内存里的数据集上限（与 store.py 的 MAX_DATASETS、MAX_CELLS 相同）。快满时提前说清：再放新数据会先移走什么、没保存的不动
+const DS_MAX = 30, DS_MAX_CELLS = 5000000;
+function dpReloadable(d) { const m = d.meta || {}; return !!(m.library_id || m.sample || m.builtin || m.public); }
+function dpCapacityNote(list) {
+  const cells = list.reduce((a, d) => a + (d.rows || 0) * (d.cols || 0), 0);
+  if (list.length < DS_MAX - 3 && cells < 0.8 * DS_MAX_CELLS) return null;
+  const unsaved = list.filter(d => !dpReloadable(d)).length;
+  const full = unsaved >= DS_MAX;
+  const txt = dpEn()
+    ? `Memory holds ${list.length} of at most ${DS_MAX} datasets (about ${(cells / 1e6).toFixed(1)} of ${DS_MAX_CELLS / 1e6} million cells). `
+      + `When you add more, the console first takes out examples and in-memory copies of datasets already in “My datasets” (you can load them again); `
+      + `the ${unsaved} unsaved dataset(s) are never removed — when only unsaved data is left, new data is refused. Save the data you want to keep to “My datasets”, or delete what you no longer need.`
+    : `内存里已有 ${list.length} 份数据集（最多 ${DS_MAX} 份），约 ${(cells / 1e6).toFixed(1)} 百万格（最多 ${DS_MAX_CELLS / 1e6} 百万格）。`
+      + `再放入新数据时，控制台会先移走示例和已存进“我的数据集”的内存副本（之后可以重新载入）；没保存的 ${unsaved} 份不会被移走——只剩没保存的数据时会拒绝新数据。`
+      + `要留的数据请先“保存到我的数据集”，不用的可以删掉。`;
+  return el("p", { class: "msg " + (full ? "err" : "warn"), id: "dsCapacity", role: "status" }, txt);
+}
+
 function renderDatasetList(list) {
   const box = $("dsList"); box.innerHTML = "";
   const sum = $("dpListSum");
   const own = list.filter(d => !dpIsExample(d)), exs = list.filter(dpIsExample);
   if (sum) sum.textContent = !list.length ? dpT("还没有数据集")
     : `${own.length} ${dpT("份自己的数据")}` + (exs.length ? `${dpEn() ? ", " : "，"}${exs.length} ${dpT("份内置示例")}` : "");
+  const cap = dpCapacityNote(list); if (cap) box.append(cap);
   if (!own.length) box.append(el("p", { class: "small" }, exs.length
     ? "还没有自己的数据集。可以在上面生成模拟数据，或点右上角“导入文件”；下面收起的“内置示例”可以直接用来练习。"
     : "还没有数据集。可以在上面生成模拟数据、在下面载入内置数据集，或点右上角“导入文件”。"));

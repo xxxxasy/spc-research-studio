@@ -636,7 +636,7 @@ def _dataset(req: Dict[str, Any]):
 
 
 def data_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
-    return {"datasets": STORE.list()}
+    return {"datasets": STORE.list(), "capacity": STORE.capacity()}
 
 
 _NOISE_ZH = {"normal": "正态", "t": "t 分布", "gamma": "伽马（右偏）", "lognormal": "对数正态（右偏）"}

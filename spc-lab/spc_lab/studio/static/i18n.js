@@ -491,6 +491,8 @@ Object.assign(I18N_DICT, {
 "已打开项目": "Project opened",
 "放回": "restored",
 "恢复了各页设置（含随机种子）和报告": "page settings (with random seeds) and report items restored:",
+"另有": "plus",
+"份内置示例用本机已有的那份": "built-in examples use the copy already in this console",
 "项": "",
 "在各页点计算按钮即可按原设置重算。": "Click each page's run button to recompute with the original settings.",
 "有的数据集没能放回：": "Some datasets could not be restored: ",

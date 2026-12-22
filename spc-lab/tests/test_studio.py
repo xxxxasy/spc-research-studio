@@ -211,11 +211,23 @@ class DatasetTests(unittest.TestCase):
             st.add("b", {"a": [1, 2], "b": [1]}, "imported")
         with self.assertRaises(DataError):
             ds.numeric("g")
-        for i in range(40):
+        # 满了以后：没保存的数据一份也不会被悄悄删掉，新数据被拒绝并说明怎么腾地方
+        for i in range(29):
             st.add(f"n{i}", {"y": np.zeros(3)}, "imported")
-        self.assertLessEqual(len(st.list()), 30)
-        with self.assertRaises(DataError):
-            st.get(ds.id)  # 最早的已被移除
+        with self.assertRaises(DataError) as cm:
+            st.add("n29", {"y": np.zeros(3)}, "imported")
+        self.assertIn("不会自动删掉没保存的数据", str(cm.exception))
+        self.assertEqual(len(st.list()), 30)
+        self.assertIs(st.get(ds.id), ds)
+        # 能找回来的（示例、已存进“我的数据集”的）可以移走，移走的写明去哪里找回
+        st2 = Store()
+        first = st2.add("示例", {"y": np.zeros(3)}, "simulated", {"sample": True})
+        for i in range(30):
+            st2.add(f"m{i}", {"y": np.zeros(3)}, "imported", {"library_id": f"lib_{i:012x}"})
+        self.assertLessEqual(len(st2.list()), 30)
+        with self.assertRaises(DataError) as cm:
+            st2.get(first.id)
+        self.assertIn("示例", str(cm.exception))
 
 
 @unittest.skipUnless(HAVE_NUMPY, "需要 numpy")

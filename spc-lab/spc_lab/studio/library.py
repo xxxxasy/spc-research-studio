@@ -26,7 +26,7 @@ import numpy as np
 
 from . import securestore
 from .api import InputError, bad_request
-from .store import MAX_CELLS, MAX_DATASETS, STORE, Dataset, DataError
+from .store import MAX_CELLS, MAX_DATASETS, STORE, Dataset, DataError, reloadable
 
 FORMAT = "spc-dataset"
 VERSION = 1
@@ -574,8 +574,7 @@ def unsaved_datasets() -> List[Dict[str, Any]]:
     """内存里还没存进“我的数据集”的数据集（示例和内置数据集每次都能重新载入，不算）。"""
     out = []
     for d in STORE.list():
-        m = d.get("meta") or {}
-        if m.get("library_id") or m.get("sample") or m.get("builtin"):
+        if reloadable(d.get("meta")):        # 已保存，或示例 / 内置 / 公开数据集（随时能重新放入）
             continue
         out.append({"id": d["id"], "name": d["name"], "source": d["source"]})
     return out
@@ -583,6 +582,13 @@ def unsaved_datasets() -> List[Dict[str, Any]]:
 
 def unsaved_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
     return {"unsaved": unsaved_datasets()}
+
+
+def evicted_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
+    """{ids: [...]} → 其中为腾内存移走的数据集 {evicted: [{id, name, where}]}（用户自己删掉的不在里面）。"""
+    ids = (req or {}).get("ids")
+    return {"evicted": [{k: e[k] for k in ("id", "name", "where")} for e in STORE.evictions(ids)],
+            "capacity": STORE.capacity()}
 
 
 ROUTES = {
@@ -595,6 +601,7 @@ ROUTES = {
     "/api/library/regenerate": regenerate_api,
     "/api/library/prefs": prefs_api,
     "/api/library/unsaved": unsaved_api,
+    "/api/data/evicted": evicted_api,
 }
 
 
