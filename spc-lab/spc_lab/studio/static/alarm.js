@@ -157,10 +157,11 @@ function renderAlarm(r, out) {
   const pf = alProfilePlot(r);
   if (pf) { const pm = r.models.find(m => m.model === alProfileModel(r)); out.append(figure(`变点在哪里：${pm ? pm.name : "均值阶跃"}模型的剖面对数似然`, pf)); }
   // 表：变化模型
-  out.append(el("h3", {}, "几种变化模型的比较（AIC 越小越好，证据份额是 Akaike 权重）"));
-  out.append(table(["模型", "变点（行）", "近似 95% 范围", "参数个数", "对数似然增益", "AIC", "证据份额"], r.models.map(m => [
+  out.append(el("h3", {}, "几种变化模型的比较（校准准则越小越好，证据份额按校准准则算）"));
+  out.append(table(["模型", "变点（行）", "近似 95% 范围", "参数个数", "对数似然增益", "AIC", "校准准则", "证据份额"], r.models.map(m => [
     en ? m.name_en : m.name, m.change_label ?? "—", m.ci_labels ? `${m.ci_labels[0]}–${m.ci_labels[1]}` : "—",
-    m.k, m.loglik_gain, m.aic, msaPct(m.weight)]), { digits: 3 }));
+    m.k, m.loglik_gain, m.aic, m.crit ?? m.aic, msaPct(m.weight)]), { digits: 3 }));
+  if (r.selection) out.append(el("p", { class: "small" }, `变点位置是在窗口里挑出来的，只按 AIC 比会把在控数据也说成“有变化”。校准准则 = AIC + 2 × ${fmt(r.selection.extra_penalty, 2)}（“无变化”不加），额外罚项由在控数据模拟得到，使在控时误判为有变化的概率为 ${fmt(100 * r.selection.alpha, 0)}%；考虑这种挑选后，“有变化”对“无变化”的 p = ${fmt(r.selection.p_any_change, 3)}。`));
   const info = [["报警方法", AL_METHODS[r.method] || r.method], ["报警行", r.alarm_label + (r.alarm_auto ? "（自动找到）" : "（指定）")],
     ["分析窗口", `${r.window_start + 1}–${r.alarm + 1}（${r.window} 个点）`], ["参考数据行数", r.ref_rows], ["之后的报警次数", r.n_alarms]];
   if (bi.delay != null) info.push(["报警延迟（点）", bi.delay]);
@@ -179,7 +180,7 @@ function renderAlarm(r, out) {
   // MYT
   if (r.p > 1) {
     out.append(el("h3", {}, "哪个变量：MYT 分解（变点之后的平均偏移）"));
-    out.append(el("p", { class: "small" }, `无条件项看变量单独偏了多少，条件项看在其余变量已知时它还“多出来”多少。临界值 χ²₁(0.99) = ${optTk(r.myt_crit)}。条件项显著而无条件项不显著，说明变量之间的关系被破坏。`));
+    out.append(el("p", { class: "small" }, `无条件项看变量单独偏了多少，条件项看在其余变量已知时它还“多出来”多少。临界值 ${optTk(r.myt_crit)}（变点是挑出来的，按同样流程模拟在控数据得到的 99% 分位数；不校正时 χ²₁(0.99) = ${optTk(r.myt_crit_naive)}）。条件项显著而无条件项不显著，说明变量之间的关系被破坏。`));
     out.append(table(["变量", "参考均值", "变点后均值", "偏移（σ）", "z", "无条件项", "条件项", "判断"], r.myt.map((m, j) => [
       m.var, r.mu0[j], r.shift.mean_after[j], r.shift.delta_sd[j], r.shift.z[j], m.uncond, m.cond,
       m.cond_sig && !m.uncond_sig ? "关系被破坏" : m.uncond_sig || m.cond_sig ? "显著偏移" : "—"]), { digits: 4 }));

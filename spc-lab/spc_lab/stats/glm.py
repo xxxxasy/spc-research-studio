@@ -4,7 +4,8 @@
   平衡数据时与经典方差分析表一致，不平衡数据时用“调整平方和”（III 型）。
 - 交互作用要求每个组合都有数据；有空缺时提示去掉交互作用。
 - Tukey 多重比较用学生化极差分布，自己数值积分实现（不用 scipy），组大小不等时为 Tukey–Kramer。
-  有多个因子时，比较用各水平的原始均值和完整模型的误差均方；数据不平衡时这只是近似。
+  比较用各水平的最小二乘均值（LS-means，完整模型对其余因子各水平等权平均的预测值）及其标准误
+  √(L(X'X)⁻¹L'·MSE)，与 III 型平方和检验的是同一组边际均值；平衡数据和单因子时它就是原始均值。
 """
 from __future__ import annotations
 
@@ -46,12 +47,15 @@ def ptukey(q: float, k: int, df: float) -> float:
         raise StatsError("比较的组数至少为 2")
     if df >= 1e5:
         return float(_prange(np.array([q]), k)[0])
+    # 对 s 的积分在 u = log s 上做：df 很小时 s 的密度在 0 附近不衰减，均匀网格在那里点太少（df=1 时 q 偏 0.4%）
     smax = math.sqrt(float(chi2_ppf(1 - 1e-12, df)) / df)
-    s = np.linspace(1e-9, smax, 401)
+    u = np.linspace(math.log(1e-8), math.log(smax), 401)
+    s = np.exp(u)
     logf = (df / 2) * math.log(df) - math.lgamma(df / 2) - (df / 2 - 1) * math.log(2) + (df - 1) * np.log(s) - df * s ** 2 / 2
-    f = np.exp(logf)
+    f = np.exp(logf) * s                        # ds = s du
     vals = _prange(q * s, k)
-    return float(min(1.0, np.trapezoid(f * vals, s) if hasattr(np, "trapezoid") else np.trapz(f * vals, s)))
+    tz = np.trapezoid if hasattr(np, "trapezoid") else np.trapz
+    return float(min(1.0, tz(f * vals, u)))
 
 
 def qtukey(p: float, k: int, df: float) -> float:
@@ -198,28 +202,39 @@ def anova_glm(y: Any, factors: "OrderedDict[str, Sequence[Any]]", interactions: 
     r2_adj = 1 - (sse / df_e) / (sst / (n - 1))
     r2_pred = 1 - press / sst if press is not None else None
 
-    # 各因子水平均值与 Tukey 比较
+    # 各因子水平均值与 Tukey 比较（Tukey–Kramer，基于最小二乘均值）
+    XtXi = np.linalg.inv(X.T @ X)
     effects = []
     for nm in names:
         lv = levels[nm]
+        k = len(lv)
+        a0, b0 = spans[(nm,)]
+        # 效应编码下，对其余因子各水平等权平均时，其余主效应列与含其余因子的交互列的平均都是 0，
+        # 所以第 i 个水平的最小二乘均值 = 截距 + 该因子第 i 个水平的效应编码 · 系数。
+        Lm = np.zeros((k, p_full))
+        Lm[:, 0] = 1.0
+        Lm[:, a0:b0] = _effect_cols(np.arange(k), k)
+        ls = Lm @ beta
+        ls_se = np.sqrt(np.clip(np.einsum("ij,jk,ik->i", Lm, XtXi, Lm) * mse, 0, None))
         rows = []
         for i, v in enumerate(lv):
             g = y[codes[nm] == i]
-            rows.append({"level": str(v), "n": int(g.size), "mean": r(g.mean()), "sd": r(g.std(ddof=1)) if g.size > 1 else None})
+            rows.append({"level": str(v), "n": int(g.size), "mean": r(g.mean()), "sd": r(g.std(ddof=1)) if g.size > 1 else None,
+                         "ls_mean": r(float(ls[i])), "ls_se": r(float(ls_se[i]))})
         item = {"factor": nm, "levels": rows}
-        if tukey and len(lv) >= 2:
-            k = len(lv)
+        if tukey and k >= 2:
             qcrit = qtukey(1 - alpha, k, df_e)
             pairs = []
             for i, j in itertools.combinations(range(k), 2):
-                ni, nj = rows[i]["n"], rows[j]["n"]
-                d = float(y[codes[nm] == j].mean() - y[codes[nm] == i].mean())
-                se = math.sqrt(mse / 2 * (1 / ni + 1 / nj))
+                Ld = Lm[j] - Lm[i]
+                d = float(ls[j] - ls[i])
+                se = math.sqrt(max(0.0, float(Ld @ XtXi @ Ld) * mse / 2))
                 q = abs(d) / se if se > 0 else float("inf")
                 pv = 1 - ptukey(q, k, df_e) if math.isfinite(q) else 0.0
                 pairs.append({"a": str(lv[i]), "b": str(lv[j]), "diff": r(d), "lower": r(d - qcrit * se), "upper": r(d + qcrit * se),
                               "p": r(max(0.0, pv), 4), "significant": bool(pv < alpha)})
-            item["tukey"] = {"q_crit": r(qcrit, 5), "pairs": pairs, "groups": _letters([rw["mean"] for rw in rows], pairs, lv)}
+            item["tukey"] = {"q_crit": r(qcrit, 5), "pairs": pairs, "basis": "ls_means",
+                             "groups": _letters([float(v) for v in ls], pairs, lv)}
         effects.append(item)
 
     inter_plot = None
@@ -278,4 +293,4 @@ def _letters(means: Sequence[float], pairs: List[Dict[str, Any]], levels: Sequen
         ch = chr(ord("A") + gi) if gi < 26 else "*"
         for i in g:
             letters[i] += ch
-    return [{"level": lv[i], "mean": means[i], "group": letters[i]} for i in order]
+    return [{"level": lv[i], "mean": r(means[i]), "group": letters[i]} for i in order]

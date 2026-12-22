@@ -173,12 +173,13 @@ TESTS = {
     "t_one": "单样本 t 检验", "t_two": "双样本 t 检验", "t_paired": "配对 t 检验",
     "prop_one": "单比例检验", "prop_two": "双比例检验",
     "var_one": "单方差检验", "var_two": "双方差检验", "anova": "单因子方差分析", "levene": "等方差检验（多组）",
+    "welch_anova": "Welch 方差分析（方差不等）",
     "sign": "符号检验", "wilcoxon": "Wilcoxon 符号秩检验", "mann_whitney": "Mann-Whitney 检验",
 }
 
 
 PAIRED = ("t_paired", "wilcoxon")
-TWO_GROUP = ("t_two", "var_two", "mann_whitney", "prop_two", "anova", "levene")
+TWO_GROUP = ("t_two", "var_two", "mann_whitney", "prop_two", "anova", "levene", "welch_anova")
 
 
 def _same_column_guard(kind: str, req: Dict[str, Any]) -> None:
@@ -267,10 +268,23 @@ def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
             (l1, x), (l2, y) = _groups(ds, req, 2)
             info["groups"] = [l1, l2]
             res = stats.var_two(x, y, 1.0, alt, conf)
-        elif kind in ("anova", "levene"):
+        elif kind in ("anova", "levene", "welch_anova"):
             gs = _groups(ds, req, None)
             info["groups"] = [g[0] for g in gs]
-            res = stats.anova_oneway(*[g[1] for g in gs]) if kind == "anova" else stats.levene(*[g[1] for g in gs])
+            if kind == "welch_anova":
+                res = stats.welch_anova(*[g[1] for g in gs], labels=info["groups"], alpha=round(1 - conf, 6))
+            elif kind == "levene":
+                res = stats.levene(*[g[1] for g in gs])
+            else:
+                res = stats.anova_oneway(*[g[1] for g in gs])
+                # 经典 F 假定方差相等：顺便做 Brown-Forsythe（Levene）检验和 Welch 方差分析，方差不等时解读里推荐 Welch
+                try:
+                    lv = stats.levene(*[g[1] for g in gs])
+                    res["levene"] = {"p": lv["p"], "statistic": lv["statistic"]["value"]}
+                    wa = stats.welch_anova(*[g[1] for g in gs], labels=info["groups"], alpha=round(1 - conf, 6), pairwise=False)
+                    res["welch"] = {"p": wa["p"], "statistic": wa["statistic"]["value"], "df": wa["df"]}
+                except stats.StatsError:
+                    pass
         elif kind == "sign":
             res = stats.sign_test(_col(ds, req.get("column")), _num(req, "m0", 0.0), alt, conf)
         elif kind == "wilcoxon":
@@ -377,8 +391,11 @@ def forecast(req: Dict[str, Any]) -> Dict[str, Any]:
         elif model == "arima":
             d = req.get("d", "auto")
             d = "auto" if d in (None, "", "auto") else _num(req, "d", 0, 0, 2, int)
+            ic = str(req.get("ic") or "bic").lower()
+            if ic not in fc.IC_NAMES:
+                raise InputError("选阶准则只能是 BIC、AICc 或 AIC")
             out = fc.arima(x, p=order("p"), d=d, q=order("q"), h=h, level=level, rules=rules,
-                           max_order=_num(req, "max_order", 2, 0, 3, int))
+                           max_order=_num(req, "max_order", 2, 0, 3, int), ic=ic)
         elif model == "holt_winters":
             seasonal = req.get("seasonal", "none")
             out = fc.holt_winters(x, trend=bool(req.get("trend_hw", True)), seasonal=seasonal, period=period, h=h,

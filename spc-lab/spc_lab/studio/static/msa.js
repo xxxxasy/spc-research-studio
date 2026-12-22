@@ -312,7 +312,11 @@ function renderGlm(r, out) {
     if (!e.tukey) return;
     const det = el("details", { open: "" });
     det.append(el("summary", {}, en ? `Tukey comparisons for ${e.factor} (q = ${fmt(e.tukey.q_crit, 3)})` : `「${e.factor}」的 Tukey 两两比较（临界 q = ${fmt(e.tukey.q_crit, 3)}）`));
-    det.append(table(["水平", "均值", "分组"], e.tukey.groups.map(g => [g.level, g.mean, g.group]), { digits: 4 }));
+    const lsb = e.tukey.basis === "ls_means" && !r.balanced && r.effects.length > 1;
+    det.append(table(lsb ? ["水平", "最小二乘均值", "原始均值", "分组"] : ["水平", "均值", "分组"], e.tukey.groups.map(g => {
+      const lvr = e.levels.find(l => String(l.level) === String(g.level)) || {};
+      return lsb ? [g.level, g.mean, lvr.mean, g.group] : [g.level, g.mean, g.group];
+    }), { digits: 4 }));
     det.append(table(["比较", "差值", "下限", "上限", "p 值", "显著"], e.tukey.pairs.map(p => [`${p.b} − ${p.a}`, p.diff, p.lower, p.upper, p.p, p.significant ? "是" : "否"]), { digits: 4 }));
     det.append(el("p", { class: "small" }, "不共享同一字母的水平之间差异显著；区间不含 0 也说明差异显著。"));
     out.append(det);

@@ -14,11 +14,19 @@
    - 漂移：从第 τ 点起均值随时间线性增加（Perry & Pignatiello 2006 的思路）；
    - 波动变大：从第 τ 点起协方差变成 c·Σ₀；
    - 阶跃 + 波动变大。
-   用 AIC（变点 τ 算一个参数）比较，给出 Akaike 权重作为“证据份额”。变点的近似 95% 置信集取剖面
-   对数似然比最大值低不到 χ²₁(0.95)/2 = 1.92 的所有 τ。
+   变点 τ 是在整个窗口里“挑似然最大的那个”，这种最大化后的似然比不服从 χ²，AIC 只给 τ 罚 1 个参数远远不够
+   （在控数据会有七成以上被说成“有变化”）。所以罚项改为按零分布校准：μ₀、Σ₀ 已知时白化后的在控数据是独立
+   标准正态，按窗口长度 n 和变量数 p 用固定种子模拟各模型“取最大 τ 后”的增益，给所有变化模型加同一个额外罚项 c，
+   使在控时至少一个变化模型胜过“无变化”的概率为 5%（与 Worsley 1979、Csörgő & Horváth 1997 的最大型变点检验
+   同一思路，用模拟代替渐近分布）；变化类型之间的比较仍是 AIC。模拟里也计入 μ₀、Σ₀ 由 m₀ 行参考数据估计带来的
+   误差（每次另抽参考均值和协方差），所以参考数据不太长时误报率也接近名义水平。比较准则 = AIC + 2c（“无变化”
+   不加 c），权重 exp(−准则/2) 归一化后作为“证据份额”；另给出考虑选择后的总体 p 值（“有任何变化”对“无变化”）。
+   变点的近似 95% 置信集取剖面对数似然比最大值低不到 χ²₁(0.95)/2 = 1.92 的所有 τ。
 3. 哪个变量：用阶跃模型估计的变点之后各变量平均偏移（以参考标准差为单位）、z 值，以及 MYT 分解
    （Mason, Tracy & Young 1995）：无条件项 Tⱼ² 看变量单独偏了多少，条件项 T²ⱼ·其余 看在其余变量已知时
    它还“多出来”多少——条件项大而无条件项小，说明是变量之间的关系被破坏。
+   这些项是在估计出的变点之后算的（变点本身是挑出来的），χ²₁(0.99) 作临界值会把随机波动判成显著；
+   临界值改为同样“先挑 τ 再算”的零分布模拟分位数，使在控时每个变量被判显著的概率约为 1%。
 4. 像哪类旧故障：数据里有标签列时，把每段连续相同标签的旧故障算出平均偏移方向，与这次的偏移方向
    比余弦相似度（排除和这次报警重叠的段），给出最相似的几类。这只是提示，不是诊断。
 """
@@ -146,40 +154,137 @@ def _cal_table(cal: Dict[str, Any], used: str) -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------- 变化模型
+def _whiten(Sinv: np.ndarray) -> np.ndarray:
+    """返回 L，使 L Lᵀ = Σ₀⁻¹；W·L 的各行在在控时是独立的标准正态向量。"""
+    try:
+        return np.linalg.cholesky(Sinv)
+    except np.linalg.LinAlgError:
+        w, V = np.linalg.eigh(Sinv)
+        return V * np.sqrt(np.maximum(w, 0.0))
+
+
+def _gains_white(G: np.ndarray, min_seg: int = 2) -> Dict[str, np.ndarray]:
+    """G：白化后的窗口数据（n×p，或一批 B×n×p）。对每个候选 τ（0 … n−min_seg）用累积和一次算出各变化模型相对
+    “无变化”的对数似然增益（与逐点求和完全相同，只是向量化）。"""
+    n, p = G.shape[-2], G.shape[-1]
+    taus = np.arange(0, n - min_seg + 1)
+    m = (n - taus).astype(float)
+    rc = lambda a: np.flip(np.cumsum(np.flip(a, axis=-2), axis=-2), axis=-2)   # 从后往前的累积和
+    tail = rc(G)[..., taus, :]                                          # Σ_{i≥τ} G_i
+    idx = np.arange(n, dtype=float)[:, None]
+    tail_i = rc(idx * G)[..., taus, :]                                  # Σ_{i≥τ} i·G_i
+    q = np.einsum("...ij,...ij->...i", G, G)
+    tail_q = np.flip(np.cumsum(np.flip(q, axis=-1), axis=-1), axis=-1)[..., taus]
+    t2 = np.einsum("...ij,...ij->...i", tail, tail)
+    step = 0.5 * t2 / m
+    sv = tail_i - (taus - 1.0)[:, None] * tail                          # Σ u·G，u = i − τ + 1
+    uu = m * (m + 1) * (2 * m + 1) / 6.0
+    drift = 0.5 * np.einsum("...ij,...ij->...i", sv, sv) / uu
+    var = np.full(step.shape, -np.inf)
+    sv2 = np.full(step.shape, -np.inf)
+    ok = m >= 3
+    if ok.any():
+        mp = m[ok] * p
+        tq = tail_q[..., ok]
+        c = np.maximum(tq / mp, 1e-12)
+        var[..., ok] = -0.5 * mp * np.log(c) - 0.5 * mp + 0.5 * tq
+        c2 = np.maximum((tq - t2[..., ok] / m[ok]) / mp, 1e-12)
+        sv2[..., ok] = -0.5 * mp * np.log(c2) - 0.5 * mp + 0.5 * tq
+    return {"taus": taus, "q": q, "step": step, "drift": drift, "variance": var, "step_variance": sv2}
+
+
+def _batches(R: int, n: int, p: int):
+    b = int(max(1, min(R, 2_000_000 // max(1, n * p))))
+    i = 0
+    while i < R:
+        yield i, min(R, i + b)
+        i += b
+
+
 def _profiles(W: np.ndarray, Sinv: np.ndarray, min_seg: int) -> Dict[str, Any]:
     """W：窗口内减去 μ₀ 的数据（n×p，最后一行是报警点）。对每个候选 τ 计算各模型相对“无变化”的对数似然增益。"""
     n, p = W.shape
-    q = np.einsum("ij,jk,ik->i", W, Sinv, W)          # 每点的 (x−μ₀)ᵀΣ₀⁻¹(x−μ₀)
-    cs_q = np.concatenate([[0.0], np.cumsum(q)])
-    taus = np.arange(0, n - min_seg + 1)
-    gains = {k: np.full(taus.size, -np.inf) for k in ("step", "drift", "variance", "step_variance")}
-    deltas = np.zeros((taus.size, p))
-    for idx, t in enumerate(taus):
-        seg = W[t:]
-        mlen = seg.shape[0]
-        d = seg.mean(axis=0)
-        deltas[idx] = d
-        g_step = 0.5 * mlen * float(d @ Sinv @ d)
-        gains["step"][idx] = g_step
-        u = np.arange(1, mlen + 1, dtype=float)
-        sv = u @ seg
-        gains["drift"][idx] = 0.5 * float(sv @ Sinv @ sv) / float(u @ u)
-        sq = cs_q[n] - cs_q[t]
-        if mlen >= 3:
-            c = max(sq / (mlen * p), 1e-12)
-            gains["variance"][idx] = -0.5 * mlen * p * math.log(c) - 0.5 * mlen * p + 0.5 * sq
-            resid = seg - d
-            sq2 = float(np.einsum("ij,jk,ik->", resid, Sinv, resid))
-            c2 = max(sq2 / (mlen * p), 1e-12)
-            gains["step_variance"][idx] = -0.5 * mlen * p * math.log(c2) - 0.5 * mlen * p + 0.5 * sq
-    return {"taus": taus, "gains": gains, "deltas": deltas, "q": q}
+    gw = _gains_white(W @ _whiten(Sinv), min_seg)
+    taus = gw["taus"]
+    tail = np.cumsum(W[::-1], axis=0)[::-1][taus]
+    deltas = tail / (n - taus)[:, None]
+    gains = {k: gw[k] for k in ("step", "drift", "variance", "step_variance")}
+    return {"taus": taus, "gains": gains, "deltas": deltas, "q": gw["q"]}
 
 
-def _fit_models(W: np.ndarray, Sinv: np.ndarray) -> Dict[str, Any]:
+# ---------------------------------------------------------------- 选择校正（零分布模拟）
+CHANGE_MODELS = ("outlier", "step", "drift", "variance", "step_variance")
+SEL_ALPHA = 0.05          # 在控时把“无变化”以外的模型判为最可能的概率（族错误率）
+MYT_ALPHA = 0.01          # 在控时单个变量被 MYT 判为显著的概率
+_NULL_CACHE: Dict[Any, np.ndarray] = {}
+_MYT_CACHE: Dict[Any, float] = {}
+_CHI2_1_95 = float(norm_ppf(0.975)) ** 2          # χ²₁(0.95) = z²(0.975)
+
+
+def _null_reps(n: int, p: int) -> int:
+    return int(min(2000, max(400, 4_000_000 // max(1, n * p))))
+
+
+def _null_gains(n: int, p: int, m0: int = 0) -> np.ndarray:
+    """μ₀、Σ₀ 已知且过程在控时，窗口长度 n、p 个变量下各变化模型“取最大 τ 后”的似然增益的零分布（R×5）。
+    白化后在控数据就是独立标准正态，所以零分布只与 (n, p) 有关；固定种子，结果可复现。
+    m0 > p + 1 时把“μ₀、Σ₀ 是由 m0 行参考数据估计的”也算进去：每次模拟另抽参考数据的样本均值和样本协方差
+    （协方差用 Wishart 分布的 Bartlett 分解直接抽），用它们去中心化、白化窗口。整个流程对仿射变换不变，
+    所以在正态假定下这就是本方法在控时的精确零分布，与真实的 μ、Σ 无关。"""
+    key = (int(n), int(p), int(m0))
+    if key in _NULL_CACHE:
+        return _NULL_CACHE[key]
+    R = _null_reps(n, p)
+    rng = np.random.default_rng(20261222 + 1000 * n + p)
+    out = np.empty((R, len(CHANGE_MODELS)))
+    for i0, i1 in _batches(R, n, p):
+        G = rng.standard_normal((i1 - i0, n, p))
+        if m0 > p + 1:
+            mb, Lb = _ref_draw(rng, i1 - i0, p, m0)
+            G = (G - mb) @ Lb
+        g = _gains_white(G, 2)
+        out[i0:i1, 0] = 0.5 * g["q"][:, -1]
+        for j, k in enumerate(CHANGE_MODELS[1:], start=1):
+            out[i0:i1, j] = np.max(g[k], axis=1)
+    if len(_NULL_CACHE) > 64:
+        _NULL_CACHE.clear()
+    _NULL_CACHE[key] = out
+    return out
+
+
+def _ref_draw(rng: np.random.Generator, B: int, p: int, m0: int):
+    """抽 B 组“m0 行标准正态参考数据”的样本均值（B×1×p）和白化矩阵 L（B×p×p，L Lᵀ = S⁻¹）。"""
+    mb = rng.standard_normal((B, 1, p)) / math.sqrt(m0)
+    df = m0 - 1
+    A = np.zeros((B, p, p))
+    il = np.tril_indices(p, -1)
+    A[:, il[0], il[1]] = rng.standard_normal((B, il[0].size))
+    di = np.arange(p)
+    A[:, di, di] = np.sqrt(rng.chisquare(df - di, size=(B, p)))
+    Lb = math.sqrt(df) * np.transpose(np.linalg.inv(A), (0, 2, 1))   # S = A Aᵀ/df ⇒ S⁻¹ = df·A⁻ᵀA⁻¹
+    return mb, Lb
+
+
+def _penalties(null: np.ndarray, k_extra: Dict[str, int], alpha: float = SEL_ALPHA) -> Dict[str, Any]:
+    """两步：变化模型之间仍按 AIC 比较（它们都“挑了 τ”，AIC 的相对罚项照旧）；再给所有变化模型加同一个
+    额外罚项 c，取 c 为在控时 max_k(增益_k − 参数个数_k) 的 (1 − alpha) 分位数。
+    这样在控时有 1 − alpha 的概率判为“无变化”，而一旦有变化，几种变化类型之间的比较与 AIC 完全相同。"""
+    R = null.shape[0]
+    ks = np.array([k_extra[k] for k in CHANGE_MODELS], float)
+    mx = np.max(null - ks, axis=1)
+    c = float(max(np.quantile(mx, 1 - alpha), 0.0))
+    return {"pen": {k: float(ks[j] + c) for j, k in enumerate(CHANGE_MODELS)}, "extra": c,
+            "family_rate": float(np.mean(mx > c)), "reps": R, "max_stat": mx}
+
+
+def _fit_models(W: np.ndarray, Sinv: np.ndarray, m0: int = 0) -> Dict[str, Any]:
     n, p = W.shape
     pr = _profiles(W, Sinv, min_seg=2)
     q = pr["q"]
     k_extra = {"none": 0, "outlier": p, "step": p + 1, "drift": p + 1, "variance": 2, "step_variance": p + 2}
+    null = _null_gains(n, p, m0)
+    cal = _penalties(null, k_extra)
+    pen = dict(cal["pen"], none=0.0)
     models: List[Dict[str, Any]] = []
     base = -0.5 * float(q.sum())                      # 无变化时的对数似然（略去常数）
     models.append({"model": "none", "gain": 0.0, "tau": None})
@@ -189,7 +294,7 @@ def _fit_models(W: np.ndarray, Sinv: np.ndarray) -> Dict[str, Any]:
         if not np.isfinite(g).any():
             continue
         j = int(np.nanargmax(np.where(np.isfinite(g), g, -np.inf)))
-        thr = chi2_ppf(0.95, 1) / 2
+        thr = _CHI2_1_95 / 2
         ok = np.nonzero(g >= g[j] - thr)[0]
         models.append({"model": key, "gain": float(g[j]), "tau": int(pr["taus"][j]),
                        "tau_lo": int(pr["taus"][ok.min()]), "tau_hi": int(pr["taus"][ok.max()]),
@@ -199,13 +304,79 @@ def _fit_models(W: np.ndarray, Sinv: np.ndarray) -> Dict[str, Any]:
         mdl["k"] = k
         mdl["loglik"] = base + mdl["gain"]
         mdl["aic"] = 2 * k - 2 * mdl["loglik"]
-    a = np.array([m_["aic"] for m_ in models])
+        mdl["penalty"] = pen[mdl["model"]]
+        # 校准准则：AIC + 2c（c 是考虑“取最大 τ”和多个模型后校准的共同额外罚项，“无变化”不加）；越小越好
+        mdl["crit"] = -2 * mdl["loglik"] + 2 * mdl["penalty"]
+        if mdl["model"] != "none":
+            col = null[:, CHANGE_MODELS.index(mdl["model"])]
+            mdl["p_value"] = float((1 + np.sum(col >= mdl["gain"])) / (1 + col.size))
+    a = np.array([m_["crit"] for m_ in models])
     w = np.exp(-0.5 * (a - a.min()))
     w /= w.sum()
     for m_, wi in zip(models, w):
         m_["weight"] = float(wi)
-    models.sort(key=lambda m_: m_["aic"])
-    return {"models": models, "profiles": pr}
+    models.sort(key=lambda m_: m_["crit"])
+    # 总体检验（考虑了 τ 的选择和多个模型）：在控时 max_k(增益_k − 参数个数_k) 不小于这次观察值的概率
+    obs = max(m_["gain"] - m_["k"] for m_ in models if m_["model"] != "none")
+    mx = cal["max_stat"]
+    p_any = float((1 + np.sum(mx >= obs)) / (1 + mx.size))
+    return {"models": models, "profiles": pr, "selection": {"alpha": SEL_ALPHA, "reps": cal["reps"],
+            "extra_penalty": cal["extra"], "family_rate": cal["family_rate"], "p_any_change": p_any}}
+
+
+def _myt_terms(D: np.ndarray, mlen: np.ndarray, S0: np.ndarray, Sinv: np.ndarray) -> np.ndarray:
+    """D：R×p 的平均偏移，mlen：R 个变点之后的点数。返回 R×p 的 max(无条件项, 条件项)。"""
+    R, p = D.shape
+    sd2 = np.diag(S0)
+    unc = mlen[:, None] * D ** 2 / sd2
+    if p == 1:
+        return unc
+    total = mlen * np.einsum("ij,jk,ik->i", D, Sinv, D)
+    out = np.empty_like(unc)
+    for j in range(p):
+        rest = [i for i in range(p) if i != j]
+        Sri = np.linalg.pinv(S0[np.ix_(rest, rest)])
+        Dr = D[:, rest]
+        cond = total - mlen * np.einsum("ij,jk,ik->i", Dr, Sri, Dr)
+        out[:, j] = np.maximum(unc[:, j], cond)
+    return out
+
+
+def _myt_crit(n: int, S0: np.ndarray, Sinv: np.ndarray, alpha: float = MYT_ALPHA, m0: int = 0) -> float:
+    """MYT 临界值：在控时在“阶跃模型取似然最大的 τ”之后计算的各变量 MYT 项（无条件、条件取大者）的零分布
+    的 (1 − alpha) 分位数（各变量合并）。这样在控时每个变量被判为显著的概率约为 alpha。"""
+    p = S0.shape[0]
+    sd = np.sqrt(np.diag(S0))
+    corr = S0 / np.outer(sd, sd)                       # 临界值只与相关结构有关（与尺度无关）
+    key = (int(n), p, float(alpha), int(m0), np.round(corr, 3).tobytes())
+    if key in _MYT_CACHE:
+        return _MYT_CACHE[key]
+    R = _null_reps(n, p)
+    rng = np.random.default_rng(7 + 31 * n + p)
+    Lw = _whiten(Sinv)
+    try:
+        Lc = np.linalg.cholesky(S0)
+    except np.linalg.LinAlgError:
+        w, V = np.linalg.eigh(S0)
+        Lc = V * np.sqrt(np.maximum(w, 0.0))
+    D = np.empty((R, p))
+    ml = np.empty(R)
+    for i0, i1 in _batches(R, n, p):
+        Gn = rng.standard_normal((i1 - i0, n, p))
+        if m0 > 0:
+            Gn -= rng.standard_normal((i1 - i0, 1, p)) / math.sqrt(m0)
+        Wd = Gn @ Lc.T
+        g = _gains_white(Wd @ Lw, 2)
+        t = g["taus"][np.argmax(g["step"], axis=1)]
+        csum = np.flip(np.cumsum(np.flip(Wd, axis=1), axis=1), axis=1)
+        D[i0:i1] = csum[np.arange(i1 - i0), t] / (n - t)[:, None]
+        ml[i0:i1] = n - t
+    terms = _myt_terms(D, ml, S0, Sinv)
+    crit = float(np.quantile(terms.ravel(), 1 - alpha))
+    if len(_MYT_CACHE) > 64:
+        _MYT_CACHE.clear()
+    _MYT_CACHE[key] = crit
+    return crit
 
 
 # ---------------------------------------------------------------- 主函数
@@ -280,7 +451,7 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
     Wd = Z[s:alarm + 1]
     if Wd.shape[0] < 3:
         raise StatsError("报警离参考数据太近（窗口少于 3 个点），无法估计变点")
-    fit = _fit_models(Wd, Sinv)
+    fit = _fit_models(Wd, Sinv, ref_rows)
     models = fit["models"]
     best = models[0]
     step = next(m_ for m_ in models if m_["model"] == "step")
@@ -299,13 +470,17 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
         "n_alarms": det["n_alarms"], "first_alarm": det["first_alarm"],
         "alarm": alarm, "alarm_auto": auto, "window_start": s, "window": int(Wd.shape[0]),
         "window_cut_by_alarm": cut is not None and s == cut + 1,
-        "models": [], "best": best["model"],
+        "models": [], "best": best["model"], "selection": {k: r(v, 6) if isinstance(v, float) else v
+                                                             for k, v in fit["selection"].items()},
     }
     lab = (lambda i: str(row_labels[i]) if row_labels is not None else str(i + 1))
     out["alarm_label"] = lab(alarm)
     for m_ in models:
         e = {"model": m_["model"], "name": MODEL_NAMES[m_["model"]][0], "name_en": MODEL_NAMES[m_["model"]][1],
-             "k": m_["k"], "loglik_gain": r(m_["gain"], 4), "aic": r(m_["aic"], 3), "weight": r(m_["weight"], 4)}
+             "k": m_["k"], "loglik_gain": r(m_["gain"], 4), "aic": r(m_["aic"], 3), "penalty": r(m_["penalty"], 3),
+             "crit": r(m_["crit"], 3), "weight": r(m_["weight"], 4)}
+        if "p_value" in m_:
+            e["p_value"] = r(m_["p_value"], 4)
         if m_["tau"] is not None:
             e["change_row"] = s + m_["tau"]
             e["change_label"] = lab(s + m_["tau"])
@@ -322,6 +497,8 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
         info["change_row"] = s + btau
         info["change_label"] = lab(s + btau)
         info["delay"] = alarm - (s + btau)
+        info["n_after"] = int(bseg.shape[0])
+        info["few_after"] = bseg.shape[0] < 5             # 变点之后点太少：变化类型的证据不足
         info["ci_rows"] = [s + best["tau_lo"], s + best["tau_hi"]]
         if bm in ("step", "step_variance"):
             info["shift_sd"] = [r(v, 4) for v in bseg.mean(axis=0) / sd0]
@@ -362,7 +539,7 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
                     "mean_after": [r(v, 6) for v in (mu0 + d)],
                     "delta_sd": [r(v, 4) for v in dz], "z": [r(v, 3) for v in zstat],
                     "t2_total": r(float(mlen * d @ Sinv @ d), 4)}
-    crit = float(chi2_ppf(0.99, 1))
+    crit = _myt_crit(int(Wd.shape[0]), S0, Sinv, m0=ref_rows)
     myt = []
     total = mlen * float(d @ Sinv @ d)
     for j in range(p):
@@ -378,6 +555,8 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
                     "uncond_sig": uncond > crit, "cond_sig": cond > crit})
     out["myt"] = myt
     out["myt_crit"] = r(crit, 4)
+    out["myt_crit_naive"] = r(float(norm_ppf(1 - MYT_ALPHA / 2)) ** 2, 4)     # 不考虑选择 τ 时的 χ²₁(0.99)，仅供对照
+    out["myt_alpha"] = MYT_ALPHA
     # 哪个变量带头：条件项（再参考无条件项）最大者
     order = sorted(range(p), key=lambda j: (-myt[j]["cond"], -myt[j]["uncond"]))
     out["lead"] = [names[j] for j in order if myt[j]["cond_sig"] or myt[j]["uncond_sig"]][:3]

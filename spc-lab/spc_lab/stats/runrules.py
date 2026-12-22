@@ -180,9 +180,10 @@ def evaluate(zz: np.ndarray, yy: np.ndarray, up: np.ndarray, lo: np.ndarray, t: 
 # ------------------------------------------------------------------ 在控 ARL₀ 的模拟
 def simulate_arl(tests: Sequence[int], params: Optional[Dict[int, Dict[str, float]]] = None,
                  reps: int = 20000, seed: int = 20261215, max_len: int = 200000,
-                 shift: float = 0.0) -> Dict[str, Any]:
+                 shift: float = 0.0, sampler: Optional[Any] = None) -> Dict[str, Any]:
     """独立 N(shift, 1) 序列上所选规则组合的运行长度（第一次报警所在的点号，从 1 数）。
-    所有重复并行推进，逐点更新各规则的状态（游程计数、最近 n 点的标记窗口），与 evaluate 的判定一致。"""
+    所有重复并行推进，逐点更新各规则的状态（游程计数、最近 n 点的标记窗口），与 evaluate 的判定一致。
+    sampler(rng, size) 给出时，用它产生标准化值 z（例如泊松计数 (X − c̄)/√c̄），代替正态。"""
     tests = sorted({int(t) for t in tests})
     if not tests:
         raise StatsError("至少选 1 条判异规则")
@@ -208,7 +209,7 @@ def simulate_arl(tests: Sequence[int], params: Optional[Dict[int, Dict[str, floa
     step = 0
     while alive.size and step < max_len:
         step += 1
-        z = rng.standard_normal(alive.size) + shift
+        z = (sampler(rng, alive.size) if sampler is not None else rng.standard_normal(alive.size)) + shift
         sig = np.zeros(alive.size, bool)
         if 1 in tests:
             sig |= np.abs(z) > k1

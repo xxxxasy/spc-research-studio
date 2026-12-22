@@ -306,7 +306,8 @@ def glm(r: Dict[str, Any]) -> Dict[str, Any]:
         grp = tk["groups"]
         best, worst = grp[0], grp[-1]
         nsig = sum(1 for pr in tk["pairs"] if pr["significant"])
-        b.add("findings", f"「{e['factor']}」各水平中均值最高的是 {best['level']}（{_f(best['mean'], 4)}），最低的是 {worst['level']}（{_f(worst['mean'], 4)}）；"
+        mw = "最小二乘均值" if (not r.get("balanced") and len(r.get("factors") or []) > 1) else "均值"
+        b.add("findings", f"「{e['factor']}」各水平中{mw}最高的是 {best['level']}（{_f(best['mean'], 4)}），最低的是 {worst['level']}（{_f(worst['mean'], 4)}）；"
                           f"Tukey 比较中 {nsig}/{len(tk['pairs'])} 对差异显著，不共享字母的水平之间差异显著",
               f"For “{e['factor']}” the highest mean is {best['level']} ({_f(best['mean'], 4)}) and the lowest {worst['level']} ({_f(worst['mean'], 4)}); "
               f"{nsig}/{len(tk['pairs'])} Tukey pairs differ, and levels not sharing a letter differ")
@@ -316,8 +317,11 @@ def glm(r: Dict[str, Any]) -> Dict[str, Any]:
     if (r.get("max_abs_std_resid") or 0) > 3.5:
         b.add("cautions", f"最大标准化残差 {_f(r['max_abs_std_resid'], 2)}，可能有异常值，请核对", f"Largest standardised residual is {_f(r['max_abs_std_resid'], 2)}; check for outliers")
     if not r.get("balanced"):
-        b.add("cautions", "各组合的数据个数不相等（不平衡），表中为调整平方和；Tukey 比较用的是原始均值，只是近似",
-              "Cell counts differ (unbalanced); the table uses adjusted sums of squares and Tukey uses raw means, which is approximate")
+        if len(r.get("factors") or []) > 1:
+            b.add("cautions", "各组合的数据个数不相等（不平衡）：表中为调整平方和（III 型），Tukey 比较用最小二乘均值（对其余因子等权平均），"
+                              "与原始均值可能不同，两者都列在结果里",
+                  "Cell counts differ (unbalanced): the table uses adjusted (Type III) sums of squares and Tukey compares least-squares means "
+                  "(averaging equally over the other factors), which can differ from the raw means; both are listed")
     if r.get("df_error", 0) < 10:
         b.add("cautions", f"误差自由度只有 {r['df_error']}，检验功效低；增加重复可以提高发现差异的能力",
               f"Only {r['df_error']} error degrees of freedom, so power is low; more replicates help")
@@ -374,6 +378,20 @@ def alarm(r: Dict[str, Any]) -> Dict[str, Any]:
                        f"{bi.get('delay')} points before the alarm ({_f(w * 100, 0)}% of the evidence)", "bad" if w >= 0.6 else "warn")
     b.add("findings", f"{meth[0]}在{found_zh}第 {al_lab} 行报警；参考数据为前 {r.get('ref_rows')} 行，之后共报警 {r.get('n_alarms')} 次",
           f"The {meth[1]} alarm {found_en} at row {al_lab}; reference data are the first {r.get('ref_rows')} rows, with {r.get('n_alarms')} alarms after them")
+    sel = r.get("selection") or {}
+    if sel.get("p_any_change") is not None:
+        pa = sel["p_any_change"]
+        if best == "none":
+            b.add("findings", f"变点位置是挑出来的；考虑这一点后，窗口里的数据与“无变化”相容（p = {_f(pa, 3)}），"
+                              "单凭这些数据不能断定过程变了",
+                  f"The change point is selected; allowing for that, the window is consistent with “no change” (p = {_f(pa, 3)}), "
+                  "so these data alone do not show that the process changed")
+        else:
+            b.add("findings", f"考虑了变点位置的挑选和多种变化类型后，“有变化”对“无变化”的 p = {_f(pa, 3)}"
+                              f"（在控数据被误判为有变化的概率已校准到 {_f(100 * (sel.get('alpha') or 0.05), 0)}%）",
+                  f"Allowing for the selected change point and the several change types, the p-value of “some change” versus “no change” "
+                  f"is {_f(pa, 3)} (the chance of wrongly reporting a change on in-control data is calibrated to "
+                  f"{_f(100 * (sel.get('alpha') or 0.05), 0)}%)")
     cal = r.get("calibration") or {}
     used = next((rw for rw in cal.get("rows") or [] if rw.get("used")), None)
     if used:
@@ -439,13 +457,25 @@ def alarm(r: Dict[str, Any]) -> Dict[str, Any]:
     if best in ("step", "drift") and abs(ws.get("step", 0) - ws.get("drift", 0)) < 0.3:
         b.add("cautions", f"阶跃和漂移的证据接近（{_f(ws.get('step', 0) * 100, 0)}% 对 {_f(ws.get('drift', 0) * 100, 0)}%），变点之后的点少时两者很难区分",
               f"Step and drift have similar support ({_f(ws.get('step', 0) * 100, 0)}% vs {_f(ws.get('drift', 0) * 100, 0)}%); they are hard to tell apart with few points after the change")
-    if n_after < 5 and best not in ("none", "outlier"):
+    if bi.get("few_after"):
+        b.add("cautions", f"最可能的变点之后只有 {bi.get('n_after')} 个点，变化类型的证据不足：先当作“有变化、类型待定”，"
+                          "等更多数据再解释一次",
+              f"Only {bi.get('n_after')} points follow the most likely change point, so the evidence for the type of change is weak: "
+              "treat it as “changed, type undetermined” and explain again once more data arrive")
+    elif n_after < 5 and best not in ("none", "outlier"):
         b.add("cautions", "变点之后的点很少，偏移大小和方向的估计不确定性较大", "Few points follow the change point, so the size and direction of the shift are uncertain")
     if r.get("window_cut_by_alarm"):
         b.add("cautions", f"分析窗口从第 {r.get('window_start', 0) + 1} 行开始，以免把上一段报警混进来",
               f"The analysis window starts at row {r.get('window_start', 0) + 1} so that the previous alarm episode is left out")
-    b.add("cautions", "计算把参考数据的均值和协方差当作真值；参考数据本身若不受控，结论会偏",
-          "The reference mean and covariance are treated as known; if the reference data were not in control the conclusions will be biased")
+    b.add("cautions", "参考数据本身若不受控，结论会偏；参考数据越短，判断“有变化”所需的证据越多（参数估计误差已计入校准）",
+          "If the reference data were not in control the conclusions will be biased; the shorter the reference data, the more "
+          "evidence is needed to report a change (estimation error in the reference parameters is included in the calibration)")
+    if r.get("ref_rows", 0) < 100:
+        b.add("cautions", f"参考数据只有 {r.get('ref_rows')} 行：控制限按“参数已知”校准到 ARL0，参数估计误差会让实际误报率偏离显示的 ARL0"
+                          "（参考数据越短偏离越大），建议至少用 100 行",
+              f"Only {r.get('ref_rows')} reference rows: the control limits are calibrated to ARL0 as if the parameters were known, so "
+              "estimation error makes the real false-alarm rate differ from the ARL0 shown (more so for shorter reference data); "
+              "at least 100 rows are recommended")
     if sim:
         b.add("cautions", "和历史故障的相似度只是一个提示，不能代替现场排查", "Similarity to past faults is a hint, not a diagnosis; confirm on site")
     # 下一步
@@ -454,6 +484,9 @@ def alarm(r: Dict[str, Any]) -> Dict[str, Any]:
               f"Check operating logs, material changes, maintenance and sensor calibration around row {bi.get('change_label', al_lab)}")
     if p > 1 and lead:
         b.add("next", f"在“质量控制图”页对「{lead[0]}」单独画图，确认偏移", f"Plot {lead[0]} alone on the Control charts page to confirm the shift")
+    if best == "none":
+        b.add("next", "继续监控；如果后面几个点又报警，把报警行往后填再解释一次，数据多了才分得清是不是持续变化",
+              "Keep monitoring; if the next few points alarm again, enter a later alarm row and explain again — more data are needed to tell a sustained change")
     if best == "outlier":
         b.add("next", "如果之后几个点仍在报警，说明是持续变化：把报警行往后填几行再解释一次",
               "If the next few points also alarm, the change is sustained: enter a later alarm row and explain again")

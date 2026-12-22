@@ -643,6 +643,7 @@
           <option value="t_two">双样本 t 检验</option>
           <option value="t_paired">配对 t 检验</option>
           <option value="anova">单因子方差分析（多组均值）</option>
+          <option value="welch_anova">Welch 方差分析（多组均值，方差不等）</option>
         </optgroup>
         <optgroup label="比例">
           <option value="prop_one">单比例检验</option>
@@ -774,6 +775,7 @@
         <div><label for="fcQ">q（移动平均阶数）</label><select id="fcQ"><option value="auto">自动</option><option>0</option><option>1</option><option>2</option><option>3</option></select></div>
       </div>
       <label for="fcMax">自动选阶时 p、q 最大到</label><select id="fcMax"><option>1</option><option selected>2</option><option>3</option></select>
+      <label for="fcIc">自动选阶的准则</label><select id="fcIc"><option value="bic" selected>BIC（更容易选中真实阶数，推荐）</option><option value="aicc">AICc（偏重预测精度，阶数常偏高）</option><option value="aic">AIC</option></select>
     </div>
     <div id="fcHwBox">
       <div class="row">
@@ -995,7 +997,7 @@
     <div class="actions"><button class="primary" id="alRun">解释报警</button></div>
     <div id="alMsg" class="msg"></div>
   </div>
-  <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。参考数据给出受控均值和协方差；在报警之前的窗口里，用最大似然逐一拟合“无变化、单点异常、均值阶跃、线性漂移、波动变大、阶跃 + 波动变大”六种模型，按 AIC 比较并给出 Akaike 权重；变点的近似 95% 范围取剖面似然比低于 1.92 的区间（Samuel、Pignatiello 等的变点估计）。“哪个变量”用 MYT 分解（Mason、Tracy、Young 1995）。窗口不会跨过上一段报警（相隔不超过 20 个点的报警算一段）。</p>
+  <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。参考数据给出受控均值和协方差；在报警之前的窗口里，用最大似然逐一拟合“无变化、单点异常、均值阶跃、线性漂移、波动变大、阶跃 + 波动变大”六种模型，按 AIC 加一个校准罚项比较（变点是挑出来的，罚项由在控数据模拟得到，使在控时误判为有变化的概率为 5%）并给出证据份额；变点的近似 95% 范围取剖面似然比低于 1.92 的区间（Samuel、Pignatiello 等的变点估计）。“哪个变量”用 MYT 分解（Mason、Tracy、Young 1995）。窗口不会跨过上一段报警（相隔不超过 20 个点的报警算一段）。</p>
 </div>
 <div><div class="panel"><div id="alOut"><p class="small">示例数据“带历史故障记录的过程”已选好：前 300 行受控，之后有三类故障各出现两次，最后还有一次没记录的故障。直接点“解释报警”，看第 1301 行以后的报警像哪类旧故障；结果下方的“解释下一次报警”可以一段一段往下看。</p></div></div></div>
 </div>
