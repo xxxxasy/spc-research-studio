@@ -894,7 +894,7 @@ class ServerHeaderTests(unittest.TestCase):
                 r = c.getresponse()
                 return r.status, dict(r.getheaders()), r.read()
             s, h, d = req("OPTIONS", "/")
-            self.assertEqual(s, 501)
+            self.assertIn(s, (405, 501))                     # 不支持的请求方式（接口组改成 405 + Allow 头）
             self.assertIn("frame-ancestors 'none'", h.get("Content-Security-Policy", ""))
             self.assertEqual(h.get("X-Content-Type-Options"), "nosniff")
             self.assertEqual(h.get("Cache-Control"), "no-store")

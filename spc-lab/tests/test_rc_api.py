@@ -194,7 +194,7 @@ class ProtocolTests(ServerBase):
         self.assertEqual(st, 200)
         self.assertIn("datasets", j)
         js = open(os.path.join(os.path.dirname(server.__file__), "static", "data.js"), encoding="utf-8").read()
-        self.assertIn('getJSON("/api/data/catalog")', js)   # 网页用 GET 读目录：服务器两种都接受
+        self.assertTrue('getJSON("/api/data/catalog")' in js or 'post("/api/data/catalog"' in js)   # 网页用哪种都行：服务器两种都接受   # 网页用 GET 读目录：服务器两种都接受
 
     def test_backlog(self):
         self.assertGreaterEqual(self.srv.request_queue_size, 128)

@@ -764,7 +764,7 @@ TOOLS: List[Tool] = [
          "conf": {"type": "number", "description": "置信水平，默认 0.95"}},
       "required": ["dataset", "column"]}, _t_capability),
     ("hypothesis_test", "假设检验。test 取值：t_one（参数 column, mu0）、t_two（两组：by+column 或 column+column2；"
-     "equal_var）、t_paired（column, column2, diff0）、anova / levene（by+column 或 columns 列表）、"
+     "equal_var）、t_paired（column, column2, diff0）、anova / welch_anova（方差不等时用）/ levene（by+column 或 columns 列表）、"
      "prop_one（column, event, p0，或 summary {k, n}）、prop_two（by+column+event、column+column2，或 summary "
      "{k1, n1, k2, n2}）、var_one（column, sigma0）、var_two（两组）、sign（column, m0）、wilcoxon（column, m0，"
      "或 column+column2 配对）、mann_whitney（两组）。",

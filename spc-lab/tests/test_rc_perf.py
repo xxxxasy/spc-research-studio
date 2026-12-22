@@ -232,15 +232,21 @@ class SlowRoutesNowFastTests(_TmpHome):
         return STORE.add(name, OrderedDict(x=10 + rng.normal(0, sd, n)), "imported", {"sample": True}).id
 
     def test_cpm_with_far_target_is_fast(self):
-        """目标值输错一位（74、2^63）以前要约 1 分钟：Boyles 自由度上亿，卡方分位数每次要迭代几百万次。"""
-        from spc_lab.studio import server
+        """目标值输错一位（74、2^63）以前要约 1 分钟：Boyles 自由度上亿，卡方分位数每次要迭代几百万次。
+        现在接口先拦下规格限以外的目标值（立即 400）；算法层本身对极大自由度也要快。"""
+        from spc_lab.studio import server, api
+        from spc_lab.stats import capability_ext
         d = self._ds(125, 0.012)
         for tgt in (74, 9223372036854775808):
             t0 = time.time()
-            r = server.ROUTES["/api/stats/capability"]({"dataset": d, "column": "x", "lsl": 9.97, "usl": 10.03, "target": tgt})
+            with self.assertRaises(api.InputError):
+                server.ROUTES["/api/stats/capability"]({"dataset": d, "column": "x", "lsl": 9.97, "usl": 10.03, "target": tgt})
             self.assertLess(time.time() - t0, 5.0, tgt)
-            row = [x for x in r["ci"]["rows"] if x["index"] == "Cpm"][0]
-            self.assertIsNotNone(row["lower"])
+        for nu in (1e8, 1e17):        # 直接调卡方区间：自由度上亿也要秒出
+            t0 = time.time()
+            ci = capability_ext._chi_ci(1.2, nu, 0.05, False)
+            self.assertLess(time.time() - t0, 5.0, nu)
+            self.assertIsNotNone(ci[0])
 
     def test_tolerance_and_nonnormal_10000_rows(self):
         from spc_lab.studio import server
@@ -758,7 +764,7 @@ class FieldNameKeptTests(_TmpHome):
         self.assertEqual(st["state"], "error")
         self.assertEqual(st["field"], "phi")
         # 程序错误：网页只看到中文说明和编号，不露英文异常原文
-        jobs.EXTRA_KINDS["rcperf_boom"] = lambda req: {}["no_such_key_abc"]
+        jobs.EXTRA_KINDS["rcperf_boom"] = lambda req: (_ for _ in ()).throw(ZeroDivisionError("no_such_key_abc"))
         try:
             with self.assertLogs(level="ERROR"):
                 j = jobs.start({"kind": "rcperf_boom", "payload": {}})
@@ -771,7 +777,7 @@ class FieldNameKeptTests(_TmpHome):
         finally:
             jobs.EXTRA_KINDS.pop("rcperf_boom", None)
         self.assertEqual(st["state"], "error")
-        self.assertNotIn("KeyError", st["error"])
+        self.assertNotIn("ZeroDivisionError", st["error"])
         self.assertNotIn("no_such_key_abc", st["error"])
         self.assertIn("编号", st["error"])
         self.assertNotIn("field", st)
