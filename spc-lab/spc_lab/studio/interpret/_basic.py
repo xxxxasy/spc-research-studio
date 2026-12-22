@@ -348,6 +348,7 @@ TEST_EN = {
     "t_one": "one-sample t-test", "t_two": "two-sample t-test", "t_paired": "paired t-test",
     "prop_one": "one-proportion test", "prop_two": "two-proportion test", "var_one": "one-variance test",
     "var_two": "two-variance test", "anova": "one-way ANOVA", "levene": "test for equal variances",
+    "welch_anova": "Welch's ANOVA",
     "sign": "sign test", "wilcoxon": "Wilcoxon signed-rank test", "mann_whitney": "Mann-Whitney test",
 }
 
@@ -414,7 +415,7 @@ def _group_claim(tid: str, alt: str, g1: str, g2: str) -> Optional[tuple]:
         if alt == "less":
             return f"「{g1}」组的值倾向于比「{g2}」组小", f"values in “{g1}” tend to be smaller than in “{g2}”"
         return f"「{g1}」组和「{g2}」组的值有大小差异", f"one of “{g1}” and “{g2}” tends to have larger values"
-    if tid == "anova":
+    if tid in ("anova", "welch_anova"):
         return "至少有一组均值不同", "at least one group mean differs"
     if tid == "levene":
         return "至少有一组方差不同", "at least one group variance differs"
@@ -464,7 +465,7 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
     paired = bool(inp.get("column2")) and tid == "wilcoxon"
     groups = [str(g) for g in (inp.get("groups") or [])]
     claim = _claim(tid, alt, hyp, paired)
-    if claim is None and tid in ("mann_whitney", "anova", "levene"):
+    if claim is None and tid in ("mann_whitney", "anova", "levene", "welch_anova"):
         claim = _group_claim(tid, alt, groups[0] if groups else "第 1 组", groups[1] if len(groups) > 1 else "第 2 组")
     nmin = _n_min(r.get("n"))
     small = nmin is not None and nmin < 20
@@ -480,7 +481,7 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
         b.headline(f"在 {alpha:g} 水平上拒绝原假设：{hz}（{_pe(p)}）。",
                    f"Reject the null hypothesis at the {alpha:g} level: {he} ({_pe(p)}).", "warn")
     else:
-        if small and isinstance(r.get("n"), (list, tuple)) and (multi or tid in ("levene", "anova")):
+        if small and isinstance(r.get("n"), (list, tuple)) and (multi or tid in ("levene", "anova", "welch_anova")):
             sz, se = f"（各组最少只有 {nmin} 个，检验力有限）", f" (the smallest group has only {nmin} values, so power is limited)"
         else:
             sz = "（可能是样本太少）" if small else ""
@@ -508,6 +509,30 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
               f"Statistic {st_en} = {_f(st['value'])}" + df_e)
     elif st.get("name"):
         b.add("findings", f"统计量 {st.get('name', '')}：—（无定义）", f"Statistic {st_en}: — (undefined)")
+    if tid == "anova" and isinstance(r.get("levene"), dict) and r["levene"].get("p") is not None:
+        lp = r["levene"]["p"]
+        wl = r.get("welch") or {}
+        if lp < alpha:
+            wz = f"；Welch 方差分析的 {_pe(wl['p'])}" if wl.get("p") is not None else ""
+            we = f"; Welch's ANOVA gives {_pe(wl['p'])}" if wl.get("p") is not None else ""
+            b.add("cautions", f"各组方差不相等（Brown-Forsythe 检验 {_pe(lp)}）：经典 F 检验假定方差相等，结论可能不可靠{wz}。"
+                              "建议改用“Welch 方差分析（方差不等）”，两两比较用 Games–Howell 法。",
+                  f"Group variances differ (Brown-Forsythe {_pe(lp)}): the classical F test assumes equal variances, so its conclusion may be "
+                  f"unreliable{we}. Use Welch's ANOVA (unequal variances) with Games–Howell pairwise comparisons.")
+        else:
+            b.add("findings", f"各组方差没有明显差异（Brown-Forsythe 检验 {_pe(lp)}），经典 F 检验的等方差前提大致成立。",
+                  f"No clear difference in group variances (Brown-Forsythe {_pe(lp)}), so the equal-variance assumption of the F test looks reasonable.")
+    if tid == "welch_anova" and r.get("games_howell"):
+        gh = r["games_howell"]
+        sg = [g for g in gh if g.get("significant")]
+        if sg:
+            lst = "、".join(f"「{g['b']}」−「{g['a']}」= {_f(g['diff'], 4)}（p = {_f(g['p'], 3)}）" for g in sg[:4])
+            lst_en = "; ".join(f"“{g['b']}” − “{g['a']}” = {_f(g['diff'], 4)} (p = {_f(g['p'], 3)})" for g in sg[:4])
+            b.add("findings", f"Games–Howell 两两比较：{len(sg)}/{len(gh)} 对差异显著：{lst}" + ("等" if len(sg) > 4 else ""),
+                  f"Games–Howell pairwise comparisons: {len(sg)}/{len(gh)} pairs differ: {lst_en}" + (" …" if len(sg) > 4 else ""))
+        else:
+            b.add("findings", f"Games–Howell 两两比较：{len(gh)} 对中没有一对差异显著。",
+                  f"Games–Howell pairwise comparisons: none of the {len(gh)} pairs differ significantly.")
     ds_ = (r.get("input") or {}).get("data") or {}
     if ds_.get("text_zh"):
         b.add("findings", "数据：" + ds_["text_zh"], "Data: " + ds_.get("text_en", ""))

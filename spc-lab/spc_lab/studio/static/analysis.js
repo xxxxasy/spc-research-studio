@@ -16,6 +16,7 @@ const TEST_FORM = {
   var_one: { h0: "假设标准差 σ₀", h0Default: 1, alt: true },
   var_two: { col2: true, alt: true },
   levene: { col2: true, multi: true },
+  welch_anova: { col2: true, multi: true },
   sign: { h0: "假设中位数", alt: true },
   wilcoxon: { h0: "假设中位数（填了第 2 列则为配对差的中位数）", alt: true, optPaired: true },
   mann_whitney: { col2: true, alt: true },
@@ -271,6 +272,7 @@ function renderTest(r, out) {
   if (r.fisher_p !== undefined) rows.push(["Fisher 精确检验 p 值" + (r.primary === "fisher" ? "（主要结论）" : ""), r.fisher_p]);
   if (r.z_p !== undefined && r.primary === "fisher") rows.push(["z 检验 p 值（正态近似，仅供参考）", r.z_p]);
   if (r.levene) rows.push(["Brown-Forsythe（Levene）p 值", r.levene.p]);
+  if (r.welch) rows.push(["Welch 方差分析 p 值（不假定方差相等）", r.welch.p]);
   if (r.counts) rows.push(["大于 / 小于 / 等于假设值", `${r.counts.above} / ${r.counts.below} / ${r.counts.equal}`]);
   if (r.method) rows.push(["p 值算法", r.method]);
   if (r.r2 !== undefined) rows.push(["R²（组间平方和占比）", r.r2]);
@@ -285,6 +287,11 @@ function renderTest(r, out) {
   out.append(el("p", {}, r.hypothesis));
   const g = groupDetailTable(r);
   if (g) { out.append(el("h3", { class: "small" }, `各组明细（${g.querySelectorAll("tr").length - 1} 组）`)); out.append(g); }
+  if (Array.isArray(r.games_howell) && r.games_howell.length) {
+    out.append(el("h3", { class: "small" }, "Games–Howell 两两比较（不假定方差相等）"));
+    out.append(table(["比较", "差值", "下限", "上限", "自由度", "p 值", "显著"],
+      r.games_howell.map(p => [`${p.b} − ${p.a}`, p.diff, p.lower, p.upper, p.df, p.p, p.significant ? "是" : "否"]), { digits: 4 }));
+  }
   out.append(notesList(r.notes));
 }
 

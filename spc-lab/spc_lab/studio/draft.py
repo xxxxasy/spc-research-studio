@@ -31,6 +31,7 @@ TESTS = {
     "prop_two": ("双比例检验", "two-proportion test"), "var_one": ("单方差检验", "one-variance test"),
     "var_two": ("双方差检验", "two-variance test"), "anova": ("单因子方差分析", "one-way ANOVA"),
     "levene": ("等方差检验（多组）", "test for equal variances"), "sign": ("符号检验", "sign test"),
+    "welch_anova": ("Welch 方差分析", "Welch's ANOVA"),
     "wilcoxon": ("Wilcoxon 符号秩检验", "Wilcoxon signed-rank test"), "mann_whitney": ("Mann-Whitney 检验", "Mann-Whitney test"),
 }
 MODELS = {"regression": ("回归（趋势与季节项）", "regression with trend and seasonal terms"),

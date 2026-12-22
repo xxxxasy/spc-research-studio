@@ -307,6 +307,74 @@ def anova_oneway(*groups) -> Dict[str, Any]:
                    ss=[ssb, ssw], ms=[ssb / dfb, ssw / dfw], r2=ssb / (ssb + ssw))
 
 
+GH_CI_MAX_GROUPS = 12      # 组数更多时只给 p 值不给区间（每对的临界值要单独数值求解，太慢）
+
+
+def games_howell(gs: Sequence[np.ndarray], labels: Optional[Sequence[Any]] = None, alpha: float = 0.05) -> List[Dict[str, Any]]:
+    """Games–Howell 两两比较（Games & Howell 1976）：不假定方差相等。每对的标准误 √((s²ᵢ/nᵢ + s²ⱼ/nⱼ)/2)，
+    自由度按 Welch–Satterthwaite，p 值用学生化极差分布（k 组）。"""
+    from .glm import ptukey, qtukey
+    k = len(gs)
+    with_ci = k <= GH_CI_MAX_GROUPS
+    qcache: Dict[float, float] = {}
+
+    def qcrit(df: float) -> float:
+        key = round(df, 1) if df < 1000 else 1e6       # 自由度取到 0.1：临界值的误差远小于显示位数
+        if key not in qcache:
+            qcache[key] = qtukey(1 - alpha, k, max(key, 1.0))
+        return qcache[key]
+
+    lab = [str(v) for v in (labels or [f"第 {i + 1} 组" for i in range(k)])]
+    m = [float(g.mean()) for g in gs]
+    a = [float(np.var(g, ddof=1)) / g.size for g in gs]
+    out = []
+    for i in range(k):
+        for j in range(i + 1, k):
+            d = m[j] - m[i]
+            v = a[i] + a[j]
+            se = math.sqrt(v / 2)
+            df = v ** 2 / (a[i] ** 2 / (gs[i].size - 1) + a[j] ** 2 / (gs[j].size - 1)) if v > 0 else float("inf")
+            q = abs(d) / se if se > 0 else float("inf")
+            pv = (1 - ptukey(q, k, df)) if math.isfinite(q) else 0.0
+            qc = qcrit(df) if (with_ci and math.isfinite(df)) else None
+            out.append({"a": lab[i], "b": lab[j], "diff": r(d), "se": r(se * math.sqrt(2)), "df": r(df), "q": r(q),
+                        "lower": r(d - qc * se) if qc is not None else None, "upper": r(d + qc * se) if qc is not None else None,
+                        "p": r(max(0.0, pv), 4), "significant": bool(pv < alpha)})
+    return out
+
+
+def welch_anova(*groups, labels: Optional[Sequence[Any]] = None, alpha: float = 0.05, pairwise: bool = True) -> Dict[str, Any]:
+    """Welch（1951）单因子方差分析：不假定各组方差相等。wᵢ = nᵢ / s²ᵢ，
+    F = [Σwᵢ(x̄ᵢ − x̄_w)² / (k−1)] / [1 + 2(k−2)/(k²−1) · Σ(1 − wᵢ/W)²/(nᵢ−1)]，
+    自由度 (k−1, (k²−1) / (3 Σ(1 − wᵢ/W)²/(nᵢ−1)))。两组时就是 Welch t 检验（F = t²）。附 Games–Howell 两两比较。"""
+    gs = [clean(g, f"第 {i + 1} 组", 2) for i, g in enumerate(groups)]
+    k = len(gs)
+    if k < 2:
+        raise StatsError("至少需要 2 组")
+    v = [float(np.var(g, ddof=1)) for g in gs]
+    bad = [i + 1 for i, x in enumerate(v) if x <= 0]
+    if bad:
+        raise StatsError(f"第 {'、'.join(map(str, bad))} 组组内没有波动，Welch 方差分析要用各组自己的方差，无法计算；"
+                         "可改用经典方差分析，或检查数据")
+    n = [g.size for g in gs]
+    w = [n[i] / v[i] for i in range(k)]
+    W = sum(w)
+    mw = sum(w[i] * float(gs[i].mean()) for i in range(k)) / W
+    A = sum(w[i] * (float(gs[i].mean()) - mw) ** 2 for i in range(k)) / (k - 1)
+    tmp = sum((1 - w[i] / W) ** 2 / (n[i] - 1) for i in range(k))
+    B = 1 + 2 * (k - 2) / (k * k - 1) * tmp
+    f = A / B
+    df1, df2 = k - 1, (k * k - 1) / (3 * tmp)
+    gh = games_howell(gs, labels, alpha) if pairwise else None
+    return _result("Welch 方差分析（不假定方差相等）", "F", f, f_sf(f, df1, df2), "greater",
+                   "H₀: 各组均值相等；H₁: 至少有一组均值不同（不要求各组方差相等）",
+                   "H₀: all group means are equal; H₁: at least one group mean differs (equal variances not assumed)",
+                   df=[df1, df2], n=n, means=[float(g.mean()) for g in gs], sds=[math.sqrt(x) for x in v],
+                   games_howell=gh, notes=["Welch 方差分析不要求各组方差相等，组大小不等且方差不等时比经典 F 检验可靠；"
+                                           "两两比较用 Games–Howell 法（同样不假定方差相等）。"]
+                   + ([f"组数超过 {GH_CI_MAX_GROUPS}，Games–Howell 只给出 p 值，不给置信区间。"] if k > GH_CI_MAX_GROUPS and pairwise else []))
+
+
 def levene(*groups, center: str = "median") -> Dict[str, Any]:
     """Levene 检验；center = median 时即 Brown-Forsythe 检验（常用的默认），对非正态更稳健。"""
     gs = [clean(g, f"第 {i + 1} 组", 2) for i, g in enumerate(groups)]

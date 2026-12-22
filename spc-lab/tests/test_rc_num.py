@@ -402,5 +402,68 @@ class AlarmShortReferenceTests(unittest.TestCase):
         self.assertIn("参考数据只有 40 行", txt)
 
 
+class WelchAnovaTests(unittest.TestCase):
+    """发现 11：方差不等时没有 Welch 方差分析和 Games–Howell 比较。"""
+
+    def test_two_groups_equal_welch_t(self):
+        from spc_lab.stats import hypothesis as H
+        rng = np.random.default_rng(2)
+        x, y = rng.normal(0, 1, 8), rng.normal(0.8, 3, 15)
+        w = H.welch_anova(x, y)
+        t = H.t_two(x, y, equal_var=False)
+        self.assertAlmostEqual(w["statistic"]["value"], t["statistic"]["value"] ** 2, places=6)
+        self.assertAlmostEqual(w["df"][1], t["df"], places=6)
+        self.assertAlmostEqual(w["p"], t["p"], places=6)
+        gh = w["games_howell"][0]
+        self.assertAlmostEqual(gh["p"], t["p"], places=3)      # k=2 时 Games–Howell 就是 Welch t
+        self.assertAlmostEqual(gh["diff"], float(y.mean() - x.mean()), places=6)
+
+    def test_size_under_unequal_variances(self):
+        from spc_lab.stats import hypothesis as H
+        rng = np.random.default_rng(11)
+        rej_w = rej_f = 0
+        R = 600
+        for _ in range(R):
+            g = [rng.normal(0, 4, 5), rng.normal(0, 2, 10), rng.normal(0, 1, 20)]
+            rej_w += H.welch_anova(*g, pairwise=False)["p"] < 0.05
+            rej_f += H.anova_oneway(*g)["p"] < 0.05
+        self.assertLess(abs(rej_w / R - 0.05), 0.025, rej_w / R)
+        self.assertGreater(rej_f / R, 0.12)          # 复现：经典 F 在小组方差大时明显过多拒绝
+
+    def test_formula_hand_check(self):
+        from spc_lab.stats import hypothesis as H
+        g = [np.array([1.0, 2, 3, 4]), np.array([2.0, 4, 6, 8, 10]), np.array([5.0, 5.5, 6, 6.5, 7, 7.5])]
+        n = np.array([4, 5, 6.0])
+        m = np.array([a.mean() for a in g])
+        v = np.array([a.var(ddof=1) for a in g])
+        w = n / v
+        W = w.sum()
+        mw = (w * m).sum() / W
+        tmp = ((1 - w / W) ** 2 / (n - 1)).sum()
+        F = ((w * (m - mw) ** 2).sum() / 2) / (1 + 2 * 1 / 8 * tmp)
+        o = H.welch_anova(*g)
+        self.assertAlmostEqual(o["statistic"]["value"], F, places=8)
+        self.assertAlmostEqual(o["df"][1], 8 / (3 * tmp), places=8)
+        with self.assertRaises(Exception):
+            H.welch_anova(np.array([1.0, 1, 1]), np.array([1.0, 2, 3]))
+
+    def test_api_and_interpretation(self):
+        from collections import OrderedDict
+        from spc_lab.studio import analysis
+        from spc_lab.studio.store import STORE
+        rng = np.random.default_rng(5)
+        y = np.concatenate([rng.normal(0, 5, 8), rng.normal(1, 0.5, 30), rng.normal(3, 0.5, 30)])
+        gcol = ["a"] * 8 + ["b"] * 30 + ["c"] * 30
+        ds = STORE.add("rc_num_welch", OrderedDict([("y", y), ("g", gcol)]), "imported", {})
+        o = analysis.hypothesis_test({"dataset": ds.id, "test": "welch_anova", "column": "y", "by": "g"})
+        self.assertEqual(len(o["games_howell"]), 3)
+        txt = str(o["interpretation"])
+        self.assertIn("Games–Howell", txt)
+        a = analysis.hypothesis_test({"dataset": ds.id, "test": "anova", "column": "y", "by": "g"})
+        self.assertLess(a["levene"]["p"], 0.05)
+        self.assertIn("p", a["welch"])
+        self.assertIn("Welch 方差分析", str(a["interpretation"]))
+
+
 if __name__ == "__main__":
     unittest.main()

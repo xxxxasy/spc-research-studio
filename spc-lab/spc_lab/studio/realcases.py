@@ -612,8 +612,8 @@ def diagnose(ds, plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, List[st
         x1 = x1[np.isfinite(x1)]
         vm = float(x1.var(ddof=1) / x1.mean()) if x1.size > 1 and x1.mean() > 0 else None
         sz = res["estimates"].get("dispersion") if isinstance(res.get("estimates"), dict) else None
-        szt = f"；图上的离散比 σ_z（按移动极差估计，≈1 正常）= {sz:.2f}" if isinstance(sz, (int, float)) else ""
-        szte = f"; the chart's dispersion ratio σ_z (from moving ranges, about 1 is normal) = {sz:.2f}" if isinstance(sz, (int, float)) else ""
+        szt = f"；控制图结果里的离散比（Laney 法，按移动极差估计，≈1 正常）= {sz:.2f}" if isinstance(sz, (int, float)) else ""
+        szte = f"; the chart's dispersion ratio (Laney, from moving ranges, about 1 is normal) = {sz:.2f}" if isinstance(sz, (int, float)) else ""
         if vm is not None and vm > OVER_DISPERSION:
             zh.append(f"第一阶段方差 / 均值 = {vm:.2f}，明显大于泊松应有的 1（过度离散）{szt}：C 图会误报偏多，可以改用 Laney U′ 图。")
             en.append(f"Phase I variance / mean = {vm:.2f}, well above 1 for Poisson counts (over-dispersion){szte}: the c chart over-signals; consider a Laney U′ chart.")
