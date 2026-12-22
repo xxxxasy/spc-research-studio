@@ -343,9 +343,26 @@ let dpLastFocus = null;
 function dpOpenImport() {
   const m = $("importModal"); if (!m) return;
   dpLastFocus = document.activeElement;
+  dpAnchorModal(m, $("importOpen"));
   m.classList.remove("hidden");
   $("importOpen") && $("importOpen").setAttribute("aria-expanded", "true");
   setTimeout(() => { const f = $("file"); if (f) f.focus(); }, 30);
+}
+// 弹出框贴着“导入文件”按钮：上沿在按钮下面 8px，右沿和按钮右沿对齐（放不下时离窗口边至少 16px，见 align.css .dp-modal）
+function dpAnchorModal(m, btn) {
+  if (!m || !m.style || typeof m.style.setProperty !== "function") return;
+  if (!btn || typeof btn.getBoundingClientRect !== "function" || typeof window === "undefined") {
+    m.style.removeProperty("--anchor-top"); m.style.removeProperty("--anchor-right"); return;
+  }
+  const r = btn.getBoundingClientRect(), vw = window.innerWidth || 0, vh = window.innerHeight || 0;
+  if (!r || !(r.width || r.height) || !vw) { m.style.removeProperty("--anchor-top"); m.style.removeProperty("--anchor-right"); return; }
+  const top = Math.max(16, Math.min(Math.round(r.bottom + 8), Math.max(16, vh - 240)));
+  const right = Math.max(16, Math.round(vw - r.right));
+  m.style.setProperty("--anchor-top", top + "px");
+  m.style.setProperty("--anchor-right", right + "px");
+}
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("resize", () => { const m = $("importModal"); if (m && !m.classList.contains("hidden")) dpAnchorModal(m, $("importOpen")); });
 }
 function dpCloseImport() {
   const m = $("importModal"); if (!m || m.classList.contains("hidden")) return;

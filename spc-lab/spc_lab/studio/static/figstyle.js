@@ -525,7 +525,9 @@
     const room = Math.max(120, below ? spaceBelow : spaceAbove);
     if (ph > room) pop.style.maxHeight = `${Math.floor(room)}px`;
     const h2 = Math.min(ph, room);
-    pop.style.top = `${Math.round(below ? r.bottom + 4 : r.top - h2 - 4)}px`;
+    // 竖直方向：贴着按钮下沿（或上沿）4px；横向：右沿和按钮右沿对齐。两个方向都夹在窗口里（离边至少 8px）
+    const top0 = below ? r.bottom + 4 : r.top - h2 - 4;
+    pop.style.top = `${Math.round(Math.max(8, Math.min(window.innerHeight - h2 - 8, top0)))}px`;
     pop.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - pw - 8, r.right - pw)))}px`;
     popFor = anchor; anchor.setAttribute("aria-expanded", "true");
   }

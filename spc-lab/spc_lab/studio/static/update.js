@@ -10,9 +10,9 @@ const UPD = { last: null };
 function updBox() {
   let m = $("updModal");
   if (m) return m;
-  m = el("div", { class: "dp-modal hidden", id: "updModal", role: "dialog", "aria-modal": "true", "aria-labelledby": "updTitle" });
+  m = el("div", { class: "dp-modal dp-center hidden", id: "updModal", role: "dialog", "aria-modal": "true", "aria-labelledby": "updTitle" });
   const box = el("div", { class: "dp-modal-box panel" });
-  const x = el("button", { type: "button", class: "dp-x", "aria-label": "关闭", title: "关闭（Esc）" }, "×");
+  const x = iconButton("close", { class: "dp-x", "aria-label": "关闭", title: "关闭（Esc）" });
   x.onclick = () => m.classList.add("hidden");
   box.append(x, el("h2", { id: "updTitle" }, "检查更新"), el("div", { id: "updBody" }));
   m.append(box);

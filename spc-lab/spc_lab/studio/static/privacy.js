@@ -8,9 +8,9 @@ const privacyTr = (t) => (typeof tr === "function" ? tr(t) : t);
 function privacyBox() {
   let m = $("privacyModal");
   if (m) return m;
-  m = el("div", { class: "dp-modal hidden", id: "privacyModal", role: "dialog", "aria-modal": "true", "aria-labelledby": "privacyTitle" });
+  m = el("div", { class: "dp-modal dp-center hidden", id: "privacyModal", role: "dialog", "aria-modal": "true", "aria-labelledby": "privacyTitle" });
   const box = el("div", { class: "dp-modal-box panel" });
-  const x = el("button", { type: "button", class: "dp-x", "aria-label": "关闭", title: "关闭（Esc）" }, "×");
+  const x = iconButton("close", { class: "dp-x", "aria-label": "关闭", title: "关闭（Esc）" });
   x.onclick = () => m.classList.add("hidden");
   box.append(x, el("h2", { id: "privacyTitle" }, "隐私与联网"), el("div", { id: "privacyBody" }));
   m.append(box);

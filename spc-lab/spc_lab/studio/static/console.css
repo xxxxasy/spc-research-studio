@@ -110,7 +110,7 @@ button:disabled { opacity:.55; cursor:progress; }
 .chart-item .libparams { display:flex; flex-wrap:wrap; gap:6px; min-width:0; max-width:100%; }
 .chart-item .hint { flex:1 1 100%; min-width:0; overflow-wrap:anywhere; }
 .chart-item input[type=number] { width:96px; min-width:84px; }
-.chart-item .x { margin-left:auto; padding:2px 8px; }
+.chart-item .x { margin-left:auto; }   /* 方形图标按钮，尺寸见 align.css */
 .chart-item .param { display:inline-flex; gap:4px; align-items:center; }
 .chart-item .hint { color:var(--muted); font-size:12px; }
 .chart-item select.bad { border-color:var(--bad); }

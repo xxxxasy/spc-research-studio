@@ -283,7 +283,7 @@ function reproChartsTable(box) {
       cell(reproBind(reproSelect([["steady", "稳态"], ["time", "时变"]], c.limits || "steady"), c, "limits"));
       cell(reproBind(el("input", { type: "checkbox" }), c, "proposed"));
       cell(reproBind(el("input", { type: "text", style: "width:70px" }), c, "ref"));
-      const del = el("button", { class: "btn-small", title: "删除这张图" }, "×");
+      const del = iconButton("close", { class: "rowx", title: "删除这张图" });
       del.onclick = () => { x.charts.splice(i, 1); draw(); reproDirty(); }; cell(del);
       t.append(tr);
     });

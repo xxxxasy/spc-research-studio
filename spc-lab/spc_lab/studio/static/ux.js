@@ -158,6 +158,7 @@ function uxPalette() {
 function uxShowKeys() {
   if (!UX.keys) {
     const { back, box } = uxOverlay("uxkeys");
+    back.classList.add("uxcenter");   // 快捷键清单是普通对话框：上下左右都居中
     const head = el("div", { class: "uxkeyshead" }); head.append(el("b", {}, "快捷键"), closeButton(() => uxClose(back)));
     box.append(head);
     const sec = (title, rows) => {
@@ -283,6 +284,14 @@ function uxFitPane(anchor, pane, gap = 6) {
   const up = below < Math.min(want, 240) && above > below;
   pane.classList.toggle("uxup", up);
   pane.style.maxHeight = Math.max(120, Math.floor(up ? above : below)) + "px";
+  // 横向：和触发按钮左对齐；右边放不下就整体左移（最多移到离窗口左边 8px），面板不会伸出窗口
+  pane.style.left = "";
+  const vw = window.innerWidth || (document.documentElement && document.documentElement.clientWidth) || 0;
+  const w = pane.offsetWidth || 0;
+  if (vw && w) {
+    const over = r.left + w - (vw - 8);
+    if (over > 0) pane.style.left = -Math.min(over, Math.max(0, r.left - 8)) + "px";
+  }
   return up ? "up" : "down";
 }
 function uxCardPick(sel) {
@@ -455,6 +464,15 @@ function uxEmpty(page) {
 }
 
 // ---------------------------------------------------------------- A5 图表悬停：十字线 + 数值提示，报警点对应的解读高亮
+// 提示框放在指针右下 14px；右边或下边放不下时翻到指针左边或上面，始终留在窗口里（离边至少 8px）
+function uxPlaceTip(tip, x, y) {
+  const off = 14, vw = window.innerWidth || 0, vh = window.innerHeight || 0;
+  const w = tip.offsetWidth || 0, h = tip.offsetHeight || 0;
+  let left = x + off, top = y + off;
+  if (vw && left + w > vw - 8) left = Math.max(8, x - off - w);
+  if (vh && top + h > vh - 8) top = Math.max(8, y - off - h);
+  tip.style.left = left + "px"; tip.style.top = top + "px";
+}
 function uxHoverInit() {
   const line = el("div", { class: "uxcross hidden" }), tip = el("div", { class: "uxtip hidden", role: "tooltip" });
   document.body.append(line, tip);
@@ -470,7 +488,7 @@ function uxHoverInit() {
     if (p.x < hv.left - 4 || p.x > hv.right + 4 || p.y < hv.top - 4 || p.y > hv.bottom + 4) { if (lastSvg) hide(); return; }
     const x0 = hv.X(0), dx = hv.n > 1 ? hv.X(1) - x0 : 1;
     const i = Math.max(0, Math.min(hv.n - 1, Math.round((p.x - x0) / dx)));
-    if (svg === lastSvg && i === lastI) { tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px"; return; }
+    if (svg === lastSvg && i === lastI) { uxPlaceTip(tip, e.clientX, e.clientY); return; }
     lastSvg = svg; lastI = i;
     const toScreen = (x, y) => { const q = svg.createSVGPoint(); q.x = x; q.y = y; return q.matrixTransform(m); };
     const a = toScreen(hv.X(i), hv.top), b = toScreen(hv.X(i), hv.bottom);
@@ -482,8 +500,8 @@ function uxHoverInit() {
       const r = el("div", { class: "uxtiprow" }); r.append(el("span", {}, uxT(s.name)), el("b", {}, fmt(v, 4))); tip.append(r); });
     const f = hv.flagged && hv.flagged.get ? hv.flagged.get(i) : null;
     if (f) tip.append(el("div", { class: "uxtipbad" }, (typeof LANG !== "undefined" && LANG === "en" ? "Flagged: " : "判异：") + [].concat(f).join(", ")));
-    tip.style.left = (e.clientX + 14) + "px"; tip.style.top = (e.clientY + 14) + "px";
     tip.classList.remove("hidden");
+    uxPlaceTip(tip, e.clientX, e.clientY);
     uxHl(svg, f ? i : null);
   }, { passive: true });
   window.addEventListener("scroll", () => { if (lastSvg) hide(); }, { passive: true });

@@ -328,8 +328,8 @@ function guideShow(modId, page, step = 0) {
   card.append(arrow);
   const top = el("div"); top.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:4px";
   top.append(el("b", {}, g.title), el("span", { class: "small" }, `${step + 1} / ${g.steps.length}`));
-  const x = el("button", { class: "btn-small", type: "button", title: en ? "Close (Esc)" : "关闭（Esc）", "aria-label": en ? "Close" : "关闭" }, "×");
-  x.style.marginLeft = "auto"; x.onclick = guideClose;
+  const x = iconButton("close", { class: "coachx", title: en ? "Close (Esc)" : "关闭（Esc）", "aria-label": en ? "Close" : "关闭" });
+  x.onclick = guideClose;
   top.append(x);
   card.append(top, el("p", { class: "coachtext" }, g.steps[step]));
   const acts = el("div", { class: "actions" }); acts.style.cssText = "display:flex;gap:6px;flex-wrap:wrap;margin-top:6px";

@@ -131,7 +131,7 @@ function tourPlace(target) {
   if (!target) {
     hole.className = "tour-hole none";
     card.style.left = Math.max(12, (vw - cw) / 2) + "px";
-    card.style.top = Math.max(12, (vh - ch) / 2.4) + "px";
+    card.style.top = Math.max(12, (vh - ch) / 2) + "px";
     return;
   }
   const r = target.getBoundingClientRect();

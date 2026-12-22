@@ -59,7 +59,7 @@ function chartRow(c = { type: "ewma" }) {
   const resL = el("label", { style: "margin:0;display:flex;gap:4px;align-items:center" });
   const res = el("input", { type: "checkbox", style: "width:auto" }); res.checked = !!c.residual;
   resL.append(res, document.createTextNode("残差图"));
-  const del = el("button", { class: "x", title: "删除" }, "×");
+  const del = iconButton("close", { class: "x", title: "删除" });
   del.onclick = () => row.remove();
   let libParams = [];
   const buildLib = (initial) => {

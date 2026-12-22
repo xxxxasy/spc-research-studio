@@ -328,9 +328,8 @@ function pxPickFile(btn, msg) {
 function pxToast() {
   let t = $("pxToast");
   if (!t) {
-    t = el("div", { id: "pxToast", class: "msg", role: "status", "aria-live": "polite" });
-    t.style.cssText = "position:fixed;top:56px;right:16px;z-index:9000;max-width:420px;background:#fff;border:1px solid var(--line,#d6ddd8);" +
-      "border-radius:8px;box-shadow:0 6px 22px rgba(28,53,45,.18);padding:8px 12px;font-size:13px";
+    // 位置在 align.css（.px-toast）：紧贴顶栏下沿、和顶栏右侧按钮右对齐
+    t = el("div", { id: "pxToast", class: "msg px-toast", role: "status", "aria-live": "polite" });
     document.body.append(t);
   }
   t.classList.remove("hidden");
@@ -345,9 +344,10 @@ function pxStyle() {
   const st = document.createElement("style"); st.id = "pxStyle";
   st.textContent = ".pxcard h2{display:flex;align-items:center;gap:8px}.pxlist{margin:6px 0 10px 18px;line-height:1.7}" +
     ".pxopt{display:flex;align-items:baseline;gap:8px;margin:8px 0;flex-wrap:wrap}" +
-    ".helpmenu{position:relative;display:inline-block}.helpmenu-list{position:absolute;right:0;top:calc(100% + 4px);z-index:8000;" +
+    ".helpmenu{position:relative;display:inline-flex;align-items:center}.helpmenu-list{position:absolute;right:0;top:calc(100% + var(--pop-gap,4px));z-index:8000;" +
+    "max-height:calc(100vh - var(--topbar-h,64px) - 16px);max-width:calc(100vw - 16px);overflow:auto;box-sizing:border-box;" +
     "background:#fff;border:1px solid var(--line,#d6ddd8);border-radius:8px;box-shadow:0 8px 24px rgba(28,53,45,.18);padding:4px;min-width:170px;display:flex;flex-direction:column}" +
-    ".helpmenu-list.hidden{display:none}.helpmenu-list button{background:none;border:0;text-align:left;padding:7px 10px;border-radius:6px;cursor:pointer;font:inherit;color:inherit}" +
+    ".helpmenu-list.hidden{display:none}.helpmenu-list button{display:flex;align-items:center;width:100%;background:none;border:0;text-align:left;padding:7px 10px;border-radius:6px;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}" +
     ".helpmenu-list button:hover,.helpmenu-list button:focus{background:var(--soft,#eef4f0)}.topactions{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;flex:none}";
   document.head.append(st);
 }

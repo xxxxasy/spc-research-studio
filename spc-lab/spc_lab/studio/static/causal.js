@@ -50,7 +50,6 @@
 .causal-tools label { margin:0; font-size:12px; color:var(--muted); }
 #causalHint { flex-basis:100%; min-height:1.3em; }
 #causalHint.causal-hint-err { color:var(--bad); }
-.causal-editor .pu-close { margin-left:auto; }
 .causal-graph .figure { position:relative; }
 .causal-graph .clabel, .causal-graph.edgemode .clabel { cursor:pointer; }
 .causal-graph .clabel:hover .clabel-bg { stroke-opacity:0.9; stroke-width:1.4; }
@@ -554,7 +553,7 @@
   // ---------------------------------------------------------------- 图上的小编辑框
   function hideEditor() { $("causalEditor").classList.add("hidden"); }
   function editorOpened(box) {                     // 编辑框右侧的 ×；Esc 也能关（common.js）
-    if (typeof closeButton === "function") box.append(closeButton(() => { hideEditor(); S.sel = null; draw(); }));
+    if (typeof closeButton === "function") box.append(cornerClose(box, closeButton(() => { hideEditor(); S.sel = null; draw(); })));
     if (S.editorUi) S.editorUi.touch();
   }
   function showEdgeEditor(i) {

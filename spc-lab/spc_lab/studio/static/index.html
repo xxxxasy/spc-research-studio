@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="/static/canvaskit.css">
 <link rel="stylesheet" href="/static/uxextra.css">
 <link rel="stylesheet" href="/static/ux.css">
+<link rel="stylesheet" href="/static/align.css">
 </head>
 <body>
 <aside class="sidebar">
@@ -294,7 +295,7 @@
 </div>
 <div class="dp-modal hidden" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importTitle">
   <div class="dp-modal-box panel" id="importPanel">
-    <button type="button" class="dp-x" id="importClose" aria-label="关闭" title="关闭（Esc）">×</button>
+    <button type="button" class="dp-x iconbtn" id="importClose" aria-label="关闭" title="关闭（Esc）"><span class="ico" data-icon="close"></span></button>
     <h2 id="importTitle">导入文件</h2>
     <p class="small">支持 CSV / TXT（逗号、制表符、分号分隔，自动识别 UTF-8 和 GBK 编码）和 Excel .xlsx（旧版 .xls 请先另存为 .xlsx）。文件只在你的电脑上读取。空白、NA、*、# N/A 等记为缺失值。</p>
     <input id="file" type="file" accept=".csv,.txt,.tsv,.xlsx">
@@ -1191,7 +1192,7 @@
 </main>
 </div>
 <aside class="nextpanel hidden" id="nextPanel" aria-label="推荐下一步">
-  <div class="nexthead"><span class="ico" data-icon="compass"></span><b>推荐下一步</b><button id="nextClose" class="btn-small nextclose" type="button" title="收起"><span class="ico" data-icon="close"></span></button></div>
+  <div class="nexthead"><span class="ico" data-icon="compass"></span><b>推荐下一步</b><button id="nextClose" class="nextclose iconbtn" type="button" title="收起" aria-label="收起"><span class="ico" data-icon="close"></span></button></div>
   <div class="small" id="nextCtx"></div>
   <div id="nextList" class="nextlist"></div>
   <p class="small nextfoot">按当前页面给出的固定建议，点一下就跳过去。</p>

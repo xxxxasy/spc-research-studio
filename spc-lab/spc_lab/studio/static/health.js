@@ -408,7 +408,7 @@ function healthAdvice(ui) {
       const r = await post("/api/ai/explain", { kind: "health", lang: (typeof LANG !== "undefined" ? LANG : "zh"),
         result: Object.assign({}, res.ai_summary, { interpretation: res.interpretation }) });
       aiBox.textContent = "";
-      if (typeof closeButton === "function") aiBox.append(closeButton(() => aiBox.classList.add("hidden")));
+      if (typeof closeButton === "function") aiBox.append(cornerClose(aiBox, closeButton(() => aiBox.classList.add("hidden"))));
       aiBox.append(el("span", {}, r.text || "（AI 没有给出文字）"));
       aiBox.classList.remove("hidden");
       msg.className = "msg"; msg.textContent = r.note || "以下由 AI 根据统计摘要写成，只作补充，请核对。";

@@ -407,7 +407,7 @@ function methodParamRow(p = {}) {
   const src = el("td", { class: "method-src" });
   const badge = () => { src.innerHTML = ""; src.append(el("span", { class: "method-badge" + (tr.dataset.source === "ai" ? " ai" : "") }, tr.dataset.source === "ai" ? "AI 建议" : "我添加的")); };
   badge();
-  const del = el("button", { class: "x", title: "删除" }, "×");
+  const del = iconButton("close", { class: "x", title: "删除" });
   del.onclick = () => tr.remove();
   [name, dflt, lo, hi, label].forEach(i => {
     const td = el("td"); td.append(i); tr.append(td);

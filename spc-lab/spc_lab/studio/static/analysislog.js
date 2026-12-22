@@ -384,7 +384,8 @@ async function alogCopyImage(svgStr, title, btn) {
 function alogCard(it) {
   const c = el("article", { class: "alog-card" + (it.collapsed ? " collapsed" : ""), "data-id": it.id });
   const head = el("div", { class: "alog-chead" });
-  const caret = el("button", { type: "button", class: "alog-caret", "aria-expanded": String(!it.collapsed), "aria-label": alTr("展开或收起") }, it.collapsed ? "▸" : "▾");
+  // 箭头是 SVG，收起时整个转 -90°（围绕按钮正中转，不会跳）
+  const caret = iconButton("chevron", { class: "alog-caret", "aria-expanded": String(!it.collapsed), "aria-label": alTr("展开或收起") });
   const title = el("span", { class: "alog-ctitle", "data-noi18n": "1" }, it.title || "");
   head.append(caret, title);
   const toggle = () => { it.collapsed = !it.collapsed; alogSave(); c.replaceWith(alogCard(it)); };
@@ -444,7 +445,7 @@ function alogRender() {
   fold.onclick = () => { ALOG.items.forEach(it => { it.collapsed = anyOpen; }); alogSave(); alogRender(); };
   const clr = el("button", { type: "button", class: "btn-small" }, alT("clear"));
   clr.onclick = () => { if (ALOG.items.length && confirm(alT("clearAsk"))) { ALOG.items = []; alogSave(); alogRender(); } };
-  const x = el("button", { type: "button", class: "alog-x", "aria-label": alT("close"), title: alT("close") }, "×");
+  const x = iconButton("close", { class: "alog-x", "aria-label": alT("close"), title: alT("close") });
   x.onclick = closeAnalysisLog;
   if (ALOG.items.length) ops.append(fold, clr);
   ops.append(x);

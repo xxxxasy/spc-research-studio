@@ -136,7 +136,7 @@ function dockInit() {
   const fab = el("button", { id: "dockFab", class: "dockfab", title: tr("问 AI：带上这一页的结果提问") }, "✦ " + tr("问 AI"));
   const panel = el("div", { id: "dock", class: "dock hidden" });
   const head = el("div", { class: "dockhead" });
-  const close = el("button", { class: "btn-small", id: "dockClose", title: tr("收起（Esc）") }, "×");
+  const close = iconButton("close", { id: "dockClose", title: tr("收起（Esc）") });
   head.append(el("b", { id: "dockTitle" }, tr("问 AI")), close);
   const log = el("div", { id: "dockLog", class: "chat dockchat", "data-noi18n": "" });
   const input = el("textarea", { id: "dockInput", rows: "2", placeholder: tr("针对这一页提问（Ctrl 或 ⌘ + 回车发送）") });

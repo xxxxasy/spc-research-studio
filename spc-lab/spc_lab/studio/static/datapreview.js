@@ -146,7 +146,7 @@ const DPX = (() => {
       const chip = el("span", { class: "dpx-chip" });
       chip.append(el("span", { "data-noi18n": "1" }, f.column), document.createTextNode(` ${opTxt} `),
                   el("span", { "data-noi18n": "1" }, ["missing", "present"].includes(f.op) ? "" : f.value));
-      const x = el("button", { type: "button", class: "dpx-x", "aria-label": TT("删掉这个条件", "Remove this condition") }, "×");
+      const x = iconButton("close", { class: "dpx-x", "aria-label": TT("删掉这个条件", "Remove this condition") });
       x.onclick = () => { st.filters.splice(i, 1); load(); };
       chip.append(x); box.append(chip);
     });

@@ -206,28 +206,28 @@ const ICONS = {
   wave: '<path d="M2 12c2.5-6 5-6 7.5 0s5 6 7.5 0 3.5-4.5 5-3"/>',
   curve: '<path d="M3 4v16h18"/><path d="M6 6c2 9 5 12 14 12"/><circle cx="9" cy="13.2" r="1"/><circle cx="14" cy="16.6" r="1"/>',
   compare: '<path d="M4 20V9M10 20V4M16 20v-8M22 20H2"/><path d="M13 7h6m0 0l-2-2m2 2l-2 2"/>',
-  bars: '<path d="M3 20h18"/><rect x="5" y="11" width="3" height="9" rx="0.5"/><rect x="10.5" y="6" width="3" height="14" rx="0.5"/><rect x="16" y="14" width="3" height="6" rx="0.5"/>',
-  layers: '<path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/>',
-  bell: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2z"/><path d="M10 20.5a2 2 0 004 0"/>',
+  bars: '<g transform="translate(0 -1)"><path d="M3 20h18"/><rect x="5" y="11" width="3" height="9" rx="0.5"/><rect x="10.5" y="6" width="3" height="14" rx="0.5"/><rect x="16" y="14" width="3" height="6" rx="0.5"/></g>',
+  layers: '<g transform="translate(0 1.5)"><path d="M12 3l9 5-9 5-9-5 9-5z"/><path d="M3 13l9 5 9-5"/></g>',
+  bell: '<g transform="translate(0 -1.75)"><path d="M6 16V11a6 6 0 0112 0v5l2 2H4l2-2z"/><path d="M10 20.5a2 2 0 004 0"/></g>',
   trend: '<path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>',
   file: '<path d="M6 3h8l5 5v13H6z"/><path d="M14 3v5h5M9 13h7M9 17h7"/>',
   diagram: '<rect x="3" y="3" width="7" height="5" rx="1"/><rect x="14" y="16" width="7" height="5" rx="1"/><path d="M6.5 8v5.5h11V16"/><circle cx="17.5" cy="5.5" r="2.5"/>',
   play: '<circle cx="12" cy="12" r="9"/><path d="M10 8.5v7l6-3.5z"/>',
-  sparkle: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/>',
+  sparkle: '<g transform="translate(-1.4 0)"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M19 15.5l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z"/></g>',
   notebook: '<path d="M5 3h12a2 2 0 012 2v16H7a2 2 0 01-2-2z"/><path d="M5 19a2 2 0 012-2h12M9 7h6M9 11h4"/>',
   help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .7-1.5 1.2-1.5 2.5"/><circle cx="12" cy="17" r="0.6"/>',
-  tools: '<path d="M14.5 6.5a4 4 0 00-5.3 5.3L3.5 17.5l3 3 5.7-5.7a4 4 0 005.3-5.3l-2.5 2.5-2.3-.7-.7-2.3z"/>',
+  tools: '<g transform="translate(1.3 -1.3)"><path d="M14.5 6.5a4 4 0 00-5.3 5.3L3.5 17.5l3 3 5.7-5.7a4 4 0 005.3-5.3l-2.5 2.5-2.3-.7-.7-2.3z"/></g>',
   chevron: '<path d="M6 9l6 6 6-6"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/>',
   close: '<path d="M6 6l12 12M18 6L6 18"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   arrow: '<path d="M5 12h14M13 6l6 6-6 6"/>',
-  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  flag: '<g transform="translate(1.5 -0.5)"><path d="M5 21V4M5 4h11l-2 4 2 4H5"/></g>',
   route: '<circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H15a3 3 0 000-6H9a3 3 0 010-6h6.5"/>',
   code: '<path d="M8 7l-5 5 5 5M16 7l5 5-5 5M13.5 4l-3 16"/>',
   database: '<ellipse cx="12" cy="5.5" rx="7.5" ry="2.5"/><path d="M4.5 5.5v13c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5v-13M4.5 12c0 1.4 3.4 2.5 7.5 2.5s7.5-1.1 7.5-2.5"/>',
   dice: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="8.5" cy="8.5" r="1"/><circle cx="15.5" cy="15.5" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="15.5" cy="8.5" r="1"/><circle cx="8.5" cy="15.5" r="1"/>',
-  search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/>',
+  search: '<g transform="translate(-0.75 -0.75)"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l5 5"/></g>',
   paper: '<path d="M6 3h9l4 4v14H6z"/><path d="M15 3v4h4"/><path d="M9 11h7M9 14h7M9 17h4"/>',
   user: '<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20c1.2-4 4-5.6 7.5-5.6s6.3 1.6 7.5 5.6"/>',
   repro: '<path d="M4 12a8 8 0 0113.7-5.6L20 9"/><path d="M20 4v5h-5"/><path d="M20 12a8 8 0 01-13.7 5.6L4 15"/><path d="M4 20v-5h5"/>',
@@ -494,8 +494,8 @@ function showHintNotice(text) {
   box.className = "save-notice";
   box.textContent = "";
   const t = document.createElement("span"); t.textContent = text; box.append(t);
-  const x = document.createElement("button"); x.type = "button"; x.className = "save-notice-x"; x.textContent = "×";
-  x.setAttribute("aria-label", typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭"); x.addEventListener("click", () => box.remove()); box.append(x);
+  const x = iconButton("close", { class: "save-notice-x" }, typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭");
+  x.addEventListener("click", () => box.remove()); box.append(x);
   clearTimeout(showSaveNotice._t);
   showSaveNotice._t = setTimeout(() => { if (box.isConnected) box.remove(); }, 8000);
 }
@@ -626,7 +626,7 @@ function insightBlock(interp, kind, result) {
       try {
         const r = await post("/api/ai/explain", { kind, lang: (typeof LANG !== "undefined" ? LANG : "zh"), result: slimForAi(result) });
         aiBox.textContent = "";
-        aiBox.append(closeButton(() => aiBox.classList.add("hidden")), el("span", {}, r.text || "（AI 没有给出文字）"));
+        aiBox.append(cornerClose(aiBox, closeButton(() => aiBox.classList.add("hidden"))), el("span", {}, r.text || "（AI 没有给出文字）"));
         aiBox.classList.remove("hidden");
         note.textContent = r.note || "以下由 AI 根据上面的结果写成，请核对数字。";
       } catch (e) { note.textContent = e.message; }
@@ -704,16 +704,22 @@ function panelUiStyle() {
   s.setAttribute("id", "panel-ui");
   s.textContent = `
 .pu-head { cursor:pointer; display:flex; align-items:center; gap:8px; }
-.pu-head > .pu-toggle { margin-left:auto; flex:none; border:none; background:transparent; padding:2px 4px; color:var(--muted,#7b877e);
-  line-height:0; border-radius:6px; cursor:pointer; }
-.pu-head > .pu-toggle:hover { background:var(--mint,#e8f1eb); color:var(--green,#276650); }
-.pu-head > .pu-toggle svg { transition:transform .15s ease; }
+.pu-head > .pu-toggle { margin-left:auto; }
+/* 折叠箭头和 × 都是方形图标按钮：图标在正中，悬停只换底色，不改边框粗细，点的时候不会跳 */
+.pu-toggle, .pu-close { display:inline-flex; align-items:center; justify-content:center; flex:none; box-sizing:border-box;
+  width:var(--ibtn-sm,24px); height:var(--ibtn-sm,24px); padding:0; margin:0; border:1px solid transparent; background:transparent;
+  border-radius:var(--ibtn-radius,6px); line-height:0; font-size:0; color:var(--muted,#7b877e); cursor:pointer; vertical-align:middle; }
+.pu-toggle svg, .pu-close svg { display:block; flex:none; width:var(--icon-md,16px); height:var(--icon-md,16px); }
+.pu-toggle:hover { background:var(--mint,#e8f1eb); border-color:transparent; color:var(--green,#276650); }
+.pu-toggle svg { transition:transform .15s ease; transform-origin:50% 50%; }
 .pu-box.pu-collapsed > .pu-head > .pu-toggle svg { transform:rotate(-90deg); }
 .pu-box.pu-collapsed > :not(.pu-head) { display:none !important; }
 .pu-box.pu-collapsed > .pu-head { margin-bottom:0; }
-.pu-close { border:none; background:transparent; padding:2px 4px; line-height:0; color:var(--muted,#7b877e); border-radius:6px; cursor:pointer; }
-.pu-close:hover { background:#fdecea; color:var(--bad,#c0392b); }
-.aitext > .pu-close, .health-aibox > .pu-close { float:right; margin:-4px -6px 0 6px; }
+.pu-close:hover { background:#fdecea; border-color:transparent; color:var(--bad,#c0392b); }
+/* 放在框右上角的 ×（cornerClose）：相对框定位，离上、右边一样远；框右侧留出按钮的位置，文字不会钻到按钮下面 */
+:where(.pu-hascorner) { position:relative; }
+.pu-hascorner { padding-right:calc(var(--ibtn-sm,24px) + 2 * var(--corner-sm,6px)) !important; }
+.pu-corner { position:absolute; top:var(--corner-sm,6px); right:var(--corner-sm,6px); z-index:1; }
 `;
   document.head.append(s);
 }
@@ -722,6 +728,22 @@ function closeButton(onClick, label) {
   const b = el("button", { type: "button", class: "pu-close", title: t, "aria-label": t });
   b.innerHTML = iconSvg("close");
   b.addEventListener("click", (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); onClick(ev); });
+  return b;
+}
+// 把 × 按钮固定在 box 的右上角（不随框里内容换行跑到别处）；返回按钮本身，方便写 box.append(cornerClose(box, closeButton(...)))
+function cornerClose(box, btn) {
+  panelUiStyle();
+  if (box && box.classList) box.classList.add("pu-hascorner");
+  if (btn && btn.classList) btn.classList.add("pu-corner");
+  return btn;
+}
+// 只有图标的方形按钮（关闭、删除）：画 SVG 图标，不用“×”字符（字符在各字体里高低不一，看着不居中）。
+// attrs 里的 class 会和 iconbtn 合在一起；给了 label 就同时作悬停提示和读屏文字（只给 title 时读屏软件读 title）。
+function iconButton(name, attrs = {}, label) {
+  const cls = ["iconbtn", attrs.class].filter(Boolean).join(" ");
+  const b = el("button", Object.assign({ type: "button" }, attrs, { class: cls }));
+  if (label) { if (!attrs.title) b.setAttribute("title", label); b.setAttribute("aria-label", label); }
+  b.append(icon(name));
   return b;
 }
 function makeCollapsible(box, opts = {}) {
@@ -813,7 +835,8 @@ function makeClosable(box, opts = {}) {
   };
   if (opts.button !== false) {
     c.button = closeButton(() => c.close(), opts.label);
-    (opts.header || box).append(c.button);
+    if (opts.header) opts.header.append(c.button);
+    else box.append(cornerClose(box, c.button));
   }
   CLOSABLES.push(c);
   return c;
@@ -856,6 +879,7 @@ function panelUiInit() {
   }
 }
 if (typeof window !== "undefined") Object.assign(window, { makeCollapsible, makeClosable, closeButton, enhancePanels });
+if (typeof window !== "undefined") Object.assign(window, { cornerClose, iconButton });
 
 // 左上角标题与面包屑：点一下回到首页
 document.addEventListener("DOMContentLoaded", () => {
@@ -962,8 +986,8 @@ function showSaveNotice(r) {
   box.className = "save-notice " + (r && r.ok ? "ok" : r && r.cancelled ? "" : "err");
   box.textContent = "";
   const t = document.createElement("span"); t.textContent = saveResultText(r); box.append(t);
-  const x = document.createElement("button"); x.type = "button"; x.className = "save-notice-x"; x.textContent = "×";
-  x.setAttribute("aria-label", typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭"); x.addEventListener("click", () => box.remove()); box.append(x);
+  const x = iconButton("close", { class: "save-notice-x" }, typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭");
+  x.addEventListener("click", () => box.remove()); box.append(x);
   clearTimeout(showSaveNotice._t);
   if (r && (r.ok || r.cancelled)) showSaveNotice._t = setTimeout(() => { if (box.isConnected) box.remove(); }, 12000);
 }
