@@ -205,7 +205,7 @@ $("cmpRun").onclick = async () => {
   try { req = cmpRequest(); } catch (e) { return fail(btn, msg, e); }
   busy(btn, msg, req.mode === "simulation" ? "正在校准、验证并评价各控制图，请稍候……" : "正在估计参数、校准控制限并评价……");
   try {
-    const r = await post("/api/compare", req);
+    const r = typeof runJob === "function" ? await runJob("compare", "/api/compare", req, msg) : await post("/api/compare", req);   // 后台任务：有进度、可取消
     cmpLast = r; btn.disabled = false; $("cmpCsv").disabled = false; msg.textContent = "";
     out.innerHTML = "";
     if (r.mode === "simulation") renderSim(r, out); else renderLabeled(r, out);

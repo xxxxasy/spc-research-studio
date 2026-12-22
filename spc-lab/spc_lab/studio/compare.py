@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
+from ..engine import jobctl
 from ..engine.charts import ChartState, ChartSpec
 from ..engine.metrics import RunLengths, summarize
 from ..engine.path import chart_on_path, simulate_path
@@ -178,6 +179,8 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
     rows, oc_raw, failed, ok_charts = [], [], [], []
     hs_raw = []
     for ci, chart in enumerate(charts):
+        jobctl.check()
+        jobctl.report(ci / max(len(charts), 1), f"第 {ci + 1}/{len(charts)} 张图：{_display(chart)}")
         try:
             cal = calibrate_h(process, chart, target, n_cal, horizon, seed, ci)
         except (RuntimeError, ValueError) as e:     # 一张图失败（如目标不可达）不影响其他图
@@ -415,6 +418,8 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     from .phase1_api import _display
     rows, stats_out = [], []
     for ci, chart in enumerate(charts):
+        jobctl.check()
+        jobctl.report(ci / max(len(charts), 1), f"第 {ci + 1}/{len(charts)} 张图：{_display(chart)}")
         if calib == "simulated":
             h = calibrate_h(process, chart, target, n_cal, int(max(20 * target, 2000)), seed, ci)["h"]
         else:

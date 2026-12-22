@@ -1,6 +1,7 @@
 """后台任务：把耗时的计算（偏移扫描、ARL 评价等）放到后台线程里算，网页轮询进度，可以取消。
 
-    POST /api/jobs/start   {"kind": "sweep" | "arl" | "arl_estimated" | "phase1_size" | "path", "payload": {...原接口的请求体...}}
+    POST /api/jobs/start   {"kind": "sweep" | "arl" | "arl_estimated" | "phase1_size" | "path" | "optimize" | "compare" | "nonnormal",
+                            "payload": {...原接口的请求体...}}
                            → {"job_id": "...", "state": "queued"}；当前环境不能开后台线程（浏览器里的在线演示）时
                              返回 {"sync": true}，网页改用原来的同步接口
     POST /api/jobs/status  {"job_id"} → {state, progress (0–1), message, seconds, result（完成时）, error, code（出错时）}
@@ -68,6 +69,15 @@ def _kind_fn(kind: str) -> Optional[Callable[[Dict[str, Any]], Dict[str, Any]]]:
     if kind == "phase1_size":
         from .phase1_api import phase1_size
         return phase1_size
+    if kind == "optimize":
+        from .analysis import optimize
+        return optimize
+    if kind == "compare":
+        from .compare import compare_api
+        return compare_api
+    if kind == "nonnormal":
+        from .quality_api import nonnormal
+        return nonnormal
     return EXTRA_KINDS.get(kind)
 
 
@@ -220,7 +230,8 @@ def start(req: Dict[str, Any]) -> Dict[str, Any]:
     fn = _kind_fn(kind) if isinstance(kind, str) else None
     if fn is None:
         raise _input_error("任务种类须为 sweep（偏移扫描）、arl（ARL 评价）、arl_estimated（估计参数下的 ARL）、"
-                           "phase1_size（第一阶段样本量建议）或 path（单路径演示）")
+                           "phase1_size（第一阶段样本量建议）、path（单路径演示）、optimize（优化设计）、"
+                           "compare（多图对比）或 nonnormal（非正态能力）")
     payload = req.get("payload")
     if not isinstance(payload, dict):
         raise _input_error("payload 须为 JSON 对象（与原接口的请求体相同）")

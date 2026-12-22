@@ -293,7 +293,8 @@ $("anRun").onclick = async () => {
   busy(btn, msg, "正在计算……");
   try {
     const [url, req] = analysisRequest();
-    const r = await post(url, req);
+    // 非正态能力（自动选分布要拟合十几种分布、再自助重抽）走后台任务：有进度、可取消；其余分析很快，直接请求
+    const r = url === "/api/stats/capability_nonnormal" && typeof runJob === "function" ? await runJob("nonnormal", url, req, msg) : await post(url, req);
     btn.disabled = false; msg.textContent = "";
     out.innerHTML = "";
     ({ "/api/stats/normality": renderNormality, "/api/stats/capability": renderCapability, "/api/stats/test": renderTest,

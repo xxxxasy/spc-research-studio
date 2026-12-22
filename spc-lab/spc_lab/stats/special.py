@@ -142,17 +142,86 @@ def gammp(a: float, x: float) -> float:
     return max(0.0, 1.0 - math.exp(-x + a * math.log(x) - gln) * hh)
 
 
-def log_gammaincc(s: float, x: Any, iters: Optional[int] = None) -> np.ndarray:
+def _erfcx(y: np.ndarray) -> np.ndarray:
+    """按比例缩放的互补误差函数 e^{y²}·erfc(y)，y ≥ 0（大 y 用渐近级数，不会溢出或下溢）。"""
+    y = np.asarray(y, dtype=float)
+    out = np.empty_like(y)
+    mid = y < 25.0
+    if mid.any():
+        ym = y[mid]
+        out[mid] = np.exp(ym * ym) * np.asarray(_ERFC(ym), dtype=float)
+    if (~mid).any():
+        yl = y[~mid]
+        t = 0.5 / (yl * yl)
+        term = np.ones_like(yl)
+        acc = np.ones_like(yl)
+        for k in range(1, 13):          # y ≥ 25 时第 k 项约 (2k−1)!!/(1250)^k，12 项远小于双精度
+            term = -term * (2 * k - 1) * t
+            acc += term
+        out[~mid] = acc / (yl * math.sqrt(math.pi))
+    return out
+
+
+# Temme 展开的适用范围：a ≥ 20 且 0.6 ≤ x/a ≤ 1.4（同 Boost、DiDonato–Morris 的做法）。这正是级数 / 连分式
+# 需要约 30√a 次迭代的区域：以前 a 很大时（例如形状参数 25 万的伽马分布、自由度 14 亿的卡方）一次要几秒到几十秒。
+TEMME_MIN_A = 20.0
+TEMME_LAM = (0.6, 1.4)
+_TEMME_MAT = None
+
+
+def _temme_logq(a: float, x: np.ndarray) -> np.ndarray:
+    """ln Q(a, x)：Temme 一致渐近展开（系数见 _temme.py），向量化，相对误差约 1e-15（a ≥ 20、0.6 ≤ x/a ≤ 1.4）。"""
+    from ._temme import C
+    mu = x / a - 1.0
+    small = np.abs(mu) < 0.1
+    with np.errstate(all="ignore"):
+        d = mu - np.log1p(np.where(small, 0.0, mu))          # λ − 1 − ln λ
+    if small.any():                                        # 小 |μ| 用级数，免得相减丢精度
+        ms = mu[small]
+        acc = np.zeros_like(ms)
+        pw = ms * ms
+        for j in range(2, 30):
+            acc += (pw / j) if j % 2 == 0 else (-pw / j)
+            pw = pw * ms
+        d[small] = acc
+    eta = np.sign(mu) * np.sqrt(2.0 * np.maximum(d, 0.0))
+    global _TEMME_MAT
+    if _TEMME_MAT is None:
+        _TEMME_MAT = np.array(C, dtype=float)              # (项数 k, 泰勒阶 n)
+    w = (a ** -np.arange(_TEMME_MAT.shape[0], dtype=float)) @ _TEMME_MAT   # Σ_k C[k][n]·a^{−k}，合成一个多项式
+    r = np.polyval(w[::-1], eta) / math.sqrt(2.0 * math.pi * a)
+    y = np.abs(eta) * math.sqrt(0.5 * a)
+    out = np.empty_like(eta)
+    up = eta >= 0
+    if up.any():                     # Q = e^{−y²}(½·erfcx(y) + R)：直接取对数，上尾不下溢
+        out[up] = -y[up] ** 2 + np.log(0.5 * _erfcx(y[up]) + r[up])
+    if (~up).any():                  # P = e^{−y²}(½·erfcx(y) − R)，ln Q = ln(1 − P)
+        lo = ~up
+        p = np.exp(-y[lo] ** 2) * (0.5 * _erfcx(y[lo]) - r[lo])
+        out[lo] = np.log1p(-np.clip(p, 0.0, 1.0 - 1e-300))
+    return out
+
+
+def log_gammaincc(s: float, x: Any, iters: Optional[int] = None, temme: bool = True) -> np.ndarray:
     """正则化上不完全伽马函数的对数 ln Q(s, x)，s > 0，x ≥ 0（向量化）。
 
+    s ≥ 20 且 0.6 ≤ x/s ≤ 1.4 时用 Temme 一致渐近展开（项数固定，与 s 的大小无关）；其余
     x < s + 1 用级数求 P = 1 − Q；否则用 Lentz 连分式直接求 Q，后者在尾部不会下溢。
     迭代上限默认随 s 增大（约 30√s + 300）；不收敛时抛 GammaConvergenceError。
+    temme=False 只用级数 / 连分式（核对用）；显式给了较小的 iters 时也不用展开。
     """
     iters = _gamma_iters(s, 300) if iters is None else int(iters)
     x = np.asarray(x, dtype=float)
     out = np.zeros_like(x)
     lg = math.lgamma(s)
     pos = x > 0
+    if temme and s >= TEMME_MIN_A and iters >= _gamma_iters(s, 300):
+        tm = pos & (x >= TEMME_LAM[0] * s) & (x <= TEMME_LAM[1] * s)
+        if tm.any():
+            out[tm] = _temme_logq(float(s), x[tm])
+            pos = pos & ~tm
+            if not pos.any():
+                return out
     xs = np.where(pos, x, 1.0)
     lead = -xs + s * np.log(xs) - lg
 
