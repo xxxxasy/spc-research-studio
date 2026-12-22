@@ -339,7 +339,8 @@ def _two_estimates_note(cal_arl, cal_se, val_arl, val_se) -> str:
 
 def _final_check(process, chart, h, n, horizon, seed, ci) -> Dict[str, Any]:
     """最终独立验证：用专门的随机流（与二分校准的各轮、以及停止判断都不重叠），不参与任何停止决定。"""
-    rl = simulate_run_lengths(process, chart, h, n, horizon, make_rng(seed, ci, CAL_PURPOSE["final_check"]))
+    rl = simulate_run_lengths(process, chart, h, n, horizon, make_rng(seed, ci, CAL_PURPOSE["final_check"]),
+                              progress=jobctl.report)
     s = summarize(rl)
     return {"arl0": s["restricted_mean"], "se": s["mcse"], "sdrl": s["sd"], "censored": s["censored"], "n": n,
             "stream": f"seed={seed}, chart={ci}, purpose={CAL_PURPOSE['final_check']}（最终独立验证专用）"}
@@ -359,8 +360,10 @@ def calibrate_mc_bisect(process: ProcessSpec, chart: ChartSpec, target: float, t
     n, used, rnd, history = n0, 0, 0, []
     while True:
         rnd += 1
-        cal = calibrate_h(process, chart, target, n, horizon, _derive(seed, chart_index, CAL_PURPOSE["bisect"], rnd),
-                          chart_index)
+        jobctl.report(min(0.9, used / float(max_runs)), f"校准第 {rnd} 轮（{n:,} 次运行）")
+        with jobctl.scope(min(0.9, used / float(max_runs)), min(0.9, (used + n) / float(max_runs))):   # 本轮内部也推进进度
+            cal = calibrate_h(process, chart, target, n, horizon, _derive(seed, chart_index, CAL_PURPOSE["bisect"], rnd),
+                              chart_index)
         used += n
         jobctl.report(min(0.9, used / float(max_runs)), f"校准第 {rnd} 轮（{n:,} 次运行）")
         history.append({"round": rnd, "n": n, "h": cal["h"], "calibration_arl0": cal["calibration_arl0"],
@@ -373,7 +376,9 @@ def calibrate_mc_bisect(process: ProcessSpec, chart: ChartSpec, target: float, t
     # 独立验证的次数不少于最后一轮校准（以前固定为 n_runs = 2000：h 的误差 < 1%，但验证值的 SE ≈ 8，
     # 显示的 ARL₀ 偏离目标 3–4%，看起来像校准不准）；没有达到精度要求时把剩余预算都用来验证
     n_val = max(n0, n) if precise else max(n0, n, int(max_runs) - used)
-    val = _final_check(process, chart, cal["h"], n_val, horizon, seed, chart_index)
+    jobctl.report(0.9, f"最终独立验证（{n_val:,} 次运行）")
+    with jobctl.scope(0.9, 1.0):
+        val = _final_check(process, chart, cal["h"], n_val, horizon, seed, chart_index)
     used += n_val
     se = val["se"]
     se_comb = _combined(se, cal.get("calibration_mcse"))

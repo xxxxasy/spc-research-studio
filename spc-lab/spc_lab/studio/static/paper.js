@@ -59,6 +59,7 @@
 .paper-block img { max-width:100%; max-height:320px; display:block; margin:6px auto; background:var(--surface); }
 .paper-add { display:flex; flex-wrap:wrap; gap:6px; margin:8px 0; }
 .paper-note { font-size:12px; color:var(--muted); }
+.paper-next { margin:4px 0 8px; padding:6px 10px; border-left:3px solid var(--accent); background:var(--panel); font-size:13px; }
 .paper-warn { color:var(--bad); font-size:12px; }
 .paper-res { margin-top:8px; }
 .paper-res table { font-size:12px; }
@@ -140,7 +141,13 @@
       try { await openPaper(sel.value); render(); } catch (e) { setMsg(m, e.message, true); }
     };
     const bNew = btn("新建论文", "");
-    bNew.onclick = async () => { try { await newPaper(); render(); } catch (e) { setMsg(m, e.message, true); } };
+    bNew.onclick = async () => {
+      try {
+        await newPaper(); S.justCreated = true; render();
+        // 新建后把“自动填入”和“导出”两个面板展开（即使以前被收起过），并在“自动填入”里提示下一步
+        setTimeout(() => ["paperTools", "paperExport"].forEach(id => { const b = $(id); if (b && b._pu) b._pu.set(true); }), 80);
+      } catch (e) { setMsg(m, e.message, true); }
+    };
     top.append(field("论文", sel), bNew);
     if (S.paper) {
       const title = inputBox(S.paper.title, { maxlength: "300" });
@@ -377,8 +384,13 @@
   }
 
   function toolsPanel() {
-    const p = el("div", { class: "panel" });
+    // data-open：默认展开（有输入框的面板默认收起，新用户会找不到“自动填入”）
+    const p = el("div", { class: "panel", id: "paperTools", "data-open": "" });
     p.append(el("h3", {}, "自动填入"));
+    if (S.justCreated) {
+      S.justCreated = false;
+      p.append(el("p", { class: "paper-next" }, "论文已建好。下一步：先在各页算出结果，再用下面的按钮把设置、表格、图和解读填进对应章节；写好后在下面的“导出”面板选格式导出。"));
+    }
     const m = msgEl();
     const bSweep = btn("从“ARL 校准与扫描”结果填入", "");
     bSweep.title = "用“ARL 校准与扫描”页最近一次的结果：设置说明、ARL 表、ARL 曲线图和解读，放进“数值模拟”章";
@@ -526,7 +538,7 @@
   }
 
   function exportPanel() {
-    const p = el("div", { class: "panel" });
+    const p = el("div", { class: "panel", id: "paperExport", "data-open": "" });   // 默认展开，见 toolsPanel
     p.append(el("h3", {}, "导出"));
     p.append(el("p", { class: "paper-note" }, "论文用 LaTeX、Markdown 或 Word 交付；PDF 只做预览。"));
     const list = el("div", { class: "paper-fmts", role: "radiogroup" });

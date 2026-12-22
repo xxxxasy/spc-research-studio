@@ -172,7 +172,8 @@ def _calibrate_h(process: ProcessSpec, chart: ChartSpec, target: float, n: int, 
     prev, flat = None, 0
     for _ in range(max_expand):
         rec = simulate_records(process, chart, n, horizon,
-                               make_rng(rng_seed, chart_index, PURPOSE["calibration"]), h_hi)
+                               make_rng(rng_seed, chart_index, PURPOSE["calibration"]), h_hi,
+                               progress=lambda f: jobctl.report(0.95 * f))   # 后台任务里按已停的路径比例推进进度
         a = rec.arl(h_hi)
         if a >= target:
             break

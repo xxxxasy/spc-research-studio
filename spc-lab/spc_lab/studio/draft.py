@@ -172,8 +172,7 @@ def method_sentence(api: str, req: Dict[str, Any], lang: str) -> str:
         return (f"{on}对变量 {cols} 的报警做可解释分析：按 AIC 比较阶跃、漂移、方差变化和离群点等变点模型，"
                 f"用 MYT 分解找带头变量，并与历史故障比对；前 {ref} 行为受控参考数据。")
     if api in ("/api/arl", "/api/path", "/api/compare"):
-        charts = req.get("charts") or []
-        names = [_s((c or {}).get("name") or (c or {}).get("type"), 40) for c in charts if isinstance(c, dict)]
+        names = _chart_names(req, en)
         a0 = _num(req.get("target_arl0"))
         if api == "/api/compare" and req.get("mode") == "labeled":
             return (f"The charts {', '.join(names)} were compared on the labelled data{on} by detection, delay and false-alarm rate."
@@ -185,6 +184,39 @@ def method_sentence(api: str, req: Dict[str, Any], lang: str) -> str:
                 f"{' = ' + a0 if a0 else ''}, and their out-of-control ARL₁ was compared." if en else
                 f"用蒙特卡洛模拟把 {'、'.join(names)} 校准到相同的在控 ARL₀{' = ' + a0 if a0 else ''}，再比较失控 ARL₁。")
     return ""
+
+
+_BUILTIN_EN = {"shewhart": "Shewhart", "ewma": "EWMA", "cusum": "CUSUM"}
+_BUILTIN_ZH = {"shewhart": "Shewhart 图", "ewma": "EWMA 图", "cusum": "CUSUM 图"}
+
+
+def _chart_names(req: Dict[str, Any], en: bool) -> List[str]:
+    """请求里各控制图在界面上的名字（如“EWMA（λ=0.1）”、自定义统计量用它自己的名字），不露 library 之类的内部类型名。"""
+    from .api import parse_chart, parse_process
+    from .phase1_api import _display
+    try:
+        process = parse_process(req.get("process") if isinstance(req.get("process"), dict) else {})
+    except Exception:
+        process = parse_process({})
+    out: List[str] = []
+    for c in req.get("charts") or []:
+        if not isinstance(c, dict):
+            continue
+        name = None
+        try:
+            spec = parse_chart(c, process)
+            if en and spec.type in _BUILTIN_EN and not spec.name:
+                name = {"ewma": f"EWMA (λ={spec.lam:g})", "cusum": f"CUSUM (k={spec.k:g})"}.get(spec.type, "Shewhart")
+                if spec.residual:
+                    name = "residual " + name
+            else:
+                name = _display(spec)
+        except Exception:   # 方法已经不在（例如插件被删）：用请求里能认出的名字，认不出就说“控制图库方法”
+            t = c.get("type")
+            name = c.get("name") or (_BUILTIN_EN if en else _BUILTIN_ZH).get(t) or (
+                "a chart-library method" if en else "控制图库方法")
+        out.append(_s(name, 60))
+    return out
 
 
 def _sections(ins: Dict[str, Any]) -> Dict[str, List[Dict[str, Any]]]:

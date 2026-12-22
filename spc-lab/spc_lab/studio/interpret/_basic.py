@@ -666,6 +666,18 @@ def _tie_group(vals: list) -> list:
     return [v for v in vals if v is best or v[0] - best[0] <= 2 * math.hypot(best[2], v[2])]
 
 
+from ...engine.simulate import PASS_K_SE, PASS_REL_TOL   # noqa: E402  统一判据（引擎、偏移扫描、多图对比共用）
+
+
+def _arl0_status(x: Dict[str, Any], target: Any) -> Optional[str]:
+    """没有 status 的旧结果：按统一判据 |ARL₀ − 目标| ≤ max(5%×目标, 3×标准误) 补上（ok / off_target）。"""
+    a0 = x.get("arl0")
+    if a0 is None or target is None:
+        return None
+    se = x.get("arl0_mcse") or 0
+    return "ok" if abs(a0 - target) <= max(PASS_REL_TOL * target, PASS_K_SE * se) else "off_target"
+
+
 def _chart_kind(x: Dict[str, Any]) -> str:
     c = x.get("chart") or {}
     t = c.get("type") or ""
@@ -696,10 +708,13 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
     res = [dict(x, name=x.get("display") or x.get("name")) for x in res]
     bad = [x for x in res if x.get("status") == "off_target"]
     imp = [x for x in res if x.get("status") == "imprecise"]
-    # 各图验证得到的 ARL₀ 是否“同一水平”：有图精度不足、偏离目标，或离目标超过 2 个标准误时，比较只作参考
-    uneven = [x for x in res if x.get("status") in ("imprecise", "off_target")
-              or (x.get("arl0") is not None and target is not None
-                  and abs(x["arl0"] - target) > 2 * (x.get("arl0_mcse") or 0))]
+    # 达标与否只用一个判据（与引擎、偏移扫描、多图对比相同）：|ARL₀ − 目标| ≤ max(5%×目标, 3×标准误)。
+    # 引擎给了 status 就用它；旧结果没有 status 时按同一判据补上，免得“判断依据”说达标、“注意事项”又说偏离。
+    res = [dict(x, status=x.get("status") or _arl0_status(x, target)) for x in res]
+    uneven = [x for x in res if x.get("status") in ("imprecise", "off_target")]
+    # 达标、但离目标超过 3 个标准误的图：误报水平与目标有不超过 5% 的小差别（真实存在、但在容差内）
+    near = [x for x in res if x.get("status") == "ok" and x.get("arl0") is not None and target is not None
+            and abs(x["arl0"] - target) > PASS_K_SE * (x.get("arl0_mcse") or 0)]
     for x in res:
         a0, se = x.get("arl0"), x.get("arl0_mcse") or 0
         st = x.get("status")
@@ -744,14 +759,14 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
     elif winners:
         b.headline(f"没有一张图在所有偏移下都最好：不同偏移量下最快的图不同{q_zh}。",
                    f"No single chart is best at every shift: the fastest chart differs between shift sizes{q_en}.", lvl)
-    if uneven and not bad:
-        far = [x for x in uneven if x.get("arl0") is not None and target is not None
-               and abs(x["arl0"] - target) > 2 * (x.get("arl0_mcse") or 0)]
-        if far:
-            b.add("cautions", "这些图的验证 ARL₀ 离目标超过 2 个蒙特卡洛标准误，误报水平和其他图不完全一样，检出快慢的比较会偏："
-                  + "、".join(f"{x['name']}（{_f(x['arl0'], 1)}）" for x in far),
-                  "These charts' validated ARL₀ is more than 2 Monte Carlo SEs from the target, so their false-alarm level differs "
-                  "from the others and the speed comparison is biased: " + ", ".join(f"{x['name']} ({_f(x['arl0'], 1)})" for x in far))
+    if near:
+        b.add("cautions", "这些图的验证 ARL₀ 在容差内（达标），但和目标的差别比蒙特卡洛误差略大，"
+                          "误报水平与目标略有差别（仍在容差内）；检出快慢相近时可把精度调到“精细”再确认："
+              + "、".join(f"{x['name']}（{_f(x['arl0'], 1)}）" for x in near),
+              f"These charts' validated ARL₀ is within the tolerance (on target), but its distance from the target is a little larger "
+              "than the Monte Carlo error, so the false-alarm level differs slightly from the target (still within the tolerance); "
+              "when detection speeds are close, rerun with the 'fine' precision to confirm: "
+              + ", ".join(f"{x['name']} ({_f(x['arl0'], 1)})" for x in near))
     if bad:
         b.level = "warn"
         b.add("cautions", "有控制图的验证 ARL₀ 偏离目标，它的检测延迟不能和其他图公平比较：" + "、".join(x["name"] for x in bad),

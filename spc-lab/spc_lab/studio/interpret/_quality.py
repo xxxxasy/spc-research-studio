@@ -413,7 +413,9 @@ def alarm(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("findings", f"从变点到报警，均值线性漂移了：{txt_zh}（缓慢变化，常见于磨损、结垢、传感器老化）",
               f"From the change point to the alarm the mean drifted by: {txt_en} (a slow change, typical of wear, fouling or sensor ageing)")
     if best in ("variance", "step_variance") and bi.get("sd_ratio"):
-        b.add("findings", f"波动约是平时的 {_f(bi['sd_ratio'], 2)} 倍", f"Variability is about {_f(bi['sd_ratio'], 2)} times the usual level")
+        up = bi["sd_ratio"] >= 1.0      # 方向与变化类型的名称一致（alarm.model_name 按同一个倍数命名）
+        b.add("findings", f"波动{'变大' if up else '变小'}：标准差约是平时的 {_f(bi['sd_ratio'], 2)} 倍",
+              f"Variability {'increased' if up else 'decreased'}: the SD is about {_f(bi['sd_ratio'], 2)} times the usual level")
     # 哪个变量
     lead = r.get("lead") or []
     rb = r.get("relation_broken") or []

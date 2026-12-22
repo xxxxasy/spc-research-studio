@@ -9,7 +9,9 @@
 - 外部插件和“方法设计”里运行时登记的自定义统计量在子进程里不存在：只要有一张这样的图，整批逐个算。
 - 进程池开不起来或中途崩溃（BrokenProcessPool 等）时自动改为逐个算，结果相同。
 - 取消：后台任务被取消时，通知所有子进程（共享的取消标志，子进程每 64 步检查一次），还没开始的图直接撤销，
-  正在算的图在下一次检查时停下；然后抛出 JobCancelled。
+  正在算的图在下一次检查时停下；最多等 CANCEL_GRACE_S 秒，还没停下的子进程（例如还在启动、或卡在不检查取消的计算里）
+  直接终止，然后抛出 JobCancelled。所以取消总能在几秒内生效。
+- 进度：各子进程把本图进度写进共享数组（校准的每一轮、每条偏移的模拟都会推进），父进程每 0.3 秒汇总一次。
 - 环境变量 SPC_LAB_WORKERS 限制进程数（缺省 min(4, CPU 核数)；设为 1 即不并行）；
   SPC_LAB_PARALLEL_MIN_OBS 为开进程池的最小计算量（模拟观测数，缺省 4e7，约几秒的计算）。
 """
@@ -39,6 +41,7 @@ SWEEP_IC_PURPOSE = 32       # δ = 0 在控复核
 SWEEP_STEADY_PURPOSE = 33   # 循环稳态
 _FALLBACK_ERRORS = (BrokenProcessPool, OSError, pickle.PicklingError, ImportError, EOFError)
 LAST_MODE: Dict[str, Any] = {"mode": "serial", "workers": 1, "note": ""}   # 最近一次的运行方式（测试和界面说明用）
+CANCEL_GRACE_S = 1.0        # 取消后等子进程自己停下的时间（秒），过了就终止
 
 
 def max_workers() -> int:
@@ -181,8 +184,9 @@ def _child_blas_threads(n: int):
     （用户自己设置过的不动）。只在启动子进程的这一小段时间里改，结束后恢复。"""
     with _ENV_LOCK:
         saved = {k: os.environ.get(k) for k in _BLAS_VARS}
+        from ..blas_env import DEFAULTED   # 控制台启动时设的缺省值（不是用户设的）：子进程按进程数另算
         for k in _BLAS_VARS:
-            if saved[k] is None:
+            if saved[k] is None or k in DEFAULTED:
                 os.environ[k] = str(n)
         try:
             yield
@@ -190,6 +194,8 @@ def _child_blas_threads(n: int):
             for k, v in saved.items():
                 if v is None:
                     os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
 
 
 def _run_pool(fn, tasks, workers, labels=None, describe=None) -> List[Any]:
@@ -202,12 +208,13 @@ def _run_pool(fn, tasks, workers, labels=None, describe=None) -> List[Any]:
     try:
         with _child_blas_threads(max(1, (os.cpu_count() or 1) // workers)):
             futs = [ex.submit(_child_call, fn, i, t) for i, t in enumerate(tasks)]   # 子进程在这里启动
+        jobctl.report(0.0, f"正在启动 {workers} 个计算进程……")
         while True:
             done, pending = cf.wait(futs, timeout=0.3)
             with arr.get_lock():
                 fr = [min(1.0, arr[i]) if not futs[i].done() else 1.0 for i in range(n)]
             prog = sum(fr) / n
-            jobctl.report(prog, f"并行计算 {len(done)}/{n} 张控制图（{workers} 个进程）")
+            jobctl.report(prog, f"并行计算 {n} 张控制图（{workers} 个进程）：已完成 {len(done)} 张，总进度 {prog * 100:.0f}%")
             if labels:
                 jobctl.set_detail(_detail(labels, fr, describe))
             if jobctl.cancelled():
@@ -221,7 +228,27 @@ def _run_pool(fn, tasks, workers, labels=None, describe=None) -> List[Any]:
     finally:
         if any(not f.done() for f in futs):
             ev.set()
-        ex.shutdown(wait=True, cancel_futures=True)
+            _stop_pool(ex, futs, CANCEL_GRACE_S)
+        else:
+            ex.shutdown(wait=True, cancel_futures=True)
+
+
+def _stop_pool(ex: cf.ProcessPoolExecutor, futs: List[cf.Future], grace: float) -> None:
+    """取消或出错时关掉进程池：先撤销没开始的图，给正在算的图 grace 秒自己停下，还在跑的子进程直接终止。
+    不等子进程把手上的图算完（以前 shutdown(wait=True) 会一直等，取消后几十秒还在算）。"""
+    procs = list((getattr(ex, "_processes", None) or {}).values())
+    ex.shutdown(wait=False, cancel_futures=True)
+    cf.wait([f for f in futs if not f.done()], timeout=max(0.0, grace))
+    for p in procs:
+        with contextlib.suppress(Exception):
+            if p.is_alive():
+                p.terminate()
+    for p in procs:
+        with contextlib.suppress(Exception):
+            p.join(timeout=2.0)
+            if p.is_alive():
+                p.kill()
+                p.join(timeout=1.0)
 
 
 # ====================================================================== 偏移扫描：一张图

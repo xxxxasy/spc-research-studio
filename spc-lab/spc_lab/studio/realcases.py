@@ -337,7 +337,12 @@ def _sub_col(ds, column: str) -> Optional[str]:
 
 
 def _default_phase1(n: int) -> int:
-    return int(min(max(20, n // 3), 1000)) if n >= 30 else max(2, n // 2)
+    """单值数据的缺省第一阶段点数。估计参数的单值图要让实际误报率接近名义值，通常需要上百个点
+    （Quesenberry 1993, JQT 25:237；Jensen et al. 2006, JQT 38:349），所以数据够时至少取 100 点，
+    但至少留一半给第二阶段监控；数据多时仍取前三分之一（最多 1000 点）。"""
+    if n < 30:
+        return max(2, n // 2)
+    return int(min(max(20, n // 3, min(100, n // 2)), 1000))
 
 
 def plan_case(ds, req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
@@ -537,6 +542,58 @@ def design_arl0(plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, Any]:
     return {"arl": arl, "source": "normal approximation" if plan["chart"] == "c" else "runrules"}
 
 
+RULE1_ARL0 = 370.4   # 只用规则 1（3σ）时的在控 ARL₀（正态、参数已知、各点独立）
+
+
+def _pois_tail(lam: float, k: int) -> float:
+    """泊松(lam) 下 P(X ≥ k)。"""
+    if k <= 0:
+        return 1.0
+    term, cdf = math.exp(-lam), 0.0
+    for j in range(k):
+        cdf += term
+        term *= lam / (j + 1)
+    return max(0.0, 1.0 - cdf)
+
+
+def rule_mix(plan: Dict[str, Any], res: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    """计量型 Shewhart 图（I-MR、X̄-R、X̄-S）用了不止规则 1 时，把报警分成“规则 1（3σ）”和“灵敏化规则”两类，
+    并判断：只看规则 1 的第二阶段报警，与受控时的预期是否相容（泊松尾概率 ≥ 1%）。
+    规则越多，合在一起的在控 ARL₀ 越小、误报越多（西方电气 4 条约 92，只用规则 1 时 370）；
+    报警主要来自灵敏化规则时，一键分析的结论要说清楚，不直接写“过程失控”。"""
+    if plan.get("chart") not in ("imr", "xbar_r", "xbar_s"):
+        return None
+    panels = res.get("panels") or []
+    tests = list((panels[0] if panels else {}).get("tests") or [])
+    if not tests or tests == [1]:
+        return None
+    arl0 = design_arl0(plan, res)["arl"]
+    m = int(plan["phase1"])
+    r1 = {1: set(), 2: set()}         # 阶段 → 触发规则 1 的点（任何一张分图）
+    other = {1: set(), 2: set()}      # 只触发灵敏化规则的点
+    for p in panels:
+        for f in p.get("flagged") or []:
+            ph = 1 if f["i"] < m else 2
+            (r1 if 1 in (f.get("tests") or []) else other)[ph].add(int(f["i"]))
+    for ph in (1, 2):
+        other[ph] -= r1[ph]
+    n_pts = len((panels[0] if panels else {}).get("x") or [])
+    n2 = max(n_pts - m, 0)
+    lam = n2 * max(1, len(panels)) / RULE1_ARL0   # 受控时第二阶段规则 1 的预期误报（各分图相加，偏保守）
+    k2 = len(r1[2])
+    compatible = _pois_tail(lam, k2) >= 0.01
+    lab = {int(f["i"]): f.get("label") for p in panels for f in p.get("flagged") or []}
+    return {"tests": tests, "arl0": arl0, "n2": n2, "rule1": {ph: sorted(v) for ph, v in r1.items()},
+            "other": {ph: sorted(v) for ph, v in other.items()}, "expected_rule1": lam, "rule1_compatible": compatible,
+            "many_rules": arl0 < 0.5 * RULE1_ARL0, "labels": lab,
+            "dominated": arl0 < 0.5 * RULE1_ARL0 and compatible and len(other[2]) > 0}
+
+
+def _labels(idx: List[int], lab: Dict[int, Any], k: int = 6) -> str:
+    out = "、".join(str(lab.get(i, i + 1)) for i in idx[:k])
+    return out + (f" 等 {len(idx)} 个" if len(idx) > k else "")
+
+
 def _units_of_rows(plan: Dict[str, Any], ds) -> List[List[int]]:
     """每个图上点对应的数据行（下标从 0 起）。"""
     if plan.get("by"):
@@ -583,9 +640,18 @@ def diagnose(ds, plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, List[st
     a0e = f"{arl0:.0f}" + (" (a normal approximation for counts)" if approx else " (computed for Poisson counts)" if pois else "")
     cond = "泊松、独立、参数已知" if pois else "正态、独立、参数已知"
     cond_en = "Poisson, independent, known parameters" if pois else "normal, independent, known parameters"
+    mix = rule_mix(plan, res)
+    dom = bool(mix and mix["dominated"])
     if n2:
         expected = n2 / arl0
-        if ph2:
+        if ph2 and dom and len(ph2) > 3 * max(expected, 1):
+            zh.append(f"第二阶段：{n2} 个{unit_zh}里有 {len(ph2)} 个报警，第一次在第 {ph2[0]['label']} 个{unit_zh}。"
+                      f"过程受控时（{cond}）按这张图的在控 ARL₀≈{a0} 预计约 {expected:.2g} 次误报；报警点数比这多，"
+                      "但多数是灵敏化规则对同一小段的连续报警（例如连续同侧的每一个点都算一次），见下一条。")
+            en.append(f"Phase II: {len(ph2)} of {n2} {unit_en} signal, first at {ph2[0]['label']}. With ARL₀≈{a0e} for the chosen rules ({cond_en}) about "
+                      f"{expected:.2g} false alarms are expected; there are more signalling points, but most are the sensitizing rules "
+                      "flagging every point of one short stretch (such as a run on one side); see the next finding.")
+        elif ph2:
             zh.append(f"第二阶段：{n2} 个{unit_zh}里有 {len(ph2)} 个报警，第一次在第 {ph2[0]['label']} 个{unit_zh}。"
                       f"过程受控时（{cond}）按这张图的在控 ARL₀≈{a0} 只该有约 {expected:.2g} 次误报"
                       + ("；报警明显偏多，说明过程变了，或控制限的前提（独立、正态、合理子组）不成立。" if len(ph2) > 3 * max(expected, 1) else "。"))
@@ -598,6 +664,23 @@ def diagnose(ds, plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, List[st
     else:
         zh.append(f"没有第二阶段：第一阶段用了全部 {n_pts} 个{unit_zh}，这张图只是回顾性分析，没有用这组控制限监控新数据。")
         en.append(f"No Phase II: Phase I uses all {n_pts} {unit_en}, so this is a retrospective analysis only; the limits were not used to monitor new data.")
+    if mix and mix["many_rules"]:
+        ts = "、".join(str(t) for t in mix["tests"])
+        ts_en = ", ".join(str(t) for t in mix["tests"])
+        k1, ko = len(mix["rule1"][2]), len(mix["other"][2])
+        zh.append(f"判异规则：这张图同时用了规则 {ts}，合在一起的在控 ARL₀≈{a0}（只用规则 1 即 3σ 时约 370）："
+                  f"规则越多越灵敏，但误报也越多。第二阶段的报警里，触发规则 1（超出 3σ）的有 {k1} 个{unit_zh}"
+                  + (f"（第 {_labels(mix['rule1'][2], mix['labels'])} 个）" if k1 else "")
+                  + f"，只触发灵敏化规则（连续同侧、2σ / 1σ 区域）的有 {ko} 个；只看规则 1，受控时预计约 {mix['expected_rule1']:.2g} 次。")
+        en.append(f"Rules: the chart uses rules {ts_en} together, giving an in-control ARL₀ ≈ {a0e} (about 370 with rule 1, the 3σ limit, alone): "
+                  f"more rules are more sensitive but give more false alarms. In Phase II, {k1} {unit_en} trigger rule 1 (beyond 3σ) and "
+                  f"{ko} trigger only the sensitizing rules (runs, 2σ / 1σ zones); with rule 1 alone about {mix['expected_rule1']:.2g} would be expected in control.")
+        if dom:
+            zh.append("这些报警主要来自灵敏化规则，只看 3σ 规则时报警次数与受控过程的预期相容：单凭这些报警不能断定过程失控。"
+                      "值得查看的是灵敏化规则指出的那几段（例如连续同侧的一段）；如果更在意少误报，可在质量控制图页把判异规则改为只用规则 1。")
+            en.append("These signals come mainly from the sensitizing rules; counting rule 1 (3σ) alone, the number of signals is consistent with an "
+                      "in-control process, so these signals alone do not show that the process is out of control. Look at the stretches the "
+                      "sensitizing rules point to (such as a run on one side); if fewer false alarms matter more, use rule 1 only on Control charts.")
     x = ds.numeric(plan["column"])
     x = x[np.isfinite(x)]
     from . import health
@@ -688,6 +771,7 @@ def case_interpretation(res: Dict[str, Any], plan: Dict[str, Any], diag: Dict[st
     import copy
     base = copy.deepcopy(res.get("interpretation") or {})
     out: Dict[str, Any] = {"level": base.get("level", "info")}
+    mix = rule_mix(plan, res)
     name = res.get("chart_name") or {}
     for lang in ("zh", "en"):
         d = dict(base.get(lang) or {})
@@ -696,6 +780,17 @@ def case_interpretation(res: Dict[str, Any], plan: Dict[str, Any], diag: Dict[st
                 if lang == "zh" else
                 f"Case study ({plan['dataset_name']}, {chart}, Phase I = {plan['phase1']} {'subgroups' if plan['subgrouped'] else 'points'})")
         head = str(d.get("headline") or "")
+        if mix and mix["dominated"]:
+            # 报警主要来自灵敏化规则、只看 3σ 时与受控相容：不写“过程失控”，写明规则组合的在控 ARL₀
+            a0 = f"{mix['arl0']:.0f}"
+            k1 = len(mix["rule1"][2])
+            head = (f"有报警，但主要来自灵敏化判异规则（所用规则合在一起在控 ARL₀≈{a0}，受控时也常误报）；"
+                    f"第二阶段只按 3σ 规则有 {k1} 个点超限，与受控时的预期相容，单凭这些不能断定过程失控"
+                    if lang == "zh" else
+                    f"there are signals, but mainly from the sensitizing rules (the rules together give an in-control ARL₀ ≈ {a0}, "
+                    f"so false alarms are common); counting the 3σ rule alone, {k1} Phase II point(s) are beyond the limits, which is "
+                    "consistent with an in-control process, so these signals alone do not show it is out of control")
+            out["level"] = "warn"
         d["headline"] = f"{lead}：{head}" if lang == "zh" and head else (f"{lead}: {head}" if head else lead)
         d["findings"] = list(diag.get(lang) or []) + [x for x in (d.get("findings") or []) if x not in (diag.get(lang) or [])]
         out[lang] = d

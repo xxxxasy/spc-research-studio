@@ -169,7 +169,10 @@ class Item38ArlCompareQualifier(unittest.TestCase):
         self.assertIn("EWMA（λ=0.1）", it["zh"]["headline"])
         self.assertIn("ARL₀ 不完全相同，比较只作参考", it["zh"]["headline"])
         self.assertEqual(it["level"], "warn")
-        self.assertTrue(any("超过 2 个蒙特卡洛标准误" in c and "EWMA（λ=0.1）（344.8）" in c for c in it["zh"]["cautions"]))
+        # 统一判据（|ARL₀ − 目标| ≤ max(5%×目标, 3×SE)）下三张图都没有偏离目标，只是精度不足：
+        # 不再另用“超过 2 个标准误”的说法（会和“达标”矛盾），改为提示调高精度
+        self.assertFalse(any("2 个蒙特卡洛标准误" in c for c in it["zh"]["cautions"]))
+        self.assertTrue(any("精度不足" in t for t in it["zh"]["next"]))
         self.assertIn("indicative", it["en"]["headline"])
 
     def test_display_names(self):

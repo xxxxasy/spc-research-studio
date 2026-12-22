@@ -153,7 +153,7 @@ class PlanTests(TempHome):
         p = realcases.plan_case(ds)
         self.assertEqual(p["column"], "温度")
         self.assertEqual(p["chart"], "imr")
-        self.assertEqual(p["phase1"], 33)                   # max(20, n // 3)
+        self.assertEqual(p["phase1"], 50)                   # 单值数据：max(20, n // 3, min(100, n // 2))，至少留一半给第二阶段
 
     def test_long_series_uses_means_and_ewma(self):
         rng = np.random.default_rng(6)

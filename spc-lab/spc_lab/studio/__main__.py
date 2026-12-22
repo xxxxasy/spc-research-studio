@@ -3,7 +3,11 @@ import argparse
 import errno
 import sys
 
-from .server import serve
+from ..blas_env import limit_blas_threads
+
+limit_blas_threads()   # 须在导入 numpy（下面的 server）之前：限制线性代数库的线程数，免得多线程服务里互相争抢
+
+from .server import serve  # noqa: E402
 
 
 def self_check() -> int:

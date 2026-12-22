@@ -22,6 +22,10 @@ from typing import Any, Callable, Dict, Optional
 
 from urllib.parse import unquote
 
+from ..blas_env import limit_blas_threads
+
+limit_blas_threads()   # 在导入 numpy 之前（下面的模块会导入它）；已设置的不覆盖，见 blas_env.py
+
 from . import (analysis, api, assistant, auth, causal_api, cc_api, compare, demo, health_api, knowledge, knowledge_api, method_api, diagram, draft, importer, library, notebook, paper_api, phase1_api, profile, projectx, quality_api, refimport, report, repro_api,
                roadmap, samples, securestore, structures, sweep)
 from . import realcases
@@ -482,6 +486,7 @@ def clear_launch_token(port: int, token: Optional[str]) -> None:
 
 
 def serve(port: int = 8765, open_browser: bool = True) -> None:
+    limit_blas_threads()   # 本进程的 numpy 已经载入，这里补上是为了让之后启动的子进程也继承（已设置的不覆盖）
     token = new_launch_token()
     httpd = make_server(port, launch_token=token)
     real_port = httpd.server_address[1]

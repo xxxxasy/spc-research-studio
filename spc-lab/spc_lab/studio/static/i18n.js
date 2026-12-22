@@ -798,6 +798,9 @@ Object.assign(I18N_DICT, {
   "示例（模拟）：带历史故障记录的过程": "Sample (simulated): process with a fault history",
   "无变化": "No change", "单点异常": "Single outlier", "均值阶跃": "Step shift in mean", "均值漂移（线性趋势）": "Linear drift in mean",
   "波动变大": "Increase in variability", "均值阶跃 + 波动变大": "Step shift plus more variability",
+  "波动变小": "Decrease in variability", "均值阶跃 + 波动变小": "Step shift plus less variability",
+  "论文已建好。下一步：先在各页算出结果，再用下面的按钮把设置、表格、图和解读填进对应章节；写好后在下面的“导出”面板选格式导出。": "The paper is ready. Next: compute results on the other pages, then use the buttons below to fill their settings, tables, figures and interpretations into the matching chapters; when done, choose a format in the Export panel below.",
+  "波动变化": "Change in variability", "均值阶跃 + 波动变化": "Step shift plus a change in variability",
 });
 I18N_RULES.push(
   [/^变点 (.+)$/, m => `Change ${m[1]}`],

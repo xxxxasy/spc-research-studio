@@ -52,6 +52,14 @@ LAB = REPO / "spc-lab"
 if not FROZEN and LAB.is_dir() and str(LAB) not in sys.path:
     sys.path.insert(0, str(LAB))
 
+# 线性代数库的线程数缺省为 1（须在导入 numpy 之前；用户自己设置过的不动）。多线程的网页服务里，
+# OpenBLAS 等按核数各开一组线程会互相争抢，几百阶矩阵的特征值能慢几十倍。见 spc_lab/blas_env.py。
+try:
+    from spc_lab.blas_env import limit_blas_threads
+    limit_blas_threads()
+except Exception:   # 控制台模块缺失时后面会给出说明，这里不影响启动
+    pass
+
 log = logging.getLogger("spc_desktop")
 
 

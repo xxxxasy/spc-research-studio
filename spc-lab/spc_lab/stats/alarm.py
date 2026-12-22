@@ -12,8 +12,8 @@
    - 阶跃：从第 τ 点起均值偏移一个固定向量 δ（Samuel, Pignatiello & Calvin 1998 的变点估计，多元时同
      Nedumaran 等的已知参数情形）；
    - 漂移：从第 τ 点起均值随时间线性增加（Perry & Pignatiello 2006 的思路）；
-   - 波动变大：从第 τ 点起协方差变成 c·Σ₀；
-   - 阶跃 + 波动变大。
+   - 波动变化：从第 τ 点起协方差变成 c·Σ₀（c 自由估计，可大于 1 也可小于 1；名称按拟合出的 c 写“波动变大 / 变小”）；
+   - 阶跃 + 波动变化。
    变点 τ 是在整个窗口里“挑似然最大的那个”，这种最大化后的似然比不服从 χ²，AIC 只给 τ 罚 1 个参数远远不够
    （在控数据会有七成以上被说成“有变化”）。所以罚项改为按零分布校准：μ₀、Σ₀ 已知时白化后的在控数据是独立
    标准正态，按窗口长度 n 和变量数 p 用固定种子模拟各模型“取最大 τ 后”的增益，给所有变化模型加同一个额外罚项 c，
@@ -51,9 +51,30 @@ MODEL_NAMES = {
     "outlier": ("单点异常", "Single outlier"),
     "step": ("均值阶跃", "Step shift in mean"),
     "drift": ("均值漂移（线性趋势）", "Linear drift in mean"),
-    "variance": ("波动变大", "Increase in variability"),
-    "step_variance": ("均值阶跃 + 波动变大", "Step shift plus more variability"),
+    "variance": ("波动变化", "Change in variability"),
+    "step_variance": ("均值阶跃 + 波动变化", "Step shift plus a change in variability"),
 }
+# 波动模型的 c 是自由估计的（可大于 1 也可小于 1），名称按拟合出的波动倍数写方向，免得“波动约是平时的 0.46 倍”配上“波动变大”
+_VAR_DIR_NAMES = {
+    ("variance", True): ("波动变大", "Increase in variability"),
+    ("variance", False): ("波动变小", "Decrease in variability"),
+    ("step_variance", True): ("均值阶跃 + 波动变大", "Step shift plus more variability"),
+    ("step_variance", False): ("均值阶跃 + 波动变小", "Step shift plus less variability"),
+}
+
+
+def model_name(model: str, sd_ratio: Optional[float] = None) -> tuple:
+    """变化类型的（中文名，英文名）。波动类模型给了拟合出的波动倍数（标准差之比）时按方向命名。"""
+    if model in ("variance", "step_variance") and sd_ratio is not None and math.isfinite(sd_ratio):
+        return _VAR_DIR_NAMES[(model, sd_ratio >= 1.0)]
+    return MODEL_NAMES[model]
+
+
+def _sd_ratio(seg: np.ndarray, Sinv: np.ndarray, centered: bool) -> float:
+    """变点之后这一段的波动倍数（以参考协方差为单位的标准差之比，√c 的最大似然估计）。"""
+    dev = seg - (seg.mean(axis=0) if centered else 0)
+    q = np.einsum("ij,jk,ik->i", dev, Sinv, dev)
+    return math.sqrt(max(float(q.mean()) / seg.shape[1], 0.0))
 
 
 # ---------------------------------------------------------------- 控制限校准
@@ -476,11 +497,16 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
     lab = (lambda i: str(row_labels[i]) if row_labels is not None else str(i + 1))
     out["alarm_label"] = lab(alarm)
     for m_ in models:
-        e = {"model": m_["model"], "name": MODEL_NAMES[m_["model"]][0], "name_en": MODEL_NAMES[m_["model"]][1],
+        ratio = (_sd_ratio(Wd[m_["tau"]:], Sinv, m_["model"] == "step_variance")
+                 if m_["model"] in ("variance", "step_variance") and m_["tau"] is not None else None)
+        nm = model_name(m_["model"], ratio)
+        e = {"model": m_["model"], "name": nm[0], "name_en": nm[1],
              "k": m_["k"], "loglik_gain": r(m_["gain"], 4), "aic": r(m_["aic"], 3), "penalty": r(m_["penalty"], 3),
              "crit": r(m_["crit"], 3), "weight": r(m_["weight"], 4)}
         if "p_value" in m_:
             e["p_value"] = r(m_["p_value"], 4)
+        if ratio is not None:
+            e["sd_ratio"] = r(ratio, 4)
         if m_["tau"] is not None:
             e["change_row"] = s + m_["tau"]
             e["change_label"] = lab(s + m_["tau"])
@@ -508,9 +534,7 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
             info["slope_sd"] = [r(v, 5) for v in b / sd0]
             info["total_drift_sd"] = [r(v, 4) for v in b * bseg.shape[0] / sd0]
         if bm in ("variance", "step_variance"):
-            q = np.einsum("ij,jk,ik->i", bseg - (bseg.mean(axis=0) if bm == "step_variance" else 0), Sinv,
-                          bseg - (bseg.mean(axis=0) if bm == "step_variance" else 0))
-            info["sd_ratio"] = r(math.sqrt(max(q.mean() / p, 0.0)), 4)
+            info["sd_ratio"] = r(_sd_ratio(bseg, Sinv, bm == "step_variance"), 4)
     elif bm == "outlier":
         info["change_row"] = alarm
         info["change_label"] = lab(alarm)
