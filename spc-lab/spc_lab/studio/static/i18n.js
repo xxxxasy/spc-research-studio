@@ -492,6 +492,7 @@ Object.assign(I18N_DICT, {
 "放回": "restored",
 "恢复了各页设置（含随机种子）和报告": "page settings (with random seeds) and report items restored:",
 "另有": "plus",
+"你以前用过控制台：这一版起可以在导入后自动存进“我的数据集”。为了不改变你原来的习惯，没有替你打开；需要的话勾选上面这一项。": "You used the console before: from this version, imported data can be saved to “My datasets” automatically. To keep your usual workflow it was not turned on for you; tick the option above if you want it.",
 "份内置示例用本机已有的那份": "built-in examples use the copy already in this console",
 "项": "",
 "在各页点计算按钮即可按原设置重算。": "Click each page's run button to recompute with the original settings.",

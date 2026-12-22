@@ -525,6 +525,9 @@ def _prefs_file() -> Path:
 
 
 def get_prefs() -> Dict[str, Any]:
+    """当前设置。第一次读（还没有设置文件）时定下缺省值并写进文件，以后不再变：
+    新用户缺省打开“导入后自动保存”；以前用过控制台的老用户（库里已经有自己保存的数据集）缺省不打开，
+    并标 choice_needed，网页在开关旁说明这项是新的、要的话自己勾选——不替老用户悄悄改变以前的习惯。"""
     out = dict(PREF_DEFAULTS)
     try:
         f = _prefs_file()
@@ -532,6 +535,19 @@ def get_prefs() -> Dict[str, Any]:
             m = json.loads(securestore.read_text(f))
             if isinstance(m, dict) and isinstance(m.get("auto_save_imports"), bool):
                 out["auto_save_imports"] = m["auto_save_imports"]
+                if m.get("choice_needed") is True:
+                    out["choice_needed"] = True
+            return out
+        old_user = bool(_all_meta())
+        out["auto_save_imports"] = not old_user
+        if old_user:
+            out["choice_needed"] = True
+        try:
+            with _LOCK:
+                library_dir().mkdir(parents=True, exist_ok=True)
+                _atomic_write(f, json.dumps(out, ensure_ascii=False).encode("utf-8"))
+        except OSError:
+            pass
     except Exception:   # 读不了（损坏、加密且未登录）就按缺省
         pass
     return out
@@ -546,6 +562,7 @@ def prefs_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
         if not isinstance(v, bool):
             raise bad_request("“导入时自动保存”须为开或关")
         cur["auto_save_imports"] = v
+        cur.pop("choice_needed", None)       # 用户自己选过了
         with _LOCK:
             try:
                 library_dir().mkdir(parents=True, exist_ok=True)

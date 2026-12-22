@@ -365,6 +365,71 @@ class WindowApi:
             return {"ok": False, "error": f"{type(e).__name__}: {e}"}
 
 
+class CloseGuard:
+    """关窗口前提醒“还有没保存的内容”（数据集没存进“我的数据集”、论文初稿改了没存）。
+
+    pywebview 关窗口时在界面线程里看 window.confirm_close：为真就用 window.localization 里的文字弹系统确认框，
+    用户点“取消”就不关。这里在后台每隔一两秒查一次有没有没保存的内容，据此打开或关掉 confirm_close、
+    把确认框的文字换成具体内容。不在关闭事件里现查，免得在界面线程里等网页或服务器（有的平台会卡死）。"""
+
+    def __init__(self, window: Any, check: Optional[Any] = None, interval: float = 1.5) -> None:
+        self.win = window
+        self.interval = interval
+        if check is None:
+            from spc_lab.studio.desktop_io import close_check
+            check = close_check
+        self.check = check
+        self.items: list = []
+
+    def texts(self, items: list) -> Dict[str, str]:
+        from spc_lab.studio.desktop_io import close_message
+        return {"global.quitConfirmation": close_message(items) if items else "确定要关闭吗？",
+                "global.quit": "仍然关闭", "global.cancel": "取消"}
+
+    def refresh(self) -> list:
+        try:
+            items = list(self.check() or [])
+        except Exception:      # 查不到就不拦着（不能让用户关不掉窗口）
+            log.exception("查没保存的内容时出错")
+            items = []
+        self.items = items
+        texts = self.texts(items)
+        try:
+            self.win.confirm_close = bool(items)
+        except Exception:
+            pass
+        for loc in self._localizations():
+            try:
+                loc.update(texts)
+            except Exception:
+                pass
+        return items
+
+    def _localizations(self) -> list:
+        out = []
+        loc = getattr(self.win, "localization", None)
+        if isinstance(loc, dict):
+            out.append(loc)
+        try:   # 有的版本关窗口时读全局的那份
+            import webview.localization as wl
+            g = getattr(wl, "original_localization", None)
+            if isinstance(g, dict) and all(g is not x for x in out):
+                out.append(g)
+        except Exception:
+            pass
+        return out
+
+    def run(self, stop: threading.Event) -> None:
+        while not stop.wait(self.interval):
+            self.refresh()
+
+    def start(self) -> threading.Event:
+        stop = threading.Event()
+        self.refresh()
+        threading.Thread(target=self.run, args=(stop,), name="spc-close-guard", daemon=True).start()
+        return stop
+
+
 def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
     """用 pywebview 打开独立窗口，阻塞到窗口关闭（或 stop 被设置）。没有 pywebview 或打不开时返回 False。"""
     try:
@@ -382,9 +447,16 @@ def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
         window = webview.create_window(TITLE, url, width=WINDOW_SIZE[0], height=WINDOW_SIZE[1], min_size=MIN_SIZE,
                                        js_api=api, confirm_close=False, text_select=True)
         api._window = window
-        if stop is not None:   # --stop 或系统要求退出时，把窗口关掉
+        guard = CloseGuard(window)       # 有没保存的数据时关窗口先弹中文确认框
+        guard_stop = guard.start()
+        if stop is not None:   # --stop 或系统要求退出时，把窗口关掉（不再问：用户已经要求退出）
             def watch():
                 stop.wait()
+                guard_stop.set()
+                try:
+                    window.confirm_close = False
+                except Exception:
+                    pass
                 try:
                     window.destroy()
                 except Exception:
@@ -393,7 +465,10 @@ def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
         storage = home_dir() / "window-storage"   # 网页里保存的设置（语言、各页参数）下次打开还在
         storage.mkdir(parents=True, exist_ok=True)
         say("已打开独立窗口；关掉窗口即退出。")
-        webview.start(private_mode=False, storage_path=str(storage))
+        try:
+            webview.start(private_mode=False, storage_path=str(storage), localization=guard.texts(guard.items))
+        finally:
+            guard_stop.set()
         return True
     except Exception as e:
         log.exception("独立窗口打不开，改用浏览器：%s", e)
@@ -506,6 +581,38 @@ def _get_json(url: str) -> Any:
         return json.loads(r.read().decode("utf-8"))
 
 
+def save_bridge_check(url: str, step: Any) -> bool:
+    """“保存桥”自检：窗口里网页保存文件有两条路——
+    1. window.pywebview.api.save_file（WindowApi 必须把 save_file 交给网页，窗口对象不能是公开属性，否则桥接不上）；
+    2. 桥没接上时由本机服务器存进“下载”文件夹（/api/desktop/save）。
+    两条都核对：WindowApi 的公开成员、网页脚本里两条路都在、兜底保存真的写出了内容一致的文件。"""
+    import base64
+    ok = True
+    api = WindowApi()
+    public = [n for n in dir(api) if not n.startswith("_")]
+    ok &= step("保存桥：窗口接口只公开 save_file / open_in_browser",
+               callable(getattr(api, "save_file", None)) and set(public) == {"save_file", "open_in_browser"}, ", ".join(public))
+    with urllib.request.urlopen(url + "static/common.js", timeout=10) as r:
+        js = r.read().decode("utf-8", "replace")
+    ok &= step("保存桥：网页脚本先用 pywebview.api.save_file、再用 /api/desktop/save",
+               "pywebview.api.save_file" in js and "/api/desktop/save" in js)
+    st = _get_json(url + "api/desktop/status")
+    ok &= step("保存兜底已打开（/api/desktop/status）", bool(st.get("desktop")), str(st.get("downloads") or ""))
+    body = "SPC 控制台自检：保存桥\n".encode("utf-8")
+    req = urllib.request.Request(url + "api/desktop/save", method="POST", headers={"Content-Type": "application/json"},
+                                 data=json.dumps({"filename": "自检.txt", "data_b64": base64.b64encode(body).decode()}).encode())
+    try:
+        with urllib.request.urlopen(req, timeout=10) as r:
+            res = json.loads(r.read().decode("utf-8"))
+        p = Path(res.get("path") or "")
+        good = bool(res.get("ok")) and p.is_file() and p.read_bytes() == body
+        detail = str(p)
+    except Exception as e:
+        good, detail = False, f"{type(e).__name__}: {e}"
+    ok &= step("保存兜底：写进下载文件夹的文件内容一致", good, detail)
+    return bool(ok)
+
+
 def self_test(report: Optional[str] = None) -> int:
     """不打开浏览器：算一张控制图和一份报告草稿，再启动网页服务、访问首页和几个接口，然后退出。
 
@@ -524,8 +631,10 @@ def self_test(report: Optional[str] = None) -> int:
         return ok
 
     tmp = tempfile.TemporaryDirectory(prefix="spc-selftest-")
-    old_home = os.environ.get("SPC_LAB_HOME")
+    old_env = {k: os.environ.get(k) for k in ("SPC_LAB_HOME", "SPC_LAB_DESKTOP", "SPC_LAB_DOWNLOADS")}
     os.environ["SPC_LAB_HOME"] = tmp.name   # 自检不碰你自己的数据
+    os.environ["SPC_LAB_DESKTOP"] = "1"     # 和桌面窗口一样打开保存兜底，下面核对“保存桥”
+    os.environ["SPC_LAB_DOWNLOADS"] = str(Path(tmp.name) / "downloads")
     httpd = None
     try:
         problem = check_environment()
@@ -563,6 +672,7 @@ def self_test(report: Optional[str] = None) -> int:
             step("网页文件 /static/common.js", r.status == 200 and len(r.read()) > 1000)
         with urllib.request.urlopen(url, timeout=10) as r:
             step("首页", r.status == 200 and b"<html" in r.read().lower())
+        save_bridge_check(url, step)
         out["ok"] = all(s["ok"] for s in out["steps"])
         return 0 if out["ok"] else 1
     except Exception as e:
@@ -572,10 +682,11 @@ def self_test(report: Optional[str] = None) -> int:
     finally:
         if httpd is not None:
             stop_server(httpd)
-        if old_home is None:
-            os.environ.pop("SPC_LAB_HOME", None)
-        else:
-            os.environ["SPC_LAB_HOME"] = old_home
+        for k, v in old_env.items():
+            if v is None:
+                os.environ.pop(k, None)
+            else:
+                os.environ[k] = v
         tmp.cleanup()
         if report:
             try:

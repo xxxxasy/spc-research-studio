@@ -1025,7 +1025,34 @@ function desktopStatus() {
     DESKTOP.shell = !!(j && j.desktop); DESKTOP.downloads = (j && j.downloads) || null; DESKTOP.checked = true; return DESKTOP;
   }).catch(() => { DESKTOP.checked = true; return DESKTOP; });
 }
-if (typeof window !== "undefined" && typeof document !== "undefined" && typeof fetch === "function") desktopStatus();
+// 关窗口前的提醒（桌面版）：网页里才知道的没保存的内容（论文初稿改了没存等）各页用 registerUnsaved(fn) 登记，
+// fn() 返回一句中文或空。桌面窗口里每 3 秒汇总一次，有变化才报给本机服务器（/api/desktop/unsaved）；
+// 桌面程序据此在关窗口时弹中文确认框（数据集有没有保存，服务器自己就知道）。普通浏览器里用各页的 beforeunload。
+const UNSAVED_CHECKS = [];
+function registerUnsaved(fn) { if (typeof fn === "function") UNSAVED_CHECKS.push(fn); }
+function unsavedUiItems() {
+  const out = [];
+  UNSAVED_CHECKS.forEach(fn => { try { const t = fn(); if (t) out.push(String(t)); } catch (e) { /* 一页出错不影响别的 */ } });
+  return out;
+}
+let UNSAVED_SENT = null;
+async function unsavedReport() {
+  if (!DESKTOP.shell) return false;
+  const items = unsavedUiItems(), key = JSON.stringify(items);
+  if (key === UNSAVED_SENT) return false;
+  try {
+    const r = await fetch("/api/desktop/unsaved", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ items }) });
+    if (r.ok) UNSAVED_SENT = key;
+  } catch (e) { /* 下次再报 */ }
+  return true;
+}
+let UNSAVED_TIMER = null;
+function unsavedWatch() {        // 只在桌面版里开（desktopStatus 确认是桌面版以后）
+  if (UNSAVED_TIMER || typeof setInterval !== "function") return;
+  UNSAVED_TIMER = setInterval(() => { unsavedReport(); }, 3000);
+}
+if (typeof window !== "undefined" && typeof document !== "undefined" && typeof fetch === "function")
+  desktopStatus().then(d => { if (d && d.shell) unsavedWatch(); });
 // 等桌面程序的桥接好（窗口刚打开时它可能还没就绪），最多等 timeout 毫秒；没有桥就返回 null
 function desktopBridge(method, timeout = 1500) {
   const has = () => window.pywebview && window.pywebview.api && typeof window.pywebview.api[method] === "function";

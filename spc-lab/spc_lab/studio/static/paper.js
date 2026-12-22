@@ -699,6 +699,7 @@
     if (!S.inited) {
       S.inited = true;
       window.addEventListener("beforeunload", e => { if (S.dirty) { e.preventDefault(); e.returnValue = ""; } });
+      if (typeof registerUnsaved === "function") registerUnsaved(() => (S.dirty ? "论文初稿有改动还没保存" : null));   // 桌面版关窗口前提醒
     }
     try {
       await loadList();

@@ -329,9 +329,16 @@ async function dpInitAutoSave() {
   const lab = el("label", { class: "small", for: "impAutoSave", style: "margin-left:var(--sp3)" });
   lab.append(cb, document.createTextNode(" " + dpT("导入后自动保存到“我的数据集”（只新建，不覆盖已保存的数据）")));
   if (imp.parentNode) imp.parentNode.append(lab);
-  try { const r = await post("/api/library/prefs", {}); cb.checked = !!r.auto_save_imports; } catch (e) { cb.checked = false; }
+  let note = null;
+  try {
+    const r = await post("/api/library/prefs", {}); cb.checked = !!r.auto_save_imports;
+    if (r.choice_needed && imp.parentNode) {     // 老用户：这项是新的，没替你打开
+      note = el("p", { class: "small", id: "impAutoSaveNote" }, dpT("你以前用过控制台：这一版起可以在导入后自动存进“我的数据集”。为了不改变你原来的习惯，没有替你打开；需要的话勾选上面这一项。"));
+      imp.parentNode.append(note);
+    }
+  } catch (e) { cb.checked = false; }
   cb.addEventListener("change", async () => {
-    try { const r = await post("/api/library/prefs", { auto_save_imports: cb.checked }); cb.checked = !!r.auto_save_imports; }
+    try { const r = await post("/api/library/prefs", { auto_save_imports: cb.checked }); cb.checked = !!r.auto_save_imports; if (note) { note.remove(); note = null; } }
     catch (e) { const m = $("impMsg"); if (m) { m.className = "msg err"; m.textContent = e.message; } }
   });
 }

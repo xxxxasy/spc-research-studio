@@ -502,5 +502,165 @@ console.log(JSON.stringify(out));
         self.assertIn("已打开项目", r["after"]["msg"])
 
 
+# ====================================================================== 桌面窗口：关窗口前的提醒、自检里的“保存桥”
+DESKTOP = Path(__file__).resolve().parents[2] / "desktop"
+
+
+def _load_app():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("spc_desktop_app_rcperf", DESKTOP / "app.py")
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class FakeWindow:
+    """pywebview 窗口的替身：只有关窗口时会读的两个属性（不打开真窗口）。"""
+
+    def __init__(self):
+        self.confirm_close = False
+        self.localization = {"global.quitConfirmation": "Do you really want to quit?", "global.quit": "Quit",
+                             "global.cancel": "Cancel", "global.ok": "OK"}
+
+
+class CloseGuardTests(_TmpHome):
+    def setUp(self):
+        super().setUp()
+        self.app = _load_app()
+        from spc_lab.studio.store import STORE
+        STORE.clear()
+        os.environ["SPC_LAB_DESKTOP"] = "1"
+
+    def test_confirm_only_when_something_unsaved_chinese_text(self):
+        from spc_lab.studio import desktop_io, library
+        from spc_lab.studio.store import STORE
+        w = FakeWindow()
+        g = self.app.CloseGuard(w)
+        STORE.add("示例", {"y": np.zeros(3)}, "simulated", {"sample": True})
+        self.assertEqual(g.refresh(), [])
+        self.assertFalse(w.confirm_close)              # 只有示例：关窗口不问
+        ds = STORE.add("我的产线数据", {"y": np.zeros(3)}, "imported")
+        items = g.refresh()
+        self.assertTrue(w.confirm_close)
+        msg = w.localization["global.quitConfirmation"]
+        self.assertIn("1 份数据集还没存进“我的数据集”", msg)
+        self.assertIn("我的产线数据", msg)
+        self.assertIn("确定要关闭吗", msg)
+        self.assertEqual(w.localization["global.cancel"], "取消")
+        self.assertEqual(w.localization["global.ok"], "OK")     # 别的对话框的按钮文字不动
+        # 网页报来的（论文初稿改了没存）也算
+        desktop_io.ui_unsaved({"items": ["论文初稿有改动还没保存"]})
+        self.assertIn("论文初稿有改动还没保存", "\n".join(g.refresh()))
+        desktop_io.ui_unsaved({"items": []})
+        library.save_dataset(ds)
+        self.assertEqual(g.refresh(), [])
+        self.assertFalse(w.confirm_close)
+        self.assertEqual(len(items), 1)
+
+    def test_check_error_never_blocks_closing(self):
+        w = FakeWindow()
+        w.confirm_close = True
+        g = self.app.CloseGuard(w, check=lambda: 1 / 0)
+        with self.assertLogs(level="ERROR"):
+            self.assertEqual(g.refresh(), [])
+        self.assertFalse(w.confirm_close)
+
+    def test_wired_into_window(self):
+        src = (DESKTOP / "app.py").read_text("utf-8")
+        body = src[src.index("def open_window"):src.index("def open_browser")]
+        self.assertIn("guard = CloseGuard(window)", body)
+        self.assertIn("localization=guard.texts(guard.items)", body)
+
+    def test_ui_unsaved_route_only_in_desktop(self):
+        from spc_lab.studio import desktop_io, server
+        self.assertIs(server.ROUTES["/api/desktop/unsaved"], desktop_io.ui_unsaved)
+        os.environ["SPC_LAB_DESKTOP"] = "0"
+        with self.assertRaises(ValueError):
+            desktop_io.ui_unsaved({"items": ["x"]})
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class UnsavedReporterUiTests(unittest.TestCase):
+    def test_reports_only_in_desktop_and_only_on_change(self):
+        r = run_ui(r"""
+(async () => {
+const out = { posts: [] };
+global.fetch = (url, opt) => { if (url === "/api/desktop/unsaved") out.posts.push(JSON.parse(opt.body).items);
+  return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ ok: true }) }); };
+let dirty = false;
+registerUnsaved(() => (dirty ? "论文初稿有改动还没保存" : null));
+registerUnsaved(() => { throw new Error("坏的检查"); });
+await settle();                 // 载入时查的 /api/desktop/status 先回来（不是桌面版）
+out.notDesktop = await unsavedReport();
+DESKTOP.shell = true;
+out.first = await unsavedReport();
+out.same = await unsavedReport();
+dirty = true;
+out.changed = await unsavedReport();
+console.log(JSON.stringify(out));
+})().catch(e => { console.error(e.stack); process.exit(1); });
+""")
+        self.assertFalse(r["notDesktop"])
+        self.assertTrue(r["first"])
+        self.assertFalse(r["same"])
+        self.assertTrue(r["changed"])
+        self.assertEqual(r["posts"], [[], ["论文初稿有改动还没保存"]])
+        self.assertIn('registerUnsaved(() => (S.dirty ? "论文初稿有改动还没保存" : null))', (STATIC / "paper.js").read_text("utf-8"))
+
+
+class SelfTestSaveBridgeTests(_TmpHome):
+    def test_self_test_checks_save_bridge(self):
+        app = _load_app()
+        report = Path(self.tmp) / "r.json"
+        with mock.patch.dict(os.environ, {"SPC_LAB_DESKTOP": "0"}):
+            self.assertEqual(app.self_test(str(report)), 0)
+            self.assertEqual(os.environ["SPC_LAB_DESKTOP"], "0")          # 自检结束后环境还原
+        steps = {s["name"]: s for s in json.loads(report.read_text("utf-8"))["steps"]}
+        bridge = [n for n in steps if "保存" in n]
+        self.assertGreaterEqual(len(bridge), 4, steps)
+        self.assertTrue(all(steps[n]["ok"] for n in bridge))
+        self.assertTrue(steps["保存兜底：写进下载文件夹的文件内容一致"]["detail"].endswith("自检.txt"))
+
+    def test_bridge_check_fails_when_window_object_is_public(self):
+        app = _load_app()
+        app.WindowApi.window = None              # 模拟有人把窗口对象改成了公开属性（桥会接不上）
+        try:
+            steps = []
+            app.save_bridge_check.__globals__["WindowApi"] = app.WindowApi
+            httpd, thread, url = app.start_server(port=0, load_samples=False)
+            try:
+                with mock.patch.dict(os.environ, {"SPC_LAB_DESKTOP": "1", "SPC_LAB_DOWNLOADS": str(Path(self.tmp) / "dl")}):
+                    ok = app.save_bridge_check(url, lambda n, o, d="": steps.append((n, o)) or o)
+            finally:
+                app.stop_server(httpd)
+        finally:
+            del app.WindowApi.window
+        self.assertFalse(ok)
+        self.assertFalse(steps[0][1])
+
+
+class AutoSaveDefaultTests(_TmpHome):
+    def test_new_user_on_old_user_off_with_note(self):
+        from spc_lab.studio import library
+        self.assertTrue(library.get_prefs()["auto_save_imports"])         # 新用户：打开
+        self.assertNotIn("choice_needed", library.get_prefs())
+        # 老用户：库里已经有自己保存的数据集、还没有这项设置
+        shutil.rmtree(self.tmp)
+        os.makedirs(self.tmp)
+        from spc_lab.studio.store import STORE
+        library.save_dataset(STORE.add("以前存的", {"y": np.zeros(3)}, "imported"))
+        os.remove(os.path.join(self.tmp, "datasets", "preferences.json")) if os.path.exists(os.path.join(self.tmp, "datasets", "preferences.json")) else None
+        p = library.get_prefs()
+        self.assertFalse(p["auto_save_imports"])
+        self.assertTrue(p["choice_needed"])
+        self.assertFalse(library.get_prefs()["auto_save_imports"])        # 写进了文件，不会再变
+        ds = STORE.add("新导入", {"y": np.zeros(3)}, "imported")
+        self.assertFalse(library.auto_save_import(ds)["auto"])            # 没有替老用户自动保存
+        p = library.prefs_api({"auto_save_imports": True})
+        self.assertTrue(p["auto_save_imports"])
+        self.assertNotIn("choice_needed", p)
+        self.assertNotIn("choice_needed", library.get_prefs())
+
+
 if __name__ == "__main__":
     unittest.main()
