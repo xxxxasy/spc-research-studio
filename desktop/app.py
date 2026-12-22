@@ -687,7 +687,19 @@ def check_environment() -> Optional[str]:
     return None
 
 
+def codestat_child(argv: list) -> Optional[int]:
+    """安装包里没有单独的 Python：试运行“代码”写法的统计量时，控制台用程序自己带 --codestat-child 再启动一份，
+    这一份只做试运行（读写临时目录里的 task.json / out.json），不开窗口、不起服务、不写日志。"""
+    if not argv or argv[0] != "--codestat-child":
+        return None
+    from spc_lab.sandbox import codestat
+    return codestat.child_main(argv[1:])
+
+
 def main(argv: Optional[list] = None) -> int:
+    child = codestat_child(list(sys.argv[1:] if argv is None else argv))
+    if child is not None:
+        return child
     ap = argparse.ArgumentParser(prog="app.py", description="SPC 科研控制台（桌面版）")
     ap.add_argument("--browser", action="store_true", help="不用独立窗口，直接用默认浏览器打开")
     ap.add_argument("--server-only", action="store_true", help="只启动服务，不打开界面（调试用）")

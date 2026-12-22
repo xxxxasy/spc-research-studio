@@ -1357,7 +1357,7 @@ Object.assign(I18N_DICT, {
   "统计量保存后再应用，它会一起加入对比的控制图。": "Apply after saving the statistic so it joins the compared charts.",
   "四种写法怎么用": "Four ways to define a statistic",
   "一句话说明": "One-sentence description", "上传文件": "Upload a file",
-  "写下“检测什么变化”，按“AI 生成代码”：AI 写出公式和 numpy 代码，在本机试运行，不通过会自动修改（最多 3 轮），你确认后再保存。": "Write “what change it detects” and press “Generate code with AI”: the AI writes the formula and numpy code, which is test-run on this computer and fixed automatically if it fails (up to 3 rounds); you confirm before saving.",
+  "写下“检测什么变化”，按“AI 生成代码”：AI 写出公式和 numpy 代码，在本机一个单独的受限进程里自动试运行（限时，超时即中止，不影响控制台本身），不通过会自动修改（最多 3 轮），你确认后再保存。": "Write “what change it detects” and press “Generate code with AI”: the AI writes the formula and numpy code, which is test-run automatically in a separate, time-limited process on this computer (it cannot freeze the console) and fixed automatically if it fails (up to 3 rounds); you confirm before saving.",
   "用控制台的公式写法直接写（每行一个赋值，最后一行 stat = …），按“验证”就能试运行，不需要 AI。": "Write it in the console's formula syntax (one assignment per line, last line stat = …) and press “Validate” to test-run it; no AI needed.",
   "直接写 numpy 的 statistic(x, state, params) 函数。AI 生成的代码也放在这个代码框里，可以随时修改。": "Write a numpy statistic(x, state, params) function. AI-generated code goes in the same code box and can be edited any time.",
   "在本页最上方上传 PDF / Word / LaTeX / Markdown（可加附图），AI 只读和统计量定义有关的部分，生成代码、参数和模拟设置建议。": "Upload a PDF / Word / LaTeX / Markdown file (images optional) at the top of this page; the AI reads only the parts about the statistic's definition and generates code, parameters and suggested simulation settings.",

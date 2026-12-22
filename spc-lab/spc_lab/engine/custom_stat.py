@@ -31,8 +31,9 @@
     循环里有计时检查，单步太慢会中止并给出中文提示。
   - 运行时防护：乘方、列表/字符串重复、整数相乘、左移和数组广播都有大小上限；不能递归调用 statistic/init；
     不能建 dtype=object 的数组。
-  - 在 macOS / Linux 上，代码写法的“验证（试运行）”放在单独的子进程里做（限内存、限 CPU 时间、超时即结束，
-    见 spc_lab/sandbox/codestat.py），病态代码在进入控制台进程之前就被拦下；Windows 和安装包里仍在本进程里试运行。
+  - 代码写法的“验证（试运行）”放在单独的子进程里做（超时即结束；macOS / Linux 另限内存和 CPU 时间；
+    安装包里由程序自己带 --codestat-child 启动，见 spc_lab/sandbox/codestat.py），病态代码在进入控制台进程之前就被拦下；
+    子进程启动不了时判为不通过并说明原因，不在控制台进程里直接试运行。
   - 服务器多用户模式（SPC_LAB_MULTIUSER=1）和在线演示（SPC_LAB_DEMO=1）不允许代码写法。
   - 注意：这是一层“便利防护”，帮你在自己电脑上及早发现写错的代码（死循环、误读写文件等），
     不是能抵御恶意代码的安全沙箱。请只运行你自己写的或已经读过的代码。
@@ -1008,8 +1009,8 @@ def validate(defn: Dict[str, Any], dim: int = 1, corr: float = 0.5, n: int = 400
              shift: float = 1.0, time_limit: Optional[float] = None, preview_len: int = 150) -> Dict[str, Any]:
     """编译并在模拟的在控 / 偏移数据上试运行。返回 {ok, errors, warnings, ic_summary, oc_summary, preview, ...}。
 
-    代码写法在支持的平台上先放到受限的子进程里试运行（见 spc_lab/sandbox/codestat.py）：
-    内存、CPU 时间和总时间都有上限，超限就判为不通过，不会拖垮控制台进程。"""
+    代码写法先放到受限的子进程里试运行（见 spc_lab/sandbox/codestat.py）：总时间（POSIX 上另有内存、CPU 时间）
+    有上限，超限就判为不通过，不会拖垮控制台进程；子进程启动不了时也判为不通过，不在本进程里运行。"""
     if defn.get("kind") == "code" and not code_blocked():
         try:
             check_code(defn.get("text", ""))
@@ -1017,10 +1018,11 @@ def validate(defn: Dict[str, Any], dim: int = 1, corr: float = 0.5, n: int = 400
             pass   # 静态检查不通过：下面照常编译并返回同样的错误（不会执行任何代码）
         else:
             from ..sandbox import codestat
-            res = codestat.validate_isolated(defn, dim=dim, corr=corr, n=n, T=T, seed=seed, shift=shift,
-                                             time_limit=time_limit, preview_len=preview_len)
-            if res is not None:
-                return res
+            if not codestat.in_process_requested():
+                res = codestat.validate_isolated(defn, dim=dim, corr=corr, n=n, T=T, seed=seed, shift=shift,
+                                                 time_limit=time_limit, preview_len=preview_len)
+                # 子进程启动不了：不退回到控制台进程里直接运行没试过的代码，说明原因
+                return res if res is not None else codestat.unavailable_result()
     return _validate(defn, dim=dim, corr=corr, n=n, T=T, seed=seed, shift=shift, time_limit=time_limit,
                      preview_len=preview_len)
 

@@ -431,3 +431,76 @@ class M2LatexTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ====================================================================== M3 代码写法：子进程试运行（安装包、Windows 也用），起不来时不退回本进程
+QUANTILE = ("def statistic(x, state, params):\n    a = np.ones(9000000)\n    b = np.quantile(a, np.ones(9000000)*0.5)\n"
+            "    return 1.0, state\n")
+EWMA = ("def init(n, p, params):\n    return {'z': np.zeros(n)}\n"
+        "def statistic(x, state, params):\n    z = 0.1 * x + 0.9 * state['z']\n    return np.abs(z), {'z': z}\n")
+
+
+class M3CodeStatTests(unittest.TestCase):
+    def setUp(self):
+        from spc_lab.sandbox import codestat
+        self.cx = codestat
+        self.saved = dict(codestat.ISOLATION)
+        self.env = mock.patch.dict(os.environ, {codestat.INPROCESS_ENV: "", codestat.CHILD_ENV: ""})
+        self.env.start()
+
+    def tearDown(self):
+        self.env.stop()
+        self.cx.ISOLATION.clear()
+        self.cx.ISOLATION.update(self.saved)
+
+    def test_pathological_numpy_call_is_cut_off_in_child(self):
+        from spc_lab.engine import custom_stat as cs
+        self.cx.ISOLATION.update(cpu_seconds=2, wall_seconds=4)
+        t0 = time.perf_counter()
+        r = cs.validate({"kind": "code", "text": QUANTILE, "params": [], "direction": "upper"}, n=20, T=20)
+        self.assertLess(time.perf_counter() - t0, 10)
+        self.assertFalse(r["ok"])
+        self.assertTrue(r["isolated"])
+
+    def test_child_cannot_start_means_refuse_not_inprocess(self):
+        from spc_lab.engine import custom_stat as cs
+        with mock.patch.object(self.cx.sys, "executable", "/nonexistent/python"):
+            with mock.patch.object(cs, "_validate", side_effect=AssertionError("不应在本进程里运行")):
+                r = cs.validate({"kind": "code", "text": EWMA, "params": []})
+        self.assertFalse(r["ok"])
+        self.assertTrue(r["isolation_unavailable"])
+        self.assertIn("单独的进程", r["errors"][0])
+        self.assertNotRegex(r["errors"][0], r"[A-Za-z]{2,}Error")
+
+    def test_frozen_app_uses_itself_as_child(self):
+        with mock.patch.object(self.cx.sys, "frozen", True, create=True):
+            cmd = self.cx._command("/tmp/x")
+            self.assertTrue(self.cx.available())
+        self.assertEqual(cmd[1:], ["--codestat-child", "/tmp/x"])
+
+    def test_desktop_entry_runs_child(self):
+        work = tempfile.mkdtemp()
+        try:
+            task = {"defn": {"kind": "code", "text": EWMA, "params": []}, "kwargs": {"n": 20, "T": 20},
+                    "limits": dict(self.cx.ISOLATION)}
+            Path(work, "task.json").write_text(json.dumps(task), "utf-8")
+            env = {k: os.environ[k] for k in ("PATH", "HOME") if k in os.environ}
+            env.update({"PYTHONPATH": str(ROOT), "SPC_LAB_HOME": work, "OMP_NUM_THREADS": "1"})
+            p = subprocess.run([sys.executable, str(REPO / "desktop" / "app.py"), "--codestat-child", work],
+                               env=env, capture_output=True, text=True, timeout=120)
+            self.assertEqual(p.returncode, 0, p.stderr)
+            out = json.loads(Path(work, "out.json").read_text("utf-8"))
+            self.assertTrue(out["ok"], out)
+            self.assertFalse(Path(work, "desktop.log").exists())
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+
+    def test_windows_child_without_resource_module(self):
+        real = __import__
+
+        def fake_import(name, *a, **k):
+            if name == "resource":
+                raise ImportError("no resource")
+            return real(name, *a, **k)
+        with mock.patch("builtins.__import__", fake_import):
+            self.cx._set_limits({"cpu_seconds": 1})     # 不报错，只靠父进程的总时间上限
