@@ -80,14 +80,29 @@ def _ensure_dir() -> Path:
     return d
 
 
-def safe_extract(zf: zipfile.ZipFile, dest: Path) -> List[str]:
-    """把 zip 解压到 dest：拒绝绝对路径、..、链接，限制文件数和总大小。返回顶层名字。"""
+MAX_RATIO = 100            # 解压后 / 压缩后 超过这个倍数（且解压后超过 1 MB）就当成“压缩炸弹”拒绝
+
+
+def check_zip(zf: zipfile.ZipFile) -> List[zipfile.ZipInfo]:
+    """只看 zip 目录（不解压）：文件数、解压后总大小、压缩比。解压前先查，坏 zip 不用先解压一遍才知道。"""
     infos = [i for i in zf.infolist() if not i.filename.startswith("__MACOSX/")]
     if len(infos) > MAX_ZIP_FILES:
         raise ValueError(f"zip 里的文件太多（超过 {MAX_ZIP_FILES} 个）")
-    if sum(i.file_size for i in infos) > MAX_ZIP_BYTES:
+    total = sum(i.file_size for i in infos)
+    if total > MAX_ZIP_BYTES:
         raise ValueError("zip 解压后太大（超过 50 MB）")
+    packed = sum(i.compress_size for i in infos)
+    if total > 1024 * 1024 and total > MAX_RATIO * max(packed, 1):
+        raise ValueError("zip 的压缩比异常（解压后是压缩包的几百倍以上），不像插件")
+    return infos
+
+
+def safe_extract(zf: zipfile.ZipFile, dest: Path) -> List[str]:
+    """把 zip 解压到 dest：拒绝绝对路径、..、链接，限制文件数、总大小和压缩比。返回顶层名字。
+    解压时逐个文件核对 CRC（zipfile 读到文件末尾会自己校验），实际写出的字节也有上限（目录里写的大小可能是假的）。"""
+    infos = check_zip(zf)
     dest = dest.resolve()
+    written = 0
     tops = set()
     for i in infos:
         name = i.filename.replace("\\", "/")
@@ -105,7 +120,14 @@ def safe_extract(zf: zipfile.ZipFile, dest: Path) -> List[str]:
             continue
         target.parent.mkdir(parents=True, exist_ok=True)
         with zf.open(i) as src, open(target, "wb") as out:
-            shutil.copyfileobj(src, out)
+            while True:
+                chunk = src.read(1024 * 1024)
+                if not chunk:
+                    break
+                written += len(chunk)
+                if written > MAX_ZIP_BYTES:
+                    raise ValueError("zip 解压后太大（超过 50 MB）")
+                out.write(chunk)
     return sorted(tops)
 
 
@@ -118,8 +140,9 @@ def _plugin_root(tmp: Path, tops: List[str], stem: str) -> Path:
     raise ValueError(f"{stem}.zip 里没有找到插件的 __init__.py")
 
 
-def install_zip(path: Path, replace: bool = False) -> str:
-    """把一个插件 zip 解压成插件文件夹里的子文件夹，返回插件名。原 zip 不动。"""
+def install_zip(path: Path, replace: bool = False, info: Optional[Dict[str, Any]] = None) -> str:
+    """把一个插件 zip 解压成插件文件夹里的子文件夹，返回插件名。原 zip 不动。
+    已有同名插件且 replace 为假时不动它（info["exists"] 记为 True）。"""
     d = _ensure_dir()
     with zipfile.ZipFile(path) as zf:
         tmp = d / f".unpack-{os.getpid()}-{threading.get_ident()}"
@@ -136,6 +159,8 @@ def install_zip(path: Path, replace: bool = False) -> str:
             target = d / name
             if target.exists():
                 if not replace:
+                    if info is not None:
+                        info["exists"] = True
                     return name
                 shutil.rmtree(target)
             shutil.move(str(root), str(target))
@@ -143,6 +168,50 @@ def install_zip(path: Path, replace: bool = False) -> str:
             if tmp.exists():
                 shutil.rmtree(tmp, ignore_errors=True)
     return name
+
+
+# ====================================================================== 确认过的插件（文件夹指纹）
+# 控制台自己启动、第一次列插件时（load_once）只运行“确认过”的插件：用户在网页上导入或点“重新读取插件”（都要确认）
+# 时记下每个插件文件夹的指纹（全部文件的 SHA-256）。别的程序往插件文件夹里放进新插件、或改了插件文件，
+# 下次启动不会自动运行，页面上列为“等你确认”，点“重新读取插件”确认后才运行。
+# 第一次用这个版本时（还没有指纹文件），文件夹里已有的插件都是用户以前自己放的，直接记为确认过，行为不变。
+TRUST_FILE = ".trusted.json"
+
+
+def _fingerprint(folder: Path) -> str:
+    import hashlib
+    h = hashlib.sha256()
+    try:
+        files = sorted(p for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts
+                       and not p.name.endswith((".pyc", ".pyo")) and p.name != ".DS_Store")
+        for f in files:
+            h.update(f.relative_to(folder).as_posix().encode("utf-8") + b"\0")
+            with open(f, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+                    h.update(chunk)
+            h.update(b"\0")
+    except OSError:
+        return ""
+    return h.hexdigest()
+
+
+def _read_trust(d: Path) -> Optional[Dict[str, str]]:
+    try:
+        t = json.loads((d / TRUST_FILE).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return None
+    except (OSError, ValueError):
+        return {}
+    return {str(k): str(v) for k, v in t.items()} if isinstance(t, dict) else {}
+
+
+def _write_trust(d: Path, trust: Dict[str, str]) -> None:
+    try:
+        tmp = d / (TRUST_FILE + ".tmp")
+        tmp.write_text(json.dumps(trust, ensure_ascii=False, indent=1), encoding="utf-8")
+        os.replace(tmp, d / TRUST_FILE)
+    except OSError:
+        pass
 
 
 # ====================================================================== 加载
@@ -239,8 +308,10 @@ def _load_one(folder: Path, staged: Optional[Dict[str, Any]] = None) -> Dict[str
     return info
 
 
-def load_all(force: bool = False) -> Dict[str, Any]:
-    """读取插件文件夹，把插件里的控制图登记到控制图库。每个进程默认只读一次；force=True 时重新读。"""
+def load_all(force: bool = False, only_trusted: bool = False) -> Dict[str, Any]:
+    """读取插件文件夹，把插件里的控制图登记到控制图库。每个进程默认只读一次；force=True 时重新读。
+    only_trusted=True（控制台自动加载时）：只运行指纹和确认时一致的插件，其余列进 pending 等用户确认；
+    否则（用户确认过的导入 / 重新读取、实验脚本直接调用）运行文件夹里全部插件，并记下它们的指纹。"""
     with _LOCK:
         if _STATE["loaded"] and not force:
             return status()
@@ -250,7 +321,7 @@ def load_all(force: bool = False) -> Dict[str, Any]:
         staged: Dict[str, Any] = {}
         if not enabled():
             _swap({})
-            _STATE.update(loaded=True, plugins=[],
+            _STATE.update(loaded=True, plugins=[], pending=[],
                           errors=["多用户服务器模式下不加载本机插件（需要时设置 SPC_LAB_PLUGINS=1）"])
             return status()
         d = _ensure_dir()
@@ -270,10 +341,21 @@ def load_all(force: bool = False) -> Dict[str, Any]:
         except OSError:
             folders = []
         names = {f.name for f in extra}
-        folders = [f for f in extra if (f / "__init__.py").is_file()] + [f for f in folders if f.name not in names]
+        local = [f for f in folders if f.name not in names]
+        folders = [f for f in extra if (f / "__init__.py").is_file()] + local
+        trust = _read_trust(d)
+        prints = {f.name: _fingerprint(f) for f in local}
+        pending: List[Dict[str, Any]] = []
+        if trust is None or not only_trusted:      # 第一次（没有指纹文件）或用户确认过：全部记为确认过
+            trust = {n: fp for n, fp in prints.items() if fp}
+            _write_trust(d, trust)
         for f in folders:
             if not _NAME_RE.match(f.name):
                 errors.append(f"{f.name}：文件夹名须以字母开头，只含字母、数字、下划线")
+                continue
+            if f.name in prints and (not prints[f.name] or trust.get(f.name) != prints[f.name]):
+                pending.append({"name": f.name, "title": str(_meta(f).get("name") or f.name)[:80], "path": str(f),
+                                "reason": "changed" if f.name in trust else "new"})
                 continue
             try:
                 plugins.append(_load_one(f, staged))
@@ -284,7 +366,7 @@ def load_all(force: bool = False) -> Dict[str, Any]:
                 plugins.append({"name": f.name, "title": _meta(f).get("name") or f.name, "path": str(f),
                                           "charts": [], "ok": False, "error": f"{type(e).__name__}: {e}"})
         _swap(staged)
-        _STATE.update(loaded=True, plugins=plugins, errors=errors)
+        _STATE.update(loaded=True, plugins=plugins, errors=errors, pending=pending)
         return status()
 
 
@@ -312,12 +394,16 @@ def load_folder(folder: Any) -> Dict[str, Any]:
 
 
 def load_once() -> Dict[str, Any]:
-    return load_all(force=False)
+    return load_all(force=False, only_trusted=True)
 
 
 def status() -> Dict[str, Any]:
+    pending = list(_STATE.get("pending") or [])
     return {"dir": str(plugins_dir()), "enabled": enabled(), "plugins": list(_STATE["plugins"]),
-            "errors": list(_STATE["errors"]), "keys": sorted(_STATE["keys"]),
+            "errors": list(_STATE["errors"]), "keys": sorted(_STATE["keys"]), "pending": pending,
+            "pending_message": ("插件文件夹里有新放进来或改过的插件：" + "、".join(p["name"] for p in pending) +
+                                "。它们会在你的电脑上运行代码，所以没有自动运行；确认是你自己放的、信任它们，"
+                                "再点“重新读取插件”。") if pending else "",
             "note": "本机插件只在这台电脑上：不在代码仓库里，控制台不会提交、同步或上传它们。"}
 
 
@@ -330,7 +416,7 @@ def is_plugin_chart(chart: Any) -> bool:
 def reset_for_tests() -> None:
     with _LOCK:
         _unload()
-        _STATE.update(loaded=False, plugins=[], errors=[])
+        _STATE.update(loaded=False, plugins=[], errors=[], pending=[])
 
 
 # ====================================================================== 网页接口
@@ -367,16 +453,20 @@ def import_api(req: Dict[str, Any]) -> Dict[str, Any]:
         inbox.mkdir(exist_ok=True)
         zpath = inbox / f"{stem}.zip"
         zpath.write_bytes(raw)
+        info: Dict[str, Any] = {}
         try:
             with zipfile.ZipFile(zpath) as zf:
-                bad = zf.testzip()
-            if bad:
-                raise InputError(f"zip 损坏：{bad}")
-            name = install_zip(zpath, replace=bool(req.get("replace", True)))
+                check_zip(zf)              # 先看目录查大小、压缩比；CRC 在解压时逐个核对，不再先整包解压一遍
+            name = install_zip(zpath, replace=bool(req.get("replace", True)), info=info)
         except (zipfile.BadZipFile, ValueError) as e:
             raise InputError(f"插件 zip 不对：{e}")
     finally:
         shutil.rmtree(inbox, ignore_errors=True)
+    if info.get("exists"):   # 同名插件已存在、没选覆盖：什么都没装，别说“已导入”
+        out = load_all()
+        out.update({"imported": None, "exists": name,
+                    "message": f"本机已经有同名插件“{name}”，没有覆盖，也没有导入。要换成新的，请导入时选择覆盖。"})
+        return out
     out = load_all(force=True)
     out["imported"] = name
     return out

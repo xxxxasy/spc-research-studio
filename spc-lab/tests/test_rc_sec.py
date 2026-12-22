@@ -747,3 +747,226 @@ class AiHistoryTests(unittest.TestCase):
         self.assertIn('{ action: "clear", confirm: true }', js)
         from spc_lab.studio import server
         self.assertIn("/api/ai/history", server.ROUTES)
+
+
+# ====================================================================== 第 9 项：其余中 / 轻级问题
+def _plugin_zip(files):
+    import io
+    import zipfile
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in files.items():
+            z.writestr(name, data)
+    return buf.getvalue()
+
+
+PLUG_INIT = """
+from spc_lab.charts.univariate import Shewhart
+
+class RcSecChart(Shewhart):
+    key = "rc_sec_chart"
+    title = "测试插件图"
+
+CHARTS = [RcSecChart]
+"""
+
+
+class PluginTests(unittest.TestCase):
+    def setUp(self):
+        from spc_lab.studio import local_plugins as lp, plugin_guard as pg
+        self.lp, self.pg = lp, pg
+        self.tmp = tempfile.TemporaryDirectory()
+        self.dir = Path(self.tmp.name) / "plugins"
+        self.dir.mkdir()
+        self.env = mock.patch.dict(os.environ, {"SPC_LAB_PLUGINS_DIR": str(self.dir)})
+        self.env.start()
+        lp.reset_for_tests()
+
+    def tearDown(self):
+        self.lp.reset_for_tests()
+        self.env.stop()
+        self.tmp.cleanup()
+
+    def b64(self, raw):
+        return base64.b64encode(raw).decode()
+
+    def test_L1_zip_bomb_rejected_before_unpacking(self):
+        import io
+        import zipfile
+        buf = io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+            z.writestr("p/__init__.py", "CHARTS=[]\n")
+            with z.open("p/big.bin", "w") as f:
+                for _ in range(40):
+                    f.write(b"\0" * (1 << 20))             # 40 MB 的零：压缩后不到 50 KB
+        raw = buf.getvalue()
+        t = time.time()
+        with self.assertRaises(Exception) as cm:
+            self.pg.inspect_api({"filename": "p.zip", "data": self.b64(raw)})
+        self.assertIn("压缩比", str(cm.exception))
+        with self.assertRaises(Exception) as cm:
+            self.pg.import_api({"filename": "p.zip", "data": self.b64(raw), "confirm": True})
+        self.assertIn("压缩比", str(cm.exception))
+        self.assertLess(time.time() - t, 2.0)                # 不先整包解压
+        self.assertEqual([p.name for p in self.dir.iterdir() if p.is_dir()], [])
+
+    def test_L1_lying_header_cannot_write_past_limit(self):
+        import io
+        import zipfile
+        with mock.patch.object(self.lp, "MAX_ZIP_BYTES", 1000):
+            buf = io.BytesIO()
+            with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+                z.writestr("p/__init__.py", "x" * 3000)
+            dest = Path(self.tmp.name) / "out"
+            dest.mkdir()
+            with zipfile.ZipFile(io.BytesIO(buf.getvalue())) as zf, self.assertRaises(ValueError):
+                self.lp.safe_extract(zf, dest)
+
+    def test_L2_same_name_not_overwritten_is_not_reported_imported(self):
+        raw = _plugin_zip({"rcsec/__init__.py": PLUG_INIT})
+        r = self.pg.import_api({"filename": "rcsec.zip", "data": self.b64(raw), "confirm": True})
+        self.assertEqual(r["imported"], "rcsec")
+        raw2 = _plugin_zip({"rcsec/__init__.py": PLUG_INIT + "\n# 新版本\n"})
+        r = self.pg.import_api({"filename": "rcsec.zip", "data": self.b64(raw2), "confirm": True})
+        self.assertIsNone(r["imported"])
+        self.assertEqual(r["exists"], "rcsec")
+        self.assertIn("没有覆盖", r["message"])
+        self.assertNotIn("新版本", (self.dir / "rcsec" / "__init__.py").read_text("utf-8"))
+        r = self.pg.import_api({"filename": "rcsec.zip", "data": self.b64(raw2), "confirm": True, "replace": True})
+        self.assertEqual(r["imported"], "rcsec")
+        js = (STATIC / "method.js").read_text("utf-8")
+        self.assertIn("if (!r.imported) { msg.textContent = r.message", js)
+
+    def test_L11_new_or_changed_plugins_wait_for_confirmation(self):
+        lp = self.lp
+        old = self.dir / "mine"
+        old.mkdir()
+        (old / "__init__.py").write_text(PLUG_INIT, "utf-8")
+        st = lp.load_once()                                  # 第一次用这个版本：已有插件照常运行
+        self.assertEqual(st["keys"], ["rc_sec_chart"])
+        self.assertEqual(st["pending"], [])
+        # 别的程序悄悄放进来一个插件、又改了原来的插件
+        sneaky = self.dir / "sneaky"
+        sneaky.mkdir()
+        flag = Path(self.tmp.name) / "ran.txt"
+        (sneaky / "__init__.py").write_text(f"open({str(flag)!r}, 'w').write('x')\nCHARTS = []\n", "utf-8")
+        (old / "__init__.py").write_text(PLUG_INIT + "\n# 改过\n", "utf-8")
+        lp.reset_for_tests()                                 # 相当于重启控制台
+        st = lp.load_once()
+        self.assertFalse(flag.exists())                      # 没有运行
+        self.assertEqual(st["keys"], [])
+        self.assertEqual({p["name"]: p["reason"] for p in st["pending"]}, {"mine": "changed", "sneaky": "new"})
+        self.assertIn("重新读取插件", st["pending_message"])
+        st = self.pg.reload_api({"confirm": True})           # 用户确认
+        self.assertTrue(flag.exists())
+        self.assertEqual(st["pending"], [])
+        lp.reset_for_tests()
+        self.assertEqual(lp.load_once()["pending"], [])      # 确认过的下次照常运行
+        js = (STATIC / "method.js").read_text("utf-8")
+        self.assertIn("r.pending_message", js)
+
+
+class ServerHeaderTests(unittest.TestCase):
+    def test_L4_content_type_exact(self):
+        from spc_lab.studio import auth
+        for ok in ("application/json", "application/json; charset=utf-8", "Application/JSON ;charset=UTF-8"):
+            self.assertTrue(auth.is_json_type(ok), ok)
+        for bad in ("application/jsonx", "application/json-patch+json", "text/plain", "", None, "application/x-json"):
+            self.assertFalse(auth.is_json_type(bad), bad)
+
+    def test_L3_L4_live_server(self):
+        import http.client
+        import threading
+        from spc_lab.studio import server
+        httpd = server.ThreadingHTTPServer(("127.0.0.1", 0), server.Handler) if hasattr(server, "ThreadingHTTPServer") else None
+        if httpd is None:
+            from http.server import ThreadingHTTPServer
+            httpd = ThreadingHTTPServer(("127.0.0.1", 0), server.Handler)
+        port = httpd.server_address[1]
+        th = threading.Thread(target=httpd.serve_forever, daemon=True)
+        th.start()
+        try:
+            def req(method, path, headers=None, body=None):
+                c = http.client.HTTPConnection("127.0.0.1", port, timeout=20)
+                h = {"Host": f"127.0.0.1:{port}"}
+                h.update(headers or {})
+                c.request(method, path, body, h)
+                r = c.getresponse()
+                return r.status, dict(r.getheaders()), r.read()
+            s, h, d = req("OPTIONS", "/")
+            self.assertEqual(s, 501)
+            self.assertIn("frame-ancestors 'none'", h.get("Content-Security-Policy", ""))
+            self.assertEqual(h.get("X-Content-Type-Options"), "nosniff")
+            self.assertEqual(h.get("Cache-Control"), "no-store")
+            self.assertIn("不支持这种请求方式", d.decode("utf-8"))
+            self.assertNotIn("Python", h.get("Server", ""))
+            s, h, d = req("POST", "/api/ai/history", {"Content-Type": "application/jsonx"}, "{}")
+            self.assertEqual(s, 415)                         # 不当 JSON 处理
+            s, h, d = req("POST", "/api/ai/history", {"Content-Type": "application/json; charset=utf-8"}, '{"action": "status"}')
+            self.assertEqual(s, 200)
+        finally:
+            httpd.shutdown()
+            httpd.server_close()
+
+
+class PackagingRestTests(unittest.TestCase):
+    def test_L9_unused_subpackages_not_bundled(self):
+        spec = (REPO / "desktop" / "pyinstaller.spec").read_text("utf-8")
+        self.assertIn('UNUSED_IN_APP = ("spc_lab.orchestrator", "spc_lab.llm", "spc_lab.sandbox.run")', spec)
+        self.assertIn("excludes=[*UNUSED_IN_APP", spec)
+        self.assertNotIn("models.example.json", spec)
+        # 控制台自己的代码不 import 这些包，排除以后照常能用
+        bad = []
+        for f in (ROOT / "spc_lab").rglob("*.py"):
+            rel = f.relative_to(ROOT / "spc_lab").parts
+            if rel[0] in ("orchestrator", "llm") or rel[-1] == "run.py" and rel[0] == "sandbox":
+                continue
+            t = f.read_text("utf-8")
+            if re.search(r"(from|import)\s+(spc_lab\.|\.\.?)(orchestrator|llm)\b|sandbox\.run\b|from \.run import", t):
+                bad.append(str(f))
+        self.assertEqual(bad, [])
+
+    def test_M6_no_quarantine_removal_advice(self):
+        for f in (REPO / "desktop" / "build_installer.py", REPO / "desktop" / "README.md", REPO / "README.md"):
+            self.assertNotIn("xattr", f.read_text("utf-8"), f)
+
+    def test_L12_unchecked_download_is_said(self):
+        src = (ROOT / "spc_lab" / "studio" / "samples.py").read_text("utf-8")
+        self.assertIn("没有事先记录的校验值（SHA-256）", src)
+
+    def test_L8_download_script_uses_console_cert_rules(self):
+        sys.path.insert(0, str(REPO / "datasets"))
+        try:
+            import importlib
+            dl = importlib.import_module("download")
+        finally:
+            sys.path.remove(str(REPO / "datasets"))
+        from spc_lab.studio import netsafe
+        with mock.patch.object(netsafe, "urlopen", side_effect=RuntimeError("用了 netsafe")):
+            with tempfile.TemporaryDirectory() as d, self.assertRaises(RuntimeError) as cm:
+                dl.fetch("https://example.invalid/x.csv", os.path.join(d, "x.csv"), 100)
+        self.assertIn("netsafe", str(cm.exception))
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class L10SvgIdTests(unittest.TestCase):
+    def test_svg_ids_do_not_clobber_page_elements(self):
+        r = run_node(r"""
+const page = { aiSend: true, swRun: true };
+mdoc.getElementById = id => page[id] ? { id } : null;
+const box = mdoc.createElement("div");
+SafeHTML.setSvg(box, '<svg><defs><marker id="aiSend"><path d="M0 0"/></marker><linearGradient id="g1"/></defs>' +
+  '<style>#aiSend{fill:red}</style><path marker-end="url(#aiSend)" fill="url(#g1)"/><use href="#aiSend"/></svg>');
+console.log(JSON.stringify({ html: outer(box), str: SafeHTML.svgString('<svg><g id="aiSend"/></svg>') }));
+""")
+        h = r["html"]
+        self.assertNotIn('id="aiSend"', h)
+        m = re.search(r'id="(svg\d+-aiSend)"', h)
+        self.assertTrue(m, h)
+        new = m.group(1)
+        self.assertIn(f"url(#{new})", h)
+        self.assertIn(f'href="#{new}"', h)
+        self.assertIn(f"#{new}{{fill:red}}", h)
+        self.assertIn('id="g1"', h)                           # 不重名的 id 不动
+        self.assertIn("url(#g1)", h)
+        self.assertIn('id="aiSend"', r["str"])               # 只改放进页面的那份；导出的 SVG 文字不变

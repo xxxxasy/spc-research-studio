@@ -744,6 +744,10 @@ def load_public_api(req):
         if code != 0:
             raise InputError("下载没有成功：" + "；".join(x.strip() for x in log[-3:]))
         note = f"已下载到 {out_dir}"
+        unchecked = [f.get("filename") for f in (entry.get("files") or []) if isinstance(f, dict) and not f.get("sha256")]
+        if unchecked:   # 目录里没记录校验值：照常可用，但要说明没核对过
+            note += ("。注意：" + "、".join(str(x) for x in unchecked) + " 在目录里没有事先记录的校验值（SHA-256），"
+                     "无法核对下载到的文件与发布方的原文件完全一致")
     files = _local_files(name)
     if not files:
         if entry.get("app_download") and not entry.get("manual_note"):

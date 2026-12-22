@@ -1171,6 +1171,12 @@ function methodPluginsRender(r) {
       el("td", {}, p.ok ? "已登记（本机）" : "没加载上：" + (p.error || "")))));
     out.append(t);
   }
+  if ((r.pending || []).length) {   // 别的程序放进来或改过的插件：没自动运行，等用户确认
+    out.append(el("p", { class: "msg warn" }, r.pending_message || ""));
+    const ul = el("ul", { class: "small" });
+    r.pending.forEach(p => ul.append(el("li", {}, `${p.title || p.name}（${p.reason === "changed" ? "文件改过" : "新放进来"}）：${p.path}`)));
+    out.append(ul);
+  }
   (r.errors || []).forEach(e => out.append(el("p", { class: "small text-danger" }, e)));
 }
 
@@ -1213,6 +1219,7 @@ function methodPluginImport(ev) {
       msg.className = "msg"; msg.textContent = "正在复制到本机插件文件夹……";
       const r = await post("/api/plugins/import", { filename: file.name, data, replace, confirm: true });
       methodPluginsRender(r);
+      if (!r.imported) { msg.textContent = r.message || methodTr("已保留原来的插件，没有导入。"); return; }
       msg.textContent = `已导入“${r.imported}”，复制到了本机插件文件夹（没有上传到任何地方）。其他页面刷新后可以选到它。`;
       if (typeof METHODS !== "undefined") { try { METHODS = (await getJSON("/api/methods")).methods; } catch (e) { /* 不影响本页 */ } }
     } catch (e) { msg.className = "msg err"; msg.textContent = String(e.message || e); }

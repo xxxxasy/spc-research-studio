@@ -911,8 +911,13 @@ PUBLIC_GET = {"/login", "/login.html", "/api/auth/status", "/api/auth/csrf"}
 PUBLIC_POST = {"/api/auth/login", "/api/auth/register", "/api/auth/recover", "/api/auth/setup"}
 
 
+def is_json_type(value: Any) -> bool:
+    """Content-Type 是否正好是 application/json（可带 ; charset=…）。只看前缀会把 application/jsonx 之类也当 JSON。"""
+    return str(value or "").split(";", 1)[0].strip().lower() == "application/json"
+
+
 def _json_body(handler: Any) -> Dict[str, Any]:
-    if not (handler.headers.get("Content-Type") or "").startswith("application/json"):
+    if not is_json_type(handler.headers.get("Content-Type")):
         raise AuthError("请求须为 JSON", 415)
     try:
         n = int(handler.headers.get("Content-Length") or 0)

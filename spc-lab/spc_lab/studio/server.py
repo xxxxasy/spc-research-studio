@@ -188,6 +188,17 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):  # 安静一点：只打印错误
         pass
 
+    # Python 自带的错误页（不支持的请求方式、请求行格式不对等）也走 _send：同样的安全响应头、JSON、中文说明
+    _ERROR_TEXT = {400: "请求格式不对", 404: "没有这个页面", 405: "不支持这种请求方式", 408: "请求超时",
+                   414: "网址太长", 431: "请求头太大", 501: "不支持这种请求方式", 505: "不支持这个 HTTP 版本"}
+
+    def send_error(self, code, message=None, explain=None):   # noqa: D401 —— 覆盖 BaseHTTPRequestHandler
+        self.close_connection = True
+        try:
+            self._send(int(code), {"error": self._ERROR_TEXT.get(int(code), "请求无法处理")})
+        except OSError:
+            pass
+
     # -------------------------------------------------------------- 安全检查
     def _allowed_hosts(self):
         port = self.server.server_address[1]
@@ -291,7 +302,7 @@ class Handler(BaseHTTPRequestHandler):
         fn = ROUTES.get(self.path)
         if fn is None:
             return self._send(404, {"error": "没有这个接口"})
-        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+        if not auth.is_json_type(self.headers.get("Content-Type")):
             return self._send(415, {"error": "请求须为 JSON"})
         try:
             n = int(self.headers.get("Content-Length") or 0)

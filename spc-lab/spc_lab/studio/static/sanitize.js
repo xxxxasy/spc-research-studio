@@ -155,10 +155,41 @@
   function setHtml(node, str) { clear(node); node.appendChild(fragment(str, node.ownerDocument || root.document)); return node; }
   // SVG：只取第一个 <svg> 根元素（前后夹带的别的东西都不要）
   function svgSpec(str) { return parse(str).find(s => s.t === "el" && s.ns === NS.svg && s.tag.toLowerCase() === "svg") || null; }
+  // SVG 里的 id 和页面上已有元素的 id 重名时（项目文件里的图可以故意这样写，让 getElementById 先找到它），
+  // 给这些 id 换个不重名的名字，并同步改图里引用它们的 url(#…)、href="#…" 和 <style> 里的 #…
+  let ID_SEQ = 0;
+  function collectIds(spec, out) {
+    if (spec.t !== "el") return;
+    spec.attrs.forEach(([k, v]) => { if (k.toLowerCase() === "id") out.push(v); });
+    spec.kids.forEach(k => collectIds(k, out));
+  }
+  const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function renameRefs(v, map) {
+    let out = String(v).replace(/url\(\s*#([^)\s]+)\s*\)/g, (m, i) => map[i] ? `url(#${map[i]})` : m);
+    Object.keys(map).forEach(i => { out = out.replace(new RegExp(`#${reEsc(i)}(?![\\w-])`, "g"), "#" + map[i]); });
+    return out;
+  }
+  function renameIds(spec, map) {
+    if (spec.t === "text") return { t: "text", v: renameRefs(spec.v, map) };
+    const attrs = spec.attrs.map(([k, v]) => {
+      if (k.toLowerCase() === "id") return [k, map[v] || v];
+      if (k === "href" && String(v).startsWith("#")) return [k, map[String(v).slice(1)] ? "#" + map[String(v).slice(1)] : v];
+      return [k, /url\(/i.test(v) ? renameRefs(v, map) : v];
+    });
+    return { ...spec, attrs, kids: spec.kids.map(k => spec.tag.toLowerCase() === "style" || k.t === "el" ? renameIds(k, map) : k) };
+  }
+  function avoidPageIds(spec, doc) {
+    if (!doc || typeof doc.getElementById !== "function") return spec;
+    const ids = []; collectIds(spec, ids);
+    const map = {};
+    ids.forEach(i => { if (doc.getElementById(i)) map[i] = `svg${++ID_SEQ}-${i}`; });
+    return Object.keys(map).length ? renameIds(spec, map) : spec;
+  }
   function setSvg(node, str) {
     clear(node);
+    const doc = node.ownerDocument || root.document;
     const s = svgSpec(str);
-    if (s) node.appendChild(build(s, node.ownerDocument || root.document));
+    if (s) node.appendChild(build(avoidPageIds(s, doc), doc));
     return node;
   }
   function svgString(str) { const s = svgSpec(str); return s ? serialize(s, true) : ""; }
