@@ -177,3 +177,89 @@ class TestM3MLNominalARLUncertainty(unittest.TestCase):
         self.assertLess(r["score_sup"], 1.0)
         if r["h"] >= r["score_sup"]:
             self.assertTrue(any("不会报警" in n for n in r["notes"]), r["notes"])
+
+
+class TestM4JohnsonTail(unittest.TestCase):
+    def test_gamma_tail_not_grossly_underestimated_and_no_error(self):
+        import importlib
+        CA = importlib.import_module("spc_lab.stats.capability")
+        rng = np.random.default_rng(81)
+        true = 1e6 * math.exp(-9) * (1 + 9)            # gamma(2) 超出 9 的 ppm ≈ 1234
+        ratios, unest = [], 0
+        for _ in range(20):
+            rng.lognormal(0, 0.5, 300)                    # 与复核脚本同一随机流
+            w = rng.gamma(2, 1, 200)
+            r = CA.capability(w, usl=9, transform="johnson")     # 修复前：2/20 次报错
+            tot = r["ppm"]["expected_overall"]["total"]
+            if tot is None:
+                unest += 1
+                self.assertTrue(any("无法估计" in n for n in r["notes"]))
+                continue
+            ratios.append(tot / true)
+        self.assertGreaterEqual(len(ratios), 15)
+        # 修复前 ppm 估计 / 真实的 10% 分位数为 0.01（SB 有界端点让尾部接近 0）
+        self.assertGreater(float(np.quantile(ratios, 0.1)), 0.3, ratios)
+
+    def test_one_sided_spec_outside_bound_reports_unestimable(self):
+        import importlib
+        CA = importlib.import_module("spc_lab.stats.capability")
+        from spc_lab.studio.interpret import capability as interp
+        rng = np.random.default_rng(81)
+        for _ in range(40):
+            w = rng.gamma(2, 1, 200)
+            r = CA.capability(w, usl=9, transform="johnson")
+            if r["ppm"]["expected_overall"]["total"] is None:
+                self.assertEqual(r["ppm"]["expected_overall"]["unestimable"], ["above"])
+                self.assertNotEqual(r["ppm"]["expected_overall"].get("above"), 0.0)
+                self.assertIn("尾部无法估计", interp(r)["zh"]["headline"])
+                return
+        self.skipTest("这组随机数里没有出现规格限在有界端点之外的情形")
+
+
+class TestL1L2QuantilePrecision(unittest.TestCase):
+    def test_small_quantiles_relative_precision(self):
+        from spc_lab.stats import dist as D
+        from spc_lab.stats import special as S
+        for p, k in [(1e-8, 1), (1e-12, 2), (1e-10, 1)]:
+            q = float(D.chi2_ppf(p, k))
+            self.assertAlmostEqual(float(D.chi2_cdf(q, k)) / p, 1.0, delta=1e-9)   # 修复前 −5.8%、+1.1%
+        q = float(D.f_ppf(1e-6, 1, 1000))
+        c = S.betainc(0.5, 500, q / (q + 1000))                                     # 直接定义式
+        self.assertAlmostEqual(c / 1e-6, 1.0, delta=1e-8)                           # 修复前 +3.5%
+        q = D.beta_ppf(1e-6, 0.5, 0.5)
+        self.assertAlmostEqual(S.betainc(0.5, 0.5, q) / 1e-6, 1.0, delta=1e-9)
+
+    def test_t_lower_tail(self):
+        from spc_lab.stats import dist as D
+        q = float(D.t_ppf(1e-8, 5))
+        self.assertAlmostEqual(float(D.t_cdf(q, 5)) / 1e-8, 1.0, delta=1e-10)       # 修复前相对误差 1.06e-8
+        self.assertAlmostEqual(float(D.t_ppf(0.025, 10)), -2.228138851986, places=9)
+
+
+class TestL4DisplayedARLMatchesDrawnChart(unittest.TestCase):
+    def test_ewma_time_varying_arl0(self):
+        from spc_lab.stats import control_ext as CX
+        # 复核：λ = 0.05、L = 2.6 时稳态限 483，图上画的时变限实际为 451（独立蒙特卡洛）
+        self.assertAlmostEqual(CX.ewma_arl_time(0.05, 2.6), 451, delta=3)
+        self.assertAlmostEqual(CX.ewma_arl_time(1.0, 3.0), 370.4, delta=0.2)
+        x = np.random.default_rng(1).normal(0, 1, 50)
+        e = CX.ewma_chart(x, lam=0.05, L=2.6, mu=0, sigma=1)["estimates"]
+        self.assertAlmostEqual(e["arl0"], 451, delta=3)
+        self.assertIn("时变", e["arl0_method"])
+
+    def test_cusum_markov_arl0(self):
+        from spc_lab.stats import control_ext as CX
+        self.assertAlmostEqual(CX.cusum_arl_markov(0.5, 4), 167.7, delta=0.5)       # 文献值 168
+        self.assertAlmostEqual(CX.cusum_arl_markov(0.5, 5), 465.4, delta=1.0)       # Montgomery 表 9.3：465
+        self.assertAlmostEqual(CX.cusum_arl_markov(0.5, 4, shift=1.0), 8.38, delta=0.05)
+        x = np.random.default_rng(1).normal(0, 1, 50)
+        e = CX.cusum_chart(x, k=0.5, h=5, mu=0, sigma=1)["estimates"]
+        self.assertAlmostEqual(e["arl0"], 465.4, delta=1.0)          # 修复前 Siegmund 近似 469
+
+    def test_t2_known_exact_quantile(self):
+        from spc_lab.engine.calibrate import calibrate
+        from spc_lab.engine.charts import ChartSpec
+        from spc_lab.engine.process import ProcessSpec
+        c = calibrate(ProcessSpec(dim=4, corr=0.5), ChartSpec("library", method="hotelling_t2"), 200)
+        self.assertAlmostEqual(c["h"], 14.8603, places=3)             # 修复前蒙特卡洛 14.850
+        self.assertEqual(c["method"], "exact_quantile")

@@ -519,8 +519,26 @@ def calibration_store(process: ProcessSpec, chart: ChartSpec, target: float, tol
                           horizon, states), result)
 
 
+def exact_known_h(process: ProcessSpec, chart: ChartSpec, target: float) -> Optional[float]:
+    """参数已知、多元正态、观测独立时 Hotelling T² 的在控分布就是 χ²_p：h = χ²_p 的上 1/ARL₀ 分位数，
+    ARL₀ 精确等于目标。其他情形返回 None（以前一律用蒙特卡洛校准：p = 4、目标 200 时 h = 14.850，精确值 14.860）。"""
+    if (chart.type != "library" or chart.method != "hotelling_t2" or chart.residual
+            or getattr(process, "dim", 1) < 2 or process.model != "iid" or process.noise != "normal"):
+        return None
+    from ..stats.dist import chi2_ppf
+    return float(chi2_ppf(1.0 - 1.0 / float(target), process.dim))
+
+
 def _calibrate(process, chart, target, tolerance, method, seed, chart_index, n_runs, max_runs, horizon,
                states) -> Dict[str, Any]:
+    h_exact = exact_known_h(process, chart, target)
+    if h_exact is not None:
+        return {"method": "exact_quantile", "requested_method": method, "h": h_exact, "arl0": float(target),
+                "arl0_se": 0.0, "n_runs": 0, "within_tolerance": True, "consistent": True, "passed": True,
+                "pass_band": tolerance, "iterations": 0, "target": target, "tolerance": tolerance,
+                "budget_reached": False,
+                "note": f"参数已知、多元正态且观测独立时，T² 的在控分布就是 χ²_{process.dim}：控制限取它的上 1/{target:g} 分位数，"
+                        "ARL₀ 精确等于目标，没有蒙特卡洛误差（不再用所选的模拟方法校准）。"}
     if method == "markov_chain":
         return calibrate_markov(process, chart, target, tolerance, states)
     from .reach import check_reachable

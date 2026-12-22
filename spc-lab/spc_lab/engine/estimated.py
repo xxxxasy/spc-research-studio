@@ -693,7 +693,10 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
     scale = W if mv else math.sqrt(n) / sd
     N = B * K
     ic_fault = FaultSpec()
-    # 参数已知的控制限：估计值 = 真值时，用同一套模拟口径校准
+    # 参数已知的控制限：T² 在多元正态、独立时用精确的 χ² 分位数；其他图用同一套模拟口径校准
+    if h_known is None:
+        from .calibrate import exact_known_h
+        h_known = exact_known_h(process, chart, target)
     if h_known is None:
         jobctl.report(0.02, "校准参数已知时的控制限")
         zero_mu = np.zeros((1,) + mu.shape[1:])

@@ -119,6 +119,14 @@ def capability(r: Dict[str, Any]) -> Dict[str, Any]:
     cpk, ppk, cp, pp = w.get("Cpk"), o.get("Ppk"), w.get("Cp"), o.get("Pp")
     main = cpk if cpk is not None else ppk
     if main is None:
+        if r.get("johnson_tail_unestimable"):
+            b.headline("规格限在拟合的 Johnson 有界分布的端点之外，尾部无法估计，没有给出能力指数。",
+                       "The specification limit lies beyond the bound of the fitted bounded Johnson distribution; "
+                       "the tail cannot be estimated, so no capability index is given.", "warn")
+            b.add("cautions", "这个端点是从样本估出的，不说明真实过程在规格限以外没有不合格品；不要把它读成 0 ppm。请改用非正态分布拟合或增加数据。",
+                  "The bound is estimated from the sample and does not mean the process has no nonconforming parts beyond the limit; "
+                  "do not read it as 0 ppm. Use a non-normal distribution fit or collect more data.")
+            return b.out()
         b.headline("没有规格限，无法计算能力指数。", "No specification limits, so no capability index.", "info")
         return b.out()
     n = r.get("n") or 0

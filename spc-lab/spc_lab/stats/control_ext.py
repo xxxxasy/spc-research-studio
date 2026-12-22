@@ -194,6 +194,52 @@ def ewma_arl(lam: float, L: float, shift: float = 0.0, states: int = 151) -> flo
     return float(arl[states // 2])
 
 
+def ewma_arl_time(lam: float, L: float, shift: float = 0.0, states: int = 201, eps: float = 1e-9) -> float:
+    """EWMA（单值、时变限 ±L√(λ/(2−λ)·(1 − (1−λ)^{2t}))，即图上实际画的限）的零状态 ARL。
+
+    前 T 步按每一步自己的控制限把状态分布向前推（落在限外的概率记为报警），(1−λ)^{2T} < eps 之后
+    限已等于稳态限，剩余部分用稳态的 Brook–Evans 链求和：ARL = Σ_{t<T} P(N > t) + p_T·(I − Q)⁻¹·1。
+    λ = 0.05、L = 2.6 时稳态限的 ARL₀ 为 483，时变限为 451（复核用独立蒙特卡洛核对）。"""
+    h = L * math.sqrt(lam / (2 - lam))
+    w = h / states
+    u = -h + (2 * np.arange(states) + 1) * w
+    lo_e, hi_e = u - w, u + w
+    cen = (1 - lam) * u[:, None]
+    Q = norm_cdf((hi_e[None, :] - cen) / lam - shift) - norm_cdf((lo_e[None, :] - cen) / lam - shift)
+    T = 1 if lam >= 1 else int(min(5000, max(1, math.ceil(math.log(eps) / (2 * math.log(1 - lam))))))
+    p = np.zeros(states)
+    p[states // 2] = 1.0                  # z₀ = 0（中心格）
+    arl = 0.0
+    for t in range(1, T + 1):
+        arl += float(p.sum())             # P(N > t − 1)
+        ell = h * math.sqrt(max(0.0, 1 - (1 - lam) ** (2 * t)))
+        inside = (lo_e >= -ell) & (hi_e <= ell)
+        part = np.flatnonzero(~inside & (hi_e > -ell) & (lo_e < ell))     # 跨过控制限的格（至多两格）
+        q = p @ (Q * inside[None, :])
+        if part.size:
+            a, b = np.clip(lo_e[part], -ell, ell), np.clip(hi_e[part], -ell, ell)
+            q[part] = p @ (norm_cdf((b[None, :] - cen) / lam - shift) - norm_cdf((a[None, :] - cen) / lam - shift))
+        p = q
+    rest = np.linalg.solve(np.eye(states) - Q.T, p) if p.sum() > 0 else np.zeros(states)
+    return float(arl + rest.sum())
+
+
+def cusum_arl_markov(k: float, h: float, fir: float = 0.0, shift: float = 0.0, states: int = 200) -> float:
+    """两侧 CUSUM（C± 从 fir·h 起）的 ARL：每一侧用 Brook–Evans 马尔可夫链（状态 0 为原子），
+    两侧按 1/ARL = 1/ARL⁺ + 1/ARL⁻ 合成（Lucas & Crosier 1982，在控时很准）。"""
+    w = 2 * h / (2 * states - 1)
+    c = np.arange(states) * w
+
+    def one(sh):
+        d = c[None, :] - c[:, None] + k - sh
+        Q = norm_cdf(d + w / 2) - norm_cdf(np.where(np.arange(states)[None, :] == 0, -np.inf, d - w / 2))
+        arl = np.linalg.solve(np.eye(states) - Q, np.ones(states))
+        i0 = int(min(states - 1, round(fir * h / w)))
+        return float(arl[i0])
+    up, dn = one(shift), one(-shift)
+    return 1.0 / (1.0 / up + 1.0 / dn)
+
+
 def ewma_chart(x, groups=None, size=None, lam: float = 0.2, L: float = 3.0, phase1: Any = None,
                mu: Optional[float] = None, sigma: Optional[float] = None, method: str = "auto",
                exclude: Optional[Sequence[int]] = None, labels=None, partial: str = "drop",
@@ -219,8 +265,11 @@ def ewma_chart(x, groups=None, size=None, lam: float = 0.2, L: float = 3.0, phas
     p["raw"] = [r(t) for t in v]
     est = _common_est(d)
     asym = sig * math.sqrt(lam / (2 - lam) / float(np.mean(ns)))
+    # 图上画的是时变限，ARL₀ 也按时变限算（以前给的是稳态限的 ARL₀：λ = 0.05、L = 2.6 时 483 对实际 451）
     est.update(lam=lam, L=L, ucl_steady=r(mu0 + L * asym), lcl_steady=r(mu0 - L * asym),
-               arl0=r(ewma_arl(lam, L), 4), arl0_method="Brook & Evans 马尔可夫链（稳态限）")
+               arl0=r(ewma_arl_time(lam, L), 4), arl0_steady=r(ewma_arl(lam, L), 4),
+               arl0_method="Brook & Evans 马尔可夫链（按图上的时变限）",
+               arl0_method_en="Brook–Evans Markov chain (time-varying limits, as drawn)")
     return _with_missing({"panels": [p], "estimates": est, "subgroups": d["info"] or None}, d)
 
 
@@ -280,9 +329,10 @@ def cusum_chart(x, groups=None, size=None, k: float = 0.5, h: float = 4.0, fir: 
     p["shifts"] = shifts
     p["raw"] = [r(t) for t in v]
     est = _common_est(d)
-    one = cusum_arl_siegmund(k, h)
     est.update(k=k, h=h, fir=fir, K=r(k * scale), H=r(h * scale), units="data" if const else "standardized",
-               arl0=r(one / 2, 4), arl0_method="Siegmund (1985) 近似（双侧，未计 FIR）")
+               arl0=r(cusum_arl_markov(k, h, fir), 4), arl0_siegmund=r(cusum_arl_siegmund(k, h) / 2, 4),
+               arl0_method="Brook–Evans 马尔可夫链（双侧，按 1/ARL⁺ + 1/ARL⁻ 合成" + ("，含 FIR 起点；有 FIR 时这种合成是近似，略偏大）" if fir else "）"),
+               arl0_method_en="Brook–Evans Markov chain (two-sided, 1/ARL⁺ + 1/ARL⁻" + (", with FIR head start; the combination is approximate and slightly high with FIR)" if fir else ")"))
     return _with_missing({"panels": [p], "estimates": est, "subgroups": d["info"] or None}, d)
 
 

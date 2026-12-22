@@ -109,11 +109,38 @@ def boxcox_lambda(x: np.ndarray, lo: float = -5.0, hi: float = 5.0) -> Dict[str,
 
 
 # ------------------------------------------------------------------ 能力指数
+def _johnson_tail_guard(jf: Dict[str, Any], x: np.ndarray, lsl: Optional[float], usl: Optional[float]):
+    """Johnson 变换选中了有界的一族（SB，或 SL 的有界一侧），而规格限落在样本的极端尾部以外时，
+    有界端点（从样本分位数估出）会让尾部 ppm 被严重低估甚至为 0（复核：gamma(2)、n = 200、USL = 9，
+    20 次里 12 次选 SB，ppm 估计 / 真实的 10% 分位数为 0.01）。这时改用该侧无界、正态性检验仍可接受的最好候选。
+    返回 (拟合, 说明)。"""
+    n = x.size
+    sup = jf.get("support") or [None, None]
+    hi_q, lo_q = float(np.quantile(x, 1 - 2.0 / n)), float(np.quantile(x, 2.0 / n))
+    need_up = usl is not None and sup[1] is not None and usl > hi_q
+    need_lo = lsl is not None and sup[0] is not None and lsl < lo_q
+    if not (need_up or need_lo):
+        return jf, None
+    side = "both" if need_up and need_lo else ("up" if need_up else "lo")
+    alt = (jf.get("alternatives") or {}).get(side)
+    where = "规格上限" if side == "up" else "规格下限" if side == "lo" else "规格限"
+    if alt is None or alt["p"] < min(jf.get("p_select", 0.10), jf["p"]):
+        return jf, (f"选中的 Johnson {jf['family']} 分布在{where}一侧有界（端点从样本估出），而{where}落在样本的极端尾部以外，"
+                    "尾部 ppm 很可能被低估；没有正态性检验可以接受的无界候选，请改用非正态分布拟合，并把 ppm 当作下限看待。")
+    new = dict(alt, ok=bool(alt["p"] >= jf.get("p_select", 0.10)), p_select=jf.get("p_select", 0.10),
+               n_candidates=jf.get("n_candidates"), original=jf.get("original"), alternatives=jf.get("alternatives"),
+               switched_from={"family": jf["family"], "p": jf["p"], "support": sup})
+    return new, (f"正态性检验最好的是 Johnson {jf['family']}（AD p = {jf['p']:.3g}），但它在{where}一侧有界，端点是从样本估出的，"
+                 f"{where}又落在样本的极端尾部以外，用它估尾部会严重低估 ppm。已改用该侧无界的 Johnson {alt['family']}"
+                 f"（AD p = {alt['p']:.3g}）。尾部 ppm 仍是外推，样本少时不确定性很大。")
+
+
 def _indices(mean: float, sigma: float, lsl: Optional[float], usl: Optional[float]) -> Dict[str, Optional[float]]:
     lower = (mean - lsl) / (3 * sigma) if lsl is not None else None
     upper = (usl - mean) / (3 * sigma) if usl is not None else None
     both = (usl - lsl) / (6 * sigma) if lsl is not None and usl is not None else None
-    k = min(v for v in (lower, upper) if v is not None)
+    vals = [v for v in (lower, upper) if v is not None]
+    k = min(vals) if vals else None          # 两侧都无法估计时（Johnson 有界端点以外）没有 k
     return {"both": both, "lower": lower, "upper": upper, "k": k}
 
 
@@ -121,6 +148,18 @@ def _ppm(mean: float, sigma: float, lsl: Optional[float], usl: Optional[float]) 
     below = float(norm_cdf((lsl - mean) / sigma)) * 1e6 if lsl is not None else 0.0
     above = float(norm_sf((usl - mean) / sigma)) * 1e6 if usl is not None else 0.0
     return {"below": below, "above": above, "total": below + above}
+
+
+def _ppm_out(pp: Dict[str, float], unest: Dict[str, bool]) -> Dict[str, Any]:
+    """无法估计的一侧（规格限在 Johnson 有界端点之外）给 None，不写 0；总数也随之为 None。"""
+    out = {k: r(v) for k, v in pp.items()}
+    for side in ("below", "above"):
+        if unest.get(side):
+            out[side] = None
+            out["total"] = None
+    if any(unest.values()):
+        out["unestimable"] = [s for s in ("below", "above") if unest.get(s)]
+    return out
 
 
 def _histogram(x: np.ndarray, mean: float, sw: float, so: float, lsl, usl) -> Dict[str, Any]:
@@ -218,24 +257,36 @@ def capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, targ
         notes.append(f"已对数据和规格限做 Box-Cox 变换（λ = {use:.3g}），下面的指数都是在变换后的尺度上算的。")
     elif transform == "johnson":   # 第 3 轮：Johnson 变换（Chou 等 1998，见 johnson.py）
         from .johnson import johnson_fit, johnson_summary, johnson_transform, transform_value
-        jf = johnson_fit(raw[np.isfinite(raw)])
+        fin = raw[np.isfinite(raw)]
+        jf = johnson_fit(fin)
+        jf, switch_note = _johnson_tail_guard(jf, fin, lsl, usl)
+        if switch_note:
+            notes.append(switch_note)
         data = np.where(np.isfinite(raw), johnson_transform(np.where(np.isfinite(raw), raw, 0.0), jf), np.nan)
         t_lsl, t_usl, t_target = (transform_value(v, jf) for v in (lsl, usl, target))
+        unest = {"below": t_lsl is not None and t_lsl == -math.inf, "above": t_usl is not None and t_usl == math.inf}
         for nm, v in (("规格下限", t_lsl), ("规格上限", t_usl)):
             if v is not None and math.isinf(v):
-                notes.append(f"{nm}在 Johnson {jf['family']} 分布的取值范围之外，对应一侧的不合格品率为 0，该侧指数按无穷大处理。")
+                # 端点是从样本估出的：不能据此说该侧不合格品率为 0（以前写"为 0，指数按无穷大"，只给一侧规格时还直接报错）
+                notes.append(f"{nm}在拟合的 Johnson {jf['family']} 分布的有界端点之外。这个端点是从样本估出的，"
+                             "不说明真实过程在那以外没有不合格品：该侧的尾部（ppm、指数）无法估计，结果里不给出，"
+                             "建议改用非正态分布拟合或增加数据。")
         t_lsl = None if t_lsl is not None and t_lsl == -math.inf else t_lsl
         t_usl = None if t_usl is not None and t_usl == math.inf else t_usl
         if t_target is not None and not math.isfinite(t_target):
             t_target = None
-        if t_lsl is None and t_usl is None or any(v is not None and not math.isfinite(v) for v in (t_lsl, t_usl)):
-            raise StatsError("规格限都在 Johnson 分布的取值范围之外，无法计算能力指数")
+        if any(v is not None and not math.isfinite(v) for v in (t_lsl, t_usl)):
+            raise StatsError("规格限的 Johnson 变换值无法计算，无法计算能力指数")
+        if t_lsl is None and t_usl is None:
+            out["johnson_tail_unestimable"] = True
         out["johnson"] = dict(johnson_summary(jf), spec_transformed={"lsl": r(t_lsl), "usl": r(t_usl), "target": r(t_target)})
         notes.append(f"已对数据和规格限做 Johnson {jf['family']} 变换（{out['johnson']['equation']}），下面的指数都是在变换后的尺度上算的。")
         if not jf["ok"]:
             notes.append(f"最好的 Johnson 变换后正态性检验 p = {jf['p']:.3g}，低于选择门槛 {jf['p_select']}，变换效果不理想，建议改用非正态分布拟合。")
     elif transform != "none":
         raise StatsError("变换方式须为 none、boxcox 或 johnson")
+    if transform != "johnson":
+        unest = {"below": False, "above": False}
 
     subs = split_subgroups(data, groups, size)
     y = clean(np.concatenate(subs) if subs else data, min_n=5)
@@ -250,8 +301,8 @@ def capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, targ
     pi, ci = _indices(mean, so, t_lsl, t_usl), _indices(mean, sw, t_lsl, t_usl)
     alpha = 1 - conf
     z = float(norm_ppf(1 - alpha / 2))
-    pk_ci = [pi["k"] - z * math.sqrt(1 / (9 * n) + pi["k"] ** 2 / (2 * (n - 1))),
-             pi["k"] + z * math.sqrt(1 / (9 * n) + pi["k"] ** 2 / (2 * (n - 1)))]
+    pk_ci = ([pi["k"] - z * math.sqrt(1 / (9 * n) + pi["k"] ** 2 / (2 * (n - 1))),
+              pi["k"] + z * math.sqrt(1 / (9 * n) + pi["k"] ** 2 / (2 * (n - 1)))] if pi["k"] is not None else None)
     pp_ci = None
     if pi["both"] is not None:
         pp_ci = [pi["both"] * math.sqrt(float(chi2_ppf(alpha / 2, n - 1)) / (n - 1)),
@@ -281,10 +332,10 @@ def capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, targ
         "within": {"Cp": r(ci["both"], 4), "CPL": r(ci["lower"], 4), "CPU": r(ci["upper"], 4), "Cpk": r(ci["k"], 4)},
         "overall": {"Pp": r(pi["both"], 4), "PPL": r(pi["lower"], 4), "PPU": r(pi["upper"], 4), "Ppk": r(pi["k"], 4),
                     "Cpm": r(cpm, 4), "Pp_ci": [r(v, 4) for v in pp_ci] if pp_ci else None,
-                    "Ppk_ci": [r(v, 4) for v in pk_ci], "conf": conf},
+                    "Ppk_ci": [r(v, 4) for v in pk_ci] if pk_ci else None, "conf": conf},
         "ppm": {"observed": {"below": r(obs_below), "above": r(obs_above), "total": r(obs_below + obs_above)},
-                "expected_overall": {k: r(v) for k, v in _ppm(mean, so, t_lsl, t_usl).items()},
-                "expected_within": {k: r(v) for k, v in _ppm(mean, sw, t_lsl, t_usl).items()}},
+                "expected_overall": _ppm_out(_ppm(mean, so, t_lsl, t_usl), unest),
+                "expected_within": _ppm_out(_ppm(mean, sw, t_lsl, t_usl), unest)},
         "histogram": _histogram(y, mean, sw, so, t_lsl, t_usl),
         "notes": notes,
     })

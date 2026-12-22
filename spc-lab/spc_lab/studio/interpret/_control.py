@@ -430,8 +430,8 @@ def _cc_extra(b: "_B", r: Dict[str, Any], panels: List[Dict[str, Any]], est: Dic
         b.add("cautions", "EWMA 的相邻点高度相关，只用“超出控制限”判异，不套用连串类规则。",
               "Successive EWMA values are strongly correlated, so only 'beyond the limits' is used, not run rules.")
     if chart == "cusum":
-        b.add("findings", f"CUSUM 参数 k = {_f(est.get('k'), 3)}、h = {_f(est.get('h'), 3)}（$\\sigma_{{\\bar{{x}}}}$ 单位）{'，FIR 起点 ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}：在控 ARL₀ ≈ {_f(est.get('arl0'), 1)}（Siegmund 近似）。k 约取要检测偏移量的一半。",
-              f"CUSUM with k = {_f(est.get('k'), 3)}, h = {_f(est.get('h'), 3)} ($\\sigma_{{\\bar{{x}}}}$ units){', FIR head start ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}: in-control ARL₀ ≈ {_f(est.get('arl0'), 1)} (Siegmund approximation). Choose k about half the shift to detect.")
+        b.add("findings", f"CUSUM 参数 k = {_f(est.get('k'), 3)}、h = {_f(est.get('h'), 3)}（$\\sigma_{{\\bar{{x}}}}$ 单位）{'，FIR 起点 ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}：在控 ARL₀ ≈ {_f(est.get('arl0'), 1)}（Brook–Evans 马尔可夫链）。k 约取要检测偏移量的一半。",
+              f"CUSUM with k = {_f(est.get('k'), 3)}, h = {_f(est.get('h'), 3)} ($\\sigma_{{\\bar{{x}}}}$ units){', FIR head start ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}: in-control ARL₀ ≈ {_f(est.get('arl0'), 1)} (Brook–Evans Markov chain). Choose k about half the shift to detect.")
         sh = [s for p in panels for s in p.get("shifts", [])]
         if sh:
             s0 = sh[0]

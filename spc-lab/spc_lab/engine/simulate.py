@@ -162,6 +162,11 @@ def calibrate_h_key(process: ProcessSpec, chart: ChartSpec, target: float, n: in
 def _calibrate_h(process: ProcessSpec, chart: ChartSpec, target: float, n: int, horizon: int,
                  rng_seed: int, chart_index: int = 0, max_expand: int = 12) -> Dict[str, Any]:
     from .reach import UnreachableTargetError, check_reachable, unreachable_info
+    from .calibrate import exact_known_h
+    h_exact = exact_known_h(process, chart, target)
+    if h_exact is not None:      # T²、参数已知、多元正态独立：精确 χ² 分位数，没有模拟误差
+        return {"h": h_exact, "calibration_arl0": float(target), "calibration_mcse": 0.0, "calibration_censored": 0.0,
+                "n_cal": int(n), "horizon": horizon, "exact": True}
     check_reachable(process, chart, target)
     h_hi = chart.initial_h_hi(process)
     prev, flat = None, 0
