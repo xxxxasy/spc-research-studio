@@ -152,7 +152,7 @@ def add_case(meta: Dict[str, Any], choices: Dict[str, Any], dataset: str = "") -
     if not m:
         raise ValueError("缺少数据体检的元特征，请先做一次体检")
     if not isinstance(choices, dict):
-        raise ValueError("choices 须为对象")
+        raise ValueError("用户确认的选择格式不对")
     case = {"id": uuid.uuid4().hex[:10], "time": round(time.time(), 3), "dataset": str(dataset)[:80],
             "meta": m, "rules": _str_list(choices.get("rules")), "preprocess": _str_list(choices.get("preprocess")),
             "charts": _str_list(choices.get("charts")),

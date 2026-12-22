@@ -27,9 +27,26 @@ def forecast(r: Dict[str, Any]) -> Dict[str, Any]:
     if model == "gm11":
         g = r.get("gm11") or {}
         ok = (g.get("C") is not None and g["C"] < 0.5) and (g.get("P") or 0) >= 0.8
-        b.headline(f"{nzh} 精度等级：{g.get('grade', '—')}（后验差比 C = {_f(g.get('C'))}，小误差概率 P = {_f(g.get('P'))}）",
-                   f"{nen} accuracy: {g.get('grade_en', '—')} (posterior variance ratio C = {_f(g.get('C'))}, "
-                   f"small-error probability P = {_f(g.get('P'))})", "good" if ok else "warn")
+        grade_zh = (f"后验差检验精度等级：{g.get('grade', '—')}（后验差比 C = {_f(g.get('C'))}，"
+                    f"小误差概率 P = {_f(g.get('P'))}）")
+        grade_en = (f"posterior-variance accuracy grade: {g.get('grade_en', '—')} (variance ratio C = {_f(g.get('C'))}, "
+                    f"small-error probability P = {_f(g.get('P'))})")
+        ro = g.get("ratio_ok")
+        bad_zh, bad_en = [], []
+        if ro is not None and ro < 1:
+            bad_zh.append(f"级比检验不通过（只有 {_f(ro * 100, 0)}% 的级比落在可容区间）")
+            bad_en.append(f"the level-ratio check fails (only {_f(ro * 100, 0)}% of ratios are admissible)")
+        if not white:
+            bad_zh.append(f"残差有自相关（Ljung-Box {_pe(lbp)}）")
+            bad_en.append(f"the residuals are autocorrelated (Ljung-Box {_pe(lbp)})")
+        if bad_zh:
+            # 级比或残差检验不通过时，后验差等级再好也不能说明模型适用：等级挪到发现栏
+            b.headline(f"{nzh} 不适合这组数据：" + "，".join(bad_zh),
+                       f"{nen} does not suit these data: " + "; ".join(bad_en), "warn")
+            b.add("findings", grade_zh + "；但上面的检验不通过，这个等级不能说明模型适用",
+                  grade_en[0].upper() + grade_en[1:] + "; because the checks above fail, the grade does not show the model fits")
+        else:
+            b.headline(f"{nzh} {grade_zh}", f"{nen} {grade_en}", "good" if ok else "warn")
     elif white and nflag == 0:
         b.headline(f"{nzh} 拟合后残差像白噪声，也没有报警，模型基本可用",
                    f"After fitting {nen}, the residuals look like white noise with no alarms; the model is usable",
@@ -49,8 +66,13 @@ def forecast(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("findings", f"样本内平均绝对百分比误差 MAPE = {_f(mape, 2)}%（{lvl_zh}），RMSE = {_f(m.get('rmse'))}",
               f"In-sample MAPE = {_f(mape, 2)}% ({lvl_en}), RMSE = {_f(m.get('rmse'))}")
     elif m.get("rmse") is not None:
-        b.add("findings", f"样本内 RMSE = {_f(m.get('rmse'))}，MAE = {_f(m.get('mae'))}（数据含 0，无法算 MAPE）",
-              f"In-sample RMSE = {_f(m.get('rmse'))}, MAE = {_f(m.get('mae'))} (data contain zeros, so no MAPE)")
+        if m.get("mape_skipped") == "near_zero":
+            why_zh, why_en = ("数据接近 0 或正负都有，百分比误差会被个别小值放大，MAPE 没有意义，改看 RMSE/MAE",
+                              "the data are near 0 or change sign, so percentage errors blow up at small values and MAPE is meaningless; use RMSE/MAE")
+        else:
+            why_zh, why_en = "数据含 0，无法算 MAPE", "data contain zeros, so no MAPE"
+        b.add("findings", f"样本内 RMSE = {_f(m.get('rmse'))}，MAE = {_f(m.get('mae'))}（{why_zh}）",
+              f"In-sample RMSE = {_f(m.get('rmse'))}, MAE = {_f(m.get('mae'))} ({why_en})")
 
     if model == "regression":
         g = r.get("regression") or {}
@@ -105,7 +127,10 @@ def forecast(r: Dict[str, Any]) -> Dict[str, Any]:
     if lbp is not None:
         b.check(white, f"残差 Ljung-Box 检验（{lb.get('lags')} 阶）{_pe(lbp)}" + ("，没有发现剩余自相关" if white else "，残差仍有自相关"),
                 f"Residual Ljung-Box test ({lb.get('lags')} lags) {_pe(lbp)}" + (": no remaining autocorrelation" if white else ": residuals still autocorrelated"))
-        if not white:
+        if not white and model == "gm11":
+            b.add("next", "改用 ARIMA 或 Holt-Winters 指数平滑（有季节性时加季节项）再比较",
+                  "Try ARIMA or Holt-Winters exponential smoothing (with a seasonal term if the data are seasonal) and compare")
+        elif not white:
             b.add("next", "可提高 ARIMA 阶数、加季节项，或换一种模型再比较",
                   "Try higher ARIMA orders, add a seasonal term, or compare another model")
     if rc:
@@ -152,7 +177,26 @@ def optimize(r: Dict[str, Any]) -> Dict[str, Any]:
     mz, me = best["name"]["zh"], best["name"]["en"]
     eq = r.get("equivalence") or {}
     tied = [x for x in runs if x["method"] in (eq.get("tied") or [])]
-    if len(tied) >= 2:
+    # 常用设计（参照）：优化结果不比它好时，标题直接推荐参照设计，不再把优化结果叫“最优”
+    ref = r.get("reference")
+    ref_obj = (ref.get("cost") if econ else ref.get("arl1")) if ref else None
+    tol_pct = 100 * float(eq.get("tol_numeric") or 1e-3)
+    gap_pct = ((best["objective"] - ref_obj) / ref_obj * 100) if ref_obj else None   # > 0：优化结果更差
+    if gap_pct is not None and gap_pct > tol_pct:
+        rx = "，".join(f"{k} = {_f(v, 4)}" for k, v in ref["x"].items())
+        rx_en = ", ".join(f"{k} = {_f(v, 4)}" for k, v in ref["x"].items())
+        worse_zh = "每小时费用高" if econ else " ARL1 长"
+        worse_en = "hourly cost is higher" if econ else "ARL1 is longer"
+        b.headline(f"搜索没有找到比常用设计更好的设计：建议用常用设计 {rx}（{unit_zh} = {_f(ref_obj, 4)}）；"
+                   f"优化结果 {xs} 的{worse_zh} {_f(gap_pct, 2)}%",
+                   f"The search found nothing better than the common design: use {rx_en} ({unit_en} = {_f(ref_obj, 4)}); "
+                   f"the optimized design {xs_en} has a {_f(gap_pct, 2)}% {'higher hourly cost' if econ else 'longer ARL1'}",
+                   "info")
+    elif gap_pct is not None and gap_pct >= -tol_pct:
+        b.headline(f"优化结果与常用设计等价：{xs}，{unit_zh} = {_f(best['objective'], 4)}，与常用设计相差在数值误差（{_f(tol_pct, 2)}%）以内",
+                   f"The optimized design matches the common design: {xs_en}, {unit_en} = {_f(best['objective'], 4)}, "
+                   f"within the numerical error ({_f(tol_pct, 2)}%) of it", "good")
+    elif len(tied) >= 2:
         tz = "、".join(x["name"]["zh"] for x in tied)
         te = ", ".join(x["name"]["en"] for x in tied)
         b.headline(f"最优设计：{xs}，{unit_zh} = {_f(best['objective'], 4)}（{len(tied)} 种方法得到等价设计：{tz}）",
@@ -205,7 +249,6 @@ def optimize(r: Dict[str, Any]) -> Dict[str, Any]:
             b.add("cautions", f"{x['name']['zh']}的代理模型留一法 R² 只有 {_f(r2, 2)}，对目标函数拟合得不好，它给出的剖面图仅供参考",
                   f"The surrogate of {x['name']['en']} has a leave-one-out R² of only {_f(r2, 2)}; its slices are only indicative")
 
-    ref = r.get("reference")
     if econ:
         d = r.get("detail") or {}
         b.check(True, f"最优设计 ARL0 = {_f(d.get('arl0'), 1)}，ARL1 = {_f(d.get('arl1'), 2)}，每个生产周期平均误报 {_f(d.get('false_alarms_per_cycle'), 3)} 次",
@@ -228,8 +271,12 @@ def optimize(r: Dict[str, Any]) -> Dict[str, Any]:
             save = (ref["cost"] - best["objective"]) / ref["cost"] * 100
             rx = "、".join(f"{k} = {_f(v, 4)}" for k, v in ref["x"].items())
             rx_en = ", ".join(f"{k} = {_f(v, 4)}" for k, v in ref["x"].items())
-            b.add("findings", f"与常用设计 {rx}（h 以小时计，每小时 {_f(ref['cost'], 4)}，ARL0 = {_f(ref.get('arl0'), 1)}）相比，每小时费用降低 {_f(save, 2)}%",
-                  f"Compared with the common design {rx_en} (h in hours; {_f(ref['cost'], 4)} per hour, ARL0 = {_f(ref.get('arl0'), 1)}), the hourly cost falls by {_f(save, 2)}%")
+            if save >= 0:
+                dz, de = f"每小时费用降低 {_f(save, 2)}%", f"the hourly cost falls by {_f(save, 2)}%"
+            else:
+                dz, de = f"优化结果的每小时费用反而高 {_f(-save, 2)}%", f"the optimized design costs {_f(-save, 2)}% more per hour"
+            b.add("findings", f"与常用设计 {rx}（h 以小时计，每小时 {_f(ref['cost'], 4)}，ARL0 = {_f(ref.get('arl0'), 1)}）相比，{dz}",
+                  f"Compared with the common design {rx_en} (h in hours; {_f(ref['cost'], 4)} per hour, ARL0 = {_f(ref.get('arl0'), 1)}), {de}")
         if r.get("chart") in ("ewma", "cusum"):
             cz = r.get("chart_name") or {}
             b.add("findings", f"{cz.get('zh', '')}的经济设计同样用 Lorenzen–Vance 模型，ARL 由马尔可夫链计算，子组均值的偏移按 δ√n 计；"
@@ -255,17 +302,20 @@ def optimize(r: Dict[str, Any]) -> Dict[str, Any]:
             if imp > 0:
                 b.add("findings", f"与同一 ARL0 下的常用设计（{rx}，ARL1 = {_f(ref['arl1'], 3)}）相比，ARL1 缩短 {_f(imp, 2)}%",
                       f"Against the conventional design at the same ARL0 ({rx_en}, ARL1 = {_f(ref['arl1'], 3)}), ARL1 is {_f(imp, 2)}% shorter")
+            elif imp == 0:
+                b.add("findings", f"同一 ARL0 下的常用设计（{rx}，ARL1 = {_f(ref['arl1'], 3)}）在这里已经是最优，优化结果的 ARL1 与它相同",
+                      f"The conventional design at the same ARL0 ({rx_en}, ARL1 = {_f(ref['arl1'], 3)}) is already optimal here; the optimized ARL1 is the same")
             else:
-                b.add("findings", f"同一 ARL0 下的常用设计（{rx}，ARL1 = {_f(ref['arl1'], 3)}）在这里已经是最优或非常接近最优，优化结果与它相差 {_f(-imp, 2)}%",
-                      f"The conventional design at the same ARL0 ({rx_en}, ARL1 = {_f(ref['arl1'], 3)}) is already optimal or nearly so here; the optimized design differs by {_f(-imp, 2)}%")
+                b.add("findings", f"同一 ARL0 下的常用设计（{rx}，ARL1 = {_f(ref['arl1'], 3)}）在这里已经是最优或非常接近最优，优化结果的 ARL1 比它长 {_f(-imp, 2)}%",
+                      f"The conventional design at the same ARL0 ({rx_en}, ARL1 = {_f(ref['arl1'], 3)}) is already optimal or nearly so here; the optimized ARL1 is {_f(-imp, 2)}% longer")
             if 0 < imp < 3:
                 b.add("findings", "改进不大：常用参数在这个偏移下已经接近最优",
                       "The gain is small: the conventional parameters are already near optimal for this shift")
         if r.get("chart") == "cusum" and not r.get("delta_hi"):
             k = best["x"].get("k")
             if k is not None:
-                b.add("findings", f"最优 k = {_f(k, 3)}，理论上针对 δ 的最优 k 约为 δ/2 = {_f(r['delta'] / 2, 3)}，可以用来核对",
-                      f"Optimal k = {_f(k, 3)}; theory puts the best k near δ/2 = {_f(r['delta'] / 2, 3)}, a useful check")
+                b.add("findings", f"优化得到的 k = {_f(k, 3)}，理论上针对 δ 的最优 k 约为 δ/2 = {_f(r['delta'] / 2, 3)}，可以用来核对",
+                      f"Optimized k = {_f(k, 3)}; theory puts the best k near δ/2 = {_f(r['delta'] / 2, 3)}, a useful check")
         if any(x.get("polished") for x in runs):
             b.add("cautions", "各方法找到的解都做了约束修复：保持第一个参数不变，把第二个参数校准到 ARL0 恰好等于目标；原始结果在表里可以看到",
                   "Each method's design was repaired: the first parameter was kept and the second calibrated so ARL0 equals the target; raw results are in the table")

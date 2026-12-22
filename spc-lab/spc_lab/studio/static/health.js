@@ -209,7 +209,9 @@ function healthPanel(root) {
       ui.req = req; ui.res = res;
       healthRender(ui);
       ui.msg.textContent = `体检完成：${res.metrics.n_rows} 行、${res.metrics.dim} 个数值列` +
-        (res.auto && (res.auto.time_col || res.auto.label_col) ? `（自动识别：${[res.auto.time_col && "时间列「" + res.auto.time_col + "」", res.auto.label_col && "标签列「" + res.auto.label_col + "」"].filter(Boolean).join("，")}）` : "") + "。";
+        (res.auto && (res.auto.time_col || res.auto.label_col) ? `（自动识别：${[res.auto.time_col && "时间列「" + res.auto.time_col + "」", res.auto.label_col && "标签列「" + res.auto.label_col + "」"].filter(Boolean).join("，")}）` : "") +
+        // 没选列时自动去掉的日期分量、编号、时间列（不是过程变量）
+        ((res.excluded_cols || []).length ? `；没有计入：${res.excluded_cols.map(e => e.column).join("、")}（不是过程变量，可在“数值列”里选上）` : "") + "。";
       ui.run.disabled = false;
     } catch (e) { fail(ui.run, ui.msg, e); }
   };

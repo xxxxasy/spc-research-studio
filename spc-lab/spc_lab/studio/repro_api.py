@@ -31,7 +31,7 @@ import re
 from typing import Any, Callable, Dict, List
 
 from . import pdftext, repro
-from .api import InputError
+from .api import InputError, bad_request
 
 MAX_B64 = int(pdftext.MAX_BYTES * 4 / 3) + 1024
 MAX_PAGES_IN = pdftext.MAX_PAGES
@@ -112,7 +112,7 @@ def extract_api(req: Dict[str, Any]) -> Dict[str, Any]:
         r = repro.extract_ai(pages, budget, prompt, use_cache=req.get("use_cache", True) is not False)
         r["notice"] = AI_NOTICE if r["source"] == "ai" else RULES_NOTICE
         return r
-    raise InputError("mode 须为 preview、rules 或 ai")
+    raise bad_request("复现方式")
 
 
 def prompts_get_api(req: Dict[str, Any] = None) -> Dict[str, Any]:

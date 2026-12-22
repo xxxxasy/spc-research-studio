@@ -47,7 +47,7 @@ class ShewhartRules(Chart):
 
     def check(self):
         if self.run not in (0,) and self.run < 2:
-            raise ValueError("run 须为 0（关闭）或不小于 2")
+            raise ValueError("连串规则的点数须为 0（关闭）或不小于 2")
 
     def start(self, n):
         return {"buf": np.full((n, 5), np.nan), "runlen": np.zeros(n, dtype=np.int64),

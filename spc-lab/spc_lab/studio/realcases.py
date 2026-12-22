@@ -35,7 +35,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 from . import samples
-from .api import InputError, _dataset, _num
+from .api import InputError, _dataset, _num, bad_request
 from .store import STORE
 
 # 每份内置数据集的案例做法（没写的按数据自动选）：列、子组列、控制图、第一阶段长度（单值图为点数，子组图为子组数）
@@ -280,7 +280,7 @@ def open_api(req: Dict[str, Any]) -> Dict[str, Any]:
     elif kind == "mine":
         ds_id = _dataset({"dataset": req.get("id")}).id
     else:
-        raise InputError("kind 须为 builtin、public、mine 或 library")
+        raise bad_request("案例数据的来源")
     if not ds_id:
         raise InputError("没能放进数据集列表")
     ds = _dataset({"dataset": ds_id})

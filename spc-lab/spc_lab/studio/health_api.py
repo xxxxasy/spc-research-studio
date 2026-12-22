@@ -37,7 +37,7 @@ def _run(req: Dict[str, Any]) -> Dict[str, Any]:
     ds = _dataset(req)
     cols = req.get("columns")
     if cols is not None and (not isinstance(cols, list) or not all(isinstance(c, str) for c in cols)):
-        raise InputError("columns 须为列名列表")
+        raise InputError("要体检的数值列须为列名列表", field="columns")
     try:
         return health.check_dataset(ds, cols or None, _opt_col(req, "time_col"), _opt_col(req, "label_col"),
                                     _num(req, "max_lag", health.MAX_LAG, 1, 50, int))
@@ -102,9 +102,11 @@ def check(req: Dict[str, Any]) -> Dict[str, Any]:
     advice["categories"] = {k: {"zh": v[0], "en": v[1]} for k, v in advice_rules.CATEGORIES.items()}
     advice["cards_available"] = bool(advice_rules.load_cards())
     interp = interpret.health(res, advice)
+    health.note_excluded(interp, res.get("excluded_cols") or [])
     metrics = {k: res[k] for k in ("n_rows", "dim", "columns", "complete_rows", "per_column", "missing", "multivariate",
                                    "time", "label", "phase1", "constant", "near_constant")}
-    return jsonable({"input": res["input"], "auto": res["auto"], "status": res["status"], "metrics": metrics,
+    return jsonable({"input": res["input"], "auto": res["auto"], "excluded_cols": res.get("excluded_cols") or [],
+                     "status": res["status"], "metrics": metrics,
                      "checks": res["checks"], "plots": res["plots"], "meta": res["meta"], "interpretation": interp,
                      "advice": advice, "ai_summary": _ai_summary(res, advice)})
 
@@ -145,7 +147,7 @@ def cases(req: Dict[str, Any]) -> Dict[str, Any]:
         if not meta_learner.delete_case(cid):
             raise InputError("找不到这条案例")
     elif action != "list":
-        raise InputError("action 须为 list、clear 或 delete")
+        raise InputError("不认识的操作：案例库只支持查看、清空和删除一条")
     cs: List[Dict[str, Any]] = meta_learner.load_cases()
     limit = _num(req, "limit", 200, 1, 5000, int)
     return {"cases": list(reversed(cs))[:limit], "n_cases": len(cs), "min_cases": meta_learner.MIN_CASES,

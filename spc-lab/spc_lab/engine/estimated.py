@@ -81,7 +81,7 @@ def parse_settings(d: Dict[str, Any], dim: int) -> Dict[str, Any]:
     if not 1 <= n <= 25:
         raise ValueError("子组大小 n 须在 1–25 之间")
     if m * n > 50000:
-        raise ValueError("第一阶段观测总数 m·n 不能超过 50000")
+        raise ValueError("第一阶段观测总数（子组数 × 子组大小）不能超过 50000")
     est = d.get("sigma_est") or ("mr" if n == 1 else "sbar")
     if est not in SIGMA_EST:
         raise ValueError("σ 估计方法须为 sd、mr、sbar、rbar 或 pooled")

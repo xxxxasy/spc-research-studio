@@ -4,6 +4,8 @@
 let LANG = (() => { try { return localStorage.getItem("spc-lang") === "en" ? "en" : "zh"; } catch (e) { return "zh"; } })();
 
 const I18N_DICT = {
+  "检测延迟 = 第一次报警的行 − 故障开始的行 + 1：故障的第 1 个点就报警记为 1；漏检的故障段不计入平均延迟。":
+    "Detection delay = first alarm row − fault start row + 1, so an alarm on the first fault point counts as 1; missed fault segments are left out of the mean delay.",
   "SPC 科研控制台": "SPC Research Console", "开源质量统计与科研": "Open-source quality statistics", "工作区": "Workspace",
   "首页": "Home", "模拟与 ARL": "Simulation & ARL", "数据": "Data", "分析": "Analysis", "统计分析": "Statistical analysis",
   "AI 助手": "AI assistant", "更多": "More",
@@ -350,6 +352,10 @@ const I18N_DICT = {
 };
 
 const I18N_RULES = [
+  [/^数据集共 (\d+) 行，其中 (\d+) 行有缺失值，已去掉，实际用了 (\d+) 行。$/, m => `The dataset has ${m[1]} rows; ${m[2]} rows with missing values were dropped, so ${m[3]} rows were used.`],
+  [/^体检完成：(\d+) 行、(\d+) 个数值列(?:（自动识别：(.+?)）)?(?:；没有计入：(.+)（不是过程变量，可在“数值列”里选上）)?。$/,
+    m => `Check-up done: ${m[1]} rows, ${m[2]} numeric column(s)` + (m[3] ? ` (detected: ${m[3].replace(/时间列「(.+?)」/, "time column “$1”").replace(/标签列「(.+?)」/, "label column “$1”").replace(/，/g, ", ")})` : "")
+      + (m[4] ? `; left out: ${m[4].replace(/、/g, ", ")} (not process variables; select them in the column list to include them)` : "") + "."],
   [/^前 (\d+) 点内误报概率$/, m => `False alarm within first ${m[1]} points`],
   [/^粗体为该偏移下数值最小（检出最快）的图，以及与它的成对差在 2 倍标准误以内、视为并列的图（没有做多重比较校正）；δ = 0 一行是用独立随机数复核的在控 ARL₀。把鼠标停在表头上可看控制图的全部参数，停在单元格上可看 SDRL、中位运行长度和马尔可夫链参考值。(?: 故障从第 τ = (\d+) 个点开始，表中为(循环稳态检测延迟（τ 前误报后重置继续）|条件检测延迟)。)?$/,
     m => "Bold marks the chart with the smallest value (fastest detection) at each shift, together with any chart whose paired difference from it is within 2 standard errors, treated as tied (no multiple-comparison adjustment); the δ = 0 row is the in-control ARL₀ re-checked with independent random numbers. Hover over a column header for the chart's full parameters and over a cell for SDRL, median run length and the Markov-chain reference value."

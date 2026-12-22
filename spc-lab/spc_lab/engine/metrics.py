@@ -78,7 +78,7 @@ def to_spc_runs_rows(r: RunLengths, method: str, scenario: str, state: str,
                      phase1_id: Optional[str] = None):
     """转为 spc-runs/1 的逐次记录行（研究笔记本可导入审计）。"""
     if state not in ("IC", "OC"):
-        raise ValueError("state 须为 IC 或 OC")
+        raise ValueError("运行状态须为“在控”或“失控”")
     if state == "OC" and r.tau is None:
         raise ValueError("OC 记录需要 τ")
     rows = []

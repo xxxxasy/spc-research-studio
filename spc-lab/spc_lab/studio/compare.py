@@ -496,4 +496,4 @@ def compare_api(req: Dict[str, Any]) -> Dict[str, Any]:
         return simulation(req)
     if mode == "labeled":
         return labeled(req)
-    raise InputError("mode 须为 simulation 或 labeled")
+    raise InputError("对比方式须为“模拟数据”或“带标签的实际数据”")

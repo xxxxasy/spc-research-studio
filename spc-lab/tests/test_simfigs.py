@@ -261,7 +261,7 @@ class SimFigsWiringTests(unittest.TestCase):
             self.assertEqual(len(body["figures"]["arl"]["charts"][0]["rows"]), 2)
             st, body = post({**UNI, "figures": ["bogus"]})
             self.assertEqual(st, 400)
-            self.assertIn("figures", body["error"])
+            self.assertIn("要画的图", body["error"])   # 报错用中文说明，不露出字段名 figures
         finally:
             srv.shutdown()
             srv.server_close()

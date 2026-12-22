@@ -54,7 +54,7 @@ def _given(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     if g is None:
         return None
     if not isinstance(g, dict) or len(g) > 20:
-        raise InputError("参数值须为 {参数名: 数值}")
+        raise InputError("参数值的格式不对：须为“参数名 → 数值”的对照（最多 20 个参数）")
     return g
 
 
@@ -62,7 +62,7 @@ def _given(req: Dict[str, Any]) -> Optional[Dict[str, Any]]:
 def _data(req: Dict[str, Any], p_default: int, need_phase1: int = 0) -> Dict[str, Any]:
     d = req.get("data") or {"source": "sim"}
     if not isinstance(d, dict):
-        raise InputError("data 格式不对")
+        raise InputError("数据设置的格式不对：请重新选择数据来源（模拟或数据集）")
     if d.get("source", "sim") == "dataset":
         ds = _dataset(d)
         cols = d.get("columns")
@@ -73,6 +73,7 @@ def _data(req: Dict[str, Any], p_default: int, need_phase1: int = 0) -> Dict[str
                 raise InputError(f"列「{c}」不存在或不是数值列")
         X = np.column_stack([ds.numeric(c) for c in cols]).astype(float)
         ok = np.all(np.isfinite(X), axis=1)
+        n_total, n_dropped = int(X.shape[0]), int((~ok).sum())       # 有缺失的行去掉，个数写进结果
         rows = np.nonzero(ok)[0] + 1
         X = X[ok]
         n, p = X.shape
@@ -87,7 +88,7 @@ def _data(req: Dict[str, Any], p_default: int, need_phase1: int = 0) -> Dict[str
             raise InputError("第一阶段数据的协方差矩阵不正定（有变量完全相关或没有波动），请换列或加大第一阶段")
         return {"X": X - mu, "raw": X, "mu": mu, "cov": cov, "names": [str(c) for c in cols], "p": p,
                 "phase1": phase1, "t": [int(r) for r in rows], "source": "dataset",
-                "monitor_from": phase1 + 1}
+                "monitor_from": phase1 + 1, "n_total": n_total, "dropped": n_dropped}
     p = _num(req, "dim", p_default, 2, I.MAX_P, int)
     corr = _num(req, "corr", 0.5, -0.9 / max(1, p - 1) + 1e-9, 0.95)
     T = _num(d, "length", 200, 20, MAX_LEN, int)
@@ -96,7 +97,7 @@ def _data(req: Dict[str, Any], p_default: int, need_phase1: int = 0) -> Dict[str
     seed = _num(d, "seed", 1, 0, 2**31 - 1, int)
     sv = d.get("shift_vars", [0])
     if not isinstance(sv, list) or not all(isinstance(j, int) and 0 <= j < p for j in sv) or len(set(sv)) != len(sv):
-        raise InputError("偏移变量须为变量序号列表（从 0 起）")
+        raise InputError(f"偏移变量须在第 1–{p} 个变量（x1–x{p}）里选，且不能重复")
     cov = I.cs_cov(p, corr)
     X = I.simulate(p, corr, T, tau, sv, delta, seed)[0]
     return {"X": X, "raw": X, "mu": np.zeros(p), "cov": cov, "names": [f"x{j + 1}" for j in range(p)], "p": p,
@@ -176,7 +177,7 @@ def decompose_api(req: Dict[str, Any]) -> Dict[str, Any]:
            "h": _r(h), "h_note": h_note, "alarms": [data["t"][i] for i in idx],
            "at_alarm": _at_alarm(C, idx[:8], data["t"], data["names"]),
            "max_residual": _r(float(np.max(np.abs(res["residual"])))),
-           "data": {k: data[k] for k in ("source", "tau", "shift_vars", "delta", "phase1", "corr") if k in data},
+           "data": {k: data[k] for k in ("source", "tau", "shift_vars", "delta", "phase1", "corr", "n_total", "dropped") if k in data},
            "label": next((m["label"] for m in I.recommended_methods(chk["class"], chk["memoryless"], p)
                           if m["key"] == method), None) if chk else None}
     if chk:
@@ -241,7 +242,7 @@ def model_api(req: Dict[str, Any]) -> Dict[str, Any]:
            "loss": _rl(chart.loss[:: max(1, len(chart.loss) // 200)]), "n_train": int(fit.shape[0]),
            "epochs": int(chart.params.get("epochs", len(chart.loss))), "epochs_run": int(len(chart.loss)),
            "n_holdout": int(hold.shape[0]), "data": {k: data[k] for k in ("source", "tau", "shift_vars", "delta",
-                                                                            "phase1", "corr") if k in data},
+                                                                            "phase1", "corr", "n_total", "dropped") if k in data},
            "h_note": (f"按目标 ARL₀ = {arl0:g}，用{'另外模拟的' if data['source'] == 'sim' else '第一阶段留出的'} {hold.shape[0]} 个在控观测的异常分校准（核密度上尾）"
                       if hold.shape[0] >= 10 else "留出样本太少，用训练集自己的异常分校准，偏乐观"),
            "notes": _model_notes(model)}
@@ -362,7 +363,7 @@ def diagnosis_api(req: Dict[str, Any]) -> Dict[str, Any]:
     return {"method": method, "title": avail[method]["title"], "names": names, "t": t,
             "stat": _rl(np.nan_to_num(stat)), "h": _r(h), "h_note": h_note, "alarms": alarms, "events": out_events,
             "library": library, "coldstart": coldstart,
-            "data": {k: data[k] for k in ("source", "tau", "shift_vars", "delta", "phase1", "corr") if k in data},
+            "data": {k: data[k] for k in ("source", "tau", "shift_vars", "delta", "phase1", "corr", "n_total", "dropped") if k in data},
             "notes": ["这个统计量来自本机插件：代码只在你的电脑上，控制台不会提交或上传它。",
                       "输入先减去第一阶段估计的均值；白化方式由统计量自己决定。"]}
 

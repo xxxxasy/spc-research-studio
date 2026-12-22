@@ -514,4 +514,4 @@ def _calibrate(process, chart, target, tolerance, method, seed, chart_index, n_r
         return calibrate_mc_bisect(process, chart, target, tolerance, n_runs, max_runs, seed, chart_index, horizon)
     if method == "robbins_monro":
         return calibrate_robbins_monro(process, chart, target, tolerance, n_runs, max_runs, seed, chart_index, horizon)
-    raise ValueError(f"校准方法须为 {'、'.join(METHODS)} 之一")
+    raise ValueError("校准方法须为“蒙特卡洛二分”“Robbins–Monro 随机逼近”或“马尔可夫链”之一")

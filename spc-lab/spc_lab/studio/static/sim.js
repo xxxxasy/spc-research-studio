@@ -303,7 +303,7 @@ function renderKnownArl(res, out) {
   const statusText = { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" };
   res.results.forEach(r => {
     const tr = el("tr");
-    tr.append(el("td", {}, r.ml ? `${r.name}（训练 N=${r.ml.n_train}）` : r.name), el("td", {}, r.h.toFixed(3)),
+    tr.append(el("td", { title: r.name }, r.ml ? `${r.display || r.name}（训练 N=${r.ml.n_train}）` : (r.display || r.name)), el("td", {}, r.h.toFixed(3)),
               el("td", {}, `${r.arl0.toFixed(1)} ± ${(r.arl0_mcse ?? 0).toFixed(1)}`),
               el("td", { class: r.status, title: r.pass_band != null ? `通过带 ±${r.pass_band.toFixed(1)}` : "" },
                  (statusText[r.status] || r.status) + (r.pass_band != null ? `（±${r.pass_band.toFixed(1)}）` : "")));
@@ -326,7 +326,7 @@ function renderKnownArl(res, out) {
   const ml = res.results.filter(r => r.ml);
   if (ml.length) {
     const ul = el("ul", { class: "small" });
-    ml.forEach(r => ul.append(el("li", {}, `${r.name}：${r.ml.note}`)));
+    ml.forEach(r => ul.append(el("li", {}, `${r.display || r.name}：${r.ml.note}`)));
     out.append(ul);
   }
   if (res.warnings.length) {

@@ -13,7 +13,7 @@ from collections import OrderedDict
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from .. import securestore
-from ..api import InputError
+from ..api import InputError, bad_request
 from ._base import (
     AI_OUTPUT_TOKENS, MAX_PDF_BYTES, MAX_QUEUE, MAX_TEXT_CHARS, PENDING, PROMPT_VERSION, SNIPPET_BUDGET, SOURCES,
     _LOCK, _atomic_write, cache_dir, cards_dir, parse_front_matter, queue_file, safe_id)
@@ -559,7 +559,7 @@ def queue_add(req: Dict[str, Any]) -> List[Dict[str, Any]]:
     if req.get("pdf_base64"):
         b64 = req["pdf_base64"]
         if not isinstance(b64, str):
-            raise InputError("PDF 须为 base64 文字")
+            raise bad_request("PDF 文件的编码不对")
         if len(b64) > MAX_PDF_BYTES * 4 // 3 + 16:
             raise InputError("PDF 超过 40 MB")
         try:

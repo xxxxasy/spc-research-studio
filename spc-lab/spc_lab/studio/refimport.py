@@ -44,7 +44,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import demo, knowledge as K, netsafe, resources, securestore
-from .api import InputError
+from .api import InputError, bad_request
 
 MAX_REF_TEXT = 10 * 1024 * 1024      # 一个文献文件的上限
 MAX_RECORDS = 500                    # 一次最多导入多少条
@@ -703,7 +703,7 @@ def refs_api(req: Dict[str, Any]) -> Dict[str, Any]:
         from . import refsync
         return refsync.export_refs(req)
     if action not in ("parse", "import"):
-        raise InputError("action 须为 parse、import 或 export")
+        raise bad_request("文献导入的操作")
     fmt, recs = parse_refs(req.get("text"), req.get("fmt") or "auto")
     if len(recs) > MAX_RECORDS:
         raise InputError(f"一次最多导入 {MAX_RECORDS} 条；请把文件拆小一些")
@@ -720,7 +720,7 @@ def refs_api(req: Dict[str, Any]) -> Dict[str, Any]:
     picks = req.get("picks")
     if picks is not None:
         if not isinstance(picks, list) or not all(isinstance(x, int) and not isinstance(x, bool) for x in picks):
-            raise InputError("picks 须为条目序号列表")
+            raise bad_request("选中的条目")
         chosen = sorted({x for x in picks if 0 <= x < len(recs)})
     else:
         chosen = list(range(len(recs)))
@@ -1125,7 +1125,7 @@ def zotero_api(req: Dict[str, Any]) -> Dict[str, Any]:
         out.update(added=[K._public_item(i) for i in items], skipped_dups=skipped, with_pdf=pdfs, notes=notes[:20],
                    file_denied=file_denied)
         return out
-    raise InputError("action 须为 status、test、config、forget、groups、collections、items、keys 或 import")
+    raise bad_request("Zotero 的操作")
 
 
 # ====================================================================== Obsidian
@@ -1403,7 +1403,7 @@ def obsidian_export(req: Dict[str, Any]) -> Dict[str, Any]:
         chosen = [c for c in cards.values() if not c["builtin"]]
     else:
         if not isinstance(ids, list) or not all(isinstance(x, str) for x in ids):
-            raise InputError("ids 须为卡片编号列表")
+            raise bad_request("卡片编号列表")
         chosen = [cards[i] for i in ids if i in cards]
     if not chosen:
         raise InputError("没有可导出的卡片（默认只导出你自己的卡片；内置卡片请勾选后导出）")
@@ -1480,7 +1480,7 @@ def obsidian_api(req: Dict[str, Any]) -> Dict[str, Any]:
         return refsync.zip_import(req)
     if action == "export_zip":     # 卡片 → Obsidian 知识库 .zip（下载）
         return refsync.vault_zip(req)
-    raise InputError("action 须为 status、list、import、export、zip_list、zip_import 或 export_zip")
+    raise bad_request("Obsidian 的操作")
 
 
 ROUTES: Dict[str, Any] = {

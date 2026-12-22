@@ -24,7 +24,7 @@ from xml.sax.saxutils import escape
 
 import numpy as np
 
-from .api import InputError
+from .api import InputError, bad_request
 from .store import STORE, DataError
 
 MAX_ITEMS = 100
@@ -50,7 +50,7 @@ def _x(v: Any, limit: int = MAX_TEXT) -> str:
 
 def _b64(data: Any, what: str) -> bytes:
     if not isinstance(data, str):
-        raise InputError(f"{what}须为 base64 文字")
+        raise bad_request(f"{what}的编码不对")
     if data.startswith("data:"):
         data = data.split(",", 1)[-1]
     if len(data) > MAX_IMAGE * 4 // 3 + 16:

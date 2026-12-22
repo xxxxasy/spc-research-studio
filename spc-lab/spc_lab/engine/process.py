@@ -73,6 +73,12 @@ FAULT_PARAMS = {
 FAULT_EXTRA_FIELDS = ("period", "spike_prob", "mix_prob", "phi_new", "shape_df", "corr_new", "vars",
                       "var_deltas", "seq_gap")
 NOISE_TYPES = ("normal", "t", "gamma", "lognormal")
+# 报错里用的故障中文名（与界面一致，不露出内部代码）
+FAULT_ZH = {"none": "无故障", "mean_shift": "均值阶跃偏移", "sd_scale": "标准差放大/减小", "variance_scale": "方差放大/减小",
+            "drift": "线性漂移", "cyclic": "周期波动", "spike": "间歇性离群点", "mixture": "分层/混合",
+            "sawtooth": "系统性交替（锯齿）", "quad_drift": "二次漂移（加速）", "exp_drift": "指数漂移",
+            "ar_change": "自相关改变", "shape_change": "分布形状改变（厚尾）", "meas_error": "测量误差增大",
+            "corr_change": "相关结构改变", "sparse_shift": "稀疏偏移（指定变量）", "sequential": "依次传播偏移"}
 
 
 @dataclass(frozen=True)
@@ -99,17 +105,17 @@ class ProcessSpec:
         if self.noise == "t" and not self.df > 2:
             raise ValueError("t 分布自由度须 > 2 才有有限方差")
         if self.noise == "gamma" and not self.gamma_shape > 0:
-            raise ValueError("gamma 形状参数须 > 0")
+            raise ValueError("伽马分布的形状参数须大于 0")
         if self.noise == "lognormal" and not 0 < self.lognorm_sigma <= 2:
             raise ValueError("对数正态的 σ 须在 (0, 2] 之间")
         if self.burn_in < 0:
-            raise ValueError("burn_in 不能为负")
+            raise ValueError("预热期长度不能为负")
         if not (isinstance(self.dim, int) and 1 <= self.dim <= 50):
-            raise ValueError("变量个数 dim 须为 1–50 的整数")
+            raise ValueError("变量个数须为 1–50 的整数")
         if self.corr_type not in ("equi", "ar1"):
-            raise ValueError("corr_type 须为 equi 或 ar1")
+            raise ValueError("相关结构须为“等相关”或“AR(1) 型”")
         if self.shift_dir not in ("first", "all"):
-            raise ValueError("shift_dir 须为 first 或 all")
+            raise ValueError("偏移方向须为“只偏移第 1 个变量”或“所有变量”")
         if self.dim > 1:
             lo = -1.0 / (self.dim - 1) if self.corr_type == "equi" else -1.0
             if not lo < self.corr < 1:
@@ -172,59 +178,59 @@ class FaultSpec:
 
     def __post_init__(self):
         if self.type not in FAULT_TYPES:
-            raise ValueError(f"不支持的故障类型 {self.type}")
+            raise ValueError(f"不认识的故障类型「{self.type}」")
         if not (isinstance(self.tau, int) and self.tau >= 1):
             raise ValueError("τ 须为 ≥1 的整数")
         if self.type in SCALE_FAULTS and self.delta <= -1:
             raise ValueError("尺度故障要求 δ > -1")
         if self.type in ("drift", "quad_drift", "exp_drift") and self.drift_period <= 0:
-            raise ValueError("drift_period 须为正")
+            raise ValueError("漂移周期须大于 0")
         if self.type == "cyclic" and not self.period > 2:
-            raise ValueError("周期 period 须 > 2（周期 ≤ 2 时正弦项在整数时刻恒为 0）")
+            raise ValueError("周期须大于 2（周期 ≤ 2 时正弦项在整数时刻恒为 0）")
         if self.type == "spike" and not 0 < self.spike_prob <= 1:
-            raise ValueError("离群点概率 spike_prob 须在 (0, 1] 之间")
+            raise ValueError("离群点概率须大于 0、不超过 1")
         if self.type == "mixture" and not 0 < self.mix_prob <= 1:
-            raise ValueError("混合概率 mix_prob 须在 (0, 1] 之间")
+            raise ValueError("混合概率须大于 0、不超过 1")
         if self.type == "ar_change" and not abs(self.phi_new) < 1:
-            raise ValueError("新的 AR 系数 phi_new 须满足 |phi_new| < 1")
+            raise ValueError("新的自相关系数 φ 须在 −1 和 1 之间（不含端点）")
         if self.type == "shape_change" and not self.shape_df > 2:
-            raise ValueError("shape_df 须 > 2 才有有限方差")
+            raise ValueError("形状参数（自由度）须大于 2 才有有限方差")
         if self.type == "corr_change" and not -1 < self.corr_new < 1:
-            raise ValueError("新的相关系数 corr_new 须在 (-1, 1) 之间")
+            raise ValueError("新的相关系数须在 −1 和 1 之间（不含端点）")
         if self.type == "meas_error" and self.delta < 0:
             raise ValueError("测量误差的标准差 δ 不能为负")
         if self.type == "sequential" and not (isinstance(self.seq_gap, int) and self.seq_gap >= 1):
-            raise ValueError("seq_gap 须为 ≥1 的整数")
+            raise ValueError("序列间隔须为 ≥ 1 的整数")
         # vars / var_deltas：转成元组，保持 frozen 数据类可哈希
         if self.vars is not None:
             try:
                 v = tuple(int(i) for i in self.vars)
             except (TypeError, ValueError):
-                raise ValueError("vars 须为变量下标（整数）列表")
+                raise ValueError("指定变量须为变量编号（整数）列表")
             if any(int(a) != a for a in self.vars if isinstance(a, float)):
-                raise ValueError("vars 须为整数下标")
+                raise ValueError("指定变量须为整数编号")
             if not v:
                 v = None
             elif min(v) < 0 or len(set(v)) != len(v):
-                raise ValueError("vars 须为不重复的非负整数下标（0 起算）")
+                raise ValueError("指定变量须为不重复的变量编号")
             object.__setattr__(self, "vars", v)
         if self.vars is not None and self.type not in VARS_FAULTS:
-            raise ValueError(f"{self.type} 故障不支持指定变量 vars")
+            raise ValueError(f"“{FAULT_ZH.get(self.type, self.type)}”故障不能只作用在指定变量上")
         if self.type in ("sparse_shift", "sequential") and self.vars is None:
-            raise ValueError(f"{self.type} 故障须用 vars 指定变量")
+            raise ValueError(f"“{FAULT_ZH.get(self.type, self.type)}”故障需要指定至少一个变量")
         if self.var_deltas is not None:
             try:
                 w = tuple(float(a) for a in self.var_deltas)
             except (TypeError, ValueError):
-                raise ValueError("var_deltas 须为数字列表")
+                raise ValueError("各变量的偏移大小须为数字列表")
             if self.vars is None:
-                raise ValueError("给出 var_deltas 时须同时给出 vars")
+                raise ValueError("给出各变量的偏移大小时，须同时指定是哪几个变量")
             if self.type not in MEAN_FAULTS:
-                raise ValueError("var_deltas 只用于均值类故障")
+                raise ValueError("各变量的偏移大小只用于均值类故障（阶跃、漂移、周期波动等）")
             if len(w) != len(self.vars):
-                raise ValueError("var_deltas 须与 vars 等长")
+                raise ValueError("各变量偏移大小的个数须与指定变量的个数相同")
             if not all(np.isfinite(w)) or not any(a != 0 for a in w):
-                raise ValueError("var_deltas 须为有限数字且不能全为 0")
+                raise ValueError("各变量的偏移大小须为有限数字，且不能全为 0")
             object.__setattr__(self, "var_deltas", w)
 
     @classmethod
@@ -266,20 +272,20 @@ class FaultSpec:
         """检查故障与过程是否匹配（变量下标、多元专用故障、新相关矩阵正定），不匹配时抛 ValueError。"""
         p = process.dim
         if self.type in MULTIVARIATE_ONLY and p == 1:
-            raise ValueError(f"{self.type} 故障只用于多元过程（变量个数 ≥ 2）")
+            raise ValueError(f"“{FAULT_ZH.get(self.type, self.type)}”故障只用于多元过程（变量个数 ≥ 2）")
         if self.vars is not None and max(self.vars) >= p:
-            raise ValueError(f"vars 中的变量下标须在 0–{p - 1} 之间")
+            raise ValueError(f"指定变量须在第 1–{p} 个变量之间")
         if self.type == "corr_change" and self.vars is not None:
             if len(self.vars) != 2:
                 raise ValueError("相关变化指定变量时须恰好给出两个变量（一对）")
             try:
                 np.linalg.cholesky(self.new_covariance(process))
             except np.linalg.LinAlgError:
-                raise ValueError("把这一对变量的相关系数改成 corr_new 后协方差矩阵不正定，请换一个值")
+                raise ValueError("把这一对变量的相关系数改成新值后协方差矩阵不正定，请换一个新的相关系数")
         elif self.type == "corr_change":
             lo = -1.0 / (p - 1) if process.corr_type == "equi" else -1.0
             if not lo < self.corr_new < 1:
-                raise ValueError(f"新的相关系数 corr_new 须在 ({lo:g}, 1) 之间，协方差矩阵才正定")
+                raise ValueError(f"新的相关系数须在 {lo:g} 和 1 之间（不含端点），协方差矩阵才正定")
 
     def new_covariance(self, process: "ProcessSpec") -> np.ndarray:
         """corr_change 之后的协方差：指定一对变量时只改这一对，否则整体换成 corr_new。"""

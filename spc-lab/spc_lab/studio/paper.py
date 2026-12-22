@@ -46,7 +46,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import notebook, report, securestore
-from .api import InputError
+from .api import InputError, bad_request
 
 FORMAT = "spc-paper"
 VERSION = 1
@@ -209,7 +209,7 @@ def _clean_block(b: Any) -> Dict[str, Any]:
         heads = b.get("headers") or []
         rows = b.get("rows") or []
         if not isinstance(heads, list) or not isinstance(rows, list):
-            raise InputError("表格的 headers / rows 须为列表")
+            raise bad_request("表格的表头或行")
         if len(heads) > MAX_COLS or len(rows) > MAX_ROWS:
             raise InputError(f"表格最多 {MAX_ROWS} 行、{MAX_COLS} 列")
         out["headers"] = [_s(h, 300, False) for h in heads]
@@ -274,13 +274,13 @@ def clean_paper(d: Any) -> Tuple[Dict[str, Any], List[str]]:
     lang = "en" if d.get("lang") == "en" else "zh"
     src = {c.get("key"): c for c in (d.get("chapters") or []) if isinstance(c, dict)}
     if d.get("chapters") is not None and not isinstance(d.get("chapters"), list):
-        raise InputError("chapters 须为列表")
+        raise bad_request("章节列表")
     chapters = []
     for key, zh, en in CHAPTERS:
         c = src.get(key) or {}
         blocks = c.get("blocks") or []
         if not isinstance(blocks, list):
-            raise InputError("每章的 blocks 须为列表")
+            raise bad_request("章节内容")
         if len(blocks) > MAX_BLOCKS:
             raise InputError(f"每章最多 {MAX_BLOCKS} 个块")
         title = _s(c.get("title"), 120, False) or (en if lang == "en" else zh)
@@ -607,7 +607,7 @@ def autofill_method(mid: Any = None, chart: Any = None, calibration: Any = None,
         from . import method_api
         m = method_api._get(mid)
         if calibration is not None and not isinstance(calibration, dict):
-            raise InputError("calibration 须为 {h, arl0, …}")
+            raise bad_request("校准结果")
         t = method_api.methods_text(m, calibration)
         prefix = re.sub(r"[^A-Za-z0-9]", "", str(mid))[-8:] or "m"
         blocks = _latex_to_blocks(t["zh" if zh else "en"], prefix)
@@ -1660,7 +1660,7 @@ def _rasters(req_rasters: Any) -> Dict[str, Dict[str, bytes]]:
     if req_rasters in (None, ""):
         return out
     if not isinstance(req_rasters, dict) or len(req_rasters) > 200:
-        raise InputError("rasters 须为 {图键: {png, jpeg}}，最多 200 张")
+        raise bad_request("图片（最多 200 张）")
     for k, v in req_rasters.items():
         if not isinstance(k, str) or not _KEY_RE.match(k) or not isinstance(v, dict):
             continue

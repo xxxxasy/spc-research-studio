@@ -46,12 +46,61 @@ class _B:
                 self.alt(*phrase(key, i, **kw))
 
     def out(self) -> Dict[str, Any]:
+        # 解读文字只用 Unicode：报告、AI 摘要、复制出去的纯文本里不会出现 $\sigma_z$ 这样的 LaTeX 源码（第 45 条）
+        for lang in self.d.values():
+            lang["headline"] = plain_math(lang["headline"])
+            for k in ("findings", "cautions", "next"):
+                lang[k] = [plain_math(x) for x in lang[k]]
+            lang["checks"] = [[ok, plain_math(t)] for ok, t in lang["checks"]]
+        alt = self.extra.get("alt")
+        if alt:
+            for k in alt:
+                alt[k] = [plain_math(x) for x in alt[k]]
         res = {"level": self.level, **self.d}
         alt = self.extra.get("alt")
         if alt and alt["zh"]:  # 只有写了“另一种说法”时才多出 alt 字段，旧结果的结构不变
             for lang in ("zh", "en"):
                 res[lang] = dict(res[lang], alt=list(dict.fromkeys(alt[lang])))
         return res
+
+
+_GREEK = {"alpha": "α", "beta": "β", "gamma": "γ", "delta": "δ", "epsilon": "ε", "varepsilon": "ε", "zeta": "ζ", "eta": "η",
+          "theta": "θ", "kappa": "κ", "lambda": "λ", "mu": "μ", "nu": "ν", "xi": "ξ", "pi": "π", "rho": "ρ", "sigma": "σ",
+          "tau": "τ", "phi": "φ", "varphi": "φ", "chi": "χ", "psi": "ψ", "omega": "ω", "Gamma": "Γ", "Delta": "Δ",
+          "Theta": "Θ", "Lambda": "Λ", "Sigma": "Σ", "Phi": "Φ", "Psi": "Ψ", "Omega": "Ω",
+          "pm": "±", "times": "×", "cdot": "·", "le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "ne": "≠", "neq": "≠",
+          "approx": "≈", "infty": "∞", "to": "→", "sqrt": "√", "ldots": "…", "dots": "…"}
+_SUB = dict(zip("0123456789+-=()aehijklmnoprstuvx", "₀₁₂₃₄₅₆₇₈₉₊₋₌₍₎ₐₑₕᵢⱼₖₗₘₙₒₚᵣₛₜᵤᵥₓ"))
+_SUP = dict(zip("0123456789+-=()in", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻⁼⁽⁾ⁱⁿ"))
+
+
+def _tex_plain(t: str) -> str:
+    import re
+    t = re.sub(r"\\(mathrm|mathbf|text|operatorname|boldsymbol|mathit)\{([^{}]*)\}", r"\2", t)
+    t = re.sub(r"\\bar\{([^{}]*)\}", lambda m: m.group(1) + "\u0304", t)
+    t = re.sub(r"\\hat\{([^{}]*)\}", lambda m: m.group(1) + "\u0302", t)
+    t = re.sub(r"\\tilde\{([^{}]*)\}", lambda m: m.group(1) + "\u0303", t)
+    t = re.sub(r"\\([A-Za-z]+)", lambda m: _GREEK.get(m.group(1), m.group(1)), t)
+
+    def script(m, table, mark):
+        body = m.group(1) if m.group(1) is not None else m.group(2)
+        core = body.replace("\u0304", "").replace("\u0302", "").replace("\u0303", "")
+        if core and all(ch in table for ch in core):
+            return "".join(table[ch] for ch in core) + body[len(core):] if body.startswith(core) else body
+        return mark + body
+    t = re.sub(r"_\{([^{}]*)\}|_([A-Za-z0-9])", lambda m: script(m, _SUB, "_"), t)
+    t = re.sub(r"\^\{([^{}]*)\}|\^([A-Za-z0-9])", lambda m: script(m, _SUP, "^"), t)
+    t = t.replace("{", "").replace("}", "").replace("\\,", " ").replace("\\ ", " ")
+    return re.sub(r"(?<=[±×·]) +", "", t)
+
+
+def plain_math(s: Any) -> Any:
+    """把文字里的 $…$ 行内公式换成 Unicode 纯文本（$\\sigma_z$ → σ_z，$\\pm 3\\sigma_z$ → ±3σ_z，$\\sigma_{\\bar{x}}$ → σₓ̄）。
+    没有 $ 的文字原样返回。"""
+    if not isinstance(s, str) or "$" not in s:
+        return s
+    import re
+    return re.sub(r"(?<!\\)\$([^$]+)\$", lambda m: _tex_plain(m.group(1)), s)
 
 
 def _f(v: Any, d: int = 3) -> str:
@@ -66,6 +115,19 @@ def _f(v: Any, d: int = 3) -> str:
     if x != 0 and (abs(x) < 1e-3 or abs(x) >= 1e5):
         return f"{x:.2e}"
     return f"{x:.{d}f}".rstrip("0").rstrip(".") if "." in f"{x:.{d}f}" else f"{x:.{d}f}"
+
+
+def pct_text(v: Any, d: int = 1) -> str:
+    """比例写成百分数：一般保留 d 位小数；很小的正数（显示出来会是 0.0%）改为 2 位有效数字，
+    例如 0.000401 → 0.040%，不再显示成 0.0%（第 40、46 条）。"""
+    if v is None:
+        return "—"
+    x = 100 * float(v)
+    if x != x:
+        return "—"
+    if 0 < abs(x) < 0.5 * 10 ** (-d):
+        return "< 0.0001%" if abs(x) < 1e-4 else f"{x:#.2g}%"
+    return f"{x:.{d}f}%"
 
 
 def _p(p: Optional[float]) -> str:

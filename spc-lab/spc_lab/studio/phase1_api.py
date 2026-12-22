@@ -90,7 +90,16 @@ def _display(c, full: bool = False) -> str:
             items = [(k, v) for k, v in items if k not in defaults or v != defaults[k]]
         ps = ", ".join(f"{k}={_fmt_param(v)}" for k, v in items)
         return f"{title}（{ps}）" if ps else str(title)
-    return {"shewhart": "Shewhart 单值/均值图", "ewma": f"EWMA（λ={c.lam:g}）", "cusum": f"CUSUM（k={c.k:g}）"}[c.type]
+    if getattr(c, "name", None):
+        return str(c.name)                   # 用户自己起的名字
+    base = {"shewhart": "Shewhart 单值/均值图", "ewma": f"EWMA（λ={c.lam:g}）", "cusum": f"CUSUM（k={c.k:g}）"}.get(c.type)
+    if base is None:
+        return c.label()                     # 插件等：没有登记的中文名，用原名
+    if c.type == "ewma" and getattr(c, "limits", "steady") == "time":
+        base = f"EWMA（λ={c.lam:g}，时变控制限）"
+    if c.type == "cusum" and getattr(c, "headstart", 0):
+        base = f"CUSUM（k={c.k:g}，起始值 {c.headstart:g}）"
+    return ("残差 " + base) if getattr(c, "residual", False) else base
 
 
 def _settings(req: Dict[str, Any], dim: int) -> Dict[str, Any]:
@@ -115,7 +124,7 @@ def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
     target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
     precision = req.get("precision", "fast")
     if precision not in estimated.PRECISION:
-        raise InputError("精度须为 fast、std 或 fine")
+        raise InputError("精度须为“快速”“标准”或“精细”")
     st = _settings(req, process.dim)
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     names = [_display(c) for c in charts]
@@ -150,7 +159,7 @@ def phase1_size(req: Dict[str, Any]) -> Dict[str, Any]:
     level = _num(req, "level", 0.1, 0.01, 1.0)
     precision = req.get("precision", "fast")
     if precision not in estimated.PRECISION:
-        raise InputError("精度须为 fast、std 或 fine")
+        raise InputError("精度须为“快速”“标准”或“精细”")
     try:
         out = estimated.phase1_size(process, chart, target, st, crit, level, _num(req, "seed", 1, 0, 2**31 - 1, int),
                                     precision, m_max=_num(req, "m_max", 5000, 10, 20000, int))

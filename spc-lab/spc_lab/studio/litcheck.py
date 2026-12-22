@@ -313,7 +313,7 @@ def litcheck(req: Dict[str, Any]) -> Dict[str, Any]:
     try:
         n = int(req.get("max_results") or 8)
     except (TypeError, ValueError):
-        raise InputError("max_results 须为整数")
+        raise InputError("最多返回的条数须为整数", field="max_results")
     n = max(1, min(25, n))
     status: Dict[str, Dict[str, Any]] = {}
     lists: List[List[Dict[str, Any]]] = []

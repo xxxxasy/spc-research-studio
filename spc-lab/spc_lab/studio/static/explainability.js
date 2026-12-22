@@ -213,6 +213,13 @@ function xplData() {
 }
 
 // ---------------------------------------------------------------- 画图
+// 数据集模式下有缺失值的行被去掉了：写明去掉多少行、实际用了多少行（没有缺失时不显示）
+function xplDroppedNote(r) {
+  const d = r && r.data;
+  if (!d || !d.dropped) return null;
+  return el("p", { class: "xpl-note xpl-dropped" }, `数据集共 ${d.n_total} 行，其中 ${d.dropped} 行有缺失值，已去掉，实际用了 ${d.n_total - d.dropped} 行。`);
+}
+
 function xplStacked(C, names, { height = 220, markers = [], tau, residual } = {}) {
   const W = 760, H = height, L = 46, R = 16, T = 10, B = 24, n = C.length, p = names.length;
   const pos = C.map(r => r.reduce((a, v) => a + Math.max(0, v || 0), 0) + Math.max(0, residual ? residual[C.indexOf(r)] || 0 : 0));
@@ -324,6 +331,7 @@ async function xplDecompose() {
     const r = await post("/api/interpret/decompose", body);
     btn.disabled = false; msg.textContent = "";
     out.innerHTML = "";
+    { const dn = xplDroppedNote(r); if (dn) out.append(dn); }
     const tau = r.data && r.data.source === "sim" ? r.data.tau : undefined;
     const idx = r.alarms.map(t => r.t.indexOf(t) + 1);
     const head = el("p");
@@ -366,6 +374,7 @@ async function xplModel() {
     const r = await post("/api/interpret/model", body);
     btn.disabled = false; msg.textContent = "";
     out.innerHTML = "";
+    { const dn = xplDroppedNote(r); if (dn) out.append(dn); }
     const tau = r.data && r.data.source === "sim" ? r.data.tau : undefined;
     const idx = r.alarms.map(t => r.t.indexOf(t) + 1);
     // 写明实际训练了多少轮（训练轮数不合法时后端会拒绝，不会悄悄换成默认值）
@@ -438,6 +447,7 @@ async function xplStatline() {
     const r = await post("/api/interpret/diagnosis", body);
     btn.disabled = false; msg.textContent = "";
     out.innerHTML = "";
+    { const dn = xplDroppedNote(r); if (dn) out.append(dn); }
     const tau = r.data && r.data.source === "sim" ? r.data.tau : undefined;
     const idx = r.alarms.map(t => r.t.indexOf(t) + 1).filter(i => i > 0);
     out.append(el("h3", {}, XPL_T("统计量与控制限")), linePlot(r.stat, { h: r.h, tau, markers: idx, color: "var(--c1, #0072B2)" }),

@@ -133,7 +133,7 @@ def calibrate_target(process: ProcessSpec, chart: ChartSpec, criterion: str = "a
         if window is None:
             raise ValueError("误报概率准则需要窗口长度 m")
         return calibrate_false_alarm(process, chart, window, target, n, seed, chart_index)
-    raise ValueError(f"校准准则须为 {'、'.join(CRITERIA)} 之一")
+    raise ValueError("校准准则须为“平均运行长度”“中位运行长度”“运行长度分位数”或“窗口内误报概率”之一")
 
 
 # ====================================================================== 解析核对

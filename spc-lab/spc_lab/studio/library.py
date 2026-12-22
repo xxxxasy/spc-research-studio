@@ -25,7 +25,7 @@ from typing import Any, Dict, List, Optional
 import numpy as np
 
 from . import securestore
-from .api import InputError
+from .api import InputError, bad_request
 from .store import MAX_CELLS, MAX_DATASETS, STORE, Dataset, DataError
 
 FORMAT = "spc-dataset"
@@ -544,7 +544,7 @@ def prefs_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
     if "auto_save_imports" in req:
         v = req["auto_save_imports"]
         if not isinstance(v, bool):
-            raise InputError("auto_save_imports 须为 true 或 false")
+            raise bad_request("“导入时自动保存”须为开或关")
         cur["auto_save_imports"] = v
         with _LOCK:
             try:
