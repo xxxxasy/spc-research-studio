@@ -569,6 +569,8 @@ def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
             raise InputError(f"列「{c}」不是数值列")
     X = np.column_stack([ds.numeric(c) for c in cols])
     n = X.shape[0]
+    if n - 1 < max(10, len(cols) + 2):   # 数据本身太少：先说清，不报“参考数据行数须在 10 到 0 之间”
+        raise InputError(f"数据只有 {n} 行，太少：参考数据至少要 {max(10, len(cols) + 2)} 行，之后还要有监控数据")
     labels = row_labels = None
     if req.get("label"):
         if not isinstance(req["label"], str) or req["label"] not in ds.columns:

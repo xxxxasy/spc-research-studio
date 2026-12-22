@@ -153,8 +153,12 @@ def dispatch(method: str, path: str, body: Any = None, filename: str = "") -> Tu
             body = bytes(body).decode("utf-8")
         limit = server.BIG_BODY.get(path, server.MAX_BODY)
         if isinstance(body, str):
-            if not 0 < len(body.encode("utf-8")) <= limit:
-                return 413, _json({"error": "请求体为空或过大"})
+            size = len(body.encode("utf-8"))
+            if size == 0:
+                return 413, _json({"error": "请求内容是空的，请刷新页面后再试"})
+            if size > limit:
+                return 413, _json({"error": f"这次提交的内容有 {server._size_text(size)}，超过了 {server._size_text(limit)} 的上限。"
+                                            "请减少内容（例如少放几张图、分几次提交）后再试。"})
             req = json.loads(body)
         else:
             req = body

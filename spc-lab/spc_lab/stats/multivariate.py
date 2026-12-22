@@ -93,6 +93,8 @@ def hotelling(X: Any, names: Sequence[str], phase: str = "phase1", ref_rows: Opt
         if ref_rows is None:
             raise StatsError("第二阶段需要指定参考数据的行数")
         ref_rows = int(ref_rows)
+        if n - 1 < p + 2:   # 数据本身太少：不说“须在 5 到 0 之间”这种自相矛盾的话
+            raise StatsError(f"数据只有 {n} 行，太少：{p} 个变量的第二阶段至少要 {p + 3} 行（参考数据 {p + 2} 行，之后还要有监控数据）")
         if not p + 2 <= ref_rows < n:
             raise StatsError(f"参考数据行数须在 {p + 2} 到 {n - 1} 之间")
         ref_mask = (idx < ref_rows) & ok
@@ -205,6 +207,8 @@ def pca_monitor(X: Any, names: Sequence[str], ref_rows: Optional[int] = None, n_
     if not 0 < alpha < 0.5:
         raise StatsError("α 须在 0 到 0.5 之间")
     m0 = n if ref_rows is None else int(ref_rows)
+    if n < p + 2:
+        raise StatsError(f"数据只有 {n} 行，太少：{p} 个变量至少要 {p + 2} 行")
     if not p + 2 <= m0 <= n:
         raise StatsError(f"参考数据行数须在 {p + 2} 到 {n} 之间")
     ref = (np.arange(n) < m0) & ok

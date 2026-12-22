@@ -274,7 +274,10 @@ $("doImport").onclick = async () => {
 function dpImportNotice(d, lib) {
   const old = $("impSaveNote"); if (old) old.remove();
   const box = el("div", { id: "impSaveNote", class: "dp-savenote", role: "status" });
-  if (lib.saved) {
+  if (lib.saved && lib.duplicate) {
+    box.className = "dp-savenote ok";
+    box.append(el("span", {}, `${dpT("“我的数据集”里已有内容相同的一份，没有重复保存")}：${lib.saved.name}`));
+  } else if (lib.saved) {
     box.className = "dp-savenote ok";
     box.append(el("span", {}, `${dpT("已自动保存到“我的数据集”")}：${lib.saved.name}${dpT("。关掉控制台也不会丢，下次打开自动放回。")}`));
   } else {
@@ -641,6 +644,7 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "已自动保存到“我的数据集”": "Saved automatically to “My datasets”",
   "。关掉控制台也不会丢，下次打开自动放回。": ". It stays after you close the console and comes back next time.",
   "已导入，但还没保存：关掉控制台会丢失。": "Imported, but not saved yet: it will be lost when you close the console.",
+  "“我的数据集”里已有内容相同的一份，没有重复保存": "“My datasets” already has an identical copy, so it was not saved again",
   "自动保存没成功：": "Automatic save failed: ", "已保存到“我的数据集”": "Saved to “My datasets”",
   "将要使用的生成参数": "Settings that will be used", "过程：": "Process: ", "故障：": "Fault: ", "生成参数": "Generation settings",
   "名称里写着“基线/在控/无故障”，但这份数据带故障。请改名称，或把故障改成“无故障”。": "The name says baseline / in control, but these data contain a fault. Change the name or set the fault to “No fault”.",

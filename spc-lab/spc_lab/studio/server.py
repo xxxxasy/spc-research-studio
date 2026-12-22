@@ -14,6 +14,7 @@ import logging
 import os
 import secrets
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -65,8 +66,15 @@ def _build_id() -> str:
 
 BUILD_ID = _build_id()
 MAX_BODY = 64 * 1024
+# 带图片的报告和项目文件可以更大（仍只在本机传输）
+BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
+            "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
+            "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY, **method_api.BIG_BODY,
+            **paper_api.BIG_BODY, **profile.BIG_BODY, **projectx.BIG_BODY, **repro_api.BIG_BODY, **knowledge_api.BIG_BODY, **refimport.BIG_BODY, **roadmap.BIG_BODY,
+            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024, **interpret_api.BIG_BODY, **local_plugins.BIG_BODY, **plugin_guard.BIG_BODY, **desktop_io.BIG_BODY}
 DRAIN_MAX = 256 * 1024 * 1024   # 超过上限的请求体：这么大以内的先读掉丢弃再回 413（免得连接被重置、网页收不到提示）
 BODY_TIMEOUT = 20               # 读请求体时每次等待的秒数：发得比 Content-Length 少的连接 20 秒后关掉
+DRAIN_SECONDS = 10              # 拒收的请求体最多花这么久读掉丢弃
 
 
 def _size_text(n: int) -> str:
@@ -76,12 +84,8 @@ def _size_text(n: int) -> str:
     if n >= 1024:
         return f"{max(1, round(n / 1024))} KB"
     return f"{n} 字节"
-# 带图片的报告和项目文件可以更大（仍只在本机传输）
-BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
-            "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
-            "/api/ai/report": 4 * 1024 * 1024, "/api/ai/chat": 1024 * 1024, **notebook.BIG_BODY, **method_api.BIG_BODY,
-            **paper_api.BIG_BODY, **profile.BIG_BODY, **projectx.BIG_BODY, **repro_api.BIG_BODY, **knowledge_api.BIG_BODY, **refimport.BIG_BODY, **roadmap.BIG_BODY,
-            "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024, **interpret_api.BIG_BODY, **local_plugins.BIG_BODY, **plugin_guard.BIG_BODY, **desktop_io.BIG_BODY}
+
+
 ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/path": api.path_demo,
     "/api/arl": api.arl_study,
@@ -226,7 +230,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", CSP)
         self.end_headers()
-        if self.command != "HEAD":
+        if getattr(self, "command", "") != "HEAD":
             self.wfile.write(body)
 
     def _reply(self, r: "auth.Reply") -> None:
@@ -255,10 +259,7 @@ class Handler(BaseHTTPRequestHandler):
     def _not_allowed(self):
         if not self._check():
             return
-        self._discard_body()
-        self.close_connection = True
-        self._send(405, {"error": "不支持这种请求方式（只接受 GET 和 POST）"}, headers=[("Allow", "GET, HEAD, POST"),
-                                                                              ("Connection", "close")])
+        self._reject(405, {"error": "不支持这种请求方式（只接受 GET 和 POST）"}, extra=[("Allow", "GET, HEAD, POST")])
 
     do_OPTIONS = do_PUT = do_DELETE = do_PATCH = _not_allowed
 
@@ -269,17 +270,24 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             return -1
 
-    def _discard_body(self, n: Optional[int] = None) -> None:
-        """把（过大的）请求体读掉丢弃，再回复和关闭连接：直接关闭会让系统向对方发 RST，浏览器只看到“网络错误”，收不到我们的中文提示。
-        太大的（超过 DRAIN_MAX）不读，回复后直接关连接。"""
+    def _reject(self, code: int, obj: Dict[str, Any], n: Optional[int] = None, extra: Any = ()) -> None:
+        """不读请求体就回复（404 / 405 / 413 / 415）：先回复（带 Connection: close），再把对方已经发来的请求体读掉丢弃，最后关连接。
+        直接关连接会让系统向对方发 RST，浏览器只看到“网络错误”，收不到这句中文提示。
+        只丢弃 DRAIN_MAX 以内、DRAIN_SECONDS 秒内发来的部分：声明了很大的长度却不发的连接不会一直占着线程。"""
+        self.close_connection = True
+        self._send(code, obj, headers=[*extra, ("Connection", "close")])
         n = self._content_length() if n is None else n
         if not 0 < n <= DRAIN_MAX:
             return
+        deadline = time.monotonic() + DRAIN_SECONDS
         try:
-            self.connection.settimeout(BODY_TIMEOUT)
             left = n
             while left > 0:
-                chunk = self.rfile.read(min(left, 1 << 20))
+                wait = deadline - time.monotonic()
+                if wait <= 0:
+                    break
+                self.connection.settimeout(min(BODY_TIMEOUT, wait))
+                chunk = self.rfile.read1(min(left, 1 << 20)) if hasattr(self.rfile, "read1") else self.rfile.read(min(left, 1 << 16))
                 if not chunk:
                     break
                 left -= len(chunk)
@@ -304,11 +312,9 @@ class Handler(BaseHTTPRequestHandler):
         return data
 
     def _too_big(self, n: int, limit: int, what: str = "这次提交的内容") -> None:
-        """413：说清多大、上限多少、怎么办；先把请求体读掉再回复（太大的除外），保证网页收得到这句话。"""
-        self.close_connection = True
-        self._discard_body(n)
-        self._send(413, {"error": f"{what}有 {_size_text(n)}，超过了 {_size_text(limit)} 的上限。"
-                                  "请减少内容（例如少放几张图、分几次提交）后再试。"}, headers=[("Connection", "close")])
+        """413：说清多大、上限多少、怎么办。"""
+        self._reject(413, {"error": f"{what}有 {_size_text(n)}，超过了 {_size_text(limit)} 的上限。"
+                                    "请减少内容（例如少放几张图、分几次提交）后再试。"}, n)
 
     def _get(self, path: str) -> None:
         if path in ("/", "/index.html"):
@@ -325,9 +331,7 @@ class Handler(BaseHTTPRequestHandler):
         """上传文件：请求体是文件原始字节（上限 25 MB），文件名放在 X-Filename 头里（URL 编码）。"""
         n = self._content_length()
         if not (self.headers.get("Content-Type") or "").startswith("application/octet-stream"):
-            self._discard_body(n)
-            self.close_connection = True
-            return self._send(415, {"error": "上传须为文件内容"})
+            return self._reject(415, {"error": "上传须为文件内容"}, n)
         if n <= 0:
             self.close_connection = n < 0
             return self._send(413, {"error": "文件是空的，请重新选择文件"})
@@ -356,14 +360,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/data/upload":
             return self._upload(path)
         fn = ROUTES.get(path)
-        if fn is None:
-            self._discard_body()
-            return self._send(404, {"error": "没有这个接口"})
         n = self._content_length()
+        if fn is None:
+            return self._reject(404, {"error": "没有这个接口"}, n)
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
-            self._discard_body(n)
-            self.close_connection = True
-            return self._send(415, {"error": "请求须为 JSON"})
+            return self._reject(415, {"error": "请求须为 JSON"}, n)
         limit = BIG_BODY.get(path, MAX_BODY)
         if n <= 0:
             self.close_connection = n < 0   # 长度写错了：不知道后面还有多少字节，回复后关掉连接

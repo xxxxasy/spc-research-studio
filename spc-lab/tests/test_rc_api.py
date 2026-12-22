@@ -227,6 +227,15 @@ class BodyTests(ServerBase):
         self.assertIn("4 MB", msg)
         self.assertIn("上限", msg)
 
+    def test_declared_huge_but_not_sent_is_quick_413(self):
+        for path, n in (("/api/project/import", 120 * 1024 * 1024 + 1), ("/api/stats/normality", 10 ** 12),
+                        ("/api/stats/normality", 200 * 1024)):
+            t0 = time.time()
+            st, hd, data = self.raw("POST", path, b"{}", {"Content-Type": "application/json", "Content-Length": str(n)}, timeout=15)
+            self.assertEqual(st, 413, path)
+            self.assertLess(time.time() - t0, 5)
+            self.assertIn("上限", json.loads(data.decode())["error"])
+
     def test_small_route_limit_message(self):
         st, hd, data = self.raw("POST", "/api/stats/normality", b"x" * (70 * 1024), {"Content-Type": "application/json"})
         self.assertEqual(st, 413)
@@ -405,6 +414,18 @@ class RouteTests(unittest.TestCase):
         j = self.call("/api/stats/capability_nonnormal", {"dataset": ds_id, "column": "x", "lsl": 0, "usl": 10, "dist": "auto"})
         self.assertIn("没有波动", j["error"])
 
+    def test_too_little_data_not_contradictory(self):
+        from spc_lab.studio.store import STORE
+        import numpy as np
+        ds = STORE.add("一行", {"x": np.array([1.0]), "y": np.array([2.0])}, "imported")
+        ds_id = ds[0].id if isinstance(ds, tuple) else ds.id
+        for path, body in (("/api/ml/monitor", {"dataset": ds_id, "columns": ["x", "y"], "method": "knn"}),
+                           ("/api/stats/t2", {"dataset": ds_id, "columns": ["x", "y"], "method": "hotelling", "phase": "phase2",
+                                              "ref_rows": 5}),
+                           ("/api/stats/alarm", {"dataset": ds_id, "columns": ["x", "y"], "ref_rows": 10})):
+            j = self.call(path, body)
+            self.assertNotRegex(j["error"], r"须在 \d+\s*(–|到)\s*[01] 之间", path)
+
     def test_misc_routes(self):
         for path, body in (("/api/ai/config", {"provider": []}), ("/api/ai/explain", {"kind": [], "result": {"p": 1}}),
                            ("/api/ai/models", {"provider": {"a": 1}}), ("/api/method/ai_draft", {"description": "x", "kind": []}),
@@ -422,6 +443,23 @@ class RouteTests(unittest.TestCase):
             j = self.call(path, body)
             for word in ("payload", "job_id", "choices", "None", "nan"):
                 self.assertNotIn(word, j["error"], path)
+
+
+class AutoSaveDedupTests(unittest.TestCase):
+    def test_same_file_imported_twice_saved_once(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"SPC_LAB_HOME": d}):
+            def imp():
+                code, txt = demo.dispatch("POST", "/api/data/upload", "厚度,批次\n1.5,a\n1.7,b\n1.6,a\n".encode(), "重要.csv")
+                self.assertEqual(code, 200, txt)
+                code, txt = demo.dispatch("POST", "/api/data/import", {"token": json.loads(txt)["token"], "header": True})
+                self.assertEqual(code, 200, txt)
+                return json.loads(txt)["library"]
+            first, second = imp(), imp()
+            self.assertTrue(first["saved"])
+            self.assertTrue(second.get("duplicate"))
+            self.assertEqual(second["saved"]["id"], first["saved"]["id"])
+            code, txt = demo.dispatch("POST", "/api/library/list", {})
+            self.assertEqual(len(json.loads(txt)["items"]), 1)
 
 
 # ====================================================================== 6. 导入：UTF-16 / UTF-32 / 二进制

@@ -555,6 +555,26 @@ def prefs_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
     return cur
 
 
+def _same_content(ds: Dataset) -> Optional[Dict[str, Any]]:
+    """库里列名、数据完全相同的一份（导入时自动保存用来查重）。先按行数、字节数、列名筛，再逐字比较数据文件。"""
+    body = dataset_csv(ds)
+    size = len(body.encode("utf-8"))
+    cols = [c for c in ds.columns]
+    with _LOCK:
+        for m in _all_meta():
+            if m.get("rows") != ds.rows or m.get("bytes") != size:
+                continue
+            if [c.get("name") for c in m.get("columns") or [] if isinstance(c, dict)] != cols:
+                continue
+            csv_f, _ = _paths(m["id"])
+            try:
+                if securestore.read_text(csv_f) == body:
+                    return m
+            except (OSError, UnicodeDecodeError):
+                continue
+    return None
+
+
 def auto_save_import(ds: Dataset) -> Dict[str, Any]:
     """导入以后按设置自动存进“我的数据集”。返回 {auto, saved（条目或 None）, error（没存成时的原因）}；
     保存失败不影响导入本身。"""
@@ -562,6 +582,13 @@ def auto_save_import(ds: Dataset) -> Dict[str, Any]:
         return {"auto": False, "saved": None, "error": None}
     if (ds.meta or {}).get("library_id"):
         return {"auto": True, "saved": None, "error": None}
+    try:
+        same = _same_content(ds)
+        if same is not None:   # 同一个文件导入第二次：不再另存一份，这份就当作库里那份
+            ds.meta["library_id"] = same["id"]
+            return {"auto": True, "saved": _public(same), "duplicate": True, "error": None}
+    except (OSError, ValueError, securestore.LockedError):
+        pass   # 查重失败不影响保存
     try:
         return {"auto": True, "saved": save_dataset(ds), "error": None}
     except InputError as e:
