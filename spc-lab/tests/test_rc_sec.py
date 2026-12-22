@@ -242,7 +242,9 @@ class S2DesktopTests(unittest.TestCase):
         self.assertEqual(len(opened), 1)
         self.assertTrue(opened[0].startswith("file://"))
         self.assertTrue(opened[0].endswith(".html"), opened[0])         # 扩展名一律 .html
-        f = Path(opened[0][7:])
+        from urllib.parse import urlparse
+        from urllib.request import url2pathname
+        f = Path(url2pathname(urlparse(opened[0]).path))   # Windows 上是 file:///C:/...
         self.assertTrue(f.read_text("utf-8").startswith('<meta http-equiv="Content-Security-Policy"'))
         # save_file：不许的扩展名不弹对话框
         w = FakeWindow("http://localhost:18765/")
@@ -281,7 +283,8 @@ class S2DesktopTests(unittest.TestCase):
         f = D.write_preview("<p>x</p>", "../../evil.command")
         self.assertTrue(D.is_own_preview(f))
         self.assertEqual(f.suffix, ".html")
-        self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
+        if sys.platform != "win32":   # Windows 没有 Unix 权限位
+            self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
         self.assertEqual(stat.S_IMODE(f.parent.stat().st_mode), 0o700)
         self.assertTrue(str(f).startswith(str(Path(self.tmp.name) / "previews")))
         # 一天前的预览自动删掉
@@ -484,7 +487,8 @@ class M3CodeStatTests(unittest.TestCase):
             task = {"defn": {"kind": "code", "text": EWMA, "params": []}, "kwargs": {"n": 20, "T": 20},
                     "limits": dict(self.cx.ISOLATION)}
             Path(work, "task.json").write_text(json.dumps(task), "utf-8")
-            env = {k: os.environ[k] for k in ("PATH", "HOME") if k in os.environ}
+            from spc_lab.sandbox import child_env
+            env = child_env()   # 与真实子进程同样的精简环境（Windows 上要带 SYSTEMROOT 等，否则 Python 起不来）
             env.update({"PYTHONPATH": str(ROOT), "SPC_LAB_HOME": work, "OMP_NUM_THREADS": "1"})
             p = subprocess.run([sys.executable, str(REPO / "desktop" / "app.py"), "--codestat-child", work],
                                env=env, capture_output=True, text=True, timeout=120)

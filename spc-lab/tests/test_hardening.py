@@ -122,7 +122,7 @@ class IsolationTests(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertNotIn("isolated", r)
 
-    @unittest.skipIf(sys.platform == "darwin", "macOS 不执行 RLIMIT_AS，只靠总时间上限")
+    @unittest.skipIf(sys.platform in ("darwin", "win32"), "macOS 不执行 RLIMIT_AS、Windows 没有 RLIMIT，只靠总时间上限")
     def test_memory_limit(self):
         codestat.ISOLATION.update(mem_bytes=1024 ** 3, wall_seconds=20)
         t0 = time.perf_counter()

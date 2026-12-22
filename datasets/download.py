@@ -504,7 +504,8 @@ def fetch(url: str, dest: str, max_bytes: int) -> None:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), prefix=".part-")
     try:
-        with _urlopen(req, timeout=60) as resp, os.fdopen(fd, "wb") as out:
+        # 先接管临时文件句柄：联网失败时句柄也会关掉，Windows 上才能删掉临时文件
+        with os.fdopen(fd, "wb") as out, _urlopen(req, timeout=60) as resp:
             total = 0
             while True:
                 chunk = resp.read(CHUNK)
