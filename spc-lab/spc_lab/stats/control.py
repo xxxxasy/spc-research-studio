@@ -650,13 +650,17 @@ def pareto(categories: Sequence, counts: Optional[Sequence] = None, other_after:
            max_bars: int = 20) -> Dict[str, Any]:
     """帕累托图：按频数从大到小排列，并给出累计百分比；累计超过 other_after 之后的类别合并为"其他"。"""
     tally: "OrderedDict[str, float]" = OrderedDict()
+    n_rows, n_blank, n_badcount = 0, 0, 0
     for i, cat in enumerate(categories):
+        n_rows += 1
         if cat is None or cat == "":
+            n_blank += 1
             continue
         w = 1.0
         if counts is not None:
             w = counts[i]
             if w is None or not math.isfinite(float(w)):
+                n_badcount += 1
                 continue
             w = float(w)
             if w < 0:
@@ -687,4 +691,5 @@ def pareto(categories: Sequence, counts: Optional[Sequence] = None, other_after:
         vital += 1
         if row["cum_pct"] >= 80:
             break
-    return {"bars": rows, "total": r(total), "n_categories": len(items), "vital_few": vital}
+    return {"bars": rows, "total": r(total), "n_categories": len(items), "vital_few": vital,
+            "n_rows": n_rows, "n_blank": n_blank, "n_count_missing": n_badcount}

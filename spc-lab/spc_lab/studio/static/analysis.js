@@ -252,7 +252,9 @@ function groupDetailTable(r) {
 function renderTest(r, out) {
   out.append(el("h2", {}, r.name));
   // 标量结果（统计量、p 值、自由度……）放在最上面，始终在视口里
-  const rows = [[r.statistic.name, r.statistic.value], ["p 值", r.p]];
+  // 统计量名称：英文界面用 name_en（中文名如“大于假设值的个数”不在翻译表里）
+  const stName = (typeof LANG !== "undefined" && LANG === "en" && r.statistic.name_en) ? r.statistic.name_en : r.statistic.name;
+  const rows = [[stName, r.statistic.value === null || r.statistic.value === undefined ? "—（无定义）" : r.statistic.value], ["p 值", r.p]];
   if (r.df !== undefined) rows.push(["自由度", Array.isArray(r.df) ? r.df.map(v => fmt(v, 2)).join("，") : fmt(r.df, 2)]);
   if (r.estimate !== undefined) rows.push([r.estimate_label ? `估计值（${r.estimate_label}）` : "估计值", r.estimate]);
   if (r.ci && !(r.ci[0] === null && r.ci[1] === null)) {

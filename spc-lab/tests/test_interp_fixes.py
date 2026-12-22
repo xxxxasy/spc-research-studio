@@ -260,7 +260,10 @@ class ControlChartGradingTests(unittest.TestCase):
     def test_enough_points_in_control(self):
         t = self._cc(np.random.default_rng(4).normal(0, 1, 40), rules="1")
         self.assertEqual(t["level"], "good")
-        self.assertIn("统计受控状态", t["zh"]["headline"])
+        # 没有信号只说明没有发现失控证据，不写“可以认为过程处于统计受控状态”（F22 措辞第 8 条）
+        self.assertIn("没有发现失控信号", t["zh"]["headline"])
+        self.assertIn("不能证明过程受控", t["zh"]["headline"])
+        self.assertNotIn("统计受控状态", t["zh"]["headline"])
         self.assertNotIn("不能据此认定受控", t["zh"]["headline"])
 
     def test_lognormal_individuals_warning(self):

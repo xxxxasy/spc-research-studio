@@ -77,6 +77,15 @@ def _panel_custom(key: str, zh: str, en: str, y, cl, ucl, lcl, labels: Sequence,
     return out
 
 
+def _prob_rule1(pn: Dict[str, Any], dist_zh: str) -> None:
+    """概率限的图（G 图、T 图）：规则 1 不是“3σ 控制限外”，而是超出按分布算的概率控制限。"""
+    dist_en = {"几何分布": "geometric", "Weibull 分布": "Weibull", "指数分布": "exponential"}.get(dist_zh, dist_zh)
+    for d in pn.get("tests_text") or []:
+        if d.get("t") == 1:
+            d["zh"] = f"1 个点超出概率控制限（{dist_zh}，α = 0.0027）"
+            d["en"] = f"1 point beyond the probability limits ({dist_en}, α = 0.0027)"
+
+
 def _only(rules: Any, allowed: Sequence[int]) -> TestList:
     t = _tests(rules)
     return TestList([v for v in t if v in allowed] or [1], t.params)
@@ -234,6 +243,16 @@ def cusum_arl_siegmund(k: float, h: float, delta: float = 0.0) -> float:
     return (math.exp(-2 * D * b) + 2 * D * b - 1) / (2 * D * D)
 
 
+def _cusum_rule_text(h: float, scale: float, const: bool, sub: bool) -> Tuple[str, str]:
+    """CUSUM 的报警规则文字：单值数据以 σ 为单位，子组数据以 σ/√n 为单位；子组大小相同时再给出数据单位的 H。"""
+    u = "σ/√n" if sub else "σ"
+    if const:
+        return (f"C⁺ 或 C⁻ 超过决策区间 H = {h:g}{u} = {scale * h:.4g}（数据单位）",
+                f"C⁺ or C⁻ beyond the decision interval H = {h:g}{u} = {scale * h:.4g} (data units)")
+    return (f"标准化的 C⁺ 或 C⁻ 超过决策区间 h = {h:g}（以 {u} 为单位）",
+            f"standardized C⁺ or C⁻ beyond the decision interval h = {h:g} (in units of {u})")
+
+
 def cusum_chart(x, groups=None, size=None, k: float = 0.5, h: float = 4.0, fir: float = 0.0, phase1: Any = None,
                 mu: Optional[float] = None, sigma: Optional[float] = None, method: str = "auto",
                 exclude: Optional[Sequence[int]] = None, labels=None, partial: str = "drop",
@@ -264,7 +283,7 @@ def cusum_chart(x, groups=None, size=None, k: float = 0.5, h: float = 4.0, fir: 
     p = _panel_custom("CUSUM", "累积和 C⁺ / −C⁻" if const else "标准化累积和 C⁺ / −C⁻",
                       "CUSUM C⁺ / −C⁻" if const else "Standardized CUSUM C⁺ / −C⁻",
                       cp * scale, 0.0, h * scale, -h * scale, d["lab"], d["m"], hit,
-                      f"C⁺ 或 C⁻ 超过决策区间 H = {h:g}σ", f"C⁺ or C⁻ beyond the decision interval H = {h:g}σ",
+                      *(_cusum_rule_text(h, scale, const, bool(np.max(ns) > 1))),
                       exl, y2=-cm * scale)
     shifts = []
     for i in np.flatnonzero(hit)[:20]:
@@ -366,8 +385,8 @@ def between_within(x, groups=None, size=None, spread: str = "r", rules: Any = "w
         panels[2]["not_computable"] = one
     zh, en = sigma_label(method, len({s.size for s in bsubs}) > 1)
     return {"panels": panels, "subgroups": info, "estimates": {
-        "mean": r(center), "sigma": r(s_bw), "sigma_method": "子组均值的 MR̄ / 1.128（组间/组内合成）",
-        "sigma_method_en": "MR̄ of subgroup means / 1.128 (between/within)", "mean_known": mu is not None,
+        "mean": r(center), "sigma": r(s_bw), "sigma_method": "子组均值的 MR̄ / 1.128，即子组均值本身的标准差",
+        "sigma_method_en": "MR̄ of subgroup means / 1.128, i.e. the SD of the subgroup means", "mean_known": mu is not None,
         "sigma_within": r(s_w), "sigma_within_method": zh, "sigma_within_method_en": en,
         "sigma_between": r(s_between), "sigma_bw_total": r(math.sqrt(s_between ** 2 + s_w ** 2)),
         "n_subgroups": k, "subgroup_size_range": [int(ns.min()), int(ns.max())], "n_points": int(ns.sum()),
@@ -537,6 +556,8 @@ def g_chart(counts, method: str = "prob", rules: Any = "we", phase1: Any = None,
     sig = (ucl - cl) / 3
     pn = _panel("G", "两次事件之间的数量", "Count between events", g, cl, ucl, lcl, sig, tests, lab, m,
                 clip_low=0.0, exclude=exl)
+    if method == "prob":
+        _prob_rule1(pn, "几何分布")
     pn["tests_note"] = ("G 图只套用规则 1 和规则 2（同侧连串）；低于中心线的连串表示事件变频繁",
                         "Only rules 1 and 2 apply on a G chart; a run below the centre line means events became more frequent")
     return {"panels": [pn], "estimates": {"center": r(cl), "center_label": "中位数" if method == "prob" else "ḡ",
@@ -616,6 +637,7 @@ def t_chart(times, dist: str = "weibull", rules: Any = "we", phase1: Any = None,
     exl = np.flatnonzero(ex).tolist()
     pn = _panel("T", "两次事件之间的时间", "Time between events", t, cl, ucl, lcl, (ucl - cl) / 3, tests, lab, m,
                 exclude=exl)
+    _prob_rule1(pn, "Weibull 分布" if dist == "weibull" else "指数分布")
     pn["tests_note"] = ("T 图只套用规则 1 和规则 2；低于中心线的连串表示事件变频繁",
                         "Only rules 1 and 2 apply on a T chart; a run below the centre line means events became more frequent")
     est.update(center=r(cl), center_label="中位数", limits=mz, limits_en=me, dist=dist, n_points=n, phase1=m,

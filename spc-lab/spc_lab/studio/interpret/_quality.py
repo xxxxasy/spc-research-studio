@@ -1,9 +1,39 @@
 """第 7 批：多元控制图、量具 R&R、方差分析、可解释报警的解读。"""
 from __future__ import annotations
 
+import math
 from typing import Any, Dict
 
 from ._common import _B, _f, _pe
+
+
+def _binom_upper(k: int, n: int, q: float) -> float:
+    """P(X ≥ k)，X ~ 二项(n, q)：随机误报时出现 k 个或更多超限点的概率。"""
+    if k <= 0:
+        return 1.0
+    if n <= 0 or q <= 0:
+        return 0.0
+    if q >= 1:
+        return 1.0
+    lq, l1q = math.log(q), math.log1p(-q)
+    lo = 0.0
+    for j in range(min(k, n + 1)):
+        lo += math.exp(math.lgamma(n + 1) - math.lgamma(j + 1) - math.lgamma(n - j + 1) + j * lq + (n - j) * l1q)
+    return max(0.0, min(1.0, 1.0 - lo))
+
+
+def _excess(k: int, n: int, q: float) -> tuple:
+    """(档次, 尾概率)：档次 'many'（P < 0.01）、'some'（P < 0.05）或 'ok'。"""
+    tail = _binom_upper(int(k or 0), int(n or 0), float(q or 0))
+    if k and k > n * q and tail < 0.01:
+        return "many", tail
+    if k and k > n * q and tail < 0.05:
+        return "some", tail
+    return "ok", tail
+
+
+def _ptxt(p: float) -> str:
+    return "< 0.001" if p < 0.001 else f"≈ {p:.3f}" if p < 0.1 else f"≈ {p:.2f}"
 
 
 # ====================================================================== 第 7 批：多元控制图、量具 R&R、方差分析
@@ -19,40 +49,58 @@ def multivariate(r: Dict[str, Any]) -> Dict[str, Any]:
     else:
         nf = r.get("n_flagged", 0)
         tag_zh, tag_en = "T² 图", "The T² chart"
+    alpha = r.get("alpha") or 0
+    q = (r.get("joint_alpha") or (1.0 - (1.0 - alpha) ** 2)) if pca else alpha
+    lab_user = bool((r.get("input") or {}).get("label"))
     if ph2:
         new = r.get("n_flagged_new") if not pca else r.get("n_flag_new")
         n_new = r.get("n_new") or (r["n"] - r["ref_rows"])
         if new:
             first = r.get("first_new_label")
-            first_zh = f"，第一次在 {first}" if first is not None else ""
-            first_en = f", first at {first}" if first is not None else ""
+            if first is None:
+                first_zh = first_en = ""
+            elif lab_user:
+                first_zh, first_en = f"，第一次在「{first}」", f", first at “{first}”"
+            else:
+                first_zh, first_en = f"，第一次在第 {first} 行", f", first at row {first}"
             b.headline(f"{tag_zh}在 {n_new} 个新观测中报警 {new} 次{first_zh}", f"{tag_en} flags {new} of {n_new} new observations{first_en}", "warn")
         else:
             b.headline(f"{tag_zh}在 {n_new} 个新观测中没有报警，过程与参考数据一致", f"{tag_en} flags none of the {n_new} new observations; the process matches the reference data", "good")
         ref_flag = r.get("n_flagged_ref") if not pca else r.get("n_flag_ref")
-        exp = (r.get("alpha") or 0) * m
+        n_ref = ((r.get("counts") or {}).get("ref") or {}).get("rows") if pca else None
+        n_ref = n_ref or m
+        exp = q * n_ref
+        grade, tail = _excess(ref_flag, n_ref, q)
+        tz = f"；随机误报时出现这么多或更多的概率 P {_ptxt(tail)}" if ref_flag else ""
+        te = f"; probability of this many or more by chance P {_ptxt(tail)}" if ref_flag else ""
         if pca and r.get("expected_ref_joint") is not None:
             # PCA：超限数是 T² 或 SPE 任一超限（两图联合），预计数按 1 − (1 − α)²（两图独立近似）
             exp = r["expected_ref_joint"]
-            b.check(ref_flag <= max(2, 3 * exp),
-                    f"参考数据 {m} 行中有 {ref_flag} 个点在 T² 或 SPE 任一图超限（两图联合，按 1 − (1 − α)² 预计约 {_f(exp, 1)} 个；"
+            b.check(grade == "ok",
+                    f"参考数据 {m} 行中有 {ref_flag} 个点在 T² 或 SPE 任一图超限（两图联合，按 1 − (1 − α)² 预计约 {_f(exp, 1)} 个{tz}；"
                     "参考数据也用于估计参数，只作粗略对照）",
                     f"{ref_flag} of the {m} reference rows exceed the T² or SPE limit (either chart; about {_f(exp, 1)} expected from "
-                    "1 − (1 − α)²; the reference rows were also used for estimation, so this is only a rough comparison)")
+                    f"1 − (1 − α)²{te}; the reference rows were also used for estimation, so this is only a rough comparison)")
         else:
-            b.check(ref_flag <= max(2, 3 * exp), f"参考数据 {m} 行中有 {ref_flag} 个点超限（按 α 预计约 {_f(exp, 1)} 个）",
-                    f"{ref_flag} of the {m} reference rows exceed the limit (about {_f(exp, 1)} expected from α)")
-        if ref_flag and ref_flag > max(2, 3 * exp):
+            b.check(grade == "ok", f"参考数据 {m} 行中有 {ref_flag} 个点超限（按 α 预计约 {_f(exp, 1)} 个{tz}）",
+                    f"{ref_flag} of the {m} reference rows exceed the limit (about {_f(exp, 1)} expected from α{te})")
+        if grade != "ok":
             b.add("cautions", "参考数据本身可能不全是受控状态，建议先用第一阶段检查并剔除异常点，再作为基准",
                   "The reference data may not be fully in control; check it in Phase I and remove special causes before using it as the baseline")
     else:
-        exp = (r.get("alpha") or 0) * r["n"]
-        if nf > max(2, 3 * exp):
-            b.headline(f"第一阶段检查：{nf} 个点超出控制限（按 α 预计约 {_f(exp, 1)} 个），数据里可能有特殊原因",
-                       f"Phase I check: {nf} points exceed the limit (about {_f(exp, 1)} expected from α); special causes are likely", "warn")
+        n_chk = (r.get("n") or 0) - (r.get("missing_rows") or 0)
+        exp = q * n_chk
+        grade, tail = _excess(nf, n_chk, q)
+        pz, pe_ = f"随机误报时出现这么多或更多的概率 P {_ptxt(tail)}", f"probability of this many or more by chance P {_ptxt(tail)}"
+        if grade == "many":
+            b.headline(f"第一阶段检查：{nf} 个点超出控制限，明显多于随机误报的预计数（约 {_f(exp, 1)} 个；{pz}），数据里很可能有特殊原因",
+                       f"Phase I check: {nf} points exceed the limit, clearly more than expected by chance (about {_f(exp, 1)}; {pe_}); special causes are likely", "warn")
+        elif grade == "some":
+            b.headline(f"第一阶段检查：{nf} 个点超出控制限，多于随机误报的预计数（约 {_f(exp, 1)} 个；{pz}），可能有特殊原因，请逐个查看报警点",
+                       f"Phase I check: {nf} points exceed the limit, more than expected by chance (about {_f(exp, 1)}; {pe_}); there may be special causes, so check each flagged point", "warn")
         else:
-            b.headline(f"第一阶段检查：{nf} 个点超出控制限，与随机误报的预计数（约 {_f(exp, 1)} 个）相当，可视为受控",
-                       f"Phase I check: {nf} points exceed the limit, in line with chance (about {_f(exp, 1)} expected); the data look in control", "good")
+            b.headline(f"第一阶段检查：{nf} 个点超出控制限，与随机误报的预计数（约 {_f(exp, 1)} 个）相比没有明显偏多（不能证明受控）",
+                       f"Phase I check: {nf} points exceed the limit, not clearly more than expected by chance (about {_f(exp, 1)}); this does not prove the process is in control", "info")
         if r.get("removed"):
             b.add("findings", f"迭代剔除了 {len(r['removed'])} 个报警点后重估均值和协方差（共 {len(r['rounds'])} 轮）",
                   f"{len(r['removed'])} flagged points were removed and the mean and covariance re-estimated ({len(r['rounds'])} rounds)")
@@ -62,11 +110,16 @@ def multivariate(r: Dict[str, Any]) -> Dict[str, Any]:
               f"{p} variables; mean and {'successive-difference' if r.get('cov') == 'successive' else 'sample'} covariance from {m} rows; "
               f"UCL = {_f(r['ucl_phase1'] if not ph2 else r['ucl_phase2'], 3)} (α = {r['alpha']})")
         if nf:
-            lead = r.get("lead_count") or []
+            if ph2 and r.get("lead_count_new") is not None:
+                lead, n_lead = r["lead_count_new"], r.get("n_flagged_new") or 0
+                sc_z, sc_e = f"新观测的 {n_lead} 次报警中，", f"Among the {n_lead} alarms on new observations, "
+            else:
+                lead, n_lead = r.get("lead_count") or [], nf
+                sc_z, sc_e = "报警点中", "Among flagged points, "
             if lead and max(lead) > 0:
                 j = max(range(len(lead)), key=lambda i: lead[i])
-                b.add("findings", f"报警点中贡献最大的变量最常是「{names[j]}」（{lead[j]}/{nf} 次）；可在下方表格逐点查看前三位贡献变量",
-                      f"Among flagged points, “{names[j]}” most often contributes most ({lead[j]}/{nf}); see the table below for the top three per point")
+                b.add("findings", f"{sc_z}贡献最大的变量最常是「{names[j]}」（{lead[j]}/{n_lead} 次）；可在下方表格逐点查看前三位贡献变量",
+                      f"{sc_e}“{names[j]}” most often contributes most ({lead[j]}/{n_lead}); see the table below for the top three per point")
             b.add("cautions", "贡献值 = (x−均值)·[S⁻¹(x−均值)]，可以为负；某变量贡献大但单变量 t² 不大，说明问题在于变量之间的关系被破坏，而不是这个变量本身越界",
                   "Contribution = (x−mean)·[S⁻¹(x−mean)] and can be negative; a large contribution with a small univariate t² means the relationship between variables broke, not that this variable alone is out of range")
         corr = r.get("corr") or []
@@ -121,21 +174,39 @@ def multivariate(r: Dict[str, Any]) -> Dict[str, Any]:
 def gauge(r: Dict[str, Any]) -> Dict[str, Any]:
     b = _B()
     sv, ct, tol, ndc = r.get("pct_study_grr"), r.get("pct_contrib_grr"), r.get("pct_tol_grr"), r.get("ndc")
-    key = tol if tol is not None else sv
-    basis_zh = "%公差" if tol is not None else "%研究变异"
-    basis_en = "%tolerance" if tol is not None else "%study variation"
-    if key is None:
+    if tol is None and sv is None:
         b.headline("无法计算量具变异占比", "Gauge share of variation could not be computed", "warn")
         return b.out()
-    if key < 10:
-        b.headline(f"测量系统可以接受：量具 R&R 占 {_f(key, 1)}%（{basis_zh}，< 10%）",
-                   f"Measurement system acceptable: gauge R&R is {_f(key, 1)}% ({basis_en}, < 10%)", "good")
-    elif key <= 30:
-        b.headline(f"测量系统勉强可用：量具 R&R 占 {_f(key, 1)}%（{basis_zh}，10%–30%），视用途和改进成本决定",
-                   f"Measurement system marginal: gauge R&R is {_f(key, 1)}% ({basis_en}, 10%–30%); acceptability depends on use and cost", "warn")
+
+    def grade(v, lo=10, hi=30):
+        if v is None:
+            return None
+        return "good" if v < lo else ("warn" if v <= hi else "bad")
+
+    word = {"good": ("可以接受", "acceptable"), "warn": ("勉强", "marginal"), "bad": ("不可接受", "unacceptable")}
+    g_tol, g_sv = grade(tol), grade(sv)
+    if tol is not None and sv is not None and g_tol != g_sv:
+        worst = max((g_tol, g_sv), key=["good", "warn", "bad"].index)
+        use_z = {"good": "", "warn": "，用于过程控制（区分零件）需谨慎", "bad": "，不能用于过程控制（区分零件）"}
+        use_e = {"good": "", "warn": "; use with care for process control (telling parts apart)", "bad": "; not usable for process control (telling parts apart)"}
+        b.headline(f"按 %公差 {_f(tol, 1)}% {word[g_tol][0]}（判断零件合格与否）；按 %研究变异 {_f(sv, 1)}% {word[g_sv][0]}{use_z[g_sv] if g_sv != 'good' else ''}",
+                   f"By %tolerance {_f(tol, 1)}% the gauge is {word[g_tol][1]} (for judging conformance); by %study variation {_f(sv, 1)}% it is {word[g_sv][1]}{use_e[g_sv] if g_sv != 'good' else ''}",
+                   worst)
     else:
-        b.headline(f"测量系统不可接受：量具 R&R 占 {_f(key, 1)}%（{basis_zh}，> 30%）",
-                   f"Measurement system unacceptable: gauge R&R is {_f(key, 1)}% ({basis_en}, > 30%)", "bad")
+        key = tol if tol is not None else sv
+        basis_zh = "%公差" if tol is not None else "%研究变异"
+        basis_en = "%tolerance" if tol is not None else "%study variation"
+        both_z = f"（%公差与 %研究变异都在这一档）" if tol is not None and sv is not None else ""
+        both_e = " (both %tolerance and %study variation)" if tol is not None and sv is not None else ""
+        if key < 10:
+            b.headline(f"测量系统可以接受：量具 R&R 占 {_f(key, 1)}%（{basis_zh}，< 10%）{both_z}",
+                       f"Measurement system acceptable: gauge R&R is {_f(key, 1)}% ({basis_en}, < 10%){both_e}", "good")
+        elif key <= 30:
+            b.headline(f"测量系统勉强可用：量具 R&R 占 {_f(key, 1)}%（{basis_zh}，10%–30%），视用途和改进成本决定{both_z}",
+                       f"Measurement system marginal: gauge R&R is {_f(key, 1)}% ({basis_en}, 10%–30%); acceptability depends on use and cost{both_e}", "warn")
+        else:
+            b.headline(f"测量系统不可接受：量具 R&R 占 {_f(key, 1)}%（{basis_zh}，> 30%）{both_z}",
+                       f"Measurement system unacceptable: gauge R&R is {_f(key, 1)}% ({basis_en}, > 30%){both_e}", "bad")
     b.add("findings", f"{r['n_parts']} 个零件 × {r['n_operators']} 名操作员 × {r['replicates']} 次重复，共 {r['n']} 个测量值",
           f"{r['n_parts']} parts × {r['n_operators']} operators × {r['replicates']} replicates, {r['n']} measurements")
     comps = {c["source_en"]: c for c in r["components"]}
@@ -147,11 +218,14 @@ def gauge(r: Dict[str, Any]) -> Dict[str, Any]:
         else:
             b.add("findings", f"再现性（不同操作员之间的差异）是量具变异的主要部分（%贡献 {_f(repro['pct_contribution'], 1)}% 对 {_f(rep['pct_contribution'], 1)}%）：多半需要统一操作方法或培训",
                   f"Reproducibility (differences between operators) dominates ({_f(repro['pct_contribution'], 1)}% vs {_f(rep['pct_contribution'], 1)}% contribution): standardise the procedure or train operators")
-    b.check(sv is not None and sv < 30, f"%研究变异 = {_f(sv, 1)}%（AIAG：< 10% 好，10%–30% 勉强，> 30% 不可接受）",
+    mark = {"good": True, "warn": None, "bad": False, None: False}      # “勉强”用中性标记，不打勾
+    b.check(mark[grade(sv)], f"%研究变异 = {_f(sv, 1)}%（AIAG：< 10% 好，10%–30% 勉强，> 30% 不可接受）",
             f"%study variation = {_f(sv, 1)}% (AIAG: < 10% good, 10%–30% marginal, > 30% unacceptable)")
-    b.check(ct is not None and ct < 9, f"%贡献 = {_f(ct, 2)}%（< 1% 好，1%–9% 勉强）", f"%contribution = {_f(ct, 2)}% (< 1% good, 1%–9% marginal)")
+    b.check(mark[grade(ct, 1, 9)], f"%贡献 = {_f(ct, 2)}%（< 1% 好，1%–9% 勉强，> 9% 不可接受）",
+            f"%contribution = {_f(ct, 2)}% (< 1% good, 1%–9% marginal, > 9% unacceptable)")
     if tol is not None:
-        b.check(tol < 30, f"%公差 = {_f(tol, 1)}%", f"%tolerance = {_f(tol, 1)}%")
+        b.check(mark[grade(tol)], f"%公差 = {_f(tol, 1)}%（< 10% 好，10%–30% 勉强，> 30% 不可接受）",
+                f"%tolerance = {_f(tol, 1)}% (< 10% good, 10%–30% marginal, > 30% unacceptable)")
     if ndc is not None:
         b.check(ndc >= 5, f"可区分类别数 ndc = {ndc}（AIAG 建议 ≥ 5）", f"Number of distinct categories ndc = {ndc} (AIAG recommends ≥ 5)")
         if ndc < 2:
@@ -186,8 +260,13 @@ def gauge(r: Dict[str, Any]) -> Dict[str, Any]:
               f"Only {r['n_parts']} parts (AIAG suggests 10 spanning the process range); a narrow part range inflates %study variation")
     if r.get("k") not in (6, 6.0):
         b.add("findings", f"研究变异按 {_f(r['k'], 2)} 倍标准差计算", f"Study variation uses {_f(r['k'], 2)} standard deviations")
-    b.add("next", "改进测量系统后重新做一次 R&R，再用这个量具的数据做控制图和能力分析",
-          "After improving the gauge, repeat the study before using its data for control charts or capability")
+    grades = [g for g in (grade(sv), grade(ct, 1, 9), grade(tol)) if g]
+    if grades and all(g == "good" for g in grades):
+        b.add("next", "测量系统可以接受，可以用这个量具的数据做控制图和能力分析",
+              "The gauge is acceptable; its data can be used for control charts and capability")
+    else:
+        b.add("next", "有指标不在“好”的档：如果要用于过程控制或能力分析，先找出主要变异来源并改进测量系统，再重新做一次 R&R",
+              "Some metrics are not in the 'good' band: before using the gauge for process control or capability, address the main source of variation and repeat the study")
     return b.out()
 
 
@@ -203,6 +282,14 @@ def glm(r: Dict[str, Any]) -> Dict[str, Any]:
         b.headline(f"{names}对{resp}有显著影响（α = {a}）", f"{names_en} significantly affect {resp} (α = {a})", "info")
     else:
         b.headline(f"没有发现哪个因子对{resp}有显著影响（α = {a}）", f"No factor significantly affects {resp} (α = {a})", "info")
+    if r.get("n") is not None:
+        nd = r.get("n_dropped") or 0
+        tot = r["n"] + nd
+        dsn = r.get("dataset_name")
+        dz = f"数据集「{dsn}」：" if dsn else ""
+        de = f"Data set “{dsn}”: " if dsn else ""
+        b.add("findings", f"{dz}原始 {tot} 行，响应或因子缺失 {nd} 行未参与，有效 n = {r['n']}",
+              f"{de}{tot} rows, {nd} with a missing response or factor left out, n = {r['n']} used")
     for t in terms:
         b.add("findings", f"{t['source']}：F = {_f(t['f'], 3)}，{_pe(t['p'])}", f"{t['source']}: F = {_f(t['f'], 3)}, {_pe(t['p'])}")
     b.add("findings", f"模型解释了 {_f(100 * (r['r2'] or 0), 1)}% 的波动（调整 R² = {_f(100 * (r['r2_adj'] or 0), 1)}%，S = {_f(r['s'], 4)}）",

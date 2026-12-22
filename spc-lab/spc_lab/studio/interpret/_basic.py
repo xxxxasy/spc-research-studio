@@ -34,10 +34,19 @@ def normality(r: Dict[str, Any]) -> Dict[str, Any]:
     else:
         b.headline("没有拒绝正态假设。", "Normality is not rejected.", "good")
     if p_sw is not None:
-        b.check(p_sw >= ALPHA_DEFAULT, f"Shapiro-Wilk {_pe(p_sw)}（≥ 0.05：没有拒绝正态）",
-                f"Shapiro-Wilk {_pe(p_sw)} (≥ 0.05: normality not rejected)")
+        if p_sw >= ALPHA_DEFAULT:
+            b.check(True, f"Shapiro-Wilk {_pe(p_sw)}（≥ 0.05：没有拒绝正态）",
+                    f"Shapiro-Wilk {_pe(p_sw)} (≥ 0.05: normality not rejected)")
+        else:
+            b.check(False, f"Shapiro-Wilk {_pe(p_sw)}（< 0.05：拒绝正态）",
+                    f"Shapiro-Wilk {_pe(p_sw)} (< 0.05: normality rejected)")
     if p_ad is not None:
-        b.check(p_ad >= ALPHA_DEFAULT, f"Anderson-Darling {_pe(p_ad)}", f"Anderson-Darling {_pe(p_ad)}")
+        if p_ad >= ALPHA_DEFAULT:
+            b.check(True, f"Anderson-Darling {_pe(p_ad)}（≥ 0.05：没有拒绝正态）",
+                    f"Anderson-Darling {_pe(p_ad)} (≥ 0.05: normality not rejected)")
+        else:
+            b.check(False, f"Anderson-Darling {_pe(p_ad)}（< 0.05：拒绝正态）",
+                    f"Anderson-Darling {_pe(p_ad)} (< 0.05: normality rejected)")
     elif n and n < 8:
         b.check(None, "Anderson-Darling 检验需要至少 8 个值，没有计算", "The Anderson-Darling test needs at least 8 values and was not run")
     sk, ku = ds.get("skewness"), ds.get("kurtosis")
@@ -53,7 +62,10 @@ def normality(r: Dict[str, Any]) -> Dict[str, Any]:
     if ku is not None and abs(ku) >= 1:
         b.add("findings", f"超额峰度 {_f(ku, 2)}，尾部比正态{'更厚' if ku > 0 else '更薄'}。",
               f"Excess kurtosis {_f(ku, 2)}: tails are {'heavier' if ku > 0 else 'lighter'} than normal.")
-    if n and n < 30:
+    if n and n < 30 and reject:
+        b.add("cautions", f"样本只有 {n} 个，拒绝正态可能只是一两个极端值造成的：请先在概率图上看是哪几个点偏离，查明它们是否为录入或测量错误，再决定是否按非正态处理。",
+              f"Only {n} values: the rejection may be caused by one or two extreme values. Find the departing points on the probability plot and check them for recording or measurement errors before treating the data as non-normal.")
+    elif n and n < 30:
         b.add("cautions", f"样本只有 {n} 个，检验的把握度低：“没有拒绝”不等于“证明是正态”。",
               f"Only {n} values: the test has little power, so 'not rejected' does not prove normality.")
     elif not reject:
@@ -96,6 +108,21 @@ def _cap_grade(v: float) -> tuple:
     if v >= 1.0:
         return "warn", "勉强（1.00–1.33）", "marginal (1.00–1.33)"
     return "bad", "不达标（< 1.00）", "not capable (< 1.00)"
+
+
+def _confirm(lo: Optional[float], est: float) -> tuple:
+    """按置信下限能确认到哪一档：(中文, 英文, 是否确认 ≥ 1.33)。"""
+    if lo is None:
+        return "", "", est >= 1.33
+    if lo >= 1.67:
+        return "置信下限也 ≥ 1.67", "the lower limit is also ≥ 1.67", True
+    if lo >= 1.33:
+        return (("可以确认 ≥ 1.33，不能确认 ≥ 1.67" if est >= 1.67 else "可以确认 ≥ 1.33"),
+                ("confirms ≥ 1.33 but not ≥ 1.67" if est >= 1.67 else "confirms ≥ 1.33"), True)
+    if lo >= 1.0:
+        return (("只能确认 ≥ 1.00，不能确认 ≥ 1.33" if est >= 1.33 else "可以确认 ≥ 1.00"),
+                ("confirms only ≥ 1.00, not ≥ 1.33" if est >= 1.33 else "confirms ≥ 1.00"), False)
+    return "置信下限低于 1.00，还不能确认达标", "the lower limit is below 1.00, so capability is not confirmed", False
 
 
 def _conf_pct(c: Any) -> str:
@@ -149,7 +176,22 @@ def capability(r: Dict[str, Any]) -> Dict[str, Any]:
     else:
         sz = "（样本偏少）" if n and n < 100 else ""
         se = " (small sample)" if n and n < 100 else ""
-        if lvl == "good":
+        row_m = _ci_row(r, name)
+        lo_m = row_m.get("lower") if row_m else None
+        if lvl == "good" and lo_m is not None:
+            cz_, ce_, ok_ = _confirm(lo_m, main)
+            bz = f"单侧 {cpct} 置信下限" if one_sided else f"{cpct} 置信下限"
+            be = f"one-sided {cpct} lower confidence limit" if one_sided else f"{cpct} lower confidence limit"
+            if ok_:
+                gw = "很好" if lo_m >= 1.67 else "达标"
+                pt = "（点估计在“很好”档）" if gw != gz[:2] else ""
+                pte = " (the estimate is in the 'excellent' band)" if gw != gz[:2] else ""
+                b.headline(f"过程能力{gw}：{name} = {_f(main, 2)}{pt}，{bz} {_f(lo_m, 2)}，{cz_}{sz}。",
+                           f"The process is capable: {name} = {_f(main, 2)}{pte}, {be} {_f(lo_m, 2)}, which {ce_}{se}.", lvl)
+            else:
+                b.headline(f"{name} 的点估计 {_f(main, 2)} 达标，但{bz}只有 {_f(lo_m, 2)}：{cz_}，需要更多数据确认{sz}。",
+                           f"The {name} estimate {_f(main, 2)} meets the target, but the {be} is only {_f(lo_m, 2)}: it {ce_}; more data are needed to confirm{se}.", "warn")
+        elif lvl == "good":
             b.headline(f"过程能力{gz[:2]}：{name} = {_f(main, 2)}{sz}。", f"The process is capable: {name} = {_f(main, 2)}{se}.", lvl)
         elif lvl == "warn":
             b.headline(f"过程能力勉强：{name} = {_f(main, 2)}，低于常用的 1.33{sz}。",
@@ -177,7 +219,22 @@ def capability(r: Dict[str, Any]) -> Dict[str, Any]:
                 f"Stability: lag-1 autocorrelation {_f(stab.get('lag1'), 2)}, {stab.get('n_beyond', 0)} point(s) beyond 3σ, no clear instability")
     if cpk is not None:
         g = _cap_grade(cpk)
-        b.check(cpk >= 1.33, f"Cpk（组内，短期）= {_f(cpk, 2)}，{g[1]}", f"Cpk (within, short-term) = {_f(cpk, 2)}, {g[2]}")
+        crow = _ci_row(r, "Cpk")
+        clo = crow.get("lower") if crow else None
+        lz = (f"，{'单侧 ' if one_sided else ''}{cpct} 置信下限 {_f(clo, 2)}" if clo is not None else "")
+        le = (f", {'one-sided ' if one_sided else ''}{cpct} lower confidence limit {_f(clo, 2)}" if clo is not None else "")
+        if n and n < 30:
+            ok_c = None if cpk >= 1.0 else False       # 样本太少：点估计达标也只作参考，用中性标记
+        elif clo is not None and cpk >= 1.33 and clo < 1.33:
+            ok_c = None
+            lz += "，还不能确认 ≥ 1.33"
+            le += ", not yet confirming ≥ 1.33"
+        else:
+            ok_c = cpk >= 1.33
+            if clo is not None and cpk >= 1.33:
+                cz2, ce2, _ = _confirm(clo, cpk)
+                lz, le = lz + f"，{cz2}", le + f", which {ce2}"
+        b.check(ok_c, f"Cpk（组内，短期）= {_f(cpk, 2)}，{g[1]}{lz}", f"Cpk (within, short-term) = {_f(cpk, 2)}, {g[2]}{le}")
     if ppk is not None:
         g = _cap_grade(ppk)
         row = _ci_row(r, "Ppk")
@@ -193,10 +250,26 @@ def capability(r: Dict[str, Any]) -> Dict[str, Any]:
             cz, ce = f"，{cpct} 置信区间 {_f(lo, 2)}–{_f(hi, 2)}", f", {cpct} CI {_f(lo, 2)}–{_f(hi, 2)}"
         else:
             cz = ce = ""
-        b.check(ppk >= 1.33, f"Ppk（整体，长期）= {_f(ppk, 2)}，{g[1]}{cz}", f"Ppk (overall, long-term) = {_f(ppk, 2)}, {g[2]}{ce}")
+        if n and n < 30:
+            ok_p = None if ppk >= 1.0 else False
+        elif lo is not None and ppk >= 1.33 and lo < 1.33:
+            ok_p = None
+        else:
+            ok_p = ppk >= 1.33
+            if lo is not None and ppk >= 1.33:
+                cz2, ce2, _ = _confirm(lo, ppk)
+                cz, ce = cz + f"，{cz2}", ce + f", which {ce2}"
+        b.check(ok_p, f"Ppk（整体，长期）= {_f(ppk, 2)}，{g[1]}{cz}", f"Ppk (overall, long-term) = {_f(ppk, 2)}, {g[2]}{ce}")
         if lo is not None and lo < 1.33 <= ppk:
             b.add("cautions", "Ppk 的点估计达标，但置信下限低于 1.33，样本还不足以确认达标。",
                   "The Ppk estimate meets 1.33 but its lower confidence limit does not; more data are needed to confirm.")
+    sgi = r.get("subgroups") or {}
+    if sgi.get("singletons"):
+        labs = "、".join(sgi.get("singleton_labels") or [])
+        b.add("cautions", f"有 {sgi['singletons']} 个子组只有 1 个值（子组 {labs}{' 等' if sgi['singletons'] > len(sgi.get('singleton_labels') or []) else ''}）："
+                          "单个值提供不了组内波动（自由度 0），没有参与组内 σ 和 Cp / Cpk 的计算，只计入整体 σ。",
+              f"{sgi['singletons']} subgroup(s) have a single value (subgroup {', '.join(sgi.get('singleton_labels') or [])}): a single value carries no "
+              "within-subgroup variation (0 degrees of freedom), so it is left out of the within σ and Cp / Cpk and only enters the overall σ.")
     if cp is not None and cpk is not None and cp - cpk > 0.2:
         b.add("findings", f"Cp = {_f(cp, 2)} 明显高于 Cpk = {_f(cpk, 2)}：过程均值偏离规格中心。把均值调回中心，Cpk 最多可升到 {_f(cp, 2)}。",
               f"Cp = {_f(cp, 2)} is well above Cpk = {_f(cpk, 2)}: the mean is off-center. Re-centering could raise Cpk up to {_f(cp, 2)}.")
@@ -272,6 +345,65 @@ _PARAM = {
     "var_one": ("标准差", "the standard deviation", True), "var_two": ("方差比（σ₁²/σ₂²）", "the variance ratio (σ₁²/σ₂²)", True),
     "sign": ("中位数", "the median", False), "wilcoxon": ("位置（伪中位数）", "the location (pseudo-median)", False),
 }
+_PARAM_PAIRED_WIL = ("配对差值的位置（伪中位数）", "the location (pseudo-median) of the paired differences", False)
+
+
+def _ci_digits(lo: Optional[float], hi: Optional[float], est: Optional[float] = None) -> int:
+    """置信区间显示的小数位数：至少 3 位，并让区间宽度保留 2 位有效数字（与结果表一致，量纲小的数据不被取整）。"""
+    vals = [v for v in (lo, hi) if v is not None]
+    width = abs(hi - lo) if lo is not None and hi is not None else None
+    if width is None or width == 0:
+        ref = abs(est - vals[0]) if est is not None and vals else None
+        width = ref if ref else (abs(vals[0]) if vals and vals[0] else None)
+    if not width or not math.isfinite(width):
+        return 3
+    return int(min(10, max(3, math.ceil(-math.log10(width)) + 1)))
+
+
+def _fx(v: Any, d: int) -> str:
+    """按固定小数位显示（不用科学计数法），去掉末尾的 0。"""
+    if v is None:
+        return "—"
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return str(v)
+    if x != 0 and (abs(x) >= 1e5 or abs(x) < 10 ** (-d)):
+        return _f(x, d)
+    return f"{x:.{d}f}"
+
+
+def _df_txt(df: Any) -> str:
+    if isinstance(df, (list, tuple)):
+        return "(" + ", ".join(_f(v) for v in df) + ")"
+    return _f(df)
+
+
+def _n_txt(n: Any) -> tuple:
+    """(中文, 英文) 样本量：多组时写“25 组，每组 n = 5”或“25 组，n = 3–7”。"""
+    if isinstance(n, (list, tuple)) and n:
+        if len(n) <= 3:
+            return "各组 n = " + ", ".join(str(v) for v in n), "group n = " + ", ".join(str(v) for v in n)
+        lo, hi = min(n), max(n)
+        if lo == hi:
+            return f"{len(n)} 组，每组 n = {lo}", f"{len(n)} groups, n = {lo} each"
+        return f"{len(n)} 组，n = {lo}–{hi}", f"{len(n)} groups, n = {lo}–{hi}"
+    return f"n = {n}", f"n = {n}"
+
+
+def _group_claim(tid: str, alt: str, g1: str, g2: str) -> Optional[tuple]:
+    """Mann-Whitney / 方差分析 / Levene 的备择假设说法（中英文），按方向写。"""
+    if tid == "mann_whitney":
+        if alt == "greater":
+            return f"「{g1}」组的值倾向于比「{g2}」组大", f"values in “{g1}” tend to be larger than in “{g2}”"
+        if alt == "less":
+            return f"「{g1}」组的值倾向于比「{g2}」组小", f"values in “{g1}” tend to be smaller than in “{g2}”"
+        return f"「{g1}」组和「{g2}」组的值有大小差异", f"one of “{g1}” and “{g2}” tends to have larger values"
+    if tid == "anova":
+        return "至少有一组均值不同", "at least one group mean differs"
+    if tid == "levene":
+        return "至少有一组方差不同", "at least one group variance differs"
+    return None
 _REL = {"greater": ("大于", "greater than"), "less": ("小于", "less than"), "two-sided": ("不等于", "different from")}
 
 
@@ -281,9 +413,9 @@ def _null_value(hyp: str) -> Optional[str]:
     return m.group(1) if m else None
 
 
-def _claim(tid: str, alt: str, hyp: str) -> Optional[tuple]:
+def _claim(tid: str, alt: str, hyp: str, paired: bool = False) -> Optional[tuple]:
     """(中文, 英文) 备择假设的说法，例如 (“均值大于 1.3”, “the mean is greater than 1.3”)。"""
-    par, rel, v = _PARAM.get(tid), _REL.get(alt), _null_value(hyp)
+    par, rel, v = (_PARAM_PAIRED_WIL if tid == "wilcoxon" and paired else _PARAM.get(tid)), _REL.get(alt), _null_value(hyp)
     if not par or not rel or v is None:
         return None
     return f"{par[0]}{rel[0]} {v}", f"{par[1]} is {rel[1]} {v}"
@@ -311,38 +443,88 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
         return b.out()
     sig = p < alpha
     hyp = r.get("hypothesis") or ""
+    hyp_en = r.get("hypothesis_en") or ("" if re.search(r"[\u4e00-\u9fff]", hyp) else hyp)
     alt = r.get("alternative") or "two-sided"
-    claim = _claim(tid, alt, hyp)
+    inp = r.get("input") or {}
+    paired = bool(inp.get("column2")) and tid == "wilcoxon"
+    groups = [str(g) for g in (inp.get("groups") or [])]
+    claim = _claim(tid, alt, hyp, paired)
+    if claim is None and tid in ("mann_whitney", "anova", "levene"):
+        claim = _group_claim(tid, alt, groups[0] if groups else "第 1 组", groups[1] if len(groups) > 1 else "第 2 组")
     nmin = _n_min(r.get("n"))
     small = nmin is not None and nmin < 20
+    multi = isinstance(r.get("n"), (list, tuple)) and len(r.get("n")) > 2
     cz, ce = claim if claim else (None, None)
-    if cz is None and "H₁:" in hyp:   # 没有参数名的检验（如 Mann-Whitney、Levene）：中文直接用 H₁ 的说法
+    if cz is None and "H₁:" in hyp:   # 没有参数名的检验：直接用 H₁ 的说法
         cz = hyp.split("H₁:", 1)[1].strip() or None
+    if ce is None and "H₁:" in hyp_en:
+        ce = hyp_en.split("H₁:", 1)[1].strip() or None
     if sig:
         hz = f"有证据表明{cz}" if cz else "差异有统计学意义"
         he = f"there is evidence that {ce}" if ce else "the difference is statistically significant"
         b.headline(f"在 {alpha:g} 水平上拒绝原假设：{hz}（{_pe(p)}）。",
                    f"Reject the null hypothesis at the {alpha:g} level: {he} ({_pe(p)}).", "warn")
     else:
-        sz = "（可能是样本太少）" if small else ""
-        se = " (possibly because the sample is small)" if small else ""
+        if small and isinstance(r.get("n"), (list, tuple)) and (multi or tid in ("levene", "anova")):
+            sz, se = f"（各组最少只有 {nmin} 个，检验力有限）", f" (the smallest group has only {nmin} values, so power is limited)"
+        else:
+            sz = "（可能是样本太少）" if small else ""
+            se = " (possibly because the sample is small)" if small else ""
         hz = f"没有足够证据说明{cz}" if cz else "没有足够证据说明存在差异"
         he = f"not enough evidence that {ce}" if ce else "not enough evidence of a difference"
         b.headline(f"在 {alpha:g} 水平上不能拒绝原假设（{_pe(p)}）：{hz}{sz}。",
                    f"Fail to reject the null hypothesis at the {alpha:g} level ({_pe(p)}): {he}{se}.", "info")
     if hyp:
-        b.add("findings", f"检验：{name_zh}；{hyp}", f"Test: {name_en}; {hyp}")
+        b.add("findings", f"检验：{name_zh}；{hyp}", f"Test: {name_en}; {hyp_en}" if hyp_en else f"Test: {name_en}")
+    if len(groups) == 2 and tid in ("t_two", "var_two", "mann_whitney", "prop_two"):
+        sym = {"t_two": ("μ", "μ"), "var_two": ("σ", "σ"), "prop_two": ("p", "p")}.get(tid)
+        if sym:
+            b.add("findings", f"第 1 组（{sym[0]}₁）=「{groups[0]}」，第 2 组（{sym[0]}₂）=「{groups[1]}」。",
+                  f"Group 1 ({sym[1]}₁) = “{groups[0]}”, group 2 ({sym[1]}₂) = “{groups[1]}”.")
+        else:
+            b.add("findings", f"第 1 组（X）=「{groups[0]}」，第 2 组（Y）=「{groups[1]}」。",
+                  f"Group 1 (X) = “{groups[0]}”, group 2 (Y) = “{groups[1]}”.")
     st = r.get("statistic") or {}
+    df_z = f"，自由度 {_df_txt(r['df'])}" if r.get("df") is not None else ""
+    df_e = f", df = {_df_txt(r['df'])}" if r.get("df") is not None else ""
+    st_en = st.get("name_en") or st.get("name", "")
     if st.get("value") is not None:
-        b.add("findings", f"统计量 {st.get('name', '')} = {_f(st['value'])}" + (f"，自由度 {_f(r['df'])}" if r.get("df") is not None else ""),
-              f"Statistic {st.get('name', '')} = {_f(st['value'])}" + (f", df = {_f(r['df'])}" if r.get("df") is not None else ""))
+        b.add("findings", f"统计量 {st.get('name', '')} = {_f(st['value'])}" + df_z,
+              f"Statistic {st_en} = {_f(st['value'])}" + df_e)
+    elif st.get("name"):
+        b.add("findings", f"统计量 {st.get('name', '')}：—（无定义）", f"Statistic {st_en}: — (undefined)")
     ds_ = (r.get("input") or {}).get("data") or {}
     if ds_.get("text_zh"):
         b.add("findings", "数据：" + ds_["text_zh"], "Data: " + ds_.get("text_en", ""))
-    if r.get("estimate") is not None and r.get("estimate_label"):
-        el_en = {"样本中位数": "sample median"}.get(r["estimate_label"], "Hodges–Lehmann estimate" if "Hodges" in r["estimate_label"] else "estimate")
-        b.add("findings", f"估计值 {_f(r['estimate'], 4)}：{r['estimate_label']}。", f"Estimate {_f(r['estimate'], 4)}: {el_en}.")
     ci = r.get("ci")
+    ci_ok = isinstance(ci, (list, tuple)) and len(ci) == 2 and (ci[0] is not None or ci[1] is not None)
+    dg = _ci_digits(ci[0], ci[1], r.get("estimate")) if ci_ok else 4
+    if r.get("estimate") is not None and r.get("estimate_label"):
+        el_en = r.get("estimate_label_en") or {"样本中位数": "sample median"}.get(
+            r["estimate_label"], "Hodges–Lehmann estimate" if "Hodges" in r["estimate_label"] else "estimate")
+        b.add("findings", f"估计值 {_fx(r['estimate'], max(4, dg))}：{r['estimate_label']}。", f"Estimate {_fx(r['estimate'], max(4, dg))}: {el_en}.")
+    if tid == "wilcoxon" and r.get("n_total") is not None:
+        unit_z, unit_e = ("对", "pairs") if paired else ("个值", "values")
+        nz0 = r.get("n_zero") if r.get("n_zero") is not None else r["n_total"] - (r.get("n") or 0)
+        if nz0:
+            what_z = "差值为 0" if paired else "等于假设值"
+            what_e = "with a zero difference" if paired else "equal to the hypothesised value"
+            b.add("findings", f"原始 {r['n_total']} {unit_z}，{nz0} {('对' if paired else '个')}{what_z}，已去掉，检验用 n = {r['n']}。",
+                  f"{r['n_total']} {unit_e}; {nz0} {what_e} dropped; the test uses n = {r['n']}.")
+            if nz0 > r["n_total"] / 2:
+                b.add("cautions", f"一半以上（{nz0}/{r['n_total']}）的{'配对差值为 0' if paired else '值等于假设值'}：Wilcoxon 检验只用剩下的 {r['n']} 个，"
+                                  "信息损失很大；大量 0 往往说明测量分辨率不够，结论要谨慎，可以同时看符号检验或直接描述 0 的比例。",
+                      f"More than half ({nz0}/{r['n_total']}) are {'zero differences' if paired else 'equal to the hypothesised value'}: the Wilcoxon test uses only the remaining {r['n']}, "
+                      "losing a lot of information; many zeros often mean the gauge resolution is too coarse, so be cautious and also look at the sign test or the share of zeros.")
+        meth = r.get("method") or ""
+        if "正态近似" in meth and (r.get("n") or 0) <= 50:
+            b.add("cautions", "样本小且有并列值，p 值用了正态近似，只作参考。", "Small sample with ties: the p-value uses a normal approximation; treat it as a guide only.")
+        elif "有结" in meth:
+            b.add("findings", "数据有并列值（平局），p 值按平均秩的条件精确分布计算。",
+                  "There are tied values; the p-value uses the exact conditional distribution of the average ranks.")
+    if tid in ("wilcoxon", "mann_whitney") and isinstance(ci, (list, tuple)) and ci[0] is None and ci[1] is None \
+            and r.get("estimate_label") and "没有计算" not in r["estimate_label"]:
+        b.add("findings", f"样本太少，给不出有限的 {_conf_pct(conf)} 置信区间。", f"Too few values for a finite {_conf_pct(conf)} confidence interval.")
     if tid == "sign" and isinstance(ci, (list, tuple)) and ci[0] is None and ci[1] is None:
         mc = r.get("ci_max_conf")
         b.add("findings", f"样本太少，给不出有限的 {_conf_pct(conf)} 置信区间（{r.get('n_total', '')} 个值最多只能给出 {_f(100 * mc, 4)}% 的区间）。" if mc else
@@ -352,23 +534,38 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
     if tid == "sign" and r.get("n_total") is not None and r["n_total"] != r.get("n"):
         b.add("findings", f"原始 {r['n_total']} 个值，{r['n_total'] - r['n']} 个等于假设中位数被去掉，检验用 n = {r['n']} 个。",
               f"{r['n_total']} values, {r['n_total'] - r['n']} equal to the hypothesised median dropped; the test uses n = {r['n']}.")
-    if isinstance(ci, (list, tuple)) and len(ci) == 2 and (ci[0] is not None or ci[1] is not None):
-        cp = _conf_pct(r.get("ci_conf") or conf)   # 符号检验：次序统计量区间实际达到的置信度
+    if ci_ok:
+        # 符号检验、Wilcoxon、Mann-Whitney：次序统计量区间实际达到的置信度（保留 2 位小数，与备注一致）
+        cp = f"{float(r['ci_conf']) * 100:.2f}%" if r.get("ci_conf") else _conf_pct(conf)
+        cp_en = cp
         nonneg = (_PARAM.get(tid) or ("", "", False))[2]
         rng = r.get("param_range") if isinstance(r.get("param_range"), (list, tuple)) else [0 if nonneg else None, None]
-        meth_z = f"（{r['ci_method']}）" if r.get("ci_method") else ""
+        ach_z = "实际达到的置信度" if r.get("ci_conf") else ""
+        meth_z = ("（" + "；".join(v for v in (ach_z, r.get("ci_method") or "") if v) + "）") if (ach_z or r.get("ci_method")) else ""
+        cm = r.get("ci_method") or ""
         meth_e = {"Newcombe 混合得分区间": " (Newcombe hybrid score)", "Clopper-Pearson 精确区间": " (Clopper-Pearson exact)",
-                  "Wilson 得分区间": " (Wilson score)"}.get(r.get("ci_method"), "")
+                  "Wilson 得分区间": " (Wilson score)"}.get(cm, "")
+        if not meth_e and cm.startswith("Walsh"):
+            meth_e = " (order statistics of the Walsh averages" + (", exact)" if "精确" in cm else ", normal approximation)")
+        elif not meth_e and cm.startswith("两组间差值"):
+            meth_e = " (order statistics of the between-group differences" + (", exact)" if "精确" in cm else ", normal approximation)")
+        if r.get("ci_conf"):
+            meth_e = " (achieved confidence" + ("; " + meth_e.strip()[1:-1] if meth_e else "") + ")"
+        F = lambda v: _fx(v, dg)
         if ci[0] is not None and ci[1] is not None:
-            b.add("findings", f"{cp} 置信区间{meth_z}：{_f(ci[0])} 到 {_f(ci[1])}。",
-                  f"{cp} confidence interval{meth_e}: {_f(ci[0])} to {_f(ci[1])}.")
+            b.add("findings", f"{cp} 置信区间{meth_z}：{F(ci[0])} 到 {F(ci[1])}。",
+                  f"{cp_en} confidence interval{meth_e}: {F(ci[0])} to {F(ci[1])}.")
         elif ci[0] is not None:
             hi_z, hi_e = (f"（上限为 {_f(rng[1])}）", f" (upper end {_f(rng[1])})") if rng[1] is not None else ("（上限为正无穷）", " (no upper limit)")
-            b.add("findings", f"单侧 {cp} 下置信限 {_f(ci[0])}{hi_z}{meth_z}。",
-                  f"One-sided {cp} lower confidence bound {_f(ci[0])}{hi_e}{meth_e}.")
+            b.add("findings", f"单侧 {cp} 下置信限 {F(ci[0])}{hi_z}{meth_z}。",
+                  f"One-sided {cp_en} lower confidence bound {F(ci[0])}{hi_e}{meth_e}.")
+            if tid == "prop_one" and r.get("events") == 0 and ci[0] <= 0:
+                v0 = _null_value(hyp)
+                b.add("findings", f"样本中没有事件，下界只能取 0" + (f"：数据不支持比例大于 {v0}。" if v0 else "。"),
+                      "There are no events in the sample, so the lower bound can only be 0" + (f": the data give no support for a proportion above {v0}." if v0 else "."))
         else:
             lo_z, lo_e = (f"（下限为 {_f(rng[0])}）", f" (lower end {_f(rng[0])})") if rng[0] is not None else ("（下限为负无穷）", " (no lower limit)")
-            b.add("findings", f"单侧 {cp} 上置信限 {_f(ci[1])}{lo_z}{meth_z}。", f"One-sided {cp} upper confidence bound {_f(ci[1])}{lo_e}{meth_e}.")
+            b.add("findings", f"单侧 {cp} 上置信限 {F(ci[1])}{lo_z}{meth_z}。", f"One-sided {cp_en} upper confidence bound {F(ci[1])}{lo_e}{meth_e}.")
     if tid == "prop_two" and r.get("primary") == "fisher":
         b.add("cautions", f"2×2 表有期望频数小于 5（最小 {_f(r.get('expected_min'))}），z 检验的正态近似不可靠，"
                           f"上面的结论按 Fisher 精确检验（p = {_f(r.get('fisher_p'))}）；z 检验 p = {_f(r.get('z_p'))} 仅供参考。",
@@ -384,8 +581,7 @@ def hypothesis(r: Dict[str, Any]) -> Dict[str, Any]:
               f"Small sample (n = {nmin} pairs): the paired t-test needs the paired differences to be roughly normal and the pairs to be "
               "independent (normality of each column does not matter); look at the differences or use the Wilcoxon signed-rank test (needs symmetric differences)." + weak_e)
     elif tid in ("t_one", "t_two", "anova") and nmin is not None and nmin < 30:
-        nz = f"n = {n}" if isinstance(n, int) else f"各组 n = {', '.join(str(v) for v in n)}" if isinstance(n, (list, tuple)) else f"n = {nmin}"
-        ne = f"n = {n}" if isinstance(n, int) else f"group n = {', '.join(str(v) for v in n)}" if isinstance(n, (list, tuple)) else f"n = {nmin}"
+        nz, ne = _n_txt(n) if isinstance(n, (int, list, tuple)) else (f"n = {nmin}", f"n = {nmin}")
         b.add("cautions", f"样本较小（{nz}），t 检验和方差分析要求数据近似正态、观测相互独立；可先看数据分布，或改用非参数检验。" + weak,
               f"Small sample ({ne}): t-tests and ANOVA assume approximate normality and independent observations; look at the distribution or use a nonparametric test." + weak_e)
     if tid == "var_one":
