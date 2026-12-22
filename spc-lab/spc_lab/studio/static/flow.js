@@ -44,7 +44,7 @@ const FLOW_TEMPLATES = [
       { title: "正态性检验", api: "/api/stats/normality", request: { dataset: p.dataset, column: p.column } },
       { title: "I-MR 控制图", api: "/api/stats/chart", request: { dataset: p.dataset, chart: "imr", column: p.column, rules: "we" } },
       (p.lsl !== "" || p.usl !== "") && { title: "过程能力", api: "/api/stats/capability",
-        request: { dataset: p.dataset, column: p.column, lsl: p.lsl === "" ? null : +p.lsl, usl: p.usl === "" ? null : +p.usl } },
+        request: { dataset: p.dataset, column: p.column, lsl: flowNum(p.lsl, null, "lsl"), usl: flowNum(p.usl, null, "usl") } },
     ] },
   { id: "sub", name: "子组数据过程体检", sample: "轴径",
     desc: "X̄-R 控制图（先看过程是否稳定）→ 正态性检验 → 按子组估计组内波动的过程能力。",
@@ -55,7 +55,7 @@ const FLOW_TEMPLATES = [
       { title: "X̄-R 控制图", api: "/api/stats/chart", request: { dataset: p.dataset, chart: "xbar_r", column: p.column, by: p.by, rules: "we" } },
       { title: "正态性检验", api: "/api/stats/normality", request: { dataset: p.dataset, column: p.column } },
       (p.lsl !== "" || p.usl !== "") && { title: "过程能力", api: "/api/stats/capability",
-        request: { dataset: p.dataset, column: p.column, lsl: p.lsl === "" ? null : +p.lsl, usl: p.usl === "" ? null : +p.usl, subgroup: { column: p.by } } },
+        request: { dataset: p.dataset, column: p.column, lsl: flowNum(p.lsl, null, "lsl"), usl: flowNum(p.usl, null, "usl"), subgroup: { column: p.by } } },
     ] },
   { id: "mv", name: "多元过程监控 + 报警解释", sample: "历史故障",
     desc: "Hotelling T² 图（第二阶段监控）→ PCA 的 T² 与 SPE 图 → 解释第一次报警（变点、变化类型、带头变量、像哪类旧故障）。",
@@ -64,10 +64,10 @@ const FLOW_TEMPLATES = [
              { key: "label", label: "历史故障记录列（可不选）", kind: "optional", def: "fault_log" },
              { key: "after", label: "从第几行起找报警（可不填，填 1301 看最后一次故障）", kind: "num", def: "" }],
     steps: p => [
-      { title: "Hotelling T² 图", api: "/api/stats/t2", request: { dataset: p.dataset, columns: p.columns, method: "hotelling", phase: "phase2", ref_rows: +p.ref_rows } },
-      { title: "PCA 监控（T² 与 SPE）", api: "/api/stats/t2", request: { dataset: p.dataset, columns: p.columns, method: "pca", phase: "phase2", ref_rows: +p.ref_rows } },
-      { title: "解释第一次报警", api: "/api/stats/alarm", request: Object.assign({ dataset: p.dataset, columns: p.columns, ref_rows: +p.ref_rows, method: "auto" },
-        p.label ? { label: p.label } : {}, p.after !== "" ? { after: +p.after } : {}) },
+      { title: "Hotelling T² 图", api: "/api/stats/t2", request: { dataset: p.dataset, columns: p.columns, method: "hotelling", phase: "phase2", ref_rows: flowNum(p.ref_rows, 300, "ref_rows") } },
+      { title: "PCA 监控（T² 与 SPE）", api: "/api/stats/t2", request: { dataset: p.dataset, columns: p.columns, method: "pca", phase: "phase2", ref_rows: flowNum(p.ref_rows, 300, "ref_rows") } },
+      { title: "解释第一次报警", api: "/api/stats/alarm", request: Object.assign({ dataset: p.dataset, columns: p.columns, ref_rows: flowNum(p.ref_rows, 300, "ref_rows"), method: "auto" },
+        p.label ? { label: p.label } : {}, p.after !== "" ? { after: flowNum(p.after, null, "after") } : {}) },
     ] },
   { id: "doe", name: "试验数据分析", sample: "收率试验",
     desc: "一般线性模型方差分析（含两因子交互和 Tukey 比较）→ 响应的正态性检验。",
@@ -84,14 +84,28 @@ const FLOW_TEMPLATES = [
                choices: [["holt_winters", "Holt-Winters 指数平滑"], ["arima", "ARIMA（自动定阶）"], ["regression", "趋势回归"], ["gm11", "灰色 GM(1,1)"]] },
              { key: "period", label: "季节周期（无季节填 0）", kind: "num", def: "12" }, { key: "h", label: "预测步数", kind: "num", def: "12" }],
     steps: p => {
-      const per = +p.period || 0;
-      const req = { dataset: p.dataset, column: p.column, model: p.model, h: +p.h || 12, period: per || null };
+      // 空着才用默认值（周期 0、步数 12）；填了什么就按填的发给后端，0 或小数由后端拒绝并说明，不再悄悄换成 12
+      const per = flowNum(p.period, 0, "period"), h = flowNum(p.h, 12, "h");
+      const req = { dataset: p.dataset, column: p.column, model: p.model, h, period: per || null };
       if (p.model === "holt_winters") req.seasonal = per ? "add" : "none";
       if (p.model === "regression") req.trend = "linear";
       return [{ title: "预测与残差监控", api: "/api/stats/forecast", request: req },
               { title: "原始序列的正态性", api: "/api/stats/normality", request: { dataset: p.dataset, column: p.column } }];
     } },
 ];
+
+// 模板里的数字：空着用默认值；填的不是数字就报错并指向那个框（不把空当 0、不把 0 换成默认值）
+function flowNum(v, def, key) {
+  const t = String(v ?? "").trim().replace("−", "-");
+  if (t === "") return def;
+  const x = Number(t);
+  if (!Number.isFinite(x)) {
+    const tpl = flowCurrent().tpl, f = tpl && tpl.fields.find(z => z.key === key);
+    const lab = f ? tr(f.label).replace(/[（(].*$/, "").trim() : key;
+    const e = new Error(fEn() ? `${lab}: “${t}” is not a number.` : `${lab}：“${t}”不是数字。`); e.field = "F_" + key; throw e;
+  }
+  return x;
+}
 
 // ---------------------------------------------------------------- 选流程、填参数
 function flowLoad() {
@@ -122,16 +136,34 @@ function flowCurrent() {
 }
 function flowDs() { return DATASETS.find(d => d.id === $("flowDs").value); }
 
-function flowFields() {
-  const box = $("flowFields"); box.innerHTML = "";
+// 每个字段的列角色：按角色自动选列（不把序号 / 时间列当测量值，不把测量列当子组列）
+const FLOW_FIELD_ROLE = { column: "measure", by: "group", label: "event", factors: "category" };
+// 重建字段时保留用户已填的值：同一个流程、同一份数据集（例如切回本页、导入了别的数据集）时原样放回；
+// 只有换了流程或换了数据集才回到默认值
+function flowFieldsSnapshot(box) {
+  const vals = {};
+  box.querySelectorAll("input, select").forEach(e => {
+    if (!e.id) return;
+    if (e.type === "checkbox") vals[e.id] = { checked: !!e.checked };
+    else if (e.multiple) vals[e.id] = { multi: [...e.selectedOptions].map(o => o.value) };
+    else vals[e.id] = { value: e.value };
+  });
+  return vals;
+}
+function flowFields(opts = {}) {
+  const box = $("flowFields");
   const { tpl, user } = flowCurrent();
+  const sig = (tpl ? "t:" + tpl.id : user ? "u:" + user.id : "") + "|" + $("flowDs").value;
+  const prev = !opts.reset && box.dataset.sig === sig ? flowFieldsSnapshot(box) : null;
+  box.innerHTML = ""; box.dataset.sig = sig;
   $("flowDelete").classList.toggle("hidden", !user);
   if (user) {
     const chain = user.steps.map(s => tr(s.title)).join(" → ");
     $("flowDesc").textContent = (fEn() ? `A saved flow with ${user.steps.length} steps: ${chain}. ` : `自己保存的流程，共 ${user.steps.length} 步：${chain}。`) +
       tr("可以换一个数据集重放：各步的数据集都换成上面选的这个，列名要相同。");
     const lab = el("label", { class: "check" }); const cb = el("input", { type: "checkbox", id: "flowKeepDs" });
-    cb.checked = true; lab.append(cb, document.createTextNode(" " + tr("用保存时的数据集（不勾选则换成上面选的数据集）")));
+    cb.checked = prev && prev.flowKeepDs ? prev.flowKeepDs.checked : true;
+    lab.append(cb, document.createTextNode(" " + tr("用保存时的数据集（不勾选则换成上面选的数据集）")));
     box.append(lab);
     return;
   }
@@ -139,27 +171,53 @@ function flowFields() {
   $("flowDesc").textContent = tr(tpl.desc);
   const ds = flowDs();
   tpl.fields.forEach(f => {
-    const id = "flowF_" + f.key;
+    const id = "flowF_" + f.key, old = prev ? prev[id] : null;
     box.append(el("label", { for: id }, tr(f.label)));
     let inp;
-    if (f.kind === "num") { inp = el("input", { id, type: "number", step: "any" }); inp.value = f.def ?? ""; }
-    else if (f.kind === "choice") { inp = el("select", { id }); f.choices.forEach(([v, t]) => inp.append(el("option", { value: v }, tr(t)))); inp.value = f.def; }
-    else {
+    if (f.kind === "num") { inp = el("input", { id, type: "number", step: "any" }); inp.value = old ? old.value : (f.def ?? ""); }
+    else if (f.kind === "choice") {
+      inp = el("select", { id }); f.choices.forEach(([v, t]) => inp.append(el("option", { value: v }, tr(t))));
+      inp.value = old && f.choices.some(([v]) => v === old.value) ? old.value : f.def;
+    } else {
       const multi = f.kind === "multi" || f.kind === "multiany";
       inp = el("select", multi ? { id, multiple: "", size: "5" } : { id });
-      columnSelect(inp, ds, { kind: (f.kind === "number" || f.kind === "multi") ? "number" : "any", allowNone: f.kind === "optional", multiple: multi });
-      const want = Array.isArray(f.def) ? f.def : [f.def];
-      [...inp.options].forEach(o => { if (want.includes(o.value)) o.selected = true; });
-      if (!multi && !want.includes(inp.value) && f.kind !== "optional" && inp.options.length) inp.selectedIndex = 0;
+      const role = multi ? null : (FLOW_FIELD_ROLE[f.key] || (f.kind === "any" ? "group" : "measure"));
+      columnSelect(inp, ds, { kind: (f.kind === "number" || f.kind === "multi") ? "number" : "any", allowNone: f.kind === "optional", multiple: multi, role });
+      const has = (v) => [...inp.options].some(o => o.value === v);
+      if (multi) {
+        const want = old ? old.multi : (Array.isArray(f.def) ? f.def : [f.def]).filter(has);
+        // 默认列名不在这份数据里：多元变量预选测量列（不选序号 / 时间列）；因子列留给用户自己选
+        const pickCols = want.length || old ? want
+          : (f.kind === "multi" && ds ? ds.numeric.filter(c => ["measure", "count"].includes(colRole(ds, c))).slice(0, 4) : []);
+        [...inp.options].forEach(o => { o.selected = pickCols.includes(o.value); });
+      } else if (old && has(old.value)) inp.value = old.value;
+      else if (f.def !== undefined && has(f.def)) inp.value = f.def;
+      // 其余情况保留 columnSelect 按角色挑的列；没有合适的列就是“（请选择…）”，由用户自己选
     }
     box.append(inp);
   });
 }
+// 同一列不能同时当两种用途（测量值列和子组列、响应列和因子列、监控变量和故障记录列）
+const FLOW_DISTINCT = [["column", "by"], ["column", "factors"], ["columns", "label"]];
 function flowParams(tpl) {
   const p = { dataset: $("flowDs").value };
   tpl.fields.forEach(f => {
     const e = $("flowF_" + f.key);
     p[f.key] = e.multiple ? [...e.selectedOptions].map(o => o.value) : e.value.trim();
+  });
+  const label = (k) => { const f = tpl.fields.find(x => x.key === k); return f ? tr(f.label).replace(/[（(].*$/, "").trim() : k; };
+  const err = (text, key) => { const e = new Error(text); e.field = "F_" + key; return e; };
+  tpl.fields.forEach(f => {
+    const v = p[f.key];
+    if (["number", "any"].includes(f.kind) && !v) throw err(fEn() ? `Please choose the ${label(f.key)}.` : `请选择${label(f.key)}。`, f.key);
+    if (["multi", "multiany"].includes(f.kind) && !v.length) throw err(fEn() ? `Please choose at least one column for ${label(f.key)}.` : `请至少选一列${label(f.key)}。`, f.key);
+  });
+  FLOW_DISTINCT.forEach(([a, b]) => {
+    if (!(a in p) || !(b in p)) return;
+    const A = [].concat(p[a]).filter(Boolean), B = [].concat(p[b]).filter(Boolean);
+    const both = A.filter(x => B.includes(x));
+    if (both.length) throw err(fEn() ? `Column ${both.join(", ")} is used both as ${label(a)} and as ${label(b)}; choose different columns.`
+      : `列 ${both.join("、")} 同时被选作${label(a)}和${label(b)}，请换一列。`, b);
   });
   return p;
 }
@@ -221,11 +279,11 @@ async function flowRun() {
       const it = r.interpretation, d = it ? (it[LANG === "en" ? "en" : "zh"] || it.zh) : null;
       mathInto(lis[i], `${tr(s.title)}：${d ? d.headline : tr("已完成")}`, { live: false });   // 结论里可能有 $...$ 公式
       lis[i].className = it ? it.level : "";
-      result.steps.push({ title: s.title, ok: true, headline: d ? d.headline : "", level: it ? it.level : null });
+      result.steps.push({ title: s.title, ok: true, headline: d ? d.headline : "", level: it ? it.level : null, api: s.api, request: s.request });
     } catch (e) {
       sub.append(el("p", { class: "msg err" }, e.message));
       lis[i].textContent = `${tr(s.title)}：${tr("出错")}——${e.message}`; lis[i].className = "bad";
-      result.steps.push({ title: s.title, ok: false, error: e.message });
+      result.steps.push({ title: s.title, ok: false, error: e.message, api: s.api, request: s.request });
     }
   }
   out.append(el("p", { class: "small" }, fEn()
@@ -264,7 +322,7 @@ function flowDelete() {
 function flowInit() {
   flowLoad(); flowPickList();
   datasetSelect($("flowDs"), () => flowFields());
-  $("flowPick").addEventListener("change", () => { flowPickSample(true); flowFields(); });
+  $("flowPick").addEventListener("change", () => { flowPickSample(true); flowFields({ reset: true }); });
   $("flowRun").onclick = flowRun;
   $("flowSaveRecent").onclick = flowSaveRecent;
   $("flowDelete").onclick = flowDelete;

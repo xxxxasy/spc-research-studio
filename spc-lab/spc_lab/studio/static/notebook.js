@@ -16,16 +16,20 @@
   // ---------------------------------------------------------------- 小工具
   const T = (s) => (typeof tr === "function" ? tr(s) : s);
   function setMsg(box, text, err) { box.className = "msg" + (err ? " err" : ""); box.textContent = text || ""; }
-  function saveFile(blob, name) {
+  // 保存文件：交给 common.js 的公共 saveFile（桌面版弹“存储为”，右下角写明存到哪里、取消或失败）；
+  // 以前这里自己定义了同名的 saveFile，遮住了公共的那个，取消保存也没有任何反馈
+  function nbSave(blob, name) {
+    if (typeof window !== "undefined" && typeof window.saveFile === "function") return window.saveFile(blob, name);
     const a = el("a", { href: URL.createObjectURL(blob), download: name });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    return Promise.resolve({ ok: true, mode: "browser", name });
   }
-  const saveText = (text, name, mime = "text/markdown;charset=utf-8") => saveFile(new Blob([text], { type: mime }), name);
+  const saveText = (text, name, mime = "text/markdown;charset=utf-8") => nbSave(new Blob([text], { type: mime }), name);
   function saveB64(b64, name, mime) {
     const s = atob(b64), a = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
-    saveFile(new Blob([a], { type: mime }), name);
+    return nbSave(new Blob([a], { type: mime }), name);
   }
   function pickFile(accept, cb) {
     const f = el("input", { type: "file", accept });

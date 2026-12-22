@@ -385,6 +385,7 @@ async function msaRun() {
   busy(btn, msg, "正在计算……");
   try {
     const [url, req] = msaRequest();
+    msaCheckColumns(url, req);
     const r = await post(url, req), out = $("msaOut");
     const extra = { "/api/stats/gage_nested": renderGageNested, "/api/stats/attribute": renderAttribute,
                     "/api/stats/gage_linearity": renderLinearity, "/api/stats/gage_type1": renderType1 }[url];
@@ -395,30 +396,87 @@ async function msaRun() {
   btn.disabled = false;
 }
 
-// 选数据集时按列名猜默认列（示例数据开箱即用）
+// 选数据集时按列的角色和列名挑默认列（示例数据开箱即用）：测量值列只从测量列里挑，零件 / 操作员 / 样品 / 检验员列只从分组列里挑，
+// 而且几个框默认不选同一列；没有合适的列就留空（“请选择…”），让用户自己选
+function msaGuess(id, ds, { prefer = null, roles = null, taken = [], allowNone = false } = {}) {
+  const sel = $(id); if (!sel || !ds) return;
+  const opts = [...sel.options].filter(o => o.value !== "");
+  const roleOf = (c) => colRole(ds, c);
+  const ok = (o) => !taken.includes(o.value) && (!roles || roles.includes(roleOf(o.value)));
+  const cur = sel.value;
+  if (cur && sel._userCol === cur) return;   // 用户自己选过的列不改（选重了由计算前的检查提示）
+  // prefer：按优先顺序排的列名规则（例如样品列先找“样品”，没有再找“零件”）
+  const prefs = prefer ? [].concat(prefer) : [];
+  const rank = (c) => { const i = prefs.findIndex(re => re.test(c)); return i < 0 ? prefs.length : i; };
+  const rr = (c) => (roles ? roles.indexOf(roleOf(c)) : 0);   // 列名都对不上时，按角色的先后挑（分组列先于编号、文字列）
+  const best = opts.filter(ok).sort((a, b) => rank(a.value) - rank(b.value) || rr(a.value) - rr(b.value))[0] || null;
+  if (cur && ok({ value: cur }) && (!best || rank(cur) <= rank(best.value))) return;
+  const pick = best;
+  if (pick) { sel.value = pick.value; return; }
+  if (![...sel.options].some(o => o.value === "")) sel.prepend(el("option", { value: "" }, allowNone ? "（不用）" : "（请选择一列）"));
+  sel.value = "";
+}
 function msaPick(ds) {
   columnSelect($("msaCols"), ds, { multiple: true });
   columnSelect($("msaLabel"), ds, { kind: "all", allowNone: true });
-  columnSelect($("msaGy"), ds);
-  columnSelect($("msaGpart"), ds, { kind: "all" });
+  columnSelect($("msaGy"), ds, { role: "measure" });
+  columnSelect($("msaGpart"), ds, { kind: "all", role: "group" });
   columnSelect($("msaGop"), ds, { kind: "all", allowNone: true, noneText: "（只有一名操作员）" });
-  columnSelect($("msaAy"), ds);
+  columnSelect($("msaAy"), ds, { role: "measure" });
   columnSelect($("msaAf"), ds, { kind: "all", multiple: true });
   columnSelect($("msaTy"), ds, { kind: "all" });
-  columnSelect($("msaTs"), ds, { kind: "all" });
-  columnSelect($("msaTa"), ds, { kind: "all" });
+  columnSelect($("msaTs"), ds, { kind: "all", role: "group" });
+  columnSelect($("msaTa"), ds, { kind: "all", role: "group" });
   columnSelect($("msaTstd"), ds, { kind: "all", allowNone: true });
-  columnSelect($("msaLy"), ds);
-  columnSelect($("msaLref"), ds);
+  columnSelect($("msaLy"), ds, { role: "measure" });
+  columnSelect($("msaLref"), ds, { role: "measure" });
   columnSelect($("msaLpart"), ds, { kind: "all", allowNone: true });
-  columnSelect($("msaOy"), ds);
+  columnSelect($("msaOy"), ds, { role: "measure" });
   if (!ds) return;
+  const MEAS = ["measure", "count"], GRP = ["group", "label", "text", "id"];   // 零件 / 操作员 / 样品 / 检验员可以是编号或文字列，但不是测量列、时间列
+  // 量具 R&R：测量值、零件、操作员三列互不相同
+  msaGuess("msaGy", ds, { prefer: /meas|测量|value|^y$/i, roles: MEAS });
+  msaGuess("msaGpart", ds, { prefer: [/part|零件/i, /sample|样品|item/i], roles: GRP, taken: [$("msaGy").value] });
+  if ($("msaGop").value || [...$("msaGop").options].some(o => /operator|操作员|appraiser|检验员|inspector/i.test(o.value)))
+    msaGuess("msaGop", ds, { prefer: [/operator|操作员/i, /appraiser|检验员|inspector/i], roles: GRP, taken: [$("msaGy").value, $("msaGpart").value], allowNone: true });
+  // 属性一致性：评级、样品、检验员三列互不相同
+  msaGuess("msaTs", ds, { prefer: [/sample|样品|item/i, /part|零件/i], roles: GRP });
+  msaGuess("msaTa", ds, { prefer: [/appraiser|检验员|inspector|rater/i, /operator|操作员/i], roles: GRP, taken: [$("msaTs").value] });
+  msaGuess("msaTy", ds, { prefer: /rating|评级|result|结果|grade|判定/i, taken: [$("msaTs").value, $("msaTa").value] });
+  // 线性研究：测量值列和参考值列不同
+  msaGuess("msaLref", ds, { prefer: /ref|参考|标准|master|true|真值/i, roles: MEAS });
+  msaGuess("msaLy", ds, { prefer: /meas|测量|value|^y$/i, roles: MEAS, taken: [$("msaLref").value] });
   const has = c => ds.columns.includes(c), set = (id, c) => { if (has(c)) $(id).value = c; };
   const pickMany = (id, cs) => [...$(id).options].forEach(o => { o.selected = cs.includes(o.value); });
   if (/三变量/.test(ds.name)) { pickMany("msaCols", ["temperature", "pressure", "flow"]); set("msaLabel", "t"); }
-  else if (![...$("msaCols").selectedOptions].length) pickMany("msaCols", ds.numeric.slice(0, Math.min(4, ds.numeric.length)));
+  // 多元变量默认只选测量列（不选序号 / 时间列），最多 4 个
+  else if (![...$("msaCols").selectedOptions].length) pickMany("msaCols", ds.numeric.filter(c => MEAS.includes(colRole(ds, c))).slice(0, 4));
   if (/量具/.test(ds.name)) { set("msaGy", "measurement"); set("msaGpart", "part"); set("msaGop", "operator"); if (!$("msaGtol").value) $("msaGtol").value = 0.3; }
   if (/收率/.test(ds.name)) { set("msaAy", "yield"); pickMany("msaAf", ["temperature", "catalyst"]); }
+}
+// 计算前检查：同一列不能同时当两种用途（例如零件列和操作员列是同一列、响应列也被选成因子）
+function msaCheckColumns(url, req) {
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  const groups = {
+    "/api/stats/gage": [["column", "Gy", "测量值列", "measurement column"], ["part", "Gpart", "零件列", "part column"], ["operator", "Gop", "操作员列", "operator column"]],
+    "/api/stats/gage_nested": [["column", "Gy", "测量值列", "measurement column"], ["part", "Gpart", "零件列", "part column"], ["operator", "Gop", "操作员列", "operator column"]],
+    "/api/stats/attribute": [["column", "Ty", "评级列", "rating column"], ["sample", "Ts", "样品列", "sample column"], ["appraiser", "Ta", "检验员列", "appraiser column"], ["standard", "Tstd", "标准列", "standard column"]],
+    "/api/stats/gage_linearity": [["column", "Ly", "测量值列", "measurement column"], ["reference", "Lref", "参考值列", "reference column"], ["part", "Lpart", "零件列", "part column"]],
+  }[url];
+  const err = (text, field) => { const e = new Error(text); e.field = field; return e; };
+  if (groups) {
+    const seen = {};
+    for (const [k, field, zh, e] of groups) {
+      const v = req[k]; if (!v) continue;
+      if (seen[v]) throw err(en ? `The ${e} and the ${seen[v][1]} are the same column (${v}); choose different columns.`
+        : `${zh}和${seen[v][0]}选了同一列（${v}），请换一列。`, field);
+      seen[v] = [zh, e];
+    }
+  }
+  if (url === "/api/stats/glm" && req.factors && req.factors.includes(req.column))
+    throw err(en ? `The response column ${req.column} is also selected as a factor; remove it from the factors.` : `响应列 ${req.column} 同时被选成了因子，请从因子列里去掉它。`, "Af");
+  if (url === "/api/stats/t2" && req.label && (req.columns || []).includes(req.label))
+    throw err(en ? `The row label column ${req.label} is also one of the variables; choose another label column.` : `行标签列 ${req.label} 同时是监控变量，请换一列或不选。`, "Label");
 }
 
 function msaInit() {
@@ -440,6 +498,30 @@ function msaInit() {
     const d = DATASETS.find(x => /三变量/.test(x.name));
     if (d) { $("msaDs").value = d.id; $("msaDs").dispatchEvent(new Event("change")); }
   });
+}
+// 结果上方“本结果：”写清数据集、分析类型、用到的各列和阶段设置（resultstate.js 只写了数据集和分析类型）。
+// 公共模块以后给这个单元换上完整的标题（标 headFull）时，这里就不再覆盖。
+function msaHead() {
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  const txt = (id) => { const s = $(id); if (!s) return ""; const o = [...s.options].find(x => x.value === s.value); return o ? o.textContent.trim() : ""; };
+  const v = (id) => ($(id) ? String($(id).value || "").trim() : "");
+  const many = (id) => ($(id) ? [...$(id).selectedOptions].map(o => o.value).join(en ? ", " : "、") : "");
+  const L = (zh, e, val) => (val ? (en ? e : zh) + val : "");
+  const k = v("msaKind");
+  const parts = [txt("msaDs").replace(/[（(]\d+\s*(行|rows)[）)]$/, "").trim(), txt("msaKind")];
+  if (k === "hotelling" || k === "pca") {
+    parts.push(L("变量：", "variables: ", many("msaCols")), txt("msaPhase"));
+    if (v("msaPhase") === "phase2" && v("msaRef")) parts.push(en ? "reference rows " + v("msaRef") : "参考 " + v("msaRef") + " 行");
+  } else if (k === "gauge" || k === "gage_nested") parts.push(L("测量值 ", "measurement ", v("msaGy")), L("零件 ", "part ", v("msaGpart")), L("操作员 ", "operator ", v("msaGop")), L("公差 ", "tolerance ", v("msaGtol")));
+  else if (k === "attribute") parts.push(L("评级 ", "rating ", v("msaTy")), L("样品 ", "sample ", v("msaTs")), L("检验员 ", "appraiser ", v("msaTa")), L("标准 ", "standard ", v("msaTstd")));
+  else if (k === "linearity") parts.push(L("测量值 ", "measurement ", v("msaLy")), L("参考值 ", "reference ", v("msaLref")), L("零件 ", "part ", v("msaLpart")));
+  else if (k === "type1") parts.push(L("测量值 ", "measurement ", v("msaOy")), L("参考值 ", "reference ", v("msaOref")), L("公差 ", "tolerance ", v("msaOtol")));
+  else parts.push(L("响应 ", "response ", v("msaAy")), L("因子 ", "factors ", many("msaAf")));
+  return parts.filter(Boolean).join(" · ");
+}
+if (typeof ResultState !== "undefined" && Array.isArray(ResultState.UNITS)) {
+  const u = ResultState.UNITS.find(x => x.key === "msa");
+  if (u && !u.headFull) u.head = msaHead;
 }
 if (typeof document !== "undefined") msaInit();
 if (typeof module !== "undefined") module.exports = { msaRequest, msaSeries, msaBars, msaLines };

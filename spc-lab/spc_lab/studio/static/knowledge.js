@@ -32,7 +32,10 @@ function kbStyle() {
 .kb-viewer h3{margin:0 0 4px;font-size:16px}
 .kb-viewer h4{margin:12px 0 4px;font-size:14px}
 .kb-sec{white-space:pre-wrap;font-size:13px;line-height:1.55}
-.kb-meta{font-size:12px;color:var(--muted,#66736b);margin-bottom:6px}
+.kb-meta{font-size:12px;color:var(--muted,#66736b);margin-bottom:6px;overflow-wrap:anywhere;word-break:break-word}
+.kb-viewer h3,.kb-sec{overflow-wrap:anywhere}
+#kbViewer.kb-loading>.kb-viewer{opacity:.45}
+.kb-stalenote{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .kb-form label{display:block;font-size:12px;color:var(--muted,#66736b);margin-top:6px}
 .kb-form textarea{width:100%;min-height:70px;font-size:13px}
 .kb-form .kb-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px}
@@ -58,11 +61,24 @@ function kbStyle() {
 function kbMsg(m, text, kind) { m.className = "msg" + (kind ? " " + kind : ""); m.textContent = text; }
 function kbTag(text, color) { return el("span", { class: "tag" + (color ? " " + color : "") }, text); }
 function kbBtn(label, onclick, cls = "btn-small") { const b = el("button", { class: cls }, label); b.onclick = onclick; return b; }
+// 保存文件：交给 common.js 的 saveFile（桌面版弹“存储为”，浏览器里下载），返回保存结果，调用处按结果写提示
+function kbSaveBlob(blob, name) {
+  if (typeof saveFile === "function") return saveFile(blob, name, { notice: false });
+  const a = el("a", { href: URL.createObjectURL(blob), download: name });
+  document.body.append(a); a.click(); a.remove();
+  return Promise.resolve({ ok: true, mode: "browser", name });
+}
 function kbSaveB64(b64, name, mime) {
   const bin = atob(b64), arr = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
-  const a = el("a", { href: URL.createObjectURL(new Blob([arr], { type: mime })), download: name });
-  document.body.append(a); a.click(); a.remove();
+  return kbSaveBlob(new Blob([arr], { type: mime }), name);
+}
+// 按保存结果写提示：存成了写 okText 和位置；取消了或没存成照实写，不说“已导出”
+function kbSaidSaved(m, r, okText) {
+  const txt = typeof saveResultText === "function" ? saveResultText(r) : "";
+  if (r && r.ok) { kbMsg(m, okText + (txt ? " " + txt : "")); return true; }
+  kbMsg(m, txt || "文件没有存成。", r && r.cancelled ? "" : "err");
+  return false;
 }
 function kbChip(id) {
   const known = KB.ids.has(id);
@@ -250,6 +266,11 @@ async function kbLoadList() {
   try {
     const r = await post("/api/knowledge/list", {});
     KB.cards = r.cards; KB.ids = new Set(r.cards.map(c => c.id)); KB.facets = r.facets; KB.sections = r.sections;
+    // 卡片列表变了（导入、处理队列、在别处改过）：汇总和规则标旧；后端说规则已过期时，规则也标旧
+    const sig = JSON.stringify(r.cards.map(c => [c.id, !!c.excluded, c.status || "", c.title || "", c.year || "", c.data_type || "", c.charts || []]));
+    if (KB.cardSig !== undefined && KB.cardSig !== sig) kbDerivedStale("卡片列表有变动", null, true);
+    else if (r.distilled && r.distilled.stale) kbDerivedStale("卡片有变动，规则需要重新提炼", "kbDistOut", true);
+    KB.cardSig = sig;
     const fill = (id, items) => {
       const s = $(id); if (!s) return; const v = s.value;
       while (s.options.length > 1) s.remove(1);
@@ -304,14 +325,35 @@ function kbRenderList() {
   });
   box.append(table(["编号", "年份", "题目", "数据类型", "控制图 / 方法", "来源"], rows, { left: 6 }));
 }
+// 打开卡片：请求期间在查看器上写“正在打开 xx”并把上一张变灰；没打开时清掉上一张的详情，写明哪张没打开，
+// 免得看着上一张卡片以为打开成功了
 async function kbOpen(id) {
   const v = $("kbViewer"), m = $("kbCardMsg"); if (!v) return;
+  const prev = KB.current && KB.current.card ? KB.current.card.id : "";
+  const seq = (KB.openSeq = (KB.openSeq || 0) + 1);
+  v.querySelectorAll(".kb-opening").forEach(n => n.remove());
+  v.classList.add("kb-loading");
+  v.prepend(el("p", { class: "kb-note kb-opening", role: "status" }, `正在打开卡片 ${id}……`));
   try {
     const r = await post("/api/knowledge/get", { id });
+    if (seq !== KB.openSeq) return;   // 期间又点了别的卡片：以最后一次为准
     KB.current = r; KB.editing = false;
+    v.classList.remove("kb-loading");
     kbRenderViewer();
+    if (m && m.classList.contains("err")) kbMsg(m, "");
     v.scrollIntoView && v.scrollIntoView({ behavior: "smooth", block: "start" });
-  } catch (e) { kbMsg(m, e.message, "err"); }
+  } catch (e) {
+    if (seq !== KB.openSeq) return;
+    v.classList.remove("kb-loading");
+    if (v.querySelector(".kb-form")) {   // 正在编辑：不丢掉没保存的修改，只说明没打开
+      v.querySelectorAll(".kb-opening").forEach(n => n.remove());
+      v.prepend(el("p", { class: "msg err kb-openfail" }, `没打开卡片 ${id}：${e.message}。下面仍是正在编辑的卡片。`));
+    } else {
+      KB.current = null; v.innerHTML = "";
+      v.append(el("p", { class: "msg err kb-openfail" }, `没打开卡片 ${id}：${e.message}` + (prev && prev !== id ? `（之前打开的卡片 ${prev} 已收起）` : "")));
+    }
+    kbMsg(m, `没打开卡片 ${id}：${e.message}`, "err");
+  }
 }
 function kbRenderViewer() {
   const v = $("kbViewer"); v.innerHTML = "";
@@ -377,7 +419,7 @@ function kbEdit(r) {
     const card = {}; Object.entries(inputs).forEach(([k, i]) => { card[k] = i.value.trim(); });
     card.sections = {}; Object.entries(secs).forEach(([h, ta]) => { if (ta.value.trim()) card.sections[h] = ta.value; });
     busy(save, msg, "正在保存……");
-    try { const res = await post("/api/knowledge/save", { card }); save.disabled = false; kbMsg(msg, "已保存。"); await kbLoadList(); kbOpen(res.saved); }
+    try { const res = await post("/api/knowledge/save", { card }); save.disabled = false; kbMsg(msg, "已保存。"); kbDerivedStale(`卡片 ${res.saved || card.id} 改过了`); await kbLoadList(); kbOpen(res.saved); }
     catch (e) { fail(save, msg, e); }
   }, "primary");
   const ops = el("div", { class: "kb-row" }); ops.append(save, kbBtn("取消", () => (r ? kbRenderViewer() : (v.innerHTML = ""))));
@@ -391,18 +433,40 @@ async function kbSetExcluded(id, on) {
     const r = await post("/api/knowledge/exclude", { id, excluded: on });
     if (KB.current && KB.current.card && KB.current.card.id === id) { KB.current.card.excluded = r.excluded; kbRenderViewer(); }
     if (m) kbMsg(m, r.excluded ? `已把 ${id} 标为“测试/排除”：不再参与汇总、规则、先验和问答（规则需要重新提炼）。` : `已取消 ${id} 的“测试/排除”标记。`);
+    kbDerivedStale(r.excluded ? `卡片 ${id} 标为“测试/排除”了` : `卡片 ${id} 取消了“测试/排除”`);
     kbLoadList();
   } catch (e) { if (m) kbMsg(m, e.message, "err"); }
 }
 async function kbDelete(id) {
   if (!window.confirm(`删除卡片 ${id}？`)) return;
-  try { await post("/api/knowledge/delete", { id }); KB.current = null; $("kbViewer").innerHTML = ""; kbLoadList(); }
+  try { await post("/api/knowledge/delete", { id }); KB.current = null; $("kbViewer").innerHTML = ""; kbDerivedStale(`删除了卡片 ${id}`); kbLoadList(); }
   catch (e) { kbMsg($("kbCardMsg"), e.message, "err"); }
 }
 async function kbExport() {
-  try { const r = await post("/api/knowledge/export", {}); kbSaveB64(r.base64, r.name, "application/zip"); kbMsg($("kbCardMsg"), `已导出 ${r.count} 张卡片和 index.md。`); }
+  try {
+    const r = await post("/api/knowledge/export", {});
+    kbSaidSaved($("kbCardMsg"), await kbSaveB64(r.base64, r.name, "application/zip"), `已导出 ${r.count} 张卡片和 index.md。`);
+  }
   catch (e) { kbMsg($("kbCardMsg"), e.message, "err"); }
 }
+
+// ---------------------------------------------------------------- 卡片变了：“常见做法”“提炼规则”和本地问答的结果标旧
+// 汇总和规则是按变动前的卡片算的：结果变灰，上面写明原因，并给一个重算按钮；重新汇总 / 提炼后去掉
+const KB_DERIVED = [["kbPatOut", "汇总", () => kbPatterns()], ["kbDistOut", "提炼规则", () => kbDistill(true)]];
+function kbDerivedStale(why, only, soft) {
+  KB_DERIVED.forEach(([id, label, rerun]) => {
+    if (only && only !== id) return;
+    const o = $(id); if (!o || !o.children.length) return;   // 还没算过：没有可标的
+    o.classList.add("rs-stale");
+    let n = o.firstElementChild && o.firstElementChild.classList.contains("kb-stalenote") ? o.firstElementChild : null;
+    if (n && soft) return;   // 已经标过（写着更具体的原因）：不换成笼统的说法
+    if (!n) { n = el("div", { class: "uxstale kb-stalenote", role: "status" }); o.prepend(n); }
+    n.textContent = "";
+    n.append(el("span", {}, `旧结果：${why || "卡片有变动"}，下面是变动前的${label === "汇总" ? "汇总" : "规则"}。`), kbBtn(label === "汇总" ? "重新汇总" : "重新提炼", rerun));
+  });
+  if (!only && typeof ResultState !== "undefined") ResultState.stale("kbAskOut");
+}
+function kbDerivedFresh(out) { out.classList.remove("rs-stale"); }
 
 // ---------------------------------------------------------------- ③ 常见做法
 function kbPatternsPane() {
@@ -419,7 +483,7 @@ async function kbPatterns() {
   try {
     const r = await post("/api/knowledge/patterns", {});
     b.disabled = false; kbMsg(m, `共 ${r.n_cards} 张卡片。`);
-    out.innerHTML = "";
+    out.innerHTML = ""; kbDerivedFresh(out);
     if (r.observations && r.observations.length) {
       out.append(el("h3", {}, "跨论文观察"));
       const ul = el("ol", { class: "kb-obs" });
@@ -464,7 +528,7 @@ async function kbDistill(rebuild) {
     b.disabled = false;
     kbMsg(m, `${r.built} 用 ${r.card_ids.length} 张卡片提炼出 ${r.rules.length} 条规则、${r.meta_table.length} 条文献先验（保存在 ${r.path}）。`);
     kbLoadList();   // 卡片页上的“规则状态”跟着更新
-    out.innerHTML = "";
+    out.innerHTML = ""; kbDerivedFresh(out);
     if (!r.rules.length) out.append(el("p", { class: "small" }, "卡片还太少：没有任何做法得到 2 篇以上论文的支持。"));
     r.rules.forEach(rule => {
       const d = el("div", { class: "kb-rule" }), t = el("div", { class: "kb-rt" });
@@ -626,6 +690,7 @@ const KNOWLEDGE_I18N = {
   "还没有配置 AI：请先在“AI 助手”页填写你自己的 API 密钥和模型名。": "AI is not configured: enter your own API key and model name on the AI assistant page first.",
   "请输入问题": "Please enter a question", "请先粘贴文字或 BibTeX": "Paste text or BibTeX first",
   "查看源码": "View source", "显示排版": "Show formatted",
+  "卡片列表有变动": "the card list changed", "卡片有变动，规则需要重新提炼": "cards changed and the rules need distilling again", "卡片有变动": "cards changed",
   "本地回答只按关键词和卡片特征检索：能回答卡片里写到的研究设计问题（对比方法、ARL₀、偏移和故障、重复次数、数据集、第一阶段、评价指标），不理解一般对话；问题和卡片对不上时会直说“没有能回答的内容”。":
     "Local answers come from keyword and card-feature retrieval: they cover study-design questions the cards address (baselines, ARL₀, shifts and faults, replications, datasets, Phase I, metrics). General conversation is not understood; when a question does not match the cards, the answer says so.",
 };

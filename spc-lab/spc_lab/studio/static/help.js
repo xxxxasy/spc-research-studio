@@ -310,7 +310,11 @@ function guideClose() {
 }
 
 // 在某一页标题下面显示某个模块的引导卡片
+// 卡片放在页面标题和第一个面板之间、占自己的位置（不再浮在第一个面板的标题和折叠箭头上面）；
+// 箭头指向上面的页面标题；它不是模态对话框，所以用 role="region"。点“上一步 / 下一步”换页时焦点留在卡片里。
 function guideShow(modId, page, step = 0) {
+  const ae = typeof document !== "undefined" ? document.activeElement : null;
+  const hadFocus = !!(ae && ae.closest && ae.closest(".coachwrap"));
   guideClose();
   const en = typeof LANG !== "undefined" && LANG === "en";
   const g = (MODULE_GUIDES[en ? "en" : "zh"] || {})[modId];
@@ -318,10 +322,10 @@ function guideShow(modId, page, step = 0) {
   if (!g || !sec) return false;
   const head = sec.querySelector(".pagehead");
   const wrap = el("div", { class: "coachwrap", "data-noi18n": "", "data-mod": modId });
-  wrap.style.cssText = "position:relative;height:0;z-index:60";
-  const card = el("div", { class: "coachmark", role: "dialog", "aria-label": g.title });
-  card.style.cssText = "position:absolute;top:2px;left:12px;max-width:440px;background:#fff;border:1px solid var(--green,#276650);" +
-    "border-radius:10px;box-shadow:0 8px 28px rgba(28,53,45,.22);padding:12px 14px;font-size:13px;line-height:1.6";
+  wrap.style.cssText = "position:relative;margin:6px 0 16px";
+  const card = el("div", { class: "coachmark", role: "region", "aria-label": g.title });
+  card.style.cssText = "position:relative;max-width:440px;background:#fff;border:1px solid var(--green,#276650);" +
+    "border-radius:10px;box-shadow:0 4px 16px rgba(28,53,45,.14);padding:12px 14px;font-size:13px;line-height:1.6";
   const arrow = el("div");
   arrow.style.cssText = "position:absolute;top:-7px;left:24px;width:12px;height:12px;background:#fff;border-left:1px solid var(--green,#276650);" +
     "border-top:1px solid var(--green,#276650);transform:rotate(45deg)";
@@ -344,6 +348,7 @@ function guideShow(modId, page, step = 0) {
   card.append(acts);
   wrap.append(card);
   if (head) head.insertAdjacentElement("afterend", wrap); else sec.prepend(wrap);
+  if (hadFocus && nx.focus) nx.focus();
   if (typeof makeClosable === "function") GUIDE_UI = makeClosable(wrap, { button: false, isOpen: () => wrap.isConnected, onClose: guideClose });
   return true;
 }

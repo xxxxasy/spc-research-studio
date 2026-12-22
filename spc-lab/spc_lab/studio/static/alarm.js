@@ -228,13 +228,24 @@ async function alRun() {
   const btn = $("alRun"), msg = $("alMsg");
   busy(btn, msg, "正在计算……");
   try {
-    const r = await post("/api/stats/alarm", alRequest());
+    const req = alRequest();
+    alCheckColumns(req);
+    const r = await post("/api/stats/alarm", req);
     renderAlarm(r, $("alOut"));
     msg.className = "msg"; msg.textContent = "";
   } catch (e) { fail(btn, msg, e); return; }
   btn.disabled = false;
 }
 
+// 计算前检查：没选监控变量、或故障记录列同时被选成了监控变量（那样报警会被“解释”成故障记录本身）
+function alCheckColumns(req) {
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  const err = (t, f) => { const e = new Error(t); e.field = f; return e; };
+  if (!req.columns.length) throw err(en ? "Choose at least one variable to monitor." : "请至少选一个监控变量。", "Cols");
+  if (req.label && req.columns.includes(req.label))
+    throw err(en ? `The fault-log column ${req.label} is also selected as a monitored variable; remove it from the variables or choose another fault-log column.`
+      : `故障记录列 ${req.label} 同时被选成了监控变量，请从变量里去掉它，或换一个故障记录列。`, "Label");
+}
 function alPick(ds) {
   columnSelect($("alCols"), ds, { multiple: true });
   columnSelect($("alLabel"), ds, { kind: "all", allowNone: true, noneText: "（没有故障记录）" });
@@ -247,8 +258,9 @@ function alPick(ds) {
     pickMany(["temperature", "pressure", "flow"]);
     if (ds.columns.includes("fault")) $("alLabel").value = "fault";
     $("alRef").value = 600; $("alAfter").value = ""; $("alAlarm").value = "";
-  } else {
-    pickMany(ds.numeric.slice(0, Math.min(4, ds.numeric.length)));
+  } else if (![...$("alCols").selectedOptions].length) {
+    // 默认只选测量列（不选序号 / 时间 / 故障记录列），最多 4 个；用户已经选好的列（数据集列表刷新时）不动
+    pickMany(ds.numeric.filter(c => ["measure", "count"].includes(colRole(ds, c))).slice(0, 4));
   }
   alMethodHint();
   alSyncArl0();

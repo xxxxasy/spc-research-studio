@@ -144,6 +144,7 @@ async function pxOpen(file, btn, msg) {
       REPORT = remapIds(proj.report, mapping); repSave(); repInitFields(); repRender();
     }
     Object.entries(proj.calls || {}).forEach(([k, v]) => { LAST_CALLS[k] = remapIds(v, mapping); });
+    if (typeof repIndexCalls === "function") repIndexCalls();
     const parts = [pxT(`已打开项目：放回 ${r.added.length} 份数据集，恢复了各页设置（含随机种子）`, `Project opened: ${r.added.length} datasets restored, page settings (with random seeds) restored`)];
     if (extra) {
       const m = extra.methods || {}, p = extra.papers || {};
@@ -163,8 +164,11 @@ async function pxOpen(file, btn, msg) {
 }
 
 // ---------------------------------------------------------------- 导出全部（zip）
+// 旧结果（参数改了没重算、这次没算成、正在算）里的图：结果区带 rs-stale / rs-busy 标记，不打进压缩包，只计个数
+let PX_STALE_SKIPPED = 0;
 function pxSvgUsable(svg) {
   if (svg.closest(".xa-overlay") || svg.closest("button")) return false;
+  if (svg.closest(".rs-stale, .rs-busy")) { PX_STALE_SKIPPED++; return false; }
   const sec = svg.closest("section.tab");
   // 只有页面本身被隐藏不算（别的页面上的图也要导出）；页面里被隐藏的部分跳过
   let n = svg.parentElement;
@@ -173,6 +177,7 @@ function pxSvgUsable(svg) {
 }
 function pxCollectFigures() {
   const out = [], seen = new Set();
+  PX_STALE_SKIPPED = 0;
   const push = (page, title, s) => { if (!s || seen.has(s)) return; seen.add(s); out.push({ page, title, svg: s }); };
   document.querySelectorAll("section.tab").forEach(sec => {
     const page = sec.id.replace(/^tab-/, "");
@@ -183,9 +188,9 @@ function pxCollectFigures() {
       try { push(page, (t && t.textContent.trim()) || "", svgString(svg)); } catch (e) { /* 跳过 */ }
     });
     sec.querySelectorAll("svg[viewBox]").forEach(svg => {
-      if (svg.closest(".figure") || !pxSvgUsable(svg)) return;
+      if (svg.closest(".figure")) return;
       const vb = (svg.getAttribute("viewBox") || "").trim().split(/[\s,]+/).map(Number);
-      if (!(vb[2] >= 200 && vb[3] >= 60)) return;
+      if (!(vb[2] >= 200 && vb[3] >= 60) || !pxSvgUsable(svg)) return;
       const panel = svg.closest(".panel"), h = panel && panel.querySelector("h2, h3");
       try { push(page, (h && h.textContent.trim()) || "", svgString(svg)); } catch (e) { /* 跳过 */ }
     });
@@ -222,11 +227,19 @@ async function pxZip(btn, msg, opts = {}) {
     }
     pxSay(msg, pxT("正在打包…", "Packing…"));
     const r = await post("/api/project/zip", { project, figures, lang: pxEn() ? "en" : "zh", allow_code: allowCode });
-    downloadBlob(b64ToBlob(r.base64, "application/zip"), r.filename);
+    pxSay(msg, pxT("正在保存…", "Saving…"));
+    // 等保存结果出来再写提示：取消了或没存成照实说，不写“已下载”
+    const sv = await downloadBlob(b64ToBlob(r.base64, "application/zip"), r.filename, { notice: false });
+    const svText = typeof saveResultText === "function" ? saveResultText(sv) : "";
+    if (!sv || !sv.ok) { pxSay(msg, svText || pxT("文件没有存成。", "The file was not saved."), sv && sv.cancelled ? "" : "err"); return null; }
     const kb = Math.max(1, Math.round(r.bytes / 1024));
-    pxSay(msg, pxT(`已下载 ${r.filename}（${kb} KB，${r.files.length} 个文件，${figures.length} 张图，${r.seeds.length} 个随机种子）。`,
-                   `Downloaded ${r.filename} (${kb} KB, ${r.files.length} files, ${figures.length} figures, ${r.seeds.length} random seeds).`)
-      + (r.errors.length ? pxT(" 没能导出的见 README.md。", " See README.md for items that could not be exported.") : ""), r.errors.length ? "err" : "ok");
+    const skipped = PX_STALE_SKIPPED;
+    pxSay(msg, pxT(`已导出 ${r.filename}（${kb} KB，${r.files.length} 个文件，${figures.length} 张图，${r.seeds.length} 个随机种子）。`,
+                   `Exported ${r.filename} (${kb} KB, ${r.files.length} files, ${figures.length} figures, ${r.seeds.length} random seeds).`)
+      + (skipped ? pxT(` 有 ${skipped} 张图是旧结果（参数改了还没重算或这次没算成），没有放进去；重算后再导出。`,
+                       ` ${skipped} figure(s) were out of date (settings changed or the last run failed) and were left out; recalculate and export again.`) : "")
+      + (r.errors.length ? pxT(" 没能导出的见 README.md。", " See README.md for items that could not be exported.") : "")
+      + (svText ? " " + svText : ""), r.errors.length || skipped ? "err" : "ok");
     return r;
   } catch (e) { pxSay(msg, e.message, "err"); return null; }
   finally { if (btn) btn.disabled = false; }

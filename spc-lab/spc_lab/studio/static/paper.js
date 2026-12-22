@@ -17,15 +17,23 @@
   const areaBox = (v, rows = 4, attrs = {}) => { const t = el("textarea", { rows: String(rows), ...attrs }); t.value = v ?? ""; return t; };
   const setMsg = (m, text, err) => { m.className = "msg" + (err ? " err" : ""); m.textContent = text || ""; };
   const msgEl = () => el("div", { class: "msg" });
+  // 保存文件，返回保存结果（{ok, cancelled, path, …}）：调用处按结果写提示，不在取消或失败时说“已导出”
   function saveBlob(blob, name) {
-    if (typeof downloadBlob === "function") return downloadBlob(blob, name);
+    if (typeof downloadBlob === "function") return downloadBlob(blob, name, { notice: false });
     const a = el("a", { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+    return Promise.resolve({ ok: true, mode: "browser", name });
   }
   function saveB64(b64, name, mime) {
     const s = atob(b64), a = new Uint8Array(s.length);
     for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i);
-    saveBlob(new Blob([a], { type: mime }), name);
+    return saveBlob(new Blob([a], { type: mime }), name);
+  }
+  function saidSaved(m, r, okText) {
+    const txt = typeof saveResultText === "function" ? saveResultText(r) : "";
+    if (r && r.ok) { setMsg(m, okText + (txt ? "。" + txt : "")); return true; }
+    m.className = "msg" + (r && r.cancelled ? "" : " err"); m.textContent = txt || "文件没有存成。";
+    return false;
   }
   const svgUrl = (svg) => "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   const safeHref = (u) => (/^https?:\/\//i.test(String(u || "")) ? String(u) : "");
@@ -329,14 +337,38 @@
     if (api === "/api/stats/chart") return (zhName(r && r.chart_name) || AN_APIS[api]) + col;
     return AN_APIS[api] + col;
   }
-  function analysisResults() {
-    if (typeof LAST_RESULTS === "undefined") return [];
-    const calls = (typeof LAST_CALLS !== "undefined") ? LAST_CALLS : {};
-    return Object.keys(AN_APIS).filter(a => LAST_RESULTS[a] && LAST_RESULTS[a].result)
-      .sort((x, y) => (LAST_RESULTS[x].time < LAST_RESULTS[y].time ? 1 : -1))
-      .map(a => {
-        const res = LAST_RESULTS[a].result;
-        const out = { title: anTitle(a, res), config: { api: a, request: calls[a] ? calls[a].request : {} } };
+  // 只取“统计分析”“质量控制图”“真实数据集与案例”三页自己算出的结果（不取一键流程等别页算的同一接口），
+  // 而且结果区已标“旧结果”（参数改了没重算、这次没算成、正在算）的不填，免得论文里写进和当前设置对不上的数字
+  const AN_PAGES = { analysis: "anOut", cc: "ccOut", cases: "caseChartOut" };
+  const isStale = (outId) => typeof ResultState !== "undefined" && ["stale", "busy", "failed"].includes(ResultState.state(outId));
+  function analysisPicks() {
+    if (typeof LAST_RESULTS === "undefined") return { picks: [], skipped: [] };
+    const byPage = typeof RESULTS_BY_PAGE !== "undefined" ? RESULTS_BY_PAGE : null;
+    const callsByPage = typeof CALLS_BY_PAGE !== "undefined" ? CALLS_BY_PAGE : {};
+    const all = (typeof LAST_CALLS !== "undefined") ? LAST_CALLS : {};
+    const picks = [], skipped = [];
+    Object.keys(AN_APIS).forEach(a => {
+      let best = null;
+      if (byPage) {
+        Object.entries(AN_PAGES).forEach(([pg, outId]) => {
+          const r = byPage[pg] && byPage[pg][a];
+          if (r && r.result && (!best || r.time > best.r.time)) best = { r, pg, outId, call: (callsByPage[pg] || {})[a] };
+        });
+        // 旧项目文件恢复的记录没写页面：照旧可用
+        if (!best && LAST_RESULTS[a] && LAST_RESULTS[a].result && !LAST_RESULTS[a].page) best = { r: LAST_RESULTS[a], pg: "", outId: "", call: all[a] };
+      } else if (LAST_RESULTS[a] && LAST_RESULTS[a].result) best = { r: LAST_RESULTS[a], pg: "", outId: "", call: all[a] };
+      if (!best) return;
+      if (best.outId && isStale(best.outId)) { skipped.push(anTitle(a, best.r.result)); return; }
+      picks.push({ a, ...best });
+    });
+    picks.sort((x, y) => (x.r.time < y.r.time ? 1 : -1));
+    return { picks, skipped };
+  }
+  function analysisResults(picks) {
+    return (picks || analysisPicks().picks)
+      .map(({ a, r: rec, call }) => {
+        const res = rec.result;
+        const out = { title: anTitle(a, res), config: { api: a, request: call ? call.request : {} } };
         if (res.interpretation && typeof res.interpretation === "object") out.interpretation = res.interpretation;
         const t = anTable(a, res);
         if (t && t.rows.length) out.table = t;
@@ -353,6 +385,7 @@
     bSweep.onclick = async () => {
       const res = (typeof sweepLast !== "undefined") ? sweepLast : null;
       if (!res) return setMsg(m, "还没有扫描结果：请先在“ARL 校准与扫描”页运行一次", true);
+      if (isStale("swOut")) return setMsg(m, "“ARL 校准与扫描”页的结果是旧的（参数改了还没重算，或正在计算）：先在那一页重算，再来填入", true);
       const sbox = $("sweepBox"), svgNode = sbox && sbox.querySelector(".figure svg");
       const svg = svgNode ? (typeof svgString === "function" ? svgString(svgNode) : new XMLSerializer().serializeToString(svgNode)) : "";
       busy(bSweep, m, "正在整理扫描结果……");
@@ -396,11 +429,15 @@
     const bAn = btn("从“统计分析”结果填入", "");
     bAn.title = "用“统计分析”和“质量控制图”页最近的结果（每种分析取最近一次，最新的在前）：解读和主要数字表，放进“实证分析”章";
     bAn.onclick = async () => {
-      const results = analysisResults();
-      if (!results.length) return setMsg(m, "还没有分析结果：请先在“分析”或“质量控制图”页算一次", true);
+      const { picks, skipped } = analysisPicks();
+      const results = analysisResults(picks);
+      const skipNote = skipped.length ? `没有填入旧结果：${skipped.join("、")}（参数改了还没重算或这次没算成，重算后再填）。` : "";
+      if (!results.length) return setMsg(m, skipNote || "还没有分析结果：请先在“分析”或“质量控制图”页算一次", true);
       busy(bAn, m, "正在整理分析结果……");
-      try { await insertFilled(await post("/api/paper/autofill", { source: "analysis", results, lang: S.paper.lang, ran_at: new Date().toLocaleString() })); }
-      catch (e) { fail(bAn, m, e); }
+      try {
+        await insertFilled(await post("/api/paper/autofill", { source: "analysis", results, lang: S.paper.lang, ran_at: new Date().toLocaleString() }));
+        if (skipNote) setMsg(m, ((m.textContent || "").trim() ? m.textContent.trim() + " " : "") + skipNote, true);
+      } catch (e) { fail(bAn, m, e); }
     };
     // 论文复现
     const bRepro = btn("从“复现这篇论文”填入", "");
@@ -518,9 +555,8 @@
         if (S.dirty) await savePaper();
         const rasters = fmt === "preview" ? {} : await rasterize(chk.checked, m);
         const r = await post("/api/paper/export", { paper: S.paper, format: fmt, rasters, dpi: figDpi() });
-        b.disabled = false;
-        if (fmt === "preview") openPreview(r.html, m);
-        else { saveB64(r.base64, r.filename, r.mime); setMsg(m, `已导出 ${r.filename}`); }
+        if (fmt === "preview") { b.disabled = false; openPreview(r.html, m); }
+        else { const sv = await saveB64(r.base64, r.filename, r.mime); b.disabled = false; saidSaved(m, sv, `已导出 ${r.filename}`); }
         warn.innerHTML = "";
         (r.warnings || []).forEach(t => warn.append(el("p", { class: "paper-warn" }, t)));
       } catch (e) { fail(b, m, e); }
@@ -632,10 +668,11 @@
     const row = el("div", { class: "paper-add" });
     const bIns = btn("放进“引言”章", ""), bBib = btn("下载 refs.bib"), bTex = btn("复制 LaTeX 正文");
     bIns.onclick = () => { introChapter().blocks.push(...r.paragraphs.map(pg => ({ type: "paragraph", text: pg.text }))); S.chapter = "intro"; markDirty(); render(); };
-    bBib.onclick = () => saveBlob(new Blob([r.bib || "% 没有引用\n"], { type: "text/plain;charset=utf-8" }), "intro_refs.bib");
+    const bibMsg = msgEl();
+    bBib.onclick = async () => saidSaved(bibMsg, await saveBlob(new Blob([r.bib || "% 没有引用\n"], { type: "text/plain;charset=utf-8" }), "intro_refs.bib"), "已下载 intro_refs.bib");
     bTex.onclick = () => navigator.clipboard && navigator.clipboard.writeText(r.latex).then(() => { bTex.textContent = "已复制"; });
     row.append(bIns, bBib, bTex);
-    out.append(row);
+    out.append(row, bibMsg);
   }
 
   function renderSkeleton(r, out) {
@@ -673,4 +710,5 @@
     }
   }
   window.paperInit = paperInit;
+  window.paperAnalysisPicks = analysisPicks;   // 测试用：哪些结果会被“从统计分析结果填入”取用、哪些因是旧结果被跳过
 })();

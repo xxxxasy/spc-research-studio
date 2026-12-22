@@ -350,5 +350,28 @@ function optInit() {
   $("optRun").onclick = optRun;
   optShow();
 }
+// 结果上方“本结果：”写清问题、图种、约束和所用方法（resultstate.js 只写了问题名）。
+// 公共模块以后给这个单元换上完整的标题（标 headFull）时，这里就不再覆盖。
+function optHead() {
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  const optText = (id) => { const s = $(id); if (!s) return ""; const o = [...s.options].find(x => x.value === s.value); return o ? o.textContent.trim() : String(s.value || ""); };
+  const v = (id) => ($(id) ? String($(id).value || "").trim() : "");
+  const parts = [optText("optProblem")];
+  if ($("optProblem").value === "statistical") {
+    parts.push(optText("optChart"), "δ = " + v("optDelta") + (v("optDeltaHi") ? "–" + v("optDeltaHi") : ""), "ARL₀ ≥ " + v("optArl0"));
+  } else {
+    parts.push(optText("optEconChart"), (en ? "n ≤ " : "n ≤ ") + v("optNmax"));
+    if (v("optMinArl0")) parts.push("ARL₀ ≥ " + v("optMinArl0"));
+    if (v("optMaxArl1")) parts.push("ARL₁ ≤ " + v("optMaxArl1"));
+  }
+  const ms = OPT_METHODS.filter(m => $("optM_" + m) && $("optM_" + m).checked);
+  if (ms.length) parts.push((en ? "methods: " : "方法：") + ms.join(en ? ", " : "、"));
+  parts.push((en ? "budget " : "预算 ") + v("optBudget"), (en ? "seed " : "种子 ") + v("optSeed"));
+  return parts.filter(Boolean).join(" · ");
+}
+if (typeof ResultState !== "undefined" && Array.isArray(ResultState.UNITS)) {
+  const u = ResultState.UNITS.find(x => x.key === "opt");
+  if (u && !u.headFull) u.head = optHead;
+}
 if (typeof document !== "undefined") optInit();
 if (typeof module !== "undefined") module.exports = { optRequest };

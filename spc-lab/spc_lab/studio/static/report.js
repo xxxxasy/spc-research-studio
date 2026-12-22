@@ -23,12 +23,54 @@ function repCount() {
 }
 
 // ---------------------------------------------------------------- 记录每个结果用的计算设置（写进报告附录，便于复现）
+// LAST_CALLS：接口地址 -> 最近一次调用（不分页面，项目文件、导出和“存成流程”用）；
+// CALLS_BY_PAGE：页面 -> 接口地址 -> 这一页最近一次调用（“加入报告”“加入分析记录”、每页“问 AI”用）。
+// 同一个接口好几页都会调用（控制图页、案例页、一键流程都调 /api/stats/chart），只按接口找“最近一次”会把别页的设置记进这页的报告条目。
 const LAST_CALLS = {};
+const CALLS_BY_PAGE = {};
+// 请求是在哪一页发起的：发起时记下（算完时用户可能已经换到别的页）
+const CALL_ORIGIN = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+function repActivePage() {
+  if (typeof document === "undefined" || !document.querySelector) return "";
+  const s = document.querySelector("section.tab:not(.hidden)") || [...document.querySelectorAll("section.tab")].find(x => !x.classList.contains("hidden"));
+  return s && s.id ? s.id.replace(/^tab-/, "") : "";
+}
+function repPageOf(outId) {
+  const o = typeof outId === "string" ? $(outId) : outId;
+  const s = o && o.closest ? o.closest("section.tab") : null;
+  return s && s.id ? s.id.replace(/^tab-/, "") : "";
+}
+// 第三个参数（可不给）：发起页面；不给时按请求体查发起时记下的页面，再不行用当前页
 function recordCall(url, body) {
   if (!/^\/api\/(path|arl|stats\/|compare|diagram$|optimize$|sweep$)/.test(url)) return;
-  try { LAST_CALLS[url] = { api: url, request: JSON.parse(JSON.stringify(body)), time: new Date().toISOString() }; }
-  catch (e) { /* 忽略无法复制的请求 */ }
+  const page = arguments.length > 2 ? arguments[2] : "";
+  const pg = page || (CALL_ORIGIN && body && typeof body === "object" ? CALL_ORIGIN.get(body) : "") || repActivePage();
+  try {
+    const rec = { api: url, request: JSON.parse(JSON.stringify(body)), time: new Date().toISOString(), page: pg || "" };
+    LAST_CALLS[url] = rec;
+    if (pg) (CALLS_BY_PAGE[pg] = CALLS_BY_PAGE[pg] || {})[url] = rec;
+  } catch (e) { /* 忽略无法复制的请求 */ }
 }
+// 打开项目后：按记录里的页面重建 CALLS_BY_PAGE（旧项目文件里的记录没有 page，只留在 LAST_CALLS 里）
+function repIndexCalls() {
+  Object.keys(CALLS_BY_PAGE).forEach(k => delete CALLS_BY_PAGE[k]);
+  Object.values(LAST_CALLS).forEach(c => { if (c && c.page && c.api) (CALLS_BY_PAGE[c.page] = CALLS_BY_PAGE[c.page] || {})[c.api] = c; });
+}
+// post() / runJob() 发起请求时记下当前页面（不改 common.js / jobs.js，只在外面包一层）
+(function repHookOrigins() {
+  if (typeof window === "undefined" || !CALL_ORIGIN) return;
+  [["post", 1], ["runJob", 2]].forEach(([name, at]) => {
+    const f = window[name];
+    if (typeof f !== "function" || f.__repOrigin) return;
+    const w = function (...args) {
+      const b = args[at];
+      if (b && typeof b === "object") { try { CALL_ORIGIN.set(b, repActivePage()); } catch (e) { /* 只是记录 */ } }
+      return f.apply(this, args);
+    };
+    w.__repOrigin = true;
+    window[name] = w;
+  });
+})();
 const ANALYSIS_NAMES = { "/api/stats/normality": "正态性检验", "/api/stats/capability": "过程能力分析", "/api/stats/test": "假设检验" };
 const REP_TARGETS = {
   pathOut: { label: "单条路径演示", api: ["/api/path"] },
@@ -45,8 +87,16 @@ const REP_TARGETS = {
   alOut: { label: "可解释报警", api: ["/api/stats/alarm"] },
   flowOut: { label: "一键流程", api: [] },
 };
-function lastCallFor(target) {
-  return target.api.map(a => LAST_CALLS[a]).filter(Boolean).sort((a, b) => (a.time < b.time ? 1 : -1))[0] || null;
+// outId 给了时只找结果区所在页面发起的调用（没有就返回 null，不拿别页的）；旧项目文件里没写页面的记录照旧可用
+function lastCallFor(target, outId) {
+  if (!target) return null;
+  const pg = outId ? repPageOf(outId) : "";
+  let list;
+  if (pg) {
+    const mine = CALLS_BY_PAGE[pg] || {};
+    list = target.api.map(a => mine[a] || (LAST_CALLS[a] && !LAST_CALLS[a].page ? LAST_CALLS[a] : null));
+  } else list = target.api.map(a => LAST_CALLS[a]);
+  return list.filter(Boolean).sort((a, b) => (a.time < b.time ? 1 : -1))[0] || null;
 }
 
 // ---------------------------------------------------------------- 从页面上的结果整理出报告内容
@@ -105,15 +155,22 @@ function snapshot(out) {
 function addToReport(outId, btn) {
   const target = REP_TARGETS[outId], out = $(outId);
   // 旧结果（参数改了还没重算、这次输入有误没算成）或正在计算：不收进报告，免得和当前输入对不上
-  if (typeof ResultState !== "undefined" && !ResultState.canCollect(outId)) {
-    if (btn) { btn.disabled = true; btn.textContent = tr(ResultState.blockedText()); setTimeout(() => { btn.textContent = tr("＋ 加入报告"); }, 2500); }
+  // 没登记成结果单元的结果区（流程图、知识库汇总等）由页面自己加 rs-stale / rs-busy 标记，也照样拒绝
+  const markedOld = !!(out && (out.classList.contains("rs-stale") || out.classList.contains("rs-busy")));
+  if ((typeof ResultState !== "undefined" && !ResultState.canCollect(outId)) || markedOld) {
+    if (btn) { btn.disabled = true; btn.textContent = tr(typeof ResultState !== "undefined" ? ResultState.blockedText() : "结果是旧的或正在计算，不能加入"); setTimeout(() => { btn.textContent = tr("＋ 加入报告"); }, 2500); }
     return false;
   }
   const blocks = snapshot(out);
-  if (!blocks.length) return;
+  if (!blocks.length) {
+    // 结果区里没有能收的图、表或解读：说一声，别让按钮看起来点了没反应
+    if (btn) { btn.textContent = tr("这里还没有可加入的结果"); setTimeout(() => { btn.textContent = tr("＋ 加入报告"); }, 2500); }
+    return false;
+  }
   const rsCtx = typeof ResultState !== "undefined" ? ResultState.contextLine(outId) : "";
   if (rsCtx) blocks.unshift({ type: "paragraph", text: rsCtx });
-  const call = lastCallFor(target);
+  // 计算设置只取这个结果区所在页面发起的那次调用（别页算的同一个接口不算）；一键流程记下各步的请求
+  const call = outId === "flowOut" ? repFlowCall() : lastCallFor(target, outId);
   const label = (call && ANALYSIS_NAMES[call.api]) || target.label;
   const ins = blocks.find(b => b.type === "insight");
   const now = new Date();
@@ -126,6 +183,11 @@ function addToReport(outId, btn) {
   repSave(); repRender();
   if (btn) { btn.textContent = tr("已加入报告 ✓"); setTimeout(() => { btn.textContent = tr("＋ 加入报告"); }, 2500); }
   if (!REPORT_STORED) alert(tr("报告内容超过了浏览器的存储空间，关闭网页后会丢失。请先在“报告与项目”页导出报告或保存项目。"));
+}
+function repFlowCall() {
+  const f = typeof FLOW_LAST === "function" ? FLOW_LAST() : null;
+  if (!f || !Array.isArray(f.steps) || !f.steps.some(x => x.request)) return null;
+  return { api: "flow", request: { flow: f.name, steps: f.steps.filter(x => x.request).map(x => ({ title: x.title, api: x.api, request: x.request })) } };
 }
 function repBar(outId) {
   const bar = el("div", { class: "repbar" });
@@ -198,6 +260,15 @@ function downloadBlob(blob, name, opts) {
   setTimeout(() => URL.revokeObjectURL(url), 5000);
   return Promise.resolve({ ok: true, mode: "browser", name });
 }
+// 按保存结果写页面上的提示：存成了写“okText。已保存到：…”，取消了或失败了照实写（不说“已导出”）。返回是否存成。
+function repSaidSaved(msgEl, r, okText) {
+  const txt = typeof saveResultText === "function" ? saveResultText(r) : "";
+  if (!msgEl) return !!(r && r.ok);
+  if (r && r.ok) { msgEl.className = "msg ok"; msgEl.textContent = okText + (txt ? "。" + txt : ""); return true; }
+  msgEl.className = r && r.cancelled ? "msg" : "msg err";
+  msgEl.textContent = txt || tr("文件没有存成。");
+  return false;
+}
 const repDpi = () => +(REPORT.dpi || 300);
 const repWidth = () => Math.min(16, Math.max(6, +(REPORT.width || 16)));
 async function svgPng(svgStr, dpi = repDpi(), widthCm = repWidth()) {
@@ -246,9 +317,11 @@ async function repDocx() {
       items.push({ title: it.title, page: it.page, time: it.time, note: it.note, blocks, config: it.config });
     }
     const r = await post("/api/report/docx", { report: { ...repMeta(), items } });
-    downloadBlob(b64ToBlob(r.base64, r.mime), r.filename);
-    btn.disabled = false; msg.className = "msg ok";
-    msg.textContent = tr("已生成 Word 报告") + `（${Math.round(r.bytes / 1024)} KB）`;
+    msg.textContent = tr("Word 报告已生成，正在保存…");
+    // 等保存结果出来再写提示：取消了或没存成就照实说，不写“已生成”
+    const sv = await downloadBlob(b64ToBlob(r.base64, r.mime), r.filename, { notice: false });
+    btn.disabled = false;
+    repSaidSaved(msg, sv, tr("已生成 Word 报告") + `（${Math.round(r.bytes / 1024)} KB）`);
   } catch (e) { fail(btn, msg, e); }
 }
 function escHtml(s) { return String(s ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
@@ -361,7 +434,7 @@ function repPrint() {
   });
 }
 function repHtmlDownload() {
-  if (!REPORT.items.length) return;
+  if (!REPORT.items.length) { const m = $("repMsg"); if (m) { m.className = "msg err"; m.textContent = tr("报告里还没有内容：先在各页结果上方点“加入报告”。"); } return; }
   downloadBlob(new Blob([reportHtml()], { type: "text/html" }), (repMeta().title.replace(/[\\/:*?"<>|\s]+/g, "_") || "report") + ".html");
 }
 
@@ -511,6 +584,7 @@ async function projectOpen(file) {
       REPORT = remapIds(proj.report, mapping); repSave(); repInitFields(); repRender();
     }
     Object.entries(proj.calls || {}).forEach(([k, v]) => { LAST_CALLS[k] = remapIds(v, mapping); });
+    if (typeof repIndexCalls === "function") repIndexCalls();
     btn.disabled = false; msg.className = r.errors && r.errors.length ? "msg err" : "msg ok";
     msg.textContent = tr("已打开项目") + `：${tr("放回")} ${r.added.length} ${tr("份数据集")}，${tr("恢复了各页设置（含随机种子）和报告")} ${REPORT.items.length} ${tr("项")}。${tr("在各页点计算按钮即可按原设置重算。")}`
       + (r.errors && r.errors.length ? " " + tr("有的数据集没能放回：") + r.errors.join("；") : "");

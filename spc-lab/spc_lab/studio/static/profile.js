@@ -376,11 +376,18 @@ function pfRenderTools(box) {
 async function pfExport() {
   try {
     const r = await post("/api/profile/export", {});
-    const url = URL.createObjectURL(new Blob([r.text], { type: "application/json" }));
-    const a = el("a", { href: url, download: r.filename || "spc-research-profile.json" });
-    document.body.append(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 2000);
-    pfMsg(pfL("已导出研究档案", "Research profile exported"), false);
+    const blob = new Blob([r.text], { type: "application/json" }), name = r.filename || "spc-research-profile.json";
+    // 等保存结果出来再写提示：取消了或没存成照实说，不写“已导出”
+    let sv;
+    if (typeof saveFile === "function") sv = await saveFile(blob, name, { notice: false });
+    else {
+      const url = URL.createObjectURL(blob), a = el("a", { href: url, download: name });
+      document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+      sv = { ok: true, mode: "browser", name };
+    }
+    const txt = typeof saveResultText === "function" ? saveResultText(sv) : "";
+    if (sv && sv.ok) pfMsg(pfL("已导出研究档案", "Research profile exported") + (txt ? (pfL("。", ". ")) + txt : ""), false);
+    else pfMsg(txt || pfL("文件没有存成。", "The file was not saved."), !(sv && sv.cancelled));
   } catch (e) { pfMsg(e.message, true); }
 }
 

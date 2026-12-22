@@ -66,6 +66,19 @@
 .topactions .navbadge { margin-left:0; }
 .topactions kbd { line-height:16px; }
 .helpmenu { display:inline-flex; align-items:center; }
+/* 窗口窄（侧栏还在、内容区不到约 950 像素）时：顶栏按钮只留图标，文字仍在按钮里（读屏软件照读、悬停有提示），
+   按钮不再顶出窗口；没有图标的按钮（语言切换、新版本提示）照常显示文字。再窄（≤ 600 像素）时允许换行。 */
+@media (max-width:1200px) {
+  .topactions > button:has(> .ico, > svg.icon):not(#langBtn):not(#updBadge),
+  .topactions > .helpmenu > button:has(> .ico, > svg.icon) { font-size:0; gap:0; padding:0 7px; }
+  .topbar .topactions > .uxsearch { min-width:0; }
+  .topactions > .uxsearch > kbd { display:none; }
+  .topactions .navbadge { font-size:11px; margin-left:3px; }
+}
+@media (max-width:600px) {
+  .topbar { height:auto; min-height:var(--topbar-h); flex-wrap:wrap; row-gap:6px; padding-top:8px; padding-bottom:8px; }
+  .topactions { flex:1 1 100%; flex-wrap:wrap; justify-content:flex-end; }
+}
 /* 顶栏按钮的提示（projectx.js #pxToast）：紧贴顶栏下沿，右边和顶栏按钮右对齐 */
 .px-toast { position:fixed; top:calc(var(--topbar-h) + var(--sp2, 8px)); right:var(--page-pad-x); z-index:9000;
   max-width:min(420px, calc(100vw - 2 * var(--vp-pad))); box-sizing:border-box; margin:0;
@@ -88,6 +101,8 @@
 .dockfab { right:var(--float-gap); bottom:var(--float-gap); height:var(--fab-h); box-sizing:border-box; padding:0 18px;
   display:inline-flex; align-items:center; justify-content:center; gap:var(--icon-gap); line-height:1; border-radius:calc(var(--fab-h) / 2); }
 .dock { right:var(--float-gap); bottom:var(--float-gap); }
+/* 窄窗口（≤ 760 像素，侧栏不再固定在左边）：抽屉不必给侧栏让出 260 像素，左右各留 float-gap */
+@media (max-width:760px) { body .dock { width:auto; left:var(--float-gap); max-width:none; } }
 .dockhead { min-height:var(--ibtn-md); }
 @media (min-width:1480px) {
   body.nextopen .dockfab, body.nextopen .dock { right:calc(280px + var(--float-gap)); }
@@ -135,6 +150,10 @@ label.chk { display:flex; align-items:center; gap:6px; }
 
 /* ---------------------------------------------------------------- 图框标题栏的按钮组 */
 .figure .ftitle .fbtns { align-items:center; flex:none; }
+/* 标题长、栏窄时：标题自己折行，按钮组整块换到下一行靠右，不再把按钮挤扁或顶出图框 */
+.figure .ftitle { flex-wrap:wrap; align-items:center; row-gap:4px; }
+.figure .ftitle > span:first-child { flex:1 1 12em; min-width:0; overflow-wrap:anywhere; }
+.figure .ftitle > .fbtns { margin-left:auto; }
 
 /* ---------------------------------------------------------------- 网格里放图标的那一列：图标在列里水平居中（列宽 20px、图标 18px） */
 .uxpalrow > .ico, .uxpickcur > .ico { justify-self:center; }
