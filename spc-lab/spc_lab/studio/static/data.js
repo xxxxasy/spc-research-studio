@@ -223,9 +223,9 @@ function simDsInit() {
 function dpGenStyle() {
   if (typeof document === "undefined" || document.getElementById("dpGenStyle")) return;
   document.head.append(el("style", { id: "dpGenStyle" },
-    ".dp-gensettings{margin:8px 0;padding:6px 10px;border-radius:6px;font-size:13px;border:1px solid var(--line,#ddd)}"
+    ".dp-gensettings{margin:8px 0;padding:6px 10px;border-radius:6px;font-size:13px;border:1px solid var(--line)}"
     + ".dp-gensettings ul{margin:4px 0 0 18px;padding:0}"
-    + ".dp-gensettings.warn{background:#fff4e5;border-color:#e69f00}.dp-gensettings.ok{background:#eaf6ee;border-color:#009e73}"));
+    + ".dp-gensettings.warn{background:var(--warning-bg);border-color:var(--warning-border)}.dp-gensettings.ok{background:var(--success-bg);border-color:var(--success-border)}"));
 }
 
 // ---------------------------------------------------------------- 导入
@@ -300,8 +300,8 @@ function dpSaveNoteStyle() {
   if (typeof document === "undefined" || document.getElementById("dpSaveNoteStyle")) return;
   document.head.append(el("style", { id: "dpSaveNoteStyle" },
     ".dp-savenote{margin:6px 0;padding:6px 10px;border-radius:6px;font-size:13px}"
-    + ".dp-savenote.warn{background:#fff4e5;border:1px solid #e69f00}"
-    + ".dp-savenote.ok{background:#eaf6ee;border:1px solid #009e73}"));
+    + ".dp-savenote.warn{background:var(--warning-bg);border:1px solid var(--warning-border)}"
+    + ".dp-savenote.ok{background:var(--success-bg);border:1px solid var(--success-border)}"));
 }
 // 导入框里的“导入后自动保存”开关（设置存在本机“我的数据集”文件夹里；自动保存只新建，不覆盖已保存的数据）
 async function dpInitAutoSave() {

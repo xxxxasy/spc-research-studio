@@ -29,11 +29,11 @@ function healthStyle() {
 .health-table td.health-ex { color:var(--muted); font-size:12px; max-width:420px; }
 .health-plots { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:10px; margin-top:8px; }
 .health-plots svg { width:100%; height:auto; }
-.health-plots svg text { font-size:10px; fill:#5d6b62; }
+.health-plots svg text { font-size:10px; fill:var(--text-2); }
 .health-alt { background:var(--mint2); border-radius:8px; padding:8px 12px; margin-top:8px; font-size:13px; }
 .health-alt ul { margin:4px 0 0; padding-left:18px; }
 .health-cat { margin:14px 0 4px; font-weight:600; color:var(--dark); }
-.health-rec { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; background:#fff; }
+.health-rec { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; background:var(--surface); }
 .health-rec.health-knn { border-color:var(--m2); background:var(--m2l); }
 .health-rec-head { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .health-rec-head b { color:var(--dark); }
@@ -41,12 +41,12 @@ function healthStyle() {
 .health-badge { font-size:11px; border-radius:999px; padding:0 8px; background:var(--m0l); color:var(--m0); }
 .health-badge.health-l-rules { background:var(--m1l); color:var(--m1); }
 .health-badge.health-l-knn { background:var(--m2l); color:var(--m2); }
-.health-badge.health-p1 { background:#fbeee0; color:var(--warn); }
+.health-badge.health-p1 { background:var(--warning-bg); color:var(--warn); }
 .health-rec p { margin:6px 0; font-size:13px; }
-.health-why { font-size:12px; color:#33503f; background:var(--mint); border-radius:6px; padding:6px 8px; margin-top:4px; }
+.health-why { font-size:12px; color:var(--accent-text); background:var(--mint); border-radius:6px; padding:6px 8px; margin-top:4px; }
 .health-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; align-items:center; }
 .health-chip { font-size:12px; border:1px solid var(--line); border-radius:999px; padding:1px 9px; background:var(--mint2); }
-.health-chip.health-cite { background:#fff8ec; border-color:#ecd9b8; cursor:help; }
+.health-chip.health-cite { background:var(--warning-bg); border-color:var(--warning-border); cursor:help; }
 .health-chips button { padding:2px 10px; font-size:12px; }
 .health-confirm { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
 .health-confirm textarea { min-height:52px; }

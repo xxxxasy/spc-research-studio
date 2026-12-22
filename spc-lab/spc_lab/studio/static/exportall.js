@@ -304,9 +304,9 @@ function xaStyle() {
 .figure > svg { cursor: zoom-in; }
 .causal-graph .figure > svg, [data-nozoom] .figure > svg, .figure[data-nozoom] > svg { cursor: auto; }
 .xa-bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 8px; }
-.xa-overlay { position: fixed; inset: 0; z-index: 9999; background: rgba(20, 30, 25, .72); display: flex; align-items: center; justify-content: center; padding: 2vh 2vw; }
-.xa-zoombox { background: #fff; border-radius: 8px; max-width: 96vw; max-height: 96vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.35); }
-.xa-zoomhead { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid #e3e8e4; }
+.xa-overlay { position: fixed; inset: 0; z-index: var(--z-top); background: var(--overlay-strong); display: flex; align-items: center; justify-content: center; padding: 2vh 2vw; }
+.xa-zoombox { background: var(--surface); border-radius: var(--r-md); max-width: 96vw; max-height: 96vh; display: flex; flex-direction: column; box-shadow: var(--shadow-3); }
+.xa-zoomhead { display: flex; gap: 8px; align-items: center; padding: 10px 14px; border-bottom: 1px solid var(--border); }
 .xa-zoomhead .xa-ztitle { flex: 1; font-weight: 600; }
 .xa-zoombody { overflow: auto; padding: 12px; }
 .xa-zoombody svg { width: min(92vw, 1700px); height: auto; max-height: none; display: block; }`;

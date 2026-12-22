@@ -18,32 +18,32 @@ function reproStyle() {
   const s = el("style", { id: "repro-style" });
   s.textContent = `
 .repro-steps{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
-.repro-steps span{font-size:12px;border-radius:999px;padding:3px 10px;background:#eef4f0;border:1px solid #d7e3da;color:#4a564f}
-.repro-steps span.on{background:var(--green,#2f6f4f);color:#fff;border-color:transparent}
+.repro-steps span{font-size:12px;border-radius:999px;padding:3px 10px;background:var(--surface-hover);border:1px solid var(--accent-border);color:var(--text-2)}
+.repro-steps span.on{background:var(--green);color:var(--text-on-accent);border-color:transparent}
 .repro-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:6px 0}
-.repro-row>label{flex:1;min-width:130px;display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted,#66736b)}
+.repro-row>label{flex:1;min-width:130px;display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
 .repro-row>label.repro-wide{flex:3;min-width:260px}
 .repro-row input,.repro-row select,.repro-row textarea{width:100%}
 .repro-text{width:100%;min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px;line-height:1.45;white-space:pre-wrap}
 .repro-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
-.repro-sec{border-top:1px dashed #dfe5e0;margin-top:12px;padding-top:8px}
+.repro-sec{border-top:1px dashed var(--border);margin-top:12px;padding-top:8px}
 .repro-sec h3{font-size:14px;margin:4px 0 6px;display:flex;gap:8px;align-items:baseline}
-.repro-ref{font-size:11px;color:#8a958e;font-weight:normal}
+.repro-ref{font-size:11px;color:var(--text-muted);font-weight:normal}
 .repro-grid{border-collapse:collapse;margin:6px 0;font-size:12px}
-.repro-grid td,.repro-grid th{border:1px solid #e3e8e4;padding:2px}
+.repro-grid td,.repro-grid th{border:1px solid var(--border);padding:2px}
 .repro-grid input{width:78px;border:none;background:transparent;padding:3px;font-size:12px;text-align:right}
 .repro-grid th input{text-align:center;font-weight:600;width:110px}
-.repro-grid td.repro-d input{text-align:center;font-weight:600;background:#f6f8f6}
-.repro-cmp td.repro-bad{background:#fde8e6;color:#9b1c13;font-weight:600}
-.repro-cmp td.repro-ok{background:#eef7f0}
-.repro-cmp td.repro-na{color:#9aa49e}
-.repro-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin:1px 3px 1px 0;background:#eef4f0;border:1px solid #d7e3da}
-.repro-tag.warn{background:#fff4e0;border-color:#f1d9a6}
+.repro-grid td.repro-d input{text-align:center;font-weight:600;background:var(--surface-sunken)}
+.repro-cmp td.repro-bad{background:var(--danger-bg);color:var(--danger-text);font-weight:600}
+.repro-cmp td.repro-ok{background:var(--success-bg)}
+.repro-cmp td.repro-na{color:var(--text-muted)}
+.repro-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin:1px 3px 1px 0;background:var(--surface-hover);border:1px solid var(--accent-border)}
+.repro-tag.warn{background:var(--warning-bg);border-color:var(--warning-border)}
 .repro-assume li{margin:3px 0}
-.repro-assume .repro-where{font-size:11px;color:#8a958e;margin-left:6px}
-.repro-box{background:#f6f8f6;border:1px solid #e3e8e4;border-radius:6px;padding:8px;margin:6px 0;font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}
-.repro-interp{border-left:3px solid var(--green,#2f6f4f);padding:6px 10px;margin:8px 0;background:#f7faf8}
-.repro-interp.warn,.repro-interp.bad{border-left-color:var(--orange,#c77700);background:#fffaf1}
+.repro-assume .repro-where{font-size:11px;color:var(--text-muted);margin-left:6px}
+.repro-box{background:var(--surface-sunken);border:1px solid var(--border);border-radius:6px;padding:8px;margin:6px 0;font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}
+.repro-interp{border-left:3px solid var(--green);padding:6px 10px;margin:8px 0;background:var(--surface-subtle)}
+.repro-interp.warn,.repro-interp.bad{border-left-color:var(--orange);background:var(--warning-bg)}
 .repro-interp h4{margin:6px 0 2px;font-size:13px}
 .repro-interp ul{margin:2px 0;padding-left:18px}
 .repro-hidden{display:none}

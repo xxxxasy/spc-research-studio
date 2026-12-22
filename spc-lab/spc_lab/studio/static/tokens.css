@@ -69,6 +69,8 @@
   --m4:#9a5a1a; --m4l:#fcf1e4; --m5:#1e7067; --m5l:#e3f4f2; --m0:#5f6b66; --m0l:#eef1ef;
   /* 界面里的小图（数据预览的柱子等）配色：色盲友好、打印清楚 */
   --c1:#276650; --c2:#d08a3b; --c3:#3a6ea5; --c4:#8e5ba8; --c5:#c0392b; --c6:#2a9d8f; --c7:#8a6d3b; --c8:#5f6b66;
+  /* 代码编辑器的语法高亮（方法设计页） */
+  --code-kw:#7a2fc2; --code-def:#0b62a8; --code-str:#a14a00; --code-num:#0a7a5a; --code-comment:#64716a; --code-var:#9b1c5a; --code-op:#6a4f00;
   /* 画布编辑器（因果图、技术路线图、网络结构）：画布本身是白色“纸面”，选中用蓝色 */
   --canvas-dot:#c3ccc6; --canvas-select:#1f6feb; --canvas-select-glow:rgba(31,111,235,.55); --canvas-select-tint:rgba(31,111,235,.08);
   /* 首页横幅的渐变 */
@@ -142,6 +144,7 @@
   --purple-bg:#2a2233; --purple-text:#cdb2e0; --purple-border:#463a55;
   --m1l:#1d2a38; --m2l:#2a2233; --m3l:#1c2b24; --m4l:#33281b; --m5l:#1b2e2c; --m0l:#232a27;
   --shadow-xs:0 1px 2px rgba(0,0,0,.35);
+  --code-kw:#c79bf2; --code-def:#7fb6f0; --code-str:#f0a868; --code-num:#6fd3ad; --code-comment:#8d9a92; --code-var:#f08cba; --code-op:#e2c674;
   --shadow-1:0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
   --shadow-2:0 8px 24px rgba(0,0,0,.45);
   --shadow-3:0 18px 50px rgba(0,0,0,.55);

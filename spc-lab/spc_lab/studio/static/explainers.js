@@ -147,7 +147,7 @@ function explainerRender(page) {
   let box = sec.querySelector(".explainer");
   if (!box) {
     box = el("details", { class: "explainer panel", "data-noi18n": "", "data-page": page });
-    box.style.cssText = "margin:0 0 14px;padding:10px 16px;border-left:4px solid var(--green,#276650)";
+    box.style.cssText = "margin:0 0 14px;padding:10px 16px;border-left:4px solid var(--green)";
     if (head) head.insertAdjacentElement("afterend", box); else sec.prepend(box);
     box.addEventListener("toggle", () => {
       const st = expLs(EXPLAINER_CLOSED_KEY, {}); st[page] = !box.open; expLsSet(EXPLAINER_CLOSED_KEY, st);
@@ -160,7 +160,7 @@ function explainerRender(page) {
   sum.style.cssText = "font-weight:600;margin:0";
   box.append(sum);
   const lines = el("div", { class: "small" });
-  lines.style.cssText = "margin:6px 0 0;line-height:1.65;color:var(--ink,#1f2a24)";
+  lines.style.cssText = "margin:6px 0 0;line-height:1.65;color:var(--ink)";
   (en ? cfg.en : cfg.zh).forEach(t => lines.append(el("p", {}, t)));
   box.append(lines);
   if (cfg.examples && cfg.examples.length) {
@@ -171,8 +171,8 @@ function explainerRender(page) {
       const b = el("button", { class: "btn-small", type: "button" }, en ? ex.en : ex.zh);
       b.onclick = async () => {
         b.disabled = true;
-        try { const r = await explainerRunSteps(ex.steps); msg.textContent = r.message; msg.style.color = r.ok ? "" : "var(--bad,#b3261e)"; }
-        catch (e) { msg.textContent = e.message; msg.style.color = "var(--bad,#b3261e)"; }
+        try { const r = await explainerRunSteps(ex.steps); msg.textContent = r.message; msg.style.color = r.ok ? "" : "var(--danger-text)"; }
+        catch (e) { msg.textContent = e.message; msg.style.color = "var(--danger-text)"; }
         finally { b.disabled = false; }
       };
       acts.append(b);
@@ -193,7 +193,7 @@ async function aiTestRun(btn, out) {
   btn.disabled = true; out.textContent = aiT("busy"); out.style.color = "";
   try {
     const r = await post("/api/ai/test", {});
-    const color = r.status === "ok" ? "var(--green,#276650)" : (r.status === "not_configured" ? "var(--orange,#b86e00)" : "var(--bad,#b3261e)");
+    const color = r.status === "ok" ? "var(--success-text)" : (r.status === "not_configured" ? "var(--warning)" : "var(--danger-text)");
     out.style.color = color;
     const head = aiT(r.status in AITEST_TEXT ? r.status : "error");
     let detail = String(r.message || "").replace(/^(已连接|未配置|出错)[:：]\s*/, "");
@@ -201,7 +201,7 @@ async function aiTestRun(btn, out) {
     out.textContent = detail ? `${head}：${detail}` : head;
     out.title = r.message || "";
   } catch (e) {
-    out.style.color = "var(--bad,#b3261e)"; out.textContent = `${aiT("error")}：${e.message}`;
+    out.style.color = "var(--danger-text)"; out.textContent = `${aiT("error")}：${e.message}`;
   } finally { btn.disabled = false; }
 }
 

@@ -127,9 +127,9 @@ function jobStyle() {
 .jobrow{display:grid;grid-template-columns:minmax(90px,200px) minmax(80px,1fr) minmax(120px,2fr);gap:8px;align-items:center;font-size:12px}
 .jobtotal{font-weight:600}
 .jobname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.jobtxt{color:var(--muted,#666);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.jobbar{height:8px;border-radius:4px;background:var(--line,#ddd);overflow:hidden}
-.jobbar-fill{height:100%;background:var(--accent,#0072B2);transition:width .4s}`;
+.jobtxt{color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.jobbar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.jobbar-fill{height:100%;background:var(--accent);transition:width .4s}`;
   document.head.append(el("style", { id: "jobprogStyle" }, css));
 }
 

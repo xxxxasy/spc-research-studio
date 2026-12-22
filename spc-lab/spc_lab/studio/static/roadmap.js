@@ -746,20 +746,20 @@ function rmStyle() {
   s.textContent = `
 #roadmapPanel .rm-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
 #roadmapPanel .rm-bar select,#roadmapPanel .rm-bar input[type=text]{width:auto;margin:0}
-#roadmapPanel .rm-bar button.on{background:var(--accent,#2f6f4f);color:#fff;border-color:transparent}
-#roadmapPanel .rm-sep{width:1px;height:22px;background:#dfe5e0;margin:0 4px}
-#rmCanvas{border:1px solid #e3e8e4;border-radius:8px;background:#fff;overflow:auto;max-height:720px;min-height:120px;padding:4px}
+#roadmapPanel .rm-bar button.on{background:var(--accent);color:var(--text-on-accent);border-color:transparent}
+#roadmapPanel .rm-sep{width:1px;height:22px;background:var(--border);margin:0 4px}
+#rmCanvas{border:1px solid var(--border);border-radius:8px;background:var(--surface);overflow:auto;max-height:720px;min-height:120px;padding:4px}
 #rmCanvas svg{display:block;touch-action:none;user-select:none;-webkit-user-select:none}
 #rmCanvas.rm-connect svg [data-node]{cursor:crosshair !important}
 #rmCanvas .rm-empty{padding:24px;text-align:center}
-#rmProps{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;min-height:38px;margin:6px 0;padding:6px 8px;border:1px dashed #dfe5e0;border-radius:8px;background:#fbfcfb}
+#rmProps{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;min-height:38px;margin:6px 0;padding:6px 8px;border:1px dashed var(--border);border-radius:8px;background:var(--surface-subtle)}
 #rmProps .rm-field{display:flex;flex-direction:column;gap:2px;font-size:12px;margin:0}
-#rmProps .rm-field>span{color:var(--muted,#66736b)}
+#rmProps .rm-field>span{color:var(--muted)}
 #rmProps .rm-text{width:300px;min-height:54px;font-size:13px}
 #rmProps select,#rmProps input[type=text]{width:auto;margin:0}
 .rm-swatches{display:flex;gap:4px}
 .rm-sw{width:22px;height:22px;padding:0;border:2px solid;border-radius:5px;cursor:pointer}
-.rm-sw.on{outline:2px solid #D9822B;outline-offset:1px}
+.rm-sw.on{outline:2px solid var(--warning-solid);outline-offset:1px}
 `;
   document.head.append(s);
 }

@@ -324,11 +324,11 @@ function guideShow(modId, page, step = 0) {
   const wrap = el("div", { class: "coachwrap", "data-noi18n": "", "data-mod": modId });
   wrap.style.cssText = "position:relative;margin:6px 0 16px";
   const card = el("div", { class: "coachmark", role: "region", "aria-label": g.title });
-  card.style.cssText = "position:relative;max-width:440px;background:#fff;border:1px solid var(--green,#276650);" +
-    "border-radius:10px;box-shadow:0 4px 16px rgba(28,53,45,.14);padding:12px 14px;font-size:13px;line-height:1.6";
+  card.style.cssText = "position:relative;max-width:440px;background:var(--surface);border:1px solid var(--green);" +
+    "border-radius:10px;box-shadow:var(--shadow-2);padding:12px 14px;font-size:13px;line-height:1.6";
   const arrow = el("div");
-  arrow.style.cssText = "position:absolute;top:-7px;left:24px;width:12px;height:12px;background:#fff;border-left:1px solid var(--green,#276650);" +
-    "border-top:1px solid var(--green,#276650);transform:rotate(45deg)";
+  arrow.style.cssText = "position:absolute;top:-7px;left:24px;width:12px;height:12px;background:var(--surface);border-left:1px solid var(--green);" +
+    "border-top:1px solid var(--green);transform:rotate(45deg)";
   card.append(arrow);
   const top = el("div"); top.style.cssText = "display:flex;align-items:center;gap:8px;margin-bottom:4px";
   top.append(el("b", {}, g.title), el("span", { class: "small" }, `${step + 1} / ${g.steps.length}`));

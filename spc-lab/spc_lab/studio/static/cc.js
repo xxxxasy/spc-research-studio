@@ -51,12 +51,12 @@ function ccStyle() {
 .rulelist { display:grid; gap:4px; margin:6px 0; }
 .rulelist .rrow { display:flex; align-items:center; gap:6px; flex-wrap:wrap; font-size:13px; }
 .rulelist .rrow input[type=number] { width:58px; padding:2px 4px; }
-.ccpoint { border:1px solid var(--line,#dfe5e0); border-radius:8px; padding:8px 10px; margin:6px 0; background:var(--mint,#f3f8f4); }
+.ccpoint { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:6px 0; background:var(--mint); }
 .ccpoint .row2 { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-top:6px; }
 .ccpoint input[type=text] { flex:1; min-width:160px; }
 .ccpoint input[type=number] { width:80px; }
 svg .ccpt { cursor:pointer; }
-.ccnote { border-left:3px solid var(--orange,#d98c2b); padding:4px 8px; margin:6px 0; }
+.ccnote { border-left:3px solid var(--orange); padding:4px 8px; margin:6px 0; }
 `;
   document.head.append(s);
 }

@@ -289,54 +289,54 @@ function methodStyle() {
   s.textContent = `
 .method-tabs{display:flex;gap:6px;margin:4px 0 8px;flex-wrap:wrap;align-items:center}
 .method-tabs button{border-radius:999px;padding:5px 14px}
-.method-tabs button.on{background:var(--accent,#2f6f4f);color:#fff;border-color:transparent}
+.method-tabs button.on{background:var(--accent);color:var(--text-on-accent);border-color:transparent}
 .method-text{width:100%;min-height:170px;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:13px;line-height:1.5;tab-size:4;white-space:pre}
 .method-params td input{width:100%;min-width:56px}
 .method-params td:last-child{width:32px}
 .method-params td.method-src{white-space:nowrap;font-size:11px}
-.method-badge{display:inline-block;border-radius:999px;padding:1px 7px;font-size:11px;background:#eef4f0;border:1px solid #d7e3da}
-.method-badge.ai{background:#eef2fb;border-color:#cfd9f0}
-.method-errs{color:var(--bad,#b3261e);margin:6px 0;padding-left:18px}
-.method-warns{color:#8a5a00;margin:6px 0;padding-left:18px}
-.method-latex{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:#f6f8f6;border:1px solid #e3e8e4;border-radius:6px;padding:8px;white-space:pre-wrap;word-break:break-word}
+.method-badge{display:inline-block;border-radius:999px;padding:1px 7px;font-size:11px;background:var(--surface-hover);border:1px solid var(--accent-border)}
+.method-badge.ai{background:var(--info-bg);border-color:var(--info-border)}
+.method-errs{color:var(--bad);margin:6px 0;padding-left:18px}
+.method-warns{color:var(--warning-text);margin:6px 0;padding-left:18px}
+.method-latex{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;background:var(--surface-sunken);border:1px solid var(--border);border-radius:6px;padding:8px;white-space:pre-wrap;word-break:break-word}
 .method-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end}
 .method-row>div{flex:1;min-width:140px}
 .method-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
 .method-out textarea{width:100%;min-height:200px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
-.method-tag{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;margin:2px 4px 2px 0;background:#eef4f0;border:1px solid #d7e3da}
+.method-tag{display:inline-block;font-size:12px;border-radius:999px;padding:1px 8px;margin:2px 4px 2px 0;background:var(--surface-hover);border:1px solid var(--accent-border)}
 .method-list td .btn-small{margin:1px 2px}
 .method-q{margin:4px 0;padding-left:18px}
 .method-hidden{display:none !important}
 .method-ways{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin:4px 0 10px}
-.method-ways>div{border:1px solid #e3e8e4;border-radius:8px;padding:8px 10px;background:#fbfcfb;font-size:12.5px;line-height:1.45}
+.method-ways>div{border:1px solid var(--border);border-radius:8px;padding:8px 10px;background:var(--surface-subtle);font-size:12.5px;line-height:1.45}
 .method-ways b{display:block;margin-bottom:2px;font-size:13px}
 .method-ways>h3{grid-column:1/-1;margin:0;font-size:13px}
 .method-big{font-size:15px;padding:8px 18px}
 .method-desc{width:100%;min-height:58px;font-size:14px;line-height:1.5}
 .method-ai-state{font-size:12.5px;margin:6px 0}
-.method-setup{border:1px dashed #c9d6cc;border-radius:8px;padding:8px 10px;margin:6px 0;background:#fbfcfb}
+.method-setup{border:1px dashed var(--border-strong);border-radius:8px;padding:8px 10px;margin:6px 0;background:var(--surface-subtle)}
 .method-edit{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;align-items:start}
 @media (max-width:900px){.method-edit{grid-template-columns:1fr}}
-.method-code{position:relative;height:280px;min-height:140px;resize:vertical;overflow:hidden;border:1px solid #cfd8d2;border-radius:6px;background:#fcfdfc}
+.method-code{position:relative;height:280px;min-height:140px;resize:vertical;overflow:hidden;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface)}
 .method-code pre,.method-code textarea{position:absolute;inset:0;margin:0;padding:8px 10px;border:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   font-size:13px;line-height:1.5;tab-size:4;white-space:pre;overflow:auto;box-sizing:border-box;width:100%;height:100%;min-height:0;letter-spacing:0;word-spacing:0}
-.method-code pre{overflow:hidden;pointer-events:none;color:#24302a;background:transparent}
-.method-code textarea{color:transparent;background:transparent;caret-color:#1d2a23;resize:none;outline:none;-webkit-text-fill-color:transparent}
-.method-code textarea::selection{background:rgba(47,111,79,.22)}
-.hl-k{color:#8a2be2;font-weight:600}.hl-d{color:#0b62a8;font-weight:600}.hl-s{color:#a14a00}.hl-n{color:#0a7a5a}.hl-c{color:#7d8a82;font-style:italic}
-.hl-np{color:#0b62a8}.hl-f{color:#0b62a8}.hl-v{color:#9b1c5a}.hl-o{color:#6a4f00}
-.method-formula{border:1px solid #e3e8e4;border-radius:6px;padding:8px;background:#fbfcfb}
+.method-code pre{overflow:hidden;pointer-events:none;color:var(--text);background:transparent}
+.method-code textarea{color:transparent;background:transparent;caret-color:var(--text-strong);resize:none;outline:none;-webkit-text-fill-color:transparent}
+.method-code textarea::selection{background:var(--overlay)}
+.hl-k{color:var(--code-kw);font-weight:600}.hl-d{color:var(--code-def);font-weight:600}.hl-s{color:var(--code-str)}.hl-n{color:var(--code-num)}.hl-c{color:var(--code-comment);font-style:italic}
+.hl-np{color:var(--code-def)}.hl-f{color:var(--code-def)}.hl-v{color:var(--code-var)}.hl-o{color:var(--code-op)}
+.method-formula{border:1px solid var(--border);border-radius:6px;padding:8px;background:var(--surface-subtle)}
 .method-math-view{min-height:60px;overflow-x:auto;padding:4px 0}
 .method-math-view math{font-size:1.12em;margin:4px 0}
-.method-tex-src{display:block;font-size:12px;color:#8a5a00;white-space:pre-wrap;margin:3px 0}
+.method-tex-src{display:block;font-size:12px;color:var(--warning-text);white-space:pre-wrap;margin:3px 0}
 .method-tex{width:100%;min-height:70px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;white-space:pre-wrap}
-.method-sugg{border-left:3px solid #6b8fd6;background:#f5f8fd;padding:6px 10px;margin:6px 0;font-size:12.5px}
+.method-sugg{border-left:3px solid var(--info);background:var(--info-bg);padding:6px 10px;margin:6px 0;font-size:12.5px}
 .method-sugg .btn-small{margin-left:6px}
 .method-modes{display:flex;gap:10px;flex-wrap:wrap;margin:8px 0}
-.method-modes>div{flex:1;min-width:220px;border:1px solid #e3e8e4;border-radius:8px;padding:8px 10px}
-.method-modes p{margin:4px 0 0;font-size:12px;color:var(--muted,#66736b)}
+.method-modes>div{flex:1;min-width:220px;border:1px solid var(--border);border-radius:8px;padding:8px 10px}
+.method-modes p{margin:4px 0 0;font-size:12px;color:var(--muted)}
 .method-files{font-size:12.5px;margin:4px 0}
-.method-found{border-left:3px solid var(--accent,#2f6f4f);background:#f7faf8;padding:6px 10px;margin:6px 0;font-size:12.5px}
+.method-found{border-left:3px solid var(--accent);background:var(--surface-subtle);padding:6px 10px;margin:6px 0;font-size:12.5px}
 `;
   document.head.append(s);
 }
@@ -1129,7 +1129,7 @@ function methodInit() {
   p3.append(el("p", { class: "small" }, "你自己的统计量可以做成插件放在本机插件文件夹里：控制台启动时识别，登记到控制图库，列表里标“本机”。" +
     "这个文件夹不在安装目录、也不在代码仓库里，控制台不会提交、同步或上传它。上面“我的控制图库”里定义的统计量也只保存在本机。"));
   p3.append(el("p", { class: "small" }, "插件 = 文件夹里的一个子文件夹（或一个 .zip），里面的 __init__.py 写 CHARTS = [控制图类]。插件是你自己的 Python 代码，在本机运行，只放你信任的代码。"));
-  p3.append(el("p", { class: "small", style: "color:var(--warn, #a86a12)" }, "插件会在你的电脑上运行代码，只导入你信任的来源。导入前会先列出 zip 里的文件请你确认；默认不覆盖同名插件。"));
+  p3.append(el("p", { class: "small text-warning" }, "插件会在你的电脑上运行代码，只导入你信任的来源。导入前会先列出 zip 里的文件请你确认；默认不覆盖同名插件。"));
   const pr = el("div", { class: "row" });
   const reload = el("button", { class: "btn-small" }, "重新读取插件");
   reload.onclick = () => { if (confirm(methodTr("重新读取会运行插件文件夹里全部插件的代码。插件会在你的电脑上运行代码，只导入你信任的来源。要继续吗？"))) methodPluginsLoad(true); };
@@ -1170,7 +1170,7 @@ function methodPluginsRender(r) {
       el("td", {}, p.ok ? "已登记（本机）" : "没加载上：" + (p.error || "")))));
     out.append(t);
   }
-  (r.errors || []).forEach(e => out.append(el("p", { class: "small", style: "color:var(--bad, #b00)" }, e)));
+  (r.errors || []).forEach(e => out.append(el("p", { class: "small text-danger" }, e)));
 }
 
 async function methodPluginsLoad(force) {

@@ -69,7 +69,7 @@
     s.textContent = `
 .sv-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin:8px 0 4px}
 .sv-fbtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 4px 5px;font-size:11.5px;line-height:1.25;
-  border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);cursor:pointer;text-align:center}
+  border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer;text-align:center}
 .sv-fbtn svg{width:100%;height:30px}
 .sv-fbtn:hover{border-color:var(--green2)}
 .sv-fbtn.on{border-color:var(--green);background:var(--mint2);box-shadow:0 0 0 1px var(--green) inset}
@@ -78,7 +78,7 @@
 @media (max-width:1099px){.sv-wrap{grid-template-columns:1fr}}
 .sv-list{display:flex;flex-direction:column;gap:4px;max-height:760px;overflow:auto;padding-right:2px}
 .sv-grp{font-size:12px;color:var(--muted);margin:8px 2px 2px}
-.sv-card{display:flex;gap:8px;align-items:center;text-align:left;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:#fff;cursor:pointer;font-size:13px}
+.sv-card{display:flex;gap:8px;align-items:center;text-align:left;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font-size:13px}
 .sv-card svg{width:54px;height:34px;flex:none}
 .sv-card.on{border-color:var(--green);background:var(--mint2);box-shadow:0 0 0 1px var(--green) inset}
 .sv-card small{display:block;color:var(--muted);font-size:11px}
@@ -98,7 +98,7 @@
 .sv-edrow select{width:auto;min-width:64px}
 .sv-edrow .lab{min-width:150px}
 .sv-eq{font-size:13px;padding:5px 9px;background:var(--mint2);border-radius:6px;overflow-x:auto;line-height:1.7}
-.sv-tag{display:inline-block;font-size:11px;font-weight:600;padding:0 7px;margin-left:8px;border-radius:9px;background:#fbf1e3;color:#8a5a1f}
+.sv-tag{display:inline-block;font-size:11px;font-weight:600;padding:0 7px;margin-left:8px;border-radius:9px;background:var(--warning-bg);color:var(--warning-text)}
 .sv-tag[hidden]{display:none}
 svg .sv-hot{cursor:pointer}
 svg .sv-hot:hover{opacity:.7}

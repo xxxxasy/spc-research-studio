@@ -251,26 +251,26 @@ function nnStyle() {
 #nnBox .nn-bar{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:4px 0 8px}
 #nnBox .nn-bar label{display:flex;gap:5px;align-items:center;margin:0}
 #nnBox .nn-bar input[type=number]{width:96px}
-#nnBox .nn-diag{overflow-x:auto;background:#fff;padding:2px 0}
+#nnBox .nn-diag{overflow-x:auto;background:var(--surface);padding:2px 0}
 #nnBox .nn-diag svg{display:block;max-width:100%;height:auto;margin:0 auto}
 #nnBox .nn-sw{display:inline-flex;gap:0;margin-right:6px}
 #nnBox .nn-sw button{border-radius:0;margin:0}
 #nnBox .nn-sw button:first-child{border-radius:6px 0 0 6px}
 #nnBox .nn-sw button:last-child{border-radius:0 6px 6px 0}
-#nnBox .nn-sw button.on{background:var(--dark,#27453a);color:#fff;border-color:var(--dark,#27453a)}
-#nnBox .nn-cap{margin:4px 2px 2px;color:var(--muted,#667);font-size:12.5px;line-height:1.5}
-#nnBox .nn-sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px;color:var(--muted,#667)}
-#nnBox .nn-sum b{color:var(--ink,#223)}
-#nnBox .nn-insp{border:1px solid var(--line,#dfe5e0);border-radius:8px;padding:10px 12px;margin-top:10px;background:var(--panel2,#fafbfa)}
+#nnBox .nn-sw button.on{background:var(--dark);color:var(--text-on-accent);border-color:var(--dark)}
+#nnBox .nn-cap{margin:4px 2px 2px;color:var(--muted);font-size:12.5px;line-height:1.5}
+#nnBox .nn-sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px;color:var(--muted)}
+#nnBox .nn-sum b{color:var(--ink)}
+#nnBox .nn-insp{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px;background:var(--panel2)}
 #nnBox .nn-insp h4{margin:0 0 6px}
 #nnBox .nn-insp .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0}
 #nnBox .nn-insp .row label{display:flex;gap:5px;align-items:center;margin:0}
 #nnBox .nn-insp input[type=number]{width:96px}
 #nnBox .nn-list{margin:6px 0 0 0;padding-left:18px}
 #nnBox .nn-list li{margin:3px 0}
-#nnBox .nn-tip-warn{color:var(--bad,#b33)}
-#nnBox .nn-tip-ok{color:var(--good,#2a7)}
-#nnBox .nn-err{color:var(--bad,#b33);margin:6px 0}
+#nnBox .nn-tip-warn{color:var(--bad)}
+#nnBox .nn-tip-ok{color:var(--good)}
+#nnBox .nn-err{color:var(--bad);margin:6px 0}
 #nnBox .nn-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px 14px}
 #nnBox .nn-grid label{display:flex;justify-content:space-between;gap:6px;align-items:center;margin:0}
 #nnBox .nn-grid input,#nnBox .nn-grid select{width:110px}

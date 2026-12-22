@@ -30,15 +30,15 @@ function xplStyle() {
   .xpl-row label{display:flex;flex-direction:column;font-size:12.5px;gap:3px;min-width:120px}
   .xpl-row input[type=number]{width:110px}
   .xpl-badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:600;margin-right:6px}
-  .xpl-badge.ok{background:#e3f3ea;color:#1f6b3f}.xpl-badge.warn{background:#fbf0dc;color:#8a5a00}
+  .xpl-badge.ok{background:var(--success-bg);color:var(--success-text)}.xpl-badge.warn{background:var(--warning-bg);color:var(--warning-text)}
   .xpl-tag{font-size:11px;padding:1px 6px;border-radius:8px;margin-left:6px;border:1px solid currentColor}
-  .xpl-tag.exact{color:#1f6b3f}.xpl-tag.approx{color:#8a5a00}
+  .xpl-tag.exact{color:var(--success-text)}.xpl-tag.approx{color:var(--warning-text)}
   .xpl-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin:4px 0}
   .xpl-legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:2px;background:var(--sw)}
   .xpl-vars{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px}
   .xpl-vars label{flex-direction:row;min-width:0;align-items:center;gap:3px}
   .xpl-out svg{width:100%;height:auto;display:block}
-  .xpl-note{font-size:12.5px;color:var(--muted,#5b6660);margin:4px 0}
+  .xpl-note{font-size:12.5px;color:var(--muted);margin:4px 0}
   .xpl-grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:12px}
   .xpl-hidden{display:none}`;
   document.head.append(s);

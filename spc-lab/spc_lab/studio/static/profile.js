@@ -153,7 +153,7 @@ function pfShort(s, n = 160) { s = String(s || ""); return s.length > n ? s.slic
 // 一条条目：文字 + 来源 + 编辑 / 删除
 function pfRow(section, it, text, onEdit) {
   const row = el("div", { class: "pfrow" });
-  row.style.cssText = "display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-top:1px solid var(--line,#e3e8e4)";
+  row.style.cssText = "display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-top:1px solid var(--line)";
   const t = el("div"); t.style.flex = "1";
   const span = el("span", { "data-noi18n": "" }, text);
   t.append(span, pfPill(it.source));

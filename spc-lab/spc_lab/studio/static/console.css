@@ -584,3 +584,10 @@ details.arlguide[open] > summary { margin-bottom:6px; }
 .arlguide-table { width:100%; border-collapse:collapse; font-size:var(--fs-sm); }
 .arlguide-table th, .arlguide-table td { text-align:left; vertical-align:top; padding:6px 8px; border-bottom:1px solid var(--line); min-width:7em; }
 .arlguide-table tr.here td { background:var(--mint2); }
+
+/* ---------------------------------------------------------------- 文字颜色小工具（脚本里不写行内颜色，用这几个类） */
+.text-muted { color:var(--text-muted) !important; } .text-success { color:var(--success-text) !important; }
+.text-warning { color:var(--warning) !important; } .text-danger { color:var(--danger-text) !important; } .text-info { color:var(--info-text) !important; }
+.num, .tnum { font-variant-numeric:tabular-nums; }
+/* 放不下就省略号；完整内容在悬停提示里（ux.js 自动补 title） */
+.truncate { display:block; min-width:0; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
