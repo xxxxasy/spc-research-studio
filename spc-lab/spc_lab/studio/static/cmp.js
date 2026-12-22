@@ -106,7 +106,13 @@ function statPlot(s, r, i) {
 
 // ---------------------------------------------------------------- 结果
 const pm = (v, se, d = 3) => v === null || v === undefined ? "—" : (se ? `${fmt(v, d)} ± ${fmt(se, 2)}` : fmt(v, d));
-const pct = v => v === null || v === undefined ? "—" : (100 * v).toFixed(1) + "%";
+// 很小的正比例（显示出来会是 0.0%）改为 2 位有效数字，例如 Wilson 下限 0.0401% 不再显示成 0.0%
+const pct = v => {
+  if (v === null || v === undefined || !Number.isFinite(+v)) return "—";
+  const x = 100 * v;
+  if (x > 0 && x < 0.05) return x < 1e-4 ? "< 0.0001%" : x.toPrecision(2) + "%";
+  return x.toFixed(1) + "%";
+};
 
 function cmpFailed(r, out) {
   if (!r.failed || !r.failed.length) return;
@@ -161,6 +167,7 @@ function renderLabeled(r, out) {
       pct(x.false_alarm_rate) + ciPct(x.false_alarm_ci), x.empirical_arl0 === null ? "无误报" : fmt(x.empirical_arl0, 4),
       x.localization ? (x.localization.accuracy === null ? "未核对" : `${pct(x.localization.accuracy)}（${x.localization.checked} 段）`) : "—"])));
   if (r.ci_note) out.append(el("p", { class: "small" }, r.ci_note.zh + " 只有当区间分开时才判定谁更好，否则解读里写“差异不显著”。"));
+  out.append(el("p", { class: "small" }, "检测延迟 = 第一次报警的行 − 故障开始的行 + 1：故障的第 1 个点就报警记为 1；漏检的故障段不计入平均延迟。"));
   if (r.segments.length) {
     out.append(el("h2", { style: "margin-top:14px" }, "每段故障的检测延迟"));
     out.append(table(["故障段（行）", "长度"].concat(r.results.map(x => x.display || x.name)),

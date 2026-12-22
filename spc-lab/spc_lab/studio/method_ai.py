@@ -34,7 +34,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from ..engine import custom_stat as cs
 from . import pdftext, repro
-from .api import LIMITS as API_LIMITS, InputError, fault_catalog
+from .api import LIMITS as API_LIMITS, InputError, fault_catalog, bad_request
 
 AI_FIX_ROUNDS = 3
 STAT_BUDGET = 12_000          # define 模式最多发给 AI 的文件字数
@@ -638,7 +638,7 @@ def from_file_api(req: Dict[str, Any]) -> Dict[str, Any]:
     M = _M()
     mode = req.get("mode", "define")
     if mode not in ("define", "repro"):
-        raise InputError("mode 须为 define（定义我的统计量）或 repro（复现这篇论文）")
+        raise bad_request("要做的事须为“定义我的统计量”或“复现这篇论文”")
     pages = _pages_of(req)
     full = "\n\n".join(pages)
     fname = str(req.get("filename") or "")[:200]

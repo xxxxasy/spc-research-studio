@@ -21,7 +21,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import litcheck, notebook
-from .api import InputError
+from .api import InputError, bad_request
 
 MAX_OUTLINE = 8000
 MAX_ITEMS = 20
@@ -363,7 +363,7 @@ def write_intro(req: Dict[str, Any]) -> Dict[str, Any]:
     ids = req.get("card_ids")
     if ids:
         if not isinstance(ids, list) or not all(isinstance(i, str) for i in ids):
-            raise InputError("card_ids 须为卡片编号列表")
+            raise bad_request("卡片编号列表")
         cards_all = [c for c in cards_all if c["id"] in set(ids)]
     if not cards_all:
         raise InputError("研究笔记本里还没有文献卡片：先从 Zotero 或 BibTeX 导入你的文献，再来写引言")

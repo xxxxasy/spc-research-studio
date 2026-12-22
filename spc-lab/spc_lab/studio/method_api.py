@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from ..engine import custom_stat as cs
-from .api import LIMITS as API_LIMITS, InputError, fault_catalog, field_name, num_text, range_text
+from .api import LIMITS as API_LIMITS, InputError, fault_catalog, field_name, num_text, range_text, bad_request
 
 MAX_METHODS = 60
 MAX_NAME = 60
@@ -163,7 +163,7 @@ def _definition(req: Dict[str, Any]) -> Dict[str, Any]:
     if isinstance(tex, str):
         tex = [t for t in tex.split("\n") if t.strip()]
     if not isinstance(tex, list):
-        raise InputError("formula_tex 须为 LaTeX 公式列表")
+        raise bad_request("公式列表")
     return {"kind": kind, "text": text, "params": params, "init": init, "direction": direction,
             "family": "multivariate" if dim > 1 else "univariate", "dim": dim, "name": name,
             "description": _clean(req.get("description"), MAX_DESC, keep_newlines=True),
@@ -465,7 +465,7 @@ def methods_text_api(req: Dict[str, Any]) -> Dict[str, Any]:
             raise InputError(str(e))
     calib = req.get("calibration")
     if calib is not None and not isinstance(calib, dict):
-        raise InputError("calibration 须为 {h, arl0, …}")
+        raise bad_request("校准结果")
     return methods_text(m, calib)
 
 

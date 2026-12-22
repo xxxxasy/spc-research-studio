@@ -29,7 +29,7 @@ from __future__ import annotations
 from typing import Any, Callable, Dict
 
 from . import intro, litcheck, paper
-from .api import InputError
+from .api import InputError, bad_request
 
 
 def _lang(req: Dict[str, Any]) -> str:
@@ -79,7 +79,7 @@ def autofill_api(req: Dict[str, Any]) -> Dict[str, Any]:
         return paper.autofill_analysis(req.get("results"), lang, ran_at)
     if src == "repro":
         return paper.autofill_repro(req.get("compare"), req.get("plan"), req.get("result"), req.get("meta"), lang, ran_at)
-    raise InputError("source 须为 sweep、method、builtin、health、analysis 或 repro")
+    raise bad_request("要填入的结果来源")
 
 
 def export_api(req: Dict[str, Any]) -> Dict[str, Any]:

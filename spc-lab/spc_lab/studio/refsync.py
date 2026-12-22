@@ -29,7 +29,7 @@ import zlib
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import knowledge as K
-from .api import InputError
+from .api import InputError, bad_request
 
 MAX_ZIP_BYTES = 50 * 1024 * 1024        # 上传的压缩包上限
 MAX_ZIP_ENTRIES = 20000
@@ -228,7 +228,7 @@ def _choose_cards(req: Dict[str, Any]) -> List[Dict[str, Any]]:
         chosen = [c for c in cards.values() if not c["builtin"] or req.get("include_builtin")]
     else:
         if not isinstance(ids, list) or not all(isinstance(x, str) for x in ids):
-            raise InputError("ids 须为卡片编号列表")
+            raise bad_request("卡片编号列表")
         chosen = [cards[i] for i in ids if i in cards]
     if not chosen:
         raise InputError("没有可导出的卡片（默认只导出你自己的卡片；要连内置卡片一起导出，请勾选“包含内置卡片”）")

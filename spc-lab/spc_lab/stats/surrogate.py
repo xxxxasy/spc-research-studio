@@ -102,7 +102,7 @@ class GP:
         U = self._u(X)
         y = np.asarray(y, float)
         if U.ndim != 2 or U.shape[1] != self.lo.size or U.shape[0] != y.size or y.size < 1:
-            raise ValueError("GP 的输入须为 n×d 矩阵、目标值为长度 n 的向量")
+            raise ValueError("高斯过程代理模型的输入格式不对：参数须为每行一个设计的表，目标值个数须与行数相同")
         if not (np.all(np.isfinite(U)) and np.all(np.isfinite(y))):
             raise ValueError("GP 的输入和目标值须为有限数")
         self.ym, self.ys = float(y.mean()), float(y.std()) or 1.0

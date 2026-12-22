@@ -21,7 +21,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from . import knowledge as K
-from .api import InputError
+from .api import InputError, bad_request
 
 
 def _cards_filtered(req: Dict[str, Any]) -> List[Dict[str, Any]]:
@@ -147,7 +147,7 @@ def ingest_api(req: Dict[str, Any]) -> Dict[str, Any]:
         if item_id is not None and not (isinstance(item_id, str) and item_id.isalnum()):
             raise InputError("条目编号不对")
         return K.queue_edit(action, item_id, req.get("use_ai"))
-    raise InputError("action 须为 add、run、list、retry、remove、clear_done、clear_all 或 set_ai")
+    raise bad_request("知识库的操作")
 
 
 def patterns_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
@@ -166,7 +166,7 @@ def ask_api(req: Dict[str, Any]) -> Dict[str, Any]:
     req = req if isinstance(req, dict) else {}
     mode = req.get("mode", "local")
     if mode not in ("local", "estimate", "ai"):
-        raise InputError("mode 须为 local、estimate 或 ai")
+        raise bad_request("提炼方式")
     return K.ask(str(req.get("question") or ""), use_ai=(mode == "ai"), estimate_only=(mode == "estimate"))
 
 
@@ -181,7 +181,7 @@ def exclude_api(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("找不到这张卡片")
     flag = req.get("excluded", True)
     if not isinstance(flag, bool):
-        raise InputError("excluded 须为 true 或 false")
+        raise bad_request("“排除”标记须为是或否")
     ex = K.set_excluded(cid, flag, str(req.get("note") or ""))
     return {"id": cid, "excluded": cid in ex, "n_excluded": len(ex), "distilled": K.distilled_status()}
 

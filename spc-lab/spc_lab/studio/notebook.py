@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from . import securestore
-from .api import InputError
+from .api import InputError, bad_request
 
 FORMAT = "spc-notebook"
 VERSION = 1
@@ -777,7 +777,7 @@ def zotero_api(req: Dict[str, Any]) -> Dict[str, Any]:
                 for r in rows if isinstance(r, dict) and r.get("key")]
         return {"collections": sorted(cols, key=lambda c: c["name"])}
     if action != "import":
-        raise InputError("Zotero 操作须为 collections 或 import")
+        raise bad_request("Zotero 的操作")
     key = req.get("collection") or ""
     if key and not re.fullmatch(r"[A-Z0-9]{8}", str(key)):
         raise InputError("Zotero 文献集键格式不对")

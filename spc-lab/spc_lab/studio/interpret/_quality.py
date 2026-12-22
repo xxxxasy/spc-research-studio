@@ -329,6 +329,9 @@ def glm(r: Dict[str, Any]) -> Dict[str, Any]:
     return b.out()
 
 
+ALARM_TIE = 0.10   # 证据份额相差不到 10 个百分点：两种变化类型证据相当
+
+
 def alarm(r: Dict[str, Any]) -> Dict[str, Any]:
     """可解释报警：从什么时候开始、是什么样的变化、哪个变量、像哪类旧故障。"""
     b = _B()
@@ -354,10 +357,21 @@ def alarm(r: Dict[str, Any]) -> Dict[str, Any]:
         ci = bm.get("ci_labels") or [bi.get("change_label"), bi.get("change_label")]
         ci_zh = f"（大致在第 {ci[0]}–{ci[1]} 行之间）" if ci[0] != ci[1] else ""
         ci_en = f" (roughly rows {ci[0]}–{ci[1]})" if ci[0] != ci[1] else ""
-        b.headline(f"变化很可能从第 {bi.get('change_label')} 行开始{ci_zh}，类型是{bm.get('name')}，"
-                   f"比报警早 {bi.get('delay')} 个点（证据份额 {_f(w * 100, 0)}%）",
-                   f"The change most likely began at row {bi.get('change_label')}{ci_en}: {str(bm.get('name_en', '')).lower()}, "
-                   f"{bi.get('delay')} points before the alarm ({_f(w * 100, 0)}% of the evidence)", "bad" if w >= 0.6 else "warn")
+        # 第二名的证据和第一名相差不到 ALARM_TIE 时，标题不下“类型是 X”的结论，两种都写
+        rival = max((m for m in models if m.get("model") not in (best, "none")),
+                    key=lambda m: m.get("weight") or 0, default=None)
+        w2 = (rival.get("weight") or 0) if rival else 0
+        if rival is not None and w - w2 < ALARM_TIE:
+            b.headline(f"变化很可能从第 {bi.get('change_label')} 行开始{ci_zh}，类型是「{bm.get('name')}」或「{rival.get('name')}」，"
+                       f"证据相当（{_f(w * 100, 0)}% 对 {_f(w2 * 100, 0)}%），比报警早 {bi.get('delay')} 个点",
+                       f"The change most likely began at row {bi.get('change_label')}{ci_en}: either {str(bm.get('name_en', '')).lower()} "
+                       f"or {str(rival.get('name_en', '')).lower()}, with similar evidence ({_f(w * 100, 0)}% vs {_f(w2 * 100, 0)}%), "
+                       f"{bi.get('delay')} points before the alarm", "warn")
+        else:
+            b.headline(f"变化很可能从第 {bi.get('change_label')} 行开始{ci_zh}，类型是{bm.get('name')}，"
+                       f"比报警早 {bi.get('delay')} 个点（证据份额 {_f(w * 100, 0)}%）",
+                       f"The change most likely began at row {bi.get('change_label')}{ci_en}: {str(bm.get('name_en', '')).lower()}, "
+                       f"{bi.get('delay')} points before the alarm ({_f(w * 100, 0)}% of the evidence)", "bad" if w >= 0.6 else "warn")
     b.add("findings", f"{meth[0]}在{found_zh}第 {al_lab} 行报警；参考数据为前 {r.get('ref_rows')} 行，之后共报警 {r.get('n_alarms')} 次",
           f"The {meth[1]} alarm {found_en} at row {al_lab}; reference data are the first {r.get('ref_rows')} rows, with {r.get('n_alarms')} alarms after them")
     cal = r.get("calibration") or {}

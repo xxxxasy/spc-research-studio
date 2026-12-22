@@ -28,7 +28,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from . import securestore
-from .api import InputError, range_text
+from .api import InputError, range_text, bad_request
 
 VERSION = 1
 SRC_MANUAL = "我填写的"
@@ -509,7 +509,7 @@ def record_visit_api(req: Dict[str, Any]) -> Dict[str, Any]:
     """
     visits = req.get("visits")
     if not isinstance(visits, list):
-        raise InputError("visits 须为页面名列表")
+        raise bad_request("访问过的页面列表")
     pages: List[str] = []
     for v in visits[:MAX_VISITS_PER_CALL]:
         name = v.get("page") if isinstance(v, dict) else v

@@ -152,7 +152,7 @@ class Chart:
         elif scale == "sd":
             s = float(np.std(x, ddof=1))
         else:
-            raise ValueError("scale 须为 mr 或 sd")
+            raise ValueError("尺度估计须为“平均移动极差”或“样本标准差”")
         if not s > 0:
             raise ValueError("第一阶段数据没有波动，无法估计尺度")
         self.center, self.scale, self.fitted = float(np.mean(x)), s, True

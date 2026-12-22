@@ -1078,6 +1078,7 @@ def check_dataset(ds, columns: Optional[List[str]] = None, time_col: Any = None,
     for nm, c in (("时间列", tcol), ("标签列", lcol)):
         if c is not None and c not in ds.columns:
             raise ValueError(f"{nm}「{c}」不在数据集里")
+    excluded: List[Dict[str, str]] = []
     if columns:
         bad = [c for c in columns if c not in ds.columns]
         if bad:
@@ -1087,7 +1088,7 @@ def check_dataset(ds, columns: Optional[List[str]] = None, time_col: Any = None,
             raise ValueError(f"列「{notnum[0]}」不是数值列")
         cols = list(dict.fromkeys(columns))
     else:
-        cols = [c for c in ds.columns if ds.is_numeric(c) and c not in (tcol, lcol) and not _AUX_TEXT.match(c)]
+        cols, excluded = _default_cols(ds, tcol, lcol)
     if not cols:
         raise ValueError("没有可体检的数值列（时间列和标签列不算在内）")
     if len(cols) > MAX_COLS:
@@ -1098,4 +1099,57 @@ def check_dataset(ds, columns: Optional[List[str]] = None, time_col: Any = None,
     res = run(data, time, label, max_lag)
     res["auto"] = {"time_col": tcol if time_col is None else None, "label_col": lcol if label_col is None else None}
     res["input"] = {"dataset": ds.id, "name": ds.name, "columns": cols, "time_col": tcol, "label_col": lcol}
+    if excluded:
+        # 没有指定列时自动排除的列（日期分量、编号、时间），界面和解读里写明，用户可以自己勾选回来
+        res["excluded_cols"] = excluded
     return res
+
+
+# 日期 / 时间的分量列：year、month、day……，或取值全是 1800–2200 之间整数、名字像“年”的列
+_DATE_PART = re.compile(r"^(year|yr|month|mon|day|dd|mm|yyyy|hour|hr|minute|min|second|sec|week|weekday|wk|quarter|qtr|doy|"
+                        r"day_?of_?(year|week|month)|年|月|日|时|分|秒|周|星期|季度)$", re.I)
+
+
+def _default_cols(ds, tcol: Optional[str], lcol: Optional[str]) -> Tuple[List[str], List[Dict[str, str]]]:
+    """没有指定列时体检哪些列。内置数据集用它登记的建议列；否则用全部数值列，但去掉时间列、标签列、
+    日期分量（year / month / day…）和编号列，这些不是过程变量，放进去会得出“year 与测量值高度相关”“month 是过度离散的计数”这样的误导结论。"""
+    num = [c for c in ds.columns if ds.is_numeric(c) and c not in (tcol, lcol) and not _AUX_TEXT.match(c)]
+    meta = getattr(ds, "meta", None) or {}
+    key = meta.get("builtin")
+    if key:
+        from .samples import BUILTIN_BY_KEY
+        sug = [c for c in (BUILTIN_BY_KEY.get(key) or {}).get("columns") or [] if c in num]
+        if sug:
+            return sug, [{"column": c, "reason": "date_part" if _DATE_PART.match(c.strip()) else "builtin"}
+                         for c in num if c not in sug]
+    from .colroles import classify
+    keep, out = [], []
+    for c in num:
+        if _DATE_PART.match(c.strip()):
+            out.append({"column": c, "reason": "date_part"})
+            continue
+        role = classify(c, ds.columns[c])
+        if role in ("id", "time"):
+            out.append({"column": c, "reason": role})
+        else:
+            keep.append(c)
+    if not keep:            # 全被排除时退回全部数值列，至少有东西可看
+        return num, []
+    return keep, out
+
+
+_EXCL_ZH = {"builtin": "不是这份内置数据的测量列", "date_part": "日期分量", "id": "编号列", "time": "时间列"}
+_EXCL_EN = {"builtin": "not a measurement column of this built-in dataset", "date_part": "date component",
+            "id": "ID column", "time": "time column"}
+
+
+def note_excluded(it: Any, excluded: List[Dict[str, str]]) -> None:
+    """把自动排除的列写进体检解读的注意事项（中英文）。"""
+    if not isinstance(it, dict) or not excluded:
+        return
+    zh = "、".join(f"{e['column']}（{_EXCL_ZH.get(e['reason'], e['reason'])}）" for e in excluded)
+    en = ", ".join(f"{e['column']} ({_EXCL_EN.get(e['reason'], e['reason'])})" for e in excluded)
+    for lang, txt in (("zh", f"没有选列，自动排除了不是过程变量的列：{zh}；需要时可以在“数值列”里自己选上。"),
+                      ("en", f"No columns were chosen, so columns that are not process variables were left out: {en}; select them in the column list if needed.")):
+        if isinstance(it.get(lang), dict):
+            it[lang].setdefault("cautions", []).insert(0, txt)

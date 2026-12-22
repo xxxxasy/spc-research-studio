@@ -42,7 +42,7 @@ from ..engine.charts import ChartSpec, make_chart_state
 from ..engine.path import chart_on_path, simulate_path
 from ..engine.process import IC, FaultSpec, ProcessSpec, ProcessState
 from ..engine.simulate import calibrate_h, make_rng, simulate_records, simulate_run_lengths
-from .api import LIMITS, InputError, _charts, _num, field_name, parse_fault, parse_process, range_text
+from .api import LIMITS, InputError, _charts, _num, field_name, parse_fault, parse_process, range_text, bad_request
 
 FIGURES = ("arl", "heatmap", "tuning", "rldist", "delay", "calib", "mv")
 P_ARL, P_GRID, P_RL, P_DELAY, P_CONV, P_MV, P_PATH = 71, 72, 73, 74, 75, 76, 77
@@ -140,7 +140,7 @@ class _Ctx:
         self.horizon = default_horizon(self.target)
         hs = req.get("hs") or {}
         if not isinstance(hs, dict) or len(hs) > 20:
-            raise InputError("hs 须为 {控制图名: 控制限} 的字典")
+            raise bad_request("各控制图的控制限")
         self.given = {}
         for k, v in hs.items():
             if isinstance(v, (int, float)) and not isinstance(v, bool) and math.isfinite(v) and v > 0:
@@ -291,7 +291,7 @@ def _lambda_L(ctx: _Ctx, lams: List[float], Ls: List[float], delta: float) -> Di
 def fig_heatmap(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
     hm = req.get("heatmap") or {}
     if not isinstance(hm, dict):
-        raise InputError("heatmap 设置格式不对")
+        raise bad_request("热力图设置")
     mode = hm.get("mode", "lambda_delta")
     if mode == "lambda_L":
         lams = _list(hm, "values", [0.05, 0.1, 0.2, 0.3, 0.5, 1.0], MAX_LIST["grid_rows"], 0.01, 1.0)
@@ -315,7 +315,7 @@ def fig_heatmap(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
 def fig_tuning(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
     tu = req.get("tuning") or {}
     if not isinstance(tu, dict):
-        raise InputError("tuning 设置格式不对")
+        raise bad_request("参数调节图设置")
     kind = tu.get("param", "lambda")
     if kind not in ("lambda", "k"):
         raise InputError("调参曲线的参数须为 lambda（EWMA）或 k（CUSUM）")
@@ -358,7 +358,7 @@ def fig_rldist(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
 def fig_delay(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
     dl = req.get("delay") or {}
     if not isinstance(dl, dict):
-        raise InputError("delay 设置格式不对")
+        raise bad_request("检测延迟图设置")
     taus = _list(dl, "taus", [1, 25, 50, 100, 200], MAX_LIST["taus"], 1, 5000, int)
     delta = _num(dl, "delta", 1.0, -10, 10)
     n = ctx.sizes["n_oc"]
@@ -516,7 +516,7 @@ def fig_mv(ctx: _Ctx, req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("多元图（按偏移方向的 ARL、贡献图）需要变量个数 ≥ 2")
     mv = req.get("mv") or {}
     if not isinstance(mv, dict):
-        raise InputError("mv 设置格式不对")
+        raise bad_request("多元图设置")
     delta = _num(mv, "delta", 1.0, -10, 10)
     n_ang = int(_num(mv, "angles", 12, 4, 24, int))
     n = ctx.sizes["n_oc"]
@@ -599,7 +599,7 @@ def simfigs_api(req: Dict[str, Any]) -> Dict[str, Any]:
     t0 = time.time()
     figs = req.get("figures") or ["arl"]
     if not isinstance(figs, list) or not all(f in FIGURES for f in figs):
-        raise InputError("figures 须为 " + "、".join(FIGURES) + " 中的若干项")
+        raise bad_request("要画的图")
     ctx = _Ctx(req)
     out: Dict[str, Any] = {}
     errors: Dict[str, str] = {}

@@ -48,7 +48,7 @@ def simulate_run_lengths(process: ProcessSpec, chart: ChartSpec, h: float, n: in
     progress(frac)：可选，按已报警路径的比例报告进度；cancel：可选的取消标志（见 jobctl.check_token）。
     两者都缺省时仍会检查后台任务的当前取消标志（jobctl），被取消时抛出 jobctl.JobCancelled。"""
     if n < 1 or horizon < 1:
-        raise ValueError("n 与 horizon 须为正")
+        raise ValueError("模拟路径数和最大运行长度都须大于 0")
     ps, cs = ProcessState(process, n, rng, fault), make_chart_state(chart, n, process)
     idx = np.arange(n)
     rl = np.full(n, horizon, dtype=np.int64)

@@ -37,7 +37,7 @@ def _defaults(cfg: Dict[str, Any]) -> Dict[str, Any]:
     cal = dict(cfg.get("calibration", {}))
     cal.setdefault("mode", "calibrated")
     if cal["mode"] not in ("calibrated", "fixed"):
-        raise ValueError("calibration.mode 须为 calibrated 或 fixed")
+        raise ValueError("控制限设置须为“按目标 ARL₀ 校准”或“固定控制限”")
     if cal["mode"] == "calibrated" and not cal.get("target_arl0"):
         raise ValueError("校准模式需要 target_arl0")
     target = float(cal.get("target_arl0") or 0)

@@ -66,7 +66,7 @@ class MultivariateChart(Chart):
             v = np.diff(x, axis=0)
             s = v.T @ v / (2 * (m - 1))
         else:
-            raise ValueError("cov 须为 sample 或 mssd")
+            raise ValueError("协方差估计方法须为“样本协方差”或“逐差（MSSD）估计”")
         self.set_incontrol(x.mean(axis=0), s)
         self.fitted = True
         return self

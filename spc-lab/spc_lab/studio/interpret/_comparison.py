@@ -3,7 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
-from ._common import _B, _f
+from ._common import _B, _f, pct_text
 
 
 # ---------------------------------------------------------------- 多图对比
@@ -105,9 +105,7 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _pct(v: Any) -> str:
-    if v is None:
-        return "—"
-    return f"{100 * float(v):.1f}%"
+    return pct_text(v)
 
 
 def labeled_winner(top: Dict[str, Any], others: List[Dict[str, Any]]):
@@ -169,6 +167,9 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
                    f"No significant difference: {nm(top)} ranks first, but its detection-rate and delay intervals overlap with {', '.join(nm(x) for x in close)}, so no winner can be declared.", "warn")
     if r.get("ci_note"):
         b.add("cautions", r["ci_note"]["zh"], r["ci_note"]["en"])
+    b.add("cautions", "检测延迟 = 第一次报警的行 − 故障开始的行 + 1：故障的第 1 个点就报警记为 1；没检出的故障段不计入平均延迟。",
+          "Detection delay = first alarm row − fault start row + 1, so an alarm on the first fault point counts as 1; "
+          "undetected fault segments are left out of the mean delay.")
     if hi_fa:
         b.add("cautions", "这些图在正常数据上的误报率明显高于 1/ARL₀，说明第一阶段数据不能很好代表正常状态，或数据有自相关、非正态：" + "、".join(hi_fa),
               "These charts false-alarm on normal data far more often than 1/ARL₀, so phase I may not represent normal operation well, or the data are autocorrelated or non-normal: " + ", ".join(hi_fa))
@@ -184,7 +185,7 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
     if r.get("calibration") == "empirical" and r["phase1"] < 5 * target:
         b.add("cautions", f"经验校准用第一阶段统计量的分位数，第一阶段只有 {r['phase1']} 行，少于 5 × ARL₀，控制限不太稳定。",
               f"Empirical calibration uses a quantile of phase I statistics; phase I has only {r['phase1']} rows, under 5 × ARL₀, so the limits are unstable.")
-    locs = [(x["name"], x["localization"]) for x in res if x.get("localization")]
+    locs = [(nm(x), x["localization"]) for x in res if x.get("localization")]
     if locs:
         chk = [(n, l) for n, l in locs if l.get("accuracy") is not None]
         if chk:

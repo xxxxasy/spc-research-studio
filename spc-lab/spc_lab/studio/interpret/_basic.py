@@ -5,7 +5,7 @@ import math
 import re
 from typing import Any, Dict, List, Optional
 
-from ._common import ALPHA_DEFAULT, _B, _f, _pe, phrase
+from ._common import ALPHA_DEFAULT, _B, _f, _pe, pct_text, phrase
 
 
 # ---------------------------------------------------------------- 正态性
@@ -19,6 +19,13 @@ def normality(r: Dict[str, Any]) -> Dict[str, Any]:
     ps = [p for p in (p_sw, p_ad) if p is not None]
     reject = any(p < ALPHA_DEFAULT for p in ps)
     tiny = (not ps) or (n and n < 8)
+    if n and n >= 2 and ds.get("sd") == 0:
+        # 常数列：问题是数据没有波动，不是样本少（第 43 条）
+        b.headline(f"数据没有波动（{n} 个值全部等于 {_f(ds.get('mean'))}），无法判断分布。",
+                   f"The data do not vary (all {n} values equal {_f(ds.get('mean'))}), so the distribution cannot be judged.", "warn")
+        b.add("next", "检查量具分辨率是否太粗、数据是否被取整或录入时填了同一个值；数据有波动后再做正态性检验",
+              "Check whether the gauge resolution is too coarse, the data were rounded, or one value was entered for every row; test normality once the data vary")
+        return b.out()
     if reject:
         if n and n < 8:
             b.headline(f"数据很可能不服从正态分布（只有 {n} 个值，结论仍需更多数据确认）。",
@@ -660,8 +667,14 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
     else:
         metric_zh, metric_en = "失控 ARL₁", "out-of-control ARL₁"
         vk, sk = "arl", "mcse"
+    # 结果里用界面上的图名（EWMA（λ=0.1）），不用内部写法 EWMA(lambda=0.1,steady)
+    res = [dict(x, name=x.get("display") or x.get("name")) for x in res]
     bad = [x for x in res if x.get("status") == "off_target"]
     imp = [x for x in res if x.get("status") == "imprecise"]
+    # 各图验证得到的 ARL₀ 是否“同一水平”：有图精度不足、偏离目标，或离目标超过 2 个标准误时，比较只作参考
+    uneven = [x for x in res if x.get("status") in ("imprecise", "off_target")
+              or (x.get("arl0") is not None and target is not None
+                  and abs(x["arl0"] - target) > 2 * (x.get("arl0_mcse") or 0))]
     for x in res:
         a0, se = x.get("arl0"), x.get("arl0_mcse") or 0
         st = x.get("status")
@@ -695,13 +708,25 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
                   f"δ = {_f(d, 2)}: {best[1]} is fastest, {metric_en} = {_f(best[0], 2)}.")
     common = set.intersection(*winners) if winners else set()
     lvl = "good" if not bad else "warn"
+    q_zh = "（各图验证得到的 ARL₀ 不完全相同，比较只作参考）" if uneven else ""
+    q_en = " (the validated ARL₀ values differ between charts, so treat the comparison as indicative)" if uneven else ""
+    if uneven:
+        lvl = "warn"
     if common:
         top = sorted(common)[0]
-        b.headline(f"在所有偏移量下 {top} 都最快或并列最快（{metric_zh}最小）。",
-                   f"{top} is fastest or tied for fastest at every shift size (smallest {metric_en}).", lvl)
+        b.headline(f"在所有偏移量下 {top} 都最快或并列最快（{metric_zh}最小）{q_zh}。",
+                   f"{top} is fastest or tied for fastest at every shift size (smallest {metric_en}){q_en}.", lvl)
     elif winners:
-        b.headline("没有一张图在所有偏移下都最好：不同偏移量下最快的图不同。",
-                   "No single chart is best at every shift: the fastest chart differs between shift sizes.", lvl)
+        b.headline(f"没有一张图在所有偏移下都最好：不同偏移量下最快的图不同{q_zh}。",
+                   f"No single chart is best at every shift: the fastest chart differs between shift sizes{q_en}.", lvl)
+    if uneven and not bad:
+        far = [x for x in uneven if x.get("arl0") is not None and target is not None
+               and abs(x["arl0"] - target) > 2 * (x.get("arl0_mcse") or 0)]
+        if far:
+            b.add("cautions", "这些图的验证 ARL₀ 离目标超过 2 个蒙特卡洛标准误，误报水平和其他图不完全一样，检出快慢的比较会偏："
+                  + "、".join(f"{x['name']}（{_f(x['arl0'], 1)}）" for x in far),
+                  "These charts' validated ARL₀ is more than 2 Monte Carlo SEs from the target, so their false-alarm level differs "
+                  "from the others and the speed comparison is biased: " + ", ".join(f"{x['name']} ({_f(x['arl0'], 1)})" for x in far))
     if bad:
         b.level = "warn"
         b.add("cautions", "有控制图的验证 ARL₀ 偏离目标，它的检测延迟不能和其他图公平比较：" + "、".join(x["name"] for x in bad),
@@ -789,8 +814,10 @@ def path_demo(r: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _share(v: Any) -> str:
-    return "—" if v is None else f"{100 * float(v):.1f}%"
+    return pct_text(v)
 
+
+AARL_HIGH_REL = 0.05   # AARL₀ 高出目标 5% 以上（且超过 2 个标准误）时不再打 ✓
 
 _LIM_ZH = {"known": "代入法", "aarl": "AARL 调整限", "gicp": "GICP 调整限", "bootstrap": "自助法调整限"}
 _LIM_EN = {"known": "plug-in", "aarl": "AARL-adjusted", "gicp": "GICP-adjusted", "bootstrap": "bootstrap-adjusted"}
@@ -813,7 +840,7 @@ def arl_estimated(r: Dict[str, Any]) -> Dict[str, Any]:
     eps, pp = float(st.get("eps", 0.1)), float(st.get("p", 0.1))
     m, n = st.get("m"), st.get("n", 1)
     thr = (1 - eps) * target
-    risky, spread = [], []
+    risky, spread, highs = [], [], []
     for x in res:
         ic, lim = x.get("ic") or {}, x.get("limits")
         a0, se, sd, pb = ic.get("aarl"), ic.get("aarl_se") or 0, ic.get("sdarl"), ic.get("p_below")
@@ -832,9 +859,22 @@ def arl_estimated(r: Dict[str, Any]) -> Dict[str, Any]:
             b.check(None, f"{nm}（{_LIM_ZH[lim]}）：AARL₀ = {_f(a0, 1)} 按构造等于目标 {_f(target, 0)}，不是独立验证",
                     f"{nm} ({_LIM_EN[lim]}): AARL₀ = {_f(a0, 1)} equals the target {_f(target, 0)} by construction, not an independent check")
         else:
-            ok0 = a0 is not None and a0 >= target - 2 * se
-            b.check(ok0, f"{nm}（{_LIM_ZH.get(lim, lim)}）：AARL₀ = {_f(a0, 1)} ± {_f(se, 1)}（目标 {_f(target, 0)}）",
-                    f"{nm} ({_LIM_EN.get(lim, lim)}): AARL₀ = {_f(a0, 1)} ± {_f(se, 1)} (target {_f(target, 0)})")
+            low = a0 is None or a0 < target - 2 * se
+            # 明显高于目标（超过 2 个标准误，且至少高出 5%）：不是“达标”，用中性标记
+            high = a0 is not None and a0 - target > max(2 * se, AARL_HIGH_REL * target)
+            mark = False if low else (None if high else True)
+            b.check(mark, f"{nm}（{_LIM_ZH.get(lim, lim)}）：AARL₀ = {_f(a0, 1)} ± {_f(se, 1)}（± 为蒙特卡洛标准误；目标 {_f(target, 0)}）"
+                          + ("，明显高于目标" if high else ""),
+                    f"{nm} ({_LIM_EN.get(lim, lim)}): AARL₀ = {_f(a0, 1)} ± {_f(se, 1)} (± is the Monte Carlo SE; target {_f(target, 0)})"
+                    + (", well above the target" if high else ""))
+            if high:
+                highs.append(nm)
+                b.add("cautions", f"{nm}（{_LIM_ZH.get(lim, lim)}）的 AARL₀ 明显高于目标：平均看误报更少，但检出会变慢；"
+                                  "这个平均常被少数条件 ARL 极大的第一阶段样本拉高，不同样本之间分散很大，"
+                                  "多数样本下的误报水平请看 P(CARL₀ 低于) 和 SDARL₀。它不是“更好地达标”",
+                      f"{nm} ({_LIM_EN.get(lim, lim)}) has an AARL₀ well above the target: fewer false alarms on average, but slower "
+                      "detection; the average is often pulled up by a few Phase I samples with huge conditional ARLs, so the spread "
+                      "is wide — see P(CARL₀ below) and SDARL₀ for the typical false-alarm level. It is not 'better than on target'")
         if lim == "gicp" and v.get("p_below") is not None:
             okv = v["p_below"] <= pp + 3 * (v.get("p_below_se") or 0)
             b.check(okv, f"{nm}：独立验证 P(CARL₀ < {_f(thr, 1)}) = {_f(v['p_below'], 3)} ± {_f(v.get('p_below_se'), 3)}（目标 p = {_f(pp, 2)}）",
@@ -882,6 +922,10 @@ def arl_estimated(r: Dict[str, Any]) -> Dict[str, Any]:
     elif spread:
         b.headline(f"平均误报水平达标，但不同第一阶段样本之间差别大（SDARL₀ / 目标 > 0.1）：{'、'.join(spread)}。",
                    f"The average false-alarm level is on target, but it varies a lot between Phase I samples (SDARL₀ / target > 0.1): {', '.join(spread)}.", lvl)
+    elif highs:
+        b.headline(f"误报没有偏多，但 {'、'.join(highs)} 的平均在控 ARL 明显高于目标 {_f(target, 0)}：检出会比设计慢。",
+                   f"False alarms are not more frequent, but the average in-control ARL of {', '.join(highs)} is well above the target "
+                   f"{_f(target, 0)}: detection will be slower than designed.", "warn")
     else:
         b.headline(f"第一阶段 m = {m}{'' if n == 1 else f'（子组大小 {n}）'} 时，所有图的在控表现都稳定达标。",
                    f"With m = {m} Phase I {'observations' if n == 1 else f'subgroups of size {n}'}, every chart's in-control performance is on target and stable.", lvl)

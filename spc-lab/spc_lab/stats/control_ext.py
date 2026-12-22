@@ -502,7 +502,8 @@ def multivariate_subgroups(X, names: Sequence[str], groups=None, size=None, alph
     xbb = means[base].mean(axis=0)
     dfd = mb * n - mb - p + 1
     if dfd < 1:
-        raise StatsError("子组太少：需要 m·n − m − p + 1 ≥ 1")
+        need = -(-p // max(n - 1, 1))            # m(n − 1) − p + 1 ≥ 1 ⇔ m ≥ p / (n − 1)
+        raise StatsError(f"子组太少：{p} 个变量、每组 {n} 个时，用来估计控制限的子组至少需要 {need} 个（现在 {mb} 个）")
     sd = np.sqrt(np.diag(S))
     if np.any(sd <= 0):
         raise StatsError("有变量在子组内没有波动")

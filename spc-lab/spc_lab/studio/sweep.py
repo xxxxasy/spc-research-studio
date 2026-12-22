@@ -63,7 +63,7 @@ def _r(v, nd=6):
 def _grid(req: Dict[str, Any]) -> List[float]:
     grid = req.get("grid") or {}
     if not isinstance(grid, dict):
-        raise InputError("grid 须为 {start, stop, step} 或 {deltas: [...]}")
+        raise InputError("偏移量设置不对：请给出起点、终点和步长，或逐个列出偏移量")
     explicit = req.get("deltas", grid.get("deltas"))
     if explicit is not None:
         if not isinstance(explicit, list) or not explicit:
@@ -634,7 +634,7 @@ def _fname(res: Dict[str, Any], ext: str) -> str:
 def sweep_api(req: Dict[str, Any]) -> Dict[str, Any]:
     fmt = req.get("format")
     if fmt not in (None, "", "json", "csv", "latex"):
-        raise InputError("format 须为 csv 或 latex")
+        raise InputError("导出格式须为 CSV 或 LaTeX")
     if fmt in ("csv", "latex"):
         res = _validate_result(req["result"]) if req.get("result") is not None else sweep(req)
         try:

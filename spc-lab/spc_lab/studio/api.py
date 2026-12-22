@@ -31,6 +31,11 @@ class InputError(ValueError):
         self.field = field
 
 
+def bad_request(what: str, field: Optional[str] = None) -> InputError:
+    """接口收到界面不会发出的请求时的报错：用中文说明哪一项不对，不把内部代码（action、mode……）列给用户。"""
+    return InputError(f"请求内容有误（{what}）：正常操作界面不会出现这个错误，请刷新页面后再试", field=field)
+
+
 def num_text(v) -> str:
     """把界限写成普通人看得懂的数：整数不带“.0”，100000 以上的整万、整亿写成“10 万”“10 亿”，其余按 %g。"""
     x = float(v)
@@ -45,8 +50,12 @@ def num_text(v) -> str:
 
 
 def range_text(lo=None, hi=None) -> str:
-    """“须在 1–5000 之间”“须大于 0、不超过 10 亿”这样的范围说明（不带主语）。很小的正下界（≤ 1e-6）当作“大于 0”。"""
+    """“须在 1–5000 之间”“须大于 0、不超过 10 亿”这样的范围说明（不带主语）。很小的正下界（≤ 1e-6）当作“大于 0”，
+    比 1 小一点点的上界（1 − 1e-9）当作“小于 1”：两者同时出现时写“须在 0 和 1 之间（不含端点）”。"""
     tiny = lo is not None and 0 < float(lo) <= 1e-6
+    below_one = hi is not None and float(hi) < 1 and 1 - float(hi) <= 1e-6   # 例如比例 p₀ 的上界 1 − 1e-9
+    if tiny and below_one:
+        return "须在 0 和 1 之间（不含端点）"
     if tiny and hi is None:
         return "须大于 0"
     if tiny:
@@ -67,7 +76,7 @@ FIELD_LABELS = {
     "conf": "置信水平", "alpha": "显著性水平 α", "size": "样本量（子组大小）", "tau": "故障开始点 τ", "n_cal": "校准路径数",
     "length": "序列长度", "n_oc": "失控路径数", "limit": "上限", "dim": "变量个数", "corr": "相关系数 ρ", "window": "窗口长度",
     "ref_rows": "参考数据行数", "period": "周期", "p0": "假设比例 p₀", "n_val": "验证样本数", "n_train": "训练样本数",
-    "m0": "假设中位数", "level": "水平", "holdout": "保留不训练的比例", "epochs": "训练轮数", "diff0": "假设的均值差",
+    "m0": "假设中位数", "level": "判据阈值", "holdout": "保留不训练的比例", "epochs": "训练轮数", "diff0": "假设的均值差",
     "budget": "计算预算", "batch": "批大小", "width": "宽度", "weight_decay": "权重衰减", "verify": "验证路径数",
     "var_target": "目标方差", "train_frac": "训练集比例", "tolerance": "公差", "stop": "终点", "step": "步长", "states": "状态数",
     "start": "起点", "spike_prob": "尖峰概率", "span": "移动平均跨度", "smooth": "平滑系数", "skip": "跳过的行数",
@@ -111,18 +120,26 @@ def _num(d: Dict[str, Any], key: str, default, lo=None, hi=None, kind=float, lab
     return v
 
 
+NOISE_ZH = {"normal": "正态", "t": "t 分布", "gamma": "伽马分布", "lognormal": "对数正态"}
+
+
+def fault_name(ftype: str) -> str:
+    """故障类型的界面名（报错里用，不露出 mean_shift 这样的内部代码）。"""
+    return next((zh for t, zh, *_ in _FAULT_INFO if t == ftype), str(ftype))
+
+
 def parse_process(d: Dict[str, Any]) -> ProcessSpec:
     model = d.get("model", "iid")
     noise = d.get("noise", "normal")
     if model not in ("iid", "ar1"):
-        raise InputError("过程模型须为 iid 或 ar1")
+        raise InputError("过程模型须为“独立同分布”或“AR(1) 自相关”")
     if noise not in NOISE_TYPES:
-        raise InputError(f"噪声分布须为 {', '.join(NOISE_TYPES)} 之一")
+        raise InputError("噪声分布须为 " + "、".join(NOISE_ZH[t] for t in NOISE_TYPES) + " 之一")
     try:
         dim = _num(d, "dim", 1, 1, LIMITS["dim"], int)
         corr_type, shift_dir = d.get("corr_type", "equi"), d.get("shift_dir", "first")
         if corr_type not in ("equi", "ar1") or shift_dir not in ("first", "all"):
-            raise InputError("相关结构须为 equi 或 ar1，偏移方向须为 first 或 all")
+            raise InputError("相关结构须为“等相关”或“AR(1) 型”，偏移方向须为“只偏移第 1 个变量”或“所有变量”")
         return ProcessSpec(model=model, phi=_num(d, "phi", 0.0, -0.99, 0.99) if model == "ar1" else 0.0,
                            noise=noise, df=_num(d, "df", 5.0, 2.1, 1000),
                            gamma_shape=_num(d, "gamma_shape", 2.0, 0.1, 1000),
@@ -139,11 +156,11 @@ def _int_list(d: Dict[str, Any], key: str, label: str) -> Optional[List[int]]:
     if v is None or v == []:
         return None
     if not isinstance(v, (list, tuple)) or len(v) > LIMITS["dim"]:
-        raise InputError(f"{label}须为变量下标列表（最多 {LIMITS['dim']} 个）")
+        raise InputError(f"{label}须为变量编号列表（最多 {LIMITS['dim']} 个）")
     out = []
     for a in v:
         if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a or int(a) != a:
-            raise InputError(f"{label}须为整数编号（界面从 1 开始编号；接口为 0 起算下标）")
+            raise InputError(f"{label}须为整数编号（第 1 个变量编号为 1）")
         out.append(int(a))
     return out
 
@@ -153,30 +170,30 @@ def parse_fault(d: Dict[str, Any], delta=None, dim: Optional[int] = None,
     """dim / process（可选）：给出时检查 vars 下标范围、多元专用故障与新相关矩阵是否正定。"""
     ftype = d.get("type", "none")
     if ftype not in FAULT_TYPES:
-        raise InputError(f"故障类型须为 {', '.join(FAULT_TYPES)} 之一")
+        raise InputError(f"不认识的故障类型「{ftype}」：请在故障下拉框里选一种（共 {len(FAULT_TYPES)} 种）")
     if process is not None:
         dim = process.dim
-    vars_ = _int_list(d, "vars", "指定变量 vars ")
+    vars_ = _int_list(d, "vars", "指定变量")
     if vars_ is not None:
         if ftype not in VARS_FAULTS:
-            raise InputError(f"{ftype} 故障不支持指定变量")
+            raise InputError(f"“{fault_name(ftype)}”故障不能只作用在指定变量上，请清空“指定变量”")
         if dim is not None and not all(0 <= i < dim for i in vars_):
-            raise InputError(f"指定变量须在第 1–{dim} 个变量之间（界面从 1 开始编号；接口 vars 为 0 起算下标 0–{dim - 1}）")
+            raise InputError(f"指定变量须在第 1–{dim} 个变量之间")
         if len(set(vars_)) != len(vars_):
-            raise InputError("指定变量 vars 不能重复")
+            raise InputError("指定变量不能重复")
     var_deltas = d.get("var_deltas")
     if var_deltas is not None and var_deltas != []:
         if vars_ is None:
-            raise InputError("给出各变量偏移大小 var_deltas 时须同时指定变量 vars")
+            raise InputError("给出各变量的偏移大小时，须同时指定是哪几个变量")
         if not isinstance(var_deltas, (list, tuple)) or len(var_deltas) != len(vars_):
-            raise InputError("var_deltas 须与 vars 等长")
-        var_deltas = [_num({"var_deltas": a}, "var_deltas", 1.0, -10, 10) for a in var_deltas]
+            raise InputError(f"各变量偏移大小的个数（{len(var_deltas) if isinstance(var_deltas, (list, tuple)) else 0} 个）须与指定变量的个数（{len(vars_)} 个）相同")
+        var_deltas = [_num({"var_deltas": a}, "var_deltas", 1.0, -10, 10, label="各变量的偏移大小") for a in var_deltas]
     else:
         var_deltas = None
     if ftype in ("sparse_shift", "sequential") and vars_ is None:
-        raise InputError("这种故障需要指定至少一个变量（vars）")
+        raise InputError(f"“{fault_name(ftype)}”故障需要指定至少一个变量")
     if dim is not None and dim == 1 and ftype in MULTIVARIATE_ONLY:
-        raise InputError(f"{ftype} 故障只用于多元过程（变量个数 ≥ 2）")
+        raise InputError(f"“{fault_name(ftype)}”故障只用于多元过程（变量个数 ≥ 2）")
     try:
         f = FaultSpec(type=ftype, delta=float(delta) if delta is not None else _num(d, "delta", 0.0, -10, 10),
                       tau=_num(d, "tau", 1, 1, 100000, int),
@@ -442,7 +459,8 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     for r in res["results"]:
         ic = r["ic_validation"]
         se_comb = math.hypot(ic["mcse"] or 0.0, (r.get("calibration") or {}).get("calibration_mcse") or 0.0)
-        rows.append({"name": r["name"], "h": r["h"], "arl0": ic["restricted_mean"], "arl0_mcse": ic["mcse"],
+        rows.append({"name": r["name"], "display": _chart_display(r["chart"]), "h": r["h"],
+                     "arl0": ic["restricted_mean"], "arl0_mcse": ic["mcse"],
                      "status": ic["status"], "chart": r["chart"],
                      "pass_band": pass_band(target, se_comb, cfg["calibration"]["tolerance"]),
                      "oc": [{"delta": o["fault"]["delta"], "arl": o["restricted_mean"], "mcse": o["mcse"],
@@ -459,6 +477,15 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
            "pass_rule": pass_rule_text(target, cfg["calibration"]["tolerance"])}
     out["interpretation"] = interpret.arl_study(out)
     return out
+
+
+def _chart_display(chart: Dict[str, Any]) -> str:
+    """结果里给用户看的图名：和“估计参数”“多图对比”页同一种写法（EWMA（λ=0.1）），不露出 EWMA(lambda=0.1,steady)。"""
+    from .phase1_api import _display
+    try:
+        return _display(ChartSpec.from_dict(chart))
+    except Exception:            # 图名只是展示用，拿不到就退回内部名
+        return str(chart.get("name") or chart.get("type") or "")
 
 
 def _run_arl_experiment(cfg: Dict[str, Any], process, charts, n_faults: int) -> Dict[str, Any]:

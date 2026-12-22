@@ -49,7 +49,7 @@ class ChartSpec:
             if not 0 < self.lam <= 1:
                 raise ValueError("EWMA 需要 0 < λ ≤ 1")
             if self.limits not in ("steady", "time"):
-                raise ValueError("EWMA limits 须为 steady 或 time")
+                raise ValueError("EWMA 控制限须为“稳态限”或“时变限”")
         if self.type == "cusum":
             if self.k < 0:
                 raise ValueError("CUSUM 需要 k ≥ 0")

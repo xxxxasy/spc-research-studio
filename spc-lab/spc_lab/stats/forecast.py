@@ -129,8 +129,15 @@ def _metrics(y: np.ndarray, fit: np.ndarray) -> Dict[str, Any]:
     e = y[m] - fit[m]
     out = {"n_fitted": int(m.sum()), "rmse": r(math.sqrt(float(np.mean(e ** 2)))) if e.size else None,
            "mae": r(float(np.mean(np.abs(e)))) if e.size else None, "mape": None}
-    if e.size and np.all(np.abs(y[m]) > 1e-12):
-        out["mape"] = r(float(np.mean(np.abs(e / y[m]))) * 100)
+    if e.size:
+        ay = np.abs(y[m])
+        if not np.all(ay > 1e-12):
+            out["mape_skipped"] = "zero"          # 数据含 0：百分比误差无定义
+        elif float(np.min(y[m])) < 0 < float(np.max(y[m])) or float(np.min(ay)) < 0.1 * float(np.mean(ay)):
+            # 数据正负都有，或有的值远小于平均量级：分母接近 0，个别点会把 MAPE 放大成几百 %，没有意义
+            out["mape_skipped"] = "near_zero"
+        else:
+            out["mape"] = r(float(np.mean(np.abs(e / y[m]))) * 100)
     return out
 
 
