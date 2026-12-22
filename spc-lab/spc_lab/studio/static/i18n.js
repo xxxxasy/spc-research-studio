@@ -1078,6 +1078,18 @@ Object.assign(I18N_DICT, {
 Object.assign(I18N_DICT, {
   // 侧栏与顶栏
   "方法论": "Methodology", "论文导出": "Paper export", "工具箱": "Toolbox", "定义新统计量": "Define a new statistic", "即将": "Soon",
+  "在这台电脑上保存对话记录（关掉控制台再打开能接着问；关闭保存会删除已保存的记录）": "Save chat history on this computer (pick up where you left off after reopening the console; turning this off deletes the saved history)",
+  "以前的对话（": "Earlier chats (", "清空对话记录": "Clear chat history", "在线演示不保存对话记录。": "The online demo saves no chat history.",
+  "对话记录保存在这台电脑上：{f}（{kb} KB，只在本机，不上传）。点“新对话”后，原来那段放进这里。": "Chat history is saved on this computer: {f} ({kb} KB, local only, never uploaded). After “New chat”, the previous chat moves here.",
+  "现在不保存对话记录：关掉控制台后，这次的对话就没有了。": "Chat history is off: this chat is gone once you close the console.",
+  "还没有以前的对话。": "No earlier chats yet.", "查看": "View", "删除这段对话记录？删除后不能恢复。": "Delete this chat? This cannot be undone.",
+  "{n} 问": "{n} questions", "以前的对话（只能查看，不能接着问）：": "Earlier chat (view only, cannot be continued): ",
+  "上次的对话（已从本机记录接回，可以接着问；点“新对话”重新开始）：": "Your last chat (restored from this computer; keep asking, or press “New chat” to start over):",
+  "上次的对话记录：": "Your last chat:",
+  "不再保存对话记录？已经保存在这台电脑上的对话记录会一起删除；正在进行的对话不受影响，但关掉控制台后就没有了。": "Stop saving chat history? The history already saved on this computer is deleted too; the current chat continues but is gone once you close the console.",
+  "从下一个问题开始保存对话记录。": "Chat history is saved from your next question on.", "已关闭，并删除了已保存的对话记录。": "Turned off, and the saved chat history was deleted.",
+  "清空对话记录？这台电脑上保存的所有 AI 对话（包括现在这段）都会删除，并开始新对话。删除后不能恢复。": "Clear chat history? All AI chats saved on this computer (including this one) are deleted and a new chat starts. This cannot be undone.",
+  "已清空对话记录。": "Chat history cleared.", "这一问没能存进本机对话记录（回答不受影响）。": "This question could not be saved to the local chat history (the answer is unaffected).",
   "ARL 实验": "ARL experiments", "ARL 实验 · 单条路径与 ARL": "ARL experiments · Single path & ARL",
   "ARL 实验 · ARL₀ 校准与偏移扫描": "ARL experiments · ARL₀ calibration & shift sweep",
   "ARL 实验 · 多图对比与故障定位": "ARL experiments · Chart comparison & fault localization",

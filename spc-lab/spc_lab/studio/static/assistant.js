@@ -122,8 +122,94 @@ if ($("aiClearCache")) $("aiClearCache").addEventListener("click", async () => {
   } catch (e) { fail(btn, msg, e); }
 });
 
+// ---------------------------------------------------------------- 本机对话记录（ai_history.py）
+function aiTurnBubbles(log, t) {
+  const q = el("div", { class: "bubble user" }, (t.page ? `［${aiTr(t.page)}］` : "") + t.q);
+  const a = el("div", { class: "bubble ai" }, t.reply || "");
+  if (t.note) a.append(el("div", { class: "note" }, t.note));
+  if (t.steps && t.steps.length) a.append(renderSteps(t.steps));
+  log.append(q, a);
+}
+function aiHistRender(r) {
+  const keep = $("aiKeepHistory"); if (keep) { keep.checked = !!r.enabled; keep.disabled = !!r.demo; }
+  const n = $("aiPastN"); if (n) n.textContent = (r.past || []).length;
+  const info = $("aiHistInfo");
+  if (info) info.textContent = r.demo ? aiTr("在线演示不保存对话记录。")
+    : r.enabled ? aiTr("对话记录保存在这台电脑上：{f}（{kb} KB，只在本机，不上传）。点“新对话”后，原来那段放进这里。")
+        .replace("{f}", r.file).replace("{kb}", Math.ceil((r.bytes || 0) / 1024))
+    : aiTr("现在不保存对话记录：关掉控制台后，这次的对话就没有了。");
+  const list = $("aiPastList"); if (!list) return;
+  list.innerHTML = "";
+  if (!(r.past || []).length) { list.append(el("p", { class: "small" }, aiTr("还没有以前的对话。"))); return; }
+  const ul = el("ul");
+  r.past.forEach(p => {
+    const li = el("li");
+    const view = el("button", { type: "button", class: "btn-small" }, aiTr("查看"));
+    const del = el("button", { type: "button", class: "btn-small" }, aiTr("删除"));
+    view.onclick = () => aiPastShow(p.id);
+    del.onclick = async () => {
+      if (!confirm(aiTr("删除这段对话记录？删除后不能恢复。"))) return;
+      try { aiHistRender(await post("/api/ai/history", { action: "delete", id: p.id })); $("aiPastView").classList.add("hidden"); }
+      catch (e) { $("aiChatMsg").className = "msg err"; $("aiChatMsg").textContent = e.message; }
+    };
+    li.append(el("span", {}, `${p.started || ""} · ${p.title} · ` + aiTr("{n} 问").replace("{n}", p.turns) + " "), view, del);
+    ul.append(li);
+  });
+  list.append(ul);
+}
+async function aiPastShow(id) {
+  const box = $("aiPastView");
+  try {
+    const r = await post("/api/ai/history", { action: "get", id });
+    box.innerHTML = "";
+    box.append(el("p", { class: "small" }, aiTr("以前的对话（只能查看，不能接着问）：") + (r.title || "")));
+    r.turns.forEach(t => aiTurnBubbles(box, t));
+    box.classList.remove("hidden");
+  } catch (e) { $("aiChatMsg").className = "msg err"; $("aiChatMsg").textContent = e.message; }
+}
+async function aiHistoryLoad() {
+  try {
+    const r = await post("/api/ai/history", { action: "current" });
+    aiHistRender(r);
+    const log = $("aiLog");
+    if (r.turns && r.turns.length && log && !log.querySelector(".bubble")) {
+      log.innerHTML = "";
+      log.append(el("p", { class: "small" }, r.resumable ? aiTr("上次的对话（已从本机记录接回，可以接着问；点“新对话”重新开始）：")
+                                                          : aiTr("上次的对话记录：")));
+      r.turns.forEach(t => aiTurnBubbles(log, t));
+      log.scrollTop = log.scrollHeight;
+    }
+  } catch (e) { /* 读不到记录不影响用 AI */ }
+}
+async function aiHistoryRefresh() {
+  try { aiHistRender(await post("/api/ai/history", { action: "status" })); } catch (e) { /* 同上 */ }
+}
+if ($("aiKeepHistory")) $("aiKeepHistory").addEventListener("change", async () => {
+  const box = $("aiKeepHistory"), msg = $("aiChatMsg"), on = box.checked;
+  const req = { action: "set", enabled: on };
+  if (!on) {
+    if (!confirm(aiTr("不再保存对话记录？已经保存在这台电脑上的对话记录会一起删除；正在进行的对话不受影响，但关掉控制台后就没有了。"))) { box.checked = true; return; }
+    req.confirm = true;
+  }
+  try { aiHistRender(await post("/api/ai/history", req)); msg.className = "msg ok";
+        msg.textContent = on ? aiTr("从下一个问题开始保存对话记录。") : aiTr("已关闭，并删除了已保存的对话记录。"); }
+  catch (e) { box.checked = !on; msg.className = "msg err"; msg.textContent = e.message; }
+});
+if ($("aiClearHistory")) $("aiClearHistory").addEventListener("click", async () => {
+  if (!confirm(aiTr("清空对话记录？这台电脑上保存的所有 AI 对话（包括现在这段）都会删除，并开始新对话。删除后不能恢复。"))) return;
+  const msg = $("aiChatMsg");
+  try {
+    aiHistRender(await post("/api/ai/history", { action: "clear", confirm: true }));
+    if (AI_STATUS) AI_STATUS.history = 0;
+    clearAiLog(); $("aiPastView").classList.add("hidden");
+    document.dispatchEvent(new CustomEvent("aireset"));
+    msg.className = "msg ok"; msg.textContent = aiTr("已清空对话记录。");
+  } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+});
+
 async function loadAiStatus() {
   aiCacheInfo();
+  aiHistoryLoad();
   try { renderAiStatus(await getJSON("/api/ai/status")); }
   catch (e) { $("aiMsg").className = "msg err"; $("aiMsg").textContent = e.message; }
 }
@@ -295,6 +381,7 @@ async function sendAi() {
     if (r.datasets) setDatasets(r.datasets);
     if (AI_STATUS) AI_STATUS.history = r.history;
     msg.textContent = "";
+    if (r.saved === false && $("aiKeepHistory") && $("aiKeepHistory").checked) { msg.className = "msg"; msg.textContent = aiTr("这一问没能存进本机对话记录（回答不受影响）。"); }
   } catch (e) {
     pending.className = "bubble ai err";
     pending.textContent = e.message;
@@ -317,6 +404,7 @@ $("aiReset").addEventListener("click", async () => {
     if (AI_STATUS) AI_STATUS.history = st.history;
     clearAiLog(); msg.className = "msg"; msg.textContent = "";
     document.dispatchEvent(new CustomEvent("aireset"));
+    aiHistoryRefresh();
   } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
 });
 document.querySelectorAll(".aiExample").forEach(b => b.addEventListener("click", () => {

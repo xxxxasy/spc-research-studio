@@ -609,3 +609,141 @@ class ArlMergeTests(unittest.TestCase):
         self.assertIn("arlTabsInit();", help_js[help_js.index("function arlGuideInit"):])
         i18n = (STATIC / "i18n.js").read_text("utf-8")
         self.assertIn('"ARL 实验": "ARL experiments"', i18n)
+
+
+# ====================================================================== 功能缺口 8b：AI 对话记录存本机（可关、可清空）
+class AiHistoryTests(unittest.TestCase):
+    KEY = "sk-ant-SECRETKEY1234567890"
+
+    def setUp(self):
+        from spc_lab.studio import ai_history as H, assistant as A
+        self.A, self.H = A, H
+        self.tmp = tempfile.TemporaryDirectory()
+        env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and k not in ("SPC_LAB_MULTIUSER", "SPC_LAB_DEMO")}
+        env["SPC_LAB_HOME"] = self.tmp.name
+        self.env = mock.patch.dict(os.environ, env, clear=True)
+        self.env.start()
+        self.kr = mock.patch.object(A, "_keyring", lambda: None)
+        self.kr.start()
+        A.SETTINGS.__init__()
+        A.CONV.__init__()
+        self.bodies = []
+        self.orig = A._transport
+        A._transport = lambda url, headers, body, timeout: self.bodies.append(json.loads(json.dumps(body))) or {
+            "content": [{"type": "text", "text": f"回答{len(self.bodies)}"}], "stop_reason": "end_turn"}
+        A.SETTINGS.update({"provider": "anthropic", "model": "m", "api_key": self.KEY})
+
+    def tearDown(self):
+        self.A._transport = self.orig
+        self.kr.stop()
+        self.env.stop()
+        self.tmp.cleanup()
+        self.A.SETTINGS.__init__()
+        self.A.CONV.__init__()
+
+    def restart(self):
+        """模拟关掉控制台再打开：内存里的对话没了，密钥重新填（没“记住”）。"""
+        self.A.CONV.__init__()
+        self.A.SETTINGS.__init__()
+        self.A.SETTINGS.update({"provider": "anthropic", "model": "m", "api_key": self.KEY})
+
+    def test_saved_locally_and_resumed_after_restart(self):
+        A, H = self.A, self.H
+        r = A.chat({"message": "第一问", "context": {"page_title": "质量控制图"}})
+        self.assertTrue(r["saved"])
+        A.chat({"message": "第二问"})
+        f = Path(self.tmp.name) / "ai_history.json"
+        self.assertTrue(f.exists())
+        if os.name == "posix":
+            self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
+        text = f.read_text("utf-8")
+        self.assertNotIn(self.KEY, text)                       # 密钥不进记录
+        self.restart()
+        cur = H.history_api({"action": "current"})
+        self.assertTrue(cur["resumable"])
+        self.assertEqual([t["q"] for t in cur["turns"]], ["第一问", "第二问"])
+        self.assertEqual(cur["turns"][0]["page"], "质量控制图")
+        self.assertEqual(cur["turns"][1]["reply"], "回答2")
+        self.assertEqual(A.status()["history"], 4)
+        A.chat({"message": "第三问"})                          # 接着问：模型能看到前两问
+        sent = [m["content"] for m in self.bodies[-1]["messages"] if m["role"] == "user"]
+        self.assertEqual(sent[:2], ["第一问" + sent[0][3:], "第二问"])
+        self.assertIn("第三问", sent[2])
+
+    def test_new_chat_archives_and_past_can_be_viewed_or_deleted(self):
+        A, H = self.A, self.H
+        A.chat({"message": "旧问题"})
+        A.reset({})
+        st = H.history_api({"action": "status"})
+        self.assertEqual(st["current_turns"], 0)
+        self.assertEqual(len(st["past"]), 1)
+        pid = st["past"][0]["id"]
+        self.assertEqual(st["past"][0]["title"], "旧问题")
+        got = H.history_api({"action": "get", "id": pid})
+        self.assertEqual(got["turns"][0]["reply"], "回答1")
+        self.restart()
+        self.assertEqual(A.status()["history"], 0)             # 新对话不会接回旧的
+        self.assertEqual(H.history_api({"action": "delete", "id": pid})["past"], [])
+        with self.assertRaises(A.InputError):
+            H.history_api({"action": "get", "id": pid})
+
+    def test_clear_needs_confirm_and_resets_conversation(self):
+        A, H = self.A, self.H
+        A.chat({"message": "要清掉的"})
+        A.reset({})
+        A.chat({"message": "现在这段"})
+        with self.assertRaises(A.InputError):
+            H.history_api({"action": "clear"})
+        st = H.history_api({"action": "clear", "confirm": True})
+        self.assertEqual((st["current_turns"], st["past"]), (0, []))
+        self.assertEqual(A.CONV.messages, [])
+        self.assertTrue(st["enabled"])
+        self.assertNotIn("要清掉的", (Path(self.tmp.name) / "ai_history.json").read_text("utf-8"))
+
+    def test_turn_off_deletes_and_stops_saving(self):
+        A, H = self.A, self.H
+        A.chat({"message": "私密问题"})
+        with self.assertRaises(A.InputError):
+            H.history_api({"action": "set", "enabled": False})
+        st = H.history_api({"action": "set", "enabled": False, "confirm": True})
+        self.assertFalse(st["enabled"])
+        A.chat({"message": "又一个私密问题"})
+        text = (Path(self.tmp.name) / "ai_history.json").read_text("utf-8")
+        self.assertNotIn("私密问题", text)
+        self.assertEqual(json.loads(text)["enabled"], False)
+        self.restart()
+        self.assertEqual(A.status()["history"], 0)
+        self.assertEqual(H.history_api({"action": "current"})["turns"], [])
+        H.history_api({"action": "set", "enabled": True})
+        A.chat({"message": "第四问"})
+        self.assertEqual([t["q"] for t in H.history_api({"action": "current"})["turns"]], ["第四问"])
+
+    def test_demo_writes_nothing_and_errors_do_not_break_chat(self):
+        A, H = self.A, self.H
+        with mock.patch.object(H.securestore, "write_text", side_effect=OSError("disk full")):
+            r = A.chat({"message": "磁盘满了"})
+        self.assertEqual((r["reply"], r["saved"]), ("回答1", False))
+        with mock.patch.object(H.demo, "enabled", lambda: True):
+            self.assertFalse(H.record_turn(A.CONV, "q", "", "a", None, []))
+            self.assertFalse(H.history_api({"action": "status"})["enabled"])
+        self.assertFalse((Path(self.tmp.name) / "ai_history.json").exists())
+
+    def test_big_history_is_trimmed_and_file_is_personal_data(self):
+        from spc_lab.studio import securestore
+        self.assertIn("ai_history.json", securestore.SENSITIVE)
+        H = self.H
+        with mock.patch.object(H, "MAX_FILE_BYTES", 20000):
+            for i in range(12):
+                self.A.chat({"message": f"问题{i} " + "x" * 3000})
+            self.assertLessEqual((Path(self.tmp.name) / "ai_history.json").stat().st_size, 20000 + 4000)
+        self.assertGreater(H.history_api({"action": "status"})["current_turns"], 0)
+
+    def test_page_has_switch_and_clear(self):
+        html = (STATIC / "index.html").read_text("utf-8")
+        for need in ('id="aiKeepHistory"', 'id="aiClearHistory"', 'id="aiPastList"', 'id="aiPastView"'):
+            self.assertIn(need, html)
+        js = (STATIC / "assistant.js").read_text("utf-8")
+        self.assertIn('post("/api/ai/history", { action: "current" })', js)
+        self.assertIn('{ action: "clear", confirm: true }', js)
+        from spc_lab.studio import server
+        self.assertIn("/api/ai/history", server.ROUTES)

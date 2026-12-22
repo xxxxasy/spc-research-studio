@@ -31,7 +31,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..engine.process import FAULT_TYPES, NOISE_TYPES
 from . import ai_providers as P
-from . import analysis, api, demo, netsafe, resources, securestore
+from . import ai_history, analysis, api, demo, netsafe, resources, securestore
 from .ai_providers import ANTHROPIC_VERSION, AssistantError  # noqa: F401  （其他模块用 A.AssistantError）
 from .api import InputError
 from .store import STORE
@@ -1147,6 +1147,7 @@ class Conversation:
         self.lock = threading.Lock()
         self.provider: Optional[str] = None
         self.messages: List[Dict[str, Any]] = []
+        self.history_loaded = False   # 本机对话记录（ai_history.py）里上次没结束的对话是否已接回
 
     def reset(self):
         self.provider, self.messages = None, []
@@ -1280,8 +1281,20 @@ def _user_message(kind: str, text: str) -> Dict[str, Any]:
     return {"role": "user", "content": text}
 
 # ====================================================================== 接口函数
+def _restore_history() -> None:
+    try:
+        ai_history.restore(CONV)
+    except Exception:   # noqa: BLE001 —— 记录坏了不影响用 AI
+        CONV.history_loaded = True
+
+
 def status(req: Dict[str, Any] = None) -> Dict[str, Any]:
     out = SETTINGS.status()
+    if CONV.lock.acquire(blocking=False):
+        try:
+            _restore_history()
+        finally:
+            CONV.lock.release()
     out["history"] = len(CONV.messages)
     if demo.enabled():
         out["demo"] = True
@@ -1293,6 +1306,7 @@ def configure(req: Dict[str, Any]) -> Dict[str, Any]:
     demo.guard("ai", AssistantError)   # 在线演示：不保存任何访客的密钥
     if SETTINGS.update(req):
         with CONV.lock:
+            ai_history.archive_current()
             CONV.reset()
     return status()
 
@@ -1301,10 +1315,21 @@ def reset(req: Dict[str, Any] = None) -> Dict[str, Any]:
     if not CONV.lock.acquire(blocking=False):
         raise InputError("上一个问题还在处理中，请稍等")
     try:
+        ai_history.archive_current()   # 本机保存了对话记录时，这段对话放进“以前的对话”
         CONV.reset()
     finally:
         CONV.lock.release()
     return status()
+
+
+def reset_memory() -> None:
+    """清空本机对话记录时，内存里正在进行的对话也一起重来（不再存档）。"""
+    if not CONV.lock.acquire(blocking=False):
+        raise InputError("上一个问题还在处理中，请稍等")
+    try:
+        CONV.reset()
+    finally:
+        CONV.lock.release()
 
 
 MAX_CONTEXT_CHARS = 6000   # 每页“问 AI”带上的页面结果字数上限
@@ -1354,7 +1379,10 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
     if not CONV.lock.acquire(blocking=False):
         raise InputError("上一个问题还在处理中，请稍等")
     try:
+        _restore_history()
         if CONV.provider != s.provider:
+            if CONV.messages:
+                ai_history.archive_current()
             CONV.reset()
             CONV.provider = s.provider
         if len(CONV.messages) >= MAX_HISTORY:
@@ -1392,8 +1420,15 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
             del messages[start:]   # 出错时撤回这一问，对话保持可继续的状态
             raise
         reply = "\n\n".join(texts) or ("（模型没有给出文字回答）" if not note else "")
+        page = ""
+        if isinstance(req.get("context"), dict):
+            page = " ".join(str(req["context"].get("page_title") or req["context"].get("page") or "").split())[:40]
+        try:
+            saved = ai_history.record_turn(CONV, message, page, reply, note, steps)
+        except Exception:   # noqa: BLE001 —— 记不下来不影响这次回答
+            saved = False
         return {"reply": reply, "note": note, "steps": steps, "datasets": STORE.list(), "history": len(messages),
-                "raw_rows": raw_rows}
+                "raw_rows": raw_rows, "saved": saved}
     finally:
         CONV.lock.release()
 
@@ -1592,4 +1627,5 @@ def list_models(req: Dict[str, Any] = None) -> Dict[str, Any]:
 
 
 # /api/ai/configure 是方法页简易表单用的地址（与 /api/ai/config 相同）
-EXTRA_ROUTES = {"/api/ai/test": test_connection, "/api/ai/models": list_models, "/api/ai/configure": configure}
+EXTRA_ROUTES = {"/api/ai/test": test_connection, "/api/ai/models": list_models, "/api/ai/configure": configure,
+                **ai_history.ROUTES}
