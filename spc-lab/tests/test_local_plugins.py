@@ -205,16 +205,16 @@ class ReloadRaceTests(PluginCase):
 
         t = threading.Thread(target=reader)
         t.start()
-        swapped = set()
+        swapped = []
         try:
             for _ in range(15):
                 lp.reload_api({})
-                swapped.add(id(REGISTRY["demo_t2diag"]))   # 主线程里记下每次换上的类（读线程未必每次都排得上）
+                swapped.append(REGISTRY["demo_t2diag"])   # 主线程里记下每次换上的类（读线程未必每次都排得上；留住对象，免得 id 被复用）
         finally:
             stop.set()
             t.join()
         self.assertEqual(missing, [])
-        self.assertGreater(len(swapped), 1)         # 确实换成了新读到的类
+        self.assertTrue(any(c is not swapped[0] for c in swapped))   # 确实换成了新读到的类
         self.assertTrue(seen)                       # 读线程确实在重读期间查到了图
         self.assertIs(REGISTRY["demo_t2diag"], lp._STATE["keys"]["demo_t2diag"])
 
