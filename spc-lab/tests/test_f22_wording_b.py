@@ -389,9 +389,18 @@ class Item45NoLatexInInterpretation(unittest.TestCase):
         self.assertEqual(plain_math("没有公式"), "没有公式")
 
     def test_laney_ewma_cusum_interpretation(self):
+        def ds(part):
+            # 全套测试里别的测试会放进很多数据集，示例可能被挤掉（最多 30 份）：按名字现取，没有就单独放回
+            found = [x for x in STORE.list() if part in x["name"]]
+            if not found:
+                samples.samples_api({"match": part})
+                for b in samples.BUILTINS:
+                    if part in b["name"] and not any(part in x["name"] for x in STORE.list()):
+                        samples.load_builtin(b["key"])
+                found = [x for x in STORE.list() if part in x["name"]]
+            return found[0]["id"]
         samples.load_samples(include_hidden=True)
-        d2 = next(x for x in STORE.list() if "晶圆" in x["name"])["id"]
-        d9 = next(x for x in STORE.list() if "均值偏移" in x["name"])["id"]
+        d2, d9 = ds("晶圆"), ds("均值偏移")
         for req in ({"dataset": d2, "chart": "laney_u", "column": "defects", "size": 5},
                     {"dataset": d9, "chart": "ewma", "column": "x"},
                     {"dataset": d9, "chart": "cusum", "column": "x"}):

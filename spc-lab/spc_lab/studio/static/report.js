@@ -92,7 +92,7 @@ const REP_TARGETS = {
 function lastCallFor(target, outId) {
   if (outId && typeof ResultState !== "undefined" && ResultState.callFor) {
     const own = ResultState.callFor(outId, target && target.api);
-    if (own !== undefined) return own;
+    if (own) return own;   // 这个结果区没记下请求时，再按结果区所在的页面找（不拿别页的）
   }
   if (!target) return null;
   const pg = outId ? repPageOf(outId) : "";

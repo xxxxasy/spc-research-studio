@@ -322,7 +322,7 @@ class F22UiNodeTests(unittest.TestCase):
         self.assertEqual(r["kept"], {"lsl": "9.9", "usl": "10.1", "column": "diameter2", "ds": "d1"})
         self.assertEqual(r["resetOnDs"], "9.95")
         self.assertEqual(r["same"]["posted"], 0, r)
-        self.assertIn("同时被选作", r["same"]["msg"])
+        self.assertIn("同一列", r["same"]["msg"])
         self.assertIn("err", r["same"]["cls"])
         self.assertEqual(r["fc"]["h"], 0)                                 # 填 0 不再变成 12
         self.assertIsNone(r["fc"]["period"])

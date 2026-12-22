@@ -123,17 +123,19 @@ function flowCurrent() {
 }
 function flowDs() { return DATASETS.find(d => d.id === $("flowDs").value); }
 
-// reset：用户刚换了流程，字段回到这个流程的默认值；其他时候（切回本页、数据集列表变化、换数据集）保留已经填的值和选的列
+// reset：用户刚换了流程，字段回到这个流程的默认值；换了数据集时也回到默认值（规格限、列名属于那份数据）；
+// 其他时候（切回本页、数据集列表变化）保留已经填的值和选的列
 function flowFields(reset) {
   const box = $("flowFields");
-  const pickNow = $("flowPick").value;
+  const pickNow = $("flowPick").value, dsNow = ($("flowDs") || {}).value || "";
+  const sameDs = box.dataset.ds === undefined || box.dataset.ds === dsNow;
   const prev = {};
-  if (!reset && box.dataset.flow === pickNow) box.querySelectorAll("input, select").forEach(e => {
+  if (!reset && box.dataset.flow === pickNow && sameDs) box.querySelectorAll("input, select").forEach(e => {
     if (!String(e.id || "").startsWith("flowF_")) return;
     prev[e.id] = e.multiple ? [...e.selectedOptions].map(o => o.value) : e.value;
   });
   const keepDsBox = $("flowKeepDs"), keepDs = !reset && box.dataset.flow === pickNow && keepDsBox ? keepDsBox.checked : null;
-  box.innerHTML = ""; box.dataset.flow = pickNow;
+  box.innerHTML = ""; box.dataset.flow = pickNow; box.dataset.ds = dsNow;
   const { tpl, user } = flowCurrent();
   $("flowDelete").classList.toggle("hidden", !user);
   if (user) {
