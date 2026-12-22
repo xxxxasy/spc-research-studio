@@ -160,8 +160,10 @@ function addAnalysisLog(outId, btn) {
   const out = $(outId);
   if (!alogHasResult(out)) return null;
   // 旧结果或正在计算时不记（resultstate.js）
-  if (typeof ResultState !== "undefined" && !ResultState.canCollect(outId)) {
-    if (btn) { const old = btn.textContent; btn.disabled = true; btn.textContent = alTr(ResultState.blockedText()); setTimeout(() => { btn.textContent = old; }, 2500); }
+  // 没登记成结果单元的结果区（流程图、知识库汇总等）由页面自己加 rs-stale / rs-busy 标记，也照样拒绝
+  const markedOld = out.classList.contains("rs-stale") || out.classList.contains("rs-busy");
+  if ((typeof ResultState !== "undefined" && !ResultState.canCollect(outId)) || markedOld) {
+    if (btn) { const old = btn.textContent; btn.disabled = true; btn.textContent = alTr(typeof ResultState !== "undefined" ? ResultState.blockedText() : "结果是旧的或正在计算，不能加入"); setTimeout(() => { btn.textContent = old; }, 2500); }
     return null;
   }
   const info = alogPageInfo(out, outId);

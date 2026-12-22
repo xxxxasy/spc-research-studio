@@ -689,7 +689,7 @@ class PanelNodeTests(unittest.TestCase):
     def test_sync_panel_in_fake_dom(self):
         from tests.test_panels import FAKE_DOM
         scenario = r"""
-global.URL = { createObjectURL: () => "blob:x" };
+global.URL = { createObjectURL: () => "blob:x", revokeObjectURL: () => {} };   // 导出改走公共 saveFile（会回收地址）
 const answers = {
   "/api/knowledge/list": { cards: [], facets: { charts: [], data_types: [], years: [], sources: [] }, sections: [] },
   "/api/knowledge/ingest": { queue: [], remaining: 0, done: 0 },

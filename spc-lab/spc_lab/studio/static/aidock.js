@@ -24,9 +24,17 @@ const DOCK_PAGES = {
 };
 let DOCK_PAGE = "home", DOCK_BUSY = false;
 
+const RESULTS_BY_PAGE = {};   // 页面 -> 接口地址 -> 这一页最近一次结果（每页“问 AI”只带本页算出的结果，不带别页同一接口的）
 function recordResult(url, result) {
   if (!DOCK_RESULT_RE.test(url) || !result || typeof result !== "object") return;
-  try { LAST_RESULTS[url] = { result: slimForAi(result), time: new Date().toISOString() }; } catch (e) { /* 忽略 */ }
+  // post() 先登记请求（report.js 的 recordCall 记下发起页面）再登记结果，所以这里取同一次调用的页面
+  const call = typeof LAST_CALLS !== "undefined" ? LAST_CALLS[url] : null;
+  const page = (call && call.page) || "";
+  try {
+    const rec = { result: slimForAi(result), time: new Date().toISOString(), page };
+    LAST_RESULTS[url] = rec;
+    if (page) (RESULTS_BY_PAGE[page] = RESULTS_BY_PAGE[page] || {})[url] = rec;
+  } catch (e) { /* 忽略 */ }
 }
 
 // 这一页最近一次计算：设置、规则解读（中文）和结果摘要
@@ -45,7 +53,10 @@ function dockContext(page) {
     }).slice(0, 40), body: (REPORT.body || "").slice(0, 3000) };
     return ctx;
   }
-  const calls = cfg.apis.map(a => ({ a, c: LAST_CALLS[a], r: LAST_RESULTS[a] })).filter(x => x.c || x.r)
+  // 只用这一页发起的调用；旧项目文件恢复的记录没有页面，照旧按接口取
+  const pc = (typeof CALLS_BY_PAGE !== "undefined" && CALLS_BY_PAGE[page]) || {}, pr = RESULTS_BY_PAGE[page] || {};
+  const pick = (map, all, a) => map[a] || (all[a] && !all[a].page ? all[a] : undefined);
+  const calls = cfg.apis.map(a => ({ a, c: pick(pc, LAST_CALLS, a), r: pick(pr, LAST_RESULTS, a) })).filter(x => x.c || x.r)
     .sort((x, y) => ((x.c || x.r).time < (y.c || y.r).time ? 1 : -1));
   const last = calls[0];
   if (!last) return ctx;
@@ -136,7 +147,7 @@ function dockInit() {
   const fab = el("button", { id: "dockFab", class: "dockfab", title: tr("问 AI：带上这一页的结果提问") }, "✦ " + tr("问 AI"));
   const panel = el("div", { id: "dock", class: "dock hidden" });
   const head = el("div", { class: "dockhead" });
-  const close = iconButton("close", { id: "dockClose", title: tr("收起（Esc）") });
+  const close = iconButton("close", { id: "dockClose", title: tr("收起（Esc）") }, tr("收起“问 AI”"));
   head.append(el("b", { id: "dockTitle" }, tr("问 AI")), close);
   const log = el("div", { id: "dockLog", class: "chat dockchat", "data-noi18n": "" });
   const input = el("textarea", { id: "dockInput", rows: "2", placeholder: tr("针对这一页提问（Ctrl 或 ⌘ + 回车发送）") });

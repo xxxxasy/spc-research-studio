@@ -78,10 +78,11 @@ function drawDiagram(L) {
 async function diagRender() {
   const text = $("diagText").value, msg = $("diagMsg"), out = $("diagOut"), seq = ++diagSeq;
   try { localStorage.setItem(DIAG_KEY, text); } catch (e) { /* 存不下就算了 */ }
-  if (!text.trim()) { out.innerHTML = ""; msg.className = "msg"; msg.textContent = ""; return; }
+  if (!text.trim()) { diagMarkStale(false); out.innerHTML = ""; msg.className = "msg"; msg.textContent = ""; return; }
   try {
     const L = await post("/api/diagram", { text });
     if (seq !== diagSeq) return;            // 只画最新一次
+    diagMarkStale(false);
     out.innerHTML = "";
     out.append(figure(L.title || tr("流程图"), drawDiagram(L)));
     const th = $("diagTheme");
@@ -91,8 +92,26 @@ async function diagRender() {
       tr("已排好") + `：${L.nodes.length} ${tr("个节点")}，${L.edges.length} ${tr("条箭头")}`;
   } catch (e) {
     if (seq !== diagSeq) return;
-    msg.className = "msg err"; msg.textContent = e.message;   // 出错时保留上一张图
+    msg.className = "msg err"; msg.textContent = e.message;   // 出错时保留上一张图，但标成旧图
+    diagMarkStale(true);
   }
+}
+// 文字写错没能重画时：上一张图变灰，上面写明这是旧图，“加入报告”和图的导出按钮先不可点（导出的会是和文字对不上的旧图）
+function diagMarkStale(on) {
+  const out = $("diagOut"); if (!out) return;
+  const has = !!out.querySelector(".figure, svg");
+  const show = on && has;
+  out.classList.toggle("rs-stale", show);
+  let note = $("diagStaleNote");
+  if (show && !note && out.parentNode) {
+    note = el("div", { id: "diagStaleNote", class: "uxstale rsnote", role: "status" }, tr("旧图：图的文字有误，没能重画；下面是上一次排好的图。改正文字后会自动重画。"));
+    out.parentNode.insertBefore(note, out);
+  } else if (!show && note) note.remove();
+  out.querySelectorAll("button").forEach(b => {
+    if (b.classList.contains("linkish")) return;
+    if (show) { if (!b.dataset.diagoff) { b.dataset.diagoff = "1"; b.dataset.diagwas = b.disabled ? "1" : ""; } b.disabled = true; }
+    else if (b.dataset.diagoff) { b.disabled = b.dataset.diagwas === "1"; delete b.dataset.diagoff; delete b.dataset.diagwas; }
+  });
 }
 function diagSchedule() { clearTimeout(diagTimer); diagTimer = setTimeout(diagRender, 450); }
 

@@ -395,11 +395,10 @@ async function riExportRefs(fmt, btn) {
   busy(btn, m, "正在导出……");
   try {
     const r = await post("/api/knowledge/refs", { action: "export", fmt, ...riExportIds() });
+    const sv = await kbSaveBlob(new Blob([r.text], { type: r.mime + ";charset=utf-8" }), r.name);
     btn.disabled = false;
-    const a = el("a", { href: URL.createObjectURL(new Blob([r.text], { type: r.mime + ";charset=utf-8" })), download: r.name });
-    document.body.append(a); a.click(); a.remove();
     const label = { bibtex: "BibTeX", ris: "RIS", csl: "CSL JSON" }[fmt];
-    kbMsg(m, `已导出 ${r.count} 张卡片为 ${label}（${r.name}）。可以导入 Zotero、EndNote、JabRef，或直接给 LaTeX / Pandoc 引用。`);
+    kbSaidSaved(m, sv, `已导出 ${r.count} 张卡片为 ${label}（${r.name}）。可以导入 Zotero、EndNote、JabRef，或直接给 LaTeX / Pandoc 引用。`);
   } catch (e) { fail(btn, m, e); }
 }
 async function riExportZip(btn, msgId) {
@@ -407,8 +406,9 @@ async function riExportZip(btn, msgId) {
   busy(b, m, "正在打包……");
   try {
     const r = await post("/api/knowledge/obsidian", { action: "export_zip", folder: $("riESub").value.trim(), ...riExportIds() });
-    b.disabled = false; kbSaveB64(r.base64, r.name, "application/zip");
-    kbMsg(m, `已打包 ${r.count} 张卡片（文件夹“${r.folder}”，含索引笔记，${r.links} 条卡片之间的双链）。解压到你的 Obsidian 知识库里即可。`);
+    const sv = await kbSaveB64(r.base64, r.name, "application/zip");
+    b.disabled = false;
+    kbSaidSaved(m, sv, `已打包 ${r.count} 张卡片（文件夹“${r.folder}”，含索引笔记，${r.links} 条卡片之间的双链）。解压到你的 Obsidian 知识库里即可。`);
   } catch (e) { fail(b, m, e); }
 }
 async function riExport() {

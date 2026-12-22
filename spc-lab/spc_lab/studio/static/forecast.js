@@ -170,7 +170,8 @@ async function fcRun() {
 function fcInit() {
   if (typeof document === "undefined" || !$("fcDs")) return;
   datasetSelect($("fcDs"), ds => {
-    columnSelect($("fcCol"), ds);
+    // 按列角色挑默认列：不把序号 / 时间列当成要预测的序列；没有合适的列就留空让用户选
+    columnSelect($("fcCol"), ds, { role: "measure" });
     // 示例月度数据：默认选产量列并设好周期 12
     if (ds && /月度/.test(ds.name) && ds.numeric.includes("output")) { $("fcCol").value = "output"; if (!$("fcPeriod").value) $("fcPeriod").value = 12; }
   });

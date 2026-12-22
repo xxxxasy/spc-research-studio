@@ -2576,6 +2576,16 @@ Object.assign(I18N_DICT, {
   "LaTeX 为 booktabs 三线表（导言区需 \\usepackage{booktabs}）；CSV 为长表，每行一个控制图 × 偏移。": "LaTeX is a booktabs table (add \\usepackage{booktabs} to the preamble); CSV is a long table with one row per chart × shift.",
   "取消“测试/排除”": "Remove the test / exclude mark",
   "（无故障）": " (no fault)",
+  // F22 前端修复（报告、导出提示、流程图、问 AI、知识库）
+  "这里还没有可加入的结果": "Nothing here to add yet",
+  "结果是旧的或正在计算，不能加入": "The result is out of date or still calculating",
+  "Word 报告已生成，正在保存…": "The Word report is ready; saving…",
+  "文件没有存成。": "The file was not saved.",
+  "旧图：图的文字有误，没能重画；下面是上一次排好的图。改正文字后会自动重画。":
+    "Old diagram: the text has an error and could not be redrawn; below is the last diagram that was laid out. It redraws automatically once the text is fixed.",
+  "收起“问 AI”": "Close “Ask AI”",
+  "重新汇总": "Summarise again", "重新提炼": "Distil again",
+  "（请选择一列）": "(choose a column)",
 });
 
 I18N_RULES.push([/^通过判据：\|ARL₀ − 目标\| ≤ max\(([\d.]+)% × 目标, 3 × SE\)。目标 ([\d.]+) 时通过带至少 ±([\d.]+)；SE 是独立验证的蒙特卡洛标准误，精度越低 SE 越大，通过带也跟着放宽到 ±3·SE（结果表里写出每张图实际的通过带）。“模拟与 ARL”页用同一判据。$/,
