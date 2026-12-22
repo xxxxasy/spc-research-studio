@@ -318,6 +318,7 @@ function methodStyle() {
 .method-edit{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;align-items:start}
 @media (max-width:900px){.method-edit{grid-template-columns:1fr}}
 .method-code{position:relative;height:280px;min-height:140px;resize:vertical;overflow:hidden;border:1px solid var(--border-strong);border-radius:6px;background:var(--surface)}
+.method-code:focus-within{border-color:var(--accent);box-shadow:var(--focus-ring)}
 .method-code pre,.method-code textarea{position:absolute;inset:0;margin:0;padding:8px 10px;border:0;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
   font-size:13px;line-height:1.5;tab-size:4;white-space:pre;overflow:auto;box-sizing:border-box;width:100%;height:100%;min-height:0;letter-spacing:0;word-spacing:0}
 .method-code pre{overflow:hidden;pointer-events:none;color:var(--text);background:transparent}

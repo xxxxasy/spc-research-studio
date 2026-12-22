@@ -178,3 +178,43 @@ body.uxresizing { cursor:col-resize; user-select:none; }
 :root[data-theme="dark"] .figure .ftitle button { background:var(--surface-paper); color:var(--text-paper); border-color:var(--gray-200); }
 :root[data-theme="dark"] .figure .ftitle button:hover { background:var(--gray-75); color:var(--text-paper); border-color:var(--gray-300); }
 :root[data-theme="dark"] .welcome button.primary { color:var(--green-600); }
+
+/* ---------------------------------------------------------------- 设计系统收尾：几个零散组件统一到同一套尺寸和颜色 */
+/* 页内分组标签（笔记本、方法设计、知识库各自的标签行）：同一高度、同一圆角，选中用主色实底 */
+:is(.nbtabs, .method-tabs, .kb-tabs) > button { min-height:var(--h-md); border-radius:var(--r-pill); padding:5px 14px; line-height:var(--lh-control); }
+:is(.method-tabs, .kb-tabs) > button.on { background:var(--accent); color:var(--text-on-accent); border-color:var(--accent); }
+/* 首次计算还没有结果时：空状态换成三条骨架线，表示正在算（不再显示“还没有结果”） */
+.uxbusy > .uxempty { position:relative; }
+.uxbusy > .uxempty > * { visibility:hidden; }
+.uxbusy > .uxempty::after { content:""; position:absolute; inset:var(--sp5); border-radius:var(--r-xs); opacity:.9;
+  background:linear-gradient(var(--neutral-bg) 0 0) 0 0 / 46% 12px no-repeat, linear-gradient(var(--neutral-bg) 0 0) 0 28px / 88% 12px no-repeat,
+             linear-gradient(var(--neutral-bg) 0 0) 0 56px / 72% 12px no-repeat, linear-gradient(var(--neutral-bg) 0 0) 0 84px / 60% 12px no-repeat;
+  animation:uxskel 1.2s ease-in-out infinite alternate; }
+@keyframes uxskel { from { opacity:.55; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .uxbusy > .uxempty::after { animation:none; } }
+/* 检验结果最上面的标量（统计量、p 值、自由度）：一张窄的键值表，值加粗、等宽数字 */
+table.an-scalars { width:auto; min-width:min(320px, 100%); max-width:100%; border:1px solid var(--border); border-radius:var(--r-md);
+  border-collapse:separate; border-spacing:0; overflow:hidden; }
+table.an-scalars th { background:var(--surface-subtle); }
+table.an-scalars td:first-child { color:var(--text-2); padding-right:var(--sp5); }
+table.an-scalars td:last-child { color:var(--text-strong); font-weight:var(--fw-semibold); }
+table.an-scalars tr:last-child td { border-bottom:none; }
+/* 数据页页头右侧：主按钮和“全部收起”同一高度 */
+.dp-headops > button { min-height:var(--h-md); }
+.dp-headops > .btn-small { padding:5px var(--btn-pad-x); font-size:var(--fs-sm); line-height:var(--lh-control); }
+/* 面板里的小标题：和面板标题同一套字重，间距按 4 / 8 */
+.panel h3 { font-size:var(--fs-md); font-weight:var(--fw-semibold); color:var(--text-strong); margin:var(--sp4) 0 var(--sp2); }
+.panel h4 { font-size:var(--fs-sm); font-weight:var(--fw-semibold); color:var(--text-2); margin:var(--sp3) 0 var(--sp1); }
+.panel > :last-child { margin-bottom:0; }
+/* 代码、等宽字 */
+code, pre, kbd, samp { font-family:var(--font-mono); }
+:not(pre) > code { font-size:.92em; padding:0 4px; border-radius:var(--r-xs); background:var(--surface-sunken); }
+/* 链接 */
+a { color:var(--text-link); text-underline-offset:2px; }
+a:hover { color:var(--accent-text); }
+/* 滚动条：细一点、和边框同色（WebKit） */
+@supports selector(::-webkit-scrollbar) {
+  .scroll::-webkit-scrollbar, [id$="Out"]::-webkit-scrollbar, .grp-detail::-webkit-scrollbar, .tablewrap::-webkit-scrollbar { width:10px; height:10px; }
+  .scroll::-webkit-scrollbar-thumb, [id$="Out"]::-webkit-scrollbar-thumb, .grp-detail::-webkit-scrollbar-thumb, .tablewrap::-webkit-scrollbar-thumb {
+    background:var(--border-strong); border-radius:var(--r-pill); border:2px solid transparent; background-clip:padding-box; }
+}

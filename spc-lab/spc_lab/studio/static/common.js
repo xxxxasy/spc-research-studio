@@ -30,11 +30,26 @@ async function post(url, body) {
 function busy(btn, msgEl, text) {
   if (typeof ResultState !== "undefined") try { ResultState.onBusy(btn); } catch (e) { console.error(e); }
   btn.disabled = true; msgEl.className = "msg"; msgEl.textContent = text;
+  busyMark(btn);
+}
+// 按钮在计算期间显示转圈（aria-busy，样式见 console.css）；按钮恢复可点时自动去掉
+const BUSY_OBS = typeof WeakMap !== "undefined" ? new WeakMap() : null;
+function busyMark(btn) {
+  if (!btn || typeof btn.setAttribute !== "function") return;
+  btn.setAttribute("aria-busy", "true");
+  if (typeof MutationObserver === "undefined" || !BUSY_OBS) return;
+  try {
+    const old = BUSY_OBS.get(btn); if (old) old.disconnect();
+    const obs = new MutationObserver(() => { if (!btn.disabled) { btn.removeAttribute("aria-busy"); obs.disconnect(); BUSY_OBS.delete(btn); } });
+    obs.observe(btn, { attributes: true, attributeFilter: ["disabled"] });
+    BUSY_OBS.set(btn, obs);
+  } catch (e) { /* 只是外观：观察不了就算了，按钮照常可用 */ }
 }
 function fail(btn, msgEl, e) {
   msgEl.className = "msg err"; msgEl.textContent = e.message;
   if (typeof ResultState !== "undefined") try { ResultState.onFail(btn, msgEl, e); } catch (err) { console.error(err); }
   btn.disabled = false;
+  if (typeof btn.removeAttribute === "function") btn.removeAttribute("aria-busy");
 }
 // 读数字输入框：空着才用默认值；填了什么就按填的值发给后端（0、负数等不合法的值由后端拒绝并说明），不再用 “|| 默认值” 悄悄替换
 function numIn(id, def) {
@@ -773,14 +788,14 @@ function panelUiStyle() {
 /* 折叠箭头和 × 都是方形图标按钮：图标在正中，悬停只换底色，不改边框粗细，点的时候不会跳 */
 .pu-toggle, .pu-close { display:inline-flex; align-items:center; justify-content:center; flex:none; box-sizing:border-box;
   width:var(--ibtn-sm,24px); height:var(--ibtn-sm,24px); padding:0; margin:0; border:1px solid transparent; background:transparent;
-  border-radius:var(--ibtn-radius,6px); line-height:0; font-size:0; color:var(--muted,#7b877e); cursor:pointer; vertical-align:middle; }
+  border-radius:var(--ibtn-radius,6px); line-height:0; font-size:0; color:var(--muted); cursor:pointer; vertical-align:middle; }
 .pu-toggle svg, .pu-close svg { display:block; flex:none; width:var(--icon-md,16px); height:var(--icon-md,16px); }
-.pu-toggle:hover { background:var(--mint,#e8f1eb); border-color:transparent; color:var(--green,#276650); }
+.pu-toggle:hover { background:var(--mint); border-color:transparent; color:var(--green); }
 .pu-toggle svg { transition:transform .15s ease; transform-origin:50% 50%; }
 .pu-box.pu-collapsed > .pu-head > .pu-toggle svg { transform:rotate(-90deg); }
 .pu-box.pu-collapsed > :not(.pu-head) { display:none !important; }
 .pu-box.pu-collapsed > .pu-head { margin-bottom:0; }
-.pu-close:hover { background:#fdecea; border-color:transparent; color:var(--bad,#c0392b); }
+.pu-close:hover { background:var(--danger-bg); border-color:transparent; color:var(--bad); }
 /* 放在框右上角的 ×（cornerClose）：相对框定位，离上、右边一样远；框右侧留出按钮的位置，文字不会钻到按钮下面 */
 :where(.pu-hascorner) { position:relative; }
 .pu-hascorner { padding-right:calc(var(--ibtn-sm,24px) + 2 * var(--corner-sm,6px)) !important; }

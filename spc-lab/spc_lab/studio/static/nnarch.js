@@ -261,7 +261,7 @@ function nnStyle() {
 #nnBox .nn-cap{margin:4px 2px 2px;color:var(--muted);font-size:12.5px;line-height:1.5}
 #nnBox .nn-sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px;color:var(--muted)}
 #nnBox .nn-sum b{color:var(--ink)}
-#nnBox .nn-insp{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px;background:var(--panel2)}
+#nnBox .nn-insp{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px;background:var(--surface-subtle)}
 #nnBox .nn-insp h4{margin:0 0 6px}
 #nnBox .nn-insp .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0}
 #nnBox .nn-insp .row label{display:flex;gap:5px;align-items:center;margin:0}

@@ -151,9 +151,9 @@ button.primary[aria-busy="true"]::after { border-color:var(--text-on-accent); bo
 @keyframes btnspin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) { button[aria-busy="true"]::after { animation:none; border-right-color:currentColor; opacity:.6; } }
 .actions { display:flex; gap:var(--sp2); flex-wrap:wrap; align-items:center; margin-top:var(--sp3); }
-/* 设置栏很长时，把“运行”那一行钉在面板底部：class="actions sticky" */
-.actions.sticky { position:sticky; bottom:0; z-index:var(--z-raised); margin:var(--sp3) calc(-1 * var(--panel-pad-x, 20px)) calc(-1 * var(--panel-pad-y, 16px));
-  padding:var(--sp3) var(--panel-pad-x, 20px); background:var(--surface); border-top:1px solid var(--border); border-radius:0 0 var(--r-md) var(--r-md); }
+/* 设置栏很长时，把“运行”那一行钉在窗口底部（class="actions sticky"）：滚到哪里都能点，到面板底部时回到原位 */
+.actions.sticky { position:sticky; bottom:0; z-index:var(--z-raised); margin-left:calc(-1 * var(--panel-pad-x, 20px)); margin-right:calc(-1 * var(--panel-pad-x, 20px));
+  padding:var(--sp3) var(--panel-pad-x, 20px); background:var(--surface); border-top:1px solid var(--border-subtle); }
 /* 分段选择（选项少的单选）：<div class="segmented" role="radiogroup"><button aria-pressed="true">…</button>…</div> */
 .segmented { display:inline-flex; padding:2px; gap:2px; border:1px solid var(--border-strong); border-radius:var(--r-sm); background:var(--surface-sunken); }
 .segmented > button { border:1px solid transparent; background:transparent; padding:3px var(--sp3); line-height:var(--lh-control); border-radius:var(--r-xs); color:var(--text-2); }
@@ -211,7 +211,7 @@ table.compact, :root[data-density="compact"] table { --cell-py:4px; --cell-px:8p
 .tablewrap > table { margin:0; }
 .tablewrap th, .swtable-wrap th { position:sticky; top:0; z-index:1; }
 .ok { color:var(--success-text); } .imprecise { color:var(--warning); } .off_target { color:var(--danger-text); }
-.tag { display:inline-block; padding:1px 8px; border-radius:var(--r-pill); font-size:var(--fs-xs); line-height:18px; background:var(--accent-subtle); color:var(--accent-text); white-space:nowrap; }
+.tag { display:inline-block; padding:1px 8px; border-radius:var(--r-pill); font-size:var(--fs-xs); line-height:18px; background:var(--accent-subtle); color:var(--accent-text); }
 .tag.amber { background:var(--warning-bg); color:var(--warning-text); } .tag.blue { background:var(--info-bg); color:var(--info-text); }
 .tag.purple { background:var(--purple-bg); color:var(--purple-text); } .tag.gray { background:var(--neutral-bg); color:var(--neutral-text); }
 .tag.red { background:var(--danger-bg); color:var(--danger-text); }

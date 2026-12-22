@@ -142,6 +142,8 @@
   --info:#7fb0e6; --info-text:#a9cbf0; --info-bg:#1b2634; --info-border:#2d405a;
   --neutral-bg:#232a27; --neutral-text:#b8c6be;
   --purple-bg:#2a2233; --purple-text:#cdb2e0; --purple-border:#463a55;
+  /* 模块色在深色底上换成浅一档（图标、选中项的字），编号色块上的字随之换成深色 */
+  --m1:#7fb0e6; --m2:#c39ad9; --m3:#5cbf86; --m4:#e0a54a; --m5:#5fc4b8; --m0:#a3b0a9; --text-on-module:#0f1a15;
   --m1l:#1d2a38; --m2l:#2a2233; --m3l:#1c2b24; --m4l:#33281b; --m5l:#1b2e2c; --m0l:#232a27;
   --shadow-xs:0 1px 2px rgba(0,0,0,.35);
   --code-kw:#c79bf2; --code-def:#7fb6f0; --code-str:#f0a868; --code-num:#6fd3ad; --code-comment:#8d9a92; --code-var:#f08cba; --code-op:#e2c674;

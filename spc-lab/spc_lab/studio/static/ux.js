@@ -40,6 +40,7 @@ if (typeof I18N_DICT !== "undefined") {
     "画布：删除选中的节点": "Canvas: delete selected nodes", "画布：撤销 / 重做": "Canvas: undo / redo",
     "通用": "General", "画布编辑器（因果图、神经网络结构、技术路线图）": "Canvas editors (causal graph, network structure, roadmap)",
     "滚轮": "scroll", "切换深色 / 浅色": "Toggle dark / light",
+    "表格：标准行距": "Tables: standard density", "表格：紧凑": "Tables: compact density", "跳到正文": "Skip to content",
   };
   for (const k in add) if (I18N_DICT[k] === undefined) I18N_DICT[k] = add[k];
 }
@@ -86,6 +87,7 @@ function uxCommands() {
     ["切换中英文", "route", click("langBtn")], ["显示或隐藏推荐下一步", "compass", click("nextBtn")],
     ["收起或展开左侧设置", "sidebar", () => uxToggleForm(), uxMod + "\\"],
     ["外观：跟随系统", "moon", () => uxSetTheme("auto")], ["外观：浅色", "sun", () => uxSetTheme("light")], ["外观：深色", "moon", () => uxSetTheme("dark")],
+    ["表格：标准行距", "table", () => uxSetDensity("normal")], ["表格：紧凑", "table", () => uxSetDensity("compact")],
     ["快捷键", "keyboard", () => uxShowKeys(), "?"], ["重新看新手引导", "help", click("tourReplay")],
   ];
   acts.forEach(([label, icn, run, key]) => out.push({ kind: "操作", label, hint: key || "", icon: icn, run }));
@@ -200,6 +202,14 @@ function uxSetTheme(t) { UX.theme = t; lsSet(UX_THEME_KEY, t); uxApplyTheme(); }
 UX.theme = (typeof lsGet === "function" ? lsGet(UX_THEME_KEY, "auto") : "auto");
 uxApplyTheme();
 if (window.matchMedia) { const mq = window.matchMedia("(prefers-color-scheme: dark)"); if (mq.addEventListener) mq.addEventListener("change", uxApplyTheme); }
+// 表格疏密：紧凑模式行距小一号（<html data-density="compact">，样式见 console.css）；记在本机
+const UX_DENSITY_KEY = "spc-density";
+function uxSetDensity(d) {
+  const root = document.documentElement;
+  if (d === "compact") root.dataset.density = "compact"; else delete root.dataset.density;
+  if (typeof lsSet === "function") lsSet(UX_DENSITY_KEY, d === "compact" ? "compact" : "normal");
+}
+if (typeof lsGet === "function" && lsGet(UX_DENSITY_KEY, "normal") === "compact") uxSetDensity("compact");
 // 导出图片时临时换回浅色，序列化完再换回去（同步完成，屏幕上不会闪）
 function uxLightDuring(fn) {
   return function () {
@@ -519,8 +529,39 @@ function uxHl(svg, i) {
   ins.querySelectorAll("li").forEach(li => { const t = li.textContent || ""; if (/点|point|obs|观测|样本/i.test(t) && re.test(t)) li.classList.add("uxhit"); });
 }
 
+// ---------------------------------------------------------------- 键盘和悬停的小细节
+// “跳到正文”：键盘用户按 Tab 第一个看到；按下后焦点移到正文区，不改网址里的页面名
+function uxSkipLink() {
+  const sk = document.querySelector(".skiplink"), main = document.getElementById("main");
+  if (!sk || !main) return;
+  sk.textContent = uxT("跳到正文");
+  sk.addEventListener("click", (e) => { e.preventDefault(); main.focus({ preventScroll: false }); });
+}
+// 被省略号截断的文字：悬停时补上完整内容的提示（已有 title 的不动）
+function uxTruncTitles() {
+  if (typeof getComputedStyle !== "function") return;
+  document.addEventListener("mouseover", (e) => {
+    const n = e.target && e.target.closest ? e.target.closest("td, th, span, b, div, button, a, label, small") : null;
+    if (!n || n.hasAttribute("title") || n.dataset.uxtrunc || !(n.scrollWidth > n.clientWidth + 1)) return;
+    if (getComputedStyle(n).textOverflow !== "ellipsis") return;
+    const t = (n.textContent || "").trim();
+    if (t) { n.title = t; n.dataset.uxtrunc = "1"; }
+  }, { passive: true });
+}
+// 侧栏当前页：读屏软件读出“当前页”（样式仍用 .on）
+function uxNavCurrent() {
+  const mark = (name) => document.querySelectorAll(".sidebar button[data-tab]").forEach(b => {
+    if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
+  });
+  document.addEventListener("pageshown", ev => mark(ev.detail && ev.detail.name));
+  const on = document.querySelector(".sidebar button[data-tab].on"); if (on) mark(on.dataset.tab);
+}
+
 // ---------------------------------------------------------------- 启动
 function uxInit() {
+  try { uxSkipLink(); } catch (e) { console.error("uxSkipLink", e); }
+  try { uxTruncTitles(); } catch (e) { console.error("uxTruncTitles", e); }
+  try { uxNavCurrent(); } catch (e) { console.error("uxNavCurrent", e); }
   try { uxTopbar(); } catch (e) { console.error("uxTopbar", e); }
   try { uxNav(); } catch (e) { console.error("uxNav", e); }
   try { uxCardPick(document.getElementById("ccChart")); } catch (e) { console.error("uxCardPick", e); }

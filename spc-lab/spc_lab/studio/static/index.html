@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="/static/align.css">
 </head>
 <body>
+<a class="skiplink" href="#main">跳到正文</a>
 <aside class="sidebar">
   <div class="brand" id="brandHome" role="button" tabindex="0" title="回到首页"><div class="brandmark">SPC</div><div><b>SPC 科研控制台</b><small>开源质量统计与科研</small></div></div>
   <nav class="nav" id="mainNav">
@@ -81,7 +82,7 @@
   <div class="crumb"><a id="crumbHome" href="#home">SPC 科研控制台</a><span>/</span><b id="crumb">首页</b></div>
   <div class="topactions"><span class="helpmenu" id="projMenuWrap"><button id="projMenuBtn" class="btn-small" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="projMenu" title="保存或打开项目文件：数据、各页设置、随机种子、方法设计、因果图和报告"><span class="ico" data-icon="file"></span>项目文件</button><span id="projMenu" class="helpmenu-list hidden" role="menu"><button id="topProjSave" type="button" role="menuitem" title="把数据、各页设置（含随机种子）、方法设计、因果图、模拟设置和报告存成一个项目文件">保存项目</button><button id="topProjOpen" type="button" role="menuitem" title="打开以前保存的项目文件，恢复数据和各页设置">打开项目</button><button type="button" role="menuitem" data-goto="project">项目导出页…</button></span></span><span class="helpmenu" id="helpMenuWrap"><button id="helpMenuBtn" class="btn-small" type="button" aria-haspopup="menu" aria-expanded="false" aria-controls="helpMenu"><span class="ico" data-icon="help"></span>帮助</button><span id="helpMenu" class="helpmenu-list hidden" role="menu"><button type="button" role="menuitem" data-goto="guide">使用指南</button><button type="button" role="menuitem" id="tourReplay">重新看新手引导</button><button type="button" role="menuitem" data-goto="help">分步教程</button></span></span><button id="langBtn" class="btn-small" title="切换界面语言">English</button><button id="nextBtn" class="btn-small nextbtn" type="button" title="显示或隐藏右侧的“推荐下一步”" aria-controls="nextPanel"><span class="ico" data-icon="compass"></span>推荐下一步</button></div>
 </header>
-<main class="content">
+<main class="content" id="main" tabindex="-1">
 
 <section class="tab" id="tab-home">
   <div class="hero">
@@ -735,7 +736,7 @@
         <div><label for="anTolMethod">双侧 k 因子</label><select id="anTolMethod"><option value="exact">精确（Odeh–Owen）</option><option value="howe">Howe 近似</option><option value="guenther">Guenther 修正</option></select></div>
       </div>
     </div>
-    <div class="actions"><button class="primary" id="anRun">计算</button></div>
+    <div class="actions sticky"><button class="primary" id="anRun">计算</button></div>
     <div id="anMsg" class="msg"></div>
   </div>
   <p class="small">所有结果都由本机 Python 计算。p 值小于 0.05 时，通常认为在 5% 水平上有统计学差异；这只是惯例，请结合样本量和实际意义判断。</p>
@@ -794,7 +795,7 @@
       <div><label for="fcLast">只用最后多少个点（可不填）</label><input id="fcLast" type="number" min="4" step="1" placeholder="全部"></div>
       <div><label for="fcRules">残差控制图的判异规则</label><select id="fcRules"><option value="1">只用规则 1</option><option value="we" selected>西方电气 4 条</option><option value="nelson">Nelson 全部 8 条</option></select></div>
     </div>
-    <div class="actions"><button class="primary" id="fcRun">计算</button></div>
+    <div class="actions sticky"><button class="primary" id="fcRun">计算</button></div>
     <div id="fcMsg" class="msg"></div>
   </div>
   <p class="small">所有结果都由本机 Python 计算。ARIMA 用条件平方和估计，指数平滑的系数按一步预测误差最小来估计；乘法季节模型的预测区间是近似值。试用可选示例数据“月度产量（趋势+季节）”，其中第 85–87 个月有一次人为的异常下跌。</p>
@@ -861,7 +862,7 @@
       <div><label for="optBudget">每种方法最多评价几次</label><input id="optBudget" type="number" min="20" max="1500" step="50" value="400"></div>
       <div><label for="optSeed">随机种子</label><input id="optSeed" type="number" min="0" step="1" value="1"></div>
     </div>
-    <div class="actions"><button class="primary" id="optRun">开始优化</button></div>
+    <div class="actions sticky"><button class="primary" id="optRun">开始优化</button></div>
     <div id="optMsg" class="msg"></div>
   </div>
   <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。ARL 用 Brook–Evans 马尔可夫链计算（和常见文献表格一致），可勾选蒙特卡洛核对。不满足 ARL0 约束的设计会加罚分；统计设计最后会把第二个参数校准到 ARL0 等于目标（取 4 位小数、向上取，保证不低于目标）。表中的参数就是计算用的参数，ARL 和费用都按显示的参数重算；结果相差在数值误差以内的方法视为等价。</p>
@@ -958,7 +959,7 @@
         <div><label for="msaAalpha">显著性水平 α</label><input id="msaAalpha" type="number" min="0.001" max="0.2" step="0.01" value="0.05"></div>
       </div>
     </div>
-    <div class="actions"><button class="primary" id="msaRun">开始分析</button></div>
+    <div class="actions sticky"><button class="primary" id="msaRun">开始分析</button></div>
     <div id="msaMsg" class="msg"></div>
   </div>
   <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。T² 控制限按第一阶段 Beta 分布、第二阶段 F 分布计算；量具 R&amp;R 用双因子随机效应方差分析（AIAG MSA 方法）；方差分析用 III 型平方和，Tukey 临界值由学生化极差分布数值积分得到。</p>
