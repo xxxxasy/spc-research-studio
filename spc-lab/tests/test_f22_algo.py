@@ -263,3 +263,81 @@ class TestL4DisplayedARLMatchesDrawnChart(unittest.TestCase):
         c = calibrate(ProcessSpec(dim=4, corr=0.5), ChartSpec("library", method="hotelling_t2"), 200)
         self.assertAlmostEqual(c["h"], 14.8603, places=3)             # 修复前蒙特卡洛 14.850
         self.assertEqual(c["method"], "exact_quantile")
+
+
+class TestL5NonparametricEstimatedTheta(unittest.TestCase):
+    def test_alpha_with_estimated_theta(self):
+        from spc_lab.stats import control_ext as CX
+        Y = np.random.default_rng(1).standard_normal((40, 10)) + 5
+        r = CX.nonparametric_chart(Y.ravel(), size=10, kind="sign", phase1=20)
+        e = r["estimates"]
+        self.assertAlmostEqual(e["alpha_actual"], 2 / 1024, places=6)
+        # 符号图：Beta-二项精确值 E[Φ(θ̂)¹⁰ + (1 − Φ(θ̂))¹⁰]，θ̂ 为 200 个观测的中位数 ≈ 0.00242
+        # （复核模拟：第二阶段实际 0.00300 ± 0.0006，显示 0.00195）
+        self.assertAlmostEqual(e["alpha_theta_estimated"], 0.002419, delta=2e-5)
+        w = CX.nonparametric_chart(Y.ravel(), size=10, kind="wilcoxon", phase1=20)["estimates"]
+        self.assertGreater(w["alpha_theta_estimated"], w["alpha_actual"])
+        g = CX.nonparametric_chart(Y.ravel(), size=10, kind="sign", theta0=5.0)["estimates"]
+        self.assertIsNone(g["alpha_theta_estimated"])
+
+    def test_interpretation_wording_subgroups_and_theta(self):
+        from spc_lab.studio import interpret as I
+        src = open(I.__file__.replace("__init__.py", "_control.py"), encoding="utf-8").read()
+        self.assertIn("估计{what_z}", src)
+        self.assertIn("个子组估计目标中位数 θ₀", src)
+
+
+class TestL6PCAMonitorReferenceRows(unittest.TestCase):
+    def test_reference_rows_use_phase1_limit(self):
+        from spc_lab.stats import multivariate as MV
+        rng = np.random.default_rng(2)
+        X = rng.multivariate_normal(np.zeros(4), np.eye(4) + 0.5, 200)
+        r = MV.pca_monitor(X, ["a", "b", "c", "d"], ref_rows=50, n_components=2)
+        self.assertIsNotNone(r["ucl_t2_ref"])
+        self.assertLess(r["ucl_t2_ref"], r["ucl_t2"])               # Beta 限 < F 限
+        t2 = np.array(r["t2"], float)
+        exp = set(np.flatnonzero(np.where(np.arange(200) < 50, t2 > r["ucl_t2_ref"], t2 > r["ucl_t2"])).tolist())
+        self.assertEqual(set(r["flags_t2"]), exp)
+        self.assertTrue(r["notes"])
+        r0 = MV.pca_monitor(X, ["a", "b", "c", "d"], n_components=2)
+        self.assertIsNone(r0["ucl_t2_ref"])
+
+
+class TestL8NormalityTinyScale(unittest.TestCase):
+    def test_large_offset_small_spread_not_constant(self):
+        from spc_lab.stats import normality as N
+        z = np.random.default_rng(3).standard_normal(50)
+        x = 1e9 + 1e-4 * z                                  # 修复前：误判为"全部相同"
+        sw, sw0 = N.shapiro_wilk(x), N.shapiro_wilk(z)
+        self.assertAlmostEqual(sw["W"], sw0["W"], delta=2e-3)
+        ad, ad0 = N.anderson_darling(x), N.anderson_darling(z)
+        self.assertAlmostEqual(ad["A2"], ad0["A2"], delta=0.05)
+        from spc_lab.stats._util import StatsError
+        with self.assertRaises(StatsError):
+            N.shapiro_wilk([5.0, 5.0, 5.0, 5.0])
+
+
+class TestL9NonnormalTailInterval(unittest.TestCase):
+    def test_bootstrap_interval_reported(self):
+        import importlib
+        CE = importlib.import_module("spc_lab.stats.capability_ext")
+        x = np.exp(np.random.default_rng(81).normal(0, 0.5, 300))
+        r = CE.nonnormal_capability(x, usl=6.0)
+        b = r["ppm"]["expected_boot"]
+        self.assertIsNotNone(b)
+        lo, hi = b["total"]
+        self.assertLessEqual(lo, r["ppm"]["expected"]["total"])
+        self.assertGreaterEqual(hi, r["ppm"]["expected"]["total"])
+        self.assertGreater(hi / max(lo, 1e-9), 3.0)          # 尾部外推的不确定性是数量级的
+        self.assertIn("不含选择分布本身", b["note"]["zh"])
+
+
+class TestL10LargeDfSpeed(unittest.TestCase):
+    def test_chi2_ppf_large_df_fast_and_accurate(self):
+        import time
+        from spc_lab.stats import dist as D
+        t0 = time.time()
+        q = float(D.chi2_ppf(0.5, 1e7))                    # 修复前 3.7 秒
+        self.assertLess(time.time() - t0, 2.0)
+        self.assertAlmostEqual(q, 1e7 - 2.0 / 3.0, delta=0.05)  # 中位数 ≈ k(1 − 2/(9k))³ ≈ k − 2/3
+        self.assertAlmostEqual(float(D.chi2_cdf(q, 1e7)), 0.5, places=10)

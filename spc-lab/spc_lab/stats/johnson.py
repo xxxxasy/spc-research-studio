@@ -143,7 +143,7 @@ def johnson_fit(x, p_select: float = 0.10, z_grid=None) -> Dict[str, Any]:
     返回 {family, params{gamma, eta, lambda, epsilon, reflect}, z, qr, A2, p, ok, support, n_candidates}。"""
     x = clean(x, min_n=8)
     xs = np.sort(x)
-    if xs[-1] - xs[0] <= 1e-12 * max(1.0, abs(xs[-1])):
+    if xs[-1] - xs[0] <= 64 * np.finfo(float).eps * max(abs(xs[-1]), abs(xs[0]), 1e-300):
         raise StatsError("数据没有波动，无法做 Johnson 变换")
     zs = np.round(np.arange(0.25, 1.2501, 0.01), 2) if z_grid is None else np.asarray(z_grid, float)
     best: Optional[Dict[str, Any]] = None

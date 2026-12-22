@@ -492,6 +492,8 @@ function estRows(r) {
   if (e.mean_time !== undefined) add("平均间隔时间", e.mean_time);
   if (e.limits) add("控制限", (isEn() && e.limits_en) || e.limits);
   if (e.theta0 !== undefined) add("目标中位数 θ₀", `${fmt(e.theta0)}${e.theta0_known ? "" : "（由数据估计）"}`);
+  if (e.alpha_theta_estimated !== undefined && e.alpha_theta_estimated !== null)
+    add("第二阶段平均误报率（计入 θ₀ 的估计误差）", `${fmt(e.alpha_theta_estimated, 4)}${e.alpha_theta_estimated_note ? `（${e.alpha_theta_estimated_note}）` : ""}`);
   if (e.alpha_actual !== undefined) add(e.alpha_actual_varies ? "平均单点误报率（各子组有效大小不同）/ 名义值" : "实际误报率 / 名义值", `${fmt(e.alpha_actual, 4)} / ${fmt(e.alpha_target, 4)}`);
   if (e.arl0_sequence !== undefined && e.arl0_sequence !== null && (e.arl0 === null || e.arl0 === undefined)) add("在控 ARL₀（按本次各子组有效大小依次循环计算，近似）", fmt(e.arl0_sequence, 4));
   if (e.n_vars) add("变量", (e.variables || []).join("、"));

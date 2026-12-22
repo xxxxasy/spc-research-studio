@@ -122,6 +122,9 @@ function renderNonnormal(r, out) {
   out.append(table(["不合格品率（PPM）", "低于下限", "高于上限", "合计"], [
     ["实际观测", pp.observed.below, pp.observed.above, pp.observed.total],
     ["预期（拟合分布）", pp.expected.below, pp.expected.above, pp.expected.total]], { digits: 1 }));
+  const bt = pp.expected_boot;   // 尾部外推的自助区间（固定所选分布族）
+  if (bt && bt.total) out.append(el("p", { class: "small" }, `${en ? "Expected PPM" : "预期 PPM"} ${Math.round(bt.level * 100)}% ${en ? "interval" : "区间"} ${qCi(bt.total[0], bt.total[1])}` +
+    (bt.Ppk ? `，Ppk ${qCi(bt.Ppk[0], bt.Ppk[1])}` : "") + `。${en ? bt.note.en : bt.note.zh}。`));
   const rk = qSection(out, en ? "Distribution identification (sorted by AD)" : "分布识别（按 Anderson-Darling 统计量排序）");
   rk.append(table(["分布", "AD", "p 值", "三参数 vs 两参数 LRT p", "参数"],
     r.ranking.map(f => [en ? f.name_en : f.name, f.A2, f.p_text, f.lrt_p ?? "—", Object.entries(f.params).map(([k, v]) => `${k}=${fmt(v, 4)}`).join(", ")]), { digits: 3 }));

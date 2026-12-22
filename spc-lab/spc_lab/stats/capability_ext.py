@@ -131,6 +131,44 @@ def _z_indices(F_lsl, S_usl, lsl, usl) -> Dict[str, Optional[float]]:
     return {"Pp": pp, "PPL": ppl, "PPU": ppu, "Ppk": ppk}
 
 
+def _boot_tail(x: np.ndarray, dist: str, lsl: Optional[float], usl: Optional[float], seed: int = 20261222,
+               budget_s: float = 1.0, level: float = 0.90) -> Optional[Dict[str, Any]]:
+    """预期 ppm 与 Ppk（百分位法）的自助区间：有放回重抽数据，按同一分布族重新拟合。
+
+    尾部 ppm 是拟合分布在规格限处的外推，点估计的误差往往是数量级的（复核：lognormal(0, 0.5)、n = 300，
+    自动选分布后 ppm 估计 / 真实的 10%–90% 分位数为 0.46–8.6；gamma 数据为 0.2–5.1）。
+    区间固定了所选的分布族，不含"选哪个分布"本身的不确定性，所以仍偏窄。重抽次数按耗时自动定（30–200 次）。"""
+    import time as _time
+    rng = np.random.default_rng(seed)
+    t0 = _time.time()
+    ppm, ppk = [], []
+    B_max, n = 200, x.size
+    for b in range(B_max):
+        xb = x[rng.integers(n, size=n)]
+        try:
+            prm = distfit.fit(dist, xb)
+            F = float(distfit.cdf(dist, prm, lsl)) if lsl is not None else 0.0
+            S = float(distfit.sf(dist, prm, usl)) if usl is not None else 0.0
+            ql, qm, qh = (float(v) for v in distfit.ppf(dist, prm, [P_LO, P_MID, P_HI]))
+            k = _pct_indices(ql, qm, qh, lsl, usl)["Ppk"]
+        except (StatsError, ValueError, FloatingPointError, ZeroDivisionError, OverflowError):
+            continue
+        if math.isfinite(F + S):
+            ppm.append((F + S) * 1e6)
+            if k is not None and math.isfinite(k):
+                ppk.append(k)
+        if b >= 29 and _time.time() - t0 > budget_s:
+            break
+    if len(ppm) < 20:
+        return None
+    a = (1 - level) / 2
+    q = lambda v: [r(float(np.quantile(v, a)), 4), r(float(np.quantile(v, 1 - a)), 4)]
+    return {"level": level, "n_boot": len(ppm), "total": q(ppm), "Ppk": q(ppk) if len(ppk) >= 20 else None,
+            "note": {"zh": f"自助区间（{len(ppm)} 次重抽、同一分布族重新拟合）：不含选择分布本身的不确定性，尾部外推的真实误差通常更大",
+                     "en": f"Bootstrap interval ({len(ppm)} resamples, same family refitted); it ignores the uncertainty of choosing the "
+                           "distribution, so the real error of the tail extrapolation is usually larger"}}
+
+
 def nonnormal_capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, dist: str = "auto",
                          dists: Optional[List[str]] = None) -> Dict[str, Any]:
     """非正态过程能力。dist = auto（按 A² 选最好的分布）或某个分布名。"""
@@ -172,6 +210,7 @@ def nonnormal_capability(x, lsl: Optional[float] = None, usl: Optional[float] = 
     def rd(d):
         return {k: (r(v, 4) if v is not None and math.isfinite(v) else (None if v is None else ("∞" if v > 0 else "−∞")))
                 for k, v in d.items()}
+    boot = _boot_tail(x, chosen, lsl, usl)
     ranking = [{"dist": f["dist"], "name": f["name"], "name_en": f["name_en"], "A2": r(f["A2"], 4), "p": r(f["p"], 4) if f["p"] is not None else None,
                 "p_text": f["p_text"], "lrt_p": r(f.get("lrt_p"), 4) if f.get("lrt_p") is not None else None,
                 "params": distfit.rounded_params(f["params"]), "loglik": r(f["loglik"], 6)} for f in ident["fits"]]
@@ -182,7 +221,8 @@ def nonnormal_capability(x, lsl: Optional[float] = None, usl: Optional[float] = 
         "percentiles": {"p00135": r(q_lo), "p50": r(q_mid), "p99865": r(q_hi)},
         "indices": {"percentile": rd(pct), "z": rd(zi)},
         "ppm": {"observed": {"below": r(obs_b), "above": r(obs_a), "total": r(obs_b + obs_a)},
-                "expected": {"below": r(F_lsl * 1e6), "above": r(S_usl * 1e6), "total": r((F_lsl + S_usl) * 1e6)}},
+                "expected": {"below": r(F_lsl * 1e6), "above": r(S_usl * 1e6), "total": r((F_lsl + S_usl) * 1e6)},
+                "expected_boot": boot},
         "mean": r(float(x.mean())), "sd": r(float(np.std(x, ddof=1))), "median": r(float(np.median(x))),
         "histogram": {"edges": [r(v) for v in edges], "counts": counts.tolist(), "grid": [r(v) for v in grid],
                       "fit": [r(v * scale, 5) for v in dens]},

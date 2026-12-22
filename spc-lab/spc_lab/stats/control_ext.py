@@ -724,6 +724,44 @@ def _arl_cycle(a: Sequence[float]) -> Optional[float]:
     return s_ / (1 - surv) if surv < 1 else None
 
 
+def _np_alpha_theta_estimated(kind: str, n1: int, n: int, alpha: float, reps: int = 40000, seed: int = 20261222):
+    """θ₀ 由第一阶段 n1 个观测的中位数估计时，第二阶段单个子组（大小 n）的平均误报率（把 θ̂ 的误差算在内）。
+
+    给定 θ₀ 时误报率就是精确分布给出的 α；θ₀ 是估计的时，所有第二阶段子组都和同一个 θ̂ 比较，
+    实际误报率偏高（复核：20 个子组、n = 10 时第二阶段实际 0.00300，按精确分布显示 0.00195）。
+    符号图只用到观测与 θ̂ 的大小关系：对连续分布这个值与分布无关，用 Beta-二项分布直接算出；
+    Wilcoxon 图还依赖分布形状，这里按正态模拟，只是近似。返回 (平均误报率, 模拟标准误)。"""
+    if n < 2 or n1 < 2 or n > 60:
+        return None
+    if kind == "sign":
+        # 精确：U = F(θ̂) 近似服从 Beta(a, a)，a = (n1 + 1)/2（n1 为奇数时精确）；给定 U 时正号个数 ~ 二项(n, U)，
+        # 对 U 积分得 Beta-二项分布：P(J = j) = C(n, j)·B(a + j, a + n − j)/B(a, a)
+        a = (n1 + 1) / 2.0
+        lb = lambda x, y: math.lgamma(x) + math.lgamma(y) - math.lgamma(x + y)
+        bvals = [2 * j - n for j in range(n + 1)]
+        bp = [math.comb(n, j) / 2 ** n for j in range(n + 1)]
+        c, _ = _two_sided_limit(bvals, bp, alpha)
+        tot = sum(math.comb(n, j) * math.exp(lb(a + j, a + n - j) - lb(a, a)) for j in range(n + 1) if abs(2 * j - n) >= c - 1e-9)
+        return float(tot), 0.0
+    rng = np.random.default_rng(seed)
+    reps = int(min(reps, max(2000, 20_000_000 // max(n1, 1))))
+    th = np.median(rng.standard_normal((reps, n1)), axis=1)
+    d = rng.standard_normal((reps, n)) - th[:, None]
+    if kind == "sign":
+        val = np.sum(np.sign(d), axis=1)
+        bvals = [2 * j - n for j in range(n + 1)]
+        bp = [math.comb(n, j) / 2 ** n for j in range(n + 1)]
+        c, _ = _two_sided_limit(bvals, bp, alpha)
+    else:
+        rk = np.argsort(np.argsort(np.abs(d), axis=1), axis=1) + 1
+        val = np.sum(np.sign(d) * rk, axis=1)
+        vals, pr = signrank_dist(n)
+        c, _ = _two_sided_limit(vals, pr, alpha)
+    hit = np.abs(val) >= c - 1e-9
+    a = float(hit.mean())
+    return a, math.sqrt(max(a * (1 - a), 1e-12) / reps)
+
+
 def nonparametric_chart(x, groups=None, size=None, kind: str = "sign", theta0: Optional[float] = None,
                         alpha: float = ALPHA3, phase1: Any = None, exclude: Optional[Sequence[int]] = None,
                         partial: str = "drop") -> Dict[str, Any]:
@@ -791,7 +829,15 @@ def nonparametric_chart(x, groups=None, size=None, kind: str = "sign", theta0: O
     # 两种统计量最极端的取值（全正或全负）双侧概率都是 2·0.5^n：n_eff 小于这个值时误报率无法压到名义值以下
     nmin_ctrl = next((nn for nn in range(2, 61) if 2 * 0.5 ** nn <= alpha), None)
     over = sorted({int(v) for v, a in zip(neff, act) if a == a and a > alpha + 1e-12})
+    est_th = None
+    if theta0 is None and kind in ("sign", "wilcoxon"):
+        n_typ = int(np.bincount(ns).argmax())
+        est_th = _np_alpha_theta_estimated(kind, int(sum(s.size for s, b in zip(subs, base) if b)), n_typ, alpha)
     return {"panels": [pn], "subgroups": info, "estimates": {
+        "alpha_theta_estimated": r(est_th[0]) if est_th else None,
+        "alpha_theta_estimated_se": r(est_th[1]) if est_th else None,
+        "alpha_theta_estimated_note": (("符号图只用到大小关系，对连续分布与分布无关" if kind == "sign"
+                                        else "按正态分布计算的近似（Wilcoxon 图还依赖分布形状）") if est_th else None),
         "theta0": r(th), "theta0_known": theta0 is not None, "kind": kind, "alpha_target": alpha,
         "alpha_actual": r(a_mean), "alpha_actual_varies": bool(varying),
         "alpha_actual_range": [r(float(acts.min())), r(float(acts.max()))] if acts.size else None,

@@ -157,6 +157,21 @@ def t_ppf(p: float, df: float) -> float:
 
 @_vec
 def chi2_ppf(p: float, df: float) -> float:
+    if df > 1000 and 1e-12 < p < 1 - 1e-12:
+        # 大自由度：每次算 cdf 都较慢（df = 1e7 时约 0.1 秒），二分要几十次（以前 chi2_ppf(0.5, 1e7) 要 3.7 秒）。
+        # 用 Wilson–Hilferty 近似作起点，再做几步牛顿迭代（导数是 χ² 密度）；不收敛时退回二分
+        z = float(norm_ppf(p))
+        c = 2.0 / (9.0 * df)
+        x = df * (1 - c + z * math.sqrt(c)) ** 3
+        for _ in range(8):
+            if not x > 0:
+                break
+            logpdf = (df / 2 - 1) * math.log(x) - x / 2 - (df / 2) * math.log(2) - math.lgamma(df / 2)
+            f = float(chi2_cdf(x, df)) - p
+            step = f / math.exp(logpdf)
+            x -= step
+            if abs(step) <= 1e-13 * abs(x):
+                return x
     return _invert(lambda v: chi2_cdf(v, df), p, df / 4 + 1e-3, df + 3 * math.sqrt(2 * df) + 1, True)
 
 

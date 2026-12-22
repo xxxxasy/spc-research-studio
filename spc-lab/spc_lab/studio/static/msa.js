@@ -38,7 +38,7 @@ function msaAxes(svg, X, Y, yt, { W, H, L, R, T, B, xlab, ylab, xt }) {
 }
 
 // 通用：序列图 + 控制限 + 参考/监控分界 + 报警点
-function msaSeries(vals, ucl, { split, flags = [], height = 230, ylab } = {}) {
+function msaSeries(vals, ucl, { split, flags = [], height = 230, ylab, uclRef } = {}) {
   const W = 760, H = height, L = 66, R = 20, T = 14, B = 30, n = vals.length;
   const fin = vals.filter(Number.isFinite);
   const yt = msaTicks(0, Math.max(Number.isFinite(ucl) ? ucl : 0, ...fin) * 1.04, 4), lo = yt.lo, hi = yt.hi;
@@ -55,8 +55,14 @@ function msaSeries(vals, ucl, { split, flags = [], height = 230, ylab } = {}) {
   let d = "", open = false;
   vals.forEach((v, i) => { if (!Number.isFinite(v)) { open = false; return; } d += `${open ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; open = true; });
   svg.append(svgEl("path", { d, fill: "none", stroke: color(0), "stroke-width": 1.1, "stroke-linejoin": "round" }));
+  // 参考段（估计参数的行）用第一阶段限 uclRef，监控段用 ucl
+  const refEnd = Number.isFinite(uclRef) && split && split < n ? X(split - 0.5) : null;
+  if (refEnd !== null) {
+    svg.append(svgEl("line", { x1: L, x2: refEnd, y1: Y(uclRef), y2: Y(uclRef), stroke: "var(--bad)", "stroke-dasharray": "2 3", "stroke-width": 1.3 }));
+    const t = svgEl("text", { x: L + 4, y: Y(uclRef) - 4, class: "lbl", fill: "var(--bad)" }); t.textContent = `UCL（参考段）= ${optTk(uclRef)}`; svg.append(t);
+  }
   if (Number.isFinite(ucl)) {
-    svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(ucl), y2: Y(ucl), stroke: "var(--bad)", "stroke-dasharray": "6 3", "stroke-width": 1.3 }));
+    svg.append(svgEl("line", { x1: refEnd !== null ? refEnd : L, x2: W - R, y1: Y(ucl), y2: Y(ucl), stroke: "var(--bad)", "stroke-dasharray": "6 3", "stroke-width": 1.3 }));
     const t = svgEl("text", { x: W - R - 4, y: Y(ucl) - 4, "text-anchor": "end", class: "lbl", fill: "var(--bad)" }); t.textContent = `UCL = ${optTk(ucl)}`; svg.append(t);
   }
   flags.forEach(i => { if (i >= 0 && i < n) svg.append(svgEl("circle", { cx: X(i), cy: Y(vals[i]), r: 3, fill: "var(--bad)", stroke: "#fff", "stroke-width": 0.8 })); });
@@ -218,7 +224,7 @@ function renderMultivariate(r, out) {
   } else {
     out.append(el("h2", {}, en ? `PCA monitoring: ${r.names.join(", ")} (${r.k} components)` : `PCA 监控：${r.names.join("、")}（保留 ${r.k} 个主成分）`));
     out.append(msaLegend([["统计量", color(0)], ["控制上限 UCL", "var(--bad)"], ["报警点", "var(--bad)"]]));
-    out.append(figure("主成分 T² 图", msaSeries(r.t2, r.ucl_t2, { split, flags: r.flags_t2, ylab: "T²", height: 210 })));
+    out.append(figure("主成分 T² 图", msaSeries(r.t2, r.ucl_t2, { split, flags: r.flags_t2, ylab: "T²", height: 210, uclRef: r.ucl_t2_ref })));
     out.append(figure("SPE（平方预测误差）图", msaSeries(r.spe, r.ucl_spe, { split, flags: r.flags_spe, ylab: "SPE", height: 210 })));
     out.append(insightBlock(r.interpretation, "multivariate", r));
     out.append(figure("碎石图（蓝色为保留的主成分，橙线为累计比例）", msaScree(r.explained, r.cumulative, r.k)));
@@ -226,7 +232,10 @@ function renderMultivariate(r, out) {
       r.eigen.map((v, i) => ["PC" + (i + 1), v, msaPct(r.explained[i]), msaPct(r.cumulative[i])]), { digits: 4 }));
     out.append(el("h3", {}, "载荷（保留的主成分）"), table(["变量", ...Array.from({ length: r.k }, (_, i) => "PC" + (i + 1))],
       r.names.map((nm, i) => [nm, ...r.loadings[i].slice(0, r.k)]), { digits: 3 }));
-    out.append(el("h3", {}, "控制限与报警"), table(["项目", "数值"], [["T² 控制上限", r.ucl_t2], ["SPE 控制上限", r.ucl_spe]], { digits: 4 }));
+    out.append(el("h3", {}, "控制限与报警"), table(["项目", "数值"], [
+      ...(r.ucl_t2_ref != null ? [["T² 控制上限（参考段，第一阶段 Beta 限）", r.ucl_t2_ref], ["T² 控制上限（监控段，第二阶段 F 限）", r.ucl_t2]] : [["T² 控制上限", r.ucl_t2]]),
+      ["SPE 控制上限", r.ucl_spe]], { digits: 4 }));
+    (r.notes || []).forEach(t => out.append(el("p", { class: "small" }, t)));
     // 超限次数：参考段、监控段各一行，T²、SPE、任一图（联合）同一范围
     const cs = r.counts || {}, segRows = [];
     if (cs.ref) segRows.push([cs.monitor ? "参考段（估计参数）" : "全部数据", cs.ref.rows, cs.ref.t2, cs.ref.spe, cs.ref.joint, fmt(r.expected_ref_joint, 2)]);
