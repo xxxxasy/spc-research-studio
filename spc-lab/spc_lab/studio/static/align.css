@@ -9,18 +9,18 @@
 :root {
   --icon-xs:12px; --icon-sm:14px; --icon-md:16px; --icon-lg:18px;      /* 图标边长 */
   --ibtn-xs:20px; --ibtn-sm:24px; --ibtn-md:28px; --ibtn-lg:32px;      /* 只有图标的方形按钮边长 */
-  --ibtn-radius:6px;
-  --ctl-h-sm:28px;                                                     /* 顶栏等处小按钮的统一高度 */
+  --ibtn-radius:var(--r-sm, 6px);
+  --ctl-h-sm:var(--h-sm, 28px);                                        /* 顶栏等处小按钮的统一高度（= tokens.css 的 --h-sm，和 .btn-small 一样高） */
   --icon-gap:6px;                                                      /* 图标和文字之间 */
   --corner-xs:4px; --corner-sm:6px; --corner-md:8px; --corner-lg:12px; /* 角上按钮离框的上边、右边 */
   --float-gap:20px;                                                    /* 浮动按钮、提示离窗口边 */
   --fab-h:40px;                                                        /* 右下角“问 AI”按钮高度 */
   --pop-gap:4px;                                                       /* 弹出菜单离触发按钮 */
   --vp-pad:8px;                                                        /* 弹出层离窗口边至少这么远 */
-  --topbar-h:64px; --page-pad-x:34px;                                  /* 顶栏高度、页面左右留白 */
-  --panel-pad-y:16px; --panel-pad-x:18px;                              /* .panel 的内边距（console.css） */
+  --topbar-h:64px; --page-pad-x:32px;                                  /* 顶栏高度、页面左右留白（顶栏和正文左右对齐） */
+  --panel-pad-y:16px; --panel-pad-x:20px;                              /* .panel 的内边距（console.css） */
 }
-@media (max-width:1180px) { :root { --page-pad-x:18px; } }
+@media (max-width:1180px) { :root { --page-pad-x:16px; } }
 
 /* ---------------------------------------------------------------- 图标本身 */
 .ico { line-height:0; vertical-align:middle; }
@@ -37,10 +37,10 @@
   background:transparent; color:var(--muted); font-size:0; line-height:0; vertical-align:middle; cursor:pointer; }
 .iconbtn > .ico { width:var(--icon-md); height:var(--icon-md); }
 .iconbtn svg.icon { width:var(--icon-md); height:var(--icon-md); }
-.iconbtn:hover { background:var(--mint2); border-color:transparent; color:var(--dark); }
-.iconbtn:active { background:var(--mint); }
+.iconbtn:hover { background:var(--surface-hover); border-color:transparent; color:var(--text-strong); }
+.iconbtn:active { background:var(--surface-selected); }
 :root[data-theme="dark"] :is(.iconbtn, .pu-toggle, .pu-close) { background-color:transparent; }
-:root[data-theme="dark"] :is(.iconbtn, .pu-toggle):hover { background-color:var(--mint); }
+:root[data-theme="dark"] :is(.iconbtn, .pu-toggle):hover { background-color:var(--surface-hover); }
 /* 小号：表格行、筛选条件小标签里的 × */
 .chart-item .x, .rowx, .coachx { width:var(--ibtn-sm); height:var(--ibtn-sm); }
 .dpx-x, .alog-caret { width:var(--ibtn-xs); height:var(--ibtn-xs); }
@@ -48,7 +48,7 @@
 :is(.chart-item .x, .rowx, .coachx) svg.icon { width:var(--icon-sm); height:var(--icon-sm); }
 .coachmark .coachx { margin-left:auto; }
 /* 分析记录卡片的展开箭头：收起时转 -90°，和面板折叠箭头一致 */
-.alog-caret svg { transition:transform .15s; transform-origin:50% 50%; }
+.alog-caret svg { transition:transform var(--dur-base) var(--ease); transform-origin:50% 50%; }
 .alog-card.collapsed .alog-caret svg { transform:rotate(-90deg); }
 .alog-chead { align-items:flex-start; gap:6px; }
 .alog-ctitle { line-height:var(--ibtn-xs); }
@@ -80,9 +80,9 @@
   .topactions { flex:1 1 100%; flex-wrap:wrap; justify-content:flex-end; }
 }
 /* 顶栏按钮的提示（projectx.js #pxToast）：紧贴顶栏下沿，右边和顶栏按钮右对齐 */
-.px-toast { position:fixed; top:calc(var(--topbar-h) + var(--sp2, 8px)); right:var(--page-pad-x); z-index:9000;
+.px-toast { position:fixed; top:calc(var(--topbar-h) + var(--sp2, 8px)); right:var(--page-pad-x); z-index:var(--z-toast);
   max-width:min(420px, calc(100vw - 2 * var(--vp-pad))); box-sizing:border-box; margin:0;
-  background:var(--panel); border:1px solid var(--line); border-radius:8px; box-shadow:0 6px 22px rgba(28,53,45,.18); padding:8px 12px; font-size:13px; }
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--r-md); box-shadow:var(--shadow-4); padding:var(--sp2) var(--sp3); font-size:var(--fs-sm); }
 
 /* ---------------------------------------------------------------- 角上的按钮 */
 /* 推荐下一步栏标题行的 ×：在 64px 高的标题行里竖直居中，靠右 */
@@ -94,8 +94,8 @@
 .uxleft > .panel:first-child > :is(.pu-head, h2:first-child) { padding-right:calc(var(--ibtn-sm) + var(--sp2, 8px)); }
 /* 收起后左栏只剩 36px 宽、40px 高的虚线框：按钮在框里正中 */
 .grid2.formcollapsed .uxformtog { top:calc((40px - 2px - var(--ibtn-sm)) / 2); right:calc((36px - 2px - var(--ibtn-sm)) / 2); }
-/* 拖宽把手在两栏之间 18px 空隙的正中 */
-.uxgrip { right:calc(-1 * (18px + 8px) / 2); }
+/* 拖宽把手在两栏之间空隙（--grid-gap）的正中 */
+.uxgrip { right:calc(-1 * (var(--grid-gap, 16px) + 8px) / 2); }
 
 /* 右下角：“问 AI”按钮和它打开的抽屉占同一个角；保存提示、分析记录提示放在按钮上方，不盖住按钮 */
 .dockfab { right:var(--float-gap); bottom:var(--float-gap); height:var(--fab-h); box-sizing:border-box; padding:0 18px;
@@ -167,7 +167,7 @@ table td.wrap { white-space:normal; overflow-wrap:anywhere; min-width:8em; }
 
 /* ---------------------------------------------------------------- 右下角提示栈（common.js floatStack）：保存结果、操作提示、分析记录提示纵向排队，
    整栈在“问 AI”按钮上方，互不遮挡；每条有自己的关闭按钮 */
-.float-stack { position:fixed; right:var(--float-gap, 16px); bottom:calc(var(--float-gap, 16px) + var(--fab-h, 40px) + var(--sp3, 12px)); z-index:9999;
+.float-stack { position:fixed; right:var(--float-gap, 16px); bottom:calc(var(--float-gap, 16px) + var(--fab-h, 40px) + var(--sp3, 12px)); z-index:var(--z-top);
   display:flex; flex-direction:column-reverse; align-items:flex-end; gap:var(--sp2, 8px); max-width:min(560px, calc(100vw - 32px)); pointer-events:none; }
 .float-stack > * { position:relative !important; right:auto !important; bottom:auto !important; pointer-events:auto; max-width:100%; box-sizing:border-box; }
 .float-stack > .hidden { display:none !important; }
