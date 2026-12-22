@@ -629,8 +629,10 @@ class BackendMessageTests(unittest.TestCase):
         self.assertIn("训练轮数", str(cm.exception))
 
     def test_server_sends_field(self):
-        src = (Path(__file__).resolve().parent.parent / "spc_lab" / "studio" / "server.py").read_text(encoding="utf-8")
-        self.assertIn('"field": f', src)
+        # 分发层统一用 errmap.classify：带 field 的输入错误把字段名一起回给网页
+        from spc_lab.studio import errmap
+        code, obj = errmap.classify(self.api.InputError("须为正数", field="phase1"), "/api/x")
+        self.assertEqual((code, obj.get("field")), (400, "phase1"))
 
 
 if __name__ == "__main__":

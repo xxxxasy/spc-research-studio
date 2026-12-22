@@ -36,10 +36,15 @@ class ImportSaveTests(HomeCase):
     def test_auto_save_on_by_default_and_never_overwrites(self):
         self.assertTrue(library.get_prefs()["auto_save_imports"])
         r1 = self._import("第一份")
-        r2 = self._import("第一份")
+        up = api.data_upload(CSV + b"7,8\n", "m.csv")      # 同名、内容不同
+        r2 = api.data_import({"token": up["token"], "name": "第一份"})
         self.assertTrue(r1["library"]["auto"] and r1["library"]["saved"])
         ids = {r1["library"]["saved"]["id"], r2["library"]["saved"]["id"]}
         self.assertEqual(len(ids), 2)                       # 同名也新建一份，不覆盖
+        self.assertEqual(len(library.list_api()["items"]), 2)
+        r3 = self._import("第一份")                          # 同一个文件再导入一次：不重复保存（M21）
+        self.assertTrue(r3["library"].get("duplicate"))
+        self.assertEqual(r3["library"]["saved"]["id"], r1["library"]["saved"]["id"])
         self.assertEqual(len(library.list_api()["items"]), 2)
         self.assertEqual(library.unsaved_datasets(), [])
         self.assertEqual(STORE.get(r1["dataset"]["id"]).meta["library_id"], r1["library"]["saved"]["id"])
