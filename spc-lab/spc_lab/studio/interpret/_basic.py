@@ -776,7 +776,8 @@ def path_demo(r: Dict[str, Any]) -> Dict[str, Any]:
     b = _B()
     tau = r.get("tau")
     rows = []
-    for c in r.get("charts") or []:
+    # 用界面上的图名（EWMA（λ=0.1）），不用内部写法 EWMA(lambda=0.1,steady)
+    for c in [dict(x, name=x.get("display") or x.get("name")) for x in r.get("charts") or []]:
         fa = c.get("first_alarm")
         if fa is None:
             b.add("findings", f"{c['name']}：整段没有报警。", f"{c['name']}: no alarm in the whole series.")

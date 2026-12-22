@@ -204,7 +204,7 @@ $("runPath").onclick = async () => {
   try {
     const f = faultBase(true); f.delta = numReq("delta");
     const req = { ...base(true), fault: f, length: numReq("length") };
-    const res = await post("/api/path", req);
+    const res = await (typeof runJob === "function" ? runJob("path", "/api/path", req, msg) : post("/api/path", req));   // 后台任务：校准要几秒，有进度、可取消
     lastPath = res; lastPath._seed = req.seed; btn.disabled = false; $("csv").disabled = false;
     msg.textContent = res.note;
     const out = $("pathOut"); out.innerHTML = "";
@@ -221,10 +221,10 @@ $("runPath").onclick = async () => {
     const tbl = el("table"); const hr = el("tr");
     ["控制图", "控制限 h", "第一次报警", "报警点数", "检测延迟"].forEach(t => hr.append(el("th", {}, t))); tbl.append(hr);
     res.charts.forEach((c, i) => {
-      out.append(figure(c.name, linePlot(c.stat, { h: c.h, tau: res.tau, markers: c.alarms.slice(0, 400), color: color(i), zero: true })));
+      out.append(figure(c.display || c.name, linePlot(c.stat, { h: c.h, tau: res.tau, markers: c.alarms.slice(0, 400), color: color(i), zero: true })));
       const tr = el("tr");
       const delay = (c.first_alarm && res.tau && c.first_alarm >= res.tau) ? c.first_alarm - res.tau + 1 : null;
-      [c.name, c.h.toFixed(3), c.first_alarm ?? "无报警", c.alarms.length,
+      [c.display || c.name, c.h.toFixed(3), c.first_alarm ?? "无报警", c.alarms.length,
        delay ?? (c.first_alarm && res.tau ? "故障前误报" : "—")].forEach(v => tr.append(el("td", {}, String(v))));
       tbl.append(tr);
     });

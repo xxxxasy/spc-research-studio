@@ -270,6 +270,7 @@ const calls = [];
 let CATALOG = null;
 async function getJSON(url) { calls.push(url); return CATALOG; }
 async function post(url, body) { calls.push(url + " " + JSON.stringify(body));
+  if (url === "/api/data/catalog") return CATALOG;     // 目录接口只有 POST
   if (url === "/api/data/load_public") return { added: ["x"], datasets: [...DATASETS, { id: "d9", name: CATALOG.builtin.find(b => b.key === body.name).name, source: "imported", rows: 1, cols: 1, meta: { builtin: body.name } }] };
   return { datasets: DATASETS }; }
 function busy() {} function fail() {} function goPage(p) { calls.push("go " + p); }

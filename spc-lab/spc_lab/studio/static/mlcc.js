@@ -138,7 +138,8 @@ async function mlccRun() {
   if (!req.columns.length) { need("请至少选一个变量列", "mlccCols"); return; }
   busy(btn, msg, "正在训练模型并用自助法定控制限……");
   try {
-    const r = await post("/api/ml/monitor", req);
+    // 大数据（例如 10 个变量 × 5000 行）要算好几秒：走后台任务，有进度、可取消
+    const r = typeof runJob === "function" ? await runJob("ml_monitor", "/api/ml/monitor", req, msg) : await post("/api/ml/monitor", req);
     mlccRender(r, $("mlccOut"));
     msg.className = "msg"; msg.textContent = "";
   } catch (e) { fail(btn, msg, e); return; }

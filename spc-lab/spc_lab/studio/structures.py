@@ -1285,7 +1285,7 @@ def fault_preview_api(req: Dict[str, Any]) -> Dict[str, Any]:
         x1 = simulate_path(process, n, seed, f)
         x0 = simulate_path(process, n, seed, IC) if f.type != "none" else x1
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     X1 = x1[:, None] if x1.ndim == 1 else x1
     X0 = x0[:, None] if x0.ndim == 1 else x0
     p = X1.shape[1]

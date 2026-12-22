@@ -42,7 +42,7 @@ def _run(req: Dict[str, Any]) -> Dict[str, Any]:
         return health.check_dataset(ds, cols or None, _opt_col(req, "time_col"), _opt_col(req, "label_col"),
                                     _num(req, "max_lag", health.MAX_LAG, 1, 50, int))
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
 
 
 def jsonable(v: Any) -> Any:
@@ -130,7 +130,7 @@ def confirm(req: Dict[str, Any]) -> Dict[str, Any]:
     try:
         case = meta_learner.add_case(meta, choices, dataset=name)
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     return {"case": jsonable(case), "n_cases": len(meta_learner.load_cases()), "min_cases": meta_learner.MIN_CASES}
 
 

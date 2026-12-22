@@ -1,6 +1,6 @@
 """后台任务：把耗时的计算（偏移扫描、ARL 评价等）放到后台线程里算，网页轮询进度，可以取消。
 
-    POST /api/jobs/start   {"kind": "sweep" | "arl" | "arl_estimated" | "phase1_size" | "path" | "optimize" | "compare" | "nonnormal",
+    POST /api/jobs/start   {"kind": "sweep" | "arl" | "arl_estimated" | "phase1_size" | "path" | "optimize" | "compare" | "nonnormal" | "ml_monitor",
                             "payload": {...原接口的请求体...}}
                            → {"job_id": "...", "state": "queued"}；当前环境不能开后台线程（浏览器里的在线演示）时
                              返回 {"sync": true}，网页改用原来的同步接口
@@ -28,7 +28,6 @@ import secrets
 import sys
 import threading
 import time
-import traceback
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional
 
@@ -78,6 +77,9 @@ def _kind_fn(kind: str) -> Optional[Callable[[Dict[str, Any]], Dict[str, Any]]]:
     if kind == "nonnormal":
         from .quality_api import nonnormal
         return nonnormal
+    if kind == "ml_monitor":
+        from .ml_api import ml_monitor
+        return ml_monitor
     return EXTRA_KINDS.get(kind)
 
 
@@ -115,6 +117,7 @@ class Job:
         self.result: Optional[Dict[str, Any]] = None
         self.error: Optional[str] = None
         self.code: Optional[int] = None
+        self.field: Optional[str] = None      # 出错的输入字段名（与同步接口的 400 一样，网页据此把报错贴到对应的框旁）
         self.created = time.time()
         self.started: Optional[float] = None
         self.finished: Optional[float] = None
@@ -132,6 +135,8 @@ class Job:
             out["message"] = "正在取消……"
         if self.state == "error":
             out.update({"error": self.error, "code": self.code})
+            if self.field:
+                out["field"] = self.field
         if self.state == "cancelled":
             out["message"] = (f"已取消：网页超过 {round(abandon_seconds() / 60)} 分钟没有查询进度，服务器认为页面已经关掉"
                               if self.token.abandoned else "已取消")
@@ -196,13 +201,17 @@ def _run(job: Job, fn: Callable[[Dict[str, Any]], Dict[str, Any]]) -> None:
             job.state = "cancelled"
     except Exception as e:  # 与同步接口一样把错误告诉网页；程序错误在终端打印详情
         code = _error_code(e)
-        if code == 500:
-            traceback.print_exc()
-        msg = str(e) if code != 500 else f"计算出错：{type(e).__name__}: {e}"
+        if code == 500:   # 程序错误：详情（带编号）写进日志，网页只显示中文说明和编号，不露英文异常原文
+            from .server import _internal_error
+            msg = _internal_error(f"后台任务 {job.kind}")["error"]
+        else:
+            msg = str(e)
         if code == 401:
             msg = "数据已加密，请先登录"
+        f = getattr(e, "field", None) if code == 400 else None
         with _LOCK:
             job.state, job.error, job.code = "error", msg, code
+            job.field = f if isinstance(f, str) and f else None
     finally:
         job.finished = time.time()
         job.payload = {}
@@ -231,7 +240,7 @@ def start(req: Dict[str, Any]) -> Dict[str, Any]:
     if fn is None:
         raise _input_error("任务种类须为 sweep（偏移扫描）、arl（ARL 评价）、arl_estimated（估计参数下的 ARL）、"
                            "phase1_size（第一阶段样本量建议）、path（单路径演示）、optimize（优化设计）、"
-                           "compare（多图对比）或 nonnormal（非正态能力）")
+                           "compare（多图对比）、nonnormal（非正态能力）或 ml_monitor（机器学习监控）")
     payload = req.get("payload")
     if not isinstance(payload, dict):
         raise _input_error("payload 须为 JSON 对象（与原接口的请求体相同）")

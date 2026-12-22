@@ -662,5 +662,288 @@ class AutoSaveDefaultTests(_TmpHome):
         self.assertNotIn("choice_needed", library.get_prefs())
 
 
+# ====================================================================== 控制图点数上限：不悄悄截断，能只画一段行
+class ControlChartRowRangeTests(_TmpHome):
+    def setUp(self):
+        super().setUp()
+        from spc_lab.studio.store import STORE
+        STORE.clear()
+        rng = np.random.default_rng(1)
+        self.ds = STORE.add("一万行", {"x": rng.normal(10, 0.02, 10000), "stage": np.repeat([1.0, 2.0], 5000)}, "imported")
+
+    def test_too_many_points_says_how_to_plot_part(self):
+        from spc_lab.studio import cc_api
+        from spc_lab.studio.api import InputError
+        for chart in ("imr", "ewma", "cusum"):
+            with self.assertRaises(InputError) as cm:
+                cc_api.control_chart({"dataset": self.ds.id, "chart": chart, "column": "x"})
+            msg = str(cm.exception)
+            self.assertIn("10000 个点", msg)
+            self.assertIn("最多画 5000 个点", msg)
+            self.assertIn("没有替你截掉", msg)
+            self.assertIn("第 5001 到第 10000 行", msg)
+            self.assertEqual(cm.exception.field, "row_from")
+
+    def test_row_range_plots_that_part_with_original_row_numbers(self):
+        from spc_lab.studio import cc_api
+        r = cc_api.control_chart({"dataset": self.ds.id, "chart": "imr", "column": "x", "row_from": 5001, "row_to": 10000})
+        self.assertEqual(r["row_range"], {"from": 5001, "to": 10000, "of": 10000})
+        xs = r["panels"][0]["x"]
+        self.assertEqual(len(xs), 5000)
+        self.assertEqual(str(xs[0]), "5001")
+        self.assertEqual(str(xs[-1]), "10000")
+        self.assertEqual((r["input"]["row_from"], r["input"]["row_to"]), (5001, 10000))   # 报告、项目里能重算
+        # 只填一头
+        r2 = cc_api.control_chart({"dataset": self.ds.id, "chart": "ewma", "column": "x", "row_from": 9001})
+        self.assertEqual(len(r2["panels"][0]["x"]), 1000)
+        # 和直接把这段数据单独拿来画，控制限一样（只是换了行，没有改算法）
+        from spc_lab.studio.store import STORE
+        part = STORE.add("后一半", {"x": self.ds.numeric("x")[5000:]}, "imported")
+        r3 = cc_api.control_chart({"dataset": part.id, "chart": "imr", "column": "x"})
+        self.assertEqual(r["panels"][0]["ucl"], r3["panels"][0]["ucl"])
+        # 全部行等于不填
+        r4 = cc_api.control_chart({"dataset": part.id, "chart": "imr", "column": "x", "row_from": 1, "row_to": 5000})
+        self.assertNotIn("row_range", r4)
+
+    def test_row_range_errors_and_stages(self):
+        from spc_lab.studio import cc_api
+        from spc_lab.studio.api import InputError
+        with self.assertRaises(InputError) as cm:
+            cc_api.control_chart({"dataset": self.ds.id, "chart": "imr", "column": "x", "row_from": 6000, "row_to": 10})
+        self.assertEqual(cm.exception.field, "row_to")
+        with self.assertRaises(InputError) as cm:
+            cc_api.control_chart({"dataset": self.ds.id, "chart": "imr", "column": "x", "row_from": 20000})
+        self.assertEqual(cm.exception.field, "row_from")
+        r = cc_api.control_chart({"dataset": self.ds.id, "chart": "imr", "column": "x", "stage": "stage",
+                                  "row_from": 4001, "row_to": 6000})
+        self.assertEqual([s["n"] for s in r["stages"]], [1000, 1000])
+
+    def test_frontend_sends_row_range_and_shows_note(self):
+        html = (STATIC / "index.html").read_text("utf-8")
+        js = (STATIC / "cc.js").read_text("utf-8")
+        self.assertIn('id="ccRowFrom"', html)
+        self.assertIn('id="ccRowTo"', html)
+        self.assertIn("req.row_from = rf", js)
+        self.assertIn("req.row_to = rt", js)
+        self.assertIn("r.row_range", js)
+
+
+# ====================================================================== 报错带字段名：收起的面板里的框也能展开、定位（φ = 2）
+class FieldNameKeptTests(_TmpHome):
+    def test_path_phi_error_has_field(self):
+        from spc_lab.studio import api
+        with self.assertRaises(api.InputError) as cm:
+            api.path_demo({"process": {"model": "ar1", "phi": 2}})
+        self.assertEqual(cm.exception.field, "phi")
+        self.assertIn("自相关系数 φ", str(cm.exception))
+
+    def test_no_wrapper_drops_field(self):
+        import re as _re
+        studio = STATIC.parent
+        for f in studio.glob("*.py"):
+            src = f.read_text("utf-8")
+            self.assertIsNone(_re.search(r"except \(?ValueError[^\n]*\n\s*raise InputError\(str\(e\)\)\n", src), f.name)
+
+    def test_background_job_error_keeps_field_and_hides_internal_text(self):
+        from spc_lab.studio import jobs
+        j = jobs.start({"kind": "path", "payload": {"process": {"model": "ar1", "phi": 2}}})
+        st = jobs.wait(j["job_id"], 30) if hasattr(jobs, "wait") else None
+        if st is None:
+            t0 = time.time()
+            while True:
+                st = jobs.status({"job_id": j["job_id"]})
+                if st["state"] in ("done", "error", "cancelled") or time.time() - t0 > 30:
+                    break
+                time.sleep(0.05)
+        self.assertEqual(st["state"], "error")
+        self.assertEqual(st["field"], "phi")
+        # 程序错误：网页只看到中文说明和编号，不露英文异常原文
+        jobs.EXTRA_KINDS["rcperf_boom"] = lambda req: {}["no_such_key_abc"]
+        try:
+            with self.assertLogs(level="ERROR"):
+                j = jobs.start({"kind": "rcperf_boom", "payload": {}})
+                t0 = time.time()
+                while True:
+                    st = jobs.status({"job_id": j["job_id"]})
+                    if st["state"] in ("done", "error", "cancelled") or time.time() - t0 > 30:
+                        break
+                    time.sleep(0.05)
+        finally:
+            jobs.EXTRA_KINDS.pop("rcperf_boom", None)
+        self.assertEqual(st["state"], "error")
+        self.assertNotIn("KeyError", st["error"])
+        self.assertNotIn("no_such_key_abc", st["error"])
+        self.assertIn("编号", st["error"])
+        self.assertNotIn("field", st)
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class FieldRevealUiTests(unittest.TestCase):
+    def test_job_error_field_and_label_fallback_expand_collapsed_panel(self):
+        r = run_ui(r"""
+(async () => {
+const out = {};
+if (typeof window.addEventListener !== "function") window.addEventListener = () => {};
+if (typeof document.addEventListener !== "function") document.addEventListener = () => {};
+loadLoose(["jobs.js"]);
+global.fetch = (url, opt) => {
+  const j = url === "/api/jobs/start" ? { job_id: "j1", state: "queued" }
+    : { job_id: "j1", state: "error", error: "自相关系数 φ 须在 -0.99–0.99 之间", code: 400, field: "phi" };
+  return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(j) });
+};
+try { await runJob("path", "/api/path", {}, null); } catch (e) { out.field = e.field; out.msg = e.message; }
+// 收起的面板里的 φ 框：报错不带字段名时按界面标签括号里的说明（自相关系数）找到它
+const P = page("sim", [["length", "序列长度", "300"]], "runPath", "pathMsg", "pathOut");
+const left = P.sec.querySelector(".grid2").children[0];
+const p2 = el("div", { class: "panel" }); p2.append(el("h2", {}, "2. 过程"));
+const d = el("div"); const inp = el("input", { id: "phi", type: "number" }); d.append(el("label", { for: "phi" }, "φ（自相关系数）"), inp); p2.append(d);
+left.append(p2);
+makeCollapsible(p2, { header: p2.firstElementChild, open: false });
+out.before = p2.classList.contains("pu-collapsed");
+P.btn.onclick = () => { busy(P.btn, P.msg, "x"); const e = new Error("自相关系数 φ 须在 -0.99–0.99 之间"); setTimeout(() => fail(P.btn, P.msg, e), 0); };
+P.btn.click(); await settle();
+out.after = p2.classList.contains("pu-collapsed");
+out.focused = document.activeElement === inp;
+out.bad = inp.classList.contains("rs-badfield");
+console.log(JSON.stringify(out));
+})().catch(e => { console.error(e.stack); process.exit(1); });
+""")
+        self.assertEqual(r["field"], "phi")
+        self.assertIn("自相关系数", r["msg"])
+        self.assertTrue(r["before"])
+        self.assertFalse(r["after"])
+        self.assertTrue(r["focused"])
+        self.assertTrue(r["bad"])
+
+
+# ====================================================================== 上传超过 25 MB：先看大小，说清楚
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class UploadSizeUiTests(unittest.TestCase):
+    def test_size_checked_before_upload(self):
+        from spc_lab.studio import importer
+        js = (STATIC / "data.js").read_text("utf-8")
+        self.assertIn(f"const UPLOAD_MAX = {importer.MAX_UPLOAD // (1024 * 1024)} * 1024 * 1024;", js)
+        r = run_ui(r"""
+(async () => {
+const out = {};
+{ const src = fs.readFileSync(dir + "/data.js", "utf8"); const a = src.indexOf("const UPLOAD_MAX"), b = src.indexOf('$("file").onchange');
+  vm.runInThisContext("const dpEn = () => false;\n" + src.slice(a, b) + "\nglobal.dpUploadSizeError = dpUploadSizeError; global.dpUploadNetError = dpUploadNetError;"); }
+out.big = dpUploadSizeError({ name: "大.csv", size: 27 * 1024 * 1024 });
+out.empty = dpUploadSizeError({ name: "空.csv", size: 0 });
+out.ok = dpUploadSizeError({ name: "小.csv", size: 1024 * 1024 });
+out.edge = dpUploadSizeError({ name: "刚好.csv", size: 25 * 1024 * 1024 });
+out.net = dpUploadNetError({ name: "x.csv" });
+console.log(JSON.stringify(out));
+})().catch(e => { console.error(e.stack); process.exit(1); });
+""")
+        self.assertIn("27.0 MB", r["big"])
+        self.assertIn("超过了导入上限 25 MB", r["big"])
+        self.assertIn("拆成几个文件", r["big"])
+        self.assertIn("是空的", r["empty"])
+        self.assertIsNone(r["ok"])
+        self.assertIsNone(r["edge"])
+        self.assertIn("25 MB", r["net"])
+        self.assertNotIn("fetch", r["net"].lower())
+        onchange = js[js.index('$("file").onchange'):js.index('["sheet", "skip", "hasHeader"]')]
+        self.assertLess(onchange.index("dpUploadSizeError(f)"), onchange.index('fetch("/api/data/upload"'))
+
+
+# ====================================================================== 其余：后台任务、图名、导出结果、目录、报错用语
+class MiscPerfStateTests(_TmpHome):
+    def test_ml_monitor_and_path_are_background_jobs(self):
+        from spc_lab.studio import jobs, ml_api
+        self.assertIs(jobs._kind_fn("ml_monitor"), ml_api.ml_monitor)
+        self.assertIn('runJob("ml_monitor", "/api/ml/monitor"', (STATIC / "mlcc.js").read_text("utf-8"))
+        self.assertIn('runJob("path", "/api/path"', (STATIC / "sim.js").read_text("utf-8"))
+
+    def test_ml_monitor_reports_progress(self):
+        from spc_lab.studio import jobs
+        from spc_lab.studio.store import STORE
+        rng = np.random.default_rng(3)
+        ds = STORE.add("三变量", {"a": rng.normal(size=400), "b": rng.normal(size=400), "c": rng.normal(size=400)}, "imported")
+        seen = []
+        from spc_lab.engine import jobctl
+
+        class Tok:
+            cancelled = False
+            detail = None
+
+            def set_progress(self, f, m=None):
+                seen.append(m)
+        with jobctl.use(Tok()):
+            jobs._kind_fn("ml_monitor")({"dataset": ds.id, "columns": ["a", "b", "c"], "method": "knn", "phase1": 200,
+                                         "n_paths": 200})
+        self.assertIn("训练模型", seen)
+        self.assertIn("用自助法定控制限", seen)
+
+    def test_path_and_sweep_interpretation_use_display_names(self):
+        from spc_lab.studio import api
+        from spc_lab.studio.sweep import sweep_api
+        charts = [{"type": "shewhart"}, {"type": "ewma", "lam": 0.1}, {"type": "cusum", "k": 0.5}]
+        r = api.path_demo({"charts": charts, "length": 150, "n_cal": 300, "fault": {"type": "mean_shift", "tau": 50, "delta": 1.5}})
+        zh = json.dumps(r["interpretation"]["zh"], ensure_ascii=False)
+        self.assertNotIn("lambda=", zh)
+        self.assertIn("EWMA（λ=0.1）", zh)
+        self.assertEqual(r["charts"][1]["display"], "EWMA（λ=0.1）")
+        self.assertTrue(r["charts"][1]["name"].startswith("EWMA("))          # 内部名不变（CSV 表头等仍用它）
+        s = sweep_api({"charts": charts, "fault": {"type": "mean_shift"}, "deltas": [0.5, 1.0], "precision": "fast",
+                       "n_runs": 300, "max_runs": 1200, "n_oc": 300, "seed": 3})
+        zh = json.dumps(s["interpretation"]["zh"], ensure_ascii=False)
+        self.assertNotIn("lambda=", zh)
+        self.assertNotIn("CUSUM(k=", zh)
+        self.assertTrue(any(b.get("best", "").startswith(("EWMA(", "CUSUM(", "Shewhart")) for b in s["best"] if b.get("best")))
+
+    def test_tolerance_method_error_in_plain_words(self):
+        from spc_lab.stats import StatsError
+        from spc_lab.stats.tolerance import tolerance_interval as tolerance_intervals
+        x = np.random.default_rng(1).normal(size=30)
+        with self.assertRaises(StatsError) as cm:
+            tolerance_intervals(x, method="nonparametric")
+        self.assertNotIn("exact", str(cm.exception))
+        self.assertIn("Howe 近似", str(cm.exception))
+        with self.assertRaises(StatsError) as cm:
+            tolerance_intervals(x, sides="both")
+        self.assertNotIn("lower", str(cm.exception))
+
+    def test_catalog_uses_post(self):
+        from spc_lab.studio import server
+        js = (STATIC / "data.js").read_text("utf-8")
+        self.assertIn('post("/api/data/catalog", {})', js)
+        self.assertNotIn('getJSON("/api/data/catalog")', js)
+        self.assertIn("/api/data/catalog", server.ROUTES)
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class RoadmapExportResultUiTests(unittest.TestCase):
+    def test_says_exported_only_when_saved(self):
+        r = run_ui(r"""
+(async () => {
+const out = { msgs: [] };
+let next = { ok: false, cancelled: true, name: "a.drawio" };
+global.saveFile = async (blob, name, opts) => Object.assign({ name }, next);
+global.saveResultText = (r) => r.cancelled ? "已取消保存，没有写入文件。" : r.ok ? "已保存到：" + (r.path || r.name) : "文件没有存成：" + r.error;
+global.post = async () => ({ base64: "", mime: "text/xml", filename: "a.drawio" });
+global.RM = { state: { title: "t", nodes: [{ id: "n1" }] } };
+global.rmT = (s) => s; global.rmB64Blob = () => new Blob([""]);
+global.rmMsg = (t, c) => out.msgs.push([t, c || ""]);
+{ const src = fs.readFileSync(dir + "/roadmap.js", "utf8"); const a = src.indexOf("// 保存文件并返回保存结果"), b = src.indexOf("async function rmPng");
+  vm.runInThisContext(src.slice(a, b) + "\nglobal.rmExport = rmExport;"); }
+await rmExport("drawio", null);
+next = { ok: false, error: "磁盘满了" };
+await rmExport("pptx", null);
+next = { ok: true, path: "/x/a.drawio", mode: "dialog" };
+await rmExport("drawio", null);
+console.log(JSON.stringify(out));
+})().catch(e => { console.error(e.stack); process.exit(1); });
+""")
+        m = r["msgs"]
+        self.assertEqual(m[0], ["已取消保存，没有写入文件。", ""])
+        self.assertEqual(m[1][1], "err")
+        self.assertNotIn("已导出", m[0][0] + m[1][0])
+        self.assertIn("已导出 draw.io", m[2][0])
+        self.assertIn("/x/a.drawio", m[2][0])
+        self.assertEqual(m[2][1], "ok")
+
+
 if __name__ == "__main__":
     unittest.main()

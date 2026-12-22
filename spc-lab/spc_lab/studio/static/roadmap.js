@@ -644,10 +644,13 @@ async function rmRelayout(tpl) {
   } catch (e) { rmMsg(e.message, "err"); }
 }
 function rmB64Blob(b64, mime) { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: mime }); }
-function rmDownload(blob, name) {
+// 保存文件并返回保存结果（桌面版弹“存储为”，用户可能取消）：走公共的 saveFile，没有它时（旧页面）才自己下载
+async function rmDownload(blob, name) {
+  if (typeof saveFile === "function") return saveFile(blob, name, { notice: false });
   const url = URL.createObjectURL(blob);
   const a = el("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return { ok: true, mode: "browser", name };
 }
 const rmFileName = () => ((RM.state && RM.state.title) || rmT("技术路线图")).replace(/[\\/:*?"<>|\s]+/g, "_").slice(0, 60) || "roadmap";
 async function rmExport(fmt, btn) {
@@ -657,9 +660,12 @@ async function rmExport(fmt, btn) {
   try {
     if (fmt === "drawio" || fmt === "pptx") {
       const r = await post("/api/roadmap/export", { state: RM.state, format: fmt });
-      rmDownload(rmB64Blob(r.base64, r.mime), r.filename);
-      rmMsg(fmt === "drawio" ? rmT("已导出 draw.io 文件：用 diagrams.net（draw.io）打开，节点、泳道和箭头都能继续编辑。")
-        : rmT("已导出 PowerPoint：16:9 单页，节点是原生形状、箭头是连在形状上的连接线，文字可直接修改。"), "ok");
+      const sv = await rmDownload(rmB64Blob(r.base64, r.mime), r.filename);
+      // 按保存结果写：取消了或没存成就照实说，不写“已导出”
+      if (!sv || !sv.ok) rmMsg(typeof saveResultText === "function" ? saveResultText(sv) : rmT("文件没有存成。"), sv && sv.cancelled ? "" : "err");
+      else rmMsg((fmt === "drawio" ? rmT("已导出 draw.io 文件：用 diagrams.net（draw.io）打开，节点、泳道和箭头都能继续编辑。")
+        : rmT("已导出 PowerPoint：16:9 单页，节点是原生形状、箭头是连在形状上的连接线，文字可直接修改。"))
+        + (typeof saveResultText === "function" ? " " + saveResultText(sv) : ""), "ok");
     } else {
       const svg = rmBuildSvg(RM.state, false), name = rmFileName();
       // 统一导出功能会读取元素的计算样式，所以先把图放进页面（看不见的位置），导出后再拿掉
@@ -668,7 +674,7 @@ async function rmExport(fmt, btn) {
       try {
         if (fmt === "svg") {
           if (typeof downloadSVG === "function") downloadSVG(svg, name);
-          else rmDownload(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }), name + ".svg");
+          else await rmDownload(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }), name + ".svg");
         } else if (typeof FigStyle !== "undefined" && FigStyle && typeof FigStyle.download === "function") {
           await FigStyle.download(svg, name, fmt);
         } else if (typeof exportFigure === "function") {
@@ -690,7 +696,7 @@ async function rmPng(svg, name) {      // 备用：没有统一导出功能时�
     const c = document.createElement("canvas"); c.width = W; c.height = H;
     const g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, W, H); g.drawImage(img, 0, 0, W, H);
     const blob = await new Promise(res => c.toBlob(res, "image/png"));
-    rmDownload(blob, name + ".png");
+    await rmDownload(blob, name + ".png");
   } finally { URL.revokeObjectURL(url); }
 }
 function rmFillSources() {

@@ -501,6 +501,10 @@
       <select id="ccOther"><option value="0.95">95%</option><option value="0.9">90%</option><option value="1">不合并</option></select>
     </div>
     <div id="ccLabelBox"><label for="ccLabel">点的标签列（可不选）</label><select id="ccLabel"></select></div>
+    <div class="row" id="ccRowsBox">
+      <div><label for="ccRowFrom">只画这几行：从第几行（可不填）</label><input id="ccRowFrom" type="number" min="1" step="1" placeholder="第 1 行"></div>
+      <div><label for="ccRowTo">到第几行（可不填）</label><input id="ccRowTo" type="number" min="1" step="1" placeholder="最后一行"></div>
+    </div>
   </div>
   <div class="panel" id="ccRulesPanel">
     <h2>判异规则</h2>

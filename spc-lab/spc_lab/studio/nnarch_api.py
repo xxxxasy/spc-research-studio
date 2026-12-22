@@ -248,7 +248,7 @@ def _train_simulated(req, arch, params, budget, lang):
         spec = ChartSpec(type="library", method="nn_custom", params=dict(params))
         lib = spec.library_chart().train_on_process(process)
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     tol = max(1.0, 0.05 * target)
     cal = calibrate(process, spec, target, tolerance=tol, method="mc_bisect", seed=params["seed"],
                     n_runs=budget["n_cal"], max_runs=2 * budget["n_cal"])
@@ -314,7 +314,7 @@ def _train_dataset(req, arch, params, budget, lang):
     try:
         lib = get_chart("nn_custom", dict(params)).fit(X[:m1])
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     cal = boot_calibrate(lib, X[m1:phase1], target, budget["n_cal"], params["seed"])
     h = float(cal["h"])
     stat = _stat_path(lib, X)

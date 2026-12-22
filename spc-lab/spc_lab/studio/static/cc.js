@@ -267,6 +267,11 @@ function ccRequest() {
       if (k === "attr" || chart === "g") req.p0 = numOrNull("ccP0");
     }
   }
+  if (k !== "pareto") {    // 只画一段行（数据比一张图能画的点多时用）；空着就画全部
+    const rf = numOrNull("ccRowFrom"), rt = numOrNull("ccRowTo");
+    if (rf) req.row_from = rf;
+    if (rt) req.row_to = rt;
+  }
   const grouped = ccSubgrouped(chart);
   if ($("ccLabel").value && (k === "var" || k === "attr" || k === "rare" || (k === "tw" && !grouped))) req.label = $("ccLabel").value;
   const need = (v, msg, field) => { if (!v) { const e = new Error(msg); e.field = field; throw e; } };
@@ -625,6 +630,9 @@ function renderCc(r, out, opts = {}) {
 
 // 不完整子组、自相关：说清楚，并给出下一步的按钮
 function ccNotices(r, out, interactive) {
+  const rr = r.row_range;
+  if (rr && rr.of) out.append(el("p", { class: "small ccnote", "data-noi18n": "1" }, T_(`只画了第 ${rr.from}–${rr.to} 行（数据共 ${rr.of} 行）；横轴是原来的行号。要画别的一段，改“只画这几行”。`,
+    `Only rows ${rr.from}–${rr.to} are plotted (the data have ${rr.of} rows); the x axis shows the original row numbers. Change “Plot only these rows” to plot another part.`)));
   const ms = r.missing;
   if (ms && ms.note) {   // 单值数据有缺失值：说明怎么处理的，可以切换“在缺失处断开 / 跨缺失连接”
     const box = el("div", { class: "ccnote small", "data-noi18n": "1" });

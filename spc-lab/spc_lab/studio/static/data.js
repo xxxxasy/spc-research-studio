@@ -260,11 +260,32 @@ function renderRaw() {
   box.append(el("p", { class: "small" }, `工作表共 ${sh.rows} 行，下面是开头几行（导入时会自动判断哪些列是数字）：`));
   box.append(table(head, body.slice(0, 15), { left: 0 }));
 }
+// 导入文件的大小上限（与 importer.py 的 MAX_UPLOAD 相同）：选了文件先看大小，超了直接说清楚，不传给服务器
+// （服务器看到超限会立刻断开连接，浏览器里只剩一句看不懂的“网络错误”）
+const UPLOAD_MAX = 25 * 1024 * 1024;
+function dpUploadSizeError(f) {
+  const mb = (f.size / 1024 / 1024).toFixed(1);
+  if (!f.size) return dpEn() ? `“${f.name}” is empty (0 bytes). Choose another file.` : `文件“${f.name}”是空的（0 字节），请换一个文件。`;
+  if (f.size <= UPLOAD_MAX) return null;
+  return dpEn()
+    ? `“${f.name}” is ${mb} MB, more than the 25 MB import limit. Split the data into several files and import them one by one, or keep only the columns you need and save it as .xlsx (usually much smaller), then import again.`
+    : `文件“${f.name}”有 ${mb} MB，超过了导入上限 25 MB。请把数据拆成几个文件分别导入，或者只留需要的列、另存为 .xlsx（通常小很多）再导入。`;
+}
+function dpUploadNetError(f) {
+  return dpEn()
+    ? `The file could not be sent to the console (the connection was interrupted). If the file is large (limit 25 MB), make it smaller and try again; otherwise check that the console is still running, reload the page and try again.`
+    : `没能把文件“${f.name}”传给控制台（连接中断了）。如果文件很大（上限 25 MB），请拆小后再试；否则请确认控制台还开着，刷新页面后再试。`;
+}
 $("file").onchange = async () => {
   const f = $("file").files[0]; if (!f) return;
   const msg = $("impMsg"); msg.className = "msg"; msg.textContent = "正在读取文件……"; $("impBox").classList.add("hidden");
+  const tooBig = dpUploadSizeError(f);
+  if (tooBig) { msg.className = "msg err"; msg.textContent = tooBig; $("file").value = ""; return; }
   try {
-    const r = await fetch("/api/data/upload", { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(f.name) }, body: await f.arrayBuffer() });
+    let r;
+    try {
+      r = await fetch("/api/data/upload", { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(f.name) }, body: await f.arrayBuffer() });
+    } catch (e) { throw new Error(dpUploadNetError(f)); }
     const j = await r.json().catch(() => ({ error: `服务器返回 ${r.status}` }));
     if (!r.ok) throw new Error(j.error || `服务器返回 ${r.status}`);
     upload = j; msg.textContent = "";
@@ -624,7 +645,7 @@ function dpRender() { dpRenderBuiltin(); dpRenderSamples(); dpRenderCatalog(); d
 // 兼容旧名字：其他脚本和测试调用 renderCatalog()
 async function renderCatalog() {
   if (!$("dsCatalog")) return;
-  try { DP_CATALOG = await getJSON("/api/data/catalog"); }
+  try { DP_CATALOG = await post("/api/data/catalog", {}); }   // 服务器只有 POST 接口（以前用 GET，页面显示“没有这个页面”）
   catch (e) { const box = $("dsCatalog"); box.innerHTML = ""; box.append(el("p", { class: "msg err" }, e.message)); return; }
   if (DP_CATALOG && Array.isArray(DP_CATALOG.hidden_examples)) { DP_HIDDEN = DP_CATALOG.hidden_examples; renderDatasetList(DATASETS); }
   dpRender();

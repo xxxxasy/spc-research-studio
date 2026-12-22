@@ -291,6 +291,21 @@ def _cal_status(cal: Dict[str, Any]) -> Optional[bool]:
 
 
 def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
+    """智能解读里用界面上的图名（EWMA（λ=0.1）），不露出内部写法 EWMA(lambda=0.1,steady)。
+    只换解读用的那份副本；结果里的 name 不动（网页按 name 对表格加粗）。两张图界面名相同时保留内部名以免分不清。"""
+    charts = r.get("charts") or []
+    disp = {c["name"]: c.get("display") or c["name"] for c in charts if c.get("name")}
+    if len(set(disp.values())) < len(disp):
+        return _interpret_sweep(r)
+    m = lambda n: disp.get(n, n) if isinstance(n, str) else n
+    best = [dict(x, best=m(x.get("best")), ties=[m(t) for t in x.get("ties") or []],
+                 closest_to_target=m(x.get("closest_to_target")),
+                 vs_others=[dict(v, name=m(v.get("name"))) for v in x.get("vs_others") or []])
+            for x in r.get("best") or []]
+    return _interpret_sweep(dict(r, charts=[dict(c, name=m(c.get("name"))) for c in charts], best=best))
+
+
+def _interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
     b = _B()
     charts, deltas, target, tol = r["charts"], r["deltas"], r["target_arl0"], r["tolerance"]
     rel = r.get("rel_tol", tol / target if target else PASS_REL_TOL)
