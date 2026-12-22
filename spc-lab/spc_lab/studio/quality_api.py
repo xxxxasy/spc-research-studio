@@ -7,10 +7,12 @@ from __future__ import annotations
 
 from typing import Any, Dict, List, Optional
 
+import numpy as np
+
 from .. import stats
 from ..stats import capability_ext as cx
 from ..stats import distfit, msa, tolerance
-from .analysis import _col, _labels, _opt_float
+from .analysis import _col, _labels, _opt_float, _spec
 from .api import InputError, _dataset, _num
 from . import quality_interpret as qi
 
@@ -29,7 +31,7 @@ def _subgroup(ds, req: Dict[str, Any]):
 
 def _within(req: Dict[str, Any]) -> str:
     w = req.get("within", "auto")
-    if w not in ("auto", "pooled", "rbar", "sbar", "mr", "median_mr"):
+    if not isinstance(w, str) or w not in ("auto", "pooled", "rbar", "sbar", "mr", "median_mr"):
         raise InputError("组内标准差方法无效")
     return w
 
@@ -40,11 +42,15 @@ def nonnormal(req: Dict[str, Any]) -> Dict[str, Any]:
     ds = _dataset(req)
     x = _col(ds, req.get("column"))
     dist = req.get("dist", "auto")
-    if dist != "auto" and dist not in distfit.DIST_NAMES:
-        raise InputError("未知的分布")
+    if not isinstance(dist, str) or (dist != "auto" and dist not in distfit.DIST_NAMES):
+        raise InputError("未知的分布，请在下拉框里选一种", field="dist")
     dists = req.get("dists") or None
-    if dists is not None and (not isinstance(dists, list) or not all(d in distfit.DIST_NAMES for d in dists)):
-        raise InputError("分布列表无效")
+    if dists is not None and (not isinstance(dists, list)
+                              or not all(isinstance(d, str) and d in distfit.DIST_NAMES for d in dists)):
+        raise InputError("参与比较的分布列表无效", field="dists")
+    xf = x[np.isfinite(x)]
+    if xf.size and float(np.ptp(xf)) == 0:   # 常数列：拟合分布时会出现 log(0)，先说清原因
+        raise InputError("数据没有波动（所有值都相同），无法拟合分布，也算不出过程能力")
     lsl, usl = _opt_float(req, "lsl"), _opt_float(req, "usl")
     try:
         out = cx.nonnormal_capability(x, lsl, usl, dist=dist, dists=dists)
@@ -75,7 +81,7 @@ def sixpack(req: Dict[str, Any]) -> Dict[str, Any]:
     x = _col(ds, req.get("column"))
     groups, size, sub = _subgroup(ds, req)
     try:
-        out = cx.sixpack(x, _opt_float(req, "lsl"), _opt_float(req, "usl"), _opt_float(req, "target"),
+        out = cx.sixpack(x, *_spec(req),
                          groups=groups, size=size, within=_within(req), conf=_num(req, "conf", 0.95, 0.5, 0.999))
     except stats.StatsError as e:
         raise InputError(str(e))
@@ -122,6 +128,9 @@ def gage_nested(req: Dict[str, Any]) -> Dict[str, Any]:
     y = _col(ds, req.get("column"), "测量值列")
     if not req.get("operator"):
         raise InputError("嵌套型研究需要操作员列")
+    for k, what in (("part", "零件列"), ("operator", "操作员列")):
+        if not isinstance(req.get(k), str):
+            raise InputError(f"请选择{what}", field=k)
     if len({req.get("column"), req.get("part"), req.get("operator")}) < 3:
         raise InputError("测量值、零件、操作员须是三个不同的列")
     try:

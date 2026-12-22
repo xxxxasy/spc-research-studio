@@ -29,7 +29,7 @@ from ..engine.path import simulate_path
 from ..engine.process import FaultSpec
 from ..engine.simulate import PURPOSE, Records, make_rng, simulate_run_lengths
 from . import nnarch, nnarch_export
-from .api import InputError, _dataset, _num, parse_fault, parse_process
+from .api import InputError, _dataset, _num, parse_fault, parse_process, obj_field
 
 BUDGET = {"fast": {"n_cal": 300, "n_oc": 300, "seconds": 25.0, "epochs": 200},
           "std": {"n_cal": 1000, "n_oc": 1000, "seconds": 90.0, "epochs": 1000}}
@@ -253,7 +253,7 @@ def _train_simulated(req, arch, params, budget, lang):
     cal = calibrate(process, spec, target, tolerance=tol, method="mc_bisect", seed=params["seed"],
                     n_runs=budget["n_cal"], max_runs=2 * budget["n_cal"])
     h = float(cal["h"])
-    fdict = dict(req.get("fault") or {"type": "mean_shift", "delta": 2.0, "tau": 101})
+    fdict = dict(obj_field(req, "fault", "故障设置") or {"type": "mean_shift", "delta": 2.0, "tau": 101})
     fault = parse_fault(fdict, process=process)
     length = _num(req, "length", 300, 50, 5000, int)
     x = simulate_path(process, length, params["seed"] + 1000, fault)

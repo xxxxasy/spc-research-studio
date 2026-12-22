@@ -89,7 +89,7 @@ def normalize(arch: Any) -> Dict[str, Any]:
         try:
             arch = json.loads(s)
         except json.JSONDecodeError as e:
-            raise NNArchError(f"网络结构不是合法的 JSON：{e.msg}（第 {e.lineno} 行）")
+            raise NNArchError(f"网络结构不是合法的 JSON（第 {e.lineno} 行第 {e.colno} 个字符附近有格式错误）")
     if not isinstance(arch, dict):
         raise NNArchError("网络结构须为 JSON 对象")
     task = arch.get("task", "autoencoder")

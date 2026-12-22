@@ -190,9 +190,11 @@ def _clean(v: Any, n: int, keep_newlines: bool = False) -> str:
 def _int(d: Dict[str, Any], key: str, default: int, lo: int, hi: int) -> int:
     v = d.get(key, default)
     try:
+        if isinstance(v, bool):
+            raise ValueError
         x = int(v)
-    except (TypeError, ValueError):
-        raise InputError(f"{field_name(key)} 须为整数", field=key)
+    except (TypeError, ValueError, OverflowError):   # 列表、文字、无穷大
+        raise InputError(f"{field_name(key)}须为整数", field=key)
     if float(v) != x or not lo <= x <= hi:
         raise InputError(f"{field_name(key)} 须为 {num_text(lo)}–{num_text(hi)} 之间的整数", field=key)
     return x
@@ -352,6 +354,8 @@ def ai_draft_api(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("描述最多 4000 字")
     dim = _int(req, "dim", 1, 1, API_LIMITS["dim"])
     pref = req.get("kind", "auto")
+    if not isinstance(pref, str):
+        raise InputError("写法须为“公式”“代码”或“自动”", field="kind")
     want = {"formula": "请用公式写法（kind=formula）。", "code": "请用代码写法（kind=code）。"}.get(pref, "")
     user = (f"维数 p = {dim}（{'多元' if dim > 1 else '单变量'}）。{want}\n研究者的描述：\n<<<\n{desc}\n>>>")
     convo = user

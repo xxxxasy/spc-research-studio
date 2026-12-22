@@ -36,17 +36,16 @@ from . import plugin_guard
 from . import ai_cache
 from . import privacy
 from . import datapreview
+from . import errmap
 
 STATIC = Path(__file__).resolve().parent / "static"
 log = logging.getLogger("spc_lab.studio.server")
-INTERNAL_ERROR = "计算出错（程序内部错误，编号 {eid}）。请把这个编号和操作步骤告诉开发者；详情已写进日志。"
+INTERNAL_ERROR = errmap.INTERNAL_ERROR
 
 
 def _internal_error(what: str = "") -> Dict[str, Any]:
     """程序错误：完整的出错位置写进日志（带一个短编号），网页只显示通用提示和编号（不回显可能含文件路径的原始信息）。"""
-    eid = secrets.token_hex(4)
-    log.error("请求出错 [%s] %s", eid, what, exc_info=True)
-    return {"error": INTERNAL_ERROR.format(eid=eid), "error_id": eid}
+    return errmap.internal_error(what)
 
 
 def _build_id() -> str:
@@ -66,6 +65,17 @@ def _build_id() -> str:
 
 BUILD_ID = _build_id()
 MAX_BODY = 64 * 1024
+DRAIN_MAX = 256 * 1024 * 1024   # 超过上限的请求体：这么大以内的先读掉丢弃再回 413（免得连接被重置、网页收不到提示）
+BODY_TIMEOUT = 20               # 读请求体时每次等待的秒数：发得比 Content-Length 少的连接 20 秒后关掉
+
+
+def _size_text(n: int) -> str:
+    if n >= 1024 * 1024:
+        v = n / 1024 / 1024
+        return f"{v:.0f} MB" if v >= 10 or v == int(v) else f"{v:.1f} MB"
+    if n >= 1024:
+        return f"{max(1, round(n / 1024))} KB"
+    return f"{n} 字节"
 # 带图片的报告和项目文件可以更大（仍只在本机传输）
 BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
             "/api/project/import": 120 * 1024 * 1024, "/api/report/draft": 4 * 1024 * 1024,
@@ -148,6 +158,7 @@ GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/faults": lambda: {"faults": api.fault_catalog()},
     "/api/causal/templates": causal_api.causal_templates,
     "/api/demo/status": demo.status,   # 在线演示模式（SPC_LAB_DEMO=1）的开关和提示
+    "/api/data/catalog": samples.catalog_api,   # 数据页的公开数据集目录（网页用 GET 读；POST 也照收，见 ROUTES）
     **desktop_io.GET_ROUTES,   # 桌面版：是否在桌面程序里、兜底保存到哪个文件夹
     **privacy.GET_ROUTES,      # 隐私与联网：联网的每一个地方和发送的内容
 }
@@ -203,7 +214,7 @@ class Handler(BaseHTTPRequestHandler):
     def _send(self, code: int, obj: Any = None, body: bytes = b"", ctype: str = "application/json",
               headers: Any = ()) -> None:
         if obj is not None:
-            body = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+            body = errmap.dumps(obj).encode("utf-8")   # NaN / Infinity 换成 null：浏览器的 JSON.parse 不认它们
             ctype = "application/json; charset=utf-8"
         self.send_response(code)
         for k, v in headers:
@@ -215,7 +226,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", CSP)
         self.end_headers()
-        self.wfile.write(body)
+        if self.command != "HEAD":
+            self.wfile.write(body)
 
     def _reply(self, r: "auth.Reply") -> None:
         self._send(r.code, r.obj, body=r.body, ctype=r.ctype, headers=r.headers)
@@ -236,35 +248,96 @@ class Handler(BaseHTTPRequestHandler):
         with auth.request_context(sess):
             self._get(path)
 
+    def do_HEAD(self):
+        """与 GET 相同，只是不发正文（_send 里按 self.command 判断）。"""
+        self.do_GET()
+
+    def _not_allowed(self):
+        if not self._check():
+            return
+        self._discard_body()
+        self.close_connection = True
+        self._send(405, {"error": "不支持这种请求方式（只接受 GET 和 POST）"}, headers=[("Allow", "GET, HEAD, POST"),
+                                                                              ("Connection", "close")])
+
+    do_OPTIONS = do_PUT = do_DELETE = do_PATCH = _not_allowed
+
+    # -------------------------------------------------------------- 请求体
+    def _content_length(self) -> int:
+        try:
+            return int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            return -1
+
+    def _discard_body(self, n: Optional[int] = None) -> None:
+        """把（过大的）请求体读掉丢弃，再回复和关闭连接：直接关闭会让系统向对方发 RST，浏览器只看到“网络错误”，收不到我们的中文提示。
+        太大的（超过 DRAIN_MAX）不读，回复后直接关连接。"""
+        n = self._content_length() if n is None else n
+        if not 0 < n <= DRAIN_MAX:
+            return
+        try:
+            self.connection.settimeout(BODY_TIMEOUT)
+            left = n
+            while left > 0:
+                chunk = self.rfile.read(min(left, 1 << 20))
+                if not chunk:
+                    break
+                left -= len(chunk)
+        except OSError:
+            pass
+
+    def _read_body(self, n: int) -> Optional[bytes]:
+        """读 n 字节的请求体；对方发得比 Content-Length 少、迟迟不发完或中途断开时返回 None（不算程序错误，直接关连接）。"""
+        try:
+            self.connection.settimeout(BODY_TIMEOUT)
+            data = self.rfile.read(n)
+        except OSError:   # 超时（TimeoutError / socket.timeout）、连接被重置等
+            data = b""
+        finally:
+            try:
+                self.connection.settimeout(self.timeout)
+            except OSError:
+                pass
+        if len(data) != n:
+            self.close_connection = True
+            return None
+        return data
+
+    def _too_big(self, n: int, limit: int, what: str = "这次提交的内容") -> None:
+        """413：说清多大、上限多少、怎么办；先把请求体读掉再回复（太大的除外），保证网页收得到这句话。"""
+        self.close_connection = True
+        self._discard_body(n)
+        self._send(413, {"error": f"{what}有 {_size_text(n)}，超过了 {_size_text(limit)} 的上限。"
+                                  "请减少内容（例如少放几张图、分几次提交）后再试。"}, headers=[("Connection", "close")])
+
     def _get(self, path: str) -> None:
         if path in ("/", "/index.html"):
             self._send(200, body=self._index_html(), ctype="text/html; charset=utf-8")
         elif path in GET_ROUTES:
-            self._send(200, GET_ROUTES[path]())
+            self._dispatch(path, GET_ROUTES[path])
         elif _static_file(path) is not None:
             f = _static_file(path)
             self._send(200, body=f.read_bytes(), ctype=STATIC_TYPES[f.suffix])
         else:
             self._send(404, {"error": "没有这个页面"})
 
-    def _upload(self):
+    def _upload(self, path: str):
         """上传文件：请求体是文件原始字节（上限 25 MB），文件名放在 X-Filename 头里（URL 编码）。"""
+        n = self._content_length()
         if not (self.headers.get("Content-Type") or "").startswith("application/octet-stream"):
+            self._discard_body(n)
+            self.close_connection = True
             return self._send(415, {"error": "上传须为文件内容"})
-        try:
-            n = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            n = -1
-        if not 0 < n <= importer.MAX_UPLOAD:
-            return self._send(413, {"error": "文件为空或超过 25 MB"})
+        if n <= 0:
+            self.close_connection = n < 0
+            return self._send(413, {"error": "文件是空的，请重新选择文件"})
+        if n > importer.MAX_UPLOAD:
+            return self._too_big(n, importer.MAX_UPLOAD, "这个文件")
         name = unquote(self.headers.get("X-Filename") or "")[:200]
-        data = self.rfile.read(n)
-        try:
-            self._send(200, api.data_upload(data, name))
-        except ValueError as e:   # InputError 及各模块的输入错误（都是 ValueError 的子类）
-            self._send(400, {"error": str(e)})
-        except Exception:
-            self._send(500, _internal_error(self.path))
+        data = self._read_body(n)
+        if data is None:
+            return
+        self._dispatch(path, lambda: api.data_upload(data, name))
 
     def do_POST(self):
         if not self._check():
@@ -277,41 +350,60 @@ class Handler(BaseHTTPRequestHandler):
         if deny is not None:
             return self._reply(deny)
         with auth.request_context(sess):
-            self._post()
+            self._post(path)
 
-    def _post(self) -> None:
-        if self.path == "/api/data/upload":
-            return self._upload()
-        fn = ROUTES.get(self.path)
+    def _post(self, path: str) -> None:
+        if path == "/api/data/upload":
+            return self._upload(path)
+        fn = ROUTES.get(path)
         if fn is None:
+            self._discard_body()
             return self._send(404, {"error": "没有这个接口"})
+        n = self._content_length()
         if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            self._discard_body(n)
+            self.close_connection = True
             return self._send(415, {"error": "请求须为 JSON"})
+        limit = BIG_BODY.get(path, MAX_BODY)
+        if n <= 0:
+            self.close_connection = n < 0   # 长度写错了：不知道后面还有多少字节，回复后关掉连接
+            return self._send(413, {"error": "请求内容是空的，请刷新页面后再试"})
+        if n > limit:
+            return self._too_big(n, limit)
+        raw = self._read_body(n)
+        if raw is None:   # 请求体没发完：不回复，直接关连接（不算程序错误）
+            return
         try:
-            n = int(self.headers.get("Content-Length") or 0)
-        except ValueError:
-            n = -1
-        if not 0 < n <= BIG_BODY.get(self.path, MAX_BODY):
-            return self._send(413, {"error": "请求体为空或过大"})
+            req = json.loads(raw.decode("utf-8-sig"))   # 带 UTF-8 BOM 的也接受
+        except (ValueError, RecursionError):   # 坏 JSON、不是 UTF-8、嵌套太深
+            return self._send(400, {"error": errmap.BAD_JSON})
+        if not isinstance(req, dict):
+            return self._send(400, {"error": "请求内容须为 JSON 对象，请刷新页面后再试"})
+        self._dispatch(path, lambda: fn(req))
+
+    def _dispatch(self, path: str, call: Callable[[], Any]) -> None:
+        """调用接口函数并回复：输入错误 400（中文说明），程序错误 500（只给编号，详情进日志），见 errmap.classify。"""
         try:
-            req = json.loads(self.rfile.read(n).decode("utf-8"))
-            if not isinstance(req, dict):
-                raise api.InputError("请求须为 JSON 对象")
-            self._send(200, fn(req))
-        except securestore.LockedError:   # 数据已加密但没有数据密钥（例如会话刚失效）
-            self._send(401, {"error": "数据已加密，请先登录", "login": True})
-        except ValueError as e:   # InputError、StatsError、CustomStatError、JSON 解析错误等输入问题
-            f = getattr(e, "field", None)   # 出错的字段名：网页据此把报错贴到对应的输入框旁
-            self._send(400, {"error": str(e), **({"field": f} if isinstance(f, str) and f else {})})
-        except RuntimeError as e:  # 例如校准范围内达不到目标 ARL₀
-            self._send(422, {"error": str(e)})
-        except Exception:  # 程序错误：日志里记详情，网页显示通用提示和错误编号
-            self._send(500, _internal_error(self.path))
+            out = call()
+        except Exception as e:
+            code, obj = errmap.classify(e, path)
+            return self._send(code, obj)
+        try:
+            body = errmap.dumps(out).encode("utf-8")
+        except Exception:   # 结果里有转不成 JSON 的东西：程序错误
+            return self._send(500, _internal_error(path))
+        self._send(200, body=body, ctype="application/json; charset=utf-8")
+
+
+class Server(ThreadingHTTPServer):
+    # 排队等待接受的连接数：默认 5 时同时来二三十个请求（例如并发的扫描、查询任务进度）会有连接被直接重置
+    request_queue_size = 128
+    daemon_threads = True
 
 
 def make_server(port: int = 8765, launch_token: Optional[str] = None) -> ThreadingHTTPServer:
     """launch_token：本次启动的访问令牌（见 auth.py 的“本机启动令牌”）；None 表示不检查（测试和内部调用）。"""
-    httpd = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    httpd = Server(("127.0.0.1", port), Handler)
     httpd.daemon_threads = True
     httpd.launch_token = launch_token or None
     # 启动时顺手删掉过期的 AI 回复缓存（后台做，不拖慢启动）

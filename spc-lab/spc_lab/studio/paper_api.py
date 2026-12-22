@@ -49,7 +49,7 @@ def get_api(req: Dict[str, Any]) -> Dict[str, Any]:
 def save_api(req: Dict[str, Any]) -> Dict[str, Any]:
     d = req.get("paper")
     if not isinstance(d, dict):
-        raise InputError("请求里须有 paper 对象")
+        raise InputError("缺少论文内容，请刷新页面后再试")
     p, notes = paper.save_paper(d)
     return {"paper": p, "numbering": paper.numbering(p), "notes": notes}
 
@@ -72,6 +72,8 @@ def autofill_api(req: Dict[str, Any]) -> Dict[str, Any]:
     if src == "method":
         return paper.autofill_method(mid=req.get("id"), calibration=req.get("calibration"), lang=lang)
     if src == "builtin":
+        if not isinstance(req.get("chart"), str) or not req.get("chart"):
+            raise InputError("请选择一个内置控制图", field="chart")
         return paper.autofill_method(chart=req.get("chart"), lang=lang)
     if src == "health":
         return paper.autofill_health(req.get("result"), req, lang, ran_at)

@@ -47,12 +47,16 @@ def _opt_float(req: Dict[str, Any], key: str) -> Optional[float]:
     v = req.get(key)
     if v is None or v == "":
         return None
+    if isinstance(v, bool):
+        raise InputError(f"{field_name(key)}须为数字", field=key)
     try:
         v = float(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise InputError(f"{field_name(key)}须为数字", field=key)
     if not math.isfinite(v):
-        raise InputError(f"{field_name(key)}须为有限数", field=key)
+        raise InputError(f"{field_name(key)}须为数字（不能是无穷大或“非数”）", field=key)
+    if abs(v) > 1e15:
+        raise InputError(f"{field_name(key)}太大了（绝对值须不超过 10¹⁵），请检查是否多打了几位", field=key)
     return v
 
 
@@ -199,7 +203,7 @@ class _Ctx:
     def __init__(self, req: Dict[str, Any]):
         self.req = req
         self.chart = req.get("chart")
-        if self.chart not in cc.CHARTS:
+        if not isinstance(self.chart, str) or self.chart not in cc.CHARTS:
             raise InputError("请选择控制图类型")
         self.ds = _dataset(req)
         self.rules = _rules(req) if self.chart not in ("run", "pareto") else None

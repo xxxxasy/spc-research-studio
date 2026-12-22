@@ -77,10 +77,41 @@ def _plausible(text: str, enc: str) -> float:
     return good / len(chars)
 
 
+# 带 BOM 的 Unicode 文件（Excel 的“Unicode 文本”是 UTF-16 LE 带 BOM）：先认 UTF-32，再认 UTF-16（UTF-32 LE 的 BOM 以 UTF-16 LE 的 BOM 开头）
+_BOMS = ((b"\xff\xfe\x00\x00", "utf-32"), (b"\x00\x00\xfe\xff", "utf-32"), (b"\xff\xfe", "utf-16"), (b"\xfe\xff", "utf-16"),
+         (b"\xef\xbb\xbf", "utf-8-sig"))
+UNICODE_BOM_ENCODINGS = ("utf-8", "utf-8-sig", "utf-16", "utf-32")
+
+
+def _utf16_guess(data: bytes) -> Optional[str]:
+    """没有 BOM 的 UTF-16：英文、数字为主的表格里，每两个字节就有一个 0。偶数位 / 奇数位的 0 明显偏多时按 UTF-16 试。"""
+    head = data[:4000]
+    if len(head) < 4:
+        return None
+    even, odd = head[0::2], head[1::2]
+    z_even, z_odd = even.count(0) / len(even), odd.count(0) / max(1, len(odd))
+    if z_odd > 0.3 and z_even < 0.05:
+        return "utf-16-le"
+    if z_even > 0.3 and z_odd < 0.05:
+        return "utf-16-be"
+    return None
+
+
 def _decode(data: bytes) -> Tuple[str, str]:
-    enc = "utf-8-sig" if data.startswith(b"\xef\xbb\xbf") else "utf-8"
+    for bom, enc in _BOMS:
+        if data.startswith(bom):
+            try:
+                return data.decode(enc), enc   # utf-16 / utf-32 / utf-8-sig 会自己去掉 BOM
+            except UnicodeDecodeError:
+                break
+    guess = _utf16_guess(data)   # 先于 UTF-8：只有 ASCII 的 UTF-16 文件按 UTF-8 也“解得开”（夹着 NUL）
+    if guess:
+        try:
+            return data.decode(guess), guess
+        except UnicodeDecodeError:
+            pass
     try:
-        return data.decode(enc), enc
+        return data.decode("utf-8"), "utf-8"
     except UnicodeDecodeError:
         pass
     cands: List[Tuple[float, int, str, str]] = []
@@ -159,10 +190,22 @@ def _decimal_commas(rows: List[List[str]], delim: str) -> List[str]:
     return done
 
 
+def _looks_binary(text: str) -> bool:
+    """不可见的控制字符（NUL 等，制表符和换行除外）超过 1%：多半不是文本表格（图片、压缩包、程序文件……）。"""
+    sample = text[:20000]
+    if not sample:
+        return False
+    bad = sum(1 for c in sample if (ord(c) < 32 and c not in "\t\n\r") or 0x7F <= ord(c) < 0xA0)
+    return bad > 0.01 * len(sample)
+
+
 def read_csv(data: bytes) -> Dict[str, Any]:
     text, enc = _decode(data)
     if not text.strip():
         raise ImportError_("文件是空的")
+    if _looks_binary(text):
+        raise ImportError_("这不像文本表格文件（里面有大量不可见字符）。请确认选的是 CSV / TXT 文件；"
+                           "Excel 表格请直接选 .xlsx 文件，或在 Excel 里另存为“CSV UTF-8”再导入")
     # 开头的注释行（# 开头）和空行跳过；之后的内容整段交给 csv 模块（引号里的换行也能读对）
     raw_lines = text.splitlines(keepends=True)
     start, comments = 0, 0
@@ -183,7 +226,8 @@ def read_csv(data: bytes) -> Dict[str, Any]:
             if len(rows) > MAX_RAW_ROWS:
                 raise ImportError_(f"行数超过上限 {MAX_RAW_ROWS}")
     except csv.Error as e:
-        raise ImportError_(f"CSV 格式有问题：{e}")
+        why = "有一个格子的内容太长" if "field larger" in str(e) else "引号没有配对或有特殊字符"
+        raise ImportError_(f"CSV 格式有问题（{why}），读不下去。请在 Excel 里打开后另存为“CSV UTF-8”再导入")
     if not rows:
         raise ImportError_("文件是空的")
     warnings: List[str] = []
@@ -195,7 +239,7 @@ def read_csv(data: bytes) -> Dict[str, Any]:
     later = sum(1 for r in rows if r and r[0].lstrip().startswith("#"))
     if later:
         warnings.append(f"数据中间有 {later} 行以 # 开头，按数据保留（如果是注释，请在“跳过行数”里跳过或删掉后重新导入）")
-    if enc not in ("utf-8", "utf-8-sig"):
+    if enc not in UNICODE_BOM_ENCODINGS:
         warnings.append(f"文件不是 UTF-8 编码，按 {enc} 读取；如果文字是乱码，请在 Excel 里另存为“CSV UTF-8”再导入")
     note = f"编码 {enc}，分隔符：{_NAMES[delim]}"
     if warnings:

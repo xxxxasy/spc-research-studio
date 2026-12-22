@@ -27,7 +27,6 @@ import secrets
 import sys
 import threading
 import time
-import traceback
 from concurrent.futures import Future, ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional
 
@@ -157,16 +156,9 @@ def _evict() -> None:
 
 
 def _error_code(e: BaseException) -> int:
-    """与网页服务（server.py）的同步接口同一套状态码。"""
-    from . import securestore
-    from .api import InputError
-    if isinstance(e, (InputError, json.JSONDecodeError, UnicodeDecodeError)):
-        return 400
-    if isinstance(e, securestore.LockedError):
-        return 401
-    if isinstance(e, RuntimeError):
-        return 422
-    return 500
+    """与网页服务（server.py）的同步接口同一套状态码（见 errmap.classify）。须在 except 块里调用。"""
+    from . import errmap
+    return errmap.classify(e, "后台任务")[0]
 
 
 def _run(job: Job, fn: Callable[[Dict[str, Any]], Dict[str, Any]]) -> None:
@@ -184,15 +176,11 @@ def _run(job: Job, fn: Callable[[Dict[str, Any]], Dict[str, Any]]) -> None:
     except jobctl.JobCancelled:
         with _LOCK:
             job.state = "cancelled"
-    except Exception as e:  # 与同步接口一样把错误告诉网页；程序错误在终端打印详情
-        code = _error_code(e)
-        if code == 500:
-            traceback.print_exc()
-        msg = str(e) if code != 500 else f"计算出错：{type(e).__name__}: {e}"
-        if code == 401:
-            msg = "数据已加密，请先登录"
+    except Exception as e:  # 与同步接口一样把错误告诉网页：输入错误给中文说明，程序错误只给编号，原文和调用栈只进日志
+        from . import errmap
+        code, obj = errmap.classify(e, f"后台任务 {job.kind}")
         with _LOCK:
-            job.state, job.error, job.code = "error", msg, code
+            job.state, job.error, job.code = "error", obj.get("error") or errmap.INTERNAL_ERROR.format(eid="—"), code
     finally:
         job.finished = time.time()
         job.payload = {}
@@ -206,7 +194,7 @@ def _input_error(msg: str):
 def _get(req: Dict[str, Any]) -> Job:
     jid = req.get("job_id")
     if not isinstance(jid, str) or not jid:
-        raise _input_error("缺少任务编号 job_id")
+        raise _input_error("缺少任务编号，请刷新页面后再试")
     with _LOCK:
         job = _JOBS.get(jid)
     if job is None or job.owner != resources.account_key():
@@ -223,7 +211,7 @@ def start(req: Dict[str, Any]) -> Dict[str, Any]:
                            "phase1_size（第一阶段样本量建议）或 path（单路径演示）")
     payload = req.get("payload")
     if not isinstance(payload, dict):
-        raise _input_error("payload 须为 JSON 对象（与原接口的请求体相同）")
+        raise _input_error("任务的计算设置格式不对，请刷新页面后再试")
     if sys.platform == "emscripten":   # 浏览器里的在线演示（Pyodide）没有线程：网页改用同步接口
         return {"sync": True}
     _evict()

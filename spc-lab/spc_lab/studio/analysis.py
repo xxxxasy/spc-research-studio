@@ -23,6 +23,7 @@ def _col(ds: Dataset, name: Any, label: str = "数据列") -> np.ndarray:
     return ds.numeric(name)
 
 
+SPEC_MAX = 1e15   # 规格限、目标值等可选数字的绝对值上限：再大的数在方差、Cpm 里会溢出或算很久，实际测量值不会这么大
 _OPT_LABELS = {"lsl": "规格下限", "usl": "规格上限", "target": "目标值", "lambda": "λ", "event": "事件对应的值"}
 
 
@@ -30,14 +31,36 @@ def _opt_float(req: Dict[str, Any], key: str) -> Optional[float]:
     v = req.get(key)
     if v is None or v == "":
         return None
-    label = _OPT_LABELS.get(key, key)
+    label = _OPT_LABELS.get(key) or field_name(key)
+    if isinstance(v, bool):
+        raise InputError(f"{label}须为数字", field=key)
     try:
         v = float(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         raise InputError(f"{label}须为数字", field=key)
     if not math.isfinite(v):
-        raise InputError(f"{label}须为有限数", field=key)
+        raise InputError(f"{label}须为数字（不能是无穷大或“非数”）", field=key)
+    if abs(v) > SPEC_MAX:   # 1e308 这样的数在方差、平方里会溢出
+        raise InputError(f"{label}太大了（绝对值须不超过 10¹⁵），请检查是否多打了几位", field=key)
     return v
+
+
+def _spec(req: Dict[str, Any]) -> Tuple[Optional[float], Optional[float], Optional[float]]:
+    """读规格下限、上限和目标值，并检查范围：目标值须落在规格限之间（只给一侧时在合格的一侧）。
+    目标值多打或少打一位（例如本该 10.0 写成 74）时直接提示，不去算一个没有意义、还要算很久的 Cpm。"""
+    lsl, usl, target = (_opt_float(req, k) for k in ("lsl", "usl", "target"))
+    for k, v in (("lsl", lsl), ("usl", usl), ("target", target)):
+        if v is not None and abs(v) > SPEC_MAX:
+            raise InputError(f"{_OPT_LABELS[k]}太大了（绝对值须不超过 10¹⁵），请检查是否多打了几位", field=k)
+    if target is not None:
+        if lsl is not None and usl is not None and not lsl <= target <= usl:
+            raise InputError(f"目标值 {target:g} 不在规格下限 {lsl:g} 和上限 {usl:g} 之间，请检查是否填错（例如多打或少打了一位）",
+                             field="target")
+        if usl is not None and lsl is None and target > usl:
+            raise InputError(f"目标值 {target:g} 比规格上限 {usl:g} 还大，请检查是否填错", field="target")
+        if lsl is not None and usl is None and target < lsl:
+            raise InputError(f"目标值 {target:g} 比规格下限 {lsl:g} 还小，请检查是否填错", field="target")
+    return lsl, usl, target
 
 
 def _labels(ds: Dataset, name: Any) -> List[Any]:
@@ -117,6 +140,8 @@ def capability(req: Dict[str, Any]) -> Dict[str, Any]:
     ds = _dataset(req)
     x = _col(ds, req.get("column"))
     sub = req.get("subgroup") or {}
+    if not isinstance(sub, dict):
+        raise InputError("子组设置的格式不对（应为“按列分组”或“固定子组大小”），请刷新页面后再试", field="subgroup")
     groups, size = None, None
     if sub.get("column"):
         groups = _labels(ds, sub["column"])
@@ -134,7 +159,7 @@ def capability(req: Dict[str, Any]) -> Dict[str, Any]:
     if lam is not None and not -5 <= lam <= 5:
         raise InputError("λ 须在 −5 到 5 之间")
     try:
-        out = stats.capability(x, _opt_float(req, "lsl"), _opt_float(req, "usl"), _opt_float(req, "target"),
+        out = stats.capability(x, *_spec(req),
                                groups=groups, size=size, within=within, transform=transform, lam=lam,
                                conf=_num(req, "conf", 0.95, 0.5, 0.999), ci_bound=ci_bound)
     except stats.StatsError as e:
@@ -177,7 +202,7 @@ def _same_column_guard(kind: str, req: Dict[str, Any]) -> None:
 
 def hypothesis_test(req: Dict[str, Any]) -> Dict[str, Any]:
     kind = req.get("test")
-    if kind not in TESTS:
+    if not isinstance(kind, str) or kind not in TESTS:
         raise InputError("不支持的检验")
     _same_column_guard(kind, req)
     alt, conf = _alt(req)
@@ -325,8 +350,8 @@ def forecast(req: Dict[str, Any]) -> Dict[str, Any]:
     ds = _dataset(req)
     x = _col(ds, req.get("column"))
     model = req.get("model")
-    if model not in fc.MODELS:
-        raise InputError("请选择预测模型")
+    if not isinstance(model, str) or model not in fc.MODELS:
+        raise InputError("请选择预测模型", field="model")
     last = req.get("last")
     if last not in (None, ""):
         last = _num(req, "last", None, 4, fc.MAX_N_REG, int)
@@ -456,7 +481,7 @@ def multivariate(req: Dict[str, Any]) -> Dict[str, Any]:
     X = np.column_stack([ds.numeric(c) for c in cols])
     labels = None
     if req.get("label"):
-        if req["label"] not in ds.columns:
+        if not isinstance(req["label"], str) or req["label"] not in ds.columns:
             raise InputError("没有所选的标签列")
         labels = ds.text(req["label"])
     method = req.get("method", "hotelling")
@@ -466,7 +491,7 @@ def multivariate(req: Dict[str, Any]) -> Dict[str, Any]:
     if phase == "phase2":
         ref_rows = _num(req, "ref_rows", None, 3, mv.MAX_ROWS, int)
     elif phase != "phase1":
-        raise InputError("阶段须为 phase1 或 phase2")
+        raise InputError("阶段须为“第一阶段”或“第二阶段”", field="phase")
     try:
         if method == "hotelling":
             out = mv.hotelling(X, cols, phase=phase, ref_rows=ref_rows, alpha=alpha, cov=req.get("cov", "classic"),
@@ -546,7 +571,7 @@ def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
     n = X.shape[0]
     labels = row_labels = None
     if req.get("label"):
-        if req["label"] not in ds.columns:
+        if not isinstance(req["label"], str) or req["label"] not in ds.columns:
             raise InputError("没有所选的故障标签列")
         if req["label"] in cols:
             raise InputError("故障标签列不能同时作为变量列")

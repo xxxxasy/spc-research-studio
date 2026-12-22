@@ -119,7 +119,8 @@ def status() -> Dict[str, Any]:
 
 # ====================================================================== 不开网页服务，直接调用接口
 def _json(obj: Any) -> str:
-    return json.dumps(obj, ensure_ascii=False)
+    from . import errmap
+    return errmap.dumps(obj)
 
 
 def dispatch(method: str, path: str, body: Any = None, filename: str = "") -> Tuple[int, str]:
@@ -159,13 +160,12 @@ def dispatch(method: str, path: str, body: Any = None, filename: str = "") -> Tu
             req = body
         if not isinstance(req, dict):
             raise api.InputError("请求须为 JSON 对象")
-        return 200, _json(fn(req))
-    except ValueError as e:   # InputError、StatsError、JSON 解析错误等输入问题
-        return 400, _json({"error": str(e)})
-    except RuntimeError as e:
-        return 422, _json({"error": str(e)})
-    except Exception:   # 程序错误：日志里记详情，网页显示通用提示和错误编号（不回显可能含路径的原始信息）
-        return 500, _json(server._internal_error(path))
+        out = fn(req)
+    except Exception as e:   # 与网页服务同一套：输入错误 400（中文说明），程序错误 500（只给编号，详情进日志）
+        from . import errmap
+        code, obj = errmap.classify(e, path)
+        return code, _json(obj)
+    return 200, _json(out)
 
 
 def boot() -> Dict[str, Any]:

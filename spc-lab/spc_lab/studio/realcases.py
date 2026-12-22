@@ -356,6 +356,8 @@ def plan_case(ds, req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     if finite.size < 4:
         raise InputError(f"列「{column}」的有效数值太少")
     by = req.get("by") if "by" in req else preset.get("by")
+    if by not in (None, "") and not isinstance(by, str):
+        raise InputError("分组列须从列表里选", field="by")
     chart = req.get("chart") or preset.get("chart")
     size = preset.get("size")
     from . import health

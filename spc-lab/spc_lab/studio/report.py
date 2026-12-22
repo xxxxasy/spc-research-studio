@@ -490,6 +490,8 @@ def _col_out(col) -> Dict[str, Any]:
 def project_export(req: Dict[str, Any]) -> Dict[str, Any]:
     """全部（或指定）数据集的完整内容，供网页写进项目文件。"""
     ids = req.get("datasets")
+    if ids is not None and (not isinstance(ids, list) or not all(isinstance(i, str) for i in ids)):
+        raise InputError("要导出的数据集须为数据集编号列表，请刷新页面后再试", field="datasets")
     out = []
     for info in STORE.list():
         if ids is not None and info["id"] not in ids:

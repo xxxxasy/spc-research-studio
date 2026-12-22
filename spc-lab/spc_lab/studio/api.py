@@ -93,12 +93,86 @@ FIELD_LABELS = {
     "alarm": "报警所在的行", "after": "之后的点数", "bw_scale": "核密度带宽倍数", "h_steps": "预测步数",
     "theta0": "目标中位数 θ₀", "mu": "均值 μ", "sigma": "标准差 σ", "lsl": "规格下限", "usl": "规格上限", "target": "目标值",
     "resolution": "分辨率", "event": "事件对应的值", "label": "标签列", "time": "时间列", "group": "分组列",
+    "process_sd": "过程标准差", "process_var": "过程方差", "reference": "参考值", "delta_hi": "偏移上限",
+    "min_arl0": "最小 ARL₀", "max_arl1": "最大 ARL₁", "dpi": "分辨率（dpi）",
 }
 
 
 def field_name(key: str) -> str:
     """报错里用的字段名：界面上的名字；没有登记的才用字段名本身。"""
     return FIELD_LABELS.get(key, key)
+
+
+def obj_field(d: Dict[str, Any], key: str, label: str, default: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """读一个应为对象（{…}）的字段：没给或 null 时用 default（默认空对象）；给了别的类型时报“…的格式不对”，指出是哪一项。"""
+    v = d.get(key) if isinstance(d, dict) else None
+    if v is None:
+        return dict(default) if default is not None else {}
+    if not isinstance(v, dict):
+        raise InputError(f"{label}的格式不对（应为一组设置，收到的是{type_text(v)}），请刷新页面后再试", field=key)
+    return v
+
+
+def list_field(d: Dict[str, Any], key: str, label: str, default: Optional[list] = None,
+               max_len: Optional[int] = None) -> list:
+    """读一个应为列表的字段：没给或 null 时用 default；给了别的类型或太长时报错，指出是哪一项。"""
+    v = d.get(key) if isinstance(d, dict) else None
+    if v is None:
+        return list(default) if default is not None else []
+    if not isinstance(v, (list, tuple)):
+        raise InputError(f"{label}的格式不对（应为列表，收到的是{type_text(v)}），请刷新页面后再试", field=key)
+    if max_len is not None and len(v) > max_len:
+        raise InputError(f"{label}最多 {max_len} 项（收到 {len(v)} 项）", field=key)
+    return list(v)
+
+
+def str_field(d: Dict[str, Any], key: str, label: str, default: Optional[str] = None,
+              choices: Optional[Any] = None) -> Optional[str]:
+    """读一个应为文字的字段（例如下拉框选项）：没给时用 default；给了数字、列表等时报错；choices 给出时还检查是不是其中之一。"""
+    v = d.get(key, default) if isinstance(d, dict) else default
+    if v is None:
+        v = default
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise InputError(f"{label}的格式不对（应为文字，收到的是{type_text(v)}），请刷新页面后再试", field=key)
+    if choices is not None and v not in choices:
+        raise InputError(f"{label}不是可选的值，请在下拉框里重新选一项", field=key)
+    return v
+
+
+def bool_field(d: Dict[str, Any], key: str, label: str, default: bool = False) -> bool:
+    """读一个开关字段：true / false（也认 0 / 1）；给了文字、列表等时报错。"""
+    v = d.get(key, default) if isinstance(d, dict) else default
+    if v is None:
+        return default
+    if isinstance(v, bool):
+        return v
+    if isinstance(v, (int, float)) and v in (0, 1):
+        return bool(v)
+    raise InputError(f"{label}须为“是”或“否”（收到的是{type_text(v)}），请刷新页面后再试", field=key)
+
+
+def is_key(v: Any) -> bool:
+    """能当选项名 / 字典键用的值（文字）：列表、对象、数字都不算，查表前先用它挡掉。"""
+    return isinstance(v, str)
+
+
+def type_text(v: Any) -> str:
+    """报错里说“收到的是……”：用普通话说类型，不露 Python 的类型名。"""
+    if v is None:
+        return "空值"
+    if isinstance(v, bool):
+        return "是 / 否"
+    if isinstance(v, (int, float)):
+        return "数字"
+    if isinstance(v, str):
+        return "文字"
+    if isinstance(v, (list, tuple)):
+        return "列表"
+    if isinstance(v, dict):
+        return "一组设置"
+    return "别的内容"
 
 
 def _num(d: Dict[str, Any], key: str, default, lo=None, hi=None, kind=float, label: Optional[str] = None):
@@ -124,6 +198,9 @@ def _num(d: Dict[str, Any], key: str, default, lo=None, hi=None, kind=float, lab
         raise InputError(f"{name}须为{'整数' if kind is int else '数字'}", field=key)
     if kind is float and (v != v or v in (float("inf"), float("-inf"))):
         raise InputError(f"{name}须为数字", field=key)
+    if lo is not None and hi is not None and hi < lo:
+        # 上限由数据决定（例如“参考数据行数不能超过数据行数”）而数据太少时，不说“须在 30–1 之间”这种自相矛盾的话
+        raise InputError(f"数据太少：{name.strip()}至少要 {num_text(lo)}，按现有数据最多只能取 {num_text(hi)}。请换一份更长的数据", field=key)
     if (lo is not None and v < lo) or (hi is not None and v > hi):
         raise InputError(f"{name}{range_text(lo, hi)}", field=key)
     return v
@@ -138,8 +215,14 @@ def fault_name(ftype: str) -> str:
 
 
 def parse_process(d: Dict[str, Any]) -> ProcessSpec:
+    if d is None:
+        d = {}
+    if not isinstance(d, dict):
+        raise InputError(f"过程设置的格式不对（应为一组设置，收到的是{type_text(d)}），请刷新页面后再试", field="process")
     model = d.get("model", "iid")
     noise = d.get("noise", "normal")
+    if not is_key(model) or not is_key(noise):
+        raise InputError("过程模型和噪声分布须从下拉框里选", field="process")
     if model not in ("iid", "ar1"):
         raise InputError("过程模型须为“独立同分布”或“AR(1) 自相关”")
     if noise not in NOISE_TYPES:
@@ -177,9 +260,15 @@ def _int_list(d: Dict[str, Any], key: str, label: str) -> Optional[List[int]]:
 def parse_fault(d: Dict[str, Any], delta=None, dim: Optional[int] = None,
                 process: Optional[ProcessSpec] = None) -> FaultSpec:
     """dim / process（可选）：给出时检查 vars 下标范围、多元专用故障与新相关矩阵是否正定。"""
+    if d is None:
+        d = {}
+    if not isinstance(d, dict):
+        raise InputError(f"故障设置的格式不对（应为一组设置，收到的是{type_text(d)}），请刷新页面后再试", field="fault")
     ftype = d.get("type", "none")
+    if not is_key(ftype) or not ftype:
+        raise InputError(f"请在故障下拉框里选一种故障类型（共 {len(FAULT_TYPES)} 种）", field="fault")
     if ftype not in FAULT_TYPES:
-        raise InputError(f"不认识的故障类型「{ftype}」：请在故障下拉框里选一种（共 {len(FAULT_TYPES)} 种）")
+        raise InputError(f"不认识的故障类型「{ftype[:40]}」：请在故障下拉框里选一种（共 {len(FAULT_TYPES)} 种）", field="fault")
     if process is not None:
         dim = process.dim
     vars_ = _int_list(d, "vars", "指定变量")
@@ -331,14 +420,18 @@ def _plugins_autoload() -> None:
 
 
 def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
+    if not isinstance(d, dict):
+        raise InputError(f"控制图设置的格式不对（每张图应为一组设置，收到的是{type_text(d)}），请刷新页面后再试", field="charts")
     ctype = d.get("type")
-    if ctype not in ("shewhart", "ewma", "cusum", "library"):
+    if not is_key(ctype) or ctype not in ("shewhart", "ewma", "cusum", "library"):
         raise InputError("控制图须为 shewhart、ewma、cusum 或控制图库中的方法")
     residual = bool(d.get("residual", False))
     if residual and process.model != "ar1":
         raise InputError("残差图只用于 AR(1) 过程")
     if ctype == "library":
         method, params = d.get("method"), d.get("params") or {}
+        if not is_key(method):
+            raise InputError("控制图库中没有这个方法", field="charts")
         if method not in REGISTRY and str(method).startswith("custom_"):
             _custom_autoload()
         elif method not in REGISTRY:
@@ -363,7 +456,10 @@ def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
 
 
 def _charts(req: Dict[str, Any], process: ProcessSpec) -> List[ChartSpec]:
-    charts = [parse_chart(c, process) for c in req.get("charts", [])]
+    raw = list_field(req, "charts", "控制图列表")
+    if len(raw) > LIMITS["charts"]:
+        raise InputError(f"一次最多比较 {LIMITS['charts']} 个控制图", field="charts")
+    charts = [parse_chart(c, process) for c in raw]
     if not charts:
         raise InputError("请至少选择一个控制图")
     if len(charts) > LIMITS["charts"]:
@@ -435,7 +531,7 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     """校准 → 独立在控验证 → 各偏移下的失控 ARL（调用论文级实验引擎）。"""
     process = parse_process(req.get("process", {}))
     charts = _charts(req, process)
-    fault_req = req.get("fault", {"type": "mean_shift"})
+    fault_req = obj_field(req, "fault", "故障设置", {"type": "mean_shift"})
     ftype = fault_req.get("type", "mean_shift")
     if ftype == "none":
         raise InputError("ARL 评价需要选择一种故障类型")

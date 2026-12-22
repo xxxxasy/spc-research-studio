@@ -112,7 +112,7 @@ def save_api(req: Dict[str, Any]) -> Dict[str, Any]:
         card["front"] = front
         card.setdefault("source", front.get("source") or "manual")
     else:
-        raise InputError("请给出卡片内容（card 或 markdown）")
+        raise InputError("请给出卡片内容")
     c = K.save_card(card, card.get("source") or "manual")
     return {"card": K._brief(c), "saved": c["id"], "distilled": K.distilled_status()}
 

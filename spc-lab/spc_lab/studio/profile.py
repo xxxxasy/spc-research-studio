@@ -441,7 +441,10 @@ def save_api(req: Dict[str, Any]) -> Dict[str, Any]:
             keys = {it["key"] for it in new}
             p["params"] = [it for it in p["params"] if it["key"] not in keys] + new
         else:
-            item = dict(req.get("item") or {})
+            item = req.get("item") or {}
+            if not isinstance(item, dict):
+                raise InputError("要保存的条目格式不对（应为一组设置），请刷新页面后再试", field="item")
+            item = dict(item)
             iid = req.get("id") or item.get("id")
             if iid:
                 idx = next((i for i, it in enumerate(p[section]) if it["id"] == iid), None)

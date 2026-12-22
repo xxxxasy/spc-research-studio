@@ -668,7 +668,7 @@ def graph_to_equations(graph: Dict[str, Any]) -> str:
     nodes = graph.get("nodes") or []
     edges = graph.get("edges") or []
     if not isinstance(nodes, list) or not isinstance(edges, list):
-        raise CausalError("图的格式不对：nodes 与 edges 须为列表")
+        raise CausalError("图的格式不对：变量和连线须为列表，请刷新页面后再试")
     if not nodes:
         raise CausalError("图里还没有变量")
     if len(nodes) > LIMITS["variables"]:
@@ -686,7 +686,9 @@ def graph_to_equations(graph: Dict[str, Any]) -> str:
     for e in edges:
         if not isinstance(e, dict) or e.get("nonlinear") or e.get("coef") is None:
             continue
-        a, b = str(e.get("from", "")).strip(), str(e.get("to", "")).strip()
+        if not isinstance(e.get("from"), str) or not isinstance(e.get("to"), str):
+            raise CausalError("有一条连线的起点或终点没有选变量")
+        a, b = e["from"].strip(), e["to"].strip()
         if a not in seen or b not in seen:
             raise CausalError(f"边 {a} → {b} 连到了不存在的变量")
         try:
@@ -782,7 +784,7 @@ def parse_faults(fault: Any, model: Model, n: int) -> List[Dict[str, Any]]:
         if not 0 < prob <= 1:
             raise CausalError("尖峰概率须在 (0, 1] 之间")
         for r in roots:
-            r = str(r or "").strip()
+            r = r.strip() if isinstance(r, str) else ""
             if r not in model.index:
                 raise CausalError(f"故障根因「{r}」不是模型里的变量" if r else "请选择故障根因变量")
             out.append({"root": r, "type": ftype, "delta": delta, "tau": tau, "period": period, "prob": prob,

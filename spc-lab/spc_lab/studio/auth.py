@@ -108,6 +108,8 @@ def check_password_policy(pw: Any) -> str:
         raise AuthError(f"密码最多 {MAX_PASSWORD} 个字符")
     if len(set(pw)) < 3:
         raise AuthError("密码太简单（至少要有 3 个不同的字符）")
+    if any(unicodedata.category(c) == "Cc" for c in pw):   # NUL、换行、制表符等：网页的密码框里几乎没法再输入
+        raise AuthError("密码不能包含换行、制表符等控制字符")
     return pw
 
 

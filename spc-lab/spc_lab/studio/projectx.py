@@ -457,7 +457,7 @@ def _b64bytes(s: Any, what: str) -> bytes:
 def build_zip(req: Dict[str, Any]) -> Dict[str, Any]:
     proj = req.get("project")
     if not isinstance(proj, dict) or proj.get("format") != "spc-lab-project":
-        raise InputError("缺少项目内容（project）")
+        raise InputError("缺少项目内容，请重新选择项目文件")
     lang = "en" if req.get("lang") == "en" else "zh"
     figs = req.get("figures") or []
     if not isinstance(figs, list) or len(figs) > MAX_FIGURES:

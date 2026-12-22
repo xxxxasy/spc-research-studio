@@ -21,7 +21,7 @@ from ..engine.path import chart_on_path, simulate_path
 from ..engine.process import FaultSpec, ProcessSpec
 from ..engine.simulate import PURPOSE, calibrate_h, judge_ic, make_rng, simulate_run_lengths
 from . import interpret
-from .api import LIMITS, InputError, _charts, _dataset, _num, parse_fault, parse_process
+from .api import LIMITS, InputError, _charts, _dataset, _num, parse_fault, parse_process, obj_field
 
 LOC_PURPOSE = 11          # 定位评价用的随机流，与校准/验证/失控评价分开
 MAX_LOC_PATHS = 1000
@@ -154,7 +154,7 @@ def _paired(a: RunLengths, b: RunLengths) -> Optional[Dict[str, Any]]:
 def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
     process = parse_process(req.get("process", {}))
     charts = _charts(req, process)
-    fault_req = req.get("fault", {"type": "mean_shift"})
+    fault_req = obj_field(req, "fault", "故障设置", {"type": "mean_shift"})
     ftype = fault_req.get("type", "mean_shift")
     if ftype == "none":
         raise InputError("对比需要选择一种故障类型")
@@ -336,6 +336,8 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     cols = req.get("columns") or []
     if isinstance(cols, str):
         cols = [cols]
+    if not isinstance(cols, list) or not all(isinstance(c, str) for c in cols):
+        raise InputError("请从列表里选择数值列", field="columns")
     if not cols or len(cols) > MAX_COLS:
         raise InputError(f"请选择 1–{MAX_COLS} 个数值列")
     for c in cols:

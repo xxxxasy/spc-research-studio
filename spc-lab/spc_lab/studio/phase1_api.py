@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Sequence
 from ..charts import REGISTRY
 from ..engine import estimated, vsi
 from ..engine.process import FAULT_EXTRA_FIELDS
-from .api import InputError, LIMITS, _charts, _num, parse_chart, parse_fault, parse_process
+from .api import InputError, LIMITS, _charts, _num, parse_chart, parse_fault, parse_process, obj_field, is_key
 from . import interpret
 
 # 计算量的单位：一条第二阶段路径推进一步、每个变量算一次（≈ 每秒 1000 万个单位，因机器而异）
@@ -103,16 +103,27 @@ def _display(c, full: bool = False) -> str:
 
 
 def _settings(req: Dict[str, Any], dim: int) -> Dict[str, Any]:
+    d = dict(obj_field(req, "phase1", "第一阶段设置") or {})
+    # 先在接口层检查类型（引擎里直接 int() / float()，给了列表、文字、NaN 会变成英文报错或程序错误）
+    for k, default, kind, label in (("m", 50, int, "第一阶段子组数（或个体观测数）m"), ("n", 1, int, "子组大小 n"),
+                                    ("eps", 0.1, float, "容许偏低比例 ε"), ("p", 0.1, float, "风险概率 p")):
+        if d.get(k) is None:
+            d.pop(k, None)
+        else:
+            d[k] = _num(d, k, default, kind=kind, label=label)
+    for k, label in (("sigma_est", "σ 估计方法"), ("limits", "控制限方法")):
+        if d.get(k) is not None and not is_key(d[k]):
+            raise InputError(f"{label}须从下拉框里选", field="phase1")
     try:
-        return estimated.parse_settings(req.get("phase1") or {}, dim)
+        return estimated.parse_settings(d, dim)
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field="phase1")
 
 
 def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
     process = parse_process(req.get("process", {}))
     charts = _charts(req, process)
-    fault_req = req.get("fault", {"type": "mean_shift"})
+    fault_req = obj_field(req, "fault", "故障设置", {"type": "mean_shift"})
     ftype = fault_req.get("type", "mean_shift")
     if ftype == "none":
         raise InputError("ARL 评价需要选择一种故障类型")
@@ -123,8 +134,8 @@ def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
     extra = {k: v for k, v in faults[0].to_dict().items() if k in FAULT_EXTRA_FIELDS or k == "drift_period"}
     target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
     precision = req.get("precision", "fast")
-    if precision not in estimated.PRECISION:
-        raise InputError("精度须为“快速”“标准”或“精细”")
+    if not is_key(precision) or precision not in estimated.PRECISION:
+        raise InputError("精度须为“快速”“标准”或“精细”", field="precision")
     st = _settings(req, process.dim)
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     names = [_display(c) for c in charts]
@@ -158,8 +169,8 @@ def phase1_size(req: Dict[str, Any]) -> Dict[str, Any]:
     crit = req.get("criterion", "sdarl")
     level = _num(req, "level", 0.1, 0.01, 1.0)
     precision = req.get("precision", "fast")
-    if precision not in estimated.PRECISION:
-        raise InputError("精度须为“快速”“标准”或“精细”")
+    if not is_key(precision) or precision not in estimated.PRECISION:
+        raise InputError("精度须为“快速”“标准”或“精细”", field="precision")
     try:
         out = estimated.phase1_size(process, chart, target, st, crit, level, _num(req, "seed", 1, 0, 2**31 - 1, int),
                                     precision, m_max=_num(req, "m_max", 5000, 10, 20000, int))
@@ -170,7 +181,22 @@ def phase1_size(req: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+_VSI_NUMS = (("lam", float, "平滑系数 λ"), ("h", float, "控制限 h"), ("w", float, "警戒限 w"),
+             ("d1", float, "放宽档的抽样间隔 d1"), ("d2", float, "加紧档的抽样间隔 d2"),
+             ("n0", int, "固定间隔图的样本量 n0"), ("n1", int, "放宽档的样本量 n1"), ("n2", int, "加紧档的样本量 n2"),
+             ("states", int, "状态数"))
+
+
 def vsi_api(req: Dict[str, Any]) -> Dict[str, Any]:
+    req = dict(req)
+    for k, kind, label in _VSI_NUMS:   # 先检查类型（引擎里直接 int() / float()）；null 当作没填，用默认值
+        if req.get(k) is None:
+            req.pop(k, None)
+        else:
+            req[k] = _num(req, k, None, kind=kind, label=label)
+    for k, label in (("chart", "控制图"), ("start", "起始档位")):
+        if req.get(k) is not None and not is_key(req[k]):
+            raise InputError(f"{label}须从下拉框里选", field=k)
     try:
         s = vsi.parse(req)
     except ValueError as e:

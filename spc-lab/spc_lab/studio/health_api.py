@@ -116,7 +116,7 @@ def confirm(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("请求格式不对")
     choices = req.get("choices")
     if not isinstance(choices, dict):
-        raise InputError("请给出要采纳的建议（choices）")
+        raise InputError("请先勾选要采纳的建议")
     meta = req.get("meta")
     name = ""
     if not isinstance(meta, dict) or not meta_learner.clean_meta(meta):

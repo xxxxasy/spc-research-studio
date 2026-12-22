@@ -306,7 +306,7 @@ def catalog_api(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
 # ====================================================================== 参数解析
 def _structure(req: Dict[str, Any]) -> Dict[str, Any]:
     key = req.get("structure")
-    if key not in BY_KEY:
+    if not isinstance(key, str) or key not in BY_KEY:
         raise InputError("请选择一种预设结构")
     return BY_KEY[key]
 
@@ -535,8 +535,10 @@ def _fault(s: Dict[str, Any], raw: Any, n: int, p: int, names: List[str]) -> Opt
     if not isinstance(raw, dict) or raw.get("type") in (None, "", "none"):
         return None
     ftype = raw["type"]
+    if not isinstance(ftype, str):
+        raise InputError("请在故障下拉框里选一种故障类型", field="fault")
     if ftype not in s["faults"]:
-        raise InputError(f"“{s['name_zh']}”不支持故障类型 {FAULT_NAMES.get(ftype, (ftype,))[0]}")
+        raise InputError(f"“{s['name_zh']}”不支持故障类型 {FAULT_NAMES.get(ftype, (ftype[:40],))[0]}", field="fault")
     g = lambda k, d, lo=None, hi=None, kind=float: _num({k: raw.get(k, d)}, k, d, lo, hi, kind)  # noqa: E731
     f = {"type": ftype, "delta": g("delta", 1.0, -100, 100), "tau": g("tau", max(1, n // 2), 1, n, int),
          "drift_period": g("drift_period", 50.0, 1, 1e6), "period": g("period", 20.0, 2, 1e6),

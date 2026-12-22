@@ -313,7 +313,7 @@ KIND_LABELS = {"plan": "研究方案", "paper": "文献", "note": "论文笔记"
 
 def _kind(req: Dict[str, Any]) -> str:
     k = req.get("kind")
-    if k not in CLEANERS:
+    if not isinstance(k, str) or k not in CLEANERS:
         raise InputError("条目类型须为 研究方案、文献、论文笔记、实验记录、待办 之一")
     return k
 
@@ -339,7 +339,7 @@ def _decorate(e: Dict[str, Any]) -> Dict[str, Any]:
 def list_api(req: Dict[str, Any]) -> Dict[str, Any]:
     """全部条目（可按类型筛选）+ 项目信息 + 固定的选项与规范要点。"""
     kind = req.get("kind")
-    if kind is not None and kind not in CLEANERS:
+    if kind is not None and (not isinstance(kind, str) or kind not in CLEANERS):
         raise InputError("条目类型不对")
     with _lock:
         data = _load()
@@ -878,7 +878,7 @@ def markdown_api(req: Dict[str, Any]) -> Dict[str, Any]:
             raise InputError("找不到这个条目")
         return {"name": _md_name(e).split("/")[-1], "text": markdown(e)}
     kind = req.get("kind")
-    if kind is not None and kind not in CLEANERS:
+    if kind is not None and (not isinstance(kind, str) or kind not in CLEANERS):
         raise InputError("条目类型不对")
     chosen = [e for e in data["entries"] if kind is None or e.get("kind") == kind]
     if not chosen:

@@ -25,10 +25,12 @@ def _model(req: Dict[str, Any]) -> causal.Model:
         if req.get("model") is not None:
             return causal.from_spec(req["model"])
         if req.get("text") is not None:
+            if not isinstance(req["text"], str):
+                raise InputError("结构方程须为文字，每行写成「变量 = 表达式」", field="text")
             return causal.parse_text(req["text"], req.get("kind") or None)
     except CausalError as e:
         raise InputError(str(e))
-    raise InputError("请填写结构方程（text）或模型（model）")
+    raise InputError("请填写结构方程（每行写成「变量 = 表达式」）或画出因果图", field="text")
 
 
 def _fault(req: Dict[str, Any]) -> Any:

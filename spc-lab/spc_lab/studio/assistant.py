@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 import os
 import re
 import socket
@@ -363,7 +364,7 @@ class Settings:
                     pass
                 return False
             provider = req.get("provider", self.provider)
-            if provider not in PROVIDERS:
+            if not isinstance(provider, str) or provider not in PROVIDERS:
                 raise InputError("请从列表里选择 AI 服务")
             if "base_url" in req:
                 raw_base = str(req.get("base_url") or "")
@@ -882,7 +883,28 @@ def _net_error(e: urllib.error.URLError) -> AssistantError:
         return AssistantError(netsafe.friendly_error(e, "AI 服务"))
     if isinstance(reason, TimeoutError) or "timed out" in str(reason):
         return AssistantError("AI 服务响应超时，请稍后再试（或检查网络和接口地址）")
-    return AssistantError(f"连不上 AI 服务（{reason}）。请检查网络和接口地址；本机服务请确认已经启动。")
+    logging.getLogger("spc_lab.studio.assistant").info("连不上 AI 服务：%s", reason)   # 英文原文只进日志
+    return AssistantError(f"连不上 AI 服务（{_net_reason_zh(reason)}）。请检查网络和接口地址；本机服务请确认已经启动。")
+
+
+def _net_reason_zh(reason: Any) -> str:
+    """常见的连接失败原因换成中文（不把 [Errno 111] Connection refused 这样的原文给用户）。"""
+    import errno
+    import socket
+    no = getattr(reason, "errno", None)
+    text = str(reason)
+    if isinstance(reason, ConnectionRefusedError) or no == errno.ECONNREFUSED or "refused" in text.lower():
+        return "对方拒绝连接：接口地址或端口不对，或者本机的 AI 服务没有启动"
+    if isinstance(reason, socket.gaierror) or "Name or service not known" in text or "nodename nor servname" in text \
+            or "getaddrinfo" in text:
+        return "找不到这个服务器：请检查接口地址里的网址拼写和网络连接"
+    if isinstance(reason, ConnectionResetError) or no == errno.ECONNRESET:
+        return "连接被对方中断"
+    if no in (errno.ENETUNREACH, errno.EHOSTUNREACH) or "unreachable" in text.lower():
+        return "网络不通：请检查网络连接"
+    if "ssl" in text.lower() or "certificate" in text.lower():
+        return "加密连接（SSL）建立失败"
+    return "网络连接失败"
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -1358,7 +1380,7 @@ def explain(req: Dict[str, Any]) -> Dict[str, Any]:
     """把一个已算好的结果交给 AI 写一段解读；不调用任何工具，只能用结果里的数字。"""
     demo.guard("ai", AssistantError)   # 在线演示：不提供 AI
     kind = req.get("kind")
-    if kind not in EXPLAIN_KINDS:
+    if not isinstance(kind, str) or kind not in EXPLAIN_KINDS:
         raise InputError("不支持的解读类型")
     lang = "en" if req.get("lang") == "en" else "zh"
     result = req.get("result")
@@ -1465,7 +1487,7 @@ def list_models(req: Dict[str, Any] = None) -> Dict[str, Any]:
     req = req or {}
     s = SETTINGS
     provider = req.get("provider") or s.provider
-    if provider not in PROVIDERS:
+    if not isinstance(provider, str) or provider not in PROVIDERS:
         raise InputError("请从列表里选择 AI 服务")
     info = PROVIDERS[provider]
     out: Dict[str, Any] = {"provider": provider, "provider_label": info["label"], "models": []}

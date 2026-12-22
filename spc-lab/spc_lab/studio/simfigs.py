@@ -42,7 +42,7 @@ from ..engine.charts import ChartSpec, make_chart_state
 from ..engine.path import chart_on_path, simulate_path
 from ..engine.process import IC, FaultSpec, ProcessSpec, ProcessState
 from ..engine.simulate import calibrate_h, make_rng, simulate_records, simulate_run_lengths
-from .api import LIMITS, InputError, _charts, _num, field_name, parse_fault, parse_process, range_text, bad_request
+from .api import LIMITS, InputError, _charts, _num, field_name, parse_fault, parse_process, range_text, bad_request, obj_field
 
 FIGURES = ("arl", "heatmap", "tuning", "rldist", "delay", "calib", "mv")
 P_ARL, P_GRID, P_RL, P_DELAY, P_CONV, P_MV, P_PATH = 71, 72, 73, 74, 75, 76, 77
@@ -124,7 +124,7 @@ class _Ctx:
     def __init__(self, req: Dict[str, Any]):
         self.process = parse_process(req.get("process", {}))
         self.charts = _charts(req, self.process)
-        f = dict(req.get("fault") or {})
+        f = dict(obj_field(req, "fault", "故障设置"))
         if f.get("type", "none") == "none":
             f["type"] = "mean_shift"
         self.fault_req = f

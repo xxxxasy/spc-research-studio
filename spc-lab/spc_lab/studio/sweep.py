@@ -39,7 +39,7 @@ from ..engine.calibrate import METHODS, METHOD_NOTES, arl_markov, calibrate, cal
 from . import parallel
 # 随机流用途：31 失控扫描、32 δ = 0 在控复核、33 循环稳态（与校准、验证、对比页分开；定义在 parallel.py）
 from .parallel import SWEEP_IC_PURPOSE, SWEEP_PURPOSE, SWEEP_STEADY_PURPOSE  # noqa: F401
-from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process
+from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process, obj_field, is_key
 from .compare import _paired
 from .interpret import _B, _f
 from ..engine.simulate import PASS_K_SE, PASS_REL_TOL, pass_rule_text
@@ -103,7 +103,7 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
     t0 = time.time()
     process = parse_process(req.get("process", {}))
     charts = _charts(req, process)
-    fault_req = dict(req.get("fault") or {"type": "mean_shift"})
+    fault_req = dict(obj_field(req, "fault", "故障设置") or {"type": "mean_shift"})
     fault_req.pop("deltas", None)
     ftype = fault_req.get("type", "mean_shift")
     fault_req["type"] = ftype
@@ -118,10 +118,10 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
     if steady == "cyclic" and tau <= 1:
         raise InputError("循环稳态需要故障起点 τ > 1（建议 τ ≥ 50）")
     method = req.get("method", "mc_bisect")
-    if method not in METHODS:
+    if not is_key(method) or method not in METHODS:
         raise InputError("校准方法须为 mc_bisect（蒙特卡洛二分）、robbins_monro（随机逼近）或 markov_chain（马尔可夫链）")
     precision = req.get("precision", "std")
-    if precision not in PRESETS:
+    if not is_key(precision) or precision not in PRESETS:
         raise InputError("精度须为 fast、std 或 fine")
     pre = PRESETS[precision]
     target = _num(req, "target_arl0", default_target(process), 10, LIMITS["target_arl0"])
