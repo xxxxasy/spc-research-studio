@@ -211,9 +211,13 @@ class RunTests(TempHome):
 
     def test_design_arl0(self):
         ds = self.labelled()
-        self.assertAlmostEqual(realcases.run_api({"dataset": ds.id, "chart": "ewma"})["arl0"]["arl"], 500.0)
+        rw = realcases.run_api({"dataset": ds.id, "chart": "ewma"})
+        # 按图上的时变限算出的值（稳态约 500，Lucas & Saccucci 1990）
+        self.assertAlmostEqual(rw["arl0"]["arl"], rw["result"]["estimates"]["arl0"])
+        self.assertAlmostEqual(rw["arl0"]["arl"], 500.0, delta=10)
         r = realcases.run_api({"dataset": ds.id, "chart": "cusum"})
-        self.assertAlmostEqual(r["arl0"]["arl"], 370.0)
+        self.assertAlmostEqual(r["arl0"]["arl"], r["result"]["estimates"]["arl0"])   # 图上的马尔可夫链值（约 368.5）
+        self.assertAlmostEqual(r["arl0"]["arl"], 370.0, delta=5)
         self.assertEqual((r["request"]["k"], r["request"]["h"]), (0.5, 4.77))
         imr = realcases.run_api({"dataset": ds.id})["arl0"]["arl"]
         self.assertAlmostEqual(imr, 91.75, delta=0.01)      # 西方电气 4 条（规则 2 为 8 点）：Champ & Woodall 1987
@@ -259,7 +263,7 @@ class RunTests(TempHome):
         r = realcases.run_api({"dataset": wd["id"]})
         self.assertEqual(r["plan"]["chart"], "c")
         self.assertTrue(any("过度离散" in t for t in r["diagnosis"]["zh"]))
-        self.assertTrue(any("正态近似" in t for t in r["diagnosis"]["zh"]))
+        self.assertTrue(any("按泊松分布算" in t for t in r["diagnosis"]["zh"]))
 
     def test_routes_registered(self):
         for path in ("/api/case/datasets", "/api/case/open", "/api/case/run"):

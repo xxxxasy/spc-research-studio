@@ -17,6 +17,8 @@ JQT 38:349）：
   - 只用规则 1（3σ）：370.4；西方电气 4 条（规则 2 为 8 点）：91.75（Champ & Woodall 1987 的马尔可夫链精确值，stats/runrules.PRESET_ARL）；
   - EWMA λ = 0.2、L = 2.962：约 500（Lucas & Saccucci 1990, Technometrics 32:1, 表 3）；
   - 双侧表格 CUSUM k = 0.5、h = 4.77：约 370（Montgomery,《统计质量控制导论》第 6 版 §9.1.3）。
+  EWMA / CUSUM 优先用控制图结果里按实际控制限算出的值（estimates.arl0，EWMA 为时变限），上面两个数只在没有时兜底。
+  C 图按泊松(c̄) 计算：只用规则 1 时精确求和，其他规则组合用逐点模拟（poisson_c_arl0）。
 
     POST /api/case/datasets  {}                                    → {builtin, public, mine, library, hidden, checked}
                              每项有出处（source）、许可（license）、规模（rows、cols、size）、变量（variables）、建议的分析（suggest）
@@ -55,6 +57,14 @@ CASE_PRESETS: Dict[str, Dict[str, Any]] = {
     "nist_bj_series_f": {"column": "yield", "chart": "imr", "phase1": 35,
                          "zh": "前 35 批估计控制限；负自相关让移动极差偏大、控制限偏宽。",
                          "en": "The first 35 batches estimate the limits; negative autocorrelation widens them."},
+    "nist_josephson_cryothermometry": {"column": "counts", "chart": "imr",
+                                       "zh": "列名叫 counts，但这是低温计的整数电压读数，不是缺陷计数：方差只有均值的约 0.0006 倍，"
+                                             "远小于泊松计数应有的 1 倍，C 图的控制限会宽约 120 倍。所以画 I-MR 图；读数只取少数几个值，"
+                                             "注意测量分辨率让移动极差只有几档。",
+                                       "en": "The column is called counts, but these are integer voltage readings of a cryothermometer, not defect counts: "
+                                             "the variance is about 0.0006 times the mean instead of about 1 for Poisson counts, so c-chart limits "
+                                             "would be about 120 times too wide. An I-MR chart is used; the readings take only a few values, so the "
+                                             "moving ranges come in a few steps."},
     "nab_machine_temperature": {"column": "value", "chart": "ewma", "phase1": 500, "size": 4,
                                 "label_col": "in_anomaly_window",
                                 "zh": "每 4 个点取均值（共 5000 个子组）画 EWMA 图，前 500 个子组（约前 2000 行，在第一个异常窗口之前）估计控制限。"
@@ -368,10 +378,18 @@ def plan_case(ds, req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
             chart = "xbar_r" if per <= 9 else "xbar_s"
             reasons_zh.append(f"列 {by} 像子组编号（{k} 组，每组约 {per:.0f} 个），用 {'X̄-R' if chart == 'xbar_r' else 'X̄-S'} 图。")
             reasons_en.append(f"Column {by} looks like a subgroup id ({k} groups of about {per:.0f}); {'X̄-R' if chart == 'xbar_r' else 'X̄-S'} chart.")
-        elif disc.get("kind") == "count" and (_COUNT_RE.search(column) or disc.get("distinct", 99) <= 40):
+        elif disc.get("kind") == "count" and (_COUNT_RE.search(column) or disc.get("distinct", 99) <= 40) \
+                and (disc.get("dispersion") is None or disc["dispersion"] >= UNDER_DISPERSION):
             chart = "c"
             reasons_zh.append(f"{column} 是非负整数（计数），用 C 图（每行一个检验单位）。")
             reasons_en.append(f"{column} holds non-negative integers (counts); c chart, one inspection unit per row.")
+        elif disc.get("kind") == "count" and (_COUNT_RE.search(column) or disc.get("distinct", 99) <= 40):
+            chart = "imr"
+            vm = disc["dispersion"]
+            reasons_zh.append(f"{column} 是非负整数，但方差只有均值的 {vm:.2g} 倍（泊松计数应约为 1 倍）：更像整数化的测量读数，"
+                              "不是缺陷计数，C 图的控制限会过宽，改用 I-MR 图。")
+            reasons_en.append(f"{column} holds non-negative integers, but its variance is only {vm:.2g} times its mean (about 1 for Poisson counts): "
+                              "these look like rounded measurements rather than defect counts, so c-chart limits would be far too wide; I-MR chart.")
         else:
             chart = "imr"
             reasons_zh.append("每行一个观测值，用 I-MR 图（单值-移动极差）。")
@@ -445,10 +463,50 @@ def _chart_req(ds, plan: Dict[str, Any]) -> Dict[str, Any]:
 # 时间加权图在默认设置下的在控 ARL₀（出处见模块说明）
 EWMA_ARL0 = 500.0
 CUSUM_ARL0 = 370.0
+# 计数数据的方差 / 均值（泊松时约为 1）：低于 UNDER_DISPERSION 时不按计数画 C 图；诊断里低于它或高于 OVER_DISPERSION 时提示
+UNDER_DISPERSION = 0.5
+OVER_DISPERSION = 1.5
+_POIS_CACHE: Dict[Any, Dict[str, Any]] = {}
+
+
+def _pois_sf_cdf(lam: float, hi: float, lo: float) -> float:
+    """泊松(λ) 落在 (lo, hi) 之外（严格大于 hi 或严格小于 lo）的概率，对数空间逐项求和。"""
+    top = int(math.floor(hi)) + 1
+    js = np.arange(0, max(top, 1))
+    logp = js * math.log(lam) - lam - np.array([math.lgamma(j + 1) for j in js])
+    inside = np.exp(logp)[(js >= lo - 1e-12) & (js <= hi + 1e-12)].sum()
+    return float(max(0.0, 1.0 - inside))
+
+
+def poisson_c_arl0(cbar: float, tests: List[int], params: Optional[Dict[int, Dict[str, float]]] = None) -> Dict[str, Any]:
+    """C 图（控制限 c̄ ± kσ，σ = √c̄，下限截到 0）在泊松(c̄) 在控数据上的 ARL₀。只有规则 1 时精确求和，
+    其他规则组合用与判异完全相同的逐点模拟（2 万次，标准化值取 (X − c̄)/√c̄）。"""
+    from ..stats import runrules as RR
+    P = params or RR.normalize_params(None)
+    tests = sorted({int(t) for t in tests})
+    key = (round(float(cbar), 9), tuple(tests), repr(sorted((t, sorted(P[t].items())) for t in tests)))
+    if key in _POIS_CACHE:
+        return dict(_POIS_CACHE[key])
+    k = float(P[1]["k"])
+    sd = math.sqrt(cbar)
+    if tests == [1]:
+        pr = _pois_sf_cdf(cbar, cbar + k * sd, max(0.0, cbar - k * sd))
+        out = {"arl": 1.0 / pr if pr > 0 else float("inf"), "se": 0.0, "method": "exact"}
+    else:
+        out = RR.simulate_arl(tests, P, reps=20000, seed=20261222,
+                              sampler=lambda rng, n: (rng.poisson(cbar, n) - cbar) / sd)
+    _POIS_CACHE[key] = dict(out)
+    while len(_POIS_CACHE) > 100:
+        _POIS_CACHE.pop(next(iter(_POIS_CACHE)))
+    return out
 
 
 def design_arl0(plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, Any]:
-    """这张图（所选判异规则）在正态、参数已知、独立时的在控 ARL₀ 和出处。"""
+    """这张图（所选判异规则）在在控、参数已知、各点独立时的 ARL₀ 和出处（计量图按正态，C 图按泊松）。"""
+    est = res.get("estimates") if isinstance(res.get("estimates"), dict) else {}
+    ea = est.get("arl0")
+    if plan["chart"] in ("ewma", "cusum") and isinstance(ea, (int, float)) and ea > 0:
+        return {"arl": float(ea), "source": "chart"}        # 图上按实际控制限算出的值（EWMA 为时变限）
     a = res.get("arl0")
     if isinstance(a, dict) and isinstance(a.get("arl"), (int, float)) and a["arl"] > 0:
         return {"arl": float(a["arl"]), "source": "chart"}
@@ -460,6 +518,14 @@ def design_arl0(plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, Any]:
     p0 = (res.get("panels") or [{}])[0]
     rules = res.get("rules") if isinstance(res.get("rules"), dict) else {}
     tests = p0.get("tests") or rules.get("tests") or RR.PRESETS["we"]
+    if plan["chart"] == "c" and isinstance(est.get("center"), (int, float)) and est["center"] > 0:
+        try:
+            pn = rules.get("name") if rules.get("name") in RR.PRESETS else (res.get("rules_set") or "we")
+            P = RR.normalize_params(rules.get("params") or None, tests, preset=pn if pn in RR.PRESETS else None)
+            a = poisson_c_arl0(float(est["center"]), list(tests), P)
+            return {"arl": float(a["arl"]), "source": "poisson", "method": a.get("method"), "se": a.get("se")}
+        except Exception:   # 退回正态近似
+            pass
     try:
         a = RR.in_control_arl(tests, rules.get("params") or {})
         arl = float(a["arl"])
@@ -510,15 +576,18 @@ def diagnose(ds, plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, List[st
     da = design_arl0(plan, res)
     arl0 = da["arl"]
     approx = da["source"] == "normal approximation"
-    a0 = f"{arl0:.0f}" + ("（计数数据只是正态近似）" if approx else "")
-    a0e = f"{arl0:.0f}" + (" (a normal approximation for counts)" if approx else "")
+    pois = da["source"] == "poisson"
+    a0 = f"{arl0:.0f}" + ("（计数数据只是正态近似）" if approx else "（按泊松分布算）" if pois else "")
+    a0e = f"{arl0:.0f}" + (" (a normal approximation for counts)" if approx else " (computed for Poisson counts)" if pois else "")
+    cond = "泊松、独立、参数已知" if pois else "正态、独立、参数已知"
+    cond_en = "Poisson, independent, known parameters" if pois else "normal, independent, known parameters"
     if n2:
         expected = n2 / arl0
         if ph2:
             zh.append(f"第二阶段：{n2} 个{unit_zh}里有 {len(ph2)} 个报警，第一次在第 {ph2[0]['label']} 个{unit_zh}。"
-                      f"过程受控时（正态、独立、参数已知）按这张图的在控 ARL₀≈{a0} 只该有约 {expected:.2g} 次误报"
+                      f"过程受控时（{cond}）按这张图的在控 ARL₀≈{a0} 只该有约 {expected:.2g} 次误报"
                       + ("；报警明显偏多，说明过程变了，或控制限的前提（独立、正态、合理子组）不成立。" if len(ph2) > 3 * max(expected, 1) else "。"))
-            en.append(f"Phase II: {len(ph2)} of {n2} {unit_en} signal, first at {ph2[0]['label']}. With ARL₀≈{a0e} for the chosen rules about "
+            en.append(f"Phase II: {len(ph2)} of {n2} {unit_en} signal, first at {ph2[0]['label']}. With ARL₀≈{a0e} for the chosen rules ({cond_en}) about "
                       f"{expected:.2g} false alarms are expected" + ("; far more signals mean the process changed or the chart's "
                       "assumptions (independence, normality, rational subgroups) fail." if len(ph2) > 3 * max(expected, 1) else "."))
         else:
@@ -538,11 +607,32 @@ def diagnose(ds, plan: Dict[str, Any], res: Dict[str, Any]) -> Dict[str, List[st
             en.append(f"Lag-1 autocorrelation r₁ = {r1:.2f}: the data are not independent; {'positive' if r1 > 0 else 'negative'} autocorrelation makes the limits "
                       f"{'too narrow (more false alarms)' if r1 > 0 else 'too wide (slower detection)'}. Fit ARIMA on Forecast and chart the residuals.")
     if plan["chart"] == "c":
-        d = health.discreteness(x)
-        disp = d.get("dispersion")
-        if disp and disp > 1.5:
-            zh.append(f"方差 / 均值 = {disp:.2f}，明显大于 1（过度离散）：C 图会误报偏多，可以改用 Laney U′ 图。")
-            en.append(f"Variance / mean = {disp:.2f} (over-dispersion): the c chart over-signals; consider a Laney U′ chart.")
+        # 统一口径：第一阶段（估计控制限用的那段）的样本方差 / 均值；泊松时约为 1
+        x1 = ds.numeric(plan["column"])[:m]
+        x1 = x1[np.isfinite(x1)]
+        vm = float(x1.var(ddof=1) / x1.mean()) if x1.size > 1 and x1.mean() > 0 else None
+        sz = res["estimates"].get("dispersion") if isinstance(res.get("estimates"), dict) else None
+        szt = f"；图上的离散比 σ_z（按移动极差估计，≈1 正常）= {sz:.2f}" if isinstance(sz, (int, float)) else ""
+        szte = f"; the chart's dispersion ratio σ_z (from moving ranges, about 1 is normal) = {sz:.2f}" if isinstance(sz, (int, float)) else ""
+        if vm is not None and vm > OVER_DISPERSION:
+            zh.append(f"第一阶段方差 / 均值 = {vm:.2f}，明显大于泊松应有的 1（过度离散）{szt}：C 图会误报偏多，可以改用 Laney U′ 图。")
+            en.append(f"Phase I variance / mean = {vm:.2f}, well above 1 for Poisson counts (over-dispersion){szte}: the c chart over-signals; consider a Laney U′ chart.")
+        elif vm is not None and vm < UNDER_DISPERSION:
+            zh.append(f"第一阶段方差 / 均值 = {vm:.2g}，远小于泊松应有的 1（欠离散）{szt}：这多半不是缺陷计数而是测量读数，"
+                      "C 图控制限会过宽、几乎不会因单点报警；建议改用 I-MR 图（或 Laney U′ 图）。")
+            en.append(f"Phase I variance / mean = {vm:.2g}, far below 1 for Poisson counts (under-dispersion){szte}: these are probably "
+                      "measurements rather than defect counts, and c-chart limits are far too wide; use an I-MR chart (or Laney U′).")
+        elif vm is not None:
+            zh.append(f"第一阶段方差 / 均值 = {vm:.2f}（泊松应约为 1）{szt}：泊松假设大致成立。")
+            en.append(f"Phase I variance / mean = {vm:.2f} (about 1 for Poisson){szte}: the Poisson assumption looks reasonable.")
+        xa = ds.numeric(plan["column"])
+        xa = xa[np.isfinite(xa)]
+        va = float(xa.var(ddof=1) / xa.mean()) if xa.size > 1 and xa.mean() > 0 else None
+        if vm is not None and vm <= OVER_DISPERSION and va is not None and va > OVER_DISPERSION and xa.size > x1.size:
+            zh.append(f"不过全部 {xa.size} 个点的方差 / 均值 = {va:.2f}：第二阶段的波动比第一阶段大，可能出现了过度离散，"
+                      "或过程在第二阶段变了；若长期都如此，可改用 Laney U′ 图。")
+            en.append(f"All {xa.size} points give variance / mean = {va:.2f}: Phase II varies more than Phase I, which may be "
+                      "over-dispersion or a change in Phase II; if it persists, consider a Laney U′ chart.")
     lab = plan.get("label_col")
     if lab and lab in ds.columns:
         y = ds.numeric(lab)

@@ -1,11 +1,30 @@
 """上线前数值核对（num 组）的回归测试：每条都先复现问题，再验证修正后的数值。
 全部用固定种子的模拟数据或手算参照，不联网。"""
 import math
+import os as _os
+import shutil as _shutil
+import tempfile as _tempfile
 import unittest
 
 import numpy as np
 
 from spc_lab.stats import alarm as A
+
+_HOME = {}
+
+
+def setUpModule():
+    _HOME["old"] = _os.environ.get("SPC_LAB_HOME")
+    _HOME["tmp"] = _tempfile.mkdtemp()
+    _os.environ["SPC_LAB_HOME"] = _HOME["tmp"]
+
+
+def tearDownModule():
+    if _HOME.get("old") is None:
+        _os.environ.pop("SPC_LAB_HOME", None)
+    else:
+        _os.environ["SPC_LAB_HOME"] = _HOME["old"]
+    _shutil.rmtree(_HOME.get("tmp", ""), ignore_errors=True)
 
 
 class AlarmCalibrationTests(unittest.TestCase):
@@ -280,6 +299,107 @@ class GlmTukeyTests(unittest.TestCase):
         txt = str(interpret.glm(o))
         self.assertIn("最小二乘均值", txt)
         self.assertNotIn("只是近似", txt)
+
+
+class RealCaseTests(unittest.TestCase):
+    """发现 5、9、10：约瑟夫森读数被当计数画 C 图；EWMA 诊断的 ARL₀ 与图上不一致；C 图 ARL₀ 用正态近似、离散度口径不一。"""
+
+    def _run(self, key):
+        from spc_lab.studio import realcases
+        o = realcases.open_api({"kind": "builtin", "key": key})
+        return realcases.run_api({"dataset": o["dataset"]["id"]})
+
+    def test_josephson_not_c_chart(self):
+        o = self._run("nist_josephson_cryothermometry")
+        self.assertEqual(o["plan"]["chart"], "imr")
+        sig = o["result"]["estimates"]["sigma"]
+        self.assertLess(sig, 2.0)            # 数据本身的 σ 约 1；C 图时 σ = √2898 ≈ 54
+
+    def test_underdispersed_counts_auto_imr(self):
+        from spc_lab.studio import realcases
+        from spc_lab.studio.store import STORE
+        rng = np.random.default_rng(1)
+        x = np.round(1000 + rng.normal(0, 1.5, 120))          # 整数“计数”列，但方差远小于均值
+        from collections import OrderedDict
+        ds = STORE.add("rc_num_counts", OrderedDict([("defect_count", x)]), "imported", {})
+        plan = realcases.plan_case(ds, {})
+        self.assertEqual(plan["chart"], "imr")
+        self.assertTrue(any("泊松" in t for t in plan["reasons"]))
+
+    def test_ewma_arl0_from_chart(self):
+        o = self._run("nab_machine_temperature")
+        self.assertAlmostEqual(o["arl0"]["arl"], o["result"]["estimates"]["arl0"], places=6)
+        self.assertTrue(any("494" in t for t in o["diagnosis"]["zh"]))
+
+    def test_c_chart_poisson_arl0_and_dispersion(self):
+        from spc_lab.studio import realcases as RC
+        c = 15.7333333333333
+        self.assertAlmostEqual(RC.poisson_c_arl0(c, [1])["arl"], 293.6953, places=3)     # 审查里的精确值
+        a = RC.poisson_c_arl0(c, [1, 2], {1: {"k": 3.0}, 2: {"n": 8}})
+        self.assertLess(abs(a["arl"] - 138.10), 4 * a["se"] + 0.5)   # 自写马尔可夫链 138.10
+        o = self._run("nist_wafer_defects")
+        self.assertEqual(o["arl0"]["source"], "poisson")
+        txt = " ".join(o["diagnosis"]["zh"])
+        self.assertIn("第一阶段方差 / 均值 = 1.28", txt)
+        self.assertIn("全部 25 个点的方差 / 均值 = 1.58", txt)     # 两种口径都写明是哪一段
+
+    def test_runrules_normal_unchanged(self):
+        from spc_lab.stats import runrules as RR
+        a = RR.simulate_arl([1, 2], RR.normalize_params(None, [1, 2], preset="we"), reps=4000, seed=1)
+        b = RR.simulate_arl([1, 2], RR.normalize_params(None, [1, 2], preset="we"), reps=4000, seed=1,
+                            sampler=lambda rng, n: rng.standard_normal(n))
+        self.assertEqual(a["arl"], b["arl"])
+
+
+class NestedRRTests(unittest.TestCase):
+    """发现 8：嵌套数据每人都从 0 开始编号也会被提示“像交叉设计”。"""
+
+    def _gen(self, rng, crossed):
+        y, pt, op = [], [], []
+        parts = rng.normal(0, 2, 5)
+        for i in range(3):
+            oi = rng.normal(0, 0.5)
+            own = parts if crossed else rng.normal(0, 2, 5)
+            for j in range(5):
+                for _ in range(3):
+                    y.append(10 + oi + own[j] + rng.normal(0, 0.3))
+                    pt.append(j)
+                    op.append("O%d" % i)
+        return y, pt, op
+
+    def test_flag_only_when_same_parts(self):
+        from spc_lab.stats import msa
+        rng = np.random.default_rng(4)
+        nested = sum(msa.gauge_rr_nested(*self._gen(rng, False))["crossed_like"] for _ in range(200))
+        crossed = sum(msa.gauge_rr_nested(*self._gen(rng, True))["crossed_like"] for _ in range(50))
+        self.assertLess(nested / 200, 0.04)          # 旧：100%
+        self.assertGreater(crossed / 50, 0.9)
+        o = msa.gauge_rr_nested(*self._gen(rng, False))
+        self.assertTrue(o["labels_reused"])
+
+    def test_nested_text_neutral(self):
+        from spc_lab.stats import msa
+        from spc_lab.studio import quality_interpret as QI
+        rng = np.random.default_rng(7)
+        for _ in range(10):
+            o = msa.gauge_rr_nested(*self._gen(rng, False))
+            if not o["crossed_like"]:
+                break
+        txt = str(QI.gage_nested(o))
+        self.assertNotIn("交叉型量具 R&R", txt)
+        self.assertIn("嵌套设计", txt)
+
+
+class AlarmShortReferenceTests(unittest.TestCase):
+    """发现 12：参考段很短时，“参数已知”的 ARL₀ 校准不再准确，需要提示。"""
+
+    def test_short_reference_warns(self):
+        from spc_lab.studio import interpret
+        rng = np.random.default_rng(3)
+        X = rng.normal(size=(200, 2))
+        o = A.explain(X, ["a", "b"], ref_rows=40, alarm=150, window=60)
+        txt = str(interpret.alarm(o))
+        self.assertIn("参考数据只有 40 行", txt)
 
 
 if __name__ == "__main__":

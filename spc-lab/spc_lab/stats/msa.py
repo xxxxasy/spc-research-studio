@@ -218,10 +218,26 @@ def gauge_rr_nested(y: Any, part: Sequence[Any], operator: Sequence[Any], tolera
     n = ns.pop()
     if n < 2:
         raise StatsError("每个零件至少要重复测量 2 次（破坏性试验时用同一批次内非常相近的样品作为“重复”）")
-    # 每名操作员测的零件标签完全相同：看起来像交叉设计（同一批零件被每个人都测过）。嵌套设计的标签只需在操作员内区分，
-    # 所以不直接拒绝，只提示用户确认（若确是同一零件，应改用交叉型 R&R）。
+    # 每名操作员测的零件标签完全相同，这在嵌套数据里很常见（每人各自从 1 开始编号），本身不说明是交叉设计。
+    # 只有同一编号在不同操作员下的读数明显一致（把操作员当区组、编号当处理，对单元均值做双因素方差分析，
+    # 编号效应 p < 0.01）时，才像是同一批零件被每个人都测过，提示改用交叉型 R&R。
     label_sets = [frozenset(str(p_) for p_ in c) for c in cells.values()]
-    crossed_like = len(set(label_sets)) == 1 and a >= 2
+    labels_reused = len(set(label_sets)) == 1 and a >= 2
+    crossed_like = False
+    p_label = None
+    if labels_reused:
+        lab_order = [str(p_) for p_ in next(iter(cells.values()))]
+        M = np.array([[float(np.mean(dict((str(k_), v_) for k_, v_ in c.items())[lb])) for lb in lab_order]
+                      for c in cells.values()])                       # a × b 单元均值，按编号对齐
+        gm = M.mean()
+        ss_l = a * float(np.sum((M.mean(axis=0) - gm) ** 2))
+        ss_r = float(np.sum((M - M.mean(axis=1, keepdims=True) - M.mean(axis=0, keepdims=True) + gm) ** 2))
+        df_l, df_r = b - 1, (a - 1) * (b - 1)
+        if df_r > 0 and ss_r > 0:
+            p_label = float(f_sf((ss_l / df_l) / (ss_r / df_r), df_l, df_r))
+            crossed_like = p_label < 0.01
+        elif ss_l > 0:
+            p_label, crossed_like = 0.0, True
     Y = np.array([[c[p_] for p_ in c] for c in cells.values()])          # a × b × n
     grand = float(Y.mean())
     mo = Y.mean(axis=(1, 2))
@@ -262,7 +278,8 @@ def gauge_rr_nested(y: Any, part: Sequence[Any], operator: Sequence[Any], tolera
              ("总变异", "Total variation", var_total)]
     components = _pct_components(comps, var_total, tol, k)
     ndc = int(math.floor(math.sqrt(2) * math.sqrt(var_part) / math.sqrt(var_grr))) if var_grr > 0 else None
-    return {"design": "nested", "crossed_like": bool(crossed_like),
+    return {"design": "nested", "crossed_like": bool(crossed_like), "labels_reused": bool(labels_reused),
+            "p_same_label": r(p_label, 4) if p_label is not None else None,
             "operators": [str(o) for o in O], "n_operators": a, "parts_per_operator": b, "replicates": n,
             "n": int(a * b * n), "k": k, "tolerance": tol, "process_sd": process_sd, "anova": table,
             "components": components, "ndc": ndc, "pct_study_grr": components[0]["pct_study_var"],

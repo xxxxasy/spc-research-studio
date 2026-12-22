@@ -297,8 +297,10 @@ def gage_nested(r: Dict[str, Any]) -> Dict[str, Any]:
     b.headline(f"嵌套型量具 R&R：%研究变异 = {_f(pct, 1)}%，{word[0]}（AIAG：< 10% 好，10–30% 视用途，> 30% 不行）。",
                f"Nested gauge R&R: %study variation = {_f(pct, 1)}%, {word[1]} (AIAG: < 10% good, 10–30% depends, > 30% not acceptable).", lvl)
     if r.get("crossed_like"):
-        b.check(False, f"每名操作员测的零件编号完全相同（{r.get('parts_per_operator')} 个）：数据看起来是交叉设计",
-                f"Every operator measured the same part labels ({r.get('parts_per_operator')}): the data look like a crossed design")
+        pz = f"，同编号读数一致性检验 p = {_f(r.get('p_same_label'), 4)}" if r.get("p_same_label") is not None else ""
+        pe = f", same-label agreement test p = {_f(r.get('p_same_label'), 4)}" if r.get("p_same_label") is not None else ""
+        b.check(False, f"每名操作员测的零件编号完全相同（{r.get('parts_per_operator')} 个），而且同一编号在不同操作员下的读数明显一致{pz}：数据看起来是交叉设计",
+                f"Every operator measured the same part labels ({r.get('parts_per_operator')}) and readings with the same label agree across operators{pe}: the data look like a crossed design")
         b.add("cautions", "如果这些编号确实是同一批零件、每个人都测过（非破坏性测量），这是交叉设计，应改用“交叉型量具 R&R”："
                           "嵌套模型把同一零件在不同操作员下当成不同零件，零件 × 操作员交互作用会混进再现性和零件间变异，结果不对。"
                           "只有当编号只是在每名操作员内部重新编号（破坏性试验，各人测的是不同的样品）时，嵌套结果才适用。",
@@ -308,6 +310,11 @@ def gage_nested(r: Dict[str, Any]) -> Dict[str, Any]:
               "renumbered within each operator (destructive tests, different samples per person).")
         if b.level == "good":
             b.level = "warn"
+    elif r.get("labels_reused"):
+        b.add("findings", "各操作员的零件都用同一套编号，但同一编号在不同操作员下的读数并不比随机更一致，"
+                          "符合“每人各自编号、测的是不同样品”的嵌套设计，按嵌套模型分析。",
+              "All operators use the same part labels, but readings with the same label agree no better than chance, which fits a nested "
+              "design with labels renumbered per operator; the nested model is used.")
     if r.get("pct_tol_grr") is not None:
         b.check(r["pct_tol_grr"] <= 30, f"%公差 = {_f(r['pct_tol_grr'], 1)}%", f"%tolerance = {_f(r['pct_tol_grr'], 1)}%")
     if r.get("ndc") is not None:
