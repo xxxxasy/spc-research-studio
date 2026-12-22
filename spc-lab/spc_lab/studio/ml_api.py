@@ -27,6 +27,7 @@ import numpy as np
 
 from ..charts import REGISTRY, get_chart
 from ..charts.ml_calib import calibrate_scores, tail_h
+from ..engine import jobctl
 from .api import InputError, _dataset, _num
 
 MAX_COLS = 10
@@ -256,7 +257,7 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
     try:
         chart = get_chart(method, params)
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     if p < getattr(chart, "min_dim", 1):
         raise InputError(f"{chart.title}需要至少 {chart.min_dim} 个变量")
     tr_idx = np.arange(n_tr)
@@ -264,6 +265,8 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
     if cap and n_tr > cap:
         tr_idx = np.unique(np.round(np.linspace(0, n_tr - 1, int(cap))).astype(int))
         notes.append(f"训练部分有 {n_tr} 行，超过这种方法的上限 {int(cap)}，均匀抽取 {tr_idx.size} 行训练")
+    jobctl.check()
+    jobctl.report(0.05, "训练模型")
     try:
         chart.fit(X[tr_idx])
         raw = _raw_scores(chart, X)
@@ -282,11 +285,13 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
     block = _num(req, "block", 0, 0, 200)
     if block == 0:                                   # 自动：时间窗口模型的相邻异常分相关，块长取 2w
         block = 2.0 * win if win > 1 else 1.0
+    jobctl.check()
+    jobctl.report(0.4, "用自助法定控制限")
     try:
         cal = calibrate_scores(hold, lam, chart.z0, target, n_paths=n_paths, seed=seed, block=block)
         h_raw = tail_h(hold, target)
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     if cal.get("extrapolated") or hold.size < target:
         notes.append(f"用来定控制限的在控异常分只有 {hold.size} 个，少于目标 ARL₀ = {target:g}："
                      + ("控制限靠核密度上尾外推，" if lam >= 1 else "自助路径只能在这些异常分里重抽，抽不到更远的右尾，")
@@ -294,6 +299,8 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
     h = float(cal["h"])
     # 标称 ARL₀ 的不确定性：外层自助（重抽保留样本，同一个 h 下重算 ARL₀）
     spread = None
+    jobctl.check()
+    jobctl.report(0.65, "估计 ARL₀ 的不确定性")
     try:
         from ..charts.ml_calib import arl0_spread, score_sup_probe
         spread = arl0_spread(hold, lam, chart.z0, h, target, seed=seed + 7, block=block) or None
@@ -318,6 +325,8 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
     Zall = (X - chart.mu) / chart.sd
     Ztr = Zall[tr_idx]
     names = [str(c) for c in cols]
+    jobctl.check()
+    jobctl.report(0.85, "画示意图")
     # 示意图都是附带的：某种方法（例如别处登记的新模型）画不出来时只是不画，不影响监控结果
     try:
         explain = _contour(chart, Ztr, Zall, names, h_raw, alarms)

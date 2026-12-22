@@ -307,6 +307,24 @@ def minimize(method: str, f: Callable[[np.ndarray], float], lo: Sequence[float],
             "surrogate": getattr(c, "surrogate", None)}
 
 
+def _tracked(f: Callable[[np.ndarray], float], i: int, nm: int, budget: int, name: str) -> Callable[[np.ndarray], float]:
+    """给目标函数加上后台任务的进度和取消检查（第 i 种方法，共 nm 种；没有后台任务时什么都不做）。"""
+    from ..engine import jobctl
+    if jobctl.current() is None:
+        return f
+    cnt = [0]
+    msg = f"{name}（第 {i + 1}/{nm} 种方法）"
+    jobctl.report(i / nm, msg)
+
+    def g(x: np.ndarray) -> float:
+        cnt[0] += 1
+        if cnt[0] % 5 == 0:
+            jobctl.check()
+            jobctl.report(min(1.0, (i + min(1.0, cnt[0] / max(budget, 1)) * 0.95) / nm), msg)
+        return f(x)
+    return g
+
+
 def _thin(hist: List[Tuple[int, float]], keep: int = 120) -> List[List[float]]:
     """收敛曲线只保留“最好值变化”的点，再均匀抽到最多 keep 个。"""
     pts, last = [], None
@@ -379,8 +397,8 @@ def statistical_design(chart: str = "ewma", delta: float = 1.0, delta_hi: Option
 
     methods = _methods(methods)
     runs = []
-    for mth in methods:
-        res = minimize(mth, objective, lo, hi, budget=budget, seed=seed)
+    for mi, mth in enumerate(methods):
+        res = minimize(mth, _tracked(objective, mi, len(methods), budget, METHODS[mth]), lo, hi, budget=budget, seed=seed)
         x = res["x"]
         row = {"method": mth, "name": METHODS[mth], "evals": res["evals"], "seconds": r(res["seconds"], 3),
                "history": res["history"], "feasible": False,
@@ -723,8 +741,9 @@ def economic_design(params: Optional[Dict[str, Any]] = None, methods: Sequence[s
 
     methods = _methods(methods)
     runs = []
-    for mth in methods:
-        res = minimize(mth, objective, lo, hi, integer=integer, budget=budget, seed=seed)
+    for mi, mth in enumerate(methods):
+        res = minimize(mth, _tracked(objective, mi, len(methods), budget, METHODS[mth]), lo, hi, integer=integer,
+                       budget=budget, seed=seed)
         x = res["x"]
         row = {"method": mth, "name": METHODS[mth], "evals": res["evals"], "seconds": r(res["seconds"], 3),
                "history": res["history"], "feasible": False,

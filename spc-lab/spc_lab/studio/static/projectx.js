@@ -132,20 +132,15 @@ async function pxOpen(file, btn, msg) {
     await refreshDatasets();
     let extra = null, extraErr = "";
     try { extra = await pxRestoreExtras(proj, mapping); } catch (e) { extraErr = e.message; }
-    const forms = proj.forms || {}, fields = projectFields();
-    const byId = Object.fromEntries(fields.map(e => [e.id, e]));
-    // 先放数据集下拉框（会触发联动、重填列），再填其他框，再放各页自己的内容，最后把列选择再设一遍
-    Object.entries(forms).filter(([, s]) => s && s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, true));
-    Object.entries(forms).filter(([, s]) => s && !s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, true));
-    if (typeof PROJECT_HOOKS !== "undefined")
-      Object.entries(PROJECT_HOOKS).forEach(([k, h]) => { try { h.load((proj.hooks || {})[k], mapping); } catch (e) { console.error(e); } });
-    Object.entries(forms).filter(([, s]) => s && !s.ds).forEach(([id, s]) => byId[id] && applyField(byId[id], s, mapping, false));
+    await projectRestoreForms(proj, mapping);     // report.js：放回各页设置，最后再核对一遍数据集下拉框
     if (proj.report && Array.isArray(proj.report.items) && typeof REPORT !== "undefined") {
       REPORT = remapIds(proj.report, mapping); repSave(); repInitFields(); repRender();
     }
     Object.entries(proj.calls || {}).forEach(([k, v]) => { LAST_CALLS[k] = remapIds(v, mapping); });
     if (typeof repIndexCalls === "function") repIndexCalls();
-    const parts = [pxT(`已打开项目：放回 ${r.added.length} 份数据集，恢复了各页设置（含随机种子）`, `Project opened: ${r.added.length} datasets restored, page settings (with random seeds) restored`)];
+    const reused = (r.reused || []).length;
+    const parts = [pxT(`已打开项目：放回 ${r.added.length} 份数据集${reused ? `（另有 ${reused} 份内置示例用本机已有的那份）` : ""}，恢复了各页设置（含随机种子）`,
+                       `Project opened: ${r.added.length} datasets restored${reused ? ` (${reused} built-in examples use the copy already here)` : ""}, page settings (with random seeds) restored`)];
     if (extra) {
       const m = extra.methods || {}, p = extra.papers || {};
       if ((m.restored || []).length) parts.push(pxT(`放回 ${m.restored.length} 个自定义统计量`, `${m.restored.length} custom statistics restored`));

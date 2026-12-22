@@ -202,7 +202,7 @@ def model_api(req: Dict[str, Any]) -> Dict[str, Any]:
     try:
         chart = get_chart(model, params)
     except (ValueError, TypeError) as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     holdout = _num(req, "holdout", 0.3, 0.1, 0.6)
     if data["source"] == "sim":
         rng_seed = data["seed"] + 7919
@@ -222,7 +222,7 @@ def model_api(req: Dict[str, Any]) -> Dict[str, Any]:
         arl0 = _num(req, "arl0", 200.0, 2.0, 1e5)
         cal = calibrate_scores(hs, chart.smooth, chart.z0, arl0, n_paths=600, seed=int(chart.seed))
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     h = float(cal["h"])
     raw = data["raw"]
     C = chart.contributions(raw)
@@ -327,7 +327,7 @@ def diagnosis_api(req: Dict[str, Any]) -> Dict[str, Any]:
         chart = get_chart(method, params)
         chart.set_incontrol(np.zeros(p), data["cov"])
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     arl0 = _num(req, "arl0", 200.0, 10.0, 2000.0)
     if req.get("h") not in (None, ""):
         h = _num(req, "h", 10.0, 1e-6, 1e6)

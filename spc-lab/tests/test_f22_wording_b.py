@@ -344,6 +344,7 @@ class Item44ErrorMessages(unittest.TestCase):
 
     def test_compare_health_t2(self):
         self.assertIsNone(_CODE.search(self._err(compare.compare_api, {"mode": "x"})))
+        STORE.clear()    # 前面的测试可能留下很多份没保存的数据：仓库满了就不会再放示例（不悄悄删没保存的数据）
         samples.load_samples(include_hidden=True)
         d8 = next(x for x in STORE.list() if "三变量" in x["name"])["id"]
         m = self._err(server.ROUTES["/api/health/check"], {"dataset": d8, "columns": "temperature"})

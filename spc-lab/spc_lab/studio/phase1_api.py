@@ -117,7 +117,7 @@ def _settings(req: Dict[str, Any], dim: int) -> Dict[str, Any]:
     try:
         return estimated.parse_settings(d, dim)
     except ValueError as e:
-        raise InputError(str(e), field="phase1")
+        raise InputError(str(e), field=getattr(e, "field", None) or "phase1")  # 里面已带字段名的报错别丢了字段名
 
 
 def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
@@ -175,7 +175,7 @@ def phase1_size(req: Dict[str, Any]) -> Dict[str, Any]:
         out = estimated.phase1_size(process, chart, target, st, crit, level, _num(req, "seed", 1, 0, 2**31 - 1, int),
                                     precision, m_max=_num(req, "m_max", 5000, 10, 20000, int))
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     out["chart"] = _display(chart)
     out["refs"] = "Jensen et al. (2006, JQT 38:349)；Zhang, Megahed & Woodall (2014, QREI 30:13)；Saleh et al. (2015, JQT 47:22)"
     return out
@@ -200,7 +200,7 @@ def vsi_api(req: Dict[str, Any]) -> Dict[str, Any]:
     try:
         s = vsi.parse(req)
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     deltas = req.get("deltas", [0.25, 0.5, 1.0])
     if not isinstance(deltas, list) or not 1 <= len(deltas) <= LIMITS["deltas"]:
         raise InputError(f"偏移量须为 1–{LIMITS['deltas']} 个数字")
@@ -215,7 +215,7 @@ def vsi_api(req: Dict[str, Any]) -> Dict[str, Any]:
         out = vsi.study(s, deltas, target=target, match=bool(req.get("match", True)), n_sim=n_sim,
                         seed=_num(req, "seed", 1, 0, 2**31 - 1, int))
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     out["explain"] = {
         "zh": "时间以固定间隔图的抽样间隔为单位。ANSS：报警前平均样本数；ANOS：报警前平均观测数；ATS：从开始到报警的平均时间（零状态）；"
               "AATS：过程长期在控后在随机时刻发生偏移，从偏移到报警的平均时间（稳态）。"

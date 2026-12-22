@@ -77,3 +77,12 @@ def fmt_res(v: Any, res: Any = None, d: int = 4) -> str:
     if "." in s:
         s = s.rstrip("0").rstrip(".")
     return s
+
+
+def job_progress(frac: float, msg: Any = None) -> None:
+    """在后台任务里报告进度并检查“取消”（engine.jobctl；没有后台任务时什么都不做）。统计模块只在长循环里调用。"""
+    from ..engine import jobctl
+    if jobctl.current() is None:
+        return
+    jobctl.check()
+    jobctl.report(frac, msg)

@@ -238,6 +238,15 @@ class _Ctx:
             raise InputError("标准差估计方法须为 auto、rbar、sbar 或 pooled")
         n_rows = len(next(iter(self.ds.columns.values()))) if self.ds.columns else 0
         self.n_rows = n_rows
+        # 只画一段行（第 row_from 到第 row_to 行，从 1 数）：数据比一张图能画的点多时用
+        self.row_range = None
+        if req.get("row_from") not in (None, "") or req.get("row_to") not in (None, ""):
+            a = _num(req, "row_from", 1, 1, max(1, n_rows), int, label="从第几行") if req.get("row_from") not in (None, "") else 1
+            b = _num(req, "row_to", n_rows, 1, max(1, n_rows), int, label="到第几行") if req.get("row_to") not in (None, "") else n_rows
+            if b < a:
+                raise InputError(f"“到第几行”（{b}）不能小于“从第几行”（{a}）", field="row_to")
+            if (a, b) != (1, n_rows):
+                self.row_range = (a - 1, b)
         # 数据列
         self.x = None
         self.transform = None
@@ -271,6 +280,8 @@ class _Ctx:
         self.lab = None
         if req.get("label"):
             self.lab = [("" if v is None else v) for v in _labels(self.ds, req["label"], "标签列")]
+        elif self.row_range:          # 只画一段时横轴写原来的行号（第 5001 行就标 5001），不从 1 重新数
+            self.lab = list(range(1, n_rows + 1))
         if self.chart in ("p", "np", "u", "c", "laney_p", "laney_u"):
             if req.get("size_column"):
                 self.sizes = _col(self.ds, req["size_column"], "样本量列")
@@ -442,18 +453,42 @@ def _merge(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
     return out
 
 
+def _too_many(ctx: _Ctx, e: Exception) -> Optional[InputError]:
+    """控制图点数超过上限：不悄悄截断，说清楚有多少、能画多少、怎么只画一段。"""
+    m = re.match(r"点数太多（(\d+)）", str(e))
+    if not m:
+        return None
+    n, cap = int(m.group(1)), cc.MAX_POINTS
+    lo, hi = ctx.row_range if ctx.row_range else (0, ctx.n_rows)
+    if ctx.unit() == "子组":
+        return InputError(f"选的行里有 {n} 个子组，一张控制图最多画 {cap} 个点（每个子组一个点）。请在“只画这几行”里只取一段行，"
+                          f"或者把子组设大一些。", field="row_from")
+    a = max(lo + 1, hi - cap + 1)
+    return InputError(f"选的行里有 {n} 个点，一张控制图最多画 {cap} 个点，没有替你截掉一部分。请在“只画这几行”里填要画的一段"
+                      f"（例如第 {a} 到第 {hi} 行，就是最近的 {hi - a + 1} 个点），或者改用 X̄-R / X̄-S 图（每个子组算一个点）。",
+                      field="row_from")
+
+
+def _base_rows(ctx: _Ctx) -> np.ndarray:
+    return np.arange(*ctx.row_range) if ctx.row_range else np.arange(ctx.n_rows)
+
+
 def _run(ctx: _Ctx, exclude0: List[int]) -> Dict[str, Any]:
     """exclude0：剔除的点（从 0 数，按画图顺序，跨阶段连续编号）。"""
     if not ctx.req.get("stage"):
         try:
-            return ctx.compute(np.arange(ctx.n_rows), exclude0, ctx.phase1)
+            return ctx.compute(_base_rows(ctx), exclude0, ctx.phase1)
         except stats.StatsError as e:
-            raise InputError(str(e))
+            raise _too_many(ctx, e) or InputError(str(e))
     if ctx.chart in ("run", "pareto", "zmr"):
         raise InputError("运行图、帕累托图和 Z-MR 图不支持分阶段")
     if ctx.phase1:
         raise InputError("分阶段时每个阶段各自估计控制限，请不要再填“用前几个点估计控制限”")
     segs = _segments(_labels(ctx.ds, ctx.req["stage"], "阶段列"))
+    if ctx.row_range:
+        lo, hi = ctx.row_range
+        segs = [dict(s, rows=[i for i in s["rows"] if lo <= i < hi]) for s in segs]
+        segs = [s for s in segs if s["rows"]]
     if not segs:
         raise InputError("阶段列是空的")
     if len(segs) > 50:
@@ -468,7 +503,7 @@ def _run(ctx: _Ctx, exclude0: List[int]) -> Dict[str, Any]:
             loc = [i - off for i in exclude0 if off <= i < off + n]
             out = ctx.compute(rows, loc, None) if loc else first
         except stats.StatsError as e:
-            raise InputError(f"阶段「{s['name']}」：{e}")
+            raise _too_many(ctx, e) or InputError(f"阶段「{s['name']}」：{e}")
         parts.append({"name": s["name"], "out": out})
         off += n
     return _merge(parts)
@@ -578,12 +613,14 @@ def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     if ctx.phase1 and n_units and ctx.phase1 >= n_units:
         # “用前几个点估计控制限”填了全部点数：全部用来估计控制限，没有第二阶段（和案例分析页同一个有效范围 2–N）
         out["phase1_all"] = int(ctx.phase1)
+    if ctx.row_range:
+        out["row_range"] = {"from": ctx.row_range[0] + 1, "to": ctx.row_range[1], "of": ctx.n_rows}
     out["annotations"] = ctx.annotations
     out["axis"] = {"x": _x_title(req, chart), "unit": ctx.unit()}
     keys = ("column", "columns", "by", "size", "size_column", "count_column", "phase1", "mu", "sigma", "p0", "rules",
             "rule_params", "method", "stage", "exclude", "auto_exclude", "auto_rules", "transform", "lambda", "partial",
             "limits_from", "lam", "L", "k", "h", "fir", "span", "g_limits", "t_dist", "event_input", "theta0", "alpha",
-            "label", "sigma_by")
+            "label", "sigma_by", "row_from", "row_to")
     out["input"] = {k: req.get(k) for k in keys if req.get(k) not in (None, "", [])}
     out["input"]["dataset"] = ctx.ds.name
     out["interpretation"] = interpret.control_chart(out)

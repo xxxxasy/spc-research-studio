@@ -73,7 +73,7 @@ async function runJob(kind, url, body, msgEl) {
         if (typeof recordResult === "function") recordResult(url, st.result);
         return st.result;
       }
-      if (st.state === "error") throw new Error(st.error || tx("计算出错", "Computation failed"));
+      if (st.state === "error") { const err = new Error(st.error || tx("计算出错", "Computation failed")); if (st.field) err.field = st.field; throw err; }
       if (st.state === "cancelled") throw new Error(st.message || tx("已取消", "Cancelled"));
       if (msgEl) {
         const pct = st.state === "queued" ? tx("排队中", "queued") : `${Math.round((st.progress || 0) * 100)}%`;

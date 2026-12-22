@@ -195,8 +195,13 @@ function flowParams(tpl) {
   if (tpl.id === "mv" && p.ref_rows === "") bad(fEn() ? "Fill in the reference rows" : "请填写参考数据行数", "ref_rows");
   return p;
 }
-// load 为真（用户刚选了模板）时：示例数据被隐藏或删掉了，就临时放回这一份（不改隐藏名单）
+// load 为真（用户刚选了模板）时：示例数据被隐藏或删掉了，就临时放回这一份（不改隐藏名单）。
+// 正在打开项目时不动（项目里存的数据集和列由 report.js / projectx.js 放回）；数据集已经由用户或项目选定时，
+// 第一次打开本页也不再改成示例（以前打开项目后第一次进本页，数据集被换成模板的示例、列变成 x）
+let FLOW_DS_CHOSEN = false;
 async function flowPickSample(load) {
+  if (typeof window !== "undefined" && window.PROJECT_RESTORING) return;
+  if (!load && FLOW_DS_CHOSEN) return;
   const { tpl } = flowCurrent();
   if (!tpl || !tpl.sample) return;
   let d = DATASETS.find(x => x.name.includes(tpl.sample));
@@ -303,6 +308,7 @@ function flowDelete() {
 function flowInit() {
   flowLoad(); flowPickList();
   datasetSelect($("flowDs"), () => flowFields());
+  $("flowDs").addEventListener("change", () => { FLOW_DS_CHOSEN = true; });   // 用户选的或打开项目时放回的
   $("flowPick").addEventListener("change", () => { flowPickSample(true); flowFields(true); });
   $("flowRun").onclick = flowRun;
   $("flowSaveRecent").onclick = flowSaveRecent;

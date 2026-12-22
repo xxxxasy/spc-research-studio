@@ -327,7 +327,7 @@ async function optRun() {
   if (!req.methods.length) { msg.className = "msg err"; msg.textContent = "请至少选一种优化方法"; return; }
   busy(btn, msg, req.problem === "statistical" ? "正在优化……每种方法要解几百次马尔可夫链，通常需要几秒到十几秒" : "正在优化……");
   try {
-    const r = await post("/api/optimize", req);
+    const r = typeof runJob === "function" ? await runJob("optimize", "/api/optimize", req, msg) : await post("/api/optimize", req);   // 后台任务：有进度、可取消
     renderOpt(r, $("optOut"));
     msg.className = "msg"; msg.textContent = "";
   } catch (e) { fail(btn, msg, e); return; }

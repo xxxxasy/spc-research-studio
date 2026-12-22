@@ -142,5 +142,42 @@ def open_html(req: Dict[str, Any]) -> Dict[str, Any]:
             **({} if opened else {"error": "没能打开默认浏览器"})}
 
 
-ROUTES = {"/api/desktop/save": save, "/api/desktop/open_html": open_html}
+# ---------------------------------------------------------------- 关窗口前的“还有没保存的内容”
+# 网页里才知道的没保存的内容（论文初稿改了没存等）由网页报上来；数据集是否保存服务器自己就知道。
+_UI_UNSAVED: Dict[str, Any] = {"items": []}
+
+
+def ui_unsaved(req: Dict[str, Any]) -> Dict[str, Any]:
+    """{items: ["论文初稿有改动还没保存", ...]}：网页报告它那边没保存的内容（桌面窗口关闭前提示用）。"""
+    if not enabled():
+        raise DesktopIOError("只在桌面版里可用")
+    items = (req or {}).get("items")
+    if not isinstance(items, list):
+        raise DesktopIOError("items 须为列表")
+    _UI_UNSAVED["items"] = [str(x)[:120] for x in items[:10] if isinstance(x, str) and x.strip()]
+    return {"ok": True}
+
+
+def close_check() -> list:
+    """关窗口前要提醒的内容（每项一句中文）。没有就是空列表。"""
+    out = []
+    try:
+        from .library import unsaved_datasets
+        ds = unsaved_datasets()
+    except Exception:          # 数据已加密且未登录等：不因为查不到就拦着不让关
+        ds = []
+    if ds:
+        names = "、".join(f"「{d['name']}」" for d in ds[:5]) + (f" 等 {len(ds)} 份" if len(ds) > 5 else "")
+        out.append(f"{len(ds)} 份数据集还没存进“我的数据集”：{names}")
+    out.extend(_UI_UNSAVED["items"])
+    return out
+
+
+def close_message(items: list) -> str:
+    lines = "\n".join(f"· {x}" for x in items)
+    return (f"还有没保存的内容，关掉窗口会丢失：\n{lines}\n\n"
+            "要保存的话请点“取消”回到窗口：数据集在数据中心点“保存到我的数据集”，论文初稿点“保存”。\n确定要关闭吗？")
+
+
+ROUTES = {"/api/desktop/save": save, "/api/desktop/open_html": open_html, "/api/desktop/unsaved": ui_unsaved}
 GET_ROUTES = {"/api/desktop/status": status}

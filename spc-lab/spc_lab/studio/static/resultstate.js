@@ -305,8 +305,12 @@ const ResultState = (() => {
       const target = forId ? $(forId) : l.querySelector("input, select, textarea");
       if (!target || !ins.includes(target) || !shown(target)) return;
       const span = l.querySelector("span");
-      const core = labelCore(forId ? l.textContent : (span ? span.textContent : l.textContent));
-      if (core.length > bestLen && msg.includes(core)) { best = target; bestLen = core.length; }
+      const txt = forId ? l.textContent : (span ? span.textContent : l.textContent);
+      // “φ（自相关系数）”这样名字只有一个符号的框：括号里的说明（自相关系数）也拿来和报错对照
+      const inner = (String(txt || "").match(/[（(]([^（）()]{2,20})[）)]/) || [])[1] || "";
+      [labelCore(txt), inner.trim()].forEach(core => {
+        if (core.length > bestLen && msg.includes(core)) { best = target; bestLen = core.length; }
+      });
     }));
     return best;
   }

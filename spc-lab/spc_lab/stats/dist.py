@@ -79,18 +79,37 @@ def t_cdf(t: float, df: float) -> float:
     return _t_cdf_scalar(t, df)
 
 
-@_vec
-def chi2_sf(x: float, df: float) -> float:
-    if x <= 0:
-        return 1.0
-    return float(math.exp(log_gammaincc(df / 2.0, np.array([x / 2.0]))[0]))
+def _logq_vec(x, shape, scale):
+    """ln Q(shape, x/scale)，x 可为标量或数组（形状参数是标量时整批一次算，不再逐个元素调用）。
+    返回 (ndarray, 是否标量输入)；x ≤ 0 处 ln Q = 0。"""
+    scalar = np.ndim(x) == 0
+    xa = np.atleast_1d(np.asarray(x, dtype=float))
+    out = np.zeros_like(xa)
+    pos = xa > 0
+    nan = np.isnan(xa)
+    if pos.any():
+        out[pos] = log_gammaincc(float(shape), xa[pos] / float(scale))
+    out[nan] = np.nan
+    return out, scalar
 
 
-@_vec
-def chi2_cdf(x: float, df: float) -> float:
-    if x <= 0:
-        return 0.0
-    return float(-math.expm1(log_gammaincc(df / 2.0, np.array([x / 2.0]))[0]))
+def _gamma_tail(x, shape, scale, upper):
+    if np.ndim(shape) or np.ndim(scale):        # 形状参数是数组：逐个元素
+        return np.vectorize(lambda a, b, c: float(_gamma_tail(a, b, c, upper)), otypes=[float])(x, shape, scale)
+    lq, scalar = _logq_vec(x, shape, scale)
+    with np.errstate(over="ignore", under="ignore"):
+        v = np.exp(lq) if upper else -np.expm1(lq)
+    return float(v[0]) if scalar else v.reshape(np.shape(x))
+
+
+def chi2_sf(x, df):
+    """P(χ²_df > x)。"""
+    return _gamma_tail(x, np.asarray(df, dtype=float) / 2.0 if np.ndim(df) else float(df) / 2.0, 2.0, True)
+
+
+def chi2_cdf(x, df):
+    """P(χ²_df ≤ x)。"""
+    return _gamma_tail(x, np.asarray(df, dtype=float) / 2.0 if np.ndim(df) else float(df) / 2.0, 2.0, False)
 
 
 @_vec
@@ -258,19 +277,13 @@ def trigamma(x: float) -> float:
     return acc + 1.0 / x + 0.5 * f + (1.0 / x) * f * (1 / 6 - f * (1 / 30 - f * (1 / 42 - f / 30)))
 
 
-@_vec
-def gamma_cdf(x: float, shape: float, scale: float = 1.0) -> float:
+def gamma_cdf(x, shape: float, scale: float = 1.0):
     """伽马分布 P(X ≤ x)，P(X ≤ x) = P(χ²_{2k} ≤ 2x/θ)。"""
-    if x <= 0:
-        return 0.0
-    return float(-math.expm1(log_gammaincc(shape, np.array([x / scale]))[0]))
+    return _gamma_tail(x, shape, scale, False)
 
 
-@_vec
-def gamma_sf(x: float, shape: float, scale: float = 1.0) -> float:
-    if x <= 0:
-        return 1.0
-    return float(math.exp(log_gammaincc(shape, np.array([x / scale]))[0]))
+def gamma_sf(x, shape: float, scale: float = 1.0):
+    return _gamma_tail(x, shape, scale, True)
 
 
 @_vec

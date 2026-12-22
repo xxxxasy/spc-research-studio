@@ -28,7 +28,7 @@ from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
 
-from ._util import StatsError, clean, r
+from ._util import StatsError, clean, job_progress, r
 from .capability import split_subgroups
 from .constants import c4, d2, d3_exact
 from .dist import binom_sf, chi2_ppf, f_sf, norm_ppf
@@ -144,6 +144,8 @@ def _boot_tail(x: np.ndarray, dist: str, lsl: Optional[float], usl: Optional[flo
     ppm, ppk = [], []
     B_max, n = 200, x.size
     for b in range(B_max):
+        if b % 10 == 0:
+            job_progress(min(1.0, (_time.time() - t0) / max(budget_s, 1e-3)), f"自助重抽估计 ppm 区间（{b} 次）")
         xb = x[rng.integers(n, size=n)]
         try:
             prm = distfit.fit(dist, xb)
@@ -177,7 +179,9 @@ def nonnormal_capability(x, lsl: Optional[float] = None, usl: Optional[float] = 
         raise StatsError("请至少给出规格下限或上限")
     if lsl is not None and usl is not None and not lsl < usl:
         raise StatsError("规格下限须小于上限")
-    ident = distfit.identify(x, dists)
+    from ..engine import jobctl
+    with jobctl.scope(0.0, 0.75):
+        ident = distfit.identify(x, dists)
     chosen = ident["best"] if dist == "auto" else dist
     fit = next((f for f in ident["fits"] if f["dist"] == chosen), None)
     if fit is None:
@@ -210,7 +214,8 @@ def nonnormal_capability(x, lsl: Optional[float] = None, usl: Optional[float] = 
     def rd(d):
         return {k: (r(v, 4) if v is not None and math.isfinite(v) else (None if v is None else ("∞" if v > 0 else "−∞")))
                 for k, v in d.items()}
-    boot = _boot_tail(x, chosen, lsl, usl)
+    with jobctl.scope(0.75, 1.0):
+        boot = _boot_tail(x, chosen, lsl, usl)
     ranking = [{"dist": f["dist"], "name": f["name"], "name_en": f["name_en"], "A2": r(f["A2"], 4), "p": r(f["p"], 4) if f["p"] is not None else None,
                 "p_text": f["p_text"], "lrt_p": r(f.get("lrt_p"), 4) if f.get("lrt_p") is not None else None,
                 "params": distfit.rounded_params(f["params"]), "loglik": r(f["loglik"], 6)} for f in ident["fits"]]

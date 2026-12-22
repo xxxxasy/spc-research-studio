@@ -145,9 +145,9 @@ def tolerance_interval(x, p: float = 0.90, conf: float = 0.95, sides: str = "two
     if not 0.5 <= conf < 1:
         raise StatsError("置信水平须在 0.5 到 1 之间")
     if sides not in ("two", "lower", "upper"):
-        raise StatsError("区间类型须为 two、lower 或 upper")
+        raise StatsError("区间类型须为双侧、只有下限或只有上限")
     if method not in ("exact", "howe", "guenther"):
-        raise StatsError("方法须为 exact、howe 或 guenther")
+        raise StatsError("双侧 k 因子的算法须为精确（Odeh–Owen）、Howe 近似或 Guenther 修正")
     n = x.size
     mean, sd = float(x.mean()), float(np.std(x, ddof=1))
     if sd <= 0:

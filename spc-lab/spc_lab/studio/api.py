@@ -240,7 +240,7 @@ def parse_process(d: Dict[str, Any]) -> ProcessSpec:
                            corr_type=corr_type if dim > 1 else "equi",
                            shift_dir=shift_dir if dim > 1 else "first")
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
 
 
 def _int_list(d: Dict[str, Any], key: str, label: str) -> Optional[List[int]]:
@@ -309,7 +309,7 @@ def parse_fault(d: Dict[str, Any], delta=None, dim: Optional[int] = None,
             f.check_process(process)
         return f
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
 
 
 def _p(key, zh, en, default):
@@ -444,7 +444,7 @@ def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
             return ChartSpec(type="library", method=method, params=dict(params), residual=residual,
                              phi_model=process.phi if residual else None)
         except ValueError as e:
-            raise InputError(str(e))
+            raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     try:
         return ChartSpec(type=ctype, name=(str(d["name"])[:40] if d.get("name") else None),
                          lam=_num(d, "lambda", 0.1, 0.01, 1.0),
@@ -452,7 +452,7 @@ def parse_chart(d: Dict[str, Any], process: ProcessSpec) -> ChartSpec:
                          headstart=_num(d, "headstart", 0.0, 0, 50), residual=residual,
                          phi_model=process.phi if residual else None)
     except ValueError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
 
 
 def _charts(req: Dict[str, Any], process: ProcessSpec) -> List[ChartSpec]:
@@ -513,10 +513,13 @@ def path_demo(req: Dict[str, Any]) -> Dict[str, Any]:
     n_cal = _num(req, "n_cal", 2000, 200, LIMITS["n_cal"], int)
     x = simulate_path(process, length, seed, fault)
     out = []
+    from ..engine import jobctl
     for ci, chart in enumerate(charts):
+        jobctl.check()
+        jobctl.report(ci / max(len(charts), 1), f"第 {ci + 1}/{len(charts)} 张图：校准控制限")
         cal = calibrate_h(process, chart, target, n_cal, int(max(20 * target, 2000)), seed, ci)
         r = chart_on_path(chart, x, cal["h"], process)
-        out.append({"name": chart.label(), "h": r["h"], "stat": _stat_list(r["stat"], r["h"]),
+        out.append({"name": chart.label(), "display": _chart_display(chart.to_dict()), "h": r["h"], "stat": _stat_list(r["stat"], r["h"]),
                     "alarms": r["alarms"], "first_alarm": r["first_alarm"],
                     "calibration_arl0": cal["calibration_arl0"], "n_cal": n_cal})
     res = {"process": process.label(), "fault": fault.label(), "tau": fault.tau if fault.type != "none" else None,
@@ -732,7 +735,7 @@ def _dataset(req: Dict[str, Any]):
 
 
 def data_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
-    return {"datasets": STORE.list()}
+    return {"datasets": STORE.list(), "capacity": STORE.capacity()}
 
 
 _NOISE_ZH = {"normal": "正态", "t": "t 分布", "gamma": "伽马（右偏）", "lognormal": "对数正态（右偏）"}

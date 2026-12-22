@@ -1,6 +1,7 @@
 """后台任务：把耗时的计算（偏移扫描、ARL 评价等）放到后台线程里算，网页轮询进度，可以取消。
 
-    POST /api/jobs/start   {"kind": "sweep" | "arl" | "arl_estimated" | "phase1_size" | "path", "payload": {...原接口的请求体...}}
+    POST /api/jobs/start   {"kind": "sweep" | "arl" | "arl_estimated" | "phase1_size" | "path" | "optimize" | "compare" | "nonnormal" | "ml_monitor",
+                            "payload": {...原接口的请求体...}}
                            → {"job_id": "...", "state": "queued"}；当前环境不能开后台线程（浏览器里的在线演示）时
                              返回 {"sync": true}，网页改用原来的同步接口
     POST /api/jobs/status  {"job_id"} → {state, progress (0–1), message, seconds, result（完成时）, error, code（出错时）}
@@ -67,6 +68,18 @@ def _kind_fn(kind: str) -> Optional[Callable[[Dict[str, Any]], Dict[str, Any]]]:
     if kind == "phase1_size":
         from .phase1_api import phase1_size
         return phase1_size
+    if kind == "optimize":
+        from .analysis import optimize
+        return optimize
+    if kind == "compare":
+        from .compare import compare_api
+        return compare_api
+    if kind == "nonnormal":
+        from .quality_api import nonnormal
+        return nonnormal
+    if kind == "ml_monitor":
+        from .ml_api import ml_monitor
+        return ml_monitor
     return EXTRA_KINDS.get(kind)
 
 
@@ -104,6 +117,7 @@ class Job:
         self.result: Optional[Dict[str, Any]] = None
         self.error: Optional[str] = None
         self.code: Optional[int] = None
+        self.field: Optional[str] = None      # 出错的输入字段名（与同步接口的 400 一样，网页据此把报错贴到对应的框旁）
         self.created = time.time()
         self.started: Optional[float] = None
         self.finished: Optional[float] = None
@@ -121,6 +135,8 @@ class Job:
             out["message"] = "正在取消……"
         if self.state == "error":
             out.update({"error": self.error, "code": self.code})
+            if self.field:
+                out["field"] = self.field
         if self.state == "cancelled":
             out["message"] = (f"已取消：网页超过 {round(abandon_seconds() / 60)} 分钟没有查询进度，服务器认为页面已经关掉"
                               if self.token.abandoned else "已取消")
@@ -176,11 +192,13 @@ def _run(job: Job, fn: Callable[[Dict[str, Any]], Dict[str, Any]]) -> None:
     except jobctl.JobCancelled:
         with _LOCK:
             job.state = "cancelled"
-    except Exception as e:  # 与同步接口一样把错误告诉网页：输入错误给中文说明，程序错误只给编号，原文和调用栈只进日志
+    except Exception as e:  # 与同步接口一样把错误告诉网页：输入错误给中文说明（带出错字段），程序错误只给编号，原文和调用栈只进日志
         from . import errmap
         code, obj = errmap.classify(e, f"后台任务 {job.kind}")
+        f = obj.get("field") if code == 400 else None
         with _LOCK:
             job.state, job.error, job.code = "error", obj.get("error") or errmap.INTERNAL_ERROR.format(eid="—"), code
+            job.field = f if isinstance(f, str) and f else None
     finally:
         job.finished = time.time()
         job.payload = {}
@@ -208,7 +226,8 @@ def start(req: Dict[str, Any]) -> Dict[str, Any]:
     fn = _kind_fn(kind) if isinstance(kind, str) else None
     if fn is None:
         raise _input_error("任务种类须为 sweep（偏移扫描）、arl（ARL 评价）、arl_estimated（估计参数下的 ARL）、"
-                           "phase1_size（第一阶段样本量建议）或 path（单路径演示）")
+                           "phase1_size（第一阶段样本量建议）、path（单路径演示）、optimize（优化设计）、"
+                           "compare（多图对比）、nonnormal（非正态能力）或 ml_monitor（机器学习监控）")
     payload = req.get("payload")
     if not isinstance(payload, dict):
         raise _input_error("任务的计算设置格式不对，请刷新页面后再试")

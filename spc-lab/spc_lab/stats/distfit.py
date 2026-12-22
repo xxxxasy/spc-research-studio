@@ -30,7 +30,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from ._util import StatsError, clean, r
+from ._util import StatsError, clean, job_progress, r
 from .dist import chi2_sf, digamma, gamma_cdf, gamma_ppf, norm_cdf, norm_ppf, norm_sf, trigamma
 
 DIST_NAMES = {
@@ -435,9 +435,10 @@ def identify(x, dists: Optional[List[str]] = None) -> Dict[str, Any]:
     fits: List[Dict[str, Any]] = []
     skipped: List[Dict[str, str]] = []
     lls: Dict[str, float] = {}
-    for d in dists:
+    for di, d in enumerate(dists):
         if d not in DIST_NAMES:
             raise StatsError(f"未知的分布：{d}")
+        job_progress(di / len(dists), f"拟合{DIST_NAMES[d][0]}分布（{di + 1}/{len(dists)}）")
         try:
             prm = fit(d, x)
             ll = loglik(d, prm, x)

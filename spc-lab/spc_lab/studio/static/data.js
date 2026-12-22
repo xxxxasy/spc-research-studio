@@ -80,12 +80,31 @@ function dpDatasetTable(list, examples) {
   }));
 }
 
+// 内存里的数据集上限（与 store.py 的 MAX_DATASETS、MAX_CELLS 相同）。快满时提前说清：再放新数据会先移走什么、没保存的不动
+const DS_MAX = 30, DS_MAX_CELLS = 5000000;
+function dpReloadable(d) { const m = d.meta || {}; return !!(m.library_id || m.sample || m.builtin || m.public); }
+function dpCapacityNote(list) {
+  const cells = list.reduce((a, d) => a + (d.rows || 0) * (d.cols || 0), 0);
+  if (list.length < DS_MAX - 3 && cells < 0.8 * DS_MAX_CELLS) return null;
+  const unsaved = list.filter(d => !dpReloadable(d)).length;
+  const full = unsaved >= DS_MAX;
+  const txt = dpEn()
+    ? `Memory holds ${list.length} of at most ${DS_MAX} datasets (about ${(cells / 1e6).toFixed(1)} of ${DS_MAX_CELLS / 1e6} million cells). `
+      + `When you add more, the console first takes out examples and in-memory copies of datasets already in “My datasets” (you can load them again); `
+      + `the ${unsaved} unsaved dataset(s) are never removed — when only unsaved data is left, new data is refused. Save the data you want to keep to “My datasets”, or delete what you no longer need.`
+    : `内存里已有 ${list.length} 份数据集（最多 ${DS_MAX} 份），约 ${(cells / 1e6).toFixed(1)} 百万格（最多 ${DS_MAX_CELLS / 1e6} 百万格）。`
+      + `再放入新数据时，控制台会先移走示例和已存进“我的数据集”的内存副本（之后可以重新载入）；没保存的 ${unsaved} 份不会被移走——只剩没保存的数据时会拒绝新数据。`
+      + `要留的数据请先“保存到我的数据集”，不用的可以删掉。`;
+  return el("p", { class: "msg " + (full ? "err" : "warn"), id: "dsCapacity", role: "status" }, txt);
+}
+
 function renderDatasetList(list) {
   const box = $("dsList"); box.innerHTML = "";
   const sum = $("dpListSum");
   const own = list.filter(d => !dpIsExample(d)), exs = list.filter(dpIsExample);
   if (sum) sum.textContent = !list.length ? dpT("还没有数据集")
     : `${own.length} ${dpT("份自己的数据")}` + (exs.length ? `${dpEn() ? ", " : "，"}${exs.length} ${dpT("份内置示例")}` : "");
+  const cap = dpCapacityNote(list); if (cap) box.append(cap);
   if (!own.length) box.append(el("p", { class: "small" }, exs.length
     ? "还没有自己的数据集。可以在上面生成模拟数据，或点右上角“导入文件”；下面收起的“内置示例”可以直接用来练习。"
     : "还没有数据集。可以在上面生成模拟数据、在下面载入内置数据集，或点右上角“导入文件”。"));
@@ -241,11 +260,32 @@ function renderRaw() {
   box.append(el("p", { class: "small" }, `工作表共 ${sh.rows} 行，下面是开头几行（导入时会自动判断哪些列是数字）：`));
   box.append(table(head, body.slice(0, 15), { left: 0 }));
 }
+// 导入文件的大小上限（与 importer.py 的 MAX_UPLOAD 相同）：选了文件先看大小，超了直接说清楚，不传给服务器
+// （服务器看到超限会立刻断开连接，浏览器里只剩一句看不懂的“网络错误”）
+const UPLOAD_MAX = 25 * 1024 * 1024;
+function dpUploadSizeError(f) {
+  const mb = (f.size / 1024 / 1024).toFixed(1);
+  if (!f.size) return dpEn() ? `“${f.name}” is empty (0 bytes). Choose another file.` : `文件“${f.name}”是空的（0 字节），请换一个文件。`;
+  if (f.size <= UPLOAD_MAX) return null;
+  return dpEn()
+    ? `“${f.name}” is ${mb} MB, more than the 25 MB import limit. Split the data into several files and import them one by one, or keep only the columns you need and save it as .xlsx (usually much smaller), then import again.`
+    : `文件“${f.name}”有 ${mb} MB，超过了导入上限 25 MB。请把数据拆成几个文件分别导入，或者只留需要的列、另存为 .xlsx（通常小很多）再导入。`;
+}
+function dpUploadNetError(f) {
+  return dpEn()
+    ? `The file could not be sent to the console (the connection was interrupted). If the file is large (limit 25 MB), make it smaller and try again; otherwise check that the console is still running, reload the page and try again.`
+    : `没能把文件“${f.name}”传给控制台（连接中断了）。如果文件很大（上限 25 MB），请拆小后再试；否则请确认控制台还开着，刷新页面后再试。`;
+}
 $("file").onchange = async () => {
   const f = $("file").files[0]; if (!f) return;
   const msg = $("impMsg"); msg.className = "msg"; msg.textContent = "正在读取文件……"; $("impBox").classList.add("hidden");
+  const tooBig = dpUploadSizeError(f);
+  if (tooBig) { msg.className = "msg err"; msg.textContent = tooBig; $("file").value = ""; return; }
   try {
-    const r = await fetch("/api/data/upload", { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(f.name) }, body: await f.arrayBuffer() });
+    let r;
+    try {
+      r = await fetch("/api/data/upload", { method: "POST", headers: { "Content-Type": "application/octet-stream", "X-Filename": encodeURIComponent(f.name) }, body: await f.arrayBuffer() });
+    } catch (e) { throw new Error(dpUploadNetError(f)); }
     const j = await r.json().catch(() => ({ error: `服务器返回 ${r.status}` }));
     if (!r.ok) throw new Error(j.error || `服务器返回 ${r.status}`);
     upload = j; msg.textContent = "";
@@ -313,9 +353,16 @@ async function dpInitAutoSave() {
   const lab = el("label", { class: "small", for: "impAutoSave", style: "margin-left:var(--sp3)" });
   lab.append(cb, document.createTextNode(" " + dpT("导入后自动保存到“我的数据集”（只新建，不覆盖已保存的数据）")));
   if (imp.parentNode) imp.parentNode.append(lab);
-  try { const r = await post("/api/library/prefs", {}); cb.checked = !!r.auto_save_imports; } catch (e) { cb.checked = false; }
+  let note = null;
+  try {
+    const r = await post("/api/library/prefs", {}); cb.checked = !!r.auto_save_imports;
+    if (r.choice_needed && imp.parentNode) {     // 老用户：这项是新的，没替你打开
+      note = el("p", { class: "small", id: "impAutoSaveNote" }, dpT("你以前用过控制台：这一版起可以在导入后自动存进“我的数据集”。为了不改变你原来的习惯，没有替你打开；需要的话勾选上面这一项。"));
+      imp.parentNode.append(note);
+    }
+  } catch (e) { cb.checked = false; }
   cb.addEventListener("change", async () => {
-    try { const r = await post("/api/library/prefs", { auto_save_imports: cb.checked }); cb.checked = !!r.auto_save_imports; }
+    try { const r = await post("/api/library/prefs", { auto_save_imports: cb.checked }); cb.checked = !!r.auto_save_imports; if (note) { note.remove(); note = null; } }
     catch (e) { const m = $("impMsg"); if (m) { m.className = "msg err"; m.textContent = e.message; } }
   });
 }
@@ -601,7 +648,7 @@ function dpRender() { dpRenderBuiltin(); dpRenderSamples(); dpRenderCatalog(); d
 // 兼容旧名字：其他脚本和测试调用 renderCatalog()
 async function renderCatalog() {
   if (!$("dsCatalog")) return;
-  try { DP_CATALOG = await getJSON("/api/data/catalog"); }
+  try { DP_CATALOG = await post("/api/data/catalog", {}); }   // 服务器只有 POST 接口（以前用 GET，页面显示“没有这个页面”）
   catch (e) { const box = $("dsCatalog"); box.innerHTML = ""; box.append(el("p", { class: "msg err" }, e.message)); return; }
   if (DP_CATALOG && Array.isArray(DP_CATALOG.hidden_examples)) { DP_HIDDEN = DP_CATALOG.hidden_examples; renderDatasetList(DATASETS); }
   dpRender();
