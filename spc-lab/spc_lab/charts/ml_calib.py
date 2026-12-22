@@ -161,3 +161,73 @@ def quick_h_hi(scores, lam: float, z0: float, target: float = 500.0, seed: int =
         return calibrate_scores(scores, lam, z0, target, n_paths=300, seed=seed, horizon=int(4 * target))["h"]
     except ValueError:
         return None
+
+
+def arl0_spread(scores, lam: float, z0: float, h: float, target: float, n_boot: int = 0, seed: int = 1,
+                block: float = 1.0, n_paths: int = 300) -> Dict[str, Any]:
+    """外层自助：标称 ARL₀ 的不确定性。
+
+    控制限 h 是在一份有限的保留样本上求出的，真实的在控 ARL₀（固定 h，按真实在控分布算）因样本而异，
+    常见第一阶段样本量下可以差好几倍（复核：kNN、第一阶段 500 行、保留 30%、目标 370 时，
+    真实 ARL₀ 的中位数 584，范围 43–2532）。这里把保留样本有放回重抽 n_boot 次，每次用重抽样本的
+    核密度（λ = 1，闭式）或自助路径（λ < 1，n_paths 条）算出同一个 h 下的 ARL₀，报告它的分位数。
+
+    注意：重抽只能看到样本里已有的尾部，抽不到样本外更远的右尾，所以这个区间仍可能偏窄、偏乐观
+    （复核：kNN λ = 0.2 时 4 份模型的真实 ARL₀ 全部低于 370）。它是不确定性的下限，不是保证。"""
+    s = _check(scores)
+    rng = np.random.default_rng(int(seed))
+    lam = float(lam)
+    if n_boot <= 0:
+        n_boot = 200 if lam >= 1.0 and block <= 1.0 else 20
+    H = int(min(max(8 * target, 1000), 30000))
+    vals = np.empty(n_boot)
+    for i in range(n_boot):
+        if block > 1:                       # 平稳自助：按块重抽，保留相邻异常分的相关
+            L = float(block)
+            idx = np.empty(s.size, dtype=int)
+            pos = int(rng.integers(s.size))
+            for t in range(s.size):
+                if t and rng.random() < 1.0 / L:
+                    pos = int(rng.integers(s.size))
+                idx[t] = pos
+                pos = (pos + 1) % s.size
+            sb = s[idx]
+        else:
+            sb = s[rng.integers(s.size, size=s.size)]
+        if float(np.max(sb) - np.min(sb)) <= 0:
+            vals[i] = np.nan
+            continue
+        b = silverman_bw(sb)
+        if lam >= 1.0 and block <= 1.0:
+            pe = float(np.mean(_sf((h - sb) / b))) if b > 0 else float(np.mean(sb > h))
+            vals[i] = 1.0 / pe if pe > 0 else np.inf
+        else:
+            rec = ewma_records(sb, lam, z0, int(n_paths), H, rng, b, block)
+            vals[i] = rec.arl(h)                       # 截断在 H 步：是下界
+    v = vals[np.isfinite(vals) | np.isinf(vals)]
+    v = v[~np.isnan(v)]
+    if not v.size:
+        return {}
+    q = np.quantile(v, [0.1, 0.5, 0.9])
+    return {"n_boot": int(v.size), "q10": float(q[0]), "q50": float(q[1]), "q90": float(q[2]),
+            "frac_below_half": float(np.mean(v < 0.5 * target)), "frac_below_target": float(np.mean(v < target)),
+            "censored_at": H if lam < 1.0 or block > 1 else None,
+            "method": "外层自助（重抽保留样本，同一个 h 下重算 ARL₀）"}
+
+
+def score_sup_probe(chart, n_dir: int = 64, seed: int = 0) -> Optional[float]:
+    """远离数据处的异常分（近似上确界）。有上界的异常分（孤立森林的 s ∈ (0, 1)）在离数据很远时取到最大值；
+    控制限 h 高于它时，这张图对任何观测都不会报警。只对逐点打分的模型做（时间窗口模型返回 None）。"""
+    if int(getattr(chart, "win", 1) or 1) > 1:
+        return None
+    p = int(getattr(chart, "p", 1) or 1)
+    rng = np.random.default_rng(seed)
+    D = np.vstack([np.eye(p), -np.eye(p), rng.standard_normal((n_dir, p))])
+    D /= np.linalg.norm(D, axis=1, keepdims=True)
+    try:
+        U = np.vstack([r * D for r in (8.0, 30.0, 200.0)])
+        s = chart.score_std(chart.encode(U))
+    except Exception:  # noqa: BLE001 — 只是附带的检查
+        return None
+    s = s[np.isfinite(s)]
+    return float(np.max(s)) if s.size else None

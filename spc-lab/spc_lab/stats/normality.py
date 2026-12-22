@@ -26,8 +26,10 @@ def shapiro_wilk(x) -> Dict[str, Any]:
     if n > 5000:
         raise StatsError("Shapiro-Wilk 检验适用于 n ≤ 5000，请改用 Anderson-Darling 检验")
     rng = x[-1] - x[0]
-    if rng < 1e-12 * max(1.0, abs(x[-1])):
+    # 只有在极差小到与浮点舍入同量级时才算"全部相同"（以前用 1e-12·|x|：1e9 量级、波动 1e-4 的数据被误判为常数）
+    if rng <= 64 * np.finfo(float).eps * max(abs(x[-1]), abs(x[0]), 1e-300):
         raise StatsError("数据全部相同，无法做正态性检验")
+    x = x - float(np.median(x))      # 先减去中位数再算，偏移很大时也不丢精度
     nn2 = n // 2
     if n == 3:
         a = np.array([math.sqrt(0.5)])
@@ -76,6 +78,9 @@ def anderson_darling(x) -> Dict[str, Any]:
     """均值与标准差由样本估计时的 Anderson-Darling 正态性检验。返回 {A2, A2_adj, p, n}。"""
     x = np.sort(clean(x, min_n=8))
     n = x.size
+    if x[-1] - x[0] <= 64 * np.finfo(float).eps * max(abs(x[-1]), abs(x[0]), 1e-300):
+        raise StatsError("数据全部相同，无法做正态性检验")
+    x = x - float(np.median(x))
     s = float(np.std(x, ddof=1))
     if s <= 0:
         raise StatsError("数据全部相同，无法做正态性检验")

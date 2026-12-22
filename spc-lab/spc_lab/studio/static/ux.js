@@ -497,7 +497,7 @@ function uxHoverInit() {
     tip.innerHTML = "";
     tip.append(el("div", { class: "uxtiphead" }, (typeof LANG !== "undefined" && LANG === "en" ? "Point " : "第 ") + hv.xLabel(i) + (typeof LANG !== "undefined" && LANG === "en" ? "" : " 点")));
     hv.series.forEach(s => { const v = s.ys && s.ys[i]; if (v === null || v === undefined || !Number.isFinite(v)) return;
-      const r = el("div", { class: "uxtiprow" }); r.append(el("span", {}, uxT(s.name)), el("b", {}, fmt(v, 4))); tip.append(r); });
+      const r = el("div", { class: "uxtiprow" }); r.append(el("span", {}, uxT(s.name)), el("b", {}, typeof fmtRes === "function" ? fmtRes(v, hv.res, 4) : fmt(v, 4))); tip.append(r); });
     const f = hv.flagged && hv.flagged.get ? hv.flagged.get(i) : null;
     if (f) tip.append(el("div", { class: "uxtipbad" }, (typeof LANG !== "undefined" && LANG === "en" ? "Flagged: " : "判异：") + [].concat(f).join(", ")));
     tip.classList.remove("hidden");

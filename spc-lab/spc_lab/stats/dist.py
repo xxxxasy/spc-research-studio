@@ -104,7 +104,9 @@ def f_sf(f: float, d1: float, d2: float) -> float:
 def f_cdf(f: float, d1: float, d2: float) -> float:
     if f <= 0:
         return 0.0
-    return betaincc(d2 / 2.0, d1 / 2.0, d2 / (d2 + d1 * f))
+    # 直接用 I_x(d1/2, d2/2)，x = d1·f/(d1·f + d2)：下尾很小时也保持相对精度
+    # （以前用 1 − I 的补，f_ppf(1e-6, 1, 1000) 处 cdf 有约 3% 的误差）
+    return betainc(d1 / 2.0, d2 / 2.0, d1 * f / (d1 * f + d2))
 
 
 def _invert(cdf: Callable[[float], float], p: float, lo: float, hi: float, positive: bool) -> float:
@@ -126,13 +128,15 @@ def _invert(cdf: Callable[[float], float], p: float, lo: float, hi: float, posit
                 return 0.0
         else:
             hi, lo = lo, lo * 2 if lo < 0 else -1.0
-    for _ in range(200):
-        mid = 0.5 * (lo + hi)
+    # 停止条件用相对容差（以前是 1e-13·max(1, |x|) 的绝对容差：chi2_ppf(1e-8, 1) ≈ 1.4e-16 这类很小的分位数
+    # 只剩一两位有效数字，cdf 误差 −5.8%）。正值变量且下端大于 0 时在 log x 上二分，几十步就达到相对精度。
+    for _ in range(400):
+        mid = math.sqrt(lo * hi) if positive and lo > 0 else 0.5 * (lo + hi)
         if cdf(mid) < p:
             lo = mid
         else:
             hi = mid
-        if hi - lo <= 1e-13 * max(1.0, abs(mid)):
+        if hi - lo <= 1e-14 * max(abs(mid), 1e-300):
             break
     return 0.5 * (lo + hi)
 
@@ -147,11 +151,27 @@ def t_ppf(p: float, df: float) -> float:
     # t 的分位数比正态更远，用正态值作为起点（上尾时 hi 从 z 向外扩）
     if p > 0.5:
         return _invert(lambda v: t_cdf(v, df), p, 0.0, max(z, 1e-3) * 1.5, False)
-    return -_invert(lambda v: t_cdf(v, df), 1 - p, 0.0, max(-z, 1e-3) * 1.5, False)
+    # 下尾直接对 cdf 求反（以前用对称性算 1 − p 的上尾分位数，p = 1e-8 时 1 − p 的舍入带来约 1e-8 的相对误差）
+    return _invert(lambda v: t_cdf(v, df), p, min(z, -1e-3) * 1.5, 0.0, False)
 
 
 @_vec
 def chi2_ppf(p: float, df: float) -> float:
+    if df > 1000 and 1e-12 < p < 1 - 1e-12:
+        # 大自由度：每次算 cdf 都较慢（df = 1e7 时约 0.1 秒），二分要几十次（以前 chi2_ppf(0.5, 1e7) 要 3.7 秒）。
+        # 用 Wilson–Hilferty 近似作起点，再做几步牛顿迭代（导数是 χ² 密度）；不收敛时退回二分
+        z = float(norm_ppf(p))
+        c = 2.0 / (9.0 * df)
+        x = df * (1 - c + z * math.sqrt(c)) ** 3
+        for _ in range(8):
+            if not x > 0:
+                break
+            logpdf = (df / 2 - 1) * math.log(x) - x / 2 - (df / 2) * math.log(2) - math.lgamma(df / 2)
+            f = float(chi2_cdf(x, df)) - p
+            step = f / math.exp(logpdf)
+            x -= step
+            if abs(step) <= 1e-13 * abs(x):
+                return x
     return _invert(lambda v: chi2_cdf(v, df), p, df / 4 + 1e-3, df + 3 * math.sqrt(2 * df) + 1, True)
 
 
@@ -165,14 +185,19 @@ def beta_ppf(p: float, a: float, b: float) -> float:
         return 0.0
     if p >= 1:
         return 1.0
+    # 相对容差：很小的分位数（例如 a = b = 0.5、p = 1e-6 时约 2.5e-12）也要有完整的有效数字。
+    # 先按 10³ 倍缩小上端找到下端 lo > 0，再在 log x 上二分（x < 0.5 时）
     lo, hi = 0.0, 1.0
-    for _ in range(200):
-        mid = 0.5 * (lo + hi)
+    while hi > 1e-300 and betainc(a, b, hi * 1e-3) >= p:
+        hi *= 1e-3
+    lo = hi * 1e-3 if hi > 1e-300 else 0.0
+    for _ in range(400):
+        mid = math.sqrt(lo * hi) if lo > 0 and hi < 0.5 else 0.5 * (lo + hi)
         if betainc(a, b, mid) < p:
             lo = mid
         else:
             hi = mid
-        if hi - lo < 1e-15:
+        if hi - lo <= 1e-15 * max(min(abs(mid), abs(1 - mid)), 1e-300):
             break
     return 0.5 * (lo + hi)
 

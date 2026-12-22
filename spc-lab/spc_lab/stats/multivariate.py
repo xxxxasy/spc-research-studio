@@ -228,8 +228,19 @@ def pca_monitor(X: Any, names: Sequence[str], ref_rows: Optional[int] = None, n_
     E = Z - T @ P[:, :k].T
     spe = np.sum(E ** 2, axis=1)
     ucl_t2 = _ucl_phase1(m, k, alpha) if ref_rows is None else _ucl_phase2(m, k, alpha)
+    # 参考行本身参与了估计：它们按第一阶段的 Beta 限判断（以前给了参考行数时参考行也按第二阶段 F 限判断）
+    ucl_t2_ref = _ucl_phase1(m, k, alpha)
+    ucl_t2_row = np.where(np.arange(n) < m0, ucl_t2_ref, ucl_t2)
     ucl_spe = _spe_limit(lam[k:], alpha)
-    f_t2 = ok & (t2 > ucl_t2)
+    pca_notes = ["T² 的 Beta / F 限把保留的主成分得分当作独立正态，SPE 限用 Jackson–Mudholkar 近似：两者都是近似的，"
+                 "参考数据少时第二阶段的实际误报率可能明显偏离名义 α。",
+                 ]
+    tie_tol = 0.05 * float(lam[0])
+    if k < p and abs(float(lam[k - 1]) - float(lam[k])) <= tie_tol:
+        pca_notes.append(f"第 {k} 和第 {k + 1} 个特征值几乎相等（{lam[k - 1]:.3g} 与 {lam[k]:.3g}）：保留与舍弃的方向在样本间不稳定，"
+                         "T² 与 SPE 的误报率会偏离名义值（模拟：重特征值时 SPE 约为名义值的 1.8 倍，T² 约为 0.55 倍）；"
+                         "可以改保留主成分数，或直接用 Hotelling T² 图。")
+    f_t2 = ok & (t2 > ucl_t2_row)
     f_spe = ok & (spe > ucl_spe)
     lab = list(labels) if labels is not None and len(labels) == n else [i + 1 for i in range(n)]
     flagged = []
@@ -260,6 +271,7 @@ def pca_monitor(X: Any, names: Sequence[str], ref_rows: Optional[int] = None, n_
         "loadings": [[r(v, 4) for v in P[j, :k]] for j in range(p)],
         "t2": [r(v) if ok[i] else None for i, v in enumerate(t2)], "spe": [r(v) if ok[i] else None for i, v in enumerate(spe)],
         "ucl_t2": r(ucl_t2), "ucl_spe": r(ucl_spe),
+        "ucl_t2_ref": r(ucl_t2_ref) if ref_rows is not None else None, "notes": pca_notes,
         "flags_t2": [int(i) for i in np.flatnonzero(f_t2)], "flags_spe": [int(i) for i in np.flatnonzero(f_spe)],
         "n_flag_t2": int(f_t2.sum()), "n_flag_spe": int(f_spe.sum()), "flagged": flagged,
         "n_flag_ref": int(((f_t2 | f_spe) & ref).sum()),

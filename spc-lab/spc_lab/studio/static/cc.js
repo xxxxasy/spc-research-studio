@@ -332,7 +332,7 @@ function ccPlot(p, opts = {}) {
   for (let k = 0; k <= 4; k++) {
     const v = lo + (hi - lo) * k / 4;
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
-    svgText(svg, { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }, fmt(v, 3));
+    svgText(svg, { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }, fmtRes(v, (hi - lo) / 40, 3));
   }
   // 第一阶段 / 第二阶段（图上直接写明）
   const mode = opts.phase || "phase1";
@@ -370,7 +370,7 @@ function ccPlot(p, opts = {}) {
     if (!p[k]) return;
     svg.append(svgEl("path", { d: stepPath(p[k], X, Y), fill: "none", stroke: c, "stroke-width": 1.2, "stroke-dasharray": dash }));
     const last = [...p[k]].reverse().find(Number.isFinite);
-    if (last !== undefined) svgText(svg, { x: W - R + 4, y: Y(last) + 4, class: "lbl", fill: c }, `${name}=${fmt(last, 4)}${p.constant_limits ? "" : "*"}`);
+    if (last !== undefined) svgText(svg, { x: W - R + 4, y: Y(last) + 4, class: "lbl", fill: c }, `${name}=${fmtRes(last, (hi - lo) / 100, 4)}${p.constant_limits ? "" : "*"}`);
   });
   const line = (arr, col) => {
     let d = "", open = false;
@@ -409,7 +409,7 @@ function ccPlot(p, opts = {}) {
   });
   axisTicks(svg, X, p.x, H, B);
   // 悬停十字线和数值提示用（ux.js 读取；不进导出文件）
-  svg._hv = { n, X, Y, top: T, bottom: H - B, left: L, right: W - R, xLabel: i => (p.x && p.x[i] != null ? p.x[i] : i + 1), flagged,
+  svg._hv = { n, X, Y, top: T, bottom: H - B, left: L, right: W - R, xLabel: i => (p.x && p.x[i] != null ? p.x[i] : i + 1), flagged, res: (hi - lo) / 1000,
     series: [{ name: T_("统计量", "Statistic"), ys: p.y }, { name: "UCL", ys: p.ucl || [] }, { name: "CL", ys: p.cl || [] }, { name: "LCL", ys: p.lcl || [] }] };
   // 轴标题
   svgText(svg, { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle", class: "lbl axis-title" }, opts.xTitle || T_("观测序号", "Observation"));
@@ -472,7 +472,8 @@ const ccUnitEn = (r) => ((r.axis && r.axis.unit) === "子组" ? "subgroups" : "p
 function estRows(r) {
   const e = r.estimates || {}, rows = [];
   const add = (k, v) => { if (v !== undefined && v !== null && v !== "") rows.push([k, v]); };
-  if (e.mean !== undefined && e.mean !== null && !["p", "np", "u", "c", "laney_p", "laney_u"].includes(r.chart)) add("中心线（均值）", e.mean);
+  const eRes = (e.sigma > 0 ? e.sigma : (e.sigma_within > 0 ? e.sigma_within : 0)) / 1000;   // 位置量按 σ 的尺度显示
+  if (e.mean !== undefined && e.mean !== null && !["p", "np", "u", "c", "laney_p", "laney_u"].includes(r.chart)) add("中心线（均值）", fmtRes(e.mean, eRes, 4));
   if (e.center !== undefined) add(e.np_center !== undefined ? e.center_label : `中心线 ${e.center_label}`, e.center);
   if (e.np_center !== undefined) add("NP 图中心线 n·p̄", e.np_center);
   if (e.sigma !== undefined && e.sigma !== null) add("σ", `${fmt(e.sigma)}（${(isEn() && e.sigma_method_en) || e.sigma_method}）`);
@@ -491,6 +492,8 @@ function estRows(r) {
   if (e.mean_time !== undefined) add("平均间隔时间", e.mean_time);
   if (e.limits) add("控制限", (isEn() && e.limits_en) || e.limits);
   if (e.theta0 !== undefined) add("目标中位数 θ₀", `${fmt(e.theta0)}${e.theta0_known ? "" : "（由数据估计）"}`);
+  if (e.alpha_theta_estimated !== undefined && e.alpha_theta_estimated !== null)
+    add("第二阶段平均误报率（计入 θ₀ 的估计误差）", `${fmt(e.alpha_theta_estimated, 4)}${e.alpha_theta_estimated_note ? `（${e.alpha_theta_estimated_note}）` : ""}`);
   if (e.alpha_actual !== undefined) add(e.alpha_actual_varies ? "平均单点误报率（各子组有效大小不同）/ 名义值" : "实际误报率 / 名义值", `${fmt(e.alpha_actual, 4)} / ${fmt(e.alpha_target, 4)}`);
   if (e.arl0_sequence !== undefined && e.arl0_sequence !== null && (e.arl0 === null || e.arl0 === undefined)) add("在控 ARL₀（按本次各子组有效大小依次循环计算，近似）", fmt(e.arl0_sequence, 4));
   if (e.n_vars) add("变量", (e.variables || []).join("、"));
@@ -665,7 +668,8 @@ function ccLogTable(out, rows) {
   box.append(table(["轮次", "新剔除的点", "累计剔除", "控制限（CL / UCL / LCL）"],
     rows.map((x, j) => [x.src === "auto" ? (x.round ? `自动第 ${x.round} 轮` : "剔除前") : (j ? `第 ${j} 次` : "剔除前"),
       (x.excluded_new || []).join("、") || (x.error ? x.error : "—"), x.n_excluded === undefined ? "—" : x.n_excluded,
-      (x.limits || []).map(l => `${l.panel}: ${fmt(l.cl, 4)} / ${fmt(l.ucl, 4)} / ${fmt(l.lcl, 4)}`).join("；")])));
+      (x.limits || []).map(l => { const q = resOf([l.cl, l.ucl, l.lcl], 300);
+        return `${l.panel}: ${fmtRes(l.cl, q, 4)} / ${fmtRes(l.ucl, q, 4)} / ${fmtRes(l.lcl, q, 4)}`; }).join("；")])));
   out.append(box);
   if (typeof makeCollapsible === "function") makeCollapsible(box, { key: "cc:log" });
 }
@@ -693,7 +697,7 @@ function ccPointMenu(r, p, i, fig) {
   const box = el("div", { class: "ccpoint", id: "ccPointBox", "data-noi18n": "1" });
   const excl = new Set(parseExcl($("ccExclude").value));
   const isEx = excl.has(i + 1);
-  box.append(el("b", {}, T_(`第 ${p.x[i]} 点（${panelTitle(p)}，值 ${fmt(p.y[i], 5)}）`, `Point ${p.x[i]} (${panelTitle(p)}, value ${fmt(p.y[i], 5)})`)),
+  box.append(el("b", {}, T_(`第 ${p.x[i]} 点（${panelTitle(p)}，值 ${fmtRes(p.y[i], resOf(p.y), 5)}）`, `Point ${p.x[i]} (${panelTitle(p)}, value ${fmtRes(p.y[i], resOf(p.y), 5)})`)),
     el("span", { class: "small" }, isEx ? T_("　已剔除", "  excluded") : ""));
   const r1 = el("div", { class: "row2" });
   const exOk = !(r.limits_from === "known" || phaseMode(r) === "known");

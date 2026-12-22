@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from ...stats._util import fmt_res
 from ._common import ALPHA_DEFAULT, _B, _f, _pe
 
 
@@ -160,8 +161,9 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
             note_zh, note_en = "（" + p["tests_note"][0] + "）", " (" + p["tests_note"][1] + ")"
         b.check(None, f"{p['zh']}图套用的判异规则：{names_zh}{note_zh}", f"{p['en']} chart rules applied: {names_en}{note_en}")
     if est.get("sigma") is not None and chart not in _ATTR:
-        b.check(None, f"中心线 {_f(est.get('mean'), 4)}，σ = {_f(est.get('sigma'), 4)}（{est.get('sigma_method')}）",
-                f"Centre {_f(est.get('mean'), 4)}, σ = {_f(est.get('sigma'), 4)} ({est.get('sigma_method_en')})")
+        cl_txt = fmt_res(est.get('mean'), (est.get('sigma') or 0) / 1000, 4)   # 中心线按 σ 的尺度写位数（大偏移小波动不丢信息）
+        b.check(None, f"中心线 {cl_txt}，σ = {_f(est.get('sigma'), 4)}（{est.get('sigma_method')}）",
+                f"Centre {cl_txt}, σ = {_f(est.get('sigma'), 4)} ({est.get('sigma_method_en')})")
     elif est.get("np_center") is not None:
         b.check(None, f"{est.get('center_label')} = {_f(est.get('center'), 4)}；NP 图中心线 n·p̄ = {_f(est.get('np_center'), 4)}",
                 f"{est.get('center_label_en') or 'p̄'} = {_f(est.get('center'), 4)}; NP chart centre line n·p̄ = {_f(est.get('np_center'), 4)}")
@@ -220,9 +222,10 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
             c = len(act[id(p)]) - a
             if act[id(p)]:
                 xz, xz2, xe, xe2 = ("（剔除的除外）", "未剔除的", " except excluded ones", " retained") if excluded else ("", "", "", "")
-                b.add("findings", f"{p['zh']}图：用前 {m} 个{unit}{xz}估计控制限（第一阶段），其中{xz2}{unit}有 {a} 个异常；"
+                what_z, what_e = ("目标中位数 θ₀", "the target median θ₀") if chart in ("np_sign", "np_wilcoxon") else ("控制限", "limits")
+                b.add("findings", f"{p['zh']}图：用前 {m} 个{unit}{xz}估计{what_z}（第一阶段），其中{xz2}{unit}有 {a} 个异常；"
                                   f"之后的第二阶段（监控）有 {c} 个。",
-                      f"{p['en']} chart: limits estimated from the first {m} {unit_en}{xe} (phase I), with {a}{xe2} "
+                      f"{p['en']} chart: {what_e} estimated from the first {m} {unit_en}{xe} (phase I), with {a}{xe2} "
                       f"{unit_en} flagged; {c} flagged in phase II (monitoring).")
     if excluded:
         nb = est.get("n_base")
@@ -335,9 +338,12 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
     elif indiv and base_n < 100 and not known:
         b.add("cautions", f"只用 {base_n} 个点估计控制限。单值数据估计的 σ 误差大，要让实际误报率接近名义值通常需要上百个点；点数少时，不同的第一阶段样本给出的误报率差别很大。" + p1_tip,
               f"Only {base_n} points were used to estimate the limits. σ estimated from individual values is noisy, and keeping the actual false-alarm rate near nominal usually takes 100 or more points; with fewer, different Phase I samples give very different false-alarm rates. " + p1_tip_en)
+    elif chart in ("np_sign", "np_wilcoxon") and base_n < 25 and not known:
+        b.add("cautions", f"只用 {base_n} 个子组估计目标中位数 θ₀，少于常用的 25 个，θ₀ 的误差会让第二阶段误报偏多。",
+              f"Only {base_n} subgroups were used to estimate the target median θ₀, fewer than the usual 25; its error inflates phase II false alarms.")
     elif not indiv and chart not in ("xbar_r", "xbar_s", "imr_r", "imr_s", "t2", "gv") and base_n < 25 and not known:
-        b.add("cautions", f"只用 {base_n} 个点估计控制限，少于常用的 25 个，控制限误差较大。",
-              f"Only {base_n} points were used to estimate the limits, fewer than the usual 25, so the limits are imprecise.")
+        b.add("cautions", f"只用 {base_n} 个{unit}估计控制限，少于常用的 25 个，控制限误差较大。",
+              f"Only {base_n} {unit_en} were used to estimate the limits, fewer than the usual 25, so the limits are imprecise.")
     a0 = r.get("arl0")
     if a0 and a0.get("arl"):
         how = ("解析值" if a0.get("method") == "exact" else "马尔可夫链精确值（Champ & Woodall 1987）" if a0.get("method") == "markov"
@@ -428,8 +434,8 @@ def _cc_extra(b: "_B", r: Dict[str, Any], panels: List[Dict[str, Any]], est: Dic
         b.add("cautions", "EWMA 的相邻点高度相关，只用“超出控制限”判异，不套用连串类规则。",
               "Successive EWMA values are strongly correlated, so only 'beyond the limits' is used, not run rules.")
     if chart == "cusum":
-        b.add("findings", f"CUSUM 参数 k = {_f(est.get('k'), 3)}、h = {_f(est.get('h'), 3)}（$\\sigma_{{\\bar{{x}}}}$ 单位）{'，FIR 起点 ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}：在控 ARL₀ ≈ {_f(est.get('arl0'), 1)}（Siegmund 近似）。k 约取要检测偏移量的一半。",
-              f"CUSUM with k = {_f(est.get('k'), 3)}, h = {_f(est.get('h'), 3)} ($\\sigma_{{\\bar{{x}}}}$ units){', FIR head start ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}: in-control ARL₀ ≈ {_f(est.get('arl0'), 1)} (Siegmund approximation). Choose k about half the shift to detect.")
+        b.add("findings", f"CUSUM 参数 k = {_f(est.get('k'), 3)}、h = {_f(est.get('h'), 3)}（$\\sigma_{{\\bar{{x}}}}$ 单位）{'，FIR 起点 ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}：在控 ARL₀ ≈ {_f(est.get('arl0'), 1)}（Brook–Evans 马尔可夫链）。k 约取要检测偏移量的一半。",
+              f"CUSUM with k = {_f(est.get('k'), 3)}, h = {_f(est.get('h'), 3)} ($\\sigma_{{\\bar{{x}}}}$ units){', FIR head start ' + _f(est.get('fir'), 2) + 'h' if est.get('fir') else ''}: in-control ARL₀ ≈ {_f(est.get('arl0'), 1)} (Brook–Evans Markov chain). Choose k about half the shift to detect.")
         sh = [s for p in panels for s in p.get("shifts", [])]
         if sh:
             s0 = sh[0]
@@ -490,8 +496,15 @@ def _cc_extra(b: "_B", r: Dict[str, Any], panels: List[Dict[str, Any]], est: Dic
         b.add("cautions", ("假设：各观测相互独立，在控时" + ("分布关于目标值对称（符号秩统计量需要对称性）" if wil else "目标值是分布的中位数") + "；平局处理：" + tie_z + "。"),
               ("Assumptions: independent observations and, when in control, " + ("a distribution symmetric about the target (the signed-rank statistic needs symmetry)" if wil else "the target is the median") + "; ties: " + tie_e + "."))
         if not est.get("theta0_known"):
-            b.add("cautions", f"目标中位数 θ₀ 用第一阶段数据的中位数 {_f(est.get('theta0'), 4)} 估计，这时误报率只是近似的分布无关；有标准值时请填写。",
-                  f"The target median θ₀ was estimated from the phase I data ({_f(est.get('theta0'), 4)}), so the chart is only approximately distribution-free; enter a standard value if you have one.")
+            ae = est.get("alpha_theta_estimated")
+            num_z = (f"把 θ₀ 的估计误差算在内，第二阶段每个子组的平均误报率约 {_f(ae, 4)}（{est.get('alpha_theta_estimated_note')}），"
+                     f"高于上面按精确分布给出的 {_f(est.get('alpha_actual'), 4)}；") if ae is not None else ""
+            num_e = (f"Allowing for the error in θ₀, the average false-alarm rate per phase II subgroup is about {_f(ae, 4)}, "
+                     f"above the exact-distribution value {_f(est.get('alpha_actual'), 4)} shown above; ") if ae is not None else ""
+            b.add("cautions", f"目标中位数 θ₀ 用第一阶段数据的中位数 {_f(est.get('theta0'), 4)} 估计（控制限本身来自精确分布，不需要估计）。"
+                              + num_z + "第一阶段子组越少，偏高越多。有标准值时请填写。",
+                  f"The target median θ₀ was estimated from the phase I data ({_f(est.get('theta0'), 4)}); the limits themselves come from the exact distribution. "
+                  + num_e + "the fewer phase I subgroups, the larger the excess. Enter a standard value if you have one.")
 
 
 def _run_chart(r: Dict[str, Any]) -> Dict[str, Any]:

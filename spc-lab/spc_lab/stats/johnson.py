@@ -143,10 +143,11 @@ def johnson_fit(x, p_select: float = 0.10, z_grid=None) -> Dict[str, Any]:
     返回 {family, params{gamma, eta, lambda, epsilon, reflect}, z, qr, A2, p, ok, support, n_candidates}。"""
     x = clean(x, min_n=8)
     xs = np.sort(x)
-    if xs[-1] - xs[0] <= 1e-12 * max(1.0, abs(xs[-1])):
+    if xs[-1] - xs[0] <= 64 * np.finfo(float).eps * max(abs(xs[-1]), abs(xs[0]), 1e-300):
         raise StatsError("数据没有波动，无法做 Johnson 变换")
     zs = np.round(np.arange(0.25, 1.2501, 0.01), 2) if z_grid is None else np.asarray(z_grid, float)
     best: Optional[Dict[str, Any]] = None
+    alt: Dict[str, Optional[Dict[str, Any]]] = {"up": None, "lo": None, "both": None}   # 各侧无界的最好候选
     n_cand = 0
     for z in zs:
         q = [_quantile(xs, float(norm_cdf(v))) for v in (-3 * z, -z, z, 3 * z)]
@@ -173,12 +174,21 @@ def johnson_fit(x, p_select: float = 0.10, z_grid=None) -> Dict[str, Any]:
                 continue
             n_cand += 1
             key = (ad["p"], -ad["A2"])
+            cand = {"_key": key, "family": fam, "params": prm, "z": float(z), "qr": qr, "A2": ad["A2"], "p": ad["p"]}
             if best is None or key > best["_key"]:
-                best = {"_key": key, "family": fam, "params": prm, "z": float(z), "qr": qr, "A2": ad["A2"], "p": ad["p"]}
+                best = cand
+            sup = _support(fam, prm)
+            for side, ok in (("up", sup[1] is None), ("lo", sup[0] is None), ("both", sup[0] is None and sup[1] is None)):
+                if ok and (alt[side] is None or key > alt[side]["_key"]):
+                    alt[side] = cand
     if best is None:
         raise StatsError("没有找到可用的 Johnson 变换（数据的分位数结构不适合三族中的任何一族）")
-    best.pop("_key")
+    best = {k: v for k, v in best.items() if k != "_key"}
     best["support"] = _support(best["family"], best["params"])
+    # 有界的 SB / SL 的端点是从样本分位数估出来的，不说明真实分布在那以外没有概率；能力分析估尾部时
+    # 若规格限落在样本以外的有界尾上，改用该侧无界的最好候选（见 capability.py）
+    best["alternatives"] = {side: ({k: v for k, v in c.items() if k != "_key"} | {"support": _support(c["family"], c["params"])}
+                                   if c is not None else None) for side, c in alt.items()}
     best["ok"] = bool(best["p"] >= p_select)
     best["p_select"] = p_select
     best["n_candidates"] = n_cand

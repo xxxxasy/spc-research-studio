@@ -119,6 +119,14 @@ def capability(r: Dict[str, Any]) -> Dict[str, Any]:
     cpk, ppk, cp, pp = w.get("Cpk"), o.get("Ppk"), w.get("Cp"), o.get("Pp")
     main = cpk if cpk is not None else ppk
     if main is None:
+        if r.get("johnson_tail_unestimable"):
+            b.headline("规格限在拟合的 Johnson 有界分布的端点之外，尾部无法估计，没有给出能力指数。",
+                       "The specification limit lies beyond the bound of the fitted bounded Johnson distribution; "
+                       "the tail cannot be estimated, so no capability index is given.", "warn")
+            b.add("cautions", "这个端点是从样本估出的，不说明真实过程在规格限以外没有不合格品；不要把它读成 0 ppm。请改用非正态分布拟合或增加数据。",
+                  "The bound is estimated from the sample and does not mean the process has no nonconforming parts beyond the limit; "
+                  "do not read it as 0 ppm. Use a non-normal distribution fit or collect more data.")
+            return b.out()
         b.headline("没有规格限，无法计算能力指数。", "No specification limits, so no capability index.", "info")
         return b.out()
     n = r.get("n") or 0
@@ -615,14 +623,27 @@ def arl_estimated(r: Dict[str, Any]) -> Dict[str, Any]:
         a0, se, sd, pb = ic.get("aarl"), ic.get("aarl_se") or 0, ic.get("sdarl"), ic.get("p_below")
         ratio = (sd / target) if (sd is not None and target) else None
         nm = x.get("name", "?")
-        if lim == "aarl":
+        v = x.get("validation") or {}
+        if v.get("aarl") is not None:
+            # 调整限的独立验证（全新第一阶段样本、同一个 h）：引用时用这个值
+            vse = v.get("aarl_se") or 0
+            okv = abs(v["aarl"] - target) <= max(0.05 * target, 3 * vse) if lim == "aarl" else None
+            b.check(okv, f"{nm}（{_LIM_ZH.get(lim, lim)}）：独立验证 AARL₀ = {_f(v['aarl'], 1)} ± {_f(vse, 1)}"
+                         f"（{v.get('n_reps')} 份全新第一阶段样本，目标 {_f(target, 0)}）",
+                    f"{nm} ({_LIM_EN.get(lim, lim)}): independent check AARL₀ = {_f(v['aarl'], 1)} ± {_f(vse, 1)}"
+                    f" ({v.get('n_reps')} fresh Phase I samples, target {_f(target, 0)})")
+        if lim == "aarl" and not x.get("fit_reps"):
             b.check(None, f"{nm}（{_LIM_ZH[lim]}）：AARL₀ = {_f(a0, 1)} 按构造等于目标 {_f(target, 0)}，不是独立验证",
                     f"{nm} ({_LIM_EN[lim]}): AARL₀ = {_f(a0, 1)} equals the target {_f(target, 0)} by construction, not an independent check")
         else:
             ok0 = a0 is not None and a0 >= target - 2 * se
             b.check(ok0, f"{nm}（{_LIM_ZH.get(lim, lim)}）：AARL₀ = {_f(a0, 1)} ± {_f(se, 1)}（目标 {_f(target, 0)}）",
                     f"{nm} ({_LIM_EN.get(lim, lim)}): AARL₀ = {_f(a0, 1)} ± {_f(se, 1)} (target {_f(target, 0)})")
-        if lim == "gicp":
+        if lim == "gicp" and v.get("p_below") is not None:
+            okv = v["p_below"] <= pp + 3 * (v.get("p_below_se") or 0)
+            b.check(okv, f"{nm}：独立验证 P(CARL₀ < {_f(thr, 1)}) = {_f(v['p_below'], 3)} ± {_f(v.get('p_below_se'), 3)}（目标 p = {_f(pp, 2)}）",
+                    f"{nm}: independent check P(CARL₀ < {_f(thr, 1)}) = {_f(v['p_below'], 3)} ± {_f(v.get('p_below_se'), 3)} (target p = {_f(pp, 2)})")
+        elif lim == "gicp":
             b.check(None, f"{nm}：P(CARL₀ < {_f(thr, 1)}) = {_f(pb, 3)} 按构造约等于 p = {_f(pp, 2)}",
                     f"{nm}: P(CARL₀ < {_f(thr, 1)}) = {_f(pb, 3)} is about p = {_f(pp, 2)} by construction")
         elif pb is not None:
@@ -681,8 +702,18 @@ def arl_estimated(r: Dict[str, Any]) -> Dict[str, Any]:
                       f"{x['name']}: at δ = {_f(o1['delta'], 2)} the known-parameter ARL₁ is {_f(k1, 2)}; with estimated parameters it averages {_f(o1['aarl'], 2)}.")
                 break
     if any(x.get("limits") in ("aarl", "gicp") for x in res):
-        b.add("cautions", "调整限是在同一批第一阶段样本上求出来的，调整后的 AARL₀ 或 P(低于) 按构造等于目标；要独立验证请换一个随机种子再跑一次（用表里的 h）。",
-              "Adjusted limits are solved on the same Phase I samples, so the adjusted AARL₀ or P(below) equals the target by construction; to check independently, rerun with another seed (using the h in the table).")
+        b.add("cautions", "调整限是用一批第一阶段样本求出来的，在这批样本上的 AARL₀ 或 P(低于) 按构造接近目标；"
+              "结果另用全新的第一阶段样本做了独立验证（见“独立验证”一行），引用在控水平时请用独立验证值及其标准误。"
+              "CARL 的分布尾部很重，标准误可能偏小，不同控制图之间相差几个百分点属于正常的模拟误差。",
+              "Adjusted limits are solved on one set of Phase I samples, so on those samples the AARL₀ or P(below) is close to the target by construction; "
+              "the result also has an independent check on fresh Phase I samples (see the 'independent check' line), which is the value to quote. "
+              "CARL is heavy-tailed, so the standard error may be optimistic; differences of a few percent between charts are ordinary simulation error.")
+    b.add("cautions", "AARL₀ 的标准误按各份第一阶段样本 CARL 的样本标准差算出；CARL 的分布右尾很重，样本里很少抽到极端的大值，"
+          "标准误往往偏小（例如 Shewhart 图、m = 100、σ 用平均移动极差估计时，显示 528.8 ± 14.8，20 万份独立模拟为 576.8）。"
+          "判断实际误报水平时请同时看中位数、10% 分位数和 P(CARL₀ 低于阈值)。",
+          "The standard error of AARL₀ uses the sample SD of the per-sample CARLs; CARL is strongly right-skewed and extreme values are rarely drawn, "
+          "so the standard error is often optimistic (e.g. Shewhart, m = 100, σ from the average moving range: 528.8 ± 14.8 shown vs 576.8 from 200,000 independent runs). "
+          "Look at the median, the 10% quantile and P(CARL₀ below the threshold) as well.")
     if any((x.get("ic") or {}).get("approx") for x in res):
         b.add("cautions", "模拟途径的 SDARL 和分位数扣除了内层模拟噪声（近似）；内层路径越多越准。",
               "On the simulation route the SDARL and quantiles have the inner simulation noise removed (approximate); more inner paths make them more accurate.")

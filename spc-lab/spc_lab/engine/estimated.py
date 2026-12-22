@@ -540,18 +540,98 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
                         notes.append("逐份建图的控制图（PCA、机器学习）只支持代入法控制限"
                                      + ("" if is_ml else "和 AARL 调整限") + "，已改用 known")
                         lim = "known"
+                    if not is_ml:
+                        chart = _fix_components(process, chart, notes)
                     res = _eval_loop(process, chart, deltas, target, P1, mu_hat, cov_hat if mv else sd_hat, n, eps,
                                      min(B, pre["ml_reps"]), K, horizon, seed, ci, notes, fault_type, extra,
                                      None if known_h is None else known_h[ci], lim, tau)
         except (ValueError, RuntimeError, np.linalg.LinAlgError) as e:
             failed.append({"name": name, "error": str(e), "route": route})
             continue
+        if lim in ("aarl", "gicp") and res.get("h") is not None:
+            try:
+                with jobctl.scope((ci + 0.9) / nch, (ci + 1) / nch):
+                    res["validation"] = _validate_adjusted(process, chart, route, float(res["h"]), target, eps, p, m,
+                                                           n, est, B, K, horizon, seed, ci, lim)
+                v = res["validation"]
+                notes.append(_validation_note(lim, v, target, eps, p))
+            except (ValueError, RuntimeError, np.linalg.LinAlgError) as e:
+                notes.append(f"调整限的独立验证没有完成（{e}），上面的在控结果是求控制限所用样本上的值")
         res.update({"name": name, "route": route, "limits": lim, "notes": notes})
         results.append(res)
     return {"settings": {**settings, "reps": B, "inner": K, "precision": precision},
             "target_arl0": target, "deltas": [float(d) for d in deltas], "results": results, "failed": failed,
             "tau": tau, "oc_kind": "ARL1" if tau == 0 else "CED",
             "seconds": round(time.time() - t0, 2), "horizon": horizon}
+
+
+VAL_PURPOSE = 45     # 调整限的独立验证：全新的第一阶段样本与第二阶段路径
+FIT_REPS_SHEWHART = 20000   # 精确途径 Shewhart 图求调整限时用的第一阶段样本份数
+
+
+def _validate_adjusted(process, chart, route, h, target, eps, p, m, n, est, B, K, horizon, seed, ci, lim):
+    """调整限（AARL / GICP）的独立验证：用全新随机流的第一阶段样本，在同一个 h 下重新算在控 CARL。
+
+    求调整限时用的是同一批 B 份估计（AARL 调整限按构造使它们的平均 = 目标）。CARL 的分布尾部很重，
+    在同一批样本上"拟合"出的 h 换到新样本上，真实 AARL₀ 会偏离目标（复核例子：Shewhart、m = 50、
+    σ 用 sd、B = 500，显示 370.0，20 万份新样本独立验证 345.0，−6.8%）。这里报告独立验证值及其标准误。
+    精确途径的 Shewhart 图每份估计是闭式解，验证用 20000 份；马尔可夫链用 max(B, 2000) 份；
+    模拟途径与逐份循环途径用 B 份新估计（各 K 条第二阶段路径）。"""
+    mv = process.dim > 1
+    if route == "exact":
+        kind = _kind(chart)[0]
+        Bv = 20000 if kind == "shewhart" else max(B, 2000)
+    else:
+        Bv = B
+    P1v = phase1_sample(process, m, n, Bv, make_rng(seed, VAL_PURPOSE, ci))
+    if route == "exact":
+        mu, sd = estimate_univariate(P1v, est)
+        a0, b0 = _ab(mu, sd, n, 0.0)
+        s = summarize_carl(carl_exact(process, chart, h, a0, b0), target, eps)
+    elif route == "stack":
+        if mv:
+            mu, cov = estimate_multivariate(P1v)
+            try:
+                L = np.linalg.cholesky(cov)
+            except np.linalg.LinAlgError:
+                raise ValueError("验证用的第一阶段样本协方差矩阵不正定")
+            scale = np.linalg.inv(L) * math.sqrt(n)
+        else:
+            mu, sd = estimate_univariate(P1v, est)
+            scale = math.sqrt(n) / sd
+        obj, rep = _stack_obj(process, chart, Bv, K, n, FaultSpec(), make_rng(seed, VAL_PURPOSE, ci, 1), mu, scale)
+        rl, ev = _run(obj, Bv * K, h, horizon)
+        carl, nv = _per_rep(rl, rep, Bv, K)
+        s = summarize_carl(carl, target, eps, nv, float(np.mean(~ev)))
+    else:
+        if mv:
+            mu, disp = estimate_multivariate(P1v)
+        else:
+            mu, disp = estimate_univariate(P1v, est)
+        carls, nvs = np.zeros(Bv), np.zeros(Bv)
+        for r_ in range(Bv):
+            jobctl.check()
+            ch = chart.library_chart()
+            ch.set_incontrol(np.zeros(process.dim), disp[r_])
+            ps = ProcessState(process, K, make_rng(seed, VAL_PURPOSE, ci, 2, r_), None)
+            rl, _ = _run(_LoopObj(ch, ps, FaultSpec(), n, mu[r_], K), K, h, horizon)
+            carls[r_] = rl.mean()
+            nvs[r_] = rl.var(ddof=1) / K if K > 1 else 0.0
+        s = summarize_carl(carls, target, eps, nvs)
+    return {"aarl": s["aarl"], "aarl_se": s["aarl_se"], "p_below": s["p_below"], "p_below_se": s["p_below_se"],
+            "q10": s["q10"], "q50": s["q50"], "n_reps": Bv, "inner": None if route == "exact" else K,
+            "independent": True, "limits": lim}
+
+
+def _validation_note(lim, v, target, eps, p) -> str:
+    se = v.get("aarl_se")
+    se_txt = f" ± {se:.1f}" if se else ""
+    if lim == "aarl":
+        return (f"独立验证（{v['n_reps']:,} 份全新第一阶段样本，同一个 h）：AARL₀ = {v['aarl']:.1f}{se_txt}。"
+                "表中的在控 AARL₀ 是求控制限所用样本上的值，按构造等于目标；请以独立验证值为准。"
+                "CARL 尾部很重，标准误可能偏小，建议同时看中位数与分位数")
+    return (f"独立验证（{v['n_reps']:,} 份全新第一阶段样本，同一个 h）：P(CARL < {(1 - eps) * target:.0f}) = "
+            f"{v['p_below']:.3f} ± {v['p_below_se']:.3f}（目标 {p:g}），AARL₀ = {v['aarl']:.1f}{se_txt}")
 
 
 def _eval_exact(process, chart, deltas, target, mu, sd, n, lim, eps, p, est, m, B, pre, seed, ci, notes, ftype):
@@ -561,12 +641,20 @@ def _eval_exact(process, chart, deltas, target, mu, sd, n, lim, eps, p, est, m, 
     h_known = known_h_exact(process, chart, target)
     goal = (1.0 - eps) * target
     hvec = None
+    af, bf = a0, b0
+    if lim in ("aarl", "gicp") and _kind(chart)[0] == "shewhart" and B < FIT_REPS_SHEWHART:
+        # Shewhart 的条件 ARL 是闭式解，求调整限时多用一些第一阶段样本（CARL 尾部很重，B = 500 时 h 本身的误差
+        # 就让真实 AARL₀ 比目标低约 7%）；表中的在控分布仍按共用的 B 份样本给出
+        P1f = phase1_sample(process, m, n, FIT_REPS_SHEWHART, make_rng(seed, PH1_PURPOSE, 1))
+        mu_f, sd_f = estimate_univariate(P1f, est)
+        af, bf = _ab(mu_f, sd_f, n, 0.0)
+        notes.append(f"调整限用 {FIT_REPS_SHEWHART:,} 份第一阶段样本求出（Shewhart 每份是闭式解）")
     if lim == "known":
         h = h_known
     elif lim == "aarl":
-        h = _solve_increasing(lambda hh: float(np.mean(carl_exact(process, chart, hh, a0, b0))), target, h_known)
+        h = _solve_increasing(lambda hh: float(np.mean(carl_exact(process, chart, hh, af, bf))), target, h_known)
     elif lim == "gicp":
-        h = _quantile_solve(lambda hh: carl_exact(process, chart, hh, a0, b0), p, goal, h_known)
+        h = _quantile_solve(lambda hh: carl_exact(process, chart, hh, af, bf), p, goal, h_known)
     else:
         hvec = _bootstrap_h(process, est, m, n, B, pre["boot"], goal, p, make_rng(seed, BOOT_PURPOSE, ci), h_known)
         h = float(np.median(hvec))
@@ -587,6 +675,8 @@ def _eval_exact(process, chart, deltas, target, mu, sd, n, lim, eps, p, est, m, 
         a, b = _ab(np.zeros(1), np.ones(1), n, float(d))
         known_oc.append(float(carl_exact(process, chart, h_known, a, b)[0]))
     out = {"h": h, "h_known": h_known, "ic": ic, "oc": oc, "known_arl1": known_oc}
+    if af is not a0:
+        out["fit_reps"] = FIT_REPS_SHEWHART     # 调整限另用这么多份样本求出：表中在控结果不再"按构造等于目标"
     if hvec is not None:
         out["h_range"] = [float(np.quantile(hvec, 0.1)), float(np.quantile(hvec, 0.9))]
     return out
@@ -603,7 +693,10 @@ def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K,
     scale = W if mv else math.sqrt(n) / sd
     N = B * K
     ic_fault = FaultSpec()
-    # 参数已知的控制限：估计值 = 真值时，用同一套模拟口径校准
+    # 参数已知的控制限：T² 在多元正态、独立时用精确的 χ² 分位数；其他图用同一套模拟口径校准
+    if h_known is None:
+        from .calibrate import exact_known_h
+        h_known = exact_known_h(process, chart, target)
     if h_known is None:
         jobctl.report(0.02, "校准参数已知时的控制限")
         zero_mu = np.zeros((1,) + mu.shape[1:])
@@ -722,6 +815,33 @@ class _LoopObj:
     def keep(self, mask):
         self.ps.keep(mask)
         self.st = self.ch.select(self.st, mask)
+
+
+def _fix_components(process, chart: ChartSpec, notes: List[str]) -> ChartSpec:
+    """逐份建图的降维图（PCA）：保留的主成分数 a 按真实协方差选出后固定，传给每份估计建的图。
+
+    以前每份第一阶段样本按自己的 Σ̂ 重新自动选 a，而控制限 h 是按真实 Σ 选出的 a 校准的：例如等相关
+    p = 4、ρ = 0.5 时真实 Σ 有三重特征值，a = 1，但每份 Σ̂ 的特征值互不相同，自动选出 a = 3，
+    按 3 维残差校准的 SPE 限被用在 1 维残差上，m = 400 时 AARL₀ 显示 2288（目标 200）。
+    固定 a 后，参数已知的控制限与每份估计用的是同一个统计量，估计误差只来自 μ̂、Σ̂ 本身。"""
+    if chart.type != "library":
+        return chart
+    lib = chart.library_chart()
+    if "n_components" not in {q.name for q in getattr(type(lib), "PARAMS", ())}:
+        return chart
+    lib.set_incontrol(np.zeros(process.dim), process.covariance())
+    a = int(getattr(lib, "a", 0) or 0)
+    if a < 1:
+        return chart
+    asked = int((chart.params or {}).get("n_components", 0) or 0)
+    if asked != a:
+        how = "自动选择" if asked == 0 else f"设定的 {asked} 个经重特征值调整后"
+        notes.append(f"保留主成分数按真实协方差{how}为 a = {a}，并固定用于每份第一阶段估计"
+                     "（不再按各份 Σ̂ 重新选择，否则控制限与统计量的维数对不上）")
+    else:
+        notes.append(f"保留主成分数 a = {a}，每份第一阶段估计都用同一个 a")
+    from dataclasses import replace
+    return replace(chart, params={**(chart.params or {}), "n_components": a})
 
 
 def _loop_known_h(process, chart, n, target, horizon, seed, ci) -> float:
