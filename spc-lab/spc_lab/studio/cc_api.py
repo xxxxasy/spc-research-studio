@@ -232,8 +232,8 @@ class _Ctx:
         # 数据列
         self.x = None
         self.transform = None
-        if self.chart in VARIABLE or self.chart in ("t", "g") or self.chart in ("p", "np", "u", "c", "laney_p",
-                                                                               "laney_u", "run"):
+        if self.chart in VARIABLE or self.chart in ("t", "g", "zmr") or self.chart in ("p", "np", "u", "c", "laney_p",
+                                                                                      "laney_u", "run"):
             lbl = "计数列" if self.chart in ("p", "np", "u", "c", "laney_p", "laney_u") else "数据列"
             self.x = _col(self.ds, req.get("column"), lbl)
         if self.chart in VARIABLE and req.get("transform") not in (None, "", "none"):

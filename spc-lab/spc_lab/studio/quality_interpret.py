@@ -20,17 +20,26 @@ def nonnormal(r: Dict[str, Any]) -> Dict[str, Any]:
     idx = (r.get("indices") or {}).get("percentile") or {}
     ppk = _num(idx.get("Ppk"))
     dz, de = r["dist_name"]["zh"], r["dist_name"]["en"]
+    dz_ = (" " + dz) if dz[:1].isascii() and dz[:1].isalnum() else dz     # “按 3 参数……”：中文与数字之间留空格
     if ppk is None:
-        b.headline(f"按{dz}分布拟合，但无法计算 Ppk。", f"Fitted a {de} distribution, but Ppk is not defined.", "info")
+        b.headline(f"按{dz_}分布拟合，但无法计算 Ppk。", f"Fitted a {de} distribution, but Ppk is not defined.", "info")
     else:
         lvl, gz, ge = _cap_grade(ppk)
-        b.headline(f"按{dz}分布（百分位法）Ppk = {_f(ppk, 2)}，{gz}。",
+        b.headline(f"按{dz_}分布（百分位法）Ppk = {_f(ppk, 2)}，{gz}。",
                    f"With a {de} distribution (percentile method), Ppk = {_f(ppk, 2)}: {ge}.", lvl)
     p = r.get("p")
-    pt = r.get("p_text") or (_pe(p) if p is not None else "p = —")
+    ptx = r.get("p_text")
+    if p is None and (not ptx or ptx.strip() in ("—", "-", "p = —")):
+        three = r.get("dist") in ("lognormal3", "weibull3", "exponential2") or "参数" in dz
+        pt = ("没有可用的 AD p 值（" + ("三参数分布" if three else "这个分布") + "的参数是从数据估计的，AD 统计量没有现成的 p 值表；可比较各分布的 A² 大小）")
+        pte = ("no AD p-value is available (the " + ("three-parameter " if three else "") + "distribution's parameters are estimated from the data and "
+               "there is no p-value table for the AD statistic; compare A² across distributions)")
+    else:
+        pt = ptx or _pe(p)
+        pte = pt
     ok = p is None or p >= ALPHA_DEFAULT
     b.check(ok if p is not None else None, f"{dz}分布的拟合优度：AD = {_f(r.get('A2'), 3)}，{pt}",
-            f"Goodness of fit of the {de} distribution: AD = {_f(r.get('A2'), 3)}, {pt}")
+            f"Goodness of fit of the {de} distribution: AD = {_f(r.get('A2'), 3)}, {pte}")
     if r.get("auto"):
         b.add("findings", "分布按 Anderson–Darling 统计量 A² 最小选出（A² 越小拟合越好；p 值越大越不能否定该分布）。",
               "The distribution was chosen by the smallest Anderson–Darling A² (smaller A² = better fit; a larger p means the "
@@ -143,9 +152,29 @@ def tolerance(r: Dict[str, Any]) -> Dict[str, Any]:
         iz = f"≥ {_f(nm['lower'], 4)}"
     else:
         iz = f"≤ {_f(nm['upper'], 4)}"
-    b.headline(f"按正态分布，有 {cc}% 的把握至少 {pp}% 的个体落在 {iz} 内（k = {_f(nm['k'], 4)}）。",
-               f"Assuming normality, with {cc}% confidence at least {pp}% of individual values lie in {iz} (k = {_f(nm['k'], 4)}).",
-               "info")
+    if side == "two":
+        sz_, se_ = f"落在 {iz} 内", f"lie in {iz}"
+    elif side == "lower":
+        sz_, se_ = f"不低于 {_f(nm['lower'], 4)}", f"are at least {_f(nm['lower'], 4)}"
+    else:
+        sz_, se_ = f"不超过 {_f(nm['upper'], 4)}", f"are at most {_f(nm['upper'], 4)}"
+    norm0 = r.get("normality") or {}
+    rejected = norm0.get("p") is not None and norm0["p"] < ALPHA_DEFAULT
+    if rejected and not npar.get("attained"):
+        b.headline(f"数据不像正态（AD {_pe(norm0['p'])}），正态容差区间（{pp}% 的个体{sz_}）不可信；"
+                   f"非参数区间需要至少 {npar.get('n_needed')} 个数据，现在不够。",
+                   f"The data do not look normal (AD {_pe(norm0['p'])}), so the normal tolerance interval ({pp}% of values {se_}) is not trustworthy; "
+                   f"a nonparametric interval needs at least {npar.get('n_needed')} values, which you do not have yet.", "warn")
+    elif rejected:
+        b.headline(f"数据不像正态（AD {_pe(norm0['p'])}），正态容差区间不可信；请以下面的非参数区间为准。",
+                   f"The data do not look normal (AD {_pe(norm0['p'])}), so the normal tolerance interval is not trustworthy; use the nonparametric interval below.",
+                   "warn")
+        b.add("findings", f"（参考）按正态分布：有 {cc}% 的把握至少 {pp}% 的个体{sz_}（k = {_f(nm['k'], 4)}）。",
+              f"(For reference) assuming normality: with {cc}% confidence at least {pp}% of individual values {se_} (k = {_f(nm['k'], 4)}).")
+    else:
+        b.headline(f"按正态分布，有 {cc}% 的把握至少 {pp}% 的个体{sz_}（k = {_f(nm['k'], 4)}）。",
+                   f"Assuming normality, with {cc}% confidence at least {pp}% of individual values {se_} (k = {_f(nm['k'], 4)}).",
+                   "info")
     mz = {"exact": "精确法（Odeh–Owen 数值积分）", "howe": "Howe (1969) 近似", "guenther": "Guenther (1977) 修正",
           "noncentral_t": "非中心 t 分布（单侧精确）"}
     me = {"exact": "the exact method (Odeh–Owen numerical integration)", "howe": "Howe's (1969) approximation",
@@ -267,6 +296,18 @@ def gage_nested(r: Dict[str, Any]) -> Dict[str, Any]:
             "info": ("—", "—")}[lvl]
     b.headline(f"嵌套型量具 R&R：%研究变异 = {_f(pct, 1)}%，{word[0]}（AIAG：< 10% 好，10–30% 视用途，> 30% 不行）。",
                f"Nested gauge R&R: %study variation = {_f(pct, 1)}%, {word[1]} (AIAG: < 10% good, 10–30% depends, > 30% not acceptable).", lvl)
+    if r.get("crossed_like"):
+        b.check(False, f"每名操作员测的零件编号完全相同（{r.get('parts_per_operator')} 个）：数据看起来是交叉设计",
+                f"Every operator measured the same part labels ({r.get('parts_per_operator')}): the data look like a crossed design")
+        b.add("cautions", "如果这些编号确实是同一批零件、每个人都测过（非破坏性测量），这是交叉设计，应改用“交叉型量具 R&R”："
+                          "嵌套模型把同一零件在不同操作员下当成不同零件，零件 × 操作员交互作用会混进再现性和零件间变异，结果不对。"
+                          "只有当编号只是在每名操作员内部重新编号（破坏性试验，各人测的是不同的样品）时，嵌套结果才适用。",
+              "If these labels really are the same parts measured by everyone (non-destructive), this is a crossed design and the crossed gauge R&R "
+              "should be used: the nested model treats the same part under different operators as different parts, so the part × operator "
+              "interaction leaks into reproducibility and part-to-part variation. The nested result applies only when labels are merely "
+              "renumbered within each operator (destructive tests, different samples per person).")
+        if b.level == "good":
+            b.level = "warn"
     if r.get("pct_tol_grr") is not None:
         b.check(r["pct_tol_grr"] <= 30, f"%公差 = {_f(r['pct_tol_grr'], 1)}%", f"%tolerance = {_f(r['pct_tol_grr'], 1)}%")
     if r.get("ndc") is not None:
@@ -304,16 +345,33 @@ def attribute(r: Dict[str, Any]) -> Dict[str, Any]:
     has_std = r.get("has_standard")
     if has_std:
         kap = ((r.get("kappa_all_vs_standard") or {}).get("overall") or {}).get("kappa")
-        agr = (r.get("all_vs_standard") or {}).get("pct")
+        agr_row = r.get("all_vs_standard") or {}
         lab_z, lab_e = "所有检验员 vs 标准", "all appraisers vs standard"
     else:
         kap = ((r.get("kappa_between") or {}).get("overall") or {}).get("kappa")
-        agr = (r.get("between") or {}).get("pct")
+        agr_row = r.get("between") or {}
         lab_z, lab_e = "检验员之间", "between appraisers"
+    agr = agr_row.get("pct")
+    nsamp = agr_row.get("inspected")
+    ci_ = agr_row.get("ci") or [None, None]
     wz, we, ok = _kappa_word(kap)
     lvl = "info" if ok is None else ("good" if ok and kap >= 0.9 else ("warn" if ok else "bad"))
-    b.headline(f"属性一致性（{lab_z}）：Fleiss κ = {_f(kap, 3)}，{wz}；完全一致的样品占 {_f(agr, 1)}%。",
-               f"Attribute agreement ({lab_e}): Fleiss κ = {_f(kap, 3)}, {we}; {_f(agr, 1)}% of samples fully agree.", lvl)
+    few = nsamp is not None and nsamp < 30
+    if few and lvl == "good":
+        lvl = "warn"
+    ciz = f"（95% 置信区间 {_f(ci_[0], 1)}%–{_f(ci_[1], 1)}%）" if ci_[0] is not None else ""
+    cie = f" (95% CI {_f(ci_[0], 1)}%–{_f(ci_[1], 1)}%)" if ci_[0] is not None else ""
+    nz = f"，{nsamp} 个样品" if nsamp is not None else ""
+    ne = f", {nsamp} samples" if nsamp is not None else ""
+    fz = "；样品太少，“很好”只是这批样品上的结果" if few and wz == "很好" else ("；样品偏少，结论把握有限" if few else "")
+    fe = "; with this few samples 'excellent' holds only for these samples" if few and wz == "很好" else ("; few samples, so the conclusion is uncertain" if few else "")
+    b.headline(f"属性一致性（{lab_z}{nz}）：Fleiss κ = {_f(kap, 3)}，{wz}；完全一致的样品占 {_f(agr, 1)}%{ciz}{fz}。",
+               f"Attribute agreement ({lab_e}{ne}): Fleiss κ = {_f(kap, 3)}, {we}; {_f(agr, 1)}% of samples fully agree{cie}{fe}.", lvl)
+    if few:
+        b.add("cautions", f"只有 {nsamp} 个样品：一致率的置信区间很宽（下限 {_f(ci_[0], 1)}%），κ 也不稳定。"
+                          "AIAG 建议至少 50 个样品，并包含接近判定界限的样品；一般至少要 20–30 个才能下结论。",
+              f"Only {nsamp} samples: the agreement CI is wide (lower end {_f(ci_[0], 1)}%) and κ is unstable. AIAG suggests at least 50 samples "
+              "including borderline ones; at least 20–30 are usually needed for a conclusion.")
     for row in r.get("within") or []:
         kw = ((r.get("kappa_within") or {}).get(row["label"]) or {}).get("overall", {}).get("kappa")
         b.check(kw is None or kw >= 0.7, f"检验员 {row['label']} 自身一致 {_f(row['pct'], 1)}%（κ = {_f(kw, 3)}）",

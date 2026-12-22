@@ -150,6 +150,11 @@ def hotelling(X: Any, names: Sequence[str], phase: str = "phase1", ref_rows: Opt
     else:
         mean_share = np.zeros(p)
         lead = np.zeros(p, int)
+    lead_new = None
+    if phase == "phase2":
+        fn = flag & (idx >= ref_rows)
+        lead_new = (np.bincount(np.argmax(parts["contrib"][fn], axis=1), minlength=p) if fn.any()
+                    else np.zeros(p, int))
 
     sd = np.sqrt(np.diag(S))
     corr = S / np.outer(sd, sd)
@@ -171,6 +176,7 @@ def hotelling(X: Any, names: Sequence[str], phase: str = "phase1", ref_rows: Opt
         "mean": [r(v) for v in mu], "sd": [r(v) for v in sd],
         "corr": [[r(v, 4) for v in row] for row in corr],
         "mean_share": [r(v, 4) for v in mean_share], "lead_count": [int(v) for v in lead],
+        "lead_count_new": [int(v) for v in lead_new] if lead_new is not None else None,
         "missing_rows": int((~ok).sum()),
         "contrib": [[r(v, 5) for v in parts["contrib"][i]] for i in range(n)] if n <= 3000 else None,
     }

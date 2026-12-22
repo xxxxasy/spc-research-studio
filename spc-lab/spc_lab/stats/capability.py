@@ -44,6 +44,21 @@ def split_subgroups(x: np.ndarray, groups: Optional[Sequence] = None, size: Opti
     return [s[np.isfinite(s)] for s in subs if np.isfinite(s).any()]
 
 
+def _singleton_labels(x: np.ndarray, groups: Optional[Sequence] = None, size: Optional[int] = None) -> List[Any]:
+    """只有 1 个有效值的子组的标签（按子组标签分组时为标签，按固定大小分组时为子组序号，从 1 数）。"""
+    x = np.asarray(x, dtype=float)
+    cnt: "OrderedDict[Any, int]" = OrderedDict()
+    if groups is not None and len(groups) == len(x):
+        for v, g in zip(x, groups):
+            if (isinstance(g, float) and not math.isfinite(g)) or g == "":
+                continue
+            cnt[g] = cnt.get(g, 0) + (1 if math.isfinite(v) else 0)
+    elif size and size > 1:
+        for i in range(0, len(x), size):
+            cnt[i // size + 1] = int(np.isfinite(x[i:i + size]).sum())
+    return [k for k, c in cnt.items() if c == 1]
+
+
 def sigma_within(x: np.ndarray, subgroups: Optional[List[np.ndarray]] = None, method: str = "auto") -> Dict[str, Any]:
     """返回 {sigma, method, label}。subgroups 为 None 或全部大小为 1 时按单值数据处理。"""
     if not subgroups or max(len(s) for s in subgroups) <= 1:
@@ -326,8 +341,18 @@ def capability(x, lsl: Optional[float] = None, usl: Optional[float] = None, targ
         notes.append(f"只有 {n_subs} 个子组，组内标准差的估计不够稳定（一般建议至少 20–25 个子组）。")
     if n < 30:
         notes.append(f"样本量只有 {n}，能力指数的置信区间较宽。")
+    sub_info = None
+    if not single:
+        sub_info = {"count": n_subs, "sizes": sorted({len(s) for s in subs})}
+        one = _singleton_labels(data, groups, size)
+        if one:
+            # 只有 1 个值的子组没有组内波动（自由度 0），不参与组内 σ 的估计
+            sub_info.update(singletons=len(one), singleton_labels=[str(v) for v in one[:10]])
+            notes.append(f"有 {len(one)} 个子组只有 1 个有效值（子组 {'、'.join(str(v) for v in one[:6])}"
+                         f"{' 等' if len(one) > 6 else ''}）：单个值没有组内波动（自由度 0），不参与组内标准差的估计，"
+                         "但计入整体标准差。")
     out.update({
-        "n": n, "subgroups": None if single else {"count": n_subs, "sizes": sorted({len(s) for s in subs})},
+        "n": n, "subgroups": sub_info,
         "mean": r(mean), "sd_overall": r(so), "sd_within": r(sw), "within_method": sw_info["label"],
         "within": {"Cp": r(ci["both"], 4), "CPL": r(ci["lower"], 4), "CPU": r(ci["upper"], 4), "Cpk": r(ci["k"], 4)},
         "overall": {"Pp": r(pi["both"], 4), "PPL": r(pi["lower"], 4), "PPU": r(pi["upper"], 4), "Ppk": r(pi["k"], 4),

@@ -218,6 +218,10 @@ def gauge_rr_nested(y: Any, part: Sequence[Any], operator: Sequence[Any], tolera
     n = ns.pop()
     if n < 2:
         raise StatsError("每个零件至少要重复测量 2 次（破坏性试验时用同一批次内非常相近的样品作为“重复”）")
+    # 每名操作员测的零件标签完全相同：看起来像交叉设计（同一批零件被每个人都测过）。嵌套设计的标签只需在操作员内区分，
+    # 所以不直接拒绝，只提示用户确认（若确是同一零件，应改用交叉型 R&R）。
+    label_sets = [frozenset(str(p_) for p_ in c) for c in cells.values()]
+    crossed_like = len(set(label_sets)) == 1 and a >= 2
     Y = np.array([[c[p_] for p_ in c] for c in cells.values()])          # a × b × n
     grand = float(Y.mean())
     mo = Y.mean(axis=(1, 2))
@@ -258,7 +262,8 @@ def gauge_rr_nested(y: Any, part: Sequence[Any], operator: Sequence[Any], tolera
              ("总变异", "Total variation", var_total)]
     components = _pct_components(comps, var_total, tol, k)
     ndc = int(math.floor(math.sqrt(2) * math.sqrt(var_part) / math.sqrt(var_grr))) if var_grr > 0 else None
-    return {"design": "nested", "operators": [str(o) for o in O], "n_operators": a, "parts_per_operator": b, "replicates": n,
+    return {"design": "nested", "crossed_like": bool(crossed_like),
+            "operators": [str(o) for o in O], "n_operators": a, "parts_per_operator": b, "replicates": n,
             "n": int(a * b * n), "k": k, "tolerance": tol, "process_sd": process_sd, "anova": table,
             "components": components, "ndc": ndc, "pct_study_grr": components[0]["pct_study_var"],
             "pct_contrib_grr": components[0]["pct_contribution"], "pct_tol_grr": components[0]["pct_tolerance"],

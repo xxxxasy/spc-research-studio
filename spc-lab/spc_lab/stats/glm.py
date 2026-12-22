@@ -123,6 +123,10 @@ def anova_glm(y: Any, factors: "OrderedDict[str, Sequence[Any]]", interactions: 
     for nm in names:
         L = len(levels[nm])
         if L < 2:
+            all_lv = list(OrderedDict.fromkeys(v for v in factors[nm] if v is not None and v != ""))
+            if n0 > n and len(all_lv) >= 2:
+                raise StatsError(f"去掉缺失值后（{n0} 行中去掉了 {n0 - n} 行），因子「{nm}」只剩 1 个水平"
+                                 f"（「{levels[nm][0] if levels[nm] else ''}」），无法比较；原数据里有 {len(all_lv)} 个水平")
             raise StatsError(f"因子「{nm}」只有 1 个水平")
         if L > MAX_LEVELS:
             raise StatsError(f"因子「{nm}」有 {L} 个水平，超过 {MAX_LEVELS} 个，请检查是否选了数值测量列")

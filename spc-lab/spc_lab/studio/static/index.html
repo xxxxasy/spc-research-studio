@@ -449,7 +449,7 @@
       <div id="ccByBox"><label for="ccBy">子组列</label><select id="ccBy"></select></div>
       <div id="ccSizeBox" class="hidden"><label for="ccSize">子组大小</label><input id="ccSize" type="number" min="2" step="1" value="5"></div>
       <div id="ccPartialBox" class="hidden"><label for="ccPartial">不完整的子组（只有 1 个值）</label>
-        <select id="ccPartial"><option value="drop">丢弃（结果里会列出丢弃了哪些）</option><option value="include">保留（子组大小可变）</option></select></div>
+        <select id="ccPartial"><option value="drop">丢弃只有 1 个值的子组（结果里会列出）</option><option value="include">保留（子组大小可变）</option></select></div>
       <div id="ccMethodBox">
       <label for="ccMethod">σ 的估计方法</label>
       <select id="ccMethod" title="标准估计方法见 Montgomery《统计质量控制导论》第 6、9 章"><option value="auto">默认：X̄-R 用 R̄/d₂，X̄-S 用 S̄/c₄，EWMA、CUSUM、MA 用合并标准差</option><option value="rbar">平均极差 R̄ / d₂（子组不等时按 d₂²/d₃² 加权）</option><option value="sbar">平均标准差 S̄ / c₄（子组不等时按 c₄²/(1−c₄²) 加权）</option><option value="pooled">合并标准差 Sp / c₄(d)</option></select>
