@@ -531,3 +531,81 @@ class M5NoticesTests(unittest.TestCase):
         for name in ("numpy", "cryptography", "pywebview", "PSF", "PyObjC", "pythonnet", "WebView2", "PyInstaller"):
             self.assertIn(name, notes)
         self.assertFalse((REPO / "LICENSE").exists())          # 用户 12-21 决定项目许可证先不加
+
+
+# ====================================================================== 功能缺口 8a：三个 ARL 页合并成一个“ARL 实验”入口
+ARL_NAV_HARNESS = r"""
+const fs = require('fs'), vm = require('vm');
+const dir = process.argv[1];
+const byId = {}, handlers = {}, store = {};
+class El {
+  constructor(tag) { this.tagName = tag; this.children = []; this.attrs = {}; this.dataset = {}; this._text = "";
+    const cls = new Set(); this._cls = cls;
+    this.classList = { add: (...c) => c.forEach(x => cls.add(x)), remove: (...c) => c.forEach(x => cls.delete(x)),
+      contains: c => cls.has(c), toggle: (c, on) => { const v = on === undefined ? !cls.has(c) : !!on; v ? cls.add(c) : cls.delete(c); return v; } }; }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k === "id") { this.id = v; byId[v] = this; } if (k.startsWith("data-")) this.dataset[k.slice(5)] = String(v); }
+  removeAttribute(k) { delete this.attrs[k]; }
+  getAttribute(k) { return this.attrs[k]; }
+  append(...ns) { ns.forEach(n => this.children.push(n)); } appendChild(n) { this.append(n); return n; }
+  set textContent(t) { this._text = t; } get textContent() { return this._text; }
+  querySelector() { return null; } querySelectorAll() { return []; } addEventListener() {}
+}
+const navBtns = ["home", "data", "sim", "cases"].map(t => { const b = new El("button"); b.setAttribute("data-tab", t); return b; });
+const sections = ["home", "data", "sim", "sweep", "cmp", "cases"].map(t => { const s = new El("section"); s.setAttribute("id", "tab-" + t); return s; });
+const crumb = new El("div"); crumb.setAttribute("id", "crumb");
+global.window = global;
+global.document = { createElement: t => new El(t), getElementById: id => byId[id] || null,
+  querySelectorAll: sel => sel.includes("button[data-tab]") ? navBtns : sel === "section.tab" ? sections : [],
+  querySelector: () => null,
+  addEventListener: (n, f) => (handlers[n] = handlers[n] || []).push(f),
+  dispatchEvent: ev => (handlers[ev.type] || []).forEach(f => f(ev)), body: new El("body"), documentElement: new El("html") };
+global.CustomEvent = class { constructor(type, o) { this.type = type; this.detail = o && o.detail; } };
+global.MutationObserver = class { observe() {} };
+global.localStorage = { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } };
+global.matchMedia = () => ({ matches: false });
+global.history = { replaceState(_, __, h) { global.location.hash = h; } };
+global.scrollTo = () => {};
+global.location = { hash: "#cmp" };
+global.fetch = () => Promise.reject(new Error("offline"));
+global.getComputedStyle = () => ({ getPropertyValue: () => "" });
+for (const f of ["i18n.js", "common.js"]) vm.runInThisContext(fs.readFileSync(dir + "/" + f, "utf8"), { filename: f });
+vm.runInThisContext(`
+  const shown = () => sections.filter(s => !s.classList.contains("hidden")).map(s => s.id);
+  const onNav = () => navBtns.filter(b => b.classList.contains("on")).map(b => b.dataset.tab);
+  const out = {};
+  initTabs();                                   // 旧网址 #cmp 照常打开多图对比
+  out.oldHash = [shown(), onNav(), crumb.textContent];
+  goPage("sweep"); out.sweep = [shown(), onNav()];
+  goPage("data");
+  navBtns[2].onclick();                         // 侧栏“ARL 实验”回到上次用的分页
+  out.back = [shown(), onNav(), location.hash];
+  location.hash = "#arl"; initTabs(); out.arl = shown();
+  console.log(JSON.stringify(out));
+`);
+"""
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class ArlMergeTests(unittest.TestCase):
+    def test_one_nav_entry_old_pages_still_reachable(self):
+        out = subprocess.run(["node", "-e", ARL_NAV_HARNESS, str(STATIC)], capture_output=True, text=True, timeout=60)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        r = json.loads(out.stdout.strip().splitlines()[-1])
+        self.assertEqual(r["oldHash"][0], ["tab-cmp"])
+        self.assertEqual(r["oldHash"][1], ["sim"])                 # 侧栏亮的是“ARL 实验”
+        self.assertIn("多图对比", r["oldHash"][2])
+        self.assertEqual(r["sweep"], [["tab-sweep"], ["sim"]])
+        self.assertEqual(r["back"], [["tab-sweep"], ["sim"], "#sweep"])
+        self.assertEqual(r["arl"], ["tab-sweep"])
+
+    def test_sidebar_has_single_entry_and_tabs_strip(self):
+        html = (STATIC / "index.html").read_text("utf-8")
+        nav = html[html.index('id="mainNav"'):html.index("</nav>")]
+        self.assertEqual(nav.count('data-tab="sweep"') + nav.count('data-tab="cmp"'), 0)
+        self.assertIn(">ARL 实验</button>", nav)
+        for p in ("sim", "sweep", "cmp"):                           # 三个分页的内容都还在
+            self.assertIn(f'id="tab-{p}"', html)
+        help_js = (STATIC / "help.js").read_text("utf-8")
+        self.assertIn("arlTabsInit();", help_js[help_js.index("function arlGuideInit"):])
+        i18n = (STATIC / "i18n.js").read_text("utf-8")
+        self.assertIn('"ARL 实验": "ARL experiments"', i18n)

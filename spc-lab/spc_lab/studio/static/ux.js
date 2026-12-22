@@ -553,7 +553,7 @@ function uxNavCurrent() {
   const mark = (name) => document.querySelectorAll(".sidebar button[data-tab]").forEach(b => {
     if (b.dataset.tab === name) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current");
   });
-  document.addEventListener("pageshown", ev => mark(ev.detail && ev.detail.name));
+  document.addEventListener("pageshown", ev => mark(ev.detail && (ev.detail.nav || ev.detail.name)));
   const on = document.querySelector(".sidebar button[data-tab].on"); if (on) mark(on.dataset.tab);
 }
 

@@ -254,11 +254,11 @@ const out = {};
 for (const p of ["sim", "sweep", "cmp"]) {
   const s = REG["tab-" + p];
   const boxes = s.children.filter(c => c.tagName === "DETAILS");
-  out[p] = { count: boxes.length, afterHead: s.children[1] === boxes[0], open: boxes[0].open,
+  out[p] = { count: boxes.length, afterHead: s.children[s.children.findIndex(c => c.hasClass && c.hasClass("pagehead")) + 1] === boxes[0], open: boxes[0].open,
              here: boxes[0].textContent.includes("当前页"), noi18n: "data-noi18n" in boxes[0].attrs };
 }
 LANG = "en"; arlGuideInit();
-out.en = REG["tab-sweep"].children[1].textContent.includes("Which page should I use?");
+out.en = REG["tab-sweep"].children.filter(c => c.tagName === "DETAILS")[0].textContent.includes("Which page should I use?");
 const help = arlGuideBox("", true);
 out.helpOpen = help.open;
 out.guide = H.ARL_PAGE_GUIDE;

@@ -31,13 +31,14 @@ class LayoutHtmlTests(unittest.TestCase):
 
     def test_pages_grouped_in_research_order(self):
         tabs = re.findall(r'data-tab="([a-z]+)"', self.nav)
-        self.assertEqual(tabs, ["home", "data", "causal", "method", "nn", "explain", "knowledge", "cc", "opt", "sim", "sweep", "cmp",
+        self.assertEqual(tabs, ["home", "data", "causal", "method", "nn", "explain", "knowledge", "cc", "opt", "sim",
                                 "cases", "analysis", "msa", "alarm", "forecast", "project", "paper", "report", "diagram",
                                 "flow", "ai", "notebook", "profile", "help", "guide"])
 
     def test_every_old_tab_still_present(self):
         for t in OLD_TABS:
-            self.assertEqual(self.html.count(f'data-tab="{t}"'), 1, t)
+            # 三个 ARL 页合并成侧栏里一个“ARL 实验”入口（data-tab="sim"），sweep / cmp 仍是独立的分页
+            self.assertEqual(self.html.count(f'data-tab="{t}"'), 0 if t in ("sweep", "cmp") else 1, t)
             self.assertIn(f'id="tab-{t}"', self.html, t)
         self.assertIn('id="repBadge"', self.nav)
 
@@ -180,7 +181,7 @@ class FrontendLayoutTests(unittest.TestCase):
         self.assertGreaterEqual(r["homeNext"], 2)
         self.assertEqual(r["simNext"][0], "校准到同一 ARL₀ 并做偏移扫描")
         self.assertTrue(2 <= len(r["simNext"]) <= 4)
-        self.assertEqual(r["recent"], ["因果数据集", "模拟与 ARL"])
+        self.assertEqual(r["recent"], ["因果数据集", "ARL 实验 · 单条路径与 ARL"])
         self.assertEqual(r["closedSaved"], "false")
         self.assertEqual(r["en"], ["Next steps", "Method Design", "Start here", "One-click ARL comparison"])
 

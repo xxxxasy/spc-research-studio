@@ -226,7 +226,40 @@ function arlGuideBox(current, open) {
   return d;
 }
 const ARL_GUIDE_PAGES = ["sim", "sweep", "cmp"];
+// 合并后的“ARL 实验”页：三个分页顶部同一排分页标签（各分页的设置、计算和结果原样保留，过程与控制图设置三页共用）
+const ARL_TABS = {
+  zh: { title: "ARL 实验", label: "ARL 实验的分页",
+        sub: "三个分页共用同一套过程、故障和控制图设置：先在“单条路径与 ARL”设好，再到另外两个分页校准、扫描或对比。",
+        names: { sim: "单条路径与 ARL", sweep: "ARL₀ 校准与偏移扫描", cmp: "多图对比与故障定位" } },
+  en: { title: "ARL experiments", label: "Pages of ARL experiments",
+        sub: "The three pages share one set of process, fault and chart settings: set them on “Single path & ARL”, then calibrate, sweep or compare on the other two.",
+        names: { sim: "Single path & ARL", sweep: "ARL₀ calibration & shift sweep", cmp: "Chart comparison & fault localization" } },
+};
+function arlTabsStrip(current) {
+  const g = ARL_TABS[typeof LANG !== "undefined" && LANG === "en" ? "en" : "zh"];
+  const box = el("div", { class: "arltabs", "data-noi18n": "", "data-arltabs": current });
+  box.appendChild(el("div", { class: "arltabs-title" }, g.title));
+  const seg = el("div", { class: "segmented", role: "tablist", "aria-label": g.label });
+  ARL_GUIDE_PAGES.forEach(p => {
+    const on = p === current;
+    const b = el("button", { type: "button", role: "tab", "aria-selected": on ? "true" : "false", "data-arl": p, class: on ? "on" : "" },
+      g.names[p]);
+    if (!on) b.onclick = () => { if (typeof goPage === "function") goPage(p); };
+    seg.appendChild(b);
+  });
+  box.appendChild(seg);
+  box.appendChild(el("p", { class: "small" }, g.sub));
+  return box;
+}
+function arlTabsInit() {
+  ARL_GUIDE_PAGES.forEach(p => {
+    const sec = $("tab-" + p); if (!sec) return;
+    const old = sec.querySelector(":scope > .arltabs"); if (old) old.remove();
+    sec.prepend(arlTabsStrip(p));
+  });
+}
 function arlGuideInit() {
+  arlTabsInit();
   ARL_GUIDE_PAGES.forEach(p => {
     const sec = $("tab-" + p); if (!sec) return;
     const old = sec.querySelector(":scope > details.arlguide"); if (old) old.remove();

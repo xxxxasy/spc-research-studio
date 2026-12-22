@@ -591,3 +591,8 @@ details.arlguide[open] > summary { margin-bottom:6px; }
 .num, .tnum { font-variant-numeric:tabular-nums; }
 /* 放不下就省略号；完整内容在悬停提示里（ux.js 自动补 title） */
 .truncate { display:block; min-width:0; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* 合并后的“ARL 实验”页：三个分页顶部的分页标签 */
+.arltabs { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp2) var(--sp3); margin:0 0 var(--sp3); }
+.arltabs-title { font-weight:600; color:var(--text-strong); }
+.arltabs .small { flex-basis:100%; margin:0; }

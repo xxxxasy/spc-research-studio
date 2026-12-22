@@ -1078,6 +1078,9 @@ Object.assign(I18N_DICT, {
 Object.assign(I18N_DICT, {
   // 侧栏与顶栏
   "方法论": "Methodology", "论文导出": "Paper export", "工具箱": "Toolbox", "定义新统计量": "Define a new statistic", "即将": "Soon",
+  "ARL 实验": "ARL experiments", "ARL 实验 · 单条路径与 ARL": "ARL experiments · Single path & ARL",
+  "ARL 实验 · ARL₀ 校准与偏移扫描": "ARL experiments · ARL₀ calibration & shift sweep",
+  "ARL 实验 · 多图对比与故障定位": "ARL experiments · Chart comparison & fault localization",
   "ARL 校准与扫描": "ARL calibration & sweep", "因果数据集": "Causal datasets", "ARL₀ 校准与偏移扫描": "ARL₀ calibration & shift sweep",
   "方法论（定义新统计量）": "Methodology (define a new statistic)",
   "推荐下一步": "Next steps", "显示或隐藏右侧的“推荐下一步”": "Show or hide the Next steps panel on the right",
