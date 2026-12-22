@@ -791,7 +791,7 @@ function roadmapInit() {
   };
   const src = el("select", { id: "rmSource", title: rmT("用哪个统计量生成") });
   src.addEventListener("focus", rmFillSources);
-  const cl = el("label", { style: "display:flex;gap:4px;align-items:center;font-size:12.5px;margin:0" });
+  const cl = el("label", { style: "display:flex;gap:var(--sp1);align-items:center;font-size:12.5px;margin:0" });
   cl.append(el("input", { type: "checkbox", id: "rmCausal", style: "width:auto;margin:0" }), document.createTextNode(rmT("包含因果数据集")));
   cl.title = rmT("把“因果数据集”页里的因果结构写进数据阶段");
   bar1.append(el("span", { class: "small" }, rmT("模板")), tpl, el("span", { class: "small" }, rmT("主题")), theme,
@@ -814,7 +814,7 @@ function roadmapInit() {
   });
   sub.addEventListener("change", () => { ssnap = false; });
   const chk = (id, label, tip, fn) => {
-    const l = el("label", { style: "display:flex;gap:4px;align-items:center;font-size:12.5px;margin:0", title: rmT(tip) });
+    const l = el("label", { style: "display:flex;gap:var(--sp1);align-items:center;font-size:12.5px;margin:0", title: rmT(tip) });
     const c = el("input", { type: "checkbox", id, style: "width:auto;margin:0" });
     c.onchange = () => { if (!RM.state) return; rmPush(); fn(c.checked); rmAfter(); };
     l.append(c, document.createTextNode(rmT(label)));

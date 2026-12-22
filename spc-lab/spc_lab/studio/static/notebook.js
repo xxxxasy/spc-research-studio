@@ -145,7 +145,7 @@
     }
     left.append(top);
     if (kind === "paper") left.append(zoteroBox());
-    const q = inputBox(S.query, { placeholder: "搜索标题、作者、标签……", style: "margin-top:10px" });
+    const q = inputBox(S.query, { placeholder: "搜索标题、作者、标签……", style: "margin-top:var(--sp3)" });
     const list = el("div", { class: "nblist", "data-noi18n": "" });
     const listMsg = el("div", { class: "msg" });
     left.append(q, listMsg, list);
@@ -334,7 +334,7 @@
 
   function planExtras(e) {
     const box = el("div");
-    box.append(el("h2", { style: "margin-top:16px" }, "规格检查"));
+    box.append(el("h2", { style: "margin-top:var(--sp4)" }, "规格检查"));
     if (e.issues.length) {
       const ul = el("ul", { class: "nbissues" }); e.issues.forEach(i => ul.append(el("li", {}, i))); box.append(ul);
     } else box.append(el("p", { class: "small ok" }, T("必填项与人工核对已齐全；仍须核验实际数据、代码和证据。")));
@@ -511,12 +511,12 @@
       g.append(c);
     });
     p.append(g);
-    const rv = el("div", { class: "mcard nbrule", style: "margin-top:12px" });
+    const rv = el("div", { class: "mcard nbrule", style: "margin-top:var(--sp3)" });
     rv.append(el("b", {}, "修改已有手稿：分轮清单"));
     const ol = el("ul"); S.options.revision_checklist.forEach(i => ol.append(el("li", {}, i))); rv.append(ol);
     const b = btn("加入待办", "btn-small"); b.onclick = async () => { await post("/api/notebook/checklist", {}); await reload(); S.view = "task"; render(); };
     rv.append(b); p.append(rv);
-    p.append(el("h2", { style: "margin-top:16px" }, "证据标签"), el("p", { class: "small" }, S.options.evidence_tags.join(" · ")));
+    p.append(el("h2", { style: "margin-top:var(--sp4)" }, "证据标签"), el("p", { class: "small" }, S.options.evidence_tags.join(" · ")));
     return p;
   }
 

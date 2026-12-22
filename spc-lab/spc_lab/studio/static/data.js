@@ -133,7 +133,7 @@ async function preview(id) {
       g.append(ul); out.append(g); dpGenStyle();
     }
     if (window.SV && SV.datasetView) SV.datasetView(d, out);   // 模拟数据：结构图示与故障视图（structviz.js）
-    out.append(el("h2", { style: "margin-top:10px" }, "列概况"));
+    out.append(el("h2", { style: "margin-top:var(--sp3)" }, "列概况"));
     out.append(el("div", { class: "scroll" }, ""));
     out.lastChild.append(table(["列", "类型", "有效值", "缺失", "均值", "标准差", "最小", "最大"], r.summary.map(s =>
       [s.name, s.kind === "number" ? "数值" : `文字（${s.levels} 种）`, s.n, s.missing, s.mean, s.sd, s.min, s.max])));
@@ -281,7 +281,7 @@ function dpImportNotice(d, lib) {
     box.className = "dp-savenote warn";
     box.append(el("b", {}, dpT("已导入，但还没保存：关掉控制台会丢失。")));
     if (lib.error) box.append(el("span", { class: "small" }, ` ${dpT("自动保存没成功：")}${lib.error}`));
-    const b = el("button", { type: "button", class: "btn-small primary", style: "margin-left:8px" }, dpT("保存到我的数据集"));
+    const b = el("button", { type: "button", class: "btn-small primary", style: "margin-left:var(--sp2)" }, dpT("保存到我的数据集"));
     b.onclick = async () => {
       b.disabled = true;
       try {
@@ -307,7 +307,7 @@ function dpSaveNoteStyle() {
 async function dpInitAutoSave() {
   const imp = $("doImport"); if (!imp || $("impAutoSave")) return;
   const cb = el("input", { type: "checkbox", id: "impAutoSave" });
-  const lab = el("label", { class: "small", for: "impAutoSave", style: "margin-left:10px" });
+  const lab = el("label", { class: "small", for: "impAutoSave", style: "margin-left:var(--sp3)" });
   lab.append(cb, document.createTextNode(" " + dpT("导入后自动保存到“我的数据集”（只新建，不覆盖已保存的数据）")));
   if (imp.parentNode) imp.parentNode.append(lab);
   try { const r = await post("/api/library/prefs", {}); cb.checked = !!r.auto_save_imports; } catch (e) { cb.checked = false; }

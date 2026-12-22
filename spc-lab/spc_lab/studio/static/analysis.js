@@ -198,11 +198,11 @@ function renderNormality(r, out) {
     ["Shapiro-Wilk", sw.error ? "—" : `W = ${fmt(sw.W)}`, sw.error ? "—" : sw.p, sw.error || (sw.p < 0.05 ? "不像正态分布" : "与正态分布相容")],
     ["Anderson-Darling", ad.error ? "—" : `A² = ${fmt(ad.A2)}`, ad.error ? "—" : ad.p, ad.error || (ad.p < 0.05 ? "不像正态分布" : "与正态分布相容")],
   ]));
-  out.append(el("h2", { style: "margin-top:14px" }, "正态概率图"));
+  out.append(el("h2", { style: "margin-top:var(--sp3)" }, "正态概率图"));
   out.append(el("p", { class: "small" }, "点越贴近直线越像正态分布；两端弯曲说明有偏态或厚尾。"));
   out.append(figure("正态概率图", probPlot(r.plot)));
   const d = r.describe;
-  out.append(el("h2", { style: "margin-top:14px" }, "描述统计"));
+  out.append(el("h2", { style: "margin-top:var(--sp3)" }, "描述统计"));
   out.append(table(["n", "缺失", "均值", "标准差", "最小", "Q1", "中位数", "Q3", "最大", "偏度", "峰度"],
     [[d.n, r.input.missing, d.mean, d.sd, d.min, d.q1, d.median, d.q3, d.max, d.skewness, d.kurtosis]], { left: 0 }));
 }

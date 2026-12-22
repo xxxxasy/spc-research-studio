@@ -19,7 +19,7 @@ const NN_DEFAULTS = { dense: { units: 16 }, activation: { fn: "relu" }, dropout:
 const NN_ACTS = ["relu", "tanh", "sigmoid", "gelu"];
 
 const NN = {
-  arch: null, p: 1, style: "blocks3d", info: null, sel: null, resFrom: null, undo: [], redo: [], templates: [], seq: 0, timer: null,
+  arch: null, p: 1, style: "blocks3d:", info: null, sel: null, resFrom: null, undo: [], redo: [], templates: [], seq: 0, timer: null,
   ck: null,   // 画布交互（canvaskit.js）：点阵、缩放、小地图、框选多层后 Delete、⌘/Ctrl+Z 撤销 / ⌘/Ctrl+Shift+Z 重做
   result: null, resultArch: null, busy: false,
 };

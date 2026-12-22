@@ -141,7 +141,7 @@ function renderSim(r, out) {
   out.append(table(["控制图", "控制限 h", "ARL₀ ± 误差", "与目标之比", "状态", `前 ${r.window} 点内误报概率`],
     r.results.map(x => [x.display || x.name, fmt(x.h, 4), pm(x.arl0, x.arl0_mcse, 4), fmt(x.arl0_ratio, 3), { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" }[x.status] || x.status, pct(x.p_false_in_window)])));
   r.best.forEach((bb, j) => {
-    out.append(el("h2", { style: "margin-top:14px" }, `δ = ${bb.delta}`));
+    out.append(el("h2", { style: "margin-top:var(--sp3)" }, `δ = ${bb.delta}`));
     out.append(table(["控制图", `${K} ± 误差`, "SDRL", "延迟中位数", `${r.window} 点内检出率`, "与最优者之差（成对）"].concat(r.tau > 1 ? ["报警时刻中位数（从第 1 点算）", "故障前误报"] : []),
       r.results.map(x => { const o = x.oc[j], v = o.vs_best;
         const best = x.name === bb.best;
@@ -154,7 +154,7 @@ function renderSim(r, out) {
     : "延迟中位数即运行长度的中位数（故障从第 1 个点开始）。"));
   const loc = r.localization;
   if (loc) {
-    out.append(el("h2", { style: "margin-top:14px" }, "故障定位"));
+    out.append(el("h2", { style: "margin-top:var(--sp3)" }, "故障定位"));
     out.append(el("p", { class: "small" }, `真实偏移变量：x${loc.true_vars.join("、x")}；每个偏移模拟 ${loc.n_paths} 条路径，取故障后第一次报警，用报警前各变量的 EWMA（λ=0.2）判断。` + (loc.trivial ? "所有变量都偏移，准确率没有参考价值。" : "")));
     const head = ["偏移", "控制图", "报警次数", "定位准确率"].concat(Array.from({ length: r.dim }, (_, k) => `判为 x${k + 1}`));
     const rows = [];
@@ -178,7 +178,7 @@ function renderLabeled(r, out) {
   if (r.ci_note) out.append(el("p", { class: "small" }, r.ci_note.zh + " 只有当区间分开时才判定谁更好，否则解读里写“差异不显著”。"));
   out.append(el("p", { class: "small" }, "检测延迟 = 第一次报警的行 − 故障开始的行 + 1：故障的第 1 个点就报警记为 1；漏检的故障段不计入平均延迟。"));
   if (r.segments.length) {
-    out.append(el("h2", { style: "margin-top:14px" }, "每段故障的检测延迟"));
+    out.append(el("h2", { style: "margin-top:var(--sp3)" }, "每段故障的检测延迟"));
     out.append(table(["故障段（行）", "长度"].concat(r.results.map(x => x.display || x.name)),
       r.results[0].segments.slice(0, 40).map((s, k) => [`${s.start}–${s.end}`, s.length, ...r.results.map(x => { const q = x.segments[k]; return q.detected ? q.delay : "漏检"; })])));
   }

@@ -100,7 +100,7 @@ function xplSourceChanged() {
   if (box) {
     box.innerHTML = "";
     const text = p ? p[2] : (m ? m.text : "");
-    if (text) box.append(el("pre", { class: "xpl-note", style: "white-space:pre-wrap;margin:2px 0" }, text));
+    if (text) box.append(el("pre", { class: "xpl-note", style: "white-space:pre-wrap;margin:var(--sp-half) 0" }, text));
   }
   xplVarBoxes();
 }
@@ -562,7 +562,7 @@ function explainInit() {
   const r4 = el("div", { class: "xpl-row" });
   const msel = el("select", { id: "xplSlMethod" }); msel.onchange = xplDiagMethodChanged;
   const cold = el("input", { id: "xplSlCold", type: "checkbox", style: "width:auto" });
-  const coldL = el("label", { style: "flex-direction:row;align-items:center;gap:6px;min-width:0" }); coldL.append(cold, document.createTextNode(XPL_T("冷启动故障库")));
+  const coldL = el("label", { style: "flex-direction:row;align-items:center;gap:var(--sp2);min-width:0" }); coldL.append(cold, document.createTextNode(XPL_T("冷启动故障库")));
   const sb = el("button", { id: "xplSlBtn", class: "primary" }, XPL_T("监控并诊断"));
   sb.onclick = xplStatline;
   r4.append(xplField(XPL_T("统计量"), msel), coldL, xplField(XPL_T("确认窗口长度（报警后的观测个数）"), xplNum("xplSlConfirm", 30, { min: "5", max: "500", step: "1" })),

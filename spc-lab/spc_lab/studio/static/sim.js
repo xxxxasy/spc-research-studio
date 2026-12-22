@@ -56,7 +56,7 @@ function chartRow(c = { type: "ewma" }) {
   const kL = el("span", {}, "k"), k = el("input", { type: "number", step: "0.25", min: "0", value: c.k ?? 0.5 });
   const libBox = el("span", { class: "libparams" });
   const info = el("span", { class: "hint" });
-  const resL = el("label", { style: "margin:0;display:flex;gap:4px;align-items:center" });
+  const resL = el("label", { style: "margin:0;display:flex;gap:var(--sp1);align-items:center" });
   const res = el("input", { type: "checkbox", style: "width:auto" }); res.checked = !!c.residual;
   resL.append(res, document.createTextNode("残差图"));
   const del = iconButton("close", { class: "x", title: "删除" });
@@ -228,7 +228,7 @@ $("runPath").onclick = async () => {
        delay ?? (c.first_alarm && res.tau ? "故障前误报" : "—")].forEach(v => tr.append(el("td", {}, String(v))));
       tbl.append(tr);
     });
-    out.append(el("h2", { style: "margin-top:12px" }, "汇总"), tbl,
+    out.append(el("h2", { style: "margin-top:var(--sp3)" }, "汇总"), tbl,
                el("p", { class: "small" }, "红色虚线是控制限，红点是超出控制限的点，橙色底色是故障段。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。"));
   } catch (e) { fail(btn, msg, e); }
 };
@@ -373,7 +373,7 @@ function renderEstimated(res, out) {
   if (res.deltas.some(d => d !== 0)) {
     const ds = res.results[0].oc.map(o => o.delta);
     const ced = res.oc_kind === "CED";
-    out.append(el("h2", { style: "margin-top:10px" }, ced ? `失控：平均条件检测延迟 CED（SD），故障从第 ${res.tau_fault} 个观测开始` : "失控：AARL₁（SDARL₁）"));
+    out.append(el("h2", { style: "margin-top:var(--sp3)" }, ced ? `失控：平均条件检测延迟 CED（SD），故障从第 ${res.tau_fault} 个观测开始` : "失控：AARL₁（SDARL₁）"));
     if (ced) out.append(el("p", { class: "small" }, `CED = E[T − τ | T > τ]：前 ${res.tau} 个观测在控，故障出现前就报警的路径不计入；括号内是 CED 在第一阶段样本之间的标准差。估计参数模式下只算条件 CED，不算循环稳态。`));
     out.append(table(["控制图", ...ds.map(d => `δ=${d}`)], res.results.map(r => [r.name, ...r.oc.map(o => `${fmt(o.aarl, 2)}（${fmt(o.sdarl, 2)}）`)])));
   }

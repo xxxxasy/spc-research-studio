@@ -1048,7 +1048,7 @@ function methodInit() {
     methodField("模型名", el("input", { id: "methodAiModel", type: "text", placeholder: "在服务商网站上查到的模型名" }), "methodAiModel"),
     methodField("API 密钥", el("input", { id: "methodAiKey", type: "password", autocomplete: "off", placeholder: "已保存的密钥不会显示" }), "methodAiKey"));
   su.append(srow, el("p", { id: "methodAiSetupHelp", class: "small" }));
-  const rl = el("label", { style: "display:flex;gap:6px;align-items:center;margin:6px 0;font-size:12.5px" });
+  const rl = el("label", { style: "display:flex;gap:var(--sp2);align-items:center;margin:var(--sp2) 0;font-size:12.5px" });
   rl.append(el("input", { type: "checkbox", id: "methodAiRemember", style: "width:auto" }), document.createTextNode("记住密钥（只存在这台电脑上，权限仅自己可读）"));
   su.append(rl);
   const sa = el("div", { class: "method-actions" });

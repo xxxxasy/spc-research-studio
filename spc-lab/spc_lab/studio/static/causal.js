@@ -110,7 +110,7 @@
       "x2 ~ normal(0.5)、x2 ~ t(0.5, df=5)、x2 ~ uniform(0.5)：设定噪声分布与标准差（默认标准正态）。",
       "同期关系必须无环；反馈请用滞后项表示。最多 30 个变量、滞后 20 期。",
     ].forEach((s) => help.append(el("div", { class: "small" }, s)));
-    p1.append(help, el("div", { id: "causalKind", style: "margin-top:8px" }));
+    p1.append(help, el("div", { id: "causalKind", style: "margin-top:var(--sp2)" }));
     const row1 = el("div", { class: "row" });
     row1.append(field("样本量 n", el("input", { id: "causalN", type: "number", min: "10", max: "100000", step: "100", value: "1000" }), "causalN"),
                 field("随机种子", el("input", { id: "causalSeed", type: "number", min: "0", step: "1", value: "1" }), "causalSeed"),
@@ -886,7 +886,7 @@
     }
     const box = $("causalPreview"); box.innerHTML = "";
     box.append(figure(`各变量时间序列（预览 ${r.n} 点，种子 ${r.seed}）`, seriesFigure(r)));
-    box.append(el("h2", { style: "margin-top:10px" }, "相关系数矩阵（预览样本）"));
+    box.append(el("h2", { style: "margin-top:var(--sp3)" }, "相关系数矩阵（预览样本）"));
     const sc = el("div", { class: "scroll" }); sc.append(corrTable(r.corr)); box.append(sc);
     box.append(el("p", { class: "small" }, "相关来自因果结构：链式和分叉中变量相关，汇合结构中两个原因彼此不相关。预览只用较短样本，数字有抽样波动。"));
     if (!S.textDirty) markFresh();   // 方程改了还没重新解析时，预览虽然更新了，图仍是旧的，继续标旧

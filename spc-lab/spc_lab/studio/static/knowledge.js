@@ -147,7 +147,7 @@ function kbUploadPane() {
   const drop = el("div", { class: "kb-drop" }, "把文件拖到这里，或用下面的按钮选择");
   const file = el("input", { type: "file", id: "kbFiles", multiple: "", accept: ".pdf,.txt,.md,.bib,.tex" });
   const rules = el("input", { type: "checkbox", id: "kbRulesOnly", style: "width:auto" });
-  const rl = el("label", { style: "display:flex;gap:6px;align-items:center" }); rl.append(rules, document.createTextNode("不用 AI，只用规则"));
+  const rl = el("label", { style: "display:flex;gap:var(--sp2);align-items:center" }); rl.append(rules, document.createTextNode("不用 AI，只用规则"));
   const r1 = el("div", { class: "kb-row" }); r1.append(file, rl);
   const ta = el("textarea", { id: "kbPaste", class: "kb-text", placeholder: "也可以把一篇论文的文字粘贴在这里，或粘贴多条 BibTeX 记录" });
   const r2 = el("div", { class: "kb-row" });

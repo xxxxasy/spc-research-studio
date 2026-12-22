@@ -36,7 +36,7 @@ async function runJob(kind, url, body, msgEl) {
   let stopBtn = null, box = null;
   const t0 = Date.now();
   if (msgEl && msgEl.parentNode) {
-    stopBtn = el("button", { type: "button", class: "btn-small", style: "margin-left:8px" }, tx("取消", "Cancel"));
+    stopBtn = el("button", { type: "button", class: "btn-small", style: "margin-left:var(--sp2)" }, tx("取消", "Cancel"));
     stopBtn.onclick = () => { stopBtn.disabled = true; stopBtn.textContent = tx("正在取消…", "Cancelling…");
       call("/api/jobs/cancel", { job_id: id }).catch(() => {}); };
     msgEl.after(stopBtn);

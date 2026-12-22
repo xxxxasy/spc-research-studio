@@ -181,7 +181,7 @@ function sweepRender(res) {
   if (res.arl_kind) out.append(el("p", { class: "small" }, "口径：" + res.arl_kind.zh));
 
   // 校准汇总
-  out.append(el("h2", { style: "margin-top:6px" }, "1. 控制限校准"));
+  out.append(el("h2", { style: "margin-top:var(--sp2)" }, "1. 控制限校准"));
   const mark = (c) => {
     const cal = c.calibration, ok = cal.passed ?? cal.within_tolerance;
     const sp = el("span", { class: ok ? "ok" : (cal.consistent ? "imprecise" : "off_target") });
@@ -202,7 +202,7 @@ function sweepRender(res) {
   out.append(notes);
 
   // 主结果表：行为偏移，列为控制图
-  out.append(el("h2", { style: "margin-top:12px" }, `2. ${key === "steady_ced" ? "循环稳态检测延迟" : useCed ? "条件检测延迟 CED" : "各偏移下的 ARL"}（括号内为蒙特卡洛标准误）`));
+  out.append(el("h2", { style: "margin-top:var(--sp3)" }, `2. ${key === "steady_ced" ? "循环稳态检测延迟" : useCed ? "条件检测延迟 CED" : "各偏移下的 ARL"}（括号内为蒙特卡洛标准误）`));
   const t = el("table"), hr = el("tr");
   hr.append(el("th", { class: "left" }, "δ"));
   res.charts.forEach(c => hr.append(el("th", { class: "swhead", title: c.display_full || nm(c) }, nm(c))));   // 短名称；完整参数在悬停提示里
@@ -233,12 +233,12 @@ function sweepRender(res) {
 
   // 曲线
   const plotBox = el("div");
-  const logL = el("label", { style: "display:flex;gap:6px;align-items:center;margin:8px 0 0" });
+  const logL = el("label", { style: "display:flex;gap:var(--sp2);align-items:center;margin:var(--sp2) 0 0" });
   const logC = el("input", { type: "checkbox", style: "width:auto" }); logC.checked = true;
   logL.append(logC, document.createTextNode("纵轴用对数刻度"));
   const draw = () => { plotBox.innerHTML = ""; plotBox.append(figure("ARL 曲线（ARL 随偏移量变化）", sweepPlot(res, logC.checked))); };
   logC.onchange = draw;
-  out.append(el("h2", { style: "margin-top:12px" }, "3. ARL 曲线"), logL, plotBox);
+  out.append(el("h2", { style: "margin-top:var(--sp3)" }, "3. ARL 曲线"), logL, plotBox);
   draw();
 
   const acts = el("div", { class: "actions" });

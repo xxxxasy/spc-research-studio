@@ -880,15 +880,15 @@ svg .sv-hot:hover{opacity:.7}
   function renderMain(main, s) {
     main.innerHTML = "";
     if (ST.customKey !== s.key) { ST.custom = null; ST.customKey = null; }
-    main.append(el("h3", { style: "margin:0 0 4px" }, sName(s)));
-    main.append(mhtml(el("p", { class: "small", style: "margin:0 0 4px", "data-noi18n": "" }), en() ? s.desc_en : s.desc_zh));
+    main.append(el("h3", { style: "margin:0 0 var(--sp1)" }, sName(s)));
+    main.append(mhtml(el("p", { class: "small", style: "margin:0 0 var(--sp1)", "data-noi18n": "" }), en() ? s.desc_en : s.desc_zh));
     if (s.charts_zh) main.append(el("p", { class: "small", style: "margin:0" }, "常配合的控制图：" + s.charts_zh));
     const refs = el("ul", { class: "sv-refs" }); s.refs.forEach(r => refs.append(el("li", {}, r.text)));
-    main.append(el("div", { class: "small", style: "margin-top:6px" }, "出处："), refs);
+    main.append(el("div", { class: "small", style: "margin-top:var(--sp2)" }, "出处："), refs);
     if (s.key === "causal_sem" || s.key === "te_like") {
       const b = el("button", { type: "button", class: "btn-small" }, "在“因果数据集”页自己画图、改方程 →");
       b.onclick = () => { if (typeof goPage === "function") goPage("causal"); };
-      main.append(el("div", { style: "margin:0 0 6px" }, b));
+      main.append(el("div", { style: "margin:0 0 var(--sp2)" }, b));
     }
     // 参数
     const pbox = el("div", { class: "sv-row" }), inputs = {};
@@ -897,11 +897,11 @@ svg .sv-hot:hover{opacity:.7}
       const w = numInput("sv_p_" + p.key, pp, p.default);
       inputs[p.key] = w.input; pbox.append(w);
     });
-    if (s.params.length) main.append(el("h4", { style: "margin:10px 0 0" }, "结构参数"), pbox);
+    if (s.params.length) main.append(el("h4", { style: "margin:var(--sp3) 0 0" }, "结构参数"), pbox);
     if (inputs.template) inputs.template.addEventListener("change", () => { if (fin.root) fin.root.innerHTML = ""; });
     else main.append(el("p", { class: "small" }, "这个结构没有需要调的参数（系数固定为示意值）。"));
     // 故障
-    main.append(el("h4", { style: "margin:12px 0 0" }, "故障"));
+    main.append(el("h4", { style: "margin:var(--sp3) 0 0" }, "故障"));
     const types = ["none", ...s.faults];
     const fsel = el("select", { id: "sv_ftype", "aria-label": "故障类型" });
     types.forEach(t => fsel.append(el("option", { value: t }, fName(t))));
@@ -947,13 +947,13 @@ svg .sv-hot:hover{opacity:.7}
     inputs._n = nW.input; inputs._seed = seedW.input;
     gbox.append(nW, seedW);
     const nameIn = el("input", { id: "sv_name", placeholder: "可不填，自动按结构和故障命名" });
-    main.append(el("h4", { style: "margin:12px 0 0" }, "生成"), gbox, el("label", { for: "sv_name" }, "名称（可不填）"), nameIn);
+    main.append(el("h4", { style: "margin:var(--sp3) 0 0" }, "生成"), gbox, el("label", { for: "sv_name" }, "名称（可不填）"), nameIn);
     const btn = el("button", { type: "button", class: "primary", id: "svGen" }, "按此结构生成数据集");
     const msg = el("div", { class: "msg" }), acts = el("div", { class: "actions" });
     acts.append(btn); main.append(acts, msg);
     // 预览
     const prevMsg = el("div", { class: "msg", "data-noi18n": "" }), vizOut = el("div"), pathOut = el("div");
-    const prevHead = el("h4", { style: "margin:14px 0 0" }, "预览（随参数实时更新；200 个点、同一种子，τ 按比例换算）");
+    const prevHead = el("h4", { style: "margin:var(--sp3) 0 0" }, "预览（随参数实时更新；200 个点、同一种子，τ 按比例换算）");
     const editor = makeEditor(s, { inputs, schedule: () => schedule() });
     main.append(prevHead, prevMsg, vizOut, editor.box, pathOut);
     buildFaultParams();
@@ -1065,7 +1065,7 @@ svg .sv-hot:hover{opacity:.7}
     const fOut = el("details", { class: "sv-box", id: "svFaultPrev" });
     if (lsGet(FP_KEY, false)) fOut.open = true;
     fOut.append(el("summary", {}, "故障预览：加入这个故障后数据长什么样（点开查看）"));
-    const ctl = el("label", { class: "check", style: "margin:4px 0" }); const ic = el("input", { type: "checkbox", style: "width:auto" }); ic.checked = true;
+    const ctl = el("label", { class: "check", style: "margin:var(--sp1) 0" }); const ic = el("input", { type: "checkbox", style: "width:auto" }); ic.checked = true;
     ctl.append(ic, document.createTextNode("同时画同一种子下的无故障路径（灰色虚线）"));
     const fBody = el("div"), fMsg = el("div", { class: "msg" });
     fOut.append(ctl, fMsg, fBody);

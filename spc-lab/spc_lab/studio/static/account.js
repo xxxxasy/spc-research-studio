@@ -139,9 +139,9 @@
     return i;
   }
   function form(title, note) {
-    const f = mk("div", { class: "panel", style: "margin-top:10px" });
-    f.append(mk("h3", { style: "margin:0 0 4px;font-size:15px" }, title));
-    if (note) f.append(mk("p", { class: "msg", style: "margin:0 0 6px" }, note));
+    const f = mk("div", { class: "panel", style: "margin-top:var(--sp3)" });
+    f.append(mk("h3", { style: "margin:0 0 var(--sp1);font-size:15px" }, title));
+    if (note) f.append(mk("p", { class: "msg", style: "margin:0 0 var(--sp2)" }, note));
     return f;
   }
   function msgEl(box) { const m = mk("div", { class: "msg", role: "status" }); box.append(m); return m; }
@@ -149,15 +149,15 @@
 
   function showRecovery(box, key, after) {
     box.textContent = "";
-    box.append(mk("h3", { style: "margin:0 0 4px;font-size:15px" }, t("请保存恢复密钥（只显示这一次）", "Save your recovery key (shown only once)")));
+    box.append(mk("h3", { style: "margin:0 0 var(--sp1);font-size:15px" }, t("请保存恢复密钥（只显示这一次）", "Save your recovery key (shown only once)")));
     box.append(mk("p", { class: "msg" }, t("忘记密码时用它重设密码。密码和恢复密钥都丢了，加密的数据就无法恢复。请抄下来或存进密码管理器，不要和电脑放在一起。",
       "Use it to reset a forgotten password. If both are lost, encrypted data cannot be recovered. Write it down or keep it in a password manager, not on this computer.")));
-    box.append(mk("pre", { style: "white-space:pre-wrap;word-break:break-all;background:var(--mint2);border:1px dashed var(--green);border-radius:8px;padding:10px;user-select:all;font-size:14px" }, key));
+    box.append(mk("pre", { style: "white-space:pre-wrap;word-break:break-all;background:var(--mint2);border:1px dashed var(--green);border-radius:8px;padding:var(--sp3);user-select:all;font-size:14px" }, key));
     const copy = mk("button", { class: "btn-small", type: "button" }, t("复制", "Copy"));
     box.append(copy);
     const m = msgEl(box);
     copy.onclick = () => navigator.clipboard.writeText(key).then(() => setMsg(m, t("已复制", "Copied")), () => setMsg(m, t("浏览器不允许复制，请手动选中后复制", "Copy is blocked; select and copy manually"), true));
-    const lab = mk("label", { style: "display:flex;gap:6px;align-items:center" });
+    const lab = mk("label", { style: "display:flex;gap:var(--sp2);align-items:center" });
     const ck = mk("input", { type: "checkbox", style: "width:auto" });
     lab.append(ck, mk("span", {}, t("我已把恢复密钥保存在安全的地方", "I have saved the recovery key somewhere safe")));
     const ok = mk("button", { class: "primary", type: "button", disabled: "" }, t("完成", "Done"));
@@ -170,11 +170,11 @@
     const sec = document.getElementById("tab-profile");
     if (!sec || !STATUS) return;
     let box = document.getElementById("accountBox");
-    if (!box) { box = mk("div", { id: "accountBox", class: "panel", style: "margin-top:18px" }); sec.append(box); }
+    if (!box) { box = mk("div", { id: "accountBox", class: "panel", style: "margin-top:var(--sp4)" }); sec.append(box); }
     box.textContent = "";
     const s = STATUS;
     box.append(mk("h2", {}, t("账号与安全", "Account & security")));
-    const state = mk("p", { style: "margin:4px 0 8px" });
+    const state = mk("p", { style: "margin:var(--sp1) 0 var(--sp2)" });
     if (s.mode === "multiuser") {
       state.textContent = t(`服务器版。当前账号：${s.username}。`, `Server edition. Signed in as ${s.username}. `) +
         (s.encrypted ? t("你的个人数据按账号加密存放在服务器上（AES-256-GCM），密钥由你的密码解开，只在你登录期间留在服务器内存里。",
@@ -197,7 +197,7 @@
           : t("此环境缺少加密组件：设置密码只会要求登录，数据未加密。", "No encryption component here: a password only requires sign-in; data is not encrypted."));
       const p1 = field(f, "acNew1", t(`新密码（至少 ${s.min_password} 个字符）`, `New password (at least ${s.min_password} characters)`));
       const p2 = field(f, "acNew2", t("再输一次", "Repeat"));
-      const b = mk("button", { class: "primary", type: "button", style: "margin-top:10px" }, s.crypto_available ? t("设置密码并加密", "Set password and encrypt") : t("设置密码", "Set password"));
+      const b = mk("button", { class: "primary", type: "button", style: "margin-top:var(--sp3)" }, s.crypto_available ? t("设置密码并加密", "Set password and encrypt") : t("设置密码", "Set password"));
       const m = msgEl(f);
       b.onclick = async () => {
         if (p1.value !== p2.value) return setMsg(m, t("两次输入的密码不一样", "The passwords do not match"), true);
@@ -219,7 +219,7 @@
     o.setAttribute("autocomplete", "current-password");
     const n1 = field(cf, "acPw1", t(`新密码（至少 ${s.min_password} 个字符）`, `New password (at least ${s.min_password} characters)`));
     const n2 = field(cf, "acPw2", t("再输一次新密码", "Repeat new password"));
-    const cb = mk("button", { type: "button", style: "margin-top:10px" }, t("修改密码", "Change password"));
+    const cb = mk("button", { type: "button", style: "margin-top:var(--sp3)" }, t("修改密码", "Change password"));
     const cm = msgEl(cf);
     cb.onclick = async () => {
       if (n1.value !== n2.value) return setMsg(cm, t("两次输入的新密码不一样", "The new passwords do not match"), true);
@@ -234,7 +234,7 @@
     const rf = form(t("重新生成恢复密钥", "New recovery key"), t("旧的恢复密钥立即作废。", "The old recovery key stops working immediately."));
     const rp = field(rf, "acRk", t("当前密码", "Current password"));
     rp.setAttribute("autocomplete", "current-password");
-    const rb = mk("button", { type: "button", style: "margin-top:10px" }, t("生成新的恢复密钥", "Generate a new recovery key"));
+    const rb = mk("button", { type: "button", style: "margin-top:var(--sp3)" }, t("生成新的恢复密钥", "Generate a new recovery key"));
     const rm = msgEl(rf);
     rb.onclick = async () => {
       rb.disabled = true;
@@ -249,7 +249,7 @@
       const df = form(t("取消密码", "Remove password"), t("把加密的个人数据解密成普通文件，以后打开控制台不再需要登录。", "Decrypts personal data back to plain files; the console no longer asks for a sign-in."));
       const dp = field(df, "acOff", t("当前密码", "Current password"));
       dp.setAttribute("autocomplete", "current-password");
-      const db = mk("button", { type: "button", style: "margin-top:10px" }, t("取消密码并解密", "Remove password and decrypt"));
+      const db = mk("button", { type: "button", style: "margin-top:var(--sp3)" }, t("取消密码并解密", "Remove password and decrypt"));
       const dm = msgEl(df);
       db.onclick = async () => {
         if (!confirm(t("确定取消密码吗？个人数据会解密成普通文件。", "Remove the password? Personal data will be decrypted to plain files."))) return;
@@ -260,7 +260,7 @@
       df.append(db);
       box.append(df);
     }
-    const out = mk("button", { type: "button", style: "margin-top:12px" }, t("退出登录", "Sign out"));
+    const out = mk("button", { type: "button", style: "margin-top:var(--sp3)" }, t("退出登录", "Sign out"));
     out.onclick = logout;
     box.append(out);
   }

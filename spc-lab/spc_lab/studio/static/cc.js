@@ -617,7 +617,7 @@ function renderCc(r, out, opts = {}) {
   const flagRows = [];
   r.panels.forEach(p => (p.flagged || []).forEach(f => flagRows.push([panelTitle(p), f.label, f.value, f.tests.join("、")])));
   if (flagRows.length) {
-    out.append(el("h2", { style: "margin-top:14px" }, `触发判异规则的点（${flagRows.length}）`));
+    out.append(el("h2", { style: "margin-top:var(--sp3)" }, `触发判异规则的点（${flagRows.length}）`));
     out.append(table(["图", "点", "值", "规则"], flagRows.slice(0, 60)));
     if (flagRows.length > 60) out.append(el("p", { class: "small" }, `只列出前 60 个，共 ${flagRows.length} 个。`));
   }

@@ -179,7 +179,7 @@ function healthPanel(root) {
     ResultState.register({ key: hid, page: "data", out: hid + "Out", btns: [hid + "Run"], forms: [hid + "Form"],
       head: () => { const o = ui.ds.selectedOptions && ui.ds.selectedOptions[0]; return o ? o.textContent.replace(/[（(]\d+\s*行[）)]$/, "").trim() : ""; } });
   root.append(ui.resBox);
-  ui.cases = el("div", { class: "health-cases small", style: "margin-top:10px" }); root.append(ui.cases);
+  ui.cases = el("div", { class: "health-cases small", style: "margin-top:var(--sp3)" }); root.append(ui.cases);
 
   const fillCols = (ds) => {
     const keepCols = [...ui.cols.selectedOptions].map(o => o.value), keepT = ui.time.value, keepL = ui.label.value;
@@ -276,7 +276,7 @@ function healthRender(ui) {
   // ---- 小图
   const names = Object.keys(res.plots || {});
   if (names.length) {
-    const head = el("div", { class: "row", style: "align-items:end; margin-top:10px" });
+    const head = el("div", { class: "row", style: "align-items:end;margin-top:var(--sp3)" });
     const pick = el("select", { "aria-label": "作图的列" });
     names.forEach(n => pick.append(el("option", { value: n }, n)));
     const d1 = el("div"); d1.append(el("label", {}, "作图的列"), pick); head.append(d1, el("div"));
@@ -293,7 +293,7 @@ function healthRender(ui) {
   }
 
   // ---- 智能解读
-  out.append(el("h2", { style: "margin-top:14px" }, "智能解读"));
+  out.append(el("h2", { style: "margin-top:var(--sp3)" }, "智能解读"));
   out.append(insightBlock(res.interpretation, "health", Object.assign({}, res.ai_summary, { interpretation: res.interpretation })));
   const alt = healthT(res.interpretation).alt;
   if (alt && alt.length) {
@@ -347,7 +347,7 @@ function healthRecCard(ui, a, checks) {
 
 function healthAdvice(ui) {
   const res = ui.res, adv = res.advice, out = ui.out;
-  out.append(el("h2", { style: "margin-top:16px" }, "实证分析建议"));
+  out.append(el("h2", { style: "margin-top:var(--sp4)" }, "实证分析建议"));
   out.append(el("p", { class: "small" }, healthT(adv.note) + (adv.cards_available ? "" : " 没有找到文献知识卡目录，引用已略去。")));
   const pl = adv.plan;
   if (pl) {
