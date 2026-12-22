@@ -40,7 +40,9 @@ class EstimatedJobTests(unittest.TestCase):
         r = phase1_api.arl_estimated(dict(REQ, charts=[{"type": "ewma", "lam": 0.1}], phase1={"m": 30, "limits": "aarl"}))
         txt = " ".join(c[1] for c in r["interpretation"]["zh"]["checks"])
         self.assertIn("按构造等于目标", txt)
-        self.assertTrue(any("调整限是在同一批" in c for c in r["interpretation"]["zh"]["cautions"]))
+        # 2026-12-22（复核 M2）：结果另附全新第一阶段样本上的独立验证，说明改为引用独立验证值
+        self.assertTrue(any("独立验证" in c for c in r["interpretation"]["zh"]["cautions"]))
+        self.assertIn("独立验证 AARL₀", txt)
 
     def test_progress_and_cancel(self):
         with mock.patch.dict(os.environ, {"SPC_LAB_CALCACHE": "0"}):

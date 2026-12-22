@@ -85,11 +85,16 @@ class CalibrateDispatchTests(unittest.TestCase):
     def test_unsupported_cases_keep_message(self):
         timev = ChartSpec(type="library", method="mewma", params={"lam": 0.1, "limits": "time"})
         for proc, chart in ((ProcessSpec(dim=2), timev), (ProcessSpec(dim=2, noise="t"), MEWMA),
-                            (ProcessSpec(dim=2, model="ar1", phi=0.5), MEWMA),
-                            (ProcessSpec(dim=2), ChartSpec(type="library", method="hotelling_t2"))):
+                            (ProcessSpec(dim=2, model="ar1", phi=0.5), MEWMA)):
             self.assertIsNotNone(markov_unsupported(proc, chart))
             with self.assertRaises(ValueError):
                 calibrate(proc, chart, method="markov_chain")
+        # 2026-12-22（复核轻 4）：参数已知、正态、独立时 T² 直接用精确的 χ² 分位数，不再报"不支持马尔可夫链"
+        t2 = ChartSpec(type="library", method="hotelling_t2")
+        self.assertIsNotNone(markov_unsupported(ProcessSpec(dim=2), t2))
+        self.assertEqual(calibrate(ProcessSpec(dim=2), t2, method="markov_chain")["method"], "exact_quantile")
+        with self.assertRaises(ValueError):
+            calibrate(ProcessSpec(dim=2, noise="t"), t2, method="markov_chain")
         with self.assertRaises(ValueError):
             arl_markov(MEWMA, ProcessSpec(dim=2), 8.6, 1.0, "sd_scale")
 
