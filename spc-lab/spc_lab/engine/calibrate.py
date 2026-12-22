@@ -326,6 +326,17 @@ def pass_band(target: float, tolerance: float, se: Optional[float]) -> float:
     return max(float(tolerance), PASS_K_SE * float(se or 0.0))
 
 
+def _two_estimates_note(cal_arl, cal_se, val_arl, val_se) -> str:
+    """同时写出校准估计与独立验证估计，并说明各自的含义（引用时请用独立验证值及其 SE）。"""
+    if cal_arl is None or val_arl is None:
+        return ""
+    cs = f" ± {cal_se:.1f}" if cal_se else ""
+    vs = f" ± {val_se:.1f}" if val_se else ""
+    return (f"校准所用路径上的 ARL₀ = {cal_arl:.1f}{cs}（按构造接近目标，不能当作独立证据）；"
+            f"独立验证 ARL₀ = {val_arl:.1f}{vs}（无偏，报告和引用请用它及其标准误）。"
+            "两者的差异在几个标准误以内时属于蒙特卡洛误差，控制限 h 本身的相对误差通常小得多。")
+
+
 def _final_check(process, chart, h, n, horizon, seed, ci) -> Dict[str, Any]:
     """最终独立验证：用专门的随机流（与二分校准的各轮、以及停止判断都不重叠），不参与任何停止决定。"""
     rl = simulate_run_lengths(process, chart, h, n, horizon, make_rng(seed, ci, CAL_PURPOSE["final_check"]))
@@ -344,8 +355,7 @@ def calibrate_mc_bisect(process: ProcessSpec, chart: ChartSpec, target: float, t
     （停在"运气好"的那一轮）。现在停止之后另用一条全新随机流做验证（_final_check），它不参与停止判断，
     报告的 arl0 / arl0_se 都来自这次验证。预算 max_runs 包括各轮校准与最终验证。"""
     horizon = horizon or default_horizon(target)
-    n0 = max(100, min(int(n_runs), int(max_runs) // 2))
-    n_val = n0
+    n0 = max(100, min(int(n_runs), int(max_runs) // 3))
     n, used, rnd, history = n0, 0, 0, []
     while True:
         rnd += 1
@@ -357,9 +367,12 @@ def calibrate_mc_bisect(process: ProcessSpec, chart: ChartSpec, target: float, t
                         "calibration_se": cal.get("calibration_mcse")})
         precise = 2.0 * (cal.get("calibration_mcse") or math.inf) <= tolerance
         n_next = 2 * n
-        if precise or used + n_next + n_val > int(max_runs):
+        if precise or used + 2 * n_next > int(max_runs):   # 下一轮之后还要留出不少于该轮的验证次数
             break
         n = n_next
+    # 独立验证的次数不少于最后一轮校准（以前固定为 n_runs = 2000：h 的误差 < 1%，但验证值的 SE ≈ 8，
+    # 显示的 ARL₀ 偏离目标 3–4%，看起来像校准不准）；没有达到精度要求时把剩余预算都用来验证
+    n_val = max(n0, n) if precise else max(n0, n, int(max_runs) - used)
     val = _final_check(process, chart, cal["h"], n_val, horizon, seed, chart_index)
     used += n_val
     se = val["se"]
@@ -379,6 +392,7 @@ def calibrate_mc_bisect(process: ProcessSpec, chart: ChartSpec, target: float, t
             "history": history, "horizon": horizon,
             "note": f"蒙特卡洛二分（共同随机数）共 {rnd} 轮，最后一轮校准 {n:,} 次运行；停止后另用全新随机流做 {n_val:,} 次独立验证"
                     f"（不参与停止判断，避免“停在碰巧达标的一轮”造成的偏倚）。"
+                    + _two_estimates_note(cal["calibration_arl0"], cal.get("calibration_mcse"), val["arl0"], se)
                     + _tolerance_note(target, tolerance, se, val["sdrl"], used, max_runs, within, not precise)}
 
 
@@ -418,7 +432,8 @@ def calibrate_robbins_monro(process: ProcessSpec, chart: ChartSpec, target: floa
     horizon = horizon or default_horizon(target)
     n_runs = max(100, int(n_runs))
     n_pilot = max(100, n_runs // 2)
-    n_val = n_runs
+    # 独立验证至少用总预算的 1/4（以前只用 n_runs = 2000 次，验证值的 SE ≈ 8，显示值偏离目标 3% 左右）
+    n_val = max(n_runs, int(max_runs) // 4)
     m = max(50, n_runs // 5)
     k_steps = int(min(200, max(8, (int(max_runs) - n_pilot - n_val) // m)))
     h0, slope = _records_pilot(process, chart, target, n_pilot, horizon,

@@ -302,6 +302,8 @@ function mlccRender(r, out) {
     cal.method === "kde_tail"
       ? ["目标 ARL₀ / 在控 ARL₀（核密度上尾法：解方程使 ARL₀ 等于目标）", `${fmt(r.target_arl0, 0)} / 按构造等于目标，未估计不确定性`]
       : ["目标 ARL₀ / 自助法估计的在控 ARL₀ ± 蒙特卡洛标准误（不含尾部模型与 h 选择的不确定性）", `${fmt(r.target_arl0, 0)} / ${fmt(cal.arl0, 1)} ± ${fmt(cal.mcse, 1)}`],
+    ...(r.arl0_spread ? [["同一个 h 下 ARL₀ 的 10% / 50% / 90%（外层自助，重抽保留样本；抽不到样本外的尾部，真实范围通常更宽）",
+      `${fmt(r.arl0_spread.q10, 0)} / ${fmt(r.arl0_spread.q50, 0)} / ${fmt(r.arl0_spread.q90, 0)}`]] : []),
     ["定控制限的方法", how], ["时间平滑 λ", fmt(r.lam, 3)],
     ["第二阶段首次报警（行）", r.first_alarm ? (r.rows ? r.rows[r.first_alarm - 1] : r.first_alarm) : "无"],
     ["第二阶段超限点数", r.n > r.phase1 ? `${r.alarms.length}（${fmt(100 * (r.alarm_rate_phase2 || 0), 2)}%）` : "—"],

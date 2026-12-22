@@ -354,9 +354,13 @@ def kendall_tau_b(x: np.ndarray, y: np.ndarray) -> Dict[str, Any]:
     v0 = n * (n - 1) * (2 * n + 5)
     vt = float(np.sum(tx * (tx - 1) * (2 * tx + 5)))
     vu = float(np.sum(ty * (ty - 1) * (2 * ty + 5)))
-    var = (v0 - vt - vu) / 18 + float(np.sum(tx * (tx - 1) * (tx - 2))) * float(np.sum(ty * (ty - 1) * (ty - 2))) / (9 * n * (n - 1) * (n - 2)) \
-        + float(np.sum(tx * (tx - 1))) * float(np.sum(ty * (ty - 1))) / (2 * n * (n - 1))
-    return {"tau": tau, "S": S, "var_S": var}
+    if n < 2:                       # 少于 2 个对象：没有可比较的对
+        return {"tau": None, "S": 0.0, "var_S": 0.0}
+    # 第二项的分母含 n − 2：n = 2 时这一项的分子（三重结）必为 0，直接略去（以前在此除以 0）
+    t3 = (float(np.sum(tx * (tx - 1) * (tx - 2))) * float(np.sum(ty * (ty - 1) * (ty - 2))) / (9 * n * (n - 1) * (n - 2))
+          if n > 2 else 0.0)
+    var = (v0 - vt - vu) / 18 + t3 + float(np.sum(tx * (tx - 1))) * float(np.sum(ty * (ty - 1))) / (2 * n * (n - 1))
+    return {"tau": tau, "S": S, "var_S": max(0.0, var)}
 
 
 def _clopper(k: int, n: int, conf: float = 0.95):

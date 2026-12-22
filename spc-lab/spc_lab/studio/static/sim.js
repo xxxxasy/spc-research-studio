@@ -264,7 +264,7 @@ function p1LimDefault() {
   if (!sel.dataset.touched && n >= 2 && sel.value === "known") sel.value = "aarl";
   if (hint) hint.textContent = n >= 2 && sel.value === "known"
     ? "提示：比较几种方法时建议用“调整到 AARL = 目标”。代入法下各图实际的在控 ARL 不一样（同样设目标 200，有的图实际只有一百二三十），失控 ARL 就不能公平比较。"
-    : (n >= 2 && sel.value === "aarl" ? "已用“调整到 AARL = 目标”：每张图的控制限都调到第一阶段估计误差算在内时平均在控 ARL 等于目标，几种方法的在控水平一致，失控结果可以直接比较。" : "");
+    : (n >= 2 && sel.value === "aarl" ? "已用“调整到 AARL = 目标”：每张图的控制限都调到第一阶段估计误差算在内时平均在控 ARL 约等于目标，几种方法的在控水平在模拟精度内大致一致（结果里另给出用全新第一阶段样本做的独立验证值及其标准误，相差几个百分点时失控结果的比较要留余地）。" : "");
 }
 
 function syncP1Est() {
@@ -352,9 +352,14 @@ function renderEstimated(res, out) {
   const byBuild = "（调整后，按构造等于目标，不是独立验证）";
   out.append(table(head, res.results.map(r => [
     r.name, routeName[r.route] || r.route || "—", limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
-    ciTxt(r.ic.aarl, r.ic.aarl_se, 1) + (r.limits === "aarl" ? byBuild : ""), fmt(r.ic.sdarl, 1),
+    ciTxt(r.ic.aarl, r.ic.aarl_se, 1) + (r.limits === "aarl" && !r.fit_reps ? byBuild : ""), fmt(r.ic.sdarl, 1),
     `${fmt(r.ic.q10, 1)} / ${fmt(r.ic.q50, 1)} / ${fmt(r.ic.q90, 1)}`,
-    ciTxt(r.ic.p_below, r.ic.p_below_se, 3) + (r.limits === "gicp" ? byBuild : "")])));
+    ciTxt(r.ic.p_below, r.ic.p_below_se, 3) + (r.limits === "gicp" && !r.fit_reps ? byBuild : "")])));
+  // 调整限的独立验证（全新第一阶段样本、同一个 h）：引用调整后的在控水平时用这里的值
+  const vals = res.results.filter(r => r.validation);
+  if (vals.length) out.append(table(["控制图", "独立验证份数", "AARL₀（独立验证）", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})（独立验证）`],
+    vals.map(r => [r.name, r.validation.n_reps, ciTxt(r.validation.aarl, r.validation.aarl_se, 1),
+      ciTxt(r.validation.p_below, r.validation.p_below_se, 3)])));
   if (res.deltas.some(d => d !== 0)) {
     const ds = res.results[0].oc.map(o => o.delta);
     const ced = res.oc_kind === "CED";

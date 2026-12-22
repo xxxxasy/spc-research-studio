@@ -89,8 +89,29 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
 }
 
 // ---------------------------------------------------------------- 通用小工具
+// 大数（1e5 到 1e15 之间）不再写成 4 位有效数字的科学计数法（125000.035 曾显示为 1.250e+5，波动全被抹掉），
+// 改为最多 10 位有效数字；按数据尺度决定位数时用下面的 fmtRes。
 const fmt = (v, d = 4) => (v === null || v === undefined || Number.isNaN(v)) ? "—"
-  : (typeof v === "number" ? (Number.isInteger(v) ? String(v) : (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : v.toFixed(d))) : String(v));
+  : (typeof v === "number" ? (Number.isInteger(v) ? String(v)
+    : (Math.abs(v) >= 1e5 && Math.abs(v) < 1e15 ? String(+v.toPrecision(10))
+      : (Math.abs(v) >= 1e15 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : v.toFixed(d)))) : String(v));
+// 按分辨率格式化：res 是需要分辨的最小差异（例如数据极差 / 100）。普通数据与 fmt 相同；
+// 偏移大、波动小的数据（125000 ± 0.01、125.0034 ± 0.002）给出足够的小数位，不再显示成 1.250e+5 或一条直线。
+// 后端返回完整精度（15 位有效数字），位数只在这里按数据的尺度决定。
+const fmtRes = (v, res, d = 4) => {
+  if (v === null || v === undefined || typeof v !== "number" || !Number.isFinite(v)) return fmt(v, d);
+  if (!(res > 0) || !Number.isFinite(res)) return fmt(v, d);
+  const dec = Math.max(0, Math.min(12, Math.ceil(-Math.log10(res))));
+  if (Math.abs(v) < 1e5 && dec <= d && !(Math.abs(v) < 1e-3 && v !== 0)) return fmt(v, d);
+  if (Number.isInteger(v) && dec === 0) return String(v);
+  return v.toFixed(dec);
+};
+// 一组数的分辨率：极差 / div（全部相同或没有有限值时为 0，fmtRes 退回 fmt）
+const resOf = (vals, div = 1000) => {
+  let lo = Infinity, hi = -Infinity;
+  (vals || []).forEach(v => { if (typeof v === "number" && Number.isFinite(v)) { if (v < lo) lo = v; if (v > hi) hi = v; } });
+  return hi > lo ? (hi - lo) / div : 0;
+};
 function table(headers, rows, opts = {}) {
   // headers: 文字数组；rows: 二维数组（元素可为文字、数字或 DOM 节点）
   const t = el("table"), hr = el("tr");

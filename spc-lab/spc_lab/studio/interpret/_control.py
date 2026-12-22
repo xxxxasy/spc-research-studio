@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from typing import Any, Dict, List
 
+from ...stats._util import fmt_res
 from ._common import ALPHA_DEFAULT, _B, _f, _pe
 
 
@@ -160,8 +161,9 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
             note_zh, note_en = "（" + p["tests_note"][0] + "）", " (" + p["tests_note"][1] + ")"
         b.check(None, f"{p['zh']}图套用的判异规则：{names_zh}{note_zh}", f"{p['en']} chart rules applied: {names_en}{note_en}")
     if est.get("sigma") is not None and chart not in _ATTR:
-        b.check(None, f"中心线 {_f(est.get('mean'), 4)}，σ = {_f(est.get('sigma'), 4)}（{est.get('sigma_method')}）",
-                f"Centre {_f(est.get('mean'), 4)}, σ = {_f(est.get('sigma'), 4)} ({est.get('sigma_method_en')})")
+        cl_txt = fmt_res(est.get('mean'), (est.get('sigma') or 0) / 1000, 4)   # 中心线按 σ 的尺度写位数（大偏移小波动不丢信息）
+        b.check(None, f"中心线 {cl_txt}，σ = {_f(est.get('sigma'), 4)}（{est.get('sigma_method')}）",
+                f"Centre {cl_txt}, σ = {_f(est.get('sigma'), 4)} ({est.get('sigma_method_en')})")
     elif est.get("np_center") is not None:
         b.check(None, f"{est.get('center_label')} = {_f(est.get('center'), 4)}；NP 图中心线 n·p̄ = {_f(est.get('np_center'), 4)}",
                 f"{est.get('center_label_en') or 'p̄'} = {_f(est.get('center'), 4)}; NP chart centre line n·p̄ = {_f(est.get('np_center'), 4)}")

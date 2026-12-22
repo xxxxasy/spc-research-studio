@@ -287,10 +287,30 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
         h_raw = tail_h(hold, target)
     except ValueError as e:
         raise InputError(str(e))
-    if cal.get("extrapolated") or (lam >= 1 and hold.size < target):
+    if cal.get("extrapolated") or hold.size < target:
         notes.append(f"用来定控制限的在控异常分只有 {hold.size} 个，少于目标 ARL₀ = {target:g}："
-                     "控制限靠核密度上尾外推，不太可靠；可以增大第一阶段、降低目标 ARL₀，或用时间平滑 λ < 1")
+                     + ("控制限靠核密度上尾外推，" if lam >= 1 else "自助路径只能在这些异常分里重抽，抽不到更远的右尾，")
+                     + "不太可靠；可以增大第一阶段、降低目标 ARL₀" + ("，或用时间平滑 λ < 1" if lam >= 1 else ""))
     h = float(cal["h"])
+    # 标称 ARL₀ 的不确定性：外层自助（重抽保留样本，同一个 h 下重算 ARL₀）
+    spread = None
+    try:
+        from ..charts.ml_calib import arl0_spread, score_sup_probe
+        spread = arl0_spread(hold, lam, chart.z0, h, target, seed=seed + 7, block=block) or None
+        sup = score_sup_probe(chart)
+    except ValueError:
+        sup = None
+    if spread:
+        msg = (f"标称 ARL₀ = {target:g} 只在保留样本的异常分分布代表真实在控分布时成立。外层自助（重抽保留样本 {spread['n_boot']} 次）"
+               f"给出同一个 h 下 ARL₀ 的 10%–90% 范围约 {spread['q10']:.0f}–{spread['q90']:.0f}（中位数 {spread['q50']:.0f}），"
+               f"{100 * spread['frac_below_half']:.0f}% 的重抽低于目标的一半。重抽抽不到样本外更远的右尾，真实范围通常更宽；"
+               f"保留样本建议至少约 10 倍目标 ARL₀（这里是 {hold.size} 个）。")
+        notes.append(msg)
+    elif hold.size < 10 * target:
+        notes.append(f"保留样本 {hold.size} 个，少于目标 ARL₀ 的 10 倍：标称 ARL₀ = {target:g} 的实际值可能相差好几倍")
+    if sup is not None and h >= sup:
+        notes.append(f"控制限 h = {h:.4g} 不低于远离数据处的异常分（约 {sup:.4g}，这种方法的异常分有上界）："
+                     "这张图对任何观测几乎都不会报警。请增大保留样本、降低目标 ARL₀ 或换一种方法")
     stat = chart.statistic(X)
     over = np.nonzero(stat > h)[0] + 1
     alarms = [int(t) for t in over if t > phase1]
@@ -333,6 +353,8 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
                                arl0_by_construction=cal.get("method") == "kde_tail",
                                mcse_meaning="none" if cal.get("method") == "kde_tail" else "monte_carlo_only"),
            "calibration_source": source, "target_arl0": target, "seed": seed,
+           "arl0_spread": {k: (_r(v) if isinstance(v, float) else v) for k, v in spread.items()} if spread else None,
+           "score_sup": _r(sup) if sup is not None else None,
            "explain": explain, "tree": _safe_tree(chart, names), "sensitivity": sens, "contrib": contrib, "notes": notes,
            "train_info": {k: v for k, v in (getattr(chart, "train_info", None) or {}).items() if k in ("epochs_run", "n_val", "sizes")}
            or None}

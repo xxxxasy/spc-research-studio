@@ -319,11 +319,16 @@ def var_two(x, y, ratio0: float = 1.0, alternative: str = "two-sided", conf: flo
         ci = [ratio / float(f_ppf(1 - a, d1, d2)), None]
     else:
         ci = [None, ratio / float(f_ppf(a, d1, d2))]
-    bf = levene(x, y)
+    try:
+        bf = levene(x, y)
+        bf_out = {"W": bf["statistic"]["value"], "p": bf["p"]}
+    except (StatsError, ZeroDivisionError, FloatingPointError) as e:
+        # 两组都只有 2 个值时，以中位数为中心的绝对离差全部相等，Brown–Forsythe 算不出来；只省略它，F 检验照常给出
+        bf_out = {"W": None, "p": None, "error": f"Brown–Forsythe 检验无法计算（{e}）；每组只有 2 个值时常见"}
     return _result("双方差检验（F）", "F", f, p, alternative,
                    f"H₀: σ₁²/σ₂² = {ratio0:g}；H₁: σ₁²/σ₂² {ALT_SIGN[alternative]} {ratio0:g}", df=[d1, d2],
                    n=[x.size, y.size], sds=[math.sqrt(v1), math.sqrt(v2)], estimate=ratio, ci=ci, conf=conf, param_range=[0, None],
-                   levene={"W": bf["statistic"]["value"], "p": bf["p"]},
+                   levene=bf_out,
                    notes=["F 检验要求两组都近似正态，对偏态很敏感。数据偏态时可参考 Brown–Forsythe 检验（基于中位数的 Levene 检验，"
                           "对偏态更稳健）；它同样比较离散程度，也要求观测独立，样本很小时检验力很低。"])
 
@@ -492,7 +497,9 @@ def mann_whitney(x, y, alternative: str = "two-sided", conf: float = 0.95) -> Di
     else:
         N = n1 + n2
         mu = n1 * n2 / 2
-        var = n1 * n2 / 12 * ((N + 1) - sum(t ** 3 - t for t in ties) / (N * (N - 1)))
+        var = n1 * n2 / 12 * ((N + 1) - sum(t ** 3 - t for t in ties) / (N * (N - 1))) if N > 1 else 0.0
+        if not var > 0:   # 全部值都相同（或只有 1 个观测）：秩全相同，没有任何信息可检验（以前在这里除以 0）
+            raise StatsError("两组的所有值都相同，秩完全一样，无法做 Mann-Whitney 检验（两组位置没有可检出的差别）")
         if alternative == "greater":
             p = float(norm_sf((u - mu - 0.5) / math.sqrt(var)))
         elif alternative == "less":
