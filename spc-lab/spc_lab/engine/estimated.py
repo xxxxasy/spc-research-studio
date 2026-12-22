@@ -540,6 +540,8 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
                         notes.append("逐份建图的控制图（PCA、机器学习）只支持代入法控制限"
                                      + ("" if is_ml else "和 AARL 调整限") + "，已改用 known")
                         lim = "known"
+                    if not is_ml:
+                        chart = _fix_components(process, chart, notes)
                     res = _eval_loop(process, chart, deltas, target, P1, mu_hat, cov_hat if mv else sd_hat, n, eps,
                                      min(B, pre["ml_reps"]), K, horizon, seed, ci, notes, fault_type, extra,
                                      None if known_h is None else known_h[ci], lim, tau)
@@ -722,6 +724,33 @@ class _LoopObj:
     def keep(self, mask):
         self.ps.keep(mask)
         self.st = self.ch.select(self.st, mask)
+
+
+def _fix_components(process, chart: ChartSpec, notes: List[str]) -> ChartSpec:
+    """逐份建图的降维图（PCA）：保留的主成分数 a 按真实协方差选出后固定，传给每份估计建的图。
+
+    以前每份第一阶段样本按自己的 Σ̂ 重新自动选 a，而控制限 h 是按真实 Σ 选出的 a 校准的：例如等相关
+    p = 4、ρ = 0.5 时真实 Σ 有三重特征值，a = 1，但每份 Σ̂ 的特征值互不相同，自动选出 a = 3，
+    按 3 维残差校准的 SPE 限被用在 1 维残差上，m = 400 时 AARL₀ 显示 2288（目标 200）。
+    固定 a 后，参数已知的控制限与每份估计用的是同一个统计量，估计误差只来自 μ̂、Σ̂ 本身。"""
+    if chart.type != "library":
+        return chart
+    lib = chart.library_chart()
+    if "n_components" not in {q.name for q in getattr(type(lib), "PARAMS", ())}:
+        return chart
+    lib.set_incontrol(np.zeros(process.dim), process.covariance())
+    a = int(getattr(lib, "a", 0) or 0)
+    if a < 1:
+        return chart
+    asked = int((chart.params or {}).get("n_components", 0) or 0)
+    if asked != a:
+        how = "自动选择" if asked == 0 else f"设定的 {asked} 个经重特征值调整后"
+        notes.append(f"保留主成分数按真实协方差{how}为 a = {a}，并固定用于每份第一阶段估计"
+                     "（不再按各份 Σ̂ 重新选择，否则控制限与统计量的维数对不上）")
+    else:
+        notes.append(f"保留主成分数 a = {a}，每份第一阶段估计都用同一个 a")
+    from dataclasses import replace
+    return replace(chart, params={**(chart.params or {}), "n_components": a})
 
 
 def _loop_known_h(process, chart, n, target, horizon, seed, ci) -> float:
