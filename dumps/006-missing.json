@@ -1,0 +1,439 @@
+{
+ "url": "http://127.0.0.1:18765/#paper",
+ "tab": "tab-paper",
+ "controls": [
+  {
+   "tag": "a",
+   "cls": "skiplink",
+   "text": "跳到正文",
+   "y": -48
+  },
+  {
+   "tag": "div",
+   "id": "brandHome",
+   "cls": "brand",
+   "text": "SPCSPC 科研控制台开源质量统计与科研",
+   "y": 16
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "首页",
+   "y": 72
+  },
+  {
+   "tag": "button",
+   "cls": "modhead",
+   "type": "button",
+   "text": "1数据中心",
+   "y": 110
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "数据",
+   "y": 138
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "因果数据集",
+   "y": 171
+  },
+  {
+   "tag": "button",
+   "cls": "modhead",
+   "type": "button",
+   "text": "2方法设计",
+   "y": 209
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "定义统计量 / 复现论文",
+   "y": 237
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "神经网络结构",
+   "y": 270
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "可解释性设计",
+   "y": 303
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "质量控制图",
+   "y": 336
+  },
+  {
+   "tag": "button",
+   "cls": "navmore",
+   "type": "button",
+   "text": "更多（2）",
+   "y": 369
+  },
+  {
+   "tag": "button",
+   "cls": "modhead",
+   "type": "button",
+   "text": "3仿真实验",
+   "y": 407
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "ARL 实验",
+   "y": 435
+  },
+  {
+   "tag": "button",
+   "cls": "modhead",
+   "type": "button",
+   "text": "4案例应用",
+   "y": 473
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "真实数据集",
+   "y": 501
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "分析",
+   "y": 534
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "可解释报警",
+   "y": 567
+  },
+  {
+   "tag": "button",
+   "cls": "navmore",
+   "type": "button",
+   "text": "更多（2）",
+   "y": 600
+  },
+  {
+   "tag": "button",
+   "cls": "modhead",
+   "type": "button",
+   "text": "5项目导出",
+   "y": 638
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "导出项目",
+   "y": 666
+  },
+  {
+   "tag": "button",
+   "cls": "on",
+   "type": "submit",
+   "text": "论文初稿",
+   "y": 699
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "报告与项目5",
+   "y": 732
+  },
+  {
+   "tag": "button",
+   "cls": "navmore",
+   "type": "button",
+   "text": "更多（1）",
+   "y": 765
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "一键流程",
+   "y": 819
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "AI 助手",
+   "y": 819
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "笔记本",
+   "y": 819
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "研究档案",
+   "y": 819
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "教程",
+   "y": 867
+  },
+  {
+   "tag": "button",
+   "type": "button",
+   "text": "使用指南",
+   "y": 867
+  },
+  {
+   "tag": "button",
+   "id": "uxThemeBtn",
+   "cls": "uxtheme",
+   "type": "button",
+   "text": "深色",
+   "y": 867
+  },
+  {
+   "tag": "button",
+   "id": "acctBtn",
+   "cls": "acctbtn",
+   "type": "button",
+   "text": "本机使用 · 未登录数据只在这台电脑，不会上传",
+   "y": 923
+  },
+  {
+   "tag": "a",
+   "id": "crumbHome",
+   "text": "SPC 科研控制台",
+   "y": 21
+  },
+  {
+   "tag": "button",
+   "id": "uxSearchBtn",
+   "cls": "uxsearch",
+   "type": "button",
+   "text": "搜索Ctrl+K",
+   "y": 18
+  },
+  {
+   "tag": "button",
+   "id": "projMenuBtn",
+   "cls": "btn-small",
+   "type": "button",
+   "text": "项目文件",
+   "y": 18
+  },
+  {
+   "tag": "button",
+   "id": "helpMenuBtn",
+   "cls": "btn-small",
+   "type": "button",
+   "text": "帮助",
+   "y": 18
+  },
+  {
+   "tag": "button",
+   "id": "fsStyleBtn",
+   "cls": "btn-small",
+   "type": "button",
+   "text": "图表样式",
+   "y": 18
+  },
+  {
+   "tag": "button",
+   "id": "langBtn",
+   "cls": "btn-small",
+   "type": "submit",
+   "text": "English",
+   "y": 18
+  },
+  {
+   "tag": "button",
+   "id": "uxLogBtn",
+   "cls": "btn-small uxlogbtn",
+   "type": "button",
+   "text": "分析记录",
+   "y": 18
+  },
+  {
+   "tag": "button",
+   "id": "nextBtn",
+   "cls": "btn-small nextbtn",
+   "type": "button",
+   "text": "推荐下一步",
+   "y": 18
+  },
+  {
+   "tag": "button",
+   "cls": "btn-small xa-btn",
+   "type": "button",
+   "text": "一键导出本页全部图表和数据",
+   "y": 107
+  },
+  {
+   "tag": "label",
+   "cls": "small",
+   "text": "含 PDF",
+   "y": 114
+  },
+  {
+   "tag": "input",
+   "type": "checkbox",
+   "value": "on",
+   "y": 118
+  },
+  {
+   "tag": "button",
+   "cls": "pu-toggle",
+   "type": "button",
+   "y": 176
+  },
+  {
+   "tag": "button",
+   "cls": "pu-toggle",
+   "type": "button",
+   "y": 274
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "摘要0",
+   "y": 313
+  },
+  {
+   "tag": "button",
+   "cls": "on",
+   "type": "submit",
+   "text": "引言0",
+   "y": 347
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "方法0",
+   "y": 381
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "数值模拟0",
+   "y": 415
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "实证分析0",
+   "y": 449
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "讨论0",
+   "y": 483
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "结论0",
+   "y": 517
+  },
+  {
+   "tag": "button",
+   "type": "submit",
+   "text": "参考文献自动",
+   "y": 551
+  },
+  {
+   "tag": "label",
+   "text": "章节标题",
+   "y": 250
+  },
+  {
+   "tag": "input",
+   "type": "text",
+   "value": "引言",
+   "y": 272
+  },
+  {
+   "tag": "button",
+   "cls": "btn-small",
+   "type": "submit",
+   "text": "＋ 段落",
+   "y": 348
+  },
+  {
+   "tag": "button",
+   "cls": "btn-small",
+   "type": "submit",
+   "text": "＋ 小标题",
+   "y": 348
+  },
+  {
+   "tag": "button",
+   "cls": "btn-small",
+   "type": "submit",
+   "text": "＋ 公式",
+   "y": 348
+  },
+  {
+   "tag": "button",
+   "cls": "btn-small",
+   "type": "submit",
+   "text": "＋ 表格",
+   "y": 348
+  },
+  {
+   "tag": "button",
+   "cls": "btn-small",
+   "type": "submit",
+   "text": "＋ 图（选 SVG 文件）",
+   "y": 348
+  },
+  {
+   "tag": "button",
+   "cls": "btn-small",
+   "type": "submit",
+   "text": "＋ 引用",
+   "y": 348
+  },
+  {
+   "tag": "button",
+   "cls": "pu-toggle",
+   "type": "button",
+   "y": 649
+  },
+  {
+   "tag": "button",
+   "cls": "pu-toggle",
+   "type": "button",
+   "y": 739
+  },
+  {
+   "tag": "button",
+   "cls": "pu-toggle",
+   "type": "button",
+   "y": 829
+  },
+  {
+   "tag": "button",
+   "cls": "pu-toggle",
+   "type": "button",
+   "y": 919
+  },
+  {
+   "tag": "button",
+   "id": "dockFab",
+   "cls": "dockfab",
+   "type": "submit",
+   "text": "✦ 问 AI",
+   "y": 940
+  }
+ ]
+}
