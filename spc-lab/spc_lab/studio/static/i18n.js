@@ -696,7 +696,7 @@ Object.assign(I18N_DICT, {
   "预测 R²": "Predicted R²",
   "误差自由度": "Error DF",
   "水平": "Level",
-  "分组": "Grouping",
+  "分组": "Grouping", "最小二乘均值": "Least-squares mean", "原始均值": "Raw mean",
   "比较": "Comparison",
   "差值": "Difference",
   "不共享同一字母的水平之间差异显著；区间不含 0 也说明差异显著。": "Levels that share no letter differ significantly; an interval that excludes 0 also indicates a significant difference.",

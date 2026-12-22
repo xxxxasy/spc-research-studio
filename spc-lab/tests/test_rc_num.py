@@ -211,5 +211,76 @@ class HoltInitTests(unittest.TestCase):
         self.assertEqual(len(o["forecast"]["mean"]), 4)
 
 
+class GlmTukeyTests(unittest.TestCase):
+    """发现 3、7：不平衡设计的 Tukey 用原始均值，与 III 型检验矛盾；df=1 时学生化极差分位数偏 0.4%。"""
+
+    def _data(self):
+        from collections import OrderedDict
+        rng = np.random.default_rng(3)
+        A, B, y = [], [], []
+        ns = {(0, 0): 2, (0, 1): 5, (0, 2): 3, (1, 0): 4, (1, 1): 1, (1, 2): 6}
+        for (a, b), n in ns.items():
+            for _ in range(n):
+                A.append("a%d" % a)
+                B.append("b%d" % b)
+                y.append(5 + a * 1.5 + b * 0.7 + (a * b == 2) * 1.0 + rng.normal())
+        return np.array(y), OrderedDict([("A", A), ("B", B)]), A, B, ns
+
+    def test_ls_means_unbalanced(self):
+        from spc_lab.stats import glm
+        y, fac, A, B, ns = self._data()
+        o = glm.anova_glm(y, fac, interactions="two")
+        cells = sorted(ns)
+        mu = {c: y[[i for i in range(len(y)) if (A[i], B[i]) == ("a%d" % c[0], "b%d" % c[1])]].mean() for c in cells}
+        ls_a = [np.mean([mu[(a, b)] for b in range(3)]) for a in range(2)]
+        ea = o["effects"][0]
+        for i in range(2):
+            self.assertAlmostEqual(ea["levels"][i]["ls_mean"], ls_a[i], places=6)
+        pr = ea["tukey"]["pairs"][0]
+        self.assertAlmostEqual(pr["diff"], ls_a[1] - ls_a[0], places=6)      # 1.455，旧为原始均值之差 2.079
+        self.assertAlmostEqual(pr["diff"], 1.45487, places=4)
+        fa = next(t for t in o["table"] if t["source"] == "A")
+        self.assertAlmostEqual(pr["p"], fa["p"], places=3)                  # 两个水平时 Tukey 与 F 检验应一致
+        # 标准误：√(MSE · Σ 1/(9 n_ab) ) 对 A 的边际均值
+        mse = o["mse"]
+        se_a0 = math.sqrt(mse * sum(1 / ns[(0, b)] for b in range(3)) / 9)
+        self.assertAlmostEqual(ea["levels"][0]["ls_se"], se_a0, places=6)
+        self.assertEqual(ea["tukey"]["basis"], "ls_means")
+
+    def test_balanced_and_oneway_unchanged(self):
+        from collections import OrderedDict
+        from spc_lab.stats import glm
+        rng = np.random.default_rng(5)
+        g = np.concatenate([rng.normal(m, 1, 6) for m in (0, 0.8, 1.5)])
+        lab = sum([[str(i)] * 6 for i in range(3)], [])
+        o = glm.anova_glm(g, OrderedDict([("G", lab)]))
+        for lvl in o["effects"][0]["levels"]:
+            self.assertAlmostEqual(lvl["ls_mean"], lvl["mean"], places=8)
+        # 平衡两因子：LS 均值 = 原始均值，差值与标准误与旧公式一致
+        A = sum([["x", "y"] * 6], [])
+        B = sum([["u"] * 2 + ["v"] * 2 + ["w"] * 2] * 2, [])
+        yy = rng.normal(size=12)
+        o2 = glm.anova_glm(yy, OrderedDict([("A", A), ("B", B)]), interactions="two")
+        for e in o2["effects"]:
+            for lvl in e["levels"]:
+                self.assertAlmostEqual(lvl["ls_mean"], lvl["mean"], places=8)
+
+    def test_qtukey_df1(self):
+        from spc_lab.stats import glm
+        self.assertAlmostEqual(glm.qtukey(0.95, 2, 1), math.sqrt(2) * 12.7062047362, places=3)   # 旧 18.047
+        for k, df, q in [(3, 2, 8.331), (3, 10, 3.877), (4, 20, 3.958), (10, 30, 4.824), (20, 10, 6.47), (3, 5, 4.602)]:
+            self.assertAlmostEqual(glm.qtukey(0.95, k, df), q, delta=0.002 * q)
+        self.assertAlmostEqual(glm.qtukey(0.99, 2, 2), 14.04, delta=0.02)
+
+    def test_interpretation_mentions_ls(self):
+        from spc_lab.studio import interpret
+        from spc_lab.stats import glm
+        y, fac, *_ = self._data()
+        o = glm.anova_glm(y, fac, interactions="two")
+        txt = str(interpret.glm(o))
+        self.assertIn("最小二乘均值", txt)
+        self.assertNotIn("只是近似", txt)
+
+
 if __name__ == "__main__":
     unittest.main()

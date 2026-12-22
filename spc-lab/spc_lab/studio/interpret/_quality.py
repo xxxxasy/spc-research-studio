@@ -306,7 +306,8 @@ def glm(r: Dict[str, Any]) -> Dict[str, Any]:
         grp = tk["groups"]
         best, worst = grp[0], grp[-1]
         nsig = sum(1 for pr in tk["pairs"] if pr["significant"])
-        b.add("findings", f"「{e['factor']}」各水平中均值最高的是 {best['level']}（{_f(best['mean'], 4)}），最低的是 {worst['level']}（{_f(worst['mean'], 4)}）；"
+        mw = "最小二乘均值" if (not r.get("balanced") and len(r.get("factors") or []) > 1) else "均值"
+        b.add("findings", f"「{e['factor']}」各水平中{mw}最高的是 {best['level']}（{_f(best['mean'], 4)}），最低的是 {worst['level']}（{_f(worst['mean'], 4)}）；"
                           f"Tukey 比较中 {nsig}/{len(tk['pairs'])} 对差异显著，不共享字母的水平之间差异显著",
               f"For “{e['factor']}” the highest mean is {best['level']} ({_f(best['mean'], 4)}) and the lowest {worst['level']} ({_f(worst['mean'], 4)}); "
               f"{nsig}/{len(tk['pairs'])} Tukey pairs differ, and levels not sharing a letter differ")
@@ -316,8 +317,11 @@ def glm(r: Dict[str, Any]) -> Dict[str, Any]:
     if (r.get("max_abs_std_resid") or 0) > 3.5:
         b.add("cautions", f"最大标准化残差 {_f(r['max_abs_std_resid'], 2)}，可能有异常值，请核对", f"Largest standardised residual is {_f(r['max_abs_std_resid'], 2)}; check for outliers")
     if not r.get("balanced"):
-        b.add("cautions", "各组合的数据个数不相等（不平衡），表中为调整平方和；Tukey 比较用的是原始均值，只是近似",
-              "Cell counts differ (unbalanced); the table uses adjusted sums of squares and Tukey uses raw means, which is approximate")
+        if len(r.get("factors") or []) > 1:
+            b.add("cautions", "各组合的数据个数不相等（不平衡）：表中为调整平方和（III 型），Tukey 比较用最小二乘均值（对其余因子等权平均），"
+                              "与原始均值可能不同，两者都列在结果里",
+                  "Cell counts differ (unbalanced): the table uses adjusted (Type III) sums of squares and Tukey compares least-squares means "
+                  "(averaging equally over the other factors), which can differ from the raw means; both are listed")
     if r.get("df_error", 0) < 10:
         b.add("cautions", f"误差自由度只有 {r['df_error']}，检验功效低；增加重复可以提高发现差异的能力",
               f"Only {r['df_error']} error degrees of freedom, so power is low; more replicates help")
