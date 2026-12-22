@@ -246,6 +246,7 @@ class Store:
     def clear(self) -> None:
         with self._lock:
             self._d.clear()
+            self._evicted.clear()
 
 
 # 每个登录账号一份（单用户时就是这一份；见 resources.PerAccount）
