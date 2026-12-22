@@ -1071,9 +1071,22 @@ function showSaveNotice(r) {
   clearTimeout(showSaveNotice._t);
   if (r && (r.ok || r.cancelled)) showSaveNotice._t = setTimeout(() => { if (box.isConnected) box.remove(); }, 12000);
 }
+// 独立打开的 HTML（打印页、论文预览）自带的安全策略：不运行任何脚本（只按哈希放行下面这行打印脚本）、
+// 不连网站、图片只认 data:、不能提交表单。和服务器端 svgsafe.py 的 PREVIEW_CSP 相同（测试核对）。
+const PRINT_SCRIPT = "setTimeout(function(){window.print()},400)";
+const PREVIEW_CSP = "default-src 'none'; script-src 'sha256-mCiGzRkujJzZbWF6YeUYWNAxMZy7y9efc1hmEdtWLzw='; style-src 'unsafe-inline'; " +
+  "img-src data:; font-src data:; form-action 'none'; base-uri 'none'";
+const PREVIEW_CSP_META = `<meta http-equiv="Content-Security-Policy" content="${PREVIEW_CSP}">`;
+function withPreviewCsp(html) {
+  const s = String(html || "");
+  const m = /^\s*<!DOCTYPE[^>]*>/i.exec(s);
+  const i = m ? m[0].length : 0;
+  return s.slice(0, i) + PREVIEW_CSP_META + s.slice(i);
+}
 // 打开一份 HTML（报告打印页、论文预览）。返回 {ok, mode, blocked?, error?}
 async function openHtmlPage(html, filename, opts = {}) {
-  const printable = opts.print ? html.replace("</body>", "<script>setTimeout(function(){window.print()},400)</script></body>") : html;
+  html = withPreviewCsp(html);
+  const printable = opts.print ? html.replace("</body>", `<script>${PRINT_SCRIPT}</script></body>`) : html;
   try {
     if (desktopShell() || (await desktopStatus()).shell) {
       const api = await desktopBridge("open_in_browser");

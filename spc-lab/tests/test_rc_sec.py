@@ -1,0 +1,433 @@
+"""上线前安全审查（/tmp/rc-sec/findings.md）的修复。
+
+S1 论文 SVG 清理改成解析器 + 白名单重建；打印预览 / 报告打印页自带严格 CSP。
+S2 sanitize.js 不许 position:fixed 等覆盖层、链接一律新窗口；桌面窗口的桥只认本机页面、
+   外部链接只许 http(s)、本机文件只开自己生成的预览页。
+M4 CSP 补 form-action / frame-ancestors。M1 密钥与接口地址的主机绑定。M2 LaTeX 不依赖 -shell-escape、
+   公式里的危险命令不写进 main.tex。L5 文件名去方向控制符、不收 .py。L6 预览文件放固定目录、600、一天后删。
+全部不联网：AI 请求用假的传输函数。
+"""
+import base64
+import hashlib
+import json
+import os
+import re
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from pathlib import Path
+from unittest import mock
+
+ROOT = Path(__file__).resolve().parents[1]
+STATIC = ROOT / "spc_lab" / "studio" / "static"
+REPO = ROOT.parent
+HAVE_NODE = bool(shutil.which("node"))
+
+from minidom_js import MINI_DOM  # noqa: E402
+
+
+def run_node(script: str):
+    src = MINI_DOM + "\n" + (STATIC / "sanitize.js").read_text("utf-8") + "\n" + script
+    out = subprocess.run(["node", "-"], input=src, capture_output=True, text=True, timeout=60)
+    if out.returncode:
+        raise AssertionError(out.stderr or out.stdout)
+    return json.loads(out.stdout.strip().splitlines()[-1])
+
+
+def nest(s: str, k: int) -> str:
+    """审查报告里的套娃写法：o<s<set/>et/>nerror —— 正则删掉内层后又拼出外层。"""
+    t = "<set/>"
+    for _ in range(k - 1):
+        t = "<s" + t + "et/>"
+    return s[:1] + t + s[1:]
+
+
+BYPASSES = [
+    '<svg viewBox="0 0 10 10"><scr<foreignObject></foreignObject>ipt>document.title="PWNED1"</script><rect/></svg>'
+    '<img src=x o<set/>nerror=alert(2)>',
+    *[f'<svg viewBox="0 0 10 10"><rect/></svg><img src=x {nest("onerror", k)}=alert(document.domain)>' for k in (2, 3, 4)],
+    '<svg><a xlink:href=javascript:alert(1)><text>x</text></a></svg>',
+    '<svg><rect/></svg><a href=javascript:alert(1)>x</a><script>alert(1)</script>',
+    '<svg><image/onerror=alert(1) href="x"/></svg>', '<svg><rect x="1"onload="a()"/></svg>',
+    '<svg><a href="JaVa&#115;cript:alert(1)"><text>t</text></a></svg>', '<svg><iframe src="x"></iframe></svg>',
+    '<svg><set attributeName="href" to="javascript:1"/></svg>', '<svg><script>alert(1)',
+    '<svg><use href="http://evil.example/a.svg#x"/></svg>',
+    '<svg><foreignObject><body onload="alert(1)"><img src=x onerror=1></body></foreignObject></svg>',
+    '<svg><![CDATA[<script>alert(1)</script>]]><rect/></svg>',
+    '<svg><style>@import url(http://evil.example/x.css);</style><rect/></svg>',
+    '<svg><style>*{position:fixed;inset:0}</style><rect style="position:fixed;z-index:9" /></svg>',
+    '<svg><rect fill="url(http://evil.example/#a)" style="background:u\\72l(http://e/x)"/></svg>',
+    '<svg><a href="&#x6a;avascript:alert(1)"><text>t</text></a><animate onbegin="alert(1)"/></svg>',
+    '<svg onload=alert(1)><title><script>alert(1)</script></title><desc></desc></svg>',
+]
+BAD_WORDS = ("onerror", "onload", "onbegin", "cript:", "<iframe", "<set", "<script", "evil", "<img", "<body",
+             "foreignobject", "position", "z-index", "@import", "<animate")
+
+
+class S1PaperSvgTests(unittest.TestCase):
+    def test_bypasses_from_audit_are_gone(self):
+        from spc_lab.studio.paper import clean_svg
+        for evil in BYPASSES:
+            out = clean_svg(evil)
+            low = out.lower()
+            for bad in BAD_WORDS:
+                self.assertNotIn(bad, low, (evil, out))
+            self.assertTrue(out.startswith("<svg"), out)
+            self.assertTrue(out.endswith("</svg>"), out)        # 根元素之后的东西一律不要
+            self.assertEqual(clean_svg(out), out)               # 再清理一次不再变化
+
+    def test_keeps_figure_features(self):
+        from spc_lab.studio.paper import clean_svg
+        src = ('<?xml version="1.0"?><!-- c --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 50" width="100" '
+               'preserveAspectRatio="xMidYMid meet"><defs><linearGradient id="g" gradientUnits="userSpaceOnUse">'
+               '<stop offset="0" stop-color="#123"/></linearGradient><marker id="m" markerWidth="4" refX="2"><path d="M0 0L4 2"/>'
+               '</marker><clipPath id="c"><rect width="10" height="10"/></clipPath></defs>'
+               '<g clip-path="url(#c)"><path d="M0 0 L10 10" marker-end="url(#m)" style="stroke:#333;fill:url(#g)"/></g>'
+               '<use xlink:href="#m"/><text x="1" y="2" font-size="12">均值 &lt; 10 &amp; σ</text>'
+               '<image href="data:image/png;base64,iVBORw0KGgo=" width="2" height="2"/>'
+               '<style>.ax{stroke:#000}</style></svg>')
+        out = clean_svg(src)
+        for need in ('viewBox="0 0 100 50"', 'preserveAspectRatio="xMidYMid meet"', "<linearGradient", 'gradientUnits="userSpaceOnUse"',
+                     'markerWidth="4"', 'refX="2"', "<clipPath", 'clip-path="url(#c)"', 'marker-end="url(#m)"',
+                     'xlink:href="#m"', "均值 &lt; 10 &amp; σ", 'xlink:href="data:image/png;base64,iVBORw0KGgo="',
+                     "<style>.ax{stroke:#000}</style>", 'style="stroke:#333;fill:url(#g)"'):
+            self.assertIn(need, out)
+        # 输出是合法的 XML：单独的 .svg 文件给 Inkscape 等软件也能读
+        import xml.etree.ElementTree as ET
+        ET.fromstring(out)
+
+    def test_whitelist_matches_sanitize_js(self):
+        from spc_lab.studio import svgsafe
+        js = (STATIC / "sanitize.js").read_text("utf-8")
+
+        def js_set(name):
+            m = re.search(r"const " + name + r" = set\(`([^`]*)`\)", js)
+            self.assertIsNotNone(m, name)
+            return set(m.group(1).split())
+        self.assertEqual(js_set("SVG_TAGS"), set(svgsafe.SVG_TAGS))
+        self.assertEqual(js_set("SVG_ATTRS"), set(svgsafe.SVG_ATTRS))
+        self.assertEqual(js_set("DROP"), svgsafe.DROP)
+        self.assertEqual(js_set("GLOBAL_ATTRS"), svgsafe.GLOBAL_ATTRS)
+        m = re.search(r"const CSS_OVERLAY = /(.*)/i;", js)
+        self.assertEqual(m.group(1), svgsafe.CSS_OVERLAY.pattern)
+
+    def test_exported_svg_files_are_clean(self):
+        from spc_lab.studio import paper
+        evil = BYPASSES[1]
+        p = {"title": "t", "lang": "en", "chapters": [{"key": "method", "title": "M", "blocks": [
+            {"type": "figure", "key": "fig:a", "caption": "c", "svg": evil}]}]}
+        for fmt in ("latex", "markdown"):
+            r = paper.export(p, fmt)
+            import io
+            import zipfile
+            z = zipfile.ZipFile(io.BytesIO(base64.b64decode(r["base64"])))
+            svgs = [n for n in z.namelist() if n.endswith(".svg")]
+            self.assertTrue(svgs)
+            for n in svgs:
+                t = z.read(n).decode().lower()
+                self.assertNotIn("onerror", t)
+                self.assertNotIn("<img", t)
+
+
+class PreviewCspTests(unittest.TestCase):
+    def test_paper_preview_has_strict_csp(self):
+        from spc_lab.studio import paper, svgsafe
+        p = {"title": "t", "lang": "zh", "chapters": [{"key": "simulation", "title": "数值模拟", "blocks": [
+            {"type": "figure", "key": "fig:a", "caption": "c", "svg": BYPASSES[2]}]}]}
+        h = paper.export(p, "preview")["html"]
+        self.assertIn(svgsafe.PREVIEW_CSP_META, h[:400])
+        self.assertLess(h.index("Content-Security-Policy"), h.index("<style>"))
+        self.assertNotIn("onerror", h)
+        self.assertIn("script-src 'sha256-", svgsafe.PREVIEW_CSP)
+        self.assertNotIn("unsafe-inline' 'unsafe-eval", svgsafe.PREVIEW_CSP)
+        for d in ("default-src 'none'", "form-action 'none'", "img-src data:"):
+            self.assertIn(d, svgsafe.PREVIEW_CSP)
+
+    def test_print_script_hash_and_js_copy_match(self):
+        from spc_lab.studio import svgsafe
+        h = base64.b64encode(hashlib.sha256(svgsafe.PRINT_SCRIPT.encode()).digest()).decode()
+        self.assertEqual(h, svgsafe.PRINT_SCRIPT_SHA256)
+        js = (STATIC / "common.js").read_text("utf-8")
+        m = re.search(r'const PRINT_SCRIPT = "([^"]*)";', js)
+        self.assertEqual(m.group(1), svgsafe.PRINT_SCRIPT)
+        m = re.search(r'const PREVIEW_CSP = "([^"]*)" \+\s*"([^"]*)";', js)
+        self.assertEqual(m.group(1) + m.group(2), svgsafe.PREVIEW_CSP)
+        self.assertIn("PREVIEW_CSP_META", (STATIC / "report.js").read_text("utf-8"))
+        self.assertIn("html = withPreviewCsp(html);", js)
+
+    def test_with_preview_csp_goes_first(self):
+        from spc_lab.studio import svgsafe
+        out = svgsafe.with_preview_csp("<!DOCTYPE html><html><head><script>x</script></head></html>")
+        self.assertTrue(out.startswith("<!DOCTYPE html>" + svgsafe.PREVIEW_CSP_META))
+        self.assertTrue(svgsafe.with_preview_csp("<p>x</p>").startswith(svgsafe.PREVIEW_CSP_META))
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class S2SanitizerTests(unittest.TestCase):
+    def test_overlay_styles_and_links(self):
+        r = run_node(r"""
+const out = {};
+out.fixed = SafeHTML.html('<a href="https://attacker.example/" style="position:fixed;inset:0;z-index:99999;opacity:0">x</a>');
+out.abs = SafeHTML.html('<div style="position : absolute;top:0">a</div><div style="z-index:5">b</div><div style="position:sticky">c</div>');
+out.ok = SafeHTML.html('<div style="color:red;text-align:center">d</div><span style="position:relative">e</span>');
+out.svgstyle = SafeHTML.svgString('<svg><style>a{position:fixed}</style><style>.k{fill:red}</style><rect/></svg>');
+console.log(JSON.stringify(out));
+""")
+        self.assertNotIn("style=", r["fixed"])
+        self.assertIn('target="_blank"', r["fixed"])
+        self.assertIn('rel="noopener noreferrer"', r["fixed"])
+        self.assertNotIn("position", r["abs"])
+        self.assertNotIn("z-index", r["abs"])
+        self.assertIn('style="color:red;text-align:center"', r["ok"])
+        self.assertIn("position:relative", r["ok"])
+        self.assertNotIn("position", r["svgstyle"])
+        self.assertIn(".k{fill:red}", r["svgstyle"])
+
+
+class FakeWindow:
+    def __init__(self, url):
+        self.url, self.loaded, self.dialogs = url, [], []
+
+    def get_current_url(self):
+        return self.url
+
+    def load_url(self, u):
+        self.loaded.append(u)
+        self.url = u
+
+    def create_file_dialog(self, *a, **k):
+        self.dialogs.append(k)
+        return None
+
+
+class S2DesktopTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.env = mock.patch.dict(os.environ, {"SPC_LAB_HOME": self.tmp.name, "SPC_LAB_DESKTOP": "1"})
+        self.env.start()
+        sys.path.insert(0, str(REPO / "desktop"))
+        import types
+        fake = types.ModuleType("webview")
+        fake.FileDialog = types.SimpleNamespace(SAVE=30)
+        self.wv = mock.patch.dict(sys.modules, {"webview": fake})
+        self.wv.start()
+        import app
+        self.app = app
+
+    def tearDown(self):
+        self.wv.stop()
+        self.env.stop()
+        sys.path.remove(str(REPO / "desktop"))
+        self.tmp.cleanup()
+
+    def test_bridge_only_for_console_pages(self):
+        api = self.app.WindowApi("http://127.0.0.1:18765/?t=abc")
+        opened = []
+        with mock.patch("webbrowser.open", lambda u: opened.append(u) or True):
+            api._window = FakeWindow("https://attacker.example/")
+            self.assertFalse(api.open_in_browser("<p>x</p>", "x.terminal")["ok"])
+            self.assertFalse(api.save_file("a.csv", "")["ok"])
+            api._window = FakeWindow("http://127.0.0.1:18766/")          # 别的端口也不行
+            self.assertFalse(api.open_in_browser("<p>x</p>", "a.html")["ok"])
+            self.assertEqual(opened, [])
+            api._window = FakeWindow("http://127.0.0.1:18765/#sim")
+            r = api.open_in_browser("<p>x</p>", "x.terminal")
+            self.assertTrue(r["ok"], r)
+            self.assertFalse(api.save_file("a.csv", "")["ok"])          # 对话框取消（假窗口返回 None）
+            self.assertTrue(api.save_file("a.csv", "").get("cancelled"))
+        self.assertEqual(len(opened), 1)
+        self.assertTrue(opened[0].startswith("file://"))
+        self.assertTrue(opened[0].endswith(".html"), opened[0])         # 扩展名一律 .html
+        f = Path(opened[0][7:])
+        self.assertTrue(f.read_text("utf-8").startswith('<meta http-equiv="Content-Security-Policy"'))
+        # save_file：不许的扩展名不弹对话框
+        w = FakeWindow("http://localhost:18765/")
+        api._window = w
+        self.assertFalse(api.save_file("run.py", "")["ok"])
+        self.assertEqual(w.dialogs, [])
+
+    def test_navigation_guard(self):
+        w = FakeWindow("http://127.0.0.1:18765/")
+        origins = self.app.WindowApi("http://127.0.0.1:18765/")._origins
+        nav = self.app.guard_navigation(w, "http://127.0.0.1:18765/", origins)
+        opened = []
+        with mock.patch("webbrowser.open", lambda u: opened.append(u) or True):
+            nav()
+            self.assertEqual(w.loaded, [])
+            w.url = "https://attacker.example/phish"
+            nav()
+            self.assertEqual(w.loaded, ["http://127.0.0.1:18765/"])
+            self.assertEqual(opened, ["https://attacker.example/phish"])   # 外链交给系统浏览器
+            w.url = "file:///etc/passwd"
+            nav()
+            self.assertEqual(len(opened), 1)                                 # 不是 http(s) 的不交出去
+            self.assertEqual(w.loaded[-1], "http://127.0.0.1:18765/")
+
+    def test_external_and_local_open_checks(self):
+        from spc_lab.studio import desktop_io as D
+        for bad in ("javascript:alert(1)", "file:///etc/passwd", "x-terminal:foo", "https://user:pw@h.example/",
+                    "https://", "http://exa\u202emple.com", "smb://h/x", ""):
+            with self.assertRaises(D.DesktopIOError, msg=bad):
+                D.safe_external_url(bad)
+        self.assertEqual(D.safe_external_url("https://doi.org/10.1/x"), "https://doi.org/10.1/x")
+        other = Path(self.tmp.name) / "a.html"
+        other.write_text("x")
+        with self.assertRaises(D.DesktopIOError):
+            D.open_local(other)
+        f = D.write_preview("<p>x</p>", "../../evil.command")
+        self.assertTrue(D.is_own_preview(f))
+        self.assertEqual(f.suffix, ".html")
+        self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
+        self.assertEqual(stat.S_IMODE(f.parent.stat().st_mode), 0o700)
+        self.assertTrue(str(f).startswith(str(Path(self.tmp.name) / "previews")))
+        # 一天前的预览自动删掉
+        old = f.parent
+        t = time.time() - 2 * 86400
+        os.utime(old, (t, t))
+        D.write_preview("<p>y</p>", "b.html")
+        self.assertFalse(old.exists())
+
+    def test_safe_name_bidi_and_scripts(self):
+        from spc_lab.studio import desktop_io as D
+        self.assertNotIn("\u202e", D.safe_name("报告\u202evsc.csv"))
+        with self.assertRaises(D.DesktopIOError):
+            D.safe_name("报告\u202evsc.py")
+        for ext in ("py", "r", "sh", "command", "exe", "terminal"):
+            with self.assertRaises(D.DesktopIOError):
+                D.safe_name("x." + ext)
+
+
+class M4HeaderTests(unittest.TestCase):
+    def test_csp_and_server_header(self):
+        from spc_lab.studio import server
+        self.assertIn("form-action 'none'", server.CSP)
+        self.assertIn("frame-ancestors 'none'", server.CSP)
+        self.assertNotIn("Python", server.Handler.version_string(object.__new__(server.Handler)))
+
+
+class M1KeyHostTests(unittest.TestCase):
+    KEY = "sk-ant-SECRETKEY1234567890"
+
+    def setUp(self):
+        from spc_lab.studio import assistant as A
+        self.A = A
+        self.tmp = tempfile.TemporaryDirectory()
+        env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and k != "SPC_LAB_MULTIUSER"}
+        env["SPC_LAB_HOME"] = self.tmp.name
+        self.env = mock.patch.dict(os.environ, env, clear=True)
+        self.env.start()
+        A.SETTINGS.__init__()
+        self.sent = []
+        self.orig = (A._transport, A._get_transport)
+        A._transport = lambda url, headers, body, timeout: self.sent.append((url, headers)) or {
+            "content": [{"type": "text", "text": "ok"}], "stop_reason": "end_turn"}
+        A._get_transport = lambda url, headers, timeout: self.sent.append((url, headers)) or {"data": []}
+        self.kr = mock.patch.object(A, "_keyring", lambda: None)
+        self.kr.start()
+
+    def tearDown(self):
+        self.A._transport, self.A._get_transport = self.orig
+        self.kr.stop()
+        self.env.stop()
+        self.tmp.cleanup()
+        self.A.SETTINGS.__init__()
+
+    def keys_sent(self):
+        return [v for _, h in self.sent for k, v in h.items() if k.lower() in ("x-api-key", "authorization")]
+
+    def test_saved_key_not_sent_to_new_host(self):
+        A, S = self.A, self.A.SETTINGS
+        S.update({"provider": "anthropic", "model": "m", "api_key": self.KEY, "remember": True, "allow_plaintext": True})
+        S.update({"provider": "anthropic", "base_url": "http://127.0.0.1:19999"})
+        self.assertEqual(S.key(), (None, "none"))
+        st = S.status()
+        self.assertTrue(st["key_host_mismatch"])
+        self.assertIn("127.0.0.1:19999", st["key_host_message"])
+        self.assertIn("API 密钥", st["missing"])
+        r = A.test_connection({})
+        self.assertNotEqual(r["status"], "ok")
+        r = A.list_models({"provider": "anthropic", "base_url": "http://127.0.0.1:19999/v2"})
+        self.assertEqual(r["status"], "error")
+        self.assertIn("不会自动", r["message"])
+        self.assertEqual(self.keys_sent(), [])                         # 一次也没有把密钥发出去
+        # 连同新地址一起“记住”：已存的密钥不改绑；下次启动（重新读文件）也一样
+        S.update({"provider": "anthropic", "base_url": "http://127.0.0.1:19999", "remember": True, "allow_plaintext": True})
+        S.__init__()
+        self.assertEqual(S.endpoint(), "http://127.0.0.1:19999")
+        self.assertEqual(S.key(), (None, "none"))
+        self.assertTrue(S.status()["key_host_mismatch"])
+        # 同一主机换路径照常可用
+        S.update({"provider": "anthropic", "base_url": ""})
+        self.assertEqual(S.key(), (self.KEY, "saved"))
+        A.list_models({"provider": "anthropic", "base_url": "https://api.anthropic.com/v2"})
+        self.assertEqual(self.keys_sent(), [self.KEY])
+
+    def test_user_can_confirm_or_reenter(self):
+        S = self.A.SETTINGS
+        S.update({"provider": "anthropic", "model": "m", "api_key": self.KEY})
+        S.update({"provider": "anthropic", "base_url": "https://relay.example.com"})
+        self.assertEqual(S.key(), (None, "none"))
+        S.update({"provider": "anthropic", "base_url": "https://relay.example.com", "confirm_key_host": True})
+        self.assertEqual(S.key(), (self.KEY, "entered"))
+        S.update({"provider": "anthropic", "base_url": "https://other.example.com"})
+        self.assertEqual(S.key()[0], None)
+        S.update({"provider": "anthropic", "base_url": "https://other.example.com", "api_key": "sk-ant-NEWKEY0987654321"})
+        self.assertEqual(S.key(), ("sk-ant-NEWKEY0987654321", "entered"))
+
+    def test_env_key_only_for_official_host(self):
+        S = self.A.SETTINGS
+        with mock.patch.dict(os.environ, {"ANTHROPIC_API_KEY": "sk-ant-ENVKEY1234567890"}):
+            S.update({"provider": "anthropic", "model": "m"})
+            self.assertEqual(S.key()[1], "env")
+            S.update({"provider": "anthropic", "base_url": "https://relay.example.com"})
+            self.assertEqual(S.key(), (None, "none"))
+
+    def test_old_settings_file_is_bound_to_its_address(self):
+        f = Path(self.tmp.name) / "assistant.json"
+        f.write_text(json.dumps({"provider": "anthropic", "model": "m", "base_url": "", "keys": {"anthropic": self.KEY}}))
+        S = self.A.SETTINGS
+        S.__init__()
+        self.assertEqual(S.key(), (self.KEY, "saved"))
+        S.update({"provider": "anthropic", "base_url": "https://relay.example.com"})
+        self.assertEqual(S.key(), (None, "none"))
+
+
+class M2LatexTests(unittest.TestCase):
+    def test_dangerous_tex_not_written(self):
+        from spc_lab.studio import paper
+        p = {"title": "t", "lang": "en", "chapters": [{"key": "method", "title": "M", "blocks": [
+            {"type": "equation", "key": "eq:a", "latex": r"x \immediate\write18{touch /tmp/pwned} \input{/etc/hostname} = 1"},
+            {"type": "paragraph", "text": r"see $\input{/etc/passwd}$ and $a^^5cinput$ and $\left(x\right) \leq 1$"},
+            {"type": "figure", "key": "fig:b", "caption": "c", "svg": '<svg viewBox="0 0 1 1"><rect/></svg>'}]}]}
+        r = paper.export(p, "latex")
+        import io
+        import zipfile
+        z = zipfile.ZipFile(io.BytesIO(base64.b64decode(r["base64"])))
+        tex = z.read("main.tex").decode()
+        self.assertNotIn("write18", tex)
+        self.assertNotIn(r"\input{/etc", tex)
+        self.assertNotIn("^^5c", tex)
+        self.assertIn(r"$\left(x\right) \leq 1$", tex)                 # 普通公式照常
+        self.assertNotIn(r"\usepackage{svg}", tex)
+        self.assertNotIn(r"\includesvg", tex)
+        self.assertIn(r"\IfFileExists{figures/fig-b.pdf}", tex)
+        readme = z.read("README.md").decode()
+        self.assertNotIn("加 `-shell-escape`", readme)
+        self.assertTrue(any("不允许的命令" in w for w in r["warnings"]))
+        for lang in ("zh", "en"):
+            txt = paper._latex_readme(lang, lang == "zh", 0, 0, 1, 0)
+            self.assertNotRegex(txt, r"(need|需要)[^.。]*-shell-escape")
+
+    def test_bib_fields_cannot_carry_commands(self):
+        from spc_lab.studio import notebook
+        e = notebook.bibtex_entry({"title": r"A \immediate\write18{rm x} ^^5c input", "author": "Doe, J", "year": 2020}, "doe2020")
+        self.assertNotIn("\\", e)
+        self.assertNotIn("^^", e)
+
+
+if __name__ == "__main__":
+    unittest.main()

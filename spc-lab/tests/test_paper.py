@@ -180,8 +180,9 @@ class ExportTests(Home):
         self.assertIn(r"\textbf{27.9 (1.3)}", tex)
         self.assertIn(r"SPC 论文 \& 测试\_1", tex)
         self.assertIn(r"$x_t \sim N(0,1)$", tex)               # 行内公式原样保留
-        self.assertIn(r"\includesvg", tex)                     # 没有位图时用 svg 宏包
-        self.assertIn(r"\usepackage{svg}", tex)
+        self.assertIn(r"\IfFileExists{figures/", tex)           # 没有位图时：有同名 PDF 才用，否则占位（不用 svg 宏包）
+        self.assertNotIn(r"\usepackage{svg}", tex)
+        self.assertNotIn("shell-escape", tex.replace("不用 svg 宏包", ""))
         self.assertIn(r"\bibliography{refs}", tex)
         self.assertIn(r"\toprule", tex)
         self.assertIn(r"$\delta$ & EWMA \\", tex)            # 表头里的 δ 换成公式

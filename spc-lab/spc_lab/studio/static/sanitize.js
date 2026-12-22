@@ -4,7 +4,8 @@
 // 再只按白名单把允许的元素和属性一个个“新建”出来（不把原来的节点搬进页面，也不再把清理后的字符串交给 innerHTML）。
 // 去掉：script、style（HTML 里的）、iframe / object / embed、foreignObject、表单控件、动画元素、
 // 所有 on* 事件属性、javascript: / vbscript: / 外部链接、data: 链接（<img>/<image> 的 PNG/JPEG/GIF/WebP 图片数据除外）、
-// 带 url()（指向本图内部 #id 的除外）、@import、expression() 或反斜杠转义的样式。
+// 带 url()（指向本图内部 #id 的除外）、@import、expression() 或反斜杠转义的样式，以及 position: fixed / sticky / absolute、z-index。
+// 链接一律加 target="_blank"。服务器端的 svgsafe.py 用同一套 SVG 白名单（测试核对两边一致）。
 // 对外：SafeHTML.setHtml(node, html)、SafeHTML.setSvg(node, svgString)、SafeHTML.fragment(html)、
 //       SafeHTML.svgString(svgString)（清理后的 SVG 文字，给报告 HTML、导出 PNG 用）、SafeHTML.html(html)（清理后的 HTML 文字）。
 (function (root) {
@@ -55,9 +56,12 @@
     if (bad || /url\s*\(/i.test(out.replace(/url\(#[^)]*\)/gi, ""))) return null;
     return out;
   }
+  // 能盖住整个窗口、把点击引到别处的定位写法（透明的全屏链接、伪造的提示框）：整条样式不要。和服务器端 svgsafe.py 的 CSS_OVERLAY 相同
+  const CSS_OVERLAY = /position\s*:\s*(fixed|sticky|absolute|-webkit-sticky)|z-index\s*:/i;
   function safeCss(v) {
     const s = String(v).replace(/\/\*[\s\S]*?\*\//g, "");
     if (/[\\<]|@import|expression\s*\(|javascript:|vbscript:|behavior\s*:|-moz-binding|image-set\s*\(|image\s*\(/i.test(s)) return null;
+    if (CSS_OVERLAY.test(s)) return null;
     return fixUrls(s);
   }
   function safeUrl(v, tag, ns) {
@@ -108,7 +112,8 @@
       if (v === null) return;
       attrs.push([name === "xlink:href" ? "href" : (ns === NS.svg ? a.name : name), v]);
     });
-    if (tag === "a" && ns === NS.html) attrs.push(["rel", "noopener noreferrer"]);
+    // 链接一律在新窗口打开：桌面窗口里交给系统浏览器，不会把控制台窗口本身带到外站
+    if (tag === "a" && ns === NS.html) attrs.push(["rel", "noopener noreferrer"], ["target", "_blank"]);
     out.push({ t: "el", ns, tag: local, attrs, kids });
   }
 

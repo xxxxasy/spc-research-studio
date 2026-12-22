@@ -6,7 +6,10 @@
 
 - /api/desktop/status：网页据此知道自己是不是在桌面版里、兜底保存会存到哪个文件夹；
 - /api/desktop/save：把文件存进“下载”文件夹，同名文件不覆盖（自动加“ (1)”），返回实际路径；
-- /api/desktop/open_html：把一份 HTML（报告、论文预览）写成临时文件，用默认浏览器打开。
+- /api/desktop/open_html：把一份 HTML（报告、论文预览）写进 ~/.spc-lab/previews（只有自己能读，一天后删掉），
+  页面里加上不运行脚本的安全策略，再用默认浏览器打开。
+- 窗口里的“桥”（desktop/app.py）也用这里的 write_preview / open_external / open_local：
+  外部链接只许 http(s) 并交给系统浏览器，本机文件只许打开本程序自己写的预览页。
 
 安全：只有桌面程序启动服务器时才打开（环境变量 SPC_LAB_DESKTOP=1），在线演示模式下永远关闭；
 请求同样要经过本机地址、来源和令牌检查（见 server.py / auth.py）；文件名只取最后一段、
@@ -29,10 +32,13 @@ MAX_HTML = 30 * 1024 * 1024
 BIG_BODY = {"/api/desktop/save": 140 * 1024 * 1024, "/api/desktop/open_html": 40 * 1024 * 1024}
 
 # 允许保存的扩展名（小写，不带点）。双扩展名（如 .spcproj.json）按最后一段判断。
+# 不收能直接运行的脚本（.py、.r 等）：控制台导出的代码都在压缩包里。
 ALLOWED_EXT = {
     "json", "csv", "tsv", "txt", "md", "tex", "bib", "ris", "html", "htm", "svg", "png", "jpg", "jpeg",
-    "pdf", "docx", "xlsx", "pptx", "zip", "ipynb", "log", "yaml", "yml", "xml", "rtf", "py", "r", "eps",
+    "pdf", "docx", "xlsx", "pptx", "zip", "ipynb", "log", "yaml", "yml", "xml", "rtf", "eps",
 }
+PREVIEW_EXT = (".html", ".htm")      # 用默认浏览器打开的本机文件只许是这两种
+PREVIEW_KEEP_SECONDS = 24 * 3600     # 预览文件保留一天，之后启动或再次预览时删掉
 
 
 class DesktopIOError(ValueError):
@@ -58,7 +64,8 @@ def status() -> Dict[str, Any]:
     return {"desktop": on, "downloads": str(downloads_dir()) if on else None}
 
 
-_BAD = re.compile(r'[\x00-\x1f<>:"/\\|?*]')
+# 控制字符、路径符号，以及能把文件名显示成另一种扩展名的方向控制符（如 “报告\u202Evsc.py” 看起来像 .csv）
+_BAD = re.compile(r'[\x00-\x1f\x7f<>:"/\\|?*\u200e\u200f\u202a-\u202e\u2066-\u2069\ufeff]')
 
 
 def safe_name(name: Any) -> str:
@@ -118,24 +125,108 @@ def save(req: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "path": str(target), "bytes": len(data), "mode": "desktop-server"}
 
 
-def open_html(req: Dict[str, Any]) -> Dict[str, Any]:
-    if not enabled():
-        raise DesktopIOError("只有桌面版能这样打开预览；在浏览器里请允许本页打开新窗口")
-    html = req.get("html")
+def preview_dir() -> Path:
+    """预览用的 HTML 放在个人目录下的固定文件夹（只有自己能读），过期的自动删掉。"""
+    from .resources import base_home
+    d = base_home() / "previews"
+    d.mkdir(parents=True, exist_ok=True)
+    try:
+        os.chmod(d, 0o700)
+    except OSError:
+        pass
+    return d
+
+
+def cleanup_previews(now: Any = None) -> int:
+    """删掉一天前的预览（每次预览一个小文件夹），返回删了几份。"""
+    import shutil
+    import time
+    now = time.time() if now is None else now
+    n = 0
+    try:
+        for sub in preview_dir().iterdir():
+            try:
+                if sub.is_dir() and not sub.is_symlink() and sub.name.startswith("spc-print-") \
+                        and now - sub.stat().st_mtime > PREVIEW_KEEP_SECONDS:
+                    shutil.rmtree(sub, ignore_errors=True)
+                    n += 1
+            except OSError:
+                pass
+    except OSError:
+        pass
+    return n
+
+
+def preview_name(filename: Any) -> str:
+    name = str(filename or "preview.html")
+    name = re.sub(r"[^\w.\-]+", "_", name.replace("\\", "/").split("/")[-1], flags=re.A)[:80].strip("._") or "preview"
+    if not name.lower().endswith(PREVIEW_EXT):
+        name += ".html"
+    return name
+
+
+def write_preview(html: Any, filename: Any = "preview.html") -> Path:
+    """把一份 HTML（报告打印页、论文预览）写进预览文件夹，返回文件路径。
+    页面最前面加上严格的安全策略（不运行脚本、不连网站，见 svgsafe.PREVIEW_CSP）：默认浏览器以 file:// 打开时没有控制台的策略头。"""
+    from . import svgsafe
     if not isinstance(html, str) or not html.strip():
         raise DesktopIOError("预览内容是空的")
     if len(html.encode("utf-8")) > MAX_HTML:
         raise DesktopIOError("预览内容超过 30 MB")
-    name = str(req.get("filename") or "preview.html")
-    name = re.sub(r"[^\w.\-]+", "_", name.replace("\\", "/").split("/")[-1])[:80] or "preview.html"
-    if not name.lower().endswith((".html", ".htm")):
-        name += ".html"
-    d = Path(tempfile.mkdtemp(prefix="spc-print-"))
-    f = d / name
-    f.write_text(html, encoding="utf-8")
+    cleanup_previews()
+    sub = Path(tempfile.mkdtemp(prefix="spc-print-", dir=str(preview_dir())))   # 0700：只有自己能进
+    f = sub / preview_name(filename)
+    fd = os.open(str(f), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as fh:
+        fh.write(svgsafe.with_preview_csp(html))
+    return f
+
+
+def is_own_preview(path: Any) -> bool:
+    """只认预览文件夹里（write_preview 建的小文件夹中）、扩展名是 .html/.htm 的普通文件。"""
+    try:
+        p = Path(path).resolve()
+        d = preview_dir().resolve()
+    except (OSError, ValueError, TypeError):
+        return False
+    return (p.parent.parent == d and p.parent.name.startswith("spc-print-") and p.suffix.lower() in PREVIEW_EXT
+            and p.is_file())
+
+
+def safe_external_url(url: Any) -> str:
+    """要交给系统浏览器的外部链接：只许 http / https，带主机名，不带用户名密码和控制字符。不合格时抛 DesktopIOError。"""
+    from urllib.parse import urlsplit
+    s = str(url or "").strip()
+    if not s or len(s) > 4000 or re.search(r"[\x00-\x20\x7f\u200e\u200f\u202a-\u202e\u2066-\u2069]", s):
+        raise DesktopIOError("这个链接不能打开")
+    try:
+        u = urlsplit(s)
+    except ValueError:
+        raise DesktopIOError("这个链接不能打开")
+    if u.scheme.lower() not in ("http", "https") or not u.hostname or u.username or u.password:
+        raise DesktopIOError("只能用浏览器打开 http:// 或 https:// 开头的网址")
+    return s
+
+
+def open_external(url: Any) -> bool:
+    """用系统默认浏览器打开一个外部网址（先按 safe_external_url 检查）。"""
+    return bool(webbrowser.open(safe_external_url(url)))
+
+
+def open_local(path: Any) -> bool:
+    """用默认浏览器打开本程序自己生成的预览文件；别的本机文件一律不开。"""
+    if not is_own_preview(path):
+        raise DesktopIOError("只能打开控制台自己生成的预览页")
+    return bool(webbrowser.open(Path(path).resolve().as_uri()))
+
+
+def open_html(req: Dict[str, Any]) -> Dict[str, Any]:
+    if not enabled():
+        raise DesktopIOError("只有桌面版能这样打开预览；在浏览器里请允许本页打开新窗口")
+    f = write_preview(req.get("html"), req.get("filename"))
     opened = False
     try:
-        opened = bool(webbrowser.open(f.as_uri()))
+        opened = open_local(f)
     except Exception:
         opened = False
     return {"ok": opened, "path": str(f), "mode": "desktop-server",

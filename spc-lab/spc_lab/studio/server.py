@@ -174,11 +174,15 @@ def _static_file(path: str):
 
 # 页面安全策略：脚本只认本程序自己的 /static 文件，不允许内嵌脚本和 on* 事件属性（项目文件里夹带的脚本因此不会运行）；
 # 样式仍允许内嵌（界面大量用 style 属性），图片只认本机、data: 和 blob:，不连别的网站，不嵌插件。
+# 不能向任何地方提交表单（form-action），也不能被别的网页嵌在框里（frame-ancestors）。
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-       "connect-src 'self'; object-src 'none'; base-uri 'self'")
+       "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'")
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SPCConsole/0.2"
+    server_version = "SPCConsole"
+
+    def version_string(self) -> str:   # 响应头 Server 不写 Python 版本
+        return "SPCConsole"
     timeout = 60   # 连接上读写超时（秒）：半开的连接不会一直占着线程
 
     def log_message(self, fmt, *args):  # 安静一点：只打印错误
@@ -214,6 +218,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-SPC-Build", BUILD_ID)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", CSP)
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         self.wfile.write(body)
 

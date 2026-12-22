@@ -79,7 +79,10 @@ function renderAiStatus(st) {
   $("aiKeyState").className = "small" + (st.has_key || !st.key_required ? "" : " imprecise");
   if (st.key_source === "saved") ks += st.key_store === "keyring" ? "（存在系统钥匙串里）"
     : st.key_plaintext ? `（以未加密的明文保存在 ${st.settings_file}，权限 600）` : "（加密保存在这台电脑上）";
+  // 接口地址的主机变了：已有的密钥不会自动发过去，要重新输入或明确勾选确认
+  if (st.key_host_mismatch) { ks = st.key_host_message || ks; $("aiKeyState").className = "small imprecise"; }
   $("aiKeyState").textContent = ks;
+  if ($("aiKeyHostRow")) { $("aiKeyHostRow").classList.toggle("hidden", !st.key_host_mismatch); $("aiKeyHostOk").checked = false; }
   $("aiRemember").checked = !!st.remember;
   $("aiAllowPlain").checked = !!st.key_plaintext;
   aiPlainToggle();
@@ -141,6 +144,7 @@ function aiFormRequest() {
     provider: $("aiProvider").value, model: $("aiModel").value.trim(), base_url: $("aiBase").value.trim(),
     api_version: $("aiApiVersion").value.trim(), api_key: $("aiKey").value, remember: $("aiRemember").checked,
     allow_plaintext: $("aiRemember").checked && $("aiAllowPlain").checked,
+    confirm_key_host: !!($("aiKeyHostOk") && $("aiKeyHostOk").checked && !$("aiKeyHostRow").classList.contains("hidden")),
   };
 }
 

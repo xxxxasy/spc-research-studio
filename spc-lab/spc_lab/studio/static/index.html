@@ -1157,6 +1157,7 @@
     <p class="small" id="aiKeyState"></p>
     <label for="aiBase">接口地址</label><input id="aiBase" autocomplete="off" spellcheck="false">
     <p class="small" id="aiBaseHint">已按所选服务和地域填好，一般不用改；用其他 OpenAI 兼容服务时填它的地址。</p>
+    <label class="check hidden" id="aiKeyHostRow"><input type="checkbox" id="aiKeyHostOk"> 把已有的密钥用于这个新地址（保存后密钥会发送到新地址的主机；请确认它是你信任的服务）</label>
     <label class="check"><input type="checkbox" id="aiRemember"> 记住：在这台电脑上保存设置和密钥</label>
     <label class="check hidden" id="aiPlainRow"><input type="checkbox" id="aiAllowPlain"> 我明白，允许明文保存（这台电脑上没有系统钥匙串，密钥会以未加密的文字写进下面的文件）</label>
     <p class="small" id="aiFile"></p>

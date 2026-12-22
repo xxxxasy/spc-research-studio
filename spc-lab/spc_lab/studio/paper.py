@@ -45,7 +45,7 @@ import zipfile
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-from . import notebook, report, securestore
+from . import notebook, report, securestore, svgsafe
 from .api import InputError, bad_request
 
 FORMAT = "spc-paper"
@@ -132,17 +132,9 @@ def _s(v: Any, n: int, keep_newlines: bool = True) -> str:
     return s
 
 
-_SVG_BAD = [re.compile(r"<script\b.*?</script\s*>", re.S | re.I), re.compile(r"<script\b[^>]*/>", re.I),
-            re.compile(r"<script\b.*", re.S | re.I),     # 没有结束标签的 script：后面全部不要
-            # 事件属性：前面可以是空白、斜杠（<image/onerror=…>）或上一个属性的引号
-            re.compile(r"(?<=[\s/\"'])on[a-zA-Z]+\s*=\s*(\"[^\"]*\"|'[^']*'|[^\s>]+)", re.I),
-            re.compile(r"<foreignObject\b.*?</foreignObject\s*>", re.S | re.I),
-            re.compile(r"<(iframe|object|embed|animate|animateMotion|animateTransform|set)\b.*?(</\1\s*>|/>)", re.S | re.I)]
-# 链接只留图内的 #id 和 PNG/JPEG 图片数据；别的（javascript:、实体编码的写法、外部地址）都换成 #
-_SVG_HREF = re.compile(r"((?:xlink:)?href\s*=\s*)([\"'])(.*?)\2", re.S | re.I)
-
-
 def clean_svg(svg: Any) -> str:
+    """论文里的一张图：按白名单重建（见 svgsafe.py，与网页的 sanitize.js 同一口径），只留第一个 <svg> 根元素。
+    保存时、导出时（LaTeX / Markdown 的 figures/*.svg、打印预览）都经过这里。"""
     if svg in (None, ""):
         return ""
     if not isinstance(svg, str):
@@ -153,13 +145,10 @@ def clean_svg(svg: Any) -> str:
     body = re.sub(r"^(<\?xml[^>]*\?>\s*)?(<!--.*?-->\s*)*", "", s, flags=re.S)
     if not body.startswith("<svg"):
         raise InputError("图须为 SVG（以 <svg 开头）")
-    for rx in _SVG_BAD:      # 去掉脚本与事件属性：文件会被别的软件打开
-        s = rx.sub("", s)
-    s = _SVG_HREF.sub(lambda m: m.group(0) if re.match(r"#[\w.:-]*$|data:image/(png|jpe?g);base64,[A-Za-z0-9+/=\s]*$", m.group(3).strip())
-                      else f"{m.group(1)}{m.group(2)}#{m.group(2)}", s)
-    if "xmlns=" not in s[:400]:
-        s = s.replace("<svg", '<svg xmlns="http://www.w3.org/2000/svg"', 1)
-    return s
+    out = svgsafe.svg_string(s)
+    if not out:
+        raise InputError("这张图的 SVG 读不出来：请在控制台里重新生成这张图再放进论文")
+    return out
 
 
 def _clean_key(v: Any, kind: str) -> str:
@@ -1008,6 +997,26 @@ def _multiline(body: str) -> bool:
     return False
 
 
+# 公式会原样写进 main.tex：能读写本机文件、运行命令（配合 -shell-escape）、改字符类别或定义新命令的写法不许出现。
+# 项目文件可能是别人给的，编译时这些写法可以执行命令，或把本机文件内容排进 PDF。
+_TEX_DANGER = re.compile(
+    r"\\(?:write\d*|immediate|input|include|includeonly|openin|openout|read|readline|closein|closeout|endinput|"
+    r"catcode|lccode|uccode|mathcode|delcode|sfcode|csname|endcsname|def|edef|gdef|xdef|let|futurelet|"
+    r"newcommand|renewcommand|providecommand|DeclareRobustCommand|DeclareMathOperator|newenvironment|renewenvironment|"
+    r"usepackage|RequirePackage|documentclass|special|directlua|latelua|luaexec|luadirect|luacode|ShellEscape|"
+    r"newread|newwrite|scantokens|everyjob|everypar|everymath|everydisplay|everyhbox|everyvbox|everycr|everyeof|"
+    r"output|jobname|primitive|pdfprimitive|expandafter|makeatletter|loop|pdffiledump|pdfmdfivesum|pdffilesize|"
+    r"pdffilemoddate|filemodtime|includegraphics|includesvg|verbatiminput|lstinputlisting|IfFileExists|InputIfFileExists|"
+    r"pdfobj|pdfximage|pdfliteral|pdfstartlink|message|typeout|errmessage|batchmode|nonstopmode|scrollmode|"
+    r"input@path|font|openany|href|url|tracingall)(?![A-Za-z@])|\^\^")
+
+
+def tex_unsafe(s: str) -> Optional[str]:
+    """公式里不允许的写法（返回第一个，例如 \\write18）；没有时返回 None。"""
+    m = _TEX_DANGER.search(s or "")
+    return m.group(0) if m else None
+
+
 def _eq_body(latex: str) -> str:
     s = (latex or "").strip()
     for a, b in (("$$", "$$"), ("\\[", "\\]"), ("$", "$")):
@@ -1068,10 +1077,13 @@ def _latex_inline(text: str, labels: Dict[str, Any], lang: str, cites_ok: set, w
     text = _REF_TOKEN.sub(ref, text)
     out = []
     for is_math, seg in split_math(text):
-        if is_math and tex_balanced(seg) and "\x00" not in seg:
+        bad = tex_unsafe(seg) if is_math else None
+        if is_math and not bad and tex_balanced(seg) and "\x00" not in seg:
             out.append(math_unicode(seg))
         else:
-            if is_math:
+            if bad:
+                warn.append(f"行内公式里有不允许的命令 {bad}（可能读写文件或运行命令），已按普通文字导出")
+            elif is_math:
                 warn.append(f"行内公式 {seg[:60]} 括号不配对，按普通文字导出")
             e = tex_escape(seg)
             e = re.sub(r"\*\*(.+?)\*\*", r"\\textbf{\1}", e)
@@ -1092,7 +1104,7 @@ def to_latex(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]], rasters: D
     """返回 (main.tex 文字, 正文引用到且存在的键, 提示)。
 
     rasters：{图键: 'png'|'pdf'}，表示 figures/ 下有这张图的位图版本（用 \\includegraphics）；
-    其余有 SVG 的图用 svg 宏包的 \\includesvg（Overleaf 可直接编译，本地需 Inkscape 和 -shell-escape）。
+    其余只有 SVG 的图：figures/ 里有同名 PDF 时自动用它，否则留占位框（不用 svg 宏包，编译不需要 -shell-escape）。
     模板：article + amsmath/amssymb + graphicx + booktabs + natbib（数字编号）+ hyperref；有中文时加 ctex，须用 XeLaTeX。"""
     lang = paper.get("lang", "zh")
     zh = lang == "zh"
@@ -1122,8 +1134,9 @@ def to_latex(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]], rasters: D
         L.append(r"\usepackage[T1]{fontenc}")
     L += [r"\usepackage[margin=2.5cm]{geometry}", r"\usepackage{amsmath,amssymb}", r"\usepackage{graphicx}",
           r"\usepackage{booktabs}"]
-    if need_svg:
-        L.append(r"\usepackage{svg}                   % 有的图只有 SVG：Overleaf 可直接编译；本地需 Inkscape，并加 -shell-escape")
+    if need_svg:   # 不用 svg 宏包：它要 -shell-escape（允许编译时运行命令），别人给的文件不安全
+        L.append("% 有的图只有 SVG：请把 figures/ 里的 .svg 转成同名 .pdf（例如 inkscape 图.svg --export-filename=图.pdf），"
+                 "重新编译即自动换上。")
     L += [r"\usepackage[numbers,sort&compress]{natbib}" + ("  % 中文期刊可改用 gbt7714 宏包（国标 GB/T 7714 格式）" if zh else ""),
           r"\usepackage[hidelinks]{hyperref}          % 放在最后",
           "",
@@ -1182,6 +1195,13 @@ def _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters, in_abstr
             body = _eq_body(b.get("latex") or "")
             if not body:
                 continue
+            bad = tex_unsafe(body)
+            if bad:   # 不写进 main.tex（连注释也不写），只留占位
+                warn.append(f"公式 {b['key']} 里有不允许的命令 {bad}（可能读写本机文件或运行命令），没有写进 main.tex，"
+                            "请在论文页改掉后再导出")
+                L += ["% 这个公式里有不允许的命令（可能读写本机文件或运行命令），没有写进来：", r"\begin{equation}",
+                      r"\text{??}", r"\label{" + b["key"] + "}", r"\end{equation}", ""]
+                continue
             if not tex_balanced(body):
                 warn.append(f"公式 {b['key']} 的括号或环境不配对，已注释掉，请在 main.tex 里改好")
                 L += ["% 下面这个公式括号或环境不配对，已注释掉：", *("% " + x for x in body.splitlines()),
@@ -1201,9 +1221,13 @@ def _latex_blocks(blocks, labels, lang, cites_ok, warn, provs, rasters, in_abstr
                 L.append(r"\fbox{\parbox{0.8\linewidth}{\centering " + ("（此处放图）" if lang == "zh" else "(figure)") + "}}")
             elif b["key"] in rasters:
                 L.append(r"\includegraphics[width=0.9\linewidth]{" + name + "." + rasters[b["key"]] + "}")
-                L.append(f"% 矢量原图：{name}.svg（可用 svg 宏包的 \\includesvg 换上）")
+                L.append(f"% 矢量原图：{name}.svg")
             else:
-                L.append(r"\includesvg[width=0.9\linewidth]{" + name + "}")
+                # 只有 SVG：不用 svg 宏包（它要 -shell-escape 调用 Inkscape）。把 SVG 转成同名 PDF 后自动换上
+                ph = "（此处放图：先把 " + name + ".svg 转成 " + name + ".pdf）" if lang == "zh" else \
+                    "(figure: convert " + name + ".svg to " + name + ".pdf first)"
+                L.append(r"\IfFileExists{" + name + r".pdf}{\includegraphics[width=0.9\linewidth]{" + name + r".pdf}}"
+                         r"{\fbox{\parbox{0.8\linewidth}{\centering\footnotesize " + tex_escape(ph) + "}}}")
             L += [r"\caption{" + _latex_inline(_one_line(b.get("caption") or ""), labels, lang, cites_ok, warn) + "}",
                   r"\label{" + b["key"] + "}", r"\end{figure}", ""]
         elif t == "table":
@@ -1249,8 +1273,10 @@ def _latex_readme(lang: str, cjk: bool, n_png: int, n_pdf: int, n_svg_only: int,
                   f"- `refs.bib`: only the {cited} references actually cited in the text (from the research notebook's paper cards).",
                   f"- `figures/`: every figure as SVG (vector, editable); {n_png} also as PNG and {n_pdf} as PDF, used by `\\includegraphics`."]
         if n_svg_only:
-            lines.append(f"- {n_svg_only} figure(s) only have SVG and use `\\includesvg` (svg package). Overleaf compiles "
-                         "this as is; locally you need Inkscape and `-shell-escape`, or convert the SVG to PDF.")
+            lines.append(f"- {n_svg_only} figure(s) only have SVG. Convert each `figures/*.svg` to a PDF with the same name "
+                         "(e.g. in Inkscape: File → Save As → PDF, or `inkscape fig.svg --export-filename=fig.pdf`) and "
+                         "recompile; until then a placeholder box is shown. Do not compile with `-shell-escape`: "
+                         "the project never needs it, and it lets a document run commands on your computer.")
         lines += ["", "## Tips", "",
                   "- To submit to an Elsevier journal, switch the class to `elsarticle` (see the comment at the top of main.tex).",
                   "- Every number filled in automatically carries its source (run, random seed, configuration hash) "
@@ -1273,8 +1299,9 @@ def _latex_readme(lang: str, cjk: bool, n_png: int, n_pdf: int, n_svg_only: int,
                   f"- `refs.bib`：只含正文里真正引用到的 {cited} 篇文献（来自研究笔记本的文献卡片）。",
                   f"- `figures/`：每张图都有 SVG（矢量，可编辑）；其中 {n_png} 张另有 PNG、{n_pdf} 张另有 PDF，正文用 `\\includegraphics` 插入。"]
         if n_svg_only:
-            lines.append(f"- 有 {n_svg_only} 张图只有 SVG，用 svg 宏包的 `\\includesvg` 插入：Overleaf 可直接编译；"
-                         "本机需要安装 Inkscape 并加 `-shell-escape`，或先把 SVG 转成 PDF。")
+            lines.append(f"- 有 {n_svg_only} 张图只有 SVG：把 `figures/` 里的 .svg 转成同名 .pdf（例如用 Inkscape 打开后“另存为 PDF”，"
+                         "或 `inkscape 图.svg --export-filename=图.pdf`），重新编译就会自动换上；转换前正文里是占位框。"
+                         "不要加 `-shell-escape` 编译：这个项目用不到它，而它会允许文档在你的电脑上运行命令。")
         lines += ["", "## 提示", "",
                   "- 投 Elsevier 期刊可换成 `elsarticle` 文档类（见 main.tex 开头的注释）；中文期刊的参考文献格式可改用 gbt7714 宏包。",
                   "- 自动填入的数字都在注释和附录“可复现信息”里注明出处（哪次运行、随机种子、配置指纹）。"]
@@ -1644,7 +1671,7 @@ def to_html(paper: Dict[str, Any], cards: Dict[str, Dict[str, Any]]) -> Tuple[st
               "在打印窗口里选“存储为 PDF”可得到预览用的 PDF。" if zh else
               "This is a print preview (PDF preview), not a deliverable: equations are shown as LaTeX source. Export LaTeX, "
               "Word or Markdown for the real manuscript. Choose “Save as PDF” in the print dialog for a preview PDF.")
-    doc = (f'<!DOCTYPE html><html lang="{"zh-CN" if zh else "en"}"><head><meta charset="utf-8">'
+    doc = (f'<!DOCTYPE html><html lang="{"zh-CN" if zh else "en"}"><head><meta charset="utf-8">{svgsafe.PREVIEW_CSP_META}'
            f"<title>{H.escape(paper.get('title') or 'paper')}</title><style>{css}</style></head><body>"
            f'<p class="banner">{banner}</p>' + "\n".join(parts) + "</body></html>")
     return doc, list(dict.fromkeys(warn))
@@ -1779,7 +1806,7 @@ def export(paper: Dict[str, Any], fmt: str, rasters: Any = None, dpi: Any = 300)
 
 def project_files(paper: Dict[str, Any], cards: Optional[Dict[str, Dict[str, Any]]] = None) -> Tuple[List[Tuple[str, bytes]], List[str]]:
     """整个项目导出时，一篇论文的可编辑版本：latex/（Overleaf 项目）、markdown/（Pandoc）、Word。
-    服务端没有位图，图在 LaTeX 里用 \\includesvg、在 Markdown 里链接 SVG、在 Word 里留占位。
+    服务端没有位图，图在 LaTeX 里留占位（转成同名 PDF 后自动换上）、在 Markdown 里链接 SVG、在 Word 里留占位。
     返回 ([(相对路径, 字节)], 提示)。"""
     clean, _ = clean_paper(paper)
     if cards is None:

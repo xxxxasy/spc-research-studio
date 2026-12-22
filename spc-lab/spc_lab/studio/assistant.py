@@ -178,6 +178,41 @@ def _migrate_provider(provider: Any, base_url: str) -> Tuple[Optional[str], str]
     return provider, b
 
 
+def _origin_of(url: Any) -> str:
+    """接口地址的“协议://主机:端口”（小写）。密钥和它绑定：地址的主机变了，已有的密钥不再自动发过去。"""
+    try:
+        sp = urllib.parse.urlsplit(str(url or "").strip())
+        if sp.scheme not in ("http", "https") or not sp.hostname:
+            return ""
+        return f"{sp.scheme}://{sp.hostname.lower()}:{sp.port or (443 if sp.scheme == 'https' else 80)}"
+    except ValueError:
+        return ""
+
+
+def _official_endpoint(provider: str, base: str) -> bool:
+    """是不是这个服务自己的官方地址（默认地址或它的地区地址）：环境变量里的密钥只发给这些地址。
+    没有默认地址的服务（Azure、自定义）由用户自己填地址，环境变量里的密钥照常可用。"""
+    info = PROVIDERS[provider]
+    if not info["base_url"]:
+        return True
+    if _origin_of(base) == _origin_of(info["base_url"]):
+        return True
+    try:
+        return P.region_of(provider, base) is not None
+    except Exception:
+        return False
+
+
+def _host_label(origin: Optional[str]) -> str:
+    """给人看的地址：去掉默认端口（https 的 443、http 的 80）。"""
+    o = origin or ""
+    return re.sub(r"^(https://[^/]+):443$|^(http://[^/]+):80$", lambda m: m.group(1) or m.group(2), o)
+
+
+KEY_HOST_CHANGED = ("已有的 API 密钥是给 {old} 用的；接口地址改成 {new} 后，控制台不会自动把它发过去。"
+                    "请重新输入密钥，或勾选“把已有的密钥用于这个新地址”后再保存。")
+
+
 class Settings:
     def __init__(self):
         self._lock = threading.Lock()
@@ -187,6 +222,9 @@ class Settings:
         self.api_version = ""                # 只用于 Azure OpenAI（空 = v1 接口）
         self._keys: Dict[str, str] = {}      # 本次运行输入的密钥
         self._saved: Dict[str, str] = {}     # 记住的密钥（钥匙串或文件里）
+        # 每个密钥是给哪个接口地址（协议://主机:端口）输入或保存的：地址变了就不自动带上
+        self._key_hosts: Dict[str, str] = {}
+        self._saved_hosts: Dict[str, str] = {}
         self._in_keyring: set = set()        # 存在系统钥匙串里的服务
         self._allow_plain = False            # 用户明确同意过把密钥以明文写进文件
         self.remember = False
@@ -234,6 +272,10 @@ class Settings:
         if old == "openai" and provider not in (None, "openai") and "openai" in keys and provider not in keys:
             keys[provider] = keys.pop("openai")   # 旧的“OpenAI 兼容”密钥其实是这个服务的
         self._saved = {p: k for p, k in keys.items() if p in PROVIDERS}
+        hosts = data.get("key_hosts") if isinstance(data.get("key_hosts"), dict) else {}
+        # 以前没记地址的密钥：按保存时的接口地址（文件里记的地址，或这个服务的默认地址）绑定
+        self._saved_hosts = {p: (hosts.get(p) if isinstance(hosts.get(p), str) and hosts.get(p)
+                                 else _origin_of(self._endpoint_for(p))) for p in self._saved}
         self.remember = bool(self._saved)
         if plain and kr is None:
             self._allow_plain = True   # 以前已经以明文记在文件里（界面会标出“明文保存”）：保持原样
@@ -250,7 +292,8 @@ class Settings:
         plain, marked = self._store_keys()
         payload = {"provider": self.provider, "model": self.model,
                    "base_url": self.base_url if self.base_url != PROVIDERS[self.provider]["base_url"] else "",
-                   "api_version": self.api_version, "keys": plain}
+                   "api_version": self.api_version, "keys": plain,
+                   "key_hosts": {p: h for p, h in self._saved_hosts.items() if p in self._saved}}
         if marked:
             payload["keyring"] = marked   # 这些服务的密钥在系统钥匙串里
         # 只有自己能读写（权限 600）；登录并加密时写成密文
@@ -290,19 +333,37 @@ class Settings:
                 pass
 
     # -------------------------------------------------------------- 读写
-    def key(self) -> Tuple[Optional[str], str]:
-        """当前服务的密钥及来源：entered / saved / env / none。"""
-        p = self.provider
-        if self._keys.get(p):
-            return self._keys[p], "entered"
-        if self._saved.get(p):
-            return self._saved[p], "saved"
+    def key_for(self, provider: str, base: str) -> Tuple[Optional[str], str]:
+        """发往 base 这个接口地址时可以带的密钥及来源：entered / saved / env / none。
+        只带给这个地址（同一主机）输入或保存的密钥；环境变量里的密钥只发给服务的官方地址。"""
+        host = _origin_of(base)
+        if self._keys.get(provider) and self._key_hosts.get(provider, host) == host:
+            return self._keys[provider], "entered"
+        if self._saved.get(provider) and self._saved_hosts.get(provider, host) == host:
+            return self._saved[provider], "saved"
         # 服务器多用户模式不用环境变量里的密钥（那是服务器管理员的，不能给每个访客用）
-        name = PROVIDERS[p]["env"]
+        name = PROVIDERS[provider]["env"]
         env = "" if resources.multiuser() or not name else os.environ.get(name, "").strip()
-        if env:
+        if env and _official_endpoint(provider, base):
             return env, "env"
         return None, "none"
+
+    def key(self) -> Tuple[Optional[str], str]:
+        """当前服务、当前接口地址的密钥及来源：entered / saved / env / none。"""
+        return self.key_for(self.provider, self.endpoint())
+
+    def key_host_mismatch(self) -> Optional[str]:
+        """有密钥、但它是给另一个接口地址的：返回那个地址（界面据此提示重新输入或确认）。"""
+        p, host = self.provider, _origin_of(self.endpoint())
+        if self.key()[1] != "none":
+            return None
+        for keys, hosts in ((self._keys, self._key_hosts), (self._saved, self._saved_hosts)):
+            if keys.get(p) and hosts.get(p, host) != host:
+                return hosts.get(p)
+        return None
+
+    def _endpoint_for(self, provider: str) -> str:
+        return (self.base_url if provider == self.provider else "") or PROVIDERS[provider]["base_url"]
 
     def endpoint(self) -> str:
         return self.base_url or PROVIDERS[self.provider]["base_url"]
@@ -335,7 +396,10 @@ class Settings:
         _, source = self.key()
         info = self.info()
         base = self.endpoint()
-        return {"provider": self.provider, "provider_label": info["label"], "kind": info["kind"],
+        old_host = self.key_host_mismatch()
+        return {"key_host_mismatch": bool(old_host), "key_bound_host": old_host or "",
+                "key_host_message": KEY_HOST_CHANGED.format(old=_host_label(old_host), new=_host_label(_origin_of(base))) if old_host else "",
+                "provider": self.provider, "provider_label": info["label"], "kind": info["kind"],
                 "model": self.model, "base_url": base, "default_base_url": info["base_url"],
                 "region": P.region_of(self.provider, base), "api_version": self.api_version,
                 "has_key": source != "none", "key_source": source, "key_required": info["key_required"],
@@ -353,6 +417,8 @@ class Settings:
             if req.get("forget"):
                 self._keys.clear()
                 self._saved.clear()
+                self._key_hosts.clear()
+                self._saved_hosts.clear()
                 self._drop_keyring(self._in_keyring)
                 self._in_keyring = set()
                 self.remember = False
@@ -392,12 +458,21 @@ class Settings:
                                                                    self.api_version)
             self.provider, self.model, self.api_version = provider, model, api_version
             self.base_url = "" if base_url == PROVIDERS[provider]["base_url"] else base_url
+            host = _origin_of(self.endpoint())
             if key:
                 self._keys[provider] = key
+                self._key_hosts[provider] = host
+            elif req.get("confirm_key_host") is True:
+                # 用户明确确认：已有的密钥也用于新的接口地址
+                if self._keys.get(provider):
+                    self._key_hosts[provider] = host
+                if self._saved.get(provider):
+                    self._saved_hosts[provider] = host
             if req.get("remember"):
                 cur, _ = self.key()
                 if cur:
                     self._saved[provider] = cur
+                    self._saved_hosts[provider] = host
                 self._write()
             elif "remember" in req and self._saved:
                 self._saved.clear()   # 取消“记住”：删除文件里的密钥，保留其他设置
@@ -1438,6 +1513,10 @@ def test_connection(req: Dict[str, Any] = None) -> Dict[str, Any]:
         return {**out, "status": "error", "message": "不能使用：" + why}
     missing = s.missing()
     if missing:
+        old = s.key_host_mismatch()
+        if old:
+            return {**out, "status": "not_configured",
+                    "message": KEY_HOST_CHANGED.format(old=_host_label(old), new=_host_label(_origin_of(s.endpoint())))}
         return {**out, "status": "not_configured",
                 "message": "未配置：请在“AI 助手”页填写" + "和".join(missing) + "，再点“保存设置”。"}
     url, headers, body = P.build_chat(s.provider, s.endpoint(), key, s.model, "Reply with OK.", "", 16,
@@ -1484,12 +1563,15 @@ def list_models(req: Dict[str, Any] = None) -> Dict[str, Any]:
         return {**out, "status": "error", "message": "请先填写接口地址。"}
     key = str(req.get("api_key") or "").strip()
     key = _check_key(key) if key else None
-    if not key:
-        key = s._keys.get(provider) or s._saved.get(provider)
-        name = info["env"]
-        if not key and name and not resources.multiuser():
-            key = os.environ.get(name, "").strip() or None
+    if not key:   # 已有的密钥只发给它输入或保存时的那个接口地址（同一主机）
+        key = s.key_for(provider, base)[0]
     if info["key_required"] and not key:
+        old = None
+        for keys, hosts in ((s._keys, s._key_hosts), (s._saved, s._saved_hosts)):
+            if keys.get(provider) and hosts.get(provider) and hosts.get(provider) != _origin_of(base):
+                old = hosts.get(provider)
+        if old:
+            return {**out, "status": "error", "message": KEY_HOST_CHANGED.format(old=_host_label(old), new=_host_label(_origin_of(base)))}
         return {**out, "status": "error", "message": "请先填写 API 密钥，再获取模型列表。"}
     url, headers = P.build_list(provider, base, key)
     try:
