@@ -146,7 +146,7 @@ function fcRequest() {
   if ($("fcLast").value) req.last = +$("fcLast").value;
   if (m === "regression") { req.trend = $("fcTrend").value; if ($("fcPeriod").value) req.period = +$("fcPeriod").value; }
   if (m === "arima") {
-    req.p = $("fcP").value; req.d = $("fcD").value; req.q = $("fcQ").value; req.max_order = +$("fcMax").value;
+    req.p = $("fcP").value; req.d = $("fcD").value; req.q = $("fcQ").value; req.max_order = numReq("fcMax");
   }
   if (m === "holt_winters") {
     req.trend_hw = $("fcHwTrend").value === "1"; req.seasonal = $("fcSeasonal").value;
@@ -181,7 +181,7 @@ function fcInit() {
   document.addEventListener("pageshown", e => {
     if (e.detail.name !== "forecast" || !e.detail.first) return;
     const d = DATASETS.find(x => /月度/.test(x.name));
-    if (d) { $("fcDs").value = d.id; $("fcDs").dispatchEvent(new Event("change")); }
+    if (d) { $("fcDs").value = d.id; $("fcDs").dispatchEvent(new Event("change", { bubbles: true })); }
   });
 }
 if (typeof document !== "undefined") fcInit();

@@ -45,7 +45,13 @@ const REP_TARGETS = {
   alOut: { label: "可解释报警", api: ["/api/stats/alarm"] },
   flowOut: { label: "一键流程", api: [] },
 };
-function lastCallFor(target) {
+// outId 给了、而且这个结果区归 resultstate.js 管：用这份结果自己的请求（见 ResultState.callFor），不按接口名找最近一次
+function lastCallFor(target, outId) {
+  if (outId && typeof ResultState !== "undefined" && ResultState.callFor) {
+    const own = ResultState.callFor(outId, target && target.api);
+    if (own !== undefined) return own;
+  }
+  if (!target) return null;
   return target.api.map(a => LAST_CALLS[a]).filter(Boolean).sort((a, b) => (a.time < b.time ? 1 : -1))[0] || null;
 }
 
@@ -113,7 +119,7 @@ function addToReport(outId, btn) {
   if (!blocks.length) return;
   const rsCtx = typeof ResultState !== "undefined" ? ResultState.contextLine(outId) : "";
   if (rsCtx) blocks.unshift({ type: "paragraph", text: rsCtx });
-  const call = lastCallFor(target);
+  const call = lastCallFor(target, outId);
   const label = (call && ANALYSIS_NAMES[call.api]) || target.label;
   const ins = blocks.find(b => b.type === "insight");
   const now = new Date();

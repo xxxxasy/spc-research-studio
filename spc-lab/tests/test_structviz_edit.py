@@ -273,13 +273,13 @@ const cjk = (s) => (s.match(/[一-鿿]/g) || []).length;
   out.edExists = !!ed;
   out.edInputs0 = ed.querySelectorAll("input").length;
   ed.querySelector("[data-add=ar]").click(); await wait(10);
-  const in2 = $("sv_ed_ar1"); in2.value = "0.25"; in2.dispatchEvent(new Event("change")); await wait(400);
+  const in2 = $("sv_ed_ar1"); in2.value = "0.25"; in2.dispatchEvent(new Event("change", { bubbles: true })); await wait(400);
   let req = sent.filter(s => s.url === "/api/structures/preview").pop().body;
   out.customAfterEdit = req.params.custom;
   out.phiDisabled = !!$("sv_p_phi").disabled;
   // 不平稳：给出说明，不发预览
   const n0 = sent.length;
-  const in1 = $("sv_ed_ar0"); in1.value = "0.9"; in1.dispatchEvent(new Event("change")); await wait(400);
+  const in1 = $("sv_ed_ar0"); in1.value = "0.9"; in1.dispatchEvent(new Event("change", { bubbles: true })); await wait(400);
   out.unstableMsg = ed.querySelector(".msg").innerHTML || ed.querySelector(".msg").textContent;
   out.sentAfterUnstable = sent.length - n0;
   // 恢复为预设
@@ -291,7 +291,7 @@ const cjk = (s) => (s.match(/[一-鿿]/g) || []).length;
   card("mvn_cs").click(); await wait(400);
   const hot = box.querySelectorAll("rect").filter(r => (r.getAttribute("class") || "") === "sv-hot");
   out.hotCells = hot.length;
-  hot[3].dispatchEvent(new Event("click")); await wait(10);
+  hot[3].dispatchEvent(new Event("click", { bubbles: true })); await wait(10);
   out.pair = [$("sv_ed_i").value, $("sv_ed_j").value];
   $("sv_ed_r").value = "-0.2";
   $("svEdit").querySelectorAll("button").find(b => b.textContent === "设定").click(); await wait(400);

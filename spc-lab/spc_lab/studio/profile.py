@@ -135,7 +135,9 @@ def _num(v: Any, kind, lo: float, hi: float, label: str):
         raise InputError(f"“{label}”须为数字") from None
     if not math.isfinite(x) or not lo <= x <= hi:
         raise InputError(f"“{label}”{range_text(lo, hi)}")
-    return int(round(x)) if kind is int else round(x, 6)
+    if kind is int and not x.is_integer():
+        raise InputError(f"“{label}”须为整数") from None
+    return int(x) if kind is int else round(x, 6)
 
 
 def _param_value(key: str, v: Any) -> Any:

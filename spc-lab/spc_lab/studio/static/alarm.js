@@ -216,8 +216,8 @@ function alNextAfter(r) {
 
 function alRequest() {
   const cols = [...$("alCols").selectedOptions].map(o => o.value);
-  const req = { dataset: $("alDs").value, columns: cols, ref_rows: +$("alRef").value, method: $("alMethod").value,
-    arl0: numIn("alArl0", alDefaultArl0(cols.length)), window: +$("alWindow").value };
+  const req = { dataset: $("alDs").value, columns: cols, ref_rows: numReq("alRef"), method: $("alMethod").value,
+    arl0: numIn("alArl0", alDefaultArl0(cols.length)), window: numReq("alWindow") };   // 空框不当成 0：报“请填写 xx”
   if ($("alAlarm").value) req.alarm = +$("alAlarm").value;
   else if ($("alAfter").value) req.after = +$("alAfter").value;
   if ($("alLabel").value) req.label = $("alLabel").value;
@@ -279,7 +279,7 @@ function alInit() {
   document.addEventListener("pageshown", e => {
     if (e.detail.name !== "alarm" || !e.detail.first) return;
     const d = DATASETS.find(x => /历史故障/.test(x.name));
-    if (d) { $("alDs").value = d.id; $("alDs").dispatchEvent(new Event("change")); }
+    if (d) { $("alDs").value = d.id; $("alDs").dispatchEvent(new Event("change", { bubbles: true })); }
   });
 }
 if (typeof document !== "undefined") alInit();

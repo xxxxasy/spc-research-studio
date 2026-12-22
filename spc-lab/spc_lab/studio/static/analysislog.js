@@ -85,7 +85,7 @@ function alogPageInfo(out, outId) {
   const pageName = h1 ? h1.textContent.trim() : "";
   let part = "";
   if (typeof REP_TARGETS !== "undefined" && REP_TARGETS[outId]) {
-    const call = typeof lastCallFor === "function" ? lastCallFor(REP_TARGETS[outId]) : null;
+    const call = typeof lastCallFor === "function" ? lastCallFor(REP_TARGETS[outId], outId) : null;
     part = (call && typeof ANALYSIS_NAMES !== "undefined" && ANALYSIS_NAMES[call.api]) || REP_TARGETS[outId].label;
     return { page: pageName, part: alTr(part), pageId: sec ? sec.id.slice(4) : "", call };
   }
@@ -459,7 +459,9 @@ function alogRender() {
 }
 function alogToast() {
   let t = $("alogToast");
-  if (!t) { t = el("div", { id: "alogToast", class: "alog-toast hidden", role: "status" }); document.body.append(t); }
+  if (!t) { t = el("div", { id: "alogToast", class: "alog-toast hidden", role: "status" }); }
+  // 和保存提示排在同一个右下角提示栈里（common.js floatStack），不叠在一起
+  ((typeof floatStack === "function" && floatStack()) || document.body).append(t);
   t.innerHTML = "";
   const open = el("button", { type: "button", class: "btn-small" }, alT("open"));
   open.onclick = () => { t.classList.add("hidden"); openAnalysisLog(); };

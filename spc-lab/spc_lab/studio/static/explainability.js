@@ -193,10 +193,15 @@ function xplFillColumns() {
   const d = list.find(x => x.id === xplVal("xplDataset"));
   box.innerHTML = "";
   const cols = d ? (d.numeric || d.columns || []) : [];
-  cols.forEach((c, i) => {
+  // 按列角色自动勾选：只勾前 6 个“测量”列（序号、时间、编号、日期、分组列不勾），并在列名后标出角色
+  const role = (c) => (typeof colRole === "function" ? colRole(d, c) : (c === "t" ? "time" : "measure"));
+  let picked = 0;
+  cols.forEach((c) => {
     const l = el("label"); const cb = el("input", { type: "checkbox", value: c });
-    if (i < 6 && c !== "t") cb.checked = true;
-    l.append(cb, document.createTextNode(c)); box.append(l);
+    const r = role(c);
+    if (picked < 6 && (r === "measure" || r === "count")) { cb.checked = true; picked++; }
+    const rn = typeof colRoleName === "function" && d && (d.roles || r !== "measure") ? colRoleName(r) : "";
+    l.append(cb, document.createTextNode(rn ? `${c} · ${rn}` : c)); box.append(l);
   });
 }
 
@@ -204,12 +209,12 @@ function xplData() {
   if (xplVal("xplData") === "dataset") {
     const cols = [...document.querySelectorAll("#xplColumns input:checked")].map(i => i.value);
     const d = { source: "dataset", dataset: xplVal("xplDataset"), columns: cols };
-    const p1 = xplNumVal("xplPhase1"); if (p1) d.phase1 = Math.round(p1);
+    const p1 = xplNumVal("xplPhase1"); if (p1 !== null && p1 !== undefined) d.phase1 = p1;   // 不四舍五入：小数由后端报“须为整数”
     return d;
   }
   const sv = [...document.querySelectorAll("#xplShiftVars input:checked")].map(i => +i.value);
-  return { source: "sim", length: Math.round(xplNumVal("xplLen") ?? 200), tau: Math.round(xplNumVal("xplTau") ?? 101),
-    shift_vars: sv, delta: xplNumVal("xplDelta") ?? 1.5, seed: Math.round(xplNumVal("xplSeed") ?? 1) };
+  return { source: "sim", length: xplNumVal("xplLen") ?? 200, tau: xplNumVal("xplTau") ?? 101,
+    shift_vars: sv, delta: xplNumVal("xplDelta") ?? 1.5, seed: xplNumVal("xplSeed") ?? 1 };
 }
 
 // ---------------------------------------------------------------- 画图
@@ -364,10 +369,10 @@ async function xplDecompose() {
 async function xplModel() {
   const btn = $("xplModelBtn"), msg = $("xplModelMsg"), out = $("xplModelOut");
   const model = xplVal("xplModel");
-  const params = { epochs: Math.round(xplNumVal("xplEpochs") ?? (model === "sparse_ae" ? 1500 : 800)) };
+  const params = { epochs: xplNumVal("xplEpochs") ?? (model === "sparse_ae" ? 1500 : 800) };   // 不四舍五入：小数由后端报“须为整数”
   const sm = xplNumVal("xplSmooth"); if (sm !== undefined) params.smooth = sm;
   if (model === "sparse_ae") { const g = xplNumVal("xplGamma"); if (g !== undefined) params.group_lasso = g; }
-  const body = { model, params, dim: Math.round(xplNumVal("xplDim") ?? 4), corr: xplNumVal("xplCorr") ?? 0.5,
+  const body = { model, params, dim: xplNumVal("xplDim") ?? 4, corr: xplNumVal("xplCorr") ?? 0.5,
     data: xplData(), arl0: xplNumVal("xplArl0") ?? 200 };
   busy(btn, msg, XPL_T("训练模型并按目标 ARL₀ 定控制限……"));
   try {
@@ -439,8 +444,8 @@ function xplDiagMethodChanged() {
 
 async function xplStatline() {
   const btn = $("xplSlBtn"), msg = $("xplSlMsg"), out = $("xplSlOut");
-  const body = { method: xplVal("xplSlMethod"), dim: Math.round(xplNumVal("xplDim") ?? 4), corr: xplNumVal("xplCorr") ?? 0.5, data: xplData(),
-    arl0: xplNumVal("xplArl0") ?? 200, coldstart: $("xplSlCold").checked, m_confirm: Math.round(xplNumVal("xplSlConfirm") ?? 30) };
+  const body = { method: xplVal("xplSlMethod"), dim: xplNumVal("xplDim") ?? 4, corr: xplNumVal("xplCorr") ?? 0.5, data: xplData(),
+    arl0: xplNumVal("xplArl0") ?? 200, coldstart: $("xplSlCold").checked, m_confirm: xplNumVal("xplSlConfirm") ?? 30 };
   const h = xplNumVal("xplSlH"); if (h !== undefined) body.h = h;
   busy(btn, msg, XPL_T("监控并诊断……第一次用某个变量个数时要先校准控制限，大约半分钟"));
   try {

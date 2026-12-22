@@ -365,7 +365,7 @@ function uxGrid(g, page) {
   const w = lsGet(UX_FORMW_KEY, {})[page]; if (w) g.style.setProperty("--formw", w + "px");
   if (lsGet(UX_FORMC_KEY, {})[page]) g.classList.add("formcollapsed");
   left.classList.add("uxleft");
-  const tog = el("button", { type: "button", class: "uxformtog", title: uxT("收起左侧设置") + "（" + uxMod + "\\）" });
+  const tog = el("button", { type: "button", class: "uxformtog", title: uxT("收起左侧设置") + "（" + uxMod + "\\）", "aria-label": uxT("收起左侧设置"), "aria-expanded": "true" });
   tog.innerHTML = iconSvg("sidebar");
   tog.onclick = () => uxSetForm(g, !g.classList.contains("formcollapsed"));
   const grip = el("div", { class: "uxgrip", title: "拖动调整宽度", role: "separator", "aria-orientation": "vertical" });
@@ -380,10 +380,12 @@ function uxGrid(g, page) {
   });
   grip.addEventListener("dblclick", () => { g.style.removeProperty("--formw"); const st = lsGet(UX_FORMW_KEY, {}); delete st[page]; lsSet(UX_FORMW_KEY, st); });
   left.append(tog, grip);
+  if (g.classList.contains("formcollapsed")) uxSetForm(g, true);   // 打开时已收起：按钮的提示和读屏文字也写“展开”
 }
 function uxSetForm(g, collapsed) {
   g.classList.toggle("formcollapsed", collapsed);
-  const t = g.querySelector(".uxformtog"); if (t) t.title = uxT(collapsed ? "展开左侧设置" : "收起左侧设置") + "（" + uxMod + "\\）";
+  const t = g.querySelector(".uxformtog");
+  if (t) { t.title = uxT(collapsed ? "展开左侧设置" : "收起左侧设置") + "（" + uxMod + "\\）"; t.setAttribute("aria-label", uxT(collapsed ? "展开左侧设置" : "收起左侧设置")); t.setAttribute("aria-expanded", collapsed ? "false" : "true"); }
   const st = lsGet(UX_FORMC_KEY, {}); st[g.dataset.page] = collapsed; lsSet(UX_FORMC_KEY, st);
 }
 function uxToggleForm() {

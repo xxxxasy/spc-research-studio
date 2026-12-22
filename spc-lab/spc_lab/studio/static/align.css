@@ -138,3 +138,18 @@ label.chk { display:flex; align-items:center; gap:6px; }
 
 /* ---------------------------------------------------------------- 网格里放图标的那一列：图标在列里水平居中（列宽 20px、图标 18px） */
 .uxpalrow > .ico, .uxpickcur > .ico { justify-self:center; }
+
+/* ---------------------------------------------------------------- 长文字的表格列（table(…, { wrap }) 或 td.wrap）：换行，不把整张表撑宽 */
+table td.wrap { white-space:normal; overflow-wrap:anywhere; min-width:8em; }
+/* 结果区外层的横向滚动保护：id 不以 Out 结尾的结果区（神经网络页的 nnResult、每层表）也用它 */
+.scroll { max-width:100%; overflow-x:auto; }
+/* 机器学习监控面板的右栏：网格里的第二格，内容可以缩到列宽以内 */
+.mlcc-right { min-width:0; }
+
+/* ---------------------------------------------------------------- 右下角提示栈（common.js floatStack）：保存结果、操作提示、分析记录提示纵向排队，
+   整栈在“问 AI”按钮上方，互不遮挡；每条有自己的关闭按钮 */
+.float-stack { position:fixed; right:var(--float-gap, 16px); bottom:calc(var(--float-gap, 16px) + var(--fab-h, 40px) + var(--sp3, 12px)); z-index:9999;
+  display:flex; flex-direction:column-reverse; align-items:flex-end; gap:var(--sp2, 8px); max-width:min(560px, calc(100vw - 32px)); pointer-events:none; }
+.float-stack > * { position:relative !important; right:auto !important; bottom:auto !important; pointer-events:auto; max-width:100%; box-sizing:border-box; }
+.float-stack > .hidden { display:none !important; }
+.rs-cell { min-width:0; }

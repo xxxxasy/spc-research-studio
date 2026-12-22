@@ -9,7 +9,7 @@ function cmpSync() {
   const lab = $("cmpMode").value === "labeled";
   cmpShow("cmpSimBox", !lab); cmpShow("cmpLabBox", lab);
   cmpShow("cmpLocBox", !lab && +$("dim").value > 1);
-  const b = base(), f = faultBase();
+  const b = base(), f = faultBase();   // 只显示摘要：不 strict，空框不报错
   const title = c => { const m = (typeof METHODS !== "undefined" ? METHODS : []).find(q => q.key === c.method); return m ? m.title : c.method; };
   const names = b.charts.map(c => c.type === "library" ? title(c) : (c.type === "ewma" ? `EWMA λ=${c.lam ?? c.lambda}` : c.type === "cusum" ? `CUSUM k=${c.k}` : "Shewhart"));
   $("cmpCharts").textContent = lab
@@ -19,16 +19,18 @@ function cmpSync() {
 
 function cmpFillCols(ds) {
   cmpDsCur = ds;
-  columnSelect($("cmpCols"), ds, { multiple: true });
-  columnSelect($("cmpLabel"), ds, { kind: "all" });
+  columnSelect($("cmpCols"), ds, { multiple: true, role: "measure" });
+  // 故障标签列：按列角色只自动挑“标签”列；没有像标签的列时留空让用户选（以前默认第一列，常是时间/序号）
+  columnSelect($("cmpLabel"), ds, { kind: "all", role: "label" });
   columnSelect($("cmpCause"), ds, { kind: "all", allowNone: true });
   if (ds) {
-    const lab = [...$("cmpLabel").options].find(o => /label|fault|故障|状态|state|class|y$/i.test(o.value));
-    if (lab) $("cmpLabel").value = lab.value;
+    const lab = [...$("cmpLabel").options].find(o => o.value && /label|fault|故障|状态|state|class|y$/i.test(o.value));
+    if (lab && !$("cmpLabel")._userCol) $("cmpLabel").value = lab.value;
     const cause = [...$("cmpCause").options].find(o => /cause|原因|故障变量|root/i.test(o.value));
     if (cause) $("cmpCause").value = cause.value;
     const skip = new Set([$("cmpLabel").value, $("cmpCause").value]);
-    const picked = [...$("cmpCols").options].filter(o => !skip.has(o.value) && !/^(t|time|index|序号|时间)$/i.test(o.value));
+    // 监控列自动全选：只选“测量”角色的列（不选编号、时间、日期、分组、标签列），并排除标签列和故障变量列
+    const picked = [...$("cmpCols").options].filter(o => !skip.has(o.value) && ["measure", "count"].includes(colRole(ds, o.value)));
     if (picked.length && picked.length <= 20 && ![...$("cmpCols").selectedOptions].length)
       picked.forEach(o => { o.selected = true; });
   }
@@ -37,19 +39,26 @@ function cmpFillCols(ds) {
 function cmpRequest() {
   if ($("cmpMode").value === "labeled") {
     const cols = [...$("cmpCols").selectedOptions].map(o => o.value);
+    const b = base(true);
     const req = { mode: "labeled", dataset: cmpDsCur && cmpDsCur.id, columns: cols, label: $("cmpLabel").value,
-                  calibration: $("cmpCalib").value, target_arl0: +$("cmpTarget").value, charts: base().charts, seed: base().seed };
+                  calibration: $("cmpCalib").value, target_arl0: numReq("cmpTarget"), charts: b.charts, seed: b.seed };
     if ($("cmpNormal").value.trim()) req.normal = $("cmpNormal").value.trim();
-    if ($("cmpPhase1").value) req.phase1 = +$("cmpPhase1").value;
+    const p1 = numIn("cmpPhase1", undefined); if (p1 !== undefined) req.phase1 = p1;
     if ($("cmpCause").value) req.cause_column = $("cmpCause").value;
+    const bad = (text, field) => { const e = new Error(tr(text)); e.field = field; throw e; };
+    if (!req.label) bad("请选择故障标签列", "cmpLabel");
+    if (!cols.length) bad("请至少选一个监控列", "cmpCols");
+    if (cols.includes(req.label)) bad("故障标签列也在监控列里：同一列不能既当标签又当监控变量。请在监控列里取消它。", "cmpCols");
+    if (req.cause_column && cols.includes(req.cause_column)) bad("故障变量列也在监控列里：请在监控列里取消它。", "cmpCols");
+    if (req.cause_column && req.cause_column === req.label) bad("故障变量列和故障标签列选了同一列：请另选一列。", "cmpCause");
     return req;
   }
   const deltas = $("cmpDeltas").value.split(/[,，\s]+/).filter(Boolean).map(Number);
-  if (!deltas.length || deltas.some(isNaN)) throw new Error("偏移量请用逗号分隔的数字");
-  const f = faultBase(); if (f.type === "none") f.type = "mean_shift"; f.deltas = deltas;
+  if (!deltas.length || deltas.some(isNaN)) { const e = new Error(tr("偏移量请用逗号分隔的数字")); e.field = "cmpDeltas"; throw e; }
+  const f = faultBase(true); if (f.type === "none") f.type = "mean_shift"; f.deltas = deltas;
   const [n_cal, n_val, n_oc] = { fast: [2000, 2000, 1000], ...SIZES }[$("cmpPrec").value];
-  return { mode: "simulation", ...base(), fault: f, n_cal, n_val, n_oc, window: +$("cmpWindow").value,
-           n_loc: +$("cmpNLoc").value, loc_method: $("cmpLocMethod").value };
+  return { mode: "simulation", ...base(true), fault: f, n_cal, n_val, n_oc, window: numReq("cmpWindow"),
+           n_loc: numReq("cmpNLoc"), loc_method: $("cmpLocMethod").value };
 }
 
 // ---------------------------------------------------------------- 图

@@ -84,17 +84,27 @@ function reproBind(input, obj, key, kind) {
   input.addEventListener(input.tagName === "SELECT" || input.type === "checkbox" ? "change" : "input", upd);
   return input;
 }
+// 交给公共的 saveFile：返回保存结果，页面上的提示按结果写（取消了就说取消了）
 function reproDownload(text, filename, mime) {
   const blob = new Blob([text], { type: mime || "text/plain;charset=utf-8" });
+  if (typeof saveFile === "function") return saveFile(blob, filename, { notice: false });
   const a = el("a", { href: URL.createObjectURL(blob), download: filename }); document.body.append(a); a.click(); a.remove();
+  return Promise.resolve({ ok: true, mode: "browser", name: filename });
 }
 function reproMsg(id, text, cls) { const m = $(id); if (!m) return; m.className = "msg" + (cls ? " " + cls : ""); m.textContent = text || ""; }
 function reproStep(n) {
   document.querySelectorAll("#reproSteps span").forEach((s, i) => s.classList.toggle("on", i < n));
 }
 function reproDirty() {
-  // 抽取结果改了：方案和结果需要重新生成
+  // 抽取结果改了：方案和结果需要重新生成；已有的结果、对比和“导出 CSV/JSON”标旧、不可点
   if (REPRO.plan) { const b = $("reproPlanStale"); if (b) b.classList.remove("repro-hidden"); }
+  if (typeof ResultState !== "undefined") ResultState.stale("repro");
+}
+// 表格里的数字格：填的不是数字时框标红并说明（以前读不出数字就悄悄保留旧值、不提示）
+function reproMark(inp, ok) {
+  inp.classList.toggle("rs-badfield", !ok);
+  if (ok) { inp.removeAttribute("aria-invalid"); if (inp.dataset.reproTitle !== undefined) { inp.title = inp.dataset.reproTitle; delete inp.dataset.reproTitle; } }
+  else { inp.setAttribute("aria-invalid", "true"); if (inp.dataset.reproTitle === undefined) inp.dataset.reproTitle = inp.title || ""; inp.title = tr("这里须填数字（空着表示论文里没有这个值）"); }
 }
 function reproRefTag(ref) { return ref ? el("span", { class: "repro-ref" }, "出处：" + ref) : el("span", { class: "repro-ref" }); }
 
@@ -314,12 +324,13 @@ function reproTablesRender() {
     g.append(hr);
     tb.deltas.forEach((d, i) => {
       const tr = el("tr"), td0 = el("td", { class: "repro-d" }), di = el("input", { type: "text" }); di.value = d;
-      di.addEventListener("input", () => { const v = reproNum(di.value); if (v !== null) { tb.deltas[i] = v; reproDirty(); } });
+      di.addEventListener("input", () => { const v = reproNum(di.value); reproMark(di, v !== null); if (v !== null) { tb.deltas[i] = v; reproDirty(); } });
       td0.append(di); tr.append(td0);
       tb.charts.forEach((_, j) => {
         const td = el("td"), inp = el("input", { type: "text" });
         const v = (tb.values[i] || [])[j]; inp.value = v === null || v === undefined ? "" : v;
-        inp.addEventListener("input", () => { tb.values[i] = tb.values[i] || []; tb.values[i][j] = reproNum(inp.value); reproDirty(); });
+        inp.addEventListener("input", () => { tb.values[i] = tb.values[i] || []; const v = reproNum(inp.value);
+          reproMark(inp, v !== null || String(inp.value).trim() === ""); tb.values[i][j] = v; reproDirty(); });
         td.append(inp); tr.append(td);
       });
       g.append(tr);
@@ -588,9 +599,12 @@ function reproCurveSvg(curves) {
 async function reproExport() {
   try {
     const r = await post("/api/repro/export", { extraction: REPRO.extraction, plan: REPRO.plan, result: REPRO.result, compare: REPRO.compare });
-    reproDownload(r.csv.text, r.csv.filename, "text/csv;charset=utf-8");
-    reproDownload(r.json.text, r.json.filename, "application/json");
-    reproMsg("reproExportMsg", "已下载 CSV 和 JSON（含种子、设置和假设）。" + (r.saved ? "本机也存了一份：" + r.saved : ""), "ok");
+    const a = await reproDownload(r.csv.text, r.csv.filename, "text/csv;charset=utf-8");
+    const b = await reproDownload(r.json.text, r.json.filename, "application/json");
+    const both = a && a.ok && b && b.ok;
+    const say = (x) => (typeof saveResultText === "function" ? saveResultText(x) : "");
+    reproMsg("reproExportMsg", (both ? tr("CSV 和 JSON 都已保存（含种子、设置和假设）。") : "") + "CSV：" + say(a) + " JSON：" + say(b)
+      + (r.saved ? " " + tr("本机也存了一份：") + r.saved : ""), both ? "ok" : (a && a.cancelled) || (b && b.cancelled) ? "" : "err");
   } catch (e) { reproMsg("reproExportMsg", e.message, "err"); }
 }
 async function reproCard() {

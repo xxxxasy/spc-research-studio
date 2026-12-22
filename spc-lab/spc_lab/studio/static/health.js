@@ -143,35 +143,41 @@ function healthHistSvg(p) {
 }
 
 // ---------------------------------------------------------------- 一个体检面板
+let HEALTH_SEQ = 0;
 function healthPanel(root) {
   const ui = {};
+  const hid = "health" + (++HEALTH_SEQ);   // 给结果区、按钮、设置区编号：登记进 resultstate.js（体检结果跟着设置标旧）
   root.innerHTML = "";
   root.classList.add("health-wrap");
   const title = el("h2", {}, "数据体检与实证建议");
   root.append(title);
   root.append(el("p", { class: "small" }, "检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，" +
     "再按规则给出预处理、对比的控制图、第一 / 第二阶段划分、控制限和评价方式的建议。全部在本机计算，不联网。"));
-  const form = el("div", { class: "health-form" });
+  const form = el("div", { class: "health-form", id: hid + "Form" });
   const mk = (label, node, extra) => { const d = el("div"); d.append(el("label", {}, label), node); if (extra) d.append(extra); form.append(d); return node; };
   ui.ds = mk("数据集", el("select", { "aria-label": "体检的数据集" }));
   ui.cols = el("select", { multiple: "multiple", "aria-label": "数值列" });
   const mini = el("div", { class: "health-mini" });
   const all = el("button", { type: "button" }, "全选"), none = el("button", { type: "button" }, "清空");
-  mini.append(all, none, el("span", { class: "small" }, "不选 = 全部数值列"));
+  mini.append(all, none, el("span", { class: "small" }, "默认勾选测量列；全不选 = 全部数值列"));
   mk("数值列（可多选）", ui.cols, mini);
   ui.time = mk("时间列", el("select", { "aria-label": "时间列" }));
   ui.label = mk("标签列（故障标记）", el("select", { "aria-label": "标签列" }));
   root.append(form);
   const act = el("div", { class: "actions" });
-  ui.run = el("button", { class: "primary" }, "一键体检");
+  ui.run = el("button", { class: "primary", id: hid + "Run" }, "一键体检");
   act.append(ui.run);
   root.append(act);
   ui.msg = el("div", { class: "msg" }); root.append(ui.msg);
   // 体检结果放在一个可以收起、可以清除的区域里（结果很长，看完要能收起来）
   ui.resBox = el("div", { class: "health-results hidden" });
   ui.resHead = el("h3", { class: "health-reshead" }, "体检结果");
-  ui.out = el("div");
+  ui.out = el("div", { id: hid + "Out" });
   ui.resBox.append(ui.resHead, ui.out);
+  ui.key = hid;
+  if (typeof ResultState !== "undefined" && ResultState.register)
+    ResultState.register({ key: hid, page: "data", out: hid + "Out", btns: [hid + "Run"], forms: [hid + "Form"],
+      head: () => { const o = ui.ds.selectedOptions && ui.ds.selectedOptions[0]; return o ? o.textContent.replace(/[（(]\d+\s*行[）)]$/, "").trim() : ""; } });
   root.append(ui.resBox);
   ui.cases = el("div", { class: "health-cases small", style: "margin-top:10px" }); root.append(ui.cases);
 
@@ -182,15 +188,20 @@ function healthPanel(root) {
       s.append(el("option", { value: "__auto" }, t), el("option", { value: "" }, "（不用）"));
     });
     if (!ds) return;
-    ds.numeric.forEach(c => ui.cols.append(el("option", { value: c }, c)));
+    // 数值列标出列角色；默认只勾“测量”列（序号、时间、编号这类数值列不当测量变量）
+    const role = (c) => (typeof colRole === "function" ? colRole(ds, c) : "measure");
+    const rn = (c) => (typeof colRoleName === "function" && (ds.roles || role(c) !== "measure") ? colRoleName(role(c)) : "");
+    ds.numeric.forEach(c => ui.cols.append(el("option", { value: c, "data-role": role(c) }, rn(c) ? `${c} · ${rn(c)}` : c)));
     ds.columns.forEach(c => { ui.time.append(el("option", { value: c }, c)); ui.label.append(el("option", { value: c }, c)); });
-    [...ui.cols.options].forEach(o => { if (keepCols.includes(o.value)) o.selected = true; });
+    const kept = keepCols.filter(c => ds.numeric.includes(c));
+    [...ui.cols.options].forEach(o => { if (kept.length ? kept.includes(o.value) : ["measure", "count"].includes(o.getAttribute("data-role"))) o.selected = true; });
     if ([...ui.time.options].some(o => o.value === keepT)) ui.time.value = keepT;
     if ([...ui.label.options].some(o => o.value === keepL)) ui.label.value = keepL;
   };
   datasetSelect(ui.ds, fillCols);
-  all.onclick = () => [...ui.cols.options].forEach(o => { o.selected = true; });
-  none.onclick = () => [...ui.cols.options].forEach(o => { o.selected = false; });
+  const touched = () => { if (typeof ResultState !== "undefined" && ResultState.touched) ResultState.touched(ui.cols); };
+  all.onclick = () => { [...ui.cols.options].forEach(o => { o.selected = true; }); touched(); };
+  none.onclick = () => { [...ui.cols.options].forEach(o => { o.selected = false; }); touched(); };
 
   const request = () => {
     const req = { dataset: ui.ds.value };
@@ -201,7 +212,7 @@ function healthPanel(root) {
     return req;
   };
   ui.run.onclick = async () => {
-    if (!ui.ds.value) { ui.msg.className = "msg err"; ui.msg.textContent = "请先选择数据集"; return; }
+    if (!ui.ds.value) { fail(ui.run, ui.msg, new Error(tr("请先选择数据集"))); return; }
     busy(ui.run, ui.msg, "正在体检……");
     const req = request();
     try {
@@ -215,7 +226,7 @@ function healthPanel(root) {
       ui.run.disabled = false;
     } catch (e) { fail(ui.run, ui.msg, e); }
   };
-  ui.useDataset = (id) => { ui.ds.value = id; ui.ds.dispatchEvent(new Event("change")); ui.run.click(); };
+  ui.useDataset = (id) => { ui.ds.value = id; ui.ds.dispatchEvent(new Event("change", { bubbles: true })); ui.run.click(); };
   healthCases(ui);
   document.addEventListener("langchange", () => { if (ui.res && root.isConnected) healthRender(ui); });
   // 整个体检面板：点标题收起 / 展开（记在本地）；结果区：单独收起，或清除
@@ -301,11 +312,11 @@ function healthGo(ui, page, ccChart) {
   const tab = document.getElementById("tab-" + page);
   if (tab && ui.res) {
     const sel = tab.querySelector("select[data-ds]");
-    if (sel && [...sel.options].some(o => o.value === ui.res.input.dataset)) { sel.value = ui.res.input.dataset; sel.dispatchEvent(new Event("change")); }
+    if (sel && [...sel.options].some(o => o.value === ui.res.input.dataset)) { sel.value = ui.res.input.dataset; sel.dispatchEvent(new Event("change", { bubbles: true })); }
   }
   if (page === "cc" && ccChart) {
     const c = document.getElementById("ccChart");
-    if (c && [...c.options].some(o => o.value === ccChart)) { c.value = ccChart; c.dispatchEvent(new Event("change")); }
+    if (c && [...c.options].some(o => o.value === ccChart)) { c.value = ccChart; c.dispatchEvent(new Event("change", { bubbles: true })); }
   }
 }
 
@@ -373,7 +384,8 @@ function healthAdvice(ui) {
   box.append(el("label", {}, "结果备注（可不填，例如“残差 EWMA 效果最好”）"));
   const note = el("textarea", { maxlength: "500" }); box.append(note);
   const act = el("div", { class: "actions" });
-  const ok = el("button", { class: "primary" }, "采纳这些建议");
+  // 结果是旧的（设置改过还没重新体检）时不可点：和“加入报告”一样由 resultstate.js 管（data-export）
+  const ok = el("button", { class: "primary", "data-export": "1" }, "采纳这些建议");
   const ai = el("button", {}, "问 AI 补充");
   act.append(ok, ai); box.append(act);
   const msg = el("div", { class: "msg" }); box.append(msg);

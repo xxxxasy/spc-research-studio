@@ -68,6 +68,7 @@ async function runJob(kind, url, body, msgEl) {
       }
       const st = s.j;
       if (st.state === "done") {
+        if (typeof ResultState !== "undefined" && ResultState.noteCall) { try { ResultState.noteCall(url, body); } catch (e) { /* 只是记录 */ } }
         if (typeof recordCall === "function") recordCall(url, body);
         if (typeof recordResult === "function") recordResult(url, st.result);
         return st.result;

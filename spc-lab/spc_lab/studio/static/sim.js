@@ -23,7 +23,7 @@ function paramInput(p, value) {
   } else {
     const attrs = { type: "number", value: value ?? p.default, step: p.kind === "int" ? "1" : "any" };
     if (p.lo !== null) attrs.min = p.lo; if (p.hi !== null) attrs.max = p.hi;
-    inp = el("input", attrs); inp.get = () => +inp.value;
+    inp = el("input", attrs); inp.get = () => numIn(inp, undefined);   // 空着 = 这个方法的默认值（不再当成 0）
   }
   wrap.append(inp); wrap.input = inp; wrap.pname = p.name;
   return wrap;
@@ -90,18 +90,20 @@ function chartRow(c = { type: "ewma" }) {
   };
   type.onchange = () => { buildLib(); sync(); nameTip(); };
   row.append(type, lamL, lam, lim, kL, k, libBox, info, resL, del);
-  row.read = () => {
+  row.read = (strict) => {
     const residual = !resL.classList.contains("hidden") && res.checked;
     if (type.value.startsWith("lib:")) {
       const params = {}; libParams.forEach(w => { params[w.pname] = w.input.get(); });
       return { type: "library", method: type.value.slice(4), params, residual };
     }
-    return { type: type.value, lambda: +lam.value, limits: lim.value, k: +k.value, residual };
+    return { type: type.value, lambda: simNum(lam, strict, "λ"), limits: lim.value, k: simNum(k, strict, "k"), residual };
   };
   row.sync = sync; buildLib(c.params); sync(); nameTip();
   $("charts").append(row);
 }
-const readCharts = () => [...$("charts").children].map(r => r.read());
+// strict（计算时）：必填的数字框空着就报“请填写 xx”；不 strict（显示、保存设置时）：空框读成 undefined，不报错
+const simNum = (id, strict, label) => (strict ? numReq(id, undefined, label) : numIn(id, undefined));
+const readCharts = (strict) => [...$("charts").children].map(r => r.read(strict));
 
 // ---------------------------------------------------------------- 表单
 function syncForm() {
@@ -137,16 +139,18 @@ function applyPreset(p) {
   syncForm();
 }
 
-function base() {
+// strict 见 simNum：计算前调用 base(true) / faultBase(true)，空框报错贴到框旁；其他页只读设置时不传
+function base(strict) {
+  const n = (id) => simNum(id, strict);
   return {
-    process: { model: $("model").value, phi: +$("phi").value, noise: $("noise").value, df: +$("df").value,
-               gamma_shape: +$("gamma_shape").value, lognorm_sigma: +$("lognorm_sigma").value,
-               dim: +$("dim").value, corr: +$("corr").value, corr_type: $("corr_type").value, shift_dir: $("shift_dir").value },
-    charts: readCharts(), target_arl0: +$("target").value, seed: +$("seed").value,
+    process: { model: $("model").value, phi: n("phi"), noise: $("noise").value, df: n("df"),
+               gamma_shape: n("gamma_shape"), lognorm_sigma: n("lognorm_sigma"),
+               dim: n("dim"), corr: n("corr"), corr_type: $("corr_type").value, shift_dir: $("shift_dir").value },
+    charts: readCharts(strict), target_arl0: n("target"), seed: n("seed"),
   };
 }
-const faultBase = () => {
-  const f = { type: $("ftype").value, tau: +$("tau").value, drift_period: +$("drift_period").value };
+const faultBase = (strict) => {
+  const f = { type: $("ftype").value, tau: simNum("tau", strict), drift_period: simNum("drift_period", strict) };
   // 新故障库的附加参数（由 /api/faults 目录动态生成的输入框）
   document.querySelectorAll("#faultExtra [data-fkey]").forEach(inp => {
     const k = inp.dataset.fkey, v = inp.value.trim();
@@ -155,7 +159,7 @@ const faultBase = () => {
     // 不会静默移到别的变量（以前 1.5 会被截成 1）
     if (k === "vars") f.vars = v.split(/[,，\s]+/).filter(Boolean).map(x => Number(x) - 1);
     else if (k === "var_deltas") f.var_deltas = v.split(/[,，\s]+/).filter(Boolean).map(Number);
-    else f[k] = +v;
+    else f[k] = Number(v);
   });
   return f;
 };
@@ -198,9 +202,10 @@ $("runPath").onclick = async () => {
   const btn = $("runPath"), msg = $("pathMsg");
   busy(btn, msg, "正在校准控制限并生成数据……");
   try {
-    const f = faultBase(); f.delta = +$("delta").value;
-    const res = await post("/api/path", { ...base(), fault: f, length: +$("length").value });
-    lastPath = res; btn.disabled = false; $("csv").disabled = false;
+    const f = faultBase(true); f.delta = numReq("delta");
+    const req = { ...base(true), fault: f, length: numReq("length") };
+    const res = await post("/api/path", req);
+    lastPath = res; lastPath._seed = req.seed; btn.disabled = false; $("csv").disabled = false;
     msg.textContent = res.note;
     const out = $("pathOut"); out.innerHTML = "";
     out.append(el("p", { class: "small" }, `过程 ${res.process} · 故障 ${res.fault}` + (res.tau ? ` · 橙色虚线为故障起点 τ=${res.tau}` : "")));
@@ -232,8 +237,8 @@ $("saveDs").onclick = async () => {
   const btn = $("saveDs"), msg = $("pathMsg");
   busy(btn, msg, "正在生成数据集……");
   try {
-    const f = faultBase(); f.delta = +$("delta").value;
-    const res = await post("/api/data/simulate", { ...base(), fault: f, length: +$("length").value });
+    const f = faultBase(true); f.delta = numReq("delta");
+    const res = await post("/api/data/simulate", { ...base(true), fault: f, length: numReq("length") });
     setDatasets(res.datasets); btn.disabled = false;
     msg.textContent = `已存为数据集“${res.dataset.name}”（${res.dataset.rows} 行），可在“数据”“控制图”“过程能力”“假设检验”页使用。`;
   } catch (e) { fail(btn, msg, e); }
@@ -244,16 +249,21 @@ $("csv").onclick = () => {
   const xs = lastPath.dim > 1 ? Array.from({ length: lastPath.dim }, (_, j) => "x" + (j + 1)) : ["x"];
   const head = ["t", ...xs, ...lastPath.charts.map(c => c.name)];
   const rows = lastPath.x.map((v, i) => [i + 1, ...(Array.isArray(v) ? v : [v]), ...lastPath.charts.map(c => c.stat[i])].join(","));
-  const meta = `# 过程 ${lastPath.process}; 故障 ${lastPath.fault}; 种子 ${$("seed").value}; 控制限 ` +
+  // 种子写生成这条数据时用的（lastPath.seed，后端回传；老版本没有就用当时请求里的），不读输入框的当前值
+  const meta = `# 过程 ${lastPath.process}; 故障 ${lastPath.fault}; 种子 ${lastPath.seed ?? lastPath._seed ?? ""}; 控制限 ` +
                lastPath.charts.map(c => `${c.name}=${c.h.toFixed(4)}`).join(" ");
   const blob = new Blob(["﻿" + [meta, head.map(h => `"${h}"`).join(","), ...rows].join("\n")], { type: "text/csv" });
-  const a = el("a", { href: URL.createObjectURL(blob), download: "spc_simulated_path.csv" }); a.click();
+  if (typeof saveFile === "function") saveFile(blob, "spc_simulated_path.csv");
+  else { const a = el("a", { href: URL.createObjectURL(blob), download: "spc_simulated_path.csv" }); a.click(); }
 };
+
+// 带 field 的报错：贴到对应的输入框旁（标签里写的是“偏移量 δ（逗号分隔）”，报错文字里没有 δ，按文字对不上）
+function simFieldErr(text, field) { const e = new Error(typeof tr === "function" ? tr(text) : text); e.field = field; return e; }
 
 // ---------------------------------------------------------------- 蒙特卡洛 ARL（参数已知 / 估计参数）
 function phase1Req() {
-  return { m: +$("p1m").value, n: +$("p1n").value, sigma_est: $("p1est").value, limits: $("p1lim").value,
-           eps: +$("p1eps").value, p: +$("p1p").value };
+  return { m: numReq("p1m"), n: numReq("p1n"), sigma_est: $("p1est").value, limits: $("p1lim").value,
+           eps: numReq("p1eps"), p: numReq("p1p") };
 }
 // 比较几张控制图时，估计参数模式默认用“调整到 AARL = 目标”：代入法下各图实际的在控水平不同，比失控 ARL 不公平。
 // 你自己改过“控制限”以后就不再替你改。
@@ -377,8 +387,10 @@ function renderEstimated(res, out) {
 $("runArl").onclick = async () => {
   const btn = $("runArl"), msg = $("arlMsg");
   const deltas = $("deltas").value.split(/[,，\s]+/).filter(Boolean).map(Number);
-  if (!deltas.length || deltas.some(isNaN)) return fail(btn, msg, new Error("偏移量请用逗号分隔的数字"));
-  const f = faultBase(); if (f.type === "none") f.type = "mean_shift";
+  if (!deltas.length || deltas.some(isNaN)) return fail(btn, msg, simFieldErr("偏移量请用逗号分隔的数字", "deltas"));
+  let f;
+  try { f = faultBase(true); } catch (e) { return fail(btn, msg, e); }   // 空着的必填框：报错贴到框旁
+  if (f.type === "none") f.type = "mean_shift";
   f.deltas = deltas;
   const prec = $("precision").value, [n_cal, n_val, n_oc] = SIZES[prec];
   const est = $("arlMode").value === "estimated";
@@ -388,14 +400,14 @@ $("runArl").onclick = async () => {
     const out = $("arlOut");
     if (est) {
       // 估计参数模式可能要算几分钟：走后台任务（有进度、能取消；计算量超过上限时服务器直接说明）
-      const estReq = { ...base(), fault: f, precision: prec, phase1: phase1Req() };
+      const estReq = { ...base(true), fault: f, precision: prec, phase1: phase1Req() };
       const res = await (typeof runJob === "function" ? runJob("arl_estimated", "/api/arl_estimated", estReq, msg) : post("/api/arl_estimated", estReq));
       btn.disabled = false;
       msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type} · 估计参数（第一阶段 m = ${res.settings.m}）`;
       out.innerHTML = ""; renderEstimated(res, out);
       return;
     }
-    const arlReq = { ...base(), fault: f, n_cal, n_val, n_oc, steady: $("arlSteady").value, ml_reps: +$("mlReps").value };
+    const arlReq = { ...base(true), fault: f, n_cal, n_val, n_oc, steady: $("arlSteady").value, ml_reps: numReq("mlReps") };
     const res = await (typeof runJob === "function" ? runJob("arl", "/api/arl", arlReq, msg) : post("/api/arl", arlReq));
     btn.disabled = false;
     msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type}` + (res.tau > 1 ? `，τ=${res.tau}` : "") +
@@ -406,18 +418,23 @@ $("runArl").onclick = async () => {
 
 $("runP1Size").onclick = async () => {
   const btn = $("runP1Size"), msg = $("arlMsg"), out = $("arlOut");
-  const b = base();
+  let b, p1, level;
+  try { b = base(true); p1 = phase1Req(); level = numReq("p1level"); } catch (e) { return fail(btn, msg, e); }
   if (!b.charts.length) return fail(btn, msg, new Error("请先选择至少一个控制图"));
   busy(btn, msg, "正在为每个控制图搜索第一阶段样本量……");
   const rows = [];
+  let nOk = 0, lastErr = null;
   for (const c of b.charts) {
     try {
       const sizeReq = { process: b.process, chart: c, target_arl0: b.target_arl0, seed: b.seed,
-        phase1: phase1Req(), criterion: $("p1crit").value, level: +$("p1level").value, precision: $("precision").value === "fine" ? "std" : "fast" };
+        phase1: p1, criterion: $("p1crit").value, level, precision: $("precision").value === "fine" ? "std" : "fast" };
       const r = await (typeof runJob === "function" ? runJob("phase1_size", "/api/phase1_size", sizeReq, msg) : post("/api/phase1_size", sizeReq));
       rows.push([r.chart, r.criterion_zh, r.m == null ? "未找到" : String(r.m), r.note, `${r.seconds} 秒`]);
-    } catch (e) { rows.push([c.method || c.type, "—", "—", e.message, "—"]); }
+      nOk++;
+    } catch (e) { lastErr = e; rows.push([c.method || c.type, "—", "—", e.message, "—"]); }
   }
+  // 所有控制图都没算成：按失败处理（已有的结果标“这次没算成”），不把一张全是报错的表当成新结果
+  if (!nOk) return fail(btn, msg, lastErr || new Error("没有算成"));
   btn.disabled = false; msg.textContent = "第一阶段样本量建议（按当前控制限方法与 σ 估计）";
   out.innerHTML = "";
   out.append(table(["控制图", "准则", "最小 m", "说明", "用时"], rows),
@@ -429,12 +446,12 @@ $("runP1Size").onclick = async () => {
 $("runVsi").onclick = async () => {
   const btn = $("runVsi"), msg = $("vsiMsg"), out = $("vsiOut");
   const deltas = $("vsiDeltas").value.split(/[,，\s]+/).filter(Boolean).map(Number);
-  if (!deltas.length || deltas.some(isNaN)) return fail(btn, msg, new Error("偏移量请用逗号分隔的数字"));
+  if (!deltas.length || deltas.some(isNaN)) return fail(btn, msg, simFieldErr("偏移量请用逗号分隔的数字", "vsiDeltas"));
   busy(btn, msg, "正在计算……");
   try {
-    const res = await post("/api/vsi", { chart: $("vsiChart").value, lam: +$("vsiLam").value, w: +$("vsiW").value,
-      target_arl0: +$("vsiTarget").value, n0: +$("vsiN0").value, n1: +$("vsiN1").value, n2: +$("vsiN2").value,
-      d1: +$("vsiD1").value, d2: +$("vsiD2").value, match: $("vsiMatch").value === "1", deltas, n_sim: +$("vsiSim").value, seed: +$("seed").value });
+    const res = await post("/api/vsi", { chart: $("vsiChart").value, lam: numReq("vsiLam"), w: numReq("vsiW"),
+      target_arl0: numReq("vsiTarget"), n0: numReq("vsiN0"), n1: numReq("vsiN1"), n2: numReq("vsiN2"),
+      d1: numReq("vsiD1"), d2: numReq("vsiD2"), match: $("vsiMatch").value === "1", deltas, n_sim: numReq("vsiSim"), seed: numReq("seed") });
     btn.disabled = false; msg.textContent = "";
     const s = res.settings; out.innerHTML = "";
     out.append(el("p", { class: "small" }, `h = ${fmt(s.h, 4)} · w = ${fmt(s.w, 3)} · d1 = ${fmt(s.d1, 4)}，d2 = ${fmt(s.d2, 3)} · n1 = ${s.n1}，n2 = ${s.n2}（固定方案 n0 = ${s.n0}）`

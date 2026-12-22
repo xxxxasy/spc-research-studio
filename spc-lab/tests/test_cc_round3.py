@@ -552,9 +552,9 @@ const svgTexts = (root) => root.querySelectorAll("text").map(t => t.textContent)
 const out = {};
 out.boxes = $("ccRuleList").querySelectorAll("input").filter(i => i.getAttribute("type") === "checkbox").length;
 out.weTicked = [1,2,3,4,5,6,7,8].filter(t => $("ccR" + t).checked);
-$("ccRules").value = "nelson"; $("ccRules").dispatchEvent(new Event("change"));
+$("ccRules").value = "nelson"; $("ccRules").dispatchEvent(new Event("change", { bubbles: true }));
 out.nelsonTicked = [1,2,3,4,5,6,7,8].filter(t => $("ccR" + t).checked).length;
-$("ccR3").checked = false; $("ccR3").dispatchEvent(new Event("change"));
+$("ccR3").checked = false; $("ccR3").dispatchEvent(new Event("change", { bubbles: true }));
 out.custom = $("ccRules").value;
 $("ccR2_n").value = "7";
 out.req = rulesRequest();
@@ -649,7 +649,7 @@ await ccRunNow(); await tick();
 out.iterEnabled = !$("ccIterate").disabled;
 const hot = $("ccOut").querySelectorAll("circle").filter(c => c.getAttribute("class") === "ccpt");
 out.hot = hot.length;
-hot[7].dispatchEvent(new Event("click"));
+hot[7].dispatchEvent(new Event("click", { bubbles: true }));
 out.menu = !!$("ccPointBox");
 $("ccAnnText").value = "换刀"; $("ccAnnAdd").click(); await tick();
 out.anns = CC.annotations;
@@ -658,7 +658,7 @@ out.lastCall = calls.filter(c => c.u === "/api/stats/chart").pop().b.annotations
 out.registered = registered.length && registered[registered.length - 1].r.annotations;
 // 剔除第 41 点（离群点）
 const hot2 = $("ccOut").querySelectorAll("circle").filter(c => c.getAttribute("class") === "ccpt");
-hot2[40].dispatchEvent(new Event("click"));
+hot2[40].dispatchEvent(new Event("click", { bubbles: true }));
 $("ccPointEx").click(); await tick(); await tick();
 const last = posted.filter(p => p.url === "/api/stats/chart").pop().body;
 out.exclude = last.exclude; out.annSent = last.annotations;

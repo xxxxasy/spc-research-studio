@@ -82,11 +82,16 @@ const RULE_TPL = {
   7: ["连续 {n} 点在 ±{k}σ 以内", "{n} points in a row within ±{k}σ"],
   8: ["连续 {n} 点在 ±{k}σ 以外（两侧均可）", "{n} points in a row beyond ±{k}σ (either side)"],
 };
-function ruleValue(t, name) {
+// strict：计算时用。框里填了不是数字的东西（浏览器报 badInput，value 读出来是空串）时报错贴到框旁，不再静默换成默认值；
+// 空着才用这条规则的默认值。
+function ruleValue(t, name, strict) {
   const e = $(`ccR${t}_${name}`);
+  const bad = () => { const err = new Error(T_(`判异规则 ${t} 的参数 ${name} 须为数字`, `Rule ${t}: parameter ${name} must be a number`)); err.field = e.id; err.input = e; throw err; };
+  if (e && strict && e.validity && e.validity.badInput) bad();
   if (!e || String(e.value).trim() === "") return ruleDefault(t, name);
   const v = Number(e.value);
-  return Number.isFinite(v) ? v : ruleDefault(t, name);
+  if (!Number.isFinite(v)) { if (strict) bad(); return ruleDefault(t, name); }
+  return v;
 }
 function presetValue() { const v = $("ccRules").value; return RULE_PRESETS[v] ? v : "we"; }
 function buildRuleList() {
@@ -137,7 +142,7 @@ function rulesRequest() {
   const out = { rules: v === "custom" ? tickedRules() : v };
   const params = {};
   for (let t = 1; t <= 8; t++) Object.keys(RULE_PARAMS[t]).forEach(k => {
-    const x = ruleValue(t, k);
+    const x = ruleValue(t, k, true);
     if (x !== ruleDefault(t, k, v)) (params[t] = params[t] || {})[k] = x;   // 与该预设自己的默认值比较（后端同一口径）
   });
   if (Object.keys(params).length) out.rule_params = params;
@@ -268,7 +273,7 @@ function ccRequest() {
   if (k !== "mv") need(req.column, k === "attr" ? "请选择计数列（不合格品数或缺陷数）" : "请选择数据列", "col");
   if (grouped) {
     if ($("ccSubMode").value === "column") { req.by = $("ccBy").value; need(req.by, "请选择子组列（或改成“每几行一个子组”）", "by"); }
-    else { req.size = +$("ccSize").value; if (k !== "mv") req.partial = $("ccPartial").value; }
+    else { req.size = numReq("ccSize"); if (k !== "mv") req.partial = $("ccPartial").value; }
     if (k === "sub" || k === "tw") req.method = $("ccMethod").value;
   }
   if (k === "var" || k === "sub" || k === "tw") {
@@ -276,18 +281,30 @@ function ccRequest() {
     if (req.transform === "boxcox" && numOrNull("ccLambda") !== null) req.lambda = numOrNull("ccLambda");
   }
   if (CC.missing === "connect" && !grouped && (k === "var" || k === "tw")) req.missing = "connect";
-  if (chart === "ewma") { req.lam = +$("ccLam").value; req.L = +$("ccLw").value; }
-  if (chart === "cusum") { req.k = +$("ccK").value; req.h = +$("ccH").value; req.fir = +$("ccFir").value; }
-  if (chart === "ma") req.span = +$("ccSpan").value;
+  // 空框不再当成 0：必填参数空着就报“请填写 xx”并贴到框旁
+  if (chart === "ewma") { req.lam = numReq("ccLam"); req.L = numReq("ccLw"); }
+  if (chart === "cusum") { req.k = numReq("ccK"); req.h = numReq("ccH"); req.fir = numReq("ccFir"); }
+  if (chart === "ma") req.span = numReq("ccSpan");
   if (k === "rare") { req.event_input = $("ccEventInput").value; if (chart === "g") req.g_limits = $("ccGLimits").value; else req.t_dist = $("ccTDist").value; }
-  if (k === "np") { const th = numOrNull("ccTheta0"); if (th !== null) req.theta0 = th; req.alpha = +$("ccAlpha").value; }
+  if (k === "np") { const th = numOrNull("ccTheta0"); if (th !== null) req.theta0 = th; req.alpha = numReq("ccAlpha"); }
   if (k === "zmr") { req.by = $("ccPart").value; req.sigma_by = $("ccSigmaBy").value; }
   if (k === "attr" && chart !== "c") {
     if ($("ccNMode").value === "column") { req.size_column = $("ccNCol").value; need(req.size_column, "请选择样本量列（每个点的样本量或检验单位数）", "nCol"); }
-    else req.size = +$("ccN").value;
+    else req.size = numReq("ccN");
   }
   if (k === "zmr") need($("ccPart").value, "请选择品种列", "part");
-  if (k === "pareto") { if ($("ccCount").value) req.count_column = $("ccCount").value; req.other_after = +$("ccOther").value; }
+  if (k === "pareto") { if ($("ccCount").value) req.count_column = $("ccCount").value; req.other_after = numReq("ccOther"); }
+  // 同一列不能既当数据列又当子组列 / 品种列 / 样本量列 / 频数列 / 标签列（和统计分析页的同列检查一样，报错贴到后选的那个框）
+  const dataCols = req.column ? [req.column] : (req.columns || []);
+  const roles = [[req.by, k === "zmr" ? T_("品种列", "part column") : T_("子组列", "subgroup column"), k === "zmr" ? "part" : "by"],
+    [req.size_column, T_("样本量列", "sample-size column"), "nCol"], [req.count_column, T_("频数列", "count column"), "count"],
+    [req.label, T_("标签列", "label column"), "label"]].filter(r => r[0]);
+  roles.forEach(([c, name, field], i) => {
+    if (dataCols.includes(c)) { const e = new Error(T_(`数据列和${name}选了同一列“${c}”：同一列不能既当数据又当${name}。请另选一列。`,
+      `The data column and the ${name} are the same column “${c}”. One column cannot be both. Choose another column.`)); e.field = field; throw e; }
+    const j = roles.findIndex((r, q) => q < i && r[0] === c);
+    if (j >= 0) { const e = new Error(T_(`${roles[j][1]}和${name}选了同一列“${c}”：请另选一列。`, `The ${roles[j][1]} and the ${name} are the same column “${c}”. Choose another column.`)); e.field = field; throw e; }
+  });
   // 标注和剔除记录跟着同一个数据集、同一列、同一种图走；换了就清空
   const key = [req.dataset, chart, req.column || (req.columns || []).join("+")].join("|");
   if (key !== CC.annKey) { CC.annotations = []; CC.annKey = key; CC.log = []; }
@@ -336,7 +353,8 @@ function ccPlot(p, opts = {}) {
   }
   // 第一阶段 / 第二阶段（图上直接写明）
   const mode = opts.phase || "phase1";
-  if (p.phase1 && p.phase1 < n) {
+  // 给定全部参数（mode = known）时整张图都是第二阶段：即使面板里带着 phase1 也不画分界（以前先看 phase1 再看 mode）
+  if (mode !== "known" && p.phase1 && p.phase1 < n) {
     const xb = X(p.phase1 - 0.5);
     svg.append(svgEl("rect", { x: xb, y: T, width: W - R - xb, height: H - T - B, fill: "var(--orange)", "fill-opacity": 0.06 }));
     svg.append(svgEl("line", { x1: xb, x2: xb, y1: T, y2: H - B, stroke: "var(--orange)", "stroke-dasharray": "4 3" }));
@@ -502,7 +520,7 @@ function estRows(r) {
   if (e.n_subgroups) add("子组数", e.n_subgroups);
   if (e.subgroup_size_range) add("子组大小", e.subgroup_size_range[0] === e.subgroup_size_range[1] ? e.subgroup_size_range[0] : e.subgroup_size_range.join("–"));
   if (e.n_points) add("点数", e.n_points);
-  if (e.phase1) add(ccUnit(r) === "子组" ? "估计控制限所用的子组" : "估计控制限所用的点", `前 ${e.phase1} 个`);
+  if (e.phase1 && phaseMode(r) !== "known") add(ccUnit(r) === "子组" ? "估计控制限所用的子组" : "估计控制限所用的点", `前 ${e.phase1} 个`);
   if (e.n_excluded) add("剔除的点数", e.n_excluded);
   if (e.n_stages) add("阶段数", e.n_stages);
   if (e.lag1 !== undefined && e.lag1 !== null) add("一阶自相关", e.lag1);
@@ -568,7 +586,7 @@ function renderCc(r, out, opts = {}) {
   });
   if (r.panels.some(p => !p.constant_limits)) out.append(el("p", { class: "small" }, "控制限随样本量变化（标 * 的数值是最后一个点的控制限）。"));
   ccNotices(r, out, interactive);
-  out.append(table(["项目", "值"], estRows(r)));
+  out.append(table(["项目", "值"], estRows(r), { wrap: [1] }));
   const p0 = r.panels[0];
   if (p0 && p0.stages && p0.stages.length > 1) {
     out.append(el("h3", {}, "各阶段的控制限"));
@@ -585,7 +603,7 @@ function renderCc(r, out, opts = {}) {
   if (ct.length) {
     out.append(el("h3", {}, "T² 报警的变量贡献（前 3 位）"));
     out.append(table(["子组", "贡献最大的变量（占 T² 的比例）"],
-      ct.slice(0, 20).map(c => [c.label, c.top.map(t => `${t.var} ${t.share === null || t.share === undefined ? "—" : fmt(100 * t.share, 3) + "%"}`).join("；")])));
+      ct.slice(0, 20).map(c => [c.label, c.top.map(t => `${t.var} ${t.share === null || t.share === undefined ? "—" : fmt(100 * t.share, 3) + "%"}`).join("；")]), { wrap: [1] }));
   }
   ccLogTable(out, interactive ? CC.log : (r.rounds || []).map(x => ({ src: "auto", ...x })));
   if (anns.length) {
@@ -653,9 +671,9 @@ function ccNotices(r, out, interactive) {
 function ccGoForecast(r) {
   if (!$("fcDs")) return false;
   const ds = ccDs && ccDs.id;
-  if (ds && [...$("fcDs").options].some(o => o.value === ds)) { $("fcDs").value = ds; $("fcDs").dispatchEvent(new Event("change")); }
+  if (ds && [...$("fcDs").options].some(o => o.value === ds)) { $("fcDs").value = ds; $("fcDs").dispatchEvent(new Event("change", { bubbles: true })); }
   if ($("fcCol") && [...$("fcCol").options].some(o => o.value === r.input.column)) $("fcCol").value = r.input.column;
-  if ($("fcModel")) { $("fcModel").value = "arima"; $("fcModel").dispatchEvent(new Event("change")); }
+  if ($("fcModel")) { $("fcModel").value = "arima"; $("fcModel").dispatchEvent(new Event("change", { bubbles: true })); }
   goPage("forecast");
   if ($("fcRun")) setTimeout(() => $("fcRun").click(), 50);
   return true;
@@ -745,6 +763,7 @@ function ccSetAnnotations(list) {
     CC.req = { ...CC.req };
     if (CC.annotations.length) CC.req.annotations = CC.last.annotations; else delete CC.req.annotations;
     if (typeof recordCall === "function") recordCall("/api/stats/chart", CC.req);
+    if (typeof ResultState !== "undefined" && ResultState.setRequest) ResultState.setRequest("cc", "/api/stats/chart", CC.req);
   }
   if (typeof recordResult === "function") recordResult("/api/stats/chart", CC.last);
   if (typeof registerPageResult === "function") registerPageResult("cc", CC.req, CC.last);
@@ -804,6 +823,7 @@ async function ccRunNow() {
       if ((r.excluded_points || []).length) req2.exclude = $("ccExclude").value;
       req = req2;
       if (typeof recordCall === "function") recordCall("/api/stats/chart", req);
+      if (typeof ResultState !== "undefined" && ResultState.setRequest) ResultState.setRequest("cc", "/api/stats/chart", req);
     } else if (CC.pendingLog) {
       if (!CC.log.length && prev) CC.log.push({ excluded_new: [], n_excluded: (prev.excluded_points || []).length, limits: lastLimits(prev) });
       CC.log.push({ excluded_new: CC.pendingLog.excluded_new, n_excluded: (r.excluded_points || []).length, limits: lastLimits(r) });

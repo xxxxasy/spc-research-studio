@@ -351,7 +351,7 @@ function msaRequest() {
   if (k === "hotelling" || k === "pca") {
     req.method = k; req.columns = [...$("msaCols").selectedOptions].map(o => o.value);
     req.phase = $("msaPhase").value; req.alpha = numIn("msaAlpha", 0.0027);
-    if (req.phase === "phase2") req.ref_rows = +$("msaRef").value;
+    if (req.phase === "phase2") req.ref_rows = numReq("msaRef");   // 空框不当成 0
     if ($("msaLabel").value) req.label = $("msaLabel").value;
     if (k === "hotelling") { req.cov = $("msaCov").value; if (req.phase === "phase1") req.iterate = numIn("msaIter", 0); }
     else { req.n_components = $("msaNc").value || "auto"; req.var_target = numIn("msaVar", 0.85); }
@@ -374,7 +374,7 @@ function msaRequest() {
   }
   if (k === "type1") {
     Object.assign(req, { column: $("msaOy").value, reference: optNum("msaOref"), tolerance: optNum("msaOtol"), lsl: optNum("msaOlsl"),
-                         usl: optNum("msaOusl"), resolution: optNum("msaOres"), k_pct: numIn("msaOk", 20), width: +$("msaOw").value });
+                         usl: optNum("msaOusl"), resolution: optNum("msaOres"), k_pct: numIn("msaOk", 20), width: numReq("msaOw") });
     return ["/api/stats/gage_type1", req];
   }
   if (k === "gauge") {
@@ -440,14 +440,14 @@ function msaInit() {
     const cur = DATASETS.find(d => d.id === $("msaDs").value);
     if (cur && cur.meta && cur.meta.sample === false) return;
     const d = DATASETS.find(x => want.test(x.name));
-    if (d && (!cur || /示例/.test(cur.name))) { $("msaDs").value = d.id; $("msaDs").dispatchEvent(new Event("change")); }
+    if (d && (!cur || /示例/.test(cur.name))) { $("msaDs").value = d.id; $("msaDs").dispatchEvent(new Event("change", { bubbles: true })); }
   });
   $("msaRun").onclick = msaRun;
   msaShow();
   document.addEventListener("pageshown", e => {
     if (e.detail.name !== "msa" || !e.detail.first) return;
     const d = DATASETS.find(x => /三变量/.test(x.name));
-    if (d) { $("msaDs").value = d.id; $("msaDs").dispatchEvent(new Event("change")); }
+    if (d) { $("msaDs").value = d.id; $("msaDs").dispatchEvent(new Event("change", { bubbles: true })); }
   });
 }
 if (typeof document !== "undefined") msaInit();

@@ -110,8 +110,17 @@ def _num(d: Dict[str, Any], key: str, default, lo=None, hi=None, kind=float, lab
         name = label + " "      # “训练样本 N 须在……”：以字母、符号结尾的名字后面空一格
     v = d.get(key, default)
     try:
-        v = kind(v)
-    except (TypeError, ValueError):
+        if kind is int:
+            # 整数字段：2.7 不再被 int() 悄悄截成 2，而是报“须为整数”；"3"、3.0 这样本来就是整数的照收
+            if isinstance(v, bool):
+                raise ValueError
+            f = float(v)
+            if not math.isfinite(f) or not f.is_integer():
+                raise ValueError
+            v = int(f)
+        else:
+            v = kind(v)
+    except (TypeError, ValueError, OverflowError):
         raise InputError(f"{name}须为{'整数' if kind is int else '数字'}", field=key)
     if kind is float and (v != v or v in (float("inf"), float("-inf"))):
         raise InputError(f"{name}须为数字", field=key)
@@ -416,7 +425,7 @@ def path_demo(req: Dict[str, Any]) -> Dict[str, Any]:
                     "calibration_arl0": cal["calibration_arl0"], "n_cal": n_cal})
     res = {"process": process.label(), "fault": fault.label(), "tau": fault.tau if fault.type != "none" else None,
             "x": [round(float(v), 5) for v in x] if x.ndim == 1 else [[round(float(v), 5) for v in row] for row in x],
-            "dim": process.dim, "charts": out, "target_arl0": target,
+            "dim": process.dim, "charts": out, "target_arl0": target, "seed": seed, "length": length,
             "note": "控制限按目标 ARL₀ 用蒙特卡洛校准（同一过程、无故障）；这只是一条路径，报警早晚有偶然性，比较方法请看蒙特卡洛 ARL。"}
     res["interpretation"] = interpret.path_demo(res)
     return res

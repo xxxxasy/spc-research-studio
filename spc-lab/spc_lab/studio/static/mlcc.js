@@ -19,7 +19,8 @@ function mlccParam(p) {
   else {
     const a = { type: "number", value: p.default, step: p.kind === "int" ? "1" : "any" };
     if (p.lo !== null && p.lo !== undefined) a.min = p.lo; if (p.hi !== null && p.hi !== undefined) a.max = p.hi;
-    inp = el("input", a); inp.get = () => +inp.value;
+    // 空着 = 用这个方法的默认值（不发给后端）；不再把空框当成 0
+    inp = el("input", a); inp.get = () => numIn(inp, undefined);
   }
   inp.setAttribute("id", id);
   wrap.append(inp); wrap.pname = p.name; wrap.input = inp;
@@ -32,7 +33,9 @@ function mlccBuild(host) {
   box.append(el("p", { class: "small" }, "用第一阶段的数据训练一个只认识“正常”的模型，新观测越不像训练数据，异常分越大；异常分可再做 EWMA 平滑。" +
     "控制限用第一阶段里模型没见过的“保留样本”的异常分，按目标 ARL₀ 用自助法定出来。适合非正态、变量间有非线性关系的数据。"));
   const grid = el("div", { class: "grid2" });
-  const left = el("div"), right = el("div", { id: "mlccOut" });
+  // 右栏包一层：结果上方的“旧结果/本结果”提示条插在 mlccOut 前面时仍在右栏里，不会变成 grid 的一个格子把结果挤到左栏
+  const left = el("div"), right = el("div", { class: "mlcc-right" }), out = el("div", { id: "mlccOut" });
+  right.append(out);
   const f = (id, label, input) => { const d = el("div"); d.append(el("label", { for: id }, label), input); return d; };
   const ds = el("select", { id: "mlccDs" }), cols = el("select", { id: "mlccCols", multiple: "", size: "5" });
   const meth = el("select", { id: "mlccMethod" }), info = el("p", { class: "small", id: "mlccInfo" }), pbox = el("div", { class: "pgrid", id: "mlccParams" });
@@ -47,9 +50,10 @@ function mlccBuild(host) {
   row.append(f("mlccPhase1", "第一阶段行数", p1), f("mlccHold", "其中保留不训练的比例（定控制限用）", hold));
   const row2 = el("div", { class: "row" });
   row2.append(f("mlccArl0", "目标 ARL₀", arl), f("mlccPaths", "自助法路径数", paths), f("mlccSeed", "随机种子", seed));
+  const holdNote = el("p", { class: "small", id: "mlccHoldNote" }, "保留比例填 0：不留样本，控制限改用训练样本自己的异常分来定（kNN、核密度用留一法，随机森林用袋外估计，其余方法是样本内分数，误报通常偏多）。");
   const act = el("div", { class: "actions" }); act.append(run);
-  left.append(row, row2, act, msg);
-  right.append(el("p", { class: "small" }, "选好数据和方法后点“训练并监控”。"));
+  left.append(row, holdNote, row2, act, msg);
+  out.append(el("p", { class: "small" }, "选好数据和方法后点“训练并监控”。"));
   grid.append(left, right);
   box.append(grid);
   host.append(box);
@@ -117,10 +121,10 @@ function mlccSettingsText(r) {
 
 function mlccRequest() {
   const req = { dataset: mlccDs && mlccDs.id, columns: [...$("mlccCols").selectedOptions].map(o => o.value), method: $("mlccMethod").value, params: {} };
-  [...$("mlccParams").children].forEach(w => { if (w.pname) req.params[w.pname] = w.input.get(); });
-  if ($("mlccPhase1").value !== "") req.phase1 = +$("mlccPhase1").value;
-  req.holdout = +$("mlccHold").value;
-  if ($("mlccArl0").value !== "") req.target_arl0 = +$("mlccArl0").value;
+  [...$("mlccParams").children].forEach(w => { if (w.pname) { const v = w.input.get(); if (v !== undefined) req.params[w.pname] = v; } });
+  const p1 = numIn("mlccPhase1", undefined); if (p1 !== undefined) req.phase1 = p1;
+  req.holdout = numIn("mlccHold", 0.3);
+  const a0 = numIn("mlccArl0", undefined); if (a0 !== undefined) req.target_arl0 = a0;
   req.n_paths = numIn("mlccPaths", 2000);
   req.seed = numIn("mlccSeed", 0);
   return req;
@@ -128,8 +132,10 @@ function mlccRequest() {
 
 async function mlccRun() {
   const btn = $("mlccRun"), msg = $("mlccMsg"), req = mlccRequest();
-  if (!req.dataset) { msg.className = "msg err"; msg.textContent = "请先选择数据集"; return; }
-  if (!req.columns.length) { msg.className = "msg err"; msg.textContent = "请至少选一个变量列"; return; }
+  // 没选数据或列：和后端报错一样走 fail()，已有的结果标“这次没算成”，红字贴到对应的框
+  const need = (text, field) => { const e = new Error(tr(text)); e.field = field; fail(btn, msg, e); };
+  if (!req.dataset) { need("请先选择数据集", "mlccDs"); return; }
+  if (!req.columns.length) { need("请至少选一个变量列", "mlccCols"); return; }
   busy(btn, msg, "正在训练模型并用自助法定控制限……");
   try {
     const r = await post("/api/ml/monitor", req);

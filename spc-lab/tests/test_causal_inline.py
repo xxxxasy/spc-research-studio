@@ -53,7 +53,7 @@ global.fetch = (url, opt) => fetch0(url, opt).then(res => {
   });
 });
 const tab = el("section", { class: "tab", id: "tab-causal" }); const cb = el("div", { id: "causalBox" }); tab.append(cb); document.body.append(tab);
-const P = (type, target, x, y) => { const ev = new Event(type, { clientX: x, clientY: y, pointerId: 1 }); target.dispatchEvent(ev); };
+const P = (type, target, x, y) => { const ev = new Event(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1 }); target.dispatchEvent(ev); };
 const svgOf = () => $("causalGraph").querySelector("svg");
 const nodeEl = (n) => svgOf().querySelector(`[data-node=${n}]`);
 const labels = () => svgOf().querySelectorAll(".clabel");
@@ -136,14 +136,14 @@ const inMode = () => $("causalAddEdge").classList.contains("on");
   // 8. 失焦保存
   coefIn().value = "-0.3";
   document.activeElement = document.body;
-  inl().querySelector("input").dispatchEvent(new Event("focusout", { relatedTarget: null }));
+  inl().querySelector("input").dispatchEvent(new Event("focusout", { bubbles: true, relatedTarget: null }));
   await tick(); await tick();
   out.blurSaved = !inl() && lastEdges().find(e => e.from === "x1").coef === -0.3 && labText("x1>x2>0") === "−0.3";
   // 焦点从系数框移到滞后框：不保存
   n0 = graphPosts().length;
   clickLabel("x1>x2>0"); await tick();
   document.activeElement = lagIn();
-  coefIn().dispatchEvent(new Event("focusout", { relatedTarget: lagIn() }));
+  coefIn().dispatchEvent(new Event("focusout", { bubbles: true, relatedTarget: lagIn() }));
   await tick();
   out.innerFocusKeeps = !!inl() && graphPosts().length === n0;
 

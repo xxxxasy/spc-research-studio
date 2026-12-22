@@ -117,13 +117,16 @@ function csSettings() {
   const box = el("div", { class: "cs-settings row" });
   const nums = ds.numeric || [];
   const mk = (id, label, node) => { const d = el("div"); d.append(el("label", { for: id }, label), node); box.append(d); return node; };
+  // 列选择按列角色标注（编号、时间、分组列不会被当成测量值自动选上）；打开时仍是这次计划用的列
   const col = mk("csCol", csT("数据列", "Column"), el("select", { id: "csCol" }));
-  nums.forEach(c => col.append(el("option", { value: c }, c))); col.value = p.column;
+  if (typeof columnSelect === "function") columnSelect(col, ds, { role: "measure" }); else nums.forEach(c => col.append(el("option", { value: c }, c)));
+  if ([...col.options].some(o => o.value === p.column)) col.value = p.column;
   const chart = mk("csChart", csT("控制图", "Chart"), el("select", { id: "csChart" }));
   CS_CHARTS.forEach(([v, zh, en]) => chart.append(el("option", { value: v }, csEn() ? en : zh))); chart.value = p.chart;
   const by = mk("csBy", csT("子组列（X̄ 图用）", "Subgroup column (X̄ charts)"), el("select", { id: "csBy" }));
-  by.append(el("option", { value: "" }, csT("（不分子组）", "(none)")));
-  (ds.columns || []).forEach(c => by.append(el("option", { value: c }, c))); by.value = p.by || "";
+  if (typeof columnSelect === "function") columnSelect(by, ds, { kind: "all", allowNone: true, noneText: csT("（不分子组）", "(none)"), role: "group" });
+  else { by.append(el("option", { value: "" }, csT("（不分子组）", "(none)"))); (ds.columns || []).forEach(c => by.append(el("option", { value: c }, c))); }
+  by.value = p.by || "";
   // 字段旁写明有效范围（2 到 总点数，和质量控制图页一样；填总点数表示没有第二阶段）；超出范围时后端拒绝并说明，不会悄悄换成别的值
   const maxP1 = p.units ? p.units : null;
   const rng = maxP1 ? `（${csT("有效范围", "valid")} 2–${maxP1}${csT("；填满则没有监控段", "; the maximum leaves no monitoring segment")}）` : "";
@@ -134,6 +137,12 @@ function csSettings() {
   again.onclick = () => {
     const req = { column: col.value, chart: chart.value, phase1: ph.value.trim() === "" ? undefined : Number(ph.value) };
     if (chart.value === "xbar_r" || chart.value === "xbar_s") req.by = by.value;
+    // 同一列不能既当数据列又当子组列（和控制图页、统计分析页的同列检查一样）
+    if (req.by && req.by === req.column) {
+      const e = new Error(csT(`数据列和子组列选了同一列“${req.column}”：同一列不能既当数据又当子组。请另选一列作子组列。`,
+        `The data column and the subgroup column are the same column “${req.column}”. Choose another subgroup column.`));
+      e.field = "csBy"; if (typeof fail === "function") fail(again, m, e); else csMsg(m, e.message, true); return;
+    }
     csRun(req, again, m);
   };
   const acts = el("div", { class: "actions" });
@@ -156,6 +165,8 @@ async function csRun(over, btn, m) {
     csRecord(r);
     csShow(r);
     if (rs) rs.done("cases");
+    // 从“改设置重新分析”点的：整块重画后保持这个折叠框打开，焦点放回“重新分析”按钮
+    if (btn) { const adv = document.querySelector(".cs-adv"); if (adv) adv.open = true; const b2 = $("csRerun"); if (b2 && b2.focus) b2.focus(); }
   } catch (e) {
     if (m) { csMsg(m, e.message, true); if (rs) rs.onFail(btn, m, e); }
     else { out.innerHTML = ""; out.append(el("p", { class: "msg err" }, e.message)); if (rs) rs.failed("cases"); }
@@ -226,7 +237,7 @@ function csGoNext(page) {
   if (page === "paper" || page === "project") { goPage(page); return; }   // 结果已登记，在那一页点“从分析结果填入”或导出
   if (typeof useDataset === "function") useDataset(id, page); else goPage(page);
   if (page === "cc") {
-    const set = (sid, v) => { const n = $(sid); if (n && v !== undefined && v !== null && [...(n.options || [])].some(o => o.value === String(v))) { n.value = String(v); n.dispatchEvent(new Event("change")); } };
+    const set = (sid, v) => { const n = $(sid); if (n && v !== undefined && v !== null && [...(n.options || [])].some(o => o.value === String(v))) { n.value = String(v); n.dispatchEvent(new Event("change", { bubbles: true })); } };
     set("ccChart", p.chart);
     if (typeof syncCcForm === "function") syncCcForm();
     set("ccCol", p.column);

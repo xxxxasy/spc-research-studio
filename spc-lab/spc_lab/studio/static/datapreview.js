@@ -92,7 +92,7 @@ const DPX = (() => {
     c.onclick = () => {
       const sel = st.root && st.root.querySelector(".dpx-fcol");
       if (!sel) return;
-      sel.value = p.name; sel.dispatchEvent(new Event("change"));
+      sel.value = p.name; sel.dispatchEvent(new Event("change", { bubbles: true }));
       const v = st.root.querySelector(".dpx-fval"); if (v && !v.disabled) v.focus();
     };
     return c;

@@ -64,9 +64,9 @@ const FLOW_TEMPLATES = [
              { key: "label", label: "历史故障记录列（可不选）", kind: "optional", def: "fault_log" },
              { key: "after", label: "从第几行起找报警（可不填，填 1301 看最后一次故障）", kind: "num", def: "" }],
     steps: p => [
-      { title: "Hotelling T² 图", api: "/api/stats/t2", request: { dataset: p.dataset, columns: p.columns, method: "hotelling", phase: "phase2", ref_rows: +p.ref_rows } },
-      { title: "PCA 监控（T² 与 SPE）", api: "/api/stats/t2", request: { dataset: p.dataset, columns: p.columns, method: "pca", phase: "phase2", ref_rows: +p.ref_rows } },
-      { title: "解释第一次报警", api: "/api/stats/alarm", request: Object.assign({ dataset: p.dataset, columns: p.columns, ref_rows: +p.ref_rows, method: "auto" },
+      { title: "Hotelling T² 图", api: "/api/stats/t2", request: { dataset: p.dataset, columns: p.columns, method: "hotelling", phase: "phase2", ref_rows: Number(p.ref_rows) } },
+      { title: "PCA 监控（T² 与 SPE）", api: "/api/stats/t2", request: { dataset: p.dataset, columns: p.columns, method: "pca", phase: "phase2", ref_rows: Number(p.ref_rows) } },
+      { title: "解释第一次报警", api: "/api/stats/alarm", request: Object.assign({ dataset: p.dataset, columns: p.columns, ref_rows: Number(p.ref_rows), method: "auto" },
         p.label ? { label: p.label } : {}, p.after !== "" ? { after: +p.after } : {}) },
     ] },
   { id: "doe", name: "试验数据分析", sample: "收率试验",
@@ -84,8 +84,9 @@ const FLOW_TEMPLATES = [
                choices: [["holt_winters", "Holt-Winters 指数平滑"], ["arima", "ARIMA（自动定阶）"], ["regression", "趋势回归"], ["gm11", "灰色 GM(1,1)"]] },
              { key: "period", label: "季节周期（无季节填 0）", kind: "num", def: "12" }, { key: "h", label: "预测步数", kind: "num", def: "12" }],
     steps: p => {
-      const per = +p.period || 0;
-      const req = { dataset: p.dataset, column: p.column, model: p.model, h: +p.h || 12, period: per || null };
+      // 空着才用默认值；填 0 就是 0（以前的写法会把 0 换成默认的 12），非法值由后端说明
+      const per = p.period === "" ? 0 : Number(p.period);
+      const req = { dataset: p.dataset, column: p.column, model: p.model, h: p.h === "" ? 12 : Number(p.h), period: per || null };
       if (p.model === "holt_winters") req.seasonal = per ? "add" : "none";
       if (p.model === "regression") req.trend = "linear";
       return [{ title: "预测与残差监控", api: "/api/stats/forecast", request: req },
@@ -122,8 +123,17 @@ function flowCurrent() {
 }
 function flowDs() { return DATASETS.find(d => d.id === $("flowDs").value); }
 
-function flowFields() {
-  const box = $("flowFields"); box.innerHTML = "";
+// reset：用户刚换了流程，字段回到这个流程的默认值；其他时候（切回本页、数据集列表变化、换数据集）保留已经填的值和选的列
+function flowFields(reset) {
+  const box = $("flowFields");
+  const pickNow = $("flowPick").value;
+  const prev = {};
+  if (!reset && box.dataset.flow === pickNow) box.querySelectorAll("input, select").forEach(e => {
+    if (!String(e.id || "").startsWith("flowF_")) return;
+    prev[e.id] = e.multiple ? [...e.selectedOptions].map(o => o.value) : e.value;
+  });
+  const keepDsBox = $("flowKeepDs"), keepDs = !reset && box.dataset.flow === pickNow && keepDsBox ? keepDsBox.checked : null;
+  box.innerHTML = ""; box.dataset.flow = pickNow;
   const { tpl, user } = flowCurrent();
   $("flowDelete").classList.toggle("hidden", !user);
   if (user) {
@@ -131,7 +141,7 @@ function flowFields() {
     $("flowDesc").textContent = (fEn() ? `A saved flow with ${user.steps.length} steps: ${chain}. ` : `自己保存的流程，共 ${user.steps.length} 步：${chain}。`) +
       tr("可以换一个数据集重放：各步的数据集都换成上面选的这个，列名要相同。");
     const lab = el("label", { class: "check" }); const cb = el("input", { type: "checkbox", id: "flowKeepDs" });
-    cb.checked = true; lab.append(cb, document.createTextNode(" " + tr("用保存时的数据集（不勾选则换成上面选的数据集）")));
+    cb.checked = keepDs === null ? true : keepDs; lab.append(cb, document.createTextNode(" " + tr("用保存时的数据集（不勾选则换成上面选的数据集）")));
     box.append(lab);
     return;
   }
@@ -142,15 +152,23 @@ function flowFields() {
     const id = "flowF_" + f.key;
     box.append(el("label", { for: id }, tr(f.label)));
     let inp;
-    if (f.kind === "num") { inp = el("input", { id, type: "number", step: "any" }); inp.value = f.def ?? ""; }
-    else if (f.kind === "choice") { inp = el("select", { id }); f.choices.forEach(([v, t]) => inp.append(el("option", { value: v }, tr(t)))); inp.value = f.def; }
+    const had = Object.prototype.hasOwnProperty.call(prev, id) ? prev[id] : undefined;
+    if (f.kind === "num") { inp = el("input", { id, type: "number", step: "any" }); inp.value = had !== undefined ? had : (f.def ?? ""); }
+    else if (f.kind === "choice") { inp = el("select", { id }); f.choices.forEach(([v, t]) => inp.append(el("option", { value: v }, tr(t))));
+      inp.value = had !== undefined && f.choices.some(c => c[0] === had) ? had : f.def; }
     else {
       const multi = f.kind === "multi" || f.kind === "multiany";
       inp = el("select", multi ? { id, multiple: "", size: "5" } : { id });
-      columnSelect(inp, ds, { kind: (f.kind === "number" || f.kind === "multi") ? "number" : "any", allowNone: f.kind === "optional", multiple: multi });
-      const want = Array.isArray(f.def) ? f.def : [f.def];
-      [...inp.options].forEach(o => { if (want.includes(o.value)) o.selected = true; });
-      if (!multi && !want.includes(inp.value) && f.kind !== "optional" && inp.options.length) inp.selectedIndex = 0;
+      // 默认列名不在这份数据里时按列角色挑（测量值列只挑测量列、子组列只挑分组列），没有合适的就留空让用户选；
+      // 不再退回第一列（常是时间 / 序号）
+      const role = f.kind === "number" ? "measure" : f.kind === "any" ? "group" : f.kind === "optional" ? "label" : null;
+      columnSelect(inp, ds, { kind: (f.kind === "number" || f.kind === "multi") ? "number" : "any", allowNone: f.kind === "optional", multiple: multi, role: multi ? null : role });
+      const opts = [...inp.options].map(o => o.value);
+      const keepPrev = had !== undefined && (Array.isArray(had) ? had.some(v => opts.includes(v)) : opts.includes(had));
+      const want = keepPrev ? (Array.isArray(had) ? had : [had]) : (Array.isArray(f.def) ? f.def : [f.def]);
+      if (multi) [...inp.options].forEach(o => { o.selected = want.includes(o.value); });
+      else if (want.some(v => opts.includes(v))) inp.value = want.find(v => opts.includes(v));
+      else if (f.kind === "optional") inp.value = "";
     }
     box.append(inp);
   });
@@ -161,6 +179,18 @@ function flowParams(tpl) {
     const e = $("flowF_" + f.key);
     p[f.key] = e.multiple ? [...e.selectedOptions].map(o => o.value) : e.value.trim();
   });
+  // 必选的列、必填的数字没填，或同一列既当数据又当子组 / 因子 / 标签：报错贴到对应的框（和各页的同列检查一样）
+  const bad = (text, key) => { const e = new Error(tr(text)); e.field = "flowF_" + key; e.input = $("flowF_" + key); throw e; };
+  const lab = (key) => { const f = tpl.fields.find(x => x.key === key); return f ? tr(f.label).replace(/[（(].*$/, "").trim() : key; };
+  tpl.fields.forEach(f => {
+    const v = p[f.key];
+    if ((f.kind === "number" || f.kind === "any") && !v) bad((fEn() ? "Choose " : "请选择") + lab(f.key), f.key);
+    if ((f.kind === "multi" || f.kind === "multiany") && !(v && v.length)) bad((fEn() ? "Choose " : "请选择") + lab(f.key), f.key);
+  });
+  if (p.by && p.by === p.column) bad("数据列和子组列选了同一列：同一列不能既当数据又当子组。请另选一列作子组列。", "by");
+  if (Array.isArray(p.factors) && p.factors.includes(p.column)) bad("响应列也被选成了因子列：请在因子列里取消它。", "factors");
+  if (p.label && Array.isArray(p.columns) && p.columns.includes(p.label)) bad("历史故障记录列也在变量列里：请在变量列里取消它，或另选记录列。", "label");
+  if (tpl.id === "mv" && p.ref_rows === "") bad(fEn() ? "Fill in the reference rows" : "请填写参考数据行数", "ref_rows");
   return p;
 }
 // load 为真（用户刚选了模板）时：示例数据被隐藏或删掉了，就临时放回这一份（不改隐藏名单）
@@ -171,10 +201,17 @@ async function flowPickSample(load) {
   if (!d && load && typeof loadSampleData === "function") {
     try { await loadSampleData({ match: tpl.sample }); } catch (e) { return; }
     d = DATASETS.find(x => x.name.includes(tpl.sample));
-    if (d) { $("flowDs").value = d.id; flowFields(); }
+    if (d) { flowSetDs(d.id); flowFields(true); }
     return;
   }
-  if (d) $("flowDs").value = d.id;
+  if (d) flowSetDs(d.id);
+}
+
+// 程序换数据集：已有的流程结果标旧（没有派发事件）
+function flowSetDs(id) {
+  const s = $("flowDs"); if (!s || s.value === id) return;
+  s.value = id;
+  if (typeof ResultState !== "undefined" && ResultState.touched) ResultState.touched(s);
 }
 
 // ---------------------------------------------------------------- 运行
@@ -202,7 +239,7 @@ async function flowRun() {
   const btn = $("flowRun"), msg = $("flowMsg"), out = $("flowOut");
   let plan;
   try { plan = flowSteps(); } catch (e) { return fail(btn, msg, e); }
-  if (!plan.steps.length) { msg.className = "msg err"; msg.textContent = tr("这个流程没有可运行的步骤。"); return; }
+  if (!plan.steps.length) return fail(btn, msg, new Error(tr("这个流程没有可运行的步骤。")));
   busy(btn, msg, tr("正在运行流程…"));
   out.innerHTML = "";
   out.append(el("h2", {}, plan.name));
@@ -252,19 +289,19 @@ function flowSaveRecent() {
   const name = (prompt(tr("给这个流程起个名字：") + "\n" + steps.map(s => tr(s.title)).join(" → "), tr("我的流程")) || "").trim();
   if (!name) return;
   const f = { id: Date.now().toString(36), name: name.slice(0, 60), created: new Date().toISOString(), steps };
-  FLOWS.push(f); flowSave(); flowPickList(); $("flowPick").value = "u:" + f.id; flowFields();
+  FLOWS.push(f); flowSave(); flowPickList(); $("flowPick").value = "u:" + f.id; flowFields(true);
   msg.className = "msg ok"; msg.textContent = fEn() ? `Saved flow "${f.name}" with ${steps.length} steps.` : `已保存流程“${f.name}”，${steps.length} 步。`;
 }
 function flowDelete() {
   const { user } = flowCurrent();
   if (!user || !confirm(tr("删除这个保存的流程？"))) return;
-  FLOWS = FLOWS.filter(f => f.id !== user.id); flowSave(); flowPickList(); flowFields();
+  FLOWS = FLOWS.filter(f => f.id !== user.id); flowSave(); flowPickList(); flowFields(true);
 }
 
 function flowInit() {
   flowLoad(); flowPickList();
   datasetSelect($("flowDs"), () => flowFields());
-  $("flowPick").addEventListener("change", () => { flowPickSample(true); flowFields(); });
+  $("flowPick").addEventListener("change", () => { flowPickSample(true); flowFields(true); });
   $("flowRun").onclick = flowRun;
   $("flowSaveRecent").onclick = flowSaveRecent;
   $("flowDelete").onclick = flowDelete;

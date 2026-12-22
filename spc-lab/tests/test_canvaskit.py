@@ -88,7 +88,7 @@ global.fetch = (url, opt) => {
   return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(res) });
 };
 const tab = el("section", { class: "tab", id: "tab-causal" }); const cb = el("div", { id: "causalBox" }); tab.append(cb); document.body.append(tab);
-const ev = (type, target, o) => { const e = new Event(type, Object.assign({ pointerId: 1 }, o)); (target || document).dispatchEvent(e); return e; };
+const ev = (type, target, o) => { const e = new Event(type, Object.assign({ bubbles: true, pointerId: 1 }, o)); (target || document).dispatchEvent(e); return e; };
 const svgOf = () => $("causalGraph").querySelector("svg");
 const nodeEl = (n) => svgOf().querySelector(`[data-node=${n}]`);
 const cx = (n) => nodeEl(n) ? +nodeEl(n).querySelector("circle").getAttribute("cx") : null;
@@ -185,7 +185,7 @@ class CanvasKitCausalNodeTests(unittest.TestCase):
 ROADMAP = r"""
 for (const f of ["diagstyle.js", "canvaskit.js", "roadmap.js"]) vm.runInThisContext(fs.readFileSync(dir + "/" + f, "utf8"), { filename: f });
 const mb = el("div", { id: "methodBox" }); document.body.append(mb);
-const ev = (type, target, o) => { const e = new Event(type, Object.assign({ pointerId: 1 }, o)); (target || document).dispatchEvent(e); return e; };
+const ev = (type, target, o) => { const e = new Event(type, Object.assign({ bubbles: true, pointerId: 1 }, o)); (target || document).dispatchEvent(e); return e; };
 (async () => {
   await tick(); roadmapInit(); await tick();
   setRoadmapState({ version: 2, template: "lr", flow: "LR", theme: DiagStyle.DATA.default, title: "", subtitle: "", legend: [], steps: false, lanes: [],
@@ -214,7 +214,7 @@ const ev = (type, target, o) => { const e = new Event(type, Object.assign({ poin
 
 NNARCH = r"""
 for (const f of ["nnarch_draw.js", "canvaskit.js", "nnarch.js"]) vm.runInThisContext(fs.readFileSync(dir + "/" + f, "utf8"), { filename: f });
-const ev = (type, target, o) => { const e = new Event(type, Object.assign({ pointerId: 1 }, o)); (target || document).dispatchEvent(e); return e; };
+const ev = (type, target, o) => { const e = new Event(type, Object.assign({ bubbles: true, pointerId: 1 }, o)); (target || document).dispatchEvent(e); return e; };
 (async () => {
   const out = {};
   const box = el("div", { id: "nnBox" }); const diag = el("div", { id: "nnDiag" }); box.append(diag); document.body.append(box);

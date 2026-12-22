@@ -109,23 +109,23 @@ function analysisRequest() {
   const base = { dataset: anDs && anDs.id, column: $("anCol").value };
   if (kind === "normality") return ["/api/stats/normality", base];
   const mode = $("anSubMode").value;
-  const subgroup = mode === "column" ? { column: $("anSubCol").value } : mode === "size" ? { size: +$("anSubSize").value } : null;
+  const subgroup = mode === "column" ? { column: $("anSubCol").value } : mode === "size" ? { size: numReq("anSubSize") } : null;
   if (kind === "capability") {
     return ["/api/stats/capability", { ...base, lsl: numOrNull("anLsl"), usl: numOrNull("anUsl"), target: numOrNull("anTarget"),
       subgroup, within: $("anWithin").value, transform: $("anTransform").value, lambda: numOrNull("anLam"),
-      conf: +$("anCapConf").value, ci_bound: $("anCapBound").value }];
+      conf: numReq("anCapConf"), ci_bound: $("anCapBound").value }];
   }
   if (kind === "nonnormal") return ["/api/stats/capability_nonnormal", { ...base, lsl: numOrNull("anLsl"), usl: numOrNull("anUsl"), dist: $("anDist").value }];
   if (kind === "sixpack") return ["/api/stats/sixpack", { ...base, lsl: numOrNull("anLsl"), usl: numOrNull("anUsl"), target: numOrNull("anTarget"),
-    subgroup, within: $("anWithin").value, conf: +$("anCapConf").value }];
+    subgroup, within: $("anWithin").value, conf: numReq("anCapConf") }];
   if (kind === "rational") return ["/api/stats/rational", { ...base, subgroup }];
-  if (kind === "tolerance") return ["/api/stats/tolerance", { ...base, p: +$("anTolP").value, conf: +$("anTolConf").value,
+  if (kind === "tolerance") return ["/api/stats/tolerance", { ...base, p: numReq("anTolP"), conf: numReq("anTolConf"),
     sides: $("anTolSides").value, method: $("anTolMethod").value }];
   const test = $("anTest").value, f = TEST_FORM[test];
-  const req = { ...base, test, alternative: $("anAlt").value, conf: +$("anConf").value };
+  const req = { ...base, test, alternative: $("anAlt").value, conf: numReq("anConf") };
   if (f.prop && $("anSum").value === "1") {
-    req.summary = test === "prop_one" ? { k: +$("anK1").value, n: +$("anN1").value }
-      : { k1: +$("anK1").value, n1: +$("anN1").value, k2: +$("anK2").value, n2: +$("anN2").value };
+    req.summary = test === "prop_one" ? { k: numReq("anK1"), n: numReq("anN1") }
+      : { k1: numReq("anK1"), n1: numReq("anN1"), k2: numReq("anK2"), n2: numReq("anN2") };
   }
   if (f.col2 || f.paired || f.optPaired) {
     if ($("anLayout").value === "by" && !f.paired && !f.optPaired) req.by = $("anBy").value;
@@ -136,7 +136,8 @@ function analysisRequest() {
   sameColumnGuard(test, f, req);
   if (f.eq) req.equal_var = $("anEq").value === "1";
   const h0Key = { t_one: "mu0", t_two: "diff0", t_paired: "diff0", prop_one: "p0", var_one: "sigma0", sign: "m0", wilcoxon: "m0" }[test];
-  if (h0Key) req[h0Key] = Number($("anH0").value);
+  // 假设值清空不再按 0 检验（Number("") = 0）：空着就报“请填写 xx”并贴到框旁
+  if (h0Key) req[h0Key] = numReq("anH0");
   return ["/api/stats/test", req];
 }
 

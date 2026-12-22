@@ -152,9 +152,9 @@ function renderHome() {
 }
 
 function openMethod(c) {
-  if (c.ccChart && $("ccChart")) { $("ccChart").value = c.ccChart; $("ccChart").dispatchEvent(new Event("change")); }
+  if (c.ccChart && $("ccChart")) { $("ccChart").value = c.ccChart; $("ccChart").dispatchEvent(new Event("change", { bubbles: true })); }
   goPage(c.go);
-  if (c.kind && $("anKind")) { $("anKind").value = c.kind; $("anKind").dispatchEvent(new Event("change")); }
+  if (c.kind && $("anKind")) { $("anKind").value = c.kind; $("anKind").dispatchEvent(new Event("change", { bubbles: true })); }
   if (c.focus && $(c.focus)) setTimeout(() => $(c.focus).scrollIntoView({ behavior: "smooth", block: "center" }), 50);
 }
 
