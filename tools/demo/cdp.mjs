@@ -48,7 +48,7 @@ const PAGE_HELPERS = `
   if (window.__demo) return;
   const st = document.createElement('style');
   st.textContent = \`
-  #demoCaption{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483646;max-width:min(1200px,92vw);
+  #demoCaption{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);z-index:2147483646;width:max-content;max-width:min(1360px,90vw);box-sizing:border-box;
     background:rgba(17,24,39,.88);color:#fff;font:500 22px/1.5 "Noto Sans CJK SC","Noto Sans SC","WenQuanYi Zen Hei",sans-serif;
     padding:12px 26px;border-radius:12px;box-shadow:0 8px 28px rgba(0,0,0,.28);pointer-events:none;text-align:center;
     transition:opacity .35s ease;letter-spacing:.3px}
