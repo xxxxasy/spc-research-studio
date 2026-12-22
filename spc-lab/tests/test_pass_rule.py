@@ -62,7 +62,7 @@ class PassRuleTests(unittest.TestCase):
     def test_sweep_page_defaults(self):
         js = (STATIC / "sweep.js").read_text(encoding="utf-8")
         self.assertIn('sel("swPrecision", SWEEP_PRECISION, "std")', js)
-        self.assertIn('rel_tol: +$("swTol").value / 100', js)
+        self.assertIn('rel_tol: numReq("swTol") / 100', js)   # 空框不再当成 0（2026-12-22）
         self.assertIn('num("swTol", 5', js)
         self.assertIn("相对容差（% 目标）", js)
         self.assertNotIn("max(容差, 2·SE)", js)

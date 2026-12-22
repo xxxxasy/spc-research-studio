@@ -300,7 +300,7 @@ columnSelect(ev, shaft, { kind: "all", role: "event" }); out.shaftEvent = ev.val
 columnSelect(col, synth, { role: "measure" }); out.synthCol = col.value;
 columnSelect(c2, synth, { allowNone: true, noneText: "（选择一列）" }); out.synthC2 = c2.value;
 // 用户自己选的列：重新填充时保留，不按角色改掉
-col.value = "时间"; col.dispatchEvent(new Event("change"));
+col.value = "时间"; col.dispatchEvent(new Event("change", { bubbles: true }));
 columnSelect(col, synth, { role: "measure" }); out.userKept = col.value;
 // 没有角色信息（旧数据）时按列名猜
 const old = { id: "d4", columns: ["id", "x"], numeric: ["id", "x"] };
@@ -348,7 +348,7 @@ $("mlccMethod").value = "nn_custom"; $("mlccMethod").onchange();
 const arch = [...$("mlccParams").children].find(w => w.pname === "arch");
 const note = () => document.querySelector(".mlcc-nnnote");
 out.noteHidden0 = note().classList.contains("hidden");
-arch.input.value = '{"layers": []}'; arch.input.dispatchEvent(new Event("input"));
+arch.input.value = '{"layers": []}'; arch.input.dispatchEvent(new Event("input", { bubbles: true }));
 out.noteShown = !note().classList.contains("hidden") && note().textContent.includes("模板“mlp_ae”不起作用");
 note().querySelector("button").click();
 out.cleared = arch.input.value === "" && note().classList.contains("hidden");
@@ -470,7 +470,7 @@ reply({ "/api/ml/monitor": (b) => fails ? { status: 400, json: { error: "近邻�
       alarms: [], phase1_exceed: [], stat: [0.1, 0.2], note: "", reference: "", seed: 1, settings: { params: [] } } });
 $("mlccRun").click(); await settle();
 out.s1 = ResultState.state("mlccOut");
-$("mlccMethod").value = "knn"; $("mlccMethod").dispatchEvent(new Event("change"));
+$("mlccMethod").value = "knn"; $("mlccMethod").dispatchEvent(new Event("change", { bubbles: true }));
 out.s2 = ResultState.state("mlccOut");
 fails = true; $("mlccRun").click(); await settle();
 out.s3 = ResultState.state("mlccOut");

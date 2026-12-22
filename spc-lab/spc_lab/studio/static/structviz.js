@@ -959,24 +959,26 @@ svg .sv-hot:hover{opacity:.7}
     buildFaultParams();
     function readReq(nOverride) {
       const params = {};
-      s.params.forEach(p => { params[p.key] = p.kind === "choice" ? inputs[p.key].value : +inputs[p.key].value; });
+      // 空框 = 用这个结构的默认值（不发给后端），不再当成 0
+      s.params.forEach(p => { const v = p.kind === "choice" ? inputs[p.key].value : numIn(inputs[p.key], undefined); if (v !== undefined) params[p.key] = v; });
       if (ST.custom && ST.customKey === s.key) params.custom = JSON.parse(JSON.stringify(ST.custom));
       let fault = null;
       if (fsel.value !== "none") {
         fault = { type: fsel.value };
         Object.entries(fin).forEach(([k, inp]) => {
-          if (k === "vars") fault.vars = inp.value.split(/[,，\s]+/).filter(Boolean).map(x => parseInt(x, 10) - 1).filter(Number.isFinite);
+          // 按数值换算（不用 parseInt）：1.5 不再被截成 1，由后端报“须为整数”
+          if (k === "vars") fault.vars = inp.value.split(/[,，\s]+/).filter(Boolean).map(x => Number(x) - 1);
           else if (k === "root" || k === "mode") { if (inp.value) fault[k] = inp.value; }
-          else fault[k] = +inp.value;
+          else { const v = numIn(inp, undefined); if (v !== undefined) fault[k] = v; }
         });
       }
-      const n = +inputs._n.value;
+      const n = numIn(inputs._n, undefined);
       if (nOverride && fault && fault.tau) {
         // 预览用 200 点：把 τ 按比例放到预览序列里，故障形状不变
-        const pn = nOverride; fault = Object.assign({}, fault, { tau: Math.max(2, Math.min(pn - 5, Math.round(fault.tau * pn / Math.max(n, 1)))) });
-        if (fault.seq_gap) fault.seq_gap = Math.max(1, Math.round(fault.seq_gap * pn / Math.max(n, 1)));
+        const pn = nOverride; fault = Object.assign({}, fault, { tau: Math.max(2, Math.min(pn - 5, Math.round(fault.tau * pn / Math.max(n || 1, 1)))) });
+        if (fault.seq_gap) fault.seq_gap = Math.max(1, Math.round(fault.seq_gap * pn / Math.max(n || 1, 1)));
       }
-      return { structure: s.key, params, fault, n: nOverride || n, seed: +inputs._seed.value };
+      return { structure: s.key, params, fault, n: nOverride || n, seed: numIn(inputs._seed, undefined) };
     }
     function schedule() { clearTimeout(ST.timer); ST.timer = setTimeout(runPreview, 280); }
     async function runPreview() {
@@ -1097,7 +1099,7 @@ svg .sv-hot:hover{opacity:.7}
       if (!simReadable() || !fOut.open) return;     // 收起时不算，省时间
       const my = ++SIM.seq;
       try {
-        const b = base(), f = faultBase(); f.delta = +$("delta").value;
+        const b = base(), f = faultBase(); f.delta = numIn("delta", undefined);
         const r = await post("/api/fault/preview", { process: b.process, fault: f, seed: b.seed });
         if (my !== SIM.seq) return;
         fMsg.className = "msg"; fMsg.textContent = ""; last = r; draw();

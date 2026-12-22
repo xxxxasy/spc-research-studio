@@ -367,7 +367,13 @@ function methodHl() {
   pre.innerHTML = methodHighlightPy(v) + (v.endsWith("\n") ? " " : "");
   pre.scrollTop = ta.scrollTop; pre.scrollLeft = ta.scrollLeft;
 }
-function methodSetCode(text) { const ta = $("methodText"); if (ta) { ta.value = text; methodHl(); } }
+function methodSetCode(text) {
+  const ta = $("methodText"); if (!ta) return;
+  const changed = ta.value !== text;
+  ta.value = text; methodHl();
+  // 程序换了代码（换写法、载入模板或已保存的统计量）：已有的试运行结果标旧
+  if (changed && typeof ResultState !== "undefined" && ResultState.touched) ResultState.touched(ta);
+}
 function methodRenderTex() {
   const v = $("methodFormulaView"), src = $("methodTex");
   if (!v || !src) return;
@@ -549,6 +555,8 @@ async function methodSave() {
     msg.textContent = `已保存到控制图库：“${res.method.name}”。现在可以在“模拟”“多图对比”“偏移扫描”里选它。`;
     methodRenderValidation(res.validation, $("methodValOut"));
     METHOD_LIST = res.methods; methodRenderList();
+    // 统计量重新保存了：之前生成的方法章节草稿可能是旧版本的
+    if (typeof ResultState !== "undefined") ResultState.stale("methodText");
     await methodRefreshSimMethods();
     return res.method;
   } catch (e) { fail(btn, msg, e); return null; }
@@ -715,7 +723,7 @@ function methodShowGenerated(res) {
     det.append(ul); out.append(det);
   }
   if (res.raw && !ok) { const det = el("details"); det.append(el("summary", {}, "AI 的原始回复"), el("div", { class: "method-latex" }, res.raw)); out.append(det); }
-  if (res.validation) methodRenderValidation(res.validation, $("methodValOut"));
+  if (res.validation) { methodRenderValidation(res.validation, $("methodValOut")); if (typeof ResultState !== "undefined") ResultState.fresh("methodVal"); }
   const act = el("div", { class: "method-actions" });
   const sv = el("button", { class: "primary" }, "确认，保存到控制图库"); sv.onclick = methodSave;
   const sw = el("button", {}, "保存并去做 ARL₀ 校准"); sw.onclick = methodSaveAndSweep;
@@ -791,7 +799,7 @@ async function methodToSweep(m) {
     if (mv && cur < 2) { $("dim").value = m.dim || 3; reset = true; }
     if (!mv && cur > 1) { $("dim").value = 1; reset = true; }
     if (reset) {
-      $("dim").dispatchEvent(new Event("change"));
+      $("dim").dispatchEvent(new Event("change", { bubbles: true }));
       $("charts").innerHTML = "";
       const baseline = mv ? [{ type: "library", method: "hotelling_t2", params: {} }, { type: "library", method: "mewma", params: {} }]
         : [{ type: "ewma", lambda: 0.1 }, { type: "cusum", k: 0.5 }];
@@ -809,16 +817,18 @@ async function methodToSweep(m) {
 async function methodMethodsText(m, btn) {
   const out = $("methodTextOut"); out.innerHTML = "";
   btn.disabled = true;
+  if (typeof ResultState !== "undefined") ResultState.begin("methodText");
   try {
     const res = await post("/api/method/methods_text", { id: m.id });
     btn.disabled = false;
+    if (typeof ResultState !== "undefined") setTimeout(() => ResultState.done("methodText"), 0);
     out.append(el("h3", {}, `“${m.name}”的方法章节草稿`));
     out.append(el("p", { class: "small" }, `控制限一段按目标 ARL₀ = ${res.target_arl0} 的蒙特卡洛校准来写；做完校准后把 h 和验证结果填进去。草稿会在“报告与项目”页继续完善。`));
     for (const [lang, label] of [["zh", "中文"], ["en", "English"]]) {
       const ta = el("textarea", { readonly: "readonly" }); ta.value = res[lang];
       const cp = el("button", { class: "btn-small" }, "复制" + label);
       cp.onclick = () => methodCopy(res[lang], cp);
-      const d = el("div", { class: "method-out" }); d.append(el("div", { class: "small" }, label), ta, cp);
+      const d = el("div", { class: "method-out rs-result" }); d.append(el("div", { class: "small" }, label), ta, cp);
       out.append(d);
     }
     out.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -956,7 +966,7 @@ function methodApplyDesign(d) {
   set("dim", p.dim); set("corr", p.corr); set("corr_type", p.corr_type); set("shift_dir", p.shift_dir);
   set("ftype", f.type); set("tau", f.tau); set("drift_period", f.drift_period);
   set("deltas", (d.deltas || []).join(", ")); set("seed", d.seed);
-  ["model", "noise", "dim", "ftype"].forEach(id => { if ($(id)) $(id).dispatchEvent(new Event("change")); });
+  ["model", "noise", "dim", "ftype"].forEach(id => { if ($(id)) $(id).dispatchEvent(new Event("change", { bubbles: true })); });
   if (f.vars) { const inp = document.querySelector('#faultExtra [data-fkey="vars"]'); if (inp) inp.value = f.vars.map(v => v + 1).join(", "); }
   if ($("target")) { $("target").value = d.target_arl0; $("target").dataset.touched = "1"; }
   if ($("swTarget")) { $("swTarget").value = d.target_arl0; $("swTarget").dataset.touched = "1"; }
@@ -1030,7 +1040,8 @@ function methodInit() {
   ga.append(gb, el("span", { class: "small" }, "把一句话说明、下面的公式和参数、说明一起交给 AI，生成公式和 numpy 代码，本机试运行通过后由你确认。"));
   ai.append(ga, el("div", { id: "methodAiState", class: "method-ai-state" }));
   // 就地配置 AI（与“AI 助手”页是同一份设置）
-  const su = el("div", { id: "methodAiSetup", class: "method-setup method-hidden" });
+  // AI 服务设置（服务商、模型、密钥）不算“这份草稿的设置”：改它不让草稿标旧
+  const su = el("div", { id: "methodAiSetup", class: "method-setup method-hidden", "data-noauto": "1" });
   const srow = el("div", { class: "method-row" });
   srow.append(methodField("AI 服务", el("select", { id: "methodAiProvider" }), "methodAiProvider"),
     methodField("模型名", el("input", { id: "methodAiModel", type: "text", placeholder: "在服务商网站上查到的模型名" }), "methodAiModel"),

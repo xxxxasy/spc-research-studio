@@ -297,7 +297,7 @@ function optRequest() {
   const methods = OPT_METHODS.filter(m => $("optM_" + m).checked);
   const req = { problem: $("optProblem").value, methods, budget: numIn("optBudget", 400), seed: numIn("optSeed", 1) };
   if (req.problem === "statistical") {
-    Object.assign(req, { chart: $("optChart").value, delta: +$("optDelta").value, arl0: +$("optArl0").value });
+    Object.assign(req, { chart: $("optChart").value, delta: numReq("optDelta"), arl0: numReq("optArl0") });   // 空框不当成 0
     if ($("optDeltaHi").value !== "") req.delta_hi = +$("optDeltaHi").value;
     const b1 = optPair("optB1lo", "optB1hi"), b2 = optPair("optB2lo", "optB2hi");
     if (b1) req.bounds1 = b1; if (b2) req.bounds2 = b2;
@@ -322,7 +322,8 @@ function optRequest() {
 
 async function optRun() {
   const btn = $("optRun"), msg = $("optMsg");
-  const req = optRequest();
+  let req;
+  try { req = optRequest(); } catch (e) { return fail(btn, msg, e); }
   if (!req.methods.length) { msg.className = "msg err"; msg.textContent = "请至少选一种优化方法"; return; }
   busy(btn, msg, req.problem === "statistical" ? "正在优化……每种方法要解几百次马尔可夫链，通常需要几秒到十几秒" : "正在优化……");
   try {

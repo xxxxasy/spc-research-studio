@@ -364,7 +364,8 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
 
     first_fault = int(np.argmax(lab == 1)) if (lab == 1).any() else n
     phase1 = req.get("phase1")
-    phase1 = first_fault if phase1 in (None, "", 0) else _num(req, "phase1", first_fault, 2, n, int)
+    # 只有空着才“到第一个故障为止”；填 0 不再被悄悄换掉，而是报范围错误
+    phase1 = first_fault if phase1 in (None, "") else _num(req, "phase1", first_fault, 2, n, int)
     if phase1 < max(10, 2 * p + 2):
         raise InputError(f"第一阶段（估计参数用）至少要 {max(10, 2 * p + 2)} 行正常数据，现在只有 {phase1} 行")
     if (lab[:phase1] == 1).any():

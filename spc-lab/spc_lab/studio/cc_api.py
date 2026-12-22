@@ -133,10 +133,15 @@ def annotations(v: Any) -> List[Dict[str, Any]]:
             continue
         if len(text) > 200:
             raise InputError("每条标注最多 200 个字")
+        def _whole(x):
+            f = float(x)
+            if not math.isfinite(f) or not f.is_integer():
+                raise ValueError
+            return int(f)
         try:
-            i = int(a.get("i"))
-            i2 = int(a["i2"]) if a.get("i2") not in (None, "") else None
-        except (TypeError, ValueError):
+            i = _whole(a.get("i"))
+            i2 = _whole(a["i2"]) if a.get("i2") not in (None, "") else None
+        except (TypeError, ValueError, OverflowError):
             raise InputError("标注的点号须为整数")
         if i < 0 or (i2 is not None and i2 < i):
             raise InputError("标注的点号无效")

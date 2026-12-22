@@ -835,9 +835,16 @@ def simulate(model: Any, n: int, seed: int = 1, burn_in: int = 200, fault: Any =
     faults: 整理后的故障列表, warnings, kind, text}。动态模型先预热 burn_in 期再保留 n 期；静态模型不需要预热。
     """
     m = model if isinstance(model, Model) else from_spec(model)
+    def _whole(x):
+        if isinstance(x, bool):
+            raise ValueError
+        f = float(x)
+        if not math.isfinite(f) or not f.is_integer():   # 2.7 不截成 2
+            raise ValueError
+        return int(f)
     try:
-        n, seed, burn_in = int(n), int(seed), int(burn_in)
-    except (TypeError, ValueError):
+        n, seed, burn_in = _whole(n), _whole(seed), _whole(burn_in)
+    except (TypeError, ValueError, OverflowError):
         raise CausalError("n、seed、burn_in 须为整数")
     if not 1 <= n <= LIMITS["n"]:
         raise CausalError(f"样本量 n 须在 1–{LIMITS['n']} 之间")

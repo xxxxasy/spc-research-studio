@@ -173,7 +173,7 @@ class Element extends Node {
   closest(sel) { let n = this; while (n && n.nodeType === 1) { if (n.matches(sel)) return n; n = n.parentNode; } return null; }
   querySelectorAll(sel) { const out = []; const walk = n => n.children.forEach(c => { if (c.matches(sel)) out.push(c); walk(c); }); walk(this); return out; }
   querySelector(sel) { return this.querySelectorAll(sel)[0] || null; }
-  focus() { document.activeElement = this; } select() {} blur() {} click() { this.dispatchEvent(new Event("click")); }
+  focus() { document.activeElement = this; } select() {} blur() {} click() { this.dispatchEvent(new Event("click", { bubbles: true })); }
   scrollIntoView() {} getClientRects() { return [1]; }
   get options() { return this.querySelectorAll("option"); }
   get selectedOptions() { return this.options.filter(o => o.selected); }
@@ -196,7 +196,8 @@ document.documentElement = new Element("html"); document.append(document.documen
 document.head = new Element("head"); document.body = new Element("body");
 document.documentElement.append(document.head, document.body);
 global.window = global;
-global.Event = class { constructor(type, o = {}) { this.type = type; this.bubbles = o.bubbles !== false; this.defaultPrevented = false; Object.assign(this, o); }
+// 和浏览器一样：new Event(type) 默认不冒泡（bubbles=false）；用户操作（click() 等）产生的事件才冒泡
+global.Event = class { constructor(type, o = {}) { this.type = type; this.bubbles = o.bubbles === true; this.defaultPrevented = false; Object.assign(this, o); }
   preventDefault() { this.defaultPrevented = true; } stopPropagation() { this._stop = true; } };
 global.CustomEvent = class extends Event { constructor(t, o = {}) { super(t, o); this.detail = o.detail; } };
 global.MutationObserver = class { observe() {} };
@@ -215,7 +216,7 @@ global.fetch = (url, opt) => {
   if (!res) return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ error: "离线测试" }) });
   return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(res) });
 };
-const key = (k, target) => (target || document).dispatchEvent(new Event("keydown", { key: k }));
+const key = (k, target) => (target || document).dispatchEvent(new Event("keydown", { bubbles: true, key: k }));
 const tick = () => new Promise(r => setTimeout(r, 15));
 for (const f of ["common.js"]) vm.runInThisContext(fs.readFileSync(dir + "/" + f, "utf8"), { filename: f });
 """
@@ -251,7 +252,7 @@ c.toggle.click();
 out.closed = p.classList.contains("pu-collapsed") && c.toggle.getAttribute("aria-expanded") === "false";
 out.saved = JSON.parse(store["spc-panel-collapsed"]);
 inner.click(); out.innerNoToggle = p.classList.contains("pu-collapsed");
-h.dispatchEvent(new Event("click")); out.headerOpens = !p.classList.contains("pu-collapsed");
+h.dispatchEvent(new Event("click", { bubbles: true })); out.headerOpens = !p.classList.contains("pu-collapsed");
 out.savedAfter = JSON.parse(store["spc-panel-collapsed"]);
 c.close();
 // 新的同名面板：沿用记住的“收起”
@@ -310,11 +311,11 @@ key("Escape"); out.thenBottom = box.classList.contains("hidden");
 const pop = el("div"); const inside = el("button", {}, "里"); pop.append(inside); const other = el("button", {}, "外");
 document.body.append(pop, other);
 makeClosable(pop, { outside: true, button: false });
-inside.dispatchEvent(new Event("pointerdown")); out.insideKeeps = !pop.classList.contains("hidden");
-other.dispatchEvent(new Event("pointerdown")); out.outsideCloses = pop.classList.contains("hidden");
+inside.dispatchEvent(new Event("pointerdown", { bubbles: true })); out.insideKeeps = !pop.classList.contains("hidden");
+other.dispatchEvent(new Event("pointerdown", { bubbles: true })); out.outsideCloses = pop.classList.contains("hidden");
 // 别的处理器已经处理过的 Esc 不再处理
 const z = el("div"); document.body.append(z); makeClosable(z, { button: false });
-const ev = new Event("keydown", { key: "Escape" }); ev.preventDefault(); document.dispatchEvent(ev);
+const ev = new Event("keydown", { bubbles: true, key: "Escape" }); ev.preventDefault(); document.dispatchEvent(ev);
 out.respectsPrevented = !z.classList.contains("hidden");
 console.log(JSON.stringify(out));
 """)
@@ -340,7 +341,7 @@ out.shown = !ui.resBox.classList.contains("hidden") && ui.resUi.isOpen() && ui.p
 out.hasAdvice = ui.out.textContent.includes("实证分析建议");
 const ins = ui.out.querySelector(".insight"); out.insightToggle = !!(ins && ins._pu);
 ui.resHead.querySelector(".pu-toggle").click(); out.resCollapsed = ui.resBox.classList.contains("pu-collapsed");
-box.querySelector("h2").dispatchEvent(new Event("click")); out.panelCollapsed = box.classList.contains("pu-collapsed");
+box.querySelector("h2").dispatchEvent(new Event("click", { bubbles: true })); out.panelCollapsed = box.classList.contains("pu-collapsed");
 out.panelSaved = JSON.parse(store["spc-panel-collapsed"])["health:panel"] === true;
 ui.resHead.querySelector(".pu-close").click();
 out.cleared = ui.resBox.classList.contains("hidden") && ui.res === null && ui.out.childNodes.length === 0;
@@ -356,7 +357,7 @@ class CausalEdgeModeNodeTests(unittest.TestCase):
         r = run_node(r"""
 vm.runInThisContext(fs.readFileSync(dir + "/causal.js", "utf8"), { filename: "causal.js" });
 const tab = el("section", { class: "tab", id: "tab-causal" }); const cb = el("div", { id: "causalBox" }); tab.append(cb); document.body.append(tab);
-const P = (type, target, x, y) => { const ev = new Event(type, { clientX: x, clientY: y, pointerId: 1 }); target.dispatchEvent(ev); };
+const P = (type, target, x, y) => { const ev = new Event(type, { bubbles: true, clientX: x, clientY: y, pointerId: 1 }); target.dispatchEvent(ev); };
 const svgOf = () => $("causalGraph").querySelector("svg");
 const nodeEl = (n) => svgOf().querySelector(`[data-node=${n}]`);
 const handleEl = (n) => svgOf().querySelector(`[data-handle=${n}]`);

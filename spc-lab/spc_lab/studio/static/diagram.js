@@ -138,7 +138,7 @@ function diagLoadTemplate(key, confirmReplace) {
   if (confirmReplace && box.value.trim() && box.value !== text && !confirm(tr("用模板替换当前内容？"))) return;
   box.value = text; diagRender();
   const sel = $("diagTpl");
-  if (sel && sel.value !== key) { sel.value = key; sel.dispatchEvent(new Event("change")); }
+  if (sel && sel.value !== key) { sel.value = key; sel.dispatchEvent(new Event("change", { bubbles: true })); }
 }
 
 // ---------------------------------------------------------------- 模板库：缩略图 + 名称 + 适合画什么

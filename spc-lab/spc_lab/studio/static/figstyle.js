@@ -491,7 +491,9 @@
     const wPt = widthCm / 2.54 * 72;
     return pdfFromCanvas(c, wPt, wPt * c.height / c.width, opts.title);
   }
-  function saveBlob(blob, name) {
+  // 有公共的 saveFile（common.js）就交给它：桌面版弹“存储为”、浏览器版交给浏览器下载，并如实告诉用户保存结果
+  function saveBlob(blob, name, opts) {
+    if (typeof saveFile === "function") return saveFile(blob, name, opts || {});
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a"); a.href = url; a.download = name;
     document.body.append(a); a.click(); a.remove();
@@ -504,8 +506,9 @@
     try {
       const blob = await exportBlob(svg, fmt, { ...opts, dpi, widthCm, title: name });
       const ext = fmt === "jpeg" ? "jpg" : fmt;
-      saveBlob(blob, fmt === "svg" ? `${name}.svg` : fmt === "pdf" ? `${name}.pdf` : `${name}_${dpi}dpi.${ext}`);
-    } catch (e) { alert(T("导出失败：") + (e && e.message ? e.message : e)); }
+      return await saveBlob(blob, fmt === "svg" ? `${name}.svg` : fmt === "pdf" ? `${name}.pdf` : `${name}_${dpi}dpi.${ext}`,
+        opts.notice === false ? { notice: false } : {});
+    } catch (e) { if (opts.notice === false) throw e; alert(T("导出失败：") + (e && e.message ? e.message : e)); }
     finally { if (btn) { btn.disabled = false; btn.textContent = old; } }
   }
 

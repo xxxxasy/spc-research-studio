@@ -43,7 +43,7 @@ function page(name, fields, btnId, msgId, outId) {
   g.append(left, right);
   return { sec, btn, msg, out };
 }
-const typeIn = (id, v) => { const e = $(id); e.value = String(v); e.dispatchEvent(new Event("input")); e.dispatchEvent(new Event("change")); };
+const typeIn = (id, v) => { const e = $(id); e.value = String(v); e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
 const settle = async () => { for (let i = 0; i < 6; i++) await tick(); };
 const bar = (outId) => { const o = $(outId); const b = o.previousSibling; return b && b.classList.contains("rsbar") ? b : null; };
 const noteText = (outId) => { const b = bar(outId); if (!b) return ""; const n = b.querySelector(".rsnote"); return n.classList.contains("hidden") ? "" : n.textContent; };

@@ -63,7 +63,7 @@
     const b = typeof base === "function" ? base() : {};
     const f = typeof faultBase === "function" ? faultBase() : { type: "mean_shift", tau: 1 };
     const dEl = document.getElementById("delta");
-    f.delta = dEl ? +dEl.value : 1;
+    f.delta = dEl ? numIn(dEl, 1) : 1;   // 空着才用 1；不再把空框当成 0
     return { ...b, fault: f };
   }
   const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -299,11 +299,18 @@
   function textActions(d) {
     const box = el("div", { class: "actions sf-tbl" });
     const stem = `arl_table_arl0_${Math.round(d.target_arl0)}`;
-    const save = (text, name, type) => { const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement("a");
-      a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 8000); };
+    // 交给公共的 saveFile（桌面版弹“存储为”，浏览器版交给浏览器下载），返回保存结果
+    const save = (text, name, type) => {
+      if (typeof saveFile === "function") return saveFile(new Blob([text], { type }), name);
+      const url = URL.createObjectURL(new Blob([text], { type })); const a = document.createElement("a");
+      a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 8000);
+      return Promise.resolve({ ok: true, mode: "browser", name }); };
     const copy = async (text, b) => { const old = b.textContent;
       try { await navigator.clipboard.writeText(text); b.textContent = T("已复制", "Copied"); }
-      catch (e) { save(text, b.dataset.fname, "text/plain"); b.textContent = T("已下载", "Downloaded"); }
+      catch (e) {
+        // 复制不了就改成保存文件：按钮上照保存结果写，取消了不写“已下载”
+        const r = await save(text, b.dataset.fname, "text/plain");
+        b.textContent = r && r.ok ? T("复制不了，已改为保存文件", "Could not copy; saved as a file") : r && r.cancelled ? T("已取消保存", "Saving cancelled") : T("没有存成", "Not saved"); }
       setTimeout(() => { b.textContent = old; }, 1500); };
     const mk = (label, fn) => { const b = el("button", { class: "btn-small" }, label); b.onclick = () => fn(b); return b; };
     const c1 = mk(T("复制 CSV", "Copy CSV"), b => copy(tableCsv(d), b)); c1.dataset.fname = stem + ".csv";
@@ -825,8 +832,8 @@
     try {
       if (need.length) {
         const body = { ...req, figures: need, precision: f.prec.value, hs: reuse ? knownHs(req) : {},
-          heatmap: { mode: f.heat.value }, tuning: { param: f.tune.value }, rl_delta: +f.rlD.value,
-          delay: { taus: nums(f.taus.value).map(Math.round), delta: +f.dl.value }, mv: { delta: +f.dl.value } };
+          heatmap: { mode: f.heat.value }, tuning: { param: f.tune.value }, rl_delta: numIn(f.rlD, undefined),
+          delay: { taus: nums(f.taus.value), delta: numIn(f.dl, undefined) }, mv: { delta: numIn(f.dl, undefined) } };   // 不四舍五入 τ：小数由后端报错
         if (deltas.length) body.deltas = deltas;
         const r = await post("/api/simfigs", body);
         Object.assign(data.made, r.figures); Object.assign(data.errors, r.errors || {});
@@ -837,7 +844,7 @@
         if (lp) data.made.path = lp;
         else {
           const lenEl = document.getElementById("length");
-          data.made.path = await post("/api/path", { ...req, length: lenEl ? +lenEl.value : 300 });
+          data.made.path = await post("/api/path", { ...req, length: lenEl ? numIn(lenEl, 300) : 300 });
         }
       }
       data.chosen = chosen;

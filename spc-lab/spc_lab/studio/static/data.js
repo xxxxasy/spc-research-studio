@@ -58,10 +58,18 @@ function dpDatasetTable(list, examples) {
       ? async () => { rm.disabled = true; try { await dpHideExample(d.id); } catch (e) { rm.disabled = false; alert(e.message); } }
       : async () => { const r = await post("/api/data/delete", { dataset: d.id }); if (previewId === d.id) $("dsPreview").innerHTML = ""; setDatasets(r.datasets); };
     const ex = el("button", { class: "btn-small" }, "导出 CSV");
+    // 后端报错、保存取消或没存成都在数据集列表下面说清楚（以前没有 try/catch，出错时什么都不显示）
     ex.onclick = async () => {
-      const r = await post("/api/data/export", { dataset: d.id });
-      const a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + r.csv], { type: "text/csv" })), download: r.filename });
-      document.body.append(a); a.click(); a.remove();
+      const box = $("dsList");
+      ex.disabled = true;
+      try {
+        const r = await post("/api/data/export", { dataset: d.id });
+        const blob = new Blob(["﻿" + r.csv], { type: "text/csv;charset=utf-8" });
+        const res = typeof saveFile === "function" ? await saveFile(blob, r.filename, { notice: false }) : null;
+        if (!res) { const a = el("a", { href: URL.createObjectURL(blob), download: r.filename }); document.body.append(a); a.click(); a.remove(); }
+        if (box) dpMsg(box, res ? `${d.name}：${saveResultText(res)}` : `${d.name}：${tr("已交给浏览器下载")}`, res && !res.ok && !res.cancelled);
+      } catch (e) { if (box) dpMsg(box, `${d.name}：${tr("导出 CSV 失败：")}${e.message}`, true); }
+      finally { ex.disabled = false; }
     };
     const use = el("select", { class: "btn-small", "aria-label": "用它分析" });
     [["", "用它分析…"], ["health", "数据体检（本页）"], ["cc", "质量控制图"], ["analysis", "统计分析"], ["cmp", "多图对比与故障定位"], ["forecast", "预测模型"], ["msa", "多元与测量系统"], ["alarm", "可解释报警"]]
@@ -140,16 +148,19 @@ async function preview(id) {
 
 // 生成器自己的过程和故障设置（默认无故障）；只有明确选“沿用”时才取“模拟与 ARL”页的设置
 function simDsVal(id, def) { const n = $(id); return n ? n.value : def; }
-function simDsRequest() {
-  const sp = typeof base === "function" ? base() : { process: {} };
+// strict（点“生成”时）：空着的必填框报“请填写 xx”并贴到框旁，不再当成 0；预览生成参数时不 strict
+function simDsRequest(strict) {
+  const loose = (id) => { const e = $(id); const v = e ? String(e.value ?? "").trim() : ""; return v === "" ? undefined : Number(v); };
+  const num = (id) => (strict && typeof numReq === "function" ? numReq(id) : loose(id));
+  const sp = typeof base === "function" ? base(strict) : { process: {} };
   const process = simDsVal("simProc", "own") === "simpage" ? sp.process : { model: "iid", noise: "normal", dim: 1 };
   const ft = simDsVal("simFault", "none");
   let fault;
-  if (ft === "simpage") { fault = typeof faultBase === "function" ? faultBase() : { type: "none" }; fault.delta = +$("delta").value; }
+  if (ft === "simpage") { fault = typeof faultBase === "function" ? faultBase(strict) : { type: "none" }; fault.delta = num("delta"); }
   else if (ft === "none") fault = { type: "none" };
-  else fault = { type: ft, delta: +simDsVal("simDelta", 1), tau: +simDsVal("simTau", 1) };
-  return { process, fault, length: +$("simLen").value, mean: +$("simMean").value, sd: +$("simSd").value,
-           name: $("simName").value, seed: +$("simSeed").value };
+  else fault = { type: ft, delta: $("simDelta") ? num("simDelta") : 1, tau: $("simTau") ? num("simTau") : 1 };
+  return { process, fault, length: num("simLen"), mean: num("simMean"), sd: num("simSd"),
+           name: $("simName").value, seed: num("simSeed") };
 }
 const SIM_IC_WORDS = /基线|在控|无故障|baseline|in[- ]?control/i;
 function simDsSettingsBox(st, req) {
@@ -185,7 +196,8 @@ function simDsRefresh() {
 
 $("simDs").onclick = async () => {
   const btn = $("simDs"), msg = $("simDsMsg");
-  const req = simDsRequest();
+  let req;
+  try { req = simDsRequest(true); } catch (e) { return fail(btn, msg, e); }
   busy(btn, msg, "正在生成……");
   try {
     const res = await post("/api/data/simulate", req);
@@ -220,7 +232,7 @@ function dpGenStyle() {
 let upload = null;
 function renderRaw() {
   const sh = upload.sheets.find(s => s.name === $("sheet").value) || upload.sheets[0];
-  const skip = +$("skip").value || 0, header = $("hasHeader").value === "1";
+  const skipV = String($("skip").value ?? "").trim(), skip = skipV === "" ? 0 : Math.max(0, Math.floor(Number(skipV)) || 0), header = $("hasHeader").value === "1";
   const rows = sh.preview.slice(skip);
   const width = Math.max(1, ...rows.map(r => r.length));
   const head = header && rows.length ? Array.from({ length: width }, (_, j) => rows[0][j] || `C${j + 1}`) : Array.from({ length: width }, (_, j) => `C${j + 1}`);
@@ -248,7 +260,7 @@ $("doImport").onclick = async () => {
   const btn = $("doImport"), msg = $("impMsg");
   busy(btn, msg, "正在导入……");
   try {
-    const r = await post("/api/data/import", { token: upload.token, sheet: $("sheet").value, skip: +$("skip").value,
+    const r = await post("/api/data/import", { token: upload.token, sheet: $("sheet").value, skip: String($("skip").value ?? "").trim() === "" ? 0 : Number($("skip").value),
                                                header: $("hasHeader").value === "1", name: $("impName").value });
     setDatasets(r.datasets); btn.disabled = false;
     const d = r.dataset;
@@ -317,16 +329,21 @@ async function transform(op, extra = {}) {
 $("tfSelect").onclick = () => transform("select");
 $("tfDrop").onclick = () => transform("dropna");
 $("tfStack").onclick = () => transform("stack");
-$("tfSub").onclick = () => transform("subgroup", { size: +$("tfSize").value });
+$("tfSub").onclick = () => {
+  let size;
+  try { size = numReq("tfSize"); } catch (e) { const m = $("tfMsg"); m.className = "msg err"; m.textContent = e.message; return; }
+  transform("subgroup", { size });
+};
 
 onDatasets(renderDatasetList);
 
 
-// “用它分析”：把各页的数据集下拉框都切到这份数据，再打开选中的页面
+// “用它分析”：只把目标页的数据集下拉框切到这份数据（别的页面的设置和结果不动），再打开选中的页面
 function useDataset(id, page) {
   if (page === "health") { dpHealth(id); return; }
-  document.querySelectorAll("select[data-ds]").forEach(sel => {
-    if ([...sel.options].some(o => o.value === id) && sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event("change")); }
+  const sec = document.getElementById("tab-" + page);
+  (sec ? sec.querySelectorAll("select[data-ds]") : []).forEach(sel => {
+    if ([...sel.options].some(o => o.value === id) && sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event("change", { bubbles: true })); }
   });
   goPage(page);
 }
@@ -364,6 +381,16 @@ function dpAnchorModal(m, btn) {
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
   window.addEventListener("resize", () => { const m = $("importModal"); if (m && !m.classList.contains("hidden")) dpAnchorModal(m, $("importOpen")); });
 }
+const DP_FOCUSABLE = "button, [href], input, select, textarea, [tabindex]";
+function dpTrapTab(ev, modal) {
+  if (ev.key !== "Tab" || modal.classList.contains("hidden")) return;
+  const items = [...modal.querySelectorAll(DP_FOCUSABLE)].filter(n => !n.disabled && n.getAttribute("tabindex") !== "-1" && n.type !== "hidden"
+    && !(n.closest && n.closest(".hidden")));
+  if (!items.length) return;
+  const first = items[0], last = items[items.length - 1], cur = document.activeElement;
+  if (ev.shiftKey && (cur === first || !modal.contains(cur))) { ev.preventDefault(); last.focus(); }
+  else if (!ev.shiftKey && (cur === last || !modal.contains(cur))) { ev.preventDefault(); first.focus(); }
+}
 function dpCloseImport() {
   const m = $("importModal"); if (!m || m.classList.contains("hidden")) return;
   m.classList.add("hidden");
@@ -392,6 +419,8 @@ function dpInitLayout() {
   if ($("importClose")) $("importClose").onclick = dpCloseImport;
   if (modal) modal.addEventListener("mousedown", ev => { if (ev.target === modal) dpCloseImport(); });
   document.addEventListener("keydown", ev => { if (ev.key === "Escape" && modal && !modal.classList.contains("hidden")) { ev.stopPropagation(); dpCloseImport(); } });
+  // 弹窗是 aria-modal：Tab / Shift+Tab 在弹窗里循环，不跑到后面的页面
+  if (modal) modal.addEventListener("keydown", ev => dpTrapTab(ev, modal));
   // 收起/展开的状态记在这台电脑上
   const st = dpFoldState();
   dpSections().forEach(d => {

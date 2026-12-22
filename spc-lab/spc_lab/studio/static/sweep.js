@@ -13,22 +13,27 @@ const SWEEP_PRECISION = [["fast", "快速（每个偏移 500 次）"], ["std", "
 let sweepLast = null, sweepInited = false;
 
 // 读取“模拟”页的设置（优先用 sim.js 的函数，保证与 ARL 评价完全同一口径）
-function sweepSettings() {
+// strict：计算前读取，空着的必填框报“请填写 xx”（不再当成 0）；只显示摘要时不传
+function sweepSettings(strict) {
   const v = (id, d) => ($(id) ? $(id).value : d);
-  const b = (typeof base === "function") ? base() : {
+  const b = (typeof base === "function") ? base(strict) : {
     process: { model: v("model", "iid"), phi: +v("phi", 0), noise: v("noise", "normal"), df: +v("df", 5),
                gamma_shape: +v("gamma_shape", 2), lognorm_sigma: +v("lognorm_sigma", 0.5), dim: +v("dim", 1),
                corr: +v("corr", 0), corr_type: v("corr_type", "equi"), shift_dir: v("shift_dir", "first") },
-    charts: (typeof readCharts === "function") ? readCharts() : [], seed: +v("seed", 1),
+    charts: (typeof readCharts === "function") ? readCharts(strict) : [], seed: +v("seed", 1),
   };
-  const f = (typeof faultBase === "function") ? faultBase()
+  const f = (typeof faultBase === "function") ? faultBase(strict)
     : { type: v("ftype", "mean_shift"), tau: +v("tau", 1), drift_period: +v("drift_period", 50) };
   return { b, f };
 }
 
 function sweepDefaultTarget() {
   const t = $("swTarget"); if (!t || t.dataset.touched) return;
-  t.value = +($("dim") ? $("dim").value : 1) > 1 ? 200 : 370;
+  const want = String(+($("dim") ? $("dim").value : 1) > 1 ? 200 : 370);
+  if (t.value === want) return;
+  t.value = want;
+  // 程序改了目标 ARL₀（没有派发事件）：已有的扫描结果用的是旧目标，标旧
+  if (typeof ResultState !== "undefined" && ResultState.touched) ResultState.touched(t);
 }
 
 function sweepSummary() {
@@ -41,7 +46,7 @@ function sweepSummary() {
 }
 
 function sweepRequest() {
-  const { b, f } = sweepSettings();
+  const { b, f } = sweepSettings(true);
   const fault = { ...f };
   if ($("swFault").value !== "sim") fault.type = $("swFault").value;
   if (!fault.type || fault.type === "none") fault.type = "mean_shift";
@@ -55,15 +60,16 @@ function sweepRequest() {
   }
   return {
     process: b.process, charts: b.charts, seed: b.seed, fault,
-    target_arl0: +$("swTarget").value, rel_tol: +$("swTol").value / 100, method: $("swMethod").value,
+    target_arl0: numReq("swTarget"), rel_tol: numReq("swTol") / 100, method: $("swMethod").value,
     precision: $("swPrecision").value, steady: $("swTau").value === "cyclic" ? "cyclic" : "conditional",
-    grid: { start: +$("swStart").value, stop: +$("swStop").value, step: +$("swStep").value },
+    grid: { start: numReq("swStart"), stop: numReq("swStop"), step: numReq("swStep") },
   };
 }
 
 // ---------------------------------------------------------------- ARL 曲线
 function sweepPlot(res, logY) {
-  const W = 760, H = 300, L = 58, R = 170, T = 14, B = 34;
+  // 图例每条 17px 画在图右侧：控制图多时把图加高，图例不溢出图外
+  const W = 760, L = 58, R = 170, T = 14, B = 34, H = Math.max(300, T + 30 + 17 * ((res.charts || []).length + 1));
   const key = res.metric === "ced" ? "ced" : (res.metric === "steady_ced" ? "steady_ced" : "arl");
   const sek = { arl: "se", ced: "ced_se", steady_ced: "steady_ced_se" }[key];
   const ds = res.deltas;

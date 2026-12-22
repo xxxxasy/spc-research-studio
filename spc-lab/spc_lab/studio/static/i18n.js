@@ -2574,3 +2574,35 @@ Object.assign(I18N_DICT, {
 
 I18N_RULES.push([/^通过判据：\|ARL₀ − 目标\| ≤ max\(([\d.]+)% × 目标, 3 × SE\)。目标 ([\d.]+) 时通过带至少 ±([\d.]+)；SE 是独立验证的蒙特卡洛标准误，精度越低 SE 越大，通过带也跟着放宽到 ±3·SE（结果表里写出每张图实际的通过带）。“模拟与 ARL”页用同一判据。$/,
   m => `Pass rule: |ARL₀ − target| ≤ max(${m[1]}% × target, 3 × SE). For target ${m[2]} the pass band is at least ±${m[3]}; SE is the Monte Carlo standard error of the independent validation: the lower the precision, the larger the SE and the band widens to ±3·SE (the results table shows each chart's actual band). The Simulation & ARL page uses the same rule.`]);
+
+// 2026-12-22 界面修复（F22-ui-a）：空框报错、同列检查、旧结果不导出、保存结果如实提示、右下角提示栈
+Object.assign(I18N_DICT, {
+  "收起左侧设置": "Collapse the settings column", "展开左侧设置": "Expand the settings column",
+  "窗口长度": "Window length",
+  "{name}须为 {lo}–{hi} 之间的整数": "{name} must be a whole number from {lo} to {hi}",
+  "保留比例填 0：不留样本，控制限改用训练样本自己的异常分来定（kNN、核密度用留一法，随机森林用袋外估计，其余方法是样本内分数，误报通常偏多）。":
+    "Held-out share 0: nothing is held out, and the limit is set from the training samples' own anomaly scores (leave-one-out for kNN and KDE, out-of-bag for random forest, in-sample for the others; false alarms are usually more frequent).",
+  "这一页的结果都是旧的（参数改过还没重算，或这次没算成）：先重算，再导出":
+    "All results on this page are out of date (settings changed and not recalculated, or the last run failed): recalculate before exporting",
+  "这一页还没有图或表可以导出：先运行一次计算": "This page has no figures or tables to export yet: run a calculation first",
+  "旧结果没有打包": "out-of-date results not included", "已下载": "Downloaded",
+  "CSV 和 JSON 都已保存（含种子、设置和假设）。": "Both the CSV and the JSON were saved (with seeds, settings and assumptions). ",
+  "本机也存了一份：": "A copy is also stored on this computer: ",
+  "请选择故障标签列": "Choose the fault-label column", "请至少选一个监控列": "Choose at least one monitored column",
+  "故障标签列也在监控列里：同一列不能既当标签又当监控变量。请在监控列里取消它。":
+    "The fault-label column is also among the monitored columns. One column cannot be both; deselect it from the monitored columns.",
+  "故障变量列也在监控列里：请在监控列里取消它。": "The fault-variable column is also among the monitored columns; deselect it there.",
+  "故障变量列和故障标签列选了同一列：请另选一列。": "The fault-variable column and the fault-label column are the same column; choose another one.",
+  "（请选择标签列）": "(choose a label column)",
+  "已交给浏览器下载": "Handed to the browser to download", "导出 CSV 失败：": "CSV export failed: ",
+  "请填写系数和滞后": "Fill in the coefficient and the lag", "滞后须为整数": "The lag must be a whole number",
+  "请填写噪声标准差": "Fill in the noise standard deviation",
+  "默认勾选测量列；全不选 = 全部数值列": "Measurement columns are ticked by default; none ticked = all numeric columns",
+  "这里须填数字（空着表示论文里没有这个值）": "Enter a number here (leave it empty if the paper has no value)",
+  "数据列和子组列选了同一列：同一列不能既当数据又当子组。请另选一列作子组列。":
+    "The data column and the subgroup column are the same column. One column cannot be both; choose another subgroup column.",
+  "响应列也被选成了因子列：请在因子列里取消它。": "The response column is also selected as a factor; deselect it from the factors.",
+  "历史故障记录列也在变量列里：请在变量列里取消它，或另选记录列。":
+    "The fault-log column is also among the variable columns; deselect it there or choose another log column.",
+  "复制不了，已改为保存文件": "Could not copy; saved as a file",
+});

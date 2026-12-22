@@ -182,11 +182,13 @@
     $("causalProbBox").classList.toggle("hidden", t !== "spike");
     $("causalDelta").previousSibling.textContent = t === "variance_scale" ? "δ（噪声方差变为 1+δ 倍）" : "δ（噪声标准差的倍数）";
   }
-  function readFault() {
+  // strict（生成数据集时）：空着的必填框报“请填写 xx”并贴到框旁；预览时空框读成 undefined（后端用默认值），不再当成 0
+  function readFault(strict) {
     const root = $("causalRoot").value;
     if (!root) return null;
-    return { root, type: $("causalFtype").value, delta: +$("causalDelta").value, tau: +$("causalTau").value,
-             period: +$("causalPeriod").value, prob: +$("causalProb").value, mode: $("causalMode").value };
+    const n = (id) => (strict ? numReq(id) : numIn(id, undefined));
+    return { root, type: $("causalFtype").value, delta: n("causalDelta"), tau: n("causalTau"),
+             period: n("causalPeriod"), prob: n("causalProb"), mode: $("causalMode").value };
   }
   function fillRoots() {
     const sel = $("causalRoot"), keep = sel.value;
@@ -570,8 +572,11 @@
     const ok = el("button", { class: "btn-small primary" }, "应用"), del = el("button", { class: "btn-small" }, "删除这条边");
     box.append(el("span", {}, "系数"), coef, el("span", {}, "滞后（期）"), lag, ok, del);
     const apply = () => {
-      const c = +coef.value, k = Math.round(+lag.value);
+      // 空框不当成 0；滞后不四舍五入（1.5 不悄悄变成 2），不是整数就说
+      if (String(coef.value).trim() === "" || String(lag.value).trim() === "") { msg("请填写系数和滞后", "err"); return; }
+      const c = Number(coef.value), k = Number(lag.value);
       if (!Number.isFinite(c) || !Number.isFinite(k)) { msg("系数和滞后须为数字", "err"); return; }
+      if (!Number.isInteger(k)) { msg("滞后须为整数", "err"); return; }
       const bad = edgeEditError(i, c, k);
       if (bad) { msg(bad, "err"); return; }
       setEdge(i, c, k);
@@ -749,7 +754,9 @@
     if (n.extra) box.append(el("span", { class: "small" }, `非线性部分：${n.extra}`));
     editorOpened(box);
     ok.onclick = () => {
-      const sn = snap(); Object.assign(n, { noise_sd: +sd.value, noise: dist.value, df: +df.value }); commitGraph(sn);
+      if (String(sd.value).trim() === "") { msg("请填写噪声标准差", "err"); return; }
+      const dfv = String(df.value).trim() === "" ? n.df : Number(df.value);
+      const sn = snap(); Object.assign(n, { noise_sd: Number(sd.value), noise: dist.value, df: dfv }); commitGraph(sn);
     };
     del.onclick = () => deleteNodes([name]);
   }
@@ -798,8 +805,8 @@
       else if (fault.tau > n - 10) n = Math.min(2000, fault.tau + 100);
     }
     try {
-      const r = await post("/api/causal/preview", { text: $("causalText").value, n, seed: +$("causalSeed").value,
-        burn_in: +$("causalBurn").value, fault });
+      const r = await post("/api/causal/preview", { text: $("causalText").value, n, seed: numIn("causalSeed", undefined),
+        burn_in: numIn("causalBurn", undefined), fault });
       if (seq !== S.pseq) return;
       renderPreview(r, note);
     } catch (e) {
@@ -890,8 +897,8 @@
     const btn = $("causalSave"), m = $("causalMsg");
     busy(btn, m, "正在生成数据集……");
     try {
-      const r = await post("/api/causal/simulate", { text: $("causalText").value, n: +$("causalN").value,
-        seed: +$("causalSeed").value, burn_in: +$("causalBurn").value, fault: readFault(), name: $("causalName").value });
+      const r = await post("/api/causal/simulate", { text: $("causalText").value, n: numReq("causalN"),
+        seed: numReq("causalSeed"), burn_in: numReq("causalBurn"), fault: readFault(true), name: $("causalName").value });
       if (typeof setDatasets === "function") setDatasets(r.datasets);
       btn.disabled = false;
       msg(`已存为数据集「${r.dataset.name}」（${r.dataset.rows} 行）。除各变量外还有标签列：fault（0/1）、fault_type、root_cause、affected；`

@@ -20,6 +20,8 @@ async function post(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({ error: `服务器返回 ${r.status}` }));
   if (!r.ok) { const err = new Error(j.error || `服务器返回 ${r.status}`); if (j.field) err.field = j.field; throw err; }
+  // 正在计算的结果区记下这次请求（“加入报告”写这份结果自己的设置，见 resultstate.js noteCall）
+  if (typeof ResultState !== "undefined" && ResultState.noteCall) { try { ResultState.noteCall(url, body); } catch (e) { /* 只是记录 */ } }
   if (typeof recordCall === "function") recordCall(url, body);
   if (typeof recordResult === "function") recordResult(url, j);
   return j;
@@ -39,6 +41,32 @@ function numIn(id, def) {
   const e = typeof id === "string" ? $(id) : id;
   const v = e ? String(e.value ?? "").trim().replace("−", "-") : "";
   return v === "" ? def : Number(v);
+}
+
+// 必填的数字框：空着时报“请填写 xx”（红字由 fail() → resultstate.js 贴到这个框旁），不再像 +$("x").value 那样把空框当成 0。
+// def：这个框藏着（这次用不到，例如别的控制图的参数）时返回的值；没给就返回 undefined，JSON 里不发这个字段、由后端用默认值。
+// label：框没有 <label for> 时报错里用的名字。
+function fieldHidden(e) { for (let n = e; n && n.nodeType === 1; n = n.parentNode) if (n.classList && n.classList.contains("hidden")) return true; return false; }
+function fieldLabel(e) {
+  if (!e) return "";
+  let t = "";
+  if (e.id) { const l = document.querySelector(`label[for="${e.id}"]`); if (l) t = l.textContent; }
+  if (!t && e.closest) { const l = e.closest("label"); if (l) { const sp = l.querySelector("span"); t = sp ? sp.textContent : l.textContent; } }
+  if (!t && e.getAttribute) t = e.getAttribute("aria-label") || e.getAttribute("title") || "";
+  return String(t).replace(/[（(].*$/s, "").replace(/[:：]\s*$/, "").trim();
+}
+function numReq(id, def, label) {
+  const e = typeof id === "string" ? $(id) : id;
+  if (!e) return def;
+  const v = String(e.value ?? "").trim().replace("−", "-");
+  if (v !== "") return Number(v);
+  if (fieldHidden(e)) return def;
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  const name = label || fieldLabel(e);
+  const err = new Error(name ? (en ? `Fill in “${name}”` : `请填写“${name}”`) : (en ? "Fill in this number" : "请填写这个数字"));
+  if (e.id) err.field = e.id;
+  err.input = e;
+  throw err;
 }
 
 // ---------------------------------------------------------------- 画图
@@ -93,13 +121,15 @@ const fmt = (v, d = 4) => (v === null || v === undefined || Number.isNaN(v)) ? "
   : (typeof v === "number" ? (Number.isInteger(v) ? String(v) : (Math.abs(v) >= 1e5 || (Math.abs(v) < 1e-3 && v !== 0) ? v.toExponential(3) : v.toFixed(d))) : String(v));
 function table(headers, rows, opts = {}) {
   // headers: 文字数组；rows: 二维数组（元素可为文字、数字或 DOM 节点）
+  // opts.wrap：要换行显示的列（下标数组，或 true 表示全部列）——长文字（说明、变量列表）不再把整张表撑宽
+  const wrapCol = (i) => opts.wrap === true || (Array.isArray(opts.wrap) && opts.wrap.includes(i));
   const t = el("table"), hr = el("tr");
   headers.forEach((h, i) => hr.append(el("th", { class: i < (opts.left ?? 1) ? "left" : "" }, h)));
   t.append(hr);
   rows.forEach(r => {
     const tr = el("tr");
     r.forEach((v, i) => {
-      const td = el("td", { class: i < (opts.left ?? 1) ? "left" : "" });
+      const td = el("td", { class: [i < (opts.left ?? 1) ? "left" : "", wrapCol(i) ? "wrap" : ""].filter(Boolean).join(" ") });
       if (v instanceof Node) td.append(v); else td.textContent = typeof v === "number" ? fmt(v, opts.digits ?? 4) : (v ?? "—");
       tr.append(td);
     });
@@ -129,6 +159,8 @@ function datasetSelect(sel, onPick) {
     list.forEach(d => sel.append(el("option", { value: d.id }, `${d.name}（${d.rows} 行）`)));
     if (list.some(d => d.id === keep)) sel.value = keep;
     if (onPick) onPick(DATASETS.find(d => d.id === sel.value));
+    // 原来选的数据集没了（被删除），下拉框换成了别的：这是程序换的、没有派发事件，旧结果也要标旧
+    if (keep && sel.value !== keep && typeof ResultState !== "undefined" && ResultState.touched) ResultState.touched(sel);
   };
   sel.addEventListener("change", () => onPick && onPick(DATASETS.find(d => d.id === sel.value)));
   onDatasets(fill); fill(DATASETS);
@@ -162,10 +194,11 @@ const COL_ROLE_FOR = {
   group: ["group", "label"],
   size: ["size"],
   event: ["label"],
+  label: ["label"],
   category: ["label", "group", "text"],
 };
 const COL_ROLE_EMPTY = { measure: "（请选择数据列）", count: "（请选择数据列）", group: "（请选择分组列）", size: "（请选择样本量列）",
-  event: "（请选择事件列）", category: "（请选择类别列）" };
+  event: "（请选择事件列）", label: "（请选择标签列）", category: "（请选择类别列）" };
 // 列选择器：kind="number" 只列数值列；role 给了时选项后面标出列的角色，并按角色自动选列（见上）。
 // 用户自己选过的列（触发过 change）保留，不按角色改掉。
 function columnSelect(sel, ds, { kind = "number", allowNone = false, noneText = "（不用）", multiple = false, role = null } = {}) {
@@ -484,20 +517,28 @@ function nextRepButton(outId) {
   const out = $(outId);
   return out ? out.querySelector(":scope > .repbar:not(.alogbar) button") : null;
 }
+// 右下角的提示栈：保存结果、操作提示、“已加入分析记录”纵向排队（各自有关闭按钮、各自计时），都在“问 AI”按钮上方，互不遮挡
+function floatStack() {
+  if (typeof document === "undefined" || !document.body) return null;
+  let s = document.getElementById("floatStack");
+  if (!s) { s = document.createElement("div"); s.id = "floatStack"; s.className = "float-stack"; document.body.append(s); }
+  return s;
+}
+// 操作提示用自己的元素（#hintNotice），不会把“已保存到：路径”这条保存结果替换掉
 function showHintNotice(text) {
   if (typeof document === "undefined" || !document.body) return;
-  let box = document.getElementById("saveNotice");
+  let box = document.getElementById("hintNotice");
   if (!box) {
-    box = document.createElement("div"); box.id = "saveNotice"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
-    document.body.append(box);
+    box = document.createElement("div"); box.id = "hintNotice"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
   }
-  box.className = "save-notice";
+  (floatStack() || document.body).append(box);
+  box.className = "save-notice hint-notice";
   box.textContent = "";
   const t = document.createElement("span"); t.textContent = text; box.append(t);
   const x = iconButton("close", { class: "save-notice-x" }, typeof LANG !== "undefined" && LANG === "en" ? "Close" : "关闭");
   x.addEventListener("click", () => box.remove()); box.append(x);
-  clearTimeout(showSaveNotice._t);
-  showSaveNotice._t = setTimeout(() => { if (box.isConnected) box.remove(); }, 8000);
+  clearTimeout(showHintNotice._t);
+  showHintNotice._t = setTimeout(() => { if (box.isConnected) box.remove(); }, 8000);
 }
 async function doStep(step) {
   if (!step) return;
@@ -514,7 +555,7 @@ async function doStep(step) {
     }, 60);
     return;
   }
-  if (step.kind && $("anKind")) { $("anKind").value = step.kind; $("anKind").dispatchEvent(new Event("change")); }
+  if (step.kind && $("anKind")) { $("anKind").value = step.kind; $("anKind").dispatchEvent(new Event("change", { bubbles: true })); }
   if (step.focus) {
     let tries = 0;
     const go = () => {
@@ -675,9 +716,12 @@ function svgString(svg) {
   clone.prepend(style);
   return new XMLSerializer().serializeToString(clone);
 }
-function downloadSVG(svg, name) {
+// 返回保存结果（见 saveFile）；opts.notice=false 时不在右下角另弹提示，由调用方在页面上写
+function downloadSVG(svg, name, opts = {}) {
   const blob = new Blob([svgString(svg)], { type: "image/svg+xml" });
+  if (typeof saveFile === "function") return saveFile(blob, name + ".svg", opts);
   const a = el("a", { href: URL.createObjectURL(blob), download: name + ".svg" }); a.click();
+  return Promise.resolve({ ok: true, mode: "browser", name: name + ".svg" });
 }
 
 // ---------------------------------------------------------------- 面板折叠与关闭（各页共用）
@@ -981,8 +1025,8 @@ function showSaveNotice(r) {
   let box = document.getElementById("saveNotice");
   if (!box) {
     box = document.createElement("div"); box.id = "saveNotice"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite");
-    document.body.append(box);
   }
+  (floatStack() || document.body).append(box);
   box.className = "save-notice " + (r && r.ok ? "ok" : r && r.cancelled ? "" : "err");
   box.textContent = "";
   const t = document.createElement("span"); t.textContent = saveResultText(r); box.append(t);

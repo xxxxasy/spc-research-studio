@@ -40,6 +40,13 @@ function nnLoadSaved() {
   }
   return false;
 }
+// 结构（或变量个数）改了：已有的训练结果是改之前那个结构的，立刻标旧并重画结果上方的说明（不再等切换语言才出现）
+function nnStructChanged() {
+  if (!NN.result) return;
+  if (typeof ResultState !== "undefined") ResultState.stale("nn");
+  try { nnRenderResult(); } catch (e) { /* 页面还没建好 */ }
+  if (typeof ResultState !== "undefined") ResultState.refresh("nn");
+}
 function nnSetArch(arch, { push = true, keepSel = false } = {}) {
   if (push && NN.arch) { NN.undo.push(JSON.stringify(NN.arch)); if (NN.undo.length > 40) NN.undo.shift(); NN.redo = []; }
   NN.arch = arch;
@@ -48,18 +55,19 @@ function nnSetArch(arch, { push = true, keepSel = false } = {}) {
   nnSave();
   nnSyncToolbar();
   nnValidateSoon(0);
+  nnStructChanged();
 }
 function nnUndo() {
   if (!NN.undo.length) return;
   if (NN.arch) NN.redo.push(JSON.stringify(NN.arch));
   NN.arch = JSON.parse(NN.undo.pop()); NN.sel = null; NN.resFrom = null;
-  nnSave(); nnSyncToolbar(); nnValidateSoon(0);
+  nnSave(); nnSyncToolbar(); nnValidateSoon(0); nnStructChanged();
 }
 function nnRedo() {
   if (!NN.redo.length) return;
   if (NN.arch) { NN.undo.push(JSON.stringify(NN.arch)); if (NN.undo.length > 40) NN.undo.shift(); }
   NN.arch = JSON.parse(NN.redo.pop()); NN.sel = null; NN.resFrom = null;
-  nnSave(); nnSyncToolbar(); nnValidateSoon(0);
+  nnSave(); nnSyncToolbar(); nnValidateSoon(0); nnStructChanged();
 }
 // 一次删掉几层（框选后按 Delete）；输入、自动输出层不能删
 function nnDeleteMany(ids) {
@@ -94,7 +102,7 @@ async function nnValidate() {
 function nnTrainRows() {
   if (nnVal("nnSource") === "dataset") {
     const ds = typeof DATASETS !== "undefined" ? DATASETS.find(d => d.id === nnVal("nnDs")) : null;
-    const ph1 = +nnVal("nnPhase1") || (ds ? Math.floor(ds.rows / 2) : 300);
+    const ph1 = numIn("nnPhase1", ds ? Math.floor(ds.rows / 2) : 300);
     return Math.max(20, Math.round(ph1 * numIn("nnFrac", 0.7)));
   }
   return numIn("nnNTrain", 600);
@@ -281,6 +289,20 @@ function nnField(label, inp, tip) {
   const l = el("label", tip ? { title: T(tip) } : {}); l.append(el("span", {}, T(label)), inp); return l;
 }
 function nnNum(id, value, attrs = {}) { return el("input", { id, type: "number", value, ...attrs }); }
+// 工具栏里的整数框：合法时返回整数并清掉红字；不合法时在框旁写明有效范围、返回 null
+function nnIntIn(inp, lo, hi, name) {
+  const raw = String(inp.value ?? "").trim(), v = Number(raw);
+  const old = inp.parentNode && inp.parentNode.querySelector ? inp.parentNode.querySelector(":scope > .rs-fielderr[data-nn]") : null;
+  if (old) old.remove();
+  inp.classList.remove("rs-badfield"); inp.removeAttribute("aria-invalid");
+  if (raw !== "" && Number.isInteger(v) && v >= lo && v <= hi) return v;
+  const text = nnFill(T("{name}须为 {lo}–{hi} 之间的整数"), { name, lo, hi });
+  inp.classList.add("rs-badfield"); inp.setAttribute("aria-invalid", "true");
+  const n = el("div", { class: "rs-fielderr", role: "alert", "data-nn": "1" }, text);
+  inp.insertAdjacentElement("afterend", n);
+  nnMsg(text, "err");
+  return null;
+}
 function nnSelect(id, opts, value) {
   const s = el("select", id ? { id } : {});
   opts.forEach(([v, t]) => s.append(el("option", { value: v }, T(t))));
@@ -311,9 +333,16 @@ function nnBuildParts(root) {
   const task = nnSelect("nnTask", [["autoencoder", "自编码器（重构误差）"], ["predictor", "一步预测（预测残差）"]]);
   task.onchange = () => { const a = nnClone(NN.arch); a.task = task.value; nnSetArch(a, { keepSel: true }); };
   const win = nnNum("nnWin", 8, { min: 1, max: 64, step: 1 });
-  win.onchange = () => { const a = nnClone(NN.arch); a.window = Math.max(1, Math.min(64, Math.round(+win.value || 1))); nnSetArch(a, { keepSel: true }); };
+  // 空着、不是整数或超出范围：贴着框报错、不改结构（以前填 0 或 100 会被悄悄改成 1 或 64）
+  win.onchange = () => {
+    const v = nnIntIn(win, 1, 64, T("窗口长度")); if (v === null) return;
+    const a = nnClone(NN.arch); a.window = v; nnSetArch(a, { keepSel: true });
+  };
   const pIn = nnNum("nnP", 1, { min: 1, max: 20, step: 1 });
-  pIn.onchange = () => { NN.p = Math.max(1, Math.min(20, Math.round(+pIn.value || 1))); nnSave(); nnSyncDim(); nnValidateSoon(0); };
+  pIn.onchange = () => {
+    const v = nnIntIn(pIn, 1, 20, T("变量个数")); if (v === null) return;
+    NN.p = v; nnSave(); nnSyncDim(); nnValidateSoon(0); nnStructChanged();
+  };
   const addSel = nnSelect(null, NN_TYPES, "dense");
   const addBtn = el("button", { class: "btn-small" }, T("添加层"));
   addBtn.title = T("加在选中的层后面；没有选中时加在最后");
@@ -395,7 +424,7 @@ function nnBuildParts(root) {
   trainBtn.onclick = nnTrain;
   pR.append(el("div", { class: "nn-btns" })); pR.lastChild.append(trainBtn);
   pR.append(el("div", { class: "msg", id: "nnTrainMsg" }));
-  pR.append(el("div", { id: "nnResult" }));
+  pR.append(el("div", { id: "nnResult", class: "scroll" }));
   root.append(pR);
 
   // ---------- 导出
@@ -424,8 +453,12 @@ function nnBuildParts(root) {
 
   // 数据集选择
   if (typeof datasetSelect === "function") datasetSelect(dsSel, (ds) => {
-    if (typeof columnSelect === "function") columnSelect(cols, ds, { multiple: true });
-    if (ds && ![...cols.selectedOptions].length && cols.options.length) cols.options[0].selected = true;
+    if (typeof columnSelect === "function") columnSelect(cols, ds, { multiple: true, role: "measure" });
+    // 自动勾选只挑“测量”角色的列（不勾序号、时间、编号列）；没有合适的列就不勾，让用户自己选
+    if (ds && ![...cols.selectedOptions].length) {
+      const o = [...cols.options].find(x => ["measure", "count"].includes(typeof colRole === "function" ? colRole(ds, x.value) : "measure"));
+      if (o) o.selected = true;
+    }
     nnSyncDim(); nnValidateSoon();
   });
   cols.addEventListener("change", () => { nnSyncDim(); nnValidateSoon(); });
@@ -500,7 +533,10 @@ function nnRenderLayerTable() {
   I.layers.forEach(r => rows.push([r.id, T(NN_TYPE_NAME[r.type] || r.type), nnShape(r.in_shape), nnShape(r.out_shape), r.params,
     r.explain + (r.residual_from && r.residual_from.length ? "  " + nnFill(T("（加上来自 {ids} 的残差）"), { ids: r.residual_from.join(", ") }) : "")]));
   if (I.head) rows.push([T("输出层"), T("自动"), nnShape(I.head.in_shape), nnShape(I.head.out_shape), I.head.params, I.head.explain || ""]);
-  box.append(table([T("层"), T("类型"), T("输入形状"), T("输出形状"), T("参数"), T("作用")], rows, { left: 2 }));
+  // “作用”是长句：这一列换行；整张表包在横向滚动框里，不把页面撑宽
+  const sc = el("div", { class: "scroll" });
+  sc.append(table([T("层"), T("类型"), T("输入形状"), T("输出形状"), T("参数"), T("作用")], rows, { left: 2, wrap: [5] }));
+  box.append(sc);
   const t = box.querySelector("table"); if (t) t.querySelectorAll("tr").forEach(tr => { const c = tr.lastChild; if (c) c.classList.add("left"); });
 }
 function nnRenderTips() {
@@ -606,9 +642,10 @@ function nnTrainRequest() {
     if (nnVal("nnPhase1") !== "") req.phase1 = +nnVal("nnPhase1");
     req.train_frac = numIn("nnFrac", 0.7);
   } else {
-    req.process = { model: nnVal("nnModel"), phi: +nnVal("nnPhi"), noise: "normal", dim: NN.p, corr: +nnVal("nnCorr"), corr_type: "equi", shift_dir: "first" };
+    // 空框不再当成 0：φ、ρ、δ 空着就报“请填写 xx”（框藏着、这次用不到时不检查）
+    req.process = { model: nnVal("nnModel"), phi: numReq("nnPhi"), noise: "normal", dim: NN.p, corr: numReq("nnCorr"), corr_type: "equi", shift_dir: "first" };
     const ft = nnVal("nnFault");
-    req.fault = ft === "none" ? { type: "none" } : { type: ft, delta: +nnVal("nnDelta"), tau: numIn("nnTau", 101) };
+    req.fault = ft === "none" ? { type: "none" } : { type: ft, delta: numReq("nnDelta"), tau: numIn("nnTau", 101) };
     req.length = numIn("nnLen", 300);
   }
   return req;
@@ -616,8 +653,12 @@ function nnTrainRequest() {
 async function nnTrain() {
   const btn = $("nnTrainBtn"), msg = $("nnTrainMsg");
   if (NN.busy) return;
-  const req = nnTrainRequest();
-  if (req.source === "dataset" && (!req.dataset || !req.columns.length)) { msg.className = "msg err"; msg.textContent = T("请先选择数据集和要监控的列。"); return; }
+  let req;
+  try { req = nnTrainRequest(); } catch (e) { fail(btn, msg, e); btn.disabled = !NN.info || !NN.info.ok; return; }
+  if (req.source === "dataset" && (!req.dataset || !req.columns.length)) {
+    const e = new Error(T("请先选择数据集和要监控的列。")); e.field = !req.dataset ? "nnDs" : "nnCols";
+    fail(btn, msg, e); btn.disabled = !NN.info || !NN.info.ok; return;
+  }
   NN.busy = true;
   const est = NN.info && NN.info.est_seconds;
   busy(btn, msg, T("正在训练网络并校准控制限…") + (est ? " " + nnFill(T("（训练约 {s} 秒，校准另需一些时间）"), { s: Math.max(1, Math.round(est)) }) : ""));
@@ -713,22 +754,25 @@ async function nnToSim(spec) {
     if (typeof METHODS !== "undefined" && !METHODS.some(m => m.key === "nn_custom")) METHODS = (await getJSON("/api/methods")).methods;
   } catch (e) { /* 下拉框里没有时照样加一行，用户可自己选 */ }
   goPage("sim");
-  if ($("dim") && +$("dim").value !== NN.p) { $("dim").value = NN.p; $("dim").dispatchEvent(new Event("change")); }
+  if ($("dim") && +$("dim").value !== NN.p) { $("dim").value = NN.p; $("dim").dispatchEvent(new Event("change", { bubbles: true })); }
   if (nnVal("nnSource") === "simulate" && $("model")) {
     $("model").value = nnVal("nnModel"); if ($("phi")) $("phi").value = nnVal("nnPhi");
     if ($("corr") && NN.p > 1) $("corr").value = nnVal("nnCorr");
-    $("model").dispatchEvent(new Event("change"));
+    $("model").dispatchEvent(new Event("change", { bubbles: true }));
   }
   chartRow(nnClone(spec));
   const rows = $("charts").children; if (rows.length && rows[rows.length - 1].sync) rows[rows.length - 1].sync();
 }
 
 // ================================================================ 导出
+// 返回保存结果（见 common.js saveFile），导出提示按结果写
 function nnDownload(blob, name) {
-  if (typeof downloadBlob === "function") { downloadBlob(blob, name); return; }
+  if (typeof saveFile === "function") return saveFile(blob, name, { notice: false });
+  if (typeof downloadBlob === "function") return downloadBlob(blob, name, { notice: false });
   const url = URL.createObjectURL(blob);
   const a = el("a", { href: url, download: name }); document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 5000);
+  return Promise.resolve({ ok: true, mode: "browser", name });
 }
 function nnB64Blob(b64, mime) { const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return new Blob([a], { type: mime }); }
 async function nnExport(fmtName, btn) {
@@ -736,29 +780,32 @@ async function nnExport(fmtName, btn) {
   const old = btn.textContent; btn.disabled = true; btn.textContent = "…";
   try {
     const stem = "nn_" + NN.arch.task;
+    let saved = null;
     if (fmtName === "json") {
-      nnDownload(new Blob([JSON.stringify({ arch: NN.arch, p: NN.p }, null, 2)], { type: "application/json" }), stem + "_architecture.json");
+      saved = await nnDownload(new Blob([JSON.stringify({ arch: NN.arch, p: NN.p }, null, 2)], { type: "application/json" }), stem + "_architecture.json");
     } else if (fmtName === "drawio" || fmtName === "pptx") {
       const r = await post("/api/nn/export", { arch: NN.arch, p: NN.p, lang: nnLang(), style: NN.style, format: fmtName });
-      nnDownload(nnB64Blob(r.base64, r.mime), r.filename);
+      saved = await nnDownload(nnB64Blob(r.base64, r.mime), r.filename);
     } else if (fmtName === "pytorch" || fmtName === "numpy") {
       const same = NN.result && NN.resultArch === JSON.stringify(NN.arch);
       const r = await post("/api/nn/export", { arch: NN.arch, p: NN.p, lang: nnLang(), format: fmtName, train: nnTrainParams(),
         h: same ? NN.result.calibration.h : null });
-      nnDownload(new Blob([r.text], { type: "text/x-python" }), r.filename);
+      saved = await nnDownload(new Blob([r.text], { type: "text/x-python" }), r.filename);
     } else {
       const r = await post("/api/nn/export", { arch: NN.arch, p: NN.p, lang: nnLang(), style: NN.style, format: "layout" });
       const svg = nnBuildSvg(r.layout, false);
       const hold = el("div", { style: "position:fixed;left:-100000px;top:0;width:10px;height:10px;overflow:hidden", "aria-hidden": "true" });
       hold.append(svg); document.body.append(hold);
       try {
-        if (fmtName === "svg" && typeof downloadSVG === "function") downloadSVG(svg, stem);
-        else if (typeof FigStyle !== "undefined" && FigStyle && typeof FigStyle.download === "function") await FigStyle.download(svg, stem, fmtName);
+        if (fmtName === "svg" && typeof downloadSVG === "function") saved = await downloadSVG(svg, stem, { notice: false });
+        else if (typeof FigStyle !== "undefined" && FigStyle && typeof FigStyle.download === "function") saved = await FigStyle.download(svg, stem, fmtName, { notice: false });
         else if (typeof exportFigure === "function") await exportFigure(svg, stem, fmtName, null);
-        else nnDownload(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }), stem + ".svg");
+        else saved = await nnDownload(new Blob([new XMLSerializer().serializeToString(svg)], { type: "image/svg+xml" }), stem + ".svg");
       } finally { hold.remove(); }
     }
-    msg.className = "msg ok"; msg.textContent = T("已导出。");
+    // 按保存结果写：取消了就说取消了，没存成就说没存成（不再一律写“已导出”）
+    if (saved && typeof saveResultText === "function") { msg.className = "msg" + (saved.ok ? " ok" : saved.cancelled ? "" : " err"); msg.textContent = saveResultText(saved); }
+    else { msg.className = "msg ok"; msg.textContent = T("已导出。"); }
   } catch (e) { msg.className = "msg err"; msg.textContent = T("导出失败：") + e.message; }
   btn.disabled = false; btn.textContent = old;
 }

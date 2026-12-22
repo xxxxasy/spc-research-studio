@@ -190,8 +190,15 @@ async function exportAll(target, opts = {}) {
   const title = (typeof PAGE_TITLES !== "undefined" && PAGE_TITLES[page]) || page;
   const wantPdf = opts.pdf !== false, wantPng = opts.png !== false;
   const say = typeof opts.onProgress === "function" ? opts.onProgress : () => {};
-  const figs = xaFigures(root), tables = xaTables(root);
-  if (!figs.length && !tables.length) throw new Error("这一页还没有图或表可以导出：先运行一次计算");
+  // 旧结果（参数改了还没重算、这次没算成、正在计算）不打包：结果区带 rs-stale / rs-busy 标记，见 resultstate.js
+  const isOld = (n) => !!(n && n.closest && n.closest(".rs-stale, .rs-busy"));
+  const allFigs = xaFigures(root), allTables = xaTables(root);
+  const figs = allFigs.filter(f => !isOld(f.svg)), tables = allTables.filter(t => !isOld(t.table));
+  const skipped = allFigs.length - figs.length + allTables.length - tables.length;
+  if (!figs.length && !tables.length) {
+    if (skipped) throw new Error(xaT("这一页的结果都是旧的（参数改过还没重算，或这次没算成）：先重算，再导出"));
+    throw new Error(xaT("这一页还没有图或表可以导出：先运行一次计算"));
+  }
   const now = new Date(), files = [], errors = [], listing = [];
   const dpi = typeof repDpi === "function" ? repDpi() : 300;
   const widthCm = typeof repWidth === "function" ? repWidth() : 16;
@@ -245,6 +252,7 @@ async function exportAll(target, opts = {}) {
     "包含的文件：",
     ...listing.map(s => "  " + s),
     ...(errors.length ? ["", "未能导出的文件：", ...errors.map(s => "  " + s)] : []),
+    ...(skipped ? ["", `没有打包的旧结果：${skipped} 张图或表（参数改过还没重算，或这次没算成；页面上标着“旧结果”）。重算后再导出即可包含。`] : []),
     "",
   ].join("\r\n");
   files.unshift({ name: "README.txt", data: "﻿" + readme });
@@ -252,9 +260,10 @@ async function exportAll(target, opts = {}) {
   const zip = makeZip(files, now);
   const filename = `${xaSafeName(title, "page")}_全部图表和数据_${xaStamp(now)}.zip`;
   const blob = new Blob([zip], { type: "application/zip" });
-  if (typeof downloadBlob === "function") downloadBlob(blob, filename);
-  else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove(); }
-  return { filename, files: files.map(f => f.name), bytes: zip.length, errors };
+  // 页面上的提示按保存结果写（取消了就说取消了），右下角不再另弹一条
+  const saved = typeof saveFile === "function" ? await saveFile(blob, filename, { notice: false })
+    : (typeof downloadBlob === "function" ? await downloadBlob(blob, filename, { notice: false }) : { ok: true, mode: "browser", name: filename });
+  return { filename, files: files.map(f => f.name), bytes: zip.length, errors, skipped, saved };
 }
 
 // ---------------------------------------------------------------- 每页标题区的“一键导出”按钮
@@ -274,7 +283,10 @@ function xaAddButton(page) {
     btn.disabled = true; msg.textContent = "";
     try {
       const r = await exportAll(sec, { pdf: cb.checked, onProgress: t => { msg.textContent = t; } });
-      msg.textContent = `${xaT("已下载")} ${r.filename}` + (r.errors.length ? `（${r.errors.length} ${xaT("个文件未能导出，见 README.txt")}）` : "");
+      const ok = !r.saved || r.saved.ok;
+      msg.textContent = (r.saved && typeof saveResultText === "function" ? saveResultText(r.saved) : `${xaT("已下载")} ${r.filename}`)
+        + (ok && r.errors.length ? `（${r.errors.length} ${xaT("个文件未能导出，见 README.txt")}）` : "")
+        + (ok && r.skipped ? `（${xaT("旧结果没有打包")}：${r.skipped}）` : "");
     } catch (e) { msg.textContent = e.message; }
     btn.disabled = false;
   };
