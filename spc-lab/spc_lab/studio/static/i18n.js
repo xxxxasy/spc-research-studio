@@ -511,7 +511,7 @@ Object.assign(I18N_DICT, {
 "模型": "Model", "指数平滑（Holt-Winters）": "Exponential smoothing (Holt-Winters)", "趋势回归（含季节项）": "Trend regression (with seasonal terms)",
 "灰色模型 GM(1,1)（小样本）": "Grey model GM(1,1) (small samples)", "趋势": "Trend", "线性趋势": "Linear trend", "二次趋势": "Quadratic trend",
 "无趋势": "No trend", "p（自回归阶数）": "p (AR order)", "自动": "Auto", "d（差分次数）": "d (differencing)", "q（移动平均阶数）": "q (MA order)",
-"自动选阶时 p、q 最大到": "Maximum p and q for automatic selection", "有趋势（Holt）": "With trend (Holt)", "无趋势（简单指数平滑）": "No trend (simple exponential smoothing)",
+"自动选阶时 p、q 最大到": "Maximum p and q for automatic selection", "自动选阶的准则": "Criterion for automatic selection", "BIC（更容易选中真实阶数，推荐）": "BIC (finds the true order more often; recommended)", "AICc（偏重预测精度，阶数常偏高）": "AICc (favours forecast accuracy; orders often too high)", "有趋势（Holt）": "With trend (Holt)", "无趋势（简单指数平滑）": "No trend (simple exponential smoothing)",
 "季节": "Season", "加法季节": "Additive season", "乘法季节": "Multiplicative season", "无季节": "No season",
 "手动固定平滑系数（空着则自动估计）": "Fix smoothing constants by hand (blank = estimate)", "α（水平）": "α (level)", "β（趋势）": "β (trend)", "γ（季节）": "γ (season)",
 "季节周期（例如月度数据填 12，空着则不加季节项）": "Season length (e.g. 12 for monthly data; blank = no seasonal terms)", "向后预测几期": "Periods to forecast",
@@ -521,7 +521,7 @@ Object.assign(I18N_DICT, {
 "选择数据和模型后点“计算”。": "Choose data and a model, then click “Compute”.", "例如 12": "e.g. 12", "全部": "All",
 "趋势回归、ARIMA、指数平滑、灰色 GM(1,1)，给出预测区间，并用残差控制图找异常。": "Trend regression, ARIMA, exponential smoothing and grey GM(1,1), with prediction intervals and residual control charts to spot anomalies.",
 "趋势回归：y = 截距 + 趋势（线性或二次）+ 季节虚拟变量。适合趋势和季节都很规整的数据，结果最容易解释。": "Trend regression: y = intercept + trend (linear or quadratic) + seasonal dummies. Suits data with regular trend and season; the easiest to explain.",
-"ARIMA(p,d,q)：先差分 d 次去掉趋势，再用 p 个自回归项和 q 个移动平均项描述自相关。阶数可以自动选（按 AIC）。": "ARIMA(p,d,q): difference d times to remove trend, then describe autocorrelation with p autoregressive and q moving-average terms. Orders can be chosen automatically by AIC.",
+"ARIMA(p,d,q)：先差分 d 次去掉趋势，再用 p 个自回归项和 q 个移动平均项描述自相关。阶数可以自动选（默认按 BIC）。": "ARIMA(p,d,q): difference d times to remove trend, then describe autocorrelation with p autoregressive and q moving-average terms. Orders can be chosen automatically (by BIC by default).",
 "指数平滑（Holt-Winters）：给近期数据更大权重，分别平滑水平、趋势和季节。平滑系数可以自动估计，也可以手动固定。": "Exponential smoothing (Holt-Winters): weights recent data more and smooths level, trend and season separately. Constants can be estimated or fixed by hand.",
 "灰色模型 GM(1,1)：适合点数少（4 个以上）、为正值、大致按指数增长的数据，常用于小样本预测。没有预测区间。": "Grey model GM(1,1): for short (4+ points), positive, roughly exponential series; common for small samples. No prediction interval.",
 "观测值": "Observed", "拟合值": "Fitted", "预测值": "Forecast", "数据、拟合与预测": "Data, fit and forecast", "数据点数": "Number of points",
@@ -946,7 +946,7 @@ I18N_RULES.push(
   [/^问 AI · (.+)$/, m => `Ask AI · ${trEn(m[1])}`],
 );
 I18N_RULES.push(
-  [/^自动选阶：比较了 (\d+) 个候选模型（AIC 越小越好）$/, m => `Automatic order selection: ${m[1]} candidates compared (smaller AIC is better)`],
+  [/^自动选阶：比较了 (\d+) 个候选模型（按 (\S+)，越小越好）$/, m => `Automatic order selection: ${m[1]} candidates compared by ${m[2]} (smaller is better)`],
   [/^预测值（共 (\d+) 期）$/, m => `Forecasts (${m[1]} periods)`],
   [/^([\d.]+)% 预测区间$/, m => `${m[1]}% prediction interval`],
   [/^残差(单值|移动极差)图$/, m => `Residual ${m[1] === "单值" ? "individuals" : "moving range"} chart`],

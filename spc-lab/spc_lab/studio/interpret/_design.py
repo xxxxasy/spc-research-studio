@@ -95,8 +95,11 @@ def forecast(r: Dict[str, Any]) -> Dict[str, Any]:
     elif model == "arima":
         g = r.get("arima") or {}
         o = g.get("order") or [0, 0, 0]
-        b.add("findings", f"模型 ARIMA({o[0]},{o[1]},{o[2]})，AIC = {_f(g.get('aic'), 2)}" + ("（自动选阶）" if g.get("auto") else ""),
-              f"Model ARIMA({o[0]},{o[1]},{o[2]}), AIC = {_f(g.get('aic'), 2)}" + (" (order chosen automatically)" if g.get("auto") else ""))
+        icn = {"bic": "BIC", "aicc": "AICc", "aic": "AIC"}.get(g.get("ic") or "", "")
+        icv = g.get(g.get("ic")) if g.get("ic") else g.get("aic")
+        icn = icn or "AIC"
+        b.add("findings", f"模型 ARIMA({o[0]},{o[1]},{o[2]})，{icn} = {_f(icv, 2)}" + (f"（按 {icn} 自动选阶）" if g.get("auto") else ""),
+              f"Model ARIMA({o[0]},{o[1]},{o[2]}), {icn} = {_f(icv, 2)}" + (f" (order chosen automatically by {icn})" if g.get("auto") else ""))
         if o[1] >= 1:
             b.add("findings", f"做了 {o[1]} 阶差分，说明原序列有趋势或随机游走成分，单纯用 Shewhart 图监控会频繁误报",
                   f"{o[1]} order(s) of differencing were needed, so the raw series trends or wanders; a plain Shewhart chart on it would raise frequent false alarms")

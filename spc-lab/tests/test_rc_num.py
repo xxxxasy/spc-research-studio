@@ -86,5 +86,130 @@ class AlarmCalibrationTests(unittest.TestCase):
             self.assertIn("类型待定", txt)
 
 
+def _ar1(rng, phi, n, burn=60):
+    e = rng.normal(size=n + burn)
+    x = np.zeros(n + burn)
+    for t in range(1, n + burn):
+        x[t] = phi * x[t - 1] + e[t]
+    return x[burn:] + 10
+
+
+class ArimaOrderTests(unittest.TestCase):
+    """发现 1、6：不同 p 的 AIC 建立在不同长度的样本上，自动定阶几乎总选过高的 AR 阶；差分规则把平稳序列也差分。"""
+
+    def test_auto_order_mostly_correct(self):
+        from spc_lab.stats import forecast as F
+        rng = np.random.default_rng(21)
+        reps, new_ok, old_ok = 60, 0, 0
+        for _ in range(reps):
+            y = _ar1(rng, 0.6, 80)
+            o = F.arima(y, h=1)
+            new_ok += o["arima"]["order"] == [1, 0, 0]
+            # 旧做法：每个候选在自己的样本上算 AIC，再取最小
+            old = min((F._arima_fit(y, p, 0, q) for p in range(3) for q in range(3)), key=lambda c: c["aic"])
+            old_ok += (old["p"], old["q"]) == (1, 0)
+        self.assertGreaterEqual(new_ok / reps, 0.6, new_ok)     # 模拟 120 次约 75%
+        self.assertLess(old_ok / reps, 0.2, old_ok)             # 复现：约 3%
+
+    def test_common_sample(self):
+        from spc_lab.stats import forecast as F
+        y = _ar1(np.random.default_rng(1), 0.6, 80)
+        o = F.arima(y, d=0, h=0)
+        self.assertEqual(o["arima"]["ic"], "bic")
+        a = F._arima_fit(y, 0, 0, 0, start=2)
+        b = F._arima_fit(y, 2, 0, 0, start=2)
+        self.assertEqual(a["n_eff"], b["n_eff"])
+        o2 = F.arima(y, d=0, h=0, ic="aicc")
+        self.assertEqual(o2["arima"]["ic"], "aicc")
+        with self.assertRaises(Exception):
+            F.arima(y, ic="xyz")
+
+    def test_differencing_decision(self):
+        from spc_lab.stats import forecast as F
+        rng = np.random.default_rng(5)
+        dif = lambda ys: np.mean([F._auto_d(v) > 0 for v in ys])
+        old = lambda ys: np.mean([F.acf(v, 1)[1] > 0.8 for v in ys])
+        ar6 = [_ar1(rng, 0.6, 80) for _ in range(150)]
+        ar9 = [_ar1(rng, 0.9, 200) for _ in range(100)]
+        rw = [np.cumsum(rng.normal(size=80)) for _ in range(100)]
+        self.assertLess(dif(ar6), 0.06)
+        self.assertLess(dif(ar9), 0.3)          # 模拟约 13%
+        self.assertGreater(old(ar9), 0.85)      # 复现：旧规则约 97%
+        self.assertGreater(dif(rw), 0.75)       # 随机游走仍能识别（约 87%）
+
+    def test_adf_kpss_basic(self):
+        from spc_lab.stats import forecast as F
+        rng = np.random.default_rng(3)
+        wn = rng.normal(size=200)
+        rw = np.cumsum(rng.normal(size=200))
+        a1, a2 = F.adf(wn), F.adf(rw)
+        self.assertLess(a1["stat"], a1["crit5"])
+        self.assertGreater(a2["stat"], a2["crit5"])
+        self.assertAlmostEqual(a1["crit5"], -2.86154 - 2.8903 / 200 - 4.234 / 200 ** 2 - 40.04 / 200 ** 3, places=10)
+        # 滞后 0 时 ADF 统计量就是 Δy 对 (1, y_{t−1}) 回归里 y_{t−1} 系数的 t 值
+        for _ in range(20):
+            y = rng.normal(size=40).cumsum()
+            a = F.adf(y)
+            if a["lag"] == 0:
+                break
+        self.assertEqual(a["lag"], 0)
+        if a["lag"] == 0:
+            n0 = int(4 * (40 / 100) ** 0.25) + 1
+            dy = np.diff(y)[n0 - 1:]
+            X = np.column_stack([np.ones(dy.size), y[n0 - 1:-1]])
+            b, res, *_ = np.linalg.lstsq(X, dy, rcond=None)
+            rr = dy - X @ b
+            se = math.sqrt(rr @ rr / (dy.size - 2) * np.linalg.inv(X.T @ X)[1, 1])
+            self.assertAlmostEqual(a["stat"], b[1] / se, places=8)
+        self.assertGreater(F.kpss(rw)["stat"], 0.463)
+        self.assertLess(F.kpss(wn)["stat"], 0.463)
+
+    def test_notes_and_interpretation(self):
+        from spc_lab.stats import forecast as F
+        from spc_lab.studio import interpret
+        y = _ar1(np.random.default_rng(4), 0.6, 80)
+        o = F.arima(y, h=3)
+        txt = " ".join(n["zh"] for n in o["notes"])
+        self.assertIn("KPSS", txt)
+        self.assertIn("ADF", txt)
+        self.assertIn("按 BIC", txt)
+        self.assertIn("按 BIC 自动选阶", str(interpret.forecast(o)))
+
+
+class HoltInitTests(unittest.TestCase):
+    """发现 4：初值粗糙使 Holt / Holt-Winters 的 σ̂ 偏大 9–17%，区间偏宽。"""
+
+    def test_sigma_unbiased(self):
+        from spc_lab.stats import forecast as F
+        rng = np.random.default_rng(9)
+        sh, sw = [], []
+        for _ in range(40):
+            e = rng.normal(size=80)
+            lv, bb, y = 10.0, 0.5, []
+            for v in e:
+                y.append(lv + bb + v)
+                lv, bb = lv + bb + 0.3 * v, bb + 0.03 * v
+            sh.append(F.holt_winters(np.array(y), trend=True, h=1)["holt_winters"]["sigma"])
+            t = np.arange(80)
+            ys = 20 + 0.1 * t + 3 * np.sin(2 * np.pi * t / 4) + rng.normal(0, 1, 80)
+            sw.append(F.holt_winters(ys, trend=True, seasonal="add", period=4, h=1)["holt_winters"]["sigma"])
+        self.assertLess(abs(np.mean(sh) - 1), 0.05, np.mean(sh))    # 旧：1.095
+        self.assertLess(abs(np.mean(sw) - 1), 0.06, np.mean(sw))    # 旧：1.175
+
+    def test_ses_unchanged_and_fixed_params(self):
+        from spc_lab.stats import forecast as F
+        y = np.array([3.0, 5, 4, 6, 5, 7, 6, 8, 7, 9, 8, 10])
+        o = F.holt_winters(y, trend=False, alpha=0.5, h=1)
+        lv = y[0]
+        for v in y[1:]:
+            lv = lv + 0.5 * (v - lv)
+        self.assertAlmostEqual(o["forecast"]["mean"][0], lv, places=10)
+        # 乘法季节仍可运行
+        t = np.arange(48)
+        ym = (50 + t) * (1 + 0.2 * np.sin(2 * np.pi * t / 4))
+        o = F.holt_winters(ym, trend=True, seasonal="mul", period=4, h=4)
+        self.assertEqual(len(o["forecast"]["mean"]), 4)
+
+
 if __name__ == "__main__":
     unittest.main()

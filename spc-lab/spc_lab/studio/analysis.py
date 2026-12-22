@@ -352,8 +352,11 @@ def forecast(req: Dict[str, Any]) -> Dict[str, Any]:
         elif model == "arima":
             d = req.get("d", "auto")
             d = "auto" if d in (None, "", "auto") else _num(req, "d", 0, 0, 2, int)
+            ic = str(req.get("ic") or "bic").lower()
+            if ic not in fc.IC_NAMES:
+                raise InputError("选阶准则只能是 BIC、AICc 或 AIC")
             out = fc.arima(x, p=order("p"), d=d, q=order("q"), h=h, level=level, rules=rules,
-                           max_order=_num(req, "max_order", 2, 0, 3, int))
+                           max_order=_num(req, "max_order", 2, 0, 3, int), ic=ic)
         elif model == "holt_winters":
             seasonal = req.get("seasonal", "none")
             out = fc.holt_winters(x, trend=bool(req.get("trend_hw", True)), seasonal=seasonal, period=period, h=h,

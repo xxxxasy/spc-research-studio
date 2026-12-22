@@ -4,7 +4,7 @@
 
 const FC_HELP = {
   regression: "趋势回归：y = 截距 + 趋势（线性或二次）+ 季节虚拟变量。适合趋势和季节都很规整的数据，结果最容易解释。",
-  arima: "ARIMA(p,d,q)：先差分 d 次去掉趋势，再用 p 个自回归项和 q 个移动平均项描述自相关。阶数可以自动选（按 AIC）。",
+  arima: "ARIMA(p,d,q)：先差分 d 次去掉趋势，再用 p 个自回归项和 q 个移动平均项描述自相关。阶数可以自动选（默认按 BIC）。",
   holt_winters: "指数平滑（Holt-Winters）：给近期数据更大权重，分别平滑水平、趋势和季节。平滑系数可以自动估计，也可以手动固定。",
   gm11: "灰色模型 GM(1,1)：适合点数少（4 个以上）、为正值、大致按指数增长的数据，常用于小样本预测。没有预测区间。",
 };
@@ -88,7 +88,7 @@ function renderForecast(r, out) {
   if (lb.p !== null && lb.p !== undefined) rows.push([`Ljung-Box 检验（${lb.lags} 阶）`, `Q = ${fmt(lb.Q, 3)} · p = ${fmt(lb.p, 4)}`]);
   const g = r.regression || r.arima || r.holt_winters || r.gm11 || {};
   if (r.regression) rows.push(["R²", g.r2], ["调整 R²", g.adj_r2], ["F 检验 p 值", g.F_p], ["Durbin-Watson", g.durbin_watson]);
-  if (r.arima) rows.push(["AIC", g.aic], ["BIC", g.bic]);
+  if (r.arima) rows.push(["AIC", g.aic], ["AICc", g.aicc], ["BIC", g.bic]);
   if (r.holt_winters) rows.push(["模型", en ? g.kind_en : g.kind], ["AIC", g.aic]);
   if (r.gm11) rows.push(["后验差比 C", g.C], ["小误差概率 P", g.P], ["精度等级", en ? g.grade_en : g.grade],
                         ["平均相对误差（%）", g.mean_rel_error], ["级比检验通过比例", g.ratio_ok]);
@@ -104,8 +104,9 @@ function renderForecast(r, out) {
     }), { digits: 4 }));
   }
   if (r.arima && r.arima.candidates && r.arima.candidates.length > 1) {
-    const det = el("details", {}), sm = el("summary", {}, `自动选阶：比较了 ${r.arima.candidates.length} 个候选模型（AIC 越小越好）`);
-    det.append(sm, table(["模型", "AIC", "BIC"], r.arima.candidates.map(c => [`ARIMA${Array.isArray(c.order) ? "(" + c.order.join(",") + ")" : c.order}`, c.aic, c.bic]), { digits: 2 }));
+    const icn = { bic: "BIC", aicc: "AICc", aic: "AIC" }[r.arima.ic] || "AIC";
+    const det = el("details", {}), sm = el("summary", {}, `自动选阶：比较了 ${r.arima.candidates.length} 个候选模型（按 ${icn}，越小越好）`);
+    det.append(sm, table(["模型", "AIC", "AICc", "BIC"], r.arima.candidates.map(c => [`ARIMA${Array.isArray(c.order) ? "(" + c.order.join(",") + ")" : c.order}`, c.aic, c.aicc, c.bic]), { digits: 2 }));
     out.append(det);
   }
 
@@ -146,7 +147,7 @@ function fcRequest() {
   if ($("fcLast").value) req.last = +$("fcLast").value;
   if (m === "regression") { req.trend = $("fcTrend").value; if ($("fcPeriod").value) req.period = +$("fcPeriod").value; }
   if (m === "arima") {
-    req.p = $("fcP").value; req.d = $("fcD").value; req.q = $("fcQ").value; req.max_order = numReq("fcMax");
+    req.p = $("fcP").value; req.d = $("fcD").value; req.q = $("fcQ").value; req.max_order = numReq("fcMax"); req.ic = $("fcIc").value;
   }
   if (m === "holt_winters") {
     req.trend_hw = $("fcHwTrend").value === "1"; req.seasonal = $("fcSeasonal").value;
