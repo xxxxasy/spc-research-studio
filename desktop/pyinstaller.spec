@@ -48,6 +48,14 @@ datas = [
     (str(LAB / "config" / "models.example.json"), "config"),                  # 编排器的示例模型配置（不含密钥）
     (str(LAB / "benchmark" / "reference_arl.json"), "benchmark"),             # ARL 参考值
 ]
+# 第三方组件的版权与许可文本：按打包机器上实际安装的包生成（见 third_party.py），和摘要一起放进程序
+try:
+    sys.path.insert(0, str(HERE))
+    import third_party
+    _tpl = third_party.write(HERE / "build-pyi" / "THIRD_PARTY_LICENSES.txt")
+    datas += [(str(_tpl), "."), (str(REPO / "THIRD_PARTY_NOTICES.md"), ".")]
+except Exception as _e:   # 生成失败时照常打包，但在输出里说清楚（发布前要补上）
+    print("!! 第三方许可文本没有生成：", _e)
 datas = [(src, dst) for src, dst in datas if Path(src).exists()]
 
 hiddenimports = collect_submodules("spc_lab") + ["spc_lab.studio.__main__"]

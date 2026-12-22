@@ -225,6 +225,21 @@ def mac_sign(app: Path, dry: bool) -> None:
     run(["codesign", "--force", "--deep", "--options", "runtime", "--timestamp", "--sign", ident, str(app)], dry)
 
 
+def notice_texts() -> Dict[str, str]:
+    """第三方组件声明（摘要 + 打包时生成的许可全文），放在 .dmg / 免安装 zip 的最外层，用户不用打开程序也看得到。"""
+    out: Dict[str, str] = {}
+    for src, name in ((REPO / "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
+                      (HERE / "build-pyi" / "THIRD_PARTY_LICENSES.txt", "THIRD_PARTY_LICENSES.txt")):
+        if src.is_file():
+            out[name] = src.read_text(encoding="utf-8")
+    return out
+
+
+def copy_notices(stage: Path) -> None:
+    for name, text in notice_texts().items():
+        (stage / name).write_text(text, encoding="utf-8")
+
+
 def package_mac(dist: Path, release: Path, names: Dict[str, str], dry: bool) -> List[Path]:
     print("==> 制作 .dmg", flush=True)
     app = built_app(dist, "mac")
@@ -239,6 +254,7 @@ def package_mac(dist: Path, release: Path, names: Dict[str, str], dry: bool) -> 
     if not dry:
         os.symlink("/Applications", stage / "应用程序 Applications")
         (stage / "先读我（第一次打开）.txt").write_text(README_MAC, encoding="utf-8")
+        copy_notices(stage)
         if dmg.exists():
             dmg.unlink()
     cmd = ["hdiutil", "create", "-volname", APP_NAME, "-srcfolder", str(stage), "-fs", "HFS+",
@@ -264,7 +280,7 @@ def package_windows(dist: Path, release: Path, names: Dict[str, str], version: s
     portable = release / names["portable"]
     print(f"  {portable.name}")
     if not dry:
-        zip_folder(folder, portable, FOLDER, {"使用说明.txt": README_WIN})
+        zip_folder(folder, portable, FOLDER, {"使用说明.txt": README_WIN, **notice_texts()})
     out.append(portable)
     print("==> Inno Setup 安装程序", flush=True)
     iscc = find_iscc()

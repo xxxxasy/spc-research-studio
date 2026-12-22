@@ -504,3 +504,30 @@ class M3CodeStatTests(unittest.TestCase):
             return real(name, *a, **k)
         with mock.patch("builtins.__import__", fake_import):
             self.cx._set_limits({"cpu_seconds": 1})     # 不报错，只靠父进程的总时间上限
+
+
+# ====================================================================== M5 第三方组件声明（项目自己的 LICENSE 按用户决定先不加）
+class M5NoticesTests(unittest.TestCase):
+    def test_generator_reads_installed_packages(self):
+        sys.path.insert(0, str(REPO / "desktop"))
+        try:
+            import third_party
+        finally:
+            sys.path.remove(str(REPO / "desktop"))
+        text = third_party.render(["numpy"])
+        self.assertRegex(text, r"numpy \d+\.\d+")
+        self.assertIn("BSD", text)
+        self.assertIn("Copyright", text)                        # 附了许可原文，不只是名字
+        self.assertIn("Python " + sys.version.split()[0], text)
+
+    def test_packaging_ships_notices(self):
+        spec = (REPO / "desktop" / "pyinstaller.spec").read_text("utf-8")
+        self.assertIn("third_party.write", spec)
+        self.assertIn("THIRD_PARTY_NOTICES.md", spec)
+        bi = (REPO / "desktop" / "build_installer.py").read_text("utf-8")
+        self.assertIn("copy_notices(stage)", bi)
+        self.assertIn("**notice_texts()", bi)
+        notes = (REPO / "THIRD_PARTY_NOTICES.md").read_text("utf-8")
+        for name in ("numpy", "cryptography", "pywebview", "PSF", "PyObjC", "pythonnet", "WebView2", "PyInstaller"):
+            self.assertIn(name, notes)
+        self.assertFalse((REPO / "LICENSE").exists())          # 用户 12-21 决定项目许可证先不加
