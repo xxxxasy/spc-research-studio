@@ -101,7 +101,10 @@ export class Demo {
     const c = this.cdp;
     await c.send("Page.enable"); await c.send("Runtime.enable");
     await c.send("Emulation.setDeviceMetricsOverride", { width: this.width, height: this.height, deviceScaleFactor: 1, mobile: false });
-    await c.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: join(this.out, "downloads"), eventsEnabled: true }).catch((e) => this.log("下载设置失败", e.message));
+    mkdirSync(join(this.out, "downloads"), { recursive: true });
+    await c.send("Browser.setDownloadBehavior", { behavior: "allow", downloadPath: join(this.out, "downloads"), eventsEnabled: true })
+      .catch(async (e) => { this.log("Browser.setDownloadBehavior 不可用，改用 Page 版", e.message);
+        await c.send("Page.setDownloadBehavior", { behavior: "allow", downloadPath: join(this.out, "downloads") }).catch((e2) => this.log("下载设置失败", e2.message)); });
     c.on("Browser.downloadWillBegin", (p) => this.log("开始下载", p.suggestedFilename));
     c.on("Browser.downloadProgress", (p) => { if (p.state === "completed") this.log("下载完成", p.guid); });
     c.on("Runtime.exceptionThrown", (p) => this.log("页面异常", (p.exceptionDetails.exception || {}).description || p.exceptionDetails.text));
@@ -226,9 +229,7 @@ export class Demo {
     if (!(await this.click(target, { hold: 200 }))) return false;
     if (clear) {
       const t = typeof target === "string" ? { sel: target } : target;
-      await this.eval(`(() => { const e = __demo.find(${JSON.stringify(t.sel)}, ${JSON.stringify(t.text ?? null)}); if (e) { e.focus(); if (e.select) e.select(); } })()`);
-      await this.cdp.send("Input.dispatchKeyEvent", { type: "keyDown", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
-      await this.cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "Backspace", code: "Backspace", windowsVirtualKeyCode: 8 });
+      await this.eval(`(() => { const e = __demo.find(${JSON.stringify(t.sel)}, ${JSON.stringify(t.text ?? null)}); if (e) { e.focus(); e.value = ''; e.dispatchEvent(new Event('input', {bubbles: true})); } })()`);
     }
     for (const ch of [...String(text)]) { await this.cdp.send("Input.insertText", { text: ch }); await sleep(delay); }
     // 让页面收到 change
