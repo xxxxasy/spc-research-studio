@@ -55,8 +55,8 @@ README_MAC = """SPC 科研控制台（Mac 版）
 你的数据保存在个人文件夹的 .spc-lab 里（访达菜单“前往 → 前往文件夹”，输入 ~/.spc-lab）。
 配置文件：~/.spc-lab/config.json（端口、是否自动打开浏览器等），说明见程序主页。
 
-如果提示“已损坏，无法打开”：这是下载时加的隔离标记，打开“终端”，粘贴下面一行后按回车，再双击程序：
-  xattr -dr com.apple.quarantine "/Applications/SPC 科研控制台.app"
+如果提示“已损坏，无法打开”：多半是下载不完整。把程序和 .dmg 都删掉，重新下载（核对下载页上的 SHA256 校验值），
+再按上面第 2 步“仍要打开”。不要用终端命令去掉系统的安全检查。还是打不开，请联系提供这个软件的人。
 """
 
 README_WIN = """SPC 科研控制台（Windows 版）
@@ -225,6 +225,21 @@ def mac_sign(app: Path, dry: bool) -> None:
     run(["codesign", "--force", "--deep", "--options", "runtime", "--timestamp", "--sign", ident, str(app)], dry)
 
 
+def notice_texts() -> Dict[str, str]:
+    """第三方组件声明（摘要 + 打包时生成的许可全文），放在 .dmg / 免安装 zip 的最外层，用户不用打开程序也看得到。"""
+    out: Dict[str, str] = {}
+    for src, name in ((REPO / "THIRD_PARTY_NOTICES.md", "THIRD_PARTY_NOTICES.md"),
+                      (HERE / "build-pyi" / "THIRD_PARTY_LICENSES.txt", "THIRD_PARTY_LICENSES.txt")):
+        if src.is_file():
+            out[name] = src.read_text(encoding="utf-8")
+    return out
+
+
+def copy_notices(stage: Path) -> None:
+    for name, text in notice_texts().items():
+        (stage / name).write_text(text, encoding="utf-8")
+
+
 def package_mac(dist: Path, release: Path, names: Dict[str, str], dry: bool) -> List[Path]:
     print("==> 制作 .dmg", flush=True)
     app = built_app(dist, "mac")
@@ -239,6 +254,7 @@ def package_mac(dist: Path, release: Path, names: Dict[str, str], dry: bool) -> 
     if not dry:
         os.symlink("/Applications", stage / "应用程序 Applications")
         (stage / "先读我（第一次打开）.txt").write_text(README_MAC, encoding="utf-8")
+        copy_notices(stage)
         if dmg.exists():
             dmg.unlink()
     cmd = ["hdiutil", "create", "-volname", APP_NAME, "-srcfolder", str(stage), "-fs", "HFS+",
@@ -264,7 +280,7 @@ def package_windows(dist: Path, release: Path, names: Dict[str, str], version: s
     portable = release / names["portable"]
     print(f"  {portable.name}")
     if not dry:
-        zip_folder(folder, portable, FOLDER, {"使用说明.txt": README_WIN})
+        zip_folder(folder, portable, FOLDER, {"使用说明.txt": README_WIN, **notice_texts()})
     out.append(portable)
     print("==> Inno Setup 安装程序", flush=True)
     iscc = find_iscc()

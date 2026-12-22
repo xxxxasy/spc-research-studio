@@ -593,17 +593,18 @@ class LauncherPackagingTests(KeepStoreClean):
         import types
         fake = types.ModuleType("webview")
         fake.SAVE_DIALOG = 30
-        api = self.app.WindowApi()
+        api = self.app.WindowApi("http://127.0.0.1:8765/")   # 桥只认本机控制台页面（见 test_rc_sec）
+        here = lambda: "http://127.0.0.1:8765/#data"
         with tempfile.TemporaryDirectory() as d:
             target = Path(d) / "out.csv"
-            api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: (str(target),))
+            api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: (str(target),), get_current_url=here)
             old = sys.modules.get("webview")
             sys.modules["webview"] = fake
             try:
                 r = api.save_file("../../x.csv", base64.b64encode("a,b\n1,2\n".encode()).decode())
                 self.assertTrue(r["ok"], r)
                 self.assertEqual(target.read_text(), "a,b\n1,2\n")
-                api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: None)
+                api._window = types.SimpleNamespace(create_file_dialog=lambda *a, **k: None, get_current_url=here)
                 self.assertTrue(api.save_file("y.csv", "")["cancelled"])
             finally:
                 if old is None:

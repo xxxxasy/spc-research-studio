@@ -167,7 +167,7 @@ class LoaderTests(PluginCase):
         r = lp.import_api({"filename": "demo_diag.zip", "data": base64.b64encode(zip_folder(src)).decode()})
         self.assertEqual(r["imported"], "demo_diag")
         self.assertIn("demo_t2diag", r["keys"])
-        self.assertEqual(sorted(p.name for p in self.dir.iterdir() if not p.name.endswith(".txt")), ["demo_diag"])
+        self.assertEqual(sorted(p.name for p in self.dir.iterdir() if not p.name.endswith(".txt") and not p.name.startswith(".")), ["demo_diag"])
 
     def test_multiuser_mode_does_not_load(self):
         make_plugin(self.dir)

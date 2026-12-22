@@ -4,7 +4,8 @@
 // 再只按白名单把允许的元素和属性一个个“新建”出来（不把原来的节点搬进页面，也不再把清理后的字符串交给 innerHTML）。
 // 去掉：script、style（HTML 里的）、iframe / object / embed、foreignObject、表单控件、动画元素、
 // 所有 on* 事件属性、javascript: / vbscript: / 外部链接、data: 链接（<img>/<image> 的 PNG/JPEG/GIF/WebP 图片数据除外）、
-// 带 url()（指向本图内部 #id 的除外）、@import、expression() 或反斜杠转义的样式。
+// 带 url()（指向本图内部 #id 的除外）、@import、expression() 或反斜杠转义的样式，以及 position: fixed / sticky / absolute、z-index。
+// 链接一律加 target="_blank"。服务器端的 svgsafe.py 用同一套 SVG 白名单（测试核对两边一致）。
 // 对外：SafeHTML.setHtml(node, html)、SafeHTML.setSvg(node, svgString)、SafeHTML.fragment(html)、
 //       SafeHTML.svgString(svgString)（清理后的 SVG 文字，给报告 HTML、导出 PNG 用）、SafeHTML.html(html)（清理后的 HTML 文字）。
 (function (root) {
@@ -55,9 +56,12 @@
     if (bad || /url\s*\(/i.test(out.replace(/url\(#[^)]*\)/gi, ""))) return null;
     return out;
   }
+  // 能盖住整个窗口、把点击引到别处的定位写法（透明的全屏链接、伪造的提示框）：整条样式不要。和服务器端 svgsafe.py 的 CSS_OVERLAY 相同
+  const CSS_OVERLAY = /position\s*:\s*(fixed|sticky|absolute|-webkit-sticky)|z-index\s*:/i;
   function safeCss(v) {
     const s = String(v).replace(/\/\*[\s\S]*?\*\//g, "");
     if (/[\\<]|@import|expression\s*\(|javascript:|vbscript:|behavior\s*:|-moz-binding|image-set\s*\(|image\s*\(/i.test(s)) return null;
+    if (CSS_OVERLAY.test(s)) return null;
     return fixUrls(s);
   }
   function safeUrl(v, tag, ns) {
@@ -108,7 +112,8 @@
       if (v === null) return;
       attrs.push([name === "xlink:href" ? "href" : (ns === NS.svg ? a.name : name), v]);
     });
-    if (tag === "a" && ns === NS.html) attrs.push(["rel", "noopener noreferrer"]);
+    // 链接一律在新窗口打开：桌面窗口里交给系统浏览器，不会把控制台窗口本身带到外站
+    if (tag === "a" && ns === NS.html) attrs.push(["rel", "noopener noreferrer"], ["target", "_blank"]);
     out.push({ t: "el", ns, tag: local, attrs, kids });
   }
 
@@ -150,10 +155,41 @@
   function setHtml(node, str) { clear(node); node.appendChild(fragment(str, node.ownerDocument || root.document)); return node; }
   // SVG：只取第一个 <svg> 根元素（前后夹带的别的东西都不要）
   function svgSpec(str) { return parse(str).find(s => s.t === "el" && s.ns === NS.svg && s.tag.toLowerCase() === "svg") || null; }
+  // SVG 里的 id 和页面上已有元素的 id 重名时（项目文件里的图可以故意这样写，让 getElementById 先找到它），
+  // 给这些 id 换个不重名的名字，并同步改图里引用它们的 url(#…)、href="#…" 和 <style> 里的 #…
+  let ID_SEQ = 0;
+  function collectIds(spec, out) {
+    if (spec.t !== "el") return;
+    spec.attrs.forEach(([k, v]) => { if (k.toLowerCase() === "id") out.push(v); });
+    spec.kids.forEach(k => collectIds(k, out));
+  }
+  const reEsc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  function renameRefs(v, map) {
+    let out = String(v).replace(/url\(\s*#([^)\s]+)\s*\)/g, (m, i) => map[i] ? `url(#${map[i]})` : m);
+    Object.keys(map).forEach(i => { out = out.replace(new RegExp(`#${reEsc(i)}(?![\\w-])`, "g"), "#" + map[i]); });
+    return out;
+  }
+  function renameIds(spec, map) {
+    if (spec.t === "text") return { t: "text", v: renameRefs(spec.v, map) };
+    const attrs = spec.attrs.map(([k, v]) => {
+      if (k.toLowerCase() === "id") return [k, map[v] || v];
+      if (k === "href" && String(v).startsWith("#")) return [k, map[String(v).slice(1)] ? "#" + map[String(v).slice(1)] : v];
+      return [k, /url\(/i.test(v) ? renameRefs(v, map) : v];
+    });
+    return { ...spec, attrs, kids: spec.kids.map(k => spec.tag.toLowerCase() === "style" || k.t === "el" ? renameIds(k, map) : k) };
+  }
+  function avoidPageIds(spec, doc) {
+    if (!doc || typeof doc.getElementById !== "function") return spec;
+    const ids = []; collectIds(spec, ids);
+    const map = {};
+    ids.forEach(i => { if (doc.getElementById(i)) map[i] = `svg${++ID_SEQ}-${i}`; });
+    return Object.keys(map).length ? renameIds(spec, map) : spec;
+  }
   function setSvg(node, str) {
     clear(node);
+    const doc = node.ownerDocument || root.document;
     const s = svgSpec(str);
-    if (s) node.appendChild(build(s, node.ownerDocument || root.document));
+    if (s) node.appendChild(build(avoidPageIds(s, doc), doc));
     return node;
   }
   function svgString(str) { const s = svgSpec(str); return s ? serialize(s, true) : ""; }

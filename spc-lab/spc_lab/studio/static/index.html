@@ -39,9 +39,7 @@
     <div class="navmod mod-sim" data-mod="sim">
       <button class="modhead" type="button" aria-expanded="true"><span class="modnum">3</span>仿真实验<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
-        <button data-tab="sim"><span class="ico" data-icon="wave"></span>模拟与 ARL</button>
-        <button data-tab="sweep"><span class="ico" data-icon="curve"></span>ARL 校准与扫描</button>
-        <button data-tab="cmp"><span class="ico" data-icon="compare"></span>多图对比</button>
+        <button data-tab="sim" data-arl-pages="sim sweep cmp"><span class="ico" data-icon="wave"></span>ARL 实验</button>
       </div>
     </div>
     <div class="navmod mod-empirical" data-mod="empirical">
@@ -1161,6 +1159,7 @@
     <p class="small" id="aiKeyState"></p>
     <label for="aiBase">接口地址</label><input id="aiBase" autocomplete="off" spellcheck="false">
     <p class="small" id="aiBaseHint">已按所选服务和地域填好，一般不用改；用其他 OpenAI 兼容服务时填它的地址。</p>
+    <label class="check hidden" id="aiKeyHostRow"><input type="checkbox" id="aiKeyHostOk"> 把已有的密钥用于这个新地址（保存后密钥会发送到新地址的主机；请确认它是你信任的服务）</label>
     <label class="check"><input type="checkbox" id="aiRemember"> 记住：在这台电脑上保存设置和密钥</label>
     <label class="check hidden" id="aiPlainRow"><input type="checkbox" id="aiAllowPlain"> 我明白，允许明文保存（这台电脑上没有系统钥匙串，密钥会以未加密的文字写进下面的文件）</label>
     <p class="small" id="aiFile"></p>
@@ -1190,6 +1189,13 @@
     <details class="small" id="aiOutgoing"><summary>发送前看看：哪些内容会离开这台电脑</summary><div id="aiOutgoingBody"></div></details>
     <div class="actions"><button class="primary" id="aiSend">发送</button><button id="aiReset">新对话</button></div>
     <div id="aiChatMsg" class="msg"></div>
+    <label class="check"><input type="checkbox" id="aiKeepHistory" checked> 在这台电脑上保存对话记录（关掉控制台再打开能接着问；关闭保存会删除已保存的记录）</label>
+    <details class="small" id="aiPast"><summary>以前的对话（<span id="aiPastN">0</span>）</summary>
+      <p class="small" id="aiHistInfo"></p>
+      <div id="aiPastList"></div>
+      <div id="aiPastView" data-noi18n class="chat hidden"></div>
+      <div class="row"><button class="btn-small" id="aiClearHistory" type="button">清空对话记录</button></div>
+    </details>
   </div>
 </div>
 </div>

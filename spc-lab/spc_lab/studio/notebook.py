@@ -916,7 +916,8 @@ def cite_keys(papers: List[Dict[str, Any]]) -> List[str]:
 
 
 def bibtex_entry(p: Dict[str, Any], key: str) -> str:
-    esc = lambda s: str(s).replace("{", "").replace("}", "")
+    # 字段会经 BibTeX 写进 .bbl、再被 LaTeX 读入：去掉花括号和反斜杠（命令），免得卡片里的文字在编译时读写文件或运行命令
+    esc = lambda s: re.sub(r"\^\^+", "^", str(s).replace("{", "").replace("}", "").replace("\\", ""))
     fields = [("title", p.get("title")), ("author", (p.get("author") or "").replace("; ", " and ")),
               ("year", p.get("year")), ("journal", p.get("venue")), ("doi", p.get("doi")), ("url", p.get("url"))]
     return f"@article{{{key},\n" + ",\n".join(f"  {k} = {{{esc(v)}}}" for k, v in fields if v not in ("", None)) + "\n}\n"

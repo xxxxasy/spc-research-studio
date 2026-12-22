@@ -34,7 +34,7 @@ const METHOD_CODE_HELP = "写一个 statistic(x, state, params) 函数（可选 
   "不能 import、不能用 while、lambda、推导式、以下划线开头的名字或属性；单步超过 2 秒会中止。" +
   "这只是帮你及早发现写错的代码的便利检查，不是安全沙箱：请只运行你自己写的或读过的代码。";
 const METHOD_WAYS = [
-  ["一句话说明", "写下“检测什么变化”，按“AI 生成代码”：AI 写出公式和 numpy 代码，在本机试运行，不通过会自动修改（最多 3 轮），你确认后再保存。"],
+  ["一句话说明", "写下“检测什么变化”，按“AI 生成代码”：AI 写出公式和 numpy 代码，在本机一个单独的受限进程里自动试运行（限时，超时即中止，不影响控制台本身），不通过会自动修改（最多 3 轮），你确认后再保存。"],
   ["公式", "用控制台的公式写法直接写（每行一个赋值，最后一行 stat = …），按“验证”就能试运行，不需要 AI。"],
   ["代码", "直接写 numpy 的 statistic(x, state, params) 函数。AI 生成的代码也放在这个代码框里，可以随时修改。"],
   ["上传文件", "在本页最上方上传 PDF / Word / LaTeX / Markdown（可加附图），AI 只读和统计量定义有关的部分，生成代码、参数和模拟设置建议。"],
@@ -1171,6 +1171,12 @@ function methodPluginsRender(r) {
       el("td", {}, p.ok ? "已登记（本机）" : "没加载上：" + (p.error || "")))));
     out.append(t);
   }
+  if ((r.pending || []).length) {   // 别的程序放进来或改过的插件：没自动运行，等用户确认
+    out.append(el("p", { class: "msg warn" }, r.pending_message || ""));
+    const ul = el("ul", { class: "small" });
+    r.pending.forEach(p => ul.append(el("li", {}, `${p.title || p.name}（${p.reason === "changed" ? "文件改过" : "新放进来"}）：${p.path}`)));
+    out.append(ul);
+  }
   (r.errors || []).forEach(e => out.append(el("p", { class: "small text-danger" }, e)));
 }
 
@@ -1213,6 +1219,7 @@ function methodPluginImport(ev) {
       msg.className = "msg"; msg.textContent = "正在复制到本机插件文件夹……";
       const r = await post("/api/plugins/import", { filename: file.name, data, replace, confirm: true });
       methodPluginsRender(r);
+      if (!r.imported) { msg.textContent = r.message || methodTr("已保留原来的插件，没有导入。"); return; }
       msg.textContent = `已导入“${r.imported}”，复制到了本机插件文件夹（没有上传到任何地方）。其他页面刷新后可以选到它。`;
       if (typeof METHODS !== "undefined") { try { METHODS = (await getJSON("/api/methods")).methods; } catch (e) { /* 不影响本页 */ } }
     } catch (e) { msg.className = "msg err"; msg.textContent = String(e.message || e); }

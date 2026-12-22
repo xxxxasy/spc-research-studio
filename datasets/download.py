@@ -481,6 +481,22 @@ def sha256_of(path: str) -> str:
     return h.hexdigest()
 
 
+def _urlopen(req, timeout: float):
+    """Open with the console's certificate rules (system trust store / certifi, never unverified,
+    no https -> http redirects) when the console package is importable; else Python's default context."""
+    try:
+        sys.path.insert(0, os.path.join(os.path.dirname(HERE), "spc-lab"))
+        from spc_lab.studio import netsafe   # noqa: WPS433 (optional)
+    except Exception:  # noqa: BLE001 - standalone use of this script
+        netsafe = None
+    finally:
+        if sys.path and sys.path[0].endswith("spc-lab"):
+            sys.path.pop(0)
+    if netsafe is not None:
+        return netsafe.urlopen(req, timeout=timeout)
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
 def fetch(url: str, dest: str, max_bytes: int) -> None:
     """Stream ``url`` to ``dest`` (via a temp file in the same folder)."""
     if not url.startswith("https://"):
@@ -488,7 +504,7 @@ def fetch(url: str, dest: str, max_bytes: int) -> None:
     req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dest), prefix=".part-")
     try:
-        with urllib.request.urlopen(req, timeout=60) as resp, os.fdopen(fd, "wb") as out:
+        with _urlopen(req, timeout=60) as resp, os.fdopen(fd, "wb") as out:
             total = 0
             while True:
                 chunk = resp.read(CHUNK)

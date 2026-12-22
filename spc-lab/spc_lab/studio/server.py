@@ -189,15 +189,30 @@ def _static_file(path: str):
 
 # 页面安全策略：脚本只认本程序自己的 /static 文件，不允许内嵌脚本和 on* 事件属性（项目文件里夹带的脚本因此不会运行）；
 # 样式仍允许内嵌（界面大量用 style 属性），图片只认本机、data: 和 blob:，不连别的网站，不嵌插件。
+# 不能向任何地方提交表单（form-action），也不能被别的网页嵌在框里（frame-ancestors）。
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; "
-       "connect-src 'self'; object-src 'none'; base-uri 'self'")
+       "connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'")
 
 class Handler(BaseHTTPRequestHandler):
-    server_version = "SPCConsole/0.2"
+    server_version = "SPCConsole"
+
+    def version_string(self) -> str:   # 响应头 Server 不写 Python 版本
+        return "SPCConsole"
     timeout = 60   # 连接上读写超时（秒）：半开的连接不会一直占着线程
 
     def log_message(self, fmt, *args):  # 安静一点：只打印错误
         pass
+
+    # Python 自带的错误页（不支持的请求方式、请求行格式不对等）也走 _send：同样的安全响应头、JSON、中文说明
+    _ERROR_TEXT = {400: "请求格式不对", 404: "没有这个页面", 405: "不支持这种请求方式", 408: "请求超时",
+                   414: "网址太长", 431: "请求头太大", 501: "不支持这种请求方式", 505: "不支持这个 HTTP 版本"}
+
+    def send_error(self, code, message=None, explain=None):   # noqa: D401 —— 覆盖 BaseHTTPRequestHandler
+        self.close_connection = True
+        try:
+            self._send(int(code), {"error": self._ERROR_TEXT.get(int(code), "请求无法处理")})
+        except OSError:
+            pass
 
     # -------------------------------------------------------------- 安全检查
     def _allowed_hosts(self):
@@ -229,6 +244,8 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("X-SPC-Build", BUILD_ID)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Content-Security-Policy", CSP)
+        self.send_header("X-Frame-Options", "DENY")
+        self.send_header("Referrer-Policy", "no-referrer")
         self.end_headers()
         if getattr(self, "command", "") != "HEAD":
             self.wfile.write(body)
@@ -363,7 +380,7 @@ class Handler(BaseHTTPRequestHandler):
         n = self._content_length()
         if fn is None:
             return self._reject(404, {"error": "没有这个接口"}, n)
-        if not (self.headers.get("Content-Type") or "").startswith("application/json"):
+        if not auth.is_json_type(self.headers.get("Content-Type")):
             return self._reject(415, {"error": "请求须为 JSON"}, n)
         limit = BIG_BODY.get(path, MAX_BODY)
         if n <= 0:

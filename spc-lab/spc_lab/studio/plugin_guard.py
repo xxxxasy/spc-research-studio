@@ -53,6 +53,7 @@ def inspect_api(req: Dict[str, Any]) -> Dict[str, Any]:
     stem = re.sub(r"[^A-Za-z0-9_]", "_", Path(fn).stem)[:60] or "plugin"
     try:
         with zipfile.ZipFile(io.BytesIO(raw)) as zf:
+            local_plugins.check_zip(zf)     # 文件数、解压后大小、压缩比（只看目录，不解压）
             infos = [i for i in zf.infolist() if not i.filename.startswith("__MACOSX/") and not i.is_dir()]
     except (zipfile.BadZipFile, ValueError) as e:
         raise InputError(f"插件 zip 不对：{e}")

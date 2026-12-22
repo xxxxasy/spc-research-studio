@@ -37,7 +37,7 @@ import urllib.error
 import urllib.request
 import webbrowser
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 TITLE = "SPC 科研控制台"
 DEFAULT_PORT = 8765          # 与 spc-lab/启动控制台.command 相同，方便两种方式互相认出对方
@@ -315,24 +315,63 @@ def webview_available() -> bool:
         return False
 
 
+def _origin(url: Any) -> str:
+    """网址的 “协议://主机:端口” 部分（小写）；读不出来时返回空字符串。"""
+    from urllib.parse import urlsplit
+    try:
+        u = urlsplit(str(url or ""))
+        if u.scheme not in ("http", "https") or not u.hostname:
+            return ""
+        return f"{u.scheme}://{u.hostname.lower()}:{u.port or (443 if u.scheme == 'https' else 80)}"
+    except ValueError:
+        return ""
+
+
 class WindowApi:
     """给独立窗口里的网页用的几个本机功能（网页里通过 window.pywebview.api 调用）。
 
     网页在普通浏览器里下载文件、打开打印页靠浏览器自己；在独立窗口里由这里接手：
     - save_file：弹出系统的“存储为”对话框，把网页生成的文件（报告、CSV、图片、项目文件）存到你选的位置；
-    - open_in_browser：把一份 HTML（例如要打印成 PDF 的报告）存成临时文件，用默认浏览器打开。
+    - open_in_browser：把一份 HTML（例如要打印成 PDF 的报告）存进预览文件夹，用默认浏览器打开。
+
+    安全：每个方法先核对窗口当前显示的是本机控制台的页面（127.0.0.1 / localhost 加本次端口），
+    不是就拒绝——万一窗口被带到别的网站，那个网站也用不了这些功能。open_in_browser 只写 .html 预览页，
+    页面里加不运行脚本的安全策略（见 spc_lab/studio/desktop_io.py）。
     """
 
-    def __init__(self) -> None:
+    def __init__(self, base_url: str = "") -> None:
         # 下划线开头：pywebview 只把公开的属性和方法交给网页。窗口对象若是公开属性，
         # pywebview 会试着把它也整个交给网页，可能导致这座“桥”接不上（网页里就没有 save_file）。
         self._window: Any = None
+        self._origins = set()
+        o = _origin(base_url)
+        if o:
+            port = o.rsplit(":", 1)[1]
+            self._origins = {f"http://127.0.0.1:{port}", f"http://localhost:{port}"}
+
+    def _trusted(self) -> bool:
+        """窗口当前页面是不是本机控制台自己的页面。读不到地址时也当作不是（网页会改用本机服务器保存）。"""
+        if not self._origins or self._window is None:
+            return False
+        try:
+            cur = self._window.get_current_url()
+        except Exception:
+            return False
+        return _origin(cur) in self._origins
 
     def save_file(self, filename: str, data_b64: str) -> Dict[str, Any]:
         import base64
-        import webview
+        if not self._trusted():
+            log.warning("拒绝了不是控制台页面发来的保存请求")
+            return {"ok": False, "error": "只有控制台自己的页面能保存文件"}
         name = Path(str(filename or "download")).name or "download"
         try:
+            from spc_lab.studio import desktop_io
+            name = desktop_io.safe_name(name)
+        except Exception as e:      # 扩展名不允许等：交回网页说明
+            return {"ok": False, "error": str(e)}
+        try:
+            import webview
             dialog = getattr(getattr(webview, "FileDialog", None), "SAVE", None)
             if dialog is None:
                 dialog = webview.SAVE_DIALOG
@@ -353,16 +392,39 @@ class WindowApi:
         return {"ok": True, "path": str(target)}
 
     def open_in_browser(self, html: str, filename: str = "report.html") -> Dict[str, Any]:
-        import tempfile
+        if not self._trusted():
+            log.warning("拒绝了不是控制台页面发来的打开请求")
+            return {"ok": False, "error": "只有控制台自己的页面能打开预览"}
         try:
-            d = Path(tempfile.mkdtemp(prefix="spc-print-"))
-            f = d / (Path(str(filename or "report.html")).name or "report.html")
-            f.write_text(html or "", encoding="utf-8")
-            webbrowser.open(f.as_uri())
-            return {"ok": True}
+            from spc_lab.studio import desktop_io
+            f = desktop_io.write_preview(html, filename)
+            return {"ok": bool(desktop_io.open_local(f))}
         except Exception as e:
             log.exception("打印页没打开")
-            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+            return {"ok": False, "error": str(e) if type(e).__name__ == "DesktopIOError" else f"{type(e).__name__}: {e}"}
+
+
+def guard_navigation(window: Any, home_url: str, origins: set) -> Callable[..., None]:
+    """窗口只许显示本机控制台的页面：发现被带到别的网址（例如点了文件里夹带的链接）就回到控制台，
+    并把那个网址（只限 http/https）交给系统浏览器打开。返回事件处理函数（测试里直接调用）。"""
+    def check(*_a: Any) -> None:
+        try:
+            cur = window.get_current_url()
+        except Exception:
+            return
+        if not cur or str(cur).startswith("about:blank") or _origin(cur) in origins:
+            return
+        log.warning("窗口被带到了控制台以外的地址，已回到控制台")
+        try:
+            window.load_url(home_url)
+        except Exception:
+            log.exception("回不到控制台页面")
+        try:
+            from spc_lab.studio import desktop_io
+            desktop_io.open_external(cur)
+        except Exception:
+            pass
+    return check
 
 
 class CloseGuard:
@@ -437,7 +499,7 @@ def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
     except Exception as e:
         log.info("没有 pywebview（%s），改用浏览器", e)
         return False
-    api = WindowApi()
+    api = WindowApi(url)
     os.environ["SPC_LAB_DESKTOP"] = "1"   # 本机服务器的保存 / 预览兜底（见 spc_lab/studio/desktop_io.py）
     try:
         settings = getattr(webview, "settings", None)
@@ -449,6 +511,15 @@ def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
         api._window = window
         guard = CloseGuard(window)       # 有没保存的数据时关窗口先弹中文确认框
         guard_stop = guard.start()
+        try:   # 页面载入时核对地址：不是本机控制台就回来（pywebview 5+ 有这些事件；没有也不影响打开）
+            nav = guard_navigation(window, url, set(api._origins))
+            ev = getattr(window, "events", None)
+            for name in ("before_load", "loaded"):
+                e = getattr(ev, name, None)
+                if e is not None:
+                    e += nav
+        except Exception as e:
+            log.warning("没能装上窗口地址检查：%s", e)
         if stop is not None:   # --stop 或系统要求退出时，把窗口关掉（不再问：用户已经要求退出）
             def watch():
                 stop.wait()
@@ -727,7 +798,19 @@ def check_environment() -> Optional[str]:
     return None
 
 
+def codestat_child(argv: list) -> Optional[int]:
+    """安装包里没有单独的 Python：试运行“代码”写法的统计量时，控制台用程序自己带 --codestat-child 再启动一份，
+    这一份只做试运行（读写临时目录里的 task.json / out.json），不开窗口、不起服务、不写日志。"""
+    if not argv or argv[0] != "--codestat-child":
+        return None
+    from spc_lab.sandbox import codestat
+    return codestat.child_main(argv[1:])
+
+
 def main(argv: Optional[list] = None) -> int:
+    child = codestat_child(list(sys.argv[1:] if argv is None else argv))
+    if child is not None:
+        return child
     ap = argparse.ArgumentParser(prog="app.py", description="SPC 科研控制台（桌面版）")
     ap.add_argument("--browser", action="store_true", help="不用独立窗口，直接用默认浏览器打开")
     ap.add_argument("--server-only", action="store_true", help="只启动服务，不打开界面（调试用）")

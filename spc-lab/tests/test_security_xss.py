@@ -103,7 +103,7 @@ console.log(JSON.stringify(out));
         self.assertNotIn("svg+xml", r["data"])
         self.assertNotIn("data:text", r["data"])
         self.assertIn("<mi>x</mi>", r["math"])
-        self.assertIn('<a rel="noopener noreferrer">', r["jsurl"])
+        self.assertIn('<a rel="noopener noreferrer" target="_blank">', r["jsurl"])
 
     def test_normal_result_html_survives(self):
         ok = self.r["ok"]
