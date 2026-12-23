@@ -162,7 +162,12 @@ def _cal_table(cal: Dict[str, Any], used: str) -> Dict[str, Any]:
          "arl0": r(cal["cusum"]["arl0"], 6), "rel_err": r(cal["cusum"]["rel_err"], 3),
          "how": "马尔可夫链（300 个状态）", "how_en": "Markov chain (300 states)"},
         {"method": "t2", "name": "Hotelling T²", "name_en": "Hotelling T²", "params": f"α = {cal['t2']['alpha']:.6g}",
-         "arl0": r(cal["t2"]["arl0"], 6), "how": "α = 1/ARL0（第二阶段 F 分布控制限）", "how_en": "α = 1/ARL0 (phase II F-based limit)"},
+         "arl0": r(cal["t2"]["arl0"], 6), "how": "α = 1/ARL0（第二阶段 F 分布控制限）：逐点误报率精确等于 1/ARL0；均值和协方差由参考数据估计，"
+                "各点不独立，实际平均 ARL0 会偏大（例如目标 200、参考样本 50 个、2 个变量时约 420），参考样本越多越接近目标",
+         "how_en": "α = 1/ARL0 (phase II F-based limit): the per-point false-alarm rate is exactly 1/ARL0; because the mean "
+                   "and covariance are estimated from the reference data the points are dependent and the actual average "
+                   "ARL0 is larger (about 420 for a target of 200 with 50 reference rows and 2 variables), approaching the target as the "
+                   "reference sample grows"},
     ]
     for rw in rows:
         rw["used"] = rw["method"] == used
