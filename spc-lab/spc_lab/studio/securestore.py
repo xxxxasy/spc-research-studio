@@ -9,7 +9,7 @@
   绝不会把本该加密的数据以明文写到硬盘上，也不会用空内容覆盖加密的文件。
 - 加密只保护“硬盘上的文件”：程序运行、你登录着的时候，数据在内存里是明文（见使用手册“账号、隐私与加密”）。
 
-哪些文件算个人数据、会被加密：SENSITIVE 列表（AI 设置和密钥、AI 对话记录、研究笔记本、研究档案、文献知识库卡片和缓存、
+哪些文件算个人数据、会被加密：SENSITIVE 列表（AI 设置和密钥、AI 对话记录、AI 用量记录、研究笔记本、研究档案、文献知识库卡片和缓存、
 论文初稿、论文复现记录、我的数据集库、自定义统计量、方案采纳案例）。
 """
 from __future__ import annotations
@@ -36,7 +36,7 @@ MARKER = ".encrypted"
 PathLike = Union[str, Path]
 
 # 相对个人目录的个人数据（目录表示其下所有文件）
-SENSITIVE: List[str] = ["assistant.json", "ai_history.json", "notebook.json", "profile.json", "cases.jsonl",
+SENSITIVE: List[str] = ["assistant.json", "ai_history.json", "ai_usage.jsonl", "ai_usage_marks.json", "ai_prices.json", "notebook.json", "profile.json", "cases.jsonl",
                         "knowledge", "papers", "repro", "datasets", "methods"]
 
 

@@ -207,8 +207,73 @@ if ($("aiClearHistory")) $("aiClearHistory").addEventListener("click", async () 
   } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
 });
 
+// ---------------------------------------------------------------- AI 用量记录（token、估算花费，导出 CSV）
+function aiUsageNum(v) { return v == null ? "—" : Number(v).toLocaleString("en-US"); }
+function aiUsageRender(r) {
+  if (!$("aiUsage")) return;
+  $("aiUsageN").textContent = String(r.total_rows || 0);
+  $("aiUsageOn").checked = !!r.enabled;
+  $("aiUsageOn").disabled = !!r.demo;
+  const box = $("aiUsageSum"); box.innerHTML = "";
+  const rows = (r.summary && r.summary.by_model) || [];
+  if (!rows.length) { box.append(el("p", { class: "small" }, aiTr("还没有 AI 调用记录。"))); return; }
+  const t = el("table", { class: "tbl" });
+  t.append(el("tr", {}, ...[aiTr("模型"), aiTr("调用次数"), aiTr("输入 token"), aiTr("输出 token"), aiTr("估算花费（美元）")].map(h => el("th", {}, h))));
+  for (const a of rows) {
+    const cost = a.cost_missing === a.calls ? aiTr("未填单价") : (a.est_cost_usd.toFixed(4) + (a.cost_missing ? " *" : ""));
+    t.append(el("tr", {}, el("td", {}, a.model || "—"), el("td", {}, String(a.calls)), el("td", {}, aiUsageNum(a.input_tokens)),
+                el("td", {}, aiUsageNum(a.output_tokens)), el("td", {}, cost)));
+  }
+  box.append(t);
+  if (rows.some(a => a.cost_missing && a.cost_missing < a.calls)) box.append(el("p", { class: "small" }, aiTr("* 部分调用没有单价，未计入花费。")));
+}
+async function aiUsageLoad() {
+  if (!$("aiUsage")) return;
+  try {
+    aiUsageRender(await post("/api/ai/usage", { action: "list", limit: 1 }));
+    const p = await post("/api/ai/usage", { action: "prices" });
+    $("aiUsagePrices").value = Object.entries(p.models || {}).map(([m, v]) => `${m} ${v.input} ${v.output}`).join("\n");
+  } catch (e) { /* 读不到用量记录不影响 AI 助手 */ }
+}
+if ($("aiUsage")) {
+  $("aiUsage").addEventListener("toggle", () => { if ($("aiUsage").open) aiUsageLoad(); });
+  $("aiUsageOn").addEventListener("change", async () => {
+    const msg = $("aiUsageMsg");
+    try { await post("/api/ai/usage", { action: "set", enabled: $("aiUsageOn").checked }); msg.className = "msg ok";
+          msg.textContent = $("aiUsageOn").checked ? aiTr("已开始记录 AI 用量。") : aiTr("已停止记录 AI 用量（已有记录保留）。"); }
+    catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+  });
+  $("aiUsageSavePrices").addEventListener("click", async () => {
+    const msg = $("aiUsageMsg"), models = {};
+    try {
+      for (const line of $("aiUsagePrices").value.split("\n").map(x => x.trim()).filter(Boolean)) {
+        const parts = line.split(/\s+/);
+        if (parts.length !== 3) throw new Error(aiTr("每行写：模型名 输入单价 输出单价（用空格隔开）"));
+        models[parts[0]] = { input: Number(parts[1]), output: Number(parts[2]) };
+      }
+      await post("/api/ai/usage", { action: "set_prices", models });
+      await aiUsageLoad(); msg.className = "msg ok"; msg.textContent = aiTr("单价已保存，花费按新单价重新估算。");
+    } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+  });
+  $("aiUsageExport").addEventListener("click", async () => {
+    const msg = $("aiUsageMsg");
+    try {
+      const r = await post("/api/ai/usage", { action: "export" });
+      await saveFile(new Blob(["\ufeff" + r.csv], { type: "text/csv;charset=utf-8" }), r.filename);
+      msg.className = "msg ok"; msg.textContent = aiTr("已导出 {n} 条记录。").replace("{n}", r.rows);
+    } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+  });
+  $("aiUsageClear").addEventListener("click", async () => {
+    if (!confirm(aiTr("清空 AI 用量记录？所有调用记录和对 / 错标记都会删除，单价设置保留。删除后不能恢复。"))) return;
+    const msg = $("aiUsageMsg");
+    try { await post("/api/ai/usage", { action: "clear", confirm: true }); await aiUsageLoad(); msg.className = "msg ok"; msg.textContent = aiTr("已清空 AI 用量记录。"); }
+    catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+  });
+}
+
 async function loadAiStatus() {
   aiCacheInfo();
+  aiUsageLoad();
   aiHistoryLoad();
   try { renderAiStatus(await getJSON("/api/ai/status")); }
   catch (e) { $("aiMsg").className = "msg err"; $("aiMsg").textContent = e.message; }

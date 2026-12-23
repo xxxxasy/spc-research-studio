@@ -2651,3 +2651,20 @@ Object.assign(I18N_DICT, {
     "The fault-log column is also among the variable columns; deselect it there or choose another log column.",
   "复制不了，已改为保存文件": "Could not copy; saved as a file",
 });
+// ---------------------------------------------------------------- AI 用量记录
+Object.assign(I18N_DICT, {
+  "AI 用量记录（": "AI usage log (", "次调用）": "calls)",
+  "每次发给 AI 服务的请求记一行：模型、输入 / 输出 token、用时和估算花费。只记数字，不记提问和回答的内容，只存在这台电脑上。":
+    "Each request sent to the AI service is logged as one row: model, input / output tokens, latency and estimated cost. Only numbers are kept, never the questions or answers, and only on this computer.",
+  "记录 AI 用量": "Log AI usage", "单价（美元 / 百万 token，一行一个：模型名 输入单价 输出单价）": "Prices (USD per million tokens, one per line: model input-price output-price)",
+  "模型名 3 15": "model-name 3 15", "保存单价": "Save prices", "导出 CSV": "Export CSV", "清空用量记录": "Clear usage log",
+  "还没有 AI 调用记录。": "No AI calls logged yet.", "模型": "Model", "调用次数": "Calls", "输入 token": "Input tokens",
+  "输出 token": "Output tokens", "估算花费（美元）": "Estimated cost (USD)", "未填单价": "No price set",
+  "* 部分调用没有单价，未计入花费。": "* Some calls have no price and are not included in the cost.",
+  "已开始记录 AI 用量。": "AI usage logging is on.", "已停止记录 AI 用量（已有记录保留）。": "AI usage logging is off (existing rows are kept).",
+  "每行写：模型名 输入单价 输出单价（用空格隔开）": "Write each line as: model input-price output-price (separated by spaces)",
+  "单价已保存，花费按新单价重新估算。": "Prices saved; costs are re-estimated with the new prices.", "已导出 {n} 条记录。": "Exported {n} rows.",
+  "清空 AI 用量记录？所有调用记录和对 / 错标记都会删除，单价设置保留。删除后不能恢复。":
+    "Clear the AI usage log? All call rows and correct / wrong marks are deleted; prices are kept. This cannot be undone.",
+  "已清空 AI 用量记录。": "AI usage log cleared.",
+});

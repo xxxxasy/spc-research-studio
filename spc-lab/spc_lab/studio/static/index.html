@@ -1198,6 +1198,15 @@
       <div id="aiPastView" data-noi18n class="chat hidden"></div>
       <div class="row"><button class="btn-small" id="aiClearHistory" type="button">清空对话记录</button></div>
     </details>
+    <details class="small" id="aiUsage"><summary>AI 用量记录（<span id="aiUsageN">0</span> 次调用）</summary>
+      <p class="small">每次发给 AI 服务的请求记一行：模型、输入 / 输出 token、用时和估算花费。只记数字，不记提问和回答的内容，只存在这台电脑上。</p>
+      <div id="aiUsageSum"></div>
+      <label class="check"><input type="checkbox" id="aiUsageOn" checked> 记录 AI 用量</label>
+      <label for="aiUsagePrices">单价（美元 / 百万 token，一行一个：模型名 输入单价 输出单价）</label>
+      <textarea id="aiUsagePrices" rows="3" placeholder="模型名 3 15"></textarea>
+      <div class="row"><button class="btn-small" id="aiUsageSavePrices" type="button">保存单价</button><button class="btn-small" id="aiUsageExport" type="button">导出 CSV</button><button class="btn-small" id="aiUsageClear" type="button">清空用量记录</button></div>
+      <div id="aiUsageMsg" class="msg"></div>
+    </details>
   </div>
 </div>
 </div>

@@ -24,6 +24,7 @@ import os
 import re
 import socket
 import threading
+import time as _time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -33,6 +34,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from ..engine.process import FAULT_TYPES, NOISE_TYPES
 from . import ai_providers as P
 from . import ai_history, analysis, api, demo, netsafe, resources, securestore
+from .ai_usage import scope as ai_usage_scope
 from .ai_providers import ANTHROPIC_VERSION, AssistantError  # noqa: F401  （其他模块用 A.AssistantError）
 from .api import InputError
 from .store import STORE
@@ -1075,14 +1077,32 @@ _transport: Callable[[str, Dict[str, str], Dict[str, Any], float], Dict[str, Any
 _get_transport: Callable[[str, Dict[str, str], float], Any] = _urllib_get
 
 
-def _post(url, headers, body, key, timeout: float = None):
+def _post(url, headers, body, key, timeout: float = None, s: "Settings" = None):
+    """发出一次 AI 请求。给了 s（当时用的设置）时把这次调用的用量记进 ai_usage（只记 token 数等，不记内容）。"""
     demo.guard("ai", AssistantError)   # 在线演示：不代访客联网调用 AI
+    t0 = _time.monotonic()
     try:
-        return _transport(url, headers, body, HTTP_TIMEOUT if timeout is None else timeout)
+        r = _transport(url, headers, body, HTTP_TIMEOUT if timeout is None else timeout)
     except _HTTPFail as e:
+        _log_usage(s, None, t0, P.redact(str(e), key))
         raise _HTTPFail(e.code, P.redact(str(e), key)) from None
     except AssistantError as e:
+        _log_usage(s, None, t0, P.redact(str(e), key))
         raise AssistantError(P.redact(str(e), key)) from None
+    _log_usage(s, r, t0)
+    return r
+
+
+def _log_usage(s: "Settings", r: Any, t0: float, error: str = "") -> None:
+    if s is None:
+        return
+    from . import ai_usage
+    try:
+        kind = s.info()["kind"]
+    except Exception:
+        kind = ""
+    ai_usage.record(s.provider, kind, s.model, r, latency_s=_time.monotonic() - t0, ok=not error, error=error,
+                    stop=ai_usage.stop_of(kind, r) if r is not None else None)
 
 
 def _get(url, headers, key, timeout: float = 30):
@@ -1123,7 +1143,7 @@ def llm_chat_full(messages: Any, system: str = "", max_tokens: int = 4000, image
     ai_cache.maybe_prune()      # 顺手删掉过期的 AI 回复缓存（每小时最多一次）
     url, headers, body = P.build_chat(s.provider, s.endpoint(), key, s.model, messages, system, max_tokens,
                                       images, temperature, s.api_version)
-    r = _post(url, headers, body, key, timeout)
+    r = _post(url, headers, body, key, timeout, s=s)
     return P.parse_chat(s.provider, r)
 
 
@@ -1184,7 +1204,7 @@ def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool):
     if not allow_tools:
         body["tool_choice"] = {"type": "none"}
     r = _post(s.endpoint() + "/v1/messages",
-              {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}, body, key)
+              {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}, body, key, s=s)
     content = r.get("content")
     if not isinstance(content, list):
         raise AssistantError("AI 服务返回的内容格式不对")
@@ -1219,7 +1239,7 @@ def _openai_round(s: Settings, key: Optional[str], messages, allow_tools: bool):
                             "messages": [{"role": "system", "content": with_style(SYSTEM_PROMPT)}] + messages,
                             "tools": _openai_tools(s.info()["kind"] == "gemini"),
                             "tool_choice": "auto" if allow_tools else "none"}
-    r = _post(url, headers, body, key)
+    r = _post(url, headers, body, key, s=s)
     try:
         choice = r["choices"][0]
         msg = choice["message"]
@@ -1263,7 +1283,7 @@ def _bedrock_round(s: Settings, key: str, messages, allow_tools: bool):
     # Converse 接口：消息里有 toolUse 时必须带 toolConfig，所以最后一轮也带上，只是不执行返回的调用。
     body: Dict[str, Any] = {"messages": messages, "system": [{"text": with_style(SYSTEM_PROMPT)}],
                             "toolConfig": _bedrock_tools()}
-    r = _post(P.bedrock_url(s.endpoint(), s.model), {"Authorization": f"Bearer {key}"}, body, key)
+    r = _post(P.bedrock_url(s.endpoint(), s.model), {"Authorization": f"Bearer {key}"}, body, key, s=s)
     out = (r.get("output") or {}).get("message") if isinstance(r, dict) and isinstance(r.get("output"), dict) else None
     if not isinstance(out, dict) or not isinstance(out.get("content"), list):
         raise AssistantError("AI 服务返回的内容格式不对")
@@ -1580,7 +1600,8 @@ def test_connection(req: Dict[str, Any] = None) -> Dict[str, Any]:
                                       api_version=s.api_version)
     t0 = _time.monotonic()
     try:
-        r = _post(url, headers, body, key, TEST_TIMEOUT)
+        with ai_usage_scope("/api/ai/test"):
+            r = _post(url, headers, body, key, TEST_TIMEOUT, s=s)
         P.parse_chat(s.provider, r)
     except AssistantError as e:
         return {**out, "status": "error", "latency_ms": int((_time.monotonic() - t0) * 1000),

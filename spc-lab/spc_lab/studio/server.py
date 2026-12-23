@@ -35,6 +35,7 @@ from . import simfigs
 from . import nnarch_api
 from . import ml_api
 from . import jobs
+from . import ai_usage
 from . import interpret_api
 from . import local_plugins
 from . import plugin_guard
@@ -134,6 +135,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **paper_api.ROUTES,
     **profile.ROUTES,
     **assistant.EXTRA_ROUTES,
+    **ai_usage.ROUTES,      # AI 调用用量记录（token、估算花费、对 / 错标记，导出 CSV）
     **repro_api.ROUTES,
     **knowledge_api.ROUTES,
     **refimport.ROUTES,
@@ -401,7 +403,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": errmap.BAD_JSON})
         if not isinstance(req, dict):
             return self._send(400, {"error": "请求内容须为 JSON 对象，请刷新页面后再试"})
-        self._dispatch(path, lambda: fn(req))
+        self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
 
     def _dispatch(self, path: str, call: Callable[[], Any]) -> None:
         """调用接口函数并回复：输入错误 400（中文说明），程序错误 500（只给编号，详情进日志），见 errmap.classify。"""
@@ -415,6 +417,12 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:   # 结果里有转不成 JSON 的东西：程序错误
             return self._send(500, _internal_error(path))
         self._send(200, body=body, ctype="application/json; charset=utf-8")
+
+
+def _with_ai_scope(path: str, req: Dict[str, Any], fn: Callable[[Dict[str, Any]], Any]) -> Any:
+    """这次请求里发出的 AI 调用，用量记录的“用途”记为接口路径，任务编号取请求里的 ai_task_id（可不带）。"""
+    with ai_usage.scope(path, ai_usage.clean_task_id(req.get("ai_task_id"))):
+        return fn(req)
 
 
 class Server(ThreadingHTTPServer):
