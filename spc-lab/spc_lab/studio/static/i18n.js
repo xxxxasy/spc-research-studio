@@ -294,7 +294,7 @@ const I18N_DICT = {
   "第一阶段行数（估计参数用）": "Phase I rows (for estimation)",
   "控制限校准": "Limit calibration",
   "按目标 ARL₀ 蒙特卡洛校准": "Monte Carlo to the ARL₀ target",
-  "取第一阶段的经验分位数": "Empirical quantile of phase I",
+  "取第一阶段的经验分位数": "Empirical quantile of phase I", "从第一阶段数据重抽样（自助法）": "Resample phase I data (bootstrap)",
   "目标 ARL₀": "Target ARL₀",
   "故障变量列（可不选）": "Cause column (optional)",
   "开始对比": "Compare",

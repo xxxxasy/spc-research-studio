@@ -4,7 +4,7 @@
 1. 蒙特卡洛：同一过程、同一故障下，各控制图先校准到同一目标 ARL₀，再用同一随机流（成对设计）评价
    ARL₁ / CED、检出率、误报率，和最优者做成对比较；多元过程另用若干条路径评价故障定位准确率。
 2. 带标签的真实数据：用第一阶段（在控）数据估计均值和协方差、标准化后，把各控制图的控制限按
-   目标 ARL₀ 校准（蒙特卡洛或第一阶段经验分位数），再在整段数据上统计误报、检出、检测延迟和定位。
+   目标 ARL₀ 校准（在控数据用正态模拟，或从第一阶段数据重抽样），按报警后重启时的运行长度二分，再在整段数据上统计误报、检出、检测延迟和定位。
 
 只依赖 numpy 和本项目的引擎，与“模拟”页使用同一套过程、故障和控制图定义。
 """
@@ -286,11 +286,12 @@ def _sim_localization(process: ProcessSpec, charts: Sequence[ChartSpec], hs: Seq
 
 # ====================================================================== 带标签的真实数据
 def run_with_restarts(chart: ChartSpec, x: np.ndarray, h: float, process: ProcessSpec,
-                      restart_after: Sequence[int] = ()) -> Dict[str, Any]:
+                      restart_after: Sequence[int] = (), factory: Optional[Any] = None) -> Dict[str, Any]:
     """在一条序列上运行控制图，每次报警后、以及 restart_after 中的位置（0 起算，含）之后都重新开始，
     相当于“报警后排查、处理完重新启动监控”。这样正常段的每点误报率才近似 1/ARL₀。"""
     import copy
-    fresh = ChartState(chart, 1, process)
+    # factory(n)：n 条并行的控制图状态（PCA 用第一阶段相关阵、机器学习图用第一阶段数据训练时传入）
+    fresh = factory(1) if factory is not None else ChartState(chart, 1, process)
     template = copy.deepcopy(fresh)
     cs, t = fresh, 0
     stops = set(int(i) for i in restart_after)
@@ -304,6 +305,161 @@ def run_with_restarts(chart: ChartSpec, x: np.ndarray, h: float, process: Proces
         if alarm[i] or i in stops:
             cs, t = copy.deepcopy(template), 0
     return {"stat": stat, "alarm": alarm}
+
+
+def _chart_kind(chart: ChartSpec) -> str:
+    """plain：对白化数据仿射不变（T²、MEWMA、MCUSUM 等）或单变量图；pca：需要原来的相关结构；ml：需要用第一阶段训练。"""
+    if chart.type != "library":
+        return "plain"
+    from ..charts.multivariate import PCAChart
+    lc = chart.library_chart()
+    if lc.family == "ml":
+        return "ml"
+    return "pca" if isinstance(lc, PCAChart) else "plain"
+
+
+def _state_factory(chart: ChartSpec, process: ProcessSpec, kind: str, R: Optional[np.ndarray],
+                   train: Optional[np.ndarray]):
+    """返回 factory(n)：n 条并行状态。pca 用第一阶段的相关阵做在控参数；ml 用第一阶段（标准化后）的数据训练一次。"""
+    import copy
+    from ..engine.charts import make_chart_state
+    if kind == "plain":
+        return lambda n: make_chart_state(chart, n, process)
+    base = make_chart_state(chart, 1, process)
+    if kind == "pca":
+        base.lib.set_incontrol(np.zeros(R.shape[0]), R)
+    else:
+        base.lib.fit(train)
+
+    def make(n: int):
+        cs = copy.deepcopy(base)
+        cs.lst = cs.lib.start(n)
+        return cs
+    return make
+
+
+class _Draw:
+    """校准用的在控数据从哪里来：simulated = 白化空间的独立标准正态（正态、参数已知的假定）；
+    empirical = 从白化后的第一阶段行里重抽样（平稳自助法，平均块长 block；block = 1 即逐行独立重抽样）。"""
+
+    def __init__(self, Zp: Optional[np.ndarray], p: int, block: float, rng: np.random.Generator):
+        self.Zp, self.p, self.block, self.rng, self.pos = Zp, p, float(block), rng, None
+
+    def start(self, n: int) -> None:
+        if self.Zp is not None:
+            self.pos = self.rng.integers(0, self.Zp.shape[0], n)
+
+    def __call__(self, n: int) -> np.ndarray:
+        if self.Zp is None:
+            return self.rng.standard_normal((n, self.p))
+        m = self.Zp.shape[0]
+        jump = self.rng.random(n) < 1.0 / self.block
+        self.pos = np.where(jump, self.rng.integers(0, m, n), (self.pos + 1) % m)
+        return self.Zp[self.pos]
+
+    def keep(self, mask: np.ndarray) -> None:
+        if self.pos is not None:
+            self.pos = self.pos[mask]
+
+
+class _ScoreState:
+    """机器学习图在“异常分”这一层的状态：异常分按图的平滑系数做 EWMA（平滑 = 1 时就是异常分本身）。
+    按第一阶段数据校准机器学习图时，用留出的第一阶段行的异常分（模型没见过的数据）重抽样喂给它。"""
+
+    def __init__(self, lam: float, z0: float, n: int):
+        self.lam, self.z0, self.z = float(lam), float(z0), np.full(n, float(z0))
+
+    def update(self, s: np.ndarray, t: int) -> np.ndarray:
+        if self.lam >= 1.0:
+            return s
+        self.z = self.lam * s + (1 - self.lam) * self.z
+        return self.z
+
+    def keep(self, mask: np.ndarray) -> None:
+        self.z = self.z[mask]
+
+
+def _calibrate_draws(factory, draw: _Draw, M: Optional[np.ndarray], target: float, n: int, horizon: int,
+                     univariate: bool) -> Dict[str, Any]:
+    """n 条并行在控序列（draw 给出白化空间的观测，M 把它映射到控制图的输入空间），记下每条路径的“创纪录”值，
+    再二分出使受限 ARL₀ = target 的 h。与 engine.simulate.calibrate_h 同一做法，只是在控数据的来源不同。"""
+    from ..engine.simulate import Records
+
+    def rec(n_runs: int, h_stop: float) -> Records:
+        cs = factory(n_runs)
+        draw.start(n_runs)
+        idx = np.arange(n_runs)
+        runmax = np.full(n_runs, -np.inf)
+        reps, times, vals = [], [], []
+        for t in range(1, horizon + 1):
+            if t % 200 == 0:
+                jobctl.check()
+            z = draw(idx.size)
+            x = z if M is None else z @ M.T
+            st = np.asarray(cs.update(x[:, 0] if univariate else x, t), dtype=float)
+            st = np.where(np.isfinite(st), st, np.inf)
+            better = st > runmax
+            if better.any():
+                reps.append(idx[better]); times.append(np.full(int(better.sum()), t, dtype=np.int64))
+                vals.append(st[better]); runmax[better] = st[better]
+            done = runmax > h_stop
+            if done.any():
+                keep = ~done
+                idx, runmax = idx[keep], runmax[keep]
+                cs.keep(keep); draw.keep(keep)
+                if idx.size == 0:
+                    break
+        cat = (lambda xs, dt: np.concatenate(xs) if xs else np.zeros(0, dtype=dt))
+        return Records(cat(reps, np.int64), cat(times, np.int64), cat(vals, float), n_runs, horizon, h_stop)
+
+    # 先用 100 条不提前停的路径找到统计量的取值范围，作为上界的起点
+    pilot = rec(min(n, 100), math.inf)
+    fin = pilot.value[np.isfinite(pilot.value)]
+    lo = float(np.min(fin)) if fin.size else 0.0
+    h_stop = float(np.quantile(fin, 0.99)) if fin.size else 1.0
+    for _ in range(12):
+        R = rec(n, h_stop)
+        if R.arl(h_stop) >= target:
+            break
+        h_stop = h_stop + max(abs(h_stop - lo), 1e-6)
+    else:
+        raise InputError("校准时达不到目标 ARL₀（统计量的取值可能有上限）；请降低目标 ARL₀ 或换校准方式")
+    a, b = lo - 1e-12, h_stop
+    for _ in range(80):
+        mid = 0.5 * (a + b)
+        if R.arl(mid) < target:
+            a = mid
+        else:
+            b = mid
+    rl = R.run_lengths(b)
+    return {"h": b, "calibration_arl0": float(rl.run_length.mean()),
+            "calibration_mcse": float(rl.run_length.std(ddof=1) / math.sqrt(n)),
+            "calibration_censored": float(1 - rl.event.mean())}
+
+
+def _calib_note(calib: str, phase1: int, target: float, block: float, rows: List[Dict[str, Any]]) -> Dict[str, str]:
+    if calib == "simulated":
+        return {"zh": "控制限按正态、参数已知（用第一阶段的均值和协方差）模拟校准；第一阶段样本少时，"
+                      "参数估计误差会让实际 ARL₀ 偏离目标。",
+                "en": "Limits are calibrated by simulation under normality with the phase I mean and covariance taken as "
+                      "known; with a small phase I, estimation error moves the actual ARL₀ away from the target."}
+    zh = (f"控制限按第一阶段数据重抽样校准（平稳自助法，平均块长 {block:g}；机器学习图用留出的第一阶段行的异常分）。")
+    en = (f"Limits are calibrated by resampling the phase I data (stationary bootstrap, mean block length {block:g}; "
+          f"machine-learning charts use the anomaly scores of held-out phase I rows).")
+    if phase1 < 5 * target:
+        zh += (f"第一阶段只有 {phase1} 行，不到目标 ARL₀ 的 5 倍：重抽样只能用这些行里的值，"
+               "控制限很粗、实际 ARL₀ 可能和目标差很多，建议多留第一阶段数据或改用正态模拟校准。")
+        en += (f" Phase I has only {phase1} rows, less than 5 times the target ARL₀: resampling can only reuse these "
+               "values, so the limits are coarse and the actual ARL₀ may differ a lot from the target; use more phase I "
+               "data or simulation-based calibration.")
+    coarse = [r["display"] for r in rows if r.get("calibration_arl0") is not None
+              and abs(r["calibration_arl0"] - target) > 0.25 * target]
+    if coarse:
+        zh += ("这些图按重抽样达不到目标 ARL₀（可用的值太少，ARL₀ 只能跳着变）：" + "、".join(coarse) +
+               "；表中的 h 取不低于目标的那一档，实际误报会更少。")
+        en += (" These charts cannot reach the target ARL₀ by resampling (too few distinct values, so ARL₀ moves in "
+               "jumps): " + ", ".join(coarse) + "; h is the first step at or above the target, so false alarms will be rarer.")
+    return {"zh": zh, "en": en}
 
 
 def _label_vector(values: List[Any], normal: Optional[str]) -> np.ndarray:
@@ -398,6 +554,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     calib = req.get("calibration", "simulated")
     if calib not in ("simulated", "empirical"):
         raise InputError("校准方式须为 simulated 或 empirical")
+    block = _num(req, "block", 1, 1, max(1, phase1 // 2), float)
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     n_cal = _num(req, "n_cal", 2000, 200, LIMITS["n_cal"], int)
     loc_method = req.get("loc_method", "conditional")
@@ -416,20 +573,51 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     oc_idx = np.flatnonzero((lab == 1) & (np.arange(n) >= phase1))
     sigma_inv = np.linalg.inv(np.corrcoef(X[:phase1], rowvar=False)) if p > 1 else None
     xc = (X - mu) / np.sqrt(np.diag(cov)) if p > 1 else None
+    # 白化空间 → 标准化空间：xc = Z·Mᵀ，M = D⁻¹L（L 为第一阶段协方差的 Cholesky 因子），M·Mᵀ = 第一阶段相关阵
+    if p > 1:
+        M = np.linalg.cholesky(cov) / np.sqrt(np.diag(cov))[:, None]
+        R1 = M @ M.T
+        R1 = 0.5 * (R1 + R1.T)
+    else:
+        M, R1 = None, None
 
     from .phase1_api import _display
     rows, stats_out = [], []
     for ci, chart in enumerate(charts):
         jobctl.check()
         jobctl.report(ci / max(len(charts), 1), f"第 {ci + 1}/{len(charts)} 张图：{_display(chart)}")
-        if calib == "simulated":
-            h = calibrate_h(process, chart, target, n_cal, int(max(20 * target, 2000)), seed, ci)["h"]
+        kind = _chart_kind(chart)
+        # PCA 要看到原来的相关结构、机器学习图要用真实的第一阶段数据训练：都在标准化空间里做；
+        # 其余多元图（T²、MEWMA、MCUSUM 等）对白化仿射不变，单变量图本来就是标准化后的
+        use_std = kind != "plain" and p > 1
+        x_in = Z @ M.T if use_std else zx
+        x2 = x_in if x_in.ndim == 2 else x_in[:, None]
+        train, n_tr = None, phase1
+        if kind == "ml":
+            # 按第一阶段数据校准时，模型只用前 2/3 训练，后 1/3 留出来算异常分（在训练过的行上异常分偏小，
+            # 用它们校准会让控制限偏低、误报偏多）；正态模拟校准时用全部第一阶段训练
+            if calib == "empirical" and phase1 - int(phase1 * 2 / 3) >= 20 and int(phase1 * 2 / 3) >= 20:
+                n_tr = int(phase1 * 2 / 3)
+            train = x2[:n_tr]
+        factory = _state_factory(chart, process, kind, R1, train)
+        horizon = int(max(20 * target, 2000))
+        if calib == "simulated" and kind == "plain":
+            cal = calibrate_h(process, chart, target, n_cal, horizon, seed, ci)
+        elif calib == "empirical" and kind == "ml":
+            lib = factory(1).lib
+            Uh = x2[n_tr:phase1] if n_tr < phase1 else x2[:phase1]
+            sc = lib.score_std((Uh - lib.mu) / lib.sd)[:, None]
+            draw = _Draw(sc, 1, block, make_rng(seed, ci, PURPOSE["calibration"]))
+            cal = _calibrate_draws(lambda n_: _ScoreState(lib.smooth, lib.z0, n_), draw, None, target, n_cal,
+                                   horizon, True)
+            cal["ml_train_rows"], cal["ml_holdout_rows"] = int(n_tr), int(Uh.shape[0])
         else:
-            s1 = run_with_restarts(chart, zx[:phase1], math.inf, process)["stat"]
-            s1 = s1[np.isfinite(s1)]
-            h = float(np.quantile(s1, 1 - 1 / target)) if s1.size else 1.0
-            h = h if h > 0 else 1e-9
-        st = run_with_restarts(chart, zx, h, process, restart_after=[b for _, b in segs])
+            draw = _Draw(None if calib == "simulated" else (Z[:phase1] if Z.ndim == 2 else Z[:phase1, None]), p, block,
+                         make_rng(seed, ci, PURPOSE["calibration"]))
+            cal = _calibrate_draws(factory, draw, M if use_std else None, target, n_cal, horizon, p == 1)
+        h = cal["h"]
+        st = run_with_restarts(chart, x_in, h, process, restart_after=[b for _, b in segs],
+                               factory=factory if kind != "plain" else None)
         alarm = st["alarm"]
         fa = int(alarm[ic_idx].sum())
         seg_rows = []
@@ -457,6 +645,9 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         delays = [s["delay"] for s in det]
         rnd = lambda ci_: [_r(ci_[0]), _r(ci_[1])] if ci_ else None
         rows.append({"name": chart.label(), "display": _display(chart), "h": _r(h),
+                     "calibration_arl0": _r(cal.get("calibration_arl0")),
+                     "calibration_mcse": _r(cal.get("calibration_mcse")),
+                     "ml_train_rows": cal.get("ml_train_rows"), "ml_holdout_rows": cal.get("ml_holdout_rows"),
                      "false_alarm_ci": rnd(wilson(fa, int(ic_idx.size))),
                      "detect_rate_points_ci": rnd(wilson(n_hit, int(oc_idx.size))),
                      "segment_rate": _r(n_det / len(seg_rows)) if seg_rows else None,
@@ -481,6 +672,8 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         lag1 = _r(np.corrcoef(z1[:-1], z1[1:])[0, 1])
     out = {"mode": "labeled", "dataset": ds.name, "columns": cols, "label": lab_col, "n_rows": int(n),
            "dropped": dropped, "phase1": int(phase1), "target_arl0": target, "calibration": calib,
+           "block": block if calib == "empirical" else None,
+           "calibration_note": _calib_note(calib, phase1, target, block, rows),
            "n_ic": int(ic_idx.size), "n_oc": int(oc_idx.size), "n_segments": len(segs), "lag1": lag1,
            "has_ml": any(c.type == "library" and c.library_chart().family == "ml" for c in charts),
            "segments": [[int(idx_orig[a]), int(idx_orig[b])] for a, b in segs][:200],
@@ -493,7 +686,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                              "neighbouring points are not independent, so point-level intervals are too narrow."},
            "config": {"dataset": ds.name, "columns": cols, "label": lab_col, "normal": req.get("normal"),
                       "phase1": int(phase1), "charts": [c.to_dict() for c in charts], "target_arl0": target,
-                      "calibration": calib, "seed": seed}}
+                      "calibration": calib, "block": block, "seed": seed}}
     out["interpretation"] = interpret.compare(out)
     return out
 

@@ -151,3 +151,52 @@ class LabeledTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LabeledCalibrationFixTests(unittest.TestCase):
+    """2026-12-23 论文证据核对发现并改正：带标签实际数据的多图对比里
+    A：PCA 以前拿到白化后的数据（特征值全相等，主成分拆分无意义）；B：机器学习图以前在模拟的 N(0, I) 上训练；
+    C：“第一阶段经验校准”以前取逐点统计量的 1 − 1/ARL₀ 分位数，对 EWMA、CUSUM 这类有记忆的图达不到目标 ARL₀
+    （独立正态、第一阶段 20 万点时 MEWMA 实际 435、MCUSUM 1725，目标 200）。"""
+
+    @classmethod
+    def setUpClass(cls):
+        rng = np.random.default_rng(5)
+        p, m = 3, 8000
+        C = np.full((p, p), 0.6) + 0.4 * np.eye(p)
+        X = rng.standard_normal((m + 100, p)) @ np.linalg.cholesky(C).T
+        X[m:, 0] += 2.0
+        lab = np.r_[np.zeros(m), np.ones(100)].astype(int)
+        cls.m, cls.X = m, X
+        cls.ds = STORE.add("标注校准修正", OrderedDict(x1=X[:, 0], x2=X[:, 1], x3=X[:, 2], y=lab), "simulated").id
+
+    def run_cmp(self, charts, calib, n_cal=600):
+        return compare.compare_api({"mode": "labeled", "dataset": self.ds, "columns": ["x1", "x2", "x3"], "label": "y",
+                                    "charts": charts, "target_arl0": 200, "calibration": calib, "n_cal": n_cal, "seed": 2})
+
+    def test_pca_uses_phase1_correlation(self):
+        from spc_lab.engine.process import ProcessSpec
+        proc = ProcessSpec(dim=3)
+        ch = compare._charts({"charts": [{"type": "library", "method": "pca"}]}, proc)[0]
+        self.assertEqual(compare._chart_kind(ch), "pca")
+        R = np.corrcoef(self.X[:self.m], rowvar=False)
+        cs = compare._state_factory(ch, proc, "pca", R, None)(1)
+        ev = np.linalg.eigvalsh(cs.lib.cov)
+        self.assertGreater(ev.max() - ev.min(), 1.0)      # 相关阵 ρ≈0.6：最大特征值约 2.2，最小约 0.4
+        r = self.run_cmp([{"type": "library", "method": "pca", "params": {"stat": "t2", "n_components": 1}}], "simulated")
+        self.assertAlmostEqual(r["results"][0]["calibration_arl0"], 200, delta=4 * r["results"][0]["calibration_mcse"])
+
+    def test_ml_trained_on_phase1(self):
+        r = self.run_cmp([{"type": "library", "method": "knn"}], "empirical", n_cal=300)
+        x = r["results"][0]
+        self.assertEqual(x["ml_train_rows"], int(self.m * 2 / 3))
+        self.assertEqual(x["ml_holdout_rows"], self.m - int(self.m * 2 / 3))
+        self.assertEqual(x["segments_detected"], 1)
+
+    def test_empirical_matches_simulated_for_memory_charts(self):
+        charts = [{"type": "library", "method": "mewma"}, {"type": "library", "method": "mcusum"}]
+        emp = self.run_cmp(charts, "empirical")["results"]
+        sim = self.run_cmp(charts, "simulated")["results"]
+        for e, s in zip(emp, sim):
+            self.assertAlmostEqual(e["calibration_arl0"], 200, delta=4 * e["calibration_mcse"])
+            self.assertLess(abs(e["h"] - s["h"]) / s["h"], 0.05, (e["name"], e["h"], s["h"]))

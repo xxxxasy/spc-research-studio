@@ -176,6 +176,7 @@ function renderLabeled(r, out) {
       pct(x.false_alarm_rate) + ciPct(x.false_alarm_ci), x.empirical_arl0 === null ? "无误报" : fmt(x.empirical_arl0, 4),
       x.localization ? (x.localization.accuracy === null ? "未核对" : `${pct(x.localization.accuracy)}（${x.localization.checked} 段）`) : "—"])));
   if (r.ci_note) out.append(el("p", { class: "small" }, r.ci_note.zh + " 只有当区间分开时才判定谁更好，否则解读里写“差异不显著”。"));
+  if (r.calibration_note) out.append(el("p", { class: "small" }, (typeof LANG !== "undefined" && LANG === "en") ? r.calibration_note.en : r.calibration_note.zh));
   out.append(el("p", { class: "small" }, "检测延迟 = 第一次报警的行 − 故障开始的行 + 1：故障的第 1 个点就报警记为 1；漏检的故障段不计入平均延迟。"));
   if (r.segments.length) {
     out.append(el("h2", { style: "margin-top:var(--sp3)" }, "每段故障的检测延迟"));
