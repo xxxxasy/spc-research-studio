@@ -125,7 +125,12 @@ def f_cdf(f: float, d1: float, d2: float) -> float:
         return 0.0
     # 直接用 I_x(d1/2, d2/2)，x = d1·f/(d1·f + d2)：下尾很小时也保持相对精度
     # （以前用 1 − I 的补，f_ppf(1e-6, 1, 1000) 处 cdf 有约 3% 的误差）
-    return betainc(d1 / 2.0, d2 / 2.0, d1 * f / (d1 * f + d2))
+    x = d1 * f / (d1 * f + d2)
+    if x >= 1.0:
+        # d1·f 比 d2 大 2⁵³ 倍以上时 x 舍入成 1，cdf 恒为 1（f_ppf(1 − 1e-9, 1, 1) 停在 2⁵³ ≈ 9.0e15，R qf 4.05e17）；
+        # 这时上尾 sf 很小，用 1 − sf 不损失精度
+        return 1.0 - float(betainc(d2 / 2.0, d1 / 2.0, d2 / (d2 + d1 * f)))
+    return betainc(d1 / 2.0, d2 / 2.0, x)
 
 
 def _invert(cdf: Callable[[float], float], p: float, lo: float, hi: float, positive: bool) -> float:
@@ -150,7 +155,9 @@ def _invert(cdf: Callable[[float], float], p: float, lo: float, hi: float, posit
     # 停止条件用相对容差（以前是 1e-13·max(1, |x|) 的绝对容差：chi2_ppf(1e-8, 1) ≈ 1.4e-16 这类很小的分位数
     # 只剩一两位有效数字，cdf 误差 −5.8%）。正值变量且下端大于 0 时在 log x 上二分，几十步就达到相对精度。
     for _ in range(400):
-        mid = math.sqrt(lo * hi) if positive and lo > 0 else 0.5 * (lo + hi)
+        # √lo·√hi 而不是 √(lo·hi)：分位数小于 1e-154 时 lo·hi 下溢成 0，二分会来回跳，
+        # 结果只剩一两位有效数字（gamma_ppf(1e-12, 0.05) 相对误差 28%）
+        mid = math.sqrt(lo) * math.sqrt(hi) if positive and lo > 0 else 0.5 * (lo + hi)
         if cdf(mid) < p:
             lo = mid
         else:
@@ -211,7 +218,7 @@ def beta_ppf(p: float, a: float, b: float) -> float:
         hi *= 1e-3
     lo = hi * 1e-3 if hi > 1e-300 else 0.0
     for _ in range(400):
-        mid = math.sqrt(lo * hi) if lo > 0 and hi < 0.5 else 0.5 * (lo + hi)
+        mid = math.sqrt(lo) * math.sqrt(hi) if lo > 0 and hi < 0.5 else 0.5 * (lo + hi)   # 防止 lo·hi 下溢
         if betainc(a, b, mid) < p:
             lo = mid
         else:

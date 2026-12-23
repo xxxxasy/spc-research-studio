@@ -61,5 +61,23 @@ class StudentizedRangeLargeDfTests(unittest.TestCase):
         self.assertAlmostEqual(t["q_crit"], 3.3186291, delta=6e-5)       # R qtukey(0.95, 3, 1197) = 3.3186291（以前 2.9956）；q_crit 显示 5 位有效数字
 
 
+class DistExtremeQuantileTests(unittest.TestCase):
+    """dist.py 的两处极端尾部问题（与 R qf / qgamma 对照发现）。"""
+
+    def test_f_cdf_huge_argument(self):
+        from spc_lab.stats import dist as D
+        # d1·f/(d1·f + d2) 舍入成 1 时 cdf 恒为 1，f_ppf(1 − 1e-9, 1, 1) 以前停在 2⁵³ ≈ 9.007e15（R qf：4.0528e17）
+        self.assertLess(D.f_cdf(1e17, 1, 1), 1.0)
+        self.assertAlmostEqual(D.f_sf(1e17, 1, 1) / 2.01316848417948e-09, 1.0, delta=1e-9)       # R pf(1e17, 1, 1, lower = FALSE)
+        self.assertAlmostEqual((1 - D.f_cdf(1e17, 1, 1)) / 2.01316848417948e-09, 1.0, delta=1e-6)
+        self.assertAlmostEqual(D.f_ppf(1 - 1e-9, 1, 1) / 4.05284757494e17, 1.0, delta=1e-6)
+
+    def test_tiny_quantile_no_underflow(self):
+        from spc_lab.stats import dist as D
+        # 分位数 < 1e-154 时 √(lo·hi) 下溢为 0，二分来回跳：gamma_ppf(1e-12, 0.05, 2.5) 以前 1.87e-240（R qgamma 1.4612e-240）
+        self.assertAlmostEqual(D.gamma_ppf(1e-12, 0.05, 2.5) / 1.46115801432e-240, 1.0, delta=1e-9)
+        self.assertAlmostEqual(D.beta_ppf(1e-12, 0.05, 1.0) / 1e-240, 1.0, delta=1e-9)
+
+
 if __name__ == "__main__":
     unittest.main()
