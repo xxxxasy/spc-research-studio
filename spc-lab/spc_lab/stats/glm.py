@@ -48,8 +48,11 @@ def ptukey(q: float, k: int, df: float) -> float:
     if df >= 1e5:
         return float(_prange(np.array([q]), k)[0])
     # 对 s 的积分在 u = log s 上做：df 很小时 s 的密度在 0 附近不衰减，均匀网格在那里点太少（df=1 时 q 偏 0.4%）
+    # 积分下限也取 s 的 1e-12 分位数（以前固定为 1e-8：df 大时 s 集中在 1 附近、宽约 1/√(2df)，
+    # 401 个点几乎都落在密度为 0 的地方，df ≈ 500–1e5 时 ptukey 绝对误差达 1e-4 到 0.99，见 论文证据/算法核对/stats）
     smax = math.sqrt(float(chi2_ppf(1 - 1e-12, df)) / df)
-    u = np.linspace(math.log(1e-8), math.log(smax), 401)
+    smin = max(1e-8, math.sqrt(float(chi2_ppf(1e-12, df)) / df))
+    u = np.linspace(math.log(smin), math.log(smax), 401)
     s = np.exp(u)
     logf = (df / 2) * math.log(df) - math.lgamma(df / 2) - (df / 2 - 1) * math.log(2) + (df - 1) * np.log(s) - df * s ** 2 / 2
     f = np.exp(logf) * s                        # ds = s du

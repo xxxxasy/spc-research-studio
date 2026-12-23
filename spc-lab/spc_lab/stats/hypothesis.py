@@ -318,11 +318,25 @@ def games_howell(gs: Sequence[np.ndarray], labels: Optional[Sequence[Any]] = Non
     with_ci = k <= GH_CI_MAX_GROUPS
     qcache: Dict[float, float] = {}
 
-    def qcrit(df: float) -> float:
-        key = round(df, 1) if df < 1000 else 1e6       # 自由度取到 0.1：临界值的误差远小于显示位数
+    def qnode(key: float) -> float:
         if key not in qcache:
-            qcache[key] = qtukey(1 - alpha, k, max(key, 1.0))
+            qcache[key] = qtukey(1 - alpha, k, key)
         return qcache[key]
+
+    def qcrit(df: float) -> float:
+        # 临界值只在自由度网格（步长 0.1；1000 以上取 1000 与 1e6 两点）上精确计算并缓存，
+        # 网格点之间按 1/df 线性插值（q 是 1/df 的光滑函数）。以前直接把 df 取到 0.1，
+        # 与 R rstatix::games_howell_test 比，区间端点相对误差达 2e-4（InsectSprays），df ≥ 1000 时一律按 1e6 算
+        df = max(float(df), 1.0)
+        if df >= 1000:
+            lo, hi = 1000.0, 1e6
+        else:
+            lo = max(1.0, round(math.floor(df * 10) / 10, 1))
+            hi = round(lo + 0.1, 1)
+        if df == lo or df >= hi:
+            return qnode(lo if df == lo else hi)
+        ql, qh = qnode(lo), qnode(hi)
+        return ql + (qh - ql) * (1 / df - 1 / lo) / (1 / hi - 1 / lo)
 
     lab = [str(v) for v in (labels or [f"第 {i + 1} 组" for i in range(k)])]
     m = [float(g.mean()) for g in gs]
