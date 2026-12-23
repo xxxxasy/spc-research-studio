@@ -1,0 +1,29 @@
+# 系统与编辑器
+.DS_Store
+.vscode/
+.idea/
+
+# Python
+__pycache__/
+*.pyc
+*.egg-info/
+.venv/
+
+# 密钥与本地环境（密钥只放环境变量）
+.env*
+*.pem
+
+# 压缩包
+*.zip
+
+# 本地运行数据：实验结果、模型调用记录（含提示词与回复）、审核材料
+spc-lab/runs/
+
+# 个人模型配置（从 config/models.example.json 复制后自行修改）
+spc-lab/config/models.json
+
+# 研究规则里不公开的个人偏好文件
+docs/研究规范/references/user-profile.md
+
+# 旧工作台离线构建的输出目录（工作台已于 2026-12-14 并入控制台）
+outputs/

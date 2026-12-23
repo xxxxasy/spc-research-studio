@@ -1,0 +1,7 @@
+# 基准参考文件按字节校验（tests/test_engine.py 比对 SHA-256），任何系统上都不做换行转换
+spc-lab/benchmark/** -text
+# shell 脚本在 Windows 上检出也保持 LF
+*.sh text eol=lf
+*.command text eol=lf
+# 数据集目录按字节校验（datasets/test_*.py 比对 SHA-256），不做换行转换
+datasets/** -text

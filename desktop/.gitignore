@@ -1,0 +1,5 @@
+dist/
+pyinstaller-dist/
+pyinstaller-build/
+__pycache__/
+build-pyi/

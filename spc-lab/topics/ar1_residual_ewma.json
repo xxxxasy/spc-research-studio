@@ -1,0 +1,46 @@
+{
+  "schema": "spc-lab-topic/1",
+  "title": "AR(1) 自相关下残差 EWMA 与原始 EWMA 的小偏移检测",
+  "question": "在 AR(1) 自相关、参数已知的单变量过程中，均值发生 0.2–0.4σ 的小幅阶跃偏移时，能否构造在同一 ARL0 下比原始 EWMA、残差 EWMA 与 CUSUM 类基线检测更快的监控方法？",
+  "process_grid": [
+    {"model": "ar1", "phi": 0.25, "noise": "normal", "burn_in": 150},
+    {"model": "ar1", "phi": 0.5, "noise": "normal", "burn_in": 150},
+    {"model": "ar1", "phi": 0.75, "noise": "normal", "burn_in": 150},
+    {"model": "ar1", "phi": 0.5, "noise": "t", "df": 5, "burn_in": 150}
+  ],
+  "known_parameters": ["phi"],
+  "target_arl0": 370,
+  "deltas": [0.2, 0.25, 0.3, 0.35, 0.4, 0.8, 1.0, 2.0],
+  "focus_deltas": [0.2, 0.25, 0.3, 0.35, 0.4],
+  "margin": 0.0,
+  "baselines": [
+    {"type": "ewma", "lambda": 0.05},
+    {"type": "ewma", "lambda": 0.1},
+    {"type": "ewma", "lambda": 0.2},
+    {"type": "ewma", "lambda": 0.05, "residual": true},
+    {"type": "ewma", "lambda": 0.1, "residual": true},
+    {"type": "ewma", "lambda": 0.2, "residual": true},
+    {"type": "cusum", "k": 0.25},
+    {"type": "cusum", "k": 0.25, "residual": true},
+    {"type": "shewhart", "residual": true}
+  ],
+  "screening": {
+    "process_indices": [1, 2],
+    "deltas": [0.25, 0.4, 1.0],
+    "n_cal": 4000, "n_val": 4000, "n_oc": 2000,
+    "tolerance": 0.05, "precision": 0.05
+  },
+  "full": {
+    "n_cal": 20000, "n_val": 20000, "n_oc": 10000,
+    "tolerance": 0.02, "precision": 0.01
+  },
+  "budget": {
+    "max_limitation_rounds": 3,
+    "n_seed_ideas": 6,
+    "max_engineer": 2,
+    "timeout_s": 3600
+  },
+  "target_journal": "Journal of Quality Technology",
+  "seed": 20261203,
+  "_说明": "本轮假设 φ 已知（不含 Phase I 估计误差）。估计参数情形留待后续课题。"
+}

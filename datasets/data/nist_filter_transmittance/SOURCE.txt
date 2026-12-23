@@ -1,0 +1,24 @@
+Dataset: nist_filter_transmittance
+Original file: MAVRO.DAT
+Downloaded from (official NIST Dataplot repository on GitHub):
+  https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/MAVRO.DAT
+Same file is listed on the NIST/SEMATECH e-Handbook datasets page:
+  https://www.itl.nist.gov/div898/handbook/datasets.htm
+Handbook page that uses it: https://www.itl.nist.gov/div898/handbook/eda/section4/eda4261.htm
+SHA-256 of MAVRO.DAT: 9728e314cfe20b0951fa2e5ee8d72cb595c21747189bfeb9efe346fcd1a78d06
+Size: 1388 bytes
+Retrieved: 2026-12-15
+
+License: Dataplot is distributed under the NIST Public Domain Notice (SPDX: NIST-PD),
+see https://raw.githubusercontent.com/usnistgov/dataplot/master/LICENSE.txt and
+https://www.nist.gov/open/license . Works of NIST employees are not subject to copyright
+protection in the United States (17 U.S.C. 105); they may be protected in other countries.
+
+Attribution (requested by NIST): Source: National Institute of Standards and Technology (NIST),
+NIST/SEMATECH e-Handbook of Statistical Methods, https://www.itl.nist.gov/div898/handbook/
+
+Modification notice (requested by NIST for modified works):
+  2026-12-15: filter_transmittance.csv was derived from MAVRO.DAT. The numbers are unchanged; only the text
+  header was dropped and the table was rewritten as UTF-8 CSV with a header row.
+  Two columns: t (observation order, added) and transmittance.
+  MAVRO.DAT itself is the unmodified original.

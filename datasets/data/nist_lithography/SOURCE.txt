@@ -1,0 +1,24 @@
+Dataset: nist_lithography
+Original file: LITHOGRA.DAT
+Downloaded from (official NIST Dataplot repository on GitHub):
+  https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/LITHOGRA.DAT
+Same file is listed on the NIST/SEMATECH e-Handbook datasets page:
+  https://itl.nist.gov/div898/handbook/datasets.htm
+Handbook page that uses it: https://itl.nist.gov/div898/handbook/pmc/section6/pmc61.htm
+SHA-256 of LITHOGRA.DAT: 2381cc1939f40981667dad3f29a00d64229d9433f3695eb73cb1b8fa88d723b4
+Size: 24864 bytes
+Retrieved: 2026-12-12
+
+License: Dataplot is distributed under the NIST Public Domain Notice (SPDX: NIST-PD),
+see https://raw.githubusercontent.com/usnistgov/dataplot/master/LICENSE.txt and
+https://www.nist.gov/open/license . Works of NIST employees are not subject to copyright
+protection in the United States (17 U.S.C. 105); they may be protected in other countries.
+
+Attribution (requested by NIST): Source: National Institute of Standards and Technology (NIST),
+NIST/SEMATECH e-Handbook of Statistical Methods, https://www.itl.nist.gov/div898/handbook/
+
+Modification notice (requested by NIST for modified works):
+  2026-12-12: lithography.csv was derived from LITHOGRA.DAT. The numbers are unchanged; only the text
+  header was dropped and the table was rewritten as UTF-8 CSV with a header row.
+  Columns as in the original file, plus 'site_name' (top/left/center/right/bottom) decoded from 'site' using the codes in the file header.
+  LITHOGRA.DAT itself is the unmodified original.

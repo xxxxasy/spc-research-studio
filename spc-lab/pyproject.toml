@@ -1,0 +1,57 @@
+[project]
+name = "spc-lab"
+dynamic = ["version"]   # 版本号写在 spc_lab/__init__.py 的 __version__（唯一来源）
+description = "SPC 科研控制台：统计过程控制的仿真、控制图、过程能力、多元监控、可解释报警和报告，本地运行"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+]
+
+[project.scripts]
+spc-studio = "spc_lab.studio.__main__:main"
+
+[project.optional-dependencies]
+claude = ["anthropic>=1,<2"]
+openai = ["openai>=1"]
+crypto = ["cryptography>=42"]   # 设置密码后加密个人数据（AES-256-GCM）
+desktop = ["pywebview>=5"]      # 桌面版的独立程序窗口（没有时用默认浏览器打开）
+all = ["anthropic>=1,<2", "openai>=1", "cryptography>=42", "pywebview>=5"]
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.dynamic]
+version = {attr = "spc_lab.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["spc_lab*"]
+
+[tool.setuptools.package-data]
+"spc_lab.studio" = ["static/*"]
+
+# 类型检查（未接入 CI，本机运行：python3 -m mypy）。只查数值核心 engine / charts / stats，基线从宽：
+# 第三方库缺少类型信息时忽略，未写类型注解的函数体不检查。
+[tool.mypy]
+files = ["spc_lab/engine", "spc_lab/charts", "spc_lab/stats"]
+ignore_missing_imports = true
+follow_imports = "silent"
+check_untyped_defs = false
+disallow_untyped_defs = false
+warn_unused_ignores = false
+warn_redundant_casts = true
+no_implicit_optional = true
+
+# 基线：下面这些模块里已有的类型问题（多为 Optional 未收窄、numpy 标量与数组混用）暂不检查；
+# 修好一个就从列表里删掉一个。新写的模块（stats/special、stats/constants、charts/_kernels 等）不在其中。
+[[tool.mypy.overrides]]
+module = [
+    "spc_lab.charts.ml", "spc_lab.charts.ml_calib", "spc_lab.charts.ml_extra", "spc_lab.charts.nn",
+    "spc_lab.engine.causal", "spc_lab.engine.charts", "spc_lab.engine.custom_stat", "spc_lab.engine.estimated",
+    "spc_lab.engine.experiment", "spc_lab.engine.metrics", "spc_lab.engine.path", "spc_lab.engine.process",
+    "spc_lab.engine.reach", "spc_lab.stats.alarm", "spc_lab.stats.capability", "spc_lab.stats.capability_ext",
+    "spc_lab.stats.control", "spc_lab.stats.control_ext", "spc_lab.stats.forecast", "spc_lab.stats.glm",
+    "spc_lab.stats.hypothesis", "spc_lab.stats.johnson", "spc_lab.stats.msa", "spc_lab.stats.multivariate",
+    "spc_lab.stats.optimize", "spc_lab.stats.surrogate",
+]
+ignore_errors = true

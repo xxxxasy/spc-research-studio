@@ -1,0 +1,24 @@
+Dataset: nist_resistivity_gauge
+Original file: MPC61.DAT
+Downloaded from (official NIST Dataplot repository on GitHub):
+  https://raw.githubusercontent.com/usnistgov/dataplot/master/lib/data/MPC61.DAT
+Same file is listed on the NIST/SEMATECH e-Handbook datasets page:
+  https://itl.nist.gov/div898/handbook/datasets.htm
+Handbook page that uses it: https://itl.nist.gov/div898/handbook/mpc/section6/mpc61.htm
+SHA-256 of MPC61.DAT: 9783ed26cdc06f611a0f3242c29d2ce7734d1eb49c25bfc3a49dcc8d009b45f0
+Size: 22806 bytes
+Retrieved: 2026-12-12
+
+License: Dataplot is distributed under the NIST Public Domain Notice (SPDX: NIST-PD),
+see https://raw.githubusercontent.com/usnistgov/dataplot/master/LICENSE.txt and
+https://www.nist.gov/open/license . Works of NIST employees are not subject to copyright
+protection in the United States (17 U.S.C. 105); they may be protected in other countries.
+
+Attribution (requested by NIST): Source: National Institute of Standards and Technology (NIST),
+NIST/SEMATECH e-Handbook of Statistical Methods, https://www.itl.nist.gov/div898/handbook/
+
+Modification notice (requested by NIST for modified works):
+  2026-12-12: resistivity_gauge.csv was derived from MPC61.DAT. The numbers are unchanged; only the text
+  header was dropped and the table was rewritten as UTF-8 CSV with a header row.
+  Same nine columns, header row added; integer-valued columns written without a trailing decimal point.
+  MPC61.DAT itself is the unmodified original.

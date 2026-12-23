@@ -1,0 +1,147 @@
+{
+  "_说明": "Claude（用 Max 等套餐附带的 API 额度或自购额度）负责编码、写稿、推导；本地开源模型（Ollama）负责评审、选题、审稿，满足写审分离且评审侧不花钱。Claude 凭据：ant auth login 或环境变量 ANTHROPIC_API_KEY；评审模型名：SPC_LOCAL_MODEL_B。",
+  "schema": "spc-lab-models/1",
+  "providers": {
+    "anthropic": {
+      "type": "anthropic",
+      "api_key_env": "ANTHROPIC_API_KEY",
+      "base_url_env": "ANTHROPIC_BASE_URL",
+      "server_side_fallback": true
+    },
+    "local_b": {
+      "type": "openai_compatible",
+      "family": "local-B",
+      "api_key_env": "",
+      "base_url": "http://127.0.0.1:11434/v1",
+      "max_tokens_field": "max_tokens",
+      "json_mode": true,
+      "timeout_s": 1800,
+      "max_retries": 0
+    }
+  },
+  "models": {
+    "A": {
+      "provider": "anthropic",
+      "model": "claude-opus-5-5",
+      "effort": "high"
+    },
+    "B": {
+      "provider": "local_b",
+      "model": "env:SPC_LOCAL_MODEL_B"
+    }
+  },
+  "roles": {
+    "limitation_extractor": [
+      "A"
+    ],
+    "limitation_verifier": [
+      "B"
+    ],
+    "idea_generator": [
+      "B"
+    ],
+    "novelty_checker": [
+      "A"
+    ],
+    "baseline_coder": [
+      "A"
+    ],
+    "idea_coder": [
+      "A"
+    ],
+    "engineer": [
+      "A"
+    ],
+    "subset_critic": [
+      "B"
+    ],
+    "fullset_critic": [
+      "B"
+    ],
+    "idea_evolver": [
+      "B"
+    ],
+    "selector": [
+      "B"
+    ],
+    "ablation_planner": [
+      "B"
+    ],
+    "ablation_coder": [
+      "A"
+    ],
+    "ablation_critic": [
+      "B"
+    ],
+    "theory_analyst": [
+      "A"
+    ],
+    "empirical_analyst": [
+      "A"
+    ],
+    "drafter": [
+      "A"
+    ],
+    "enhancer": [
+      "A"
+    ],
+    "reviewer": [
+      "B"
+    ],
+    "rebuttal_planner": [
+      "B"
+    ],
+    "rebuttal_coder": [
+      "A"
+    ],
+    "meta_reviewer": [
+      "B"
+    ],
+    "integrity_auditor": [
+      "B"
+    ]
+  },
+  "separation": [
+    [
+      "idea_coder",
+      "subset_critic"
+    ],
+    [
+      "idea_coder",
+      "fullset_critic"
+    ],
+    [
+      "engineer",
+      "fullset_critic"
+    ],
+    [
+      "ablation_coder",
+      "ablation_critic"
+    ],
+    [
+      "drafter",
+      "reviewer"
+    ],
+    [
+      "enhancer",
+      "reviewer"
+    ],
+    [
+      "enhancer",
+      "meta_reviewer"
+    ],
+    [
+      "idea_generator",
+      "novelty_checker"
+    ],
+    [
+      "limitation_extractor",
+      "limitation_verifier"
+    ],
+    [
+      "idea_coder",
+      "integrity_auditor"
+    ]
+  ],
+  "log_path": "runs/_llm_calls.jsonl"
+}

@@ -1,0 +1,174 @@
+/* align.css：图标居中、角落定位、弹出层贴边、对话框居中（最后加载，统一前面各文件里零散的尺寸和偏移）。
+   原则：
+   - 图标按钮一律是固定的正方形 inline-flex，图标（SVG，display:block）在正中；不用“×”“▸”这类字符画图标；
+   - 悬停、按下、选中只改颜色和底色，不改边框粗细、内边距，也不位移，点的时候不会跳；
+   - 放在角上的按钮相对它所在的框绝对定位（框是 position:relative），离上边和右边用同一组距离；
+   - 弹出菜单贴着触发按钮的边，放不下就翻到另一侧，永远不伸出窗口；对话框在窗口里上下左右居中，超高时内部滚动。 */
+
+/* ---------------------------------------------------------------- 尺寸和距离（所有对齐规则只用这些值） */
+:root {
+  --icon-xs:12px; --icon-sm:14px; --icon-md:16px; --icon-lg:18px;      /* 图标边长 */
+  --ibtn-xs:20px; --ibtn-sm:24px; --ibtn-md:28px; --ibtn-lg:32px;      /* 只有图标的方形按钮边长 */
+  --ibtn-radius:var(--r-sm, 6px);
+  --ctl-h-sm:var(--h-sm, 28px);                                        /* 顶栏等处小按钮的统一高度（= tokens.css 的 --h-sm，和 .btn-small 一样高） */
+  --icon-gap:6px;                                                      /* 图标和文字之间 */
+  --corner-xs:4px; --corner-sm:6px; --corner-md:8px; --corner-lg:12px; /* 角上按钮离框的上边、右边 */
+  --float-gap:20px;                                                    /* 浮动按钮、提示离窗口边 */
+  --fab-h:40px;                                                        /* 右下角“问 AI”按钮高度 */
+  --pop-gap:4px;                                                       /* 弹出菜单离触发按钮 */
+  --vp-pad:8px;                                                        /* 弹出层离窗口边至少这么远 */
+  --topbar-h:64px; --page-pad-x:32px;                                  /* 顶栏高度、页面左右留白（顶栏和正文左右对齐） */
+  --panel-pad-y:16px; --panel-pad-x:20px;                              /* .panel 的内边距（console.css） */
+}
+@media (max-width:1180px) { :root { --page-pad-x:16px; } }
+
+/* ---------------------------------------------------------------- 图标本身 */
+.ico { line-height:0; vertical-align:middle; }
+.ico > svg { flex:none; }
+/* 侧栏模块标题上的小箭头：固定正方形，旋转围绕正中，展开 / 收起时不跳 */
+.modhead .caret, .acctbtn .caret { display:inline-flex; align-items:center; justify-content:center; flex:none;
+  width:var(--icon-md); height:var(--icon-md); line-height:0; transform-origin:50% 50%; }
+.navbadge { display:inline-flex; align-items:center; justify-content:center; box-sizing:border-box; height:18px; line-height:1; }
+.repnum { display:inline-flex; align-items:center; justify-content:center; line-height:1; }
+
+/* ---------------------------------------------------------------- 只有图标的方形按钮（iconButton / closeButton） */
+.iconbtn { display:inline-flex; align-items:center; justify-content:center; flex:none; box-sizing:border-box;
+  width:var(--ibtn-md); height:var(--ibtn-md); min-width:0; padding:0; margin:0; border:1px solid transparent; border-radius:var(--ibtn-radius);
+  background:transparent; color:var(--muted); font-size:0; line-height:0; vertical-align:middle; cursor:pointer; }
+.iconbtn > .ico { width:var(--icon-md); height:var(--icon-md); }
+.iconbtn svg.icon { width:var(--icon-md); height:var(--icon-md); }
+.iconbtn:hover { background:var(--surface-hover); border-color:transparent; color:var(--text-strong); }
+.iconbtn:active { background:var(--surface-selected); }
+:root[data-theme="dark"] :is(.iconbtn, .pu-toggle, .pu-close) { background-color:transparent; }
+:root[data-theme="dark"] :is(.iconbtn, .pu-toggle):hover { background-color:var(--surface-hover); }
+/* 小号：表格行、筛选条件小标签里的 × */
+.chart-item .x, .rowx, .coachx { width:var(--ibtn-sm); height:var(--ibtn-sm); }
+.dpx-x, .alog-caret { width:var(--ibtn-xs); height:var(--ibtn-xs); }
+:is(.dpx-x, .alog-caret) > .ico, :is(.dpx-x, .alog-caret) svg.icon { width:var(--icon-xs); height:var(--icon-xs); }
+:is(.chart-item .x, .rowx, .coachx) svg.icon { width:var(--icon-sm); height:var(--icon-sm); }
+.coachmark .coachx { margin-left:auto; }
+/* 分析记录卡片的展开箭头：收起时转 -90°，和面板折叠箭头一致 */
+.alog-caret svg { transition:transform var(--dur-base) var(--ease); transform-origin:50% 50%; }
+.alog-card.collapsed .alog-caret svg { transform:rotate(-90deg); }
+.alog-chead { align-items:flex-start; gap:6px; }
+.alog-ctitle { line-height:var(--ibtn-xs); }
+.alog-ops .btn-small { display:inline-flex; align-items:center; height:var(--ibtn-md); box-sizing:border-box; }
+@media (prefers-reduced-motion: reduce) { .alog-caret svg { transition:none; } }
+
+/* ---------------------------------------------------------------- 顶栏右侧按钮：同一高度、图标同一尺寸、图标和文字竖直居中 */
+.topbar { height:var(--topbar-h); padding:0 var(--page-pad-x); }
+.topactions { gap:var(--sp2, 8px); }
+.topactions > button:not(.uxsearch), .topactions > .helpmenu > button {
+  display:inline-flex; align-items:center; justify-content:center; gap:var(--icon-gap); box-sizing:border-box;
+  height:var(--ctl-h-sm); padding:0 10px; font-size:var(--fs-xs, 12px); line-height:1; white-space:nowrap; vertical-align:middle; }
+.topactions > .uxsearch { height:var(--ctl-h-sm); box-sizing:border-box; padding:0 6px 0 10px; line-height:1; }
+.topactions .ico, .topactions svg.icon { width:var(--icon-sm); height:var(--icon-sm); }
+.topactions .navbadge { margin-left:0; }
+.topactions kbd { line-height:16px; }
+.helpmenu { display:inline-flex; align-items:center; }
+/* 窗口窄（侧栏还在、内容区不到约 950 像素）时：顶栏按钮只留图标，文字仍在按钮里（读屏软件照读、悬停有提示），
+   按钮不再顶出窗口；没有图标的按钮（语言切换、新版本提示）照常显示文字。再窄（≤ 600 像素）时允许换行。 */
+@media (max-width:1200px) {
+  .topactions > button:has(> .ico, > svg.icon):not(#langBtn):not(#updBadge),
+  .topactions > .helpmenu > button:has(> .ico, > svg.icon) { font-size:0; gap:0; padding:0 7px; }
+  .topbar .topactions > .uxsearch { min-width:0; }
+  .topactions > .uxsearch > kbd { display:none; }
+  .topactions .navbadge { font-size:11px; margin-left:3px; }
+}
+@media (max-width:600px) {
+  .topbar { height:auto; min-height:var(--topbar-h); flex-wrap:wrap; row-gap:6px; padding-top:8px; padding-bottom:8px; }
+  .topactions { flex:1 1 100%; flex-wrap:wrap; justify-content:flex-end; }
+}
+/* 顶栏按钮的提示（projectx.js #pxToast）：紧贴顶栏下沿，右边和顶栏按钮右对齐 */
+.px-toast { position:fixed; top:calc(var(--topbar-h) + var(--sp2, 8px)); right:var(--page-pad-x); z-index:var(--z-toast);
+  max-width:min(420px, calc(100vw - 2 * var(--vp-pad))); box-sizing:border-box; margin:0;
+  background:var(--panel); border:1px solid var(--line); border-radius:var(--r-md); box-shadow:var(--shadow-4); padding:var(--sp2) var(--sp3); font-size:var(--fs-sm); }
+
+/* ---------------------------------------------------------------- 角上的按钮 */
+/* 推荐下一步栏标题行的 ×：在 64px 高的标题行里竖直居中，靠右 */
+.nexthead .nextclose { margin-left:auto; }
+/* 左侧设置栏的收起按钮：和第一个面板标题行同一高度、贴面板内边距的右上角；面板自己的折叠箭头让出位置 */
+.uxformtog { top:calc(var(--panel-pad-y) + 1px); right:calc(var(--panel-pad-x) + 1px); width:var(--ibtn-sm); height:var(--ibtn-sm);
+  border-radius:var(--ibtn-radius); line-height:0; }
+.uxformtog svg.icon { display:block; width:var(--icon-md); height:var(--icon-md); }
+.uxleft > .panel:first-child > :is(.pu-head, h2:first-child) { padding-right:calc(var(--ibtn-sm) + var(--sp2, 8px)); }
+/* 收起后左栏只剩 36px 宽、40px 高的虚线框：按钮在框里正中 */
+.grid2.formcollapsed .uxformtog { top:calc((40px - 2px - var(--ibtn-sm)) / 2); right:calc((36px - 2px - var(--ibtn-sm)) / 2); }
+/* 拖宽把手在两栏之间空隙（--grid-gap）的正中 */
+.uxgrip { right:calc(-1 * (var(--grid-gap, 16px) + 8px) / 2); }
+
+/* 右下角：“问 AI”按钮和它打开的抽屉占同一个角；保存提示、分析记录提示放在按钮上方，不盖住按钮 */
+.dockfab { right:var(--float-gap); bottom:var(--float-gap); height:var(--fab-h); box-sizing:border-box; padding:0 18px;
+  display:inline-flex; align-items:center; justify-content:center; gap:var(--icon-gap); line-height:1; border-radius:calc(var(--fab-h) / 2); }
+.dock { right:var(--float-gap); bottom:var(--float-gap); }
+/* 窄窗口（≤ 760 像素，侧栏不再固定在左边）：抽屉不必给侧栏让出 260 像素，左右各留 float-gap */
+@media (max-width:760px) { body .dock { width:auto; left:var(--float-gap); max-width:none; } }
+.dockhead { min-height:var(--ibtn-md); }
+@media (min-width:1480px) {
+  body.nextopen .dockfab, body.nextopen .dock { right:calc(280px + var(--float-gap)); }
+  body.nextopen .dock { max-width:calc(100vw - 540px); }
+}
+.save-notice, .alog-toast { right:var(--float-gap); bottom:calc(var(--float-gap) + var(--fab-h) + var(--sp3, 12px)); }
+.save-notice { align-items:flex-start; line-height:20px; padding:10px calc(var(--ibtn-sm) + 2 * var(--corner-sm)) 10px 12px; }
+.save-notice-x { position:absolute; top:calc(10px + (20px - var(--ibtn-sm)) / 2); right:var(--corner-sm);
+  width:var(--ibtn-sm); height:var(--ibtn-sm); }
+
+/* ---------------------------------------------------------------- 弹出菜单和选择面板：贴触发按钮的边，不伸出窗口 */
+.uxpickpane { max-width:calc(100vw - 2 * var(--vp-pad)); box-sizing:border-box; }
+.acctmenu { max-height:calc(100vh - 2 * var(--vp-pad)); overflow:auto; }
+.uxtip { max-width:min(360px, calc(100vw - 2 * var(--vp-pad))); }
+
+/* ---------------------------------------------------------------- 对话框 */
+/* 导入文件（data.js dpAnchorModal）：弹出框上沿在“导入文件”按钮下 8px，右沿和按钮右沿对齐 */
+.dp-modal { padding:var(--anchor-top, calc(var(--topbar-h) + var(--sp2, 8px))) var(--anchor-right, var(--page-pad-x)) 16px 16px; }
+.dp-modal-box { max-height:calc(100vh - var(--anchor-top, calc(var(--topbar-h) + 8px)) - 16px); }
+/* 隐私说明、版本更新：普通对话框，上下左右居中 */
+.dp-modal.dp-center { align-items:center; justify-content:center; padding:24px; }
+.dp-modal.dp-center > .dp-modal-box { max-height:calc(100vh - 48px); margin:auto; }
+@media (max-width:700px) { .dp-modal, .dp-modal.dp-center { padding:16px; justify-content:center; } .dp-modal-box { max-height:calc(100vh - 32px); } }
+/* 对话框标题行和 × 同高，× 在右上角离边 12px */
+.dp-modal-box { padding-top:var(--corner-lg); }
+.dp-modal-box > .dp-x { top:var(--corner-lg); right:var(--corner-lg); width:var(--ibtn-md); height:var(--ibtn-md); font-size:0; }
+.dp-modal-box > h2:first-of-type { display:flex; align-items:center; min-height:var(--ibtn-md); margin:0 0 var(--sp3, 12px);
+  padding-right:calc(var(--ibtn-md) + var(--corner-lg)); }
+/* 快捷键清单：上下左右居中；命令面板保持在上方 12% 处（像系统的搜索框） */
+.uxback.uxcenter { align-items:center; padding-top:0; padding-bottom:0; }
+.uxpop { max-height:calc(100vh - 12vh - 24px); }
+.uxback.uxcenter > .uxpop { max-height:calc(100vh - 48px); overflow:auto; }
+.uxkeyshead { min-height:var(--ibtn-sm); }
+
+/* ---------------------------------------------------------------- 可收起的段落：箭头用 SVG，转 90° 围绕正中 */
+details.dp-sec > summary::before { content:""; align-self:center; display:inline-block; width:var(--icon-xs); height:var(--icon-xs); flex:none;
+  background:currentColor; color:var(--muted); transform-origin:50% 50%;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.5 2.5L8 6l-3.5 3.5' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat;
+          mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='M4.5 2.5L8 6l-3.5 3.5' fill='none' stroke='%23000' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 100% 100% no-repeat; }
+
+/* ---------------------------------------------------------------- 复选框、单选框和文字竖直居中 */
+input[type=checkbox], input[type=radio] { width:auto; padding:0; margin-top:0; margin-bottom:0; vertical-align:middle; flex:none; }
+:is(label.check, .uxauto, .fs-check, .sf-check, .nbtask, .health-rec-head, .chk, .chart-item .param) > input:is([type=checkbox], [type=radio]) { margin:0; }
+label.chk { display:flex; align-items:center; gap:6px; }
+
+/* ---------------------------------------------------------------- 图框标题栏的按钮组 */
+.figure .ftitle .fbtns { align-items:center; flex:none; }
+/* 标题长、栏窄时：标题自己折行，按钮组整块换到下一行靠右，不再把按钮挤扁或顶出图框 */
+.figure .ftitle { flex-wrap:wrap; align-items:center; row-gap:4px; }
+.figure .ftitle > span:first-child { flex:1 1 12em; min-width:0; overflow-wrap:anywhere; }
+.figure .ftitle > .fbtns { margin-left:auto; }
+
+/* ---------------------------------------------------------------- 网格里放图标的那一列：图标在列里水平居中（列宽 20px、图标 18px） */
+.uxpalrow > .ico, .uxpickcur > .ico { justify-self:center; }
+
+/* ---------------------------------------------------------------- 长文字的表格列（table(…, { wrap }) 或 td.wrap）：换行，不把整张表撑宽 */
+table td.wrap { white-space:normal; overflow-wrap:anywhere; min-width:8em; }
+/* 结果区外层的横向滚动保护：id 不以 Out 结尾的结果区（神经网络页的 nnResult、每层表）也用它 */
+.scroll { max-width:100%; overflow-x:auto; }
+/* 机器学习监控面板的右栏：网格里的第二格，内容可以缩到列宽以内 */
+.mlcc-right { min-width:0; }
+
+/* ---------------------------------------------------------------- 右下角提示栈（common.js floatStack）：保存结果、操作提示、分析记录提示纵向排队，
+   整栈在“问 AI”按钮上方，互不遮挡；每条有自己的关闭按钮 */
+.float-stack { position:fixed; right:var(--float-gap, 16px); bottom:calc(var(--float-gap, 16px) + var(--fab-h, 40px) + var(--sp3, 12px)); z-index:var(--z-top);
+  display:flex; flex-direction:column-reverse; align-items:flex-end; gap:var(--sp2, 8px); max-width:min(560px, calc(100vw - 32px)); pointer-events:none; }
+.float-stack > * { position:relative !important; right:auto !important; bottom:auto !important; pointer-events:auto; max-width:100%; box-sizing:border-box; }
+.float-stack > .hidden { display:none !important; }
+.rs-cell { min-width:0; }
