@@ -234,8 +234,13 @@ def ewma_arl_time(lam: float, L: float, shift: float = 0.0, states: int = 201, e
 
 
 def cusum_arl_markov(k: float, h: float, fir: float = 0.0, shift: float = 0.0, states: int = 200) -> float:
-    """两侧 CUSUM（C± 从 fir·h 起）的 ARL：每一侧用 Brook–Evans 马尔可夫链（状态 0 为原子），
-    两侧按 1/ARL = 1/ARL⁺ + 1/ARL⁻ 合成（Lucas & Crosier 1982，在控时很准）。"""
+    """两侧 CUSUM（C± 从 s = fir·h 起）的 ARL：每一侧用 Brook–Evans 马尔可夫链（状态 0 为原子）求出
+    从 s 出发与从 0 出发的单侧 ARL（L⁺(s)、L⁺(0)、L⁻(s)、L⁻(0)），两侧合成：
+        无 FIR（s = 0）：1/ARL = 1/L⁺(0) + 1/L⁻(0)（Lucas & Crosier 1982）
+        有 FIR：         ARL = [L⁺(s)·L⁻(0) + L⁻(s)·L⁺(0) − L⁺(0)·L⁻(0)] / [L⁺(0) + L⁻(0)]
+    第二式在 s = 0 时退化为第一式。以前有 FIR 时也直接用 1/L⁺(s) + 1/L⁻(s) 合成，k = 0.5、h = 4、s = h/2 时
+    在控 ARL 给出 158.1，而 R spc 的 xcusum.arl(sided = "two", hs = 2) 为 148.7、Lucas & Crosier (1982) 表 1 为 149、
+    蒙特卡洛（10⁶ 次）为 148.5 ± 0.2；现在给出 148.6。"""
     w = 2 * h / (2 * states - 1)
     c = np.arange(states) * w
 
@@ -244,9 +249,11 @@ def cusum_arl_markov(k: float, h: float, fir: float = 0.0, shift: float = 0.0, s
         Q = norm_cdf(d + w / 2) - norm_cdf(np.where(np.arange(states)[None, :] == 0, -np.inf, d - w / 2))
         arl = np.linalg.solve(np.eye(states) - Q, np.ones(states))
         i0 = int(min(states - 1, round(fir * h / w)))
-        return float(arl[i0])
-    up, dn = one(shift), one(-shift)
-    return 1.0 / (1.0 / up + 1.0 / dn)
+        return float(arl[i0]), float(arl[0])
+    (up_s, up_0), (dn_s, dn_0) = one(shift), one(-shift)
+    if not fir:
+        return 1.0 / (1.0 / up_0 + 1.0 / dn_0)
+    return (up_s * dn_0 + dn_s * up_0 - up_0 * dn_0) / (up_0 + dn_0)
 
 
 def ewma_chart(x, groups=None, size=None, lam: float = 0.2, L: float = 3.0, phase1: Any = None,
@@ -350,8 +357,8 @@ def cusum_chart(x, groups=None, size=None, k: float = 0.5, h: float = 4.0, fir: 
     est = _common_est(d)
     est.update(k=k, h=h, fir=fir, K=r(k * scale), H=r(h * scale), units="data" if const else "standardized",
                arl0=r(cusum_arl_markov(k, h, fir), 4), arl0_siegmund=r(cusum_arl_siegmund(k, h) / 2, 4),
-               arl0_method="Brook–Evans 马尔可夫链（双侧，按 1/ARL⁺ + 1/ARL⁻ 合成" + ("，含 FIR 起点；有 FIR 时这种合成是近似，略偏大）" if fir else "）"),
-               arl0_method_en="Brook–Evans Markov chain (two-sided, 1/ARL⁺ + 1/ARL⁻" + (", with FIR head start; the combination is approximate and slightly high with FIR)" if fir else ")"))
+               arl0_method="Brook–Evans 马尔可夫链（双侧，按 1/ARL⁺ + 1/ARL⁻ 合成" + ("；含 FIR 起点，按 [L⁺(s)L⁻(0) + L⁻(s)L⁺(0) − L⁺(0)L⁻(0)]/[L⁺(0) + L⁻(0)] 合成）" if fir else "）"),
+               arl0_method_en="Brook–Evans Markov chain (two-sided, 1/ARL⁺ + 1/ARL⁻" + ("; with FIR head start s: [L⁺(s)L⁻(0) + L⁻(s)L⁺(0) − L⁺(0)L⁻(0)]/[L⁺(0) + L⁻(0)])" if fir else ")"))
     return _with_missing({"panels": [p], "estimates": est, "subgroups": d["info"] or None}, d)
 
 
