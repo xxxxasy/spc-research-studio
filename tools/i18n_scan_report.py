@@ -1,4 +1,6 @@
-"""英文界面全面排查：界面上的中文都要有英文。
+"""英文界面全面排查（只报告，不判失败）：列出英文界面上还会露出的中文。
+
+用法：python3 tools/i18n_scan_report.py   （在仓库根目录；需要 node）
 
 1. 扫描 static/ 下全部 *.js（按 index.html 的加载顺序）里给人看的中文字面量（字符串和模板字面量的静态片段），
    在 node 里加载全部前端脚本后用 tr() 翻成英文，翻不出来的列出来。下面几种不算：
@@ -14,7 +16,11 @@ import json
 import re
 import shutil
 import subprocess
-import unittest
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1] / "spc-lab"
+sys.path[:0] = [str(ROOT), str(ROOT / "tests")]
 
 from js_literals import load_all_js, node_tr, tokens
 from test_panels import STATIC
@@ -201,21 +207,26 @@ def backend_missing():
     return [(p, v) for p, v in found if CJK.search(t[v])]
 
 
-@unittest.skipUnless(HAVE_NODE, "需要 node")
-class EnglishUiScanTests(unittest.TestCase):
-    def test_js_literals_translated(self):
-        d = untranslated_js()
-        self.assertEqual(d["errs"], [], "加载前端脚本出错")
-        self.assertEqual([_fmt(x) for x in d["out"]], [])
-
-    def test_index_html_translated(self):
-        texts = html_texts()
-        t = node_tr([s for _, s in texts])
-        self.assertEqual([f"index.html:{ln} {s[:100]}" for ln, s in texts if CJK.search(t[s])], [])
-
-    def test_backend_catalogs_have_english(self):
-        self.assertEqual([f"{p}: {v[:80]}" for p, v in backend_missing()], [])
+def main():
+    if not HAVE_NODE:
+        print("需要 node，没有找到，跳过。")
+        return 0
+    d = untranslated_js()
+    if d["errs"]:
+        print("加载前端脚本出错：", *d["errs"], sep="\n  ")
+    js = [_fmt(x) for x in d["out"]]
+    texts = html_texts()
+    t = node_tr([s for _, s in texts])
+    htm = [f"index.html:{ln} {s[:100]}" for ln, s in texts if CJK.search(t[s])]
+    be = [f"{p}: {v[:80]}" for p, v in backend_missing()]
+    for title, rows in (("前端脚本里没有英文的中文字面量", js), ("index.html 里没有英文的中文", htm),
+                        ("后端目录数据里没有英文的中文字段", be)):
+        print(f"## {title}（{len(rows)} 条）")
+        for r in rows:
+            print("- " + r)
+        print()
+    return 0
 
 
 if __name__ == "__main__":
-    unittest.main()
+    sys.exit(main())

@@ -1274,15 +1274,6 @@ function trEn(text) {
   return text;
 }
 
-// 带变量的句子：I18N_TPL([["已导出 {}", "Exported {}"], …])。中文里的 {} 匹配任意文字，英文里按 {} 或 {0} {1} 填回；
-// 填回的部分若还带中文，再按对照表翻一次（例如嵌在句子里的故障名）。
-function I18N_TPL(pairs) {
-  for (const [zh, en] of pairs) {
-    const parts = zh.split("{}").map(p => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-    const re = new RegExp("^" + parts.join("([\\s\\S]+?)") + "$");
-    I18N_RULES.push([re, m => { let i = 0; return en.replace(/\{(\d*)\}/g, (_, n) => { const v = m[(n === "" ? i++ : +n) + 1] ?? ""; return /[一-鿿]/.test(v) ? trEn(v) : v; }); }]);
-  }
-}
 const I18N_ORIG = new WeakMap();      // 文字节点 → 中文原文
 // 要翻译的属性：placeholder、title，以及读屏软件和自动化工具按名称找按钮用的 aria-label、图片的 alt
 const I18N_ATTRS = ["placeholder", "title", "aria-label", "alt"];

@@ -1,0 +1,1066 @@
+## 前端脚本里没有英文的中文字面量（905 条）
+- i18n.js:1049 Excerpted from the “2026 SPC research rules v1.1” that came with the former workbench; the originals are in docs/研究规范/ o
+- sanitize.js:121 SafeHTML: 没有 DOMParser
+- common.js:129 报警
+- common.js:479 复现完一篇论文后生成卡片，进入文献知识库，以后给建议时会引用。
+- common.js:535 在方法设计页最上方上传 PDF，选“复现这篇论文”：读出统计量和模拟设定后重跑，对照论文里的 ARL 表。
+- common.js:705 `（${…} 项，已省略）`
+- common.js:821 展开
+- common.js:830 `
+.pu-head { cursor:pointer; display:flex; align-items:center; gap:8px; }
+.pu-head > .pu-toggle { margin-left:auto; }
+/*
+- common.js:1106 没有回应
+- jobs.js:66 `任务已经结束，结果拿不到了：${…}`
+- jobs.js:113 ，已用 
+- sim.js:50 `${…}（本机）`
+- sim.js:72 针对：
+- sim.js:175 （从 1 开始编号，逗号分隔）
+- sim.js:182 `指定变量须为 1–${…} 之间的整数（从 1 开始编号）：${…} 不对`
+- sim.js:211 ` · 橙色虚线为故障起点 τ=${…}`
+- sim.js:253 `# 过程 ${…}; 故障 ${…}; 种子 ${…}; 控制限 `
+- sim.js:277 已用“调整到 AARL = 目标”：每张图的控制限都调到第一阶段估计误差算在内时平均在控 ARL 约等于目标，几种方法的在控水平在模拟精度内大致一致（结果里另给出用全新第一阶段样本做的独立验证值及其标准误，相差几个百分点时失控结果的比较要留
+- sim.js:316 `${…}（训练 N=${…}）`
+- sim.js:318 `通过带 ±${…}`
+- sim.js:323 `；训练间 SD ${…}，总 SE ${…}`
+- sim.js:333 粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。
+- sim.js:335  表中为循环稳态检测延迟。
+- sim.js:335  表中为条件检测延迟 CED。
+- sim.js:356 精确途径没有内层模拟
+- sim.js:357 （模拟途径与逐份循环用；精确途径没有内层模拟）
+- sim.js:357 `每份 ${…} 条第二阶段路径${…}`
+- sim.js:358 ` 个子组（n = ${…}）`
+- sim.js:358  个个体观测
+- sim.js:358 `第一阶段 m = ${…}${…} · σ 估计 ${…} · `
+- sim.js:359 `${…} 份第一阶段样本${…} · ${…} · ε = ${…}，p = ${…} · 用时 ${…} 秒`
+- sim.js:364 `（已知参数 ${…}）`
+- sim.js:370 独立验证份数
+- sim.js:370 AARL₀（独立验证）
+- sim.js:370 `P(CARL₀ < ${…})（独立验证）`
+- sim.js:376 `失控：平均条件检测延迟 CED（SD），故障从第 ${…} 个观测开始`
+- sim.js:377 `CED = E[T − τ | T > τ]：前 ${…} 个观测在控，故障出现前就报警的路径不计入；括号内是 CED 在第一阶段样本之间的标准差。估计参数模式下只算条件 CED，不算循环稳态。`
+- sim.js:398 正在抽取第一阶段样本、估计参数并评价，请稍候……
+- sim.js:406 `用时 ${…} 秒 · 过程 ${…} · 故障 ${…} · 估计参数（第一阶段 m = ${…}）`
+- sim.js:413 `用时 ${…} 秒 · 过程 ${…} · 故障 ${…}`
+- sim.js:414 ` · 协议哈希 ${…}`
+- sim.js:432 `${…} 秒`
+- sim.js:437 没有算成
+- sim.js:457 `h = ${…} · w = ${…} · d1 = ${…}，d2 = ${…} · n1 = ${…}，n2 = ${…}（固定方案 n0 = ${…}）`
+- sim.js:458 ` · 在控时平均间隔 ${…}、平均样本量 ${…}`
+- sweep.js:43 ` · ${…}噪声`
+- sweep.js:44 mean_shift（模拟页为无故障，改用均值偏移）
+- sweep.js:45 `当前设置（与“模拟”页共用，在上方面板里可直接修改）：${…} · 故障 ${…} · ${…} 个控制图 · 种子 ${…}`
+- sweep.js:105 `目标 ARL₀ = ${…}`
+- sweep.js:139 （对数刻度）
+- sweep.js:139 ，竖线 ±2SE
+- sweep.js:139 ，阴影 ±2SE
+- sweep.js:192 `通过带 max(${…}% × 目标, ${…}·SE)`
+- sweep.js:195 `${…}（数值解）`
+- sweep.js:199  二分法的停止只看校准本身的精度，报告的 ARL₀ 来自停止之后用全新随机流做的独立验证，不参与停止判断（避免“停在碰巧达标的一轮”）。
+- sweep.js:206 条件检测延迟 CED
+- sweep.js:206 `2. ${…}（括号内为蒙特卡洛标准误）`
+- sweep.js:213 0（在控）
+- sweep.js:220 ` · 延迟中位数 ${…}（从故障起点算，只计 τ 之后报警的运行）· 报警时刻中位数 ${…}（从第 1 点算）`
+- sweep.js:221 ` · 中位运行长度 ${…}`
+- sweep.js:222 `${…} · SDRL ${…}${…} · ${…} 次`
+- sweep.js:222 ` · 马尔可夫链 ${…}`
+- sweep.js:225  · 与最小值的差在误差内（并列）
+- sweep.js:231 粗体为该偏移下数值最小（检出最快）的图，以及与它的成对差在 2 倍标准误以内、视为并列的图（没有做多重比较校正）；δ = 0 一行是用独立随机数复核的在控 ARL₀。把鼠标停在表头上可看控制图的全部参数，停在单元格上可看 SDRL、中位运行
+- sweep.js:232 ` 故障从第 τ = ${…} 个点开始，表中为循环稳态检测延迟（τ 前误报后重置继续）。`
+- sweep.js:233 ` 故障从第 τ = ${…} 个点开始，表中为条件检测延迟。`
+- sweep.js:262 `用时 ${…} 秒 · ${…} · 故障 ${…}`
+- sweep.js:263 ` · 目标 ARL₀ ${…} · 种子 ${…}`
+- sweep.js:296 `通过判据：|ARL₀ − 目标| ≤ max(${…}% × 目标, 3 × SE)。目标 ${…} 时通过带至少 ±${…}；`
+- sweep.js:297 SE 是独立验证的蒙特卡洛标准误，精度越低 SE 越大，通过带也跟着放宽到 ±3·SE（结果表里写出每张图实际的通过带）。“模拟与 ARL”页用同一判据。
+- causal.js:81 `（滞后 ${…} 期）`
+- causal.js:99 1. 模板与结构方程
+- causal.js:103 结构方程（每行一个；Ctrl+Enter 解析）
+- causal.js:107 x2 = 0.8*x1 + e2：x1 → x2 的线性因果效应 0.8，e2 是 x2 自己的噪声（也可写 e 或 e_x2）。
+- causal.js:108 x3 = 0.5*x2[t-1] + 0.3*x3[t-1] + e3：[t-k] 表示滞后 k 期，含滞后项即为动态模型。
+- causal.js:109 可用函数：sin cos tanh exp log sqrt abs max min clip，常数 pi；乘方写 **。
+- causal.js:110 x2 ~ normal(0.5)、x2 ~ t(0.5, df=5)、x2 ~ uniform(0.5)：设定噪声分布与标准差（默认标准正态）。
+- causal.js:111 同期关系必须无环；反馈请用滞后项表示。最多 30 个变量、滞后 20 期。
+- causal.js:115 样本量 n
+- causal.js:117 预热期
+- causal.js:118 动态模型先丢掉这么多期再保留 n 期，消除初值影响；静态模型不需要预热
+- causal.js:122 2. 故障注入
+- causal.js:126 根因变量
+- causal.js:128 δ（噪声标准差的倍数）
+- causal.js:129 τ（第几个点开始；t 从 1 数，τ = 150 表示前 149 行无故障）
+- causal.js:131 周期
+- causal.js:133 尖峰概率
+- causal.js:137 过程故障：加进根因的结构方程，沿因果图向下游传播
+- causal.js:138 传感器故障：只改根因的观测值，不传播
+- causal.js:140 过程故障相当于 x_根因 = g(父变量) + e + f(t)：下游变量在 τ + 路径滞后之和 时刻开始受影响；方差放大把根因的噪声乘以 √(1+δ)。
+- causal.js:141 例如：链式 SEM，x2 均值偏移
+- causal.js:143 解析并画图
+- causal.js:144 按当前方程、故障、样本量和种子生成完整数据集，存到“数据”页（含故障标签列）
+- causal.js:152 添加一个只含噪声的变量，并自动进入连边模式
+- causal.js:152 ＋ 变量
+- causal.js:154 连边模式：点起点变量，箭头跟着鼠标走，再点终点变量（也可以按住拖到终点后松开）；Esc 取消
+- causal.js:154 ＋ 因果边
+- causal.js:155 新连的边滞后几期：0 = 同期效应；1 期以上 = 滞后效应（这时也可以连回自己，表示自反馈）
+- causal.js:155 新边滞后
+- causal.js:157 重新排列
+- causal.js:161 实线：同期效应
+- causal.js:161 虚线：滞后效应
+- causal.js:161 紫色：非线性
+- causal.js:162 红色节点：根因
+- causal.js:162 橙色：故障传播
+- causal.js:167 因果图
+- causal.js:170 实时预览
+- causal.js:181 漂移周期（δ 每过这么多期增加一倍）
+- causal.js:181 周期
+- causal.js:183 δ（噪声方差变为 1+δ 倍）
+- causal.js:183 δ（噪声标准差的倍数）
+- causal.js:196 （不注入故障）
+- causal.js:225 `动态 SEM（最大滞后 ${…} 期）`
+- causal.js:225 静态 SEM
+- causal.js:227 全部线性
+- causal.js:227 含非线性项
+- causal.js:229 `${…} 个变量，${…} 条因果边`
+- causal.js:241 正在解析……
+- causal.js:244 `已解析：${…} 个变量。`
+- causal.js:258 已按图更新方程。
+- causal.js:335 已取消这条边。
+- causal.js:358 非线性
+- causal.js:388 传感器故障 τ
+- causal.js:395 `从 ${…} 拖出一条因果边：按住拖到终点变量上松开`
+- causal.js:411 连边模式：点起点变量，箭头会跟着鼠标走，再点终点变量（也可以按住拖到终点松开）。点空白处或按 Esc 取消；再按 Esc 或点“＋ 因果边”退出。
+- causal.js:449 `起点：${…}。移到终点变量上点一下（或按住拖过去松开）；点空白处或按 Esc 取消。`
+- causal.js:455 已取消。
+- causal.js:455 已取消。
+- causal.js:467 `不能从 ${…} 连回它自己：同期自环会形成循环。要表示自反馈，先把“新边滞后”设为 1 期以上再连。`
+- causal.js:472 `（滞后 ${…} 期）`
+- causal.js:472 `${…} → ${…}${…} 已经存在，可以直接在下面修改系数。`
+- causal.js:477 `（滞后 ${…} 期）`
+- causal.js:477 `已添加 ${…} → ${…}${…}，系数 0.5，可在下面修改。`
+- causal.js:478 继续点起点变量连下一条，Esc 退出。
+- causal.js:539 松开的地方没有变量，已取消。
+- causal.js:539 继续点起点变量连边，Esc 退出。
+- causal.js:566 `非线性关系（${…} 的非线性部分：${…}）。请在左侧方程文本里修改后点“解析并画图”。`
+- causal.js:572 应用
+- causal.js:573 滞后（期）
+- causal.js:593 这条边已经不存在了
+- causal.js:598 `${…} 连回自己时滞后至少 1 期（同期自环会形成循环）`
+- causal.js:600 `（滞后 ${…} 期）`
+- causal.js:600 `${…} → ${…}${…} 已经存在`
+- causal.js:606 注意：
+- causal.js:637 `修改 ${…} → ${…} 的系数`
+- causal.js:639 滞后（期）
+- causal.js:650 `已删除 ${…}。`
+- causal.js:676 `${…} 的系数：输入新值后按 Enter 保存（↑↓ 每次 ±0.1），Esc 取消。`
+- causal.js:711 已取消修改。
+- causal.js:723 `${…}，${…} 未修改。`
+- causal.js:724 。改好后按 Enter，Esc 取消。
+- causal.js:731 `，滞后 ${…} 期`
+- causal.js:732 `正在把 ${…} 的系数改为 ${…}${…}……`
+- causal.js:735 `已把 ${…} 的系数改为 ${…}${…}。`
+- causal.js:736 `没能修改 ${…}：${…}`
+- causal.js:746 均匀
+- causal.js:748 t 分布自由度
+- causal.js:752 应用
+- causal.js:752 删除这个变量
+- causal.js:753 噪声标准差
+- causal.js:754 `非线性部分：${…}`
+- causal.js:787 `已添加变量 ${…}（只含噪声）。现在是连边模式：点起点变量，箭头跟着鼠标走，再点终点变量；Esc 退出。`
+- causal.js:802 `预览长度限制在 10–2000 点，这里用 ${…} 点。`
+- causal.js:804 τ 超出预览长度（最多 2000 点），预览中不注入故障；生成数据集时照常注入。
+- causal.js:840   · 根因（传感器故障）
+- causal.js:840   · 根因
+- causal.js:841 `  · 受影响，自 t=${…} 起`
+- causal.js:877 `生成顺序：${…}。`
+- causal.js:878 `动态模型逐期计算：每一期按此顺序依次代入方程（滞后项取前几期的值），先预热 ${…} 期再保留。`
+- causal.js:879 静态模型按此顺序依次代入方程，各期相互独立。
+- causal.js:884 `故障标签：根因 ${…}，τ=${…}；受影响变量及开始时刻：${…}。`
+- causal.js:885 传感器故障不进入方程，因此不向下游传播。
+- causal.js:888 `各变量时间序列（预览 ${…} 点，种子 ${…}）`
+- causal.js:889 相关系数矩阵（预览样本）
+- causal.js:891 相关来自因果结构：链式和分叉中变量相关，汇合结构中两个原因彼此不相关。预览只用较短样本，数字有抽样波动。
+- causal.js:904 `已存为数据集「${…}」（${…} 行）。除各变量外还有标签列：fault（0/1）、fault_type、root_cause、affected；`
+- causal.js:905 方程、故障和种子记在数据集说明里，可精确重现。
+- causal.js:905  注意：
+- causal.js:924 （自己写方程）
+- causal.js:925 动态
+- causal.js:925 静态
+- causal.js:990 已退出连边模式。
+- method.js:17 param lam = 0.1   # 平滑系数 λ\ninit z = 0\nz = lam*x + (1-lam)*z_prev\nstat = abs(z)/sqrt(lam/(2-lam))
+- method.js:30 每行一个赋值，最后一行 stat = …。名字_prev 表示上一时刻的值；param 名字 = 默认值 声明参数，init 名字 = 初值 设初值（缺省 0）。可用 x（当前观测）、t、p、pi；函数 abs sqrt exp log t
+- method.js:33 写一个 statistic(x, state, params) 函数（可选 init(n, p, params)），一次处理所有路径（向量化）。只提供 np 的常用函数、mahal、white；不能 import、不能用 while、lam
+- method.js:38 公式
+- method.js:39 代码
+- method.js:347 已复制
+- method.js:412 中文说明
+- method.js:458 `默认值 ${…} → ${…}`
+- method.js:459 `范围 ${…}–${…}`
+- method.js:460 `说明“${…}”`
+- method.js:462 `AI 对你的参数 ${…} 的建议：${…}`
+- method.js:462 `。理由：${…}`
+- method.js:504 把 
+- method.js:504  加到参数表（再填默认值）
+- method.js:510 `试运行通过：${…} 条在控路径 × ${…} 步，用时 ${…} 秒。`
+- method.js:511 （用到了在控协方差 Σ）
+- method.js:516 公式排版（LaTeX，可直接放进论文）：
+- method.js:520 95% 分位
+- method.js:520 99% 分位
+- method.js:521 在控（后半段）
+- method.js:522 `偏移 ${…}σ 后`
+- method.js:526 在控路径上的统计量（预览）
+- method.js:527 `偏移 ${…}σ（从 τ=${…} 起）路径上的统计量（预览）`
+- method.js:528 预览只是看统计量的形状；真正的控制限 h 要在“ARL₀ 校准与偏移扫描”里按目标 ARL₀ 校准。
+- method.js:534 正在编译并试运行……
+- method.js:548 正在验证并保存……
+- method.js:556 `已保存到控制图库：“${…}”。现在可以在“模拟”“多图对比”“偏移扫描”里选它。`
+- method.js:591 ` ${…}，模型 ${…}。只把这里的说明、公式、参数（和你上传的文件片段）发给你自己的 AI 接口。`
+- method.js:705 ，用的是本机缓存，没有再花 token
+- method.js:705 `代码已生成并在本机试运行通过（AI 共写了 ${…} 版${…}）。请检查代码框、公式和参数，确认后保存。`
+- method.js:709 在文件里找到的定义
+- method.js:714 `已把 ${…} 张附图一起发给 AI。`
+- method.js:721 `试运行记录（${…} 轮）`
+- method.js:723 `第 ${…} 版：`
+- method.js:723 没通过：
+- method.js:745 有一个保存的统计量载入失败：
+- method.js:751 用它做 ARL 校准与扫描
+- method.js:752 生成方法章节
+- method.js:755 代码
+- method.js:755 公式
+- method.js:755 `多元（p=${…}）`
+- method.js:758 写法
+- method.js:772 `正在编辑“${…}”，保存时会覆盖原来的版本。`
+- method.js:777 `删除“${…}”？删除后它不再出现在控制图库里（已完成的结果不受影响）。`
+- method.js:826 `“${…}”的方法章节草稿`
+- method.js:827 `控制限一段按目标 ARL₀ = ${…} 的蒙特卡洛校准来写；做完校准后把 h 和验证结果填进去。草稿会在“报告与项目”页继续完善。`
+- method.js:828 中文
+- method.js:830 复制
+- method.js:861 文件：
+- method.js:863 `附图 ${…} 张：`
+- method.js:867 读不了：
+- method.js:867 （支持 PDF、Word .docx、LaTeX .tex、Markdown、纯文本，附图 PNG / JPEG）
+- method.js:876 `图片 ${…} 超过 4 MB`
+- method.js:901 `只有附图（${…} 张）。`
+- method.js:902 `读到 ${…} 页、${…} 个字符（${…}）。`
+- method.js:902 注意：
+- method.js:909 下面按 ②–⑤ 步复现：读出统计量和模拟设定 → 核对 → 生成方案 → 重跑并与论文的 ARL 表对照。
+- method.js:914 正在找统计量的定义，并请 AI 生成代码和参数（在本机试运行）……
+- method.js:935 `文件较短，整份（${…} 字，约 ${…} token）交给 AI。`
+- method.js:936 `只把和统计量定义有关的 ${…} 段（${…} 字，约 ${…} token；全文 ${…} 字）交给 AI；同样的内容再按一次不再花 token。`
+- method.js:939 （截断）
+- method.js:952 依据
+- method.js:953 提示：
+- method.js:954 应用到“模拟”页
+- method.js:963 找不到“模拟”页，无法应用。
+- method.js:994 上传 PDF、Word（.docx）、LaTeX（.tex）、Markdown 或纯文本，可再加最多 3 张附图（PNG / JPEG）。文件只在本机读取文字；只有和统计量定义（或论文模拟设定）有关的部分会按字数预算发给你自己配置的 AI。
+- method.js:999 选择文件
+- method.js:1027 我的统计量
+- method.js:1029 报警方向
+- method.js:1066 公式
+- method.js:1066 代码
+- method.js:1084 每行一个公式，例如\nz_t = \\lambda x_t + (1-\\lambda) z_{t-1}\nS_t = |z_t| / \\sqrt{\\lambda/(2-\\lambda)}
+- method.js:1091 你添加或改过的参数标为“我添加的”，AI 不会改动或删除它们；AI 对它们的不同意见显示在表格下面，按“采用”才生效。公式里用 param 声明的参数会自动出现在表里；表里的默认值优先。范围是给你和 AI 参考的合理取值区间。
+- method.js:1094 参数名
+- method.js:1094 默认值
+- method.js:1098 + 添加参数
+- method.js:1102 验证（试运行）
+- method.js:1104 保存到控制图库
+- method.js:1111 我的统计量
+- method.js:1122 我的控制图库（自定义统计量）
+- method.js:1123 保存后它和 EWMA、MEWMA 等内置图用同一接口：可在“模拟”“多图对比”“ARL₀ 校准与偏移扫描”里选择，用同一套方法校准到目标 ARL₀ 后公平比较。
+- method.js:1129 本机统计量插件（只在这台电脑上）
+- method.js:1130 你自己的统计量可以做成插件放在本机插件文件夹里：控制台启动时识别，登记到控制图库，列表里标“本机”。这个文件夹不在安装目录、也不在代码仓库里，控制台不会提交、同步或上传它。上面“我的控制图库”里定义的统计量也只保存在本机。
+- method.js:1132 插件 = 文件夹里的一个子文件夹（或一个 .zip），里面的 __init__.py 写 CHARTS = [控制图类]。插件是你自己的 Python 代码，在本机运行，只放你信任的代码。
+- method.js:1135 重新读取插件
+- method.js:1139 导入插件 zip（复制到本机插件文件夹）
+- method.js:1160 本机插件文件夹：
+- method.js:1162 多用户服务器模式下不加载本机插件。
+- method.js:1164 还没有插件。把插件文件夹或 .zip 放进上面的文件夹，再点“重新读取插件”；也可以用“导入插件 zip”。
+- method.js:1167 插件
+- method.js:1167 版本
+- method.js:1170 （带报警诊断）
+- method.js:1171 已登记（本机）
+- method.js:1171 没加载上：
+- method.js:1177 文件改过
+- method.js:1177 新放进来
+- method.js:1188 `已重新读取：${…} 个本机控制图。其他页面刷新后可以选到它们。`
+- method.js:1200 文件
+- method.js:1209 插件 zip 太大（上限 20 MB）
+- method.js:1219 正在复制到本机插件文件夹……
+- method.js:1223 `已导入“${…}”，复制到了本机插件文件夹（没有上传到任何地方）。其他页面刷新后可以选到它。`
+- explainability.js:352 各变量贡献加起来正好等于统计量减去在控基准（最大差 
+- explainability.js:352 ，只是浮点误差）。
+- explainability.js:353 Shapley 值用随机排列抽样估计（
+- explainability.js:353  个排列），表里给出标准误；加起来仍等于统计量。
+- explainability.js:355 MYT 的第 j 项是已知前面变量时 xⱼ 的条件异常程度，变量顺序：
+- explainability.js:355 ；换顺序结果不同。
+- explainability.js:387 ：训练样本 
+- explainability.js:387  个；
+- explainability.js:388 实际训练 
+- explainability.js:388  轮；
+- explainability.js:428 本机
+- explainability.js:450 监控并诊断……第一次用某个变量个数时要先校准控制限，大约半分钟
+- explainability.js:464 时刻
+- explainability.js:464 诊断
+- explainability.js:465 故障库
+- health.js:7 案例
+- health.js:8 预处理
+- health.js:91 第一阶段
+- health.js:152 数据体检与实证建议
+- health.js:154 检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，再按规则给出预处理、对比的控制图、第一 / 第二阶段划分、控制限和评价方式的建议。全部在本机计算，不联网。
+- health.js:158 体检的数据集
+- health.js:163 数值列（可多选）
+- health.js:164 时间列
+- health.js:164 时间列
+- health.js:165 标签列（故障标记）
+- health.js:165 标签列
+- health.js:168 一键体检
+- health.js:174 体检结果
+- health.js:187 （按列名自动识别）
+- health.js:187 （按列名自动识别）
+- health.js:216 正在体检……
+- health.js:222 `体检完成：${…} 行、${…} 个数值列`
+- health.js:223 时间列「
+- health.js:223 标签列「
+- health.js:223 `（自动识别：${…}）`
+- health.js:225 `；没有计入：${…}（不是过程变量，可在“数值列”里选上）`
+- health.js:236 清除结果
+- health.js:258 项正常
+- health.js:258 项需注意
+- health.js:258 项有问题
+- health.js:264 `建议第一阶段：第 1–${…} 行（${…} 个可用观测）`
+- health.js:271 检查项
+- health.js:271 含义与处理
+- health.js:280 作图的列
+- health.js:282 作图的列
+- health.js:288 `${…}：序列、第一阶段与变化点`
+- health.js:289 `${…}：直方图与正态曲线`
+- health.js:290 `${…}：自相关函数（ACF）`
+- health.js:301 另一种说法（写论文时可换着用）
+- health.js:326 采纳这条建议
+- health.js:331 相似案例中采纳这条建议的加权比例
+- health.js:331 `相似案例采纳 ${…}%`
+- health.js:333 为什么
+- health.js:336 控制图库：
+- health.js:337 质量控制图页：
+- health.js:338 `${…}（知识卡 docs/knowledge/papers/${…}.md）`
+- health.js:338 `文献 ${…} · ${…}`
+- health.js:350 实证分析建议
+- health.js:351  没有找到文献知识卡目录，引用已略去。
+- health.js:354 第一阶段
+- health.js:354 第二阶段
+- health.js:354 建议对比的图
+- health.js:354 评价指标
+- health.js:355 `第 ${…}–${…} 行`
+- health.js:355 `第 ${…}–${…} 行`
+- health.js:356 ；控制图页：
+- health.js:366 相似案例（kNN 元学习器）另外推荐
+- health.js:370 采纳这条建议
+- health.js:372 案例
+- health.js:373 `${…} · 得票 ${…}%（${…} 个近邻）`
+- health.js:378 `最相似的 ${…} 个历史案例`
+- health.js:379 距离
+- health.js:379 当时的结果备注
+- health.js:384 结果备注（可不填，例如“残差 EWMA 效果最好”）
+- health.js:388 采纳这些建议
+- health.js:389 问 AI 补充
+- health.js:393 “采纳”会把这份数据的元特征（样本量、自相关、偏度等统计摘要，不含原始数据）和你勾选的建议存成一条本机案例；满 10 条后，相似数据集会参考你过去的选择。“问 AI 补充”只发送统计摘要和建议编号，需要先在“AI 助手”页设置。
+- health.js:410 请至少勾选一条建议
+- health.js:415 `已存为案例（共 ${…} 条）`
+- health.js:415 `；再积累 ${…} 条后启用 kNN 元学习器。`
+- health.js:415 ；下次体检相似数据时 kNN 会参考它。
+- health.js:420 正在请 AI 补充……
+- health.js:428 以下由 AI 根据统计摘要写成，只作补充，请核对。
+- health.js:439 `案例库：${…} 条（满 ${…} 条启用 kNN）。`
+- health.js:447 收起列表
+- health.js:450 采纳的建议
+- health.js:455 `清空全部 ${…} 条案例？清空后 kNN 元学习器需要重新积累。`
+- data.js:95 `内存里已有 ${…} 份数据集（最多 ${…} 份），约 ${…} 百万格（最多 ${…} 百万格）。`
+- data.js:96 `再放入新数据时，控制台会先移走示例和已存进“我的数据集”的内存副本（之后可以重新载入）；没保存的 ${…} 份不会被移走——只剩没保存的数据时会拒绝新数据。`
+- data.js:97 `要留的数据请先“保存到我的数据集”，不用的可以删掉。`
+- data.js:158 `文字（${…} 种）`
+- data.js:160 `${…} 缺 ${…} 个`
+- data.js:160 `有缺失值：${…}。计算时会跳过缺失值，结果里会注明用了多少个观测。`
+- data.js:162 `${…}（${…} 行为空 = 故障开始前，不适用）`
+- data.js:162 `事件标签列：${…}。这些空值不是缺失，不会被删除或填补。`
+- structviz.js:431 `，自 t=${…} 起受故障影响`
+- structviz.js:439 结构图示
+- structviz.js:449 ：相关热图
+- structviz.js:450 ：相关网络图
+- structviz.js:462 ：滞后依赖图
+- structviz.js:462 ：自相关函数
+- structviz.js:477 ：密度与正态对比
+- structviz.js:479 ：计数分布
+- structviz.js:488 ：廓线形状
+- structviz.js:490 `橙色虚线为${…}的廓线。`
+- structviz.js:492 ：分层过程框图
+- structviz.js:492 ：因果图
+- structviz.js:716 系数须是绝对值不超过 10 的数。
+- structviz.js:717 白噪声标准差 $\\sigma_a$ 须是正数。
+- structviz.js:718 测量噪声标准差 $\\sigma_\\varepsilon$ 须 ≥ 0（0 表示没有测量噪声）。
+- structviz.js:719 AR 部分不平稳，序列会越来越发散。只有一个滞后时要求 $|\\phi_1| < 1$；几个滞后时，各 $\\phi$ 加起来的绝对值太大最容易出问题。请减小 $\\phi$ 的绝对值或删掉一个滞后。
+- structviz.js:756 ，Box–Jenkins 记号，图中箭头上的系数为 $-\\theta$
+- structviz.js:779 请选两个不同的变量（变量和自己的相关系数固定为 1）。
+- structviz.js:780 相关系数须在 −1 和 1 之间（不含端点）。
+- structviz.js:833 `变量个数减少了，删掉了 ${…} 处涉及已不存在变量的改动。`
+- structviz.js:885 常配合的控制图：
+- structviz.js:993 结构图示
+- structviz.js:1006 `已生成“${…}”（${…} 行）。`
+- structviz.js:1006 用的是编辑后的结构，已记进数据集元信息。
+- structviz.js:1006 下面“数据集”里可以看到它的结构图和故障视图。
+- structviz.js:1016 预设结构目录取不到：
+- structviz.js:1029 故障：
+- structviz.js:1032 `各变量序列（共 ${…} 行，均匀抽 ${…} 个点画图）`
+- analysis.js:191 `p = ${…} < ${…}：在 ${…}% 水平上拒绝原假设。`
+- analysis.js:212 `过程能力：${…}`
+- analysis.js:224 `均值 ${…}，n = ${…}${…}。组内标准差：${…}。`
+- analysis.js:225 `Ppk 的 ${…}% 置信区间 ${…}${…}${…}。`
+- analysis.js:232 `Box-Cox：最大似然 λ = ${…}（95% 区间 ${…}），`
+- analysis.js:233 `取整后为 ${…}，本次使用 λ = ${…}。`
+- analysis.js:234 `Johnson ${…}：${…}（变换前 AD p = ${…}，`
+- analysis.js:235 `变换后 p = ${…}；Chou 等（1998）的 z 网格法，${…} 个候选）。`
+- analysis.js:236 变换后
+- analysis.js:236 `${…}数据的 Anderson-Darling 正态性检验 p = ${…}。`
+- analysis.js:247 `第 ${…} 组`
+- analysis.js:266 `（单侧上限 ${…}）`
+- analysis.js:266 `（单侧下限 ${…}）`
+- analysis.js:267 （实际达到）
+- analysis.js:267 `${…}% 置信${…}${…}${…}`
+- analysis.js:269 有效样本量（去掉等于假设值的）
+- analysis.js:269 `${…} 组，共 ${…}`
+- analysis.js:271 `给不出（最多只能达到 ${…}%）`
+- analysis.js:272 Fisher 精确检验 p 值
+- analysis.js:272 （主要结论）
+- analysis.js:289 `各组明细（${…} 组）`
+- quality.js:77 `能力指数的 ${…}% 单侧置信下限`
+- quality.js:77 `能力指数的 ${…}% 置信区间`
+- quality.js:132 AD 的 p 值：正态、对数正态按公式；指数、Weibull、极值、Logistic 按 D'Agostino & Stephens（1986）表插值；表外记为“> 0.25”或“< 0.005”；三参数分布和 Gamma 没有可靠的表，不
+- quality.js:175 单值图（I）
+- quality.js:175 X̄ 图
+- quality.js:175 移动极差图（MR）
+- quality.js:175 极差图（R）
+- quality.js:175 标准差图（S）
+- quality.js:187 `n = ${…}${…}；组内标准差：${…}。控制图的控制限按组内标准差算；${…} 图超限 ${…} 点，${…} 图超限 ${…} 点。`
+- quality.js:200 子组数 / 观测数
+- quality.js:201 组内标准差 σw
+- quality.js:201 合并标准差 / c4
+- quality.js:201 整体标准差
+- quality.js:201 `整体 / 组内 = ${…}`
+- quality.js:202 组间方差分量
+- quality.js:202 `组内相关系数 ICC = ${…}`
+- quality.js:203 X̄ 图超限比例
+- quality.js:203 `稳定过程约 0.27%；二项检验 p = ${…}`
+- quality.js:204 子组均值的标准差（MR 法）
+- quality.js:204 `组内推算 σw/√n = ${…}，比值 ${…}`
+- quality.js:205 子组内相邻值自相关
+- quality.js:206 `数据独立时期望约 ${…}（按子组均值中心化造成的偏负），校正后 ${…}，置换检验 p = ${…}`
+- quality.js:207 子组大小不足 3，未计算
+- quality.js:208 判断：比值（子组均值的实际标准差 / 组内推算值）接近 1、X̄ 图超限很少，说明组内波动能代表短期随机波动；比值远大于 1 且大量点超限，通常说明子组内的数据过于相似（同一时刻、同一模具），按组内波动算出的控制限太窄。
+- quality.js:234 精确（Odeh–Owen 数值积分）
+- quality.js:234 非中心 t（单侧精确）
+- quality.js:236 `正态（k = ${…}）`
+- quality.js:238 `实际置信水平 ${…}`
+- quality.js:238 `样本不足：至少需要 ${…} 个`
+- quality.js:239 `双侧 k：精确 ${…}，Howe ${…}，Guenther ${…}。单侧 k 用非中心 t 分布的分位数（Owen 1963），本机数值计算（Lenth 1989 级数）。`
+- quality.js:240 `正态性（Anderson-Darling）A² = ${…}，p = ${…}。`
+- quality.js:258 `可区分类别数 ndc = ${…}；${…} 名操作员 × 每人 ${…} 个零件 × ${…} 次重复。`
+- quality.js:261 F（操作员）= MS操作员 / MS零件(操作员)，F（零件(操作员)）= MS零件(操作员) / MS重复性；方差分量按期望均方求解，负值记 0（Montgomery《试验设计与分析》第 14 章）。
+- quality.js:267 一致率 %
+- quality.js:291 （有序）
+- quality.js:291 `${…} 名检验员 × ${…} 个样品 × ${…} 次试验；类别：${…}${…}。`
+- quality.js:298 `${…}% 置信区间（Clopper–Pearson）`
+- quality.js:312 各次评级不一致（混合）的样品数
+- quality.js:326 `与标准的 Kendall 相关系数（平均）= ${…}。`
+- quality.js:352 `S = ${…}，R² = ${…}，残差自由度 ${…}。线性 = |斜率| × 过程变异 = ${…}，%线性 = ${…}。`
+- quality.js:357 方法：AIAG MSA 第 4 版第 III 章 B 节。偏倚 = 测量值 − 参考值；斜率的 t 检验判断线性是否显著，各参考值的偏倚用单样本 t 检验。
+- quality.js:380 (K/200·T − |偏倚|)/(L/2·s)
+- quality.js:381 %变异（重复性）
+- quality.js:381 %变异（重复性和偏倚）
+- quality.js:382 标准差 s
+- quality.js:382 `研究变异 L·s = ${…}`
+- quality.js:383 公差 T
+- quality.js:384 分辨率 / 公差
+- quality.js:384 建议 ≤ 5%
+- quality.js:386 方法：Bosch Booklet 10《测量和检验过程的能力》；Cg、Cgk ≥ 1.33 为合格。偏倚用单样本 t 检验（H₀：均值 = 参考值）。
+- cc.js:501 NP 图中心线 n·p̄
+- cc.js:517 （由数据估计）
+- cc.js:519 第二阶段平均误报率（计入 θ₀ 的估计误差）
+- cc.js:520 平均单点误报率（各子组有效大小不同）/ 名义值
+- cc.js:521 在控 ARL₀（按本次各子组有效大小依次循环计算，近似）
+- cc.js:574 （剔除的除外）
+- cc.js:574 `第一阶段：前 ${…} 个${…}${…}估计控制限；之后是第二阶段（用这组控制限监控）。`
+- cc.js:576 （剔除的除外）
+- cc.js:576 `第一阶段（回顾性分析）：全部${…}${…}都用来估计控制限。`
+- mlcc.js:93 `结构 JSON 不为空：训练时用 JSON 里的结构，模板“${…}”不起作用。`
+- mlcc.js:101 T² 与 SPE 归一化后取较大者
+- mlcc.js:115 来自结构 JSON
+- mlcc.js:115 ，指纹 
+- mlcc.js:115 来自模板 
+- mlcc.js:115 `网络结构（${…}）：`
+- mlcc.js:116 一步预测
+- mlcc.js:116 自编码器
+- mlcc.js:116 `${…}，窗口 ${…}，${…} 层：${…}。`
+- mlcc.js:306 `（去掉有缺失的 ${…} 行）`
+- mlcc.js:310 `${…} / 按构造等于目标，未估计不确定性`
+- mlcc.js:312 同一个 h 下 ARL₀ 的 10% / 50% / 90%（外层自助，重抽保留样本；抽不到样本外的尾部，真实范围通常更宽）
+- mlcc.js:323 ；坐标为训练数据的前两个主成分，其余主成分取 0
+- mlcc.js:337 `第 ${…} 行（第二阶段首次报警）各变量的贡献 rⱼ²/vⱼ（标准化残差平方，加起来正好等于该点未平滑的异常分 ${…}）`
+- mlcc.js:338 `第 ${…} 行（第二阶段首次报警）的变量贡献：把该变量换成在控均值后异常分下降多少（替换效应：各变量之和不等于异常分，不能按比例分摊；负值表示换成在控均值后异常分反而变大，通常是变量间的关系被破坏）`
+- mlcc.js:340 `${…}（${…}）随机种子 ${…}。`
+- cases.js:133 第一阶段子组数
+- cases.js:133 第一阶段点数
+- cases.js:194 ，子组列 
+- cases.js:194 `，每 ${…} 个相邻点取均值`
+- cases.js:194 `数据：${…}，列 ${…}${…}${…}。`
+- cmp.js:17  维
+- cmp.js:17 `参与对比的控制图（在上方“过程、故障与控制图”面板里可直接修改）：${…}；过程：${…}，故障类型：${…}，目标 ARL₀ = ${…}。`
+- cmp.js:93 ，竖线 ±2 MCSE
+- cmp.js:137 ` · 故障从第 ${…} 个点开始（表中为条件检测延迟 CED）`
+- cmp.js:138 ` · 目标 ARL₀ = ${…} · 种子 ${…} · 每个偏移 ${…} 次`
+- cmp.js:153 `${…}、SDRL 和延迟中位数都从故障起点（第 ${…} 个点）算起，只计故障开始之后才报警的运行；“报警时刻中位数”从第 1 个点算起，包括故障前就误报的运行。`
+- cmp.js:154 延迟中位数即运行长度的中位数（故障从第 1 个点开始）。
+- cmp.js:158 `真实偏移变量：x${…}；每个偏移模拟 ${…} 条路径，取故障后第一次报警，用报警前各变量的 EWMA（λ=0.2）判断。`
+- cmp.js:158 所有变量都偏移，准确率没有参考价值。
+- cmp.js:178  只有当区间分开时才判定谁更好，否则解读里写“差异不显著”。
+- simfigs.js:208 `各控制图的${…}（左）与${…}（右）随偏移量 δ 的变化。所有控制图先校准到 ARL₀ = ${…}，`
+- simfigs.js:209 （SDRL 的标准误未保存，不画）
+- simfigs.js:209 `失控评价对各图用同一批随机路径（成对设计），每个点 ${…} 次重复；竖线为 ±2 倍蒙特卡洛标准误${…}。`
+- simfigs.js:210 `故障从第 τ = ${…} 个点开始，只统计 τ 前未误报的运行；δ = 0 的空心点是在控 ARL₀ 和 SDRL（从第 1 点算的验证值，与表格一致），和其余点口径不同，不连线。`
+- simfigs.js:210  数据取自最近一次“偏移扫描”。
+- simfigs.js:211 （偏大，可提高精度或检查设置）
+- simfigs.js:211 ` 能用马尔可夫链（Brook–Evans）精确计算的点已核对：模拟值与之差最大为 ${…} 倍标准误${…}。`
+- simfigs.js:235 `表：各控制图的 ${…}（括号内为蒙特卡洛标准误）`
+- simfigs.js:367 在控 ARL₀
+- simfigs.js:367 `EWMA 在 λ × L 网格上的 ${…}，用${…}计算；控制限不校准，L 即标准化统计量的控制限。加框的格子与目标 ARL₀ = ${…} 相差不超过 10%。`
+- simfigs.js:370 `${…} × 偏移量 δ 的 ${…}：每个参数值先校准到 ARL₀ = ${…}，用${…}计算。加框的格子是该偏移下最快的参数值。`
+- simfigs.js:399 `调参曲线：${…} 取不同值时的 ${…}（每个值都先校准到 ARL₀ = ${…}）。`
+- simfigs.js:400 用马尔可夫链精确计算
+- simfigs.js:400 蒙特卡洛估计，竖线为 ±2 倍标准误
+- simfigs.js:400 `空心圈标出每个偏移量下的最优参数；${…}。小偏移宜用小 λ（或小 k），大偏移宜用大 λ（或大 k）。`
+- simfigs.js:472 在控
+- simfigs.js:472 `偏移 δ = ${…}（${…}，从第 1 个点起）`
+- simfigs.js:472 `${…}时的运行长度分布，每个控制图 ${…} 次重复（各图用同一批随机路径）。`
+- simfigs.js:473 在控运行长度近似几何分布，明显右偏，SDRL ≈ ARL₀，只报 ARL₀ 会掩盖早期误报的比例。
+- simfigs.js:473 `有运行在 ${…} 步内没有报警（截断）。`
+- simfigs.js:513 `偏移 δ = ${…}（${…}）从第 τ 个点开始时的检测延迟分布，只统计 τ 之前没有误报的运行（条件延迟）；每个 τ 模拟 ${…} 条路径。箱为四分位数，须为 1.5 倍四分位距，菱形为均值（即 CED）。`
+- simfigs.js:574 `ARL₀ 校准收敛。(a) 在校准得到的控制限 h* 上，用独立随机流重复 ${…} 次时在控 ARL₀ 的累计估计和 95% 置信带，红色虚线为目标 ${…}；`
+- simfigs.js:575 `置信带按 1/√n 收窄，ARL₀ = 370 时要让半宽小于 1 约需 50 万次运行。(b) 同一批 ${…} 条在控路径（共同随机数，运行最大值记录法）上 ARL₀ 随 h 的变化，绿色虚线为 h*，曲线越陡，控制限越要算准。`
+- simfigs.js:576 `(c)(d) 在这批路径上重放二分法：每一步的 h（相对 h*）和对应的 ARL₀ 估计，ARL₀(h) 单调，二分必收敛；最后的 h 与 h* 的差反映校准本身的抽样误差。`
+- simfigs.js:577 （沿用已校准的值）
+- simfigs.js:666 `方向灵敏度：偏移方向在 (x1, x2) 平面内从 0° 转到 360°（d ∝ (cos θ, sin θ, 0, …)，再标准化到马氏距离 δ = ${…}），左为极坐标图（半径 = ARL₁），右为同一数据的折线图；`
+- simfigs.js:694 `${…} 在 ${…} 条模拟路径上（τ 前误报的 ${…} 条不计）第一次正确报警时的 T² 分解：柱高为各变量贡献 dⱼ 占 Σd 的平均份额，误差线为 ±2 倍标准误；`
+- simfigs.js:698 `多元过程（p = ${…}）中，偏移只发生在某一个变量（x1、x2…）或全部变量同向时各控制图的 ARL₁；偏移大小统一为马氏距离 δ = ${…}，所以各方向难度相当，`
+- simfigs.js:702 `报警时刻的贡献图：故障 ${…}，${…} 在 t = ${…} 报警（故障从 τ = ${…} 开始）。dⱼ = T² − T²₍₋ⱼ₎ = (Σ⁻¹z)ⱼ² / (Σ⁻¹)ⱼⱼ，`
+- simfigs.js:756 `一条模拟路径（${…}；${…}）上的观测与控制图统计量。橙色虚线与浅橙底色为故障段（从 τ = ${…} 开始），红色虚线为按 ARL₀ = ${…} 校准的控制限，红点为超限点，括线为检测延迟。${…}。`
+- simfigs.js:757 单条路径的报警早晚有偶然性，比较方法请看蒙特卡洛结果。
+- simfigs.js:857 `已生成 ${…} 张图`
+- assistant.js:81 `（以未加密的明文保存在 ${…}，权限 600）`
+- assistant.js:90 `这台电脑上没有可用的系统钥匙串：记住时密钥会以未加密的明文写进 ${…}（权限 600，只有你的账号能读；Windows 上这个权限不起作用）。要记住，请同时勾选“我明白，允许明文保存”。`
+- assistant.js:92 `记住时加密保存到 ${…}（不在项目文件夹里，不会进入代码仓库）。`
+- assistant.js:93 `记住时密钥存进系统钥匙串，其他设置保存到 ${…}（不在项目文件夹里，不会进入代码仓库）。`
+- assistant.js:385 `调用了 ${…} 次控制台功能`
+- assistant.js:385 `（其中 ${…} 次出错）`
+- assistant.js:385 ：点开查看输入和计算结果
+- forecast.js:82 数据与拟合
+- opt.js:135 X̄ 图
+- opt.js:146 （等价）
+- opt.js:146 （接近）
+- opt.js:158 `相对差距不超过 ${…}%（数值误差）的设计记为“等价”，不超过 ${…}% 记为“接近”；`
+- opt.js:159 ，EWMA / CUSUM 用细网格马尔可夫链，相对误差按粗细两网格外推估计
+- opt.js:159 `表中的 ARL 和费用都按显示的参数重算（参数代回即可复现）${…}。`
+- opt.js:164 `* 做了约束修复：${…} 不变，把 ${…} 校准到 ARL0 恰好等于目标。修复前的结果：${…}。`
+- msa.js:12 嵌套型量具 R&R：破坏性试验中每个零件只能测一次，每名操作员测自己的一批零件（同批零件视为同质），零件嵌套在操作员之下。用两级嵌套方差分析拆出重复性和再现性。
+- msa.js:13 属性一致性分析：几名检验员把同一批样品各判几次（合格 / 不合格或等级）。看检验员自身、与标准、彼此之间是否一致，用 Fleiss κ 扣除碰巧一致；有序等级另给 Kendall 系数。
+- msa.js:14 量具线性与偏倚：用量具测量量程内几个已知参考值的零件，看偏倚（测量值 − 参考值）是否随参考值变化（线性）以及平均偏倚是否为 0。
+- msa.js:15 类型 1 量具研究：同一标准件重复测 25–50 次，用 Cg（重复性）和 Cgk（重复性 + 偏倚）判断量具相对公差是否够用（Bosch Booklet 10）。
+- msa.js:62 `UCL（参考段）= ${…}`
+- msa.js:225 `PCA 监控：${…}（保留 ${…} 个主成分）`
+- msa.js:236 T² 控制上限（参考段，第一阶段 Beta 限）
+- msa.js:236 T² 控制上限（监控段，第二阶段 F 限）
+- msa.js:247 `为保留 SPE 残差，主成分最多取 p−1 = ${…} 个；实际累计 ${…}%`
+- msa.js:248 `，未达到目标 ${…}%。`
+- msa.js:303 `方差分析：${…} ~ ${…}`
+- msa.js:342 需要平衡的嵌套设计：每名操作员测相同个数的零件，每个零件测相同次数（至少 2 次）。
+- msa.js:527 参考 
+- msa.js:527  行
+- alarm.js:7 Shewhart 单值图
+- alarm.js:8 CUSUM 图（k = 0.5）
+- alarm.js:165 （自动找到）
+- alarm.js:165 （指定）
+- alarm.js:175 `（相对误差约 ${…}%）`
+- report.js:590 `SPC项目_${…}.spcproj.json`
+- notebook.js:93 进度
+- notebook.js:186  等
+- notebook.js:191 `草稿 · 待补 ${…}`
+- notebook.js:505 摘自原工作台随附的“2026 SPC 研究规则 v1.1”，原文在仓库 docs/研究规范/ 里。研究方案的模板、8 项人工核对和逐次记录审计都按这些规则设计。
+- notebook.js:553 SPC研究笔记本
+- help.js:69 Click the title at the top left to return home at any time, and 中文 at the top right to switch the interface back to Chin
+- help.js:142 Click 中文 at the top right. Data, column names and AI conversations are not translated.
+- help.js:461 The full manual is on the User guide page (Help → User guide at the top right); developer notes are in docs/开发者说明.md.
+- help.js:462 完整的使用手册在“使用指南”页（右上角“帮助” → “使用指南”）；开发者说明在项目的 docs/开发者说明.md。
+- aidock.js:223 收起（Esc）
+- exportall.js:53 压缩包太大（超过 4 GB 或 65535 个文件）
+- exportall.js:188 找不到要导出的页面
+- exportall.js:208 正在导出图
+- exportall.js:241 `SPC 科研控制台：${…} 页全部图表和数据`
+- exportall.js:242 `生成时间：${…}（${…}）`
+- exportall.js:243 ；PDF 按同一分辨率
+- exportall.js:243 `图片设置：PNG ${…} dpi、宽 ${…} 厘米${…}（在“报告与项目”页修改）`
+- exportall.js:244 （本页最近一次计算的设置里没有找到随机种子；请在页面上核对）
+- exportall.js:244 `随机种子：${…}`
+- exportall.js:247 文件说明：
+- exportall.js:248   figures/  每张图的 SVG（矢量，可编辑）、PNG（带分辨率信息）
+- exportall.js:249   tables/   页面上每张结果表（CSV，UTF-8 带 BOM，Excel 可直接打开）
+- exportall.js:250   params.json  本页最近一次计算的设置（含随机种子）和结果摘要，用于复现
+- exportall.js:252 包含的文件：
+- exportall.js:254 未能导出的文件：
+- exportall.js:255 `没有打包的旧结果：${…} 张图或表（参数改过还没重算，或这次没算成；页面上标着“旧结果”）。重算后再导出即可包含。`
+- exportall.js:259 正在打包…
+- exportall.js:261 `${…}_全部图表和数据_${…}.zip`
+- exportall.js:276 一键导出本页全部图表和数据
+- exportall.js:277 把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP
+- exportall.js:280 含 PDF
+- exportall.js:288 个文件未能导出，见 README.txt
+- exportall.js:360 放大
+- exportall.js:360 在全屏浮层里看大图（Esc 关闭）
+- home.js:145 `即将加入 · ${…}`
+- paper.js:8 小标题
+- paper.js:8 段落
+- paper.js:8 公式
+- paper.js:8 引用
+- paper.js:10 式
+- paper.js:41 （有未保存的修改）
+- paper.js:90 未命名论文
+- paper.js:98 已保存
+- paper.js:119 还没有打开论文。点“新建论文”开始，或从上面的列表里选一篇。
+- paper.js:131 左边选章节，右边直接编辑。图、表、公式自动编号；正文里写 [[fig:键]]、[[tab:键]]、[[eq:键]] 交叉引用，写 [@键] 引用研究笔记本里的文献。所有自动填入的数字都注明出处（哪次运行、随机种子、配置指纹、时间）。
+- paper.js:134 （选择一篇论文）
+- paper.js:134 （还没有论文）
+- paper.js:140 当前论文有未保存的修改，确定切换吗？
+- paper.js:143 新建论文
+- paper.js:155 作者（可留空）
+- paper.js:158 中文
+- paper.js:165 `确定删除“${…}”吗？删除后不能恢复。`
+- paper.js:168 标题
+- paper.js:168 语言
+- paper.js:168 （有未保存的修改）
+- paper.js:192 章节标题
+- paper.js:194 参考文献自动生成：导出时只列出正文里用 [@键] 或“引用”块引用到的文献（来自研究笔记本的文献卡片），LaTeX 压缩包里的 refs.bib 也只含这些条目。不在卡片里的键不会写进去，并在导出提示里列出。
+- paper.js:198 这一章还是空的：用下面的按钮添加内容，或用“自动填入”。
+- paper.js:207 列 1
+- paper.js:207 列 2
+- paper.js:214 段落
+- paper.js:214 小标题
+- paper.js:214 公式
+- paper.js:214 表格
+- paper.js:214 图（选 SVG 文件）
+- paper.js:214 引用
+- paper.js:223 SVG 文件超过 6 MB
+- paper.js:224 这不是 SVG 文件
+- paper.js:232 出处：
+- paper.js:232 `配置指纹 ${…}`
+- paper.js:240 （保存后生成编号键）
+- paper.js:246 删除这个块？
+- paper.js:250 `${…}:名字（字母、数字、短横线）`
+- paper.js:252 编号键（交叉引用时写 [[键]]）
+- paper.js:259 LaTeX 公式，不写 $；多行用 \\\\ 和 & 对齐
+- paper.js:262 图题
+- paper.js:263 图题
+- paper.js:265 换一张 SVG
+- paper.js:276 表注（可留空）
+- paper.js:277 表格（第一行是表头；用 | 或制表符分列；**加粗**）
+- paper.js:279 引用键，用逗号分开（来自研究笔记本的文献卡片）
+- paper.js:334 触发判异规则的点
+- paper.js:389 自动填入
+- paper.js:395 从“ARL 校准与扫描”结果填入
+- paper.js:396 用“ARL 校准与扫描”页最近一次的结果：设置说明、ARL 表、ARL 曲线图和解读，放进“数值模拟”章
+- paper.js:399 还没有扫描结果：请先在“ARL 校准与扫描”页运行一次
+- paper.js:400 “ARL 校准与扫描”页的结果是旧的（参数改了还没重算，或正在计算）：先在那一页重算，再来填入
+- paper.js:403 正在整理扫描结果……
+- paper.js:411 （正在读取方法列表……）
+- paper.js:414 （选择方法）
+- paper.js:415 我保存的自定义统计量
+- paper.js:417 内置控制图
+- paper.js:425 请先选一个方法
+- paper.js:426 正在生成方法章节……
+- paper.js:431 从“数据体检”填入
+- paper.js:432 用“数据体检”页最近一次的结果，放进“实证分析”章
+- paper.js:435 还没有体检结果：请先在“数据体检”页对数据集做一次体检
+- paper.js:436 正在整理体检结果……
+- paper.js:441 从“统计分析”结果填入
+- paper.js:442 用“统计分析”和“质量控制图”页最近的结果（每种分析取最近一次，最新的在前）：解读和主要数字表，放进“实证分析”章
+- paper.js:446 `没有填入旧结果：${…}（参数改了还没重算或这次没算成，重算后再填）。`
+- paper.js:447 还没有分析结果：请先在“分析”或“质量控制图”页算一次
+- paper.js:448 正在整理分析结果……
+- paper.js:455 从“复现这篇论文”填入
+- paper.js:460 正在整理复现结果……
+- paper.js:473 编号预览
+- paper.js:476 正在检查编号和引用……
+- paper.js:484 `共 ${…} 张图、${…} 张表、${…} 个公式；引用了 ${…} 篇文献。`
+- paper.js:485 交叉引用写法
+- paper.js:486 找不到的交叉引用：
+- paper.js:487 正文引用的键：
+- paper.js:487 （导出时会和研究笔记本的文献卡片核对）
+- paper.js:531 预览已在默认浏览器中打开，可在那里打印或存成 PDF。
+- paper.js:532 浏览器拦截了新窗口：请允许本页打开新窗口，或者导出 HTML 后用浏览器打开再打印。
+- paper.js:534 论文预览
+- paper.js:535 没能打开默认浏览器，已在本窗口里显示预览；要存成 PDF，请导出 HTML 后用浏览器打开再打印。
+- paper.js:556  同时把图画成 PNG（按“报告”页的分辨率和宽度；Word 必需，LaTeX / Markdown 里另附，矢量 SVG 总会附上）
+- paper.js:571 `已导出 ${…}`
+- paper.js:589 文献与创新性核查（可选，需联网）
+- paper.js:591  打开联网查文献
+- paper.js:592 默认关闭。打开后只把在本机提取的检索词发给 arXiv、Crossref、OpenAlex、Semantic Scholar 这些免费公开接口，不发送方法描述原文、数据或个人信息。勾选“AI 总结”时，方法描述和检索结果的标题、摘要片段会发
+- paper.js:595 方法描述（只在本机用来提取检索词）
+- paper.js:596 也可以直接写检索词，用逗号分开（留空则自动提取）
+- paper.js:604  AI 总结相似点 / 不同点（用你自己的密钥）
+- paper.js:605 查相近文献
+- paper.js:607 请先打开联网查文献
+- paper.js:608 正在检索（每个来源最多等 8 秒）……
+- paper.js:612 `检索词：${…}`
+- paper.js:614  条
+- paper.js:614 失败（
+- paper.js:615 题名
+- paper.js:615 期刊/来源
+- paper.js:615 共同词（相似点）
+- paper.js:615 描述独有的词（可能的不同点）
+- paper.js:622 AI 总结
+- paper.js:626 方法描述
+- paper.js:626 检索词
+- paper.js:634 写引言（只引用你文献库里的文献）
+- paper.js:635 候选文献只来自研究笔记本的文献卡片（可从 Zotero 或 BibTeX 导入），也可以读你指定的 Obsidian 知识库文件夹里的阅读笔记（只读）。用 AI 时只把提纲、相关条目的题录和笔记摘要发给你自己的 AI 接口；每条引用都和文献
+- paper.js:636 提纲，每行一条，例如：\n1. 统计过程控制在制造业中的作用\n2. 现有自适应 EWMA 方法及其局限\n3. 本文的思路和贡献
+- paper.js:637 Obsidian 知识库文件夹的完整路径（可留空），例如 /Users/你的用户名/Documents/科研知识库
+- paper.js:638 只读其中的子文件夹（可留空）
+- paper.js:642  用 AI 起草（不勾选则只列出每条提纲最相关的文献）  
+- paper.js:643  用 Crossref 核对 DOI（需联网）
+- paper.js:644 写引言
+- paper.js:646 正在起草并逐条核对引用……
+- paper.js:646 正在匹配文献……
+- paper.js:652 `读了 ${…} 篇笔记，${…} 篇对上了文献卡片`
+- paper.js:653 `；跳过 ${…} 个符号链接`
+- paper.js:653 `；跳过 ${…} 个过大的文件`
+- paper.js:658 提纲
+- paper.js:658 Obsidian 知识库（可选）
+- paper.js:667 依据：
+- paper.js:667 ；笔记：
+- paper.js:670 `未插入的引用（${…}）`
+- paper.js:675 原句：
+- paper.js:679 所有引用都核对通过。
+- paper.js:681 放进“引言”章
+- paper.js:681 下载 refs.bib
+- paper.js:681 复制 LaTeX 正文
+- paper.js:684 % 没有引用\n
+- paper.js:684 已下载 intro_refs.bib
+- paper.js:685 已复制
+- paper.js:693 文献库里没有明显相关的条目。
+- paper.js:694 引用键
+- paper.js:694 题名
+- paper.js:694 匹配词
+- paper.js:694 笔记
+- paper.js:696 把提纲放进“引言”章（附候选引用）
+- paper.js:699 （待写）
+- paper.js:714 论文初稿有改动还没保存
+- paper.js:722 打开论文导出失败：
+- repro.js:109 出处：
+- repro.js:121 文件：
+- repro.js:127 `读到 ${…} 页、${…} 个字符（${…}）。`
+- repro.js:128 注意：
+- repro.js:138 开头
+- repro.js:138 引言
+- repro.js:138 实证
+- repro.js:139 参考文献
+- repro.js:139 附录
+- repro.js:139 表格区域
+- repro.js:139 关键词
+- repro.js:139 致谢
+- repro.js:145 正在使用你保存的阅读提示。
+- repro.js:145 正在使用默认阅读提示，可以修改后保存。
+- repro.js:150 已恢复默认阅读提示。
+- repro.js:157 正在本机筛选要发送的章节……
+- repro.js:162 `将发送 ${…} 段、${…} 字（全文 ${…} 字），`
+- repro.js:163 `估计输入约 ${…} token、输出不超过约 ${…} token。同样的内容第二次不会再花 token（本机缓存）。`
+- repro.js:164 （截断）
+- repro.js:165 不发送：
+- repro.js:175 正在请 AI 读论文（用你自己的密钥）……
+- repro.js:175 正在按规则提取……
+- repro.js:183 （用的是本机缓存，没有再花 token）
+- repro.js:185 AI 的原始回复（前 3000 字）
+- repro.js:296 删除这张图
+- repro.js:311 没有找到论文的数值表：可以按“+ 添加表格”手动录入要对照的格子。
+- repro.js:343 列
+- repro.js:369 正在生成复现方案……
+- repro.js:374 方案已生成：检查映射和假设后按“运行复现”。
+- repro.js:374 还没有可以运行的图：请看下面每张图的说明。
+- repro.js:390 内置图
+- repro.js:390 需要自定义
+- repro.js:390 不能复现
+- repro.js:423 `预计约 ${…} 秒：${…} 个格子，其中 ${…} 张图用马尔可夫链（几乎不花时间）。`
+- repro.js:423 工作量超过上限，请把精度调低或减少偏移点。
+- repro.js:429 在哪里改：
+- repro.js:435 ”需要自定义统计量
+- repro.js:454 （配置表单在上方“定义新统计量”里。）
+- repro.js:464 参数：
+- repro.js:488 `正在重算（预计约 ${…} 秒）……`
+- repro.js:492 `完成，用时 ${…} 秒。`
+- repro.js:492 没有运行：
+- repro.js:523 没有对照结果。
+- repro.js:536 可能原因：\n
+- repro.js:536 `阈值 ${…}`
+- repro.js:615 按知识卡片模板起草（控制台自己的话 + 抽取结果；没写的写“文中未说明”）。可以直接修改，然后保存到知识库目录：
+- repro.js:619 知识库里已经有同名卡片（
+- repro.js:625 已保存：
+- repro.js:625 没有保存。
+- repro.js:646 论文文件在本页最上方的上传入口选择（PDF、Word、LaTeX、Markdown 或粘贴文字），只在本机读取文字，不会执行文件里的任何内容。换一篇论文时回到上方重新选择文件，再按“复现这篇论文”。
+- refimport.js:58 `跳过 ${…} 篇与已有卡片重复的`
+- refimport.js:59 `其中 ${…} 篇带 PDF 全文`
+- refimport.js:60 。点“开始处理”生成知识卡片。
+- refimport.js:60  提示：
+- refimport.js:61  未导入：
+- refimport.js:124 群组
+- refimport.js:124 个人
+- refimport.js:124 未填
+- refimport.js:124 `已有密钥（${…}）· ${…}文献库 ${…}`
+- refimport.js:125 ` · 用户 ${…}`
+- refimport.js:125  · 这个密钥不能下载附件，只导入题录和笔记
+- refimport.js:126 ` · 保存位置：${…}`
+- refimport.js:156 你的群组（把编号填进“文献库编号”，类型选“群组文献库”，再点“连接”）：
+- refimport.js:182 `${…} 个附件/笔记`
+- refimport.js:190 `文献集“${…}”`
+- refimport.js:191 `导入${…}里的全部条目？已有卡片的会自动跳过。`
+- refimport.js:197 `共 ${…} 条，这次先导入前 ${…} 条。`
+- refimport.js:208 `正在导入第 ${…}–${…} / ${…} 条（下载 PDF 可能要一会儿）……`
+- refimport.js:214  Zotero 条目
+- refimport.js:220 /Users/你的名字/Documents/我的知识库
+- refimport.js:258 ` 已选：${…}（${…} MB）`
+- refimport.js:303 `知识库“${…}”`
+- refimport.js:304 ` · 常用标签：${…}`
+- refimport.js:305 ` · 跳过 ${…} 个过大、读不了或路径不安全的文件`
+- refimport.js:324 笔记
+- refimport.js:367 `${…} 个附件`
+- refimport.js:426 `已写到知识库的“${…}”文件夹：新写 ${…} 篇（其中 ${…} 篇因同名另起名字），更新 ${…} 篇，${…} 篇之前导出过、没有覆盖。`
+- knowledge.js:137 读取文件失败：
+- knowledge.js:174 `正在读取第 ${…} / ${…} 个文件：${…}……`
+- knowledge.js:178 `${…} 超过 40 MB`
+- knowledge.js:190 `已加入 ${…} 个文件。确认每篇的预计 token 后点“开始处理”。`
+- knowledge.js:197 `已加入 ${…} 篇。`
+- knowledge.js:202 `已从研究笔记本加入 ${…} 篇。`
+- knowledge.js:214 `队列 ${…} 篇，待处理 ${…} 篇`
+- knowledge.js:214 `，预计共约 ${…} token（按字数粗估）`
+- knowledge.js:215 。还没有配置 AI：将只用规则生成“待补全”的卡片。
+- knowledge.js:226 `约 ${…}`
+- knowledge.js:240 `已停止：完成 ${…} 篇，失败 ${…} 篇。`
+- knowledge.js:241 `正在处理……已完成 ${…} 篇`
+- knowledge.js:244 `处理完毕：完成 ${…} 篇，失败 ${…} 篇。`
+- knowledge.js:244 卡片已加入列表；记得点“提炼规则”更新规则。
+- knowledge.js:292 `共 ${…} 张卡片：内置 ${…} 张、你的 ${…} 张（存放在 ${…}）。`
+- knowledge.js:293 `其中 ${…} 张标为“测试/排除”，不参与汇总和规则。`
+- knowledge.js:295  卡片有变动，规则需要重新提炼。
+- knowledge.js:312 `正在编辑的卡片 ${…} 不在当前筛选结果里。`
+- knowledge.js:315 `之前打开的卡片 ${…} 不在当前筛选结果里，已收起它的详情。`
+- knowledge.js:323 不进汇总、提炼的规则、元学习器先验和问答
+- knowledge.js:336 `正在打开卡片 ${…}……`
+- knowledge.js:350 `没打开卡片 ${…}：${…}。下面仍是正在编辑的卡片。`
+- knowledge.js:353 `没打开卡片 ${…}：${…}`
+- knowledge.js:353 `（之前打开的卡片 ${…} 已收起）`
+- knowledge.js:422 `卡片 ${…} 改过了`
+- knowledge.js:435 `已把 ${…} 标为“测试/排除”：不再参与汇总、规则、先验和问答（规则需要重新提炼）。`
+- knowledge.js:435 `已取消 ${…} 的“测试/排除”标记。`
+- knowledge.js:436 `卡片 ${…} 标为“测试/排除”了`
+- knowledge.js:436 `卡片 ${…} 取消了“测试/排除”`
+- knowledge.js:441 `删除卡片 ${…}？`
+- knowledge.js:442 `删除了卡片 ${…}`
+- knowledge.js:448 `已导出 ${…} 张卡片和 index.md。`
+- knowledge.js:465 `旧结果：${…}，下面是变动前的${…}。`
+- knowledge.js:485 `共 ${…} 张卡片。`
+- knowledge.js:495 `写明重复次数的 ${…} 篇：中位数 ${…}，范围 ${…}–${…}。`
+- knowledge.js:529 `${…} 用 ${…} 张卡片提炼出 ${…} 条规则、${…} 条文献先验（保存在 ${…}）。`
+- knowledge.js:535 `${…} 篇支持`
+- knowledge.js:539 各取值的支持：
+- knowledge.js:539 `${…}：${…} 篇`
+- knowledge.js:540 `适用：${…} · 类别：${…}`
+- knowledge.js:599 `将发送问题和 ${…} 张卡片摘要，预计约 ${…} 个输入 token、${…} 个输出 token（按字数粗估，实际以 AI 服务计费为准）。`
+- knowledge.js:616 `已去掉 ${…} 处指向知识库里不存在的卡片的引用：${…}`
+- profile.js:188 ARL₀ 相对容差（%）
+- explainers.js:40 带历史故障记录
+- explainers.js:50 带历史故障记录
+- projectx.js:112 `这个项目里有 ${…} 个用代码写的统计量：${…}。\n代码会在你的电脑上运行。只有项目文件是你自己的或你信任的人给的，才点“确定”放回；点“取消”只放回公式写的统计量。`
+- projectx.js:142 `（另有 ${…} 份内置示例用本机已有的那份）`
+- projectx.js:142 `已打开项目：放回 ${…} 份数据集${…}，恢复了各页设置（含随机种子）`
+- projectx.js:220 `项目里有 ${…} 个用代码写的统计量：${…}。\n压缩包里的复现脚本（code/reproduce.py）运行时会在电脑上执行这些代码。点“确定”让脚本默认一起重算；点“取消”则默认不运行它们（以后可以用 --allow-code 手
+- projectx.js:267 全部数据集（模拟、导入和生成的都在）
+- projectx.js:267 各页的设置和随机种子
+- projectx.js:267 方法设计：保存过的自定义统计量（公式或代码）
+- projectx.js:267 因果图（方程和节点位置）
+- projectx.js:268 仿真实验：控制图列表、最近一次模拟和扫描的设置与结果
+- projectx.js:268 一键流程、报告内容、论文初稿
+- projectx.js:268 各页记在浏览器里的工作内容（如流程图文字）
+- projectx.js:288 code/：自定义统计量、因果模型、流程图文字和复现脚本 reproduce.py
+- projectx.js:288 data/：每份数据集一个 CSV
+- projectx.js:288 figures/：控制台里显示的每张图（SVG 和 PNG）
+- projectx.js:289 settings/：各页设置、最近一次计算和全部随机种子
+- projectx.js:289 paper/：论文初稿（Markdown）
+- projectx.js:289 README.md：每个文件是什么、怎么复现
+- projectx.js:289 project.spcproj.json：项目文件本身
+- guide.js:228 正在读取使用手册…
+- guide.js:234 没有找到使用手册（docs/使用手册.md）。可以先看“分步教程”页，或到项目的 docs 文件夹里打开它。
+- guide.js:241 读取使用手册失败：
+- update.js:74  自动检查更新（每天最多一次，只读 GitHub 的公开发布信息）
+- ux.js:173 拖动
+- ux.js:173 空格 拖动
+- ux.js:174 滚轮
+- boot.js:6 缺少模块：
+- boot.js:6 （请关掉旧窗口重新启动控制台）
+
+## index.html 里没有英文的中文（12 条）
+- index.html:238 失控起点用上面故障设置里的 τ：τ = 1 时算零态 AARL₁；τ > 1 时算条件检测延迟 CED（前 τ − 1 个观测在控）。
+- index.html:245 每次重复都抽一份第一阶段样本（所有控制图共用），估计 μ、σ（多元为 μ、Σ；机器学习图用它训练），定控制限，再算第二阶段的条件 ARL。
+        结果给 AARL、SDARL、10/50/9
+- index.html:260 统计量落在中心区（|z| ≤ w）时下一个样本用长间隔 d1、小样本 n1；落在警戒区（w < |z| ≤ h）时用短间隔 d2、大样本 n2。
+      与固定间隔（每 1 个时间单位抽 n0 个
+- index.html:293 把下面各部分都收起来，只看标题
+- index.html:321 过程
+- index.html:481 两次事件之间的间隔（G 图：中间没有事件的机会数，从 0 起；T 图：时间）
+- index.html:481 每次事件所在的机会序号或时刻（自动相减；G 图再减 1）
+- index.html:552 一键把几张控制图校准到同一个 ARL₀（单变量默认 370，多元默认 200，容差默认 ±1），再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，同时给出表格和曲线。过程和控制图沿用“模拟与 
+- index.html:558 用结构方程描述变量之间的因果关系（静态或带滞后的动态、线性或非线性），在图上拖拽、增删边、改效应，再在根因变量上加故障，看它怎样沿因果路径传播。生成的数据带有故障、根因和受影响变量的标签。
+- index.html:872 所有计算在本机 Python 完成，不调用任何网络服务。ARL 用 Brook–Evans 马尔可夫链计算（和常见文献表格一致），可勾选蒙特卡洛核对。不满足 ARL0 约束的设计会加罚分；统计设计最后
+- index.html:994 各方法共同的在控 ARL0（T² 取 α = 1/ARL0；默认单变量 370、多变量 200）
+- index.html:1164 把已有的密钥用于这个新地址（保存后密钥会发送到新地址的主机；请确认它是你信任的服务）
+
+## 后端目录数据里没有英文的中文字段（137 条）
+- .presets.presets[0].why: 最经典的对比：小偏移下 EWMA、CUSUM 比 Shewhart 快得多。
+- .presets.presets[1].why: 事先不知道偏移多大时：EWMA 擅长小偏移、Shewhart 擅长大偏移，自适应 EWMA、GLR 和判异规则试图兼顾。
+- .presets.presets[2].why: 看误报：控制限按 ARL₀=370 校准时，平均约 370 个点才误报一次。
+- .presets.presets[3].why: 自相关会让普通控制图误报激增；对比残差图（先去掉自相关再监控）。
+- .presets.presets[4].why: 厚尾数据极端值多，Shewhart 图容易被单个异常点触发。
+- .presets.presets[5].why: 偏态数据下对称控制限的上下误报不均衡，检验方法对非正态的稳健性。
+- .presets.presets[6].why: 检测波动变大而不是均值变化；对数正态模拟寿命、浓度类偏态数据。
+- .presets.presets[7].why: 标准差放大 1+δ（方差放大 (1+δ)²），对比各图对波动变化的敏感度。
+- .presets.presets[8].why: 均值缓慢漂移（每 50 点增加 δ），模拟刀具磨损、传感器老化。
+- .presets.presets[9].why: 三个相关变量（ρ=0.5）。δ 是马氏距离意义下的偏移；比较 T²、MEWMA 和两种多元 CUSUM。
+- .presets.presets[10].why: 10 个强相关变量（ρ=0.7）中只有第 1 个偏移，破坏了相关结构：PCA 的 SPE（残差）往往比 T² 更早发现。
+- .presets.presets[11].why: kNN、孤立森林、SVDD、自编码器都只用在控数据训练、不假设分布。在同一 ARL₀ 下和 MEWMA 比：对正态过程的均值偏移，专门设计的 MEWMA 通常更
+- .data_catalog.datasets[0].title_zh: 光刻线宽（NIST 实测）
+- .data_catalog.datasets[0].use: 合理子组怎么分、Xbar-R/S 图、批次/晶圆/位置的方差分量
+- .data_catalog.datasets[1].title_zh: 晶圆缺陷数（NIST 实测）
+- .data_catalog.datasets[1].use: C 图、泊松假设、过度离散
+- .data_catalog.datasets[2].title_zh: 喷雾干燥颗粒尺寸（NIST 实测）
+- .data_catalog.datasets[2].use: 自相关数据的控制图：ARIMA 残差图、EWMA，普通 I-MR 图为何误报
+- .data_catalog.datasets[3].title_zh: Box-Jenkins 批次产率 Series F
+- .data_catalog.datasets[3].use: 负自相关、小样本时间序列建模后再监控
+- .data_catalog.datasets[4].title_zh: 燃气炉输入与输出 Series J
+- .data_catalog.datasets[4].use: 输入-输出关系、传递函数、带滞后的双变量/因果监控
+- .data_catalog.datasets[5].title_zh: 电阻率量具研究（NIST 实测）
+- .data_catalog.datasets[5].use: 测量系统分析、多因素方差分量、检查标准的控制图
+- .data_catalog.datasets[6].title_zh: 标准电阻 5 年漂移（NIST 实测）
+- .data_catalog.datasets[6].use: 缓慢漂移、I-MR 图、CUSUM、趋势检测
+- .data_catalog.datasets[7].title_zh: 活塞环内径（Montgomery）
+- .data_catalog.datasets[7].use: Xbar-R/S 图，第一/第二阶段
+- .data_catalog.datasets[8].title_zh: 橙汁罐不合格数（Montgomery）
+- .data_catalog.datasets[8].use: P/NP 图，第一/第二阶段
+- .data_catalog.datasets[9].title_zh: 电路板不合格点数（Montgomery）
+- .data_catalog.datasets[9].use: C 图
+- .data_catalog.datasets[10].title_zh: 电脑制造不合格点数（Montgomery）
+- .data_catalog.datasets[10].use: U 图
+- .data_catalog.datasets[11].title_zh: 合成控制图模式（UCI）
+- .data_catalog.datasets[11].use: 控制图模式识别：正常、周期、趋势、阶跃
+- .data_catalog.datasets[12].title_zh: 半导体制造 SECOM（UCI）
+- .data_catalog.datasets[12].use: 高维多元监控、变量选择、缺失值、可解释故障检测
+- .data_catalog.datasets[13].title_zh: 液压系统状态监测（UCI）
+- .data_catalog.datasets[13].use: 多传感器、多采样率的状态监测与退化诊断
+- .data_catalog.datasets[14].title_zh: 钢板缺陷（UCI）
+- .data_catalog.datasets[14].use: 缺陷分类与可解释诊断（不是按时间排序的过程数据）
+- .data_catalog.datasets[15].title_zh: 田纳西-伊斯曼过程 TEP（Braatz 组）
+- .data_catalog.datasets[15].use: 多元 SPC 基准：PCA 的 T²/Q 图、故障诊断、贡献图
+- .data_catalog.datasets[16].title_zh: 大规模 TEP 仿真（Rieth 等）
+- .data_catalog.datasets[16].use: 大样本异常检测、深度学习基准
+- .data_catalog.datasets[17].title_zh: 凯斯西储大学轴承振动
+- .data_catalog.datasets[17].use: 振动特征提取后的控制图、轴承故障诊断
+- .data_catalog.datasets[18].title_zh: 热流计校准系数（NIST 实测）
+- .data_catalog.datasets[18].use: 受控过程的基准：I-MR 图、随机性检验、正态性、能力分析
+- .data_catalog.datasets[19].title_zh: 滤光片透射率（NIST 实测）
+- .data_catalog.datasets[19].use: 短序列里的自相关和漂移，Shewhart 图的前提是否成立
+- .data_catalog.datasets[20].title_zh: 约瑟夫森结低温计读数（NIST 实测）
+- .data_catalog.datasets[20].use: 整数读数（离散化）的单变量序列、分布与自相关
+- .data_catalog.datasets[21].title_zh: 陶瓷强度：加工因素试验（NIST 实测）
+- .data_catalog.datasets[21].use: 带实验室/批次干扰因素的析因试验，方差分析
+- .data_catalog.datasets[22].title_zh: 工业机器温度，含灾难性故障（NAB）
+- .data_catalog.datasets[22].use: 真实传感器序列上的早期报警：EWMA/CUSUM、残差控制图、检出延迟
+- .data_catalog.datasets[23].title_zh: Skoltech 异常基准 SKAB
+- .data_catalog.datasets[23].use: 多传感器异常检测与变点检测，带 0/1 标签
+- .data_catalog.datasets[24].title_zh: 气体传感器阵列漂移（UCI）
+- .data_catalog.datasets[24].use: 传感器缓慢漂移、批次间分布变化
+- .data_catalog.datasets[25].title_zh: NASA 涡扇发动机退化仿真 C-MAPSS
+- .data_catalog.datasets[25].use: 退化监控、剩余寿命、多元控制图的早期报警
+- .data_catalog.datasets[26].title_zh: NASA / IMS 轴承全寿命振动
+- .data_catalog.datasets[26].use: 全寿命退化监控、振动特征控制图
+- .data_catalog.datasets[27].title_zh: 扩展 TEP 数据（DTU，Reinartz 等）
+- .data_catalog.datasets[27].use: 多工况、28 种故障的过程监控
+- .data_catalog.builtin[0].steps[0]: 在“质量控制图”页选本数据集，控制图选 X̄-S，数据列 linewidth，子组方式“按一列分组”，分组列 cassette（30 个子组，每组 15 个）。
+- .data_catalog.builtin[0].steps[1]: 很多点出界并不一定是失控：组内只有盒内波动，盒间波动没算进控制限，这正是合理子组的问题；可以对照 NIST 手册 6.6.1 节的讨论。
+- .data_catalog.builtin[0].steps[2]: 在“多元与测量”页选“方差分析”，响应 linewidth，因子 cassette 和 site，比较盒间和位置的效应。
+- .data_catalog.builtin[0].steps[3]: 在本页“数据体检”里选本数据集，时间列选 run_seq，看自相关和分组结构的提示。
+- .data_catalog.builtin[1].steps[0]: 在“质量控制图”页选本数据集，控制图选“C 图（缺陷数）”，数据列 defects（每片晶圆是一个检验单位）。
+- .data_catalog.builtin[1].steps[1]: 对照 NIST 手册 6.3.3.1 节：中心线 16，上控制限约 28，下控制限约 4。
+- .data_catalog.builtin[1].steps[2]: 在数据集预览的“列概况”里比较 defects 的方差和均值：方差明显大于均值时说明过度离散，C 图会误报偏多。
+- .data_catalog.builtin[2].steps[0]: 在“质量控制图”页选本数据集，控制图选 I-MR，数据列 resistance：能看到一路上升的漂移。
+- .data_catalog.builtin[2].steps[1]: 在“预测”页选本数据集，列 resistance，模型选 ARIMA（p、d、q 自动），看漂移去掉后的残差是否受控。
+- .data_catalog.builtin[2].steps[2]: 在本页“数据体检”里选本数据集（时间列 date 会自动识别），看趋势和非平稳的提示。
+- .data_catalog.builtin[3].steps[0]: 在本页“数据体检”里选本数据集、列 particle_size：会提示强自相关，并建议残差控制图或 EWMA。
+- .data_catalog.builtin[3].steps[1]: 在“质量控制图”页用 I-MR 图画 particle_size：会看到很多“出界”，这是自相关造成的误报。
+- .data_catalog.builtin[3].steps[2]: 在“预测”页选 ARIMA、列 particle_size，看自动选出的阶数和残差（NIST 手册 6.6.2 节的做法）。
+- .data_catalog.builtin[4].steps[0]: 在本页“数据体检”里选本数据集、列 yield：看到一阶自相关为负。
+- .data_catalog.builtin[4].steps[1]: 在“质量控制图”页画 yield 的 I-MR 图：负自相关让移动极差偏大，控制限偏宽。
+- .data_catalog.builtin[4].steps[2]: 在“预测”页对 yield 拟合 ARIMA，再看残差是否接近独立。
+- .data_catalog.builtin[5].steps[0]: 在本页“数据体检”里选本数据集，列选 gas_rate 和 co2_pct：看两列的自相关和相关。
+- .data_catalog.builtin[5].steps[1]: 在“多元与测量”页选“Hotelling T² 多元控制图”，列 gas_rate、co2_pct，阶段选第一阶段。
+- .data_catalog.builtin[5].steps[2]: 在“预测”页分别对 gas_rate 和 co2_pct 拟合 ARIMA，比较残差。
+- .data_catalog.builtin[6].steps[0]: 在“多元与测量”页选“方差分析”，响应 resistivity_avg，因子 wafer_id 和 probe（可再加 run）。
+- .data_catalog.builtin[6].steps[1]: 在“统计分析”页选“假设检验”→“单因子方差分析”，格式选“一列数据 + 一列分组”，数据列 resistivity_avg，分组列 probe，看探头之间有没
+- .data_catalog.builtin[6].steps[2]: 在“质量控制图”页对 resistivity_sd 画 I-MR 图，看重复测量的波动是否稳定。
+- .data_catalog.builtin[7].steps[0]: 在“质量控制图”页对 calibration_factor 画 I-MR 图：应基本没有报警。
+- .data_catalog.builtin[7].steps[1]: 在“统计分析”页选“正态性检验”，列 calibration_factor。
+- .data_catalog.builtin[7].steps[2]: 和“喷雾干燥颗粒尺寸”对比着做一次“数据体检”，体会受控独立数据和自相关数据的区别。
+- .data_catalog.builtin[8].steps[0]: 在本页“数据体检”里选本数据集、列 transmittance：看自相关的提示。
+- .data_catalog.builtin[8].steps[1]: 在“质量控制图”页画 I-MR 图：自相关让移动极差偏小，控制限偏窄，容易误报。
+- .data_catalog.builtin[8].steps[2]: 思考：降低采样频率或改用残差控制图，结论会怎样变。
+- .data_catalog.builtin[9].steps[0]: 在“统计分析”页选“正态性检验”，列 counts：读数是整数，概率图呈台阶状，看正态性检验受测量分辨率影响有多大。
+- .data_catalog.builtin[9].steps[1]: 在“质量控制图”页画 counts 的 I-MR 图，看移动极差只取几个值。
+- .data_catalog.builtin[9].steps[2]: 在本页“数据体检”里选本数据集，看离散值和自相关的提示。
+- .data_catalog.builtin[10].steps[0]: 在“多元与测量”页选“方差分析”，响应 strength，因子 table_speed、down_feed、wheel_grit。
+- .data_catalog.builtin[10].steps[1]: 在“统计分析”页选“假设检验”→“单因子方差分析”，格式选“一列数据 + 一列分组”，数据列 strength，分组列 batch（再试 lab），看干扰因素有
+- .data_catalog.builtin[10].steps[2]: 先在本页“整理当前数据集”里只保留一个批次，再重复第 1 步，比较结论。
+- .data_catalog.builtin[11].steps[0]: 在“多图对比”页把对比方式选“带故障标签的数据集”，数据集选本数据集：监控列 value，故障标签列 in_anomaly_window，“正常”取值 0，第一
+- .data_catalog.builtin[11].steps[1]: 在“可解释报警”页选本数据集，变量列 value，参考数据行数 2000，看第一个报警从哪一行开始、是什么类型的变化。
+- .data_catalog.builtin[11].steps[2]: 在本页“数据体检”里选本数据集，时间列 timestamp、标签列 in_anomaly_window。
+- .data_catalog.examples[0].steps[0]: 在“质量控制图”页选本数据集，控制图 X̄-R，数据列 diameter，子组方式“按一列分组”，分组列 subgroup。
+- .data_catalog.examples[0].steps[1]: 在“统计分析”页选“过程能力”，列 diameter，下规格限 9.95、上规格限 10.05。
+- .data_catalog.examples[0].steps[2]: 看第 19 组以后的点是否报警，和已知的偏移位置对照。
+- .data_catalog.examples[1].steps[0]: 在“质量控制图”页对 x 画 I-MR 图，看第一次报警在哪一点。
+- .data_catalog.examples[1].steps[1]: 在“一键流程”里选“单变量过程体检”，会自动用这份数据。
+- .data_catalog.examples[1].steps[2]: 在本页“数据体检”里选本数据集，时间列 t。
+- .data_catalog.examples[2].steps[0]: 在“多图对比”页把对比方式选“带故障标签的数据集”：监控列 temperature、pressure、flow，故障标签列 fault，“正常”取值 0，第一阶
+- .data_catalog.examples[2].steps[1]: 在“多元与测量”页选 Hotelling T² 或 PCA 监控，列同上，第二阶段，参考行数 600。
+- .data_catalog.examples[3].steps[0]: 在“预测”页选本数据集，列 output，模型 Holt-Winters，季节周期 12。
+- .data_catalog.examples[3].steps[1]: 看残差控制图能否发现第 85–87 个月的下跌。
+- .data_catalog.examples[4].steps[0]: 在“多元与测量”页选“量具 R&R”，测量值 measurement，零件列 part，操作员列 operator，公差 0.30。
+- .data_catalog.examples[4].steps[1]: 看再现性里操作员的部分是否明显。
+- .data_catalog.examples[5].steps[0]: 在“多元与测量”页选“方差分析”，响应 yield，因子 temperature 和 catalyst，交互作用选“两两交互”。
+- .data_catalog.examples[5].steps[1]: 看 Tukey 比较里哪一组最好。
+- .data_catalog.examples[6].steps[0]: 在“可解释报警”页选本数据集，变量列 temperature、pressure、flow、purity，参考行数 300，历史故障记录列 fault_log。
+- .data_catalog.examples[6].steps[1]: 点“解释报警”，看最后那次没记录的故障像哪一类旧故障。
+- .data_catalog.sites[0].zh: 老牌机器学习数据库，每个数据集写明许可（多为 CC BY 4.0）；SECOM、钢板缺陷、液压系统、合成控制图模式都在这里。
+- .data_catalog.sites[1].zh: 美国 NIST 统计手册里所有案例的数据，公有领域；控制图、量具、时间序列的教科书级实测数据。
+- .data_catalog.sites[2].zh: 发动机、轴承、电池、铣削等全寿命退化数据，适合退化监控和剩余寿命研究；页面直接给出 zip 下载。
+- .data_catalog.sites[3].zh: 故障诊断与健康管理学会历年竞赛数据（如 2015 年工业设备故障数据），多数要在页面上下载。
+- .data_catalog.sites[4].zh: 论文配套数据仓库，可引用、有 DOI；例如 Rieth 等的大规模 TEP 仿真数据。
+- .data_catalog.sites[5].zh: CERN 和 OpenAIRE 运营的开放仓库，很多过程监控论文把数据和代码放在这里，每条记录写明许可。
+- .data_catalog.sites[6].zh: 社区上传的数据很多（含 SKAB、传感器、制造数据），许可因数据集而异，转载的要追溯原始出处。
+- .data_catalog.sites[7].zh: 开放的机器学习数据和实验平台，可按任务和特征筛选，适合找分类/异常检测基准。
+- .data_catalog.sites[8].zh: 大量数据集的目录；原 Papers with Code 网站已于 2025 年 7 月停止服务，其数据集索引的存档放在 Hugging Face 上。
+- .data_catalog.sites[9].zh: 很多基准直接放在 GitHub（如 NAB、SKAB、TEP 镜像），下载链接稳定；注意仓库的许可可能是 GPL 等。
+- .data_catalog.auto_examples[0]: 内置：光刻线宽（NIST 实测）
+- .data_catalog.auto_examples[1]: 内置：晶圆缺陷数（NIST 实测）
+- .data_catalog.auto_examples[2]: 内置：标准电阻 5 年漂移（NIST 实测）
+- .data_catalog.auto_examples[4]: 示例（模拟）：收率试验，温度 × 催化剂
+- .data_catalog.auto_examples[5]: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次
+- .data_catalog.auto_examples[7]: 示例（模拟）：三变量过程，带故障标签
+
+exit 0
