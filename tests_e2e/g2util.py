@@ -307,3 +307,71 @@ def auto_off(t: Locator) -> None:
             cb.first.uncheck()
     except Exception:   # noqa: BLE001
         pass
+
+
+# ---------------------------------------------------------------------------- 模拟的 AI 服务（不调任何付费接口）
+class FakeAI:
+    """测试进程里起一个本机的 OpenAI 兼容接口（/v1/models、/v1/chat/completions），回复由用例指定。
+    控制台的 AI 设置里选“其他 OpenAI 兼容接口”、接口地址填 http://127.0.0.1:端口/v1，就会把请求发到这里。"""
+
+    def __init__(self):
+        import threading
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        me = self
+        self.calls: List[dict] = []
+        self.replies: List[object] = []      # 依次用掉；用完后一直用 default
+        self.default: object = "{}"
+
+        class H(BaseHTTPRequestHandler):
+            def log_message(self, *a):
+                pass
+
+            def _send(self, code, obj):
+                b = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+                self.send_response(code)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Content-Length", str(len(b)))
+                self.end_headers()
+                self.wfile.write(b)
+
+            def do_GET(self):
+                me.calls.append({"method": "GET", "path": self.path})
+                self._send(200, {"object": "list", "data": [{"id": "fake-model", "object": "model"}]})
+
+            def do_POST(self):
+                n = int(self.headers.get("Content-Length") or 0)
+                try:
+                    body = json.loads(self.rfile.read(n) or b"{}")
+                except Exception:   # noqa: BLE001
+                    body = {}
+                me.calls.append({"method": "POST", "path": self.path, "body": body})
+                r = me.replies.pop(0) if me.replies else me.default
+                txt = r(body) if callable(r) else r
+                if not isinstance(txt, str):
+                    txt = json.dumps(txt, ensure_ascii=False)
+                self._send(200, {"id": "fake", "object": "chat.completion", "model": "fake-model", "created": 0,
+                                 "choices": [{"index": 0, "message": {"role": "assistant", "content": txt}, "finish_reason": "stop"}],
+                                 "usage": {"prompt_tokens": 100, "completion_tokens": 50, "total_tokens": 150}})
+
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), H)
+        self.port = self.srv.server_address[1]
+        threading.Thread(target=self.srv.serve_forever, daemon=True).start()
+
+    @property
+    def base_url(self) -> str:
+        return f"http://127.0.0.1:{self.port}/v1"
+
+    def chats(self) -> List[dict]:
+        return [c for c in self.calls if c["method"] == "POST"]
+
+    def close(self):
+        self.srv.shutdown()
+
+
+def configure_fake_ai(ui, fake: FakeAI) -> dict:
+    """把控制台的 AI 设成本机模拟服务。接口地址这个框在“AI 助手”页（别的组测），这里直接调设置接口，等同用户在那里填好。"""
+    base = ui.console.base
+    r = ui.page.request.post(base + "/api/ai/configure", data=json.dumps({"provider": "custom", "base_url": fake.base_url, "model": "fake-model"}),
+                             headers={"Content-Type": "application/json", "Origin": base})
+    assert r.ok, f"设置模拟 AI 失败：{r.status} {r.text()[:300]}"
+    return r.json()
