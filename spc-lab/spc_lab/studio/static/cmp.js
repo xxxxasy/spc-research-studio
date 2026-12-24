@@ -34,6 +34,16 @@ function cmpFillCols(ds) {
     if (picked.length && picked.length <= 20 && ![...$("cmpCols").selectedOptions].length)
       picked.forEach(o => { o.selected = true; });
   }
+  // 程序自动选列不会触发 change：在这里按选中的列数同步目标 ARL₀（g3-03）
+  cmpSyncTarget();
+}
+
+// 带标签数据的目标 ARL₀ 默认值：只监控一列时 370，多列（多元）时 200；手动改过就不再自动换
+function cmpSyncTarget() {
+  const t = $("cmpTarget");
+  if (!t || t.dataset.touched) return;
+  const n = [...$("cmpCols").selectedOptions].length;
+  if (n) t.value = n > 1 ? 200 : 370;
 }
 
 function cmpRequest() {
@@ -233,9 +243,5 @@ function cmpFillGrid(step) {
 $("cmpStep25").onclick = () => cmpFillGrid(0.25);
 $("cmpStep50").onclick = () => cmpFillGrid(0.5);
 
-// 带标签数据的目标 ARL₀ 默认值：只监控一列时 370，多列（多元）时 200；手动改过就不再自动换
 $("cmpTarget").addEventListener("input", () => { $("cmpTarget").dataset.touched = "1"; });
-$("cmpCols").addEventListener("change", () => {
-  if ($("cmpTarget").dataset.touched) return;
-  $("cmpTarget").value = $("cmpCols").selectedOptions.length > 1 ? 200 : 370;
-});
+$("cmpCols").addEventListener("change", cmpSyncTarget);
