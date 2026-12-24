@@ -136,6 +136,27 @@ export const SCENES = {
     await p.eval("(() => { const s = document.querySelector('#xplCheckPanel select'); if (!s) return; const o = [...s.options].find(o => o.value && !o.disabled); if (o) { s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); } })()"); await p.sleep(400);
     for (const b of ["xplCheckBtn", "xplDecBtn", "xplModelBtn"]) await go("explain", b, b);
   },
+  // AI 对话：连本机的假模型服务（mockai.mjs），控制台真的去算；再走一遍“请求删除 → 取消 → 再请求 → 确认”
+  async aichat(p) {
+    await samples(p); await p.tab("ai"); await p.sleep(600);
+    await p.set("aiProvider", "lmstudio"); await p.sleep(300); await p.set("aiModel", "mock-model"); await p.set("aiBase", "http://127.0.0.1:1234/v1");
+    await p.eval("document.getElementById('aiSave').click()"); await p.sleep(1200); await p.errs("ai", "保存设置"); await p.shot("ai-connected");
+    const id = await p.eval("(DATASETS.find(d => /轴径/.test(d.name)) || {}).id"), n0 = await p.eval("DATASETS.length");
+    const ask = async (q) => { await p.set("aiInput", q); await p.eval("document.getElementById('aiSend').click()"); await p.sleep(500); await p.done("aiSend", 60000); await p.sleep(500); };
+    await ask(`用数据集 ${id} 画 X̄-R 控制图，告诉我过程稳不稳定`); await p.shot("ai-chat"); await p.shot("ai-chat-full", { full: true });
+    await p.eval("document.querySelectorAll('#aiLog details.step')[1] && (document.querySelectorAll('#aiLog details.step')[1].open = true)"); await p.shot("ai-chat-step-full", { full: true });
+    await ask(`把数据集 ${id} 删掉`); await p.eval("(document.querySelector('.aidelbox') || document.body).scrollIntoView({ block: 'center' })"); await p.sleep(300);
+    p.note("确认框", (await p.eval("(document.querySelector('.aidelbox') || {}).innerText || '没有弹出'")).replace(/\n/g, " / ")); await p.shot("ai-delete-full", { full: true });
+    await p.theme("dark"); await p.shot("ai-delete-dark-full", { full: true }); await p.theme("light");
+    await p.eval("document.querySelector('.aidelno').click()"); await p.sleep(700); p.note("点取消后数据集数", `${n0} → ${await p.eval("DATASETS.length")}`); await p.shot("ai-delete-cancelled-full", { full: true });
+    await ask(`把数据集 ${id} 删掉`); await p.eval("[...document.querySelectorAll('.aidelok')].pop().click()"); await p.sleep(1200); p.note("点确认删除后数据集数", `${n0} → ${await p.eval("DATASETS.length")}，这一份还在：${await p.eval(`DATASETS.some(d => d.id === ${JSON.stringify(id)})`)}`); await p.shot("ai-delete-done-full", { full: true });
+    await p.lang("en"); await p.sleep(400); await p.shot("ai-chat-en-full", { full: true }); await p.lang("zh");
+    await p.size(390); await p.shot("ai-chat-w390-full", { full: true }); await p.size(1440);
+    await p.tab("cc"); await p.click("#ccRun", { force: true }); await p.done("ccRun"); await p.click("#dockFab"); await p.sleep(400);
+    await p.set("dockInput", "解释一下这个结果"); await p.eval("document.getElementById('dockSend').click()"); await p.sleep(500); await p.done("dockSend", 60000); await p.sleep(500); await p.shot("ov-dock-chat");
+    await p.click("#dockClose"); await p.tab("ai"); await p.reload(); await p.tab("ai"); await p.sleep(900); await p.shot("ai-chat-reload-full", { full: true });
+    await p.eval("post('/api/ai/reset', {})");
+  },
   // 导出的报告：把控制图和能力分析的结果加入报告，存下 Word 和网页版，再把网页版画出来
   async reportdoc(p) {
     await samples(p); await p.tab("cc"); await p.click("#ccRun", { force: true }); await p.done("ccRun"); await p.sleep(800);

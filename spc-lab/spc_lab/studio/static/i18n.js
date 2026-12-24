@@ -2730,6 +2730,8 @@ Object.assign(I18N_DICT, {
   "先在左边填好服务、模型名和密钥，然后在下面提问。": "Fill in the service, model name and key on the left, then ask below.",
   "ARL₀ 相对容差（%）": "Relative ARL₀ tolerance (%)", "保存在这台电脑上，关掉控制台也不会丢，下次打开自动放回数据集列表。": "Kept on this computer: it survives closing the console and returns to the dataset list next time.",
   "容易被随机切分孤立的异常观测": "outlying observations that random splits isolate quickly", "Montgomery, D. C. Introduction to Statistical Quality Control. Wiley（多个版本）.": "Montgomery, D. C. Introduction to Statistical Quality Control. Wiley (several editions).",
+  "AI 能调用控制台五个模块里的功能：数据中心、方法设计、仿真实验、案例应用和项目导出，包括因果数据、可调神经网络、多图对比和文献知识库。它不能运行代码；要删除数据集时只能提出请求，由你在确认框里点“确认删除”。每次调用和计算结果都列在回答下面，方便核对数字。":
+    "The AI can call functions in all five modules (Data Center, Method Design, Simulation Experiments, Case Studies, Project Export), including causal data, adjustable neural networks, chart comparison and the literature knowledge base. It cannot run code, and it can only request the deletion of datasets: you confirm it yourself in the dialog. Every call and its result is listed under the answer so you can check the numbers.",
   "关闭": "Close", "选择控制图": "Choose a chart", "CED ± 误差": "CED ± error",
   "冷却水不足": "Low cooling water", "纯度传感器漂移": "Purity sensor drift", "进料泵磨损": "Feed pump wear",
 });

@@ -1167,21 +1167,21 @@
   </div>
   <div class="panel">
     <h2>它能做什么</h2>
-    <p class="small">AI 只能调用控制台自己的功能：生成模拟数据、蒙特卡洛 ARL、单条序列演示、正态性检验、过程能力、假设检验、质量控制图、多图对比、预测、优化设计、多元控制图、量具 R&amp;R、方差分析、可解释报警、整理数据、查看数据集和控制图库。它不能运行代码，也不能删除数据。每次调用和计算结果都列在回答下面，方便核对数字。</p>
+    <p class="small">AI 能调用控制台五个模块里的功能：数据中心、方法设计、仿真实验、案例应用和项目导出，包括因果数据、可调神经网络、多图对比和文献知识库。它不能运行代码；要删除数据集时只能提出请求，由你在确认框里点“确认删除”。每次调用和计算结果都列在回答下面，方便核对数字。</p>
     <p class="small">各页右下角的“✦ 问 AI”会带上那一页最近一次的计算结果提问，和这里是同一段对话。</p>
     <p class="small">提问和用到的数据摘要会发送给你选择的 AI 服务，费用记在你自己的账号上。</p>
-    <div class="examples">
-      <button class="btn-small aiExample">用模拟比较 EWMA（λ=0.1）、CUSUM（k=0.5）和 Shewhart 在 0.5、1、2 倍标准差均值偏移下的 ARL，并解释结果</button>
-      <button class="btn-small aiExample">看看现在有哪些数据集，挑一个数值列做正态性检验，并告诉我能否直接算过程能力</button>
-      <button class="btn-small aiExample">如果过程有自相关（AR(1)，φ=0.5），普通 EWMA 会出什么问题？请先用模拟验证再解释</button>
-      <button class="btn-small aiExample">我想研究可解释的多元控制图，帮我设计一组对比实验，并说明每一步可以用控制台的哪个功能完成</button>
-    </div>
   </div>
 </div>
 <div>
   <div class="panel">
     <h2>对话</h2>
     <div id="aiLog" data-noi18n class="chat"><p class="small" id="aiEmpty">先在左边填好服务、模型名和密钥，然后在下面提问。</p></div>
+    <div class="examples">
+      <button class="btn-small aiExample">用模拟比较 EWMA（λ=0.1）、CUSUM（k=0.5）和 Shewhart 在 0.5、1、2 倍标准差均值偏移下的 ARL，并解释结果</button>
+      <button class="btn-small aiExample">看看现在有哪些数据集，挑一个数值列做正态性检验，并告诉我能否直接算过程能力</button>
+      <button class="btn-small aiExample">如果过程有自相关（AR(1)，φ=0.5），普通 EWMA 会出什么问题？请先用模拟验证再解释</button>
+      <button class="btn-small aiExample">我想研究可解释的多元控制图，帮我设计一组对比实验，并说明每一步可以用控制台的哪个功能完成</button>
+    </div>
     <textarea id="aiInput" rows="3" placeholder="例如：用模拟比较几种控制图对小偏移的检测速度（Ctrl 或 ⌘ + 回车发送）"></textarea>
     <label class="check"><input type="checkbox" id="aiRawRows"> 这次提问允许 AI 查看原始数据行（每次最多 50 行；不勾选时只发每列的摘要统计）</label>
     <details class="small" id="aiOutgoing"><summary>发送前看看：哪些内容会离开这台电脑</summary><div id="aiOutgoingBody"></div></details>

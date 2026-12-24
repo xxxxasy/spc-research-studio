@@ -98,7 +98,7 @@ async function dockSend() {
   const input = $("dockInput"), btn = $("dockSend"), msg = $("dockMsg");
   const text = input.value.trim();
   if (!text || DOCK_BUSY) return;
-  if (typeof AI_STATUS !== "undefined" && AI_STATUS && !AI_STATUS.has_key) {
+  if (typeof AI_STATUS !== "undefined" && AI_STATUS && !AI_STATUS.has_key && AI_STATUS.key_required !== false) {   // 本机模型服务不需要密钥
     msg.className = "msg err"; msg.textContent = tr("请先在“AI 助手”页填写服务、模型名和 API 密钥。");
     return;
   }

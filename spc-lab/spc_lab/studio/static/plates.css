@@ -308,3 +308,33 @@ input[type=file]::file-selector-button { font:inherit; font-size:13px; border:1p
 .panel.paper-outline .pu-head button { width:auto; margin:0; flex:none; }
 .panel .paper-fmt { display:grid; margin:0; }
 #paperExport .paper-note label { display:inline; margin:0; }
+/* ---------------------------------------------------------------- AI 对话：像实验记录一样，问题作标题、回答作正文，不用气泡 */
+.chat { gap:0; max-height:none; } .dockchat { max-height:46vh; }
+#aiLog { max-height:68vh; }
+.bubble { max-width:100%; border-radius:0; padding:0; }
+.bubble.user { align-self:stretch; background:none; border-top:1px solid var(--rule); padding:14px 0 6px; font-family:var(--font-serif); font-size:19px; line-height:1.45; font-weight:700; color:var(--text-strong); }
+.bubble.user:first-child { border-top:0; padding-top:0; }
+.bubble.ai { align-self:stretch; background:none; border:0; padding:0 0 18px; font-size:15px; line-height:1.75; max-width:46em; }
+.dock .bubble.user { font-size:16px; } .dock .bubble.ai { font-size:14px; }
+.bubble .note { color:var(--text-muted); }
+.steps { margin-top:12px; border-bottom:1px solid var(--rule); }
+.steps .stepshead { margin:0; padding:0 0 6px; font-size:13px; color:var(--text-muted); border-bottom:1px solid var(--rule); }
+.steps details.step { margin:0; border-bottom:1px solid var(--border); padding:0; } .steps details.step:last-child { border-bottom:0; }
+.steps details.step > summary { display:flex; align-items:baseline; gap:10px; padding:7px 0; cursor:pointer; list-style:none; font-size:14px; }
+.steps details.step > summary::-webkit-details-marker { display:none; }
+.steps .stepno { font-variant-numeric:tabular-nums; color:var(--text-muted); min-width:1.4em; } .steps .stepst { margin-left:auto; font-size:13px; color:var(--text-muted); }
+.steps .step.bad .stepst { color:var(--danger); font-weight:600; }
+.steps details.step > summary:hover b { text-decoration:underline; text-underline-offset:3px; }
+.steps pre { border:0; background:var(--surface-sunken); padding:8px 10px; margin:4px 0 10px; }
+/* 删除确认框：唯一用朱红框线的地方，和其他内容分得开 */
+.insight.aidelbox, .insight.warn.aidelbox { border:1px solid var(--danger); padding:14px 16px 12px; margin:14px 0 4px; white-space:normal; max-width:46em; }
+.aidelbox > b { display:block; font-size:15px; color:var(--text-strong); margin-bottom:4px; }
+.aidelbox .aidellist { list-style:none; margin:8px 0 10px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); }
+.aidelbox .aidellist li { padding:7px 0; border-bottom:1px solid var(--border); } .aidelbox .aidellist li:last-child { border-bottom:0; }
+.aidelbox .actions { margin-top:12px; }
+.aidelbox button.aidelok { background:var(--danger); border-color:var(--danger); color:var(--text-on-accent); }
+.aidelbox button.aidelok:disabled { opacity:.45; }
+.insight.aidelbox.aideldone { border-color:var(--border-strong); opacity:1; }
+.aidelbox.aideldone .actions { display:none; }
+.examples button { text-align:left; line-height:1.5; }
+#tab-ai .chat:has(.bubble) ~ .examples { display:none; }
