@@ -92,7 +92,8 @@ class TiesKeptTests(unittest.TestCase):
                              "n_cal": 200, "charts": [C.LABELED_CHARTS[0]]})
         finally:
             IsolationForestChart.fit = old
-        U = caught[0]
+        # 先有一次在模拟在控过程上的训练（500 行，建图时做的），带标签的第一阶段训练是 300 行的那一次
+        U = [c for c in caught if c.shape[0] == C.PHASE1][0]
         self.assertEqual(U.shape, raw.shape)
         for j in range(raw.shape[1]):
             self.assertEqual(len(np.unique(U[:, j])), len(np.unique(raw[:, j])), C.COLS[j])
