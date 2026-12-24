@@ -1,0 +1,29 @@
+[
+ {
+  "id": "F0801",
+  "status": "有问题",
+  "step": "英文界面做交叉 R&R，看整页文字",
+  "want": "没有中文（数据里的中文列名、操作员名除外）",
+  "got": "['一键导出本页全部图表和数据', '含 PDF', '放大', '放大', '放大', '放大', '放大']",
+  "shot": "test_g3_msa_english_en_--01-英文-RR.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0801",
+  "status": "有问题",
+  "step": "英文界面看 aria-label / title / placeholder",
+  "want": "没有中文",
+  "got": "['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']",
+  "shot": "test_g3_msa_english_en_--01-英文-RR.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0761",
+  "status": "通过",
+  "step": "英文界面看下拉选项",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_msa_english_en_--01-英文-RR.png",
+  "lang": "en"
+ }
+]

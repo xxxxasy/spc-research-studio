@@ -1,0 +1,380 @@
+[
+ {
+  "id": "F0607",
+  "status": "通过",
+  "step": "逐个选“预设场景”的每一项",
+  "want": "每个预设都写出说明、带至少 1 张控制图",
+  "got": "12 个预设；问题：[]",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0608",
+  "status": "通过",
+  "step": "过程模型选 AR(1)",
+  "want": "出现 φ 输入框",
+  "got": "φ 可见=True",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0609",
+  "status": "通过",
+  "step": "过程模型选 AR(1)",
+  "want": "出现 φ 输入框",
+  "got": "φ 可见=True",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0608",
+  "status": "通过",
+  "step": "过程模型改回独立同分布",
+  "want": "φ 输入框隐藏",
+  "got": "φ 可见=False",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0610",
+  "status": "通过",
+  "step": "噪声分布依次选 t、伽马、对数正态、正态",
+  "want": "各自的参数框出现，选回正态后隐藏",
+  "got": "{'t': True, 'gamma': True, 'lognormal': True}",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0611",
+  "status": "通过",
+  "step": "噪声分布依次选 t、伽马、对数正态、正态",
+  "want": "各自的参数框出现，选回正态后隐藏",
+  "got": "{'t': True, 'gamma': True, 'lognormal': True}",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0612",
+  "status": "通过",
+  "step": "噪声分布依次选 t、伽马、对数正态、正态",
+  "want": "各自的参数框出现，选回正态后隐藏",
+  "got": "{'t': True, 'gamma': True, 'lognormal': True}",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0613",
+  "status": "通过",
+  "step": "噪声分布依次选 t、伽马、对数正态、正态",
+  "want": "各自的参数框出现，选回正态后隐藏",
+  "got": "{'t': True, 'gamma': True, 'lognormal': True}",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0614",
+  "status": "通过",
+  "step": "变量个数 p 填 3",
+  "want": "出现相关系数 ρ、相关结构、均值偏移方向",
+  "got": "可见=True",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0615",
+  "status": "通过",
+  "step": "变量个数 p 填 3",
+  "want": "出现相关系数 ρ、相关结构、均值偏移方向",
+  "got": "可见=True",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0616",
+  "status": "通过",
+  "step": "变量个数 p 填 3",
+  "want": "出现相关系数 ρ、相关结构、均值偏移方向",
+  "got": "可见=True",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0617",
+  "status": "通过",
+  "step": "变量个数 p 填 3",
+  "want": "出现相关系数 ρ、相关结构、均值偏移方向",
+  "got": "可见=True",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0623",
+  "status": "通过",
+  "step": "p 改成 3（没手动改过目标 ARL₀）",
+  "want": "目标 ARL₀ 自动变成多元默认 200",
+  "got": "目标 ARL₀ = 200",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0623",
+  "status": "通过",
+  "step": "p 改回 1",
+  "want": "目标 ARL₀ 回到单变量默认 370",
+  "got": "目标 ARL₀ = 370",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0618",
+  "status": "通过",
+  "step": "故障类型依次选 无故障 / 线性漂移 / 均值偏移",
+  "want": "无故障时隐藏 δ、τ；漂移显示漂移周期；均值偏移显示 δ、τ",
+  "got": "无故障时 δ 隐藏=True，漂移周期可见=True",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0619",
+  "status": "通过",
+  "step": "故障类型依次选 无故障 / 线性漂移 / 均值偏移",
+  "want": "无故障时隐藏 δ、τ；漂移显示漂移周期；均值偏移显示 δ、τ",
+  "got": "无故障时 δ 隐藏=True，漂移周期可见=True",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0620",
+  "status": "通过",
+  "step": "故障类型依次选 无故障 / 线性漂移 / 均值偏移",
+  "want": "无故障时隐藏 δ、τ；漂移显示漂移周期；均值偏移显示 δ、τ",
+  "got": "无故障时 δ 隐藏=True，漂移周期可见=True",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0621",
+  "status": "通过",
+  "step": "故障类型依次选 无故障 / 线性漂移 / 均值偏移",
+  "want": "无故障时隐藏 δ、τ；漂移显示漂移周期；均值偏移显示 δ、τ",
+  "got": "无故障时 δ 隐藏=True，漂移周期可见=True",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0622",
+  "status": "通过",
+  "step": "点“＋ 加一个控制图”再点新行的删除",
+  "want": "多一行、删掉后恢复",
+  "got": "3 → 4 → 3",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "H129",
+  "status": "通过",
+  "step": "看第 4 步控制图下拉框",
+  "want": "名称不超出边框（或有悬停全名）",
+  "got": "超出=False，title=Shewhart",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0625",
+  "status": "通过",
+  "step": "序列长度 300、δ=1.5、τ=100，点“生成数据并画控制图”",
+  "want": "出汇总表（3 张图）和数据图、每张图的统计量图",
+  "got": "提示“控制限按目标 ARL₀ 用蒙特卡洛校准（同一过程、无故障）；这只是一条路径，报警早晚有偶然性，比较方法请看蒙特卡洛 ARL。”，表 [['控制图', '控制限 h', '第一次报警', '报警点数', '检测延迟'], ['Shewhart 单值/均值图', '3.006', '109', '11', '10'], ['EWMA（λ=0.1）', '2.700', '106', '193', '7'], ['CUSUM（k=0.5）', '4.752', '104', '197', '5']]",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0626",
+  "status": "通过",
+  "step": "序列长度 300、δ=1.5、τ=100，点“生成数据并画控制图”",
+  "want": "出汇总表（3 张图）和数据图、每张图的统计量图",
+  "got": "提示“控制限按目标 ARL₀ 用蒙特卡洛校准（同一过程、无故障）；这只是一条路径，报警早晚有偶然性，比较方法请看蒙特卡洛 ARL。”，表 [['控制图', '控制限 h', '第一次报警', '报警点数', '检测延迟'], ['Shewhart 单值/均值图', '3.006', '109', '11', '10'], ['EWMA（λ=0.1）', '2.700', '106', '193', '7'], ['CUSUM（k=0.5）', '4.752', '104', '197', '5']]",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0626",
+  "status": "通过",
+  "step": "单条路径的 Shewhart 控制限 h",
+  "want": "1/(2Φ(−h)) 与目标 370 相差不超过 12%（路径演示的校准是蒙特卡洛）",
+  "got": "h = 3.006，按 h 算的 ARL₀ = 377.77333161582425",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0626",
+  "status": "通过",
+  "step": "汇总表的检测延迟",
+  "want": "检测延迟 = 第一次报警 − τ + 1",
+  "got": "[['Shewhart 单值/均值图', '3.006', '109', '11', '10'], ['EWMA（λ=0.1）', '2.700', '106', '193', '7'], ['CUSUM（k=0.5）', '4.752', '104', '197', '5']]",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H154",
+  "status": "通过",
+  "step": "看单条路径的智能解读",
+  "want": "不露内部图名（EWMA(lambda=0.1,steady) 这类）",
+  "got": "解读里出现 []：智能解读\n达标\n按计算结果套用固定规则生成，不联网\n这条数据上 CUSUM（k=0.5） 最先发现故障（延迟 5 个点）。\n主要发现\nShewhart 单值/均值图：第 109 点报警，故障开始后第 10 个点发现。\nEWMA（λ=0.1）：第 106 点报警，故障开始后第 7 个点发现。\nCUSUM（k=0.5）：第 104 点报警，故障开始后第 5 个点发现。\n注意事项\n这只是一条随机路径，报",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0660",
+  "status": "通过",
+  "step": "看结果区的图",
+  "want": "“模拟数据”图 + 每张控制图一张",
+  "got": "['模拟数据', 'Shewhart 单值/均值图', 'EWMA（λ=0.1）', 'CUSUM（k=0.5）']",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0660",
+  "status": "通过",
+  "step": "“模拟数据”图右上角“导出 ▾”依次导出 SVG、PNG 300 dpi、PDF 300 dpi",
+  "want": "三个文件都下载下来、文件头正确",
+  "got": "{'svg': '', 'png': '', 'pdf': ''}",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H127",
+  "status": "通过",
+  "step": "“模拟数据”图右上角“导出 ▾”依次导出 SVG、PNG 300 dpi、PDF 300 dpi",
+  "want": "三个文件都下载下来、文件头正确",
+  "got": "{'svg': '', 'png': '', 'pdf': ''}",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0627",
+  "status": "通过",
+  "step": "点“下载这条数据（CSV）”",
+  "want": "第一行写过程、故障、种子 4242 和控制限；300 行数据，列 t、x 和 3 张图的统计量",
+  "got": "文件 spc_simulated_path.csv，第一行“# 过程 iid; 故障 mean_shift(delta=1.5),tau=100; 种子 4242; 控制限 Shewhart=3.0057 EWMA(lambda=0.1,steady)=2.7004 CUSUM(k=0.5)=4.7”，表头 ['t', 'x', 'Shewhart', 'EWMA(lambda=0.1,steady)', 'CUSUM(k=0.5)']，数据 300 行",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H149",
+  "status": "通过",
+  "step": "生成后把种子改成 777、不重算，再看结果区和 CSV",
+  "want": "结果标“旧结果”；CSV 不可下载，或下载的仍写生成时的种子 4242",
+  "got": "旧结果提示={'note': True, 'dim': True, 'add_disabled': True, 'text': '旧结果：参数已改，尚未重算。\\n点这里重算'}，CSV 不可点=True，CSV 第一行“（按钮已不可点）”",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0624",
+  "status": "通过",
+  "step": "生成后把种子改成 777、不重算，再看结果区和 CSV",
+  "want": "结果标“旧结果”；CSV 不可下载，或下载的仍写生成时的种子 4242",
+  "got": "旧结果提示={'note': True, 'dim': True, 'add_disabled': True, 'text': '旧结果：参数已改，尚未重算。\\n点这里重算'}，CSV 不可点=True，CSV 第一行“（按钮已不可点）”",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0628",
+  "status": "通过",
+  "step": "点“存为数据集”",
+  "want": "提示已存为数据集（300 行）",
+  "got": "已存为数据集“模拟：iid，mean_shift(delta=1.5),tau=100”（300 行），可在“数据”“控制图”“过程能力”“假设检验”页使用。",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0628",
+  "status": "通过",
+  "step": "到“数据”页找刚存的数据集",
+  "want": "列表里有这个数据集",
+  "got": "找“模拟：iid，mean_shift(delta=1.5),tau=100”：True",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0669",
+  "status": "通过",
+  "step": "只点开折叠区“过程结构图示”",
+  "want": "展开后有相关热图 / 自相关 / 分布形状图",
+  "got": "2 张图",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0670",
+  "status": "通过",
+  "step": "点开折叠区“故障预览”",
+  "want": "展开后画出有故障与无故障的样本路径",
+  "got": "1 张图",
+  "shot": "test_g3_sim_settings_and_path--01-单条路径.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0671",
+  "status": "通过",
+  "step": "多元预设下点开“故障前后的相关热图”",
+  "want": "展开后有两张热图",
+  "got": "符合",
+  "shot": "test_g3_sim_settings_and_path--02-折叠区.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0659",
+  "status": "通过",
+  "step": "多元 p=3 预设，生成单条路径",
+  "want": "画出“模拟数据 x1/x2/x3”三张图",
+  "got": "['模拟数据 x1', '模拟数据 x2', '模拟数据 x3', 'Hotelling T² 图', 'MEWMA 多元指数加权移动平均图', 'MCUSUM 多元累积和图（Crosier）', 'MC1 多元累积和图（Pignatiello–Runger）']",
+  "shot": "test_g3_sim_settings_and_path--02-折叠区.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0659",
+  "status": "通过",
+  "step": "“模拟数据 x1”图导出 SVG",
+  "want": "下载到 SVG 文件",
+  "got": "{'svg': ''}",
+  "shot": "test_g3_sim_settings_and_path--02-折叠区.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0674",
+  "status": "通过",
+  "step": "点页头的“用示例试一下”",
+  "want": "生成一条带故障的路径并出图",
+  "got": "出图",
+  "shot": "test_g3_sim_settings_and_path--02-折叠区.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H126",
+  "status": "通过",
+  "step": "窗口宽 1440 / 1000 / 760 像素各截图",
+  "want": "页面没有横向溢出（结果表在自己的框里滚动）",
+  "got": "页面比窗口宽出的像素：{1440: 0, 1000: 0, 760: 0}",
+  "shot": "test_g3_sim_settings_and_path--05-宽760.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H131",
+  "status": "通过",
+  "step": "窗口宽 1440 / 1000 / 760 像素各截图",
+  "want": "页面没有横向溢出（结果表在自己的框里滚动）",
+  "got": "页面比窗口宽出的像素：{1440: 0, 1000: 0, 760: 0}",
+  "shot": "test_g3_sim_settings_and_path--05-宽760.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H133",
+  "status": "通过",
+  "step": "窗口宽 1440 / 1000 / 760 像素各截图",
+  "want": "页面没有横向溢出（结果表在自己的框里滚动）",
+  "got": "页面比窗口宽出的像素：{1440: 0, 1000: 0, 760: 0}",
+  "shot": "test_g3_sim_settings_and_path--05-宽760.png",
+  "lang": "zh"
+ }
+]

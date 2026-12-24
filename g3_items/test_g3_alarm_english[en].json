@@ -1,0 +1,29 @@
+[
+ {
+  "id": "F0825",
+  "status": "有问题",
+  "step": "英文界面解释报警，看整页文字",
+  "want": "没有中文（数据里的中文除外）",
+  "got": "['一键导出本页全部图表和数据', '含 PDF', '各方法共同的在控 ARL0（T² 取 α = 1/ARL0；默认单变量 370、多变量 200）', '放大', '放大', '放大', '放大', 'Markov chain (301 states)（相对误差约 0.012%）', 'Markov chain (300 states)（相对误差约 0.003%）']",
+  "shot": "test_g3_alarm_english_en_--01-英文-报警.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0825",
+  "status": "有问题",
+  "step": "英文界面看 aria-label / title / placeholder",
+  "want": "没有中文",
+  "got": "['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=例如：入口阀关闭 = 流量下降', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']",
+  "shot": "test_g3_alarm_english_en_--01-英文-报警.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0819",
+  "status": "通过",
+  "step": "英文界面看下拉选项",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_alarm_english_en_--01-英文-报警.png",
+  "lang": "en"
+ }
+]

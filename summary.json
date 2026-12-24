@@ -1,0 +1,637 @@
+{
+ "meta": {
+  "run_number": "132",
+  "run_id": "51632145138",
+  "sha": "a83dc544a8614d3323b7e002f2853c412da9d007",
+  "ref": "claude/acceptance-int2",
+  "finished": "2026-12-24 17:18:31 UTC",
+  "totals": {
+   "通过": 19,
+   "有问题": 12,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_g3_alarm.py::test_g3_alarm_multivariate",
+   "title": "多变量（T²）：变点、变化类型、哪个变量、像哪类旧故障都和数据的真实设定一致；默认列、异常输入、在控窗口不判有变化",
+   "status": "通过",
+   "duration_s": 17.35,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:51503/favicon.ico:0",
+     "url": "http://127.0.0.1:51503/"
+    }
+   ],
+   "screenshots": [
+    "test_g3_alarm_multivariate--01-报警解释-T2.png",
+    "test_g3_alarm_multivariate--02-在控窗口.png",
+    "test_g3_alarm_multivariate--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”",
+    "故意输错时服务器按输入校验回了 5 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/alarm {\"error\": \"报警所在的行须在 301–500 之间（前 300 行是参考数据，数据共 500 行）\", \"field\": \"alarm\"} | 400 POST http://127.0.0.1:51503/api/stats/alarm {\"error\": \"报警所在的行须在 301–500 之间（前 300 行是参考数据，数据共 500 行）\", \"field\": \"alarm\"} | 400 POST http://127.0.0.1:51503/api/stats/alarm {\"error\": \"参考数据行数须在 3–20000 之间\", \"field\": \"ref_rows\"} | 400 POST http://127.0.0.1:51503/api/stats/alarm {\"error\": \"分析窗口（往前看多少个点）须在 5–1000 之间\", \"field\": \"window\"} | 400 POST http://127.0.0.1:51503/api/stats/alarm {\"error\": \"在控 ARL0 须在 10–10 万 之间\", \"field\": \"arl0\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_alarm.py::test_g3_alarm_univariate_calibration",
+   "title": "单变量 Shewhart / EWMA / CUSUM：控制限按共同 ARL0 = 370 校准，用表里的 L / h 自己算 ARL0 接近 370；多变量选单变量方法要提示",
+   "status": "通过",
+   "duration_s": 3.68,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_alarm_univariate_calibration--01-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意输错时服务器按输入校验回了 1 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/alarm {\"error\": \"Shewhart、EWMA、CUSUM 只用于单变量；多个变量请用 T²\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_alarm.py::test_g3_alarm_english[en]",
+   "title": "英文界面：可解释报警页没有残留中文",
+   "status": "有问题",
+   "duration_s": 2.88,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0825] 英文界面解释报警，看整页文字：应有 没有中文（数据里的中文除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '各方法共同的在控 ARL0（T² 取 α = 1/ARL0；默认单变量 370、多变量 200）', '放大', '放大', '放大', '放大', 'Markov chain (301 states)（相对误差约 0.012%）', 'Markov chain (300 states)（相对误差约 0.003%）']\n  - [F0825] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=例如：入口阀关闭 = 流量下降', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_alarm_english_en_--01-英文-报警.png",
+    "test_g3_alarm_english_en_--02-结束.png"
+   ],
+   "checks": [
+    "[F0825] 英文界面解释报警，看整页文字：应有 没有中文（数据里的中文除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '各方法共同的在控 ARL0（T² 取 α = 1/ARL0；默认单变量 370、多变量 200）', '放大', '放大', '放大', '放大', 'Markov chain (301 states)（相对误差约 0.012%）', 'Markov chain (300 states)（相对误差约 0.003%）']",
+    "[F0825] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=例如：入口阀关闭 = 流量下降', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_analysis.py::test_g3_analysis_normality_capability",
+   "title": "正态性（W、p 与 scipy 一致）、过程能力（Cp/Cpk/Pp/Ppk、置信区间、四种组内 σ、Box-Cox、单侧下限、目标值）、旧结果",
+   "status": "通过",
+   "duration_s": 9.33,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_analysis_normality_capability--01-正态性.png",
+    "test_g3_analysis_normality_capability--02-过程能力.png",
+    "test_g3_analysis_normality_capability--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意输错时服务器按输入校验回了 3 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/capability {\"error\": \"目标值 74 不在规格下限 8.5 和上限 12 之间，请检查是否填错（例如多打或少打了一位）\", \"field\": \"target\"} | 400 POST http://127.0.0.1:51503/api/stats/capability {\"error\": \"规格下限须小于上限\"} | 400 POST http://127.0.0.1:51503/api/stats/capability {\"error\": \"置信水平须在 0.5–0.999 之间\", \"field\": \"conf\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_analysis.py::test_g3_analysis_nonnormal_sixpack_rational_tolerance",
+   "title": "非正态能力（后台任务）、六合图、合理子组（方差分析 F 与 numpy 一致）、容差区间（k 因子与 Howe / 精确 / 非中心 t 一致）",
+   "status": "通过",
+   "duration_s": 12.14,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_analysis_nonnormal_sixpack_rational_tolerance--01-非正态能力.png",
+    "test_g3_analysis_nonnormal_sixpack_rational_tolerance--02-六合图.png",
+    "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+    "test_g3_analysis_nonnormal_sixpack_rational_tolerance--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意输错时服务器按输入校验回了 2 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/rational {\"error\": \"合理子组检验需要至少 2 个子组，且子组大小至少为 2\"} | 400 POST http://127.0.0.1:51503/api/stats/tolerance {\"error\": \"p 须在 0.5–0.9999 之间\", \"field\": \"p\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_analysis.py::test_g3_analysis_hypothesis_tests",
+   "title": "13 种假设检验：统计量、自由度、p 值与教科书公式一致；单侧界、置信水平、汇总数；异常输入",
+   "status": "通过",
+   "duration_s": 19.83,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_analysis_hypothesis_tests--01-t_检验.png",
+    "test_g3_analysis_hypothesis_tests--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意输错时服务器按输入校验回了 3 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/test {\"error\": \"列「x」有 40 个不同的数值，不是 0/1 事件列：请在“事件对应的值”里填写算作事件的值（连续测量值一般应先按规格判成合格 / 不合格再做比例检验）\", \"field\": \"event\"} | 400 POST http://127.0.0.1:51503/api/stats/test {\"error\": \"假设标准差 σ₀ 须大于 0\", \"field\": \"sigma0\"} | 400 POST http://127.0.0.1:51503/api/stats/test {\"error\": \"两组的所有值都相同，秩完全一样，无法做 Mann-Whitney 检验（两组位置没有可检出的差别）\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_analysis.py::test_g3_analysis_defaults_and_stale",
+   "title": "第一列是时间索引 t 的自相关数据：默认选测量列；换数据集后结果标旧",
+   "status": "通过",
+   "duration_s": 2.78,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_analysis_defaults_and_stale--01-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_analysis.py::test_g3_analysis_english[en]",
+   "title": "英文界面：分析页（正态性、能力、t 检验、Mann-Whitney）的文字和属性没有中文；解读和结论是英文（H220）",
+   "status": "有问题",
+   "duration_s": 4.97,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0721,F0722,H220] 英文界面依次算正态性、能力、单样本 t、Mann-Whitney：应有 整页文字（含解读、结论）没有中文；实际 {'normality/None': ['一键导出本页全部图表和数据', '含 PDF', '放大'], 'capability/None': ['一键导出本页全部图表和数据', '含 PDF', '过程能力：diameter', '放大', '均值 10.0056，n = 125。组内标准差：平均移动极差 MR̄ / 1.128。Ppk 的 95% 置信区间 [0.9642, 1.2650]，Pp [1.0990, 1.4110]。', '卡方，ν = 75.2', 'Bissell 正态近似，N = 125，ν = 75.2', '卡方，ν = 124', 'Bissell 正态近似，ν = 124'], 'test/t_one': ['一键导出本页全部图表和数据', '含 PDF', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。'], 'test/mann_whitney': ['一键导出本页全部图表和数据', '含 PDF', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。']}\n  - [F0735] 英文界面看属性（placeholder、title、aria-label）：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_analysis_english_en_--01-英文-normality-None.png",
+    "test_g3_analysis_english_en_--02-英文-capability-None.png",
+    "test_g3_analysis_english_en_--03-英文-test-t_one.png",
+    "test_g3_analysis_english_en_--04-英文-test-mann_whitney.png",
+    "test_g3_analysis_english_en_--05-结束.png"
+   ],
+   "checks": [
+    "[F0721,F0722,H220] 英文界面依次算正态性、能力、单样本 t、Mann-Whitney：应有 整页文字（含解读、结论）没有中文；实际 {'normality/None': ['一键导出本页全部图表和数据', '含 PDF', '放大'], 'capability/None': ['一键导出本页全部图表和数据', '含 PDF', '过程能力：diameter', '放大', '均值 10.0056，n = 125。组内标准差：平均移动极差 MR̄ / 1.128。Ppk 的 95% 置信区间 [0.9642, 1.2650]，Pp [1.0990, 1.4110]。', '卡方，ν = 75.2', 'Bissell 正态近似，N = 125，ν = 75.2', '卡方，ν = 124', 'Bissell 正态近似，ν = 124'], 'test/t_one': ['一键导出本页全部图表和数据', '含 PDF', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。'], 'test/mann_whitney': ['一键导出本页全部图表和数据', '含 PDF', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。']}",
+    "[F0735] 英文界面看属性（placeholder、title、aria-label）：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_cases.py::test_g3_cases_builtin_and_rerun",
+   "title": "内置真实数据卡片 → 一键案例分析（I-MR 限和 numpy 一致）→ 改设置重新分析（折叠框不收起、标题跟着改、非法输入）→ 约瑟夫森案例的欠离散提示",
+   "status": "有问题",
+   "duration_s": 7.7,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0714] 点“用这个数据做案例分析”后看“案例分析：…”概要面板：应有 概要（数据、第一阶段、控制图、诊断、改设置）直接显示；实际 概要面板是收起的，只露出标题，要点标题旁的箭头才看得到"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_cases_builtin_and_rerun--01-卡片列表.png",
+    "test_g3_cases_builtin_and_rerun--02-热流计案例-刚出结果.png",
+    "test_g3_cases_builtin_and_rerun--03-热流计案例.png",
+    "test_g3_cases_builtin_and_rerun--04-重新分析.png",
+    "test_g3_cases_builtin_and_rerun--05-约瑟夫森.png",
+    "test_g3_cases_builtin_and_rerun--06-结束.png"
+   ],
+   "checks": [
+    "[F0714] 点“用这个数据做案例分析”后看“案例分析：…”概要面板：应有 概要（数据、第一阶段、控制图、诊断、改设置）直接显示；实际 概要面板是收起的，只露出标题，要点标题旁的箭头才看得到"
+   ],
+   "notes": [
+    "故意输错时服务器按输入校验回了 1 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/case/run {\"error\": \"第一阶段点数须在 2–195 之间（本数据共 195 个点；填 195 表示全部用来估计控制限，没有第二阶段（监控段）；要留监控段请填 194 以下）\", \"field\": \"phase1\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_cases.py::test_g3_cases_catalog",
+   "title": "公开数据集目录：展开、分组计数、“载入”仓库里的数据、链接都是 https；“下载到我的电脑”不在 CI 里真下载（要连外网官方源）",
+   "status": "通过",
+   "duration_s": 3.57,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_cases_catalog--01-目录.png",
+    "test_g3_cases_catalog--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_cases.py::test_g3_cases_english[en]",
+   "title": "英文界面：真实数据集页（卡片、案例结果、目录）没有残留中文",
+   "status": "有问题",
+   "duration_s": 3.96,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0714] 英文界面做一次案例分析、展开目录，看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', 'Case study: 内置：热流计校准系数（NIST 实测）']\n  - [F0714] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_cases_english_en_--01-英文-真实数据.png",
+    "test_g3_cases_english_en_--02-结束.png"
+   ],
+   "checks": [
+    "[F0714] 英文界面做一次案例分析、展开目录，看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', 'Case study: 内置：热流计校准系数（NIST 实测）']",
+    "[F0714] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_cmp.py::test_g3_cmp_simulation",
+   "title": "蒙特卡洛对比：多元 T² 的 h、在控表、各偏移表、故障定位、曲线导出、CSV、偏移网格按钮、旧结果",
+   "status": "通过",
+   "duration_s": 9.88,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_cmp_simulation--01-对比-蒙特卡洛.png",
+    "test_g3_cmp_simulation--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_cmp.py::test_g3_cmp_labeled",
+   "title": "带故障标签的数据集：默认列、同列两用拦截、第一阶段行数、评价点数与故障段数、两种校准、结果标题",
+   "status": "通过",
+   "duration_s": 11.42,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_cmp_labeled--01-对比-带标签.png",
+    "test_g3_cmp_labeled--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_cmp.py::test_g3_cmp_english[en]",
+   "title": "英文界面：多图对比页没有残留中文",
+   "status": "有问题",
+   "duration_s": 3.7,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0704] 英文界面对比后看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '参与对比的控制图（在上方“过程、故障与控制图”面板里可直接修改）：Shewhart、EWMA λ=0.1、CUSUM k=0.5；过程：单变量，故障类型：Mean shift x+δ，目标 ARL₀ = 370。', '放大', 'CED ± 误差', '+34.428 ± 1.68（显著）', '+0.139 ± 0.14（不显著）', 'CED、SDRL 和延迟中位数都从故障起点（第 100 个点）算起，只计故障开始之后才报警的运行；“报警时刻中位数”从第 1 个点算起，包括故障前就误报的运行。']\n  - [F0689] 英文界面看属性（placeholder 等）：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_cmp_english_en_--01-英文-对比.png",
+    "test_g3_cmp_english_en_--02-结束.png"
+   ],
+   "checks": [
+    "[F0704] 英文界面对比后看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '参与对比的控制图（在上方“过程、故障与控制图”面板里可直接修改）：Shewhart、EWMA λ=0.1、CUSUM k=0.5；过程：单变量，故障类型：Mean shift x+δ，目标 ARL₀ = 370。', '放大', 'CED ± 误差', '+34.428 ± 1.68（显著）', '+0.139 ± 0.14（不显著）', 'CED、SDRL 和延迟中位数都从故障起点（第 100 个点）算起，只计故障开始之后才报警的运行；“报警时刻中位数”从第 1 个点算起，包括故障前就误报的运行。']",
+    "[F0689] 英文界面看属性（placeholder 等）：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_forecast.py::test_g3_forecast_arima_regression",
+   "title": "ARIMA 自动定阶（平稳 AR(1) 应选 (1,0,0)）、手动阶数、趋势回归（R² 和预测值与 numpy 一致）、默认列、异常输入、旧结果",
+   "status": "通过",
+   "duration_s": 21.24,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+    "test_g3_forecast_arima_regression--02-趋势回归.png",
+    "test_g3_forecast_arima_regression--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意输错时服务器按输入校验回了 3 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/forecast {\"error\": \"只用最后几个点须在 4–20000 之间\", \"field\": \"last\"} | 400 POST http://127.0.0.1:51503/api/stats/forecast {\"error\": \"预测区间置信水平须在 0.5–0.999 之间\", \"field\": \"level\"} | 400 POST http://127.0.0.1:51503/api/stats/forecast {\"error\": \"周期须在 2–366 之间\", \"field\": \"period\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_forecast.py::test_g3_forecast_hw_gm",
+   "title": "指数平滑（自动 / 手动平滑系数 / 乘法季节）和灰色模型 GM(1,1)（发展系数、预测值与教材算法一致，精度等级和检查项一致）；MAPE 在数据接近 0 时要提醒",
+   "status": "通过",
+   "duration_s": 6.76,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_forecast_hw_gm--01-HW-自动.png",
+    "test_g3_forecast_hw_gm--02-GM11.png",
+    "test_g3_forecast_hw_gm--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意输错时服务器按输入校验回了 1 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/forecast {\"error\": \"alpha 须在 0 和 1 之间\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_forecast.py::test_g3_forecast_english[en]",
+   "title": "英文界面：预测页（ARIMA 结果）没有残留中文",
+   "status": "有问题",
+   "duration_s": 3.83,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0851] 英文界面做 ARIMA，看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '放大', '放大', '放大', '放大']\n  - [F0851] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']\n  - [F0848] 英文界面置信水平填 1：应有 英文报错；实际 预测区间置信水平须在 0.5–0.999 之间"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_forecast_english_en_--01-英文-预测.png",
+    "test_g3_forecast_english_en_--02-结束.png"
+   ],
+   "checks": [
+    "[F0851] 英文界面做 ARIMA，看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '放大', '放大', '放大', '放大']",
+    "[F0851] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']",
+    "[F0848] 英文界面置信水平填 1：应有 英文报错；实际 预测区间置信水平须在 0.5–0.999 之间"
+   ],
+   "notes": [
+    "故意输错时服务器按输入校验回了 1 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/forecast {\"error\": \"预测区间置信水平须在 0.5–0.999 之间\", \"field\": \"level\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_msa.py::test_g3_msa_hotelling_pca",
+   "title": "Hotelling T²（第二阶段 / 第一阶段）与 PCA 监控：控制限、超限数、贡献变量、主成分个数和独立计算一致；默认不选序号列",
+   "status": "通过",
+   "duration_s": 11.71,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+    "test_g3_msa_hotelling_pca--02-PCA.png",
+    "test_g3_msa_hotelling_pca--03-常数列.png",
+    "test_g3_msa_hotelling_pca--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意输错时服务器按输入校验回了 4 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/t2 {\"error\": \"主成分个数须在 1–2 之间\", \"field\": \"n_components\"} | 400 POST http://127.0.0.1:51503/api/stats/t2 {\"error\": \"请选择 2–30 个变量列\"} | 400 POST http://127.0.0.1:51503/api/stats/t2 {\"error\": \"请选择 2–30 个变量列\"} | 400 POST http://127.0.0.1:51503/api/stats/t2 {\"error\": \"变量「x」在参考数据里没有波动\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_msa.py::test_g3_msa_gage",
+   "title": "交叉 / 嵌套量具 R&R：默认列按角色、方差分量和 ndc 与 AIAG ANOVA 法独立计算一致、公差 0 拦截并标旧、嵌套用交叉数据要提醒",
+   "status": "通过",
+   "duration_s": 9.13,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_msa_gage--01-RR-交叉.png",
+    "test_g3_msa_gage--02-嵌套RR.png",
+    "test_g3_msa_gage--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意输错时服务器按输入校验回了 1 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/gage {\"error\": \"公差须为正数（规格上限 − 下限）\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_msa.py::test_g3_msa_attr_linearity_type1_glm",
+   "title": "属性一致性（一致率、κ、样品太少的提醒）、线性与偏倚、类型 1（Cg / Cgk）、两因子方差分析：数字和独立计算一致",
+   "status": "通过",
+   "duration_s": 17.16,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_msa_attr_linearity_type1_glm--01-属性一致性.png",
+    "test_g3_msa_attr_linearity_type1_glm--02-线性偏倚.png",
+    "test_g3_msa_attr_linearity_type1_glm--03-类型1.png",
+    "test_g3_msa_attr_linearity_type1_glm--04-方差分析.png",
+    "test_g3_msa_attr_linearity_type1_glm--05-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意输错时服务器按输入校验回了 4 次 400（带中文说明），不算浏览器报错：400 POST http://127.0.0.1:51503/api/stats/attribute {\"error\": \"有序分析要求评级是数字（例如 1–5 分）\"} | 400 POST http://127.0.0.1:51503/api/stats/attribute {\"error\": \"置信水平须在 0.5–0.999 之间\", \"field\": \"conf\"} | 400 POST http://127.0.0.1:51503/api/stats/gage_type1 {\"error\": \"公差须为正数\"} | 400 POST http://127.0.0.1:51503/api/stats/glm {\"error\": \"显著性水平 α 须在 0.001–0.2 之间\", \"field\": \"alpha\"}"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_msa.py::test_g3_msa_english[en]",
+   "title": "英文界面：多元与测量页（T² 和量具 R&R 结果）没有残留中文",
+   "status": "有问题",
+   "duration_s": 2.76,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0801] 英文界面做交叉 R&R，看整页文字：应有 没有中文（数据里的中文列名、操作员名除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '放大', '放大', '放大', '放大', '放大']\n  - [F0801] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_msa_english_en_--01-英文-RR.png",
+    "test_g3_msa_english_en_--02-结束.png"
+   ],
+   "checks": [
+    "[F0801] 英文界面做交叉 R&R，看整页文字：应有 没有中文（数据里的中文列名、操作员名除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '放大', '放大', '放大', '放大', '放大']",
+    "[F0801] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_sim.py::test_g3_sim_settings_and_path",
+   "title": "模拟与 ARL：预设、过程 / 故障 / 控制图设置，单条路径演示、CSV、存为数据集、图导出、折叠区、页面宽度",
+   "status": "通过",
+   "duration_s": 11.05,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_sim_settings_and_path--01-单条路径.png",
+    "test_g3_sim_settings_and_path--02-折叠区.png",
+    "test_g3_sim_settings_and_path--03-宽1440.png",
+    "test_g3_sim_settings_and_path--04-宽1000.png",
+    "test_g3_sim_settings_and_path--05-宽760.png",
+    "test_g3_sim_settings_and_path--06-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_sim.py::test_g3_sim_mc_known",
+   "title": "蒙特卡洛 ARL（已知参数）：h 与失控 ARL 和精确公式 / 马尔可夫链对照；进度与取消；非法输入；循环稳态口径；旧结果",
+   "status": "有问题",
+   "duration_s": 11.71,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0643] 看蒙特卡洛算完后的状态栏：应有 过程和故障用界面上的中文名（独立同分布、均值偏移），不露内部代码；实际 状态栏“用时 1.12 秒 · 过程 iid · 故障 mean_shift · 协议哈希 2644c5f2eb61”里有 ['iid', 'mean_shift', '协议哈希']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_sim_mc_known--01-蒙特卡洛-取消.png",
+    "test_g3_sim_mc_known--02-蒙特卡洛-表.png",
+    "test_g3_sim_mc_known--03-结束.png"
+   ],
+   "checks": [
+    "[F0643] 看蒙特卡洛算完后的状态栏：应有 过程和故障用界面上的中文名（独立同分布、均值偏移），不露内部代码；实际 状态栏“用时 1.12 秒 · 过程 iid · 故障 mean_shift · 协议哈希 2644c5f2eb61”里有 ['iid', 'mean_shift', '协议哈希']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_sim.py::test_g3_sim_estimated_and_phase1",
+   "title": "估计参数模式：第一阶段设置、AARL 调整限的“按构造”说明与独立验证、失控 AARL；第一阶段样本量建议；全部失败时按失败处理",
+   "status": "有问题",
+   "duration_s": 8.31,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H137,H145] 看 AARL 调整限的 AARL₀：应有 调整到 AARL = 目标后，表里的 AARL₀ 在 370 的 3 倍标准误以内；实际 302.6 ± 22.3"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_sim_estimated_and_phase1--01-估计参数.png",
+    "test_g3_sim_estimated_and_phase1--02-样本量建议.png",
+    "test_g3_sim_estimated_and_phase1--03-结束.png"
+   ],
+   "checks": [
+    "[H137,H145] 看 AARL 调整限的 AARL₀：应有 调整到 AARL = 目标后，表里的 AARL₀ 在 370 的 3 倍标准误以内；实际 302.6 ± 22.3"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_sim.py::test_g3_sim_vsi",
+   "title": "VSI / VSS：Shewhart X̄ 的 h 与固定方案 ARL 和公式对照；EWMA；蒙特卡洛核对；非法输入；改种子标旧",
+   "status": "通过",
+   "duration_s": 6.46,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_sim_vsi--01-VSI.png",
+    "test_g3_sim_vsi--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_sim.py::test_g3_sim_paper_figures",
+   "title": "论文图面板：默认几种图、热图与调参曲线、导出、清空、非法偏移",
+   "status": "有问题",
+   "duration_s": 7.06,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0661,F0663,F0664,F0665,F0666] 按标签文字找论文图面板的输入框：应有 每个输入框都和自己的标签关联（label for）；实际 没有关联标签的框：['sfDeltas', 'sfPrec', 'sfHeat', 'sfTune', 'sfRlDelta', 'sfTaus', 'sfDelayDelta']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_sim_paper_figures--01-论文图.png",
+    "test_g3_sim_paper_figures--02-结束.png"
+   ],
+   "checks": [
+    "[F0661,F0663,F0664,F0665,F0666] 按标签文字找论文图面板的输入框：应有 每个输入框都和自己的标签关联（label for）；实际 没有关联标签的框：['sfDeltas', 'sfPrec', 'sfHeat', 'sfTune', 'sfRlDelta', 'sfTaus', 'sfDelayDelta']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_sim.py::test_g3_sim_multivariate_t2_and_gamma",
+   "title": "4 变量 T² 在 ARL₀ = 200 时的控制限 = χ²₀.₉₉₅(4)；伽马噪声下 EWMA / CUSUM 不报看不懂的错",
+   "status": "通过",
+   "duration_s": 4.74,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_sim_multivariate_t2_and_gamma--01-T2-p4.png",
+    "test_g3_sim_multivariate_t2_and_gamma--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_sim.py::test_g3_sim_english[en]",
+   "title": "英文界面：模拟与 ARL 页的文字、下拉选项、aria-label / title / placeholder 没有残留中文；结果区和报错也是英文",
+   "status": "有问题",
+   "duration_s": 5.32,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0607] 英文界面运行单条路径、蒙特卡洛和 VSI 后看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '最经典的对比：小偏移下 EWMA、CUSUM 比 Shewhart 快得多。', '控制限按目标 ARL₀ 用蒙特卡洛校准（同一过程、无故障）；这只是一条路径，报警早晚有偶然性，比较方法请看蒙特卡洛 ARL。', '放大', '放大', '放大', '放大', '达标（±36.2）', '达标（±33.9）', '达标（±35.1）', \"粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。 Pass rule: |ARL₀ − target| ≤ max(5% × target, 3 × SE); for target 370 that is at least ±18.5, widened to ±3·SE when the SE is larger. ARL₀ comes from independent validation and SE combines validation and calibration error. The Simulation & ARL page and the shift sweep use the same rule. The brackets give each chart's actual pass band.\", '统计量落在中心区（|z| ≤ w）时下一个样本用长间隔 d1、小样本 n1；落在警戒区（w < |z| ≤ h）时用短间隔 d2、大样本 n2。\\n      与固定间隔（每 1 个时间单位抽 n0 个）的同一控制图比较 ATS、AATS。独立正态过程、均值偏移 δ（单个观测的 σ 为单位）。', 'h = 3.0000 · w = 0.670 · d1 = 1.9055，d2 = 0.100 · n1 = 5，n2 = 5（固定方案 n0 = 5） · 在控时平均间隔 1.000、平均样本量 5', '控制限 h = 3.0000 使在控 ANSS = 370.4（各档在控分布相同，h 与 d、n 无关）']\n  - [F0622] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=通过带 ±36.2', 'title=通过带 ±33.9', 'title=通过带 ±35.1']\n  - [F0608] 英文界面看各下拉框的选项：应有 没有中文；实际 ['独立正态 · 均值小偏移', '独立正态 · 偏移大小未知', '独立正态 · 在控（无故障）', '强自相关 AR(1) φ=0.8 · 均值偏移', '厚尾 t(4) · 均值偏移', '右偏 伽马(k=2) · 均值偏移', '对数正态 · 方差增大', '独立正态 · 标准差放大', '独立正态 · 渐进漂移', '多元正态 p=3 · 均值偏移', '高维强相关 p=10 · 单变量偏移（PCA）', '机器学习控制图 vs MEWMA（p=3）']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_sim_english_en_--01-英文-模拟页.png",
+    "test_g3_sim_english_en_--02-结束.png"
+   ],
+   "checks": [
+    "[F0607] 英文界面运行单条路径、蒙特卡洛和 VSI 后看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '最经典的对比：小偏移下 EWMA、CUSUM 比 Shewhart 快得多。', '控制限按目标 ARL₀ 用蒙特卡洛校准（同一过程、无故障）；这只是一条路径，报警早晚有偶然性，比较方法请看蒙特卡洛 ARL。', '放大', '放大', '放大', '放大', '达标（±36.2）', '达标（±33.9）', '达标（±35.1）', \"粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。 Pass rule: |ARL₀ − target| ≤ max(5% × target, 3 × SE); for target 370 that is at least ±18.5, widened to ±3·SE when the SE is larger. ARL₀ comes from independent validation and SE combines validation and calibration error. The Simulation & ARL page and the shift sweep use the same rule. The brackets give each chart's actual pass band.\", '统计量落在中心区（|z| ≤ w）时下一个样本用长间隔 d1、小样本 n1；落在警戒区（w < |z| ≤ h）时用短间隔 d2、大样本 n2。\\n      与固定间隔（每 1 个时间单位抽 n0 个）的同一控制图比较 ATS、AATS。独立正态过程、均值偏移 δ（单个观测的 σ 为单位）。', 'h = 3.0000 · w = 0.670 · d1 = 1.9055，d2 = 0.100 · n1 = 5，n2 = 5（固定方案 n0 = 5） · 在控时平均间隔 1.000、平均样本量 5', '控制限 h = 3.0000 使在控 ANSS = 370.4（各档在控分布相同，h 与 d、n 无关）']",
+    "[F0622] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=通过带 ±36.2', 'title=通过带 ±33.9', 'title=通过带 ±35.1']",
+    "[F0608] 英文界面看各下拉框的选项：应有 没有中文；实际 ['独立正态 · 均值小偏移', '独立正态 · 偏移大小未知', '独立正态 · 在控（无故障）', '强自相关 AR(1) φ=0.8 · 均值偏移', '厚尾 t(4) · 均值偏移', '右偏 伽马(k=2) · 均值偏移', '对数正态 · 方差增大', '独立正态 · 标准差放大', '独立正态 · 渐进漂移', '多元正态 p=3 · 均值偏移', '高维强相关 p=10 · 单变量偏移（PCA）', '机器学习控制图 vs MEWMA（p=3）']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_sweep.py::test_g3_sweep_calibrate_and_sweep",
+   "title": "一键校准并扫描：校准通过、ARL 与精确公式 / 马尔可夫链一致；曲线导出；CSV / LaTeX；进度与取消",
+   "status": "通过",
+   "duration_s": 12.78,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_sweep_calibrate_and_sweep--01-扫描-取消.png",
+    "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+    "test_g3_sweep_calibrate_and_sweep--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_sweep.py::test_g3_sweep_methods_fault_tau",
+   "title": "三种校准方法、故障类型、τ 口径；目标 ARL₀ 随维数自动换默认并标旧；控制图多时图例不溢出",
+   "status": "通过",
+   "duration_s": 11.6,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_sweep_methods_fault_tau--01-8_张图的图例.png",
+    "test_g3_sweep_methods_fault_tau--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g3_sweep.py::test_g3_sweep_english[en]",
+   "title": "英文界面：扫描页的文字、选项、属性没有残留中文",
+   "status": "有问题",
+   "duration_s": 4.08,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0673] 英文界面扫描后看整页文字：应有 没有中文；实际 ['一键把几张控制图校准到同一个 ARL₀（单变量默认 370，多元默认 200，容差默认 ±1），再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，同时给出表格和曲线。过程和控制图沿用“模拟与 ARL”页的设置。', '一键导出本页全部图表和数据', '含 PDF', '当前设置（与“模拟”页共用，在上方面板里可直接修改）：单变量 独立同分布 · 正态噪声 · 故障 mean_shift · 3 个控制图 · 种子 20261212', '用时 0.34 秒 · iid · 故障 mean_shift · 目标 ARL₀ 370 · 种子 20261212', '通过带 max(5% × 目标, 3·SE)', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）', '✓ 通过（±18.50）', 'Shewhart individuals/means chart：Shewhart 图用闭式解 ARL₀ = 1/P(|y| > h)，没有抽样误差。统一判据：|ARL₀ − 目标| = 2.66e-11，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。', 'EWMA (λ=0.1)：Brook–Evans 马尔可夫链近似（201 个状态），没有蒙特卡洛误差，只有离散化误差（通常 < 0.5%）。统一判据：|ARL₀ − 目标| = 2.67e-11，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。', 'CUSUM (k=0.5)：Brook–Evans 马尔可夫链近似（200 个状态），没有蒙特卡洛误差，只有离散化误差（通常 < 0.5%）。两侧 CUSUM 按 1/ARL = 1/ARL⁺ + 1/ARL⁻ 合成（Lucas & Crosier 近似）。统一判据：|ARL₀ − 目标| = 1.74e-08，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。']\n  - [F0678] 英文界面看属性：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=Shewhart individuals/means chart · SDRL 398.9 · 中位运行长度 261 · 500 次 · 马尔可夫链 370', 'title=EWMA (λ=0.1) · SDRL 380.9 · 中位运行长度 282 · 500 次 · 马尔可夫链 370', 'title=CUSUM (k=0.5) · SDRL 393.8 · 中位运行长度 283 · 500 次 · 马尔可夫链 370', 'title=Shewhart individuals/means chart · SDRL 303.5 · 中位运行长度 205.5 · 500 次 · 马尔可夫链 280', 'title=EWMA (λ=0.1) · SDRL 82.0 · 中位运行长度 66 · 500 次 · 马尔可夫链 89.25', 'title=CUSUM (k=0.5) · SDRL 120.9 · 中位运行长度 90.5 · 500 次 · 马尔可夫链 121.60', 'title=Shewhart individuals/means chart · SDRL 148.8 · 中位运行长度 113 · 500 次 · 马尔可夫链 155.0', 'title=EWMA (λ=0.1) · SDRL 20.5 · 中位运行长度 23 · 500 次 · 马尔可夫链 28.22', 'title=CUSUM (k=0.5) · SDRL 28.0 · 中位运行长度 27 · 500 次 · 马尔可夫链 35.26', 'title=Shewhart individuals/means chart · SDRL 78.4 · 中位运行长度 58 · 500 次 · 马尔可夫链 81.15', 'title=EWMA (λ=0.1) · SDRL 9.2 · 中位运行长度 13 · 500 次 · 马尔可夫链 14.73', 'title=CUSUM (k=0.5) · SDRL 11.2 · 中位运行长度 14 · 500 次 · 马尔可夫链 16.19', 'title=Shewhart individuals/means chart · SDRL 42.1 · 中位运行长度 29 · 500 次 · 马尔可夫链 43.86', 'title=EWMA (λ=0.1) · SDRL 4.6 · 中位运行长度 9 · 500 次 · 马尔可夫链 9.74 · 与最小值的差在误差内（并列）']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g3_sweep_english_en_--01-英文-扫描.png",
+    "test_g3_sweep_english_en_--02-结束.png"
+   ],
+   "checks": [
+    "[F0673] 英文界面扫描后看整页文字：应有 没有中文；实际 ['一键把几张控制图校准到同一个 ARL₀（单变量默认 370，多元默认 200，容差默认 ±1），再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，同时给出表格和曲线。过程和控制图沿用“模拟与 ARL”页的设置。', '一键导出本页全部图表和数据', '含 PDF', '当前设置（与“模拟”页共用，在上方面板里可直接修改）：单变量 独立同分布 · 正态噪声 · 故障 mean_shift · 3 个控制图 · 种子 20261212', '用时 0.34 秒 · iid · 故障 mean_shift · 目标 ARL₀ 370 · 种子 20261212', '通过带 max(5% × 目标, 3·SE)', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）', '✓ 通过（±18.50）', 'Shewhart individuals/means chart：Shewhart 图用闭式解 ARL₀ = 1/P(|y| > h)，没有抽样误差。统一判据：|ARL₀ − 目标| = 2.66e-11，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。', 'EWMA (λ=0.1)：Brook–Evans 马尔可夫链近似（201 个状态），没有蒙特卡洛误差，只有离散化误差（通常 < 0.5%）。统一判据：|ARL₀ − 目标| = 2.67e-11，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。', 'CUSUM (k=0.5)：Brook–Evans 马尔可夫链近似（200 个状态），没有蒙特卡洛误差，只有离散化误差（通常 < 0.5%）。两侧 CUSUM 按 1/ARL = 1/ARL⁺ + 1/ARL⁻ 合成（Lucas & Crosier 近似）。统一判据：|ARL₀ − 目标| = 1.74e-08，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。']",
+    "[F0678] 英文界面看属性：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=Shewhart individuals/means chart · SDRL 398.9 · 中位运行长度 261 · 500 次 · 马尔可夫链 370', 'title=EWMA (λ=0.1) · SDRL 380.9 · 中位运行长度 282 · 500 次 · 马尔可夫链 370', 'title=CUSUM (k=0.5) · SDRL 393.8 · 中位运行长度 283 · 500 次 · 马尔可夫链 370', 'title=Shewhart individuals/means chart · SDRL 303.5 · 中位运行长度 205.5 · 500 次 · 马尔可夫链 280', 'title=EWMA (λ=0.1) · SDRL 82.0 · 中位运行长度 66 · 500 次 · 马尔可夫链 89.25', 'title=CUSUM (k=0.5) · SDRL 120.9 · 中位运行长度 90.5 · 500 次 · 马尔可夫链 121.60', 'title=Shewhart individuals/means chart · SDRL 148.8 · 中位运行长度 113 · 500 次 · 马尔可夫链 155.0', 'title=EWMA (λ=0.1) · SDRL 20.5 · 中位运行长度 23 · 500 次 · 马尔可夫链 28.22', 'title=CUSUM (k=0.5) · SDRL 28.0 · 中位运行长度 27 · 500 次 · 马尔可夫链 35.26', 'title=Shewhart individuals/means chart · SDRL 78.4 · 中位运行长度 58 · 500 次 · 马尔可夫链 81.15', 'title=EWMA (λ=0.1) · SDRL 9.2 · 中位运行长度 13 · 500 次 · 马尔可夫链 14.73', 'title=CUSUM (k=0.5) · SDRL 11.2 · 中位运行长度 14 · 500 次 · 马尔可夫链 16.19', 'title=Shewhart individuals/means chart · SDRL 42.1 · 中位运行长度 29 · 500 次 · 马尔可夫链 43.86', 'title=EWMA (λ=0.1) · SDRL 4.6 · 中位运行长度 9 · 500 次 · 马尔可夫链 9.74 · 与最小值的差在误差内（并列）']"
+   ],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}

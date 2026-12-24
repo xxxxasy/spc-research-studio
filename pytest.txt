@@ -1,0 +1,167 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 111 items / 80 deselected / 31 selected
+
+tests_e2e/test_g3_alarm.py::test_g3_alarm_multivariate PASSED            [  3%]
+tests_e2e/test_g3_alarm.py::test_g3_alarm_univariate_calibration PASSED  [  6%]
+tests_e2e/test_g3_alarm.py::test_g3_alarm_english[en] PASSED             [  9%]
+tests_e2e/test_g3_alarm.py::test_g3_alarm_english[en] ERROR              [  9%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_normality_capability PASSED [ 12%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_nonnormal_sixpack_rational_tolerance PASSED [ 16%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_hypothesis_tests PASSED  [ 19%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_defaults_and_stale PASSED [ 22%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_english[en] PASSED       [ 25%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_english[en] ERROR        [ 25%]
+tests_e2e/test_g3_cases.py::test_g3_cases_builtin_and_rerun PASSED       [ 29%]
+tests_e2e/test_g3_cases.py::test_g3_cases_builtin_and_rerun ERROR        [ 29%]
+tests_e2e/test_g3_cases.py::test_g3_cases_catalog PASSED                 [ 32%]
+tests_e2e/test_g3_cases.py::test_g3_cases_english[en] PASSED             [ 35%]
+tests_e2e/test_g3_cases.py::test_g3_cases_english[en] ERROR              [ 35%]
+tests_e2e/test_g3_cmp.py::test_g3_cmp_simulation PASSED                  [ 38%]
+tests_e2e/test_g3_cmp.py::test_g3_cmp_labeled PASSED                     [ 41%]
+tests_e2e/test_g3_cmp.py::test_g3_cmp_english[en] PASSED                 [ 45%]
+tests_e2e/test_g3_cmp.py::test_g3_cmp_english[en] ERROR                  [ 45%]
+tests_e2e/test_g3_forecast.py::test_g3_forecast_arima_regression PASSED  [ 48%]
+tests_e2e/test_g3_forecast.py::test_g3_forecast_hw_gm PASSED             [ 51%]
+tests_e2e/test_g3_forecast.py::test_g3_forecast_english[en] PASSED       [ 54%]
+tests_e2e/test_g3_forecast.py::test_g3_forecast_english[en] ERROR        [ 54%]
+tests_e2e/test_g3_msa.py::test_g3_msa_hotelling_pca PASSED               [ 58%]
+tests_e2e/test_g3_msa.py::test_g3_msa_gage PASSED                        [ 61%]
+tests_e2e/test_g3_msa.py::test_g3_msa_attr_linearity_type1_glm PASSED    [ 64%]
+tests_e2e/test_g3_msa.py::test_g3_msa_english[en] PASSED                 [ 67%]
+tests_e2e/test_g3_msa.py::test_g3_msa_english[en] ERROR                  [ 67%]
+tests_e2e/test_g3_sim.py::test_g3_sim_settings_and_path PASSED           [ 70%]
+tests_e2e/test_g3_sim.py::test_g3_sim_mc_known PASSED                    [ 74%]
+tests_e2e/test_g3_sim.py::test_g3_sim_mc_known ERROR                     [ 74%]
+tests_e2e/test_g3_sim.py::test_g3_sim_estimated_and_phase1 PASSED        [ 77%]
+tests_e2e/test_g3_sim.py::test_g3_sim_estimated_and_phase1 ERROR         [ 77%]
+tests_e2e/test_g3_sim.py::test_g3_sim_vsi PASSED                         [ 80%]
+tests_e2e/test_g3_sim.py::test_g3_sim_paper_figures PASSED               [ 83%]
+tests_e2e/test_g3_sim.py::test_g3_sim_paper_figures ERROR                [ 83%]
+tests_e2e/test_g3_sim.py::test_g3_sim_multivariate_t2_and_gamma PASSED   [ 87%]
+tests_e2e/test_g3_sim.py::test_g3_sim_english[en] PASSED                 [ 90%]
+tests_e2e/test_g3_sim.py::test_g3_sim_english[en] ERROR                  [ 90%]
+tests_e2e/test_g3_sweep.py::test_g3_sweep_calibrate_and_sweep PASSED     [ 93%]
+tests_e2e/test_g3_sweep.py::test_g3_sweep_methods_fault_tau PASSED       [ 96%]
+tests_e2e/test_g3_sweep.py::test_g3_sweep_english[en] PASSED             [100%]
+tests_e2e/test_g3_sweep.py::test_g3_sweep_english[en] ERROR              [100%]
+
+==================================== ERRORS ====================================
+________________ ERROR at teardown of test_g3_alarm_english[en] ________________
+检查没通过：
+  - [F0825] 英文界面解释报警，看整页文字：应有 没有中文（数据里的中文除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '各方法共同的在控 ARL0（T² 取 α = 1/ARL0；默认单变量 370、多变量 200）', '放大', '放大', '放大', '放大', 'Markov chain (301 states)（相对误差约 0.012%）', 'Markov chain (300 states)（相对误差约 0.003%）']
+  - [F0825] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=例如：入口阀关闭 = 流量下降', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']
+______________ ERROR at teardown of test_g3_analysis_english[en] _______________
+检查没通过：
+  - [F0721,F0722,H220] 英文界面依次算正态性、能力、单样本 t、Mann-Whitney：应有 整页文字（含解读、结论）没有中文；实际 {'normality/None': ['一键导出本页全部图表和数据', '含 PDF', '放大'], 'capability/None': ['一键导出本页全部图表和数据', '含 PDF', '过程能力：diameter', '放大', '均值 10.0056，n = 125。组内标准差：平均移动极差 MR̄ / 1.128。Ppk 的 95% 置信区间 [0.9642, 1.2650]，Pp [1.0990, 1.4110]。', '卡方，ν = 75.2', 'Bissell 正态近似，N = 125，ν = 75.2', '卡方，ν = 124', 'Bissell 正态近似，ν = 124'], 'test/t_one': ['一键导出本页全部图表和数据', '含 PDF', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。'], 'test/mann_whitney': ['一键导出本页全部图表和数据', '含 PDF', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。']}
+  - [F0735] 英文界面看属性（placeholder、title、aria-label）：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']
+_____________ ERROR at teardown of test_g3_cases_builtin_and_rerun _____________
+检查没通过：
+  - [F0714] 点“用这个数据做案例分析”后看“案例分析：…”概要面板：应有 概要（数据、第一阶段、控制图、诊断、改设置）直接显示；实际 概要面板是收起的，只露出标题，要点标题旁的箭头才看得到
+________________ ERROR at teardown of test_g3_cases_english[en] ________________
+检查没通过：
+  - [F0714] 英文界面做一次案例分析、展开目录，看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', 'Case study: 内置：热流计校准系数（NIST 实测）']
+  - [F0714] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']
+_________________ ERROR at teardown of test_g3_cmp_english[en] _________________
+检查没通过：
+  - [F0704] 英文界面对比后看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '参与对比的控制图（在上方“过程、故障与控制图”面板里可直接修改）：Shewhart、EWMA λ=0.1、CUSUM k=0.5；过程：单变量，故障类型：Mean shift x+δ，目标 ARL₀ = 370。', '放大', 'CED ± 误差', '+34.428 ± 1.68（显著）', '+0.139 ± 0.14（不显著）', 'CED、SDRL 和延迟中位数都从故障起点（第 100 个点）算起，只计故障开始之后才报警的运行；“报警时刻中位数”从第 1 个点算起，包括故障前就误报的运行。']
+  - [F0689] 英文界面看属性（placeholder 等）：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']
+______________ ERROR at teardown of test_g3_forecast_english[en] _______________
+检查没通过：
+  - [F0851] 英文界面做 ARIMA，看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '放大', '放大', '放大', '放大']
+  - [F0851] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']
+  - [F0848] 英文界面置信水平填 1：应有 英文报错；实际 预测区间置信水平须在 0.5–0.999 之间
+_________________ ERROR at teardown of test_g3_msa_english[en] _________________
+检查没通过：
+  - [F0801] 英文界面做交叉 R&R，看整页文字：应有 没有中文（数据里的中文列名、操作员名除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '放大', '放大', '放大', '放大', '放大']
+  - [F0801] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']
+__________________ ERROR at teardown of test_g3_sim_mc_known ___________________
+检查没通过：
+  - [F0643] 看蒙特卡洛算完后的状态栏：应有 过程和故障用界面上的中文名（独立同分布、均值偏移），不露内部代码；实际 状态栏“用时 1.12 秒 · 过程 iid · 故障 mean_shift · 协议哈希 2644c5f2eb61”里有 ['iid', 'mean_shift', '协议哈希']
+____________ ERROR at teardown of test_g3_sim_estimated_and_phase1 _____________
+检查没通过：
+  - [H137,H145] 看 AARL 调整限的 AARL₀：应有 调整到 AARL = 目标后，表里的 AARL₀ 在 370 的 3 倍标准误以内；实际 302.6 ± 22.3
+________________ ERROR at teardown of test_g3_sim_paper_figures ________________
+检查没通过：
+  - [F0661,F0663,F0664,F0665,F0666] 按标签文字找论文图面板的输入框：应有 每个输入框都和自己的标签关联（label for）；实际 没有关联标签的框：['sfDeltas', 'sfPrec', 'sfHeat', 'sfTune', 'sfRlDelta', 'sfTaus', 'sfDelayDelta']
+_________________ ERROR at teardown of test_g3_sim_english[en] _________________
+检查没通过：
+  - [F0607] 英文界面运行单条路径、蒙特卡洛和 VSI 后看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '最经典的对比：小偏移下 EWMA、CUSUM 比 Shewhart 快得多。', '控制限按目标 ARL₀ 用蒙特卡洛校准（同一过程、无故障）；这只是一条路径，报警早晚有偶然性，比较方法请看蒙特卡洛 ARL。', '放大', '放大', '放大', '放大', '达标（±36.2）', '达标（±33.9）', '达标（±35.1）', "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。 Pass rule: |ARL₀ − target| ≤ max(5% × target, 3 × SE); for target 370 that is at least ±18.5, widened to ±3·SE when the SE is larger. ARL₀ comes from independent validation and SE combines validation and calibration error. The Simulation & ARL page and the shift sweep use the same rule. The brackets give each chart's actual pass band.", '统计量落在中心区（|z| ≤ w）时下一个样本用长间隔 d1、小样本 n1；落在警戒区（w < |z| ≤ h）时用短间隔 d2、大样本 n2。\n      与固定间隔（每 1 个时间单位抽 n0 个）的同一控制图比较 ATS、AATS。独立正态过程、均值偏移 δ（单个观测的 σ 为单位）。', 'h = 3.0000 · w = 0.670 · d1 = 1.9055，d2 = 0.100 · n1 = 5，n2 = 5（固定方案 n0 = 5） · 在控时平均间隔 1.000、平均样本量 5', '控制限 h = 3.0000 使在控 ANSS = 370.4（各档在控分布相同，h 与 d、n 无关）']
+  - [F0622] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=通过带 ±36.2', 'title=通过带 ±33.9', 'title=通过带 ±35.1']
+  - [F0608] 英文界面看各下拉框的选项：应有 没有中文；实际 ['独立正态 · 均值小偏移', '独立正态 · 偏移大小未知', '独立正态 · 在控（无故障）', '强自相关 AR(1) φ=0.8 · 均值偏移', '厚尾 t(4) · 均值偏移', '右偏 伽马(k=2) · 均值偏移', '对数正态 · 方差增大', '独立正态 · 标准差放大', '独立正态 · 渐进漂移', '多元正态 p=3 · 均值偏移', '高维强相关 p=10 · 单变量偏移（PCA）', '机器学习控制图 vs MEWMA（p=3）']
+________________ ERROR at teardown of test_g3_sweep_english[en] ________________
+检查没通过：
+  - [F0673] 英文界面扫描后看整页文字：应有 没有中文；实际 ['一键把几张控制图校准到同一个 ARL₀（单变量默认 370，多元默认 200，容差默认 ±1），再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，同时给出表格和曲线。过程和控制图沿用“模拟与 ARL”页的设置。', '一键导出本页全部图表和数据', '含 PDF', '当前设置（与“模拟”页共用，在上方面板里可直接修改）：单变量 独立同分布 · 正态噪声 · 故障 mean_shift · 3 个控制图 · 种子 20261212', '用时 0.34 秒 · iid · 故障 mean_shift · 目标 ARL₀ 370 · 种子 20261212', '通过带 max(5% × 目标, 3·SE)', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）', '✓ 通过（±18.50）', 'Shewhart individuals/means chart：Shewhart 图用闭式解 ARL₀ = 1/P(|y| > h)，没有抽样误差。统一判据：|ARL₀ − 目标| = 2.66e-11，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。', 'EWMA (λ=0.1)：Brook–Evans 马尔可夫链近似（201 个状态），没有蒙特卡洛误差，只有离散化误差（通常 < 0.5%）。统一判据：|ARL₀ − 目标| = 2.67e-11，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。', 'CUSUM (k=0.5)：Brook–Evans 马尔可夫链近似（200 个状态），没有蒙特卡洛误差，只有离散化误差（通常 < 0.5%）。两侧 CUSUM 按 1/ARL = 1/ARL⁺ + 1/ARL⁻ 合成（Lucas & Crosier 近似）。统一判据：|ARL₀ − 目标| = 1.74e-08，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。']
+  - [F0678] 英文界面看属性：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=Shewhart individuals/means chart · SDRL 398.9 · 中位运行长度 261 · 500 次 · 马尔可夫链 370', 'title=EWMA (λ=0.1) · SDRL 380.9 · 中位运行长度 282 · 500 次 · 马尔可夫链 370', 'title=CUSUM (k=0.5) · SDRL 393.8 · 中位运行长度 283 · 500 次 · 马尔可夫链 370', 'title=Shewhart individuals/means chart · SDRL 303.5 · 中位运行长度 205.5 · 500 次 · 马尔可夫链 280', 'title=EWMA (λ=0.1) · SDRL 82.0 · 中位运行长度 66 · 500 次 · 马尔可夫链 89.25', 'title=CUSUM (k=0.5) · SDRL 120.9 · 中位运行长度 90.5 · 500 次 · 马尔可夫链 121.60', 'title=Shewhart individuals/means chart · SDRL 148.8 · 中位运行长度 113 · 500 次 · 马尔可夫链 155.0', 'title=EWMA (λ=0.1) · SDRL 20.5 · 中位运行长度 23 · 500 次 · 马尔可夫链 28.22', 'title=CUSUM (k=0.5) · SDRL 28.0 · 中位运行长度 27 · 500 次 · 马尔可夫链 35.26', 'title=Shewhart individuals/means chart · SDRL 78.4 · 中位运行长度 58 · 500 次 · 马尔可夫链 81.15', 'title=EWMA (λ=0.1) · SDRL 9.2 · 中位运行长度 13 · 500 次 · 马尔可夫链 14.73', 'title=CUSUM (k=0.5) · SDRL 11.2 · 中位运行长度 14 · 500 次 · 马尔可夫链 16.19', 'title=Shewhart individuals/means chart · SDRL 42.1 · 中位运行长度 29 · 500 次 · 马尔可夫链 43.86', 'title=EWMA (λ=0.1) · SDRL 4.6 · 中位运行长度 9 · 500 次 · 马尔可夫链 9.74 · 与最小值的差在误差内（并列）']
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g3_alarm.py::test_g3_alarm_multivariate
+PASSED tests_e2e/test_g3_alarm.py::test_g3_alarm_univariate_calibration
+PASSED tests_e2e/test_g3_alarm.py::test_g3_alarm_english[en]
+PASSED tests_e2e/test_g3_analysis.py::test_g3_analysis_normality_capability
+PASSED tests_e2e/test_g3_analysis.py::test_g3_analysis_nonnormal_sixpack_rational_tolerance
+PASSED tests_e2e/test_g3_analysis.py::test_g3_analysis_hypothesis_tests
+PASSED tests_e2e/test_g3_analysis.py::test_g3_analysis_defaults_and_stale
+PASSED tests_e2e/test_g3_analysis.py::test_g3_analysis_english[en]
+PASSED tests_e2e/test_g3_cases.py::test_g3_cases_builtin_and_rerun
+PASSED tests_e2e/test_g3_cases.py::test_g3_cases_catalog
+PASSED tests_e2e/test_g3_cases.py::test_g3_cases_english[en]
+PASSED tests_e2e/test_g3_cmp.py::test_g3_cmp_simulation
+PASSED tests_e2e/test_g3_cmp.py::test_g3_cmp_labeled
+PASSED tests_e2e/test_g3_cmp.py::test_g3_cmp_english[en]
+PASSED tests_e2e/test_g3_forecast.py::test_g3_forecast_arima_regression
+PASSED tests_e2e/test_g3_forecast.py::test_g3_forecast_hw_gm
+PASSED tests_e2e/test_g3_forecast.py::test_g3_forecast_english[en]
+PASSED tests_e2e/test_g3_msa.py::test_g3_msa_hotelling_pca
+PASSED tests_e2e/test_g3_msa.py::test_g3_msa_gage
+PASSED tests_e2e/test_g3_msa.py::test_g3_msa_attr_linearity_type1_glm
+PASSED tests_e2e/test_g3_msa.py::test_g3_msa_english[en]
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_settings_and_path
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_mc_known
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_estimated_and_phase1
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_vsi
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_paper_figures
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_multivariate_t2_and_gamma
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_english[en]
+PASSED tests_e2e/test_g3_sweep.py::test_g3_sweep_calibrate_and_sweep
+PASSED tests_e2e/test_g3_sweep.py::test_g3_sweep_methods_fault_tau
+PASSED tests_e2e/test_g3_sweep.py::test_g3_sweep_english[en]
+ERROR tests_e2e/test_g3_alarm.py::test_g3_alarm_english[en] - Failed: 检查没通过：
+  - [F0825] 英文界面解释报警，看整页文字：应有 没有中文（数据里的中文除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '各方法共同的在控 ARL0（T² 取 α = 1/ARL0；默认单变量 370、多变量 200）', '放大', '放大', '放大', '放大', 'Markov chain (301 states)（相对误差约 0.012%）', 'Markov chain (300 states)（相对误差约 0.003%）']
+  - [F0825] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=例如：入口阀关闭 = 流量下降', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']
+ERROR tests_e2e/test_g3_analysis.py::test_g3_analysis_english[en] - Failed: 检查没通过：
+  - [F0721,F0722,H220] 英文界面依次算正态性、能力、单样本 t、Mann-Whitney：应有 整页文字（含解读、结论）没有中文；实际 {'normality/None': ['一键导出本页全部图表和数据', '含 PDF', '放大'], 'capability/None': ['一键导出本页全部图表和数据', '含 PDF', '过程能力：diameter', '放大', '均值 10.0056，n = 125。组内标准差：平均移动极差 MR̄ / 1.128。Ppk 的 95% 置信区间 [0.9642, 1.2650]，Pp [1.0990, 1.4110]。', '卡方，ν = 75.2', 'Bissell 正态近似，N = 125，ν = 75.2', '卡方，ν = 124', 'Bissell 正态近似，ν = 124'], 'test/t_one': ['一键导出本页全部图表和数据', '含 PDF', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。'], 'test/mann_whitney': ['一键导出本页全部图表和数据', '含 PDF', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。']}
+  - [F0735] 英文界面看属性（placeholder、title、aria-label）：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']
+ERROR tests_e2e/test_g3_cases.py::test_g3_cases_builtin_and_rerun - Failed: 检查没通过：
+  - [F0714] 点“用这个数据做案例分析”后看“案例分析：…”概要面板：应有 概要（数据、第一阶段、控制图、诊断、改设置）直接显示；实际 概要面板是收起的，只露出标题，要点标题旁的箭头才看得到
+ERROR tests_e2e/test_g3_cases.py::test_g3_cases_english[en] - Failed: 检查没通过：
+  - [F0714] 英文界面做一次案例分析、展开目录，看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', 'Case study: 内置：热流计校准系数（NIST 实测）']
+  - [F0714] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']
+ERROR tests_e2e/test_g3_cmp.py::test_g3_cmp_english[en] - Failed: 检查没通过：
+  - [F0704] 英文界面对比后看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '参与对比的控制图（在上方“过程、故障与控制图”面板里可直接修改）：Shewhart、EWMA λ=0.1、CUSUM k=0.5；过程：单变量，故障类型：Mean shift x+δ，目标 ARL₀ = 370。', '放大', 'CED ± 误差', '+34.428 ± 1.68（显著）', '+0.139 ± 0.14（不显著）', 'CED、SDRL 和延迟中位数都从故障起点（第 100 个点）算起，只计故障开始之后才报警的运行；“报警时刻中位数”从第 1 个点算起，包括故障前就误报的运行。']
+  - [F0689] 英文界面看属性（placeholder 等）：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']
+ERROR tests_e2e/test_g3_forecast.py::test_g3_forecast_english[en] - Failed: 检查没通过：
+  - [F0851] 英文界面做 ARIMA，看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '放大', '放大', '放大', '放大']
+  - [F0851] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']
+  - [F0848] 英文界面置信水平填 1：应有 英文报错；实际 预测区间置信水平须在 0.5–0.999 之间
+ERROR tests_e2e/test_g3_msa.py::test_g3_msa_english[en] - Failed: 检查没通过：
+  - [F0801] 英文界面做交叉 R&R，看整页文字：应有 没有中文（数据里的中文列名、操作员名除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '放大', '放大', '放大', '放大', '放大']
+  - [F0801] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']
+ERROR tests_e2e/test_g3_sim.py::test_g3_sim_mc_known - Failed: 检查没通过：
+  - [F0643] 看蒙特卡洛算完后的状态栏：应有 过程和故障用界面上的中文名（独立同分布、均值偏移），不露内部代码；实际 状态栏“用时 1.12 秒 · 过程 iid · 故障 mean_shift · 协议哈希 2644c5f2eb61”里有 ['iid', 'mean_shift', '协议哈希']
+ERROR tests_e2e/test_g3_sim.py::test_g3_sim_estimated_and_phase1 - Failed: 检查没通过：
+  - [H137,H145] 看 AARL 调整限的 AARL₀：应有 调整到 AARL = 目标后，表里的 AARL₀ 在 370 的 3 倍标准误以内；实际 302.6 ± 22.3
+ERROR tests_e2e/test_g3_sim.py::test_g3_sim_paper_figures - Failed: 检查没通过：
+  - [F0661,F0663,F0664,F0665,F0666] 按标签文字找论文图面板的输入框：应有 每个输入框都和自己的标签关联（label for）；实际 没有关联标签的框：['sfDeltas', 'sfPrec', 'sfHeat', 'sfTune', 'sfRlDelta', 'sfTaus', 'sfDelayDelta']
+ERROR tests_e2e/test_g3_sim.py::test_g3_sim_english[en] - Failed: 检查没通过：
+  - [F0607] 英文界面运行单条路径、蒙特卡洛和 VSI 后看整页文字：应有 没有中文；实际 ['一键导出本页全部图表和数据', '含 PDF', '最经典的对比：小偏移下 EWMA、CUSUM 比 Shewhart 快得多。', '控制限按目标 ARL₀ 用蒙特卡洛校准（同一过程、无故障）；这只是一条路径，报警早晚有偶然性，比较方法请看蒙特卡洛 ARL。', '放大', '放大', '放大', '放大', '达标（±36.2）', '达标（±33.9）', '达标（±35.1）', "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。 Pass rule: |ARL₀ − target| ≤ max(5% × target, 3 × SE); for target 370 that is at least ±18.5, widened to ±3·SE when the SE is larger. ARL₀ comes from independent validation and SE combines validation and calibration error. The Simulation & ARL page and the shift sweep use the same rule. The brackets give each chart's actual pass band.", '统计量落在中心区（|z| ≤ w）时下一个样本用长间隔 d1、小样本 n1；落在警戒区（w < |z| ≤ h）时用短间隔 d2、大样本 n2。\n      与固定间隔（每 1 个时间单位抽 n0 个）的同一控制图比较 ATS、AATS。独立正态过程、均值偏移 δ（单个观测的 σ 为单位）。', 'h = 3.0000 · w = 0.670 · d1 = 1.9055，d2 = 0.100 · n1 = 5，n2 = 5（固定方案 n0 = 5） · 在控时平均间隔 1.000、平均样本量 5', '控制限 h = 3.0000 使在控 ANSS = 370.4（各档在控分布相同，h 与 d、n 无关）']
+  - [F0622] 英文界面看 aria-label / title / placeholder：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=通过带 ±36.2', 'title=通过带 ±33.9', 'title=通过带 ±35.1']
+  - [F0608] 英文界面看各下拉框的选项：应有 没有中文；实际 ['独立正态 · 均值小偏移', '独立正态 · 偏移大小未知', '独立正态 · 在控（无故障）', '强自相关 AR(1) φ=0.8 · 均值偏移', '厚尾 t(4) · 均值偏移', '右偏 伽马(k=2) · 均值偏移', '对数正态 · 方差增大', '独立正态 · 标准差放大', '独立正态 · 渐进漂移', '多元正态 p=3 · 均值偏移', '高维强相关 p=10 · 单变量偏移（PCA）', '机器学习控制图 vs MEWMA（p=3）']
+ERROR tests_e2e/test_g3_sweep.py::test_g3_sweep_english[en] - Failed: 检查没通过：
+  - [F0673] 英文界面扫描后看整页文字：应有 没有中文；实际 ['一键把几张控制图校准到同一个 ARL₀（单变量默认 370，多元默认 200，容差默认 ±1），再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，同时给出表格和曲线。过程和控制图沿用“模拟与 ARL”页的设置。', '一键导出本页全部图表和数据', '含 PDF', '当前设置（与“模拟”页共用，在上方面板里可直接修改）：单变量 独立同分布 · 正态噪声 · 故障 mean_shift · 3 个控制图 · 种子 20261212', '用时 0.34 秒 · iid · 故障 mean_shift · 目标 ARL₀ 370 · 种子 20261212', '通过带 max(5% × 目标, 3·SE)', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）', '✓ 通过（±18.50）', 'Shewhart individuals/means chart：Shewhart 图用闭式解 ARL₀ = 1/P(|y| > h)，没有抽样误差。统一判据：|ARL₀ − 目标| = 2.66e-11，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。', 'EWMA (λ=0.1)：Brook–Evans 马尔可夫链近似（201 个状态），没有蒙特卡洛误差，只有离散化误差（通常 < 0.5%）。统一判据：|ARL₀ − 目标| = 2.67e-11，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。', 'CUSUM (k=0.5)：Brook–Evans 马尔可夫链近似（200 个状态），没有蒙特卡洛误差，只有离散化误差（通常 < 0.5%）。两侧 CUSUM 按 1/ARL = 1/ARL⁺ + 1/ARL⁻ 合成（Lucas & Crosier 近似）。统一判据：|ARL₀ − 目标| = 1.74e-08，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。']
+  - [F0678] 英文界面看属性：应有 没有中文；实际 ['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=Shewhart individuals/means chart · SDRL 398.9 · 中位运行长度 261 · 500 次 · 马尔可夫链 370', 'title=EWMA (λ=0.1) · SDRL 380.9 · 中位运行长度 282 · 500 次 · 马尔可夫链 370', 'title=CUSUM (k=0.5) · SDRL 393.8 · 中位运行长度 283 · 500 次 · 马尔可夫链 370', 'title=Shewhart individuals/means chart · SDRL 303.5 · 中位运行长度 205.5 · 500 次 · 马尔可夫链 280', 'title=EWMA (λ=0.1) · SDRL 82.0 · 中位运行长度 66 · 500 次 · 马尔可夫链 89.25', 'title=CUSUM (k=0.5) · SDRL 120.9 · 中位运行长度 90.5 · 500 次 · 马尔可夫链 121.60', 'title=Shewhart individuals/means chart · SDRL 148.8 · 中位运行长度 113 · 500 次 · 马尔可夫链 155.0', 'title=EWMA (λ=0.1) · SDRL 20.5 · 中位运行长度 23 · 500 次 · 马尔可夫链 28.22', 'title=CUSUM (k=0.5) · SDRL 28.0 · 中位运行长度 27 · 500 次 · 马尔可夫链 35.26', 'title=Shewhart individuals/means chart · SDRL 78.4 · 中位运行长度 58 · 500 次 · 马尔可夫链 81.15', 'title=EWMA (λ=0.1) · SDRL 9.2 · 中位运行长度 13 · 500 次 · 马尔可夫链 14.73', 'title=CUSUM (k=0.5) · SDRL 11.2 · 中位运行长度 14 · 500 次 · 马尔可夫链 16.19', 'title=Shewhart individuals/means chart · SDRL 42.1 · 中位运行长度 29 · 500 次 · 马尔可夫链 43.86', 'title=EWMA (λ=0.1) · SDRL 4.6 · 中位运行长度 9 · 500 次 · 马尔可夫链 9.74 · 与最小值的差在误差内（并列）']
+=========== 31 passed, 80 deselected, 12 errors in 270.15s (0:04:30) ===========

@@ -1,0 +1,29 @@
+[
+ {
+  "id": "F0673",
+  "status": "有问题",
+  "step": "英文界面扫描后看整页文字",
+  "want": "没有中文",
+  "got": "['一键把几张控制图校准到同一个 ARL₀（单变量默认 370，多元默认 200，容差默认 ±1），再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，同时给出表格和曲线。过程和控制图沿用“模拟与 ARL”页的设置。', '一键导出本页全部图表和数据', '含 PDF', '当前设置（与“模拟”页共用，在上方面板里可直接修改）：单变量 独立同分布 · 正态噪声 · 故障 mean_shift · 3 个控制图 · 种子 20261212', '用时 0.34 秒 · iid · 故障 mean_shift · 目标 ARL₀ 370 · 种子 20261212', '通过带 max(5% × 目标, 3·SE)', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）', '✓ 通过（±18.50）', 'Shewhart individuals/means chart：Shewhart 图用闭式解 ARL₀ = 1/P(|y| > h)，没有抽样误差。统一判据：|ARL₀ − 目标| = 2.66e-11，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。', 'EWMA (λ=0.1)：Brook–Evans 马尔可夫链近似（201 个状态），没有蒙特卡洛误差，只有离散化误差（通常 < 0.5%）。统一判据：|ARL₀ − 目标| = 2.67e-11，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。', 'CUSUM (k=0.5)：Brook–Evans 马尔可夫链近似（200 个状态），没有蒙特卡洛误差，只有离散化误差（通常 < 0.5%）。两侧 CUSUM 按 1/ARL = 1/ARL⁺ + 1/ARL⁻ 合成（Lucas & Crosier 近似）。统一判据：|ARL₀ − 目标| = 1.74e-08，通过带 ±18.5 = max(5% × 目标, 3·SE)，通过。']",
+  "shot": "test_g3_sweep_english_en_--01-英文-扫描.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0678",
+  "status": "有问题",
+  "step": "英文界面看属性",
+  "want": "没有中文",
+  "got": "['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=Shewhart individuals/means chart · SDRL 398.9 · 中位运行长度 261 · 500 次 · 马尔可夫链 370', 'title=EWMA (λ=0.1) · SDRL 380.9 · 中位运行长度 282 · 500 次 · 马尔可夫链 370', 'title=CUSUM (k=0.5) · SDRL 393.8 · 中位运行长度 283 · 500 次 · 马尔可夫链 370', 'title=Shewhart individuals/means chart · SDRL 303.5 · 中位运行长度 205.5 · 500 次 · 马尔可夫链 280', 'title=EWMA (λ=0.1) · SDRL 82.0 · 中位运行长度 66 · 500 次 · 马尔可夫链 89.25', 'title=CUSUM (k=0.5) · SDRL 120.9 · 中位运行长度 90.5 · 500 次 · 马尔可夫链 121.60', 'title=Shewhart individuals/means chart · SDRL 148.8 · 中位运行长度 113 · 500 次 · 马尔可夫链 155.0', 'title=EWMA (λ=0.1) · SDRL 20.5 · 中位运行长度 23 · 500 次 · 马尔可夫链 28.22', 'title=CUSUM (k=0.5) · SDRL 28.0 · 中位运行长度 27 · 500 次 · 马尔可夫链 35.26', 'title=Shewhart individuals/means chart · SDRL 78.4 · 中位运行长度 58 · 500 次 · 马尔可夫链 81.15', 'title=EWMA (λ=0.1) · SDRL 9.2 · 中位运行长度 13 · 500 次 · 马尔可夫链 14.73', 'title=CUSUM (k=0.5) · SDRL 11.2 · 中位运行长度 14 · 500 次 · 马尔可夫链 16.19', 'title=Shewhart individuals/means chart · SDRL 42.1 · 中位运行长度 29 · 500 次 · 马尔可夫链 43.86', 'title=EWMA (λ=0.1) · SDRL 4.6 · 中位运行长度 9 · 500 次 · 马尔可夫链 9.74 · 与最小值的差在误差内（并列）']",
+  "shot": "test_g3_sweep_english_en_--01-英文-扫描.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0685",
+  "status": "通过",
+  "step": "英文界面看下拉选项",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_sweep_english_en_--01-英文-扫描.png",
+  "lang": "en"
+ }
+]
