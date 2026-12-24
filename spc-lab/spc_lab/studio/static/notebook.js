@@ -149,10 +149,10 @@
     if (kind === "paper") left.append(zoteroBox());
     const q = inputBox(S.query, { placeholder: "搜索标题、作者、标签……", style: "margin-top:var(--sp3)" });
     const list = el("div", { class: "nblist", "data-noi18n": "" });
-    const listMsg = el("div", { class: "msg" });
+    const listMsg = el("div", { class: "msg", id: "nbListMsg" });
     left.append(q, listMsg, list);
-    if (S.note) { setMsg(listMsg, S.note); S.note = ""; }
-    function flash(t, err) { setMsg(listMsg, t, err); }
+    // 导入等操作完成后会先 render() 整页重画：提示写进重画后的新框（按 id 找），不写进已经拿掉的旧框（F0960）
+    function flash(t, err) { setMsg($("nbListMsg") || listMsg, t, err); }
     function drawList() {
       list.innerHTML = "";
       const words = S.query.trim().toLowerCase();

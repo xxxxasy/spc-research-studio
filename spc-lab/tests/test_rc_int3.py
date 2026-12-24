@@ -412,5 +412,14 @@ console.log(JSON.stringify({ b: b.textContent, c: c.textContent }));
         self.assertIn('msgEl("tools")', src)
 
 
+# ---------------------------------------------------------------- B15 g4 F0960：研究笔记本导入文献文件后，“找到 N：新增…”写进了重画前的旧提示框，看不到
+class NotebookFlashAfterRender(unittest.TestCase):
+    def test_flash_targets_current_box(self):
+        from tests.fix2_js import STATIC
+        src = (STATIC / "notebook.js").read_text("utf-8")
+        self.assertIn('const listMsg = el("div", { class: "msg", id: "nbListMsg" });', src)
+        self.assertIn('function flash(t, err) { setMsg($("nbListMsg") || listMsg, t, err); }', src)
+
+
 if __name__ == "__main__":
     unittest.main()
