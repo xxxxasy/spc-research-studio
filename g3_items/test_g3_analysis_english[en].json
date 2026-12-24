@@ -1,0 +1,47 @@
+[
+ {
+  "id": "F0721",
+  "status": "有问题",
+  "step": "英文界面依次算正态性、能力、单样本 t、Mann-Whitney",
+  "want": "整页文字（含解读、结论）没有中文",
+  "got": "{'normality/None': ['一键导出本页全部图表和数据', '含 PDF', '放大'], 'capability/None': ['一键导出本页全部图表和数据', '含 PDF', '过程能力：diameter', '放大', '均值 10.0056，n = 125。组内标准差：平均移动极差 MR̄ / 1.128。Ppk 的 95% 置信区间 [0.9642, 1.2650]，Pp [1.0990, 1.4110]。', '卡方，ν = 75.2', 'Bissell 正态近似，N = 125，ν = 75.2', '卡方，ν = 124', 'Bissell 正态近似，ν = 124'], 'test/t_one': ['一键导出本页全部图表和数据', '含 PDF', '原始 125 行；「diameter」缺失 0 个、有效 125 个。', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。'], 'test/mann_whitney': ['一键导出本页全部图表和数据', '含 PDF', '原始 125 行；「diameter」缺失 0 个、有效 125 个。', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。']}",
+  "shot": "test_g3_analysis_english_en_--04-英文-test-mann_whitney.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0722",
+  "status": "有问题",
+  "step": "英文界面依次算正态性、能力、单样本 t、Mann-Whitney",
+  "want": "整页文字（含解读、结论）没有中文",
+  "got": "{'normality/None': ['一键导出本页全部图表和数据', '含 PDF', '放大'], 'capability/None': ['一键导出本页全部图表和数据', '含 PDF', '过程能力：diameter', '放大', '均值 10.0056，n = 125。组内标准差：平均移动极差 MR̄ / 1.128。Ppk 的 95% 置信区间 [0.9642, 1.2650]，Pp [1.0990, 1.4110]。', '卡方，ν = 75.2', 'Bissell 正态近似，N = 125，ν = 75.2', '卡方，ν = 124', 'Bissell 正态近似，ν = 124'], 'test/t_one': ['一键导出本页全部图表和数据', '含 PDF', '原始 125 行；「diameter」缺失 0 个、有效 125 个。', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。'], 'test/mann_whitney': ['一键导出本页全部图表和数据', '含 PDF', '原始 125 行；「diameter」缺失 0 个、有效 125 个。', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。']}",
+  "shot": "test_g3_analysis_english_en_--04-英文-test-mann_whitney.png",
+  "lang": "en"
+ },
+ {
+  "id": "H220",
+  "status": "有问题",
+  "step": "英文界面依次算正态性、能力、单样本 t、Mann-Whitney",
+  "want": "整页文字（含解读、结论）没有中文",
+  "got": "{'normality/None': ['一键导出本页全部图表和数据', '含 PDF', '放大'], 'capability/None': ['一键导出本页全部图表和数据', '含 PDF', '过程能力：diameter', '放大', '均值 10.0056，n = 125。组内标准差：平均移动极差 MR̄ / 1.128。Ppk 的 95% 置信区间 [0.9642, 1.2650]，Pp [1.0990, 1.4110]。', '卡方，ν = 75.2', 'Bissell 正态近似，N = 125，ν = 75.2', '卡方，ν = 124', 'Bissell 正态近似，ν = 124'], 'test/t_one': ['一键导出本页全部图表和数据', '含 PDF', '原始 125 行；「diameter」缺失 0 个、有效 125 个。', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。'], 'test/mann_whitney': ['一键导出本页全部图表和数据', '含 PDF', '原始 125 行；「diameter」缺失 0 个、有效 125 个。', 'p = 6.725e-6 < 0.05：在 5% 水平上拒绝原假设。']}",
+  "shot": "test_g3_analysis_english_en_--04-英文-test-mann_whitney.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0735",
+  "status": "有问题",
+  "step": "英文界面看属性（placeholder、title、aria-label）",
+  "want": "没有中文",
+  "got": "['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']",
+  "shot": "test_g3_analysis_english_en_--04-英文-test-mann_whitney.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0722",
+  "status": "通过",
+  "step": "英文界面看下拉选项",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_analysis_english_en_--04-英文-test-mann_whitney.png",
+  "lang": "en"
+ }
+]

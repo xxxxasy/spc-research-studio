@@ -1,0 +1,686 @@
+[
+ {
+  "id": "H165",
+  "status": "通过",
+  "step": "打开扫描页看“当前设置”一行",
+  "want": "写明沿用“模拟”页的过程、3 个控制图、种子",
+  "got": "当前设置（与“模拟”页共用，在上方面板里可直接修改）：单变量 独立同分布 · 正态噪声 · 故障 mean_shift · 3 个控制图 · 种子 20261212",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0672",
+  "status": "通过",
+  "step": "打开扫描页看“当前设置”一行",
+  "want": "写明沿用“模拟”页的过程、3 个控制图、种子",
+  "got": "当前设置（与“模拟”页共用，在上方面板里可直接修改）：单变量 独立同分布 · 正态噪声 · 故障 mean_shift · 3 个控制图 · 种子 20261212",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0679",
+  "status": "通过",
+  "step": "相对容差填 5（%）",
+  "want": "下方写出通过判据 max(5% × 目标, 3·SE)，至少 ±18.5",
+  "got": "通过判据：|ARL₀ − 目标| ≤ max(5% × 目标, 3 × SE)。目标 370 时通过带至少 ±18.5；SE 是独立验证的蒙特卡洛标准误，精度越低 SE 越大，通过带也跟着放宽到 ±3·SE（结果表里写出每张图实际的通过带）。“模拟与 ARL”页用同一判据。",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "H158",
+  "status": "通过",
+  "step": "相对容差填 5（%）",
+  "want": "下方写出通过判据 max(5% × 目标, 3·SE)，至少 ±18.5",
+  "got": "通过判据：|ARL₀ − 目标| ≤ max(5% × 目标, 3 × SE)。目标 370 时通过带至少 ±18.5；SE 是独立验证的蒙特卡洛标准误，精度越低 SE 越大，通过带也跟着放宽到 ±3·SE（结果表里写出每张图实际的通过带）。“模拟与 ARL”页用同一判据。",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0673",
+  "status": "通过",
+  "step": "精度“精细”，点“一键校准并扫描”后点“取消”",
+  "want": "有“取消”按钮和进度；取消后 30 秒内提示“已取消”，按钮恢复",
+  "got": "{'cancel_btn': True, 'progressbar': True, 'pct_text': '正在校准控制限并扫描偏移，请稍候……（1% · 并行计算 3 张控制图（3 个进程）：已完成 0 张，总进度 1%）', 'cancelled_msg': '已取消', 'btn_back': True, 'progress_values': ['1', '1', '1', '1']}",
+  "shot": "test_g3_sweep_calibrate_and_sweep--01-扫描-取消.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H168",
+  "status": "通过",
+  "step": "精度“精细”，点“一键校准并扫描”后点“取消”",
+  "want": "有“取消”按钮和进度；取消后 30 秒内提示“已取消”，按钮恢复",
+  "got": "{'cancel_btn': True, 'progressbar': True, 'pct_text': '正在校准控制限并扫描偏移，请稍候……（1% · 并行计算 3 张控制图（3 个进程）：已完成 0 张，总进度 1%）', 'cancelled_msg': '已取消', 'btn_back': True, 'progress_values': ['1', '1', '1', '1']}",
+  "shot": "test_g3_sweep_calibrate_and_sweep--01-扫描-取消.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H163",
+  "status": "通过",
+  "step": "精度“精细”，点“一键校准并扫描”后点“取消”",
+  "want": "有“取消”按钮和进度；取消后 30 秒内提示“已取消”，按钮恢复",
+  "got": "{'cancel_btn': True, 'progressbar': True, 'pct_text': '正在校准控制限并扫描偏移，请稍候……（1% · 并行计算 3 张控制图（3 个进程）：已完成 0 张，总进度 1%）', 'cancelled_msg': '已取消', 'btn_back': True, 'progress_values': ['1', '1', '1', '1']}",
+  "shot": "test_g3_sweep_calibrate_and_sweep--01-扫描-取消.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H168",
+  "status": "通过",
+  "step": "看 15 秒内的进度",
+  "want": "进度不一直停在 0%",
+  "got": "进度文字“正在校准控制限并扫描偏移，请稍候……（1% · 并行计算 3 张控制图（3 个进程）：已完成 0 张，总进度 1%）”，进度条 [1.0, 1.0, 1.0, 1.0]",
+  "shot": "test_g3_sweep_calibrate_and_sweep--01-扫描-取消.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0673",
+  "status": "通过",
+  "step": "目标 370、容差 5%、蒙特卡洛二分、标准精度，点“一键校准并扫描”",
+  "want": "校准表三张图都“✓ 通过”",
+  "got": "[['控制图', '控制限 h', '最终独立验证 ARL₀ ± SE', '通过带 max(5% × 目标, 3·SE)', '运行次数', '迭代'], ['Shewhart 单值/均值图', '3.0010', '369.8 ± 2.9', '✓ 通过（±18.50）', '30000', '3'], ['EWMA（λ=0.1）', '2.7017', '371.2 ± 2.9', '✓ 通过（±18.50）', '30000', '3'], ['CUSUM（k=0.5）', '4.7899', '373.9 ± 3.0', '✓ 通过（±18.50）', '30000', '3']]",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0678",
+  "status": "通过",
+  "step": "目标 370、容差 5%、蒙特卡洛二分、标准精度，点“一键校准并扫描”",
+  "want": "校准表三张图都“✓ 通过”",
+  "got": "[['控制图', '控制限 h', '最终独立验证 ARL₀ ± SE', '通过带 max(5% × 目标, 3·SE)', '运行次数', '迭代'], ['Shewhart 单值/均值图', '3.0010', '369.8 ± 2.9', '✓ 通过（±18.50）', '30000', '3'], ['EWMA（λ=0.1）', '2.7017', '371.2 ± 2.9', '✓ 通过（±18.50）', '30000', '3'], ['CUSUM（k=0.5）', '4.7899', '373.9 ± 3.0', '✓ 通过（±18.50）', '30000', '3']]",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0685",
+  "status": "通过",
+  "step": "目标 370、容差 5%、蒙特卡洛二分、标准精度，点“一键校准并扫描”",
+  "want": "校准表三张图都“✓ 通过”",
+  "got": "[['控制图', '控制限 h', '最终独立验证 ARL₀ ± SE', '通过带 max(5% × 目标, 3·SE)', '运行次数', '迭代'], ['Shewhart 单值/均值图', '3.0010', '369.8 ± 2.9', '✓ 通过（±18.50）', '30000', '3'], ['EWMA（λ=0.1）', '2.7017', '371.2 ± 2.9', '✓ 通过（±18.50）', '30000', '3'], ['CUSUM（k=0.5）', '4.7899', '373.9 ± 3.0', '✓ 通过（±18.50）', '30000', '3']]",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0686",
+  "status": "通过",
+  "step": "目标 370、容差 5%、蒙特卡洛二分、标准精度，点“一键校准并扫描”",
+  "want": "校准表三张图都“✓ 通过”",
+  "got": "[['控制图', '控制限 h', '最终独立验证 ARL₀ ± SE', '通过带 max(5% × 目标, 3·SE)', '运行次数', '迭代'], ['Shewhart 单值/均值图', '3.0010', '369.8 ± 2.9', '✓ 通过（±18.50）', '30000', '3'], ['EWMA（λ=0.1）', '2.7017', '371.2 ± 2.9', '✓ 通过（±18.50）', '30000', '3'], ['CUSUM（k=0.5）', '4.7899', '373.9 ± 3.0', '✓ 通过（±18.50）', '30000', '3']]",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0673",
+  "status": "通过",
+  "step": "Shewhart：按校准表的 h 独立算 ARL₀",
+  "want": "与“最终独立验证 ARL₀”相差不超过 4 倍标准误",
+  "got": "h = 3.001，表里 369.8 ± 2.9，独立计算 371.6",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0673",
+  "status": "通过",
+  "step": "EWMA：按校准表的 h 独立算 ARL₀",
+  "want": "与“最终独立验证 ARL₀”相差不超过 4 倍标准误",
+  "got": "h = 2.7017，表里 371.2 ± 2.9，独立计算 370.5",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0673",
+  "status": "通过",
+  "step": "CUSUM：按校准表的 h 独立算 ARL₀",
+  "want": "与“最终独立验证 ARL₀”相差不超过 4 倍标准误",
+  "got": "h = 4.7899，表里 373.9 ± 3.0，独立计算 376.0",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=0.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 367.8 (8.34)，独立计算 371.62",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=0.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 367.8 (8.34)，独立计算 371.62",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=0.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 367.8 (8.34)，独立计算 371.62",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=0.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 362.8 (7.84)，独立计算 370.51",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=0.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 362.8 (7.84)，独立计算 370.51",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=0.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 362.8 (7.84)，独立计算 370.51",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=0.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 374.6 (8.32)，独立计算 375.96",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=0.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 374.6 (8.32)，独立计算 375.96",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=0.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 374.6 (8.32)，独立计算 375.96",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=0.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 154.5 (3.36)，独立计算 155.67",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=0.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 154.5 (3.36)，独立计算 155.67",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=0.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 154.5 (3.36)，独立计算 155.67",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=0.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 28.11 (0.45)，独立计算 28.23",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=0.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 28.11 (0.45)，独立计算 28.23",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=0.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 28.11 (0.45)，独立计算 28.23",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=0.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 35.49 (0.66)，独立计算 35.44",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=0.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 35.49 (0.66)，独立计算 35.44",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=0.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 35.49 (0.66)，独立计算 35.44",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=1.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 44.08 (0.96)，独立计算 44.00",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=1.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 44.08 (0.96)，独立计算 44.00",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=1.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 44.08 (0.96)，独立计算 44.00",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=1.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 9.72 (0.10)，独立计算 9.74",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=1.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 9.72 (0.10)，独立计算 9.74",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=1.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 9.72 (0.10)，独立计算 9.74",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=1.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 9.91 (0.12)，独立计算 9.96",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=1.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 9.91 (0.12)，独立计算 9.96",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=1.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 9.91 (0.12)，独立计算 9.96",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=1.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 15.21 (0.34)，独立计算 15.00",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=1.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 15.21 (0.34)，独立计算 15.00",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=1.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 15.21 (0.34)，独立计算 15.00",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=1.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 5.88 (0.05)，独立计算 5.80",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=1.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 5.88 (0.05)，独立计算 5.80",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=1.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 5.88 (0.05)，独立计算 5.80",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=1.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 5.65 (0.05)，独立计算 5.54",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=1.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 5.65 (0.05)，独立计算 5.54",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=1.5 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 5.65 (0.05)，独立计算 5.54",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=2.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 6.12 (0.13)，独立计算 6.31",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=2.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 6.12 (0.13)，独立计算 6.31",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "Shewhart 单值/均值图：δ=2.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 6.12 (0.13)，独立计算 6.31",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=2.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 4.15 (0.03)，独立计算 4.18",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=2.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 4.15 (0.03)，独立计算 4.18",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "EWMA（λ=0.1）：δ=2.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 4.15 (0.03)，独立计算 4.18",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=2.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 3.84 (0.03)，独立计算 3.87",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=2.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 3.84 (0.03)，独立计算 3.87",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "CUSUM（k=0.5）：δ=2.0 的 ARL",
+  "want": "与精确公式 / 马尔可夫链相差不超过 4 倍标准误",
+  "got": "表里 3.84 (0.03)，独立计算 3.87",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0682",
+  "status": "通过",
+  "step": "δ 起点 0、终点 2、步长 0.5",
+  "want": "主表 5 行：0（在控）、0.5、1、1.5、2",
+  "got": "['0（在控）', '0.5', '1', '1.5', '2']",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "δ 起点 0、终点 2、步长 0.5",
+  "want": "主表 5 行：0（在控）、0.5、1、1.5、2",
+  "got": "['0（在控）', '0.5', '1', '1.5', '2']",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "δ 起点 0、终点 2、步长 0.5",
+  "want": "主表 5 行：0（在控）、0.5、1、1.5、2",
+  "got": "['0（在控）', '0.5', '1', '1.5', '2']",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H143",
+  "status": "通过",
+  "step": "看智能解读里的两个 ARL₀",
+  "want": "校准值叫“校准 ARL₀”，独立验证值单独写成“独立随机数复核”，不把独立值叫成校准值",
+  "got": "校准 [369.8, 371.2, 373.9]；独立复核 [367.8, 362.8, 374.6]；智能解读\n达标\n按计算结果套用固定规则生成，不联网\n按 ARL₁ 比较：δ = 0.5–1σ：EWMA（λ=0.1） 最快；δ = 1.5–2σ：CUSUM（k=0.5） 最快。\n判断依据\nShewhart 单值/均值图：h = 3.001，校准 ARL₀ = 369.8 ± 2.9（目标 370），通过（通过带 ±18.5 = max(5% × 目标, 3·SE)）\nShewhart 单值/均值",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H164",
+  "status": "通过",
+  "step": "对照表头、解读和状态栏里的图名",
+  "want": "都用同一套显示名（不露 EWMA(lambda=0.1,steady)）",
+  "got": "出现 []",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0675",
+  "status": "通过",
+  "step": "取消“纵轴用对数刻度”",
+  "want": "曲线重画成线性刻度",
+  "got": "重画了",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0675",
+  "status": "通过",
+  "step": "ARL 曲线“导出 ▾”SVG / PNG / PDF",
+  "want": "三个文件都下载下来",
+  "got": "{'svg': '', 'png': '', 'pdf': ''}",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0676",
+  "status": "通过",
+  "step": "点“下载 CSV”",
+  "want": "长表：每行一个控制图 × 偏移，共 15 行",
+  "got": "文件 arl_sweep_mean_shift_arl0_370.csv，表头 ['chart', 'h', 'calibration_method', 'calibration_arl0', 'calibration_se', 'target_arl0', 'delta', 'arl', 'se', 'sdrl', 'mrl', 'n', 'censored', 'arl_markov']，15 行",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H162",
+  "status": "有问题",
+  "step": "看 CSV 里有没有种子和 τ",
+  "want": "有种子、τ（列或注释行）",
+  "got": "表头 ['chart', 'h', 'calibration_method', 'calibration_arl0', 'calibration_se', 'target_arl0', 'delta', 'arl', 'se', 'sdrl', 'mrl', 'n', 'censored', 'arl_markov']；注释 []",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0677",
+  "status": "通过",
+  "step": "点“下载 LaTeX 表”",
+  "want": "booktabs 三线表",
+  "got": "文件 arl_sweep_mean_shift_arl0_370.tex",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H162",
+  "status": "有问题",
+  "step": "看 LaTeX 表标题",
+  "want": "写 ARL 口径、τ、运行次数和种子",
+  "got": "ARL profile under mean\\_shift after calibrating every chart to ARL$_0$ = 370 (Monte Carlo bisection). Monte Carlo standard errors in parentheses; at each shift, bold marks the smallest value together with every chart whose paired difference from it is within 2 standard errors (ties within Monte Carl",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H160",
+  "status": "通过",
+  "step": "扫描结果上方找“＋ 加入报告”",
+  "want": "有按钮、可点",
+  "got": "1 个",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0678",
+  "status": "通过",
+  "step": "算完后改目标 ARL₀",
+  "want": "结果标旧、“加入报告”不可点",
+  "got": "{'note': True, 'dim': True, 'add_disabled': True, 'text': '旧结果：参数已改，尚未重算。\\n点这里重算'}",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0684",
+  "status": "通过",
+  "step": "步长填 0 后扫描",
+  "want": "报错说明步长要大于 0，并贴在步长框旁",
+  "got": "“步长须在 0.001–20 之间”，标红 ['swStep']",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0683",
+  "status": "通过",
+  "step": "δ 终点清空后扫描",
+  "want": "报“请填写“δ 终点””",
+  "got": "请填写“δ 终点”",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0672",
+  "status": "通过",
+  "step": "点“去“模拟”页改过程、故障或控制图”",
+  "want": "跳到“单条路径与 ARL”分页",
+  "got": "模拟页可见=True",
+  "shot": "test_g3_sweep_calibrate_and_sweep--02-扫描结果.png",
+  "lang": "zh"
+ }
+]

@@ -1,0 +1,425 @@
+[
+ {
+  "id": "F0720",
+  "status": "通过",
+  "step": "选数据集（第一列是“序号”）",
+  "want": "数据列默认选测量列 x，不选序号",
+  "got": "x",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0724",
+  "status": "通过",
+  "step": "选数据集（第一列是“序号”）",
+  "want": "数据列默认选测量列 x，不选序号",
+  "got": "x",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "H193",
+  "status": "通过",
+  "step": "选数据集（第一列是“序号”）",
+  "want": "数据列默认选测量列 x，不选序号",
+  "got": "x",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0721",
+  "status": "通过",
+  "step": "分析选正态性检验，数据列 x，点“计算”",
+  "want": "Shapiro-Wilk W = 0.9869、p = 0.9163（scipy）",
+  "got": "['Shapiro-Wilk', 'W = 0.9869', '0.9163', '与正态分布相容']",
+  "shot": "test_g3_analysis_normality_capability--01-正态性.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0755",
+  "status": "通过",
+  "step": "分析选正态性检验，数据列 x，点“计算”",
+  "want": "Shapiro-Wilk W = 0.9869、p = 0.9163（scipy）",
+  "got": "['Shapiro-Wilk', 'W = 0.9869', '0.9163', '与正态分布相容']",
+  "shot": "test_g3_analysis_normality_capability--01-正态性.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H194",
+  "status": "通过",
+  "step": "p ≥ 0.05 时看结论",
+  "want": "写“与正态分布相容”，不说“是正态分布”",
+  "got": "与正态分布相容 与正态分布相容",
+  "shot": "test_g3_analysis_normality_capability--01-正态性.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0721",
+  "status": "通过",
+  "step": "看描述统计",
+  "want": "n = 40、均值 10.2075、标准差 0.4634",
+  "got": "['40', '0', '10.2075', '0.4634', '9.1271', '9.8115', '10.2562', '10.5041', '11.2021', '-0.1393', '-0.3385']",
+  "shot": "test_g3_analysis_normality_capability--01-正态性.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0756",
+  "status": "通过",
+  "step": "“正态概率图”导出 SVG / PNG / PDF",
+  "want": "三个文件都下载下来",
+  "got": "{'svg': '', 'png': '', 'pdf': ''}",
+  "shot": "test_g3_analysis_normality_capability--01-正态性.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H229",
+  "status": "通过",
+  "step": "对右偏的“寿命”列做正态性检验",
+  "want": "结论“不像正态分布”，智能解读的检查项不写“没有拒绝正态”",
+  "got": "[['Shapiro-Wilk', 'W = 0.7419', '5.101e-7', '不像正态分布'], ['Anderson-Darling', 'A² = 4.2102', '1.153e-10', '不像正态分布']]；检查项 Shapiro-Wilk p < 0.001（< 0.05：拒绝正态） Anderson-Darling p < 0.001（< 0.05：拒绝正态） 偏度 1.76，分布明显右偏。 超额峰度 2.47，尾部比正态更厚。 如果数据有时间顺序，先看控制图：过程不稳定（有偏移、漂移或自相关）时，正态性检验的结论没有意义。 算过程能力时选“Box-Cox 变换”，或改用非参数检验。 画单值控制图时注意误",
+  "shot": "test_g3_analysis_normality_capability--01-正态性.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0721",
+  "status": "通过",
+  "step": "过程能力，LSL 8.5、USL 12、单值数据、组内 σ 默认（MR̄/d₂）",
+  "want": "Cp、Cpk、Pp、Ppk 与 Montgomery 公式一致（组内 σ = MR̄/1.1284，整体 σ = S）",
+  "got": "显示 {'Cp': 1.291, 'Pp': 1.259, 'Cpk': 1.26, 'Ppk': 1.228}，独立计算 {'Cp': np.float64(1.2911), 'Cpk': np.float64(1.2597), 'Pp': np.float64(1.2588), 'Ppk': np.float64(1.2282)}",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0739",
+  "status": "通过",
+  "step": "过程能力，LSL 8.5、USL 12、单值数据、组内 σ 默认（MR̄/d₂）",
+  "want": "Cp、Cpk、Pp、Ppk 与 Montgomery 公式一致（组内 σ = MR̄/1.1284，整体 σ = S）",
+  "got": "显示 {'Cp': 1.291, 'Pp': 1.259, 'Cpk': 1.26, 'Ppk': 1.228}，独立计算 {'Cp': np.float64(1.2911), 'Cpk': np.float64(1.2597), 'Pp': np.float64(1.2588), 'Ppk': np.float64(1.2282)}",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0740",
+  "status": "通过",
+  "step": "过程能力，LSL 8.5、USL 12、单值数据、组内 σ 默认（MR̄/d₂）",
+  "want": "Cp、Cpk、Pp、Ppk 与 Montgomery 公式一致（组内 σ = MR̄/1.1284，整体 σ = S）",
+  "got": "显示 {'Cp': 1.291, 'Pp': 1.259, 'Cpk': 1.26, 'Ppk': 1.228}，独立计算 {'Cp': np.float64(1.2911), 'Cpk': np.float64(1.2597), 'Pp': np.float64(1.2588), 'Ppk': np.float64(1.2282)}",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0742",
+  "status": "通过",
+  "step": "过程能力，LSL 8.5、USL 12、单值数据、组内 σ 默认（MR̄/d₂）",
+  "want": "Cp、Cpk、Pp、Ppk 与 Montgomery 公式一致（组内 σ = MR̄/1.1284，整体 σ = S）",
+  "got": "显示 {'Cp': 1.291, 'Pp': 1.259, 'Cpk': 1.26, 'Ppk': 1.228}，独立计算 {'Cp': np.float64(1.2911), 'Cpk': np.float64(1.2597), 'Pp': np.float64(1.2588), 'Ppk': np.float64(1.2282)}",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0745",
+  "status": "通过",
+  "step": "过程能力，LSL 8.5、USL 12、单值数据、组内 σ 默认（MR̄/d₂）",
+  "want": "Cp、Cpk、Pp、Ppk 与 Montgomery 公式一致（组内 σ = MR̄/1.1284，整体 σ = S）",
+  "got": "显示 {'Cp': 1.291, 'Pp': 1.259, 'Cpk': 1.26, 'Ppk': 1.228}，独立计算 {'Cp': np.float64(1.2911), 'Cpk': np.float64(1.2597), 'Pp': np.float64(1.2588), 'Ppk': np.float64(1.2282)}",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0755",
+  "status": "通过",
+  "step": "过程能力，LSL 8.5、USL 12、单值数据、组内 σ 默认（MR̄/d₂）",
+  "want": "Cp、Cpk、Pp、Ppk 与 Montgomery 公式一致（组内 σ = MR̄/1.1284，整体 σ = S）",
+  "got": "显示 {'Cp': 1.291, 'Pp': 1.259, 'Cpk': 1.26, 'Ppk': 1.228}，独立计算 {'Cp': np.float64(1.2911), 'Cpk': np.float64(1.2597), 'Pp': np.float64(1.2588), 'Ppk': np.float64(1.2282)}",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0748",
+  "status": "通过",
+  "step": "看 Ppk 的 95% 置信区间",
+  "want": "Bissell 近似 [0.9368, 1.5197]",
+  "got": "Ppk 的 95% 置信区间 [0.9368, 1.5200]",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0749",
+  "status": "通过",
+  "step": "看 Ppk 的 95% 置信区间",
+  "want": "Bissell 近似 [0.9368, 1.5197]",
+  "got": "Ppk 的 95% 置信区间 [0.9368, 1.5200]",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0757",
+  "status": "通过",
+  "step": "“能力直方图”导出",
+  "want": "下载成功",
+  "got": "{'svg': '', 'png': ''}",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0749",
+  "status": "通过",
+  "step": "置信区间选“单侧下限”",
+  "want": "表头写单侧置信下限，Ppk 下限 = 0.9836",
+  "got": "['Ppk', '1.228', '0.984', 'Bissell 正态近似，ν = 39']",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0745",
+  "status": "通过",
+  "step": "组内 σ 选“单值：移动极差中位数”",
+  "want": "组内标准差 = 0.48145",
+  "got": "显示 0.481；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0742",
+  "status": "通过",
+  "step": "组内 σ 选“单值：移动极差中位数”",
+  "want": "组内标准差 = 0.48145",
+  "got": "显示 0.481；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0744",
+  "status": "通过",
+  "step": "组内 σ 选“单值：移动极差中位数”",
+  "want": "组内标准差 = 0.48145",
+  "got": "显示 0.481；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0745",
+  "status": "通过",
+  "step": "组内 σ 选“有子组：平均极差”，每 5 行一个子组",
+  "want": "组内标准差 = 0.47527",
+  "got": "显示 0.475；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0742",
+  "status": "通过",
+  "step": "组内 σ 选“有子组：平均极差”，每 5 行一个子组",
+  "want": "组内标准差 = 0.47527",
+  "got": "显示 0.475；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0744",
+  "status": "通过",
+  "step": "组内 σ 选“有子组：平均极差”，每 5 行一个子组",
+  "want": "组内标准差 = 0.47527",
+  "got": "显示 0.475；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0745",
+  "status": "通过",
+  "step": "组内 σ 选“有子组：平均标准差”，每 5 行一个子组",
+  "want": "组内标准差 = 0.46591",
+  "got": "显示 0.466；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0742",
+  "status": "通过",
+  "step": "组内 σ 选“有子组：平均标准差”，每 5 行一个子组",
+  "want": "组内标准差 = 0.46591",
+  "got": "显示 0.466；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0744",
+  "status": "通过",
+  "step": "组内 σ 选“有子组：平均标准差”，每 5 行一个子组",
+  "want": "组内标准差 = 0.46591",
+  "got": "显示 0.466；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0745",
+  "status": "通过",
+  "step": "组内 σ 选“默认（有子组：合并标准差）”，每 5 行一个子组",
+  "want": "组内标准差 = 0.45186",
+  "got": "显示 0.452；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0742",
+  "status": "通过",
+  "step": "组内 σ 选“默认（有子组：合并标准差）”，每 5 行一个子组",
+  "want": "组内标准差 = 0.45186",
+  "got": "显示 0.452；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0744",
+  "status": "通过",
+  "step": "组内 σ 选“默认（有子组：合并标准差）”，每 5 行一个子组",
+  "want": "组内标准差 = 0.45186",
+  "got": "显示 0.452；",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0743",
+  "status": "通过",
+  "step": "子组选“按一列分组”",
+  "want": "子组列默认挑分组列（批次 / 组别），不挑测量列 x",
+  "got": "组别",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H197",
+  "status": "通过",
+  "step": "子组选“按一列分组”",
+  "want": "子组列默认挑分组列（批次 / 组别），不挑测量列 x",
+  "got": "组别",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0746",
+  "status": "通过",
+  "step": "非正态处理选 Box-Cox",
+  "want": "出现 λ 框",
+  "got": "符合",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0747",
+  "status": "通过",
+  "step": "非正态处理选 Box-Cox",
+  "want": "出现 λ 框",
+  "got": "符合",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0746",
+  "status": "通过",
+  "step": "“寿命”列，USL 15，Box-Cox，λ 空着",
+  "want": "写出最大似然 λ（scipy boxcox_normmax = -0.24568050820692197）",
+  "got": "最大似然 λ = -0.246",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0747",
+  "status": "通过",
+  "step": "“寿命”列，USL 15，Box-Cox，λ 空着",
+  "want": "写出最大似然 λ（scipy boxcox_normmax = -0.24568050820692197）",
+  "got": "最大似然 λ = -0.246",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0747",
+  "status": "通过",
+  "step": "λ 填 0",
+  "want": "按填的 λ = 0（对数变换）计算",
+  "got": "['本次使用 λ = 0']",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0746",
+  "status": "通过",
+  "step": "非正态处理选 Johnson",
+  "want": "写出 Johnson 族和变换前后的正态性 p",
+  "got": "＋ 加入报告\n＋ 加入分析记录\n去报告页\n把这次结果（图、表和智能解读）收进报告，之后一键导出 Word 或 PDF\n智能解读\n不达标\n按计算结果套用固定规则生成，不联网\n过程能力不足：Cpk = 0.56，会产生较多不合格品（样本偏少）。\n判断依据\n稳定性：一阶自相关 0.03，超出 3σ 的点 ",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H214",
+  "status": "通过",
+  "step": "Johnson 变换后看智能解读",
+  "want": "识别为“已变换”的数据",
+  "got": "智能解读\n不达标\n按计算结果套用固定规则生成，不联网\n过程能力不足：Cpk = 0.56，会产生较多不合格品（样本偏少）。\n判断依据\n稳定性：一阶自相关 0.03，超出 3σ 的点 0 个，没有发现明显不稳定\nCpk（组内，短期）= 0.56，不达标（< 1.00），95% 置信下限 0.37\nPpk（整体，长期）= 0.54，不达标（< 1.00），95% 置信区间 0.38–0.7\n变换后正态",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0741",
+  "status": "通过",
+  "step": "目标值填 74（远在规格外）",
+  "want": "10 秒内说明目标值不在规格之间",
+  "got": "用时 0.1 秒，提示“目标值 74 不在规格下限 8.5 和上限 12 之间，请检查是否填错（例如多打或少打了一位）”",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H235",
+  "status": "通过",
+  "step": "目标值填 74（远在规格外）",
+  "want": "10 秒内说明目标值不在规格之间",
+  "got": "用时 0.1 秒，提示“目标值 74 不在规格下限 8.5 和上限 12 之间，请检查是否填错（例如多打或少打了一位）”",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0741",
+  "status": "通过",
+  "step": "目标值填 10.3",
+  "want": "Cpm ≈ (USL−LSL)/(6√(S²+(x̄−T)²)) = 1.234",
+  "got": "Cpm = 1.234",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H195",
+  "status": "通过",
+  "step": "规格上限改成 -4 后计算",
+  "want": "报错；右侧旧的 Cpk 标“这是上一次输入的结果”、加入报告不可点",
+  "got": "提示“规格下限须小于上限”，状态 {'note': True, 'dim': True, 'add_disabled': True, 'text': '这是上一次输入的结果（这次输入有误，没有重算）。改正输入后再算。\\n点这里重算'}",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0740",
+  "status": "通过",
+  "step": "规格上限改成 -4 后计算",
+  "want": "报错；右侧旧的 Cpk 标“这是上一次输入的结果”、加入报告不可点",
+  "got": "提示“规格下限须小于上限”，状态 {'note': True, 'dim': True, 'add_disabled': True, 'text': '这是上一次输入的结果（这次输入有误，没有重算）。改正输入后再算。\\n点这里重算'}",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H195",
+  "status": "通过",
+  "step": "算完过程能力后把分析换成正态性",
+  "want": "右侧能力结果标旧",
+  "got": "{'note': True, 'dim': True, 'add_disabled': True, 'text': '旧结果：参数已改，尚未重算。\\n点这里重算'}",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0748",
+  "status": "通过",
+  "step": "能力指数置信水平填 1",
+  "want": "中文报错（范围）贴在框旁",
+  "got": "“置信水平须在 0.5–0.999 之间”，标红 ['anCapConf']",
+  "shot": "test_g3_analysis_normality_capability--02-过程能力.png",
+  "lang": "zh"
+ }
+]

@@ -1,0 +1,29 @@
+[
+ {
+  "id": "F0673",
+  "status": "有问题",
+  "step": "英文界面扫描后看整页文字",
+  "want": "没有中文",
+  "got": "['一键把几张控制图校准到同一个 ARL₀（单变量默认 370，多元默认 200，容差默认 ±1），再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，同时给出表格和曲线。过程和控制图沿用“模拟与 ARL”页的设置。', '一键导出本页全部图表和数据', '含 PDF', '当前设置（与“模拟”页共用，在上方面板里可直接修改）：单变量 独立同分布 · 正态噪声 · 故障 mean_shift · 3 个控制图 · 种子 20261212', '用时 0.26 秒 · iid · 故障 mean_shift · 目标 ARL₀ 370 · 种子 20261212', 'Comparing ARL₁: δ = 0.25–0.75σ: EWMA（λ=0.1） is fastest; δ = 1–1.25σ: EWMA（λ=0.1） and CUSUM（k=0.5） are level (differences within Monte Carlo error); δ = 1.5–2.5σ: CUSUM（k=0.5） is fastest; δ = 2.75σ: Shewhart 单值/均值图 and CUSUM（k=0.5） are level (differences within Monte Carlo error); see below for the rest.', 'Shewhart 单值/均值图: h = 2.9997, calibrated ARL₀ = 370 (numerical, no sampling error) (target 370), passed (band ±18.5 = max(5% × target, 3·SE))', 'Shewhart 单值/均值图: independent in-control re-check ARL₀ = 364.2 ± 17.8 (500 runs), within the band ±53.52', 'By shift range: δ = 0.25–0.75σ: EWMA（λ=0.1） is fastest; δ = 1–1.25σ: EWMA（λ=0.1） and CUSUM（k=0.5） are level (differences within Monte Carlo error); δ = 1.5–2.5σ: CUSUM（k=0.5） is fastest; δ = 2.75σ: Shewhart 单值/均值图 and CUSUM（k=0.5） are level (differences within Monte Carlo error); δ = 3σ: Shewhart 单值/均值图 is fastest.', 'At δ = 1σ, EWMA（λ=0.1） signals after 9.7 samples on average versus 42.31 for Shewhart 单值/均值图, about 77% shorter delay.', 'Measure: 零状态 ARL：控制图从初值开始，故障从第 1 个点就存在。', '通过带 max(5% × 目标, 3·SE)', '370（数值解）', '✓ 通过（±18.50）', '370（数值解）']",
+  "shot": "test_g3_sweep_english_en_--01-英文-扫描.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0678",
+  "status": "有问题",
+  "step": "英文界面看属性",
+  "want": "没有中文",
+  "got": "['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=Shewhart 单值/均值图 · SDRL 398.9 · 中位运行长度 261 · 500 次 · 马尔可夫链 370', 'title=EWMA（λ=0.1） · SDRL 380.9 · 中位运行长度 282 · 500 次 · 马尔可夫链 370', 'title=CUSUM（k=0.5） · SDRL 393.8 · 中位运行长度 283 · 500 次 · 马尔可夫链 370', 'title=Shewhart 单值/均值图 · SDRL 303.5 · 中位运行长度 205.5 · 500 次 · 马尔可夫链 280.87', 'title=EWMA（λ=0.1） · SDRL 82.0 · 中位运行长度 66 · 500 次 · 马尔可夫链 89.25', 'title=CUSUM（k=0.5） · SDRL 120.9 · 中位运行长度 90.5 · 500 次 · 马尔可夫链 121.60', 'title=Shewhart 单值/均值图 · SDRL 148.8 · 中位运行长度 113 · 500 次 · 马尔可夫链 155.08', 'title=EWMA（λ=0.1） · SDRL 20.5 · 中位运行长度 23 · 500 次 · 马尔可夫链 28.22', 'title=CUSUM（k=0.5） · SDRL 28.0 · 中位运行长度 27 · 500 次 · 马尔可夫链 35.26', 'title=Shewhart 单值/均值图 · SDRL 78.4 · 中位运行长度 58 · 500 次 · 马尔可夫链 81.15', 'title=EWMA（λ=0.1） · SDRL 9.2 · 中位运行长度 13 · 500 次 · 马尔可夫链 14.73', 'title=CUSUM（k=0.5） · SDRL 11.2 · 中位运行长度 14 · 500 次 · 马尔可夫链 16.19', 'title=Shewhart 单值/均值图 · SDRL 42.1 · 中位运行长度 29 · 500 次 · 马尔可夫链 43.86', 'title=EWMA（λ=0.1） · SDRL 4.6 · 中位运行长度 9 · 500 次 · 马尔可夫链 9.74 · 与最小值的差在误差内（并列）']",
+  "shot": "test_g3_sweep_english_en_--01-英文-扫描.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0685",
+  "status": "有问题",
+  "step": "英文界面看下拉选项",
+  "want": "没有中文",
+  "got": "['二次漂移（加速）', '指数漂移', '周期波动', '间歇性离群点', '分层/混合', '系统性交替（锯齿）', '自相关改变', '分布形状改变（厚尾）', '测量误差增大', '相关结构改变（多元）', '稀疏偏移（指定变量）（多元）', '依次传播偏移（多元）']",
+  "shot": "test_g3_sweep_english_en_--01-英文-扫描.png",
+  "lang": "en"
+ }
+]

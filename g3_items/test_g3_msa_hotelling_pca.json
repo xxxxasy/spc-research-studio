@@ -1,0 +1,326 @@
+[
+ {
+  "id": "F0763",
+  "status": "通过",
+  "step": "选一个第一列是“序号”的三变量数据集",
+  "want": "变量列默认只选 x1、x2、x3（不选序号、状态）",
+  "got": "['x1', 'x2', 'x3']",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "H252",
+  "status": "通过",
+  "step": "选一个第一列是“序号”的三变量数据集",
+  "want": "变量列默认只选 x1、x2、x3（不选序号、状态）",
+  "got": "['x1', 'x2', 'x3']",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0761",
+  "status": "通过",
+  "step": "分析类型选 Hotelling T²",
+  "want": "显示多元设置",
+  "got": "符合",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0764",
+  "status": "通过",
+  "step": "参考 300 行、α = 0.0027，点“开始分析”",
+  "want": "第二阶段 UCL = p(m+1)(m−1)/(m(m−p))·F = 14.6203",
+  "got": "14.6203",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0765",
+  "status": "通过",
+  "step": "参考 300 行、α = 0.0027，点“开始分析”",
+  "want": "第二阶段 UCL = p(m+1)(m−1)/(m(m−p))·F = 14.6203",
+  "got": "14.6203",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0767",
+  "status": "通过",
+  "step": "参考 300 行、α = 0.0027，点“开始分析”",
+  "want": "第二阶段 UCL = p(m+1)(m−1)/(m(m−p))·F = 14.6203",
+  "got": "14.6203",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0801",
+  "status": "通过",
+  "step": "参考 300 行、α = 0.0027，点“开始分析”",
+  "want": "第二阶段 UCL = p(m+1)(m−1)/(m(m−p))·F = 14.6203",
+  "got": "14.6203",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0801",
+  "status": "通过",
+  "step": "看监控段的报警数",
+  "want": "监控段 T² > UCL 的点数 = 1（自己算）",
+  "got": "1",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H249",
+  "status": "通过",
+  "step": "看监控段的报警数",
+  "want": "监控段 T² > UCL 的点数 = 1（自己算）",
+  "got": "1",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0801",
+  "status": "通过",
+  "step": "看监控段第一次报警的行",
+  "want": "第 301 行（自己算）",
+  "got": "301",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H249",
+  "status": "通过",
+  "step": "看监控段第一次报警的行",
+  "want": "第 301 行（自己算）",
+  "got": "301",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H249",
+  "status": "通过",
+  "step": "对照解读里的报警次数和表格",
+  "want": "前后一致",
+  "got": "解读里的次数 [1, 1]；表里监控段 1、全部 2",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H249",
+  "status": "通过",
+  "step": "看“第一次报警”的写法",
+  "want": "写成“第 N 行”这样带单位",
+  "got": "第一次在第 301",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0803",
+  "status": "通过",
+  "step": "看报警点表的“第一贡献变量”（参考段第 150–170 行和第 401 行以后都只有 x2 偏移）",
+  "want": "多数是 x2",
+  "got": "x2 占 100%：['x2', 'x2']",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0802",
+  "status": "通过",
+  "step": "“Hotelling T² 控制图”导出 SVG / PNG / PDF",
+  "want": "三个文件都对",
+  "got": "{'svg': '', 'png': '', 'pdf': ''}",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0803",
+  "status": "通过",
+  "step": "“平均贡献份额”图导出 SVG",
+  "want": "下载到 SVG",
+  "got": "{'svg': ''}",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0764",
+  "status": "通过",
+  "step": "阶段改成第一阶段",
+  "want": "显示“剔除报警点后重算的轮数”，隐藏参考行数",
+  "got": "符合",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0766",
+  "status": "通过",
+  "step": "阶段改成第一阶段",
+  "want": "显示“剔除报警点后重算的轮数”，隐藏参考行数",
+  "got": "符合",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0764",
+  "status": "通过",
+  "step": "第一阶段，用全部 500 行",
+  "want": "第一阶段 UCL = (m−1)²/m·Beta = 13.9986",
+  "got": "13.9986",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H246",
+  "status": "通过",
+  "step": "第一阶段：数据后 100 行有偏移（超限点远多于预计）",
+  "want": "不写“可视为受控”",
+  "got": "超限 1 个，预计约 1.4 个；解读：智能解读\n说明\n按计算结果套用固定规则生成，不联网\n第一阶段检查：1 个点超出控制限，与随机误报的预计数（约 1.4 个）相比没有明显偏多（不能证明受控）\n主要发现\n3 个变量，用 500 行估计均值和样本协方差；控制限 UCL = 13.999（α = 0.0027）\n报警点中贡献最大的变量最常是「x1」（1/1 次）；可在下方表格逐点查看前三位贡献变量\n注意事项\n贡献值 = (x−均值)·[S",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0766",
+  "status": "通过",
+  "step": "剔除轮数 2、协方差选“相邻差分法”",
+  "want": "出结果，表里写迭代剔除的点数",
+  "got": "＋ 加入报告\n＋ 加入分析记录\n去报告页\n把这次结果（图、表和智能解读）收进报告，之后一键导出 Word 或 PDF\nHotelling T² 图：x1、x2、x3\nT² 统计量\n控制上限 UCL\n报警点\n(a)\nHotelling T² 控制图\n放大\n导出 ▾\n0\n5\n10\n15\n20\n1\n100\n200\n300\n400\n500\nT²\nUCL = 14\n智能解读\n需注意\n按计算结果套用固定规则生",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0769",
+  "status": "通过",
+  "step": "剔除轮数 2、协方差选“相邻差分法”",
+  "want": "出结果，表里写迭代剔除的点数",
+  "got": "＋ 加入报告\n＋ 加入分析记录\n去报告页\n把这次结果（图、表和智能解读）收进报告，之后一键导出 Word 或 PDF\nHotelling T² 图：x1、x2、x3\nT² 统计量\n控制上限 UCL\n报警点\n(a)\nHotelling T² 控制图\n放大\n导出 ▾\n0\n5\n10\n15\n20\n1\n100\n200\n300\n400\n500\nT²\nUCL = 14\n智能解读\n需注意\n按计算结果套用固定规则生",
+  "shot": "test_g3_msa_hotelling_pca--01-T2-第二阶段.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0770",
+  "status": "通过",
+  "step": "PCA，参考 300 行，看主成分表的特征值",
+  "want": "和参考段相关矩阵（或协方差矩阵）的特征值一致",
+  "got": "显示 [1.8653, 0.62, 0.5147]；相关矩阵 [1.8653, 0.62, 0.5147]；协方差 [1.771, 0.6039, 0.4776]",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0771",
+  "status": "通过",
+  "step": "累计方差目标 0.85（默认），主成分数 auto",
+  "want": "保留 2 个（累计 82.84%，最多 p−1 = 2）",
+  "got": "保留 2 个主成分",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0804",
+  "status": "通过",
+  "step": "“主成分 T² 图”导出 SVG",
+  "want": "下载到 SVG",
+  "got": "{'svg': ''}",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0805",
+  "status": "通过",
+  "step": "“SPE（平方预测误差）图”导出 SVG",
+  "want": "下载到 SVG",
+  "got": "{'svg': ''}",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0806",
+  "status": "通过",
+  "step": "“碎石图”导出 SVG",
+  "want": "下载到 SVG",
+  "got": "{'svg': ''}",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H243",
+  "status": "通过",
+  "step": "看超限次数表",
+  "want": "参考段、监控段各一行，写清“任一图”联合口径",
+  "got": "[['范围', '行数', 'T² 超限', 'SPE 超限', '任一图超限', '任一图预计（1 − (1 − α)²，独立近似）'], ['参考段（估计参数）', '300', '0', '0', '0', '1.62'], ['监控段', '200', '1', '1', '2', '1.08']]",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H242",
+  "status": "通过",
+  "step": "累计方差目标改成 0.99（2 个主成分只到 82.84%）",
+  "want": "写明未达到目标",
+  "got": "['＋ 加入报告\\n＋ 加入分析记录\\n去报告页\\n把这次结果（图、表和智能解读）收进报告，之后一键导出 Word 或 PDF\\nPCA 监控：x1、x2、x3（保留 2 个主成分）\\n统计量\\n控制上限 UCL\\n报警点\\n(a)\\n主成分 T² 图\\n放大\\n导出 ▾\\n0\\n5\\n10\\n15\\n1\\n100\\n200\\n300\\n400\\n500\\nT²\\n监控数据\\nUCL（参考段）= 11.6\\nUCL = 12.1\\n(b)\\nSPE（平方预测误差）图\\n放大\\n导出 ▾\\n0\\n2\\n4\\n6\\n8\\n1\\n100\\n200\\n300\\n400\\n500\\nSPE\\n监控数据\\nUCL = 4.69\\n智能解读\\n需注意\\n按计算结果套用固定规则生成，不联网\\nPCA（2 个主成分）在 200 个新观测中报警 2 次\\n判断依据\\n参考数据 300 行中有 0 个点在 T² 或 SPE 任一图超限（两图联合，按 1 − (1 − α)² 预计约 1.6 个；参考数据也用于估计参数，只作粗略对照）\\n主要发现\\n保留 2 个主成分，累计解释 82.84% 的方差\\n超限次数——参考段（300 行）：T² 0 次、SPE 0 次、任一图 0 次；监控段（200 行）：T² 1 次、SPE 1 次、任一图 2 次\\nT² 报警说明观测在主成分方向上偏离（变量一起变大或变小）；SPE 报警说明变量之间的相关结构被破坏\\n注意事项\\n为保留 SPE 残差，主成分最多取 p−1 = 2 个；实际累计 82.84%，未达到目标 99%\\nSPE 控制限用 Jackson–Mudholkar 近似；主成分个数会影响两张图的分工，可以换个数比较\\nT² 假定各行相互独立且近似多元正态；有自相关时误报会增多\\nAI 增强解读\\n需要先在“AI 助手”页填好密钥；只用上面的数字，不另外计算。']",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0770",
+  "status": "通过",
+  "step": "保留主成分数填 1",
+  "want": "保留 1 个主成分",
+  "got": "＋ 加入报告\n＋ 加入分析记录\n去报告页\n把这次结果（图、表和智能解读）收进报告，之后一键导出 Word 或 PDF\nPCA 监控：x1、x2、x3（保留 1 个主成分）\n统计量\n控制上限 UCL\n报警点\n(a)\n主成分 T² 图\n放大\n导",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0770",
+  "status": "通过",
+  "step": "保留主成分数填 5（只有 3 个变量）",
+  "want": "拦下并用中文说明，或自动改成最多 2 个并写明",
+  "got": "主成分个数须在 1–2 之间",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0763",
+  "status": "通过",
+  "step": "变量列只选 x1 点“开始分析”",
+  "want": "中文提示至少选 2 列",
+  "got": "请选择 2–30 个变量列",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0768",
+  "status": "通过",
+  "step": "行标签列也选 x2（同时是变量列）",
+  "want": "拦下：同一列不能两用",
+  "got": "行标签列 x2 同时是监控变量，请换一列或不选。",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0768",
+  "status": "通过",
+  "step": "行标签列选“序号”",
+  "want": "出结果，报警点表的“行”写序号",
+  "got": "符合",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0762",
+  "status": "通过",
+  "step": "x 全是 5、y 有缺失，做 T²",
+  "want": "用中文说明常数列没法算（协方差奇异），不露英文异常",
+  "got": "变量「x」在参考数据里没有波动",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0763",
+  "status": "通过",
+  "step": "x 全是 5、y 有缺失，做 T²",
+  "want": "用中文说明常数列没法算（协方差奇异），不露英文异常",
+  "got": "变量「x」在参考数据里没有波动",
+  "shot": "test_g3_msa_hotelling_pca--02-PCA.png",
+  "lang": "zh"
+ }
+]

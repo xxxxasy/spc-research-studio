@@ -1,0 +1,5 @@
+run 41 (id 51574576594)
+sha 86f1f23e4f9f200bead3c73e51d87ca9fb71e6e8
+ref claude/acceptance-g3
+event push
+pytest exit 1

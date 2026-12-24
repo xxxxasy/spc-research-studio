@@ -1,0 +1,29 @@
+[
+ {
+  "id": "F0714",
+  "status": "有问题",
+  "step": "英文界面做一次案例分析、展开目录，看整页文字",
+  "want": "没有中文",
+  "got": "['一键导出本页全部图表和数据', '含 PDF', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', '编码 utf-8，分隔符：逗号', 'Case study: 内置：热流计校准系数（NIST 实测）']",
+  "shot": "test_g3_cases_english_en_--01-英文-真实数据.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0714",
+  "status": "有问题",
+  "step": "英文界面看 aria-label / title / placeholder",
+  "want": "没有中文",
+  "got": "['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）']",
+  "shot": "test_g3_cases_english_en_--01-英文-真实数据.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0708",
+  "status": "通过",
+  "step": "英文界面看下拉选项",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_cases_english_en_--01-英文-真实数据.png",
+  "lang": "en"
+ }
+]
