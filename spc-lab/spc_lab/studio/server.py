@@ -36,6 +36,7 @@ from . import nnarch_api
 from . import ml_api
 from . import jobs
 from . import ai_usage
+from . import ai_delete
 from . import interpret_api
 from . import local_plugins
 from . import plugin_guard
@@ -136,6 +137,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **profile.ROUTES,
     **assistant.EXTRA_ROUTES,
     **ai_usage.ROUTES,      # AI 调用用量记录（token、估算花费、对 / 错标记，导出 CSV）
+    **ai_delete.ROUTES,     # AI 提出的删除请求：只由网页确认框的按钮确认 / 取消（不在 AI 工具里）
     **repro_api.ROUTES,
     **knowledge_api.ROUTES,
     **refimport.ROUTES,

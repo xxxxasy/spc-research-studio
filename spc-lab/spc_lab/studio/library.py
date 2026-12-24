@@ -272,6 +272,16 @@ def linkable(lid: Any) -> bool:
     return _read_meta(_paths(lid)[1]) is not None and _paths(lid)[0].is_file()
 
 
+def saved_copy(lid: Any) -> Optional[Dict[str, Any]]:
+    """库编号 lid 在“我的数据集”里确有一份时返回它的公开信息（名称、行列数等），否则 None（不论内存里有没有）。"""
+    lid = str(lid or "")
+    if not _ID_RE.match(lid):
+        return None
+    with _LOCK:
+        m = _read_meta(_paths(lid)[1])
+        return _public(m) if m is not None and _paths(lid)[0].is_file() else None
+
+
 def save_dataset(ds: Dataset, name: Any = None, tags: Any = None, note: Any = None) -> Dict[str, Any]:
     """把内存里的数据集存进库；这份数据集已经存过（meta.library_id 还在库里）时覆盖原来那份。"""
     with _LOCK:

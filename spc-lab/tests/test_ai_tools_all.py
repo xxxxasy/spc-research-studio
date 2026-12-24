@@ -58,6 +58,7 @@ class EveryNewToolRuns(ToolsBase):
         tri, shaft, gauge = self.ds("三变量"), self.ds("轴径"), self.ds("量具")
         return [
             ("list_tool_groups", {}), ("load_tool_group", {"groups": ["nn", "causal"]}),
+            ("request_delete_datasets", {"datasets": [tri]}),   # 只登记请求、不删（确认流程见 test_rc_aitools2）
             ("profile_dataset", {"dataset": tri}),
             ("filter_dataset_rows", {"dataset": tri, "filters": [{"column": "fault", "op": "=", "value": 1}]}),
             ("data_health_check", {"dataset": tri}),
@@ -323,8 +324,11 @@ class Restrictions(ToolsBase):
                  "plugin", "download", "upload", "exec", "eval", "shell", "run_code", "python", "read_file", "write_file",
                  "settings", "encrypt")
 
+    # 唯一例外：request_delete_datasets 只登记删除请求，删不删由用户在网页确认框里点（ai_delete.py，测试见 test_rc_aitools2）
+    ALLOWED = {"request_delete_datasets"}
+
     def test_no_dangerous_tool_names(self):
-        for name in A.TOOL_INDEX:
+        for name in set(A.TOOL_INDEX) - self.ALLOWED:
             for w in self.FORBIDDEN:
                 self.assertNotIn(w, name, name)
 

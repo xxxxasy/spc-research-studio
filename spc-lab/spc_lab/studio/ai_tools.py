@@ -11,7 +11,8 @@ assistant.py 里原有 19 个工具；这里补上控制台其余“只读或只
 - 没有执行任意代码的工具：自定义统计量只接受白名单公式写法（kind 固定为 formula），代码写法不给 AI；
   可解释性接口要么用已保存的统计量编号，要么用公式。
 - 不删除、不覆盖：保存只能新建（不接受 id），删除数据集、改设置、改密钥、导入 / 确认插件、联网下载、
-  读写本机任意文件的接口都不在这里。
+  读写本机任意文件的接口都不在这里。删数据集只能用 request_delete_datasets 提出请求（见 ai_delete.py）：
+  它只登记，网页弹确认框，用户点“确认删除”后网页调 /api/ai/delete_confirm 才删；这个接口不在工具里。
 - 原始数据行：沿用 assistant 的同意开关（_RAW），没勾选时只给摘要。
 
 工具组和页面的对照见 GROUPS、PAGE_GROUPS。token 估算见 token_report()（python -m spc_lab.studio.ai_tools）。
@@ -699,6 +700,11 @@ def _t_help(a):
             "n_matches": len(hits)}
 
 
+def _t_delete_request(a):
+    from . import ai_delete
+    return ai_delete.request_tool(a)
+
+
 def _t_terms(a):
     from . import health_api
     r = health_api.terms({})
@@ -905,6 +911,11 @@ EXTRA_TOOLS: List[Tool] = [
               "lang": {"type": "string", "enum": ["zh", "en"]}}, ["source"]), _t_paper_autofill),
     ("diagram_check", "检查流程图 / 技术路线图文字写法（“绘图”页语法：a[方框] -> b、分组…结束、方向 左右）：节点数、连线数和错误。",
      _schema({"text": _STR}, ["text"]), _t_diagram),
+    # ---- 删除请求（只登记，删不删由用户在网页确认框里决定；确认接口不在工具里）
+    ("request_delete_datasets", "用户要删除数据集时用：提出删除请求。只登记、不删除；网页会弹出确认框列出这些数据集"
+     "（名称、行列数、是否已存进“我的数据集”），只有用户自己点“确认删除”才会删。你不能替用户确认。",
+     _schema({"datasets": {"type": "array", "items": {"type": "string"}, "description": "要删除的数据集编号（list_datasets 里的 id）"},
+              "reason": {"type": "string", "description": "给用户看的一句话理由"}}, ["datasets"]), _t_delete_request),
     # ---- 帮助
     ("help_search", "在使用手册里查找：返回最相关的 3 节。", _schema({"query": _STR}, ["query"]), _t_help),
     ("spc_terms", "SPC 术语表（中英对照与一句话解释），可按词筛选。", _schema({"query": _STR}), _t_terms),
@@ -912,9 +923,9 @@ EXTRA_TOOLS: List[Tool] = [
 
 # ====================================================================== 分组与按需加载
 GROUPS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict([
-    ("core", {"title": "核心", "desc": "数据集列表与查看、控制图库、生成模拟数据、蒙特卡洛 ARL、工具组加载",
+    ("core", {"title": "核心", "desc": "数据集列表与查看、控制图库、生成模拟数据、蒙特卡洛 ARL、提出删除请求（用户确认后才删）、工具组加载",
               "tools": ["list_datasets", "preview_dataset", "list_chart_methods", "simulate_dataset", "run_arl_study",
-                        "list_tool_groups", "load_tool_group"]}),
+                        "request_delete_datasets", "list_tool_groups", "load_tool_group"]}),
     ("data", {"title": "数据中心", "desc": "每列概况、筛选行、整理数据、数据体检、预设结构模拟、故障视图",
               "tools": ["profile_dataset", "filter_dataset_rows", "transform_dataset", "data_health_check",
                         "structure_catalog", "structure_simulate", "dataset_fault_view"]}),
@@ -1023,6 +1034,7 @@ TITLES = {
     "knowledge_patterns": "知识库统计", "report_draft": "报告草稿", "paper_list": "论文初稿列表", "paper_get": "读论文初稿",
     "paper_autofill": "生成论文段落", "public_data_catalog": "公开数据目录", "notebook_list": "笔记本条目",
     "notebook_get": "读笔记本条目", "notebook_plan_template": "研究方案模板", "diagram_check": "检查路线图写法", "help_search": "查使用手册", "spc_terms": "术语表",
+    "request_delete_datasets": "提出删除请求",
 }
 
 # server.py 的每个接口 → 接成了哪个 AI 工具（测试据此核对：每个接口要么在这里，要么在 NOT_FOR_AI / UI_ONLY 里）
@@ -1101,7 +1113,9 @@ RESTRICTED: Dict[str, str] = {
 
 # 有意不接给 AI 的接口（名字 → 原因），测试用它确认这些接口确实不在工具清单里；笔记里也照此列出
 NOT_FOR_AI: Dict[str, str] = {
-    "/api/data/delete": "删除数据集", "/api/data/import": "读本机文件导入", "/api/data/export": "写文件",
+    "/api/data/delete": "删除数据集（AI 只能用 request_delete_datasets 提出请求，用户在确认框里点确认才删）",
+    "/api/ai/delete_confirm": "确认删除：只由网页确认框的“确认删除”按钮调用（一次性请求编号、限时、与本次对话绑定）；AI 拿不到也调不了",
+    "/api/ai/delete_cancel": "取消删除请求：只由网页确认框的“取消”按钮调用", "/api/data/import": "读本机文件导入", "/api/data/export": "写文件",
     "/api/library/save": "写入 / 覆盖“我的数据集”", "/api/library/delete": "删除", "/api/library/rename": "改名（改已有东西）",
     "/api/library/prefs": "改设置", "/api/library/regenerate": "覆盖重生成",
     "/api/data/examples/hide": "改设置", "/api/data/examples/hide_all": "改设置", "/api/data/examples/restore": "改设置",

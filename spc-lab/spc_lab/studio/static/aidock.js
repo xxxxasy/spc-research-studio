@@ -113,6 +113,7 @@ async function dockSend() {
     pending.textContent = r.reply;
     if (r.note) pending.append(el("div", { class: "note" }, r.note));
     if (r.steps && r.steps.length && typeof renderSteps === "function") pending.append(renderSteps(r.steps));
+    aiDeleteShow(r.pending_deletes, pending);   // AI 提出的删除请求：确认框只弹在提问的这一边
     if (r.datasets && typeof setDatasets === "function") setDatasets(r.datasets);
     if (typeof AI_STATUS !== "undefined" && AI_STATUS) AI_STATUS.history = r.history;
     if (typeof addBubble === "function") {
@@ -127,6 +128,78 @@ async function dockSend() {
     DOCK_BUSY = false; btn.disabled = false;
   }
 }
+
+// ---------------------------------------------------------------- AI 提出的删除请求 → 确认框
+// AI 只能“提出”删除（工具 request_delete_datasets 只登记、不删）。对话回答里的 pending_deletes 在这里弹出确认框；
+// 只有用户点“确认删除”，网页才调 /api/ai/delete_confirm（这个接口不在 AI 工具里，请求编号一次有效、限时、和本次对话绑定）。
+// 模型的回复文字、聊天里的话、数据集名称里的字都不会触发删除：这里只认按钮。
+const AI_DEL_BOXES = {};   // 请求编号 -> 已弹出的确认框（同一请求只弹一次）
+function aiDeleteBox(rq) {
+  const box = el("div", { class: "aidelbox insight warn", "data-request": rq.id });
+  const items = rq.items || [];
+  const saved = items.filter(x => x.saved);
+  box.append(el("b", {}, tr("AI 请求删除下面的数据集（还没有删除，要你确认）")));
+  if (rq.reason) box.append(el("p", { class: "small" }, tr("AI 说的理由：") + rq.reason));
+  const ul = el("ul", { class: "aidellist" });
+  items.forEach(x => ul.append(el("li", {}, `${x.name}（${x.dataset}，${tr("行×列")} ${x.rows}×${x.cols}）`
+    + (x.saved ? tr("：已存进“我的数据集”") : tr("：只在内存里，删除后找不回")))));
+  box.append(ul);
+  let cb = null;
+  if (saved.length) {
+    cb = el("input", { type: "checkbox", class: "aidelsaved" });
+    const lab = el("label", { class: "small" }); lab.append(cb, " " + tr("同时删除“我的数据集”里已保存的副本") + `（${saved.map(x => x.name).join("、")}）` + tr("，删除后不能恢复"));
+    box.append(lab, el("p", { class: "small" }, tr("不勾选时只删内存里的这份，已保存的副本保留，下次打开控制台会自动放回。")));
+  }
+  const ok = el("button", { class: "primary danger aidelok" }, tr("确认删除"));
+  const no = el("button", { class: "aidelno" }, tr("取消"));
+  const acts = el("div", { class: "actions" }); acts.append(ok, no);
+  const msg = el("div", { class: "msg aidelmsg" });
+  box.append(acts, msg);
+  const deadline = Date.now() + Math.max(0, +rq.expires_in || 0) * 1000;
+  const done = (cls, text) => { ok.disabled = true; no.disabled = true; if (cb) cb.disabled = true; msg.className = "msg aidelmsg" + (cls ? " " + cls : ""); msg.textContent = text; box.classList.add("aideldone"); };
+  box._aiDelDone = done;
+  ok.onclick = async () => {
+    if (ok.disabled) return;
+    if (Date.now() > deadline) { done("err", tr("这个删除请求已过期，没有删除任何数据。需要的话请让 AI 重新提出。")); return; }
+    ok.disabled = true; no.disabled = true;
+    try {
+      const r = await post("/api/ai/delete_confirm", { request_id: rq.id, session: rq.session, delete_saved: !!(cb && cb.checked) });
+      if (r.datasets && typeof setDatasets === "function") setDatasets(r.datasets);
+      done(r.skipped && r.skipped.length ? "warn" : "ok", r.message);
+    } catch (e) { done("err", e.message); }
+  };
+  no.onclick = async () => {
+    if (no.disabled) return;
+    ok.disabled = true; no.disabled = true;
+    try { await post("/api/ai/delete_cancel", { request_id: rq.id }); } catch (e) { /* 取消失败也不删：请求到期自动作废 */ }
+    done("", tr("已取消，没有删除任何数据。"));
+  };
+  return box;
+}
+function aiDeleteShow(list, host) {
+  if (!host || !Array.isArray(list)) return;
+  list.forEach(rq => {
+    if (!rq || !rq.id || AI_DEL_BOXES[rq.id]) return;
+    AI_DEL_BOXES[rq.id] = aiDeleteBox(rq);
+    host.append(AI_DEL_BOXES[rq.id]);
+  });
+}
+// 新对话：还没确认的请求在服务器上已作废，确认框也一起失效
+function aiDeleteExpireAll() {
+  Object.keys(AI_DEL_BOXES).forEach(id => { const b = AI_DEL_BOXES[id]; if (!b.classList.contains("aideldone")) b._aiDelDone("", tr("已开始新对话，这个删除请求已作废，没有删除任何数据。")); delete AI_DEL_BOXES[id]; });
+}
+if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("aireset", aiDeleteExpireAll);
+if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
+  "AI 请求删除下面的数据集（还没有删除，要你确认）": "The AI asks to delete the datasets below (nothing is deleted until you confirm)",
+  "AI 说的理由：": "Reason given by the AI: ", "行×列": "rows × columns",
+  "：已存进“我的数据集”": ": saved in My datasets", "：只在内存里，删除后找不回": ": only in memory, cannot be recovered after deletion",
+  "同时删除“我的数据集”里已保存的副本": "Also delete the saved copies in My datasets", "，删除后不能恢复": "; this cannot be undone",
+  "不勾选时只删内存里的这份，已保存的副本保留，下次打开控制台会自动放回。": "If unticked, only the in-memory copy is deleted; the saved copy stays and is loaded again next time you open the console.",
+  "确认删除": "Delete",
+  "这个删除请求已过期，没有删除任何数据。需要的话请让 AI 重新提出。": "This delete request has expired; nothing was deleted. Ask the AI again if needed.",
+  "已取消，没有删除任何数据。": "Cancelled; nothing was deleted.",
+  "已开始新对话，这个删除请求已作废，没有删除任何数据。": "A new conversation was started, so this delete request is void; nothing was deleted.",
+});
 
 let DOCK_UI = null;   // Esc 关闭（common.js 的 makeClosable）
 function dockOpen(open) {
@@ -177,4 +250,4 @@ function dockInit() {
   document.addEventListener("aireset", dockClear);
 }
 
-if (typeof module !== "undefined") module.exports = { dockContext, recordResult, LAST_RESULTS, DOCK_PAGES };
+if (typeof module !== "undefined") module.exports = { dockContext, recordResult, LAST_RESULTS, DOCK_PAGES, aiDeleteShow };
