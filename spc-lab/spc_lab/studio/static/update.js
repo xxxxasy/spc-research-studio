@@ -92,12 +92,21 @@ function updBadge(r) {
   b.title = "点开看发布说明和下载链接";
 }
 
+// 新手引导正在进行时先不问（H326：两个弹层同时出现、互相盖住，询问里的链接点不到）；引导结束后再问
+function updAskWhenFree() {
+  if (typeof tourActive === "function" && tourActive()) {
+    document.addEventListener("tourend", () => updAsk(), { once: true });
+    return;
+  }
+  updAsk();
+}
+
 async function updCheck(force, show) {
   if (show) { updBox().classList.remove("hidden"); updRender(null, "正在检查……"); }
   try {
     const r = await post("/api/update/check", { force: !!force });
     UPD.last = r;
-    if (r.status === "ask" && !show) { updAsk(); return r; }
+    if (r.status === "ask" && !show) { updAskWhenFree(); return r; }
     updBadge(r);
     if (show) updRender(r);
     return r;
