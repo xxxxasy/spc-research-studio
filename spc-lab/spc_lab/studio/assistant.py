@@ -345,6 +345,9 @@ class Settings:
         只带给这个地址（同一主机）输入或保存的密钥；环境变量里的密钥只发给服务的官方地址。"""
         host = _origin_of(base)
         if self._keys.get(provider) and self._key_hosts.get(provider, host) == host:
+            # 这次输入的密钥同时也记住了（勾了“记住”保存）：如实报“已记住”，不说“只在本次运行的内存里”
+            if self._saved.get(provider) == self._keys[provider] and self._saved_hosts.get(provider, host) == host:
+                return self._keys[provider], "saved"
             return self._keys[provider], "entered"
         if self._saved.get(provider) and self._saved_hosts.get(provider, host) == host:
             return self._saved[provider], "saved"
