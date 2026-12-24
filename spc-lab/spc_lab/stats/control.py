@@ -201,8 +201,12 @@ def _panel(key: str, zh: str, en: str, y, cl, ucl, lcl, sig, tests: List[int],
             points.setdefault(i, []).append(t)
     flagged = sorted(points)
     fin = np.isfinite(ucl)
+    # 画 1σ、2σ 参考线用的 σ（统计量的标准差，判异规则 5–8 按它分区）：不能按 (UCL − CL)/3 反推——
+    # 规则 1 改成 kσ（k ≠ 3）或上限被截断（如 P 图截在 1）时，UCL − CL 不是 3σ。σ 逐点变化时给 None（不画区）
+    fs = np.isfinite(sig) & (sig > 0)
+    zone_sigma = r(float(sig[fs][0])) if fs.any() and np.allclose(sig[fs], sig[fs][0]) else None
     out = {
-        "key": key, "zh": zh, "en": en,
+        "key": key, "zh": zh, "en": en, "zone_sigma": zone_sigma,
         "y": [r(v) for v in y], "cl": [r(v) for v in cl], "ucl": [r(v) for v in ucl], "lcl": [r(v) for v in lcl],
         "x": [str(v) for v in labels],
         "constant_limits": bool(np.allclose(ucl[fin], ucl[fin][0])) if fin.any() else True,

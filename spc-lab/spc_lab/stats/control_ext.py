@@ -70,7 +70,8 @@ def _panel_custom(key: str, zh: str, en: str, y, cl, ucl, lcl, labels: Sequence,
            "flagged": [{"i": i, "label": str(labels[i]), "value": r(y[i]), "tests": [1]} for i in idx],
            "n_flagged": len(idx), "first_flag": idx[0] if idx else None, "phase1": phase1,
            "excluded": sorted(int(i) for i in (exclude or []) if 0 <= int(i) < n),
-           "tests_text": [{"t": 1, "zh": rule_zh, "en": rule_en}], "custom_rule": True}
+           "tests_text": [{"t": 1, "zh": rule_zh, "en": rule_en}], "custom_rule": True,
+           "zone_sigma": None}     # 不是“中心线 ± kσ”型，没有 1σ、2σ 区
     if y2 is not None:
         out["y2"] = [r(v) for v in np.asarray(y2, float)]
     if extra:
