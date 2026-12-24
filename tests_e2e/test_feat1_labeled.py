@@ -53,7 +53,7 @@ def _outlier_file(path):
 def _setup(ui, ds_name, phase1=None, lang="zh"):
     l = L[lang]
     arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
-    select_by_text(tab(ui).get_by_label("预设场景" if lang == "zh" else "Preset scenario"), "独立正态 · 均值小偏移")
+    select_by_text(tab(ui).get_by_label("预设场景" if lang == "zh" else "Preset scenario"), re.compile(r"独立正态 · 均值小偏移|i\.i\.d\. normal · small mean shift"))   # 新界面英文下预设名也译成英文
     arl_subpage(ui, l["sub"], l["sub"])
     t = tab(ui)
     mode = t.locator("#cmpMode")

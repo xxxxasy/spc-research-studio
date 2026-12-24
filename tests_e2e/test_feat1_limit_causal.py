@@ -23,7 +23,7 @@ def test_more_than_eight_charts_warned_when_added(ui, lang):
     """加到第 9 张图时马上提示一次最多比较 8 张；删回 8 张提示消失"""
     arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
     t = tab(ui)
-    select_by_text(t.get_by_label("预设场景" if lang == "zh" else "Preset scenario"), "独立正态 · 均值小偏移")
+    select_by_text(t.get_by_label("预设场景" if lang == "zh" else "Preset scenario"), re.compile(r"独立正态 · 均值小偏移|i\.i\.d\. normal · small mean shift"))   # 新界面英文下预设名也译成英文
     box = t.locator("#charts")
     reveal(box.locator("select").first)
     items = box.locator(":scope > div")
@@ -114,6 +114,10 @@ def test_causal_model_as_simulated_process(ui):
     h = num(t2[head.index("控制限 h")])
     want_h = chi2_ppf(1 - 1 / target, 4)
     ui.check(abs(h - want_h) < 0.5, f"T² 的控制限 h = {h}，χ²₄ 的 1 − 1/{target:g} 分位数 = {want_h:.3f}")
+    # 新界面把每个偏移的完整表收在“完整数字……”折叠区里：像用户一样先点开
+    more = out.locator("details", has=ui.page.locator("summary", has_text=re.compile("完整数字|Full numbers")))
+    if more.count() and not more.first.evaluate("d => d.open"):
+        more.first.locator("summary").first.click()
     for d in (1, 2):
         hh = out.get_by_role("heading", name=f"δ = {d}", exact=True)
         if not ui.check(hh.count() > 0, f"没有 δ = {d} 的结果表"):
