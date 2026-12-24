@@ -44,17 +44,22 @@ jobs:
           git worktree add -q "$RUNNER_TEMP/main" origin/main
           for S in $SETS; do
             DIR="$PWD/spc-lab"; [ "$S" = before ] && DIR="$RUNNER_TEMP/main/spc-lab"
-            PORT=18765; [ "$S" = before ] && PORT=18766
-            export SPC_LAB_HOME="$RUNNER_TEMP/home-$S"; mkdir -p "$SPC_LAB_HOME"
-            (cd "$DIR" && nohup python -m spc_lab.studio --port "$PORT" --no-browser > "$RUNNER_TEMP/server-$S.log" 2>&1 &)
-            for i in $(seq 1 60); do [ -s "$SPC_LAB_HOME/launch/$PORT.token" ] && break; sleep 1; done
-            nohup google-chrome --headless=new --no-sandbox --disable-gpu --remote-debugging-port=9222 --window-size=1440,900 \
-              --user-data-dir="$RUNNER_TEMP/chrome-$S" --no-first-run --no-default-browser-check --hide-scrollbars --lang=zh-CN \
-              --force-color-profile=srgb --disable-features=Translate about:blank > "$RUNNER_TEMP/chrome-$S.log" 2>&1 &
-            CH=$!
-            for i in $(seq 1 30); do curl -sf http://127.0.0.1:9222/json/version > /dev/null && break; sleep 1; done
-            node tools/uishots/shots.mjs "http://127.0.0.1:$PORT/?t=$(cat "$SPC_LAB_HOME/launch/$PORT.token")" "$RUNNER_TEMP/out/$S" "$ONLY" || true
-            kill $CH || true; sleep 2
+            PIDS=""
+            for K in 0 1 2 3; do   # 四份场景同时跑，各用自己的控制台、数据目录和 Chrome
+              (
+                PORT=$((18765 + K)); DBG=$((9222 + K)); export SPC_LAB_HOME="$RUNNER_TEMP/home-$S-$K"; mkdir -p "$SPC_LAB_HOME"
+                cd "$DIR"; nohup python -m spc_lab.studio --port "$PORT" --no-browser > "$RUNNER_TEMP/server-$S-$K.log" 2>&1 & SV=$!
+                cd "$GITHUB_WORKSPACE"
+                for i in $(seq 1 60); do [ -s "$SPC_LAB_HOME/launch/$PORT.token" ] && break; sleep 1; done
+                nohup google-chrome --headless=new --no-sandbox --disable-gpu --remote-debugging-port="$DBG" --window-size=1440,900 \
+                  --user-data-dir="$RUNNER_TEMP/chrome-$S-$K" --no-first-run --no-default-browser-check --hide-scrollbars --lang=zh-CN \
+                  --force-color-profile=srgb --disable-features=Translate about:blank > "$RUNNER_TEMP/chrome-$S-$K.log" 2>&1 & CH=$!
+                for i in $(seq 1 30); do curl -sf "http://127.0.0.1:$DBG/json/version" > /dev/null && break; sleep 1; done
+                timeout 1200 node tools/uishots/shots.mjs "http://127.0.0.1:$PORT/?t=$(cat "$SPC_LAB_HOME/launch/$PORT.token")" "$RUNNER_TEMP/out/$S" "$ONLY" "$DBG" "$K/4" || true
+                kill $CH $SV || true
+              ) & PIDS="$PIDS $!"
+            done
+            wait $PIDS || true; sleep 2
           done
       - name: 推送结果
         if: always()
@@ -62,7 +67,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           cd "$RUNNER_TEMP/out"
-          for S in after before; do [ -f "$RUNNER_TEMP/server-$S.log" ] && sed 's/t=[A-Za-z0-9_-]*/t=***/g' "$RUNNER_TEMP/server-$S.log" | tail -200 > "server-$S.log" || true; done
+          for F in "$RUNNER_TEMP"/server-*.log; do sed 's/t=[A-Za-z0-9_-]*/t=***/g' "$F" | tail -200 > "$(basename "$F")" || true; done
           echo "run ${{ github.run_number }} sha ${{ github.sha }}" > RUN.txt
           git init -q -b media
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

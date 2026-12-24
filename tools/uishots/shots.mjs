@@ -7,10 +7,11 @@ import { CDP, sleep } from "../demo/cdp.mjs";
 import { SCENES } from "./scenes.mjs";
 import { AUDIT } from "./audit.mjs";
 
-const [url, out, only] = process.argv.slice(2);
+const [url, out, only, port = "9222", shard = "0/1"] = process.argv.slice(2);   // shard = 第几份/共几份：场景分给几个 Chrome 同时跑
+const [shardI, shardN] = shard.split("/").map(Number);
 mkdirSync(out, { recursive: true });
-const cdp = await CDP.connect(9222);
-const logf = join(out, "log.txt");
+const cdp = await CDP.connect(+port);
+const logf = join(out, `log-${shardI}.txt`);
 const log = (...a) => { const s = a.join(" "); console.log(s); appendFileSync(logf, s + "\n"); };
 const report = [];
 let errors = [];
@@ -86,14 +87,14 @@ await p.goto(url);
 await p.eval(`post("/api/update/settings", { auto: false })`).catch(() => {});
 await p.goto(url);
 const want = only ? only.split(",") : null;
-for (const [name, fn] of Object.entries(SCENES)) {
-  if (want && !want.includes(name)) continue;
+const todo = Object.entries(SCENES).filter(([n]) => !want || want.includes(n)).filter((_, i) => i % shardN === shardI);
+for (const [name, fn] of todo) {
   p.scene = name; errors = [];
   log("==", name);
   try { await fn(p); } catch (e) { log("场景出错", name, e.message); report.push({ scene: name, issue: "crash", detail: e.message }); }
   errors.forEach(e => report.push({ scene: name, issue: "js-error", detail: String(e).slice(0, 400) }));
   await p.size(1440); await p.theme("light").catch(() => {}); await p.lang("zh").catch(() => {});
 }
-writeFileSync(join(out, "report.json"), JSON.stringify(report, null, 1));
+writeFileSync(join(out, `report-${shardI}.json`), JSON.stringify(report, null, 1));
 log("完成，问题", report.length);
 process.exit(0);
