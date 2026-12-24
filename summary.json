@@ -1,0 +1,212 @@
+{
+ "meta": {
+  "run_number": "143",
+  "run_id": "51639536271",
+  "sha": "8ddb0da3b1c1c7ac74fbed45d201d9fff504055b",
+  "ref": "main",
+  "finished": "2026-12-24 18:03:13 UTC",
+  "totals": {
+   "通过": 8,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_01_import.py::test_import_csv_files[zh]",
+   "title": "导入四份 CSV（正常、中文列名、缺失值、常数列），预览、列概况、保存到我的数据集，刷新和重启后还在",
+   "status": "通过",
+   "duration_s": 20.41,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:44883/favicon.ico:0",
+     "url": "http://127.0.0.1:44883/"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:32945/favicon.ico:0",
+     "url": "http://127.0.0.1:32945/"
+    }
+   ],
+   "screenshots": [
+    "test_import_csv_files_zh_--01-导入-normal.png",
+    "test_import_csv_files_zh_--02-预览-normal.png",
+    "test_import_csv_files_zh_--03-导入-cjk.png",
+    "test_import_csv_files_zh_--04-预览-cjk.png",
+    "test_import_csv_files_zh_--05-导入-missing.png",
+    "test_import_csv_files_zh_--06-预览-missing.png",
+    "test_import_csv_files_zh_--07-导入-constant.png",
+    "test_import_csv_files_zh_--08-预览-constant.png",
+    "test_import_csv_files_zh_--09-刷新后.png",
+    "test_import_csv_files_zh_--10-重启后.png",
+    "test_import_csv_files_zh_--11-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_01_import.py::test_import_csv_files[en]",
+   "title": "导入四份 CSV（正常、中文列名、缺失值、常数列），预览、列概况、保存到我的数据集，刷新和重启后还在",
+   "status": "通过",
+   "duration_s": 11.53,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:55281/favicon.ico:0",
+     "url": "http://127.0.0.1:55281/"
+    }
+   ],
+   "screenshots": [
+    "test_import_csv_files_en_--01-导入-normal.png",
+    "test_import_csv_files_en_--02-预览-normal.png",
+    "test_import_csv_files_en_--03-导入-cjk.png",
+    "test_import_csv_files_en_--04-预览-cjk.png",
+    "test_import_csv_files_en_--05-导入-missing.png",
+    "test_import_csv_files_en_--06-预览-missing.png",
+    "test_import_csv_files_en_--07-导入-constant.png",
+    "test_import_csv_files_en_--08-预览-constant.png",
+    "test_import_csv_files_en_--09-刷新后.png",
+    "test_import_csv_files_en_--10-重启后.png",
+    "test_import_csv_files_en_--11-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_02_control_charts.py::test_control_charts_limits_and_stale[zh]",
+   "title": "I-MR / X̄-R / EWMA / CUSUM 的控制限与教科书公式一致；换数据集后旧结果变灰并提示过期",
+   "status": "通过",
+   "duration_s": 9.0,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_control_charts_limits_and_stale_zh_--01-控制图-imr.png",
+    "test_control_charts_limits_and_stale_zh_--02-控制图-xbar_r.png",
+    "test_control_charts_limits_and_stale_zh_--03-控制图-ewma.png",
+    "test_control_charts_limits_and_stale_zh_--04-控制图-cusum.png",
+    "test_control_charts_limits_and_stale_zh_--05-换数据集后-旧结果.png",
+    "test_control_charts_limits_and_stale_zh_--06-自动重算后.png",
+    "test_control_charts_limits_and_stale_zh_--07-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_02_control_charts.py::test_control_charts_limits_and_stale[en]",
+   "title": "I-MR / X̄-R / EWMA / CUSUM 的控制限与教科书公式一致；换数据集后旧结果变灰并提示过期",
+   "status": "通过",
+   "duration_s": 8.67,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_control_charts_limits_and_stale_en_--01-控制图-imr.png",
+    "test_control_charts_limits_and_stale_en_--02-控制图-xbar_r.png",
+    "test_control_charts_limits_and_stale_en_--03-控制图-ewma.png",
+    "test_control_charts_limits_and_stale_en_--04-控制图-cusum.png",
+    "test_control_charts_limits_and_stale_en_--05-换数据集后-旧结果.png",
+    "test_control_charts_limits_and_stale_en_--06-自动重算后.png",
+    "test_control_charts_limits_and_stale_en_--07-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_03_arl.py::test_arl_compare_same_arl0",
+   "title": "三张图在同一 ARL₀ = 370 下校准比较：结果表、ARL₀ 在容差内、控制限与文献值一致；偏移扫描出表和图",
+   "status": "通过",
+   "duration_s": 6.1,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_arl_compare_same_arl0--01-蒙特卡洛ARL表.png",
+    "test_arl_compare_same_arl0--02-偏移扫描.png",
+    "test_arl_compare_same_arl0--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_04_nn_causal.py::test_nn_editor_train_calibrate",
+   "title": "神经网络编辑器：载入模板、检查结构（参数个数自己算）、训练并校准，ARL₀ 在容差内",
+   "status": "通过",
+   "duration_s": 3.59,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_nn_editor_train_calibrate--01-神经网络-结构.png",
+    "test_nn_editor_train_calibrate--02-神经网络-训练结果.png",
+    "test_nn_editor_train_calibrate--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_04_nn_causal.py::test_causal_dataset_and_labeled_compare",
+   "title": "因果数据设计生成带故障数据集，标签正确；多图对比带标签模式能用（含神经网络图，已知有问题）",
+   "status": "通过",
+   "duration_s": 14.98,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_causal_dataset_and_labeled_compare--01-因果数据集-生成.png",
+    "test_causal_dataset_and_labeled_compare--02-因果数据集-列概况.png",
+    "test_causal_dataset_and_labeled_compare--03-带标签对比-基础三图.png",
+    "test_causal_dataset_and_labeled_compare--04-送到模拟页.png",
+    "test_causal_dataset_and_labeled_compare--05-带标签对比-含神经网络-蒙特卡洛校准.png",
+    "test_causal_dataset_and_labeled_compare--06-带标签对比-含神经网络-自助法校准.png",
+    "test_causal_dataset_and_labeled_compare--07-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_05_export.py::test_export_report_csv_project",
+   "title": "导出 Word / 网页报告、CSV、项目文件和 zip，文件能打开；项目文件导回后数据集和报告都回来",
+   "status": "通过",
+   "duration_s": 8.5,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_export_report_csv_project--01-报告页.png",
+    "test_export_report_csv_project--02-导出项目页.png",
+    "test_export_report_csv_project-重新打开--01-重新打开项目后.png",
+    "test_export_report_csv_project--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
