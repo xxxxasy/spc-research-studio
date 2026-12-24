@@ -16,7 +16,7 @@ from playwright.sync_api import expect
 import g2_expect as E
 from conftest import OUT
 from g2_data import attr_data, mv_data, np_const_data, pareto_data, rare_data, var_data
-from g2util import (INTERNAL, attr_leaks, close, export_svg, figures, go, import_csv, kv_table, msg_state, object_leaks,
+from g2util import (INTERNAL, auto_off, attr_leaks, close, export_svg, figures, go, import_csv, kv_table, msg_state, object_leaks,
                     pick, pick_ds, rows, select_option_texts, setv, show, stale_note, text_leaks, wait_idle)  # noqa: F401
 
 DATA_DIR = OUT / "inputs" / "g2"
@@ -86,6 +86,7 @@ def test_cc_every_chart_numbers(ui, rows):
     """24 种控制图（含各图专用选项）逐个画：控制限与教科书公式一致，估计值表、解读、导出都在"""
     V, A, R, M, NPD, P, names = _datasets(ui, 2024122401)
     t = go(ui, "质量控制图")
+    auto_off(t)
     out = t.locator("#ccOut")
     x, g = V["x"], V["x"].reshape(20, 5)
 
@@ -395,6 +396,7 @@ def test_cc_english_texts(ui, lang, rows):
     """英文界面：控制图页的可见文字、aria-label / title / placeholder、下拉选项、结果和解读里有没有残留中文"""
     V, A, R, M, NPD, P, names = _datasets(ui, 2024122451)
     t = go(ui, "质量控制图")
+    auto_off(t)
     out = t.locator("#ccOut")
     allow = ["直径", "离群", "重量", "批次", "品种", "阶段", "多品种尺寸", "序号", "前段", "后段", "样本量", "不合格数", "缺陷数", "检验单位数",
              "板缺陷数", "不合格品数", "批号", "事件号", "间隔", "间隔天数", "事件序号", "子组", "缺陷类别", "划痕", "气泡", "缺角", "色差", "尺寸",

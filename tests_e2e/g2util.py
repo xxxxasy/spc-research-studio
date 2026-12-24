@@ -22,6 +22,7 @@ from conftest import OUT, SHOTS
 from helpers import nav, tab, tr
 
 ROWS_DIR = OUT / "g2-rows"
+FAILED_TXT = "这是上一次输入的结果"
 HAN = re.compile(r"[\u4e00-\u9fff]")
 # 报错里不该露出的程序内部写法（英文参数名、异常类名、堆栈）
 INTERNAL = re.compile(r"Traceback|Error:|Exception|KeyError|ValueError|TypeError|undefined|NaN|\bnull\b|\[object |"
@@ -295,3 +296,14 @@ def shot_el(ui, loc: Locator, label: str) -> str:
 
 def close(a: float, b: float, rel: float = 0.003, abs_: float = 1e-4) -> bool:
     return abs(a - b) <= max(abs_, rel * max(abs(a), abs(b)))
+
+
+def auto_off(t: Locator) -> None:
+    """关掉“自动重算”（像用户点掉勾），免得改一个框就自动重算、和测试点的按钮抢。"""
+    cb = t.get_by_label(re.compile(r"^(自动重算|Auto-recalculate)$"))
+    try:
+        if cb.count() and cb.first.is_checked():
+            show(cb)
+            cb.first.uncheck()
+    except Exception:   # noqa: BLE001
+        pass
