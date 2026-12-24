@@ -1,0 +1,5 @@
+run 31 (id 51569952534)
+sha aec00ab240258a19e76393ce85072a03d8b33b4a
+ref claude/acceptance-fix1
+event push
+pytest exit 1
