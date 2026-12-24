@@ -82,7 +82,7 @@ const PagePlates = (() => {
     const top = [...by.values()].sort((a, b) => b.n - a.n), ys = use.map(c => +c.year).filter(y => y > 1900), lo = Math.min(...ys), hi = Math.max(...ys);
     const lead = top.length ? top.filter(t => t.n === top[0].n) : [];
     const nm = lead.slice(0, 2).map(t => tv(t.name));
-    const head = T(`${use.length} 篇文献${ys.length ? `，${lo === hi ? lo : `${lo}–${hi}`} 年` : ""}${lead.length ? `；讲得最多的是${nm.join("和")}（${lead.length > 1 ? "各 " : ""}${top[0].n} 篇）` : ""}`,
+    const head = T(`${use.length} 篇文献${ys.length ? `，${lo === hi ? lo : `${lo}–${hi}`} 年` : ""}${lead.length ? `；讲得最多的是 ${nm.join("、")}（${lead.length > 1 ? "各 " : ""}${top[0].n} 篇）` : ""}`,
       `${use.length} papers${ys.length ? `, ${lo === hi ? lo : `${lo}–${hi}`}` : ""}${lead.length ? `; most often on ${nm.join(" and ")} (${top[0].n}${lead.length > 1 ? " each" : ""})` : ""}`);
     const figs = [], capt = [];
     if (ys.length) { figs.push(figure(T("发表年份", "Publication year"), years(use, c => act.open(c.id)))); capt.push(T("一个点是一篇文献，黑色为内置，蓝色为你加入的；点一下打开它的卡片。", "each dot is one paper, black for built-in cards and blue for yours; click it to open the card.")); }
