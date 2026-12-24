@@ -279,6 +279,9 @@
     }
     drawMini() {
       if (!this.fit || !this.p.minimap) return;
+      // 整张图都看得见时不用小地图（窄窗口里它会压住第一层）；放大、拖动后才出现
+      const f0 = this.fit, v0 = this.view || f0, e0 = f0[2] * 0.002;
+      this.minimap.classList.toggle("ck-whole", v0[0] <= f0[0] + e0 && v0[1] <= f0[1] + e0 && v0[0] + v0[2] >= f0[0] + f0[2] - e0 && v0[1] + v0[3] >= f0[1] + f0[3] - e0);
       const s = this.miniSvg, mb = this.miniBox();
       s.setAttribute("viewBox", fmt(mb));
       s.textContent = "";

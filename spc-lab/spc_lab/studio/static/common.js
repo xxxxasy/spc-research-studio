@@ -172,7 +172,7 @@ function table(headers, rows, opts = {}) {
   // headers: 文字数组；rows: 二维数组（元素可为文字、数字或 DOM 节点）
   // opts.wrap：要换行显示的列（下标数组，或 true 表示全部列）——长文字（说明、变量列表）不再把整张表撑宽
   const wrapCol = (i) => opts.wrap === true || (Array.isArray(opts.wrap) && opts.wrap.includes(i));
-  const t = el("table"), hr = el("tr");
+  const t = el("table", headers.length > 7 ? { class: "many" } : {}), hr = el("tr");   // 列多：表头换行、列距收紧，少出横向滚动
   headers.forEach((h, i) => hr.append(el("th", { class: i < (opts.left ?? 1) ? "left" : "" }, h)));
   t.append(hr);
   rows.forEach(r => {
@@ -436,9 +436,12 @@ function navSetOpen(mod, open) {
 function navInit() {
   const closed = lsGet(NAV_KEY, {});
   document.querySelectorAll(".navmod").forEach(mod => {
-    navSetOpen(mod, closed[mod.dataset.mod] === false);   // 默认收起，只展开当前页所在的模块；自己点开过的保持展开
+    navSetOpen(mod, !closed[mod.dataset.mod]);   // 默认全部展开：每一页都看得见、点一下就到；自己收起过的保持收起
     const h = mod.querySelector(".modhead");
     if (h) h.onclick = () => {
+      // 窄窗口里目录排成一行行的词，只展开当前模块：点模块名直接去它的第一页
+      const first = mod.querySelector(".modbody button[data-tab]");
+      if (window.innerWidth <= 760 && !mod.classList.contains("cur") && first) { first.click(); return; }
       const open = mod.classList.contains("collapsed");
       navSetOpen(mod, open);
       const st = lsGet(NAV_KEY, {}); st[mod.dataset.mod] = !open; lsSet(NAV_KEY, st);
@@ -446,11 +449,11 @@ function navInit() {
   });
 }
 function navMark(name) {
-  const m = moduleOf(name), keep = lsGet(NAV_KEY, {});
+  const m = moduleOf(name);
   document.querySelectorAll(".navmod").forEach(mod => {
     const cur = !!m && mod.dataset.mod === m.id;
     mod.classList.toggle("cur", cur);
-    if (cur) navSetOpen(mod, true); else if (keep[mod.dataset.mod] !== false) navSetOpen(mod, false);
+    if (cur) navSetOpen(mod, true);
   });
 }
 

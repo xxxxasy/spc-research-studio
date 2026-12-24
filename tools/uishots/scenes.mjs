@@ -171,7 +171,7 @@ export const SCENES = {
     await p.sleep(500); await p.shot("report-html-full", { full: true });
   },
   async cmp(p) {
-    await p.tab("cmp"); await p.sleep(500); await p.shot("cmp-empty");
+    await p.tab("cmp"); await p.set("cmpMode", "simulation"); await p.sleep(500); await p.shot("cmp-empty");
     await p.set("cmpDeltas", "0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3");
     await p.click("#cmpRun", { force: true }); await p.done("cmpRun", 180000);
     await p.shot("cmp"); await p.shot("cmp-full", { full: true });
