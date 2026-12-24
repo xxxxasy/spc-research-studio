@@ -71,6 +71,8 @@ def _build_id() -> str:
 
 
 BUILD_ID = _build_id()
+# 导入的数据文件太大时的办法（不是“少放几张图”）
+UPLOAD_TOO_BIG_HOW = "请把数据拆成几个文件分别导入，或者只留需要的列和行、另存为 .xlsx（通常小很多）再导入。"
 MAX_BODY = 64 * 1024
 # 带图片的报告和项目文件可以更大（仍只在本机传输）
 BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 * 1024 * 1024,
@@ -336,10 +338,10 @@ class Handler(BaseHTTPRequestHandler):
             return None
         return data
 
-    def _too_big(self, n: int, limit: int, what: str = "这次提交的内容") -> None:
-        """413：说清多大、上限多少、怎么办。"""
-        self._reject(413, {"error": f"{what}有 {_size_text(n)}，超过了 {_size_text(limit)} 的上限。"
-                                    "请减少内容（例如少放几张图、分几次提交）后再试。"}, n)
+    def _too_big(self, n: int, limit: int, what: str = "这次提交的内容", how: str = "") -> None:
+        """413：说清多大、上限多少、怎么办（导入数据和提交图片的办法不同，g1-14）。"""
+        how = how or "请减少内容（例如少放几张图、分几次提交）后再试。"
+        self._reject(413, {"error": f"{what}有 {_size_text(n)}，超过了 {_size_text(limit)} 的上限。" + how}, n)
 
     def _get(self, path: str) -> None:
         if path in ("/", "/index.html"):
@@ -361,7 +363,7 @@ class Handler(BaseHTTPRequestHandler):
             self.close_connection = n < 0
             return self._send(413, {"error": "文件是空的，请重新选择文件"})
         if n > importer.MAX_UPLOAD:
-            return self._too_big(n, importer.MAX_UPLOAD, "这个文件")
+            return self._too_big(n, importer.MAX_UPLOAD, "这个文件", UPLOAD_TOO_BIG_HOW)
         name = unquote(self.headers.get("X-Filename") or "")[:200]
         data = self._read_body(n)
         if data is None:

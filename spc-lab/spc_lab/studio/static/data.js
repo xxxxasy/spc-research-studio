@@ -276,6 +276,13 @@ function dpUploadNetError(f) {
     ? `The file could not be sent to the console (the connection was interrupted). If the file is large (limit 25 MB), make it smaller and try again; otherwise check that the console is still running, reload the page and try again.`
     : `没能把文件“${f.name}”传给控制台（连接中断了）。如果文件很大（上限 25 MB），请拆小后再试；否则请确认控制台还开着，刷新页面后再试。`;
 }
+// 第一行全是数字、后面也是数字：多半没有列名；其余情形默认“第一行是列名”
+function dpGuessHeader(rows) {
+  const isNum = (v) => /^[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?%?$/.test(String(v ?? "").trim());
+  const first = (rows[0] || []).filter(v => String(v ?? "").trim() !== "");
+  if (!first.length) return "1";
+  return first.every(isNum) && rows.length > 1 ? "0" : "1";
+}
 $("file").onchange = async () => {
   const f = $("file").files[0]; if (!f) return;
   const msg = $("impMsg"); msg.className = "msg"; msg.textContent = "正在读取文件……"; $("impBox").classList.add("hidden");
@@ -292,6 +299,8 @@ $("file").onchange = async () => {
     $("sheet").innerHTML = ""; j.sheets.forEach(s => $("sheet").append(el("option", { value: s.name }, `${s.name}（${s.rows} 行）`)));
     $("sheetBox").classList.toggle("hidden", j.kind !== "xlsx");
     $("impNote").textContent = j.note; $("skip").value = 0; $("impName").value = "";
+    // 每个新文件重新判断有没有列名，不沿用上一个文件的选择（g1-18：上一个选了“没有列名”，下一个的列名被当成数据）
+    $("hasHeader").value = dpGuessHeader(((j.sheets[0] || {}).preview) || []);
     $("impBox").classList.remove("hidden"); renderRaw();
   } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
 };
@@ -305,6 +314,8 @@ $("doImport").onclick = async () => {
     setDatasets(r.datasets); btn.disabled = false;
     const d = r.dataset;
     msg.textContent = `已导入“${d.name}”：${d.rows} 行，${d.cols} 列，其中数值列 ${d.numeric.length} 个。`;
+    // 读列时的提醒（各行字段数不一致等，g1-12）：写在后面并标成提醒
+    if ((r.warnings || []).length) { msg.className = "msg warn"; msg.textContent += " 请注意：" + r.warnings.join("；"); }
     dpImportNotice(d, r.library || {});
     preview(d.id);
   } catch (e) { fail(btn, msg, e); }
