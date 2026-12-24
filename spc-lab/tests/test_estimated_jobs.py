@@ -39,7 +39,13 @@ class EstimatedJobTests(unittest.TestCase):
     def test_adjusted_limits_not_claimed_as_validation(self):
         r = phase1_api.arl_estimated(dict(REQ, charts=[{"type": "ewma", "lam": 0.1}], phase1={"m": 30, "limits": "aarl"}))
         txt = " ".join(c[1] for c in r["interpretation"]["zh"]["checks"])
-        self.assertIn("按构造等于目标", txt)
+        # 表里现在就是独立样本上的值：不再写“按构造等于目标”，写明是独立验证和份数
+        self.assertIn("独立验证", txt)
+        self.assertNotIn("按构造等于目标", txt)
+        row = r["results"][0]
+        self.assertTrue(row["ic_independent"])
+        self.assertEqual(row["ic"]["aarl"], row["validation"]["aarl"])
+        self.assertNotAlmostEqual(row["ic"]["aarl"], 370.0, places=1)
         # 2026-12-22（复核 M2）：结果另附全新第一阶段样本上的独立验证，说明改为引用独立验证值
         self.assertTrue(any("独立验证" in c for c in r["interpretation"]["zh"]["cautions"]))
         self.assertIn("独立验证 AARL₀", txt)

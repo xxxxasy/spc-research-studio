@@ -1375,7 +1375,22 @@ const I18N_MORE = [
   ["检查网络结构", "Check a network structure"],
   ["查看控制图库", "View the chart library"],
   ["判异规则 ARL₀", "Run rules ARL₀"],
-  ["因果模板", "Causal templates"]
+  ["因果模板", "Causal templates"],
+  ["数据只有 {0} 行，不够用：第一阶段至少要 {1} 行（训练和校准各至少 {2} 行），还要至少留 {3} 行给第二阶段监控，一共至少 {4} 行", "Only {0} rows of data, which is not enough: Phase I needs at least {1} rows (training and calibration need {2} each) and at least {3} rows must be left for Phase II monitoring, {4} rows in total"],
+  ["第一阶段行数须在 {0}–{1} 之间：数据共 {2} 行，至少要留 {3} 行给第二阶段监控，第一阶段里训练和校准各至少要 {4} 行；现在填的是 {5}", "Phase I rows must be {0}–{1}: the data have {2} rows, at least {3} must be left for Phase II monitoring, and training and calibration each need at least {4} within Phase I; you entered {5}"],
+  ["在控样本份数", "In-control samples"],
+  ["表中的在控结果就是这批样本上的值，和求控制限用的样本无关。", "The in-control results in the table come from these samples, which were not used to set the limit."],
+  ["控制限只用 {0} 份第一阶段样本求出，控制限本身也有误差，独立验证值可能明显偏离目标；要更准请把“精度”调高", "The limit was set from only {0} Phase I samples, so it has its own error and the independent value may miss the target clearly; use a higher precision for a more accurate limit"],
+  ["均值阶跃偏移，零态（从第 1 点开始）", "Mean shift, zero-state (from point 1)"],
+  ["标准差 ×(1+δ)，零态（从第 1 点开始）", "SD × (1+δ), zero-state (from point 1)"],
+  ["方差 ×(1+δ)，零态（从第 1 点开始）", "Variance × (1+δ), zero-state (from point 1)"],
+  ["线性漂移，零态（从第 1 点开始）", "Linear drift, zero-state (from point 1)"],
+  ["均值阶跃偏移，稳态 τ = {0}（CED）", "Mean shift, steady-state τ = {0} (CED)"],
+  ["标准差 ×(1+δ)，稳态 τ = {0}（CED）", "SD × (1+δ), steady-state τ = {0} (CED)"],
+  ["方差 ×(1+δ)，稳态 τ = {0}（CED）", "Variance × (1+δ), steady-state τ = {0} (CED)"],
+  ["线性漂移，稳态 τ = {0}（CED）", "Linear drift, steady-state τ = {0} (CED)"],
+  ["AARL₀ = {0} ± {1}（{2} 份第一阶段样本）：标准误是平均值的 {3}，这个数还不稳。条件 ARL 在各份样本之间差别很大、偏向高的一侧，平均常被少数样本左右；可以把“精度”调高或增大 m 再算，并同时看中位数", "AARL₀ = {0} ± {1} ({2} Phase I samples): the SE is {3} of the mean, so this number is not yet stable. The conditional ARL varies widely between samples and is skewed upwards, so a few samples can drive the mean. Raise the precision or m and rerun, and read the median too"],
+  ["AARL₀ = {0} ± {1}（{2} 份第一阶段样本）：标准误是平均值的 {3}，这个数还不稳。条件 ARL 在各份样本之间差别很大、偏向高的一侧，平均常被少数样本左右；可以增大 m 再算，并同时看中位数", "AARL₀ = {0} ± {1} ({2} Phase I samples): the SE is {3} of the mean, so this number is not yet stable. The conditional ARL varies widely between samples and is skewed upwards, so a few samples can drive the mean. Raise m and rerun, and read the median too"]
 ];
 const I18N_PIECES = (() => {
   const CJK = /[一-鿿]/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), hole = /\{(\d)\}/;

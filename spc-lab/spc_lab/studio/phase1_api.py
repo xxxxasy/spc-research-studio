@@ -175,7 +175,7 @@ def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
     # 故障起点 τ（第 τ 个观测起失控）：τ = 1 时是零态 ARL₁；τ > 1 时前 τ − 1 个观测在控，失控结果是条件检测延迟 CED
     tau_fault = _num(fault_req, "tau", 1, 1, 2000, int) if isinstance(fault_req, dict) else 1
     out = estimated.evaluate(process, charts, [f.delta for f in faults], target, st, seed, precision,
-                             fault_type=ftype, fault_extra=extra, labels=names, tau=tau_fault - 1)
+                             fault_type=ftype, fault_extra=extra, labels=names, tau=tau_fault - 1, report=True)
     out["tau_fault"] = tau_fault
     en_of = dict(zip(names, [_display(c, en=True) for c in charts]))
     for row in list(out.get("results") or []) + list(out.get("failed") or []):

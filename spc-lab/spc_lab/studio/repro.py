@@ -1302,6 +1302,7 @@ def build_plan(ext: Dict[str, Any], opts: Optional[Dict[str, Any]] = None) -> Di
     return plan
 
 
+_FAULT_ZH = {"mean_shift": "均值阶跃偏移", "sd_scale": "标准差 ×(1+δ)", "variance_scale": "方差 ×(1+δ)", "drift": "线性漂移"}
 _PREC_ZH = {"fast": "快速", "std": "标准", "fine": "精细", "paper": "按论文"}
 
 
@@ -1310,7 +1311,7 @@ def plan_table(plan: Dict[str, Any]) -> List[List[str]]:
     noise = {"normal": "正态", "t": "t 分布", "gamma": "伽马", "lognormal": "对数正态"}.get(p.get("noise"), p.get("noise"))
     proc = ("AR(1) φ=" + str(p.get("phi")) if p.get("model") == "ar1" else "独立同分布") + f"，{noise}，p = {p.get('dim', 1)}"
     rows = [["过程", proc],
-            ["故障", f"{plan['fault']['type']}，" + ("零态（从第 1 点开始）" if plan["fault"]["tau"] == 1 else f"稳态 τ = {plan['fault']['tau']}（CED）")],
+            ["故障", f"{_FAULT_ZH.get(plan['fault']['type'], plan['fault']['type'])}，" + ("零态（从第 1 点开始）" if plan["fault"]["tau"] == 1 else f"稳态 τ = {plan['fault']['tau']}（CED）")],
             ["偏移 δ（论文）", ", ".join(f"{d:g}" for d in plan["deltas"]) + (f"（模拟时 × {plan['shift_scale']:.4g}）" if plan["shift_scale"] != 1 else "")],
             ["目标 ARL₀", f"{plan['target_arl0']:g}"],
             ["精度", f"{_PREC_ZH.get(plan['precision'], plan['precision'])}：每个偏移 {plan['n_oc']:,} 次运行" +

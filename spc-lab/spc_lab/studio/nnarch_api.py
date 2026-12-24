@@ -298,14 +298,23 @@ def _train_dataset(req, arch, params, budget, lang):
     n, p = X.shape
     if n > MAX_ROWS:
         raise InputError(f"数据最多 {MAX_ROWS} 行")
-    phase1 = _num(req, "phase1", n // 2, 20, n, int)
     frac = _num(req, "train_frac", 0.7, 0.3, 0.9)
-    m1 = int(round(frac * phase1))
-    hold = phase1 - m1
-    w = arch["window"] + (0 if arch["task"] == "autoencoder" else 1)
-    if m1 < max(30, 3 * w) or hold < max(30, 3 * w):
-        raise InputError(f"第一阶段太短：训练部分 {m1} 行、留作校准 {hold} 行，各至少要 {max(30, 3 * w)} 行"
-                         "（可增大第一阶段行数，或减小时间窗口）")
+    phase1 = _num(req, "phase1", n // 2, None, None, int)
+    # 第一阶段填满全部数据时没有数据可监控：以前照样算完，“首次报警”永远是空的，看不出原因
+    w0 = arch["window"] + (0 if arch["task"] == "autoencoder" else 1)
+    keep, need = max(10, w0), max(30, 3 * w0)
+    split = lambda k: (int(round(frac * k)), k - int(round(frac * k)))   # 第一阶段 k 行：训练、校准各多少行
+    lo = max(20, math.floor(need / min(frac, 1 - frac)))
+    while min(split(lo)) < need:
+        lo += 1
+    hi = n - keep
+    if hi < lo:
+        raise InputError(f"数据只有 {n} 行，不够用：第一阶段至少要 {lo} 行（训练和校准各至少 {need} 行），"
+                         f"还要至少留 {keep} 行给第二阶段监控，一共至少 {lo + keep} 行", field="phase1")
+    if not lo <= phase1 <= hi:
+        raise InputError(f"第一阶段行数须在 {lo}–{hi} 之间：数据共 {n} 行，至少要留 {keep} 行给第二阶段监控，"
+                         f"第一阶段里训练和校准各至少要 {need} 行；现在填的是 {phase1}", field="phase1")
+    m1, hold = split(phase1)
     info = _info(arch, p, lang)
     n_win = m1 - arch["window"] + (1 if arch["task"] == "autoencoder" else 0)
     est = _check_time(info, dict(params), n_win, budget)

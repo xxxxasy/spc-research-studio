@@ -363,18 +363,18 @@ function renderEstimated(res, out) {
   const innerTxt = !simRoutes.length ? "精确途径没有内层模拟" :
     `每份 ${st.inner} 条第二阶段路径${simRoutes.length < routes.length ? "（模拟途径与逐份循环用；精确途径没有内层模拟）" : ""}`;
   out.append(el("p", { class: "small" }, `第一阶段 m = ${st.m}${st.n > 1 ? ` 个子组（n = ${st.n}）` : " 个个体观测"} · σ 估计 ${st.sigma_est} · `
-    + `${st.reps} 份第一阶段样本${routeTxt} · ${innerTxt} · ε = ${st.eps}，p = ${st.p} · 用时 ${res.seconds} 秒`));
-  const head = ["控制图", "途径", "控制限", "h（中位）", "AARL₀", "SDARL₀", "10% / 50% / 90%", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})`];
+    + `${st.reps} 份第一阶段样本${routeTxt}${res.results.some(r => r.ic_independent) ? zhEn("；在控结果另用独立样本，份数见表", "; in-control results use separate samples, counts in the table") : ""} · ${innerTxt} · ε = ${st.eps}，p = ${st.p} · 用时 ${res.seconds} 秒`));
+  const head = ["控制图", "途径", "控制限", "h（中位）", "AARL₀", "在控样本份数", "SDARL₀", "10% / 50% / 90%", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})`];
   // AARL / GICP 调整限一般在同一批第一阶段样本上求出：调整后的 AARL₀（或 P 值）按构造等于目标，不是独立验证。
   // Shewhart 精确途径另用 fit_reps 份样本求限（r.fit_reps），表中值是评价样本上的平均，不加这句。
   const byBuild = "（调整后，按构造等于目标，不是独立验证）";
   out.append(table(head, res.results.map(r => [
     chartName(r), routeName[r.route] || r.route || "—", limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
-    ciTxt(r.ic.aarl, r.ic.aarl_se, 1) + (r.limits === "aarl" && !r.fit_reps ? byBuild : ""), fmt(r.ic.sdarl, 1),
+    ciTxt(r.ic.aarl, r.ic.aarl_se, 1) + (r.limits === "aarl" && !r.fit_reps && !r.ic_independent ? byBuild : "") + (r.ic.unstable ? zhEn("（还不稳）", " (not yet stable)") : ""), fmt(r.ic.n_reps, 0), fmt(r.ic.sdarl, 1),
     `${fmt(r.ic.q10, 1)} / ${fmt(r.ic.q50, 1)} / ${fmt(r.ic.q90, 1)}`,
-    ciTxt(r.ic.p_below, r.ic.p_below_se, 3) + (r.limits === "gicp" && !r.fit_reps ? byBuild : "")])));
+    ciTxt(r.ic.p_below, r.ic.p_below_se, 3) + (r.limits === "gicp" && !r.fit_reps && !r.ic_independent ? byBuild : "")])));
   // 调整限的独立验证（全新第一阶段样本、同一个 h）：引用调整后的在控水平时用这里的值
-  const vals = res.results.filter(r => r.validation);
+  const vals = res.results.filter(r => r.validation && !r.ic_independent);   // 在控表已经用独立样本时不再列一遍
   if (vals.length) out.append(table(["控制图", "独立验证份数", "AARL₀（独立验证）", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})（独立验证）`],
     vals.map(r => [chartName(r), r.validation.n_reps, ciTxt(r.validation.aarl, r.validation.aarl_se, 1),
       ciTxt(r.validation.p_below, r.validation.p_below_se, 3)])));
