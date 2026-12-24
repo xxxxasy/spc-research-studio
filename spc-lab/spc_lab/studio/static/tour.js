@@ -225,6 +225,7 @@ function tourEnd(skipped) {
   if (TOUR.onResize) window.removeEventListener("resize", TOUR.onResize);
   if (TOUR.root) TOUR.root.remove();
   TOUR.root = TOUR.hole = TOUR.card = null;
+  try { document.dispatchEvent(new Event("tourend")); } catch (e) { /* 老浏览器：更新询问下次再出 */ }
   if (!skipped && typeof goPage === "function") goPage("home");
   const b = $("helpMenuBtn"); if (b) b.focus();
 }

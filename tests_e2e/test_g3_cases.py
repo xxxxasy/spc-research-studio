@@ -161,6 +161,8 @@ def test_g3_cases_builtin_and_rerun(ui, items):
         sm.locator("#csRerun").click()
         mm = t.locator("#csRunMsg")
         expect(mm).not_to_be_empty(timeout=30000)
+        # 点按钮后先显示“正在分析……”，后端的回答几毫秒后才到：等这句过去再读（以前读到的是“正在分析……”）
+        expect(mm).not_to_have_text(re.compile(r"^\s*(正在分析|Analysing)"), timeout=30000)
         mt = msg_text(mm)
         items.check(is_err(mm) and no_raw_error(mt) is None and re.search(r"2|范围", mt), "F0709", "第一阶段点数填 1", "拦下并说明有效范围 2–195", mt[:160])
         st = stale_state(ui, t.locator("#caseChartOut"))

@@ -440,8 +440,7 @@ function nnBuildParts(root) {
     const f = imp.files && imp.files[0]; imp.value = "";
     if (!f) return;
     try {
-      const j = JSON.parse(await f.text());
-      const a = j && j.arch ? j.arch : j;
+      const a = nnParseArchFile(await f.text());
       await post("/api/nn/validate", { arch: a, p: NN.p });
       nnSetArch(a); nnMsg(T("已导入结构。"), "ok");
     } catch (e) { nnMsg(T("导入失败：") + e.message, "err"); }
@@ -854,3 +853,14 @@ document.addEventListener("langchange", () => {
 nnInstallProjectHook();
 document.addEventListener("DOMContentLoaded", nnInstallProjectHook);   // report.js 在本文件之后加载
 if (document.readyState !== "loading") setTimeout(() => { if ((location.hash || "").slice(1) === "nn") nnInit(); }, 0);
+
+// 读导入的结构 JSON：解析不了、不是对象时给一句人话（以前直接显示浏览器的英文解析异常，如 “Expected property name …”）
+function nnParseArchFile(text) {
+  let j;
+  try { j = JSON.parse(text); } catch (e) {
+    throw new Error(T("文件不是有效的 JSON（可能不是本软件导出的结构文件，或者内容被改坏了）。请选用“结构 JSON”按钮导出的文件。"));
+  }
+  const a = j && typeof j === "object" && !Array.isArray(j) ? (j.arch && typeof j.arch === "object" ? j.arch : j) : null;
+  if (!a) throw new Error(T("文件里没有网络结构。请选用“结构 JSON”按钮导出的文件。"));
+  return a;
+}

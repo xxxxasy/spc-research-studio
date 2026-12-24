@@ -345,6 +345,9 @@ class Settings:
         只带给这个地址（同一主机）输入或保存的密钥；环境变量里的密钥只发给服务的官方地址。"""
         host = _origin_of(base)
         if self._keys.get(provider) and self._key_hosts.get(provider, host) == host:
+            # 这次输入的密钥同时也记住了（勾了“记住”保存）：如实报“已记住”，不说“只在本次运行的内存里”
+            if self._saved.get(provider) == self._keys[provider] and self._saved_hosts.get(provider, host) == host:
+                return self._keys[provider], "saved"
             return self._keys[provider], "entered"
         if self._saved.get(provider) and self._saved_hosts.get(provider, host) == host:
             return self._saved[provider], "saved"
@@ -1546,10 +1549,29 @@ def status(req: Dict[str, Any] = None) -> Dict[str, Any]:
 def configure(req: Dict[str, Any]) -> Dict[str, Any]:
     demo.guard("ai", AssistantError)   # 在线演示：不保存任何访客的密钥
     if SETTINGS.update(req):
-        with CONV.lock:
-            ai_history.archive_current()
-            CONV.reset()
+        # 服务或模型变了要开新对话。上一个问题还在等 AI 服务回答时不等它（以前这里一直卡住，保存设置的请求跟着卡住）：
+        # 先保存设置，等那个问题结束时再开新对话
+        if CONV.lock.acquire(blocking=False):
+            try:
+                ai_history.archive_current()
+                CONV.reset()
+                CONV.reset_after = False
+            finally:
+                CONV.lock.release()
+        else:
+            CONV.reset_after = True
     return status()
+
+
+def _finish_pending_reset() -> None:
+    """保存设置时有问题正在回答：那个问题结束后（调用方仍拿着 CONV.lock，或之后再调）开新对话。"""
+    if getattr(CONV, "reset_after", False):
+        CONV.reset_after = False
+        try:
+            ai_history.archive_current()
+        except Exception:   # noqa: BLE001 —— 归档失败不影响开新对话
+            pass
+        CONV.reset()
 
 
 def reset(req: Dict[str, Any] = None) -> Dict[str, Any]:
@@ -1607,11 +1629,11 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError(why)
     key, _ = s.key()
     if not key and s.info()["key_required"]:
-        raise InputError("请先在左边填写 API 密钥")
+        raise InputError("请先在“AI 助手”页填写 API 密钥（选好服务、填模型名和密钥后点“保存设置”）")
     if not s.model:
-        raise InputError("请先填写" + ("部署名" if s.info()["kind"] == "azure" else "模型名"))
+        raise InputError("请先在“AI 助手”页填写" + ("部署名" if s.info()["kind"] == "azure" else "模型名"))
     if not s.endpoint():
-        raise InputError("请先填写接口地址")
+        raise InputError("请先在“AI 助手”页填写接口地址")
     if not s.info()["tools"]:
         raise InputError(f"{s.info()['label']} 的接口不支持工具调用，不能用于 AI 助手对话（AI 解读、润色等单轮功能可以用）。"
                          "请换一个服务。")
@@ -1683,6 +1705,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                 # 等用户在确认框里确认的删除请求（只有网页按钮调 /api/ai/delete_confirm 才会删除）
                 "pending_deletes": ai_delete.pending_public()}
     finally:
+        _finish_pending_reset()
         CONV.lock.release()
 
 
