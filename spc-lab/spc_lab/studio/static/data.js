@@ -350,6 +350,8 @@ function dpImportNotice(d, lib) {
   const msg = $("impMsg");
   if (msg && msg.parentNode) msg.parentNode.insertBefore(box, msg.nextSibling);
   dpSaveNoteStyle();
+  // 自动保存（或已有相同的一份）时，导入接口不带“我的数据集”的条目：重读列表，下方的表才出现这一份（Mac 安装包测试问题 2）
+  if (lib.saved && typeof libRefresh === "function") libRefresh();
 }
 function dpSaveNoteStyle() {
   if (typeof document === "undefined" || document.getElementById("dpSaveNoteStyle")) return;

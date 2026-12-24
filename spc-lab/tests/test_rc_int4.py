@@ -66,3 +66,32 @@ class ServerBindNoReverseLookup(unittest.TestCase):
         finally:
             app.stop_server(httpd)
         thread.join(timeout=5)
+
+
+# ---------------------------------------------------------------- Mac 问题 2：导入时自动保存后，“我的数据集”列表不刷新
+_NOTICE_STUBS = r"""
+const made = [];
+function el(tag, attrs, ...kids) { const n = { tag, attrs: attrs || {}, kids, className: (attrs || {}).class || "",
+  append(...k) { this.kids.push(...k); }, remove() {}, set innerHTML(v) { this.kids = []; } }; made.push(n); return n; }
+const impMsg = { parentNode: { insertBefore() {} }, nextSibling: null };
+const $ = (id) => (id === "impMsg" ? impMsg : null);
+const dpT = s => s;
+function dpSaveNoteStyle() {}
+let refreshed = 0;
+async function libRefresh() { refreshed++; }
+async function saveToLibrary() { return { name: "x" }; }
+"""
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class ImportAutoSaveRefreshesLibrary(unittest.TestCase):
+    def _run(self, lib):
+        js = _NOTICE_STUBS + extract("data.js", "function dpImportNotice(") + \
+            "dpImportNotice({ id: 'd1', name: 'n' }, " + lib + ");\nconsole.log(JSON.stringify({ refreshed }));"
+        return run(js)["refreshed"]
+
+    def test_auto_saved_reloads_list(self):
+        self.assertEqual(self._run("{ saved: { id: 'L1', name: 'n' } }"), 1)
+
+    def test_not_saved_does_not_reload(self):
+        self.assertEqual(self._run("{}"), 0)
