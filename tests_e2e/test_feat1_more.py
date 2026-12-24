@@ -31,11 +31,14 @@ def _write(path, header, rows):
 
 
 def _nav(ui, mod_zh, tab_id):
-    """侧栏里的页面按钮（只找看得见的那个）；在收起的模块下面时先点模块标题展开。"""
+    """侧栏里的页面按钮（只找看得见的那个）。模块收起时先点模块标题；页面收在模块的“更多”里时点“更多”。"""
     navb = ui.page.get_by_role("navigation")
     btns = navb.locator(f'button[data-tab="{tab_id}"]:visible')
+    mod = navb.locator(f'.navmod:has(button[data-tab="{tab_id}"])').first
+    if btns.count() == 0 and mod.locator("button.modhead").get_attribute("aria-expanded") == "false":
+        mod.locator("button.modhead").click()
     if btns.count() == 0:
-        navb.locator("button.modhead", has_text=mod_zh).first.click()
+        mod.get_by_role("button", name=re.compile(r"^\s*(更多|More)")).click()
     expect(btns.first).to_be_visible(timeout=10000)
     btns.first.click()
     expect(tab(ui)).to_be_visible()
