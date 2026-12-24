@@ -1,0 +1,66 @@
+{
+ "note": "多模型对比用到的 7 份公开数据。许可是 GPL（R 包 qcc、MSQC 和 R 自带的 datasets 包），按仓库 datasets/README.md 的规矩不放进仓库：运行 `python3 -m spc_lab.experiments.multimodel prepare-data` 时从官方来源下载到你电脑上的结果文件夹，按下面的 SHA-256 校验后转成 CSV。网址和哈希核对日期：2026-12-24。",
+ "datasets": {
+  "pistonrings": {
+   "url": "https://raw.githubusercontent.com/luca-scr/qcc/master/data/pistonrings.rda",
+   "sha256": "196f38622408b4d883632af0ec6f4dd5b3aa095a3ade8fafad094bfceef0ae86",
+   "format": "rda", "rows": 200,
+   "license": "GPL (>= 2)（R 包 qcc 2.7）",
+   "citation": "Scrucca, L. qcc (R package)；数据出自 Montgomery, D.C. (1991) Introduction to Statistical Quality Control, 2nd ed., pp. 206-213",
+   "describe": "活塞环内径：diameter 直径，sample 组号（1–40，每组 5 件），trial 是否为第一阶段（前 25 组为 TRUE）"
+  },
+  "orangejuice": {
+   "url": "https://raw.githubusercontent.com/luca-scr/qcc/master/data/orangejuice.rda",
+   "sha256": "7b7b4165e79fca242cd7dd94bc41933d6ac84543e4c5bbb4a958f0de0f8f55f0",
+   "format": "rda", "rows": 54,
+   "license": "GPL (>= 2)（R 包 qcc 2.7）",
+   "citation": "Scrucca, L. qcc (R package)；数据出自 Montgomery, Introduction to Statistical Quality Control",
+   "describe": "橙汁罐：sample 样本号，D 不合格罐数，size 样本量（50），trial 是否为第一阶段（前 30 个为 TRUE）"
+  },
+  "circuit": {
+   "url": "https://raw.githubusercontent.com/luca-scr/qcc/master/data/circuit.rda",
+   "sha256": "3a48c478c658e1df5b57826e75235aeb7a7a0c5871ed39f315ed1d7bae38c602",
+   "format": "rda", "rows": 46,
+   "license": "GPL (>= 2)（R 包 qcc 2.7）",
+   "citation": "Scrucca, L. qcc (R package)；数据出自 Montgomery, Introduction to Statistical Quality Control",
+   "describe": "电路板：x 不合格点数，size 检验单位数，trial 是否为第一阶段（前 26 块为 TRUE）"
+  },
+  "bimetal1": {
+   "url": "https://raw.githubusercontent.com/cran/MSQC/1.1.0/data/bimetal1.rda",
+   "sha256": "3ebee7609a60aedf65fb72d9bc3eeb06bc67d48d9fc831dfeb3f9e3a1a3a97ce",
+   "format": "rda", "rows": 28,
+   "license": "GPL-2 | GPL-3（R 包 MSQC 1.1.0）",
+   "citation": "Santos-Fernández, E. MSQC: Multivariate Statistical Quality Control (R package)",
+   "describe": "双金属片：28 个观测，5 个测量变量"
+  },
+  "sleep": {
+   "url": "https://raw.githubusercontent.com/wch/r-source/trunk/src/library/datasets/data/sleep.R",
+   "sha256": "998f363abb36342a6e5cd1d508d2ac2d044146832b617b18649b5b8ce21ab7f2",
+   "format": "r_source", "rows": 20,
+   "license": "R 自带的 datasets 包（GPL-2 | GPL-3）",
+   "citation": "Cushny, A.R. & Peebles, A.R. (1905); Student (1908). R datasets::sleep",
+   "describe": "两种安眠药：extra 增加的睡眠小时数，group 药物（1、2），ID 受试者（1–10，两组是同一批人）"
+  },
+  "PlantGrowth": {
+   "url": "https://raw.githubusercontent.com/wch/r-source/trunk/src/library/datasets/data/PlantGrowth.R",
+   "sha256": "4b76f7321f8c2da58bede752aeb7e09251a691613d9a0ed7c3ead53c2e1e3cd6",
+   "format": "r_source", "rows": 30,
+   "license": "R 自带的 datasets 包（GPL-2 | GPL-3）",
+   "citation": "Dobson, A.J. (1983) An Introduction to Statistical Modelling. R datasets::PlantGrowth",
+   "describe": "植物干重：weight 干重，group 处理组（ctrl、trt1、trt2）"
+  },
+  "ToothGrowth": {
+   "url": "https://raw.githubusercontent.com/wch/r-source/trunk/src/library/datasets/data/ToothGrowth.R",
+   "sha256": "4c9d05b39608d6ab6b089947cc001cc7582652ee6432ee62d23a3c7d8cecf6a1",
+   "format": "r_source", "rows": 60,
+   "license": "R 自带的 datasets 包（GPL-2 | GPL-3）",
+   "citation": "Crampton, E.W. (1947). R datasets::ToothGrowth",
+   "describe": "豚鼠牙齿生长：len 长度，supp 补充方式（VC、OJ），dose 剂量（0.5、1、2 mg/天）"
+  }
+ },
+ "tasks": {
+  "T07": ["pistonrings"], "T08": ["orangejuice"], "T09": ["circuit"], "T11": ["pistonrings"],
+  "T12": ["bimetal1"], "T16": ["sleep"], "T17": ["sleep"], "T18": ["PlantGrowth"],
+  "T20": ["pistonrings"], "T24": ["ToothGrowth"]
+ }
+}

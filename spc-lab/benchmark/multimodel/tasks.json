@@ -1,0 +1,365 @@
+{
+ "version": 1,
+ "source_of_reference": "scripts/ref_answers.R（R 4.3.3：spc 0.6.7、qcc 2.7、MSQC 1.1.0、stats）",
+ "tasks": [
+  {
+   "id": "T01",
+   "category": "单变量 ARL",
+   "prompt": "独立正态观测，3σ Shewhart 单值图（参数已知）。求在控 ARL₀，以及均值偏移 1σ 时的 ARL₁。",
+   "answer_fields": [
+    "arl0",
+    "arl1_d1"
+   ],
+   "reference": {
+    "arl0": 370.398347345,
+    "arl1_d1": 43.8946817185
+   },
+   "rel_tol": 0.005,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T02",
+   "category": "单变量 ARL",
+   "prompt": "双侧 EWMA，λ = 0.1，固定（渐近）控制限 L = 2.814，零状态、参数已知、独立正态。求 ARL₀、偏移 0.5σ 和 1σ 时的 ARL₁。",
+   "answer_fields": [
+    "arl0",
+    "arl1_d0.5",
+    "arl1_d1"
+   ],
+   "reference": {
+    "arl0": 499.579550083,
+    "arl1_d0.5": 31.2974351963,
+    "arl1_d1": 10.3306651552
+   },
+   "rel_tol": 0.01,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T03",
+   "category": "控制限设计",
+   "prompt": "双侧 EWMA，λ = 0.1，固定控制限，要求在控 ARL₀ = 370。求控制限系数 L。",
+   "answer_fields": [
+    "L"
+   ],
+   "reference": {
+    "L": 2.7010461515
+   },
+   "rel_tol": 0.002,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T04",
+   "category": "单变量 ARL",
+   "prompt": "双侧表格 CUSUM，k = 0.5，h = 4（标准化单位）。求在控 ARL₀；再求两侧都从 h/2 快速起步（FIR）时的在控 ARL₀。",
+   "answer_fields": [
+    "arl0",
+    "arl0_fir"
+   ],
+   "reference": {
+    "arl0": 167.683788814,
+    "arl0_fir": 148.695649991
+   },
+   "rel_tol": 0.01,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T05",
+   "category": "控制限设计",
+   "prompt": "双侧表格 CUSUM，k = 0.5，要求在控 ARL₀ = 370。求决策区间 h。",
+   "answer_fields": [
+    "h"
+   ],
+   "reference": {
+    "h": 4.77383370688
+   },
+   "rel_tol": 0.002,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T06",
+   "category": "判异规则",
+   "prompt": "Shewhart 均值图同时用西方电气规则 1、2、5、6（参数已知、正态独立），在控 ARL₀ 是多少？",
+   "answer_fields": [
+    "arl0_we"
+   ],
+   "reference": {
+    "arl0_we": 91.75
+   },
+   "rel_tol": 0.005,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T07",
+   "category": "控制限（真实数据）",
+   "prompt": "活塞环直径数据（Montgomery 教材，R qcc 包 pistonrings，40 组 × 5 件）。用前 25 组估计 X̄-R 图控制限（σ̂ = R̄/d₂），求均值图中心线、上下控制限，以及 40 组中超出控制限的组号。",
+   "answer_fields": [
+    "center",
+    "ucl",
+    "lcl",
+    "beyond"
+   ],
+   "reference": {
+    "center": 74.001176,
+    "ucl": 74.014304007,
+    "lcl": 73.988047993,
+    "beyond": [
+     37,
+     38,
+     39
+    ]
+   },
+   "rel_tol": 0.0005,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T08",
+   "category": "控制限（真实数据）",
+   "prompt": "橙汁罐不合格数据（qcc 包 orangejuice，trial 为 TRUE 的 30 个样本，每个 50 罐）。求 p 图中心线、上下控制限和超限样本号。",
+   "answer_fields": [
+    "center",
+    "ucl",
+    "lcl",
+    "beyond"
+   ],
+   "reference": {
+    "center": 0.231333333333,
+    "ucl": 0.410239118595,
+    "lcl": 0.0524275480719,
+    "beyond": [
+     15,
+     23
+    ]
+   },
+   "rel_tol": 0.001,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T09",
+   "category": "控制限（真实数据）",
+   "prompt": "电路板缺陷数（qcc 包 circuit，trial 为 TRUE 的 26 块）。求 c 图中心线、上下控制限和超限编号。",
+   "answer_fields": [
+    "center",
+    "ucl",
+    "lcl",
+    "beyond"
+   ],
+   "reference": {
+    "center": 19.8461538462,
+    "ucl": 33.2108605251,
+    "lcl": 6.48144716717,
+    "beyond": [
+     6,
+     20
+    ]
+   },
+   "rel_tol": 0.001,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T11",
+   "category": "过程能力",
+   "prompt": "活塞环数据前 25 组（125 个观测），规格 73.95–74.05，目标 74，组内 σ = R̄/d₂。求 Cp 和 Cpk。",
+   "answer_fields": [
+    "Cp",
+    "Cpk"
+   ],
+   "reference": {
+    "Cp": 1.70328060926,
+    "Cpk": 1.66321944933
+   },
+   "rel_tol": 0.002,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T12",
+   "category": "多元控制图（真实数据）",
+   "prompt": "双金属片数据（MSQC 包 bimetal1，28 个观测、5 个变量）。第一阶段单值 Hotelling T² 图，α = 0.0027，Beta 分布控制限。求控制上限和超限的观测号。",
+   "answer_fields": [
+    "ucl",
+    "beyond"
+   ],
+   "reference": {
+    "ucl": 14.0903391176,
+    "beyond": []
+   },
+   "rel_tol": 0.001,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T13",
+   "category": "多元控制图",
+   "prompt": "同 T12 的第一阶段估计（m = 28，p = 5），对一个新的观测做第二阶段 T² 监控，α = 0.0027，F 分布预测限。求控制上限。",
+   "answer_fields": [
+    "ucl_phase2"
+   ],
+   "reference": {
+    "ucl_phase2": 31.0577252185
+   },
+   "rel_tol": 0.002,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T14",
+   "category": "多元控制图设计",
+   "prompt": "MEWMA，p = 2，λ = 0.1，参数已知、多元正态，要求在控 ARL₀ = 200。求控制限 h。",
+   "answer_fields": [
+    "h"
+   ],
+   "reference": {
+    "h": 8.63358064354
+   },
+   "rel_tol": 0.003,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T15",
+   "category": "多元 ARL",
+   "prompt": "在 T14 的控制限下，非中心参数 δ = 1 的均值偏移，ARL₁ 是多少？",
+   "answer_fields": [
+    "arl1"
+   ],
+   "reference": {
+    "arl1": 10.1319627315
+   },
+   "rel_tol": 0.02,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T16",
+   "category": "假设检验",
+   "prompt": "R 自带 sleep 数据：两组的 extra 做 Welch 两样本 t 检验。求 t、自由度和双侧 p 值。",
+   "answer_fields": [
+    "t",
+    "df",
+    "p"
+   ],
+   "reference": {
+    "t": -1.86081346749,
+    "df": 17.7764735162,
+    "p": 0.0793941401874
+   },
+   "rel_tol": 0.002,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T17",
+   "category": "假设检验",
+   "prompt": "sleep 数据，把同一受试者两次的 extra 配对，做配对 t 检验。求 t、自由度、p 值。",
+   "answer_fields": [
+    "t",
+    "df",
+    "p"
+   ],
+   "reference": {
+    "t": -4.06212768338,
+    "df": 9,
+    "p": 0.00283289019738
+   },
+   "rel_tol": 0.002,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T18",
+   "category": "方差分析",
+   "prompt": "R 自带 PlantGrowth 数据：weight 对 group 做单因素方差分析。求 F 和 p 值。",
+   "answer_fields": [
+    "F",
+    "p"
+   ],
+   "reference": {
+    "F": 4.84608786238,
+    "p": 0.0159099583256
+   },
+   "rel_tol": 0.002,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T19",
+   "category": "分布函数",
+   "prompt": "学生化极差分布：3 组、误差自由度 2000 时 0.95 分位数 q 是多少（Tukey HSD 用）？",
+   "answer_fields": [
+    "q"
+   ],
+   "reference": {
+    "q": 3.31696748229
+   },
+   "rel_tol": 0.001,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T20",
+   "category": "正态性检验",
+   "prompt": "活塞环数据前 125 个观测做 Shapiro–Wilk 检验。求 W 和 p 值。",
+   "answer_fields": [
+    "W",
+    "p"
+   ],
+   "reference": {
+    "W": 0.992947944217,
+    "p": 0.786107157996
+   },
+   "rel_tol": 0.005,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T21",
+   "category": "容差区间",
+   "prompt": "正态双侧容差区间，样本量 20，覆盖 95%、置信 95%。求 k 因子。",
+   "answer_fields": [
+    "k"
+   ],
+   "reference": {
+    "k": 2.75178861716
+   },
+   "rel_tol": 0.002,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T22",
+   "category": "控制限设计",
+   "prompt": "双侧 EWMA，λ = 0.05，固定控制限，在控 ARL₀ = 200。求 L，并求 0.5σ 偏移时的 ARL₁。",
+   "answer_fields": [
+    "L",
+    "arl1_d0.5"
+   ],
+   "reference": {
+    "L": 2.21567861289,
+    "arl1_d0.5": 22.0002482384
+   },
+   "rel_tol": 0.01,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T23",
+   "category": "方法比较",
+   "prompt": "都校准到在控 ARL₀ = 370：EWMA（λ = 0.1，固定限）和双侧 CUSUM（k = 0.5）。0.5σ 偏移时各自的 ARL₁ 是多少，哪个更快？",
+   "answer_fields": [
+    "ewma_arl1",
+    "cusum_arl1",
+    "faster"
+   ],
+   "reference": {
+    "ewma_arl1": 28.2171910316,
+    "cusum_arl1": 35.2537849714,
+    "faster": "EWMA"
+   },
+   "rel_tol": 0.01,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  },
+  {
+   "id": "T24",
+   "category": "假设检验",
+   "prompt": "R 自带 ToothGrowth 数据：len 按 supp 分两组做方差比 F 检验。求 F 和 p 值。",
+   "answer_fields": [
+    "F",
+    "p"
+   ],
+   "reference": {
+    "F": 0.638595137766,
+    "p": 0.233143251198
+   },
+   "rel_tol": 0.002,
+   "scoring": "每个数值字段相对误差 ≤ rel_tol 记为对；组号列表须完全相同；全部字段都对才算这题对"
+  }
+ ]
+}

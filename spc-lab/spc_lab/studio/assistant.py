@@ -1257,6 +1257,10 @@ def _openai_round(s: Settings, key: Optional[str], messages, allow_tools: bool):
         calls.append((tc.get("id"), fn.get("name"), args))
     if msg.get("tool_calls"):
         keep["tool_calls"] = msg["tool_calls"]   # 原样保留（Gemini 的 thought signature 等也在里面）
+        if msg.get("reasoning_content"):
+            # DeepSeek 等思考模式：带工具时必须把这一轮的 reasoning_content 原样传回，否则下一轮返回 400
+            # （https://api-docs.deepseek.com/guides/thinking_mode）。只有服务自己返回了这个字段才带上。
+            keep["reasoning_content"] = msg["reasoning_content"]
     messages.append(keep)
     note = None
     finish = choice.get("finish_reason")
@@ -1268,6 +1272,7 @@ def _openai_round(s: Settings, key: Optional[str], messages, allow_tools: bool):
         calls = []
     if not calls and keep.get("tool_calls"):
         keep.pop("tool_calls")
+        keep.pop("reasoning_content", None)
     content = msg.get("content")
     if isinstance(content, list):
         content = "".join(x.get("text", "") for x in content if isinstance(x, dict))

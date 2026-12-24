@@ -125,7 +125,10 @@ def extract(kind: str, r: Any) -> Dict[str, Optional[int]]:
         inp, outp = _int(u.get("prompt_tokens")), _int(u.get("completion_tokens"))
         if inp is None and outp is None and kind == "ollama":   # Ollama 原生字段
             inp, outp = _int(r.get("prompt_eval_count")), _int(r.get("eval_count"))
-        out.update(input_tokens=inp, output_tokens=outp, cache_read_tokens=_int(pd.get("cached_tokens")),
+        cached = _int(pd.get("cached_tokens"))
+        if cached is None:   # DeepSeek 用 prompt_cache_hit_tokens 报缓存命中（https://api-docs.deepseek.com/guides/kv_cache）
+            cached = _int(u.get("prompt_cache_hit_tokens"))
+        out.update(input_tokens=inp, output_tokens=outp, cache_read_tokens=cached,
                    reasoning_tokens=_int(cd.get("reasoning_tokens")))
     return out
 
