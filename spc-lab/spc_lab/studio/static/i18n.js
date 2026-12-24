@@ -2219,6 +2219,7 @@ Object.assign(I18N_DICT, {
   "已取消连残差。": "Residual connection cancelled.",
   "已复制。": "Copied.",
   "已导入结构。": "Architecture imported.",
+  "这个文件不是 JSON，或者内容不完整。请选用“结构 JSON”按钮导出的文件": "This file is not JSON, or it is incomplete. Choose a file exported with the Structure JSON button",
   "已导出。": "Exported.",
   "已载入模板：": "Template loaded: ",
   "建议": "Suggestions",
