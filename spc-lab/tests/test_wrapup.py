@@ -227,7 +227,8 @@ class StyleInPromptTests(HomeCase):
         A._transport = fake
         A.chat({"message": "你好"})
         system = fake.calls[0]["body"]["system"]
-        self.assertLessEqual(len(system) - len(A.SYSTEM_PROMPT), 600 + len(A.STYLE_HEADER["zh"]) + 4)
+        base = A.SYSTEM_PROMPT + A.groups_prompt()   # 对话的系统提示末尾固定附有工具组说明（按需加载）
+        self.assertLessEqual(len(system) - len(base), 600 + len(A.STYLE_HEADER["zh"]) + 4)
 
     def test_absent_when_profile_empty(self):
         self.ready("anthropic")
@@ -238,7 +239,7 @@ class StyleInPromptTests(HomeCase):
         A.ai_report({"draft": "方法\n用了 EWMA。"})
         for c in fake.calls:
             self.assertNotIn("用户的写作偏好", c["body"]["system"])
-        self.assertEqual(fake.calls[0]["body"]["system"], A.SYSTEM_PROMPT)
+        self.assertEqual(fake.calls[0]["body"]["system"], A.SYSTEM_PROMPT + A.groups_prompt())
         self.assertEqual(fake.calls[2]["body"]["system"], A.REPORT_PROMPT["zh"])
 
     def test_anthropic_requests_include_style(self):
