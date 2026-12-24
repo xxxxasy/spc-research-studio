@@ -312,5 +312,29 @@ class AiCanDoText(unittest.TestCase):
         self.assertIn(json.dumps(zh, ensure_ascii=False) + ":", i18n)
 
 
+# ---------------------------------------------------------------- B11 g1 F0046（连带）：AI 还在回答（等服务）时保存 AI 设置，请求不能一直卡住
+class AiConfigWhileChatting(AiRememberedKeyState):
+    def test_configure_does_not_wait_for_running_chat(self):
+        import threading
+        A = self.A
+        A.CONV.reset()
+        A.CONV.messages = [{"role": "user", "content": "旧问题"}]
+        A.CONV.lock.acquire()              # 模拟一个还没回来的问题
+        done = {}
+        th = threading.Thread(target=lambda: done.setdefault("st", A.configure(
+            {"provider": "custom", "model": "m2", "base_url": "http://127.0.0.1:9/v1"})))
+        th.start()
+        th.join(3)
+        try:
+            self.assertFalse(th.is_alive(), "保存设置被正在进行的对话卡住了")
+            self.assertEqual(done["st"]["model"], "m2")
+            self.assertEqual(len(A.CONV.messages), 1)        # 对话这时还没动
+        finally:
+            A.CONV.lock.release()
+            th.join(5)
+        A._finish_pending_reset()
+        self.assertEqual(A.CONV.messages, [])              # 那个问题结束后再开新对话
+
+
 if __name__ == "__main__":
     unittest.main()
