@@ -24,7 +24,18 @@ concurrency:
 jobs:
   e2e:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        # 全部用例分 6 片同时跑（没有 tests_e2e/SELECT.txt 时）；每片结果推到自己的结果分支
+        shard:
+          - { name: main, sel: "tests_e2e/test_01_import.py tests_e2e/test_02_control_charts.py tests_e2e/test_03_arl.py tests_e2e/test_04_nn_causal.py tests_e2e/test_05_export.py" }
+          - { name: g1, sel: "-k test_g1_" }
+          - { name: g2, sel: "-k test_g2_" }
+          - { name: g3, sel: "-k test_g3_" }
+          - { name: g4, sel: "-k test_g4_" }
+          - { name: feat1, sel: "-k feat1" }
     env:
       PYTHONUTF8: "1"
     steps:
@@ -60,7 +71,7 @@ jobs:
         run: |
           set +e
           # 只跑一部分时在 tests_e2e/SELECT.txt 写 pytest 参数（例如 -k g2），没有这个文件就全跑
-          SEL=""; if [ -f tests_e2e/SELECT.txt ]; then SEL=$(grep -v '^#' tests_e2e/SELECT.txt | tr '\n' ' '); fi
+          SEL="${{ matrix.shard.sel }}"; if [ -f tests_e2e/SELECT.txt ]; then SEL=$(grep -v '^#' tests_e2e/SELECT.txt | tr '\n' ' '); fi
           python -m pytest tests_e2e $SEL -v --junitxml="$E2E_OUT/junit.xml" 2>&1 | tee "$RUNNER_TEMP/pytest.txt"
           code=${PIPESTATUS[0]}
           echo "code=$code" >> "$GITHUB_OUTPUT"
@@ -98,6 +109,7 @@ jobs:
           # claude/acceptance 的结果放 claude/acceptance-results；别的分支各放 claude/e2e-results-<分支名>，同时跑互不覆盖
           REF="${{ github.ref_name }}"
           if [ "$REF" = "claude/acceptance" ]; then RB="claude/acceptance-results"; else RB="claude/e2e-results-$(echo "${REF#claude/}" | tr '/' '-')"; fi
+          RB="$RB-${{ matrix.shard.name }}"
           git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/$RB"
           echo "已推送到 $RB"
 
