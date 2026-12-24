@@ -31,9 +31,25 @@ def measure(d: Path, seed: int = 31) -> Dict[str, object]:
     x[20:] = np.round(x[20:] + 0.45, 4)        # B 组均值高一点
     batch = np.array(["PQR"[i % 3] for i in range(n)])
     ok = (rng.random(n) < 0.3).astype(int)
-    p = _write(d / "g3_分析数据.csv", ["序号", "x", "y", "组别", "批次", "合格"],
-               [[i + 1, f"{x[i]:.4f}", f"{y[i]:.4f}", grp[i], batch[i], int(ok[i])] for i in range(n)])
-    return {"path": p, "x": x, "y": y, "grp": grp, "batch": batch, "ok": ok}
+    life = np.round(np.exp(rng.normal(1.0, 0.8, n)), 4)     # 右偏（对数正态）：非正态能力、容差区间、正态性被拒绝
+    p = _write(d / "g3_分析数据.csv", ["序号", "x", "y", "组别", "批次", "合格", "寿命"],
+               [[i + 1, f"{x[i]:.4f}", f"{y[i]:.4f}", grp[i], batch[i], int(ok[i]), f"{life[i]:.4f}"] for i in range(n)])
+    return {"path": p, "x": x, "y": y, "grp": grp, "batch": batch, "ok": ok, "life": life}
+
+
+def special(d: Path, seed: int = 41) -> Dict[str, object]:
+    """异常数据：极小尺度（1e9 量级、波动 1e-4）、全部相同的两组、每组只有 2 个值。"""
+    rng = np.random.default_rng(seed)
+    big = 1e9 + rng.normal(0, 1e-4, 30)
+    rows = []
+    for i in range(30):
+        same = 5.0
+        g = "甲" if i < 15 else "乙"
+        two = f"{[1.0, 2.0, 1.5, 3.5][i]:.1f}" if i < 4 else ""
+        g2 = ("甲" if i < 2 else "乙") if i < 4 else ""
+        rows.append([i + 1, f"{big[i]:.6f}", same, g, two, g2])
+    p = _write(d / "g3_异常数据.csv", ["序号", "大数", "全同", "分组", "两两", "两两组"], rows)
+    return {"path": p, "big": big}
 
 
 def ar_series(d: Path, seed: int = 32, n: int = 200, phi: float = 0.6) -> Dict[str, object]:
