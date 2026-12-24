@@ -1,0 +1,1 @@
+ee0fc4533f4be7ab47b21aead7df53266282a1a92c706d2b85dbc186b6283000  SPC-Console-0.3.0-macOS-x86_64.dmg

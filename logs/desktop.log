@@ -1,0 +1,39 @@
+2026-12-24 18:58:31,032 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-24 18:58:31,366 INFO spc_desktop ✓ 环境（Python、numpy、控制台程序）
+2026-12-24 18:58:31,651 INFO spc_desktop ✓ 计算自检（控制图、过程能力、报告草稿）：✓ 控制图 X̄-R：没有子组超出控制限，但有非随机模式，最早在子组 20（子组均值图）。
+✓ 过程能力：过程能力勉强：Cpk = 1.16，低于常用的 1.33。
+✓ 报告草稿：336 字
+自检通过：控制台可以在这台电脑上运行。
+2026-12-24 18:58:31,652 INFO spc_desktop ✓ 示例数据文件夹：/Users/runner/work/_temp/mac-out/Applications/SPC 科研控制台.app/Contents/Frameworks/datasets/data
+2026-12-24 18:58:31,652 INFO spc_desktop ✓ 内置知识卡文件夹：/Users/runner/work/_temp/mac-out/Applications/SPC 科研控制台.app/Contents/Frameworks/docs/knowledge/papers
+2026-12-24 18:58:32,095 INFO spc_desktop ✓ 独立窗口组件（pywebview）：webview.platforms.cocoa
+2026-12-24 18:58:32,103 INFO spc_desktop ✓ 网页服务启动：http://127.0.0.1:49199/
+2026-12-24 18:58:32,109 INFO spc_desktop ✓ 接口 /api/presets：12 个预设
+2026-12-24 18:58:32,112 INFO spc_desktop ✓ 接口 /api/data/list：10 份数据
+2026-12-24 18:58:32,114 INFO spc_desktop ✓ 网页文件 /static/common.js
+2026-12-24 18:58:32,117 INFO spc_desktop ✓ 首页
+2026-12-24 18:58:32,117 INFO spc_desktop ✓ 保存桥：窗口接口只公开 save_file / open_in_browser：open_in_browser, save_file
+2026-12-24 18:58:32,119 INFO spc_desktop ✓ 保存桥：网页脚本先用 pywebview.api.save_file、再用 /api/desktop/save
+2026-12-24 18:58:32,121 INFO spc_desktop ✓ 保存兜底已打开（/api/desktop/status）：/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/spc-selftest-oshqj33c/downloads
+2026-12-24 18:58:32,127 INFO spc_desktop ✓ 保存兜底：写进下载文件夹的文件内容一致：/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/spc-selftest-oshqj33c/downloads/自检.txt
+2026-12-24 18:58:53,526 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-24 18:58:53,965 INFO spc_desktop 已放入 10 份示例数据
+2026-12-24 18:58:53,969 INFO spc_desktop SPC 科研控制台已启动：http://127.0.0.1:8765/（只在本机运行，数据不会上传）
+2026-12-24 18:58:54,126 INFO spc_desktop 已打开独立窗口；关掉窗口即退出。
+2026-12-24 18:59:19,434 INFO spc_desktop ---- 已退出
+2026-12-24 18:59:20,191 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-24 18:59:20,750 INFO spc_desktop 已放入 10 份示例数据
+2026-12-24 18:59:20,755 INFO spc_desktop SPC 科研控制台已启动：http://127.0.0.1:8765/（只在本机运行，数据不会上传）
+2026-12-24 18:59:20,942 INFO spc_desktop 已打开独立窗口；关掉窗口即退出。
+2026-12-24 19:00:59,927 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-24 19:00:59,937 INFO spc_desktop 已让控制台（端口 8765）退出。
+2026-12-24 19:00:59,937 INFO spc_desktop 收到结束请求，正在退出
+2026-12-24 19:01:03,446 INFO spc_desktop ---- 已退出（窗口没有及时关闭，直接结束）
+2026-12-24 19:01:04,190 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-24 19:01:04,804 INFO spc_desktop 已放入 10 份示例数据
+2026-12-24 19:01:04,807 INFO spc_desktop SPC 科研控制台已启动：http://127.0.0.1:8765/（只在本机运行，数据不会上传）
+2026-12-24 19:01:05,003 INFO spc_desktop 已打开独立窗口；关掉窗口即退出。
+2026-12-24 19:01:12,865 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-24 19:01:12,877 INFO spc_desktop 已让控制台（端口 8765）退出。
+2026-12-24 19:01:12,877 INFO spc_desktop 收到结束请求，正在退出
+2026-12-24 19:01:16,384 INFO spc_desktop ---- 已退出（窗口没有及时关闭，直接结束）

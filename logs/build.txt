@@ -1,0 +1,174 @@
+SPC 科研控制台 0.3.0：mac / x86_64 → /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/release
+==> 图标
+  $ /Library/Frameworks/Python.framework/Versions/3.12/bin/python /Users/runner/work/spc-research-studio/spc-research-studio/desktop/make_icon.py --iconset /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/icons/AppIcon.iconset
+图标集：/Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/icons/AppIcon.iconset
+  $ iconutil -c icns /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/icons/AppIcon.iconset -o /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/icons/AppIcon.icns
+==> PyInstaller 打包
+  $ /Library/Frameworks/Python.framework/Versions/3.12/bin/python -m PyInstaller /Users/runner/work/spc-research-studio/spc-research-studio/desktop/pyinstaller.spec --noconfirm --clean --distpath /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/dist --workpath /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/work
+93 INFO: PyInstaller: 6.22.3, contrib hooks: 2026.11
+93 INFO: Python: 3.12.10
+120 INFO: Platform: macOS-15.8.3-x86_64-i386-64bit
+121 INFO: Python environment: /Library/Frameworks/Python.framework/Versions/3.12
+151 INFO: Removing temporary files and cleaning cache in /Users/runner/Library/Application Support/pyinstaller
+1583 INFO: Module search paths (PYTHONPATH):
+['/Users/runner/work/spc-research-studio/spc-research-studio/desktop',
+ '/Users/runner/work/spc-research-studio/spc-research-studio/desktop',
+ '/Library/Frameworks/Python.framework/Versions/3.12/lib/python312.zip',
+ '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12',
+ '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/lib-dynload',
+ '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages',
+ '/Users/runner/work/spc-research-studio/spc-research-studio/desktop',
+ '/Users/runner/work/spc-research-studio/spc-research-studio/spc-lab']
+2073 INFO: Appending 'datas' from .spec
+2078 INFO: checking Analysis
+2078 INFO: Building Analysis because Analysis-00.toc is non existent
+2078 INFO: Looking for Python shared library...
+2087 INFO: Using Python shared library: /Library/Frameworks/Python.framework/Versions/3.12/Python
+2087 INFO: Running Analysis Analysis-00.toc
+2087 INFO: Target bytecode optimization level: 0
+2087 INFO: Initializing module dependency graph...
+2089 INFO: Initializing module graph hook caches...
+2106 INFO: Analyzing modules for base_library.zip ...
+3667 INFO: Processing standard module hook 'hook-encodings.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+4648 INFO: Processing standard module hook 'hook-math.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+6965 INFO: Processing standard module hook 'hook-pickle.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+8914 INFO: Processing standard module hook 'hook-heapq.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+9892 INFO: Caching module dependency graph...
+9966 INFO: Analyzing /Users/runner/work/spc-research-studio/spc-research-studio/desktop/app.py
+10694 INFO: Processing standard module hook 'hook-webbrowser.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+10979 INFO: Processing standard module hook 'hook-numpy.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+11678 INFO: Processing pre-safe-import-module hook 'hook-typing_extensions.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+11679 INFO: SetuptoolsInfo: initializing cached setuptools info...
+12936 INFO: Processing standard module hook 'hook-multiprocessing.util.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+13112 INFO: Processing standard module hook 'hook-xml.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+13679 INFO: Processing standard module hook 'hook-_ctypes.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+14945 INFO: Processing standard module hook 'hook-platform.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+15216 INFO: Processing standard module hook 'hook-sysconfig.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+15240 INFO: Processing standard module hook 'hook-_osx_support.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+18303 INFO: Processing standard module hook 'hook-difflib.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+22341 INFO: Processing standard module hook 'hook-cryptography.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/_pyinstaller_hooks_contrib/stdhooks'
+23367 INFO: hook-cryptography: cryptography uses dynamically-linked OpenSSL: '/usr/local/opt/openssl@3/lib/libssl.3.dylib'
+23665 INFO: Processing standard module hook 'hook-xml.etree.cElementTree.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+25273 INFO: Processing standard module hook 'hook-certifi.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/_pyinstaller_hooks_contrib/stdhooks'
+30578 INFO: Processing standard module hook 'hook-webview.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/webview/__pyinstaller'
+31604 INFO: Processing pre-safe-import-module hook 'hook-gi.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+37703 INFO: Processing pre-find-module-path hook 'hook-tkinter.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_find_module_path'
+37704 INFO: TclTkInfo: initializing cached Tcl/Tk info...
+38607 INFO: Processing standard module hook 'hook-_tkinter.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+38628 INFO: Analyzing hidden import 'webview.__pyinstaller'
+38629 INFO: Analyzing hidden import 'webview.__pyinstaller.hook-webview'
+38717 INFO: Processing pre-safe-import-module hook 'hook-importlib_metadata.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+38718 INFO: Setuptools: 'importlib_metadata' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.importlib_metadata'!
+38730 INFO: Processing standard module hook 'hook-setuptools.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+38756 INFO: Processing pre-safe-import-module hook 'hook-distutils.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+38836 INFO: Processing pre-safe-import-module hook 'hook-jaraco.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+38836 INFO: Setuptools: 'jaraco' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.jaraco'!
+38868 INFO: Processing pre-safe-import-module hook 'hook-more_itertools.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+38869 INFO: Setuptools: 'more_itertools' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.more_itertools'!
+39239 INFO: Processing pre-safe-import-module hook 'hook-packaging.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+40132 INFO: Processing standard module hook 'hook-setuptools._vendor.jaraco.text.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+40134 INFO: Processing pre-safe-import-module hook 'hook-importlib_resources.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+40153 INFO: Processing pre-safe-import-module hook 'hook-backports.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+40153 INFO: Setuptools: 'backports' appears to be a full setuptools-vendored copy - creating alias to 'setuptools._vendor.backports'!
+41703 INFO: Processing pre-safe-import-module hook 'hook-tomli.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+41703 INFO: Setuptools: 'tomli' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.tomli'!
+43200 INFO: Processing pre-safe-import-module hook 'hook-wheel.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+43200 INFO: Setuptools: 'wheel' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.wheel'!
+43327 INFO: Processing standard module hook 'hook-setuptools._vendor.importlib_metadata.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+43363 INFO: Processing pre-safe-import-module hook 'hook-zipp.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/pre_safe_import_module'
+43363 INFO: Setuptools: 'zipp' appears to be a setuptools-vendored copy - creating alias to 'setuptools._vendor.zipp'!
+44658 INFO: Analyzing hidden import 'webview._version'
+44669 INFO: Processing module hooks (post-graph stage)...
+44725 INFO: Processing standard module hook 'hook-_tkinter.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks'
+44985 INFO: Performing binary vs. data reclassification (475 entries)
+45315 INFO: Looking for ctypes DLLs
+45570 INFO: Analyzing run-time hooks ...
+45580 INFO: Including run-time hook 'pyi_rth_pkgutil.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+45583 INFO: Including run-time hook 'pyi_rth_inspect.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+45588 INFO: Including run-time hook 'pyi_rth_setuptools.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+45590 INFO: Including run-time hook 'pyi_rth_cryptography_openssl.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/_pyinstaller_hooks_contrib/rthooks'
+45592 INFO: Including run-time hook 'pyi_rth_multiprocessing.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+45596 INFO: Including run-time hook 'pyi_rth__tkinter.py' from '/Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/hooks/rthooks'
+45651 INFO: Creating base_library.zip...
+45688 INFO: Looking for dynamic libraries
+46660 INFO: Warnings written to /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/work/pyinstaller/warn-pyinstaller.txt
+46781 INFO: Graph cross-reference written to /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/work/pyinstaller/xref-pyinstaller.html
+47137 INFO: checking PYZ
+47137 INFO: Building PYZ because PYZ-00.toc is non existent
+47138 INFO: Building PYZ (ZlibArchive) /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/work/pyinstaller/PYZ-00.pyz
+48396 INFO: Building PYZ (ZlibArchive) /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/work/pyinstaller/PYZ-00.pyz completed successfully.
+48425 INFO: EXE target arch: x86_64
+48425 INFO: Code signing identity: None
+48432 INFO: checking PKG
+48432 INFO: Building PKG because PKG-00.toc is non existent
+48432 INFO: Building PKG (CArchive) spc-console.pkg
+48482 INFO: Building PKG (CArchive) spc-console.pkg completed successfully.
+48484 INFO: Bootloader /Library/Frameworks/Python.framework/Versions/3.12/lib/python3.12/site-packages/PyInstaller/bootloader/Darwin-64bit/runw
+48484 INFO: checking EXE
+48484 INFO: Building EXE because EXE-00.toc is non existent
+48484 INFO: Building EXE from EXE-00.toc
+48484 INFO: Copying bootloader EXE to /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/work/pyinstaller/spc-console
+48485 INFO: Converting EXE to target arch (x86_64)
+49502 INFO: Removing signature(s) from EXE
+49538 INFO: Modifying Mach-O image UUID(s) in EXE
+49556 INFO: Appending PKG archive to EXE
+49564 INFO: Fixing EXE headers for code signing
+49578 INFO: Rewriting the executable's macOS SDK version (26.2.0) to match the SDK version of the Python library (12.1.0) in order to avoid inconsistent behavior and potential UI issues in the frozen application.
+49581 INFO: Re-signing the EXE
+49665 INFO: Building EXE from EXE-00.toc completed successfully.
+49677 INFO: checking COLLECT
+49677 INFO: Building COLLECT because COLLECT-00.toc is non existent
+49677 INFO: Building COLLECT COLLECT-00.toc
+58558 INFO: Building COLLECT COLLECT-00.toc completed successfully.
+58583 INFO: checking BUNDLE
+58583 INFO: Building BUNDLE because BUNDLE-00.toc is non existent
+58583 INFO: Building BUNDLE BUNDLE-00.toc
+63644 INFO: Signing the BUNDLE...
+64165 INFO: Building BUNDLE BUNDLE-00.toc completed successfully.
+64183 INFO: Build complete! The results are available in: /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/dist
+==> 自检打包好的程序
+  $ "/Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/dist/SPC 科研控制台.app/Contents/MacOS/spc-console" --self-test --report /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/self-test.json
+  ✓ 环境（Python、numpy、控制台程序）
+  ✓ 计算自检（控制图、过程能力、报告草稿） ✓ 控制图 X̄-R：没有子组超出控制限，但有非随机模式，最早在子组 20（子组均值图）。
+✓ 过程能力：过程能力勉强：Cpk = 1.16，低于常用的 1.33。
+✓ 报告草稿：336 字
+自检通过：控制台可以在这台电脑上运行。
+  ✓ 示例数据文件夹 /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/dist/SPC 科研控制台.app/Contents/Frameworks/datasets/data
+  ✓ 内置知识卡文件夹 /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/dist/SPC 科研控制台.app/Contents/Frameworks/docs/knowledge/papers
+  ✓ 独立窗口组件（pywebview） webview.platforms.cocoa
+  ✓ 网页服务启动 http://127.0.0.1:49181/
+  ✓ 接口 /api/presets 12 个预设
+  ✓ 接口 /api/data/list 10 份数据
+  ✓ 网页文件 /static/common.js
+  ✓ 首页
+  ✓ 保存桥：窗口接口只公开 save_file / open_in_browser open_in_browser, save_file
+  ✓ 保存桥：网页脚本先用 pywebview.api.save_file、再用 /api/desktop/save
+  ✓ 保存兜底已打开（/api/desktop/status） /var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/spc-selftest-tnrtjzuu/downloads
+  ✓ 保存兜底：写进下载文件夹的文件内容一致 /var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/spc-selftest-tnrtjzuu/downloads/自检.txt
+==> 制作 .dmg
+  （没有设置 SPC_MAC_SIGN_IDENTITY：不做付费签名和公证）
+  $ ditto "/Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/dist/SPC 科研控制台.app" "/Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/dmg/SPC 科研控制台.app"
+  $ hdiutil create -volname "SPC 科研控制台" -srcfolder /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/dmg -fs HFS+ -format UDZO -ov /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/release/SPC-Console-0.3.0-macOS-x86_64.dmg
+created: /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/release/SPC-Console-0.3.0-macOS-x86_64.dmg
+  $ hdiutil verify /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/release/SPC-Console-0.3.0-macOS-x86_64.dmg
+Checksumming Protective Master Boot Record (MBR : 0)…
+Protective Master Boot Record (MBR :: verified   CRC32 $4A230969
+Checksumming GPT Header (Primary GPT Header : 1)…
+ GPT Header (Primary GPT Header : 1): verified   CRC32 $F3A3B13B
+Checksumming GPT Partition Data (Primary GPT Table : 2)…
+GPT Partition Data (Primary GPT Tabl: verified   CRC32 $7C9A37E7
+Checksumming  (Apple_Free : 3)…
+                    (Apple_Free : 3): verified   CRC32 $00000000
+Checksumming disk image (Apple_HFS : 4)…
+          disk image (Apple_HFS : 4): verified   CRC32 $7D1677CA
+Checksumming  (Apple_Free : 5)…
+                    (Apple_Free : 5): verified   CRC32 $00000000
+Checksumming GPT Partition Data (Backup GPT Table : 6)…
+GPT Partition Data (Backup GPT Table: verified   CRC32 $7C9A37E7
+Checksumming GPT Header (Backup GPT Header : 7)…
+  GPT Header (Backup GPT Header : 7): verified   CRC32 $F70C084B
+verified   CRC32 $358332CC
+hdiutil: verify: checksum of "/Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/release/SPC-Console-0.3.0-macOS-x86_64.dmg" is VALID
+==> 完成：
+  /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/release/SPC-Console-0.3.0-macOS-x86_64.dmg  (30.3 MB)
+  /Users/runner/work/spc-research-studio/spc-research-studio/desktop/build-pyi/release/SHA256SUMS.txt  (0.0 MB)

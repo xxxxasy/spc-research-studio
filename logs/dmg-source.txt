@@ -1,0 +1,2 @@
+本次运行自己打的包（提交 e5d5d62eb3aadaff522c9cf3fd50c81350c98783）
+ee0fc4533f4be7ab47b21aead7df53266282a1a92c706d2b85dbc186b6283000  SPC-Console-0.3.0-macOS-x86_64.dmg

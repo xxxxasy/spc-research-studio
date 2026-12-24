@@ -1,0 +1,78 @@
+{
+ "ok": true,
+ "frozen": true,
+ "python": "3.12.10",
+ "platform": "darwin",
+ "steps": [
+  {
+   "name": "环境（Python、numpy、控制台程序）",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "计算自检（控制图、过程能力、报告草稿）",
+   "ok": true,
+   "detail": "✓ 控制图 X̄-R：没有子组超出控制限，但有非随机模式，最早在子组 20（子组均值图）。\n✓ 过程能力：过程能力勉强：Cpk = 1.16，低于常用的 1.33。\n✓ 报告草稿：336 字\n自检通过：控制台可以在这台电脑上运行。"
+  },
+  {
+   "name": "示例数据文件夹",
+   "ok": true,
+   "detail": "/Users/runner/work/_temp/mac-out/Applications/SPC 科研控制台.app/Contents/Frameworks/datasets/data"
+  },
+  {
+   "name": "内置知识卡文件夹",
+   "ok": true,
+   "detail": "/Users/runner/work/_temp/mac-out/Applications/SPC 科研控制台.app/Contents/Frameworks/docs/knowledge/papers"
+  },
+  {
+   "name": "独立窗口组件（pywebview）",
+   "ok": true,
+   "detail": "webview.platforms.cocoa"
+  },
+  {
+   "name": "网页服务启动",
+   "ok": true,
+   "detail": "http://127.0.0.1:49199/"
+  },
+  {
+   "name": "接口 /api/presets",
+   "ok": true,
+   "detail": "12 个预设"
+  },
+  {
+   "name": "接口 /api/data/list",
+   "ok": true,
+   "detail": "10 份数据"
+  },
+  {
+   "name": "网页文件 /static/common.js",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "首页",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "保存桥：窗口接口只公开 save_file / open_in_browser",
+   "ok": true,
+   "detail": "open_in_browser, save_file"
+  },
+  {
+   "name": "保存桥：网页脚本先用 pywebview.api.save_file、再用 /api/desktop/save",
+   "ok": true,
+   "detail": ""
+  },
+  {
+   "name": "保存兜底已打开（/api/desktop/status）",
+   "ok": true,
+   "detail": "/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/spc-selftest-oshqj33c/downloads"
+  },
+  {
+   "name": "保存兜底：写进下载文件夹的文件内容一致",
+   "ok": true,
+   "detail": "/var/folders/kl/lhh6k5f533nfshpqxfwsbm7r0000gn/T/spc-selftest-oshqj33c/downloads/自检.txt"
+  }
+ ]
+}
