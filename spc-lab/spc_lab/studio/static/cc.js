@@ -532,8 +532,8 @@ function estRows(r) {
   if (e.alpha_actual !== undefined) add(e.alpha_actual_varies ? "平均单点误报率（各子组有效大小不同）/ 名义值" : "实际误报率 / 名义值", `${fmt(e.alpha_actual, 4)} / ${fmt(e.alpha_target, 4)}`);
   if (e.arl0_sequence !== undefined && e.arl0_sequence !== null && (e.arl0 === null || e.arl0 === undefined)) add("在控 ARL₀（按本次各子组有效大小依次循环计算，近似）", fmt(e.arl0_sequence, 4));
   if (e.n_vars) add("变量", (e.variables || []).join("、"));
-  if (e.ucl_phase1 !== undefined && r.chart !== "gv") add("T² 上限（第一阶段 / 第二阶段）", `${e.ucl_phase1} / ${e.ucl_phase2}`);
-  if (e.b1 !== undefined) add("b₁ / b₂ / |S̄|", `${e.b1} / ${e.b2} / ${e.det_S}`);
+  if (e.ucl_phase1 !== undefined && r.chart !== "gv") add("T² 上限（第一阶段 / 第二阶段）", `${fmt(e.ucl_phase1)} / ${fmt(e.ucl_phase2)}`);
+  if (e.b1 !== undefined) add("b₁ / b₂ / |S̄|", `${fmt(e.b1)} / ${fmt(e.b2)} / ${fmt(e.det_S)}`);
   if (e.n_subgroups) add("子组数", e.n_subgroups);
   if (e.subgroup_size_range) add("子组大小", e.subgroup_size_range[0] === e.subgroup_size_range[1] ? e.subgroup_size_range[0] : e.subgroup_size_range.join("–"));
   if (e.n_points) add("点数", e.n_points);

@@ -338,3 +338,6 @@ input[type=file]::file-selector-button { font:inherit; font-size:13px; border:1p
 .aidelbox.aideldone .actions { display:none; }
 .examples button { text-align:left; line-height:1.5; }
 #tab-ai .chat:has(.bubble) ~ .examples { display:none; }
+/* 机器学习监控、可解释性页：参数之间留空；小图不拉满整栏 */
+#mlccPanel .grid2 > div:first-child > div:not(.row, .actions, .msg) { margin-top:12px; } #mlccParams { row-gap:12px; }
+.xpl-out .figure > svg { max-width:100%; }

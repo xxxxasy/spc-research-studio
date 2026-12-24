@@ -15,7 +15,7 @@
  *                                    plotBg, figBg, limit, center, tau, alarm, palette:[8 色], cmap, exportWidthCm, soft }
  *   FigStyle.color(i)                调色板第 i 个颜色（色盲友好；common.js 的 color(i) 已改为调用它）
  *   FigStyle.palette()               当前 8 色数组
- *   FigStyle.cmap(t, name?)          t∈[0,1] → 颜色；name 为 viridis / cividis / inferno（默认随主题，感知均匀）
+ *   FigStyle.cmap(t, name?)          t∈[0,1] → 颜色；name 为 viridis / cividis / inferno / blues（默认随主题，感知均匀）
  *   FigStyle.diverging(v)            v∈[-1,1] → 蓝–白–红发散色（相关矩阵、系数图用）
  *   FigStyle.decorate(svg)           手动认领一张 SVG（通常不用调：自动进行）；可重复调用
  *   FigStyle.errorBar(svg, x, y1, y2, color, {cap, width})   画带端帽的误差线
@@ -56,12 +56,13 @@
     viridis: ["#440154", "#482475", "#414487", "#355f8d", "#2a788e", "#21918c", "#22a884", "#44bf70", "#7ad151", "#bddf26", "#fde725"],
     cividis: ["#00224e", "#123570", "#3b496c", "#575d6d", "#707173", "#8a8779", "#a69d75", "#c4b56c", "#e4cf5b", "#fee838", "#fee838"],
     inferno: ["#000004", "#1b0c41", "#4a0c6b", "#781c6d", "#a52c60", "#cf4446", "#ed6925", "#fb9b06", "#f7d13d", "#fcffa4", "#fcffa4"],
+    blues:   ["#3f7db8", "#5a90c4", "#76a3cf", "#92b6da", "#adc9e4", "#c5d8ec", "#d8e5f2", "#e6eff8", "#f1f6fb", "#f8fafd"],   // 期刊图版：和控制限同一种蓝，不压住上面的点
     rdbu:    ["#2166ac", "#4393c3", "#92c5de", "#d1e5f0", "#f7f7f7", "#fddbc7", "#f4a582", "#d6604d", "#b2182b"],
   };
 
   // ---------------------------------------------------------------- 五种样式（plate 是默认，跟着页面深浅色走）
   const PLATE = { font: SANS, tick: 11.5, label: 11.5, axisW: 1, gridW: 0.8, gridDash: "none", figRadius: "0px", figShadow: "none",
-    exportWidthCm: 18.2, soft: false, cmap: "cividis" };
+    exportWidthCm: 18.2, soft: false, cmap: "blues" };
   const PRESETS = {
     plate: Object.assign({
       name: "期刊图版（默认）", desc: "白底黑线、不画外框；蓝色虚线是控制限，朱红只标报警，橙色标故障段，浅蓝带是离中心线 1–2σ、2–3σ 的范围；深色模式下屏幕上换成深底，导出仍是白底",

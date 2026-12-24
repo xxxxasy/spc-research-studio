@@ -102,6 +102,7 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
   if (h !== undefined) { hi = Math.max(hi, h * 1.08); lo = Math.min(lo, 0); }
   if (zero) { lo = Math.min(lo, 0); }
   if (hi === lo) { hi += 1; lo -= 1; }
+  if (markers.length) hi += (hi - lo) * 0.18;   // 上面留出一条放报警标签，不压住数据
   const pad = (hi - lo) * 0.05; hi += pad; lo -= (h !== undefined ? 0 : pad);
   const X = i => L + (W - L - R) * (n === 1 ? 0 : i / (n - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
