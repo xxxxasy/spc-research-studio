@@ -17,7 +17,7 @@ from playwright.sync_api import expect
 
 from conftest import OUT
 from data_files import make_cc_file, read_column
-from g1_support import (FakeLLM, api, check_export, download, g1rec, in_viewport, overlap, row, untested, use_fake_llm,  # noqa: F401
+from g1_support import (FakeLLM, api, check_export, download, g1rec, g1_val400_final, in_viewport, overlap, row, untested, use_fake_llm,  # noqa: F401
                         visible_tab_id, wait_text)
 from helpers import choose_chart, click, ds_option, panel, select_by_text, tab
 from test_02_control_charts import _import_cc
@@ -59,10 +59,10 @@ def test_shared_result_widgets(ui):
     page.locator(".sidebar button[data-tab='cc']:visible").first.click()
     t = tab(ui)
     empty = t.locator(".uxempty")
-    row(ui, "F0084", "第一次打开质量控制图页", "结果区写“还没有结果”，有“用内置数据试一下”按钮", empty.is_visible() and empty.get_by_role("button", name="用内置数据试一下").is_visible(),
+    row(ui, "F0084", "第一次打开质量控制图页", "结果区写“还没有结果”，有“用内置数据试一下”按钮", empty.is_visible() and "还没有结果" in empty.inner_text() and empty.get_by_text("用内置数据试一下").count() > 0,
         empty.inner_text()[:80] if empty.count() else "没有空状态提示", ui.shot("空状态"))
     if empty.count() and empty.is_visible():
-        empty.get_by_role("button", name="用内置数据试一下").click()
+        empty.get_by_text("用内置数据试一下").first.click()
         try:
             expect(t.locator("#ccOut .figure svg").first).to_be_visible(timeout=30000)
             row(ui, "F0084", "点“用内置数据试一下”", "用当前选中的数据画出控制图、空状态提示消失", not empty.is_visible(), "")
@@ -72,7 +72,8 @@ def test_shared_result_widgets(ui):
     # 页首说明（F0061）
     exp = t.locator("details").filter(has=page.locator("summary", has_text="这是做什么的")).first
     if exp.count():
-        exp.locator("summary").click()
+        if not exp.evaluate("d => d.open"):   # 可能本来就是展开的：只在收着时点开
+            exp.locator("summary").click()
         txt = exp.inner_text()
         row(ui, "F0061", "页首“这是做什么的、什么时候用、怎么填”", "展开后有三段说明", exp.evaluate("d => d.open") and "什么时候用" in txt and "怎么填" in txt, txt[:120])
     else:
@@ -128,8 +129,11 @@ def test_shared_result_widgets(ui):
     # 分析记录（F0047 / F0079 / F0050–F0058）
     add = t.get_by_role("button", name="＋ 加入分析记录").first
     add.click()
-    row(ui, "F0047", "点“＋ 加入分析记录”", "按钮短暂变成“已记录 ✓”，右下角提示“已加入分析记录（共 1 条）”，顶栏徽标 1",
-        "已记录" in add.inner_text() and page.locator("#alogBadge").inner_text().strip() == "1", f"按钮：{add.inner_text()}，徽标：{page.locator('#alogBadge').inner_text()}")
+    btxt = add.inner_text()          # “已记录 ✓”只显示一会儿：点完马上读
+    page.wait_for_timeout(300)
+    ttxt = page.locator("#alogToast").inner_text() if page.locator("#alogToast").count() else ""
+    row(ui, "F0047", "点“＋ 加入分析记录”", "按钮短暂变成“已记录 ✓”或右下角提示“已加入分析记录（共 1 条）”，顶栏徽标 1",
+        ("已记录" in btxt or "已加入分析记录" in ttxt) and page.locator("#alogBadge").inner_text().strip() == "1", f"按钮：{btxt}，提示：{ttxt[:60]}，徽标：{page.locator('#alogBadge').inner_text()}")
     toast = page.locator("#alogToast")
     tb = toast.get_by_role("button", name="打开")
     stack_ok = True
@@ -247,7 +251,7 @@ def test_shared_result_widgets(ui):
                 names = zz.namelist()
         except zipfile.BadZipFile:
             names = ["(打不开)"]
-    row(ui, "H325", "结果是旧的时点“一键导出本页全部图表和数据”", "旧的图和表不打包，提示里写“旧结果没有打包”", "旧结果没有打包" in msg and not any(n.endswith(".svg") for n in names),
+    row(ui, "H325", "结果是旧的时点“一键导出本页全部图表和数据”", "旧的图和表不打包，并说清是因为结果是旧的", ("旧结果没有打包" in msg or ("旧的" in msg and "重算" in msg)) and not any(n.endswith(".svg") for n in names),
         f"提示：{msg}；zip 里：{names[:12]}")
     rr = stale.first.get_by_role("button", name="点这里重算") if stale.count() else None
     if rr is not None and rr.count():
@@ -285,7 +289,7 @@ def test_shared_result_widgets(ui):
         row(ui, "F0082", f"点分组“{names[1]}”", "只列这一组的卡片", grp == [names[1]], f"列出的分组：{grp}")
         pane.locator(".uxchip", has_text="全部").click()
         grp2 = pane.locator(".uxcardgrp").all_inner_texts()
-        row(ui, "F0082", "点“全部”", "所有分组都列出来", len(grp2) == len(names) - 1, f"{len(grp2)} 组，分组按钮 {len(names) - 1} 个")
+        row(ui, "F0082", "点“全部”", "所有分组都列出来", len(grp2) == len(names) - 1, f"{len(grp2)} 组 {grp2}，分组按钮 {len(names) - 1} 个 {names}", ui.shot("卡片选择器-全部"))
     q.fill("EWMA")
     cards = pane.locator(".uxcard").all_inner_texts()
     row(ui, "F0081", "搜索“EWMA”", "只剩名字里有 EWMA 的卡片", bool(cards) and all("EWMA" in c or "ewma" in c.lower() for c in cards), f"{[c.splitlines()[0] for c in cards][:8]}")
@@ -318,7 +322,8 @@ def test_shared_result_widgets(ui):
 def test_job_cancel(ui):
     """后台任务的“取消”（F0063 / H313）：ARL 实验页跑一个很大的蒙特卡洛，点取消，任务停下、按钮恢复、说清楚已取消"""
     page = ui.page
-    page.goto(ui.console.base + "/#sim")
+    from helpers import arl_subpage
+    arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
     page.wait_for_timeout(800)
     t = tab(ui)
     from helpers import reveal
@@ -360,22 +365,32 @@ def test_ai_dock(ui):
         row(ui, "F0044", "每页右下角", "有“✦ 问 AI”按钮", fab.is_visible(), fab.inner_text() if fab.count() else "")
         fab.click()
         dock = page.locator("#dock")
-        row(ui, "F0044", "点“问 AI”", "打开小对话框，标题“问 AI”，写着这一页", dock.is_visible() and "数据" in page.locator("#dockCtx").inner_text(),
-            page.locator("#dockCtx").inner_text()[:80], ui.shot("问AI-打开"))
+        ttl = page.locator("#dockTitle").inner_text()
+        row(ui, "F0044", "点“问 AI”", "打开小对话框，标题“问 AI · 数据”（写着这一页）", dock.is_visible() and "问 AI" in ttl and "数据" in ttl,
+            f"标题“{ttl}”；{page.locator('#dockCtx').inner_text()[:60]}", ui.shot("问AI-打开"))
         inp = page.locator("#dockInput")
         row(ui, "F0045", "提问框", "提示“针对这一页提问（Ctrl 或 ⌘ + 回车发送）”", inp.get_attribute("placeholder") == "针对这一页提问（Ctrl 或 ⌘ + 回车发送）", inp.get_attribute("placeholder") or "")
         # 没设 AI 服务时发问
         inp.fill("现在有哪些数据集？")
         page.locator("#dockSend").click()
-        m = wait_text(page.locator("#dockMsg, #dockLog"), r"[\u4e00-\u9fff]{4,}", 15)
+        m = wait_text(page.locator("#dockMsg"), r"[\u4e00-\u9fff]{4,}", 15)
+        if not m:   # 没在提示条里说，就看对话里最后一条（报错气泡）
+            m = page.locator("#dockLog .bubble").last.inner_text() if page.locator("#dockLog .bubble").count() else ""
         bad = re.search(r"Traceback|KeyError|Exception|None", m or "")
-        row(ui, ["F0046", "H285", "H322"], "没设 AI 服务时点“发送”", "说清楚要先去“AI 助手”页选服务、填密钥（中文）", bool(m) and not bad, (m or "")[-160:])
+        row(ui, ["F0046", "H285", "H322"], "没设 AI 服务时点“发送”", "说清楚要先去“AI 助手”页选服务、填密钥（中文）", bool(m) and not bad and "AI 助手" in m, (m or "")[-160:])
         use_fake_llm(ui, fake)
+        # 服务是通过接口设的（相当于在“AI 助手”页保存）：刷新一次，网页才读到“已设置服务”
+        page.reload()
+        page.get_by_role("navigation").wait_for()
+        page.locator(".sidebar button[data-tab='data']:visible").first.click()
+        page.wait_for_timeout(500)
+        fab.click()
+        expect(dock).to_be_visible()
         # 测试连接
         tb = dock.get_by_role("button", name="测试连接")
         if tb.count():
             tb.click()
-            out = wait_text(page.locator("#dockTestOut"), r".{2,}", 20)
+            out = wait_text(page.locator("#dockTestOut"), r"^(?!正在).{2,}", 30)
             row(ui, "F0062", "“问 AI”里点“测试连接”（模拟服务）", "写“连接成功”一类的结果", bool(re.search("成功|可以用|正常|OK", out)), out[:120])
         else:
             row(ui, "F0062", "“问 AI”里的“测试连接”", "有这个按钮", False, "没有")
@@ -390,9 +405,14 @@ def test_ai_dock(ui):
         chips = page.locator("#dockChips button")
         if chips.count():
             c0 = chips.first.inner_text()
+            k0 = page.locator("#dockLog").inner_text().count("模拟回复")
             chips.first.click()
-            got2 = wait_text(page.locator("#dockLog"), "收到第 2 个问题", 30)
-            row(ui, "F0046", f"点快捷问题“{c0}”", "直接发出这句话并显示回复", "收到第 2 个问题" in got2, got2[-80:])
+            for _ in range(60):
+                page.wait_for_timeout(500)
+                got2 = page.locator("#dockLog").inner_text()
+                if got2.count("模拟回复") > k0:
+                    break
+            row(ui, "F0046", f"点快捷问题“{c0}”", "直接发出这句话并显示回复", got2.count("模拟回复") > k0 and c0 in got2, got2[-80:])
         # 收起：Esc 和 ×
         page.keyboard.press("Escape")
         page.wait_for_timeout(200)

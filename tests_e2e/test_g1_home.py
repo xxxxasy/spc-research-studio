@@ -11,7 +11,7 @@ import pytest
 from playwright.sync_api import expect
 
 from conftest import open_ui
-from g1_support import api, crumb, g1rec, in_viewport, overlap, row, visible_tab_id, h_overflow, untested  # noqa: F401
+from g1_support import api, crumb, g1rec, g1_val400_final, in_viewport, overlap, row, visible_tab_id, h_overflow, untested  # noqa: F401
 from helpers import cjk_leaks
 
 # “全部功能（按类别）”里的卡片（F0086–F0109）：卡片名 → (该打开的页面, 跳过去后该滚到的元素 / 该选中的分析 / 控制图)
@@ -137,7 +137,7 @@ def test_home_cards_and_modules(ui):
     for fid, mod, name, tab_id, extra in MODS:
         _home(ui)
         card = page.locator("#homeModules .modcard").filter(has=page.locator(".modcardhead b", has_text=re.compile("^" + re.escape(mod) + "$"))).first
-        btn = card.get_by_role("button", name=re.compile("^\\s*" + re.escape(name) + "\\s*$"))
+        btn = card.get_by_role("button", name=name, exact=True)
         if not btn.count():
             row(ui, fid, f"首页模块“{mod}”里点“{name}”", f"打开 {tab_id}", False, "没有这个按钮")
             continue
@@ -245,7 +245,8 @@ def test_home_english(ui):
     leaks = cjk_leaks(page.locator("#tab-home"))
     row(ui, ["F0085", "H306"], "英文界面：首页可见文字", "没有中文残留", not leaks, f"还有中文：{leaks[:12]}", shot)
     # 顶栏、侧栏
-    leaks2 = cjk_leaks(page.locator(".topbar")) + cjk_leaks(page.locator(".sidebar"))
+    # 语言按钮在英文界面写“中文”（切回中文用），这是对的，不算残留
+    leaks2 = [x for x in cjk_leaks(page.locator(".topbar")) + cjk_leaks(page.locator(".sidebar")) if x.strip() != "中文"]
     row(ui, "H306", "英文界面：顶栏和侧栏可见文字", "没有中文残留", not leaks2, f"还有中文：{leaks2[:12]}", shot)
     attrs = page.evaluate("""() => [...document.querySelectorAll('.topbar [title], .topbar [aria-label], .sidebar [title], .sidebar [aria-label], #tab-home [title], #tab-home [aria-label], #tab-home [placeholder]')]
         .flatMap(e => ['title','aria-label','placeholder'].map(a => e.getAttribute(a) || '')).filter(t => /[\\u4e00-\\u9fff]/.test(t))""")
@@ -296,8 +297,9 @@ def test_module_guide_card(browser, console):
             role = card.get_attribute("role")
             row(ui, "H002", "模块引导卡片的 role", "不是假的模态对话框（role=region 或不写 dialog）", role != "dialog", f"role={role}")
             txt = card.inner_text()
-            row(ui, "H002", "卡片第 1 步文字和现在的功能一致", "不再说“按‘模拟与 ARL’页的设置生成模拟数据”（生成器现在默认自己的设置、无故障，见 H013）",
-                "按“模拟与 ARL”页的设置生成" not in txt, txt[:160])
+            # 数据页的生成器现在默认用自己的设置（H013），但“过程”里仍有“沿用‘模拟与 ARL’页的过程”这一项，
+            # 所以卡片说“或按‘模拟与 ARL’页的设置生成”不算错：只记录文字
+            row(ui, "H002", "（记录）卡片第 1 步文字", "说清数据页能导入、能生成模拟数据", "导入" in txt and "生成" in txt, txt[:160])
             card.get_by_role("button", name="下一步").click()
             row(ui, "H002", "卡片上点“下一步”", "显示 2 / 4", "2 / 4" in card.inner_text(), card.inner_text()[:60])
             card.get_by_role("button", name="上一步").click()

@@ -9,7 +9,7 @@ import json
 import re
 
 from conftest import OUT
-from g1_support import g1rec, row  # noqa: F401
+from g1_support import g1rec, g1_val400_final, row  # noqa: F401
 
 
 def _cn_json(resp):
@@ -62,7 +62,11 @@ def test_bad_requests_and_limits(ui):
     with page.expect_file_chooser() as fc:
         page.locator("#topProjOpen").click()
     fc.value.set_files(str(p))
-    page.wait_for_timeout(2500)
-    txt = " ".join(page.locator("#floatStack").all_inner_texts()) if page.locator("#floatStack").count() else ""
+    txt = ""
+    for _ in range(40):   # 顶栏“打开项目”的提示在顶栏下面的 #pxToast（不是右下角浮层）
+        page.wait_for_timeout(250)
+        txt = " ".join(page.locator("#pxToast, #floatStack").all_inner_texts())
+        if "MB" in txt or "项目" in txt:
+            break
     row(ui, "H015", "打开一个 121 MB 的项目文件", "马上说“项目文件超过 120 MB”，不往服务器传", "120 MB" in txt, txt[:160], ui.shot("项目太大"))
     p.unlink()

@@ -15,7 +15,7 @@ import pytest
 from playwright.sync_api import expect
 
 from conftest import Console, OUT, Ui, _attach, _update_prompt, login
-from g1_support import G1_OUT, api, crumb, download, g1rec, h_overflow, in_viewport, overlap, row, untested, visible_tab_id  # noqa: F401
+from g1_support import G1_OUT, api, crumb, download, g1rec, g1_val400_final, h_overflow, in_viewport, overlap, row, untested, visible_tab_id  # noqa: F401
 from helpers import cjk_leaks
 
 # 侧栏入口：清单行号 → (data-tab, 应打开的分页, 顶栏上该写的页面名)
@@ -70,7 +70,8 @@ def test_sidebar_every_entry(ui):
         row(ui, fid, f"侧栏点“{title}”（{how}）", f"打开 {tab_id}，顶栏写“{title}”，入口标为当前页", ok, f"打开 {got}，顶栏“{cr}”，aria-current={cur}")
     ui.shot("侧栏-最后一页")
     # “ARL 实验”回到上次用的分页
-    page.goto(ui.console.base + "/#sweep")
+    from helpers import arl_subpage
+    arl_subpage(ui, "ARL₀ 校准与偏移扫描", "ARL₀ calibration & shift sweep")
     page.wait_for_timeout(500)
     _side_click(ui, "home")
     _side_click(ui, "sim")
@@ -106,7 +107,9 @@ def test_sidebar_every_entry(ui):
         page.locator(".navmod[data-mod='method'] button.navmore").click()
     # F0001 跳到正文：键盘 Tab 第一个是它，按 Enter 后焦点到正文
     page.goto(ui.console.base + "/#data")
-    page.wait_for_timeout(500)
+    page.reload()   # 只改 # 不会重新加载；刷新后焦点从页面开头算起（按 Tab 的第一个才是“跳到正文”）
+    page.get_by_role("navigation").wait_for()
+    page.wait_for_timeout(800)
     page.evaluate("() => document.activeElement && document.activeElement.blur()")
     page.keyboard.press("Tab")
     first = page.evaluate("() => (document.activeElement.textContent || '').trim()")
@@ -144,6 +147,14 @@ def test_topbar_menus(ui):
     pb.click()
     page.locator("#tab-home h3").first.click()
     row(ui, "F0034", "菜单打开时点页面别处", "菜单收起", not pm.is_visible(), f"可见={pm.is_visible()}")
+    # 前面的用例在同一个控制台里留下了很多没保存的数据集（内存最多 30 份）：先删掉这些 E2E 留下的，
+    # 否则“打开刚保存的项目”会因为放不下被拒绝（那是控制台按设计的保护，不是这里要测的）
+    st, j = api(ui, "GET", "/api/data/list")
+    for d in j.get("datasets", []):
+        if str(d.get("name", "")).startswith("E2E") and not d.get("saved"):
+            api(ui, "POST", "/api/data/delete", {"dataset": d["id"]})
+    page.reload()
+    page.get_by_role("navigation").wait_for()
     # 保存项目
     pb.click()
     p = download(ui, lambda: page.locator("#topProjSave").click(), "保存项目")
@@ -229,7 +240,12 @@ def test_topbar_menus(ui):
         expect(ub.locator("#updAuto")).to_be_attached(timeout=30000)
     except AssertionError:
         pass
-    ut = ub.inner_text() if ub.count() else ""
+    ut = ""
+    for _ in range(90):   # 等“正在检查……”换成结果（连 GitHub 可能要十几秒）
+        ut = ub.inner_text() if ub.count() else ""
+        if "正在检查" not in ut:
+            break
+        page.wait_for_timeout(500)
     shot = ui.shot("检查更新")
     human = not re.search(r"Traceback|Error:|HTTPError|urlopen", ut)
     row(ui, "F0069", "帮助 → 检查更新", "弹窗写当前版本和检查结果（有新版 / 已是最新 / 还没发布 / 连不上，都是中文）",

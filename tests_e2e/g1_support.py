@@ -45,6 +45,7 @@ def row(ui, ids, step: str, want: str, ok: Optional[bool], actual: str = "", sho
     """记一行验收结果（见文件开头说明）。返回 ok。"""
     rows = ui.__dict__.setdefault("_g1rows", [])
     mark = ui.__dict__.get("_g1mark", 0)
+    _move_validation_400(ui, mark)
     new = ui.problems[mark:]
     ui._g1mark = len(ui.problems)
     status = "没测" if ok is None else ("通过" if ok and not new else "有问题")
@@ -57,6 +58,48 @@ def row(ui, ids, step: str, want: str, ok: Optional[bool], actual: str = "", sho
     if ok is False:
         ui.check(False, f"[{','.join(_ids(ids))}] {step}：应为 {want}；实际 {actual}")
     return ok
+
+
+_VAL400 = re.compile(r'^400 \S+ (\S+) .*"error"\s*:\s*"[^"]*[\u4e00-\u9fff]')
+
+
+def _move_validation_400(ui, mark: int) -> None:
+    """服务端按设计对非法输入回 400 + 中文 error（界面上的提示由用例逐条核对）：这类网络记录和浏览器为它打的
+    “Failed to load resource … 400”控制台行挪到 allowed，不算浏览器报错。其他 4xx / 5xx 照旧算。"""
+    tail = ui.problems[mark:]
+    urls = {m.group(1).split("?")[0] for p in tail if p["kind"] == "http" for m in [_VAL400.search(p.get("text", ""))] if m}
+    if not urls:
+        return
+    keep, moved = [], []
+    for p in tail:
+        t = p.get("text", "")
+        if (p["kind"] == "http" and _VAL400.search(t)) or (p["kind"] == "console-error" and "status of 400" in t and any(u in t for u in urls)):
+            moved.append(dict(p, reason="故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"))
+        else:
+            keep.append(p)
+    ui.problems[mark:] = keep
+    ui.allowed_seen.extend(moved)
+
+
+@pytest.fixture(autouse=True)
+def g1_val400_final(ui):
+    """用例最后一步之后、ui 夹具收尾检查之前（依赖 ui，所以先于 ui 收尾），再挪一次最后一个 row 之后发生的预期 400。"""
+    yield
+    _move_validation_400(ui, ui.__dict__.get("_g1mark", 0))
+
+
+def go_page(ui, page_key: str, sub_tab: Optional[str] = None) -> None:
+    """换页：像用户一样点侧栏（以前用 page.goto('#xx') 只改地址栏的 # 部分，页面不会跟着换）。
+    sub_tab：ARL 实验页顶部的分页名（如“ARL₀ 校准与偏移扫描”）。"""
+    key = "sim" if page_key in ("sweep", "cmp") else page_key
+    open_page(ui, key)
+    ui.page.wait_for_timeout(300)
+    if sub_tab:
+        t = ui.page.locator("main > section.tab:not(.hidden)").get_by_role("tab", name=sub_tab)
+        if not t.count():
+            t = ui.page.get_by_role("tab", name=sub_tab)
+        t.first.click()
+        ui.page.wait_for_timeout(300)
 
 
 def untested(ui, ids, step: str, why: str) -> None:

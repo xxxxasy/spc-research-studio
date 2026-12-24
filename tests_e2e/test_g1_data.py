@@ -19,8 +19,8 @@ from playwright.sync_api import expect
 
 from conftest import OUT
 from g1_files import write_xlsx
-from g1_support import (FakeLLM, api, check_export, data_row, download, export_dataset_csv, g1rec, h_overflow, in_viewport,  # noqa: F401
-                        read_csv_text, row, untested, use_fake_llm, visible_tab_id, wait_text)
+from g1_support import (FakeLLM, api, check_export, data_row, download, export_dataset_csv, g1rec, g1_val400_final, h_overflow, in_viewport,  # noqa: F401
+                        read_csv_text, row, crumb, untested, use_fake_llm, visible_tab_id, wait_text)
 from helpers import cjk_leaks, select_by_text, table_rows
 
 IN = OUT / "inputs" / "g1"
@@ -418,9 +418,11 @@ def test_simulate_dataset(ui):
     xb = _col(read_csv_text(pb), "x") if pb else np.array([])
     row(ui, "F0144", "同一种子 3 再生成一次 / 换种子 4", "种子 3 两次完全相同；种子 4 和它不同", len(xa) == 200 and np.array_equal(xa, x0) and len(xb) == 200 and not np.array_equal(xb, x0), "")
     # 8) 沿用“模拟与 ARL”页的过程（F0137）：模拟页改成 AR(1) φ=0.8 后这里写的是 AR(1)
-    page.goto(ui.console.base + "/#sim")
+    from helpers import arl_subpage, reveal as _rv
+    arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
     page.wait_for_timeout(600)
     model = page.locator("#model")
+    _rv(model)
     opts = model.locator("option").all_text_contents()
     ar = next((o for o in opts if "AR(1)" in o or "自相关" in o), None)
     if ar:
@@ -471,14 +473,23 @@ def test_dataset_list_preview_transform(ui):
     # 列表行上的按钮（H012：不用横向滚动就能看到）
     r = data_row(ui, "E2E-g1-整理")
     btns = {nm: r.get_by_role("button", name=nm, exact=True) for nm in ("预览", "导出 CSV", "删除")}
-    vis = {nm: (bt.count() > 0 and in_viewport(bt.first)) for nm, bt in btns.items()}
+    r.scroll_into_view_if_needed()   # 只看横向：竖直方向先滚到这一行（列表在页面下方，不滚就不在屏幕里）
+    page.wait_for_timeout(300)
+
+    def _hvis(bt):
+        if not bt.count():
+            return False
+        return bool(bt.first.evaluate("e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= innerWidth + 1; }"))
+    vis = {nm: _hvis(bt) for nm, bt in btns.items()}
     name_cell = r.locator("td").first
     clipped = name_cell.evaluate("e => e.scrollWidth > e.clientWidth + 1")
     row(ui, "H012", "1600 px 宽：数据集列表里的一行", "“预览”“导出 CSV”“删除”不用横向滚动就看得见，名称没被裁掉", all(vis.values()) and not clipped,
         f"看得见：{vis}；名称被裁={clipped}", ui.shot("数据集列表"))
     page.set_viewport_size({"width": 1000, "height": 900})
     page.wait_for_timeout(300)
-    vis2 = {nm: (bt.count() > 0 and in_viewport(bt.first)) for nm, bt in btns.items()}
+    r.scroll_into_view_if_needed()
+    page.wait_for_timeout(300)
+    vis2 = {nm: _hvis(bt) for nm, bt in btns.items()}
     row(ui, "H012", "1000 px 宽：同一行", "按钮仍看得见（或换行显示）", all(vis2.values()), f"{vis2}", ui.shot("数据集列表-1000"))
     page.set_viewport_size({"width": 1600, "height": 1000})
     # 预览（F0165）
@@ -524,26 +535,30 @@ def test_dataset_list_preview_transform(ui):
     page.locator(".dpx-card", has_text="班组").click()
     row(ui, "F0168", "点列卡片“班组”", "筛选条的列切到“班组”，条件换成文字的（等于 / 包含 …）", fb.locator(".dpx-fcol").input_value() == "班组" and "包含" in fb.locator(".dpx-fop").inner_text(), "")
     # 整理当前数据集
+    def _tfgo(btn_id, pat=r"\S", t=15):
+        """点整理按钮，等提示条换成新的一条（不能读到上一步留下的提示）。"""
+        prev = page.locator("#tfMsg").inner_text()
+        page.evaluate("() => { const m = document.getElementById('tfMsg'); if (m) m.textContent = ''; }")
+        page.locator(f"#{btn_id}").click()
+        out = wait_text(page.locator("#tfMsg"), pat, t)
+        return out if out else prev
     tf = page.locator("#tfPanel")
     row(ui, "F0149", "预览后", "出现“整理当前数据集”，列选择框里是这份数据的 7 列", tf.is_visible() and page.locator("#tfCols option").count() == 7, f"{page.locator('#tfCols option').count()} 列")
     page.locator("#tfCols").select_option(["a", "b"])
-    page.locator("#tfSelect").click()
-    tm = wait_text(page.locator("#tfMsg"), "已生成", 15)
+    tm = _tfgo("tfSelect", "已生成", 15)
     nm = re.search(r"已生成“(.+?)”", tm)
     d = _ds(ui, nm.group(1)) if nm else None
     row(ui, "F0150", "选 a、b，点“只保留所选列”", "生成一个新数据集，只有 a、b 两列、40 行；原数据不变", bool(d) and d["columns"] == ["a", "b"] and d["rows"] == n and _ds(ui, "E2E-g1-整理")["cols"] == 7, tm)
     # 现在预览的是新数据集
     page.locator("#tfCols").select_option(["a"])
-    page.locator("#tfDrop").click()
-    tm = wait_text(page.locator("#tfMsg"), "已生成", 15)
+    tm = _tfgo("tfDrop", "已生成", 15)
     nm = re.search(r"已生成“(.+?)”", tm)
     d = _ds(ui, nm.group(1)) if nm else None
     row(ui, "F0151", "选 a，点“删去所选列有缺失的行”", f"新数据集 {n - 3} 行（删掉 a 缺失的 3 行），提示里写删了几行", bool(d) and d["rows"] == n - 3 and "3" in tm, tm)
     data_row(ui, "E2E-g1-整理").get_by_role("button", name="预览", exact=True).click()
     page.wait_for_timeout(1500)
     page.locator("#tfCols").select_option(["c1", "c2", "c3"])
-    page.locator("#tfStack").click()
-    tm = wait_text(page.locator("#tfMsg"), "已生成", 15)
+    tm = _tfgo("tfStack", "已生成", 15)
     nm = re.search(r"已生成“(.+?)”", tm)
     d = _ds(ui, nm.group(1)) if nm else None
     ok = False
@@ -562,8 +577,7 @@ def test_dataset_list_preview_transform(ui):
         info = f"{tm}；列 {cols}，{len(rr)} 行"
     row(ui, "F0152", "选 c1、c2、c3，点“所选列合成一列（宽表转长表）”", f"新数据集 {3 * n} 行，“值”按行展开（第 1 行的 c1、c2、c3，再第 2 行…），“子组”= 原行号", ok, info)
     page.locator("#tfSize").fill("4")
-    page.locator("#tfSub").click()
-    tm = wait_text(page.locator("#tfMsg"), "已生成", 15)
+    tm = _tfgo("tfSub", "已生成", 15)
     nm = re.search(r"已生成“(.+?)”", tm)
     d = _ds(ui, nm.group(1)) if nm else None
     ok = False
@@ -578,16 +592,13 @@ def test_dataset_list_preview_transform(ui):
         tm += f"；新列 {sub}"
     row(ui, "F0154", "“每几行一个子组”填 4，点“按固定大小加子组列”", "新数据集多一列子组编号：第 1–4 行为 1，第 5–8 行为 2 …", ok, tm)
     page.locator("#tfSize").fill("0")
-    page.locator("#tfSub").click()
-    tm = wait_text(page.locator("#tfMsg"), r"\S", 10)
+    tm = _tfgo("tfSub", r"\S", 10)
     row(ui, ["F0153", "H315"], "“每几行一个子组”填 0", "说清须 ≥ 1，不生成", "已生成" not in tm and bool(re.search(r"[\u4e00-\u9fff]", tm)), tm)
     page.locator("#tfSize").fill("")
-    page.locator("#tfSub").click()
-    tm = wait_text(page.locator("#tfMsg"), r"\S", 10)
+    tm = _tfgo("tfSub", r"\S", 10)
     row(ui, "F0153", "“每几行一个子组”空着", "说“请填写‘每几行一个子组’”", "请填写" in tm, tm)
     page.locator("#tfCols").select_option([])
-    page.locator("#tfSelect").click()
-    tm = wait_text(page.locator("#tfMsg"), r"\S", 10)
+    tm = _tfgo("tfSelect", r"\S", 10)
     row(ui, "F0150", "一列都不选就点“只保留所选列”", "说清要先选列", "已生成" not in tm and bool(re.search("选", tm)), tm)
     # “用它分析…”（每一项）
     targets = [("质量控制图", "tab-cc", "#ccDs, #tab-cc select[data-ds]"), ("统计分析", "tab-analysis", "#tab-analysis select[data-ds]"),
@@ -598,23 +609,30 @@ def test_dataset_list_preview_transform(ui):
         _go_data(ui)
         use = data_row(ui, "E2E-g1-整理").get_by_role("combobox", name="用它分析")
         use.select_option(label=label)
-        page.wait_for_timeout(500)
-        vals = page.locator(sel_css).evaluate_all("els => els.map(e => e.value)")
-        row(ui, "F0165", f"“用它分析…”选“{label}”", f"打开{label}页，页上的数据集框切到这份数据", visible_tab_id(ui) == tab_id and did in vals, f"{visible_tab_id(ui)}；数据集框 {vals[:3]}")
+        vals = []
+        for _ in range(20):   # 第一次打开的页要先初始化：最多等 5 秒
+            page.wait_for_timeout(250)
+            vals = page.locator(sel_css).evaluate_all("els => els.map(e => e.value)")
+            if did in vals:
+                break
+        row(ui, "F0165", f"“用它分析…”选“{label}”", f"打开{label}页，页上的数据集框切到这份数据", visible_tab_id(ui) == tab_id and did in vals, f"{visible_tab_id(ui)}；数据集框 {vals[:4]}（这份数据的编号 {did}）")
     _go_data(ui)
     data_row(ui, "E2E-g1-整理").get_by_role("combobox", name="用它分析").select_option(label="数据体检（本页）")
     hb = page.locator("#healthBox")
     got = wait_text(hb, "体检完成", 30)
     row(ui, "F0163", "“用它分析…”选“数据体检（本页）”", "滚到本页下面的数据体检并立即体检这份数据", "体检完成" in got and in_viewport(hb), got[:80])
     # 删除别的页正在用的数据集（通用测试）
-    page.goto(ui.console.base + "/#cc")
+    from g1_support import go_page
+    from helpers import reveal as _rv2
+    go_page(ui, "cc")
     page.wait_for_timeout(400)
+    _rv2(page.locator("#tab-cc select[data-ds]"))
     page.locator("#tab-cc select[data-ds]").first.select_option(did)
     _go_data(ui)
     data_row(ui, "E2E-g1-整理").get_by_role("button", name="删除", exact=True).click()
     page.wait_for_timeout(800)
     gone = _ds(ui, "E2E-g1-整理") is None
-    page.goto(ui.console.base + "/#cc")
+    go_page(ui, "cc")
     page.wait_for_timeout(400)
     v = page.locator("#tab-cc select[data-ds]").first.input_value()
     row(ui, "F0166", "质量控制图页选着这份数据时，在数据页点“删除”", "数据集删掉（没保存的直接删）；质量控制图页的数据集框不再指向它", gone and v != did, f"删掉={gone}；cc 页数据集框 = {v}")
@@ -784,8 +802,9 @@ def test_memory_cap(ui):
     for k in range(12):
         page.locator("#simName").fill(f"E2E-g1-上限-页面-{k}")
         page.locator("#simLen").fill("50")
+        page.evaluate("() => { const m = document.getElementById('simDsMsg'); if (m) m.textContent = ''; }")
         page.locator("#simDs").click()
-        m = wait_text(page.locator("#simDsMsg"), r"已生成|放不下|\S{6,}", 20)
+        m = wait_text(page.locator("#simDsMsg"), r"^(?!正在)\S.{5,}", 30)   # 不读“正在生成……”
         msgs.append(m[:40])
         ev = page.locator("#evictNotice")
         if ev.count() and ev.is_visible():
@@ -844,7 +863,9 @@ def test_health_check(ui):
     run.click()
     msg = wait_text(hb, "体检完成", 40)
     m = re.search(r"体检完成：(\d+) 行、(\d+) 个数值列", msg)
-    row(ui, ["F0174", "H031"], "一列不选就点“一键体检”", "体检完成；“没有计入”里列出序号、日期这类不是过程变量的列", bool(m) and "没有计入" in msg and "序号" in msg, msg[:200], ui.shot("体检结果"))
+    m_txt = m.group(0) if m else msg[:200]
+    row(ui, ["F0174", "H031"], "一列不选就点“一键体检”", "体检完成；只算温度、压力、常数 3 个数值列（序号当时间列、日期不当过程变量）",
+        bool(m) and int(m.group(2)) == 3 and "序号" in msg[msg.find("体检完成"):msg.find("体检完成") + 120], m_txt, ui.shot("体检结果"))
     tbl = hb.locator("table.health-table")
     trs = table_rows(tbl) if tbl.count() else []
     alltxt = " | ".join(" ".join(r_) for r_ in trs)
@@ -879,6 +900,10 @@ def test_health_check(ui):
         page.wait_for_timeout(300)
         t2 = hb.locator(".health-plots .figure .ftitle > span").first.inner_text()
         row(ui, "F0175", "“作图的列”换一列", "三张图换成这一列", t2.startswith(pick.input_value()), t2)
+        page.wait_for_timeout(500)
+        nt = " | ".join(x.inner_text().strip() for x in page.locator("#tab-data .rsnote:visible").all())
+        row(ui, "F0175", "换“作图的列”之后看体检结果", "只是换一列作图，体检结果不变旧（不出现“旧结果”提示、“采纳这些建议”仍可点）",
+            not nt and not hb.get_by_role("button", name="采纳这些建议").is_disabled(), f"提示条：{nt or '（无）'}；采纳按钮可点={not hb.get_by_role('button', name='采纳这些建议').is_disabled()}")
     # 另一种说法、为什么、去某页
     alt = hb.locator("details.health-alt > summary")
     if alt.count():
@@ -897,7 +922,10 @@ def test_health_check(ui):
         lab = gos.first.inner_text()
         gos.first.click()
         page.wait_for_timeout(500)
-        row(ui, "F0180", f"点建议里的“{lab}”", "打开对应的页面", visible_tab_id(ui) not in ("tab-data", ""), visible_tab_id(ui))
+        want_tab = {"数据": "tab-data", "质量控制图": "tab-cc", "预测": "tab-forecast", "多元与测量系统": "tab-msa", "分析": "tab-analysis"}
+        tgt = re.sub(r"^去「|」.*$", "", lab)
+        ok_ = visible_tab_id(ui) == want_tab[tgt] if tgt in want_tab else visible_tab_id(ui) not in ("",)
+        row(ui, "F0180", f"点建议里的“{lab}”", f"打开“{tgt}”页", ok_ and tgt in crumb(ui), f"{visible_tab_id(ui)}；顶栏 {crumb(ui)}")
         _go_data(ui)
         hb.scroll_into_view_if_needed()
     else:
@@ -905,6 +933,13 @@ def test_health_check(ui):
     # 采纳建议 → 案例库（F0182 / F0184 / F0185）、问 AI 补充（F0183）
     st, c0 = api(ui, "POST", "/api/health/cases", {"action": "list", "limit": 50})
     ok_btn = hb.get_by_role("button", name="采纳这些建议")
+    if ok_btn.count() and ok_btn.is_disabled():
+        # 结果被标旧时按钮不可点（上面已单独记录）：重新体检一次再采纳
+        nt = " | ".join(x.inner_text().strip() for x in page.locator("#tab-data .rsnote:visible").all())
+        ui.note(f"“采纳这些建议”不可点，提示条：{nt}；重新点“一键体检”后再采纳")
+        hb.get_by_role("button", name="一键体检").click()
+        wait_text(hb, "体检完成", 40)
+        page.wait_for_timeout(800)
     if ok_btn.count():
         ok_btn.click()
         page.wait_for_timeout(1200)
@@ -989,7 +1024,7 @@ def test_struct_presets(ui):
     _go_data(ui)
     box = page.locator("#structBox")
     box.scroll_into_view_if_needed()
-    cards = box.get_by_role("option")
+    cards = box.locator("[role=option][data-skey]")   # 结构卡片（不含下拉框里的 <option>）
     n = cards.count()
     row(ui, "F0147", "“常用文献数据结构（预设）”", "列出各类结构卡片（单变量、自相关、多元、计数、廓线、非正态、过程结构）", n >= 15, f"{n} 张")
     bad = []
