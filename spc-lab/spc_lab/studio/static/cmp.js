@@ -34,6 +34,16 @@ function cmpFillCols(ds) {
     if (picked.length && picked.length <= 20 && ![...$("cmpCols").selectedOptions].length)
       picked.forEach(o => { o.selected = true; });
   }
+  // 程序自动选列不会触发 change：在这里按选中的列数同步目标 ARL₀（g3-03）
+  cmpSyncTarget();
+}
+
+// 带标签数据的目标 ARL₀ 默认值：只监控一列时 370，多列（多元）时 200；手动改过就不再自动换
+function cmpSyncTarget() {
+  const t = $("cmpTarget");
+  if (!t || t.dataset.touched) return;
+  const n = [...$("cmpCols").selectedOptions].length;
+  if (n) t.value = n > 1 ? 200 : 370;
 }
 
 function cmpRequest() {
@@ -43,7 +53,7 @@ function cmpRequest() {
     const req = { mode: "labeled", dataset: cmpDsCur && cmpDsCur.id, columns: cols, label: $("cmpLabel").value,
                   calibration: $("cmpCalib").value, target_arl0: numReq("cmpTarget"), charts: b.charts, seed: b.seed };
     if ($("cmpNormal").value.trim()) req.normal = $("cmpNormal").value.trim();
-    const p1 = numIn("cmpPhase1", undefined); if (p1 !== undefined) req.phase1 = p1;
+    const p1 = numOpt("cmpPhase1", undefined); if (p1 !== undefined) req.phase1 = p1;
     if ($("cmpCause").value) req.cause_column = $("cmpCause").value;
     const bad = (text, field) => { const e = new Error(tr(text)); e.field = field; throw e; };
     if (!req.label) bad("请选择故障标签列", "cmpLabel");
@@ -317,9 +327,5 @@ function cmpFillGrid(step) {
 $("cmpStep25").onclick = () => cmpFillGrid(0.25);
 $("cmpStep50").onclick = () => cmpFillGrid(0.5);
 
-// 带标签数据的目标 ARL₀ 默认值：只监控一列时 370，多列（多元）时 200；手动改过就不再自动换
 $("cmpTarget").addEventListener("input", () => { $("cmpTarget").dataset.touched = "1"; });
-$("cmpCols").addEventListener("change", () => {
-  if ($("cmpTarget").dataset.touched) return;
-  $("cmpTarget").value = $("cmpCols").selectedOptions.length > 1 ? 200 : 370;
-});
+$("cmpCols").addEventListener("change", cmpSyncTarget);

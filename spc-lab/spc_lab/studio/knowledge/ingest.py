@@ -151,6 +151,10 @@ BAD_TITLE = re.compile(r"arxiv|journal|doi|http|©|copyright|vol\.|volume|receiv
                        r"proceedings|www\.|@|university|department|abstract", re.I)
 
 
+_LABEL_TITLE = re.compile(r"^(?:title|paper title|题目|标题|论文题目)\s*[:：]\s*(.{4,300})$", re.I)
+_LABEL_AUTHORS = re.compile(r"^(?:authors?|author\(s\)|作者)\s*[:：]\s*(.{2,300})$", re.I)
+
+
 def first_page_meta(text: str) -> Dict[str, Any]:
     head = text[:5000]
     ref = re.search(r"^\s*(?:\d+\.?\s*)?(?:references|bibliography|参考文献)\s*$", head, re.I | re.M)
@@ -159,7 +163,15 @@ def first_page_meta(text: str) -> Dict[str, Any]:
     lines = [ln.strip() for ln in head.splitlines() if ln.strip()]
     title, authors = "", ""
     stop = next((i for i, ln in enumerate(lines) if re.match(r"^(abstract|摘\s*要)", ln, re.I)), len(lines))
-    for i, ln in enumerate(lines[:min(stop, 25)]):
+    # 带字段名的写法（“Title: …”“Authors: …”“题目：…”）：直接取冒号后面的内容，不把字段名当成题目的一部分（g4-06）
+    for ln in lines[:min(stop, 25)]:
+        mt = _LABEL_TITLE.match(ln)
+        ma = _LABEL_AUTHORS.match(ln)
+        if mt and not title:
+            title = mt.group(1).strip()
+        elif ma and not authors:
+            authors = re.sub(r"[\d∗*†‡§¶]+", "", ma.group(1)).strip(" ,")
+    for i, ln in enumerate(lines[:min(stop, 25)] if not title else []):
         if 12 <= len(ln) <= 250 and not BAD_TITLE.search(ln) and not re.match(r"^[\d\W]+$", ln) \
                 and len(re.findall(r"[A-Za-z\u4e00-\u9fff]", ln)) > 8:
             title = ln

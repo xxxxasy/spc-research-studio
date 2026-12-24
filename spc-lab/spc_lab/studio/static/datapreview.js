@@ -186,8 +186,11 @@ const DPX = (() => {
   }
 
   let seq = 0;
+  // 预览的数据集已经不在列表里了（被删除，例如在“问 AI”里确认删除）：不再向服务器要它的数据（g1-24）
+  const gone = (id) => typeof DATASETS !== "undefined" && Array.isArray(DATASETS) && !DATASETS.some(d => d.id === id);
   async function load() {
     const root = st.root; if (!root) return;
+    if (gone(st.id)) { st.root = null; return; }
     const my = ++seq;
     const msg = root.querySelector(".dpx-status"), holder = root.querySelector(".dpx-tablebox");
     root.querySelector(".dpx-chips").replaceWith(chips());
@@ -225,8 +228,9 @@ const DPX = (() => {
     const rowHead = rowScroll.previousElementSibling;
     let sumScroll = rowHead ? rowHead.previousElementSibling : null;
     while (sumScroll && !(sumScroll.classList.contains("scroll") && sumScroll.parentNode === out)) sumScroll = sumScroll.previousElementSibling;
+    if (gone(id)) return;
     const profile = await post("/api/data/profile", { dataset: id });
-    if (typeof previewId !== "undefined" && previewId !== id) return;
+    if ((typeof previewId !== "undefined" && previewId !== id) || gone(id)) return;
     st = { id, profile, sort: null, filters: [], root: null };
     // 原来的“列概况”表收进可展开的小节；“前 N 行”换成可排序、可筛选的预览
     const sumHead = sumScroll ? sumScroll.previousElementSibling : null;
@@ -248,7 +252,7 @@ const DPX = (() => {
 
   document.addEventListener("langchange", () => {
     const out = $("dsPreview");
-    if (!st.root || !st.root.isConnected || !out) return;
+    if (!st.root || !st.root.isConnected || !out || gone(st.id)) return;
     const old = out.querySelector(".dpx-stripbox"); if (old) old.replaceWith(stripBox(st.profile));
     const keep = { filters: st.filters, sort: st.sort };
     const exp = explorerBox(); st.root.replaceWith(exp); st.root = exp; Object.assign(st, keep);

@@ -289,6 +289,13 @@ function dpUploadNetError(f) {
     ? `The file could not be sent to the console (the connection was interrupted). If the file is large (limit 25 MB), make it smaller and try again; otherwise check that the console is still running, reload the page and try again.`
     : `没能把文件“${f.name}”传给控制台（连接中断了）。如果文件很大（上限 25 MB），请拆小后再试；否则请确认控制台还开着，刷新页面后再试。`;
 }
+// 第一行全是数字、后面也是数字：多半没有列名；其余情形默认“第一行是列名”
+function dpGuessHeader(rows) {
+  const isNum = (v) => /^[-+]?(\d+([.,]\d*)?|[.,]\d+)([eE][-+]?\d+)?%?$/.test(String(v ?? "").trim());
+  const first = (rows[0] || []).filter(v => String(v ?? "").trim() !== "");
+  if (!first.length) return "1";
+  return first.every(isNum) && rows.length > 1 ? "0" : "1";
+}
 $("file").onchange = async () => {
   const f = $("file").files[0]; if (!f) return;
   const msg = $("impMsg"); msg.className = "msg"; msg.textContent = "正在读取文件……"; $("impBox").classList.add("hidden");
@@ -305,6 +312,8 @@ $("file").onchange = async () => {
     $("sheet").innerHTML = ""; j.sheets.forEach(s => $("sheet").append(el("option", { value: s.name }, `${s.name}（${s.rows} 行）`)));
     $("sheetBox").classList.toggle("hidden", j.kind !== "xlsx");
     $("impNote").textContent = j.note; $("skip").value = 0; $("impName").value = "";
+    // 每个新文件重新判断有没有列名，不沿用上一个文件的选择（g1-18：上一个选了“没有列名”，下一个的列名被当成数据）
+    $("hasHeader").value = dpGuessHeader(((j.sheets[0] || {}).preview) || []);
     $("impBox").classList.remove("hidden"); renderRaw();
   } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
 };
@@ -318,6 +327,8 @@ $("doImport").onclick = async () => {
     setDatasets(r.datasets); btn.disabled = false;
     const d = r.dataset;
     msg.textContent = `已导入“${d.name}”：${d.rows} 行，${d.cols} 列，其中数值列 ${d.numeric.length} 个。`;
+    // 读列时的提醒（各行字段数不一致等，g1-12）：写在后面并标成提醒
+    if ((r.warnings || []).length) { msg.className = "msg warn"; msg.textContent += dpT(" 请注意：") + r.warnings.join("；"); }
     dpImportNotice(d, r.library || {});
     preview(d.id);
   } catch (e) { fail(btn, msg, e); }
@@ -399,6 +410,14 @@ $("tfSub").onclick = () => {
 };
 
 onDatasets(renderDatasetList);
+// 正在预览的数据集从列表里没了（别处删掉的，例如“问 AI”确认删除）：清掉预览，免得之后还去请求它（g1-24）
+onDatasets(list => {
+  if (previewId && !list.some(d => d.id === previewId)) {
+    previewId = null;
+    const out = $("dsPreview"); if (out) out.innerHTML = "";
+    const tf = $("tfPanel"); if (tf) tf.classList.add("hidden");
+  }
+});
 
 
 // “用它分析”：只把目标页的数据集下拉框切到这份数据（别的页面的设置和结果不动），再打开选中的页面
@@ -691,7 +710,7 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "载入": "Load", "已载入": "Loaded", "下载到我的电脑": "Download to my computer", "复制下载命令": "Copy command", "下载命令已复制": "Command copied",
   "下载链接": "Download link", "来源页面": "Source page", "打开来源页面": "Open source page", "正在下载……": "Downloading…",
   "怎么用": "How to use it", "先看的列：": "Columns to start with: ", "时间列：": "time column: ", "标签列：": "label column: ",
-  "许可：": "License: ", "出处与引用：": "Source and citation: ", "引用：": "Cite: ", "数据体检": "Health check",
+  " 请注意：": " Note: ", "许可：": "License: ", "出处与引用：": "Source and citation: ", "引用：": "Cite: ", "数据体检": "Health check",
   "数据体检（本页）": "Data health check (this page)", "放回删掉的示例数据": "Restore deleted sample data", "模拟": "Simulated",
   "内置": "Built-in", "示例": "Sample", "公开数据集": "Public dataset", "导入": "Imported",
   "网址和许可核对日期：": "URLs and licenses checked on ", "；许可可能变化，发表或分发前请再到来源页面核对。": "; licenses can change, check the source page before publishing or redistributing.",

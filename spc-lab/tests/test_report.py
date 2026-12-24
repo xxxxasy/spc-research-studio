@@ -149,6 +149,8 @@ class ProjectTests(unittest.TestCase):
         d = exp["datasets"][0]
         self.assertEqual(d["columns"][0]["values"], [1.5, None, -2.0, 3.25])
         json.dumps(exp)                                                     # 能写成 JSON（NaN 变成 null）
+        # 在另一台电脑上打开：本机没有这份（同一个控制台里有完全相同的一份时直接用它，见 test_rc_fix2_project）
+        STORE.remove(ds.id)
         back = report.project_import(json.loads(json.dumps(exp)))
         self.assertFalse(back["errors"])
         new_id = back["mapping"][ds.id]

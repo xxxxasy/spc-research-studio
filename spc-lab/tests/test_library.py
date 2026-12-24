@@ -198,9 +198,13 @@ class LibraryTest(unittest.TestCase):
         from spc_lab.studio import report
         ds = self._ds()
         lid = library.save_api({"dataset": ds.id})["item"]["id"]
+        k = [0]
+
         def imp(meta):
+            # 每次用不同的名字：同名、内容相同的数据集已在内存里时项目打开会直接用它（g4-05），这里要测的是新放回的那份
+            k[0] += 1
             req = {"format": report.PROJECT_FORMAT, "version": report.PROJECT_VERSION,
-                   "datasets": [{"id": "d1", "name": "p", "source": "imported", "meta": meta,
+                   "datasets": [{"id": "d1", "name": f"p{k[0]}", "source": "imported", "meta": meta,
                                  "columns": [{"name": "x", "kind": "number", "values": [1, 2]}]}]}
             return report.project_import(req)["added"][0]["meta"]
         self.assertNotIn("library_id", imp({"library_id": "lib_ffffffffffff"}))   # 别的电脑上的编号

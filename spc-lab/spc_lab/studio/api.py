@@ -916,7 +916,8 @@ def data_import(req: Dict[str, Any]) -> Dict[str, Any]:
     rows = up["sheets"][names.index(sheet)]["rows"]
     try:
         cols = importer.to_columns(rows, header=bool(req.get("header", True)),
-                                   skip=_num(req, "skip", 0, 0, max(len(rows) - 1, 0), int))
+                                   skip=_num(req, "skip", 0, 0, max(len(rows) - 1, 0), int),
+                                   check_ragged=up.get("kind") != "xlsx")
     except importer.ImportError_ as e:
         raise InputError(str(e))
     base_name = (up["filename"] or "导入数据").rsplit(".", 1)[0]
@@ -929,7 +930,8 @@ def data_import(req: Dict[str, Any]) -> Dict[str, Any]:
     # 导入的数据只在内存里：按设置自动存进“我的数据集”（只新建，不覆盖）；没存时网页会明确提示“关掉会丢失”
     from .library import auto_save_import
     lib = auto_save_import(ds)
-    return {"dataset": ds.info(), "datasets": STORE.list(), "library": lib}
+    # 读列时的提醒（各行字段数不一致、某列有读不成数字的格子……）也带回去，网页在“已导入”后面写出来
+    return {"dataset": ds.info(), "datasets": STORE.list(), "library": lib, "warnings": cols.get("warnings") or []}
 
 
 # ---------------------------------------------------------------------- 数据整理（生成新数据集，原数据不变）
@@ -970,16 +972,33 @@ def data_transform(req: Dict[str, Any]) -> Dict[str, Any]:
     elif op == "subgroup":
         n = _num(req, "size", 5, 1, 10000, int)
         cols.update(ds.columns)
-        name = str(req.get("name") or "子组")
+        given = str(req.get("name") or "").strip()
+        # 不悄悄覆盖已有的列（g1-15）：自己填的列名已存在就报错；默认名“子组”已存在就换一个不重名的
+        if given and given in ds.columns:
+            raise InputError(f"已经有一列叫「{given}」：新加的子组列请换一个列名（原来那列不会被覆盖）", field="name")
+        name = given or "子组"
+        renamed = None
+        if name in ds.columns:
+            cand = f"子组（每{n}行）"
+            k = 2
+            while cand in ds.columns:
+                cand = f"子组（每{n}行）{k}"
+                k += 1
+            renamed, name = name, cand
         cols[name] = (np.arange(ds.rows) // n + 1).astype(float)
         desc = f"每 {n} 行一组"
         note = f"每 {n} 行一个子组" + (f"，最后一组只有 {ds.rows % n} 行" if ds.rows % n else "")
+        if renamed:
+            note += f"；原数据已有「{renamed}」列（保留不动），新加的子组列叫「{name}」"
     elif op == "stack":
         use = _cols_arg(req, ds, numeric=True, min_n=2)
         vals = np.column_stack([ds.columns[c] for c in use])
         cols["子组"] = np.repeat(np.arange(1, ds.rows + 1, dtype=float), len(use))
         cols["来源列"] = [c for _ in range(ds.rows) for c in use]
-        cols[str(req.get("name") or "值")] = vals.ravel()
+        vname = str(req.get("name") or "值")
+        if vname in cols:       # 不能和“子组”“来源列”同名，否则会把它们覆盖
+            raise InputError(f"合成后的值列不能叫「{vname}」（这个名字已用作子组编号或来源列），请换一个列名", field="name")
+        cols[vname] = vals.ravel()
         desc = f"{len(use)} 列合成一列"
     else:
         raise InputError("不支持的整理操作")

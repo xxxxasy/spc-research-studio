@@ -80,6 +80,13 @@ def describe(t: int, p: Optional[Dict[str, Any]] = None) -> Tuple[str, str]:
     }[t]
 
 
+def _param_err(msg: str, t: int, name: str) -> StatsError:
+    """判异规则参数的报错，带出错的参数（field = R{t}_{name}），网页据此贴到那个框旁（g2-05）。"""
+    e = StatsError(msg)
+    e.field = f"R{t}_{name}"
+    return e
+
+
 def normalize_params(params: Any, tests: Optional[Sequence[int]] = None,
                      preset: Optional[str] = None) -> Dict[int, Dict[str, float]]:
     """把用户给的规则参数 {规则号: {k/n/m: 值}} 检查后补全为完整参数；只返回与默认值不同的规则以外也保留全部。
@@ -106,20 +113,20 @@ def normalize_params(params: Any, tests: Optional[Sequence[int]] = None,
             try:
                 f = float(v)
             except (TypeError, ValueError):
-                raise StatsError(f"规则 {t} 的参数 {name} 须为数字")
+                raise _param_err(f"规则 {t} 的参数 {name} 须为数字", t, name)
             if name == "k":
                 if not 0.1 <= f <= 6:
-                    raise StatsError(f"规则 {t} 的 σ 倍数须在 0.1 到 6 之间")
+                    raise _param_err(f"规则 {t} 的 σ 倍数须在 0.1 到 6 之间", t, name)
                 out[t][name] = f
             else:
                 if abs(f - round(f)) > 1e-9 or not 1 <= f <= 50:
-                    raise StatsError(f"规则 {t} 的点数须为 1 到 50 的整数")
+                    raise _param_err(f"规则 {t} 的点数须为 1 到 50 的整数", t, name)
                 out[t][name] = int(round(f))
         q = out[t]
         if "n" in q and q["n"] < _N_MIN[t]:
-            raise StatsError(f"规则 {t} 的连续点数至少为 {_N_MIN[t]}")
+            raise _param_err(f"规则 {t} 的连续点数至少为 {_N_MIN[t]}", t, "n")
         if "m" in q and not 1 <= q["m"] <= q["n"]:
-            raise StatsError(f"规则 {t}：m 须在 1 到 n 之间")
+            raise _param_err(f"规则 {t}：m 须在 1 到 n 之间", t, "m")
     return out
 
 

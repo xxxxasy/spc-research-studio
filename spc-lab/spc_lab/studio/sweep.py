@@ -544,6 +544,9 @@ def _interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
     b.add("cautions", f"每个偏移 {n_oc} 次运行，ARL 的蒙特卡洛标准误约为 SDRL/√{n_oc}；两图之差小于约 2 倍标准误时属于随机误差。",
           f"Each shift uses {n_oc} runs, so the Monte Carlo SE of an ARL is about SDRL/√{n_oc}; differences below about 2 SE are noise.")
 
+    from .interpret._common import known_params_caution
+    known_params_caution(b)
+
     # ---- 下一步
     if r.get("precision") != "fine":
         b.add("next", "正式写入论文前把精度调到“精细”（每个偏移 10000 次运行）再跑一次，标准误会小约一半以上。",
@@ -589,6 +592,11 @@ def sweep_csv(res: Dict[str, Any]) -> str:
     head += ["ced", "ced_se", "ced_median"] if tau_gt1 else []     # mrl 从第 1 个观测算起；ced_median 从故障起点算、只计 τ 之后报警的运行
     head += ["steady_ced", "steady_ced_se"] if has_ss else []
     head += ["arl_markov"] if has_mk else []
+    # 复现所需的设置每行都写（g3-09）：故障类型、故障起点 τ、每个偏移的运行次数、随机种子
+    cfg = res.get("config") or {}
+    tail = [str(res.get("fault_type", "")), _num_or_blank(res.get("tau", 1)), _num_or_blank((res.get("sizes") or {}).get("n_oc")),
+            _num_or_blank(cfg.get("seed"))]
+    head += ["fault_type", "tau", "runs_per_shift", "seed"]
     w.writerow(head)
     for c in res["charts"]:
         cal = c.get("calibration") or {}
@@ -604,7 +612,7 @@ def sweep_csv(res: Dict[str, Any]) -> str:
                 line += [_num_or_blank(row.get("steady_ced")), _num_or_blank(row.get("steady_ced_se"))]
             if has_mk:
                 line.append(_num_or_blank(row.get("arl_markov")))
-            w.writerow(line)
+            w.writerow(line + tail)
     return buf.getvalue()
 
 
@@ -631,6 +639,25 @@ def _fmt_se(v) -> str:
     return f"{v:.1f}" if v >= 10 else f"{v:.2f}"
 
 
+def _caption_setup(res: Dict[str, Any]) -> str:
+    """表题里写 ARL 口径、故障起点 τ、每个偏移的运行次数和随机种子（g3-09），读者照着能复现。"""
+    tau = int(res.get("tau") or 1)
+    if tau <= 1:
+        kind = r"Zero-state ARL (fault present from the first observation, $\tau = 1$)"
+    elif res.get("steady") == "cyclic":
+        kind = rf"Cyclic steady-state delay (fault starts at observation $\tau = {tau}$)"
+    else:
+        kind = rf"Conditional expected delay (fault starts at observation $\tau = {tau}$; runs with a false alarm before $\tau$ excluded)"
+    n_oc = (res.get("sizes") or {}).get("n_oc")
+    seed = (res.get("config") or {}).get("seed")
+    parts = [kind]
+    if n_oc:
+        parts.append(f"{int(n_oc):,} runs per shift".replace(",", "{,}"))
+    if seed is not None:
+        parts.append(f"random seed {_tex(seed)}")
+    return "; ".join(parts) + "."
+
+
 def sweep_latex(res: Dict[str, Any]) -> str:
     """booktabs 三线表：行 = 偏移 δ，列 = 控制图，单元格为 “ARL (SE)”；每行（δ ≠ 0）最小值和与它在误差内并列的图一起加粗。"""
     charts, deltas = res["charts"], res["deltas"]
@@ -648,7 +675,7 @@ def sweep_latex(res: Dict[str, Any]) -> str:
              + "Monte Carlo standard errors in parentheses; at each shift, bold marks the smallest value together with every chart "
              + "whose paired difference from it is within 2 standard errors (ties within Monte Carlo error; no multiple-comparison adjustment)"
              + ("; the $\\delta = 0$ row is the independently verified in-control ARL$_0$ (run length from the first observation)"
-                if ced and 0 in [float(d) for d in deltas] else "") + ".}",
+                if ced and 0 in [float(d) for d in deltas] else "") + ". " + _caption_setup(res) + "}",
              r"\label{tab:arl-sweep}",
              r"\begin{tabular}{l" + "c" * len(charts) + "}", r"\toprule",
              r"$\delta$ & " + " & ".join(_tex(c.get("name", "")) for c in charts) + r" \\",

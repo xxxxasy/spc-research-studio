@@ -85,7 +85,7 @@ function nnValidateSoon(ms = 250) {
 }
 async function nnValidate() {
   const id = ++NN.seq;
-  const tp = nnTrainParams();
+  const tp = nnTrainParams(true);
   try {
     const r = await post("/api/nn/validate", { arch: NN.arch, p: NN.p, lang: nnLang(), style: NN.style, n_train: nnTrainRows(),
       epochs: tp.epochs, batch: tp.batch });
@@ -628,25 +628,26 @@ function nnRenderInspector() {
 }
 
 // ================================================================ 训练
-function nnTrainParams() {
-  const n = (id, d) => { const v = +nnVal(id); return Number.isFinite(v) && nnVal(id) !== "" ? v : d; };
+function nnTrainParams(soft) {
+  // 训练、导出时：填了读不成数字（“1e”）报错贴框，不再悄悄用默认值（g2-06）；soft：实时检查结构时只取能读的值
+  const n = (id, d) => (soft ? (numBad($(id)) ? d : numIn(id, d)) : numOpt(id, d));
   return { epochs: n("nnEpochs", 60), lr: n("nnLr", 0.003), batch: n("nnBatch", 64), patience: n("nnPatience", 10),
     weight_decay: n("nnWd", 1e-4), n_train: n("nnNTrain", 600), smooth: n("nnSmooth", 1), seed: n("nnSeed", 1) };
 }
 function nnTrainRequest() {
   const req = { arch: NN.arch, lang: nnLang(), source: nnVal("nnSource"), train: nnTrainParams(), budget: nnVal("nnBudget") };
-  if (nnVal("nnTarget") !== "") req.target_arl0 = +nnVal("nnTarget");   // 留空：后端按维数取默认（单变量 370、多变量 200）
+  const tgt = numOpt("nnTarget", undefined); if (tgt !== undefined) req.target_arl0 = tgt;   // 留空：后端按维数取默认（单变量 370、多变量 200）
   if (req.source === "dataset") {
     req.dataset = nnVal("nnDs");
     req.columns = [...$("nnCols").selectedOptions].map(o => o.value);
-    if (nnVal("nnPhase1") !== "") req.phase1 = +nnVal("nnPhase1");
-    req.train_frac = numIn("nnFrac", 0.7);
+    const ph1 = numOpt("nnPhase1", undefined); if (ph1 !== undefined) req.phase1 = ph1;
+    req.train_frac = numOpt("nnFrac", 0.7);
   } else {
     // 空框不再当成 0：φ、ρ、δ 空着就报“请填写 xx”（框藏着、这次用不到时不检查）
     req.process = { model: nnVal("nnModel"), phi: numReq("nnPhi"), noise: "normal", dim: NN.p, corr: numReq("nnCorr"), corr_type: "equi", shift_dir: "first" };
     const ft = nnVal("nnFault");
-    req.fault = ft === "none" ? { type: "none" } : { type: ft, delta: numReq("nnDelta"), tau: numIn("nnTau", 101) };
-    req.length = numIn("nnLen", 300);
+    req.fault = ft === "none" ? { type: "none" } : { type: ft, delta: numReq("nnDelta"), tau: numOpt("nnTau", 101) };
+    req.length = numOpt("nnLen", 300);
   }
   return req;
 }

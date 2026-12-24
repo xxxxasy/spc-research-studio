@@ -585,6 +585,33 @@ def find_tables(pages: List[str]) -> List[Dict[str, Any]]:
     return out
 
 
+_ARL_WORDS = r"(?:ARLs?|CEDs?|average run lengths?|run lengths?|detection delays?)"
+
+
+def arl_measure_rules(full: str) -> str:
+    """零态 / 稳态 ARL：只看和 ARL（运行长度）写在一起的说法。
+
+    “steady-state limits”“asymptotic (steady-state) control limits”说的是控制限（EWMA 的渐近限），不是 ARL 口径，
+    不能因为全文出现 steady-state 就判稳态（g2-22：论文写 “occurs at time 1 (zero-state ARL)” 却被判成稳态）。
+    两种都和 ARL 写在一起时按出现次数多的取；一样多或都没有时，再看不带 ARL 的说法（去掉说控制限的），仍分不出就是 unknown。
+    """
+    def count(word: str, with_arl: bool) -> int:
+        st = rf"{word}[- ]state"
+        if with_arl:
+            pats = (rf"{st}\W{{0,3}}(?:\w+\W+){{0,2}}{_ARL_WORDS}", rf"{_ARL_WORDS}\W+(?:\w+\W+){{0,3}}?(?:in|under|at)?\W*(?:the\W+)?{st}")
+            return sum(len(re.findall(p, full, re.I)) for p in pats)
+        n = len(re.findall(st, full, re.I))
+        n -= len(re.findall(rf"{st}\)?\W{{0,3}}(?:\w+\W+){{0,1}}(?:control\W+)?limits?", full, re.I))
+        return max(0, n)
+    if re.search(r"(?:zero|steady)[- ]state\W+(?:and|or|as well as|/)\W+(?:the\W+)?(?:zero|steady)[- ]state", full, re.I):
+        return "unknown"          # 两种都报告：让人自己选
+    for with_arl in (True, False):
+        z, s_ = count("zero", with_arl), count("steady", with_arl)
+        if z != s_:
+            return "zero_state" if z > s_ else "steady_state"
+    return "unknown"
+
+
 def extract_rules(pages: List[str]) -> Dict[str, Any]:
     """不用 AI 的部分抽取：控制图、参数、ARL₀、重复次数、零态/稳态、表格。"""
     lines = _lines(pages)
@@ -600,7 +627,7 @@ def extract_rules(pages: List[str]) -> Dict[str, Any]:
     for _, ln in lines[:12]:
         if 15 <= len(ln) <= 220 and not re.search(r"arxiv|journal|vol\.|doi|http|©|copyright|received|preprint|^(table|fig)", ln, re.I) \
                 and len(_NUM_TOKEN.findall(ln)) <= 1:
-            meta["title"] = ln
+            meta["title"] = re.sub(r"^(?:title|paper title|题目|标题|论文题目)\s*[:：]\s*", "", ln, flags=re.I)   # 不带字段名（同 g4-06）
             break
     ym = re.search(r"\b(19[89]\d|20[0-4]\d)\b", front)
     if meta.get("arxiv"):
@@ -668,8 +695,7 @@ def extract_rules(pages: List[str]) -> Dict[str, Any]:
     elif re.search(r"lognormal|log-normal", full, re.I):
         dist = "lognormal"
     ac = "ar1" if re.search(r"AR\s*\(1\)|autoregressive", full, re.I) else "none"
-    measure = "steady_state" if re.search(r"steady[- ]state", full, re.I) else (
-        "zero_state" if re.search(r"zero[- ]state", full, re.I) else "unknown")
+    measure = arl_measure_rules(full)
     est = None
     if re.search(r"estimated (?:in-control )?parameters|phase\s*I\s+(?:sample|data|estimat)|parameters? (?:are|is) estimated", full, re.I):
         est = False

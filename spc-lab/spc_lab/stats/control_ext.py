@@ -16,7 +16,8 @@
     第一阶段 UCL = p(m−1)(n−1)/(mn−m−p+1)·F_α(p, mn−m−p+1)，第二阶段把 (m−1) 换成 (m+1)（式 11.19–11.20）。
   - 广义方差 |S| 图：E|S| = b₁|Σ|，Var|S| = b₂|Σ|²，
     b₁ = Π(n−i)/(n−1)^p，b₂ = Π(n−i)·[Π(n−j+2) − Π(n−j)]/(n−1)^{2p}（i, j = 1…p）；
-    CL = |S̄|，UCL/LCL = |S̄|/b₁·(b₁ ± 3√b₂)（式 11.27–11.28，LCL 截为 0）。
+    |Σ| 用 |Σ̂| = mean|Sᵢ|/b₁ 估计（估计用子组；无偏，Alt 1985），CL = b₁|Σ̂| = mean|Sᵢ|，
+    UCL/LCL = |Σ̂|·(b₁ ± 3√b₂)（式 11.27–11.28，LCL 截为 0）。
 稀有事件图（Benneyan 2001；Nelson 1994）
   - G 图：两次事件之间的机会数（几何分布，从 0 起），p̂ = 1/(ḡ+1)；概率限
     x_q = ln(1−q)/ln(1−p̂) − 1，CL 为中位数（q = 0.5），UCL/LCL 取 q = 1 − α/2、α/2，α = 2Φ(−3) = 0.0027；
@@ -484,6 +485,23 @@ def gv_constants(n: int, p: int) -> Tuple[float, float]:
     return b1, b2
 
 
+def gv_false_alarm(n: int, p: int, draws: int = 400_000) -> float:
+    """在控时单个子组的 |S| 落在 |Σ|(b₁ ± 3√b₂) 之外的概率（模拟，固定种子）。
+
+    (n−1)^p·|S|/|Σ| 与 p 个独立卡方 χ²(n−1), χ²(n−2), …, χ²(n−p) 的乘积同分布（Anderson 2003，定理 7.5.3），
+    所以不用模拟协方差阵；|S| 偏态，这个概率常比 3σ 限名义的 0.27% 大得多（n = 5、p = 3 时约 1.9%）。
+    """
+    b1, b2 = gv_constants(n, p)
+    rng = np.random.default_rng(20261224)
+    logp = np.zeros(draws)
+    for i in range(1, p + 1):
+        logp += np.log(rng.chisquare(n - i, draws))
+    v = np.exp(logp - p * math.log(n - 1))
+    hi = b1 + 3 * math.sqrt(b2)
+    lo = b1 - 3 * math.sqrt(b2)
+    return float(np.mean((v > hi) | (v < lo)))
+
+
 def multivariate_subgroups(X, names: Sequence[str], groups=None, size=None, alpha: float = ALPHA3,
                            phase1: Any = None, exclude: Optional[Sequence[int]] = None,
                            panels_wanted: Sequence[str] = ("t2", "gv")) -> Dict[str, Any]:
@@ -551,13 +569,18 @@ def multivariate_subgroups(X, names: Sequence[str], groups=None, size=None, alph
         b1, b2 = gv_constants(n, p)
         dets = np.array([np.linalg.det(c) for c in covs])
         detS = float(np.linalg.det(S))
-        cl = detS
-        u = detS / b1 * (b1 + 3 * math.sqrt(b2))
-        lo = max(0.0, detS / b1 * (b1 - 3 * math.sqrt(b2)))
+        # E|Sᵢ| = b₁|Σ|：|Σ| 用估计用子组的 |Sᵢ| 平均除以 b₁（无偏，Alt 1985；Montgomery 11.3.1 的 |S|/b₁ 指单个子组的 |S|）。
+        # 不能用合并协方差阵的行列式 |S̄_pooled| 除以 b₁：合并阵自由度 m(n−1)，E|S̄_pooled| ≈ |Σ|，再除以 b₁ 会把中心线和限都抬高约 1/b₁ 倍。
+        det_bar = float(np.mean(dets[base]))
+        sig_det = det_bar / b1
+        cl = det_bar
+        u = sig_det * (b1 + 3 * math.sqrt(b2))
+        lo = max(0.0, sig_det * (b1 - 3 * math.sqrt(b2)))
         hit = (dets > u) | (dets < lo)
         panels.append(_panel_custom("GV", "广义方差 |S|", "Generalized variance |S|", dets, cl, u, lo, lab, m_ph, hit,
                                     "|S| 超出 3σ 控制限", "|S| beyond the 3σ limits", exl))
-        est.update(b1=r(b1), b2=r(b2), det_S=r(detS))
+        est.update(b1=r(b1), b2=r(b2), det_S=r(det_bar), det_Sigma_hat=r(sig_det), det_S_pooled=r(detS),
+                   gv_false_alarm=r(gv_false_alarm(n, p), 5))
     return {"panels": panels, "estimates": est}
 
 

@@ -69,7 +69,7 @@ def _labels(ds, name: Any, what: str = "分组列") -> List[Any]:
     return [None if v == "" else v for v in col]
 
 
-def parse_points(v: Any, what: str = "剔除的点") -> List[int]:
+def parse_points(v: Any, what: str = "剔除的点", field: Optional[str] = "exclude") -> List[int]:
     """“3, 7-9, 12” 或 [3, 7, 8] → 从 1 数的点号列表（去重排序）。"""
     if v in (None, "", []):
         return []
@@ -82,27 +82,27 @@ def parse_points(v: Any, what: str = "剔除的点") -> List[int]:
             if m:
                 a, b = int(m.group(1)), int(m.group(2))
                 if b < a or b - a > 5000:
-                    raise InputError(f"{what}的范围“{part}”无效")
+                    raise InputError(f"{what}的范围“{part}”无效", field=field)
                 out.extend(range(a, b + 1))
             elif part.isdigit():
                 out.append(int(part))
             else:
-                raise InputError(f"{what}只能写点的序号，如 3, 7-9")
+                raise InputError(f"{what}只能写点的序号，如 3, 7-9", field=field)
     elif isinstance(v, list):
         for x in v:
             try:
                 f = float(x)
             except (TypeError, ValueError):
-                raise InputError(f"{what}须为整数序号")
+                raise InputError(f"{what}须为整数序号", field=field)
             if not f.is_integer():
-                raise InputError(f"{what}须为整数序号")
+                raise InputError(f"{what}须为整数序号", field=field)
             out.append(int(f))
     else:
-        raise InputError(f"{what}格式无效")
+        raise InputError(f"{what}格式无效", field=field)
     if any(i < 1 for i in out):
-        raise InputError(f"{what}的序号从 1 开始")
+        raise InputError(f"{what}的序号从 1 开始", field=field)
     if len(out) > cc.MAX_POINTS:
-        raise InputError(f"{what}太多")
+        raise InputError(f"{what}太多", field=field)
     return sorted(set(out))
 
 
@@ -114,7 +114,7 @@ def _rules(req: Dict[str, Any]) -> Dict[str, Any]:
         tests = list(cc._tests(rules))
         params = RR.normalize_params(req.get("rule_params"), preset=rules if isinstance(rules, str) else None)
     except stats.StatsError as e:
-        raise InputError(str(e))
+        raise InputError(str(e), field=getattr(e, "field", None))     # field = R1_k 这样：网页贴到规则 1 的 k 框旁
     if not tests:
         raise InputError("至少选 1 条判异规则")
     return {"tests": tests, "params": params, "name": rules if isinstance(rules, str) else "custom"}
@@ -212,7 +212,7 @@ class _Ctx:
         sub_charts = SUBGROUPED | {"xbar_r", "xbar_s"}
         unit = "子组" if self.chart in sub_charts else "点"
         self.phase1 = None
-        if req.get("phase1") not in (None, "", 0):
+        if req.get("phase1") not in (None, ""):     # 0 也是填了：按下限 2 报错（g2-07），不当成没填
             self.phase1 = _num(req, "phase1", None, 2, cc.MAX_POINTS, int, label="用于估计控制限的点数（子组数）")
         known = req.get("limits_from", "auto")
         if known not in ("auto", "estimate", "known"):
@@ -221,12 +221,17 @@ class _Ctx:
         take = (lambda k: None) if known == "estimate" else (lambda k: _opt_float(req, k))
         self.mu, self.sigma, self.p0 = take("mu"), take("sigma"), take("p0")
         if self.sigma is not None and not self.sigma > 0:
-            raise InputError("已知标准差须大于 0")
+            raise InputError("已知标准差须大于 0", field="sigma")
         if known == "known" and self.chart in ("imr", "mr", "xbar_r", "xbar_s", "ewma", "cusum", "ma") and \
                 self.mu is None and self.sigma is None:
             raise InputError("选了“给定参数”，请至少填写已知均值或已知标准差")
         if known == "known" and self.chart in ("p", "np", "u", "c", "laney_p", "laney_u", "g") and self.p0 is None:
-            raise InputError("选了“给定参数”，请填写已知的不合格品率 / 平均缺陷数 / 事件概率")
+            raise InputError("选了“给定参数”，请填写已知的不合格品率 / 平均缺陷数 / 事件概率", field="p0")
+        # 已知参数的范围：不合格品率、事件概率在 0 和 1 之间，平均缺陷数大于 0（g2-05 / g2-09：以前报“平均不合格品率为 0 或 1”）
+        if self.p0 is not None and self.chart in ("p", "np", "laney_p", "g") and not 0 < self.p0 < 1:
+            raise InputError(("已知事件概率" if self.chart == "g" else "已知不合格品率 p₀") + "须在 0 和 1 之间（不含 0 和 1）", field="p0")
+        if self.p0 is not None and self.chart in ("u", "c", "laney_u") and not self.p0 > 0:
+            raise InputError("已知平均缺陷数须大于 0", field="p0")
         self.partial = req.get("partial", "drop")
         if self.partial not in ("drop", "include"):
             raise InputError("不完整子组的处理须为 drop 或 include")
@@ -257,7 +262,7 @@ class _Ctx:
         if self.chart in VARIABLE and req.get("transform") not in (None, "", "none"):
             lam = _opt_float(req, "lambda")
             if lam is not None and not -5 <= lam <= 5:
-                raise InputError("λ 须在 −5 到 5 之间")
+                raise InputError("λ 须在 −5 到 5 之间", field="lambda")
             self.x, self.transform = _transform(self.x, req.get("transform"), lam)
         if self.chart in ("t2", "gv"):
             cols = req.get("columns")
@@ -288,7 +293,9 @@ class _Ctx:
             elif self.chart == "c":
                 self.sizes = None
             else:
-                v = _num(req, "size", 0, 1, 1e9, label="样本量（检验单位数）" if self.chart in ("u", "laney_u") else "样本量")
+                # P / NP 图的样本量是件数，须为整数（g2-09：2.5 以前报“不合格品数不能大于样本量”）；U 图的检验单位数可以是小数
+                v = _num(req, "size", 0, 1, 1e9, int if self.chart in ("p", "np", "laney_p") else float,
+                         label="样本量（检验单位数）" if self.chart in ("u", "laney_u") else "样本量")
                 if not v:
                     raise InputError("请填写样本量，或选择一列样本量")
                 self.sizes = float(v)

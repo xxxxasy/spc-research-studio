@@ -70,9 +70,35 @@ function fieldLabel(e) {
   if (!t && e.getAttribute) t = e.getAttribute("aria-label") || e.getAttribute("title") || "";
   return String(t).replace(/[（(].*$/s, "").replace(/[:：]\s*$/, "").trim();
 }
+// 框里的内容读不成数字：type=number 的框里打了“1e”这类浏览器认不成数字的字符时 validity.badInput 为真、value 读出来是空串；
+// 文字框里填了 abc。这两种都不能当成“没填”按默认值照算（g2-06）。
+function numBad(e) {
+  if (!e) return false;
+  if (e.validity && e.validity.badInput) return true;
+  const v = String(e.value ?? "").trim().replace("−", "-");
+  return v !== "" && !Number.isFinite(Number(v));
+}
+function numBadError(e, label) {
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  const name = label || fieldLabel(e);
+  const err = new Error(name ? (en ? `“${name}” must be a number` : `“${name}”须填数字`) : (en ? "This box must be a number" : "这个框须填数字"));
+  if (e && e.id) err.field = e.id;
+  err.input = e;
+  return err;
+}
+// 选填的数字框（计算时用）：空着用 def；填了读不成数字就报“须填数字”并贴到框旁；框藏着（这次用不到）时不检查。
+// 只在实时预览里用、不想报错的地方仍用 numIn。
+function numOpt(id, def, label) {
+  const e = typeof id === "string" ? $(id) : id;
+  if (!e) return def;
+  if (numBad(e)) { if (fieldHidden(e)) return def; throw numBadError(e, label); }
+  const v = String(e.value ?? "").trim().replace("−", "-");
+  return v === "" ? def : Number(v);
+}
 function numReq(id, def, label) {
   const e = typeof id === "string" ? $(id) : id;
   if (!e) return def;
+  if (numBad(e) && !fieldHidden(e)) throw numBadError(e, label);
   const v = String(e.value ?? "").trim().replace("−", "-");
   if (v !== "") return Number(v);
   if (fieldHidden(e)) return def;

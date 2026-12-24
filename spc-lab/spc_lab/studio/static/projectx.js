@@ -62,8 +62,9 @@ function pxResults() {
 }
 
 // ---------------------------------------------------------------- 组装项目内容
-async function pxBuildProject() {
-  const data = await post("/api/project/export", {});
+// opts.full：内置示例也写全部数据（项目 ZIP 要带 CSV）；默认项目文件里内置示例只写引用，打开时用本机那份（g4-05）
+async function pxBuildProject(opts = {}) {
+  const data = await post("/api/project/export", opts.full ? {} : { examples: "ref" });
   let extras = { methods: [], papers: [] };
   try { extras = await post("/api/project/extras", {}); } catch (e) { /* 读不到就不带 */ }
   const hooks = {};
@@ -148,7 +149,12 @@ async function pxOpen(file, btn, msg) {
       if (codeSkipped) parts.push(pxT(`${codeSkipped} 个代码写的统计量没有放回`, `${codeSkipped} code statistics not restored`));
       if ((p.restored || []).length) parts.push(pxT(`放回 ${p.restored.length} 篇论文初稿`, `${p.restored.length} paper drafts restored`));
     }
+    const same = (r.same_data || []).length, ren = r.renamed || [];
+    if (same) parts.push(pxT(`${same} 份数据集本机已有完全相同的一份，直接用本机那份（没有重复放）`, `${same} datasets already exist here with identical contents and were reused (not duplicated)`));
+    if (ren.length) parts.push(pxT(`${ren.length} 份和本机已有的数据集同名但内容不同，放回时改了名：${ren.map(x => `“${x.from}”→“${x.to}”`).join("、")}`,
+                                   `${ren.length} datasets share a name with different data here and were renamed: ${ren.map(x => `“${x.from}” → “${x.to}”`).join(", ")}`));
     let text = parts.join(pxT("，", ", ")) + pxT("。在各页点计算按钮即可按原设置重算。", ". Click the compute button on each page to recompute with the same settings.");
+    if ((r.warnings || []).length) text += " " + r.warnings.join(pxT("；", "; "));
     const errs = [...(r.errors || []), ...(extra ? [...(extra.methods.errors || []), ...(extra.papers.errors || [])] : []), ...(extraErr ? [extraErr] : [])];
     if (errs.length) text += " " + pxT("有的内容没能放回：", "Some items could not be restored: ") + errs.join(pxT("；", "; "));
     pxSay(msg, text, errs.length ? "err" : "ok");
@@ -200,7 +206,7 @@ async function pxZip(btn, msg, opts = {}) {
   if (btn) btn.disabled = true;
   try {
     pxSay(msg, pxT("正在收集项目内容…", "Collecting the project…"));
-    const project = await pxBuildProject();
+    const project = await pxBuildProject({ full: true });
     const figs = pxCollectFigures();
     const dpi = typeof repDpi === "function" ? repDpi() : 300, width = typeof repWidth === "function" ? repWidth() : 16;
     const figures = [];

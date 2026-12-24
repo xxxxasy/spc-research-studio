@@ -295,17 +295,17 @@ function optPair(a, b) { const x = $(a).value, y = $(b).value; return x !== "" &
 
 function optRequest() {
   const methods = OPT_METHODS.filter(m => $("optM_" + m).checked);
-  const req = { problem: $("optProblem").value, methods, budget: numIn("optBudget", 400), seed: numIn("optSeed", 1) };
+  const req = { problem: $("optProblem").value, methods, budget: numOpt("optBudget", 400), seed: numOpt("optSeed", 1) };
   if (req.problem === "statistical") {
     Object.assign(req, { chart: $("optChart").value, delta: numReq("optDelta"), arl0: numReq("optArl0") });   // 空框不当成 0
-    if ($("optDeltaHi").value !== "") req.delta_hi = +$("optDeltaHi").value;
+    const dh = numOpt("optDeltaHi", undefined); if (dh !== undefined) req.delta_hi = dh;
     const b1 = optPair("optB1lo", "optB1hi"), b2 = optPair("optB2lo", "optB2hi");
     if (b1) req.bounds1 = b1; if (b2) req.bounds2 = b2;
     if ($("optVerify").checked) req.verify = 2000;
   } else {
     req.params = {};
     OPT_ECON_KEYS.forEach(k => { const v = $("optE_" + k).value; if (v !== "") req.params[k] = +v; });
-    req.n_max = numIn("optNmax", 30);
+    req.n_max = numOpt("optNmax", 30);
     req.econ_chart = $("optEconChart").value;
     const hr = optPair("optHlo", "optHhi"), lr = optPair("optLlo", "optLhi");
     if (hr) req.h_range = hr;
@@ -314,8 +314,8 @@ function optRequest() {
       const p1 = optPair("optP1lo", "optP1hi"), p2 = optPair("optP2lo", "optP2hi");
       if (p1) req.p1_range = p1; if (p2) req.p2_range = p2;
     }
-    if ($("optMinArl0").value !== "") req.min_arl0 = +$("optMinArl0").value;
-    if ($("optMaxArl1").value !== "") req.max_arl1 = +$("optMaxArl1").value;
+    const mn = numOpt("optMinArl0", undefined); if (mn !== undefined) req.min_arl0 = mn;
+    const mx = numOpt("optMaxArl1", undefined); if (mx !== undefined) req.max_arl1 = mx;
   }
   return req;
 }
