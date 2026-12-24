@@ -420,6 +420,12 @@ console.log(JSON.stringify({ first, second }));
             self.assertNotIn("navextra", read(f))
             self.assertNotIn("navmore", read(f))
 
+    def test_change_settings_button_stays_usable_on_stale_result(self):
+        """结果过期时“改设置”仍可点（不归到导出按钮里一起停用），否则收起的设置栏打不开"""
+        js = (STATIC / "resultstate.js").read_text(encoding="utf-8")
+        body = js[js.index("function isExport(b) {"):js.index("function syncButtons(u) {")]
+        self.assertLess(body.index('contains("setbtn")) return false'), body.index("rsoff) return true"))
+
     def test_home_auto_figures_skip_undrawable_data_without_failed_request(self):
         """首页自动挑图：一列全相同的数据画不了，返回原因而不是请求出错；正常数据的结果和不带这个选项时一样"""
         import numpy as np

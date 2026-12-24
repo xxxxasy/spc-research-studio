@@ -210,6 +210,7 @@ const ResultState = (() => {
   const EXPORT_RE = /CSV|LaTeX|TeX|SVG|PNG|PDF|JSON|Word|导出|下载|复制|图片|加入报告|加入分析记录|Export|Download|Copy/i;
   const exportButtons = (root) => [...root.querySelectorAll("button")].filter(isExport);
   function isExport(b) {
+    if (b.classList.contains("setbtn")) return false;   // “改设置”不是导出：旧结果时也要能点，否则设置栏收起后就打不开了
     if (b.dataset && b.dataset.rsoff) return true;
     if (b.classList.contains("linkish") || b.classList.contains("rs-rerun") || (b.closest && b.closest(".rsbar"))) return false;
     if (b.closest && b.closest(".repbar")) return true;
