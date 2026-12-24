@@ -397,6 +397,14 @@ $("tfSub").onclick = () => {
 };
 
 onDatasets(renderDatasetList);
+// 正在预览的数据集从列表里没了（别处删掉的，例如“问 AI”确认删除）：清掉预览，免得之后还去请求它（g1-24）
+onDatasets(list => {
+  if (previewId && !list.some(d => d.id === previewId)) {
+    previewId = null;
+    const out = $("dsPreview"); if (out) out.innerHTML = "";
+    const tf = $("tfPanel"); if (tf) tf.classList.add("hidden");
+  }
+});
 
 
 // “用它分析”：只把目标页的数据集下拉框切到这份数据（别的页面的设置和结果不动），再打开选中的页面
