@@ -197,10 +197,18 @@ def url_for(port: int) -> str:
     return f"http://127.0.0.1:{port}/"
 
 
+# 访问本机控制台（127.0.0.1）不走系统代理：设了代理的电脑上，代理那边认不出本机地址，或要先绕一圈才失败
+_LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+
+
+def _local_open(req: Any, timeout: float) -> Any:
+    return _LOCAL.open(req, timeout=timeout)
+
+
 def console_build(url: str, timeout: float = 0.6) -> Optional[str]:
     """这个地址上运行的是 SPC 科研控制台时返回它的网页版本指纹（旧版本没有指纹时返回 ""）；不是控制台返回 None。"""
     try:
-        with urllib.request.urlopen(url, timeout=timeout) as r:
+        with _local_open(url, timeout=timeout) as r:
             if r.status == 200 and (r.headers.get("Server") or "").startswith("SPCConsole"):
                 return r.headers.get("X-SPC-Build") or ""
     except (OSError, ValueError, urllib.error.URLError):
@@ -656,7 +664,7 @@ def run_control_window(url: str, stop: threading.Event, lang: str = "zh") -> boo
 
 # ---------------------------------------------------------------------------- 自检（打包后在 CI 里运行）
 def _get_json(url: str) -> Any:
-    with urllib.request.urlopen(url, timeout=10) as r:
+    with _local_open(url, timeout=10) as r:
         return json.loads(r.read().decode("utf-8"))
 
 
@@ -671,7 +679,7 @@ def save_bridge_check(url: str, step: Any) -> bool:
     public = [n for n in dir(api) if not n.startswith("_")]
     ok &= step("保存桥：窗口接口只公开 save_file / open_in_browser",
                callable(getattr(api, "save_file", None)) and set(public) == {"save_file", "open_in_browser"}, ", ".join(public))
-    with urllib.request.urlopen(url + "static/common.js", timeout=10) as r:
+    with _local_open(url + "static/common.js", timeout=10) as r:
         js = r.read().decode("utf-8", "replace")
     ok &= step("保存桥：网页脚本先用 pywebview.api.save_file、再用 /api/desktop/save",
                "pywebview.api.save_file" in js and "/api/desktop/save" in js)
@@ -681,7 +689,7 @@ def save_bridge_check(url: str, step: Any) -> bool:
     req = urllib.request.Request(url + "api/desktop/save", method="POST", headers={"Content-Type": "application/json"},
                                  data=json.dumps({"filename": "自检.txt", "data_b64": base64.b64encode(body).decode()}).encode())
     try:
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with _local_open(req, timeout=10) as r:
             res = json.loads(r.read().decode("utf-8"))
         p = Path(res.get("path") or "")
         good = bool(res.get("ok")) and p.is_file() and p.read_bytes() == body
@@ -747,9 +755,9 @@ def self_test(report: Optional[str] = None) -> int:
         step("接口 /api/presets", bool(presets.get("presets")), f"{len(presets.get('presets') or [])} 个预设")
         lst = _get_json(url + "api/data/list")
         step("接口 /api/data/list", len(lst.get("datasets") or []) >= 1, f"{len(lst.get('datasets') or [])} 份数据")
-        with urllib.request.urlopen(url + "static/common.js", timeout=10) as r:
+        with _local_open(url + "static/common.js", timeout=10) as r:
             step("网页文件 /static/common.js", r.status == 200 and len(r.read()) > 1000)
-        with urllib.request.urlopen(url, timeout=10) as r:
+        with _local_open(url, timeout=10) as r:
             step("首页", r.status == 200 and b"<html" in r.read().lower())
         save_bridge_check(url, step)
         out["ok"] = all(s["ok"] for s in out["steps"])

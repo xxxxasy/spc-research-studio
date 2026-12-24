@@ -14,6 +14,7 @@ import logging
 import os
 import secrets
 import threading
+import socketserver
 import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -433,6 +434,15 @@ class Server(ThreadingHTTPServer):
     # 排队等待接受的连接数：默认 5 时同时来二三十个请求（例如并发的扫描、查询任务进度）会有连接被直接重置
     request_queue_size = 128
     daemon_threads = True
+
+    def server_bind(self) -> None:
+        """和标准库一样绑定端口，但不用 socket.getfqdn 反查 127.0.0.1 的主机名：
+        有的 Mac 上这一步走 DNS、要等 35 秒才超时（启动时什么都不显示），还可能弹“查找本地网络设备”的系统提示。
+        server_name 只是记录，控制台用不到，直接记成监听的地址。"""
+        socketserver.TCPServer.server_bind(self)
+        host, port = self.server_address[:2]
+        self.server_name = str(host)
+        self.server_port = port
 
 
 def make_server(port: int = 8765, launch_token: Optional[str] = None) -> ThreadingHTTPServer:
