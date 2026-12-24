@@ -211,7 +211,8 @@ def test_kb_upload_cards(ui, rec):
         t.get_by_role("button", name="新建卡片").click()
         v = t.locator("#kbViewer")
         expect(v.get_by_role("heading", name="新建卡片")).to_be_visible()
-        g = lambda lab: v.locator("div").filter(has=ui.page.locator("label", has_text=lab)).locator("input").first
+        # 卡片表单的 label 没有 for、也不包住输入框（见发现 g4-xx），只能按“标签后面紧跟的输入框”找
+        g = lambda lab: v.locator(f"xpath=.//label[starts-with(normalize-space(.), '{lab}')]/following-sibling::input[1]").first
         g("编号（arXiv").fill("g4-2024-lambda")
         g("题目").fill("G4 card with a formula: EWMA with $\\lambda = 0.1$")
         g("作者").fill("Tester, G4; " + "Very Long Author Name " * 12)
@@ -251,7 +252,8 @@ def test_kb_upload_cards(ui, rec):
     def edit_cancel_save():
         v = t.locator("#kbViewer")
         v.get_by_role("button", name="编辑", exact=True).click()
-        g = lambda lab: v.locator("div").filter(has=ui.page.locator("label", has_text=lab)).locator("input").first
+        # 卡片表单的 label 没有 for、也不包住输入框（见发现 g4-xx），只能按“标签后面紧跟的输入框”找
+        g = lambda lab: v.locator(f"xpath=.//label[starts-with(normalize-space(.), '{lab}')]/following-sibling::input[1]").first
         ui.check(g("编号（arXiv").get_attribute("readonly") is not None, "编辑已有卡片时编号还能改")
         g("题目").fill("G4 changed but cancelled")
         v.get_by_role("button", name="取消", exact=True).click()

@@ -8,6 +8,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import time
 import struct
 import zipfile
 from pathlib import Path
@@ -56,6 +57,18 @@ def draw_cc(ui, name, col="厚度"):
     expect(t.locator("#ccOut .figure svg").first).to_be_visible(timeout=30000)
     return t
 
+
+
+def saw_saved(ui, loc, timeout_ms=10000) -> bool:
+    """等“已保存”提示（软检查）：没看到时记一条问题，但等保存请求结束后照常往下测，免得后面的检查全跟着失败。"""
+    t0 = time.time()
+    while time.time() - t0 < timeout_ms / 1000:
+        if "已保存" in msg_text(loc):
+            return True
+        ui.page.wait_for_timeout(200)
+    ui.page.wait_for_load_state("networkidle")
+    ui.check(False, f"点了以后 {timeout_ms // 1000} 秒内没看到“已保存”提示（提示框现在是“{msg_text(loc)[:60]}”）")
+    return False
 
 def test_diagram(ui, rec):
     """绘图：模板、模板库、主题、写法说明、节点和箭头计数、写错时旧图标旧、导出、加入报告"""
@@ -116,7 +129,7 @@ def test_diagram(ui, rec):
         edges = 5
         ui.check(f"{nodes} 个节点" in m and f"{edges} 条箭头" in m, f"提示“{m}”，自己数：{nodes} 个节点、{edges} 条箭头")
         svg = t.locator("#diagOut svg").first
-        txt = svg.inner_text() if svg.count() else ""
+        txt = svg.text_content() if svg.count() else ""
         for lab in ("开始", "判断", "数据库", "圆角", "是", "否"):
             ui.check(lab in txt, f"图里没有“{lab}”")
         return m
@@ -134,7 +147,8 @@ def test_diagram(ui, rec):
             ui.check(note.count() > 0, f"文字写错没能重画时，上一张图没有标“旧图”：{m}")
             ui.check(all(dis) if dis else True, f"旧图下面的导出 / 加入报告按钮还能点：{dis}")
         return f"提示：{m[:80]}；旧图提示 {note.count()}；按钮不可点 {sum(dis)}/{len(dis)}"
-    rec.step(["H280"], PD, "把图的内容改成写错的文字", "报错说明哪里错；上一张图标“旧图”，图的导出和“加入报告”不可点", stale_on_error)
+    rec.step(["H280"], PD, "把图的内容改成写错的文字", "报错说明哪里错；上一张图标“旧图”，图的导出和“加入报告”不可点", stale_on_error,
+             expect_err=r"/api/diagram")
 
     def export_and_report():
         box = t.get_by_label("图的内容（每行一句）")
@@ -143,11 +157,15 @@ def test_diagram(ui, rec):
         fig = t.locator("#diagOut .figure").first
         out = []
         for lab in ("SVG", "PNG", "PDF"):
-            b = fig.get_by_role("button", name=re.compile(lab))
+            b = fig.get_by_role("button", name=re.compile(r"导出|Export"))
             if not b.count():
-                ui.check(False, f"图上没有 {lab} 下载按钮")
+                ui.check(False, f"图上没有“导出 ▾”按钮")
                 continue
-            p = download(ui, lambda: b.first.click(), f"绘图{lab}")
+
+            def pick(lab=lab):
+                b.first.click()
+                ui.page.get_by_role("menuitem", name=re.compile("^" + lab)).first.click()
+            p = download(ui, pick, f"绘图{lab}")
             head = p.read_bytes()[:8]
             ok = {"SVG": b"<" in head or b"<?xml" in head, "PNG": head.startswith(b"\x89PNG"), "PDF": head.startswith(b"%PDF")}[lab]
             ui.check(ok, f"{lab} 文件内容不对：{head!r}")
@@ -363,7 +381,7 @@ def test_paper(ui, rec, fakeai):
         lbl(box, "语言").select_option("zh")
         ui.check("有未保存的修改" in box.inner_text(), "改了标题后没有提示“有未保存的修改”")
         box.get_by_role("button", name="保存", exact=True).first.click()
-        expect(box.locator(".msg").first).to_contain_text("已保存", timeout=10000)
+        saw_saved(ui, box.locator(".msg").first, 10000)
         opts = lbl(box, "论文").locator("option").all_inner_texts()
         ui.check(any("G4 测试论文" in o for o in opts), f"论文下拉框里没有新论文：{opts}")
         return f"{opts}"
@@ -406,7 +424,7 @@ def test_paper(ui, rec, fakeai):
         ui.check(nums == ["式 1", "表 1", "图 1"], f"块的编号是 {nums}，应为 式 1、表 1、图 1")
         ui.check(ui.page.title() not in ("pwned", "pwned2"), "图里夹带的脚本在论文页运行了")
         box.get_by_role("button", name="保存", exact=True).first.click()
-        expect(box.locator(".msg").first).to_contain_text("已保存", timeout=10000)
+        saw_saved(ui, box.locator(".msg").first, 10000)
         return f"{n} 个块；编号 {nums}"
     rec.step(["F0867", "F0869", "F0870", "F0871", "F0872"], PA, "“方法”章改章节标题，依次加段落（含交叉引用）、公式（编号键 eq:g4-eq）、表格（表题、表格文字）、图（选一个夹带脚本的 SVG）、引用，保存", "块按类型编号 式 1 / 表 1 / 图 1；SVG 里的脚本不运行；保存成功", blocks)
 
@@ -448,14 +466,14 @@ def test_paper(ui, rec, fakeai):
         expect(sel.locator("option").nth(1)).to_be_attached(timeout=10000)
         select_by_text(sel, "EWMA")
         tools.get_by_role("button", name="从“方法设计”填入").click()
-        expect(tools.locator(".msg").first).to_contain_text("已保存", timeout=20000)
+        saw_saved(ui, tools.locator(".msg").first, 20000)
         n_method = box.locator(".paper-block").count()
         # 先在质量控制图页画 I-MR，再填入统计分析结果
         draw_cc(ui, name)
         go(ui, "论文初稿")
         tools = box.locator("#paperTools")
         tools.get_by_role("button", name="从“统计分析”结果填入").click()
-        expect(tools.locator(".msg").first).to_contain_text("已保存", timeout=20000)
+        saw_saved(ui, tools.locator(".msg").first, 20000)
         tables = box.locator(".paper-block").filter(has_text="中心线")
         tx = tables.last.locator("textarea").input_value() if tables.count() else ""
         mm = re.search(r"中心线（均值）\s*\|\s*([-\d.]+)", tx)

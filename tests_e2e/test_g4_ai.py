@@ -94,6 +94,14 @@ def tools(*spec):
 def test_ai_settings_and_chat(ui, rec, fakeai, console):
     """AI 助手：服务 / 地域 / 模型列表 / 保存 / 测试连接 / 换地址后的密钥 / 记住与明文 / 忘记密钥 / 缓存；对话、工具调用和报错"""
     t = ai_tab(ui)
+    # 整个测试会话第一次打开控制台约 4 秒后会弹“要自动检查更新吗？”：先等它出来并像用户一样关掉，免得挡住后面的勾选
+    dlg = ui.page.get_by_role("dialog", name=re.compile("要自动检查更新吗|Check for updates automatically"))
+    try:
+        dlg.wait_for(state="visible", timeout=7000)
+        dlg.get_by_role("button", name=re.compile("^(不用，我自己检查|No, I'll check myself)$")).click()
+        dlg.wait_for(state="hidden", timeout=5000)
+    except Exception:   # noqa: BLE001 —— 已经被别的用例关掉了
+        pass
 
     def providers():
         sel = t.get_by_label("服务", exact=True)
