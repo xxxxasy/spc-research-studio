@@ -19,11 +19,13 @@ function alFlags(r) {
 function alStatPlot(r) {
   const W = 760, H = 250, L = 66, R = 20, T = 18, B = 34, n = r.stat.length;
   const fin = r.stat.filter(Number.isFinite);
-  const lo0 = Math.min(0, r.lower ?? 0, ...fin), hi0 = Math.max(r.limit, ...fin);
+  // 纵轴最高截在 4 倍控制限（和多图对比页一样）：单个特别大的值不再把控制限附近压扁；超出的点画在顶端
+  const top = Math.max(...fin), cap = r.limit > 0 ? 4 * r.limit : Infinity, clipped = top > cap;
+  const lo0 = Math.min(0, r.lower ?? 0, ...fin), hi0 = Math.max(r.limit, Math.min(top, cap));
   const pad = (hi0 - lo0 || 1) * 0.05;
   const yt = msaTicks(lo0 - (lo0 < 0 ? pad : 0), hi0 + pad, 4), lo = yt.lo, hi = yt.hi;
   const xt = msaTicks(1, n, 6); xt.ticks = xt.ticks.filter(v => v >= 1 && v <= n);
-  const X = i => L + (W - L - R) * (n === 1 ? 0.5 : i / (n - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
+  const X = i => L + (W - L - R) * (n === 1 ? 0.5 : i / (n - 1)), Y = v => T + (H - T - B) * (1 - (Math.min(v, hi) - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   msaAxes(svg, v => X(v - 1), Y, yt, { W, H, L, R, T, B, xt, xlab: "行", ylab: { t2: "T²", shewhart: "z", ewma: "EWMA", cusum: "CUSUM" }[r.method] || "" });
   if (typeof Plates !== "undefined") { Plates.zoneRect(svg, L, T, W - L - R, Y(r.limit) - T, "zoneout"); if (Number.isFinite(r.lower)) Plates.zoneRect(svg, L, Y(r.lower), W - L - R, H - B - Y(r.lower), "zoneout"); }
@@ -60,6 +62,11 @@ function alStatPlot(r) {
   svg.append(svgEl("circle", { cx: X(r.alarm), cy: ya, r: 5, fill: "none", stroke: "var(--bad)", "stroke-width": 2 }));
   const right = X(r.alarm) > W - R - 90;
   const ta = svgEl("text", { x: X(r.alarm) + (right ? -8 : 8), y: Math.max(T + 26, ya - 8), "text-anchor": right ? "end" : "start", class: "lbl", fill: "var(--bad)" }); ta.textContent = `报警 ${r.alarm_label}`; svg.append(ta);
+  if (clipped) {
+    const tc = svgEl("text", { x: W - R - 4, y: T + 12, "text-anchor": "end", class: "lbl", fill: "#6b7a71" });
+    tc.textContent = isEn() ? `axis cut at 4 × limit; highest value ${optTk(top)} drawn at the top` : `纵轴截在 4 倍控制限，最大值 ${optTk(top)} 画在顶端`;
+    svg.append(tc);
+  }
   return svg;
 }
 
@@ -199,6 +206,7 @@ function renderAlarm(r, out) {
         s.label, `${s.row_labels[0]}–${s.row_labels[1]}`, s.similarity, ...s.shift_sd]), { digits: 3 }));
     } else out.append(el("p", { class: "small" }, "标签列里没有可比对的历史故障段（需要连续至少 3 行相同的非正常标签）。"));
   }
+  [r.similar_check, r.similar_check_groups].forEach(sc => { const b = alSelfCheckTable(sc, en); if (b) out.append(b); });
   // 解释下一次报警
   const next = alNextAfter(r);
   if (next && out.id === "alOut") {
@@ -223,7 +231,49 @@ function alRequest() {
   if ($("alAlarm").value) req.alarm = +$("alAlarm").value;
   else if ($("alAfter").value) req.after = +$("alAfter").value;
   if ($("alLabel").value) req.label = $("alLabel").value;
+  alSimOpts(req);
   return req;
+}
+
+// 旧故障比对的自检和机理大类（G3）：接口 explain_alarm 的 similar_check、label_groups
+function alSimOpts(req) {
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  const chk = $("alSimCheck"), ta = $("alGroups");
+  const text = ta ? ta.value.trim() : "";
+  if (!req.label) {
+    if ((chk && chk.checked) || text) { const e = new Error(en ? "The self-check and mechanism groups need a fault-log column: choose one first." : "旧故障自检和机理大类要用历史故障记录列：请先选这一列。"); e.field = "alLabel"; throw e; }
+    return;
+  }
+  if (chk && chk.checked) req.similar_check = true;
+  if (text) {
+    const groups = {};
+    text.split(/\n+/).forEach((line, i) => {
+      const s = line.trim(); if (!s) return;
+      const m = s.match(/^(.+?)\s*[=＝:：]\s*(.+)$/);
+      if (!m) { const e = new Error(en ? `Mechanism groups, line ${i + 1}: write it as “label = group”.` : `机理大类第 ${i + 1} 行：请写成“标签 = 大类”。`); e.field = "alGroups"; throw e; }
+      groups[m[1].trim()] = m[2].trim();
+    });
+    req.label_groups = groups;
+  }
+}
+
+function alSelfCheckTable(sc, en) {
+  if (!sc) return null;
+  const lv = sc.level === "group" ? (en ? "mechanism group" : "机理大类") : (en ? "label" : "标签");
+  const box = el("div");
+  box.append(el("h3", {}, en ? `Self-check on past faults (${lv} level, leave one out)` : `旧故障自检（按${lv}，留一法）`));
+  if (!sc.checked) {
+    box.append(el("p", { class: "small" }, en ? `Not checked: ${sc.n_cases} recorded segments, need at least 2 segments with 2 different ${lv}s.` : `没有做自检：只有 ${sc.n_cases} 段记录，至少要 2 段、2 种不同的${lv}。`));
+    return box;
+  }
+  const pc = v => v == null ? "—" : (100 * v).toFixed(1) + "%";
+  box.append(el("p", { class: "small" }, en
+    ? `Each recorded segment was treated as a new alarm and matched against the others: ${sc.correct} of ${sc.n_cases} right (${pc(sc.accuracy)}); always guessing the most common ${lv} “${sc.majority_label}” gets ${sc.majority_correct} (${pc(sc.majority_accuracy)}); paired sign test p = ${sc.p_vs_majority}.`
+    : `每段旧故障都当作一次新报警，用其余各段去判：${sc.n_cases} 段判对 ${sc.correct} 段（${pc(sc.accuracy)}）；总猜最常见的${lv}「${sc.majority_label}」能对 ${sc.majority_correct} 段（${pc(sc.majority_accuracy)}）；配对符号检验 p = ${sc.p_vs_majority}。`));
+  const per = sc.per_label || {};
+  box.append(table([en ? (sc.level === "group" ? "Group" : "Label") : lv, en ? "Segments" : "段数", en ? "Right" : "判对"],
+    Object.keys(per).map(k => [k, per[k].n, per[k].correct])));
+  return box;
 }
 
 async function alRun() {

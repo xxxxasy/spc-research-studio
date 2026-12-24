@@ -193,10 +193,10 @@ def _reduce(f, args):
 
 class _Ctx:
     """求值环境。向量模式：cols[j] 为整列数组；标量模式：X[t][j] 为第 t 期取值。"""
-    __slots__ = ("cols", "X", "t", "noise")
+    __slots__ = ("cols", "X", "t", "noise", "hist")
 
     def __init__(self):
-        self.cols, self.X, self.t, self.noise = None, None, 0, 0.0
+        self.cols, self.X, self.t, self.noise, self.hist = None, None, 0, 0.0, None
 
 
 def _compile(node: ast.AST, index: Dict[str, int], own_noise: set, scalar: bool):
@@ -225,7 +225,8 @@ def _compile(node: ast.AST, index: Dict[str, int], own_noise: set, scalar: bool)
                 return c.X[r][j] if r >= 0 else 0.0
             return f
         if lag:
-            raise CausalError("内部错误：静态求值中出现滞后项")
+            # 向量模式里的滞后项只在“多条路径并行逐期推进”（SemBatch）时出现：hist(j, lag) 给出各条路径 lag 期前的值
+            return lambda c: c.hist(j, lag)
         return lambda c: c.cols[j]
     if isinstance(node, ast.BinOp):
         a, b = _compile(node.left, index, own_noise, scalar), _compile(node.right, index, own_noise, scalar)

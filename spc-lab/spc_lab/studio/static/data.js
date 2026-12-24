@@ -147,6 +147,7 @@ async function preview(id) {
   const ds = DATASETS.find(d => d.id === id);
   $("tfPanel").classList.toggle("hidden", !ds);
   if (ds) { $("tfCols").innerHTML = ""; ds.columns.forEach(c => $("tfCols").append(el("option", { value: c }, c))); }
+  if (ds && $("tfGroup")) columnSelect($("tfGroup"), ds, { kind: "all", allowNone: true, noneText: zhEn("（不分组）", "(no groups)") });
   const out = $("dsPreview"); out.innerHTML = "";
   try {
     const r = await post("/api/data/preview", { dataset: id, limit: 100 });
@@ -399,12 +400,18 @@ async function transform(op, extra = {}) {
   const columns = [...$("tfCols").selectedOptions].map(o => o.value);
   try {
     const r = await post("/api/data/transform", { dataset: previewId, op, columns, ...extra });
-    setDatasets(r.datasets); msg.textContent = `已生成“${r.dataset.name}”：${r.note}。`; preview(r.dataset.id);
+    setDatasets(r.datasets); msg.textContent = zhEn(`已生成“${r.dataset.name}”：${r.note}。`, `Created “${r.dataset.name}”: ${r.note_en || r.note}.`); preview(r.dataset.id);
   } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
 }
 $("tfSelect").onclick = () => transform("select");
 $("tfDrop").onclick = () => transform("dropna");
 $("tfStack").onclick = () => transform("stack");
+// 一阶差分（G1）：所选数值列本行减上一行；可按组，每组删第一行；结果说明里写明删了哪几行
+if ($("tfDiff")) $("tfDiff").onclick = () => {
+  const extra = { keep: !!($("tfKeep") && $("tfKeep").checked) };
+  if ($("tfGroup") && $("tfGroup").value) extra.group = $("tfGroup").value;
+  transform("diff", extra);
+};
 $("tfSub").onclick = () => {
   let size;
   try { size = numReq("tfSize"); } catch (e) { const m = $("tfMsg"); m.className = "msg err"; m.textContent = e.message; return; }
@@ -697,6 +704,9 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "按设定的过程和故障生成一份数据集": "Generate a dataset from a process and a fault",
   "各页正在使用的数据集": "Datasets used by every page", "数据集": "Datasets",
   "整理当前数据集": "Tidy current dataset",
+  "一阶差分的分组列（可不选）": "Group column for differencing (optional)", "保留原列（差分放进新列“列名_diff”）": "Keep the original columns (differences go to new columns “name_diff”)",
+  "所选列做一阶差分": "First difference of selected columns", "本行减上一行；按组时在每组内做，每组的第一行没有上一行，删去": "Each row minus the previous one; with groups, within each group, and the first row of every group (no previous row) is dropped",
+  "（不分组）": "(no groups)",
   "内置数据集": "Built-in datasets", "真实公开数据，带出处和许可，即拿即用": "Real public data with source and license, ready to use",
   "系统自带的真实数据（美国 NIST 公有领域数据、NAB 的 MIT 许可数据），可以直接做研究、写进论文（请按“出处与引用”注明来源）。每份都写了用途和“怎么用”；点“载入”放进数据集列表，或直接点“用它分析…”“数据体检”。":
     "Real data shipped with the console (US NIST public-domain data, MIT-licensed NAB data) that you can use in research and papers (cite the source shown). Each has a purpose and a how-to; click Load, Analyse with…, or Health check.",

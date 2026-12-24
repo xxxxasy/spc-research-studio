@@ -36,6 +36,7 @@ function cmpFillCols(ds) {
   }
   // 程序自动选列不会触发 change：在这里按选中的列数同步目标 ARL₀（g3-03）
   cmpSyncTarget();
+  if (typeof cmpOptsSync === "function") cmpOptsSync(ds);   // 慢漂移补偿的列、参考数据（cmpopts.js）
 }
 
 // 带标签数据的目标 ARL₀ 默认值：只监控一列时 370，多列（多元）时 200；手动改过就不再自动换
@@ -61,10 +62,12 @@ function cmpRequest() {
     if (cols.includes(req.label)) bad("故障标签列也在监控列里：同一列不能既当标签又当监控变量。请在监控列里取消它。", "cmpCols");
     if (req.cause_column && cols.includes(req.cause_column)) bad("故障变量列也在监控列里：请在监控列里取消它。", "cmpCols");
     if (req.cause_column && req.cause_column === req.label) bad("故障变量列和故障标签列选了同一列：请另选一列。", "cmpCause");
+    if (typeof cmpLabeledOpts === "function") cmpLabeledOpts(req);   // 块长、样本外参考数据、慢漂移补偿、重新开始（cmpopts.js）
     return req;
   }
   const deltas = $("cmpDeltas").value.split(/[,，\s]+/).filter(Boolean).map(Number);
   if (!deltas.length || deltas.some(isNaN)) { const e = new Error(tr("偏移量请用逗号分隔的数字")); e.field = "cmpDeltas"; throw e; }
+  if (typeof cmpCausalRequest === "function") { const cq = cmpCausalRequest(deltas); if (cq) return cq; }   // 因果模型作为过程（cmpopts.js）
   const f = faultBase(true); if (f.type === "none") f.type = "mean_shift"; f.deltas = deltas;
   const [n_cal, n_val, n_oc] = { fast: [2000, 2000, 1000], ...SIZES }[$("cmpPrec").value];
   return { mode: "simulation", ...base(true), fault: f, n_cal, n_val, n_oc, window: numReq("cmpWindow"),
@@ -251,6 +254,7 @@ function cmpPath(r, delta, fig, note) {
 }
 
 function renderLabeled(r, out) {
+  if (r.mode === "labeled_batch" && typeof cmpRenderBatch === "function") return cmpRenderBatch(r, out);   // 多个试验一起做（cmpopts.js）
   out.append(el("p", { class: "small" }, `数据集“${r.dataset}”· 列 ${r.columns.join("、")} · 标签列 ${r.label} · 第一阶段 ${r.phase1} 行 · 评价用 ${r.n_ic} 个正常点、${r.n_oc} 个故障点（${r.n_segments} 段）`));
   const lg = el("div", { class: "legend" });
   [["故障段", "var(--orange)"], ["控制限 h", "var(--bad)"], ["第一阶段结束", "var(--green)"], ["报警点", "var(--bad)"]].forEach(([t, c]) => { const s = el("span", {}, t); s.style.setProperty("--c", c); lg.append(s); });
@@ -266,6 +270,7 @@ function renderLabeled(r, out) {
       pct(x.detect_rate_points) + ciPct(x.detect_rate_points_ci), x.false_alarms,
       pct(x.false_alarm_rate) + ciPct(x.false_alarm_ci), x.empirical_arl0 === null ? "无误报" : fmt(x.empirical_arl0, 4),
       x.localization ? (x.localization.accuracy === null ? "未核对" : `${pct(x.localization.accuracy)}（${x.localization.checked} 段）`) : "—"])));
+  if (typeof cmpFalseAlarmSplit === "function") cmpFalseAlarmSplit(r, out);   // 误报按故障前 / 后分开（cmpopts.js）
   if (r.ci_note) out.append(el("p", { class: "small" }, zhEn(r.ci_note.zh + " 只有当区间分开时才判定谁更好，否则解读里写“差异不显著”。", (r.ci_note.en || r.ci_note.zh) + " A chart is judged better only when the intervals separate; otherwise the interpretation says “no significant difference”.")));
   if (r.calibration_note) out.append(el("p", { class: "small" }, (typeof LANG !== "undefined" && LANG === "en") ? r.calibration_note.en : r.calibration_note.zh));
   out.append(el("p", { class: "small" }, "检测延迟 = 第一次报警的行 − 故障开始的行 + 1：故障的第 1 个点就报警记为 1；漏检的故障段不计入平均延迟。"));
@@ -277,14 +282,17 @@ function renderLabeled(r, out) {
 }
 
 function cmpCsv(r) {
+  if (r.mode === "labeled_batch" && typeof cmpBatchCsv === "function") return cmpBatchCsv(r);
   let head, rows;
   if (r.mode === "simulation") {
     head = ["chart", "h", "arl0", "arl0_mcse", "status", "delta", r.metric, "mcse", "sdrl", "delay_median", "alarm_time_median", "detect_rate", "diff_vs_best", "diff_se", "significant"];
     rows = r.results.flatMap(x => x.oc.map(o => [x.name, x.h, x.arl0, x.arl0_mcse, x.status, o.delta, o[r.metric], r.metric === "ced" ? o.ced_mcse : o.mcse,
       r.metric === "ced" ? o.ced_sd : o.sdrl, o.delay_median, o.median, o.detect_rate, o.vs_best?.diff, o.vs_best?.se, o.vs_best?.significant]));
   } else {
-    head = ["chart", "h", "calibration_arl0", "calibration_status", "segments_detected", "n_segments", "mean_delay", "median_delay", "detect_rate_points", "false_alarms", "false_alarm_rate", "empirical_arl0", "localization_accuracy"];
-    rows = r.results.map(x => [x.name, x.h, x.calibration_arl0, x.calibration_status, x.segments_detected, x.n_segments, x.mean_delay, x.median_delay, x.detect_rate_points, x.false_alarms, x.false_alarm_rate, x.empirical_arl0, x.localization?.accuracy]);
+    head = ["chart", "h", "calibration_arl0", "calibration_status", "segments_detected", "n_segments", "mean_delay", "median_delay", "detect_rate_points", "false_alarms", "false_alarm_rate", "empirical_arl0", "localization_accuracy",
+            "false_alarms_before_first_fault", "normal_points_before_first_fault", "false_alarms_after_first_fault", "normal_points_after_first_fault"];
+    rows = r.results.map(x => [x.name, x.h, x.calibration_arl0, x.calibration_status, x.segments_detected, x.n_segments, x.mean_delay, x.median_delay, x.detect_rate_points, x.false_alarms, x.false_alarm_rate, x.empirical_arl0, x.localization?.accuracy,
+            x.false_alarms_pre, x.n_ic_pre, x.false_alarms_post, x.n_ic_post]);
   }
   const meta = "# " + JSON.stringify(r.config);
   const csv = [meta, head.join(","), ...rows.map(row => row.map(v => v === undefined || v === null ? "" : `"${String(v).replace(/"/g, '""')}"`).join(","))].join("\n");

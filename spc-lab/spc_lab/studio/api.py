@@ -957,13 +957,78 @@ def _cols_arg(req: Dict[str, Any], ds, key: str = "columns", numeric: bool = Fal
     return cols
 
 
+def _diff_columns(req: Dict[str, Any], ds):
+    """一阶差分：所选数值列 y_t − y_{t−1}。给出分组列 group 时在每组内按原来的行序做（组可以不连续），
+    每组的第一行没有前一行，删去（不分组时只删整份数据的第一行）。keep = True 时保留原列，差分放进新列「列名_diff」。
+    前一行或本行缺失时差分记为缺失（行保留）。其余列（标签、时间等）照搬留下的行。"""
+    use = _cols_arg(req, ds, numeric=True)
+    group = req.get("group") or None
+    if group is not None:
+        if not isinstance(group, str) or group not in ds.columns:
+            raise InputError("分组列不在这份数据里", field="group")
+        if group in use:
+            raise InputError("分组列也在要差分的列里：请在列里取消它", field="group")
+    keep_orig = bool(req.get("keep"))
+    n = ds.rows
+    if group is None:
+        gid = np.zeros(n, dtype=int)
+        n_groups = 1
+    else:
+        gv = ds.numeric(group).tolist() if ds.is_numeric(group) else ds.text(group)
+        keys: Dict[Any, int] = {}
+        gid = np.array([keys.setdefault("" if (isinstance(v, float) and math.isnan(v)) else v, len(keys)) for v in gv])
+        n_groups = len(keys)
+    prev = np.full(n, -1)                 # 同组的前一行（-1：本组第一行）
+    last: Dict[int, int] = {}
+    for i in range(n):
+        g = int(gid[i])
+        prev[i] = last.get(g, -1)
+        last[g] = i
+    keep = prev >= 0
+    if not keep.any():
+        raise InputError("每组都只有一行，差分后没有剩下的行" if group else "数据只有一行，差分后没有剩下的行")
+    out: Dict[str, Any] = OrderedDict()
+    pv = np.where(keep, prev, 0)
+    for c, col in ds.columns.items():
+        part = col[keep] if isinstance(col, np.ndarray) else [v for v, k in zip(col, keep) if k]
+        if c in use and not keep_orig:
+            x = np.asarray(col, dtype=float)
+            out[c] = (x - x[pv])[keep]
+        else:
+            out[c] = part
+    if keep_orig:
+        for c in use:
+            name = f"{c}_diff"
+            while name in out:
+                name += "_"
+            x = np.asarray(ds.columns[c], dtype=float)
+            out[name] = (x - x[pv])[keep]
+    dropped = int((~keep).sum())
+    cz = "、".join(use)
+    if group is None:
+        note = f"对 {cz} 做一阶差分（本行减上一行），删去了第 1 行（没有上一行），剩 {int(keep.sum())} 行"
+    else:
+        note = (f"在「{group}」的每组内对 {cz} 做一阶差分，{n_groups} 组各删去本组的第一行，共删去 {dropped} 行，"
+                f"剩 {int(keep.sum())} 行")
+    note += "；差分后的值不能再按原量纲读（例如温度差分是每个采样间隔的变化量）"
+    ce = ", ".join(use)
+    if group is None:
+        en = (f"First difference of {ce} (each row minus the previous one); row 1 was dropped (no previous row), "
+              f"{int(keep.sum())} rows left")
+    else:
+        en = (f"First difference of {ce} within each group of “{group}”; the first row of each of the {n_groups} groups "
+              f"was dropped, {dropped} rows in all, {int(keep.sum())} rows left")
+    en += "; differenced values are changes per sampling interval, not values in the original units"
+    return out, "一阶差分" + (f"（按{group}分组）" if group else ""), (note, en)
+
+
 def data_transform(req: Dict[str, Any]) -> Dict[str, Any]:
     """op = select（只保留这些列）/ dropna（删去所选列有缺失的行）/ subgroup（按固定大小加子组列）
-    / stack（多列合成一列：宽表转长表，行号作为子组）。"""
+    / stack（多列合成一列：宽表转长表，行号作为子组）/ diff（所选数值列一阶差分，可按组，每组删第一行）。"""
     ds = _dataset(req)
     op = req.get("op")
     cols: Dict[str, Any] = OrderedDict()
-    note = None
+    note = note_en = None
     if op == "select":
         for c in _cols_arg(req, ds):
             cols[c] = ds.columns[c]
@@ -1010,11 +1075,14 @@ def data_transform(req: Dict[str, Any]) -> Dict[str, Any]:
             raise InputError(f"合成后的值列不能叫「{vname}」（这个名字已用作子组编号或来源列），请换一个列名", field="name")
         cols[vname] = vals.ravel()
         desc = f"{len(use)} 列合成一列"
+    elif op == "diff":
+        cols, desc, (note, note_en) = _diff_columns(req, ds)
     else:
         raise InputError("不支持的整理操作")
     try:
         new = STORE.add(str(req.get("new_name") or f"{ds.name}（{desc}）"), cols, ds.source,
-                        {**{k: v for k, v in ds.meta.items() if not isinstance(v, dict)}, "from": ds.name, "op": desc})
+                        {**{k: v for k, v in ds.meta.items() if not isinstance(v, dict)}, "from": ds.name, "op": desc,
+                         **({"op_note": note} if op == "diff" else {})})
     except DataError as e:
         raise InputError(str(e))
-    return {"dataset": new.info(), "datasets": STORE.list(), "note": note or desc}
+    return {"dataset": new.info(), "datasets": STORE.list(), "note": note or desc, **({"note_en": note_en} if note_en else {})}
