@@ -817,7 +817,6 @@ def _cell(v):
 
 
 def data_preview(req: Dict[str, Any]) -> Dict[str, Any]:
-    raise RuntimeError("故意弄坏：验证 e2e 能抓到 500")
     ds = _dataset(req)
     offset = _num(req, "offset", 0, 0, max(ds.rows - 1, 0), int)
     limit = _num(req, "limit", 100, 1, 500, int)
