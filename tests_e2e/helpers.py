@@ -152,7 +152,16 @@ def wait_done(btn: Locator, timeout: float = 120) -> None:
         expect(btn).to_be_disabled(timeout=3000)
     except AssertionError:
         pass   # 很快就算完了
-    expect(btn).to_be_enabled(timeout=int(max(1, timeout - (time.time() - t0)) * 1000))
+    # 算完有两种样子：按钮恢复可点；或者设置栏自动收起、按钮跟着藏起来（结果上方出现“改设置”）
+    folded = btn.page.locator("main > section.tab:not(.hidden) .setbtn[aria-expanded=false]")
+    while True:
+        if btn.count() == 0 and folded.count() and folded.first.is_visible():
+            return
+        if btn.count() and btn.first.is_visible() and btn.first.is_enabled():
+            return
+        if time.time() - t0 > timeout:
+            raise AssertionError(f"{timeout} 秒内没算完")
+        time.sleep(0.2)
 
 
 CJK = re.compile(r"[\u4e00-\u9fff]")
