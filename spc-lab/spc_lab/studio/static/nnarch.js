@@ -417,7 +417,7 @@ function nnBuildParts(root) {
     nnField("权重衰减", nnNum("nnWd", 0.0001, { step: 0.0001, min: 0 }), "L2 正则"),
     nnField("EWMA 平滑 λ", nnNum("nnSmooth", 1, { step: 0.05, min: 0.01, max: 1 }), "1 = 不平滑；小于 1 时对统计量做 EWMA，对小偏移更敏感"),
     nnField("目标 ARL₀", nnNum("nnTarget", "", { step: 10, min: 10, max: 2000, placeholder: T("默认：单变量 370，多变量 200") }), "留空时按变量个数取默认值"), nnField("随机种子", nnNum("nnSeed", 1, { step: 1, min: 0 })),
-    nnField("精度档", nnSelect("nnBudget", [["fast", "快速（约 300 次运行）"], ["std", "标准（约 1000 次运行）"]], "fast")));
+    nnField("精度档", nnSelect("nnBudget", [["fast", "快速估计（粗估，400 次运行）"], ["std", "标准（3000 次运行）"]], "std")));
   ["nnEpochs", "nnBatch", "nnNTrain", "nnPhase1", "nnFrac"].forEach(id => { const e = tBox.querySelector("#" + id) || simBox.querySelector("#" + id) || dsBox.querySelector("#" + id); if (e) e.addEventListener("change", () => nnValidateSoon()); });
   pR.append(tBox);
   const trainBtn = el("button", { id: "nnTrainBtn" }, T("训练并校准"));
@@ -676,7 +676,8 @@ async function nnTrain() {
   const est = NN.info && NN.info.est_seconds;
   busy(btn, msg, T("正在训练网络并校准控制限…") + (est ? " " + nnFill(T("（训练约 {s} 秒，校准另需一些时间）"), { s: Math.max(1, Math.round(est)) }) : ""));
   try {
-    const r = await post("/api/nn/train", req);
+    // 标准档校准可能要一分钟左右：走后台任务，有进度、能取消
+    const r = await (typeof runJob === "function" ? runJob("nn_train", "/api/nn/train", req, msg) : post("/api/nn/train", req));
     NN.result = r; NN.resultArch = JSON.stringify(NN.arch);
     msg.className = "msg ok"; msg.textContent = T("完成。");
     nnRenderResult();
@@ -737,7 +738,7 @@ function nnRenderResult() {
     [T("训练轮数（最好的一轮）"), `${t.epochs_run}（${t.best_epoch}）`], [T("用时"), `${fmt(t.seconds, 2)} s`],
     [T("训练集上统计量的均值"), fmt(t.train_stat_mean, 3)],
     [T("控制限 h"), fmt(c.h, 4)], [T("目标 ARL₀"), fmt(c.target, 0)],
-    [T("验证 ARL₀（± 标准误）"), `${fmt(c.arl0, 1)} ± ${fmt(c.arl0_se, 1)}`]];
+    [T("验证 ARL₀（± 标准误）"), `${fmt(c.arl0, 1)} ± ${fmt(c.arl0_se, 1)}${c.rough ? T("（粗估）") : ""}`]];
   if (r.oc) rows.push([T("失控 ARL₁（± 标准误）"), `${fmt(r.oc.arl1, 2)} ± ${fmt(r.oc.se, 2)}`]);
   if (p.first_alarm) rows.push([T("首次报警（检测延迟）"), `${p.first_alarm}（${p.delay}）`]);
   if (r.source === "dataset" && p.holdout_alarm_rate !== null) rows.push([T("第一阶段留出部分报警率"), (100 * p.holdout_alarm_rate).toFixed(2) + "%"]);
