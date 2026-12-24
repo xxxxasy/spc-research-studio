@@ -173,7 +173,7 @@ def go(ui, zh: str):
     from playwright.sync_api import expect
     page = ui.page
     names = [zh, PAGE_EN.get(zh, zh)] if ui.lang == "en" else [zh]
-    rx = re.compile(r"^\s*(" + "|".join(re.escape(n) for n in names) + r")\s*$")
+    rx = re.compile(r"^\s*(" + "|".join(re.escape(n) for n in names) + r")\s*(\d+\s*)?$")   # “报告与项目”后面可能带条数角标
     nav = page.get_by_role("navigation")
     cur = page.locator("main > section.tab:not(.hidden)")
     for attempt in range(3):
