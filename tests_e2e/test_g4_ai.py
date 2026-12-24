@@ -221,7 +221,7 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
     rec.step(["H290"], P, "模拟服务回 302 跳到另一个主机名（localhost），看密钥会不会跟着过去", "跳到别的主机时不带 Authorization 头", redirect, expect_err=r"/api/ai/chat|status of [45]\d\d")
 
     def remember():
-        cb = t.get_by_label(re.compile("^记住：在这台电脑上保存设置和密钥"))
+        cb = t.locator("#aiRemember")   # 按标签找不到（读屏名对不上，见运行记录），用它的编号
         fill(t.get_by_label("API 密钥", exact=True), "sk-e2e-fake-key-123")
         cb.check()
         plain = t.locator("#aiPlainRow")

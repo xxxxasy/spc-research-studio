@@ -128,7 +128,8 @@ def test_diagram(ui, rec):
         nodes = len(set(re.findall(r"\b([a-e])(?=[\[\(\{])", text)) | {"e"})
         edges = 5
         ui.check(f"{nodes} 个节点" in m and f"{edges} 条箭头" in m, f"提示“{m}”，自己数：{nodes} 个节点、{edges} 条箭头")
-        svg = t.locator("#diagOut svg").first
+        ui.page.wait_for_timeout(1500)   # 提示先出来、图稍后换上
+        svg = t.locator("#diagOut .figure svg").first
         txt = svg.text_content() if svg.count() else ""
         for lab in ("开始", "判断", "数据库", "圆角", "是", "否"):
             ui.check(lab in txt, f"图里没有“{lab}”")

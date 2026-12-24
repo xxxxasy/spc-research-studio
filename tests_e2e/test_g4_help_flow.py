@@ -239,8 +239,9 @@ def test_flow(ui, rec):
         ui.check(stale or note.count() > 0, "换数据集后，右边还是上一次流程的结果，没有标旧")
         add = out.get_by_role("button", name=re.compile("加入报告"))
         if add.count():
-            add.first.click()
-            ui.page.wait_for_timeout(300)
+            if not add.first.is_disabled():
+                add.first.click()
+                ui.page.wait_for_timeout(300)
             ui.check("加入报告" not in add.first.inner_text() or add.first.is_disabled(), f"结果标旧后点“加入报告”：按钮写“{add.first.inner_text()}”")
         return f"标旧：{stale}；提示 {note.count()} 处"
     rec.step(["H281"], PF, "跑完流程后把数据集换成另一份", "右边旧结果变灰并写“旧结果”，“加入报告”不能把旧结果收进去", stale_after_change)
@@ -288,7 +289,10 @@ def test_flow(ui, rec):
 
     def save_recent():
         n0 = t.get_by_label("流程", exact=True).locator("option").count()
+        # 起名字用的是 window.prompt：像用户一样直接按“确定”用默认名（conftest 的弹窗处理器不填文字，会当成没起名）
+        ui.page.evaluate("() => { window.__g4p = window.prompt; window.prompt = (m, d) => d; }")
         t.get_by_role("button", name="把最近做过的分析存成流程").click()
+        ui.page.evaluate("() => { if (window.__g4p) window.prompt = window.__g4p; }")
         expect(t.locator("#flowMsg")).to_contain_text(re.compile("已保存流程|还没有做过"), timeout=10000)
         m = msg_text(t.locator("#flowMsg"))
         ui.check("已保存流程" in m, f"保存流程：{m}")

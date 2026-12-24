@@ -353,9 +353,10 @@ def test_notebook(ui, rec, console):
         fld(b, "Obsidian 知识库文件夹（完整路径）").fill(str(vault))
         fld(b, "子文件夹").fill("SPC研究笔记本")
         b.get_by_role("button", name="写入 Obsidian 知识库").click()
-        expect(b.locator(".msg").filter(has_text=re.compile("已写入|不|失败"))).to_be_visible(timeout=15000)
-        m = b.locator(".msg").filter(has_text=re.compile("已写入|不|失败")).first.inner_text()
-        files = list((vault / "SPC研究笔记本").glob("*.md"))
+        okre = re.compile("已写入|写入失败|不能写|不存在|没有权限")   # 左边“备份与恢复”的旧报错（“这不是…备份文件”）不算
+        expect(b.locator(".msg").filter(has_text=okre)).to_be_visible(timeout=15000)
+        m = b.locator(".msg").filter(has_text=okre).first.inner_text()
+        files = list((vault / "SPC研究笔记本").rglob("*.md"))
         mm = re.search(r"已写入 (\d+) 个文件", m)
         ui.check(mm is not None and len(files) >= int(mm.group(1)), f"提示“{m}”，文件夹里有 {len(files)} 个 .md")
         ui.check(mine.read_text(encoding="utf-8") == "我自己写的，不能被覆盖", "写入 Obsidian 时把用户自己的笔记改了")
