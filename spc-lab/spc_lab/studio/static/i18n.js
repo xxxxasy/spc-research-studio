@@ -408,6 +408,8 @@ const I18N_RULES = [
   [/^AR\(1\) 自相关 φ=([-\d.]+)$/, m => `AR(1) autocorrelation φ=${m[1]}`],
   [/^(\d+) 个变量，相关系数 ρ=([-\d.]+)$/, m => `${m[1]} variables, correlation ρ=${m[2]}`],
   [/^(.+?)（δ=([-\d.]+)）$/, m => `${trEn(m[1])} (δ=${m[2]})`],
+  [/^(.+)，从第 (\d+) 点开始$/, m => `${trEn(m[1])}, starting at point ${m[2]}`],
+  [/^故障从第 (\d+) 个点开始（表中为条件检测延迟 CED）$/, m => `the fault starts at point ${m[1]} (the table shows the conditional expected delay, CED)`],
   [/^目标 ARL₀ (?:= )?([\d.]+)$/, m => `target ARL₀ ${m[1]}`],
   [/^种子 (\d+)$/, m => `seed ${m[1]}`],
   [/^每个偏移 (\d+) 次$/, m => `${m[1]} runs per shift`],
@@ -1311,7 +1313,8 @@ function i18nNode(node) {
     const want = LANG === "en" ? tr(orig) : orig;
     if (node.nodeValue !== want) node.nodeValue = want;
   } else if (node.nodeType === 1) {
-    if (node.matches(I18N_SKIP)) return;
+    const area = node.tagName === "TEXTAREA";   // 文本框里的字是用户写的，不翻译；占位提示、名称要翻译
+    if (area ? node.closest("[data-noi18n]") : node.matches(I18N_SKIP)) return;
     for (const a of I18N_ATTRS) {
       if (!node.hasAttribute(a)) continue;
       const k = "data-zh-" + a;
@@ -1319,7 +1322,7 @@ function i18nNode(node) {
       const orig = node.getAttribute(k);
       node.setAttribute(a, LANG === "en" ? tr(orig) : orig);
     }
-    node.childNodes.forEach(i18nNode);
+    if (!area) node.childNodes.forEach(i18nNode);
   }
 }
 function i18nApply(root = document.body) {
@@ -1914,7 +1917,7 @@ Object.assign(I18N_DICT, {
   "单条路径：控制限、故障起点与报警位置": "Sample path with limits, fault onset and alarms",
   "偏移量 δ（逗号分隔，空着用默认）": "Shift sizes δ (comma-separated; blank = default)",
   "快速（几秒）": "Fast (a few seconds)",
-  "热图的两个参数": "Heatmap parameters",
+  "作图精度": "Figure precision", "结构：": "Structure: ", "种子：": "Seed: ", "参考文献：": "References: ", "热图的两个参数": "Heatmap parameters",
   "EWMA：λ × 偏移量 δ": "EWMA: λ × shift δ", "CUSUM：k × 偏移量 δ": "CUSUM: k × shift δ", "EWMA：λ × 控制限 L（ARL₀）": "EWMA: λ × limit L (ARL₀)",
   "调参曲线的参数": "Tuning-curve parameter", "EWMA 的 λ": "EWMA λ", "CUSUM 的 k": "CUSUM k",
   "失控运行长度分布用的 δ（0 = 只画在控）": "δ for the out-of-control run-length distribution (0 = in control only)",

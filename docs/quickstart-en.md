@@ -2,7 +2,7 @@
 
 The SPC Research Console is a statistical process control (SPC) application that runs on your own computer. In one browser page you can compare control charts by simulation, draw classical control charts, assess process capability, run tests and forecasts, monitor multivariate processes, explain alarms and export reports. All computation is done by the `spc-lab` Python engine, validated against the R `spc` package. Nothing is uploaded.
 
-Switch the interface to English with the button at the bottom left. Data, column names and AI conversations are not translated, and some server messages are still in Chinese.
+Switch the interface to English with the button at the top right. Your own data, column names and AI conversations are not translated.
 
 ## Installers (recommended)
 

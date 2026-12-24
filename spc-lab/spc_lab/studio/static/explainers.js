@@ -213,12 +213,7 @@ function aiTestButton(where) {
 }
 
 function aiTestInsert() {
-  const head = document.querySelector("#tab-ai .pagehead");
-  if (head && !head.querySelector(".aitest")) {
-    const row = el("div"); row.style.marginTop = "6px";
-    row.append(aiTestButton("page"));
-    head.append(row);
-  }
+  // “AI 助手”页的连接设置里已经有“测试连接”，页头不再放第二个；抽屉里没有设置栏，所以放一个
   const dockHead = document.querySelector("#dock .dockhead");
   if (dockHead && !dockHead.querySelector(".aitest")) {
     const b = aiTestButton("dock");

@@ -124,7 +124,7 @@ const ResultState = (() => {
     if (Array.isArray(req.charts) && !sk.has("charts")) parts.push(tx(`${req.charts.length} 个控制图`, `${req.charts.length} chart(s)`));
     if (req.fault && typeof req.fault === "object" && !sk.has("fault")) {
       const f = req.fault, d = Array.isArray(f.deltas) ? f.deltas.join(", ") : f.delta;
-      if (f.type && f.type !== "none") parts.push(tx("故障 ", "fault ") + f.type + (d !== undefined && d !== null && d !== "" ? ` δ=${d}` : "") + (f.tau ? ` τ=${f.tau}` : ""));
+      if (f.type && f.type !== "none") parts.push(tx("故障：", "fault: ") + (typeof faultLabel === "function" ? faultLabel(f.type) : f.type) + (d !== undefined && d !== null && d !== "" ? ` δ=${d}` : "") + (f.tau ? ` τ=${f.tau}` : ""));
     }
     if (req.limits_from === "known" && !sk.has("limits_from")) parts.push(tx("控制限来自给定参数", "limits from given parameters"));
     REQ_NUMS.forEach(([k, n]) => { const v = req[k]; if ((typeof v === "number" || (typeof v === "string" && v !== "" && v.length < 20)) && !sk.has(k)) parts.push(`${tx(n[0], n[1])} = ${v}`); });
