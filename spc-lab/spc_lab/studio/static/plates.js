@@ -314,7 +314,8 @@ const Plates = (() => {
     const paint = () => { const c = g.classList.contains("formcollapsed"); b.textContent = c ? T("改设置", "Change settings") : T("收起设置", "Hide settings"); b.setAttribute("data-noi18n", "1"); b.setAttribute("aria-expanded", c ? "false" : "true"); };
     b.onclick = () => { const open = g.classList.contains("formcollapsed"); g._keepForm = open; uxSetForm(g, !open); };
     new MutationObserver(paint).observe(g, { attributes: true, attributeFilter: ["class"] });
-    document.addEventListener("langchange", paint); paint();
+    if (typeof onLang === "function") onLang(b, paint); else document.addEventListener("langchange", paint);
+    paint();
     return b;
   }
   let topSeq = 0;
