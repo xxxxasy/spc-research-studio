@@ -14,7 +14,7 @@ from playwright.sync_api import expect
 
 from conftest import OUT
 from data_files import make_cc_file, read_column
-from helpers import panel, click, fill, ds_option, nav, select_by_text, tab, tr, wait_done
+from helpers import choose_chart, panel, click, fill, ds_option, nav, select_by_text, tab, tr, wait_done
 from test_01_import import _dialog
 
 # 教材附表（Montgomery, Introduction to Statistical Quality Control, Appendix VI）
@@ -92,7 +92,7 @@ def test_control_charts_limits_and_stale(ui, lang):
     cp = panel(t, "Data and chart" if lang == "en" else "数据与控制图")
     select_by_text(cp.get_by_label(tr(ui, "数据集"), exact=True), ds_option(name))
     for key, opt, sub in CHARTS:
-        select_by_text(cp.get_by_label(tr(ui, "控制图"), exact=True), opt)
+        choose_chart(ui, cp, opt)
         select_by_text(cp.get_by_label(tr(ui, "数据列"), exact=True), "直径")
         if sub:
             select_by_text(cp.get_by_label(tr(ui, "子组"), exact=True), sub[1] if lang == "en" else sub[0], exact=True)

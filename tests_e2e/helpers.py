@@ -176,3 +176,21 @@ def ds_option(name: str) -> "re.Pattern":
 def panel(scope: Locator, heading: str) -> Locator:
     """范围内标题是 heading 的那个面板（同一页有几个面板都有“数据集”下拉框时用它限定）。"""
     return scope.locator(".panel").filter(has=scope.page.get_by_role("heading", name=heading)).first
+
+
+def choose_chart(ui, scope: Locator, prefix: str) -> str:
+    """质量控制图页的“控制图”是卡片式选择器（原生下拉框藏起来了）：点当前图旁的“更换”→ 搜索 → 点卡片。
+    prefix 是图名开头（I-MR、X̄-R、EWMA、CUSUM，中英文界面相同）。返回选中后原生下拉框里的选项文字。"""
+    cur = scope.get_by_role("button", name=re.compile(r"(更换|Change)\s*$"))
+    reveal(cur)
+    cur.click()
+    q = scope.get_by_role("textbox", name=re.compile("选择控制图|Choose a chart"))
+    expect(q).to_be_visible()
+    q.fill(prefix)
+    card = scope.get_by_role("button", name=re.compile(r"^\s*" + re.escape(prefix) + r"(?:\s|图)(?!.*(?:更换|Change)\s*$)"))
+    card.first.click()
+    expect(q).to_be_hidden()
+    sel = scope.get_by_label("控制图" if ui.lang == "zh" else "Chart", exact=True)
+    txt = sel.evaluate("s => s.options[s.selectedIndex].textContent")
+    assert txt.startswith(prefix), f"想选 {prefix}，实际选中“{txt}”"
+    return txt

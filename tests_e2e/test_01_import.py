@@ -88,7 +88,7 @@ def _cmp_summary(ui, label, head, rows, tru):
 @pytest.mark.parametrize("lang", ["zh", "en"], indirect=True)
 def test_import_csv_files(ui, lang):
     """导入四份 CSV（正常、中文列名、缺失值、常数列），预览、列概况、保存到我的数据集，刷新和重启后还在"""
-    files = make_files(OUT / "inputs")
+    files = make_files(OUT / "inputs" / lang, seed=20261224 if lang == "zh" else 20261225)
     names = {}
     for key, path in files.items():
         tru = truth(path)
@@ -119,10 +119,10 @@ def test_import_csv_files(ui, lang):
                 t = miss_txt.first.inner_text()
                 ui.check("a" in t and "3" in t and "b" in t and "1" in t, f"missing：缺失提示“{t}”，应为 a 缺 3 个、b 缺 1 个")
         ui.shot(f"预览-{key}", full_page=True)
-        if lang == "en":
-            from helpers import cjk_leaks
-            leaks = [s for s in cjk_leaks(tab(ui)) if not any(c in s for c in ("温度", "压力", "班组", "序号", "甲班", "乙班"))]
-            ui.check(not leaks, f"{key}：英文界面的数据页里还有中文：{leaks[:8]}")
+    if lang == "en":   # 英文界面：数据页上不该还露着中文（数据本身的中文列名、取值除外）
+        from helpers import cjk_leaks
+        leaks = [x for x in cjk_leaks(tab(ui)) if not any(c in x for c in ("温度", "压力", "班组", "序号", "甲班", "乙班"))]
+        ui.check(not leaks, f"英文界面的数据页里还有中文：{leaks[:10]}")
 
     # 刷新页面：数据集列表和“我的数据集”里都还在
     ui.page.reload()

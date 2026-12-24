@@ -124,11 +124,14 @@ def test_causal_dataset_and_labeled_compare(ui):
     n_rows = tab(ui).locator("#charts > div").count()
     ui.check(n_rows == 4, f"送到模拟页后应有 4 张图（3 张 + 神经网络），实际 {n_rows}")
     ui.shot("送到模拟页")
-    ok = _labeled_compare(ui, name, "x2", "含神经网络")
-    ui.check(ok, "已知问题：带标签多图对比加上神经网络控制图（nn_custom）后没有完整结果")
+    ok = _labeled_compare(ui, name, "x2", "含神经网络-蒙特卡洛校准")
+    ui.check(ok, "带标签多图对比加上神经网络控制图（nn_custom，蒙特卡洛校准）后没有完整结果")
+    # 已知问题（另一条分支在修）：控制限校准改成“从第一阶段数据重抽样（自助法）”时 nn_custom 报错
+    ok = _labeled_compare(ui, name, "x2", "含神经网络-自助法校准", calib="从第一阶段数据重抽样（自助法）")
+    ui.check(ok, "已知问题：带标签多图对比 + 神经网络控制图 + 自助法校准没有完整结果")
 
 
-def _labeled_compare(ui, ds_name, col, label) -> bool:
+def _labeled_compare(ui, ds_name, col, label, calib="按目标 ARL₀ 蒙特卡洛校准") -> bool:
     arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
     t = tab(ui)
     mode = t.locator("select").filter(has=ui.page.locator("option", has_text="带故障标签的数据集"))
@@ -137,6 +140,7 @@ def _labeled_compare(ui, ds_name, col, label) -> bool:
     cols = t.get_by_label("监控的数值列（可多选）")
     cols.select_option(value=col)          # 选项文字是“x2 · 测量”这样的“列名 · 角色”
     t.get_by_label("故障标签列").select_option(value="fault")
+    select_by_text(t.get_by_label("控制限校准"), calib)
     btn = t.get_by_role("button", name="开始对比", exact=True)
     click(btn)
     wait_done(btn, 400)
@@ -157,5 +161,7 @@ def _labeled_compare(ui, ds_name, col, label) -> bool:
         return False
     rows = table_rows(tbl)
     ui.check(len(rows) - 1 >= 3, f"带标签对比（{label}）结果表行数 {len(rows) - 1}")
+    long = [r[0][:60] + "…" for r in rows[1:] if len(r[0]) > 60]
+    ui.check(not long, f"带标签对比（{label}）：结果表里控制图名称太长、把整张表撑开（像是把结构 JSON 当名字显示了）：{long}")
     ui.check(out.locator(".figure svg").count() >= 1, f"带标签对比（{label}）没有画出统计量图")
     return True

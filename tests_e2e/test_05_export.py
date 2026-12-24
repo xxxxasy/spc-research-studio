@@ -18,7 +18,7 @@ from playwright.sync_api import expect
 
 from conftest import DOWNLOADS, OUT, open_ui
 from data_files import make_cc_file, read_column
-from helpers import panel, click, fill, ds_option, nav, select_by_text, tab
+from helpers import choose_chart, panel, click, fill, ds_option, nav, select_by_text, tab
 from test_02_control_charts import _import_cc
 
 
@@ -42,7 +42,7 @@ def test_export_report_csv_project(ui, browser, console):
     t = tab(ui)
     cp = panel(t, "数据与控制图")
     select_by_text(cp.get_by_label("数据集", exact=True), ds_option(name))
-    select_by_text(cp.get_by_label("控制图", exact=True), "I-MR")
+    choose_chart(ui, cp, "I-MR")
     select_by_text(cp.get_by_label("数据列", exact=True), "直径")
     click(t.get_by_role("button", name="画控制图", exact=True))
     out = t.locator("#ccOut")

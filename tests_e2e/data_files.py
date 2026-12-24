@@ -48,9 +48,10 @@ def truth(path: Path) -> Dict[str, object]:
     return {"rows": len(body), "cols": len(head), "numeric": numeric, "columns": head, "col": cols}
 
 
-def make_files(d: Path) -> Dict[str, Path]:
+def make_files(d: Path, seed: int = 20261224) -> Dict[str, Path]:
+    """seed 不同 → 内容不同（中英文两遍各用一份，免得“我的数据集”按内容去重）。"""
     d.mkdir(parents=True, exist_ok=True)
-    rng = np.random.default_rng(20261224)
+    rng = np.random.default_rng(seed)
     files = {}
     # 1. 正常文件：编号、两列测量值、一列班次
     p = d / "normal.csv"
@@ -81,7 +82,7 @@ def make_files(d: Path) -> Dict[str, Path]:
     # 4. 常数列
     p = d / "constant.csv"
     z = rng.normal(0.0, 1.0, 25)
-    _write(p, ["t", "const", "z"], [[i + 1, "5.0", f"{z[i]:.4f}"] for i in range(25)])
+    _write(p, ["t", "const", "z"], [[i + 1, "5.0" if seed == 20261224 else "7.5", f"{z[i]:.4f}"] for i in range(25)])
     files["constant"] = p
     return files
 
