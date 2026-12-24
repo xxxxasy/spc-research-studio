@@ -832,8 +832,9 @@ def path_demo(r: Dict[str, Any]) -> Dict[str, Any]:
             b.add("findings", f"{c['name']}：整段没有报警。", f"{c['name']}: no alarm in the whole series.")
             rows.append((None, c["name"]))
         elif tau and fa < tau:
-            b.add("findings", f"{c['name']}：第 {fa} 点报警，在故障开始（τ = {tau}）之前，属于误报。",
-                  f"{c['name']}: alarm at point {fa}, before the fault starts (τ = {tau}): a false alarm.")
+            again = next((t for t in c.get("alarms") or [] if t >= tau), None)
+            b.add("findings", f"{c['name']}：第 {fa} 点报警，在故障开始（τ = {tau}）之前，属于误报" + (f"；故障后第 {again} 点又报警。" if again else "。"),
+                  f"{c['name']}: alarm at point {fa}, before the fault starts (τ = {tau}): a false alarm" + (f"; it alarms again at point {again}, after the fault." if again else "."))
             rows.append((None, c["name"]))
         elif tau:
             delay = fa - tau + 1
@@ -857,7 +858,16 @@ def path_demo(r: Dict[str, Any]) -> Dict[str, Any]:
             b.headline(f"这条数据上 {first[0]} 最先发现故障（延迟 {hits[0][0]} 个点）{ez}。",
                        f"On this series {first[0]} detected the fault first ({hits[0][0]} points after it began){ee}.", "good")
     elif tau:
-        b.headline(f"这条数据上没有控制图在故障后及时报警{ez}。", f"No chart alarmed after the fault on this series{ee}.", "warn")
+        # 误报过的图在故障后又报警时照实写出来，不能说“故障后没有报警”
+        agains = sorted((next(t for t in c["alarms"] if t >= tau), c.get("display") or c.get("name")) for c in r.get("charts") or []
+                        if (c.get("display") or c.get("name")) in early and any(t >= tau for t in c.get("alarms") or []))
+        if agains:
+            who = "、".join(early)
+            b.headline(f"{who} 在故障前就误报，故障后最早在第 {agains[0][0]} 点又报警，不算检出" + (f"；其余 {len(rows) - len(early)} 张图没有报警。" if len(rows) > len(early) else "。"),
+                       f"{', '.join(early)} false-alarmed before the fault; the next alarm after it came at point {agains[0][0]}, which does not count as detection"
+                       + (f"; the other {len(rows) - len(early)} chart(s) never alarmed." if len(rows) > len(early) else "."), "warn")
+        else:
+            b.headline(f"这条数据上没有控制图在故障后报警{ez}。", f"No chart alarmed after the fault on this series{ee}.", "warn")
     else:
         b.headline("这是一条无故障数据，报警都是误报。", "This series has no fault, so any alarm is false.", "info")
     b.add("cautions", "这只是一条随机路径，报警早晚有偶然性；要比较方法，请看蒙特卡洛 ARL。",

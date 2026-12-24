@@ -66,6 +66,17 @@ class PathHeadline(unittest.TestCase):
         self.assertIn("EWMA 在故障前就误报，不算检出", h)
         self.assertNotIn("CUSUM", h)
 
+    def test_alarm_after_a_false_alarm_is_not_denied(self):
+        # 图上标着“故障后首次报警 t=120”时，标题不能写“没有控制图在故障后报警”
+        from spc_lab.studio.interpret._basic import path_demo
+        r = {"tau": 100, "charts": [{"name": "Shewhart", "first_alarm": None, "alarms": []}, {"name": "EWMA", "first_alarm": 89, "alarms": [89, 120, 121]}]}
+        out = path_demo(r)
+        self.assertIn("故障后最早在第 120 点又报警", out["zh"]["headline"])
+        self.assertNotIn("没有控制图", out["zh"]["headline"])
+        self.assertIn("point 120", out["en"]["headline"])
+        r["charts"][1]["alarms"] = [89]
+        self.assertIn("没有控制图在故障后报警", path_demo(r)["zh"]["headline"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -863,7 +863,7 @@ function faultLabel(s) {
   if (!o) return s;
   const name = o.textContent.replace(/[（(](多元|multivariate)[）)]$/, "").replace(/\s+x\s*[+·×][^\u4e00-\u9fff]*$/, "").trim();   // 去掉“（多元）”和“x+δ”这样的公式
   const args = [m[2], (m[3] || "").replace(/^,/, "")].filter(Boolean).join("，")
-    .replace(/\bdelta=/g, "δ=").replace(/\bphi_new=/g, "φ→").replace(/\brho_new=/g, "ρ→").replace(/\bperiod=/g, zhEn("周期 ", "period "))
+    .replace(/\bdelta=/g, "δ=").replace(/\btau=(\d+)/g, (_, t) => zhEn(`从第 ${t} 点开始`, `from point ${t}`)).replace(/\bphi_new=/g, "φ→").replace(/\brho_new=/g, "ρ→").replace(/\bperiod=/g, zhEn("周期 ", "period "))
     .replace(/\bgap=/g, zhEn("间隔 ", "gap ")).replace(/\bdf=/g, zhEn("自由度 ", "df ")).replace(/\bvars=/g, zhEn("变量 ", "variables ")).replace(/,/g, zhEn("，", ", "));
   return args ? `${name}${zhEn("（", " (")}${zhEn(args, args.replace(/，/g, ", "))}${zhEn("）", ")")}` : name;
 }
