@@ -691,6 +691,7 @@
       { label: T(`报警前的 EWMA（判对 ${Math.round(100 * mc.ewma.top_correct)}%）`, `EWMA before signal (${Math.round(100 * mc.ewma.top_correct)}% correct)`), color: col(1), box: true }], L, 18, W - L - R);
     return svg;
   }
+  const PL = s => (typeof procLabel === "function" ? procLabel(s) : s), FL = s => (typeof faultLabel === "function" ? faultLabel(s) : s);   // 过程、故障用界面上的名字
   const capContribMc = (mc) => T(`${mc.chart} 在 ${mc.n_paths} 条模拟路径上（τ 前误报的 ${mc.false_before_tau} 条不计）第一次正确报警时的 T² 分解：柱高为各变量贡献 dⱼ 占 Σd 的平均份额，误差线为 ±2 倍标准误；`
       + `图例里的百分比是“贡献最大的变量正是真实偏移变量（*）”的比例（观测 ${nf(100 * mc.obs.top_correct, 1)}% ± ${nf(200 * mc.obs.top_correct_se, 1)}%，EWMA ${nf(100 * mc.ewma.top_correct, 1)}% ± ${nf(200 * mc.ewma.top_correct_se, 1)}%，共 ${mc.n_signals} 次报警）。`,
     `T² decomposition at the first post-change signal of ${mc.chart} over ${mc.n_paths} simulated paths (${mc.false_before_tau} paths with a false alarm before τ excluded): bars are the mean share dⱼ / Σd per variable with ±2 SE; `
@@ -699,9 +700,9 @@
       + `ARL₁ 的差别反映控制图对偏移方向是否敏感（Hotelling T² 只依赖马氏距离，应各方向相同）。每组 ${d.n} 次重复，竖线为 ±2 倍标准误。`,
     `ARL₁ for a ${d.dim}-variable process when the shift is in one variable (x1, x2, …) or in all variables at once; the shift size is fixed at Mahalanobis distance δ = ${d.delta}, `
       + `so differences show directional sensitivity (Hotelling T² depends only on the distance and should be flat). ${d.n} replications per bar; bars show ±2 SE.`);
-  const capContrib = (c) => T(`报警时刻的贡献图：故障 ${c.fault}，${c.chart} 在 t = ${c.t_alarm} 报警（故障从 τ = ${c.tau} 开始）。dⱼ = T² − T²₍₋ⱼ₎ = (Σ⁻¹z)ⱼ² / (Σ⁻¹)ⱼⱼ，`
+  const capContrib = (c) => T(`报警时刻的贡献图：${FL(c.fault)}，${c.chart} 在 t = ${c.t_alarm} 报警（故障从 τ = ${c.tau} 开始）。dⱼ = T² − T²₍₋ⱼ₎ = (Σ⁻¹z)ⱼ² / (Σ⁻¹)ⱼⱼ，`
       + `即去掉第 j 个变量后 T² 减少多少，已考虑变量间相关（MYT 分解的无条件项）。用报警前的 EWMA 平滑值通常比单个观测更能指向真实变量（* 标出）。`,
-    `Contribution plot at the signal: fault ${c.fault}; ${c.chart} signals at t = ${c.t_alarm} (fault from τ = ${c.tau}). dⱼ = T² − T²₍₋ⱼ₎ = (Σ⁻¹z)ⱼ² / (Σ⁻¹)ⱼⱼ, `
+    `Contribution plot at the signal: fault: ${FL(c.fault)}; ${c.chart} signals at t = ${c.t_alarm} (fault from τ = ${c.tau}). dⱼ = T² − T²₍₋ⱼ₎ = (Σ⁻¹z)ⱼ² / (Σ⁻¹)ⱼⱼ, `
       + `the drop in T² when variable j is removed, accounting for correlation. EWMA-smoothed values before the alarm usually point to the truly shifted variable (*) better than the single observation.`);
 
   // ---------------------------------------------------------------- (8) 单条路径
@@ -749,7 +750,6 @@
     });
     return svg;
   }
-  const PL = s => (typeof procLabel === "function" ? procLabel(s) : s), FL = s => (typeof faultLabel === "function" ? faultLabel(s) : s);   // 过程、故障用界面上的名字
   function capPath(res) {
     const parts = res.charts.slice(0, 3).map(c => { const a0 = c.alarms.find(t => !res.tau || t >= res.tau);
       const fa = res.tau ? c.alarms.filter(t => t < res.tau).length : 0;
@@ -777,7 +777,7 @@
     const row1 = el("div", { class: "row" });
     const field = (label, input) => { const d = el("div"); d.append(labelFor(label, input), input); row1.append(d); return input; };
     const dIn = field("偏移量 δ（逗号分隔，空着用默认）", el("input", { id: "sfDeltas", placeholder: "0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3" }));
-    const prec = field("精度", el("select", { id: "sfPrec" }));
+    const prec = field("作图精度", el("select", { id: "sfPrec" }));
     [["fast", "快速（几秒）"], ["std", "标准"], ["fine", "精细（较慢）"]].forEach(([v, t]) => prec.append(el("option", { value: v }, t)));
     prec.value = prefs.prec; prec.onchange = () => { prefs.prec = prec.value; save(); };
     const heat = field("热图的两个参数", el("select", { id: "sfHeat" }));

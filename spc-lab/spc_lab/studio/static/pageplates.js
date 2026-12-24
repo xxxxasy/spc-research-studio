@@ -11,20 +11,20 @@ const PagePlates = (() => {
   // 能点的图形：鼠标、键盘都能用
   function press(n, label, go) {
     n.setAttribute("tabindex", "0"); n.setAttribute("role", "button"); n.setAttribute("aria-label", label); n.classList.add("ppbtn");
-    n.addEventListener("click", go); n.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+    n.addEventListener("click", e => { e.stopPropagation(); go(); });   // 不让整张图跟着放大 n.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); go(); } });
     return n;
   }
   const base = (w, h, label) => svgEl("svg", { viewBox: `0 0 ${w} ${h}`, role: "group", "aria-label": label, "data-plate": "count", class: "ppsvg" });
 
   // 横条图：一行一类，条长是个数，右端写数
-  function bars(items, label, width = 424) {
-    const rowH = 26, L = 158, R = 40, W = width, H = items.length * rowH + 8, svg = base(W, H, label), mx = Math.max(1, ...items.map(d => d.n));
+  function bars(items, label, width = 424, L = 158) {
+    const rowH = 26, nc = Math.round((L - 10) / 6), R = 40, W = width, H = items.length * rowH + 8, svg = base(W, H, label), mx = Math.max(1, ...items.map(d => d.n));
     svg.append(svgEl("line", { x1: L, y1: 2, x2: L, y2: H - 4, stroke: "var(--fs-text)" }));
     items.forEach((d, i) => {
       const y = i * rowH + 4, g = svgEl("g"), w = (W - L - R) * d.n / mx;
       g.append(svgEl("rect", { x: 0, y: y - 1, width: W, height: rowH - 2, fill: "transparent" }));
-      if (w > 0) g.append(svgEl("rect", { x: L, y: y + 3, width: Math.max(1.5, w).toFixed(1), height: rowH - 12, fill: d.on ? "var(--fs-alarm)" : i === 0 && !d.flat ? "var(--fs-text)" : "var(--paper-muted)" }));
-      const t = text(g, { x: L - 8, y: y + rowH / 2 + 1, "text-anchor": "end" }, cut(d.name, 24)); if (cut(d.name, 24) !== String(d.name)) tip(t, d.name);
+      if (w > 0) g.append(svgEl("rect", { x: L, y: y + 3, width: Math.max(1.5, w).toFixed(1), height: rowH - 12, fill: i === 0 && !d.flat ? "var(--fs-c1)" : "var(--paper-muted)" }));
+      const t = text(g, { x: L - 8, y: y + rowH / 2 + 1, "text-anchor": "end" }, cut(d.name, nc)); if (cut(d.name, nc) !== String(d.name)) tip(t, d.name);
       text(g, { x: L + w + 6, y: y + rowH / 2 + 1, class: "lbl" }, String(d.n));
       if (d.go) press(g, d.say || `${d.name} ${d.n}`, d.go);
       svg.append(g);
@@ -43,7 +43,7 @@ const PagePlates = (() => {
     if (!marks.length) marks.push(lo);
     marks.forEach(y => { svg.append(svgEl("line", { x1: X(y), y1: H - 26, x2: X(y), y2: H - 21, stroke: "var(--fs-text)" })); text(svg, { x: X(y), y: H - 8, "text-anchor": "middle" }, String(y)); });
     cards.filter(c => +c.year > 1900).forEach(c => {
-      const k = by[c.year] = (by[c.year] || 0) + 1, p = svgEl("circle", { cx: X(+c.year).toFixed(1), cy: (H - 26 - r - 2 - (k - 1) * dy).toFixed(1), r, fill: c.builtin ? "var(--fs-text)" : "var(--fs-limit)" });
+      const k = by[c.year] = (by[c.year] || 0) + 1, p = svgEl("circle", { cx: X(+c.year).toFixed(1), cy: (H - 26 - r - 2 - (k - 1) * dy).toFixed(1), r, fill: c.builtin ? "var(--fs-c1)" : "var(--fs-c2)" });
       tip(p, `${c.year} · ${c.title || c.id}`); svg.append(press(p, `${c.year}, ${c.title || c.id}`, () => go(c)));
     });
     return svg;
@@ -55,7 +55,7 @@ const PagePlates = (() => {
     let total = 0;
     entries.forEach(e => { const t = new Date(String(e.created || "").replace(" ", "T")); const k = Math.floor((t - start) / (7 * day)); if (k >= 0 && k < N) { cells[k][e.kind] = (cells[k][e.kind] || 0) + 1; total++; } });
     const W = 424, H = 170, L = 26, B = 26, sum = c => Object.values(c).reduce((a, b) => a + b, 0), mx = Math.max(1, ...cells.map(sum)), svg = base(W, H, T("近 12 周每周的新记录", "New records per week, last 12 weeks"));
-    const bw = (W - L) / N, Y = v => H - B - v * (H - B - 12) / mx, col = ["var(--fs-text)", "var(--fs-limit)", "var(--fs-c3)", "var(--fs-c4)", "var(--paper-muted)"];
+    const bw = (W - L) / N, Y = v => H - B - v * (H - B - 12) / mx, col = ["var(--fs-c1)", "var(--fs-c2)", "var(--fs-c3)", "var(--fs-c4)", "var(--border-strong)"];
     svg.append(svgEl("line", { x1: L, y1: H - B, x2: W, y2: H - B, stroke: "var(--fs-text)" }));
     text(svg, { x: L - 6, y: Y(mx) + 4, "text-anchor": "end" }, String(mx)); text(svg, { x: L - 6, y: H - B + 4, "text-anchor": "end" }, "0");
     cells.forEach((c, i) => {
@@ -112,7 +112,7 @@ const PagePlates = (() => {
     const head = seq.length && seq[0].count > 1 ? T(`你最常从“${short(seq[0].from)}”去“${short(seq[0].to)}”（${seq[0].count} 次）${kept ? `；档案里记着 ${kept} 条你的习惯` : "；还没有存过参数或场景"}`, `You most often go from “${short(seq[0].from)}” to “${short(seq[0].to)}” (${seq[0].count} times)${kept ? `; ${kept} of your settings are kept` : "; no parameters or scenarios saved yet"}`)
       : kept ? T(`档案里记着 ${kept} 条你的习惯`, `${kept} of your settings are kept`) : T("档案还是空的：先存一组常用参数", "The profile is empty: start by saving your usual parameters");
     const figs = [figure(T("档案里存了什么", "What the profile holds"), bars(ks.map(k => ({ name: tv(titles[k]), n: (data[k] || []).length, flat: true, go: () => { const s = $("pfSec-" + k); if (s) { if (s._pu) s._pu.open(); s.scrollIntoView({ behavior: "smooth", block: "start" }); } } })), T("档案里存了什么", "What the profile holds")))];
-    if (seq.length) figs.push(figure(T("最常走的几步", "Your most frequent steps"), bars(seq.slice(0, ks.length).map(s => ({ name: `${short(s.from)} → ${short(s.to)}`, n: s.count, go: () => goPage(s.to) })), T("最常走的几步", "Your most frequent steps"))));
+    if (seq.length) figs.push(figure(T("最常走的几步", "Your most frequent steps"), bars(seq.slice(0, ks.length).map(s => ({ name: `${short(s.from)} → ${short(s.to)}`, n: s.count, go: () => goPage(s.to) })), T("最常走的几步", "Your most frequent steps"), 424, 244)));
     show("pfPlate", b => host.prepend(b), head, figs, T(`${seq.length ? "a，" : ""}每一类存了几条；点一行跳到那一段。${seq.length ? "b，从一页去下一页的次数；点一行打开后一页。" : ""}`, `${seq.length ? "a, " : ""}entries kept in each section; click a row to jump there.${seq.length ? " b, how often you went from one page to the next; click a row to open the second page." : ""}`));
   }
   return { bars, years, weeks, knowledge, notebook, profile };

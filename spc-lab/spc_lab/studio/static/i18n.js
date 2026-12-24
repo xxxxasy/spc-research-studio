@@ -408,6 +408,8 @@ const I18N_RULES = [
   [/^AR\(1\) 自相关 φ=([-\d.]+)$/, m => `AR(1) autocorrelation φ=${m[1]}`],
   [/^(\d+) 个变量，相关系数 ρ=([-\d.]+)$/, m => `${m[1]} variables, correlation ρ=${m[2]}`],
   [/^(.+?)（δ=([-\d.]+)）$/, m => `${trEn(m[1])} (δ=${m[2]})`],
+  [/^(.+)，从第 (\d+) 点开始$/, m => `${trEn(m[1])}, starting at point ${m[2]}`],
+  [/^故障从第 (\d+) 个点开始（表中为条件检测延迟 CED）$/, m => `the fault starts at point ${m[1]} (the table shows the conditional expected delay, CED)`],
   [/^目标 ARL₀ (?:= )?([\d.]+)$/, m => `target ARL₀ ${m[1]}`],
   [/^种子 (\d+)$/, m => `seed ${m[1]}`],
   [/^每个偏移 (\d+) 次$/, m => `${m[1]} runs per shift`],

@@ -1000,7 +1000,10 @@ const I18N_MORE = [
   ["四变量过程：前 300 行受控，之后三类故障各出现两次并记了名字，第 1351 行起又有一次没记录的故障。", "Four-variable process: the first 300 rows are in control, then three kinds of fault each occur twice with their names recorded, and from row 1351 there is one more fault without a record."],
   ["独立正态序列，第 101 点起均值上移 1 个标准差。最简单的单变量监控练习。", "Independent normal series; the mean shifts up by 1 standard deviation from point 101. The simplest univariate monitoring exercise."],
   ["规格 10.00 ± 0.05 mm 的轴径，25 个子组 × 每组 5 件，第 19 组起均值上移 0.012 mm。教程第一课用它。", "Shaft diameters with specification 10.00 ± 0.05 mm, 25 subgroups of 5; the mean shifts up by 0.012 mm from subgroup 19. Used in the first tutorial."],
-  ["显著性水平", "Significance level"]
+  ["显著性水平", "Significance level"],
+  ["本页 UCL = {0}（p = {1}，m = {2} 行参考数据）；把参数当作已知时为 {3}，ARL 实验、多图对比、偏移扫描等模拟页用的是这个参数已知口径，所以同一 ARL0 下两边的 T² 控制限不同，两者都对，假设不同", "On this page UCL = {0} (p = {1}, m = {2} reference rows); with known parameters it would be {3}, which is what the simulation pages (ARL experiments, comparison, shift scan) use. The two T² limits therefore differ at the same ARL0; both are right under their own assumptions"],
+  ["各方法的控制限都对准同一个在控 ARL0，报警才在同一误报水平上可比：Shewhart、EWMA、CUSUM 按零状态、参数已知校准，参数按 4 位小数向上取整，表中 ARL0 是按显示的参数重算的；T² 用第二阶段 F 分布限，已经计入了用参考数据估计均值和协方差的影响。", "All limits are set to the same in-control ARL0 so that the alarms are comparable at the same false-alarm level: Shewhart, EWMA and CUSUM are calibrated in the zero state with known parameters, rounded up to 4 decimals, and the ARL0 in the table is recomputed from the displayed values; T² uses the Phase II F limit, which already allows for estimating the mean and covariance from the reference data."],
+  ["作图精度", "Figure precision"]
 ];
 const I18N_PIECES = (() => {
   const CJK = /[一-鿿]/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), hole = /\{(\d)\}/;
