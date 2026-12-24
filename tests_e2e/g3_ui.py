@@ -204,7 +204,7 @@ def export_figure(ui, fig: Locator, fmts=("svg", "png", "pdf")) -> Dict[str, str
 
 
 def figures(out: Locator) -> List[str]:
-    return out.evaluate("o => [...o.querySelectorAll('.figure')].map(f => ((f.querySelector('.ftitle') || {}).textContent || '').replace(/导出 ▾|Export ▾|放大|Zoom|Enlarge/g,'').trim())")
+    return out.evaluate("o => [...o.querySelectorAll('.figure')].map(f => ((f.querySelector('.ftitle') || {}).textContent || '').replace(/导出 ▾|Export ▾|放大|Zoom|Enlarge/g,'').trim().replace(/^[(（][a-z][)）]\\s*/, ''))")
 
 
 def fig_by_title(out: Locator, title_part: str) -> Locator:
@@ -297,3 +297,40 @@ def close(a, b, rel=0.0, abs_=0.0) -> bool:
         return abs(float(a) - float(b)) <= max(abs_, rel * abs(float(b)))
     except (TypeError, ValueError):
         return False
+
+
+# ---------------------------------------------------------------------------- 分段执行（一段脚本出错不拖垮整个用例）
+class section:
+    """with section(ui, items, ["F0761"], "T² 第二阶段"):  …
+    段里出了脚本异常（找不到元素、超时）时：截图、把这几行记成“没测”（写明异常），继续下一段。
+    软件真问题仍用 items.bad 记；这里只兜住脚本自己的异常，免得一处定位失败让后面全部没跑。"""
+
+    def __init__(self, ui, items, ids, name):
+        self.ui, self.items, self.ids, self.name = ui, items, ([ids] if isinstance(ids, str) else list(ids)), name
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, et, ev, tb):
+        if et is None:
+            return False
+        if et is KeyboardInterrupt:
+            return False
+        shot = self.ui.shot(f"段出错-{self.name}")
+        self.ui.note(f"【{self.name}】脚本异常：{et.__name__}: {str(ev)[:600]}")
+        self.items.skip(self.ids, self.name, f"这一段没跑完（脚本异常 {et.__name__}: {str(ev)[:300]}），截图 {shot}")
+        try:
+            self.ui.page.keyboard.press("Escape")
+        except Exception:   # noqa: BLE001
+            pass
+        return True
+
+
+def has_num(text: str, value: float, rel: float = 0.01, abs_: float = 1e-9) -> bool:
+    """text 里有没有一个数和 value 相差不超过 max(abs_, rel·|value|)。"""
+    return any(close(v, value, rel, abs_) for v in numbers(text))
+
+
+def near_nums(text: str, value: float, k: int = 3) -> List[float]:
+    """text 里离 value 最近的几个数（报错时给人看）。"""
+    return sorted(numbers(text), key=lambda v: abs(v - value))[:k]

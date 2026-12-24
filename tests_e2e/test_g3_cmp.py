@@ -37,7 +37,7 @@ def _preset(ui, name):
 
 
 def _cmp(ui):
-    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
     return tab(ui)
 
 
@@ -185,7 +185,18 @@ def test_g3_cmp_labeled(ui, items):
     res = table_by_head(out, "控制图", "检出段数", "平均延迟") or []
     items.check(len(res) == 4 and all(r[1].startswith(("0/2", "1/2", "2/2")) for r in res[1:]), "F0704", "看结果表", "三张图都有“检出段数 / 2”等",
                 str(res))
-    items.check("0.0%–" not in txt and "（0.0%" not in txt, "H174", "看比例的置信区间", "很小的比例不显示成 0.0%", re.findall(r"（[^（）]*0\.0%[^（）]*）", txt)[:3])
+    # Wilson 下限显示成 0.0%（H174）：只有比例本身不是 0 时，下限 0.0% 才是错的；0/400 的 Wilson 区间本来就是 0–0.95%
+    bad_lo = [m.group(0) for m in re.finditer(r"(\d+\.\d)%（0\.0%–[\d.]+%）", txt) if float(m.group(1)) > 0]
+    items.check(not bad_lo, "H174", "看比例的置信区间", "比例不为 0 时 Wilson 下限不显示成 0.0%", bad_lo[:3] or "只有 0 次误报时下限是 0.0%（正确）")
+    # 独立核对：0/400 的 Wilson 上限 = z²/(n+z²)；2/2 段的 Clopper–Pearson 下限 = 0.025^(1/2)
+    z2 = 1.959964 ** 2
+    w_up = 100 * z2 / (400 + z2)
+    cp_lo = 100 * 0.025 ** 0.5
+    items.check(f"0.0%（0.0%–{w_up:.1f}%）" in txt or f"0.0%–{w_up:.1f}%" in txt, "H174", "0 次误报 / 400 个正常点的 95% 区间",
+                f"Wilson 区间 0.0%–{w_up:.1f}%（自己按公式算）", re.findall(r"0\.0%（[^）]*）", txt)[:2])
+    if "2/2" in txt:
+        items.check(f"{cp_lo:.1f}%–100.0%" in txt, "H174", "检出 2/2 段的 95% 区间", f"Clopper–Pearson 区间 {cp_lo:.1f}%–100.0%",
+                    re.findall(r"2/2（[^）]*）", txt)[:2])
     items.check("检测延迟 = 第一次报警的行 − 故障开始的行 + 1" in txt, "H174", "看延迟的说明", "写清延迟怎么数", "")
     seg = table_by_head(out, "故障段（行）", "长度") or []
     items.check([r[0] for r in seg[1:]] == ["401–450", "601–650"] and all(r[1] == "50" for r in seg[1:]), "F0704", "看“每段故障的检测延迟”",
@@ -211,7 +222,7 @@ def test_g3_cmp_labeled(ui, items):
 @pytest.mark.parametrize("lang", ["en"], indirect=True)
 def test_g3_cmp_english(ui, items, lang):
     """英文界面：多图对比页没有残留中文"""
-    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
     t = tab(ui)
     t.locator("#cmpPrec").select_option("fast")
     t.locator("#cmpDeltas").fill("1")

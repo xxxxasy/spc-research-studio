@@ -14,7 +14,7 @@ from playwright.sync_api import expect
 
 import g3_ref as R
 from g3_ui import (Items, attr_leaks, download, dump_dom, export_figure, fig_by_title, figures, first_num, invalid_fields, is_err,
-                   job_progress_and_cancel, msg_text, numbers, option_leaks, stale_state, table_by_head, text_leaks, value, wait_btn)
+                   job_progress_and_cancel, msg_text, no_raw_error, numbers, option_leaks, stale_state, table_by_head, text_leaks, value, wait_btn)
 from helpers import arl_subpage, click, fill, reveal, select_by_text, tab
 
 
@@ -108,7 +108,11 @@ def test_g3_sweep_calibrate_and_sweep(ui, items):
                             "与精确公式 / 马尔可夫链相差不超过 4 倍标准误", f"表里 {row[j]}，独立计算 {ex:.2f}")
     items.check(len(main) == 6, ["F0682", "F0683", "F0684"], "δ 起点 0、终点 2、步长 0.5", "主表 5 行：0（在控）、0.5、1、1.5、2", str([r[0] for r in main[1:]]))
     ins = out.locator(".insight").first.inner_text() if out.locator(".insight").count() else ""
-    items.check("校准 ARL₀" not in ins, "H143", "看智能解读", "不把独立验证的 ARL₀ 叫成“校准 ARL₀”", ins[:300])
+    # H143：解读里“校准 ARL₀ = …”应是校准值，独立验证值另写成“独立随机数复核 …”，两者数值不同
+    cal = [float(x) for x in re.findall(r"校准 ARL₀ = ([\d.]+)", ins)]
+    ind = [float(x) for x in re.findall(r"复核在控 ARL₀ = ([\d.]+)", ins)]
+    items.check(bool(cal) and bool(ind) and not (set(cal) & set(ind)), "H143", "看智能解读里的两个 ARL₀",
+                "校准值叫“校准 ARL₀”，独立验证值单独写成“独立随机数复核”，不把独立值叫成校准值", f"校准 {cal}；独立复核 {ind}；{ins[:200]}")
     leak = re.findall(r"lambda=|,steady|EWMA\(|CUSUM\(", ins + msg_text(msg))
     items.check(not leak, "H164", "对照表头、解读和状态栏里的图名", "都用同一套显示名（不露 EWMA(lambda=0.1,steady)）", f"出现 {leak}")
     # 曲线：对数刻度开关、导出
@@ -202,7 +206,7 @@ def test_g3_sweep_methods_fault_tau(ui, items):
                 "目标 ARL₀ 自动换成 200，已有结果标旧", f"目标 {tg}，状态 {st}")
     dim.fill("1")
     dim.dispatch_event("change")
-    # 16 张图：图例不溢出（H167）
+    # 16 张图：软件一次最多比较 8 张（H167 图例溢出因此不会出现）；先看 16 张时的提示，再用 8 张看图例
     ch = t.locator("#charts > .chart-item")
     reveal(ch.first.locator("select").first)
     while ch.count() < 16:
@@ -211,12 +215,19 @@ def test_g3_sweep_methods_fault_tau(ui, items):
         ch.nth(i).locator("input[type=number]").first.fill(f"{0.05 + 0.01 * i:.2f}")
     click(run)
     wait_btn(run, 900)
+    m16 = msg_text(msg)
+    items.check(is_err(msg) and "8" in m16 and no_raw_error(m16) is None, "H167", "加到 16 张控制图后扫描",
+                "拦下并用中文说清一次最多几张", m16[:120])
+    while ch.count() > 8:
+        ch.nth(ch.count() - 1).get_by_role("button", name=re.compile("删除")).click()
+    click(run)
+    wait_btn(run, 900)
     fig = fig_by_title(out, "ARL 曲线")
-    ui.shot("16 张图的图例", full_page=True)
+    ui.shot("8 张图的图例", full_page=True)
     over = fig.locator("svg").evaluate("""s => { const vb = s.viewBox.baseVal; const bad = [];
         s.querySelectorAll('text').forEach(t => { const b = t.getBBox(); if (b.y + b.height > vb.height + 1 || b.x + b.width > vb.width + 1) bad.push(t.textContent); });
         return bad; }""")
-    items.check(not is_err(msg) and not over, "H167", "加到 16 张控制图（马尔可夫链、快速）后扫描", "ARL 曲线的图例都在图框内", f"超出的文字 {over[:6]}；提示 {msg_text(msg)[:80]}")
+    items.check(not is_err(msg) and not over, "H167", "8 张控制图（上限）扫描后看 ARL 曲线", "图例都在图框内", f"超出的文字 {over[:6]}；提示 {msg_text(msg)[:80]}")
     while ch.count() > 3:
         ch.nth(ch.count() - 1).get_by_role("button", name=re.compile("删除")).click()
 
