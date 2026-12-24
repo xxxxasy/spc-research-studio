@@ -263,7 +263,10 @@ class App:
         else:                 # 只起本机服务，不开窗口
             self.proc = subprocess.Popen([str(self.exe), "--server-only", "--port", "0"], env=self.env(),
                                          stdout=logf, stderr=subprocess.STDOUT)
+        diag_at = [8.0, 20.0]
         while time.time() - t0 < timeout:
+            if diag_at and time.time() - t0 > diag_at[0]:
+                self.diagnose(f"launch{self.launches}-{int(diag_at.pop(0))}s")
             if self.proc is not None and self.proc.poll() is not None:
                 raise RuntimeError(f"程序退出了（返回码 {self.proc.returncode}）")
             now = self._tokens()
@@ -287,6 +290,25 @@ class App:
                 return
             time.sleep(0.5)
         raise RuntimeError(f"{timeout:.0f} 秒内没有出现启动令牌 / 服务没有应答（方式 {mode}）")
+
+    def find_pid(self) -> int:
+        r = sh(["pgrep", "-f", str(self.exe)], timeout=10)
+        pids = [int(x) for x in r.stdout.split() if x.strip().isdigit()]
+        return pids[0] if pids else 0
+
+    def diagnose(self, label: str) -> None:
+        """启动还没好时，看程序卡在哪：Python 调用栈（py-spy）、系统调用栈（sample）、网络连接（lsof）。"""
+        pid = self.proc.pid if self.proc is not None else self.find_pid()
+        f = LOGS / f"diag-{label}.txt"
+        parts = [f"pid {pid}，启动后 {label}"]
+        if pid:
+            for name, cmd in (("py-spy dump", ["sudo", "-n", shutil.which("py-spy") or "py-spy", "dump", "--pid", str(pid)]),
+                              ("lsof 网络", ["lsof", "-nP", "-a", "-p", str(pid), "-i"]),
+                              ("sample 1 秒", ["sample", str(pid), "1"])):
+                r = sh(cmd, timeout=60)
+                parts.append(f"===== {name}（返回 {r.returncode}）\n{r.stdout[-30000:]}\n{r.stderr[-3000:]}")
+        f.write_text("\n".join(parts), encoding="utf-8")
+        STATE.setdefault("diag", []).append(f.name)
 
     def log_text(self) -> str:
         p = self.spc / "desktop.log"
@@ -319,7 +341,41 @@ class App:
                 self.wait_exit(10)
 
 
-class Conn:   # 给 conftest.open_ui 用的“控制台”（只要 login_url）
+def open_ui(browser, app: "App", name: str, s: Optional[Step] = None):
+    """和 conftest.open_ui 一样，只是等页面“网络安静”最多 8 秒；没安静下来就记下这段时间里一直在发的请求。"""
+    ctx = browser.new_context(viewport={"width": 1600, "height": 1000}, accept_downloads=True,
+                              locale="zh-CN", timezone_id="Asia/Shanghai")
+    ctx.add_init_script(C._INIT % {"en": "false"})
+    ctx.set_default_timeout(20000)
+    page = ctx.new_page()
+    ui = C.Ui(page, ctx, Conn(app), "zh", name)
+    C._attach(ui, page)
+    C._update_prompt(ui)
+    reqs: List[str] = []
+    page.on("request", lambda r: reqs.append(f"{time.time():.1f} {r.method} {r.url.split('?')[0].replace(app.base, '')}"))
+    t0 = time.time()
+    page.goto(app.login_url)
+    page.wait_for_url(re.compile(r"/(#.*)?$"))
+    page.get_by_role("navigation").wait_for(state="visible")
+    if s is not None:
+        s.act(f"Chrome 打开带令牌的地址后跳回首页，左侧导航出现，用时 {time.time() - t0:.1f} 秒")
+    n0 = len(reqs)
+    try:
+        page.wait_for_load_state("networkidle", timeout=8000)
+        if s is not None:
+            s.act("页面网络安静下来（networkidle）")
+    except Exception:   # noqa: BLE001
+        page.wait_for_timeout(6000)
+        from collections import Counter
+        cnt = Counter(r.split(" ", 1)[1] for r in reqs[n0:])
+        msg = f"导航出现后 14 秒内页面一直有请求（Playwright 的 networkidle 等不到）：{dict(cnt.most_common(8))}"
+        if s is not None:
+            s.note(msg)
+        (LOGS / f"requests-{name}.txt").write_text("\n".join(reqs), encoding="utf-8")
+    return ui
+
+
+class Conn:   # 给 conftest 的 Ui 用的“控制台”（只要 login_url）
     def __init__(self, app: App):
         self.app = app
 
@@ -388,7 +444,7 @@ def step_info() -> None:
         srcv = src.group(1) if src else "?"
         s.check(keep.get("CFBundleShortVersionString") == srcv, f"包里的版本号 {keep.get('CFBundleShortVersionString')} 和源码 {srcv} 不一致")
         s.check(bool(keep.get("LSMinimumSystemVersion")), "Info.plist 没写最低系统要求")
-        readme = next(iter(sorted(LOGS.glob("dmg内-*"))), None)
+        readme = next(iter(sorted(p for p in LOGS.glob("dmg内-*") if "先读我" in p.name or "README" in p.name.upper())), None)
         if readme and keep.get("LSMinimumSystemVersion"):
             t = readme.read_text(encoding="utf-8")
             major = str(keep["LSMinimumSystemVersion"]).split(".")[0]
@@ -845,10 +901,16 @@ def main() -> int:
         if STATE.get("up1"):
             browser = pw.chromium.launch(channel="chrome", headless=True)
             STATE["chrome"] = browser.version
-            ui = C.open_ui(browser, Conn(app), "zh", "mac-第一次")
-            step_import_and_save(ui, srcA, srcB)
-            step_chart(ui, srcA)
-            step_export(ui, srcA)
+            ui = None
+            with Step("U0", "用 Chrome 打开程序起的本机服务", "带启动令牌的地址能进首页，左侧导航出现") as s:
+                ui = open_ui(browser, app, "mac-第一次", s)
+                s.bind(ui)
+                s.shot("首页")
+                STATE["ui1"] = True
+            if STATE.get("ui1"):
+                step_import_and_save(ui, srcA, srcB)
+                step_chart(ui, srcA)
+                step_export(ui, srcA)
             try:
                 ui.ctx.close()
             except Exception:   # noqa: BLE001
@@ -870,13 +932,22 @@ def main() -> int:
         if STATE.get("up2"):
             if browser is None:
                 browser = pw.chromium.launch(channel="chrome", headless=True)
-            ui2 = C.open_ui(browser, Conn(app), "zh", "mac-再次")
-            step_reopen_checks(ui2)
-            step_unsaved_quit(ui2, app, srcC)
+            ui2 = None
+            with Step("U0b", "再次启动后用 Chrome 打开", "带新令牌的地址能进首页") as s:
+                ui2 = open_ui(browser, app, "mac-再次", s)
+                s.bind(ui2)
+                STATE["ui2"] = True
+            if STATE.get("ui2"):
+                step_reopen_checks(ui2)
+                step_unsaved_quit(ui2, app, srcC)
             try:
                 ui2.ctx.close()
             except Exception:   # noqa: BLE001
                 pass
+            if not STATE.get("ui2"):
+                for sid, t in (("R1", "重启后“我的数据集”里的数据还在"), ("R2", "项目文件能重新打开"), ("R3", "有没保存的数据时退出会提醒")):
+                    with Step(sid, t, "") as s:
+                        raise Skip("再次启动后 Chrome 没打开控制台")
         else:
             for sid, t in (("R1", "重启后“我的数据集”里的数据还在"), ("R2", "项目文件能重新打开"), ("R3", "有没保存的数据时退出会提醒")):
                 with Step(sid, t, "") as s:

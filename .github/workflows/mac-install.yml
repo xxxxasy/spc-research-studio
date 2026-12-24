@@ -95,7 +95,7 @@ jobs:
           echo "本次运行自己打的包（提交 ${GITHUB_SHA}）" > "$RUNNER_TEMP/mac-out/logs/dmg-source.txt"
 
       - name: 安装测试工具（Playwright 只装 Python 包，不下载浏览器，用机器上的 Chrome）
-        run: python -m pip install pytest playwright
+        run: python -m pip install pytest playwright py-spy
 
       - name: 安装、启动、导入、保存、导出、退出、重启
         id: run
