@@ -811,8 +811,22 @@ function insightBlock(interp, kind, result) {
     makeCollapsible(box, { header: head });   // 解读较长，可以收起；重画时保留开合状态
   };
   draw();
-  onLang(box, draw);
+  onLangWhileConnected(box, draw);
   return box;
+}
+
+// 切换语言时重画还在页面上的结果块。所有块共用 document 上的一个监听器，已经不在页面上的块顺手去掉
+// （H317：以前每画一次结果就在 document 上多挂一个监听器，旧结果的监听器一直不去）
+function onLangWhileConnected(box, fn) {
+  const items = onLangWhileConnected.items || (onLangWhileConnected.items = new Set());
+  items.forEach(it => { if (!it.box.isConnected) items.delete(it); });
+  items.add({ box, fn });
+  if (!onLangWhileConnected.bound) {
+    onLangWhileConnected.bound = true;
+    document.addEventListener("langchange", () => {
+      items.forEach(it => { if (it.box.isConnected) it.fn(); else items.delete(it); });
+    });
+  }
 }
 
 // ---------------------------------------------------------------- 图框：标题 + 下载 SVG
