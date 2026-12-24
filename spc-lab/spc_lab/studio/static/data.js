@@ -130,7 +130,18 @@ function renderDatasetList(list) {
 }
 
 // 数据集来源说明里的几个字段写成话，不直接露出程序里的名字
-const DP_META = { file: "来源文件：", sheet: "工作表：", note: "读取方式：" };
+// 数据集的来源说明：只写用户看得懂的几项，内部字段（generator、structure、request……）不露出来
+const DP_META = { file: "来源文件：", sheet: "工作表：", structure_name: "结构：", fault: "故障：", seed: "种子：", note: "读取方式：", labels: "", layout: "", references: "参考文献：" };
+function dpMetaText(meta) {
+  const m = meta || {}, made = !!m.generator, out = [];
+  Object.keys(DP_META).forEach(k => {
+    let v = m[k]; if (v === null || v === undefined || v === "" || typeof v === "object") return;
+    if (k === "fault") { v = dpEn() && m.fault_en ? m.fault_en : v; if (!made && typeof faultLabel === "function") v = faultLabel(v); }
+    else if (k !== "file" && k !== "sheet") v = dpT(String(v));
+    out.push((made && k === "note" ? "" : DP_META[k] && dpT(DP_META[k])) + v);
+  });
+  return out.join(" · ");
+}
 async function preview(id) {
   previewId = id;
   const ds = DATASETS.find(d => d.id === id);
@@ -141,7 +152,7 @@ async function preview(id) {
     const r = await post("/api/data/preview", { dataset: id, limit: 100 });
     const d = r.dataset;
     out.append(el("h2", {}, d.name));
-    const meta = Object.entries(d.meta || {}).filter(([k, v]) => v !== null && v !== undefined && typeof v !== "object" && k !== "library_id").map(([k, v]) => DP_META[k] ? dpT(DP_META[k]) + (k === "note" ? dpT(String(v)) : v) : `${k}=${v}`).join(" · ");
+    const meta = dpMetaText(d.meta);
     if (meta) out.append(el("p", { class: "small" }, meta));
     const gs = (d.meta || {}).generator_settings;
     if (gs && typeof gs === "object") {          // 生成器数据：完整的生成参数（过程、故障）醒目列出

@@ -1917,7 +1917,7 @@ Object.assign(I18N_DICT, {
   "单条路径：控制限、故障起点与报警位置": "Sample path with limits, fault onset and alarms",
   "偏移量 δ（逗号分隔，空着用默认）": "Shift sizes δ (comma-separated; blank = default)",
   "快速（几秒）": "Fast (a few seconds)",
-  "作图精度": "Figure precision", "热图的两个参数": "Heatmap parameters",
+  "作图精度": "Figure precision", "结构：": "Structure: ", "种子：": "Seed: ", "参考文献：": "References: ", "热图的两个参数": "Heatmap parameters",
   "EWMA：λ × 偏移量 δ": "EWMA: λ × shift δ", "CUSUM：k × 偏移量 δ": "CUSUM: k × shift δ", "EWMA：λ × 控制限 L（ARL₀）": "EWMA: λ × limit L (ARL₀)",
   "调参曲线的参数": "Tuning-curve parameter", "EWMA 的 λ": "EWMA λ", "CUSUM 的 k": "CUSUM k",
   "失控运行长度分布用的 δ（0 = 只画在控）": "δ for the out-of-control run-length distribution (0 = in control only)",
