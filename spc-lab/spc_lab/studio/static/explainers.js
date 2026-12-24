@@ -147,7 +147,6 @@ function explainerRender(page) {
   let box = sec.querySelector(".explainer");
   if (!box) {
     box = el("details", { class: "explainer panel", "data-noi18n": "", "data-page": page });
-    box.style.cssText = "margin:0 0 14px;padding:10px 16px;border-left:4px solid var(--green)";
     if (head) head.insertAdjacentElement("afterend", box); else sec.prepend(box);
     box.addEventListener("toggle", () => {
       const st = expLs(EXPLAINER_CLOSED_KEY, {}); st[page] = !box.open; expLsSet(EXPLAINER_CLOSED_KEY, st);
@@ -157,10 +156,8 @@ function explainerRender(page) {
   box.open = !expLs(EXPLAINER_CLOSED_KEY, {})[page];
   box.innerHTML = "";
   const sum = el("summary", {}, en ? "What this page does, when to use it, how to fill it in" : "这是做什么的、什么时候用、怎么填");
-  sum.style.cssText = "font-weight:600;margin:0";
   box.append(sum);
-  const lines = el("div", { class: "small" });
-  lines.style.cssText = "margin:6px 0 0;line-height:1.65;color:var(--ink)";
+  const lines = el("div", { class: "small exp3" });
   (en ? cfg.en : cfg.zh).forEach(t => lines.append(el("p", {}, t)));
   box.append(lines);
   if (cfg.examples && cfg.examples.length) {

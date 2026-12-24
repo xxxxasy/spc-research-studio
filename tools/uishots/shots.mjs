@@ -82,6 +82,9 @@ const p = {
 };
 await p.size(1440);
 await p.goto(url);
+// “要自动检查更新吗？”先答不用，免得挡住页面；离线环境也查不了
+await p.eval(`post("/api/update/settings", { auto: false })`).catch(() => {});
+await p.goto(url);
 const want = only ? only.split(",") : null;
 for (const [name, fn] of Object.entries(SCENES)) {
   if (want && !want.includes(name)) continue;
