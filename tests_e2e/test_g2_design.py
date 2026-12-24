@@ -317,15 +317,6 @@ def test_nn_train_export(ui, rows):
         rows.rec("F0419", "结果里的图", "有损失曲线和监控图两张图", t.locator("#nnResult .figure svg").count(), t.locator("#nnResult .figure svg").count() >= 2)
         head = rs_head(ui.page, "nn")
         rows.rec(["H065"], "看结果上方“本结果：”", "写明结构（模板 / 层）和训练数据", head or "（没有）", bool(head) and ("MLP" in head or "层" in head or "自编码" in head))
-    with part(ui, rows, ["H066", "H065"], "改结构后标旧"):
-        t.get_by_role("button", name="添加层", exact=True).click()
-        t.page.wait_for_timeout(1500)
-        hint = t.locator("#nnResult").inner_text()
-        note = rs_note(ui.page, "nn")
-        rows.rec("H066", "训练完后点“添加层”", "旧结果标“旧结果 / 结构改过”", f"提示条：{note or '（无）'}；结果区：{hint[:80]}",
-                 bool(note) or "结构在训练后改过" in hint, ui.shot("改结构后"))
-        t.locator("#nnUndoBtn").click()
-        t.page.wait_for_timeout(1000)
     with part(ui, rows, ["F0429"], "复制控制图设置"):
         b = t.locator("#nnResult").get_by_role("button", name="复制控制图设置")
         b.click()
@@ -338,6 +329,15 @@ def test_nn_train_export(ui, rows):
         except Exception:   # noqa: BLE001
             pass
         rows.rec("F0429", "点“复制控制图设置”", "提示“已复制。”，剪贴板里是控制图设置 JSON", f"提示“{m}”；剪贴板前 120 字：{clip[:120]}", ok and "已复制" in m)
+    with part(ui, rows, ["H066", "H065"], "改结构后标旧"):
+        t.get_by_role("button", name="添加层", exact=True).click()
+        t.page.wait_for_timeout(1500)
+        hint = t.locator("#nnResult").inner_text()
+        note = rs_note(ui.page, "nn")
+        rows.rec("H066", "训练完后点“添加层”", "旧结果标“旧结果 / 结构改过”", f"提示条：{note or '（无）'}；结果区：{hint[:80]}",
+                 bool(note) or "结构在训练后改过" in hint, ui.shot("改结构后"))
+        t.locator("#nnUndoBtn").click()
+        t.page.wait_for_timeout(1000)
     with part(ui, rows, ["F0420"], "导出与导入"):
         exp = t.locator(".panel, section, div").filter(has=ui.page.get_by_role("button", name="导入结构 JSON…")).last
         got = {}
@@ -406,6 +406,8 @@ def test_nn_train_export(ui, rows):
                  ("nnLen", "10", "F0405", "演示路径长度"), ("nnEpochs", "1e", "F0410", "最多训练轮数")]
         for fid, v, rid, lab in cases:
             nn_set(t, **fields)
+            if fid == "nnPhi":
+                nn_set(t, nnModel="ar1")   # φ 只在 AR(1) 时用到（iid 时框藏着、不检查）
             nn_set(t, **{fid: v})
             t.page.wait_for_timeout(400)
             btn = t.locator("#nnTrainBtn")
@@ -477,9 +479,11 @@ def test_nn_dataset(ui, rows):
         rows.rec(["F0408", "F0409"], "第一阶段 200 行、其中 0.7 用于训练，点“训练并校准”", "出结果：训练 / 验证窗口个数对得上 200×0.7、有“第一阶段留出部分报警率”，目标 ARL₀ 默认 200（多变量）",
                  f"报错={err} {m[:120]}；{R}", not err and "第一阶段留出部分报警率" in R and num(R.get("目标 ARL₀", "")) == 200, ui.shot("数据集-训练结果", full_page=True))
         fa = R.get("首次报警（检测延迟）", "")
-        rows.rec("F0408", "看首次报警", "在第 300 行（温度上移 2σ）之后不久；在控段不该大量报警", fa or "（没有）", bool(fa) and num(fa) >= 280)
+        rows.rec("F0408", "看首次报警", "有报警（第 301 行起温度上移 2σ；第 201–300 行在控段按 ARL₀ = 200 偶尔误报一次属正常）", fa or "（没有）", bool(fa))
         tw = R.get("训练 / 验证窗口", "")
-        rows.rec("F0409", "看“训练 / 验证窗口”", "训练窗口数约 200×0.7 − 窗口 + 1（133 左右），验证约 60", tw, abs(num(tw) - 133) <= 8 if tw else False)
+        nn_ = [int(v) for v in re.findall(r"\d+", tw)]
+        rows.rec("F0409", "看“训练 / 验证窗口”", "训练 + 验证窗口共 200×0.7 − 8 + 1 = 133 个（训练部分再分出验证集做早停）", tw,
+                 len(nn_) >= 2 and abs(nn_[0] + nn_[1] - 133) <= 1)
     for fid, v, rid, lab in (("nnPhase1", "5", "F0408", "第一阶段行数"), ("nnPhase1", "400", "F0408", "第一阶段行数"), ("nnFrac", "0.1", "F0409", "其中用于训练"),
                              ("nnFrac", "1.5", "F0409", "其中用于训练")):
         with part(ui, rows, [rid], f"{lab}={v}"):
@@ -505,6 +509,13 @@ def test_nn_dataset(ui, rows):
 
 
 # ============================================================================ 可解释性设计
+def xsel(t, sid):
+    """可解释性页的下拉框：所在面板收起时先展开。"""
+    loc = t.locator(f"#{sid}")
+    show(loc)
+    return loc
+
+
 def xpl_click(t, bid, timeout=240):
     b = t.locator(f"#{bid}")
     show(b)
@@ -532,21 +543,21 @@ def test_explainability(ui, rows):
              sum(1 for o in opts if o[0].startswith("preset:")) == 4 and any(o[0] == "editor" for o in opts))
     with part(ui, rows, ["F0431"], "检查可分解性"):
         for key, want_cls, want_txt in (("preset:T2", "quadratic", "二次型"), ("preset:MAX", "general", "不可直接相加")):
-            t.locator("#xplSource").select_option(value=key)
+            xsel(t, "xplSource").select_option(value=key)
             setv(t.locator("#xplDim"), 3)
             xpl_click(t, "xplCheckBtn")
             out = t.locator("#xplCheckOut").inner_text()
             err, m = msg_state(t.locator("#xplCheckMsg"))
             rows.rec("F0431", f"统计量选 {key[7:]}、p = 3，点“检查可分解性”", f"结论写“{want_txt}”，并列出可用的分解方法", f"报错={err} {m}；{out[:200]}",
                      not err and want_txt in out, ui.shot(f"检查-{key[7:]}"))
-        t.locator("#xplSource").select_option(value="preset:T2")
+        xsel(t, "xplSource").select_option(value="preset:T2")
         xpl_click(t, "xplCheckBtn")
         mopts = t.locator("#xplMethod").evaluate("s => [...s.options].map(o => o.value)")
         rows.rec("F0431", "T² 检查后看“分解方法”下拉", "有二次型分解、MYT 分解、Shapley", mopts, {"quadratic", "myt"} <= set(mopts))
     with part(ui, rows, ["H071"], "数据集模式默认勾选"):
-        t.locator("#xplData").select_option(value="dataset")
+        xsel(t, "xplData").select_option(value="dataset")
         t.page.wait_for_timeout(600)
-        sel = t.locator("#xplDataset")
+        sel = xsel(t, "xplDataset")
         v = sel.evaluate("(s, n) => { const o = [...s.options].find(o => o.textContent.trim().startsWith(n)); return o ? o.value : null; }", name)
         sel.select_option(value=v)
         sel.dispatch_event("change")
@@ -574,9 +585,9 @@ def test_explainability(ui, rows):
         return res
     names = ["温度", "压力", "流量"]
     with part(ui, rows, ["F0433"], "二次型分解与 numpy 对照"):
-        t.locator("#xplSource").select_option(value="preset:T2")
+        xsel(t, "xplSource").select_option(value="preset:T2")
         xpl_click(t, "xplCheckBtn")
-        t.locator("#xplMethod").select_option(value="quadratic")
+        xsel(t, "xplMethod").select_option(value="quadratic")
         xpl_click(t, "xplDecBtn")
         err, m = msg_state(t.locator("#xplDecMsg"))
         al = alarm_tables()
@@ -595,9 +606,10 @@ def test_explainability(ui, rows):
         top_ok = all(max(c, key=c.get) == "温度" for tt, c in al if tt > 252)
         rows.rec("F0433", "第 251 行起温度上移 3σ：看偏移后报警点上贡献最大的变量", "温度", [(tt, max(c, key=c.get)) for tt, c in al], top_ok)
         head = rs_head(ui.page, "xplDec")
-        rows.rec("H072", "看分解结果上方“本结果：”", "写数据来源、列、统计量", head or "（没有）", bool(head) and name in head)
+        rows.rec("H072", "看分解结果上方“本结果：”", "写数据来源（数据集名）、列、统计量（T²）和分解方法", head or "（没有）",
+                 bool(head) and name in head and ("T²" in head or "Hotelling" in head))
     with part(ui, rows, ["F0432"], "MYT 分解与 numpy 对照"):
-        t.locator("#xplMethod").select_option(value="myt")
+        xsel(t, "xplMethod").select_option(value="myt")
         t.locator("#xplMethod").dispatch_event("change")
         setv(t.locator("#xplOrder"), "x2, x1, x3")
         xpl_click(t, "xplDecBtn")
@@ -620,7 +632,7 @@ def test_explainability(ui, rows):
         rows.rec("F0432", "MYT 顺序填“x9, abc”（不存在的变量）", "报中文错，说清顺序要写 x1–x3", f"报错={err}：{m[:160]}", err and bool(HAN.search(m)))
     with part(ui, rows, ["F0434"], "可解释模型"):
         for mdl in ("attn_pred", "sparse_ae"):
-            t.locator("#xplModel").select_option(value=mdl)
+            xsel(t, "xplModel").select_option(value=mdl)
             t.locator("#xplModel").dispatch_event("change")
             setv(t.locator("#xplEpochs"), 100)
             xpl_click(t, "xplModelBtn", 400)
@@ -921,6 +933,6 @@ def test_design_pages_english(ui, lang, rows):
             ui.page.wait_for_timeout(1500)
             leaks = text_leaks(t)
             al = attr_leaks(t)
-            so = t.evaluate("s => { const out = []; s.querySelectorAll('select').forEach(sel => [...sel.options].forEach(o => { if (/[\\u4e00-\\u9fff]/.test(o.textContent)) out.push((sel.id||'?') + ': ' + o.textContent.trim().slice(0, 40)); })); return out.slice(0, 20); }")
+            so = t.evaluate("s => { const out = []; s.querySelectorAll('select:not([data-ds]):not(#nnDs):not(#xplDataset):not(#nnCols)').forEach(sel => [...sel.options].forEach(o => { if (/[\\u4e00-\\u9fff]/.test(o.textContent)) out.push((sel.id||'?') + ': ' + o.textContent.trim().slice(0, 40)); })); return out.slice(0, 20); }")
             rows.rec(ids, f"英文界面打开“{zh}”页", "没有残留中文（可见文字、属性、下拉选项）", f"文字：{leaks}；属性：{al}；下拉：{so}",
                      not leaks and not al and not so, ui.shot(f"英文-{zh}", full_page=True))

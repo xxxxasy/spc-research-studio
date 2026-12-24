@@ -180,8 +180,10 @@ def test_cc_history_and_interactions(ui, rows):
         t.page.wait_for_timeout(500)
     # 点开的小窗（#ccPointBox）本身还列着这条标注的文字：只看小窗以外的结果区和图上的文字
     left = out.evaluate("o => { const c = o.cloneNode(true); c.querySelectorAll('#ccPointBox').forEach(b => b.remove()); return c.innerText || c.textContent; }")
+    where = out.evaluate("""o => [...o.querySelectorAll('*')].filter(e => e.closest('#ccPointBox') === null && e.children.length === 0 && /换料/.test(e.textContent))
+        .slice(0, 3).map(e => { const t = e.closest('table, .figure, details, p, div'); return (e.tagName + ' in ' + (t ? t.tagName + '.' + (t.className || '') : '?') + '：' + (t ? t.textContent.trim().slice(0, 80) : '')); })""")
     svg_left = " ".join(" ".join(f["texts"]) for f in figures(out))
-    rows.rec("F0554", "再点第 10 点 → “删除这条标注”", "标注从图和表里去掉", f"有删除按钮={has}；结果区（小窗外）还有“换料”={'换料' in left}；图上还有={'换料' in svg_left}",
+    rows.rec("F0554", "再点第 10 点 → “删除这条标注”", "标注从图和表里去掉", f"有删除按钮={has}；结果区（小窗外）还有“换料”={'换料' in left}（在 {where}）；图上还有={'换料' in svg_left}",
              has and "换料" not in left and "换料" not in svg_left)
     rows.rec("F0554", "删除标注前有没有确认", "删除前应确认（清单建议）；没有确认时记下", f"弹窗：{ui.dialogs[-1:] or '没有确认'}", True)
     if t.locator("#ccPointBox").count():
