@@ -627,7 +627,7 @@ def extract_rules(pages: List[str]) -> Dict[str, Any]:
     for _, ln in lines[:12]:
         if 15 <= len(ln) <= 220 and not re.search(r"arxiv|journal|vol\.|doi|http|©|copyright|received|preprint|^(table|fig)", ln, re.I) \
                 and len(_NUM_TOKEN.findall(ln)) <= 1:
-            meta["title"] = ln
+            meta["title"] = re.sub(r"^(?:title|paper title|题目|标题|论文题目)\s*[:：]\s*", "", ln, flags=re.I)   # 不带字段名（同 g4-06）
             break
     ym = re.search(r"\b(19[89]\d|20[0-4]\d)\b", front)
     if meta.get("arxiv"):
