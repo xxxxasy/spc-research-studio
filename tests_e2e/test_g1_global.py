@@ -504,6 +504,9 @@ def test_first_run_tour_and_update_ask(browser):
                 pending = True
                 row(ui, "H326", "引导和更新询问同时出现时，点询问里的“隐私与联网说明”", "能点（询问不被引导遮住）", False,
                     f"点不到：{str(e).splitlines()[0][:160]}", ui.shot("更新询问被引导遮住"))
+        # 更新询问等引导结束后才出（int3-B13，H326 允许“一个等另一个结束再出”）：引导开着、询问还没出时，走完引导再回答
+        if not pending and not (ask.count() and ask.is_visible()) and tour.count() and tour.is_visible():
+            pending = True
         if not pending:
             answer_ask()
         # 走完引导：下一步 / 上一步 / 方向键 / 完成
@@ -540,6 +543,10 @@ def test_first_run_tour_and_update_ask(browser):
             # 示例 X̄-R 图在引导里画出来了吗
             row(ui, "F0068", "引导里“示例：一张 X̄-R 控制图”这一步", "质量控制图页画出了示例图", page.locator("#ccOut svg").count() > 0, f"#ccOut 里 svg {page.locator('#ccOut svg').count()} 个")
         if pending:
+            try:
+                ask.wait_for(state="visible", timeout=10000)
+            except Exception:   # noqa: BLE001
+                pass
             answer_ask()
         # 帮助 → 重新看新手引导 → 跳过
         page.locator("#helpMenuBtn").click()
