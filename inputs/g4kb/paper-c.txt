@@ -1,0 +1,2 @@
+Title: G4 text-file paper on CUSUM for Poisson counts
+Abstract: CUSUM with ARL0 = 500.

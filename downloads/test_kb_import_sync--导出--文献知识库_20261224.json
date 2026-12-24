@@ -1,0 +1,85 @@
+[
+  {
+    "id": "anon-multivariate",
+    "type": "article",
+    "title": "Monitoring multivariate profiles with a PCA-based T2 chart",
+    "note": "SPC knowledge card anon-multivariate"
+  },
+  {
+    "id": "anon-self",
+    "type": "article",
+    "title": "A self-starting EWMA chart for AR(1) processes",
+    "note": "SPC knowledge card anon-self"
+  },
+  {
+    "id": "anon-stop-0558a9",
+    "type": "article",
+    "title": "G4 stop test paper 3",
+    "note": "SPC knowledge card anon-stop-0558a9"
+  },
+  {
+    "id": "anon-stop-a83ed7",
+    "type": "article",
+    "title": "G4 stop test paper 2",
+    "note": "SPC knowledge card anon-stop-a83ed7"
+  },
+  {
+    "id": "anon-stop-e02747",
+    "type": "article",
+    "title": "G4 stop test paper 1",
+    "note": "SPC knowledge card anon-stop-e02747"
+  },
+  {
+    "id": "anon-text",
+    "type": "article",
+    "title": "G4 text-file paper on CUSUM for Poisson counts",
+    "note": "SPC knowledge card anon-text"
+  },
+  {
+    "id": "lee2019-change",
+    "type": "article-journal",
+    "title": "Change point detection \\& diagnosis in multistage processes",
+    "author": [
+      {
+        "family": "Lee",
+        "given": "Kim"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "container-title": "Proc. IISE",
+    "note": "SPC knowledge card lee2019-change"
+  },
+  {
+    "id": "4065.2021",
+    "type": "article",
+    "title": "M\\\"uller's robust CUSUM for count data",
+    "author": [
+      {
+        "family": "M\\\"uller",
+        "given": "Hans"
+      },
+      {
+        "family": "Smith",
+        "given": "Ann"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    },
+    "container-title": "Journal of Quality Technology",
+    "DOI": "10.1080/00224065.2021.g4test",
+    "URL": "https://arxiv.org/abs/4065.2021",
+    "number": "arXiv:4065.2021",
+    "note": "SPC knowledge card 4065.2021"
+  }
+]
