@@ -116,5 +116,35 @@ class StructVarIndexMessage(unittest.TestCase):
         self.assertEqual(structures._int_list([1, 3, 1], 5), [1, 3])
 
 
+# ---------------------------------------------------------------- B4 g2 F0420：神经网络页导入坏 JSON 时说人话，不露英文解析异常
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class NnImportBadJson(unittest.TestCase):
+    def _parse(self, text):
+        js = "const T = (s) => s;\n" + extract("nnarch.js", "function nnParseArchFile(") + f"""
+let out;
+try {{ out = {{ ok: nnParseArchFile({json.dumps(text)}) }}; }} catch (e) {{ out = {{ err: e.message }}; }}
+console.log(JSON.stringify(out));
+"""
+        return run(js)
+
+    def test_broken_json_message_is_plain_chinese(self):
+        r = self._parse("{bad json")
+        self.assertIn("err", r)
+        self.assertNotRegex(r["err"], r"Expected|position|Unexpected|JSON at")
+        self.assertRegex(r["err"], r"[\u4e00-\u9fff]")
+
+    def test_messages_have_english(self):
+        from tests.fix2_js import STATIC
+        i18n = (STATIC / "i18n.js").read_text("utf-8")
+        for zh in ("文件不是有效的 JSON（可能不是本软件导出的结构文件，或者内容被改坏了）。请选用“结构 JSON”按钮导出的文件。",
+                   "文件里没有网络结构。请选用“结构 JSON”按钮导出的文件。"):
+            self.assertIn(json.dumps(zh, ensure_ascii=False) + ":", i18n)
+
+    def test_arch_wrapper_and_plain(self):
+        self.assertEqual(self._parse('{"arch": {"layers": []}}')["ok"], {"layers": []})
+        self.assertEqual(self._parse('{"layers": [1]}')["ok"], {"layers": [1]})
+        self.assertIn("err", self._parse("[1, 2]"))
+
+
 if __name__ == "__main__":
     unittest.main()
