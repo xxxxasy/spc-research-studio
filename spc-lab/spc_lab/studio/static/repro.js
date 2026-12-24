@@ -268,7 +268,7 @@ function reproRenderForm() {
   box.append(s);
   // 报告的表格
   s = reproSection("论文报告的表格（行 = 偏移量，列 = 控制图）");
-  const tbox = el("div", { id: "reproTables" }); s.append(tbox); box.append(s); reproTablesRender();   // 先放进页面再画：按编号找这个框，没放进去就找不到，表格一直不显示
+  const tbox = el("div", { id: "reproTables" }); s.append(tbox); box.append(s); reproTablesRender(tbox);   // 先放进页面再画，并直接传容器：按编号找这个框，没放进去就找不到，表格一直不显示
   const addT = el("button", { class: "btn-small" }, "+ 添加表格");
   addT.onclick = () => { x.reported_tables.push({ id: "T" + (x.reported_tables.length + 1), caption: "", measure: "ARL", charts: x.charts.map(c => c.label).slice(0, 4).concat(x.charts.length ? [] : ["EWMA"]), deltas: [0, 0.5, 1], values: [[null], [null], [null]].map(() => (x.charts.length ? x.charts.slice(0, 4) : [0]).map(() => null)), ref: "" }); reproTablesRender(); reproDirty(); };
   s.append(addT); box.append(s);
@@ -312,8 +312,9 @@ function reproChartsTable(box) {
   };
   draw();
 }
-function reproTablesRender() {
-  const box = $("reproTables"); if (!box) return; box.innerHTML = "";
+// boxIn：第一次画表单时容器还没挂到页面上，按 id 找不到，由调用方直接传进来（以前这时表格一张都画不出来，g2 F0352）
+function reproTablesRender(boxIn) {
+  const box = boxIn || $("reproTables"); if (!box) return; box.innerHTML = "";
   const x = REPRO.extraction;
   if (!x.reported_tables.length) box.append(el("p", { class: "small" }, "没有找到论文的数值表：可以按“+ 添加表格”手动录入要对照的格子。"));
   x.reported_tables.forEach((tb, ti) => {

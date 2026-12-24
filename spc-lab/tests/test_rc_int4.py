@@ -465,3 +465,25 @@ const sums = out.querySelectorAll("summary").map(s => s.children.length ? "" : s
 console.log(JSON.stringify({ sums }));
 """
         self.assertIn("发送了哪些部分", run(js)["sums"])
+
+
+# ---------------------------------------------------------------- g2 F0352：③ 里“论文报告的表格”第一次画表单时画不出来（容器还没挂到页面上，按 id 找不到）
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class ReproTablesRenderDetached(unittest.TestCase):
+    def test_tables_render_into_given_box(self):
+        js = _PICK_DOM + r"""
+const $ = () => null;   // 表单还在拼，容器没挂到页面上
+const REPRO = { extraction: { reported_tables: [{ id: "T1", caption: "c", measure: "ARL", charts: ["EWMA"], deltas: [0, 0.25], values: [[500], [106]], ref: "" }] } };
+function reproField(l, n) { const d = mkEl("label"); d.append(n); return d; }
+function reproBind(n) { return n; }
+function reproSelect() { return mkEl("select"); }
+function reproNum(v) { return Number(v); } function reproMark() {} function reproDirty() {} function reproMsg() {}
+""" + extract("repro.js", "function reproTablesRender(") + r"""
+const box = mkEl("div");
+reproTablesRender(box);
+const vals = box.querySelectorAll("input").map(i => String(i.value));
+console.log(JSON.stringify({ vals }));
+"""
+        vals = run(js)["vals"]
+        self.assertIn("106", vals)
+        self.assertIn("500", vals)
