@@ -155,7 +155,8 @@ def test_skab_case(ui):
         q("#" + i).fill(v); q("#" + i).dispatch_event("change")
     q("#alMethod").select_option(value="t2"); q("#alLabel").select_option(value="anomaly")
     ui.shot("报警解释-设置")
-    b = q("#alRun"); click(b); wait_done(b, 300); page.wait_for_timeout(2000)
+    q("#alRun").click()
+    expect(q("#alOut")).to_contain_text("MYT 分解", timeout=300000); page.wait_for_timeout(2500)   # 算完后设置栏连同按钮一起收起，改为等结果出现
     ui.check("err" not in (q("#alMsg").get_attribute("class") or ""), "解释报错：" + (q("#alMsg").text_content() or ""))
     _save(ui, alarms, "报警解释")
     (J / "报警解释_页面文字.txt").write_text(q("#alOut").inner_text(), encoding="utf-8")
