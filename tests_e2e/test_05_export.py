@@ -120,7 +120,7 @@ def test_export_report_csv_project(ui, browser, console):
         for _ in range(5):
             if not rows2.count():
                 break
-            rows2.firsclick(t.get_by_role("button", name="删除", exact=True))
+            rows2.first.get_by_role("button", name="删除", exact=True).click()
             ui2.page.wait_for_timeout(500)
         expect(t2.locator("#dsList").get_by_text(name, exact=True)).to_have_count(0, timeout=10000)
         ui2.page.get_by_role("button", name="项目文件").click()
