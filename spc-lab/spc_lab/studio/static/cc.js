@@ -519,7 +519,7 @@ function estRows(r) {
   if (r.chart === "cusum" && e.k !== undefined) add("k / h / FIR", `${e.k} / ${e.h} / ${e.fir}`);
   if (e.K !== undefined) add("K / H（数据单位）", `${fmt(e.K)} / ${fmt(e.H)}`);
   if (e.span !== undefined) add("跨度 w", e.span);
-  if (e.arl0 !== undefined && e.arl0 !== null) add("本图的在控 ARL₀", e.arl0_method ? `${fmt(e.arl0, 4)}（${e.arl0_method}）` : fmt(e.arl0, 4));
+  if (e.arl0 !== undefined && e.arl0 !== null) add("本图的在控 ARL₀", e.arl0_method ? `${fmt(e.arl0, 4)}（${(isEn() && e.arl0_method_en) || e.arl0_method}）` : fmt(e.arl0, 4));
   if (r.arl0 && r.arl0.arl) add("所选判异规则的在控 ARL₀", `${fmt(r.arl0.arl, 4)}${r.arl0.se ? ` ± ${fmt(r.arl0.se, 2)}` : ""}`);
   if (e.p_event !== undefined) add("事件概率 p̂", e.p_event);
   if (e.gbar !== undefined) add("平均间隔 ḡ", e.gbar);

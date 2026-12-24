@@ -20,7 +20,7 @@
  *   FigStyle.decorate(svg)           手动认领一张 SVG（通常不用调：自动进行）；可重复调用
  *   FigStyle.errorBar(svg, x, y1, y2, color, {cap, width})   画带端帽的误差线
  *   FigStyle.band(svg, pts, color, {opacity})               画置信带：pts = [[x, yLow, yHigh], ...]（屏幕坐标）
- *   FigStyle.annotate(svg, x, y, text, {color, above, bounds})  报警点等的“标记 + 小标签”
+ *   FigStyle.annotate(svg, x, y, text, {color, above, bounds, anchor, ty})  报警点等的“标记 + 小标签”
  *   FigStyle.legend(svg, items, {x, y, dy})                 图内图例：items = [{label, color, dash, marker}]
  *   FigStyle.panelLabel(svg, "a")    给图标上子图编号 (a)；同一容器里有两张以上 .figure 时会自动编号（可在样式菜单关掉）
  *   FigStyle.serialize(svg, opts)    → 自带样式的 SVG 字符串（common.js 的 svgString 已改为调用它）
@@ -306,7 +306,7 @@
   function annotate(svg, x, y, text, o = {}) {
     const col = o.color || "var(--fs-alarm)", b = o.bounds || vbox(svg);
     const above = o.above !== undefined ? o.above : y - b[1] > 34;
-    const ty = above ? y - 16 : y + 22;
+    const ty = o.ty !== undefined && o.ty < y - 14 ? o.ty : above ? y - 16 : y + 22;
     const anchor = o.anchor || (x > b[0] + b[2] - 70 ? "end" : x < b[0] + 70 ? "start" : "middle");
     const g = mk("g", { class: "fs-annot" });
     g.append(mk("line", { x1: x, x2: x, y1: above ? y - 5 : y + 5, y2: above ? ty + 3 : ty - 10, stroke: col, "stroke-width": 0.8 }));

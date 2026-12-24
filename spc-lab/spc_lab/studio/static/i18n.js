@@ -1288,7 +1288,7 @@ function i18nNode(node) {
     if (node.nodeValue !== want) node.nodeValue = want;
   } else if (node.nodeType === 1) {
     if (node.matches(I18N_SKIP)) return;
-    for (const a of ["placeholder", "title"]) {
+    for (const a of ["placeholder", "title", "aria-label"]) {
       if (!node.hasAttribute(a)) continue;
       const k = "data-zh-" + a;
       if (!node.hasAttribute(k)) node.setAttribute(k, node.getAttribute(a));
@@ -1321,7 +1321,7 @@ new MutationObserver(muts => {
       else m.addedNodes.forEach(i18nNode);
     }
   } finally { i18nBusy = false; }
-}).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title"] });
+}).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
 Object.assign(I18N_DICT, {
   "论文初稿": "Paper draft", "论文初稿导出": "Paper draft export",
   "按摘要、引言、方法、数值模拟、实证分析、讨论、结论分章写初稿。可以从方法论、ARL 扫描和数据体检的结果一键填入，图、表、公式自动编号，导出 LaTeX 压缩包、Markdown 或 Word。引言只引用你研究笔记本里的文献，并核对 DOI。": "Write a first draft chapter by chapter: abstract, introduction, methods, simulation, empirical analysis, discussion, conclusion. Fill chapters in one click from the methodology, ARL sweep and data health check results; figures, tables and equations are numbered automatically; export a LaTeX bundle, Markdown or Word. The introduction cites only papers in your research notebook, with DOIs checked.",
@@ -2695,7 +2695,7 @@ Object.assign(I18N_DICT, {
   // 因果数据集
   "1. 模板与结构方程": "1. Template and structural equations", "2. 故障注入": "2. Fault injection", "模板": "Template",
   "结构方程（每行一个；Ctrl+Enter 解析）": "Structural equations (one per line; Ctrl+Enter parses)", "写法说明": "Syntax",
-  "x2 = 0.8*x1 + e2：x1 → x2 的线性因果效应 0.8，e2 是 x2 自己的噪声（也可写 e 或 e_x2）。": "x2 = 0.8*x1 + e2: a linear effect of 0.8 from x1 to x2; e2 is the noise of x2 (plain e also works).",
+  ["x2 = 0.8*x1 + e2：x1 → x2 的线性因果效应 0.8，e2 是 x2 自己的噪声（也可写 e 或 e" + "_x2）。"]: "x2 = 0.8*x1 + e2: a linear effect of 0.8 from x1 to x2; e2 is the noise of x2 (plain e also works).",
   "x2 ~ normal(0.5)、x2 ~ t(0.5, df=5)、x2 ~ uniform(0.5)：设定噪声分布与标准差（默认标准正态）。": "x2 ~ normal(0.5), x2 ~ t(0.5, df=5), x2 ~ uniform(0.5): noise distribution and standard deviation (standard normal by default).",
   "x3 = 0.5*x2[t-1] + 0.3*x3[t-1] + e3：[t-k] 表示滞后 k 期，含滞后项即为动态模型。": "x3 = 0.5*x2[t-1] + 0.3*x3[t-1] + e3: [t-k] is a lag of k steps; any lagged term makes the model dynamic.",
   "可用函数：sin cos tanh exp log sqrt abs max min clip，常数 pi；乘方写 **。": "Functions: sin cos tanh exp log sqrt abs max min clip, constant pi; write powers as **.",
@@ -2729,6 +2729,8 @@ Object.assign(I18N_DICT, {
   "还没有打开论文。点“新建论文”开始，或从上面的列表里选一篇。": "No paper is open. Click “New paper” to start, or pick one from the list above.",
   "先在左边填好服务、模型名和密钥，然后在下面提问。": "Fill in the service, model name and key on the left, then ask below.",
   "ARL₀ 相对容差（%）": "Relative ARL₀ tolerance (%)", "保存在这台电脑上，关掉控制台也不会丢，下次打开自动放回数据集列表。": "Kept on this computer: it survives closing the console and returns to the dataset list next time.",
+  "容易被随机切分孤立的异常观测": "outlying observations that random splits isolate quickly", "Montgomery, D. C. Introduction to Statistical Quality Control. Wiley（多个版本）.": "Montgomery, D. C. Introduction to Statistical Quality Control. Wiley (several editions).",
+  "关闭": "Close", "选择控制图": "Choose a chart", "CED ± 误差": "CED ± error",
   "冷却水不足": "Low cooling water", "纯度传感器漂移": "Purity sensor drift", "进料泵磨损": "Feed pump wear",
 });
 I18N_RULES.push(

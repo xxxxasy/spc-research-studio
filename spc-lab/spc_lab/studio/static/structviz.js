@@ -882,7 +882,7 @@ svg .sv-hot:hover{opacity:.7}
     if (ST.customKey !== s.key) { ST.custom = null; ST.customKey = null; }
     main.append(el("h3", { style: "margin:0 0 var(--sp1)" }, sName(s)));
     main.append(mhtml(el("p", { class: "small", style: "margin:0 0 var(--sp1)", "data-noi18n": "" }), en() ? s.desc_en : s.desc_zh));
-    if (s.charts_zh) main.append(el("p", { class: "small", style: "margin:0" }, "常配合的控制图：" + s.charts_zh));
+    if (s.charts_zh) main.append(el("p", { class: "small", style: "margin:0" }, en() ? "Often used with: " + (s.charts_en || s.charts_zh) : "常配合的控制图：" + s.charts_zh));
     const refs = el("ul", { class: "sv-refs" }); s.refs.forEach(r => refs.append(el("li", {}, r.text)));
     main.append(el("div", { class: "small", style: "margin-top:var(--sp2)" }, "出处："), refs);
     if (s.key === "causal_sem" || s.key === "te_like") {
@@ -905,7 +905,7 @@ svg .sv-hot:hover{opacity:.7}
     const types = ["none", ...s.faults];
     const fsel = el("select", { id: "sv_ftype", "aria-label": "故障类型" });
     types.forEach(t => fsel.append(el("option", { value: t }, fName(t))));
-    const gal = faultGallery(types.map(t => ({ type: t, name: fName(t), tip: (CAT.faults[t] || {}).hint_zh || "" })), s.default_fault.type, (t) => { fsel.value = t; buildFaultParams(); schedule(); });
+    const gal = faultGallery(types.map(t => ({ type: t, name: fName(t), tip: (CAT.faults[t] || {})[en() ? "hint_en" : "hint_zh"] || "" })), s.default_fault.type, (t) => { fsel.value = t; buildFaultParams(); schedule(); });
     fsel.value = s.default_fault.type;
     fsel.onchange = () => { gal.set(fsel.value); buildFaultParams(); schedule(); };
     const fparams = el("div", { class: "sv-row" }), fhint = el("p", { class: "sv-note", "data-noi18n": "" });
@@ -917,7 +917,7 @@ svg .sv-hot:hover{opacity:.7}
     function buildFaultParams() {
       fparams.innerHTML = ""; Object.keys(fin).forEach(k => delete fin[k]);
       const t = fsel.value, meta = CAT.faults[t];
-      mhtml(fhint, meta ? meta.hint_zh : "无故障：生成在控数据。");
+      mhtml(fhint, meta ? (en() ? meta.hint_en : meta.hint_zh) : "无故障：生成在控数据。");
       if (!meta) return;
       const df = s.default_fault.type === t ? s.default_fault : {};
       meta.params.forEach(p => {
@@ -987,7 +987,7 @@ svg .sv-hot:hover{opacity:.7}
       try {
         const r = await post("/api/structures/preview", readReq(200));
         if (my !== ST.seq) return;
-        prevMsg.className = "msg"; mhtml(prevMsg, (r.warnings || []).length ? "⚠ " + r.warnings.join("；") : `故障：${r.fault_desc}`);
+        prevMsg.className = "msg"; mhtml(prevMsg, (r.warnings || []).length ? "⚠ " + r.warnings.join("；") : en() ? `Fault: ${r.fault_desc_en || r.fault_desc}` : `故障：${r.fault_desc}`);
         if (fin.root && fin.root.fill && r.viz && r.viz.nodes) { const keep = fin.root.value; fin.root.fill(r.viz.nodes); if (r.viz.nodes.includes(keep)) fin.root.value = keep; }
         editor.refresh(r.viz); editor.clearError();
         vizOut.innerHTML = ""; vizOut.append(vizFigure(r.viz, "结构图示", { onPair: editor.onPair, onCoef: editor.onCoef }));

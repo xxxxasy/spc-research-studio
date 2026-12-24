@@ -703,3 +703,11 @@ dpInitAutoSave();
 simDsInit();
 document.addEventListener("pageshown", ev => { if (ev.detail.name === "data") renderCatalog(); });
 onDatasets(() => { if (DP_CATALOG) dpRender(); });
+
+// 换语言：已经画出来的数据列表、内置数据卡片、生成参数和保存说明用新语言重画
+document.addEventListener("langchange", () => {
+  if (typeof DATASETS !== "undefined" && $("dsList")) renderDatasetList(DATASETS);
+  if ($("simDsSettings")) simDsRefresh();
+  dpRender();
+  if (typeof libRender === "function" && $("libNote")) libRender();
+});
