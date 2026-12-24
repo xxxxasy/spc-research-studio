@@ -63,11 +63,13 @@ def _choose(ui, dlg, path: Path):
     return msg.inner_text(), ui.page.locator("#impBox").is_visible()
 
 
-def _do_import(ui, dlg, name: str):
+def _do_import(ui, dlg, name: str, wait: str = r"^(?!\s*正在)\s*\S", timeout: float = 30):
     ui.page.locator("#impName").fill(name)
     ui.page.locator("#doImport").click()
     msg = ui.page.locator("#impMsg")
-    t = wait_text(msg, r"已导入“|\S", 30)
+    # 点“导入”后先显示“正在导入……”：以前按“任何文字”等，会在导入完成前就去读结果（H026 的 xlsx 日期、H028 的 100 万行），
+    # 现在等到提示不再是“正在……”；100 万行另外放宽等待时间
+    t = wait_text(msg, wait, timeout)
     ui.page.wait_for_timeout(300)
     return msg.inner_text()
 
@@ -242,7 +244,7 @@ def test_import_dialog_and_files(ui):
     with open(p, "wb") as f:
         f.write(b"x\n" + b"".join(b"%d\n" % (i % 97) for i in range(1000000)))
     m, ok = _choose(ui, dlg, p)
-    res = _do_import(ui, dlg, "E2E-g1-100万行") if ok else m
+    res = _do_import(ui, dlg, "E2E-g1-100万行", timeout=180) if ok else m
     d = _ds(ui, "E2E-g1-100万行")
     row(ui, "H028", "导入正好 100 万行数据（加表头 1 000 001 行）", "能导入（上限写的是 100 万行）", bool(d) and d["rows"] == 1000000, (res or m)[:160], ui.shot("100万行"))
     p.unlink()

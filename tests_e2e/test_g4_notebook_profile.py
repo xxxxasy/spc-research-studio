@@ -298,7 +298,9 @@ def test_notebook(ui, rec, console):
         n2 = b.locator(".nbtask").count()
         ui.check(n2 == n1, f"再点一次“加入手稿修改清单”，待办从 {n1} 条变成 {n2} 条（重复加入）")
         return f"空内容：{m_empty}｜清单新增 {n1 - n0}；再点一次后 {n2}"
-    rec.step(["F0992", "F0993", "F0994", "F0995", "F0996", "F0997", "F0999"], PN, "待办：空内容点“添加”；填内容/阶段/优先/过期日期添加；回车添加一条并勾完成、清除已完成、删除；点两次“加入手稿修改清单 R0–R8”", "空内容给提示；新待办显示优先和日期；完成的能清除；清单加入 N 条，再点不重复加入", tasks)
+    # 空内容点“添加”时后端按输入校验回 400（带中文说明“请填写「待办内容」”），属于预期，不算浏览器报错
+    rec.step(["F0992", "F0993", "F0994", "F0995", "F0996", "F0997", "F0999"], PN, "待办：空内容点“添加”；填内容/阶段/优先/过期日期添加；回车添加一条并勾完成、清除已完成、删除；点两次“加入手稿修改清单 R0–R8”", "空内容给提示；新待办显示优先和日期；完成的能清除；清单加入 N 条，再点不重复加入", tasks,
+             expect_err=r"/api/notebook/save|status of 4\d\d")
 
     def rules_view():
         b = sub(ui, "规范要点")
@@ -333,7 +335,8 @@ def test_notebook(ui, rec, console):
             b.get_by_role("button", name="从备份恢复").click()
         fc.value.set_files(str(bad))
         ui.page.wait_for_timeout(1200)
-        m = msg_text(b.locator(".msg").first)
+        # 这一分页里有好几个提示框，第一个不是“从备份恢复”的；读按钮后面紧跟的那个提示框
+        m = msg_text(b.get_by_role("button", name="从备份恢复").locator("xpath=../following-sibling::div[contains(concat(' ', @class, ' '), ' msg ')][1]"))
         ui.check(bool(re.search(r"[\u4e00-\u9fff]", m)), f"选了不是备份的 JSON：{m!r}")
         return f"备份 {n} 条；{dl[-1] if dl else ''}；坏文件：{m[:60]}"
     rec.step(["F1001", "F1002", "H300"], PN, "“备份与导出”导出完整备份；另加一条待办后用“整个替换”从这份备份恢复；再用“合并”选一个不是备份的 JSON", "下载 JSON 并在右下角提示保存结果；整个替换后回到备份时的内容；坏文件给中文提示", backup,
@@ -431,6 +434,11 @@ def test_profile(ui, rec, fakeai):
         sec.get_by_label("说明", exact=True).fill("改过的说明 G4")
         sec.get_by_role("button", name="保存修改").click()
         expect(box.locator("#pfMsg")).to_contain_text("已保存场景", timeout=10000)
+        # 提示条里上一步“加入场景”的“已保存场景”还在，上面的等待会马上通过；再等列表重画出新的说明（最多 10 秒）再判断
+        try:
+            expect(sec.locator(".pfrow").filter(has_text="改过的说明 G4")).to_have_count(1, timeout=10000)
+        except AssertionError:
+            pass
         ui.check("改过的说明 G4" in sec.inner_text(), "编辑场景保存后没有更新")
         row = sec.locator(".pfrow").filter(has_text="G4 场景")
         row.get_by_role("button", name="编辑").click()
@@ -447,6 +455,10 @@ def test_profile(ui, rec, fakeai):
         sec.get_by_label("写作风格说明").fill("解读先写一句结论，再列依据（G4）。")
         sec.get_by_role("button", name="加入风格说明").click()
         expect(box.locator("#pfMsg")).to_contain_text("已保存", timeout=10000)
+        # 提示条里前面的“已保存场景”也含“已保存”，上面的等待会马上通过；保存后整块会重画（输入框换成新的空框），
+        # 要等风格说明出现在列表里再填术语，不然填进去的框随后被换掉，点“加入术语替换”时两个框是空的
+        expect(sec.locator(".pfrow").filter(has_text="先写一句结论")).to_have_count(1, timeout=10000)
+        sec = box.locator("#pfSec-style")
         sec.get_by_label("术语：原来的说法").fill("失控信号")
         sec.get_by_label("我想用的说法").fill("报警G4")
         sec.get_by_role("button", name="加入术语替换").click()
