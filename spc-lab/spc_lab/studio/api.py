@@ -939,7 +939,9 @@ def data_import(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError(str(e))
     # 导入的数据只在内存里：按设置自动存进“我的数据集”（只新建，不覆盖）；没存时网页会明确提示“关掉会丢失”
     from .library import auto_save_import
-    lib = auto_save_import(ds)
+    # 网页把导入框里勾选框当时的状态一起发来：以它为准（设置的保存请求可能还没落地）
+    want = req.get("auto_save")
+    lib = auto_save_import(ds, want if isinstance(want, bool) else None)
     # 读列时的提醒（各行字段数不一致、某列有读不成数字的格子……）也带回去，网页在“已导入”后面写出来
     return {"dataset": ds.info(), "datasets": STORE.list(), "library": lib, "warnings": cols.get("warnings") or []}
 

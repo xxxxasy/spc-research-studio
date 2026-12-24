@@ -323,7 +323,8 @@ $("doImport").onclick = async () => {
   busy(btn, msg, "正在导入……");
   try {
     const r = await post("/api/data/import", { token: upload.token, sheet: $("sheet").value, skip: String($("skip").value ?? "").trim() === "" ? 0 : Number($("skip").value),
-                                               header: $("hasHeader").value === "1", name: $("impName").value });
+                                               header: $("hasHeader").value === "1", name: $("impName").value,
+                                               ...($("impAutoSave") ? { auto_save: $("impAutoSave").checked } : {}) });
     setDatasets(r.datasets); btn.disabled = false;
     const d = r.dataset;
     msg.textContent = `已导入“${d.name}”：${d.rows} 行，${d.cols} 列，其中数值列 ${d.numeric.length} 个。`;
@@ -381,7 +382,8 @@ async function dpInitAutoSave() {
   if (imp.parentNode) imp.parentNode.append(lab);
   let note = null;
   try {
-    const r = await post("/api/library/prefs", {}); cb.checked = !!r.auto_save_imports;
+    let touched = false; cb.addEventListener("change", () => { touched = true; }, { once: true });
+    const r = await post("/api/library/prefs", {}); if (!touched) cb.checked = !!r.auto_save_imports;   // 用户在设置读回来之前已经点过，就以用户点的为准
     if (r.choice_needed && imp.parentNode) {     // 老用户：这项是新的，没替你打开
       note = el("p", { class: "small", id: "impAutoSaveNote" }, dpT("你以前用过控制台：这一版起可以在导入后自动存进“我的数据集”。为了不改变你原来的习惯，没有替你打开；需要的话勾选上面这一项。"));
       imp.parentNode.append(note);

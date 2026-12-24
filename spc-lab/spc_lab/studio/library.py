@@ -602,10 +602,10 @@ def _same_content(ds: Dataset) -> Optional[Dict[str, Any]]:
     return None
 
 
-def auto_save_import(ds: Dataset) -> Dict[str, Any]:
+def auto_save_import(ds: Dataset, want: Optional[bool] = None) -> Dict[str, Any]:
     """导入以后按设置自动存进“我的数据集”。返回 {auto, saved（条目或 None）, error（没存成时的原因）}；
     保存失败不影响导入本身。"""
-    if not get_prefs()["auto_save_imports"]:
+    if not (get_prefs()["auto_save_imports"] if want is None else want):
         return {"auto": False, "saved": None, "error": None}
     if (ds.meta or {}).get("library_id"):
         return {"auto": True, "saved": None, "error": None}
