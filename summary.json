@@ -1,0 +1,106 @@
+{
+ "meta": {
+  "run_number": "119",
+  "run_id": "51616891264",
+  "sha": "5cfb7ae3ae0ac8ae1c405998abca10fa987ef617",
+  "ref": "claude/acceptance-ui-q",
+  "finished": "2026-12-24 15:42:29 UTC",
+  "totals": {
+   "通过": 0,
+   "有问题": 1,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_g2_method.py::test_method_repro_paper",
+   "title": "复现论文：粘贴论文文字 → 按规则提取 / 模拟 AI 提取 → 核对表单 → 方案 → 运行 → 和文献 ARL 对照 → 容差 → 导出 → 知识卡片",
+   "status": "有问题",
+   "duration_s": 35.52,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0357、F0336] 点“运行复现”（快速档，每个偏移 500 次）：应 对照表里复现的 ARL 和 Montgomery 表 9.11（λ=0.1、L=2.814）一致（4 个标准误或 6% 以内）；实际 完成，用时 0.04 秒。｜δ=0.0 没有复现值；δ=0.25 没有复现值；δ=0.5 没有复现值；δ=0.75 没有复现值；δ=1.0 没有复现值；δ=1.5 没有复现值；δ=2.0 没有复现值；δ=2.5 没有复现值；δ=3.0 没有复现值"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:50933/favicon.ico:0",
+     "url": "http://127.0.0.1:50933/"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:50933/api/repro/extract {\"error\": \"最多发送的字数须在 2000–80000 之间\", \"field\": \"budget\"}",
+     "url": "http://127.0.0.1:50933/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:50933/api/repro/extract {\"error\": \"最多发送的字数须在 2000–80000 之间\", \"field\": \"budget\"}",
+     "url": "http://127.0.0.1:50933/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:50933/api/repro/compare {\"error\": \"对照容差须在 0.1–100（%）之间；空着则按默认 5% 对照\", \"field\": \"tolerance_pct\"}",
+     "url": "http://127.0.0.1:50933/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:50933/api/repro/compare {\"error\": \"对照容差须在 0.1–100（%）之间；空着则按默认 5% 对照\", \"field\": \"tolerance_pct\"}",
+     "url": "http://127.0.0.1:50933/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:50933/api/repro/extract:0",
+     "url": "http://127.0.0.1:50933/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:50933/api/repro/extract:0",
+     "url": "http://127.0.0.1:50933/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:50933/api/repro/compare:0",
+     "url": "http://127.0.0.1:50933/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:50933/api/repro/compare:0",
+     "url": "http://127.0.0.1:50933/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    }
+   ],
+   "screenshots": [
+    "test_method_repro_paper--01-复现-表单.png",
+    "test_method_repro_paper--02-复现-结果.png",
+    "test_method_repro_paper--03-结束.png"
+   ],
+   "checks": [
+    "[F0357、F0336] 点“运行复现”（快速档，每个偏移 500 次）：应 对照表里复现的 ARL 和 Montgomery 表 9.11（λ=0.1、L=2.814）一致（4 个标准误或 6% 以内）；实际 完成，用时 0.04 秒。｜δ=0.0 没有复现值；δ=0.25 没有复现值；δ=0.5 没有复现值；δ=0.75 没有复现值；δ=1.0 没有复现值；δ=1.5 没有复现值；δ=2.0 没有复现值；δ=2.5 没有复现值；δ=3.0 没有复现值"
+   ],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”",
+    "故意填错引起的 400 共 4 次，已按“预期”记入 allowed"
+   ],
+   "dialogs": []
+  }
+ ]
+}

@@ -1,0 +1,21 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 100 items / 99 deselected / 1 selected
+
+tests_e2e/test_g2_method.py::test_method_repro_paper PASSED              [100%]
+tests_e2e/test_g2_method.py::test_method_repro_paper ERROR               [100%]
+
+==================================== ERRORS ====================================
+_________________ ERROR at teardown of test_method_repro_paper _________________
+检查没通过：
+  - [F0357、F0336] 点“运行复现”（快速档，每个偏移 500 次）：应 对照表里复现的 ARL 和 Montgomery 表 9.11（λ=0.1、L=2.814）一致（4 个标准误或 6% 以内）；实际 完成，用时 0.04 秒。｜δ=0.0 没有复现值；δ=0.25 没有复现值；δ=0.5 没有复现值；δ=0.75 没有复现值；δ=1.0 没有复现值；δ=1.5 没有复现值；δ=2.0 没有复现值；δ=2.5 没有复现值；δ=3.0 没有复现值
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g2_method.py::test_method_repro_paper
+ERROR tests_e2e/test_g2_method.py::test_method_repro_paper - Failed: 检查没通过：
+  - [F0357、F0336] 点“运行复现”（快速档，每个偏移 500 次）：应 对照表里复现的 ARL 和 Montgomery 表 9.11（λ=0.1、L=2.814）一致（4 个标准误或 6% 以内）；实际 完成，用时 0.04 秒。｜δ=0.0 没有复现值；δ=0.25 没有复现值；δ=0.5 没有复现值；δ=0.75 没有复现值；δ=1.0 没有复现值；δ=1.5 没有复现值；δ=2.0 没有复现值；δ=2.5 没有复现值；δ=3.0 没有复现值
+================== 1 passed, 99 deselected, 1 error in 36.70s ==================
