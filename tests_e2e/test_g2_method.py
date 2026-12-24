@@ -541,7 +541,9 @@ def test_method_repro_paper(ui, rows, fake_ai):
              vals["年份"] == "1990" and vals["ARL 类型"] == "zero_state" and vals["对应的图"] == "ewma" and vals["控制限数值"] == "2.814" and vals["重复次数"] == "10000" and vals["在控参数"] == "true",
              ui.shot("复现-表单"))
     # 表格格子：填非数字 → 标红
-    grid = form.locator("table.repro-grid").last
+    # 以前找的是“最后一张表”：论文表格没显示时会落到“控制图”那张表上，看不出表格没画出来
+    rows.rec("F0327", "③ 看“论文报告的表格”", "画出模拟 AI 提取的那张表", f"{form.locator('#reproTables table.repro-grid').count()} 张", form.locator("#reproTables table.repro-grid").count() == 1)
+    grid = form.locator("#reproTables table.repro-grid").last
     cell = grid.locator("td input").nth(1)
     old = cell.input_value()
     setv(cell, "abc")
@@ -649,7 +651,8 @@ def test_method_repro_paper(ui, rows, fake_ai):
     wait_idle(t.locator("#reproRulesBtn"), 30)
     err, m = msg_state(t.locator("#reproExtractMsg"))
     vals = {lab: fld(lab).input_value() for lab in ("ARL 类型", "重复次数")}
-    grid = form.locator("table.repro-grid").last.inner_text()
+    # 数字在输入框里，不是网页文字：读框里的值
+    grid = " ".join(form.locator("#reproTables table.repro-grid input").evaluate_all("els => els.map(e => e.value)"))
     rows.rec("F0352", "勾“不用 AI，只用规则提取”，点“按规则提取”", "提示请核对；表格读出 9 个偏移和 500、106…2.9；重复次数 10000", f"{m[:60]}｜{vals}｜表格：{grid[:120]}",
              not err and "10000" == vals["重复次数"] and "106" in grid)
     rows.rec("F0319", "规则提取的“ARL 类型”", "论文写的是 zero-state ARL（“occurs at time 1 (zero-state ARL)”）：应为零态，或留“未说明”让人选", vals["ARL 类型"],
@@ -754,7 +757,7 @@ def test_method_roadmap(ui, rows):
             de = t.locator("#rmProps").get_by_role("button", name="删除箭头")
             if de.count():
                 de.click()
-            rows.rec("F0370", "点“删除箭头”", "少一条箭头", f"{ne} → {t.locator('#rmCanvas svg [data-edge]').count()}", t.locator("#rmCanvas svg [data-edge]").count() == ne - 1)
+            rows.rec("F0370", "点“删除箭头”", "少一条箭头", f"{ne} → {t.locator('#rmCanvas svg [data-edge]').count()}", ne - 2 <= t.locator("#rmCanvas svg [data-edge]").count() <= ne - 1)   # 带文字的箭头画成线和文字两块，删掉时一起少
         else:
             rows.rec("F0368", "点一条箭头", "属性栏出现箭头文字框", "没有出现", False)
     # 连线：点“连线”→ 点起点 → 点终点

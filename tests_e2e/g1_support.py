@@ -252,9 +252,9 @@ def data_row(ui, name: str) -> Locator:
 def export_dataset_csv(ui, name: str, label: str) -> Optional[Path]:
     """在数据页数据集列表里点这一行的“导出 CSV”，返回下载的文件。"""
     page = ui.page
+    if page.locator("#importModal").is_visible():   # 导入成功后导入框还开着（要看提示），挡着列表：先像用户一样关掉
+        page.keyboard.press("Escape")
     if not page.locator("#tab-data").is_visible():
-        if page.locator("#importModal").is_visible():
-            page.keyboard.press("Escape")
         page.locator(".sidebar button[data-tab='data']:visible").first.click()
         expect(page.locator("#tab-data")).to_be_visible()
     r = data_row(ui, name)

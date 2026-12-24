@@ -502,7 +502,7 @@ def test_ai_dock(ui):
         from helpers import cjk_leaks
         # 问题和回答的原文是用户 / AI 写的，不翻译；步骤摘要、确认框、提示、按钮要是英文
         said = set(dock.evaluate("""d => [...d.querySelectorAll('.bubble')].flatMap(b => [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue.trim()))"""))
-        lk = [x for x in cjk_leaks(dock) if x not in said and not re.search("模拟回复|模拟解读|E2E|数据集「", x)]
+        lk = [x for x in cjk_leaks(dock) if x not in said and not re.search("模拟回复|模拟解读|模拟：用户要求删除|E2E|数据集「", x)]   # AI 说的理由是它的原话
         attrs = [a for a in [page.locator("#dockInput").get_attribute("placeholder"), page.locator("#dockClose").get_attribute("aria-label"),
                              page.locator("#dockClose").get_attribute("title"), fab.get_attribute("title")] if a and re.search(r"[\u4e00-\u9fff]", a)]
         row(ui, "H306", "英文界面打开“问 AI”", "界面文字、提示、按钮说明都是英文（对话内容除外）", not lk and not attrs, f"中文：{lk[:8]}；属性：{attrs}", ui.shot("问AI-英文"))
