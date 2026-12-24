@@ -9,7 +9,7 @@ jobs:
   spc-lab:
     name: py${{ matrix.python }} · ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60   # Intel Mac 跑全量测试约 29 分钟，30 分钟会被取消
     strategy:
       fail-fast: false
       matrix:
@@ -20,6 +20,12 @@ jobs:
         os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
     env:
       PYTHONUTF8: "1"   # Windows 上按 UTF-8 读写中文文件名和输出
+      # 线性代数库单线程，与控制台启动时的设置相同（spc_lab/blas_env.py）。苹果的 Accelerate 多线程时同一次矩阵乘
+      # 在同一台机器上也可能末位不同（Intel Mac 上 SVDD 两次训练差 1 ulp），单线程才逐位可复现
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
     defaults:
       run:
         shell: bash
