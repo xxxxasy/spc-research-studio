@@ -60,6 +60,7 @@ def test_g3_sim_settings_and_path(ui, items):
     t = _sim(ui)
     # ---------- 1. 场景：每个预设都能套用、写出说明
     pre = _lab(t, "预设场景")
+    reveal(pre)
     opts = pre.evaluate("s => [...s.options].map(o => o.textContent)")
     bad = []
     for i, name in enumerate(opts):
@@ -287,6 +288,10 @@ def test_g3_sim_mc_known(ui, items):
     items.check(len(rows) == 4 and not is_err(msg), ["F0629", "F0630", "F0631", "F0643"], "δ=0.5,1，精度标准，参数已知，τ=1，点“运行蒙特卡洛”",
                 "结果表三行（Shewhart / EWMA / CUSUM），列 h、验证 ARL₀、状态、δ=0.5、δ=1", f"提示“{msg_text(msg)[:100]}”，表 {rows}")
     head = rows[0] if rows else []
+    sline = msg_text(msg)
+    raw = re.findall(r"\b(?:iid|ar1|mean_shift|sd_scale|variance_scale|drift)\b|协议哈希", sline)
+    items.check(not raw, "F0643", "看蒙特卡洛算完后的状态栏", "过程和故障用界面上的中文名（独立同分布、均值偏移），不露内部代码",
+                f"状态栏“{sline}”里有 {raw}")
     exact = {"Shewhart": lambda h, d: R.shewhart_arl(h, d), "EWMA": lambda h, d: R.ewma_arl_markov(0.1, h, d, 301),
              "CUSUM": lambda h, d: R.cusum_arl_markov(0.5, h, d, 121)}
     for r in rows[1:]:
@@ -410,8 +415,17 @@ def test_g3_sim_estimated_and_phase1(ui, items):
     if len(rows) >= 2:
         hd = rows[0]
         a = rows[1][hd.index("AARL₀")] if "AARL₀" in hd else ""
-        items.check("按构造" in a or "不是独立验证" in a, ["H137", "H145"], "看 AARL 调整限的 AARL₀",
-                    "写明“调整后，按构造等于目标，不是独立验证”", a)
+        av = numbers(a)
+        notes = " ".join(li.inner_text() for li in out.locator("li").all())
+        claims_build = "按构造等于目标" in notes or "按构造" in a
+        # 说明里说“表中的在控 AARL₀ 按构造等于目标”时，表里的数就应当等于目标；不等于时说明自相矛盾
+        if claims_build:
+            items.check(bool(av) and abs(av[0] - 370) <= 0.01 * 370, ["H137", "H145"], "看 AARL 调整限的 AARL₀ 和下面的备注",
+                        "备注说“表中的在控 AARL₀ 按构造等于目标”时，表里的 AARL₀ 应当等于 370",
+                        f"表里 AARL₀ = {a}；备注：{notes[:260]}")
+        else:
+            items.check(bool(av) and (abs(av[0] - 370) <= 3 * av[1] if len(av) > 1 else False), ["H137", "H145"], "看 AARL 调整限的 AARL₀",
+                        "调整到 AARL = 目标后，表里的 AARL₀ 在 370 的 3 倍标准误以内", a)
         route = rows[1][hd.index("途径")] if "途径" in hd else ""
         setline = out.locator("p.small").nth(1).inner_text() if out.locator("p.small").count() > 1 else ""
         items.check(route and route in setline or "各图的途径见表" in setline, "H137", "对照设置行和表里的“途径”",
@@ -630,10 +644,10 @@ def test_g3_sim_multivariate_t2_and_gamma(ui, items):
     wait_btn(btn, 240)
     msg = t.locator("#arlMsg")
     fails = [e.inner_text() for e in out.locator(".msg.err").all()]
-    txt = msg_text(msg) + " ".join(fails)
+    errtxt = (msg_text(msg) if is_err(msg) else "") + " ".join(fails)
     items.check(not is_err(msg) and not fails, ["H138", "F0610", "F0612"], "伽马(k=2) 噪声、EWMA + CUSUM，运行蒙特卡洛",
-                "两张图都出结果（或给出能看懂的中文说明），不报矩阵奇异之类的英文错误", txt[:300] or "出结果")
-    items.check(no_raw_error(txt) is None, "H138", "看伽马噪声下的报错文字", "没有英文异常名、内部字段", f"{txt[:200]}（{no_raw_error(txt)}）")
+                "两张图都出结果（或给出能看懂的中文说明），不报矩阵奇异之类的英文错误", errtxt[:300] or "两张图都出结果")
+    items.check(no_raw_error(errtxt) is None, "H138", "看伽马噪声下的报错文字", "没有英文异常名、内部字段", f"{errtxt[:200] or '没有报错'}（{no_raw_error(errtxt)}）")
 
 
 @pytest.mark.parametrize("lang", ["en"], indirect=True)
@@ -641,6 +655,7 @@ def test_g3_sim_english(ui, items, lang):
     """英文界面：模拟与 ARL 页的文字、下拉选项、aria-label / title / placeholder 没有残留中文；结果区和报错也是英文"""
     arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
     t = tab(ui)
+    reveal(ui.page.locator("#preset"))
     ui.page.locator("#preset").select_option("0")
     ui.page.locator("#length").fill("200")
     ui.page.locator("#runPath").click()

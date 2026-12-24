@@ -204,7 +204,7 @@ def export_figure(ui, fig: Locator, fmts=("svg", "png", "pdf")) -> Dict[str, str
 
 
 def figures(out: Locator) -> List[str]:
-    return out.evaluate("o => [...o.querySelectorAll('.figure')].map(f => ((f.querySelector('.ftitle') || {}).textContent || '').replace(/导出 ▾|Export ▾/,'').trim())")
+    return out.evaluate("o => [...o.querySelectorAll('.figure')].map(f => ((f.querySelector('.ftitle') || {}).textContent || '').replace(/导出 ▾|Export ▾|放大|Zoom|Enlarge/g,'').trim())")
 
 
 def fig_by_title(out: Locator, title_part: str) -> Locator:
