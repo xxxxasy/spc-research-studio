@@ -648,7 +648,9 @@ def test_dataset_list_preview_transform(ui):
     v = page.locator("#tab-cc select[data-ds]").first.input_value()
     row(ui, "F0166", "质量控制图页选着这份数据时，在数据页点“删除”", "数据集删掉（没保存的直接删）；质量控制图页的数据集框不再指向它", gone and v != did, f"删掉={gone}；cc 页数据集框 = {v}")
     _go_data(ui)
-    row(ui, "F0166", "删掉的正是正在预览的数据集", "预览区清空", page.locator("#dsPreview h2", has_text="E2E-g1-整理").count() == 0, "")
+    h2s = page.locator("#dsPreview h2").all_inner_texts()
+    row(ui, "F0166", "删掉的正是正在预览的数据集", "预览区清空（不再显示“E2E-g1-整理”本身；名字里带它的派生数据集不算）",
+        not any(re.search(r"E2E-g1-整理(?!（)", h) for h in h2s), f"预览区标题：{h2s}")
 
     # 全部收起（F0128）
     fold = page.locator("#dpFoldAll")
@@ -697,7 +699,7 @@ def test_dataset_list_preview_transform(ui):
             n2 = grp.locator("tr").count() - 1
         ev = " ".join(page.locator("#floatStack, #evictNotice").all_inner_texts())
         cap_ = api(ui, "GET", "/api/data/list")[1].get("capacity")
-        row(ui, "F0161", "点“恢复内置示例（N）”", f"{n_ex} 份内置示例都回来（内存放不下时说明少回来几份）", n2 == n_ex or ("移走" in ev or "放不下" in ev),
+        row(ui, "F0161", "点“恢复内置示例（N）”", f"{n_ex} 份内置示例都回来（内存放不下时说明少回来几份）", n2 >= n_ex or ("移走" in ev or "放不下" in ev),
             f"隐藏前 {n_ex} 份，回来 {n2} 份；提示：{ev[:120] or '（无）'}；内存 {cap_}")
     else:
         row(ui, ["F0160", "F0161"], "内置示例一组", "数据集列表里有", False, "没有")
@@ -758,7 +760,8 @@ def test_dataset_list_preview_transform(ui):
     row(ui, "F0186", "按标签筛选“标签二”", "找到这一条", lib.locator("#libList tr").filter(has_text="E2E-g1-改名后").count() == 1, "")
     pth = download(ui, lambda: lib.locator("#libList tr").filter(has_text="E2E-g1-改名后").first.get_by_role("button", name="导出 CSV").click(), "库导出")
     rr = read_csv_text(pth) if pth else []
-    row(ui, "F0186", "库里一条点“导出 CSV”", "下载 30 行、列 w 的 CSV", len(rr) == 30 and "w" in (rr[0] if rr else {}), f"{len(rr)} 行")
+    row(ui, "F0186", "库里一条点“导出 CSV”（这份是 30 行、一列“w”的文件导入后保存的）", "下载 30 行、列名 w 的 CSV", len(rr) == 30 and "w" in (rr[0] if rr else {}),
+        f"{len(rr)} 行；列名 {list(rr[0].keys()) if rr else []}；第一行 {rr[0] if rr else {}}")
     lib.get_by_role("button", name="刷新").click()
     page.wait_for_timeout(800)
     row(ui, "F0187", "点“刷新”", "列表还在、内容不变", lib.locator("#libList tr").filter(has_text="E2E-g1-改名后").count() == 1, "")

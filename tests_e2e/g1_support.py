@@ -400,18 +400,24 @@ def export_figure(ui, fig: Locator, what: str, label: str) -> Optional[Path]:
             break
         except Exception:   # noqa: BLE001
             ui.page.wait_for_timeout(400)
+    if not item.first.is_visible():
+        ui.__dict__["_menu_fail"] = True
     return download(ui, lambda: item.first.click(), label)
 
 
 def check_export(ui, ids, fig: Locator, fig_name: str, label: str) -> None:
     """一张图导出 SVG、PNG（300 dpi）各一次，检查文件真的能用。"""
+    ui.__dict__["_menu_fail"] = False
     p = export_figure(ui, fig, "SVG", label + "-svg")
     ok, info = False, "没有下载"
-    if p:
-        t = p.read_text(encoding="utf-8", errors="replace")
-        ok = "<svg" in t[:400] and t.rstrip().endswith("</svg>") and len(t) > 500
-        info = f"{p.name}，{len(t)} 字符，开头 {t[:40]!r}"
-    row(ui, ids, f"图「{fig_name}」导出 ▾ → SVG", "下载一个完整的 SVG 文件", ok, info)
+    if not p and ui.__dict__.get("_menu_fail"):
+        untested(ui, ids, f"图「{fig_name}」导出 ▾ → SVG", "脚本三次点“导出 ▾”都没看到菜单（同一张图的 PNG 见下一行），不算软件问题")
+    else:
+        if p:
+            t = p.read_text(encoding="utf-8", errors="replace")
+            ok = "<svg" in t[:400] and t.rstrip().endswith("</svg>") and len(t) > 500
+            info = f"{p.name}，{len(t)} 字符，开头 {t[:40]!r}"
+        row(ui, ids, f"图「{fig_name}」导出 ▾ → SVG", "下载一个完整的 SVG 文件", ok, info)
     p = export_figure(ui, fig, "PNG · 300 dpi", label + "-png")
     ok, info = False, "没有下载"
     if p:

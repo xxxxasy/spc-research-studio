@@ -350,7 +350,12 @@ def test_job_cancel(ui):
     except Exception:   # noqa: BLE001
         untested(ui, ["F0063", "H313"], "点“取消”", f"任务在来得及点“取消”之前就算完了（进度：{prog[:60]}）")
         return
-    end_txt = wait_text(t.locator("#arlMsg, .msg").first, "取消", 30)
+    end_txt = ""
+    for _ in range(60):   # 本页可能有好几个提示条：哪一条写了“取消”都算
+        end_txt = " | ".join(x.strip() for x in t.locator(".msg:visible, .jobprog:visible").all_inner_texts() if x.strip())
+        if "取消" in end_txt or "Cancel" in end_txt:
+            break
+        page.wait_for_timeout(500)
     page.wait_for_timeout(1500)
     row(ui, ["F0063", "H313"], "点“取消”", "任务停下，“运行蒙特卡洛”按钮恢复可点，提示写“已取消”", run.is_enabled() and "取消" in end_txt,
         f"进度：{prog[:80]}；提示：{end_txt[:120]}；按钮可点={run.is_enabled()}", ui.shot("取消后"))
