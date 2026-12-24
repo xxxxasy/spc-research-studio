@@ -381,6 +381,12 @@ def test_ai_dock(ui):
         inp = page.locator("#dockInput")
         row(ui, "F0045", "提问框", "提示“针对这一页提问（Ctrl 或 ⌘ + 回车发送）”", inp.get_attribute("placeholder") == "针对这一页提问（Ctrl 或 ⌘ + 回车发送）", inp.get_attribute("placeholder") or "")
         # 没设 AI 服务时发问
+        api(ui, "POST", "/api/ai/config", {"provider": "anthropic", "base_url": "", "model": ""})   # 前面的用例可能留下已关掉的模拟服务
+        page.reload()
+        page.get_by_role("navigation").wait_for()
+        page.locator(".sidebar button[data-tab='data']:visible").first.click()
+        fab.click()
+        inp.fill("现在有哪些数据集？")
         inp.fill("现在有哪些数据集？")
         page.locator("#dockSend").click()
         m = wait_text(page.locator("#dockMsg"), r"[\u4e00-\u9fff]{4,}", 15)

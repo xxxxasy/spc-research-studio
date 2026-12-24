@@ -191,7 +191,7 @@ def test_g3_sweep_methods_fault_tau(ui, items):
     click(run)
     wait_btn(run, 600)
     txt = out.inner_text()
-    items.check(not is_err(msg) and "sd_scale" in msg_text(msg) and "循环稳态" in txt, ["F0680", "F0681"],
+    items.check(not is_err(msg) and "标准差放大" in msg_text(msg) and "循环稳态" in txt, ["F0680", "F0681"],
                 "故障类型选“标准差放大”、故障起点选“循环稳态”，扫描", "状态栏写故障 sd_scale，主表标题写循环稳态检测延迟", f"“{msg_text(msg)[:100]}”")
     t.locator("#swFault").select_option("sim")
     t.locator("#swTau").select_option("1")

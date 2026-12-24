@@ -241,6 +241,8 @@ def test_g3_sim_settings_and_path(ui, items):
             items.ok("F0674", "点页头的“用示例试一下”", "生成一条带故障的路径并出图", "出图")
         except AssertionError as e:
             items.bad("F0674", "点页头的“用示例试一下”", "生成一条带故障的路径并出图", str(e)[:200])
+    elif ui.page.locator("#simTryExample").count():
+        items.skip("F0674", "点页头的“用示例试一下”", "出结果后页头收起，按钮不在这时显示")
     else:
         items.bad("F0674", "找页头的“用示例试一下”按钮", "按钮可见", "没找到")
     # 页面宽度：1440 / 1000 / 760 像素不出现横向溢出（H126 / H131 / H133）

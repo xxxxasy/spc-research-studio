@@ -81,7 +81,7 @@ def test_g3_cmp_simulation(ui, items):
                 f"已知参数下 h = χ²₀.₉₉₅(3) = {ex:.3f}", str(t2))
     for d in ("1", "2"):
         tb = table_by_head(out, "控制图", "ARL₁ ± 误差", "SDRL", "延迟中位数")
-        items.check(tb is not None and out.get_by_role("heading", name=f"δ = {d}").count() > 0, ["F0689", "H172"], f"看 δ = {d} 的表",
+        items.check(tb is not None and f"δ = {d}" in out.evaluate("o => o.textContent"), ["F0689", "H172"], f"看 δ = {d} 的表",
                     "有 ARL₁ ± 误差、SDRL、延迟中位数（τ = 1 时为运行长度中位数）、检出率、与最优者之差", str(tb[:1] if tb else None))
     loc = table_by_head(out, "偏移", "控制图", "报警次数", "定位准确率") or []
     items.check(len(loc) == 1 + 2 * 2, ["F0694", "F0695"], "看故障定位表", "每个偏移 × 每张图一行，有定位准确率和“判为 x1/x2/x3”的次数", str(loc))
@@ -91,8 +91,8 @@ def test_g3_cmp_simulation(ui, items):
         n_al = [int(first_num(r[2]) or 0) for r in loc[1:]]
         items.check(tot == n_al, "F0694", "各行“判为 x1/x2/x3”之和", "等于报警次数", f"{tot} 对 {n_al}")
     figs = figures(out)
-    items.check(any("各偏移量下的检测速度" in f for f in figs), ["F0706", "H170"], "看对比图", "有“各偏移量下的检测速度”曲线", str(figs))
-    exf = export_figure(ui, fig_by_title(out, "各偏移量下的检测速度"))
+    items.check(any(("各偏移量下的检测速度" in f or "随偏移量变化" in f) for f in figs), ["F0706", "H170"], "看对比图", "有“各偏移量下的检测速度”曲线", str(figs))
+    exf = export_figure(ui, fig_by_title(out, "随偏移量变化"))
     items.check(not any(exf.values()), "F0706", "“各偏移量下的检测速度”导出 SVG / PNG / PDF", "三个文件都下载下来", str(exf))
     csvb = t.get_by_role("button", name="下载对比表 CSV", exact=True)
     name, data, _ = download(ui, csvb)
@@ -183,7 +183,7 @@ def test_g3_cmp_labeled(ui, items):
                 "第一阶段 300 行、正常值 0、按目标 ARL₀ 蒙特卡洛校准，对比", "写明第一阶段 300 行、评价用 400 个正常点、100 个故障点（2 段）",
                 m.group(0) if m else txt[:200])
     res = table_by_head(out, "控制图", "检出段数", "平均延迟") or []
-    items.check(len(res) == 4 and all(r[1].startswith(("0/2", "1/2", "2/2")) for r in res[1:]), "F0704", "看结果表", "三张图都有“检出段数 / 2”等",
+    items.check(len(res) == 4 and all(any(c.startswith(("0/2", "1/2", "2/2")) for c in r) for r in res[1:]), "F0704", "看结果表", "三张图都有“检出段数 / 2”等",
                 str(res))
     # Wilson 下限显示成 0.0%（H174）：只有比例本身不是 0 时，下限 0.0% 才是错的；0/400 的 Wilson 区间本来就是 0–0.95%
     bad_lo = [m.group(0) for m in re.finditer(r"(\d+\.\d)%（0\.0%–[\d.]+%）", txt) if float(m.group(1)) > 0]

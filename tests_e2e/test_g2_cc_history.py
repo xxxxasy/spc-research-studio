@@ -22,7 +22,8 @@ DATA_DIR = OUT / "inputs" / "g2"
 
 def insight(t) -> str:
     i = t.locator("#ccOut .insight")
-    return i.first.inner_text() if i.count() else ""
+    c = t.locator("#ccOut > .concl")   # 新界面把结论放成大标题，和解读一起读
+    return (c.first.inner_text() + "\n" if c.count() else "") + (i.first.inner_text() if i.count() else "")
 
 
 def click_point(t, panel_idx: int, i: int) -> bool:
