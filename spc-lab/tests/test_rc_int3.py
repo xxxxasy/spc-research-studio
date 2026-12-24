@@ -355,5 +355,31 @@ class AiNotReadyMessage(AiRememberedKeyState):
         self.assertIn("AI 助手", str(cm.exception))
 
 
+# ---------------------------------------------------------------- B13 g1 H326：第一次打开时，新手引导和“要自动检查更新吗？”同时弹出、互相盖住
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class UpdateAskWaitsForTour(unittest.TestCase):
+    def test_ask_deferred_until_tour_ends(self):
+        js = r"""
+let asked = 0, active = true;
+const ls = {};
+const document = { addEventListener(t, f, o) { (ls[t] = ls[t] || []).push(f); }, dispatchEvent(e) { (ls[e.type] || []).splice(0).forEach(f => f(e)); } };
+function updAsk() { asked++; }
+function tourActive() { return active; }
+""" + extract("update.js", "function updAskWhenFree(") + r"""
+updAskWhenFree();
+const during = asked;
+active = false; document.dispatchEvent({ type: "tourend" });
+const after = asked;
+updAskWhenFree();
+console.log(JSON.stringify({ during, after, again: asked }));
+"""
+        self.assertEqual(run(js), {"during": 0, "after": 1, "again": 2})
+
+    def test_wiring(self):
+        from tests.fix2_js import STATIC
+        self.assertIn("updAskWhenFree()", extract("update.js", "async function updCheck("))
+        self.assertIn('new Event("tourend")', extract("tour.js", "function tourEnd("))
+
+
 if __name__ == "__main__":
     unittest.main()
