@@ -457,7 +457,12 @@ function msaPick(ds) {
   msaGuess("msaTa", ds, { prefer: [/appraiser|检验员|inspector|rater/i, /operator|操作员/i], roles: GRP, taken: [$("msaTs").value] });
   msaGuess("msaTy", ds, { prefer: /rating|评级|result|结果|grade|判定/i, taken: [$("msaTs").value, $("msaTa").value] });
   // 线性研究：测量值列和参考值列不同
-  msaGuess("msaLref", ds, { prefer: /ref|参考|标准|master|true|真值/i, roles: MEAS });
+  // 参考值只有几档（例如 2、4、6、8、10 各重复 12 次），常被列角色判成分组 / 编号列：列名像参考值的数值列直接用，
+  // 不受角色限制（g3-02，H252）；列名都不像时才按测量列挑
+  const REF = /ref|参考|标准|master|true|真值/i;
+  const refByName = [...$("msaLref").options].find(o => o.value && REF.test(o.value) && colRole(ds, o.value) !== "time");
+  if (refByName && !($("msaLref")._userCol && $("msaLref")._userCol === $("msaLref").value)) $("msaLref").value = refByName.value;
+  else msaGuess("msaLref", ds, { prefer: REF, roles: MEAS });
   msaGuess("msaLy", ds, { prefer: /meas|测量|value|^y$/i, roles: MEAS, taken: [$("msaLref").value] });
   const has = c => ds.columns.includes(c), set = (id, c) => { if (has(c)) $(id).value = c; };
   const pickMany = (id, cs) => [...$(id).options].forEach(o => { o.selected = cs.includes(o.value); });
