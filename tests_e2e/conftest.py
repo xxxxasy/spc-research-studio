@@ -234,7 +234,7 @@ def _attach(ui: Ui, page) -> None:
 
 
 def open_ui(browser, console: Console, lang: str, name: str) -> Ui:
-    ctx = browser.new_context(viewport={"width": 1600, "height": 1000}, accept_downloads=True,
+    ctx = browser.new_context(viewport={"width": 1600, "height": 1000}, device_scale_factor=2, accept_downloads=True,
                               locale="en-US" if lang == "en" else "zh-CN", timezone_id="Asia/Shanghai")
     ctx.add_init_script(_INIT % {"en": "true" if lang == "en" else "false"})
     if name.startswith("test_g3"):
