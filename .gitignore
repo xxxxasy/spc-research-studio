@@ -27,3 +27,6 @@ docs/研究规范/references/user-profile.md
 
 # 旧工作台离线构建的输出目录（工作台已于 2026-12-14 并入控制台）
 outputs/
+
+# 真实浏览器验收测试的本地输出
+tests_e2e/_out/

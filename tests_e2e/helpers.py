@@ -1,0 +1,136 @@
+"""像用户一样操作页面的小工具：按可见文字、role、label 找元素；中英文界面共用一套用例。"""
+from __future__ import annotations
+
+import re
+import time
+from typing import Iterable, List, Optional
+
+from playwright.sync_api import Locator, Page, expect
+
+# ---------------------------------------------------------------------------- 中英文
+# 用例里写中文界面上的文字；英文界面用下面这张表（按英文界面上实际该显示的文字写）。
+EN = {
+    # 侧栏
+    "首页": "Home", "数据": "Data", "因果数据集": "Causal datasets", "神经网络结构": "Neural network structure",
+    "质量控制图": "Control charts", "ARL 实验": "ARL experiments", "导出项目": "Export project",
+    "报告与项目": "Report & project",
+    # 数据页
+    "导入文件": "Import a file", "导入为数据集": "Import as dataset", "数据集名称（可不填）": "Dataset name (optional)",
+    "预览": "Preview", "导出 CSV": "Export CSV", "删除": "Delete", "保存到我的数据集": "Save to My datasets",
+    "列概况（详细表）": "Column summary (detailed table)", "我的数据集": "My datasets",
+    # 控制图页
+    "数据集": "Datasets", "关闭": "Close", "控制图": "Chart", "数据列": "Data column", "子组": "Subgroups", "子组大小": "Subgroup size",
+    "画控制图": "Draw chart", "平滑系数 λ": "Smoothing constant λ",
+    "加入报告": "Add to report",
+    "已自动保存到“我的数据集”": "Saved automatically to “My datasets”", "已保存到“我的数据集”": "Saved to “My datasets”",
+}
+
+
+def tr(ui, zh: str) -> str:
+    return EN.get(zh, zh) if ui.lang == "en" else zh
+
+
+# ---------------------------------------------------------------------------- 页面
+def nav(ui, zh: str) -> None:
+    """点左侧导航里的一页（按按钮文字）。"""
+    name = tr(ui, zh)
+    btn = ui.page.get_by_role("navigation").get_by_role("button", name=re.compile(r"^\s*" + re.escape(name)))
+    btn.first.click()
+    expect(tab(ui)).to_be_visible()
+
+
+def tab(ui) -> Locator:
+    """当前显示的那一页（主区域里没有隐藏的 section）。"""
+    return ui.page.locator("main > section.tab:not(.hidden)")
+
+
+def arl_subpage(ui, zh_name: str, en_name: str) -> None:
+    """ARL 实验页顶部的分页标签（role=tab）。"""
+    nav(ui, "ARL 实验")
+    t = tab(ui).get_by_role("tab", name=en_name if ui.lang == "en" else zh_name, exact=True)
+    if t.get_attribute("aria-selected") != "true":
+        t.click()
+    expect(tab(ui).get_by_role("tab", name=en_name if ui.lang == "en" else zh_name, exact=True)).to_have_attribute("aria-selected", "true")
+
+
+def select_by_text(sel: Locator, text, exact: bool = False) -> str:
+    """下拉框里选文字包含（或等于）text 的那一项（text 也可以是正则）；返回选中的选项文字。"""
+    expect(sel).to_be_enabled()
+    deadline = time.time() + 15
+    while True:
+        opts = sel.locator("option").all()
+        for o in opts:
+            t = (o.text_content() or "").strip()
+            hit = text.search(t) if isinstance(text, re.Pattern) else ((t == text) if exact else (text in t))
+            if hit:
+                v = o.get_attribute("value")
+                sel.select_option(value=v)
+                return t
+        if time.time() > deadline:
+            names = [(o.text_content() or "").strip() for o in opts]
+            raise AssertionError(f"下拉框里没有“{text}”，现有选项：{names[:40]}")
+        time.sleep(0.3)
+
+
+def option_texts(sel: Locator) -> List[str]:
+    return [(o.text_content() or "").strip() for o in sel.locator("option").all()]
+
+
+def table_rows(tbl: Locator) -> List[List[str]]:
+    """表格每一行的单元格文字（含表头行）。"""
+    return tbl.evaluate("t => [...t.rows].map(r => [...r.cells].map(c => (c.textContent || '').trim()))")
+
+
+def find_table(scope: Locator, *headers: str) -> Locator:
+    """范围内第一张表头里含有全部 headers 的表。"""
+    tables = scope.locator("table")
+    n = tables.count()
+    for i in range(n):
+        t = tables.nth(i)
+        head = " | ".join(table_rows(t)[0]) if t.locator("tr").count() else ""
+        if all(h in head for h in headers):
+            return t
+    raise AssertionError(f"没找到表头含 {headers} 的表格（共 {n} 张表）")
+
+
+def num(text: str) -> float:
+    """从显示的文字里取第一个数（支持 −、全角负号）。"""
+    m = re.search(r"[-−]?\d+(?:\.\d+)?(?:e[-+]?\d+)?", (text or "").replace("−", "-").replace(",", ""))
+    if not m:
+        raise AssertionError(f"文字里没有数字：{text!r}")
+    return float(m.group(0).replace("−", "-"))
+
+
+def wait_done(btn: Locator, timeout: float = 120) -> None:
+    """计算按钮先变成不可点（计算中），再恢复可点（算完）。"""
+    t0 = time.time()
+    try:
+        expect(btn).to_be_disabled(timeout=3000)
+    except AssertionError:
+        pass   # 很快就算完了
+    expect(btn).to_be_enabled(timeout=int(max(1, timeout - (time.time() - t0)) * 1000))
+
+
+CJK = re.compile(r"[\u4e00-\u9fff]")
+
+
+def cjk_leaks(scope: Locator, limit: int = 8) -> List[str]:
+    """英文界面里还露着中文的可见文字片段（数据本身的中文列名、数据集名除外，由调用方过滤）。"""
+    texts = scope.evaluate("""s => {
+      const out = []; const w = document.createTreeWalker(s, NodeFilter.SHOW_TEXT);
+      while (w.nextNode()) { const n = w.currentNode, p = n.parentElement; const t = (n.nodeValue || '').trim();
+        if (!t || !p) continue; const st = getComputedStyle(p); const r = p.getBoundingClientRect();
+        if (st.display === 'none' || st.visibility === 'hidden' || r.width === 0 || r.height === 0) continue;
+        if (p.closest('select, option, script, style, svg')) continue;
+        out.push(t); }
+      return out; }""")
+    return [t for t in texts if CJK.search(t)][:limit * 10]
+
+
+def visible_text(loc: Locator) -> str:
+    return loc.inner_text()
+
+
+def ds_option(name: str) -> "re.Pattern":
+    """数据集下拉框的选项文字是“名称（N 行）”/“名称 (N rows)”：按名称整段匹配，免得 A 匹配到 A-另一份。"""
+    return re.compile("^" + re.escape(name) + r"\s*[（(]")
