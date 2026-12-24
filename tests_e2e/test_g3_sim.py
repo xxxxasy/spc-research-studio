@@ -242,7 +242,21 @@ def test_g3_sim_settings_and_path(ui, items):
         except AssertionError as e:
             items.bad("F0674", "点页头的“用示例试一下”", "生成一条带故障的路径并出图", str(e)[:200])
     elif ui.page.locator("#simTryExample").count():
-        items.skip("F0674", "点页头的“用示例试一下”", "出结果后页头收起，按钮不在这时显示")
+        # 新界面：这一页出过结果后页头收起，“用示例试一下”只在还没有结果时显示。像新用户一样重新打开页面，在出结果前点它
+        ui.page.reload()
+        ui.page.get_by_role("navigation").wait_for()
+        t = _sim(ui)
+        tr_btn = ui.page.get_by_role("button", name="用示例试一下")
+        if tr_btn.count() and tr_btn.first.is_visible():
+            select_by_text(_lab(t, "预设场景"), "独立正态 · 均值小偏移")
+            tr_btn.first.click()
+            try:
+                expect(t.locator("#pathOut table").first).to_be_visible(timeout=60000)
+                items.ok("F0674", "重新打开模拟页、还没有结果时点页头的“用示例试一下”", "生成一条带故障的路径并出图", "出图")
+            except AssertionError as e:
+                items.bad("F0674", "重新打开模拟页、还没有结果时点页头的“用示例试一下”", "生成一条带故障的路径并出图", str(e)[:200])
+        else:
+            items.bad("F0674", "重新打开模拟页、还没有结果时找页头的“用示例试一下”", "按钮可见", "重新打开后也看不到")
     else:
         items.bad("F0674", "找页头的“用示例试一下”按钮", "按钮可见", "没找到")
     # 页面宽度：1440 / 1000 / 760 像素不出现横向溢出（H126 / H131 / H133）
