@@ -122,7 +122,7 @@ def test_causal_model_as_simulated_process(ui):
         hh = out.get_by_role("heading", name=f"δ = {d}", exact=True)
         if not ui.check(hh.count() > 0, f"没有 δ = {d} 的结果表"):
             continue
-        tb = hh.first.locator("xpath=following-sibling::table[1]")
+        tb = hh.first.locator("xpath=following::table[1]")   # 新界面的表外面包了一层可横向滚动的框，不再是标题的兄弟节点
         rows = table_rows(tb)
         r = next((x for x in rows[1:] if re.sub(r"^★\s*", "", x[0]).startswith(("T²", "Hotelling"))), None)
         if not ui.check(r is not None, f"δ = {d} 的表里没有 T²"):
