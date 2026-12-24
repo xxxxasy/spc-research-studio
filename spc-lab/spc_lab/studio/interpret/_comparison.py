@@ -10,6 +10,7 @@ from ._common import _B, _f, pct_text
 def compare(r: Dict[str, Any]) -> Dict[str, Any]:
     if r.get("mode") == "labeled":
         return _compare_labeled(r)
+    r = _display_view(r)
     b = _B()
     res = r.get("results") or []
     if not res:
@@ -107,6 +108,18 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
     b.add("next", "同一个种子可以完全复现这张表；在“模拟”页改过程、故障或控制图后回到这里重新对比。",
           "The same seed reproduces this table exactly; change the process, fault or charts on the Simulation page and compare again.")
     return b.out()
+
+
+def _display_view(r: Dict[str, Any]) -> Dict[str, Any]:
+    """解读里用界面上的图名（display，如“自定义神经网络控制图（结构编辑器）（结构 #9b061d）”），
+    不露出内部名 nn_custom(arch=…)、EWMA(lambda=0.1,steady)。只换解读用的副本；两张图界面名相同时保留内部名以免分不清。"""
+    res = r.get("results") or []
+    disp = {x["name"]: x.get("display") or x["name"] for x in res if x.get("name")}
+    if not disp or len(set(disp.values())) < len(disp):
+        return r
+    m = lambda n: disp.get(n, n) if isinstance(n, str) else n
+    return dict(r, results=[dict(x, name=m(x.get("name"))) for x in res],
+                best=[dict(bb, best=m(bb.get("best")), ties=[m(t) for t in bb.get("ties") or []]) for bb in r.get("best") or []])
 
 
 def _limit_basis(b: _B, res: List[Dict[str, Any]]) -> None:

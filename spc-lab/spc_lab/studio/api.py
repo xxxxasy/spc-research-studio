@@ -578,6 +578,19 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
                              "ced_mcse": o.get("ced_mcse"), "p_alarm_before_tau": o.get("p_alarm_before_tau")}
                             for o in r["oc"]]})
     _ml_training(rows, cfg, ml_reps)
+    # 引擎的提示用内部名（nn_custom(arch=…)、EWMA(lambda=0.1,steady)）：给用户看的换成界面名
+    warns = list(res["warnings"])
+    for row in sorted(rows, key=lambda x: len(x["name"]), reverse=True):
+        if row.get("display") and row["display"] != row["name"]:
+            warns = [w.replace(row["name"], row["display"]) if isinstance(w, str) else w for w in warns]
+    res["warnings"] = warns
+    from .phase1_api import display_names
+    dn = {c.label(): display_names(c) for c in charts}
+    res["failed"] = [dict(f, **dn.get(f.get("name"), {})) for f in res.get("failed") or []]
+    for f in res["failed"]:
+        if f.get("display") and f["display"] != f["name"]:
+            warns = [w.replace(f["name"], f["display"]) if isinstance(w, str) else w for w in warns]
+    res["warnings"] = warns
     if steady_mode == "cyclic":
         _cyclic(rows, process, faults, res["config"])
     out = {"process": process.label(), "fault_type": ftype, "tau": faults[0].tau, "target_arl0": target,

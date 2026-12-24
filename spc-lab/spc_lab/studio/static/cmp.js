@@ -158,7 +158,7 @@ function renderSim(r, out) {
     out.append(el("p", { class: "small" }, `真实偏移变量：x${loc.true_vars.join("、x")}；每个偏移模拟 ${loc.n_paths} 条路径，取故障后第一次报警，用报警前各变量的 EWMA（λ=0.2）判断。` + (loc.trivial ? "所有变量都偏移，准确率没有参考价值。" : "")));
     const head = ["偏移", "控制图", "报警次数", "定位准确率"].concat(Array.from({ length: r.dim }, (_, k) => `判为 x${k + 1}`));
     const rows = [];
-    loc.by_delta.forEach(d => d.charts.forEach((c, i) => rows.push([`δ=${d.delta}`, r.results[i].name, c.alarmed, c.accuracy === null ? "—" : `${pct(c.accuracy)} ± ${pct(c.accuracy_se)}`, ...c.picked])));
+    loc.by_delta.forEach(d => d.charts.forEach((c, i) => rows.push([`δ=${d.delta}`, chartName(r.results[i]), c.alarmed, c.accuracy === null ? "—" : `${pct(c.accuracy)} ± ${pct(c.accuracy_se)}`, ...c.picked])));
     out.append(table(head, rows));
   }
 }

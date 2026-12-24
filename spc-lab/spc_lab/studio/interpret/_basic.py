@@ -794,8 +794,8 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
               "Some runs hit the maximum length without an alarm (censored); the table shows restricted means and the true value is larger: " + ", ".join(cens))
     for f in r.get("failed") or []:
         b.level = "warn"
-        b.add("cautions", f"{f.get('name')} 没有结果：{f.get('error')}",
-              f"{f.get('name')} has no result: {(f.get('info') or {}).get('message_en') or f.get('error')}")
+        b.add("cautions", f"{f.get('display') or f.get('name')} 没有结果：{f.get('error')}",
+              f"{f.get('display') or f.get('name')} has no result: {(f.get('info') or {}).get('message_en') or f.get('error')}")
     for x in res:
         if x.get("ml"):
             b.add("cautions", f"{x['name']}：{x['ml']['note']}", f"{x['name']}: {x['ml']['note_en']}")
