@@ -354,8 +354,8 @@ function pxStyle() {
     ".pxopt{display:flex;align-items:baseline;gap:8px;margin:8px 0;flex-wrap:wrap}" +
     ".helpmenu{position:relative;display:inline-flex;align-items:center}.helpmenu-list{position:absolute;right:0;top:calc(100% + var(--pop-gap,4px));z-index:8000;" +
     "max-height:calc(100vh - var(--topbar-h,64px) - 16px);max-width:calc(100vw - 16px);overflow:auto;box-sizing:border-box;" +
-    "background:var(--surface);border:1px solid var(--line);border-radius:8px;box-shadow:var(--shadow-2);padding:4px;min-width:170px;display:flex;flex-direction:column}" +
-    ".helpmenu-list.hidden{display:none}.helpmenu-list button{display:flex;align-items:center;width:100%;background:none;border:0;text-align:left;padding:7px 10px;border-radius:6px;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}" +
+    "background:var(--surface);border:1px solid var(--line);border-radius:0;box-shadow:var(--shadow-2);padding:4px;min-width:170px;display:flex;flex-direction:column}" +
+    ".helpmenu-list.hidden{display:none}.helpmenu-list button{display:flex;align-items:center;width:100%;background:none;border:0;text-align:left;padding:7px 10px;border-radius:0;cursor:pointer;font:inherit;color:inherit;white-space:nowrap}" +
     ".helpmenu-list button:hover,.helpmenu-list button:focus{background:var(--soft)}.topactions{display:flex;gap:6px;align-items:center;flex-wrap:nowrap;flex:none}";
   document.head.append(st);
 }

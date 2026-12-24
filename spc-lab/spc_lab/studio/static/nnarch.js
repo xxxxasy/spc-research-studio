@@ -255,13 +255,13 @@ function nnStyle() {
 #nnBox .nn-diag svg{display:block;max-width:100%;height:auto;margin:0 auto}
 #nnBox .nn-sw{display:inline-flex;gap:0;margin-right:6px}
 #nnBox .nn-sw button{border-radius:0;margin:0}
-#nnBox .nn-sw button:first-child{border-radius:6px 0 0 6px}
+#nnBox .nn-sw button:first-child{border-radius:0 0 0 6px}
 #nnBox .nn-sw button:last-child{border-radius:0 6px 6px 0}
 #nnBox .nn-sw button.on{background:var(--dark);color:var(--text-on-accent);border-color:var(--dark)}
 #nnBox .nn-cap{margin:4px 2px 2px;color:var(--muted);font-size:12.5px;line-height:1.5}
 #nnBox .nn-sum{display:flex;flex-wrap:wrap;gap:6px 18px;margin:8px 0 4px;color:var(--muted)}
 #nnBox .nn-sum b{color:var(--ink)}
-#nnBox .nn-insp{border:1px solid var(--line);border-radius:8px;padding:10px 12px;margin-top:10px;background:var(--surface-subtle)}
+#nnBox .nn-insp{border:1px solid var(--line);border-radius:0;padding:10px 12px;margin-top:10px;background:var(--surface-subtle)}
 #nnBox .nn-insp h4{margin:0 0 6px}
 #nnBox .nn-insp .row{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:6px 0}
 #nnBox .nn-insp .row label{display:flex;gap:5px;align-items:center;margin:0}
@@ -681,11 +681,10 @@ function nnLossPlot(tr_) {
   const X = i => L + (W - L - R) * (n <= 1 ? 0 : i / (n - 1)), Y = v => Tp + (H - Tp - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   svg.append(svgEl("rect", { x: L, y: Tp, width: W - L - R, height: H - Tp - B, fill: "#fff", stroke: "#dfe5e0" }));
-  for (let k = 0; k <= 4; k++) {
-    const v = lo + (hi - lo) * k / 4;
+  roundTicks(lo, hi, 4).forEach(([v, s]) => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
-    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = v.toFixed(3); svg.append(t);
-  }
+    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = s; svg.append(t);
+  });
   [1, Math.round(n / 2), n].forEach(i => { if (i < 1) return; const t = svgEl("text", { x: X(i - 1), y: H - 9, "text-anchor": "middle" }); t.textContent = i; svg.append(t); });
   const xl = svgEl("text", { x: (L + W - R) / 2, y: H - 0, "text-anchor": "middle" }); xl.textContent = T("训练轮数"); svg.append(xl);
   if (tr_.best_epoch >= 1 && tr_.best_epoch <= n) {

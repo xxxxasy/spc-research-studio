@@ -24,6 +24,35 @@ async function csLoad() {
   csRenderList();
 }
 
+// 卡片上的小图：这份数据按自动设置画出来的控制图（真实计算结果，不是示意）；滚到眼前才算，算过的留着
+const CS_THUMBS = new Map();
+function csThumbSvg(r) {
+  const p = r.result.panels[0], y = p.y, n = y.length, W = 420, H = 104, L = 2, R = 2, TT = 8, B = 8;
+  const lim = [...(p.ucl || []), ...(p.lcl || [])].filter(Number.isFinite), all = [...y.filter(Number.isFinite), ...lim];
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-nofs": "1", class: "cs-thumb", "aria-label": csT("这份数据的控制图缩略图", "Thumbnail control chart of this dataset") });
+  if (!all.length) return svg;
+  let lo = Math.min(...all), hi = Math.max(...all); if (!(hi > lo)) { hi += 1; lo -= 1; }
+  const X = i => L + (W - L - R) * (n < 2 ? .5 : i / (n - 1)), Y = v => TT + (H - TT - B) * (1 - (v - lo) / (hi - lo));
+  const path = (a, attrs) => { let d = "", open = false; (a || []).forEach((v, i) => { if (!Number.isFinite(v)) { open = false; return; } d += `${open ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`; open = true; });
+    if (d) svg.append(svgEl("path", { d, fill: "none", ...attrs })); };
+  path(p.cl, { class: "ct-cl" }); path(y, { class: "ct-y" }); path(p.ucl, { class: "ct-lim" }); path(p.lcl, { class: "ct-lim" });
+  const hot = y.map((v, i) => i).filter(i => (Number.isFinite((p.ucl || [])[i]) && y[i] > p.ucl[i]) || (Number.isFinite((p.lcl || [])[i]) && y[i] < p.lcl[i]));
+  const every = Math.max(1, Math.ceil(hot.length / 300));
+  hot.filter((_, k) => k % every === 0).forEach(i => svg.append(svgEl("circle", { cx: X(i).toFixed(1), cy: Y(y[i]).toFixed(1), r: n > 200 ? 1.6 : 2.6, class: "ct-hot" })));
+  return svg;
+}
+const CS_SEEN = typeof IntersectionObserver === "undefined" ? null : new IntersectionObserver(es => es.forEach(async e => {
+  if (!e.isIntersecting) return;
+  CS_SEEN.unobserve(e.target);
+  const box = e.target, id = box.dataset.ds;
+  try {
+    if (!CS_THUMBS.has(id)) CS_THUMBS.set(id, homePost("/api/case/run", { dataset: id }));
+    const r = await CS_THUMBS.get(id), p = r.result.panels[0], n = p.y.length;
+    const out = p.y.filter((v, i) => (Number.isFinite((p.ucl || [])[i]) && v > p.ucl[i]) || (Number.isFinite((p.lcl || [])[i]) && v < p.lcl[i])).length;
+    box.replaceChildren(csThumbSvg(r), el("p", { class: "small" }, `${csEn() ? r.result.chart_name.en : r.result.chart_name.zh} · ${r.plan.column} · ` + csT(`${n} 个点，${out} 个超出控制限`, `${n} points, ${out} beyond the limits`)));
+  } catch (err) { box.remove(); }
+}), { rootMargin: "200px" });
+
 function csCard(item) {
   const card = el("div", { class: "dp-card cs-card", "data-kind": item.kind, "data-key": item.key || item.id || "" });
   const head = el("div", { class: "cs-head" });
@@ -35,6 +64,7 @@ function csCard(item) {
   if (item.hidden) head.append(el("span", { class: "dp-badge" }, csT("已隐藏", "Hidden")));
   if (item.loaded) head.append(el("span", { class: "dp-badge" }, csT("已载入", "Loaded")));
   card.append(head);
+  if (item.loaded && item.id && CS_SEEN && typeof homePost === "function") { const th = el("div", { class: "cs-thumbbox", "data-ds": item.id }); card.append(th); CS_SEEN.observe(th); }
   const size = [];
   if (item.rows) size.push(csT(`${item.rows} 行 × ${item.cols} 列`, `${item.rows} rows × ${item.cols} columns`));
   if (item.size) size.push(csT(`文件约 ${item.size}`, `file about ${item.size}`));
@@ -200,9 +230,11 @@ function csShow(r) {
     + csT("，判异规则：西方电气", ", rules: Western Electric") + (a0 ? csT(`（在控 ARL₀≈${a0}）。`, ` (in-control ARL₀ ≈ ${a0}).`) : csT("。", "."))));
   steps.append(el("li", {}, csT("诊断（白话）：见下方“智能解读”的主要发现（第一阶段、第二阶段、和在控 ARL₀ 比、自相关等）；图可以从“导出 ▾”存成论文用的格式。",
     "Diagnosis in plain words: the findings of the interpretation below (Phase I, Phase II, comparison with the in-control ARL₀, autocorrelation…); export the figures from “Export ▾”.")));
-  sumBox.append(steps);
+  const how = el("details", { class: "cs-how" });
+  how.append(el("summary", {}, csT("这次分析用了哪些设置，为什么", "Settings of this analysis, and why")), steps);
+  sumBox.append(how);
   const why = [csEn() ? p.preset_en : p.preset, ...((csEn() ? p.reasons_en : p.reasons) || [])].filter(Boolean);
-  if (why.length) { const ul = el("ul", { class: "small" }); why.forEach(t => ul.append(el("li", {}, t))); sumBox.append(el("p", { class: "small" }, csT("为什么这样选：", "Why these choices:")), ul); }
+  if (why.length) { const ul = el("ul", { class: "small" }); why.forEach(t => ul.append(el("li", {}, t))); how.append(el("p", { class: "small" }, csT("为什么这样选：", "Why these choices:")), ul); }
   if (CS.ds) {
     const adv = el("details", { class: "cs-adv" });
     adv.append(el("summary", {}, csT("改设置重新分析", "Change the settings and re-run")), csSettings());

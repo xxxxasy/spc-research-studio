@@ -39,7 +39,7 @@ function msaAxes(svg, X, Y, yt, { W, H, L, R, T, B, xlab, ylab, xt }) {
 
 // 通用：序列图 + 控制限 + 参考/监控分界 + 报警点
 function msaSeries(vals, ucl, { split, flags = [], height = 230, ylab, uclRef } = {}) {
-  const W = 760, H = height, L = 66, R = 20, T = 14, B = 30, n = vals.length;
+  const W = 760, H = height, L = 66, R = 92, T = 14, B = 30, n = vals.length;
   const fin = vals.filter(Number.isFinite);
   const yt = msaTicks(0, Math.max(Number.isFinite(ucl) ? ucl : 0, ...fin) * 1.04, 4), lo = yt.lo, hi = yt.hi;
   const xt = msaTicks(1, n, 5); xt.ticks = xt.ticks.filter(v => v >= 1 && v <= n); if (xt.ticks[0] !== 1) xt.ticks.unshift(1);
@@ -63,7 +63,7 @@ function msaSeries(vals, ucl, { split, flags = [], height = 230, ylab, uclRef } 
   }
   if (Number.isFinite(ucl)) {
     svg.append(svgEl("line", { x1: refEnd !== null ? refEnd : L, x2: W - R, y1: Y(ucl), y2: Y(ucl), stroke: "var(--bad)", "stroke-dasharray": "6 3", "stroke-width": 1.3 }));
-    const t = svgEl("text", { x: W - R - 4, y: Y(ucl) - 4, "text-anchor": "end", class: "lbl", fill: "var(--bad)" }); t.textContent = `UCL = ${optTk(ucl)}`; svg.append(t);
+    const t = svgEl("text", { x: W - R + 5, y: Y(ucl) + 4, class: "lbl", fill: "var(--bad)" }); t.textContent = `UCL=${optTk(ucl)}`; svg.append(t);
   }
   flags.forEach(i => { if (i >= 0 && i < n) svg.append(svgEl("circle", { cx: X(i), cy: Y(vals[i]), r: 3, fill: "var(--bad)", stroke: "#fff", "stroke-width": 0.8 })); });
   return svg;

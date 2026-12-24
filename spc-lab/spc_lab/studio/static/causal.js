@@ -33,14 +33,14 @@
 .causal-graph svg { touch-action:none; user-select:none; }
 .causal-graph .cnode { cursor:grab; }
 .causal-graph .cedge { cursor:pointer; }
-.causal-editor { border:1px solid var(--line); background:var(--mint2); border-radius:8px; padding:8px 10px; margin-top:6px;
+.causal-editor { border:1px solid var(--line); background:var(--mint2); border-radius:0; padding:8px 10px; margin-top:6px;
   display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:13px; }
 .causal-editor input, .causal-editor select { width:auto; }
 .causal-editor input[type=number] { width:86px; }
 .causal-editor b { color:var(--dark); }
 .causal-heat td { text-align:center; min-width:52px; }
 .causal-heat th { text-align:center; }
-.causal-order { font-size:13px; color:var(--accent-text); background:var(--mint); border-radius:6px; padding:6px 9px; margin:6px 0; }
+.causal-order { font-size:13px; color:var(--accent-text); background:var(--mint); border-radius:0; padding:6px 9px; margin:6px 0; }
 .causal-warn { color:var(--warn); font-size:13px; margin:4px 0; }
 .causal-legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:2px; }
 .causal-graph.edgemode svg, .causal-graph.edgemode .cnode { cursor:crosshair; }
@@ -54,7 +54,7 @@
 .causal-graph .clabel, .causal-graph.edgemode .clabel { cursor:pointer; }
 .causal-graph .clabel:hover .clabel-bg { stroke-opacity:0.9; stroke-width:1.4; }
 .causal-inline { position:absolute; z-index:5; transform:translate(-50%,-50%); display:flex; gap:4px; align-items:center;
-  background:var(--surface); border:1px solid var(--green); border-radius:6px; padding:3px 5px; box-shadow:var(--shadow-2);
+  background:var(--surface); border:1px solid var(--green); border-radius:0; padding:3px 5px; box-shadow:var(--shadow-2);
   font-size:12px; white-space:nowrap; }
 .causal-inline input { margin:0; padding:2px 5px; font-size:12.5px; }
 .causal-inline input.ci-coef { width:74px; }

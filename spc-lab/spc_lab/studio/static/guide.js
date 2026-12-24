@@ -179,12 +179,12 @@ function guideStyle() {
   st.textContent = ".guide-wrap{display:grid;grid-template-columns:250px minmax(0,1fr);gap:18px;align-items:start}" +
     "@media (max-width:900px){.guide-wrap{grid-template-columns:1fr}.guide-toc{position:static!important;max-height:none!important}}" +
     ".guide-toc{position:sticky;top:12px;max-height:calc(100vh - 110px);overflow:auto;padding:12px 10px}" +
-    ".guide-toc input{width:100%;margin-bottom:8px}.guide-toc a{display:block;padding:3px 6px;border-radius:6px;color:inherit;text-decoration:none;font-size:13px;line-height:1.45}" +
+    ".guide-toc input{width:100%;margin-bottom:8px}.guide-toc a{display:block;padding:3px 6px;border-radius:0;color:inherit;text-decoration:none;font-size:13px;line-height:1.45}" +
     ".guide-toc a:hover{background:var(--soft)}.guide-toc a.l3{padding-left:20px;font-size:12.5px;color:var(--muted)}" +
     ".guide-body{padding:6px 24px 30px;line-height:1.75;font-size:14px}.guide-body h2.guide-h1{font-size:24px;margin:8px 0 12px}" +
     ".guide-body h3.guide-h2{font-size:19px;margin:26px 0 8px;padding-top:10px;border-top:1px solid var(--line)}" +
-    ".guide-body h4{font-size:16px;margin:18px 0 6px}.guide-body code{background:var(--soft);padding:1px 5px;border-radius:4px;font-size:.92em}" +
-    ".guide-code{background:var(--surface-sunken);border:1px solid var(--line);border-radius:8px;padding:10px 12px;overflow:auto;font-size:12.5px;line-height:1.5}" +
+    ".guide-body h4{font-size:16px;margin:18px 0 6px}.guide-body code{background:var(--soft);padding:1px 5px;border-radius:0;font-size:.92em}" +
+    ".guide-code{background:var(--surface-sunken);border:1px solid var(--line);border-radius:0;padding:10px 12px;overflow:auto;font-size:12.5px;line-height:1.5}" +
     ".guide-table table{border-collapse:collapse;margin:8px 0}.guide-table th,.guide-table td{border:1px solid var(--line);padding:5px 9px;text-align:left;vertical-align:top}" +
     ".guide-table th{background:var(--soft)}.guide-quote{border-left:4px solid var(--green);margin:8px 0;padding:2px 12px;background:var(--surface-subtle)}" +
     ".guide-list{margin:4px 0 8px 22px}.guide-list li{margin:2px 0}.guide-ref{border-bottom:1px dotted currentColor}";

@@ -280,7 +280,9 @@
   }
   function labelPanels(parent) {
     if (!parent || !parent.querySelectorAll) return;
-    const figs = [...parent.querySelectorAll(":scope > .figure")].filter(f => f.querySelector(":scope > svg"));
+    // 排成图版的结果：整个结果里的图连着编号（a、b、c…），不在每个小组里重新从 a 开始
+    const main = parent.closest && parent.closest(".lay-main");
+    const figs = (main ? [...main.querySelectorAll(".figure")].filter(f => f.closest(".lay-main") === main) : [...parent.querySelectorAll(":scope > .figure")]).filter(f => f.querySelector(":scope > svg"));
     const on = prefs.panels && figs.length >= 2;
     figs.forEach((f, i) => panelLabel(f.querySelector(":scope > svg"), on ? String.fromCharCode(97 + (i % 26)) : null));
   }

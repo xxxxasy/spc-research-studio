@@ -240,3 +240,49 @@ section.tab.has-plate:has(> .arltabs) > .pagehead { min-height:34px; }
   .nav .modbody button { width:auto; }
   .uxtoolrow { grid-template-columns:repeat(4, minmax(0, 1fr)); margin-top:0; }
 }
+
+/* ---------------------------------------------------------------- 第二轮真机截图后的调整 */
+/* 智能解读：没有进图版的地方（流程、报告、案例）也是同一个样子，不再用带色边的框 */
+.insight, .insight:is(.good, .warn, .bad, .info) { border:0; border-top:1px solid var(--rule); background:none; padding:10px 0 4px; }
+.insight .ihl { font-family:var(--font-serif); font-size:20px; line-height:1.4; font-weight:700; color:var(--text-strong); margin:4px 0 10px; }
+.insight .aitext { border-style:solid; border-width:1px 0; padding:10px 0; }
+.repbar { border:0; padding:0; background:none; }
+/* 宽表在自己的框里左右滚动 */
+.tscroll { overflow-x:auto; max-width:100%; margin:0 0 10px; }
+.tscroll :is(th, td) { overflow-wrap:normal; }
+.tscroll td.longcell { white-space:normal; min-width:15em; text-align:left; }
+.lay-main .legend { margin:0 0 6px; }
+/* 一键流程的每一步：小一号的结论 */
+.flowstep { border-top:1px solid var(--rule); padding-top:12px; margin-top:22px; }
+.flowstep > h3 { font-size:13px; font-weight:600; color:var(--text-muted); margin:0 0 6px; }
+.flowbody > .concl, .flowbody > .concl.long { font-size:21px; line-height:1.4; }
+/* 案例分析：图和结论在前，设置说明收起 */
+.cs-how { margin:0 0 8px; } .cs-how > summary, .cs-adv > summary { font-size:14px; font-weight:600; }
+.cs-steps { padding-left:20px; }
+/* 网络结构页的工具栏：标签不折行，层类型的下拉框不再占满一行 */
+#nnBox .nn-bar label > span { white-space:nowrap; } #nnBox .nn-bar select { width:auto; max-width:260px; }
+section.tab.has-plate > .pagehead > .tour-try { display:none; }
+.accttxt b { white-space:normal; overflow-wrap:anywhere; }
+.uxtoolrow .uxtl { white-space:normal; overflow:visible; }
+/* 选文件：按钮和其他按钮同一个样子 */
+input[type=file]::file-selector-button { font:inherit; font-size:13px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text); padding:4px 12px; margin-right:12px; cursor:pointer; }
+/* 图例色块、标签都用方角 */
+.nbtabs button, .method-tabs button { border-radius:0; }
+/* 数据集卡片：上面一条线，先看图再看字 */
+.cs-cards { gap:26px 32px; }
+.cs-cards > .cs-card { border:0; border-top:1px solid var(--rule); padding:10px 0 0; }
+.cs-card .dp-card-title { font-size:15px; font-weight:700; color:var(--text-strong); }
+.cs-thumbbox { min-height:136px; margin:6px 0 2px; }
+.cs-thumb { display:block; width:100%; height:auto; border-bottom:1px solid var(--text); }
+.ct-y { stroke:var(--text-strong); stroke-width:1; stroke-linejoin:round; } .ct-lim { stroke:var(--text-link); stroke-width:1.1; stroke-dasharray:6 4; } .ct-cl { stroke:var(--border-strong); stroke-width:1; } .ct-hot { fill:var(--danger); }
+/* 生成参数、方法说明这些提示块：灰线灰底，不用绿框 */
+.dp-gensettings, .dp-gensettings.ok { border:0; border-left:3px solid var(--rule); background:var(--surface-sunken); color:var(--text); }
+/* 弹窗要有自己的底色（.panel 本身是透明的） */
+.dp-modal-box.panel { background:var(--surface); border:1px solid var(--rule); padding:16px 20px 20px; box-shadow:var(--shadow-3); }
+.tab1 td:first-child, .tscroll td:first-child { overflow-wrap:normal; } html[lang="en"] .tab1 td:first-child { white-space:normal; min-width:11em; }
+.aidock, .uxpop { border-color:var(--rule); }
+.arlguide-table :is(th, td) { white-space:normal; }
+@media (max-width:760px) {
+  section.tab.has-plate:has(> .arltabs) > .arltabs { float:none; margin:0 0 10px; }
+  .pagehead, .pagehead > * { min-width:0; } .xa-bar { flex-wrap:wrap; }
+}

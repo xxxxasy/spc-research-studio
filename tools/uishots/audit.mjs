@@ -2,7 +2,8 @@
 export const AUDIT = `(() => {
   const out = [], push = (issue, detail) => { if (out.length < 60) out.push({ issue, detail: String(detail).slice(0, 220) }); };
   const vw = innerWidth, de = document.documentElement;
-  const vis = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.display !== "none" && +s.opacity > .05; };
+  const vis = e => { if (e.checkVisibility && !e.checkVisibility()) return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.display !== "none" && +s.opacity > .05; };
+  const scr = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p); if (/auto|scroll|hidden/.test(o.overflowX) && p.scrollWidth > p.clientWidth + 1) return true; } return false; };
   const nm = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + "." + String(e.className.baseVal ?? e.className).split(/\\s+/).slice(0, 2).join(".") + " “" + (e.textContent || "").trim().slice(0, 40) + "”";
   if (de.scrollWidth > vw + 1) push("page-overflow-x", de.scrollWidth + " > " + vw);
   const tab = document.querySelector("section.tab:not(.hidden)");
@@ -15,7 +16,7 @@ export const AUDIT = `(() => {
       if (e.children.length === 0 && (e.textContent || "").trim() && e.scrollWidth > e.clientWidth + 2 && e.clientWidth > 0 && s.overflowX !== "visible" && !e.closest(".scroll, .tablewrap, pre, textarea")) push(s.textOverflow === "ellipsis" ? "ellipsis" : "clipped-text", nm(e));
       if ((e.tagName === "BUTTON") && e.scrollWidth > e.clientWidth + 2 && s.textOverflow !== "ellipsis") push("button-overflow", nm(e));
       const r = e.getBoundingClientRect();
-      if (r.right > vw + 1 && !e.closest(".scroll, .tablewrap, .swtable-wrap, [id$=Out], pre")) push("off-right", nm(e) + " right=" + Math.round(r.right));
+      if (r.right > vw + 1 && !scr(e)) push("off-right", nm(e) + " right=" + Math.round(r.right));
       if (e.children.length === 0 && (e.textContent || "").trim() && parseFloat(s.fontSize) < 11) push("tiny-text", nm(e) + " " + s.fontSize);
     });
     // 控件互相重叠
@@ -24,7 +25,7 @@ export const AUDIT = `(() => {
       const a = ctl[i], b = ctl[j]; if (a.contains(b) || b.contains(a)) continue;
       const p = a.getBoundingClientRect(), q = b.getBoundingClientRect();
       const w = Math.min(p.right, q.right) - Math.max(p.left, q.left), h = Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top);
-      if (w > 3 && h > 3) push("overlap", nm(a) + " × " + nm(b));
+      if (w > 3 && h > 3 && !(scr(a) && !b.closest('[role=dialog]'))) push("overlap", nm(a) + " × " + nm(b));
     }
   });
   if (tab) {

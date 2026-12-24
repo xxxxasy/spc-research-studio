@@ -4,6 +4,21 @@
    · 控制图结果的图版：a（b）控制图、点的分布与控制限、每条判异规则在哪些点触发；规则在图上标 ① ② ③，和页边注对应；
    · 所有数都来自后端已经算好的结果，这里只画，不另外算统计量（直方图的分箱、正态密度曲线只用于画图）。
    依赖 common.js（el、svgEl、fmtRes、insightBlock、figure）、figstyle.js、cc.js 的几个画图小函数。样式在 plates.css。 */
+if (typeof I18N_DICT !== "undefined") {
+  const add = {
+    "点一下，下面的图换到这个偏移": "Click to show this shift in the figure below", "检测延迟随偏移量变化": "Detection delay against the shift", "ARL₁ 随偏移量变化": "ARL₁ against the shift",
+    "偏移后越过控制限的部分": "The part beyond the limits after a shift",
+    "完整数字：在控性能、每个偏移的 SDRL、检出率和成对差": "All numbers: in-control performance, SDRL, detection rate and paired differences at every shift",
+    "条件检测延迟 CED（点，对数刻度）": "Conditional detection delay CED (points, log scale)", "ARL₁（点，对数刻度）": "ARL₁ (points, log scale)", "偏移量 δ（σ）": "Shift δ (σ)",
+    "正在算这个偏移下的一条路径……": "Simulating one sequence at this shift…", "这条路径没有算出来：": "This sequence could not be computed: ",
+    "打开": "Open", "放大": "Enlarge", "在全屏浮层里看大图（Esc 关闭）": "Open the figure full screen (Esc closes)", "一键导出本页全部图表和数据": "Export every figure and table on this page",
+    "含 PDF": "with PDF", "✦ 问 AI": "✦ Ask AI", "这次分析用了哪些设置，为什么": "Settings of this analysis, and why", "份数据": "datasets", "种控制图": "kinds of control chart", "描红的节点：根因": "Red outline: root cause",
+    "期刊图版（默认）": "Journal plate (default)", "期刊图版（黑、蓝、赭、青绿）": "Journal plate (black, blue, ochre, teal)", "期刊图版（深色页面）": "Journal plate (dark pages)",
+    "白底黑线、不画外框；蓝色虚线是控制限，朱红只标报警，橙色标故障段；深色模式下屏幕上换成深底，导出仍是白底":
+      "Black lines on white, no frame; blue dashes are control limits, vermilion marks alarms only, orange marks the fault period; dark on screen in dark mode, always white when exported",
+  };
+  for (const k in add) if (I18N_DICT[k] === undefined) I18N_DICT[k] = add[k];
+}
 const Plates = (() => {
   const en = () => typeof LANG !== "undefined" && LANG === "en";
   const T = (zh, e) => (en() ? e : zh);
@@ -134,10 +149,13 @@ const Plates = (() => {
     }
     line(svg, L, Y(0), W - R, Y(0), { "stroke-width": 1 });
     const res = (hi - lo) / 60;
-    [[lcl, "LCL", "start"], [cl, "CL", "middle"], [ucl, "UCL", "end"]].forEach(([v, name, anchor]) => { if (!Number.isFinite(v)) return;
+    // 两条控制限离得近时，字往两边放；中间放不下就不写 CL（数值在控制图上已经写着）
+    const gap = X(ucl) - X(lcl), tight = gap < 210, away = tight && X(lcl) > 80 && X(ucl) < W - 80;
+    [[lcl, "LCL", away ? "end" : "start"], [cl, "CL", "middle"], [ucl, "UCL", away ? "start" : "end"]].forEach(([v, name, anchor]) => { if (!Number.isFinite(v)) return;
       const lim = name !== "CL";
       line(svg, X(v), TT - 6, X(v), Y(0), lim ? { stroke: "var(--fs-limit)", "stroke-dasharray": "7 4", "stroke-width": 1.3 } : { stroke: "var(--fs-center)", "stroke-width": 1 });
-      const t = text(svg, { x: anchor === "start" ? Math.max(L, X(v) - 6) : anchor === "end" ? Math.min(W - R, X(v) + 6) : X(v), y: TT - 12, "text-anchor": anchor, class: "lbl" }, `${name} ${fmtRes(v, res, 3)}`);
+      if (!lim && tight && !(away && gap > 76)) return;
+      const t = text(svg, { x: away && lim ? X(v) + (name === "LCL" ? 4 : -4) : anchor === "start" ? Math.max(L, X(v) - 6) : anchor === "end" ? Math.min(W - R, X(v) + 6) : X(v), y: TT - 12, "text-anchor": anchor, class: "lbl" }, `${name} ${fmtRes(v, res, 3)}`);
       t.style.fill = lim ? "var(--fs-limit)" : "var(--fs-text)";
     });
     const tk = ticks(lo, hi, 5), step = tk.length > 1 ? tk[1] - tk[0] : 1;
@@ -203,7 +221,7 @@ const Plates = (() => {
   // series：[{name, pts: [[x, y, se], …]}]
   function curves(series, opts = {}) {
     const W = opts.width || HALF * 1.32, H = opts.height || 320, L = 46, TT = 24, B = 40;
-    const names = series.map(s => clip(s.name, 20)), R = opts.right || Math.min(150, 24 + Math.max(...names.map(s => [...s].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 11.5 : 6.4), 0))));
+    const names = series.map(s => clip(s.name, 20)), R = opts.right || Math.min(180, 30 + Math.max(...names.map(s => [...s].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 12 : 7.1), 0))));
     const pts = series.flatMap(s => s.pts).filter(q => q[1] > 0); const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "curves" });
     if (!pts.length) return svg;
     const xs = [...new Set(pts.map(q => q[0]))].sort((a, b) => a - b), x0 = xs[0], x1 = xs[xs.length - 1];
@@ -270,6 +288,11 @@ const Plates = (() => {
     const main = el("div", { class: "lay-main" }), side = el("aside", { class: "lay-side" }), lay = el("div", { class: "lay" });
     [...out.childNodes].forEach(n => { if (n.nodeType === 1 && (n.classList.contains("repbar") || n.classList.contains("lay"))) return; (n === ins || (n.classList && n.classList.contains("rulenotes")) ? side : main).append(n); });
     // 紧挨着的两张以上的图收进一个图版（自动编号 a、b、c）
+    main.querySelectorAll(":scope > .legend").forEach(l => { const f = l.nextElementSibling, t = f && f.classList.contains("figure") && f.querySelector(":scope > .ftitle"); if (t) t.after(l); });   // 图例放在图名下面
+    main.querySelectorAll("table").forEach(t => {   // 宽表在自己的框里左右滚动，长文字换行，不撑宽页面
+      t.querySelectorAll("td").forEach(d => { if (d.textContent.length > 24) d.classList.add("longcell"); });
+      if (!t.parentElement.closest(".tab1, .tscroll, .grp-detail, .tablewrap, .swtable-wrap")) { const w = el("div", { class: "tscroll" }); t.before(w); w.append(t); }
+    });
     let run = [];
     const flush = () => { if (run.length > 1) { const box = el("div", { class: "plate stack" }); run[0].before(box); box.append(...run); } run = []; };
     [...main.children].forEach(n => { if (n.classList.contains("figure")) run.push(n); else flush(); }); flush();
@@ -303,8 +326,9 @@ const Plates = (() => {
   }
   const OUTS = ["ccOut", "cmpOut", "arlOut", "pathOut", "swOut", "anOut", "msaOut", "fcOut", "optOut", "alOut", "mlccOut", "caseChartOut"];
   // 结果出来后左边的设置自动收起、把整栏让给图的页面（按“改设置”随时展开，展开后就不再自动收）
-  const FOLD = new Set(["cc", "cmp", "analysis", "msa", "forecast", "opt", "alarm"]);
-  function init() { OUTS.forEach(watch); }
+  const FOLD = new Set(["cc", "cmp", "analysis", "msa", "forecast", "opt", "alarm", "sim", "sweep", "flow"]);
+  // 有的结果区是进页面时才建的（扫描、案例）：每次切页再登记一遍
+  function init() { const all = () => OUTS.forEach(watch); all(); document.addEventListener("pageshown", () => setTimeout(all, 0)); }
 
   return { plate, cap, ticks, tickText, ruleNotes, notesBlock, placeMarks, distPlot, rulePlot, shiftPlot, curves, strip, marker, pOut, watch, arrange, init, WIDE, HALF, DASH };
 })();

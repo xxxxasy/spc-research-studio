@@ -39,7 +39,7 @@
 
 .ck-band {
   position: absolute; z-index: 3; pointer-events: none;
-  border: 1px solid var(--canvas-select); background: var(--canvas-select-tint); border-radius: 2px;
+  border: 1px solid var(--canvas-select); background: var(--canvas-select-tint); border-radius: 0;
 }
 .ck-band.hidden { display: none; }
 

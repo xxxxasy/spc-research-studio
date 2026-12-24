@@ -259,6 +259,7 @@ async function flowRun() {
     const box = el("div", { class: "flowstep" });
     box.append(el("h3", {}, fEn() ? `Step ${i + 1}  ${tr(s.title)}` : `第 ${i + 1} 步　${s.title}`));
     const sub = el("div", { class: "flowbody", id: `flowStep${i + 1}` }); box.append(sub); out.append(box);
+    if (typeof Plates !== "undefined") Plates.watch(sub.id);
     try {
       const r = await post(s.api, s.request);
       flowRender(s.api, r, sub);

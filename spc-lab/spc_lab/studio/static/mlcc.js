@@ -156,7 +156,7 @@ function mlccAxes(svg, X, Y, xs, ys, { W, H, L, R, T, B, xlab, ylab }) {
   if (xlab) { const t = svgEl("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle", class: "lbl" }); t.textContent = xlab; svg.append(t); }
   if (ylab) { const t = svgEl("text", { x: 12, y: (T + H - B) / 2, "text-anchor": "middle", class: "lbl", transform: `rotate(-90 12 ${(T + H - B) / 2})` }); t.textContent = ylab; svg.append(t); }
 }
-const mlccTicks = (lo, hi, k = 4) => Array.from({ length: k + 1 }, (_, i) => lo + (hi - lo) * i / k);
+const mlccTicks = (lo, hi, k = 5) => roundTicks(lo, hi, k).map(([v]) => v);
 
 // 控制图：统计量、控制限 h、第一阶段（训练 + 保留）底色、报警点
 function mlccChart(r) {

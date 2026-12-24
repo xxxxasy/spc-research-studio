@@ -19,12 +19,11 @@ function fcPlot(r) {
   const X = i => L + (W - L - R) * (N === 1 ? 0.5 : i / (N - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
-  for (let k = 0; k <= 4; k++) {
-    const v = lo + (hi - lo) * k / 4;
+  roundTicks(lo, hi, 5).forEach(([v, s]) => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
-    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = fmt(v, 3); svg.append(t);
-  }
-  [1, Math.round(N / 4), Math.round(N / 2), Math.round(3 * N / 4), N].forEach(i => { if (i < 1) return;
+    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = s; svg.append(t);
+  });
+  roundTicks(1, N, 8).map(([v]) => v).forEach(i => { if (i < 1 || i % 1) return;
     const t = svgEl("text", { x: X(i - 1), y: H - 8, "text-anchor": "middle" }); t.textContent = i; svg.append(t); });
   const path = (arr, off) => { let d = "", open = false;
     arr.forEach((v, i) => { if (!Number.isFinite(v)) { open = false; return; }

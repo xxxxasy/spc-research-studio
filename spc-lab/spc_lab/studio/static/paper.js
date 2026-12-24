@@ -51,7 +51,7 @@
 .paper-outline button { display:flex; justify-content:space-between; width:100%; text-align:left; margin:2px 0; }
 .paper-outline button.on { border-color:var(--accent); font-weight:600; }
 .paper-outline .paper-count { color:var(--muted); font-size:12px; }
-.paper-block { border:1px solid var(--line); border-radius:8px; padding:8px 10px; margin:8px 0; background:var(--panel); }
+.paper-block { border:1px solid var(--line); border-radius:0; padding:8px 10px; margin:8px 0; background:var(--panel); }
 .paper-bhead { display:flex; gap:6px; align-items:center; font-size:12px; color:var(--muted); margin-bottom:4px; }
 .paper-bhead .paper-num { font-weight:600; color:var(--ink); }
 .paper-bhead .paper-sp { flex:1; }
@@ -67,7 +67,7 @@
 .paper-intro-p { white-space:pre-wrap; border-left:3px solid var(--line); padding-left:8px; margin:6px 0; }
 .paper-prov { font-size:11px; color:var(--muted); }
 .paper-fmts { display:flex; flex-direction:column; gap:4px; margin:6px 0 8px; }
-.paper-fmt { display:grid; grid-template-columns:auto 190px minmax(0,1fr); gap:8px; align-items:baseline; padding:5px 8px; border:1px solid var(--line); border-radius:6px; cursor:pointer; }
+.paper-fmt { display:grid; grid-template-columns:auto 190px minmax(0,1fr); gap:8px; align-items:baseline; padding:5px 8px; border:1px solid var(--line); border-radius:0; cursor:pointer; }
 .paper-fmt:has(input:checked) { border-color:var(--accent); background:var(--panel); }
 .paper-fmt-name { font-weight:600; }
 .paper-fmt-note { font-size:12px; color:var(--muted); }

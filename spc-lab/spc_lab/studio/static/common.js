@@ -85,6 +85,15 @@ function numReq(id, def, label) {
 }
 
 // ---------------------------------------------------------------- 画图
+// 坐标刻度：取 1、2、5 × 10ⁿ 的整齐数，只留在 [lo, hi] 里的；返回 [数值, 文字]，小数位随步长定
+function roundTicks(lo, hi, n = 5) {
+  const raw = (hi - lo) / n;
+  if (!(raw > 0) || !Number.isFinite(raw)) return [[lo, String(+Number(lo).toPrecision(4))]];
+  const e = 10 ** Math.floor(Math.log10(raw)), m = raw / e, step = (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e;
+  const dec = Math.max(0, Math.min(8, Math.ceil(-Math.log10(step) - 1e-9))), out = [];
+  for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + step * 1e-9; k++) out.push([k * step, (k === 0 ? 0 : k * step).toFixed(dec)]);
+  return out;
+}
 // 统一的论文风格：浅色网格、故障段浅橙底色、控制限红色虚线并标注数值、报警点红色实心点
 function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero = false, center } = {}) {
   const W = 760, H = height, L = 46, R = 46, T = 10, B = 24, n = series.length;
@@ -102,13 +111,11 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
     svg.append(svgEl("line", { x1: X(tau - 1), x2: X(tau - 1), y1: T, y2: H - B, stroke: "var(--orange)", "stroke-dasharray": "4 3" }));
     const t = svgEl("text", { x: X(tau - 1) + 4, y: T + 12, class: "lbl", fill: "var(--orange)" }); t.textContent = `τ=${tau}`; svg.append(t);
   }
-  const ticks = 4;
-  for (let k = 0; k <= ticks; k++) {
-    const v = lo + (hi - lo) * k / ticks;
+  roundTicks(lo, hi, H < 210 ? 4 : 5).forEach(([v, s]) => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef", "stroke-width": 1 }));
-    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = Math.abs(hi - lo) < 0.1 ? v.toFixed(3) : v.toFixed(2); svg.append(t);
-  }
-  [1, Math.round(n / 4), Math.round(n / 2), Math.round(3 * n / 4), n].forEach(i => { if (i < 1) return;
+    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = s; svg.append(t);
+  });
+  (n > 8 ? roundTicks(1, n, 6).map(([v]) => v) : Array.from({ length: n }, (_, i) => i + 1)).forEach(i => { if (i < 1 || i % 1) return;
     const t = svgEl("text", { x: X(i - 1), y: H - 7, "text-anchor": "middle" }); t.textContent = i; svg.append(t); });
   if (center !== undefined) {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(center), y2: Y(center), stroke: "var(--green)", "stroke-width": 1 }));
@@ -983,7 +990,8 @@ function enhancePanels(root) {
       opts = { header: first, key: p.id ? "#" + p.id : `${page}:${first.textContent.trim().slice(0, 40)}` };
       // 设置面板（有输入框、下拉框）默认收起，页面一打开不显得乱；放着主按钮的面板保持展开，免得找不到“运行”
       const isSettings = typeof p.querySelector === "function" && p.querySelector("input, select, textarea")
-        && !p.querySelector("button.primary") && !p.hasAttribute("data-open");
+        && !p.querySelector("button.primary") && !p.hasAttribute("data-open")
+        && !(typeof p.matches === "function" && p.matches(".grid2 > :first-child > .panel:first-child"));   // 设置栏的第一块（选数据、选图）是最先要填的：开着
       if (isSettings) opts.open = false;
     }
     else if (p.children.length === 1 && /Out$/.test(first.id || "")) opts = { title: PU_LABEL.result, key: `${page}:#${first.id}` };

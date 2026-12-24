@@ -18,7 +18,7 @@ function riStyle() {
 .ri-subtabs{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 10px;border-bottom:1px solid var(--line)}
 .ri-subtabs button{border:0;border-bottom:2px solid transparent;border-radius:0;background:none;padding:6px 10px}
 .ri-subtabs button.on{border-bottom-color:var(--accent);color:var(--accent);font-weight:600}
-.ri-help{font-size:12px;line-height:1.6;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin:6px 0 10px}
+.ri-help{font-size:12px;line-height:1.6;color:var(--muted);background:var(--bg);border:1px solid var(--line);border-radius:0;padding:8px 10px;margin:6px 0 10px}
 .ri-help b{color:var(--ink)}
 .ri-help ol{margin:4px 0;padding-left:18px}
 .ri-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:8px;align-items:end}

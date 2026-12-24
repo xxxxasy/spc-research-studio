@@ -29,12 +29,12 @@ function xplStyle() {
   .xpl-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin:6px 0}
   .xpl-row label{display:flex;flex-direction:column;font-size:12.5px;gap:3px;min-width:120px}
   .xpl-row input[type=number]{width:110px}
-  .xpl-badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:600;margin-right:6px}
+  .xpl-badge{display:inline-block;padding:2px 9px;border-radius:0;font-size:12px;font-weight:600;margin-right:6px}
   .xpl-badge.ok{background:var(--success-bg);color:var(--success-text)}.xpl-badge.warn{background:var(--warning-bg);color:var(--warning-text)}
-  .xpl-tag{font-size:11px;padding:1px 6px;border-radius:8px;margin-left:6px;border:1px solid currentColor}
+  .xpl-tag{font-size:11px;padding:1px 6px;border-radius:0;margin-left:6px;border:1px solid currentColor}
   .xpl-tag.exact{color:var(--success-text)}.xpl-tag.approx{color:var(--warning-text)}
   .xpl-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin:4px 0}
-  .xpl-legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:2px;background:var(--sw)}
+  .xpl-legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:0;background:var(--sw)}
   .xpl-vars{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px}
   .xpl-vars label{flex-direction:row;min-width:0;align-items:center;gap:3px}
   .xpl-out svg{width:100%;height:auto;display:block}
@@ -234,11 +234,10 @@ function xplStacked(C, names, { height = 220, markers = [], tau, residual } = {}
   const X = i => L + (W - L - R) * (n === 1 ? 0 : i / (n - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
-  for (let k = 0; k <= 4; k++) {
-    const v = lo + (hi - lo) * k / 4;
+  roundTicks(lo, hi, 4).forEach(([v, s]) => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
-    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = v.toFixed(Math.abs(hi - lo) < 1 ? 2 : 1); svg.append(t);
-  }
+    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = s; svg.append(t);
+  });
   if (tau && tau <= n) svg.append(svgEl("line", { x1: X(tau - 1), x2: X(tau - 1), y1: T, y2: H - B, stroke: "var(--orange)", "stroke-dasharray": "4 3" }));
   const series = names.map((_, j) => C.map(r => r[j] || 0));
   if (residual && residual.some(v => Math.abs(v) > 1e-9)) series.push(residual);

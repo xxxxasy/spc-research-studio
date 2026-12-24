@@ -270,6 +270,15 @@ function cmpCsv(r) {
   const a = el("a", { href: URL.createObjectURL(new Blob(["﻿" + csv], { type: "text/csv" })), download: `spc_compare_${r.mode}.csv` }); a.click();
 }
 
+function cmpDraw(r, out) {
+  out.innerHTML = "";
+  if (r.mode === "simulation") renderSim(r, out); else renderLabeled(r, out);
+  r.interpretation = shownNames(r.interpretation, r.results);
+  out.prepend(insightBlock(r.interpretation, "compare", r));
+}
+// 换语言：表题、图注和图里的字按新语言重画（不重算）
+document.addEventListener("langchange", () => { const out = $("cmpOut"); if (cmpLast && out && out.querySelector && out.querySelector("svg")) cmpDraw(cmpLast, out); });
+
 $("cmpRun").onclick = async () => {
   const btn = $("cmpRun"), msg = $("cmpMsg"), out = $("cmpOut");
   let req;
@@ -278,10 +287,7 @@ $("cmpRun").onclick = async () => {
   try {
     const r = typeof runJob === "function" ? await runJob("compare", "/api/compare", req, msg) : await post("/api/compare", req);   // 后台任务：有进度、可取消
     cmpLast = r; cmpReq = req; btn.disabled = false; $("cmpCsv").disabled = false; msg.textContent = "";
-    out.innerHTML = "";
-    if (r.mode === "simulation") renderSim(r, out); else renderLabeled(r, out);
-    r.interpretation = shownNames(r.interpretation, r.results);
-    out.prepend(insightBlock(r.interpretation, "compare", r));
+    cmpDraw(r, out);
   } catch (e) { fail(btn, msg, e); }
 };
 $("cmpCsv").onclick = () => cmpLast && cmpCsv(cmpLast);

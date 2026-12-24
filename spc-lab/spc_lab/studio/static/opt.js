@@ -25,7 +25,7 @@ function optAxes(svg, X, Y, xs, ys, { W, H, L, R, T, B, xlab, ylab, logy }) {
   if (xlab) { const t = svgEl("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle", class: "lbl" }); t.textContent = xlab; svg.append(t); }
   if (ylab) { const t = svgEl("text", { x: 12, y: (T + H - B) / 2, "text-anchor": "middle", class: "lbl", transform: `rotate(-90 12 ${(T + H - B) / 2})` }); t.textContent = ylab; svg.append(t); }
 }
-const niceTicks = (lo, hi, k = 5) => { const out = []; for (let i = 0; i <= k; i++) out.push(lo + (hi - lo) * i / k); return out; };
+const niceTicks = (lo, hi, k = 5, log = false) => log ? Array.from({ length: k + 1 }, (_, i) => lo + (hi - lo) * i / k) : roundTicks(lo, hi, k).map(([v]) => v);   // log：对数轴上等距
 
 // 收敛曲线：横轴评价次数，纵轴到目前为止的最好值；罚函数造成的不可行值不画
 function optConvPlot(r) {
@@ -208,7 +208,7 @@ function optSlicePlot(sl, name, ylab) {
   if (hi - lo < 0.05) { hi += 0.05; lo -= 0.05; }
   const x0 = sl.x[0], x1 = sl.x[sl.x.length - 1];
   const X = v => L + (W - L - R) * (v - x0) / (x1 - x0), Y = v => T + (H - T - B) * (1 - (Math.min(Math.max(v, lo), hi) - lo) / (hi - lo));
-  optAxes(svg, X, Y, niceTicks(x0, x1, 4), niceTicks(lo, hi, 4), { W, H: H - EH - 6, L, R, T, B: B - EH - 6, xlab: "", ylab, logy: true });
+  optAxes(svg, X, Y, niceTicks(x0, x1, 4), niceTicks(lo, hi, 4, true), { W, H: H - EH - 6, L, R, T, B: B - EH - 6, xlab: "", ylab, logy: true });
   const band = sl.x.map((v, i) => `${i ? "L" : "M"}${X(v).toFixed(1)},${Y(lg(sl.hi[i])).toFixed(1)}`).join("")
     + sl.x.slice().reverse().map((v, k) => { const i = sl.x.length - 1 - k; return `L${X(v).toFixed(1)},${Y(lg(sl.lo[i])).toFixed(1)}`; }).join("") + "Z";
   svg.append(svgEl("path", { d: band, fill: color(0), "fill-opacity": 0.15, stroke: "none" }));
@@ -238,8 +238,8 @@ function optLooPlot(loo) {
   if (!vals.length) return svg;
   let lo = Math.min(...vals), hi = Math.max(...vals); if (hi - lo < 0.05) { hi += 0.05; lo -= 0.05; }
   const X = v => L + (W - L - R) * (v - lo) / (hi - lo), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
-  optAxes(svg, X, Y, [], niceTicks(lo, hi, 4), { W, H, L, R, T, B, xlab: "实测", ylab: "留一法预测", logy: true });
-  niceTicks(lo, hi, 3).forEach(v => { const t = svgEl("text", { x: X(v), y: H - B + 14, "text-anchor": "middle" }); t.textContent = optTk(10 ** v); svg.append(t); });
+  optAxes(svg, X, Y, [], niceTicks(lo, hi, 4, true), { W, H, L, R, T, B, xlab: "实测", ylab: "留一法预测", logy: true });
+  niceTicks(lo, hi, 3, true).forEach(v => { const t = svgEl("text", { x: X(v), y: H - B + 14, "text-anchor": "middle" }); t.textContent = optTk(10 ** v); svg.append(t); });
   svg.append(svgEl("line", { x1: X(lo), y1: Y(lo), x2: X(hi), y2: Y(hi), stroke: "#9aa59f", "stroke-dasharray": "4 3" }));
   loo.actual.forEach((a, i) => { if (a > 0 && loo.pred[i] > 0) svg.append(svgEl("circle", { cx: X(lg(a)), cy: Y(lg(loo.pred[i])), r: 2.6, fill: color(0), "fill-opacity": 0.6 })); });
   return svg;

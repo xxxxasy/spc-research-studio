@@ -39,7 +39,7 @@ export const SCENES = {
       await p.shot(tab); await p.shot(tab + "-full", { full: true });
     }
     await p.theme("dark"); await p.shot(tab + "-dark"); await p.shot(tab + "-dark-full", { full: true }); await p.theme("light");
-    await p.lang("en"); await p.shot(tab + "-en"); await p.lang("zh");
+    await p.lang("en"); await p.sleep(400); await p.shot(tab + "-en"); await p.lang("zh");
     for (const w of [1100, 390]) { await p.size(w); await p.shot(tab + "-w" + w); }
   }])),
   async cases(p) {
@@ -62,7 +62,7 @@ export const SCENES = {
     await snap("projmenu", () => p.click("#projMenuBtn"));
     await snap("log", () => p.click("#uxLogBtn"));
     await snap("dock", () => p.click("#dockFab"), () => p.click("#dockClose"));
-    await snap("next", () => p.click("#nextBtn"), () => p.click("#nextBtn"));
+    await snap("next", () => p.click("#nextBtn"), () => p.click("#nextClose"));
     await snap("setform", () => p.click("#ccOut .setbtn"), async () => {});
     await snap("chartpick", () => p.click(".uxpickcur"));
     await p.set("ccPhase1", "0"); await p.eval("document.getElementById('ccRun').click()"); await p.sleep(1200); await p.shot("ov-error");
