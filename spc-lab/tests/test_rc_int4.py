@@ -282,3 +282,63 @@ app.main(["--server-only", "--port", "0", "--new"])
         self.assertFalse((lab / "desktop.json").exists(), out)
         self.assertEqual(list((lab / "launch").glob("*.token")), [], out)
         self.assertIn("---- 已退出", (lab / "desktop.log").read_text(encoding="utf-8"))
+
+
+# ---------------------------------------------------------------- g1 F0082：控制图卡片选择器再打开时还留着上次的搜索词，点“全部”只列出和旧词匹配的 2 组
+_PICK_DOM = r"""
+function mkEl(tag, attrs) {
+  const n = { tagName: tag.toUpperCase(), children: [], attrs: Object.assign({}, attrs || {}), dataset: {}, value: "", style: {}, listeners: {},
+    textContent: "", parentNode: null, parentElement: null,
+    classList: { set: new Set(), add(c) { this.set.add(c); }, remove(c) { this.set.delete(c); }, contains(c) { return this.set.has(c); },
+                 toggle(c, on) { if (on === undefined ? !this.set.has(c) : on) this.set.add(c); else this.set.delete(c); } },
+    append(...k) { k.forEach(x => { if (typeof x === "object") { x.parentNode = this; x.parentElement = this; this.children.push(x); } else this.textContent += x; }); },
+    set innerHTML(v) { this.children = []; this.textContent = ""; },
+    get innerHTML() { return ""; },
+    setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; },
+    addEventListener(t, f) { (this.listeners[t] = this.listeners[t] || []).push(f); },
+    dispatchEvent(e) { (this.listeners[e.type] || []).forEach(f => f(e)); },
+    insertBefore(x) { this.append(x); }, contains() { return true; }, focus() {},
+    querySelectorAll(s) { const out = []; const walk = n => n.children.forEach(c => { if (c.tagName === s.toUpperCase() || (s[0] === "." && c.classList.contains(s.slice(1)))) out.push(c); walk(c); }); walk(this); return out; },
+    querySelector(s) { return this.querySelectorAll(s)[0] || null; },
+  };
+  (String((attrs || {}).class || "")).split(/\s+/).filter(Boolean).forEach(c => n.classList.add(c));
+  Object.defineProperty(n, "className", { set(v) { n.classList.set = new Set(String(v).split(/\s+/).filter(Boolean)); }, get() { return [...n.classList.set].join(" "); } });
+  return n;
+}
+function el(tag, attrs, ...kids) { const n = mkEl(tag, attrs); kids.forEach(k => n.append(k)); return n; }
+const document = { addEventListener() {} };
+function Event(type) { this.type = type; }
+const icon = () => mkEl("i"); const UX_GROUP_ICON = () => ""; const uxT = s => s;
+function uxFitPane() {}
+const host = mkEl("div");
+const sel = mkEl("select"); host.append(sel);
+const groups = { "计量型（单值）": [["imr", "I-MR 图（单值-移动极差）"]], "计量型（子组）": [["xbar_r", "X̄-R 图（均值-极差）"], ["imr_r", "I-MR-R 图（组间/组内）"]],
+                 "时间加权（小偏移）": [["ewma", "EWMA 图（指数加权）"]], "计数型": [["p", "P 图（不合格品率）"]] };
+for (const [g, opts] of Object.entries(groups)) {
+  const og = mkEl("optgroup"); og.label = g; sel.append(og);
+  opts.forEach(([v, t]) => { const o = mkEl("option"); o.value = v; o.textContent = t; og.append(o); });
+}
+sel.options = sel.querySelectorAll("option"); sel.selectedIndex = 0; sel.value = "imr";
+"""
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class CardPickerReopenClearsSearch(unittest.TestCase):
+    def test_all_chip_lists_every_group_after_reopen(self):
+        js = _PICK_DOM + extract("ux.js", "function uxCardPick(") + r"""
+uxCardPick(sel);
+const wrap = host.children[1], cur = wrap.children[0], pane = wrap.children[1];
+const q = pane.children[0], chips = pane.children[1], grid = pane.children[2];
+const grpNames = () => grid.querySelectorAll(".uxcardgrp").map(g => g.textContent);
+cur.onclick();                       // 打开
+q.value = "I-MR"; q.listeners.input.forEach(f => f());
+grid.querySelectorAll(".uxcard")[0].onclick();   // 搜“I-MR”后选中卡片，选择器关掉
+cur.onclick();                       // 再打开
+const afterReopen = { q: q.value, groups: grpNames() };
+chips.children[2].onclick();         // 点一个分组
+chips.children[0].onclick();         // 再点“全部”
+console.log(JSON.stringify({ afterReopen, all: grpNames() }));
+"""
+        r = run(js)
+        self.assertEqual(r["afterReopen"]["q"], "")
+        self.assertEqual(len(r["all"]), 4, r)
