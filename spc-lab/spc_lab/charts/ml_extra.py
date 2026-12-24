@@ -399,6 +399,17 @@ class DeepAutoencoderChart(MLChart):
         R2 = R * R
         return np.stack([R2[:, g].sum(axis=1) for g in self.input_groups()], axis=1)
 
+    @property
+    def score_memory(self) -> int:
+        return int(self.win)
+
+    def series_scores(self, x) -> np.ndarray:
+        self._ready()
+        X = np.asarray(x, dtype=float)
+        U = ((X[:, None] if X.ndim == 1 else X) - self.mu) / self.sd
+        pad = np.vstack([np.zeros((self.win - 1, self.p)), U])     # 与 step 一样：开头用在控均值 0 补齐
+        return self.score_std(self.windows(pad, self.win))
+
     def encode(self, Z: np.ndarray) -> np.ndarray:
         """把每个标准化观测当作"一直停在这个值"的窗口（画异常分等高线用）。"""
         return np.tile(Z, (1, self.win))

@@ -581,7 +581,7 @@ class ToolLoopTests(Base):
             calls.append((url, headers, body))
             return {"choices": [{"message": {"role": "assistant", "content": "好"}, "finish_reason": "stop"}]}
         A._transport = fake
-        r = A.chat({"message": "hi"})
+        r = A.chat({"message": "hi", "tool_groups": "all"})   # 带上全部工具组，才有 type 为列表的参数
         self.assertEqual(r["reply"], "好")
         url, headers, body = calls[0]
         self.assertEqual(url, "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions")

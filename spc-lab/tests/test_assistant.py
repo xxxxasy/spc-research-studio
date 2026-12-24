@@ -207,7 +207,9 @@ class AnthropicLoopTests(AssistantBase):
         self.assertEqual(first["headers"]["anthropic-version"], A.ANTHROPIC_VERSION)
         self.assertEqual(first["body"]["model"], "test-model")
         self.assertIn("必须来自本次对话中工具返回的结果", first["body"]["system"])
-        self.assertEqual({t["name"] for t in first["body"]["tools"]}, set(A.TOOL_INDEX))
+        # 工具按组按需加载：第一轮只带核心组；用过 normality_test 之后，它所在的组从下一轮起一直带着
+        self.assertEqual({t["name"] for t in first["body"]["tools"]}, set(A.ai_tools.GROUPS["core"]["tools"]))
+        self.assertIn("normality_test", {t["name"] for t in fake.calls[2]["body"]["tools"]})
         third = fake.calls[2]["body"]["messages"]
         self.assertEqual(third[-1]["role"], "user")
         self.assertEqual(third[-1]["content"][0]["tool_use_id"], "toolu_b")
@@ -356,7 +358,7 @@ class Batch9ToolTests(AssistantBase):
     def test_new_tools_listed_and_run(self):
         for name in ("forecast", "optimize_design", "multivariate_chart", "gauge_rr", "anova_glm", "explain_alarm"):
             self.assertIn(name, A.TOOL_INDEX)
-        self.assertEqual(len(A.TOOLS), 19)
+        self.assertEqual(len(A.TOOLS), len(A.TOOL_INDEX))   # 原来 19 个；其余功能见 test_ai_tools_all.py
         cases = [
             ("forecast", {"dataset": self.ds("月度产量"), "column": "output", "model": "holt_winters",
                           "seasonal": "add", "period": 12, "h": 6}),

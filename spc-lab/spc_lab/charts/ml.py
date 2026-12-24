@@ -114,6 +114,20 @@ class MLChart(Chart):
             out[i:i + self.chunk] = self._score(U[i:i + self.chunk])
         return out
 
+    def series_scores(self, x) -> np.ndarray:
+        """一条连续序列（原始尺度，长度 m 或 m×p）→ 每个时刻的异常分（不做时间平滑），与 step 逐点打分一致。
+        逐点打分的模型就是把每行标准化后打分；带时间窗口的模型（deep_autoencoder、nn_custom）会覆盖它，
+        用前面的行作窗口历史（开头不足一个窗口时和 step 一样用 0 补齐）。"""
+        self._ready()
+        X = np.asarray(x, dtype=float)
+        X = X[:, None] if X.ndim == 1 else X
+        return self.score_std((X - self.mu) / self.sd)
+
+    @property
+    def score_memory(self) -> int:
+        """一个异常分用到的观测个数（时间窗口长度；逐点打分为 1）。"""
+        return 1
+
     def fit(self, x, **_: Any) -> "MLChart":
         """用在控数据训练。x 为长度 m 的序列（单变量）或 m×p 矩阵。"""
         X = np.asarray(x, dtype=float)
