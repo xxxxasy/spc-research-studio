@@ -475,10 +475,11 @@ def _bootstrap_h(process: ProcessSpec, est: str, m: int, n: int, B: int, n_boot:
 def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence[float], target: float,
              settings: Dict[str, Any], seed: int, precision: str = "fast", fault_type: str = "mean_shift",
              fault_extra: Optional[Dict[str, Any]] = None, known_h: Optional[Sequence[Optional[float]]] = None,
-             labels: Optional[Sequence[str]] = None, tau: int = 0) -> Dict[str, Any]:
+             labels: Optional[Sequence[str]] = None, tau: int = 0, report: bool = False) -> Dict[str, Any]:
     """估计参数模式的主入口。known_h：已在"参数已知"模式下算好的控制限（可选，按图给出；None 则在这里算）。
     tau = 0：故障从第 1 个观测起（零态），失控结果是 ARL₁；tau > 0：前 tau 个观测在控，失控结果是
-    CED = E[T − tau | T > tau]（tau 之前就报警的路径不计入）。"""
+    CED = E[T − tau | T > tau]（tau 之前就报警的路径不计入）。
+    report=True（结果表用）：表里的在控结果换成更多份、与求控制限无关的第一阶段样本上的值，见 _report_ic。"""
     tau = int(tau)
     if tau < 0:
         raise ValueError("tau 不能为负")
@@ -554,15 +555,57 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
                     res["validation"] = _validate_adjusted(process, chart, route, float(res["h"]), target, eps, p, m,
                                                            n, est, B, K, horizon, seed, ci, lim)
                 v = res["validation"]
-                notes.append(_validation_note(lim, v, target, eps, p, res.get("fit_reps"), B))
+                notes.append(_validation_note(lim, v, target, eps, p, res.get("fit_reps"), B, report))
+                if not report:
+                    v.pop("ic", None)
             except (ValueError, RuntimeError, np.linalg.LinAlgError) as e:
                 notes.append(f"调整限的独立验证没有完成（{e}），上面的在控结果是求控制限所用样本上的值")
+        if report:
+            _report_ic(res, process, chart, route, lim, target, eps, m, n, est, B, seed, notes)
         res.update({"name": name, "route": route, "limits": lim, "notes": notes})
         results.append(res)
     return {"settings": {**settings, "reps": B, "inner": K, "precision": precision},
             "target_arl0": target, "deltas": [float(d) for d in deltas], "results": results, "failed": failed,
             "tau": tau, "oc_kind": "ARL1" if tau == 0 else "CED",
             "seconds": round(time.time() - t0, 2), "horizon": horizon}
+
+
+REPORT_PURPOSE = 46     # 结果表里的在控评价（代入法）：另一批第一阶段样本
+REPORT_REPS_MARKOV = 2000   # 马尔可夫链每份要解一次方程组：表里至少用这么多份
+UNSTABLE_REL_SE = 0.03      # AARL₀ 的标准误超过平均值的 3%：提示这个数还不稳
+
+
+def _closed_form_reps(m: int, n: int, B: int) -> int:
+    """Shewhart 闭式解用的第一阶段样本份数：一般 20000；m·n 很大时按内存减少（那时各份之间差别也小）。"""
+    return int(max(B, min(FIT_REPS_SHEWHART, 5e7 // max(1, m * n))))
+
+
+def _report_ic(res, process, chart, route, lim, target, eps, m, n, est, B, seed, notes) -> None:
+    """结果表里的在控结果。CARL 的分布右偏、尾部很重（Shewhart、m = 50 时标准差约是平均的 1.6 倍，偏度约 14），
+    200 份样本的平均常常明显低于真值，标准误也跟着偏小：真值 370 时，约 2% 的种子会算出 303 以下，
+    看上去差了 3 个标准误以上（12-24 核对：同一设置换 120 个种子，平均 368.3 ± 3.9，软件没有系统偏差）。所以：
+    - 有独立验证的调整限：表里直接用独立验证那批样本的结果，不再写“按构造等于目标”的数；
+    - 代入法：精确途径改用更多份样本（Shewhart 20000 份，马尔可夫链至少 2000 份）；
+    - 标准误仍超过平均值 3% 时写明这个数还不稳。"""
+    v = res.get("validation")
+    if v and v.get("ic"):
+        res["ic"] = v.pop("ic")
+        res["ic_independent"] = True
+    elif route == "exact" and lim == "known":
+        Br = _closed_form_reps(m, n, B) if _kind(chart)[0] == "shewhart" else max(B, REPORT_REPS_MARKOV)
+        if Br > B:
+            mu, sd = estimate_univariate(phase1_sample(process, m, n, Br, make_rng(seed, REPORT_PURPOSE)), est)
+            a0, b0 = _ab(mu, sd, n, 0.0)
+            res["ic"] = summarize_carl(carl_exact(process, chart, float(res["h"]), a0, b0), target, eps)
+            res["ic_independent"] = True
+    ic = res["ic"]
+    se = ic.get("aarl_se")
+    if se and ic["aarl"] > 0 and se / ic["aarl"] > UNSTABLE_REL_SE:
+        ic["unstable"] = True
+        notes.append(f"AARL₀ = {ic['aarl']:.1f} ± {se:.1f}（{ic['n_reps']:,} 份第一阶段样本）：标准误是平均值的 {se / ic['aarl']:.1%}，这个数还不稳。"
+                     "条件 ARL 在各份样本之间差别很大、偏向高的一侧，平均常被少数样本左右；" + ("可以增大 m 再算" if ic["n_reps"] >= FIT_REPS_SHEWHART else "可以把“精度”调高或增大 m 再算") + "，并同时看中位数")
+    if lim in ("aarl", "gicp") and not res.get("fit_reps") and B < REPORT_REPS_MARKOV:
+        notes.append(f"控制限只用 {B:,} 份第一阶段样本求出，控制限本身也有误差，独立验证值可能明显偏离目标；要更准请把“精度”调高")
 
 
 VAL_PURPOSE = 45     # 调整限的独立验证：全新的第一阶段样本与第二阶段路径
@@ -580,7 +623,7 @@ def _validate_adjusted(process, chart, route, h, target, eps, p, m, n, est, B, K
     mv = process.dim > 1
     if route == "exact":
         kind = _kind(chart)[0]
-        Bv = 20000 if kind == "shewhart" else max(B, 2000)
+        Bv = _closed_form_reps(m, n, B) if kind == "shewhart" else max(B, 2000)
     else:
         Bv = B
     P1v = phase1_sample(process, m, n, Bv, make_rng(seed, VAL_PURPOSE, ci))
@@ -620,14 +663,16 @@ def _validate_adjusted(process, chart, route, h, target, eps, p, m, n, est, B, K
         s = summarize_carl(carls, target, eps, nvs)
     return {"aarl": s["aarl"], "aarl_se": s["aarl_se"], "p_below": s["p_below"], "p_below_se": s["p_below_se"],
             "q10": s["q10"], "q50": s["q50"], "n_reps": Bv, "inner": None if route == "exact" else K,
-            "independent": True, "limits": lim}
+            "independent": True, "limits": lim, "ic": s}
 
 
-def _validation_note(lim, v, target, eps, p, fit_reps=None, n_eval=None) -> str:
+def _validation_note(lim, v, target, eps, p, fit_reps=None, n_eval=None, in_table=False) -> str:
     se = v.get("aarl_se")
     se_txt = f" ± {se:.1f}" if se else ""
     if lim == "aarl":
-        if fit_reps:
+        if in_table:            # 结果表里的在控结果就是这批独立样本上的值（见 _report_ic）
+            where = "表中的在控结果就是这批样本上的值，和求控制限用的样本无关。"
+        elif fit_reps:
             # 调整限另用 fit_reps 份样本求出：表中在控 AARL₀ 是另外 n_eval 份评价样本上的平均，不按构造等于目标
             where = (f"表中的在控 AARL₀ 是另外 {n_eval:,} 份评价样本上的平均（控制限用 {fit_reps:,} 份样本求出，不在这批样本上调），"
                      "和目标有差别是正常的（份数少时，这个平均常被尾部拉低）；请以独立验证值为准。")
