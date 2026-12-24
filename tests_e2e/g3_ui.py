@@ -229,7 +229,6 @@ def export_figure(ui, fig: Locator, fmts=("svg", "png", "pdf")) -> Dict[str, str
             btn = fig.get_by_role("button", name=re.compile(r"导出|Export"))
             reveal(btn.first)
             btn.first.scroll_into_view_if_needed()
-            ui.page.mouse.wheel(0, 200)   # 图在页面最底部时，菜单向下展开会出视口：先多滚一点
 
             def go_dl():
                 btn.first.click()
@@ -238,7 +237,12 @@ def export_figure(ui, fig: Locator, fmts=("svg", "png", "pdf")) -> Dict[str, str
                     mi.click(timeout=5000)
                 except Exception:   # noqa: BLE001 —— 菜单项被右下角浮动按钮挡住时
                     mi.click(force=True)
-            name, data, _ = download(ui, go_dl, timeout=45000)
+            try:
+                name, data, _ = download(ui, go_dl, timeout=45000)
+            except Exception as e1:   # noqa: BLE001 —— 菜单偶尔点不到（菜单开在视口外 / 被浮层挡住）：关掉菜单、重开一次
+                ui.page.keyboard.press("Escape")
+                ui.note(f"导出 {f} 第一次没点到菜单项，重试：{str(e1)[:120]}")
+                name, data, _ = download(ui, go_dl, timeout=45000)
             res[f] = "" if (magic[f](data) and len(data) > 200) else f"文件 {name} 内容不对（{len(data)} 字节，开头 {data[:12]!r}）"
         except Exception as e:   # noqa: BLE001
             res[f] = f"没下载到：{str(e)[:200]}"
