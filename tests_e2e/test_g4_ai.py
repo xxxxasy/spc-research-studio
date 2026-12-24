@@ -578,6 +578,8 @@ def test_ai_delete_confirm(ui, rec, fakeai):
     def direct_api_refused():
         r = api(ui, "/api/ai/delete_confirm", {"request_id": "made-up", "session": "made-up"})
         ui.check(r["status"] >= 400, f"用编出来的请求编号调确认接口返回 {r['status']}")
+        # 浏览器的“网络 400”记录要过一会儿才送到测试这边：等它到了再结束这一步，才能按本步预期的报错归类（以前漏到了用例收尾）
+        ui.page.wait_for_timeout(800)
         return f"HTTP {r['status']}：{str(r.get('json') or r.get('text'))[:120]}"
     rec.step(["AI删除-8"], P, "不经过确认框，直接用编出来的请求编号调确认接口", "拒绝，不删任何数据", direct_api_refused,
              expect_err=r"/api/ai/delete_confirm|status of 4\d\d")

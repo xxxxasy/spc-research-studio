@@ -369,6 +369,12 @@ def test_ai_dock(ui):
     page = ui.page
     fake = FakeLLM()
     try:
+        # 前一个用例（共用部件）把 AI 服务设成了它自己的模拟服务（结束时已关掉）：同一个控制台里设置还在。
+        # 这一步要测“没设 AI 服务”，先把服务设置恢复成没设好的样子（默认服务、不填模型名、删掉密钥），刷新让网页读到
+        api(ui, "POST", "/api/ai/config", {"forget": True})
+        api(ui, "POST", "/api/ai/config", {"provider": "anthropic", "model": "", "base_url": ""})
+        page.reload()
+        page.get_by_role("navigation").wait_for()
         page.locator(".sidebar button[data-tab='data']:visible").first.click()
         fab = page.locator("#dockFab")
         row(ui, "F0044", "每页右下角", "有“✦ 问 AI”按钮", fab.is_visible(), fab.inner_text() if fab.count() else "")

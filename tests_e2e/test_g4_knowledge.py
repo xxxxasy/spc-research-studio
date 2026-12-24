@@ -287,10 +287,12 @@ def test_kb_upload_cards(ui, rec):
         row.locator(".kb-chip").first.click()
         v = t.locator("#kbViewer")
         expect(v).to_contain_text("G4 stop test paper 0", timeout=10000)
-        api(ui, "/api/knowledge/delete", {"id": cid})
         other = t.locator("#kbList tr").filter(has_text="G4 stop test paper 1").first
         other.locator(".kb-chip").first.click()
-        ui.page.wait_for_timeout(500)
+        expect(v).to_contain_text("G4 stop test paper 1", timeout=10000)
+        # 点卡片编号时页面会重读一次列表；要造出“列表还没刷新、A 已被删”的情形，A 要在打开 B 之后（列表读完后）才在别处删掉
+        ui.page.wait_for_timeout(800)
+        api(ui, "/api/knowledge/delete", {"id": cid})
         row.locator(".kb-chip").first.click()
         expect(v).to_contain_text("没打开卡片", timeout=10000)
         ui.check("G4 stop test paper 1" not in v.inner_text(), "没打开卡片时查看器里还留着上一张卡片的内容")
@@ -462,8 +464,14 @@ def test_kb_import_sync(ui, rec, console):
     sync = t.locator("#kbSync")
     click(sync.get_by_role("button", name=re.compile("^文献文件")))
 
+    # 前一个用例（批量上传）已经把同一份 BIB 当文件处理成了卡片，这里再导入会被当成重复、一篇都不加；
+    # 换成编号、DOI、题目都不同的两条（仍含 {\"u} 和 \&），检查的内容不变
+    BIB_SYNC = (BIB.replace("g4mueller2021", "g4syncmueller2021").replace("g4lee2019", "g4synclee2019")
+                .replace("2021.g4test", "2021.g4sync").replace("for count data", "for count data (sync test)")
+                .replace("multistage processes", "multistage processes (sync test)"))
+
     def refs_bib():
-        fill(sync.locator("#riRText"), BIB)
+        fill(sync.locator("#riRText"), BIB_SYNC)
         sync.get_by_role("button", name="识别", exact=True).click()
         expect(sync.locator("#riRMsg")).to_contain_text("识别出", timeout=15000)
         m = msg_text(sync.locator("#riRMsg"))
@@ -621,7 +629,8 @@ def test_kb_import_sync(ui, rec, console):
             if ext == ".bib":
                 ui.check("@" in p.read_text(encoding="utf-8"), "BibTeX 文件里没有条目")
             out.append(p.name)
-        n_mine = len(json.loads((DOWNLOADS / f"{ui.name}--导出--{[x for x in out if x.endswith('.json')][0]}").read_text(encoding="utf-8")))
+        # out 里存的已经是完整文件名（带“用例名--导出--”前缀），以前又拼了一次前缀，读的是不存在的文件
+        n_mine = len(json.loads((DOWNLOADS / [x for x in out if x.endswith('.json')][0]).read_text(encoding="utf-8")))
         blk.get_by_label("包含内置卡片").check()
         with ui.page.expect_download(timeout=30000) as d:
             blk.get_by_role("button", name="CSL JSON（.json）").click()
