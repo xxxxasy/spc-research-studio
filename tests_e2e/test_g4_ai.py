@@ -589,6 +589,8 @@ def test_ai_delete_confirm(ui, rec, fakeai):
     def direct_api_refused():
         r = api(ui, "/api/ai/delete_confirm", {"request_id": "made-up", "session": "made-up"})
         ui.check(r["status"] >= 400, f"用编出来的请求编号调确认接口返回 {r['status']}")
+        # 浏览器的“网络 400”记录要过一会儿才送到测试这边：等它到了再结束这一步，才能按本步预期的报错归类（以前漏到了用例收尾）
+        ui.page.wait_for_timeout(800)
         return f"HTTP {r['status']}：{str(r.get('json') or r.get('text'))[:120]}"
     rec.step(["AI删除-8"], P, "不经过确认框，直接用编出来的请求编号调确认接口", "拒绝，不删任何数据", direct_api_refused,
              expect_err=r"/api/ai/delete_confirm|status of 4\d\d")
@@ -760,7 +762,9 @@ def test_ai_english(ui, rec, fakeai, lang):
     t = tab(ui)
 
     def static_text():
-        leaks = [x for x in cjk_leaks(t) if not re.search(r"G4|fake", x)]
+        # 聊天记录里问题和回答的原文是用户 / AI 写的，不翻译
+        said = set(t.evaluate("""d => [...d.querySelectorAll('.bubble')].flatMap(b => [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue.trim()))"""))
+        leaks = [x for x in cjk_leaks(t) if not re.search(r"G4|fake|\[\[say:", x) and x not in said]
         a = attr_leaks(t)
         ui.check(not leaks, f"英文界面 AI 助手页还有中文：{leaks[:12]}")
         ui.check(not a, f"英文界面里 aria-label / title / placeholder 还是中文：{a[:10]}")
@@ -785,7 +789,7 @@ def test_ai_english(ui, rec, fakeai, lang):
         det = b.locator(".steps .stepshead")
         bits = {"保存提示": m1, "测试连接": m2, "步骤摘要": det.inner_text() if det.count() else "", "确认框": box.inner_text() if box.count() else ""}
         for k, v in bits.items():
-            ui.check(not re.search(r"[\u4e00-\u9fff]", re.sub(r"G4\S*|示例（模拟）\S*|[^\s]*（[^）]*）", "", v)), f"英文界面的{k}里有中文：{v[:200]}")
+            ui.check(not re.search(r"[\u4e00-\u9fff]", re.sub(r"G4\S*|示例（模拟）：.*?(?=（d\d+|\n|$)|[^\s]*（[^）]*）", "", v)), f"英文界面的{k}里有中文：{v[:200]}")
         if box.count():
             box.get_by_role("button", name="Cancel", exact=True).click()
             expect(box).to_contain_text("nothing was deleted", timeout=10000)

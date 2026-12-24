@@ -187,8 +187,10 @@ def test_cc_history_and_interactions(ui, rows):
     where = out.evaluate("""o => [...o.querySelectorAll('*')].filter(e => e.closest('#ccPointBox') === null && e.children.length === 0 && /换料/.test(e.textContent))
         .slice(0, 3).map(e => { const t = e.closest('table, .figure, details, p, div'); return (e.tagName + ' in ' + (t ? t.tagName + '.' + (t.className || '') : '?') + '：' + (t ? t.textContent.trim().slice(0, 80) : '')); })""")
     svg_left = " ".join(" ".join(f["texts"]) for f in figures(out))
-    rows.rec("F0554", "再点第 10 点 → “删除这条标注”", "标注从图和表里去掉", f"有删除按钮={has}；结果区（小窗外）还有“换料”={'换料' in left}（在 {where}）；图上还有={'换料' in svg_left}",
-             has and "换料" not in left and "换料" not in svg_left)
+    # 按标注的完整文字找：智能解读的固定建议里本来就有“换班、换料、调机”，只找“换料”两个字会把它当成没删掉的标注
+    ann = "换料 <b>x</b>"
+    rows.rec("F0554", "再点第 10 点 → “删除这条标注”", "标注从图和表里去掉", f"有删除按钮={has}；结果区（小窗外）还有“{ann}”={ann in left}（含“换料”二字的地方：{where}）；图上还有={ann in svg_left}",
+             has and ann not in left and ann not in svg_left)
     rows.rec("F0554", "删除标注前有没有确认", "删除前应确认（清单建议）；没有确认时记下", f"弹窗：{ui.dialogs[-1:] or '没有确认'}", True)
     if t.locator("#ccPointBox").count():
         t.page.keyboard.press("Escape")

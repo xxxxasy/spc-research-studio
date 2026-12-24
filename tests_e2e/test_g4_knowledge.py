@@ -9,6 +9,7 @@ import io
 import json
 import re
 import statistics
+import time
 import zipfile
 from pathlib import Path
 
@@ -130,21 +131,26 @@ def test_kb_upload_cards(ui, rec):
         row = q.locator("tr").filter(has_text="失败").first
         if not row.count():
             return "没有失败的行可测（上一步坏 PDF 没进队列）"
-        row.get_by_role("button", name="重试").click()
-        ui.page.wait_for_timeout(800)
+        # 文件本身打不开（不是 PDF）：重试也没用，改成不放“重试”、写明换一份文件
         st = q.locator("tr").filter(has_text="broken.pdf").first.inner_text()
-        ui.check("待处理" in st, f"点“重试”后这一行不是待处理：{st[:120]}")
+        ui.check("重试" not in st and "重新上传" in st, f"打不开的 PDF 应写明换一份文件，不放“重试”：{st[:160]}")
         q.locator("tr").filter(has_text="broken.pdf").first.get_by_role("button", name="移除").click()
         expect(q.locator("tr").filter(has_text="broken.pdf")).to_have_count(0, timeout=10000)
         return st[:100]
-    rec.step(["F0445", "F0446"], P, "对失败的那一行点“重试”，再点“移除”", "重试后变回待处理；移除后这一行从队列消失", retry_remove)
+    rec.step(["F0445", "F0446"], P, "打不开的 PDF 那一行：看说明，再点“移除”", "写明换一份能打开的文件，不放没用的“重试”；移除后这一行从队列消失", retry_remove)
 
     def stop_clear():
         for i in range(4):
             fill(t.locator("#kbPaste"), f"Title: G4 stop test paper {i}\nAbstract: EWMA chart with ARL0 = 370, replication {i}.")
             t.get_by_role("button", name="加入队列（文字）").click()
             expect(t.locator("#kbUpMsg")).to_contain_text("已加入", timeout=10000)
+        def slow(route):
+            if '"run"' in (route.request.post_data or ""):
+                time.sleep(0.6)
+            route.continue_()
+        ui.page.route("**/api/knowledge/ingest", slow)
         t.get_by_role("button", name="开始处理", exact=True).click()
+        # 规则整理一篇只要几毫秒，4 篇常常在点到“停止”之前就做完了：这里让每篇慢一点，停止才测得到
         stop = t.get_by_role("button", name="停止", exact=True)
         expect(stop).to_be_enabled(timeout=5000)
         stop.click()
@@ -287,10 +293,12 @@ def test_kb_upload_cards(ui, rec):
         row.locator(".kb-chip").first.click()
         v = t.locator("#kbViewer")
         expect(v).to_contain_text("G4 stop test paper 0", timeout=10000)
-        api(ui, "/api/knowledge/delete", {"id": cid})
         other = t.locator("#kbList tr").filter(has_text="G4 stop test paper 1").first
         other.locator(".kb-chip").first.click()
-        ui.page.wait_for_timeout(500)
+        expect(v).to_contain_text("G4 stop test paper 1", timeout=10000)
+        # 点卡片编号时页面会重读一次列表；要造出“列表还没刷新、A 已被删”的情形，A 要在打开 B 之后（列表读完后）才在别处删掉
+        ui.page.wait_for_timeout(800)
+        api(ui, "/api/knowledge/delete", {"id": cid})
         row.locator(".kb-chip").first.click()
         expect(v).to_contain_text("没打开卡片", timeout=10000)
         ui.check("G4 stop test paper 1" not in v.inner_text(), "没打开卡片时查看器里还留着上一张卡片的内容")
@@ -462,8 +470,14 @@ def test_kb_import_sync(ui, rec, console):
     sync = t.locator("#kbSync")
     click(sync.get_by_role("button", name=re.compile("^文献文件")))
 
+    # 前一个用例（批量上传）已经把同一份 BIB 当文件处理成了卡片，这里再导入会被当成重复、一篇都不加；
+    # 换成编号、DOI、题目都不同的两条（仍含 {\"u} 和 \&），检查的内容不变
+    BIB_SYNC = (BIB.replace("g4mueller2021", "g4syncmueller2021").replace("g4lee2019", "g4synclee2019")
+                .replace("2021.g4test", "2021.g4sync").replace("for count data", "for count data (sync test)")
+                .replace("multistage processes", "multistage processes (sync test)"))
+
     def refs_bib():
-        fill(sync.locator("#riRText"), BIB)
+        fill(sync.locator("#riRText"), BIB_SYNC)
         sync.get_by_role("button", name="识别", exact=True).click()
         expect(sync.locator("#riRMsg")).to_contain_text("识别出", timeout=15000)
         m = msg_text(sync.locator("#riRMsg"))
@@ -621,7 +635,8 @@ def test_kb_import_sync(ui, rec, console):
             if ext == ".bib":
                 ui.check("@" in p.read_text(encoding="utf-8"), "BibTeX 文件里没有条目")
             out.append(p.name)
-        n_mine = len(json.loads((DOWNLOADS / f"{ui.name}--导出--{[x for x in out if x.endswith('.json')][0]}").read_text(encoding="utf-8")))
+        # out 里存的已经是完整文件名（带“用例名--导出--”前缀），以前又拼了一次前缀，读的是不存在的文件
+        n_mine = len(json.loads((DOWNLOADS / [x for x in out if x.endswith('.json')][0]).read_text(encoding="utf-8")))
         blk.get_by_label("包含内置卡片").check()
         with ui.page.expect_download(timeout=30000) as d:
             blk.get_by_role("button", name="CSL JSON（.json）").click()

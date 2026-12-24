@@ -291,7 +291,7 @@ def text_leaks(scope: Locator, allow: Iterable[str] = ()) -> List[str]:
     bad = []
     for s in texts:
         rest = s
-        for a in allow:
+        for a in sorted(allow, key=len, reverse=True):   # 长的先去掉：“间隔天数”不能先被“间隔”拆开
             rest = rest.replace(a, "")
         if HAN.search(rest):
             bad.append(s)

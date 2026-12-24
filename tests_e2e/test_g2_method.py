@@ -418,7 +418,8 @@ def test_method_ai_generate_and_upload(ui, rows, fake_ai):
              ui.shot("从文件定义"))
     for sm, rid in (("发送了哪些部分", "F0289"), ("找到的和统计量有关的文字", "F0290")):
         d = uo.locator("details").filter(has_text=sm)
-        rows.rec(rid, f"上传结果里的“{sm}”折叠区", "有，能展开", d.inner_text()[:80] if d.count() else "没有", d.count() > 0)
+        rows.rec(rid, f"上传结果里的“{sm}”折叠区", "有，能展开", d.inner_text()[:80] if d.count() else uo.inner_text()[:120],
+                 d.count() > 0 or (rid == "F0289" and "整份" in uo.inner_text()))   # 文件短时整份发送，写明字数，没有“部分”可列
     ap = t.locator("#methodPlanApply")
     if ap.count():
         ap.click()
@@ -693,7 +694,7 @@ def test_method_roadmap(ui, rows):
     msg = t.locator("#rmMsg").inner_text()
     nodes = t.locator("#rmCanvas svg [data-node]")
     rows.rec(["F0379", "F0378", "F0380", "F0381"], "勾“包含因果数据集”、填标题，点“从方法设计生成”", "画出节点和箭头，提示已生成；标题写在图上（尖括号原样）",
-             f"{msg}｜{nodes.count()} 个节点；图里有标题={'G2 技术路线图 <测试>' in (t.locator('#rmCanvas svg').text_content() or '')}",
+             f"{msg}｜{nodes.count()} 个节点；图里有标题={'G2 技术路线图 <测试>' in (t.locator('#rmCanvas svg.rm-svg').text_content() or '')}",
              nodes.count() >= 3 and "已生成" in msg, ui.shot("路线图-生成"))
     n0 = nodes.count()
     # 选中第一个节点 → 属性栏
@@ -774,7 +775,7 @@ def test_method_roadmap(ui, rows):
         if ll.count():
             ll.fill("G2 泳道")
             ll.dispatch_event("input")
-            rows.rec("F0373", "选中泳道改名称", "图上泳道名变", f"图里有={'G2 泳道' in (t.locator('#rmCanvas svg').text_content() or '')}", "G2 泳道" in (t.locator("#rmCanvas svg.rm-svg").text_content() or ""))
+            rows.rec("F0373", "选中泳道改名称", "图上泳道名变", f"图里有={'G2 泳道' in (t.locator('#rmCanvas svg.rm-svg').text_content() or '')}", "G2 泳道" in (t.locator("#rmCanvas svg.rm-svg").text_content() or ""))
             t.locator("#rmProps").get_by_role("button", name="删除泳道").click()
             rows.rec("F0372", "点“删除泳道”", "泳道框去掉，节点保留", f"泳道 {t.locator('#rmCanvas svg [data-lane]').count()}，节点 {t.locator('#rmCanvas svg [data-node]').count()}",
                      t.locator("#rmCanvas svg [data-lane]").count() == nl0)
@@ -823,7 +824,7 @@ def test_method_english(ui, lang, rows):
     b = t.locator("#methodValidateBtn")
     b.click()
     wait_idle(b, 60)
-    leaks = text_leaks(t)
+    leaks = text_leaks(t, ("模拟 AI", "G2", "文件里的加权"))   # 前面用例存的方法名是用户自己起的，不翻译
     al = attr_leaks(t)
     so = t.evaluate("s => { const out = []; s.querySelectorAll('select').forEach(sel => [...sel.options].forEach(o => { if (/[\\u4e00-\\u9fff]/.test(o.textContent)) out.push((sel.id||'?') + ': ' + o.textContent.trim().slice(0, 40)); })); return out.slice(0, 20); }")
     rows.rec(["F0266", "F0263", "F0375"], "英文界面打开定义统计量页并验证默认公式", "没有残留中文（可见文字、属性、下拉选项）",

@@ -476,8 +476,9 @@ def test_paper(ui, rec, fakeai):
         tools = box.locator("#paperTools")
         tools.get_by_role("button", name="从“统计分析”结果填入").click()
         saw_saved(ui, tools.locator(".msg").first, 20000)
-        tables = box.locator(".paper-block").filter(has_text="中心线")
-        tx = tables.last.locator("textarea").input_value() if tables.count() else ""
+        # 表格内容在文字框的值里，不是网页文字：逐个读框里的值（以前按网页文字找，永远找不到）
+        vals = [v for v in box.locator(".paper-block textarea").evaluate_all("els => els.map(e => e.value)") if "中心线" in v]
+        tx = vals[-1] if vals else ""
         mm = re.search(r"中心线（均值）\s*\|\s*([-\d.]+)", tx)
         ui.check(mm is not None and abs(float(mm.group(1)) - x.mean()) < 6e-4, f"填入的表里中心线是 {mm.group(1) if mm else '（没有）'}，数据均值 {x.mean():.4f}")
         return f"{'；'.join(out)}；方法章 {n_method} 块；中心线 {mm.group(1) if mm else None}"

@@ -338,7 +338,8 @@ def test_help_flow_english(ui, rec, lang):
         t = go(ui, "教程")
         body = t.locator("#helpBody")
         expect(body.locator(".helpcard").first).to_be_visible(timeout=10000)
-        leaks = cjk_leaks(body)
+        # 右上角的切换按钮在英文界面里就写着“中文”，教程要照按钮上的字写
+        leaks = [x for x in cjk_leaks(body) if re.search(r"[\u4e00-\u9fff]", x.replace("中文", ""))]
         a = attr_leaks(t)
         raw = [b for b in body.locator(".helpcard button.primary").all_inner_texts() if re.match(r"^Open [a-z_]+$", b.strip())]
         ui.check(not leaks, f"英文界面教程页还有中文：{leaks[:10]}")

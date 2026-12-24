@@ -375,6 +375,12 @@ def test_ai_dock(ui):
     page = ui.page
     fake = FakeLLM()
     try:
+        # 前一个用例（共用部件）把 AI 服务设成了它自己的模拟服务（结束时已关掉）：同一个控制台里设置还在。
+        # 这一步要测“没设 AI 服务”，先把服务设置恢复成没设好的样子（默认服务、不填模型名、删掉密钥），刷新让网页读到
+        api(ui, "POST", "/api/ai/config", {"forget": True})
+        api(ui, "POST", "/api/ai/config", {"provider": "anthropic", "model": "", "base_url": ""})
+        page.reload()
+        page.get_by_role("navigation").wait_for()
         page.locator(".sidebar button[data-tab='data']:visible").first.click()
         fab = page.locator("#dockFab")
         row(ui, "F0044", "每页右下角", "有“✦ 问 AI”按钮", fab.is_visible(), fab.inner_text() if fab.count() else "")
@@ -494,7 +500,9 @@ def test_ai_dock(ui):
         page.locator("#langBtn").click()
         fab.click()
         from helpers import cjk_leaks
-        lk = [x for x in cjk_leaks(dock) if not re.search("模拟回复|模拟解读|E2E|数据集「", x)]
+        # 问题和回答的原文是用户 / AI 写的，不翻译；步骤摘要、确认框、提示、按钮要是英文
+        said = set(dock.evaluate("""d => [...d.querySelectorAll('.bubble')].flatMap(b => [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue.trim()))"""))
+        lk = [x for x in cjk_leaks(dock) if x not in said and not re.search("模拟回复|模拟解读|E2E|数据集「", x)]
         attrs = [a for a in [page.locator("#dockInput").get_attribute("placeholder"), page.locator("#dockClose").get_attribute("aria-label"),
                              page.locator("#dockClose").get_attribute("title"), fab.get_attribute("title")] if a and re.search(r"[\u4e00-\u9fff]", a)]
         row(ui, "H306", "英文界面打开“问 AI”", "界面文字、提示、按钮说明都是英文（对话内容除外）", not lk and not attrs, f"中文：{lk[:8]}；属性：{attrs}", ui.shot("问AI-英文"))

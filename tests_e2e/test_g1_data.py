@@ -63,11 +63,13 @@ def _choose(ui, dlg, path: Path):
     return msg.inner_text(), ui.page.locator("#impBox").is_visible()
 
 
-def _do_import(ui, dlg, name: str):
+def _do_import(ui, dlg, name: str, wait: str = r"^(?!\s*正在)\s*\S", timeout: float = 30):
     ui.page.locator("#impName").fill(name)
     ui.page.locator("#doImport").click()
     msg = ui.page.locator("#impMsg")
-    t = wait_text(msg, r"已导入“|\S", 30)
+    # 点“导入”后先显示“正在导入……”：以前按“任何文字”等，会在导入完成前就去读结果（H026 的 xlsx 日期、H028 的 100 万行），
+    # 现在等到提示不再是“正在……”；100 万行另外放宽等待时间
+    t = wait_text(msg, wait, timeout)
     ui.page.wait_for_timeout(300)
     return msg.inner_text()
 
@@ -242,7 +244,7 @@ def test_import_dialog_and_files(ui):
     with open(p, "wb") as f:
         f.write(b"x\n" + b"".join(b"%d\n" % (i % 97) for i in range(1000000)))
     m, ok = _choose(ui, dlg, p)
-    res = _do_import(ui, dlg, "E2E-g1-100万行") if ok else m
+    res = _do_import(ui, dlg, "E2E-g1-100万行", timeout=180) if ok else m
     d = _ds(ui, "E2E-g1-100万行")
     row(ui, "H028", "导入正好 100 万行数据（加表头 1 000 001 行）", "能导入（上限写的是 100 万行）", bool(d) and d["rows"] == 1000000, (res or m)[:160], ui.shot("100万行"))
     p.unlink()
@@ -444,7 +446,7 @@ def test_simulate_dataset(ui):
     # 英文界面
     page.locator("#langBtn").click()
     page.wait_for_timeout(500)
-    lk = cjk_leaks(page.locator("#dpSim"))
+    lk = [x for x in cjk_leaks(page.locator("#dpSim")) if not re.search(r"“E2E[^”]*”", x) or re.search(r"[\u4e00-\u9fff]", re.sub(r"“E2E[^”]*”", "", x))]   # 引号里是用户起的数据名
     row(ui, "H306", "英文界面：生成模拟数据面板", "标签、选项说明、参数说明都是英文", not lk, f"{lk[:10]}", ui.shot("英文-生成"))
     opts = [o for o in page.locator("#simFault option, #simProc option").all_text_contents() if re.search(r"[\u4e00-\u9fff]", o)]
     row(ui, "H306", "英文界面：过程和故障下拉框的选项", "都是英文", not opts, f"{opts}")
@@ -631,7 +633,15 @@ def test_dataset_list_preview_transform(ui):
     data_row(ui, "E2E-g1-整理").get_by_role("combobox", name="用它分析").select_option(label="数据体检（本页）")
     hb = page.locator("#healthBox")
     got = wait_text(hb, "体检完成", 30)
-    row(ui, "F0163", "“用它分析…”选“数据体检（本页）”", "滚到本页下面的数据体检并立即体检这份数据", "体检完成" in got and in_viewport(hb), got[:80])
+
+    def _seen():
+        """平滑滚动要一两秒：最多等 4 秒，看体检面板有没有滚进窗口。"""
+        for _ in range(16):
+            if in_viewport(hb):
+                return True
+            page.wait_for_timeout(250)
+        return False
+    row(ui, "F0163", "“用它分析…”选“数据体检（本页）”", "滚到本页下面的数据体检并立即体检这份数据", "体检完成" in got and _seen(), f"体检完成={'体检完成' in got}，体检面板在窗口里={in_viewport(hb)}")
     # 删除别的页正在用的数据集（通用测试）
     from g1_support import go_page
     from helpers import reveal as _rv2
@@ -1207,7 +1217,7 @@ def test_data_page_english_and_widths(ui):
     page.locator("#langBtn").click()
     page.wait_for_timeout(800)
     t = page.locator("#tab-data")
-    lk = [x for x in cjk_leaks(t) if not re.search(r"示例（模拟）|内置：|E2E|NIST", x)]
+    lk = [x for x in cjk_leaks(t) if not re.search(r"示例（模拟）|内置：|E2E|NIST|^标签一，标签二$", x)]   # “标签一，标签二”是用例自己给数据加的标签
     shot = ui.shot("数据页-英文", full_page=True)
     row(ui, "H306", "英文界面：数据页整页可见文字", "没有中文残留（数据集名称、列名除外）", not lk, f"{lk[:15]}", shot)
     attrs = page.evaluate("""() => [...document.querySelectorAll('#tab-data [title], #tab-data [aria-label], #tab-data [placeholder]')]
