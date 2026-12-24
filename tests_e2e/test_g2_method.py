@@ -552,15 +552,18 @@ def test_method_repro_paper(ui, rows, fake_ai):
     setv(cell, old)
     # 抽取结果改了 → 方案需要重做；这时还没结果
     gen = t.get_by_role("button", name="保存修改并生成复现方案")
+    # ④ 的设置（精度、种子）点了这个按钮才出现：先点，再改设置、重新生成（以前顺序反了，后面的步骤一直没测到）
+    gen.click()
+    wait_idle(t.locator("#reproPlanBtn"), 60)
     show(t.locator("#reproPrecision"))
     t.locator("#reproPrecision").select_option("fast")
     setv(t.locator("#reproSeed"), 1)
-    gen.click()
+    t.locator("#reproPlanBtn").click()
     wait_idle(t.locator("#reproPlanBtn"), 60)
     err, m = msg_state(t.locator("#reproPlanMsg"))
     po = t.locator("#reproPlanOut").inner_text()
     rows.rec(["F0358", "F0356", "F0353", "F0354"], "精度选“快速”、种子 1，点“保存修改并生成复现方案”", "④ 方案表写过程、故障（零态）、偏移、精度、种子、预计用时，“运行复现”可点",
-             f"{m}｜{po[:200]}", not err and "零态" in po or "zero" in po and t.locator("#reproRunBtn").is_enabled())
+             f"{m}｜{po[:200]}", not err and ("零态" in po or "zero" in po) and t.locator("#reproRunBtn").is_enabled())
     t.locator("#reproRunBtn").click()
     wait_idle(t.locator("#reproRunBtn"), 300)
     err, m = msg_state(t.locator("#reproRunMsg"))
