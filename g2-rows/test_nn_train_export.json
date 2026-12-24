@@ -1,0 +1,433 @@
+{
+ "test": "test_g2_design.py::test_nn_train_export",
+ "rows": [
+  {
+   "ids": [
+    "F0419",
+    "F0416",
+    "F0418"
+   ],
+   "step": "iid、N=400、20 轮、目标 370、快速档，点“训练并校准”",
+   "want": "出结果；目标 ARL₀ = 370；验证 ARL₀ 在 370 的 max(3·SE, 10%) 内",
+   "got": "报错=False 完成。；目标 370；验证 395.4 ± 12.8（粗估）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0419"
+   ],
+   "step": "结果里的参数个数",
+   "want": "428（和结构摘要一致）",
+   "got": "428",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0410",
+    "F0413"
+   ],
+   "step": "看“训练轮数（最好的一轮）”",
+   "want": "不超过填的 20 轮",
+   "got": "20（20）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0402",
+    "F0403",
+    "F0404",
+    "F0405"
+   ],
+   "step": "看演示路径上的首次报警",
+   "want": "在 τ = 101 之后（均值偏移 2σ），延迟 = 首次报警 − τ + 1 或 − τ",
+   "got": "103（3）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0398",
+    "F0399",
+    "F0400",
+    "F0401"
+   ],
+   "step": "看“训练集上统计量的均值”",
+   "want": "在控时约为 1（0.5–2）",
+   "got": "1.0",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0419"
+   ],
+   "step": "结果里的图",
+   "want": "有损失曲线和监控图两张图",
+   "got": "2",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "H065"
+   ],
+   "step": "看结果上方“本结果：”",
+   "want": "写明结构（模板 / 层）和训练数据",
+   "got": "本结果：全连接自编码器（MLP-AE）（7 层，窗口 8） · 训练数据：模拟过程 · 单变量 · 故障：均值偏移 δ=2 τ=101 · 目标 ARL₀ = 370 · 长度 = 300",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0429"
+   ],
+   "step": "点“复制控制图设置”",
+   "want": "提示“已复制。”，剪贴板里是控制图设置 JSON",
+   "got": "提示“已复制。”；剪贴板前 120 字：{\"type\":\"library\",\"method\":\"nn_custom\",\"params\":{\"arch\":\"{\\\"layers\\\":[{\\\"id\\\":\\\"L1\\\",\\\"type\\\":\\\"flatten\\\"},{\\\"id\\\":\\\"L2\\",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "H066"
+   ],
+   "step": "训练完后点“添加层”",
+   "want": "旧结果标“旧结果 / 结构改过”",
+   "got": "提示条：旧结果：参数已改，尚未重算。\n点这里重算；结果区：（结构在训练后改过：下面是改之前那个结构的结果，重新训练可更新。）\n\n网络有 428 个参数，在 393 个窗口上训练了 20 轮（到达最大轮数，最好在第 20",
+   "status": "通过",
+   "shot": "test_nn_train_export--02-改结构后.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0419"
+   ],
+   "step": "导出区点“draw.io”",
+   "want": "下载 .drawio 文件且能打开",
+   "got": "test_nn_train_export-draw.io-nn_autoencoder.drawio 14032 字节；已交给浏览器下载：nn_autoencoder.drawio（保存位置见浏览器的下载列表）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0419"
+   ],
+   "step": "导出区点“PowerPoint”",
+   "want": "下载 .pptx 文件且能打开",
+   "got": "test_nn_train_export-PowerPoint-nn_autoencoder.pptx 8486 字节；已交给浏览器下载：nn_autoencoder.pptx（保存位置见浏览器的下载列表）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0419"
+   ],
+   "step": "导出区点“SVG”",
+   "want": "下载 .svg 文件且能打开",
+   "got": "test_nn_train_export-SVG-nn_autoencoder.svg 21874 字节；已交给浏览器下载：nn_autoencoder.svg（保存位置见浏览器的下载列表）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0419"
+   ],
+   "step": "导出区点“PNG”",
+   "want": "下载 .png 文件且能打开",
+   "got": "test_nn_train_export-PNG-nn_autoencoder_300dpi.png 111169 字节；已交给浏览器下载：nn_autoencoder_300dpi.png（保存位置见浏览器的下载列表）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0419"
+   ],
+   "step": "导出区点“PDF”",
+   "want": "下载 .pdf 文件且能打开",
+   "got": "test_nn_train_export-PDF-nn_autoencoder.pdf 64811 字节；已交给浏览器下载：nn_autoencoder.pdf（保存位置见浏览器的下载列表）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0419"
+   ],
+   "step": "导出区点“PyTorch 代码”",
+   "want": "下载 .py 文件且能打开",
+   "got": "test_nn_train_export-PyTorch代码-nn_autoencoder_pytorch.py 4182 字节；已交给浏览器下载：nn_autoencoder_pytorch.py（保存位置见浏览器的下载列表）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0419"
+   ],
+   "step": "导出区点“numpy 代码”",
+   "want": "下载 .py 文件且能打开",
+   "got": "test_nn_train_export-numpy代码-nn_autoencoder_numpy.py 2368 字节；已交给浏览器下载：nn_autoencoder_numpy.py（保存位置见浏览器的下载列表）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0420"
+   ],
+   "step": "导出区点“结构 JSON”",
+   "want": "下载 .json 文件且能打开",
+   "got": "test_nn_train_export-结构JSON-nn_autoencoder_architecture.json 705 字节；已交给浏览器下载：nn_autoencoder_architecture.json（保存位置见浏览器的下载列表）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0420"
+   ],
+   "step": "换成 LSTM 模板后点“导入结构 JSON…”，选刚导出的 MLP-AE 结构",
+   "want": "提示“已导入结构。”，参数个数回到 MLP-AE 的值",
+   "got": "已导入结构。；参数 428",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0420",
+    "H065"
+   ],
+   "step": "导入一个坏的 JSON 文件",
+   "want": "中文提示“导入失败：…”说人话（不露英文异常原文），结构不变",
+   "got": "提示“导入失败：文件不是有效的 JSON（可能不是本软件导出的结构文件，或者内容被改坏了）。请选用“结构 JSON”按钮导出的文件。”；参数 428 → 428",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0401"
+   ],
+   "step": "训练样本 N填“10”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：训练样本 N 须在 50–5000 之间；框旁：INVALID|训练样本 N 须在 50–5000 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0401"
+   ],
+   "step": "训练样本 N填“100000”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：训练样本 N 须在 50–5000 之间；框旁：INVALID|训练样本 N 须在 50–5000 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0410"
+   ],
+   "step": "最多训练轮数填“0”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：最多训练轮数须在 1–200 之间；框旁：INVALID|最多训练轮数须在 1–200 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0411"
+   ],
+   "step": "学习率填“-1”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：学习率须大于 0、不超过 1；框旁：INVALID|学习率须大于 0、不超过 1",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0412"
+   ],
+   "step": "小批量大小填“1”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：小批量大小须在 4–1024 之间；框旁：INVALID|小批量大小须在 4–1024 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0413"
+   ],
+   "step": "早停耐心填“0”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：早停耐心须在 1–500 之间；框旁：INVALID|早停耐心须在 1–500 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0414"
+   ],
+   "step": "权重衰减填“-0.1”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：权重衰减须在 0–1 之间；框旁：INVALID|权重衰减须在 0–1 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0415"
+   ],
+   "step": "EWMA 平滑 λ填“0”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：EWMA 平滑 λ 须在 0.01–1 之间；框旁：INVALID|EWMA 平滑 λ 须在 0.01–1 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0415"
+   ],
+   "step": "EWMA 平滑 λ填“1.5”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：EWMA 平滑 λ 须在 0.01–1 之间；框旁：INVALID|EWMA 平滑 λ 须在 0.01–1 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0416"
+   ],
+   "step": "目标 ARL₀填“5”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：目标 ARL₀ 须在 10–2000 之间；框旁：INVALID|目标 ARL₀ 须在 10–2000 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0417"
+   ],
+   "step": "随机种子填“-1”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：随机种子须在 0–100 万 之间；框旁：INVALID|随机种子须在 0–100 万 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0399"
+   ],
+   "step": "自相关 φ填“1.5”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：自相关系数 φ 须在 -0.99–0.99 之间；框旁：INVALID|自相关系数 φ 须在 -0.99–0.99 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0400"
+   ],
+   "step": "变量间相关 ρ填“”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：请填写“变量间相关 ρ”；框旁：INVALID|请填写“变量间相关 ρ”",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0403"
+   ],
+   "step": "偏移大小 δ填“”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：请填写“偏移大小 δ”；框旁：INVALID|请填写“偏移大小 δ”",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0404"
+   ],
+   "step": "故障开始 τ填“0”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：故障开始点 τ 须在 1–10 万 之间；框旁：INVALID|故障开始点 τ 须在 1–10 万 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0405"
+   ],
+   "step": "演示路径长度填“10”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：序列长度须在 50–5000 之间；框旁：INVALID|序列长度须在 50–5000 之间",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0410"
+   ],
+   "step": "最多训练轮数填“1e”后点“训练并校准”",
+   "want": "报中文错、说清哪个框、贴在框旁",
+   "got": "报错=True：“最多训练轮数”须填数字；框旁：INVALID|“最多训练轮数”须填数字",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0428"
+   ],
+   "step": "训练完点“送到模拟页比较”",
+   "want": "跳到“模拟与 ARL”页，图列表里多一行神经网络控制图（nn_custom）",
+   "got": "当前页 tab-sim；图列表 ['shewhart', 'steady', 'ewma', 'steady', 'cusum', 'steady', 'lib:nn_custom', 'steady', 'mlp_ae']",
+   "status": "通过",
+   "shot": "test_nn_train_export--03-送到模拟页.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "H070"
+   ],
+   "step": "带故障标签的数据里选自定义神经网络比较",
+   "want": "—",
+   "got": "没测：在“多图对比与故障定位”页（不是本组的页面），主流程用例 test_04 覆盖",
+   "status": "没测",
+   "shot": "",
+   "lang": "zh"
+  }
+ ]
+}

@@ -1,0 +1,749 @@
+{
+ "kind": "spc-lab-reproduction",
+ "version": 1,
+ "created": "2026-12-24T19:03:10",
+ "paper": {
+  "title": "Exponentially weighted moving average control schemes: a replication study",
+  "authors": "测试作者",
+  "venue": "",
+  "doi": "",
+  "arxiv": "",
+  "year": 1990
+ },
+ "extraction": {
+  "meta": {
+   "title": "Exponentially weighted moving average control schemes: a replication study",
+   "authors": "测试作者",
+   "venue": "",
+   "doi": "",
+   "arxiv": "",
+   "year": 1990
+  },
+  "data_structure": {
+   "type": "univariate",
+   "p": 1,
+   "subgroup_n": null,
+   "distribution": "normal",
+   "df": null,
+   "autocorrelation": "none",
+   "phi": null,
+   "notes": "",
+   "ref": "p.1"
+  },
+  "contributions": [
+   "用 λ=0.1 的 EWMA 检测小偏移"
+  ],
+  "method_summary": "EWMA 图，渐近控制限",
+  "statistic": {
+   "name": "EWMA",
+   "latex": "z_t=\\lambda x_t+(1-\\lambda)z_{t-1}",
+   "numpy_description": "z = lam*x + (1-lam)*z_prev",
+   "chart_family": "ewma",
+   "ref": "p.1 Sec 2"
+  },
+  "control_limit": {
+   "type": "constant",
+   "target_arl0": 500.0,
+   "value": 2.814,
+   "notes": "",
+   "ref": "p.1"
+  },
+  "parameters": [
+   {
+    "name": "lambda",
+    "value": 0.1,
+    "chart": "EWMA",
+    "ref": "p.1"
+   },
+   {
+    "name": "L",
+    "value": 2.814,
+    "chart": "EWMA",
+    "ref": "p.1"
+   }
+  ],
+  "charts": [
+   {
+    "label": "EWMA",
+    "family": "ewma",
+    "params": {
+     "lambda": 0.1
+    },
+    "h": null,
+    "L": 2.814,
+    "limits": "steady",
+    "proposed": false,
+    "ref": "p.1"
+   }
+  ],
+  "simulation": {
+   "in_control": "i.i.d. N(0,1)",
+   "shift_type": "mean_shift",
+   "shift_sizes": [
+    0.0,
+    0.25,
+    0.5,
+    0.75,
+    1.0,
+    1.5,
+    2.0,
+    2.5,
+    3.0
+   ],
+   "shift_unit": "sigma",
+   "replications": 10000,
+   "arl_measure": "zero_state",
+   "tau": null,
+   "parameters_known": true,
+   "ref": "p.1 Sec 3"
+  },
+  "reported_tables": [
+   {
+    "id": "T1",
+    "caption": "Table 1. ARL of the EWMA chart with lambda = 0.1, L = 2.814",
+    "measure": "ARL",
+    "charts": [
+     "EWMA"
+    ],
+    "deltas": [
+     0.0,
+     0.25,
+     0.5,
+     0.75,
+     1.0,
+     1.5,
+     2.0,
+     2.5,
+     3.0
+    ],
+    "values": [
+     [
+      500.0
+     ],
+     [
+      106.0
+     ],
+     [
+      31.3
+     ],
+     [
+      15.9
+     ],
+     [
+      10.3
+     ],
+     [
+      6.1
+     ],
+     [
+      4.4
+     ],
+     [
+      3.4
+     ],
+     [
+      2.9
+     ]
+    ],
+    "ref": "p.1 Table 1"
+   }
+  ],
+  "empirical_data": {
+   "description": "",
+   "ref": ""
+  },
+  "notes": [
+   "稳态控制限"
+  ]
+ },
+ "plan": {
+  "process": {
+   "model": "iid",
+   "noise": "normal",
+   "dim": 1
+  },
+  "fault": {
+   "type": "mean_shift",
+   "tau": 1
+  },
+  "deltas": [
+   0,
+   0.25,
+   0.5,
+   0.75,
+   1,
+   1.5,
+   2,
+   2.5,
+   3
+  ],
+  "shift_scale": 1,
+  "shift_unit": "sigma",
+  "arl_measure": "zero_state",
+  "charts": [
+   {
+    "label": "EWMA",
+    "family": "ewma",
+    "status": "builtin",
+    "spec": {
+     "type": "ewma",
+     "lambda": 0.1,
+     "limits": "steady",
+     "name": "EWMA"
+    },
+    "h": 2.814,
+    "h_source": "paper",
+    "proposed": false,
+    "why": "",
+    "limit_mode": "paper",
+    "method": "markov"
+   }
+  ],
+  "columns": {
+   "T1": {
+    "EWMA": 0
+   }
+  },
+  "target_arl0": 500,
+  "tolerance": 1,
+  "precision": "fast",
+  "n_oc": 500,
+  "n_runs": 1000,
+  "max_runs": 4000,
+  "seed": 1,
+  "tolerance_pct": 5,
+  "paper_replications": 10000,
+  "assumptions": [
+   {
+    "key": "ewma_steady",
+    "zh": "EWMA 用稳态控制限（论文若用时变/精确限，请在控制图里改为 time）",
+    "en": "EWMA uses steady-state limits (switch to time-varying if the paper uses exact limits)",
+    "where": "③ 核对提取结果 → 控制图 → 控制限"
+   },
+   {
+    "key": "reps_less",
+    "zh": "论文用了 10,000 次重复，这里用了 500 次（快速精度），蒙特卡洛误差更大",
+    "en": "Paper used 10,000 replications; 500 used here",
+    "where": "④ 复现方案 → 精度（选“按论文”）"
+   },
+   {
+    "key": "seed",
+    "zh": "随机种子 1（同一种子完全复现）",
+    "en": "Random seed 1",
+    "where": "④ 复现方案 → 随机种子"
+   }
+  ],
+  "custom_requests": [],
+  "estimate": {
+   "obs": 0,
+   "seconds": 0.1,
+   "cells": 9,
+   "limit_obs": 1500000000,
+   "too_big": false,
+   "markov_charts": 1
+  },
+  "ready": true
+ },
+ "result": {
+  "charts": [
+   {
+    "label": "EWMA",
+    "name": "EWMA",
+    "spec": {
+     "type": "ewma",
+     "name": "EWMA",
+     "lam": 0.1,
+     "limits": "steady",
+     "k": 0.5,
+     "headstart": 0,
+     "residual": false,
+     "phi_model": null,
+     "method": null,
+     "plugin_path": null,
+     "params": null,
+     "h": null,
+     "h_hi": null
+    },
+    "h": 2.814,
+    "h_source": "paper",
+    "limit_mode": "paper",
+    "method": "markov",
+    "calibration": null,
+    "rows": [
+     {
+      "delta": 0,
+      "delta_sim": 0,
+      "arl": 499.144,
+      "se": 0,
+      "sdrl": null,
+      "n": null,
+      "censored": 0,
+      "exact": true
+     },
+     {
+      "delta": 0.25,
+      "delta_sim": 0.25,
+      "arl": 106.295,
+      "se": 0,
+      "sdrl": null,
+      "n": null,
+      "censored": 0,
+      "exact": true
+     },
+     {
+      "delta": 0.5,
+      "delta_sim": 0.5,
+      "arl": 31.2968,
+      "se": 0,
+      "sdrl": null,
+      "n": null,
+      "censored": 0,
+      "exact": true
+     },
+     {
+      "delta": 0.75,
+      "delta_sim": 0.75,
+      "arl": 15.848,
+      "se": 0,
+      "sdrl": null,
+      "n": null,
+      "censored": 0,
+      "exact": true
+     },
+     {
+      "delta": 1,
+      "delta_sim": 1,
+      "arl": 10.331,
+      "se": 0,
+      "sdrl": null,
+      "n": null,
+      "censored": 0,
+      "exact": true
+     },
+     {
+      "delta": 1.5,
+      "delta_sim": 1.5,
+      "arl": 6.08435,
+      "se": 0,
+      "sdrl": null,
+      "n": null,
+      "censored": 0,
+      "exact": true
+     },
+     {
+      "delta": 2,
+      "delta_sim": 2,
+      "arl": 4.36233,
+      "se": 0,
+      "sdrl": null,
+      "n": null,
+      "censored": 0,
+      "exact": true
+     },
+     {
+      "delta": 2.5,
+      "delta_sim": 2.5,
+      "arl": 3.44174,
+      "se": 0,
+      "sdrl": null,
+      "n": null,
+      "censored": 0,
+      "exact": true
+     },
+     {
+      "delta": 3,
+      "delta_sim": 3,
+      "arl": 2.86802,
+      "se": 0,
+      "sdrl": null,
+      "n": null,
+      "censored": 0,
+      "exact": true
+     }
+    ],
+    "plan_index": 0
+   }
+  ],
+  "deltas": [
+   0,
+   0.25,
+   0.5,
+   0.75,
+   1,
+   1.5,
+   2,
+   2.5,
+   3
+  ],
+  "metric": "arl",
+  "skipped": [],
+  "process": "iid",
+  "config": {
+   "process": {
+    "model": "iid",
+    "phi": 0,
+    "noise": "normal",
+    "df": 5,
+    "gamma_shape": 2,
+    "lognorm_sigma": 0.5,
+    "burn_in": 150
+   },
+   "fault": {
+    "type": "mean_shift",
+    "tau": 1
+   },
+   "deltas": [
+    0,
+    0.25,
+    0.5,
+    0.75,
+    1,
+    1.5,
+    2,
+    2.5,
+    3
+   ],
+   "shift_scale": 1,
+   "precision": "fast",
+   "n_oc": 500,
+   "n_runs": 1000,
+   "max_runs": 4000,
+   "seed": 1,
+   "target_arl0": 500,
+   "horizon": 10000
+  },
+  "seconds": 0.06
+ },
+ "comparison": {
+  "tables": [
+   {
+    "id": "T1",
+    "caption": "Table 1. ARL of the EWMA chart with lambda = 0.1, L = 2.814",
+    "measure": "ARL",
+    "charts": [
+     "EWMA"
+    ],
+    "columns": {
+     "EWMA": 0
+    },
+    "rows": [
+     {
+      "delta": 0,
+      "cells": [
+       {
+        "col": "EWMA",
+        "chart_index": 0,
+        "reported": 500,
+        "reproduced": 499.144,
+        "se": 4.991,
+        "abs_diff": -0.856,
+        "rel_diff": -0.001712,
+        "flag": false,
+        "status": "ok",
+        "hints": [],
+        "se_reproduced": 0,
+        "se_paper": 4.991,
+        "threshold": 9.983,
+        "z": -0.171,
+        "exact": true
+       }
+      ]
+     },
+     {
+      "delta": 0.25,
+      "cells": [
+       {
+        "col": "EWMA",
+        "chart_index": 0,
+        "reported": 106,
+        "reproduced": 106.295,
+        "se": 1.063,
+        "abs_diff": 0.295,
+        "rel_diff": 0.002783,
+        "flag": false,
+        "status": "ok",
+        "hints": [],
+        "se_reproduced": 0,
+        "se_paper": 1.063,
+        "threshold": 2.126,
+        "z": 0.278,
+        "exact": true
+       }
+      ]
+     },
+     {
+      "delta": 0.5,
+      "cells": [
+       {
+        "col": "EWMA",
+        "chart_index": 0,
+        "reported": 31.3,
+        "reproduced": 31.2968,
+        "se": 0.313,
+        "abs_diff": -0.0032,
+        "rel_diff": -0.0001022,
+        "flag": false,
+        "status": "ok",
+        "hints": [],
+        "se_reproduced": 0,
+        "se_paper": 0.313,
+        "threshold": 0.6259,
+        "z": -0.0102,
+        "exact": true
+       }
+      ]
+     },
+     {
+      "delta": 0.75,
+      "cells": [
+       {
+        "col": "EWMA",
+        "chart_index": 0,
+        "reported": 15.9,
+        "reproduced": 15.848,
+        "se": 0.1585,
+        "abs_diff": -0.052,
+        "rel_diff": -0.00327,
+        "flag": false,
+        "status": "ok",
+        "hints": [],
+        "se_reproduced": 0,
+        "se_paper": 0.1585,
+        "threshold": 0.317,
+        "z": -0.328,
+        "exact": true
+       }
+      ]
+     },
+     {
+      "delta": 1,
+      "cells": [
+       {
+        "col": "EWMA",
+        "chart_index": 0,
+        "reported": 10.3,
+        "reproduced": 10.331,
+        "se": 0.1033,
+        "abs_diff": 0.031,
+        "rel_diff": 0.00301,
+        "flag": false,
+        "status": "ok",
+        "hints": [],
+        "se_reproduced": 0,
+        "se_paper": 0.1033,
+        "threshold": 0.2066,
+        "z": 0.3,
+        "exact": true
+       }
+      ]
+     },
+     {
+      "delta": 1.5,
+      "cells": [
+       {
+        "col": "EWMA",
+        "chart_index": 0,
+        "reported": 6.1,
+        "reproduced": 6.08435,
+        "se": 0.06084,
+        "abs_diff": -0.01565,
+        "rel_diff": -0.002566,
+        "flag": false,
+        "status": "ok",
+        "hints": [],
+        "se_reproduced": 0,
+        "se_paper": 0.06084,
+        "threshold": 0.1217,
+        "z": -0.257,
+        "exact": true
+       }
+      ]
+     },
+     {
+      "delta": 2,
+      "cells": [
+       {
+        "col": "EWMA",
+        "chart_index": 0,
+        "reported": 4.4,
+        "reproduced": 4.36233,
+        "se": 0.04362,
+        "abs_diff": -0.03767,
+        "rel_diff": -0.008561,
+        "flag": false,
+        "status": "ok",
+        "hints": [],
+        "se_reproduced": 0,
+        "se_paper": 0.04362,
+        "threshold": 0.08725,
+        "z": -0.864,
+        "exact": true
+       }
+      ]
+     },
+     {
+      "delta": 2.5,
+      "cells": [
+       {
+        "col": "EWMA",
+        "chart_index": 0,
+        "reported": 3.4,
+        "reproduced": 3.44174,
+        "se": 0.03442,
+        "abs_diff": 0.04174,
+        "rel_diff": 0.01228,
+        "flag": false,
+        "status": "ok",
+        "hints": [],
+        "se_reproduced": 0,
+        "se_paper": 0.03442,
+        "threshold": 0.06883,
+        "z": 1.21,
+        "exact": true
+       }
+      ]
+     },
+     {
+      "delta": 3,
+      "cells": [
+       {
+        "col": "EWMA",
+        "chart_index": 0,
+        "reported": 2.9,
+        "reproduced": 2.86802,
+        "se": 0.02868,
+        "abs_diff": -0.03198,
+        "rel_diff": -0.01103,
+        "flag": false,
+        "status": "ok",
+        "hints": [],
+        "se_reproduced": 0,
+        "se_paper": 0.02868,
+        "threshold": 0.05736,
+        "z": -1.12,
+        "exact": true
+       }
+      ]
+     }
+    ],
+    "ref": "p.1 Table 1"
+   }
+  ],
+  "summary": {
+   "cells": 9,
+   "compared": 9,
+   "flagged": 0,
+   "not_run": 0,
+   "agree_pct": 100,
+   "max_abs_rel": 0.01228,
+   "tolerance_pct": 1
+  },
+  "hints": [],
+  "assumptions": [
+   {
+    "key": "ewma_steady",
+    "zh": "EWMA 用稳态控制限（论文若用时变/精确限，请在控制图里改为 time）",
+    "en": "EWMA uses steady-state limits (switch to time-varying if the paper uses exact limits)",
+    "where": "③ 核对提取结果 → 控制图 → 控制限"
+   },
+   {
+    "key": "reps_less",
+    "zh": "论文用了 10,000 次重复，这里用了 500 次（快速精度），蒙特卡洛误差更大",
+    "en": "Paper used 10,000 replications; 500 used here",
+    "where": "④ 复现方案 → 精度（选“按论文”）"
+   },
+   {
+    "key": "seed",
+    "zh": "随机种子 1（同一种子完全复现）",
+    "en": "Random seed 1",
+    "where": "④ 复现方案 → 随机种子"
+   }
+  ],
+  "curves": [
+   {
+    "label": "EWMA",
+    "chart_index": 0,
+    "table": "T1",
+    "points": [
+     {
+      "delta": 0,
+      "reported": 500,
+      "reproduced": 499.144,
+      "flag": false
+     },
+     {
+      "delta": 0.25,
+      "reported": 106,
+      "reproduced": 106.295,
+      "flag": false
+     },
+     {
+      "delta": 0.5,
+      "reported": 31.3,
+      "reproduced": 31.2968,
+      "flag": false
+     },
+     {
+      "delta": 0.75,
+      "reported": 15.9,
+      "reproduced": 15.848,
+      "flag": false
+     },
+     {
+      "delta": 1,
+      "reported": 10.3,
+      "reproduced": 10.331,
+      "flag": false
+     },
+     {
+      "delta": 1.5,
+      "reported": 6.1,
+      "reproduced": 6.08435,
+      "flag": false
+     },
+     {
+      "delta": 2,
+      "reported": 4.4,
+      "reproduced": 4.36233,
+      "flag": false
+     },
+     {
+      "delta": 2.5,
+      "reported": 3.4,
+      "reproduced": 3.44174,
+      "flag": false
+     },
+     {
+      "delta": 3,
+      "reported": 2.9,
+      "reproduced": 2.86802,
+      "flag": false
+     }
+    ]
+   }
+  ]
+ },
+ "seeds": {
+  "seed": 1
+ },
+ "assumptions": [
+  {
+   "key": "ewma_steady",
+   "zh": "EWMA 用稳态控制限（论文若用时变/精确限，请在控制图里改为 time）",
+   "en": "EWMA uses steady-state limits (switch to time-varying if the paper uses exact limits)",
+   "where": "③ 核对提取结果 → 控制图 → 控制限"
+  },
+  {
+   "key": "reps_less",
+   "zh": "论文用了 10,000 次重复，这里用了 500 次（快速精度），蒙特卡洛误差更大",
+   "en": "Paper used 10,000 replications; 500 used here",
+   "where": "④ 复现方案 → 精度（选“按论文”）"
+  },
+  {
+   "key": "seed",
+   "zh": "随机种子 1（同一种子完全复现）",
+   "en": "Random seed 1",
+   "where": "④ 复现方案 → 随机种子"
+  }
+ ]
+}

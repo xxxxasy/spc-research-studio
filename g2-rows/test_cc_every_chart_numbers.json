@@ -1,0 +1,559 @@
+{
+ "test": "test_g2_cc_charts.py::test_cc_every_chart_numbers",
+ "rows": [
+  {
+   "ids": [
+    "F0499"
+   ],
+   "step": "看“控制图”下拉框（卡片选择器）里有哪些图",
+   "want": "24 种：['imr', 'mr', 'zmr', 'xbar_r', 'xbar_s', 'imr_r', 'imr_s', 'ewma', 'cusum', 'ma', 'p', 'np', 'u', 'c', 'laney_p', 'laney_u', 'g', 't', 't2', 'gv', 'np_sign', 'np_wilcoxon', 'run', 'pareto']",
+   "got": "['imr', 'mr', 'zmr', 'xbar_r', 'xbar_s', 'imr_r', 'imr_s', 'ewma', 'cusum', 'ma', 'p', 'np', 'u', 'c', 'laney_p', 'laney_u', 'g', 't', 't2', 'gv', 'np_sign', 'np_wilcoxon', 'run', 'pareto']",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0498",
+    "F0500"
+   ],
+   "step": "I-MR 图：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“I-MR 图（单值-移动极差）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--01-I-MR_图.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499"
+   ],
+   "step": "MR 图：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“MR 图（移动极差）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--02-MR_图.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "H103"
+   ],
+   "step": "MR 单图：看估计值表的“中心线”",
+   "want": "不把数据均值写成中心线（图上中心线是 MR̄）",
+   "got": "{'过程均值（不画在 MR 图上）': '10.00038', 'σ': '0.0504（MR̄ / 1.128）', '点数': '100', '一阶自相关': '0.0702'}",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0503",
+    "F0504"
+   ],
+   "step": "X̄-R 图（按批次分组）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“X̄-R 图（均值-极差）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--03-X_-R_图_按批次分组_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0503",
+    "F0505"
+   ],
+   "step": "X̄-R 图（每 5 行一个子组）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“X̄-R 图（均值-极差）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--04-X_-R_图_每_5_行一个子组_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499"
+   ],
+   "step": "X̄-S 图：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“X̄-S 图（均值-标准差）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--05-X_-S_图.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0507"
+   ],
+   "step": "X̄-R 图 · σ 用 rbar：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“X̄-R 图（均值-极差）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--06-X_-R_图_σ_用_rbar.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0507"
+   ],
+   "step": "X̄-R 图 · σ 用 sbar：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“X̄-R 图（均值-极差）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--07-X_-R_图_σ_用_sbar.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0507"
+   ],
+   "step": "X̄-R 图 · σ 用 pooled：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“X̄-R 图（均值-极差）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--08-X_-R_图_σ_用_pooled.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499",
+    "H105"
+   ],
+   "step": "I-MR-R 图（组间/组内）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“I-MR-R 图（组间/组内）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--09-I-MR-R_图_组间_组内_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499"
+   ],
+   "step": "I-MR-S 图（组间/组内）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“I-MR-S 图（组间/组内）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--10-I-MR-S_图_组间_组内_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0508",
+    "F0509",
+    "H100"
+   ],
+   "step": "Z-MR 图（每个品种各自估计 σ）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“Z-MR 图（标准化单值，多品种短批次）：多品种尺寸”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--11-Z-MR_图_每个品种各自估计_σ_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0509",
+    "H100"
+   ],
+   "step": "Z-MR 图（所有品种共用 σ）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“Z-MR 图（标准化单值，多品种短批次）：多品种尺寸”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--12-Z-MR_图_所有品种共用_σ_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0513",
+    "F0514"
+   ],
+   "step": "EWMA 图 λ=0.1 L=2.7：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“EWMA 图（指数加权移动平均）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--13-EWMA_图_λ_0.1_L_2.7.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0515",
+    "F0516",
+    "F0517",
+    "H104"
+   ],
+   "step": "CUSUM 图 k=0.5 h=4 FIR=0：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“CUSUM 图（表格累积和）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--14-CUSUM_图_k_0.5_h_4_FIR_0.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0517"
+   ],
+   "step": "CUSUM 图 FIR=0.5：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“CUSUM 图（表格累积和）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--15-CUSUM_图_FIR_0.5.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0518"
+   ],
+   "step": "MA 图 w=4：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“MA 图（移动平均）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--16-MA_图_w_4.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "H104"
+   ],
+   "step": "CUSUM：看结果里“K / H（数据单位）”和图上的 UCL",
+   "want": "同一单位（数据单位）：K = 0.5σ = 0.02519，H = 4σ = 0.2015 = 图上 UCL",
+   "got": "K / H = 0.0252 / 0.2014；UCL = 0.2014",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "H103"
+   ],
+   "step": "CUSUM：看估计值表的“中心线”",
+   "want": "C⁺/−C⁻ 图中心线是 0，表里不把数据均值写成“中心线（均值）”",
+   "got": "{'目标值 μ₀（CUSUM 图中心线为 0）': '10.00038'}",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0510",
+    "F0512"
+   ],
+   "step": "P 图（样本量列）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“P 图（不合格品率）：不合格数”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--17-P_图_样本量列_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0510",
+    "F0511"
+   ],
+   "step": "P 图（样本量固定 120）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“P 图（不合格品率）：不合格数”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--18-P_图_样本量固定_120_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499"
+   ],
+   "step": "U 图：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“U 图（单位缺陷数）：缺陷数”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--19-U_图.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499"
+   ],
+   "step": "C 图：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“C 图（缺陷数）：板缺陷数”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--20-C_图.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499"
+   ],
+   "step": "Laney P′ 图：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“Laney P′ 图（过度离散的不合格品率）：不合格数”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--21-Laney_P_图.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499"
+   ],
+   "step": "Laney U′ 图：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“Laney U′ 图（过度离散的单位缺陷数）：缺陷数”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--22-Laney_U_图.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499",
+    "H088"
+   ],
+   "step": "NP 图：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“NP 图（不合格品数）：不合格品数”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--23-NP_图.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0519",
+    "F0520",
+    "H086"
+   ],
+   "step": "G 图 概率限：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“G 图（两次稀有事件之间的数量）：间隔”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--24-G_图_概率限.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0520"
+   ],
+   "step": "G 图 Benneyan 3σ 限：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“G 图（两次稀有事件之间的数量）：间隔”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--25-G_图_Benneyan_3σ_限.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0519"
+   ],
+   "step": "G 图 输入是事件序号（自动相减再减 1）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“G 图（两次稀有事件之间的数量）：事件序号”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--26-G_图_输入是事件序号_自动相减再减_1_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0521",
+    "F0519"
+   ],
+   "step": "T 图 Weibull：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“T 图（两次稀有事件之间的时间）：间隔天数”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--27-T_图_Weibull.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0521"
+   ],
+   "step": "T 图 指数分布：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“T 图（两次稀有事件之间的时间）：间隔天数”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--28-T_图_指数分布.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0521"
+   ],
+   "step": "T 图 1/3.6 次幂变换后 I-MR：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“T 图（两次稀有事件之间的时间）：间隔天数”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--29-T_图_1_3.6_次幂变换后_I-MR.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "H102"
+   ],
+   "step": "G 图（概率限）：看“本图套用的判异规则”",
+   "want": "规则 1 写概率限，不写“3σ 控制限外”",
+   "got": "本图套用的判异规则：1. 1 个点超出概率控制限（几何分布，α = 0.0027）；2. 连续 8 点落在中心线同一侧（G 图只套用规则 1 和规则 2（同侧连串）；低于中心线的连串表示事件变频繁）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0501",
+    "F0502"
+   ],
+   "step": "Hotelling T² 图（不勾 |S|）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“Hotelling T² 图（多元子组）：x1、x2、x3”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--30-Hotelling_T²_图_不勾_S_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0502"
+   ],
+   "step": "Hotelling T² 图（勾选同时画 |S|）：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“Hotelling T² 图（多元子组）：x1、x2、x3”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--31-Hotelling_T²_图_勾选同时画_S_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499",
+    "H111"
+   ],
+   "step": "广义方差 |S| 图：读图上 CL / UCL，和 |Sᵢ| 的分布对照（20 组 × 5，p = 3，b₁ = 0.375）",
+   "want": "CL ≈ |Sᵢ| 的期望：mean|Sᵢ| = 0.3586（UCL 2.51，Alt 1985）或 b₁·|S_pooled| = 0.3486（UCL 2.441）",
+   "got": "图上 CL=0.3586、UCL=2.5102；|S_pooled| = 0.9297；20 个 |Sᵢ| 里有 13 个在中心线以下",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--32-广义方差图.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0522",
+    "F0523"
+   ],
+   "step": "符号控制图 θ₀=10：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“符号控制图（非参数）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--33-符号控制图_θ₀_10.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0522",
+    "F0523"
+   ],
+   "step": "Wilcoxon 符号秩控制图 θ₀=10：点“画控制图”，读图上标的 CL / UCL / LCL 和“项目 | 值”表",
+   "want": "与教科书公式一致（容差 0.3% 半宽）、标题写图名和列名",
+   "got": "标题“Wilcoxon 符号秩控制图（非参数）：直径”；全部一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--34-Wilcoxon_符号秩控制图_θ₀_10.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0499"
+   ],
+   "step": "运行图：读游程检验表",
+   "want": "观测 / 期望游程数和 p 值与 Swed–Eisenhart、Wallis–Moore 公式一致",
+   "got": "一致",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--35-运行图.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0546"
+   ],
+   "step": "运行图：点图右上角“导出 ▾”→ SVG",
+   "want": "下载一个 SVG，里面有这张图（中位线 CL）",
+   "got": "test_cc_every_chart_numbers-运行图-运行图.svg，31558 字节，含 CL=True",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0527",
+    "F0499"
+   ],
+   "step": "帕累托图，“累计超过多少后合并为其他”选 95%",
+   "want": "表格 [('划痕', 40.0), ('气泡', 25.0), ('缺角', 15.0), ('色差', 8.0), ('尺寸', 5.0), ('其他', 3.0)]",
+   "got": "[('划痕', 40.0), ('气泡', 25.0), ('缺角', 15.0), ('色差', 8.0), ('尺寸', 5.0), ('其他', 3.0)]",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--36-帕累托-95_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0527",
+    "F0499"
+   ],
+   "step": "帕累托图，“累计超过多少后合并为其他”选 90%",
+   "want": "表格 [('划痕', 40.0), ('气泡', 25.0), ('缺角', 15.0), ('色差', 8.0), ('其他', 8.0)]",
+   "got": "[('划痕', 40.0), ('气泡', 25.0), ('缺角', 15.0), ('色差', 8.0), ('其他', 8.0)]",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--37-帕累托-90_.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0527",
+    "F0499"
+   ],
+   "step": "帕累托图，“累计超过多少后合并为其他”选 不合并",
+   "want": "表格 [('划痕', 40.0), ('气泡', 25.0), ('缺角', 15.0), ('色差', 8.0), ('尺寸', 5.0), ('其他杂项', 3.0)]",
+   "got": "[('划痕', 40.0), ('气泡', 25.0), ('缺角', 15.0), ('色差', 8.0), ('尺寸', 5.0), ('其他杂项', 3.0)]",
+   "status": "通过",
+   "shot": "test_cc_every_chart_numbers--38-帕累托-不合并.png",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "H107"
+   ],
+   "step": "帕累托图：数据里有 4 行类别为空",
+   "want": "结果里说明空值没有计入（4 行）",
+   "got": "提到空值：True",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0545"
+   ],
+   "step": "帕累托图：导出 ▾ → SVG",
+   "want": "下载 SVG，里面有各类别名",
+   "got": "test_cc_every_chart_numbers-帕累托-帕累托图.svg，含“划痕”=True",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0526",
+    "H107"
+   ],
+   "step": "帕累托图：频数列选“次数”，只有 3 类",
+   "want": "不说“前 3 类……应优先处理”这种所有类都算关键的话",
+   "got": "智能解读\n说明\n按计算结果套用固定规则生成，不联网\n判断依据\n共 3 类，合计 102\n主要发现\n划痕：52（51%，累计 51%）\n气泡：30（29.4%，累计 80.4%）\n缺角：20（19.6%，累计 100%）\n注意事项\n帕累托图按频数排序；如果各类缺陷的损失差别很大，可以把“频数列”换成成本再画一次。\n下一步建议\n针对前几类做原因分析（鱼骨图、5 个为什么），改进后再画一次比较。\nAI ",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  },
+  {
+   "ids": [
+    "F0542",
+    "F0498"
+   ],
+   "step": "换成“重量”列再画 I-MR",
+   "want": "标题写“I-MR … 重量”，结果上方“本结果：”写数据集名和列",
+   "got": "标题“I-MR 图（单值-移动极差）：重量”；本结果：G2-zh-var-2024122401 · 重量 · I-MR 图（单值-移动极差）",
+   "status": "通过",
+   "shot": "",
+   "lang": "zh"
+  }
+ ]
+}

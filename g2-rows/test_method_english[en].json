@@ -1,0 +1,18 @@
+{
+ "test": "test_g2_method.py::test_method_english[en]",
+ "rows": [
+  {
+   "ids": [
+    "F0266",
+    "F0263",
+    "F0375"
+   ],
+   "step": "英文界面打开定义统计量页并验证默认公式",
+   "want": "没有残留中文（可见文字、属性、下拉选项）",
+   "got": "文字：[]；属性：[]；下拉：[]",
+   "status": "通过",
+   "shot": "test_method_english_en_--01-英文-方法页.png",
+   "lang": "en"
+  }
+ ]
+}
