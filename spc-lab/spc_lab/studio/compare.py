@@ -362,6 +362,46 @@ class _Draw:
             self.pos = self.pos[mask]
 
 
+class _DriftDraw:
+    """可选的慢漂移补偿（engine.drift.SlowBaseline）放进校准：白化空间的在控观测 → 原单位 → 过慢基线 → 再白化。
+    每条校准路径一条基线，从第一阶段均值出发，与监控时完全相同。"""
+
+    def __init__(self, inner: _Draw, base: Any, mu: np.ndarray, Lc: np.ndarray):
+        self.inner, self.base, self.mu, self.Lc, self.st = inner, base, mu, Lc, None
+
+    def start(self, n: int) -> None:
+        self.inner.start(n)
+        self.st = self.base.start(n)
+
+    def __call__(self, n: int) -> np.ndarray:
+        z = self.inner(n)
+        x = self.mu + z @ self.Lc.T
+        xc = self.base.step(self.st, x)
+        return np.linalg.solve(self.Lc, (xc - self.mu).T).T
+
+    def keep(self, mask: np.ndarray) -> None:
+        self.inner.keep(mask)
+        self.st = self.base.select(self.st, mask)
+
+
+def _drift_option(req: Dict[str, Any], cols: List[str]) -> Optional[Dict[str, Any]]:
+    """“慢漂移补偿”（可选，默认不用）：{"columns": [要补偿的列], "time_constant": T, "guard": G, "clip": c}。"""
+    d = req.get("drift")
+    if d in (None, "", False, {}):
+        return None
+    if not isinstance(d, dict):
+        raise InputError("慢漂移补偿的设置须是一个对象：要补偿的列、时间常数、保护期、截断", field="drift")
+    dc = d.get("columns") or []
+    if isinstance(dc, str):
+        dc = [dc]
+    if not isinstance(dc, list) or not dc or not all(isinstance(c, str) and c in cols for c in dc):
+        raise InputError("慢漂移补偿：请从已选的数值列里选要补偿的列", field="drift")
+    T = _num(d, "time_constant", 300.0, 2.0, 1e6, float, label="慢基线时间常数（采样点）")
+    G = _num(d, "guard", 60, 0, 100000, int, label="保护期（采样点）")
+    c = _num(d, "clip", 3.0, 0.5, 100.0, float, label="截断（第一阶段标准差的倍数）")
+    return {"columns": [c_ for c_ in cols if c_ in dc], "time_constant": T, "guard": G, "clip": c}
+
+
 class _ScoreState:
     """机器学习图在“异常分”这一层的状态：异常分按图的平滑系数做 EWMA（平滑 = 1 时就是异常分本身）。
     按第一阶段数据校准机器学习图时，用留出的第一阶段行的异常分（模型没见过的数据）重抽样喂给它。"""
@@ -462,6 +502,25 @@ def _calib_note(calib: str, phase1: int, target: float, block: float, rows: List
     return {"zh": zh, "en": en}
 
 
+def _drift_note(note: Dict[str, str], drift: Optional[Dict[str, Any]], rows: List[Dict[str, Any]]) -> Dict[str, str]:
+    if drift is None:
+        return note
+    cs = "、".join(drift["columns"])
+    zh = (f"已对「{cs}」做慢漂移补偿：每个变量一条只用过去数据的慢基线（时间常数 {drift['time_constant']:g} 个点、"
+          f"保护期 {drift['guard']} 个点、一次更新最多按 {drift['clip']:g} 个第一阶段标准差算），控制图看的是扣掉基线变化后的偏差；"
+          "校准路径经过同样的基线。时间常数要远大于故障形成的时间、远小于漂移的时间尺度，否则缓慢发展的故障会被当成漂移吸收。")
+    en = (f"Slow-drift compensation is on for {', '.join(drift['columns'])}: each variable has a causal slow baseline "
+          f"(time constant {drift['time_constant']:g} points, guard {drift['guard']} points, updates clipped at "
+          f"{drift['clip']:g} phase I SDs) and the charts monitor deviations from it; calibration paths go through the same "
+          "baseline. Choose a time constant much longer than faults take to develop and much shorter than the drift, or "
+          "slowly developing faults are absorbed as drift.")
+    if any(r.get("ml_holdout_rows") for r in rows):
+        zh += "机器学习图的控制限按留出第一阶段行的异常分校准，没有经过慢基线（第一阶段里基线不动，影响很小）。"
+        en += (" Machine-learning charts are calibrated on anomaly scores of held-out phase I rows without the baseline "
+               "(the baseline does not move within phase I, so the effect is small).")
+    return {"zh": note["zh"] + zh, "en": note["en"] + " " + en}
+
+
 def _label_vector(values: List[Any], normal: Optional[str]) -> np.ndarray:
     """把标签列转成 0（正常）/ 1（故障）。数值列：0 为正常；文字列：等于 normal 的为正常。"""
     out = np.zeros(len(values), dtype=int)
@@ -548,6 +607,19 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         except np.linalg.LinAlgError:
             raise InputError("第一阶段数据的协方差矩阵不可逆（变量之间完全相关或某列不变），请去掉多余的列")
         Z = np.linalg.solve(L, (X - mu).T).T     # 白化：在控时近似独立标准正态
+    drift = _drift_option(req, cols)
+    base = None
+    if drift is not None:
+        from ..engine.drift import SlowBaseline
+        sd1 = np.sqrt(np.diag(cov))
+        if not np.all(sd1 > 0):
+            raise InputError("慢漂移补偿：所选的列在第一阶段里没有波动")
+        base = SlowBaseline(mu, sd1, [c in drift["columns"] for c in cols], time_constant=drift["time_constant"],
+                            guard=drift["guard"], clip=drift["clip"])
+        Lc = np.linalg.cholesky(cov)
+        X = X.copy()
+        X[phase1:] = base.apply(X[phase1:])["corrected"]      # 只用过去的数据，基线不随报警重启
+        Z = np.linalg.solve(Lc, (X - mu).T).T
     process = ProcessSpec(dim=p) if p > 1 else ProcessSpec()
     charts = _charts(req, process)
     target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
@@ -601,7 +673,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
             train = x2[:n_tr]
         factory = _state_factory(chart, process, kind, R1, train)
         horizon = int(max(20 * target, 2000))
-        if calib == "simulated" and kind == "plain":
+        if calib == "simulated" and kind == "plain" and base is None:
             cal = calibrate_h(process, chart, target, n_cal, horizon, seed, ci)
         elif calib == "empirical" and kind == "ml":
             lib = factory(1).lib
@@ -614,6 +686,8 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         else:
             draw = _Draw(None if calib == "simulated" else (Z[:phase1] if Z.ndim == 2 else Z[:phase1, None]), p, block,
                          make_rng(seed, ci, PURPOSE["calibration"]))
+            if base is not None:
+                draw = _DriftDraw(draw, base, mu, Lc)
             cal = _calibrate_draws(factory, draw, M if use_std else None, target, n_cal, horizon, p == 1)
         h = cal["h"]
         st = run_with_restarts(chart, x_in, h, process, restart_after=[b for _, b in segs],
@@ -673,12 +747,12 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     out = {"mode": "labeled", "dataset": ds.name, "columns": cols, "label": lab_col, "n_rows": int(n),
            "dropped": dropped, "phase1": int(phase1), "target_arl0": target, "calibration": calib,
            "block": block if calib == "empirical" else None,
-           "calibration_note": _calib_note(calib, phase1, target, block, rows),
+           "calibration_note": _drift_note(_calib_note(calib, phase1, target, block, rows), drift, rows),
            "n_ic": int(ic_idx.size), "n_oc": int(oc_idx.size), "n_segments": len(segs), "lag1": lag1,
            "has_ml": any(c.type == "library" and c.library_chart().family == "ml" for c in charts),
            "segments": [[int(idx_orig[a]), int(idx_orig[b])] for a, b in segs][:200],
            "labels_stride": [int(v) for v in lab[::max(1, n // 2000)]],
-           "results": rows, "stats": stats_out, "cause_column": cause_col,
+           "results": rows, "stats": stats_out, "cause_column": cause_col, "drift": drift,
            "ci_note": {"zh": "95% 区间：误报率与故障点检出率用 Wilson 区间，故障段检出率用 Clopper–Pearson 精确区间，"
                              "平均延迟按故障段自助重抽样（2000 次）。相邻点的报警并不独立，点级区间偏窄，只作参考。",
                        "en": "95% intervals: Wilson for false-alarm and fault-point rates, Clopper–Pearson for the segment "
@@ -686,7 +760,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                              "neighbouring points are not independent, so point-level intervals are too narrow."},
            "config": {"dataset": ds.name, "columns": cols, "label": lab_col, "normal": req.get("normal"),
                       "phase1": int(phase1), "charts": [c.to_dict() for c in charts], "target_arl0": target,
-                      "calibration": calib, "block": block, "seed": seed}}
+                      "calibration": calib, "block": block, "seed": seed, "drift": drift}}
     out["interpretation"] = interpret.compare(out)
     return out
 
