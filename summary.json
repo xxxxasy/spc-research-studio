@@ -1,0 +1,1847 @@
+{
+ "meta": {
+  "run_number": "132",
+  "run_id": "51632145138",
+  "sha": "a83dc544a8614d3323b7e002f2853c412da9d007",
+  "ref": "claude/acceptance-int2",
+  "finished": "2026-12-24 17:25:17 UTC",
+  "totals": {
+   "通过": 11,
+   "有问题": 5,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_g2_cc_charts.py::test_cc_every_chart_numbers",
+   "title": "24 种控制图（含各图专用选项）逐个画：控制限与教科书公式一致，估计值表、解读、导出都在",
+   "status": "通过",
+   "duration_s": 50.21,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:46045/favicon.ico:0",
+     "url": "http://127.0.0.1:46045/"
+    }
+   ],
+   "screenshots": [
+    "test_cc_every_chart_numbers--01-I-MR_图.png",
+    "test_cc_every_chart_numbers--02-MR_图.png",
+    "test_cc_every_chart_numbers--03-X_-R_图_按批次分组_.png",
+    "test_cc_every_chart_numbers--04-X_-R_图_每_5_行一个子组_.png",
+    "test_cc_every_chart_numbers--05-X_-S_图.png",
+    "test_cc_every_chart_numbers--06-X_-R_图_σ_用_rbar.png",
+    "test_cc_every_chart_numbers--07-X_-R_图_σ_用_sbar.png",
+    "test_cc_every_chart_numbers--08-X_-R_图_σ_用_pooled.png",
+    "test_cc_every_chart_numbers--09-I-MR-R_图_组间_组内_.png",
+    "test_cc_every_chart_numbers--10-I-MR-S_图_组间_组内_.png",
+    "test_cc_every_chart_numbers--11-Z-MR_图_每个品种各自估计_σ_.png",
+    "test_cc_every_chart_numbers--12-Z-MR_图_所有品种共用_σ_.png",
+    "test_cc_every_chart_numbers--13-EWMA_图_λ_0.1_L_2.7.png",
+    "test_cc_every_chart_numbers--14-CUSUM_图_k_0.5_h_4_FIR_0.png",
+    "test_cc_every_chart_numbers--15-CUSUM_图_FIR_0.5.png",
+    "test_cc_every_chart_numbers--16-MA_图_w_4.png",
+    "test_cc_every_chart_numbers--17-P_图_样本量列_.png",
+    "test_cc_every_chart_numbers--18-P_图_样本量固定_120_.png",
+    "test_cc_every_chart_numbers--19-U_图.png",
+    "test_cc_every_chart_numbers--20-C_图.png",
+    "test_cc_every_chart_numbers--21-Laney_P_图.png",
+    "test_cc_every_chart_numbers--22-Laney_U_图.png",
+    "test_cc_every_chart_numbers--23-NP_图.png",
+    "test_cc_every_chart_numbers--24-G_图_概率限.png",
+    "test_cc_every_chart_numbers--25-G_图_Benneyan_3σ_限.png",
+    "test_cc_every_chart_numbers--26-G_图_输入是事件序号_自动相减再减_1_.png",
+    "test_cc_every_chart_numbers--27-T_图_Weibull.png",
+    "test_cc_every_chart_numbers--28-T_图_指数分布.png",
+    "test_cc_every_chart_numbers--29-T_图_1_3.6_次幂变换后_I-MR.png",
+    "test_cc_every_chart_numbers--30-Hotelling_T²_图_不勾_S_.png",
+    "test_cc_every_chart_numbers--31-Hotelling_T²_图_勾选同时画_S_.png",
+    "test_cc_every_chart_numbers--32-广义方差图.png",
+    "test_cc_every_chart_numbers--33-符号控制图_θ₀_10.png",
+    "test_cc_every_chart_numbers--34-Wilcoxon_符号秩控制图_θ₀_10.png",
+    "test_cc_every_chart_numbers--35-运行图.png",
+    "test_cc_every_chart_numbers--36-帕累托-95_.png",
+    "test_cc_every_chart_numbers--37-帕累托-90_.png",
+    "test_cc_every_chart_numbers--38-帕累托-不合并.png",
+    "test_cc_every_chart_numbers--39-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_cc_charts.py::test_cc_english_texts[en]",
+   "title": "英文界面：控制图页的可见文字、aria-label / title / placeholder、下拉选项、结果和解读里有没有残留中文",
+   "status": "有问题",
+   "duration_s": 15.65,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0499、F0542] 英文界面画 imr，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']\n  - [F0499、F0542] 英文界面画 xbar_r，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']\n  - [F0499、F0542] 英文界面画 ewma，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']\n  - [F0499、F0542] 英文界面画 cusum，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']\n  - [F0499、F0542] 英文界面画 p，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']\n  - [F0499、F0542] 英文界面画 g，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', 'Centre line 中位数 = 33.8468', '放大', 'Centre line 中位数']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']\n  - [F0499、F0542] 英文界面画 t，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', 'This result: G2-en-rare-2024122451 · 间隔天数 · T chart (time between rare events)', 'Centre line 中位数 = 21.7703', 'T chart (time between rare events): 间隔天数', '放大', 'Centre line 中位数']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']\n  - [F0499、F0542] 英文界面画 t2，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)', 'mlccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'mlccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'mlccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)']\n  - [F0499、F0542] 英文界面画 np_sign，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大', '第二阶段平均误报率（计入 θ₀ 的估计误差）', '0.0687（符号图只用到大小关系，对连续分布与分布无关）']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']\n  - [F0499、F0542] 英文界面画 run，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']\n  - [F0499、F0542] 英文界面画 pareto，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)', 'mlccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'mlccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'mlccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_cc_english_texts_en_--01-英文-imr.png",
+    "test_cc_english_texts_en_--02-英文-xbar_r.png",
+    "test_cc_english_texts_en_--03-英文-ewma.png",
+    "test_cc_english_texts_en_--04-英文-cusum.png",
+    "test_cc_english_texts_en_--05-英文-p.png",
+    "test_cc_english_texts_en_--06-英文-g.png",
+    "test_cc_english_texts_en_--07-英文-t.png",
+    "test_cc_english_texts_en_--08-英文-t2.png",
+    "test_cc_english_texts_en_--09-英文-np_sign.png",
+    "test_cc_english_texts_en_--10-英文-run.png",
+    "test_cc_english_texts_en_--11-英文-pareto.png",
+    "test_cc_english_texts_en_--12-结束.png"
+   ],
+   "checks": [
+    "[F0499、F0542] 英文界面画 imr，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']",
+    "[F0499、F0542] 英文界面画 xbar_r，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']",
+    "[F0499、F0542] 英文界面画 ewma，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']",
+    "[F0499、F0542] 英文界面画 cusum，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']",
+    "[F0499、F0542] 英文界面画 p，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']",
+    "[F0499、F0542] 英文界面画 g，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', 'Centre line 中位数 = 33.8468', '放大', 'Centre line 中位数']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']",
+    "[F0499、F0542] 英文界面画 t，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', 'This result: G2-en-rare-2024122451 · 间隔天数 · T chart (time between rare events)', 'Centre line 中位数 = 21.7703', 'T chart (time between rare events): 间隔天数', '放大', 'Centre line 中位数']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']",
+    "[F0499、F0542] 英文界面画 t2，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)', 'mlccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'mlccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'mlccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)']",
+    "[F0499、F0542] 英文界面画 np_sign，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大', '第二阶段平均误报率（计入 θ₀ 的估计误差）', '0.0687（符号图只用到大小关系，对连续分布与分布无关）']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']",
+    "[F0499、F0542] 英文界面画 run，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']",
+    "[F0499、F0542] 英文界面画 pareto，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)', 'mlccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'mlccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'mlccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_cc_history.py::test_cc_history_and_interactions",
+   "title": "质量控制图历史问题逐条重测，图上点击剔除 / 标注等交互",
+   "status": "通过",
+   "duration_s": 50.06,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"“用前几个点估计控制限”须在 2 到 25 之间\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"标准差估计为 0（数据全部相同？），无法画控制图\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"选的行里有 10000 个点，一张控制图最多画 5000 个点，没有替你截掉一部分。请在“只画这几行”里填要画的一段（例如第 5001 到第 10000 行，就是最近的 5000 个点），或者改用 X̄-R / X̄-S 图（每个子组算一个点）。\", \"field\": \"row_from\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"两次事件之间的时间须为正数（有 0 时可以加一个很小的数，或改用 G 图）\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    }
+   ],
+   "screenshots": [
+    "test_cc_history_and_interactions--01-H082-估限点数100.png",
+    "test_cc_history_and_interactions--02-H085-剔除后解读.png",
+    "test_cc_history_and_interactions--03-标注.png",
+    "test_cc_history_and_interactions--04-阶段列.png",
+    "test_cc_history_and_interactions--05-H115-给定参数.png",
+    "test_cc_history_and_interactions--06-H094.png",
+    "test_cc_history_and_interactions--07-H087.png",
+    "test_cc_history_and_interactions--08-H099-非参数.png",
+    "test_cc_history_and_interactions--09-宽1440.png",
+    "test_cc_history_and_interactions--10-宽1000.png",
+    "test_cc_history_and_interactions--11-宽760.png",
+    "test_cc_history_and_interactions--12-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意填错引起的 400 共 4 次，已按“预期”记入 allowed"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_cc_history.py::test_cc_ml_monitor_panel",
+   "title": "质量控制图页下方的“机器学习监控”：默认参数能跑、结果不被挤到左栏、参数框看得清、非法输入说人话、导出、神经网络 JSON 提示",
+   "status": "通过",
+   "duration_s": 13.72,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_cc_ml_monitor_panel--01-ML-参数区.png",
+    "test_cc_ml_monitor_panel--02-ML-结果.png",
+    "test_cc_ml_monitor_panel--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_cc_inputs.py::test_cc_bad_inputs",
+   "title": "质量控制图页每个输入框的非常规输入：报错说人话、贴在框旁、旧图标旧，合法边界值能算",
+   "status": "通过",
+   "duration_s": 229.28,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"子组大小须在 2–1000 之间\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"子组大小须在 2–1000 之间\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"子组大小须在 2–1000 之间\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"子组大小须为整数\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"子组大小须在 2–1000 之间\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"平滑系数 λ 须在 0.01–1 之间\", \"field\": \"lam\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"平滑系数 λ 须在 0.01–1 之间\", \"field\": \"lam\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"平滑系数 λ 须在 0.01–1 之间\", \"field\": \"lam\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"平滑系数 λ 须在 0.01–1 之间\", \"field\": \"lam\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"L 须在 0.5–6 之间\", \"field\": \"L\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"L 须在 0.5–6 之间\", \"field\": \"L\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"L 须在 0.5–6 之间\", \"field\": \"L\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"k 须在 0–3 之间\", \"field\": \"k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"k 须在 0–3 之间\", \"field\": \"k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"h 须在 0.5–20 之间\", \"field\": \"h\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"h 须在 0.5–20 之间\", \"field\": \"h\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"h 须在 0.5–20 之间\", \"field\": \"h\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"快速初始响应 FIR 须在 0–1 之间\", \"field\": \"fir\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"快速初始响应 FIR 须在 0–1 之间\", \"field\": \"fir\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"移动平均跨度须在 2–50 之间\", \"field\": \"span\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"移动平均跨度须为整数\", \"field\": \"span\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"移动平均跨度须在 2–50 之间\", \"field\": \"span\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"显著性水平 α 须大于 0、不超过 0.2\", \"field\": \"alpha\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"显著性水平 α 须大于 0、不超过 0.2\", \"field\": \"alpha\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"显著性水平 α 须大于 0、不超过 0.2\", \"field\": \"alpha\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"λ 须在 −5 到 5 之间\", \"field\": \"lambda\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"λ 须在 −5 到 5 之间\", \"field\": \"lambda\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"λ 须在 −5 到 5 之间\", \"field\": \"lambda\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"λ 须在 −5 到 5 之间\", \"field\": \"lambda\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"用于估计控制限的点数（子组数）须在 2–5000 之间\", \"field\": \"phase1\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"用于估计控制限的点数（子组数）须在 2–5000 之间\", \"field\": \"phase1\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"用于估计控制限的点数（子组数）须在 2–5000 之间\", \"field\": \"phase1\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"用于估计控制限的点数（子组数）须为整数\", \"field\": \"phase1\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"用于估计控制限的点数（子组数）须在 2–5000 之间\", \"field\": \"phase1\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"从第几行须在 1–100 之间\", \"field\": \"row_from\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"从第几行须在 1–100 之间\", \"field\": \"row_from\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"从第几行须为整数\", \"field\": \"row_from\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"从第几行须在 1–100 之间\", \"field\": \"row_from\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"到第几行须在 1–100 之间\", \"field\": \"row_to\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"“到第几行”（5）不能小于“从第几行”（20）\", \"field\": \"row_to\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"到第几行须为整数\", \"field\": \"row_to\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"剔除的点只能写点的序号，如 3, 7-9\", \"field\": \"exclude\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"剔除的点只能写点的序号，如 3, 7-9\", \"field\": \"exclude\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"剔除的点 999 超出范围：图上共 100 个点，序号须在 1–100 之间（从 1 数）\", \"field\": \"exclude\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"剔除之后用来估计控制限的点只剩 0 个，至少需要 2 个\", \"field\": \"exclude\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"自动剔除轮数须在 0–20 之间\", \"field\": \"auto_exclude\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"自动剔除轮数须在 0–20 之间\", \"field\": \"auto_exclude\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"自动剔除轮数须为整数\", \"field\": \"auto_exclude\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"已知标准差须大于 0\", \"field\": \"sigma\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"已知标准差须大于 0\", \"field\": \"sigma\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"样本量须在 1–10 亿 之间\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"样本量须在 1–10 亿 之间\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"样本量须为整数\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"不合格品数不能大于样本量\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"已知不合格品率 p₀须在 0 和 1 之间（不含 0 和 1）\", \"field\": \"p0\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"已知不合格品率 p₀须在 0 和 1 之间（不含 0 和 1）\", \"field\": \"p0\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"已知不合格品率 p₀须在 0 和 1 之间（不含 0 和 1）\", \"field\": \"p0\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"规则 1 的 σ 倍数须在 0.1 到 6 之间\", \"field\": \"R1_k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 1 的 σ 倍数须在 0.1 到 6 之间\", \"field\": \"R1_k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 1 的 σ 倍数须在 0.1 到 6 之间\", \"field\": \"R1_k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"规则 1 的 σ 倍数须在 0.1 到 6 之间\", \"field\": \"R1_k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 1 的 σ 倍数须在 0.1 到 6 之间\", \"field\": \"R1_k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"规则 1 的 σ 倍数须在 0.1 到 6 之间\", \"field\": \"R1_k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 1 的 σ 倍数须在 0.1 到 6 之间\", \"field\": \"R1_k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 1 的 σ 倍数须在 0.1 到 6 之间\", \"field\": \"R1_k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"规则 1 的 σ 倍数须在 0.1 到 6 之间\", \"field\": \"R1_k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 1 的 σ 倍数须在 0.1 到 6 之间\", \"field\": \"R1_k\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"规则 2 的点数须为 1 到 50 的整数\", \"field\": \"R2_n\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 2 的点数须为 1 到 50 的整数\", \"field\": \"R2_n\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 2 的点数须为 1 到 50 的整数\", \"field\": \"R2_n\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"规则 2 的点数须为 1 到 50 的整数\", \"field\": \"R2_n\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 2 的点数须为 1 到 50 的整数\", \"field\": \"R2_n\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"规则 2 的点数须为 1 到 50 的整数\", \"field\": \"R2_n\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 2 的点数须为 1 到 50 的整数\", \"field\": \"R2_n\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 2 的点数须为 1 到 50 的整数\", \"field\": \"R2_n\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/chart {\"error\": \"规则 2 的点数须为 1 到 50 的整数\", \"field\": \"R2_n\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/stats/rules_arl {\"error\": \"规则 2 的点数须为 1 到 50 的整数\", \"field\": \"R2_n\"}",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/chart:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/stats/rules_arl:0",
+     "url": "http://127.0.0.1:46045/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    }
+   ],
+   "screenshots": [
+    "test_cc_bad_inputs--01-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意填错引起的 400 共 77 次，已按“预期”记入 allowed"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_design.py::test_nn_structure_editor",
+   "title": "神经网络结构页：模板、参数个数（自己算）、增删层、撤销重做、任务、窗口和变量个数的非法值、改层参数、残差连接",
+   "status": "通过",
+   "duration_s": 48.71,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_nn_structure_editor--01-模板-mlp_ae.png",
+    "test_nn_structure_editor--02-模板-cnn_ae.png",
+    "test_nn_structure_editor--03-模板-lstm_pred.png",
+    "test_nn_structure_editor--04-改激活函数.png",
+    "test_nn_structure_editor--05-760-每层表.png",
+    "test_nn_structure_editor--06-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_design.py::test_nn_train_export",
+   "title": "神经网络：模拟过程训练并校准（ARL₀ 核对）、非法训练参数、改结构标旧、送到模拟页、复制设置、导出 8 种、导入 JSON",
+   "status": "通过",
+   "duration_s": 67.95,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"训练样本数须在 20–10 万 之间\", \"field\": \"n_train\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"训练样本 N 须在 50–5000 之间\", \"field\": \"n_train\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"训练样本数须在 20–10 万 之间\", \"field\": \"n_train\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"训练样本数须在 20–10 万 之间\", \"field\": \"n_train\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"训练样本 N 须在 50–5000 之间\", \"field\": \"n_train\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"训练轮数须在 1–5000 之间\", \"field\": \"epochs\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"最多训练轮数须在 1–200 之间\", \"field\": \"epochs\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"训练轮数须在 1–5000 之间\", \"field\": \"epochs\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"训练轮数须在 1–5000 之间\", \"field\": \"epochs\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"训练轮数须在 1–5000 之间\", \"field\": \"epochs\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"学习率须大于 0、不超过 1\", \"field\": \"lr\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"批大小须在 2–4096 之间\", \"field\": \"batch\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"小批量大小须在 4–1024 之间\", \"field\": \"batch\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"批大小须在 2–4096 之间\", \"field\": \"batch\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"批大小须在 2–4096 之间\", \"field\": \"batch\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/validate {\"error\": \"批大小须在 2–4096 之间\", \"field\": \"batch\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"早停耐心须在 1–500 之间\", \"field\": \"patience\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"权重衰减须在 0–1 之间\", \"field\": \"weight_decay\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"EWMA 平滑 λ 须在 0.01–1 之间\", \"field\": \"smooth\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"EWMA 平滑 λ 须在 0.01–1 之间\", \"field\": \"smooth\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"目标 ARL₀ 须在 10–2000 之间\", \"field\": \"target_arl0\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"随机种子须在 0–100 万 之间\", \"field\": \"seed\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"自相关系数 φ 须在 -0.99–0.99 之间\", \"field\": \"phi\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"故障开始点 τ 须在 1–10 万 之间\", \"field\": \"tau\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"序列长度须在 50–5000 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/validate:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    }
+   ],
+   "screenshots": [
+    "test_nn_train_export--01-训练结果.png",
+    "test_nn_train_export--02-改结构后.png",
+    "test_nn_train_export--03-送到模拟页.png",
+    "test_nn_train_export--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意填错引起的 400 共 25 次，已按“预期”记入 allowed"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_design.py::test_nn_dataset",
+   "title": "神经网络：用数据集训练（第一列是序号、第二列是时间，默认不该勾它们）、第一阶段行数和训练比例、非法值",
+   "status": "有问题",
+   "duration_s": 17.86,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0408] 第一阶段行数填“400”后训练：应 报中文错（说清范围）；实际 报错=False：完成。"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"第一阶段的点数（子组数）须在 20–400 之间\", \"field\": \"phase1\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"训练集比例须在 0.3–0.9 之间\", \"field\": \"train_frac\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/nn/train {\"error\": \"训练集比例须在 0.3–0.9 之间\", \"field\": \"train_frac\"}",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/nn/train:0",
+     "url": "http://127.0.0.1:46045/#nn",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    }
+   ],
+   "screenshots": [
+    "test_nn_dataset--01-数据集-默认列.png",
+    "test_nn_dataset--02-数据集-训练结果.png",
+    "test_nn_dataset--03-结束.png"
+   ],
+   "checks": [
+    "[F0408] 第一阶段行数填“400”后训练：应 报中文错（说清范围）；实际 报错=False：完成。"
+   ],
+   "notes": [
+    "故意填错引起的 400 共 3 次，已按“预期”记入 allowed"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_design.py::test_explainability",
+   "title": "可解释性设计：统计量下拉、检查可分解性、数据集模式默认勾选的列、二次型 / MYT 分解和 numpy 对照、可解释模型、本机统计量面板",
+   "status": "通过",
+   "duration_s": 13.5,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/interpret/decompose {\"error\": \"变量顺序须列出全部变量\"}",
+     "url": "http://127.0.0.1:46045/#explain",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/interpret/model {\"error\": \"训练轮数须为整数\"}",
+     "url": "http://127.0.0.1:46045/#explain",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/interpret/decompose:0",
+     "url": "http://127.0.0.1:46045/#explain",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/interpret/model:0",
+     "url": "http://127.0.0.1:46045/#explain",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    }
+   ],
+   "screenshots": [
+    "test_explainability--01-检查-T2.png",
+    "test_explainability--02-检查-MAX.png",
+    "test_explainability--03-可解释-默认列.png",
+    "test_explainability--04-二次型分解.png",
+    "test_explainability--05-MYT_分解.png",
+    "test_explainability--06-模型-attn_pred.png",
+    "test_explainability--07-模型-sparse_ae.png",
+    "test_explainability--08-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意填错引起的 400 共 2 次，已按“预期”记入 allowed"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_design.py::test_optimization",
+   "title": "优化设计：EWMA / CUSUM 统计设计（马尔可夫链自己重算）、蒙特卡洛核对、区间平均、经济设计（Lorenzen–Vance 自己算）、约束、非法输入、旧结果",
+   "status": "通过",
+   "duration_s": 66.41,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_optimization--01-EWMA统计设计.png",
+    "test_optimization--02-蒙特卡洛核对.png",
+    "test_optimization--03-偏移上限非法.png",
+    "test_optimization--04-CUSUM统计设计.png",
+    "test_optimization--05-X_经济设计.png",
+    "test_optimization--06-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_design.py::test_design_pages_english[en]",
+   "title": "英文界面：神经网络结构、可解释性设计、优化设计三页的可见文字、aria-label/title/placeholder 残留中文",
+   "status": "有问题",
+   "duration_s": 7.1,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0388、F0419] 英文界面打开“神经网络结构”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '放大']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉：[]\n  - [F0430、F0431] 英文界面打开“可解释性设计”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '这台电脑上还没有带诊断功能的统计量。把你的统计量插件放进本机插件文件夹，再到“方法设计”页点“重新读取插件”。插件文件夹： /tmp/spc-e2e-home-']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']；下拉：[]\n  - [F0564、F0597] 英文界面打开“优化设计”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '所有计算在本机 Python 完成，不调用任何网络服务。ARL 用 Brook–Evans 马尔可夫链计算（和常见文献表格一致），可勾选蒙特卡洛核对。不满足 A']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']；下拉：[]"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_design_pages_english_en_--01-英文-神经网络结构.png",
+    "test_design_pages_english_en_--02-英文-可解释性设计.png",
+    "test_design_pages_english_en_--03-英文-优化设计.png",
+    "test_design_pages_english_en_--04-结束.png"
+   ],
+   "checks": [
+    "[F0388、F0419] 英文界面打开“神经网络结构”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '放大']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉：[]",
+    "[F0430、F0431] 英文界面打开“可解释性设计”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '这台电脑上还没有带诊断功能的统计量。把你的统计量插件放进本机插件文件夹，再到“方法设计”页点“重新读取插件”。插件文件夹： /tmp/spc-e2e-home-']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']；下拉：[]",
+    "[F0564、F0597] 英文界面打开“优化设计”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '所有计算在本机 Python 完成，不调用任何网络服务。ARL 用 Brook–Evans 马尔可夫链计算（和常见文献表格一致），可勾选蒙特卡洛核对。不满足 A']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']；下拉：[]"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_method.py::test_method_define_validate_save",
+   "title": "定义统计量：公式 / 代码验证（在控分布对照理论值）、非常规输入、参数表、保存、编辑、方法章节、去做校准、删除、插件",
+   "status": "有问题",
+   "duration_s": 26.93,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0246] 名称清空后点“保存到控制图库”：应 中文报错“请填写名称”之类，不保存；实际 报错=False：已保存到控制图库：“我的统计量”。现在可以在“模拟”“多图对比”“偏移扫描”里选它。"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/method/validate {\"error\": \"变量个数 须为 1–20 之间的整数\", \"field\": \"dim\"}",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/method/validate {\"error\": \"变量个数 须为 1–20 之间的整数\", \"field\": \"dim\"}",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/method/validate {\"error\": \"变量个数 须为 1–20 之间的整数\", \"field\": \"dim\"}",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/method/validate:0",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/method/validate:0",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/method/validate:0",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    }
+   ],
+   "screenshots": [
+    "test_method_define_validate_save--01-方法-验证.png",
+    "test_method_define_validate_save--02-去校准.png",
+    "test_method_define_validate_save--03-结束.png"
+   ],
+   "checks": [
+    "[F0246] 名称清空后点“保存到控制图库”：应 中文报错“请填写名称”之类，不保存；实际 报错=False：已保存到控制图库：“我的统计量”。现在可以在“模拟”“多图对比”“偏移扫描”里选它。"
+   ],
+   "notes": [
+    "故意填错引起的 400 共 3 次，已按“预期”记入 allowed"
+   ],
+   "dialogs": [
+    "confirm: 删除“<b>G2 测试统计量</b>”？删除后它不再出现在控制图库里（已完成的结果不受影响）。",
+    "confirm: 重新读取会运行插件文件夹里全部插件的代码。插件会在你的电脑上运行代码，只导入你信任的来源。要继续吗？",
+    "alert: 这个 zip 里没有找到插件的 __init__.py，不能作为插件导入。",
+    "confirm: 插件会在你的电脑上运行代码，只导入你信任的来源。\n\n插件名：g2_empty_plugin\n文件（1，其中 Python 文件 1）：\n  g2_empty_plugin/__init__.py\n\n确定要导入并运行这个插件吗？（g2_empty_plugin.zip）",
+    "confirm: 插件会在你的电脑上运行代码，只导入你信任的来源。\n\n插件名：g2_empty_plugin\n文件（1，其中 Python 文件 1）：\n  g2_empty_plugin/__init__.py\n\n确定要导入并运行这个插件吗？（g2_empty_plugin.zip）",
+    "confirm: 本机已经有同名插件“g2_empty_plugin”。要用这个 zip 覆盖它吗？点“取消”则保留原来的插件、不导入。"
+   ]
+  },
+  {
+   "name": "test_g2_method.py::test_method_ai_generate_and_upload",
+   "title": "AI 生成代码（模拟 AI）：配置 / 测试连接、生成、采用参数建议、多轮试运行、失败时看原始回复、从文件定义统计量",
+   "status": "通过",
+   "duration_s": 23.65,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_method_ai_generate_and_upload--01-AI生成.png",
+    "test_method_ai_generate_and_upload--02-从文件定义.png",
+    "test_method_ai_generate_and_upload--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_method.py::test_method_repro_paper",
+   "title": "复现论文：粘贴论文文字 → 按规则提取 / 模拟 AI 提取 → 核对表单 → 方案 → 运行 → 和文献 ARL 对照 → 容差 → 导出 → 知识卡片",
+   "status": "通过",
+   "duration_s": 24.92,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/repro/extract {\"error\": \"最多发送的字数须在 2000–80000 之间\", \"field\": \"budget\"}",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/repro/extract {\"error\": \"最多发送的字数须在 2000–80000 之间\", \"field\": \"budget\"}",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/repro/compare {\"error\": \"对照容差须在 0.1–100（%）之间；空着则按默认 5% 对照\", \"field\": \"tolerance_pct\"}",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:46045/api/repro/compare {\"error\": \"对照容差须在 0.1–100（%）之间；空着则按默认 5% 对照\", \"field\": \"tolerance_pct\"}",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/repro/extract:0",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/repro/extract:0",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/repro/compare:0",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:46045/api/repro/compare:0",
+     "url": "http://127.0.0.1:46045/#method",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）"
+    }
+   ],
+   "screenshots": [
+    "test_method_repro_paper--01-复现-表单.png",
+    "test_method_repro_paper--02-复现-结果.png",
+    "test_method_repro_paper--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "故意填错引起的 400 共 4 次，已按“预期”记入 allowed"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_method.py::test_method_roadmap",
+   "title": "流程图与技术路线图：从方法设计生成、选中节点 / 箭头 / 泳道改属性、增删、连线、整理布局、撤销重做、导出 draw.io / PPT / SVG",
+   "status": "通过",
+   "duration_s": 9.05,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_method_roadmap--01-路线图-生成.png",
+    "test_method_roadmap--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g2_method.py::test_method_english[en]",
+   "title": "英文界面：定义统计量 / 复现论文页（含路线图面板）的可见文字、aria-label/title/placeholder、下拉选项",
+   "status": "有问题",
+   "duration_s": 3.02,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0266、F0263、F0375] 英文界面打开定义统计量页并验证默认公式：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '上传 PDF、Word（.docx）、LaTeX（.tex）、Markdown 或纯文本，可再加最多 3 张附图（PNG / JPEG）。文件只在本机读取文字；', '选择文件', '公式', '代码', '报警方向', '其他 OpenAI 兼容接口，模型 fake-model。只把这里的说明、公式、参数（和你上传的文件片段）发给你自己的 AI 接口。', '每行一个赋值，最后一行 stat = …。名字_prev 表示上一时刻的值；param 名字 = 默认值 声明参数，init 名字 = 初值 设初值（缺省 0）', '# 平滑系数 λ', '你添加或改过的参数标为“我添加的”，AI 不会改动或删除它们；AI 对它们的不同意见显示在表格下面，按“采用”才生效。公式里用 param 声明的参数会自动出现', '参数名', '默认值', '+ 添加参数', '验证（试运行）']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=粘贴统计量的定义、研究方案或论文文字……', 'placeholder=例如：对小幅均值偏移更敏感的加权统计量，残差大时自动加大平滑系数', 'placeholder=例如：λ 在 0.05–0"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_method_english_en_--01-英文-方法页.png",
+    "test_method_english_en_--02-结束.png"
+   ],
+   "checks": [
+    "[F0266、F0263、F0375] 英文界面打开定义统计量页并验证默认公式：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '上传 PDF、Word（.docx）、LaTeX（.tex）、Markdown 或纯文本，可再加最多 3 张附图（PNG / JPEG）。文件只在本机读取文字；', '选择文件', '公式', '代码', '报警方向', '其他 OpenAI 兼容接口，模型 fake-model。只把这里的说明、公式、参数（和你上传的文件片段）发给你自己的 AI 接口。', '每行一个赋值，最后一行 stat = …。名字_prev 表示上一时刻的值；param 名字 = 默认值 声明参数，init 名字 = 初值 设初值（缺省 0）', '# 平滑系数 λ', '你添加或改过的参数标为“我添加的”，AI 不会改动或删除它们；AI 对它们的不同意见显示在表格下面，按“采用”才生效。公式里用 param 声明的参数会自动出现', '参数名', '默认值', '+ 添加参数', '验证（试运行）']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=粘贴统计量的定义、研究方案或论文文字……', 'placeholder=例如：对小幅均值偏移更敏感的加权统计量，残差大时自动加大平滑系数', 'placeholder=例如：λ 在 0.05–0"
+   ],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}

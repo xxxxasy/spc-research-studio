@@ -1,0 +1,99 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 111 items / 95 deselected / 16 selected
+
+tests_e2e/test_g2_cc_charts.py::test_cc_every_chart_numbers PASSED       [  6%]
+tests_e2e/test_g2_cc_charts.py::test_cc_english_texts[en] PASSED         [ 12%]
+tests_e2e/test_g2_cc_charts.py::test_cc_english_texts[en] ERROR          [ 12%]
+tests_e2e/test_g2_cc_history.py::test_cc_history_and_interactions PASSED [ 18%]
+tests_e2e/test_g2_cc_history.py::test_cc_ml_monitor_panel PASSED         [ 25%]
+tests_e2e/test_g2_cc_inputs.py::test_cc_bad_inputs PASSED                [ 31%]
+tests_e2e/test_g2_design.py::test_nn_structure_editor PASSED             [ 37%]
+tests_e2e/test_g2_design.py::test_nn_train_export PASSED                 [ 43%]
+tests_e2e/test_g2_design.py::test_nn_dataset PASSED                      [ 50%]
+tests_e2e/test_g2_design.py::test_nn_dataset ERROR                       [ 50%]
+tests_e2e/test_g2_design.py::test_explainability PASSED                  [ 56%]
+tests_e2e/test_g2_design.py::test_optimization PASSED                    [ 62%]
+tests_e2e/test_g2_design.py::test_design_pages_english[en] PASSED        [ 68%]
+tests_e2e/test_g2_design.py::test_design_pages_english[en] ERROR         [ 68%]
+tests_e2e/test_g2_method.py::test_method_define_validate_save PASSED     [ 75%]
+tests_e2e/test_g2_method.py::test_method_define_validate_save ERROR      [ 75%]
+tests_e2e/test_g2_method.py::test_method_ai_generate_and_upload PASSED   [ 81%]
+tests_e2e/test_g2_method.py::test_method_repro_paper PASSED              [ 87%]
+tests_e2e/test_g2_method.py::test_method_roadmap PASSED                  [ 93%]
+tests_e2e/test_g2_method.py::test_method_english[en] PASSED              [100%]
+tests_e2e/test_g2_method.py::test_method_english[en] ERROR               [100%]
+
+==================================== ERRORS ====================================
+________________ ERROR at teardown of test_cc_english_texts[en] ________________
+检查没通过：
+  - [F0499、F0542] 英文界面画 imr，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 xbar_r，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 ewma，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 cusum，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 p，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 g，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', 'Centre line 中位数 = 33.8468', '放大', 'Centre line 中位数']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 t，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', 'This result: G2-en-rare-2024122451 · 间隔天数 · T chart (time between rare events)', 'Centre line 中位数 = 21.7703', 'T chart (time between rare events): 间隔天数', '放大', 'Centre line 中位数']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 t2，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)', 'mlccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'mlccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'mlccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)']
+  - [F0499、F0542] 英文界面画 np_sign，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大', '第二阶段平均误报率（计入 θ₀ 的估计误差）', '0.0687（符号图只用到大小关系，对连续分布与分布无关）']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 run，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 pareto，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)', 'mlccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'mlccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'mlccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)']
+_____________________ ERROR at teardown of test_nn_dataset _____________________
+检查没通过：
+  - [F0408] 第一阶段行数填“400”后训练：应 报中文错（说清范围）；实际 报错=False：完成。
+______________ ERROR at teardown of test_design_pages_english[en] ______________
+检查没通过：
+  - [F0388、F0419] 英文界面打开“神经网络结构”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '放大']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉：[]
+  - [F0430、F0431] 英文界面打开“可解释性设计”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '这台电脑上还没有带诊断功能的统计量。把你的统计量插件放进本机插件文件夹，再到“方法设计”页点“重新读取插件”。插件文件夹： /tmp/spc-e2e-home-']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']；下拉：[]
+  - [F0564、F0597] 英文界面打开“优化设计”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '所有计算在本机 Python 完成，不调用任何网络服务。ARL 用 Brook–Evans 马尔可夫链计算（和常见文献表格一致），可勾选蒙特卡洛核对。不满足 A']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']；下拉：[]
+____________ ERROR at teardown of test_method_define_validate_save _____________
+检查没通过：
+  - [F0246] 名称清空后点“保存到控制图库”：应 中文报错“请填写名称”之类，不保存；实际 报错=False：已保存到控制图库：“我的统计量”。现在可以在“模拟”“多图对比”“偏移扫描”里选它。
+_________________ ERROR at teardown of test_method_english[en] _________________
+检查没通过：
+  - [F0266、F0263、F0375] 英文界面打开定义统计量页并验证默认公式：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '上传 PDF、Word（.docx）、LaTeX（.tex）、Markdown 或纯文本，可再加最多 3 张附图（PNG / JPEG）。文件只在本机读取文字；', '选择文件', '公式', '代码', '报警方向', '其他 OpenAI 兼容接口，模型 fake-model。只把这里的说明、公式、参数（和你上传的文件片段）发给你自己的 AI 接口。', '每行一个赋值，最后一行 stat = …。名字_prev 表示上一时刻的值；param 名字 = 默认值 声明参数，init 名字 = 初值 设初值（缺省 0）', '# 平滑系数 λ', '你添加或改过的参数标为“我添加的”，AI 不会改动或删除它们；AI 对它们的不同意见显示在表格下面，按“采用”才生效。公式里用 param 声明的参数会自动出现', '参数名', '默认值', '+ 添加参数', '验证（试运行）']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=粘贴统计量的定义、研究方案或论文文字……', 'placeholder=例如：对小幅均值偏移更敏感的加权统计量，残差大时自动加大平滑系数', 'placeholder=例如：λ 在 0.05–0
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g2_cc_charts.py::test_cc_every_chart_numbers
+PASSED tests_e2e/test_g2_cc_charts.py::test_cc_english_texts[en]
+PASSED tests_e2e/test_g2_cc_history.py::test_cc_history_and_interactions
+PASSED tests_e2e/test_g2_cc_history.py::test_cc_ml_monitor_panel
+PASSED tests_e2e/test_g2_cc_inputs.py::test_cc_bad_inputs
+PASSED tests_e2e/test_g2_design.py::test_nn_structure_editor
+PASSED tests_e2e/test_g2_design.py::test_nn_train_export
+PASSED tests_e2e/test_g2_design.py::test_nn_dataset
+PASSED tests_e2e/test_g2_design.py::test_explainability
+PASSED tests_e2e/test_g2_design.py::test_optimization
+PASSED tests_e2e/test_g2_design.py::test_design_pages_english[en]
+PASSED tests_e2e/test_g2_method.py::test_method_define_validate_save
+PASSED tests_e2e/test_g2_method.py::test_method_ai_generate_and_upload
+PASSED tests_e2e/test_g2_method.py::test_method_repro_paper
+PASSED tests_e2e/test_g2_method.py::test_method_roadmap
+PASSED tests_e2e/test_g2_method.py::test_method_english[en]
+ERROR tests_e2e/test_g2_cc_charts.py::test_cc_english_texts[en] - Failed: 检查没通过：
+  - [F0499、F0542] 英文界面画 imr，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 xbar_r，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 ewma，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 cusum，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 p，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 g，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', 'Centre line 中位数 = 33.8468', '放大', 'Centre line 中位数']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 t，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', 'This result: G2-en-rare-2024122451 · 间隔天数 · T chart (time between rare events)', 'Centre line 中位数 = 21.7703', 'T chart (time between rare events): 间隔天数', '放大', 'Centre line 中位数']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 t2，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)', 'mlccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'mlccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'mlccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)']
+  - [F0499、F0542] 英文界面画 np_sign，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大', '第二阶段平均误报率（计入 θ₀ 的估计误差）', '0.0687（符号图只用到大小关系，对连续分布与分布无关）']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 run，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)']
+  - [F0499、F0542] 英文界面画 pareto，查本页文字：应 没有残留中文（数据里的中文列名、类别、数据集名除外）；实际 可见文字里的中文：['一键导出本页全部图表和数据', '含 PDF', '放大']；aria-label/title/placeholder 里的中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉选项里的中文：['ccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'ccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'ccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)', 'ccDs: 内置：标准电阻 5 年漂移（NIST 实测） (1000 rows)', 'ccDs: 内置：光刻线宽（NIST 实测） (450 rows)', 'mlccDs: 示例（模拟）：三变量过程，带故障标签 (1200 rows)', 'mlccDs: 示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次 (90 rows)', 'mlccDs: 示例（模拟）：收率试验，温度 × 催化剂 (24 rows)']
+ERROR tests_e2e/test_g2_design.py::test_nn_dataset - Failed: 检查没通过：
+  - [F0408] 第一阶段行数填“400”后训练：应 报中文错（说清范围）；实际 报错=False：完成。
+ERROR tests_e2e/test_g2_design.py::test_design_pages_english[en] - Failed: 检查没通过：
+  - [F0388、F0419] 英文界面打开“神经网络结构”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '放大']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']；下拉：[]
+  - [F0430、F0431] 英文界面打开“可解释性设计”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '这台电脑上还没有带诊断功能的统计量。把你的统计量插件放进本机插件文件夹，再到“方法设计”页点“重新读取插件”。插件文件夹： /tmp/spc-e2e-home-']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']；下拉：[]
+  - [F0564、F0597] 英文界面打开“优化设计”页：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '所有计算在本机 Python 完成，不调用任何网络服务。ARL 用 Brook–Evans 马尔可夫链计算（和常见文献表格一致），可勾选蒙特卡洛核对。不满足 A']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']；下拉：[]
+ERROR tests_e2e/test_g2_method.py::test_method_define_validate_save - Failed: 检查没通过：
+  - [F0246] 名称清空后点“保存到控制图库”：应 中文报错“请填写名称”之类，不保存；实际 报错=False：已保存到控制图库：“我的统计量”。现在可以在“模拟”“多图对比”“偏移扫描”里选它。
+ERROR tests_e2e/test_g2_method.py::test_method_english[en] - Failed: 检查没通过：
+  - [F0266、F0263、F0375] 英文界面打开定义统计量页并验证默认公式：应 没有残留中文（可见文字、属性、下拉选项）；实际 文字：['一键导出本页全部图表和数据', '含 PDF', '上传 PDF、Word（.docx）、LaTeX（.tex）、Markdown 或纯文本，可再加最多 3 张附图（PNG / JPEG）。文件只在本机读取文字；', '选择文件', '公式', '代码', '报警方向', '其他 OpenAI 兼容接口，模型 fake-model。只把这里的说明、公式、参数（和你上传的文件片段）发给你自己的 AI 接口。', '每行一个赋值，最后一行 stat = …。名字_prev 表示上一时刻的值；param 名字 = 默认值 声明参数，init 名字 = 初值 设初值（缺省 0）', '# 平滑系数 λ', '你添加或改过的参数标为“我添加的”，AI 不会改动或删除它们；AI 对它们的不同意见显示在表格下面，按“采用”才生效。公式里用 param 声明的参数会自动出现', '参数名', '默认值', '+ 添加参数', '验证（试运行）']；属性：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=粘贴统计量的定义、研究方案或论文文字……', 'placeholder=例如：对小幅均值偏移更敏感的加权统计量，残差大时自动加大平滑系数', 'placeholder=例如：λ 在 0.05–0
+=========== 16 passed, 95 deselected, 5 errors in 669.67s (0:11:09) ============
