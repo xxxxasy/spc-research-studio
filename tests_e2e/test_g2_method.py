@@ -453,8 +453,9 @@ def _plan_cells(t):
         try:
             d = float(r[0])
             rep = r[2]
-            mm = re.match(r"([\d.]+)\s*±\s*([\d.]+)", rep)
-            out[d] = (float(r[1]), float(mm.group(1)) if mm else None, float(mm.group(2)) if mm else None, r[3])
+            # 蒙特卡洛时写“值 ± 标准误”；用马尔可夫链精确计算时只有一个值（没有抽样误差）
+            mm = re.match(r"([\d.]+)(?:\s*±\s*([\d.]+))?", rep)
+            out[d] = (float(r[1]), float(mm.group(1)) if mm else None, float(mm.group(2)) if mm and mm.group(2) else 0.0, r[3])
         except (ValueError, IndexError):
             pass
     return out
@@ -719,7 +720,8 @@ def test_method_roadmap(ui, rows):
         w = t.locator("#rmNodeW")
         for v in ("10", "9999", "abc", "200"):
             setv(w, v if v != "abc" else "1e")
-            nodes.first.click()
+            w.press("Tab")            # 节点还选着：直接看框里的值（宽度 600 时节点会盖住旁边的节点，不再去点它）
+            t.page.wait_for_timeout(300)
             wv = t.locator("#rmNodeW").input_value()
             rows.rec(["F0361", "F0366"], f"节点宽度填“{v}”", "夹到 60–600 之内（或不变），不报错", f"框里现在 {wv}", wv == "" or 60 <= float(wv or 0) <= 600)
         sw = t.locator("#rmProps .rm-sw")
