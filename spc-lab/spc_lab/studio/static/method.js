@@ -937,7 +937,8 @@ function methodRenderUploadResult(res, out) {
     const s = res.sent;
     out.append(el("p", { class: "small" }, s.whole ? `文件较短，整份（${s.chars.toLocaleString()} 字，约 ${s.est_tokens.toLocaleString()} token）交给 AI。`
       : `只把和统计量定义有关的 ${s.sections.length} 段（${s.chars.toLocaleString()} 字，约 ${s.est_tokens.toLocaleString()} token；全文 ${s.total_chars.toLocaleString()} 字）交给 AI；同样的内容再按一次不再花 token。`));
-    if (!s.whole && s.sections.length) {
+    // 整份发送时也列出各段（以前只在挑段发送时列，短文件看不到“发送了哪些部分”，g2 F0289）
+    if (Array.isArray(s.sections) && s.sections.length) {
       const det = el("details"); det.append(el("summary", {}, "发送了哪些部分"));
       det.append(table(["章节", "页", "原字数", "发送字数"], s.sections.map(x => [x.title + (x.truncated ? "（截断）" : ""), x.page, x.chars, x.sent_chars]), { left: 1 }));
       out.append(det);

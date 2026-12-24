@@ -446,3 +446,22 @@ methodShowGenerated({ status: "ok", draft: { text: "def statistic(x): return x",
 console.log(JSON.stringify({ n: ids.methodAiOut.querySelectorAll(".rs-result").length }));
 """
         self.assertGreaterEqual(run(js)["n"], 1)
+
+
+# ---------------------------------------------------------------- g2 F0289：文件较短整份发给 AI 时，上传结果里没有“发送了哪些部分”折叠区
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class MethodUploadSentPartsAlways(unittest.TestCase):
+    def test_whole_file_still_lists_sent_parts(self):
+        js = _PICK_DOM + r"""
+const out = mkEl("div");
+const $ = () => null;
+let METHOD_PLAN = null;
+function table() { return mkEl("table"); }
+function methodApplyDesign() {}
+""" + extract("method.js", "function methodRenderUploadResult(") + r"""
+methodRenderUploadResult({ sent: { whole: true, chars: 900, est_tokens: 300, total_chars: 900, sections: [{ title: "方法", page: 1, chars: 900, sent_chars: 900 }] },
+                           table: [], notes: [] }, out);
+const sums = out.querySelectorAll("summary").map(s => s.children.length ? "" : s.textContent);
+console.log(JSON.stringify({ sums }));
+"""
+        self.assertIn("发送了哪些部分", run(js)["sums"])
