@@ -87,6 +87,8 @@ function reproBind(input, obj, key, kind) {
     reproDirty();
   };
   input.addEventListener(input.tagName === "SELECT" || input.type === "checkbox" ? "change" : "input", upd);
+  // 数字框里敲字母时浏览器值一直是空串，可能不发 input、只在离开时发 change：也在 change 时检查并标红
+  if ((kind === "num" || kind === "int") && input.tagName !== "SELECT" && input.type !== "checkbox") input.addEventListener("change", upd);
   return input;
 }
 // 交给公共的 saveFile：返回保存结果，页面上的提示按结果写（取消了就说取消了）
