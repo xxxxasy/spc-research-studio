@@ -336,5 +336,24 @@ class AiConfigWhileChatting(AiRememberedKeyState):
         self.assertEqual(A.CONV.messages, [])              # 那个问题结束后再开新对话
 
 
+# ---------------------------------------------------------------- B12 g1 F0046 / H322：没设好 AI 服务就提问时，报错说清去“AI 助手”页填（右下角“问 AI”没有“左边”）
+class AiNotReadyMessage(AiRememberedKeyState):
+    def test_missing_key_message_names_ai_page(self):
+        from spc_lab.studio.api import InputError
+        A = self.A
+        with self.assertRaises(InputError) as cm:
+            A.chat({"message": "现在有哪些数据集？"})
+        self.assertIn("AI 助手", str(cm.exception))
+        self.assertNotIn("左边", str(cm.exception))
+
+    def test_missing_model_message_names_ai_page(self):
+        from spc_lab.studio.api import InputError
+        A = self.A
+        A.configure({"provider": "custom", "model": "", "base_url": "http://127.0.0.1:9/v1"})
+        with self.assertRaises(InputError) as cm:
+            A.chat({"message": "x"})
+        self.assertIn("AI 助手", str(cm.exception))
+
+
 if __name__ == "__main__":
     unittest.main()
