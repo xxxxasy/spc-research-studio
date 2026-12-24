@@ -35,7 +35,7 @@ jobs:
       matrix:
         # 主测 Apple 芯片（arm64）；GitHub 的 arm64 Mac 机器常排不上队，同时在 Intel Mac 上也跑一份
         include:
-          - { os: macos-latest, label: arm64, rb: "claude/e2e-results-acceptance-mac" }
+          - { os: macos-15, label: arm64, rb: "claude/e2e-results-acceptance-mac" }
           - { os: macos-15-intel, label: x86_64, rb: "claude/e2e-results-acceptance-mac-intel" }
     steps:
       - uses: actions/checkout@v5
