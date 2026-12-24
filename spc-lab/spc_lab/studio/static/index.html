@@ -623,8 +623,10 @@
           <div><label for="cmpRefRows">参考数据用哪几行（从 1 数；空着用全部行）</label><input id="cmpRefRows" placeholder="例如 1-399, 900-1200"></div>
           <div><label for="cmpRefStd">参考数据怎么标准化</label><select id="cmpRefStd"><option value="own">各份用自己的均值和协方差（各试验工况不同时）</option><option value="current">用本数据第一阶段的均值和协方差</option></select></div>
         </div>
-        <label class="check"><input id="cmpRefNormal" type="checkbox" checked> 只用标为正常的行（参考数据里有同名的故障标签列时）</label>
+        <label class="check"><input id="cmpRefNormal" type="checkbox" checked> 只用标为正常的行（参考数据里有同名标签列时）</label>
+        <label class="check"><input id="cmpRefOthers" type="checkbox"> 多个试验一起评价时，每个试验的参考数据用其余各试验的第一阶段（留一法，不用再选上面的参考数据）</label>
       </div>
+      <label for="cmpBatchDs">一起评价的其他试验（可多选，可不选；同样的列、标签和设置逐个评价再合计）</label><select id="cmpBatchDs" multiple size="4"></select>
       <div class="row">
         <div id="cmpBlockBox" class="hidden"><label for="cmpBlock">重抽样平均块长（行；1 = 逐行独立抽）</label><input id="cmpBlock" type="number" min="1" step="1" value="1"></div>
         <div><label class="check"><input id="cmpRestart" type="checkbox"> 监控从第一阶段之后重新开始（有记忆的图不带第一阶段末尾的状态）</label></div>

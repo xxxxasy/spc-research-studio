@@ -324,3 +324,52 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
     if r.get("dropped"):
         b.add("cautions", f"有 {r['dropped']} 行因缺失值或标签为空被去掉。", f"{r['dropped']} rows with missing values or empty labels were dropped.")
     return b.out()
+
+
+# ---------------------------------------------------------------- 多个试验一起做（带标签对比）
+def compare_batch(r: Dict[str, Any]) -> Dict[str, Any]:
+    """各控制图在所有试验上的合计：检出段数（Clopper–Pearson 区间）、延迟中位数、故障前 / 后误报率。
+    排名只在“检出段数的区间分开”时下结论；延迟和误报一起写，免得只看延迟（误报多的图延迟自然短）。"""
+    b = _B()
+    res = r.get("results") or []
+    nm = lambda x: x.get("display") or x["name"]
+    if not res:
+        b.headline("没有结果。", "No results.", "info")
+        return b.out()
+    fails = [t for t in r.get("trials") or [] if t.get("error")]
+    b.check(None, f"{r['n_done']}/{r['n_trials']} 个试验完成，每个试验用同样的列、标签、控制图和校准设置分别评价，再按控制图合计",
+            f"{r['n_done']}/{r['n_trials']} runs finished; each run was evaluated with the same columns, labels, charts and calibration, then totalled per chart")
+    if r.get("reference_others"):
+        b.check(None, "每个试验的控制限用其余各试验的第一阶段（样本外在控数据）重抽样校准，自己的数据不进自己的校准",
+                "Each run's limits are calibrated by resampling the phase I of all the other runs (out-of-sample in-control data); a run never calibrates itself")
+    for t in fails:
+        b.add("cautions", f"试验「{t['dataset']}」没有完成：{t['error']}", f"Run “{t['dataset']}” did not finish: {t['error']}")
+    for x in res:
+        b.add("findings",
+              f"{nm(x)}：{x['trials']} 个试验共检出 {x['segments_detected']}/{x['n_segments']} 段故障，延迟中位数 {_f(x.get('median_delay'), 3)} 点；"
+              f"故障前误报 {x['false_alarms_pre']} 次（{x['n_ic_pre']} 个正常点，{_pct(x.get('false_alarm_rate_pre'))}），"
+              f"故障后误报 {x['false_alarms_post']} 次（{x['n_ic_post']} 个正常点，{_pct(x.get('false_alarm_rate_post'))}）。",
+              f"{nm(x)}: over {x['trials']} runs detects {x['segments_detected']}/{x['n_segments']} fault segments, median delay "
+              f"{_f(x.get('median_delay'), 3)} points; {x['false_alarms_pre']} false alarms before the fault ({x['n_ic_pre']} normal points, "
+              f"{_pct(x.get('false_alarm_rate_pre'))}) and {x['false_alarms_post']} after ({x['n_ic_post']} normal points, {_pct(x.get('false_alarm_rate_post'))}).")
+    off = [nm(x) for x in res if x.get("off_target")]
+    if off:
+        b.add("cautions", "这些图在部分试验里没有校准到目标 ARL₀（括号里是试验数），误报水平和其他图不同：" +
+              "、".join(f"{nm(x)}（{x['off_target']}）" for x in res if x.get("off_target")),
+              "These charts missed the target ARL₀ in some runs (number of runs in brackets), so their false-alarm level differs: " +
+              ", ".join(f"{nm(x)} ({x['off_target']})" for x in res if x.get("off_target")))
+    ranked = sorted(res, key=lambda x: (x["segments_detected"], -(x.get("median_delay") or 1e9)), reverse=True)
+    top = ranked[0]
+    ci = top.get("segment_rate_ci")
+    sep = [x for x in ranked[1:] if x.get("segment_rate_ci") and ci and x["segment_rate_ci"][1] < ci[0]]
+    tz = (f"{nm(top)} 检出的故障段最多（{top['segments_detected']}/{top['n_segments']}），延迟中位数 {_f(top.get('median_delay'), 3)} 点")
+    te = (f"{nm(top)} detects the most fault segments ({top['segments_detected']}/{top['n_segments']}), median delay {_f(top.get('median_delay'), 3)} points")
+    if len(sep) == len(ranked) - 1 and len(ranked) > 1:
+        b.headline(tz + "，检出段数的 95% 区间与其他图分开。", te + ", and its 95% interval for the detection rate separates from the other charts.", "good")
+    else:
+        b.headline(f"{r['n_done']} 个试验合计：" + tz + "；检出段数的区间和其他图重叠，比较时请同时看延迟和故障前误报。",
+                   f"Over {r['n_done']} runs: " + te + "; its detection-rate interval overlaps the others, so weigh delay and pre-fault false alarms too.",
+                   "warn")
+    b.add("cautions", "误报多的图延迟自然短：比较延迟时要同时看故障前的误报率（最接近在控状态）。",
+          "Charts that false-alarm more look faster: read delays together with the pre-fault false-alarm rate (closest to in control).")
+    return b.out()

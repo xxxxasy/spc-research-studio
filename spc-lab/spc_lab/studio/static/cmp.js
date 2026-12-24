@@ -167,6 +167,7 @@ function renderSim(r, out) {
 }
 
 function renderLabeled(r, out) {
+  if (r.mode === "labeled_batch" && typeof cmpRenderBatch === "function") return cmpRenderBatch(r, out);   // 多个试验一起做（cmpopts.js）
   out.append(el("p", { class: "small" }, `数据集“${r.dataset}”· 列 ${r.columns.join("、")} · 标签列 ${r.label} · 第一阶段 ${r.phase1} 行 · 评价用 ${r.n_ic} 个正常点、${r.n_oc} 个故障点（${r.n_segments} 段）`));
   const lg = el("div", { class: "legend" });
   [["故障段", "var(--orange)"], ["控制限 h", "var(--bad)"], ["第一阶段结束", "var(--green)"], ["报警点", "var(--bad)"]].forEach(([t, c]) => { const s = el("span", {}, t); s.style.setProperty("--c", c); lg.append(s); });
@@ -194,6 +195,7 @@ function renderLabeled(r, out) {
 }
 
 function cmpCsv(r) {
+  if (r.mode === "labeled_batch" && typeof cmpBatchCsv === "function") return cmpBatchCsv(r);
   let head, rows;
   if (r.mode === "simulation") {
     head = ["chart", "h", "arl0", "arl0_mcse", "status", "delta", r.metric, "mcse", "sdrl", "delay_median", "alarm_time_median", "detect_rate", "diff_vs_best", "diff_se", "significant"];

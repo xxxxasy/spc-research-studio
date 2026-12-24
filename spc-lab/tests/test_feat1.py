@@ -25,6 +25,22 @@ def _add(name, cols, meta=None):
     return STORE.add(name, OrderedDict(cols), "imported", meta or {})
 
 
+def _cleanup_feat1():
+    """内存里最多放 30 份没保存的数据：每个用例结束删掉本文件建的（名字以 feat1- 开头，含整理出来的新数据）。"""
+    for d in list(STORE.list()):
+        if str(d.get("name", "")).startswith("feat1-"):
+            STORE.remove(d["id"])
+
+
+def setUpModule():
+    _cleanup_feat1()
+
+
+class _Clean(unittest.TestCase):
+    def tearDown(self):
+        _cleanup_feat1()
+
+
 # ---------------------------------------------------------------- 独立的分布函数（不用 scipy、不用被测代码）
 def _gamma_q(a, x):
     """正则化上不完全伽马函数 Q(a, x)，a 为整数或半整数（χ² 的自由度 / 2）。"""
@@ -63,7 +79,7 @@ def chi2_ppf(p, k):
     return 0.5 * (lo + hi)
 
 
-class DistHelpers(unittest.TestCase):
+class DistHelpers(_Clean):
     def test_helpers_against_closed_forms(self):
         # 自由度 2：P(χ² > h) = exp(−h/2)；自由度 1：2(1 − Φ(√h))
         self.assertAlmostEqual(chi2_sf(10.0, 2), math.exp(-5.0), places=12)
@@ -73,7 +89,7 @@ class DistHelpers(unittest.TestCase):
 
 
 # ====================================================================== G1 一阶差分
-class DiffTests(unittest.TestCase):
+class DiffTests(_Clean):
     def test_diff_without_groups_drops_first_row(self):
         x = np.array([1.0, 4.0, 9.0, 16.0, np.nan, 36.0])
         ds = _add("feat1-差分", [("t", np.arange(1.0, 7.0)), ("x", x), ("lab", ["a", "b", "c", "d", "e", "f"])])
@@ -153,7 +169,7 @@ def _mv_dataset(name, n, rng, shift_rows=None, shift=0.0, p=2, label=True, mean=
 T2 = {"type": "library", "method": "hotelling_t2"}
 
 
-class ReferenceCalibrationTests(unittest.TestCase):
+class ReferenceCalibrationTests(_Clean):
     def test_t2_limit_from_out_of_sample_reference_matches_chi2(self):
         # 参考数据：另外 4 份独立正态的“试验”，工况不同（均值、尺度不同），各按自己的均值和协方差标准化后
         # 和本数据一样是 N(0, I)，所以 T² 的控制限应接近 χ²₂ 的 1 − 1/200 分位数 = −2 ln(1/200)
@@ -243,7 +259,7 @@ class ReferenceCalibrationTests(unittest.TestCase):
         self.assertIn("平均块长 25", " ".join(t for _, t in r["interpretation"]["zh"]["checks"]))
 
 
-class FalseAlarmSplitTests(unittest.TestCase):
+class FalseAlarmSplitTests(_Clean):
     def _data(self):
         rng = np.random.default_rng(21)
         n = 500
@@ -288,7 +304,7 @@ class FalseAlarmSplitTests(unittest.TestCase):
         self.assertIn("故障前没有留出评价用的正常点", " ".join(r["interpretation"]["zh"]["next"]))
 
 
-class RestartAndStandardizeTests(unittest.TestCase):
+class RestartAndStandardizeTests(_Clean):
     def test_restart_after_phase1(self):
         rng = np.random.default_rng(31)
         x = rng.standard_normal(400)
@@ -334,7 +350,7 @@ class RestartAndStandardizeTests(unittest.TestCase):
             self.assertEqual(len(np.unique(seen[0][:, j])), len(np.unique(X[:, j])))
 
 
-class DriftInterpretationTests(unittest.TestCase):
+class DriftInterpretationTests(_Clean):
     def test_drift_written_into_checks(self):
         rng = np.random.default_rng(41)
         n = 1200
@@ -352,7 +368,7 @@ class DriftInterpretationTests(unittest.TestCase):
         self.assertIn("慢漂移补偿", r["calibration_note"]["zh"])
 
 
-class LabeledUiTests(unittest.TestCase):
+class LabeledUiTests(_Clean):
     def test_controls_and_request_fields(self):
         html = (STATIC / "index.html").read_text("utf-8")
         for i in ("cmpRefDs", "cmpRefRows", "cmpRefStd", "cmpRefNormal", "cmpBlock", "cmpRestart", "cmpDriftOn",
@@ -389,7 +405,7 @@ class LabeledUiTests(unittest.TestCase):
         spec = next(t for t in assistant.TOOLS if t[0] == "compare_charts")
         props = spec[2]["properties"]
         self.assertIn("reference", props["calibration"]["enum"])
-        for k in ("reference", "block", "drift", "restart_phase2", "causal"):
+        for k in ("reference", "block", "drift", "restart_phase2", "causal", "batch"):
             self.assertIn(k, props)
         self.assertIn("causal", spec[1])
 
@@ -398,7 +414,7 @@ class LabeledUiTests(unittest.TestCase):
 CHAIN = "x1 = e1\nx2 = 0.8*x1 + e2\nx3 = 0.5*x2 + e3"
 
 
-class SemBatchTests(unittest.TestCase):
+class SemBatchTests(_Clean):
     def test_in_control_moments_match_structural_covariance(self):
         from spc_lab.engine import causal
         from spc_lab.engine.causal_batch import in_control_moments
@@ -438,7 +454,7 @@ class SemBatchTests(unittest.TestCase):
         np.testing.assert_allclose(sb()[0], [1.0, 0.0])     # 传感器故障不传到 x2
 
 
-class CausalProcessCompareTests(unittest.TestCase):
+class CausalProcessCompareTests(_Clean):
     BASE = {"mode": "simulation", "causal": {"text": CHAIN},
             "charts": [T2, {"type": "library", "method": "mewma", "params": {"lam": 0.2}}],
             "target_arl0": 200, "n_cal": 2000, "n_val": 2000, "n_oc": 2000, "n_loc": 60, "seed": 3}
@@ -528,7 +544,7 @@ class CausalProcessCompareTests(unittest.TestCase):
         self.assertEqual(tuple(opts), causal.FAULT_TYPES)
 
 
-class ChartLimitHintTests(unittest.TestCase):
+class ChartLimitHintTests(_Clean):
     def test_hint_constant_matches_backend_and_observer(self):
         js = (STATIC / "cmpopts.js").read_text("utf-8")
         m = re.search(r"const CMP_MAX_CHARTS = (\d+);", js)
@@ -538,7 +554,7 @@ class ChartLimitHintTests(unittest.TestCase):
 
 
 # ====================================================================== 其余缺口
-class OtherGapTests(unittest.TestCase):
+class OtherGapTests(_Clean):
     def test_g11_phase1_only_first_rows(self):
         from spc_lab.studio import analysis
         rng = np.random.default_rng(51)
@@ -586,6 +602,88 @@ class OtherGapTests(unittest.TestCase):
         self.assertIn("只有 1 段故障", h)
         self.assertNotIn("排在第一", h)
         self.assertIn("Only one fault segment", r["interpretation"]["en"]["headline"])
+
+
+class BatchTests(_Clean):
+    """G6：多个试验一起做（带标签对比），可选留一法参考数据（其余各试验的第一阶段）。"""
+
+    def _trials(self, tag):
+        ids = []
+        for k in range(3):
+            rng = np.random.default_rng(300 + k)
+            n = 500
+            x = np.zeros(n); x[:100] = rng.standard_normal(100)
+            lab = np.zeros(n); lab[300:350] = 1; x[300:350] = 50.0
+            x[[150 + 40 * j for j in range(k + 1)]] = 50.0
+            x[420] = 50.0
+            ids.append(_add(f"feat1-{tag}-试验{k}", [("x", x), ("fault", lab)]).id)
+        return ids
+
+    def test_totals_match_sum_of_runs(self):
+        ids = self._trials("合计")
+        ch = [{"type": "shewhart"}, {"type": "ewma", "lambda": 0.1}, {"type": "cusum", "k": 0.5}]
+        r = compare.compare_api({"mode": "labeled", "dataset": ids[0], "batch": {"datasets": ids[1:] + [ids[0]]},
+                                 "columns": ["x"], "label": "fault", "charts": ch, "phase1": 100, "n_cal": 300})
+        self.assertEqual(r["mode"], "labeled_batch")
+        self.assertEqual(r["n_trials"], 3)                  # 当前数据在列表里重复出现只算一次
+        for x in r["results"]:
+            self.assertEqual((x["segments_detected"], x["n_segments"]), (3, 3))
+            self.assertEqual((x["false_alarms_pre"], x["n_ic_pre"]), (6, 600))
+            self.assertEqual((x["false_alarms_post"], x["n_ic_post"]), (3, 450))
+            self.assertEqual(x["trials"], 3)
+        per = {t["dataset"]: t for t in r["trials"]}
+        for k in range(3):
+            t = per[f"feat1-合计-试验{k}"]
+            self.assertTrue(all(x["false_alarms_pre"] == k + 1 for x in t["results"]))
+        self.assertIn("3/3 个试验完成", r["interpretation"]["zh"]["checks"][0][1])
+        self.assertIn("故障前误报 6 次", " ".join(r["interpretation"]["zh"]["findings"]))
+
+    def test_leave_one_out_reference_uses_other_runs_phase1(self):
+        ids = self._trials("留一")
+        seen = []
+        orig = compare._reference_library
+
+        def spy(req, ds, *a, **k):
+            seen.append((ds.id, dict(req["reference"]["rows_by"])))
+            return orig(req, ds, *a, **k)
+        compare._reference_library = spy
+        try:
+            r = compare.compare_api({"mode": "labeled", "dataset": ids[0], "batch": {"datasets": ids[1:]}, "columns": ["x"],
+                                     "label": "fault", "charts": [{"type": "shewhart"}], "n_cal": 300,
+                                     "calibration": "reference", "reference": {"others": True}})
+        finally:
+            compare._reference_library = orig
+        self.assertEqual(len(seen), 3)
+        for did, rows_by in seen:
+            self.assertNotIn(did, rows_by)                        # 自己不进自己的校准
+            self.assertEqual(set(rows_by), set(ids) - {did})
+            self.assertTrue(all(v == "1-300" for v in rows_by.values()))   # 第一阶段 = 第一个故障之前（300 行）
+        self.assertTrue(r["reference_others"])
+        self.assertIn("其余各试验的第一阶段", r["interpretation"]["zh"]["checks"][1][1])
+
+    def test_errors(self):
+        ids = self._trials("报错")
+        base = {"mode": "labeled", "dataset": ids[0], "columns": ["x"], "label": "fault", "charts": [{"type": "shewhart"}]}
+        with self.assertRaises(InputError):
+            compare.compare_api({**base, "batch": {"datasets": [ids[0]]}})       # 只有一份数据：至少要两份
+        with self.assertRaises(InputError):
+            compare.compare_api({**base, "batch": {"datasets": ids[1:]}, "reference": {"others": True}})   # 校准方式不对
+        bad = _add("feat1-报错-没有x", [("y", np.zeros(50)), ("fault", np.zeros(50))])
+        r = compare.compare_api({**base, "batch": {"datasets": [ids[1], bad.id]}, "phase1": 100, "n_cal": 200})
+        self.assertEqual(r["n_done"], 2)
+        self.assertIn("error", next(t for t in r["trials"] if t["dataset"] == "feat1-报错-没有x"))
+        self.assertIn("没有完成", " ".join(r["interpretation"]["zh"]["cautions"]))
+
+    def test_ui_wiring(self):
+        html = (STATIC / "index.html").read_text("utf-8")
+        for i in ("cmpBatchDs", "cmpRefOthers"):
+            self.assertIn(f'id="{i}"', html)
+        js = (STATIC / "cmpopts.js").read_text("utf-8")
+        self.assertIn("req.batch = { datasets: batch }", js)
+        self.assertIn("others: true", js)
+        cmp = (STATIC / "cmp.js").read_text("utf-8")
+        self.assertIn('r.mode === "labeled_batch" && typeof cmpRenderBatch === "function"', cmp)
+        self.assertIn('r.mode === "labeled_batch" && typeof cmpBatchCsv === "function"', cmp)
 
 
 if __name__ == "__main__":

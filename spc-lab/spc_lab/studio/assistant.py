@@ -834,7 +834,7 @@ TOOLS: List[Tool] = [
      "需 reference {datasets: [数据集 id…]（别的试验的无故障记录；选本数据时必须给 rows），rows 如 \"1-399\"，"
      "standardize own（各份用自己的均值和协方差）或 current（用本数据第一阶段的），normal_only}）、block（重抽样平均块长）、"
      "drift（慢漂移补偿 {columns, time_constant, guard, clip}）、restart_phase2（监控从第一阶段之后重新开始）、"
-     "可选 phase1、cause_column；返回各图的检出段数、延迟、误报率（另分第一段故障之前 / 之后）和定位。"
+     "可选 phase1、cause_column、batch {datasets}（多个试验一起做，按图合计）；返回各图的检出段数、延迟、误报率（另分第一段故障之前 / 之后）和定位。"
      "mode=simulation 且给 causal {text: 结构方程（因果数据设计的写法）, columns: 监控的变量, burn_in} 时，"
      "把这个因果模型当作过程：fault 改为 {type: mean_shift / variance_scale / drift / cyclic / spike, root: 根因变量, "
      "mode: propagate（沿方程传播）或 sensor（只改观测值）, tau, deltas, period, prob}，δ 以根因变量的噪声标准差为单位，"
@@ -852,6 +852,8 @@ TOOLS: List[Tool] = [
          "block": {"type": "number", "description": "重抽样平均块长（empirical / reference）"},
          "drift": {"type": "object", "description": "慢漂移补偿：columns、time_constant、guard、clip"},
          "restart_phase2": {"type": "boolean"},
+         "batch": {"type": "object", "description": "多个试验一起做：{datasets: [其他试验的数据集 id…]}，同样设置逐个评价再合计；"
+                                                     "配 calibration=reference、reference {others: true} 时每个试验用其余试验的第一阶段校准"},
          "causal": {"type": "object", "description": "因果模型当作过程：text、columns、burn_in"},
          "loc_method": {"type": "string", "enum": ["conditional", "marginal"]}},
       "required": ["mode", "charts"]}, _t_compare),

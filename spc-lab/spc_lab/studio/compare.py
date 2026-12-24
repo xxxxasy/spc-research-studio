@@ -1029,6 +1029,109 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+MAX_BATCH = 60
+
+
+def _first_fault_row(d: Any, lab_col: str, normal: Optional[str]) -> Optional[int]:
+    """一份数据里第一个故障行之前有几行（= 默认的第一阶段行数）；没有标签列或没有故障时返回 None。"""
+    if lab_col not in d.columns:
+        return None
+    if d.is_numeric(lab_col) and normal is None:
+        raw = [None if not math.isfinite(v) else float(v) for v in d.numeric(lab_col)]
+    else:
+        raw = [None if v in (None, "") else v for v in d.text(lab_col)]
+    lv = _label_vector(raw, normal)
+    hit = np.flatnonzero(lv == 1)
+    return int(hit[0]) if hit.size else None
+
+
+def labeled_batch(req: Dict[str, Any]) -> Dict[str, Any]:
+    """多个试验一起做（G6）：同样的列、标签、控制图和校准设置，逐个试验评价，再按控制图合计。
+    reference.others = True 时每个试验的在控参考库取其余各试验的第一阶段（留一法：自己的数据不进自己的校准），
+    这就是 SKAB 案例脚本的主方案。"""
+    from .api import STORE, DataError
+    ids = [req.get("dataset")] + [i for i in (req.get("batch") or {}).get("datasets", []) if i != req.get("dataset")]
+    ids = list(dict.fromkeys(i for i in ids if i))
+    if len(ids) < 2:
+        raise InputError("一起评价至少要两份数据（当前数据 + 至少一个其他试验）", field="batch")
+    if len(ids) > MAX_BATCH:
+        raise InputError(f"一次最多一起评价 {MAX_BATCH} 份数据", field="batch")
+    dss = []
+    for i in ids:
+        try:
+            dss.append(STORE.get(i))
+        except DataError as e:
+            raise InputError(f"一起评价的数据：{e}", field="batch")
+    ref = req.get("reference") if isinstance(req.get("reference"), dict) else None
+    others = bool(ref and ref.get("others"))
+    if others and req.get("calibration") != "reference":
+        raise InputError("“用其余试验的第一阶段做参考”要和“用样本外参考数据重抽样”校准一起用", field="reference")
+    normal = req.get("normal")
+    normal = None if normal in (None, "") else str(normal)
+    p1_fixed = req.get("phase1") not in (None, "")
+    trials, agg = [], {}
+    for k, d in enumerate(dss):
+        jobctl.check()
+        jobctl.report(k / len(dss), f"第 {k + 1}/{len(dss)} 个试验：{d.name}")
+        one = {kk: v for kk, v in req.items() if kk not in ("batch",)}
+        one["dataset"] = d.id
+        if others:
+            rows_by = {}
+            for o in dss:
+                if o.id == d.id:
+                    continue
+                m = int(req["phase1"]) if p1_fixed else _first_fault_row(o, req.get("label"), normal)
+                if m:
+                    rows_by[o.id] = f"1-{min(m, o.rows)}"
+            if not rows_by:
+                raise InputError("其余试验里找不到故障之前的正常段（标签列里没有故障，或第一行就是故障）", field="reference")
+            one["reference"] = {**{kk: v for kk, v in ref.items() if kk not in ("others", "datasets", "rows")},
+                                "datasets": list(rows_by), "rows_by": rows_by}
+        try:
+            with jobctl.scope(k / len(dss), (k + 1) / len(dss)):
+                r = labeled(one)
+        except InputError as e:
+            trials.append({"dataset": d.name, "error": str(e)})
+            continue
+        trials.append({"dataset": d.name, "phase1": r["phase1"], "n_segments": r["n_segments"], "first_fault_row": r["first_fault_row"],
+                       "results": [{k2: x.get(k2) for k2 in ("name", "display", "display_en", "h", "calibration_arl0",
+                                                               "calibration_status", "segments_detected", "n_segments",
+                                                               "mean_delay", "false_alarms_pre", "n_ic_pre", "false_alarms_post",
+                                                               "n_ic_post")} | {"delays": [sg["delay"] for sg in x["segments"] if sg["detected"]]}
+                                   for x in r["results"]]})
+        for x in r["results"]:
+            a = agg.setdefault(x["name"], {"name": x["name"], "display": x.get("display"), "display_en": x.get("display_en"),
+                                           "trials": 0, "segments_detected": 0, "n_segments": 0, "delays": [],
+                                           "false_alarms_pre": 0, "n_ic_pre": 0, "false_alarms_post": 0, "n_ic_post": 0,
+                                           "off_target": 0, "hs": []})
+            a["trials"] += 1
+            for k2 in ("segments_detected", "n_segments", "false_alarms_pre", "n_ic_pre", "false_alarms_post", "n_ic_post"):
+                a[k2] += int(x.get(k2) or 0)
+            a["delays"] += [sg["delay"] for sg in x["segments"] if sg["detected"]]
+            a["off_target"] += x.get("calibration_status") in ("off_target", "capped")
+            a["hs"].append(x["h"])
+    ok = [t for t in trials if "error" not in t]
+    if not ok:
+        raise InputError("所有试验都没有完成：" + "；".join(f"{t['dataset']}：{t['error']}" for t in trials))
+    rows = []
+    for a in agg.values():
+        dl = np.asarray(a.pop("delays"), dtype=float)
+        hs = a.pop("hs")
+        a.update({"mean_delay": _r(dl.mean()) if dl.size else None, "median_delay": _r(np.median(dl)) if dl.size else None,
+                  "segment_rate": _r(a["segments_detected"] / a["n_segments"]) if a["n_segments"] else None,
+                  "segment_rate_ci": [_r(v) for v in clopper_pearson(a["segments_detected"], a["n_segments"])] if a["n_segments"] else None,
+                  "false_alarm_rate_pre": _r(a["false_alarms_pre"] / a["n_ic_pre"]) if a["n_ic_pre"] else None,
+                  "false_alarm_rate_post": _r(a["false_alarms_post"] / a["n_ic_post"]) if a["n_ic_post"] else None,
+                  "h_median": _r(np.median(hs))})
+        rows.append(a)
+    out = {"mode": "labeled_batch", "datasets": [d.name for d in dss], "n_trials": len(dss), "n_done": len(ok),
+           "columns": req.get("columns"), "label": req.get("label"), "calibration": req.get("calibration", "simulated"),
+           "reference_others": others, "target_arl0": req.get("target_arl0") or 370, "results": rows, "trials": trials,
+           "config": {k: v for k, v in req.items() if k not in ("batch",)} | {"datasets": ids}}
+    out["interpretation"] = interpret.compare_batch(out)
+    return out
+
+
 def compare_api(req: Dict[str, Any]) -> Dict[str, Any]:
     mode = req.get("mode", "simulation")
     if mode == "simulation" and req.get("causal"):
@@ -1036,6 +1139,8 @@ def compare_api(req: Dict[str, Any]) -> Dict[str, Any]:
         return causal_simulation(req)
     if mode == "simulation":
         return simulation(req)
+    if mode == "labeled" and (req.get("batch") or {}).get("datasets"):
+        return labeled_batch(req)          # 多个试验一起做
     if mode == "labeled":
         return labeled(req)
     raise InputError("对比方式须为“模拟数据”或“带标签的实际数据”")

@@ -28,10 +28,49 @@ function cmpOptsSync() {
 }
 
 function cmpRefFill(list) {
-  const sel = $("cmpRefDs"); if (!sel) return;
-  const keep = new Set(cmpSel(sel));
-  sel.innerHTML = "";
-  (list || []).forEach(d => { const o = el("option", { value: d.id }, `${d.name}（${d.rows} 行）`); if (keep.has(d.id)) o.selected = true; sel.append(o); });
+  ["cmpRefDs", "cmpBatchDs"].forEach(id => {
+    const sel = $(id); if (!sel) return;
+    const keep = new Set(cmpSel(sel));
+    sel.innerHTML = "";
+    (list || []).forEach(d => { const o = el("option", { value: d.id }, `${d.name}（${d.rows} 行）`); if (keep.has(d.id)) o.selected = true; sel.append(o); });
+  });
+}
+
+// 多个试验一起做的结果（G6）：按控制图合计，再列每个试验
+function cmpRenderBatch(r, out) {
+  out.append(el("p", { class: "small" }, zhEn(`${r.n_done}/${r.n_trials} 个试验 · 列 ${(r.columns || []).join("、")} · 标签列 ${r.label}` + (r.reference_others ? " · 每个试验用其余试验的第一阶段校准" : ""),
+    `${r.n_done}/${r.n_trials} runs · columns ${(r.columns || []).join(", ")} · label ${r.label}` + (r.reference_others ? " · each run calibrated on the other runs' phase I" : ""))));
+  out.append(el("h2", {}, zhEn("所有试验合计", "All runs together")));
+  out.append(table([zhEn("控制图", "Chart"), zhEn("试验数", "Runs"), zhEn("检出段数（95% 区间）", "Segments detected (95% CI)"), zhEn("延迟中位数", "Median delay"),
+                    zhEn("平均延迟", "Mean delay"), zhEn("故障前误报（比例）", "False alarms before (rate)"), zhEn("故障后误报（比例）", "False alarms after (rate)"),
+                    zhEn("没校准到目标的试验数", "Runs off the ARL₀ target")],
+    r.results.map(x => [chartName(x), x.trials, `${x.segments_detected}/${x.n_segments}${cmpCi(x.segment_rate_ci)}`, x.median_delay ?? "—", x.mean_delay ?? "—",
+      `${x.false_alarms_pre} / ${x.n_ic_pre}（${cmpPct(x.false_alarm_rate_pre)}）`, `${x.false_alarms_post} / ${x.n_ic_post}（${cmpPct(x.false_alarm_rate_post)}）`, x.off_target])));
+  const det = el("details", { class: "help" });
+  det.append(el("summary", {}, zhEn("每个试验的结果", "Results of each run")));
+  const rows = [];
+  (r.trials || []).forEach(t => {
+    if (t.error) { rows.push([t.dataset, "—", "—", "—", "—", "—", "—", t.error]); return; }
+    t.results.forEach(x => rows.push([t.dataset, chartName(x), x.h, `${x.segments_detected}/${x.n_segments}`, x.mean_delay ?? zhEn("漏检", "missed"),
+      `${x.false_alarms_pre} / ${x.n_ic_pre}`, `${x.false_alarms_post} / ${x.n_ic_post}`, x.calibration_status === "ok" ? "" : zhEn("没校准到目标 ARL₀", "off the ARL₀ target")]));
+  });
+  det.append(table([zhEn("试验", "Run"), zhEn("控制图", "Chart"), "h", zhEn("检出段数", "Detected"), zhEn("平均延迟", "Mean delay"),
+                    zhEn("故障前误报", "False alarms before"), zhEn("故障后误报", "False alarms after"), zhEn("备注", "Note")], rows, { left: 2 }));
+  out.append(det);
+}
+
+function cmpBatchCsv(r) {
+  const head = ["dataset", "chart", "h", "calibration_arl0", "calibration_status", "segments_detected", "n_segments", "mean_delay",
+                "false_alarms_before_first_fault", "normal_points_before_first_fault", "false_alarms_after_first_fault", "normal_points_after_first_fault", "error"];
+  const rows = [];
+  (r.trials || []).forEach(t => {
+    if (t.error) { rows.push([t.dataset, "", "", "", "", "", "", "", "", "", "", "", t.error]); return; }
+    t.results.forEach(x => rows.push([t.dataset, x.name, x.h, x.calibration_arl0, x.calibration_status, x.segments_detected, x.n_segments, x.mean_delay,
+      x.false_alarms_pre, x.n_ic_pre, x.false_alarms_post, x.n_ic_post, ""]));
+  });
+  const q = v => v === undefined || v === null ? "" : `"${String(v).replace(/"/g, '""')}"`;
+  const csv = ["# " + JSON.stringify(r.config), head.join(","), ...rows.map(row => row.map(q).join(","))].join("\n");
+  const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" })), download: "spc_compare_batch.csv" }); a.click();
 }
 
 function cmpLabeledOpts(req) {
@@ -43,7 +82,14 @@ function cmpLabeledOpts(req) {
       req.block = b;
     }
   }
-  if (calib === "reference") {
+  const batch = cmpSel($("cmpBatchDs") || { selectedOptions: [] }).filter(id => id !== req.dataset);
+  if (batch.length) req.batch = { datasets: batch };
+  const others = calib === "reference" && $("cmpRefOthers") && $("cmpRefOthers").checked;
+  if (others && !batch.length) cmpBad("勾选了“参考数据用其余各试验的第一阶段”：请在“一起评价的其他试验”里至少再选一份数据",
+    "“Use the other runs' phase I as reference” needs other runs: choose at least one in “Other runs to evaluate together”", "cmpBatchDs");
+  if (others) {
+    req.reference = { others: true, standardize: $("cmpRefStd").value, normal_only: $("cmpRefNormal").checked };
+  } else if (calib === "reference") {
     const ids = cmpSel($("cmpRefDs"));
     if (!ids.length) cmpBad("请选至少一份样本外参考数据（别的试验的无故障记录，或本数据再填行范围）",
       "Choose at least one out-of-sample reference dataset (fault-free records of other runs, or this dataset with a row range)", "cmpRefDs");
@@ -226,7 +272,7 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "参考数据怎么标准化": "How to standardize the reference data",
   "各份用自己的均值和协方差（各试验工况不同时）": "Each by its own mean and covariance (runs at different operating points)",
   "用本数据第一阶段的均值和协方差": "By this dataset's phase I mean and covariance",
-  "只用标为正常的行（参考数据里有同名的故障标签列时）": "Use only rows labelled normal (when the reference data have the same label column)",
+  "只用标为正常的行（参考数据里有同名标签列时）": "Use only rows labelled normal (when the reference data have the same label column)",
   "重抽样平均块长（行；1 = 逐行独立抽）": "Mean resampling block length (rows; 1 = rows drawn independently)",
   "监控从第一阶段之后重新开始（有记忆的图不带第一阶段末尾的状态）": "Restart monitoring after phase I (charts with memory do not carry the end-of-phase-I state)",
   "慢漂移补偿（可选）": "Slow-drift compensation (optional)", "对下面选的列做慢漂移补偿": "Compensate slow drift in the columns below",
@@ -246,4 +292,6 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "δ 以根因变量自己的噪声标准差为单位。参与对比的控制图来自“模拟”页：监控几个变量就要选对应维数的控制图（多个变量时选多元控制图，例如 T²、MEWMA）。":
     "δ is in units of the root-cause variable's own noise SD. The charts come from the Simulation page: their dimension must match the number of monitored variables (with several variables choose multivariate charts such as T² or MEWMA).",
   "一阶差分的分组列（可不选）": "Group column for differencing (optional)",
+  "多个试验一起评价时，每个试验的参考数据用其余各试验的第一阶段（留一法，不用再选上面的参考数据）": "When several runs are evaluated together, each run's reference data are the other runs' phase I (leave one out; no need to choose reference data above)",
+  "一起评价的其他试验（可多选，可不选；同样的列、标签和设置逐个评价再合计）": "Other runs to evaluate together (optional, several allowed; each is evaluated with the same columns, labels and settings, then totalled)",
 });

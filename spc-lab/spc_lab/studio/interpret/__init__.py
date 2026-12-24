@@ -16,7 +16,7 @@ from ._control import (  # noqa: F401
     _ARL_PANEL, _ATTR, _cc_extra, _lbls, _lbls_en, _pareto, _phase1_signals, _RARE, _rule_txt, _run_chart,
     _TEST_MEANING, _TEST_TXT, control_chart)
 from ._comparison import (  # noqa: F401
-    _compare_labeled, _pct, compare, labeled_winner)
+    _compare_labeled, _pct, compare, compare_batch, labeled_winner)
 from ._design import (  # noqa: F401
     forecast, optimize)
 from ._quality import (  # noqa: F401
@@ -31,3 +31,4 @@ arl_study = with_english_names(arl_study)
 arl_estimated = with_english_names(arl_estimated)
 path_demo = with_english_names(path_demo)
 compare = with_english_names(compare)
+compare_batch = with_english_names(compare_batch)
