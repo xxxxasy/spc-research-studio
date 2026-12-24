@@ -240,6 +240,8 @@ function sweepRender(res) {
   logC.onchange = draw;
   out.append(el("h2", { style: "margin-top:var(--sp3)" }, "3. ARL 曲线"), logL, plotBox);
   draw();
+  // 期刊图版：曲线放到最前面，后面才是校准表和结果表
+  if (typeof Plates !== "undefined") { const h = logL.previousElementSibling; if (h) h.remove(); const ins = out.querySelector(":scope > .insight"); if (ins) ins.after(plotBox, logL); }
 
   const acts = el("div", { class: "actions" });
   const bc = el("button", {}, "下载 CSV"), bl = el("button", {}, "下载 LaTeX 表");

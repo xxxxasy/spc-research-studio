@@ -330,6 +330,10 @@ function renderKnownArl(res, out) {
   out.append(insightBlock(res.interpretation, "arl_study", res));
   renderFailed(out, res.failed);
   if (res.arl_kind) out.append(el("p", { class: "small" }, "口径：" + res.arl_kind.zh));
+  // 期刊图版：先给曲线（和表里是同一组数），再给表
+  if (typeof Plates !== "undefined" && res.results[0].oc.length > 1) out.append(figure(tr(useCed || cyc ? "检测延迟随偏移量变化" : "ARL₁ 随偏移量变化"),
+    Plates.curves(res.results.map(r => ({ name: r.display || r.name, pts: r.oc.map(o => [o.delta, val(o), sev(o)]) })),
+      { width: 760, height: 300, yTitle: tr(cyc ? "循环稳态检测延迟（点，对数刻度）" : useCed ? "条件检测延迟 CED（点，对数刻度）" : "ARL₁（点，对数刻度）") })));
   out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"
     + (res.pass_rule ? " " + res.pass_rule.zh + " 括号里是每张图实际的通过带。" : "")
     + (cyc ? " 表中为循环稳态检测延迟。" : useCed ? " 表中为条件检测延迟 CED。" : "")));

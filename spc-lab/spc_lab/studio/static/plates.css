@@ -246,6 +246,7 @@ section.tab.has-plate:has(> .arltabs) > .pagehead { min-height:34px; }
 .insight, .insight:is(.good, .warn, .bad, .info) { border:0; border-top:1px solid var(--rule); background:none; padding:10px 0 4px; }
 .insight .ihl { font-family:var(--font-serif); font-size:20px; line-height:1.4; font-weight:700; color:var(--text-strong); margin:4px 0 10px; }
 .insight .aitext { border-style:solid; border-width:1px 0; padding:10px 0; }
+.lay .insight, .lay .insight:is(.good, .warn, .bad, .info) { border-top:0; padding:0; }
 .repbar { border:0; padding:0; background:none; }
 /* 宽表在自己的框里左右滚动 */
 .tscroll { overflow-x:auto; max-width:100%; margin:0 0 10px; }
@@ -262,7 +263,7 @@ section.tab.has-plate:has(> .arltabs) > .pagehead { min-height:34px; }
 /* 网络结构页的工具栏：标签不折行，层类型的下拉框不再占满一行 */
 #nnBox .nn-bar label > span { white-space:nowrap; } #nnBox .nn-bar select { width:auto; max-width:260px; }
 section.tab.has-plate > .pagehead > .tour-try { display:none; }
-.accttxt b { white-space:normal; overflow-wrap:anywhere; }
+.acctav { display:none; } .acctbtn { padding-left:0; } .accttxt b { white-space:normal; }
 .uxtoolrow .uxtl { white-space:normal; overflow:visible; }
 /* 选文件：按钮和其他按钮同一个样子 */
 input[type=file]::file-selector-button { font:inherit; font-size:13px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text); padding:4px 12px; margin-right:12px; cursor:pointer; }
@@ -285,4 +286,13 @@ input[type=file]::file-selector-button { font:inherit; font-size:13px; border:1p
 @media (max-width:760px) {
   section.tab.has-plate:has(> .arltabs) > .arltabs { float:none; margin:0 0 10px; }
   .pagehead, .pagehead > * { min-width:0; } .xa-bar { flex-wrap:wrap; }
+  .lay-main .figure { overflow-x:auto; } .lay-main .figure > svg[role="img"]:not([data-plate]) { min-width:560px; }
+  .sidefoot, .uxtoolrow + .sidefoot { padding-top:4px; } .acctav, .accttxt small { display:none; }
 }
+/* 中等宽度：首页两列图太小，改成一列；滑杆旁边的说明另起一行 */
+@media (max-width:1000px) {
+  #homePlate .plate { grid-template-columns:minmax(0, 1fr); }
+  .dslide { grid-template-columns:auto auto minmax(0, 1fr); } .dslide > :nth-child(4) { grid-column:1 / -1; }
+}
+.guide-body a { overflow-wrap:anywhere; }
+@media (max-width:760px) { .method-params, .method-list { display:block; overflow-x:auto; } }

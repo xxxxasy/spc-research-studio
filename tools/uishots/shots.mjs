@@ -71,6 +71,7 @@ const p = {
   async theme(t) { await p.eval(`uxSetTheme(${JSON.stringify(t)})`); await sleep(250); },
   async lang(l) { await p.eval(`(typeof LANG !== "undefined" && LANG !== ${JSON.stringify(l)}) && document.getElementById("langBtn").click()`); await sleep(500); },
   // 截图：默认第一屏；full 时整页（最高 5000 像素）。每次截图都做一遍版面检查
+  save(name, data, enc = "utf8") { writeFileSync(join(out, name), Buffer.from(data, enc)); log("存文件", name); },
   async shot(name, { full = false } = {}) {
     if (!full) await p.top();
     const o = { format: "png" };

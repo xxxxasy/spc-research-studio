@@ -7,9 +7,10 @@
 <title>登录 · SPC 科研控制台</title>
 <link rel="stylesheet" href="/static/tokens.css">
 <link rel="stylesheet" href="/static/console.css">
+<link rel="stylesheet" href="/static/plates.css">
 <style>
   body { display:flex; min-height:100vh; align-items:center; justify-content:center; padding:24px; }
-  .loginbox { width:100%; max-width:420px; }
+  .loginbox, .loginbox.panel { width:100%; max-width:420px; border-top:3px solid var(--rule); padding-top:18px; }
   .loginbox .brand { cursor:default; padding:0 0 14px; }
   .loginbox h1 { font-size:19px; margin:0 0 4px; color:var(--dark); }
   .loginbox p.sub { margin:0 0 14px; color:var(--muted); font-size:13px; }
@@ -19,12 +20,12 @@
   .loginbox .row { display:flex; gap:8px; align-items:center; justify-content:space-between; margin-top:16px; flex-wrap:wrap; }
   .loginbox .tabs { display:flex; gap:6px; margin:0 0 6px; }
   .loginbox .tabs button { padding:4px 10px; font-size:13px; }
-  .loginbox .tabs button.on { background:var(--mint); border-color:var(--green); color:var(--green); font-weight:600; }
+  .loginbox .tabs button.on { border-color:var(--rule); color:var(--text-strong); font-weight:700; box-shadow:inset 0 -2px 0 var(--rule); }
   .loginbox .msg { min-height:20px; margin-top:10px; font-size:13px; }
   .loginbox .msg.err { color:var(--bad); }
   .loginbox .note { font-size:12px; color:var(--muted); margin-top:12px; line-height:1.6; }
-  .reckey { font:15px/1.6 var(--font-mono); background:var(--mint2); border:1px dashed var(--green);
-            border-radius:8px; padding:10px 12px; word-break:break-all; user-select:all; margin:8px 0; }
+  .reckey { font:15px/1.6 var(--font-mono); background:var(--mint2); border:1px solid var(--rule);
+            padding:10px 12px; word-break:break-all; user-select:all; margin:8px 0; }
   .hidden { display:none !important; }
 </style>
 </head>

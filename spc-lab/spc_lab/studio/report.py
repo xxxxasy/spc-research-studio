@@ -224,8 +224,10 @@ def _table(headers: List[str], rows: List[List[str]]) -> str:
         return ""
     width = int(PAGE_TEXT_WIDTH_CM * 567)
     colw = width // ncol
-    border = "".join(f'<w:{b} w:val="single" w:sz="4" w:space="0" w:color="BFC7C2"/>'
-                     for b in ("top", "left", "bottom", "right", "insideH", "insideV"))
+    # 三线表：上下粗线、表头下细线，行间只留浅线，没有竖线
+    border = "".join(f'<w:{b} w:val="{v}" w:sz="{sz}" w:space="0" w:color="{c}"/>'
+                     for b, v, sz, c in (("top", "single", 12, "000000"), ("left", "nil", 0, "auto"), ("bottom", "single", 12, "000000"),
+                                         ("right", "nil", 0, "auto"), ("insideH", "single", 2, "DDDDDD"), ("insideV", "nil", 0, "auto")))
     out = [f'<w:tbl><w:tblPr><w:tblW w:w="{width}" w:type="dxa"/><w:tblBorders>{border}</w:tblBorders>'
            f'<w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>'
            + "<w:tblGrid>" + ('<w:gridCol w:w="%d"/>' % colw) * ncol + "</w:tblGrid>"]
@@ -234,7 +236,7 @@ def _table(headers: List[str], rows: List[List[str]]) -> str:
         tr = ['<w:tr>' + ('<w:trPr><w:tblHeader/></w:trPr>' if head else '')]
         for i in range(ncol):
             v = cells[i] if i < len(cells) else ""
-            shade = '<w:shd w:val="clear" w:color="auto" w:fill="E8EFEA"/>' if head else ""
+            shade = '<w:tcBorders><w:bottom w:val="single" w:sz="6" w:space="0" w:color="000000"/></w:tcBorders>' if head else ""
             jc = "left" if i == 0 else "center"
             tr.append(f'<w:tc><w:tcPr><w:tcW w:w="{colw}" w:type="dxa"/>{shade}</w:tcPr>'
                       f'{_p(_run(v, bold=head, size=9), align=jc, space_after=0)}</w:tc>')
@@ -287,7 +289,7 @@ def _blocks_xml(blocks: List[Dict[str, Any]], L: Dict[str, str], state: Dict[str
             for sec in (b.get("sections") or [])[:8]:
                 if not isinstance(sec, dict):
                     continue
-                out.append(_p(_run(sec.get("title", ""), bold=True, size=10, color="4A564F"), style="Insight",
+                out.append(_p(_run(sec.get("title", ""), bold=True, size=10, color="333333"), style="Insight",
                               keep_next=True, space_after=20))
                 for it in (sec.get("items") or [])[:40]:
                     tex = None
@@ -296,7 +298,7 @@ def _blocks_xml(blocks: List[Dict[str, Any]], L: Dict[str, str], state: Dict[str
                     else:
                         ok, text = None, it
                     mark = "✓ " if ok is True else ("✗ " if ok is False else "• ")
-                    mcol = "2F7D4F" if ok is True else ("B23B3B" if ok is False else "4A564F")
+                    mcol = "2F7D4F" if ok is True else ("B23B3B" if ok is False else "333333")
                     out.append(_p(_run(mark, color=mcol, size=10) + _math_runs(tex, text, size=10), style="Insight",
                                   space_after=20, indent_cm=0.4))
         elif t == "table":
@@ -311,7 +313,7 @@ def _blocks_xml(blocks: List[Dict[str, Any]], L: Dict[str, str], state: Dict[str
             note = _txt(b.get("note") or "", 500)
             if more > 0:
                 note = (note + " " if note else "") + (f"（另有 {more} 行未列出）" if state["lang"] == "zh" else f"({more} more rows not shown)")
-            out.append(_p(_run(note, italic=True, size=9, color="6B776F") if note else "", space_after=160))
+            out.append(_p(_run(note, italic=True, size=9, color="555555") if note else "", space_after=160))
         elif t == "figure":
             if state["figures"] >= MAX_FIGURES:
                 raise InputError(f"图片最多 {MAX_FIGURES} 张")
@@ -358,7 +360,7 @@ def build_docx(rep: Dict[str, Any]) -> bytes:
     body = [_p(_run(title), style="Title", align="center")]
     meta = "    ".join(x for x in ((f"{L['author']}：{author}" if lang == "zh" else f"{L['author']}: {author}") if author else "",
                                     (f"{L['date']}：{date}" if lang == "zh" else f"{L['date']}: {date}")) if x)
-    body.append(_p(_run(meta, size=10, color="6B776F"), align="center", space_after=120))
+    body.append(_p(_run(meta, size=10, color="555555"), align="center", space_after=120))
     summary = _txt(rep.get("summary") or "", MAX_TEXT)
     if summary:
         body.append(_p(_run(summary, size=10.5), space_after=200))
@@ -377,7 +379,7 @@ def build_docx(rep: Dict[str, Any]) -> bytes:
         body.append(_p(_run(f"{i}. {_txt(it.get('title') or it.get('page') or '', 200)}"), style="Heading1", keep_next=True))
         sub = "    ".join(x for x in (_txt(it.get("page") or "", 80), _txt(it.get("time") or "", 40)) if x)
         if sub:
-            body.append(_p(_run(sub, size=9, color="6B776F"), space_after=80))
+            body.append(_p(_run(sub, size=9, color="555555"), space_after=80))
         note = _txt(it.get("note") or "", MAX_TEXT)
         if note:
             body.append(_p(_run(note, size=10.5)))
@@ -388,8 +390,8 @@ def build_docx(rep: Dict[str, Any]) -> bytes:
             body.append(_p(_run(L["appendix"]), style="Heading1", keep_next=True))
             for i, it in cfgs:
                 body.append(_p(_run(f"{i}. {_txt(it.get('title') or '', 200)}", bold=True, size=9.5), keep_next=True, space_after=20))
-                body.append(_p(_run(_settings_text(it["config"]), size=8, color="4A564F"), style="Code"))
-    body.append(_p(_run(L["generated"], italic=True, size=8.5, color="8A948E"), space_after=0))
+                body.append(_p(_run(_settings_text(it["config"]), size=8, color="333333"), style="Code"))
+    body.append(_p(_run(L["generated"], italic=True, size=8.5, color="777777"), space_after=0))
     sect = ('<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1134" w:bottom="1418" '
             'w:left="1134" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr>')
     document = (f'<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<w:document {_NS}><w:body>'
@@ -460,20 +462,20 @@ STYLES = ('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
           '<w:pPrDefault><w:pPr><w:spacing w:after="100" w:line="300" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>'
           '<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>'
           f'<w:style w:type="paragraph" w:styleId="Title"><w:name w:val="Title"/><w:basedOn w:val="Normal"/>'
-          f'<w:pPr><w:spacing w:after="80"/></w:pPr><w:rPr>{_HFONTS}<w:b/><w:sz w:val="36"/><w:color w:val="1F3A2E"/></w:rPr></w:style>'
+          f'<w:pPr><w:spacing w:after="80"/></w:pPr><w:rPr>{_HFONTS}<w:b/><w:sz w:val="36"/><w:color w:val="111111"/></w:rPr></w:style>'
           f'<w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/>'
           f'<w:pPr><w:keepNext/><w:spacing w:before="320" w:after="120"/><w:outlineLvl w:val="0"/></w:pPr>'
-          f'<w:rPr>{_HFONTS}<w:b/><w:sz w:val="28"/><w:color w:val="1F3A2E"/></w:rPr></w:style>'
+          f'<w:rPr>{_HFONTS}<w:b/><w:sz w:val="28"/><w:color w:val="111111"/></w:rPr></w:style>'
           f'<w:style w:type="paragraph" w:styleId="Heading2"><w:name w:val="heading 2"/><w:basedOn w:val="Normal"/>'
           f'<w:pPr><w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/></w:pPr>'
-          f'<w:rPr>{_HFONTS}<w:b/><w:sz w:val="24"/><w:color w:val="1F3A2E"/></w:rPr></w:style>'
+          f'<w:rPr>{_HFONTS}<w:b/><w:sz w:val="24"/><w:color w:val="111111"/></w:rPr></w:style>'
           f'<w:style w:type="paragraph" w:styleId="Heading3"><w:name w:val="heading 3"/><w:basedOn w:val="Normal"/>'
           f'<w:pPr><w:keepNext/><w:spacing w:before="160" w:after="60"/><w:outlineLvl w:val="2"/></w:pPr>'
           f'<w:rPr>{_HFONTS}<w:b/><w:sz w:val="22"/></w:rPr></w:style>'
           '<w:style w:type="paragraph" w:styleId="Caption"><w:name w:val="caption"/><w:basedOn w:val="Normal"/>'
-          '<w:rPr><w:sz w:val="19"/><w:color w:val="4A564F"/></w:rPr></w:style>'
+          '<w:rPr><w:sz w:val="19"/><w:color w:val="333333"/></w:rPr></w:style>'
           '<w:style w:type="paragraph" w:styleId="Insight"><w:name w:val="Insight"/><w:basedOn w:val="Normal"/>'
-          '<w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F3F7F4"/><w:spacing w:after="40"/></w:pPr></w:style>'
+          '<w:pPr><w:shd w:val="clear" w:color="auto" w:fill="F5F5F5"/><w:spacing w:after="40"/></w:pPr></w:style>'
           '<w:style w:type="paragraph" w:styleId="Code"><w:name w:val="Code"/><w:basedOn w:val="Normal"/>'
           '<w:pPr><w:spacing w:after="120" w:line="240" w:lineRule="auto"/></w:pPr>'
           '<w:rPr><w:rFonts w:ascii="Courier New" w:hAnsi="Courier New" w:eastAsia="宋体"/><w:sz w:val="16"/></w:rPr></w:style>'

@@ -12,7 +12,7 @@ if (typeof I18N_DICT !== "undefined") {
     "条件检测延迟 CED（点，对数刻度）": "Conditional detection delay CED (points, log scale)", "ARL₁（点，对数刻度）": "ARL₁ (points, log scale)", "偏移量 δ（σ）": "Shift δ (σ)",
     "正在算这个偏移下的一条路径……": "Simulating one sequence at this shift…", "这条路径没有算出来：": "This sequence could not be computed: ",
     "打开": "Open", "放大": "Enlarge", "在全屏浮层里看大图（Esc 关闭）": "Open the figure full screen (Esc closes)", "一键导出本页全部图表和数据": "Export every figure and table on this page",
-    "含 PDF": "with PDF", "✦ 问 AI": "✦ Ask AI", "这次分析用了哪些设置，为什么": "Settings of this analysis, and why", "份数据": "datasets", "种控制图": "kinds of control chart", "描红的节点：根因": "Red outline: root cause",
+    "含 PDF": "with PDF", "✦ 问 AI": "✦ Ask AI", "循环稳态检测延迟（点，对数刻度）": "Cyclic steady-state delay (points, log scale)", "这次分析用了哪些设置，为什么": "Settings of this analysis, and why", "份数据": "datasets", "种控制图": "kinds of control chart", "描红的节点：根因": "Red outline: root cause",
     "期刊图版（默认）": "Journal plate (default)", "期刊图版（黑、蓝、赭、青绿）": "Journal plate (black, blue, ochre, teal)", "期刊图版（深色页面）": "Journal plate (dark pages)",
     "白底黑线、不画外框；蓝色虚线是控制限，朱红只标报警，橙色标故障段；深色模式下屏幕上换成深底，导出仍是白底":
       "Black lines on white, no frame; blue dashes are control limits, vermilion marks alarms only, orange marks the fault period; dark on screen in dark mode, always white when exported",
@@ -221,7 +221,7 @@ const Plates = (() => {
   // series：[{name, pts: [[x, y, se], …]}]
   function curves(series, opts = {}) {
     const W = opts.width || HALF * 1.32, H = opts.height || 320, L = 46, TT = 24, B = 40;
-    const names = series.map(s => clip(s.name, 20)), R = opts.right || Math.min(180, 30 + Math.max(...names.map(s => [...s].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 12 : 7.1), 0))));
+    const names = series.map(s => clip(s.name, 20)), R = opts.right || Math.min(206, 32 + Math.max(...names.map(s => [...s].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 12.2 : 7.8), 0))));
     const pts = series.flatMap(s => s.pts).filter(q => q[1] > 0); const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "curves" });
     if (!pts.length) return svg;
     const xs = [...new Set(pts.map(q => q[0]))].sort((a, b) => a - b), x0 = xs[0], x1 = xs[xs.length - 1];
@@ -282,7 +282,7 @@ const Plates = (() => {
     const ins = out.querySelector(":scope > .insight");
     const sec = out.closest("section.tab");
     const has = !!out.querySelector(".lay, .insight, .figure, table");
-    if (sec) sec.classList.toggle("has-plate", !!sec.querySelector(".plated") && (has || [...sec.querySelectorAll(".plated")].some(o => o !== out && o.querySelector(".lay"))));
+    if (sec && sec.id !== "tab-cases") sec.classList.toggle("has-plate", !!sec.querySelector(".plated") && (has || [...sec.querySelectorAll(".plated")].some(o => o !== out && o.querySelector(".lay"))));
     if (!ins || !out.querySelector(".figure, .plate, table")) { if (!has) out.classList.remove("plated"); return; }
     out.querySelectorAll(":scope > .concl, :scope > .lay").forEach(n => { if (n.classList.contains("concl")) n.remove(); });
     const main = el("div", { class: "lay-main" }), side = el("aside", { class: "lay-side" }), lay = el("div", { class: "lay" });
@@ -296,6 +296,8 @@ const Plates = (() => {
     let run = [];
     const flush = () => { if (run.length > 1) { const box = el("div", { class: "plate stack" }); run[0].before(box); box.append(...run); } run = []; };
     [...main.children].forEach(n => { if (n.classList.contains("figure")) run.push(n); else flush(); }); flush();
+    // 图先于长表：优化设计页把收敛曲线和地形图（连同图例）放到表格前面
+    if (out.id === "optOut") { const f = main.querySelector(":scope > .plate, :scope > .figure"), l = main.querySelector(":scope > .legend"); if (f) main.prepend(...[l, f].filter(Boolean)); }
     side.prepend(...side.querySelectorAll(":scope > .rulenotes"));
     lay.append(main, side);
     const hl = ins.querySelector(".ihl"), concl = el("div", { class: "concl lv-" + ([...ins.classList].find(c => ["good", "warn", "bad", "info"].includes(c)) || "info"), role: "heading", "aria-level": "2", "data-noi18n": "1" });
@@ -303,7 +305,7 @@ const Plates = (() => {
     if (hl) { sync(); out.append(concl); new MutationObserver(sync).observe(ins, { childList: true }); }
     out.append(lay);
     out.classList.add("plated");
-    if (sec) sec.classList.add("has-plate");
+    if (sec) sec.classList.toggle("has-plate", sec.id !== "tab-cases");
     const g = form(out);
     if (g) {
       if (FOLD.has(g.dataset.page) && !g._keepForm && !g.classList.contains("formcollapsed") && window.innerWidth > 1000 && typeof uxSetForm === "function") {
@@ -328,7 +330,10 @@ const Plates = (() => {
   // 结果出来后左边的设置自动收起、把整栏让给图的页面（按“改设置”随时展开，展开后就不再自动收）
   const FOLD = new Set(["cc", "cmp", "analysis", "msa", "forecast", "opt", "alarm", "sim", "sweep", "flow"]);
   // 有的结果区是进页面时才建的（扫描、案例）：每次切页再登记一遍
-  function init() { const all = () => OUTS.forEach(watch); all(); document.addEventListener("pageshown", () => setTimeout(all, 0)); }
+  function init() {
+    const flow = document.getElementById("flowOut"); if (flow && typeof MutationObserver !== "undefined") new MutationObserver(() => ensureBar(flow)).observe(flow, { childList: true });
+    const all = () => OUTS.forEach(watch); all(); document.addEventListener("pageshown", () => setTimeout(all, 0));
+  }
 
   return { plate, cap, ticks, tickText, ruleNotes, notesBlock, placeMarks, distPlot, rulePlot, shiftPlot, curves, strip, marker, pOut, watch, arrange, init, WIDE, HALF, DASH };
 })();
