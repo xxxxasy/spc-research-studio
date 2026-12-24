@@ -754,12 +754,14 @@ def test_method_roadmap(ui, rows):
             t.locator("#rmProps").get_by_role("button", name="反向").click()
             svgt = t.locator("#rmCanvas svg.rm-svg").text_content() or ""
             rows.rec(["F0368", "F0369", "F0371"], "点一条箭头：填文字、勾虚线、点“反向”", "箭头上出现文字，不报错", f"图里有“箭头文字”={'箭头文字' in svgt}", "箭头文字" in svgt)
-            ne = t.locator("#rmCanvas svg [data-edge]").count()
+            uniq = "els => new Set(els.map(e => e.getAttribute('data-edge'))).size"   # 带文字的箭头在图里有两个 data-edge 元素：按编号去重再数
+            ne = t.locator("#rmCanvas svg [data-edge]").evaluate_all(uniq)
             t.locator("#rmCanvas svg [data-edge]").first.locator("path").last.click(force=True)
             de = t.locator("#rmProps").get_by_role("button", name="删除箭头")
             if de.count():
                 de.click()
-            rows.rec("F0370", "点“删除箭头”", "少一条箭头", f"{ne} → {t.locator('#rmCanvas svg [data-edge]').count()}", t.locator("#rmCanvas svg [data-edge]").count() == ne - 1)
+            ne2 = t.locator("#rmCanvas svg [data-edge]").evaluate_all(uniq)
+            rows.rec("F0370", "点“删除箭头”", "少一条箭头（按箭头编号去重计数）", f"{ne} → {ne2}", ne2 == ne - 1)
         else:
             rows.rec("F0368", "点一条箭头", "属性栏出现箭头文字框", "没有出现", False)
     # 连线：点“连线”→ 点起点 → 点终点
