@@ -71,6 +71,9 @@ const p = {
   async theme(t) { await p.eval(`uxSetTheme(${JSON.stringify(t)})`); await sleep(250); },
   async lang(l) { await p.eval(`(typeof LANG !== "undefined" && LANG !== ${JSON.stringify(l)}) && document.getElementById("langBtn").click()`); await sleep(500); },
   // 截图：默认第一屏；full 时整页（最高 5000 像素）。每次截图都做一遍版面检查
+  note(issue, detail) { log(issue, detail); report.push({ scene: p.scene, issue, detail }); },
+  // 页面上看得见的红字报错，记进报告
+  async errs(tab, name) { const e = await p.eval(`[...document.querySelectorAll("#tab-${tab} .msg.err, #tab-${tab} .rs-err")].filter(x => x.offsetParent && x.textContent.trim()).map(x => x.textContent.trim().slice(0, 160)).join(" | ")`); if (e) p.note("页面报错", name + "：" + e); },
   save(name, data, enc = "utf8") { writeFileSync(join(out, name), Buffer.from(data, enc)); log("存文件", name); },
   async shot(name, { full = false } = {}) {
     if (!full) await p.top();

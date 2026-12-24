@@ -2,6 +2,15 @@
 const has = (p, sel) => p.eval(`!!document.querySelector(${JSON.stringify(sel)})`);
 const samples = async (p) => { await p.eval("(async () => { if (typeof loadSampleData === 'function' && !DATASETS.length) await loadSampleData(); })()"); await p.sleep(600); };
 
+async function kinds(p, tab, sel, btn, out, only) {
+  await samples(p); await p.tab(tab); await p.sleep(500);
+  const all = JSON.parse(await p.eval(`JSON.stringify([...document.getElementById(${JSON.stringify(sel)}).options].map(o => o.value))`));
+  for (const k of (only ? all.filter(v => only.includes(v)) : all)) {
+    await p.set(sel, k); await p.sleep(700);
+    await p.eval(`document.getElementById(${JSON.stringify(btn)}).click()`); await p.sleep(700); await p.done(btn, 90000); await p.sleep(500);
+    await p.errs(tab, k); await p.shot(`k-${tab}-${k}-full`, { full: true });
+  }
+}
 export const SCENES = {
   async home(p) {
     await p.tab("home"); await p.sleep(1500); await p.shot("home-empty");
@@ -67,6 +76,25 @@ export const SCENES = {
     await snap("chartpick", () => p.click(".uxpickcur"));
     await p.set("ccPhase1", "0"); await p.eval("document.getElementById('ccRun').click()"); await p.sleep(1200); await p.shot("ov-error");
     await p.tab("data"); await snap("import", () => p.click("#tab-data .dp-headops .primary"));
+  },
+  // 每种分析、每种图各算一次：看结果区的图版在各种内容下是否站得住；算不出来时把红字记进报告
+  async "k-analysis"(p) { await kinds(p, "analysis", "anKind", "anRun", "anOut"); },
+  async "k-msa"(p) { await kinds(p, "msa", "msaKind", "msaRun", "msaOut"); },
+  async "k-cc"(p) { await kinds(p, "cc", "ccChart", "ccRun", "ccOut", ["ewma", "cusum", "ma", "p", "np", "c", "u", "g", "t2", "gv", "imrs", "zmr", "sign", "wilcoxon", "xbar_s"]); },
+  // 其余要点按钮才有结果的地方
+  async more(p) {
+    await samples(p);
+    const run = async (tab, btn, name, wait = 90000) => { await p.tab(tab); await p.sleep(500); if (!(await has(p, "#" + btn))) { p.note("没有按钮", btn); return; }
+      await p.eval(`document.getElementById(${JSON.stringify(btn)}).click()`); await p.sleep(900); await p.done(btn, wait); await p.sleep(700); await p.errs(tab, name); await p.shot("m-" + name + "-full", { full: true }); };
+    await run("sim", "runPath", "path"); await run("sim", "runVsi", "vsi");
+    await run("explain", "xplCheckBtn", "xplcheck"); await run("explain", "xplDecBtn", "xpldec"); await run("explain", "xplModelBtn", "xplmodel");
+    await run("nn", "nnTrainBtn", "nn"); await run("cc", "mlccRun", "mlcc");
+    await run("method", "methodValidateBtn", "method");
+    await p.tab("opt"); await p.set("optProblem", "economic"); await run("opt", "optRun", "opt-econ");
+    await p.tab("cmp"); await p.set("cmpMode", "labeled"); await run("cmp", "cmpRun", "cmp-labeled");
+    await p.tab("data"); await p.eval("(() => { const b = [...document.querySelectorAll('#tab-data button')].find(x => x.textContent.trim() === '一键体检'); if (b) b.click(); })()"); await p.sleep(5000); await p.errs("data", "health"); await p.shot("m-health-full", { full: true });
+    await p.tab("paper"); await p.sleep(400); await p.eval("(() => { const h = document.querySelector('#tab-paper .pu-collapsed .pu-head'); if (h) h.click(); const b = [...document.querySelectorAll('#tab-paper button')].find(x => x.textContent.trim() === '新建论文'); if (b) b.click(); })()"); await p.sleep(1500); await p.errs("paper", "paper"); await p.shot("m-paper-full", { full: true });
+    await p.tab("notebook"); await p.sleep(400); await p.eval("(() => { const b = [...document.querySelectorAll('#tab-notebook button')].find(x => x.textContent.trim() === '新建研究方案'); if (b) b.click(); })()"); await p.sleep(1200); await p.shot("m-notebook-full", { full: true });
   },
   // 导出的报告：把控制图和能力分析的结果加入报告，存下 Word 和网页版，再把网页版画出来
   async reportdoc(p) {
