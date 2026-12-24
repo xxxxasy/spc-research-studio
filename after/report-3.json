@@ -1,0 +1,625 @@
+[
+ {
+  "scene": "p-causal",
+  "shot": "causal-empty",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 826（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-empty-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 826（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 826（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 826（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-dark",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 826（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-dark-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 826（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-en",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 715，下沿 895（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-w1100",
+  "width": 1100,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 726，下沿 835（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-w390",
+  "width": 390,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 1830，下沿 1913（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-c1000",
+  "width": 1000,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 1272，下沿 1443（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-c760",
+  "width": 760,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 1499，下沿 1668（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "issue": "英文下还剩中文",
+  "detail": "causal：0 处 "
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-enfull-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 715，下沿 895（窗口高 900）"
+ },
+ {
+  "scene": "p-causal",
+  "issue": "刷新后",
+  "detail": "causal：{\"页\":\"\",\"可见\":true,\"数据\":10}"
+ },
+ {
+  "scene": "p-causal",
+  "shot": "causal-reload",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 826（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-empty",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 337，下沿 495（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-empty-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 337，下沿 495（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-dark",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 337，下沿 495（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-dark-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 337，下沿 495（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-en",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 362，下沿 520（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-w1100",
+  "width": 1100,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 377，下沿 492（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-w390",
+  "width": 390,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 729，下沿 830（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-c1000",
+  "width": 1000,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 377，下沿 478（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-c760",
+  "width": 760,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 556，下沿 762（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "issue": "英文下还剩中文",
+  "detail": "knowledge：0 处 "
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-enfull-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 362，下沿 520（窗口高 900）"
+ },
+ {
+  "scene": "p-knowledge",
+  "issue": "刷新后",
+  "detail": "knowledge：{\"页\":\"\",\"可见\":true,\"数据\":10}"
+ },
+ {
+  "scene": "p-knowledge",
+  "shot": "knowledge-reload",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 337，下沿 495（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "shot": "analysis",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 315，下沿 601（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "shot": "analysis-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 315，下沿 601（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "shot": "analysis-dark",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 315，下沿 601（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "shot": "analysis-dark-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 315，下沿 601（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "shot": "analysis-en",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 307，下沿 593（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "shot": "analysis-w1100",
+  "width": 1100,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 315，下沿 590（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "shot": "analysis-w390",
+  "width": 390,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 674，下沿 858（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "shot": "analysis-c1000",
+  "width": 1000,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 315，下沿 557（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "shot": "analysis-c760",
+  "width": 760,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 544，下沿 784（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "issue": "英文下还剩中文",
+  "detail": "analysis：0 处 "
+ },
+ {
+  "scene": "p-analysis",
+  "shot": "analysis-enfull-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 307，下沿 593（窗口高 900）"
+ },
+ {
+  "scene": "p-analysis",
+  "issue": "刷新后",
+  "detail": "analysis：{\"页\":\"\",\"可见\":true,\"数据\":10}"
+ },
+ {
+  "scene": "p-project",
+  "issue": "英文下还剩中文",
+  "detail": "project：0 处 "
+ },
+ {
+  "scene": "p-project",
+  "issue": "刷新后",
+  "detail": "project：{\"页\":\"\",\"可见\":true,\"数据\":10}"
+ },
+ {
+  "scene": "p-flow",
+  "shot": "flow",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 943（窗口高 900）"
+ },
+ {
+  "scene": "p-flow",
+  "shot": "flow-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 943（窗口高 900）"
+ },
+ {
+  "scene": "p-flow",
+  "shot": "flow-dark",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 943（窗口高 900）"
+ },
+ {
+  "scene": "p-flow",
+  "shot": "flow-dark-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 943（窗口高 900）"
+ },
+ {
+  "scene": "p-flow",
+  "shot": "flow-en",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 943（窗口高 900）"
+ },
+ {
+  "scene": "p-flow",
+  "shot": "flow-w1100",
+  "width": 1100,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 932（窗口高 900）"
+ },
+ {
+  "scene": "p-flow",
+  "shot": "flow-w390",
+  "width": 390,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 1004，下沿 1196（窗口高 900）"
+ },
+ {
+  "scene": "p-flow",
+  "shot": "flow-c1000",
+  "width": 1000,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 673，下沿 925（窗口高 900）"
+ },
+ {
+  "scene": "p-flow",
+  "shot": "flow-c760",
+  "width": 760,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 850，下沿 1099（窗口高 900）"
+ },
+ {
+  "scene": "p-flow",
+  "issue": "英文下还剩中文",
+  "detail": "flow：0 处 "
+ },
+ {
+  "scene": "p-flow",
+  "shot": "flow-enfull-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 646，下沿 943（窗口高 900）"
+ },
+ {
+  "scene": "p-flow",
+  "issue": "刷新后",
+  "detail": "flow：{\"页\":\"\",\"可见\":true,\"数据\":10}"
+ },
+ {
+  "scene": "p-help",
+  "issue": "英文下还剩中文",
+  "detail": "help：3 处 Click the title at the top left to return home at any time,  ¦ Click 中文 at the top right. Data, column names and AI convers ¦ The full manual is on the User guide page (Help → User guide"
+ },
+ {
+  "scene": "p-help",
+  "issue": "刷新后",
+  "detail": "help：{\"页\":\"\",\"可见\":true,\"数据\":10}"
+ },
+ {
+  "scene": "empties",
+  "shot": "empty-msa",
+  "width": 1440,
+  "issue": "overlap",
+  "detail": "input#msaRef. “” × button#msaRun.primary “开始分析”"
+ },
+ {
+  "scene": "empties",
+  "shot": "empty-forecast",
+  "width": 1440,
+  "issue": "overlap",
+  "detail": "input#fcH. “” × button#fcRun.primary “计算”"
+ },
+ {
+  "scene": "empties",
+  "shot": "empty-opt",
+  "width": 1440,
+  "issue": "overlap",
+  "detail": "input#optM_pso. “” × button#optRun.primary “开始优化”"
+ },
+ {
+  "scene": "empties",
+  "shot": "empty-opt",
+  "width": 1440,
+  "issue": "overlap",
+  "detail": "input#optM_sa. “” × button#optRun.primary “开始优化”"
+ },
+ {
+  "scene": "empties",
+  "shot": "empty-cc-tried",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 293，下沿 569（窗口高 900）"
+ },
+ {
+  "scene": "empties",
+  "shot": "dslist-wide",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 1728，下沿 1941（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-imr-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 561（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-mr-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 599（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-zmr-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 561（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-xbar_r-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 293，下沿 569（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-xbar_s-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 293，下沿 569（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-imr_r-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 561（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-imr_s-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 561（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-ewma-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 599（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-cusum-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 316，下沿 631（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-ma-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 599（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "issue": "页面报错",
+  "detail": "p：计数列须为整数"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-p-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 528，下沿 799（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "issue": "页面报错",
+  "detail": "np：计数列须为整数"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-np-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 528，下沿 799（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "issue": "页面报错",
+  "detail": "u：计数列须为整数"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-u-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 528，下沿 799（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "issue": "页面报错",
+  "detail": "c：计数列须为整数"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-c-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 528，下沿 799（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "issue": "页面报错",
+  "detail": "laney_p：计数列须为整数"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-laney_p-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 528，下沿 799（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "issue": "页面报错",
+  "detail": "laney_u：计数列须为整数"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-laney_u-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 528，下沿 799（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-g-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 599（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-t-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 599（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "issue": "页面报错",
+  "detail": "t2：请选择 2–10 个变量列"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-t2-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 528，下沿 799（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "issue": "页面报错",
+  "detail": "gv：请选择 2–10 个变量列"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-gv-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 528，下沿 799（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-np_sign-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 599（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-np_wilcoxon-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 284，下沿 599（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-run-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 293，下沿 537（窗口高 900）"
+ },
+ {
+  "scene": "k-cc",
+  "shot": "k-cc-pareto-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 293，下沿 631（窗口高 900）"
+ },
+ {
+  "scene": "reportdoc",
+  "issue": "missing",
+  "detail": "#ccRun "
+ }
+]
