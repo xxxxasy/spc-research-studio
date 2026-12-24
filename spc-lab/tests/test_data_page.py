@@ -275,6 +275,9 @@ async function post(url, body) { calls.push(url + " " + JSON.stringify(body));
   return { datasets: DATASETS }; }
 function busy() {} function fail() {} function goPage(p) { calls.push("go " + p); }
 let healthUsed = null; function healthUseDataset(id) { healthUsed = id; }
+// common.js 里按界面语言取字段的小函数（中文界面：取 key 本身）
+function UI_EN() { return false; }
+function pickLang(o, key) { return o ? (o[key] ?? o[key + "_zh"] ?? "") : ""; }
 """
 
 

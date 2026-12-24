@@ -1228,3 +1228,22 @@ function showInlinePreview(html, title) {
     if (isDl(a) && desktopShell()) { ev.preventDefault(); saveFromAnchor(a); }
   }, true);
 })();
+
+// ---------------------------------------------------------------- 通用小工具（各页共用）
+const UI_EN = () => typeof LANG !== "undefined" && LANG === "en";
+// 中英文各写一份、按当前界面语言取一份（动态拼出来的句子用它，对照表管不到）
+function zhEn(zh, en) { return UI_EN() ? en : zh; }
+// 结果行里控制图的界面名：英文界面用后端给的 display_en，没有时退回 display、内部名
+function chartName(x) {
+  if (!x) return "";
+  if (typeof x === "string") return x;
+  return (UI_EN() && x.display_en) || x.display || x.name || "";
+}
+// 后端成对给出的字段（xxx / xxx_en，或 xxx_zh / xxx_en）：按界面语言取一个
+function pickLang(o, key) {
+  if (!o) return "";
+  if (UI_EN()) { const e = o[key + "_en"] ?? o[key.replace(/_zh$/, "") + "_en"]; if (e !== undefined && e !== null && e !== "") return e; }
+  return o[key] ?? o[key + "_zh"] ?? "";
+}
+// 后端给的 {zh, en} 对象：按界面语言取一份（没有英文时退回中文）
+function zhEnObj(o) { if (!o) return ""; if (typeof o === "string") return o; return UI_EN() ? (o.en ?? o.zh ?? "") : (o.zh ?? ""); }

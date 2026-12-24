@@ -146,7 +146,7 @@ function homePaint(box, charts, list, waiting) {
   const arl = HOME_PLATE.arl, slide = el("div", { class: "dslide" }), inp = el("input", { type: "range", min: 0, max: 3, step: 0.25, value: HOME_PLATE.delta, id: "homeDelta", "aria-label": "偏移量 δ" });
   const num = el("output", { for: "homeDelta" }), say = el("span", { "data-noi18n": "1" });
   slide.append(el("label", { for: "homeDelta" }, "偏移量 δ"), num, inp, say);
-  const ser = arl ? arl.results.map(x => ({ name: x.display || x.name, pts: x.oc.map(o => [o.delta, o.arl, o.mcse]) })) : [];
+  const ser = arl ? arl.results.map(x => ({ name: chartName(x), pts: x.oc.map(o => [o.delta, o.arl, o.mcse]) })) : [];
   const draw = d => [ser.length ? Plates.curves(ser, { width: 560, height: 286, at: d >= 0.25 ? d : null, yTitle: homeT("平均多少点才报警（ARL₁，对数刻度）", "Average points to an alarm (ARL₁, log scale)") }) : null, Plates.shiftPlot(d, { width: 560, height: 286 })];
   const [c1, d0] = draw(HOME_PLATE.delta), c0 = c1 || (waiting ? homeWait() : null), figs = charts.map(c => c.fig);
   const fc = c0 ? homeOpenBtn(figure(homeT("偏移越小，哪种图发现得越快", "Which chart finds a small shift first"), c0), () => goPage("cmp")) : null, fd = figure(homeT("偏移后越过控制限的部分", "The part beyond the limits after a shift"), d0);

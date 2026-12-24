@@ -588,7 +588,7 @@ function dpRenderSites() {
   const ul = el("ul", { class: "dp-sites" });
   (DP_CATALOG.sites || []).forEach(s => {
     const li = el("li");
-    li.append(el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.name), document.createTextNode(" — " + (s.zh || "")));
+    li.append(el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer" }, s.name), document.createTextNode(" — " + ((UI_EN() && s.en) || s.zh || "")));
     ul.append(li);
   });
   box.append(ul);
@@ -621,7 +621,7 @@ function dpRenderCatalog() {
       } else if (d.app_download) {
         const b = el("button", { class: "btn-small primary", type: "button", title: d.license }, dpT("下载到我的电脑"));
         b.onclick = async () => {
-          if (!confirm(`${dpT("从官方来源下载")}“${d.title_zh || d.name}”（${d.size}）？\n${dpT("许可：")}${d.license}\n${dpT("遵守许可是使用者的责任。")}`)) return;
+          if (!confirm(`${dpT("从官方来源下载")}“${pickLang(d, "title_zh") || d.name}”（${d.size}）？\n${dpT("许可：")}${d.license}\n${dpT("遵守许可是使用者的责任。")}`)) return;
           b.disabled = true; msg.textContent = dpT("正在下载……");
           try { const x = await post("/api/data/load_public", { name: d.name, download: true }); setDatasets(x.datasets); msg.textContent = x.note || ""; renderCatalog(); }
           catch (e) { b.disabled = false; msg.textContent = e.message; }
@@ -637,7 +637,7 @@ function dpRenderCatalog() {
       if (d.source_page && d.source_page !== d.link) op.append(el("a", { class: "btn-small dp-link", href: d.source_page, target: "_blank", rel: "noopener noreferrer" }, dpT("来源页面")));
       op.append(msg);
       const name = el("span", { title: `${d.title}\n${dpT("引用：")}${d.citation}` });
-      name.append(el("b", {}, d.title_zh || d.title), el("br"), el("span", { class: "small" }, d.name));
+      name.append(el("b", {}, pickLang(d, "title_zh") || d.title), el("br"), el("span", { class: "small" }, d.name));
       const lic = d.license.length > 36 ? d.license.slice(0, 36) + "…" : d.license;
       const licEl = d.license_url ? el("a", { href: d.license_url, target: "_blank", rel: "noopener noreferrer", title: d.license }, lic) : el("span", { title: d.license }, lic);
       return [name, d.use || d.kind, d.size, licEl, op];

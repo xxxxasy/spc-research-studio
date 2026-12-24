@@ -92,7 +92,7 @@
     if (r.metric !== "arl") return null;   // 条件延迟 / 循环稳态延迟和这里的定义不完全一样，不混用
     const ced = false;
     return { deltas: r.deltas, metric: ced ? "ced" : "arl", tau: r.tau, target_arl0: r.target_arl0, fault_type: r.fault_type,
-      n: r.sizes.n_oc, reused: true, charts: r.charts.map(c => ({ name: c.display || c.name, h: c.h, rows: c.rows.map(o => ({
+      n: r.sizes.n_oc, reused: true, charts: r.charts.map(c => ({ name: chartName(c), h: c.h, rows: c.rows.map(o => ({
         delta: o.delta, arl: o.arl, se: o.se, sdrl: o.sdrl, sdrl_se: null, mrl: o.mrl, arl_markov: o.arl_markov ?? null,
         ced: ced ? o.ced : null, ced_se: ced ? o.ced_se : null })) })) };
   }

@@ -1,0 +1,108 @@
+# 真实浏览器验收测试（tests_e2e/）：在 GitHub 的免费 Ubuntu 机器上启动真实的控制台服务，用机器上自带的
+# Google Chrome（无界面）像普通用户一样点页面，检查控制限数字、ARL₀、导入导出的文件，并收集浏览器控制台报错、
+# 未捕获异常和网络 4xx/5xx。
+#
+# 结果（junit.xml、summary.json、每个用例的截图、服务日志、下载的文件）推到孤立分支 claude/acceptance-results
+# （每次覆盖，RUN.txt 里写运行编号和提交号）。只放测试现场生成的模拟数据，不放任何用户数据。
+#
+# 什么时候跑：推送到 main 或 claude/acceptance*、每个 pull request（不推结果分支），以及手动 Run workflow。
+name: 真实浏览器验收测试
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, "claude/acceptance*"]
+  pull_request:
+
+permissions:
+  contents: write     # 只用来把结果推到 claude/acceptance-results
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            spc-lab/constraints.txt
+            spc-lab/pyproject.toml
+
+      - name: 安装依赖（和 tests.yml 一样，再加 pytest、playwright；不下载浏览器，用机器上的 Chrome）
+        working-directory: spc-lab
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c constraints.txt numpy scipy cryptography pytest setuptools "anthropic>=1,<2" "openai>=1"
+          python -m pip install pytest playwright
+          python -m pip show playwright | head -2
+
+      - name: 中文字体
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk > /dev/null
+          fc-list :lang=zh | head -3
+          google-chrome --version
+
+      - name: 运行验收测试
+        id: run
+        env:
+          E2E_OUT: ${{ runner.temp }}/e2e-out
+        run: |
+          set +e
+          # 只跑一部分时在 tests_e2e/SELECT.txt 写 pytest 参数（例如 -k g2），没有这个文件就全跑
+          SEL=""; if [ -f tests_e2e/SELECT.txt ]; then SEL=$(grep -v '^#' tests_e2e/SELECT.txt | tr '\n' ' '); fi
+          python -m pytest tests_e2e $SEL -v --junitxml="$E2E_OUT/junit.xml" 2>&1 | tee "$RUNNER_TEMP/pytest.txt"
+          code=${PIPESTATUS[0]}
+          echo "code=$code" >> "$GITHUB_OUTPUT"
+          python - <<'EOF'
+          import json, os
+          p = os.path.join(os.environ["E2E_OUT"], "summary.json")
+          if os.path.exists(p):
+              d = json.load(open(p, encoding="utf-8"))
+              print("合计：", d["meta"]["totals"])
+              for t in d["tests"]:
+                  print(f"{t['status']}  {t['duration_s']:>7}s  {t['name']}")
+          EOF
+          exit 0
+
+      - name: 推送结果到结果分支
+        if: always() && github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          E2E_OUT: ${{ runner.temp }}/e2e-out
+        run: |
+          M="$RUNNER_TEMP/results"; rm -rf "$M"; mkdir -p "$M"
+          cp -r "$E2E_OUT"/. "$M"/ 2>/dev/null || true
+          cp "$RUNNER_TEMP/pytest.txt" "$M/pytest.txt" 2>/dev/null || true
+          # 服务日志里的启动令牌打码
+          if [ -f "$M/server.log" ]; then sed -i 's/t=[A-Za-z0-9_-]*/t=***/g' "$M/server.log"; fi
+          printf 'run %s (id %s)\nsha %s\nref %s\nevent %s\npytest exit %s\n' "${{ github.run_number }}" "${{ github.run_id }}" \
+            "${{ github.sha }}" "${{ github.ref_name }}" "${{ github.event_name }}" "${{ steps.run.outputs.code }}" > "$M/RUN.txt"
+          du -sh "$M"; ls -la "$M"
+          cd "$M"
+          git init -q -b acceptance-results
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "验收测试结果（运行 ${{ github.run_number }}，${{ github.ref_name }} @ ${GITHUB_SHA::7}）"
+          # claude/acceptance 的结果放 claude/acceptance-results；别的分支各放 claude/e2e-results-<分支名>，同时跑互不覆盖
+          REF="${{ github.ref_name }}"
+          if [ "$REF" = "claude/acceptance" ]; then RB="claude/acceptance-results"; else RB="claude/e2e-results-$(echo "${REF#claude/}" | tr '/' '-')"; fi
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/$RB"
+          echo "已推送到 $RB"
+
+      - name: 有用例没通过时让这次运行显示失败
+        if: steps.run.outputs.code != '0'
+        run: |
+          echo "pytest 返回 ${{ steps.run.outputs.code }}：有用例“有问题”，详情见上面的输出和 claude/acceptance-results 分支的 summary.json"
+          exit 1

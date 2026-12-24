@@ -336,7 +336,7 @@ function healthRecCard(ui, a, checks) {
   (a.cc_charts || []).forEach(c => chips.append(el("span", { class: "health-chip", title: "质量控制图页：" + c.key }, c.title)));
   (a.cites || []).forEach(c => chips.append(el("span", { class: "health-chip health-cite", title: `${c.title}（知识卡 docs/knowledge/papers/${c.id}.md）` }, `文献 ${c.id} · ${c.year}`)));
   (a.pages || []).forEach(p => {
-    const b = el("button", { type: "button" }, `去「${p.zh}」`);
+    const b = el("button", { type: "button" }, zhEn(`去「${p.zh}」`, `Go to ${p.en || p.zh}`));
     b.onclick = () => healthGo(ui, p.key, p.key === "cc" && a.cc_charts && a.cc_charts.length ? a.cc_charts[0].key : null);
     chips.append(b);
   });

@@ -39,6 +39,7 @@ def say_ranges(segs: List[Any]) -> Any:
 def compare(r: Dict[str, Any]) -> Dict[str, Any]:
     if r.get("mode") == "labeled":
         return _compare_labeled(r)
+    r = _display_view(r)
     b = _B()
     res = r.get("results") or []
     if not res:
@@ -56,6 +57,11 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
         b.check(st == "ok" if st != "imprecise" else None,
                 f"{x['name']}：ARL₀ = {_f(x.get('arl0'), 1)} ± {_f(x.get('arl0_mcse'), 1)}，为目标 {_f(target, 0)} 的 {_f(x.get('arl0_ratio'), 3)} 倍",
                 f"{x['name']}: ARL₀ = {_f(x.get('arl0'), 1)} ± {_f(x.get('arl0_mcse'), 1)}, {_f(x.get('arl0_ratio'), 3)} × the target {_f(target, 0)}")
+    if bad and len(bad) == len(res):
+        b.headline(f"没有一张图的 ARL₀ 校准到目标 {_f(target, 0)}（{'、'.join(bad)}），误报水平各不相同，不能排名比较。",
+                   f"No chart's ARL₀ was calibrated to the target {_f(target, 0)} ({', '.join(bad)}), so their false-alarm levels differ and they cannot be ranked.",
+                   "warn")
+    _limit_basis(b, res)
     best = r.get("best") or []
     names = [bb["best"] for bb in best if bb.get("best")]
     for j, bb in enumerate(best):
@@ -119,8 +125,8 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
                       f"Localization used only {loc['n_paths']} paths; accuracy is uncertain by about ±{_pct(0.5 / (loc['n_paths'] ** 0.5) * 2)}.")
     if bad:
         b.level = "warn"
-        b.add("cautions", "这些图的 ARL₀ 偏离目标，和其他图比较不公平：" + "、".join(bad),
-              "These charts missed the ARL₀ target, so comparing them is unfair: " + ", ".join(bad))
+        b.add("cautions", "这些图的 ARL₀ 没有校准到目标，和其他图比较不公平，表里照常列出数字，但不参与“最快”的排名：" + "、".join(bad),
+              "These charts missed the ARL₀ target, so comparing them is unfair; the table still shows their numbers but they are left out of the 'fastest' ranking: " + ", ".join(bad))
     cens = [x["name"] for x in res if any((o.get("censored") or 0) > 0 for o in x["oc"])]
     if cens:
         b.add("cautions", "有运行到最大长度仍未报警，表中是受限均值：" + "、".join(cens),
@@ -135,6 +141,28 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
     b.add("next", "同一个种子可以完全复现这张表；在“模拟”页改过程、故障或控制图后回到这里重新对比。",
           "The same seed reproduces this table exactly; change the process, fault or charts on the Simulation page and compare again.")
     return b.out()
+
+
+def _display_view(r: Dict[str, Any]) -> Dict[str, Any]:
+    """解读里用界面上的图名（display，如“自定义神经网络控制图（结构编辑器）（结构 #9b061d）”），
+    不露出内部名 nn_custom(arch=…)、EWMA(lambda=0.1,steady)。只换解读用的副本；两张图界面名相同时保留内部名以免分不清。"""
+    res = r.get("results") or []
+    disp = {x["name"]: x.get("display") or x["name"] for x in res if x.get("name")}
+    if not disp or len(set(disp.values())) < len(disp):
+        return r
+    m = lambda n: disp.get(n, n) if isinstance(n, str) else n
+    return dict(r, results=[dict(x, name=m(x.get("name"))) for x in res],
+                best=[dict(bb, best=m(bb.get("best")), ties=[m(t) for t in bb.get("ties") or []]) for bb in r.get("best") or []])
+
+
+def _limit_basis(b: _B, res: List[Dict[str, Any]]) -> None:
+    """控制限的口径说明（目前是 Hotelling T² 的参数已知 χ² 限，和“报警解释”页的 F 分布限不同），每种写一次。"""
+    seen = set()
+    for x in res:
+        lb = x.get("limit_basis")
+        if lb and lb.get("zh") not in seen:
+            seen.add(lb.get("zh"))
+            b.check(None, lb["zh"], lb.get("en") or lb["zh"])
 
 
 def _pct(v: Any) -> str:
@@ -170,15 +198,29 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
         return b.out()
     b.check(None, f"用前 {r['phase1']} 行正常数据估计均值和{'协方差' if len(r['columns']) > 1 else '标准差'}，之后 {r['n_ic']} 个正常点、{r['n_oc']} 个故障点（{r['n_segments']} 段故障）用于评价",
             f"The first {r['phase1']} normal rows estimate the mean and {'covariance' if len(r['columns']) > 1 else 'SD'}; the remaining {r['n_ic']} normal points and {r['n_oc']} fault points ({r['n_segments']} fault segments) are used for evaluation")
-    b.check(None, "控制限" + ("按目标 ARL₀ 用蒙特卡洛校准（假设标准化后近似独立正态）" if r["calibration"] == "simulated" else "取第一阶段统计量的 1 − 1/ARL₀ 分位数"),
-            "Limits " + ("calibrated by Monte Carlo to the ARL₀ target (assuming roughly independent normal data after standardizing)" if r["calibration"] == "simulated" else "set at the 1 − 1/ARL₀ quantile of the phase I statistics"))
+    b.check(None, "控制限" + ("按目标 ARL₀ 用蒙特卡洛校准（假设标准化后近似独立正态）" if r["calibration"] == "simulated" else "按目标 ARL₀ 校准，在控数据从第一阶段数据里重抽样（平稳自助法）"),
+            "Limits " + ("calibrated by Monte Carlo to the ARL₀ target (assuming roughly independent normal data after standardizing)" if r["calibration"] == "simulated" else "calibrated to the ARL₀ target with in-control data resampled from phase I (stationary bootstrap)"))
+    target = r.get("target_arl0") or 370
+    nm = lambda x: x.get("display") or x["name"]
+    # 没校准到目标 ARL₀ 的图：误报水平和其他图不同，检出快慢不能公平比较，不参与排名（旧结果没有这个字段，按校准到了处理）
+    off = [x for x in res if x.get("calibration_status") in ("off_target", "capped")]
+    for x in res:
+        st = x.get("calibration_status")
+        if st is None or x.get("calibration_arl0") is None:
+            continue
+        cap = st == "capped"
+        b.check(st == "ok",
+                f"{nm(x)}：校准 ARL₀ = {_f(x['calibration_arl0'], 1)}（目标 {_f(target, 0)}）"
+                + ("，校准到了" if st == "ok" else "，到达模拟上限，没有校准到目标 ARL₀" if cap else "，没有校准到目标 ARL₀"),
+                f"{nm(x)}: calibrated ARL₀ = {_f(x['calibration_arl0'], 1)} (target {_f(target, 0)})"
+                + (", on target" if st == "ok" else ", hit the simulation limit, not calibrated to the target ARL₀" if cap else ", not calibrated to the target ARL₀"))
+    _limit_basis(b, res)
+    pool = [x for x in res if x not in off]
 
     def score(x):
         return ((x.get("segments_detected") or 0), -(x.get("mean_delay") or 1e9), -(x.get("false_alarm_rate") or 0))
-    ranked = sorted(res, key=score, reverse=True)
+    ranked = sorted(pool or res, key=score, reverse=True)
     top = ranked[0]
-    target = r.get("target_arl0") or 370
-    nm = lambda x: x.get("display") or x["name"]
     ci_txt = lambda c, pct: (f"（95% 区间 {_pct(c[0])}–{_pct(c[1])}）" if pct else f"（95% 区间 {_f(c[0], 3)}–{_f(c[1], 3)}）") if c else ""
     ci_en = lambda c, pct: (f" (95% CI {_pct(c[0])}–{_pct(c[1])})" if pct else f" (95% CI {_f(c[0], 3)}–{_f(c[1], 3)})") if c else ""
     for x in res:
@@ -187,9 +229,23 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
               f"{nm(x)}：检出 {x['segments_detected']}/{x['n_segments']} 段故障{ci_txt(x.get('segment_rate_ci'), True)}，平均延迟 {_f(x.get('mean_delay'), 3)} 点{ci_txt(x.get('mean_delay_ci'), False)}，故障点检出率 {_pct(x.get('detect_rate_points'))}，正常点误报率 {_pct(far)}（{x['false_alarms']} 次）{ci_txt(x.get('false_alarm_ci'), True)}。",
               f"{nm(x)}: detects {x['segments_detected']}/{x['n_segments']} fault segments{ci_en(x.get('segment_rate_ci'), True)}, mean delay {_f(x.get('mean_delay'), 3)} points{ci_en(x.get('mean_delay_ci'), False)}, {_pct(x.get('detect_rate_points'))} of fault points flagged, {_pct(far)} false alarms on normal points ({x['false_alarms']}){ci_en(x.get('false_alarm_ci'), True)}.")
     hi_fa = [nm(x) for x in res if (x.get("false_alarm_rate") or 0) > 3.0 / target and x["false_alarms"] >= 3]
-    level = "good" if top["segments_detected"] == top["n_segments"] and not hi_fa else "warn"
-    clear, close = labeled_winner(top, [x for x in res if x is not top])
-    if len(res) == 1:
+    level = "good" if top["segments_detected"] == top["n_segments"] and not hi_fa and not off else "warn"
+    clear, close = labeled_winner(top, [x for x in pool if x is not top])
+    off_z = "、".join(nm(x) for x in off)
+    off_e = ", ".join(nm(x) for x in off)
+    if not pool and len(res) == 1:
+        b.headline(f"{off_z} 没有校准到目标 ARL₀ {_f(target, 0)}（校准 ARL₀ = {_f(top.get('calibration_arl0'), 1)}），误报水平和目标不同，"
+                   "结果不能和按同一 ARL₀ 校准的图比较；请多留第一阶段数据，或把控制限校准改成“按目标 ARL₀ 蒙特卡洛校准”。",
+                   f"{off_e} was not calibrated to the target ARL₀ {_f(target, 0)} (calibrated ARL₀ = {_f(top.get('calibration_arl0'), 1)}), so its "
+                   "false-alarm level differs from the target and the result cannot be compared with charts calibrated to the same ARL₀; "
+                   "use more phase I data or Monte Carlo calibration to the target ARL₀.", "warn")
+    elif not pool:
+        b.headline(f"没有一张图校准到目标 ARL₀ {_f(target, 0)}（{off_z}），误报水平各不相同，不能排名比较；"
+                   "请多留第一阶段数据，或把控制限校准改成“按目标 ARL₀ 蒙特卡洛校准”再对比。",
+                   f"No chart was calibrated to the target ARL₀ {_f(target, 0)} ({off_e}), so their false-alarm levels differ and "
+                   "they cannot be ranked; use more phase I data or switch to Monte Carlo calibration to the target ARL₀ and compare again.",
+                   "warn")
+    elif len(pool) == 1:
         b.headline(f"{nm(top)}：检出 {top['segments_detected']}/{top['n_segments']} 段故障，平均延迟 {_f(top.get('mean_delay'), 3)} 点。",
                    f"{nm(top)}: detects {top['segments_detected']}/{top['n_segments']} fault segments with a mean delay of {_f(top.get('mean_delay'), 3)} points.", level)
     elif clear:
@@ -198,6 +254,16 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
     else:
         b.headline(f"差异不显著：{nm(top)} 排在第一，但与 {'、'.join(nm(x) for x in close)} 的检出率和延迟区间重叠，不能判定谁更好。",
                    f"No significant difference: {nm(top)} ranks first, but its detection-rate and delay intervals overlap with {', '.join(nm(x) for x in close)}, so no winner can be declared.", "warn")
+    if off and pool:
+        hz, he = b.d["zh"]["headline"], b.d["en"]["headline"]
+        b.headline(hz + f"（{off_z} 没有校准到目标 ARL₀，不参与排名。）",
+                   he + f" ({off_e} {'was' if len(off) == 1 else 'were'} not calibrated to the target ARL₀ and {'is' if len(off) == 1 else 'are'} left out of the ranking.)")
+    if off:
+        b.add("cautions", f"这些图的控制限没有校准到目标 ARL₀ {_f(target, 0)}，误报水平和其他图不同（ARL₀ 偏高的图检出会显得偏慢），"
+                          f"表里照常列出数字，但不参与排名：{off_z}。多留第一阶段数据，或改用“按目标 ARL₀ 蒙特卡洛校准”，就能公平比较。",
+              f"These charts were not calibrated to the target ARL₀ {_f(target, 0)}, so their false-alarm level differs from the others "
+              f"(a higher ARL₀ makes detection look slower); the table still shows their numbers but they are left out of the ranking: {off_e}. "
+              "Use more phase I data or Monte Carlo calibration to the target ARL₀ for a fair comparison.")
     if r.get("ci_note"):
         b.add("cautions", r["ci_note"]["zh"], r["ci_note"]["en"])
     b.add("cautions", "检测延迟 = 第一次报警的行 − 故障开始的行 + 1：故障的第 1 个点就报警记为 1；没检出的故障段不计入平均延迟。",
@@ -213,11 +279,12 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("cautions", f"第一阶段只有 {r['phase1']} 行，参数估计误差会让实际误报率偏离目标。",
               f"Phase I has only {r['phase1']} rows; estimation error will make the actual false-alarm rate differ from the target.")
     if r.get("has_ml"):
-        b.add("cautions", "机器学习控制图是用模拟的标准正态数据训练的，不是用你的第一阶段数据训练的。",
-              "Machine-learning charts were trained on simulated standard normal data, not on your phase I data.")
+        b.add("cautions", "机器学习控制图用第一阶段数据（标准化后）训练；按第一阶段数据校准时只用前 2/3 训练，后 1/3 留出来算异常分校准控制限。",
+              "Machine-learning charts are trained on the (standardized) phase I data; with phase I calibration only the first two thirds "
+              "train the model and the held-out third gives the anomaly scores used to set the limits.")
     if r.get("calibration") == "empirical" and r["phase1"] < 5 * target:
-        b.add("cautions", f"经验校准用第一阶段统计量的分位数，第一阶段只有 {r['phase1']} 行，少于 5 × ARL₀，控制限不太稳定。",
-              f"Empirical calibration uses a quantile of phase I statistics; phase I has only {r['phase1']} rows, under 5 × ARL₀, so the limits are unstable.")
+        b.add("cautions", f"按第一阶段数据重抽样校准时，第一阶段只有 {r['phase1']} 行，少于 5 × ARL₀，控制限不太稳定。",
+              f"With limits calibrated by resampling phase I, phase I has only {r['phase1']} rows, under 5 × ARL₀, so the limits are unstable.")
     locs = [(nm(x), x["localization"]) for x in res if x.get("localization")]
     if locs:
         chk = [(n, l) for n, l in locs if l.get("accuracy") is not None]

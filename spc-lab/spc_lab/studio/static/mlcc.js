@@ -8,10 +8,10 @@ let MLCC_METHODS = [], mlccDs = null;
 const MLCC_HIDE = new Set(["n_train"]);   // 真实数据：训练样本量就是第一阶段的训练部分
 
 function mlccParam(p) {
-  const wrap = el("div", { title: p.help || "" });
+  const wrap = el("div", { title: pickLang(p, "help") || "" });
   // 输入框带 id、标签带 for：后端报错（“核密度带宽倍数须不小于 0.05”）能贴到这个输入框旁边
   const id = "mlccP" + String(p.name).split("_").map(w => w.charAt(0).toUpperCase() + w.slice(1)).join("");
-  wrap.append(el("label", { for: id }, p.label));
+  wrap.append(el("label", { for: id }, pickLang(p, "label")));
   let inp;
   if (p.kind === "bool") { inp = el("input", { type: "checkbox", style: "width:auto" }); inp.checked = !!p.default; inp.get = () => inp.checked; }
   else if (p.kind === "choice") { inp = el("select"); p.choices.forEach(c => inp.append(el("option", { value: c }, c))); inp.value = p.default; inp.get = () => inp.value; }
@@ -60,7 +60,7 @@ function mlccBuild(host) {
 
   const fillMethods = () => {
     meth.innerHTML = "";
-    MLCC_METHODS.forEach(m => meth.append(el("option", { value: m.key }, m.title)));
+    MLCC_METHODS.forEach(m => meth.append(el("option", { value: m.key }, pickLang(m, "title"))));
     if (MLCC_METHODS.some(m => m.key === "isolation_forest")) meth.value = "isolation_forest";
     buildParams();
   };
@@ -69,7 +69,7 @@ function mlccBuild(host) {
     const m = MLCC_METHODS.find(x => x.key === meth.value);
     if (!m) return;
     m.params.filter(p => !MLCC_HIDE.has(p.name)).forEach(p => pbox.append(mlccParam(p)));
-    info.textContent = `针对：${m.detects}。${m.note}（${m.reference}）`;
+    info.textContent = zhEn(`针对：${m.detects}。${m.note}（${m.reference}）`, `Targets: ${pickLang(m, "detects")}. ${pickLang(m, "note")} (${pickLang(m, "reference")})`);
     mlccNnHint(pbox);
   };
   meth.onchange = buildParams;

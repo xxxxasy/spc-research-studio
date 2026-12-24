@@ -65,7 +65,7 @@ function dockContext(page) {
     const res = { ...last.r.result };
     const it = res.interpretation;
     delete res.interpretation;
-    if (it && it.zh) ctx.interpretation = { level: it.level, ...it.zh };
+    if (it && it.zh) ctx.interpretation = { level: it.level, ...((UI_EN() && it.en) || it.zh) };
     ctx.summary = res;
   }
   return ctx;

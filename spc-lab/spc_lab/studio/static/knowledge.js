@@ -487,7 +487,7 @@ async function kbPatterns() {
     if (r.observations && r.observations.length) {
       out.append(el("h3", {}, "跨论文观察"));
       const ul = el("ol", { class: "kb-obs" });
-      r.observations.forEach(o => { const li = el("li"); li.append(kbInline(o.zh)); ul.append(li); });
+      r.observations.forEach(o => { const li = el("li"); li.append(kbInline(zhEnObj(o))); ul.append(li); });
       out.append(ul);
     }
     if (r.stats && r.stats.replications) {
@@ -532,13 +532,13 @@ async function kbDistill(rebuild) {
     if (!r.rules.length) out.append(el("p", { class: "small" }, "卡片还太少：没有任何做法得到 2 篇以上论文的支持。"));
     r.rules.forEach(rule => {
       const d = el("div", { class: "kb-rule" }), t = el("div", { class: "kb-rt" });
-      t.append(document.createTextNode(rule.zh.title), el("span", { class: "kb-support" }, `${rule.support} 篇支持`));
+      t.append(document.createTextNode(((UI_EN() && rule.en) || rule.zh).title), el("span", { class: "kb-support" }, `${rule.support} 篇支持`));
       const cites = el("div"); rule.cites.forEach(id => cites.append(kbChip(id)));
       // 规则列了几个取值时，分别写出每个取值有几篇（“3 篇支持”是支持标题这句话的卡片数）
       const vs = Object.entries(rule.value_support || {});
       const per = vs.length > 1 ? el("div", { class: "kb-note" }, "各取值的支持：" + vs.map(([k, ids]) => `${k}：${ids.length} 篇`).join("；")) : null;
-      d.append(t, el("div", { class: "kb-note" }, `适用：${rule.condition_name} · 类别：${rule.category}`), el("div", { class: "small" }, rule.zh.action),
-               el("div", { class: "kb-note" }, "理由：" + rule.zh.why));
+      d.append(t, el("div", { class: "kb-note" }, `适用：${rule.condition_name} · 类别：${rule.category}`), el("div", { class: "small" }, ((UI_EN() && rule.en) || rule.zh).action),
+               el("div", { class: "kb-note" }, tr("理由：") + ((UI_EN() && rule.en) || rule.zh).why));
       if (per) d.append(per);
       d.append(cites);
       out.append(d);

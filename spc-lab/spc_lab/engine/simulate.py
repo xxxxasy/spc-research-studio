@@ -165,8 +165,10 @@ def _calibrate_h(process: ProcessSpec, chart: ChartSpec, target: float, n: int, 
     from .calibrate import exact_known_h
     h_exact = exact_known_h(process, chart, target)
     if h_exact is not None:      # T²、参数已知、多元正态独立：精确 χ² 分位数，没有模拟误差
+        from .calibrate import t2_limit_basis
         return {"h": h_exact, "calibration_arl0": float(target), "calibration_mcse": 0.0, "calibration_censored": 0.0,
-                "n_cal": int(n), "horizon": horizon, "exact": True}
+                "n_cal": int(n), "horizon": horizon, "exact": True,
+                "limit_basis": t2_limit_basis(process.dim, target, h_exact)}
     check_reachable(process, chart, target)
     h_hi = chart.initial_h_hi(process)
     prev, flat = None, 0
