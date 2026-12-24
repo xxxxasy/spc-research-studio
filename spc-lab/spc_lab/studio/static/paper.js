@@ -301,7 +301,8 @@
     S.paper.provenance = S.paper.provenance || [];
     [r.provenance].concat(r.provenances || []).forEach(p => { if (p && !S.paper.provenance.some(x => x.id === p.id)) S.paper.provenance.push(p); });
     S.chapter = r.chapter;
-    return savePaper(m, note).then(() => { render(); });
+    // 调用时没传提示框：默认写到“自动填入”面板的提示框（重画后带到新框），不然“已保存”不显示
+    return savePaper(m || { dataset: { slot: "tools" }, className: "", textContent: "" }, note).then(() => { render(); });
   }
 
   // “统计分析”和“质量控制图”页最近的结果（aidock.js 的 LAST_RESULTS，按接口地址记最近一次；已精简过）
