@@ -266,7 +266,7 @@ function reproRenderForm() {
   box.append(s);
   // 报告的表格
   s = reproSection("论文报告的表格（行 = 偏移量，列 = 控制图）");
-  const tbox = el("div", { id: "reproTables" }); s.append(tbox); reproTablesRender();
+  const tbox = el("div", { id: "reproTables" }); s.append(tbox); box.append(s); reproTablesRender();   // 先放进页面再画：按编号找这个框，没放进去就找不到，表格一直不显示
   const addT = el("button", { class: "btn-small" }, "+ 添加表格");
   addT.onclick = () => { x.reported_tables.push({ id: "T" + (x.reported_tables.length + 1), caption: "", measure: "ARL", charts: x.charts.map(c => c.label).slice(0, 4).concat(x.charts.length ? [] : ["EWMA"]), deltas: [0, 0.5, 1], values: [[null], [null], [null]].map(() => (x.charts.length ? x.charts.slice(0, 4) : [0]).map(() => null)), ref: "" }); reproTablesRender(); reproDirty(); };
   s.append(addT); box.append(s);

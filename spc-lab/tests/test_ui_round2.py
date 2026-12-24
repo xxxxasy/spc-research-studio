@@ -112,6 +112,15 @@ class AiStepTitlesInEnglish(unittest.TestCase):
         self.assertEqual(missing, [])
 
 
+class ReproTablesShown(unittest.TestCase):
+    def test_box_is_in_page_before_tables_are_drawn(self):
+        """论文报告的表格：画表的函数按编号找框，框要先放进页面（以前没放进去就画，表格一直不显示）。"""
+        src = (S / "repro.js").read_text(encoding="utf-8")
+        body = src[src.index("function reproRenderForm("):src.index("function reproChartsTable(")]
+        i = body.index('id: "reproTables"')
+        self.assertLess(body.index("box.append(s)", i), body.index("reproTablesRender()", i))
+
+
 class RetryOnlyWhenPossible(unittest.TestCase):
     def test_public_item_says_whether_retry_works(self):
         from spc_lab.studio.knowledge import ingest
