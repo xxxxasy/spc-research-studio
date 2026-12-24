@@ -419,6 +419,7 @@ function useDataset(id, page) {
   if (page === "health") { dpHealth(id); return; }
   const sec = document.getElementById("tab-" + page);
   (sec ? sec.querySelectorAll("select[data-ds]") : []).forEach(sel => {
+    if ([...sel.options].some(o => o.value === id)) sel.dataset.picked = "1";   // 记下是用户选的：目标页第一次打开时不换成示例
     if ([...sel.options].some(o => o.value === id) && sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event("change", { bubbles: true })); }
   });
   goPage(page);

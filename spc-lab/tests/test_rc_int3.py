@@ -478,5 +478,33 @@ console.log(JSON.stringify({ mark: attrs["aria-invalid"] || null }));
         self.assertEqual(run(js), {"mark": "true"})
 
 
+# ---------------------------------------------------------------- B19 g1 F0165（复跑后）：“用它分析…”选“多元与测量系统”，第一次打开该页时又被换成三变量示例
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class MsaFirstShowKeepsPickedDataset(unittest.TestCase):
+    def test_pageshown_does_not_override_pick(self):
+        js = r"""
+const handlers = {};
+const mk = (id, value) => ({ id, value, dataset: {}, addEventListener(t, f) {}, dispatchEvent() {} });
+const els = { msaDs: mk("msaDs", "d34"), msaKind: mk("msaKind", "hotelling"), msaPhase: mk("msaPhase", "1"), msaRun: mk("msaRun", "") };
+const $ = (id) => els[id];
+const document = { addEventListener(t, f) { handlers[t] = f; } };
+const DATASETS = [{ id: "d8", name: "示例（模拟）：三变量过程，带故障标签" }, { id: "d34", name: "我的数据" }];
+function datasetSelect() {} function msaPick() {} function msaShow() {} function msaRun() {}
+""" + extract("msa.js", "function msaInit(") + r"""
+msaInit();
+els.msaDs.dataset.picked = "1";          // data.js useDataset 选过
+handlers.pageshown({ detail: { name: "msa", first: true } });
+const kept = els.msaDs.value;
+els.msaDs.dataset.picked = ""; els.msaDs.value = "d34";
+handlers.pageshown({ detail: { name: "msa", first: true } });
+console.log(JSON.stringify({ kept, fresh: els.msaDs.value }));
+"""
+        self.assertEqual(run(js), {"kept": "d34", "fresh": "d8"})
+
+    def test_use_dataset_marks_pick(self):
+        src = extract("data.js", "function useDataset(")
+        self.assertIn("sel.dataset.picked", src)
+
+
 if __name__ == "__main__":
     unittest.main()
