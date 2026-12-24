@@ -73,10 +73,13 @@ class Surface:
         ir, wr = _weights(np.abs(r) if self.mirror else r, self.r0, self.dr, self.n, self.mirror)
         iv, wv = _weights(v, self.v0, self.dv, self.n, False)
         out = np.zeros(r.size)
+        flat = self.G.ravel()
         for p in range(STENCIL):
-            row = np.abs(ir + p)
+            at = np.abs(ir + p) * self.n + iv
+            row = np.zeros(r.size)
             for q in range(STENCIL):
-                out += wr[:, p] * wv[:, q] * self.G[row, iv + q]
+                row += wv[:, q] * flat[at + q]
+            out += wr[:, p] * row
         return out
 
 
