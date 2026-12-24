@@ -115,6 +115,27 @@ export const SCENES = {
     await p.tab("paper"); await p.sleep(400); await p.eval("(() => { const h = document.querySelector('#tab-paper .pu-collapsed .pu-head'); if (h) h.click(); const b = [...document.querySelectorAll('#tab-paper button')].find(x => x.textContent.trim() === '新建论文'); if (b) b.click(); })()"); await p.sleep(1500); await p.errs("paper", "paper"); await p.shot("m-paper-full", { full: true });
     await p.tab("notebook"); await p.sleep(400); await p.eval("(() => { const b = [...document.querySelectorAll('#tab-notebook button')].find(x => x.textContent.trim() === '新建研究方案'); if (b) b.click(); })()"); await p.sleep(1200); await p.shot("m-notebook-full", { full: true });
   },
+  // 需要另选数据列、规格限、故障标签才算得出来的那些：用内置数据按说明填好再算
+  async fill(p) {
+    await samples(p);
+    const ds = (id, re) => p.eval(`(() => { const s = document.getElementById(${JSON.stringify(id)}); const o = s && [...s.options].find(o => ${re}.test(o.textContent)); if (!o) return "没有选项"; s.value = o.value; s.dispatchEvent(new Event("change", { bubbles: true })); return o.textContent; })()`);
+    const pick = (id, re) => p.eval(`(() => { const s = document.getElementById(${JSON.stringify(id)}); if (!s) return "没有"; let n = 0; [...s.options].forEach(o => { const v = ${re}.test(o.value) || ${re}.test(o.textContent); if (s.multiple) o.selected = v; else if (v && !n) s.value = o.value; if (v) n++; }); s.dispatchEvent(new Event("input", { bubbles: true })); s.dispatchEvent(new Event("change", { bubbles: true })); return n; })()`);
+    const go = async (tab, btn, name) => { await p.eval(`document.getElementById(${JSON.stringify(btn)}).click()`); await p.sleep(800); await p.done(btn, 120000); await p.sleep(700); await p.errs(tab, name); await p.shot("f-" + name + "-full", { full: true }); };
+    await p.tab("cc"); await p.sleep(500);
+    for (const k of ["c", "u", "laney_u", "p", "np", "laney_p"]) { await p.set("ccChart", k); await ds("ccDs", "/晶圆缺陷/"); await p.sleep(400); await p.set("ccChart", k); await pick("ccCol", "/defects/"); await p.set("ccNMode", "const"); await p.set("ccN", "100"); await p.sleep(400); await go("cc", "ccRun", "cc-" + k); }
+    for (const k of ["t2", "gv"]) { await p.set("ccChart", k); await ds("ccDs", "/三变量/"); await p.sleep(400); await p.set("ccChart", k); await pick("ccCols", "/^(temperature|pressure|flow)$/"); await p.set("ccSubMode", "size"); await p.set("ccSize", "5"); await p.sleep(400); await go("cc", "ccRun", "cc-" + k); }
+    await p.tab("analysis"); await p.sleep(400); await ds("anDs", "/轴径/");
+    for (const k of ["capability", "nonnormal", "sixpack", "rational"]) { await p.set("anKind", k); await p.sleep(500); await pick("anCol", "/^diameter$/"); await p.set("anLsl", "9.95"); await p.set("anUsl", "10.05"); await p.set("anSubMode", "size"); await p.set("anSubSize", "5"); await p.sleep(300); await go("analysis", "anRun", "an-" + k); }
+    await p.tab("msa"); await p.sleep(400); await ds("msaDs", "/量具 R/");
+    await p.set("msaKind", "type1"); await p.sleep(400); await ds("msaDs", "/量具 R/"); await pick("msaOy", "/^measurement$/"); await p.set("msaOref", "10"); await p.set("msaOtol", "0.3"); await go("msa", "msaRun", "msa-type1");
+    await p.set("msaKind", "linearity"); await p.sleep(400); await pick("msaLy", "/^measurement$/"); await pick("msaLref", "/^part$/"); await pick("msaLpart", "/^part$/"); await go("msa", "msaRun", "msa-linearity");
+    await p.tab("cmp"); await p.set("cmpMode", "labeled"); await p.sleep(400); await ds("cmpDs", "/三变量/"); await p.sleep(400); await pick("cmpCols", "/^(temperature|pressure|flow)$/"); await pick("cmpLabel", "/^fault$/"); await pick("cmpCause", "/^cause$/"); await p.set("cmpNormal", "0"); await p.set("cmpPhase1", "600"); await go("cmp", "cmpRun", "cmp-labeled");
+    await p.tab("cc"); await p.eval("document.getElementById('mlccPanel') && (document.getElementById('mlccPanel').open = true)"); await ds("mlccDs", "/三变量/"); await p.sleep(400); await pick("mlccCols", "/^(temperature|pressure|flow)$/"); await go("cc", "mlccRun", "mlcc");
+    await p.tab("explain"); await p.sleep(600);
+    p.note("可选统计量", await p.eval("JSON.stringify([...document.querySelectorAll('#xplCheckPanel select, #xplFormula')].map(s => [s.id, s.options ? [...s.options].map(o => o.textContent).slice(0, 12) : s.value]))"));
+    await p.eval("(() => { const s = document.querySelector('#xplCheckPanel select'); if (!s) return; const o = [...s.options].find(o => o.value && !o.disabled); if (o) { s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); } })()"); await p.sleep(400);
+    for (const b of ["xplCheckBtn", "xplDecBtn", "xplModelBtn"]) await go("explain", b, b);
+  },
   // 导出的报告：把控制图和能力分析的结果加入报告，存下 Word 和网页版，再把网页版画出来
   async reportdoc(p) {
     await samples(p); await p.tab("cc"); await p.click("#ccRun", { force: true }); await p.done("ccRun"); await p.sleep(800);
