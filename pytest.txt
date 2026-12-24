@@ -1,0 +1,34 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 19 items / 8 deselected / 11 selected
+
+tests_e2e/test_feat1_diff.py::test_first_difference_by_group[zh] PASSED  [  9%]
+tests_e2e/test_feat1_diff.py::test_first_difference_by_group[en] PASSED  [ 18%]
+tests_e2e/test_feat1_labeled.py::test_false_alarms_split_before_after[zh] PASSED [ 27%]
+tests_e2e/test_feat1_labeled.py::test_false_alarms_split_before_after[en] PASSED [ 36%]
+tests_e2e/test_feat1_labeled.py::test_reference_calibration_block_drift_restart PASSED [ 45%]
+tests_e2e/test_feat1_limit_causal.py::test_more_than_eight_charts_warned_when_added[zh] PASSED [ 54%]
+tests_e2e/test_feat1_limit_causal.py::test_more_than_eight_charts_warned_when_added[en] PASSED [ 63%]
+tests_e2e/test_feat1_limit_causal.py::test_causal_model_as_simulated_process PASSED [ 72%]
+tests_e2e/test_feat1_more.py::test_batch_of_runs_totals PASSED           [ 81%]
+tests_e2e/test_feat1_more.py::test_alarm_selfcheck_and_groups PASSED     [ 90%]
+tests_e2e/test_feat1_more.py::test_phase1_only_first_rows PASSED         [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_feat1_diff.py::test_first_difference_by_group[zh]
+PASSED tests_e2e/test_feat1_diff.py::test_first_difference_by_group[en]
+PASSED tests_e2e/test_feat1_labeled.py::test_false_alarms_split_before_after[zh]
+PASSED tests_e2e/test_feat1_labeled.py::test_false_alarms_split_before_after[en]
+PASSED tests_e2e/test_feat1_labeled.py::test_reference_calibration_block_drift_restart
+PASSED tests_e2e/test_feat1_limit_causal.py::test_more_than_eight_charts_warned_when_added[zh]
+PASSED tests_e2e/test_feat1_limit_causal.py::test_more_than_eight_charts_warned_when_added[en]
+PASSED tests_e2e/test_feat1_limit_causal.py::test_causal_model_as_simulated_process
+PASSED tests_e2e/test_feat1_more.py::test_batch_of_runs_totals
+PASSED tests_e2e/test_feat1_more.py::test_alarm_selfcheck_and_groups
+PASSED tests_e2e/test_feat1_more.py::test_phase1_only_first_rows
+================= 11 passed, 8 deselected in 77.13s (0:01:17) ==================
