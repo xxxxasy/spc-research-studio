@@ -284,7 +284,7 @@ $("aiProvider").addEventListener("change", () => {
   if (AI_STATUS && $("aiProvider").value !== AI_STATUS.provider) { $("aiModel").value = ""; $("aiApiVersion").value = ""; }
 });
 $("aiRegion").addEventListener("change", () => { $("aiBase").value = $("aiRegion").value; });
-document.addEventListener("langchange", () => { if (AI_STATUS) {
+document.addEventListener("langchange", () => { if ($("aiEmpty")) $("aiEmpty").textContent = aiTr("先在左边填好服务、模型名和密钥，然后在下面提问。"); if (AI_STATUS) {
   const keep = { p: $("aiProvider").value, m: $("aiModel").value, b: $("aiBase").value, r: $("aiRegion").value };
   fillAiProviders(AI_STATUS); $("aiProvider").value = keep.p; applyAiProvider(keep.p, false, keep.b);
   $("aiModel").value = keep.m; $("aiBase").value = keep.b; if (keep.r) $("aiRegion").value = keep.r;

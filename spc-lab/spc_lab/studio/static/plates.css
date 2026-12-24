@@ -203,9 +203,13 @@ section.tab.has-plate > .arltabs > p { display:none; }
 /* ---------------------------------------------------------------- 第一轮真机截图后的调整 */
 .skiplink:not(:focus):not(:focus-visible) { box-shadow:none; }
 /* 侧栏在 900 像素高的窗口里一屏放得下 */
-.nav > button, .nav .modhead { min-height:32px; padding:5px 0; }
-.nav .modbody button { min-height:25px; padding:2px 0; font-size:13.5px; }
-.modbody, .navmod.cur .modbody { padding-bottom:5px; }
+.nav > button, .nav .modhead { min-height:30px; padding:4px 0; }
+.nav .modbody button { min-height:23px; padding:1px 0; font-size:13.5px; line-height:1.4; }
+.modbody, .navmod.cur .modbody { padding-bottom:4px; }
+html[lang="en"] .nav > button, html[lang="en"] .nav .modhead { font-size:13.5px; }
+html[lang="en"] .nav .modbody button { font-size:12.5px; }
+html[lang="en"] .uxtoolrow .uxtl { font-size:12px; }
+html[lang="en"] .tab1 th, html[lang="en"] .tab1 td { font-size:12.5px; padding-left:5px; padding-right:5px; }
 /* “问 AI”放到顶栏右端，不再压住页边注和表格 */
 @media (min-width:761px) {
   .topbar { padding-right:calc(var(--page-pad-x) + 96px); }

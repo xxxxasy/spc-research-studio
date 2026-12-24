@@ -420,6 +420,19 @@ console.log(JSON.stringify({ first, second }));
             self.assertNotIn("navextra", read(f))
             self.assertNotIn("navmore", read(f))
 
+    def test_home_auto_figures_skip_undrawable_data_without_failed_request(self):
+        """首页自动挑图：一列全相同的数据画不了，返回原因而不是请求出错；正常数据的结果和不带这个选项时一样"""
+        import numpy as np
+        from spc_lab.studio import analysis
+        from spc_lab.studio.store import STORE
+        ds = STORE.add("常数列", {"x": np.full(20, 5.0), "y": np.array([1.0, 2.0, 1.5, 2.2, 1.1, 1.9, 1.4, 2.1, 1.3, 1.8] * 2)}, "test")
+        q = {"dataset": ds.id, "chart": "imr", "column": "x", "limits_from": "estimate"}
+        with self.assertRaises(ValueError):
+            analysis.control_chart(q)
+        self.assertIn("标准差", analysis.control_chart({**q, "try_only": True})["error"])
+        ok = {**q, "column": "y"}
+        self.assertEqual(analysis.control_chart(ok)["panels"], analysis.control_chart({**ok, "try_only": True})["panels"])
+
 
 if __name__ == "__main__":
     unittest.main()

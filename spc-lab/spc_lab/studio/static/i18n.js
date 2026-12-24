@@ -366,7 +366,7 @@ const I18N_RULES = [
       + (m[1] ? ` The fault starts at point τ = ${m[1]}; the table shows ${m[2].startsWith("循环") ? "the cyclic steady-state delay (reset after a false alarm before τ)" : "the conditional expected delay"}.` : "")],
   [/^(\d+) 点内检出率$/, m => `Detected within ${m[1]} points`],
   [/^判为 x(\d+)$/, m => `Picked x${m[1]}`],
-  [/^★ (.+)$/, m => `★ ${m[1]}`],
+  [/^★ (.+)$/, m => `★ ${trEn(m[1])}`],
   [/^参与对比的控制图：(.*)；过程：(.+)，故障类型：(.+)，目标 ARL₀ = (.+)。$/, m => `Charts compared: ${m[1].replace(/、/g, ", ")}; process: ${m[2].replace(" 维", "-dim").replace("单变量", "univariate")}, fault: ${trEn(m[3])}, target ARL₀ = ${m[4]}.`],
   [/^参与对比的控制图（来自“模拟”页）：(.*)。多列数据请在“模拟”页把变量个数设为所选列数，并选多元控制图。$/, m => `Charts compared (from the Simulation page): ${m[1].replace(/、/g, ", ")}. For several columns, set the number of variables on the Simulation page to the number of columns and pick multivariate charts.`],
   [/^过程 (.+) · 故障 (\S+)(?: · 故障从第 (\d+) 个点开始（表中为条件检测延迟 CED）)? · 目标 ARL₀ = (.+) · 种子 (\d+) · 每个偏移 (\d+) 次$/, m => `Process ${m[1]} · fault ${m[2]}${m[3] ? ` · fault starts at point ${m[3]} (table shows CED)` : ""} · target ARL₀ = ${m[4]} · seed ${m[5]} · ${m[6]} runs per shift`],
@@ -1266,6 +1266,11 @@ function tr(text) {
 }
 // 不管当前语言，总是给出英文译文（切回中文时用来认出已翻译过的文字）
 function trEn(text) {
+  const once = trOnce(text);
+  // 有的规则只译开头，后半句还是中文：再译一遍
+  return once !== text && /[一-鿿]/.test(once) ? trOnce(once) : once;
+}
+function trOnce(text) {
   if (!text) return text;
   const key = text.trim();
   if (!/[一-鿿]/.test(key)) return text;
@@ -1597,7 +1602,7 @@ Object.assign(I18N_DICT, {
   "循环稳态检测延迟": "Cyclic steady-state delay", "稳态延迟": "Steady-state delay",
   "检出段数（95% 区间）": "Segments detected (95% CI)", "平均延迟（95% 区间）": "Mean delay (95% CI)",
   "正常点误报率（95% 区间）": "False-alarm rate on normal points (95% CI)",
-  "Shewhart 单值/均值图": "Shewhart individuals/mean chart",
+  "Shewhart 单值/均值图": "Shewhart X/X̄",
 });
 I18N_RULES.push(
   [/^口径：(.+)$/, m => `Measure: ${m[1]}`],
@@ -2771,13 +2776,13 @@ Object.assign(I18N_DICT, {
   "示例（模拟）：收率试验，温度 × 催化剂": "Sample (simulated): yield experiment, temperature × catalyst",
   "内置：标准电阻 5 年漂移（NIST 实测）": "Built-in: standard resistor, 5-year drift (NIST data)",
   "内置：晶圆缺陷数（NIST 实测）": "Built-in: wafer defect counts (NIST data)", "内置：光刻线宽（NIST 实测）": "Built-in: lithography linewidth (NIST data)",
+  "来源文件：": "source file: ", "工作表：": "sheet: ", "读取方式：": "read as: ",
   "过程": "Process", "数据体检与实证建议": "Data check and case-study advice", "数值列（可多选）": "Numeric columns (multiple allowed)", "时间列": "Time column", "标签列（故障标记）": "Label column (fault marks)", "一键体检": "Check the data",
   "检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，再按规则给出预处理、对比的控制图、第一 / 第二阶段划分、控制限和评价方式的建议。全部在本机计算，不联网。":
     "Checks sample size, missing values, outliers, distribution shape, autocorrelation, stationarity, collinearity, stage changes and discreteness, then suggests preprocessing, charts to compare, the Phase I / Phase II split, control limits and evaluation by fixed rules. Everything runs on this computer, offline.",
   "贝叶斯优化 (GP + EI）": "Bayesian optimization (GP + EI)", "容易被随机切分孤立的异常观测": "anomalies that random splits isolate quickly",
   "每棵树在随机子样本上随机选变量、随机选切分点；异常分 s = 2^(−E[路径长度]/c(ψ))，在 (0, 1) 之间。（Liu, Ting & Zhou (2008, ICDM)）": "Each tree picks variables and split points at random on a random subsample; the anomaly score s = 2^(−E[path length]/c(ψ)) lies in (0, 1). (Liu, Ting & Zhou 2008, ICDM)",
   "原文事实、作者报告、推导/分析、研究建议、待验证": "fact from the source, author's report, derivation / analysis, research suggestion, to be verified",
-  "先在左边填好服务、模型名和密钥，然后在下面提问。": "Fill in the provider, model name and key on the left, then ask below.",
   "AI 可以读取下面这些数据集的每列摘要统计（个数、缺失、均值、标准差、最小最大值），不发原始数据行：": "The AI can read per-column summaries (count, missing, mean, SD, min, max) of the datasets below; raw rows are not sent:",
   "α = 1/ARL0（第二阶段 F 分布控制限）：逐点误报率精确等于 1/ARL0；均值和协方差由参考数据估计，各点不独立，实际平均 ARL0 会偏大（例如目标 200、参考样本 50 个、2 个变量时约 420），参考样本越多越接近目标":
     "α = 1/ARL0 (Phase II limit from the F distribution): the per-point false-alarm rate is exactly 1/ARL0. The mean and covariance are estimated from the reference data, so points are not independent and the actual average ARL0 is larger (about 420 for a target of 200 with 50 reference samples and 2 variables); more reference samples bring it closer to the target",
@@ -2815,6 +2820,13 @@ I18N_RULES.push(
     m => "* Constraint repaired: λ is kept and L is calibrated so that ARL0 equals the target. Before the repair: " + m[1].split("；").map(q => q.replace(/^(.+?) (?=λ = )/, (_, a) => trEn(a) + " ").replace(/[、，]/g, ", ").replace(/（/g, " (").replace(/）/g, ")")).join("; ") + "."],
   [/^ARL 用 Brook–Evans 马尔可夫链近似（零状态、渐近控制限）；搜索时 (\d+) 个状态，表中数值按显示的（4 位小数）参数用 (\d+) 个状态重算。随机种子 (\d+)，每种方法最多评价 (\d+) 次。$/,
     m => `ARL by the Brook–Evans Markov chain (zero state, asymptotic limits): ${m[1]} states during the search; table values are recomputed from the displayed 4-decimal parameters with ${m[2]} states. Random seed ${m[3]}, at most ${m[4]} evaluations per method.`],
+  [/^CED、SDRL 和延迟中位数都从故障起点（第 (\d+) 个点）算起，只计故障开始之后才报警的运行；“报警时刻中位数”从第 1 个点算起，包括故障前就误报的运行。$/,
+    m => `CED, SDRL and the median delay count from the start of the fault (point ${m[1]}) and only over runs that signal after it; the “median signal time” counts from point 1 and includes runs with a false alarm before the fault.`],
+  [/^编码 (.+?)，分隔符：(逗号|制表符|分号|竖线)(?:。(.+))?$/s,
+    m => `encoding ${m[1]}, separator: ${{ 逗号: "comma", 制表符: "tab", 分号: "semicolon", 竖线: "vertical bar" }[m[2]]}${m[3] ? ". " + m[3].split("；").map(trEn).join("; ") : ""}`],
+  [/^按小数逗号读取的列（例如 1,5 = 1.5）：(.+)$/, m => `columns read with a decimal comma (1,5 = 1.5): ${m[1].replace(/、/g, ", ")}`],
+  [/^文件开头有 (\d+) 行以 # 开头的注释，已跳过$/, m => `${m[1]} comment line(s) starting with # at the top were skipped`],
+  [/^数据中间有 (\d+) 行以 # 开头，按数据保留（.+）$/, m => `${m[1]} line(s) in the middle start with # and were kept as data (if they are comments, skip or delete them and import again)`],
   [/^Targets: (.+?)\. (.+)$/s, m => `Targets: ${trEn(m[1])}. ${trEn(m[2])}`],
   [/^(可解释性设计)（(\d+)）$/, m => `${trEn(m[1])} (${m[2]})`],
 );
