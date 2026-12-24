@@ -1,0 +1,81 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 100 items / 69 deselected / 31 selected
+
+tests_e2e/test_g3_alarm.py::test_g3_alarm_multivariate PASSED            [  3%]
+tests_e2e/test_g3_alarm.py::test_g3_alarm_univariate_calibration PASSED  [  6%]
+tests_e2e/test_g3_alarm.py::test_g3_alarm_english[en] PASSED             [  9%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_normality_capability PASSED [ 12%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_nonnormal_sixpack_rational_tolerance PASSED [ 16%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_hypothesis_tests PASSED  [ 19%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_defaults_and_stale PASSED [ 22%]
+tests_e2e/test_g3_analysis.py::test_g3_analysis_english[en] PASSED       [ 25%]
+tests_e2e/test_g3_cases.py::test_g3_cases_builtin_and_rerun PASSED       [ 29%]
+tests_e2e/test_g3_cases.py::test_g3_cases_catalog PASSED                 [ 32%]
+tests_e2e/test_g3_cases.py::test_g3_cases_english[en] PASSED             [ 35%]
+tests_e2e/test_g3_cmp.py::test_g3_cmp_simulation PASSED                  [ 38%]
+tests_e2e/test_g3_cmp.py::test_g3_cmp_labeled PASSED                     [ 41%]
+tests_e2e/test_g3_cmp.py::test_g3_cmp_english[en] PASSED                 [ 45%]
+tests_e2e/test_g3_forecast.py::test_g3_forecast_arima_regression PASSED  [ 48%]
+tests_e2e/test_g3_forecast.py::test_g3_forecast_hw_gm PASSED             [ 51%]
+tests_e2e/test_g3_forecast.py::test_g3_forecast_english[en] PASSED       [ 54%]
+tests_e2e/test_g3_msa.py::test_g3_msa_hotelling_pca PASSED               [ 58%]
+tests_e2e/test_g3_msa.py::test_g3_msa_gage PASSED                        [ 61%]
+tests_e2e/test_g3_msa.py::test_g3_msa_attr_linearity_type1_glm PASSED    [ 64%]
+tests_e2e/test_g3_msa.py::test_g3_msa_english[en] PASSED                 [ 67%]
+tests_e2e/test_g3_sim.py::test_g3_sim_settings_and_path PASSED           [ 70%]
+tests_e2e/test_g3_sim.py::test_g3_sim_mc_known PASSED                    [ 74%]
+tests_e2e/test_g3_sim.py::test_g3_sim_estimated_and_phase1 PASSED        [ 77%]
+tests_e2e/test_g3_sim.py::test_g3_sim_estimated_and_phase1 ERROR         [ 77%]
+tests_e2e/test_g3_sim.py::test_g3_sim_vsi PASSED                         [ 80%]
+tests_e2e/test_g3_sim.py::test_g3_sim_paper_figures PASSED               [ 83%]
+tests_e2e/test_g3_sim.py::test_g3_sim_multivariate_t2_and_gamma PASSED   [ 87%]
+tests_e2e/test_g3_sim.py::test_g3_sim_english[en] PASSED                 [ 90%]
+tests_e2e/test_g3_sweep.py::test_g3_sweep_calibrate_and_sweep PASSED     [ 93%]
+tests_e2e/test_g3_sweep.py::test_g3_sweep_methods_fault_tau PASSED       [ 96%]
+tests_e2e/test_g3_sweep.py::test_g3_sweep_english[en] PASSED             [100%]
+
+==================================== ERRORS ====================================
+____________ ERROR at teardown of test_g3_sim_estimated_and_phase1 _____________
+检查没通过：
+  - [H137,H145] 看 AARL 调整限的 AARL₀：应有 调整到 AARL = 目标后，表里的 AARL₀ 在 370 的 3 倍标准误以内；实际 302.6 ± 22.3
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g3_alarm.py::test_g3_alarm_multivariate
+PASSED tests_e2e/test_g3_alarm.py::test_g3_alarm_univariate_calibration
+PASSED tests_e2e/test_g3_alarm.py::test_g3_alarm_english[en]
+PASSED tests_e2e/test_g3_analysis.py::test_g3_analysis_normality_capability
+PASSED tests_e2e/test_g3_analysis.py::test_g3_analysis_nonnormal_sixpack_rational_tolerance
+PASSED tests_e2e/test_g3_analysis.py::test_g3_analysis_hypothesis_tests
+PASSED tests_e2e/test_g3_analysis.py::test_g3_analysis_defaults_and_stale
+PASSED tests_e2e/test_g3_analysis.py::test_g3_analysis_english[en]
+PASSED tests_e2e/test_g3_cases.py::test_g3_cases_builtin_and_rerun
+PASSED tests_e2e/test_g3_cases.py::test_g3_cases_catalog
+PASSED tests_e2e/test_g3_cases.py::test_g3_cases_english[en]
+PASSED tests_e2e/test_g3_cmp.py::test_g3_cmp_simulation
+PASSED tests_e2e/test_g3_cmp.py::test_g3_cmp_labeled
+PASSED tests_e2e/test_g3_cmp.py::test_g3_cmp_english[en]
+PASSED tests_e2e/test_g3_forecast.py::test_g3_forecast_arima_regression
+PASSED tests_e2e/test_g3_forecast.py::test_g3_forecast_hw_gm
+PASSED tests_e2e/test_g3_forecast.py::test_g3_forecast_english[en]
+PASSED tests_e2e/test_g3_msa.py::test_g3_msa_hotelling_pca
+PASSED tests_e2e/test_g3_msa.py::test_g3_msa_gage
+PASSED tests_e2e/test_g3_msa.py::test_g3_msa_attr_linearity_type1_glm
+PASSED tests_e2e/test_g3_msa.py::test_g3_msa_english[en]
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_settings_and_path
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_mc_known
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_estimated_and_phase1
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_vsi
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_paper_figures
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_multivariate_t2_and_gamma
+PASSED tests_e2e/test_g3_sim.py::test_g3_sim_english[en]
+PASSED tests_e2e/test_g3_sweep.py::test_g3_sweep_calibrate_and_sweep
+PASSED tests_e2e/test_g3_sweep.py::test_g3_sweep_methods_fault_tau
+PASSED tests_e2e/test_g3_sweep.py::test_g3_sweep_english[en]
+ERROR tests_e2e/test_g3_sim.py::test_g3_sim_estimated_and_phase1 - Failed: 检查没通过：
+  - [H137,H145] 看 AARL 调整限的 AARL₀：应有 调整到 AARL = 目标后，表里的 AARL₀ 在 370 的 3 倍标准误以内；实际 302.6 ± 22.3
+============ 31 passed, 69 deselected, 1 error in 317.33s (0:05:17) ============
