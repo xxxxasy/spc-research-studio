@@ -34,7 +34,11 @@ def tr(ui, zh: str) -> str:
 def nav(ui, zh: str) -> None:
     """点左侧导航里的一页（按按钮文字）。"""
     name = tr(ui, zh)
-    btn = ui.page.get_by_role("navigation").get_by_role("button", name=re.compile(r"^\s*" + re.escape(name)))
+    box = ui.page.get_by_role("navigation")
+    # 先找名字正好相同的（后面可带角标数字）：“数据”不能点成模块名“数据中心”
+    btn = box.get_by_role("button", name=re.compile(r"^\s*" + re.escape(name) + r"\s*\d*\s*$"))
+    if not btn.count():
+        btn = box.get_by_role("button", name=re.compile(r"^\s*" + re.escape(name)))
     btn.first.click()
     expect(tab(ui)).to_be_visible()
 
@@ -67,6 +71,9 @@ def reveal(loc: Locator) -> None:
           while (n) {
             if (n.classList && n.classList.contains('pu-collapsed') && n._pu) target = n._pu.toggle;
             else if (n.tagName === 'DETAILS' && !n.open) target = n.querySelector(':scope > summary');
+            // 出结果后设置栏自动收起：像用户一样点结果上方的“改设置”
+            else if (n.classList && n.classList.contains('formcollapsed') && n.children[0] && n.children[0].contains(e))
+              target = [...n.closest('section').querySelectorAll('.setbtn, .uxformtog')].find(b => b.offsetParent) || target;
             n = n.parentElement;
           }
           if (!target) return false;
