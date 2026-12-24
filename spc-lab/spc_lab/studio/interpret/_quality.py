@@ -450,6 +450,40 @@ def alarm(r: Dict[str, Any]) -> Dict[str, Any]:
                   "The label column has no past fault segments to compare with (at least 3 consecutive rows with the same non-normal label are needed)")
         if r.get("label_at_alarm"):
             b.add("findings", f"标签列在报警行记录的是「{r['label_at_alarm']}」", f"The label column records “{r['label_at_alarm']}” at the alarm row")
+        for key, zh_lv, en_lv in (("similar_check", "标签", "label"), ("similar_check_groups", "机理大类", "mechanism group")):
+            chk = r.get(key)
+            if not chk:
+                continue
+            if not chk.get("checked"):
+                b.check(None, f"历史故障段太少或只有一种{zh_lv}，没法自检“像哪类旧故障”靠不靠得住",
+                      f"Too few past fault segments (or only one {en_lv}) to self-check the past-fault match")
+                continue
+            k, n, m, ml = chk["correct"], chk["n_cases"], chk["majority_correct"], chk["majority_label"]
+            if chk["verdict"] == "better":
+                b.check(True, f"自检（按{zh_lv}）：把每段历史故障当作新报警、用其余各段去比，判对 {k}/{n} 段，"
+                                f"总猜最常见的「{ml}」判对 {m}/{n} 段，明显更好（p = {chk['p_vs_majority']:.3f}）",
+                      f"Self-check ({en_lv} level): treating each past fault as a new alarm and matching it against the rest gets "
+                      f"{k}/{n} right, versus {m}/{n} for always guessing “{ml}” — clearly better (p = {chk['p_vs_majority']:.3f})")
+            else:
+                b.check(False, f"自检（按{zh_lv}）：把每段历史故障当作新报警、用其余各段去比，只判对 {k}/{n} 段，"
+                                f"总猜最常见的「{ml}」也能判对 {m}/{n} 段，"
+                                + ("并不更好" if chk["verdict"] == "not_better" else "差别不显著")
+                                + "；这份数据里“像哪类旧故障”只能作参考，不能当作诊断",
+                      f"Self-check ({en_lv} level): treating each past fault as a new alarm and matching it against the rest gets only "
+                      f"{k}/{n} right, while always guessing “{ml}” gets {m}/{n} — "
+                      + ("no better" if chk["verdict"] == "not_better" else "not significantly better")
+                      + "; on these data the past-fault match is a hint, not a diagnosis")
+            if chk.get("small_labels"):
+                b.check(None, f"这些{zh_lv}的历史段少于 3 段，比对结果不稳：{'、'.join(chk['small_labels'])}"
+                                + (f"（只有 1 段的 {'、'.join(chk['single_labels'])} 在自检里不可能判对）" if chk.get("single_labels") else ""),
+                      f"These {en_lv}s have fewer than 3 past segments, so matches are unstable: {', '.join(chk['small_labels'])}"
+                      + (f" ({', '.join(chk['single_labels'])} with a single segment can never be right in the self-check)"
+                         if chk.get("single_labels") else ""))
+        grp = r.get("similar_groups")
+        if grp:
+            g0 = grp[0]
+            b.add("findings", f"按机理大类看，最接近的是「{g0['group']}」（经由标签「{g0['via_label']}」，相似度 {g0['similarity']:.2f}）",
+                  f"By mechanism group, the closest is “{g0['group']}” (via label “{g0['via_label']}”, similarity {g0['similarity']:.2f})")
     # 检查与注意
     n_after = (r.get("shift") or {}).get("n_after") or 0
     ws = {m.get("model"): m.get("weight") or 0 for m in models}

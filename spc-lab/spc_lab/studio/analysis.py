@@ -574,6 +574,25 @@ def glm(req: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+
+def _flag(v: Any) -> bool:
+    """可选开关：真/假、1/0、"true"/"false"；空着为假。"""
+    if v in (None, "", False, 0, "0", "false", "False"):
+        return False
+    if v in (True, 1, "1", "true", "True"):
+        return True
+    raise InputError("开关参数须为真或假")
+
+
+def _label_groups(v: Any) -> Optional[Dict[str, str]]:
+    """标签 → 机理大类的对照表（可选）：{"入口阀关闭": "流量下降", ...}。"""
+    if v in (None, "", {}):
+        return None
+    if not isinstance(v, dict) or len(v) > 200 or not all(isinstance(k, str) and isinstance(x, str) and k.strip() and x.strip()
+                                                         and len(k) <= 100 and len(x) <= 100 for k, x in v.items()):
+        raise InputError("机理大类对照表须是“标签 → 大类名”的文字对照（最多 200 条）", field="label_groups")
+    return {k.strip(): x.strip() for k, x in v.items()}
+
 def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
     """可解释报警。req: dataset、columns（1–30 个数值列）、ref_rows（前几行是受控参考数据）、
     alarm（报警所在行，从 1 数；不填就自动找）、after（从第几行起找，从 1 数）、method（auto/shewhart/ewma/cusum/t2）、
@@ -617,7 +636,8 @@ def explain_alarm(req: Dict[str, Any]) -> Dict[str, Any]:
             arl0 = 200.0 if len(cols) > 1 else 370.0      # 默认：单变量 370、多变量 200
         out = al.explain(X, cols, ref_rows, alarm=alarm, method=method, alpha=_num(req, "alpha", 0.0027, 1e-6, 0.2),
                          window=_num(req, "window", 200, 5, al.MAX_WINDOW, int, label="分析窗口（往前看多少个点）"), labels=labels,
-                         row_labels=row_labels, after=after, arl0=arl0)
+                         row_labels=row_labels, after=after, arl0=arl0,
+                         similar_check=_flag(req.get("similar_check")), label_groups=_label_groups(req.get("label_groups")))
     except stats.StatsError as e:
         raise InputError(str(e))
     if out.get("similar"):

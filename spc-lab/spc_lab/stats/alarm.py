@@ -409,9 +409,14 @@ def _myt_crit(n: int, S0: np.ndarray, Sinv: np.ndarray, alpha: float = MYT_ALPHA
 def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = None, method: str = "auto",
             alpha: float = 0.0027, window: int = 200, labels: Optional[Sequence[Any]] = None,
             row_labels: Optional[Sequence[Any]] = None, after: Optional[int] = None,
-            arl0: Optional[float] = None) -> Dict[str, Any]:
+            arl0: Optional[float] = None, similar_check: bool = False,
+            label_groups: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """X：n×p 数据；前 ref_rows 行是受控参考数据。alarm：报警所在行（0 起），不给就自动找第 after 行
-    （默认参考数据之后）以后的第一次报警。arl0：各方法共同的在控 ARL0 目标（给出时 α = 1/ARL0；不给时 ARL0 = 1/α）。"""
+    （默认参考数据之后）以后的第一次报警。arl0：各方法共同的在控 ARL0 目标（给出时 α = 1/ARL0；不给时 ARL0 = 1/α）。
+    similar_check（可选，默认不做）：有标签列时，先在历史故障段之间做留一自检（每段按同样的余弦规则去比其余各段），
+    给出自检正确率、总猜最常见标签的正确率、每个标签有几段，用来判断“像哪类旧故障”这一项在这份数据上靠不靠得住。
+    label_groups（可选）：标签 → 机理大类的对照表（例如 {"入口阀关闭": "流量下降", "转子不平衡": "振动"}），
+    给出时同时在大类层面给出最相似的类和自检结果。不给这两个参数时输出与以前完全相同。"""
     if arl0 is None:
         arl0 = 1 / alpha
     else:
@@ -593,6 +598,15 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
     # 像哪类旧故障
     if labels is not None:
         out["similar"], out["label_at_alarm"], out["n_cases"] = _similar(Z, sd0, labels, dz, s + tau, alarm, p)
+        if similar_check or label_groups:
+            segs = _label_segments(Z, sd0, labels, s + tau, alarm)
+            groups = {str(k).strip(): str(v).strip() for k, v in (label_groups or {}).items()}
+            if similar_check:
+                out["similar_check"] = similar_selfcheck(segs, p)
+                if groups:
+                    out["similar_check_groups"] = similar_selfcheck(segs, p, groups)
+            if groups:
+                out["similar_groups"] = _group_rank(segs, dz, p, groups)
     return out
 
 
@@ -632,3 +646,102 @@ def _similar(Z: np.ndarray, sd0: np.ndarray, labels: Sequence[Any], dz: np.ndarr
             best[e["label"]] = e
     top = sorted(best.values(), key=lambda e: -e["similarity"])[:5]
     return top, at, len(segs)
+
+
+# ---------------------------------------------------------------- “像哪类旧故障”的自检（可选）
+SMALL_LABEL = 3
+
+
+def _label_segments(Z: np.ndarray, sd0: np.ndarray, labels: Sequence[Any], c0: int, alarm: int) -> List[Dict[str, Any]]:
+    """与 _similar 相同的历史故障段（连续 ≥ 3 行相同的非正常标签，排除与这次报警重叠的段）及其平均偏移方向。"""
+    lab = ["" if v is None else str(v).strip() for v in labels]
+    segs: List[Dict[str, Any]] = []
+    i, n = 0, len(lab)
+    while i < n:
+        if lab[i].lower() in NORMAL_LABELS:
+            i += 1
+            continue
+        j = i
+        while j + 1 < n and lab[j + 1] == lab[i]:
+            j += 1
+        if j - i + 1 >= 3 and not (i <= alarm and j >= c0):
+            segs.append({"label": lab[i], "rows": [i, j], "v": Z[i:j + 1].mean(axis=0) / sd0})
+        i = j + 1
+    return segs
+
+
+def _sim(a: np.ndarray, b: np.ndarray, p: int) -> Optional[float]:
+    na, nb = float(np.linalg.norm(a)), float(np.linalg.norm(b))
+    if na == 0 or nb == 0:
+        return None
+    if p > 1:
+        return float(a @ b) / (na * nb)
+    return (1.0 if a[0] * b[0] > 0 else -1.0) * min(na, nb) / max(na, nb)
+
+
+def _exact_sign_p(n01: int, n10: int) -> float:
+    n = n01 + n10
+    if n == 0:
+        return 1.0
+    k = min(n01, n10)
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(k + 1)) / 2 ** n)
+
+
+def similar_selfcheck(segs: List[Dict[str, Any]], p: int, groups: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
+    """留一自检：每段历史故障都当作“新报警”，用其余各段按 _similar 的规则（余弦相似度，最相似的那段的标签）去判，
+    数判对几段；并与“总猜最常见的标签”比（配对精确符号检验）。groups 给出时在机理大类层面做同样的事。
+    段数太少（< 2 段）或只有一种标签时不做判断。"""
+    key = (lambda lb: groups.get(lb, lb)) if groups else (lambda lb: lb)
+    lab = [key(sg["label"]) for sg in segs]
+    n = len(segs)
+    counts: Dict[str, int] = {}
+    for lb in lab:
+        counts[lb] = counts.get(lb, 0) + 1
+    out: Dict[str, Any] = {"level": "group" if groups else "label", "n_cases": n,
+                           "counts": dict(sorted(counts.items(), key=lambda kv: -kv[1])),
+                           "small_labels": sorted(k for k, v in counts.items() if v < SMALL_LABEL),
+                           "single_labels": sorted(k for k, v in counts.items() if v == 1)}
+    if n < 2 or len(counts) < 2:
+        out.update({"checked": False, "verdict": "too_few"})
+        return out
+    major = max(counts.items(), key=lambda kv: (kv[1], kv[0]))[0]
+    pred, conf = [], {}
+    for i, sg in enumerate(segs):
+        best, bl = None, None
+        for j, other in enumerate(segs):
+            if j == i:
+                continue
+            s = _sim(sg["v"], other["v"], p)
+            if s is not None and (best is None or s > best):
+                best, bl = s, lab[j]
+        pred.append(bl)
+        if bl is not None and bl != lab[i]:
+            conf[(lab[i], bl)] = conf.get((lab[i], bl), 0) + 1
+    ok = [pr == t for pr, t in zip(pred, lab)]
+    okm = [t == major for t in lab]
+    n01 = sum(1 for a, b in zip(okm, ok) if b and not a)
+    n10 = sum(1 for a, b in zip(okm, ok) if a and not b)
+    k, m = int(sum(ok)), int(sum(okm))
+    strat = float(np.mean([(counts[t] - 1) / (n - 1) for t in lab]))
+    per = {lb: {"n": counts[lb], "correct": int(sum(1 for t, o in zip(lab, ok) if t == lb and o))} for lb in counts}
+    verdict = "better" if k > m and _exact_sign_p(n01, n10) < 0.05 else ("not_better" if k <= m else "unclear")
+    out.update({"checked": True, "correct": k, "accuracy": r(k / n, 4), "majority_label": major, "majority_correct": m,
+                "majority_accuracy": r(m / n, 4), "stratified_accuracy": r(strat, 4),
+                "p_vs_majority": r(_exact_sign_p(n01, n10), 4), "per_label": per,
+                "confused": [{"true": a, "pred": b, "count": c} for (a, b), c in sorted(conf.items(), key=lambda kv: -kv[1])[:5]],
+                "verdict": verdict})
+    return out
+
+
+def _group_rank(segs: List[Dict[str, Any]], dz: np.ndarray, p: int, groups: Dict[str, str]) -> List[Dict[str, Any]]:
+    """这次报警的偏移方向与历史各段比（与 _similar 同一规则），按机理大类合并：每个大类取其中最高的相似度。
+    没写进对照表的标签自成一类。"""
+    best: Dict[str, Dict[str, Any]] = {}
+    for sg in segs:
+        sim = _sim(dz, sg["v"], p)
+        if sim is None:
+            continue
+        g = groups.get(sg["label"], sg["label"])
+        if g not in best or sim > best[g]["similarity"]:
+            best[g] = {"group": g, "similarity": r(sim, 4), "via_label": sg["label"], "rows": sg["rows"]}
+    return sorted(best.values(), key=lambda e: -e["similarity"])
