@@ -657,6 +657,14 @@ def _cc_extra(b: "_B", r: Dict[str, Any], panels: List[Dict[str, Any]], est: Dic
                               "下限常被截为 0，误报率和名义值会有差别；子组少时控制限误差很大。",
                   "The generalized-variance chart assumes joint normality and independent subgroups; the |S| limits use a mean ± 3 SD approximation "
                   "(|S| is skewed), the lower limit is often 0 and the false-alarm rate differs from nominal; with few subgroups the limits are imprecise.")
+            fa = est.get("gv_false_alarm")
+            if isinstance(fa, (int, float)) and fa > 0:
+                n_, p_ = est.get("subgroup_size"), est.get("n_vars")
+                b.add("cautions", f"本次每组 {n_} 行、{p_} 个变量：即使离散度没变，每个子组超出这组 |S| 控制限的概率约 {fa * 100:.2g}%"
+                                  f"（3σ 限名义是 0.27%），平均约每 {1 / fa:.0f} 个子组误报一次；只有个别点超限时先别下结论。",
+                      f"Here n = {n_} rows per subgroup and p = {p_} variables: even with unchanged dispersion each subgroup falls outside these |S| limits "
+                      f"with probability about {fa * 100:.2g}% (nominal 3σ: 0.27%), i.e. one false alarm every {1 / fa:.0f} subgroups on average; "
+                      "do not conclude from a single point beyond the limits.")
     if chart in _RARE:
         hi = sum(1 for p in panels for f in p["flagged"] if f["value"] is not None and f["value"] > (p["ucl"][f["i"]] or 0))
         lo = sum(1 for p in panels for f in p["flagged"] if 1 in f["tests"]) - hi
