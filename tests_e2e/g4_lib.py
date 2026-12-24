@@ -34,6 +34,7 @@ class Rec:
     def step(self, ids, page: str, action: str, expected: str, fn: Callable[[], Optional[str]],
              shot: bool = True, fatal: bool = False, expect_err: Optional[str] = None) -> bool:
         ui = self.ui
+        keep_panels_open(ui)
         n_checks, n_prob = len(ui.checks), len(ui.problems)
         t0 = time.time()
         actual, status, err = "", "通过", ""
@@ -82,6 +83,27 @@ def rec(ui, request):
         r.save()
     except Exception:   # noqa: BLE001
         traceback.print_exc()
+
+
+# ---------------------------------------------------------------- 收起的面板
+_KEEP_OPEN_JS = """() => {
+  const openAll = () => document.querySelectorAll('main > section.tab:not(.hidden) .pu-box.pu-collapsed').forEach(b => {
+    if (b._pu && typeof b._pu.set === 'function') b._pu.set(true, false); });
+  openAll();
+  if (window.__g4KeepOpen) return;
+  window.__g4KeepOpen = new MutationObserver(() => openAll());
+  window.__g4KeepOpen.observe(document.body, {subtree: true, attributes: true, attributeFilter: ['class']});
+}"""
+
+
+def keep_panels_open(ui) -> None:
+    """控制台的设置面板默认收起或出结果后自动收起（要点标题旁的箭头展开）；收起 / 展开本身不是第 4 组要测的功能，
+    这里像用户点开箭头一样把当前页收起的面板都打开（ctrl.set(true)，不写进本机记忆），并在本页一直保持打开，
+    免得每一步都先找展开按钮。刷新页面后下一步开始时会重新挂上。"""
+    try:
+        ui.page.evaluate(_KEEP_OPEN_JS)
+    except Exception:   # noqa: BLE001
+        pass
 
 
 # ---------------------------------------------------------------- 小工具

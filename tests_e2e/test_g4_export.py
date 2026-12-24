@@ -583,7 +583,7 @@ def test_export_project(ui, rec, browser, console):
     tt = go(ui, "一键流程")
     select_by_text(tt.get_by_label("流程", exact=True), "单变量过程体检")
     select_by_text(tt.get_by_label("数据集", exact=True), ds_option(name))
-    select_by_text(tt.get_by_label("数据列", exact=True), "厚度", exact=True)
+    select_by_text(tt.get_by_label("数据列", exact=True), re.compile(r"^厚度(\s|$)"))
     tt.get_by_label("规格下限 LSL（可不填）").fill("2.41")
     t = go(ui, "导出项目")
     state = {}

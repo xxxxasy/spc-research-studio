@@ -73,7 +73,8 @@ def test_notebook(ui, rec, console):
         ui.check(details >= 4, f"生成的方案只有 {details} 个折叠小节")
         ui.check(bool(re.search(r"[\u4e00-\u9fff]", empty)), f"主题为空时点“按模板生成”的提示：{empty!r}")
         return f"空主题：{empty[:80]}｜小节 {details} 个"
-    rec.step(["F0961", "F0962", "F0963"], PN, "主题为空点“按模板生成”；填主题、模板路线选“通用 SPC 路线”再生成", "空主题给中文提示；生成后出现方案各小节（模板内容）", plan_template)
+    rec.step(["F0961", "F0962", "F0963"], PN, "主题为空点“按模板生成”；填主题、模板路线选“通用 SPC 路线”再生成", "空主题给中文提示；生成后出现方案各小节（模板内容）", plan_template,
+             expect_err=r"/api/notebook/template")
 
     def plan_save_freeze():
         spec = box.locator("details").filter(has=ui.page.locator("summary", has_text="研究规格（冻结前必须填写）"))

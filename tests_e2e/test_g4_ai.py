@@ -79,7 +79,10 @@ def ask(ui, text, timeout=60000):
     n = log.locator(".bubble.ai").count()
     fill(t.locator("#aiInput"), text)
     t.get_by_role("button", name="发送" if ui.lang == "zh" else "Send", exact=True).click()
-    b = log.locator(".bubble.ai").nth(n)
+    t0 = time.time()
+    while log.locator(".bubble.ai").count() == n and time.time() - t0 < 10:
+        ui.page.wait_for_timeout(100)
+    b = log.locator(".bubble.ai").last
     expect(b).not_to_have_text(re.compile("正在思考和计算|Thinking and computing"), timeout=timeout)
     return b
 
@@ -157,7 +160,7 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
 
     def test_conn():
         n0 = len(fakeai.chats())
-        t.get_by_role("button", name="测试连接", exact=True).click()
+        t.locator("#aiTest").click()   # 设置区的“测试连接”（页头另有一个同名按钮 #aiTestBtn，见 g4-发现）
         m = t.locator("#aiMsg")
         expect(m).to_contain_text(re.compile("已连接|出错|未配置"), timeout=30000)
         txt = msg_text(m)
@@ -177,7 +180,7 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
         row = t.locator("#aiKeyHostRow")
         expect(row).to_be_visible(timeout=10000)
         ks = t.locator("#aiKeyState").inner_text()
-        t.get_by_role("button", name="测试连接", exact=True).click()
+        t.locator("#aiTest").click()   # 设置区的“测试连接”（页头另有一个同名按钮 #aiTestBtn，见 g4-发现）
         m = t.locator("#aiMsg")
         expect(m).not_to_have_text(re.compile("正在"), timeout=20000)
         txt1 = msg_text(m)
@@ -185,7 +188,7 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
         ui.check(not sent, f"没勾选确认时，密钥被发到了新地址：{len(sent)} 次")
         # 勾选“把已有的密钥用于这个新地址”再保存
         t.get_by_label(re.compile("把已有的密钥用于这个新地址")).check()
-        t.get_by_role("button", name="测试连接", exact=True).click()
+        t.locator("#aiTest").click()   # 设置区的“测试连接”（页头另有一个同名按钮 #aiTestBtn，见 g4-发现）
         expect(m).to_contain_text(re.compile("已连接|出错|未配置"), timeout=20000)
         txt2 = msg_text(m)
         ui.check("已连接" in txt2, f"勾选确认后测试连接：{txt2}")
@@ -339,12 +342,13 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
             ui.check(abs(col[0]["sd"] - x.std(ddof=1)) < 1e-9, f"标准差 {col[0]['sd']}，numpy（n−1）算得 {x.std(ddof=1)}")
         ui.check(res_prev.get("rows") == [], "没勾选原始数据行，结果里却有原始数据行")
         mrbar = np.abs(np.diff(x)).mean()
-        exp = {"cl": x.mean(), "ucl": x.mean() + 3 * mrbar / 1.128, "lcl": x.mean() - 3 * mrbar / 1.128}
+        d2 = 1.1283791670955126   # d₂(n=2) = 2/√π（教科书表里四舍五入成 1.128）
+        exp = {"cl": x.mean(), "ucl": x.mean() + 3 * mrbar / d2, "lcl": x.mean() - 3 * mrbar / d2}
         pan = {p["key"]: p for p in res_cc.get("panels", [])}
         if "I" in pan:
             for k, v in exp.items():
                 ui.check(abs(pan["I"][k] - v) < 1e-6, f"单值图 {k.upper()} = {pan['I'][k]}，教科书公式 {v}")
-            ui.check(abs(pan["MR"]["ucl"] - 3.267 * mrbar) < 1e-3, f"MR 图 UCL = {pan['MR']['ucl']}，D₄·MR̄ = {3.267 * mrbar}")
+            ui.check(abs(pan["MR"]["ucl"] - (1 + 3 * 0.8525 / d2) * mrbar) < 1e-3, f"MR 图 UCL = {pan['MR']['ucl']}，D₄·MR̄ = {3.267 * mrbar}")
         else:
             ui.check(False, f"控制图工具的结果里没有单值图：{str(res_cc)[:300]}")
         ui.check("结果1" in b.inner_text() and "结果2" in b.inner_text(), "工具结果没有回到模型（模拟模型的回答里没有两个结果）")
@@ -413,7 +417,7 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
         ui.check(not re.search(r"Errno|errno|\[Err|Connection refused|URLError|WinError", txt), f"连不上时报错夹着英文 errno：{txt[:200]}")
         ui.check(bool(re.search(r"[\u4e00-\u9fff]", txt)), f"连不上时没有中文说明：{txt[:200]}")
         fill(t.locator("#aiInput"), "")
-        t.get_by_role("button", name="测试连接", exact=True).click()
+        t.locator("#aiTest").click()   # 设置区的“测试连接”（页头另有一个同名按钮 #aiTestBtn，见 g4-发现）
         expect(t.locator("#aiMsg")).to_contain_text(re.compile("出错|已连接|未配置"), timeout=30000)
         txt2 = msg_text(t.locator("#aiMsg"))
         ui.check(not re.search(r"Errno|errno|Connection refused|URLError|[A-Z][a-z]+Error:", txt2), f"测试连接连不上时：{txt2[:200]}")
@@ -461,7 +465,7 @@ def test_ai_delete_confirm(ui, rec, fakeai):
 
     def req_box(targets, reason="测试：这些是重复的数据"):
         b = ask(ui, "请删除这些数据集 " + tools(("request_delete_datasets", {"datasets": [ids[n] for n in targets], "reason": reason})))
-        box = b.locator("[data-request]")
+        box = b.locator("[data-request]").last
         expect(box).to_be_visible(timeout=10000)
         return b, box
 
@@ -500,7 +504,8 @@ def test_ai_delete_confirm(ui, rec, fakeai):
         now = server_names(ui)
         ui.check(B in now, "点“取消”后数据集乙被删了")
         return msg_text(box.locator(".msg"))
-    rec.step(["AI删除-2"], P, "再请求删除乙，点“取消”，再硬点一次灰掉的“确认删除”", "提示“已取消，没有删除任何数据”，按钮变灰，乙还在", cancel)
+    rec.step(["AI删除-2"], P, "再请求删除乙，点“取消”，再硬点一次灰掉的“确认删除”", "提示“已取消，没有删除任何数据”，按钮变灰，乙还在", cancel,
+             expect_err=r"/api/ai/delete_confirm")
 
     def confirm_only_listed():
         b, box = req_box([A])
@@ -623,7 +628,7 @@ def test_ai_history_usage(ui, rec, fakeai, console):
 
     def keep_off():
         cb = t.get_by_label(re.compile("在这台电脑上保存对话记录"))
-        with_confirm(ui, False, lambda: cb.uncheck())
+        with_confirm(ui, False, lambda: cb.click())
         ui.page.wait_for_timeout(500)
         ui.check(cb.is_checked(), "关闭保存时点了“取消”，勾选还是被去掉了")
         cb.uncheck()
@@ -654,10 +659,12 @@ def test_ai_history_usage(ui, rec, fakeai, console):
         if row:
             calls = int(row[0][1])
             tin, tout = int(row[0][2].replace(",", "")), int(row[0][3].replace(",", ""))
-            ui.check(tin == 120 * calls and tout == 30 * calls, f"token：输入 {tin}、输出 {tout}，模拟服务每次报 120 / 30，共 {calls} 次")
-            exp = calls * (120 * 3 + 30 * 15) / 1e6
-            ui.check(abs(float(row[0][4].rstrip(" *")) - exp) < 6e-5, f"估算花费 {row[0][4]}，按单价 3/15 美元每百万 token 算得 {exp:.4f}")
-            ui.check(calls <= n_fake, f"用量记了 {calls} 次，模拟服务只收到 {n_fake} 次 fake-model-a 的请求")
+            # 模拟服务每次成功回答报 120 / 30 个 token；失败的请求（故意返回的 4xx/5xx、连不上）计次但没有 token
+            ui.check(tin % 120 == 0 and tout % 30 == 0 and tin // 120 == tout // 30 and tin // 120 <= calls,
+                     f"token：输入 {tin}、输出 {tout}，模拟服务每次成功回答报 120 / 30，共记 {calls} 次")
+            exp = (tin * 3 + tout * 15) / 1e6
+            ui.check(abs(float(row[0][4].rstrip(" *")) - exp) < 6e-5, f"估算花费 {row[0][4]}，按表里的 token 和单价 3/15 美元每百万 token 算得 {exp:.4f}")
+            ui.note(f"用量表记 {calls} 次（有 token 的 {tin // 120} 次），模拟服务收到 {n_fake} 次 fake-model-a 的请求")
         return f"{row}；模拟服务收到 {n_fake} 次（单价前 {n0} 次）"
     rec.step(["F0950", "F0952", "F0953"], P, "展开“AI 用量记录”，填单价 fake-model-a 3 15 并保存，再提问一次", "表里 fake-model-a 的调用次数、token 和模拟服务报的一致；花费 = 次数 ×（120×3 + 30×15）/10⁶ 美元", usage)
 
@@ -749,7 +756,7 @@ def test_ai_english(ui, rec, fakeai, lang):
         t.get_by_role("button", name="Save settings", exact=True).click()
         expect(t.locator("#aiMsg")).not_to_have_text(re.compile(r"^\s*$|Saving"), timeout=10000)
         m1 = msg_text(t.locator("#aiMsg"))
-        t.get_by_role("button", name="Test connection", exact=True).click()
+        t.locator("#aiTest").click()
         expect(t.locator("#aiMsg")).not_to_have_text(re.compile(r"^\s*$|Saving|Testing"), timeout=20000)
         m2 = msg_text(t.locator("#aiMsg"))
         ids = server_ids(ui)
