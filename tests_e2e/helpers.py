@@ -6,6 +6,7 @@ import time
 from typing import Iterable, List, Optional
 
 from playwright.sync_api import Locator, Page, expect
+from playwright.sync_api import TimeoutError as PlaywrightTimeout
 
 # ---------------------------------------------------------------------------- 中英文
 # 用例里写中文界面上的文字；英文界面用下面这张表（按英文界面上实际该显示的文字写）。
@@ -157,8 +158,11 @@ def wait_done(btn: Locator, timeout: float = 120) -> None:
     while True:
         if btn.count() == 0 and folded.count() and folded.first.is_visible():
             return
-        if btn.count() and btn.first.is_visible() and btn.first.is_enabled():
-            return
+        try:      # 按钮可能正好在“看得见”和“能不能点”两次查询之间被收起：短等一下，查不到就重来
+            if btn.count() and btn.first.is_visible() and btn.first.is_enabled(timeout=1000):
+                return
+        except PlaywrightTimeout:
+            continue
         if time.time() - t0 > timeout:
             raise AssertionError(f"{timeout} 秒内没算完")
         time.sleep(0.2)

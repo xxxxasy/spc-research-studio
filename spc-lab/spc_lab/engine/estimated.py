@@ -58,9 +58,12 @@ BOOT_PURPOSE = 43     # 自助法
 CAL_PURPOSE = 44      # 模拟途径下"参数已知"控制限的校准
 LIMIT_METHODS = ("known", "aarl", "gicp", "bootstrap")
 SIGMA_EST = ("sd", "mr", "sbar", "rbar", "pooled")
-PRECISION = {"fast": {"reps": 200, "inner": 40, "ml_reps": 15, "boot": 200},
-             "std": {"reps": 500, "inner": 80, "ml_reps": 30, "boot": 300},
-             "fine": {"reps": 2000, "inner": 150, "ml_reps": 60, "boot": 500}}
+# reps × inner：模拟途径求 CARL 的分布（SDARL、分位数）用的第一阶段样本份数 × 每份的第二阶段路径数；
+# paths：模拟途径求控制限、算 AARL₀ 用的路径数（每条路径用自己的一份第一阶段样本）；
+# loop：逐份建图的图求 AARL 调整限用的（份数, 每份路径数）。精确途径不分档，见 _exact_reps。
+PRECISION = {"fast": {"reps": 200, "inner": 40, "ml_reps": 15, "boot": 200, "paths": 4000, "loop": (200, 8)},
+             "std": {"reps": 500, "inner": 80, "ml_reps": 30, "boot": 300, "paths": 20000, "loop": (1000, 8)},
+             "fine": {"reps": 2000, "inner": 150, "ml_reps": 60, "boot": 500, "paths": 60000, "loop": (3000, 8)}}
 EXACT_STATES = 121    # 估计参数模式下马尔可夫链的状态数（每份估计都要解一次，取得比单次计算略小）
 WHITEN_LIB = ("hotelling_t2", "mewma", "mcusum", "mc1")   # 统计量只依赖白化后的数据
 
@@ -167,7 +170,7 @@ def route_for(process: ProcessSpec, chart: ChartSpec, n: int) -> Tuple[str, str]
     if family == "multivariate":
         if chart.method in WHITEN_LIB:
             return "stack", "模拟途径：用 μ̂、Σ̂ 白化后的数据，每份估计模拟若干条第二阶段路径"
-        return "loop", "逐份循环：每份估计单独建图（主成分方向随 Σ̂ 改变）"
+        return "loop", "逐份建图：每份估计单独建图（例如主成分方向随 Σ̂ 改变）"
     if (kind in ("shewhart", "ewma", "cusum") and process.model == "iid" and process.dim == 1
             and not (kind == "ewma" and prm["limits"] != "steady") and not (kind == "cusum" and prm["headstart"] > 0)
             and (process.noise == "normal" or n == 1)):
@@ -200,6 +203,7 @@ def _ewma_carl(F, lam: float, h: float, a: np.ndarray, b: np.ndarray, states: in
     out = np.empty(a.size)
     eye = np.eye(n)
     for s in range(0, a.size, 64):
+        jobctl.check()
         aa, bb = a[s:s + 64, None, None], b[s:s + 64, None, None]
         gb = F((base[None] - aa) / bb)
         q = np.diff(gb, axis=2)
@@ -212,11 +216,13 @@ def _absorb_batch(q: np.ndarray, start: int) -> np.ndarray:
     （有界噪声、该侧不可达）时记为 ∞，不让整批 np.linalg.solve 因一个奇异矩阵失败。"""
     rows, n = q.shape[0], q.shape[1]
     out = np.full(rows, np.inf)
-    ok = np.any(1.0 - q.sum(axis=2) > 1e-14, axis=1)
+    ok = np.any(q.sum(axis=2) < 1.0 - 1e-14, axis=1)
     if ok.any():
-        eye = np.eye(n)[None]
+        m = -(q if ok.all() else q[ok])
+        i = np.arange(n)
+        m[:, i, i] += 1.0                                  # I − Q
         try:
-            arl = np.linalg.solve(eye - q[ok], np.ones((int(ok.sum()), n, 1)))[:, start, 0]
+            arl = np.linalg.solve(m, np.ones((m.shape[0], n, 1)))[:, start, 0]
         except np.linalg.LinAlgError:
             arl = np.array([_absorb_one(qq, start) for qq in q[ok]])
         out[ok] = np.where(np.isfinite(arl) & (arl > 0), arl, np.inf)
@@ -247,6 +253,7 @@ def _cusum_carl(F, k: float, h: float, a: np.ndarray, b: np.ndarray, states: int
     n = max(20, states)
     out = np.empty(a.size)
     for s in range(0, a.size, 64):
+        jobctl.check()
         aa, bb = a[s:s + 64, None], b[s:s + 64, None]
         up = _cusum_one(lambda x: F((x - aa) / bb), k, h, n, aa.shape[0])
         dn = _cusum_one(lambda x: 1.0 - F((-x - aa) / bb), k, h, n, aa.shape[0])
@@ -316,6 +323,75 @@ class _Stack:
         self.ps.keep(mask)
         self.cs.keep(mask)
         self.mu, self.scale = self.mu[mask], self.scale[mask]
+
+
+class _PcaBatch:
+    """PCA 图的向量化版本：每条路径用自己那份 (μ̂, Σ̂) 建的主成分图，与 charts/multivariate.PCAChart 逐份建图同一公式
+    （保留主成分数 a 已由 _fix_components 固定）。逐份循环每步要调用几千次小数组运算，慢几十倍。"""
+
+    def __init__(self, process, chart, rep, n, fault, rng, mu, cov):
+        from ..stats.special import chi2_logsf
+        lib = chart.library_chart()
+        p = process.dim
+        self.stat, self.n, self.fault, self.rt = lib.params["stat"], n, fault, math.sqrt(n)
+        self.ps = ProcessState(process, rep.size, rng, fault if fault.type != "none" else None)
+        a = int(lib.params["n_components"])
+        if self.stat != "t2" and a >= p:
+            a = p - 1
+        a = max(1, min(a, p))
+        sd = np.sqrt(np.einsum("rii->ri", cov)) if lib.params["use_corr"] else np.ones((cov.shape[0], p))
+        vals, vecs = np.linalg.eigh(cov / (sd[:, :, None] * sd[:, None, :]))
+        vals, vecs = np.maximum(vals[:, ::-1], 1e-12), vecs[:, :, ::-1]
+        self.a, self.rep, self.mu = a, rep, mu
+        self.proj = vecs / sd[:, :, None]          # 标准化后投影到全部特征方向
+        self.eig = vals[:, :a]
+        t1, t2 = vals[:, a:].sum(axis=1), (vals[:, a:] ** 2).sum(axis=1)
+        if self.stat == "max":
+            self.g, self.df = t2 / t1, t1 ** 2 / t2
+            self.tab_a = self._table(chi2_logsf, np.array([float(a)]))
+            lo, hi = float(self.df.min()), float(self.df.max())
+            self.dfs = np.linspace(lo, hi, 24) if hi - lo > 1e-9 else np.array([lo])
+            self.tab = self._table(chi2_logsf, self.dfs)
+
+    XMAX, NX = 200.0, 1200                          # 尾概率表：x 按平方根尺度等距
+
+    def _table(self, logsf, dfs):
+        x = (np.linspace(0.0, math.sqrt(self.XMAX), self.NX)) ** 2
+        return np.stack([-np.asarray(logsf(x, float(d))) for d in dfs])
+
+    def _tail(self, tab, x, df=None, dfs=None):
+        """−ln P(χ²_df > x)：查表线性插值（表很密，误差 < 1e-3）；自由度方向二次插值；超出表的用最后一段外推。"""
+        u = np.sqrt(np.maximum(x, 0.0)) * ((self.NX - 1) / math.sqrt(self.XMAX))
+        i = np.minimum(u.astype(np.int64), self.NX - 2)
+        f = u - i
+        if dfs is None or dfs.size < 3:
+            return tab[0][i] * (1 - f) + tab[0][i + 1] * f
+        step = dfs[1] - dfs[0]
+        q = (df - dfs[0]) / step
+        j = np.clip(np.round(q).astype(np.int64), 1, dfs.size - 2)
+        e = q - j
+        out = 0.0
+        for dj, w in ((-1, 0.5 * e * (e - 1)), (0, 1 - e * e), (1, 0.5 * e * (e + 1))):
+            out = out + w * (tab[j + dj, i] * (1 - f) + tab[j + dj, i + 1] * f)
+        return out
+
+    def step(self, t):
+        acc = 0.0
+        for _ in range(self.n):
+            acc = acc + self.fault.apply(self.ps.step(t), t, self.ps.direction, self.ps.rng)
+        r = self.rep
+        z = np.einsum("np,npq->nq", (acc / self.n - self.mu[r]) * self.rt, self.proj[r]) ** 2
+        t2 = np.sum(z[:, :self.a] / self.eig[r], axis=1)
+        if self.stat == "t2":
+            return t2
+        spe = np.sum(z[:, self.a:], axis=1)
+        if self.stat == "spe":
+            return spe
+        return np.maximum(self._tail(self.tab_a, t2), self._tail(self.tab, spe / self.g[r], self.df[r], self.dfs))
+
+    def keep(self, mask):
+        self.ps.keep(mask)
+        self.rep = self.rep[mask]
 
 
 def _run(obj, N: int, h: float, horizon: int) -> Tuple[np.ndarray, np.ndarray]:
@@ -417,7 +493,8 @@ def summarize_carl(carl: np.ndarray, target: float, eps: float, noise_var: Optio
            "q10": float(q[0]), "q50": float(q[1]), "q90": float(q[2]),
            "p_below": p_below, "p_below_se": math.sqrt(max(p_below * (1 - p_below), 1e-12) / B),
            "threshold": thr, "n_reps": B, "sdarl_ratio": sd / target if target else None,
-           "max": float(vals.max()), "min": float(vals.min())}
+           "max": float(vals.max()), "min": float(vals.min()),
+           "top_share": float(carl.max() / carl.sum()) if m > 0 and noise_var is None else None}
     if noise_var is not None:
         out["inner_noise_sd"] = math.sqrt(noise)
         out["approx"] = True
@@ -478,20 +555,21 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
              labels: Optional[Sequence[str]] = None, tau: int = 0) -> Dict[str, Any]:
     """估计参数模式的主入口。known_h：已在"参数已知"模式下算好的控制限（可选，按图给出；None 则在这里算）。
     tau = 0：故障从第 1 个观测起（零态），失控结果是 ARL₁；tau > 0：前 tau 个观测在控，失控结果是
-    CED = E[T − tau | T > tau]（tau 之前就报警的路径不计入）。"""
+    CED = E[T − tau | T > tau]（tau 之前就报警的路径不计入）。
+    表里的在控结果一律来自与求控制限无关的另一批第一阶段样本（ic_independent），调整限另附 validation。"""
     tau = int(tau)
     if tau < 0:
         raise ValueError("tau 不能为负")
     t0 = time.time()
     pre = dict(PRECISION[precision])
-    for k in ("reps", "inner", "ml_reps", "boot"):
+    for k in ("reps", "inner", "ml_reps", "boot", "paths", "exact_reps"):
         if settings.get(k):
             pre[k] = int(settings[k])
     m, n, est = settings["m"], settings["n"], settings["sigma_est"]
     limits, eps, p = settings["limits"], settings["eps"], settings["p"]
     B, K = pre["reps"], pre["inner"]
     horizon = int(max(30 * target, 3000))
-    P1 = phase1_sample(process, m, n, B, make_rng(seed, PH1_PURPOSE))     # 所有控制图共用
+    P1 = phase1_sample(process, m, n, B, make_rng(seed, PH1_PURPOSE))     # GICP 调整限、机器学习图训练用；所有控制图共用
     mv = process.dim > 1
     if mv:
         mu_hat, cov_hat = estimate_multivariate(P1)
@@ -515,48 +593,61 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
         if route == "unsupported":
             failed.append({"name": name, "error": why, "route": route})
             continue
-        if route == "exact" and (tau > 0 or fault_type != "mean_shift") and any(d != 0 for d in deltas):
-            route, why = "stack", "模拟途径（精确途径只支持均值阶跃偏移）：每份估计模拟若干条第二阶段路径"
+        only_mean = tau == 0 and (fault_type == "mean_shift" or all(d == 0 for d in deltas))
+        lim, exact_ic = limits, route == "exact"
+        if exact_ic and not only_mean:
+            route, why = "stack", ("在控结果与控制限用精确途径；失控结果用模拟途径（精确途径只支持从第 1 点起的均值阶跃偏移）："
+                                   "每份估计模拟若干条第二阶段路径")
         notes = [why]
-        lim = limits
         if lim == "bootstrap" and _kind(chart)[0] != "shewhart":
             notes.append("自助法调整限只对 Shewhart 图实现（EWMA/CUSUM 每份样本要上千次马尔可夫链求根），这里改用 GICP 调整限，两者针对同一目标")
             lim = "gicp"
         try:
             with jobctl.scope(ci / nch, (ci + 1) / nch):
-                if route == "exact":
-                    res = _eval_exact(process, chart, deltas, target, mu_hat, sd_hat, n, lim, eps, p, est, m, B, pre, seed,
-                                      ci, notes, fault_type)
+                if exact_ic:
+                    span = (0.0, 1.0) if route == "exact" else (0.0, 0.3)
+                    with jobctl.scope(*span):
+                        res = _eval_exact(process, chart, deltas if route == "exact" else [], target, n, lim, eps, p, est, m,
+                                          pre, seed, ci, notes)
+                    if route == "stack":
+                        if lim == "bootstrap":
+                            raise ValueError("自助法调整限每份样本的控制限不同，只支持从第 1 点起的均值阶跃偏移；请改用 GICP 调整限")
+                        with jobctl.scope(0.3, 1.0):
+                            sim = _eval_stack(process, chart, deltas, target, mu_hat, sd_hat, None, n, lim, eps, p, pre, horizon,
+                                              seed, ci, notes, fault_type, extra, res["h_known"], tau, m, est, h_fixed=res["h"])
+                        res.update(oc=sim["oc"], inner=K)
                 elif route == "stack":
-                    if lim in ("bootstrap",):
+                    if lim == "bootstrap":
                         notes.append("自助法调整限只对精确途径的 Shewhart 图实现，这里改用 GICP 调整限")
                         lim = "gicp"
-                    res = _eval_stack(process, chart, deltas, target, mu_hat, sd_hat if not mv else None, W, n, lim, eps, p,
-                                      B, K, horizon, seed, ci, notes, fault_type, extra,
-                                      None if known_h is None else known_h[ci], tau)
+                    res = _eval_stack(process, chart, deltas, target, mu_hat, sd_hat if not mv else None, W, n, lim, eps, p, pre,
+                                      horizon, seed, ci, notes, fault_type, extra,
+                                      None if known_h is None else known_h[ci], tau, m, est)
                 else:
                     is_ml = chart.library_chart().family == "ml"
-                    if lim != "known" and (is_ml or lim != "aarl"):
-                        notes.append("逐份建图的控制图（PCA、机器学习）只支持代入法控制限"
-                                     + ("" if is_ml else "和 AARL 调整限") + "，已改用 known")
+                    is_pca = chart.type == "library" and chart.method == "pca" and mv
+                    if lim != "known" and (is_ml or lim != "aarl") and not (is_pca and lim == "gicp"):
+                        notes.append(("机器学习控制图只支持代入法控制限" if is_ml else "这个控制图只支持代入法控制限和 AARL 调整限") + "，已改用 known")
                         lim = "known"
                     if not is_ml:
                         chart = _fix_components(process, chart, notes)
-                    res = _eval_loop(process, chart, deltas, target, P1, mu_hat, cov_hat if mv else sd_hat, n, eps,
+                    if is_pca:
+                        res = _eval_stack(process, chart, deltas, target, mu_hat, None, cov_hat, n, lim, eps, p, pre, horizon,
+                                          seed, ci, notes, fault_type, extra,
+                                          None if known_h is None else known_h[ci], tau, m, est, pca=True)
+                    else:
+                        res = _eval_loop(process, chart, deltas, target, P1, mu_hat, cov_hat if mv else sd_hat, n, eps,
                                      min(B, pre["ml_reps"]), K, horizon, seed, ci, notes, fault_type, extra,
-                                     None if known_h is None else known_h[ci], lim, tau)
+                                     None if known_h is None else known_h[ci], lim, tau, m, est, pre)
         except (ValueError, RuntimeError, np.linalg.LinAlgError) as e:
             failed.append({"name": name, "error": str(e), "route": route})
             continue
-        if lim in ("aarl", "gicp") and res.get("h") is not None:
-            try:
-                with jobctl.scope((ci + 0.9) / nch, (ci + 1) / nch):
-                    res["validation"] = _validate_adjusted(process, chart, route, float(res["h"]), target, eps, p, m,
-                                                           n, est, B, K, horizon, seed, ci, lim)
-                v = res["validation"]
-                notes.append(_validation_note(lim, v, target, eps, p, res.get("fit_reps"), B))
-            except (ValueError, RuntimeError, np.linalg.LinAlgError) as e:
-                notes.append(f"调整限的独立验证没有完成（{e}），上面的在控结果是求控制限所用样本上的值")
+        if lim in ("aarl", "gicp") and res.get("ic_independent"):
+            v = {k: res["ic"].get(k) for k in ("aarl", "aarl_se", "p_below", "p_below_se", "q10", "q50", "n_reps", "n_dist")}
+            res["validation"] = {**v, "independent": True, "limits": lim, "inner": res["ic"].get("inner")}
+            notes.append(_validation_note(lim, v, target, eps, p))
+        res["rough"] = precision == "fast" and (route != "exact") and not exact_ic
+        _stability_notes(res, target, notes)
         res.update({"name": name, "route": route, "limits": lim, "notes": notes})
         results.append(res)
     return {"settings": {**settings, "reps": B, "inner": K, "precision": precision},
@@ -565,213 +656,331 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
             "seconds": round(time.time() - t0, 2), "horizon": horizon}
 
 
-VAL_PURPOSE = 45     # 调整限的独立验证：全新的第一阶段样本与第二阶段路径
-FIT_REPS_SHEWHART = 20000   # 精确途径 Shewhart 图求调整限时用的第一阶段样本份数
+UNSTABLE_REL_SE = 0.03      # AARL₀ 的标准误超过平均值的 3%：提示这个数还不稳
+UNSTABLE_TOP_SHARE = 0.03   # 最大的一份样本占平均的 3% 以上：平均由少数样本决定，标准误也不可靠
+REPORT_PURPOSE = 46         # 在控评价（和独立验证）用的第一阶段样本：和求控制限的样本无关，各图共用
+EXACT_REPS = 100_000        # 精确途径的第一阶段样本份数（m·n 很大时按抽样量减少，那时各份差别也小）
+EXACT_REPS_HEAVY = 1_000_000   # 平均的标准误仍超过 1% 时（m 很小、尾部很重）加到这么多
+EXACT_DRAWS = 4.0e7         # 一批样本最多抽这么多个观测
 
 
-def _validate_adjusted(process, chart, route, h, target, eps, p, m, n, est, B, K, horizon, seed, ci, lim):
-    """调整限（AARL / GICP）的独立验证：用全新随机流的第一阶段样本，在同一个 h 下重新算在控 CARL。
-
-    求调整限时用的是同一批 B 份估计（AARL 调整限按构造使它们的平均 = 目标）。CARL 的分布尾部很重，
-    在同一批样本上"拟合"出的 h 换到新样本上，真实 AARL₀ 会偏离目标（复核例子：Shewhart、m = 50、
-    σ 用 sd、B = 500，显示 370.0，20 万份新样本独立验证 345.0，−6.8%）。这里报告独立验证值及其标准误。
-    精确途径的 Shewhart 图每份估计是闭式解，验证用 20000 份；马尔可夫链用 max(B, 2000) 份；
-    模拟途径与逐份循环途径用 B 份新估计（各 K 条第二阶段路径）。"""
-    mv = process.dim > 1
-    if route == "exact":
-        kind = _kind(chart)[0]
-        Bv = 20000 if kind == "shewhart" else max(B, 2000)
-    else:
-        Bv = B
-    P1v = phase1_sample(process, m, n, Bv, make_rng(seed, VAL_PURPOSE, ci))
-    if route == "exact":
-        mu, sd = estimate_univariate(P1v, est)
-        a0, b0 = _ab(mu, sd, n, 0.0)
-        s = summarize_carl(carl_exact(process, chart, h, a0, b0), target, eps)
-    elif route == "stack":
-        if mv:
-            mu, cov = estimate_multivariate(P1v)
-            try:
-                L = np.linalg.cholesky(cov)
-            except np.linalg.LinAlgError:
-                raise ValueError("验证用的第一阶段样本协方差矩阵不正定")
-            scale = np.linalg.inv(L) * math.sqrt(n)
-        else:
-            mu, sd = estimate_univariate(P1v, est)
-            scale = math.sqrt(n) / sd
-        obj, rep = _stack_obj(process, chart, Bv, K, n, FaultSpec(), make_rng(seed, VAL_PURPOSE, ci, 1), mu, scale)
-        rl, ev = _run(obj, Bv * K, h, horizon)
-        carl, nv = _per_rep(rl, rep, Bv, K)
-        s = summarize_carl(carl, target, eps, nv, float(np.mean(~ev)))
-    else:
-        if mv:
-            mu, disp = estimate_multivariate(P1v)
-        else:
-            mu, disp = estimate_univariate(P1v, est)
-        carls, nvs = np.zeros(Bv), np.zeros(Bv)
-        for r_ in range(Bv):
-            jobctl.check()
-            ch = chart.library_chart()
-            ch.set_incontrol(np.zeros(process.dim), disp[r_])
-            ps = ProcessState(process, K, make_rng(seed, VAL_PURPOSE, ci, 2, r_), None)
-            rl, _ = _run(_LoopObj(ch, ps, FaultSpec(), n, mu[r_], K), K, h, horizon)
-            carls[r_] = rl.mean()
-            nvs[r_] = rl.var(ddof=1) / K if K > 1 else 0.0
-        s = summarize_carl(carls, target, eps, nvs)
-    return {"aarl": s["aarl"], "aarl_se": s["aarl_se"], "p_below": s["p_below"], "p_below_se": s["p_below_se"],
-            "q10": s["q10"], "q50": s["q50"], "n_reps": Bv, "inner": None if route == "exact" else K,
-            "independent": True, "limits": lim}
+def _exact_reps(m: int, n: int, most: int = EXACT_REPS, draws: float = EXACT_DRAWS) -> int:
+    return int(max(500, min(most, draws // max(1, m * n))))
 
 
-def _validation_note(lim, v, target, eps, p, fit_reps=None, n_eval=None) -> str:
+def _phase1_estimates(process, m: int, n: int, B: int, est: str, rng: np.random.Generator) -> Tuple[np.ndarray, np.ndarray]:
+    """B 份第一阶段样本的 (μ̂, σ̂)。分块抽样，不把几千万个观测同时放进内存。"""
+    step = int(max(1, 4e6 // (m * n)))
+    mus, sds = [], []
+    for s0 in range(0, B, step):
+        jobctl.check()
+        u, v = estimate_univariate(phase1_sample(process, m, n, min(step, B - s0), rng), est)
+        mus.append(u)
+        sds.append(v)
+    return np.concatenate(mus), np.concatenate(sds)
+
+
+def _phase1_whiten(process, m: int, n: int, B: int, rng: np.random.Generator) -> Tuple[np.ndarray, np.ndarray]:
+    """多元：B 份第一阶段样本的 (μ̂, √n·L̂⁻¹)，分块抽样。"""
+    step = int(max(1, 4e6 // (m * n * process.dim)))
+    mus, ws = [], []
+    for s0 in range(0, B, step):
+        jobctl.check()
+        mu, cov = estimate_multivariate(phase1_sample(process, m, n, min(step, B - s0), rng))
+        try:
+            L = np.linalg.cholesky(cov)
+        except np.linalg.LinAlgError:
+            raise ValueError("有的第一阶段样本协方差矩阵不正定：请增大第一阶段样本量 m")
+        mus.append(mu)
+        ws.append(np.linalg.inv(L) * math.sqrt(n))
+    return np.concatenate(mus), np.concatenate(ws)
+
+
+def _phase1_cov(process, m: int, n: int, B: int, rng: np.random.Generator) -> Tuple[np.ndarray, np.ndarray]:
+    """多元：B 份第一阶段样本的 (μ̂, Σ̂)，分块抽样。"""
+    step = int(max(1, 4e6 // (m * n * process.dim)))
+    out = []
+    for s0 in range(0, B, step):
+        jobctl.check()
+        out.append(estimate_multivariate(phase1_sample(process, m, n, min(step, B - s0), rng)))
+    return np.concatenate([o[0] for o in out]), np.concatenate([o[1] for o in out])
+
+
+def _stability_notes(res, target, notes) -> None:
+    """CARL 的分布右偏、尾部很重：份数不够时平均常常偏低，标准误也跟着偏小
+    （12-24 核对：单值图、m = 50、200 份时，真值 370，约 2% 的种子会算出 303 以下，看上去差了 3 个标准误）。
+    所以标准误超过 3%，或最大的一份就占平均的 3% 以上时，写明这个数还不稳。"""
+    ic = res["ic"]
+    se, share = ic.get("aarl_se"), ic.get("top_share") or 0.0
+    if not (se and ic["aarl"] > 0):
+        return
+    rel = se / ic["aarl"]
+    if rel > UNSTABLE_REL_SE or share > UNSTABLE_TOP_SHARE:
+        ic["unstable"] = True
+        notes.append(f"AARL₀ = {ic['aarl']:.1f} ± {se:.1f}（{ic['n_reps']:,} 份第一阶段样本）：标准误是平均值的 {rel:.1%}，条件 ARL 最大的一份就占平均的 {share:.1%}，"
+                     "这个数还不稳。第一阶段样本少时，条件 ARL 在各份样本之间差别极大，平均由少数样本决定；请增大 m，并以中位数和 P(低于) 为准")
+
+
+VAL_PURPOSE = 45     # 逐份循环途径的独立验证：全新的第一阶段样本与第二阶段路径
+
+
+def _validation_note(lim, v, target, eps, p) -> str:
     se = v.get("aarl_se")
     se_txt = f" ± {se:.1f}" if se else ""
     if lim == "aarl":
-        if fit_reps:
-            # 调整限另用 fit_reps 份样本求出：表中在控 AARL₀ 是另外 n_eval 份评价样本上的平均，不按构造等于目标
-            where = (f"表中的在控 AARL₀ 是另外 {n_eval:,} 份评价样本上的平均（控制限用 {fit_reps:,} 份样本求出，不在这批样本上调），"
-                     "和目标有差别是正常的（份数少时，这个平均常被尾部拉低）；请以独立验证值为准。")
-        else:
-            where = "表中的在控 AARL₀ 是求控制限所用样本上的值，按构造等于目标；请以独立验证值为准。"
         return (f"独立验证（{v['n_reps']:,} 份全新第一阶段样本，同一个 h）：AARL₀ = {v['aarl']:.1f}{se_txt}。"
-                + where + "CARL 尾部很重，标准误可能偏小，建议同时看中位数与分位数")
-    return (f"独立验证（{v['n_reps']:,} 份全新第一阶段样本，同一个 h）：P(CARL < {(1 - eps) * target:.0f}) = "
+                "表中的在控结果就是这批样本上的值，和求控制限用的样本无关")
+    return (f"独立验证（{v.get('n_dist') or v['n_reps']:,} 份全新第一阶段样本，同一个 h）：P(CARL < {(1 - eps) * target:.0f}) = "
             f"{v['p_below']:.3f} ± {v['p_below_se']:.3f}（目标 {p:g}），AARL₀ = {v['aarl']:.1f}{se_txt}")
 
 
-def _eval_exact(process, chart, deltas, target, mu, sd, n, lim, eps, p, est, m, B, pre, seed, ci, notes, ftype):
-    if ftype != "mean_shift" and any(d != 0 for d in deltas):
-        raise ValueError("精确途径只支持均值阶跃偏移")
-    a0, b0 = _ab(mu, sd, n, 0.0)
+def _carl_of(process, chart, h, a, b, coarse: bool = False) -> np.ndarray:
+    """很多份估计下的条件 ARL：Shewhart 是闭式解；EWMA、CUSUM 在网格上精确求解后插值（carl_surface），
+    每次都抽一部分直接求解核对。"""
+    if _kind(chart)[0] == "shewhart":
+        return carl_exact(process, chart, h, a, b)
+    from . import carl_surface as cs
+    return cs.carl_many(lambda x, y: carl_exact(process, chart, h, x, y), a, b, process.noise in ("normal", "t"),
+                        cs.COARSE_NODES if coarse else None)
+
+
+def _eval_exact(process, chart, deltas, target, n, lim, eps, p, est, m, pre, seed, ci, notes):
+    """精确途径：独立同分布、单变量的 Shewhart / EWMA / CUSUM。
+    求控制限和评价各用一批互相独立的第一阶段样本（一般各 10 万份，尾部很重时 100 万份），各图共用。"""
+    from .carl_surface import SurfaceError, solve_h
+    shew = _kind(chart)[0] == "shewhart"
     h_known = known_h_exact(process, chart, target)
     goal = (1.0 - eps) * target
     hvec = None
-    af, bf = a0, b0
-    if lim in ("aarl", "gicp") and _kind(chart)[0] == "shewhart" and B < FIT_REPS_SHEWHART:
-        # Shewhart 的条件 ARL 是闭式解，求调整限时多用一些第一阶段样本（CARL 尾部很重，B = 500 时 h 本身的误差
-        # 就让真实 AARL₀ 比目标低约 7%）；表中的在控分布仍按共用的 B 份样本给出
-        P1f = phase1_sample(process, m, n, FIT_REPS_SHEWHART, make_rng(seed, PH1_PURPOSE, 1))
-        mu_f, sd_f = estimate_univariate(P1f, est)
-        af, bf = _ab(mu_f, sd_f, n, 0.0)
-        notes.append(f"调整限用 {FIT_REPS_SHEWHART:,} 份第一阶段样本求出（Shewhart 每份是闭式解）")
-    if lim == "known":
-        h = h_known
-    elif lim == "aarl":
-        h = _solve_increasing(lambda hh: float(np.mean(carl_exact(process, chart, hh, af, bf))), target, h_known)
-    elif lim == "gicp":
-        h = _quantile_solve(lambda hh: carl_exact(process, chart, hh, af, bf), p, goal, h_known)
-    else:
-        hvec = _bootstrap_h(process, est, m, n, B, pre["boot"], goal, p, make_rng(seed, BOOT_PURPOSE, ci), h_known)
-        h = float(np.median(hvec))
-        notes.append(f"自助法：每份第一阶段样本做 {pre['boot']} 次参数自助，控制限因样本而异（表中 h 为中位数）")
-    hh = hvec if hvec is not None else h
-    ic = summarize_carl(carl_exact(process, chart, hh, a0, b0), target, eps)
-    oc = []
-    for d in deltas:
-        if d == 0:
-            continue
-        a, b = _ab(mu, sd, n, float(d))
-        s = summarize_carl(carl_exact(process, chart, hh, a, b), target, eps)
-        oc.append({"delta": float(d), **{k: s[k] for k in ("aarl", "aarl_se", "sdarl", "q10", "q50", "q90")}})
-    known_oc = []
-    for d in deltas:
-        if d == 0:
-            continue
-        a, b = _ab(np.zeros(1), np.ones(1), n, float(d))
-        known_oc.append(float(carl_exact(process, chart, h_known, a, b)[0]))
-    out = {"h": h, "h_known": h_known, "ic": ic, "oc": oc, "known_arl1": known_oc}
-    if af is not a0:
-        out["fit_reps"] = FIT_REPS_SHEWHART     # 调整限另用这么多份样本求出：表中在控结果不再"按构造等于目标"
+    cap = pre.get("exact_reps")                 # 样本量建议要反复算很多个 m，份数少一些
+    draws = EXACT_DRAWS if not cap else 1.2e7
+    B = _exact_reps(m, n, cap or EXACT_REPS, draws)
+    heavy = _exact_reps(m, n, cap or EXACT_REPS_HEAVY, draws)
+    n_h = 0
+
+    def ab(purpose, size, delta=0.0, tag=0):
+        mu, sd = _phase1_estimates(process, m, n, size, est, make_rng(seed, purpose, tag))
+        return mu, sd
+
+    def fit(size):
+        mu, sd = ab(PH1_PURPOSE, size, tag=1)
+        a, b = _ab(mu, sd, n, 0.0)
+        cnt = [0]
+
+        def stat(hh, coarse):
+            if shew and coarse:
+                coarse = False
+            c = _carl_of(process, chart, hh, a, b, coarse)
+            cnt[0] += 1
+            jobctl.report(min(0.5, 0.05 + 0.04 * cnt[0]), "求控制限")
+            stat.rel = float(c.std() / max(c.mean(), 1e-300) / math.sqrt(c.size))
+            return float(c.mean()) if lim == "aarl" else float(np.quantile(c, p))
+        stat.rel = 0.0
+        if shew:
+            return _solve_increasing(lambda hh: stat(hh, False), target if lim == "aarl" else goal, h_known), stat.rel
+        return solve_h(stat, target if lim == "aarl" else goal, h_known), stat.rel
+
+    try:
+        if lim == "known":
+            h = h_known
+        elif lim in ("aarl", "gicp"):
+            n_h = B
+            h, rel = fit(n_h)
+            if lim == "aarl" and rel > 0.01 and heavy > n_h:       # 尾部很重：加份数
+                n_h = heavy
+                h, rel = fit(n_h)
+            notes.append(f"调整限用 {n_h:,} 份第一阶段样本求出（{'每份是闭式解' if shew else '马尔可夫链在网格上精确求解后插值，并抽样核对'}）")
+        else:
+            nb = pre["reps"]
+            hvec = _bootstrap_h(process, est, m, n, nb, pre["boot"], goal, p, make_rng(seed, BOOT_PURPOSE, ci), h_known)
+            h = float(np.median(hvec))
+            notes.append(f"自助法：每份第一阶段样本做 {pre['boot']} 次参数自助，控制限因样本而异（表中 h 为中位数）")
+        jobctl.report(0.55, "在控评价")
+        mu, sd = ab(REPORT_PURPOSE, B)
+        a0, b0 = _ab(mu, sd, n, 0.0)
+        # 自助法的 h* 只取决于自助抽样本身（μ̂、σ̂ 对位置、尺度等变），和这份第一阶段样本无关，
+        # 所以可以把 nb 个 h* 轮流配给评价用的样本
+        hh = hvec[np.arange(B) % hvec.size] if hvec is not None else h
+        c0 = _carl_of(process, chart, hh, a0, b0)
+        if hvec is None and lim != "gicp" and heavy > B and c0.std() / c0.mean() / math.sqrt(B) > 0.01:
+            B = heavy
+            mu, sd = ab(REPORT_PURPOSE, B, tag=1)
+            a0, b0 = _ab(mu, sd, n, 0.0)
+            c0 = _carl_of(process, chart, hh, a0, b0)
+        ic = summarize_carl(c0, target, eps)
+        oc = []
+        todo = [d for d in deltas if d != 0]
+        for i, d in enumerate(todo):
+            jobctl.report(0.6 + 0.4 * i / len(todo), f"失控评价 δ = {float(d):g}")
+            k = min(B, EXACT_REPS)
+            a, b = _ab(mu[:k], sd[:k], n, float(d))
+            s = summarize_carl(_carl_of(process, chart, hh if hvec is None else hh[:k], a, b), target, eps)
+            oc.append({"delta": float(d), **{q: s[q] for q in ("aarl", "aarl_se", "sdarl", "q10", "q50", "q90")}})
+    except SurfaceError as e:
+        return _eval_exact_direct(process, chart, deltas, target, n, lim, eps, p, est, m, seed, notes, h_known, goal, str(e))
+    out = {"h": h, "h_known": h_known, "ic": ic, "oc": oc, "known_arl1": _known_oc(process, chart, h_known, deltas, n),
+           "ic_independent": True}
+    if n_h:
+        out["fit_reps"] = n_h
     if hvec is not None:
         out["h_range"] = [float(np.quantile(hvec, 0.1)), float(np.quantile(hvec, 0.9))]
     return out
 
 
-def _stack_obj(process, chart, B, K, n, fault, rng, mu, scale):
-    rep = np.repeat(np.arange(B), K)
-    return _Stack(process, chart, rep, n, fault, rng, mu, scale), rep
+def _known_oc(process, chart, h_known, deltas, n) -> List[float]:
+    out = []
+    for d in deltas:
+        if d != 0:
+            a, b = _ab(np.zeros(1), np.ones(1), n, float(d))
+            out.append(float(carl_exact(process, chart, h_known, a, b)[0]))
+    return out
 
 
-def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, B, K, horizon, seed, ci, notes, ftype,
-                extra, h_known, tau=0):
+DIRECT_REPS = 2000      # 网格插值不适用时逐份求解马尔可夫链的份数
+
+
+def _eval_exact_direct(process, chart, deltas, target, n, lim, eps, p, est, m, seed, notes, h_known, goal, why):
+    """插值核对不合格时（例如有界噪声、m 很小）：每份样本直接解马尔可夫链，份数少一些。"""
+    notes.append(f"{why}，改为每份第一阶段样本直接解马尔可夫链（{DIRECT_REPS:,} 份），误差比平时大，请看标准误")
+    af, bf = _ab(*_phase1_estimates(process, m, n, DIRECT_REPS, est, make_rng(seed, PH1_PURPOSE, 1)), n, 0.0)
+    if lim == "aarl":
+        h = _solve_increasing(lambda hh: float(np.mean(carl_exact(process, chart, hh, af, bf))), target, h_known)
+    elif lim == "gicp":
+        h = _quantile_solve(lambda hh: carl_exact(process, chart, hh, af, bf), p, goal, h_known)
+    else:
+        h = h_known
+    mu, sd = _phase1_estimates(process, m, n, DIRECT_REPS, est, make_rng(seed, REPORT_PURPOSE, 0))
+    ic = summarize_carl(carl_exact(process, chart, h, *_ab(mu, sd, n, 0.0)), target, eps)
+    oc = []
+    for d in deltas:
+        if d != 0:
+            s = summarize_carl(carl_exact(process, chart, h, *_ab(mu, sd, n, float(d))), target, eps)
+            oc.append({"delta": float(d), **{q: s[q] for q in ("aarl", "aarl_se", "sdarl", "q10", "q50", "q90")}})
+    return {"h": h, "h_known": h_known, "ic": ic, "oc": oc, "known_arl1": _known_oc(process, chart, h_known, deltas, n),
+            "ic_independent": True, **({"fit_reps": DIRECT_REPS} if lim in ("aarl", "gicp") else {})}
+
+
+def _mean_rl(rl: np.ndarray) -> Tuple[float, float]:
+    return float(rl.mean()), float(rl.std(ddof=1) / math.sqrt(rl.size))
+
+
+def _eval_stack(process, chart, deltas, target, mu, sd, W, n, lim, eps, p, pre, horizon, seed, ci, notes, ftype,
+                extra, h_known, tau, m, est, h_fixed=None, pca=False):
+    """模拟途径。求 AARL（和 AARL 调整限）时每条第二阶段路径各用一份第一阶段样本：同样的路径数，这样平均的误差最小；
+    求 CARL 的分布（SDARL、分位数、P(低于)、GICP 调整限）时才用 B 份样本 × K 条路径。
+    h_fixed：控制限和在控结果已由精确途径给出，这里只算失控结果。
+    pca：主成分图，每条路径用自己那份 Σ̂ 的主成分方向（_PcaBatch）；此时 W 传的是 Σ̂ 本身。"""
     mv = W is not None
     scale = W if mv else math.sqrt(n) / sd
-    N = B * K
+    B, K, N = pre["reps"], pre["inner"], pre["paths"]
+    blk = np.repeat(np.arange(B), K)            # 每条路径属于哪一份第一阶段样本
     ic_fault = FaultSpec()
-    # 参数已知的控制限：T² 在多元正态、独立时用精确的 χ² 分位数；其他图用同一套模拟口径校准
-    if h_known is None:
-        from .calibrate import exact_known_h
-        h_known = exact_known_h(process, chart, target)
-    if h_known is None:
-        jobctl.report(0.02, "校准参数已知时的控制限")
-        zero_mu = np.zeros((1,) + mu.shape[1:])
-        # 多元：用真实协方差白化（√n·L⁻¹，L 是 Σ 的 Cholesky 因子）。以前这里用单位矩阵，
-        # 相关的变量没有白化，T²/MEWMA/MCUSUM 的"参数已知"控制限被校准到了相关数据上，明显偏大。
-        one = ((np.linalg.inv(np.linalg.cholesky(process.covariance())) * math.sqrt(n))[None] if mv
-               else np.full(1, math.sqrt(n)))
-        n_cal = max(2000, N // 2)
-        h_hi = chart.initial_h_hi(process)
-        for _ in range(14):
-            obj = _Stack(process, chart, np.zeros(n_cal, dtype=np.int64), n, ic_fault,
-                         make_rng(seed, CAL_PURPOSE, ci), zero_mu, one)
-            rl_at = _records(obj, n_cal, horizon, h_hi)
-            if rl_at(h_hi).mean() >= target:
-                break
-            h_hi *= 1.3
-        else:
-            raise RuntimeError(f"{chart.label()}：参数已知时也达不到目标 ARL₀")
-        h_known = _solve_increasing(lambda hh: float(rl_at(min(hh, h_hi)).mean()) if hh <= h_hi else 1e300,
-                                    target, h_hi * 0.8)
-    goal = (1.0 - eps) * target
-    h = h_known
-    jobctl.report(0.15)
-    if lim in ("aarl", "gicp"):
-        jobctl.report(0.15, "求调整后的控制限")
-        h_hi = h_known * 1.2
-        for _ in range(14):
-            obj, rep = _stack_obj(process, chart, B, K, n, ic_fault, make_rng(seed, PH2_PURPOSE, ci, 0), mu, scale)
-            rl_at = _records(obj, N, horizon, h_hi)
-            carl_hi, _ = _per_rep(rl_at(h_hi), rep, B, K)
-            ok = carl_hi.mean() >= target if lim == "aarl" else np.quantile(carl_hi, p) >= goal
-            if ok:
-                break
-            h_hi *= 1.3
-        else:
-            raise RuntimeError(f"{chart.label()}：放大控制限后仍达不到调整目标")
-        cap = lambda hh: min(hh, h_hi)
+
+    def stack(rep, fault, rng, mu_, sc_):
+        return (_PcaBatch if pca else _Stack)(process, chart, rep, n, fault, rng, mu_, sc_)
+
+    def estimates(purpose, size, tag):          # 新的一批第一阶段样本：(μ̂, 标准化用的矩阵或系数)
+        if pca:
+            return _phase1_cov(process, m, n, size, make_rng(seed, purpose, tag))
+        if mv:
+            return _phase1_whiten(process, m, n, size, make_rng(seed, purpose, tag))
+        u, v = _phase1_estimates(process, m, n, size, est, make_rng(seed, purpose, tag))
+        return u, math.sqrt(n) / v
+    h = h_fixed if h_fixed is not None else None
+    if h is None:
+        # 参数已知的控制限：T² 在多元正态、独立时用精确的 χ² 分位数；其他图用同一套模拟口径校准
+        if h_known is None:
+            from .calibrate import exact_known_h
+            h_known = exact_known_h(process, chart, target)
+        if h_known is None:
+            jobctl.report(0.02, "校准参数已知时的控制限")
+            zero_mu = np.zeros((1,) + mu.shape[1:])
+            # 多元：用真实协方差白化（√n·L⁻¹，L 是 Σ 的 Cholesky 因子）。以前这里用单位矩阵，
+            # 相关的变量没有白化，T²/MEWMA/MCUSUM 的"参数已知"控制限被校准到了相关数据上，明显偏大。
+            one = (np.asarray(process.covariance(), dtype=float)[None] if pca else
+                   (np.linalg.inv(np.linalg.cholesky(process.covariance())) * math.sqrt(n))[None] if mv
+                   else np.full(1, math.sqrt(n)))
+
+            def known_records(size, h_hi, tag):
+                obj = stack(np.zeros(size, dtype=np.int64), ic_fault, make_rng(seed, CAL_PURPOSE, ci, tag), zero_mu, one)
+                return _records(obj, size, horizon, h_hi)
+            h_known = _fit_mean_h(known_records, N, target, chart.initial_h_hi(process),
+                                  f"{chart.label()}：参数已知时也达不到目标 ARL₀")
+        goal = (1.0 - eps) * target
+        h = h_known
         if lim == "aarl":
-            h = _solve_increasing(lambda hh: float(_per_rep(rl_at(cap(hh)), rep, B, K)[0].mean()), target, h_known)
-        else:
-            h = _quantile_solve(lambda hh: _per_rep(rl_at(cap(hh)), rep, B, K)[0], p, goal, h_known)
-        notes.append("调整限由同一批路径的运行最大值记录求出（共同随机数）；分位数含内层模拟噪声，结果偏保守")
+            jobctl.report(0.2, "求调整后的控制限")
+            muf, scf = estimates(PH1_PURPOSE, N, 1)
+
+            def adj_records(size, h_hi, tag):
+                obj = stack(np.arange(size), ic_fault, make_rng(seed, PH2_PURPOSE, ci, 0, tag), muf[:size], scf[:size])
+                return _records(obj, size, horizon, h_hi)
+            h = _fit_mean_h(adj_records, N, target, h_known * 1.2, f"{chart.label()}：放大控制限后仍达不到调整目标")
+            notes.append(f"调整限用 {N:,} 份第一阶段样本、每份一条第二阶段路径的运行最大值记录求出（共同随机数）")
+        elif lim == "gicp":
+            jobctl.report(0.2, "求调整后的控制限")
+            h_hi = h_known * 1.2
+            for _ in range(14):
+                rl_at = _records(stack(blk, ic_fault, make_rng(seed, PH2_PURPOSE, ci, 0), mu, scale),
+                                 B * K, horizon, h_hi)
+                if np.quantile(_per_rep(rl_at(h_hi), blk, B, K)[0], p) >= goal:
+                    break
+                h_hi *= 1.3
+            else:
+                raise RuntimeError(f"{chart.label()}：放大控制限后仍达不到调整目标")
+            h = _quantile_solve(lambda hh: _per_rep(rl_at(min(hh, h_hi)), blk, B, K)[0], p, goal, h_known)
+            notes.append(f"调整限由 {B:,} 份第一阶段样本 × 每份 {K} 条路径的运行最大值记录求出（共同随机数）；分位数含内层模拟噪声，结果偏保守")
+    # 评价：和求控制限无关的另一批第一阶段样本（各图共用同一批）
+    mue, sce = estimates(REPORT_PURPOSE, B, 0)
     nsteps = 1 + sum(1 for d in deltas if d != 0)
-    jobctl.report(0.4 if lim in ("aarl", "gicp") else 0.2, "在控评价")
-    obj, rep = _stack_obj(process, chart, B, K, n, ic_fault, make_rng(seed, PH2_PURPOSE, ci, 1), mu, scale)
-    rl, ev = _run(obj, N, h, horizon)
-    carl, nv = _per_rep(rl, rep, B, K)
-    ic = summarize_carl(carl, target, eps, nv, float(np.mean(~ev)))
-    oc, known_oc = [], []
+    ic = None
+    if h_fixed is None:
+        jobctl.report(0.4 if lim in ("aarl", "gicp") else 0.2, "在控评价")
+        rl, ev = _run(stack(blk, ic_fault, make_rng(seed, PH2_PURPOSE, ci, 1), mue, sce), B * K, h, horizon)
+        carl, nv = _per_rep(rl, blk, B, K)
+        ic = summarize_carl(carl, target, eps, nv, float(np.mean(~ev)))
+        mun, scn = estimates(REPORT_PURPOSE, N, 1)
+        rl, _ = _run(stack(np.arange(N), ic_fault, make_rng(seed, PH2_PURPOSE, ci, 2), mun, scn), N, h, horizon)
+        ic["aarl"], ic["aarl_se"] = _mean_rl(rl)
+        ic.update(n_reps=N, n_dist=B, inner=K)
+        notes.append(f"AARL₀ 用 {N:,} 份第一阶段样本（每份一条路径）算出；SDARL、分位数和 P(低于) 用 {B:,} 份样本 × 每份 {K} 条路径")
+    oc = []
     for fi, d in enumerate(deltas):
         if d == 0:
             continue
         jobctl.report(0.5 + 0.5 * (fi + 1) / nsteps, f"失控评价 δ = {float(d):g}")
         f = FaultSpec.from_dict({**extra, "type": ftype, "delta": float(d), "tau": tau + 1})
-        obj, rep = _stack_obj(process, chart, B, K, n, f, make_rng(seed, PH2_PURPOSE, ci, 10 + fi), mu, scale)
-        rl, ev = _run(obj, N, h, horizon + tau)
-        c1, v1 = _per_rep(rl, rep, B, K) if tau == 0 else _per_rep_ced(rl, rep, B, tau)
+        rl, ev = _run(stack(blk, f, make_rng(seed, PH2_PURPOSE, ci, 10 + fi), mue, sce), B * K, h, horizon + tau)
+        c1, v1 = _per_rep(rl, blk, B, K) if tau == 0 else _per_rep_ced(rl, blk, B, tau)
         s = summarize_carl(c1, target, eps, v1)
         oc.append({"delta": float(d), **{k: s[k] for k in ("aarl", "aarl_se", "sdarl", "q10", "q50", "q90")}})
-    return {"h": h, "h_known": h_known, "ic": ic, "oc": oc, "inner": K}
+    return {"h": h, "h_known": h_known, "ic": ic, "oc": oc, "inner": K, "ic_independent": True}
 
 
-def _fit_gauss_h(chart_obj, mu, cov, target, rng, n_cal: int = 300, horizon: int = 0) -> float:
+def _fit_mean_h(records, N: int, target: float, h_hi: float, fail: str) -> float:
+    """找 h 使平均运行长度 = 目标。records(份数, h_hi, 随机流编号) 返回 RL(h) 函数。
+    先用 1/10 的路径粗定 h，正式的一批就不必把控制限放得过大（路径长度随 h 指数增长，放大会慢很多）。"""
+    def search(size, top, tag, grow):
+        for _ in range(16):
+            rl_at = records(size, top, tag)
+            if rl_at(top).mean() >= target:
+                return _solve_increasing(lambda hh: float(rl_at(min(hh, top)).mean()) if hh <= top else 1e300, target, top * 0.9)
+            top *= grow
+        raise RuntimeError(fail)
+    n0 = max(500, N // 10)
+    if N <= 2 * n0:
+        return search(N, h_hi, 0, 1.3)
+    return search(N, search(n0, h_hi, 1, 1.3) * 1.06, 0, 1.1)
+
+
+def _fit_gauss_h(chart_obj, mu, cov, target, rng, n_cal: int = 1000, horizon: int = 0) -> float:
     """代入法控制限：把估计的正态模型 N(μ̂, Σ̂) 当作真值来校准（机器学习图用）。
     无时间平滑（smooth = 1）时统计量无记忆，取 1 − 1/目标 分位数；否则用运行最大值记录二分。"""
     p = mu.size
     L = np.linalg.cholesky(cov) if p > 1 else np.sqrt(np.atleast_2d(cov))
     smooth = getattr(chart_obj, "params", {}).get("smooth", 1.0)
     if smooth >= 1.0:
-        M = int(max(4000, 20 * target))
+        M = int(max(20000, 100 * target))         # 尾概率 1/目标 的分位数：至少约 100 个超出值
         x = mu + rng.standard_normal((M, p)) @ L.T
         s = chart_obj.step(chart_obj.start(M), x if p > 1 else x[:, 0], 1)
         return float(np.quantile(s, 1.0 - 1.0 / target))
@@ -849,15 +1058,14 @@ def _fix_components(process, chart: ChartSpec, notes: List[str]) -> ChartSpec:
     return replace(chart, params={**(chart.params or {}), "n_components": a})
 
 
-def _loop_known_h(process, chart, n, target, horizon, seed, ci) -> float:
+def _loop_known_h(process, chart, n, target, horizon, seed, ci, n_cal=1000) -> float:
     """逐份循环途径、参数已知（估计值 = 真值）的控制限。n = 1 时与"参数已知"模式同一口径（calibrate_h）；
     n > 1 时按同样的子组口径（送入 x̄·√n）校准，非正态或自相关过程的子组均值分布也被如实考虑。"""
     if n == 1:
         from .simulate import calibrate_h
-        return calibrate_h(process, chart, target, 1000, int(max(10 * target, 2000)), seed, ci)["h"]
+        return calibrate_h(process, chart, target, n_cal, int(max(10 * target, 2000)), seed, ci)["h"]
     ch = chart.library_chart()
     ch.set_incontrol(np.zeros(process.dim), process.covariance())
-    n_cal = 1000
     h_hi = chart.initial_h_hi(process)
     for _ in range(14):
         ps = ProcessState(process, n_cal, make_rng(seed, CAL_PURPOSE, ci), None)
@@ -872,25 +1080,36 @@ def _loop_known_h(process, chart, n, target, horizon, seed, ci) -> float:
 
 
 def _eval_loop(process, chart, deltas, target, P1, mu, disp, n, eps, B, K, horizon, seed, ci, notes, ftype, extra,
-               h_known, lim="known", tau=0):
-    """PCA、机器学习图：每份第一阶段样本单独建图，再模拟 K 条第二阶段路径。"""
+               h_known, lim, tau, m, est, pre):
+    """PCA、机器学习图：每份第一阶段样本单独建图，再模拟 K 条第二阶段路径。
+    机器学习图每份都要训练，只用 ml_reps 份；其余的图用 pre["loop"] 的份数（路径少、份数多，平均更准）。"""
     lib = chart.library_chart()
     ml = lib.family == "ml"
+
+    def estimates(purpose, size, tag):
+        if process.dim > 1:
+            return _phase1_cov(process, m, n, size, make_rng(seed, purpose, tag))
+        return _phase1_estimates(process, m, n, size, est, make_rng(seed, purpose, tag))
+    if not ml:
+        B, K = pre["loop"]
+        mu, disp = estimates(REPORT_PURPOSE, B, 0)
     if not ml and h_known is None:
-        h_known = _loop_known_h(process, chart, n, target, int(max(10 * target, 2000)), seed, ci)
+        h_known = _loop_known_h(process, chart, n, target, int(max(10 * target, 2000)), seed, ci, max(1000, pre["paths"] // 4))
     faults = [FaultSpec()] + [FaultSpec.from_dict({**extra, "type": ftype, "delta": float(d), "tau": tau + 1})
                               for d in deltas if d != 0]
     h_adj = None
     if lim == "aarl" and not ml:      # AARL 调整限：找 h 使各份估计的条件 ARL₀ 平均为目标（共同随机数）
-        h_adj = _loop_aarl_h(process, chart, P1, mu, disp, n, B, K, horizon, seed, ci, target, h_known)
-        notes.append("调整限：用和在控评价同一批路径的运行最大值记录求 h，使 AARL₀ = 目标")
+        with jobctl.scope(0.0, 0.45):
+            muf, df = estimates(PH1_PURPOSE, B, 1)
+            h_adj = _loop_aarl_h(process, chart, muf, df, n, B, K, horizon, seed, ci, target, h_known)
+        notes.append(f"调整限用 {B:,} 份第一阶段样本 × 每份 {K} 条路径的运行最大值记录求出，使 AARL₀ = 目标；在控结果用另一批样本")
     carls = np.zeros((len(faults), B))
     nvs = np.zeros((len(faults), B))
     hs = np.zeros(B)
     cens = 0
     for r in range(B):
         jobctl.check()
-        jobctl.report(0.2 + 0.8 * r / B, f"第 {r + 1}/{B} 份第一阶段样本")
+        jobctl.report(0.5 + 0.5 * r / B, f"第 {r + 1}/{B} 份第一阶段样本")
         ch = chart.library_chart()
         if ml:
             X = P1[r].reshape((-1,) + P1.shape[3:]) if P1.ndim == 4 else P1[r].reshape(-1)
@@ -921,30 +1140,30 @@ def _eval_loop(process, chart, deltas, target, P1, mu, disp, n, eps, B, K, horiz
         oc.append({"delta": float(d), **{k: s[k] for k in ("aarl", "aarl_se", "sdarl", "q10", "q50", "q90")}})
     if ml:
         notes.append(f"控制限用代入法：把第一阶段估计的正态模型当作真值校准（每份样本各自的 h，范围 {hs.min():.3g}–{hs.max():.3g}）")
-    return {"h": float(np.median(hs)), "h_known": h_known, "ic": ic, "oc": oc, "inner": K,
+    ic["inner"] = K
+    return {"h": float(np.median(hs)), "h_known": h_known, "ic": ic, "oc": oc, "inner": K, "ic_independent": True,
             "h_range": [float(np.quantile(hs, 0.1)), float(np.quantile(hs, 0.9))] if ml else None}
 
 
-def _loop_aarl_h(process, chart, P1, mu, disp, n, B, K, horizon, seed, ci, target, h_known) -> float:
-    """逐份循环途径的 AARL 调整限（非机器学习的多元图，例如本机插件里的统计量）。在控路径与评价时用同一随机流。"""
-    ic_fault = FaultSpec()
-    h_hi = float(h_known) * 1.5
-    for _ in range(12):
+def _loop_aarl_h(process, chart, mu, disp, n, B, K, horizon, seed, ci, target, h_known) -> float:
+    """逐份循环途径的 AARL 调整限（非机器学习的多元图：PCA、本机插件里的统计量）。先用 1/10 的份数粗定 h。"""
+    def rl_mean(size, h_hi, tag):
         fns = []
-        for r in range(B):
+        for r in range(size):
+            jobctl.check()
+            jobctl.report((0.1 if tag else 0.2 + 0.8 * r / size), "求调整后的控制限")
             ch = chart.library_chart()
             ch.set_incontrol(np.zeros(process.dim), disp[r])
-            ps = ProcessState(process, K, make_rng(seed, PH2_PURPOSE, ci, 100, r), None)
-            fns.append(_records(_LoopObj(ch, ps, ic_fault, n, mu[r], K), K, horizon, h_hi))
-        if np.mean([f(h_hi).mean() for f in fns]) >= target:
-            break
-        h_hi *= 1.3
-    else:
-        raise RuntimeError(f"{chart.label()}：放大控制限后仍达不到调整目标")
-    return _solve_increasing(lambda hh: float(np.mean([f(min(hh, h_hi)).mean() for f in fns])), target, h_known)
+            ps = ProcessState(process, K, make_rng(seed, PH2_PURPOSE, ci, 99, tag, r), None)
+            fns.append(_records(_LoopObj(ch, ps, FaultSpec(), n, mu[r], K), K, horizon, h_hi))
+        return lambda h: np.concatenate([f(h) for f in fns])
+    return _fit_mean_h(rl_mean, B, target, float(h_known) * 1.2, f"{chart.label()}：放大控制限后仍达不到调整目标")
 
 
 # ====================================================================== 第一阶段样本量建议
+SIZE_SECONDS = 180      # 搜索最多用这么久
+
+
 def phase1_size(process: ProcessSpec, chart: ChartSpec, target: float, settings: Dict[str, Any], criterion: str,
                 level: float, seed: int, precision: str = "fast", m_max: int = 5000) -> Dict[str, Any]:
     """找最小的 m（子组数或个体观测数），满足
@@ -975,7 +1194,7 @@ def phase1_size(process: ProcessSpec, chart: ChartSpec, target: float, settings:
     def run(m):
         if m in tried:
             return tried[m]
-        st = dict(settings, m=m)
+        st = dict(settings, m=m, exact_reps=20000)
         r = evaluate(process, [chart], [0.0], target, st, seed, precision)
         if not r["results"]:
             raise ValueError(r["failed"][0]["error"] if r["failed"] else "无法评价")
@@ -987,9 +1206,10 @@ def phase1_size(process: ProcessSpec, chart: ChartSpec, target: float, settings:
             if min_m <= g <= m_max]
     if not grid or grid[0] != min_m:
         grid = [max(min_m, 5)] + grid
-    lo, hi = None, None
+    lo, hi, late = None, None, None
     for g in grid:
-        if time.time() - t0 > 60:
+        if time.time() - t0 > SIZE_SECONDS:
+            late = g
             break
         if run(g)["ok"]:
             hi = g
@@ -999,7 +1219,7 @@ def phase1_size(process: ProcessSpec, chart: ChartSpec, target: float, settings:
     if hi is not None:
         a = lo if lo is not None else min_m - 1
         b = hi
-        while b - a > max(1, b // 50) and time.time() - t0 < 60:
+        while b - a > max(1, b // 50) and time.time() - t0 < SIZE_SECONDS:
             mid = (a + b) // 2
             if run(mid)["ok"]:
                 b = mid
@@ -1015,6 +1235,7 @@ def phase1_size(process: ProcessSpec, chart: ChartSpec, target: float, settings:
         crit_en = f"P(CARL ≥ {(1 - eps):g}·target) ≥ {1 - p:g}"
     unit_zh = "个体观测" if n == 1 else f"个子组（每组 {n} 个）"
     note = (f"满足“{crit_zh}”的最小第一阶段样本量约为 m = {m_star} {unit_zh}" if m_star
+            else f"算了 {SIZE_SECONDS // 60} 分钟，查到 m = {lo} 还没有满足“{crit_zh}”，更大的 m 没有查：可以放宽准则，或改用调整后的控制限再试" if late
             else f"在 m ≤ {m_max} 内没有找到满足“{crit_zh}”的样本量：请放宽准则，或改用调整后的控制限（gicp / 自助法）")
     return {"criterion": criterion, "criterion_zh": crit_zh, "criterion_en": crit_en, "m": m_star, "n": n,
             "route": route, "table": table, "note": note, "seconds": round(time.time() - t0, 2),

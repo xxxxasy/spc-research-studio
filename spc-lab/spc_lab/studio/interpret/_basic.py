@@ -920,7 +920,15 @@ def arl_estimated(r: Dict[str, Any]) -> Dict[str, Any]:
                          f"（{v.get('n_reps')} 份全新第一阶段样本，目标 {_f(target, 0)}）",
                     f"{nm} ({_LIM_EN.get(lim, lim)}): independent check AARL₀ = {_f(v['aarl'], 1)} ± {_f(vse, 1)}"
                     f" ({v.get('n_reps')} fresh Phase I samples, target {_f(target, 0)})")
-        if lim == "aarl" and not x.get("fit_reps"):
+        if ic.get("unstable"):
+            b.add("cautions", f"{nm} 的 AARL₀ 还不稳：{_f(a0, 1)} ± {_f(se, 1)}（{ic.get('n_reps')} 份第一阶段样本），平均由少数样本决定。请增大 m，并同时看中位数",
+                  f"The AARL₀ of {nm} is not yet stable: {_f(a0, 1)} ± {_f(se, 1)} ({ic.get('n_reps')} Phase I samples), a few samples drive the mean. Raise m and read the median too")
+        if x.get("rough"):
+            b.add("cautions", f"{nm} 是快速估计（粗估）：控制限和 ARL 的误差较大，正式比较请把“精度”改成“标准”或“精细”",
+                  f"{nm} is a quick, rough estimate: its limit and ARLs carry larger errors; use Standard or Fine precision for a real comparison")
+        if x.get("ic_independent") and v.get("aarl") is not None:
+            pass          # 表里的值就是上面那条独立验证
+        elif lim == "aarl" and not x.get("fit_reps"):
             b.check(None, f"{nm}（{_LIM_ZH[lim]}）：AARL₀ = {_f(a0, 1)} 按构造等于目标 {_f(target, 0)}，不是独立验证",
                     f"{nm} ({_LIM_EN[lim]}): AARL₀ = {_f(a0, 1)} equals the target {_f(target, 0)} by construction, not an independent check")
         else:
