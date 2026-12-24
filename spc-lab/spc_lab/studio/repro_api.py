@@ -98,7 +98,12 @@ AI_NOTICE = "以下由 AI 按论文片段抽取，并用规则结果补了空缺
 def extract_api(req: Dict[str, Any]) -> Dict[str, Any]:
     pages = _pages(req)
     mode = req.get("mode", "rules")
-    budget = int(repro._f(req.get("budget"), 2000, repro.TEXT_BUDGET_MAX) or repro.TEXT_BUDGET)
+    budget = repro.TEXT_BUDGET
+    if req.get("budget") not in (None, ""):     # 填了就要在范围内：以前 100、1e9 都被悄悄换成上下限或默认值
+        b = repro._f(req.get("budget"), 2000, repro.TEXT_BUDGET_MAX)
+        if b is None:
+            raise InputError(f"最多发送的字数须在 2000–{repro.TEXT_BUDGET_MAX} 之间", field="budget")
+        budget = int(b)
     prompt = req.get("prompt") if isinstance(req.get("prompt"), str) else None
     if prompt is not None and len(prompt) > 20000:
         raise InputError("阅读提示太长（最多 20000 字）")
@@ -139,6 +144,7 @@ def run_api(req: Dict[str, Any]) -> Dict[str, Any]:
     plan = req.get("plan")
     if not isinstance(plan, dict):
         raise InputError("缺少复现方案：请先在 ④ 生成方案")
+    repro.tolerance_arg(req.get("tolerance_pct"))     # 容差填错先报，不用等复现跑完
     res = repro.run_plan(plan)
     out: Dict[str, Any] = {"result": res}
     if isinstance(req.get("extraction"), dict):
