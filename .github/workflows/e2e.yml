@@ -44,7 +44,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -c constraints.txt numpy scipy cryptography pytest setuptools "anthropic>=1,<2" "openai>=1"
           python -m pip install pytest playwright
-          python -c "import playwright, numpy; print('playwright', playwright.__version__, 'numpy', numpy.__version__)"
+          python -m pip show playwright | head -2
 
       - name: 中文字体
         run: |
