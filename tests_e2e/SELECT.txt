@@ -1,1 +1,1 @@
--k "not test_g"
+--ignore-glob=tests_e2e/test_g*.py
