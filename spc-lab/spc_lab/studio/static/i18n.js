@@ -264,7 +264,7 @@ const I18N_DICT = {
   "子组数": "Subgroups",
   "点数": "Points",
   "估计控制限所用的点": "Points used for limits",
-  "一阶自相关": "Lag-1 autocorrelation",
+  "一阶自相关": "Lag-1 autocorrelation", "子组均值的一阶自相关": "Lag-1 autocorrelation of subgroup means",
   "离散比 $\\sigma_z$（≈1 正常）": "Dispersion ratio $\\sigma_z$ (≈1 is normal)",
   "Laney 调整系数 $\\sigma_z$": "Laney factor $\\sigma_z$",
   "品种数": "Parts",

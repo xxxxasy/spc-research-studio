@@ -545,7 +545,7 @@ function estRows(r) {
   if (e.phase1 && phaseMode(r) !== "known") add(ccUnit(r) === "子组" ? "估计控制限所用的子组" : "估计控制限所用的点", `前 ${e.phase1} 个`);
   if (e.n_excluded) add("剔除的点数", e.n_excluded);
   if (e.n_stages) add("阶段数", e.n_stages);
-  if (e.lag1 !== undefined && e.lag1 !== null) add(e.n_subgroups && !e.n_vars ? "子组均值的一阶自相关" : "一阶自相关", e.lag1);
+  if (e.lag1 !== undefined && e.lag1 !== null) add(ccUnit(r) === "子组" ? "子组均值的一阶自相关" : "一阶自相关", e.lag1);   // 有子组时算的是子组均值序列的（H109）
   if (e.dispersion !== undefined) add(mathInto(el("span"), "离散比 $\\sigma_z$（≈1 正常）"), e.dispersion);
   if (e.sigma_z !== undefined) add(mathInto(el("span"), "Laney 调整系数 $\\sigma_z$"), e.sigma_z);
   if (e.n_parts) add("品种数", e.n_parts);
@@ -704,8 +704,9 @@ function ccNotices(r, out, interactive) {
   const lag = (r.estimates || {}).lag1;
   if (lag !== undefined && lag !== null && Math.abs(lag) >= 0.3 && r.input && r.input.column) {
     const box = el("div", { class: "ccnote small", "data-noi18n": "1" });
-    box.append(el("span", {}, T_(`数据有明显自相关（一阶自相关 ${fmt(lag, 2)}），控制图会误报或漏报。可以先用 ARIMA 模型去掉自相关，再看残差控制图。`,
-      `The data are autocorrelated (lag-1 autocorrelation ${fmt(lag, 2)}), so the chart will misfire. Remove the autocorrelation with an ARIMA model first and chart the residuals.`)));
+    const sub = ccUnit(r) === "子组";
+    box.append(el("span", {}, T_(`${sub ? "子组均值" : "数据"}有明显自相关（${sub ? "子组均值的" : ""}一阶自相关 ${fmt(lag, 2)}），控制图会误报或漏报。可以先用 ARIMA 模型去掉自相关，再看残差控制图。`,
+      `The ${sub ? "subgroup means are" : "data are"} autocorrelated (lag-1 autocorrelation${sub ? " of the subgroup means" : ""} ${fmt(lag, 2)}), so the chart will misfire. Remove the autocorrelation with an ARIMA model first and chart the residuals.`)));
     if (interactive) {
       const b = el("button", { class: "btn-small", id: "ccToForecast", type: "button" }, T_("去“预测”页画 ARIMA 残差控制图", "Open the ARIMA residual chart on the Forecast page"));
       b.onclick = () => ccGoForecast(r);
