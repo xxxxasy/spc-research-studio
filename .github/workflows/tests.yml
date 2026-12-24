@@ -2,7 +2,7 @@ name: tests
 
 on:
   push:
-    branches: [main, "claude/**"]
+    branches: [main, "claude/**", "!claude/acceptance-mac"]   # Mac 安装包验收分支只跑 mac-install.yml
   pull_request:
 
 jobs:

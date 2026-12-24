@@ -1,0 +1,103 @@
+# Mac 安装包验收：在 GitHub 的免费 Mac 机器（Apple 芯片）上，按 build-desktop.yml 同样的步骤打出 .dmg，
+# 然后像用户一样：挂载 .dmg → 把程序拷进（临时的）“应用程序”→ 用 open 打开（和双击一样）→ 用机器上自带的
+# Google Chrome 打开程序起的本机服务：导入 CSV、预览、保存到“我的数据集”、画控制图、导出 CSV 和项目文件 →
+# 正常退出 → 再打开，数据还在、项目文件能重新打开。另外跑 --self-test、扫描包里有没有私有插件代码。
+# 所有数据放在临时 HOME 里，不碰机器自己的设置。步骤和结果见 tests_mac/mac_install.py。
+#
+# 结果（summary.json、截图、日志，令牌已打码）推到孤立分支 claude/e2e-results-acceptance-mac（每次覆盖）。
+# 只在推送到 claude/acceptance-mac 和手动 Run workflow 时运行。
+name: Mac 安装包验收
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/acceptance-mac"]
+
+permissions:
+  contents: write     # 只用来把结果推到 claude/e2e-results-acceptance-mac
+
+concurrency:
+  group: mac-install-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  mac:
+    runs-on: macos-latest
+    timeout-minutes: 80
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: spc-lab/constraints.txt
+
+      - name: 机器信息
+        run: |
+          sw_vers; uname -m; sysctl -n machdep.cpu.brand_string || true
+          ls /Applications | grep -i -e chrome -e safari || true
+          "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version || true
+          open --help 2>&1 | grep -i -e "--env" || echo "open 没有 --env 选项"
+
+      - name: 安装打包工具（和 build-desktop.yml 相同，固定版本见 spc-lab/constraints.txt）
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c spc-lab/constraints.txt numpy pyinstaller cryptography pywebview
+          python -c "import webview; print('pywebview', getattr(webview, '__version__', '?'))"
+
+      - name: 制作安装包（和 build-desktop.yml 相同：PyInstaller → 自检 → .dmg）
+        run: |
+          set -o pipefail
+          mkdir -p "$RUNNER_TEMP/mac-out/logs"
+          python desktop/build_installer.py --require-setup 2>&1 | tee "$RUNNER_TEMP/mac-out/logs/build.txt"
+          ls -la desktop/build-pyi/release/
+          cp desktop/build-pyi/self-test.json "$RUNNER_TEMP/mac-out/logs/build-self-test.json" 2>/dev/null || true
+          cp desktop/build-pyi/release/SHA256SUMS.txt "$RUNNER_TEMP/mac-out/logs/" 2>/dev/null || true
+
+      - name: 安装测试工具（Playwright 只装 Python 包，不下载浏览器，用机器上的 Chrome）
+        run: python -m pip install pytest playwright
+
+      - name: 安装、启动、导入、保存、导出、退出、重启
+        id: run
+        env:
+          OMP_NUM_THREADS: "1"
+          OPENBLAS_NUM_THREADS: "1"
+        run: |
+          set +e
+          DMG=$(ls desktop/build-pyi/release/*.dmg | head -1)
+          python tests_mac/mac_install.py --dmg "$DMG" --out "$RUNNER_TEMP/mac-out" 2>&1 | tee "$RUNNER_TEMP/mac-out/logs/run.txt"
+          echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          exit 0
+
+      - name: 推送结果到结果分支
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          M="$RUNNER_TEMP/results"; rm -rf "$M"; mkdir -p "$M"
+          O="$RUNNER_TEMP/mac-out"
+          # 临时 HOME、挂载点、拷进去的程序都不推（只推结果、截图、日志和测试现场生成的模拟数据）
+          for d in summary.json logs screen ui inputs; do [ -e "$O/$d" ] && cp -R "$O/$d" "$M/"; done
+          # 再打一遍码：日志里任何 t=… 都换成 ***
+          grep -rlE 't=[A-Za-z0-9_-]{8,}' "$M" 2>/dev/null | while read -r f; do sed -i '' -E 's/t=[A-Za-z0-9_-]{8,}/t=***/g' "$f"; done
+          printf 'run %s (id %s)\nsha %s\nref %s\nevent %s\nexit %s\n' "${{ github.run_number }}" "${{ github.run_id }}" \
+            "${{ github.sha }}" "${{ github.ref_name }}" "${{ github.event_name }}" "${{ steps.run.outputs.code }}" > "$M/RUN.txt"
+          du -sh "$M"; ls -la "$M"
+          cd "$M"
+          git init -q -b results
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -qm "Mac 安装包验收结果（运行 ${{ github.run_number }}，${{ github.ref_name }} @ ${GITHUB_SHA::7}）"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/claude/e2e-results-acceptance-mac"
+          echo "已推送到 claude/e2e-results-acceptance-mac"
+
+      - name: 有步骤没通过时让这次运行显示失败
+        if: steps.run.outputs.code != '0'
+        run: |
+          echo "验收流程返回 ${{ steps.run.outputs.code }}：有步骤“有问题”或“没测”，详情见 claude/e2e-results-acceptance-mac 的 summary.json"
+          exit 1

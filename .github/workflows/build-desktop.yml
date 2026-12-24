@@ -17,7 +17,7 @@ name: 桌面安装包（Mac / Windows）
 on:
   workflow_dispatch:
   push:
-    branches: [main, "claude/**"]
+    branches: [main, "claude/**", "!claude/acceptance-mac"]   # Mac 安装包验收分支自己打包（mac-install.yml）
     tags: ["v*"]          # 打 v1.2.3 这样的标签时也做一份（标签推送不看下面的 paths）
     paths:
       - "desktop/**"

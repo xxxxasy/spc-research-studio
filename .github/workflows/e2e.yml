@@ -11,7 +11,7 @@ name: 真实浏览器验收测试
 on:
   workflow_dispatch:
   push:
-    branches: [main, "claude/acceptance*"]
+    branches: [main, "claude/acceptance*", "!claude/acceptance-mac"]   # Mac 安装包验收分支只跑 mac-install.yml
   pull_request:
 
 permissions:
