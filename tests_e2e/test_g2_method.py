@@ -653,7 +653,8 @@ def test_method_repro_paper(ui, rows, fake_ai):
     wait_idle(t.locator("#reproRulesBtn"), 30)
     err, m = msg_state(t.locator("#reproExtractMsg"))
     vals = {lab: fld(lab).input_value() for lab in ("ARL 类型", "重复次数")}
-    grid = form.locator("table.repro-grid").last.inner_text()
+    # 表格的格子是输入框，数字在 value 里（inner_text 读不到）：读最后一张表（论文报告的表格）所有输入框的值
+    grid = "\t".join(form.locator("table.repro-grid").last.locator("input").evaluate_all("els => els.map(e => e.value)"))
     rows.rec("F0352", "勾“不用 AI，只用规则提取”，点“按规则提取”", "提示请核对；表格读出 9 个偏移和 500、106…2.9；重复次数 10000", f"{m[:60]}｜{vals}｜表格：{grid[:120]}",
              not err and "10000" == vals["重复次数"] and "106" in grid)
     rows.rec("F0319", "规则提取的“ARL 类型”", "论文写的是 zero-state ARL（“occurs at time 1 (zero-state ARL)”）：应为零态，或留“未说明”让人选", vals["ARL 类型"],
