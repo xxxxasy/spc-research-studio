@@ -31,8 +31,17 @@ def _draw_imr(ui, name):
     select_by_text(cp.get_by_label("数据集", exact=True), ds_option(name))
     choose_chart(ui, cp, "I-MR")
     select_by_text(cp.get_by_label("数据列", exact=True), "直径")
-    click(t.get_by_role("button", name="画控制图", exact=True))
     out = t.locator("#ccOut")
+    had = out.locator(".figure svg").count() > 0
+    click(t.get_by_role("button", name="画控制图", exact=True))
+    if had:
+        # 结果区里还留着上一张图（“用内置数据试一下”画的 X̄-R）：等这次算完、结果不再标“计算中 / 旧结果”再读，
+        # 不然读到的是上一张图的“本结果”（运行 147 出现过）
+        try:
+            expect(out).to_have_class(re.compile(r"rs-(busy|stale)"), timeout=3000)
+        except AssertionError:
+            pass   # 算得太快，没看到“计算中”
+        expect(out).not_to_have_class(re.compile(r"rs-(busy|stale)"), timeout=30000)
     expect(out.locator(".figure svg").first).to_be_visible(timeout=30000)
     return t, cp, out
 

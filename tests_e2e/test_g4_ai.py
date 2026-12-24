@@ -220,6 +220,7 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
     def redirect():
         n0 = len(fakeai.log)
         ask(ui, "跳转测试 [[redirect]]")
+        ui.page.wait_for_timeout(1500)   # 控制台回的 400（跳转后的地址 404）有时在回答气泡出来之后才记下：等一下，让它算在这一步里（这一步本来就预期它）
         hits = [x for x in fakeai.log[n0:] if "/v1/redirected" in x["path"]]
         if not hits:
             return "控制台没有跟随跳转（也就不会把密钥带过去）"
@@ -632,8 +633,11 @@ def test_ai_history_usage(ui, rec, fakeai, console):
         tt = ai_tab(ui)
         log = tt.locator("#aiLog")
         expect(log).to_contain_text("重启前的回答", timeout=15000)
+        ui.page.wait_for_timeout(1500)   # 服务重启那一刻旧页面发出的请求被拒，记录可能晚到：等一下，算在这一步里
         return log.inner_text()[:120]
-    rec.step(["F0947", "H287"], P, "问一句，重启控制台服务，重新打开 AI 助手页", "上次的对话从本机记录接回来，能看到重启前的问答", restart_keeps)
+    # 重启服务的那几秒里，旧页面还在发的请求（例如检查更新）连不上是重启本身造成的，不算软件问题
+    rec.step(["F0947", "H287"], P, "问一句，重启控制台服务，重新打开 AI 助手页", "上次的对话从本机记录接回来，能看到重启前的问答", restart_keeps,
+             expect_err=r"ERR_CONNECTION_REFUSED")
     t = tab(ui)
     configure(ui, fakeai)
     t = tab(ui)
