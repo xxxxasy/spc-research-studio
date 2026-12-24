@@ -1,5 +1,5 @@
 "use strict";
-// 中英文界面切换。页面按中文写成；切到英文时，用下面的对照表替换界面上的文字（文字节点、placeholder、title）。
+// 中英文界面切换。页面按中文写成；切到英文时，用下面的对照表替换界面上的文字（文字节点、placeholder、title、aria-label、alt）。
 // 数据集名、列名、AI 对话内容不翻译；服务器返回的提示和预设场景说明目前仍为中文。
 let LANG = (() => { try { return localStorage.getItem("spc-lang") === "en" ? "en" : "zh"; } catch (e) { return "zh"; } })();
 
@@ -1275,6 +1275,8 @@ function trEn(text) {
 }
 
 const I18N_ORIG = new WeakMap();      // 文字节点 → 中文原文
+// 要翻译的属性：placeholder、title，以及读屏软件和自动化工具按名称找按钮用的 aria-label、图片的 alt
+const I18N_ATTRS = ["placeholder", "title", "aria-label", "alt"];
 const I18N_SKIP = "script,style,textarea,[data-noi18n],.bubble,.aitext";
 let i18nBusy = false;
 
@@ -1288,7 +1290,7 @@ function i18nNode(node) {
     if (node.nodeValue !== want) node.nodeValue = want;
   } else if (node.nodeType === 1) {
     if (node.matches(I18N_SKIP)) return;
-    for (const a of ["placeholder", "title"]) {
+    for (const a of I18N_ATTRS) {
       if (!node.hasAttribute(a)) continue;
       const k = "data-zh-" + a;
       if (!node.hasAttribute(k)) node.setAttribute(k, node.getAttribute(a));
@@ -1321,7 +1323,7 @@ new MutationObserver(muts => {
       else m.addedNodes.forEach(i18nNode);
     }
   } finally { i18nBusy = false; }
-}).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title"] });
+}).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS });
 Object.assign(I18N_DICT, {
   "论文初稿": "Paper draft", "论文初稿导出": "Paper draft export",
   "按摘要、引言、方法、数值模拟、实证分析、讨论、结论分章写初稿。可以从方法论、ARL 扫描和数据体检的结果一键填入，图、表、公式自动编号，导出 LaTeX 压缩包、Markdown 或 Word。引言只引用你研究笔记本里的文献，并核对 DOI。": "Write a first draft chapter by chapter: abstract, introduction, methods, simulation, empirical analysis, discussion, conclusion. Fill chapters in one click from the methodology, ARL sweep and data health check results; figures, tables and equations are numbered automatically; export a LaTeX bundle, Markdown or Word. The introduction cites only papers in your research notebook, with DOIs checked.",
@@ -2667,4 +2669,10 @@ Object.assign(I18N_DICT, {
   "清空 AI 用量记录？所有调用记录和对 / 错标记都会删除，单价设置保留。删除后不能恢复。":
     "Clear the AI usage log? All call rows and correct / wrong marks are deleted; prices are kept. This cannot be undone.",
   "已清空 AI 用量记录。": "AI usage log cleared.",
+});
+
+// ---------------------------------------------------------------- 2026-12-24 真实浏览器验收 F1–F4 与英文界面全面排查
+// tests/test_i18n_scan_all.py 扫描全部 static/*.js 和 index.html 里给人看的中文字面量；这里补上没有英文的那些。
+Object.assign(I18N_DICT, {
+  "关闭": "Close", "选择控制图": "Choose a chart", "无故障：生成在控数据。": "No fault: generates in-control data.",
 });

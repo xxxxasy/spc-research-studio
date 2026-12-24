@@ -30,7 +30,7 @@ LIMITS = {"n": 100000, "p": 100, "preview_n": 1000, "view_points": 600, "view_va
 
 # ====================================================================== 出处
 REFS: Dict[str, str] = {
-    "montgomery": "Montgomery, D. C. Introduction to Statistical Quality Control. Wiley（多个版本）.",
+    "montgomery": "Montgomery, D. C. Introduction to Statistical Quality Control. Wiley (various editions).",
     "alwan_roberts": "Alwan, L. C., & Roberts, H. V. (1988). Time-series modeling for statistical process control. "
                      "Journal of Business & Economic Statistics, 6(1), 87–95.",
     "lu_reynolds": "Lu, C.-W., & Reynolds, M. R., Jr. (1999). EWMA control charts for monitoring the mean of "
@@ -81,6 +81,42 @@ FAULT_NAMES = {
     "profile_slope": ("廓线斜率偏移", "Profile slope shift"), "profile_shape": ("廓线局部形状改变", "Local profile shape change"),
     "none": ("无故障", "No fault"),
 }
+FAULT_HINTS_EN = {
+    "mean_shift": "From $t \\ge \\tau$ the mean shifts by $\\delta$ standard deviations (profiles: intercept shift $\\delta\\sigma$; counts: rate up by $\\delta$ standard deviations).",
+    "sd_scale": "The standard deviation is multiplied by $1+\\delta$.", "variance_scale": "The variance is multiplied by $1+\\delta$.",
+    "drift": "The mean grows linearly as $\\delta\\,(t-\\tau+1)/T_{\\mathrm{d}}$ ($T_{\\mathrm{d}}$ = drift period).",
+    "quad_drift": "The mean grows with acceleration as $\\delta\\,((t-\\tau+1)/T_{\\mathrm{d}})^2$ ($T_{\\mathrm{d}}$ = drift period).",
+    "exp_drift": "The mean grows as $\\delta\\,(\\exp((t-\\tau+1)/T_{\\mathrm{d}})-1)$ (exponent capped at 50).",
+    "cyclic": "A sine wave $\\delta \\sin(2\\pi(t-\\tau+1)/T)$ is added to the mean, $T$ = period.",
+    "spike": "From $t \\ge \\tau$ each time point has a given probability of a $\\pm\\delta$ outlier.",
+    "mixture": "From $t \\ge \\tau$ observations come with a given probability from a second population shifted by $\\delta$.",
+    "sawtooth": "The mean alternates $+\\delta, -\\delta, +\\delta, \\ldots$.",
+    "meas_error": "From $t \\ge \\tau$ measurement error with standard deviation $\\delta$ is added.",
+    "sparse_shift": "Only the chosen variables shift, by $\\delta$ standard deviations.",
+    "sequential": "The fault appears in the chosen variables one after another: variable $i$ shifts from $\\tau + i\\cdot$gap.",
+    "corr_change": "From $t \\ge \\tau$ the correlations between variables take the new value (same structure type).",
+    "ar_change": "From $t \\ge \\tau$ the lag-1 AR coefficient $\\phi_1$ takes the new value; the marginal variance stays the same.",
+    "profile_slope": "From $t \\ge \\tau$ the profile slope increases by $\\delta\\sigma$ (the slope shift in Kang & Albin 2000).",
+    "profile_shape": "From $t \\ge \\tau$ a local bump of height $\\delta\\sigma$ is added in the middle of the profile (shape change, overall level about the same).",
+}
+GROUP_EN = {"单变量": "Univariate", "自相关": "Autocorrelated", "多元": "Multivariate", "计数": "Counts", "廓线": "Profiles",
+            "非正态": "Non-normal", "过程结构": "Process structure"}
+CHARTS_EN = {
+    "iid_normal": "Shewhart X, EWMA, CUSUM",
+    "ar1": "residual chart (special-cause chart), EWMA calibrated for autocorrelation",
+    "ar1_noise": "EWMA of observations, EWMA of residuals",
+    "arma11": "residual chart, EWMA of observations",
+    "mvn_cs": "Hotelling T², MEWMA, MCUSUM", "mvn_toeplitz": "MEWMA, MCUSUM", "mvn_block": "MEWMA, grouped T²",
+    "hd_sparse": "LASSO-MEWMA (LEWMA), MEWMA",
+    "poisson": "c chart, Poisson CUSUM", "binomial": "p chart, np chart, binomial CUSUM",
+    "linear_profile": "three EWMA charts for intercept / slope / variance (KMW), T² chart",
+    "nonlinear_profile": "T² / EWMA on profile residuals, functional principal components",
+    "nonnormal_gamma": "EWMA with small λ (robust), Shewhart individuals chart (not robust)",
+    "nonnormal_t": "EWMA with small λ, robust control charts",
+    "nonnormal_lognormal": "control charts after a log transform, nonparametric control charts",
+    "te_like": "PCA-T² / SPE, MEWMA, causal root-cause localisation",
+    "causal_sem": "multivariate control charts + causal root-cause localisation",
+}
 FAULT_HINTS = {
     "mean_shift": "$t \\ge \\tau$ 起均值偏移 $\\delta$ 个标准差（廓线：截距偏移 $\\delta\\sigma$；计数：速率增加 $\\delta$ 个标准差）。",
     "sd_scale": "标准差乘以 $1+\\delta$。", "variance_scale": "方差乘以 $1+\\delta$。",
@@ -98,9 +134,9 @@ FAULT_HINTS = {
 }
 
 
-def _P(key, zh, en, default, lo=None, hi=None, kind="float", choices=None, help_zh=""):
+def _P(key, zh, en, default, lo=None, hi=None, kind="float", choices=None, help_zh="", help_en=""):
     return {"key": key, "label_zh": zh, "label_en": en, "default": default, "lo": lo, "hi": hi, "kind": kind,
-            "choices": choices, "help_zh": help_zh}
+            "choices": choices, "help_zh": help_zh, "help_en": help_en or help_zh}
 
 
 _MU = _P("mu", "均值 $\\mu$", "Mean $\\mu$", 0.0, -1e6, 1e6)
@@ -295,10 +331,13 @@ def catalog_api(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         it["refs"] = [{"key": r, "text": REFS[r]} for r in s["refs"]]
         it["faults"] = list(s["faults"])
         it["editable"] = editable_kind(s["key"])
+        it["group_en"] = GROUP_EN.get(s["group"], s["group"])
+        if s.get("charts_zh"):
+            it["charts_en"] = CHARTS_EN.get(s["key"], s["charts_zh"])
         if s["key"] == "causal_sem":
             it["templates"] = [{"key": t["key"], "name": t["name"], "name_en": t.get("name_en", t["name"])} for t in causal.TEMPLATES]
         items.append(it)
-    faults = {t: {"name_zh": FAULT_NAMES[t][0], "name_en": FAULT_NAMES[t][1], "hint_zh": FAULT_HINTS.get(t, ""),
+    faults = {t: {"name_zh": FAULT_NAMES[t][0], "name_en": FAULT_NAMES[t][1], "hint_zh": FAULT_HINTS.get(t, ""), "hint_en": FAULT_HINTS_EN.get(t, ""),
                   "params": _fault_param_list(t)} for t in FAULT_NAMES if t != "none"}
     return {"structures": items, "faults": faults, "limits": LIMITS}
 
@@ -1036,6 +1075,7 @@ def viz_spec(s: Dict[str, Any], prm: Dict[str, Any], f: Optional[Dict[str, Any]]
         out["normal"] = _arr(_std_pdf("normal", prm, z))
         out["mu"], out["sigma"] = prm["mu"], prm["sigma"]
         out["note_zh"] = "已标准化为均值 0、方差 1，与标准正态（灰色虚线）比较；横轴单位为 σ。"
+        out["note_en"] = "Standardized to mean 0 and variance 1 and compared with the standard normal (grey dashes); the horizontal axis is in σ."
         if f and f["type"] in MEANLIKE:
             out["shift"] = f["delta"] if f["type"] in ("mean_shift", "sparse_shift", "sequential", "mixture") else None
     elif kind == "pmf":
@@ -1045,7 +1085,9 @@ def viz_spec(s: Dict[str, Any], prm: Dict[str, Any], f: Optional[Dict[str, Any]]
         if f:
             out["oc"] = _arr(p1, 5)
             out["oc_label_zh"] = "故障后（δ 达到满幅时）"
+            out["oc_label_en"] = "after the fault (at full δ)"
         out["label_zh"] = "缺陷数" if key == "poisson" else f"每批 {int(prm['n_trials'])} 件中的不合格品数"
+        out["label_en"] = "Defects" if key == "poisson" else f"Nonconforming per sample of {int(prm['n_trials'])}"
     elif kind == "profile":
         x = _profile_x(s, prm)
         base = _profile_mean(s, prm, x)
@@ -1064,6 +1106,7 @@ def viz_spec(s: Dict[str, Any], prm: Dict[str, Any], f: Optional[Dict[str, Any]]
             out["oc"] = _arr(oc)
             out["oc_sd"] = sig * (1 + f["delta"]) if f["type"] == "sd_scale" else sig
             out["oc_label_zh"] = "故障后（漂移为一个周期后）" if f["type"] == "drift" else "故障后"
+            out["oc_label_en"] = "after the fault (one drift period in)" if f["type"] == "drift" else "after the fault"
         rng = np.random.default_rng(11)
         out["samples"] = [_arr(base + prm["sigma"] * rng.standard_normal(x.size)) for _ in range(4)]
     elif kind in ("layers", "dag"):
@@ -1078,6 +1121,7 @@ def viz_spec(s: Dict[str, Any], prm: Dict[str, Any], f: Optional[Dict[str, Any]]
             out["layers"] = [{"name_zh": a, "name_en": b, "vars": vs} for a, b, vs in TE_LAYERS]
             out["labels"] = TE_LABELS
             out["note_zh"] = "简化示意：仿 TE 过程的分层结构，系数为示意值，不是真实 TE 仿真器。"
+            out["note_en"] = "Simplified sketch of the layered TE structure; the coefficients are illustrative, not a real TE simulator."
         if f:
             out["roots"] = f["root"]
             out["mode"] = f.get("mode", "propagate")
@@ -1114,19 +1158,24 @@ def _corr(X: np.ndarray) -> Optional[List[List[Any]]]:
     return [_arr(r, 3) for r in np.atleast_2d(C)]
 
 
-def fault_desc(f: Optional[Dict[str, Any]], names: Optional[List[str]] = None) -> str:
+def fault_desc(f: Optional[Dict[str, Any]], names: Optional[List[str]] = None, en: bool = False) -> str:
+    """故障的一句话说明（en=True 给英文界面）。"""
     if not f:
-        return "无故障"
-    nm = FAULT_NAMES.get(f["type"], (f["type"],))[0]
+        return "No fault" if en else "无故障"
+    nm = FAULT_NAMES.get(f["type"], (f["type"], f["type"]))[1 if en else 0]
     parts = [nm]
     if f["type"] not in ("corr_change", "ar_change"):
         parts.append(f"δ={f['delta']:g}")
     parts.append(f"τ={f['tau']}")
     if f.get("root"):
-        parts.append("根因 " + "、".join(f["root"]) + ("（传感器）" if f.get("mode") == "sensor" else ""))
+        if en:
+            parts.append("root cause " + ", ".join(f["root"]) + (" (sensor)" if f.get("mode") == "sensor" else ""))
+        else:
+            parts.append("根因 " + "、".join(f["root"]) + ("（传感器）" if f.get("mode") == "sensor" else ""))
     elif names and f.get("vars") is not None and len(names) > 1 and len(f["vars"]) < len(names):
-        parts.append("变量 " + "、".join(names[v] for v in f["vars"][:6]) + ("…" if len(f["vars"]) > 6 else ""))
-    return "，".join(parts)
+        vs = [names[v] for v in f["vars"][:6]]
+        parts.append(("variables " + ", ".join(vs) if en else "变量 " + "、".join(vs)) + ("…" if len(f["vars"]) > 6 else ""))
+    return ", ".join(parts) if en else "，".join(parts)
 
 
 def preview_api(req: Dict[str, Any]) -> Dict[str, Any]:
@@ -1140,7 +1189,8 @@ def preview_api(req: Dict[str, Any]) -> Dict[str, Any]:
                       "series": {v: _arr(g1["columns"][v]) for v in shown},
                       "ic": {v: _arr(g0["columns"][v]) for v in shown} if f else None,
                       "tau": f["tau"] if f else None, "onset": g1["onset"], "total_vars": len(g1["names"])},
-           "fault_desc": fault_desc(f, g1["names"]), "warnings": g1["warnings"]}
+           "fault_desc": fault_desc(f, g1["names"]), "fault_desc_en": fault_desc(f, g1["names"], en=True),
+           "warnings": g1["warnings"]}
     if s["viz"] == "profile":
         Ys = [k for k in g1["columns"] if k.startswith("y") and k[1:].isdigit()]
         idx = [0, 1] + ([f["tau"] - 1, min(n - 1, f["tau"])] if f else [n // 2, n // 2 + 1])
@@ -1164,7 +1214,7 @@ def simulate_api(req: Dict[str, Any]) -> Dict[str, Any]:
     if prm.get("custom"):
         name = str(req.get("name") or f"预设结构（已编辑）：{s['name_zh']}，{fd}")[:80]
     meta = {"generator": "structure", "structure": s["key"], "structure_name": s["name_zh"], "params": dict(prm),
-            "fault": fd, "fault_spec": f, "tau": f["tau"] if f else None, "onset": g["onset"], "variables": g["names"],
+            "fault": fd, "fault_en": fault_desc(f, g["names"], en=True), "fault_spec": f, "tau": f["tau"] if f else None, "onset": g["onset"], "variables": g["names"],
             "seed": seed, "n": n, "references": "；".join(REFS[r] for r in s["refs"]),
             "request": {"structure": s["key"], "params": dict(prm), "fault": req.get("fault"), "n": n, "seed": seed},
             "labels": "fault=1 表示故障已开始（t≥τ）",
@@ -1262,13 +1312,36 @@ def dataset_view_api(req: Dict[str, Any]) -> Dict[str, Any]:
     out = {"dataset": ds.id, "name": ds.name, "rows": ds.rows, "tau": tau, "onset": onset, "vars": shown,
            "total_vars": len(names), "t": [int(i) + 1 for i in idx],
            "series": {v: _arr(ds.numeric(v)[idx]) for v in shown}, "viz": viz,
-           "fault": meta.get("fault") if isinstance(meta.get("fault"), str) else None}
+           "fault": meta.get("fault") if isinstance(meta.get("fault"), str) else None,
+           "fault_en": _fault_en(meta, names)}
     if tau and len(names) > 1 and 3 < tau < ds.rows - 3:
         cn = names[:12]
         out["corr_names"] = cn
         out["corr_before"] = _corr(np.column_stack([ds.numeric(v)[: tau - 1] for v in cn]))
         out["corr_after"] = _corr(np.column_stack([ds.numeric(v)[tau - 1:] for v in cn]))
     return out
+
+
+def _fault_en(meta: Dict[str, Any], names: List[str]) -> Optional[str]:
+    """数据集元信息里故障说明的英文：新生成的数据集存了 fault_en；旧数据集按 fault_spec 重新写一份。"""
+    if isinstance(meta.get("fault_en"), str):
+        return meta["fault_en"]
+    spec = meta.get("fault_spec")
+    if isinstance(spec, dict) and spec.get("type") in FAULT_NAMES:
+        try:
+            return fault_desc(spec, names, en=True)
+        except (KeyError, TypeError, ValueError, IndexError):
+            return None
+    return None
+
+
+def _sim_fault_desc(f, en: bool) -> str:
+    if f.type == "none":
+        return "No fault" if en else "无故障"
+    parts = [FAULT_NAMES.get(f.type, (f.type, f.type))[1 if en else 0]]
+    parts += [] if f.type in ("corr_change", "ar_change", "shape_change") else [f"δ={f.delta:g}"]
+    parts += [f"τ={f.tau}"]
+    return ", ".join(parts) if en else "，".join(parts)
 
 
 # ---------------------------------------------------------------------- “模拟与 ARL”页：当前过程与故障的预览
@@ -1298,10 +1371,7 @@ def fault_preview_api(req: Dict[str, Any]) -> Dict[str, Any]:
            "t": list(range(1, n + 1)),
            "series": {v: _arr(X1[:, names.index(v)]) for v in shown},
            "ic": {v: _arr(X0[:, names.index(v)]) for v in shown} if f.type != "none" else None,
-           "fault_desc": "无故障" if f.type == "none" else
-           "，".join([FAULT_NAMES.get(f.type, (f.type,))[0]]
-                    + ([] if f.type in ("corr_change", "ar_change", "shape_change") else [f"δ={f.delta:g}"])
-                    + [f"τ={f.tau}"])}
+           "fault_desc": _sim_fault_desc(f, False), "fault_desc_en": _sim_fault_desc(f, True)}
     out["process_viz"] = process_viz(process, f)
     if p > 1:
         out["corr_names"] = names[:12]
@@ -1332,6 +1402,7 @@ def process_viz(process, f=None) -> Dict[str, Any]:
                 pass
         if process.model == "ar1":
             out["note_zh"] = f"每个变量还带 AR(1) 自相关 $\\phi = {process.phi:g}$。"
+            out["note_en"] = f"Each variable also has AR(1) autocorrelation $\\phi = {process.phi:g}$."
         return out
     if process.noise != "normal":
         key = {"t": "nonnormal_t", "gamma": "nonnormal_gamma", "lognormal": "nonnormal_lognormal"}[process.noise]
@@ -1339,7 +1410,9 @@ def process_viz(process, f=None) -> Dict[str, Any]:
         z = np.linspace(-4, 4, 161)
         return {"kind": "density", "z": _arr(z, 3), "pdf": _arr(_std_pdf(key, prm, z)), "normal": _arr(_std_pdf("normal", prm, z)),
                 "note_zh": "噪声已标准化为均值 0、方差 1，与标准正态（灰色虚线）比较。"
-                           + (f" 另带 AR(1) 自相关 $\\phi = {process.phi:g}$。" if process.model == "ar1" else "")}
+                           + (f" 另带 AR(1) 自相关 $\\phi = {process.phi:g}$。" if process.model == "ar1" else ""),
+                "note_en": "The noise is standardized to mean 0 and variance 1 and compared with the standard normal (grey dashes)."
+                           + (f" It also has AR(1) autocorrelation $\\phi = {process.phi:g}$." if process.model == "ar1" else "")}
     phi = process.phi if process.model == "ar1" else 0.0
     out = {"kind": "ts", "ar": [phi] if process.model == "ar1" else [], "ma": [], "acf": _arr([phi ** k for k in range(16)])}
     if f is not None and f.type == "ar_change":

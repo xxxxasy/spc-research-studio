@@ -41,7 +41,7 @@ from . import parallel
 from .parallel import SWEEP_IC_PURPOSE, SWEEP_PURPOSE, SWEEP_STEADY_PURPOSE  # noqa: F401
 from .api import LIMITS, InputError, _charts, _num, parse_fault, parse_process, obj_field, is_key
 from .compare import _paired
-from .interpret import _B, _f
+from .interpret import _B, _f, english_names
 from ..engine.simulate import PASS_K_SE, PASS_REL_TOL, pass_rule_text
 
 SWEEP_LIMITS = {"deltas": 41, "n_oc": 20000, "n_runs": 50000, "max_runs": 1_000_000, "obs": 2.0e9,
@@ -165,7 +165,7 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
                       "markov_ok": markov_ok[ci], "cal": cached})
     todo = [c for c, t in zip(charts, tasks) if t["cal"] is None]
     par = parallel.worth_parallel(todo, est * len(todo) / max(1, len(charts)))
-    from .phase1_api import _display
+    from .phase1_api import _display, display_names
     nf = len(faults)
 
     def describe(i: int, f: float) -> str:     # 由每张图的进度算出它在哪一步、模拟到第几条路径
@@ -181,7 +181,7 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
     out_charts, raws, failed = [], [], []
     for ci, (chart, task, d) in enumerate(zip(charts, tasks, done)):
         if not d["ok"]:
-            failed.append({"name": chart.label(), "display": _display(chart), "display_full": _display(chart, True), "error": d["error"], "info": d["info"]})
+            failed.append({"name": chart.label(), **display_names(chart, full=True), "error": d["error"], "info": d["info"]})
             continue
         cal = d["cal"]
         if task["cal"] is None and par:      # 子进程算的校准：放进本进程的缓存
@@ -193,7 +193,7 @@ def sweep(req: Dict[str, Any]) -> Dict[str, Any]:
         calib = {k: (_r(v) if isinstance(v, float) else v) for k, v in cal.items() if k != "history"}
         if "history" in cal:
             calib["history"] = [{k: (_r(v) if isinstance(v, float) else v) for k, v in hst.items()} for hst in cal["history"]]
-        out_charts.append({"name": chart.label(), "display": _display(chart), "display_full": _display(chart, True), "type": chart.type, "h": _r(h, 8),
+        out_charts.append({"name": chart.label(), **display_names(chart, full=True), "type": chart.type, "h": _r(h, 8),
                            "calibration": calib, "rows": rows})
     if not out_charts:
         raise InputError("所有控制图都没有完成：" + "；".join(f["error"] for f in failed))
@@ -296,13 +296,13 @@ def interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
     charts = r.get("charts") or []
     disp = {c["name"]: c.get("display") or c["name"] for c in charts if c.get("name")}
     if len(set(disp.values())) < len(disp):
-        return _interpret_sweep(r)
+        return english_names(_interpret_sweep(r), r)
     m = lambda n: disp.get(n, n) if isinstance(n, str) else n
     best = [dict(x, best=m(x.get("best")), ties=[m(t) for t in x.get("ties") or []],
                  closest_to_target=m(x.get("closest_to_target")),
                  vs_others=[dict(v, name=m(v.get("name"))) for v in x.get("vs_others") or []])
             for x in r.get("best") or []]
-    return _interpret_sweep(dict(r, charts=[dict(c, name=m(c.get("name"))) for c in charts], best=best))
+    return english_names(_interpret_sweep(dict(r, charts=[dict(c, name=m(c.get("name"))) for c in charts], best=best)), r)
 
 
 def _interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:

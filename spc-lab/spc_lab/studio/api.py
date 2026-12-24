@@ -519,7 +519,7 @@ def path_demo(req: Dict[str, Any]) -> Dict[str, Any]:
         jobctl.report(ci / max(len(charts), 1), f"第 {ci + 1}/{len(charts)} 张图：校准控制限")
         cal = calibrate_h(process, chart, target, n_cal, int(max(20 * target, 2000)), seed, ci)
         r = chart_on_path(chart, x, cal["h"], process)
-        out.append({"name": chart.label(), "display": _chart_display(chart.to_dict()), "h": r["h"], "stat": _stat_list(r["stat"], r["h"]),
+        out.append({"name": chart.label(), **_chart_display(chart.to_dict()), "h": r["h"], "stat": _stat_list(r["stat"], r["h"]),
                     "alarms": r["alarms"], "first_alarm": r["first_alarm"],
                     "calibration_arl0": cal["calibration_arl0"], "n_cal": n_cal})
     res = {"process": process.label(), "fault": fault.label(), "tau": fault.tau if fault.type != "none" else None,
@@ -567,7 +567,7 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     for r in res["results"]:
         ic = r["ic_validation"]
         se_comb = math.hypot(ic["mcse"] or 0.0, (r.get("calibration") or {}).get("calibration_mcse") or 0.0)
-        rows.append({"name": r["name"], "display": _chart_display(r["chart"]), "h": r["h"],
+        rows.append({"name": r["name"], **_chart_display(r["chart"]), "h": r["h"],
                      "arl0": ic["restricted_mean"], "arl0_mcse": ic["mcse"],
                      "status": ic["status"], "chart": r["chart"],
                      "pass_band": pass_band(target, se_comb, cfg["calibration"]["tolerance"]),
@@ -587,13 +587,15 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
-def _chart_display(chart: Dict[str, Any]) -> str:
-    """结果里给用户看的图名：和“估计参数”“多图对比”页同一种写法（EWMA（λ=0.1）），不露出 EWMA(lambda=0.1,steady)。"""
-    from .phase1_api import _display
+def _chart_display(chart: Dict[str, Any]) -> Dict[str, str]:
+    """结果里给用户看的图名（display 中文界面、display_en 英文界面）：和“估计参数”“多图对比”页同一种写法（EWMA（λ=0.1）），
+    不露出 EWMA(lambda=0.1,steady)。"""
+    from .phase1_api import display_names
     try:
-        return _display(ChartSpec.from_dict(chart))
+        return display_names(ChartSpec.from_dict(chart))
     except Exception:            # 图名只是展示用，拿不到就退回内部名
-        return str(chart.get("name") or chart.get("type") or "")
+        nm = str(chart.get("name") or chart.get("type") or "")
+        return {"display": nm, "display_en": nm}
 
 
 def _run_arl_experiment(cfg: Dict[str, Any], process, charts, n_faults: int) -> Dict[str, Any]:

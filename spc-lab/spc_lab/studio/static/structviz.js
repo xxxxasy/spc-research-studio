@@ -494,7 +494,7 @@ svg .sv-hot:hover{opacity:.7}
       if (v.kind === "layers") caps.push("各变量自身的滞后（自回归）项没有画出。");
       if ((v.roots || []).length) caps.push("红圈是故障根因，橙色是受影响的下游变量和传播路径（数字为开始受影响的时刻）。");
     }
-    if (v.note_zh) caps.push(v.note_zh);
+    if (v.note_zh) caps.push(pickLang(v, "note_zh"));
     if (v.custom_desc && v.kind !== "ts") caps.push((en() ? "Edited structure: " : "结构已编辑：") + v.custom_desc);
     if (caps.length) box.append(cap(caps));
     return box;
@@ -614,7 +614,7 @@ svg .sv-hot:hover{opacity:.7}
   let CAT = null;
   const ST = { key: null, params: {}, fault: null, timer: null, seq: 0, custom: null, customKey: null };
   const sName = (s) => en() ? s.name_en : s.name_zh;
-  const fName = (t) => CAT && CAT.faults[t] ? (en() ? CAT.faults[t].name_en : CAT.faults[t].name_zh) : (t === "none" ? "无故障" : t);
+  const fName = (t) => CAT && CAT.faults[t] ? (en() ? CAT.faults[t].name_en : CAT.faults[t].name_zh) : (t === "none" ? zhEn("无故障", "No fault") : t);
 
   async function loadCatalog() {
     if (CAT) return CAT;
@@ -635,7 +635,7 @@ svg .sv-hot:hover{opacity:.7}
       if (p.lo !== null && p.lo !== undefined) inp.min = p.lo;
       if (p.hi !== null && p.hi !== undefined) inp.max = p.hi;
     }
-    if (p.help_zh) inp.title = mplain(p.help_zh);
+    if (p.help_zh) inp.title = mplain(pickLang(p, "help_zh"));
     d.append(inp); d.input = inp;
     return d;
   }
@@ -860,7 +860,7 @@ svg .sv-hot:hover{opacity:.7}
     let lastGroup = null;
     const cards = {};
     CAT.structures.forEach(s => {
-      if (s.group !== lastGroup) { list.append(el("div", { class: "sv-grp" }, s.group)); lastGroup = s.group; }
+      if (s.group !== lastGroup) { list.append(el("div", { class: "sv-grp" }, pickLang(s, "group"))); lastGroup = s.group; }
       const c = el("button", { type: "button", class: "sv-card", role: "option", "data-skey": s.key, title: mplain(en() ? s.desc_en : s.desc_zh) });
       const lab = el("span", {}); lab.append(document.createTextNode(sName(s)));
       lab.append(el("small", {}, s.refs.length ? s.refs.map(r => r.text.split(".")[0].split("(")[0].replace(/,\s*$/, "").trim().split(",")[0] + (r.text.match(/\((\d{4})\)/) ? ` ${r.text.match(/\((\d{4})\)/)[1]}` : "")).join("；") : ""));
@@ -882,7 +882,7 @@ svg .sv-hot:hover{opacity:.7}
     if (ST.customKey !== s.key) { ST.custom = null; ST.customKey = null; }
     main.append(el("h3", { style: "margin:0 0 var(--sp1)" }, sName(s)));
     main.append(mhtml(el("p", { class: "small", style: "margin:0 0 var(--sp1)", "data-noi18n": "" }), en() ? s.desc_en : s.desc_zh));
-    if (s.charts_zh) main.append(el("p", { class: "small", style: "margin:0" }, "常配合的控制图：" + s.charts_zh));
+    if (s.charts_zh) main.append(el("p", { class: "small", style: "margin:0" }, zhEn("常配合的控制图：" + s.charts_zh, "Charts often used with it: " + (s.charts_en || s.charts_zh))));
     const refs = el("ul", { class: "sv-refs" }); s.refs.forEach(r => refs.append(el("li", {}, r.text)));
     main.append(el("div", { class: "small", style: "margin-top:var(--sp2)" }, "出处："), refs);
     if (s.key === "causal_sem" || s.key === "te_like") {
@@ -905,7 +905,7 @@ svg .sv-hot:hover{opacity:.7}
     const types = ["none", ...s.faults];
     const fsel = el("select", { id: "sv_ftype", "aria-label": "故障类型" });
     types.forEach(t => fsel.append(el("option", { value: t }, fName(t))));
-    const gal = faultGallery(types.map(t => ({ type: t, name: fName(t), tip: (CAT.faults[t] || {}).hint_zh || "" })), s.default_fault.type, (t) => { fsel.value = t; buildFaultParams(); schedule(); });
+    const gal = faultGallery(types.map(t => ({ type: t, name: fName(t), tip: pickLang(CAT.faults[t] || {}, "hint_zh") || "" })), s.default_fault.type, (t) => { fsel.value = t; buildFaultParams(); schedule(); });
     fsel.value = s.default_fault.type;
     fsel.onchange = () => { gal.set(fsel.value); buildFaultParams(); schedule(); };
     const fparams = el("div", { class: "sv-row" }), fhint = el("p", { class: "sv-note", "data-noi18n": "" });
@@ -917,7 +917,7 @@ svg .sv-hot:hover{opacity:.7}
     function buildFaultParams() {
       fparams.innerHTML = ""; Object.keys(fin).forEach(k => delete fin[k]);
       const t = fsel.value, meta = CAT.faults[t];
-      mhtml(fhint, meta ? meta.hint_zh : "无故障：生成在控数据。");
+      mhtml(fhint, meta ? pickLang(meta, "hint_zh") : "无故障：生成在控数据。");
       if (!meta) return;
       const df = s.default_fault.type === t ? s.default_fault : {};
       meta.params.forEach(p => {
@@ -987,7 +987,7 @@ svg .sv-hot:hover{opacity:.7}
       try {
         const r = await post("/api/structures/preview", readReq(200));
         if (my !== ST.seq) return;
-        prevMsg.className = "msg"; mhtml(prevMsg, (r.warnings || []).length ? "⚠ " + r.warnings.join("；") : `故障：${r.fault_desc}`);
+        prevMsg.className = "msg"; mhtml(prevMsg, (r.warnings || []).length ? "⚠ " + r.warnings.join("；") : zhEn(`故障：${r.fault_desc}`, `Fault: ${r.fault_desc_en || r.fault_desc}`));
         if (fin.root && fin.root.fill && r.viz && r.viz.nodes) { const keep = fin.root.value; fin.root.fill(r.viz.nodes); if (r.viz.nodes.includes(keep)) fin.root.value = keep; }
         editor.refresh(r.viz); editor.clearError();
         vizOut.innerHTML = ""; vizOut.append(vizFigure(r.viz, "结构图示", { onPair: editor.onPair, onCoef: editor.onCoef }));
@@ -1026,7 +1026,7 @@ svg .sv-hot:hover{opacity:.7}
     post("/api/structures/dataset_view", { dataset: d.id }).then(r => {
       const det = el("details", { class: "sv-box", open: "" });
       det.append(el("summary", {}, r.tau ? "结构与故障视图：故障从哪里、怎样进入了这份数据" : "结构视图"));
-      if (r.fault) det.append(cap("故障：" + r.fault, "sv-note"));
+      if (r.fault) det.append(cap(zhEn("故障：" + r.fault, "Fault: " + (r.fault_en || r.fault)), "sv-note"));
       if (r.viz) det.append(vizFigure(r.viz, "数据结构"));
       det.append(faultView({ t: r.t, vars: r.vars, series: r.series, tau: r.tau, onset: r.onset, total_vars: r.total_vars },
         { title: r.rows > r.t.length ? `各变量序列（共 ${r.rows} 行，均匀抽 ${r.t.length} 个点画图）` : "各变量序列" }));
@@ -1042,7 +1042,7 @@ svg .sv-hot:hover{opacity:.7}
     if (!$("ftype") || !$("faultDesc")) return;
     let cat = [];
     try { cat = ((await getJSON("/api/faults")) || {}).faults || []; } catch (e) { return; }
-    const items = cat.map(f => ({ type: f.type, name: f.name_zh, tip: f.desc_zh, mv: f.multivariate_only }));
+    const items = cat.map(f => ({ type: f.type, name: pickLang(f, "name_zh"), tip: pickLang(f, "desc_zh"), mv: f.multivariate_only }));
     const gal = faultGallery(items, $("ftype").value, (t) => {
       const sel = $("ftype");
       if (![...sel.options].some(o => o.value === t)) sel.append(el("option", { value: t }, t));
@@ -1083,9 +1083,9 @@ svg .sv-hot:hover{opacity:.7}
       if (!last) return;
       fBody.innerHTML = "";
       const vs = compactVars(last);
-      const note = vs.length < last.total_vars ? `；只画出问题的变量和 1 个对照变量，共 ${last.total_vars} 个变量` : "";
+      const note = vs.length < last.total_vars ? zhEn(`；只画出问题的变量和 1 个对照变量，共 ${last.total_vars} 个变量`, `; only the affected variables and 1 reference variable are drawn, out of ${last.total_vars}`) : "";
       fBody.append(faultView({ t: last.t, vars: vs, series: last.series, ic: ic.checked ? last.ic : null, tau: last.tau, onset: last.onset, total_vars: last.total_vars },
-        { title: `故障预览（${last.n} 点，种子同第 4 步；${last.fault_desc}${note}）`, showIc: ic.checked, height: vs.length > 3 ? 46 : 60 }));
+        { title: zhEn(`故障预览（${last.n} 点，种子同第 4 步；${last.fault_desc}${note}）`, `Fault preview (${last.n} points, same seed as step 4; ${last.fault_desc_en || last.fault_desc}${note})`), showIc: ic.checked, height: vs.length > 3 ? 46 : 60 }));
       if (last.corr_before && last.tau) {
         const hm = el("details", { class: "sv-box" });
         hm.append(el("summary", {}, "故障前后的相关热图"), corrPair(last.corr_names, last.corr_before, last.corr_after));

@@ -31,7 +31,9 @@ def get_chart(method: str, params: Optional[Dict[str, Any]] = None, **kw: Any) -
 
 
 def list_methods(family: Optional[str] = None) -> List[Dict[str, Any]]:
-    return [cls().describe() for cls in REGISTRY.values() if family is None or cls.family == family]
+    # 英文界面要的 title_en、detects_en、note_en、参数 label_en / help_en（charts/names_en.py；没登记的沿用原文）
+    from .names_en import add_en
+    return [add_en(cls().describe()) for cls in REGISTRY.values() if family is None or cls.family == family]
 
 
 __all__ = ["Chart", "Param", "REGISTRY", "get_chart", "list_methods"]

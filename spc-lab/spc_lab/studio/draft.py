@@ -210,7 +210,7 @@ def _chart_names(req: Dict[str, Any], en: bool) -> List[str]:
                 if spec.residual:
                     name = "residual " + name
             else:
-                name = _display(spec)
+                name = _display(spec, en=en)
         except Exception:   # 方法已经不在（例如插件被删）：用请求里能认出的名字，认不出就说“控制图库方法”
             t = c.get("type")
             name = c.get("name") or (_BUILTIN_EN if en else _BUILTIN_ZH).get(t) or (

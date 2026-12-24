@@ -426,7 +426,7 @@ function reproRenderPlan() {
 }
 function reproAssumptions(list) {
   const ul = el("ul", { class: "repro-assume" });
-  (list || []).forEach(a => { const li = el("li"); li.append(el("span", {}, a.zh), el("span", { class: "repro-where" }, "在哪里改：" + a.where)); ul.append(li); });
+  (list || []).forEach(a => { const li = el("li"); li.append(el("span", {}, zhEnObj(a)), el("span", { class: "repro-where" }, tr("在哪里改：") + tr(a.where))); ul.append(li); });
   if (!(list || []).length) ul.append(el("li", {}, "没有需要补的假设。"));
   return ul;
 }

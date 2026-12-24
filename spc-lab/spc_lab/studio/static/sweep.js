@@ -127,7 +127,7 @@ function sweepPlot(res, logY) {
     }
     svg.append(svgEl("line", { x1: W - R + 8, x2: W - R + 24, y1: T + 10 + 17 * i, y2: T + 10 + 17 * i, stroke: col, "stroke-width": 2 }));
     const t = svgEl("text", { x: W - R + 28, y: T + 14 + 17 * i, class: "lbl", fill: col });
-    const nm = c.display || c.name;
+    const nm = chartName(c);
     t.textContent = nm.length > 22 ? nm.slice(0, 22) + "…" : nm; svg.append(t);
   });
   if (anyMarkov) {
@@ -172,13 +172,13 @@ function sweepRender(res) {
   const useCed = res.metric === "ced" || res.metric === "steady_ced";
   const key = res.metric === "steady_ced" ? "steady_ced" : (useCed ? "ced" : "arl");
   const sek = { arl: "se", ced: "ced_se", steady_ced: "steady_ced_se" }[key];
-  const nm = c => c.display || c.name;
+  const nm = c => chartName(c);
   out.append(insightBlock(res.interpretation, "sweep", res));
   if (res.failed && res.failed.length) {
     const box = el("div", { class: "msg err" }); box.append(el("b", {}, "以下控制图没有完成（其余图照常扫描）："));
     const ul = el("ul", { class: "small" }); res.failed.forEach(f => ul.append(el("li", {}, f.error))); box.append(ul); out.append(box);
   }
-  if (res.arl_kind) out.append(el("p", { class: "small" }, "口径：" + res.arl_kind.zh));
+  if (res.arl_kind) out.append(el("p", { class: "small" }, zhEn("口径：", "Convention: ") + zhEnObj(res.arl_kind)));
 
   // 校准汇总
   out.append(el("h2", { style: "margin-top:var(--sp2)" }, "1. 控制限校准"));
@@ -188,15 +188,16 @@ function sweepRender(res) {
     const band = cal.pass_band != null ? `（±${fmt(cal.pass_band, 2)}）` : "";
     sp.textContent = (ok ? "✓ 通过" : (cal.consistent ? "✗ 未通过（在合成误差内）" : "✗ 偏离目标")) + band; return sp;
   };
-  const nameCell = c => el("span", { class: "swname", title: c.display_full || nm(c) }, nm(c));
+  const nameCell = c => el("span", { class: "swname", title: (UI_EN() && c.display_full_en) || c.display_full || nm(c) }, nm(c));
   out.append(swWrap(table(["控制图", "控制限 h", "最终独立验证 ARL₀ ± SE", `通过带 max(${+(100 * (res.rel_tol ?? 0.05)).toFixed(3)}% × 目标, ${res.k_se ?? 3}·SE)`, "运行次数", "迭代"],
     res.charts.map(c => {
       const cal = c.calibration;
       const a = cal.method === "markov_chain" ? `${fmt(cal.arl0, 2)}（数值解）` : `${fmt(cal.arl0, 1)} ± ${fmt(cal.arl0_se ?? 0, 1)}`;
       return [nameCell(c), fmt(c.h, 4), a, mark(c), cal.n_runs, cal.iterations];
     }))));
-  if (res.pass_rule) out.append(el("p", { class: "small" }, res.pass_rule.zh
-    + " 二分法的停止只看校准本身的精度，报告的 ARL₀ 来自停止之后用全新随机流做的独立验证，不参与停止判断（避免“停在碰巧达标的一轮”）。"));
+  if (res.pass_rule) out.append(el("p", { class: "small" }, zhEn(res.pass_rule.zh
+    + " 二分法的停止只看校准本身的精度，报告的 ARL₀ 来自停止之后用全新随机流做的独立验证，不参与停止判断（避免“停在碰巧达标的一轮”）。",
+    (res.pass_rule.en || res.pass_rule.zh) + " Bisection stops on the calibration's own precision only; the reported ARL₀ comes from an independent validation with fresh random streams after stopping and plays no part in the stopping decision (so it cannot stop on a round that happens to pass).")));
   const notes = el("ul", { class: "small" });
   res.charts.forEach(c => notes.append(el("li", {}, `${nm(c)}：${c.calibration.note}`)));
   out.append(notes);
@@ -205,7 +206,7 @@ function sweepRender(res) {
   out.append(el("h2", { style: "margin-top:var(--sp3)" }, `2. ${key === "steady_ced" ? "循环稳态检测延迟" : useCed ? "条件检测延迟 CED" : "各偏移下的 ARL"}（括号内为蒙特卡洛标准误）`));
   const t = el("table"), hr = el("tr");
   hr.append(el("th", { class: "left" }, "δ"));
-  res.charts.forEach(c => hr.append(el("th", { class: "swhead", title: c.display_full || nm(c) }, nm(c))));   // 短名称；完整参数在悬停提示里
+  res.charts.forEach(c => hr.append(el("th", { class: "swhead", title: (UI_EN() && c.display_full_en) || c.display_full || nm(c) }, nm(c))));   // 短名称；完整参数在悬停提示里
   t.append(hr);
   res.deltas.forEach((d, fi) => {
     const tr = el("tr");
@@ -309,7 +310,7 @@ function sweepInit() {
   fetch("/api/faults").then(r => r.ok ? r.json() : null).then(j => {
     if (!j) return;
     const have = new Set([...fault.options].map(o => o.value));
-    (j.faults || []).forEach(f => { if (f.type !== "none" && !have.has(f.type)) fault.append(el("option", { value: f.type }, f.name_zh + (f.multivariate_only ? "（多元）" : ""))); });
+    (j.faults || []).forEach(f => { if (f.type !== "none" && !have.has(f.type)) fault.append(el("option", { value: f.type }, pickLang(f, "name_zh") + (f.multivariate_only ? zhEn("（多元）", " (multivariate)") : ""))); });
   }).catch(() => {});
   const tau = sel("swTau", [["1", "τ = 1：零状态 ARL（论文常用）"], ["sim", "沿用“模拟”页的 τ：条件 CED（τ 前没有误报的运行）"],
                             ["cyclic", "沿用“模拟”页的 τ：循环稳态（τ 前误报后重置继续）"]], "1");

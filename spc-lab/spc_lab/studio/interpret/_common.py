@@ -263,3 +263,51 @@ def angles(b: "_B", conclusion: tuple, basis: List[tuple], alt_keys: List[str], 
         b.alts(k, skip=-1)
     for zh, en in advice:
         b.add("next", zh, en)
+
+
+# ---------------------------------------------------------------------- 英文解读里的图名
+def _name_pairs(obj: Any, out: Dict[str, str], depth: int = 0) -> None:
+    if depth > 6:
+        return
+    if isinstance(obj, dict):
+        zh, en = obj.get("display"), obj.get("display_en")
+        if isinstance(zh, str) and isinstance(en, str) and zh and en and zh != en:
+            out[zh] = en
+        for v in obj.values():
+            if isinstance(v, (dict, list)):
+                _name_pairs(v, out, depth + 1)
+    elif isinstance(obj, list):
+        for v in obj[:500]:
+            _name_pairs(v, out, depth + 1)
+
+
+def english_names(interp: Dict[str, Any], result: Dict[str, Any]) -> Dict[str, Any]:
+    """解读的英文那份里，把中文界面的图名（display）换成英文界面的图名（display_en）。
+    各解读规则按 display 写图名（中英两份共用一个名字），这里统一换，英文界面就不会夹着“自定义神经网络控制图（结构编辑器）”。"""
+    pairs: Dict[str, str] = {}
+    _name_pairs(result, pairs)
+    if not pairs or not isinstance(interp, dict) or not isinstance(interp.get("en"), dict):
+        return interp
+    keys = sorted(pairs, key=len, reverse=True)
+
+    def fix(s: Any) -> Any:
+        if isinstance(s, str):
+            for k in keys:
+                if k in s:
+                    s = s.replace(k, pairs[k])
+            return s
+        if isinstance(s, list):
+            return [fix(x) for x in s]
+        return s
+    interp["en"] = {k: fix(v) for k, v in interp["en"].items()}
+    return interp
+
+
+def with_english_names(fn):
+    """装饰解读函数：输出的英文解读里用英文图名。"""
+    import functools
+
+    @functools.wraps(fn)
+    def run(r, *a, **kw):
+        return english_names(fn(r, *a, **kw), r)
+    return run

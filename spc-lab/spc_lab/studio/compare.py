@@ -175,7 +175,7 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("定位方法须为 conditional 或 marginal")
     horizon = int(max(20 * target, 2000))
 
-    from .phase1_api import _display
+    from .phase1_api import _display, display_names
     rows, oc_raw, failed, ok_charts = [], [], [], []
     hs_raw = []
     for ci, chart in enumerate(charts):
@@ -184,7 +184,7 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
         try:
             cal = calibrate_h(process, chart, target, n_cal, horizon, seed, ci)
         except (RuntimeError, ValueError) as e:     # 一张图失败（如目标不可达）不影响其他图
-            failed.append({"name": chart.label(), "display": _display(chart), "error": str(e),
+            failed.append({"name": chart.label(), **display_names(chart), "error": str(e),
                            "info": getattr(e, "info", None)})
             continue
         ok_charts.append(chart)
@@ -201,7 +201,7 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
             raws.append(r)
             oc.append({"delta": fault.delta, **_rl_metrics(r, window)})
         oc_raw.append(raws)
-        rows.append({"name": chart.label(), "display": _display(chart), "h": _r(h), "arl0": _r(ics["restricted_mean"]), "arl0_mcse": _r(ics["mcse"]),
+        rows.append({"name": chart.label(), **display_names(chart), "h": _r(h), "arl0": _r(ics["restricted_mean"]), "arl0_mcse": _r(ics["mcse"]),
                      "arl0_ratio": _r(ics["restricted_mean"] / target), "status": status,
                      "false_alarm_rate": _r(1.0 / ics["restricted_mean"]) if ics["restricted_mean"] else None,
                      "p_false_in_window": _r(p_fa_window), "ic_censored": _r(ics["censored"]), "oc": oc})
@@ -658,7 +658,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     else:
         M, R1 = None, None
 
-    from .phase1_api import _display
+    from .phase1_api import _display, display_names
     rows, stats_out = [], []
     for ci, chart in enumerate(charts):
         jobctl.check()
@@ -730,7 +730,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         n_det, n_hit = len(det), int(alarm[oc_idx].sum()) if oc_idx.size else 0
         delays = [s["delay"] for s in det]
         rnd = lambda ci_: [_r(ci_[0]), _r(ci_[1])] if ci_ else None
-        rows.append({"name": chart.label(), "display": _display(chart), "h": _r(h),
+        rows.append({"name": chart.label(), **display_names(chart), "h": _r(h),
                      "calibration_arl0": _r(cal.get("calibration_arl0")),
                      "calibration_mcse": _r(cal.get("calibration_mcse")),
                      "ml_train_rows": cal.get("ml_train_rows"), "ml_holdout_rows": cal.get("ml_holdout_rows"),
@@ -749,7 +749,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                      "median_delay": _r(np.median([s["delay"] for s in det])) if det else None,
                      "segments": seg_rows[:200], "localization": loc})
         stride = max(1, n // 2000)
-        stats_out.append({"name": chart.label(), "display": _display(chart), "h": _r(h), "stride": stride,
+        stats_out.append({"name": chart.label(), **display_names(chart), "h": _r(h), "stride": stride,
                           "stat": [_r(min(v, 1e9), 5) for v in st["stat"][::stride]],
                           "alarms": [int(i) for i in np.flatnonzero(alarm)][:2000]})
 

@@ -258,7 +258,7 @@ function renderTest(r, out) {
   const stName = (typeof LANG !== "undefined" && LANG === "en" && r.statistic.name_en) ? r.statistic.name_en : r.statistic.name;
   const rows = [[stName, r.statistic.value === null || r.statistic.value === undefined ? "—（无定义）" : r.statistic.value], ["p 值", r.p]];
   if (r.df !== undefined) rows.push(["自由度", Array.isArray(r.df) ? r.df.map(v => fmt(v, 2)).join("，") : fmt(r.df, 2)]);
-  if (r.estimate !== undefined) rows.push([r.estimate_label ? `估计值（${r.estimate_label}）` : "估计值", r.estimate]);
+  if (r.estimate !== undefined) rows.push([r.estimate_label ? zhEn(`估计值（${r.estimate_label}）`, `Estimate (${r.estimate_label_en || r.estimate_label})`) : "估计值", r.estimate]);
   if (r.ci && !(r.ci[0] === null && r.ci[1] === null)) {
     // 单侧界：另一端用参数的取值范围（比例为 0 / 1，比例差为 −1 / 1，标准差为 0），不写 −∞
     const rg = r.param_range || [null, null];
@@ -280,11 +280,11 @@ function renderTest(r, out) {
   if (inp.event) rows.push(["事件", inp.event]);
   if (Array.isArray(inp.event_counts) && inp.event_counts.length)
     rows.push(["事件数 / 有效个数", inp.event_counts.map(c => `${c[0]} / ${c[1]}`).join("；")]);
-  if (inp.data && inp.data.text_zh) rows.push(["数据", inp.data.text_zh]);
+  if (inp.data && inp.data.text_zh) rows.push(["数据", pickLang(inp.data, "text_zh")]);
   const sc = table(["项目", "值"], rows); sc.classList.add("an-scalars");
   out.append(sc);
   out.append(el("p", {}, verdict(r.p, 1 - (r.conf > 0.5 && r.conf < 1 ? r.conf : 0.95))));
-  out.append(el("p", {}, r.hypothesis));
+  out.append(el("p", {}, pickLang(r, "hypothesis")));
   const g = groupDetailTable(r);
   if (g) { out.append(el("h3", { class: "small" }, `各组明细（${g.querySelectorAll("tr").length - 1} 组）`)); out.append(g); }
   if (Array.isArray(r.games_howell) && r.games_howell.length) {
