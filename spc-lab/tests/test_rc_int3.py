@@ -421,5 +421,16 @@ class NotebookFlashAfterRender(unittest.TestCase):
         self.assertIn('function flash(t, err) { setMsg($("nbListMsg") || listMsg, t, err); }', src)
 
 
+# ---------------------------------------------------------------- B16 g2 H109：X̄-R / X̄-S 估计值表和提示里的“一阶自相关”要写明是子组均值的
+class CcLag1LabelSubgroups(unittest.TestCase):
+    def test_label_and_hint(self):
+        from tests.fix2_js import STATIC
+        cc = (STATIC / "cc.js").read_text("utf-8")
+        i18n = (STATIC / "i18n.js").read_text("utf-8")
+        self.assertIn('add(ccUnit(r) === "子组" ? "子组均值的一阶自相关" : "一阶自相关", e.lag1)', cc)
+        self.assertIn('"子组均值的一阶自相关":', i18n)
+        self.assertIn('${sub ? "子组均值" : "数据"}有明显自相关', cc)
+
+
 if __name__ == "__main__":
     unittest.main()
