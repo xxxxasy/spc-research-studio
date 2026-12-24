@@ -1,0 +1,60 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 100 items / 76 deselected / 24 selected
+
+tests_e2e/test_g1_causal.py::test_causal_templates_and_generation PASSED [  4%]
+tests_e2e/test_g1_causal.py::test_causal_graph_editing PASSED            [  8%]
+tests_e2e/test_g1_data.py::test_import_dialog_and_files PASSED           [ 12%]
+tests_e2e/test_g1_data.py::test_simulate_dataset PASSED                  [ 16%]
+tests_e2e/test_g1_data.py::test_dataset_list_preview_transform PASSED    [ 20%]
+tests_e2e/test_g1_data.py::test_memory_cap PASSED                        [ 25%]
+tests_e2e/test_g1_data.py::test_health_check PASSED                      [ 29%]
+tests_e2e/test_g1_data.py::test_struct_presets PASSED                    [ 33%]
+tests_e2e/test_g1_data.py::test_data_page_english_and_widths PASSED      [ 37%]
+tests_e2e/test_g1_global.py::test_sidebar_every_entry PASSED             [ 41%]
+tests_e2e/test_g1_global.py::test_topbar_menus PASSED                    [ 45%]
+tests_e2e/test_g1_global.py::test_palette_theme_keys PASSED              [ 50%]
+tests_e2e/test_g1_global.py::test_first_run_tour_and_update_ask PASSED   [ 54%]
+tests_e2e/test_g1_global.py::test_language_switch_global PASSED          [ 58%]
+tests_e2e/test_g1_home.py::test_home_cards_and_modules PASSED            [ 62%]
+tests_e2e/test_g1_home.py::test_home_layout_widths[1440] PASSED          [ 66%]
+tests_e2e/test_g1_home.py::test_home_layout_widths[1000] PASSED          [ 70%]
+tests_e2e/test_g1_home.py::test_home_layout_widths[760] PASSED           [ 75%]
+tests_e2e/test_g1_home.py::test_home_english PASSED                      [ 79%]
+tests_e2e/test_g1_home.py::test_module_guide_card PASSED                 [ 83%]
+tests_e2e/test_g1_overlays.py::test_shared_result_widgets PASSED         [ 87%]
+tests_e2e/test_g1_overlays.py::test_job_cancel PASSED                    [ 91%]
+tests_e2e/test_g1_overlays.py::test_ai_dock PASSED                       [ 95%]
+tests_e2e/test_g1_server.py::test_bad_requests_and_limits PASSED         [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g1_causal.py::test_causal_templates_and_generation
+PASSED tests_e2e/test_g1_causal.py::test_causal_graph_editing
+PASSED tests_e2e/test_g1_data.py::test_import_dialog_and_files
+PASSED tests_e2e/test_g1_data.py::test_simulate_dataset
+PASSED tests_e2e/test_g1_data.py::test_dataset_list_preview_transform
+PASSED tests_e2e/test_g1_data.py::test_memory_cap
+PASSED tests_e2e/test_g1_data.py::test_health_check
+PASSED tests_e2e/test_g1_data.py::test_struct_presets
+PASSED tests_e2e/test_g1_data.py::test_data_page_english_and_widths
+PASSED tests_e2e/test_g1_global.py::test_sidebar_every_entry
+PASSED tests_e2e/test_g1_global.py::test_topbar_menus
+PASSED tests_e2e/test_g1_global.py::test_palette_theme_keys
+PASSED tests_e2e/test_g1_global.py::test_first_run_tour_and_update_ask
+PASSED tests_e2e/test_g1_global.py::test_language_switch_global
+PASSED tests_e2e/test_g1_home.py::test_home_cards_and_modules
+PASSED tests_e2e/test_g1_home.py::test_home_layout_widths[1440]
+PASSED tests_e2e/test_g1_home.py::test_home_layout_widths[1000]
+PASSED tests_e2e/test_g1_home.py::test_home_layout_widths[760]
+PASSED tests_e2e/test_g1_home.py::test_home_english
+PASSED tests_e2e/test_g1_home.py::test_module_guide_card
+PASSED tests_e2e/test_g1_overlays.py::test_shared_result_widgets
+PASSED tests_e2e/test_g1_overlays.py::test_job_cancel
+PASSED tests_e2e/test_g1_overlays.py::test_ai_dock
+PASSED tests_e2e/test_g1_server.py::test_bad_requests_and_limits
+================ 24 passed, 76 deselected in 577.03s (0:09:37) =================

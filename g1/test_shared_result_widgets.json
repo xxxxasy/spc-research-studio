@@ -1,0 +1,513 @@
+{
+ "nodeid": "test_g1_overlays.py::test_shared_result_widgets",
+ "name": "test_shared_result_widgets",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "第一次打开质量控制图页",
+   "want": "结果区写“还没有结果”，有“用内置数据试一下”按钮",
+   "actual": "还没有结果\n用内置数据试一下",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--01-空状态.png",
+   "t": "15:32:46"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "点“用内置数据试一下”",
+   "want": "用当前选中的数据画出控制图、空状态提示消失",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--01-空状态.png",
+   "t": "15:32:46"
+  },
+  {
+   "ids": [
+    "F0061"
+   ],
+   "step": "页首“这是做什么的、什么时候用、怎么填”",
+   "want": "展开后有三段说明",
+   "actual": "这是做什么的、什么时候用、怎么填\n\n这是做什么的：用真实或模拟数据画经典控制图（I-MR、X̄-R、P、U 等），自动套用判异规则并给出解读。\n\n什么时候用：要看一个过程现在是否受控，或者在论文实证里展示第一阶段的控制图。\n\n怎么填：选数据",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--01-空状态.png",
+   "t": "15:32:46"
+  },
+  {
+   "ids": [
+    "H328"
+   ],
+   "step": "画完 I-MR 图后结果上方的“本结果”说明",
+   "want": "写出数据集名称、列“直径”和图的种类",
+   "actual": "本结果：E2E-g1-共用部件-直径 · 直径 · I-MR 图（单值-移动极差）",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--01-空状态.png",
+   "t": "15:32:47"
+  },
+  {
+   "ids": [
+    "F0059"
+   ],
+   "step": "结果下面的智能解读",
+   "want": "有结论、判断依据，写“按计算结果套用固定规则生成，不联网”",
+   "actual": "智能解读\n需注意\n按计算结果套用固定规则生成，不联网\n判断依据\n单值图套用的判异规则：1. 1 个点落在 3σ 控制限外；2. 连续 8 点落在中心线同一侧；5. 3 点中有 2 点落在同侧 2σ 外；6. 5 点中有 4 点落在同侧 1σ",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--01-空状态.png",
+   "t": "15:32:47"
+  },
+  {
+   "ids": [
+    "F0059",
+    "H322"
+   ],
+   "step": "没设 AI 服务时点“AI 增强解读”",
+   "want": "说清楚要先在“AI 助手”页设置（中文，不露英文异常）",
+   "actual": "连不上 AI 服务（对方拒绝连接：接口地址或端口不对，或者本机的 AI 服务没有启动）。请检查网络和接口地址；本机服务请确认已经启动。",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--01-空状态.png",
+   "t": "15:32:49"
+  },
+  {
+   "ids": [
+    "F0059"
+   ],
+   "step": "设好（模拟的）AI 服务后点“AI 增强解读”",
+   "want": "显示 AI 写的解读，下面提醒核对数字",
+   "actual": "模拟解读：这是模拟的 AI 增强解读，只用于测试。",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--02-AI增强解读.png",
+   "t": "15:32:49"
+  },
+  {
+   "ids": [
+    "F0059"
+   ],
+   "step": "发给 AI 的内容",
+   "want": "带着这次结果的数字（CL / 中心线等），不带完整的原始数据数组",
+   "actual": "请求 3692 字符；开头 {\"model\": \"fake-model\", \"messages\": [{\"role\": \"system\", \"content\": \"你为一位研究统计过程控制（SPC）的研究者解读控制台刚算出的一个结果。用中文，先给一句结论，再分“是否达标”“注意事项”“下一步建议”三小段，总共不超过 300 字。\\n必须遵守：只使用下面 JSON 里出现的数字，不要编造或估算新数字；JSON 里的 rule_",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--02-AI增强解读.png",
+   "t": "15:32:49"
+  },
+  {
+   "ids": [
+    "F0060"
+   ],
+   "step": "AI 解读右上角的 ×（通用小图标按钮）",
+   "want": "AI 解读收起",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--02-AI增强解读.png",
+   "t": "15:32:49"
+  },
+  {
+   "ids": [
+    "H317"
+   ],
+   "step": "同一张图连续重画 5 次，数 document 上的 langchange 监听器",
+   "want": "个数不随重画增加（旧结果的监听器要去掉）",
+   "actual": "重画前 30 个，重画后 30 个",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--02-AI增强解读.png",
+   "t": "15:32:53"
+  },
+  {
+   "ids": [
+    "F0059"
+   ],
+   "step": "图「I-MR 单值图」导出 ▾ → SVG",
+   "want": "下载一个完整的 SVG 文件",
+   "actual": "test_shared_result_widgets--IMR-svg--单值图.svg，39276 字符，开头 '<svg viewBox=\"0 -20 872 298\" role=\"img\" '",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--02-AI增强解读.png",
+   "t": "15:32:54"
+  },
+  {
+   "ids": [
+    "F0059"
+   ],
+   "step": "图「I-MR 单值图」导出 ▾ → PNG · 300 dpi",
+   "want": "下载 PNG，文件里记的分辨率是 300 dpi，宽度 ≥ 600 像素",
+   "actual": "test_shared_result_widgets--IMR-png--单值图_300dpi.png：{'png': True, 'w': 2150, 'h': 735, 'dpi': 300}",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--02-AI增强解读.png",
+   "t": "15:32:54"
+  },
+  {
+   "ids": [
+    "F0047"
+   ],
+   "step": "点“＋ 加入分析记录”",
+   "want": "按钮短暂变成“已记录 ✓”或右下角提示“已加入分析记录（共 1 条）”，顶栏徽标 1",
+   "actual": "按钮：＋ 加入分析记录，提示：已加入分析记录（共 1 条）\n打开，徽标：1",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--02-AI增强解读.png",
+   "t": "15:32:57"
+  },
+  {
+   "ids": [
+    "H326",
+    "H373"
+   ],
+   "step": "右下角“已加入分析记录”提示和“问 AI”按钮",
+   "want": "互不遮挡",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:32:57"
+  },
+  {
+   "ids": [
+    "F0058"
+   ],
+   "step": "提示里点“打开”",
+   "want": "打开分析记录抽屉，有 1 张卡片",
+   "actual": "抽屉可见=True",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:32:57"
+  },
+  {
+   "ids": [
+    "F0050"
+   ],
+   "step": "卡片里展开“参数 (N)”",
+   "want": "列出这次的设置：数据集、控制图 I-MR、数据列 直径",
+   "actual": "参数 (33)\n数据集\nE2E-g1-共用部件-直径（100 行）\n控制图\nI-MR 图（单值-移动极差）\n数据列\n直径 · 测量\n画图前的变换\n不变换\n点的标签列（可不选）\n（不用）\n判异规则\n西方电气 4 条（均值/单值图用规则 1、2、5、6；极差、标准差、计数型图只用其中的 1、2）\n规则 1\n是\n规则 1 的参数 k\n3\n规则 2\n是\n规则 2 的参数 n\n8\n规则 3\n否\n规则 3 的",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:32:57"
+  },
+  {
+   "ids": [
+    "F0051"
+   ],
+   "step": "卡片备注框",
+   "want": "提示“备注（送进报告时一起带上）”，写的字保存在浏览器里",
+   "actual": "备注（送进报告时一起带上）",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:32:58"
+  },
+  {
+   "ids": [
+    "F0052"
+   ],
+   "step": "点“改名”，输入新名字后回车",
+   "want": "卡片标题变成新名字",
+   "actual": "分析记录\n1\n全部收起\n清空\nE2E 改名后的记录\n质量控制图 · 质量控制图\n2026/12/24 23:32:54\n参数 (33)\n没有点超出控制限，但有非随机模式，最早在第 21 点（单值图）。",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:32:58"
+  },
+  {
+   "ids": [
+    "F0053"
+   ],
+   "step": "点“复制文字”",
+   "want": "剪贴板里是这张记录的标题、参数和备注",
+   "actual": "E2E 改名后的记录\n页面: 质量控制图 · 质量控制图\n时间: 2026/12/24 23:32:54\n\n参数:\n  数据集: E2E-g1-共用部件-直径（100 行）\n  控制图: I-MR 图（单值-移动极差）\n  数据列: 直径 · 测量\n  画图前的变换: 不变换\n  点的标签列（可不选）: （不用）\n  ",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:32:59"
+  },
+  {
+   "ids": [
+    "F0048"
+   ],
+   "step": "记录里图旁的“复制图片”",
+   "want": "按钮写“已复制 ✓”（或窗口不能复制图片时改为下载 PNG 并说明）",
+   "actual": "对话框：[]",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:33:00"
+  },
+  {
+   "ids": [
+    "F0049"
+   ],
+   "step": "记录里图旁的“PNG”",
+   "want": "下载 PNG 图片",
+   "actual": "test_shared_result_widgets--分析记录PNG--a单值图.png {'png': True, 'w': 1890, 'h': 646, 'dpi': 300}",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:33:00"
+  },
+  {
+   "ids": [
+    "F0054"
+   ],
+   "step": "点“送进报告”",
+   "want": "按钮变成“已送进报告 ✓”，侧栏“报告与项目”出现数字",
+   "actual": "报告徽标：1",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:33:01"
+  },
+  {
+   "ids": [
+    "F0079"
+   ],
+   "step": "抽屉里按 Esc（焦点不在输入框）",
+   "want": "抽屉关掉",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:33:01"
+  },
+  {
+   "ids": [
+    "F0056"
+   ],
+   "step": "抽屉里点“全部收起”",
+   "want": "所有卡片只剩标题，按钮变成“全部展开”",
+   "actual": "2 张卡片",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:33:01"
+  },
+  {
+   "ids": [
+    "F0055"
+   ],
+   "step": "点一张卡片的“删除”（确认框点确定）",
+   "want": "少一张",
+   "actual": "删前 2 张，删后 1 张；确认框：['confirm: 删除这张记录？']",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:33:02"
+  },
+  {
+   "ids": [
+    "F0057"
+   ],
+   "step": "点“清空”（确认框点确定）",
+   "want": "一张不剩，显示“还没有记录…”，顶栏徽标消失",
+   "actual": "分析记录\n0\n\n还没有记录。在各分析页的结果上方点“＋ 加入分析记录”，这次结果（图、表、智能解读和参数）就会收在这里，可以写备注、复制，或送进报告。",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:33:02"
+  },
+  {
+   "ids": [
+    "F0079"
+   ],
+   "step": "按 Ctrl+Shift+L",
+   "want": "分析记录抽屉关上又打开都行（快捷键有效）",
+   "actual": "抽屉可见=True",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:33:03"
+  },
+  {
+   "ids": [
+    "H324"
+   ],
+   "step": "点“＋ 加入报告”",
+   "want": "按钮写“已加入报告”",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:33:03"
+  },
+  {
+   "ids": [
+    "F0083"
+   ],
+   "step": "左侧设置下“自动重算”勾选框",
+   "want": "可以取消（取消后改参数不自动重算）",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--03-分析记录提示.png",
+   "t": "15:33:03"
+  },
+  {
+   "ids": [
+    "H314"
+   ],
+   "step": "画完图后换数据列（不重算）",
+   "want": "结果变灰并写“旧结果”，“加入报告”“加入分析记录”不能点",
+   "actual": "旧结果提示 1，加入报告禁用=True，分析记录禁用=True",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--04-旧结果.png",
+   "t": "15:33:04"
+  },
+  {
+   "ids": [
+    "H325"
+   ],
+   "step": "结果是旧的时点“一键导出本页全部图表和数据”",
+   "want": "旧的图和表不打包，并说清是因为结果是旧的",
+   "actual": "提示：这一页的结果都是旧的（参数改过还没重算，或这次没算成）：先重算，再导出；zip 里：[]",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--04-旧结果.png",
+   "t": "15:35:04"
+  },
+  {
+   "ids": [
+    "F0065"
+   ],
+   "step": "旧结果提示条上点“点这里重算”",
+   "want": "按新设置重算，旧结果提示消失",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--04-旧结果.png",
+   "t": "15:35:06"
+  },
+  {
+   "ids": [
+    "F0059"
+   ],
+   "step": "点“一键导出本页全部图表和数据”（结果是新的）",
+   "want": "zip 里有每张图的 SVG、PNG，表格 CSV，以及 README / 设置",
+   "actual": "['README.txt', 'figures/01_单值图.svg', 'figures/01_单值图_300dpi.png', 'figures/01_单值图.pdf', 'figures/02_移动极差图.svg', 'figures/02_移动极差图_300dpi.png', 'figures/02_移动极差图.pdf', 'figures/03_单值的分布与控制限.svg', 'figures/03_单值的分布与控制限_300dpi.png', 'figures/03_单值的分布与控制限.pdf', 'figures/04_每条规则在哪些点触发.svg', 'figures/04_每条规则在哪些点触发_300dpi.png', 'figures/04_每条规则在哪些点触发.pdf', 'tables/01_I-MR_图（单值-移动极差）：零件号.csv', 'tables/02_I-MR_图（单值-移动极差）：零件号.csv', 'params.json']",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--04-旧结果.png",
+   "t": "15:35:07"
+  },
+  {
+   "ids": [
+    "F0081"
+   ],
+   "step": "点控制图旁的“更换”",
+   "want": "弹出卡片选择器，搜索框提示“搜索控制图，例如 EWMA、多元、不合格”",
+   "actual": "搜索控制图，例如 EWMA、多元、不合格",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--04-旧结果.png",
+   "t": "15:35:07"
+  },
+  {
+   "ids": [
+    "H312"
+   ],
+   "step": "控制图卡片选择器的位置",
+   "want": "整个面板在窗口里（不伸出右边或下边）",
+   "actual": "{'x': 264, 'y': 486.546875, 'width': 560, 'height': 298.15625}，窗口 1600×1000",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--05-卡片选择器.png",
+   "t": "15:35:07"
+  },
+  {
+   "ids": [
+    "F0082"
+   ],
+   "step": "点分组“计量型（单值）”",
+   "want": "只列这一组的卡片",
+   "actual": "列出的分组：['计量型（单值）']",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--05-卡片选择器.png",
+   "t": "15:35:07"
+  },
+  {
+   "ids": [
+    "F0082"
+   ],
+   "step": "点“全部”",
+   "want": "所有分组都列出来",
+   "actual": "8 组 ['计量型（单值）', '计量型（子组）', '时间加权（小偏移）', '计数型', '稀有事件', '多元（子组）', '非参数（不要求正态）', '其他']，分组按钮 8 个 ['全部', '计量型（单值）', '计量型（子组）', '时间加权（小偏移）', '计数型', '稀有事件', '多元（子组）', '非参数（不要求正态）', '其他']",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--06-卡片选择器-全部.png",
+   "t": "15:35:07"
+  },
+  {
+   "ids": [
+    "F0081"
+   ],
+   "step": "搜索“EWMA”",
+   "want": "只剩名字里有 EWMA 的卡片",
+   "actual": "['EWMA 图']",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--06-卡片选择器-全部.png",
+   "t": "15:35:07"
+  },
+  {
+   "ids": [
+    "F0081"
+   ],
+   "step": "搜一个不存在的词",
+   "want": "显示“没有找到匹配的项目”",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--06-卡片选择器-全部.png",
+   "t": "15:35:07"
+  },
+  {
+   "ids": [
+    "F0081"
+   ],
+   "step": "按 Esc",
+   "want": "选择器关掉，原来的图不变",
+   "actual": "I-MR 图\n单值-移动极差\n更换",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--06-卡片选择器-全部.png",
+   "t": "15:35:07"
+  },
+  {
+   "ids": [
+    "H327"
+   ],
+   "step": "左栏“收起左侧设置”按钮",
+   "want": "不和第一个面板的标题、折叠箭头重叠",
+   "actual": "和标题相交 0 px²，和折叠箭头相交 0 px²",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--07-收起设置按钮.png",
+   "t": "15:35:08"
+  },
+  {
+   "ids": [
+    "F0083"
+   ],
+   "step": "点“收起左侧设置”",
+   "want": "左栏收起，结果区变宽，按钮提示改成“展开左侧设置”",
+   "actual": "aria-label=展开左侧设置",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--08-左栏收起.png",
+   "t": "15:35:08"
+  },
+  {
+   "ids": [
+    "F0083"
+   ],
+   "step": "收起后刷新",
+   "want": "仍是收起的",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--08-左栏收起.png",
+   "t": "15:35:08"
+  },
+  {
+   "ids": [
+    "F0083"
+   ],
+   "step": "按 Ctrl+\\",
+   "want": "左栏展开",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_shared_result_widgets--08-左栏收起.png",
+   "t": "15:35:08"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_shared_result_widgets--01-空状态.png",
+  "test_shared_result_widgets--02-AI增强解读.png",
+  "test_shared_result_widgets--03-分析记录提示.png",
+  "test_shared_result_widgets--04-旧结果.png",
+  "test_shared_result_widgets--05-卡片选择器.png",
+  "test_shared_result_widgets--06-卡片选择器-全部.png",
+  "test_shared_result_widgets--07-收起设置按钮.png",
+  "test_shared_result_widgets--08-左栏收起.png"
+ ],
+ "notes": [
+  "一键导出-旧结果：没有下载：Page.expect_download: Timeout 120000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n==========================="
+ ],
+ "dialogs": [
+  "confirm: 删除这张记录？",
+  "confirm: 清空分析记录里的全部卡片？",
+  "beforeunload: "
+ ]
+}
