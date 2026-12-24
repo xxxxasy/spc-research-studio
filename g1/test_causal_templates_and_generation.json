@@ -1,0 +1,438 @@
+{
+ "nodeid": "test_g1_causal.py::test_causal_templates_and_generation",
+ "name": "test_causal_templates_and_generation",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0190",
+    "F0191"
+   ],
+   "step": "“模板”下拉框",
+   "want": "有 链式、分叉、汇合、带反馈的动态过程、化工过程（CSTR）和“自己写方程”",
+   "actual": "[['', '（自己写方程）'], ['chain', '链式 · 静态'], ['fork', '分叉（共同原因） · 静态'], ['collider', '汇合（对撞） · 静态'], ['feedback', '带反馈的动态过程 · 动态'], ['chemical', '化工过程简化例（CSTR） · 动态']]",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--01-因果页-打开.png",
+   "t": "17:28:11"
+  },
+  {
+   "ids": [
+    "F0190",
+    "F0209"
+   ],
+   "step": "模板选“chain”",
+   "want": "方程填进文本框，图上 4 个变量，标出静态 / 动态，右边出实时预览",
+   "actual": "变量 ['x1', 'x2', 'x3', 'x4']；静态 SEM 全部线性 4 个变量，3 条因果边；预览图 1 张",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--01-因果页-打开.png",
+   "t": "17:28:12"
+  },
+  {
+   "ids": [
+    "F0190",
+    "F0209"
+   ],
+   "step": "模板选“fork”",
+   "want": "方程填进文本框，图上 4 个变量，标出静态 / 动态，右边出实时预览",
+   "actual": "变量 ['x1', 'x2', 'x3', 'x4']；静态 SEM 全部线性 4 个变量，3 条因果边；预览图 1 张",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--01-因果页-打开.png",
+   "t": "17:28:14"
+  },
+  {
+   "ids": [
+    "F0190",
+    "F0209"
+   ],
+   "step": "模板选“collider”",
+   "want": "方程填进文本框，图上 4 个变量，标出静态 / 动态，右边出实时预览",
+   "actual": "变量 ['x1', 'x2', 'x3', 'x4']；静态 SEM 全部线性 4 个变量，3 条因果边；预览图 1 张",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--01-因果页-打开.png",
+   "t": "17:28:15"
+  },
+  {
+   "ids": [
+    "F0190",
+    "F0209"
+   ],
+   "step": "模板选“feedback”",
+   "want": "方程填进文本框，图上 3 个变量，标出静态 / 动态，右边出实时预览",
+   "actual": "变量 ['x1', 'x2', 'x3']；动态 SEM（最大滞后 1 期） 全部线性 3 个变量，6 条因果边；预览图 1 张",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--01-因果页-打开.png",
+   "t": "17:28:17"
+  },
+  {
+   "ids": [
+    "F0190",
+    "F0209"
+   ],
+   "step": "模板选“chemical”",
+   "want": "方程填进文本框，图上 6 个变量，标出静态 / 动态，右边出实时预览",
+   "actual": "变量 ['F', 'Tin', 'Tc', 'T', 'C', 'Q']；动态 SEM（最大滞后 1 期） 含非线性项 6 个变量，13 条因果边；预览图 1 张",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--01-因果页-打开.png",
+   "t": "17:28:18"
+  },
+  {
+   "ids": [
+    "F0194"
+   ],
+   "step": "点“写法说明”",
+   "want": "展开写法（滞后 [t-k]、函数、噪声分布、最多 30 个变量）",
+   "actual": "写法说明\nx2 = 0.8*x1 + e2：x1 → x2 的线性因果效应 0.8，e2 是 x2 自己的噪声（也可写 e 或 e_x2）。\nx3 = 0.5*",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:19"
+  },
+  {
+   "ids": [
+    "F0200",
+    "F0201",
+    "F0202",
+    "F0203"
+   ],
+   "step": "链式模板自带的故障",
+   "want": "根因 x2、均值偏移、δ=2、τ=150",
+   "actual": "x2 / mean_shift / 2 / 150",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:20"
+  },
+  {
+   "ids": [
+    "F0209"
+   ],
+   "step": "实时预览上方的说明",
+   "want": "写“生成顺序：x1 → x2 → x3 → x4”和故障标签：根因 x2，受影响 x2、x3、x4（t=150）",
+   "actual": "生成顺序：x1 → x2 → x3 → x4。静态模型按此顺序依次代入方程，各期相互独立。\n故障标签：根因 x2，τ=150；受影响变量及开始时刻：x2（t=150）、x3（t=150）、x4（t=150）。",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:20"
+  },
+  {
+   "ids": [
+    "H034"
+   ],
+   "step": "因果图上的根因",
+   "want": "x2 标成根因（红）、x3 / x4 标“τ”（受影响），x1 不标",
+   "actual": "x2 节点文字 ['x2', '根因 τ']",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:20"
+  },
+  {
+   "ids": [
+    "F0210",
+    "F0195",
+    "F0196",
+    "F0197",
+    "F0207",
+    "F0208"
+   ],
+   "step": "样本量 2000、种子 1、名称“E2E-g1-链式”，点“生成数据集”",
+   "want": "提示“已存为数据集「E2E-g1-链式」（2000 行）……标签列 fault、fault_type、root_cause、affected”",
+   "actual": "已存为数据集「E2E-g1-链式」（2000 行）。除各变量外还有标签列：fault（0/1）、fault_type、root_cause、affected；方程、故障和种子记在数据集说明里，可精确重现。",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:21"
+  },
+  {
+   "ids": [
+    "F0210",
+    "H034"
+   ],
+   "step": "导出后用 numpy 做回归（x2 ~ x1 + 阶跃，x3 ~ x2 + 阶跃，x4 ~ x3 + 阶跃）",
+   "want": "系数都 ≈ 0.8；x2 在 τ=150 起多出 ≈ 2（δ × 噪声标准差 1）；x3、x4 没有额外阶跃（故障只经 x2 传下去）；x1 不变",
+   "actual": "x2: b=0.771 阶跃=1.961；x3: b=0.806 阶跃=-0.068；x4: b=0.784 阶跃=-0.043；x1 前后均值差 0.066",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:21"
+  },
+  {
+   "ids": [
+    "F0210"
+   ],
+   "step": "标签列",
+   "want": "fault：第 1–149 行 0、第 150 行起 1；root_cause 故障后是 x2；affected 列出 x2、x3、x4，不含 x1",
+   "actual": "fault 和阶跃一致=True；affected=“x2,x3,x4”；fault_type=“mean_shift”",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:21"
+  },
+  {
+   "ids": [
+    "F0206"
+   ],
+   "step": "“故障方式”选“传感器故障”",
+   "want": "说明里写“传感器故障不进入方程，因此不向下游传播”，受影响的只有 x2",
+   "actual": "生成顺序：x1 → x2 → x3 → x4。静态模型按此顺序依次代入方程，各期相互独立。\n故障标签：根因 x2，τ=150；受影响变量及开始时刻：x2（t=150）。传感器故障不进入方程，因此不向下游传播。",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:22"
+  },
+  {
+   "ids": [
+    "F0206"
+   ],
+   "step": "传感器故障 δ=2：导出后看 x2、x3 在 τ 前后的均值差",
+   "want": "x2 观测值高出 ≈ 2，x3 均值不变（|差| < 0.35）",
+   "actual": "x2 差 2.011，x3 差 -0.047",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:23"
+  },
+  {
+   "ids": [
+    "F0204"
+   ],
+   "step": "故障类型选“渐进漂移”",
+   "want": "出现“漂移周期（δ 每过这么多期增加一倍）”框，尖峰概率框藏起来",
+   "actual": "漂移周期（δ 每过这么多期增加一倍）",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:24"
+  },
+  {
+   "ids": [
+    "F0205"
+   ],
+   "step": "故障类型选“尖峰”",
+   "want": "出现“尖峰概率”框",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:24"
+  },
+  {
+   "ids": [
+    "F0205",
+    "H322"
+   ],
+   "step": "尖峰概率填 1.5 再生成",
+   "want": "不生成，说“尖峰概率须在 (0, 1] 之间”（中文）",
+   "actual": "尖峰概率须在 (0, 1] 之间",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:25"
+  },
+  {
+   "ids": [
+    "F0202"
+   ],
+   "step": "故障类型选“方差放大”",
+   "want": "δ 的说明换成“δ（噪声方差变为 1+δ 倍）”",
+   "actual": "δ（噪声方差变为 1+δ 倍）",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:25"
+  },
+  {
+   "ids": [
+    "F0203",
+    "H322"
+   ],
+   "step": "τ 填 5000（样本量 1000）",
+   "want": "不生成，说“τ 须在 1–1000 之间”",
+   "actual": "τ 须在 1–1000 之间",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:26"
+  },
+  {
+   "ids": [
+    "F0203",
+    "H315",
+    "H323"
+   ],
+   "step": "τ 空着点“生成数据集”",
+   "want": "说“请填写‘τ…’”，贴在 τ 框旁，不悄悄用默认值",
+   "actual": "请填写“τ”；框旁 ['请填写“τ”']",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:26"
+  },
+  {
+   "ids": [
+    "F0196",
+    "H322"
+   ],
+   "step": "样本量填 5",
+   "want": "不生成，说清样本量范围",
+   "actual": "n 须在 10–10 万 之间",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:26"
+  },
+  {
+   "ids": [
+    "F0198",
+    "F0199",
+    "H322"
+   ],
+   "step": "预热期填 -3",
+   "want": "不生成，说清预热期须 ≥ 0",
+   "actual": "预热期须在 0–5000 之间",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:27"
+  },
+  {
+   "ids": [
+    "F0198"
+   ],
+   "step": "预热期框的说明",
+   "want": "写“动态模型先丢掉这么多期再保留 n 期……”",
+   "actual": "动态模型先丢掉这么多期再保留 n 期，消除初值影响；静态模型不需要预热",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:27"
+  },
+  {
+   "ids": [
+    "F0200"
+   ],
+   "step": "根因选“（不注入故障）”",
+   "want": "预览说明里不再有故障标签",
+   "actual": "生成顺序：x1 → x2 → x3 → x4。静态模型按此顺序依次代入方程，各期相互独立。",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:28"
+  },
+  {
+   "ids": [
+    "F0210"
+   ],
+   "step": "不注入故障时生成",
+   "want": "生成成功，fault 列全是 0",
+   "actual": "已存为数据集「E2E-g1-无故障因果」（300 行）。除各变量外还有标签列：fault（0/1）、fault_type、root_cause、affected；方程、故障和种子记在数据集说明里，可精",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:28"
+  },
+  {
+   "ids": [
+    "H034"
+   ],
+   "step": "带反馈模板（x2 → x3 滞后 1，x3 → x1 滞后 1）根因 x2、τ=150",
+   "want": "受影响变量的开始时刻：x2 t=150、x3 t=151、x1 t=152（按方程里的滞后自己推）",
+   "actual": "显示 {'x2': '150', 'x3': '151', 'x1': '152'}；全文 生成顺序：x1 → x2 → x3。动态模型逐期计算：每一期按此顺序依次代入方程（滞后项取前几期的值），先预热 200 期再保留。\n故障标签：根因 x2，τ=150；受影响变量及开始时刻：x2（t=150）、x3（t=151）、x1（t=152）。",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:30"
+  },
+  {
+   "ids": [
+    "F0210"
+   ],
+   "step": "反馈模板生成 2000 行后回归 x3[t] ~ x2[t-1] + x3[t-1]",
+   "want": "系数 ≈ 0.5、0.4（±0.06）",
+   "actual": "0.492, 0.417",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:31"
+  },
+  {
+   "ids": [
+    "F0210"
+   ],
+   "step": "反馈模板的 affected 列",
+   "want": "第 160 行以后列出 x1、x2、x3",
+   "actual": "{'x1,x2,x3'}",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:31"
+  },
+  {
+   "ids": [
+    "F0223"
+   ],
+   "step": "实时预览的时间序列图",
+   "want": "标题“各变量时间序列（预览 N 点，种子 …）”",
+   "actual": "各变量时间序列（预览 2000 点，种子 2）",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:31"
+  },
+  {
+   "ids": [
+    "F0223"
+   ],
+   "step": "图「各变量时间序列（预览 2000 点，种子 2）」导出 ▾ → SVG",
+   "want": "下载一个完整的 SVG 文件",
+   "actual": "test_causal_templates_and_generation--因果预览-svg--各变量时间序列（预览_2000_点，种子_2）.svg，75429 字符，开头 '<svg viewBox=\"0 0 760 262\" role=\"img\" xm'",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:31"
+  },
+  {
+   "ids": [
+    "F0223"
+   ],
+   "step": "图「各变量时间序列（预览 2000 点，种子 2）」导出 ▾ → PNG · 300 dpi",
+   "want": "下载 PNG，文件里记的分辨率是 300 dpi，宽度 ≥ 600 像素",
+   "actual": "test_causal_templates_and_generation--因果预览-png--各变量时间序列（预览_2000_点，种子_2）_300dpi.png：{'png': True, 'w': 2150, 'h': 741, 'dpi': 300}",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:32"
+  },
+  {
+   "ids": [
+    "F0214"
+   ],
+   "step": "图「因果图」导出 ▾ → SVG",
+   "want": "下载一个完整的 SVG 文件",
+   "actual": "test_causal_templates_and_generation--因果图-svg--因果图.svg，14118 字符，开头 '<svg viewBox=\"0 -10 760 270\" role=\"img\" '",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:33"
+  },
+  {
+   "ids": [
+    "F0214"
+   ],
+   "step": "图「因果图」导出 ▾ → PNG · 300 dpi",
+   "want": "下载 PNG，文件里记的分辨率是 300 dpi，宽度 ≥ 600 像素",
+   "actual": "test_causal_templates_and_generation--因果图-png--因果图_300dpi.png：{'png': True, 'w': 2150, 'h': 764, 'dpi': 300}",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:33"
+  },
+  {
+   "ids": [
+    "F0224",
+    "F0225"
+   ],
+   "step": "“故障前 / 故障后的相关矩阵”两张图的导出",
+   "want": "—",
+   "actual": "因果页实时预览里只有相关系数表 1 张；这两张图在数据集的结构视图里（structviz.js），本轮没有走到那里",
+   "status": "没测",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:33"
+  },
+  {
+   "ids": [
+    "F0193"
+   ],
+   "step": "刷新页面",
+   "want": "方程文本和模板选择保留（反馈模板）",
+   "actual": "feedback",
+   "status": "通过",
+   "shot": "test_causal_templates_and_generation--02-CSTR模板.png",
+   "t": "17:28:34"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_causal_templates_and_generation--01-因果页-打开.png",
+  "test_causal_templates_and_generation--02-CSTR模板.png"
+ ],
+ "notes": [
+  "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+ ],
+ "dialogs": [
+  "beforeunload: "
+ ]
+}

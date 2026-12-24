@@ -1,0 +1,151 @@
+{
+ "nodeid": "tests_e2e/test_g1_global.py::test_first_run_tour_and_update_ask",
+ "name": "test_first_run_tour_and_update_ask",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0068"
+   ],
+   "step": "全新安装第一次打开",
+   "want": "自动出现新手引导第 1 步“欢迎使用 SPC 科研控制台”",
+   "actual": "欢迎使用 SPC 科研控制台",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:47"
+  },
+  {
+   "ids": [
+    "H326"
+   ],
+   "step": "第一次打开时的两个弹层",
+   "want": "不互相盖住",
+   "actual": "更新询问可见=0；引导可见=True",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--01-第一次打开-引导和更新询问.png",
+   "t": "17:31:55"
+  },
+  {
+   "ids": [
+    "F0067"
+   ],
+   "step": "引导第 2 步点“上一步”",
+   "want": "回到第 1 步“欢迎…”",
+   "actual": "欢迎使用 SPC 科研控制台",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--01-第一次打开-引导和更新询问.png",
+   "t": "17:31:56"
+  },
+  {
+   "ids": [
+    "F0068"
+   ],
+   "step": "按 → 键",
+   "want": "到第 2 步“1 数据中心”，数据页打开",
+   "actual": "1 数据中心 / tab-data",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--01-第一次打开-引导和更新询问.png",
+   "t": "17:31:57"
+  },
+  {
+   "ids": [
+    "F0068"
+   ],
+   "step": "一路点“下一步”到“完成”",
+   "want": "每一步换到对应页面，最后引导关掉、记成看过",
+   "actual": "走过：[('1 数据中心', 'tab-data'), ('示例数据已经放进来了', 'tab-data'), ('2 方法设计', 'tab-method'), ('示例：一张 X̄-R 控制图', 'tab-cc'), ('3 仿真实验', 'tab-sim'), ('示例：一条带故障的模拟序列', 'tab-sim'), ('4 案例应用', 'tab-analysis'), ('真实数据集', 'tab-cases'), ('5 项目导出', 'tab-project'), ('随时保存', 'tab-project'), ('需要帮助时', 'tab-project')]；spc-tour-done=true",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--04-引导-6-4_案例应用.png",
+   "t": "17:32:08"
+  },
+  {
+   "ids": [
+    "F0068"
+   ],
+   "step": "引导里“示例：一张 X̄-R 控制图”这一步",
+   "want": "质量控制图页画出了示例图",
+   "actual": "#ccOut 里 svg 5 个",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--04-引导-6-4_案例应用.png",
+   "t": "17:32:08"
+  },
+  {
+   "ids": [
+    "F0070"
+   ],
+   "step": "“要自动检查更新吗？”里点“隐私与联网说明”",
+   "want": "打开隐私说明，写“自动检查更新：还没有决定（不会自动连）”",
+   "actual": "机 127.0.0.1 上运行，别的电脑连不进来。\n项目文件、数据、插件和设置只存在这台电脑上，除非你自己导出或发送。\n\n自动检查更新：还没有决定（不会自动连）",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--05-更新询问-隐私说明.png",
+   "t": "17:32:08"
+  },
+  {
+   "ids": [
+    "F0070"
+   ],
+   "step": "关掉隐私说明",
+   "want": "回到“要自动检查更新吗？”（询问还在，没被一起关掉）",
+   "actual": "询问可见=True",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--05-更新询问-隐私说明.png",
+   "t": "17:32:08"
+  },
+  {
+   "ids": [
+    "F0071"
+   ],
+   "step": "点“自动检查（每天最多一次）”",
+   "want": "询问关掉；服务器记成自动检查已打开",
+   "actual": "询问可见=False，update_auto=True",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--05-更新询问-隐私说明.png",
+   "t": "17:32:10"
+  },
+  {
+   "ids": [
+    "F0040"
+   ],
+   "step": "帮助 → 重新看新手引导",
+   "want": "引导从第 1 步重新出现",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--05-更新询问-隐私说明.png",
+   "t": "17:32:10"
+  },
+  {
+   "ids": [
+    "F0066"
+   ],
+   "step": "点“跳过引导”",
+   "want": "引导关掉",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--05-更新询问-隐私说明.png",
+   "t": "17:32:11"
+  },
+  {
+   "ids": [
+    "F0066"
+   ],
+   "step": "跳过后刷新",
+   "want": "不再自动出现引导",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_first_run_tour_and_update_ask--05-更新询问-隐私说明.png",
+   "t": "17:32:13"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_first_run_tour_and_update_ask--01-第一次打开-引导和更新询问.png",
+  "test_first_run_tour_and_update_ask--02-引导-2-2_方法设计.png",
+  "test_first_run_tour_and_update_ask--03-引导-4-3_仿真实验.png",
+  "test_first_run_tour_and_update_ask--04-引导-6-4_案例应用.png",
+  "test_first_run_tour_and_update_ask--05-更新询问-隐私说明.png",
+  "test_first_run_tour_and_update_ask--06-结束.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

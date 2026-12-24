@@ -1,0 +1,192 @@
+{
+ "nodeid": "test_g1_global.py::test_palette_theme_keys",
+ "name": "test_palette_theme_keys",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0078"
+   ],
+   "step": "点顶栏“搜索”",
+   "want": "打开命令面板，输入框有焦点",
+   "actual": "可见=True",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:40"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "命令面板输入框",
+   "want": "提示“搜索页面、方法、数据集或操作…”",
+   "actual": "搜索页面、方法、数据集或操作…",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:40"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "命令面板里输入“因果”",
+   "want": "第一条是“因果数据集”页",
+   "actual": "因果数据集",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:41"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "按 Enter",
+   "want": "打开因果数据集页、面板关掉",
+   "actual": "tab-causal",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:41"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "按 Ctrl+K",
+   "want": "打开命令面板",
+   "actual": "可见=True",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:41"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "搜“轴径”",
+   "want": "找到示例数据集“轴径”（类别：数据集）",
+   "actual": "['示例（模拟）：轴径，25 组 × 5 件\\n数据集']",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:41"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "点数据集“轴径”",
+   "want": "打开数据页并预览这份数据",
+   "actual": "tab-data 预览：示例（模拟）：轴径，25 组 × 5 件",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:42"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "搜一个不存在的词",
+   "want": "显示“没有找到匹配的项目”",
+   "actual": "1",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:42"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "按 Esc",
+   "want": "命令面板关掉",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:42"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "命令面板里执行“外观：深色”",
+   "want": "界面换成深色",
+   "actual": "dark",
+   "status": "通过",
+   "shot": "",
+   "t": "17:31:43"
+  },
+  {
+   "ids": [
+    "H316"
+   ],
+   "step": "深色模式：数据页可见文字的对比度",
+   "want": "所有文字对比度 ≥ 3:1（白字不配浅底）",
+   "actual": "对比度不够：[]",
+   "status": "通过",
+   "shot": "test_palette_theme_keys--01-深色.png",
+   "t": "17:31:43"
+  },
+  {
+   "ids": [
+    "F0080"
+   ],
+   "step": "点侧栏底部深浅色按钮",
+   "want": "深色 → 浅色",
+   "actual": "light",
+   "status": "通过",
+   "shot": "test_palette_theme_keys--01-深色.png",
+   "t": "17:31:43"
+  },
+  {
+   "ids": [
+    "F0080"
+   ],
+   "step": "再点一次后刷新",
+   "want": "记住深色",
+   "actual": "dark",
+   "status": "通过",
+   "shot": "test_palette_theme_keys--01-深色.png",
+   "t": "17:31:43"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "按 ?",
+   "want": "弹出快捷键清单（居中）",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_palette_theme_keys--02-快捷键清单.png",
+   "t": "17:31:44"
+  },
+  {
+   "ids": [
+    "F0077"
+   ],
+   "step": "快捷键清单里按 Esc",
+   "want": "关掉",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_palette_theme_keys--02-快捷键清单.png",
+   "t": "17:31:44"
+  },
+  {
+   "ids": [
+    "F0079"
+   ],
+   "step": "点顶栏“分析记录”",
+   "want": "打开分析记录面板（没有记录时说怎么加）",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_palette_theme_keys--03-分析记录-空.png",
+   "t": "17:31:44"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_palette_theme_keys--01-深色.png",
+  "test_palette_theme_keys--02-快捷键清单.png",
+  "test_palette_theme_keys--03-分析记录-空.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

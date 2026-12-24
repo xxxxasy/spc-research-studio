@@ -1,0 +1,190 @@
+{
+ "nodeid": "test_g1_overlays.py::test_ai_dock",
+ "name": "test_ai_dock",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0044"
+   ],
+   "step": "每页右下角",
+   "want": "有“✦ 问 AI”按钮",
+   "actual": "✦ 问 AI",
+   "status": "通过",
+   "shot": "",
+   "t": "17:36:26"
+  },
+  {
+   "ids": [
+    "F0044"
+   ],
+   "step": "点“问 AI”",
+   "want": "打开小对话框，标题“问 AI · 数据”（写着这一页）",
+   "actual": "标题“问 AI · 数据”；这一页还没有计算结果，AI 只能回答一般性问题，或自己调用控制台功能去算。",
+   "status": "通过",
+   "shot": "test_ai_dock--01-问AI-打开.png",
+   "t": "17:36:26"
+  },
+  {
+   "ids": [
+    "F0045"
+   ],
+   "step": "提问框",
+   "want": "提示“针对这一页提问（Ctrl 或 ⌘ + 回车发送）”",
+   "actual": "针对这一页提问（Ctrl 或 ⌘ + 回车发送）",
+   "status": "通过",
+   "shot": "test_ai_dock--01-问AI-打开.png",
+   "t": "17:36:26"
+  },
+  {
+   "ids": [
+    "F0046",
+    "H285",
+    "H322"
+   ],
+   "step": "没设 AI 服务时点“发送”",
+   "want": "说清楚要先去“AI 助手”页选服务、填密钥（中文）",
+   "actual": "请先在“AI 助手”页填写：API 密钥、模型名。",
+   "status": "通过",
+   "shot": "test_ai_dock--01-问AI-打开.png",
+   "t": "17:36:42"
+  },
+  {
+   "ids": [
+    "F0062"
+   ],
+   "step": "“问 AI”里点“测试连接”（模拟服务）",
+   "want": "写“连接成功 / 已连接”一类的结果",
+   "actual": "已连接：LM Studio（本机），模型 fake-model，用时 1 毫秒。",
+   "status": "通过",
+   "shot": "test_ai_dock--01-问AI-打开.png",
+   "t": "17:36:44"
+  },
+  {
+   "ids": [
+    "F0046"
+   ],
+   "step": "本机服务（LM Studio，不需要密钥）测试连接成功后点“发送”",
+   "want": "发出问题、显示回复（本机服务不要求填密钥）",
+   "actual": "提示条：（无）",
+   "status": "通过",
+   "shot": "test_ai_dock--02-问AI-本机服务发送.png",
+   "t": "17:36:45"
+  },
+  {
+   "ids": [
+    "F0046"
+   ],
+   "step": "输入问题后按 Ctrl+Enter",
+   "want": "发出问题，显示 AI 的回复（模拟服务说收到）",
+   "actual": "这一页能做什么？\n模拟回复：收到第 2 个问题。请求里带了页面信息。\n这一页能做什么？\n正在思考和计算…",
+   "status": "通过",
+   "shot": "test_ai_dock--03-问AI-回复.png",
+   "t": "17:36:45"
+  },
+  {
+   "ids": [
+    "F0046"
+   ],
+   "step": "发给 AI 的提问",
+   "want": "带上“用户正在‘数据’页提问”的页面说明",
+   "actual": "{\"role\": \"user\", \"content\": \"这一页能做什么？\\n\\n[用户正在“数据”页提问，这一页还没有计算结果。]\"}",
+   "status": "通过",
+   "shot": "test_ai_dock--03-问AI-回复.png",
+   "t": "17:36:45"
+  },
+  {
+   "ids": [
+    "F0046"
+   ],
+   "step": "点快捷问题“现在有哪些数据集？各适合做什么分析？”",
+   "want": "直接发出这句话并显示回复",
+   "actual": "\n这一页能做什么？\n模拟回复：收到第 3 个问题。请求里带了页面信息。\n现在有哪些数据集？各适合做什么分析？\n模拟回复：收到第 4 个问题。请求里带了页面信息。",
+   "status": "通过",
+   "shot": "test_ai_dock--03-问AI-回复.png",
+   "t": "17:36:46"
+  },
+  {
+   "ids": [
+    "F0044"
+   ],
+   "step": "抽屉里按 Esc",
+   "want": "收起“问 AI”",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_ai_dock--03-问AI-回复.png",
+   "t": "17:36:46"
+  },
+  {
+   "ids": [
+    "F0044"
+   ],
+   "step": "点抽屉右上角 ×",
+   "want": "收起",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_ai_dock--03-问AI-回复.png",
+   "t": "17:36:46"
+  },
+  {
+   "ids": [
+    "F0046"
+   ],
+   "step": "对 AI 说“请删除数据集「…」”",
+   "want": "弹出确认框列出这份数据集，还没有删除",
+   "actual": "确认框=True，数据集还在=1",
+   "status": "通过",
+   "shot": "test_ai_dock--04-AI请求删除.png",
+   "t": "17:36:47"
+  },
+  {
+   "ids": [
+    "F0046"
+   ],
+   "step": "确认框点“取消”",
+   "want": "不删除",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_ai_dock--04-AI请求删除.png",
+   "t": "17:36:48"
+  },
+  {
+   "ids": [
+    "F0046"
+   ],
+   "step": "再请 AI 删一次，确认框点“确认删除”",
+   "want": "这份数据集删掉，数据页列表里也没了",
+   "actual": "已删=True",
+   "status": "通过",
+   "shot": "test_ai_dock--05-AI删除确认后.png",
+   "t": "17:36:50"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面打开“问 AI”",
+   "want": "界面文字、提示、按钮说明都是英文（对话内容除外）",
+   "actual": "中文：[]；属性：[]",
+   "status": "通过",
+   "shot": "test_ai_dock--06-问AI-英文.png",
+   "t": "17:36:50"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_ai_dock--01-问AI-打开.png",
+  "test_ai_dock--02-问AI-本机服务发送.png",
+  "test_ai_dock--03-问AI-回复.png",
+  "test_ai_dock--04-AI请求删除.png",
+  "test_ai_dock--05-AI删除确认后.png",
+  "test_ai_dock--06-问AI-英文.png"
+ ],
+ "notes": [],
+ "dialogs": [
+  "beforeunload: ",
+  "beforeunload: ",
+  "beforeunload: "
+ ]
+}

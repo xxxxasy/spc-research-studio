@@ -1,0 +1,49 @@
+{
+ "nodeid": "test_g1_home.py::test_home_layout_widths[760]",
+ "name": "test_home_layout_widths[760]",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "H001"
+   ],
+   "step": "760px：首页横向溢出",
+   "want": "页面不出现横向滚动",
+   "actual": "多出 0 px",
+   "status": "通过",
+   "shot": "test_home_layout_widths_760_--01-首页-760.png",
+   "t": "17:33:45"
+  },
+  {
+   "ids": [
+    "H329",
+    "H310"
+   ],
+   "step": "760px：顶栏按钮",
+   "want": "都在窗口里，没有伸出右边",
+   "actual": "伸出窗口的：[]",
+   "status": "通过",
+   "shot": "test_home_layout_widths_760_--01-首页-760.png",
+   "t": "17:33:45"
+  },
+  {
+   "ids": [
+    "H310",
+    "H312"
+   ],
+   "step": "760px：顶栏按钮互不重叠",
+   "want": "没有重叠",
+   "actual": "重叠：[]",
+   "status": "通过",
+   "shot": "test_home_layout_widths_760_--01-首页-760.png",
+   "t": "17:33:45"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_home_layout_widths_760_--01-首页-760.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

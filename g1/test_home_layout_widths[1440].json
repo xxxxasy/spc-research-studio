@@ -1,0 +1,60 @@
+{
+ "nodeid": "test_g1_home.py::test_home_layout_widths[1440]",
+ "name": "test_home_layout_widths[1440]",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "H001"
+   ],
+   "step": "1440px：五个模块卡片",
+   "want": "至少两张并排（不是一整列排下来）",
+   "actual": "同一行最多 5 张；各卡片上沿 [997, 997, 997, 997, 997]",
+   "status": "通过",
+   "shot": "test_home_layout_widths_1440_--01-首页-1440.png",
+   "t": "17:33:40"
+  },
+  {
+   "ids": [
+    "H001"
+   ],
+   "step": "1440px：首页横向溢出",
+   "want": "页面不出现横向滚动",
+   "actual": "多出 0 px",
+   "status": "通过",
+   "shot": "test_home_layout_widths_1440_--01-首页-1440.png",
+   "t": "17:33:40"
+  },
+  {
+   "ids": [
+    "H329",
+    "H310"
+   ],
+   "step": "1440px：顶栏按钮",
+   "want": "都在窗口里，没有伸出右边",
+   "actual": "伸出窗口的：[]",
+   "status": "通过",
+   "shot": "test_home_layout_widths_1440_--01-首页-1440.png",
+   "t": "17:33:40"
+  },
+  {
+   "ids": [
+    "H310",
+    "H312"
+   ],
+   "step": "1440px：顶栏按钮互不重叠",
+   "want": "没有重叠",
+   "actual": "重叠：[]",
+   "status": "通过",
+   "shot": "test_home_layout_widths_1440_--01-首页-1440.png",
+   "t": "17:33:40"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_home_layout_widths_1440_--01-首页-1440.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}
