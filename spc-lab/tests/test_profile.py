@@ -415,7 +415,7 @@ class FrontendStageSixTests(unittest.TestCase):
         js = (STATIC / "explainers.js").read_text("utf-8")
         self.assertIn("/api/ai/test", js)
         self.assertIn(".dockhead", js)
-        self.assertIn("#tab-ai .pagehead", js)
+        self.assertNotIn("#tab-ai .pagehead", js)      # 页里已有“测试连接”，页头不再放第二个同名按钮
 
     def test_module_guides(self):
         g = node_eval(STATIC / "help.js", "m.MODULE_GUIDES")

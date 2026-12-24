@@ -222,7 +222,7 @@ function csShow(r) {
   const p = r.plan;
   sumBox.append(el("h2", {}, csT("案例分析：", "Case study: ") + csV(p.dataset_name)));
   const steps = el("ol", { class: "small cs-steps" });
-  const unit = p.subgrouped ? csT("个子组", " subgroups") : csT("个点", " points");
+  const unit = p.subgrouped ? csT(" 个子组", " subgroups") : csT(" 个点", " points");
   steps.append(el("li", {}, csT(`数据：${p.dataset_name}，列 ${p.column}${p.by ? "，子组列 " + p.by : ""}${p.size ? `，每 ${p.size} 个相邻点取均值` : ""}。`,
     `Data: ${csV(p.dataset_name)}, column ${p.column}${p.by ? ", subgroups by " + p.by : ""}${p.size ? `, means of ${p.size} consecutive points` : ""}.`)));
   steps.append(el("li", {}, csT(`第一阶段：前 ${p.phase1}${unit}估计控制限；之后 ${p.units - p.phase1}${unit}是第二阶段（监控）。`,
@@ -232,6 +232,9 @@ function csShow(r) {
     + csT("，判异规则：西方电气", ", rules: Western Electric") + (a0 ? csT(`（在控 ARL₀≈${a0}）。`, ` (in-control ARL₀ ≈ ${a0}).`) : csT("。", "."))));
   steps.append(el("li", {}, csT("诊断（白话）：见下方“智能解读”的主要发现（第一阶段、第二阶段、和在控 ARL₀ 比、自相关等）；图可以从“导出 ▾”存成论文用的格式。",
     "Diagnosis in plain words: the findings of the interpretation below (Phase I, Phase II, comparison with the in-control ARL₀, autocorrelation…); export the figures from “Export ▾”.")));
+  // 最要紧的几项直接写出来（用了哪列、第一阶段多少点、哪种图），理由收在下面
+  sumBox.append(el("p", { class: "cs-brief" }, csT(`列 ${p.column}${p.by ? "，按 " + p.by + " 分组" : ""}。前 ${p.phase1}${unit}估计控制限，之后 ${p.units - p.phase1}${unit}用来监控。${r.result.chart_name.zh}，西方电气规则。`,
+    `Column ${p.column}${p.by ? ", subgroups by " + p.by : ""}. The first ${p.phase1}${unit} estimate the limits; the other ${p.units - p.phase1} are monitored. ${r.result.chart_name.en}, Western Electric rules.`)));
   const how = el("details", { class: "cs-how" });
   how.append(el("summary", {}, csT("这次分析用了哪些设置，为什么", "Settings of this analysis, and why")), steps);
   sumBox.append(how);
