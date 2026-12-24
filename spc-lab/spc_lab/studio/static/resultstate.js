@@ -123,8 +123,8 @@ const ResultState = (() => {
     { key: "xplDec", page: "explain", out: "xplDecOut", btns: ["xplDecBtn"], headSkip: [], head: () => join([opt("xplSource"), opt("xplMethod")]), forms: ["xplDecPanel", "xplCheckPanel", "xplDataPanel"] },
     { key: "xplModel", page: "explain", out: "xplModelOut", btns: ["xplModelBtn"], forms: ["xplModelPanel", "xplCheckPanel", "xplDataPanel"] },
     { key: "xplSl", page: "explain", out: "xplSlOut", btns: ["xplSlBtn"], forms: ["xplSlPanel", "xplCheckPanel", "xplDataPanel"] },
-    { key: "nn", page: "nn", out: "nnResult", btns: ["nnTrainBtn"], headSkip: [], headAt: "done",
-      head: () => (typeof nnArchLabel === "function" ? nnArchLabel() : "") },
+    // 神经网络：结构和训练数据来源（nnarch.js nnResultHead，训练完成时取），数据集名已写在里面，其余从请求补（g2 H065）
+    { key: "nn", page: "nn", out: "nnResult", btns: ["nnTrainBtn"], headSkip: ["dataset"], headAt: "done", head: () => (typeof nnResultHead === "function" ? nnResultHead() : "") },
     // 因果数据集页：方程改了（或解析失败、方程有环）时，图、生成顺序、相关预览一起标旧
     { key: "causal", page: "causal", out: "causalGraph", btns: ["causalParse"], forms: ["causalLeft"], also: ["causalOrder", "causalPreview", "causalWarn"],
       head: () => join([val("causalTpl") ? opt("causalTpl") : "", "n = " + val("causalN"), tx("种子 ", "seed ") + val("causalSeed")]) },

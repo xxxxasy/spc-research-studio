@@ -633,12 +633,18 @@ function nnTrainParams(soft) {
   return { epochs: n("nnEpochs", 60), lr: n("nnLr", 0.003), batch: n("nnBatch", 64), patience: n("nnPatience", 10),
     weight_decay: n("nnWd", 1e-4), n_train: n("nnNTrain", 600), smooth: n("nnSmooth", 1), seed: n("nnSeed", 1) };
 }
-// “本结果：”里写明结构：和哪个模板一样就写模板名，改过就写“自定义结构”，都带层数
-function nnArchLabel() {
-  if (!NN.arch) return "";
-  const key = JSON.stringify(NN.arch), t = NN.templates.find(x => JSON.stringify(x.arch) === key), n = (NN.arch.layers || []).length;
-  const en = nnLang() === "en";
-  return (t ? t.name : en ? "custom structure" : "自定义结构") + (n ? (en ? ` (${n} layers)` : `（${n} 层）`) : "");
+// 结果上方“本结果：”的前半段：网络结构（模板名或“自定义结构”、层数、窗口）和训练数据来源（g2 H065）；
+// 数据集的列、第一阶段、模拟过程和故障由 resultstate.js 按请求补上
+function nnResultHead() {
+  const a = NN.arch || {};
+  const same = (x) => { try { return JSON.stringify(x) === JSON.stringify(a); } catch (e) { return false; } };
+  const tpl = (NN.templates || []).find(t => same(t.arch));
+  const n = Array.isArray(a.layers) ? a.layers.length : 0;
+  const struct = (tpl ? tpl.name : T("自定义结构")) + nnFill(T("（{n} 层，窗口 {w}）"), { n, w: a.window });
+  if (nnVal("nnSource") !== "dataset") return struct + " · " + T("训练数据：模拟过程");
+  const s = $("nnDs"), o = s && s.selectedOptions && s.selectedOptions[0];
+  const nm = o ? o.textContent.replace(/[（(]\d+\s*行[）)]$/, "").replace(/\(\d+ rows\)$/, "").trim() : nnVal("nnDs");
+  return struct + " · " + T("训练数据：") + nm;
 }
 function nnTrainRequest() {
   const req = { arch: NN.arch, lang: nnLang(), source: nnVal("nnSource"), train: nnTrainParams(), budget: nnVal("nnBudget") };
