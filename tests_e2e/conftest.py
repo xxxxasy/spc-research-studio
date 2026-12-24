@@ -237,6 +237,9 @@ def open_ui(browser, console: Console, lang: str, name: str) -> Ui:
     ctx = browser.new_context(viewport={"width": 1600, "height": 1000}, accept_downloads=True,
                               locale="en-US" if lang == "en" else "zh-CN", timezone_id="Asia/Shanghai")
     ctx.add_init_script(_INIT % {"en": "true" if lang == "en" else "false"})
+    if name.startswith("test_g3"):
+        # 新界面出结果后设置栏自动收起。g3 组反复改设置，相当于用户按过一次“改设置”（按过就不再自动收起）；自动收起本身由主流程用例检查
+        ctx.add_init_script("""document.addEventListener("pageshown", () => document.querySelectorAll(".grid2").forEach(g => { g._keepForm = true; }));""")
     ctx.set_default_timeout(20000)
     page = ctx.new_page()
     ui = Ui(page, ctx, console, lang, name)
