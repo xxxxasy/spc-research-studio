@@ -1,0 +1,339 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 111 items / 87 deselected / 24 selected
+
+tests_e2e/test_g1_causal.py::test_causal_templates_and_generation PASSED [  4%]
+tests_e2e/test_g1_causal.py::test_causal_graph_editing PASSED            [  8%]
+tests_e2e/test_g1_causal.py::test_causal_graph_editing ERROR             [  8%]
+tests_e2e/test_g1_data.py::test_import_dialog_and_files PASSED           [ 12%]
+tests_e2e/test_g1_data.py::test_import_dialog_and_files ERROR            [ 12%]
+tests_e2e/test_g1_data.py::test_simulate_dataset PASSED                  [ 16%]
+tests_e2e/test_g1_data.py::test_simulate_dataset ERROR                   [ 16%]
+tests_e2e/test_g1_data.py::test_dataset_list_preview_transform PASSED    [ 20%]
+tests_e2e/test_g1_data.py::test_dataset_list_preview_transform ERROR     [ 20%]
+tests_e2e/test_g1_data.py::test_memory_cap PASSED                        [ 25%]
+tests_e2e/test_g1_data.py::test_health_check PASSED                      [ 29%]
+tests_e2e/test_g1_data.py::test_health_check ERROR                       [ 29%]
+tests_e2e/test_g1_data.py::test_struct_presets PASSED                    [ 33%]
+tests_e2e/test_g1_data.py::test_struct_presets ERROR                     [ 33%]
+tests_e2e/test_g1_data.py::test_data_page_english_and_widths PASSED      [ 37%]
+tests_e2e/test_g1_data.py::test_data_page_english_and_widths ERROR       [ 37%]
+tests_e2e/test_g1_global.py::test_sidebar_every_entry PASSED             [ 41%]
+tests_e2e/test_g1_global.py::test_sidebar_every_entry ERROR              [ 41%]
+tests_e2e/test_g1_global.py::test_topbar_menus PASSED                    [ 45%]
+tests_e2e/test_g1_global.py::test_palette_theme_keys PASSED              [ 50%]
+tests_e2e/test_g1_global.py::test_first_run_tour_and_update_ask PASSED   [ 54%]
+tests_e2e/test_g1_global.py::test_language_switch_global PASSED          [ 58%]
+tests_e2e/test_g1_global.py::test_language_switch_global ERROR           [ 58%]
+tests_e2e/test_g1_home.py::test_home_cards_and_modules PASSED            [ 62%]
+tests_e2e/test_g1_home.py::test_home_cards_and_modules ERROR             [ 62%]
+tests_e2e/test_g1_home.py::test_home_layout_widths[1440] PASSED          [ 66%]
+tests_e2e/test_g1_home.py::test_home_layout_widths[1000] PASSED          [ 70%]
+tests_e2e/test_g1_home.py::test_home_layout_widths[760] PASSED           [ 75%]
+tests_e2e/test_g1_home.py::test_home_english PASSED                      [ 79%]
+tests_e2e/test_g1_home.py::test_home_english ERROR                       [ 79%]
+tests_e2e/test_g1_home.py::test_module_guide_card PASSED                 [ 83%]
+tests_e2e/test_g1_overlays.py::test_shared_result_widgets PASSED         [ 87%]
+tests_e2e/test_g1_overlays.py::test_shared_result_widgets ERROR          [ 87%]
+tests_e2e/test_g1_overlays.py::test_job_cancel PASSED                    [ 91%]
+tests_e2e/test_g1_overlays.py::test_ai_dock FAILED                       [ 95%]
+tests_e2e/test_g1_server.py::test_bad_requests_and_limits PASSED         [100%]
+
+==================================== ERRORS ====================================
+________________ ERROR at teardown of test_causal_graph_editing ________________
+检查没通过：
+  - [H306] 英文界面：因果数据集页：应为 标签、按钮、图例、提示、图上节点的悬停说明都是英文；实际 文字 ['用结构方程描述变量之间的因果关系（静态或带滞后的动态、线性或非线性），在图上拖拽、增删边、改效应，再在根因变量上加故障，看它怎样沿因果路径传播。生成的数据带有故障、根因和受影响变量的标签。', '一键导出本页全部图表和数据', '含 PDF', '1. 模板与结构方程', 'x1 → x2 → x3 → x4，故障从上游沿链条逐级传递；适合检验根因定位能否找回源头。', '结构方程（每行一个；Ctrl+Enter 解析）', 'x2 = 0.8*x1 + e2：x1 → x2 的线性因果效应 0.8，e2 是 x2 自己的噪声（也可写 e 或 e_x2）。', 'x3 = 0.5*x2[t-1] + 0.3*x3[t-1] + e3：[t-k] 表示滞后 k 期，含滞后项即为动态模型。', '可用函数：sin cos tanh exp log sqrt abs max min clip，常数 pi；乘方写 **。', 'x2 ~ normal(0.5)、x2 ~ t(0.5, df=5)、x2 ~ uniform(0.5)：设定噪声分布与标准差（默认标准正态）。']；属性 ['把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）', '动态模型先丢掉这么多期再保留 n 期，消除初值影响；静态模型', '例如：链式 SEM，x2 均值偏移', '按当前方程、故障、样本量和种子生成完整数据集，存到“数据”页', '添加一个只含噪声的变量，并自动进入连边模式', '连边模式：点起点变量，箭头跟着鼠标走，再点终点变量（也可以按']；图上悬停 ['从 a 拖出一条因果边：按住拖到终点变量上松开', '从 b 拖出一条因果边：按住拖到终点变量上松开', '从 c 拖出一条因果边：按住拖到终点变量上松开']
+______________ ERROR at teardown of test_import_dialog_and_files _______________
+检查没通过：
+  - [H026] 导入 Excel 里格式为日期的单元格（2026-01-03 等）：应为 日期列显示成日期（如 2026-01-03），不是序列数 46024；实际 导出的第一行日期是“”；导入说明：读取的是单元格保存的值（公式取上次计算结果）；5 个日期 / 时间格式的单元格按日期读入（例如 2026-01-03）
+  - [H306] 英文界面打开导入框并选文件：应为 导入框里的文字、按钮、提示都是英文（× 的 aria-label / title 也是英文）；实际 文字：['编码 utf-8，分隔符：逗号', '已保存到“我的数据集”：E2E-g1-手动保存']；属性：[]
+__________________ ERROR at teardown of test_simulate_dataset __________________
+检查没通过：
+  - [F0138] 故障选“标准差放大”、δ=2，生成后看 τ 之后的标准差倍数：应为 界面写清楚标准差变成几倍（模拟页写的是“标准差放大 x·(1+δ)”），和数据一致；实际 实际倍数 3.0000；δ 框标签“δ（偏移大小，单位 σ）”；选项“标准差放大”；参数说明“将要使用的生成参数
+过程：独立同分布，正态噪声，单变量
+故障：标准差放大/减小，δ = 2，从第 101 行开始（共 200 行，前 100 行在控）
+200 行，随机种子 3，换算到均值 10、标准”
+  - [F0138] 线性漂移 δ=2、τ=101：导出后和无故障数据比：应为 τ 前相同、τ 后偏差按固定斜率线性增长；界面写清楚漂移多快（每行多少 σ，或多少行到达 δσ）；实际 斜率 0.002000（= 每行 0.0400 σ，50.0 行到达 2σ）；参数说明“将要使用的生成参数
+过程：独立同分布，正态噪声，单变量
+故障：线性漂移，δ = 2，从第 101 行开始（共 200 行，前 100 行在控）
+200 行，随机种子 3，换算到均值 10、标准差 0.05”
+  - [H306] 英文界面：生成模拟数据面板：应为 标签、选项说明、参数说明都是英文；实际 ['过程', '过程：独立同分布，正态噪声，单变量', '故障：无故障（全程在控）', '2000 行，随机种子 11，换算到均值 0、标准差 1', '已生成“E2E-g1-沿用AR1”。（无故障）']
+___________ ERROR at teardown of test_dataset_list_preview_transform ___________
+检查没通过：
+  - [H012] 1000 px 宽：同一行：应为 按钮仍看得见（或换行显示）；实际 {'预览': False, '导出 CSV': False, '删除': False}
+____________________ ERROR at teardown of test_health_check ____________________
+检查没通过：
+  - [H306] 英文界面：数据体检面板和结果：应为 全是英文（数据名称除外）；实际 ['数据体检与实证建议', '检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，再按规则给出预处理、对比的控制图、第一 / 第二阶段划分、控制限和评价方式的建议。全部在本机计算，不联网。', '数值列（可多选）', '时间列', '标签列（故障标记）', '一键体检', '8 项正常', '2 项需注意', '0 项有问题', '建议第一阶段：第 1–30 行（30 个可用观测）']
+___________________ ERROR at teardown of test_struct_presets ___________________
+检查没通过：
+  - [H306] 英文界面：常用文献数据结构：应为 卡片、参数、故障说明、按钮都是英文；实际 ['放大', '放大', '放大']
+____________ ERROR at teardown of test_data_page_english_and_widths ____________
+检查没通过：
+  - [H306] 英文界面：数据页整页可见文字：应为 没有中文残留（数据集名称、列名除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '过程', '过程：独立同分布，正态噪声，单变量', '故障：无故障（全程在控）', '200 行，随机种子 1，换算到均值 0、标准差 1', '放大', '放大', '放大', '20 份自己的数据，10 份内置示例', '内存里已有 30 份数据集（最多 30 份），约 0.1 百万格（最多 5 百万格）。再放入新数据时，控制台会先移走示例和已存进“我的数据集”的内存副本（之后可以重新载入）；没保存的 20 份不会被移走——只剩没保存的数据时会拒绝新数据。要留的数据请先“保存到我的数据集”，不用的可以删掉。', '内置示例（10）', 'generator=structure · structure=mvn_cs · structure_name=多元正态 · 等相关（复合对称） · fault=均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4 · fault_en=Mean shift, δ=1.5, τ=1001, variables x2, x4 · tau=1001 · seed=1 · n=2000 · references=Hotelling, H. (1947). Multivariate quality control. In C. Eisenhart et al. (Eds.), Techniques of Statistical Analysis. McGraw-Hill.；Lowry, C. A., Woodall, W. H., Champ, C. W., & Rigdon, S. E. (1992). A multivariate exponentially weighted moving average control chart. Technometrics, 34(1), 46–53.；Crosier, R. B. (1988). Multivariate generalizations of cumulative sum quality-control schemes. Technometrics, 30(3), 291–303. · labels=fault=1 表示故障已开始（t≥τ） · note=用同样的结构、参数、故障和种子可精确重现本数据集', '故障：均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4', '放大']
+  - [H306] 英文界面：数据页的 title / aria-label / placeholder：应为 没有中文；实际 ['title=把下面各部分都收起来，只看标题', 'title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=数值列 1，文字列 0', 'title=最后修改：2026-12-24 17:16']
+________________ ERROR at teardown of test_sidebar_every_entry _________________
+检查没通过：
+  - [H319] 侧栏和顶栏：应为 没有账号、登录、密码的入口；实际 找到 4 处
+_______________ ERROR at teardown of test_language_switch_global _______________
+检查没通过：
+  - [H306] 英文界面：命令面板：应为 分组名、页面名、操作名、提示文字都是英文（数据集名称除外）；实际 中文：['3 仿真实验', '3 仿真实验', '1 数据中心', '1 数据中心', '2 方法设计', '4 案例应用', '3 仿真实验', '5 项目导出', '5 项目导出', '4 案例应用', '2 方法设计', '4 案例应用']；placeholder：Search pages, methods, datasets or actions…
+  - [H306] 英文界面：快捷键清单：应为 全是英文；实际 ['拖动', '空格', '拖动', 'Ctrl+滚轮']
+  - [H306] 英文界面：检查更新弹窗：应为 全是英文；实际 ['自动检查更新（每天最多一次，只读 GitHub 的公开发布信息）']
+_______________ ERROR at teardown of test_home_cards_and_modules _______________
+检查没通过：
+  - [F0094] 首页点“控制图库”：应为 打开 tab-sim，focus=charts；实际 打开了 tab-sim（顶栏：ARL 实验 · 单条路径与 ARL）；目标控件不在屏幕上（没滚到或被收起）
+____________________ ERROR at teardown of test_home_english ____________________
+检查没通过：
+  - [H306] 英文界面：首页、顶栏、侧栏的 title / aria-label / placeholder：应为 没有中文；实际 ['深色模式（跟随系统）', '数据未加密', '打开命令面板（Ctrl+K）', '打开分析记录（Ctrl+⇧L）']
+_______________ ERROR at teardown of test_shared_result_widgets ________________
+检查没通过：
+  - [F0084] 第一次打开质量控制图页：应为 结果区写“还没有结果”，有“用内置数据试一下”按钮；实际 还没有结果填好左边的设置，点「画控制图」就会在这里出结果。用内置数据试一下
+  - [H327] 左栏“收起左侧设置”按钮：应为 不和第一个面板的标题、折叠箭头重叠；实际 和标题相交 576 px²，和折叠箭头相交 0 px²
+=================================== FAILURES ===================================
+_________________________________ test_ai_dock _________________________________
+
+ui = <conftest.Ui object at 0x7f3cf87066c0>
+
+    def test_ai_dock(ui):
+        """右下角“问 AI”（模拟 AI）：打开 / 收起、带页面信息提问、快捷问题、Ctrl+回车、测试连接、请 AI 删除数据集 → 确认框（取消不删、确认才删）"""
+        page = ui.page
+        fake = FakeLLM()
+        try:
+            # 前一个用例（共用部件）把 AI 服务设成了它自己的模拟服务（结束时已关掉）：同一个控制台里设置还在。
+            # 这一步要测“没设 AI 服务”，先把服务设置恢复成没设好的样子（默认服务、不填模型名、删掉密钥），刷新让网页读到
+            api(ui, "POST", "/api/ai/config", {"forget": True})
+            api(ui, "POST", "/api/ai/config", {"provider": "anthropic", "model": "", "base_url": ""})
+            page.reload()
+            page.get_by_role("navigation").wait_for()
+            page.locator(".sidebar button[data-tab='data']:visible").first.click()
+            fab = page.locator("#dockFab")
+            row(ui, "F0044", "每页右下角", "有“✦ 问 AI”按钮", fab.is_visible(), fab.inner_text() if fab.count() else "")
+            fab.click()
+            dock = page.locator("#dock")
+            ttl = page.locator("#dockTitle").inner_text()
+            row(ui, "F0044", "点“问 AI”", "打开小对话框，标题“问 AI · 数据”（写着这一页）", dock.is_visible() and "问 AI" in ttl and "数据" in ttl,
+                f"标题“{ttl}”；{page.locator('#dockCtx').inner_text()[:60]}", ui.shot("问AI-打开"))
+            inp = page.locator("#dockInput")
+            row(ui, "F0045", "提问框", "提示“针对这一页提问（Ctrl 或 ⌘ + 回车发送）”", inp.get_attribute("placeholder") == "针对这一页提问（Ctrl 或 ⌘ + 回车发送）", inp.get_attribute("placeholder") or "")
+            # 没设 AI 服务时发问
+            inp.fill("现在有哪些数据集？")
+            page.locator("#dockSend").click()
+            m = wait_text(page.locator("#dockMsg"), r"[\u4e00-\u9fff]{4,}", 15)
+            if not m:   # 没在提示条里说，就看对话里最后一条（报错气泡）
+                m = page.locator("#dockLog .bubble").last.inner_text() if page.locator("#dockLog .bubble").count() else ""
+            bad = re.search(r"Traceback|KeyError|Exception|None", m or "")
+            row(ui, ["F0046", "H285", "H322"], "没设 AI 服务时点“发送”", "说清楚要先去“AI 助手”页选服务、填密钥（中文）", bool(m) and not bad and "AI 助手" in m, (m or "")[-160:])
+            use_fake_llm(ui, fake)
+            # 服务是通过接口设的（相当于在“AI 助手”页保存）：刷新一次，网页才读到“已设置服务”
+            page.reload()
+            page.get_by_role("navigation").wait_for()
+            page.locator(".sidebar button[data-tab='data']:visible").first.click()
+            page.wait_for_timeout(500)
+            fab.click()
+            expect(dock).to_be_visible()
+            # 测试连接
+            tb = dock.get_by_role("button", name="测试连接")
+            if tb.count():
+                tb.click()
+                out = wait_text(page.locator("#dockTestOut"), r"^(?!正在).{2,}", 30)
+                row(ui, "F0062", "“问 AI”里点“测试连接”（模拟服务）", "写“连接成功 / 已连接”一类的结果", bool(re.search("成功|已连接|可以用|正常|OK", out)), out[:120])
+            else:
+                row(ui, "F0062", "“问 AI”里的“测试连接”", "有这个按钮", False, "没有")
+            # 本机服务（LM Studio，不需要密钥）测试连接成功后，直接提问
+            inp.fill("这一页能做什么？")
+            page.locator("#dockSend").click()
+            page.wait_for_timeout(1500)
+            dm = page.locator("#dockMsg").inner_text()
+            row(ui, "F0046", "本机服务（LM Studio，不需要密钥）测试连接成功后点“发送”", "发出问题、显示回复（本机服务不要求填密钥）",
+                "模拟回复" in page.locator("#dockLog").inner_text() and "密钥" not in dm, f"提示条：{dm or '（无）'}", ui.shot("问AI-本机服务发送"))
+            if "密钥" in dm:
+                # 上面那条记成问题；为了把后面的功能测完，给假服务填一个随便的密钥再刷新
+                api(ui, "POST", "/api/ai/config", {"provider": "lmstudio", "base_url": fake.base, "model": "fake-model", "api_key": "sk-e2e-fake"})
+                page.reload()
+                page.get_by_role("navigation").wait_for()
+                page.locator(".sidebar button[data-tab='data']:visible").first.click()
+                page.wait_for_timeout(500)
+                fab.click()
+                expect(dock).to_be_visible()
+            n0 = len(fake.received)
+            inp.fill("这一页能做什么？")
+            page.keyboard.press("Control+Enter")
+            got = wait_text(page.locator("#dockLog"), "模拟回复", 30)
+            row(ui, "F0046", "输入问题后按 Ctrl+Enter", "发出问题，显示 AI 的回复（模拟服务说收到）", "模拟回复" in got, got[-120:], ui.shot("问AI-回复"))
+            sent = fake.received[n0:] if len(fake.received) > n0 else []
+            utext = json.dumps(sent[-1]["messages"][-1], ensure_ascii=False) if sent else ""
+            row(ui, "F0046", "发给 AI 的提问", "带上“用户正在‘数据’页提问”的页面说明", "数据" in utext and "页" in utext, utext[:200])
+            chips = page.locator("#dockChips button")
+            if chips.count():
+                c0 = chips.first.inner_text()
+                k0 = page.locator("#dockLog").inner_text().count("模拟回复")
+                chips.first.click()
+                for _ in range(60):
+                    page.wait_for_timeout(500)
+                    got2 = page.locator("#dockLog").inner_text()
+                    if got2.count("模拟回复") > k0:
+                        break
+                row(ui, "F0046", f"点快捷问题“{c0}”", "直接发出这句话并显示回复", got2.count("模拟回复") > k0 and c0 in got2, got2[-80:])
+            # 收起：Esc 和 ×
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(200)
+            row(ui, "F0044", "抽屉里按 Esc", "收起“问 AI”", not dock.is_visible(), "")
+            fab.click()
+            page.locator("#dockClose").click()
+            row(ui, "F0044", "点抽屉右上角 ×", "收起", not dock.is_visible(), "")
+            # 请 AI 删除数据集：要确认才删
+            target = "E2E-g1-给AI删的数据"
+            page.locator("#simName").fill(target)
+            page.locator("#simDs").click()
+            expect(page.locator("#dsList").get_by_text(target, exact=True)).to_be_visible(timeout=20000)
+            fab.click()
+            inp.fill(f"请删除数据集「{target}」")
+            page.locator("#dockSend").click()
+            box = page.locator("#dock .aidelbox, .aidelbox").first
+            try:
+                box.wait_for(state="visible", timeout=30000)
+            except Exception:   # noqa: BLE001
+                pass
+            shot = ui.shot("AI请求删除")
+            still = page.locator("#dsList").get_by_text(target, exact=True).count()
+            row(ui, "F0046", "对 AI 说“请删除数据集「…」”", "弹出确认框列出这份数据集，还没有删除", box.count() > 0 and box.is_visible() and target in box.inner_text() and still == 1,
+                f"确认框={box.count() and box.is_visible()}，数据集还在={still}", shot)
+            if box.count() and box.is_visible():
+                box.get_by_role("button", name="取消").click()
+                page.wait_for_timeout(1000)
+                st, j = api(ui, "GET", "/api/data/list")
+                row(ui, "F0046", "确认框点“取消”", "不删除", any(d["name"] == target for d in j.get("datasets", [])), "")
+                inp.fill(f"请删除数据集「{target}」")
+                page.locator("#dockSend").click()
+                box2 = page.locator(".aidelbox").last
+                box2.wait_for(state="visible", timeout=30000)
+>               box2.get_by_role("button", name="确认删除").click()
+
+tests_e2e/test_g1_overlays.py:480: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/sync_api/_generated.py:11227: in click
+    self._sync(
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <playwright._impl.utils.zones.Zone object at 0x7f3cfb5c6150>
+func = <function ChannelOwner._wrap_api_call.<locals>.finish.<locals>.<lambda> at 0x7f3cf8500b80>
+
+    async def run_async(self, func: Callable[[], Awaitable[R]]) -> R:
+        # Python: run() of an async function. The coroutine runs when it is awaited,
+        # so the zone must be current while it is awaited, not while it is created.
+        token = _async_local_storage.set(self)
+        try:
+>           return await func()
+                   ^^^^^^^^^^^^
+E           playwright._impl._errors.TimeoutError: Locator.click: Timeout 20000ms exceeded.
+E           Call log:
+E             - waiting for locator(".aidelbox").last.get_by_role("button", name="确认删除")
+E               - locator resolved to <button disabled class="primary danger aidelok">确认删除</button>
+E             - attempting click action
+E               2 × waiting for element to be visible, enabled and stable
+E                 - element is not enabled
+E               - retrying click action
+E               - waiting 20ms
+E               2 × waiting for element to be visible, enabled and stable
+E                 - element is not enabled
+E               - retrying click action
+E                 - waiting 100ms
+E               38 × waiting for element to be visible, enabled and stable
+E                  - element is not enabled
+E                - retrying click action
+E                  - waiting 500ms
+
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: TimeoutError
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g1_causal.py::test_causal_templates_and_generation
+PASSED tests_e2e/test_g1_causal.py::test_causal_graph_editing
+PASSED tests_e2e/test_g1_data.py::test_import_dialog_and_files
+PASSED tests_e2e/test_g1_data.py::test_simulate_dataset
+PASSED tests_e2e/test_g1_data.py::test_dataset_list_preview_transform
+PASSED tests_e2e/test_g1_data.py::test_memory_cap
+PASSED tests_e2e/test_g1_data.py::test_health_check
+PASSED tests_e2e/test_g1_data.py::test_struct_presets
+PASSED tests_e2e/test_g1_data.py::test_data_page_english_and_widths
+PASSED tests_e2e/test_g1_global.py::test_sidebar_every_entry
+PASSED tests_e2e/test_g1_global.py::test_topbar_menus
+PASSED tests_e2e/test_g1_global.py::test_palette_theme_keys
+PASSED tests_e2e/test_g1_global.py::test_first_run_tour_and_update_ask
+PASSED tests_e2e/test_g1_global.py::test_language_switch_global
+PASSED tests_e2e/test_g1_home.py::test_home_cards_and_modules
+PASSED tests_e2e/test_g1_home.py::test_home_layout_widths[1440]
+PASSED tests_e2e/test_g1_home.py::test_home_layout_widths[1000]
+PASSED tests_e2e/test_g1_home.py::test_home_layout_widths[760]
+PASSED tests_e2e/test_g1_home.py::test_home_english
+PASSED tests_e2e/test_g1_home.py::test_module_guide_card
+PASSED tests_e2e/test_g1_overlays.py::test_shared_result_widgets
+PASSED tests_e2e/test_g1_overlays.py::test_job_cancel
+PASSED tests_e2e/test_g1_server.py::test_bad_requests_and_limits
+ERROR tests_e2e/test_g1_causal.py::test_causal_graph_editing - Failed: 检查没通过：
+  - [H306] 英文界面：因果数据集页：应为 标签、按钮、图例、提示、图上节点的悬停说明都是英文；实际 文字 ['用结构方程描述变量之间的因果关系（静态或带滞后的动态、线性或非线性），在图上拖拽、增删边、改效应，再在根因变量上加故障，看它怎样沿因果路径传播。生成的数据带有故障、根因和受影响变量的标签。', '一键导出本页全部图表和数据', '含 PDF', '1. 模板与结构方程', 'x1 → x2 → x3 → x4，故障从上游沿链条逐级传递；适合检验根因定位能否找回源头。', '结构方程（每行一个；Ctrl+Enter 解析）', 'x2 = 0.8*x1 + e2：x1 → x2 的线性因果效应 0.8，e2 是 x2 自己的噪声（也可写 e 或 e_x2）。', 'x3 = 0.5*x2[t-1] + 0.3*x3[t-1] + e3：[t-k] 表示滞后 k 期，含滞后项即为动态模型。', '可用函数：sin cos tanh exp log sqrt abs max min clip，常数 pi；乘方写 **。', 'x2 ~ normal(0.5)、x2 ~ t(0.5, df=5)、x2 ~ uniform(0.5)：设定噪声分布与标准差（默认标准正态）。']；属性 ['把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）', '动态模型先丢掉这么多期再保留 n 期，消除初值影响；静态模型', '例如：链式 SEM，x2 均值偏移', '按当前方程、故障、样本量和种子生成完整数据集，存到“数据”页', '添加一个只含噪声的变量，并自动进入连边模式', '连边模式：点起点变量，箭头跟着鼠标走，再点终点变量（也可以按']；图上悬停 ['从 a 拖出一条因果边：按住拖到终点变量上松开', '从 b 拖出一条因果边：按住拖到终点变量上松开', '从 c 拖出一条因果边：按住拖到终点变量上松开']
+ERROR tests_e2e/test_g1_data.py::test_import_dialog_and_files - Failed: 检查没通过：
+  - [H026] 导入 Excel 里格式为日期的单元格（2026-01-03 等）：应为 日期列显示成日期（如 2026-01-03），不是序列数 46024；实际 导出的第一行日期是“”；导入说明：读取的是单元格保存的值（公式取上次计算结果）；5 个日期 / 时间格式的单元格按日期读入（例如 2026-01-03）
+  - [H306] 英文界面打开导入框并选文件：应为 导入框里的文字、按钮、提示都是英文（× 的 aria-label / title 也是英文）；实际 文字：['编码 utf-8，分隔符：逗号', '已保存到“我的数据集”：E2E-g1-手动保存']；属性：[]
+ERROR tests_e2e/test_g1_data.py::test_simulate_dataset - Failed: 检查没通过：
+  - [F0138] 故障选“标准差放大”、δ=2，生成后看 τ 之后的标准差倍数：应为 界面写清楚标准差变成几倍（模拟页写的是“标准差放大 x·(1+δ)”），和数据一致；实际 实际倍数 3.0000；δ 框标签“δ（偏移大小，单位 σ）”；选项“标准差放大”；参数说明“将要使用的生成参数
+过程：独立同分布，正态噪声，单变量
+故障：标准差放大/减小，δ = 2，从第 101 行开始（共 200 行，前 100 行在控）
+200 行，随机种子 3，换算到均值 10、标准”
+  - [F0138] 线性漂移 δ=2、τ=101：导出后和无故障数据比：应为 τ 前相同、τ 后偏差按固定斜率线性增长；界面写清楚漂移多快（每行多少 σ，或多少行到达 δσ）；实际 斜率 0.002000（= 每行 0.0400 σ，50.0 行到达 2σ）；参数说明“将要使用的生成参数
+过程：独立同分布，正态噪声，单变量
+故障：线性漂移，δ = 2，从第 101 行开始（共 200 行，前 100 行在控）
+200 行，随机种子 3，换算到均值 10、标准差 0.05”
+  - [H306] 英文界面：生成模拟数据面板：应为 标签、选项说明、参数说明都是英文；实际 ['过程', '过程：独立同分布，正态噪声，单变量', '故障：无故障（全程在控）', '2000 行，随机种子 11，换算到均值 0、标准差 1', '已生成“E2E-g1-沿用AR1”。（无故障）']
+ERROR tests_e2e/test_g1_data.py::test_dataset_list_preview_transform - Failed: 检查没通过：
+  - [H012] 1000 px 宽：同一行：应为 按钮仍看得见（或换行显示）；实际 {'预览': False, '导出 CSV': False, '删除': False}
+ERROR tests_e2e/test_g1_data.py::test_health_check - Failed: 检查没通过：
+  - [H306] 英文界面：数据体检面板和结果：应为 全是英文（数据名称除外）；实际 ['数据体检与实证建议', '检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，再按规则给出预处理、对比的控制图、第一 / 第二阶段划分、控制限和评价方式的建议。全部在本机计算，不联网。', '数值列（可多选）', '时间列', '标签列（故障标记）', '一键体检', '8 项正常', '2 项需注意', '0 项有问题', '建议第一阶段：第 1–30 行（30 个可用观测）']
+ERROR tests_e2e/test_g1_data.py::test_struct_presets - Failed: 检查没通过：
+  - [H306] 英文界面：常用文献数据结构：应为 卡片、参数、故障说明、按钮都是英文；实际 ['放大', '放大', '放大']
+ERROR tests_e2e/test_g1_data.py::test_data_page_english_and_widths - Failed: 检查没通过：
+  - [H306] 英文界面：数据页整页可见文字：应为 没有中文残留（数据集名称、列名除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '过程', '过程：独立同分布，正态噪声，单变量', '故障：无故障（全程在控）', '200 行，随机种子 1，换算到均值 0、标准差 1', '放大', '放大', '放大', '20 份自己的数据，10 份内置示例', '内存里已有 30 份数据集（最多 30 份），约 0.1 百万格（最多 5 百万格）。再放入新数据时，控制台会先移走示例和已存进“我的数据集”的内存副本（之后可以重新载入）；没保存的 20 份不会被移走——只剩没保存的数据时会拒绝新数据。要留的数据请先“保存到我的数据集”，不用的可以删掉。', '内置示例（10）', 'generator=structure · structure=mvn_cs · structure_name=多元正态 · 等相关（复合对称） · fault=均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4 · fault_en=Mean shift, δ=1.5, τ=1001, variables x2, x4 · tau=1001 · seed=1 · n=2000 · references=Hotelling, H. (1947). Multivariate quality control. In C. Eisenhart et al. (Eds.), Techniques of Statistical Analysis. McGraw-Hill.；Lowry, C. A., Woodall, W. H., Champ, C. W., & Rigdon, S. E. (1992). A multivariate exponentially weighted moving average control chart. Technometrics, 34(1), 46–53.；Crosier, R. B. (1988). Multivariate generalizations of cumulative sum quality-control schemes. Technometrics, 30(3), 291–303. · labels=fault=1 表示故障已开始（t≥τ） · note=用同样的结构、参数、故障和种子可精确重现本数据集', '故障：均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4', '放大']
+  - [H306] 英文界面：数据页的 title / aria-label / placeholder：应为 没有中文；实际 ['title=把下面各部分都收起来，只看标题', 'title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=数值列 1，文字列 0', 'title=最后修改：2026-12-24 17:16']
+ERROR tests_e2e/test_g1_global.py::test_sidebar_every_entry - Failed: 检查没通过：
+  - [H319] 侧栏和顶栏：应为 没有账号、登录、密码的入口；实际 找到 4 处
+ERROR tests_e2e/test_g1_global.py::test_language_switch_global - Failed: 检查没通过：
+  - [H306] 英文界面：命令面板：应为 分组名、页面名、操作名、提示文字都是英文（数据集名称除外）；实际 中文：['3 仿真实验', '3 仿真实验', '1 数据中心', '1 数据中心', '2 方法设计', '4 案例应用', '3 仿真实验', '5 项目导出', '5 项目导出', '4 案例应用', '2 方法设计', '4 案例应用']；placeholder：Search pages, methods, datasets or actions…
+  - [H306] 英文界面：快捷键清单：应为 全是英文；实际 ['拖动', '空格', '拖动', 'Ctrl+滚轮']
+  - [H306] 英文界面：检查更新弹窗：应为 全是英文；实际 ['自动检查更新（每天最多一次，只读 GitHub 的公开发布信息）']
+ERROR tests_e2e/test_g1_home.py::test_home_cards_and_modules - Failed: 检查没通过：
+  - [F0094] 首页点“控制图库”：应为 打开 tab-sim，focus=charts；实际 打开了 tab-sim（顶栏：ARL 实验 · 单条路径与 ARL）；目标控件不在屏幕上（没滚到或被收起）
+ERROR tests_e2e/test_g1_home.py::test_home_english - Failed: 检查没通过：
+  - [H306] 英文界面：首页、顶栏、侧栏的 title / aria-label / placeholder：应为 没有中文；实际 ['深色模式（跟随系统）', '数据未加密', '打开命令面板（Ctrl+K）', '打开分析记录（Ctrl+⇧L）']
+ERROR tests_e2e/test_g1_overlays.py::test_shared_result_widgets - Failed: 检查没通过：
+  - [F0084] 第一次打开质量控制图页：应为 结果区写“还没有结果”，有“用内置数据试一下”按钮；实际 还没有结果填好左边的设置，点「画控制图」就会在这里出结果。用内置数据试一下
+  - [H327] 左栏“收起左侧设置”按钮：应为 不和第一个面板的标题、折叠箭头重叠；实际 和标题相交 576 px²，和折叠箭头相交 0 px²
+FAILED tests_e2e/test_g1_overlays.py::test_ai_dock - playwright._impl._errors.TimeoutError: Locator.click: Timeout 20000ms exceeded.
+Call log:
+  - waiting for locator(".aidelbox").last.get_by_role("button", name="确认删除")
+    - locator resolved to <button disabled class="primary danger aidelok">确认删除</button>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is not enabled
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is not enabled
+    - retrying click action
+      - waiting 100ms
+    38 × waiting for element to be visible, enabled and stable
+       - element is not enabled
+     - retrying click action
+       - waiting 500ms
+====== 1 failed, 23 passed, 87 deselected, 12 errors in 546.02s (0:09:06) ======

@@ -1,0 +1,83 @@
+{
+ "nodeid": "test_g1_home.py::test_home_english",
+ "name": "test_home_english",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0085",
+    "H306"
+   ],
+   "step": "英文界面：首页可见文字",
+   "want": "没有中文残留",
+   "actual": "还有中文：[]",
+   "status": "通过",
+   "shot": "test_home_english--01-首页-英文.png",
+   "t": "17:19:41"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：顶栏和侧栏可见文字",
+   "want": "没有中文残留",
+   "actual": "还有中文：[]",
+   "status": "通过",
+   "shot": "test_home_english--01-首页-英文.png",
+   "t": "17:19:41"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：首页、顶栏、侧栏的 title / aria-label / placeholder",
+   "want": "没有中文",
+   "actual": "['深色模式（跟随系统）', '数据未加密', '打开命令面板（Ctrl+K）', '打开分析记录（Ctrl+⇧L）']",
+   "status": "有问题",
+   "shot": "test_home_english--01-首页-英文.png",
+   "t": "17:19:41"
+  },
+  {
+   "ids": [
+    "F0091"
+   ],
+   "step": "英文界面：点第 6 张卡片（正态性检验）",
+   "want": "打开统计分析页并选正态性检验",
+   "actual": "tab-analysis / normality",
+   "status": "通过",
+   "shot": "test_home_english--01-首页-英文.png",
+   "t": "17:19:42"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文切回中文",
+   "want": "首页标题又是中文（“从这里开始”）",
+   "actual": "从这里开始",
+   "status": "通过",
+   "shot": "test_home_english--01-首页-英文.png",
+   "t": "17:19:42"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "切回中文后刷新",
+   "want": "仍是中文界面（语言按钮写 English）",
+   "actual": "语言按钮：English",
+   "status": "通过",
+   "shot": "test_home_english--01-首页-英文.png",
+   "t": "17:19:43"
+  }
+ ],
+ "checks": [
+  "[H306] 英文界面：首页、顶栏、侧栏的 title / aria-label / placeholder：应为 没有中文；实际 ['深色模式（跟随系统）', '数据未加密', '打开命令面板（Ctrl+K）', '打开分析记录（Ctrl+⇧L）']"
+ ],
+ "problems": [],
+ "shots": [
+  "test_home_english--01-首页-英文.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

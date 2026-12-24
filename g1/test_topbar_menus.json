@@ -1,0 +1,343 @@
+{
+ "nodeid": "test_g1_global.py::test_topbar_menus",
+ "name": "test_topbar_menus",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0034"
+   ],
+   "step": "点“项目文件”",
+   "want": "弹出菜单（保存项目 / 打开项目 / 项目导出页…），按钮 aria-expanded=true",
+   "actual": "菜单可见=True，aria-expanded=true",
+   "status": "通过",
+   "shot": "",
+   "t": "17:17:28"
+  },
+  {
+   "ids": [
+    "H312"
+   ],
+   "step": "“项目文件”菜单的位置",
+   "want": "贴在按钮下面、不伸出窗口右边",
+   "actual": "菜单 {'x': 677.171875, 'y': 49.5, 'width': 170, 'height': 119.171875}，按钮 {'x': 757.15625, 'y': 17.5, 'width': 90.015625, 'height': 28}",
+   "status": "通过",
+   "shot": "test_topbar_menus--01-项目文件菜单.png",
+   "t": "17:17:28"
+  },
+  {
+   "ids": [
+    "F0034"
+   ],
+   "step": "菜单打开时按 Esc",
+   "want": "菜单收起",
+   "actual": "可见=False",
+   "status": "通过",
+   "shot": "test_topbar_menus--01-项目文件菜单.png",
+   "t": "17:17:28"
+  },
+  {
+   "ids": [
+    "F0034"
+   ],
+   "step": "菜单打开时点页面别处",
+   "want": "菜单收起",
+   "actual": "可见=False",
+   "status": "通过",
+   "shot": "test_topbar_menus--01-项目文件菜单.png",
+   "t": "17:17:29"
+  },
+  {
+   "ids": [
+    "F0035"
+   ],
+   "step": "项目文件 → 保存项目",
+   "want": "下载一个项目文件（JSON，含数据集），右下角提示“已保存项目”",
+   "actual": "test_topbar_menus--保存项目--SPC项目_2026-12-24-17-17.spcproj.json，键：['format', 'version', 'app', 'saved', 'datasets', 'forms', 'hooks', 'report', 'calls', 'extras']；提示 1 条",
+   "status": "通过",
+   "shot": "test_topbar_menus--01-项目文件菜单.png",
+   "t": "17:17:29"
+  },
+  {
+   "ids": [
+    "F0036"
+   ],
+   "step": "项目文件 → 打开项目，选刚保存的文件",
+   "want": "提示“已打开项目：放回 N 份数据集”",
+   "actual": "已打开项目：放回 0 份数据集（另有 10 份内置示例用本机已有的那份），恢复了各页设置（含随机种子）。在各页点计算按钮即可按原设置重算。",
+   "status": "通过",
+   "shot": "test_topbar_menus--01-项目文件菜单.png",
+   "t": "17:17:29"
+  },
+  {
+   "ids": [
+    "F0036",
+    "H322"
+   ],
+   "step": "打开一个不是项目文件的 JSON",
+   "want": "说清楚“不是项目文件”，不露英文异常",
+   "actual": "这不是 SPC 控制台的项目文件 已交给浏览器下载：SPC项目_2026-12-24-17-17.spcproj.json（保存位置见浏览器的下载列表） 已交给浏览器下载：SPC项目_2026-12-24-17-17.spcproj.json（保存位置见浏览器的下载列表）",
+   "status": "通过",
+   "shot": "test_topbar_menus--01-项目文件菜单.png",
+   "t": "17:17:32"
+  },
+  {
+   "ids": [
+    "F0037"
+   ],
+   "step": "项目文件 → 项目导出页…",
+   "want": "打开“导出项目”页",
+   "actual": "tab-project",
+   "status": "通过",
+   "shot": "test_topbar_menus--02-打开坏项目文件后.png",
+   "t": "17:17:32"
+  },
+  {
+   "ids": [
+    "F0038"
+   ],
+   "step": "点“帮助”",
+   "want": "菜单里有 使用指南、重新看新手引导、分步教程、检查更新、隐私与联网",
+   "actual": "['使用指南', '重新看新手引导', '分步教程', '隐私与联网', '检查更新']",
+   "status": "通过",
+   "shot": "test_topbar_menus--02-打开坏项目文件后.png",
+   "t": "17:17:32"
+  },
+  {
+   "ids": [
+    "F0039"
+   ],
+   "step": "帮助 → 使用指南",
+   "want": "打开使用指南页",
+   "actual": "tab-guide",
+   "status": "通过",
+   "shot": "test_topbar_menus--03-帮助菜单.png",
+   "t": "17:17:32"
+  },
+  {
+   "ids": [
+    "F0041"
+   ],
+   "step": "帮助 → 分步教程",
+   "want": "打开教程页",
+   "actual": "tab-help",
+   "status": "通过",
+   "shot": "test_topbar_menus--03-帮助菜单.png",
+   "t": "17:17:33"
+  },
+  {
+   "ids": [
+    "F0064"
+   ],
+   "step": "帮助 → 隐私与联网",
+   "want": "弹窗列出每处联网：连到哪里、发送什么、什么时候、怎么关掉；写明自动检查更新的状态",
+   "actual": "控制台只在下面这些地方联网，每一处都要你打开对应功能才会连。\n\nAI 助手、AI 解读与润色、AI 起草统计量、论文复现与文献知识库的 AI 功能\n连到哪里\t你在“AI 助手”页选择的服务（地址显示在设置里）\n发送什么\t你的问题或要解读的内容、所在页面结果的摘要、AI 调用控制台功能算出的结果；默认只发数据集每列的摘要统计，原始数据行只在你那次提问时勾选“允许查看原始数据行”才发送；API 密钥放",
+   "status": "通过",
+   "shot": "test_topbar_menus--04-隐私与联网.png",
+   "t": "17:17:33"
+  },
+  {
+   "ids": [
+    "F0072"
+   ],
+   "step": "第一次打开时弹“要自动检查更新吗？”，点“不用，我自己检查”（每个用例的通用步骤）",
+   "want": "隐私说明里写“自动检查更新：已关闭”",
+   "actual": "自动检查更新：已关闭",
+   "status": "通过",
+   "shot": "test_topbar_menus--04-隐私与联网.png",
+   "t": "17:17:33"
+  },
+  {
+   "ids": [
+    "F0064"
+   ],
+   "step": "点隐私弹窗的 ×",
+   "want": "弹窗关掉",
+   "actual": "可见=False",
+   "status": "通过",
+   "shot": "test_topbar_menus--04-隐私与联网.png",
+   "t": "17:17:33"
+  },
+  {
+   "ids": [
+    "F0069"
+   ],
+   "step": "帮助 → 检查更新",
+   "want": "弹窗写当前版本和检查结果（有新版 / 已是最新 / 还没发布 / 连不上，都是中文）",
+   "actual": "还没有发布版本，你用的就是最新的开发版\n\n当前版本\t0.3.0\n\n开发者在 GitHub 上发布正式版本后，这里会提醒你。\n\n自动检查更新（每天最多一次，只读 GitHub 的公开发布信息）\n重新检查",
+   "status": "通过",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:34"
+  },
+  {
+   "ids": [
+    "F0073"
+   ],
+   "step": "“打开发布页”链接",
+   "want": "—",
+   "actual": "这次检查的结果里没有这个链接（只在“有新版本 / 已是最新”时出现）；结果：还没有发布版本，你用的就是最新的开发版\n\n当前版本\t0.3.0\n\n开发者在 GitHub 上发布正式版本后，这里会提醒你。\n\n自动检查更新（每天最多一次，只读 ",
+   "status": "没测",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:34"
+  },
+  {
+   "ids": [
+    "F0074"
+   ],
+   "step": "勾“自动检查更新”",
+   "want": "服务器记成已打开（隐私说明接口 update_auto=true）",
+   "actual": "勾选=True，服务器 update_auto=True",
+   "status": "通过",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:34"
+  },
+  {
+   "ids": [
+    "F0074"
+   ],
+   "step": "再取消勾选",
+   "want": "服务器记成已关闭",
+   "actual": "update_auto=False",
+   "status": "通过",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:35"
+  },
+  {
+   "ids": [
+    "F0075"
+   ],
+   "step": "点“重新检查”",
+   "want": "重新显示检查结果",
+   "actual": "还没有发布版本，你用的就是最新的开发版\n\n当前版本\t0.3.0\n\n开发者在 GitHub 上发布正式版本后，这里会提醒你。\n\n自动检查更新（每天最多一次，只读 GitHub 的公开发布信息）\n重新检查",
+   "status": "通过",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:35"
+  },
+  {
+   "ids": [
+    "F0076"
+   ],
+   "step": "顶栏“有新版本”按钮",
+   "want": "—",
+   "actual": "只在 GitHub 上有比当前更新的发布版本时出现；这次没有出现",
+   "status": "没测",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:35"
+  },
+  {
+   "ids": [
+    "F0069"
+   ],
+   "step": "检查更新弹窗里按 Esc",
+   "want": "弹窗关掉",
+   "actual": "可见=False",
+   "status": "通过",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:35"
+  },
+  {
+   "ids": [
+    "F0043"
+   ],
+   "step": "点“推荐下一步”两次（1600 px 宽）",
+   "want": "默认打开；第一次收起，第二次展开",
+   "actual": "默认=True 收起=True 展开=True",
+   "status": "通过",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:35"
+  },
+  {
+   "ids": [
+    "F0043"
+   ],
+   "step": "首页的推荐下一步",
+   "want": "列出“载入示例数据”“一键 ARL 对比”“看‘界面怎么用’教程”",
+   "actual": "['载入示例数据', '一键 ARL 对比', '看“界面怎么用”教程', '数据', '因果数据集']",
+   "status": "通过",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:35"
+  },
+  {
+   "ids": [
+    "F0043"
+   ],
+   "step": "点推荐“一键 ARL 对比”",
+   "want": "打开 ARL₀ 校准与偏移扫描分页并滚到“运行”按钮",
+   "actual": "tab-sweep，按钮在屏幕上=True",
+   "status": "通过",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:36"
+  },
+  {
+   "ids": [
+    "F0043"
+   ],
+   "step": "数据页的推荐下一步",
+   "want": "跟着换成数据页的建议（画控制图 / 做数据体检 / 多元控制图）",
+   "actual": "['画控制图', '做数据体检', '多个变量时用多元控制图', '因果数据集', '质量控制图', '真实数据集与案例分析']",
+   "status": "通过",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:36"
+  },
+  {
+   "ids": [
+    "F0043"
+   ],
+   "step": "因果数据集页的推荐下一步",
+   "want": "换成因果页的建议（拿去做多图对比 / 可解释报警 / 去数据页导出）",
+   "actual": "['把生成的数据集拿去做多图对比 / 故障定位', '检验可解释报警能否找回根因', '在“数据”页查看或导出数据集', '数据']",
+   "status": "通过",
+   "shot": "test_topbar_menus--05-检查更新.png",
+   "t": "17:17:37"
+  },
+  {
+   "ids": [
+    "H310"
+   ],
+   "step": "1600px、推荐下一步打开：因果数据集页",
+   "want": "页面标题一行、正文区宽度 ≥ 700 px、顶栏面包屑一行",
+   "actual": "标题 1 行，正文区 1088 px，面包屑高 21 px",
+   "status": "通过",
+   "shot": "test_topbar_menus--07-推荐下一步-1600.png",
+   "t": "17:17:37"
+  },
+  {
+   "ids": [
+    "H310"
+   ],
+   "step": "1480px、推荐下一步打开：因果数据集页",
+   "want": "页面标题一行、正文区宽度 ≥ 700 px、顶栏面包屑一行",
+   "actual": "标题 1 行，正文区 968 px，面包屑高 21 px",
+   "status": "通过",
+   "shot": "test_topbar_menus--08-推荐下一步-1480.png",
+   "t": "17:17:37"
+  },
+  {
+   "ids": [
+    "F0043"
+   ],
+   "step": "1000 px 宽：打开推荐下一步后按 Esc",
+   "want": "能打开，按 Esc 收起（窄窗口时是浮层）",
+   "actual": "打开=True，Esc 后可见=False",
+   "status": "通过",
+   "shot": "test_topbar_menus--08-推荐下一步-1480.png",
+   "t": "17:17:38"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_topbar_menus--01-项目文件菜单.png",
+  "test_topbar_menus--02-打开坏项目文件后.png",
+  "test_topbar_menus--03-帮助菜单.png",
+  "test_topbar_menus--04-隐私与联网.png",
+  "test_topbar_menus--05-检查更新.png",
+  "test_topbar_menus--06-推荐下一步-因果页.png",
+  "test_topbar_menus--07-推荐下一步-1600.png",
+  "test_topbar_menus--08-推荐下一步-1480.png"
+ ],
+ "notes": [],
+ "dialogs": [
+  "beforeunload: "
+ ]
+}

@@ -1,0 +1,5 @@
+run 132 (id 51632145138)
+sha a83dc544a8614d3323b7e002f2853c412da9d007
+ref claude/acceptance-int2
+event push
+pytest exit 1

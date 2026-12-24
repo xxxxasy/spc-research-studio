@@ -1,0 +1,836 @@
+{
+ "meta": {
+  "run_number": "132",
+  "run_id": "51632145138",
+  "sha": "a83dc544a8614d3323b7e002f2853c412da9d007",
+  "ref": "claude/acceptance-int2",
+  "finished": "2026-12-24 17:23:01 UTC",
+  "totals": {
+   "通过": 11,
+   "有问题": 13,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_g1_causal.py::test_causal_templates_and_generation",
+   "title": "模板逐个选；链式模板生成 2000 行：回归系数 ≈ 0.8、x2 在 τ=150 起均值 +2、只传到 x3/x4、标签列对；传感器故障不传播；带反馈模板的滞后开始时刻",
+   "status": "通过",
+   "duration_s": 28.74,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:38587/favicon.ico:0",
+     "url": "http://127.0.0.1:38587/"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/causal/simulate:0",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/causal/simulate {\"error\": \"尖峰概率须在 (0, 1] 之间\"}",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/causal/preview:0",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/causal/preview {\"error\": \"尖峰概率须在 (0, 1] 之间\"}",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/causal/simulate:0",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/causal/simulate {\"error\": \"τ 须在 1–1000 之间\"}",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/causal/simulate:0",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/causal/simulate {\"error\": \"n 须在 10–10 万 之间\", \"field\": \"n\"}",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/causal/simulate:0",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/causal/simulate {\"error\": \"预热期须在 0–5000 之间\", \"field\": \"burn_in\"}",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_causal_templates_and_generation--01-因果页-打开.png",
+    "test_causal_templates_and_generation--02-CSTR模板.png",
+    "test_causal_templates_and_generation--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": [
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_causal.py::test_causal_graph_editing",
+   "title": "因果图编辑：手写方程 Ctrl+Enter、有环报错（H038）、加变量、连边模式连边、拖小圆点连边（H035）、点系数数字就地改（H036）、",
+   "status": "有问题",
+   "duration_s": 26.99,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H306] 英文界面：因果数据集页：应为 标签、按钮、图例、提示、图上节点的悬停说明都是英文；实际 文字 ['用结构方程描述变量之间的因果关系（静态或带滞后的动态、线性或非线性），在图上拖拽、增删边、改效应，再在根因变量上加故障，看它怎样沿因果路径传播。生成的数据带有故障、根因和受影响变量的标签。', '一键导出本页全部图表和数据', '含 PDF', '1. 模板与结构方程', 'x1 → x2 → x3 → x4，故障从上游沿链条逐级传递；适合检验根因定位能否找回源头。', '结构方程（每行一个；Ctrl+Enter 解析）', 'x2 = 0.8*x1 + e2：x1 → x2 的线性因果效应 0.8，e2 是 x2 自己的噪声（也可写 e 或 e_x2）。', 'x3 = 0.5*x2[t-1] + 0.3*x3[t-1] + e3：[t-k] 表示滞后 k 期，含滞后项即为动态模型。', '可用函数：sin cos tanh exp log sqrt abs max min clip，常数 pi；乘方写 **。', 'x2 ~ normal(0.5)、x2 ~ t(0.5, df=5)、x2 ~ uniform(0.5)：设定噪声分布与标准差（默认标准正态）。']；属性 ['把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）', '动态模型先丢掉这么多期再保留 n 期，消除初值影响；静态模型', '例如：链式 SEM，x2 均值偏移', '按当前方程、故障、样本量和种子生成完整数据集，存到“数据”页', '添加一个只含噪声的变量，并自动进入连边模式', '连边模式：点起点变量，箭头跟着鼠标走，再点终点变量（也可以按']；图上悬停 ['从 a 拖出一条因果边：按住拖到终点变量上松开', '从 b 拖出一条因果边：按住拖到终点变量上松开', '从 c 拖出一条因果边：按住拖到终点变量上松开']"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/causal/parse:0",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/causal/parse {\"error\": \"同期因果关系有环：a ← c ← b ← a。静态部分必须无环；反馈关系请用滞后项（例如 x[t-1]）表示\"}",
+     "url": "http://127.0.0.1:38587/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_causal_graph_editing--01-有环.png",
+    "test_causal_graph_editing--02-拖小圆点连边.png",
+    "test_causal_graph_editing--03-因果-英文.png",
+    "test_causal_graph_editing--04-结束.png"
+   ],
+   "checks": [
+    "[H306] 英文界面：因果数据集页：应为 标签、按钮、图例、提示、图上节点的悬停说明都是英文；实际 文字 ['用结构方程描述变量之间的因果关系（静态或带滞后的动态、线性或非线性），在图上拖拽、增删边、改效应，再在根因变量上加故障，看它怎样沿因果路径传播。生成的数据带有故障、根因和受影响变量的标签。', '一键导出本页全部图表和数据', '含 PDF', '1. 模板与结构方程', 'x1 → x2 → x3 → x4，故障从上游沿链条逐级传递；适合检验根因定位能否找回源头。', '结构方程（每行一个；Ctrl+Enter 解析）', 'x2 = 0.8*x1 + e2：x1 → x2 的线性因果效应 0.8，e2 是 x2 自己的噪声（也可写 e 或 e_x2）。', 'x3 = 0.5*x2[t-1] + 0.3*x3[t-1] + e3：[t-k] 表示滞后 k 期，含滞后项即为动态模型。', '可用函数：sin cos tanh exp log sqrt abs max min clip，常数 pi；乘方写 **。', 'x2 ~ normal(0.5)、x2 ~ t(0.5, df=5)、x2 ~ uniform(0.5)：设定噪声分布与标准差（默认标准正态）。']；属性 ['把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）', '动态模型先丢掉这么多期再保留 n 期，消除初值影响；静态模型', '例如：链式 SEM，x2 均值偏移', '按当前方程、故障、样本量和种子生成完整数据集，存到“数据”页', '添加一个只含噪声的变量，并自动进入连边模式', '连边模式：点起点变量，箭头跟着鼠标走，再点终点变量（也可以按']；图上悬停 ['从 a 拖出一条因果边：按住拖到终点变量上松开', '从 b 拖出一条因果边：按住拖到终点变量上松开', '从 c 拖出一条因果边：按住拖到终点变量上松开']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_data.py::test_import_dialog_and_files",
+   "title": "导入框：打开 / 关闭（×、Esc、点框外）、焦点圈住；UTF-16、GBK、xlsx 两张表 + 日期、跳过开头几行、没有列名、各行字段数不一致、",
+   "status": "有问题",
+   "duration_s": 40.3,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H026] 导入 Excel 里格式为日期的单元格（2026-01-03 等）：应为 日期列显示成日期（如 2026-01-03），不是序列数 46024；实际 导出的第一行日期是“”；导入说明：读取的是单元格保存的值（公式取上次计算结果）；5 个日期 / 时间格式的单元格按日期读入（例如 2026-01-03）\n  - [H306] 英文界面打开导入框并选文件：应为 导入框里的文字、按钮、提示都是英文（× 的 aria-label / title 也是英文）；实际 文字：['编码 utf-8，分隔符：逗号', '已保存到“我的数据集”：E2E-g1-手动保存']；属性：[]"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/import:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/import {\"error\": \"跳过的行数须在 0–5 之间\", \"field\": \"skip\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/upload:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/upload {\"error\": \"这不像文本表格文件（里面有大量不可见字符）。请确认选的是 CSV / TXT 文件；Excel 表格请直接选 .xlsx 文件，或在 Excel 里另存为“CSV UTF-8”再导入\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_import_dialog_and_files--01-数据页顶部.png",
+    "test_import_dialog_and_files--02-导入框.png",
+    "test_import_dialog_and_files--03-UTF16.png",
+    "test_import_dialog_and_files--04-参差导入.png",
+    "test_import_dialog_and_files--05-100万行.png",
+    "test_import_dialog_and_files--06-英文导入框.png",
+    "test_import_dialog_and_files--07-结束.png"
+   ],
+   "checks": [
+    "[H026] 导入 Excel 里格式为日期的单元格（2026-01-03 等）：应为 日期列显示成日期（如 2026-01-03），不是序列数 46024；实际 导出的第一行日期是“”；导入说明：读取的是单元格保存的值（公式取上次计算结果）；5 个日期 / 时间格式的单元格按日期读入（例如 2026-01-03）",
+    "[H306] 英文界面打开导入框并选文件：应为 导入框里的文字、按钮、提示都是英文（× 的 aria-label / title 也是英文）；实际 文字：['编码 utf-8，分隔符：逗号', '已保存到“我的数据集”：E2E-g1-手动保存']；属性：[]"
+   ],
+   "notes": [
+    "xlsx日期：没有下载：Locator.click: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"#dsList tr\").filter(has=locator(\"td\").filter(has_text=re.compile(r\"^E2E\\-g1\\-xlsx日期$\"))).first.get_by_role(\"button\", name=re"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_data.py::test_simulate_dataset",
+   "title": "生成模拟数据：默认无故障；均值阶跃 / 标准差放大 / 线性漂移按参数生成（导出 CSV 用 numpy 核对）；非法值、名称和故障矛盾、随机种子复现；沿用模拟页设置",
+   "status": "有问题",
+   "duration_s": 18.28,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0138] 故障选“标准差放大”、δ=2，生成后看 τ 之后的标准差倍数：应为 界面写清楚标准差变成几倍（模拟页写的是“标准差放大 x·(1+δ)”），和数据一致；实际 实际倍数 3.0000；δ 框标签“δ（偏移大小，单位 σ）”；选项“标准差放大”；参数说明“将要使用的生成参数\n过程：独立同分布，正态噪声，单变量\n故障：标准差放大/减小，δ = 2，从第 101 行开始（共 200 行，前 100 行在控）\n200 行，随机种子 3，换算到均值 10、标准”\n  - [F0138] 线性漂移 δ=2、τ=101：导出后和无故障数据比：应为 τ 前相同、τ 后偏差按固定斜率线性增长；界面写清楚漂移多快（每行多少 σ，或多少行到达 δσ）；实际 斜率 0.002000（= 每行 0.0400 σ，50.0 行到达 2σ）；参数说明“将要使用的生成参数\n过程：独立同分布，正态噪声，单变量\n故障：线性漂移，δ = 2，从第 101 行开始（共 200 行，前 100 行在控）\n200 行，随机种子 3，换算到均值 10、标准差 0.05”\n  - [H306] 英文界面：生成模拟数据面板：应为 标签、选项说明、参数说明都是英文；实际 ['过程', '过程：独立同分布，正态噪声，单变量', '故障：无故障（全程在控）', '2000 行，随机种子 11，换算到均值 0、标准差 1', '已生成“E2E-g1-沿用AR1”。（无故障）']"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"标准差须大于 0（标准差为 0 时数据全相同，没法做控制图和能力分析）\", \"field\": \"sd\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"标准差须大于 0（标准差为 0 时数据全相同，没法做控制图和能力分析）\", \"field\": \"sd\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"标准差须大于 0（标准差为 0 时数据全相同，没法做控制图和能力分析）\", \"field\": \"sd\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"标准差须大于 0、不超过 10 亿\", \"field\": \"sd\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_simulate_dataset--01-生成默认.png",
+    "test_simulate_dataset--02-标准差0.png",
+    "test_simulate_dataset--03-英文-生成.png",
+    "test_simulate_dataset--04-结束.png"
+   ],
+   "checks": [
+    "[F0138] 故障选“标准差放大”、δ=2，生成后看 τ 之后的标准差倍数：应为 界面写清楚标准差变成几倍（模拟页写的是“标准差放大 x·(1+δ)”），和数据一致；实际 实际倍数 3.0000；δ 框标签“δ（偏移大小，单位 σ）”；选项“标准差放大”；参数说明“将要使用的生成参数\n过程：独立同分布，正态噪声，单变量\n故障：标准差放大/减小，δ = 2，从第 101 行开始（共 200 行，前 100 行在控）\n200 行，随机种子 3，换算到均值 10、标准”",
+    "[F0138] 线性漂移 δ=2、τ=101：导出后和无故障数据比：应为 τ 前相同、τ 后偏差按固定斜率线性增长；界面写清楚漂移多快（每行多少 σ，或多少行到达 δσ）；实际 斜率 0.002000（= 每行 0.0400 σ，50.0 行到达 2σ）；参数说明“将要使用的生成参数\n过程：独立同分布，正态噪声，单变量\n故障：线性漂移，δ = 2，从第 101 行开始（共 200 行，前 100 行在控）\n200 行，随机种子 3，换算到均值 10、标准差 0.05”",
+    "[H306] 英文界面：生成模拟数据面板：应为 标签、选项说明、参数说明都是英文；实际 ['过程', '过程：独立同分布，正态噪声，单变量', '故障：无故障（全程在控）', '2000 行，随机种子 11，换算到均值 0、标准差 1', '已生成“E2E-g1-沿用AR1”。（无故障）']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_data.py::test_dataset_list_preview_transform",
+   "title": "数据集列表：预览、筛选 / 排序（numpy 核对）、导出 CSV、删除、“用它分析…”每一项；整理：只保留所选列、删缺失行、宽表转长表、加子组列；",
+   "status": "有问题",
+   "duration_s": 30.0,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H012] 1000 px 宽：同一行：应为 按钮仍看得见（或换行显示）；实际 {'预览': False, '导出 CSV': False, '删除': False}"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/transform:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/transform {\"error\": \"样本量（子组大小）须在 1–10000 之间\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/transform:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/transform {\"error\": \"请至少选择 1 列\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_dataset_list_preview_transform--01-数据集列表.png",
+    "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+    "test_dataset_list_preview_transform--03-结束.png"
+   ],
+   "checks": [
+    "[H012] 1000 px 宽：同一行：应为 按钮仍看得见（或换行显示）；实际 {'预览': False, '导出 CSV': False, '删除': False}"
+   ],
+   "notes": [],
+   "dialogs": [
+    "beforeunload: ",
+    "confirm: 把全部内置示例从数据集列表里拿掉，下次打开也不再自动放入？你自己的数据不受影响，随时可以“恢复内置示例”。",
+    "confirm: 从“我的数据集”删除“E2E-g1-无故障-再来”？（电脑上的文件会删掉；已放回列表的那份在关掉控制台前还能用）"
+   ]
+  },
+  {
+   "name": "test_g1_data.py::test_memory_cap",
+   "title": "内存里最多 30 份：快满时提前提醒；只剩没保存的数据时拒绝新数据、说清楚，不悄悄删掉没保存的数据；示例被移走时有提示",
+   "status": "通过",
+   "duration_s": 7.38,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/data/simulate:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/data/simulate {\"error\": \"放不下新的数据集：内存里已有 30 份还没存进“我的数据集”的数据（最多 30 份）。为了不丢数据，控制台不会自动删掉没保存的数据。请到数据中心把不用的数据集删掉，或者把要留的数据集“保存到我的数据集”（保存后需要腾地方时可以先从内存里移走，之后随时载入），然后再试一次。\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_memory_cap--01-快满提醒.png",
+    "test_memory_cap--02-放不下.png",
+    "test_memory_cap--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_data.py::test_health_check",
+   "title": "数据体检：默认不选编号 / 时间列、日期分量不算过程变量；缺失、自相关、离群、常数列、事件标签列、样本量；结果可收起清除、跟着设置标旧；",
+   "status": "有问题",
+   "duration_s": 18.17,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H306] 英文界面：数据体检面板和结果：应为 全是英文（数据名称除外）；实际 ['数据体检与实证建议', '检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，再按规则给出预处理、对比的控制图、第一 / 第二阶段划分、控制限和评价方式的建议。全部在本机计算，不联网。', '数值列（可多选）', '时间列', '标签列（故障标记）', '一键体检', '8 项正常', '2 项需注意', '0 项有问题', '建议第一阶段：第 1–30 行（30 个可用观测）']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_health_check--01-体检结果.png",
+    "test_health_check--02-英文-体检.png",
+    "test_health_check--03-结束.png"
+   ],
+   "checks": [
+    "[H306] 英文界面：数据体检面板和结果：应为 全是英文（数据名称除外）；实际 ['数据体检与实证建议', '检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，再按规则给出预处理、对比的控制图、第一 / 第二阶段划分、控制限和评价方式的建议。全部在本机计算，不联网。', '数值列（可多选）', '时间列', '标签列（故障标记）', '一键体检', '8 项正常', '2 项需注意', '0 项有问题', '建议第一阶段：第 1–30 行（30 个可用观测）']"
+   ],
+   "notes": [
+    "“采纳这些建议”不可点，提示条：旧结果：参数已改，尚未重算。\n点这里重算；重新点“一键体检”后再采纳"
+   ],
+   "dialogs": [
+    "confirm: 清空全部 1 条案例？清空后 kNN 元学习器需要重新积累。"
+   ]
+  },
+  {
+   "name": "test_g1_data.py::test_struct_presets",
+   "title": "常用文献数据结构：每种结构卡片能选；AR(1) 改 φ 生成后滞后 1 自相关对得上；多元等相关的相关系数对得上；故障图示；编辑结构；跳到因果页",
+   "status": "有问题",
+   "duration_s": 16.52,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H306] 英文界面：常用文献数据结构：应为 卡片、参数、故障说明、按钮都是英文；实际 ['放大', '放大', '放大']"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/structures/preview:0",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/structures/preview {\"error\": \"没有第 9 个变量：一共只有 5 个变量，变量编号须在 1–5 之间（从 1 数）\"}",
+     "url": "http://127.0.0.1:38587/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_struct_presets--01-结构-最后一张.png",
+    "test_struct_presets--02-测量误差结构图.png",
+    "test_struct_presets--03-英文-结构.png",
+    "test_struct_presets--04-结束.png"
+   ],
+   "checks": [
+    "[H306] 英文界面：常用文献数据结构：应为 卡片、参数、故障说明、按钮都是英文；实际 ['放大', '放大', '放大']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_data.py::test_data_page_english_and_widths",
+   "title": "数据页整页：英文界面没有中文残留（含 title / aria-label / placeholder）；1440 / 1000 / 760 宽不横向溢出",
+   "status": "有问题",
+   "duration_s": 8.5,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H306] 英文界面：数据页整页可见文字：应为 没有中文残留（数据集名称、列名除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '过程', '过程：独立同分布，正态噪声，单变量', '故障：无故障（全程在控）', '200 行，随机种子 1，换算到均值 0、标准差 1', '放大', '放大', '放大', '20 份自己的数据，10 份内置示例', '内存里已有 30 份数据集（最多 30 份），约 0.1 百万格（最多 5 百万格）。再放入新数据时，控制台会先移走示例和已存进“我的数据集”的内存副本（之后可以重新载入）；没保存的 20 份不会被移走——只剩没保存的数据时会拒绝新数据。要留的数据请先“保存到我的数据集”，不用的可以删掉。', '内置示例（10）', 'generator=structure · structure=mvn_cs · structure_name=多元正态 · 等相关（复合对称） · fault=均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4 · fault_en=Mean shift, δ=1.5, τ=1001, variables x2, x4 · tau=1001 · seed=1 · n=2000 · references=Hotelling, H. (1947). Multivariate quality control. In C. Eisenhart et al. (Eds.), Techniques of Statistical Analysis. McGraw-Hill.；Lowry, C. A., Woodall, W. H., Champ, C. W., & Rigdon, S. E. (1992). A multivariate exponentially weighted moving average control chart. Technometrics, 34(1), 46–53.；Crosier, R. B. (1988). Multivariate generalizations of cumulative sum quality-control schemes. Technometrics, 30(3), 291–303. · labels=fault=1 表示故障已开始（t≥τ） · note=用同样的结构、参数、故障和种子可精确重现本数据集', '故障：均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4', '放大']\n  - [H306] 英文界面：数据页的 title / aria-label / placeholder：应为 没有中文；实际 ['title=把下面各部分都收起来，只看标题', 'title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=数值列 1，文字列 0', 'title=最后修改：2026-12-24 17:16']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_data_page_english_and_widths--01-数据页-英文.png",
+    "test_data_page_english_and_widths--02-数据页-1440.png",
+    "test_data_page_english_and_widths--03-数据页-1000.png",
+    "test_data_page_english_and_widths--04-数据页-760.png",
+    "test_data_page_english_and_widths--05-结束.png"
+   ],
+   "checks": [
+    "[H306] 英文界面：数据页整页可见文字：应为 没有中文残留（数据集名称、列名除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '过程', '过程：独立同分布，正态噪声，单变量', '故障：无故障（全程在控）', '200 行，随机种子 1，换算到均值 0、标准差 1', '放大', '放大', '放大', '20 份自己的数据，10 份内置示例', '内存里已有 30 份数据集（最多 30 份），约 0.1 百万格（最多 5 百万格）。再放入新数据时，控制台会先移走示例和已存进“我的数据集”的内存副本（之后可以重新载入）；没保存的 20 份不会被移走——只剩没保存的数据时会拒绝新数据。要留的数据请先“保存到我的数据集”，不用的可以删掉。', '内置示例（10）', 'generator=structure · structure=mvn_cs · structure_name=多元正态 · 等相关（复合对称） · fault=均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4 · fault_en=Mean shift, δ=1.5, τ=1001, variables x2, x4 · tau=1001 · seed=1 · n=2000 · references=Hotelling, H. (1947). Multivariate quality control. In C. Eisenhart et al. (Eds.), Techniques of Statistical Analysis. McGraw-Hill.；Lowry, C. A., Woodall, W. H., Champ, C. W., & Rigdon, S. E. (1992). A multivariate exponentially weighted moving average control chart. Technometrics, 34(1), 46–53.；Crosier, R. B. (1988). Multivariate generalizations of cumulative sum quality-control schemes. Technometrics, 30(3), 291–303. · labels=fault=1 表示故障已开始（t≥τ） · note=用同样的结构、参数、故障和种子可精确重现本数据集', '故障：均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4', '放大']",
+    "[H306] 英文界面：数据页的 title / aria-label / placeholder：应为 没有中文；实际 ['title=把下面各部分都收起来，只看标题', 'title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=数值列 1，文字列 0', 'title=最后修改：2026-12-24 17:16']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_sidebar_every_entry",
+   "title": "侧栏 25 个入口逐个点：打开对应页面、顶栏写对页面名、入口标成“当前页”；模块标题能折叠展开并记住；跳到正文",
+   "status": "有问题",
+   "duration_s": 15.89,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H319] 侧栏和顶栏：应为 没有账号、登录、密码的入口；实际 找到 4 处"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_sidebar_every_entry--01-侧栏-最后一页.png",
+    "test_sidebar_every_entry--02-结束.png"
+   ],
+   "checks": [
+    "[H319] 侧栏和顶栏：应为 没有账号、登录、密码的入口；实际 找到 4 处"
+   ],
+   "notes": [
+    "H320 现状：侧栏工具和帮助菜单里的帮助类入口：['一键流程', 'AI 助手', '笔记本', '研究档案', '教程', '使用指南', '深色', '使用指南', '重新看新手引导', '分步教程', '隐私与联网', '检查更新']"
+   ],
+   "dialogs": [
+    "beforeunload: ",
+    "beforeunload: ",
+    "beforeunload: ",
+    "beforeunload: ",
+    "beforeunload: ",
+    "beforeunload: ",
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_global.py::test_topbar_menus",
+   "title": "顶栏：项目文件菜单（保存 / 打开 / 项目导出页）、帮助菜单（使用指南 / 新手引导 / 分步教程 / 检查更新 / 隐私与联网）、推荐下一步",
+   "status": "通过",
+   "duration_s": 11.07,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_topbar_menus--01-项目文件菜单.png",
+    "test_topbar_menus--02-打开坏项目文件后.png",
+    "test_topbar_menus--03-帮助菜单.png",
+    "test_topbar_menus--04-隐私与联网.png",
+    "test_topbar_menus--05-检查更新.png",
+    "test_topbar_menus--06-推荐下一步-因果页.png",
+    "test_topbar_menus--07-推荐下一步-1600.png",
+    "test_topbar_menus--08-推荐下一步-1480.png",
+    "test_topbar_menus--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_global.py::test_palette_theme_keys",
+   "title": "命令面板（按钮和 Ctrl+K）：搜页面、数据集、操作，回车打开；快捷键清单 ?；深色 / 浅色；分析记录按钮",
+   "status": "通过",
+   "duration_s": 4.7,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_palette_theme_keys--01-深色.png",
+    "test_palette_theme_keys--02-快捷键清单.png",
+    "test_palette_theme_keys--03-分析记录-空.png",
+    "test_palette_theme_keys--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_first_run_tour_and_update_ask",
+   "title": "全新安装第一次打开：新手引导自动出现、和“要自动检查更新吗？”不互相盖住；引导逐步走完；选“自动检查”；帮助 → 重新看新手引导、跳过",
+   "status": "通过",
+   "duration_s": 27.01,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_language_switch_global",
+   "title": "语言切换：英文界面的顶栏菜单、命令面板、浮层文字；切回中文后各页都回中文；刷新保持",
+   "status": "有问题",
+   "duration_s": 4.55,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H306] 英文界面：命令面板：应为 分组名、页面名、操作名、提示文字都是英文（数据集名称除外）；实际 中文：['3 仿真实验', '3 仿真实验', '1 数据中心', '1 数据中心', '2 方法设计', '4 案例应用', '3 仿真实验', '5 项目导出', '5 项目导出', '4 案例应用', '2 方法设计', '4 案例应用']；placeholder：Search pages, methods, datasets or actions…\n  - [H306] 英文界面：快捷键清单：应为 全是英文；实际 ['拖动', '空格', '拖动', 'Ctrl+滚轮']\n  - [H306] 英文界面：检查更新弹窗：应为 全是英文；实际 ['自动检查更新（每天最多一次，只读 GitHub 的公开发布信息）']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_language_switch_global--01-英文-帮助菜单.png",
+    "test_language_switch_global--02-英文-命令面板.png",
+    "test_language_switch_global--03-英文-快捷键.png",
+    "test_language_switch_global--04-英文-隐私.png",
+    "test_language_switch_global--05-英文-检查更新.png",
+    "test_language_switch_global--06-结束.png"
+   ],
+   "checks": [
+    "[H306] 英文界面：命令面板：应为 分组名、页面名、操作名、提示文字都是英文（数据集名称除外）；实际 中文：['3 仿真实验', '3 仿真实验', '1 数据中心', '1 数据中心', '2 方法设计', '4 案例应用', '3 仿真实验', '5 项目导出', '5 项目导出', '4 案例应用', '2 方法设计', '4 案例应用']；placeholder：Search pages, methods, datasets or actions…",
+    "[H306] 英文界面：快捷键清单：应为 全是英文；实际 ['拖动', '空格', '拖动', 'Ctrl+滚轮']",
+    "[H306] 英文界面：检查更新弹窗：应为 全是英文；实际 ['自动检查更新（每天最多一次，只读 GitHub 的公开发布信息）']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_cards_and_modules",
+   "title": "首页：全部功能卡片、五个模块按钮、工具箱、最近、统计数字、左上角标题和品牌标志都能回到首页",
+   "status": "有问题",
+   "duration_s": 79.61,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0094] 首页点“控制图库”：应为 打开 tab-sim，focus=charts；实际 打开了 tab-sim（顶栏：ARL 实验 · 单条路径与 ARL）；目标控件不在屏幕上（没滚到或被收起）"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_cards_and_modules--01-首页.png",
+    "test_home_cards_and_modules--02-全部功能展开.png",
+    "test_home_cards_and_modules--03-卡片-正态性检验.png",
+    "test_home_cards_and_modules--04-卡片-经典质量控制图.png",
+    "test_home_cards_and_modules--05-卡片-运行图与帕累托图.png",
+    "test_home_cards_and_modules--06-模块-导入.png",
+    "test_home_cards_and_modules--07-结束.png"
+   ],
+   "checks": [
+    "[F0094] 首页点“控制图库”：应为 打开 tab-sim，focus=charts；实际 打开了 tab-sim（顶栏：ARL 实验 · 单条路径与 ARL）；目标控件不在屏幕上（没滚到或被收起）"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_layout_widths[1440]",
+   "title": "首页在 1440 / 1000 / 760 像素宽时：模块卡片不是一整列（宽屏）、不横向溢出、顶栏按钮不伸出窗口",
+   "status": "通过",
+   "duration_s": 1.7,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_layout_widths_1440_--01-首页-1440.png",
+    "test_home_layout_widths_1440_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_layout_widths[1000]",
+   "title": "首页在 1440 / 1000 / 760 像素宽时：模块卡片不是一整列（宽屏）、不横向溢出、顶栏按钮不伸出窗口",
+   "status": "通过",
+   "duration_s": 1.71,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_layout_widths_1000_--01-首页-1000.png",
+    "test_home_layout_widths_1000_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_layout_widths[760]",
+   "title": "首页在 1440 / 1000 / 760 像素宽时：模块卡片不是一整列（宽屏）、不横向溢出、顶栏按钮不伸出窗口",
+   "status": "通过",
+   "duration_s": 1.74,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_layout_widths_760_--01-首页-760.png",
+    "test_home_layout_widths_760_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_english",
+   "title": "英文界面：首页卡片、模块、工具箱、最近的文字都是英文；卡片照样能跳到对应页面",
+   "status": "有问题",
+   "duration_s": 3.56,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H306] 英文界面：首页、顶栏、侧栏的 title / aria-label / placeholder：应为 没有中文；实际 ['深色模式（跟随系统）', '数据未加密', '打开命令面板（Ctrl+K）', '打开分析记录（Ctrl+⇧L）']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_english--01-首页-英文.png",
+    "test_home_english--02-结束.png"
+   ],
+   "checks": [
+    "[H306] 英文界面：首页、顶栏、侧栏的 title / aria-label / placeholder：应为 没有中文；实际 ['深色模式（跟随系统）', '数据未加密', '打开命令面板（Ctrl+K）', '打开分析记录（Ctrl+⇧L）']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_module_guide_card",
+   "title": "H002：第一次打开数据页的“数据中心模块入门”卡片：不盖住第一个面板的标题和折叠箭头，能翻页、关闭、不再提示",
+   "status": "通过",
+   "duration_s": 3.65,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_overlays.py::test_shared_result_widgets",
+   "title": "质量控制图页：页首说明、智能解读、AI 增强解读（模拟）、分析记录、加入报告、旧结果条、一键导出、图导出、卡片选择器、收起左侧设置",
+   "status": "有问题",
+   "duration_s": 142.66,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0084] 第一次打开质量控制图页：应为 结果区写“还没有结果”，有“用内置数据试一下”按钮；实际 还没有结果填好左边的设置，点「画控制图」就会在这里出结果。用内置数据试一下\n  - [H327] 左栏“收起左侧设置”按钮：应为 不和第一个面板的标题、折叠箭头重叠；实际 和标题相交 576 px²，和折叠箭头相交 0 px²"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:38587/api/ai/explain:0",
+     "url": "http://127.0.0.1:38587/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:38587/api/ai/explain {\"error\": \"连不上 AI 服务（对方拒绝连接：接口地址或端口不对，或者本机的 AI 服务没有启动）。请检查网络和接口地址；本机服务请确认已经启动。\"}",
+     "url": "http://127.0.0.1:38587/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_shared_result_widgets--01-空状态.png",
+    "test_shared_result_widgets--02-AI增强解读.png",
+    "test_shared_result_widgets--03-分析记录提示.png",
+    "test_shared_result_widgets--04-旧结果.png",
+    "test_shared_result_widgets--05-卡片选择器.png",
+    "test_shared_result_widgets--06-卡片选择器-全部.png",
+    "test_shared_result_widgets--07-收起设置按钮.png",
+    "test_shared_result_widgets--08-左栏收起.png",
+    "test_shared_result_widgets--09-结束.png"
+   ],
+   "checks": [
+    "[F0084] 第一次打开质量控制图页：应为 结果区写“还没有结果”，有“用内置数据试一下”按钮；实际 还没有结果填好左边的设置，点「画控制图」就会在这里出结果。用内置数据试一下",
+    "[H327] 左栏“收起左侧设置”按钮：应为 不和第一个面板的标题、折叠箭头重叠；实际 和标题相交 576 px²，和折叠箭头相交 0 px²"
+   ],
+   "notes": [
+    "一键导出-旧结果：没有下载：Page.expect_download: Timeout 120000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n==========================="
+   ],
+   "dialogs": [
+    "confirm: 删除这张记录？",
+    "confirm: 清空分析记录里的全部卡片？",
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_overlays.py::test_job_cancel",
+   "title": "后台任务的“取消”（F0063 / H313）：ARL 实验页跑一个很大的蒙特卡洛，点取消，任务停下、按钮恢复、说清楚已取消",
+   "status": "通过",
+   "duration_s": 5.12,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_job_cancel--01-后台任务进行中.png",
+    "test_job_cancel--02-取消后.png",
+    "test_job_cancel--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_overlays.py::test_ai_dock",
+   "title": "右下角“问 AI”（模拟 AI）：打开 / 收起、带页面信息提问、快捷问题、Ctrl+回车、测试连接、请 AI 删除数据集 → 确认框（取消不删、确认才删）",
+   "status": "有问题",
+   "duration_s": 42.94,
+   "errors": [
+    "[call] onfig\", {\"provider\": \"lmstudio\", \"base_url\": fake.base, \"model\": \"fake-model\", \"api_key\": \"sk-e2e-fake\"})\n                page.reload()\n                page.get_by_role(\"navigation\").wait_for()\n                page.locator(\".sidebar button[data-tab='data']:visible\").first.click()\n                page.wait_for_timeout(500)\n                fab.click()\n                expect(dock).to_be_visible()\n            n0 = len(fake.received)\n            inp.fill(\"这一页能做什么？\")\n            page.keyboard.press(\"Control+Enter\")\n            got = wait_text(page.locator(\"#dockLog\"), \"模拟回复\", 30)\n            row(ui, \"F0046\", \"输入问题后按 Ctrl+Enter\", \"发出问题，显示 AI 的回复（模拟服务说收到）\", \"模拟回复\" in got, got[-120:], ui.shot(\"问AI-回复\"))\n            sent = fake.received[n0:] if len(fake.received) > n0 else []\n            utext = json.dumps(sent[-1][\"messages\"][-1], ensure_ascii=False) if sent else \"\"\n            row(ui, \"F0046\", \"发给 AI 的提问\", \"带上“用户正在‘数据’页提问”的页面说明\", \"数据\" in utext and \"页\" in utext, utext[:200])\n            chips = page.locator(\"#dockChips button\")\n            if chips.count():\n                c0 = chips.first.inner_text()\n                k0 = page.locator(\"#dockLog\").inner_text().count(\"模拟回复\")\n                chips.first.click()\n                for _ in range(60):\n                    page.wait_for_timeout(500)\n                    got2 = page.locator(\"#dockLog\").inner_text()\n                    if got2.count(\"模拟回复\") > k0:\n                        break\n                row(ui, \"F0046\", f\"点快捷问题“{c0}”\", \"直接发出这句话并显示回复\", got2.count(\"模拟回复\") > k0 and c0 in got2, got2[-80:])\n            # 收起：Esc 和 ×\n            page.keyboard.press(\"Escape\")\n            page.wait_for_timeout(200)\n            row(ui, \"F0044\", \"抽屉里按 Esc\", \"收起“问 AI”\", not dock.is_visible(), \"\")\n            fab.click()\n            page.locator(\"#dockClose\").click()\n            row(ui, \"F0044\", \"点抽屉右上角 ×\", \"收起\", not dock.is_visible(), \"\")\n            # 请 AI 删除数据集：要确认才删\n            target = \"E2E-g1-给AI删的数据\"\n            page.locator(\"#simName\").fill(target)\n            page.locator(\"#simDs\").click()\n            expect(page.locator(\"#dsList\").get_by_text(target, exact=True)).to_be_visible(timeout=20000)\n            fab.click()\n            inp.fill(f\"请删除数据集「{target}」\")\n            page.locator(\"#dockSend\").click()\n            box = page.locator(\"#dock .aidelbox, .aidelbox\").first\n            try:\n                box.wait_for(state=\"visible\", timeout=30000)\n            except Exception:   # noqa: BLE001\n                pass\n            shot = ui.shot(\"AI请求删除\")\n            still = page.locator(\"#dsList\").get_by_text(target, exact=True).count()\n            row(ui, \"F0046\", \"对 AI 说“请删除数据集「…」”\", \"弹出确认框列出这份数据集，还没有删除\", box.count() > 0 and box.is_visible() and target in box.inner_text() and still == 1,\n                f\"确认框={box.count() and box.is_visible()}，数据集还在={still}\", shot)\n            if box.count() and box.is_visible():\n                box.get_by_role(\"button\", name=\"取消\").click()\n                page.wait_for_timeout(1000)\n                st, j = api(ui, \"GET\", \"/api/data/list\")\n                row(ui, \"F0046\", \"确认框点“取消”\", \"不删除\", any(d[\"name\"] == target for d in j.get(\"datasets\", [])), \"\")\n                inp.fill(f\"请删除数据集「{target}」\")\n                page.locator(\"#dockSend\").click()\n                box2 = page.locator(\".aidelbox\").last\n                box2.wait_for(state=\"visible\", timeout=30000)\n>               box2.get_by_role(\"button\", name=\"确认删除\").click()\n\ntests_e2e/test_g1_overlays.py:480: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/sync_api/_generated.py:11227: in click\n    self._sync(\n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/locator.py:224: in click\n    return await self._frame.click(\n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/frame.py:575: in click\n    return await self._channel.click(\n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish\n    raise e from None\n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish\n    result = await zone.run_async(lambda: awaitable)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <playwright._impl.utils.zones.Zone object at 0x7f3cfb5c6150>\nfunc = <function ChannelOwner._wrap_api_call.<locals>.finish.<locals>.<lambda> at 0x7f3cf8500b80>\n\n    async def run_async(self, func: Callable[[], Awaitable[R]]) -> R:\n        # Python: run() of an async function. The coroutine runs when it is awaited,\n        # so the zone must be current while it is awaited, not while it is created.\n        token = _async_local_storage.set(self)\n        try:\n>           return await func()\n                   ^^^^^^^^^^^^\nE           playwright._impl._errors.TimeoutError: Locator.click: Timeout 20000ms exceeded.\nE           Call log:\nE             - waiting for locator(\".aidelbox\").last.get_by_role(\"button\", name=\"确认删除\")\nE               - locator resolved to <button disabled class=\"primary danger aidelok\">确认删除</button>\nE             - attempting click action\nE               2 × waiting for element to be visible, enabled and stable\nE                 - element is not enabled\nE               - retrying click action\nE               - waiting 20ms\nE               2 × waiting for element to be visible, enabled and stable\nE                 - element is not enabled\nE               - retrying click action\nE                 - waiting 100ms\nE               38 × waiting for element to be visible, enabled and stable\nE                  - element is not enabled\nE                - retrying click action\nE                  - waiting 500ms\n\n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: TimeoutError"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_dock--01-问AI-打开.png",
+    "test_ai_dock--02-问AI-本机服务发送.png",
+    "test_ai_dock--03-问AI-回复.png",
+    "test_ai_dock--04-AI请求删除.png",
+    "test_ai_dock--05-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "beforeunload: ",
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_server.py::test_bad_requests_and_limits",
+   "title": "不合法的 JSON、不支持的请求方式、没有的接口、超过 25 MB 的请求体、超过 120 MB 的项目文件",
+   "status": "通过",
+   "duration_s": 3.98,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_bad_requests_and_limits--01-项目太大.png",
+    "test_bad_requests_and_limits--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}

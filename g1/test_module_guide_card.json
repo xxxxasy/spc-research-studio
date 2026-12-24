@@ -1,0 +1,103 @@
+{
+ "nodeid": "tests_e2e/test_g1_home.py::test_module_guide_card",
+ "name": "test_module_guide_card",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "H002"
+   ],
+   "step": "模块引导卡片的位置",
+   "want": "不盖住第一个面板“生成模拟数据”的标题和折叠箭头",
+   "actual": "相交面积 0 px²",
+   "status": "通过",
+   "shot": "test_module_guide_card--01-模块引导-数据.png",
+   "t": "17:19:44"
+  },
+  {
+   "ids": [
+    "H002"
+   ],
+   "step": "模块引导卡片的 role",
+   "want": "不是假的模态对话框（role=region 或不写 dialog）",
+   "actual": "role=region",
+   "status": "通过",
+   "shot": "test_module_guide_card--01-模块引导-数据.png",
+   "t": "17:19:44"
+  },
+  {
+   "ids": [
+    "H002"
+   ],
+   "step": "（记录）卡片第 1 步文字",
+   "want": "说清数据页能导入、能生成模拟数据",
+   "actual": "数据中心模块入门\n1 / 4\n\n“数据”页：导入 CSV / Excel，或按“模拟与 ARL”页的设置生成模拟数据；所有分析页都从这里取数据。真实数据集（内置 NIST / NAB 实测数据、公开数据集目录）在“案例应用 → 真实数据集”。\n\n下一步\n不再提示",
+   "status": "通过",
+   "shot": "test_module_guide_card--01-模块引导-数据.png",
+   "t": "17:19:44"
+  },
+  {
+   "ids": [
+    "H002"
+   ],
+   "step": "卡片上点“下一步”",
+   "want": "显示 2 / 4",
+   "actual": "数据中心模块入门\n2 / 4\n\n导入后先看数据预览和列类型；宽表可以用“所选列合成一列”变成控制图需要的长表。\n\n上一步",
+   "status": "通过",
+   "shot": "test_module_guide_card--01-模块引导-数据.png",
+   "t": "17:19:44"
+  },
+  {
+   "ids": [
+    "H002"
+   ],
+   "step": "卡片上点“上一步”",
+   "want": "回到 1 / 4",
+   "actual": "数据中心模块入门\n1 / 4\n\n“数据”页：导入 CSV / Excel，或按“模拟与 ARL”页的设置生成模拟数据；所",
+   "status": "通过",
+   "shot": "test_module_guide_card--01-模块引导-数据.png",
+   "t": "17:19:44"
+  },
+  {
+   "ids": [
+    "H002"
+   ],
+   "step": "按 Esc",
+   "want": "卡片关掉",
+   "actual": "还剩 0 张",
+   "status": "通过",
+   "shot": "test_module_guide_card--01-模块引导-数据.png",
+   "t": "17:19:44"
+  },
+  {
+   "ids": [
+    "H002"
+   ],
+   "step": "看过数据中心的卡片后再开“因果数据集”",
+   "want": "同一模块不再弹卡片",
+   "actual": "卡片 0 张",
+   "status": "通过",
+   "shot": "test_module_guide_card--01-模块引导-数据.png",
+   "t": "17:19:45"
+  },
+  {
+   "ids": [
+    "H002"
+   ],
+   "step": "点“不再提示”后打开仿真实验模块",
+   "want": "不再弹任何模块卡片",
+   "actual": "0 张",
+   "status": "通过",
+   "shot": "test_module_guide_card--01-模块引导-数据.png",
+   "t": "17:19:46"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_module_guide_card--01-模块引导-数据.png",
+  "test_module_guide_card--02-结束.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

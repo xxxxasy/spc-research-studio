@@ -1,0 +1,75 @@
+{
+ "nodeid": "test_g1_data.py::test_data_page_english_and_widths",
+ "name": "test_data_page_english_and_widths",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：数据页整页可见文字",
+   "want": "没有中文残留（数据集名称、列名除外）",
+   "actual": "['一键导出本页全部图表和数据', '含 PDF', '过程', '过程：独立同分布，正态噪声，单变量', '故障：无故障（全程在控）', '200 行，随机种子 1，换算到均值 0、标准差 1', '放大', '放大', '放大', '20 份自己的数据，10 份内置示例', '内存里已有 30 份数据集（最多 30 份），约 0.1 百万格（最多 5 百万格）。再放入新数据时，控制台会先移走示例和已存进“我的数据集”的内存副本（之后可以重新载入）；没保存的 20 份不会被移走——只剩没保存的数据时会拒绝新数据。要留的数据请先“保存到我的数据集”，不用的可以删掉。', '内置示例（10）', 'generator=structure · structure=mvn_cs · structure_name=多元正态 · 等相关（复合对称） · fault=均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4 · fault_en=Mean shift, δ=1.5, τ=1001, variables x2, x4 · tau=1001 · seed=1 · n=2000 · references=Hotelling, H. (1947). Multivariate quality control. In C. Eisenhart et al. (Eds.), Techniques of Statistical Analysis. McGraw-Hill.；Lowry, C. A., Woodall, W. H., Champ, C. W., & Rigdon, S. E. (1992). A multivariate exponentially weighted moving average control chart. Technometrics, 34(1), 46–53.；Crosier, R. B. (1988). Multivariate generalizations of cumulative sum quality-control schemes. Technometrics, 30(3), 291–303. · labels=fault=1 表示故障已开始（t≥τ） · note=用同样的结构、参数、故障和种子可精确重现本数据集', '故障：均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4', '放大']",
+   "status": "有问题",
+   "shot": "test_data_page_english_and_widths--01-数据页-英文.png",
+   "t": "17:17:07"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：数据页的 title / aria-label / placeholder",
+   "want": "没有中文",
+   "actual": "['title=把下面各部分都收起来，只看标题', 'title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=数值列 1，文字列 0', 'title=最后修改：2026-12-24 17:16']",
+   "status": "有问题",
+   "shot": "test_data_page_english_and_widths--01-数据页-英文.png",
+   "t": "17:17:07"
+  },
+  {
+   "ids": [
+    "H012"
+   ],
+   "step": "1440 px 宽：数据页",
+   "want": "整页不横向溢出（表格在自己的滚动框里）",
+   "actual": "多出 0 px",
+   "status": "通过",
+   "shot": "test_data_page_english_and_widths--02-数据页-1440.png",
+   "t": "17:17:08"
+  },
+  {
+   "ids": [
+    "H012"
+   ],
+   "step": "1000 px 宽：数据页",
+   "want": "整页不横向溢出（表格在自己的滚动框里）",
+   "actual": "多出 0 px",
+   "status": "通过",
+   "shot": "test_data_page_english_and_widths--03-数据页-1000.png",
+   "t": "17:17:09"
+  },
+  {
+   "ids": [
+    "H012"
+   ],
+   "step": "760 px 宽：数据页",
+   "want": "整页不横向溢出（表格在自己的滚动框里）",
+   "actual": "多出 0 px",
+   "status": "通过",
+   "shot": "test_data_page_english_and_widths--04-数据页-760.png",
+   "t": "17:17:10"
+  }
+ ],
+ "checks": [
+  "[H306] 英文界面：数据页整页可见文字：应为 没有中文残留（数据集名称、列名除外）；实际 ['一键导出本页全部图表和数据', '含 PDF', '过程', '过程：独立同分布，正态噪声，单变量', '故障：无故障（全程在控）', '200 行，随机种子 1，换算到均值 0、标准差 1', '放大', '放大', '放大', '20 份自己的数据，10 份内置示例', '内存里已有 30 份数据集（最多 30 份），约 0.1 百万格（最多 5 百万格）。再放入新数据时，控制台会先移走示例和已存进“我的数据集”的内存副本（之后可以重新载入）；没保存的 20 份不会被移走——只剩没保存的数据时会拒绝新数据。要留的数据请先“保存到我的数据集”，不用的可以删掉。', '内置示例（10）', 'generator=structure · structure=mvn_cs · structure_name=多元正态 · 等相关（复合对称） · fault=均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4 · fault_en=Mean shift, δ=1.5, τ=1001, variables x2, x4 · tau=1001 · seed=1 · n=2000 · references=Hotelling, H. (1947). Multivariate quality control. In C. Eisenhart et al. (Eds.), Techniques of Statistical Analysis. McGraw-Hill.；Lowry, C. A., Woodall, W. H., Champ, C. W., & Rigdon, S. E. (1992). A multivariate exponentially weighted moving average control chart. Technometrics, 34(1), 46–53.；Crosier, R. B. (1988). Multivariate generalizations of cumulative sum quality-control schemes. Technometrics, 30(3), 291–303. · labels=fault=1 表示故障已开始（t≥τ） · note=用同样的结构、参数、故障和种子可精确重现本数据集', '故障：均值阶跃偏移，δ=1.5，τ=1001，变量 x2、x4', '放大']",
+  "[H306] 英文界面：数据页的 title / aria-label / placeholder：应为 没有中文；实际 ['title=把下面各部分都收起来，只看标题', 'title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=在全屏浮层里看大图（Esc 关闭）', 'title=数值列 1，文字列 0', 'title=最后修改：2026-12-24 17:16']"
+ ],
+ "problems": [],
+ "shots": [
+  "test_data_page_english_and_widths--01-数据页-英文.png",
+  "test_data_page_english_and_widths--02-数据页-1440.png",
+  "test_data_page_english_and_widths--03-数据页-1000.png",
+  "test_data_page_english_and_widths--04-数据页-760.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}
