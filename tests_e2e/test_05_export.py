@@ -131,7 +131,7 @@ def test_export_report_csv_project(ui, browser, console):
         nav(ui2, "数据")
         expect(tab(ui2).locator("#dsList").get_by_text(name, exact=True).first).to_be_visible(timeout=15000)
         nav(ui2, "报告与项目")
-        ui2.check(tab(ui2).get_by_text(re.compile("I-MR")).count() > 0, "打开项目后报告页里没有原来加入的 I-MR 图")
+        ui2.check(tab(ui2).get_by_text(re.compile("^质量控制图：")).count() > 0, "打开项目后报告页里没有原来加入的控制图结果")
         ui2.shot("重新打开项目后")
     finally:
         ui.checks += [f"（重新打开的窗口）{c}" for c in ui2.checks]
