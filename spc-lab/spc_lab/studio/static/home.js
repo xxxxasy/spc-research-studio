@@ -128,10 +128,15 @@ async function renderHomePlate() {
       } catch (e) { /* 这份数据画不了这种图：换下一种 */ }
     }
   }
+  // 数据的图算好就先放上去；ARL 曲线要多算一会儿，算完再补进来（机器忙时首页也不会空着）
   if (!HOME_PLATE.arl) {
-    try { HOME_PLATE.arl = await homePost("/api/compare", HOME_ARL); } catch (e) { console.warn("首页 ARL 曲线", e); }
+    homePaint(box, charts, list);
+    try { HOME_PLATE.arl = await homePost("/api/compare", HOME_ARL); } catch (e) { console.warn("首页 ARL 曲线", e); return; }
     if (stale()) return;
   }
+  homePaint(box, charts, list);
+}
+function homePaint(box, charts, list) {
   const arl = HOME_PLATE.arl, slide = el("div", { class: "dslide" }), inp = el("input", { type: "range", min: 0, max: 3, step: 0.25, value: HOME_PLATE.delta, id: "homeDelta", "aria-label": "偏移量 δ" });
   const num = el("output", { for: "homeDelta" }), say = el("span", { "data-noi18n": "1" });
   slide.append(el("label", { for: "homeDelta" }, "偏移量 δ"), num, inp, say);

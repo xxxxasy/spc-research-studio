@@ -51,7 +51,7 @@ class SimulationTests(unittest.TestCase):
         self.assertTrue(shew["oc"][0]["vs_best"]["significant"])
         self.assertIsNone(r["localization"])
         it = r["interpretation"]
-        self.assertIn("小偏移", it["zh"]["headline"])
+        self.assertIn("没有一张图处处最好：δ = 0.5 时", it["zh"]["headline"])
         self.assertTrue(it["en"]["headline"])
 
     def test_reproducible_with_seed(self):
