@@ -63,7 +63,7 @@
     const b = typeof base === "function" ? base() : {};
     const f = typeof faultBase === "function" ? faultBase() : { type: "mean_shift", tau: 1 };
     const dEl = document.getElementById("delta");
-    f.delta = dEl ? numIn(dEl, 1) : 1;   // 空着才用 1；不再把空框当成 0
+    f.delta = dEl ? numOpt(dEl, 1) : 1;   // 空着才用 1；不再把空框当成 0
     return { ...b, fault: f };
   }
   const same = (a, b) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
@@ -833,8 +833,8 @@
     try {
       if (need.length) {
         const body = { ...req, figures: need, precision: f.prec.value, hs: reuse ? knownHs(req) : {},
-          heatmap: { mode: f.heat.value }, tuning: { param: f.tune.value }, rl_delta: numIn(f.rlD, undefined),
-          delay: { taus: nums(f.taus.value), delta: numIn(f.dl, undefined) }, mv: { delta: numIn(f.dl, undefined) } };   // 不四舍五入 τ：小数由后端报错
+          heatmap: { mode: f.heat.value }, tuning: { param: f.tune.value }, rl_delta: numOpt(f.rlD, undefined),
+          delay: { taus: nums(f.taus.value), delta: numOpt(f.dl, undefined) }, mv: { delta: numOpt(f.dl, undefined) } };   // 不四舍五入 τ：小数由后端报错
         if (deltas.length) body.deltas = deltas;
         const r = await post("/api/simfigs", body);
         Object.assign(data.made, r.figures); Object.assign(data.errors, r.errors || {});
@@ -845,7 +845,7 @@
         if (lp) data.made.path = lp;
         else {
           const lenEl = document.getElementById("length");
-          data.made.path = await post("/api/path", { ...req, length: lenEl ? numIn(lenEl, 300) : 300 });
+          data.made.path = await post("/api/path", { ...req, length: lenEl ? numOpt(lenEl, 300) : 300 });
         }
       }
       data.chosen = chosen;

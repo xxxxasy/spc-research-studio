@@ -39,7 +39,7 @@ class T2LimitBasisTests(unittest.TestCase):
         X[500:, 0] += 3.0
         out = alarm.explain(X, [f"x{i}" for i in range(1, 9)], ref_rows=400, method="t2", arl0=200)
         if sps is not None:
-            self.assertAlmostEqual(out["limit"], _f_limit(400, 8, 1 / 200), places=4)
+            self.assertAlmostEqual(out["limit"], _f_limit(400, 8, 1 / 200), delta=6e-4)   # 结果里的控制限保留 3 位小数
         self.assertAlmostEqual(out["limit"], 22.863, places=2)
         self.assertGreater(out["limit"], CHI2_8_995)
         row = next(x for x in out["calibration"]["rows"] if x["method"] == "t2")

@@ -94,14 +94,26 @@ function dockChips() {
     : tr("这一页还没有计算结果，AI 只能回答一般性问题，或自己调用控制台功能去算。");
 }
 
+// 能不能发：看后端的 ready（本机 LM Studio、Ollama 等不需要密钥，key_required = false），不是只看有没有密钥（g1-01）
+function dockNotReady(st) {
+  if (!st) return "";
+  const ready = st.ready !== undefined ? st.ready : (st.has_key || st.key_required === false);
+  if (ready) return "";
+  if (st.blocked) return tr(st.blocked);
+  // 新句子不进 i18n.js（界面线程在改），英文在这里直接给
+  const en = typeof LANG !== "undefined" && LANG === "en";
+  const EN = { "API 密钥": "API key", "模型名": "model name", "部署名": "deployment name", "接口地址": "endpoint URL" };
+  const miss = (st.missing || []).map(m => (en ? EN[m] || tr(m) : m));
+  if (!miss.length) return tr("请先在“AI 助手”页填写服务、模型名和 API 密钥。");
+  return en ? `Fill in the following on the AI assistant page first: ${miss.join(", ")}.` : `请先在“AI 助手”页填写：${miss.join("、")}。`;
+}
+
 async function dockSend() {
   const input = $("dockInput"), btn = $("dockSend"), msg = $("dockMsg");
   const text = input.value.trim();
   if (!text || DOCK_BUSY) return;
-  if (typeof AI_STATUS !== "undefined" && AI_STATUS && !AI_STATUS.has_key && AI_STATUS.key_required !== false) {   // 本机模型服务不需要密钥
-    msg.className = "msg err"; msg.textContent = tr("请先在“AI 助手”页填写服务、模型名和 API 密钥。");
-    return;
-  }
+  const why = dockNotReady(typeof AI_STATUS !== "undefined" ? AI_STATUS : null);
+  if (why) { msg.className = "msg err"; msg.textContent = why; return; }
   DOCK_BUSY = true; btn.disabled = true; msg.className = "msg"; msg.textContent = "";
   const pageTitle = PAGE_TITLES[DOCK_PAGE] || DOCK_PAGE;
   dockBubble("user", text);

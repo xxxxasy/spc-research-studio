@@ -223,8 +223,8 @@ def read_csv(data: bytes) -> Dict[str, Any]:
             if not any(c.strip() for c in r):
                 continue   # 空行
             rows.append(r)
-            if len(rows) > MAX_RAW_ROWS:
-                raise ImportError_(f"行数超过上限 {MAX_RAW_ROWS}")
+            if len(rows) > MAX_RAW_ROWS + 1:       # 上限说的是数据行：第一行可能是列名，不算（g1-11）
+                raise ImportError_(f"数据行数超过上限 {MAX_RAW_ROWS:,} 行（不算列名那一行）。请分成几份导入，或先删掉用不到的行")
     except csv.Error as e:
         why = "有一个格子的内容太长" if "field larger" in str(e) else "引号没有配对或有特殊字符"
         raise ImportError_(f"CSV 格式有问题（{why}），读不下去。请在 Excel 里打开后另存为“CSV UTF-8”再导入")
@@ -298,6 +298,67 @@ def _text(node: Optional[ET.Element]) -> str:
     return "".join(t.text or "" for t in node.iter(f"{{{NS['m']}}}t"))
 
 
+# Excel 内置的日期 / 时间数字格式编号（ECMA-376 第 18.8.30 节；27–36、50–58 是中日韩地区的日期格式）
+_DATE_FMT_IDS = set(range(14, 23)) | set(range(27, 37)) | {45, 46, 47} | set(range(50, 59))
+_TIME_ONLY_IDS = {18, 19, 20, 21, 45, 46, 47}
+
+
+def _is_date_code(code: str) -> bool:
+    """自定义数字格式是不是日期 / 时间：去掉引号里的文字、[颜色] 之类的方括号和转义字符后看有没有 y m d h s。"""
+    c = re.sub(r'"[^"]*"|\\.|_.|\*.', "", str(code or ""))
+    c = re.sub(r"\[(?!h\]|hh\]|m\]|mm\]|s\]|ss\])[^\]]*\]", "", c, flags=re.I).lower()
+    if "general" in c or not c.strip():
+        return False
+    return bool(re.search(r"[ydhs]|m", c)) and not re.fullmatch(r"[0#?.,%e+\-\s@;]*", c)
+
+
+def _date_styles(z: zipfile.ZipFile) -> Dict[int, str]:
+    """样式编号 → "date" / "time"：用日期或时间格式的单元格样式。"""
+    if "xl/styles.xml" not in z.namelist():
+        return {}
+    st = _xml(z, "xl/styles.xml")
+    custom = {}
+    for nf in st.findall("m:numFmts/m:numFmt", NS):
+        try:
+            custom[int(nf.get("numFmtId"))] = nf.get("formatCode") or ""
+        except (TypeError, ValueError):
+            continue
+    out: Dict[int, str] = {}
+    xfs = st.find("m:cellXfs", NS)
+    for i, xf in enumerate(xfs.findall("m:xf", NS) if xfs is not None else []):
+        try:
+            fid = int(xf.get("numFmtId") or 0)
+        except ValueError:
+            continue
+        if fid in custom:
+            code = custom[fid]
+            if _is_date_code(code):
+                low = re.sub(r'"[^"]*"', "", code).lower()
+                out[i] = "date" if re.search(r"[yd]", low) else "time"
+        elif fid in _DATE_FMT_IDS:
+            out[i] = "time" if fid in _TIME_ONLY_IDS else "date"
+    return out
+
+
+def _serial_text(v: str, kind: str, date1904: bool) -> str:
+    """Excel 的日期序列数 → 2026-01-03 / 2026-01-03 08:30:00 / 08:30:00。读不成数字就原样返回。"""
+    import datetime as _dt
+    try:
+        x = float(v)
+    except (TypeError, ValueError):
+        return v
+    if not math.isfinite(x) or x < 0 or x > 2958465:      # 9999-12-31 之后不是日期
+        return v
+    secs = int(round(x * 86400))
+    days, rest = divmod(secs, 86400)
+    if kind == "time":                     # 只有时间（或 [h]:mm 这样的时长）：写成 时:分:秒，超过一天的小时数照加
+        h, r_ = divmod(secs, 3600)
+        return f"{h:02d}:{r_ // 60:02d}:{r_ % 60:02d}"
+    base = _dt.datetime(1904, 1, 1) if date1904 else _dt.datetime(1899, 12, 30)
+    t = base + _dt.timedelta(days=days, seconds=rest)
+    return t.strftime("%Y-%m-%d") if rest == 0 else t.strftime("%Y-%m-%d %H:%M:%S")
+
+
 def read_xlsx(data: bytes) -> Dict[str, Any]:
     try:
         z = zipfile.ZipFile(io.BytesIO(data))
@@ -309,6 +370,10 @@ def read_xlsx(data: bytes) -> Dict[str, Any]:
         wb = _xml(z, "xl/workbook.xml")
         rels = _xml(z, "xl/_rels/workbook.xml.rels")
         target = {r.get("Id"): r.get("Target") for r in rels.findall("pr:Relationship", NS)}
+        pr = wb.find("m:workbookPr", NS)
+        date1904 = pr is not None and str(pr.get("date1904", "")).lower() in ("1", "true")
+        date_styles = _date_styles(z)
+        n_dates = 0
         shared: List[str] = []
         if "xl/sharedStrings.xml" in z.namelist():
             shared = [_text(si) for si in _xml(z, "xl/sharedStrings.xml").findall("m:si", NS)]
@@ -326,8 +391,8 @@ def read_xlsx(data: bytes) -> Dict[str, Any]:
                 idx = _int_attr(r.get("r", len(rows) + 1), "行号") - 1
                 if idx < 0:
                     raise ImportError_("Excel 文件里的行号格式不对")
-                if idx >= MAX_RAW_ROWS:
-                    raise ImportError_(f"行数超过上限 {MAX_RAW_ROWS}")
+                if idx >= MAX_RAW_ROWS + 1:          # 第一行可能是列名，不算进上限（g1-11）
+                    raise ImportError_(f"数据行数超过上限 {MAX_RAW_ROWS:,} 行（不算列名那一行）。请分成几份导入，或先删掉用不到的行")
                 while len(rows) < idx:
                     rows.append([])
                 cells: List[str] = []
@@ -348,6 +413,12 @@ def read_xlsx(data: bytes) -> Dict[str, Any]:
                         val = ""  # 公式错误值（#DIV/0! 等）按缺失处理
                     else:
                         val = v.text if v is not None and v.text is not None else ""
+                        # 日期 / 时间格式的数字单元格：Excel 存的是序列数（46025 = 2026-01-03），按日期读（g1-13）
+                        sk = c.get("s")
+                        if val and t in (None, "n") and sk and sk.isdigit() and int(sk) in date_styles:
+                            new_val = _serial_text(val, date_styles[int(sk)], date1904)
+                            n_dates += new_val != val
+                            val = new_val
                     while len(cells) < j:
                         cells.append("")
                     cells.append(val)
@@ -355,8 +426,10 @@ def read_xlsx(data: bytes) -> Dict[str, Any]:
             sheets.append({"name": sh.get("name") or f"Sheet{len(sheets) + 1}", "rows": rows})
     if not sheets:
         raise ImportError_("Excel 文件里没有工作表")
-    return {"sheets": sheets, "note": "读取的是单元格保存的值（公式取上次计算结果）；日期显示为 Excel 序列数",
-            "warnings": []}
+    note = "读取的是单元格保存的值（公式取上次计算结果）"
+    note += (f"；{n_dates} 个日期 / 时间格式的单元格按日期读入（例如 2026-01-03）" if n_dates
+             else "；日期格式的单元格会按日期读入（例如 2026-01-03）")
+    return {"sheets": sheets, "note": note, "warnings": []}
 
 
 def read_file(data: bytes, filename: str = "") -> Dict[str, Any]:
@@ -392,8 +465,25 @@ def _num(s: str, decimal_comma: bool = False) -> Optional[float]:
     return v if math.isfinite(v) else math.nan
 
 
-def to_columns(rows: List[List[str]], header: bool = True, skip: int = 0) -> Dict[str, Any]:
-    """把原始行转成列：全部可读成数字（缺失记号除外）的列为数值列，其余为文字列。"""
+def _ragged_note(body: List[List[str]], expect: int, first_row: int) -> Optional[str]:
+    """CSV 各行字段数和列数不一致时的说明（g1-12）：哪几行少了、哪几行多了，怎么处理的。first_row：body[0] 在表格里是第几行。"""
+    short = [first_row + i for i, r in enumerate(body) if len(r) < expect]
+    long_ = [first_row + i for i, r in enumerate(body) if len(r) > expect]
+    if not short and not long_:
+        return None
+    ex = lambda xs: "、".join(f"第 {k} 行" for k in xs[:5]) + ("等" if len(xs) > 5 else "")
+    parts = []
+    if short:
+        parts.append(f"{len(short)} 行的字段比列数（{expect}）少（{ex(short)}），缺的格子按空值处理")
+    if long_:
+        parts.append(f"{len(long_)} 行的字段比列数多（{ex(long_)}），多出的值放进了没有列名的新列（C{expect + 1} 起）")
+    return ("各行字段数不一致：" + "；".join(parts)
+            + "。常见原因是某个值里本身带逗号却没加引号，或少写了一个分隔符；请核对这几行，改好后重新导入")
+
+
+def to_columns(rows: List[List[str]], header: bool = True, skip: int = 0, check_ragged: bool = False) -> Dict[str, Any]:
+    """把原始行转成列：全部可读成数字（缺失记号除外）的列为数值列，其余为文字列。
+    check_ragged：CSV 用；各行字段数不一致时在 warnings 里说明（Excel 行末的空格子本来就省略，不检查）。"""
     rows = rows[skip:]
     while rows and not any(str(c).strip() for c in rows[-1]):
         rows.pop()
@@ -417,6 +507,11 @@ def to_columns(rows: List[List[str]], header: bool = True, skip: int = 0) -> Dic
     cols: Dict[str, Any] = {}
     kinds: Dict[str, str] = {}
     warnings: List[str] = []
+    if check_ragged:
+        expect = len(rows[0]) if header else (max(set(len(r) for r in body), key=[len(r) for r in body].count))
+        note = _ragged_note(body, expect, skip + (2 if header else 1))
+        if note:
+            warnings.append(note)
     for j, n in enumerate(names):
         raw = [str(r[j]).strip() if j < len(r) else "" for r in body]
         if not any(raw):

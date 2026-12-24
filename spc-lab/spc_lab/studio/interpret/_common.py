@@ -311,3 +311,13 @@ def with_english_names(fn):
     def run(r, *a, **kw):
         return english_names(fn(r, *a, **kw), r)
     return run
+
+
+def known_params_caution(b: "_B") -> None:
+    """参数已知的 ARL 结果都加这一句（g3-08，H140）：实际中在控均值、标准差要从第一阶段数据估计。"""
+    b.add("cautions", "这些结果假设在控均值和标准差（多元时是协方差矩阵）已知。实际中这些参数要用第一阶段数据估计，"
+                      "估计误差会让实际误报更多或更少、检出变慢，第一阶段样本少时差别很大；想看估计误差的影响，"
+                      "在“模拟与 ARL”页把参数选成“估计参数”，看 AARL₀ 和 SDARL₀。",
+          "These results assume the in-control mean and standard deviation (the covariance matrix for multivariate charts) are known. "
+          "In practice they are estimated from Phase I data, and the estimation error changes the actual false-alarm rate and slows detection, "
+          "a lot when the Phase I sample is small; to see this effect, choose “Estimated parameters” on the Simulation & ARL page and look at AARL₀ and SDARL₀.")

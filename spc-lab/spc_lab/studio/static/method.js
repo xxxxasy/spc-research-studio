@@ -476,7 +476,7 @@ function methodDefinition() {
   return {
     kind: METHOD_KIND === "code" ? "code" : "formula",
     text: $("methodText").value, params: methodReadParams(), direction: $("methodDir").value,
-    dim: numIn("methodDim", 1), name: $("methodName").value.trim(), description: $("methodDesc").value.trim(),
+    dim: numOpt("methodDim", 1), name: $("methodName").value.trim(), description: $("methodDesc").value.trim(),
     formula_tex: ($("methodTex") ? $("methodTex").value : "").split("\n").map(s => s.trim()).filter(Boolean),
     notes: $("methodNotes") ? $("methodNotes").value.trim() : "",
   };
@@ -657,12 +657,13 @@ function methodGenBody() {
   const txt = $("methodText").value.trim();
   if (txt && txt !== METHOD_TEMPLATES.formula.trim() && txt !== METHOD_TEMPLATES.code.trim()) formulas.push(txt);
   return { description: $("methodDesc").value.trim(), formula: formulas.join("\n\n"), notes: $("methodNotes").value.trim(),
-    dim: numIn("methodDim", 1), direction: $("methodDir").value, params: methodReadParams() };
+    dim: numOpt("methodDim", 1), direction: $("methodDir").value, params: methodReadParams() };
 }
 
 async function methodAiGenerate() {
   const btn = $("methodAiGenBtn"), msg = $("methodAiMsg");
-  const body = methodGenBody();
+  let body;
+  try { body = methodGenBody(); } catch (e) { msg.className = "msg err"; msg.textContent = e.message; if (e.input && e.input.focus) e.input.focus(); return; }
   if (!body.description && !body.formula) {
     msg.className = "msg err"; msg.textContent = "先写一句话说明你的统计量检测什么变化（也可以写下公式）。";
     $("methodDesc").focus(); return;

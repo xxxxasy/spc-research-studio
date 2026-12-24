@@ -494,14 +494,94 @@ def project_export(req: Dict[str, Any]) -> Dict[str, Any]:
     ids = req.get("datasets")
     if ids is not None and (not isinstance(ids, list) or not all(isinstance(i, str) for i in ids)):
         raise InputError("要导出的数据集须为数据集编号列表，请刷新页面后再试", field="datasets")
+    # examples = "ref"：内置示例只写名称、列名和内容指纹，不写数据（打开时用本机那份；g4-05）。项目 ZIP、AI 调用不带这个参数，照旧写全
+    ref_examples = req.get("examples") == "ref"
+    from .samples import is_example
     out = []
     for info in STORE.list():
         if ids is not None and info["id"] not in ids:
             continue
         ds = STORE.get(info["id"])
-        out.append({"id": ds.id, "name": ds.name, "source": ds.source, "meta": ds.meta,
-                    "columns": [{"name": k, **_col_out(v)} for k, v in ds.columns.items()]})
+        cols = [{"name": k, **_col_out(v)} for k, v in ds.columns.items()]
+        if ref_examples and is_example(info):
+            out.append({"id": ds.id, "name": ds.name, "source": ds.source, "meta": ds.meta, "example_ref": True,
+                        "content_sha": _cols_hash(cols), "rows": ds.rows,
+                        "columns": [{"name": c["name"], "kind": c["kind"]} for c in cols]})
+            continue
+        out.append({"id": ds.id, "name": ds.name, "source": ds.source, "meta": ds.meta, "columns": cols})
     return {"format": PROJECT_FORMAT, "version": PROJECT_VERSION, "datasets": out}
+
+
+def _num_key(v: Any) -> Any:
+    if isinstance(v, bool) or v is None:
+        return None
+    if isinstance(v, (int, float)):
+        f = float(v)
+        return None if not math.isfinite(f) else float(f"{f:.10g}")
+    return None
+
+
+def _cols_hash(cols: List[Dict[str, Any]]) -> str:
+    """数据内容的指纹（列名、类型、每个值）：判断项目里的一份和本机已有的一份是不是同一份数据。"""
+    import hashlib
+    import json as _json
+    norm = []
+    for c in cols:
+        if not isinstance(c, dict):
+            return ""
+        vals = c.get("values")
+        if not isinstance(vals, list):
+            return ""
+        kind = c.get("kind")
+        norm.append([str(c.get("name")), kind,
+                     [_num_key(v) for v in vals] if kind == "number" else ["" if v is None else str(v) for v in vals]])
+    return hashlib.sha256(_json.dumps(norm, ensure_ascii=False).encode("utf-8")).hexdigest()
+
+
+def _store_hash(ds_id: str) -> str:
+    try:
+        ds = STORE.get(ds_id)
+    except DataError:
+        return ""
+    return _cols_hash([{"name": k, **_col_out(v)} for k, v in ds.columns.items()])
+
+
+def _example_for(d: Dict[str, Any]):
+    """项目里只写了引用的内置示例：找本机那份（列表里没有就按名称放回来），返回 (数据集, 内容是否和保存时相同)。"""
+    from . import samples
+    name = d.get("name")
+    meta = d.get("meta") if isinstance(d.get("meta"), dict) else {}
+
+    def find():
+        for info in STORE.list():
+            if info["name"] == name and samples.is_example(info):
+                return info["id"]
+        return None
+    hit = find()
+    if hit is None:
+        try:
+            if meta.get("builtin"):
+                samples.load_builtin(str(meta["builtin"]))
+            else:
+                samples.load_samples(include_hidden=True, only=[name])
+        except Exception:   # noqa: BLE001  放不回来就按缺失处理
+            pass
+        hit = find()
+    if hit is None:
+        return None, False
+    return STORE.get(hit), _store_hash(hit) == d.get("content_sha")
+
+
+def _project_name(name: str) -> str:
+    """和本机已有数据集同名、内容不同：放回时改名（加“（项目文件）”，还重名就加编号）。"""
+    taken = {i["name"] for i in STORE.list()}
+    base = f"{name}（项目文件）"
+    if base not in taken:
+        return base
+    k = 2
+    while f"{name}（项目文件 {k}）" in taken:
+        k += 1
+    return f"{name}（项目文件 {k}）"
 
 
 def project_import(req: Dict[str, Any]) -> Dict[str, Any]:
@@ -518,21 +598,39 @@ def project_import(req: Dict[str, Any]) -> Dict[str, Any]:
     # 先估算放不放得下（没保存的数据不会为了打开项目被挤掉）；放不下就一份都不放，并说清怎么腾地方
     sizes = []
     for d in dss:
-        if isinstance(d, dict) and isinstance(d.get("columns"), list) and d["columns"]:
+        if isinstance(d, dict) and isinstance(d.get("columns"), list) and d["columns"] and not d.get("example_ref"):
             vals = d["columns"][0].get("values") if isinstance(d["columns"][0], dict) else None
-            if not _same_example(d):
+            if not _same_example(d) and not _same_dataset(d):
                 sizes.append((len(vals) if isinstance(vals, list) else 0, len(d["columns"])))
     try:
         STORE.check_room(sizes)
     except DataError as e:
         raise InputError(str(e))
+    same_data: List[str] = []
+    renamed: List[Dict[str, str]] = []
+    warnings: List[str] = []
     for d in dss:
         if not isinstance(d, dict):
+            continue
+        if d.get("example_ref"):         # 只写了引用的内置示例：用本机那份
+            ex, same_content = _example_for(d)
+            if ex is None:
+                errors.append(f"{d.get('name')}: 这台电脑上没有这份内置示例，用到它的设置需要重新选数据")
+                continue
+            mapping[str(d.get("id"))] = ex.id
+            reused.append(ex.name)
+            if not same_content:
+                warnings.append(f"内置示例“{ex.name}”和保存项目时的内容不同（可能是控制台版本不同），用的是本机这份，结果可能和当时不完全一样")
             continue
         same = _same_example(d)
         if same is not None:             # 内置示例：本机已有同一份，就用本机那份，不再放一份同名副本
             mapping[str(d.get("id"))] = same.id
             reused.append(same.name)
+            continue
+        same = _same_dataset(d)
+        if same is not None:             # 本机已有同名、内容完全相同的一份（例如在同一个控制台的新窗口里打开）：直接用它（g4-05）
+            mapping[str(d.get("id"))] = same.id
+            same_data.append(same.name)
             continue
         try:
             cols = OrderedDict()
@@ -552,14 +650,35 @@ def project_import(req: Dict[str, Any]) -> Dict[str, Any]:
                 if not library.linkable(meta["library_id"]):
                     meta = {k: v for k, v in meta.items() if k != "library_id"}
             source = d.get("source") if d.get("source") in ("simulated", "imported") else "imported"
-            ds = STORE.add(str(d.get("name") or "项目数据"), cols, source, dict(meta, from_project=True))
+            name = str(d.get("name") or "项目数据")
+            if name in {i["name"] for i in STORE.list()}:      # 同名但内容不同：改名放回，并告诉用户
+                new_name = _project_name(name)
+                renamed.append({"from": name, "to": new_name})
+                name = new_name
+            ds = STORE.add(name, cols, source, dict(meta, from_project=True))
             mapping[str(d.get("id"))] = ds.id
             added.append(ds.info())
         except (InputError, DataError, ValueError, TypeError) as e:
             errors.append(f"{d.get('name')}: {e}")
     evicted = [e for ds in added for e in (STORE.get(ds["id"]).evicted if _in_store(ds["id"]) else [])]
-    return {"mapping": mapping, "added": added, "errors": errors, "reused": reused,
+    return {"mapping": mapping, "added": added, "errors": errors, "reused": reused, "same_data": same_data,
+            "renamed": renamed, "warnings": warnings,
             "evicted": [{k: e[k] for k in ("id", "name", "where")} for e in evicted]}
+
+
+def _same_dataset(d: Dict[str, Any]):
+    """本机列表里有同名、列和每个值都相同的数据集（不是内置示例的情形）：返回它。"""
+    name = d.get("name")
+    cands = [i for i in STORE.list() if i["name"] == name]
+    if not cands:
+        return None
+    h = _cols_hash(d.get("columns") or [])
+    if not h:
+        return None
+    for info in cands:
+        if _store_hash(info["id"]) == h:
+            return STORE.get(info["id"])
+    return None
 
 
 def _in_store(ds_id: str) -> bool:
