@@ -484,13 +484,35 @@ def _base_rows(ctx: _Ctx) -> np.ndarray:
     return np.arange(*ctx.row_range) if ctx.row_range else np.arange(ctx.n_rows)
 
 
+def _stats_field(ctx: _Ctx, e: Exception) -> Optional[str]:
+    """计算里报的错对应哪个框（网页把红字贴到那个框旁）：剔除太多 → 剔除的点；不合格品数大于样本量 → 样本量（或样本量列）。"""
+    msg = str(e)
+    if "剔除之后" in msg:
+        return "exclude"
+    if "不合格品数不能大于样本量" in msg:
+        return "size_column" if ctx.req.get("size_column") else "size"
+    return getattr(e, "field", None)
+
+
+def _check_exclude_range(excl0: List[int], out: Dict[str, Any], unit: str) -> None:
+    """剔除的点超出图上的点数：报错，不悄悄忽略（以前填 999 照样画图，像是剔除了一个点）。"""
+    try:
+        n = len(out["panels"][0]["y"])
+    except (KeyError, IndexError, TypeError):
+        return
+    bad = [i + 1 for i in excl0 if i >= n]
+    if bad:
+        shown = "、".join(str(b) for b in bad[:5]) + ("……" if len(bad) > 5 else "")
+        raise InputError(f"剔除的点 {shown} 超出范围：图上共 {n} 个{unit}，序号须在 1–{n} 之间（从 1 数）", field="exclude")
+
+
 def _run(ctx: _Ctx, exclude0: List[int]) -> Dict[str, Any]:
     """exclude0：剔除的点（从 0 数，按画图顺序，跨阶段连续编号）。"""
     if not ctx.req.get("stage"):
         try:
             return ctx.compute(_base_rows(ctx), exclude0, ctx.phase1)
         except stats.StatsError as e:
-            raise _too_many(ctx, e) or InputError(str(e))
+            raise _too_many(ctx, e) or InputError(str(e), field=_stats_field(ctx, e))
     if ctx.chart in ("run", "pareto", "zmr"):
         raise InputError("运行图、帕累托图和 Z-MR 图不支持分阶段")
     if ctx.phase1:
@@ -514,7 +536,7 @@ def _run(ctx: _Ctx, exclude0: List[int]) -> Dict[str, Any]:
             loc = [i - off for i in exclude0 if off <= i < off + n]
             out = ctx.compute(rows, loc, None) if loc else first
         except stats.StatsError as e:
-            raise _too_many(ctx, e) or InputError(f"阶段「{s['name']}」：{e}")
+            raise _too_many(ctx, e) or InputError(f"阶段「{s['name']}」：{e}", field=_stats_field(ctx, e))
         parts.append({"name": s["name"], "out": out})
         off += n
     return _merge(parts)
@@ -576,6 +598,7 @@ def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     if which not in ("1", "all"):
         raise InputError("自动剔除的依据须为 1（只看超出控制限）或 all（所选全部规则）")
     out = _run(ctx, excl)
+    _check_exclude_range(excl, out, ctx.unit())
     rounds = []
     if rounds_wanted:
         if chart not in EXCLUDABLE:

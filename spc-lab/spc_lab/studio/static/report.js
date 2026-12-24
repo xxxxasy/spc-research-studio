@@ -588,16 +588,18 @@ async function projectSave() {
   const btn = $("projSave"), msg = $("projMsg");
   busy(btn, msg, tr("正在保存项目…"));
   try {
-    const data = await post("/api/project/export", {});
+    const split = typeof pxSplitExamples === "function";      // 内置示例只写用到的引用，不写数据（和“导出项目”页一样）
+    const data = await post("/api/project/export", split ? { examples: "ref" } : {});
     const hooks = {}; Object.entries(PROJECT_HOOKS).forEach(([k, h]) => { try { hooks[k] = h.save(); } catch (e) { /* 跳过 */ } });
-    const proj = { format: PROJECT_FORMAT, version: 1, app: "SPC 科研控制台", saved: new Date().toISOString(),
+    const raw = { format: PROJECT_FORMAT, version: 1, app: "SPC 科研控制台", saved: new Date().toISOString(),
                    datasets: data.datasets, forms: captureForms(), hooks, report: REPORT, calls: LAST_CALLS,
                    page: (document.querySelector("section.tab:not(.hidden)") || { id: "tab-home" }).id.slice(4) };
+    const proj = split ? pxSplitExamples(raw) : raw;
     const name = `SPC项目_${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.spcproj.json`;
     const r = await downloadBlob(new Blob([JSON.stringify(proj)], { type: "application/json" }), name, { notice: false });
     btn.disabled = false;
     // 只有真正写进文件（或交给了浏览器下载）才说“已保存”，并写明位置；取消或失败照实说
-    const what = `${data.datasets.length} ${tr("份数据集")}、${REPORT.items.length} ${tr("项报告内容")}`;
+    const what = `${proj.datasets.length} ${tr("份数据集")}、${REPORT.items.length} ${tr("项报告内容")}`;
     if (r && r.ok) {
       msg.className = "msg ok";
       msg.textContent = (r.mode === "browser" ? tr("项目文件已交给浏览器下载") + `（${name}，${tr("保存位置见浏览器的下载列表")}）`
@@ -617,7 +619,7 @@ async function projectOpen(file) {
     let proj;
     try { proj = JSON.parse(await file.text()); } catch (e) { throw new Error(tr("这不是 SPC 控制台的项目文件")); }
     if (!proj || proj.format !== PROJECT_FORMAT) throw new Error(tr("这不是 SPC 控制台的项目文件"));
-    const r = await post("/api/project/import", { format: proj.format, version: proj.version, datasets: proj.datasets || [] });
+    const r = await post("/api/project/import", { format: proj.format, version: proj.version, datasets: typeof pxAllDatasets === "function" ? pxAllDatasets(proj) : proj.datasets || [] });
     const mapping = r.mapping || {};
     await refreshDatasets();
     await projectRestoreForms(proj, mapping);

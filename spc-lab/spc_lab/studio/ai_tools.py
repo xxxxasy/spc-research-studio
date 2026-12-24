@@ -1077,7 +1077,7 @@ ROUTE_TOOLS: Dict[str, str] = {
 }
 # 只给网页界面用、对 AI 没有用处的接口（AI 自己的对话接口、画图坐标、界面状态等）
 UI_ONLY: Dict[str, str] = {
-    "/api/ai/chat": "AI 对话本身", "/api/ai/explain": "AI 单轮解读（网页按钮）", "/api/ai/report": "AI 润色报告（网页按钮）",
+    "/api/ai/chat": "AI 对话本身", "/api/ai/stop": "停止正在回答的一问（网页按钮）", "/api/ai/explain": "AI 单轮解读（网页按钮）", "/api/ai/report": "AI 润色报告（网页按钮）",
     "/api/ai/status": "界面状态", "/api/demo/status": "界面状态", "/api/desktop/status": "桌面版状态", "/api/privacy": "隐私说明页",
     "/api/structures/preview": "只是画图用的样本路径（数值摘要见 dataset_fault_view / causal_preview）",
     "/api/fault/preview": "只是画图用的样本路径（故障效果用 run_path_demo 看）",

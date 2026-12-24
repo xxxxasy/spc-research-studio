@@ -1291,7 +1291,7 @@ def build_plan(ext: Dict[str, Any], opts: Optional[Dict[str, Any]] = None) -> Di
             "shift_unit": unit, "arl_measure": measure if measure != "unknown" else "zero_state",
             "charts": mapped, "columns": columns, "target_arl0": target, "tolerance": 1.0,
             "precision": precision, "n_oc": int(pre["n_oc"]), "n_runs": int(pre["n_runs"]), "max_runs": int(pre["max_runs"]),
-            "seed": seed, "tolerance_pct": float(_f(opts.get("tolerance_pct"), 0.1, 100) or DEFAULT_TOL_PCT),
+            "seed": seed, "tolerance_pct": float(tolerance_arg(opts.get("tolerance_pct")) or DEFAULT_TOL_PCT),
             "paper_replications": reps, "assumptions": A, "custom_requests": custom_requests,
             "estimate": {"obs": total_obs, "seconds": round(total_obs / OBS_PER_SECOND + 0.05 * len(mapped), 1),
                          "cells": n_ready * len(deltas), "limit_obs": WORK_OBS_LIMIT,
@@ -1468,6 +1468,16 @@ HINTS = {
 }
 
 
+def tolerance_arg(v: Any) -> Optional[float]:
+    """用户填的对照容差（%）：空着返回 None（用方案里的或默认 5%）；填了但不在 0.1–100 之间就报错，不悄悄换成默认值。"""
+    if v is None or v == "":
+        return None
+    x = _f(v, 0.1, 100)
+    if x is None:
+        raise InputError("对照容差须在 0.1–100（%）之间；空着则按默认 5% 对照", field="tolerance_pct")
+    return float(x)
+
+
 def compare(ext: Dict[str, Any], plan: Dict[str, Any], result: Dict[str, Any],
             tolerance_pct: Optional[float] = None) -> Dict[str, Any]:
     """逐格对照论文与复现值。阈值 = max(2·SE, 容差% × |论文值|, 论文数值的舍入误差)；SE 合成了复现的蒙特卡洛误差
@@ -1476,7 +1486,7 @@ def compare(ext: Dict[str, Any], plan: Dict[str, Any], result: Dict[str, Any],
     if not isinstance(result, dict) or not isinstance(result.get("charts"), list):
         raise InputError("缺少运行结果：请先在 ⑤ 运行复现")
     plan = plan if isinstance(plan, dict) else {}
-    tol = float(_f(tolerance_pct, 0.1, 100) or _f(plan.get("tolerance_pct"), 0.1, 100) or DEFAULT_TOL_PCT)
+    tol = float(tolerance_arg(tolerance_pct) or _f(plan.get("tolerance_pct"), 0.1, 100) or DEFAULT_TOL_PCT)
     by_plan = {c.get("plan_index"): c for c in result["charts"]}
     reps = ext["simulation"].get("replications")
     cols_map = plan.get("columns") or {}

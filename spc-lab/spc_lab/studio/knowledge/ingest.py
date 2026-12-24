@@ -502,6 +502,7 @@ def _save_queue(q: List[Dict[str, Any]]) -> None:
 def _public_item(it: Dict[str, Any]) -> Dict[str, Any]:
     return {k: it.get(k) for k in ("id", "name", "kind", "status", "error", "note", "use_ai", "card_id", "estimate",
                                    "created", "finished", "used_cache", "title")} | \
+        {"can_retry": it.get("status") == "failed" and bool(it.get("hash")) and it.get("snippets") is not None} | \
         {"snippet_chars": sum(len(v) for v in (it.get("snippets") or {}).values())}
 
 

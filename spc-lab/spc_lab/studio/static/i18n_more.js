@@ -1293,7 +1293,26 @@ const I18N_MORE = [
   ["这个文件不是 JSON，或者内容不完整。请选用“结构 JSON”按钮导出的文件", "This file is not JSON, or it is incomplete. Choose a file exported with the Structure JSON button"],
   ["指定范围内没有报警；如果想看某一行，请直接填报警所在的行号", "There is no alarm in the given range; to look at a specific row, enter the row number of the alarm directly"],
   ["（符号图只用到大小关系，对连续分布与分布无关）", " (the sign chart uses only above/below, so it is distribution-free for continuous data)"],
-  ["（按正态分布计算的近似（Wilcoxon 图还依赖分布形状））", " (approximation for normal data; the Wilcoxon chart also depends on the shape of the distribution)"]
+  ["（按正态分布计算的近似（Wilcoxon 图还依赖分布形状））", " (approximation for normal data; the Wilcoxon chart also depends on the shape of the distribution)"],
+  ["停止", "Stop"],
+  ["正在停止…", "Stopping…"],
+  ["已停止，这一问没有答完。", "Stopped before the answer was finished. "],
+  ["问题放回了输入框，已经做完的步骤列在下面。", "Your question is back in the box; the steps already done are listed below."],
+  ["问题放回了输入框。", "Your question is back in the box."],
+  ["请换一份能打开的文件重新上传。", "Upload a file that can be opened instead."],
+  ["请填写名称", "Fill in the name"],
+  ["请先在“AI 助手”页填写 API 密钥（选好服务、填模型名和密钥后点“保存设置”）", "Enter the API key on the AI assistant page first (choose the provider, fill in the model name and key, then click “Save settings”)"],
+  ["请先在“AI 助手”页填写模型名", "Enter the model name on the AI assistant page first"],
+  ["请先在“AI 助手”页填写部署名", "Enter the deployment name on the AI assistant page first"],
+  ["请先在“AI 助手”页填写接口地址", "Enter the endpoint URL on the AI assistant page first"],
+  ["剔除的点 {0} 超出范围：图上共 {1} 个点，序号须在 1–{2} 之间（从 1 数）", "Excluded points {0} are out of range: the chart has {1} points, so numbers must be 1–{2} (counting from 1)"],
+  ["剔除的点 {0} 超出范围：图上共 {1} 个子组，序号须在 1–{2} 之间（从 1 数）", "Excluded points {0} are out of range: the chart has {1} subgroups, so numbers must be 1–{2} (counting from 1)"],
+  ["对照容差须在 0.1–100（%）之间；空着则按默认 5% 对照", "The comparison tolerance must be 0.1–100 (%); leave it empty to use the default 5%"],
+  ["最多发送的字数须在 {0}–{1} 之间", "The maximum characters to send must be {0}–{1}"],
+  ["变量编号须为 1–{0} 之间的整数（从 1 数）", "Variable numbers must be integers 1–{0} (counting from 1)"],
+  ["没有第 {0} 个变量：一共只有 {1} 个变量，变量编号须在 1–{2} 之间（从 1 数）", "There is no variable {0}: only {1} variables exist, numbered 1–{2} (counting from 1)"],
+  ["剔除之后用来估计控制限的点只剩 {0} 个，至少需要 {1} 个", "After exclusion only {0} points are left to estimate the limits; at least {1} are needed"],
+  ["不合格品数不能大于样本量", "The number of defectives cannot exceed the sample size"]
 ];
 const I18N_PIECES = (() => {
   const CJK = /[一-鿿]/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), hole = /\{(\d)\}/;

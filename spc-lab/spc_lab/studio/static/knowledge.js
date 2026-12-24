@@ -221,7 +221,9 @@ function kbRenderQueue(r) {
     if (it.note) info.append(el("div", { class: "kb-note" }, it.note));
     const ops = el("span");
     if (it.card_id) ops.append(kbBtn("查看卡片", () => { kbShowTab("cards"); kbLoadList().then(() => kbOpen(it.card_id)); }));
-    if (it.status === "failed") ops.append(kbBtn("重试", () => kbQueueEdit("retry", { id: it.id })));
+    // 文件本身没读出来的（例如坏的 PDF）本机没留原文，重试也没用：不放按钮，说清怎么办
+    if (it.status === "failed" && it.can_retry === false) info.append(el("div", { class: "kb-note" }, "请换一份能打开的文件重新上传。"));
+    else if (it.status === "failed") ops.append(kbBtn("重试", () => kbQueueEdit("retry", { id: it.id })));
     if (it.status !== "running") ops.append(kbBtn("移除", () => kbQueueEdit("remove", { id: it.id })));
     const est = it.use_ai ? (it.estimate && it.estimate.total ? `约 ${it.estimate.total}` : "—") : "规则";
     return [it.title || it.name, kbTag(st[0], st[1]), est, info, ops];

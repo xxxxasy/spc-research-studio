@@ -73,8 +73,13 @@ function reproBind(input, obj, key, kind) {
   else input.value = cur === null || cur === undefined ? "" : String(cur);
   const upd = () => {
     let v = input.type === "checkbox" ? input.checked : input.value;
-    if (kind === "num") v = reproNum(v);
-    else if (kind === "int") { v = reproNum(v); v = v === null ? null : Math.round(v); }
+    if (kind === "num" || kind === "int") {
+      // 填的不是数字（含数字框里浏览器判成 badInput 的）时标红并说明；空着表示论文里没有这个值，不标红
+      const bad = !!(input.validity && input.validity.badInput) || (String(v).trim() !== "" && reproNum(v) === null);
+      reproMark(input, !bad);
+      v = reproNum(v);
+      if (kind === "int" && v !== null) v = Math.round(v);
+    }
     else if (kind === "bool") v = v === "" ? null : v === "true";
     else if (kind === "list") v = String(v).split(/[,，\s]+/).map(reproNum).filter(x => x !== null);
     else if (kind === "nullable") v = v === "" ? null : v;

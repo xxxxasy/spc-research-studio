@@ -1185,7 +1185,7 @@
     <textarea id="aiInput" rows="3" placeholder="例如：用模拟比较几种控制图对小偏移的检测速度（Ctrl 或 ⌘ + 回车发送）"></textarea>
     <label class="check"><input type="checkbox" id="aiRawRows"> 这次提问允许 AI 查看原始数据行（每次最多 50 行；不勾选时只发每列的摘要统计）</label>
     <details class="small" id="aiOutgoing"><summary>发送前看看：哪些内容会离开这台电脑</summary><div id="aiOutgoingBody"></div></details>
-    <div class="actions"><button class="primary" id="aiSend">发送</button><button id="aiReset">新对话</button></div>
+    <div class="actions"><button class="primary" id="aiSend">发送</button><button id="aiStop" class="hidden" type="button">停止</button><button id="aiReset">新对话</button></div>
     <div id="aiChatMsg" class="msg"></div>
     <label class="check"><input type="checkbox" id="aiKeepHistory" checked> 在这台电脑上保存对话记录（关掉控制台再打开能接着问；关闭保存会删除已保存的记录）</label>
     <details class="small" id="aiPast"><summary>以前的对话（<span id="aiPastN">0</span>）</summary>

@@ -88,7 +88,7 @@
     foot.textContent = "";
     foot.classList.add("acctcorner");
     const who = s.logged_in ? (s.mode === "multiuser" ? s.username : t("本机账号", "Local account"))
-      : t("本机使用 · 未登录", "Local use · not signed in");
+      : t("本机使用", "Local use");
     let note;
     if (s.mode === "multiuser") note = t("服务器版：只看到自己的数据，按账号加密保存", "Server edition: your own data only, encrypted per account");
     else if (s.encrypted) note = t("数据只在这台电脑，已加密，不会上传", "Data stays on this computer, encrypted, never uploaded");
@@ -109,7 +109,7 @@
     if (s.logged_in) item(t("退出登录", "Sign out"), logout);
     menu.append(mk("div", { class: "acctnote" }, s.mode === "multiuser"
       ? t("云端功能（同步、共享）以后也放在这里。", "Cloud features (sync, sharing) will also live here.")
-      : t("这是本机版，没有云端账号。以后有云端同步也放在这里。", "This is the local edition with no cloud account. Cloud sync, if added later, will live here.")));
+      : t("这是本机版：没有账号，也不同步到云端。", "This is the local edition: no account and no cloud sync.")));
     btn.onclick = (ev) => { ev.stopPropagation(); const open = menu.classList.toggle("hidden"); btn.setAttribute("aria-expanded", open ? "false" : "true"); };
     document.addEventListener("click", () => { menu.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); });
     menu.addEventListener("click", (ev) => ev.stopPropagation());

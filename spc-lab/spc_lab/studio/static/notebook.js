@@ -138,7 +138,7 @@
       imp.onclick = () => pickFile(".json,.ris,.bib,.txt", async (f) => {
         try { const r = await post("/api/notebook/import_refs", { text: await f.text() });
           await reload();
-          S.note = `${T("找到")} ${r.found}：${T("新增")} ${r.added}，${T("更新")} ${r.updated}${r.skipped ? `，${T("跳过")} ${r.skipped}` : ""}`; render(); }   // render 会换掉整个列表：提示先存着，画完再写上
+          render(); flash(`${T("找到")} ${r.found}：${T("新增")} ${r.added}，${T("更新")} ${r.updated}${r.skipped ? `，${T("跳过")} ${r.skipped}` : ""}`); }   // render 会换掉整个列表：画完再写进新的提示框上
         catch (e) { flash(e.message, true); }
       });
       const bib = btn("导出 BibTeX");
@@ -149,10 +149,10 @@
     if (kind === "paper") left.append(zoteroBox());
     const q = inputBox(S.query, { placeholder: "搜索标题、作者、标签……", style: "margin-top:var(--sp3)" });
     const list = el("div", { class: "nblist", "data-noi18n": "" });
-    const listMsg = el("div", { class: "msg" });
+    const listMsg = el("div", { class: "msg", id: "nbListMsg" });
     left.append(q, listMsg, list);
-    if (S.note) { setMsg(listMsg, S.note); S.note = ""; }
-    function flash(t, err) { setMsg(listMsg, t, err); }
+    // 导入等操作完成后会先 render() 整页重画：提示写进重画后的新框（按 id 找），不写进已经拿掉的旧框（F0960）
+    function flash(t, err) { setMsg($("nbListMsg") || listMsg, t, err); }
     function drawList() {
       list.innerHTML = "";
       const words = S.query.trim().toLowerCase();

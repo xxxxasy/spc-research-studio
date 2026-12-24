@@ -660,6 +660,7 @@ function methodGenBody() {
     dim: numOpt("methodDim", 1), direction: $("methodDir").value, params: methodReadParams() };
 }
 
+let METHOD_AI_NAME = "";   // 上一次 AI 起的名字
 async function methodAiGenerate() {
   const btn = $("methodAiGenBtn"), msg = $("methodAiMsg");
   let body;
@@ -695,7 +696,8 @@ function methodShowGenerated(res) {
   methodSetCode(d.text || "");
   if (d.latex && d.latex.length) methodSetTex(d.latex);
   const nm = $("methodName").value.trim();
-  if (!nm || nm === "我的统计量" || nm === "AI 生成的统计量") $("methodName").value = d.name;
+  if (!nm || nm === "我的统计量" || nm === "AI 生成的统计量" || nm === METHOD_AI_NAME) $("methodName").value = d.name;   // 上一版 AI 起的名字没改过：换成新版的
+  METHOD_AI_NAME = d.name || "";
   if (!$("methodDesc").value.trim() && d.description) $("methodDesc").value = d.description;
   $("methodDir").value = d.direction;
   if (d.dim) $("methodDim").value = d.dim;
@@ -726,7 +728,7 @@ function methodShowGenerated(res) {
   }
   if (res.raw && !ok) { const det = el("details"); det.append(el("summary", {}, "AI 的原始回复"), el("div", { class: "method-latex" }, res.raw)); out.append(det); }
   if (res.validation) { methodRenderValidation(res.validation, $("methodValOut")); if (typeof ResultState !== "undefined") ResultState.fresh("methodVal"); }
-  const act = el("div", { class: "method-actions" });
+  const act = el("div", { class: "method-actions rs-result" });   // rs-result：改了说明以后，这份草稿要标成旧结果
   const sv = el("button", { class: "primary" }, "确认，保存到控制图库"); sv.onclick = methodSave;
   const sw = el("button", {}, "保存并去做 ARL₀ 校准"); sw.onclick = methodSaveAndSweep;
   const again = el("button", { class: "btn-small" }, "按我的修改重新生成"); again.onclick = methodAiGenerate;

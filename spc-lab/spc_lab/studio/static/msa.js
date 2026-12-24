@@ -505,7 +505,7 @@ function msaInit() {
   // 换分析类型时顺手切到对应的示例数据（若用户还没自己选过）
   $("msaKind").addEventListener("change", () => {
     const want = { hotelling: /三变量/, pca: /三变量/, gauge: /量具/, glm: /收率/ }[$("msaKind").value];
-    if (!want) return;
+    if (!want) return;   // 计数型一致性、线性与偏倚、类型 1 等没有对应的示例数据：不换数据（以前这里读 undefined.test 报错）
     const cur = DATASETS.find(d => d.id === $("msaDs").value);
     if (cur && cur.meta && cur.meta.sample === false) return;
     const d = DATASETS.find(x => want.test(x.name));

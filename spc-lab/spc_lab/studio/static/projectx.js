@@ -63,6 +63,15 @@ function pxResults() {
 
 // ---------------------------------------------------------------- 组装项目内容
 // opts.full：内置示例也写全部数据（项目 ZIP 要带 CSV）；默认项目文件里内置示例只写引用，打开时用本机那份（g4-05）
+// 数据集分两处写：datasets 只有自己的数据；内置示例的引用（没有数据）单独放在 example_refs，而且只写页面设置、结果里用到的
+function pxSplitExamples(proj) {
+  const all = proj.datasets || [], refs = all.filter(d => d && d.example_ref);
+  if (!refs.length) return proj;
+  const { datasets: _d, ...rest } = proj, text = JSON.stringify(rest);
+  return { ...proj, datasets: all.filter(d => !(d && d.example_ref)), example_refs: refs.filter(d => text.includes(JSON.stringify(d.id))) };
+}
+const pxAllDatasets = (proj) => [...(proj.datasets || []), ...(Array.isArray(proj.example_refs) ? proj.example_refs : [])];
+
 async function pxBuildProject(opts = {}) {
   const data = await post("/api/project/export", opts.full ? {} : { examples: "ref" });
   let extras = { methods: [], papers: [] };
@@ -70,7 +79,7 @@ async function pxBuildProject(opts = {}) {
   const hooks = {};
   if (typeof PROJECT_HOOKS !== "undefined")
     Object.entries(PROJECT_HOOKS).forEach(([k, h]) => { try { const v = h.save(); if (v != null) hooks[k] = v; } catch (e) { /* 跳过 */ } });
-  return {
+  return pxSplitExamples({
     format: typeof PROJECT_FORMAT !== "undefined" ? PROJECT_FORMAT : "spc-lab-project", version: 1,
     app: "SPC 科研控制台", saved: new Date().toISOString(),
     datasets: data.datasets, forms: typeof captureForms === "function" ? captureForms() : {}, hooks,
@@ -78,7 +87,7 @@ async function pxBuildProject(opts = {}) {
     extras: { methods: extras.methods || [], papers: extras.papers || [] },
     results: pxResults(),
     page: (document.querySelector("section.tab:not(.hidden)") || { id: "tab-home" }).id.slice(4),
-  };
+  });
 }
 function pxStamp() { return new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-"); }
 function pxSay(msg, text, cls) {
@@ -128,7 +137,7 @@ async function pxOpen(file, btn, msg) {
     let proj;
     try { proj = JSON.parse(await file.text()); } catch (e) { throw new Error(tr("这不是 SPC 控制台的项目文件")); }
     if (!proj || proj.format !== (typeof PROJECT_FORMAT !== "undefined" ? PROJECT_FORMAT : "spc-lab-project")) throw new Error(tr("这不是 SPC 控制台的项目文件"));
-    const r = await post("/api/project/import", { format: proj.format, version: proj.version, datasets: proj.datasets || [] });
+    const r = await post("/api/project/import", { format: proj.format, version: proj.version, datasets: pxAllDatasets(proj) });
     const mapping = r.mapping || {};
     await refreshDatasets();
     let extra = null, extraErr = "";
@@ -402,4 +411,4 @@ if (typeof document !== "undefined" && typeof module === "undefined") {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", projectxInit);
   else projectxInit();
 }
-if (typeof module !== "undefined") module.exports = { pxCollectFigures, pxBuildProject, PX_STORAGE_SKIP };
+if (typeof module !== "undefined") module.exports = { pxCollectFigures, pxBuildProject, pxSplitExamples, pxAllDatasets, PX_STORAGE_SKIP };

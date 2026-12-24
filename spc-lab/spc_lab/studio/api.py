@@ -781,8 +781,18 @@ def describe_generation(process, fault, length: int, seed: int, mean: float, sd:
     else:
         uses_delta = info is None or any(q["key"] == "delta" for q in info[3])
         dz = f"，δ = {fault.delta:g}" if uses_delta else ""
+        # 数字落到数据上是多少：标准差放大写倍数，漂移写每行多少 σ、第几行到 δσ
+        dz_en = f", δ = {fault.delta:g}" if uses_delta else ""
+        if fault.type in ("sd_scale", "variance_scale"):
+            k = 1 + fault.delta if fault.type == "sd_scale" else math.sqrt(max(0.0, 1 + fault.delta))
+            dz += f"（标准差变成原来的 {k:.4g} 倍）"
+            dz_en += f" (SD becomes {k:.4g} times the original)"
+        elif fault.type == "drift" and process.dim == 1:
+            per = float(fault.drift_period)
+            dz += f"（每行增加 {fault.delta / per:.4g}σ，{per:g} 行后偏移到 {fault.delta:g}σ，之后继续增加）"
+            dz_en += f" (adds {fault.delta / per:.4g}σ per row, reaches {fault.delta:g}σ after {per:g} rows and keeps growing)"
         f_zh = f"{fz}{dz}，从第 {fault.tau} 行开始（共 {length} 行，前 {min(fault.tau - 1, length)} 行在控）"
-        f_en = f"{fe}{(', δ = %g' % fault.delta) if uses_delta else ''}, starting at row {fault.tau} (of {length}; the first {min(fault.tau - 1, length)} rows are in control)"
+        f_en = f"{fe}{dz_en}, starting at row {fault.tau} (of {length}; the first {min(fault.tau - 1, length)} rows are in control)"
         if fault.tau > length:
             f_zh += "；起点超过行数，数据里其实没有故障"
             f_en += "; the start is beyond the last row, so the data contain no fault"
