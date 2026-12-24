@@ -255,7 +255,8 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
         else:
             ui.check(False, f"勾选记住后没有找到设置文件 {f}")
         return f"不勾明文时：{txt0}｜勾选后：{ks}｜说明：{file_note[:120]}"
-    rec.step(["F0932", "F0933", "H291"], P, "勾选“记住”，没有系统钥匙串时再勾“允许明文保存”，保存", "没有钥匙串时要求另外同意明文；保存后状态如实写“以未加密的明文保存在 …（权限 600）”，文件权限确实是 600", remember)
+    rec.step(["F0932", "F0933", "H291"], P, "勾选“记住”，没有系统钥匙串时再勾“允许明文保存”，保存", "没有钥匙串时要求另外同意明文；保存后状态如实写“以未加密的明文保存在 …（权限 600）”，文件权限确实是 600", remember,
+             expect_err="/api/ai/config")   # 没同意明文保存时服务端应当回 400
 
     def forget():
         with_confirm(ui, False, lambda: t.get_by_role("button", name="忘记密钥", exact=True).click())

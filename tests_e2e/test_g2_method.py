@@ -256,7 +256,8 @@ def test_method_define_validate_save(ui, rows):
 
     # 6. 本机插件：重新读取（会先确认）、导入一个没有 __init__.py 的 zip、导入一个最小插件、再导入同名的
     nd = len(ui.dialogs)
-    show(t.get_by_role("button", name="重新读取插件"))
+    # 插件面板默认收起，收起时按读屏名找不到里面的按钮：先按文字找到它、展开面板
+    show(t.locator("button", has_text="重新读取插件"))
     t.get_by_role("button", name="重新读取插件").click()
     t.page.wait_for_timeout(1500)
     pm = t.locator("#methodPluginMsg").inner_text()
@@ -698,7 +699,7 @@ def test_method_roadmap(ui, rows):
              nodes.count() >= 3 and "已生成" in msg, ui.shot("路线图-生成"))
     n0 = nodes.count()
     # 选中第一个节点 → 属性栏
-    nodes.first.click()
+    nodes.first.locator("rect, path, polygon, ellipse").first.click(position={"x": 8, "y": 30})   # 点节点左边：节点拉宽到 600 后中间压着旁边的节点
     ta = t.locator("#rmNodeText")
     rows.rec("F0359", "点一个节点", "属性栏出现文字、形状、图标、宽度、颜色、删除节点", f"文字框可见={ta.count() and ta.is_visible()}", ta.count() > 0)
     if ta.count():
@@ -715,7 +716,7 @@ def test_method_roadmap(ui, rows):
         w = t.locator("#rmNodeW")
         for v in ("10", "9999", "abc", "200"):
             setv(w, v if v != "abc" else "1e")
-            nodes.first.click()
+            nodes.first.locator("rect, path, polygon, ellipse").first.click(position={"x": 8, "y": 30})   # 点节点左边：节点拉宽到 600 后中间压着旁边的节点
             wv = t.locator("#rmNodeW").input_value()
             rows.rec(["F0361", "F0366"], f"节点宽度填“{v}”", "夹到 60–600 之内（或不变），不报错", f"框里现在 {wv}", wv == "" or 60 <= float(wv or 0) <= 600)
         sw = t.locator("#rmProps .rm-sw")
@@ -727,7 +728,7 @@ def test_method_roadmap(ui, rows):
     t.get_by_role("button", name="重做", exact=True).click()
     rows.rec("F0387", "点“撤销”再点“重做”", "不报错，回到刚才的状态", f"{t.locator('#rmCanvas svg [data-node]').count()} 个节点", t.locator("#rmCanvas svg [data-node]").count() == n0)
     # + 节点、删除节点
-    nodes.first.click()
+    nodes.first.locator("rect, path, polygon, ellipse").first.click(position={"x": 8, "y": 30})   # 点节点左边：节点拉宽到 600 后中间压着旁边的节点
     t.get_by_role("button", name="+ 节点").click()
     n1 = t.locator("#rmCanvas svg [data-node]").count()
     rows.rec("F0382", "选中一个节点后点“+ 节点”", "多一个节点", f"{n0} → {n1}", n1 == n0 + 1)
@@ -824,7 +825,7 @@ def test_method_english(ui, lang, rows):
     b = t.locator("#methodValidateBtn")
     b.click()
     wait_idle(b, 60)
-    leaks = text_leaks(t, ("模拟 AI", "G2", "文件里的加权"))   # 前面用例存的方法名是用户自己起的，不翻译
+    leaks = text_leaks(t, ("模拟 AI 第二版", "模拟 AI", "G2", "文件里的加权"))   # 前面用例存的方法名是用户自己起的，不翻译
     al = attr_leaks(t)
     so = t.evaluate("s => { const out = []; s.querySelectorAll('select').forEach(sel => [...sel.options].forEach(o => { if (/[\\u4e00-\\u9fff]/.test(o.textContent)) out.push((sel.id||'?') + ': ' + o.textContent.trim().slice(0, 40)); })); return out.slice(0, 20); }")
     rows.rec(["F0266", "F0263", "F0375"], "英文界面打开定义统计量页并验证默认公式", "没有残留中文（可见文字、属性、下拉选项）",

@@ -65,6 +65,8 @@ def _choose(ui, dlg, path: Path):
 
 def _do_import(ui, dlg, name: str, wait: str = r"^(?!\s*正在)\s*\S", timeout: float = 30):
     ui.page.locator("#impName").fill(name)
+    # 上一次导入的“已导入……”可能还在提示条里，会被当成这一次的结果：先清空再点
+    ui.page.evaluate("() => { const m = document.getElementById('impMsg'); if (m) m.textContent = ''; }")
     ui.page.locator("#doImport").click()
     msg = ui.page.locator("#impMsg")
     # 点“导入”后先显示“正在导入……”：以前按“任何文字”等，会在导入完成前就去读结果（H026 的 xlsx 日期、H028 的 100 万行），
@@ -176,6 +178,7 @@ def test_import_dialog_and_files(ui):
     d = _ds(ui, "E2E-g1-xlsx日期")
     exp_path = export_dataset_csv(ui, "E2E-g1-xlsx日期", "xlsx日期") if d else None
     first = read_csv_text(exp_path)[0]["日期"] if exp_path else ""
+    ui.note(f"xlsx 日期：导入提示“{res}”，数据集在列表里={bool(d)}，导出={exp_path}")
     row(ui, "H026", "导入 Excel 里格式为日期的单元格（2026-01-03 等）", "日期列显示成日期（如 2026-01-03），不是序列数 46024", bool(re.match(r"\d{4}-\d{2}-\d{2}", first)),
         f"导出的第一行日期是“{first}”；导入说明：{page.locator('#impNote').inner_text() if page.locator('#impNote').count() else ''}")
     # 跳过开头几行（F0132）、没有列名（F0133）
@@ -356,7 +359,7 @@ def test_simulate_dataset(ui):
     p2 = export_dataset_csv(ui, "E2E-g1-标准差放大", "标准差放大")
     x2 = _col(read_csv_text(p2), "x") if p2 else np.array([])
     ratio = float(np.std(x2[100:] - 10) / np.std(x0[100:] - 10)) if len(x2) == 200 else float("nan")
-    explained = bool(re.search(r"1\s*\+\s*δ|1\+δ|\(1\+δ\)", lab + opt + t2))
+    explained = bool(re.search(r"1\s*\+\s*δ|标准差变成原来的 3 倍", lab + opt + t2))
     row(ui, "F0138", "故障选“标准差放大”、δ=2，生成后看 τ 之后的标准差倍数", "界面写清楚标准差变成几倍（模拟页写的是“标准差放大 x·(1+δ)”），和数据一致",
         explained and abs(ratio - 3) < 1e-6, f"实际倍数 {ratio:.4f}；δ 框标签“{lab}”；选项“{opt}”；参数说明“{t2[:100]}”")
     # 4) 线性漂移：界面要说清漂移速度

@@ -174,7 +174,7 @@ def test_kb_upload_cards(ui, rec):
         api(ui, "/api/notebook/save", {"entry": {"kind": "paper", "title": "G4 notebook paper: EWMA under estimation error",
                                                  "author": "Wang, Li", "year": "2018", "abstract": "EWMA with estimated parameters, ARL0 = 370."}})
         t.get_by_role("button", name="从研究笔记本导入").click()
-        expect(t.locator("#kbUpMsg")).to_contain_text(re.compile("已从研究笔记本加入|没有|错误|失败"), timeout=15000)
+        expect(t.locator("#kbUpMsg")).to_contain_text(re.compile("已从研究笔记本加入|没有|错误"), timeout=15000)   # 上一步的“失败 0 篇”还在，不能拿它当结果
         m = msg_text(t.locator("#kbUpMsg"))
         ui.check(re.search(r"已从研究笔记本加入 [1-9]", m) is not None, f"提示：{m}")
         t.get_by_role("button", name="清空队列").click()
