@@ -375,6 +375,22 @@ def _interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
               f"A smaller {me} means a shorter detection delay, i.e. faster detection. However, {', '.join(unfair)} did not pass the ARL₀ calibration rule or the re-check, "
               f"so their false-alarm level differs from the others and comparing their {me} is not fully fair (a higher ARL₀ makes a chart look slower, a lower one faster).")
     best = [x for x in r["best"] if not x.get("in_control") and x.get("best")]
+    if bad:     # 以前存下的结果（best 里还含没校准到目标的图）：解读时也把它们拿出排名
+        metric = r.get("metric", "arl")
+        fixed = []
+        for x in best:
+            ties = [t for t in x.get("ties") or [] if t not in bad]
+            if x["best"] in bad:
+                fi = deltas.index(x["delta"]) if x["delta"] in deltas else None
+                cand = sorted((c["rows"][fi].get(metric), c["name"]) for c in charts
+                              if fi is not None and c["name"] not in bad and c["rows"][fi].get(metric) is not None)
+                if not cand:
+                    continue
+                x = dict(x, best=cand[0][1], significant=False if ties else None, ties=[t for t in ties if t != cand[0][1]])
+            else:
+                x = dict(x, ties=ties)
+            fixed.append(x)
+        best = fixed
     if len(charts) > 1 and best:
         rng = lambda a, z: _f(a, 2) if a == z else f"{_f(a, 2)}–{_f(z, 2)}"
         # 每个偏移：显著领先者，或在误差内并列的一组

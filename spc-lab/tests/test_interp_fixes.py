@@ -338,7 +338,10 @@ class SweepHeadlineTests(unittest.TestCase):
     def test_off_target_downgrades(self):
         t = interpret_sweep(_sweep_res(calib_ok=False))
         self.assertEqual(t["level"], "warn")
-        self.assertIn("CUSUM 的 ARL₀ 没有通过判据", t["zh"]["headline"])
+        # 验收修复 1：校准明显偏离目标的图不参与排名（以前只写“比较需谨慎”，仍和 EWMA 并列“相当”）
+        self.assertIn("CUSUM 没有校准到目标 ARL₀，不参与排名", t["zh"]["headline"])
+        self.assertNotIn("EWMA 与 CUSUM 相当", t["zh"]["headline"])
+        self.assertIn("δ = 1σ：EWMA 最快", t["zh"]["headline"])
         self.assertFalse(any("误报水平相同" in s for s in t["zh"]["findings"]))
         self.assertTrue(any("不完全公平" in s for s in t["zh"]["findings"]))
 
