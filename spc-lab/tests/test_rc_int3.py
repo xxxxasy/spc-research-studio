@@ -146,5 +146,69 @@ console.log(JSON.stringify(out));
         self.assertIn("err", self._parse("[1, 2]"))
 
 
+# ---------------------------------------------------------------- B5 g2 F0348 / F0338：复现论文的字数上限、对照容差超范围要报错，不悄悄换成默认值
+class ReproRanges(unittest.TestCase):
+    def test_budget_out_of_range(self):
+        from spc_lab.studio import repro_api
+        from spc_lab.studio.api import InputError
+        for v in (100, 1e9, "abc"):
+            with self.assertRaises(InputError, msg=str(v)) as cm:
+                repro_api.extract_api({"text": "EWMA chart ARL0 = 370", "mode": "preview", "budget": v})
+            self.assertEqual(getattr(cm.exception, "field", None), "budget")
+            self.assertIn("2000", str(cm.exception))
+        r = repro_api.extract_api({"text": "EWMA chart ARL0 = 370", "mode": "preview", "budget": 3000})
+        self.assertEqual(r["budget"], 3000)
+        r = repro_api.extract_api({"text": "EWMA chart ARL0 = 370", "mode": "preview"})
+        self.assertGreaterEqual(r["budget"], 2000)
+
+    def test_tolerance_out_of_range(self):
+        from spc_lab.studio import repro
+        from spc_lab.studio.api import InputError
+        for v in (0, -5, 500):
+            with self.assertRaises(InputError, msg=str(v)) as cm:
+                repro.compare({}, {}, {"charts": []}, v)
+            self.assertEqual(getattr(cm.exception, "field", None), "tolerance_pct")
+            self.assertIn("0.1", str(cm.exception))
+        out = repro.compare({}, {}, {"charts": []}, None)
+        self.assertEqual(out["summary"]["tolerance_pct"], repro.DEFAULT_TOL_PCT)
+        out = repro.compare({}, {}, {"charts": []}, 2)
+        self.assertEqual(out["summary"]["tolerance_pct"], 2)
+
+
+# ---------------------------------------------------------------- B6 g2 F0327–F0330：复现论文表单里的数字框（λ、k、h、L、年份……）填了非数字要标红
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class ReproNumberFieldsMarked(unittest.TestCase):
+    def test_num_bind_marks_bad_input(self):
+        js = r"""
+function tr(s) { return s; } function reproDirty() {}
+function mkInput(type) {
+  const attrs = {}, ls = {};
+  return { type, tagName: "INPUT", value: "", title: "", dataset: {}, validity: { badInput: false },
+    classList: { _s: new Set(), toggle(c, on) { on ? this._s.add(c) : this._s.delete(c); }, contains(c) { return this._s.has(c); } },
+    setAttribute(k, v) { attrs[k] = String(v); }, removeAttribute(k) { delete attrs[k]; }, getAttribute(k) { return k in attrs ? attrs[k] : null; },
+    addEventListener(t, f) { ls[t] = f; }, fire(t) { ls[t] && ls[t](); } };
+}
+""" + extract("repro.js", "function reproNum(") + "\n" + extract("repro.js", "function reproMark(") + "\n" + extract("repro.js", "function reproBind(") + r"""
+const out = {};
+const obj = { lambda: 0.1, year: 1990 };
+const a = reproBind(mkInput("number"), obj, "lambda", "num");
+a.value = ""; a.validity.badInput = true; a.fire("input");          // 数字框里敲了 abc：浏览器给空值 + badInput
+out.bad = a.getAttribute("aria-invalid"); out.badTitle = a.title; out.badVal = obj.lambda;
+a.value = "0.2"; a.validity.badInput = false; a.fire("input");
+out.fixed = a.getAttribute("aria-invalid"); out.val = obj.lambda;
+a.value = ""; a.fire("input"); out.empty = a.getAttribute("aria-invalid");
+const b = reproBind(mkInput("text"), obj, "year", "int");
+b.value = "abc"; b.fire("input"); out.textBad = b.getAttribute("aria-invalid");
+console.log(JSON.stringify(out));
+"""
+        r = run(js)
+        self.assertEqual(r["bad"], "true")
+        self.assertIn("数字", r["badTitle"])
+        self.assertIsNone(r["fixed"])
+        self.assertEqual(r["val"], 0.2)
+        self.assertIsNone(r["empty"])          # 空着表示论文里没有这个值，不标红
+        self.assertEqual(r["textBad"], "true")
+
+
 if __name__ == "__main__":
     unittest.main()
