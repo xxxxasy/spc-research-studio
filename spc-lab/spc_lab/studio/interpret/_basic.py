@@ -721,6 +721,8 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
         b.check(st == "ok" if st != "imprecise" else None,
                 f"{x['name']}：验证 ARL₀ = {_f(a0, 1)} ± {_f(se, 1)}（目标 {_f(target, 0)}）" + {"ok": "，达标", "imprecise": "，精度不足", "off_target": "，偏离目标"}.get(st, ""),
                 f"{x['name']}: validated ARL₀ = {_f(a0, 1)} ± {_f(se, 1)} (target {_f(target, 0)})" + {"ok": ", on target", "imprecise": ", imprecise", "off_target": ", off target"}.get(st, ""))
+    for lb in {x["limit_basis"]["zh"]: x["limit_basis"] for x in res if x.get("limit_basis")}.values():
+        b.check(None, lb["zh"], lb.get("en") or lb["zh"])     # T² 控制限的口径（参数已知 χ² 限）
     deltas = [o["delta"] for o in res[0].get("oc", [])]
     # ARL₀ 偏离目标的图误报水平不同，检出快慢不能公平比较：不参与“最快”的排名（表里照常列出）
     off = [x["name"] for x in res if x.get("status") == "off_target"]

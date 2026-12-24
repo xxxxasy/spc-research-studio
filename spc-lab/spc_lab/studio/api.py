@@ -570,6 +570,8 @@ def arl_study(req: Dict[str, Any]) -> Dict[str, Any]:
         rows.append({"name": r["name"], **_chart_display(r["chart"]), "h": r["h"],
                      "arl0": ic["restricted_mean"], "arl0_mcse": ic["mcse"],
                      "status": ic["status"], "chart": r["chart"],
+                     **({"limit_basis": (r.get("calibration") or {})["limit_basis"]}
+                        if (r.get("calibration") or {}).get("limit_basis") else {}),
                      "pass_band": pass_band(target, se_comb, cfg["calibration"]["tolerance"]),
                      "oc": [{"delta": o["fault"]["delta"], "arl": o["restricted_mean"], "mcse": o["mcse"],
                              "censored": o["censored"], "ced": o.get("restricted_ced"),

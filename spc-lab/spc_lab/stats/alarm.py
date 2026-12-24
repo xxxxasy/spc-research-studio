@@ -151,7 +151,25 @@ def detect(Z: np.ndarray, Sinv: np.ndarray, start: int, method: str, alpha: floa
             "n_alarms": int(hit.size)}
 
 
-def _cal_table(cal: Dict[str, Any], used: str) -> Dict[str, Any]:
+def _cal_table(cal: Dict[str, Any], used: str, m: Optional[int] = None, p: Optional[int] = None) -> Dict[str, Any]:
+    """m：估计参数用的参考行数，p：变量个数（给出时 T² 一行写出本页的 F 分布限和参数已知时的 χ² 限，
+    说明为什么和 ARL 实验、多图对比等模拟页的 T² 控制限不同）。"""
+    a = cal["t2"]["alpha"]
+    t2_zh = t2_en = ""
+    t2_par = f"α = {a:.6g}"
+    if m is not None and p is not None and p >= 1:
+        from .multivariate import _ucl_phase2
+        chi = float(chi2_ppf(1 - a, p))
+        if m > p:
+            f_lim = _ucl_phase2(m, p, a)
+            t2_par += f"，UCL = {f_lim:.5g}"
+            t2_zh = (f"。本页 UCL = p(m+1)(m−1)/(m(m−p))·F(1−α; p, m−p) = {f_lim:.5g}（p = {p}，m = {m} 行参考数据）；"
+                     f"把参数当作已知时为 χ²_{p}(1−α) = {chi:.5g}，ARL 实验、多图对比、偏移扫描等模拟页用的是这个参数已知口径，"
+                     "所以同一 ARL0 下两边的 T² 控制限不同，两者都对，假设不同")
+            t2_en = (f". Here UCL = p(m+1)(m−1)/(m(m−p))·F(1−α; p, m−p) = {f_lim:.5g} (p = {p}, m = {m} reference rows); "
+                     f"with the parameters taken as known it would be χ²_{p}(1−α) = {chi:.5g}, which is what the simulation pages "
+                     "(ARL experiments, chart comparison, shift sweep) use, so the T² limits differ at the same ARL0: both are "
+                     "right under different assumptions")
     rows = [
         {"method": "shewhart", "name": "Shewhart（单值）", "name_en": "Shewhart (individuals)", "params": f"L = {cal['shewhart']['L']:.4f}",
          "arl0": r(cal["shewhart"]["arl0"], 6), "how": "精确：1/(2Φ(−L))", "how_en": "exact: 1/(2Φ(−L))"},
@@ -161,22 +179,24 @@ def _cal_table(cal: Dict[str, Any], used: str) -> Dict[str, Any]:
         {"method": "cusum", "name": "CUSUM（双侧）", "name_en": "CUSUM (two-sided)", "params": f"k = 0.5, h = {cal['cusum']['h']:.4f}",
          "arl0": r(cal["cusum"]["arl0"], 6), "rel_err": r(cal["cusum"]["rel_err"], 3),
          "how": "马尔可夫链（300 个状态）", "how_en": "Markov chain (300 states)"},
-        {"method": "t2", "name": "Hotelling T²", "name_en": "Hotelling T²", "params": f"α = {cal['t2']['alpha']:.6g}",
+        {"method": "t2", "name": "Hotelling T²", "name_en": "Hotelling T²", "params": t2_par,
          "arl0": r(cal["t2"]["arl0"], 6), "how": "α = 1/ARL0（第二阶段 F 分布控制限）：逐点误报率精确等于 1/ARL0；均值和协方差由参考数据估计，"
-                "各点不独立，实际平均 ARL0 会偏大（例如目标 200、参考样本 50 个、2 个变量时约 420），参考样本越多越接近目标",
+                "各点不独立，实际平均 ARL0 会偏大（例如目标 200、参考样本 50 个、2 个变量时约 420），参考样本越多越接近目标" + t2_zh,
          "how_en": "α = 1/ARL0 (phase II F-based limit): the per-point false-alarm rate is exactly 1/ARL0; because the mean "
                    "and covariance are estimated from the reference data the points are dependent and the actual average "
                    "ARL0 is larger (about 420 for a target of 200 with 50 reference rows and 2 variables), approaching the target as the "
-                   "reference sample grows"},
+                   "reference sample grows" + t2_en},
     ]
     for rw in rows:
         rw["used"] = rw["method"] == used
     return {"target": cal["target"], "rows": rows,
-            "note": {"zh": "各方法的控制限都校准到同一个在控 ARL0（零状态、参数已知），报警才在同一误报水平上可比；"
-                           "参数按 4 位小数向上取整，表中 ARL0 是按显示的参数重算的。",
-                     "en": "All methods are calibrated to the same in-control ARL0 (zero state, known parameters) so their "
-                           "alarms are comparable at one false-alarm rate; parameters are rounded up to 4 decimals and the "
-                           "ARL0 shown is recomputed from the displayed values."}}
+            "note": {"zh": "各方法的控制限都对准同一个在控 ARL0，报警才在同一误报水平上可比：Shewhart、EWMA、CUSUM 按零状态、"
+                           "参数已知校准，参数按 4 位小数向上取整，表中 ARL0 是按显示的参数重算的；T² 用第二阶段 F 分布限，"
+                           "已经计入了用参考数据估计均值和协方差的影响。",
+                     "en": "All methods target the same in-control ARL0 so their alarms are comparable at one false-alarm rate: "
+                           "Shewhart, EWMA and CUSUM are calibrated for the zero state with known parameters, rounded up to "
+                           "4 decimals, and the ARL0 shown is recomputed from the displayed values; T² uses the phase II F "
+                           "limit, which accounts for estimating the mean and covariance from the reference data."}}
 
 
 # ---------------------------------------------------------------- 变化模型
@@ -494,7 +514,7 @@ def explain(X: Any, names: Sequence[str], ref_rows: int, alarm: Optional[int] = 
     zstat = dz * math.sqrt(mlen)
     out: Dict[str, Any] = {
         "names": list(names), "p": p, "n": n, "ref_rows": ref_rows, "method": method, "alpha": alpha,
-        "arl0": r(float(arl0), 6), "calibration": _cal_table(cal, method),
+        "arl0": r(float(arl0), 6), "calibration": _cal_table(cal, method, ref_rows, p),
         "mu0": [r(v, 6) for v in mu0], "sd0": [r(v, 6) for v in sd0],
         "stat": [None if not np.isfinite(v) else r(float(v), 5) for v in det["stat"]],
         "limit": r(det["limit"], 5), "lower": None if det["lower"] is None else r(det["lower"], 5),

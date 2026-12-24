@@ -203,6 +203,7 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
         oc_raw.append(raws)
         rows.append({"name": chart.label(), **display_names(chart), "h": _r(h), "arl0": _r(ics["restricted_mean"]), "arl0_mcse": _r(ics["mcse"]),
                      "arl0_ratio": _r(ics["restricted_mean"] / target), "status": status,
+                     **({"limit_basis": cal["limit_basis"]} if cal.get("limit_basis") else {}),
                      "false_alarm_rate": _r(1.0 / ics["restricted_mean"]) if ics["restricted_mean"] else None,
                      "p_false_in_window": _r(p_fa_window), "ic_censored": _r(ics["censored"]), "oc": oc})
 
@@ -762,6 +763,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                      "calibration_mcse": _r(cal.get("calibration_mcse")),
                      "calibration_censored": _r(cal.get("calibration_censored")),
                      "calibration_status": cst, "calibration_horizon": horizon,
+                     **({"limit_basis": cal["limit_basis"]} if cal.get("limit_basis") else {}),
                      "ml_train_rows": cal.get("ml_train_rows"), "ml_holdout_rows": cal.get("ml_holdout_rows"),
                      **({"ml_score_block": cal["ml_score_block"]} if "ml_score_block" in cal else {}),
                      "false_alarm_ci": rnd(wilson(fa, int(ic_idx.size))),

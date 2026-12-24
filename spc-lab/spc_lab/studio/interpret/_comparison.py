@@ -31,6 +31,7 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
         b.headline(f"没有一张图的 ARL₀ 校准到目标 {_f(target, 0)}（{'、'.join(bad)}），误报水平各不相同，不能排名比较。",
                    f"No chart's ARL₀ was calibrated to the target {_f(target, 0)} ({', '.join(bad)}), so their false-alarm levels differ and they cannot be ranked.",
                    "warn")
+    _limit_basis(b, res)
     best = r.get("best") or []
     names = [bb["best"] for bb in best if bb.get("best")]
     for j, bb in enumerate(best):
@@ -108,6 +109,16 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
     return b.out()
 
 
+def _limit_basis(b: _B, res: List[Dict[str, Any]]) -> None:
+    """控制限的口径说明（目前是 Hotelling T² 的参数已知 χ² 限，和“报警解释”页的 F 分布限不同），每种写一次。"""
+    seen = set()
+    for x in res:
+        lb = x.get("limit_basis")
+        if lb and lb.get("zh") not in seen:
+            seen.add(lb.get("zh"))
+            b.check(None, lb["zh"], lb.get("en") or lb["zh"])
+
+
 def _pct(v: Any) -> str:
     return pct_text(v)
 
@@ -157,6 +168,7 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
                 + ("，校准到了" if st == "ok" else "，到达模拟上限，没有校准到目标 ARL₀" if cap else "，没有校准到目标 ARL₀"),
                 f"{nm(x)}: calibrated ARL₀ = {_f(x['calibration_arl0'], 1)} (target {_f(target, 0)})"
                 + (", on target" if st == "ok" else ", hit the simulation limit, not calibrated to the target ARL₀" if cap else ", not calibrated to the target ARL₀"))
+    _limit_basis(b, res)
     pool = [x for x in res if x not in off]
 
     def score(x):
