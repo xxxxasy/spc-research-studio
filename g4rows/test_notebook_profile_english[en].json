@@ -1,0 +1,35 @@
+[
+ {
+  "ids": [
+   "F0960",
+   "F0992",
+   "F1001"
+  ],
+  "页面": "工具箱 › 研究笔记本",
+  "操作步骤": "英文界面依次打开研究笔记本的 7 个分页",
+  "应有结果": "没有中文残留",
+  "实际结果": "18 / 6；英文界面研究笔记本还有中文：['v1 · 通用 SPC 路线 · 2026-12-24 11:58', '草稿 · 待补 20', 'When writing claims, tag every statement with its evidence type: 原文事实、作者报告、推导/分析、研究建议、待验证. Do not write conclusive numbers before you have real results.', 'Smith, J 等 · 2019 · Technometrics', '阅读中', '待读', '待读', '待读', 'Lucas, J 等 · 1990 · Technometrics', 'When writing claims, tag every statement with its evidence type: 原文事实、作者报告、推导/分析、研究建议、待验证. Do not write conclusive numbers before you have real results.', '论文写作（9/9）', 'R0 备份原稿，读；英文界面研究笔记本 aria-label/title/placeholder 有中文：['aria-label=项目名称', 'aria-label=研究设计进度', 'aria-label=理论推导进度', 'aria-label=数值模拟进度', 'aria-label=实证分析进度', 'aria-label=论文写作进度']",
+  "状态": "有问题",
+  "截图": "test_notebook_profile_english_en_--01-F0960_F0992_F1001-有问题.png",
+  "错误": "",
+  "耗时s": 3.5,
+  "用例": "test_notebook_profile_english[en]"
+ },
+ {
+  "ids": [
+   "F1005",
+   "F1015",
+   "F1020",
+   "F1030"
+  ],
+  "页面": "工具箱 › 研究档案",
+  "操作步骤": "英文界面打开研究档案",
+  "应有结果": "没有中文残留",
+  "实际结果": "19 / 3；英文界面研究档案还有中文：['ARL₀ 相对容差（%）', '真实数据集与案例分析', 'AI assistant（4）、文献知识库（4）、Tutorials（3）', '文献知识库', '论文初稿导出', 'Home → 文献知识库（4）', 'Data → 论文初稿导出（1）', '论文初稿导出 → Control charts（1）', 'Control charts → 论文初稿导出（1）', '论文初稿导出 → AI assistant（1）', 'AI assistant → 论文初稿导出（1）', 'Export project → 论文初稿导出（1）', '论文初稿导出 → Export project（1）', 'Home → 论文初稿导出（1）', '论文初稿导出 → Report & project（1）']；英文界面研究档案 aria-label/title/placeholder 有中文：['placeholder=例如：解读先写一句结论，再列依据；数字保留三位有效数字。', 'placeholder=原来的解读', 'placeholder=我改成的解读']",
+  "状态": "有问题",
+  "截图": "test_notebook_profile_english_en_--02-F1005_F1015_F1020_F1030-有问题.png",
+  "错误": "",
+  "耗时s": 0.2,
+  "用例": "test_notebook_profile_english[en]"
+ }
+]

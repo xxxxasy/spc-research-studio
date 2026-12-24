@@ -1,0 +1,5 @@
+run 45 (id 51577917340)
+sha fd65360f07cf2e807e210834ecb7e470beaac981
+ref claude/acceptance-g4
+event push
+pytest exit 1

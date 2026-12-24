@@ -1,0 +1,668 @@
+{
+ "meta": {
+  "run_number": "45",
+  "run_id": "51577917340",
+  "sha": "fd65360f07cf2e807e210834ecb7e470beaac981",
+  "ref": "claude/acceptance-g4",
+  "finished": "2026-12-24 11:59:35 UTC",
+  "totals": {
+   "通过": 5,
+   "有问题": 16,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_g4_ai.py::test_ai_settings_and_chat",
+   "title": "AI 助手：服务 / 地域 / 模型列表 / 保存 / 测试连接 / 换地址后的密钥 / 记住与明文 / 忘记密钥 / 缓存；对话、工具调用和报错",
+   "status": "有问题",
+   "duration_s": 27.45,
+   "errors": [
+    "[teardown] 浏览器里有报错（控制台 error/warning、未捕获异常或网络 4xx/5xx）：\n  [console-error] Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:47457/api/ai/config:0\n  [http] 400 POST http://127.0.0.1:47457/api/ai/config {\"error\": \"这台电脑上没有可用的系统钥匙串，也没有设置登录密码加密：记住的密钥会以未加密的明文写进 /tmp/spc-e2e-home-j1ga8l21/assistant.json（文件权限 600，只有你的账号能读；Windows 上这个权限设置不起作用）。如果仍要记住，请勾选“我明白，允许明文保存”后再保存；不勾选时密钥只在本次运行中有效。\"}\n检查没通过：\n  - 勾选记住并保存后，密钥状态是“已填写密钥（只在本次运行的内存里）”\n  - 密钥以明文写在 assistant.json 里，但界面写的是“已填写密钥（只在本次运行的内存里）”\n  - 在确认框点“取消”后密钥状态变成了“已填写密钥（只在本次运行的内存里）”\n  - “它能做什么”里还写着“它不能……删除数据”，现在 AI 可以提出删除请求（要用户确认）\n  - 等回答时没有“停止”按钮：长时间计算中途停不下来（历史问题 H295 仍在）"
+   ],
+   "console": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:47457/api/ai/config:0",
+     "url": "http://127.0.0.1:47457/#ai"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:47457/api/ai/config {\"error\": \"这台电脑上没有可用的系统钥匙串，也没有设置登录密码加密：记住的密钥会以未加密的明文写进 /tmp/spc-e2e-home-j1ga8l21/assistant.json（文件权限 600，只有你的账号能读；Windows 上这个权限设置不起作用）。如果仍要记住，请勾选“我明白，允许明文保存”后再保存；不勾选时密钥只在本次运行中有效。\"}",
+     "url": "http://127.0.0.1:47457/#ai"
+    }
+   ],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:47457/favicon.ico:0",
+     "url": "http://127.0.0.1:47457/"
+    }
+   ],
+   "screenshots": [
+    "test_ai_settings_and_chat--01-F0924_H286.png",
+    "test_ai_settings_and_chat--02-F0925.png",
+    "test_ai_settings_and_chat--03-F0928.png",
+    "test_ai_settings_and_chat--04-F0927.png",
+    "test_ai_settings_and_chat--05-F0926_F0929_F0930_F0934.png",
+    "test_ai_settings_and_chat--06-F0935_H285.png",
+    "test_ai_settings_and_chat--07-F0931_H292.png",
+    "test_ai_settings_and_chat--08-H290.png",
+    "test_ai_settings_and_chat--09-F0932_F0933_H291-有问题.png",
+    "test_ai_settings_and_chat--10-F0936-有问题.png",
+    "test_ai_settings_and_chat--11-F0937_H294.png",
+    "test_ai_settings_and_chat--12-F0938_F0939_F0940_F0941.png",
+    "test_ai_settings_and_chat--13-H285-有问题.png",
+    "test_ai_settings_and_chat--14-F0943_F0944_H293.png",
+    "test_ai_settings_and_chat--15-F0942_F0945.png",
+    "test_ai_settings_and_chat--16-F0959_F0942.png",
+    "test_ai_settings_and_chat--17-F0943_H293.png",
+    "test_ai_settings_and_chat--18-F0959.png",
+    "test_ai_settings_and_chat--19-F0945.png",
+    "test_ai_settings_and_chat--20-H299.png",
+    "test_ai_settings_and_chat--21-F0924.png",
+    "test_ai_settings_and_chat--22-H295-有问题.png",
+    "test_ai_settings_and_chat--23-结束.png"
+   ],
+   "checks": [
+    "勾选记住并保存后，密钥状态是“已填写密钥（只在本次运行的内存里）”",
+    "密钥以明文写在 assistant.json 里，但界面写的是“已填写密钥（只在本次运行的内存里）”",
+    "在确认框点“取消”后密钥状态变成了“已填写密钥（只在本次运行的内存里）”",
+    "“它能做什么”里还写着“它不能……删除数据”，现在 AI 可以提出删除请求（要用户确认）",
+    "等回答时没有“停止”按钮：长时间计算中途停不下来（历史问题 H295 仍在）"
+   ],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": [
+    "confirm: 忘记密钥？本次输入的密钥和这台电脑上记住的密钥都会删除（环境变量里的不受影响）。",
+    "confirm: 清除 AI 缓存？论文复现和文献知识库里保存的 AI 回复都会删除（下次需要时重新请求，会再花费 token）；你的数据、卡片和设置不受影响。"
+   ]
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_delete_confirm",
+   "title": "AI 提出删除：没确认不删、取消不删、确认只删列出的；“我的数据集”里的副本要另外勾选才删；模型嘴上说删了也不删",
+   "status": "有问题",
+   "duration_s": 10.27,
+   "errors": [
+    "[teardown] 浏览器里有报错（控制台 error/warning、未捕获异常或网络 4xx/5xx）：\n  [http] 400 POST http://127.0.0.1:47457/api/ai/delete_confirm {\"error\": \"这个删除请求已经失效（已确认或取消过、超过 10 分钟，或已经开始了新对话），没有删除任何数据。需要的话请让 AI 重新提出，或到数据中心自己删除。\"}"
+   ],
+   "console": [
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:47457/api/ai/delete_confirm {\"error\": \"这个删除请求已经失效（已确认或取消过、超过 10 分钟，或已经开始了新对话），没有删除任何数据。需要的话请让 AI 重新提出，或到数据中心自己删除。\"}",
+     "url": "http://127.0.0.1:47457/#ai"
+    }
+   ],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_delete_confirm--01-F0942_AI删除_1.png",
+    "test_ai_delete_confirm--02-AI删除_2.png",
+    "test_ai_delete_confirm--03-AI删除_3.png",
+    "test_ai_delete_confirm--04-AI删除_4.png",
+    "test_ai_delete_confirm--05-AI删除_5.png",
+    "test_ai_delete_confirm--06-F0946_AI删除_6.png",
+    "test_ai_delete_confirm--07-AI删除_7.png",
+    "test_ai_delete_confirm--08-AI删除_8.png",
+    "test_ai_delete_confirm--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_history_usage",
+   "title": "对话记录（保存、查看、删除、清空、关闭保存）和 AI 用量记录（单价、花费、导出 CSV、清空、停止记录）；重启后接着问",
+   "status": "通过",
+   "duration_s": 8.18,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:60751/favicon.ico:0",
+     "url": "http://127.0.0.1:60751/"
+    }
+   ],
+   "screenshots": [
+    "test_ai_history_usage--01-F0946_F0947_F0948_F0957_F0958_H287.png",
+    "test_ai_history_usage--02-F0947_H287.png",
+    "test_ai_history_usage--03-F0949.png",
+    "test_ai_history_usage--04-F0947.png",
+    "test_ai_history_usage--05-F0950_F0952_F0953.png",
+    "test_ai_history_usage--06-F0954.png",
+    "test_ai_history_usage--07-F0951.png",
+    "test_ai_history_usage--08-F0955.png",
+    "test_ai_history_usage--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "用量表记 41 次（有 token 的 33 次），模拟服务收到 40 次 fake-model-a 的请求"
+   ],
+   "dialogs": [
+    "confirm: 删除这段对话记录？删除后不能恢复。",
+    "confirm: 清空对话记录？这台电脑上保存的所有 AI 对话（包括现在这段）都会删除，并开始新对话。删除后不能恢复。",
+    "confirm: 不再保存对话记录？已经保存在这台电脑上的对话记录会一起删除；正在进行的对话不受影响，但关掉控制台后就没有了。",
+    "confirm: 清空 AI 用量记录？所有调用记录和对 / 错标记都会删除，单价设置保留。删除后不能恢复。"
+   ]
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_dock_narrow",
+   "title": "各页右下角“问 AI”浮窗：窄窗口宽度、关闭按钮的无障碍名称、和 AI 助手页同一段对话",
+   "status": "通过",
+   "duration_s": 2.2,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_dock_narrow--01-问AI浮窗-窄窗口.png",
+    "test_ai_dock_narrow--02-H297_H298.png",
+    "test_ai_dock_narrow--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_english[en]",
+   "title": "英文界面：AI 助手页的可见文字、aria-label / title / placeholder 没有中文；回答、步骤、删除确认框也是英文",
+   "status": "有问题",
+   "duration_s": 2.06,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 英文界面 AI 助手页还有中文：['这台电脑上没有可用的系统钥匙串：记住时密钥会以未加密的明文写进 /tmp/spc-e2e-home-j1ga8l21/assistant.json（权限 600，只有你的账号能读；Windows 上这个权限不起作用）。要记住，请同时勾选“我明白，允许明文保存”。', '算一次用量 [[say: 好]]', '好', '不记用量 [[say: 好]]', '好', '［Data］浮窗里问 [[say: 浮窗收到]]', '浮窗收到', 'Your question, sent to 其他 OpenAI 兼容接口（http://127.0.0.1:46601/v1）; the provider keeps requests under its own policy. This software has no cloud of its own.', '示例（模拟）：轴径，25 组 × 5 件：125 rows × 2 columns（diameter、subgroup）', '示例（模拟）：均值偏移 1σ，从第 101 点开始：200 rows × 2 columns（t、x）', '示例（模拟）：三变量过程，带故障标签：1200 rows × 6 columns（t、temperature、pressure、flow、fault、cause）', '示例（模拟）：月度产量（趋势+季节）：96 rows × 2 columns（month、output）']\n  - 英文界面里 aria-label / title / placeholder 还是中文：['placeholder=例如：用模拟比较几种控制图对小偏移的检测速度（Ctrl 或 ⌘ + 回车发送）', 'placeholder=模型名 3 15']\n  - 英文界面的测试连接里有中文：Connected: 其他 OpenAI 兼容接口, model fake-model-a, 1 ms.\n  - 英文界面的步骤摘要里有中文：调用了 2 次控制台功能：点开查看输入和计算结果\n  - 英文界面的确认框里有中文：The AI asks to delete the datasets below (nothing is deleted until you confirm)\n示例（模拟）：轴径，25 组 × 5 件（d14，rows × columns 125×2）: only in memory, cannot be recovered after deletion\nDelete\nCancel"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_english_en_--01-F0924_F0942_F0944-有问题.png",
+    "test_ai_english_en_--02-F0934_F0935_F0959_AI删除_2-有问题.png",
+    "test_ai_english_en_--03-结束.png"
+   ],
+   "checks": [
+    "英文界面 AI 助手页还有中文：['这台电脑上没有可用的系统钥匙串：记住时密钥会以未加密的明文写进 /tmp/spc-e2e-home-j1ga8l21/assistant.json（权限 600，只有你的账号能读；Windows 上这个权限不起作用）。要记住，请同时勾选“我明白，允许明文保存”。', '算一次用量 [[say: 好]]', '好', '不记用量 [[say: 好]]', '好', '［Data］浮窗里问 [[say: 浮窗收到]]', '浮窗收到', 'Your question, sent to 其他 OpenAI 兼容接口（http://127.0.0.1:46601/v1）; the provider keeps requests under its own policy. This software has no cloud of its own.', '示例（模拟）：轴径，25 组 × 5 件：125 rows × 2 columns（diameter、subgroup）', '示例（模拟）：均值偏移 1σ，从第 101 点开始：200 rows × 2 columns（t、x）', '示例（模拟）：三变量过程，带故障标签：1200 rows × 6 columns（t、temperature、pressure、flow、fault、cause）', '示例（模拟）：月度产量（趋势+季节）：96 rows × 2 columns（month、output）']",
+    "英文界面里 aria-label / title / placeholder 还是中文：['placeholder=例如：用模拟比较几种控制图对小偏移的检测速度（Ctrl 或 ⌘ + 回车发送）', 'placeholder=模型名 3 15']",
+    "英文界面的测试连接里有中文：Connected: 其他 OpenAI 兼容接口, model fake-model-a, 1 ms.",
+    "英文界面的步骤摘要里有中文：调用了 2 次控制台功能：点开查看输入和计算结果",
+    "英文界面的确认框里有中文：The AI asks to delete the datasets below (nothing is deleted until you confirm)\n示例（模拟）：轴径，25 组 × 5 件（d14，rows × columns 125×2）: only in memory, cannot be recovered after deletion\nDelete\nCancel"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_export.py::test_diagram",
+   "title": "绘图：模板、模板库、主题、写法说明、节点和箭头计数、写错时旧图标旧、导出、加入报告",
+   "status": "有问题",
+   "duration_s": 28.95,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [F0914] 画好一张图后点图上的 SVG / PNG / PDF 下载，再点“＋ 加入报告”：出错 TimeoutError: Locator.click: Timeout 20000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"menuitem\", name=re.compile(r\"^SVG\")).first\n    - locator resolved to <button type=\"button\" role=\"menuitem\" class=\"fs-item\">SVG 矢量图（可再编辑）</button>\n  - attempting click action\n    - waiting for element to be visible, enabled and stable\n  - element was detached from the DOM, retrying"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_diagram--01-F0912_F0913_H279.png",
+    "test_diagram--02-F0917.png",
+    "test_diagram--03-F0916.png",
+    "test_diagram--04-F0915.png",
+    "test_diagram--05-F0914.png",
+    "test_diagram--06-H280.png",
+    "test_diagram--07-F0914-有问题.png",
+    "test_diagram--08-结束.png"
+   ],
+   "checks": [
+    "[F0914] 画好一张图后点图上的 SVG / PNG / PDF 下载，再点“＋ 加入报告”：出错 TimeoutError: Locator.click: Timeout 20000ms exceeded.\nCall log:\n  - waiting for get_by_role(\"menuitem\", name=re.compile(r\"^SVG\")).first\n    - locator resolved to <button type=\"button\" role=\"menuitem\" class=\"fs-item\">SVG 矢量图（可再编辑）</button>\n  - attempting click action\n    - waiting for element to be visible, enabled and stable\n  - element was detached from the DOM, retrying\n"
+   ],
+   "notes": [],
+   "dialogs": [
+    "confirm: 用模板替换当前内容？",
+    "confirm: 用模板替换当前内容？"
+   ]
+  },
+  {
+   "name": "test_g4_export.py::test_report_page",
+   "title": "报告与项目：设置字段、按规则写草稿、AI 润色、分辨率和宽度（Word 里图片像素核对）、附录、导出 Word / 打印 / 网页、条目上移下移删除、清空、项目保存打开",
+   "status": "有问题",
+   "duration_s": 9.45,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 确认替换后正文不是 AI 的回答：我自己写的正文 G4\n  - 打开项目后数据集列表里有重复的名字：['G4-AI-厚度-zh', 'G4-报告-厚度', 'G4删-丁-zh', 'G4删-丙-zh', 'G4删-甲-zh']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_report_page--01-F0906_F0907.png",
+    "test_report_page--02-F0890_F0891_F0892_H270.png",
+    "test_report_page--03-F0893_F0894.png",
+    "test_report_page--04-F0895-有问题.png",
+    "test_report_page--05-F0908_F0909_F0910.png",
+    "test_report_page--06-F0896_F0897_F0898_F0899_H272.png",
+    "test_report_page--07-F0898_F0901.png",
+    "test_report_page--08-F0900.png",
+    "test_report_page--09-F0903_F0904_F0905_H268_H274-有问题.png",
+    "test_report_page--10-F0911_F0902.png",
+    "test_report_page--11-结束.png"
+   ],
+   "checks": [
+    "确认替换后正文不是 AI 的回答：我自己写的正文 G4",
+    "打开项目后数据集列表里有重复的名字：['G4-AI-厚度-zh', 'G4-报告-厚度', 'G4删-丁-zh', 'G4删-丙-zh', 'G4删-甲-zh']"
+   ],
+   "notes": [],
+   "dialogs": [
+    "confirm: 用 AI 润色后的文字替换现在的正文？（原来的草稿会被覆盖）",
+    "confirm: 清空报告里的全部内容？"
+   ]
+  },
+  {
+   "name": "test_g4_export.py::test_paper",
+   "title": "论文初稿：新建、标题作者语言、章节、各种块（段落 / 公式 / 表 / 图 / 引用）、编号预览、自动填入、导出 LaTeX / Markdown / Word / 预览、文献核查、写引言、删除",
+   "status": "有问题",
+   "duration_s": 72.04,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 点了以后 10 秒内没看到“已保存”提示（提示框现在是“”）\n  - 点了以后 10 秒内没看到“已保存”提示（提示框现在是“”）\n  - 点了以后 20 秒内没看到“已保存”提示（提示框现在是“”）\n  - 点了以后 20 秒内没看到“已保存”提示（提示框现在是“”）\n  - 填入的表里中心线是 （没有），数据均值 2.5073"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_paper--01-F0860_F0861_F0862_F0864_F0865_F0866-有问题.png",
+    "test_paper--02-F0867_F0869_F0870_F0871_F0872-有问题.png",
+    "test_paper--03-F0868.png",
+    "test_paper--04-F0873.png",
+    "test_paper--05-F0874_F0875_F0876_F0877-有问题.png",
+    "test_paper--06-F0878_F0879_H276_H277_H278_H275.png",
+    "test_paper--07-F0880_F0881_F0882_F0883_H296.png",
+    "test_paper--08-F0884_F0885_F0886_F0887_F0888_F0889.png",
+    "test_paper--09-F0863.png",
+    "test_paper--10-结束.png"
+   ],
+   "checks": [
+    "点了以后 10 秒内没看到“已保存”提示（提示框现在是“”）",
+    "点了以后 10 秒内没看到“已保存”提示（提示框现在是“”）",
+    "点了以后 20 秒内没看到“已保存”提示（提示框现在是“”）",
+    "点了以后 20 秒内没看到“已保存”提示（提示框现在是“”）",
+    "填入的表里中心线是 （没有），数据均值 2.5073"
+   ],
+   "notes": [],
+   "dialogs": [
+    "confirm: 确定删除“G4 测试论文”吗？删除后不能恢复。"
+   ]
+  },
+  {
+   "name": "test_g4_export.py::test_export_project",
+   "title": "导出项目页：保存项目文件、导出全部（zip，含 / 不含 PNG）、打开项目（流程页设置恢复）、其他格式跳转、坏文件",
+   "status": "有问题",
+   "duration_s": 7.63,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 项目文件把内置示例也写进去了：['示例（模拟）：轴径，25 组 × 5 件', '示例（模拟）：均值偏移 1σ，从第 101 点开始', '示例（模拟）：三变量过程，带故障标签', '示例（模拟）：月度产量（趋势+季节）', '示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次']\n  - （新窗口）打开项目后有重名的数据集：['G4-AI-厚度-zh', 'G4-导出项目-厚度', 'G4-报告-厚度', 'G4-论文-厚度', 'G4删-丁-zh']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_export_project--01-F0855_H274-有问题.png",
+    "test_export_project--02-F0857_F0858_H275.png",
+    "test_export_project--03-F0856_F0859_H273_H274_H269-有问题.png",
+    "test_export_project--04-F0855.png",
+    "test_export_project--05-F0855.png",
+    "test_export_project--06-结束.png"
+   ],
+   "checks": [
+    "项目文件把内置示例也写进去了：['示例（模拟）：轴径，25 组 × 5 件', '示例（模拟）：均值偏移 1σ，从第 101 点开始', '示例（模拟）：三变量过程，带故障标签', '示例（模拟）：月度产量（趋势+季节）', '示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次']",
+    "（新窗口）打开项目后有重名的数据集：['G4-AI-厚度-zh', 'G4-导出项目-厚度', 'G4-报告-厚度', 'G4-论文-厚度', 'G4删-丁-zh']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_export.py::test_export_pages_english[en]",
+   "title": "英文界面：论文初稿、报告与项目、绘图、导出项目页没有中文残留",
+   "status": "有问题",
+   "duration_s": 5.0,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 英文界面“论文初稿”页还有中文：['一键导出本页全部图表和数据', '含 PDF', '左边选章节，右边直接编辑。图、表、公式自动编号；正文里写 [[fig:键]]、[[tab:键]]、[[eq:键]] 交叉引用，写 [@键] 引用研究笔记本里的文献。所有自动填入的数字都注明出处（哪次运行、随机种子、配置指纹、时间）。', '新建论文', '还没有打开论文。点“新建论文”开始，或从上面的列表里选一篇。']\n  - 英文界面“论文初稿”页 aria-label/title/placeholder 有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']\n  - 英文界面“报告与项目”页还有中文：['一键导出本页全部图表和数据', '含 PDF']\n  - 英文界面“报告与项目”页 aria-label/title/placeholder 有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=点下面的按钮按已加入的结果自动写草稿，再自己修改']\n  - 英文界面“绘图”页还有中文：['一键导出本页全部图表和数据', '含 PDF', '放大']\n  - 英文界面“绘图”页 aria-label/title/placeholder 有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']\n  - 英文界面“导出项目”页还有中文：['一键导出本页全部图表和数据', '含 PDF']\n  - 英文界面“导出项目”页 aria-label/title/placeholder 有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_export_pages_english_en_--01-F0860-有问题.png",
+    "test_export_pages_english_en_--02-F0890-有问题.png",
+    "test_export_pages_english_en_--03-F0912-有问题.png",
+    "test_export_pages_english_en_--04-F0855-有问题.png",
+    "test_export_pages_english_en_--05-结束.png"
+   ],
+   "checks": [
+    "英文界面“论文初稿”页还有中文：['一键导出本页全部图表和数据', '含 PDF', '左边选章节，右边直接编辑。图、表、公式自动编号；正文里写 [[fig:键]]、[[tab:键]]、[[eq:键]] 交叉引用，写 [@键] 引用研究笔记本里的文献。所有自动填入的数字都注明出处（哪次运行、随机种子、配置指纹、时间）。', '新建论文', '还没有打开论文。点“新建论文”开始，或从上面的列表里选一篇。']",
+    "英文界面“论文初稿”页 aria-label/title/placeholder 有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']",
+    "英文界面“报告与项目”页还有中文：['一键导出本页全部图表和数据', '含 PDF']",
+    "英文界面“报告与项目”页 aria-label/title/placeholder 有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=点下面的按钮按已加入的结果自动写草稿，再自己修改']",
+    "英文界面“绘图”页还有中文：['一键导出本页全部图表和数据', '含 PDF', '放大']",
+    "英文界面“绘图”页 aria-label/title/placeholder 有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'title=在全屏浮层里看大图（Esc 关闭）']",
+    "英文界面“导出项目”页还有中文：['一键导出本页全部图表和数据', '含 PDF']",
+    "英文界面“导出项目”页 aria-label/title/placeholder 有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_help_flow.py::test_help_tutorials",
+   "title": "教程页：目录按钮跳到对应教程、每个“打开……”按钮打开对应页面、各模块入门引导（上一步 / 下一步 / 完成 / 不再提示 / 重新开启）、常见问题",
+   "status": "有问题",
+   "duration_s": 37.11,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 常见问题还写着“关掉就没了”，和“我的数据集”自动保存矛盾"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_help_tutorials--01-F1038.png",
+    "test_help_tutorials--02-F1039.png",
+    "test_help_tutorials--03-F1033_F1034_F1036.png",
+    "test_help_tutorials--04-F1035_F1037.png",
+    "test_help_tutorials--05-H301-有问题.png",
+    "test_help_tutorials--06-结束.png"
+   ],
+   "checks": [
+    "常见问题还写着“关掉就没了”，和“我的数据集”自动保存矛盾"
+   ],
+   "notes": [
+    "选了不再提示后，教程页按钮写的是“重置：每个模块再自动弹出一次”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_help_flow.py::test_user_guide",
+   "title": "使用指南页：目录、筛选标题、点目录跳到章节",
+   "status": "通过",
+   "duration_s": 3.97,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_user_guide--01-F1040.png",
+    "test_user_guide--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_help_flow.py::test_flow",
+   "title": "一键流程：内置流程、换数据集和列、运行（数字和 numpy 对照）、换数据集后结果标旧、字段保留、默认列、h=0、存成自己的流程、删除",
+   "status": "通过",
+   "duration_s": 6.64,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_flow--01-F0918.png",
+    "test_flow--02-F0919_F0920.png",
+    "test_flow--03-H281.png",
+    "test_flow--04-H282.png",
+    "test_flow--05-H283.png",
+    "test_flow--06-H284.png",
+    "test_flow--07-F0921_F0922_F0923.png",
+    "test_flow--08-F0920.png",
+    "test_flow--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "beforeunload: ",
+    "confirm: 删除这个保存的流程？"
+   ]
+  },
+  {
+   "name": "test_g4_help_flow.py::test_help_flow_english[en]",
+   "title": "英文界面：教程、使用指南、一键流程页没有中文残留；教程“Open …”按钮不显示内部页名",
+   "status": "有问题",
+   "duration_s": 1.81,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 英文界面教程页还有中文：['Click the title at the top left to return home at any time, and 中文 at the top right to switch the interface back to Chinese.', 'Click 中文 at the top right. Data, column names and AI conversations are not translated.', 'The full manual is on the User guide page (Help → User guide at the top right); developer notes are in docs/开发者说明.md.']\n  - 英文界面一键流程页还有中文：['一键导出本页全部图表和数据', '含 PDF']\n  - 英文界面一键流程属性有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_help_flow_english_en_--01-F1038_F1039_F1036-有问题.png",
+    "test_help_flow_english_en_--02-F1040.png",
+    "test_help_flow_english_en_--03-F0918_F0919-有问题.png",
+    "test_help_flow_english_en_--04-结束.png"
+   ],
+   "checks": [
+    "英文界面教程页还有中文：['Click the title at the top left to return home at any time, and 中文 at the top right to switch the interface back to Chinese.', 'Click 中文 at the top right. Data, column names and AI conversations are not translated.', 'The full manual is on the User guide page (Help → User guide at the top right); developer notes are in docs/开发者说明.md.']",
+    "英文界面一键流程页还有中文：['一键导出本页全部图表和数据', '含 PDF']",
+    "英文界面一键流程属性有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_knowledge.py::test_kb_upload_cards",
+   "title": "批量上传（粘贴、文件、BibTeX、失败重试移除、停止、清除）→ 知识卡片（查看、搜索、筛选、新建、编辑、源码、关闭、删除、排除）",
+   "status": "有问题",
+   "duration_s": 29.2,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 卡片题目里带着原文的“Title:”字样：['Title: A self-starting EWMA chart for AR(1) processes', 'Title: Monitoring multivariate profiles with a PCA-based T2 chart']\n  - 点“重试”后这一行不是待处理：broken.pdf\t失败\t规则\t\n这不是 PDF 文件\n\t重试移除\n  - [F0442/F0443] 排 4 篇，开始处理后马上点“停止”；再点“清除已完成”、继续处理、“清空队列”：出错 TimeoutError: Locator.click: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"main > section.tab:not(.hidden)\").get_by_role(\"button\", name=\"停止\", exact=True)\n    - locator resolved to <button id=\"kbStop\" class=\"btn-small\">停止</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n      - waiting 100ms\n    38 × waiting for element to be visible, \n  - 提示：处理完毕：完成 4 篇，失败 0 篇。卡片已加入列表；记得点“提炼规则”更新规则。"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_kb_upload_cards--01-F0438_F0439.png",
+    "test_kb_upload_cards--02-F0438_F0439_F0441-有问题.png",
+    "test_kb_upload_cards--03-F0437.png",
+    "test_kb_upload_cards--04-F0445_F0446-有问题.png",
+    "test_kb_upload_cards--05-F0442_F0443-有问题.png",
+    "test_kb_upload_cards--06-F0440-有问题.png",
+    "test_kb_upload_cards--07-H073.png",
+    "test_kb_upload_cards--08-F0447.png",
+    "test_kb_upload_cards--09-F0448_F0454.png",
+    "test_kb_upload_cards--10-F0451.png",
+    "test_kb_upload_cards--11-窄窗口卡片元信息.png",
+    "test_kb_upload_cards--12-H079.png",
+    "test_kb_upload_cards--13-F0452_F0455_F0454.png",
+    "test_kb_upload_cards--14-H076.png",
+    "test_kb_upload_cards--15-H078.png",
+    "test_kb_upload_cards--16-F0453.png",
+    "test_kb_upload_cards--17-结束.png"
+   ],
+   "checks": [
+    "卡片题目里带着原文的“Title:”字样：['Title: A self-starting EWMA chart for AR(1) processes', 'Title: Monitoring multivariate profiles with a PCA-based T2 chart']",
+    "点“重试”后这一行不是待处理：broken.pdf\t失败\t规则\t\n这不是 PDF 文件\n\t重试移除",
+    "[F0442/F0443] 排 4 篇，开始处理后马上点“停止”；再点“清除已完成”、继续处理、“清空队列”：出错 TimeoutError: Locator.click: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"main > section.tab:not(.hidden)\").get_by_role(\"button\", name=\"停止\", exact=True)\n    - locator resolved to <button id=\"kbStop\" class=\"btn-small\">停止</button>\n  - attempting click action\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n    - waiting 20ms\n    2 × waiting for element to be visible, enabled and stable\n      - element is not enabled\n    - retrying click action\n      - waiting 100ms\n    38 × waiting for element to be visible, ",
+    "提示：处理完毕：完成 4 篇，失败 0 篇。卡片已加入列表；记得点“提炼规则”更新规则。"
+   ],
+   "notes": [],
+   "dialogs": [
+    "confirm: 删除卡片 g4-2024-lambda？"
+   ]
+  },
+  {
+   "name": "test_g4_knowledge.py::test_kb_patterns_rules_ask",
+   "title": "常见做法（数字和卡片字段对得上）、提炼规则（支持篇数）、标旧、问知识库（本地 / 无关问题 / 改问题 / 问 AI / 缓存 / 去掉不存在的引用）",
+   "status": "通过",
+   "duration_s": 8.49,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_kb_patterns_rules_ask--01-F0456.png",
+    "test_kb_patterns_rules_ask--02-F0457_H075.png",
+    "test_kb_patterns_rules_ask--03-H076.png",
+    "test_kb_patterns_rules_ask--04-H077.png",
+    "test_kb_patterns_rules_ask--05-F0458_F0459_H074.png",
+    "test_kb_patterns_rules_ask--06-F0460_F0461.png",
+    "test_kb_patterns_rules_ask--07-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "重复次数一行：写明重复次数的 6 篇：中位数 5000，范围 50–10000。"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_knowledge.py::test_kb_import_sync",
+   "title": "导入与同步：文献文件（BibTeX、RIS、CSL JSON、坏文字）、Obsidian（上传 .zip、本机文件夹、导出 zip、写入文件夹）、卡片导出、Zotero 不联网的提示",
+   "status": "有问题",
+   "duration_s": 66.01,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 导入后提示：已把 0 篇文献加入“批量上传”页的入库队列，跳过 2 篇与已有卡片重复的。点“开始处理”生成知识卡片。\n  - [F0482/F0483/F0485/F0486/F0466/F0488] “导入与同步 › 文献文件”里粘贴 2 条 BibTeX（含 {\\\"u} 和 \\&），点“识别”；全不选后点“导入所选”；全选后导入，点“去处理”：出错 TimeoutError: Locator.click: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"main > section.tab:not(.hidden)\").locator(\"#kbSync\").get_by_role(\"button\", name=\"去处理\")\n\n  - [F0468/F0469/F0477/F0478/F0480] Obsidian 选“本机文件夹”，填一个真实的知识库路径列出笔记；填不存在的路径；导出卡片到子文件夹“G4导出”，再导出一次：出错 TimeoutError: Locator.fill: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"main > section.tab:not(.hidden)\").locator(\"#kbSync\").get_by_label(\"知识库文件夹（完整路径）\")\n\n  - [F0487] “导出知识卡片”依次点 BibTeX、RIS、CSL JSON、Obsidian（.zip）；再勾“包含内置卡片”导出 CSL JSON：出错 FileNotFoundError: [Errno 2] No such file or directory: '/home/runner/work/_temp/e2e-out/downloads/test_kb_import_sync--导出--test_kb_import_sync--导出--文献知识库_20261224.json'"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_kb_import_sync--01-F0482_F0483_F0485_F0486_F0466_F0488-有问题.png",
+    "test_kb_import_sync--02-F0481_F0482_F0483_F0485.png",
+    "test_kb_import_sync--03-F0470_F0471_F0472_F0473_F0474_F0475_F047.png",
+    "test_kb_import_sync--04-F0468_F0469_F0477_F0478_F0480-有问题.png",
+    "test_kb_import_sync--05-F0479.png",
+    "test_kb_import_sync--06-F0487-有问题.png",
+    "test_kb_import_sync--07-F0489_F0490_F0491_F0492_F0493_F0494_F049.png",
+    "test_kb_import_sync--08-结束.png"
+   ],
+   "checks": [
+    "导入后提示：已把 0 篇文献加入“批量上传”页的入库队列，跳过 2 篇与已有卡片重复的。点“开始处理”生成知识卡片。",
+    "[F0482/F0483/F0485/F0486/F0466/F0488] “导入与同步 › 文献文件”里粘贴 2 条 BibTeX（含 {\\\"u} 和 \\&），点“识别”；全不选后点“导入所选”；全选后导入，点“去处理”：出错 TimeoutError: Locator.click: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"main > section.tab:not(.hidden)\").locator(\"#kbSync\").get_by_role(\"button\", name=\"去处理\")\n",
+    "[F0468/F0469/F0477/F0478/F0480] Obsidian 选“本机文件夹”，填一个真实的知识库路径列出笔记；填不存在的路径；导出卡片到子文件夹“G4导出”，再导出一次：出错 TimeoutError: Locator.fill: Timeout 20000ms exceeded.\nCall log:\n  - waiting for locator(\"main > section.tab:not(.hidden)\").locator(\"#kbSync\").get_by_label(\"知识库文件夹（完整路径）\")\n",
+    "[F0487] “导出知识卡片”依次点 BibTeX、RIS、CSL JSON、Obsidian（.zip）；再勾“包含内置卡片”导出 CSL JSON：出错 FileNotFoundError: [Errno 2] No such file or directory: '/home/runner/work/_temp/e2e-out/downloads/test_kb_import_sync--导出--test_kb_import_sync--导出--文献知识库_20261224.json'"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_knowledge.py::test_kb_english[en]",
+   "title": "英文界面：知识库各分页的可见文字和 aria-label / title / placeholder 没有中文（卡片内容本身除外）",
+   "status": "有问题",
+   "duration_s": 5.53,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 英文界面知识库还有中文：['Bulk upload：一键导出本页全部图表和数据', 'Bulk upload：含 PDF', 'Bulk upload：队列 1 篇，待处理 1 篇', 'Knowledge cards：一键导出本页全部图表和数据', 'Knowledge cards：含 PDF', 'Common practice：一键导出本页全部图表和数据', 'Common practice：含 PDF', 'Distil rules：一键导出本页全部图表和数据', 'Distil rules：含 PDF', 'Ask the knowledge base：一键导出本页全部图表和数据', 'Ask the knowledge base：含 PDF']\n  - 英文界面里 aria-label / title / placeholder 还是中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=例如：多元自相关数据，我该和哪些方法比较、ARL₀ 怎么设？']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_kb_english_en_--01-F0437_F0447_F0456_F0457_F0458-有问题.png",
+    "test_kb_english_en_--02-结束.png"
+   ],
+   "checks": [
+    "英文界面知识库还有中文：['Bulk upload：一键导出本页全部图表和数据', 'Bulk upload：含 PDF', 'Bulk upload：队列 1 篇，待处理 1 篇', 'Knowledge cards：一键导出本页全部图表和数据', 'Knowledge cards：含 PDF', 'Common practice：一键导出本页全部图表和数据', 'Common practice：含 PDF', 'Distil rules：一键导出本页全部图表和数据', 'Distil rules：含 PDF', 'Ask the knowledge base：一键导出本页全部图表和数据', 'Ask the knowledge base：含 PDF']",
+    "英文界面里 aria-label / title / placeholder 还是中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=例如：多元自相关数据，我该和哪些方法比较、ARL₀ 怎么设？']"
+   ],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_notebook_profile.py::test_notebook",
+   "title": "研究笔记本：方案 / 文献 / 笔记 / 实验记录 / 待办 / 规范 / 备份 / 导出 / 项目进度",
+   "status": "有问题",
+   "duration_s": 36.5,
+   "errors": [
+    "[teardown] 浏览器里有报错（控制台 error/warning、未捕获异常或网络 4xx/5xx）：\n  [console-error] Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:60751/api/notebook/save:0\n  [http] 400 POST http://127.0.0.1:60751/api/notebook/save {\"error\": \"请填写「待办内容」\"}\n检查没通过：\n  - 研究笔记本的表单标签没有和输入框关联（label 没有 for / 不包住输入框），读屏软件和按标签找输入框都找不到“研究主题”\n  - [F0968/F0972/F0973] 填“本次修改原因”，点“保存为新版本”，展开“历史版本”：出错 AssertionError: Locator expected to be visible\nActual value: None\nError: element(s) not found \nCall log:\n  - Expect \"to_be_visible\" locator(\"#notebookBox\").get_by_role(\"heading\", name=re.compile(r\"研究方案 · v2\")) with timeout 10000ms\n  - waiting for locator(\"#notebookBox\").get_by_role(\"heading\", name=re.compile(r\"研究方案 · v2\"))\n\nAria snapshot:\n- link \"跳到正文\":\n  - /url: \"#main\"\n- complementary:\n  - button \"SPC SPC 科研控制台 开源质量统计与科研\"\n  - navigation:\n    - button \"首页\"\n    - button \"1 数据中心\" [expanded]\n    - button \"数据\"\n    - button \"因果数据集\"\n    - button \"2 方法设计\" [expanded]\n    - button \"定义统计量 / 复现论文\"\n    -\n  - [F0960] 点“导入文献文件”选一个含 2 条的 .bib；再点“导出 BibTeX”：出错 AssertionError: Locator expected to be visible\nActual value: None\nError: element(s) not found \nCall log:\n  - Expect \"to_be_visible\" locator(\"#notebookBox\").locator(\".msg\").filter(has_text=\"找到\") with timeout 10000ms\n  - waiting for locator(\"#notebookBox\").locator(\".msg\").filter(has_text=\"找到\")\n\nAria snapshot:\n- link \"跳到正文\":\n  - /url: \"#main\"\n- complementary:\n  - button \"SPC SPC 科研控制台 开源质量统计与科研\"\n  - navigation:\n    - button \"首页\"\n    - button \"1 数据中心\" [expanded]\n    - button \"数据\"\n    - button \"因果数据集\"\n    - button \"2 方法设计\" [expanded]\n    - button \"定义统计量 / 复现论文\"\n    - button \"神经网络结构\"\n    - button \"可\n  - 选了不是备份的 JSON：''"
+   ],
+   "console": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:60751/api/notebook/save:0",
+     "url": "http://127.0.0.1:60751/#notebook"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:60751/api/notebook/save {\"error\": \"请填写「待办内容」\"}",
+     "url": "http://127.0.0.1:60751/#notebook"
+    }
+   ],
+   "allowed": [],
+   "screenshots": [
+    "test_notebook--01-F0962-有问题.png",
+    "test_notebook--02-F0961_F0962_F0963.png",
+    "test_notebook--03-F0964_F0965_F0966_F0967_F0969.png",
+    "test_notebook--04-F0968_F0972_F0973-有问题.png",
+    "test_notebook--05-F0970_F0971.png",
+    "test_notebook--06-F0974_F0975_F0976_F0977_F0978_F0979_F098.png",
+    "test_notebook--07-F0960-有问题.png",
+    "test_notebook--08-F0990_F0991.png",
+    "test_notebook--09-F0981_F0982_F0983_F0984_F0985_F0986_F098.png",
+    "test_notebook--10-F0998.png",
+    "test_notebook--11-F0992_F0993_F0994_F0995_F0996_F0997_F099-有问题.png",
+    "test_notebook--12-F1000.png",
+    "test_notebook--13-F1001_F1002_H300-有问题.png",
+    "test_notebook--14-F1003_F1004.png",
+    "test_notebook--15-F0960.png",
+    "test_notebook--16-结束.png"
+   ],
+   "checks": [
+    "研究笔记本的表单标签没有和输入框关联（label 没有 for / 不包住输入框），读屏软件和按标签找输入框都找不到“研究主题”",
+    "[F0968/F0972/F0973] 填“本次修改原因”，点“保存为新版本”，展开“历史版本”：出错 AssertionError: Locator expected to be visible\nActual value: None\nError: element(s) not found \nCall log:\n  - Expect \"to_be_visible\" locator(\"#notebookBox\").get_by_role(\"heading\", name=re.compile(r\"研究方案 · v2\")) with timeout 10000ms\n  - waiting for locator(\"#notebookBox\").get_by_role(\"heading\", name=re.compile(r\"研究方案 · v2\"))\n\nAria snapshot:\n- link \"跳到正文\":\n  - /url: \"#main\"\n- complementary:\n  - button \"SPC SPC 科研控制台 开源质量统计与科研\"\n  - navigation:\n    - button \"首页\"\n    - button \"1 数据中心\" [expanded]\n    - button \"数据\"\n    - button \"因果数据集\"\n    - button \"2 方法设计\" [expanded]\n    - button \"定义统计量 / 复现论文\"\n    -",
+    "[F0960] 点“导入文献文件”选一个含 2 条的 .bib；再点“导出 BibTeX”：出错 AssertionError: Locator expected to be visible\nActual value: None\nError: element(s) not found \nCall log:\n  - Expect \"to_be_visible\" locator(\"#notebookBox\").locator(\".msg\").filter(has_text=\"找到\") with timeout 10000ms\n  - waiting for locator(\"#notebookBox\").locator(\".msg\").filter(has_text=\"找到\")\n\nAria snapshot:\n- link \"跳到正文\":\n  - /url: \"#main\"\n- complementary:\n  - button \"SPC SPC 科研控制台 开源质量统计与科研\"\n  - navigation:\n    - button \"首页\"\n    - button \"1 数据中心\" [expanded]\n    - button \"数据\"\n    - button \"因果数据集\"\n    - button \"2 方法设计\" [expanded]\n    - button \"定义统计量 / 复现论文\"\n    - button \"神经网络结构\"\n    - button \"可",
+    "选了不是备份的 JSON：''"
+   ],
+   "notes": [],
+   "dialogs": [
+    "confirm: 确定删除这一条？删除后不能恢复（除非有备份）。",
+    "confirm: 整个替换会丢掉现在笔记本里的全部内容，确定吗？",
+    "alert: 已恢复 16 条",
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g4_notebook_profile.py::test_profile",
+   "title": "研究档案：常用参数（预填偏移扫描页）、场景、写作风格（附在发给 AI 的内容里）、改过的解读、操作顺序、开关、导出导入清空",
+   "status": "有问题",
+   "duration_s": 12.39,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 编辑场景保存后没有更新"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_profile--01-F1005_F1006_F1007_F1008_F1009_F1010_F101.png",
+    "test_profile--02-F1005_F1008_F1009_F1010.png",
+    "test_profile--03-F1015_F1016_F1017_F1018-有问题.png",
+    "test_profile--04-F1020_F1021_F1022_F1023.png",
+    "test_profile--05-F1024_F1025_F1026_F1027_F1028.png",
+    "test_profile--06-F1029.png",
+    "test_profile--07-F1032.png",
+    "test_profile--08-F1030_F1031.png",
+    "test_profile--09-F1005.png",
+    "test_profile--10-结束.png"
+   ],
+   "checks": [
+    "编辑场景保存后没有更新"
+   ],
+   "notes": [],
+   "dialogs": [
+    "confirm: 确定清空整个研究档案？这一步不能撤销（可以先导出备份）。",
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g4_notebook_profile.py::test_notebook_profile_english[en]",
+   "title": "英文界面：研究笔记本和研究档案的界面文字、aria-label/title/placeholder 没有中文（用户自己写的内容除外）",
+   "status": "有问题",
+   "duration_s": 5.99,
+   "errors": [
+    "[teardown] 检查没通过：\n  - 英文界面研究笔记本还有中文：['v1 · 通用 SPC 路线 · 2026-12-24 11:58', '草稿 · 待补 20', 'When writing claims, tag every statement with its evidence type: 原文事实、作者报告、推导/分析、研究建议、待验证. Do not write conclusive numbers before you have real results.', 'Smith, J 等 · 2019 · Technometrics', '阅读中', '待读', '待读', '待读', 'Lucas, J 等 · 1990 · Technometrics', 'When writing claims, tag every statement with its evidence type: 原文事实、作者报告、推导/分析、研究建议、待验证. Do not write conclusive numbers before you have real results.', '论文写作（9/9）', 'R0 备份原稿，读完全文、表格源文件、实验配置与代码', 'R1 数字核对：正文、摘要、结论中的每个数字回到表格或输出文件', 'R2 方法与代码一致：数据生成、参数、样本量、故障定义与配置文件逐项对齐', 'R3 论断边界：比较对象、显著性、外推范围、因果语义']\n  - 英文界面研究笔记本 aria-label/title/placeholder 有中文：['aria-label=项目名称', 'aria-label=研究设计进度', 'aria-label=理论推导进度', 'aria-label=数值模拟进度', 'aria-label=实证分析进度', 'aria-label=论文写作进度']\n  - 英文界面研究档案还有中文：['ARL₀ 相对容差（%）', '真实数据集与案例分析', 'AI assistant（4）、文献知识库（4）、Tutorials（3）', '文献知识库', '论文初稿导出', 'Home → 文献知识库（4）', 'Data → 论文初稿导出（1）', '论文初稿导出 → Control charts（1）', 'Control charts → 论文初稿导出（1）', '论文初稿导出 → AI assistant（1）', 'AI assistant → 论文初稿导出（1）', 'Export project → 论文初稿导出（1）', '论文初稿导出 → Export project（1）', 'Home → 论文初稿导出（1）', '论文初稿导出 → Report & project（1）']\n  - 英文界面研究档案 aria-label/title/placeholder 有中文：['placeholder=例如：解读先写一句结论，再列依据；数字保留三位有效数字。', 'placeholder=原来的解读', 'placeholder=我改成的解读']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_notebook_profile_english_en_--01-F0960_F0992_F1001-有问题.png",
+    "test_notebook_profile_english_en_--02-F1005_F1015_F1020_F1030-有问题.png",
+    "test_notebook_profile_english_en_--03-结束.png"
+   ],
+   "checks": [
+    "英文界面研究笔记本还有中文：['v1 · 通用 SPC 路线 · 2026-12-24 11:58', '草稿 · 待补 20', 'When writing claims, tag every statement with its evidence type: 原文事实、作者报告、推导/分析、研究建议、待验证. Do not write conclusive numbers before you have real results.', 'Smith, J 等 · 2019 · Technometrics', '阅读中', '待读', '待读', '待读', 'Lucas, J 等 · 1990 · Technometrics', 'When writing claims, tag every statement with its evidence type: 原文事实、作者报告、推导/分析、研究建议、待验证. Do not write conclusive numbers before you have real results.', '论文写作（9/9）', 'R0 备份原稿，读完全文、表格源文件、实验配置与代码', 'R1 数字核对：正文、摘要、结论中的每个数字回到表格或输出文件', 'R2 方法与代码一致：数据生成、参数、样本量、故障定义与配置文件逐项对齐', 'R3 论断边界：比较对象、显著性、外推范围、因果语义']",
+    "英文界面研究笔记本 aria-label/title/placeholder 有中文：['aria-label=项目名称', 'aria-label=研究设计进度', 'aria-label=理论推导进度', 'aria-label=数值模拟进度', 'aria-label=实证分析进度', 'aria-label=论文写作进度']",
+    "英文界面研究档案还有中文：['ARL₀ 相对容差（%）', '真实数据集与案例分析', 'AI assistant（4）、文献知识库（4）、Tutorials（3）', '文献知识库', '论文初稿导出', 'Home → 文献知识库（4）', 'Data → 论文初稿导出（1）', '论文初稿导出 → Control charts（1）', 'Control charts → 论文初稿导出（1）', '论文初稿导出 → AI assistant（1）', 'AI assistant → 论文初稿导出（1）', 'Export project → 论文初稿导出（1）', '论文初稿导出 → Export project（1）', 'Home → 论文初稿导出（1）', '论文初稿导出 → Report & project（1）']",
+    "英文界面研究档案 aria-label/title/placeholder 有中文：['placeholder=例如：解读先写一句结论，再列依据；数字保留三位有效数字。', 'placeholder=原来的解读', 'placeholder=我改成的解读']"
+   ],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
