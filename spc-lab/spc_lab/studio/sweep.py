@@ -225,14 +225,16 @@ def _best(charts, raws, deltas, metric, target) -> List[Dict[str, Any]]:
             out.append({"delta": d, "in_control": True, "best": None, "significant": None, "ties": [],
                         "closest_to_target": min(vals)[1] if vals else None})
             continue
-        vals = [(c["rows"][fi].get(metric), ci) for ci, c in enumerate(charts)]
+        # 校准明显偏离目标 ARL₀ 的图（判据见 _cal_status）误报水平不同，不参与“最快”的排名
+        vals = [(c["rows"][fi].get(metric), ci) for ci, c in enumerate(charts) if _cal_status(c.get("calibration") or {}) is not False]
         ok = [(v, ci) for v, ci in vals if v is not None]
         if not ok:
             out.append({"delta": d, "in_control": False, "best": None, "significant": None, "ties": []})
             continue
         bv, b = min(ok)
         ties, comps = [], []
-        for ci in range(len(charts)):
+        ranked = [ci for _, ci in vals]
+        for ci in ranked:
             if ci == b:
                 continue
             if metric == "steady_ced":   # 循环稳态没有成对的原始运行长度：按两者标准误判断
@@ -247,9 +249,10 @@ def _best(charts, raws, deltas, metric, target) -> List[Dict[str, Any]]:
             if cmp_ is None or not cmp_["significant"]:
                 ties.append(charts[ci]["name"])
         out.append({"delta": d, "in_control": False, "best": charts[b]["name"], "value": bv,
-                    "significant": (not ties) if len(charts) > 1 else None, "ties": ties,
+                    "significant": (not ties) if len(ranked) > 1 else None, "ties": ties,
                     "vs_others": [{"name": charts[ci]["name"], **(c or {})}
-                                  for ci, c in zip([i for i in range(len(charts)) if i != b], comps)]})
+                                  for ci, c in zip([i for i in ranked if i != b], comps)],
+                    "unranked": [charts[ci]["name"] for ci in range(len(charts)) if ci not in ranked]})
     return out
 
 
@@ -396,9 +399,20 @@ def _interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
             return f"{jz} 相当（差别在误差内）", f"{je} are level (differences within Monte Carlo error)"
         parts = [(f"δ = {rng(a, z)}{unit_zh}：{say(k)[0]}", f"δ = {rng(a, z)}{unit_en}: {say(k)[1]}") for k, a, z in segs]
         lvl = "warn" if unfair else "good"
-        pre_z = f"按 {mz} 比较（{'、'.join(unfair)} 的 ARL₀ 没有通过判据，比较需谨慎）：" if unfair else f"按 {mz} 比较："
-        pre_e = f"Comparing {me} (ARL₀ of {', '.join(unfair)} did not pass the rule, so read with care): " if unfair else f"Comparing {me}: "
-        if len(segs) == 1:
+        rest = [n for n in unfair if n not in bad]
+        note_z = "；".join(([f"{'、'.join(bad)} 没有校准到目标 ARL₀，不参与排名"] if bad else [])
+                          + ([f"{'、'.join(rest)} 的 ARL₀ 没有通过判据，比较需谨慎"] if rest else []))
+        note_e = "; ".join(([f"{', '.join(bad)} not calibrated to the target ARL₀, left out of the ranking"] if bad else [])
+                          + ([f"ARL₀ of {', '.join(rest)} did not pass the rule, so read with care"] if rest else []))
+        pre_z = f"按 {mz} 比较（{note_z}）：" if unfair else f"按 {mz} 比较："
+        pre_e = f"Comparing {me} ({note_e}): " if unfair else f"Comparing {me}: "
+        if len(charts) - len(bad) == 1:
+            only = next(c["name"] for c in charts if c["name"] not in bad)
+            b.headline(f"只有 {only} 校准到了目标 ARL₀ {_f(target, 0)}；{'、'.join(bad)} 没有校准到目标，误报水平不同，不参与排名，"
+                       f"所以这次扫描不能判断谁更快。",
+                       f"Only {only} was calibrated to the target ARL₀ {_f(target, 0)}; {', '.join(bad)} {'was' if len(bad) == 1 else 'were'} not, "
+                       "so their false-alarm levels differ and they are left out of the ranking: this sweep cannot tell which chart is faster.", "warn")
+        elif len(segs) == 1:
             (sig_, grp), a, z = segs[0]
             if len(grp) == 1:
                 hz = f"在扫描的所有偏移下 {grp[0]} 都显著最快。"
@@ -449,6 +463,10 @@ def _interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
         if sig:
             b.add("findings", f"其余 {len(sig)} 个偏移点上最优图在成对比较中显著领先（共同随机数使比较更灵敏）。",
                   f"At the other {len(sig)} shifts the best chart is significantly ahead in the paired comparison (common random numbers sharpen the comparison).")
+    elif len(charts) > 1 and bad and len(bad) == len(charts):
+        b.headline(f"没有一张图校准到目标 ARL₀ {_f(target, 0)}（{'、'.join(bad)}），误报水平各不相同，不能排名比较；请把精度调高或换校准方法再扫描。",
+                   f"No chart was calibrated to the target ARL₀ {_f(target, 0)} ({', '.join(bad)}), so their false-alarm levels differ and "
+                   "they cannot be ranked; raise the precision or change the calibration method and sweep again.", "warn")
     elif best:
         b.headline(f"{charts[0]['name']} 的 ARL 曲线：ARL₀ 校准到 {_f(target, 0)}，随偏移增大 {mz}迅速下降。",
                    f"ARL curve of {charts[0]['name']}: ARL₀ calibrated to {_f(target, 0)}, and {me} drops quickly as the shift grows.", "good")

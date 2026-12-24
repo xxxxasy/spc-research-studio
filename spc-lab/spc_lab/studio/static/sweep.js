@@ -230,7 +230,11 @@ function sweepRender(res) {
   out.append(swWrap(t), el("p", { class: "small" },
     "粗体为该偏移下数值最小（检出最快）的图，以及与它的成对差在 2 倍标准误以内、视为并列的图（没有做多重比较校正）；δ = 0 一行是用独立随机数复核的在控 ARL₀。把鼠标停在表头上可看控制图的全部参数，停在单元格上可看 SDRL、中位运行长度和马尔可夫链参考值。"
     + (key === "steady_ced" ? ` 故障从第 τ = ${res.tau} 个点开始，表中为循环稳态检测延迟（τ 前误报后重置继续）。`
-       : useCed ? ` 故障从第 τ = ${res.tau} 个点开始，表中为条件检测延迟。` : "")));
+       : useCed ? ` 故障从第 τ = ${res.tau} 个点开始，表中为条件检测延迟。` : "")
+    + ((res.best || []).some(b => (b.unranked || []).length)
+       ? zhEn(` 没有校准到目标 ARL₀ 的图（${[...new Set(res.best.flatMap(b => b.unranked || []))].map(n => nm(res.charts.find(c => c.name === n) || { name: n })).join("、")}）误报水平不同，不参与排名、不加粗。`,
+              ` Charts not calibrated to the target ARL₀ (${[...new Set(res.best.flatMap(b => b.unranked || []))].map(n => nm(res.charts.find(c => c.name === n) || { name: n })).join(", ")}) have a different false-alarm level, so they are not ranked or set in bold.`)
+       : "")));
 
   // 曲线
   const plotBox = el("div");

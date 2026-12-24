@@ -20,7 +20,7 @@ from ..engine.charts import ChartState, ChartSpec
 from ..engine.metrics import RunLengths, summarize
 from ..engine.path import chart_on_path, simulate_path
 from ..engine.process import FaultSpec, ProcessSpec
-from ..engine.simulate import PURPOSE, calibrate_h, judge_ic, make_rng, simulate_run_lengths
+from ..engine.simulate import PASS_K_SE, PASS_REL_TOL, PURPOSE, calibrate_h, judge_ic, make_rng, simulate_run_lengths
 from . import interpret
 from .api import LIMITS, InputError, _charts, _dataset, _num, parse_fault, parse_process, obj_field
 
@@ -214,12 +214,16 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
     best = []
     for fi, fault in enumerate(faults):
         vals = [rows[ci]["oc"][fi].get(key) for ci in range(len(charts))]
-        ok = [i for i, v in enumerate(vals) if v is not None]
+        # ARL₀ 没校准到目标的图（off_target）误报水平和其他图不同，检出快慢不能公平比较：不参与排名
+        ok = [i for i, v in enumerate(vals) if v is not None and rows[i]["status"] != "off_target"]
         b = min(ok, key=lambda i: vals[i]) if ok else None
         ties = []
         for ci in range(len(charts)):
-            cmp_ = None if b is None or ci == b else _paired(oc_raw[ci][fi], oc_raw[b][fi])
+            ranked = rows[ci]["status"] != "off_target"
+            cmp_ = None if b is None or ci == b or not ranked else _paired(oc_raw[ci][fi], oc_raw[b][fi])
             rows[ci]["oc"][fi]["vs_best"] = cmp_
+            if not ranked:
+                rows[ci]["oc"][fi]["unranked"] = True
             if ci != b and cmp_ is not None and not cmp_["significant"]:
                 ties.append(rows[ci]["name"])
         best.append({"delta": fault.delta, "best": rows[b]["name"] if b is not None else None, "ties": ties})
@@ -497,14 +501,36 @@ def _calib_note(calib: str, phase1: int, target: float, block: float, rows: List
         en += (f" Phase I has only {phase1} rows, less than 5 times the target ARL₀: resampling can only reuse these "
                "values, so the limits are coarse and the actual ARL₀ may differ a lot from the target; use more phase I "
                "data or simulation-based calibration.")
-    coarse = [r["display"] for r in rows if r.get("calibration_arl0") is not None
-              and abs(r["calibration_arl0"] - target) > 0.25 * target]
+    coarse = [r for r in rows if r.get("calibration_status") in ("off_target", "capped")]
     if coarse:
-        zh += ("这些图按重抽样达不到目标 ARL₀（可用的值太少，ARL₀ 只能跳着变）：" + "、".join(coarse) +
-               "；表中的 h 取不低于目标的那一档，实际误报会更少。")
-        en += (" These charts cannot reach the target ARL₀ by resampling (too few distinct values, so ARL₀ moves in "
-               "jumps): " + ", ".join(coarse) + "; h is the first step at or above the target, so false alarms will be rarer.")
+        lz = "、".join(f"{r['display']}（校准 ARL₀ ≈ {r['calibration_arl0']:.0f}）" for r in coarse)
+        le = ", ".join(f"{r.get('display_en') or r['display']} (calibrated ARL₀ ≈ {r['calibration_arl0']:.0f})" for r in coarse)
+        zh += ("这些图按重抽样没有校准到目标 ARL₀（可用的值太少，ARL₀ 只能跳着变）：" + lz +
+               "；表中的 h 取不低于目标的那一档，实际误报会更少，检出也会显得更慢，所以它们不参与排名。")
+        en += (" These charts were not calibrated to the target ARL₀ by resampling (too few distinct values, so ARL₀ moves "
+               "in jumps): " + le + "; h is the first step at or above the target, so false alarms will be rarer and "
+               "detection looks slower, and they are left out of the ranking.")
+        if any(r["calibration_status"] == "capped" for r in coarse):
+            zh += "其中标着“到达模拟上限”的图在校准路径的最大长度内几乎从不报警，它的 ARL₀ 只是模拟长度的上限，不是真实值。"
+            en += (" Charts marked as hitting the simulation limit almost never alarm within the longest calibration path, "
+                   "so their ARL₀ is only the path-length cap, not a real value.")
     return {"zh": zh, "en": en}
+
+
+def calibration_status(cal: Dict[str, Any], target: float, horizon: int) -> str:
+    """带标签对比里一张图的控制限有没有校准到目标 ARL₀（与引擎、偏移扫描同一判据：
+    |校准 ARL₀ − 目标| ≤ max(5% × 目标, 3 × 标准误)）。
+    ok：校准到了；off_target：没校准到（例如重抽样时统计量只有很少几个取值，ARL₀ 跳着变）；
+    capped：校准路径大多到最大长度 horizon 都不报警，ARL₀ 停在模拟上限（目标根本达不到时二分会一直推到这里）。"""
+    a0 = cal.get("calibration_arl0")
+    if a0 is None:
+        return "ok"
+    se = float(cal.get("calibration_mcse") or 0.0)
+    if abs(float(a0) - target) <= max(PASS_REL_TOL * target, PASS_K_SE * se):
+        return "ok"
+    if float(cal.get("calibration_censored") or 0.0) >= 0.5 or float(a0) >= 0.9 * horizon:
+        return "capped"
+    return "off_target"
 
 
 def _drift_note(note: Dict[str, str], drift: Optional[Dict[str, Any]], rows: List[Dict[str, Any]]) -> Dict[str, str]:
@@ -730,9 +756,12 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         n_det, n_hit = len(det), int(alarm[oc_idx].sum()) if oc_idx.size else 0
         delays = [s["delay"] for s in det]
         rnd = lambda ci_: [_r(ci_[0]), _r(ci_[1])] if ci_ else None
+        cst = calibration_status(cal, target, horizon)
         rows.append({"name": chart.label(), **display_names(chart), "h": _r(h),
                      "calibration_arl0": _r(cal.get("calibration_arl0")),
                      "calibration_mcse": _r(cal.get("calibration_mcse")),
+                     "calibration_censored": _r(cal.get("calibration_censored")),
+                     "calibration_status": cst, "calibration_horizon": horizon,
                      "ml_train_rows": cal.get("ml_train_rows"), "ml_holdout_rows": cal.get("ml_holdout_rows"),
                      **({"ml_score_block": cal["ml_score_block"]} if "ml_score_block" in cal else {}),
                      "false_alarm_ci": rnd(wilson(fa, int(ic_idx.size))),
