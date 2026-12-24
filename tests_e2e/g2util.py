@@ -226,7 +226,7 @@ def wait_idle(btn: Locator, timeout: float = 120) -> None:
 
 def figures(out: Locator) -> list:
     """结果区里每张图：标题、图上标出的 CL / UCL / LCL 数字、点的个数。"""
-    return out.evaluate("""o => [...o.querySelectorAll('.figure')].map(f => {
+    return out.evaluate("""o => [...o.querySelectorAll('.figure')].filter(f => !f.querySelector('svg[data-plate=dist], svg[data-plate=rules]')).map(f => {
         const t = ((f.querySelector('.ftitle > span') || f.querySelector('.ftitle') || {}).textContent || '').trim();
         const lab = {};
         f.querySelectorAll('svg text').forEach(s => { const m = (s.textContent || '').match(/^(UCL|LCL|CL)=([-−]?[\\d.]+(?:e[-+]?\\d+)?)(\\*?)/);
@@ -291,7 +291,7 @@ def text_leaks(scope: Locator, allow: Iterable[str] = ()) -> List[str]:
     bad = []
     for s in texts:
         rest = s
-        for a in allow:
+        for a in sorted(allow, key=len, reverse=True):   # 长的先去掉：“间隔天数”不能先被“间隔”拆开
             rest = rest.replace(a, "")
         if HAN.search(rest):
             bad.append(s)

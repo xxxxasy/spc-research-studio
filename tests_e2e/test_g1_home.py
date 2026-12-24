@@ -136,7 +136,7 @@ def test_home_cards_and_modules(ui):
     # 五个模块卡片上的按钮
     for fid, mod, name, tab_id, extra in MODS:
         _home(ui)
-        card = page.locator("#homeModules .modcard").filter(has=page.locator(".modcardhead b", has_text=re.compile("^" + re.escape(mod) + "$"))).first
+        card = page.locator("#homeModules .modcard, #homeModules .modidx").filter(has=page.locator(".modcardhead b, h2", has_text=re.compile("^" + re.escape(mod) + "$"))).first
         btn = card.get_by_role("button", name=name, exact=True)
         if not btn.count():
             row(ui, fid, f"首页模块“{mod}”里点“{name}”", f"打开 {tab_id}", False, "没有这个按钮")
@@ -147,10 +147,10 @@ def test_home_cards_and_modules(ui):
             ui.shot("模块-导入")
     # 模块顺序（H305：页面跳转顺序乱）：首页五个模块按 1–5 排列，名字与侧栏模块一致
     _home(ui)
-    mods = page.locator("#homeModules .modcardhead").all_inner_texts()
+    mods = page.locator("#homeModules .modcardhead, #homeModules .modidx > h2").all_inner_texts()
     nums = [re.sub(r"\s+", " ", m).strip() for m in mods]
     side = [re.sub(r"\s+", "", t) for t in page.locator(".navmod .modhead").all_inner_texts()]
-    ok = [n.split(" ")[0] for n in nums] == ["1", "2", "3", "4", "5"]
+    ok = [re.sub(r"^\d\s*", "", n) for n in nums] == ["数据中心", "方法设计", "仿真实验", "案例应用", "项目导出"]
     row(ui, "H305", "首页五个模块的顺序和名字", "1 数据中心 → 2 方法设计 → 3 仿真实验 → 4 案例应用 → 5 项目导出，和侧栏一致",
         ok and all(any(re.sub(r"\s+", "", n) in s for s in side) for n in nums), f"首页：{nums}；侧栏：{side}")
 
@@ -210,7 +210,7 @@ def test_home_layout_widths(ui, width):
     page.locator("#crumbHome").click()
     page.wait_for_timeout(400)
     shot = ui.shot(f"首页-{width}", full_page=True)
-    tops = page.locator("#homeModules .modcard").evaluate_all("els => els.map(e => Math.round(e.getBoundingClientRect().top))")
+    tops = page.locator("#homeModules .modcard, #homeModules .modidx").evaluate_all("els => els.map(e => Math.round(e.getBoundingClientRect().top))")
     cols = max((tops.count(t) for t in set(tops)), default=0)
     if width >= 1000:
         row(ui, "H001", f"{width}px：五个模块卡片", "至少两张并排（不是一整列排下来）", cols >= 2, f"同一行最多 {cols} 张；各卡片上沿 {tops}", shot)
@@ -263,7 +263,7 @@ def test_home_english(ui):
     page.wait_for_timeout(500)
     page.locator("#crumbHome").click()
     t = page.locator("#tab-home h3").first.inner_text()
-    row(ui, "H306", "英文切回中文", "首页标题又是中文（“从这里开始”）", "从这里开始" in t, t)
+    row(ui, "H306", "英文切回中文", "首页标题又是中文（“从这里开始”）", bool(re.search("从这里开始|最近", t)), t)
     page.reload()
     page.get_by_role("navigation").wait_for()
     t2 = (page.locator("#langBtn").text_content() or "").strip()

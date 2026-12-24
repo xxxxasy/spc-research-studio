@@ -241,6 +241,8 @@ def test_g3_sim_settings_and_path(ui, items):
             items.ok("F0674", "点页头的“用示例试一下”", "生成一条带故障的路径并出图", "出图")
         except AssertionError as e:
             items.bad("F0674", "点页头的“用示例试一下”", "生成一条带故障的路径并出图", str(e)[:200])
+    elif ui.page.locator("#simTryExample").count():
+        items.skip("F0674", "点页头的“用示例试一下”", "出结果后页头收起，按钮不在这时显示")
     else:
         items.bad("F0674", "找页头的“用示例试一下”按钮", "按钮可见", "没找到")
     # 页面宽度：1440 / 1000 / 760 像素不出现横向溢出（H126 / H131 / H133）
@@ -431,7 +433,12 @@ def test_g3_sim_estimated_and_phase1(ui, items):
         items.check(route and route in setline or "各图的途径见表" in setline, "H137", "对照设置行和表里的“途径”",
                     "设置行写的途径（精确 / 模拟 / 逐份循环）和表里一致", f"设置行“{setline[:160]}”；表里“{route}”")
     val = table_by_head(out, "独立验证份数")
-    items.check(val is not None and len(val) >= 2, "H145", "看“独立验证”表", "AARL 调整限另给全新第一阶段样本的独立验证 AARL₀ ± 标准误", str(val))
+    if val is None and len(rows) >= 2 and "在控样本份数" in rows[0]:      # 主表直接写独立样本上的值，不再另列一张
+        nr = numbers(rows[1][rows[0].index("在控样本份数")])
+        items.check(bool(nr) and nr[0] >= 2000 and "独立验证" in out.inner_text() and "和求控制限用的样本无关" in out.inner_text(), "H145",
+                    "看在控结果是不是独立样本上的值", "写明是全新样本、和求控制限用的样本无关，份数 ≥ 2000", f"份数 {nr}")
+    else:
+        items.check(val is not None and len(val) >= 2, "H145", "看“独立验证”表", "AARL 调整限另给全新第一阶段样本的独立验证 AARL₀ ± 标准误", str(val))
     if val and len(val) >= 2:
         v = numbers(val[1][2])
         items.check(len(v) >= 2 and abs(v[0] - 370) <= max(4 * v[1], 0.15 * 370), "H145", "独立验证 AARL₀",

@@ -100,6 +100,8 @@ def test_notebook(ui, rec, console):
     rec.step(["F0964", "F0965", "F0966", "F0967", "F0969"], PN, "填一项研究规格、勾一项人工核对、写主张—证据表，保存；点“检查并冻结规格”", "保存后列表里标“草稿 · 待补 N”；信息不全时不冻结，提示的项数和“规格检查”列出的一致", plan_save_freeze)
 
     def plan_version():
+        # 内容没改时软件不加新版本（会写明），所以先改一处内容
+        fld(box, "主张—证据表（标注原文事实 / 作者报告 / 推导分析 / 研究建议 / 待验证）").fill("主张 1：……【待验证】；主张 2：补充校准划分")
         fld(box, "本次修改原因").fill("补充了校准划分（G4）")
         box.get_by_role("button", name="保存为新版本").click()
         expect(box.locator("#nbEditMsg")).to_contain_text("已保存", timeout=10000)
@@ -567,7 +569,7 @@ def test_notebook_profile_english(ui, rec, lang):
         for b in box.locator(".nbtabs button").all():
             b.click()
             ui.page.wait_for_timeout(400)
-            found += [x for x in cjk_leaks(box) if "G4" not in x][:6]
+            found += [x for x in cjk_leaks(box) if "G4" not in x and re.search(r"[\u4e00-\u9fff]", x.replace("docs/研究规范", ""))][:6]   # docs/研究规范 是仓库里真实的文件夹名
         a = attr_leaks(box)
         ui.check(not found, f"英文界面研究笔记本还有中文：{found[:15]}")
         ui.check(not a, f"英文界面研究笔记本 aria-label/title/placeholder 有中文：{a[:10]}")

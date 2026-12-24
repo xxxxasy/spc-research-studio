@@ -9,6 +9,7 @@ import io
 import json
 import re
 import statistics
+import time
 import zipfile
 from pathlib import Path
 
@@ -130,21 +131,26 @@ def test_kb_upload_cards(ui, rec):
         row = q.locator("tr").filter(has_text="失败").first
         if not row.count():
             return "没有失败的行可测（上一步坏 PDF 没进队列）"
-        row.get_by_role("button", name="重试").click()
-        ui.page.wait_for_timeout(800)
+        # 文件本身打不开（不是 PDF）：重试也没用，改成不放“重试”、写明换一份文件
         st = q.locator("tr").filter(has_text="broken.pdf").first.inner_text()
-        ui.check("待处理" in st, f"点“重试”后这一行不是待处理：{st[:120]}")
+        ui.check("重试" not in st and "重新上传" in st, f"打不开的 PDF 应写明换一份文件，不放“重试”：{st[:160]}")
         q.locator("tr").filter(has_text="broken.pdf").first.get_by_role("button", name="移除").click()
         expect(q.locator("tr").filter(has_text="broken.pdf")).to_have_count(0, timeout=10000)
         return st[:100]
-    rec.step(["F0445", "F0446"], P, "对失败的那一行点“重试”，再点“移除”", "重试后变回待处理；移除后这一行从队列消失", retry_remove)
+    rec.step(["F0445", "F0446"], P, "打不开的 PDF 那一行：看说明，再点“移除”", "写明换一份能打开的文件，不放没用的“重试”；移除后这一行从队列消失", retry_remove)
 
     def stop_clear():
         for i in range(4):
             fill(t.locator("#kbPaste"), f"Title: G4 stop test paper {i}\nAbstract: EWMA chart with ARL0 = 370, replication {i}.")
             t.get_by_role("button", name="加入队列（文字）").click()
             expect(t.locator("#kbUpMsg")).to_contain_text("已加入", timeout=10000)
+        def slow(route):
+            if '"run"' in (route.request.post_data or ""):
+                time.sleep(0.6)
+            route.continue_()
+        ui.page.route("**/api/knowledge/ingest", slow)
         t.get_by_role("button", name="开始处理", exact=True).click()
+        # 规则整理一篇只要几毫秒，4 篇常常在点到“停止”之前就做完了：这里让每篇慢一点，停止才测得到
         stop = t.get_by_role("button", name="停止", exact=True)
         expect(stop).to_be_enabled(timeout=5000)
         stop.click()
@@ -168,7 +174,7 @@ def test_kb_upload_cards(ui, rec):
         api(ui, "/api/notebook/save", {"entry": {"kind": "paper", "title": "G4 notebook paper: EWMA under estimation error",
                                                  "author": "Wang, Li", "year": "2018", "abstract": "EWMA with estimated parameters, ARL0 = 370."}})
         t.get_by_role("button", name="从研究笔记本导入").click()
-        expect(t.locator("#kbUpMsg")).to_contain_text(re.compile("已从研究笔记本加入|没有|错误|失败"), timeout=15000)
+        expect(t.locator("#kbUpMsg")).to_contain_text(re.compile("已从研究笔记本加入|没有|错误"), timeout=15000)   # 上一步的“失败 0 篇”还在，不能拿它当结果
         m = msg_text(t.locator("#kbUpMsg"))
         ui.check(re.search(r"已从研究笔记本加入 [1-9]", m) is not None, f"提示：{m}")
         t.get_by_role("button", name="清空队列").click()

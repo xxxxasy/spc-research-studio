@@ -245,6 +245,7 @@ def test_report_page(ui, rec, fakeai):
         # 等待中的提示“正在请 AI 润色…”也含“AI”：先等它过去再读正文
         expect(tt2.locator("#repBodyMsg")).not_to_have_text(re.compile(r"^\s*$|正在"), timeout=30000)
         expect(tt2.locator("#repBodyMsg")).to_contain_text(re.compile("AI|核对"), timeout=30000)
+        expect(tt2.locator("#repBodyMsg")).not_to_have_text(re.compile("正在"), timeout=30000)
         body = tt2.get_by_label("报告正文：方法、结果、讨论（可不填）").input_value()
         ui.check(len(fakeai.chats()) > n0, "点“AI 润色”后模拟服务没收到请求")
         ui.check("模拟模型" in body, f"确认替换后正文不是 AI 的回答：{body[:100]}")

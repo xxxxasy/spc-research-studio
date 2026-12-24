@@ -454,8 +454,8 @@ def _plan_cells(t):
             d = float(r[0])
             rep = r[2]
             # 蒙特卡洛时写“值 ± 标准误”；用马尔可夫链精确计算时只有一个值（没有抽样误差）
-            mm = re.match(r"([\d.]+)(?:\s*±\s*([\d.]+))?", rep)
-            out[d] = (float(r[1]), float(mm.group(1)) if mm else None, float(mm.group(2)) if mm and mm.group(2) else 0.0, r[3])
+            mm = re.match(r"([\d.,]+)(?:\s*±\s*([\d.]+))?", rep)   # 新界面数字带千位逗号
+            out[d] = (float(r[1]), float(mm.group(1).replace(",", "")) if mm else None, float(mm.group(2)) if mm and mm.group(2) else 0.0, r[3])
         except (ValueError, IndexError):
             pass
     return out
@@ -543,7 +543,9 @@ def test_method_repro_paper(ui, rows, fake_ai):
              vals["年份"] == "1990" and vals["ARL 类型"] == "zero_state" and vals["对应的图"] == "ewma" and vals["控制限数值"] == "2.814" and vals["重复次数"] == "10000" and vals["在控参数"] == "true",
              ui.shot("复现-表单"))
     # 表格格子：填非数字 → 标红
-    grid = form.locator("table.repro-grid").last
+    # 以前找的是“最后一张表”：论文表格没显示时会落到“控制图”那张表上，看不出表格没画出来
+    rows.rec("F0327", "③ 看“论文报告的表格”", "画出模拟 AI 提取的那张表", f"{form.locator('#reproTables table.repro-grid').count()} 张", form.locator("#reproTables table.repro-grid").count() == 1)
+    grid = form.locator("#reproTables table.repro-grid").last
     cell = grid.locator("td input").nth(1)
     old = cell.input_value()
     setv(cell, "abc")
@@ -562,7 +564,7 @@ def test_method_repro_paper(ui, rows, fake_ai):
     err, m = msg_state(t.locator("#reproPlanMsg"))
     po = t.locator("#reproPlanOut").inner_text()
     rows.rec(["F0358", "F0356", "F0353", "F0354"], "精度选“快速”、种子 1，点“保存修改并生成复现方案”", "④ 方案表写过程、故障（零态）、偏移、精度、种子、预计用时，“运行复现”可点",
-             f"{m}｜{po[:200]}", not err and "零态" in po or "zero" in po and t.locator("#reproRunBtn").is_enabled())
+             f"{m}｜{po[:200]}", not err and ("零态" in po or "zero" in po) and t.locator("#reproRunBtn").is_enabled())
     t.locator("#reproRunBtn").click()
     wait_idle(t.locator("#reproRunBtn"), 300)
     err, m = msg_state(t.locator("#reproRunMsg"))
@@ -653,8 +655,8 @@ def test_method_repro_paper(ui, rows, fake_ai):
     wait_idle(t.locator("#reproRulesBtn"), 30)
     err, m = msg_state(t.locator("#reproExtractMsg"))
     vals = {lab: fld(lab).input_value() for lab in ("ARL 类型", "重复次数")}
-    # 表格的格子是输入框，数字在 value 里（inner_text 读不到）：读最后一张表（论文报告的表格）所有输入框的值
-    grid = "\t".join(form.locator("table.repro-grid").last.locator("input").evaluate_all("els => els.map(e => e.value)"))
+    # 数字在输入框里，不是网页文字：读框里的值
+    grid = " ".join(form.locator("#reproTables table.repro-grid input").evaluate_all("els => els.map(e => e.value)"))
     rows.rec("F0352", "勾“不用 AI，只用规则提取”，点“按规则提取”", "提示请核对；表格读出 9 个偏移和 500、106…2.9；重复次数 10000", f"{m[:60]}｜{vals}｜表格：{grid[:120]}",
              not err and "10000" == vals["重复次数"] and "106" in grid)
     rows.rec("F0319", "规则提取的“ARL 类型”", "论文写的是 zero-state ARL（“occurs at time 1 (zero-state ARL)”）：应为零态，或留“未说明”让人选", vals["ARL 类型"],
@@ -704,7 +706,7 @@ def test_method_roadmap(ui, rows):
              nodes.count() >= 3 and "已生成" in msg, ui.shot("路线图-生成"))
     n0 = nodes.count()
     # 选中第一个节点 → 属性栏
-    nodes.first.click()
+    nodes.first.locator("rect, path, polygon, ellipse").first.click(position={"x": 8, "y": 30})   # 点节点左边：节点拉宽到 600 后中间压着旁边的节点
     ta = t.locator("#rmNodeText")
     rows.rec("F0359", "点一个节点", "属性栏出现文字、形状、图标、宽度、颜色、删除节点", f"文字框可见={ta.count() and ta.is_visible()}", ta.count() > 0)
     if ta.count():
@@ -734,7 +736,7 @@ def test_method_roadmap(ui, rows):
     t.get_by_role("button", name="重做", exact=True).click()
     rows.rec("F0387", "点“撤销”再点“重做”", "不报错，回到刚才的状态", f"{t.locator('#rmCanvas svg [data-node]').count()} 个节点", t.locator("#rmCanvas svg [data-node]").count() == n0)
     # + 节点、删除节点
-    nodes.first.click()
+    nodes.first.locator("rect, path, polygon, ellipse").first.click(position={"x": 8, "y": 30})   # 点节点左边：节点拉宽到 600 后中间压着旁边的节点
     t.get_by_role("button", name="+ 节点").click()
     n1 = t.locator("#rmCanvas svg [data-node]").count()
     rows.rec("F0382", "选中一个节点后点“+ 节点”", "多一个节点", f"{n0} → {n1}", n1 == n0 + 1)
@@ -833,7 +835,7 @@ def test_method_english(ui, lang, rows):
     b = t.locator("#methodValidateBtn")
     b.click()
     wait_idle(b, 60)
-    leaks = text_leaks(t)
+    leaks = text_leaks(t, ("模拟 AI 第二版", "模拟 AI", "G2", "文件里的加权"))   # 前面用例存的方法名是用户自己起的，不翻译
     al = attr_leaks(t)
     so = t.evaluate("s => { const out = []; s.querySelectorAll('select').forEach(sel => [...sel.options].forEach(o => { if (/[\\u4e00-\\u9fff]/.test(o.textContent)) out.push((sel.id||'?') + ': ' + o.textContent.trim().slice(0, 40)); })); return out.slice(0, 20); }")
     rows.rec(["F0266", "F0263", "F0375"], "英文界面打开定义统计量页并验证默认公式", "没有残留中文（可见文字、属性、下拉选项）",

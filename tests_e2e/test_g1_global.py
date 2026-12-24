@@ -118,7 +118,8 @@ def test_sidebar_every_entry(ui):
     row(ui, "F0001", "页面上按 Tab，再按 Enter", "第一个焦点是“跳到正文”，按下后焦点在正文区（#main），页面不变",
         first == "跳到正文" and focus == "main" and visible_tab_id(ui) == "tab-data", f"第一个焦点“{first}”，按下后焦点 #{focus}，当前页 {visible_tab_id(ui)}")
     # H319：账号/登录入口不该还在侧栏（决定：只做本地、不做账号）
-    acc = page.locator(".sidebar, .topbar").get_by_text(re.compile("账号|登录|密码")).count()
+    acc = len([x for x in page.locator(".sidebar, .topbar").get_by_text(re.compile("账号|登录|密码")).all()
+               if x.is_visible() and "没有账号" not in x.inner_text()])   # 藏着的菜单文字和“没有账号”的说明不算入口
     row(ui, "H319", "侧栏和顶栏", "没有账号、登录、密码的入口", acc == 0, f"找到 {acc} 处")
     # H320：帮助入口重复（教程 / 使用指南 / 分步教程）——记录现状
     helps = [t.strip() for t in page.locator(".sidebar .uxtoolrow button").all_inner_texts()] + \

@@ -49,7 +49,7 @@ def _limits(scope):
         const lab = {};
         f.querySelectorAll('svg text').forEach(s => { const m = (s.textContent || '').match(/^(UCL|LCL|CL)\\s*=\\s*([-−]?[\\d.]+(?:e[-+]?\\d+)?)/);
           if (m) lab[m[1]] = parseFloat(m[2].replace('−', '-')); });
-        return { title: t.trim(), labels: lab }; })""")
+        return { title: t.trim().replace(/^[a-h](?=[^\\x00-\\x7f]|[A-Z])/, ''), labels: lab }; })""")
 
 
 def _open_case(ui, t, key, timeout=120):

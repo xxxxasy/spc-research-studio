@@ -19,7 +19,7 @@ from conftest import OUT
 from data_files import make_cc_file, read_column
 from g1_support import (FakeLLM, api, check_export, download, g1rec, g1_val400_final, in_viewport, overlap, row, untested, use_fake_llm,  # noqa: F401
                         visible_tab_id, wait_text)
-from helpers import choose_chart, click, ds_option, panel, select_by_text, tab
+from helpers import choose_chart, click, ds_option, panel, select_by_text, tab, open_settings
 from test_02_control_charts import _import_cc
 
 
@@ -69,6 +69,8 @@ def test_shared_result_widgets(ui):
         except AssertionError:
             row(ui, "F0084", "点“用内置数据试一下”", "画出控制图", False, t.locator("#ccMsg, .msg.err").all_inner_texts()[:2].__str__())
 
+    open_settings(ui)   # 试算出了结果，设置栏和页首说明都收起了：点“改设置”打开
+    page.wait_for_timeout(500)
     # 页首说明（F0061）
     exp = t.locator("details").filter(has=page.locator("summary", has_text="这是做什么的")).first
     if exp.count():
@@ -116,6 +118,7 @@ def test_shared_result_widgets(ui):
     # H317：语言切换监听器越挂越多
     n0 = _langchange_listeners(ui)
     for _ in range(5):
+        open_settings(ui)   # 出结果后设置栏收起，先点“改设置”
         click(t.get_by_role("button", name="画控制图", exact=True))
         page.wait_for_timeout(700)
     n1 = _langchange_listeners(ui)
@@ -301,7 +304,9 @@ def test_shared_result_widgets(ui):
     # 收起左侧设置（F0083 / H327）
     tog = t.locator(".uxformtog").first
     head = cp.locator("h2, .phead, summary").first
-    ov = overlap(tog, head) if head.count() else 0
+    # 标题元素占满整行，按文字和折叠箭头实际占的位置算，不按整行的框算
+    ov = tog.evaluate("""(t, h) => { const a = t.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(h);
+        return Math.max(0, ...[...r.getClientRects()].map(b => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)))); }""", head.element_handle()) if head.count() else 0
     # 第一个面板的折叠箭头
     arrow = cp.locator(".pu-toggle, .pu-btn, [aria-label='收起'], [aria-label='展开']").first
     ov2 = overlap(tog, arrow) if arrow.count() else 0
@@ -386,6 +391,12 @@ def test_ai_dock(ui):
         inp = page.locator("#dockInput")
         row(ui, "F0045", "提问框", "提示“针对这一页提问（Ctrl 或 ⌘ + 回车发送）”", inp.get_attribute("placeholder") == "针对这一页提问（Ctrl 或 ⌘ + 回车发送）", inp.get_attribute("placeholder") or "")
         # 没设 AI 服务时发问
+        api(ui, "POST", "/api/ai/config", {"provider": "anthropic", "base_url": "", "model": ""})   # 前面的用例可能留下已关掉的模拟服务
+        page.reload()
+        page.get_by_role("navigation").wait_for()
+        page.locator(".sidebar button[data-tab='data']:visible").first.click()
+        fab.click()
+        inp.fill("现在有哪些数据集？")
         inp.fill("现在有哪些数据集？")
         page.locator("#dockSend").click()
         m = wait_text(page.locator("#dockMsg"), r"[\u4e00-\u9fff]{4,}", 15)
@@ -488,7 +499,9 @@ def test_ai_dock(ui):
         page.locator("#langBtn").click()
         fab.click()
         from helpers import cjk_leaks
-        lk = [x for x in cjk_leaks(dock) if not re.search("模拟回复|模拟解读|E2E|数据集「", x)]
+        # 问题和回答的原文是用户 / AI 写的，不翻译；步骤摘要、确认框、提示、按钮要是英文
+        said = set(dock.evaluate("""d => [...d.querySelectorAll('.bubble')].flatMap(b => [...b.childNodes].filter(n => n.nodeType === 3).map(n => n.nodeValue.trim()))"""))
+        lk = [x for x in cjk_leaks(dock) if x not in said and not re.search("模拟回复|模拟解读|模拟：用户要求删除|E2E|数据集「", x)]   # AI 说的理由是它的原话
         attrs = [a for a in [page.locator("#dockInput").get_attribute("placeholder"), page.locator("#dockClose").get_attribute("aria-label"),
                              page.locator("#dockClose").get_attribute("title"), fab.get_attribute("title")] if a and re.search(r"[\u4e00-\u9fff]", a)]
         row(ui, "H306", "英文界面打开“问 AI”", "界面文字、提示、按钮说明都是英文（对话内容除外）", not lk and not attrs, f"中文：{lk[:8]}；属性：{attrs}", ui.shot("问AI-英文"))

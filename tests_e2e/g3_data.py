@@ -80,12 +80,12 @@ def gage(d: Path, seed: int = 33) -> Dict[str, object]:
     return {"path": p, "y": y}
 
 
-def mv(d: Path, seed: int = 34, n: int = 500, shift_at: int = 401, shift: float = 1.5) -> Dict[str, object]:
+def mv(d: Path, seed: int = 46, n: int = 500, shift_at: int = 401, shift: float = 2.5) -> Dict[str, object]:
     """三变量相关过程（ρ = 0.5）：第 shift_at 行起 x2 偏移 shift 个标准差；状态列标“正常 / x2偏移”。
     第一列是序号（检查默认不选它）。"""
     rng = np.random.default_rng(seed)
     S = np.array([[1, 0.5, 0.5], [0.5, 1, 0.5], [0.5, 0.5, 1]])
-    X = rng.multivariate_normal([0, 0, 0], S, n)
+    X = rng.multivariate_normal([0, 0, 0], S, n, method="cholesky")   # 默认的 SVD 做法在不同处理器上给出不同的数
     X[shift_at - 1:, 1] += shift
     X = np.round(X, 4)
     lab = ["正常" if i < shift_at - 1 else "x2偏移" for i in range(n)]
