@@ -255,5 +255,62 @@ class ProcVizOpensAlone(unittest.TestCase):
         self.assertIn("procOut.open", guard)
 
 
+# ---------------------------------------------------------------- B9 g4 F0932 / H291 / F0936：勾“记住”保存后，密钥状态如实写“已记住”（以前写“只在本次运行的内存里”）
+class AiRememberedKeyState(unittest.TestCase):
+    def setUp(self):
+        from unittest import mock
+        from spc_lab.studio import assistant as A
+        self.tmp = tempfile.mkdtemp()
+        env = {k: v for k, v in os.environ.items() if not k.endswith("_API_KEY") and k != "SPC_LAB_MULTIUSER"}
+        env["SPC_LAB_HOME"] = self.tmp
+        self.env = mock.patch.dict(os.environ, env, clear=True)
+        self.env.start()
+        self.ks = mock.patch.object(A, "secure_key_store", return_value=False)
+        self.ks.start()
+        A.SETTINGS.__init__()
+        self.A = A
+
+    def tearDown(self):
+        self.ks.stop()
+        self.env.stop()
+        self.A.SETTINGS.__init__()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_remembered_key_reported_as_saved(self):
+        A = self.A
+        A.configure({"provider": "custom", "model": "m", "base_url": "http://127.0.0.1:9/v1", "api_key": "sk-int3-test-key-1"})
+        self.assertEqual(A.SETTINGS.status()["key_source"], "entered")
+        A.configure({"provider": "custom", "model": "m", "base_url": "http://127.0.0.1:9/v1", "api_key": "sk-int3-test-key-1",
+                     "remember": True, "allow_plaintext": True})
+        st = A.SETTINGS.status()
+        self.assertEqual(st["key_source"], "saved")
+        self.assertTrue(st["key_plaintext"])
+        # 再保存一次（不填密钥，仍勾记住）：还是“已记住”
+        A.configure({"provider": "custom", "model": "m", "base_url": "http://127.0.0.1:9/v1", "remember": True, "allow_plaintext": True})
+        self.assertEqual(A.SETTINGS.status()["key_source"], "saved")
+
+    def test_new_key_entered_without_remember_is_entered(self):
+        A = self.A
+        A.configure({"provider": "custom", "model": "m", "base_url": "http://127.0.0.1:9/v1", "api_key": "sk-int3-test-key-1",
+                     "remember": True, "allow_plaintext": True})
+        A.configure({"provider": "custom", "model": "m", "base_url": "http://127.0.0.1:9/v1", "api_key": "sk-int3-other-key-2"})
+        self.assertEqual(A.SETTINGS.status()["key_source"], "entered")
+
+
+# ---------------------------------------------------------------- B10 g4 H285：“它能做什么”还写着 AI 不能删除数据（现在可以提出删除请求，要用户确认）
+class AiCanDoText(unittest.TestCase):
+    def test_text_matches_delete_confirm(self):
+        import re
+        from tests.fix2_js import STATIC
+        html = (STATIC / "index.html").read_text("utf-8")
+        i18n = (STATIC / "i18n.js").read_text("utf-8")
+        self.assertNotIn("也不能删除数据", html)
+        m = re.search(r'<p class="small">(AI 只能调用控制台自己的功能：[^<]*)</p>', html)
+        self.assertIsNotNone(m)
+        zh = m.group(1).replace("&amp;", "&")
+        self.assertIn("确认", zh)
+        self.assertIn(json.dumps(zh, ensure_ascii=False) + ":", i18n)
+
+
 if __name__ == "__main__":
     unittest.main()
