@@ -554,7 +554,7 @@ def evaluate(process: ProcessSpec, charts: Sequence[ChartSpec], deltas: Sequence
                     res["validation"] = _validate_adjusted(process, chart, route, float(res["h"]), target, eps, p, m,
                                                            n, est, B, K, horizon, seed, ci, lim)
                 v = res["validation"]
-                notes.append(_validation_note(lim, v, target, eps, p))
+                notes.append(_validation_note(lim, v, target, eps, p, res.get("fit_reps"), B))
             except (ValueError, RuntimeError, np.linalg.LinAlgError) as e:
                 notes.append(f"调整限的独立验证没有完成（{e}），上面的在控结果是求控制限所用样本上的值")
         res.update({"name": name, "route": route, "limits": lim, "notes": notes})
@@ -623,13 +623,18 @@ def _validate_adjusted(process, chart, route, h, target, eps, p, m, n, est, B, K
             "independent": True, "limits": lim}
 
 
-def _validation_note(lim, v, target, eps, p) -> str:
+def _validation_note(lim, v, target, eps, p, fit_reps=None, n_eval=None) -> str:
     se = v.get("aarl_se")
     se_txt = f" ± {se:.1f}" if se else ""
     if lim == "aarl":
+        if fit_reps:
+            # 调整限另用 fit_reps 份样本求出：表中在控 AARL₀ 是另外 n_eval 份评价样本上的平均，不按构造等于目标
+            where = (f"表中的在控 AARL₀ 是另外 {n_eval:,} 份评价样本上的平均（控制限用 {fit_reps:,} 份样本求出，不在这批样本上调），"
+                     "和目标有差别是正常的（份数少时，这个平均常被尾部拉低）；请以独立验证值为准。")
+        else:
+            where = "表中的在控 AARL₀ 是求控制限所用样本上的值，按构造等于目标；请以独立验证值为准。"
         return (f"独立验证（{v['n_reps']:,} 份全新第一阶段样本，同一个 h）：AARL₀ = {v['aarl']:.1f}{se_txt}。"
-                "表中的在控 AARL₀ 是求控制限所用样本上的值，按构造等于目标；请以独立验证值为准。"
-                "CARL 尾部很重，标准误可能偏小，建议同时看中位数与分位数")
+                + where + "CARL 尾部很重，标准误可能偏小，建议同时看中位数与分位数")
     return (f"独立验证（{v['n_reps']:,} 份全新第一阶段样本，同一个 h）：P(CARL < {(1 - eps) * target:.0f}) = "
             f"{v['p_below']:.3f} ± {v['p_below_se']:.3f}（目标 {p:g}），AARL₀ = {v['aarl']:.1f}{se_txt}")
 
