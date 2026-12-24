@@ -18,7 +18,7 @@ concurrency:
 jobs:
   shots:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 35
     env:
       PYTHONUTF8: "1"
     steps:
@@ -55,7 +55,7 @@ jobs:
                   --user-data-dir="$RUNNER_TEMP/chrome-$S-$K" --no-first-run --no-default-browser-check --hide-scrollbars --lang=zh-CN \
                   --force-color-profile=srgb --disable-features=Translate about:blank > "$RUNNER_TEMP/chrome-$S-$K.log" 2>&1 & CH=$!
                 for i in $(seq 1 30); do curl -sf "http://127.0.0.1:$DBG/json/version" > /dev/null && break; sleep 1; done
-                timeout 1200 node tools/uishots/shots.mjs "http://127.0.0.1:$PORT/?t=$(cat "$SPC_LAB_HOME/launch/$PORT.token")" "$RUNNER_TEMP/out/$S" "$ONLY" "$DBG" "$K/4" || true
+                timeout 1500 node tools/uishots/shots.mjs "http://127.0.0.1:$PORT/?t=$(cat "$SPC_LAB_HOME/launch/$PORT.token")" "$RUNNER_TEMP/out/$S" "$ONLY" "$DBG" "$K/4" || true
                 kill $CH $SV || true
               ) & PIDS="$PIDS $!"
             done

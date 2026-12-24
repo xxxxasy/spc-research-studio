@@ -67,6 +67,7 @@ const p = {
   async key(k) { for (const type of ["keyDown", "keyUp"]) await cdp.send("Input.dispatchKeyEvent", { type, key: k, code: k }); await sleep(200); },
   async set(id, v) { return p.eval(`(() => { const e = document.getElementById(${JSON.stringify(id)}); if (!e) return "no " + ${JSON.stringify(id)}; if (e.type === "checkbox") e.checked = ${JSON.stringify(v)}; else e.value = ${JSON.stringify(v)}; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); return e.value; })()`); },
   async done(btn, timeout = 60000) { await sleep(150); const ok = await p.waitFor(`!document.getElementById(${JSON.stringify(btn)}).disabled`, timeout); await sleep(500); return ok; },
+  async reload() { await cdp.send("Page.reload"); await sleep(400); await p.waitFor("document.readyState === 'complete' && document.querySelector('#mainNav')", 30000); await sleep(900); },
   async top() { await p.eval("window.scrollTo(0, 0)"); await sleep(150); },
   async theme(t) { await p.eval(`uxSetTheme(${JSON.stringify(t)})`); await sleep(250); },
   async lang(l) { await p.eval(`(typeof LANG !== "undefined" && LANG !== ${JSON.stringify(l)}) && document.getElementById("langBtn").click()`); await sleep(500); },

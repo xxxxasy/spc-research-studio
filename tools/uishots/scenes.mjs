@@ -11,6 +11,21 @@ async function kinds(p, tab, sel, btn, out, only) {
     await p.errs(tab, k); await p.shot(`k-${tab}-${k}-full`, { full: true });
   }
 }
+// 每页都做的通用检查（和功能清单里的“通用测试”一致）：1000、760 两种宽度各截一张；切到英文后还剩哪些中文；切回来；刷新后停在哪一页、结果怎么说
+async function common(p, tab) {
+  for (const w of [1000, 760]) { await p.size(w); await p.shot(tab + "-c" + w); }
+  await p.size(1440); await p.lang("en"); await p.sleep(900);
+  const cjk = `(() => { const box = document.getElementById("tab-${tab}"), seen = new Set(); if (!box) return "[]";
+    const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); let n;
+    while ((n = w.nextNode())) { const e = n.parentElement, t = n.textContent.trim(); if (!/[\\u4e00-\\u9fff]/.test(t) || !e || e.closest("script,style,textarea,pre,code,option") || !e.getClientRects().length) continue; seen.add(t.slice(0, 60)); }
+    return JSON.stringify([...seen]); })()`;
+  const left = JSON.parse(await p.eval(cjk)); p.note("英文下还剩中文", tab + "：" + left.length + " 处 " + left.slice(0, 40).join(" ¦ "));
+  await p.shot(tab + "-enfull-full", { full: true });
+  await p.lang("zh"); await p.sleep(500);
+  await p.reload(); await p.sleep(1500);
+  const st = await p.eval(`JSON.stringify({ 页: (document.querySelector(".tabpane.active, main section.active") || {}).id || "", 可见: !!(document.getElementById("tab-${tab}") && document.getElementById("tab-${tab}").offsetParent), 数据: DATASETS.length })`);
+  p.note("刷新后", tab + "：" + st); await p.shot(tab + "-reload");
+}
 export const SCENES = {
   async home(p) {
     await p.tab("home"); await p.sleep(1500); await p.shot("home-empty");
@@ -19,6 +34,7 @@ export const SCENES = {
     await p.theme("dark"); await p.shot("home-dark"); await p.theme("light");
     await p.lang("en"); await p.sleep(1500); await p.shot("home-en"); await p.lang("zh");
     for (const w of [1100, 800, 390]) { await p.size(w); await p.shot("home-w" + w); }
+    await common(p, "home");
   },
   async cc(p) {
     await p.tab("cc"); await samples(p); await p.shot("cc-empty");
@@ -31,6 +47,7 @@ export const SCENES = {
     await p.theme("dark"); await p.shot("cc-imr-dark"); await p.theme("light");
     await p.lang("en"); await p.shot("cc-imr-en"); await p.lang("zh");
     for (const w of [1920, 1100, 390]) { await p.size(w, w === 1920 ? 1080 : 900); await p.shot("cc-imr-w" + w); }
+    await common(p, "cc");
   },
   // 其余页面：先截空页面（第一屏 + 整页），再点页面自己的“运行示例”或主要按钮，等结果出来再截；最后各截一张深色和窄窗口
   ...Object.fromEntries(Object.entries({
@@ -50,6 +67,7 @@ export const SCENES = {
     await p.theme("dark"); await p.shot(tab + "-dark"); await p.shot(tab + "-dark-full", { full: true }); await p.theme("light");
     await p.lang("en"); await p.sleep(400); await p.shot(tab + "-en"); await p.lang("zh");
     for (const w of [1100, 390]) { await p.size(w); await p.shot(tab + "-w" + w); }
+    await common(p, tab);
   }])),
   async cases(p) {
     await samples(p); await p.tab("cases"); await p.sleep(1500); await p.shot("cases-empty"); await p.shot("cases-empty-full", { full: true });
@@ -57,6 +75,7 @@ export const SCENES = {
     await p.shot("cases"); await p.shot("cases-full", { full: true });
     await p.theme("dark"); await p.shot("cases-dark-full", { full: true }); await p.theme("light");
     for (const w of [1100, 390]) { await p.size(w); await p.shot("cases-w" + w); }
+    await common(p, "cases");
   },
   // 浮层：命令面板、快捷键、图表样式菜单、导出菜单、问 AI、推荐下一步、导入文件、分析记录、放大图
   async overlays(p) {
@@ -80,7 +99,7 @@ export const SCENES = {
   // 每种分析、每种图各算一次：看结果区的图版在各种内容下是否站得住；算不出来时把红字记进报告
   async "k-analysis"(p) { await kinds(p, "analysis", "anKind", "anRun", "anOut"); },
   async "k-msa"(p) { await kinds(p, "msa", "msaKind", "msaRun", "msaOut"); },
-  async "k-cc"(p) { await kinds(p, "cc", "ccChart", "ccRun", "ccOut", ["ewma", "cusum", "ma", "p", "np", "c", "u", "g", "t2", "gv", "imrs", "zmr", "sign", "wilcoxon", "xbar_s"]); },
+  async "k-cc"(p) { await kinds(p, "cc", "ccChart", "ccRun", "ccOut"); },
   // 其余要点按钮才有结果的地方
   async more(p) {
     await samples(p);
@@ -118,5 +137,6 @@ export const SCENES = {
     await p.theme("dark"); await p.shot("cmp-dark"); await p.theme("light");
     await p.lang("en"); await p.shot("cmp-en"); await p.lang("zh");
     for (const w of [1920, 1100, 390]) { await p.size(w, w === 1920 ? 1080 : 900); await p.shot("cmp-w" + w); }
+    await common(p, "cmp");
   },
 };
