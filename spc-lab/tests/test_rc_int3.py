@@ -98,5 +98,23 @@ class CcExcludeAndSizeFields(TempHome):
         self.assertEqual(r["estimates"]["n_excluded"] if "n_excluded" in r.get("estimates", {}) else 2, 2)
 
 
+# ---------------------------------------------------------------- B3 g1 F0238 / H322：变量编号超范围的报错按界面的“从 1 数”说
+class StructVarIndexMessage(unittest.TestCase):
+    def test_message_counts_from_one(self):
+        from spc_lab.studio import structures
+        from spc_lab.studio.api import InputError
+        with self.assertRaises(InputError) as cm:
+            structures._int_list([8], 5)          # 界面填 9 → 发给后端 8（从 0 数）
+        msg = str(cm.exception)
+        self.assertIn("1–5", msg)
+        self.assertIn("9", msg)
+        self.assertNotIn("0 起算", msg)
+        self.assertNotIn("0–4", msg)
+
+    def test_valid_list_unchanged(self):
+        from spc_lab.studio import structures
+        self.assertEqual(structures._int_list([1, 3, 1], 5), [1, 3])
+
+
 if __name__ == "__main__":
     unittest.main()
