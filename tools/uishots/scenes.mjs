@@ -23,6 +23,51 @@ export const SCENES = {
     await p.lang("en"); await p.shot("cc-imr-en"); await p.lang("zh");
     for (const w of [1920, 1100, 390]) { await p.size(w, w === 1920 ? 1080 : 900); await p.shot("cc-imr-w" + w); }
   },
+  // 其余页面：先截空页面（第一屏 + 整页），再点页面自己的“运行示例”或主要按钮，等结果出来再截；最后各截一张深色和窄窗口
+  ...Object.fromEntries(Object.entries({
+    data: null, causal: "causalGenBtn", method: null, nn: null, explain: null, knowledge: null, opt: "optRun", sim: "runArl", sweep: "swRun", analysis: "anRun", msa: "msaRun",
+    alarm: "alRun", forecast: "fcRun", project: null, paper: null, report: null, diagram: null, flow: "flowRun", ai: null, notebook: null, profile: null, help: null, guide: null,
+  }).map(([tab, run]) => ["p-" + tab, async (p) => {
+    await samples(p); await p.tab(tab); await p.sleep(700);
+    await p.shot(tab + "-empty"); await p.shot(tab + "-empty-full", { full: true });
+    const ex = await has(p, `#tab-${tab} .explainer .actions button`);
+    if (ex || (run && await has(p, "#" + run))) {
+      if (ex) await p.click(`#tab-${tab} .explainer .actions button`); else await p.click("#" + run);
+      await p.sleep(1200);
+      if (run && await has(p, "#" + run)) await p.done(run, 120000); else await p.sleep(6000);
+      await p.sleep(600);
+      await p.shot(tab); await p.shot(tab + "-full", { full: true });
+    }
+    await p.theme("dark"); await p.shot(tab + "-dark"); await p.shot(tab + "-dark-full", { full: true }); await p.theme("light");
+    await p.lang("en"); await p.shot(tab + "-en"); await p.lang("zh");
+    for (const w of [1100, 390]) { await p.size(w); await p.shot(tab + "-w" + w); }
+  }])),
+  async cases(p) {
+    await samples(p); await p.tab("cases"); await p.sleep(1500); await p.shot("cases-empty"); await p.shot("cases-empty-full", { full: true });
+    await p.click("#tab-cases .cs-card .actions button"); await p.sleep(5000);
+    await p.shot("cases"); await p.shot("cases-full", { full: true });
+    await p.theme("dark"); await p.shot("cases-dark-full", { full: true }); await p.theme("light");
+    for (const w of [1100, 390]) { await p.size(w); await p.shot("cases-w" + w); }
+  },
+  // 浮层：命令面板、快捷键、图表样式菜单、导出菜单、问 AI、推荐下一步、导入文件、分析记录、放大图
+  async overlays(p) {
+    await samples(p); await p.tab("cc"); await p.click("#ccRun", { force: true }); await p.done("ccRun");
+    const snap = async (name, open, close) => { await open(); await p.sleep(450); await p.shot("ov-" + name); await (close || (() => p.key("Escape")))(); await p.sleep(250); };
+    await snap("palette", () => p.click("#uxSearchBtn"));
+    await snap("keys", () => p.eval("uxShowKeys()"));
+    await snap("style", () => p.click("#fsStyleBtn"));
+    await snap("export", () => p.click("#ccOut .fs-expbtn"));
+    await snap("zoom", () => p.click("#ccOut .figure svg"));
+    await snap("help", () => p.click("#helpMenuBtn"));
+    await snap("projmenu", () => p.click("#projMenuBtn"));
+    await snap("log", () => p.click("#uxLogBtn"));
+    await snap("dock", () => p.click("#dockFab"), () => p.click("#dockClose"));
+    await snap("next", () => p.click("#nextBtn"), () => p.click("#nextBtn"));
+    await snap("setform", () => p.click("#ccOut .setbtn"), async () => {});
+    await snap("chartpick", () => p.click(".uxpickcur"));
+    await p.set("ccPhase1", "0"); await p.eval("document.getElementById('ccRun').click()"); await p.sleep(1200); await p.shot("ov-error");
+    await p.tab("data"); await snap("import", () => p.click("#tab-data .dp-headops .primary"));
+  },
   async cmp(p) {
     await p.tab("cmp"); await p.sleep(500); await p.shot("cmp-empty");
     await p.set("cmpDeltas", "0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3");

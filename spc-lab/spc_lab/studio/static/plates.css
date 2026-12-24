@@ -21,7 +21,8 @@
 .nav .modbody button.on { background:none; color:var(--danger); font-weight:var(--fw-semibold); }
 .nav .modbody .navmore { padding:5px 0; font-size:13px; text-decoration:underline; text-decoration-color:var(--border-strong); text-underline-offset:3px; }
 .uxtoolrow { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 12px; border-top:1px solid var(--rule); padding:8px 0 6px; }
-.uxtoolrow button, .uxtoolrow button:hover, .uxtoolrow button.on { height:30px; min-height:0; flex-direction:row; justify-content:flex-start; padding:0; background:none; }
+.uxtoolrow button { height:26px; min-height:0; flex-direction:row; justify-content:flex-start; padding:0; background:none; }
+.uxtoolrow button:hover, .uxtoolrow button.on { background:none; }
 .uxtoolrow .ico, .uxtoolrow .uxtheme > svg { display:none; }
 .uxtoolrow .uxtl { font-size:13px; line-height:1.4; color:var(--text-muted); }
 .uxtoolrow button:hover .uxtl { color:var(--text-link); }
@@ -203,7 +204,6 @@ section.tab.has-plate > .arltabs > p { display:none; }
 .nav > button, .nav .modhead { min-height:36px; padding:7px 0; }
 .nav .modbody button { min-height:28px; padding:4px 0; }
 .modbody, .navmod.cur .modbody { padding-bottom:8px; }
-.uxtoolrow button, .uxtoolrow button:hover, .uxtoolrow button.on { height:26px; }
 /* “问 AI”放到顶栏右端，不再压住页边注和表格 */
 @media (min-width:761px) {
   .topbar { padding-right:calc(var(--page-pad-x) + 96px); }
@@ -228,3 +228,15 @@ section.tab.has-plate:has(> .arltabs) > .pagehead { min-height:34px; }
 .panel .row { row-gap:10px; margin-top:10px; } .panel .row + label, .panel .row + .actions { margin-top:12px; }
 .panel .row > div > label:first-child { margin-top:0; }
 .dslide { padding-top:2px; }
+/* 窄窗口：目录排成一行行的词，当前模块的页面在下面展开，不再占满第一屏 */
+@media (max-width:760px) {
+  .nav { flex-direction:row; flex-wrap:wrap; gap:0 18px; }
+  .nav > button, .nav .modhead { width:auto; border-top:0; min-height:32px; padding:5px 0; }
+  .nav .modhead .caret { display:none; }
+  .navmod:not(.collapsed) { flex-basis:100%; order:9; }
+  .navmod:not(.collapsed) > .modhead { display:none; }
+  .navmod.cur:not(.collapsed) > .modhead { display:flex; border-top:1px solid var(--border); width:100%; }
+  .modbody, .navmod.cur .modbody { flex-direction:row; flex-wrap:wrap; gap:0 16px; padding:0 0 6px; }
+  .nav .modbody button { width:auto; }
+  .uxtoolrow { grid-template-columns:repeat(4, minmax(0, 1fr)); margin-top:0; }
+}
