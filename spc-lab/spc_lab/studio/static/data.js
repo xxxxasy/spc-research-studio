@@ -51,7 +51,7 @@ function dpExampleButtons(box, opts = {}) {
 
 function dpDatasetTable(list, examples) {
   return table(["名称", "类别", "行数", "列数", ""], list.map(d => {
-    const ops = el("span");
+    const ops = el("span", { class: "ds-ops" });
     const pv = el("button", { class: "btn-small" }, "预览"); pv.onclick = () => preview(d.id);
     const rm = el("button", { class: "btn-small", title: examples ? dpT("删掉这份示例，下次打开也不再放入（可以随时恢复）") : "" }, "删除");
     rm.onclick = examples

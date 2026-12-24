@@ -95,6 +95,13 @@ export const SCENES = {
     await p.eval("(() => { const d = document.getElementById('svProcViz'); d.open = true; d.scrollIntoView(); })()"); await p.sleep(3000); await p.shot("sim-procviz");
     await p.lang("en"); await p.tab("diagram"); await p.sleep(1500); await p.shot("diagram-en-tpl"); await p.tab("guide"); await p.sleep(1500); await p.shot("guide-en"); await p.lang("zh");
   },
+  // 还没算过时的样子：提示和“用内置数据试一下”；1000 宽时数据集列表的操作按钮
+  async empties(p) {
+    for (const t of ["cc", "analysis", "msa", "forecast", "cmp", "opt", "alarm"]) { await p.tab(t); await p.sleep(700); await p.shot("empty-" + t); }
+    await p.eval("document.querySelector('#tab-cc .uxempty button').click()"); await p.tab("cc"); await p.sleep(3000); await p.shot("empty-cc-tried");
+    await p.tab("home"); await p.sleep(500);
+    await samples(p); await p.tab("data"); await p.sleep(600); await p.eval("document.getElementById('dsList').scrollIntoView()"); await p.sleep(400); await p.shot("dslist-wide");
+  },
   // 浮层：命令面板、快捷键、图表样式菜单、导出菜单、问 AI、推荐下一步、导入文件、分析记录、放大图
   async overlays(p) {
     await samples(p); await p.tab("cc"); await p.click("#ccRun", { force: true }); await p.done("ccRun");

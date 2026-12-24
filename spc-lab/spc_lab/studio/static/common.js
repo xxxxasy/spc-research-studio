@@ -408,6 +408,18 @@ function showTab(name) {
 }
 // 模块改名后，模块名本身（#export）和英文叫法也能当网址用；旧的页面编号一个没变，照常可用
 const PAGE_ALIASES = { arl: "sim", export: "project", manual: "guide", userguide: "guide", empirical: "cases", realdata: "cases", simulation: "sim", methodology: "method", datacenter: "data" };
+// 跟着某个元素走的“换语言重画”：元素从页面上拿掉以后就不再调用，也不留在名单里
+//（以前每次重画都往 document 上多挂一个监听器，画得越多挂得越多）
+const LANG_HOOKS = [];
+function onLang(node, fn) {
+  if (!LANG_HOOKS.length && !onLang.on) { onLang.on = true; document.addEventListener("langchange", () => onLang.prune().forEach(h => h.fn())); }
+  onLang.prune();
+  LANG_HOOKS.push({ node, fn, seen: false });
+}
+onLang.prune = () => {
+  for (let i = LANG_HOOKS.length - 1; i >= 0; i--) { const h = LANG_HOOKS[i]; if (h.node.isConnected) h.seen = true; else if (h.seen) LANG_HOOKS.splice(i, 1); }
+  return LANG_HOOKS.filter(h => h.node.isConnected);
+};
 function goPage(name) { showTab(name); history.replaceState(null, "", "#" + name); }
 function initTabs() {
   fillIcons();
@@ -773,7 +785,7 @@ function insightBlock(interp, kind, result) {
     makeCollapsible(box, { header: head });   // 解读较长，可以收起；重画时保留开合状态
   };
   draw();
-  document.addEventListener("langchange", () => { if (box.isConnected) draw(); });
+  onLang(box, draw);
   return box;
 }
 

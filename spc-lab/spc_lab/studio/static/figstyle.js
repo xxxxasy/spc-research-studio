@@ -544,7 +544,12 @@
     pop = document.createElement("div"); pop.className = "fs-pop"; pop.setAttribute("role", "menu");
     build(pop);
     document.body.append(pop);
-    const r = anchor.getBoundingClientRect(), pw = pop.offsetWidth, ph = pop.offsetHeight;
+    popFor = anchor; anchor.setAttribute("aria-expanded", "true");
+    placePop();
+  }
+  function placePop() {
+    const r = popFor.getBoundingClientRect(); pop.style.maxHeight = "";
+    const pw = pop.offsetWidth, ph = pop.offsetHeight;
     // 下面放得下就往下开；放不下而上面空间更大就往上开；两边都放不下时限制高度、菜单内部滚动
     const spaceBelow = window.innerHeight - r.bottom - 12, spaceAbove = r.top - 12;
     const below = ph <= spaceBelow || spaceBelow >= spaceAbove;
@@ -555,12 +560,16 @@
     const top0 = below ? r.bottom + 4 : r.top - h2 - 4;
     pop.style.top = `${Math.round(Math.max(8, Math.min(window.innerHeight - h2 - 8, top0)))}px`;
     pop.style.left = `${Math.round(Math.max(8, Math.min(window.innerWidth - pw - 8, r.right - pw)))}px`;
-    popFor = anchor; anchor.setAttribute("aria-expanded", "true");
   }
   document.addEventListener("pointerdown", (e) => { if (pop && !pop.contains(e.target) && e.target !== popFor && !(popFor && popFor.contains(e.target))) closePop(); }, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && pop) { closePop(); } });
   window.addEventListener("resize", closePop);
-  document.addEventListener("scroll", (e) => { if (pop && !(e.target && e.target.nodeType === 1 && pop.contains(e.target))) closePop(); }, true);
+  // 页面滚动时菜单跟着按钮走；按钮滚出窗口才关（以前一有滚动就关，刚点开、页面还在滑动时菜单会自己消失）
+  document.addEventListener("scroll", (e) => {
+    if (!pop || (e.target && e.target.nodeType === 1 && pop.contains(e.target))) return;
+    const r = popFor && popFor.isConnected ? popFor.getBoundingClientRect() : null;
+    if (!r || r.bottom < 0 || r.top > window.innerHeight) closePop(); else placePop();
+  }, true);
   function h(tag, attrs = {}, text) {
     const e = document.createElement(tag);
     Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));

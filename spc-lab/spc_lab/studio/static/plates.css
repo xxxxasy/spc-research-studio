@@ -56,6 +56,7 @@ section.tab.has-plate > .pagehead p { display:none; }
 .tag.gray, .navbadge { border-color:var(--border-strong); }
 .msg.err:not(:empty), .uxstale { border-width:0 0 0 3px; background:var(--surface-sunken); }
 .uxempty { border:1px solid var(--border-strong); padding:44px 24px; }
+.uxempty > .btn-small { margin-top:10px; }
 .dockfab { border-radius:0; box-shadow:none; }
 button.primary { font-weight:var(--fw-semibold); }
 
@@ -267,6 +268,9 @@ section.tab.has-plate:has(> .arltabs) > .pagehead { min-height:34px; }
 .repbar { border:0; padding:0; background:none; }
 /* 宽表在自己的框里左右滚动 */
 .tscroll { overflow-x:auto; max-width:100%; margin:0 0 10px; }
+.ds-ops { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:6px; min-width:15em; }
+.ds-ops > select { width:auto; max-width:9.5em; margin:0; }
+@media (min-width:1200px) { .ds-ops { flex-wrap:nowrap; } }
 .tscroll :is(th, td) { overflow-wrap:normal; }
 .tscroll td.longcell { white-space:normal; min-width:15em; text-align:left; }
 .lay-main .legend { margin:0 0 6px; }

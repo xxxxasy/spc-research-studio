@@ -437,11 +437,14 @@ function uxEmpty(page) {
   const g = sec.querySelector(".grid2"); const res = g && g.children[1]; if (!res || res.dataset.uxempty) return;
   res.dataset.uxempty = "1";
   const btn = cfg && document.getElementById(cfg.btn);
+  // 页面自带的一句提示（例如“选择数据集和控制图后点…”）还在、又没有别的内容，就算还没有结果
+  //（以前这句话也被当成结果，下面的“还没有结果 / 用内置数据试一下”从来不出现）
+  const hint = res.querySelector("[id$='Out'] > p.small:only-child"), out = hint && hint.parentElement, hintPanel = hint && [...res.children].find(n => n.contains(hint));
+  const waiting = () => !!(out && out.children.length === 1 && out.firstElementChild === hint);
   const box = el("div", { class: "uxempty" });
   box.append(icon(PAGE_ICONS && PAGE_ICONS[page] || "chart"), el("b", {}, "还没有结果"));
   if (btn) {
-    const p = el("p", {}); p.append(el("span", {}, "填好左边的设置，点"), el("b", {}, "「" + btn.textContent.trim() + "」"), el("span", {}, "就会在这里出结果。"));
-    box.append(p);
+    if (!hint) { const p = el("p", {}); p.append(el("span", {}, "填好左边的设置，点"), el("b", {}, "「" + btn.textContent.trim() + "」"), el("span", {}, "就会在这里出结果。")); box.append(p); }
     const tryb = el("button", { type: "button", class: "btn-small" }, "用内置数据试一下");
     tryb.onclick = async () => {
       tryb.disabled = true;
@@ -452,7 +455,7 @@ function uxEmpty(page) {
   }
   res.append(box);
   const check = () => {
-    const kids = [...res.children].filter(n => n !== box && !n.classList.contains("uxstale") && !n.classList.contains("rsbar") && !n.classList.contains("hidden"));
+    const kids = [...res.children].filter(n => n !== box && !(n === hintPanel && waiting()) && !n.classList.contains("uxstale") && !n.classList.contains("rsbar") && !n.classList.contains("hidden"));
     const has = kids.some(n => n.querySelector("svg, table, .insight, canvas, img") || (n.textContent || "").trim().length > 0 && !/^(SCRIPT|STYLE)$/.test(n.tagName) && n.offsetHeight !== 0);
     box.classList.toggle("hidden", has);
   };

@@ -235,11 +235,21 @@ function renderHome() {
   });
 }
 
+// 滚到目标前，先把收起的设置栏和折叠的面板打开（不然目标不在屏幕上，点了像没反应）
+function revealTarget(t) {
+  for (let n = t; n && n !== document.body; n = n.parentElement) {
+    if (n._pu && !n._pu.isOpen()) n._pu.set(true, false);
+    if (n.tagName === "DETAILS" && !n.open) n.open = true;
+    if (n.classList && n.classList.contains("formcollapsed") && typeof uxSetForm === "function") { n._keepForm = true; uxSetForm(n, false, false); }
+  }
+  const tall = t.getBoundingClientRect().height > window.innerHeight * .8;
+  t.scrollIntoView({ behavior: "smooth", block: tall ? "start" : "center" });
+}
 function openMethod(c) {
   if (c.ccChart && $("ccChart")) { $("ccChart").value = c.ccChart; $("ccChart").dispatchEvent(new Event("change", { bubbles: true })); }
   goPage(c.go);
   if (c.kind && $("anKind")) { $("anKind").value = c.kind; $("anKind").dispatchEvent(new Event("change", { bubbles: true })); }
-  if (c.focus && $(c.focus)) setTimeout(() => $(c.focus).scrollIntoView({ behavior: "smooth", block: "center" }), 50);
+  if (c.focus && $(c.focus)) setTimeout(() => revealTarget($(c.focus)), 50);
 }
 
 onDatasets(list => { const s = $("statDs"); if (s) s.textContent = list.length; const t = $("tab-home"); if (t && !t.classList.contains("hidden")) renderHomePlate(); });
