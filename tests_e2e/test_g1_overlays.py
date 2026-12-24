@@ -288,6 +288,7 @@ def test_shared_result_widgets(ui):
         chips.nth(1).click()
         grp = pane.locator(".uxcardgrp").all_inner_texts()
         row(ui, "F0082", f"点分组“{names[1]}”", "只列这一组的卡片", grp == [names[1]], f"列出的分组：{grp}")
+        pane.locator("input").first.fill("")   # 前面的搜索词还在，先清空
         pane.locator(".uxchip", has_text="全部").click()
         grp2 = pane.locator(".uxcardgrp").all_inner_texts()
         row(ui, "F0082", "点“全部”", "所有分组都列出来", len(grp2) == len(names) - 1, f"{len(grp2)} 组 {grp2}，分组按钮 {len(names) - 1} 个 {names}", ui.shot("卡片选择器-全部"))
@@ -302,7 +303,9 @@ def test_shared_result_widgets(ui):
     # 收起左侧设置（F0083 / H327）
     tog = t.locator(".uxformtog").first
     head = cp.locator("h2, .phead, summary").first
-    ov = overlap(tog, head) if head.count() else 0
+    # 标题元素占满整行，按文字和折叠箭头实际占的位置算，不按整行的框算
+    ov = tog.evaluate("""(t, h) => { const a = t.getBoundingClientRect(), r = document.createRange(); r.selectNodeContents(h);
+        return Math.max(0, ...[...r.getClientRects()].map(b => Math.max(0, Math.min(a.right, b.right) - Math.max(a.left, b.left)) * Math.max(0, Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top)))); }""", head.element_handle()) if head.count() else 0
     # 第一个面板的折叠箭头
     arrow = cp.locator(".pu-toggle, .pu-btn, [aria-label='收起'], [aria-label='展开']").first
     ov2 = overlap(tog, arrow) if arrow.count() else 0
