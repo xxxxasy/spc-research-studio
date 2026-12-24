@@ -134,7 +134,7 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
   // 故障之前就有报警时，那是误报：在图上单独标出来，后面的写“故障后首次”，和汇总表的“第一次报警”对得上
   const pre = tau ? markers.find(t => t >= 1 && t < tau && t <= n) : undefined, lblT = s => (typeof tr === "function" ? tr(s) : s), bnd = [L, T, W - L - R, H - T - B];
   if (a0 && typeof FigStyle !== "undefined" && Number.isFinite(series[a0 - 1])) {
-    if (pre && pre !== a0 && Number.isFinite(series[pre - 1])) FigStyle.annotate(svg, X(pre - 1), Y(series[pre - 1]), lblT("故障前误报") + ` t=${pre}`, { bounds: bnd, color: "var(--fs-text, #3a3f44)", anchor: "end" });
+    if (pre && pre !== a0 && Number.isFinite(series[pre - 1])) FigStyle.annotate(svg, X(pre - 1), Y(series[pre - 1]), lblT("故障前误报") + ` t=${pre}`, { bounds: bnd, color: "var(--fs-text)", anchor: "end" });
     FigStyle.annotate(svg, X(a0 - 1), Y(series[a0 - 1]), lblT(pre ? (pre === a0 ? "故障前误报" : "故障后首次报警") : "首次报警") + ` t=${a0}`, { bounds: bnd, anchor: pre && pre !== a0 ? "start" : undefined });
   }
   // 悬停十字线和数值提示用（ux.js 读取；不进导出文件）
