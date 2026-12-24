@@ -1287,7 +1287,13 @@ const I18N_MORE = [
   ["调整限：用和在控评价同一批路径的运行最大值记录求 h，使 AARL₀ = 目标", "Adjusted limit: h is solved from the running-maximum records of the same paths used for the in-control evaluation, so that AARL₀ = target"],
   ["满足“{1}”的最小第一阶段样本量约为 m = {2} 个体观测", "The smallest Phase I sample size meeting “{1}” is about m = {2} individual observations"],
   ["满足“{1}”的最小第一阶段样本量约为 m = {2} 个子组（每组 {3} 个）", "The smallest Phase I sample size meeting “{1}” is about m = {2} subgroups of {3}"],
-  ["控制限用代入法：把第一阶段估计的正态模型当作真值校准（每份样本各自的 h，范围 {1}）", "Plug-in limits: the normal model estimated in Phase I is treated as the truth (each sample has its own h, range {1})"]
+  ["控制限用代入法：把第一阶段估计的正态模型当作真值校准（每份样本各自的 h，范围 {1}）", "Plug-in limits: the normal model estimated in Phase I is treated as the truth (each sample has its own h, range {1})"],
+  ["子组均值的一阶自相关", "Lag-1 autocorrelation of the subgroup means"],
+  ["变量编号须为 1–{1} 之间的整数（按界面从 1 数起）", "Variable numbers must be whole numbers from 1 to {1} (counted from 1, as on the page)"],
+  ["这个文件不是 JSON，或者内容不完整。请选用“结构 JSON”按钮导出的文件", "This file is not JSON, or it is incomplete. Choose a file exported with the Structure JSON button"],
+  ["指定范围内没有报警；如果想看某一行，请直接填报警所在的行号", "There is no alarm in the given range; to look at a specific row, enter the row number of the alarm directly"],
+  ["（符号图只用到大小关系，对连续分布与分布无关）", " (the sign chart uses only above/below, so it is distribution-free for continuous data)"],
+  ["（按正态分布计算的近似（Wilcoxon 图还依赖分布形状））", " (approximation for normal data; the Wilcoxon chart also depends on the shape of the distribution)"]
 ];
 const I18N_PIECES = (() => {
   const CJK = /[一-鿿]/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), hole = /\{(\d)\}/;

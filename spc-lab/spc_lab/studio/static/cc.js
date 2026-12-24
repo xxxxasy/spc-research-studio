@@ -545,7 +545,7 @@ function estRows(r) {
   if (e.phase1 && phaseMode(r) !== "known") add(ccUnit(r) === "子组" ? "估计控制限所用的子组" : "估计控制限所用的点", `前 ${e.phase1} 个`);
   if (e.n_excluded) add("剔除的点数", e.n_excluded);
   if (e.n_stages) add("阶段数", e.n_stages);
-  if (e.lag1 !== undefined && e.lag1 !== null) add("一阶自相关", e.lag1);
+  if (e.lag1 !== undefined && e.lag1 !== null) add(e.n_subgroups && !e.n_vars ? "子组均值的一阶自相关" : "一阶自相关", e.lag1);
   if (e.dispersion !== undefined) add(mathInto(el("span"), "离散比 $\\sigma_z$（≈1 正常）"), e.dispersion);
   if (e.sigma_z !== undefined) add(mathInto(el("span"), "Laney 调整系数 $\\sigma_z$"), e.sigma_z);
   if (e.n_parts) add("品种数", e.n_parts);

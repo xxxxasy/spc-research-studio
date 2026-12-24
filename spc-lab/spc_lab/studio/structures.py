@@ -565,7 +565,7 @@ def _int_list(v: Any, p: int) -> Optional[List[int]]:
     out = []
     for a in v:
         if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a or int(a) != a or not 0 <= int(a) < p:
-            raise InputError(f"指定变量的下标须为 0–{p - 1} 之间的整数（0 起算）")
+            raise InputError(f"变量编号须为 1–{p} 之间的整数（按界面从 1 数起）")
         if int(a) not in out:
             out.append(int(a))
     return out

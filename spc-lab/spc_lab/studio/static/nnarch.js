@@ -440,7 +440,7 @@ function nnBuildParts(root) {
     const f = imp.files && imp.files[0]; imp.value = "";
     if (!f) return;
     try {
-      const j = JSON.parse(await f.text());
+      let j; try { j = JSON.parse(await f.text()); } catch (x) { throw new Error(T("这个文件不是 JSON，或者内容不完整。请选用“结构 JSON”按钮导出的文件")); }
       const a = j && j.arch ? j.arch : j;
       await post("/api/nn/validate", { arch: a, p: NN.p });
       nnSetArch(a); nnMsg(T("已导入结构。"), "ok");
