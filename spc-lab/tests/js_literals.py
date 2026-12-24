@@ -89,6 +89,7 @@ document.getElementById = id => _gid(id) || (() => { const e = document.createEl
 document.addEventListener = () => {};
 global.location = { hash: "", pathname: "/", search: "", href: "http://localhost/" };
 document.documentElement.style.setProperty = () => {}; document.documentElement.style.removeProperty = () => {};
+Object.getPrototypeOf(document.body).value = "";
 const LOAD_ERRS = [];
 for (const f of %s) { try { vm.runInThisContext(fs.readFileSync(dir + "/" + f, "utf8"), { filename: f }); } catch (e) { LOAD_ERRS.push(f + ": " + e.message); } }
 LANG = "en";

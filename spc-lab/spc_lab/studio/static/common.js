@@ -1230,3 +1230,5 @@ function pickLang(o, key) {
 }
 // 后端给的 {zh, en} 对象：按界面语言取一份（没有英文时退回中文）
 function zhEnObj(o) { if (!o) return ""; if (typeof o === "string") return o; return UI_EN() ? (o.en ?? o.zh ?? "") : (o.zh ?? ""); }
+// 拼接句子里的中文片段：英文界面按对照表翻（i18n.js 没加载时原样返回）
+function trx(s) { return typeof tr === "function" ? tr(s) : s; }
