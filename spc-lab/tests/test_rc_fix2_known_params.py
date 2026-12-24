@@ -31,3 +31,28 @@ class KnownParamsCaution(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SweepExportSetup(unittest.TestCase):
+    """g3-09：扫描导出的 CSV 带 τ、运行次数、种子；LaTeX 表题写 ARL 口径、τ、运行次数和种子。"""
+
+    def test_csv_and_latex(self):
+        import csv
+        import io
+        from spc_lab.studio.sweep import sweep_csv, sweep_latex
+        r = _sweep_res()
+        r["config"]["seed"] = 20261214
+        rows = list(csv.DictReader(io.StringIO(sweep_csv(r))))
+        self.assertEqual({x["seed"] for x in rows}, {"20261214"})
+        self.assertEqual({x["tau"] for x in rows}, {"1"})
+        self.assertEqual({x["runs_per_shift"] for x in rows}, {"500"})
+        tex = sweep_latex(r)
+        cap = tex[tex.index(r"\caption{"):tex.index(r"\label")]
+        self.assertIn("Zero-state ARL", cap)
+        self.assertIn(r"$\tau = 1$", cap)
+        self.assertIn("500 runs per shift", cap)
+        self.assertIn("random seed 20261214", cap)
+        r2 = dict(r, tau=51, metric="ced")
+        cap2 = sweep_latex(r2)
+        self.assertIn(r"$\tau = 51$", cap2)
+        self.assertIn("Conditional expected delay (fault starts", cap2)
