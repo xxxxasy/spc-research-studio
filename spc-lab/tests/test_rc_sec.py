@@ -263,6 +263,10 @@ class S2DesktopTests(unittest.TestCase):
             w.url = "https://attacker.example/phish"
             nav()
             self.assertEqual(w.loaded, ["http://127.0.0.1:18765/"])
+            for _ in range(200):   # 外链在另一个线程里打开，等它一下（最多 2 秒）
+                if opened:
+                    break
+                time.sleep(0.01)
             self.assertEqual(opened, ["https://attacker.example/phish"])   # 外链交给系统浏览器
             w.url = "file:///etc/passwd"
             nav()

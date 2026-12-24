@@ -352,8 +352,14 @@ def tests_list(req: Dict[str, Any] = None) -> Dict[str, Any]:
 # ------------------------------------------------------------------ 经典控制图
 def control_chart(req: Dict[str, Any]) -> Dict[str, Any]:
     """经典控制图与质量控制图页的其他控制图。req: dataset、chart（见 stats.control.CHARTS）以及各图需要的列和选项；
-    第一阶段剔除点、分阶段、给定参数、变换、标注等见 cc_api.py。"""
+    第一阶段剔除点、分阶段、给定参数、变换、标注等见 cc_api.py。
+    try_only：首页自动挑图用——这份数据画不了（例如一列全相同）时返回 {"error": 原因}，不当作请求出错。"""
     from . import cc_api
+    if req.get("try_only"):
+        try:
+            return cc_api.control_chart({k: v for k, v in req.items() if k != "try_only"})
+        except ValueError as e:
+            return {"error": str(e)}
     return cc_api.control_chart(req)
 
 

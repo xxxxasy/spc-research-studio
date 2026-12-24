@@ -86,7 +86,7 @@ const HOME_ARL = { mode: "simulation", process: { model: "iid", noise: "normal",
   charts: [{ type: "shewhart" }, { type: "ewma", lam: 0.1 }, { type: "cusum", k: 0.5 }], fault: { type: "mean_shift", tau: 1, deltas: [0.25, 0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3] } };
 async function homePost(url, body) {
   const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }), j = await r.json();
-  if (!r.ok) throw new Error(j.error || r.status);
+  if (!r.ok || j.error) throw new Error(j.error || r.status);
   return j;
 }
 // 一份数据画什么：有子组列画均值图，计数列画 C 图，否则画单值图；太长的只画最后 400 行
@@ -123,7 +123,7 @@ async function renderHomePlate() {
   for (const ds of order) {
     if (charts.length >= 2) break;
     for (const q of homeRequests(ds)) {
-      try { const r = await homePost("/api/stats/chart", q); if (stale()) return;
+      try { const r = await homePost("/api/stats/chart", { ...q, try_only: true }); if (stale()) return;
         charts.push(homeChartFig(r, String(ds.name || q.column).replace(/^示例（模拟）：|^示例：/, ""), () => { goPage("cc"); if ($("ccDs")) { $("ccDs").value = ds.id; $("ccDs").dispatchEvent(new Event("change", { bubbles: true })); $("ccChart").value = q.chart; $("ccChart").dispatchEvent(new Event("change", { bubbles: true })); if ($("ccCol")) $("ccCol").value = q.column; } })); break;
       } catch (e) { /* 这份数据画不了这种图：换下一种 */ }
     }
