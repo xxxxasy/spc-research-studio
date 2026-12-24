@@ -216,11 +216,13 @@ def _absorb_batch(q: np.ndarray, start: int) -> np.ndarray:
     （有界噪声、该侧不可达）时记为 ∞，不让整批 np.linalg.solve 因一个奇异矩阵失败。"""
     rows, n = q.shape[0], q.shape[1]
     out = np.full(rows, np.inf)
-    ok = np.any(1.0 - q.sum(axis=2) > 1e-14, axis=1)
+    ok = np.any(q.sum(axis=2) < 1.0 - 1e-14, axis=1)
     if ok.any():
-        eye = np.eye(n)[None]
+        m = -(q if ok.all() else q[ok])
+        i = np.arange(n)
+        m[:, i, i] += 1.0                                  # I − Q
         try:
-            arl = np.linalg.solve(eye - q[ok], np.ones((int(ok.sum()), n, 1)))[:, start, 0]
+            arl = np.linalg.solve(m, np.ones((m.shape[0], n, 1)))[:, start, 0]
         except np.linalg.LinAlgError:
             arl = np.array([_absorb_one(qq, start) for qq in q[ok]])
         out[ok] = np.where(np.isfinite(arl) & (arl > 0), arl, np.inf)
