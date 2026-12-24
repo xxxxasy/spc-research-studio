@@ -342,3 +342,44 @@ console.log(JSON.stringify({ afterReopen, all: grpNames() }));
         r = run(js)
         self.assertEqual(r["afterReopen"]["q"], "")
         self.assertEqual(len(r["all"]), 4, r)
+
+
+# ---------------------------------------------------------------- g4 F0914：图的“导出 ▾”菜单遇到任何滚动就关，第一次常点不到菜单项
+def _figstyle_pop_src():
+    from tests.fix2_js import STATIC
+    src = (STATIC / "figstyle.js").read_text(encoding="utf-8")
+    i = src.index("let pop = null, popFor = null;")
+    j = src.index("function h(tag, attrs = {}, text)", i)
+    return src[i:j]
+
+
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class FigExportMenuSurvivesScroll(unittest.TestCase):
+    def test_scroll_keeps_menu_while_button_visible(self):
+        js = r"""
+const L = {};
+const document = { addEventListener(t, f) { (L[t] = L[t] || []).push(f); },
+  body: { kids: [], append(x) { this.kids.push(x); x.isConnected = true; } },
+  createElement(tag) { return { tag, style: {}, attrs: {}, offsetWidth: 200, offsetHeight: 150, isConnected: false,
+    setAttribute(k, v) { this.attrs[k] = v; }, remove() { this.isConnected = false; }, contains(x) { return x === this; } }; } };
+const window = { innerHeight: 800, innerWidth: 1200, addEventListener() {} };
+let top = 300;
+const anchor = { attrs: {}, isConnected: true, setAttribute(k, v) { this.attrs[k] = v; }, contains(x) { return x === this; },
+  getBoundingClientRect() { return { top, bottom: top + 24, left: 900, right: 960, width: 60, height: 24 }; } };
+""" + _figstyle_pop_src() + r"""
+openPop(anchor, p => {});
+const out = { open1: !!pop, top1: pop.style.top };
+top = 200;                                  // 页面往上滚了 100 px（例如浏览器把菜单项滚进视野）
+L.scroll.forEach(f => f({ target: document }));
+out.open2 = !!pop; out.top2 = pop && pop.style.top;
+top = -100;                                 // 按钮滚出窗口
+L.scroll.forEach(f => f({ target: document }));
+out.open3 = !!pop;
+console.log(JSON.stringify(out));
+"""
+        r = run(js)
+        self.assertTrue(r["open1"])
+        self.assertTrue(r["open2"], r)
+        self.assertEqual(r["top1"], "328px")
+        self.assertEqual(r["top2"], "228px")
+        self.assertFalse(r["open3"], r)
