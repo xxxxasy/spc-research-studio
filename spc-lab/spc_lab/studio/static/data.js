@@ -141,7 +141,7 @@ async function preview(id) {
     const r = await post("/api/data/preview", { dataset: id, limit: 100 });
     const d = r.dataset;
     out.append(el("h2", {}, d.name));
-    const meta = Object.entries(d.meta || {}).filter(([, v]) => v !== null && v !== undefined && typeof v !== "object" && k !== "library_id").map(([k, v]) => DP_META[k] ? dpT(DP_META[k]) + (k === "note" ? dpT(String(v)) : v) : `${k}=${v}`).join(" · ");
+    const meta = Object.entries(d.meta || {}).filter(([k, v]) => v !== null && v !== undefined && typeof v !== "object" && k !== "library_id").map(([k, v]) => DP_META[k] ? dpT(DP_META[k]) + (k === "note" ? dpT(String(v)) : v) : `${k}=${v}`).join(" · ");
     if (meta) out.append(el("p", { class: "small" }, meta));
     const gs = (d.meta || {}).generator_settings;
     if (gs && typeof gs === "object") {          // 生成器数据：完整的生成参数（过程、故障）醒目列出

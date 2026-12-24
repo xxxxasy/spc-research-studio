@@ -17,7 +17,8 @@ function qSection(out, title, open = true) {
   return box;
 }
 
-// 轴与刻度
+// 轴与刻度。QW：图的坐标宽度；六合图里每张只占半栏，用窄的坐标画，字才不会缩得看不清
+let QW = 760;
 function qTicks(lo, hi, k = 5) {
   if (!(hi > lo)) { hi = lo + 1; lo -= 1; }
   const raw = (hi - lo) / k, p = 10 ** Math.floor(Math.log10(raw)), m = raw / p;
@@ -26,15 +27,15 @@ function qTicks(lo, hi, k = 5) {
   for (let v = a; v <= hi + step * 1e-6; v += step) out.push(+v.toPrecision(12));
   return out;
 }
-function qFrame(W, H, L, R, T, B, xlo, xhi, ylo, yhi, { xlab, ylab, xticks = true } = {}) {
+function qFrame(W, H, L, R, T, B, xlo, xhi, ylo, yhi, { xlab, ylab, xticks = true, yticks = true } = {}) {
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   const X = v => L + (W - L - R) * (v - xlo) / ((xhi - xlo) || 1), Y = v => T + (H - T - B) * (1 - (v - ylo) / ((yhi - ylo) || 1));
   svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
-  qTicks(ylo, yhi, 4).forEach(v => {
+  if (yticks) qTicks(ylo, yhi, 4).forEach(v => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
     const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = String(+v.toPrecision(4)); svg.append(t);
   });
-  if (xticks) qTicks(xlo, xhi, 6).forEach(v => {
+  if (xticks) qTicks(xlo, xhi, W < 600 ? 4 : 6).forEach(v => {
     const t = svgEl("text", { x: X(v), y: H - B + 14, "text-anchor": "middle" }); t.textContent = String(+v.toPrecision(4)); svg.append(t);
   });
   if (xlab) { const t = svgEl("text", { x: (L + W - R) / 2, y: H - 3, "text-anchor": "middle", class: "lbl" }); t.textContent = xlab; svg.append(t); }
@@ -50,7 +51,7 @@ const qPath = (xs, ys, X, Y) => {
 
 // 控制图：values、cl（数或数组）、ucl / lcl（数组，可随子组大小变化）、flags（超限点下标）
 function qControlChart(c, { height = 200, ylab, first = 1 } = {}) {
-  const n = c.values.length, W = 760, H = height, L = 56, R = 64, T = 12, B = 28;
+  const n = c.values.length, W = QW, H = height, L = 56, R = QW < 600 ? 88 : 72, T = 12, B = 28;
   const cl = qArr(c.cl, n), ucl = qArr(c.ucl, n), lcl = qArr(c.lcl, n);
   const all = [...c.values, ...ucl, ...lcl].filter(v => v !== null && Number.isFinite(v));
   let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.06 || 1; lo -= pad; hi += pad;
@@ -138,7 +139,7 @@ function renderNonnormal(r, out) {
 
 // ---------------------------------------------------------------- 能力六合图
 function qLastSub(last) {
-  const W = 760, H = 200, L = 56, R = 12, T = 12, B = 28;
+  const W = QW, H = 200, L = 56, R = 12, T = 12, B = 28;
   const all = last.values.flat().filter(Number.isFinite);
   let lo = Math.min(...all), hi = Math.max(...all); const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
   const i0 = last.index[0], i1 = last.index[last.index.length - 1];
@@ -152,10 +153,10 @@ function qLastSub(last) {
   return svg;
 }
 function qCapPlot(cp) {
-  const W = 760, H = 150, L = 90, R = 16, T = 18, B = 26;
+  const W = QW, H = 150, L = QW < 600 ? 50 : 90, R = 16, T = 18, B = 26;
   const sp = cp.spec, vals = [...cp.within, ...cp.overall, sp.lsl, sp.usl, sp.target].filter(v => v !== null && v !== undefined && Number.isFinite(v));
   let lo = Math.min(...vals), hi = Math.max(...vals); const pad = (hi - lo) * 0.08 || 1; lo -= pad; hi += pad;
-  const { svg, X } = qFrame(W, H, L, R, T, B, lo, hi, 0, 3);
+  const { svg, X } = qFrame(W, H, L, R, T, B, lo, hi, 0, 3, { yticks: false });
   [["组内", cp.within, 1, color(1)], ["整体", cp.overall, 2, color(2)], ["规格", [sp.lsl, sp.usl], 3, "var(--bad)"]].forEach(([nm, iv, row, col]) => {
     const y = T + (H - T - B) * (row - 0.5) / 3;
     const t = svgEl("text", { x: L - 8, y: y + 4, "text-anchor": "end", class: "lbl" }); t.textContent = nm; svg.append(t);
@@ -173,12 +174,15 @@ function renderSixpack(r, out) {
   const grid = el("div", { class: "sixpack" });
   grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:8px";
   const name = { I: "单值图（I）", Xbar: "X̄ 图", MR: "移动极差图（MR）", R: "极差图（R）", S: "标准差图（S）" };
+  QW = 440; PLOT_W = 440;
+  try {
   grid.append(figure(`① ${name[top.kind]}`, qControlChart(top, { ylab: top.kind === "I" ? "值" : "子组均值" })));
   grid.append(figure(`② ${name[bot.kind]}`, qControlChart(bot, { ylab: bot.kind })));
   grid.append(figure(`③ ${en ? "Last 25 subgroups" : "最后 25 个子组"}`, qLastSub(r.last)));
   grid.append(figure(`④ ${en ? "Capability histogram" : "能力直方图（组内 / 整体正态曲线）"}`, histPlot(c.histogram, c.spec)));
   grid.append(figure(`⑤ ${en ? "Normal probability plot" : "正态概率图"}${r.normality ? `（AD = ${fmt(r.normality.A2, 3)}，p = ${fmt(r.normality.p, 3)}）` : ""}`, probPlot(r.probplot)));
   grid.append(figure(`⑥ ${en ? "Capability plot" : "能力图（±3σ 区间与规格）"}`, qCapPlot(r.capplot)));
+  } finally { QW = 760; PLOT_W = 760; }
   out.append(grid);
   const w = c.within, o = c.overall;
   out.append(table(["", "组内", "整体"], [
