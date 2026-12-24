@@ -723,4 +723,5 @@ document.addEventListener("langchange", () => {
   if ($("simDsSettings")) simDsRefresh();
   dpRender();
   if (typeof libRender === "function" && $("libNote")) libRender();
+  if (previewId && $("dsPreview") && $("dsPreview").firstChild) preview(previewId);   // 预览里的说明和结构图示有中英两份，用新语言重画
 });

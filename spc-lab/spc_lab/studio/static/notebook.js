@@ -137,7 +137,8 @@
       const imp = btn("导入文献文件", "", "Zotero 导出的 CSL JSON、RIS 或 BibTeX");
       imp.onclick = () => pickFile(".json,.ris,.bib,.txt", async (f) => {
         try { const r = await post("/api/notebook/import_refs", { text: await f.text() });
-          await reload(); render(); flash(`${T("找到")} ${r.found}：${T("新增")} ${r.added}，${T("更新")} ${r.updated}${r.skipped ? `，${T("跳过")} ${r.skipped}` : ""}`); }
+          await reload();
+          S.note = `${T("找到")} ${r.found}：${T("新增")} ${r.added}，${T("更新")} ${r.updated}${r.skipped ? `，${T("跳过")} ${r.skipped}` : ""}`; render(); }   // render 会换掉整个列表：提示先存着，画完再写上
         catch (e) { flash(e.message, true); }
       });
       const bib = btn("导出 BibTeX");
@@ -150,6 +151,7 @@
     const list = el("div", { class: "nblist", "data-noi18n": "" });
     const listMsg = el("div", { class: "msg" });
     left.append(q, listMsg, list);
+    if (S.note) { setMsg(listMsg, S.note); S.note = ""; }
     function flash(t, err) { setMsg(listMsg, t, err); }
     function drawList() {
       list.innerHTML = "";
@@ -183,15 +185,15 @@
              log: "还没有实验记录。每做一次模拟或实证，记下设置、种子、代码版本和结果。" }[kind] || "";
   }
   function subtitle(e) {
-    if (e.kind === "plan") return `v${e.version} · ${e.plan_kind === "causal" ? "因果效应路线" : "通用 SPC 路线"} · ${e.updated}`;
-    if (e.kind === "paper") return [e.author && e.author.split(";")[0] + (e.author.includes(";") ? " 等" : ""), e.year, e.venue].filter(Boolean).join(" · ");
+    if (e.kind === "plan") return `v${e.version} · ${T(e.plan_kind === "causal" ? "因果效应路线" : "通用 SPC 路线")} · ${e.updated}`;
+    if (e.kind === "paper") return [e.author && e.author.split(";")[0] + (e.author.includes(";") ? zhEn(" 等", " et al.") : ""), e.year, e.venue].filter(Boolean).join(" · ");
     if (e.kind === "log") return [e.date, e.tags].filter(Boolean).join(" · ") || e.updated;
     return e.updated || "";
   }
   function tagOf(e) {
-    if (e.kind === "plan") return el("span", { class: "tag " + (e.frozen ? "" : "amber") }, e.frozen ? "规格已冻结" : `草稿 · 待补 ${e.issues.length}`);
-    if (e.kind === "paper") return el("span", { class: "tag " + ({ 待读: "amber", 阅读中: "blue", 已阅读: "" }[e.status] || "") }, e.status);
-    if (e.kind === "log") return el("span", { class: "tag " + ({ 计划: "amber", 进行中: "blue", 已完成: "", 已放弃: "gray" }[e.status] || "") }, e.status);
+    if (e.kind === "plan") return el("span", { class: "tag " + (e.frozen ? "" : "amber") }, T(e.frozen ? "规格已冻结" : `草稿 · 待补 ${e.issues.length}`));
+    if (e.kind === "paper") return el("span", { class: "tag " + ({ 待读: "amber", 阅读中: "blue", 已阅读: "" }[e.status] || "") }, T(e.status));
+    if (e.kind === "log") return el("span", { class: "tag " + ({ 计划: "amber", 进行中: "blue", 已完成: "", 已放弃: "gray" }[e.status] || "") }, T(e.status));
     return null;
   }
   function newEntry(kind) {
@@ -223,9 +225,10 @@
       try {
         const { entry, reason } = get();
         const r = await post("/api/notebook/save", { entry, reason });
+        const sameVer = e.kind === "plan" && !e._new && r.entry.version === e.version;   // 内容没改时后端不加新版本
         await reload();
         S.current = e.kind === "plan" ? (await post("/api/notebook/get", { id: r.entry.id })).entry : r.entry;
-        render(); setMsg($("nbEditMsg") || msg, "已保存");
+        render(); setMsg($("nbEditMsg") || msg, sameVer ? "已保存（内容和上一版相同，版本号不变）" : "已保存");
       } catch (err) { setMsg(msg, err.message, true); }
       save.disabled = false;
     };
@@ -480,7 +483,7 @@
         const r = el("div", { class: "nbtask" + (t.done ? " done" : "") });
         const c = el("input", { type: "checkbox" }); c.checked = t.done;
         c.onchange = async () => { try { await post("/api/notebook/save", { entry: { ...t, done: c.checked } }); await reload(); render(); } catch (e) { setMsg(tmsg, e.message, true); } };
-        const txt = el("span", { class: "nbtasktext", "data-noi18n": "" }, t.text);
+        const txt = el("span", { class: "nbtasktext", "data-noi18n": "" }, /^R\d /.test(t.text) ? T(t.text) : t.text);   // R0–R8 是内置清单，有英文；自己写的待办原样显示
         r.append(c, txt);
         if (t.priority === "优先") r.append(el("span", { class: "tag amber" }, "优先"));
         if (t.due) r.append(el("span", { class: "tag " + (!t.done && t.due < today() ? "purple" : "gray") }, t.due));
