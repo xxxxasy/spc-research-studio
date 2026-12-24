@@ -69,6 +69,8 @@ def test_shared_result_widgets(ui):
         except AssertionError:
             row(ui, "F0084", "点“用内置数据试一下”", "画出控制图", False, t.locator("#ccMsg, .msg.err").all_inner_texts()[:2].__str__())
 
+    open_settings(ui)   # 试算出了结果，设置栏和页首说明都收起了：点“改设置”打开
+    page.wait_for_timeout(500)
     # 页首说明（F0061）
     exp = t.locator("details").filter(has=page.locator("summary", has_text="这是做什么的")).first
     if exp.count():
