@@ -835,6 +835,100 @@ class Shutdown:
                 self.done.set()
 
 
+STOP_SIGNALS = tuple(s for s in (getattr(signal, "SIGTERM", None), getattr(signal, "SIGHUP", None)) if s is not None)
+_KEEP: List[Any] = []
+STOP_GRACE = 3.0   # 收到 --stop 后，等窗口自己关掉的最长秒数；超过就收尾后直接结束进程
+
+
+def watch_stop_signals(stop: threading.Event, shutdown: Callable[..., None], done: Optional[threading.Event] = None,
+                       grace: float = STOP_GRACE, exit_fn: Optional[Callable[[int], None]] = None) -> Callable[[], None]:
+    """--stop（SIGTERM）和关掉终端（SIGHUP）时退出，几秒内一定结束。返回撤销用的函数。
+
+    Python 的信号处理函数只在主线程回到 Python 代码时才运行。独立窗口开着时主线程一直在系统的界面循环里，
+    信号要等十几秒（Mac 安装包测试 Q3：16 秒）；“还有没保存的内容”确认框开着时更是一直等用户点，--stop 关不掉（Q2）。
+    所以用 signal.set_wakeup_fd 让信号一到就写进一个本地 socket，另开一个线程读它：先通知窗口关闭（stop），
+    grace 秒内正常收尾（done）没做完，就自己收尾（shutdown）后直接结束进程。必须在主线程里调用；Windows 上只设普通的处理函数。"""
+    exit_fn = exit_fn or os._exit
+
+    def _on_signal(signum, frame):
+        stop.set()
+
+    old = {}
+    for sig in STOP_SIGNALS:
+        try:
+            old[sig] = signal.signal(sig, _on_signal)
+        except (ValueError, OSError):
+            pass
+    if os.name != "posix" or not old:
+        def undo_plain() -> None:
+            for sig, h in old.items():
+                try:
+                    signal.signal(sig, h)
+                except (ValueError, OSError, TypeError):
+                    pass
+        return undo_plain
+    import socket
+    r, w = socket.socketpair()
+    w.setblocking(False)
+    _KEEP.append((r, w))   # 留住两端：socket 对象被回收就会关掉，信号写不进来
+    try:
+        old_fd = signal.set_wakeup_fd(w.fileno(), warn_on_full_buffer=False)
+    except (ValueError, OSError) as e:
+        log.warning("没能装上结束信号的监听：%s", e)
+        r.close()
+        w.close()
+        old_fd = None
+    wanted = {int(s) for s in STOP_SIGNALS}
+    undone = threading.Event()
+
+    def reader() -> None:
+        try:
+            while True:
+                data = r.recv(64)
+                if not data or undone.is_set():
+                    return
+                if wanted & set(data):
+                    break
+        except OSError:
+            return
+        stop.set()
+        log.info("收到结束请求，正在退出")
+        if done is not None:
+            if done.wait(grace):
+                return   # 窗口按时关掉了，main 已正常收尾
+        else:
+            time.sleep(grace)
+        if undone.is_set():
+            return
+        try:
+            shutdown("（窗口没有及时关闭，直接结束）")
+        except Exception:
+            log.exception("收尾时出错")
+        logging.shutdown()
+        exit_fn(0)
+
+    if old_fd is not None:
+        threading.Thread(target=reader, name="spc-stop-signal", daemon=True).start()
+
+    def undo() -> None:
+        undone.set()
+        if old_fd is not None:
+            try:
+                signal.set_wakeup_fd(old_fd)
+            except (ValueError, OSError):
+                pass
+            try:
+                w.send(b"\0")
+            except OSError:
+                pass
+        for sig, h in old.items():
+            try:
+                signal.signal(sig, h)
+            except (ValueError, OSError, TypeError):
+                pass
+    return undo
+
+
 _TERM_CALLBACKS: List[Callable[[], None]] = []
 _TERM_OBSERVER: List[Any] = []
 
@@ -984,16 +1078,7 @@ def main(argv: Optional[list] = None) -> int:
 
     stop = threading.Event()
     shutdown = Shutdown(httpd, token)
-
-    def _on_signal(signum, frame):   # 结束进程（--stop、Ctrl+C）时正常收尾
-        stop.set()
-
-    for sig in (signal.SIGTERM, getattr(signal, "SIGHUP", None)):
-        if sig is not None:
-            try:
-                signal.signal(sig, _on_signal)
-            except (ValueError, OSError):
-                pass
+    watch_stop_signals(stop, shutdown.run, shutdown.done)   # --stop、关掉终端：几秒内一定结束（窗口关不掉时也是）
     if prefer_window:
         on_app_terminate(shutdown.run)       # Mac 上 Command-Q / 程序坞“退出”：系统结束进程前收尾
     try:
