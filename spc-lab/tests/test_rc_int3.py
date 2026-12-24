@@ -432,5 +432,51 @@ class CcLag1LabelSubgroups(unittest.TestCase):
         self.assertIn('${sub ? "子组均值" : "数据"}有明显自相关', cc)
 
 
+# ---------------------------------------------------------------- B17 g4 F0874（复跑后）：自动填入调 insertFilled 时没传提示框，“已保存”根本没写
+class PaperAutofillSavedMessage(unittest.TestCase):
+    def test_insert_filled_defaults_to_tools_slot(self):
+        src = extract("paper.js", "function insertFilled(")
+        self.assertIn('slot: "tools"', src)
+
+
+# ---------------------------------------------------------------- B18 g2（复跑后）：判异规则参数填了非数字时，在控 ARL₀ 的实时估计抛出未捕获的异常
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class CcRuleArlUncaught(unittest.TestCase):
+    def test_update_arl_catches_bad_rule_param(self):
+        js = r"""
+const box = { textContent: "" };
+const $ = (id) => id === "ccArl" ? box : null;
+const CC = { arlSeq: 0 };
+const T_ = (zh, en) => zh;
+function rulesRequest() { const e = new Error("判异规则 1 的参数 k 须为数字"); throw e; }
+async function post() { throw new Error("不该发请求"); }
+function arlText(a) { return "x"; }
+""" + extract("cc.js", "async function updateArl(") + r"""
+updateArl().then(() => console.log(JSON.stringify({ ok: true, text: box.textContent })), (e) => console.log(JSON.stringify({ ok: false, err: String(e) })));
+"""
+        r = run(js)
+        self.assertTrue(r["ok"], r)
+        self.assertIn("须为数字", r["text"])
+
+
+# ---------------------------------------------------------------- B6 补（复跑后 F0327 仍失败）：数字框里敲字母时浏览器可能不发 input 事件，只在离开时发 change
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class ReproNumberFieldsMarkedOnChange(unittest.TestCase):
+    def test_change_event_marks(self):
+        js = r"""
+function tr(s) { return s; } function reproDirty() {}
+const attrs = {}, ls = {};
+const inp = { type: "number", tagName: "INPUT", value: "", title: "", dataset: {}, validity: { badInput: false },
+  classList: { toggle() {} }, setAttribute(k, v) { attrs[k] = String(v); }, removeAttribute(k) { delete attrs[k]; },
+  addEventListener(t, f) { (ls[t] = ls[t] || []).push(f); } };
+""" + extract("repro.js", "function reproNum(") + "\n" + extract("repro.js", "function reproMark(") + "\n" + extract("repro.js", "function reproBind(") + r"""
+reproBind(inp, { L: 3 }, "L", "num");
+inp.value = ""; inp.validity.badInput = true;
+(ls.change || []).forEach(f => f());
+console.log(JSON.stringify({ mark: attrs["aria-invalid"] || null }));
+"""
+        self.assertEqual(run(js), {"mark": "true"})
+
+
 if __name__ == "__main__":
     unittest.main()
