@@ -726,7 +726,8 @@ function methodShowGenerated(res) {
   }
   if (res.raw && !ok) { const det = el("details"); det.append(el("summary", {}, "AI 的原始回复"), el("div", { class: "method-latex" }, res.raw)); out.append(det); }
   if (res.validation) { methodRenderValidation(res.validation, $("methodValOut")); if (typeof ResultState !== "undefined") ResultState.fresh("methodVal"); }
-  const act = el("div", { class: "method-actions" });
+  // rs-result：让 resultstate.js 认出这是一份结果，改了“一句话说明”或“给 AI 的说明”后草稿标“旧结果”（g2 H058）
+  const act = el("div", { class: "method-actions rs-result" });
   const sv = el("button", { class: "primary" }, "确认，保存到控制图库"); sv.onclick = methodSave;
   const sw = el("button", {}, "保存并去做 ARL₀ 校准"); sw.onclick = methodSaveAndSweep;
   const again = el("button", { class: "btn-small" }, "按我的修改重新生成"); again.onclick = methodAiGenerate;
@@ -935,7 +936,8 @@ function methodRenderUploadResult(res, out) {
     const s = res.sent;
     out.append(el("p", { class: "small" }, s.whole ? `文件较短，整份（${s.chars.toLocaleString()} 字，约 ${s.est_tokens.toLocaleString()} token）交给 AI。`
       : `只把和统计量定义有关的 ${s.sections.length} 段（${s.chars.toLocaleString()} 字，约 ${s.est_tokens.toLocaleString()} token；全文 ${s.total_chars.toLocaleString()} 字）交给 AI；同样的内容再按一次不再花 token。`));
-    if (!s.whole && s.sections.length) {
+    // 整份发送时也列出各段（以前只在挑段发送时列，短文件看不到“发送了哪些部分”，g2 F0289）
+    if (Array.isArray(s.sections) && s.sections.length) {
       const det = el("details"); det.append(el("summary", {}, "发送了哪些部分"));
       det.append(table(["章节", "页", "原字数", "发送字数"], s.sections.map(x => [x.title + (x.truncated ? "（截断）" : ""), x.page, x.chars, x.sent_chars]), { left: 1 }));
       out.append(det);

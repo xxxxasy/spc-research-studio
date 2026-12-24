@@ -163,7 +163,9 @@ function scheduleArl() {
 }
 async function updateArl() {
   const box = $("ccArl"); if (!box) return;
-  const rq = rulesRequest();
+  // 规则参数框里填了不是数字的东西：在这里写明，不抛出未捕获的异常（画图时同样的报错会贴到那个框旁）
+  let rq;
+  try { rq = rulesRequest(); } catch (e) { CC.arlSeq++; box.textContent = e.message; return; }
   if (Array.isArray(rq.rules) && !rq.rules.length) { box.textContent = T_("至少勾选 1 条规则。", "Tick at least one rule."); return; }
   const seq = ++CC.arlSeq;
   box.textContent = T_("正在估计在控 ARL₀……", "Estimating the in-control ARL₀…");

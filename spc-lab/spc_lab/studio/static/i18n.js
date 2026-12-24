@@ -2222,6 +2222,8 @@ Object.assign(I18N_DICT, {
   "模拟过程": "Simulated process",
   "正在训练网络并校准控制限…": "Training the network and calibrating the control limit…",
   "（训练约 {s} 秒，校准另需一些时间）": "(training about {s} s; calibration takes a little longer)",
+  "自定义结构": "Custom network", "（{n} 层，窗口 {w}）": " ({n} layers, window {w})",
+  "训练数据：模拟过程": "training data: simulated process", "训练数据：": "training data: ",
   "残差连接": "Residual connection",
   "残差连接只能连到网络里的层（不能连到自动输出层）。": "A residual connection can only end at a layer of the network, not at the automatic output layer.",
   "残差连接已到上限（16 条）。": "The residual-connection limit (16) is reached.",

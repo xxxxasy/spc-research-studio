@@ -516,6 +516,7 @@ function msaInit() {
   msaShow();
   document.addEventListener("pageshown", e => {
     if (e.detail.name !== "msa" || !e.detail.first) return;
+    if ($("msaDs").dataset.picked) return;   // 从数据页“用它分析…”过来时已经选好了数据集，不换成示例
     const d = DATASETS.find(x => /三变量/.test(x.name));
     if (d) { $("msaDs").value = d.id; $("msaDs").dispatchEvent(new Event("change", { bubbles: true })); }
   });

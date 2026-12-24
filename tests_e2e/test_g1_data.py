@@ -633,7 +633,16 @@ def test_dataset_list_preview_transform(ui):
     data_row(ui, "E2E-g1-整理").get_by_role("combobox", name="用它分析").select_option(label="数据体检（本页）")
     hb = page.locator("#healthBox")
     got = wait_text(hb, "体检完成", 30)
-    row(ui, "F0163", "“用它分析…”选“数据体检（本页）”", "滚到本页下面的数据体检并立即体检这份数据", "体检完成" in got and in_viewport(hb), got[:80])
+    seen = False
+    for _ in range(12):   # 页面是平滑滚动过去的：体检结果可能先出来，最多再等 3 秒滚到位
+        seen = in_viewport(hb)
+        if seen:
+            break
+        page.wait_for_timeout(250)
+    pos = hb.evaluate("e => ({ top: Math.round(e.getBoundingClientRect().top), h: innerHeight, y: Math.round(scrollY) })")
+    msg = re.search(r"体检完成[^\n]*", got)
+    row(ui, "F0163", "“用它分析…”选“数据体检（本页）”", "滚到本页下面的数据体检并立即体检这份数据", "体检完成" in got and seen,
+        f"{msg.group(0) if msg else got[:80]}；体检面板顶 {pos['top']} px，窗口高 {pos['h']}，页面滚动 {pos['y']}")
     # 删除别的页正在用的数据集（通用测试）
     from g1_support import go_page
     from helpers import reveal as _rv2

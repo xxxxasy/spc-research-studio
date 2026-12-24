@@ -354,7 +354,8 @@ function uxCardPick(sel) {
       c.onclick = () => { sel.value = o.value; sel.dispatchEvent(new Event("change", { bubbles: true })); toggle(false); }; grid.append(c); shown++; });
     if (!shown) grid.append(el("div", { class: "uxpalnone" }, "没有找到匹配的项目"));
   };
-  const toggle = (open) => { pane.classList.toggle("hidden", !open); cur.setAttribute("aria-expanded", open ? "true" : "false"); if (open) { drawChips(); drawGrid(); uxFitPane(cur, pane); q.focus(); } };
+  // 每次打开都从空搜索、“全部”开始：上次的搜索词留着时，点“全部”也只列出和旧词匹配的几组（g1 F0082）
+  const toggle = (open) => { pane.classList.toggle("hidden", !open); cur.setAttribute("aria-expanded", open ? "true" : "false"); if (open) { q.value = ""; group = ""; drawChips(); drawGrid(); uxFitPane(cur, pane); q.focus(); } };
   cur.onclick = () => toggle(pane.classList.contains("hidden"));
   q.addEventListener("input", drawGrid);
   q.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); toggle(false); cur.focus(); }

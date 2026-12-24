@@ -350,6 +350,8 @@ function dpImportNotice(d, lib) {
   const msg = $("impMsg");
   if (msg && msg.parentNode) msg.parentNode.insertBefore(box, msg.nextSibling);
   dpSaveNoteStyle();
+  // 自动保存（或已有相同的一份）时，导入接口不带“我的数据集”的条目：重读列表，下方的表才出现这一份（Mac 安装包测试问题 2）
+  if (lib.saved && typeof libRefresh === "function") libRefresh();
 }
 function dpSaveNoteStyle() {
   if (typeof document === "undefined" || document.getElementById("dpSaveNoteStyle")) return;
@@ -419,6 +421,7 @@ function useDataset(id, page) {
   if (page === "health") { dpHealth(id); return; }
   const sec = document.getElementById("tab-" + page);
   (sec ? sec.querySelectorAll("select[data-ds]") : []).forEach(sel => {
+    if ([...sel.options].some(o => o.value === id)) sel.dataset.picked = "1";   // 记下是用户选的：目标页第一次打开时不换成示例
     if ([...sel.options].some(o => o.value === id) && sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event("change", { bubbles: true })); }
   });
   goPage(page);
