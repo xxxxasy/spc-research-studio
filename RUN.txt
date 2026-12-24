@@ -1,0 +1,5 @@
+run 8 (id 51629509884)
+sha 02afe9e1cb326032e54c0164e09877c01e7cea3a
+ref claude/acceptance-mac
+event push
+exit 0
