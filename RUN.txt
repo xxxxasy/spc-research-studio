@@ -1,0 +1,5 @@
+run 120 (id 51617467533)
+sha b8a6ca3121e67371683124e6aefca94243a6c51c
+ref claude/acceptance-ui-g2
+event push
+pytest exit 1
