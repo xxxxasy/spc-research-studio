@@ -210,5 +210,36 @@ console.log(JSON.stringify(out));
         self.assertEqual(r["textBad"], "true")
 
 
+# ---------------------------------------------------------------- B7 g1 H317：每画一次结果，智能解读就在 document 上多挂一个 langchange 监听器
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class InsightLangListeners(unittest.TestCase):
+    def test_listener_count_does_not_grow(self):
+        js = r"""
+let listeners = 0;
+const fired = [];
+const document = { _ls: [], addEventListener(t, f) { if (t === "langchange") { listeners++; this._ls.push(f); } },
+  fire() { this._ls.forEach(f => f()); } };
+""" + extract("common.js", "function onLangWhileConnected(") + r"""
+const boxes = [];
+for (let i = 0; i < 5; i++) {
+  boxes.forEach(b => b.isConnected = false);          // 重画：旧结果从页面上拿掉
+  const b = { isConnected: false, i }; boxes.push(b);
+  onLangWhileConnected(b, () => fired.push(b.i));
+  b.isConnected = true;
+}
+document.fire();
+console.log(JSON.stringify({ listeners, fired }));
+"""
+        r = run(js)
+        self.assertEqual(r["listeners"], 1)
+        self.assertEqual(r["fired"], [4])          # 只重画还在页面上的那一份
+
+    def test_insight_block_uses_it(self):
+        from tests.fix2_js import STATIC
+        src = extract("common.js", "function insightBlock(")
+        self.assertIn("onLangWhileConnected(box", src)
+        self.assertNotIn('document.addEventListener("langchange"', src)
+
+
 if __name__ == "__main__":
     unittest.main()
