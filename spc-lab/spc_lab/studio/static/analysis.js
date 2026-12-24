@@ -143,8 +143,9 @@ function analysisRequest() {
 }
 
 // ---------------------------------------------------------------- 画图
+let PLOT_W = 760;   // 直方图、概率图的坐标宽度（能力六合图里用窄的，见 quality.js）
 function histPlot(hg, spec) {
-  const W = 760, H = 250, L = 24, R = 24, T = 18, B = 24;
+  const W = PLOT_W, H = 250, L = 24, R = 24, T = 18, B = 24;
   const xs = [...hg.edges, ...hg.grid];
   const lo = Math.min(...xs), hi = Math.max(...xs);
   const top = Math.max(...hg.counts, ...hg.within, ...hg.overall) * 1.08 || 1;
@@ -163,13 +164,13 @@ function histPlot(hg, spec) {
     svg.append(svgEl("line", { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: col, "stroke-dasharray": "6 3" }));
     const t = svgEl("text", { x: X(v), y: T - 2, "text-anchor": "middle" }); t.textContent = name; svg.append(t);
   });
-  roundTicks(lo, hi, 7).forEach(([v, s]) => { const t = svgEl("text", { x: X(v), y: H - 6, "text-anchor": "middle" }); t.textContent = s; svg.append(t); });
+  roundTicks(lo, hi, W < 600 ? 4 : 7).forEach(([v, s]) => { const t = svgEl("text", { x: X(v), y: H - 6, "text-anchor": "middle" }); t.textContent = s; svg.append(t); });
   svg.append(svgEl("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "var(--fs-text)", "stroke-width": 1 }));
   return svg;
 }
 
 function probPlot(pl) {
-  const W = 760, H = 260, L = 44, R = 20, T = 10, B = 24;
+  const W = PLOT_W, H = 260, L = 44, R = 20, T = 10, B = 24;
   const ticks = [0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99];
   const qt = { 0.01: -2.326, 0.05: -1.645, 0.25: -0.674, 0.5: 0, 0.75: 0.674, 0.95: 1.645, 0.99: 2.326 };
   const qlo = Math.min(-2.5, ...pl.q), qhi = Math.max(2.5, ...pl.q);
@@ -182,7 +183,7 @@ function probPlot(pl) {
     const t = svgEl("text", { x: L - 4, y: Y(qt[p]) + 4, "text-anchor": "end" }); t.textContent = `${p * 100}%`; svg.append(t); });
   svg.append(svgEl("line", { x1: X(mean + sd * qlo), y1: Y(qlo), x2: X(mean + sd * qhi), y2: Y(qhi), stroke: color(1), "stroke-width": 1.5 }));
   pl.x.forEach((v, i) => svg.append(svgEl("circle", { cx: X(v), cy: Y(pl.q[i]), r: 2.4, fill: color(0) })));
-  roundTicks(xlo, xhi, 7).forEach(([v, s]) => { const t = svgEl("text", { x: X(v), y: H - 6, "text-anchor": "middle" }); t.textContent = s; svg.append(t); });
+  roundTicks(xlo, xhi, W < 600 ? 4 : 7).forEach(([v, s]) => { const t = svgEl("text", { x: X(v), y: H - 6, "text-anchor": "middle" }); t.textContent = s; svg.append(t); });
   return svg;
 }
 

@@ -19,6 +19,7 @@ import sys
 import tempfile
 import time
 import unittest
+import webbrowser  # noqa: F401  先装进来：否则在 sys.modules 被临时替换时才第一次导入，换回去后同名模块会有两份，下面的替换就落空了
 from pathlib import Path
 from unittest import mock
 
@@ -263,10 +264,6 @@ class S2DesktopTests(unittest.TestCase):
             w.url = "https://attacker.example/phish"
             nav()
             self.assertEqual(w.loaded, ["http://127.0.0.1:18765/"])
-            for _ in range(200):   # 外链在另一个线程里打开，等它一下（最多 2 秒）
-                if opened:
-                    break
-                time.sleep(0.01)
             self.assertEqual(opened, ["https://attacker.example/phish"])   # 外链交给系统浏览器
             w.url = "file:///etc/passwd"
             nav()

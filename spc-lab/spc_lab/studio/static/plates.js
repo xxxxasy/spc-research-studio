@@ -186,6 +186,8 @@ const Plates = (() => {
       const lim = name !== "CL";
       line(svg, X(v), TT - 6, X(v), Y(0), lim ? { stroke: "var(--fs-limit)", "stroke-dasharray": "7 4", "stroke-width": 1.3 } : { stroke: "var(--fs-center)", "stroke-width": 1 });
       if (!lim && tight && !(away && gap > 76)) return;
+      // 中心线紧挨着一条控制限（下限为 0 的图常见）：字会压在一起，同样不写
+      if (!lim && ((Number.isFinite(lcl) && X(cl) - X(lcl) < 118) || (Number.isFinite(ucl) && X(ucl) - X(cl) < 118)) && !(away && gap > 76)) return;
       const t = text(svg, { x: away && lim ? X(v) + (name === "LCL" ? 4 : -4) : anchor === "start" ? Math.max(L, X(v) - 6) : anchor === "end" ? Math.min(W - R, X(v) + 6) : X(v), y: TT - 12, "text-anchor": anchor, class: "lbl" }, `${name} ${fmtRes(v, res, 3)}`);
       t.style.fill = lim ? "var(--fs-limit)" : "var(--fs-text)";
     });

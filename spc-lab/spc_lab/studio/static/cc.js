@@ -460,14 +460,15 @@ function runPlot(r, opts = {}) {
 }
 
 function paretoPlot(r) {
-  const W = 760, H = 296, L = 62, R = 58, T = 14, B = 80, bars = r.bars, n = bars.length;
+  const W = 760, H = 296, L = 62, R = 66, T = 14, B = 64, bars = r.bars, n = bars.length;
   const top = r.total;
   const X = i => L + (W - L - R) * i / n, bw = (W - L - R) / n, Y = v => T + (H - T - B) * (1 - v / top), Yp = v => T + (H - T - B) * (1 - v / 100);
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
+  // 左轴是频数：刻度取整数，不写 93.75 这种数
+  (typeof Plates !== "undefined" ? Plates.ticks(0, top, 5) : [0, top / 2, top]).forEach(v => svgText(svg, { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }, fmt(v, 3)));
   [0, 0.25, 0.5, 0.75, 1].forEach(f => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(top * f), y2: Y(top * f), stroke: "#eef2ef" }));
-    svgText(svg, { x: L - 5, y: Y(top * f) + 4, "text-anchor": "end" }, fmt(top * f, 3));
     svgText(svg, { x: W - R + 5, y: Yp(100 * f) + 4 }, `${100 * f}%`);
   });
   svg.append(svgEl("line", { x1: L, x2: W - R, y1: Yp(80), y2: Yp(80), stroke: "var(--orange)", "stroke-dasharray": "4 3" }));
@@ -481,7 +482,7 @@ function paretoPlot(r) {
   bars.forEach((b, i) => svg.append(svgEl("circle", { cx: X(i) + bw / 2, cy: Yp(b.cum_pct), r: 2.6, fill: "var(--orange)" })));
   const ym = (T + H - B) / 2;
   svgText(svg, { x: 14, y: ym, "text-anchor": "middle", class: "lbl axis-title", transform: `rotate(-90 14 ${ym})` }, T_("频数", "Count"));
-  svgText(svg, { x: W - 8, y: ym, "text-anchor": "middle", class: "lbl axis-title", transform: `rotate(90 ${W - 8} ${ym})` }, T_("累计百分比", "Cumulative %"));
+  svgText(svg, { x: W - 12, y: ym, "text-anchor": "middle", class: "lbl axis-title", transform: `rotate(90 ${W - 12} ${ym})` }, T_("累计百分比", "Cumulative %"));
   return svg;
 }
 
