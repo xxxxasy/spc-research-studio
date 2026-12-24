@@ -1,0 +1,5 @@
+run 64 (id 51583241662)
+sha ab211ba4cf21fb620d737886f350ced141ce8b81
+ref claude/acceptance-g2
+event push
+pytest exit 1
