@@ -22,6 +22,7 @@ from typing import Any, Dict, Optional
 
 import numpy as np
 
+from .. import detmath as dm
 from .base import Chart, Param
 
 EULER = 0.5772156649015329
@@ -76,6 +77,9 @@ class MLChart(Chart):
     family = "ml"
     min_dim = 1
     chunk = 4000  # 打分时按块计算，控制内存
+    # 训练前把标准化数据四舍五入到 1e-9（见 detmath.round_inputs）。按切分点分组的树模型和用 Adam 训练的网络
+    # 对输入末位的差别很敏感（前者会把本来相同的取值分开，后者会一轮轮放大），所以这两类打开；其余模型不受影响，不改。
+    round_inputs = False
 
     def __init__(self, **params: Any):
         super().__init__(**params)
@@ -134,11 +138,13 @@ class MLChart(Chart):
         X = X[:, None] if X.ndim == 1 else X
         if X.ndim != 2 or X.shape[0] < 20 or not np.all(np.isfinite(X)):
             raise ValueError("训练数据至少需要 20 个完整观测")
-        sd = X.std(axis=0, ddof=1)
+        mu, sd = dm.mean_std0(X)       # 固定求和顺序：各计算机、各 numpy 版本上逐位相同
         if np.any(sd <= 0):
             raise ValueError("训练数据中有变量没有波动")
-        self.mu, self.sd, self.p = X.mean(axis=0), sd, X.shape[1]
+        self.mu, self.sd, self.p = mu, sd, X.shape[1]
         Z = (X - self.mu) / self.sd
+        if self.round_inputs:
+            Z = dm.round_inputs(Z)
         self._train(Z, np.random.default_rng(self.seed))
         s = self._train_scores(Z)
         self.z0 = float(np.mean(s))
@@ -278,6 +284,7 @@ class IsolationForestChart(MLChart):
         Param("n_trees", 100, "树的数量", kind="int", lo=10, hi=500),
         Param("subsample", 256, "每棵树的子样本量 ψ", kind="int", lo=8, hi=2048),
     ) + _common(500, 5000)
+    round_inputs = True
 
     def _train(self, Z, rng):
         m, p = Z.shape
@@ -323,7 +330,7 @@ class IsolationForestChart(MLChart):
     def path_lengths(self, U: np.ndarray) -> np.ndarray:
         """每个观测在每棵树上的路径长度（含叶节点修正 c(size)），形状 n×树数。"""
         n, p = U.shape
-        flat = np.ascontiguousarray(U).ravel()
+        flat = np.ascontiguousarray(dm.round_inputs(U)).ravel()   # 与训练时一样四舍五入到 1e-9，相同的取值落到同一侧
         base = (np.arange(n) * p)[:, None]
         node = np.broadcast_to(self.roots, (n, self.roots.size)).copy()
         depth = np.zeros(node.shape)
@@ -431,8 +438,13 @@ class AutoencoderChart(MLChart):
         Param("lr", 0.01, "学习率", lo=0.0, hi=1.0, lo_open=True),
         Param("weight_decay", 1e-4, "权重衰减（L2）", lo=0.0, hi=1.0),
     ) + _common(500, 5000)
+    round_inputs = True
 
-    def _forward(self, U):
+    def _forward(self, U, exact: bool = False):
+        """exact = True（训练时）用与计算机无关的矩阵乘和 tanh（spc_lab/detmath.py），打分时用快速的矩阵乘。"""
+        if exact:
+            H = dm.tanh(dm.mm(U, self.W1) + self.b1)
+            return H, dm.mm(H, self.W2) + self.b2
         H = np.tanh(U @ self.W1 + self.b1)
         return H, H @ self.W2 + self.b2
 
@@ -443,29 +455,38 @@ class AutoencoderChart(MLChart):
         q = self.bottleneck or max(1, p // 2)
         if q >= p:
             raise ValueError("瓶颈宽度须小于变量个数，否则会直接复制输入")
-        params = [rng.normal(0, 1 / math.sqrt(p), (p, q)), np.zeros(q),
-                  rng.normal(0, 1 / math.sqrt(q), (q, p)), np.zeros(p)]
+        # 初始权重四舍五入到 1e-12：正态随机数的极少数尾部取值要用数学库的对数，各计算机末位可能不同
+        params = [dm.round_inputs(rng.normal(0, 1 / math.sqrt(p), (p, q)), 12), np.zeros(q),
+                  dm.round_inputs(rng.normal(0, 1 / math.sqrt(q), (q, p)), 12), np.zeros(p)]
         self.W1, self.b1, self.W2, self.b2 = params
         mom = [np.zeros_like(w) for w in params]
         vel = [np.zeros_like(w) for w in params]
         b1, b2, eps = 0.9, 0.999, 1e-8
+        b1t, b2t = 1.0, 1.0      # β^轮数 用连乘（与计算机无关），不用幂函数
         self.loss = []
         for ep in range(1, self.epochs + 1):
-            loss, grads = self.loss_and_grads(Z)
+            loss, grads = self.loss_and_grads(Z, exact=True)
             self.loss.append(loss)
+            b1t, b2t = b1t * b1, b2t * b2
             for k, (w, gr) in enumerate(zip(params, grads)):
                 mom[k] = b1 * mom[k] + (1 - b1) * gr
                 vel[k] = b2 * vel[k] + (1 - b2) * gr * gr
-                w -= self.lr * (mom[k] / (1 - b1 ** ep)) / (np.sqrt(vel[k] / (1 - b2 ** ep)) + eps)
+                w -= self.lr * (mom[k] / (1 - b1t)) / (np.sqrt(vel[k] / (1 - b2t)) + eps)
 
-    def loss_and_grads(self, Z: np.ndarray):
-        """目标函数 L = mean‖x̂ − x‖² + (wd/2)(‖W₁‖² + ‖W₂‖²) 及其对 (W₁, b₁, W₂, b₂) 的梯度。"""
+    def loss_and_grads(self, Z: np.ndarray, exact: bool = False):
+        """目标函数 L = mean‖x̂ − x‖² + (wd/2)(‖W₁‖² + ‖W₂‖²) 及其对 (W₁, b₁, W₂, b₂) 的梯度。
+        exact = True（训练时）：矩阵乘、tanh 用与计算机无关的实现。"""
         m = Z.shape[0]
-        H, out = self._forward(Z)
+        H, out = self._forward(Z, exact)
         R = out - Z
         wd = self.weight_decay
         loss = float(np.mean(np.sum(R * R, axis=1)) + 0.5 * wd * (np.sum(self.W1 ** 2) + np.sum(self.W2 ** 2)))
         dOut = 2 * R / m
+        if exact:
+            gW2, gb2 = dm.mm_tn(H, dOut), dOut.sum(axis=0)
+            dH = dm.mm(dOut, self.W2.T) * (1 - H * H)
+            gW1, gb1 = dm.mm_tn(Z, dH), dH.sum(axis=0)
+            return loss, [gW1 + wd * self.W1, gb1, gW2 + wd * self.W2, gb2]
         gW2, gb2 = H.T @ dOut, dOut.sum(axis=0)
         dH = dOut @ self.W2.T * (1 - H * H)
         gW1, gb1 = Z.T @ dH, dH.sum(axis=0)

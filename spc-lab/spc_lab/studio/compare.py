@@ -677,6 +677,13 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     oc_idx = np.flatnonzero((lab == 1) & (np.arange(n) >= phase1))
     sigma_inv = np.linalg.inv(np.corrcoef(X[:phase1], rowvar=False)) if p > 1 else None
     xc = (X - mu) / np.sqrt(np.diag(cov)) if p > 1 else None
+    # 给 PCA、机器学习图的标准化数据：均值、标准差用固定顺序的求和（np.cov 用矩阵乘，末位随计算机变）
+    if p > 1:
+        from .. import detmath
+        mu1, sd1_ = detmath.mean_std0(X[:phase1])
+        x_std = (X - mu1) / sd1_
+    else:
+        x_std = None
     # 白化空间 → 标准化空间：xc = Z·Mᵀ，M = D⁻¹L（L 为第一阶段协方差的 Cholesky 因子），M·Mᵀ = 第一阶段相关阵
     if p > 1:
         M = np.linalg.cholesky(cov) / np.sqrt(np.diag(cov))[:, None]
@@ -694,7 +701,10 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         # PCA 要看到原来的相关结构、机器学习图要用真实的第一阶段数据训练：都在标准化空间里做；
         # 其余多元图（T²、MEWMA、MCUSUM 等）对白化仿射不变，单变量图本来就是标准化后的
         use_std = kind != "plain" and p > 1
-        x_in = Z @ M.T if use_std else zx
+        # 标准化数据直接逐元素算（x_std），不经过“白化再还原”（Z·Mᵀ）：两者数学上相同，但后者要做矩阵乘，末位误差随
+        # 计算机的线性代数库而变，还会把取值相同的观测（压力、流量这类只有几个档位的变量）弄成相差 1e-13 的不同值，
+        # 孤立森林等按切分点分组的模型会因此在不同计算机上得到不同结果
+        x_in = x_std if use_std else zx
         x2 = x_in if x_in.ndim == 2 else x_in[:, None]
         train, n_tr = None, phase1
         if kind == "ml":

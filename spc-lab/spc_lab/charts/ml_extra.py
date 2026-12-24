@@ -21,6 +21,7 @@ from typing import Any, Dict, List
 
 import numpy as np
 
+from .. import detmath as dm
 from .base import Param
 from .ml import MLChart, _common, _sqdist
 
@@ -130,6 +131,7 @@ class RandomForestContrastChart(MLChart):
         Param("margin", 0.25, "均匀对照的外扩比例", lo=0.0, hi=3.0),
         Param("ratio", 1.0, "对照样本数 / 在控样本数", lo=0.2, hi=5.0),
     ) + _common(500, 3000)
+    round_inputs = True
 
     def _contrast(self, Z, rng):
         m, p = Z.shape
@@ -171,7 +173,8 @@ class RandomForestContrastChart(MLChart):
         return self._oob.copy()
 
     def _score(self, U):
-        return self.forest.leaf_values(U).mean(axis=1)
+        # 与训练时一样四舍五入到 1e-9：切分点在两个训练取值的正中，末位差别不会让相同的取值落到不同一侧
+        return self.forest.leaf_values(dm.round_inputs(U)).mean(axis=1)
 
 
 class KernelPCAChart(MLChart):
@@ -246,6 +249,7 @@ _ACT = {
     "tanh": (np.tanh, lambda h: 1.0 - h * h),
     "relu": (lambda a: np.maximum(a, 0.0), lambda h: (h > 0).astype(float)),
 }
+_ACT_EXACT = {"tanh": dm.tanh, "relu": _ACT["relu"][0]}   # 训练时用的、与计算机无关的激活函数
 
 
 class MLP:
@@ -256,21 +260,24 @@ class MLP:
         self.params: List[np.ndarray] = []
         for a, b in zip(sizes[:-1], sizes[1:]):
             gain = math.sqrt(2.0 / a) if act == "relu" else 1.0 / math.sqrt(a)
-            self.params += [rng.normal(0, gain, (a, b)), np.zeros(b)]
+            # 初始权重四舍五入到 1e-12（正态随机数的极少数尾部取值要用数学库的对数，各计算机末位可能不同）
+            self.params += [dm.round_inputs(rng.normal(0, gain, (a, b)), 12), np.zeros(b)]
 
-    def forward(self, X):
-        f, _ = _ACT[self.act]
+    def forward(self, X, exact: bool = False):
+        """exact = True（训练时）用与计算机无关的矩阵乘和激活函数（spc_lab/detmath.py），打分时用快速的矩阵乘。"""
+        f = _ACT_EXACT[self.act] if exact else _ACT[self.act][0]
+        mul = dm.mm if exact else np.matmul
         hs = [X]
         L = len(self.params) // 2
         for i in range(L):
-            a = hs[-1] @ self.params[2 * i] + self.params[2 * i + 1]
+            a = mul(hs[-1], self.params[2 * i]) + self.params[2 * i + 1]
             hs.append(a if i == L - 1 else f(a))
         return hs
 
-    def loss_and_grads(self, X, Y, wd: float):
+    def loss_and_grads(self, X, Y, wd: float, exact: bool = False):
         """L = mean_i ‖f(x_i) − y_i‖² + (wd/2)Σ‖W‖²，返回损失和对各参数的梯度。"""
         _, df = _ACT[self.act]
-        hs = self.forward(X)
+        hs = self.forward(X, exact)
         m = X.shape[0]
         R = hs[-1] - Y
         Ws = self.params[0::2]
@@ -279,10 +286,10 @@ class MLP:
         d = 2.0 * R / m
         L = len(Ws)
         for i in range(L - 1, -1, -1):
-            grads[2 * i] = hs[i].T @ d + wd * Ws[i]
+            grads[2 * i] = (dm.mm_tn(hs[i], d) if exact else hs[i].T @ d) + wd * Ws[i]
             grads[2 * i + 1] = d.sum(axis=0)
             if i:
-                d = (d @ Ws[i].T) * df(hs[i])
+                d = (dm.mm(d, Ws[i].T) if exact else d @ Ws[i].T) * df(hs[i])
         return loss, grads
 
     def predict(self, X):
@@ -299,6 +306,7 @@ def adam_fit(net: MLP, X, Y, rng, epochs: int, lr: float, wd: float, batch: int,
     mom = [np.zeros_like(w) for w in net.params]
     vel = [np.zeros_like(w) for w in net.params]
     b1, b2, eps, step = 0.9, 0.999, 1e-8, 0
+    b1t, b2t = 1.0, 1.0      # β^步数 用连乘（与计算机无关），不用幂函数
     hist, vhist = [], []
     best, best_params, wait = math.inf, [w.copy() for w in net.params], 0
     for ep in range(epochs):
@@ -306,13 +314,14 @@ def adam_fit(net: MLP, X, Y, rng, epochs: int, lr: float, wd: float, batch: int,
         tot = 0.0
         for s in range(0, order.size, batch):
             idx = order[s:s + batch]
-            loss, grads = net.loss_and_grads(X[idx], Y[idx], wd)
+            loss, grads = net.loss_and_grads(X[idx], Y[idx], wd, exact=True)
             tot += loss * idx.size
             step += 1
+            b1t, b2t = b1t * b1, b2t * b2
             for k, (w, g) in enumerate(zip(net.params, grads)):
                 mom[k] = b1 * mom[k] + (1 - b1) * g
                 vel[k] = b2 * vel[k] + (1 - b2) * g * g
-                w -= lr * (mom[k] / (1 - b1 ** step)) / (np.sqrt(vel[k] / (1 - b2 ** step)) + eps)
+                w -= lr * (mom[k] / (1 - b1t)) / (np.sqrt(vel[k] / (1 - b2t)) + eps)
         hist.append(tot / max(order.size, 1))
         if nv:
             R = net.predict(X[va]) - Y[va]
@@ -350,6 +359,7 @@ class DeepAutoencoderChart(MLChart):
         Param("weight_decay", 1e-4, "权重衰减（L2）", lo=0.0, hi=1.0),
         Param("patience", 25, "早停耐心（轮）", kind="int", lo=1, hi=1000),
     ) + _common(1000, 5000)
+    round_inputs = True
 
     def _w(self, p: int) -> int:
         return self.window or (1 if p >= 4 else int(math.ceil(4 / p)))

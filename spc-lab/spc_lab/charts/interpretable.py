@@ -21,15 +21,17 @@ from typing import Any, Dict, List
 
 import numpy as np
 
+from .. import detmath as dm
 from .base import Param
 from .ml import AutoencoderChart, MLChart, _common
 
 
 def _adam(params, grads, mom, vel, lr, ep, b1=0.9, b2=0.999, eps=1e-8):
+    c1, c2 = 1 - dm.powi(b1, ep), 1 - dm.powi(b2, ep)    # β^轮数 不经过数学库的幂函数（各计算机末位可能不同）
     for k, (w, gr) in enumerate(zip(params, grads)):
         mom[k] = b1 * mom[k] + (1 - b1) * gr
         vel[k] = b2 * vel[k] + (1 - b2) * gr * gr
-        w -= lr * (mom[k] / (1 - b1 ** ep)) / (np.sqrt(vel[k] / (1 - b2 ** ep)) + eps)
+        w -= lr * (mom[k] / c1) / (np.sqrt(vel[k] / c2) + eps)
 
 
 class _AdditiveScore:
@@ -93,8 +95,8 @@ class SparseAEChart(_AdditiveScore, AutoencoderChart):
         q = self.bottleneck or max(1, p // 2)
         if q >= p:
             raise ValueError("瓶颈宽度须小于变量个数，否则会直接复制输入")
-        params = [rng.normal(0, 1 / math.sqrt(p), (p, q)), np.zeros(q),
-                  rng.normal(0, 1 / math.sqrt(q), (q, p)), np.zeros(p)]
+        params = [dm.round_inputs(rng.normal(0, 1 / math.sqrt(p), (p, q)), 12), np.zeros(q),
+                  dm.round_inputs(rng.normal(0, 1 / math.sqrt(q), (q, p)), 12), np.zeros(p)]
         self.W1, self.b1, self.W2, self.b2 = params
         mom = [np.zeros_like(w) for w in params]
         vel = [np.zeros_like(w) for w in params]
@@ -104,7 +106,7 @@ class SparseAEChart(_AdditiveScore, AutoencoderChart):
         # 惩罚项的次梯度并入 Adam；范数很小的组在后半程直接置 0（近端步），被剪掉的变量从此不再被使用。
         dead = np.zeros(p, dtype=bool)
         for ep in range(1, self.epochs + 1):
-            loss, grads = self.loss_and_grads(Z)
+            loss, grads = self.loss_and_grads(Z, exact=True)
             norms = np.sqrt(np.sum(self.W1 ** 2, axis=1))
             self.loss.append(loss + g * float(np.sum(norms)) + 0.5 * g * float(np.sum(self.W2 ** 2)))
             if g > 0:
@@ -146,14 +148,16 @@ class AttentionPredChart(_AdditiveScore, MLChart):
         Param("lr", 0.02, "学习率", lo=0.0, hi=1.0, lo_open=True),
         Param("weight_decay", 1e-4, "权重衰减（L2）", lo=0.0, hi=1.0),
     ) + _common(500, 5000)
+    round_inputs = True
 
-    def _forward(self, U):
-        """返回注意力 A (n,p,p)、加权项 M、预测 Ŷ。对角线（自己预测自己）被屏蔽。"""
+    def _forward(self, U, exact: bool = False):
+        """返回注意力 A (n,p,p)、加权项 M、预测 Ŷ。对角线（自己预测自己）被屏蔽。
+        exact = True（训练时）：exp 用与计算机无关的实现（spc_lab/detmath.py）。"""
         p = U.shape[1]
         S = self.Ua[None] + self.Va[None] * U[:, None, :]
         S = np.where(self.mask[None], S, -np.inf)
         S = S - np.max(S, axis=2, keepdims=True)
-        E = np.exp(S)
+        E = dm.exp(S) if exact else np.exp(S)
         A = E / np.sum(E, axis=2, keepdims=True)
         M = self.Ba[None] * U[:, None, :]
         Y = np.sum(A * M, axis=2) + self.c[None]
@@ -164,23 +168,23 @@ class AttentionPredChart(_AdditiveScore, MLChart):
         if p < 2:
             raise ValueError("注意力预测器需要至少 2 个变量")
         self.mask = ~np.eye(p, dtype=bool)
-        self.Ua = rng.normal(0, 0.01, (p, p))
-        self.Va = rng.normal(0, 0.01, (p, p))
-        self.Ba = rng.normal(0, 0.1, (p, p))
+        self.Ua = dm.round_inputs(rng.normal(0, 0.01, (p, p)), 12)
+        self.Va = dm.round_inputs(rng.normal(0, 0.01, (p, p)), 12)
+        self.Ba = dm.round_inputs(rng.normal(0, 0.1, (p, p)), 12)
         self.c = np.zeros(p)
         params = [self.Ua, self.Va, self.Ba, self.c]
         mom = [np.zeros_like(w) for w in params]
         vel = [np.zeros_like(w) for w in params]
         self.loss = []
         for ep in range(1, self.epochs + 1):
-            loss, grads = self.loss_and_grads(Z)
+            loss, grads = self.loss_and_grads(Z, exact=True)
             self.loss.append(loss)
             _adam(params, grads, mom, vel, self.lr, ep)
         self._set_scale(Z)
 
-    def loss_and_grads(self, Z):
+    def loss_and_grads(self, Z, exact: bool = False):
         n = Z.shape[0]
-        A, M, Y = self._forward(Z)
+        A, M, Y = self._forward(Z, exact)
         R = Y - Z
         wd = self.weight_decay
         loss = float(np.mean(np.sum(R * R, axis=1)) + 0.5 * wd * (np.sum(self.Ba ** 2) + np.sum(self.Va ** 2)))

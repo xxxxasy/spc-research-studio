@@ -15,7 +15,9 @@ jobs:
       matrix:
         # 3.10 是 pyproject 声明支持的最低版本（numpy 按 constraints.txt 装 2.2.x）；3.12 与桌面安装包一致
         python: ["3.10", "3.12"]
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macos-latest 是苹果芯片（arm64），macos-15-intel 是 Intel（x86_64）：两种 Mac 的线性代数库、数学库都不同，
+        # tests/test_rc_iforest_repro.py 在每个平台上把机器学习图的关键输出和黄金值比较
+        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
     env:
       PYTHONUTF8: "1"   # Windows 上按 UTF-8 读写中文文件名和输出
     defaults:
@@ -38,6 +40,9 @@ jobs:
           python -c "import sys, numpy, cryptography; print(sys.version); print('numpy', numpy.__version__); print('cryptography', cryptography.__version__)"
       - name: 运行测试（引擎对照 R spc 基准、路由、沙箱、编排器离线空跑、AES 加密）
         run: python -m pytest -q tests
+      - name: 机器学习图跨平台一致性（与黄金值逐项对照，结果写在日志里）
+        if: always()
+        run: python tests/ml_repro_report.py
       - name: 数据集目录检查（只用标准库）
         working-directory: .
         run: python -m unittest discover -s datasets -p 'test_*.py' -v
