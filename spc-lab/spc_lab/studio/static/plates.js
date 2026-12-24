@@ -317,6 +317,7 @@ const Plates = (() => {
     document.addEventListener("langchange", paint); paint();
     return b;
   }
+  let topSeq = 0;
   function arrange(out) {
     const ins = out.querySelector(":scope > .insight");
     const sec = out.closest("section.tab");
@@ -347,6 +348,11 @@ const Plates = (() => {
     out.classList.add("plated");
     if (sec) sec.classList.toggle("has-plate", sec.id !== "tab-cases");
     const g = form(out);
+    // 结果和它的运行表单在同一块面板里（单条路径、蒙特卡洛……）：设置收起时结论和图排最前，运行表单接在图下面；刚算完的那块排到最上面
+    const pn = out.parentElement;
+    if (g && pn && pn.classList.contains("panel") && [...pn.querySelectorAll("input, select, button.primary")].some(x => !out.contains(x))) {
+      pn.classList.add("plfirst"); pn.style.order = String(-(++topSeq)); if (pn.parentElement) pn.parentElement.classList.add("plstack");
+    }
     if (g) {
       if (FOLD.has(g.dataset.page) && !g._keepForm && !g.classList.contains("formcollapsed") && window.innerWidth > 1000 && typeof uxSetForm === "function") {
         uxSetForm(g, true, false);

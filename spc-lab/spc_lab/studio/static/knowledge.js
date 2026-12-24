@@ -262,6 +262,14 @@ function kbCardsPane() {
            el("div", { id: "kbCardMsg", class: "msg" }), el("div", { id: "kbViewer" }));
   return p;
 }
+// 页顶的图版：年份和用到的控制图；点一篇打开卡片，点一类筛选
+function kbPlate() {
+  if (typeof PagePlates === "undefined") return;
+  PagePlates.knowledge($("knowledgeBox"), KB.cards, {
+    open: id => { kbShowTab("cards"); kbOpen(id); const v = $("kbViewer"); if (v) v.scrollIntoView({ behavior: "smooth", block: "nearest" }); },
+    filter: key => { kbShowTab("cards"); const s = $("kbFChart"); if (s) { s.value = key; kbRenderList(); s.closest(".panel").scrollIntoView({ behavior: "smooth", block: "start" }); } } });
+}
+if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("langchange", () => { if ($("kbPlate")) kbPlate(); });
 async function kbLoadList() {
   try {
     const r = await post("/api/knowledge/list", {});
@@ -293,7 +301,7 @@ async function kbLoadList() {
         + (r.n_excluded ? `其中 ${r.n_excluded} 张标为“测试/排除”，不参与汇总和规则。` : "")
         + (r.builtin_dir_found ? "" : "没找到仓库里的内置卡片文件夹。")
         + (r.distilled && r.distilled.built ? (r.distilled.stale ? " 卡片有变动，规则需要重新提炼。" : "") : " 还没有提炼规则。");
-    kbRenderList();
+    kbRenderList(); kbPlate();
   } catch (e) { const m = $("kbCardMsg"); if (m) kbMsg(m, e.message, "err"); }
 }
 function kbRenderList() {

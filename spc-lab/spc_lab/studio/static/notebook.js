@@ -61,6 +61,7 @@
     const box = $("notebookBox"); if (!box) return;
     box.innerHTML = "";
     box.append(projectCard(), subNav());
+    if (typeof PagePlates !== "undefined") PagePlates.notebook(box, S, KINDS.filter(x => ["plan", "paper", "note", "log", "task"].includes(x.k)));
     const body = el("div");
     box.append(body);
     if (S.view === "rules") body.append(rulesView());

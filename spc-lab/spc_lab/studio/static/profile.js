@@ -411,6 +411,7 @@ function pfRender() {
   top.append(f, el("div", { id: "pfMsg", class: "msg" }));
   box.append(top);
   pfRenderParams(box); pfRenderScenarios(box); pfRenderStats(box); pfRenderStyle(box); pfRenderEdits(box); pfRenderSequences(box); pfRenderTools(box);
+  if (typeof PagePlates !== "undefined") PagePlates.profile(box, PF.data, PF.view.next_pages, PF.view.titles || {});
   if (keepMsg) { $("pfMsg").className = keepMsg[0]; $("pfMsg").textContent = keepMsg[1]; }
 }
 

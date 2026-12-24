@@ -130,6 +130,15 @@ svg[data-fs] text.pl-num { fill:var(--fs-text-strong); font-size:10.5px; font-we
 .grid2.formcollapsed .uxformtog::after { content:attr(aria-label); font-size:13px; line-height:1; }
 section.tab.has-plate .grid2.formcollapsed > .uxleft { display:none; }
 
+/* 结果和运行表单同在一块面板：设置收起时先看结论和图，运行表单、状态行接在下面 */
+.grid2.formcollapsed .plstack { display:flex; flex-direction:column; }
+.grid2.formcollapsed .plstack > * { order:0; min-width:0; }
+.grid2.formcollapsed .plfirst:not(.pu-collapsed) { display:flex; flex-direction:column; align-items:stretch; }
+.grid2.formcollapsed .plfirst:not(.pu-collapsed) > * { order:2; min-width:0; }
+.grid2.formcollapsed .plfirst:not(.pu-collapsed) > :is(h2, h3) { order:0; }
+.grid2.formcollapsed .plfirst:not(.pu-collapsed) > .plated { order:1; margin-bottom:20px; }
+@media print { .plfirst > :is(.row, .actions) { display:none; } }
+
 /* ---------------------------------------------------------------- 多图对比：表 1、滑杆 */
 .tab1 { margin:0 0 22px; overflow-x:auto; }
 .tab1 td b, .tab1 td.best { font-weight:700; color:var(--text-strong); }
@@ -355,3 +364,11 @@ input[type=file]::file-selector-button { font:inherit; font-size:13px; border:1p
 .plated.rs-stale { opacity:1; filter:none; }
 .plated.rs-stale > :not(.repbar), .plated.rs-stale > .repbar > :not(.setbtn) { opacity:.5; filter:grayscale(.6); }
 table.many th { min-width:3.4em; }
+
+/* ---------------------------------------------------------------- 文献知识库、笔记本、研究档案顶上的图版（pageplates.js） */
+.ppbox { margin:0 0 28px; }
+.ppbox .plate { margin-top:6px; }
+.ppsvg .ppbtn { cursor:pointer; }
+.ppsvg circle.ppbtn:hover, .ppsvg circle.ppbtn:focus-visible { fill:var(--fs-alarm); }
+.ppsvg g.ppbtn:hover text, .ppsvg g.ppbtn:focus-visible text { fill:var(--text-link); text-decoration:underline; }
+.ppkey { display:inline-flex; align-items:center; gap:6px; margin-right:14px; font-size:12px; color:var(--text-muted); } .ppkey i { width:10px; height:10px; display:inline-block; }

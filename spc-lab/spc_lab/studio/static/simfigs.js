@@ -749,13 +749,14 @@
     });
     return svg;
   }
+  const PL = s => (typeof procLabel === "function" ? procLabel(s) : s), FL = s => (typeof faultLabel === "function" ? faultLabel(s) : s);   // 过程、故障用界面上的名字
   function capPath(res) {
     const parts = res.charts.slice(0, 3).map(c => { const a0 = c.alarms.find(t => !res.tau || t >= res.tau);
       const fa = res.tau ? c.alarms.filter(t => t < res.tau).length : 0;
       return `${c.name}: h = ${nf(c.h, 3)}，${a0 ? T(fa ? `故障后首次报警 t = ${a0}` : `首次报警 t = ${a0}`, fa ? `first alarm after the fault t = ${a0}` : `first alarm t = ${a0}`) + (res.tau ? T(`（延迟 ${a0 - res.tau + 1}）`, ` (delay ${a0 - res.tau + 1})`) : "") : T("没有报警", "no alarm")}` + (fa ? T(`，故障前误报 ${fa} 次`, `, ${fa} false alarm(s) before τ`) : ""); }).join("；");
-    return T(`一条模拟路径（${procLabel(res.process)}；${faultLabel(res.fault)}）上的观测与控制图统计量。竖的虚线与浅色底为故障段（从 τ = ${res.tau ?? "—"} 开始），横的虚线为按 ARL₀ = ${res.target_arl0} 校准的控制限，红点为超限点，括线为检测延迟。${parts}。`
+    return T(`一条模拟路径（${PL(res.process)}；${FL(res.fault)}）上的观测与控制图统计量。竖的虚线与浅色底为故障段（从 τ = ${res.tau ?? "—"} 开始），横的虚线为按 ARL₀ = ${res.target_arl0} 校准的控制限，红点为超限点，括线为检测延迟。${parts}。`
       + "单条路径的报警早晚有偶然性，比较方法请看蒙特卡洛结果。",
-    `One simulated path (${procLabel(res.process)}; ${faultLabel(res.fault)}) with the observations and chart statistics. The vertical dashed line and shading mark the fault (from τ = ${res.tau ?? "—"}), the horizontal dashed line is the limit calibrated to ARL₀ = ${res.target_arl0}, red dots are signals and the bracket shows the detection delay. ${parts}. `
+    `One simulated path (${PL(res.process)}; ${FL(res.fault)}) with the observations and chart statistics. The vertical dashed line and shading mark the fault (from τ = ${res.tau ?? "—"}), the horizontal dashed line is the limit calibrated to ARL₀ = ${res.target_arl0}, red dots are signals and the bracket shows the detection delay. ${parts}. `
       + "A single path is subject to chance; compare methods with the Monte Carlo results.");
   }
 
