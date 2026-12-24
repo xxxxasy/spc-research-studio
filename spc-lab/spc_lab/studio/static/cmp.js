@@ -109,7 +109,7 @@ const ciNum = c => c ? `（${fmt(c[0], 2)}–${fmt(c[1], 2)}）` : "";
 function renderSim(r, out) {
   const key = r.metric, K = key === "ced" ? "CED" : "ARL₁", en = cmpEn();
   cmpFailed(r, out);
-  out.append(el("p", { class: "small" }, `过程 ${r.process} · 故障 ${r.fault_type}` + (r.tau > 1 ? ` · 故障从第 ${r.tau} 个点开始（表中为条件检测延迟 CED）` : "") +
+  out.append(el("p", { class: "small onlyrep" }, `过程 ${r.process} · 故障 ${r.fault_type}` + (r.tau > 1 ? ` · 故障从第 ${r.tau} 个点开始（表中为条件检测延迟 CED）` : "") +
     ` · 目标 ARL₀ = ${r.target_arl0} · 种子 ${r.seed} · 每个偏移 ${r.sizes.n_oc} 次`));
   const deltas = r.results[0].oc.map(o => o.delta), near = deltas.reduce((b, d, j) => (Math.abs(d - 1) < Math.abs(deltas[b] - 1) ? j : b), 0);
   const S = { j: near };
@@ -140,7 +140,7 @@ function renderSim(r, out) {
   const uni = r.dim === 1 && /mean_shift|均值/.test((cmpReq && cmpReq.fault && cmpReq.fault.type) || "");
   const curveFig = figure(key === "ced" ? "检测延迟随偏移量变化" : "ARL₁ 随偏移量变化", arlCurve(r, deltas[near]));
   const pathFig = el("div", { class: "figure pathfig" });
-  const shiftFig = uni ? figure("偏移后越过控制限的部分", Plates.shiftPlot(deltas[near])) : null;
+  const shiftFig = uni ? figure("偏移后越过控制限的部分", Plates.shiftPlot(deltas[near], { width: 560, height: 276 })) : null;
   const cap = [en ? `a, vertical bars: ±2 Monte Carlo standard errors; the upright line marks the current shift.` : "a，竖短线为 ±2 倍蒙特卡洛标准误（MCSE），竖线为当前偏移量。",
     el("p", {}, en ? `b, one simulated sequence at that shift, the same data for every chart; grey: fault period; blue dashes: control limit; red flag: first alarm. A single sequence is a matter of chance; compare methods with Table 1.`
       : "b，在这个偏移下模拟的同一条数据，各图的统计量；灰底为故障段，蓝色虚线为控制限，朱红小旗为第一次报警。单条路径报警早晚有偶然性，比较方法以表 1 为准。"),
@@ -151,10 +151,10 @@ function renderSim(r, out) {
     S.j = j; inp.value = j; num.textContent = deltas[j]; inp.setAttribute("aria-valuetext", `δ = ${deltas[j]}`);
     t.querySelectorAll("[data-j]").forEach(n => n.classList.toggle("cur", +n.dataset.j === j));
     const c = arlCurve(r, deltas[j]); swap(curveFig, c); rebind(curveFig, c);
-    if (shiftFig) { const v = Plates.shiftPlot(deltas[j]); swap(shiftFig, v); rebind(shiftFig, v); }
+    if (shiftFig) { const v = Plates.shiftPlot(deltas[j], { width: 560, height: 276 }); swap(shiftFig, v); rebind(shiftFig, v); }
     cmpPath(r, deltas[j], pathFig, st);
   }
-  inp.addEventListener("input", () => pick(+inp.value));
+  inp.addEventListener("input", () => pick(Number(inp.value)));
   pick(near);
   // 完整数字收起来：在控性能、每个偏移的 SDRL、检出率和成对差
   const more = el("details", { class: "moretab" }); more.append(el("summary", {}, "完整数字：在控性能、每个偏移的 SDRL、检出率和成对差")); out.append(more);
@@ -186,6 +186,14 @@ function renderSim(r, out) {
   }
 }
 
+// 解读里的内部名字（EWMA(lambda=0.1,steady)）换成表里和图上用的名字（EWMA（λ=0.1）），其余一字不改
+function shownNames(interp, results) {
+  if (!interp) return interp;
+  let s = JSON.stringify(interp);
+  const q = v => JSON.stringify(v).slice(1, -1);
+  (results || []).filter(x => x.display && x.display !== x.name && /[(=]/.test(x.name)).sort((a, b) => b.name.length - a.name.length).forEach(x => { s = s.split(q(x.name)).join(q(x.display)); });
+  return JSON.parse(s);
+}
 // 图换了一张新的 SVG：导出按钮跟着指到新图
 function rebind(fig, svg) {
   const old = fig.querySelector(".fs-expbtn"); if (!old || typeof FigStyle === "undefined") return;
@@ -202,15 +210,16 @@ function cmpPath(r, delta, fig, note) {
   const draw = (res) => {
     if (my !== CMP_PATH.seq || !fig.isConnected) return;
     note.textContent = "";
-    const n = res.charts.length, W = Plates.HALF, h = 96, svg = svgEl("svg", { viewBox: `0 0 ${W} ${n * h}`, role: "img", "data-plate": "strips" });
+    const n = res.charts.length, W = Plates.HALF, h = Math.max(96, Math.min(188, (fig.nextElementSibling && fig.nextElementSibling.classList.contains("figure") ? 610 : 330) / n)), svg = svgEl("svg", { viewBox: `0 0 ${W} ${n * h}`, role: "img", "data-plate": "strips" });
     res.charts.forEach((c, i) => {
       const nm = c.display || c.name, t = svgEl("text", { x: 4, y: i * h + 13, class: "lbl" }); t.textContent = clip(nm, 26); svg.append(t);
       const a = svgEl("text", { x: W - 4, y: i * h + 13, "text-anchor": "end" }); a.textContent = c.first_alarm ? (cmpEn() ? `first alarm at point ${c.first_alarm}` : `第 ${c.first_alarm} 点首次报警`) : (cmpEn() ? "no alarm" : "没有报警"); svg.append(a);
-      const s = Plates.strip(c, i, { tau: res.tau, height: 78, width: W }); s.removeAttribute("role");
-      s.setAttribute("x", 0); s.setAttribute("y", i * h + 16); s.setAttribute("width", W); s.setAttribute("height", 78); svg.append(s);
+      const s = Plates.strip(c, i, { tau: res.tau, height: h - 18, width: W }); s.removeAttribute("role");
+      s.setAttribute("x", 0); s.setAttribute("y", i * h + 16); s.setAttribute("width", W); s.setAttribute("height", h - 18); svg.append(s);
     });
     const nf = figure(cmpEn() ? `One simulated sequence at δ = ${delta}` : `δ = ${delta} 时的一条模拟路径`, svg);
     fig.replaceChildren(...nf.childNodes);
+    if (typeof FigStyle !== "undefined" && fig.parentElement) FigStyle.labelPanels(fig.parentElement);
   };
   if (CMP_PATH.cache.has(key)) return draw(CMP_PATH.cache.get(key));
   clearTimeout(CMP_PATH.timer);
@@ -271,6 +280,7 @@ $("cmpRun").onclick = async () => {
     cmpLast = r; cmpReq = req; btn.disabled = false; $("cmpCsv").disabled = false; msg.textContent = "";
     out.innerHTML = "";
     if (r.mode === "simulation") renderSim(r, out); else renderLabeled(r, out);
+    r.interpretation = shownNames(r.interpretation, r.results);
     out.prepend(insightBlock(r.interpretation, "compare", r));
   } catch (e) { fail(btn, msg, e); }
 };

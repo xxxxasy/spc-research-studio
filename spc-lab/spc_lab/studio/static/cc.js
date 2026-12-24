@@ -352,11 +352,11 @@ function ccPlot(p, opts = {}) {
   const X = i => L + (W - L - R) * (n === 1 ? 0.5 : (i + 0.5) / n), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "chart" });
   svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
-  for (let k = 0; k <= 4; k++) {
-    const v = lo + (hi - lo) * k / 4;
+  const yt5 = plated ? Plates.ticks(lo, hi, H < 210 ? 3 : 5) : [0, 1, 2, 3, 4].map(k => lo + (hi - lo) * k / 4), ystep = yt5.length > 1 ? yt5[1] - yt5[0] : 0;
+  yt5.forEach(v => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
-    svgText(svg, { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }, fmtRes(v, (hi - lo) / 40, 3));
-  }
+    svgText(svg, { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }, plated && ystep && Math.abs(v) < 1e6 ? Plates.tickText(v, ystep) : fmtRes(v, (hi - lo) / 40, 3));
+  });
   // 第一阶段 / 第二阶段（图上直接写明）
   const mode = opts.phase || "phase1";
   // 给定全部参数（mode = known）时整张图都是第二阶段：即使面板里带着 phase1 也不画分界（以前先看 phase1 再看 mode）
@@ -383,7 +383,7 @@ function ccPlot(p, opts = {}) {
   if (p.constant_limits && (plated || (p.tests || []).some(t => t >= 5)) && p.cl && Number.isFinite(p.cl[0]) && Number.isFinite(p.ucl[0])) {
     const cl = p.cl[0], s = (p.ucl[0] - cl) / 3;
     [-2, -1, 1, 2].forEach(z => { const v = cl + z * s; if (v > lo && v < hi)
-      svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#c9d6cd", "stroke-dasharray": "2 4" })); });
+      svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: plated ? "var(--fs-center)" : "#c9d6cd", "stroke-opacity": plated ? 0.55 : 1, "stroke-dasharray": "2 4" })); });
   }
   // 区间标注（画在数据下面）
   const anns = (opts.annotations || []).filter(a => (a.panel ? a.panel === p.key : !!opts.firstPanel));
@@ -437,7 +437,10 @@ function ccPlot(p, opts = {}) {
     c.addEventListener("click", (ev) => { if (ev && ev.stopPropagation) ev.stopPropagation(); opts.onPoint(i); });
     svg.append(c);
   });
-  axisTicks(svg, X, p.x, H, B);
+  if (plated) { const at = Plates.ticks(1, n, Math.max(4, Math.round((W - L - R) / 110))).filter(v => v >= 1 && v <= n && Number.isInteger(v));   // 刻度落在整数位置上（5、10、15……）
+    at.forEach(v => { const t = svgText(svg, { x: X(v - 1), y: H - B + 16, "text-anchor": "middle" }, clip(p.x && p.x[v - 1] != null ? p.x[v - 1] : v, 12)); svg.append(svgEl("line", { x1: X(v - 1), x2: X(v - 1), y1: H - B, y2: H - B + 4, stroke: "var(--fs-text)" })); void t; });
+    svg.append(svgEl("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "var(--fs-text)", "stroke-width": 1 })); }
+  else axisTicks(svg, X, p.x, H, B);
   // 悬停十字线和数值提示用（ux.js 读取；不进导出文件）
   svg._hv = { n, X, Y, top: T, bottom: H - B, left: L, right: W - R, xLabel: i => (p.x && p.x[i] != null ? p.x[i] : i + 1), flagged, res: (hi - lo) / 1000,
     series: [{ name: T_("统计量", "Statistic"), ys: p.y }, { name: "UCL", ys: p.ucl || [] }, { name: "CL", ys: p.cl || [] }, { name: "LCL", ys: p.lcl || [] }] };
@@ -595,7 +598,7 @@ function renderCc(r, out, opts = {}) {
       annotations: anns, firstPanel: j === 0, onPoint: interactive ? (i => ccPointMenu(r, p, i, fig)) : null });
     fig = figure(panelTitle(p), svg);
     const rl = rulesLine(p);
-    if (plated) { figs.push({ fig, wide: true }); if (rl) rules.push(rl); } else { out.append(fig); if (rl) out.append(rl); }
+    if (plated) { figs.push({ fig, wide: true }); if (rl) { if (r.panels.length > 1) rl.prepend(`${String.fromCharCode(97 + j)}${isEn() ? ": " : "，"}`); rules.push(rl); } } else { out.append(fig); if (rl) out.append(rl); }
   });
   if (plated) ccPlate(r, out, { figs, rules, notes, xTitle, lead: phaseTxt + allTxt + partTxt + ignTxt, interactive });
   if (r.panels.some(p => !p.constant_limits)) out.append(el("p", { class: "small" }, "控制限随样本量变化（标 * 的数值是最后一个点的控制限）。"));

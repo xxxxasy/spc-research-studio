@@ -107,15 +107,19 @@ class FigStyleJsTest(unittest.TestCase):
 
     def test_api_and_presets(self):
         self.assertEqual(self.r["api"], [])
-        self.assertEqual(self.r["presets"], ["paper", "cv", "journal", "dark"])
+        self.assertEqual(self.r["presets"], ["plate", "paper", "cv", "journal", "dark"])
         for k in ("okabe", "tol", "tolmuted"):
             self.assertEqual(len(self.r["palettes"][k]), 8)
         self.assertEqual(self.r["palettes"]["okabe"][:3], ["#0072B2", "#D55E00", "#009E73"])
+        # 默认是“期刊图版”：墨色和控制限蓝打头；报警的朱红和控制限的蓝分开，且不进调色板
         th = self.r["theme"]
-        self.assertEqual(th["id"], "paper")
-        self.assertEqual(th["palette"], self.r["palettes"]["okabe"])
-        self.assertEqual(self.r["color0"], "#0072B2")
-        self.assertEqual(self.r["color9"], self.r["palettes"]["okabe"][1])   # 超出 8 个时循环
+        self.assertEqual(th["id"], "plate")
+        self.assertEqual(th["palette"], self.r["palettes"]["plate"])
+        self.assertEqual(len(self.r["palettes"]["plate"]), 8)
+        self.assertEqual(self.r["color0"], "#111111")
+        self.assertNotEqual(th["alarm"], th["limit"])
+        self.assertNotIn(th["alarm"], th["palette"])
+        self.assertEqual(self.r["color9"], self.r["palettes"]["plate"][1])   # 超出 8 个时循环
 
     def test_colormaps(self):
         self.assertEqual(self.r["cmap"][0], "#440154")
@@ -294,7 +298,7 @@ class FigStyleSerializeTest(unittest.TestCase):
         self.assertTrue(r["back"])                                   # 不在页面上的图导出后放回原处
         self.assertEqual(r["type"], "image/svg+xml")
         s1, s2, s3 = r["s1"], r["s2"], r["s3"]
-        self.assertIn('data-fs-export="paper"', s1)
+        self.assertIn('data-fs-export="plate"', s1)
         self.assertIn('class="fs-export-bg"', s1)
         self.assertNotIn("ccpt", s1)                                 # 页面上点击用的热区不导出
         self.assertNotIn("var(", s1)                                 # 属性里的 CSS 变量都换成实际颜色

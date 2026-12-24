@@ -93,8 +93,8 @@ svg[data-fs] text.pl-num { fill:var(--fs-text-strong); font-size:10.5px; font-we
 /* ---------------------------------------------------------------- 结果区：结论大标题、操作、图版 | 页边注 */
 .plated { display:flex; flex-direction:column; container-type:inline-size; overflow-x:visible; }
 .plated > .concl { order:0; } .plated > .repbar { order:1; } .plated > .lay { order:2; } .plated > * { order:3; }
-.concl { font-family:var(--font-serif); font-size:32px; line-height:1.25; font-weight:700; color:var(--text-strong); margin:2px 0 14px; max-width:26em; text-wrap:pretty; overflow-wrap:anywhere; }
-.concl.long { font-size:23px; line-height:1.38; max-width:38em; }
+.concl { font-family:var(--font-serif); font-size:32px; line-height:1.25; font-weight:700; color:var(--text-strong); margin:2px 0 14px;  text-wrap:pretty; overflow-wrap:anywhere; }
+.concl.long { font-size:23px; line-height:1.38; }
 .plated > .repbar { border:0; padding:0; margin:0 0 20px; background:none; gap:8px; }
 .plated > .repbar .btn-small { font-size:13px; height:32px; padding:0 12px; }
 .lay { display:block; }
@@ -196,3 +196,35 @@ section.tab.has-plate > .pagehead > div { margin:0 !important; }
 .arltabs .segmented > button:hover { color:var(--text-link); background:none; }
 .arltabs .segmented > button.on { color:var(--text-strong); border-bottom-color:var(--rule); box-shadow:none; background:none; }
 section.tab.has-plate > .arltabs > p { display:none; }
+
+/* ---------------------------------------------------------------- 第一轮真机截图后的调整 */
+.skiplink:not(:focus):not(:focus-visible) { box-shadow:none; }
+/* 侧栏在 900 像素高的窗口里一屏放得下 */
+.nav > button, .nav .modhead { min-height:36px; padding:7px 0; }
+.nav .modbody button { min-height:28px; padding:4px 0; }
+.modbody, .navmod.cur .modbody { padding-bottom:8px; }
+.uxtoolrow button, .uxtoolrow button:hover, .uxtoolrow button.on { height:26px; }
+/* “问 AI”放到顶栏右端，不再压住页边注和表格 */
+@media (min-width:761px) {
+  .topbar { padding-right:calc(var(--page-pad-x) + 96px); }
+  .dockfab, body.nextopen .dockfab { top:16px; bottom:auto; right:var(--page-pad-x); height:30px; padding:0 14px; font-size:13px; }
+  .float-stack { bottom:var(--float-gap, 16px); }
+}
+@media (min-width:1480px) { body.nextopen .dockfab { right:calc(280px + var(--page-pad-x)); } }
+/* 出了结果：面板自己的“结果”标题让开；没有结果时不放“一键导出” */
+section.tab.has-plate .panel:has(> [id$="Out"].plated, > .rs-cell > [id$="Out"].plated, > .scroll > [id$="Out"].plated) > .pu-head { display:none; }
+section.tab:not(:has([id$="Out"] :is(.figure, table, .insight), .figure)) > .pagehead > .xa-bar { display:none; }
+section.tab.has-plate > .pagehead > .xa-bar { margin-left:auto !important; }
+section.tab.has-plate:has(> .arltabs) > .arltabs { float:left; margin:0; }
+section.tab.has-plate:has(> .arltabs) > .pagehead h1 { display:none; }
+section.tab.has-plate:has(> .arltabs) > .pagehead { min-height:34px; }
+.lay .onlyrep { display:none; }                       /* 和“本结果”一行重复：屏幕上不写，加入报告时照样收进去 */
+.plated > .repbar > .small { display:none; }
+.rs-ctx.small { margin:0 0 2px; }
+/* 表：两列的“项目 / 值”不拉满整栏 */
+.lay-main table:has(> tr > :nth-child(2):last-child), .lay-main table:has(> tbody > tr > :nth-child(2):last-child) { width:auto; min-width:min(100%, 520px); }
+.tab1 td { padding-top:6px; padding-bottom:6px; } .tab1 td:first-child { white-space:nowrap; }
+/* 参数栏：上一行输入框和下一行标签之间留空 */
+.panel .row { row-gap:10px; margin-top:10px; } .panel .row + label, .panel .row + .actions { margin-top:12px; }
+.panel .row > div > label:first-child { margin-top:0; }
+.dslide { padding-top:2px; }

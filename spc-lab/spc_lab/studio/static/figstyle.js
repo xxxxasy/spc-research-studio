@@ -190,7 +190,8 @@
     }
     const fill = node.getAttribute("fill"), stroke = node.getAttribute("stroke");
     // 1. 调色板颜色 → var(--fs-cN)：换配色时立刻生效
-    ["fill", "stroke"].forEach(a => { const i = palIndex(node.getAttribute(a)); if (i >= 0) node.setAttribute(a, `var(--fs-c${i + 1})`); });
+    let pal = false;
+    ["fill", "stroke"].forEach(a => { const i = palIndex(node.getAttribute(a)); if (i >= 0) { node.setAttribute(a, `var(--fs-c${i + 1})`); pal = pal || a === "stroke"; } });
     if (node.style) ["fill", "stroke"].forEach(a => { const i = palIndex(node.style[a]); if (i >= 0) node.style[a] = `var(--fs-c${i + 1})`; });
     const cl = node.classList;
     if (tag === "text") {
@@ -223,7 +224,7 @@
       if (isWhite(fill) && !node.style.fill && node.getAttribute("fill-opacity") !== "0") node.style.fill = "var(--fs-plotbg)";
     }
     if (isWhite(stroke) && !node.style.stroke) node.style.stroke = "var(--fs-plotbg)";
-    else if (sv && isNeutral(sv) && lum(sv) < 0.35 && !node.style.stroke) node.style.stroke = "var(--fs-text)";   // 深灰 / 黑色线条：深色样式下变浅
+    else if (!pal && sv && isNeutral(sv) && lum(sv) < 0.35 && !node.style.stroke) node.style.stroke = "var(--fs-text)";   // 深灰 / 黑色线条：深色样式下变浅
     if (tag === "path" && (fill === "none" || !fill) && /var\(--fs-c/.test(node.getAttribute("stroke") || "")) cl.add("fs-series");
   }
   function softDecor(svg, th) {
@@ -265,6 +266,7 @@
   }
 
   // ---------------------------------------------------------------- 子图编号 (a)(b)(c)
+  const letterText = (c) => (prefs.preset === "plate" ? c : `(${c})`);   // 期刊图版：粗体 a、b、c，不加括号
   function panelLabel(svg, letter) {
     const fig = svg.closest && svg.closest(".figure");
     if (letter) svg.setAttribute("data-fs-panel", letter); else svg.removeAttribute("data-fs-panel");
@@ -273,7 +275,8 @@
     let b = head && head.querySelector(":scope > .fs-plabel");
     if (!letter) { if (b) b.remove(); return; }
     if (head && !b) { b = document.createElement("b"); b.className = "fs-plabel"; b.setAttribute("data-noi18n", "1"); head.prepend(b); }
-    if (b && b.textContent !== `(${letter})`) b.textContent = `(${letter})`;
+    const s = letterText(letter);
+    if (b && b.textContent !== s) b.textContent = s;
   }
   function labelPanels(parent) {
     if (!parent || !parent.querySelectorAll) return;
@@ -407,7 +410,7 @@
       if (letter) {
         const t = mk("text", { x: x0 + 4, y: y0 + 15 });
         t.setAttribute("style", `font-family:${th.font.replace(/"/g, "'")};font-size:${th.label + 2}px;font-weight:700;fill:${th.textStrong}`);
-        t.textContent = `(${letter})`; clone.append(t);
+        t.textContent = letterText(letter); clone.append(t);
       }
       return new XMLSerializer().serializeToString(clone);
     });

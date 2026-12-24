@@ -232,7 +232,7 @@ const Plates = (() => {
   // 一条路径的统计量（窄条）：虚线是控制限，浅灰底是故障段，朱红小旗是第一次报警
   function strip(c, i, opts = {}) {
     const W = opts.width || HALF, H = opts.height || 78, L = 4, R = 58, TT = 22, B = 18, n = c.stat.length;
-    const fin = c.stat.filter(Number.isFinite), hi = Math.max(c.h * 1.25, Math.min(Math.max(...fin), c.h * 3)), lo = Math.min(0, ...fin);
+    const fin = c.stat.filter(Number.isFinite), hi = Math.max(c.h * 1.25, Math.min(Math.max(...fin) * 1.03, c.h * 8)), lo = Math.min(0, ...fin);
     const X = k => L + (W - L - R) * (n < 2 ? 0 : k / (n - 1)), Y = v => TT + (H - TT - B) * (1 - (Math.min(v, hi) - lo) / ((hi - lo) || 1));
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "strip" });
     if (opts.tau) svg.append(svgEl("rect", { x: X(opts.tau - 1), y: TT - 4, width: W - R - X(opts.tau - 1), height: H - TT - B + 4, fill: "var(--fs-fault)", stroke: "none" }));
@@ -304,5 +304,5 @@ const Plates = (() => {
   const OUTS = ["ccOut", "cmpOut", "arlOut", "pathOut"];
   function init() { OUTS.forEach(watch); }
 
-  return { plate, cap, ruleNotes, notesBlock, placeMarks, distPlot, rulePlot, shiftPlot, curves, strip, marker, pOut, watch, arrange, init, WIDE, HALF, DASH };
+  return { plate, cap, ticks, tickText, ruleNotes, notesBlock, placeMarks, distPlot, rulePlot, shiftPlot, curves, strip, marker, pOut, watch, arrange, init, WIDE, HALF, DASH };
 })();

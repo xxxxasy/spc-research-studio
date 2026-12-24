@@ -150,6 +150,7 @@ async function renderHomePlate() {
     say.textContent = homeT(`3σ 单值图：每个点有 ${pct(q)} 的机会报警，平均 ${fmt(1 / q, 1)} 点报警一次`, `3σ individuals chart: ${pct(q)} chance of an alarm at each point, one alarm every ${fmt(1 / q, 1)} points on average`);
     if (!first) { const [c, e] = draw(d); swap(fc, c); swap(fd, e); } };
   inp.addEventListener("input", () => paint(+inp.value)); paint(HOME_PLATE.delta, true);
+  document.querySelectorAll("#homeQuick button").forEach((b, i) => b.classList.toggle("primary", i === 1 && !list.length));
   $("homeTitle").textContent = nc ? homeT("这个项目现在的图", "The figures of this project") : homeT("从一列数据开始", "Start with one column of data");
   $("homeTitle").setAttribute("data-noi18n", "1");
   box.replaceChildren(pl);

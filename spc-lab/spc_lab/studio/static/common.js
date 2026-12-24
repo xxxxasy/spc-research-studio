@@ -423,7 +423,7 @@ function navSetOpen(mod, open) {
 function navInit() {
   const closed = lsGet(NAV_KEY, {});
   document.querySelectorAll(".navmod").forEach(mod => {
-    navSetOpen(mod, !closed[mod.dataset.mod]);
+    navSetOpen(mod, closed[mod.dataset.mod] === false);   // 默认收起，只展开当前页所在的模块；自己点开过的保持展开
     const h = mod.querySelector(".modhead");
     if (h) h.onclick = () => {
       const open = mod.classList.contains("collapsed");
@@ -433,11 +433,11 @@ function navInit() {
   });
 }
 function navMark(name) {
-  const m = moduleOf(name);
+  const m = moduleOf(name), keep = lsGet(NAV_KEY, {});
   document.querySelectorAll(".navmod").forEach(mod => {
     const cur = !!m && mod.dataset.mod === m.id;
     mod.classList.toggle("cur", cur);
-    if (cur) navSetOpen(mod, true);
+    if (cur) navSetOpen(mod, true); else if (keep[mod.dataset.mod] !== false) navSetOpen(mod, false);
   });
 }
 
