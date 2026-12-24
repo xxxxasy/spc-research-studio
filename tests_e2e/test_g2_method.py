@@ -256,6 +256,7 @@ def test_method_define_validate_save(ui, rows):
 
     # 6. 本机插件：重新读取（会先确认）、导入一个没有 __init__.py 的 zip、导入一个最小插件、再导入同名的
     nd = len(ui.dialogs)
+    show(t.get_by_role("button", name="重新读取插件"))
     t.get_by_role("button", name="重新读取插件").click()
     t.page.wait_for_timeout(1500)
     pm = t.locator("#methodPluginMsg").inner_text()
@@ -375,7 +376,12 @@ def test_method_ai_generate_and_upload(ui, rows, fake_ai):
              f"{m}｜{det.inner_text()[:120] if det.count() else '没有试运行记录'}", not err and det.count() > 0 and "2 轮" in det.inner_text())
     out.get_by_role("button", name="确认，保存到控制图库").click()
     wait_idle(t.locator("#methodSaveBtn"), 60)
-    lst = t.locator("#methodList").inner_text()
+    for _ in range(20):
+        lst = t.locator("#methodList").inner_text()
+        if "模拟 AI 第二版" in lst:
+            break
+        t.page.wait_for_timeout(500)
+    lst = t.locator("#methodList").inner_text() + "｜提示：" + t.locator("#methodMsg").inner_text()[:100] + "｜名称框：" + t.locator("#methodName").input_value()
     rows.rec("F0285", "点“确认，保存到控制图库”", "控制图库里出现“模拟 AI 第二版”", lst[:200], "模拟 AI 第二版" in lst)
     # 失败：4 次都不是 JSON → 说明卡在哪里，可看“AI 的原始回复”
     fake_ai.replies = ["这不是 JSON"] * 4
@@ -542,7 +548,8 @@ def test_method_repro_paper(ui, rows, fake_ai):
     setv(cell, old)
     # 抽取结果改了 → 方案需要重做；这时还没结果
     gen = t.get_by_role("button", name="保存修改并生成复现方案")
-    setv(t.locator("#reproPrecision"), "fast") if False else t.locator("#reproPrecision").select_option("fast")
+    show(t.locator("#reproPrecision"))
+    t.locator("#reproPrecision").select_option("fast")
     setv(t.locator("#reproSeed"), 1)
     gen.click()
     wait_idle(t.locator("#reproPlanBtn"), 60)
@@ -696,7 +703,7 @@ def test_method_roadmap(ui, rows):
     if ta.count():
         ta.fill("改过的节点\n第二行说明")
         ta.dispatch_event("input")
-        svgt = t.locator("#rmCanvas svg").text_content() or ""
+        svgt = t.locator("#rmCanvas svg.rm-svg").text_content() or ""
         rows.rec(["F0359", "F0363"], "改节点文字", "图上节点文字跟着变", f"图里有“改过的节点”={'改过的节点' in svgt}", "改过的节点" in svgt)
         t.locator("#rmNodeShape").select_option(index=1)
         rows.rec(["F0360", "F0364"], "改节点形状", "不报错，图重画", t.locator("#rmNodeShape").input_value(), True)
@@ -738,7 +745,7 @@ def test_method_roadmap(ui, rows):
             el_.dispatch_event("input")
             t.locator("#rmEdgeDash").check()
             t.locator("#rmProps").get_by_role("button", name="反向").click()
-            svgt = t.locator("#rmCanvas svg").text_content() or ""
+            svgt = t.locator("#rmCanvas svg.rm-svg").text_content() or ""
             rows.rec(["F0368", "F0369", "F0371"], "点一条箭头：填文字、勾虚线、点“反向”", "箭头上出现文字，不报错", f"图里有“箭头文字”={'箭头文字' in svgt}", "箭头文字" in svgt)
             ne = t.locator("#rmCanvas svg [data-edge]").count()
             t.locator("#rmCanvas svg [data-edge]").first.locator("path").last.click(force=True)
@@ -767,7 +774,7 @@ def test_method_roadmap(ui, rows):
         if ll.count():
             ll.fill("G2 泳道")
             ll.dispatch_event("input")
-            rows.rec("F0373", "选中泳道改名称", "图上泳道名变", f"图里有={'G2 泳道' in (t.locator('#rmCanvas svg').text_content() or '')}", "G2 泳道" in (t.locator("#rmCanvas svg").text_content() or ""))
+            rows.rec("F0373", "选中泳道改名称", "图上泳道名变", f"图里有={'G2 泳道' in (t.locator('#rmCanvas svg').text_content() or '')}", "G2 泳道" in (t.locator("#rmCanvas svg.rm-svg").text_content() or ""))
             t.locator("#rmProps").get_by_role("button", name="删除泳道").click()
             rows.rec("F0372", "点“删除泳道”", "泳道框去掉，节点保留", f"泳道 {t.locator('#rmCanvas svg [data-lane]').count()}，节点 {t.locator('#rmCanvas svg [data-node]').count()}",
                      t.locator("#rmCanvas svg [data-lane]").count() == nl0)

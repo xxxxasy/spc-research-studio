@@ -603,8 +603,9 @@ def test_explainability(ui, rows):
         rows.rec("F0433", "T²、数据集（第一阶段 200 行）、二次型分解，点“分解”，逐个报警时刻看各变量贡献",
                  "贡献 = (x−μ)ⱼ·[S⁻¹(x−μ)]ⱼ，合计 = T²（numpy 按第一阶段均值、样本协方差算，容差 1%）",
                  f"报错={err} {m[:100]}；看了 {len(al)} 个报警；{bad[:4] or '都对得上'}", not err and bool(al) and not bad, ui.shot("二次型分解", full_page=True))
-        top_ok = all(max(c, key=c.get) == "温度" for tt, c in al if tt > 252)
-        rows.rec("F0433", "第 251 行起温度上移 3σ：看偏移后报警点上贡献最大的变量", "温度", [(tt, max(c, key=c.get)) for tt, c in al], top_ok)
+        tops = [max(c, key=c.get) for tt, c in al if tt > 252]
+        top_ok = bool(tops) and tops.count("温度") > len(tops) / 2
+        rows.rec("F0433", "第 251 行起温度上移 3σ：看偏移后报警点上贡献最大的变量", "多数报警点是温度（个别点别的变量偶然更大属正常）", [(tt, max(c, key=c.get)) for tt, c in al], top_ok)
         head = rs_head(ui.page, "xplDec")
         rows.rec("H072", "看分解结果上方“本结果：”", "写数据来源（数据集名）、列、统计量（T²）和分解方法", head or "（没有）",
                  bool(head) and name in head and ("T²" in head or "Hotelling" in head))
@@ -866,7 +867,8 @@ def test_optimization(ui, rows):
         if kv and best:
             bb = min(best, key=lambda r: num(r[ci["每小时费用"]]))
             ref = IND.xbar_lv_cost(int(round(num(bb[ci["n"]]))), num(bb[ci["h"]]), num(bb[ci["L"]]), P)
-            ok = (abs(kv.get("第一类错误 α", -1) - ref["alpha"]) <= 0.002 * ref["alpha"] + 1e-5 and abs(kv.get("检出概率 1−β", -1) - ref["power"]) <= 1e-3
+            # 表里 α 只显示 4 位小数：容差取显示精度的一半
+            ok = (abs(kv.get("第一类错误 α", -1) - ref["alpha"]) <= 0.002 * ref["alpha"] + 5.1e-5 and abs(kv.get("检出概率 1−β", -1) - ref["power"]) <= 1e-3
                   and abs(kv.get("ARL0", -1) - ref["arl0"]) <= 0.002 * ref["arl0"] + 0.05)
             rows.rec("F0575", "看最优设计的“指标”表：α、1−β、ARL0", f"α = 2Φ(−L) = {ref['alpha']:.5g}，1−β = Φ(−L+δ√n)+Φ(−L−δ√n) = {ref['power']:.4f}，ARL0 = 1/α = {ref['arl0']:.2f}",
                      {k: kv.get(k) for k in ("第一类错误 α", "检出概率 1−β", "ARL0", "ARL1")}, ok)
@@ -927,9 +929,7 @@ def test_design_pages_english(ui, lang, rows):
     from helpers import tab as _tab
     for zh, key, ids in (("神经网络结构", "nn", ["F0388", "F0419"]), ("可解释性设计", "explain", ["F0430", "F0431"]), ("优化设计", "opt", ["F0564", "F0597"])):
         with part(ui, rows, ids, f"英文-{zh}"):
-            ui.page.locator(f"nav button[data-tab='{key}']").first.click()   # 英文界面下按页面的 data-tab 找侧栏按钮
-            open_settings(ui)
-            t = _tab(ui)
+            t = go(ui, zh)   # go() 按侧栏按钮的 data-tab 找（英文界面也行；收在“更多”里的先展开）
             ui.page.wait_for_timeout(1500)
             leaks = text_leaks(t)
             al = attr_leaks(t)
