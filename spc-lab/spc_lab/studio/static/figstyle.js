@@ -307,7 +307,7 @@
     const col = o.color || "var(--fs-alarm)", b = o.bounds || vbox(svg);
     const above = o.above !== undefined ? o.above : y - b[1] > 34;
     const ty = above ? y - 16 : y + 22;
-    const anchor = x > b[0] + b[2] - 70 ? "end" : x < b[0] + 70 ? "start" : "middle";
+    const anchor = o.anchor || (x > b[0] + b[2] - 70 ? "end" : x < b[0] + 70 ? "start" : "middle");
     const g = mk("g", { class: "fs-annot" });
     g.append(mk("line", { x1: x, x2: x, y1: above ? y - 5 : y + 5, y2: above ? ty + 3 : ty - 10, stroke: col, "stroke-width": 0.8 }));
     g.append(mk("circle", { cx: x, cy: y, r: 5, fill: "none", stroke: col, "stroke-width": 1.1 }));

@@ -17,9 +17,9 @@ async function common(p, tab) {
   await p.size(1440); await p.lang("en"); await p.sleep(900);
   const cjk = `(() => { const box = document.getElementById("tab-${tab}"), seen = new Set(); if (!box) return "[]";
     const w = document.createTreeWalker(box, NodeFilter.SHOW_TEXT); let n;
-    while ((n = w.nextNode())) { const e = n.parentElement, t = n.textContent.trim(); if (!/[\\u4e00-\\u9fff]/.test(t) || !e || e.closest("script,style,textarea,pre,code,option") || !e.getClientRects().length) continue; seen.add(t.slice(0, 60)); }
+    while ((n = w.nextNode())) { const e = n.parentElement, t = n.textContent.trim(); if (!/[\\u4e00-\\u9fff]/.test(t) || !e || e.closest("script,style,textarea,pre,code,option") || !e.getClientRects().length) continue; seen.add(t.slice(0, 600)); }
     return JSON.stringify([...seen]); })()`;
-  const left = JSON.parse(await p.eval(cjk)); p.note("英文下还剩中文", tab + "：" + left.length + " 处 " + left.slice(0, 40).join(" ¦ "));
+  const left = JSON.parse(await p.eval(cjk)); p.note("英文下还剩中文", tab + "：" + left.length + " 处 " + left.slice(0, 40).map(x => x.slice(0, 60)).join(" ¦ ")); p.save("zh-left-" + tab + ".json", JSON.stringify(left, null, 1));
   await p.shot(tab + "-enfull-full", { full: true });
   await p.lang("zh"); await p.sleep(500);
   await p.reload(); await p.sleep(1500);

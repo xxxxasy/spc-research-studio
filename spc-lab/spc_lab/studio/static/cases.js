@@ -283,13 +283,12 @@ function csGoNext(page) {
 function casesInit() {
   const box = $("casesBox"); if (!box || box.dataset.ready) return;
   box.dataset.ready = "1";
-  box.setAttribute("data-noi18n", "");
   // 数据集铺满整行（卡片网格），案例分析结果放在下面，点按钮后自动滚到结果
-  const list = el("div", { class: "panel cs-listpanel" });
+  const list = el("div", { class: "panel cs-listpanel", "data-noi18n": "" });   // 清单和小结自己有中英两份；控制图结果交给通用翻译
   list.append(el("h2", {}, csT("真实数据集", "Real datasets")));
   list.append(el("div", { id: "casesList" }, csT("正在读取……", "Loading…")));
   const out = el("div", { id: "caseOut" });
-  out.append(el("div", { class: "panel", id: "caseSummary" }, csT("在上面选一份数据，点“用这个数据做案例分析”：自动选列和控制图，第一阶段估计控制限、第二阶段监控，再给出诊断和下一步。",
+  out.append(el("div", { class: "panel", id: "caseSummary", "data-noi18n": "" }, csT("在上面选一份数据，点“用这个数据做案例分析”：自动选列和控制图，第一阶段估计控制限、第二阶段监控，再给出诊断和下一步。",
     "Pick a dataset above and click “Run a case study”: the column and chart are chosen automatically, Phase I estimates the limits, Phase II monitors, and a diagnosis with next steps follows.")));
   out.append(el("div", { class: "panel hidden", id: "caseChartOut" }));
   box.append(list, out);

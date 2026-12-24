@@ -1733,7 +1733,7 @@ Object.assign(I18N_DICT, {
   "深色背景用亮色": "Bright colours for dark backgrounds", "原来的配色": "Original colours",
   "同一结果里有多张图时自动编号 (a)(b)(c)": "Label panels (a)(b)(c) when a result has several figures",
   "导出的 SVG / PNG / PDF 和屏幕上看到的一致。设置记在本机。": "Exported SVG / PNG / PDF files look the same as on screen. Settings are kept on this computer.",
-  "首次报警": "First alarm",
+  "首次报警": "First alarm", "故障前误报": "False alarm before fault", "故障后首次报警": "First alarm after fault",
   "ARL₁（对数刻度），竖线 ±2 MCSE": "ARL₁ (log scale), bars ±2 MCSE", "CED（对数刻度），竖线 ±2 MCSE": "CED (log scale), bars ±2 MCSE",
 });
 // 预设数据结构、结构图示与故障可视化（structviz.js）

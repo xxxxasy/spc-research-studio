@@ -77,7 +77,7 @@ const p = {
   async errs(tab, name) { const e = await p.eval(`[...document.querySelectorAll("#tab-${tab} .msg.err, #tab-${tab} .rs-err")].filter(x => x.offsetParent && x.textContent.trim()).map(x => x.textContent.trim().slice(0, 160)).join(" | ")`); if (e) p.note("页面报错", name + "：" + e); },
   save(name, data, enc = "utf8") { writeFileSync(join(out, name), Buffer.from(data, enc)); log("存文件", name); },
   async shot(name, { full = false } = {}) {
-    if (!full) await p.top();
+    await p.top();
     const o = { format: "png" };
     if (full) { const h = Math.min(5000, await p.eval("Math.max(document.documentElement.scrollHeight, innerHeight)")); o.clip = { x: 0, y: 0, width: p.w, height: h, scale: 1 }; o.captureBeyondViewport = true; }
     const r = await cdp.send("Page.captureScreenshot", o);

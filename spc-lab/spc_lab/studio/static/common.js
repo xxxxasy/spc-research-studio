@@ -131,8 +131,12 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
   markers.forEach(t => { if (t >= 1 && t <= n) svg.append(svgEl("circle", { cx: X(t - 1), cy: Y(series[t - 1]), r: 3, fill: "var(--bad)", stroke: "#fff", "stroke-width": 0.8 })); });
   // 第一次报警（故障之后的第一个，没有故障就是第一个）：圆圈 + 小标签
   const a0 = markers.find(t => t >= 1 && t <= n && (!tau || t >= tau)) || markers.find(t => t >= 1 && t <= n);
-  if (a0 && typeof FigStyle !== "undefined" && Number.isFinite(series[a0 - 1]))
-    FigStyle.annotate(svg, X(a0 - 1), Y(series[a0 - 1]), (typeof tr === "function" ? tr("首次报警") : "首次报警") + ` t=${a0}`, { bounds: [L, T, W - L - R, H - T - B] });
+  // 故障之前就有报警时，那是误报：在图上单独标出来，后面的写“故障后首次”，和汇总表的“第一次报警”对得上
+  const pre = tau ? markers.find(t => t >= 1 && t < tau && t <= n) : undefined, lblT = s => (typeof tr === "function" ? tr(s) : s), bnd = [L, T, W - L - R, H - T - B];
+  if (a0 && typeof FigStyle !== "undefined" && Number.isFinite(series[a0 - 1])) {
+    if (pre && pre !== a0 && Number.isFinite(series[pre - 1])) FigStyle.annotate(svg, X(pre - 1), Y(series[pre - 1]), lblT("故障前误报") + ` t=${pre}`, { bounds: bnd, color: "var(--fs-text, #3a3f44)", anchor: "end" });
+    FigStyle.annotate(svg, X(a0 - 1), Y(series[a0 - 1]), lblT(pre ? (pre === a0 ? "故障前误报" : "故障后首次报警") : "首次报警") + ` t=${a0}`, { bounds: bnd, anchor: pre && pre !== a0 ? "start" : undefined });
+  }
   // 悬停十字线和数值提示用（ux.js 读取；不进导出文件）
   svg._hv = { n, X, Y, top: T, bottom: H - B, left: L, right: W - R, xLabel: i => i + 1, flagged: new Map(markers.map(t => [t - 1, ["报警"]])),
     series: [{ name: "统计量", ys: series }].concat(h !== undefined ? [{ name: "h", ys: series.map(() => h) }] : []) };

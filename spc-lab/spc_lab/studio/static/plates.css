@@ -238,8 +238,10 @@ section.tab.has-plate:has(> .arltabs) > .pagehead { min-height:34px; }
   .navmod.cur:not(.collapsed) > .modhead { display:flex; border-top:1px solid var(--border); width:100%; }
   .modbody, .navmod.cur .modbody { flex-direction:row; flex-wrap:wrap; gap:0 16px; padding:0 0 6px; }
   .nav .modbody button { width:auto; }
-  .uxtoolrow { grid-template-columns:repeat(4, minmax(0, 1fr)); margin-top:0; }
+  .uxtoolrow { display:flex; flex-wrap:wrap; gap:0 16px; margin-top:0; padding:4px 0; } .uxtoolrow > button { width:auto; min-height:28px; padding:3px 0; }
+  .sidefoot, .uxtoolrow + .sidefoot { padding:0; } .acctbtn { padding:4px 0; }
 }
+.tab1 td:first-child, .tscroll table tr > :first-child:not([colspan]) { min-width:7.5em; }
 
 /* ---------------------------------------------------------------- 第二轮真机截图后的调整 */
 /* 智能解读：没有进图版的地方（流程、报告、案例）也是同一个样子，不再用带色边的框 */
@@ -302,3 +304,7 @@ input[type=file]::file-selector-button { font:inherit; font-size:13px; border:1p
 .tab1 td.best { background:color-mix(in srgb, var(--text-link) 10%, transparent); }
 .uxtoolrow button { text-align:left; }
 .uxtoolrow .uxtl { text-align:left; }
+/* 论文初稿：章节栏的折叠按钮不占满一行；导出格式三列对齐；勾选框和说明同一行 */
+.panel.paper-outline .pu-head button { width:auto; margin:0; flex:none; }
+.panel .paper-fmt { display:grid; margin:0; }
+#paperExport .paper-note label { display:inline; margin:0; }

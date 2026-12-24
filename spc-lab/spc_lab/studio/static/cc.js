@@ -523,7 +523,7 @@ function estRows(r) {
   if (r.arl0 && r.arl0.arl) add("所选判异规则的在控 ARL₀", `${fmt(r.arl0.arl, 4)}${r.arl0.se ? ` ± ${fmt(r.arl0.se, 2)}` : ""}`);
   if (e.p_event !== undefined) add("事件概率 p̂", e.p_event);
   if (e.gbar !== undefined) add("平均间隔 ḡ", e.gbar);
-  if (e.shape !== undefined) add("Weibull 形状 / 尺度", `${e.shape} / ${e.scale}`);
+  if (e.shape !== undefined) add("Weibull 形状 / 尺度", `${fmt(e.shape)} / ${fmt(e.scale)}`);
   if (e.mean_time !== undefined) add("平均间隔时间", e.mean_time);
   if (e.limits) add("控制限", (isEn() && e.limits_en) || e.limits);
   if (e.theta0 !== undefined) add("目标中位数 θ₀", `${fmt(e.theta0)}${e.theta0_known ? "" : "（由数据估计）"}`);
