@@ -14,17 +14,22 @@ import re
 
 from playwright.sync_api import expect
 
-from helpers import ds_option, arl_subpage, find_table, nav, num, select_by_text, tab, table_rows, wait_done
+from helpers import click, fill, ds_option, arl_subpage, find_table, nav, num, select_by_text, tab, table_rows, wait_done
 
 N, TAU = 1000, 150
+
+
+def _nn_label(t, text):
+    """神经网络页的输入框包在 <label> 里，可访问名称是“标签文字 + 当前值”，按开头匹配。"""
+    return t.get_by_label(re.compile("^" + re.escape(text)))
 
 
 def test_nn_editor_train_calibrate(ui):
     """神经网络编辑器：载入模板、检查结构（参数个数自己算）、训练并校准，ARL₀ 在容差内"""
     nav(ui, "神经网络结构")
     t = tab(ui)
-    select_by_text(t.get_by_label("模板", exact=True), "全连接自编码器")
-    t.get_by_role("button", name="载入模板", exact=True).click()
+    select_by_text(_nn_label(t, "模板"), "全连接自编码器")
+    click(t.get_by_role("button", name="载入模板", exact=True))
     expect(t.get_by_text(re.compile("已载入模板："))).to_be_visible()
     # 结构摘要：输入 (8, 1)、输出 (8, 1)、参数个数
     expect(t.get_by_text(re.compile(r"参数个数："))).to_be_visible(timeout=15000)
@@ -41,7 +46,7 @@ def test_nn_editor_train_calibrate(ui):
     ui.shot("神经网络-结构")
     btn = t.get_by_role("button", name="训练并校准", exact=True)
     expect(btn).to_be_enabled(timeout=15000)
-    btn.click()
+    click(btn)
     wait_done(btn, 400)
     msg = t.locator("#nnTrainMsg")
     ui.check("err" not in (msg.get_attribute("class") or ""), f"训练报错：{msg.inner_text()}")
@@ -66,11 +71,11 @@ def _make_causal(ui, name):
     select_by_text(t.get_by_label("模板", exact=True), "链式")
     expect(t.get_by_label(re.compile("^结构方程"))).not_to_have_value("")
     expect(t.get_by_label("根因变量")).to_have_value("x2")   # 模板默认的根因
-    t.get_by_label("样本量 n").fill(str(N))
-    t.get_by_label(re.compile(r"^τ（第几个点开始")).fill(str(TAU))
-    t.get_by_label("数据集名称（可不填）").fill(name)
+    fill(t.get_by_label("样本量 n"), str(N))
+    fill(t.get_by_label(re.compile(r"^τ（第几个点开始")), str(TAU))
+    fill(t.get_by_label("数据集名称（可不填）"), name)
     btn = t.get_by_role("button", name="生成数据集", exact=True)
-    btn.click()
+    click(btn)
     wait_done(btn, 60)
     expect(t.get_by_text(re.compile("已存为数据集「" + re.escape(name)))).to_be_visible(timeout=30000)
     ui.shot("因果数据集-生成")
@@ -106,14 +111,14 @@ def test_causal_dataset_and_labeled_compare(ui):
     # 加上神经网络控制图：在神经网络页训练（快速档）后“送到模拟页比较”
     nav(ui, "神经网络结构")
     t = tab(ui)
-    select_by_text(t.get_by_label("模板", exact=True), "全连接自编码器")
-    t.get_by_role("button", name="载入模板", exact=True).click()
+    select_by_text(_nn_label(t, "模板"), "全连接自编码器")
+    click(t.get_by_role("button", name="载入模板", exact=True))
     btn = t.get_by_role("button", name="训练并校准", exact=True)
     expect(btn).to_be_enabled(timeout=15000)
-    btn.click()
+    click(btn)
     wait_done(btn, 400)
     expect(t.locator("#nnResult table").first).to_be_visible(timeout=60000)
-    t.get_by_role("button", name="送到模拟页比较", exact=True).click()
+    click(t.get_by_role("button", name="送到模拟页比较", exact=True))
     expect(tab(ui).locator("#charts")).to_be_visible()
     n_rows = tab(ui).locator("#charts > div").count()
     ui.check(n_rows == 4, f"送到模拟页后应有 4 张图（3 张 + 神经网络），实际 {n_rows}")
@@ -132,7 +137,7 @@ def _labeled_compare(ui, ds_name, col, label) -> bool:
     cols.select_option(value=col)          # 选项文字是“x2 · 测量”这样的“列名 · 角色”
     t.get_by_label("故障标签列").select_option(value="fault")
     btn = t.get_by_role("button", name="开始对比", exact=True)
-    btn.click()
+    click(btn)
     wait_done(btn, 400)
     msg = t.locator("#cmpMsg")
     out = t.locator("#cmpOut")

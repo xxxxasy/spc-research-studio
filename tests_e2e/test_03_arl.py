@@ -14,7 +14,7 @@ import re
 
 from playwright.sync_api import expect
 
-from helpers import arl_subpage, find_table, num, select_by_text, tab, table_rows, wait_done
+from helpers import click, fill, arl_subpage, find_table, num, select_by_text, tab, table_rows, wait_done
 
 LIT_H = {"Shewhart": (3.0, 0.07), "EWMA": (2.70, 0.08), "CUSUM": (4.77, 0.12)}
 
@@ -32,11 +32,11 @@ def test_arl_compare_same_arl0(ui):
     expect(charts_box.locator("select").first).to_be_visible()
     rows = charts_box.locator(":scope > div")
     ui.check(rows.count() == 3, f"预设场景应带 3 张控制图，实际 {rows.count()} 张")
-    t.get_by_label(re.compile("^目标在控 ARL₀")).fill("370")
-    t.get_by_label("偏移量 δ（逗号分隔）").fill("0.5, 1")
+    fill(t.get_by_label(re.compile("^目标在控 ARL₀")), "370")
+    fill(t.get_by_label("偏移量 δ（逗号分隔）"), "0.5, 1")
     select_by_text(t.get_by_label("精度", exact=True), "标准")
     btn = t.get_by_role("button", name="运行蒙特卡洛", exact=True)
-    btn.click()
+    click(btn)
     wait_done(btn, 240)
     out = t.locator("#arlOut")
     expect(out.locator("table").first).to_be_visible(timeout=60000)
@@ -79,9 +79,9 @@ def test_arl_compare_same_arl0(ui):
     # 偏移扫描分页：同一套设置，一键校准并扫描
     arl_subpage(ui, "ARL₀ 校准与偏移扫描", "ARL₀ calibration & shift sweep")
     t = tab(ui)
-    t.get_by_label("目标 ARL₀（单变量 370、多元 200）").fill("370")
+    fill(t.get_by_label("目标 ARL₀（单变量 370、多元 200）"), "370")
     run = t.get_by_role("button", name="一键校准并扫描", exact=True)
-    run.click()
+    click(run)
     wait_done(run, 400)
     out = t.locator("#swOut")
     expect(out.locator(".figure svg").first).to_be_visible(timeout=60000)

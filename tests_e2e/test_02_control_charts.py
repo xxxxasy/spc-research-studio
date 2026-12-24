@@ -14,7 +14,7 @@ from playwright.sync_api import expect
 
 from conftest import OUT
 from data_files import make_cc_file, read_column
-from helpers import ds_option, nav, select_by_text, tab, tr, wait_done
+from helpers import click, fill, ds_option, nav, select_by_text, tab, tr, wait_done
 from test_01_import import _dialog
 
 # 教材附表（Montgomery, Introduction to Statistical Quality Control, Appendix VI）
@@ -68,7 +68,7 @@ def _import_cc(ui, path, name):
     tab(ui).get_by_role("button", name=tr(ui, "导入文件")).click()
     dlg = _dialog(ui)
     dlg.locator("input[type=file]").set_input_files(str(path))
-    dlg.get_by_label(tr(ui, "数据集名称（可不填）")).fill(name)
+    fill(dlg.get_by_label(tr(ui, "数据集名称（可不填）")), name)
     dlg.get_by_role("button", name=tr(ui, "导入为数据集")).click()
     expect(dlg.get_by_text(re.compile(("已导入“" if ui.lang == "zh" else "Imported “") + re.escape(name)))).to_be_visible(timeout=30000)
     ui.page.keyboard.press("Escape")
@@ -96,9 +96,9 @@ def test_control_charts_limits_and_stale(ui, lang):
         if sub:
             select_by_text(t.get_by_label(tr(ui, "子组"), exact=True), sub[1] if lang == "en" else sub[0], exact=True)
         if key == "xbar_r":
-            t.get_by_label(tr(ui, "子组大小"), exact=True).fill("5")
+            fill(t.get_by_label(tr(ui, "子组大小"), exact=True), "5")
         btn = t.get_by_role("button", name=tr(ui, "画控制图"), exact=True)
-        btn.click()
+        click(btn)
         wait_done(btn, 60)
         expect(out.locator(".figure").first).to_be_visible(timeout=30000)
         err = t.locator("#ccMsg")

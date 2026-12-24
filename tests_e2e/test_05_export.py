@@ -18,7 +18,7 @@ from playwright.sync_api import expect
 
 from conftest import DOWNLOADS, OUT, open_ui
 from data_files import make_cc_file, read_column
-from helpers import ds_option, nav, select_by_text, tab
+from helpers import click, fill, ds_option, nav, select_by_text, tab
 from test_02_control_charts import _import_cc
 
 
@@ -43,7 +43,7 @@ def test_export_report_csv_project(ui, browser, console):
     select_by_text(t.get_by_label("数据集", exact=True), ds_option(name))
     select_by_text(t.get_by_label("控制图", exact=True), "I-MR")
     select_by_text(t.get_by_label("数据列", exact=True), "直径")
-    t.get_by_role("button", name="画控制图", exact=True).click()
+    click(t.get_by_role("button", name="画控制图", exact=True))
     out = t.locator("#ccOut")
     expect(out.locator(".figure svg").first).to_be_visible(timeout=30000)
     add = t.get_by_role("button", name=re.compile("加入报告")).first
@@ -54,8 +54,8 @@ def test_export_report_csv_project(ui, browser, console):
     # 报告：Word 和网页文件
     nav(ui, "报告与项目")
     t = tab(ui)
-    t.get_by_label("报告标题").fill("E2E 导出测试报告")
-    docx = _download(ui, lambda: t.get_by_role("button", name="导出 Word", exact=True).click(), "报告Word", 120000)
+    fill(t.get_by_label("报告标题"), "E2E 导出测试报告")
+    docx = _download(ui, lambda: click(t.get_by_role("button", name="导出 Word", exact=True)), "报告Word", 120000)
     try:
         with zipfile.ZipFile(docx) as z:
             doc = z.read("word/document.xml").decode("utf-8")
@@ -65,7 +65,7 @@ def test_export_report_csv_project(ui, browser, console):
         ui.check(len(media) >= 1, "Word 报告里没有图片")
     except zipfile.BadZipFile:
         ui.check(False, f"导出的 Word 文件打不开（不是有效的 docx）：{docx.name}")
-    html = _download(ui, lambda: t.get_by_role("button", name="导出网页文件", exact=True).click(), "报告网页")
+    html = _download(ui, lambda: click(t.get_by_role("button", name="导出网页文件", exact=True)), "报告网页")
     h = html.read_text(encoding="utf-8", errors="replace")
     ui.check("E2E 导出测试报告" in h, "网页报告里没有报告标题")
     ui.check("<svg" in h or "<img" in h, "网页报告里没有图")
@@ -100,7 +100,7 @@ def test_export_report_csv_project(ui, browser, console):
     # 导出项目页：导出全部（zip）
     nav(ui, "导出项目")
     t = tab(ui)
-    z = _download(ui, lambda: t.get_by_role("button", name="导出全部（zip）", exact=True).click(), "导出全部zip", 180000)
+    z = _download(ui, lambda: click(t.get_by_role("button", name="导出全部（zip）", exact=True)), "导出全部zip", 180000)
     try:
         with zipfile.ZipFile(z) as zz:
             nl = zz.namelist()
@@ -119,7 +119,7 @@ def test_export_report_csv_project(ui, browser, console):
         for _ in range(5):
             if not rows2.count():
                 break
-            rows2.first.get_by_role("button", name="删除", exact=True).click()
+            rows2.firsclick(t.get_by_role("button", name="删除", exact=True))
             ui2.page.wait_for_timeout(500)
         expect(t2.locator("#dsList").get_by_text(name, exact=True)).to_have_count(0, timeout=10000)
         ui2.page.get_by_role("button", name="项目文件").click()

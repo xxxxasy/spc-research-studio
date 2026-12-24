@@ -241,6 +241,7 @@ def open_ui(browser, console: Console, lang: str, name: str) -> Ui:
     page = ctx.new_page()
     ui = Ui(page, ctx, console, lang, name)
     _attach(ui, page)
+    _update_prompt(ui)
     login(ui)
     return ui
 
@@ -252,13 +253,20 @@ def login(ui: Ui) -> None:
     page.wait_for_url(re.compile(r"/(#.*)?$"))
     page.get_by_role("navigation").wait_for(state="visible")
     page.wait_for_load_state("networkidle")
-    # 第一次打开会问要不要自动检查更新（记在服务器上，只问一次）：像用户一样点“不用，我自己检查”
-    no = page.get_by_role("button", name="No, I'll check myself" if ui.lang == "en" else "不用，我自己检查", exact=True)
-    try:
-        no.wait_for(state="visible", timeout=2500)
+
+
+def _update_prompt(ui: Ui) -> None:
+    """第一次打开约 4 秒后会弹“要自动检查更新吗？”（记在服务器上，只问一次）：
+    不管什么时候弹出来，都像用户一样点“不用，我自己检查”。"""
+    page = ui.page
+    dlg = page.get_by_role("dialog", name=re.compile("要自动检查更新吗|Check for updates automatically"))
+    no = dlg.get_by_role("button", name=re.compile("^(不用，我自己检查|No, I'll check myself)$"))
+
+    def answer():
         no.click()
-    except Exception:   # noqa: BLE001 —— 以前已经回答过
-        pass
+        ui.notes.append("弹出“要自动检查更新吗？”，点了“不用，我自己检查”")
+
+    page.add_locator_handler(dlg, answer)
 
 
 @pytest.fixture

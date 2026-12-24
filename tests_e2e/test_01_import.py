@@ -13,7 +13,7 @@ from playwright.sync_api import expect
 
 from conftest import OUT, login
 from data_files import make_files, truth
-from helpers import find_table, nav, num, tab, table_rows, tr
+from helpers import click, fill, find_table, nav, num, tab, table_rows, tr
 
 
 def _dialog(ui):
@@ -26,15 +26,16 @@ def _import(ui, path, name, autosave=True):
     tab(ui).get_by_role("button", name=tr(ui, "导入文件")).click()
     dlg = _dialog(ui)
     expect(dlg).to_be_visible()
+    dlg.locator("input[type=file]").set_input_files(str(path))
+    # 选了文件以后导入设置才出现，其中有“导入后自动保存到我的数据集”的勾选框
     auto = dlg.get_by_label(re.compile("导入后自动保存" if ui.lang == "zh" else "Save imports to"))
     expect(auto).to_be_visible()
     if auto.is_checked() != autosave:
         auto.set_checked(autosave)
-    dlg.locator("input[type=file]").set_input_files(str(path))
     # 原始预览：表头就是文件里的列名
     expect(dlg.locator("table").first).to_be_visible()
     head = table_rows(dlg.locator("table").first)[0]
-    dlg.get_by_label(tr(ui, "数据集名称（可不填）")).fill(name)
+    fill(dlg.get_by_label(tr(ui, "数据集名称（可不填）")), name)
     dlg.get_by_role("button", name=tr(ui, "导入为数据集")).click()
     ok = re.compile(("已导入“" if ui.lang == "zh" else "Imported “") + re.escape(name))
     expect(dlg.get_by_text(ok)).to_be_visible(timeout=30000)

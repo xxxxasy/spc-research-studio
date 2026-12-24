@@ -53,8 +53,45 @@ def arl_subpage(ui, zh_name: str, en_name: str) -> None:
     expect(tab(ui).get_by_role("tab", name=en_name if ui.lang == "en" else zh_name, exact=True)).to_have_attribute("aria-selected", "true")
 
 
+def reveal(loc: Locator) -> None:
+    """元素在收起的面板或 <details> 里时，像用户一样点面板标题旁的展开按钮（或 summary）把它打开。"""
+    try:
+        loc.first.wait_for(state="attached", timeout=15000)
+    except Exception:   # noqa: BLE001
+        return
+    for _ in range(5):
+        if loc.first.is_visible():
+            return
+        mark = loc.first.evaluate("""e => {
+          let n = e, target = null;
+          while (n) {
+            if (n.classList && n.classList.contains('pu-collapsed') && n._pu) target = n._pu.toggle;
+            else if (n.tagName === 'DETAILS' && !n.open) target = n.querySelector(':scope > summary');
+            n = n.parentElement;
+          }
+          if (!target) return false;
+          target.setAttribute('data-e2e-reveal', '1'); return true; }""")
+        if not mark:
+            return
+        page = loc.page
+        t = page.locator("[data-e2e-reveal]").first
+        t.click()
+        t.evaluate("e => e.removeAttribute('data-e2e-reveal')")
+
+
+def fill(loc: Locator, value: str) -> None:
+    reveal(loc)
+    loc.fill(str(value))
+
+
+def click(loc: Locator) -> None:
+    reveal(loc)
+    loc.click()
+
+
 def select_by_text(sel: Locator, text, exact: bool = False) -> str:
     """下拉框里选文字包含（或等于）text 的那一项（text 也可以是正则）；返回选中的选项文字。"""
+    reveal(sel)
     expect(sel).to_be_enabled()
     deadline = time.time() + 15
     while True:
