@@ -1524,10 +1524,29 @@ def status(req: Dict[str, Any] = None) -> Dict[str, Any]:
 def configure(req: Dict[str, Any]) -> Dict[str, Any]:
     demo.guard("ai", AssistantError)   # 在线演示：不保存任何访客的密钥
     if SETTINGS.update(req):
-        with CONV.lock:
-            ai_history.archive_current()
-            CONV.reset()
+        # 服务或模型变了要开新对话。上一个问题还在等 AI 服务回答时不等它（以前这里一直卡住，保存设置的请求跟着卡住）：
+        # 先保存设置，等那个问题结束时再开新对话
+        if CONV.lock.acquire(blocking=False):
+            try:
+                ai_history.archive_current()
+                CONV.reset()
+                CONV.reset_after = False
+            finally:
+                CONV.lock.release()
+        else:
+            CONV.reset_after = True
     return status()
+
+
+def _finish_pending_reset() -> None:
+    """保存设置时有问题正在回答：那个问题结束后（调用方仍拿着 CONV.lock，或之后再调）开新对话。"""
+    if getattr(CONV, "reset_after", False):
+        CONV.reset_after = False
+        try:
+            ai_history.archive_current()
+        except Exception:   # noqa: BLE001 —— 归档失败不影响开新对话
+            pass
+        CONV.reset()
 
 
 def reset(req: Dict[str, Any] = None) -> Dict[str, Any]:
@@ -1661,6 +1680,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                 # 等用户在确认框里确认的删除请求（只有网页按钮调 /api/ai/delete_confirm 才会删除）
                 "pending_deletes": ai_delete.pending_public()}
     finally:
+        _finish_pending_reset()
         CONV.lock.release()
 
 
