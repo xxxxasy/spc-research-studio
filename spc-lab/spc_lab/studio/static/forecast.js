@@ -180,7 +180,7 @@ function fcInit() {
   fcShow();
   // 首次打开时，若有示例月度数据，默认选中它
   document.addEventListener("pageshown", e => {
-    if (e.detail.name !== "forecast" || !e.detail.first) return;
+    if (e.detail.name !== "forecast" || !e.detail.first || $("fcDs").dataset.picked) return;
     const d = DATASETS.find(x => /月度/.test(x.name));
     if (d) { $("fcDs").value = d.id; $("fcDs").dispatchEvent(new Event("change", { bubbles: true })); }
   });

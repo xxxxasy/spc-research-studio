@@ -414,7 +414,8 @@ const ResultState = (() => {
     }
     if (u) formsOf(u).forEach(f => {
       f.querySelectorAll(".msg.err").forEach(m => { m.textContent = ""; m.className = "msg"; });
-      f.querySelectorAll(".rs-badfield").forEach(clearFieldErr);
+      // 只清这里自己标的；复现表格、网络结构面板自己标的框由它们自己判断（不然刚标红、一离开格子就没了）
+      f.querySelectorAll(".rs-badfield").forEach(x => { if (x._rsErr) clearFieldErr(x); });
     });
   }
 

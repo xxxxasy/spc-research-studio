@@ -150,33 +150,38 @@ async function dockSend() {
 // 只有用户点“确认删除”，网页才调 /api/ai/delete_confirm（这个接口不在 AI 工具里，请求编号一次有效、限时、和本次对话绑定）。
 // 模型的回复文字、聊天里的话、数据集名称里的字都不会触发删除：这里只认按钮。
 const AI_DEL_BOXES = {};   // 请求编号 -> 已弹出的确认框（同一请求只弹一次）
+// 确认框在对话记录里（不自动翻译）：框里控制台自己的话记下中文原文，换语言时照着重写；理由、数据集名是别人写的，不动
+function aiSay(zh) { return el("span", { "data-say": zh }, tr(zh)); }
+if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("langchange", () => {
+  document.querySelectorAll("[data-say]").forEach(s => { s.textContent = tr(s.getAttribute("data-say")); });
+});
 function aiDeleteBox(rq) {
   const box = el("div", { class: "aidelbox insight warn", "data-request": rq.id });
   const items = rq.items || [];
   const saved = items.filter(x => x.saved);
-  box.append(el("b", {}, tr("AI 请求删除下面的数据集（还没有删除，要你确认）")));
-  if (rq.reason) box.append(el("p", { class: "small" }, tr("AI 说的理由：") + rq.reason));
+  box.append(el("b", {}, aiSay("AI 请求删除下面的数据集（还没有删除，要你确认）")));
+  if (rq.reason) box.append(el("p", { class: "small" }, aiSay("AI 说的理由："), rq.reason));
   const ul = el("ul", { class: "aidellist" });
-  items.forEach(x => ul.append(el("li", {}, `${x.name}（${x.dataset}，${tr("行×列")} ${x.rows}×${x.cols}）`
-    + (x.saved ? tr("：已存进“我的数据集”") : tr("：只在内存里，删除后找不回")))));
+  items.forEach(x => ul.append(el("li", {}, `${x.name}（${x.dataset}，`, aiSay("行×列"), ` ${x.rows}×${x.cols}）`,
+    aiSay(x.saved ? "：已存进“我的数据集”" : "：只在内存里，删除后找不回"))));
   box.append(ul);
   let cb = null;
   if (saved.length) {
     cb = el("input", { type: "checkbox", class: "aidelsaved" });
     const lab = el("label", { class: "small" }); lab.append(cb, " " + tr("同时删除“我的数据集”里已保存的副本") + `（${saved.map(x => x.name).join("、")}）` + tr("，删除后不能恢复"));
-    box.append(lab, el("p", { class: "small" }, tr("不勾选时只删内存里的这份，已保存的副本保留，下次打开控制台会自动放回。")));
+    box.append(lab, el("p", { class: "small" }, aiSay("不勾选时只删内存里的这份，已保存的副本保留，下次打开控制台会自动放回。")));
   }
-  const ok = el("button", { class: "primary danger aidelok" }, tr("确认删除"));
-  const no = el("button", { class: "aidelno" }, tr("取消"));
+  const ok = el("button", { class: "primary danger aidelok" }, aiSay("确认删除"));
+  const no = el("button", { class: "aidelno" }, aiSay("取消"));
   const acts = el("div", { class: "actions" }); acts.append(ok, no);
   const msg = el("div", { class: "msg aidelmsg" });
   box.append(acts, msg);
   const deadline = Date.now() + Math.max(0, +rq.expires_in || 0) * 1000;
-  const done = (cls, text) => { ok.disabled = true; no.disabled = true; if (cb) cb.disabled = true; msg.className = "msg aidelmsg" + (cls ? " " + cls : ""); msg.textContent = text; box.classList.add("aideldone"); };
+  const done = (cls, text) => { ok.disabled = true; no.disabled = true; if (cb) cb.disabled = true; msg.className = "msg aidelmsg" + (cls ? " " + cls : ""); msg.replaceChildren(text); box.classList.add("aideldone"); };
   box._aiDelDone = done;
   ok.onclick = async () => {
     if (ok.disabled) return;
-    if (Date.now() > deadline) { done("err", tr("这个删除请求已过期，没有删除任何数据。需要的话请让 AI 重新提出。")); return; }
+    if (Date.now() > deadline) { done("err", aiSay("这个删除请求已过期，没有删除任何数据。需要的话请让 AI 重新提出。")); return; }
     ok.disabled = true; no.disabled = true;
     try {
       const r = await post("/api/ai/delete_confirm", { request_id: rq.id, session: rq.session, delete_saved: !!(cb && cb.checked) });
@@ -188,7 +193,7 @@ function aiDeleteBox(rq) {
     if (no.disabled) return;
     ok.disabled = true; no.disabled = true;
     try { await post("/api/ai/delete_cancel", { request_id: rq.id }); } catch (e) { /* 取消失败也不删：请求到期自动作废 */ }
-    done("", tr("已取消，没有删除任何数据。"));
+    done("", aiSay("已取消，没有删除任何数据。"));
   };
   return box;
 }
@@ -202,7 +207,7 @@ function aiDeleteShow(list, host) {
 }
 // 新对话：还没确认的请求在服务器上已作废，确认框也一起失效
 function aiDeleteExpireAll() {
-  Object.keys(AI_DEL_BOXES).forEach(id => { const b = AI_DEL_BOXES[id]; if (!b.classList.contains("aideldone")) b._aiDelDone("", tr("已开始新对话，这个删除请求已作废，没有删除任何数据。")); delete AI_DEL_BOXES[id]; });
+  Object.keys(AI_DEL_BOXES).forEach(id => { const b = AI_DEL_BOXES[id]; if (!b.classList.contains("aideldone")) b._aiDelDone("", aiSay("已开始新对话，这个删除请求已作废，没有删除任何数据。")); delete AI_DEL_BOXES[id]; });
 }
 if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("aireset", aiDeleteExpireAll);
 if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {

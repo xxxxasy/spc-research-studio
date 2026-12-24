@@ -97,12 +97,12 @@
     S.paper = r.paper; S.numbering = r.numbering; S.dirty = false; S.chapter = "intro";
     await loadList();
   }
-  async function savePaper(m) {
+  async function savePaper(m, note) {
     const r = await post("/api/paper/save", { paper: S.paper });
     S.paper = r.paper; S.numbering = r.numbering; S.dirty = false;
     await loadList();
     if (m) {
-      const text = "已保存" + (r.notes && r.notes.length ? "：" + r.notes.join("；") : "") + "。";
+      const text = "已保存" + (r.notes && r.notes.length ? "：" + r.notes.join("；") : "") + "。" + (note ? " " + note : "");
       setMsg(m, text);
       if (m.dataset && m.dataset.slot) S.flash = { slot: m.dataset.slot, text };
     }
@@ -295,13 +295,13 @@
   }
 
   // ---------------------------------------------------------------- 自动填入与编号预览
-  function insertFilled(r, m) {
+  function insertFilled(r, m, note) {   // m：提示框；note：另外要说的话（例如哪些旧结果没填），跟在“已保存”后面
     const ch = S.paper.chapters.find(c => c.key === r.chapter);
     ch.blocks.push(...r.blocks);
     S.paper.provenance = S.paper.provenance || [];
     [r.provenance].concat(r.provenances || []).forEach(p => { if (p && !S.paper.provenance.some(x => x.id === p.id)) S.paper.provenance.push(p); });
     S.chapter = r.chapter;
-    return savePaper(m).then(() => { render(); });
+    return savePaper(m, note).then(() => { render(); });
   }
 
   // “统计分析”和“质量控制图”页最近的结果（aidock.js 的 LAST_RESULTS，按接口地址记最近一次；已精简过）
@@ -415,7 +415,7 @@
       busy(bSweep, m, "正在整理扫描结果……");
       try {
         const r = await post("/api/paper/autofill", { source: "sweep", result: res, svg, lang: S.paper.lang, ran_at: new Date().toLocaleString() });
-        await insertFilled(r);
+        await insertFilled(r, m);
       } catch (e) { fail(bSweep, m, e); }
     };
     // 方法论
@@ -437,7 +437,7 @@
       if (!v) return setMsg(m, "请先选一个方法", true);
       busy(bMethod, m, "正在生成方法章节……");
       const req = v.startsWith("id:") ? { source: "method", id: v.slice(3) } : { source: "builtin", chart: v.slice(6) };
-      try { await insertFilled(await post("/api/paper/autofill", { ...req, lang: S.paper.lang })); } catch (e) { fail(bMethod, m, e); }
+      try { await insertFilled(await post("/api/paper/autofill", { ...req, lang: S.paper.lang }), m); } catch (e) { fail(bMethod, m, e); }
     };
     // 数据体检
     const bHealth = btn("从“数据体检”填入", "");
@@ -446,7 +446,7 @@
       const inst = (typeof healthInstances !== "undefined") ? healthInstances.find(u => u && u.res) : null;
       if (!inst) return setMsg(m, "还没有体检结果：请先在“数据体检”页对数据集做一次体检", true);
       busy(bHealth, m, "正在整理体检结果……");
-      try { await insertFilled(await post("/api/paper/autofill", { source: "health", result: inst.res, lang: S.paper.lang, ran_at: new Date().toLocaleString() })); }
+      try { await insertFilled(await post("/api/paper/autofill", { source: "health", result: inst.res, lang: S.paper.lang, ran_at: new Date().toLocaleString() }), m); }
       catch (e) { fail(bHealth, m, e); }
     };
     // 统计分析 / 质量控制图
@@ -459,8 +459,7 @@
       if (!results.length) return setMsg(m, skipNote || "还没有分析结果：请先在“分析”或“质量控制图”页算一次", true);
       busy(bAn, m, "正在整理分析结果……");
       try {
-        await insertFilled(await post("/api/paper/autofill", { source: "analysis", results, lang: S.paper.lang, ran_at: new Date().toLocaleString() }));
-        if (skipNote) setMsg(m, ((m.textContent || "").trim() ? m.textContent.trim() + " " : "") + skipNote, true);
+        await insertFilled(await post("/api/paper/autofill", { source: "analysis", results, lang: S.paper.lang, ran_at: new Date().toLocaleString() }), m, skipNote);
       } catch (e) { fail(bAn, m, e); }
     };
     // 论文复现
@@ -474,7 +473,7 @@
         const req = { source: "repro", compare: R.compare, plan: R.plan || null,
           result: R.result ? { config: R.result.config || {} } : null,
           meta: (R.extraction && R.extraction.meta) || null, lang: S.paper.lang, ran_at: new Date().toLocaleString() };
-        await insertFilled(await post("/api/paper/autofill", req));
+        await insertFilled(await post("/api/paper/autofill", req), m);
       } catch (e) { fail(bRepro, m, e); }
     };
     const r1 = el("div", { class: "paper-add" }); r1.append(bSweep, bHealth, bAn, bRepro);
