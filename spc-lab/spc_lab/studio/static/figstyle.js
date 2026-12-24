@@ -66,9 +66,9 @@
     plate: Object.assign({
       name: "期刊图版（默认）", desc: "白底黑线、不画外框；蓝色虚线是控制限，朱红只标报警，橙色标故障段，浅蓝带是离中心线 1–2σ、2–3σ 的范围；深色模式下屏幕上换成深底，导出仍是白底",
       text: "#555555", textStrong: "#111111", axis: "#111111", grid: "#e2e2e2", plotBg: "#ffffff", figBg: "#ffffff", figBorder: "#ffffff",
-      limit: "#0a5aa8", center: "#767676", tau: "#b35c00", alarm: "#c02a12", fault: "#fbefe1", zone1: "#edf4fb", zone2: "#d8e6f4", zoneout: "#fcebe6", palette: "plate",
+      limit: "#0a5aa8", center: "#767676", tau: "#b35c00", alarm: "#c02a12", fault: "#fbefe1", zone1: "#edf4fb", zone2: "#d8e6f4", zoneout: "#fdf2ee", palette: "plate",
       dark: { text: "#b0b0b0", textStrong: "#f2f2f2", axis: "#cfcfcf", grid: "#2f2f2f", plotBg: "#131313", figBg: "#131313", figBorder: "#131313",
-        limit: "#7db9f2", center: "#9a9a9a", tau: "#f0a35e", alarm: "#ff7d63", fault: "#33271a", zone1: "#18222d", zone2: "#1e3145", zoneout: "#331c17", palette: "platedark" },
+        limit: "#7db9f2", center: "#9a9a9a", tau: "#f0a35e", alarm: "#ff7d63", fault: "#33271a", zone1: "#18222d", zone2: "#1e3145", zoneout: "#2a1b18", palette: "platedark" },
     }, PLATE),
     paper: {
       name: "论文简洁", desc: "白底、细坐标轴、浅网格、色盲友好配色；适合大多数论文和报告",

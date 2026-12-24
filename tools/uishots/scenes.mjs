@@ -5,7 +5,7 @@ const samples = async (p) => { await p.eval("(async () => { if (typeof loadSampl
 export const SCENES = {
   async home(p) {
     await p.tab("home"); await p.sleep(1500); await p.shot("home-empty");
-    await samples(p); await p.tab("data"); await p.tab("home"); await p.sleep(2500);
+    await samples(p); await p.tab("data"); await p.tab("home"); await p.sleep(2500); if (await has(p, "#homePlate")) await p.waitFor("!!document.querySelector('#homePlate svg[data-plate=curves] path')", 30000);
     await p.shot("home"); await p.shot("home-full", { full: true });
     await p.theme("dark"); await p.shot("home-dark"); await p.theme("light");
     await p.lang("en"); await p.sleep(1500); await p.shot("home-en"); await p.lang("zh");

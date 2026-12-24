@@ -177,7 +177,7 @@ function probPlot(pl) {
   const xlo = Math.min(...pl.x, mean + sd * qlo), xhi = Math.max(...pl.x, mean + sd * qhi);
   const X = v => L + (W - L - R) * (v - xlo) / (xhi - xlo || 1), Y = q => T + (H - T - B) * (1 - (q - qlo) / (qhi - qlo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
-  const axis = getComputedStyle(document.documentElement).getPropertyValue("--line").trim();
+  const axis = "var(--fs-grid)";   // 用变量，切深浅色时跟着变
   ticks.forEach(p => { svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(qt[p]), y2: Y(qt[p]), stroke: axis }));
     const t = svgEl("text", { x: L - 4, y: Y(qt[p]) + 4, "text-anchor": "end" }); t.textContent = `${p * 100}%`; svg.append(t); });
   svg.append(svgEl("line", { x1: X(mean + sd * qlo), y1: Y(qlo), x2: X(mean + sd * qhi), y2: Y(qhi), stroke: color(1), "stroke-width": 1.5 }));

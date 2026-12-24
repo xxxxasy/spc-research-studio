@@ -130,19 +130,24 @@ async function renderHomePlate() {
   }
   // 数据的图算好就先放上去；ARL 曲线要多算一会儿，算完再补进来（机器忙时首页也不会空着）
   if (!HOME_PLATE.arl) {
-    homePaint(box, charts, list);
-    try { HOME_PLATE.arl = await homePost("/api/compare", HOME_ARL); } catch (e) { console.warn("首页 ARL 曲线", e); return; }
+    homePaint(box, charts, list, true);
+    try { HOME_PLATE.arl = await homePost("/api/compare", HOME_ARL); } catch (e) { console.warn("首页 ARL 曲线", e); }
     if (stale()) return;
   }
   homePaint(box, charts, list);
 }
-function homePaint(box, charts, list) {
+// 曲线还没算完时占住 c 的位置（写明正在算），字母和版面都不跳
+function homeWait() {
+  const svg = svgEl("svg", { viewBox: "0 0 560 286", role: "img", "data-plate": "curves" }), t = svgEl("text", { x: 280, y: 143, "text-anchor": "middle" });
+  t.textContent = homeT("正在校准三种控制图、算 ARL 曲线……", "Calibrating three charts and computing the ARL curves…"); svg.append(t); return svg;
+}
+function homePaint(box, charts, list, waiting) {
   const arl = HOME_PLATE.arl, slide = el("div", { class: "dslide" }), inp = el("input", { type: "range", min: 0, max: 3, step: 0.25, value: HOME_PLATE.delta, id: "homeDelta", "aria-label": "偏移量 δ" });
   const num = el("output", { for: "homeDelta" }), say = el("span", { "data-noi18n": "1" });
   slide.append(el("label", { for: "homeDelta" }, "偏移量 δ"), num, inp, say);
   const ser = arl ? arl.results.map(x => ({ name: x.display || x.name, pts: x.oc.map(o => [o.delta, o.arl, o.mcse]) })) : [];
   const draw = d => [ser.length ? Plates.curves(ser, { width: 560, height: 286, at: d >= 0.25 ? d : null, yTitle: homeT("平均多少点才报警（ARL₁，对数刻度）", "Average points to an alarm (ARL₁, log scale)") }) : null, Plates.shiftPlot(d, { width: 560, height: 286 })];
-  const [c0, d0] = draw(HOME_PLATE.delta), figs = charts.map(c => c.fig);
+  const [c1, d0] = draw(HOME_PLATE.delta), c0 = c1 || (waiting ? homeWait() : null), figs = charts.map(c => c.fig);
   const fc = c0 ? homeOpenBtn(figure(homeT("偏移越小，哪种图发现得越快", "Which chart finds a small shift first"), c0), () => goPage("cmp")) : null, fd = figure(homeT("偏移后越过控制限的部分", "The part beyond the limits after a shift"), d0);
   if (fc) figs.push(fc); figs.push(fd);
   const L = i => String.fromCharCode(97 + i), nc = charts.length;
