@@ -1629,11 +1629,11 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError(why)
     key, _ = s.key()
     if not key and s.info()["key_required"]:
-        raise InputError("请先在左边填写 API 密钥")
+        raise InputError("请先在“AI 助手”页填写 API 密钥（选好服务、填模型名和密钥后点“保存设置”）")
     if not s.model:
-        raise InputError("请先填写" + ("部署名" if s.info()["kind"] == "azure" else "模型名"))
+        raise InputError("请先在“AI 助手”页填写" + ("部署名" if s.info()["kind"] == "azure" else "模型名"))
     if not s.endpoint():
-        raise InputError("请先填写接口地址")
+        raise InputError("请先在“AI 助手”页填写接口地址")
     if not s.info()["tools"]:
         raise InputError(f"{s.info()['label']} 的接口不支持工具调用，不能用于 AI 助手对话（AI 解读、润色等单轮功能可以用）。"
                          "请换一个服务。")
