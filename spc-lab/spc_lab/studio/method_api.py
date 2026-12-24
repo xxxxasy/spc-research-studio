@@ -134,7 +134,7 @@ def _public(m: Dict[str, Any]) -> Dict[str, Any]:
 
 
 # ====================================================================== 解析请求
-def _definition(req: Dict[str, Any]) -> Dict[str, Any]:
+def _definition(req: Dict[str, Any], need_name: bool = False) -> Dict[str, Any]:
     kind = req.get("kind", "formula")
     if kind not in cs.KINDS:
         raise InputError("写法须为 formula（公式）或 code（代码）")
@@ -158,7 +158,10 @@ def _definition(req: Dict[str, Any]) -> Dict[str, Any]:
     init = req.get("init") or {}
     if not isinstance(init, dict) or len(init) > 20:
         raise InputError("初值须为 {变量: 数值}")
-    name = _clean(req.get("name"), MAX_NAME) or "我的统计量"
+    name = _clean(req.get("name"), MAX_NAME)
+    if not name and need_name:      # 保存时名称不能空着（以前悄悄用默认名“我的统计量”保存）
+        raise InputError("请填写名称", field="name")
+    name = name or "我的统计量"
     tex = req.get("formula_tex") or []
     if isinstance(tex, str):
         tex = [t for t in tex.split("\n") if t.strip()]
@@ -227,7 +230,7 @@ def validate_api(req: Dict[str, Any]) -> Dict[str, Any]:
 def save_api(req: Dict[str, Any]) -> Dict[str, Any]:
     """POST /api/method/save  请求同 validate，另加 name、description、id（给出时覆盖已保存的那一个）。
     返回：{method, methods, chart_spec, validation}"""
-    d = _definition(req)
+    d = _definition(req, need_name="name" in req)
     res = cs.validate(d, dim=d["dim"], corr=_float(req, "corr", 0.5, -0.9, 0.95), n=300)
     if not res["ok"]:
         raise InputError("还不能保存：" + "；".join(res["errors"]))

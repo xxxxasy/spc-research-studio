@@ -1298,7 +1298,9 @@ const I18N_MORE = [
   ["正在停止…", "Stopping…"],
   ["已停止，这一问没有答完。", "Stopped before the answer was finished. "],
   ["问题放回了输入框，已经做完的步骤列在下面。", "Your question is back in the box; the steps already done are listed below."],
-  ["问题放回了输入框。", "Your question is back in the box."]
+  ["问题放回了输入框。", "Your question is back in the box."],
+  ["请换一份能打开的文件重新上传。", "Upload a file that can be opened instead."],
+  ["请填写名称", "Fill in the name"]
 ];
 const I18N_PIECES = (() => {
   const CJK = /[一-鿿]/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), hole = /\{(\d)\}/;

@@ -633,6 +633,13 @@ function nnTrainParams(soft) {
   return { epochs: n("nnEpochs", 60), lr: n("nnLr", 0.003), batch: n("nnBatch", 64), patience: n("nnPatience", 10),
     weight_decay: n("nnWd", 1e-4), n_train: n("nnNTrain", 600), smooth: n("nnSmooth", 1), seed: n("nnSeed", 1) };
 }
+// “本结果：”里写明结构：和哪个模板一样就写模板名，改过就写“自定义结构”，都带层数
+function nnArchLabel() {
+  if (!NN.arch) return "";
+  const key = JSON.stringify(NN.arch), t = NN.templates.find(x => JSON.stringify(x.arch) === key), n = (NN.arch.layers || []).length;
+  const en = nnLang() === "en";
+  return (t ? t.name : en ? "custom structure" : "自定义结构") + (n ? (en ? ` (${n} layers)` : `（${n} 层）`) : "");
+}
 function nnTrainRequest() {
   const req = { arch: NN.arch, lang: nnLang(), source: nnVal("nnSource"), train: nnTrainParams(), budget: nnVal("nnBudget") };
   const tgt = numOpt("nnTarget", undefined); if (tgt !== undefined) req.target_arl0 = tgt;   // 留空：后端按维数取默认（单变量 370、多变量 200）

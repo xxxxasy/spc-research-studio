@@ -382,6 +382,7 @@ function prettyJSON(v) {
 // AI 调用过的控制台功能：一行一步，点开看输入和计算结果
 function renderSteps(steps) {
   const box = el("div", { class: "steps" });
+  box._steps = steps;   // 换语言时照原样重画一遍
   const bad = steps.filter(s => !s.ok).length, en = typeof LANG !== "undefined" && LANG === "en";
   box.append(el("p", { class: "stepshead" }, en ? `Called console functions ${steps.length} time(s)` + (bad ? ` (${bad} failed)` : "") + ": open a line to see its input and result"
     : `调用了 ${steps.length} 次控制台功能` + (bad ? `（其中 ${bad} 次出错）` : "") + "：点开查看输入和计算结果"));
@@ -394,6 +395,13 @@ function renderSteps(steps) {
   });
   return box;
 }
+
+document.addEventListener("langchange", () => document.querySelectorAll(".steps").forEach(old => {
+  if (!old._steps) return;
+  const opened = [...old.querySelectorAll("details")].map(d => d.open), now = renderSteps(old._steps);
+  now.querySelectorAll("details").forEach((d, i) => { d.open = !!opened[i]; });
+  old.replaceWith(now);
+}));
 
 function addBubble(cls, text) {
   const empty = $("aiEmpty"); if (empty) empty.remove();

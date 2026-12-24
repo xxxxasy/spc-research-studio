@@ -600,7 +600,7 @@
     const p = el("div", { class: "panel" });
     p.append(el("h3", {}, "文献与创新性核查（可选，需联网）"));
     const on = el("input", { type: "checkbox", id: "paperLitOn" });
-    p.append(on, el("label", { for: "paperLitOn" }, " 打开联网查文献"));
+    const onRow = el("div", { class: "paper-note" }); onRow.append(on, el("label", { for: "paperLitOn" }, " 打开联网查文献")); p.append(onRow);
     p.append(el("p", { class: "paper-note" }, "默认关闭。打开后只把在本机提取的检索词发给 arXiv、Crossref、OpenAlex、Semantic Scholar 这些免费公开接口，不发送方法描述原文、数据或个人信息。勾选“AI 总结”时，方法描述和检索结果的标题、摘要片段会发给你自己配置的 AI 接口。结果只是参考，是否创新由你判断。"));
     const body = el("div"); body.hidden = true;
     on.onchange = () => { body.hidden = !on.checked; };

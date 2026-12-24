@@ -6,6 +6,8 @@ let LANG = (() => { try { return localStorage.getItem("spc-lang") === "en" ? "en
 const I18N_DICT = {
   "文件不是有效的 JSON（可能不是本软件导出的结构文件，或者内容被改坏了）。请选用“结构 JSON”按钮导出的文件。":
     "The file is not valid JSON (it may not be a structure file exported by this software, or it was damaged). Choose a file exported with “Structure JSON”.",
+  "自定义结构": "custom structure",
+  "请换一份能打开的文件重新上传。": "Upload a file that can be opened instead.",
   "文件里没有网络结构。请选用“结构 JSON”按钮导出的文件。": "The file contains no network structure. Choose a file exported with “Structure JSON”.",
   "检测延迟 = 第一次报警的行 − 故障开始的行 + 1：故障的第 1 个点就报警记为 1；漏检的故障段不计入平均延迟。":
     "Detection delay = first alarm row − fault start row + 1, so an alarm on the first fault point counts as 1; missed fault segments are left out of the mean delay.",
