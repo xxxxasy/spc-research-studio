@@ -194,9 +194,17 @@ def panel(scope: Locator, heading: str) -> Locator:
     return scope.locator(".panel").filter(has=scope.page.get_by_role("heading", name=heading)).first
 
 
+def open_settings(ui) -> None:
+    """出结果后设置栏会自动收起：像用户一样点结果上方的“改设置”把它打开（没收起就什么都不做）。"""
+    b = ui.page.locator("main > section.tab:not(.hidden) .setbtn[aria-expanded=false]")
+    if b.count() and b.first.is_visible():
+        b.first.click()
+
+
 def choose_chart(ui, scope: Locator, prefix: str) -> str:
     """质量控制图页的“控制图”是卡片式选择器（原生下拉框藏起来了）：点当前图旁的“更换”→ 搜索 → 点卡片。
     prefix 是图名开头（I-MR、X̄-R、EWMA、CUSUM，中英文界面相同）。返回选中后原生下拉框里的选项文字。"""
+    open_settings(ui)
     cur = scope.get_by_role("button", name=re.compile(r"(更换|Change)\s*$"))
     reveal(cur)
     cur.click()
