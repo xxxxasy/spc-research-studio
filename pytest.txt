@@ -1,0 +1,54 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 100 items / 79 deselected / 21 selected
+
+tests_e2e/test_g4_ai.py::test_ai_settings_and_chat PASSED                [  4%]
+tests_e2e/test_g4_ai.py::test_ai_delete_confirm PASSED                   [  9%]
+tests_e2e/test_g4_ai.py::test_ai_history_usage PASSED                    [ 14%]
+tests_e2e/test_g4_ai.py::test_ai_dock_narrow PASSED                      [ 19%]
+tests_e2e/test_g4_ai.py::test_ai_english[en] PASSED                      [ 23%]
+tests_e2e/test_g4_export.py::test_diagram PASSED                         [ 28%]
+tests_e2e/test_g4_export.py::test_report_page PASSED                     [ 33%]
+tests_e2e/test_g4_export.py::test_paper PASSED                           [ 38%]
+tests_e2e/test_g4_export.py::test_export_project PASSED                  [ 42%]
+tests_e2e/test_g4_export.py::test_export_pages_english[en] PASSED        [ 47%]
+tests_e2e/test_g4_help_flow.py::test_help_tutorials PASSED               [ 52%]
+tests_e2e/test_g4_help_flow.py::test_user_guide PASSED                   [ 57%]
+tests_e2e/test_g4_help_flow.py::test_flow PASSED                         [ 61%]
+tests_e2e/test_g4_help_flow.py::test_help_flow_english[en] PASSED        [ 66%]
+tests_e2e/test_g4_knowledge.py::test_kb_upload_cards PASSED              [ 71%]
+tests_e2e/test_g4_knowledge.py::test_kb_patterns_rules_ask PASSED        [ 76%]
+tests_e2e/test_g4_knowledge.py::test_kb_import_sync PASSED               [ 80%]
+tests_e2e/test_g4_knowledge.py::test_kb_english[en] PASSED               [ 85%]
+tests_e2e/test_g4_notebook_profile.py::test_notebook PASSED              [ 90%]
+tests_e2e/test_g4_notebook_profile.py::test_profile PASSED               [ 95%]
+tests_e2e/test_g4_notebook_profile.py::test_notebook_profile_english[en] PASSED [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g4_ai.py::test_ai_settings_and_chat
+PASSED tests_e2e/test_g4_ai.py::test_ai_delete_confirm
+PASSED tests_e2e/test_g4_ai.py::test_ai_history_usage
+PASSED tests_e2e/test_g4_ai.py::test_ai_dock_narrow
+PASSED tests_e2e/test_g4_ai.py::test_ai_english[en]
+PASSED tests_e2e/test_g4_export.py::test_diagram
+PASSED tests_e2e/test_g4_export.py::test_report_page
+PASSED tests_e2e/test_g4_export.py::test_paper
+PASSED tests_e2e/test_g4_export.py::test_export_project
+PASSED tests_e2e/test_g4_export.py::test_export_pages_english[en]
+PASSED tests_e2e/test_g4_help_flow.py::test_help_tutorials
+PASSED tests_e2e/test_g4_help_flow.py::test_user_guide
+PASSED tests_e2e/test_g4_help_flow.py::test_flow
+PASSED tests_e2e/test_g4_help_flow.py::test_help_flow_english[en]
+PASSED tests_e2e/test_g4_knowledge.py::test_kb_upload_cards
+PASSED tests_e2e/test_g4_knowledge.py::test_kb_patterns_rules_ask
+PASSED tests_e2e/test_g4_knowledge.py::test_kb_import_sync
+PASSED tests_e2e/test_g4_knowledge.py::test_kb_english[en]
+PASSED tests_e2e/test_g4_notebook_profile.py::test_notebook
+PASSED tests_e2e/test_g4_notebook_profile.py::test_profile
+PASSED tests_e2e/test_g4_notebook_profile.py::test_notebook_profile_english[en]
+================ 21 passed, 79 deselected in 271.89s (0:04:31) =================

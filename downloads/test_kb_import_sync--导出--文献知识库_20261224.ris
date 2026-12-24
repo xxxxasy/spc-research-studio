@@ -1,0 +1,56 @@
+TY  - GEN
+TI  - Monitoring multivariate profiles with a PCA-based T2 chart
+N1  - SPC knowledge card anon-multivariate
+ID  - anon-multivariate
+ER  - 
+
+TY  - GEN
+TI  - A self-starting EWMA chart for AR(1) processes
+N1  - SPC knowledge card anon-self
+ID  - anon-self
+ER  - 
+
+TY  - GEN
+TI  - G4 stop test paper 3
+N1  - SPC knowledge card anon-stop-0558a9
+ID  - anon-stop-0558a9
+ER  - 
+
+TY  - GEN
+TI  - G4 stop test paper 2
+N1  - SPC knowledge card anon-stop-a83ed7
+ID  - anon-stop-a83ed7
+ER  - 
+
+TY  - GEN
+TI  - G4 stop test paper 1
+N1  - SPC knowledge card anon-stop-e02747
+ID  - anon-stop-e02747
+ER  - 
+
+TY  - GEN
+TI  - G4 text-file paper on CUSUM for Poisson counts
+N1  - SPC knowledge card anon-text
+ID  - anon-text
+ER  - 
+
+TY  - JOUR
+TI  - Change point detection \& diagnosis in multistage processes
+AU  - Lee, Kim
+PY  - 2019
+T2  - Proc. IISE
+N1  - SPC knowledge card lee2019-change
+ID  - lee2019-change
+ER  - 
+
+TY  - GEN
+TI  - M\"uller's robust CUSUM for count data
+AU  - M\"uller, Hans
+AU  - Smith, Ann
+PY  - 2021
+T2  - Journal of Quality Technology
+DO  - 10.1080/00224065.2021.g4test
+UR  - https://arxiv.org/abs/4065.2021
+N1  - SPC knowledge card 4065.2021
+ID  - 4065.2021
+ER  - 

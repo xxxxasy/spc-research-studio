@@ -1,0 +1,652 @@
+{
+ "version": 1,
+ "recording": true,
+ "updated": "2026-12-24 18:56:00",
+ "params": [
+  {
+   "id": "i61cd531bb4",
+   "source": "我填写的",
+   "updated": "2026-12-24 18:55:51",
+   "key": "target_arl0_uni",
+   "value": 300.0
+  },
+  {
+   "id": "i34cba419d7",
+   "source": "我填写的",
+   "updated": "2026-12-24 18:55:51",
+   "key": "target_arl0_multi",
+   "value": 250.0
+  },
+  {
+   "id": "ida9fca7c7d",
+   "source": "我填写的",
+   "updated": "2026-12-24 18:55:51",
+   "key": "tolerance",
+   "value": 3.0
+  },
+  {
+   "id": "ib49e4a8597",
+   "source": "我填写的",
+   "updated": "2026-12-24 18:55:51",
+   "key": "shift_grid",
+   "value": {
+    "start": 0.0,
+    "stop": 2.0,
+    "step": 0.5
+   }
+  },
+  {
+   "id": "i6d6dd72a5e",
+   "source": "我填写的",
+   "updated": "2026-12-24 18:55:51",
+   "key": "replications",
+   "value": 1500
+  },
+  {
+   "id": "i529512d970",
+   "source": "我填写的",
+   "updated": "2026-12-24 18:55:51",
+   "key": "seed_habit",
+   "value": {
+    "mode": "fixed",
+    "seed": 12345
+   }
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "ibe43ed1784",
+   "source": "我填写的",
+   "updated": "2026-12-24 18:55:53",
+   "title": "G4 场景：AR(1) φ=0.5",
+   "note": "改过的说明 G4",
+   "settings": {
+    "process": {
+     "model": "iid",
+     "phi": 0.5,
+     "noise": "normal",
+     "df": 5,
+     "gamma_shape": 2,
+     "lognorm_sigma": 0.5,
+     "dim": 1,
+     "corr": 0.5,
+     "corr_type": "equi",
+     "shift_dir": "first"
+    },
+    "fault": {
+     "type": "mean_shift",
+     "tau": 100,
+     "drift_period": 50
+    },
+    "seed": 12345
+   }
+  }
+ ],
+ "custom_stats": [],
+ "style": [
+  {
+   "id": "i23bcc301bb",
+   "source": "我填写的",
+   "updated": "2026-12-24 18:55:53",
+   "kind": "note",
+   "text": "解读先写一句结论，再列依据（G4）。"
+  },
+  {
+   "id": "ica83e923e3",
+   "source": "我填写的",
+   "updated": "2026-12-24 18:55:54",
+   "kind": "term",
+   "from": "失控信号",
+   "to": "报警G4"
+  }
+ ],
+ "edits": [],
+ "sequences": [
+  {
+   "id": "ifd3e85f3a6",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:52:51",
+   "from": "home",
+   "to": "ai",
+   "count": 4
+  },
+  {
+   "id": "i8a0cc58aab",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:22",
+   "from": "ai",
+   "to": "data",
+   "count": 3
+  },
+  {
+   "id": "if1d7acbeec",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:22",
+   "from": "data",
+   "to": "ai",
+   "count": 4
+  },
+  {
+   "id": "i549ed47ee3",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:02",
+   "from": "home",
+   "to": "diagram",
+   "count": 1
+  },
+  {
+   "id": "i4f15a46d2f",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:55",
+   "from": "data",
+   "to": "cc",
+   "count": 3
+  },
+  {
+   "id": "iacf548f95a",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:06",
+   "from": "cc",
+   "to": "diagram",
+   "count": 1
+  },
+  {
+   "id": "i2855248751",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:06",
+   "from": "diagram",
+   "to": "report",
+   "count": 1
+  },
+  {
+   "id": "i81261f8fa1",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:14",
+   "from": "report",
+   "to": "ai",
+   "count": 2
+  },
+  {
+   "id": "i42166aff2f",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:14",
+   "from": "ai",
+   "to": "report",
+   "count": 2
+  },
+  {
+   "id": "ifdb73d5ec1",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:27",
+   "from": "data",
+   "to": "paper",
+   "count": 1
+  },
+  {
+   "id": "i2211df531c",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:27",
+   "from": "paper",
+   "to": "cc",
+   "count": 1
+  },
+  {
+   "id": "ie42cc9294e",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:27",
+   "from": "cc",
+   "to": "paper",
+   "count": 1
+  },
+  {
+   "id": "iaf807e182b",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:27",
+   "from": "paper",
+   "to": "ai",
+   "count": 1
+  },
+  {
+   "id": "i4776362e13",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:27",
+   "from": "ai",
+   "to": "paper",
+   "count": 1
+  },
+  {
+   "id": "i856cb5484d",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:36",
+   "from": "home",
+   "to": "project",
+   "count": 1
+  },
+  {
+   "id": "idb952df7c3",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:36",
+   "from": "project",
+   "to": "flow",
+   "count": 1
+  },
+  {
+   "id": "ibd173b72dc",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:37",
+   "from": "cc",
+   "to": "flow",
+   "count": 1
+  },
+  {
+   "id": "ica039b4695",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:37",
+   "from": "flow",
+   "to": "project",
+   "count": 1
+  },
+  {
+   "id": "id95f4d7397",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:37",
+   "from": "project",
+   "to": "paper",
+   "count": 1
+  },
+  {
+   "id": "i50cda2565d",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:37",
+   "from": "paper",
+   "to": "project",
+   "count": 1
+  },
+  {
+   "id": "i4d03960496",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:37",
+   "from": "project",
+   "to": "report",
+   "count": 1
+  },
+  {
+   "id": "i50b997951c",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:37",
+   "from": "report",
+   "to": "project",
+   "count": 1
+  },
+  {
+   "id": "i104b555bec",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:37",
+   "from": "project",
+   "to": "diagram",
+   "count": 1
+  },
+  {
+   "id": "ieb1a0082d8",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:44",
+   "from": "home",
+   "to": "paper",
+   "count": 1
+  },
+  {
+   "id": "i9c5db161a9",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:44",
+   "from": "paper",
+   "to": "report",
+   "count": 1
+  },
+  {
+   "id": "i123cee6d75",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:44",
+   "from": "report",
+   "to": "diagram",
+   "count": 1
+  },
+  {
+   "id": "ic0c49e2f4b",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:53:44",
+   "from": "diagram",
+   "to": "project",
+   "count": 1
+  },
+  {
+   "id": "i3798ecc4e7",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:39",
+   "from": "home",
+   "to": "help",
+   "count": 3
+  },
+  {
+   "id": "i14d1b09037",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:01",
+   "from": "help",
+   "to": "home",
+   "count": 1
+  },
+  {
+   "id": "if47057d045",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:01",
+   "from": "help",
+   "to": "cc",
+   "count": 1
+  },
+  {
+   "id": "i2f1b800a3d",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:01",
+   "from": "cc",
+   "to": "help",
+   "count": 1
+  },
+  {
+   "id": "ia0d14656bf",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:01",
+   "from": "help",
+   "to": "analysis",
+   "count": 1
+  },
+  {
+   "id": "ia67256edd4",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:01",
+   "from": "analysis",
+   "to": "help",
+   "count": 1
+  },
+  {
+   "id": "i19cc9fb98a",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:18",
+   "from": "help",
+   "to": "sim",
+   "count": 2
+  },
+  {
+   "id": "ic6961a7ad1",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:18",
+   "from": "sim",
+   "to": "help",
+   "count": 2
+  },
+  {
+   "id": "i371a393e32",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:22",
+   "from": "help",
+   "to": "data",
+   "count": 4
+  },
+  {
+   "id": "i065623c834",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:22",
+   "from": "data",
+   "to": "help",
+   "count": 4
+  },
+  {
+   "id": "i6f840b1937",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:08",
+   "from": "help",
+   "to": "forecast",
+   "count": 1
+  },
+  {
+   "id": "i0e717e5343",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:08",
+   "from": "forecast",
+   "to": "help",
+   "count": 1
+  },
+  {
+   "id": "i06c27acde8",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:08",
+   "from": "help",
+   "to": "msa",
+   "count": 1
+  },
+  {
+   "id": "ie7e4d8978c",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:08",
+   "from": "msa",
+   "to": "help",
+   "count": 1
+  },
+  {
+   "id": "i41910fd7e9",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:08",
+   "from": "help",
+   "to": "flow",
+   "count": 1
+  },
+  {
+   "id": "i07a264ce32",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:08",
+   "from": "flow",
+   "to": "help",
+   "count": 1
+  },
+  {
+   "id": "ia7c27d23ee",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:08",
+   "from": "help",
+   "to": "ai",
+   "count": 1
+  },
+  {
+   "id": "i31419acdd6",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:08",
+   "from": "ai",
+   "to": "help",
+   "count": 1
+  },
+  {
+   "id": "i5c3beca0cb",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:18",
+   "from": "help",
+   "to": "method",
+   "count": 1
+  },
+  {
+   "id": "ifdd39ad4b5",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:18",
+   "from": "method",
+   "to": "help",
+   "count": 1
+  },
+  {
+   "id": "i9ecc3c170a",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:18",
+   "from": "help",
+   "to": "cases",
+   "count": 1
+  },
+  {
+   "id": "i20b2652648",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:18",
+   "from": "cases",
+   "to": "help",
+   "count": 1
+  },
+  {
+   "id": "i2376057283",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:18",
+   "from": "help",
+   "to": "project",
+   "count": 1
+  },
+  {
+   "id": "i9bd6032bda",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:18",
+   "from": "project",
+   "to": "help",
+   "count": 1
+  },
+  {
+   "id": "ie3e6bd1508",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:28",
+   "from": "home",
+   "to": "guide",
+   "count": 1
+  },
+  {
+   "id": "i241947f1fb",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:35",
+   "from": "data",
+   "to": "flow",
+   "count": 2
+  },
+  {
+   "id": "i1ba859699d",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:35",
+   "from": "flow",
+   "to": "data",
+   "count": 1
+  },
+  {
+   "id": "i9ce0f203df",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:39",
+   "from": "help",
+   "to": "guide",
+   "count": 1
+  },
+  {
+   "id": "i534ab7077c",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:54:39",
+   "from": "guide",
+   "to": "flow",
+   "count": 1
+  },
+  {
+   "id": "ia6f4d4dfeb",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:30",
+   "from": "home",
+   "to": "knowledge",
+   "count": 4
+  },
+  {
+   "id": "i32b83194fc",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:07",
+   "from": "knowledge",
+   "to": "ai",
+   "count": 1
+  },
+  {
+   "id": "ic7ef9f02fa",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:07",
+   "from": "ai",
+   "to": "knowledge",
+   "count": 1
+  },
+  {
+   "id": "idd26398c0c",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:48",
+   "from": "home",
+   "to": "notebook",
+   "count": 1
+  },
+  {
+   "id": "ic9d428b598",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:55",
+   "from": "home",
+   "to": "profile",
+   "count": 1
+  },
+  {
+   "id": "ied73fb2fce",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:55",
+   "from": "profile",
+   "to": "sim",
+   "count": 1
+  },
+  {
+   "id": "i53f160e67b",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:55",
+   "from": "sim",
+   "to": "sweep",
+   "count": 1
+  },
+  {
+   "id": "i53c2670787",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:55",
+   "from": "sweep",
+   "to": "profile",
+   "count": 1
+  },
+  {
+   "id": "i056bdc4dcd",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:55",
+   "from": "profile",
+   "to": "ai",
+   "count": 1
+  },
+  {
+   "id": "ie45c4f2b70",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:55",
+   "from": "ai",
+   "to": "profile",
+   "count": 1
+  },
+  {
+   "id": "iae4656093a",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:55",
+   "from": "profile",
+   "to": "data",
+   "count": 1
+  },
+  {
+   "id": "i06d0611c3a",
+   "source": "自动记录的",
+   "updated": "2026-12-24 18:55:55",
+   "from": "cc",
+   "to": "data",
+   "count": 1
+  }
+ ],
+ "exported": "2026-12-24 18:56:00",
+ "kind": "spc-lab-research-profile"
+}
