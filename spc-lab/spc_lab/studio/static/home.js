@@ -104,6 +104,7 @@ function homeOpenBtn(fig, go) {
   const b = el("button", { type: "button", class: "btn-small" }, "打开"); b.onclick = go; bt.prepend(b); return fig;
 }
 function homeChartFig(r, title, go) {
+  title = homeEn() ? tr(title) : title;
   const p = r.panels[0];
   const svg = ccPlot(p, { width: 560, height: 226, phase: phaseMode(r), xTitle: r.axis ? (homeEn() ? r.axis.x.en : r.axis.x.zh) : "", yTitle: homeEn() ? p.en : p.zh, notes: [] });
   const nf = new Set((p.flagged || []).map(f => f.i)).size, n = p.y.filter(Number.isFinite).length;

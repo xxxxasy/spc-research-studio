@@ -466,7 +466,8 @@ function helpRender() {
 const PAGE_TITLES_EN = { home: "Home", sim: "Simulation & ARL", sweep: "ARL₀ calibration & shift sweep", causal: "Causal datasets",
   method: "Method Design (define a new statistic)", data: "Data", project: "Export project", guide: "User guide", cc: "Control charts", analysis: "Statistical analysis",
   cmp: "Multi-chart comparison & fault localization", ai: "AI assistant", report: "Report & project", diagram: "Diagrams", forecast: "Forecasting models",
-  opt: "Optimal control chart design", msa: "Multivariate & measurement systems", alarm: "Explainable alarms", flow: "One-click flows", help: "Tutorials", notebook: "Research notebook", profile: "Research profile" };
+  opt: "Optimal control chart design", msa: "Multivariate & measurement systems", alarm: "Explainable alarms", flow: "One-click flows", help: "Tutorials", notebook: "Research notebook", profile: "Research profile", nn: "Neural network design", explain: "Interpretability by design",
+  knowledge: "Literature knowledge base", cases: "Real datasets", paper: "Paper draft" };
 
 function helpInit() {
   helpRender();
