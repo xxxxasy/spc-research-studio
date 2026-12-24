@@ -424,6 +424,10 @@ def _merge(parts: List[Dict[str, Any]]) -> Dict[str, Any]:
         acc["first_flag"] = acc["flagged"][0]["i"] if acc["flagged"] else None
         fin = [v for v in acc["ucl"] if v is not None]
         acc["constant_limits"] = bool(fin) and max(fin) - min(fin) <= 1e-9 * max(1.0, abs(max(fin)))
+        # 各阶段的 σ 相同才有统一的 1σ、2σ 区
+        zs = [part["out"]["panels"][j].get("zone_sigma") for part in parts]
+        acc["zone_sigma"] = zs[0] if zs and zs[0] is not None and all(
+            z is not None and abs(z - zs[0]) <= 1e-9 * max(1.0, abs(zs[0])) for z in zs) else None
         panels.append(acc)
     out["panels"] = panels
     est = dict(parts[-1]["out"]["estimates"])
