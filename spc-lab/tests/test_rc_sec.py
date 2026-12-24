@@ -283,9 +283,9 @@ class S2DesktopTests(unittest.TestCase):
         f = D.write_preview("<p>x</p>", "../../evil.command")
         self.assertTrue(D.is_own_preview(f))
         self.assertEqual(f.suffix, ".html")
-        if sys.platform != "win32":   # Windows 没有 Unix 权限位
+        if sys.platform != "win32":   # Windows 没有 Unix 权限位（文件夹的权限位也一样）
             self.assertEqual(stat.S_IMODE(f.stat().st_mode), 0o600)
-        self.assertEqual(stat.S_IMODE(f.parent.stat().st_mode), 0o700)
+            self.assertEqual(stat.S_IMODE(f.parent.stat().st_mode), 0o700)
         self.assertTrue(str(f).startswith(str(Path(self.tmp.name) / "previews")))
         # 一天前的预览自动删掉
         old = f.parent
