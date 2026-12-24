@@ -39,10 +39,11 @@ function sweepDefaultTarget() {
 function sweepSummary() {
   const box = $("swSummary"); if (!box) return;
   let s; try { s = sweepSettings(); } catch (e) { box.textContent = "无法读取“模拟”页的设置。"; return; }
-  const p = s.b.process, names = { normal: "正态", t: "t 分布", gamma: "伽马", lognormal: "对数正态" };
-  const proc = (p.dim > 1 ? `${p.dim} 维` : "单变量") + (p.model === "ar1" ? ` AR(1) φ=${p.phi}` : " 独立同分布") + ` · ${names[p.noise] || p.noise}噪声`;
-  const ft = $("swFault").value === "sim" ? (s.f.type === "none" ? "mean_shift（模拟页为无故障，改用均值偏移）" : s.f.type) : $("swFault").value;
-  box.textContent = `当前设置（与“模拟”页共用，在上方面板里可直接修改）：${proc} · 故障 ${ft} · ${s.b.charts.length} 个控制图 · 种子 ${s.b.seed}`;
+  const p = s.b.process, names = { normal: zhEn("正态", "normal"), t: zhEn("t 分布", "t"), gamma: zhEn("伽马", "gamma"), lognormal: zhEn("对数正态", "lognormal") };
+  const proc = (p.dim > 1 ? zhEn(`${p.dim} 维`, `${p.dim} variables`) : zhEn("单变量", "univariate")) + (p.model === "ar1" ? ` AR(1) φ=${p.phi}` : zhEn(" 独立同分布", ", i.i.d.")) + zhEn(` · ${names[p.noise] || p.noise}噪声`, ` · ${names[p.noise] || p.noise} noise`);
+  const ft = $("swFault").value === "sim" ? (s.f.type === "none" ? faultLabel("mean_shift") + zhEn("（模拟页选的是无故障，这里改用它）", " (the simulation page has no fault, so this one is used)") : faultLabel(s.f.type)) : faultLabel($("swFault").value);
+  box.textContent = zhEn(`当前设置（与“模拟”页共用，在上方面板里可直接修改）：${proc} · 故障：${ft} · ${s.b.charts.length} 个控制图 · 种子 ${s.b.seed}`,
+    `Current settings (shared with the simulation page; edit them in the panels above): ${proc} · fault: ${ft} · ${s.b.charts.length} charts · seed ${s.b.seed}`);
 }
 
 function sweepRequest() {
@@ -265,8 +266,9 @@ async function sweepRun() {
     const res = await (typeof runJob === "function" ? runJob("sweep", "/api/sweep", req, msg) : post("/api/sweep", req));
     sweepLast = res; btn.disabled = false;
     msg.className = "msg";
-    msg.textContent = `用时 ${res.seconds} 秒 · ${res.process} · 故障 ${res.fault_type}` + (res.tau > 1 ? `，τ=${res.tau}` : "") +
-                      ` · 目标 ARL₀ ${res.target_arl0} · 种子 ${res.config.seed}`;
+    msg.textContent = zhEn(`用时 ${res.seconds} 秒 · ${procLabel(res.process)} · 故障：${faultLabel(res.fault_type)}`, `${res.seconds} s · ${procLabel(res.process)} · fault: ${faultLabel(res.fault_type)}`)
+      + (res.tau > 1 ? zhEn(`，从第 ${res.tau} 点开始`, `, starting at point ${res.tau}`) : "")
+      + zhEn(` · 目标 ARL₀ ${res.target_arl0} · 种子 ${res.config.seed}`, ` · target ARL₀ ${res.target_arl0} · seed ${res.config.seed}`);
     sweepRender(res);
   } catch (e) { fail(btn, msg, e); }
 }
@@ -357,6 +359,7 @@ function sweepInit() {
   if ($("dim")) $("dim").addEventListener("change", () => { sweepDefaultTarget(); sweepSummary(); });
   if ($("simSettings")) $("simSettings").addEventListener("change", () => { sweepDefaultTarget(); sweepSummary(); });
   document.addEventListener("pageshown", (e) => { if (e.detail && e.detail.name === "sweep") { sweepDefaultTarget(); sweepSummary(); } });
+document.addEventListener("langchange", () => { if ($("swSummary")) sweepSummary(); });
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sweepInit);

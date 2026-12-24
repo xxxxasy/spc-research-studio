@@ -53,10 +53,12 @@ const CS_SEEN = typeof IntersectionObserver === "undefined" ? null : new Interse
   } catch (err) { box.remove(); }
 }), { rootMargin: "200px" });
 
+// 没有单独英文字段的中文说明（用途、备注、步骤、数据集名）走对照表；自己导入的数据名查不到时原样显示
+const csV = s => (csEn() && typeof trEn === "function" ? trEn(String(s || "")) : s);
 function csCard(item) {
   const card = el("div", { class: "dp-card cs-card", "data-kind": item.kind, "data-key": item.key || item.id || "" });
   const head = el("div", { class: "cs-head" });
-  head.append(el("span", { class: "dp-card-title" }, csEn() && item.name_en ? item.name_en : item.name));
+  head.append(el("span", { class: "dp-card-title" }, csEn() && item.name_en ? item.name_en : csV(item.name)));
   const badge = { builtin: item.origin, public: csT("公开数据", "Public"), mine: csT("我导入的", "Imported"), library: csT("我的数据集库", "My datasets") }[item.kind];
   if (badge) head.append(el("span", { class: "dp-badge dp-real" }, badge));
   const lic = (item.license || "").split(" (")[0].split("（")[0];
@@ -70,16 +72,16 @@ function csCard(item) {
   if (item.size) size.push(csT(`文件约 ${item.size}`, `file about ${item.size}`));
   if (size.length) card.append(el("p", { class: "small cs-size" }, csT("规模：", "Size: ") + size.join(csT("，", ", "))));
   if ((item.variables || []).length) card.append(el("p", { class: "small cs-vars", title: item.variables.join(", ") }, csT("变量：", "Variables: ") + item.variables.join(csT("、", ", "))));
-  const purpose = csEn() && item.purpose_en ? item.purpose_en : item.purpose;
+  const purpose = csEn() && item.purpose_en ? item.purpose_en : csV(item.purpose);
   if (purpose) card.append(el("p", { class: "dp-purpose" }, purpose));
-  if (item.note) card.append(el("p", { class: "small" }, item.note));
-  const sug = csEn() ? item.suggest_en : item.suggest;
+  if (item.note) card.append(el("p", { class: "small" }, csV(item.note)));
+  const sug = csEn() ? item.suggest_en || csV(item.suggest) : item.suggest;
   if (sug) { const p = el("p", { class: "small cs-suggest" }); p.append(el("b", {}, csT("建议分析：", "Suggested analysis: ")), document.createTextNode(sug)); card.append(p); }
   const steps = (csEn() && item.steps_en) || item.steps || [];
   if (steps.length) {
     const how = el("details", { class: "cs-how" });
     how.append(el("summary", {}, csT("怎么用（分步做法）", "How to use it (step by step)")));
-    const ol = el("ol", { class: "small" }); steps.forEach(t => ol.append(el("li", {}, t))); how.append(ol);
+    const ol = el("ol", { class: "small" }); steps.forEach(t => ol.append(el("li", {}, csV(t)))); how.append(ol);
     card.append(how);
   }
   if (item.source || item.license) {
@@ -218,11 +220,11 @@ function csShow(r) {
   if (!sumBox || !chartBox) return;
   sumBox.innerHTML = "";
   const p = r.plan;
-  sumBox.append(el("h2", {}, csT("案例分析：", "Case study: ") + p.dataset_name));
+  sumBox.append(el("h2", {}, csT("案例分析：", "Case study: ") + csV(p.dataset_name)));
   const steps = el("ol", { class: "small cs-steps" });
   const unit = p.subgrouped ? csT("个子组", " subgroups") : csT("个点", " points");
   steps.append(el("li", {}, csT(`数据：${p.dataset_name}，列 ${p.column}${p.by ? "，子组列 " + p.by : ""}${p.size ? `，每 ${p.size} 个相邻点取均值` : ""}。`,
-    `Data: ${p.dataset_name}, column ${p.column}${p.by ? ", subgroups by " + p.by : ""}${p.size ? `, means of ${p.size} consecutive points` : ""}.`)));
+    `Data: ${csV(p.dataset_name)}, column ${p.column}${p.by ? ", subgroups by " + p.by : ""}${p.size ? `, means of ${p.size} consecutive points` : ""}.`)));
   steps.append(el("li", {}, csT(`第一阶段：前 ${p.phase1}${unit}估计控制限；之后 ${p.units - p.phase1}${unit}是第二阶段（监控）。`,
     `Phase I: the first ${p.phase1}${unit} estimate the limits; the other ${p.units - p.phase1}${unit} are Phase II (monitoring).`)));
   const a0 = r.arl0 && r.arl0.arl ? Math.round(r.arl0.arl) : null;
@@ -288,7 +290,7 @@ function casesInit() {
   list.append(el("h2", {}, csT("真实数据集", "Real datasets")));
   list.append(el("div", { id: "casesList" }, csT("正在读取……", "Loading…")));
   const out = el("div", { id: "caseOut" });
-  out.append(el("div", { class: "panel", id: "caseSummary", "data-noi18n": "" }, csT("在上面选一份数据，点“用这个数据做案例分析”：自动选列和控制图，第一阶段估计控制限、第二阶段监控，再给出诊断和下一步。",
+  out.append(el("div", { class: "panel", id: "caseSummary", "data-open": "", "data-noi18n": "" }, csT("在上面选一份数据，点“用这个数据做案例分析”：自动选列和控制图，第一阶段估计控制限、第二阶段监控，再给出诊断和下一步。",
     "Pick a dataset above and click “Run a case study”: the column and chart are chosen automatically, Phase I estimates the limits, Phase II monitors, and a diagnosis with next steps follows.")));
   out.append(el("div", { class: "panel hidden", id: "caseChartOut" }));
   box.append(list, out);

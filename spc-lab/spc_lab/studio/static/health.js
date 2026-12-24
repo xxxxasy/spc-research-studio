@@ -153,7 +153,7 @@ function healthPanel(root) {
   root.append(el("p", { class: "small" }, "检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，" +
     "再按规则给出预处理、对比的控制图、第一 / 第二阶段划分、控制限和评价方式的建议。全部在本机计算，不联网。"));
   const form = el("div", { class: "health-form", id: hid + "Form" });
-  const mk = (label, node, extra) => { const d = el("div"); d.append(el("label", {}, label), node); if (extra) d.append(extra); form.append(d); return node; };
+  const mk = (label, node, extra) => { const d = el("div"); d.append(labelFor(label, node), node); if (extra) d.append(extra); form.append(d); return node; };
   ui.ds = mk("数据集", el("select", { "aria-label": "体检的数据集" }));
   ui.cols = el("select", { multiple: "multiple", "aria-label": "数值列" });
   const mini = el("div", { class: "health-mini" });
@@ -278,7 +278,7 @@ function healthRender(ui) {
     const head = el("div", { class: "row", style: "align-items:end;margin-top:var(--sp3)" });
     const pick = el("select", { "aria-label": "作图的列" });
     names.forEach(n => pick.append(el("option", { value: n }, n)));
-    const d1 = el("div"); d1.append(el("label", {}, "作图的列"), pick); head.append(d1, el("div"));
+    const d1 = el("div"); d1.append(labelFor("作图的列", pick), pick); head.append(d1, el("div"));
     out.append(head);
     const plots = el("div", { class: "health-plots" }); out.append(plots);
     const draw = () => {

@@ -36,7 +36,7 @@
     f.onchange = () => { if (f.files[0]) cb(f.files[0]); };
     f.click();
   }
-  function field(label, input) { const d = el("div"); d.append(el("label", {}, label), input); return d; }
+  function field(label, input) { const d = el("div"); d.append(labelFor(label, input), input); return d; }
   function inputBox(value, attrs = {}) { const i = el("input", attrs); i.value = value ?? ""; return i; }
   function areaBox(value, rows = 3, attrs = {}) { const t = el("textarea", { rows: String(rows), ...attrs }); t.value = value ?? ""; return t; }
   function selectBox(options, value, labels) {

@@ -1058,7 +1058,7 @@ svg .sv-hot:hover{opacity:.7}
     const procPanel = $("mvBox") ? $("mvBox").closest(".panel") : null;
     const procOut = el("details", { class: "sv-box", id: "svProcViz" });
     procOut.append(el("summary", {}, "过程结构图示（相关热图 / 网络图、自相关、分布形状）"));
-    const procBody = el("div"); procOut.append(procBody);
+    const procBody = el("div"), pMsg = el("div", { class: "msg" }); procOut.append(pMsg, procBody);
     if (procPanel) procPanel.append(procOut);
     // 默认收起（占地方、平时用不上）；打开或收起记在本机，下次照旧
     const FP_KEY = "spc-fault-preview-open";
@@ -1095,15 +1095,16 @@ svg .sv-hot:hover{opacity:.7}
     };
     ic.onchange = draw;
     fOut.addEventListener("toggle", () => { lsSet(FP_KEY, fOut.open); if (fOut.open) run(); });
+    procOut.addEventListener("toggle", () => { if (procOut.open) run(); });   // 单独打开过程结构图也要算
     async function run() {
-      if (!simReadable() || !fOut.open) return;     // 收起时不算，省时间
+      if (!simReadable() || !(fOut.open || procOut.open)) return;     // 收起时不算，省时间
       const my = ++SIM.seq;
       try {
         const b = base(), f = faultBase(); f.delta = numIn("delta", undefined);
         const r = await post("/api/fault/preview", { process: b.process, fault: f, seed: b.seed });
         if (my !== SIM.seq) return;
-        fMsg.className = "msg"; fMsg.textContent = ""; last = r; draw();
-      } catch (e) { if (my === SIM.seq) { fMsg.className = "msg err"; fMsg.textContent = e.message; } }
+        [fMsg, pMsg].forEach(m => { m.className = "msg"; m.textContent = ""; }); last = r; draw();
+      } catch (e) { if (my === SIM.seq) [fMsg, pMsg].forEach(m => { m.className = "msg err"; m.textContent = e.message; }); }
     }
     const schedule = () => { clearTimeout(SIM.timer); SIM.timer = setTimeout(run, 350); };
     const settings = $("simSettings") || document;

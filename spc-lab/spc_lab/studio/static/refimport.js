@@ -40,7 +40,7 @@ function riCheck(id, label, checked) {
   const l = el("label", { class: "ri-check" }); l.append(c, document.createTextNode(label));
   return l;
 }
-function riField(label, input) { const d = el("div"); d.append(el("label", {}, label), input); return d; }
+function riField(label, input) { const d = el("div"); d.append(labelFor(label, input), input); return d; }
 function riHelp(lines) {
   const d = el("div", { class: "ri-help" });
   lines.forEach(x => { if (x instanceof Node) d.append(x); else d.append(el("div", {}, x)); });

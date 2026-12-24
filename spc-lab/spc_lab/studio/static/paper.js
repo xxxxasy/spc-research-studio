@@ -12,7 +12,7 @@
 
   // ---------------------------------------------------------------- 小工具
   const btn = (text, cls = "btn-small", title) => { const b = el("button", { class: cls }, text); if (title) b.title = title; return b; };
-  const field = (label, input) => { const d = el("div"); d.append(el("label", {}, label), input); return d; };
+  const field = (label, input) => { const d = el("div"); d.append(labelFor(label, input), input); return d; };
   const inputBox = (v, attrs = {}) => { const i = el("input", attrs); i.value = v ?? ""; return i; };
   const areaBox = (v, rows = 4, attrs = {}) => { const t = el("textarea", { rows: String(rows), ...attrs }); t.value = v ?? ""; return t; };
   const setMsg = (m, text, err) => { m.className = "msg" + (err ? " err" : ""); m.textContent = text || ""; };
@@ -126,7 +126,7 @@
   }
 
   function topBar() {
-    const p = el("div", { class: "panel" });
+    const p = el("div", { class: "panel", "data-open": "" });
     p.append(el("h2", {}, "论文初稿"));
     p.append(el("p", { class: "small" }, "左边选章节，右边直接编辑。图、表、公式自动编号；正文里写 [[fig:键]]、[[tab:键]]、[[eq:键]] 交叉引用，写 [@键] 引用研究笔记本里的文献。所有自动填入的数字都注明出处（哪次运行、随机种子、配置指纹、时间）。"));
     const top = el("div", { class: "paper-top" });
@@ -172,7 +172,7 @@
   }
 
   function outline() {
-    const p = el("div", { class: "panel paper-outline" });
+    const p = el("div", { class: "panel paper-outline", "data-open": "" });
     p.append(el("h3", {}, "章节"));
     S.paper.chapters.forEach(ch => {
       const b = el("button", { class: ch.key === S.chapter ? "on" : "" });

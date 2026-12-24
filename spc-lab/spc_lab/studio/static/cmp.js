@@ -109,8 +109,9 @@ const ciNum = c => c ? `（${fmt(c[0], 2)}–${fmt(c[1], 2)}）` : "";
 function renderSim(r, out) {
   const key = r.metric, K = key === "ced" ? "CED" : "ARL₁", en = cmpEn();
   cmpFailed(r, out);
-  out.append(el("p", { class: "small onlyrep" }, `过程 ${r.process} · 故障 ${r.fault_type}` + (r.tau > 1 ? ` · 故障从第 ${r.tau} 个点开始（表中为条件检测延迟 CED）` : "") +
-    ` · 目标 ARL₀ = ${r.target_arl0} · 种子 ${r.seed} · 每个偏移 ${r.sizes.n_oc} 次`));
+  out.append(el("p", { class: "small onlyrep" }, zhEn(`${procLabel(r.process)} · 故障：${faultLabel(r.fault_type)}`, `${procLabel(r.process)} · fault: ${faultLabel(r.fault_type)}`)
+    + (r.tau > 1 ? zhEn(` · 故障从第 ${r.tau} 个点开始（表中为条件检测延迟 CED）`, ` · the fault starts at point ${r.tau} (the table shows the conditional expected delay, CED)`) : "")
+    + zhEn(` · 目标 ARL₀ = ${r.target_arl0} · 种子 ${r.seed} · 每个偏移 ${r.sizes.n_oc} 次`, ` · target ARL₀ = ${r.target_arl0} · seed ${r.seed} · ${r.sizes.n_oc} runs per shift`)));
   const deltas = r.results[0].oc.map(o => o.delta), near = deltas.reduce((b, d, j) => (Math.abs(d - 1) < Math.abs(deltas[b] - 1) ? j : b), 0);
   const S = { j: near };
   // 表 1：一行一张图，一列一个偏移；加粗 = 最快，或与最快的差别不显著

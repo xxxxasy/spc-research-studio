@@ -251,7 +251,7 @@ async function kbRunQueue() {
 
 // ---------------------------------------------------------------- ② 卡片
 function kbCardsPane() {
-  const p = el("div", { class: "panel kb-pane kb-hidden", "data-kb": "cards" });
+  const p = el("div", { class: "panel kb-pane kb-hidden", "data-kb": "cards", "data-open": "" });
   p.append(el("h2", {}, "知识卡片"));
   const r = el("div", { class: "kb-row" });
   const mk = (id, first) => { const s = el("select", { id }); s.append(el("option", { value: "" }, first)); s.onchange = kbRenderList; return s; };
@@ -413,7 +413,7 @@ function kbEdit(r) {
     .forEach(([k, label]) => { const d = el("div"); const i = el("input", { type: "text", value: c[k] == null ? "" : String(c[k]) }); if (k === "id" && r) i.readOnly = true; inputs[k] = i; d.append(el("label", {}, label), i); g.append(d); });
   box.append(g);
   const secs = {}, order = Array.from(new Set([...Object.keys(c.sections || {}), ...(KB.sections || [])]));
-  order.forEach(h => { const ta = el("textarea"); ta.value = (c.sections || {})[h] || ""; secs[h] = ta; box.append(el("label", {}, h), ta); });
+  order.forEach(h => { const ta = el("textarea"); ta.value = (c.sections || {})[h] || ""; secs[h] = ta; box.append(labelFor(h, ta), ta); });
   const msg = el("div", { class: "msg" });
   const save = kbBtn("保存", async () => {
     const card = {}; Object.entries(inputs).forEach(([k, i]) => { card[k] = i.value.trim(); });

@@ -208,7 +208,7 @@ $("runPath").onclick = async () => {
     lastPath = res; lastPath._seed = req.seed; btn.disabled = false; $("csv").disabled = false;
     msg.textContent = res.note;
     const out = $("pathOut"); out.innerHTML = "";
-    out.append(el("p", { class: "small" }, `过程 ${res.process} · 故障 ${res.fault}` + (res.tau ? ` · 竖的虚线为故障起点 τ=${res.tau}` : "")));
+    out.append(el("p", { class: "small" }, zhEn(`${procLabel(res.process)} · 故障：${faultLabel(res.fault)}`, `${procLabel(res.process)} · fault: ${faultLabel(res.fault)}`) + (res.tau ? zhEn(` · 竖的虚线为故障起点 τ=${res.tau}`, ` · the vertical dashed line marks the fault start τ=${res.tau}`) : "")));
     out.append(insightBlock(res.interpretation, "path_demo", res));
     if (res.dim > 1) {
       const show = Math.min(res.dim, 4);
@@ -410,15 +410,17 @@ $("runArl").onclick = async () => {
       const estReq = { ...base(true), fault: f, precision: prec, phase1: phase1Req() };
       const res = await (typeof runJob === "function" ? runJob("arl_estimated", "/api/arl_estimated", estReq, msg) : post("/api/arl_estimated", estReq));
       btn.disabled = false;
-      msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type} · 估计参数（第一阶段 m = ${res.settings.m}）`;
+      msg.textContent = zhEn(`用时 ${res.seconds} 秒 · ${procLabel(res.process)} · 故障：${faultLabel(res.fault_type)} · 估计参数（第一阶段 m = ${res.settings.m}）`,
+        `${res.seconds} s · ${procLabel(res.process)} · fault: ${faultLabel(res.fault_type)} · estimated parameters (Phase I m = ${res.settings.m})`);
       out.innerHTML = ""; renderEstimated(res, out);
       return;
     }
     const arlReq = { ...base(true), fault: f, n_cal, n_val, n_oc, steady: $("arlSteady").value, ml_reps: numReq("mlReps") };
     const res = await (typeof runJob === "function" ? runJob("arl", "/api/arl", arlReq, msg) : post("/api/arl", arlReq));
     btn.disabled = false;
-    msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type}` + (res.tau > 1 ? `，τ=${res.tau}` : "") +
-                      ` · 协议哈希 ${res.protocol_hash.slice(0, 12)}`;
+    msg.textContent = zhEn(`用时 ${res.seconds} 秒 · ${procLabel(res.process)} · 故障：${faultLabel(res.fault_type)}`, `${res.seconds} s · ${procLabel(res.process)} · fault: ${faultLabel(res.fault_type)}`)
+      + (res.tau > 1 ? zhEn(`，从第 ${res.tau} 点开始`, `, starting at point ${res.tau}`) : "");
+    msg.title = zhEn("设置的校验码（核对两次实验的设置是否相同时用）：", "Settings checksum (to check that two runs used the same settings): ") + res.protocol_hash.slice(0, 12);
     out.innerHTML = ""; renderKnownArl(res, out);
   } catch (e) { fail(btn, msg, e); }
 };
