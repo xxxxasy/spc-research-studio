@@ -258,10 +258,11 @@ function ccRequest() {
     Object.assign(req, rulesRequest());
     const known = $("ccLimSrc").value === "known";
     req.limits_from = known ? "known" : "estimate";
-    const m = numOrNull("ccPhase1"); if (m) req.phase1 = m;
+    // 0 也是填了：交给后端按范围报错（g2-07），不当成没填
+    const m = numOrNull("ccPhase1"); if (m !== null) req.phase1 = m;
     if ($("ccStage").value && k !== "zmr") req.stage = $("ccStage").value;
     const ex = $("ccExclude").value.trim(); if (ex) req.exclude = ex;
-    const rounds = numOrNull("ccAutoRounds"); if (rounds) { req.auto_exclude = rounds; req.auto_rules = $("ccAutoRules").value; }
+    const rounds = numOrNull("ccAutoRounds"); if (rounds !== null) { req.auto_exclude = rounds; req.auto_rules = $("ccAutoRules").value; }
     if (known) {
       if (k === "var" || k === "sub" || k === "tw" || chart === "t") { req.mu = numOrNull("ccMu"); req.sigma = numOrNull("ccSigma"); }
       if (k === "attr" || chart === "g") req.p0 = numOrNull("ccP0");
@@ -269,8 +270,8 @@ function ccRequest() {
   }
   if (k !== "pareto") {    // 只画一段行（数据比一张图能画的点多时用）；空着就画全部
     const rf = numOrNull("ccRowFrom"), rt = numOrNull("ccRowTo");
-    if (rf) req.row_from = rf;
-    if (rt) req.row_to = rt;
+    if (rf !== null) req.row_from = rf;
+    if (rt !== null) req.row_to = rt;
   }
   const grouped = ccSubgrouped(chart);
   if ($("ccLabel").value && (k === "var" || k === "attr" || k === "rare" || (k === "tw" && !grouped))) req.label = $("ccLabel").value;

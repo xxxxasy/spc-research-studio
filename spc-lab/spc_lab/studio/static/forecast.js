@@ -142,8 +142,8 @@ function fcShow() {
 
 function fcRequest() {
   const m = $("fcModel").value;
-  const req = { dataset: $("fcDs").value, column: $("fcCol").value, model: m, h: numIn("fcH", 12),
-                level: numIn("fcLevel", 0.95), rules: $("fcRules").value };
+  const req = { dataset: $("fcDs").value, column: $("fcCol").value, model: m, h: numOpt("fcH", 12),
+                level: numOpt("fcLevel", 0.95), rules: $("fcRules").value };
   if ($("fcLast").value) req.last = +$("fcLast").value;
   if (m === "regression") { req.trend = $("fcTrend").value; if ($("fcPeriod").value) req.period = +$("fcPeriod").value; }
   if (m === "arima") {

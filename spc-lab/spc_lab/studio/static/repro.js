@@ -156,7 +156,7 @@ async function reproPreview() {
   if (!REPRO.pages) { reproMsg("reproExtractMsg", "请先完成 ①。", "err"); return; }
   busy(btn, $("reproExtractMsg"), "正在本机筛选要发送的章节……");
   try {
-    const r = await post("/api/repro/extract", { pages: REPRO.pages, mode: "preview", budget: reproNum($("reproBudget").value) ?? 24000, prompt: $("reproPrompt").value });
+    const r = await post("/api/repro/extract", { pages: REPRO.pages, mode: "preview", budget: numOpt("reproBudget", 24000), prompt: $("reproPrompt").value });
     btn.disabled = false; REPRO.preview = r; REPRO.previewKey = reproPreviewKey();
     const out = $("reproPreviewOut"); out.innerHTML = "";
     out.append(el("p", { class: "small" }, `将发送 ${r.sections.length} 段、${r.chars.toLocaleString()} 字（全文 ${r.total_chars.toLocaleString()} 字），` +
@@ -175,7 +175,7 @@ async function reproExtract(useAi) {
   busy(btn, $("reproExtractMsg"), useAi ? "正在请 AI 读论文（用你自己的密钥）……" : "正在按规则提取……");
   try {
     const body = { pages: REPRO.pages, mode: useAi ? "ai" : "rules" };
-    if (useAi) { body.budget = reproNum($("reproBudget").value) ?? 24000; body.prompt = $("reproPrompt").value; }
+    if (useAi) { body.budget = numOpt("reproBudget", 24000); body.prompt = $("reproPrompt").value; }
     const r = await post("/api/repro/extract", body);
     btn.disabled = false;
     REPRO.extraction = r.extraction; REPRO.source = r.source; REPRO.plan = null; REPRO.result = null; REPRO.compare = null;
@@ -358,8 +358,8 @@ function reproTablesRender() {
 // ---------------------------------------------------------------- ④ 复现方案
 function reproOptions() {
   const o = REPRO.options;
-  o.precision = $("reproPrecision").value; o.seed = reproNum($("reproSeed").value) ?? 20261214;
-  o.tolerance_pct = reproNum($("reproTol").value) ?? 5;
+  o.precision = $("reproPrecision").value; o.seed = numOpt("reproSeed", 20261214);
+  o.tolerance_pct = numOpt("reproTol", 5);
   const su = $("reproShiftUnit").value; if (su) o.shift_unit = su; else delete o.shift_unit;
   return o;
 }
@@ -487,7 +487,7 @@ async function reproRun() {
   if (!REPRO.plan) return;
   busy(btn, $("reproRunMsg"), `正在重算（预计约 ${REPRO.plan.estimate.seconds} 秒）……`);
   try {
-    const r = await post("/api/repro/run", { plan: REPRO.plan, extraction: REPRO.extraction, tolerance_pct: reproNum($("reproTol").value) ?? 5 });
+    const r = await post("/api/repro/run", { plan: REPRO.plan, extraction: REPRO.extraction, tolerance_pct: numOpt("reproTol", 5) });
     btn.disabled = false; REPRO.result = r.result; REPRO.compare = r.compare;
     reproMsg("reproRunMsg", `完成，用时 ${r.result.seconds} 秒。` + (r.result.skipped.length ? "没有运行：" + r.result.skipped.map(s => `${s.label}（${s.why}）`).join("；") : ""), r.result.skipped.length ? "warn" : "ok");
     reproRenderResults(); reproStep(5);
@@ -498,7 +498,7 @@ async function reproRun() {
 async function reproRecompare() {
   if (!REPRO.result) return;
   try {
-    const r = await post("/api/repro/compare", { extraction: REPRO.extraction, plan: REPRO.plan, result: REPRO.result, tolerance_pct: reproNum($("reproTol2").value) ?? 5 });
+    const r = await post("/api/repro/compare", { extraction: REPRO.extraction, plan: REPRO.plan, result: REPRO.result, tolerance_pct: numOpt("reproTol2", 5) });
     REPRO.compare = r.compare; reproRenderResults();
   } catch (e) { reproMsg("reproRunMsg", e.message, "err"); }
 }

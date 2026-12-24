@@ -14,6 +14,58 @@
 // fail() 时，就当作成功。页面没有用 busy() 时，可以直接调用 ResultState.begin / done / failed。
 // 依赖 common.js 的 $、el。对外：window.ResultState。
 
+// 后端报错带的字段名 → 页面上输入框的 id（g2-05）。后端字段名和框 id 对不上（L ↔ ccLw、size ↔ ccN）时查这张表；
+// 同一个字段名在不同页面对应不同的框，列在一起，只在出错的那一块里找、并且只找看得见的框。
+// 表里没有的按 rsFieldMatch 的规则自动对：框 id 去掉页面前缀（cc、nn、mlcc……）后和字段名相同、互为前缀（lam ↔ Lambda、
+// length ↔ Len、holdout ↔ Hold）或等于字段名的第一段（ref_rows ↔ Ref、max_order ↔ Max）。
+const RS_FIELD_IDS = {
+  L: ["ccLw"], lam: ["ccLam"], lambda: ["ccLambda", "anLam"], size: ["ccSize", "ccN", "anSubSize"], auto_exclude: ["ccAutoRounds"],
+  size_column: ["ccNCol"], count_column: ["ccCount"], other_after: ["ccOther"], column: ["ccCol", "anCol", "fcCol", "msaGy", "msaAy", "msaLy", "msaOy", "msaTy"],
+  columns: ["ccCols", "mlccCols", "msaCols", "nnCols", "anCols", "alCols", "cmpCols"], dataset: ["ccDs", "mlccDs", "nnDs", "alDs", "fcDs", "msaDs", "flowDs", "cmpDs", "anDs"],
+  length: ["nnLen", "xplLen", "simLen"], target_arl0: ["cmpTarget", "nnTarget", "swTarget", "mlccArl0", "alArl0", "target", "vsiTarget"],
+  arl0: ["alArl0", "xplArl0", "mlccArl0"], n_paths: ["mlccPaths"], holdout: ["mlccHold"], train_frac: ["nnFrac"], weight_decay: ["nnWd"],
+  part: ["msaGpart", "msaLpart", "ccPart"], operator: ["msaGop"], reference: ["msaLref", "msaOref"], tolerance: ["msaGtol", "msaOtol"],
+  process_sd: ["msaGsd"], process_var: ["msaLpv"], n_components: ["msaNc"], var_target: ["msaVar"], k: ["ccK", "msaGk", "anK1"], k_pct: ["msaOk"],
+  lsl: ["msaOlsl"], usl: ["msaOusl"], resolution: ["msaOres"], width: ["msaOw"], conf: ["msaTconf"], sample: ["msaTs"], standard: ["msaTstd"],
+  ref_rows: ["alRef"], max_order: ["fcMax"], rel_tol: ["swTol"], tolerance_pct: ["reproTol", "reproTol2"], n_sim: ["vsiSim"],
+  m: ["p1m"], n: ["p1n", "anN1"], eps: ["p1eps"], p: ["p1p"], budget: ["optBudget", "reproBudget", "nnBudget"], n_max: ["optNmax"],
+  phase1: ["ccPhase1", "mlccPhase1", "nnPhase1", "cmpPhase1", "xplPhase1"], dim: ["methodDim", "xplDim", "dim"],
+  ci_bound: ["anCapBound"], column2: ["anCol2"], equal_var: ["anEq"], coldstart: ["xplSlCold"], m_confirm: ["xplSlConfirm"],
+  trend: ["fcTrend"], trend_hw: ["fcHwTrend"], formula_tex: ["methodTex"], alpha_int: ["msaGint"], appraiser: ["msaTa"],
+  factors: ["msaAf"], interactions: ["msaAint"], ordinal: ["msaTord"],
+};
+function rsFieldMatch(field, ids) {
+  // ids：这一块里看得见的输入框 id（按页面上的先后）；返回最合适的一个，没有就返回 null
+  if (!field) return null;
+  const f = String(field);
+  if (ids.includes(f)) return f;                                   // 前端自己查出的错误直接给框 id
+  const tab = RS_FIELD_IDS[f];
+  if (tab) { const hit = tab.find(i => ids.includes(i)); if (hit) return hit; }
+  const norm = (x) => String(x || "").toLowerCase().replace(/_/g, "");
+  const k = norm(f);
+  if (!k) return null;
+  // 原来的规则：id 以字段名结尾、而且在大小写分界处（ccLam ↔ lam、ccRowFrom ↔ row_from、ccR1_k ↔ R1_k）
+  const suf = ids.find(id => {
+    const flat = id.replace(/_/g, ""), low = flat.toLowerCase();
+    if (!low.endsWith(k)) return false;
+    const c = flat.charAt(flat.length - k.length);
+    return low.length === k.length || c !== c.toLowerCase();
+  });
+  if (suf) return suf;
+  const tok = norm(f.split("_")[0]);
+  let best = null, bestScore = Infinity;
+  ids.forEach(id => {
+    const m = id.match(/^[a-z0-9]+(?=[A-Z])/);
+    if (!m) return;
+    const rest = norm(id.slice(m[0].length));
+    let ok = rest === k || rest === tok || (rest.length >= 3 && k.startsWith(rest)) || (k.length >= 3 && rest.startsWith(k));
+    if (!ok) return;
+    const score = Math.abs(rest.length - k.length);
+    if (score < bestScore) { best = id; bestScore = score; }
+  });
+  return best;
+}
+
 const ResultState = (() => {
   const en = () => typeof LANG !== "undefined" && LANG === "en";
   const tx = (zh, e) => (en() ? e : zh);
@@ -289,14 +341,9 @@ const ResultState = (() => {
     const ins = [];
     forms.forEach(f => f.querySelectorAll("input, select, textarea").forEach(x => { if (x.type !== "hidden" && x.type !== "file") ins.push(x); }));
     if (e && e.field) {
-      const k = String(e.field).toLowerCase().replace(/_/g, "");
-      const hit = ins.find(x => {
-        const id = x.id || "", low = id.toLowerCase();
-        if (!k || !low.endsWith(k) || !shown(x)) return false;
-        const c = id.charAt(id.length - k.length);
-        return low.length === k.length || (c !== c.toLowerCase());
-      });
-      if (hit) return hit;
+      const vis = ins.filter(x => x.id && shown(x));
+      const id = rsFieldMatch(e.field, vis.map(x => x.id));
+      if (id) return vis.find(x => x.id === id);
     }
     const msg = String((e && e.message) || "");
     let best = null, bestLen = 1;

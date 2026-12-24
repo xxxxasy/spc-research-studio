@@ -23,7 +23,7 @@ function paramInput(p, value) {
   } else {
     const attrs = { type: "number", value: value ?? p.default, step: p.kind === "int" ? "1" : "any" };
     if (p.lo !== null) attrs.min = p.lo; if (p.hi !== null) attrs.max = p.hi;
-    inp = el("input", attrs); inp.get = () => numIn(inp, undefined);   // 空着 = 这个方法的默认值（不再当成 0）
+    inp = el("input", attrs); inp.get = (strict) => (strict ? numOpt(inp, undefined) : numIn(inp, undefined));   // 空着 = 这个方法的默认值（不再当成 0）
   }
   wrap.append(inp); wrap.input = inp; wrap.pname = p.name;
   return wrap;
@@ -93,7 +93,7 @@ function chartRow(c = { type: "ewma" }) {
   row.read = (strict) => {
     const residual = !resL.classList.contains("hidden") && res.checked;
     if (type.value.startsWith("lib:")) {
-      const params = {}; libParams.forEach(w => { params[w.pname] = w.input.get(); });
+      const params = {}; libParams.forEach(w => { params[w.pname] = w.input.get(strict); });
       return { type: "library", method: type.value.slice(4), params, residual };
     }
     return { type: type.value, lambda: simNum(lam, strict, "λ"), limits: lim.value, k: simNum(k, strict, "k"), residual };

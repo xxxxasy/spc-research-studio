@@ -3,7 +3,8 @@
 
 let anDs = null;
 const show = (id, on) => $(id).classList.toggle("hidden", !on);
-const numOrNull = (id) => { const v = $(id).value.trim(); return v === "" ? null : Number(v); };
+// 计算时读选填的数字框：填了读不成数字（“1e”、abc）就报错贴到框旁，不当成没填（g2-06；控制图页也用它）
+const numOrNull = (id) => { const v = numOpt(id, null); return v === null || v === undefined ? null : v; };
 
 // 每个检验需要哪些输入：col2 = 两组（by 或两列），paired = 两列配对，multi = 多组，h0 = 假设值的说明
 const TEST_FORM = {

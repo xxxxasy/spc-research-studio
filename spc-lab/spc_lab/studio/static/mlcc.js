@@ -20,7 +20,7 @@ function mlccParam(p) {
     const a = { type: "number", value: p.default, step: p.kind === "int" ? "1" : "any" };
     if (p.lo !== null && p.lo !== undefined) a.min = p.lo; if (p.hi !== null && p.hi !== undefined) a.max = p.hi;
     // 空着 = 用这个方法的默认值（不发给后端）；不再把空框当成 0
-    inp = el("input", a); inp.get = () => numIn(inp, undefined);
+    inp = el("input", a); inp.get = () => numOpt(inp, undefined);
   }
   inp.setAttribute("id", id);
   wrap.append(inp); wrap.pname = p.name; wrap.input = inp;
@@ -122,16 +122,18 @@ function mlccSettingsText(r) {
 function mlccRequest() {
   const req = { dataset: mlccDs && mlccDs.id, columns: [...$("mlccCols").selectedOptions].map(o => o.value), method: $("mlccMethod").value, params: {} };
   [...$("mlccParams").children].forEach(w => { if (w.pname) { const v = w.input.get(); if (v !== undefined) req.params[w.pname] = v; } });
-  const p1 = numIn("mlccPhase1", undefined); if (p1 !== undefined) req.phase1 = p1;
-  req.holdout = numIn("mlccHold", 0.3);
-  const a0 = numIn("mlccArl0", undefined); if (a0 !== undefined) req.target_arl0 = a0;
-  req.n_paths = numIn("mlccPaths", 2000);
-  req.seed = numIn("mlccSeed", 0);
+  const p1 = numOpt("mlccPhase1", undefined); if (p1 !== undefined) req.phase1 = p1;
+  req.holdout = numOpt("mlccHold", 0.3);
+  const a0 = numOpt("mlccArl0", undefined); if (a0 !== undefined) req.target_arl0 = a0;
+  req.n_paths = numOpt("mlccPaths", 2000);
+  req.seed = numOpt("mlccSeed", 0);
   return req;
 }
 
 async function mlccRun() {
-  const btn = $("mlccRun"), msg = $("mlccMsg"), req = mlccRequest();
+  const btn = $("mlccRun"), msg = $("mlccMsg");
+  let req;
+  try { req = mlccRequest(); } catch (e) { fail(btn, msg, e); return; }     // 数字框填了读不成数字（g2-06）
   // 没选数据或列：和后端报错一样走 fail()，已有的结果标“这次没算成”，红字贴到对应的框
   const need = (text, field) => { const e = new Error(tr(text)); e.field = field; fail(btn, msg, e); };
   if (!req.dataset) { need("请先选择数据集", "mlccDs"); return; }

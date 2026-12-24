@@ -218,7 +218,7 @@ function alNextAfter(r) {
 function alRequest() {
   const cols = [...$("alCols").selectedOptions].map(o => o.value);
   const req = { dataset: $("alDs").value, columns: cols, ref_rows: numReq("alRef"), method: $("alMethod").value,
-    arl0: numIn("alArl0", alDefaultArl0(cols.length)), window: numReq("alWindow") };   // 空框不当成 0：报“请填写 xx”
+    arl0: numOpt("alArl0", alDefaultArl0(cols.length)), window: numReq("alWindow") };   // 空框不当成 0：报“请填写 xx”
   if ($("alAlarm").value) req.alarm = +$("alAlarm").value;
   else if ($("alAfter").value) req.after = +$("alAfter").value;
   if ($("alLabel").value) req.label = $("alLabel").value;

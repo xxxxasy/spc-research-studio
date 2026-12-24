@@ -53,7 +53,7 @@ function cmpRequest() {
     const req = { mode: "labeled", dataset: cmpDsCur && cmpDsCur.id, columns: cols, label: $("cmpLabel").value,
                   calibration: $("cmpCalib").value, target_arl0: numReq("cmpTarget"), charts: b.charts, seed: b.seed };
     if ($("cmpNormal").value.trim()) req.normal = $("cmpNormal").value.trim();
-    const p1 = numIn("cmpPhase1", undefined); if (p1 !== undefined) req.phase1 = p1;
+    const p1 = numOpt("cmpPhase1", undefined); if (p1 !== undefined) req.phase1 = p1;
     if ($("cmpCause").value) req.cause_column = $("cmpCause").value;
     const bad = (text, field) => { const e = new Error(tr(text)); e.field = field; throw e; };
     if (!req.label) bad("请选择故障标签列", "cmpLabel");

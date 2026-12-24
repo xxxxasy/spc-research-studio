@@ -354,22 +354,22 @@ function msaRequest() {
   const k = $("msaKind").value, req = { dataset: $("msaDs").value };
   if (k === "hotelling" || k === "pca") {
     req.method = k; req.columns = [...$("msaCols").selectedOptions].map(o => o.value);
-    req.phase = $("msaPhase").value; req.alpha = numIn("msaAlpha", 0.0027);
+    req.phase = $("msaPhase").value; req.alpha = numOpt("msaAlpha", 0.0027);
     if (req.phase === "phase2") req.ref_rows = numReq("msaRef");   // 空框不当成 0
     if ($("msaLabel").value) req.label = $("msaLabel").value;
-    if (k === "hotelling") { req.cov = $("msaCov").value; if (req.phase === "phase1") req.iterate = numIn("msaIter", 0); }
-    else { req.n_components = $("msaNc").value || "auto"; req.var_target = numIn("msaVar", 0.85); }
+    if (k === "hotelling") { req.cov = $("msaCov").value; if (req.phase === "phase1") req.iterate = numOpt("msaIter", 0); }
+    else { req.n_components = $("msaNc").value || "auto"; req.var_target = numOpt("msaVar", 0.85); }
     return ["/api/stats/t2", req];
   }
-  const optNum = (id) => { const v = $(id).value.trim(); return v === "" ? null : +v; };
+  const optNum = (id) => numOpt(id, null);     // 填了读不成数字报错贴框（g2-06）
   if (k === "gage_nested") {
-    Object.assign(req, { column: $("msaGy").value, part: $("msaGpart").value, operator: $("msaGop").value, k: numIn("msaGk", 6),
+    Object.assign(req, { column: $("msaGy").value, part: $("msaGpart").value, operator: $("msaGop").value, k: numOpt("msaGk", 6),
                          tolerance: optNum("msaGtol"), process_sd: optNum("msaGsd") });
     return ["/api/stats/gage_nested", req];
   }
   if (k === "attribute") {
     Object.assign(req, { column: $("msaTy").value, sample: $("msaTs").value, appraiser: $("msaTa").value,
-                         standard: $("msaTstd").value || null, ordinal: $("msaTord").value === "1", conf: numIn("msaTconf", 0.95) });
+                         standard: $("msaTstd").value || null, ordinal: $("msaTord").value === "1", conf: numOpt("msaTconf", 0.95) });
     return ["/api/stats/attribute", req];
   }
   if (k === "linearity") {
@@ -378,18 +378,18 @@ function msaRequest() {
   }
   if (k === "type1") {
     Object.assign(req, { column: $("msaOy").value, reference: optNum("msaOref"), tolerance: optNum("msaOtol"), lsl: optNum("msaOlsl"),
-                         usl: optNum("msaOusl"), resolution: optNum("msaOres"), k_pct: numIn("msaOk", 20), width: numReq("msaOw") });
+                         usl: optNum("msaOusl"), resolution: optNum("msaOres"), k_pct: numOpt("msaOk", 20), width: numReq("msaOw") });
     return ["/api/stats/gage_type1", req];
   }
   if (k === "gauge") {
     Object.assign(req, { column: $("msaGy").value, part: $("msaGpart").value, operator: $("msaGop").value,
-                         k: numIn("msaGk", 6), alpha_int: numIn("msaGint", 0.25) });
+                         k: numOpt("msaGk", 6), alpha_int: numOpt("msaGint", 0.25) });
     if ($("msaGtol").value) req.tolerance = +$("msaGtol").value;
     if ($("msaGsd").value) req.process_sd = +$("msaGsd").value;
     return ["/api/stats/gage", req];
   }
   Object.assign(req, { column: $("msaAy").value, factors: [...$("msaAf").selectedOptions].map(o => o.value),
-                       interactions: $("msaAint").value, alpha: numIn("msaAalpha", 0.05) });
+                       interactions: $("msaAint").value, alpha: numOpt("msaAalpha", 0.05) });
   return ["/api/stats/glm", req];
 }
 
