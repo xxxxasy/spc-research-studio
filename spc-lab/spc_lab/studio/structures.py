@@ -563,8 +563,11 @@ def _int_list(v: Any, p: int) -> Optional[List[int]]:
         raise InputError("指定变量须为下标列表")
     out = []
     for a in v:
-        if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a or int(a) != a or not 0 <= int(a) < p:
-            raise InputError(f"指定变量的下标须为 0–{p - 1} 之间的整数（0 起算）")
+        # 接口里是下标（从 0 数），网页框里写的是变量编号（从 1 数）：报错按编号说，和框的标签一致
+        if isinstance(a, bool) or not isinstance(a, (int, float)) or a != a or int(a) != a:
+            raise InputError(f"变量编号须为 1–{p} 之间的整数（从 1 数）")
+        if not 0 <= int(a) < p:
+            raise InputError(f"没有第 {int(a) + 1} 个变量：一共只有 {p} 个变量，变量编号须在 1–{p} 之间（从 1 数）")
         if int(a) not in out:
             out.append(int(a))
     return out
