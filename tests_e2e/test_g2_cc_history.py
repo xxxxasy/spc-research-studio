@@ -12,6 +12,7 @@ import numpy as np
 import g2_expect as E
 from conftest import OUT
 from g2_data import _write, attr_data, odd_data, var_data
+from helpers import open_settings
 from g2util import (FAILED_TXT, HAN, INTERNAL, auto_off, close, export_svg, field_error, figures, go, import_csv, kv_table,  # noqa: F401
                     msg_state, object_leaks, pick, pick_ds, rows, setv, show, stale_note, wait_idle)
 from test_g2_cc_charts import choose, run_cc
@@ -132,6 +133,7 @@ def test_cc_history_and_interactions(ui, rows):
     it = t.locator("#ccIterate")
     rows.rec("F0543", "剔除第 3 点后看“剔除失控点后重算”按钮", "第 40 点仍超限，按钮可点", f"可点={it.is_enabled()}", it.is_enabled())
     if it.is_enabled():
+        open_settings(ui)   # 新界面：出结果后设置栏收起
         it.click()
         wait_idle(t.locator("#ccRun"))
     ex2 = t.locator("#ccExclude").input_value()
@@ -153,6 +155,7 @@ def test_cc_history_and_interactions(ui, rows):
         ex3 = t.locator("#ccExclude").input_value()
         rows.rec("F0550", "再点第 3 点 → 菜单按钮", "按钮写“恢复这个点并重算”，点后 3 从剔除列表里去掉", f"按钮“{lab}”；剔除的点“{ex3}”",
                  "恢复" in lab and not re.search(r"(^|[ ,])3([ ,]|$)", ex3))
+    open_settings(ui)
     t.locator("#ccResetEx").click()
     wait_idle(t.locator("#ccRun"))
     ex4 = t.locator("#ccExclude").input_value()
@@ -198,12 +201,14 @@ def test_cc_history_and_interactions(ui, rows):
     log = t.locator("#ccLogBox").inner_text() if t.locator("#ccLogBox").count() else ""
     rows.rec(["F0537", "F0538"], "自动迭代剔除 3 轮（只剔除超限点）", "剔除列表含 3、40，记录里有“自动第 1 轮”，轮数框回到 0",
              f"剔除“{ex}”；轮数框“{rounds}”；记录：{log[:160]}", not err and "3" in ex and "40" in ex and "自动第 1 轮" in log and rounds == "0")
+    open_settings(ui)
     t.locator("#ccResetEx").click()
     wait_idle(t.locator("#ccRun"))
     setv(t.locator("#ccAutoRounds"), 2)
     pick(t.locator("#ccAutoRules"), "all")
     err, m = run_cc(t)
     rows.rec("F0538", "按哪些信号剔除选“剔除触发所选任何规则的点”", "能算，剔除列表不比只剔超限点少", f"报错={err} {m}；剔除“{t.locator('#ccExclude').input_value()}”", not err)
+    open_settings(ui)
     t.locator("#ccResetEx").click()
     wait_idle(t.locator("#ccRun"))
 

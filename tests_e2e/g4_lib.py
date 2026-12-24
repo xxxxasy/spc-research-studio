@@ -195,5 +195,11 @@ def go(ui, zh: str):
                 m.click()
                 opened = True
         if not opened:
+            # 窄窗口：侧栏只列出当前模块的页，先点模块名换过去
+            mod = page.evaluate("""names => { const p = Object.keys(PAGE_TITLES).find(k => names.includes(PAGE_TITLES[k])); const m = p && moduleOf(p); return m ? m.name : null; }""", names)
+            head = nav.get_by_role("button", name=re.compile(r"^\s*" + re.escape(mod) + r"\s*$")) if mod else None
+            if head is not None and head.count() and head.first.is_visible():
+                head.first.click()
+                continue
             break
     raise AssertionError(f"侧栏里找不到“{'/'.join(names)}”这一页的入口（导航、“更多”和底部图标行都找过了）")

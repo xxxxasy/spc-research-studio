@@ -19,7 +19,7 @@ from conftest import OUT
 from data_files import make_cc_file, read_column
 from g1_support import (FakeLLM, api, check_export, download, g1rec, g1_val400_final, in_viewport, overlap, row, untested, use_fake_llm,  # noqa: F401
                         visible_tab_id, wait_text)
-from helpers import choose_chart, click, ds_option, panel, select_by_text, tab
+from helpers import choose_chart, click, ds_option, panel, select_by_text, tab, open_settings
 from test_02_control_charts import _import_cc
 
 
@@ -116,6 +116,7 @@ def test_shared_result_widgets(ui):
     # H317：语言切换监听器越挂越多
     n0 = _langchange_listeners(ui)
     for _ in range(5):
+        open_settings(ui)   # 出结果后设置栏收起，先点“改设置”
         click(t.get_by_role("button", name="画控制图", exact=True))
         page.wait_for_timeout(700)
     n1 = _langchange_listeners(ui)

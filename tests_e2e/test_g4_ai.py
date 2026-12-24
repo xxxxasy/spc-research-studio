@@ -29,6 +29,13 @@ from test_02_control_charts import _import_cc
 P = "工具箱 › AI 助手"
 
 
+def open_steps(det):
+    """把一次回答里的每一步都点开。"""
+    for d in det.locator("details").all():
+        if d.get_attribute("open") is None:
+            d.locator("summary").click()
+
+
 def make_csv(path: Path, n: int, seed: int, col: str = "厚度") -> np.ndarray:
     rng = np.random.default_rng(seed)
     x = rng.normal(2.5, 0.04, n)
@@ -281,6 +288,8 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
         ui.check(n == 4, f"例子按钮有 {n} 个")
         for i in range(n):
             b = btns.nth(i)
+            if not b.is_visible():
+                t.locator("#aiExamples > summary").click()   # 开始对话后例子收起，点“可以这样问”打开
             b.click()
             ui.check(t.locator("#aiInput").input_value() == b.inner_text().strip(), f"点第 {i + 1} 个例子后输入框不是例子原文")
         return f"{n} 个例子都填进了输入框"
@@ -334,11 +343,11 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
         did = ids.get(name)
         b = ask(ui, "帮我看看这份数据并画单值图 " + tools(("preview_dataset", {"dataset": did}),
                                                      ("control_chart", {"dataset": did, "chart": "imr", "column": "厚度"})), 90000)
-        det = b.locator("details.steps")
+        det = b.locator(".steps")   # 新界面：一行说明 + 每次调用各一行，点开看输入和结果
         expect(det).to_be_visible()
-        summ = det.locator("summary").inner_text()
+        summ = det.locator(".stepshead").inner_text()
         ui.check("调用了 2 次控制台功能" in summ, f"步骤摘要：{summ}")
-        det.locator("summary").click()
+        open_steps(det)
         pres = det.locator("pre").all_inner_texts()
         res_prev = json.loads(pres[1]) if len(pres) > 1 else {}
         res_cc = json.loads(pres[3]) if len(pres) > 3 else {}
@@ -377,17 +386,17 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
 
     def tool_errors():
         b1 = ask(ui, "参数坏了 [[badargs]]")
-        s1 = b1.locator("details.steps")
-        ui.check(s1.count() == 1 and "出错" in s1.locator("summary").inner_text(), f"参数不是 JSON 时步骤没标出错：{b1.inner_text()[:200]}")
-        s1.locator("summary").click()
+        s1 = b1.locator(".steps")
+        ui.check(s1.count() == 1 and "出错" in s1.inner_text(), f"参数不是 JSON 时步骤没标出错：{b1.inner_text()[:200]}")
+        open_steps(s1)
         ui.check("参数不是合法的 JSON" in s1.inner_text(), f"出错原因：{s1.inner_text()[:300]}")
         b2 = ask(ui, "不存在的工具 [[unknown]]")
-        s2 = b2.locator("details.steps")
-        s2.locator("summary").click()
+        s2 = b2.locator(".steps")
+        open_steps(s2)
         ui.check("没有这个功能" in s2.inner_text(), f"调用不存在的工具：{s2.inner_text()[:300]}")
         b3 = ask(ui, "列名写错 " + tools(("control_chart", {"dataset": ids.get(name), "chart": "imr", "column": "不存在的列"})))
-        s3 = b3.locator("details.steps")
-        s3.locator("summary").click()
+        s3 = b3.locator(".steps")
+        open_steps(s3)
         txt = s3.inner_text()
         ui.check("出错" in txt, f"列名不存在时步骤没标出错：{txt[:300]}")
         ui.check(not re.search(r"Traceback|KeyError|ValueError|Exception", txt), f"工具出错信息里有英文异常原文：{txt[:400]}")
@@ -506,8 +515,10 @@ def test_ai_delete_confirm(ui, rec, fakeai):
         b, box = req_box([B])
         box.get_by_role("button", name="取消", exact=True).click()
         expect(box).to_contain_text("已取消，没有删除任何数据", timeout=10000)
-        ui.check(box.get_by_role("button", name="确认删除").is_disabled(), "取消后“确认删除”还能点")
-        box.get_by_role("button", name="确认删除").click(force=True)
+        ok = box.get_by_role("button", name="确认删除")   # 新界面取消后两个按钮都收走
+        if ok.count():
+            ui.check(ok.is_disabled(), "取消后“确认删除”还能点")
+            ok.click(force=True)
         ui.page.wait_for_timeout(800)
         now = server_names(ui)
         ui.check(B in now, "点“取消”后数据集乙被删了")
@@ -566,8 +577,8 @@ def test_ai_delete_confirm(ui, rec, fakeai):
 
     def bad_ids():
         b = ask(ui, "删一个不存在的 " + tools(("request_delete_datasets", {"datasets": ["d99999"]})))
-        det = b.locator("details.steps")
-        det.locator("summary").click()
+        det = b.locator(".steps")
+        open_steps(det)
         ui.check("出错" in det.inner_text(), f"编号不存在时步骤没标出错：{det.inner_text()[:200]}")
         ui.check(b.locator("[data-request]").count() == 0, "编号不存在却弹出了确认框")
         b2 = ask(ui, "一次删太多 " + tools(("request_delete_datasets", {"datasets": [f"d{i}" for i in range(1, 13)]})))
@@ -771,7 +782,7 @@ def test_ai_english(ui, rec, fakeai, lang):
         did = list(ids.values())[0]
         b = ask(ui, "check " + tools(("list_datasets", {}), ("request_delete_datasets", {"datasets": [did]})))
         box = b.locator("[data-request]")
-        det = b.locator("details.steps summary")
+        det = b.locator(".steps .stepshead")
         bits = {"保存提示": m1, "测试连接": m2, "步骤摘要": det.inner_text() if det.count() else "", "确认框": box.inner_text() if box.count() else ""}
         for k, v in bits.items():
             ui.check(not re.search(r"[\u4e00-\u9fff]", re.sub(r"G4\S*|示例（模拟）\S*|[^\s]*（[^）]*）", "", v)), f"英文界面的{k}里有中文：{v[:200]}")

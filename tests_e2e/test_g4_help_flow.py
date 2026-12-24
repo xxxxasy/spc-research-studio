@@ -352,7 +352,7 @@ def test_help_flow_english(ui, rec, lang):
         box = t.locator("#guideBox")
         expect(box.get_by_role("navigation")).to_be_visible(timeout=15000)
         note = box.locator("article .msg").first.inner_text() if box.locator("article .msg").count() else ""
-        ui.check("written in Chinese" in note, f"英文界面使用指南没有说明手册是中文写的：{note!r}")
+        ui.check(bool(re.search("written in Chinese|Chinese only", note)), f"英文界面使用指南没有说明手册是中文写的：{note!r}")
         a = attr_leaks(box.get_by_role("navigation"))
         ui.check(not a, f"目录的属性有中文：{a}")
         return note[:100]

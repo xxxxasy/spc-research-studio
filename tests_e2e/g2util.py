@@ -226,7 +226,7 @@ def wait_idle(btn: Locator, timeout: float = 120) -> None:
 
 def figures(out: Locator) -> list:
     """结果区里每张图：标题、图上标出的 CL / UCL / LCL 数字、点的个数。"""
-    return out.evaluate("""o => [...o.querySelectorAll('.figure')].map(f => {
+    return out.evaluate("""o => [...o.querySelectorAll('.figure')].filter(f => !f.querySelector('svg[data-plate=dist], svg[data-plate=rules]')).map(f => {
         const t = ((f.querySelector('.ftitle > span') || f.querySelector('.ftitle') || {}).textContent || '').trim();
         const lab = {};
         f.querySelectorAll('svg text').forEach(s => { const m = (s.textContent || '').match(/^(UCL|LCL|CL)=([-−]?[\\d.]+(?:e[-+]?\\d+)?)(\\*?)/);
