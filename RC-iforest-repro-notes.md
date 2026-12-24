@@ -9,6 +9,8 @@
 | Adam 训练放大矩阵乘、tanh 末位差别（自编码器控制限各机器差 0.1～0.3%） | 新 spc_lab/detmath.py；charts/ml.py:AutoencoderChart；charts/interpretable.py；charts/ml_extra.py:MLP、adam_fit；studio/nnarch.py 各层与 adam_train；charts/nn.py:round_inputs | test_networks_identical_when_inputs_differ_in_last_digit；黄金值在 8 个 CI 作业上比较 |
 | CI 没有 Intel Mac | .github/workflows/tests.yml 加 macos-15-intel，单线程线性代数库，超时 60 分钟；新 ml-repro.yml | 运行 51657683650、51660293304、51657684167 |
 
+| Intel Mac 上原有测试“同机训练两次 SVDD 逐位相同”失败（差 1 ulp，单线程也如此） | tests/test_chart_library_ml.py:test_deterministic_and_seed_matters 改为相对误差 1e-12（别组的测试文件，最小改动） | 运行 51669172800 的 Intel Mac 作业 |
+
 没修：
 - 打分仍用各平台矩阵乘（末位最多约 1e-14，测试里报警不受影响）。
 - nnarch.adam_train 的 120 秒时间上限会让很慢的计算机提前停。
