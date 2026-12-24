@@ -142,8 +142,8 @@ function renderSim(r, out) {
   const pathFig = el("div", { class: "figure pathfig" });
   const shiftFig = uni ? figure("偏移后越过控制限的部分", Plates.shiftPlot(deltas[near], { width: 560, height: 276 })) : null;
   const cap = [en ? `a, vertical bars: ±2 Monte Carlo standard errors; the upright line marks the current shift.` : "a，竖短线为 ±2 倍蒙特卡洛标准误（MCSE），竖线为当前偏移量。",
-    el("p", {}, en ? `b, one simulated sequence at that shift, the same data for every chart; grey: fault period; blue dashes: control limit; red flag: first alarm. A single sequence is a matter of chance; compare methods with Table 1.`
-      : "b，在这个偏移下模拟的同一条数据，各图的统计量；灰底为故障段，蓝色虚线为控制限，朱红小旗为第一次报警。单条路径报警早晚有偶然性，比较方法以表 1 为准。"),
+    el("p", {}, en ? `b, one simulated sequence at that shift, the same data for every chart; light orange: fault period; blue dashes: control limit; red flag: first alarm. A single sequence is a matter of chance; compare methods with Table 1.`
+      : "b，在这个偏移下模拟的同一条数据，各图的统计量；浅橙底为故障段，蓝色虚线为控制限，朱红小旗为第一次报警。单条路径报警早晚有偶然性，比较方法以表 1 为准。"),
     uni ? el("p", {}, en ? "c, distribution of one standard-normal observation before (grey) and after the shift; red: the part beyond ±3σ." : "c，单个观测（标准正态）偏移前（灰）、偏移后（黑）的分布，朱红为越过 ±3σ 的部分。") : null].filter(Boolean);
   const pl = Plates.plate([curveFig, pathFig, ...(shiftFig ? [shiftFig] : [])], cap, { class: "cmp3" }); box.append(pl);
   const swap = (f, svg) => { const o = f.querySelector("svg[data-plate]"); if (o) o.replaceWith(svg); };

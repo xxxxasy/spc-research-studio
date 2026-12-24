@@ -64,11 +64,11 @@
     exportWidthCm: 18.2, soft: false, cmap: "cividis" };
   const PRESETS = {
     plate: Object.assign({
-      name: "期刊图版（默认）", desc: "白底黑线、不画外框；蓝色虚线是控制限，朱红只标报警；深色模式下屏幕上换成深底，导出仍是白底",
+      name: "期刊图版（默认）", desc: "白底黑线、不画外框；蓝色虚线是控制限，朱红只标报警，橙色标故障段；深色模式下屏幕上换成深底，导出仍是白底",
       text: "#555555", textStrong: "#111111", axis: "#111111", grid: "#e2e2e2", plotBg: "#ffffff", figBg: "#ffffff", figBorder: "#ffffff",
-      limit: "#0a5aa8", center: "#767676", tau: "#555555", alarm: "#c02a12", fault: "#efefef", palette: "plate",
+      limit: "#0a5aa8", center: "#767676", tau: "#b35c00", alarm: "#c02a12", fault: "#fbefe1", palette: "plate",
       dark: { text: "#b0b0b0", textStrong: "#f2f2f2", axis: "#cfcfcf", grid: "#2f2f2f", plotBg: "#131313", figBg: "#131313", figBorder: "#131313",
-        limit: "#7db9f2", center: "#9a9a9a", tau: "#b0b0b0", alarm: "#ff7d63", fault: "#262626", palette: "platedark" },
+        limit: "#7db9f2", center: "#9a9a9a", tau: "#f0a35e", alarm: "#ff7d63", fault: "#33271a", palette: "platedark" },
     }, PLATE),
     paper: {
       name: "论文简洁", desc: "白底、细坐标轴、浅网格、色盲友好配色；适合大多数论文和报告",

@@ -208,7 +208,7 @@ $("runPath").onclick = async () => {
     lastPath = res; lastPath._seed = req.seed; btn.disabled = false; $("csv").disabled = false;
     msg.textContent = res.note;
     const out = $("pathOut"); out.innerHTML = "";
-    out.append(el("p", { class: "small" }, `过程 ${res.process} · 故障 ${res.fault}` + (res.tau ? ` · 橙色虚线为故障起点 τ=${res.tau}` : "")));
+    out.append(el("p", { class: "small" }, `过程 ${res.process} · 故障 ${res.fault}` + (res.tau ? ` · 竖的虚线为故障起点 τ=${res.tau}` : "")));
     out.append(insightBlock(res.interpretation, "path_demo", res));
     if (res.dim > 1) {
       const show = Math.min(res.dim, 4);
@@ -229,7 +229,7 @@ $("runPath").onclick = async () => {
       tbl.append(tr);
     });
     out.append(el("h2", { style: "margin-top:var(--sp3)" }, "汇总"), tbl,
-               el("p", { class: "small" }, "红色虚线是控制限，红点是超出控制限的点，橙色底色是故障段。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。"));
+               el("p", { class: "small" }, "横的虚线是控制限，红点是超出控制限的点，浅色底是故障段。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。"));
   } catch (e) { fail(btn, msg, e); }
 };
 

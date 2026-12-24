@@ -12,7 +12,7 @@
   function themeCol() {
     if (typeof FigStyle === "undefined") return;
     const th = FigStyle.theme(), dark = (FigStyle._internals.parseColor(th.plotBg) || [255, 255, 255]).reduce((a, b) => a + b, 0) < 300;
-    Object.assign(COL, COL0, { green: th.center, bad: th.limit, orange: th.tau, gray: dark ? "#8b949e" : th.text, purple: th.palette[4],
+    Object.assign(COL, COL0, { green: th.center, bad: th.alarm || th.limit, orange: th.tau, gray: dark ? "#8b949e" : th.text, purple: th.palette[4],
       ink: th.textStrong, muted: th.text, rootBg: dark ? "#3d1f22" : COL0.rootBg, pathBg: dark ? "#3a2c14" : COL0.pathBg });
   }
   const S = {
@@ -159,7 +159,7 @@
     p3.append(tools);
     const leg = el("div", { class: "causal-legend" });
     [["实线：同期效应", COL.gray, "solid"], ["虚线：滞后效应", COL.gray, "dashed"], ["紫色：非线性", COL.purple, "solid"],
-     ["红色节点：根因", COL.bad, "solid"], ["橙色：故障传播", COL.orange, "solid"]].forEach(([t, c, s]) => {
+     ["描红的节点：根因", COL.bad, "solid"], ["橙色：故障传播", COL.orange, "solid"]].forEach(([t, c, s]) => {
       const sp = el("span"); const i = el("i"); i.style.borderTopColor = c; i.style.borderTopStyle = s; sp.append(i, document.createTextNode(t)); leg.append(sp);
     });
     svg = svgEl("svg", { viewBox: "0 0 760 300", role: "img" });

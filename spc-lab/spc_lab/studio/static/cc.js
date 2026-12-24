@@ -358,21 +358,22 @@ function ccPlot(p, opts = {}) {
     svgText(svg, { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }, plated && ystep && Math.abs(v) < 1e6 ? Plates.tickText(v, ystep) : fmtRes(v, (hi - lo) / 40, 3));
   });
   // 第一阶段 / 第二阶段（图上直接写明）
+  const PH = plated ? "var(--fs-text)" : "var(--orange)";
   const mode = opts.phase || "phase1";
   // 给定全部参数（mode = known）时整张图都是第二阶段：即使面板里带着 phase1 也不画分界（以前先看 phase1 再看 mode）
   if (mode !== "known" && p.phase1 && p.phase1 < n) {
     const xb = X(p.phase1 - 0.5);
-    svg.append(svgEl("rect", { x: xb, y: T, width: W - R - xb, height: H - T - B, fill: "var(--orange)", "fill-opacity": 0.06, class: "ccph2" }));
-    svg.append(svgEl("line", { x1: xb, x2: xb, y1: T, y2: H - B, stroke: "var(--orange)", "stroke-dasharray": "4 3" }));
+    svg.append(svgEl("rect", { x: xb, y: T, width: W - R - xb, height: H - T - B, fill: PH, "fill-opacity": 0.06, class: "ccph2" }));
+    svg.append(svgEl("line", { x1: xb, x2: xb, y1: T, y2: H - B, stroke: PH, "stroke-dasharray": "4 3" }));
     // 两个阶段的名字写在分界线两侧；第一阶段很短时只写短名，再短就不写（第二阶段的名字和图注里都有）
     const left = xb - L, full = T_("第一阶段（估计控制限）", "Phase I (limits estimated)"), brief = T_("第一阶段", "Phase I"), wide = isEn() ? 150 : 136;
-    if (left > 52) svgText(svg, { x: xb - 6, y: T - 7, "text-anchor": "end", class: "lbl", fill: "var(--orange)" }, left > wide ? full : brief);
+    if (left > 52) svgText(svg, { x: xb - 6, y: T - 7, "text-anchor": "end", class: "lbl", fill: PH }, left > wide ? full : brief);
     const right = W - R - xb;
-    svgText(svg, { x: right > 110 ? xb + 6 : W - R, y: T - 7, "text-anchor": right > 110 ? "start" : "end", class: "lbl", fill: "var(--orange)" }, right > 110 ? T_("第二阶段（监控）", "Phase II (monitoring)") : T_("第二阶段", "Phase II"));
+    svgText(svg, { x: right > 110 ? xb + 6 : W - R, y: T - 7, "text-anchor": right > 110 ? "start" : "end", class: "lbl", fill: PH }, right > 110 ? T_("第二阶段（监控）", "Phase II (monitoring)") : T_("第二阶段", "Phase II"));
   } else if (mode === "known") {
-    svgText(svg, { x: L + 4, y: T - 5, class: "lbl", fill: "var(--orange)" }, T_("第二阶段（控制限来自给定参数）", "Phase II (limits from given parameters)"));
+    svgText(svg, { x: L + 4, y: T - 5, class: "lbl", fill: PH }, T_("第二阶段（控制限来自给定参数）", "Phase II (limits from given parameters)"));
   } else if (mode === "all") {
-    svgText(svg, { x: L + 4, y: T - 5, class: "lbl", fill: "var(--orange)" }, T_("第一阶段（全部数据用来估计控制限）", "Phase I (all data used to estimate the limits)"));
+    svgText(svg, { x: L + 4, y: T - 5, class: "lbl", fill: PH }, T_("第一阶段（全部数据用来估计控制限）", "Phase I (all data used to estimate the limits)"));
   }
   // 阶段（Stages）分界与名称
   (p.stages || []).forEach((s, j) => {

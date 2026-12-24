@@ -227,7 +227,7 @@ function renderMultivariate(r, out) {
     out.append(figure("主成分 T² 图", msaSeries(r.t2, r.ucl_t2, { split, flags: r.flags_t2, ylab: "T²", height: 210, uclRef: r.ucl_t2_ref })));
     out.append(figure("SPE（平方预测误差）图", msaSeries(r.spe, r.ucl_spe, { split, flags: r.flags_spe, ylab: "SPE", height: 210 })));
     out.append(insightBlock(r.interpretation, "multivariate", r));
-    out.append(figure("碎石图（蓝色为保留的主成分，橙线为累计比例）", msaScree(r.explained, r.cumulative, r.k)));
+    out.append(figure("碎石图（深色柱为保留的主成分，折线为累计比例）", msaScree(r.explained, r.cumulative, r.k)));
     out.append(el("h3", {}, "主成分"), table(["主成分", "特征值", "解释比例", "累计比例"],
       r.eigen.map((v, i) => ["PC" + (i + 1), v, msaPct(r.explained[i]), msaPct(r.cumulative[i])]), { digits: 4 }));
     out.append(el("h3", {}, "载荷（保留的主成分）"), table(["变量", ...Array.from({ length: r.k }, (_, i) => "PC" + (i + 1))],

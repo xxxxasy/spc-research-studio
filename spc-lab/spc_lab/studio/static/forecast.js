@@ -127,7 +127,7 @@ function renderForecast(r, out) {
     r.residual_chart.panels.forEach(p => p.flagged.forEach(fl => flags.push([panelTitle(p), fl.label, fl.value, fl.tests.join("、")])));
     if (flags.length) out.append(table(["图", "第几点", "残差", "触发的规则"], flags.slice(0, 50), { digits: 4 }));
   }
-  if (lb.acf && lb.acf.length) out.append(figure("残差自相关（红色虚线为 ±1.96/√n）", fcAcfPlot(lb.acf, m.n_fitted || r.n)));
+  if (lb.acf && lb.acf.length) out.append(figure("残差自相关（虚线为 ±1.96/√n）", fcAcfPlot(lb.acf, m.n_fitted || r.n)));
 }
 
 function fcShow() {

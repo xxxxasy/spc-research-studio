@@ -320,8 +320,8 @@ function mlccRender(r, out) {
   const e = r.explain;
   if (e) {
     const cap = e.kind === "contour"
-      ? `异常分地形（颜色越深越“正常”；红线为单个观测就报警的边界；黑点为训练数据，空心圈为全部观测，红点为第二阶段报警${e.pc_share ? "；坐标为训练数据的前两个主成分，其余主成分取 0" : ""}）`
-      : "异常分随观测值的变化（浅色柱为训练数据直方图，红色虚线为单个观测就报警的异常分）";
+      ? `异常分地形（颜色越深越“正常”；边界线为单个观测就报警的分界；黑点为训练数据，空心圈为全部观测，红点为第二阶段报警${e.pc_share ? "；坐标为训练数据的前两个主成分，其余主成分取 0" : ""}）`
+      : "异常分随观测值的变化（浅色柱为训练数据直方图，横的虚线为单个观测就报警的异常分）";
     out.append(figure(cap, e.kind === "contour" ? mlccContour(e) : mlccCurve(e)));
   }
   if (r.tree) out.append(figure(r.tree.kind === "isolation_forest" ? "孤立森林第一棵树的前 3 层（随机选变量、随机切分；越早被切出来的点越异常）"
@@ -329,7 +329,7 @@ function mlccRender(r, out) {
   if (r.sensitivity && r.sensitivity.curves.length) {
     const lg = el("div", { class: "legend" });
     r.sensitivity.curves.forEach((c, k) => { const s = el("span", {}, `${r.sensitivity.label} = ${mlccTk(c.value)}`); s.style.setProperty("--c", color(k)); lg.append(s); });
-    out.append(lg, figure(`${r.sensitivity.label}的影响：沿 ${r.sensitivity.xlab} 的相对异常分（0 = 训练集中位数，1 = 训练集 99% 分位数，红色虚线）`, mlccSens(r.sensitivity)));
+    out.append(lg, figure(`${r.sensitivity.label}的影响：沿 ${r.sensitivity.xlab} 的相对异常分（0 = 训练集中位数，1 = 训练集 99% 分位数，虚线）`, mlccSens(r.sensitivity)));
   }
   if (r.contrib && r.contrib.length) {
     const c = r.contrib[0], t = r.rows ? r.rows[c.t - 1] : c.t;

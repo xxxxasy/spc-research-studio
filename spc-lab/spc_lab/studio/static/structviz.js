@@ -553,8 +553,8 @@ svg .sv-hot:hover{opacity:.7}
                                                     : "灰色细虚线是同一随机种子下的无故障路径，两条线的差就是故障本身。");
     if (s.total_vars && s.total_vars > (s.vars || []).length) leg.push(en() ? `${s.total_vars} variables in total; showing the affected ones and the first few unaffected (${(s.vars || []).length}).`
                                                                           : `共 ${s.total_vars} 个变量，这里画受影响的和前几个未受影响的 ${(s.vars || []).length} 个。`);
-    if (Object.values(s.onset || {}).some(v => s.tau && v !== s.tau)) leg.push(en() ? "The thin red dashed line marks when that variable starts to be affected (sequential or causal delay)."
-                                                                                    : "红色细虚线标出该变量开始受影响的时刻（依次传播或因果传播的滞后）。");
+    if (Object.values(s.onset || {}).some(v => s.tau && v !== s.tau)) leg.push(en() ? "The thin dashed line marks when that variable starts to be affected (sequential or causal delay)."
+                                                                                    : "细虚线标出该变量开始受影响的时刻（依次传播或因果传播的滞后）。");
     if (leg.length) box.append(cap(leg, "sv-note"));
     return box;
   }

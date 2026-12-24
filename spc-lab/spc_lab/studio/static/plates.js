@@ -185,7 +185,7 @@ const Plates = (() => {
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "shift" });
     const curve = (mu, a, b) => { let s = ""; for (let j = 0; j <= 140; j++) { const v = a + (b - a) * j / 140; s += `${j ? "L" : "M"}${X(v).toFixed(1)},${Y(phi(v - mu)).toFixed(1)}`; } return s; };
     const area = (mu, a, b) => curve(mu, a, b) + `L${X(b).toFixed(1)},${Y(0)}L${X(a).toFixed(1)},${Y(0)}Z`;
-    svg.append(svgEl("path", { d: area(0, lo, hi), fill: "var(--fs-fault)", stroke: "none" }));
+    svg.append(svgEl("path", { d: area(0, lo, hi), fill: "var(--fs-grid)", "fill-opacity": .7, stroke: "none" }));
     svg.append(svgEl("path", { d: area(d, 3, hi), fill: "var(--fs-alarm)", "fill-opacity": .9, stroke: "none", class: "pl-bar" }));
     if (d < 1.2) svg.append(svgEl("path", { d: area(d, lo, -3), fill: "var(--fs-alarm)", "fill-opacity": .9, stroke: "none", class: "pl-bar" }));
     svg.append(svgEl("path", { d: curve(0, lo, hi), fill: "none", stroke: "var(--fs-center)", "stroke-width": 1.4 }));
@@ -229,7 +229,7 @@ const Plates = (() => {
     return svg;
   }
 
-  // 一条路径的统计量（窄条）：虚线是控制限，浅灰底是故障段，朱红小旗是第一次报警
+  // 一条路径的统计量（窄条）：虚线是控制限，浅橙底是故障段，朱红小旗是第一次报警
   function strip(c, i, opts = {}) {
     const W = opts.width || HALF, H = opts.height || 78, L = 4, R = 58, TT = 22, B = 18, n = c.stat.length;
     const fin = c.stat.filter(Number.isFinite), hi = Math.max(c.h * 1.25, Math.min(Math.max(...fin) * 1.03, c.h * 8)), lo = Math.min(0, ...fin);
@@ -283,7 +283,7 @@ const Plates = (() => {
     if (sec) sec.classList.add("has-plate");
     const g = form(out);
     if (g) {
-      if (!g._keepForm && !g.classList.contains("formcollapsed") && window.innerWidth > 1000 && typeof uxSetForm === "function") {
+      if (FOLD.has(g.dataset.page) && !g._keepForm && !g.classList.contains("formcollapsed") && window.innerWidth > 1000 && typeof uxSetForm === "function") {
         uxSetForm(g, true, false);
         if (window.scrollY > 0 && g.getBoundingClientRect().top < 0) window.scrollTo({ top: 0, behavior: "auto" });
       }
@@ -301,7 +301,9 @@ const Plates = (() => {
     new MutationObserver(() => { arrange(out); ensureBar(out); }).observe(out, { childList: true });
     arrange(out); ensureBar(out);
   }
-  const OUTS = ["ccOut", "cmpOut", "arlOut", "pathOut"];
+  const OUTS = ["ccOut", "cmpOut", "arlOut", "pathOut", "swOut", "anOut", "msaOut", "fcOut", "optOut", "alOut", "mlccOut", "caseChartOut"];
+  // 结果出来后左边的设置自动收起、把整栏让给图的页面（按“改设置”随时展开，展开后就不再自动收）
+  const FOLD = new Set(["cc", "cmp", "analysis", "msa", "forecast", "opt", "alarm"]);
   function init() { OUTS.forEach(watch); }
 
   return { plate, cap, ticks, tickText, ruleNotes, notesBlock, placeMarks, distPlot, rulePlot, shiftPlot, curves, strip, marker, pOut, watch, arrange, init, WIDE, HALF, DASH };

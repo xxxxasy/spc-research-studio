@@ -98,7 +98,7 @@
   --field-pad-x:10px; --btn-pad-x:14px; --btn-sm-pad-x:10px;
 
   /* ---------------------------------------------------------------- 图版的线：粗线（页头）、细线（图注、分栏）和故障段底色 */
-  --rule:var(--text-strong); --rule-w:3px; --plate-limit:#0a5aa8; --plate-alarm:#c02a12; --plate-fault:#efefef; --plate-center:#767676;
+  --rule:var(--text-strong); --rule-w:3px;
 
   /* ---------------------------------------------------------------- 阴影（四档：卡片 / 弹出菜单 / 对话框 / 抽屉和提示） */
   --shadow-xs:none;
@@ -149,7 +149,7 @@
   --purple-bg:#262626; --purple-text:#cdb2e8; --purple-border:#5a5a5a;
   --m1:#f2f2f2; --m2:#f2f2f2; --m3:#f2f2f2; --m4:#f2f2f2; --m5:#f2f2f2; --m0:#b0b0b0; --text-on-module:#111111;
   --m1l:#262626; --m2l:#262626; --m3l:#262626; --m4l:#262626; --m5l:#262626; --m0l:#262626;
-  --plate-limit:#7db9f2; --plate-alarm:#ff7d63; --plate-fault:#262626; --plate-center:#9a9a9a;
+ 
   --shadow-xs:none;
   --code-kw:#c79bf2; --code-def:#7fb6f0; --code-str:#f0a868; --code-num:#6fd3ad; --code-comment:#a0a0a0; --code-var:#f08cba; --code-op:#e2c674;
   --shadow-1:none;
@@ -168,7 +168,7 @@
   --border:var(--gray-150); --border-strong:var(--gray-200); --border-hover:#777777;
   --accent:var(--ink-600); --accent-hover:var(--ink-500); --accent-active:var(--ink-700); --accent-subtle:var(--ink-100); --accent-text:var(--ink-600);
   --success:#1f7a5c; --success-text:#17644b; --warning:#8a6100; --warning-text:#765300; --danger:#c02a12; --danger-text:#b02610;
-  --info:#0a5aa8; --info-text:#0a5aa8; --plate-limit:#0a5aa8; --plate-alarm:#c02a12; --plate-fault:#efefef; --plate-center:#767676;
+  --info:#0a5aa8; --info-text:#0a5aa8;
   --green:var(--accent); --green2:var(--accent-hover); --dark:var(--text-strong); --ink:var(--text); --muted:var(--text-muted);
   --mint:var(--accent-subtle); --mint2:var(--surface-hover); --soft:var(--surface-hover); --line:var(--border); --panel:var(--surface);
   --orange:var(--warning); --good:var(--success); --warn:var(--warning); --bad:var(--danger);

@@ -151,8 +151,8 @@ const I18N_DICT = {
   "残差图": "Residual chart", "针对：": "Targets: ", "正在校准控制限并生成数据……": "Calibrating limits and simulating…", "模拟数据": "Simulated data",
   "控制图": "Chart", "控制限 h": "Limit h", "第一次报警": "First alarm", "报警点数": "Alarms", "检测延迟": "Detection delay", "无报警": "No alarm",
   "故障前误报": "False alarm before fault", "汇总": "Summary",
-  "红色虚线是控制限，红点是超出控制限的点，橙色底色是故障段。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。":
-    "The red dashed line is the control limit, red dots are points beyond it, and the orange band is the fault segment. Statistics are standardized by the in-control SD, so vertical scales differ between charts.",
+  "横的虚线是控制限，红点是超出控制限的点，浅色底是故障段。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。":
+    "The horizontal dashed line is the control limit, red dots are points beyond it, and the shaded band is the fault segment. Statistics are standardized by the in-control SD, so vertical scales differ between charts.",
   "正在生成数据集……": "Creating dataset…", "偏移量请用逗号分隔的数字": "Enter shift sizes as comma-separated numbers", "正在校准、验证并评价，请稍候……": "Calibrating, validating and evaluating…",
   "验证 ARL₀": "Validated ARL₀", "状态": "Status", "精度不足": "Imprecise", "偏离目标": "Off target",
   "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。":
@@ -400,7 +400,7 @@ const I18N_RULES = [
   [/^已存为数据集“(.+)”（(\d+) 行），.*$/, m => `Saved as dataset “${trEn(m[1])}” (${m[2]} rows).`],
   [/^已导入“(.+)”：(\d+) 行，(\d+) 列，其中数值列 (\d+) 个。$/, m => `Imported “${m[1]}”: ${m[2]} rows, ${m[3]} columns, ${m[4]} numeric.`],
   [/^调用了 (\d+) 次控制台功能(?:（其中 (\d+) 次出错）)?$/, m => `Called console functions ${m[1]} times` + (m[2] ? ` (${m[2]} errors)` : "")],
-  [/^过程 (.+) · 故障 (.+?)( · 橙色虚线为故障起点 τ=(\d+))?$/, m => `Process ${m[1]} · fault ${m[2]}` + (m[4] ? ` · fault starts at τ=${m[4]} (orange)` : "")],
+  [/^过程 (.+) · 故障 (.+?)( · 竖的虚线为故障起点 τ=(\d+))?$/, m => `Process ${m[1]} · fault ${m[2]}` + (m[4] ? ` · fault starts at τ=${m[4]} (vertical dashes)` : "")],
   [/^用时 ([\d.]+) 秒 · 过程 (.+?) · 故障 (\S+)(?:，τ=(\d+)（表中为条件检测延迟 CED）)? · 协议哈希 (\w+)$/,
     m => `${m[1]} s · process ${m[2]} · fault ${m[3]}` + (m[4] ? `, τ=${m[4]} (table shows conditional expected delay CED)` : "") + ` · protocol hash ${m[5]}`],
   [/^工作表共 (\d+) 行，下面是开头几行.*$/, m => `The sheet has ${m[1]} rows; the first rows are shown below (numeric columns are detected on import).`],
@@ -538,7 +538,7 @@ Object.assign(I18N_DICT, {
 "拟合情况": "Fit", "指标": "Measure", "参数": "Parameter", "标准误": "Std. error", "模型参数": "Model parameters", "（固定）": " (fixed)",
 "期": "Period", "下限": "Lower", "上限": "Upper", "残差诊断": "Residual diagnostics",
 "模型把趋势、季节和自相关去掉以后，剩下的残差应当像独立的随机噪声。对残差画单值—移动极差控制图（中心线固定为 0），报警点提示可能有模型解释不了的特殊原因。这就是“基于模型的残差控制图”，适合有自相关或趋势的过程。": "Once the model removes trend, season and autocorrelation, the residuals should look like independent noise. An individuals–moving range chart of the residuals (centre line fixed at 0) flags possible special causes the model cannot explain. This is the model-based residual control chart, suited to autocorrelated or trending processes.",
-"第几点": "Point", "残差": "Residual", "触发的规则": "Rules triggered", "残差自相关（红色虚线为 ±1.96/√n）": "Residual autocorrelation (red dashed lines at ±1.96/√n)",
+"第几点": "Point", "残差": "Residual", "触发的规则": "Rules triggered", "残差自相关（虚线为 ±1.96/√n）": "Residual autocorrelation (dashed lines at ±1.96/√n)",
 "正在计算……": "Computing…", "示例（模拟）：月度产量（趋势+季节）": "Sample (simulated): monthly output (trend + season)",
 });
 // 优化设计页（第 6 批）
@@ -658,7 +658,7 @@ Object.assign(I18N_DICT, {
   "变量相关系数（参考数据）": "Correlations (reference data)",
   "主成分 T² 图": "Principal-component T² chart",
   "SPE（平方预测误差）图": "SPE (squared prediction error) chart",
-  "碎石图（蓝色为保留的主成分，橙线为累计比例）": "Scree plot (blue: kept components; orange: cumulative proportion)",
+  "碎石图（深色柱为保留的主成分，折线为累计比例）": "Scree plot (dark bars: kept components; line: cumulative proportion)",
   "特征值": "Eigenvalue",
   "解释比例": "Proportion",
   "累计比例": "Cumulative",
@@ -1779,10 +1779,10 @@ Object.assign(I18N_DICT, {
   "红圈是故障根因，橙色是受影响的下游变量和传播路径（数字为开始受影响的时刻）。": "Red circle: root cause; orange: affected downstream variables and paths (numbers are onset times).",
   "样本路径：故障从哪里、怎样进入数据": "Sample paths: where and how the fault enters the data",
   "故障预览：同一种子下有故障（彩色）与无故障（灰色虚线）的样本路径": "Fault preview: paths with the fault (colour) and without it (grey dashed), same seed",
-  "橙色虚线为故障起点 τ，右侧浅橙底色为故障窗口（τ 到序列末尾）；受影响变量在故障后画成橙色，未受影响变量保持灰色。":
-    "The orange dashed line is the change point τ and the light-orange band is the fault window (τ to the end); affected variables turn orange after the fault, unaffected ones stay grey.",
+  "竖的虚线为故障起点 τ，右侧浅色底为故障窗口（τ 到序列末尾）；受影响变量在故障后换一种颜色，未受影响变量保持灰色。":
+    "The vertical dashed line is the change point τ and the shaded band is the fault window (τ to the end); affected variables change colour after the fault, unaffected ones stay grey.",
   "灰色细虚线是同一随机种子下的无故障路径，两条线的差就是故障本身。": "The thin grey dashed line is the fault-free path with the same seed; the gap between the lines is the fault itself.",
-  "红色细虚线标出该变量开始受影响的时刻（依次传播或因果传播的滞后）。": "The thin red dashed line marks when that variable starts to be affected (sequential or causal delay).",
+  "细虚线标出该变量开始受影响的时刻（依次传播或因果传播的滞后）。": "The thin dashed line marks when that variable starts to be affected (sequential or causal delay).",
   "  · 受影响（自 τ 起）": "  · affected (from τ)", "  · 未受影响": "  · not affected",
   "结构与故障视图：故障从哪里、怎样进入了这份数据": "Structure and fault view: where and how the fault entered these data", "结构视图": "Structure view",
   "各变量序列": "Variable series", "故障：": "Fault: ", "无故障": "No fault",
@@ -2058,8 +2058,8 @@ Object.assign(I18N_DICT, {
   "异常分核密度上尾": "upper tail of the score KDE", "平滑自助法": "smoothed bootstrap",
   "机器学习控制图（红点为超过控制限的点）": "Machine-learning control chart (red: points above the limit)",
   "第二阶段 →": "Phase II →", "异常分": "Anomaly score", "相对异常分": "Relative anomaly score", "叶": "leaf",
-  "异常分随观测值的变化（浅色柱为训练数据直方图，红色虚线为单个观测就报警的异常分）":
-    "Anomaly score against the observed value (bars: training histogram; red dashes: score at which a single observation alarms)",
+  "异常分随观测值的变化（浅色柱为训练数据直方图，横的虚线为单个观测就报警的异常分）":
+    "Anomaly score against the observed value (bars: training histogram; dashed line: score at which a single observation alarms)",
   "孤立森林第一棵树的前 3 层（随机选变量、随机切分；越早被切出来的点越异常）":
     "First three levels of the first isolation tree (random variable, random split; points isolated early are anomalous)",
   "随机森林第一棵树的前 3 层（叶节点颜色 = 人工对照类比例，越高越“不像在控数据”）":
@@ -2092,9 +2092,9 @@ I18N_RULES.push(
   [/^平稳自助法（平均块长 (.+)）$/, m => `stationary bootstrap (mean block length ${m[1]})`],
   [/^(\d+)（([\d.]+)%）$/, m => `${m[1]} (${m[2]}%)`],
   [/^(\d+) \/ (\d+)（去掉有缺失的 (\d+) 行）$/, m => `${m[1]} / ${m[2]} (${m[3]} rows with missing values dropped)`],
-  [/^异常分地形（颜色越深越“正常”；红线为单个观测就报警的边界；黑点为训练数据，空心圈为全部观测，红点为第二阶段报警(；坐标为训练数据的前两个主成分，其余主成分取 0)?）$/,
-    m => `Anomaly-score landscape (darker = more normal; red line = boundary at which a single observation alarms; black dots = training data, circles = all observations, red = Phase II alarms${m[1] ? "; axes are the first two principal components of the training data, the others set to 0" : ""})`],
-  [/^(.+)的影响：沿 (.+) 的相对异常分（0 = 训练集中位数，1 = 训练集 99% 分位数，红色虚线）$/, m => `Effect of ${m[1]}: relative anomaly score along ${m[2]} (0 = training median, 1 = training 99th percentile, red dashes)`],
+  [/^异常分地形（颜色越深越“正常”；边界线为单个观测就报警的分界；黑点为训练数据，空心圈为全部观测，红点为第二阶段报警(；坐标为训练数据的前两个主成分，其余主成分取 0)?）$/,
+    m => `Anomaly-score landscape (darker = more normal; outlined boundary: where a single observation alarms; black dots = training data, circles = all observations, red = Phase II alarms${m[1] ? "; axes are the first two principal components of the training data, the others set to 0" : ""})`],
+  [/^(.+)的影响：沿 (.+) 的相对异常分（0 = 训练集中位数，1 = 训练集 99% 分位数，虚线）$/, m => `Effect of ${m[1]}: relative anomaly score along ${m[2]} (0 = training median, 1 = training 99th percentile, dashed)`],
   [/^第 (\d+) 行（第二阶段首次报警）各变量的重构误差$/, m => `Row ${m[1]} (first Phase II alarm): reconstruction error by variable`],
   [/^第 (\d+) 行（第二阶段首次报警）的变量贡献：把该变量换成在控均值后异常分下降多少$/, m => `Row ${m[1]} (first Phase II alarm): contribution = drop in the anomaly score when the variable is set to its in-control mean`],
   [/^GP 剖面：(.+)（(.+)）$/, m => `GP slice: ${m[1]} (${m[2]})`],
