@@ -418,9 +418,8 @@ class EstimatedModeDisplay(unittest.TestCase):
         out = estimated.evaluate(ProcessSpec(), [ChartSpec(type="shewhart")], [1.0], 370.0, st, 3, "fast")
         r = out["results"][0]
         self.assertEqual(r["route"], "exact")
-        # 2026-12-22（复核 M2）：Shewhart 的调整限改用 20000 份第一阶段样本求出，表中 40 份样本上的 AARL₀
-        # 不再按构造等于目标；改看用全新样本做的独立验证
-        self.assertEqual(r.get("fit_reps"), 20000)
+        # 调整限用 10 万份第一阶段样本求出，表中在控结果是另一批样本上的独立验证
+        self.assertEqual(r.get("fit_reps"), 100000)
         v = r["validation"]
         self.assertLess(abs(v["aarl"] - 370.0), max(0.05 * 370.0, 3 * v["aarl_se"]))
         js = (Path(__file__).resolve().parents[1] / "spc_lab/studio/static/sim.js").read_text("utf-8")

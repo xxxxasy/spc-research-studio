@@ -359,17 +359,19 @@ function renderEstimated(res, out) {
   const routeName = { exact: "精确途径", stack: "模拟途径", loop: "逐份循环" };
   const routes = [...new Set(res.results.map(r => r.route))];
   const simRoutes = routes.filter(x => x !== "exact");
-  const routeTxt = !routes.length ? "" : routes.length === 1 ? `（${routeName[routes[0]] || routes[0]}）` : "（各图的途径见表）";
-  const innerTxt = !simRoutes.length ? "精确途径没有内层模拟" :
-    `每份 ${st.inner} 条第二阶段路径${simRoutes.length < routes.length ? "（模拟途径与逐份循环用；精确途径没有内层模拟）" : ""}`;
-  out.append(el("p", { class: "small" }, `第一阶段 m = ${st.m}${st.n > 1 ? ` 个子组（n = ${st.n}）` : " 个个体观测"} · σ 估计 ${st.sigma_est} · `
-    + `${st.reps} 份第一阶段样本${routeTxt}${res.results.some(r => r.ic_independent) ? zhEn("；在控结果另用独立样本，份数见表", "; in-control results use separate samples, counts in the table") : ""} · ${innerTxt} · ε = ${st.eps}，p = ${st.p} · 用时 ${res.seconds} 秒`));
+  const en = UI_EN(), routeEn = { exact: "exact route", stack: "simulation route", loop: "per-sample loop" };
+  const routeTxt = !routes.length ? "" : routes.length === 1 ? (en ? routeEn[routes[0]] || routes[0] : routeName[routes[0]] || routes[0]) : zhEn("各图的途径见表", "routes differ by chart (see the table)");
+  const innerTxt = !simRoutes.length ? zhEn("精确途径没有内层模拟", "no inner simulation") :
+    zhEn(`CARL 的分布用 ${st.reps} 份样本 × 每份 ${st.inner} 条第二阶段路径`, `CARL distribution from ${st.reps} samples × ${st.inner} Phase II paths each`);
+  out.append(el("p", { class: "small" }, zhEn(`第一阶段 m = ${st.m}${st.n > 1 ? ` 个子组（n = ${st.n}）` : " 个个体观测"} · σ 估计 ${st.sigma_est} · ${routeTxt} · 求控制限和在控评价各用一批独立的第一阶段样本，份数见表 · ${innerTxt} · ε = ${st.eps}，p = ${st.p} · 用时 ${res.seconds} 秒`,
+    `Phase I m = ${st.m}${st.n > 1 ? ` subgroups (n = ${st.n})` : " individual observations"} · σ estimator ${st.sigma_est} · ${routeTxt} · separate Phase I samples for setting the limit and for the in-control results, counts in the table · ${innerTxt} · ε = ${st.eps}, p = ${st.p} · took ${res.seconds} s`)));
+  if (res.results.some(r => r.rough)) out.append(el("p", { class: "msg warn" }, zhEn("这是快速估计：标“粗估”的图用的样本少，控制限和 ARL 的误差较大，不要写进论文；正式比较请把“精度”改成“标准”或“精细”。",
+    "This is a quick estimate: charts marked “rough” use few samples, so their limits and ARLs carry larger errors. Do not report them; set Precision to Standard or Fine for a real comparison.")));
   const head = ["控制图", "途径", "控制限", "h（中位）", "AARL₀", "在控样本份数", "SDARL₀", "10% / 50% / 90%", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})`];
-  // AARL / GICP 调整限一般在同一批第一阶段样本上求出：调整后的 AARL₀（或 P 值）按构造等于目标，不是独立验证。
-  // Shewhart 精确途径另用 fit_reps 份样本求限（r.fit_reps），表中值是评价样本上的平均，不加这句。
+  // 在控结果来自与求控制限无关的另一批样本（ic_independent）；旧版本存下的结果没有这个标记，仍按构造说明、另列独立验证。
   const byBuild = "（调整后，按构造等于目标，不是独立验证）";
   out.append(table(head, res.results.map(r => [
-    chartName(r), routeName[r.route] || r.route || "—", limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
+    chartName(r), routeName[r.route] || r.route || "—", (limName[r.limits] || r.limits) + (r.rough ? zhEn("（粗估）", " (rough)") : ""), fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
     ciTxt(r.ic.aarl, r.ic.aarl_se, 1) + (r.limits === "aarl" && !r.fit_reps && !r.ic_independent ? byBuild : "") + (r.ic.unstable ? zhEn("（还不稳）", " (not yet stable)") : ""), fmt(r.ic.n_reps, 0), fmt(r.ic.sdarl, 1),
     `${fmt(r.ic.q10, 1)} / ${fmt(r.ic.q50, 1)} / ${fmt(r.ic.q90, 1)}`,
     ciTxt(r.ic.p_below, r.ic.p_below_se, 3) + (r.limits === "gicp" && !r.fit_reps && !r.ic_independent ? byBuild : "")])));
@@ -437,7 +439,7 @@ $("runP1Size").onclick = async () => {
   for (const c of b.charts) {
     try {
       const sizeReq = { process: b.process, chart: c, target_arl0: b.target_arl0, seed: b.seed,
-        phase1: p1, criterion: $("p1crit").value, level, precision: $("precision").value === "fine" ? "std" : "fast" };
+        phase1: p1, criterion: $("p1crit").value, level, precision: $("precision").value === "fast" ? "fast" : "std" };
       const r = await (typeof runJob === "function" ? runJob("phase1_size", "/api/phase1_size", sizeReq, msg) : post("/api/phase1_size", sizeReq));
       rows.push([(UI_EN() && r.chart_en) || r.chart, pickLang(r, "criterion_zh"), r.m == null ? "未找到" : String(r.m), r.note, `${r.seconds} 秒`]);
       nOk++;

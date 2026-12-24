@@ -359,7 +359,8 @@ def _t_nn_train(a):
     req = _pick(_nn_req(a), ("arch", "source", "process", "fault", "target_arl0", "train", "length", "dataset", "columns",
                              "phase1", "train_frac", "budget"))
     if req.get("budget") not in (None, "fast", "std"):
-        raise InputError("budget 须为 fast（快速，默认）或 std（标准）")
+        raise InputError("budget 须为 std（标准，默认）或 fast（快速粗估）")
+    req["budget"] = req.get("budget") or "std"
     r = nnarch_api.train_api(req)
     r["train"] = {k: v for k, v in r["train"].items() if k not in ("loss", "val_loss")}
     path = r.get("path") or {}
@@ -768,7 +769,7 @@ EXTRA_TOOLS: List[Tool] = [
     ("nn_check", "检查网络结构：每层形状、参数个数、一句话说明、错误、警告、改进建议、预计训练时间。",
      _schema({**_ARCH, "p": _INT, "n_train": _INT, "epochs": _INT, "batch": _INT}), _t_nn_check),
     ("nn_train", "训练网络控制图并按目标 ARL₀ 校准控制限。source=simulate：用 process 抽第一阶段、蒙特卡洛校准、估计 fault 的失控 ARL；"
-     "source=dataset：dataset、columns、phase1，自助法校准。train：{epochs, lr, batch, n_train, smooth, seed}。"
+     "source=dataset：dataset、columns、phase1，自助法校准。budget 缺省 std；fast 是粗估，不要当正式数字引用。train：{epochs, lr, batch, n_train, smooth, seed}。"
      "返回 chart_spec，可放进 run_arl_study 比较。",
      _schema({**_ARCH, "source": {"type": "string", "enum": ["simulate", "dataset"]}, "process": _PROC,
               "fault": {"type": "object", "description": "{type, delta, tau}"}, "target_arl0": _NUM, "train": _OBJ,
@@ -816,7 +817,7 @@ EXTRA_TOOLS: List[Tool] = [
               "deltas": _NUMS, "precision": {"type": "string", "enum": ["fast", "std", "fine"]}, "n_runs": _INT, "n_oc": _INT,
               "seed": _INT, "steady": {"type": "string", "enum": ["conditional", "cyclic"]}}, ["charts", "fault"]), _t_sweep),
     ("arl_estimated", "估计参数下的 ARL：控制限用 m 个第一阶段样本估计时，ARL₀ / ARL₁ 的分布（均值、SDARL、分位数）。"
-     "phase1：{m, n, sigma_est, limits, eps, p}。计算量大时会先报错说明。",
+     "phase1：{m, n, sigma_est, limits, eps, p}。precision 缺省 std；fast 是粗估（结果里 rough = true 的图不要当正式数字引用）。计算量大时会先报错说明。",
      _schema({"process": _PROC, "charts": _CHARTS_REF, "fault": _FAULT_D, "target_arl0": _NUM,
               "precision": {"type": "string", "enum": ["fast", "std", "fine"]}, "seed": _INT, "phase1": _OBJ}, ["charts"]),
      _t_arl_est),
