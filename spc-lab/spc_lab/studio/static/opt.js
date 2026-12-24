@@ -159,7 +159,7 @@ function renderOpt(r, out) {
     `表中的 ARL 和费用都按显示的参数重算（参数代回即可复现）${hasErr ? "，EWMA / CUSUM 用细网格马尔可夫链，相对误差按粗细两网格外推估计" : ""}。`));
   if (r.runs.some(rw => rw.polished)) {
     const raw = r.runs.filter(rw => rw.raw).map(rw => `${L_(rw.name)} ${names.map(n => `${n} = ${fmt(rw.raw.x[n], 4)}`).join(en ? ", " : "、")}${en ? ", " : "，"}ARL0 = ${fmt(rw.raw.arl0, 1)}${en ? ", " : "，"}ARL1 = ${fmt(rw.raw.arl1, 3)}`);
-    out.append(el("p", { class: "small", "data-noi18n": "" }, en
+    out.append(el("p", { class: "small" }, en
       ? `* Constraint repair: ${names[0]} kept, ${names[1]} recalibrated so that ARL0 equals the target exactly. Before repair: ${raw.join("; ")}.`
       : `* 做了约束修复：${names[0]} 不变，把 ${names[1]} 校准到 ARL0 恰好等于目标。修复前的结果：${raw.join("；")}。`));
   }
@@ -191,7 +191,7 @@ function renderOpt(r, out) {
   }
   const sur = r.runs.filter(rw => rw.surrogate && rw.surrogate.slices);
   if (sur.length) out.append(optSurrogateBox(r, sur));
-  out.append(el("p", { class: "small", "data-noi18n": "" }, en ? `${L_(r.method_note)}. Random seed ${r.seed}; at most ${r.budget} evaluations per method.` : `${L_(r.method_note)}。随机种子 ${r.seed}，每种方法最多评价 ${r.budget} 次。`));
+  out.append(el("p", { class: "small" }, en ? `${L_(r.method_note)}. Random seed ${r.seed}; at most ${r.budget} evaluations per method.` : `${L_(r.method_note)}。随机种子 ${r.seed}，每种方法最多评价 ${r.budget} 次。`));
 }
 
 // ---------------------------------------------------------------- 代理模型（高斯过程）的示意图
