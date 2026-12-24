@@ -30,6 +30,17 @@ def _write(path, header, rows):
         w = csv.writer(f); w.writerow(header); w.writerows(rows)
 
 
+def _nav(ui, mod_zh, tab_id):
+    """侧栏里的页面按钮（只找看得见的那个）；在收起的模块下面时先点模块标题展开。"""
+    navb = ui.page.get_by_role("navigation")
+    btns = navb.locator(f'button[data-tab="{tab_id}"]:visible')
+    if btns.count() == 0:
+        navb.locator("button.modhead", has_text=mod_zh).first.click()
+    expect(btns.first).to_be_visible(timeout=10000)
+    btns.first.click()
+    expect(tab(ui)).to_be_visible()
+
+
 def _imp(ui, path, name):
     _import(ui, path, name)
     ui.page.keyboard.press("Escape")
@@ -79,7 +90,7 @@ def test_batch_of_runs_totals(ui):
         ui.check(r[head.index("故障前误报（比例）")].replace(" ", "").startswith("6/600"), f"{r[0]}：故障前误报 {r[head.index('故障前误报（比例）')]}，应为 6 / 600（1+2+3 个离群点）")
         ui.check(r[head.index("故障后误报（比例）")].replace(" ", "").startswith("3/450"), f"{r[0]}：故障后误报 {r[head.index('故障后误报（比例）')]}，应为 3 / 450")
     out.get_by_text("每个试验的结果", exact=True).click()
-    det = table_rows(find_table(out, "试验", "控制图", "故障前误报"))
+    det = table_rows(out.locator("details").filter(has_text="每个试验的结果").locator("table").first)
     dh = det[0]
     for r in det[1:]:
         k = int(re.search(r"试验(\d)", r[0]).group(1))
@@ -89,7 +100,7 @@ def test_batch_of_runs_totals(ui):
     ui.shot("多个试验合计", full_page=True)
     # 留一法：每个试验的参考数据 = 其余两个试验的前 100 行
     select_by_text(t.get_by_label("控制限校准"), "用样本外参考数据重抽样")
-    t.get_by_label(re.compile("^多个试验一起评价时，每个试验的参考数据用其余各试验的第一阶段")).check()
+    t.get_by_label(re.compile("多个试验一起评价时，每个试验的参考数据用其余各试验的第一阶段")).check()
     click(btn); wait_done(btn, 600)
     if not ui.check("err" not in (msg.get_attribute("class") or ""), f"留一法对比报错：{msg.inner_text()}"):
         return
@@ -112,14 +123,14 @@ def test_alarm_selfcheck_and_groups(ui):
     p = OUT / "inputs" / "feat1_alarm.csv"
     _write(p, ["v1", "v2", "记录"], [[X[i, 0], X[i, 1], lab[i]] for i in range(n)])
     _imp(ui, p, "E2E-feat1-旧故障")
-    nav(ui, "可解释报警")
+    _nav(ui, "案例应用", "alarm")
     t = tab(ui)
     select_by_text(t.get_by_label("数据集", exact=True), ds_option("E2E-feat1-旧故障"))
     t.get_by_label(re.compile("^变量列")).select_option(value=["v1", "v2"])
     fill(t.get_by_label(re.compile("^参考数据行数")), "250")
     fill(t.get_by_label(re.compile("^从第几行起找报警")), "880")      # 解释最后那段没记录的偏移，六段旧故障都不和它重叠
     t.get_by_label(re.compile("^历史故障记录列")).select_option(value="记录")
-    chk = t.get_by_label(re.compile("^先用已标的旧故障做自检"))
+    chk = t.get_by_label(re.compile("先用已标的旧故障做自检"))
     reveal(chk); chk.check()
     fill(t.get_by_label(re.compile("^机理大类")), "阀门 = 流量问题\n泵 = 振动问题")
     btn = t.get_by_role("button", name="解释报警", exact=True)
@@ -139,7 +150,7 @@ def test_alarm_selfcheck_and_groups(ui):
         rows = {r[0]: r for r in table_rows(box.locator("table").first)[1:]}
         want = {"阀门": "3", "泵": "3"} if lv == "标签" else {"流量问题": "3", "振动问题": "3"}
         for k, v in want.items():
-            ui.check(k in rows and rows[k][1] == v and rows[k][2] == v, f"按{lv}自检表里「{k}」应为 3 段、判对 3 段：{rows.get(k)}")
+            ui.check(k in rows and num(rows[k][1]) == int(v) and num(rows[k][2]) == int(v), f"按{lv}自检表里「{k}」应为 3 段、判对 3 段：{rows.get(k)}")
     ui.shot("旧故障自检", full_page=True)
 
 
@@ -160,7 +171,7 @@ def test_phase1_only_first_rows(ui):
     _write(OUT / "inputs" / "feat1_p1_cut.csv", ["a", "b", "c"], X[:399].tolist())
     _imp(ui, OUT / "inputs" / "feat1_p1_all.csv", "E2E-feat1-全部600行")
     _imp(ui, OUT / "inputs" / "feat1_p1_cut.csv", "E2E-feat1-前399行")
-    nav(ui, "多元与测量")
+    _nav(ui, "案例应用", "msa")
     res = {}
     for name, rows in (("E2E-feat1-全部600行", "399"), ("E2E-feat1-前399行", "")):
         t = tab(ui)
@@ -176,7 +187,7 @@ def test_phase1_only_first_rows(ui):
         res[name] = {r[0]: r[1] for r in tb[1:]}
         ui.shot(f"第一阶段-{name}", full_page=True)
     a, b = res["E2E-feat1-全部600行"], res["E2E-feat1-前399行"]
-    ui.check(a.get("观测数") == "399" and a.get("用于估计参数的行数 m") == "399", f"只用前 399 行：观测数 / m 显示 {a.get('观测数')} / {a.get('用于估计参数的行数 m')}")
+    ui.check(num(a.get("观测数", "0")) == 399 and num(a.get("用于估计参数的行数 m", "0")) == 399, f"只用前 399 行：观测数 / m 显示 {a.get('观测数')} / {a.get('用于估计参数的行数 m')}")
     ui.check(a.get("第一阶段 UCL（Beta 分布）") == b.get("第一阶段 UCL（Beta 分布）"),
              f"填“前 399 行”的 UCL {a.get('第一阶段 UCL（Beta 分布）')} 应和只含前 399 行的数据 {b.get('第一阶段 UCL（Beta 分布）')} 一样")
     m, p, alpha = 399, 3, 0.0027

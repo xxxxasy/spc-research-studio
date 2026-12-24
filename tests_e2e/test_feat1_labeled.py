@@ -150,9 +150,9 @@ def test_reference_calibration_block_drift_restart(ui):
     blk = t.get_by_label(re.compile("^重抽样平均块长"))
     expect(blk).to_be_visible()
     fill(blk, "10")
-    t.get_by_label(re.compile("^监控从第一阶段之后重新开始")).check()
-    reveal(t.get_by_label(re.compile("^对下面选的列做慢漂移补偿")))
-    t.get_by_label(re.compile("^对下面选的列做慢漂移补偿")).check()
+    t.get_by_label(re.compile("监控从第一阶段之后重新开始")).check()   # 勾选框的标签文字前有空格，不用 ^
+    reveal(t.get_by_label(re.compile("对下面选的列做慢漂移补偿")))
+    t.get_by_label(re.compile("对下面选的列做慢漂移补偿")).check()
     t.get_by_label(re.compile("^要补偿的列")).select_option(value="x")
     fill(t.get_by_label("慢基线时间常数（采样点）"), "300")
     ui.shot("参考数据设置", full_page=True)
