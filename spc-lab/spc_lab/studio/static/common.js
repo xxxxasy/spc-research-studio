@@ -833,6 +833,40 @@ function downloadSVG(svg, name, opts = {}) {
 // closeButton(onClick, label)：做一个统一样式的 × 按钮。
 // enhancePanels(root)：给页面上带标题行的 .panel（以及只装着一个 xxxOut 结果区的 .panel）都加上折叠开关；
 //   新加入页面的面板会自动处理。<details>、对话框（role=dialog）里的面板不处理；不想要开关的面板加 data-nocollapse 属性。
+// 和输入框关联的标签：没有编号就补一个；input 可以是外面包了一层的控件（取里面第一个输入框）。点标签会跳到输入框，读屏软件能读出名字
+let LABEL_SEQ = 0;
+function labelFor(text, input) {
+  const lab = el("label", {}, text);
+  const box = input && /^(INPUT|SELECT|TEXTAREA)$/i.test(input.tagName || "") ? input : (input && input.querySelector ? input.querySelector("input,select,textarea") : null);
+  if (box) { if (!box.id) box.id = "lf" + (++LABEL_SEQ); lab.setAttribute("for", box.id); }
+  return lab;
+}
+
+// 后端给的过程、故障代号（iid、AR1(phi=0.5)-t5、mean_shift(delta=1)……）写成界面上的名字；认不出的原样返回
+function procLabel(s) {
+  const m = /^(iid|AR1\(phi=([-\d.]+)\)|(MV|VAR1)\(p=(\d+),(\w+) rho=([-\d.]+)(?:,phi=([-\d.]+))?\))(?:-(t|gamma|lognorm)([\d.]+))?(-dir_all)?$/.exec(String(s || ""));
+  if (!m) return String(s ?? "");
+  const out = [];
+  if (m[3]) {
+    out.push(zhEn(`${m[4]} 个变量，相关系数 ρ=${m[6]}`, `${m[4]} variables, correlation ρ=${m[6]}`));
+    if (m[3] === "VAR1") out.push(zhEn(`向量自回归 φ=${m[7]}`, `vector autoregression φ=${m[7]}`));
+  } else out.push(m[1] === "iid" ? zhEn("独立同分布", "i.i.d.") : zhEn(`AR(1) 自相关 φ=${m[2]}`, `AR(1) autocorrelation φ=${m[2]}`));
+  if (m[8]) out.push({ t: zhEn(`t 分布噪声（自由度 ${m[9]}）`, `t noise (${m[9]} df)`), gamma: zhEn(`伽马噪声（形状 ${m[9]}）`, `gamma noise (shape ${m[9]})`), lognorm: zhEn(`对数正态噪声（σ=${m[9]}）`, `lognormal noise (σ=${m[9]})`) }[m[8]]);
+  return out.join(zhEn("，", ", "));
+}
+function faultLabel(s) {
+  s = String(s ?? "");
+  if (s === "IC" || s === "none") return zhEn("无故障", "no fault");
+  const m = /^(\w+)(?:\((.*?)\))?(.*)$/.exec(s); if (!m) return s;
+  const sel = typeof document !== "undefined" && document.getElementById ? document.getElementById("ftype") : null;
+  const o = sel && sel.options ? [...sel.options].find(x => x.value === m[1]) : null;
+  if (!o) return s;
+  const name = o.textContent.replace(/[（(](多元|multivariate)[）)]$/, "").trim();
+  const args = [m[2], (m[3] || "").replace(/^,/, "")].filter(Boolean).join("，")
+    .replace(/\bdelta=/g, "δ=").replace(/\bphi_new=/g, "φ→").replace(/\brho_new=/g, "ρ→").replace(/\bperiod=/g, zhEn("周期 ", "period "))
+    .replace(/\bgap=/g, zhEn("间隔 ", "gap ")).replace(/\bdf=/g, zhEn("自由度 ", "df ")).replace(/\bvars=/g, zhEn("变量 ", "variables ")).replace(/,/g, zhEn("，", ", "));
+  return args ? `${name}${zhEn("（", " (")}${zhEn(args, args.replace(/，/g, ", "))}${zhEn("）", ")")}` : name;
+}
 const PANEL_KEY = "spc-panel-collapsed";
 const PU_LABEL = { collapse: "收起", expand: "展开", close: "关闭", result: "结果" };
 const puT = (s) => (typeof tr === "function" ? tr(s) : s);
@@ -1228,3 +1262,22 @@ function showInlinePreview(html, title) {
     if (isDl(a) && desktopShell()) { ev.preventDefault(); saveFromAnchor(a); }
   }, true);
 })();
+
+// ---------------------------------------------------------------- 通用小工具（各页共用）
+const UI_EN = () => typeof LANG !== "undefined" && LANG === "en";
+// 中英文各写一份、按当前界面语言取一份（动态拼出来的句子用它，对照表管不到）
+function zhEn(zh, en) { return UI_EN() ? en : zh; }
+// 结果行里控制图的界面名：英文界面用后端给的 display_en，没有时退回 display、内部名
+function chartName(x) {
+  if (!x) return "";
+  if (typeof x === "string") return x;
+  return (UI_EN() && x.display_en) || x.display || x.name || "";
+}
+// 后端成对给出的字段（xxx / xxx_en，或 xxx_zh / xxx_en）：按界面语言取一个
+function pickLang(o, key) {
+  if (!o) return "";
+  if (UI_EN()) { const e = o[key + "_en"] ?? o[key.replace(/_zh$/, "") + "_en"]; if (e !== undefined && e !== null && e !== "") return e; }
+  return o[key] ?? o[key + "_zh"] ?? "";
+}
+// 后端给的 {zh, en} 对象：按界面语言取一份（没有英文时退回中文）
+function zhEnObj(o) { if (!o) return ""; if (typeof o === "string") return o; return UI_EN() ? (o.en ?? o.zh ?? "") : (o.zh ?? ""); }

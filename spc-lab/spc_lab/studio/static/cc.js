@@ -383,7 +383,7 @@ function ccPlot(p, opts = {}) {
   });
   // 1σ、2σ 区（控制限对称且不变时画淡线，方便看规则 5–8）
   if (!plated && p.constant_limits && (p.tests || []).some(t => t >= 5) && p.cl && Number.isFinite(p.cl[0]) && Number.isFinite(p.ucl[0])) {
-    const cl = p.cl[0], s = (p.ucl[0] - cl) / 3;
+    const cl = p.cl[0], s = Number.isFinite(p.zone_sigma) ? p.zone_sigma : (p.ucl[0] - cl) / 3;   // 统计量的 σ：规则 1 改成 kσ 或上限被截断时不能反推
     [-2, -1, 1, 2].forEach(z => { const v = cl + z * s; if (v > lo && v < hi)
       svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#c9d6cd", "stroke-dasharray": "2 4" })); });
   }
@@ -510,7 +510,7 @@ function estRows(r) {
   const add = (k, v) => { if (v !== undefined && v !== null && v !== "") rows.push([k, v]); };
   const eRes = (e.sigma > 0 ? e.sigma : (e.sigma_within > 0 ? e.sigma_within : 0)) / 1000;   // 位置量按 σ 的尺度显示
   if (e.mean !== undefined && e.mean !== null && !["p", "np", "u", "c", "laney_p", "laney_u"].includes(r.chart)) add("中心线（均值）", fmtRes(e.mean, eRes, 4));
-  if (e.center !== undefined) add(e.np_center !== undefined ? e.center_label : `中心线 ${e.center_label}`, e.center);
+  if (e.center !== undefined) add(e.np_center !== undefined ? pickLang(e, "center_label") : T_(`中心线 ${e.center_label}`, `Centre line ${e.center_label_en || e.center_label}`), e.center);
   if (e.np_center !== undefined) add("NP 图中心线 n·p̄", e.np_center);
   if (e.sigma !== undefined && e.sigma !== null) add("σ", `${fmt(e.sigma)}（${(isEn() && e.sigma_method_en) || e.sigma_method}）`);
   if (e.sigma_within !== undefined) add("组内 σ", `${fmt(e.sigma_within)}（${(isEn() && e.sigma_within_method_en) || e.sigma_within_method}）`);
@@ -520,7 +520,7 @@ function estRows(r) {
   if (r.chart === "cusum" && e.k !== undefined) add("k / h / FIR", `${e.k} / ${e.h} / ${e.fir}`);
   if (e.K !== undefined) add("K / H（数据单位）", `${fmt(e.K)} / ${fmt(e.H)}`);
   if (e.span !== undefined) add("跨度 w", e.span);
-  if (e.arl0 !== undefined && e.arl0 !== null) add("本图的在控 ARL₀", e.arl0_method ? `${fmt(e.arl0, 4)}（${(isEn() && e.arl0_method_en) || e.arl0_method}）` : fmt(e.arl0, 4));
+  if (e.arl0 !== undefined && e.arl0 !== null) add("本图的在控 ARL₀", e.arl0_method ? (isEn() ? `${fmt(e.arl0, 4)} (${e.arl0_method_en || e.arl0_method})` : `${fmt(e.arl0, 4)}（${e.arl0_method}）`) : fmt(e.arl0, 4));
   if (r.arl0 && r.arl0.arl) add("所选判异规则的在控 ARL₀", `${fmt(r.arl0.arl, 4)}${r.arl0.se ? ` ± ${fmt(r.arl0.se, 2)}` : ""}`);
   if (e.p_event !== undefined) add("事件概率 p̂", e.p_event);
   if (e.gbar !== undefined) add("平均间隔 ḡ", e.gbar);

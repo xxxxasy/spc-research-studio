@@ -250,6 +250,12 @@ async function diagInit() {
   if (DIAG_DS) diagBuildControls(sel.closest(".row") || hint);
   document.addEventListener("langchange", () => {
     syncHint();
+    // 文字还是模板原样（没改过）时，换成另一种语言的模板；自己改过的不动
+    const cur = $("diagText").value.trim();
+    for (const t of DIAG_TEMPLATES) {
+      const hit = [t.text, t.text_en].filter(Boolean).some(x => [x, diagSetTheme(x, diagCurrentTheme(), true), diagSetTheme(x, diagCurrentTheme(), false)].some(y => y.trim() === cur));
+      if (hit) { $("diagText").value = diagSetTheme(tplText(t), diagCurrentTheme(), diagEn()); diagRender(); break; }
+    }
     const th = $("diagTheme");
     if (th && DIAG_DS) [...th.options].forEach(o => { o.textContent = DIAG_DS.themeName(o.value, diagEn()); });
     const g = $("diagGalleryBox"); if (g && g.open) diagRenderGallery();

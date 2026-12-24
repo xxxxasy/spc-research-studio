@@ -32,18 +32,19 @@ MAX_FIGURE_BYTES = 15 * 1024 * 1024
 MAX_METHODS_RESTORE = 50
 MAX_PAPERS_RESTORE = 20
 MANUAL_NAME = "使用手册.md"
+MANUAL_EN = "quickstart-en.md"   # 英文界面显示的英文简要指南（完整手册只有中文）
 BIG_BODY = {"/api/project/zip": 200 * 1024 * 1024, "/api/project/restore_extras": 40 * 1024 * 1024}
 
 
 # ---------------------------------------------------------------- 使用指南
-def manual_path() -> Path:
+def manual_path(name: str = MANUAL_NAME) -> Path:
     """docs/使用手册.md：源码仓库、桌面安装包（sys._MEIPASS/docs）和在线演示（SPC_LAB_RESOURCES/docs）都从这里找。"""
     from . import resources
     root = resources.resource_root()
     cands = []
     if root is not None:
-        cands.append(Path(root) / "docs" / MANUAL_NAME)
-    cands.append(Path(__file__).resolve().parents[3] / "docs" / MANUAL_NAME)   # 源码仓库
+        cands.append(Path(root) / "docs" / name)
+    cands.append(Path(__file__).resolve().parents[3] / "docs" / name)   # 源码仓库
     for c in cands:
         if c.is_file():
             return c
@@ -51,11 +52,14 @@ def manual_path() -> Path:
 
 
 def manual_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
+    lang = "zh"
     f = manual_path()
+    if (req or {}).get("lang") == "en" and manual_path(MANUAL_EN).is_file():
+        lang, f = "en", manual_path(MANUAL_EN)
     if not f.is_file():
-        return {"found": False, "text": "", "name": MANUAL_NAME}
+        return {"found": False, "text": "", "name": MANUAL_NAME, "lang": "zh"}
     text = f.read_text(encoding="utf-8")
-    return {"found": True, "text": text, "name": MANUAL_NAME, "bytes": len(text.encode("utf-8"))}
+    return {"found": True, "text": text, "name": f.name, "lang": lang, "bytes": len(text.encode("utf-8"))}
 
 
 # ---------------------------------------------------------------- 方法设计与论文初稿：存进项目、从项目放回

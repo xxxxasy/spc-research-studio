@@ -270,7 +270,7 @@ function optSurrogateBox(r, runs) {
       ["代理模型挑中的点：预测 R²（对数尺度）", f(s.r2_log)], ["不满足约束的评价点数", s.n_infeasible ?? "—"]], { digits: 3 }));
   };
   pick.onchange = () => { cur = +pick.value || 0; draw(); };
-  if (runs.length > 1) box.append(el("label", {}, "方法 "), pick);
+  if (runs.length > 1) box.append(labelFor("方法 ", pick), pick);
   box.append(body);
   draw();
   return box;

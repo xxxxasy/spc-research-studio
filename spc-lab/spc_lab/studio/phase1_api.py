@@ -78,28 +78,59 @@ def _fmt_param(v) -> str:
     return f"{v:g}" if isinstance(v, float) else str(v)
 
 
-def _display(c, full: bool = False) -> str:
-    """登记表里的中文名 + 参数（内部名如 hotelling_t2 不直接给用户看）。
-    full=False 时只列与缺省值不同的参数（表头简短）；full=True 列出全部参数（放进鼠标悬停提示）。"""
+def _param_item(k, v, en: bool):
+    """图名里的一个参数：空值不写；网络结构这类长文字（JSON）只写短编号，免得整段结构 JSON 撑进表头和解读。"""
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return None
+    if isinstance(v, str) and (k == "arch" or len(v) > 24):
+        import hashlib
+        tag = hashlib.sha1(v.encode("utf-8")).hexdigest()[:6]
+        return f"structure #{tag}" if en else f"结构 #{tag}"
+    return f"{k}={_fmt_param(v)}"
+
+
+def _display(c, full: bool = False, en: bool = False) -> str:
+    """登记表里的界面名 + 参数（内部名如 hotelling_t2 不直接给用户看）。
+    full=False 时只列与缺省值不同的参数（表头简短）；full=True 列出全部参数（放进鼠标悬停提示）。
+    en=True 给英文界面用的名字（图名取 charts/names_en.py 登记的英文，括号用半角）。"""
+    from ..charts.names_en import en as _en
+    wrap = (lambda t, ps: f"{t} ({ps})") if en else (lambda t, ps: f"{t}（{ps}）")
+    sep = ", "
     if c.type == "library" and c.method in REGISTRY:
         lib = c.library_chart()
         title = getattr(lib, "title", None) or c.method
+        if en:
+            title = _en(title)
         defaults = {p.name: p.default for p in getattr(lib, "PARAMS", ())}
         items = [(k, v) for k, v in sorted((lib.params or {}).items()) if k != "seed"]
         if not full:
             items = [(k, v) for k, v in items if k not in defaults or v != defaults[k]]
-        ps = ", ".join(f"{k}={_fmt_param(v)}" for k, v in items)
-        return f"{title}（{ps}）" if ps else str(title)
+        ps = sep.join(x for x in (_param_item(k, v, en) for k, v in items) if x)
+        return wrap(title, ps) if ps else str(title)
     if getattr(c, "name", None):
         return str(c.name)                   # 用户自己起的名字
-    base = {"shewhart": "Shewhart 单值/均值图", "ewma": f"EWMA（λ={c.lam:g}）", "cusum": f"CUSUM（k={c.k:g}）"}.get(c.type)
+    if en:
+        base = {"shewhart": "Shewhart individuals/means chart", "ewma": f"EWMA (λ={c.lam:g})", "cusum": f"CUSUM (k={c.k:g})"}.get(c.type)
+    else:
+        base = {"shewhart": "Shewhart 单值/均值图", "ewma": f"EWMA（λ={c.lam:g}）", "cusum": f"CUSUM（k={c.k:g}）"}.get(c.type)
     if base is None:
         return c.label()                     # 插件等：没有登记的中文名，用原名
     if c.type == "ewma" and getattr(c, "limits", "steady") == "time":
-        base = f"EWMA（λ={c.lam:g}，时变控制限）"
+        base = f"EWMA (λ={c.lam:g}, time-varying limits)" if en else f"EWMA（λ={c.lam:g}，时变控制限）"
     if c.type == "cusum" and getattr(c, "headstart", 0):
-        base = f"CUSUM（k={c.k:g}，起始值 {c.headstart:g}）"
-    return ("残差 " + base) if getattr(c, "residual", False) else base
+        base = f"CUSUM (k={c.k:g}, head start {c.headstart:g})" if en else f"CUSUM（k={c.k:g}，起始值 {c.headstart:g}）"
+    if getattr(c, "residual", False):
+        return ("Residual " + base) if en else ("残差 " + base)
+    return base
+
+
+def display_names(c, full: bool = False) -> Dict[str, str]:
+    """结果行里的图名字段：display（中文界面）和 display_en（英文界面）。"""
+    out = {"display": _display(c), "display_en": _display(c, en=True)}
+    if full:
+        out["display_full"] = _display(c, True)
+        out["display_full_en"] = _display(c, True, en=True)
+    return out
 
 
 def _settings(req: Dict[str, Any], dim: int) -> Dict[str, Any]:
@@ -146,6 +177,10 @@ def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
     out = estimated.evaluate(process, charts, [f.delta for f in faults], target, st, seed, precision,
                              fault_type=ftype, fault_extra=extra, labels=names, tau=tau_fault - 1)
     out["tau_fault"] = tau_fault
+    en_of = dict(zip(names, [_display(c, en=True) for c in charts]))
+    for row in list(out.get("results") or []) + list(out.get("failed") or []):
+        if isinstance(row, dict) and row.get("name") in en_of:
+            row["display"], row["display_en"] = row["name"], en_of[row["name"]]
     if not out["results"]:
         raise InputError("没有一个控制图能在估计参数模式下评价：" + "；".join(f"{f['name']}：{f['error']}" for f in out["failed"]))
     out.update({"process": process.label(), "fault_type": ftype, "names": names,
@@ -176,7 +211,7 @@ def phase1_size(req: Dict[str, Any]) -> Dict[str, Any]:
                                     precision, m_max=_num(req, "m_max", 5000, 10, 20000, int))
     except ValueError as e:
         raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
-    out["chart"] = _display(chart)
+    out["chart"], out["chart_en"] = _display(chart), _display(chart, en=True)
     out["refs"] = "Jensen et al. (2006, JQT 38:349)；Zhang, Megahed & Woodall (2014, QREI 30:13)；Saleh et al. (2015, JQT 47:22)"
     return out
 

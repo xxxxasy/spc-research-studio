@@ -909,7 +909,7 @@
   // ---------------------------------------------------------------- 模板
   function applyTemplate(key) {
     const t = S.templates.find((x) => x.key === key); if (!t) return;
-    $("causalTplDesc").textContent = t.description;
+    $("causalTplDesc").textContent = pickLang(t, "description");
     $("causalText").value = t.text;
     S.pos = {};
     S.pendingFault = t.fault;
@@ -1003,7 +1003,7 @@
       $("causalText").value = saved.text; S.pos = saved.pos || {};
       $("causalTpl").value = (S.templates.find((t) => t.text === saved.text) || {}).key || "";
       const t = S.templates.find((x) => x.key === $("causalTpl").value);
-      $("causalTplDesc").textContent = t ? t.description : "";
+      $("causalTplDesc").textContent = t ? pickLang(t, "description") : "";
       await parseText();
       if (t) { setFault(t.fault); draw(); preview(true); }
     } else if (S.templates.length) {

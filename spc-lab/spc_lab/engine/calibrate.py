@@ -534,6 +534,21 @@ def exact_known_h(process: ProcessSpec, chart: ChartSpec, target: float) -> Opti
     return float(chi2_ppf(1.0 - 1.0 / float(target), process.dim))
 
 
+def t2_limit_basis(p: int, target: float, h: float) -> Dict[str, str]:
+    """模拟页（ARL 实验、多图对比、偏移扫描）里 Hotelling T² 控制限的口径说明。“报警解释”页（stats.alarm）
+    用参考数据估计参数、取第二阶段 F 分布限，同一 ARL₀ 下数值不同（例如 p = 8、ARL₀ = 200：这里 21.955，
+    m = 400 行参考数据时那边 22.863）。两者都对，只是假设不同，所以两页都写明。"""
+    return {"zh": f"Hotelling T² 的控制限 h = χ²_{p}(1 − 1/{target:g}) = {h:.5g}：参数已知口径（均值、协方差当作已知，"
+                  "多元正态且观测独立时 ARL₀ 精确等于目标）。“报警解释”页用参考数据估计均值和协方差，"
+                  "按第二阶段 F 分布限 p(m+1)(m−1)/(m(m−p))·F(1 − 1/ARL₀; p, m−p) 计算，同一 ARL₀ 下数值更大，"
+                  "参考行数 m 越多越接近这里的值。",
+            "en": f"The Hotelling T² limit h = χ²_{p}(1 − 1/{target:g}) = {h:.5g} assumes known parameters (mean and "
+                  "covariance taken as known; with multivariate normal, independent observations ARL₀ equals the target "
+                  "exactly). The Alarm explanation page estimates the mean and covariance from reference data and uses the "
+                  "phase II F limit p(m+1)(m−1)/(m(m−p))·F(1 − 1/ARL₀; p, m−p), which is larger at the same ARL₀ and "
+                  "approaches this value as the number of reference rows m grows."}
+
+
 def _calibrate(process, chart, target, tolerance, method, seed, chart_index, n_runs, max_runs, horizon,
                states) -> Dict[str, Any]:
     h_exact = exact_known_h(process, chart, target)
@@ -543,7 +558,9 @@ def _calibrate(process, chart, target, tolerance, method, seed, chart_index, n_r
                 "pass_band": tolerance, "iterations": 0, "target": target, "tolerance": tolerance,
                 "budget_reached": False,
                 "note": f"参数已知、多元正态且观测独立时，T² 的在控分布就是 χ²_{process.dim}：控制限取它的上 1/{target:g} 分位数，"
-                        "ARL₀ 精确等于目标，没有蒙特卡洛误差（不再用所选的模拟方法校准）。"}
+                        "ARL₀ 精确等于目标，没有蒙特卡洛误差（不再用所选的模拟方法校准）。"
+                        + t2_limit_basis(process.dim, target, h_exact)["zh"],
+                "limit_basis": t2_limit_basis(process.dim, target, h_exact)}
     if method == "markov_chain":
         return calibrate_markov(process, chart, target, tolerance, states)
     from .reach import check_reachable

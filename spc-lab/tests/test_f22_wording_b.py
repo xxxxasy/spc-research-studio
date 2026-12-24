@@ -176,9 +176,9 @@ class Item38ArlCompareQualifier(unittest.TestCase):
         self.assertIn("indicative", it["en"]["headline"])
 
     def test_display_names(self):
-        self.assertEqual(api._chart_display(ChartSpec(type="ewma", lam=0.1).to_dict()), "EWMA（λ=0.1）")
-        self.assertEqual(api._chart_display(ChartSpec(type="ewma", lam=0.2, limits="time").to_dict()), "EWMA（λ=0.2，时变控制限）")
-        self.assertEqual(api._chart_display(ChartSpec(type="cusum", k=0.5).to_dict()), "CUSUM（k=0.5）")
+        self.assertEqual(api._chart_display(ChartSpec(type="ewma", lam=0.1).to_dict())["display"], "EWMA（λ=0.1）")
+        self.assertEqual(api._chart_display(ChartSpec(type="ewma", lam=0.2, limits="time").to_dict())["display"], "EWMA（λ=0.2，时变控制限）")
+        self.assertEqual(api._chart_display(ChartSpec(type="cusum", k=0.5).to_dict())["display"], "CUSUM（k=0.5）")
         self.assertEqual(phase1_api._display(ChartSpec(type="shewhart", name="我的图")), "我的图")
 
     def test_api_rows_carry_display(self):

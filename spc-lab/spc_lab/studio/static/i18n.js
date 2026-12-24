@@ -1,5 +1,5 @@
 "use strict";
-// 中英文界面切换。页面按中文写成；切到英文时，用下面的对照表替换界面上的文字（文字节点、placeholder、title）。
+// 中英文界面切换。页面按中文写成；切到英文时，用下面的对照表替换界面上的文字（文字节点、placeholder、title、aria-label、alt）。
 // 数据集名、列名、AI 对话内容不翻译；服务器返回的提示和预设场景说明目前仍为中文。
 let LANG = (() => { try { return localStorage.getItem("spc-lang") === "en" ? "en" : "zh"; } catch (e) { return "zh"; } })();
 
@@ -382,7 +382,8 @@ const I18N_RULES = [
   [/^(变换后)?数据的 Anderson-Darling 正态性检验 p = (.+)。$/, m => `Anderson-Darling normality test on the ${m[1] ? "transformed " : ""}data: p = ${m[2]}.`],
   [/^p = (.+) (≥|<) (.+)：没有足够证据拒绝原假设。$/, m => `p = ${m[1]} ${m[2]} ${m[3]}: not enough evidence to reject the null hypothesis.`],
   [/^取整后为 (.+)，本次使用 λ = (.+)。$/, m => `Rounded: ${m[1]}; λ = ${m[2]} used here.`],
-  [/^有缺失值：(.+)$/, m => "Missing values: " + m[1].replace(/ 缺 (\d+) 个/g, ": $1").replace(/、/g, ", ")],
+  [/^有缺失值：(.+?)。(计算时会.+)?$/, m => "Missing values: " + m[1].replace(/ 缺 (\d+) 个/g, ": $1").replace(/、/g, ", ") + "." + (m[2] ? " " + trEn(m[2]) : "")],
+  [/^有缺失值：([^。]+)$/, m => "Missing values: " + m[1].replace(/ 缺 (\d+) 个/g, ": $1").replace(/、/g, ", ")],
   [/^已生成“(.+)”：(.+)。$/, m => `Created “${trEn(m[1])}”: ${m[2]}.`],
   [/^，(\d+) 个子组$/, m => `, ${m[1]} subgroups`],
   [/^Ppk 的 ([\d.]+)% 置信区间 (.+)$/, m => `${m[1]}% confidence interval for Ppk ${m[2]}`],
@@ -400,9 +401,16 @@ const I18N_RULES = [
   [/^已存为数据集“(.+)”（(\d+) 行），.*$/, m => `Saved as dataset “${trEn(m[1])}” (${m[2]} rows).`],
   [/^已导入“(.+)”：(\d+) 行，(\d+) 列，其中数值列 (\d+) 个。$/, m => `Imported “${m[1]}”: ${m[2]} rows, ${m[3]} columns, ${m[4]} numeric.`],
   [/^调用了 (\d+) 次控制台功能(?:（其中 (\d+) 次出错）)?$/, m => `Called console functions ${m[1]} times` + (m[2] ? ` (${m[2]} errors)` : "")],
-  [/^过程 (.+) · 故障 (.+?)( · 竖的虚线为故障起点 τ=(\d+))?$/, m => `Process ${m[1]} · fault ${m[2]}` + (m[4] ? ` · fault starts at τ=${m[4]} (vertical dashes)` : "")],
-  [/^用时 ([\d.]+) 秒 · 过程 (.+?) · 故障 (\S+)(?:，τ=(\d+)（表中为条件检测延迟 CED）)? · 协议哈希 (\w+)$/,
-    m => `${m[1]} s · process ${m[2]} · fault ${m[3]}` + (m[4] ? `, τ=${m[4]} (table shows conditional expected delay CED)` : "") + ` · protocol hash ${m[5]}`],
+  // 切换语言时，已经写在页面上的状态行（过程、故障都是中文名）逐段翻译
+  [/^(?:用时 ([\d.]+) 秒 · )?((?:独立同分布|AR\(1\) 自相关|\d+ 个变量，).*?) · 故障：(.+?)(?: · 竖的虚线为故障起点 τ=(\d+))?$/,
+    m => (m[1] ? `${m[1]} s · ` : "") + trEn(m[2]) + " · fault: " + m[3].split(" · ").map(x => trEn(x)).join(" · ") + (m[4] ? ` · the vertical dashed line marks the fault start τ=${m[4]}` : "")],
+  [/^独立同分布$/, () => "i.i.d."],
+  [/^AR\(1\) 自相关 φ=([-\d.]+)$/, m => `AR(1) autocorrelation φ=${m[1]}`],
+  [/^(\d+) 个变量，相关系数 ρ=([-\d.]+)$/, m => `${m[1]} variables, correlation ρ=${m[2]}`],
+  [/^(.+?)（δ=([-\d.]+)）$/, m => `${trEn(m[1])} (δ=${m[2]})`],
+  [/^目标 ARL₀ (?:= )?([\d.]+)$/, m => `target ARL₀ ${m[1]}`],
+  [/^种子 (\d+)$/, m => `seed ${m[1]}`],
+  [/^每个偏移 (\d+) 次$/, m => `${m[1]} runs per shift`],
   [/^工作表共 (\d+) 行，下面是开头几行.*$/, m => `The sheet has ${m[1]} rows; the first rows are shown below (numeric columns are detected on import).`],
   [/^记住时保存到 (.+)（不在项目文件夹里，不会进入代码仓库）。$/, m => `When remembered, saved to ${m[1]} (outside the project folder, never committed).`],
 ];
@@ -1276,6 +1284,7 @@ function trOnce(text) {
   if (!/[一-鿿]/.test(key)) return text;
   if (I18N_DICT[key] !== undefined) return text.replace(key, I18N_DICT[key]);
   for (const [re, fn] of I18N_RULES) { const m = key.match(re); if (m) return text.replace(key, fn(m)); }
+  if (typeof I18N_PIECES === "function") { const r = I18N_PIECES(key); if (r !== null && r !== key) return text.replace(key, () => r); }   // 第二张表（i18n_more.js）
   // 英文句子里夹着方法名、示例数据名（先用英文算出句子，名字还是中文）：只换名字和全角括号
   if (/[A-Za-z]{2,}/.test(key)) {
     let out = text;
@@ -1288,6 +1297,8 @@ const I18N_NAMES = ["贝叶斯优化 (GP + EI）", "Shewhart 单值/均值图", 
   "内置：标准电阻 5 年漂移（NIST 实测）", "原文事实、作者报告、推导/分析、研究建议、待验证"];
 
 const I18N_ORIG = new WeakMap();      // 文字节点 → 中文原文
+// 要翻译的属性：placeholder、title，以及读屏软件和自动化工具按名称找按钮用的 aria-label、图片的 alt
+const I18N_ATTRS = ["placeholder", "title", "aria-label", "alt"];
 const I18N_SKIP = "script,style,textarea,[data-noi18n],.bubble,.aitext";
 let i18nBusy = false;
 
@@ -1301,7 +1312,7 @@ function i18nNode(node) {
     if (node.nodeValue !== want) node.nodeValue = want;
   } else if (node.nodeType === 1) {
     if (node.matches(I18N_SKIP)) return;
-    for (const a of ["placeholder", "title", "aria-label"]) {
+    for (const a of I18N_ATTRS) {
       if (!node.hasAttribute(a)) continue;
       const k = "data-zh-" + a;
       if (!node.hasAttribute(k)) node.setAttribute(k, node.getAttribute(a));
@@ -1334,7 +1345,7 @@ new MutationObserver(muts => {
       else m.addedNodes.forEach(i18nNode);
     }
   } finally { i18nBusy = false; }
-}).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
+}).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: I18N_ATTRS });
 Object.assign(I18N_DICT, {
   "论文初稿": "Paper draft", "论文初稿导出": "Paper draft export",
   "按摘要、引言、方法、数值模拟、实证分析、讨论、结论分章写初稿。可以从方法论、ARL 扫描和数据体检的结果一键填入，图、表、公式自动编号，导出 LaTeX 压缩包、Markdown 或 Word。引言只引用你研究笔记本里的文献，并核对 DOI。": "Write a first draft chapter by chapter: abstract, introduction, methods, simulation, empirical analysis, discussion, conclusion. Fill chapters in one click from the methodology, ARL sweep and data health check results; figures, tables and equations are numbered automatically; export a LaTeX bundle, Markdown or Word. The introduction cites only papers in your research notebook, with DOIs checked.",
@@ -2830,3 +2841,8 @@ I18N_RULES.push(
   [/^Targets: (.+?)\. (.+)$/s, m => `Targets: ${trEn(m[1])}. ${trEn(m[2])}`],
   [/^(可解释性设计)（(\d+)）$/, m => `${trEn(m[1])} (${m[2]})`],
 );
+// ---------------------------------------------------------------- 2026-12-24 真实浏览器验收 F1–F4 与英文界面全面排查
+// tests/test_i18n_scan_all.py 扫描全部 static/*.js 和 index.html 里给人看的中文字面量；这里补上没有英文的那些。
+Object.assign(I18N_DICT, {
+  "无故障：生成在控数据。": "No fault: generates in-control data.",
+});

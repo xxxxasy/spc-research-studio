@@ -10,7 +10,7 @@ function cmpSync() {
   cmpShow("cmpSimBox", !lab); cmpShow("cmpLabBox", lab);
   cmpShow("cmpLocBox", !lab && +$("dim").value > 1);
   const b = base(), f = faultBase();   // 只显示摘要：不 strict，空框不报错
-  const title = c => { const m = (typeof METHODS !== "undefined" ? METHODS : []).find(q => q.key === c.method); return m ? m.title : c.method; };
+  const title = c => { const m = (typeof METHODS !== "undefined" ? METHODS : []).find(q => q.key === c.method); return m ? pickLang(m, "title") : c.method; };
   const names = b.charts.map(c => c.type === "library" ? title(c) : (c.type === "ewma" ? `EWMA λ=${c.lam ?? c.lambda}` : c.type === "cusum" ? `CUSUM k=${c.k}` : "Shewhart"));
   $("cmpCharts").textContent = lab
     ? `参与对比的控制图（来自“模拟”页）：${names.join("、") || "（没有）"}。多列数据请在“模拟”页把变量个数设为所选列数，并选多元控制图。`
@@ -65,7 +65,7 @@ function cmpRequest() {
 // 误差线为 ±2 倍蒙特卡洛标准误（ARL₁ 用 mcse，CED 用 ced_mcse）；画法在 plates.js 的 curves（FigStyle.errorBar 带端帽）
 function arlCurve(r, at) {
   const key = r.metric, sek = key === "ced" ? "ced_mcse" : "mcse";
-  return Plates.curves(r.results.map(x => ({ name: x.display || x.name, pts: x.oc.map(o => [o.delta, o[key], o[sek]]) })),
+  return Plates.curves(r.results.map(x => ({ name: chartName(x), pts: x.oc.map(o => [o.delta, o[key], o[sek]]) })),
     { at, yTitle: (key === "ced" ? tr("条件检测延迟 CED（点，对数刻度）") : tr("ARL₁（点，对数刻度）")), xTitle: tr("偏移量 δ（σ）") });
 }
 
@@ -101,7 +101,7 @@ const pct = v => {
 function cmpFailed(r, out) {
   if (!r.failed || !r.failed.length) return;
   const box = el("div", { class: "msg err" }); box.append(el("b", {}, "以下控制图没有结果（其余图照常比较）："));
-  const ul = el("ul", { class: "small" }); r.failed.forEach(f => ul.append(el("li", {}, `${f.display || f.name}：${f.error}`))); box.append(ul); out.append(box);
+  const ul = el("ul", { class: "small" }); r.failed.forEach(f => ul.append(el("li", {}, `${chartName(f)}：${f.error}`))); box.append(ul); out.append(box);
 }
 const ciPct = c => c ? `（${pct(c[0])}–${pct(c[1])}）` : "";
 const ciNum = c => c ? `（${fmt(c[0], 2)}–${fmt(c[1], 2)}）` : "";
@@ -109,8 +109,9 @@ const ciNum = c => c ? `（${fmt(c[0], 2)}–${fmt(c[1], 2)}）` : "";
 function renderSim(r, out) {
   const key = r.metric, K = key === "ced" ? "CED" : "ARL₁", en = cmpEn();
   cmpFailed(r, out);
-  out.append(el("p", { class: "small onlyrep" }, `过程 ${r.process} · 故障 ${r.fault_type}` + (r.tau > 1 ? ` · 故障从第 ${r.tau} 个点开始（表中为条件检测延迟 CED）` : "") +
-    ` · 目标 ARL₀ = ${r.target_arl0} · 种子 ${r.seed} · 每个偏移 ${r.sizes.n_oc} 次`));
+  out.append(el("p", { class: "small onlyrep" }, zhEn(`${procLabel(r.process)} · 故障：${faultLabel(r.fault_type)}`, `${procLabel(r.process)} · fault: ${faultLabel(r.fault_type)}`)
+    + (r.tau > 1 ? zhEn(` · 故障从第 ${r.tau} 个点开始（表中为条件检测延迟 CED）`, ` · the fault starts at point ${r.tau} (the table shows the conditional expected delay, CED)`) : "")
+    + zhEn(` · 目标 ARL₀ = ${r.target_arl0} · 种子 ${r.seed} · 每个偏移 ${r.sizes.n_oc} 次`, ` · target ARL₀ = ${r.target_arl0} · seed ${r.seed} · ${r.sizes.n_oc} runs per shift`)));
   const deltas = r.results[0].oc.map(o => o.delta), near = deltas.reduce((b, d, j) => (Math.abs(d - 1) < Math.abs(deltas[b] - 1) ? j : b), 0);
   const S = { j: near };
   // 表 1：一行一张图，一列一个偏移；加粗 = 最快，或与最快的差别不显著
@@ -121,7 +122,7 @@ function renderSim(r, out) {
   t.append(hr);
   r.results.forEach((x, i) => {
     const row = el("tr"), name = el("td", { class: "left" }), ic = svgEl("svg", { viewBox: "0 0 14 14", "aria-hidden": "true", "data-nofs": "" });
-    Plates.marker(ic, i, 7, 7, 4.6, `var(--fs-c${i % 8 + 1})`); name.append(ic, x.display || x.name); row.append(name);
+    Plates.marker(ic, i, 7, 7, 4.6, `var(--fs-c${i % 8 + 1})`); name.append(ic, chartName(x)); row.append(name);
     row.append(el("td", {}, fmt(x.h, 3)), el("td", {}, `${fmt(x.arl0, 1)} ± ${fmt(x.arl0_mcse, 1)}`), el("td", { class: x.status }, status[x.status] || x.status));
     x.oc.forEach((o, j) => { const v = o[key], se = key === "ced" ? o.ced_mcse : o.mcse, best = x.name === (r.best[j] || {}).best || (o.vs_best && !o.vs_best.significant);
       row.append(el("td", { "data-j": j, class: best ? "best" : "", title: v == null ? "" : `${K} ${pm(v, se)}` }, v == null ? "—" : fmt(v, v < 10 ? 2 : 1))); });
@@ -161,14 +162,14 @@ function renderSim(r, out) {
   const all = out; out = more;
   out.append(el("h2", {}, "在控性能"));
   out.append(table(["控制图", "控制限 h", "ARL₀ ± 误差", "与目标之比", "状态", `前 ${r.window} 点内误报概率`],
-    r.results.map(x => [x.display || x.name, fmt(x.h, 4), pm(x.arl0, x.arl0_mcse, 4), fmt(x.arl0_ratio, 3), { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" }[x.status] || x.status, pct(x.p_false_in_window)])));
+    r.results.map(x => [chartName(x), fmt(x.h, 4), pm(x.arl0, x.arl0_mcse, 4), fmt(x.arl0_ratio, 3), { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" }[x.status] || x.status, pct(x.p_false_in_window)])));
   r.best.forEach((bb, j) => {
     out.append(el("h2", { style: "margin-top:var(--sp3)" }, `δ = ${bb.delta}`));
     out.append(table(["控制图", `${K} ± 误差`, "SDRL", "延迟中位数", `${r.window} 点内检出率`, "与最优者之差（成对）"].concat(r.tau > 1 ? ["报警时刻中位数（从第 1 点算）", "故障前误报"] : []),
       r.results.map(x => { const o = x.oc[j], v = o.vs_best;
         const best = x.name === bb.best;
-        return [best ? `★ ${x.display || x.name}` : (x.display || x.name), pm(o[key], key === "ced" ? o.ced_mcse : o.mcse), fmt(key === "ced" ? o.ced_sd : o.sdrl, 3), (r.tau > 1 ? o.delay_median : (o.delay_median ?? o.median)) ?? "—", pct(o.detect_rate),
-                best ? "最优" : v ? `${v.diff > 0 ? "+" : ""}${fmt(v.diff, 3)} ± ${fmt(v.se, 2)}${v.significant ? "（显著）" : "（不显著）"}` : "—"]
+        return [best ? `★ ${chartName(x)}` : (chartName(x)), pm(o[key], key === "ced" ? o.ced_mcse : o.mcse), fmt(key === "ced" ? o.ced_sd : o.sdrl, 3), (r.tau > 1 ? o.delay_median : (o.delay_median ?? o.median)) ?? "—", pct(o.detect_rate),
+                best ? "最优" : o.unranked ? zhEn("未校准到目标 ARL₀，不参与排名", "Not calibrated to the target ARL₀; not ranked") : v ? `${v.diff > 0 ? "+" : ""}${fmt(v.diff, 3)} ± ${fmt(v.se, 2)}${v.significant ? "（显著）" : "（不显著）"}` : "—"]
                .concat(r.tau > 1 ? [o.median ?? "—", pct(o.p_false_before_tau)] : []); })));
   });
   out.append(el("p", { class: "small" }, r.tau > 1
@@ -181,7 +182,7 @@ function renderSim(r, out) {
     out.append(el("p", { class: "small" }, `真实偏移变量：x${loc.true_vars.join("、x")}；每个偏移模拟 ${loc.n_paths} 条路径，取故障后第一次报警，用报警前各变量的 EWMA（λ=0.2）判断。` + (loc.trivial ? "所有变量都偏移，准确率没有参考价值。" : "")));
     const head = ["偏移", "控制图", "报警次数", "定位准确率"].concat(Array.from({ length: r.dim }, (_, k) => `判为 x${k + 1}`));
     const rows = [];
-    loc.by_delta.forEach(d => d.charts.forEach((c, i) => rows.push([`δ=${d.delta}`, r.results[i].name, c.alarmed, c.accuracy === null ? "—" : `${pct(c.accuracy)} ± ${pct(c.accuracy_se)}`, ...c.picked])));
+    loc.by_delta.forEach(d => d.charts.forEach((c, i) => rows.push([`δ=${d.delta}`, chartName(r.results[i]), c.alarmed, c.accuracy === null ? "—" : `${pct(c.accuracy)} ± ${pct(c.accuracy_se)}`, ...c.picked])));
     out.append(table(head, rows));
   }
 }
@@ -244,19 +245,23 @@ function renderLabeled(r, out) {
   const lg = el("div", { class: "legend" });
   [["故障段", "var(--orange)"], ["控制限 h", "var(--bad)"], ["第一阶段结束", "var(--green)"], ["报警点", "var(--bad)"]].forEach(([t, c]) => { const s = el("span", {}, t); s.style.setProperty("--c", c); lg.append(s); });
   out.append(lg);
-  r.stats.forEach((s, i) => out.append(figure(s.display || s.name, statPlot(s, r, i))));
+  r.stats.forEach((s, i) => out.append(figure(chartName(s), statPlot(s, r, i))));
   out.append(el("p", { class: "small" }, "每次报警后控制图重新开始（相当于排查后重新启动监控），每段故障结束后也重新开始，所以正常段的每点误报率可以和 1/ARL₀ 比较。"));
-  out.append(table(["控制图", "检出段数（95% 区间）", "平均延迟（95% 区间）", "中位延迟", "故障点报警率", "误报次数", "正常点误报率（95% 区间）", "实际 ARL₀", "定位准确率"],
-    r.results.map(x => [x.display || x.name, `${x.segments_detected}/${x.n_segments}${ciPct(x.segment_rate_ci)}`, fmt(x.mean_delay, 3) + ciNum(x.mean_delay_ci), fmt(x.median_delay, 3),
+  // 校准 ARL₀ 一列：没校准到目标的图标出来（不参与排名，见智能解读）
+  const calTxt = x => x.calibration_arl0 == null ? "—" : fmt(x.calibration_arl0, 4)
+    + ({ off_target: zhEn("（未校准到目标 ARL₀，不参与排名）", " (not calibrated to the target ARL₀; not ranked)"),
+         capped: zhEn("（到达模拟上限，未校准到目标 ARL₀，不参与排名）", " (hit the simulation limit; not calibrated to the target ARL₀; not ranked)") }[x.calibration_status] || "");
+  out.append(table(["控制图", zhEn("校准 ARL₀", "Calibrated ARL₀"), "检出段数（95% 区间）", "平均延迟（95% 区间）", "中位延迟", "故障点报警率", "误报次数", "正常点误报率（95% 区间）", "实际 ARL₀", "定位准确率"],
+    r.results.map(x => [chartName(x), calTxt(x), `${x.segments_detected}/${x.n_segments}${ciPct(x.segment_rate_ci)}`, fmt(x.mean_delay, 3) + ciNum(x.mean_delay_ci), fmt(x.median_delay, 3),
       pct(x.detect_rate_points) + ciPct(x.detect_rate_points_ci), x.false_alarms,
       pct(x.false_alarm_rate) + ciPct(x.false_alarm_ci), x.empirical_arl0 === null ? "无误报" : fmt(x.empirical_arl0, 4),
       x.localization ? (x.localization.accuracy === null ? "未核对" : `${pct(x.localization.accuracy)}（${x.localization.checked} 段）`) : "—"])));
-  if (r.ci_note) out.append(el("p", { class: "small" }, r.ci_note.zh + " 只有当区间分开时才判定谁更好，否则解读里写“差异不显著”。"));
+  if (r.ci_note) out.append(el("p", { class: "small" }, zhEn(r.ci_note.zh + " 只有当区间分开时才判定谁更好，否则解读里写“差异不显著”。", (r.ci_note.en || r.ci_note.zh) + " A chart is judged better only when the intervals separate; otherwise the interpretation says “no significant difference”.")));
   if (r.calibration_note) out.append(el("p", { class: "small" }, (typeof LANG !== "undefined" && LANG === "en") ? r.calibration_note.en : r.calibration_note.zh));
   out.append(el("p", { class: "small" }, "检测延迟 = 第一次报警的行 − 故障开始的行 + 1：故障的第 1 个点就报警记为 1；漏检的故障段不计入平均延迟。"));
   if (r.segments.length) {
     out.append(el("h2", { style: "margin-top:var(--sp3)" }, "每段故障的检测延迟"));
-    out.append(table(["故障段（行）", "长度"].concat(r.results.map(x => x.display || x.name)),
+    out.append(table(["故障段（行）", "长度"].concat(r.results.map(x => chartName(x))),
       r.results[0].segments.slice(0, 40).map((s, k) => [`${s.start}–${s.end}`, s.length, ...r.results.map(x => { const q = x.segments[k]; return q.detected ? q.delay : "漏检"; })])));
   }
 }
@@ -268,8 +273,8 @@ function cmpCsv(r) {
     rows = r.results.flatMap(x => x.oc.map(o => [x.name, x.h, x.arl0, x.arl0_mcse, x.status, o.delta, o[r.metric], r.metric === "ced" ? o.ced_mcse : o.mcse,
       r.metric === "ced" ? o.ced_sd : o.sdrl, o.delay_median, o.median, o.detect_rate, o.vs_best?.diff, o.vs_best?.se, o.vs_best?.significant]));
   } else {
-    head = ["chart", "h", "segments_detected", "n_segments", "mean_delay", "median_delay", "detect_rate_points", "false_alarms", "false_alarm_rate", "empirical_arl0", "localization_accuracy"];
-    rows = r.results.map(x => [x.name, x.h, x.segments_detected, x.n_segments, x.mean_delay, x.median_delay, x.detect_rate_points, x.false_alarms, x.false_alarm_rate, x.empirical_arl0, x.localization?.accuracy]);
+    head = ["chart", "h", "calibration_arl0", "calibration_status", "segments_detected", "n_segments", "mean_delay", "median_delay", "detect_rate_points", "false_alarms", "false_alarm_rate", "empirical_arl0", "localization_accuracy"];
+    rows = r.results.map(x => [x.name, x.h, x.calibration_arl0, x.calibration_status, x.segments_detected, x.n_segments, x.mean_delay, x.median_delay, x.detect_rate_points, x.false_alarms, x.false_alarm_rate, x.empirical_arl0, x.localization?.accuracy]);
   }
   const meta = "# " + JSON.stringify(r.config);
   const csv = [meta, head.join(","), ...rows.map(row => row.map(v => v === undefined || v === null ? "" : `"${String(v).replace(/"/g, '""')}"`).join(","))].join("\n");

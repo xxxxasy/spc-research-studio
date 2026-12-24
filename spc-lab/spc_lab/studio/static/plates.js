@@ -73,6 +73,9 @@ const Plates = (() => {
   function sigmaOf(p) {
     if (!p || !p.constant_limits || !["I", "Xbar", "Z", "NP", "P", "C", "U"].includes(p.key)) return null;
     const f = a => (a || []).find(Number.isFinite), cl = f(p.cl), u = f(p.ucl), l = f(p.lcl), k = +(((p.rule_params || {})[1] || {}).k || 3);
+    // 后端给了统计量的 σ（zone_sigma）就用它：规则 1 改成 kσ、或上限被截断时，不能从控制限反推
+    if (Number.isFinite(p.zone_sigma) && p.zone_sigma > 0 && Number.isFinite(cl)) { const s = p.zone_sigma, a = Number.isFinite(u) ? u : cl + 3 * s, b = Number.isFinite(l) ? l : cl - 3 * s; return { cl, s, k: Math.max(a - cl, cl - b) / s, lo: b, hi: a }; }
+    if (p.zone_sigma === null) return null;
     if (![cl, u, l].every(Number.isFinite) || !(u > cl) || !(k > 0) || Math.abs((u - cl) - (cl - l)) > 1e-6 * (u - l)) return null;
     return { cl, s: (u - cl) / k, k };
   }
@@ -81,7 +84,7 @@ const Plates = (() => {
   // 一条轴上的分区；band(a, b, 名字) 负责把数值区间画成矩形
   function sigmaBands(q, lo, hi, band) {
     for (const [a, b, z] of [[1, 2, "zone1"], [2, 3, "zone2"]]) { if (a >= q.k) continue; const e = Math.min(b, q.k);
-      [[q.cl + a * q.s, q.cl + e * q.s], [q.cl - e * q.s, q.cl - a * q.s]].forEach(([u, v]) => { const m = Math.max(u, lo), n = Math.min(v, hi); if (n > m) band(m, n, z); }); }
+      [[q.cl + a * q.s, q.cl + e * q.s], [q.cl - e * q.s, q.cl - a * q.s]].forEach(([u, v]) => { const m = Math.max(u, lo, q.lo ?? -Infinity), n = Math.min(v, hi, q.hi ?? Infinity); if (n > m) band(m, n, z); }); }
   }
   // 控制图底色：控制限以外（限逐点变化时跟着台阶走）+ σ 带
   function zones(svg, p, g) {
@@ -314,6 +317,7 @@ const Plates = (() => {
     document.addEventListener("langchange", paint); paint();
     return b;
   }
+  let topSeq = 0;
   function arrange(out) {
     const ins = out.querySelector(":scope > .insight");
     const sec = out.closest("section.tab");
@@ -344,6 +348,11 @@ const Plates = (() => {
     out.classList.add("plated");
     if (sec) sec.classList.toggle("has-plate", sec.id !== "tab-cases");
     const g = form(out);
+    // 结果和它的运行表单在同一块面板里（单条路径、蒙特卡洛……）：设置收起时结论和图排最前，运行表单接在图下面；刚算完的那块排到最上面
+    const pn = out.parentElement;
+    if (g && pn && pn.classList.contains("panel") && [...pn.querySelectorAll("input, select, button.primary")].some(x => !out.contains(x))) {
+      pn.classList.add("plfirst"); pn.style.order = String(-(++topSeq)); if (pn.parentElement) pn.parentElement.classList.add("plstack");
+    }
     if (g) {
       if (FOLD.has(g.dataset.page) && !g._keepForm && !g.classList.contains("formcollapsed") && window.innerWidth > 1000 && typeof uxSetForm === "function") {
         uxSetForm(g, true, false);

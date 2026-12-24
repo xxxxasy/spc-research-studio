@@ -251,7 +251,7 @@ async function kbRunQueue() {
 
 // ---------------------------------------------------------------- ② 卡片
 function kbCardsPane() {
-  const p = el("div", { class: "panel kb-pane kb-hidden", "data-kb": "cards" });
+  const p = el("div", { class: "panel kb-pane kb-hidden", "data-kb": "cards", "data-open": "" });
   p.append(el("h2", {}, "知识卡片"));
   const r = el("div", { class: "kb-row" });
   const mk = (id, first) => { const s = el("select", { id }); s.append(el("option", { value: "" }, first)); s.onchange = kbRenderList; return s; };
@@ -262,6 +262,14 @@ function kbCardsPane() {
            el("div", { id: "kbCardMsg", class: "msg" }), el("div", { id: "kbViewer" }));
   return p;
 }
+// 页顶的图版：年份和用到的控制图；点一篇打开卡片，点一类筛选
+function kbPlate() {
+  if (typeof PagePlates === "undefined") return;
+  PagePlates.knowledge($("knowledgeBox"), KB.cards, {
+    open: id => { kbShowTab("cards"); kbOpen(id); const v = $("kbViewer"); if (v) v.scrollIntoView({ behavior: "smooth", block: "nearest" }); },
+    filter: key => { kbShowTab("cards"); const s = $("kbFChart"); if (s) { s.value = key; kbRenderList(); s.closest(".panel").scrollIntoView({ behavior: "smooth", block: "start" }); } } });
+}
+if (typeof document !== "undefined" && document.addEventListener) document.addEventListener("langchange", () => { if ($("kbPlate")) kbPlate(); });
 async function kbLoadList() {
   try {
     const r = await post("/api/knowledge/list", {});
@@ -293,7 +301,7 @@ async function kbLoadList() {
         + (r.n_excluded ? `其中 ${r.n_excluded} 张标为“测试/排除”，不参与汇总和规则。` : "")
         + (r.builtin_dir_found ? "" : "没找到仓库里的内置卡片文件夹。")
         + (r.distilled && r.distilled.built ? (r.distilled.stale ? " 卡片有变动，规则需要重新提炼。" : "") : " 还没有提炼规则。");
-    kbRenderList();
+    kbRenderList(); kbPlate();
   } catch (e) { const m = $("kbCardMsg"); if (m) kbMsg(m, e.message, "err"); }
 }
 function kbRenderList() {
@@ -413,7 +421,7 @@ function kbEdit(r) {
     .forEach(([k, label]) => { const d = el("div"); const i = el("input", { type: "text", value: c[k] == null ? "" : String(c[k]) }); if (k === "id" && r) i.readOnly = true; inputs[k] = i; d.append(el("label", {}, label), i); g.append(d); });
   box.append(g);
   const secs = {}, order = Array.from(new Set([...Object.keys(c.sections || {}), ...(KB.sections || [])]));
-  order.forEach(h => { const ta = el("textarea"); ta.value = (c.sections || {})[h] || ""; secs[h] = ta; box.append(el("label", {}, h), ta); });
+  order.forEach(h => { const ta = el("textarea"); ta.value = (c.sections || {})[h] || ""; secs[h] = ta; box.append(labelFor(h, ta), ta); });
   const msg = el("div", { class: "msg" });
   const save = kbBtn("保存", async () => {
     const card = {}; Object.entries(inputs).forEach(([k, i]) => { card[k] = i.value.trim(); });
@@ -487,7 +495,7 @@ async function kbPatterns() {
     if (r.observations && r.observations.length) {
       out.append(el("h3", {}, "跨论文观察"));
       const ul = el("ol", { class: "kb-obs" });
-      r.observations.forEach(o => { const li = el("li"); li.append(kbInline(o.zh)); ul.append(li); });
+      r.observations.forEach(o => { const li = el("li"); li.append(kbInline(zhEnObj(o))); ul.append(li); });
       out.append(ul);
     }
     if (r.stats && r.stats.replications) {
@@ -532,13 +540,13 @@ async function kbDistill(rebuild) {
     if (!r.rules.length) out.append(el("p", { class: "small" }, "卡片还太少：没有任何做法得到 2 篇以上论文的支持。"));
     r.rules.forEach(rule => {
       const d = el("div", { class: "kb-rule" }), t = el("div", { class: "kb-rt" });
-      t.append(document.createTextNode(rule.zh.title), el("span", { class: "kb-support" }, `${rule.support} 篇支持`));
+      t.append(document.createTextNode(((UI_EN() && rule.en) || rule.zh).title), el("span", { class: "kb-support" }, `${rule.support} 篇支持`));
       const cites = el("div"); rule.cites.forEach(id => cites.append(kbChip(id)));
       // 规则列了几个取值时，分别写出每个取值有几篇（“3 篇支持”是支持标题这句话的卡片数）
       const vs = Object.entries(rule.value_support || {});
       const per = vs.length > 1 ? el("div", { class: "kb-note" }, "各取值的支持：" + vs.map(([k, ids]) => `${k}：${ids.length} 篇`).join("；")) : null;
-      d.append(t, el("div", { class: "kb-note" }, `适用：${rule.condition_name} · 类别：${rule.category}`), el("div", { class: "small" }, rule.zh.action),
-               el("div", { class: "kb-note" }, "理由：" + rule.zh.why));
+      d.append(t, el("div", { class: "kb-note" }, `适用：${rule.condition_name} · 类别：${rule.category}`), el("div", { class: "small" }, ((UI_EN() && rule.en) || rule.zh).action),
+               el("div", { class: "kb-note" }, tr("理由：") + ((UI_EN() && rule.en) || rule.zh).why));
       if (per) d.append(per);
       d.append(cites);
       out.append(d);

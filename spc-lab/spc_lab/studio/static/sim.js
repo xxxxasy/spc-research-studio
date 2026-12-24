@@ -8,8 +8,8 @@ let METHODS = [];  // 控制图库中的方法与参数说明（/api/methods）
 
 function paramInput(p, value) {
   // 按参数说明生成输入框：数字、整数、开关、下拉
-  const wrap = el("span", { class: "param", title: p.help || "" });
-  wrap.append(el("span", {}, p.label));
+  const wrap = el("span", { class: "param", title: pickLang(p, "help") || "" });
+  wrap.append(el("span", {}, pickLang(p, "label")));
   let inp;
   if (p.kind === "bool") {
     inp = el("input", { type: "checkbox", style: "width:auto" }); inp.checked = value ?? p.default;
@@ -40,14 +40,14 @@ function chartRow(c = { type: "ewma" }) {
   [["univariate", "控制图库 · 单变量"], ["multivariate", "控制图库 · 多元"], ["ml", "控制图库 · 机器学习"]].forEach(([fam, label]) => {
     const g = el("optgroup", { label });
     METHODS.filter(m => m.family === fam && !isLocalMethod(m)).forEach(m =>
-      g.append(el("option", { value: "lib:" + m.key, title: m.detects, "data-family": fam, "data-mindim": m.min_dim || 1 }, m.title)));
+      g.append(el("option", { value: "lib:" + m.key, title: pickLang(m, "detects"), "data-family": fam, "data-mindim": m.min_dim || 1 }, pickLang(m, "title"))));
     if (g.children.length) type.append(g);
   });
   // 本机的统计量（插件文件夹里的、“方法设计”页定义的）：只在这台电脑上，单独一组，标“本机”
   const loc = el("optgroup", { label: "本机（只在这台电脑上）" });
   METHODS.filter(isLocalMethod).forEach(m =>
-    loc.append(el("option", { value: "lib:" + m.key, title: (m.detects || "") + "（本机统计量，不在代码仓库里）", "data-family": m.family,
-      "data-mindim": m.min_dim || 1 }, `${m.title}（本机）`)));
+    loc.append(el("option", { value: "lib:" + m.key, title: (pickLang(m, "detects") || "") + zhEn("（本机统计量，不在代码仓库里）", " (local statistic, not in the code repository)"), "data-family": m.family,
+      "data-mindim": m.min_dim || 1 }, zhEn(`${m.title}（本机）`, `${pickLang(m, "title")} (local)`))));
   if (loc.children.length) type.append(loc);
   type.value = c.type === "library" ? "lib:" + c.method : c.type;
   const lamL = el("span", {}, "λ"), lam = el("input", { type: "number", step: "0.05", min: "0.01", max: "1", value: c.lambda ?? 0.1 });
@@ -69,7 +69,7 @@ function chartRow(c = { type: "ewma" }) {
     if (!m) return;
     libParams = m.params.map(p => paramInput(p, initial ? initial[p.name] : undefined));
     libBox.append(...libParams);
-    info.textContent = "针对：" + m.detects;
+    info.textContent = zhEn("针对：" + m.detects, "Targets: " + pickLang(m, "detects"));
   };
   const sync = () => {
     const t = type.value;
@@ -86,7 +86,7 @@ function chartRow(c = { type: "ewma" }) {
   const nameTip = () => {   // 下拉框里名称被省略号截断时，悬停可看全名
     const o = type.selectedOptions[0], full = o ? o.textContent : "";
     const m = METHODS.find(x => "lib:" + x.key === type.value);
-    type.title = m ? `${full}\n${m.note}（${m.reference}）` : full;
+    type.title = m ? zhEn(`${full}\n${m.note}（${m.reference}）`, `${full}\n${pickLang(m, "note")} (${pickLang(m, "reference")})`) : full;
   };
   type.onchange = () => { buildLib(); sync(); nameTip(); };
   row.append(type, lamL, lam, lim, kL, k, libBox, info, resL, del);
@@ -167,12 +167,12 @@ let FAULT_CATALOG = [];
 function renderFaultExtra() {
   const box = $("faultExtra"), desc = $("faultDesc"); if (!box) return;
   const meta = FAULT_CATALOG.find(x => x.type === $("ftype").value);
-  box.innerHTML = ""; if (desc) desc.textContent = meta ? (meta.desc_zh || "") : "";
+  box.innerHTML = ""; if (desc) desc.textContent = meta ? (pickLang(meta, "desc_zh") || "") : "";
   if (!meta) return;
   for (const p of meta.params || []) {
     if (["delta", "tau", "drift_period"].includes(p.key)) continue;
     const id = "fx_" + p.key, d = el("div");
-    const lab = p.key === "vars" ? (p.label_zh || "变量") + "（从 1 开始编号，逗号分隔）" : (p.label_zh || p.key);
+    const lab = p.key === "vars" ? zhEn((p.label_zh || "变量") + "（从 1 开始编号，逗号分隔）", (p.label_en || "Variables") + " (numbered from 1, comma-separated)") : (pickLang(p, "label_zh") || p.key);
     d.append(el("label", { for: id }, lab));
     const inp = el("input", { id, type: (p.key === "vars" || p.key === "var_deltas") ? "text" : "number", step: "any" });
     inp.dataset.fkey = p.key;
@@ -191,7 +191,7 @@ async function loadFaultCatalog() {
     FAULT_CATALOG = (await r.json()).faults || [];
     const sel = $("ftype"); if (!sel) return;
     const have = new Set([...sel.options].map(o => o.value));
-    for (const f of FAULT_CATALOG) if (!have.has(f.type)) sel.append(el("option", { value: f.type }, f.name_zh + (f.multivariate_only ? "（多元）" : "")));
+    for (const f of FAULT_CATALOG) if (!have.has(f.type)) sel.append(el("option", { value: f.type }, pickLang(f, "name_zh") + (f.multivariate_only ? zhEn("（多元）", " (multivariate)") : "")));
     sel.addEventListener("change", renderFaultExtra);
     renderFaultExtra();
   } catch (e) { /* 目录取不到时保留原有四种故障 */ }
@@ -208,7 +208,7 @@ $("runPath").onclick = async () => {
     lastPath = res; lastPath._seed = req.seed; btn.disabled = false; $("csv").disabled = false;
     msg.textContent = res.note;
     const out = $("pathOut"); out.innerHTML = "";
-    out.append(el("p", { class: "small" }, `过程 ${res.process} · 故障 ${res.fault}` + (res.tau ? ` · 竖的虚线为故障起点 τ=${res.tau}` : "")));
+    out.append(el("p", { class: "small" }, zhEn(`${procLabel(res.process)} · 故障：${faultLabel(res.fault)}`, `${procLabel(res.process)} · fault: ${faultLabel(res.fault)}`) + (res.tau ? zhEn(` · 竖的虚线为故障起点 τ=${res.tau}`, ` · the vertical dashed line marks the fault start τ=${res.tau}`) : "")));
     out.append(insightBlock(res.interpretation, "path_demo", res));
     if (res.dim > 1) {
       const show = Math.min(res.dim, 4);
@@ -221,10 +221,10 @@ $("runPath").onclick = async () => {
     const tbl = el("table"); const hr = el("tr");
     ["控制图", "控制限 h", "第一次报警", "报警点数", "检测延迟"].forEach(t => hr.append(el("th", {}, t))); tbl.append(hr);
     res.charts.forEach((c, i) => {
-      out.append(figure(c.display || c.name, linePlot(c.stat, { h: c.h, tau: res.tau, markers: c.alarms.slice(0, 400), color: color(i), zero: true })));
+      out.append(figure(chartName(c), linePlot(c.stat, { h: c.h, tau: res.tau, markers: c.alarms.slice(0, 400), color: color(i), zero: true })));
       const tr = el("tr");
       const delay = (c.first_alarm && res.tau && c.first_alarm >= res.tau) ? c.first_alarm - res.tau + 1 : null;
-      [c.display || c.name, c.h.toFixed(3), c.first_alarm ?? "无报警", c.alarms.length,
+      [chartName(c), c.h.toFixed(3), c.first_alarm ?? "无报警", c.alarms.length,
        delay ?? (c.first_alarm && res.tau ? "故障前误报" : "—")].forEach(v => tr.append(el("td", {}, String(v))));
       tbl.append(tr);
     });
@@ -292,7 +292,7 @@ function renderFailed(out, failed) {
   const box = el("div", { class: "msg err" });
   box.append(el("b", {}, "以下控制图没有结果（其余图照常给出）："));
   const ul = el("ul", { class: "small" });
-  failed.forEach(f => ul.append(el("li", {}, `${f.display || f.name}：${f.error}`)));
+  failed.forEach(f => ul.append(el("li", {}, `${chartName(f)}：${f.error}`)));
   box.append(ul); out.append(box);
 }
 
@@ -306,14 +306,15 @@ function renderKnownArl(res, out) {
   // 每个偏移：最小值，以及与最小值相差在 2·√(SE₁² + SE₂²) 以内的图（视为并列，一起加粗）
   const best = res.results[0].oc.map((_, j) => {
     let bv = Infinity, bs = 0;
-    res.results.forEach(r => { const v = val(r.oc[j]); if (v != null && v < bv) { bv = v; bs = sev(r.oc[j]) ?? 0; } });
+    // ARL₀ 偏离目标的图不参与排名（误报水平不同，比较不公平），也不加粗
+    res.results.forEach(r => { const v = val(r.oc[j]); if (r.status !== "off_target" && v != null && v < bv) { bv = v; bs = sev(r.oc[j]) ?? 0; } });
     return { v: bv, se: bs };
   });
   const tied = (o, j) => { const v = val(o); return v != null && Number.isFinite(best[j].v) && v - best[j].v <= 2 * Math.hypot(best[j].se, sev(o) ?? 0); };
   const statusText = { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" };
   res.results.forEach(r => {
     const tr = el("tr");
-    tr.append(el("td", { title: r.name }, r.ml ? `${r.display || r.name}（训练 N=${r.ml.n_train}）` : (r.display || r.name)), el("td", {}, r.h.toFixed(3)),
+    tr.append(el("td", { title: r.name }, r.ml ? `${chartName(r)}（训练 N=${r.ml.n_train}）` : (chartName(r))), el("td", {}, r.h.toFixed(3)),
               el("td", {}, `${r.arl0.toFixed(1)} ± ${(r.arl0_mcse ?? 0).toFixed(1)}`),
               el("td", { class: r.status, title: r.pass_band != null ? `通过带 ±${r.pass_band.toFixed(1)}` : "" },
                  (statusText[r.status] || r.status) + (r.pass_band != null ? `（±${r.pass_band.toFixed(1)}）` : "")));
@@ -322,25 +323,27 @@ function renderKnownArl(res, out) {
       let txt = v == null ? "—" : `${v.toFixed(2)} ± ${(se ?? 0).toFixed(2)}`;
       if (o.arl_train_sd != null && !useCed) txt += `；训练间 SD ${o.arl_train_sd.toFixed(2)}，总 SE ${o.arl_train_se.toFixed(2)}`;
       const td = el("td", {}, txt);
-      if (tied(o, j)) td.style.fontWeight = "700";
+      if (r.status !== "off_target" && tied(o, j)) td.style.fontWeight = "700";
       tr.append(td);
     });
     tbl.append(tr);
   });
   out.append(insightBlock(res.interpretation, "arl_study", res));
   renderFailed(out, res.failed);
-  if (res.arl_kind) out.append(el("p", { class: "small" }, "口径：" + res.arl_kind.zh));
+  if (res.arl_kind) out.append(el("p", { class: "small" }, zhEn("口径：", "Convention: ") + zhEnObj(res.arl_kind)));
   // 期刊图版：先给曲线（和表里是同一组数），再给表
   if (typeof Plates !== "undefined" && res.results[0].oc.length > 1) out.append(figure(tr(useCed || cyc ? "检测延迟随偏移量变化" : "ARL₁ 随偏移量变化"),
-    Plates.curves(res.results.map(r => ({ name: r.display || r.name, pts: r.oc.map(o => [o.delta, val(o), sev(o)]) })),
+    Plates.curves(res.results.map(r => ({ name: chartName(r), pts: r.oc.map(o => [o.delta, val(o), sev(o)]) })),
       { width: 760, height: 300, yTitle: tr(cyc ? "循环稳态检测延迟（点，对数刻度）" : useCed ? "条件检测延迟 CED（点，对数刻度）" : "ARL₁（点，对数刻度）") })));
   out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"
-    + (res.pass_rule ? " " + res.pass_rule.zh + " 括号里是每张图实际的通过带。" : "")
-    + (cyc ? " 表中为循环稳态检测延迟。" : useCed ? " 表中为条件检测延迟 CED。" : "")));
+    + (res.pass_rule ? " " + zhEnObj(res.pass_rule) + zhEn(" 括号里是每张图实际的通过带。", " The brackets give each chart's actual pass band.") : "")
+    + (cyc ? " 表中为循环稳态检测延迟。" : useCed ? " 表中为条件检测延迟 CED。" : "")
+    + (res.results.some(r => r.status === "off_target") ? zhEn(" 状态为“偏离目标”的图没有校准到目标 ARL₀，误报水平和其他图不同，不参与排名、不加粗。",
+        " Charts marked off target were not calibrated to the target ARL₀; their false-alarm level differs, so they are not ranked or set in bold.") : "")));
   const ml = res.results.filter(r => r.ml);
   if (ml.length) {
     const ul = el("ul", { class: "small" });
-    ml.forEach(r => ul.append(el("li", {}, `${r.display || r.name}：${r.ml.note}`)));
+    ml.forEach(r => ul.append(el("li", {}, `${chartName(r)}：${r.ml.note}`)));
     out.append(ul);
   }
   if (res.warnings.length) {
@@ -349,7 +352,7 @@ function renderKnownArl(res, out) {
 }
 
 function renderEstimated(res, out) {
-  out.append(el("p", { class: "small" }, res.explain.zh));
+  out.append(el("p", { class: "small" }, zhEn(res.explain.zh, res.explain.en)));
   renderFailed(out, res.failed);
   const st = res.settings, limName = { known: "代入法", aarl: "AARL 调整", gicp: "GICP 调整", bootstrap: "自助法调整" };
   // 每张图实际用的途径（精确 / 模拟 / 逐份循环）：设置行按实际情况写，不再一律写“模拟途径”
@@ -365,25 +368,25 @@ function renderEstimated(res, out) {
   // AARL / GICP 调整限是在同一批第一阶段样本上求出的：调整后的 AARL₀（或 P 值）按构造等于目标，不是独立验证
   const byBuild = "（调整后，按构造等于目标，不是独立验证）";
   out.append(table(head, res.results.map(r => [
-    r.name, routeName[r.route] || r.route || "—", limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
+    chartName(r), routeName[r.route] || r.route || "—", limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
     ciTxt(r.ic.aarl, r.ic.aarl_se, 1) + (r.limits === "aarl" && !r.fit_reps ? byBuild : ""), fmt(r.ic.sdarl, 1),
     `${fmt(r.ic.q10, 1)} / ${fmt(r.ic.q50, 1)} / ${fmt(r.ic.q90, 1)}`,
     ciTxt(r.ic.p_below, r.ic.p_below_se, 3) + (r.limits === "gicp" && !r.fit_reps ? byBuild : "")])));
   // 调整限的独立验证（全新第一阶段样本、同一个 h）：引用调整后的在控水平时用这里的值
   const vals = res.results.filter(r => r.validation);
   if (vals.length) out.append(table(["控制图", "独立验证份数", "AARL₀（独立验证）", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})（独立验证）`],
-    vals.map(r => [r.name, r.validation.n_reps, ciTxt(r.validation.aarl, r.validation.aarl_se, 1),
+    vals.map(r => [chartName(r), r.validation.n_reps, ciTxt(r.validation.aarl, r.validation.aarl_se, 1),
       ciTxt(r.validation.p_below, r.validation.p_below_se, 3)])));
   if (res.deltas.some(d => d !== 0)) {
     const ds = res.results[0].oc.map(o => o.delta);
     const ced = res.oc_kind === "CED";
     out.append(el("h2", { style: "margin-top:var(--sp3)" }, ced ? `失控：平均条件检测延迟 CED（SD），故障从第 ${res.tau_fault} 个观测开始` : "失控：AARL₁（SDARL₁）"));
     if (ced) out.append(el("p", { class: "small" }, `CED = E[T − τ | T > τ]：前 ${res.tau} 个观测在控，故障出现前就报警的路径不计入；括号内是 CED 在第一阶段样本之间的标准差。估计参数模式下只算条件 CED，不算循环稳态。`));
-    out.append(table(["控制图", ...ds.map(d => `δ=${d}`)], res.results.map(r => [r.name, ...r.oc.map(o => `${fmt(o.aarl, 2)}（${fmt(o.sdarl, 2)}）`)])));
+    out.append(table(["控制图", ...ds.map(d => `δ=${d}`)], res.results.map(r => [chartName(r), ...r.oc.map(o => `${fmt(o.aarl, 2)}（${fmt(o.sdarl, 2)}）`)])));
   }
   if (res.interpretation) out.append(insightBlock(res.interpretation, "arl_estimated", res));
   const ul = el("ul", { class: "small" });
-  res.results.forEach(r => (r.notes || []).forEach(n => ul.append(el("li", {}, `${r.name}：${n}`))));
+  res.results.forEach(r => (r.notes || []).forEach(n => ul.append(el("li", {}, `${chartName(r)}：${n}`))));
   out.append(ul, el("p", { class: "small" }, "AARL 是条件 ARL 在第一阶段样本之间的平均；SDARL 越小，不同的第一阶段样本给出的实际误报水平越一致。"
     + "代入法下 AARL₀ 常常高于目标而 P(低于) 却不小：多数样本误报偏少，少数样本误报严重偏多。"));
 }
@@ -407,15 +410,17 @@ $("runArl").onclick = async () => {
       const estReq = { ...base(true), fault: f, precision: prec, phase1: phase1Req() };
       const res = await (typeof runJob === "function" ? runJob("arl_estimated", "/api/arl_estimated", estReq, msg) : post("/api/arl_estimated", estReq));
       btn.disabled = false;
-      msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type} · 估计参数（第一阶段 m = ${res.settings.m}）`;
+      msg.textContent = zhEn(`用时 ${res.seconds} 秒 · ${procLabel(res.process)} · 故障：${faultLabel(res.fault_type)} · 估计参数（第一阶段 m = ${res.settings.m}）`,
+        `${res.seconds} s · ${procLabel(res.process)} · fault: ${faultLabel(res.fault_type)} · estimated parameters (Phase I m = ${res.settings.m})`);
       out.innerHTML = ""; renderEstimated(res, out);
       return;
     }
     const arlReq = { ...base(true), fault: f, n_cal, n_val, n_oc, steady: $("arlSteady").value, ml_reps: numReq("mlReps") };
     const res = await (typeof runJob === "function" ? runJob("arl", "/api/arl", arlReq, msg) : post("/api/arl", arlReq));
     btn.disabled = false;
-    msg.textContent = `用时 ${res.seconds} 秒 · 过程 ${res.process} · 故障 ${res.fault_type}` + (res.tau > 1 ? `，τ=${res.tau}` : "") +
-                      ` · 协议哈希 ${res.protocol_hash.slice(0, 12)}`;
+    msg.textContent = zhEn(`用时 ${res.seconds} 秒 · ${procLabel(res.process)} · 故障：${faultLabel(res.fault_type)}`, `${res.seconds} s · ${procLabel(res.process)} · fault: ${faultLabel(res.fault_type)}`)
+      + (res.tau > 1 ? zhEn(`，从第 ${res.tau} 点开始`, `, starting at point ${res.tau}`) : "");
+    msg.title = zhEn("设置的校验码（核对两次实验的设置是否相同时用）：", "Settings checksum (to check that two runs used the same settings): ") + res.protocol_hash.slice(0, 12);
     out.innerHTML = ""; renderKnownArl(res, out);
   } catch (e) { fail(btn, msg, e); }
 };
@@ -433,7 +438,7 @@ $("runP1Size").onclick = async () => {
       const sizeReq = { process: b.process, chart: c, target_arl0: b.target_arl0, seed: b.seed,
         phase1: p1, criterion: $("p1crit").value, level, precision: $("precision").value === "fine" ? "std" : "fast" };
       const r = await (typeof runJob === "function" ? runJob("phase1_size", "/api/phase1_size", sizeReq, msg) : post("/api/phase1_size", sizeReq));
-      rows.push([r.chart, r.criterion_zh, r.m == null ? "未找到" : String(r.m), r.note, `${r.seconds} 秒`]);
+      rows.push([(UI_EN() && r.chart_en) || r.chart, pickLang(r, "criterion_zh"), r.m == null ? "未找到" : String(r.m), r.note, `${r.seconds} 秒`]);
       nOk++;
     } catch (e) { lastErr = e; rows.push([c.method || c.type, "—", "—", e.message, "—"]); }
   }
@@ -465,7 +470,7 @@ $("runVsi").onclick = async () => {
     out.append(table(head, res.rows.map(r => [String(r.delta), fmt(r.anss, 2), fmt(r.anos, 1), fmt(r.ats, 2), fmt(r.aats, 2),
       fmt(r.fsi_anss, 2), fmt(r.fsi_aats, 2), ...(sim ? [ciTxt(r.sim_ats, r.sim_ats_se), r.sim_aats != null ? ciTxt(r.sim_aats, r.sim_aats_se) : "—"] : [])])));
     const ul = el("ul", { class: "small" }); res.notes.forEach(n => ul.append(el("li", {}, n)));
-    out.append(ul, el("p", { class: "small" }, res.explain.zh), el("p", { class: "small" }, "文献：" + res.refs));
+    out.append(ul, el("p", { class: "small" }, zhEnObj(res.explain)), el("p", { class: "small" }, zhEn("文献：", "References: ") + (UI_EN() ? String(res.refs).replace(/；/g, "; ") : res.refs)));
   } catch (e) { fail(btn, msg, e); }
 };
 function syncVsi() { $("vsiLamBox").classList.toggle("hidden", $("vsiChart").value !== "ewma"); }

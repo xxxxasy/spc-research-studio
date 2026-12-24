@@ -214,7 +214,7 @@ function guideShowText(text) {
     links.forEach(([a, h]) => { a.style.display = !v || h.text.toLowerCase().includes(v) ? "" : "none"; });
   });
   const main = el("article", { class: "panel" });
-  if (en) main.append(el("p", { class: "msg" }, "The user manual is written in Chinese. Section headings in the contents on the left jump to each part."));
+  if (en) main.append(el("p", { class: "msg", id: "guideLangNote" }, GUIDE.lang === "en" ? "This is the English quick start. The full manual is available in Chinese only: switch the interface to Chinese to read it here." : "The user manual is written in Chinese. Section headings in the contents on the left jump to each part."));
   main.append(body);
   wrap.append(toc, main);
   box.append(wrap);
@@ -228,13 +228,13 @@ async function guideLoad(force) {
   box.append(el("p", { class: "small" }, "正在读取使用手册…"));
   GUIDE.loading = (async () => {
     try {
-      const r = await post("/api/guide/manual", {});
+      const r = await post("/api/guide/manual", { lang: typeof LANG !== "undefined" && LANG === "en" ? "en" : "zh" });
       if (!r.found) {
         box.innerHTML = "";
         box.append(el("p", { class: "msg err" }, "没有找到使用手册（docs/使用手册.md）。可以先看“分步教程”页，或到项目的 docs 文件夹里打开它。"));
         return;
       }
-      GUIDE.text = r.text; GUIDE.loaded = true;
+      GUIDE.text = r.text; GUIDE.lang = r.lang || "zh"; GUIDE.loaded = true;
       guideShowText(r.text);
     } catch (e) {
       box.innerHTML = "";
@@ -246,6 +246,6 @@ async function guideLoad(force) {
 
 if (typeof document !== "undefined" && typeof module === "undefined") {
   document.addEventListener("pageshown", (ev) => { if (ev.detail && ev.detail.name === "guide") guideLoad(); });
-  document.addEventListener("langchange", () => { if (GUIDE.loaded) guideShowText(GUIDE.text); });
+  document.addEventListener("langchange", () => { if (GUIDE.loaded) guideLoad(true); });
 }
 if (typeof module !== "undefined") module.exports = { guideRender, guideSlug, guideInline };

@@ -92,7 +92,7 @@
     if (r.metric !== "arl") return null;   // 条件延迟 / 循环稳态延迟和这里的定义不完全一样，不混用
     const ced = false;
     return { deltas: r.deltas, metric: ced ? "ced" : "arl", tau: r.tau, target_arl0: r.target_arl0, fault_type: r.fault_type,
-      n: r.sizes.n_oc, reused: true, charts: r.charts.map(c => ({ name: c.display || c.name, h: c.h, rows: c.rows.map(o => ({
+      n: r.sizes.n_oc, reused: true, charts: r.charts.map(c => ({ name: chartName(c), h: c.h, rows: c.rows.map(o => ({
         delta: o.delta, arl: o.arl, se: o.se, sdrl: o.sdrl, sdrl_se: null, mrl: o.mrl, arl_markov: o.arl_markov ?? null,
         ced: ced ? o.ced : null, ced_se: ced ? o.ced_se : null })) })) };
   }
@@ -749,13 +749,14 @@
     });
     return svg;
   }
+  const PL = s => (typeof procLabel === "function" ? procLabel(s) : s), FL = s => (typeof faultLabel === "function" ? faultLabel(s) : s);   // 过程、故障用界面上的名字
   function capPath(res) {
     const parts = res.charts.slice(0, 3).map(c => { const a0 = c.alarms.find(t => !res.tau || t >= res.tau);
       const fa = res.tau ? c.alarms.filter(t => t < res.tau).length : 0;
       return `${c.name}: h = ${nf(c.h, 3)}，${a0 ? T(fa ? `故障后首次报警 t = ${a0}` : `首次报警 t = ${a0}`, fa ? `first alarm after the fault t = ${a0}` : `first alarm t = ${a0}`) + (res.tau ? T(`（延迟 ${a0 - res.tau + 1}）`, ` (delay ${a0 - res.tau + 1})`) : "") : T("没有报警", "no alarm")}` + (fa ? T(`，故障前误报 ${fa} 次`, `, ${fa} false alarm(s) before τ`) : ""); }).join("；");
-    return T(`一条模拟路径（${res.process}；${res.fault}）上的观测与控制图统计量。竖的虚线与浅色底为故障段（从 τ = ${res.tau ?? "—"} 开始），横的虚线为按 ARL₀ = ${res.target_arl0} 校准的控制限，红点为超限点，括线为检测延迟。${parts}。`
+    return T(`一条模拟路径（${PL(res.process)}；${FL(res.fault)}）上的观测与控制图统计量。竖的虚线与浅色底为故障段（从 τ = ${res.tau ?? "—"} 开始），横的虚线为按 ARL₀ = ${res.target_arl0} 校准的控制限，红点为超限点，括线为检测延迟。${parts}。`
       + "单条路径的报警早晚有偶然性，比较方法请看蒙特卡洛结果。",
-    `One simulated path (${res.process}; ${res.fault}) with the observations and chart statistics. The vertical dashed line and shading mark the fault (from τ = ${res.tau ?? "—"}), the horizontal dashed line is the limit calibrated to ARL₀ = ${res.target_arl0}, red dots are signals and the bracket shows the detection delay. ${parts}. `
+    `One simulated path (${PL(res.process)}; ${FL(res.fault)}) with the observations and chart statistics. The vertical dashed line and shading mark the fault (from τ = ${res.tau ?? "—"}), the horizontal dashed line is the limit calibrated to ARL₀ = ${res.target_arl0}, red dots are signals and the bracket shows the detection delay. ${parts}. `
       + "A single path is subject to chance; compare methods with the Monte Carlo results.");
   }
 
@@ -774,7 +775,7 @@
     });
     p.append(boxes);
     const row1 = el("div", { class: "row" });
-    const field = (label, input) => { const d = el("div"); d.append(el("label", {}, label), input); row1.append(d); return input; };
+    const field = (label, input) => { const d = el("div"); d.append(labelFor(label, input), input); row1.append(d); return input; };
     const dIn = field("偏移量 δ（逗号分隔，空着用默认）", el("input", { id: "sfDeltas", placeholder: "0, 0.25, 0.5, 0.75, 1, 1.5, 2, 3" }));
     const prec = field("精度", el("select", { id: "sfPrec" }));
     [["fast", "快速（几秒）"], ["std", "标准"], ["fine", "精细（较慢）"]].forEach(([v, t]) => prec.append(el("option", { value: v }, t)));
@@ -787,7 +788,7 @@
     tune.value = prefs.tune; tune.onchange = () => { prefs.tune = tune.value; save(); };
     p.append(row1);
     const row2 = el("div", { class: "row" });
-    const field2 = (label, input) => { const d = el("div"); d.append(el("label", {}, label), input); row2.append(d); return input; };
+    const field2 = (label, input) => { const d = el("div"); d.append(labelFor(label, input), input); row2.append(d); return input; };
     const rlD = field2("失控运行长度分布用的 δ（0 = 只画在控）", el("input", { id: "sfRlDelta", type: "number", step: "0.25", value: "1" }));
     const taus = field2("检测延迟的变点 τ（逗号分隔）", el("input", { id: "sfTaus", value: "1, 25, 50, 100, 200" }));
     const dl = field2("检测延迟、多元图用的 δ", el("input", { id: "sfDelayDelta", type: "number", step: "0.25", value: "1" }));

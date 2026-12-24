@@ -77,6 +77,24 @@ export const SCENES = {
     for (const w of [1100, 390]) { await p.size(w); await p.shot("cases-w" + w); }
     await common(p, "cases");
   },
+  // 知识库、笔记本、研究档案顶上的图版：先存几条记录，走几页，再截图；点一条柱、一个点，看筛选和卡片
+  async pageplates(p) {
+    await p.tab("notebook"); await p.sleep(800);
+    await p.eval(`(async () => { for (const [k, t] of [["plan", "EWMA 图在自相关下的比较"], ["paper", "自相关过程的残差控制图"], ["paper", "变点检测综述"], ["log", "校准三张图"], ["log", "偏移扫描"], ["note", "第二节笔记"], ["task", "补一组 φ = 0.8 的模拟"]]) {
+      const entry = { kind: k, title: t, topic: t, text: t };
+      try { await post("/api/notebook/save", { entry }); } catch (e) { console.warn(k, e.message); } } })()`);
+    await p.reload(); await p.sleep(1200); await p.tab("notebook"); await p.sleep(1500);
+    await p.shot("notebook-filled"); await p.shot("notebook-filled-full", { full: true }); await p.theme("dark"); await p.shot("notebook-filled-dark"); await p.theme("light");
+    for (const t of ["data", "analysis", "data", "cc", "data", "cc", "cmp", "data", "cc", "knowledge"]) { await p.tab(t); await p.sleep(300); }
+    await p.tab("profile"); await p.sleep(1500); await p.shot("profile-filled"); await p.lang("en"); await p.sleep(500); await p.shot("profile-filled-en"); await p.lang("zh");
+    await p.tab("knowledge"); await p.sleep(1200);
+    await p.eval("(() => { const g = document.querySelector('#kbPlate g.ppbtn'); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); })()"); await p.sleep(900); await p.shot("knowledge-filter");
+    await p.eval("(() => { const g = document.querySelector('#kbPlate circle.ppbtn'); if (g) g.dispatchEvent(new MouseEvent('click', { bubbles: true })); })()"); await p.sleep(1200); await p.shot("knowledge-open-full", { full: true });
+    await samples(p); await p.tab("sim"); await p.sleep(600); await p.click("#runPath"); await p.sleep(900); await p.done("runPath", 120000); await p.sleep(700); await p.shot("sim-path"); await p.shot("sim-path-full", { full: true });
+    await p.eval("document.querySelector('#pathOut .setbtn').click()"); await p.sleep(500); await p.shot("sim-path-settings");
+    await p.eval("(() => { const d = document.getElementById('svProcViz'); d.open = true; d.scrollIntoView(); })()"); await p.sleep(3000); await p.shot("sim-procviz");
+    await p.lang("en"); await p.tab("diagram"); await p.sleep(1500); await p.shot("diagram-en-tpl"); await p.tab("guide"); await p.sleep(1500); await p.shot("guide-en"); await p.lang("zh");
+  },
   // 浮层：命令面板、快捷键、图表样式菜单、导出菜单、问 AI、推荐下一步、导入文件、分析记录、放大图
   async overlays(p) {
     await samples(p); await p.tab("cc"); await p.click("#ccRun", { force: true }); await p.done("ccRun");

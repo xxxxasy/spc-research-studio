@@ -45,6 +45,7 @@ datas = [
     (str(REPO / "datasets" / "download.py"), "datasets"),                     # 公开数据集目录（只读它的列表）
     (str(REPO / "docs" / "knowledge" / "papers"), "docs/knowledge/papers"),   # 内置文献知识卡
     (str(REPO / "docs" / "使用手册.md"), "docs"),                              # 使用指南页显示的使用手册
+    (str(REPO / "docs" / "quickstart-en.md"), "docs"),                         # 英文界面的使用指南
     (str(LAB / "benchmark" / "reference_arl.json"), "benchmark"),             # ARL 参考值
 ]
 # 第三方组件的版权与许可文本：按打包机器上实际安装的包生成（见 third_party.py），和摘要一起放进程序

@@ -822,9 +822,9 @@
       <label for="optArl0">受控 ARL0 不低于</label><input id="optArl0" type="number" min="20" max="20000" step="10" value="370">
       <details class="help"><summary>参数搜索范围（空着用默认值）</summary>
         <label id="optB1Label">λ 的范围</label>
-        <div class="row"><div><input id="optB1lo" type="number" step="any" placeholder="下限"></div><div><input id="optB1hi" type="number" step="any" placeholder="上限"></div></div>
+        <div class="row"><div><input id="optB1lo" type="number" step="any" placeholder="下限" aria-label="λ 的下限"></div><div><input id="optB1hi" type="number" step="any" placeholder="上限" aria-label="λ 的上限"></div></div>
         <label id="optB2Label">L 的范围</label>
-        <div class="row"><div><input id="optB2lo" type="number" step="any" placeholder="下限"></div><div><input id="optB2hi" type="number" step="any" placeholder="上限"></div></div>
+        <div class="row"><div><input id="optB2lo" type="number" step="any" placeholder="下限" aria-label="L 的下限"></div><div><input id="optB2hi" type="number" step="any" placeholder="上限" aria-label="L 的上限"></div></div>
       </details>
       <label class="check"><input id="optVerify" type="checkbox"> 用蒙特卡洛模拟核对最优设计（2000 次重复，多花几秒）</label>
     </div>
@@ -843,9 +843,9 @@
         <div class="row" id="optLRow"><div><label for="optLlo">L 下限（默认 1.5）</label><input id="optLlo" type="number" step="any"></div><div><label for="optLhi">L 上限（默认 4）</label><input id="optLhi" type="number" step="any"></div></div>
         <div id="optPRows" class="hidden">
           <label id="optP1Label">λ 的范围</label>
-          <div class="row"><div><input id="optP1lo" type="number" step="any" placeholder="下限"></div><div><input id="optP1hi" type="number" step="any" placeholder="上限"></div></div>
+          <div class="row"><div><input id="optP1lo" type="number" step="any" placeholder="下限" aria-label="λ 的下限"></div><div><input id="optP1hi" type="number" step="any" placeholder="上限" aria-label="λ 的上限"></div></div>
           <label id="optP2Label">L 的范围</label>
-          <div class="row"><div><input id="optP2lo" type="number" step="any" placeholder="下限"></div><div><input id="optP2hi" type="number" step="any" placeholder="上限"></div></div>
+          <div class="row"><div><input id="optP2lo" type="number" step="any" placeholder="下限" aria-label="L 的下限"></div><div><input id="optP2hi" type="number" step="any" placeholder="上限" aria-label="L 的上限"></div></div>
         </div>
       </details>
     </div>
@@ -1104,7 +1104,7 @@
 <div class="pagehead"><h1>流程图与技术路线图</h1><p>左边用简单的文字写节点和箭头，右边自动排版成图，边写边看。可以画方法流程图、论文技术路线图、工程背景示意图；图能导出 SVG、高分辨率 PNG、PDF，也能加入报告。</p></div>
 <div class="grid2">
 <div>
-  <div class="panel">
+  <div class="panel" data-open>
     <h2>写图</h2>
     <div class="row">
       <div><label for="diagTpl">模板</label><select id="diagTpl"></select></div>
@@ -1219,6 +1219,7 @@
 
 <script src="/static/account.js"></script>
 <script src="/static/i18n.js"></script>
+<script src="/static/i18n_more.js"></script>
 <script src="/static/sanitize.js"></script>
 <script src="/static/mathtext.js"></script>
 <script src="/static/mathui.js"></script>
@@ -1254,6 +1255,7 @@
 <script src="/static/msa.js"></script>
 <script src="/static/alarm.js"></script>
 <script src="/static/report.js"></script>
+<script src="/static/pageplates.js"></script>
 <script src="/static/notebook.js"></script>
 <script src="/static/flow.js"></script>
 <script src="/static/help.js"></script>

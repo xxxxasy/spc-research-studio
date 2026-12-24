@@ -23,3 +23,11 @@ from ._quality import (  # noqa: F401
     alarm, gauge, glm, multivariate)
 from ._health import (  # noqa: F401
     _HEALTH_ALT, _HEALTH_ISSUE, health)
+
+
+# 结果里带 display / display_en 的解读：英文那份换成英文图名
+from ._common import english_names, with_english_names  # noqa: E402,F401
+arl_study = with_english_names(arl_study)
+arl_estimated = with_english_names(arl_estimated)
+path_demo = with_english_names(path_demo)
+compare = with_english_names(compare)

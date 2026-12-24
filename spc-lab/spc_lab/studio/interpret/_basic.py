@@ -721,14 +721,22 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
         b.check(st == "ok" if st != "imprecise" else None,
                 f"{x['name']}：验证 ARL₀ = {_f(a0, 1)} ± {_f(se, 1)}（目标 {_f(target, 0)}）" + {"ok": "，达标", "imprecise": "，精度不足", "off_target": "，偏离目标"}.get(st, ""),
                 f"{x['name']}: validated ARL₀ = {_f(a0, 1)} ± {_f(se, 1)} (target {_f(target, 0)})" + {"ok": ", on target", "imprecise": ", imprecise", "off_target": ", off target"}.get(st, ""))
+    for lb in {x["limit_basis"]["zh"]: x["limit_basis"] for x in res if x.get("limit_basis")}.values():
+        b.check(None, lb["zh"], lb.get("en") or lb["zh"])     # T² 控制限的口径（参数已知 χ² 限）
     deltas = [o["delta"] for o in res[0].get("oc", [])]
+    # ARL₀ 偏离目标的图误报水平不同，检出快慢不能公平比较：不参与“最快”的排名（表里照常列出）
+    off = [x["name"] for x in res if x.get("status") == "off_target"]
+    if off and len(off) == len(res):
+        b.headline(f"没有一张图的验证 ARL₀ 达到目标 {_f(target, 0)}（{'、'.join(off)}），误报水平各不相同，不能排名比较。",
+                   f"No chart's validated ARL₀ met the target {_f(target, 0)} ({', '.join(off)}), so their false-alarm levels differ and they cannot be ranked.",
+                   "warn")
     winners, per_delta = [], []
     for j, d in enumerate(deltas):
         vals = []
         for x in res:
             o = x["oc"][j] if j < len(x.get("oc", [])) else {}
             v = o.get(vk)
-            if v is not None:
+            if v is not None and x.get("status") != "off_target":
                 vals.append((v, x["name"], o.get(sk) or 0))
         if not vals:
             continue
@@ -770,8 +778,8 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
               + ", ".join(f"{x['name']} ({_f(x['arl0'], 1)})" for x in near))
     if bad:
         b.level = "warn"
-        b.add("cautions", "有控制图的验证 ARL₀ 偏离目标，它的检测延迟不能和其他图公平比较：" + "、".join(x["name"] for x in bad),
-              "Some charts missed the ARL₀ target, so their detection delay is not a fair comparison: " + ", ".join(x["name"] for x in bad))
+        b.add("cautions", "有控制图的验证 ARL₀ 偏离目标，它的检测延迟不能和其他图公平比较，表里照常列出数字，但不参与“最快”的排名：" + "、".join(x["name"] for x in bad),
+              "Some charts missed the ARL₀ target, so their detection delay is not a fair comparison; the table still shows their numbers but they are left out of the 'fastest' ranking: " + ", ".join(x["name"] for x in bad))
     if imp:
         b.add("next", "有图的 ARL₀ 精度不足：把“精度”调到“精细”再跑一次。",
               "Some ARL₀ estimates are imprecise: rerun with the 'fine' precision setting.")
@@ -787,8 +795,8 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
               "Some runs hit the maximum length without an alarm (censored); the table shows restricted means and the true value is larger: " + ", ".join(cens))
     for f in r.get("failed") or []:
         b.level = "warn"
-        b.add("cautions", f"{f.get('name')} 没有结果：{f.get('error')}",
-              f"{f.get('name')} has no result: {(f.get('info') or {}).get('message_en') or f.get('error')}")
+        b.add("cautions", f"{f.get('display') or f.get('name')} 没有结果：{f.get('error')}",
+              f"{f.get('display') or f.get('name')} has no result: {(f.get('info') or {}).get('message_en') or f.get('error')}")
     for x in res:
         if x.get("ml"):
             b.add("cautions", f"{x['name']}：{x['ml']['note']}", f"{x['name']}: {x['ml']['note_en']}")
