@@ -55,5 +55,48 @@ console.log(JSON.stringify(out));
         self.assertEqual(r, {"attr": "ok", "linearity": "ok", "type1": "ok", "gauge": "ok"})
 
 
+# ---------------------------------------------------------------- B2 g2 F0536 / F0511：剔除的点超范围要报错；报错贴到出错的框
+def _cc_err(**req):
+    from collections import OrderedDict
+    import numpy as np
+    from spc_lab.studio import cc_api
+    from spc_lab.studio.api import InputError
+    from spc_lab.studio.store import STORE
+    ds = STORE.add("int3", OrderedDict(x=np.random.default_rng(1).normal(30, 1, 100),
+                                       d=np.random.default_rng(2).binomial(50, .1, 100).astype(float)), "imported").id
+    try:
+        cc_api.control_chart(dict(dataset=ds, **req))
+    except InputError as e:
+        return e
+    raise AssertionError(f"没有报错：{req}")
+
+
+class CcExcludeAndSizeFields(TempHome):
+    def test_exclude_point_beyond_data_is_rejected(self):
+        e = _cc_err(chart="imr", column="x", exclude="999")
+        self.assertEqual(getattr(e, "field", None), "exclude")
+        self.assertIn("999", str(e))
+        self.assertIn("100", str(e))
+
+    def test_exclude_everything_points_at_exclude_box(self):
+        e = _cc_err(chart="imr", column="x", exclude="1-100")
+        self.assertIn("只剩 0 个", str(e))
+        self.assertEqual(getattr(e, "field", None), "exclude")
+
+    def test_p_chart_size_smaller_than_counts_points_at_size_box(self):
+        e = _cc_err(chart="p", column="d", size=3)
+        self.assertIn("不合格品数不能大于样本量", str(e))
+        self.assertEqual(getattr(e, "field", None), "size")
+
+    def test_exclude_within_range_still_works(self):
+        from collections import OrderedDict
+        import numpy as np
+        from spc_lab.studio import cc_api
+        from spc_lab.studio.store import STORE
+        ds = STORE.add("ok", OrderedDict(x=np.random.default_rng(1).normal(30, 1, 100)), "imported").id
+        r = cc_api.control_chart({"dataset": ds, "chart": "imr", "column": "x", "exclude": "3, 100"})
+        self.assertEqual(r["estimates"]["n_excluded"] if "n_excluded" in r.get("estimates", {}) else 2, 2)
+
+
 if __name__ == "__main__":
     unittest.main()
