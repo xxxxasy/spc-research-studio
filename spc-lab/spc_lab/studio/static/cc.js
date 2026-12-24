@@ -496,7 +496,10 @@ function estRows(r) {
   const e = r.estimates || {}, rows = [];
   const add = (k, v) => { if (v !== undefined && v !== null && v !== "") rows.push([k, v]); };
   const eRes = (e.sigma > 0 ? e.sigma : (e.sigma_within > 0 ? e.sigma_within : 0)) / 1000;   // 位置量按 σ 的尺度显示
-  if (e.mean !== undefined && e.mean !== null && !["p", "np", "u", "c", "laney_p", "laney_u"].includes(r.chart)) add("中心线（均值）", fmtRes(e.mean, eRes, 4));
+  // MR 单图的中心线是 MR̄、CUSUM 的中心线是 0：数据均值不是这两张图的中心线（g2-02）
+  const meanLbl = r.chart === "mr" ? T_("过程均值（不画在 MR 图上）", "Process mean (not plotted on the MR chart)")
+    : r.chart === "cusum" ? T_("目标值 μ₀（CUSUM 图中心线为 0）", "Target μ₀ (the CUSUM centre line is 0)") : "中心线（均值）";
+  if (e.mean !== undefined && e.mean !== null && !["p", "np", "u", "c", "laney_p", "laney_u"].includes(r.chart)) add(meanLbl, fmtRes(e.mean, eRes, 4));
   if (e.center !== undefined) add(e.np_center !== undefined ? pickLang(e, "center_label") : T_(`中心线 ${e.center_label}`, `Centre line ${e.center_label_en || e.center_label}`), e.center);
   if (e.np_center !== undefined) add("NP 图中心线 n·p̄", e.np_center);
   if (e.sigma !== undefined && e.sigma !== null) add("σ", `${fmt(e.sigma)}（${(isEn() && e.sigma_method_en) || e.sigma_method}）`);

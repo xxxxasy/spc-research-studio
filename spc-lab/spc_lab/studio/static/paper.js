@@ -324,7 +324,9 @@
       }
       if (api === "/api/stats/chart") {
         const e = r.estimates || {}, rows = [];
-        if (typeof e.mean === "number") rows.push(["中心线（均值）", cellv(e.mean)]);
+        // 计数型图的中心线是 p̄ / ū 等（e.center），MR 单图是 MR̄，CUSUM 是 0：数据均值不能写成“中心线”（g2-02）
+        if (typeof e.mean === "number" && !["p", "np", "u", "c", "laney_p", "laney_u"].includes(r.chart))
+          rows.push([r.chart === "mr" ? "过程均值（不画在 MR 图上）" : r.chart === "cusum" ? "目标值 μ₀（CUSUM 图中心线为 0）" : "中心线（均值）", cellv(e.mean)]);
         if (e.center !== undefined) rows.push([`中心线 ${e.center_label || ""}`.trim(), cellv(e.center)]);
         if (typeof e.sigma === "number") rows.push(["σ", cellv(e.sigma) + (e.sigma_method ? `（${e.sigma_method}）` : "")]);
         if (e.n_subgroups) rows.push(["子组数", cellv(e.n_subgroups)]);
