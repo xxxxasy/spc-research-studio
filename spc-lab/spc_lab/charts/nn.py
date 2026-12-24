@@ -102,6 +102,14 @@ class NNCustomChart(MLChart):
         st["z"] = self.smooth * s + (1 - self.smooth) * st["z"]
         return st["z"]
 
+    @property
+    def score_memory(self) -> int:
+        return int(self.buf_len)
+
+    def series_scores(self, x) -> np.ndarray:
+        self._ready()
+        return self.score_std(self.buffers(x))
+
     def buffers(self, x) -> np.ndarray:
         """整条序列（原始尺度，m×p 或长度 m）→ 每个时刻的输入缓冲区（与 step 一致，开头用 0 补齐），形状 (m, buf_len, p)。"""
         X = np.asarray(x, dtype=float)
