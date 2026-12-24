@@ -46,6 +46,7 @@ def row(ui, ids, step: str, want: str, ok: Optional[bool], actual: str = "", sho
     rows = ui.__dict__.setdefault("_g1rows", [])
     mark = ui.__dict__.get("_g1mark", 0)
     _move_validation_400(ui, mark)
+    mark = ui.__dict__.get("_g1mark", mark)
     new = ui.problems[mark:]
     ui._g1mark = len(ui.problems)
     status = "没测" if ok is None else ("通过" if ok and not new else "有问题")
@@ -65,27 +66,48 @@ _VAL400 = re.compile(r'^400 \S+ (\S+) .*"error"\s*:\s*"[^"]*[\u4e00-\u9fff]')
 
 def _move_validation_400(ui, mark: int) -> None:
     """服务端按设计对非法输入回 400 + 中文 error（界面上的提示由用例逐条核对）：这类网络记录和浏览器为它打的
-    “Failed to load resource … 400”控制台行挪到 allowed，不算浏览器报错。其他 4xx / 5xx 照旧算。"""
-    tail = ui.problems[mark:]
-    urls = {m.group(1).split("?")[0] for p in tail if p["kind"] == "http" for m in [_VAL400.search(p.get("text", ""))] if m}
+    “Failed to load resource … 400”控制台行挪到 allowed，不算浏览器报错。其他 4xx / 5xx 照旧算。
+    两条记录到达的先后不定：只见到控制台行时稍等一下网络记录；见过的地址记在 ui 上，后到的控制台行也认。"""
+    urls = ui.__dict__.setdefault("_val400_urls", set())
+    for attempt in range(2):
+        for p in ui.problems:
+            m = _VAL400.search(p.get("text", "")) if p["kind"] == "http" else None
+            if m:
+                urls.add(m.group(1).split("?")[0])
+        lone = [p for p in ui.problems[mark:] if p["kind"] == "console-error" and "status of 400" in p.get("text", "")
+                and not any(u in p["text"] for u in urls)]
+        if not lone or attempt:
+            break
+        try:
+            ui.page.wait_for_timeout(400)
+        except Exception:   # noqa: BLE001
+            break
     if not urls:
         return
-    keep, moved = [], []
-    for p in tail:
+    keep, moved, n_before = [], [], 0
+    for k, p in enumerate(ui.problems):
         t = p.get("text", "")
         if (p["kind"] == "http" and _VAL400.search(t)) or (p["kind"] == "console-error" and "status of 400" in t and any(u in t for u in urls)):
             moved.append(dict(p, reason="故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"))
+            n_before += k < mark
         else:
             keep.append(p)
-    ui.problems[mark:] = keep
-    ui.allowed_seen.extend(moved)
+    if moved:
+        ui.problems[:] = keep
+        ui.allowed_seen.extend(moved)
+        ui._g1mark = max(0, mark - n_before)
 
 
 @pytest.fixture(autouse=True)
-def g1_val400_final(ui):
-    """用例最后一步之后、ui 夹具收尾检查之前（依赖 ui，所以先于 ui 收尾），再挪一次最后一个 row 之后发生的预期 400。"""
+def g1_val400_final(request):
+    """用例最后一步之后、ui 夹具收尾检查之前，再挪一次最后一个 row 之后发生的预期 400。
+    只对用了公共 ui 夹具的用例生效（有的用例用自己新开的控制台，不能替它多开一个 ui）。"""
+    if "ui" not in request.fixturenames:
+        yield
+        return
+    u = request.getfixturevalue("ui")   # 在这里取 ui：ui 先建好，这个夹具的收尾就排在 ui 收尾之前
     yield
-    _move_validation_400(ui, ui.__dict__.get("_g1mark", 0))
+    _move_validation_400(u, u.__dict__.get("_g1mark", 0))
 
 
 def go_page(ui, page_key: str, sub_tab: Optional[str] = None) -> None:
@@ -369,8 +391,15 @@ def export_figure(ui, fig: Locator, what: str, label: str) -> Optional[Path]:
         ui.note(f"{label}：图上没有“导出 ▾”按钮")
         return None
     btn.first.scroll_into_view_if_needed()
-    btn.first.click()
+    ui.page.wait_for_timeout(400)          # 菜单遇到页面滚动会自己关上：等滚动事件过去再点
     item = ui.page.get_by_role("menuitem", name=re.compile("^" + re.escape(what)))
+    for _ in range(3):
+        btn.first.click()
+        try:
+            item.first.wait_for(state="visible", timeout=3000)
+            break
+        except Exception:   # noqa: BLE001
+            ui.page.wait_for_timeout(400)
     return download(ui, lambda: item.first.click(), label)
 
 

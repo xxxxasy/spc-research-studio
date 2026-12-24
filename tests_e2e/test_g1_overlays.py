@@ -103,8 +103,8 @@ def test_shared_result_widgets(ui):
         got = wait_text(aitext, "模拟解读", 20)
         row(ui, "F0059", "设好（模拟的）AI 服务后点“AI 增强解读”", "显示 AI 写的解读，下面提醒核对数字", "模拟解读" in got, got[:120], ui.shot("AI增强解读"))
         sent = json.dumps(fake.received[-1], ensure_ascii=False) if fake.received else ""
-        row(ui, "F0059", "发给 AI 的内容", "带着这次结果的数字（CL 等），不带完整的原始数据数组", ("CL" in sent or "center" in sent) and sent.count(",") < 4000,
-            f"请求 {len(sent)} 字符")
+        row(ui, "F0059", "发给 AI 的内容", "带着这次结果的数字（CL / 中心线等），不带完整的原始数据数组",
+            bool(re.search(r"\bu?cl\b|center|中心线|控制限", sent, re.I)) and sent.count(",") < 4000, f"请求 {len(sent)} 字符；开头 {sent[:200]}")
         x_btn = aitext.get_by_role("button", name=re.compile("关闭|Close"))
         if x_btn.count():
             x_btn.first.click()
@@ -343,9 +343,13 @@ def test_job_cancel(ui):
     if not cancel.count() or not cancel.first.is_visible():
         row(ui, "F0063", "跑蒙特卡洛 ARL 时", "出现进度条和“取消”按钮", False, "没出现（可能一下就算完了）", shot)
         return
-    page.wait_for_timeout(3000)    # 跑几秒：进度要在动
+    page.wait_for_timeout(600)
     prog = t.locator(".jobprog").inner_text() if t.locator(".jobprog").count() else ""
-    cancel.first.click()
+    try:
+        cancel.first.click(timeout=3000)
+    except Exception:   # noqa: BLE001
+        untested(ui, ["F0063", "H313"], "点“取消”", f"任务在来得及点“取消”之前就算完了（进度：{prog[:60]}）")
+        return
     end_txt = wait_text(t.locator("#arlMsg, .msg").first, "取消", 30)
     page.wait_for_timeout(1500)
     row(ui, ["F0063", "H313"], "点“取消”", "任务停下，“运行蒙特卡洛”按钮恢复可点，提示写“已取消”", run.is_enabled() and "取消" in end_txt,
@@ -391,9 +395,25 @@ def test_ai_dock(ui):
         if tb.count():
             tb.click()
             out = wait_text(page.locator("#dockTestOut"), r"^(?!正在).{2,}", 30)
-            row(ui, "F0062", "“问 AI”里点“测试连接”（模拟服务）", "写“连接成功”一类的结果", bool(re.search("成功|可以用|正常|OK", out)), out[:120])
+            row(ui, "F0062", "“问 AI”里点“测试连接”（模拟服务）", "写“连接成功 / 已连接”一类的结果", bool(re.search("成功|已连接|可以用|正常|OK", out)), out[:120])
         else:
             row(ui, "F0062", "“问 AI”里的“测试连接”", "有这个按钮", False, "没有")
+        # 本机服务（LM Studio，不需要密钥）测试连接成功后，直接提问
+        inp.fill("这一页能做什么？")
+        page.locator("#dockSend").click()
+        page.wait_for_timeout(1500)
+        dm = page.locator("#dockMsg").inner_text()
+        row(ui, "F0046", "本机服务（LM Studio，不需要密钥）测试连接成功后点“发送”", "发出问题、显示回复（本机服务不要求填密钥）",
+            "模拟回复" in page.locator("#dockLog").inner_text() and "密钥" not in dm, f"提示条：{dm or '（无）'}", ui.shot("问AI-本机服务发送"))
+        if "密钥" in dm:
+            # 上面那条记成问题；为了把后面的功能测完，给假服务填一个随便的密钥再刷新
+            api(ui, "POST", "/api/ai/config", {"provider": "lmstudio", "base_url": fake.base, "model": "fake-model", "api_key": "sk-e2e-fake"})
+            page.reload()
+            page.get_by_role("navigation").wait_for()
+            page.locator(".sidebar button[data-tab='data']:visible").first.click()
+            page.wait_for_timeout(500)
+            fab.click()
+            expect(dock).to_be_visible()
         n0 = len(fake.received)
         inp.fill("这一页能做什么？")
         page.keyboard.press("Control+Enter")

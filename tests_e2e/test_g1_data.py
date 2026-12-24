@@ -584,12 +584,23 @@ def test_dataset_list_preview_transform(ui):
     if d:
         pth = export_dataset_csv(ui, d["name"], "子组列")
         rr = read_csv_text(pth) if pth else []
-        newc = [c for c in (rr[0].keys() if rr else []) if c not in d["columns"][:0] and c not in ("值", "子组", "value", "subgroup")]
-        sub = [c for c in (rr[0].keys() if rr else []) if re.search("子组|subgroup", c) and c not in ("子组", "subgroup")]
-        if sub:
-            g = np.array([float(x[sub[0]]) for x in rr])
-            ok = np.array_equal(g, np.arange(len(rr)) // 4 + 1)
-        tm += f"；新列 {sub}"
+        cols_new = list(rr[0].keys()) if rr else []
+        cand = [c for c in cols_new if re.search("子组|subgroup|组", c)]
+        hit = None
+        for c in cand:
+            try:
+                g = np.array([float(x[c]) for x in rr])
+            except ValueError:
+                continue
+            if np.array_equal(g, np.arange(len(rr)) // 4 + 1):
+                hit = c
+        ok = hit is not None
+        tm += f"；列 {cols_new}；每 4 行编号的列 = {hit}"
+        # 原数据（宽转长的结果）已经有一列“子组”（= 原行号）：加子组列后它还在不在
+        old_kept = any(np.array_equal(np.array([float(x[c]) for x in rr]), np.repeat(np.arange(1, n + 1), 3)) for c in cand
+                       if all(re.fullmatch(r"-?\d+(\.\d+)?", x[c] or "") for x in rr[:5]))
+        row(ui, "F0154", "原数据已有一列叫“子组”（宽转长时生成的原行号），再“按固定大小加子组列”", "不覆盖原来的“子组”列（新列换个名字，或先提醒）",
+            old_kept, f"列 {cols_new}；原来的“子组”（原行号）还在={old_kept}")
     row(ui, "F0154", "“每几行一个子组”填 4，点“按固定大小加子组列”", "新数据集多一列子组编号：第 1–4 行为 1，第 5–8 行为 2 …", ok, tm)
     page.locator("#tfSize").fill("0")
     tm = _tfgo("tfSub", r"\S", 10)
@@ -684,16 +695,21 @@ def test_dataset_list_preview_transform(ui):
         if grp.count() and not grp.evaluate("d => d.open"):
             grp.locator("summary").click()
             n2 = grp.locator("tr").count() - 1
-        row(ui, "F0161", "点“恢复内置示例（N）”", f"{n_ex} 份内置示例都回来", n2 == n_ex, f"回来 {n2} 份")
+        ev = " ".join(page.locator("#floatStack, #evictNotice").all_inner_texts())
+        cap_ = api(ui, "GET", "/api/data/list")[1].get("capacity")
+        row(ui, "F0161", "点“恢复内置示例（N）”", f"{n_ex} 份内置示例都回来（内存放不下时说明少回来几份）", n2 == n_ex or ("移走" in ev or "放不下" in ev),
+            f"隐藏前 {n_ex} 份，回来 {n2} 份；提示：{ev[:120] or '（无）'}；内存 {cap_}")
     else:
         row(ui, ["F0160", "F0161"], "内置示例一组", "数据集列表里有", False, "没有")
     # 示例数据卡片（F0162–F0164）
-    page.locator("#dpSamples summary").first.click()
+    if not page.locator("#dpSamples").evaluate("d => d.open"):   # 前面“全部展开”后它已经开着：只在收着时点
+        page.locator("#dpSamples summary").first.click()
     cards = page.locator("#sampleBox details.dp-card")
     row(ui, "F0157", "展开“示例数据（教学用）”", "每份示例一张卡片", cards.count() >= 3, f"{cards.count()} 张")
     if cards.count():
         c = cards.first
-        c.locator("summary").click()
+        if not c.evaluate("d => d.open"):
+            c.locator("summary").click()
         hbtn = c.get_by_role("button", name="数据体检")
         hbtn.click()
         got = wait_text(page.locator("#healthBox"), "体检完成", 30)
@@ -799,7 +815,7 @@ def test_memory_cap(ui):
         cap.inner_text()[:160] if cap.count() else "没有提醒", ui.shot("快满提醒"))
     # 用页面一份一份生成，直到被拒
     refused, evict_seen, msgs = None, [], []
-    for k in range(12):
+    for k in range(40):
         page.locator("#simName").fill(f"E2E-g1-上限-页面-{k}")
         page.locator("#simLen").fill("50")
         page.evaluate("() => { const m = document.getElementById('simDsMsg'); if (m) m.textContent = ''; }")
@@ -1087,7 +1103,9 @@ def test_struct_presets(ui):
     vars_in.fill("9")
     page.wait_for_timeout(800)
     pmsg = box.locator(".sv-main .msg").all_inner_texts()
-    row(ui, ["F0238", "H322"], "“作用的变量”填 9（只有 5 个变量）", "说清变量编号超出范围（中文），不露英文异常", any(re.search("超出|1–5|1-5|范围|不存在", t) for t in pmsg), f"{pmsg}")
+    pm_new = [t for t in pmsg if t.strip() and "已生成" not in t]
+    row(ui, ["F0238", "H322"], "“作用的变量”填 9（只有 5 个变量；框的标签写“从 1 起”）", "说清变量编号要在 1–5 之间（和标签一样从 1 数），中文，不露英文异常",
+        any(re.search("1–5|1-5|1 到 5", t) for t in pm_new) and not any("0 起算" in t for t in pm_new), f"{pm_new}")
     vars_in.fill("2")
     # 故障图示（F0237 / H008）
     gal = box.locator(".sv-fbtn")
