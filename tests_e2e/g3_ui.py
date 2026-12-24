@@ -229,6 +229,7 @@ def export_figure(ui, fig: Locator, fmts=("svg", "png", "pdf")) -> Dict[str, str
             btn = fig.get_by_role("button", name=re.compile(r"导出|Export"))
             reveal(btn.first)
             btn.first.scroll_into_view_if_needed()
+            ui.page.mouse.wheel(0, 200)   # 图在页面最底部时，菜单向下展开会出视口：先多滚一点
 
             def go_dl():
                 btn.first.click()

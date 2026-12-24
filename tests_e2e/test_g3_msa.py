@@ -104,10 +104,10 @@ def test_g3_msa_hotelling_pca(ui, items):
         items.check(not m_first or m_first.group(2) in ("行",) or "行" in txt[m_first.start():m_first.end() + 2], "H249",
                     "看“第一次报警”的写法", "写成“第 N 行”这样带单位", m_first.group(0) if m_first else "（解读里没写第一次报警）")
         top = table_by_head(out, "第一贡献变量") or []
-        lead = [r[2] for r in top[1:] if int(re.sub(r"\D", "", r[0]) or 0) > 400]
+        lead = [r[2] for r in top[1:]]
         share_x2 = sum(1 for v in lead if v == "x2") / max(1, len(lead))
-        items.check(share_x2 >= 0.6, ["F0803"], "看第 401 行以后报警点的“第一贡献变量”", "多数是 x2（数据里只有 x2 偏移）",
-                    f"x2 占 {share_x2:.0%}：{lead[:12]}")
+        items.check(len(lead) > 0 and share_x2 >= 0.6, ["F0803"], "看报警点表的“第一贡献变量”（参考段第 150–170 行和第 401 行以后都只有 x2 偏移）",
+                    "多数是 x2", f"x2 占 {share_x2:.0%}：{lead[:12]}")
         ex = export_figure(ui, fig_by_title(out, "Hotelling T² 控制图"))
         items.check(not any(ex.values()), "F0802", "“Hotelling T² 控制图”导出 SVG / PNG / PDF", "三个文件都对", str(ex))
         ex = export_figure(ui, fig_by_title(out, "各变量在报警点中的平均贡献份额"), fmts=("svg",))
@@ -365,7 +365,27 @@ def test_g3_msa_attr_linearity_type1_glm(ui, items):
                     "提醒样品太少、一致率区间很宽，不轻易评“很好”", (out.locator(".insight").first.inner_text() if out.locator(".insight").count() else txt)[:300])
         t.locator("#msaTord").select_option("1")
         msg, out = _run(t)
-        items.check(not is_err(msg) and "Kendall" in out.inner_text(), "F0783", "评级类型选“有序”", "另给 Kendall 系数",
+        mt = msg_text(msg)
+        items.check(is_err(msg) and "数字" in mt and no_raw_error(mt) is None, "F0783", "评级是文字（合格 / 不合格）时，评级类型选“有序”",
+                    "拦下并说明有序分析要数字评级", mt[:120] or out.inner_text()[:150])
+        # 数字评级（1–3 分）再选有序：应给 Kendall 系数
+        rng = np.random.default_rng(12)
+        rows = []
+        for s_ in range(10):
+            truth = 1 + s_ % 3
+            for who in ("张", "李", "王"):
+                for _ in range(2):
+                    v = truth if rng.random() > 0.15 else max(1, min(3, truth + (1 if rng.random() > 0.5 else -1)))
+                    rows.append([f"P{s_ + 1:02d}", who, v])
+        pth = D._write(DD / "g3_等级评定.csv", ["样品", "检验员", "评级"], rows)
+        import_csv(ui, pth, "G3-等级评定")
+        t = _page(ui, "attribute", "G3-等级评定")
+        select_by_text(t.locator("#msaTy"), col("评级"))
+        select_by_text(t.locator("#msaTs"), col("样品"))
+        select_by_text(t.locator("#msaTa"), col("检验员"))
+        t.locator("#msaTord").select_option("1")
+        msg, out = _run(t)
+        items.check(not is_err(msg) and "Kendall" in out.inner_text(), "F0783", "数字评级（1–3 分）的数据，评级类型选“有序”", "另给 Kendall 系数",
                     msg_text(msg)[:120] or out.inner_text()[:150])
         t.locator("#msaTord").select_option("0")
         fill(t.locator("#msaTconf"), "1.5")
@@ -465,8 +485,13 @@ def test_g3_msa_attr_linearity_type1_glm(ui, items):
             items.check(not ex["svg"], fid, f"“{ttl}”导出 SVG", "下载到 SVG", str(ex))
         tk = out.locator("summary", has_text="Tukey")
         if tk.count():
-            click(tk.first)
-            items.check(tk.first.locator("xpath=..").locator("table").first.is_visible(), "F0814", "点开“温度的 Tukey 两两比较”", "展开后有比较表", "")
+            det = tk.first.locator("xpath=ancestor::details[1]")
+            if not det.evaluate("d => d.open"):
+                click(tk.first)
+            ui.page.wait_for_timeout(300)
+            vis = det.locator("table").evaluate_all("ts => ts.filter(t => t.offsetParent !== null).length")
+            items.check(det.evaluate("d => d.open") and vis > 0, "F0814", "点开“温度的 Tukey 两两比较”", "展开后有比较表",
+                        f"折叠区 {'开' if det.evaluate('d => d.open') else '关'}，看得见的表 {vis} 张")
         else:
             items.bad("F0814", "找 Tukey 两两比较折叠区", "有", "没有")
         t.locator("#msaAint").select_option("none")

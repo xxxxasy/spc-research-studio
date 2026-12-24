@@ -149,7 +149,7 @@ def test_g3_cases_builtin_and_rerun(ui, items):
         foc = ui.page.evaluate("document.activeElement && document.activeElement.id")
         items.check(open_ and foc == "csRerun", ["F0710", "F0711", "H188"], "第一阶段改成 60，点“按这些设置重新分析”",
                     "重画后折叠框还开着，焦点回到“重新分析”按钮", f"折叠框 {'开' if open_ else '收起'}，焦点 {foc}")
-        items.check("前 60 个点估计控制限" in sm.inner_text(), ["F0709", "H186"], "看重新分析后的概要", "写“前 60 个点”（不是上一次的设置）",
+        items.check(re.search(r"前 60\s*个点估计控制限", sm.inner_text()) is not None, ["F0709", "H186"], "看重新分析后的概要", "写“前 60 个点”（不是上一次的设置）",
                     sm.inner_text()[:200])
         lim = _limits(t.locator("#caseChartOut"))
         ifig = next((f for f in lim if f["labels"].get("UCL")), None)
