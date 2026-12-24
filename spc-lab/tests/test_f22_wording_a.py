@@ -107,7 +107,10 @@ class ControlChartPage(unittest.TestCase):
         self.assertTrue(any("可以为负" in c for c in t["zh"]["cautions"]))
 
     def test_08_no_signal_is_not_proof(self):
-        t = _chart(dataset=_sample(MV3), chart="gv", columns=["temperature", "pressure", "flow"], size=5)["interpretation"]
+        # 离散度不变、没有超限的数据（g2-01 修正 |S| 限之后，MV3 上按 3σ 近似会有几次误报，另用一份没有信号的数据）
+        X = np.random.default_rng(3).normal(size=(100, 3))
+        dv = _add({"a": list(X[:, 0]), "b": list(X[:, 1]), "c": list(X[:, 2])})
+        t = _chart(dataset=dv, chart="gv", columns=["a", "b", "c"], size=5)["interpretation"]
         self.assertNotIn("统计受控状态", t["zh"]["headline"])
         self.assertIn("离散度没有失控信号", t["zh"]["headline"])
         rng = np.random.default_rng(1)
