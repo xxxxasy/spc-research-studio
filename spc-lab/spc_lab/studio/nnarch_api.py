@@ -22,6 +22,7 @@ from typing import Any, Dict, List, Optional
 
 import numpy as np
 
+from ..engine import jobctl
 from ..engine.calibrate import calibrate, default_target
 from ..engine.charts import ChartSpec
 from ..engine.metrics import summarize
@@ -31,8 +32,10 @@ from ..engine.simulate import PURPOSE, Records, make_rng, simulate_run_lengths
 from . import nnarch, nnarch_export
 from .api import InputError, _dataset, _num, parse_fault, parse_process, obj_field
 
-BUDGET = {"fast": {"n_cal": 300, "n_oc": 300, "seconds": 25.0, "epochs": 200},
-          "std": {"n_cal": 1000, "n_oc": 1000, "seconds": 90.0, "epochs": 1000}}
+# n_cal：校准控制限用的在控运行次数（独立验证再用同样多或两倍）。以前快速档实际只用 200 次、标准档 666 次，
+# 控制限自身的误差约 7% 和 4%（目标 370，换种子常得 340–410）；现在约 5%（粗估）和 1.8%。
+BUDGET = {"fast": {"n_cal": 400, "n_val": 800, "n_oc": 300, "seconds": 25.0, "epochs": 200},
+          "std": {"n_cal": 3000, "n_val": 6000, "n_oc": 1000, "seconds": 90.0, "epochs": 1000}}
 MAX_ROWS = 20000
 BOOT_PURPOSE = {"cal": 41, "val": 42}
 
@@ -158,6 +161,9 @@ def boot_records(lib, Xh: np.ndarray, n: int, horizon: int, rng: np.random.Gener
     runmax = np.full(n, -np.inf)
     reps, times, vals = [], [], []
     for t in range(1, horizon + 1):
+        if not t & 63:
+            jobctl.check()
+            jobctl.report(0.95 * (1.0 - alive.size / n))      # 按已经停下的序列比例报进度
         if t > 1:
             jump = rng.random(alive.size) < 1.0 / block
             idx = np.where(jump, rng.integers(m, size=alive.size), (idx + 1) % m)
@@ -179,12 +185,13 @@ def boot_records(lib, Xh: np.ndarray, n: int, horizon: int, rng: np.random.Gener
     return Records(cat(reps, np.int64), cat(times, np.int64), cat(vals, float), n, horizon, h_stop)
 
 
-def boot_calibrate(lib, Xh: np.ndarray, target: float, n: int, seed: int) -> Dict[str, Any]:
+def boot_calibrate(lib, Xh: np.ndarray, target: float, n: int, seed: int, n_val: Optional[int] = None) -> Dict[str, Any]:
     horizon = int(min(max(20 * target, 2000), 40000))
     block = max(2.0 * lib.buf_len, Xh.shape[0] ** (1 / 3))
     h_hi = max(float(lib.h_hi), 1e-6)
     for _ in range(14):
-        rec = boot_records(lib, Xh, n, horizon, make_rng(seed, BOOT_PURPOSE["cal"]), h_hi, block)
+        with jobctl.scope(0.2, 0.6):
+            rec = boot_records(lib, Xh, n, horizon, make_rng(seed, BOOT_PURPOSE["cal"]), h_hi, block)
         if rec.arl(h_hi) >= target:
             break
         h_hi *= 1.4
@@ -201,10 +208,11 @@ def boot_calibrate(lib, Xh: np.ndarray, target: float, n: int, seed: int) -> Dic
             break
     h = hi
     cal = summarize(rec.run_lengths(h))
-    val_rec = boot_records(lib, Xh, n, horizon, make_rng(seed, BOOT_PURPOSE["val"]), h * 1.000001, block)
+    with jobctl.scope(0.6, 1.0):
+        val_rec = boot_records(lib, Xh, n_val or n, horizon, make_rng(seed, BOOT_PURPOSE["val"]), h * 1.000001, block)
     val = summarize(val_rec.run_lengths(h))
     return {"method": "stationary_bootstrap", "h": h, "arl0": val["restricted_mean"], "arl0_se": val["mcse"],
-            "censored": val["censored"], "calibration_arl0": cal["restricted_mean"], "n_runs": n, "horizon": horizon,
+            "censored": val["censored"], "calibration_arl0": cal["restricted_mean"], "n_runs": n, "n_val": n_val or n, "horizon": horizon,
             "block": round(block, 2), "target": target}
 
 
@@ -233,6 +241,12 @@ def train_api(req: Dict[str, Any]) -> Dict[str, Any]:
             "EWMA smoothing (λ < 1) or an autoencoder." if en else
             "一步预测网络会逐渐“跟上”持续的偏移（预测恢复，和自相关数据的残差图一样），报警主要集中在偏移刚开始的几个点；"
             "针对持续偏移可把 EWMA 平滑 λ 设得小于 1，或改用自编码器。")
+    if budget is BUDGET["fast"]:
+        out["calibration"]["rough"] = True
+        out["interpretation"]["cautions"].insert(0, (
+            f"Quick estimate: the limit was calibrated on only {budget['n_cal']} runs, so its in-control ARL may be off by about 5–10%. "
+            "Use Standard before comparing or reporting." if en else
+            f"这是快速估计（粗估）：控制限只用 {budget['n_cal']} 次运行校准，实际在控 ARL 可能差 5%–10%；要比较或写进论文，请改用“标准”。"))
     out["seed"] = seed
     return out
 
@@ -250,8 +264,10 @@ def _train_simulated(req, arch, params, budget, lang):
     except ValueError as e:
         raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
     tol = max(1.0, 0.05 * target)
-    cal = calibrate(process, spec, target, tolerance=tol, method="mc_bisect", seed=params["seed"],
-                    n_runs=budget["n_cal"], max_runs=2 * budget["n_cal"])
+    jobctl.report(0.15, "网络训练好了，正在校准控制限")
+    with jobctl.scope(0.15, 0.9):
+        cal = calibrate(process, spec, target, tolerance=tol, method="mc_bisect", seed=params["seed"],
+                        n_runs=budget["n_cal"], max_runs=3 * budget["n_cal"])
     h = float(cal["h"])
     fdict = dict(obj_field(req, "fault", "故障设置") or {"type": "mean_shift", "delta": 2.0, "tau": 101})
     fault = parse_fault(fdict, process=process)
@@ -324,7 +340,7 @@ def _train_dataset(req, arch, params, budget, lang):
         lib = get_chart("nn_custom", dict(params)).fit(X[:m1])
     except ValueError as e:
         raise InputError(str(e), field=getattr(e, "field", None))  # 里面已带字段名的报错别丢了字段名
-    cal = boot_calibrate(lib, X[m1:phase1], target, budget["n_cal"], params["seed"])
+    cal = boot_calibrate(lib, X[m1:phase1], target, budget["n_cal"], params["seed"], budget["n_val"])
     h = float(cal["h"])
     stat = _stat_path(lib, X)
     alarms = [int(i) + 1 for i in np.flatnonzero(stat > h)]
@@ -335,7 +351,7 @@ def _train_dataset(req, arch, params, budget, lang):
             "calibration": {**{k: (_r(v, 6) if isinstance(v, float) else v) for k, v in cal.items()},
                             "train_rows": m1, "holdout_rows": hold,
                             "note": (f"第一阶段 {phase1} 行：前 {m1} 行训练网络，后 {hold} 行用平稳自助法（平均块长 {cal['block']}）生成 "
-                                     f"{cal['n_runs']} 条在控序列校准控制限，另一批自助序列独立验证。")},
+                                     f"{cal['n_runs']} 条在控序列校准控制限，另一批自助序列（{cal['n_val']} 条）独立验证。")},
             "path": {"stat": [_r(v) for v in stat], "h": _r(h, 6), "tau": phase1 + 1 if phase1 < n else None,
                      "phase1": phase1, "train_rows": m1, "alarms": alarms[:500], "first_alarm": first,
                      "delay": (first - phase1) if first else None, "holdout_alarm_rate": _r(len(hold_alarms) / max(hold, 1), 4),

@@ -35,9 +35,10 @@ def max_work() -> float:
 def estimate_work(process, charts: Sequence[Any], deltas: Sequence[float], target: float, st: Dict[str, Any],
                   precision: str) -> Dict[str, Any]:
     """粗估估计参数模式的计算量（只用来设上限和提示，不追求准确）。
-    模拟途径：B 份估计 × K 条路径 × 每条约 目标 ARL₀ 步 × 子组大小 n × 变量个数，再乘遍数
-    （校准 1 遍 + 在控 1 遍 + 调整限 1 遍 + 每个失控偏移约半遍）；逐份循环再乘 10（每份单独建图）；
-    精确途径几乎不花时间，只有自助法调整限按 B × 自助次数 × m·n 计。"""
+    模拟途径：（B 份估计 × K 条路径 × (在控 1 遍 + GICP 调整限 2 遍 + 每个失控偏移约半遍)
+    + 求平均用的 N 条路径 × (校准、在控各 1 遍 + AARL 调整限 1.5 遍)）× 每条约 目标 ARL₀ 步 × 子组大小 n × 变量个数；
+    机器学习图、本机插件逐份建图，再乘 10；PCA 图已向量化，按模拟途径计；
+    精确途径每张图几秒，只有自助法调整限按 B × 自助次数 × m·n 计。"""
     pre = dict(estimated.PRECISION[precision])
     B, K, n, m = pre["reps"], pre["inner"], st["n"], st["m"]
     n_oc = sum(1 for d in deltas if d != 0)
@@ -45,13 +46,16 @@ def estimate_work(process, charts: Sequence[Any], deltas: Sequence[float], targe
     total, per = 0.0, []
     for c in charts:
         route, _ = estimated.route_for(process, c, n)
-        adjust = 1.0 if st["limits"] in ("aarl", "gicp") else 0.0
-        if route == "stack":
-            w = B * K * n * target * dim * (2.0 + adjust + 0.5 * n_oc)
+        step = n * target * dim
+        if route == "stack" or (route == "loop" and c.method == "pca"):
+            w = step * (B * K * (1.0 + (2.0 if st["limits"] == "gicp" else 0.0) + 0.5 * n_oc)
+                        + pre["paths"] * (2.0 + (1.5 if st["limits"] == "aarl" else 0.0)))
         elif route == "loop":
-            w = min(B, pre["ml_reps"]) * K * n * target * dim * (1.0 + adjust + 0.5 * n_oc) * 10.0
+            ml = c.type == "library" and c.library_chart().family == "ml"
+            size = min(B, pre["ml_reps"]) * K if ml else pre["loop"][0] * pre["loop"][1]
+            w = size * step * (1.0 + (1.5 if st["limits"] == "aarl" and not ml else 0.0) + 0.5 * n_oc) * 10.0
         elif route == "exact":
-            w = B * pre["boot"] * m * n * 0.1 if st["limits"] == "bootstrap" else B * 200.0
+            w = B * pre["boot"] * m * n * 0.1 if st["limits"] == "bootstrap" else 3e7
         else:
             w = 0.0
         per.append(w)
@@ -164,7 +168,7 @@ def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
     faults = [parse_fault(dict(fault_req, tau=1), d, process=process) for d in deltas]
     extra = {k: v for k, v in faults[0].to_dict().items() if k in FAULT_EXTRA_FIELDS or k == "drift_period"}
     target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
-    precision = req.get("precision", "fast")
+    precision = req.get("precision", "std")
     if not is_key(precision) or precision not in estimated.PRECISION:
         raise InputError("精度须为“快速”“标准”或“精细”", field="precision")
     st = _settings(req, process.dim)
@@ -175,7 +179,7 @@ def arl_estimated(req: Dict[str, Any]) -> Dict[str, Any]:
     # 故障起点 τ（第 τ 个观测起失控）：τ = 1 时是零态 ARL₁；τ > 1 时前 τ − 1 个观测在控，失控结果是条件检测延迟 CED
     tau_fault = _num(fault_req, "tau", 1, 1, 2000, int) if isinstance(fault_req, dict) else 1
     out = estimated.evaluate(process, charts, [f.delta for f in faults], target, st, seed, precision,
-                             fault_type=ftype, fault_extra=extra, labels=names, tau=tau_fault - 1, report=True)
+                             fault_type=ftype, fault_extra=extra, labels=names, tau=tau_fault - 1)
     out["tau_fault"] = tau_fault
     en_of = dict(zip(names, [_display(c, en=True) for c in charts]))
     for row in list(out.get("results") or []) + list(out.get("failed") or []):
@@ -203,7 +207,7 @@ def phase1_size(req: Dict[str, Any]) -> Dict[str, Any]:
     st = _settings(req, process.dim)
     crit = req.get("criterion", "sdarl")
     level = _num(req, "level", 0.1, 0.01, 1.0)
-    precision = req.get("precision", "fast")
+    precision = req.get("precision", "std")
     if not is_key(precision) or precision not in estimated.PRECISION:
         raise InputError("精度须为“快速”“标准”或“精细”", field="precision")
     try:

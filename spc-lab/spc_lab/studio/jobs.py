@@ -80,6 +80,9 @@ def _kind_fn(kind: str) -> Optional[Callable[[Dict[str, Any]], Dict[str, Any]]]:
     if kind == "ml_monitor":
         from .ml_api import ml_monitor
         return ml_monitor
+    if kind == "nn_train":
+        from .nnarch_api import train_api
+        return train_api
     return EXTRA_KINDS.get(kind)
 
 
@@ -227,7 +230,7 @@ def start(req: Dict[str, Any]) -> Dict[str, Any]:
     if fn is None:
         raise _input_error("任务种类须为 sweep（偏移扫描）、arl（ARL 评价）、arl_estimated（估计参数下的 ARL）、"
                            "phase1_size（第一阶段样本量建议）、path（单路径演示）、optimize（优化设计）、"
-                           "compare（多图对比）、nonnormal（非正态能力）或 ml_monitor（机器学习监控）")
+                           "compare（多图对比）、nonnormal（非正态能力）、ml_monitor（机器学习监控）或 nn_train（神经网络训练与校准）")
     payload = req.get("payload")
     if not isinstance(payload, dict):
         raise _input_error("任务的计算设置格式不对，请刷新页面后再试")
