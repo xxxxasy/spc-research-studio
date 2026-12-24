@@ -536,6 +536,7 @@ function applyField(e, s, mapping, fire) {
     const v = s.ds ? (mapping[s.v] || s.v) : s.v;
     if (e.tagName === "SELECT" && ![...e.options].some(o => o.value === v)) return;
     e.value = v;
+    if (s.ds) e.dataset.picked = "1";   // 项目里存的数据集：那一页第一次打开时不再换成示例数据
   }
   if (fire) e.dispatchEvent(new Event(e.tagName === "SELECT" || e.type === "checkbox" ? "change" : "input", { bubbles: true }));
 }

@@ -71,6 +71,47 @@ class GeneratorWords(unittest.TestCase):
         self.assertAlmostEqual(d[149], 2.0, places=6)          # 第 150 行 = τ 起第 50 行
 
 
+class PaperFillSays(unittest.TestCase):
+    def test_every_fill_button_reports_saved(self):
+        import re
+        src = (S / "paper.js").read_text(encoding="utf-8")
+        calls = re.findall(r"await insertFilled\((.*)\);", src)
+        self.assertEqual(len(calls), 5)
+        for c in calls:
+            self.assertRegex(c, r", m(, skipNote)?(\); \}.*)?$|, m$", c)   # 都把提示框传进去：填完写“已保存”
+
+
+@unittest.skipUnless(shutil.which("node"), "需要 node")
+class ChosenDatasetStays(unittest.TestCase):
+    """“用它分析”和打开项目指定的数据集，不能在那一页第一次打开时被换成示例数据。"""
+
+    def test_use_dataset_marks_and_pages_respect_it(self):
+        js = (S / "data.js").read_text(encoding="utf-8")
+        part = js[js.index("function useDataset("):js.index("// 本页的“数据体检”：选中")]
+        out = json.loads(subprocess.run(["node", "-e", """
+class Event { constructor(t) { this.type = t; } }
+const sel = { dataset: { ds: "1" }, options: [{ value: "d1" }, { value: "d8" }], value: "d1", dispatchEvent() {} };
+const document = { getElementById: () => ({ querySelectorAll: () => [sel] }) };
+let went = ""; const goPage = p => { went = p; };
+""" + part + """
+useDataset("d8", "msa"); console.log(JSON.stringify([sel.value, sel.dataset.picked, went]));
+"""], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(out, ["d8", "1", "msa"])
+        for f, i in (("msa.js", "msaDs"), ("alarm.js", "alDs"), ("forecast.js", "fcDs")):
+            self.assertIn(f'|| $("{i}").dataset.picked) return;', (S / f).read_text(encoding="utf-8"))
+        self.assertIn('if (s.ds) e.dataset.picked = "1";', (S / "report.js").read_text(encoding="utf-8"))
+
+
+class AiStepTitlesInEnglish(unittest.TestCase):
+    def test_every_tool_title_has_english(self):
+        import re
+        from spc_lab.studio import assistant
+        texts = "".join((S / f).read_text(encoding="utf-8") for f in ("i18n.js", "i18n_more.js"))
+        missing = [t for t in set(assistant.TOOL_TITLES.values()) if re.search(r"[\u4e00-\u9fff]", t)
+                   and f'"{t}": "' not in texts and f'["{t}", "' not in texts]
+        self.assertEqual(missing, [])
+
+
 class RetryOnlyWhenPossible(unittest.TestCase):
     def test_public_item_says_whether_retry_works(self):
         from spc_lab.studio.knowledge import ingest

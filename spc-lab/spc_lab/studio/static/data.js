@@ -425,6 +425,7 @@ function useDataset(id, page) {
   if (page === "health") { dpHealth(id); return; }
   const sec = document.getElementById("tab-" + page);
   (sec ? sec.querySelectorAll("select[data-ds]") : []).forEach(sel => {
+    if ([...sel.options].some(o => o.value === id)) sel.dataset.picked = "1";   // 用户指定过：那一页第一次打开时不再换成示例数据
     if ([...sel.options].some(o => o.value === id) && sel.value !== id) { sel.value = id; sel.dispatchEvent(new Event("change", { bubbles: true })); }
   });
   goPage(page);

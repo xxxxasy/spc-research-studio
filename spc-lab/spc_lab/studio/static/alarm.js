@@ -291,7 +291,7 @@ function alInit() {
   $("alAlarm").addEventListener("input", () => { if ($("alAlarm").value) $("alAfter").value = ""; });
   $("alRun").onclick = alRun;
   document.addEventListener("pageshown", e => {
-    if (e.detail.name !== "alarm" || !e.detail.first) return;
+    if (e.detail.name !== "alarm" || !e.detail.first || $("alDs").dataset.picked) return;
     const d = DATASETS.find(x => /历史故障/.test(x.name));
     if (d) { $("alDs").value = d.id; $("alDs").dispatchEvent(new Event("change", { bubbles: true })); }
   });

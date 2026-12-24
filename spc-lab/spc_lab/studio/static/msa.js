@@ -514,7 +514,7 @@ function msaInit() {
   $("msaRun").onclick = msaRun;
   msaShow();
   document.addEventListener("pageshown", e => {
-    if (e.detail.name !== "msa" || !e.detail.first) return;
+    if (e.detail.name !== "msa" || !e.detail.first || $("msaDs").dataset.picked) return;
     const d = DATASETS.find(x => /三变量/.test(x.name));
     if (d) { $("msaDs").value = d.id; $("msaDs").dispatchEvent(new Event("change", { bubbles: true })); }
   });

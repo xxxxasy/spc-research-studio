@@ -186,17 +186,21 @@ const AITEST_TEXT = {
 };
 const aiT = (k) => AITEST_TEXT[k][expEn() ? 1 : 0];
 
+const AITEST_LAST = new Map();   // 输出框 -> 最近一次结果：换语言时按新语言重写
+function aiTestShow(out, r) {
+  const color = r.status === "ok" ? "var(--success-text)" : (r.status === "not_configured" ? "var(--warning)" : "var(--danger-text)");
+  out.style.color = color;
+  const head = aiT(r.status in AITEST_TEXT ? r.status : "error");
+  let detail = String(r.message || "").replace(/^(已连接|未配置|出错)[:：]\s*/, "");
+  if (expEn() && r.status === "ok") detail = `${tr(r.provider_label || r.provider)}, ${r.latency_ms} ms`;
+  out.textContent = detail ? `${head}：${detail}` : head;
+  out.title = r.message || "";
+}
 async function aiTestRun(btn, out) {
-  btn.disabled = true; out.textContent = aiT("busy"); out.style.color = "";
+  AITEST_LAST.delete(out); btn.disabled = true; out.textContent = aiT("busy"); out.style.color = "";
   try {
     const r = await post("/api/ai/test", {});
-    const color = r.status === "ok" ? "var(--success-text)" : (r.status === "not_configured" ? "var(--warning)" : "var(--danger-text)");
-    out.style.color = color;
-    const head = aiT(r.status in AITEST_TEXT ? r.status : "error");
-    let detail = String(r.message || "").replace(/^(已连接|未配置|出错)[:：]\s*/, "");
-    if (expEn() && r.status === "ok") detail = `${r.provider_label || r.provider}, ${r.latency_ms} ms`;
-    out.textContent = detail ? `${head}：${detail}` : head;
-    out.title = r.message || "";
+    AITEST_LAST.set(out, r); aiTestShow(out, r);
   } catch (e) {
     out.style.color = "var(--danger-text)"; out.textContent = `${aiT("error")}：${e.message}`;
   } finally { btn.disabled = false; }
@@ -224,6 +228,7 @@ function aiTestInsert() {
 }
 function aiTestRelabel() {
   document.querySelectorAll(".aitest button").forEach(b => { b.textContent = aiT("btn"); });
+  AITEST_LAST.forEach((r, out) => aiTestShow(out, r));
 }
 
 function explainersInit() {
