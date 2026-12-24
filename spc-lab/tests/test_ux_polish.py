@@ -412,6 +412,14 @@ console.log(JSON.stringify({ first, second }));
 """)
         self.assertEqual(out, {"first": [None, "page", None], "second": [None, None, "page"]})
 
+    def test_every_page_listed_in_nav_without_extra_clicks(self):
+        """左侧目录默认全部展开，不把页面藏进“更多”：点一下就能到任何一页"""
+        read = lambda n: (STATIC / n).read_text(encoding="utf-8")
+        self.assertIn("navSetOpen(mod, !closed[mod.dataset.mod]);", read("common.js"))
+        for f in ("ux.js", "ux.css", "plates.css"):
+            self.assertNotIn("navextra", read(f))
+            self.assertNotIn("navmore", read(f))
+
 
 if __name__ == "__main__":
     unittest.main()

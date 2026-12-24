@@ -239,27 +239,10 @@ function uxTopbar() {
 }
 
 // ---------------------------------------------------------------- A2 侧栏精简
-// 每个模块只露常用的几页，其余收进“更多”（当前页总是显示）；工具箱改成侧栏底部的一排图标。
-const UX_NAV_MORE = { method: ["knowledge", "opt"], empirical: ["msa", "forecast"], export: ["diagram"] };
-const UX_NAVMORE_KEY = "spc-nav-more";
+// 每个模块的页面全部直接列出来（原来有 5 页收在“更多”里，找不到）；工具箱改成侧栏底部的一排。
 function uxNav() {
   const nav = document.getElementById("mainNav"); if (!nav || nav.dataset.uxslim) return;
   nav.dataset.uxslim = "1";
-  const openMore = lsGet(UX_NAVMORE_KEY, {});
-  Object.keys(UX_NAV_MORE).forEach(mid => {
-    const mod = nav.querySelector(`.navmod[data-mod="${mid}"]`); if (!mod) return;
-    const body = mod.querySelector(".modbody"); if (!body) return;
-    const extras = UX_NAV_MORE[mid].map(p => body.querySelector(`button[data-tab="${p}"]`)).filter(Boolean);
-    if (!extras.length) return;
-    extras.forEach(b => b.classList.add("navextra"));
-    const more = el("button", { type: "button", class: "navmore", "aria-expanded": "false" });
-    const setMore = (open) => {
-      mod.classList.toggle("moreopen", open); more.setAttribute("aria-expanded", open ? "true" : "false");
-      more.innerHTML = ""; more.append(el("span", {}, open ? "收起" : "更多"), el("span", { class: "cnt" }, open ? "" : "（" + extras.length + "）"));
-    };
-    more.onclick = () => { const open = !mod.classList.contains("moreopen"); setMore(open); const st = lsGet(UX_NAVMORE_KEY, {}); st[mid] = open; lsSet(UX_NAVMORE_KEY, st); };
-    body.append(more); setMore(!!openMore[mid]);
-  });
   // 工具箱 → 底部图标行（每个图标下面有两三个字的名字）
   const tools = nav.querySelector('.navmod[data-mod="tools"]');
   const side = document.querySelector(".sidebar"), foot = side && side.querySelector(".sidefoot");

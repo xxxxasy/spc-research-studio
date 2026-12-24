@@ -136,7 +136,7 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
   const pre = tau ? markers.find(t => t >= 1 && t < tau && t <= n) : undefined, lblT = s => (typeof tr === "function" ? tr(s) : s), bnd = [L, T, W - L - R, H - T - B];
   if (a0 && typeof FigStyle !== "undefined" && Number.isFinite(series[a0 - 1])) {
     if (pre && pre !== a0 && Number.isFinite(series[pre - 1])) FigStyle.annotate(svg, X(pre - 1), Y(series[pre - 1]), lblT("故障前误报") + ` t=${pre}`, { bounds: bnd, color: "var(--fs-text)", anchor: "end" });
-    FigStyle.annotate(svg, X(a0 - 1), Y(series[a0 - 1]), lblT(pre ? (pre === a0 ? "故障前误报" : "故障后首次报警") : "首次报警") + ` t=${a0}`, { bounds: bnd, anchor: pre && pre !== a0 ? "start" : undefined, ty: pre && pre !== a0 ? T + 26 : undefined });
+    FigStyle.annotate(svg, X(a0 - 1), Y(series[a0 - 1]), lblT(pre ? (pre === a0 ? "故障前误报" : "故障后首次报警") : "首次报警") + ` t=${a0}`, { bounds: bnd, anchor: tau && a0 >= tau && X(a0 - 1) < W - R - 130 ? "start" : undefined, ty: tau ? T + 26 : T + 13 });
   }
   // 悬停十字线和数值提示用（ux.js 读取；不进导出文件）
   svg._hv = { n, X, Y, top: T, bottom: H - B, left: L, right: W - R, xLabel: i => i + 1, flagged: new Map(markers.map(t => [t - 1, ["报警"]])),
@@ -172,7 +172,7 @@ function table(headers, rows, opts = {}) {
   // headers: 文字数组；rows: 二维数组（元素可为文字、数字或 DOM 节点）
   // opts.wrap：要换行显示的列（下标数组，或 true 表示全部列）——长文字（说明、变量列表）不再把整张表撑宽
   const wrapCol = (i) => opts.wrap === true || (Array.isArray(opts.wrap) && opts.wrap.includes(i));
-  const t = el("table"), hr = el("tr");
+  const t = el("table", headers.length > 7 ? { class: "many" } : {}), hr = el("tr");   // 列多：表头换行、列距收紧，少出横向滚动
   headers.forEach((h, i) => hr.append(el("th", { class: i < (opts.left ?? 1) ? "left" : "" }, h)));
   t.append(hr);
   rows.forEach(r => {
@@ -436,9 +436,12 @@ function navSetOpen(mod, open) {
 function navInit() {
   const closed = lsGet(NAV_KEY, {});
   document.querySelectorAll(".navmod").forEach(mod => {
-    navSetOpen(mod, closed[mod.dataset.mod] === false);   // 默认收起，只展开当前页所在的模块；自己点开过的保持展开
+    navSetOpen(mod, !closed[mod.dataset.mod]);   // 默认全部展开：每一页都看得见、点一下就到；自己收起过的保持收起
     const h = mod.querySelector(".modhead");
     if (h) h.onclick = () => {
+      // 窄窗口里目录排成一行行的词，只展开当前模块：点模块名直接去它的第一页
+      const first = mod.querySelector(".modbody button[data-tab]");
+      if (window.innerWidth <= 760 && !mod.classList.contains("cur") && first) { first.click(); return; }
       const open = mod.classList.contains("collapsed");
       navSetOpen(mod, open);
       const st = lsGet(NAV_KEY, {}); st[mod.dataset.mod] = !open; lsSet(NAV_KEY, st);
@@ -446,11 +449,11 @@ function navInit() {
   });
 }
 function navMark(name) {
-  const m = moduleOf(name), keep = lsGet(NAV_KEY, {});
+  const m = moduleOf(name);
   document.querySelectorAll(".navmod").forEach(mod => {
     const cur = !!m && mod.dataset.mod === m.id;
     mod.classList.toggle("cur", cur);
-    if (cur) navSetOpen(mod, true); else if (keep[mod.dataset.mod] !== false) navSetOpen(mod, false);
+    if (cur) navSetOpen(mod, true);
   });
 }
 

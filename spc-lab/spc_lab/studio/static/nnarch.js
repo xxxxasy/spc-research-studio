@@ -672,7 +672,7 @@ async function nnTrain() {
   NN.busy = false; btn.disabled = !NN.info || !NN.info.ok;
 }
 function nnLossPlot(tr_) {
-  const W = 760, H = 200, L = 52, R = 110, Tp = 12, B = 28;
+  const W = 760, H = 212, L = 52, R = 110, Tp = 12, B = 40;
   const a = tr_.loss.filter(Number.isFinite), b = (tr_.val_loss || []).filter(Number.isFinite);
   const all = a.concat(b); if (!all.length) return null;
   const n = Math.max(tr_.loss.length, (tr_.val_loss || []).length);
@@ -685,11 +685,12 @@ function nnLossPlot(tr_) {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
     const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = s; svg.append(t);
   });
-  [1, Math.round(n / 2), n].forEach(i => { if (i < 1) return; const t = svgEl("text", { x: X(i - 1), y: H - 9, "text-anchor": "middle" }); t.textContent = i; svg.append(t); });
-  const xl = svgEl("text", { x: (L + W - R) / 2, y: H - 0, "text-anchor": "middle" }); xl.textContent = T("训练轮数"); svg.append(xl);
+  [1, Math.round(n / 2), n].forEach(i => { if (i < 1) return; const t = svgEl("text", { x: X(i - 1), y: H - B + 16, "text-anchor": "middle" }); t.textContent = i; svg.append(t); });
+  const xl = svgEl("text", { x: (L + W - R) / 2, y: H - 5, "text-anchor": "middle" }); xl.textContent = T("训练轮数"); svg.append(xl);
   if (tr_.best_epoch >= 1 && tr_.best_epoch <= n) {
     svg.append(svgEl("line", { x1: X(tr_.best_epoch - 1), x2: X(tr_.best_epoch - 1), y1: Tp, y2: H - B, stroke: "var(--orange)", "stroke-dasharray": "4 3" }));
-    const t = svgEl("text", { x: X(tr_.best_epoch - 1) + 4, y: Tp + 12, class: "lbl", fill: "var(--orange)" }); t.textContent = nnFill(T("最好：第 {k} 轮"), { k: tr_.best_epoch }); svg.append(t);
+    const late = tr_.best_epoch > 0.6 * n;   // 最好的一轮靠右时标签放虚线左边，不和图例叠在一起
+    const t = svgEl("text", { x: X(tr_.best_epoch - 1) + (late ? -5 : 4), y: Tp + 12, "text-anchor": late ? "end" : "start", class: "lbl", fill: "var(--orange)" }); t.textContent = nnFill(T("最好：第 {k} 轮"), { k: tr_.best_epoch }); svg.append(t);
   }
   const line = (vals, col, name, k) => {
     const pts = vals.map((v, i) => Number.isFinite(v) ? `${X(i).toFixed(1)},${Y(v).toFixed(1)}` : null).filter(Boolean);
@@ -707,14 +708,18 @@ function nnRenderResult() {
   const r = NN.result; if (!r) return;
   if (NN.resultArch !== JSON.stringify(NN.arch)) box.append(el("p", { class: "hint" }, T("（结构在训练后改过：下面是改之前那个结构的结果，重新训练可更新。）")));
   const I = r.interpretation || {};
-  if (I.headline) { const hp = el("p"); hp.append(el("b", {}, I.headline)); box.append(hp); }
+  if (I.headline) box.append(el("p", { class: "nn-headline" }, I.headline));
+  const t = r.train, c = r.calibration, p = r.path;
+  // 先图后字：监控图和损失曲线放在结论下面，解读和数值表在后
+  const mon = linePlot(p.stat, { h: p.h, tau: p.tau || undefined, markers: p.alarms || [], color: color(0), height: 200 }), lp = nnLossPlot(t);
+  box.append(figure(r.source === "dataset" ? T("监控图（虚线左边是第一阶段）") : T("监控图（演示路径）"), mon));
+  if (lp) box.append(figure(T("损失曲线（标准化数据上的均方误差）"), lp));
   const fl = el("ul", { class: "nn-list" }); (I.findings || []).filter(f => f !== I.headline).forEach(f => fl.append(el("li", {}, f)));
   if (fl.children.length) { box.append(el("h4", {}, T("结果解读"))); box.append(fl); }
   if ((I.cautions || []).length) {
     const cl = el("ul", { class: "nn-list" }); I.cautions.forEach(f => cl.append(el("li", { class: "hint" }, f)));
     box.append(el("h4", {}, T("注意"))); box.append(cl);
   }
-  const t = r.train, c = r.calibration, p = r.path;
   const rows = [[T("参数个数"), Number(t.n_params).toLocaleString()], [T("训练 / 验证窗口"), `${t.n_train} / ${t.n_val}`],
     [T("训练轮数（最好的一轮）"), `${t.epochs_run}（${t.best_epoch}）`], [T("用时"), `${fmt(t.seconds, 2)} s`],
     [T("训练集上统计量的均值"), fmt(t.train_stat_mean, 3)],
@@ -725,11 +730,6 @@ function nnRenderResult() {
   if (r.source === "dataset" && p.holdout_alarm_rate !== null) rows.push([T("第一阶段留出部分报警率"), (100 * p.holdout_alarm_rate).toFixed(2) + "%"]);
   box.append(table([T("项目"), T("数值")], rows));
   if (c.note) box.append(el("p", { class: "hint" }, c.note));
-  const lp = nnLossPlot(t);
-  if (lp) box.append(figure(T("损失曲线（标准化数据上的均方误差）"), lp));
-  const tau = r.source === "dataset" ? (p.tau || undefined) : (p.tau || undefined);
-  const mon = linePlot(p.stat, { h: p.h, tau, markers: p.alarms || [], color: color(0), height: 200 });
-  box.append(figure(r.source === "dataset" ? T("监控图（虚线左边是第一阶段）") : T("监控图（演示路径）"), mon));
   if (p.contributions && p.contributions.length) {
     box.append(el("h4", {}, T("首次报警时各变量的贡献")));
     box.append(table([T("变量"), T("占比")], p.contributions.map(d => [d.var, (100 * d.share).toFixed(1) + "%"])));

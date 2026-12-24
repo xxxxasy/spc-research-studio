@@ -1271,8 +1271,16 @@ function trEn(text) {
   if (!/[一-鿿]/.test(key)) return text;
   if (I18N_DICT[key] !== undefined) return text.replace(key, I18N_DICT[key]);
   for (const [re, fn] of I18N_RULES) { const m = key.match(re); if (m) return text.replace(key, fn(m)); }
+  // 英文句子里夹着方法名、示例数据名（先用英文算出句子，名字还是中文）：只换名字和全角括号
+  if (/[A-Za-z]{2,}/.test(key)) {
+    let out = text;
+    for (const k of I18N_NAMES) if (out.includes(k) && I18N_DICT[k]) out = out.split(k).join(I18N_DICT[k]);
+    if (out !== text && ((key.match(/[A-Za-z]{2,}/g) || []).length >= 6 || !/[一-鿿]/.test(out))) return out.replace(/ ?（/g, " (").replace(/）/g, ")").replace(/。/g, ". ").replace(/，/g, ", ");
+  }
   return text;
 }
+const I18N_NAMES = ["贝叶斯优化 (GP + EI）", "Shewhart 单值/均值图", "贝叶斯优化（GP + EI）", "网格搜索（对照）", "遗传算法", "粒子群算法", "模拟退火", "可解释性设计", "内置：光刻线宽（NIST 实测）", "内置：晶圆缺陷数（NIST 实测）",
+  "内置：标准电阻 5 年漂移（NIST 实测）", "原文事实、作者报告、推导/分析、研究建议、待验证"];
 
 const I18N_ORIG = new WeakMap();      // 文字节点 → 中文原文
 const I18N_SKIP = "script,style,textarea,[data-noi18n],.bubble,.aitext";
@@ -2670,7 +2678,7 @@ Object.assign(I18N_DICT, {
 });
 
 // ---------------------------------------------------------------- 先算出结果再切到英文：结果上方的“本结果：…”逐段翻译
-I18N_RULES.push([/^本结果：(.+)$/s, m => "This result: " + m[1].split(" · ").map(i18nSeg).join(" · ")]);
+I18N_RULES.push([/^(?:本结果：|This result: )(.+)$/s, m => "This result: " + m[1].split(" · ").map(i18nSeg).join(" · ")]);
 function i18nSeg(s) {
   const W = { "故障": "fault", "第一阶段": "Phase I", "子组列": "subgroups by", "分组 / 子组列": "by", "零件 / 品种列": "part", "操作员列": "operator", "检验员列": "appraiser",
     "样品列": "sample", "参考值列": "reference", "标准值列": "standard", "标签列": "label", "样本量列": "size column", "频数列": "count column", "故障变量列": "cause column",
@@ -2678,6 +2686,8 @@ function i18nSeg(s) {
     "测量值": "measurement", "零件": "part", "操作员": "operator", "评级": "rating", "样品": "sample", "检验员": "appraiser", "标准": "standard", "参考值": "reference", "响应": "response", "因子": "factors", "预算": "budget" };
   const t = trEn(s); if (t !== s) return t;
   let m;
+  if ((m = s.match(/^预测 (\d+) 期$/))) return `${m[1]} periods ahead`;
+  if ((m = s.match(/^区间水平 (.+)$/))) return `interval level ${m[1]}`;
   if ((m = s.match(/^(\d+) 个控制图$/))) return `${m[1]} chart(s)`;
   if ((m = s.match(/^(\d+) 维(.*)$/))) return `${m[1]}-variable${m[2]}`;
   if ((m = s.match(/^单变量(.*)$/))) return "univariate" + m[1];
@@ -2752,4 +2762,59 @@ I18N_RULES.push(
   [/^([+−-]?[\d.]+ ± [\d.]+)（(显著|不显著)）$/, m => `${m[1]} (${m[2] === "显著" ? "significant" : "not significant"})`],
   [/^控制限校准（共同目标 ARL0 = (\d+)）$/, m => `Limit calibration (common target ARL0 = ${m[1]})`], [/^马尔可夫链（(\d+) 个状态）（相对误差约 (.+?)）$/, m => `Markov chain (${m[1]} states; relative error about ${m[2]})`],
   [/^内置示例（(\d+)）$/, m => `Built-in examples (${m[1]})`], [/^可解释性设计（(\d+)）$/, m => `Interpretability by design (${m[1]})`],
+);
+
+// ---------------------------------------------------------------- 第二轮真机截图：先用中文算出结果、再切到英文时还留着的整句
+Object.assign(I18N_DICT, {
+  "示例（模拟）：三变量过程，带故障标签": "Sample (simulated): three-variable process with fault labels",
+  "示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次": "Sample (simulated): gauge R&R, 10 parts × 3 operators × 3 trials",
+  "示例（模拟）：收率试验，温度 × 催化剂": "Sample (simulated): yield experiment, temperature × catalyst",
+  "内置：标准电阻 5 年漂移（NIST 实测）": "Built-in: standard resistor, 5-year drift (NIST data)",
+  "内置：晶圆缺陷数（NIST 实测）": "Built-in: wafer defect counts (NIST data)", "内置：光刻线宽（NIST 实测）": "Built-in: lithography linewidth (NIST data)",
+  "过程": "Process", "数据体检与实证建议": "Data check and case-study advice", "数值列（可多选）": "Numeric columns (multiple allowed)", "时间列": "Time column", "标签列（故障标记）": "Label column (fault marks)", "一键体检": "Check the data",
+  "检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，再按规则给出预处理、对比的控制图、第一 / 第二阶段划分、控制限和评价方式的建议。全部在本机计算，不联网。":
+    "Checks sample size, missing values, outliers, distribution shape, autocorrelation, stationarity, collinearity, stage changes and discreteness, then suggests preprocessing, charts to compare, the Phase I / Phase II split, control limits and evaluation by fixed rules. Everything runs on this computer, offline.",
+  "贝叶斯优化 (GP + EI）": "Bayesian optimization (GP + EI)", "容易被随机切分孤立的异常观测": "anomalies that random splits isolate quickly",
+  "每棵树在随机子样本上随机选变量、随机选切分点；异常分 s = 2^(−E[路径长度]/c(ψ))，在 (0, 1) 之间。（Liu, Ting & Zhou (2008, ICDM)）": "Each tree picks variables and split points at random on a random subsample; the anomaly score s = 2^(−E[path length]/c(ψ)) lies in (0, 1). (Liu, Ting & Zhou 2008, ICDM)",
+  "原文事实、作者报告、推导/分析、研究建议、待验证": "fact from the source, author's report, derivation / analysis, research suggestion, to be verified",
+  "先在左边填好服务、模型名和密钥，然后在下面提问。": "Fill in the provider, model name and key on the left, then ask below.",
+  "AI 可以读取下面这些数据集的每列摘要统计（个数、缺失、均值、标准差、最小最大值），不发原始数据行：": "The AI can read per-column summaries (count, missing, mean, SD, min, max) of the datasets below; raw rows are not sent:",
+  "α = 1/ARL0（第二阶段 F 分布控制限）：逐点误报率精确等于 1/ARL0；均值和协方差由参考数据估计，各点不独立，实际平均 ARL0 会偏大（例如目标 200、参考样本 50 个、2 个变量时约 420），参考样本越多越接近目标":
+    "α = 1/ARL0 (Phase II limit from the F distribution): the per-point false-alarm rate is exactly 1/ARL0. The mean and covariance are estimated from the reference data, so points are not independent and the actual average ARL0 is larger (about 420 for a target of 200 with 50 reference samples and 2 variables); more reference samples bring it closer to the target",
+  "各方法的控制限都校准到同一个在控 ARL0（零状态、参数已知），报警才在同一误报水平上可比；参数按 4 位小数向上取整，表中 ARL0 是按显示的参数重算的。":
+    "All limits are calibrated to the same in-control ARL0 (zero state, known parameters), so alarms are comparable at one false-alarm level. Parameters are rounded up to 4 decimals and the ARL0 in the table is recomputed from the displayed parameters.",
+  "Cp、Pp、Cpm 用卡方法，Cpk、Ppk 用 Bissell (1990) 正态近似；Cp、Cpk 的自由度是组内标准差估计量的有效自由度。":
+    "Cp, Pp and Cpm use the chi-square method; Cpk and Ppk use the normal approximation of Bissell (1990). The degrees of freedom of Cp and Cpk are the effective degrees of freedom of the within-group SD estimator.",
+});
+I18N_RULES.push(
+  [/^这台电脑上没有可用的系统钥匙串：记住时密钥会以未加密的明文写进 (.+?)（权限 600，只有你的账号能读；Windows 上这个权限不起作用）。要记住，请同时勾选“我明白，允许明文保存”。$/,
+    m => `No system keychain is available on this computer: a remembered key is written unencrypted to ${m[1]} (permission 600, readable only by your account; this permission has no effect on Windows). To remember it, also tick “I understand, allow plain-text storage”.`],
+  [/^本机保存的 AI 回复缓存：(\d+) 个文件（(\d+) KB），超过 (\d+) 天自动删除。$/, m => `AI reply cache on this computer: ${m[1]} file(s) (${m[2]} KB), deleted automatically after ${m[3]} days.`],
+  [/^你的问题，发送给 (.+?)（(https?:[^）]+)）；服务商按它自己的政策保存请求，本软件没有云端。$/, m => `Your question goes to ${trEn(m[1]).replace(/（/g, " (").replace(/）/g, ")")} (${m[2]}); the provider keeps requests under its own policy. This software has no cloud.`],
+  [/^(.+)：(\d+) 行 × (\d+) 列（(.+)）$/, m => `${trEn(m[1])}: ${m[2]} rows × ${m[3]} columns (${m[4].replace(/、/g, ", ")})`],
+  [/^对话记录保存在这台电脑上：(.+?)（(\d+) KB，只在本机，不上传）。点“新对话”后，原来那段放进这里。$/, m => `Chat history is kept on this computer: ${m[1]} (${m[2]} KB, local only, never uploaded). “New chat” moves the current conversation here.`],
+  [/^像哪类旧故障（标签列「(.+)」，共 (\d+) 段记录）$/, m => `Which past fault it resembles (label column “${m[1]}”, ${m[2]} records)`],
+  [/^均值 ([\d.−-]+)，n = (\d+)(?:，(\d+) 个子组)?。组内标准差：合并标准差 Sp \/ c₄。Ppk 的 (\d+)% 置信区间 (\[.+?\])，Pp (\[.+?\])。$/,
+    m => `Mean ${m[1]}, n = ${m[2]}${m[3] ? `, ${m[3]} subgroups` : ""}. Within-group SD: pooled SD Sp / c₄. ${m[4]}% confidence interval of Ppk ${m[5]}, of Pp ${m[6]}.`],
+  [/^这台电脑上还没有带诊断功能的统计量。把你的统计量插件放进本机插件文件夹，再到“方法设计”页点“重新读取插件”。插件文件夹： ?(.+)$/, m => `No statistic with a diagnosis function on this computer yet. Put your statistic plugin into the local plugin folder, then press “Reload plugins” on the Method design page. Plugin folder: ${m[1]}`],
+  [/^流程“(.+)”共 (\d+) 步，(.+?) 运行。各步设置可在对应页面重算核对。$/, m => `Workflow “${trEn(m[1])}”: ${m[2]} steps, run at ${m[3]}. Every step can be recomputed and checked on its own page.`],
+  [/^案例库：(\d+) 条（满 (\d+) 条启用 kNN）。$/, m => `Case library: ${m[1]} records (kNN starts at ${m[2]}).`],
+  [/^Measure: 条件检测延迟 CED：故障从第 τ = (\d+) 个点开始，只统计 τ 之前没有误报的运行（条件稳态）。$/, m => `Measure: conditional expected delay (CED): the fault starts at point τ = ${m[1]}; only runs without a false alarm before τ count (conditional steady state).`],
+  [/^Measure: 零状态 ARL：控制图从初值开始，故障从第 1 个点就存在。$/, () => "Measure: zero-state ARL: the chart starts from its initial value and the fault is present from point 1."],
+  [/^粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。 ?(通过判据：.+?同一判据。) 括号里是每张图实际的通过带。(?: 表中为(.+?)。)?$/s,
+    m => `Bold marks the fastest method at that shift and any method within 2 combined standard errors of it, treated as level (no multiple-comparison correction). ± is the Monte Carlo standard error. The ARL₀ status comes from an independent check: “on target” means the limits are well calibrated. ${trEn(m[1])} The actual band of each chart is in brackets.${m[2] ? ` The table shows ${/CED/.test(m[2]) ? "the conditional expected delay (CED)" : "the zero-state ARL"}.` : ""}`],
+  [/^通过判据：\|ARL₀ − 目标\| ≤ max\(([\d.]+)% × 目标, 3 × SE\)；目标 ([\d.]+) 时至少 ±([\d.]+)，SE 大时放宽到 ±3·SE。ARL₀ 来自独立验证，SE 为验证与校准的合成标准误。“模拟与 ARL”页和偏移扫描用同一判据。( 二分法的停止只看校准本身的精度.+)?$/s,
+    m => `Pass criterion: |ARL₀ − target| ≤ max(${m[1]}% × target, 3 × SE); at least ±${m[3]} for a target of ${m[2]}, widened to ±3·SE when SE is large. ARL₀ comes from the independent check and SE combines its error with that of the calibration. The simulation page and the shift sweep use the same criterion.${m[4] ? " Bisection stops on the precision of the calibration alone; the reported ARL₀ comes from an independent check on a fresh random stream after stopping and does not affect the stopping." : ""}`],
+  [/^(.+?)：蒙特卡洛二分（共同随机数）共 (\d+) 轮，最后一轮校准 ([\d,]+) 次运行；停止后另用全新随机流做 ([\d,]+) 次独立验证（.+?）。校准所用路径上的 ARL₀ = (\S+ ± \S+?)（.+?）；独立验证 ARL₀ = (\S+ ± \S+?)（.+?）。两者的差异在几个标准误以内时.+?SE = ([\d.]+)，95% 置信区间约 ±([\d.]+)。(已用完运行预算（([\d,/]+) 次），停止加倍。)?统一判据：\|ARL₀ − 目标\| = ([\d.]+)，通过带 ±([\d.]+) = max\(([\d.]+)% × 目标, 3·SE\)，(通过|未通过)。$/s,
+    m => `${trEn(m[1]).replace(/（/g, " (").replace(/）/g, ")")}: Monte Carlo bisection (common random numbers), ${m[2]} round(s), ${m[3]} runs in the last one; then ${m[4]} independent runs on a fresh random stream (not used for stopping). ARL₀ on the calibration paths = ${m[5]} (close to the target by construction, not independent evidence); independent check ARL₀ = ${m[6]} (unbiased; report and cite this one with its standard error). A gap of a few standard errors is Monte Carlo error; the relative error of the limit h itself is usually much smaller. SE of the check = ${m[7]}, 95% confidence interval about ±${m[8]}.${m[9] ? ` The run budget is used up (${m[10]}), so no further doubling.` : ""} Criterion: |ARL₀ − target| = ${m[11]}, band ±${m[12]} = max(${m[13]}% × target, 3·SE): ${m[14] === "通过" ? "passed" : "not passed"}.`],
+  [/^统计量落在中心区（\|z\| ≤ w）时下一个样本用长间隔 d1、小样本 n1；落在警戒区（w < \|z\| ≤ h）时用短间隔 d2、大样本 n2。\s*与固定间隔（每 (.+?) 个时间单位抽 (.+?) 个）的同一控制图比较 ATS、AATS。独立正态过程、均值偏移 δ（单个观测的 σ 为单位）。$/s,
+    m => `When the statistic falls in the central zone (|z| ≤ w) the next sample uses the long interval d1 and small size n1; in the warning zone (w < |z| ≤ h) it uses the short interval d2 and large size n2. ATS and AATS are compared with the same chart at a fixed interval (${m[2]} units every ${m[1]} time unit(s)). Independent normal process, mean shift δ in units of the σ of one observation.`],
+  [/^相对差距不超过 ([\d.]+)%（数值误差）的设计记为“等价”，不超过 ([\d.]+)% 记为“接近”；表中的 ARL 和费用都按显示的参数重算（参数代回即可复现），EWMA \/ CUSUM 用细网格马尔可夫链，相对误差按粗细两网格外推估计。$/,
+    m => `Designs within ${m[1]}% (numerical error) are called “equivalent”, within ${m[2]}% “close”. ARL and cost in the table are recomputed from the displayed parameters (plug them in to reproduce); EWMA / CUSUM use a fine-grid Markov chain whose relative error is estimated by extrapolating two grids.`],
+  [/^\* 做了约束修复：λ 不变，把 L 校准到 ARL0 恰好等于目标。修复前的结果：(.+)。$/s,
+    m => "* Constraint repaired: λ is kept and L is calibrated so that ARL0 equals the target. Before the repair: " + m[1].split("；").map(q => q.replace(/^(.+?) (?=λ = )/, (_, a) => trEn(a) + " ").replace(/[、，]/g, ", ").replace(/（/g, " (").replace(/）/g, ")")).join("; ") + "."],
+  [/^ARL 用 Brook–Evans 马尔可夫链近似（零状态、渐近控制限）；搜索时 (\d+) 个状态，表中数值按显示的（4 位小数）参数用 (\d+) 个状态重算。随机种子 (\d+)，每种方法最多评价 (\d+) 次。$/,
+    m => `ARL by the Brook–Evans Markov chain (zero state, asymptotic limits): ${m[1]} states during the search; table values are recomputed from the displayed 4-decimal parameters with ${m[2]} states. Random seed ${m[3]}, at most ${m[4]} evaluations per method.`],
+  [/^Targets: (.+?)\. (.+)$/s, m => `Targets: ${trEn(m[1])}. ${trEn(m[2])}`],
+  [/^(可解释性设计)（(\d+)）$/, m => `${trEn(m[1])} (${m[2]})`],
 );

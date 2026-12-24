@@ -19,7 +19,6 @@
 .nav .modbody button { min-height:32px; padding:5px 0; color:var(--text-muted); font-size:14px; }
 .nav .modbody button:hover { background:none; color:var(--text-link); }
 .nav .modbody button.on { background:none; color:var(--danger); font-weight:var(--fw-semibold); }
-.nav .modbody .navmore { padding:5px 0; font-size:13px; text-decoration:underline; text-decoration-color:var(--border-strong); text-underline-offset:3px; }
 .uxtoolrow { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 12px; border-top:1px solid var(--rule); padding:8px 0 6px; }
 .uxtoolrow button { height:26px; min-height:0; flex-direction:row; justify-content:flex-start; padding:0; background:none; }
 .uxtoolrow button:hover, .uxtoolrow button.on { background:none; }
@@ -65,6 +64,9 @@ table { font-size:14px; border-top:2px solid var(--rule); border-bottom:2px soli
 th { background:none; color:var(--text-strong); font-size:13px; font-weight:700; letter-spacing:0; border-bottom:1px solid var(--rule); }
 td { border-bottom-color:var(--border-subtle); }
 tr:last-child > td { border-bottom:0; }
+table.many { font-size:13px; }
+table.many th { white-space:normal; vertical-align:bottom; }
+table.many th, table.many td { padding-left:6px; padding-right:6px; }
 .tablewrap, .grp-detail { border:0; }
 .tablewrap th, .swtable-wrap th, .grp-detail th { background:var(--surface); }
 caption, .tabcap { caption-side:top; text-align:left; padding:0 0 8px; font-size:14px; color:var(--text); }
@@ -201,9 +203,9 @@ section.tab.has-plate > .arltabs > p { display:none; }
 /* ---------------------------------------------------------------- 第一轮真机截图后的调整 */
 .skiplink:not(:focus):not(:focus-visible) { box-shadow:none; }
 /* 侧栏在 900 像素高的窗口里一屏放得下 */
-.nav > button, .nav .modhead { min-height:36px; padding:7px 0; }
-.nav .modbody button { min-height:28px; padding:4px 0; }
-.modbody, .navmod.cur .modbody { padding-bottom:8px; }
+.nav > button, .nav .modhead { min-height:32px; padding:5px 0; }
+.nav .modbody button { min-height:25px; padding:2px 0; font-size:13.5px; }
+.modbody, .navmod.cur .modbody { padding-bottom:5px; }
 /* “问 AI”放到顶栏右端，不再压住页边注和表格 */
 @media (min-width:761px) {
   .topbar { padding-right:calc(var(--page-pad-x) + 96px); }
@@ -233,9 +235,9 @@ section.tab.has-plate:has(> .arltabs) > .pagehead { min-height:34px; }
   .nav { flex-direction:row; flex-wrap:wrap; gap:0 18px; }
   .nav > button, .nav .modhead { width:auto; border-top:0; min-height:32px; padding:5px 0; }
   .nav .modhead .caret { display:none; }
-  .navmod:not(.collapsed) { flex-basis:100%; order:9; }
-  .navmod:not(.collapsed) > .modhead { display:none; }
-  .navmod.cur:not(.collapsed) > .modhead { display:flex; border-top:1px solid var(--border); width:100%; }
+  .navmod:not(.cur) > .modbody { display:none; }
+  .navmod.cur { flex-basis:100%; order:9; }
+  .navmod.cur > .modhead { display:flex; border-top:1px solid var(--border); width:100%; }
   .modbody, .navmod.cur .modbody { flex-direction:row; flex-wrap:wrap; gap:0 16px; padding:0 0 6px; }
   .nav .modbody button { width:auto; }
   .uxtoolrow { display:flex; flex-wrap:wrap; gap:0 16px; margin-top:0; padding:4px 0; } .uxtoolrow > button { width:auto; min-height:28px; padding:3px 0; }
@@ -341,3 +343,7 @@ input[type=file]::file-selector-button { font:inherit; font-size:13px; border:1p
 /* 机器学习监控、可解释性页：参数之间留空；小图不拉满整栏 */
 #mlccPanel .grid2 > div:first-child > div:not(.row, .actions, .msg) { margin-top:12px; } #mlccParams { row-gap:12px; }
 .xpl-out .figure > svg { max-width:100%; }
+.nn-headline { font-family:var(--font-serif); font-size:20px; line-height:1.45; font-weight:700; color:var(--text-strong); margin:14px 0 10px; }
+#nnResult .figure, .xpl-out > .figure, #mlccOut > .figure { max-width:920px; }
+
+.ck-minimap.ck-whole { display:none; }
