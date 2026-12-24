@@ -47,7 +47,35 @@ class Rows:
     def skip(self, ids, step: str, why: str) -> None:
         self.rec(ids, step, "—", f"没测：{why}", None)
 
+    allow_400 = False   # 用例里故意填错时设为 True：服务端按设计回 400 + 中文提示，不算浏览器报错
+
+    def _move_validation_400(self) -> None:
+        """把“故意填错 → 服务端回 400、body 里是中文 error”的网络记录，和浏览器为它打的
+        “Failed to load resource … 400”控制台行，挪到 allowed（界面上的提示由用例自己逐条检查）。"""
+        ui = self.ui
+        keep, moved, urls = [], [], set()
+        for p in ui.problems:
+            t = p.get("text", "")
+            if p["kind"] == "http" and t.startswith("400 ") and re.search(r'"error"\s*:\s*"[^"]*[\u4e00-\u9fff]', t):
+                moved.append(p)
+                urls.add(t.split()[2])
+            else:
+                keep.append(p)
+        keep2 = []
+        for p in keep:
+            t = p.get("text", "")
+            if p["kind"] == "console-error" and "status of 400" in t and any(u in t for u in urls):
+                moved.append(p)
+            else:
+                keep2.append(p)
+        if moved:
+            ui.problems[:] = keep2
+            ui.allowed_seen.extend(dict(p, reason="故意填错：服务端回 400 并给中文提示（提示内容在用例里逐条检查）") for p in moved)
+            ui.note(f"故意填错引起的 400 共 {sum(1 for p in moved if p['kind'] == 'http')} 次，已按“预期”记入 allowed")
+
     def dump(self) -> None:
+        if self.allow_400:
+            self._move_validation_400()
         ROWS_DIR.mkdir(parents=True, exist_ok=True)
         name = re.sub(r"[^\w\u4e00-\u9fff\[\]-]+", "_", self.request.node.name)
         (ROWS_DIR / f"{name}.json").write_text(json.dumps({"test": self.request.node.nodeid, "rows": self.items},
@@ -272,8 +300,17 @@ def export_svg(ui, fig: Locator, tag: str) -> Optional[Path]:
         with page.expect_download(timeout=20000) as dl:
             btn.first.click()
     else:
-        btn.first.click()
+        # 菜单遇到页面滚动会自己关上（figstyle.js 的 scroll 监听）：先滚到位、等滚动事件过去再点，没打开就再点一次
+        btn.first.scroll_into_view_if_needed()
+        page.wait_for_timeout(400)
         item = page.get_by_role("menuitem", name=re.compile(r"^SVG"))
+        for _ in range(3):
+            btn.first.click()
+            try:
+                item.first.wait_for(state="visible", timeout=3000)
+                break
+            except Exception:   # noqa: BLE001
+                page.wait_for_timeout(400)
         with page.expect_download(timeout=20000) as dl:
             item.first.click()
     d = dl.value

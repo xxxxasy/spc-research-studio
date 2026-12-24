@@ -109,6 +109,7 @@ def set_code(t, text):
 
 def test_method_define_validate_save(ui, rows):
     """定义统计量：公式 / 代码验证（在控分布对照理论值）、非常规输入、参数表、保存、编辑、方法章节、去做校准、删除、插件"""
+    rows.allow_400 = True   # 这个用例里有故意填错的输入
     t = go(ui, PAGE)
     expect(t.locator("#methodDefine")).to_be_visible(timeout=20000)
     order = t.evaluate("s => { const a = s.querySelector('#methodUpload'), b = s.querySelector('#methodDefine'); return a && b ? (a.compareDocumentPosition(b) & 4 ? 'upload-first' : 'define-first') : 'missing'; }")
@@ -293,6 +294,7 @@ def test_method_define_validate_save(ui, rows):
 
 def test_method_ai_generate_and_upload(ui, rows, fake_ai):
     """AI 生成代码（模拟 AI）：配置 / 测试连接、生成、采用参数建议、多轮试运行、失败时看原始回复、从文件定义统计量"""
+    rows.allow_400 = True   # 这个用例里有故意填错的输入
     configure_fake_ai(ui, fake_ai)
     ui.page.reload()
     ui.page.get_by_role("navigation").wait_for(state="visible")
@@ -451,6 +453,7 @@ def _plan_cells(t):
 
 def test_method_repro_paper(ui, rows, fake_ai):
     """复现论文：粘贴论文文字 → 按规则提取 / 模拟 AI 提取 → 核对表单 → 方案 → 运行 → 和文献 ARL 对照 → 容差 → 导出 → 知识卡片"""
+    rows.allow_400 = True   # 这个用例里有故意填错的输入
     configure_fake_ai(ui, fake_ai)
     ui.page.reload()
     ui.page.get_by_role("navigation").wait_for(state="visible")
@@ -663,6 +666,7 @@ def test_method_repro_paper(ui, rows, fake_ai):
 
 def test_method_roadmap(ui, rows):
     """流程图与技术路线图：从方法设计生成、选中节点 / 箭头 / 泳道改属性、增删、连线、整理布局、撤销重做、导出 draw.io / PPT / SVG"""
+    rows.allow_400 = True   # 这个用例里有故意填错的输入
     t = go(ui, PAGE)
     panel = t.locator("#roadmapPanel")
     expect(panel).to_be_attached(timeout=20000)
@@ -806,6 +810,7 @@ def test_method_roadmap(ui, rows):
 @pytest.mark.parametrize("lang", ["en"], indirect=True)
 def test_method_english(ui, lang, rows):
     """英文界面：定义统计量 / 复现论文页（含路线图面板）的可见文字、aria-label/title/placeholder、下拉选项"""
+    rows.allow_400 = True   # 这个用例里有故意填错的输入
     t = go(ui, PAGE)
     expect(t.locator("#methodDefine")).to_be_visible(timeout=20000)
     b = t.locator("#methodValidateBtn")

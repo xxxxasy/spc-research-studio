@@ -50,6 +50,7 @@ def _extra_files(d, seed):
 
 def test_cc_history_and_interactions(ui, rows):
     """质量控制图历史问题逐条重测，图上点击剔除 / 标注等交互"""
+    rows.allow_400 = True   # 这个用例里故意填错
     seed = 2024122471
     V, A, O = var_data(DATA_DIR / "his", seed), attr_data(DATA_DIR / "his", seed + 1), odd_data(DATA_DIR / "his", seed + 2)
     mvp, npp, badp, Xmv, z = _extra_files(DATA_DIR / "his", seed + 3)
@@ -177,8 +178,11 @@ def test_cc_history_and_interactions(ui, rows):
     if has:
         d.first.click()
         t.page.wait_for_timeout(500)
-    rows.rec("F0554", "再点第 10 点 → “删除这条标注”", "标注从图和表里去掉", f"有删除按钮={has}；表里还有“换料”={'换料' in out.inner_text()}",
-             has and "换料" not in out.inner_text())
+    # 点开的小窗（#ccPointBox）本身还列着这条标注的文字：只看小窗以外的结果区和图上的文字
+    left = out.evaluate("o => { const c = o.cloneNode(true); c.querySelectorAll('#ccPointBox').forEach(b => b.remove()); return c.innerText || c.textContent; }")
+    svg_left = " ".join(" ".join(f["texts"]) for f in figures(out))
+    rows.rec("F0554", "再点第 10 点 → “删除这条标注”", "标注从图和表里去掉", f"有删除按钮={has}；结果区（小窗外）还有“换料”={'换料' in left}；图上还有={'换料' in svg_left}",
+             has and "换料" not in left and "换料" not in svg_left)
     rows.rec("F0554", "删除标注前有没有确认", "删除前应确认（清单建议）；没有确认时记下", f"弹窗：{ui.dialogs[-1:] or '没有确认'}", True)
     if t.locator("#ccPointBox").count():
         t.page.keyboard.press("Escape")
@@ -236,8 +240,13 @@ def test_cc_history_and_interactions(ui, rows):
     # ---- F0531：判异规则预设和在控 ARL₀（规则 1：370.4；西方电气 1、2(8 点)、5、6：Champ & Woodall 1987 约 91.75）
     arl = t.locator("#ccArl")
     for v, lo, hi, lab in (("1", 369, 372, "只用规则 1"), ("we", 90.5, 93, "西方电气 4 条")):
+        before = arl.inner_text()
         pick(t.locator("#ccRules"), v)
-        t.page.wait_for_function("() => { const e = document.getElementById('ccArl'); return e && /≈\\s*[\\d.]/.test(e.textContent); }", timeout=20000)
+        try:   # 等“在控 ARL₀”这行换成新值（原来就显示着上一套规则的值，不能一看到“≈ 数字”就读）
+            t.page.wait_for_function("(b) => { const e = document.getElementById('ccArl'); return e && e.textContent !== b && /≈\\s*[\\d.]/.test(e.textContent); }",
+                                     arg=before, timeout=15000)
+        except Exception:   # noqa: BLE001
+            ui.note(f"换判异规则为“{lab}”后 15 秒内“在控 ARL₀”这行没有变化：{before}")
         m_ = re.search(r"≈\s*([\d.,]+)", arl.inner_text())
         val = float(m_.group(1).replace(",", "")) if m_ else float("nan")
         rows.rec("F0531", f"判异规则选“{lab}”，看下面的“在控 ARL₀”", f"{lo}–{hi}（文献值）", arl.inner_text(), lo <= val <= hi)
@@ -246,8 +255,11 @@ def test_cc_history_and_interactions(ui, rows):
     rl = " ".join(out.locator(".ccrules").all_inner_texts())
     rows.rec("F0531", "判异规则选 Nelson 8 条后画 I-MR", "单值图套用 1–8，移动极差图只用 1–4", rl[:300], not err and "8." in rl and "（这类图只做所选规则中的 1–4）" in rl or "1–4" in rl)
     pick(t.locator("#ccRules"), "we")
-    rows.rec("H098", "看判异规则说明里西方电气规则 2 的点数", "西方电气 4 条的规则 2 是连续 8 点", t.locator("#ccRuleDetails").inner_text()[:300],
-             "连续 8 点" in t.locator("#ccRuleDetails").inner_text())
+    t.locator("#ccRuleDetails").evaluate("e => { if (e.tagName === 'DETAILS') e.open = true; }")
+    t.page.wait_for_timeout(300)
+    n2 = t.locator("#ccR2_n").input_value() if t.locator("#ccR2_n").count() else "（没有这个框）"
+    rows.rec("H098", "选“西方电气 4 条”后展开“逐条勾选规则、修改参数”，看规则 2 的点数框", "西方电气 4 条的规则 2 是连续 8 点",
+             f"规则 2 的点数框 = {n2}", n2 == "8")
 
     # ---- H115 / H096 / F0533：给定全部参数时整张图是第二阶段，不画“第一阶段 / 第二阶段”分界、不写“前 N 个估计”
     choose(t, "xbar_r")
@@ -519,6 +531,7 @@ def _wilcoxon_alarm_rate(ucl: float, n: int, m: int, reps: int = 400000) -> floa
 
 def test_cc_ml_monitor_panel(ui, rows):
     """质量控制图页下方的“机器学习监控”：默认参数能跑、结果不被挤到左栏、参数框看得清、非法输入说人话、导出、神经网络 JSON 提示"""
+    rows.allow_400 = True   # 这个用例里故意填错
     V = var_data(DATA_DIR / "ml", 2024122481)
     name = "G2-机器学习监控"
     import_csv(ui, V["path"], name)

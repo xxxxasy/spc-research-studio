@@ -53,7 +53,8 @@ def run_cc(t, timeout=90):
 def limits_ok(fig, want, rel=0.003):
     """一张图上标的 CL/UCL/LCL 和期望比；返回不对的项。"""
     got = fig["labels"]
-    half = abs(want["UCL"] - want["CL"]) or 1.0
+    base = want["CL"] if want["CL"] is not None else (want["LCL"] if want.get("LCL") is not None else 0.0)
+    half = abs(want["UCL"] - base) or 1.0
     bad = []
     for k in ("CL", "UCL", "LCL"):
         if k not in got:

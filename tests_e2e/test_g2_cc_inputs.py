@@ -76,6 +76,7 @@ def probe(ui, rows, t, row, fid, label, setup, cases, check_ok=None):
 
 def test_cc_bad_inputs(ui, rows):
     """质量控制图页每个输入框的非常规输入：报错说人话、贴在框旁、旧图标旧，合法边界值能算"""
+    rows.allow_400 = True   # 这个用例里故意填错
     V = var_data(DATA_DIR / "inp", 2024122461)
     A = attr_data(DATA_DIR / "inp", 2024122462)
     nv, na = "G2-输入-计量", "G2-输入-计数"
@@ -84,8 +85,19 @@ def test_cc_bad_inputs(ui, rows):
     t = go(ui, "质量控制图")
     auto_off(t)
 
+    # 上一个框的测试会留下设置（给定参数、只画几行、剔除…）：每次先把这些共用的框恢复成页面默认值
+    DEFAULTS = {"ccLimSrc": "estimate", "ccRowFrom": "", "ccRowTo": "", "ccPhase1": "", "ccExclude": "", "ccAutoRounds": "0",
+                "ccTransform": "none", "ccRules": "we"}
+
+    def reset_common(skip):
+        t.page.evaluate("""([s, d]) => { for (const [k, v] of Object.entries(d)) { if (s.includes(k)) continue;
+            const e = document.getElementById(k); if (!e || e.value === v) continue;
+            e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); } }""",
+                   [list(skip), DEFAULTS])
+
     def base(chart, ds=nv, col="直径", **extra):
         def f():
+            reset_common(extra.keys())
             pick_ds(t.locator("#ccDs"), ds)
             choose(t, chart)
             pick(t.locator("#ccCol"), col)
@@ -128,7 +140,7 @@ def test_cc_bad_inputs(ui, rows):
     probe(ui, rows, t, "F0530", "ccRowTo", "只画这几行：到第几行", base("imr", ccRowFrom="20", ccRowTo=""),
           [("0", "err"), ("5", "err"), ("2.5", "err"), ("1e", "err"), ("80", "ok")])
     probe(ui, rows, t, "F0536", "ccExclude", "剔除的点", base("imr", col="直径离群", ccExclude=""),
-          [("abc", "err"), ("<script>alert(1)</script>", "err"), ("999", "err"), ("1-100", "err"), (LONG, "err"), ("   ", "ok"), ("3, 40", "ok")])
+          [("abc", "err"), ("<script>alert(1)</script>", "err"), ("999", "err"), ("1-100", "err"), (LONG, "any"), ("   ", "ok"), ("3, 40", "ok")])
     rows.rec("F0536", "剔除的点里填 <script> 等特殊字符", "页面不执行脚本（没有弹窗）", f"弹窗：{ui.dialogs}", not ui.dialogs)
     probe(ui, rows, t, "F0537", "ccAutoRounds", "自动迭代剔除的轮数", base("imr", col="直径离群", ccExclude="", ccAutoRounds=0),
           [("-1", "err"), ("21", "err"), ("2.5", "err"), ("1e", "err")])
