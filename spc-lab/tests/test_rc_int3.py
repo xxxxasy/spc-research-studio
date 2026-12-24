@@ -241,5 +241,19 @@ console.log(JSON.stringify({ listeners, fired }));
         self.assertNotIn('document.addEventListener("langchange"', src)
 
 
+# ---------------------------------------------------------------- B8 g3 F0669：只点开“过程结构图示”（故障预览收着）时也要算出并画图
+class ProcVizOpensAlone(unittest.TestCase):
+    def test_proc_viz_toggle_triggers_preview(self):
+        import re
+        from tests.fix2_js import STATIC
+        src = (STATIC / "structviz.js").read_text("utf-8")
+        body = src[src.index("async function initSimPage()"):]
+        body = body[:body.index("const schedule = ")]
+        self.assertRegex(body, r'procOut\.addEventListener\("toggle"[^;]*procOut\.open[^;]*run\(\)')
+        guard = body[body.index("async function run() {"):].split("\n")[1]
+        self.assertIn("return", guard)
+        self.assertIn("procOut.open", guard)
+
+
 if __name__ == "__main__":
     unittest.main()

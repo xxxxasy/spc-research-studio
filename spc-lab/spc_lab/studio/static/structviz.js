@@ -1095,9 +1095,10 @@ svg .sv-hot:hover{opacity:.7}
     };
     ic.onchange = draw;
     fOut.addEventListener("toggle", () => { lsSet(FP_KEY, fOut.open); if (fOut.open) run(); });
-    procOut.addEventListener("toggle", () => { if (procOut.open) run(); });   // 单独打开过程结构图也要算
+    // 过程结构图和故障预览用同一次计算：只点开“过程结构图示”时也要算（F0669：以前要再点开故障预览才有图）
+    procOut.addEventListener("toggle", () => { if (procOut.open) run(); });
     async function run() {
-      if (!simReadable() || !(fOut.open || procOut.open)) return;     // 收起时不算，省时间
+      if (!simReadable() || !(fOut.open || procOut.open)) return;     // 两个都收起时不算，省时间
       const my = ++SIM.seq;
       try {
         const b = base(), f = faultBase(); f.delta = numIn("delta", undefined);
