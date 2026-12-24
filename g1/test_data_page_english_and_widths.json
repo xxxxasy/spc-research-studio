@@ -1,0 +1,72 @@
+{
+ "nodeid": "test_g1_data.py::test_data_page_english_and_widths",
+ "name": "test_data_page_english_and_widths",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：数据页整页可见文字",
+   "want": "没有中文残留（数据集名称、列名除外）",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_data_page_english_and_widths--01-数据页-英文.png",
+   "t": "18:55:32"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：数据页的 title / aria-label / placeholder",
+   "want": "没有中文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_data_page_english_and_widths--01-数据页-英文.png",
+   "t": "18:55:32"
+  },
+  {
+   "ids": [
+    "H012"
+   ],
+   "step": "1440 px 宽：数据页",
+   "want": "整页不横向溢出（表格在自己的滚动框里）",
+   "actual": "多出 0 px",
+   "status": "通过",
+   "shot": "test_data_page_english_and_widths--02-数据页-1440.png",
+   "t": "18:55:33"
+  },
+  {
+   "ids": [
+    "H012"
+   ],
+   "step": "1000 px 宽：数据页",
+   "want": "整页不横向溢出（表格在自己的滚动框里）",
+   "actual": "多出 0 px",
+   "status": "通过",
+   "shot": "test_data_page_english_and_widths--03-数据页-1000.png",
+   "t": "18:55:34"
+  },
+  {
+   "ids": [
+    "H012"
+   ],
+   "step": "760 px 宽：数据页",
+   "want": "整页不横向溢出（表格在自己的滚动框里）",
+   "actual": "多出 0 px",
+   "status": "通过",
+   "shot": "test_data_page_english_and_widths--04-数据页-760.png",
+   "t": "18:55:35"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_data_page_english_and_widths--01-数据页-英文.png",
+  "test_data_page_english_and_widths--02-数据页-1440.png",
+  "test_data_page_english_and_widths--03-数据页-1000.png",
+  "test_data_page_english_and_widths--04-数据页-760.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

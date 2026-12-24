@@ -1,0 +1,408 @@
+{
+ "nodeid": "test_g1_global.py::test_sidebar_every_entry",
+ "name": "test_sidebar_every_entry",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0002"
+   ],
+   "step": "侧栏点“首页”（模块里的按钮）",
+   "want": "打开 tab-home，顶栏写“首页”，入口标为当前页",
+   "actual": "打开 tab-home，顶栏“首页”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:37"
+  },
+  {
+   "ids": [
+    "F0004"
+   ],
+   "step": "侧栏点“数据”（模块里的按钮）",
+   "want": "打开 tab-data，顶栏写“数据”，入口标为当前页",
+   "actual": "打开 tab-data，顶栏“数据”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:37"
+  },
+  {
+   "ids": [
+    "F0005"
+   ],
+   "step": "侧栏点“因果数据集”（模块里的按钮）",
+   "want": "打开 tab-causal，顶栏写“因果数据集”，入口标为当前页",
+   "actual": "打开 tab-causal，顶栏“因果数据集”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:38"
+  },
+  {
+   "ids": [
+    "F0007"
+   ],
+   "step": "侧栏点“方法设计”（模块里的按钮）",
+   "want": "打开 tab-method，顶栏写“方法设计”，入口标为当前页",
+   "actual": "打开 tab-method，顶栏“方法设计（定义新统计量 · 复现论文）”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:38"
+  },
+  {
+   "ids": [
+    "F0008"
+   ],
+   "step": "侧栏点“神经网络结构”（模块里的按钮）",
+   "want": "打开 tab-nn，顶栏写“神经网络结构”，入口标为当前页",
+   "actual": "打开 tab-nn，顶栏“神经网络结构（深度学习控制图）”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:38"
+  },
+  {
+   "ids": [
+    "F0009"
+   ],
+   "step": "侧栏点“可解释性设计”（模块里的按钮）",
+   "want": "打开 tab-explain，顶栏写“可解释性设计”，入口标为当前页",
+   "actual": "打开 tab-explain，顶栏“可解释性设计”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:39"
+  },
+  {
+   "ids": [
+    "F0010"
+   ],
+   "step": "侧栏点“文献知识库”（模块里的按钮）",
+   "want": "打开 tab-knowledge，顶栏写“文献知识库”，入口标为当前页",
+   "actual": "打开 tab-knowledge，顶栏“文献知识库”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:39"
+  },
+  {
+   "ids": [
+    "F0011"
+   ],
+   "step": "侧栏点“质量控制图”（模块里的按钮）",
+   "want": "打开 tab-cc，顶栏写“质量控制图”，入口标为当前页",
+   "actual": "打开 tab-cc，顶栏“质量控制图”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:39"
+  },
+  {
+   "ids": [
+    "F0012"
+   ],
+   "step": "侧栏点“优化设计”（模块里的按钮）",
+   "want": "打开 tab-opt，顶栏写“优化设计”，入口标为当前页",
+   "actual": "打开 tab-opt，顶栏“控制图优化设计”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:40"
+  },
+  {
+   "ids": [
+    "F0014"
+   ],
+   "step": "侧栏点“ARL 实验”（模块里的按钮）",
+   "want": "打开 tab-sim，顶栏写“ARL 实验”，入口标为当前页",
+   "actual": "打开 tab-sim，顶栏“ARL 实验 · 单条路径与 ARL”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:40"
+  },
+  {
+   "ids": [
+    "F0016"
+   ],
+   "step": "侧栏点“真实数据集”（模块里的按钮）",
+   "want": "打开 tab-cases，顶栏写“真实数据集”，入口标为当前页",
+   "actual": "打开 tab-cases，顶栏“真实数据集与案例分析”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:40"
+  },
+  {
+   "ids": [
+    "F0017"
+   ],
+   "step": "侧栏点“统计分析”（模块里的按钮）",
+   "want": "打开 tab-analysis，顶栏写“统计分析”，入口标为当前页",
+   "actual": "打开 tab-analysis，顶栏“统计分析”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:40"
+  },
+  {
+   "ids": [
+    "F0018"
+   ],
+   "step": "侧栏点“多元与测量”（模块里的按钮）",
+   "want": "打开 tab-msa，顶栏写“多元与测量”，入口标为当前页",
+   "actual": "打开 tab-msa，顶栏“多元与测量系统”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:41"
+  },
+  {
+   "ids": [
+    "F0019"
+   ],
+   "step": "侧栏点“可解释报警”（模块里的按钮）",
+   "want": "打开 tab-alarm，顶栏写“可解释报警”，入口标为当前页",
+   "actual": "打开 tab-alarm，顶栏“可解释报警”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:41"
+  },
+  {
+   "ids": [
+    "F0020"
+   ],
+   "step": "侧栏点“预测”（模块里的按钮）",
+   "want": "打开 tab-forecast，顶栏写“预测”，入口标为当前页",
+   "actual": "打开 tab-forecast，顶栏“预测模型”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:41"
+  },
+  {
+   "ids": [
+    "F0022"
+   ],
+   "step": "侧栏点“导出项目”（模块里的按钮）",
+   "want": "打开 tab-project，顶栏写“导出项目”，入口标为当前页",
+   "actual": "打开 tab-project，顶栏“导出项目”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:42"
+  },
+  {
+   "ids": [
+    "F0023"
+   ],
+   "step": "侧栏点“论文初稿”（模块里的按钮）",
+   "want": "打开 tab-paper，顶栏写“论文初稿”，入口标为当前页",
+   "actual": "打开 tab-paper，顶栏“论文初稿导出”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:42"
+  },
+  {
+   "ids": [
+    "F0024"
+   ],
+   "step": "侧栏点“报告与项目”（模块里的按钮）",
+   "want": "打开 tab-report，顶栏写“报告与项目”，入口标为当前页",
+   "actual": "打开 tab-report，顶栏“报告与项目”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:42"
+  },
+  {
+   "ids": [
+    "F0025"
+   ],
+   "step": "侧栏点“绘图|流程图”（模块里的按钮）",
+   "want": "打开 tab-diagram，顶栏写“绘图|流程图”，入口标为当前页",
+   "actual": "打开 tab-diagram，顶栏“流程图与技术路线图”，aria-current=1",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:43"
+  },
+  {
+   "ids": [
+    "F0027"
+   ],
+   "step": "侧栏点“一键流程”（底部工具图标）",
+   "want": "打开 tab-flow，顶栏写“一键流程”，入口标为当前页",
+   "actual": "打开 tab-flow，顶栏“一键流程”，aria-current=2",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:43"
+  },
+  {
+   "ids": [
+    "F0028"
+   ],
+   "step": "侧栏点“AI 助手”（底部工具图标）",
+   "want": "打开 tab-ai，顶栏写“AI 助手”，入口标为当前页",
+   "actual": "打开 tab-ai，顶栏“AI 助手”，aria-current=2",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:43"
+  },
+  {
+   "ids": [
+    "F0029"
+   ],
+   "step": "侧栏点“研究笔记本”（底部工具图标）",
+   "want": "打开 tab-notebook，顶栏写“研究笔记本”，入口标为当前页",
+   "actual": "打开 tab-notebook，顶栏“研究笔记本”，aria-current=2",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:43"
+  },
+  {
+   "ids": [
+    "F0030"
+   ],
+   "step": "侧栏点“研究档案”（底部工具图标）",
+   "want": "打开 tab-profile，顶栏写“研究档案”，入口标为当前页",
+   "actual": "打开 tab-profile，顶栏“研究档案”，aria-current=2",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:44"
+  },
+  {
+   "ids": [
+    "F0031"
+   ],
+   "step": "侧栏点“教程”（底部工具图标）",
+   "want": "打开 tab-help，顶栏写“教程”，入口标为当前页",
+   "actual": "打开 tab-help，顶栏“教程”，aria-current=2",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:44"
+  },
+  {
+   "ids": [
+    "F0032"
+   ],
+   "step": "侧栏点“使用指南”（底部工具图标）",
+   "want": "打开 tab-guide，顶栏写“使用指南”，入口标为当前页",
+   "actual": "打开 tab-guide，顶栏“使用指南”，aria-current=2",
+   "status": "通过",
+   "shot": "",
+   "t": "18:55:44"
+  },
+  {
+   "ids": [
+    "F0014"
+   ],
+   "step": "先开“ARL₀ 校准与偏移扫描”分页，再从侧栏点“ARL 实验”",
+   "want": "回到上次用的分页（tab-sweep）",
+   "actual": "tab-sweep",
+   "status": "通过",
+   "shot": "test_sidebar_every_entry--01-侧栏-最后一页.png",
+   "t": "18:55:46"
+  },
+  {
+   "ids": [
+    "F0026"
+   ],
+   "step": "侧栏“工具箱”",
+   "want": "工具箱改成侧栏底部一排图标（6 个工具 + 深浅色）",
+   "actual": "底部图标 7 个",
+   "status": "通过",
+   "shot": "test_sidebar_every_entry--01-侧栏-最后一页.png",
+   "t": "18:55:46"
+  },
+  {
+   "ids": [
+    "F0003"
+   ],
+   "step": "点侧栏模块标题“数据中心”两次（中间刷新）",
+   "want": "第一次收起、刷新后仍收起、第二次展开",
+   "actual": "收起=True，刷新后仍收起=True，再点展开=True",
+   "status": "通过",
+   "shot": "test_sidebar_every_entry--01-侧栏-最后一页.png",
+   "t": "18:55:47"
+  },
+  {
+   "ids": [
+    "F0006"
+   ],
+   "step": "点侧栏模块标题“方法设计”两次（中间刷新）",
+   "want": "第一次收起、刷新后仍收起、第二次展开",
+   "actual": "收起=True，刷新后仍收起=True，再点展开=True",
+   "status": "通过",
+   "shot": "test_sidebar_every_entry--01-侧栏-最后一页.png",
+   "t": "18:55:47"
+  },
+  {
+   "ids": [
+    "F0013"
+   ],
+   "step": "点侧栏模块标题“仿真实验”两次（中间刷新）",
+   "want": "第一次收起、刷新后仍收起、第二次展开",
+   "actual": "收起=True，刷新后仍收起=True，再点展开=True",
+   "status": "通过",
+   "shot": "test_sidebar_every_entry--01-侧栏-最后一页.png",
+   "t": "18:55:48"
+  },
+  {
+   "ids": [
+    "F0015"
+   ],
+   "step": "点侧栏模块标题“案例应用”两次（中间刷新）",
+   "want": "第一次收起、刷新后仍收起、第二次展开",
+   "actual": "收起=True，刷新后仍收起=True，再点展开=True",
+   "status": "通过",
+   "shot": "test_sidebar_every_entry--01-侧栏-最后一页.png",
+   "t": "18:55:48"
+  },
+  {
+   "ids": [
+    "F0021"
+   ],
+   "step": "点侧栏模块标题“项目导出”两次（中间刷新）",
+   "want": "第一次收起、刷新后仍收起、第二次展开",
+   "actual": "收起=True，刷新后仍收起=True，再点展开=True",
+   "status": "通过",
+   "shot": "test_sidebar_every_entry--01-侧栏-最后一页.png",
+   "t": "18:55:49"
+  },
+  {
+   "ids": [
+    "F0001"
+   ],
+   "step": "页面上按 Tab，再按 Enter",
+   "want": "第一个焦点是“跳到正文”，按下后焦点在正文区（#main），页面不变",
+   "actual": "第一个焦点“跳到正文”，按下后焦点 #main，当前页 tab-data",
+   "status": "通过",
+   "shot": "test_sidebar_every_entry--01-侧栏-最后一页.png",
+   "t": "18:55:50"
+  },
+  {
+   "ids": [
+    "H319"
+   ],
+   "step": "侧栏和顶栏",
+   "want": "没有账号、登录、密码的入口",
+   "actual": "找到 0 处",
+   "status": "通过",
+   "shot": "test_sidebar_every_entry--01-侧栏-最后一页.png",
+   "t": "18:55:50"
+  },
+  {
+   "ids": [
+    "H320"
+   ],
+   "step": "帮助类入口",
+   "want": "（记录）教程、使用指南、分步教程三个入口分别去哪里",
+   "actual": "侧栏底部：['教程', '使用指南', '使用指南']；帮助菜单：['使用指南', '重新看新手引导', '分步教程', '隐私与联网', '检查更新']",
+   "status": "通过",
+   "shot": "test_sidebar_every_entry--01-侧栏-最后一页.png",
+   "t": "18:55:50"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_sidebar_every_entry--01-侧栏-最后一页.png"
+ ],
+ "notes": [
+  "H320 现状：侧栏工具和帮助菜单里的帮助类入口：['一键流程', 'AI 助手', '笔记本', '研究档案', '教程', '使用指南', '深色', '使用指南', '重新看新手引导', '分步教程', '隐私与联网', '检查更新']"
+ ],
+ "dialogs": [
+  "beforeunload: ",
+  "beforeunload: ",
+  "beforeunload: ",
+  "beforeunload: ",
+  "beforeunload: ",
+  "beforeunload: "
+ ]
+}
