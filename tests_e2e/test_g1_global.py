@@ -472,27 +472,40 @@ def test_first_run_tour_and_update_ask(browser):
                 f"相交面积 {ov:.0f} px²", shot)
         else:
             row(ui, "H326", "第一次打开时的两个弹层", "不互相盖住", True, f"更新询问可见={ask.count() and ask.is_visible()}；引导可见={tour.count() > 0}", shot)
-        # 先回答更新询问：隐私说明、再“自动检查”
+        # 先回答更新询问：隐私说明、再“自动检查”（引导卡片若挡住询问的按钮，记下来，走完引导后再回答）
+        def answer_ask():
+            if ask.count() and ask.is_visible():
+                ask.get_by_role("button", name="隐私与联网说明").click()
+                pm = page.locator("#privacyModal")
+                try:
+                    expect(pm.locator("h3").first).to_be_visible(timeout=10000)
+                except AssertionError:
+                    pass
+                t = page.locator("#privacyBody").inner_text()
+                row(ui, "F0070", "“要自动检查更新吗？”里点“隐私与联网说明”", "打开隐私说明，写“自动检查更新：还没有决定（不会自动连）”", "还没有决定" in t, t[-80:], ui.shot("更新询问-隐私说明"))
+                pm.locator("[aria-label='关闭']").click()
+                still = ask.is_visible()
+                row(ui, "F0070", "关掉隐私说明", "回到“要自动检查更新吗？”（询问还在，没被一起关掉）", still, f"询问可见={still}")
+                if still:
+                    ask.get_by_role("button", name="自动检查（每天最多一次）").click()
+                    page.wait_for_timeout(1500)
+                    st, j = api(ui, "GET", "/api/privacy")
+                    row(ui, "F0071", "点“自动检查（每天最多一次）”", "询问关掉；服务器记成自动检查已打开", not ask.is_visible() and j.get("update_auto") is True,
+                        f"询问可见={ask.is_visible()}，update_auto={j.get('update_auto')}")
+            else:
+                row(ui, ["F0070", "F0071"], "第一次打开约 4 秒后", "弹出“要自动检查更新吗？”", False, "没弹出")
+
+        pending = False
         if ask.count() and ask.is_visible():
-            ask.get_by_role("button", name="隐私与联网说明").click()
-            pm = page.locator("#privacyModal")
             try:
-                expect(pm.locator("h3").first).to_be_visible(timeout=10000)
-            except AssertionError:
-                pass
-            t = page.locator("#privacyBody").inner_text()
-            row(ui, "F0070", "“要自动检查更新吗？”里点“隐私与联网说明”", "打开隐私说明，写“自动检查更新：还没有决定（不会自动连）”", "还没有决定" in t, t[-80:], ui.shot("更新询问-隐私说明"))
-            pm.locator("[aria-label='关闭']").click()
-            still = ask.is_visible()
-            row(ui, "F0070", "关掉隐私说明", "回到“要自动检查更新吗？”（询问还在，没被一起关掉）", still, f"询问可见={still}")
-            if still:
-                ask.get_by_role("button", name="自动检查（每天最多一次）").click()
-                page.wait_for_timeout(1500)
-                st, j = api(ui, "GET", "/api/privacy")
-                row(ui, "F0071", "点“自动检查（每天最多一次）”", "询问关掉；服务器记成自动检查已打开", not ask.is_visible() and j.get("update_auto") is True,
-                    f"询问可见={ask.is_visible()}，update_auto={j.get('update_auto')}")
-        else:
-            row(ui, ["F0070", "F0071"], "第一次打开约 4 秒后", "弹出“要自动检查更新吗？”", False, "没弹出")
+                ask.get_by_role("button", name="隐私与联网说明").click(timeout=4000)
+                page.locator("#privacyModal [aria-label='关闭']").click()
+            except Exception as e:   # noqa: BLE001
+                pending = True
+                row(ui, "H326", "引导和更新询问同时出现时，点询问里的“隐私与联网说明”", "能点（询问不被引导遮住）", False,
+                    f"点不到：{str(e).splitlines()[0][:160]}", ui.shot("更新询问被引导遮住"))
+        if not pending:
+            answer_ask()
         # 走完引导：下一步 / 上一步 / 方向键 / 完成
         if tour.count():
             titles = []
@@ -526,6 +539,8 @@ def test_first_run_tour_and_update_ask(browser):
                 f"走过：{seen}；spc-tour-done={done}")
             # 示例 X̄-R 图在引导里画出来了吗
             row(ui, "F0068", "引导里“示例：一张 X̄-R 控制图”这一步", "质量控制图页画出了示例图", page.locator("#ccOut svg").count() > 0, f"#ccOut 里 svg {page.locator('#ccOut svg').count()} 个")
+        if pending:
+            answer_ask()
         # 帮助 → 重新看新手引导 → 跳过
         page.locator("#helpMenuBtn").click()
         page.locator("#tourReplay").click()
