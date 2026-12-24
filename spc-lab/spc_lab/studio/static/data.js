@@ -315,7 +315,7 @@ $("doImport").onclick = async () => {
     const d = r.dataset;
     msg.textContent = `已导入“${d.name}”：${d.rows} 行，${d.cols} 列，其中数值列 ${d.numeric.length} 个。`;
     // 读列时的提醒（各行字段数不一致等，g1-12）：写在后面并标成提醒
-    if ((r.warnings || []).length) { msg.className = "msg warn"; msg.textContent += " 请注意：" + r.warnings.join("；"); }
+    if ((r.warnings || []).length) { msg.className = "msg warn"; msg.textContent += dpT(" 请注意：") + r.warnings.join("；"); }
     dpImportNotice(d, r.library || {});
     preview(d.id);
   } catch (e) { fail(btn, msg, e); }
@@ -697,7 +697,7 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "载入": "Load", "已载入": "Loaded", "下载到我的电脑": "Download to my computer", "复制下载命令": "Copy command", "下载命令已复制": "Command copied",
   "下载链接": "Download link", "来源页面": "Source page", "打开来源页面": "Open source page", "正在下载……": "Downloading…",
   "怎么用": "How to use it", "先看的列：": "Columns to start with: ", "时间列：": "time column: ", "标签列：": "label column: ",
-  "许可：": "License: ", "出处与引用：": "Source and citation: ", "引用：": "Cite: ", "数据体检": "Health check",
+  " 请注意：": " Note: ", "许可：": "License: ", "出处与引用：": "Source and citation: ", "引用：": "Cite: ", "数据体检": "Health check",
   "数据体检（本页）": "Data health check (this page)", "放回删掉的示例数据": "Restore deleted sample data", "模拟": "Simulated",
   "内置": "Built-in", "示例": "Sample", "公开数据集": "Public dataset", "导入": "Imported",
   "网址和许可核对日期：": "URLs and licenses checked on ", "；许可可能变化，发表或分发前请再到来源页面核对。": "; licenses can change, check the source page before publishing or redistributing.",
