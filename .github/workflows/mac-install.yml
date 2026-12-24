@@ -15,7 +15,8 @@ on:
     branches: ["claude/acceptance-mac"]
 
 permissions:
-  contents: write     # 只用来把结果推到 claude/e2e-results-acceptance-mac
+  contents: write     # 只用来把结果推到结果分支
+  actions: read       # 下载 build-desktop.yml 已经打好的安装包
 
 concurrency:
   group: mac-install-${{ github.ref }}
@@ -38,6 +39,8 @@ jobs:
           - { os: macos-15-intel, label: x86_64, rb: "claude/e2e-results-acceptance-mac-intel" }
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0     # 要和别的提交比较源码是否相同
 
       - uses: actions/setup-python@v6
         with:
@@ -52,20 +55,44 @@ jobs:
           "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome" --version || true
           open --help 2>&1 | grep -i -e "--env" || echo "open 没有 --env 选项"
 
+      # 用户下载的就是 build-desktop.yml 打的 .dmg：先找源码（desktop、spc-lab、datasets、docs/knowledge）和本分支完全相同的
+      # 那次成功构建，直接测它的产物；找不到再按 build-desktop.yml 同样的步骤自己打
+      - name: 找源码相同、已经打好的安装包
+        id: find
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ART: SPC-Console-macOS-${{ matrix.label }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/mac-out/logs" "$RUNNER_TEMP/dmg"
+          for x in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-desktop.yml/runs?status=success&per_page=30" --jq '.workflow_runs[] | "\(.id):\(.head_sha)"'); do
+            rid=${x%%:*}; sha=${x##*:}
+            git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
+            if git diff --quiet "$sha" HEAD -- desktop spc-lab datasets docs/knowledge "docs/使用手册.md" THIRD_PARTY_NOTICES.md; then
+              if gh run download "$rid" -R "$GITHUB_REPOSITORY" -n "$ART" -D "$RUNNER_TEMP/dmg"; then
+                echo "rid=$rid" >> "$GITHUB_OUTPUT"
+                echo "用 build-desktop.yml 运行 $rid（提交 $sha，源码和本分支相同）打好的 $ART" | tee "$RUNNER_TEMP/mac-out/logs/dmg-source.txt"
+                break
+              fi
+            fi
+          done
+          ls -la "$RUNNER_TEMP/dmg"
+
       - name: 安装打包工具（和 build-desktop.yml 相同，固定版本见 spc-lab/constraints.txt）
         run: |
           python -m pip install --upgrade pip
           python -m pip install -c spc-lab/constraints.txt numpy pyinstaller cryptography pywebview
           python -c "import webview; print('pywebview', getattr(webview, '__version__', '?'))"
 
-      - name: 制作安装包（和 build-desktop.yml 相同：PyInstaller → 自检 → .dmg）
+      - name: 制作安装包（没找到现成的才做；和 build-desktop.yml 相同：PyInstaller → 自检 → .dmg）
+        if: steps.find.outputs.rid == ''
         run: |
           set -o pipefail
-          mkdir -p "$RUNNER_TEMP/mac-out/logs"
           python desktop/build_installer.py --require-setup 2>&1 | tee "$RUNNER_TEMP/mac-out/logs/build.txt"
           ls -la desktop/build-pyi/release/
+          cp desktop/build-pyi/release/*.dmg "$RUNNER_TEMP/dmg/"
           cp desktop/build-pyi/self-test.json "$RUNNER_TEMP/mac-out/logs/build-self-test.json" 2>/dev/null || true
           cp desktop/build-pyi/release/SHA256SUMS.txt "$RUNNER_TEMP/mac-out/logs/" 2>/dev/null || true
+          echo "本次运行自己打的包（提交 $GITHUB_SHA）" > "$RUNNER_TEMP/mac-out/logs/dmg-source.txt"
 
       - name: 安装测试工具（Playwright 只装 Python 包，不下载浏览器，用机器上的 Chrome）
         run: python -m pip install pytest playwright
@@ -77,7 +104,8 @@ jobs:
           OPENBLAS_NUM_THREADS: "1"
         run: |
           set +e
-          DMG=$(ls desktop/build-pyi/release/*.dmg | head -1)
+          DMG=$(ls "$RUNNER_TEMP"/dmg/*.dmg | head -1)
+          (cd "$RUNNER_TEMP/dmg" && shasum -a 256 *.dmg; cat SHA256SUMS.txt 2>/dev/null) | tee -a "$RUNNER_TEMP/mac-out/logs/dmg-source.txt"
           python tests_mac/mac_install.py --dmg "$DMG" --out "$RUNNER_TEMP/mac-out" 2>&1 | tee "$RUNNER_TEMP/mac-out/logs/run.txt"
           echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
           exit 0

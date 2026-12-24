@@ -334,6 +334,9 @@ def step_install() -> None:
               "拷贝后的 .app 结构完整（Contents/MacOS/spc-console 可执行）") as s:
         dmg = Path(ARGS.dmg)
         s.act(f"安装包：{dmg.name}，{dmg.stat().st_size / 1e6:.1f} MB")
+        src = LOGS / "dmg-source.txt"
+        if src.exists():
+            s.act("来源：" + src.read_text(encoding="utf-8").strip().replace("\n", "；"))
         mnt = OUT / "mnt"
         mnt.mkdir(exist_ok=True)
         r = sh(["hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", str(mnt), str(dmg)], timeout=180)
