@@ -380,9 +380,11 @@ class StoreNoSilentLossTests(_TmpHome):
         proj = report.project_export({})
         before = len(STORE.list())
         r = report.project_import(dict(proj))     # 示例：用本机那份，不再放同名副本
-        self.assertEqual(len(r["added"]), 1)
+        # 同一个控制台里再打开：自己的数据本机已有完全相同的一份，也直接用它（g4-05），不再多一份同名副本
+        self.assertEqual(len(r["added"]), 0)
+        self.assertEqual(r["same_data"], ["没保存的重要数据"])
         self.assertGreaterEqual(len(r["reused"]), 1)
-        self.assertEqual(len(STORE.list()), before + 1)
+        self.assertEqual(len(STORE.list()), before)
         names = [d["name"] for d in STORE.list()]
         self.assertEqual(len([n for n in names if n.startswith("示例（模拟）：轴径")]), 1)
         for old_id, new_id in r["mapping"].items():
