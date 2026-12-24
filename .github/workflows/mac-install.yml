@@ -70,7 +70,7 @@ jobs:
             if git diff --quiet "$sha" HEAD -- desktop spc-lab datasets docs/knowledge "docs/使用手册.md" THIRD_PARTY_NOTICES.md; then
               if gh run download "$rid" -R "$GITHUB_REPOSITORY" -n "$ART" -D "$RUNNER_TEMP/dmg"; then
                 echo "rid=$rid" >> "$GITHUB_OUTPUT"
-                echo "用 build-desktop.yml 运行 $rid（提交 $sha，源码和本分支相同）打好的 $ART" | tee "$RUNNER_TEMP/mac-out/logs/dmg-source.txt"
+                echo "用 build-desktop.yml 运行 ${rid}（提交 ${sha}，源码和本分支相同）打好的 $ART" | tee "$RUNNER_TEMP/mac-out/logs/dmg-source.txt"
                 break
               fi
             fi
@@ -92,7 +92,7 @@ jobs:
           cp desktop/build-pyi/release/*.dmg "$RUNNER_TEMP/dmg/"
           cp desktop/build-pyi/self-test.json "$RUNNER_TEMP/mac-out/logs/build-self-test.json" 2>/dev/null || true
           cp desktop/build-pyi/release/SHA256SUMS.txt "$RUNNER_TEMP/mac-out/logs/" 2>/dev/null || true
-          echo "本次运行自己打的包（提交 $GITHUB_SHA）" > "$RUNNER_TEMP/mac-out/logs/dmg-source.txt"
+          echo "本次运行自己打的包（提交 ${GITHUB_SHA}）" > "$RUNNER_TEMP/mac-out/logs/dmg-source.txt"
 
       - name: 安装测试工具（Playwright 只装 Python 包，不下载浏览器，用机器上的 Chrome）
         run: python -m pip install pytest playwright

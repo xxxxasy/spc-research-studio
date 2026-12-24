@@ -336,7 +336,7 @@ def step_install() -> None:
         s.act(f"安装包：{dmg.name}，{dmg.stat().st_size / 1e6:.1f} MB")
         src = LOGS / "dmg-source.txt"
         if src.exists():
-            s.act("来源：" + src.read_text(encoding="utf-8").strip().replace("\n", "；"))
+            s.act("来源：" + src.read_text(encoding="utf-8", errors="replace").strip().replace("\n", "；"))
         mnt = OUT / "mnt"
         mnt.mkdir(exist_ok=True)
         r = sh(["hdiutil", "attach", "-nobrowse", "-readonly", "-noautoopen", "-mountpoint", str(mnt), str(dmg)], timeout=180)
@@ -351,7 +351,7 @@ def step_install() -> None:
             for i in items:
                 if i.lower().endswith((".txt", ".md")) and (mnt / i).is_file():
                     txt = (mnt / i).read_text(encoding="utf-8", errors="replace")
-                    (LOGS / f"dmg-{i}").write_text(txt, encoding="utf-8")
+                    (LOGS / f"dmg内-{i}").write_text(txt, encoding="utf-8")
                     s.act(f"dmg 里的说明文件 {i}：{len(txt)} 字")
             APPS.mkdir(exist_ok=True)
             dst = APPS / APP_NAME
@@ -388,7 +388,7 @@ def step_info() -> None:
         srcv = src.group(1) if src else "?"
         s.check(keep.get("CFBundleShortVersionString") == srcv, f"包里的版本号 {keep.get('CFBundleShortVersionString')} 和源码 {srcv} 不一致")
         s.check(bool(keep.get("LSMinimumSystemVersion")), "Info.plist 没写最低系统要求")
-        readme = next(iter(sorted(LOGS.glob("dmg-*.txt"))), None)
+        readme = next(iter(sorted(LOGS.glob("dmg内-*"))), None)
         if readme and keep.get("LSMinimumSystemVersion"):
             t = readme.read_text(encoding="utf-8")
             major = str(keep["LSMinimumSystemVersion"]).split(".")[0]
