@@ -34,7 +34,11 @@ def tr(ui, zh: str) -> str:
 def nav(ui, zh: str) -> None:
     """点左侧导航里的一页（按按钮文字）。"""
     name = tr(ui, zh)
-    btn = ui.page.get_by_role("navigation").get_by_role("button", name=re.compile(r"^\s*" + re.escape(name)))
+    box = ui.page.get_by_role("navigation")
+    # 先找名字正好相同的（后面可带角标数字）：“数据”不能点成模块名“数据中心”
+    btn = box.get_by_role("button", name=re.compile(r"^\s*" + re.escape(name) + r"\s*\d*\s*$"))
+    if not btn.count():
+        btn = box.get_by_role("button", name=re.compile(r"^\s*" + re.escape(name)))
     btn.first.click()
     expect(tab(ui)).to_be_visible()
 
@@ -67,6 +71,9 @@ def reveal(loc: Locator) -> None:
           while (n) {
             if (n.classList && n.classList.contains('pu-collapsed') && n._pu) target = n._pu.toggle;
             else if (n.tagName === 'DETAILS' && !n.open) target = n.querySelector(':scope > summary');
+            // 出结果后设置栏自动收起：像用户一样点结果上方的“改设置”
+            else if (n.classList && n.classList.contains('formcollapsed') && n.children[0] && n.children[0].contains(e))
+              target = [...n.closest('section').querySelectorAll('.setbtn, .uxformtog')].find(b => b.offsetParent) || target;
             n = n.parentElement;
           }
           if (!target) return false;
@@ -145,7 +152,16 @@ def wait_done(btn: Locator, timeout: float = 120) -> None:
         expect(btn).to_be_disabled(timeout=3000)
     except AssertionError:
         pass   # 很快就算完了
-    expect(btn).to_be_enabled(timeout=int(max(1, timeout - (time.time() - t0)) * 1000))
+    # 算完有两种样子：按钮恢复可点；或者设置栏自动收起、按钮跟着藏起来（结果上方出现“改设置”）
+    folded = btn.page.locator("main > section.tab:not(.hidden) .setbtn[aria-expanded=false]")
+    while True:
+        if btn.count() == 0 and folded.count() and folded.first.is_visible():
+            return
+        if btn.count() and btn.first.is_visible() and btn.first.is_enabled():
+            return
+        if time.time() - t0 > timeout:
+            raise AssertionError(f"{timeout} 秒内没算完")
+        time.sleep(0.2)
 
 
 CJK = re.compile(r"[\u4e00-\u9fff]")
@@ -178,9 +194,17 @@ def panel(scope: Locator, heading: str) -> Locator:
     return scope.locator(".panel").filter(has=scope.page.get_by_role("heading", name=heading)).first
 
 
+def open_settings(ui) -> None:
+    """出结果后设置栏会自动收起：像用户一样点结果上方的“改设置”把它打开（没收起就什么都不做）。"""
+    b = ui.page.locator("main > section.tab:not(.hidden) .setbtn[aria-expanded=false]")
+    if b.count() and b.first.is_visible():
+        b.first.click()
+
+
 def choose_chart(ui, scope: Locator, prefix: str) -> str:
     """质量控制图页的“控制图”是卡片式选择器（原生下拉框藏起来了）：点当前图旁的“更换”→ 搜索 → 点卡片。
     prefix 是图名开头（I-MR、X̄-R、EWMA、CUSUM，中英文界面相同）。返回选中后原生下拉框里的选项文字。"""
+    open_settings(ui)
     cur = scope.get_by_role("button", name=re.compile(r"(更换|Change)\s*$"))
     reveal(cur)
     cur.click()
