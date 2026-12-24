@@ -123,7 +123,10 @@ def test_control_charts_limits_and_stale(ui, lang):
                 ui.check(abs(got[lab] - w[lab]) <= tol,
                          f"{key} 第 {j + 1} 张图（{figs[j]['title']}）：{lab} 显示 {got[lab]}，教科书公式算得 {w[lab]:.5f}（容差 {tol:.5f}）")
 
-    # 换数据集：旧结果立刻变灰、写“旧结果”，“加入报告”不可点
+    # 换数据集：先关掉“自动重算”（开着时会马上自动重画，旧结果只闪一下），旧结果要变灰、写“旧结果”，“加入报告”不可点
+    auto = t.get_by_label("自动重算" if lang == "zh" else "Auto-recalculate")
+    if auto.count() and auto.first.is_checked():
+        auto.first.uncheck()
     stale_txt = "旧结果：参数已改，尚未重算。" if lang == "zh" else "Old result: the settings have changed"
     select_by_text(cp.get_by_label(tr(ui, "数据集"), exact=True), ds_option(other))
     note = t.get_by_role("status").filter(has_text=stale_txt)
@@ -133,7 +136,15 @@ def test_control_charts_limits_and_stale(ui, lang):
     add = t.get_by_role("button", name=tr(ui, "加入报告"))
     if add.count():
         ui.check(add.first.is_disabled(), "结果已过期，“加入报告”按钮仍然可点")
+    ui.page.wait_for_timeout(1500)     # 等一会儿：关了自动重算，旧结果标记要一直在
+    ui.check(note.count() > 0 and note.first.is_visible(), "换数据集 1.5 秒后“旧结果”提示不见了（关了自动重算也被自动重画？）")
     ui.shot("换数据集后-旧结果")
+    # 再打开“自动重算”：改了参数应自动重画，“旧结果”提示消失、结果标题写新数据集
+    if auto.count():
+        auto.first.check()
+        select_by_text(cp.get_by_label(tr(ui, "数据集"), exact=True), ds_option(name))
+        expect(t.get_by_role("status").filter(has_text=stale_txt)).to_be_hidden(timeout=20000)
+        ui.shot("自动重算后")
     if lang == "en":
         from helpers import cjk_leaks
         leaks = [s for s in cjk_leaks(t) if "直径" not in s and "零件号" not in s and "E2E" not in s]
