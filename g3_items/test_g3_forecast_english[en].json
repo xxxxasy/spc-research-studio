@@ -1,0 +1,38 @@
+[
+ {
+  "id": "F0851",
+  "status": "通过",
+  "step": "英文界面做 ARIMA，看整页文字",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_forecast_english_en_--01-英文-预测.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0851",
+  "status": "通过",
+  "step": "英文界面看 aria-label / title / placeholder",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_forecast_english_en_--01-英文-预测.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0833",
+  "status": "通过",
+  "step": "英文界面看下拉选项",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_forecast_english_en_--01-英文-预测.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0848",
+  "status": "通过",
+  "step": "英文界面置信水平填 1",
+  "want": "英文报错",
+  "got": "Prediction interval level must be between 0.5 and 0.999",
+  "shot": "test_g3_forecast_english_en_--01-英文-预测.png",
+  "lang": "en"
+ }
+]
