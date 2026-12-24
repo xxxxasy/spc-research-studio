@@ -95,3 +95,125 @@ class ImportAutoSaveRefreshesLibrary(unittest.TestCase):
 
     def test_not_saved_does_not_reload(self):
         self.assertEqual(self._run("{}"), 0)
+
+
+# ---------------------------------------------------------------- Mac 问题 3、4：Command-Q 退出不收尾；--stop 在确认框开着时关不掉、没确认框也要 16 秒
+def _child_env(home):
+    env = dict(os.environ, SPC_LAB_HOME=str(Path(home) / "lab"), HOME=str(home), SPC_LAB_NO_UPDATE_CHECK="1",
+               OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1")
+    env.pop("SPC_LAB_LAUNCH_TOKEN", None)
+    env.pop("SPC_LAB_NO_LAUNCH_TOKEN", None)
+    return env
+
+
+def _run_child(code, home, timeout):
+    import subprocess
+    import sys
+    import time
+    script = Path(home) / "child.py"
+    script.write_text("import sys\nsys.path.insert(0, %r)\n" % str(DESKTOP) + code, encoding="utf-8")
+    t0 = time.monotonic()
+    p = subprocess.Popen([sys.executable, str(script)], env=_child_env(home), stdout=subprocess.PIPE,
+                         stderr=subprocess.STDOUT, text=True)
+    return p, t0
+
+
+class DesktopShutdownCleansUp(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.old = os.environ.get("SPC_LAB_HOME")
+        os.environ["SPC_LAB_HOME"] = self.tmp
+
+    def tearDown(self):
+        if self.old is None:
+            os.environ.pop("SPC_LAB_HOME", None)
+        else:
+            os.environ["SPC_LAB_HOME"] = self.old
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_shutdown_removes_token_and_state_once(self):
+        import logging
+        app = _load_desktop()
+        from spc_lab.studio import server
+        records = []
+
+        class H(logging.Handler):
+            def emit(self, rec):
+                records.append(rec.getMessage())
+        h = H()
+        app.log.addHandler(h)
+        app.log.setLevel(logging.INFO)
+        try:
+            token = server.new_launch_token()
+            httpd, thread, url = app.start_server(port=0, load_samples=False, launch_token=token)
+            port = httpd.server_address[1]
+            app.write_state(port)
+            server.save_launch_token(port, token)
+            self.assertTrue(app.state_file().exists())
+            self.assertEqual(server.read_launch_token(port), token)
+            sd = app.Shutdown(httpd, token)
+            sd.run()
+            sd.run()   # 第二次（例如系统退出通知和 finally 都调了）不报错、不重复写
+            self.assertTrue(sd.done.is_set())
+            self.assertFalse(app.state_file().exists())
+            self.assertIsNone(server.read_launch_token(port))
+            thread.join(timeout=5)
+            self.assertFalse(thread.is_alive())
+            self.assertEqual(sum(1 for m in records if m.startswith("---- 已退出")), 1)
+        finally:
+            app.log.removeHandler(h)
+
+    def test_on_app_terminate_registers_observer(self):
+        """Mac：注册 NSApplicationWillTerminateNotification 的观察者，通知来时调用收尾（用假的 AppKit / Foundation）。"""
+        import sys
+        import types
+        app = _load_desktop()
+        added = []
+
+        class NSObject:
+            @classmethod
+            def alloc(cls):
+                return cls()
+
+            def init(self):
+                return self
+
+        class Center:
+            def addObserver_selector_name_object_(self, obs, sel, name, obj):
+                added.append((obs, sel, name, obj))
+        Foundation = types.SimpleNamespace(NSObject=NSObject,
+                                           NSNotificationCenter=types.SimpleNamespace(defaultCenter=lambda: Center()))
+        AppKit = types.SimpleNamespace(NSApplicationWillTerminateNotification="NSApplicationWillTerminateNotification")
+        called = []
+        with mock.patch.dict(sys.modules, {"AppKit": AppKit, "Foundation": Foundation}), \
+                mock.patch.object(app.sys, "platform", "darwin"):
+            self.assertTrue(app.on_app_terminate(lambda: called.append(1)))
+        self.assertEqual(len(added), 1)
+        obs, sel, name, _ = added[0]
+        self.assertEqual(name, "NSApplicationWillTerminateNotification")
+        getattr(obs, sel.decode().replace(":", "_"))(None)
+        self.assertEqual(called, [1])
+
+    def test_main_cleans_up_when_system_ends_process(self):
+        """模拟 Command-Q：窗口组件直接结束进程（不经过 main 的 finally），系统先发“将要退出”的通知。"""
+        home = Path(self.tmp) / "q1"
+        home.mkdir()
+        code = r"""
+import os
+import app
+app.webview_available = lambda: True
+def fake_open_window(url, stop=None):
+    for fn in list(app._TERM_CALLBACKS):   # 系统发出 NSApplicationWillTerminateNotification
+        fn()
+    os._exit(0)                            # 然后 Cocoa 直接 exit()，finally 不运行
+app.open_window = fake_open_window
+app.main(["--new", "--port", "0"])
+"""
+        p, _ = _run_child(code, home, 60)
+        out, _ = p.communicate(timeout=90)
+        lab = home / "lab"
+        self.assertEqual(p.returncode, 0, out)
+        self.assertFalse((lab / "desktop.json").exists(), out)
+        tokens = list((lab / "launch").glob("*.token")) if (lab / "launch").exists() else []
+        self.assertEqual(tokens, [], out)
+        self.assertIn("---- 已退出", (lab / "desktop.log").read_text(encoding="utf-8"))

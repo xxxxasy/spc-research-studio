@@ -798,6 +798,91 @@ def stop_running() -> int:
     return 0
 
 
+# ---------------------------------------------------------------------------- 收尾（各种退出方式都走这里）
+class Shutdown:
+    """收尾只做一次：删本次的启动令牌和状态文件、关网页服务、日志写“---- 已退出”。
+
+    正常关窗口、--stop（SIGTERM）、Command-Q / 程序坞“退出”（Mac 上由系统直接结束进程，main 里的 finally 来不及运行）
+    都调用 run()；第二次调用等第一次做完就返回。先删文件（快），再关服务（最多等几秒）。"""
+
+    def __init__(self, httpd: Any, token: Optional[str]) -> None:
+        self.httpd, self.token = httpd, token
+        self._lock = threading.Lock()
+        self.done = threading.Event()
+
+    def run(self, note: str = "") -> None:
+        with self._lock:
+            if self.done.is_set():
+                return
+            try:
+                port = self.httpd.server_address[1]
+                try:
+                    from spc_lab.studio import server as studio_server
+                    studio_server.clear_launch_token(port, self.token)
+                except Exception as e:
+                    log.warning("删启动令牌时出错：%s", e)
+                clear_state()
+                t = threading.Thread(target=stop_server, args=(self.httpd,), name="spc-stop-server", daemon=True)
+                t.start()
+                t.join(3.0)   # 关服务最多等 3 秒（正在回答的请求不等）
+                log.info("---- 已退出%s", note)
+                for h in log.handlers:
+                    try:
+                        h.flush()
+                    except Exception:
+                        pass
+            finally:
+                self.done.set()
+
+
+_TERM_CALLBACKS: List[Callable[[], None]] = []
+_TERM_OBSERVER: List[Any] = []
+
+
+def on_app_terminate(callback: Callable[[], None]) -> bool:
+    """macOS：程序要被结束时（Command-Q、程序坞“退出”、注销 / 关机）先调用 callback。
+
+    独立窗口（pywebview 的 Cocoa 部分）收到“退出”后由系统直接 exit()，main 里的 finally 和 atexit 都不运行，
+    启动令牌和状态文件会留在磁盘上（Mac 安装包测试 Q1）。系统在 exit() 之前会发 NSApplicationWillTerminateNotification，
+    在这个通知里收尾。不是 Mac、或没有 pyobjc 时返回 False。"""
+    _TERM_CALLBACKS.append(callback)
+    if _TERM_OBSERVER:
+        return True
+    if sys.platform != "darwin":
+        return False
+    try:
+        import AppKit
+        import Foundation
+    except Exception as e:
+        log.info("没有 pyobjc（%s），系统退出时的收尾靠窗口关闭事件", e)
+        return False
+
+    def fire() -> None:
+        for fn in list(_TERM_CALLBACKS):
+            try:
+                fn()
+            except Exception:
+                log.exception("退出收尾出错")
+
+    try:
+        cls = _observer_class(Foundation, fire)
+        obs = cls.alloc().init()
+        Foundation.NSNotificationCenter.defaultCenter().addObserver_selector_name_object_(
+            obs, b"spcAppWillTerminate:", AppKit.NSApplicationWillTerminateNotification, None)
+        _TERM_OBSERVER.append(obs)   # 留住对象，不被回收
+        return True
+    except Exception as e:
+        log.warning("没能注册系统退出时的收尾：%s", e)
+        return False
+
+
+def _observer_class(Foundation: Any, fire: Callable[[], None]) -> Any:
+    class SPCConsoleTerminateObserver(Foundation.NSObject):
+        def spcAppWillTerminate_(self, note):
+            fire()
+    return SPCConsoleTerminateObserver
+
+
 # ---------------------------------------------------------------------------- 入口
 def check_environment() -> Optional[str]:
     if sys.version_info < (3, 10):
@@ -898,6 +983,7 @@ def main(argv: Optional[list] = None) -> int:
     url = studio_server.launch_url(url, token)   # 打开界面用带令牌的地址（日志里不记令牌）
 
     stop = threading.Event()
+    shutdown = Shutdown(httpd, token)
 
     def _on_signal(signum, frame):   # 结束进程（--stop、Ctrl+C）时正常收尾
         stop.set()
@@ -908,6 +994,8 @@ def main(argv: Optional[list] = None) -> int:
                 signal.signal(sig, _on_signal)
             except (ValueError, OSError):
                 pass
+    if prefer_window:
+        on_app_terminate(shutdown.run)       # Mac 上 Command-Q / 程序坞“退出”：系统结束进程前收尾
     try:
         mode = ""
         if prefer_window:
@@ -936,10 +1024,7 @@ def main(argv: Optional[list] = None) -> int:
     except KeyboardInterrupt:
         pass
     finally:
-        stop_server(httpd)
-        studio_server.clear_launch_token(httpd.server_address[1], token)
-        clear_state()
-        log.info("---- 已退出")
+        shutdown.run()
     return 0
 
 
