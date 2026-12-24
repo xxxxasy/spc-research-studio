@@ -4,7 +4,8 @@
 # 正常退出 → 再打开，数据还在、项目文件能重新打开。另外跑 --self-test、扫描包里有没有私有插件代码。
 # 所有数据放在临时 HOME 里，不碰机器自己的设置。步骤和结果见 tests_mac/mac_install.py。
 #
-# 结果（summary.json、截图、日志，令牌已打码）推到孤立分支 claude/e2e-results-acceptance-mac（每次覆盖）。
+# 结果（summary.json、截图、日志，令牌已打码）推到孤立分支 claude/e2e-results-acceptance-mac（Apple 芯片）
+# 和 claude/e2e-results-acceptance-mac-intel（Intel），每次覆盖。
 # 只在推送到 claude/acceptance-mac 和手动 Run workflow 时运行。
 name: Mac 安装包验收
 
@@ -25,8 +26,16 @@ env:
 
 jobs:
   mac:
-    runs-on: macos-latest
+    name: ${{ matrix.label }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 80
+    strategy:
+      fail-fast: false
+      matrix:
+        # 主测 Apple 芯片（arm64）；GitHub 的 arm64 Mac 机器常排不上队，同时在 Intel Mac 上也跑一份
+        include:
+          - { os: macos-latest, label: arm64, rb: "claude/e2e-results-acceptance-mac" }
+          - { os: macos-15-intel, label: x86_64, rb: "claude/e2e-results-acceptance-mac-intel" }
     steps:
       - uses: actions/checkout@v5
 
@@ -92,9 +101,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
-          git commit -qm "Mac 安装包验收结果（运行 ${{ github.run_number }}，${{ github.ref_name }} @ ${GITHUB_SHA::7}）"
-          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/claude/e2e-results-acceptance-mac"
-          echo "已推送到 claude/e2e-results-acceptance-mac"
+          git commit -qm "Mac 安装包验收结果（${{ matrix.label }}，运行 ${{ github.run_number }}，${{ github.ref_name }} @ ${GITHUB_SHA::7}）"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/${{ matrix.rb }}"
+          echo "已推送到 ${{ matrix.rb }}"
 
       - name: 有步骤没通过时让这次运行显示失败
         if: steps.run.outputs.code != '0'
