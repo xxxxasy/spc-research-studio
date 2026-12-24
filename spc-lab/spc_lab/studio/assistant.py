@@ -650,7 +650,8 @@ def _t_test(a):
 
 
 def _t_transform(a):
-    r = api.data_transform({k: a[k] for k in ("dataset", "op", "columns", "size", "name", "new_name") if k in a})
+    r = api.data_transform({k: a[k] for k in ("dataset", "op", "columns", "size", "name", "new_name", "group", "keep")
+                            if k in a})
     return {"dataset": _ds_brief(r["dataset"]), "note": r["note"]}
 
 
@@ -794,10 +795,13 @@ TOOLS: List[Tool] = [
          "summary": {"type": "object", "description": "比例检验的汇总数"}},
       "required": ["test"]}, _t_test),
     ("transform_dataset", "整理数据（生成新数据集，原数据不变）。op：select 只保留 columns；dropna 删去 columns 有缺失的行；"
-     "subgroup 每 size 行加一个子组编号；stack 把多列数值合成一列（宽表转长表）。",
+     "subgroup 每 size 行加一个子组编号；stack 把多列数值合成一列（宽表转长表）；diff 对 columns（数值列）做一阶差分"
+     "（本行减上一行；给 group 分组列时在每组内做；每组的第一行没有上一行，删去；keep=true 保留原列，差分放进「列名_diff」）。",
      {"type": "object", "properties": {
-         "dataset": {"type": "string"}, "op": {"type": "string", "enum": ["select", "dropna", "subgroup", "stack"]},
+         "dataset": {"type": "string"}, "op": {"type": "string", "enum": ["select", "dropna", "subgroup", "stack", "diff"]},
          "columns": {"type": "array", "items": {"type": "string"}}, "size": {"type": "integer"},
+         "group": {"type": "string", "description": "diff 的分组列（可不给）"},
+         "keep": {"type": "boolean", "description": "diff 时保留原列"},
          "new_name": {"type": "string"}}, "required": ["dataset", "op"]}, _t_transform),
     ("control_chart", "画经典质量控制图并做判异。chart：imr 单值-移动极差、mr、xbar_r、xbar_s（子组用 by 列或 size）、"
      "zmr（by 为品种列）、p / np（column 为不合格品数，size 或 size_column 为样本量）、u / c（缺陷数）、laney_p、laney_u、"
@@ -826,7 +830,15 @@ TOOLS: List[Tool] = [
     ("compare_charts", "多图对比与故障定位。mode=simulation：参数同 run_arl_study（process、charts、fault 含 deltas、target_arl0、seed、"
      "n_cal、n_val、n_oc），另有 window（故障后几个点内算检出）、n_loc（多元时定位用的路径数）；返回 ARL₁/CED±误差、检出率、误报概率、"
      "与最优者的成对比较和定位准确率。mode=labeled：dataset、columns（数值列）、label（故障标签列，0 为正常，或用 normal 指定正常取值）、"
-     "charts、target_arl0、calibration（simulated 或 empirical）、可选 phase1、cause_column；返回各图的检出段数、延迟、误报率和定位。",
+     "charts、target_arl0、calibration（simulated 正态模拟；empirical 第一阶段重抽样；reference 样本外参考数据重抽样，"
+     "需 reference {datasets: [数据集 id…]（别的试验的无故障记录；选本数据时必须给 rows），rows 如 \"1-399\"，"
+     "standardize own（各份用自己的均值和协方差）或 current（用本数据第一阶段的），normal_only}）、block（重抽样平均块长）、"
+     "drift（慢漂移补偿 {columns, time_constant, guard, clip}）、restart_phase2（监控从第一阶段之后重新开始）、"
+     "可选 phase1、cause_column；返回各图的检出段数、延迟、误报率（另分第一段故障之前 / 之后）和定位。"
+     "mode=simulation 且给 causal {text: 结构方程（因果数据设计的写法）, columns: 监控的变量, burn_in} 时，"
+     "把这个因果模型当作过程：fault 改为 {type: mean_shift / variance_scale / drift / cyclic / spike, root: 根因变量, "
+     "mode: propagate（沿方程传播）或 sensor（只改观测值）, tau, deltas, period, prob}，δ 以根因变量的噪声标准差为单位，"
+     "校准、验证和比较与普通模拟相同。",
      {"type": "object", "properties": {
          "mode": {"type": "string", "enum": ["simulation", "labeled"]},
          "process": {"type": "object"}, "charts": {"type": "array", "items": {"type": "object"}},
@@ -835,7 +847,13 @@ TOOLS: List[Tool] = [
          "window": {"type": "integer"}, "n_loc": {"type": "integer"},
          "dataset": {"type": "string"}, "columns": {"type": "array", "items": {"type": "string"}},
          "label": {"type": "string"}, "normal": {"type": "string"}, "phase1": {"type": "integer"},
-         "calibration": {"type": "string", "enum": ["simulated", "empirical"]}, "cause_column": {"type": "string"}},
+         "calibration": {"type": "string", "enum": ["simulated", "empirical", "reference"]}, "cause_column": {"type": "string"},
+         "reference": {"type": "object", "description": "样本外参考数据：datasets、rows、standardize、normal_only"},
+         "block": {"type": "number", "description": "重抽样平均块长（empirical / reference）"},
+         "drift": {"type": "object", "description": "慢漂移补偿：columns、time_constant、guard、clip"},
+         "restart_phase2": {"type": "boolean"},
+         "causal": {"type": "object", "description": "因果模型当作过程：text、columns、burn_in"},
+         "loc_method": {"type": "string", "enum": ["conditional", "marginal"]}},
       "required": ["mode", "charts"]}, _t_compare),
     ("forecast", "时间序列预测并监控残差。model：regression（trend 取 none、linear 或 quadratic，可选 period 季节）、"
      "arima（p、d、q 填数字或 auto）、holt_winters（seasonal 取 none、add 加法、mul 乘法，period）、gm11 灰色模型。"
@@ -862,13 +880,15 @@ TOOLS: List[Tool] = [
          "n_max": {"type": "integer"}, "min_arl0": {"type": "number"}, "max_arl1": {"type": "number"}},
       "required": ["problem"]}, _t_optimize),
     ("multivariate_chart", "多元控制图（实测数据）。method=hotelling 为 Hotelling T²，pca 为 PCA 的 T² 与 SPE；"
-     "phase=phase1 用全部数据估计并检查，phase2 用前 ref_rows 行作参考、监控其余各行。返回超限点、各变量贡献（MYT 分解）。",
+     "phase=phase1 用全部数据估计并检查（给 phase1_rows 时只用前这么多行），phase2 用前 ref_rows 行作参考、监控其余各行。"
+     "返回超限点、各变量贡献（MYT 分解）。",
      {"type": "object", "properties": {
          "dataset": {"type": "string"}, "columns": {"type": "array", "items": {"type": "string"}},
          "method": {"type": "string", "enum": ["hotelling", "pca"]},
          "phase": {"type": "string", "enum": ["phase1", "phase2"]}, "ref_rows": {"type": "integer"},
          "alpha": {"type": "number"}, "cov": {"type": "string", "enum": ["classic", "successive"]},
-         "n_components": {"type": "integer"}, "label": {"type": "string", "description": "点标签列"}},
+         "n_components": {"type": "integer"}, "label": {"type": "string", "description": "点标签列"},
+         "phase1_rows": {"type": "integer", "description": "phase1 时只用前这么多行"}},
       "required": ["dataset", "columns"]}, _t_multivariate),
     ("gauge_rr", "交叉型量具 R&R（方差分析法）：column 为测量值，part 为零件列，operator 为操作员列（可不填），"
      "tolerance 为公差（可选）。返回重复性、再现性、%研究变异、%公差和可区分类别数。",
@@ -885,14 +905,17 @@ TOOLS: List[Tool] = [
          "interactions": {"type": "string", "enum": ["none", "two", "all"]}, "alpha": {"type": "number"}},
       "required": ["dataset", "column", "factors"]}, _t_glm),
     ("explain_alarm", "可解释报警：columns 为 1–30 个变量列，前 ref_rows 行为受控参考数据；alarm 为报警行（从 1 数，不填则自动找），"
-     "after 为从第几行起找；method 取 auto/shewhart/ewma/cusum/t2；label 为历史故障标签列（可选）。"
+     "after 为从第几行起找；method 取 auto/shewhart/ewma/cusum/t2；label 为历史故障标签列（可选）；"
+     "有 label 时 similar_check=true 先用已标的旧故障做留一自检（看“像哪类旧故障”判对几段、是否胜过总猜最常见的标签），"
+     "label_groups 为“标签 → 机理大类”的对照（例如 {\"入口阀关闭\": \"流量下降\"}），按大类再自检一次。"
      "返回变点及置信区间、变化类型（阶跃、漂移、方差、离群）、带头变量、相关关系是否被破坏、与历史故障的相似度。",
      {"type": "object", "properties": {
          "dataset": {"type": "string"}, "columns": {"type": "array", "items": {"type": "string"}},
          "ref_rows": {"type": "integer"}, "alarm": {"type": "integer"}, "after": {"type": "integer"},
          "method": {"type": "string", "enum": ["auto", "shewhart", "ewma", "cusum", "t2"]},
          "alpha": {"type": "number"}, "window": {"type": "integer"}, "label": {"type": "string"},
-         "row_label": {"type": "string"}},
+         "row_label": {"type": "string"}, "arl0": {"type": "number"},
+         "similar_check": {"type": "boolean"}, "label_groups": {"type": "object"}},
       "required": ["dataset", "columns", "ref_rows"]}, _t_alarm),
 ]
 TOOLS += ai_tools.EXTRA_TOOLS + ai_tools.GROUP_TOOLS   # 其余功能和“按需加载”的两个工具，分组见 ai_tools.GROUPS

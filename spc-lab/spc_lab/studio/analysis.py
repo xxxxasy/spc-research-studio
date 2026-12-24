@@ -509,6 +509,11 @@ def multivariate(req: Dict[str, Any]) -> Dict[str, Any]:
         ref_rows = _num(req, "ref_rows", None, 3, mv.MAX_ROWS, int)
     elif phase != "phase1":
         raise InputError("阶段须为“第一阶段”或“第二阶段”", field="phase")
+    elif req.get("phase1_rows") not in (None, ""):
+        # 第一阶段只用前 m 行估计并检查（例如故障开始之前的那一段），不用先在界面外截出一份数据
+        m = _num(req, "phase1_rows", None, len(cols) + 2, X.shape[0], int, label="第一阶段只用前几行")
+        X = X[:m]
+        labels = labels[:m] if labels is not None else None
     try:
         if method == "hotelling":
             out = mv.hotelling(X, cols, phase=phase, ref_rows=ref_rows, alpha=alpha, cov=req.get("cov", "classic"),
@@ -523,7 +528,7 @@ def multivariate(req: Dict[str, Any]) -> Dict[str, Any]:
     except stats.StatsError as e:
         raise InputError(str(e))
     out["input"] = {k: req.get(k) for k in ("dataset", "columns", "method", "phase", "ref_rows", "alpha", "cov", "iterate",
-                                             "n_components", "var_target", "label") if req.get(k) not in (None, "")}
+                                             "n_components", "var_target", "label", "phase1_rows") if req.get(k) not in (None, "")}
     out["dataset_name"] = ds.name
     out["interpretation"] = interpret.multivariate(out)
     return out
