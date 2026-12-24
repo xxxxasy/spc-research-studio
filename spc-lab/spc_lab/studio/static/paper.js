@@ -16,7 +16,13 @@
   const inputBox = (v, attrs = {}) => { const i = el("input", attrs); i.value = v ?? ""; return i; };
   const areaBox = (v, rows = 4, attrs = {}) => { const t = el("textarea", { rows: String(rows), ...attrs }); t.value = v ?? ""; return t; };
   const setMsg = (m, text, err) => { m.className = "msg" + (err ? " err" : ""); m.textContent = text || ""; };
-  const msgEl = () => el("div", { class: "msg" });
+  // slot：重画（render）后还要接着显示的提示框。保存后整页会重画，“已保存”记在 S.flash 里，带到新建的同名框
+  // （以前提示写进旧框，随即被重画清掉，看不到“已保存”）
+  const msgEl = (slot) => {
+    const d = el("div", { class: "msg" });
+    if (slot) { d.dataset.slot = slot; if (S.flash && S.flash.slot === slot) { setMsg(d, S.flash.text); S.flash = null; } }
+    return d;
+  };
   // 保存文件，返回保存结果（{ok, cancelled, path, …}）：调用处按结果写提示，不在取消或失败时说“已导出”
   function saveBlob(blob, name) {
     if (typeof downloadBlob === "function") return downloadBlob(blob, name, { notice: false });
@@ -95,7 +101,11 @@
     const r = await post("/api/paper/save", { paper: S.paper });
     S.paper = r.paper; S.numbering = r.numbering; S.dirty = false;
     await loadList();
-    if (m) setMsg(m, "已保存" + (r.notes && r.notes.length ? "：" + r.notes.join("；") : "") + "。");
+    if (m) {
+      const text = "已保存" + (r.notes && r.notes.length ? "：" + r.notes.join("；") : "") + "。";
+      setMsg(m, text);
+      if (m.dataset && m.dataset.slot) S.flash = { slot: m.dataset.slot, text };
+    }
   }
 
   // 本地编号（显示用）：与服务端规则相同，按出现顺序
@@ -134,7 +144,7 @@
     sel.append(el("option", { value: "" }, S.list.length ? "（选择一篇论文）" : "（还没有论文）"));
     S.list.forEach(x => sel.append(el("option", { value: x.id }, `${x.title}（${x.updated}）`)));
     if (S.paper) sel.value = S.paper.id;
-    const m = msgEl();
+    const m = msgEl("top");
     sel.onchange = async () => {
       if (!sel.value) return;
       if (S.dirty && !confirm("当前论文有未保存的修改，确定切换吗？")) { sel.value = S.paper ? S.paper.id : ""; return; }
@@ -393,7 +403,7 @@
       S.justCreated = false;
       p.append(el("p", { class: "paper-next" }, "论文已建好。下一步：先在各页算出结果，再用下面的按钮把设置、表格、图和解读填进对应章节；写好后在下面的“导出”面板选格式导出。"));
     }
-    const m = msgEl();
+    const m = msgEl("tools");
     const bSweep = btn("从“ARL 校准与扫描”结果填入", "");
     bSweep.title = "用“ARL 校准与扫描”页最近一次的结果：设置说明、ARL 表、ARL 曲线图和解读，放进“数值模拟”章";
     bSweep.onclick = async () => {

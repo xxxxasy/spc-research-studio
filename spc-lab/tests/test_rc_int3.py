@@ -381,5 +381,36 @@ console.log(JSON.stringify({ during, after, again: asked }));
         self.assertIn('new Event("tourend")', extract("tour.js", "function tourEnd("))
 
 
+# ---------------------------------------------------------------- B14 g4 F0860 / F0867 / F0874：论文初稿点“保存”、自动填入后，“已保存”提示一闪就被整页重画清掉
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class PaperSavedMessageSurvivesRender(unittest.TestCase):
+    def test_flash_carried_to_new_message_box(self):
+        import re
+        from tests.fix2_js import STATIC
+        src = (STATIC / "paper.js").read_text("utf-8")
+        set_msg = re.search(r"  const setMsg = .*\n", src).group(0)
+        msg_el = re.search(r"  const msgEl = [\s\S]*?\n  \};?\n|  const msgEl = .*\n", src).group(0)
+        js = r"""
+function el(tag, attrs) { return { tag, className: attrs && attrs.class || "", textContent: "", dataset: {} }; }
+const S = { flash: null };
+""" + set_msg + msg_el + r"""
+const a = msgEl("top");
+// 保存成功：提示写进旧的框，并记下要带到重画后的新框
+setMsg(a, "已保存。"); S.flash = { slot: "top", text: "已保存。" };
+const b = msgEl("top");     // render() 重画后新建的框
+const c = msgEl("top");     // 再重画一次：提示不重复出现
+console.log(JSON.stringify({ b: b.textContent, c: c.textContent }));
+"""
+        self.assertEqual(run(js), {"b": "已保存。", "c": ""})
+
+    def test_save_records_flash_and_slots_used(self):
+        from tests.fix2_js import STATIC
+        src = (STATIC / "paper.js").read_text("utf-8")
+        save = src[src.index("async function savePaper("):src.index("async function savePaper(") + 500]
+        self.assertIn("S.flash", save)
+        self.assertIn('msgEl("top")', src)
+        self.assertIn('msgEl("tools")', src)
+
+
 if __name__ == "__main__":
     unittest.main()
