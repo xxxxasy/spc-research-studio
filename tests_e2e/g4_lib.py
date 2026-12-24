@@ -78,6 +78,7 @@ class Rec:
 @pytest.fixture
 def rec(ui, request):
     r = Rec(ui, request)
+    keep_panels_open(ui)   # 用例开头（步骤之外的准备动作）也要能点到收起面板里的控件
     yield r
     try:
         r.save()
