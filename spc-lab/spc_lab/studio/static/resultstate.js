@@ -120,10 +120,12 @@ const ResultState = (() => {
     { key: "sweep", page: "sweep", out: "swOut", btns: ["swRun"], forms: [null, "simSettings"] },
     { key: "mlcc", page: "cc", out: "mlccOut", btns: ["mlccRun"], head: () => join([dsName("mlccDs"), multi("mlccCols"), opt("mlccMethod")]) },
     { key: "xplCheck", page: "explain", out: "xplCheckOut", btns: ["xplCheckBtn"], forms: ["xplCheckPanel"] },
-    { key: "xplDec", page: "explain", out: "xplDecOut", btns: ["xplDecBtn"], forms: ["xplDecPanel", "xplCheckPanel", "xplDataPanel"] },
+    // 可解释性分解：写明统计量和分解方法；数据集、列、第一阶段从请求补（g2 H072）
+    { key: "xplDec", page: "explain", out: "xplDecOut", btns: ["xplDecBtn"], forms: ["xplDecPanel", "xplCheckPanel", "xplDataPanel"], head: () => join([opt("xplSource"), opt("xplMethod")]), headSkip: [] },
     { key: "xplModel", page: "explain", out: "xplModelOut", btns: ["xplModelBtn"], forms: ["xplModelPanel", "xplCheckPanel", "xplDataPanel"] },
     { key: "xplSl", page: "explain", out: "xplSlOut", btns: ["xplSlBtn"], forms: ["xplSlPanel", "xplCheckPanel", "xplDataPanel"] },
-    { key: "nn", page: "nn", out: "nnResult", btns: ["nnTrainBtn"] },
+    // 神经网络：结构和训练数据来源（nnarch.js nnResultHead），数据集名已写在里面，其余（列、第一阶段、模拟过程、故障）从请求补（g2 H065）
+    { key: "nn", page: "nn", out: "nnResult", btns: ["nnTrainBtn"], head: () => (typeof nnResultHead === "function" ? nnResultHead() : ""), headSkip: ["dataset"] },
     // 因果数据集页：方程改了（或解析失败、方程有环）时，图、生成顺序、相关预览一起标旧
     { key: "causal", page: "causal", out: "causalGraph", btns: ["causalParse"], forms: ["causalLeft"], also: ["causalOrder", "causalPreview", "causalWarn"],
       head: () => join([val("causalTpl") ? opt("causalTpl") : "", "n = " + val("causalN"), tx("种子 ", "seed ") + val("causalSeed")]) },

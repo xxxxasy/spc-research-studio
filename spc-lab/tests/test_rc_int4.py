@@ -383,3 +383,46 @@ console.log(JSON.stringify(out));
         self.assertEqual(r["top1"], "328px")
         self.assertEqual(r["top2"], "228px")
         self.assertFalse(r["open3"], r)
+
+
+# ---------------------------------------------------------------- g2 H065 / H072：神经网络、可解释性分解结果上方“本结果：”缺结构、训练数据、统计量和分解方法
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class ResultHeadNnAndExplain(unittest.TestCase):
+    def _units(self):
+        from tests.fix2_js import STATIC
+        src = (STATIC / "resultstate.js").read_text(encoding="utf-8")
+        return src
+
+    def test_nn_head_names_structure_and_training_data(self):
+        js = r"""
+const LANG = "zh";
+const NN = { templates: [{ key: "mlp_ae", name: "全连接自编码器（MLP-AE）", arch: { task: "autoencoder", window: 8, layers: [{ id: "L1" }, { id: "L2" }] } }],
+             arch: { task: "autoencoder", window: 8, layers: [{ id: "L1" }, { id: "L2" }] } };
+const vals = { nnSource: "simulate" };
+const $ = (id) => (id in vals ? { value: vals[id], selectedOptions: [{ textContent: "数据 A（100 行）" }] } : null);
+const nnVal = (id) => vals[id] || "";
+const nnLang = () => "zh";
+const T = s => s;
+const nnFill = (t, v) => t.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m));
+""" + extract("nnarch.js", "function nnResultHead(") + r"""
+const a = nnResultHead();
+NN.arch = { task: "predictor", window: 10, layers: [{ id: "L1" }, { id: "L2" }, { id: "L3" }] };
+vals.nnSource = "dataset"; vals.nnDs = "d1";
+const b = nnResultHead();
+console.log(JSON.stringify({ a, b }));
+"""
+        r = run(js)
+        self.assertIn("MLP-AE", r["a"])
+        self.assertIn("2 层", r["a"])
+        self.assertIn("模拟", r["a"])
+        self.assertIn("自定义", r["b"])
+        self.assertIn("3 层", r["b"])
+        self.assertIn("数据 A", r["b"])
+
+    def test_resultstate_nn_and_xpldec_have_heads(self):
+        src = self._units()
+        nn = next(l for l in src.splitlines() if 'key: "nn"' in l)
+        self.assertIn("nnResultHead", nn)
+        dec = next(l for l in src.splitlines() if 'key: "xplDec"' in l)
+        self.assertIn('opt("xplSource")', dec)
+        self.assertIn('opt("xplMethod")', dec)
