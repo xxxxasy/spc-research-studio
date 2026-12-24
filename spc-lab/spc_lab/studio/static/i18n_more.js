@@ -1293,7 +1293,12 @@ const I18N_MORE = [
   ["这个文件不是 JSON，或者内容不完整。请选用“结构 JSON”按钮导出的文件", "This file is not JSON, or it is incomplete. Choose a file exported with the Structure JSON button"],
   ["指定范围内没有报警；如果想看某一行，请直接填报警所在的行号", "There is no alarm in the given range; to look at a specific row, enter the row number of the alarm directly"],
   ["（符号图只用到大小关系，对连续分布与分布无关）", " (the sign chart uses only above/below, so it is distribution-free for continuous data)"],
-  ["（按正态分布计算的近似（Wilcoxon 图还依赖分布形状））", " (approximation for normal data; the Wilcoxon chart also depends on the shape of the distribution)"]
+  ["（按正态分布计算的近似（Wilcoxon 图还依赖分布形状））", " (approximation for normal data; the Wilcoxon chart also depends on the shape of the distribution)"],
+  ["停止", "Stop"],
+  ["正在停止…", "Stopping…"],
+  ["已停止，这一问没有答完。", "Stopped before the answer was finished. "],
+  ["问题放回了输入框，已经做完的步骤列在下面。", "Your question is back in the box; the steps already done are listed below."],
+  ["问题放回了输入框。", "Your question is back in the box."]
 ];
 const I18N_PIECES = (() => {
   const CJK = /[一-鿿]/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), hole = /\{(\d)\}/;

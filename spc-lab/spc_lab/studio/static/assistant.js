@@ -430,6 +430,17 @@ function aiOutgoingRender() {
 if ($("aiRawRows")) $("aiRawRows").addEventListener("change", aiOutgoingRender);
 if (typeof onDatasets === "function") onDatasets(aiOutgoingRender);
 
+// “停止”：只在等回答时出现。点了以后这一问不再等，问题放回输入框；已经做完的步骤照样列出来
+function aiStopShow(btn, on) {
+  if (!btn) return;
+  btn.classList.toggle("hidden", !on); btn.disabled = false; btn.textContent = aiTr("停止");
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = aiTr("正在停止…");
+    try { await post("/api/ai/stop", {}); } catch (e) { btn.disabled = false; btn.textContent = aiTr("停止"); }
+  };
+}
+const aiStoppedText = (r) => aiTr("已停止，这一问没有答完。") + aiTr(r.steps && r.steps.length ? "问题放回了输入框，已经做完的步骤列在下面。" : "问题放回了输入框。");
+
 async function sendAi() {
   const input = $("aiInput"), btn = $("aiSend"), msg = $("aiChatMsg");
   const text = input.value.trim();
@@ -439,11 +450,13 @@ async function sendAi() {
   const pending = addBubble("ai", "正在思考和计算…（跑蒙特卡洛时可能要几分钟）");
   busy(btn, msg, "");
   $("aiReset").disabled = true;
+  aiStopShow($("aiStop"), true);
   try {
     const raw = !!($("aiRawRows") && $("aiRawRows").checked);
     const r = await post("/api/ai/chat", { message: text, raw_rows: raw });
     if ($("aiRawRows")) { $("aiRawRows").checked = false; aiOutgoingRender(); }   // 每次提问单独决定
-    pending.textContent = r.reply;
+    pending.textContent = r.stopped ? aiStoppedText(r) : r.reply;
+    if (r.stopped && !input.value) input.value = text;
     if (r.note) pending.append(el("div", { class: "note" }, r.note));
     if (r.steps && r.steps.length) pending.append(renderSteps(r.steps));
     if (typeof aiDeleteShow === "function") aiDeleteShow(r.pending_deletes, pending);   // 删除请求的确认框（aidock.js）
@@ -457,6 +470,7 @@ async function sendAi() {
     if (!input.value) input.value = text;  // 出错时把问题放回输入框，方便重发
   } finally {
     btn.disabled = false;
+    aiStopShow($("aiStop"), false);
     $("aiReset").disabled = false;
     $("aiLog").scrollTop = $("aiLog").scrollHeight;
   }

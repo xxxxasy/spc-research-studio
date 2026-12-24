@@ -20,6 +20,7 @@
 """
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import json
 import logging
@@ -35,6 +36,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
+from ..engine import jobctl
 from ..engine.process import FAULT_TYPES, NOISE_TYPES
 from . import ai_providers as P
 from . import ai_delete, ai_history, ai_tools, analysis, api, demo, netsafe, resources, securestore
@@ -976,6 +978,8 @@ def run_tool(name: str, args: Any, raw_rows: bool = False) -> Tuple[bool, str]:
             result["interpretation"] = {"level": it.get("level"), **it["zh"]}
         result = _no_local_paths(result)
         ok = True
+    except jobctl.JobCancelled:
+        result, ok = {"error": "用户停止了这一问"}, False
     except (InputError, RuntimeError, ValueError, TypeError, KeyError) as e:
         result, ok = _tool_error(name, e), False
     except Exception as e:   # noqa: BLE001 —— 一个工具出错不让整段对话失败
@@ -1348,6 +1352,7 @@ class Conversation:
         self.lock = threading.Lock()
         self.provider: Optional[str] = None
         self.messages: List[Dict[str, Any]] = []
+        self.job: Optional[jobctl.Token] = None   # 正在回答的这一问的取消标志（网页点“停止”时用）
         self.history_loaded = False   # 本机对话记录（ai_history.py）里上次没结束的对话是否已接回
         self.session = secrets.token_hex(16)   # 这段对话的编号：AI 提出的删除请求只在同一段对话里能确认
 
@@ -1591,6 +1596,42 @@ def _context_text(ctx: Any) -> str:
             f"需要更多细节可以用相同设置调用工具重算。]\n{text}")
 
 
+STOPPED = "已停止，这一问没有答完。"
+
+
+def _until_done_or_stopped(fn: Callable[[], Any], token: jobctl.Token) -> Any:
+    """在另一个线程里等 AI 服务的回答；用户点“停止”后马上返回，不再等（晚到的回答丢掉）。"""
+    box: Dict[str, Any] = {}
+    done = threading.Event()
+    ctx = contextvars.copy_context()   # 当前账号、用量记录等上下文带过去
+
+    def work():
+        try:
+            box["value"] = ctx.run(fn)
+        except BaseException as e:   # noqa: BLE001 —— 原样交回给等的这一边
+            box["error"] = e
+        finally:
+            done.set()
+
+    threading.Thread(target=work, name="spc-ai-wait", daemon=True).start()
+    while not done.wait(0.1):
+        if token.cancelled:
+            raise jobctl.JobCancelled(STOPPED)
+    if token.cancelled:
+        raise jobctl.JobCancelled(STOPPED)
+    if "error" in box:
+        raise box["error"]
+    return box["value"]
+
+
+def stop(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """停下正在回答的这一问（网页“停止”按钮）。没有正在回答的问题时什么都不做。"""
+    token = CONV.job
+    if token is not None:
+        token.cancel()
+    return {"stopping": token is not None}
+
+
 def chat(req: Dict[str, Any]) -> Dict[str, Any]:
     demo.guard("ai", AssistantError)   # 在线演示：不提供 AI
     message = str(req.get("message") or "").strip()
@@ -1623,6 +1664,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("tool_groups 须为 \"all\" 或工具组名的列表")
     if not CONV.lock.acquire(blocking=False):
         raise InputError("上一个问题还在处理中，请稍等")
+    token = CONV.job = jobctl.Token()
     try:
         _restore_history()
         if CONV.provider != s.provider:
@@ -1645,7 +1687,10 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
             for rnd in range(MAX_ROUNDS):
                 allow = rnd < MAX_ROUNDS - 1 and len(steps) < MAX_TOOL_CALLS
                 groups = active_groups(page_key, messages, want)   # 每轮重算：上一轮 load_tool_group 加载的组这一轮就带上
-                text, calls, note = round_fn(s, key, messages, allow, {"groups": groups, "names": active_tools(groups)})
+                work = list(messages)      # 等回答时用一份副本：停止之后晚到的回答不会混进对话
+                text, calls, note = _until_done_or_stopped(
+                    lambda: round_fn(s, key, work, allow, {"groups": groups, "names": active_tools(groups)}), token)
+                messages[:] = work
                 if text:
                     texts.append(text)
                 if not calls:
@@ -1658,11 +1703,19 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                     elif args is None:
                         ok, out = False, json.dumps({"error": "参数不是合法的 JSON"}, ensure_ascii=False)
                     else:
-                        ok, out = run_tool(str(name), args, raw_rows=raw_rows)
+                        with jobctl.use(token):      # 模拟、校准这类长计算在停止后尽快停下
+                            ok, out = run_tool(str(name), args, raw_rows=raw_rows)
+                        if token.cancelled:
+                            raise jobctl.JobCancelled(STOPPED)
                     steps.append({"tool": name, "title": TOOL_TITLES.get(str(name), str(name)),
                                   "input": args, "ok": ok, "result": out})
                     results.append((cid, ok, out))
                 results_fn(messages, results)
+        except jobctl.JobCancelled:
+            del messages[start:]   # 停止：撤回这一问；已经做完的步骤（例如生成的数据集）保留，列出来
+            ai_delete.drop_since(del_mark)
+            return {"reply": STOPPED, "stopped": True, "note": None, "steps": steps, "datasets": STORE.list(), "history": len(messages),
+                    "raw_rows": raw_rows, "saved": None, "tool_groups": [], "pending_deletes": ai_delete.pending_public()}
         except Exception:
             del messages[start:]   # 出错时撤回这一问，对话保持可继续的状态
             ai_delete.drop_since(del_mark)   # 这一问里登记的删除请求用户没看到过，一起作废
@@ -1680,6 +1733,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                 # 等用户在确认框里确认的删除请求（只有网页按钮调 /api/ai/delete_confirm 才会删除）
                 "pending_deletes": ai_delete.pending_public()}
     finally:
+        CONV.job = None
         _finish_pending_reset()
         CONV.lock.release()
 

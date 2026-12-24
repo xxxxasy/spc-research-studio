@@ -120,16 +120,19 @@ async function dockSend() {
   if (typeof addBubble === "function") addBubble("user", `［${tr(pageTitle)}］${text}`);
   input.value = "";
   const pending = dockBubble("ai", tr("正在思考和计算…"));
+  if (typeof aiStopShow === "function") aiStopShow($("dockStop"), true);
   try {
     const r = await post("/api/ai/chat", { message: text, context: dockContext(DOCK_PAGE) });
-    pending.textContent = r.reply;
+    const reply = r.stopped && typeof aiStoppedText === "function" ? aiStoppedText(r) : r.reply;
+    pending.textContent = reply;
+    if (r.stopped && !input.value) input.value = text;
     if (r.note) pending.append(el("div", { class: "note" }, r.note));
     if (r.steps && r.steps.length && typeof renderSteps === "function") pending.append(renderSteps(r.steps));
     aiDeleteShow(r.pending_deletes, pending);   // AI 提出的删除请求：确认框只弹在提问的这一边
     if (r.datasets && typeof setDatasets === "function") setDatasets(r.datasets);
     if (typeof AI_STATUS !== "undefined" && AI_STATUS) AI_STATUS.history = r.history;
     if (typeof addBubble === "function") {
-      const mirror = addBubble("ai", r.reply);
+      const mirror = addBubble("ai", reply);
       if (r.note) mirror.append(el("div", { class: "note" }, r.note));
       if (r.steps && r.steps.length && typeof renderSteps === "function") mirror.append(renderSteps(r.steps));
     }
@@ -138,6 +141,7 @@ async function dockSend() {
     if (!input.value) input.value = text;
   } finally {
     DOCK_BUSY = false; btn.disabled = false;
+    if (typeof aiStopShow === "function") aiStopShow($("dockStop"), false);
   }
 }
 
@@ -237,7 +241,7 @@ function dockInit() {
   const log = el("div", { id: "dockLog", class: "chat dockchat", "data-noi18n": "" });
   const input = el("textarea", { id: "dockInput", rows: "2", placeholder: tr("针对这一页提问（Ctrl 或 ⌘ + 回车发送）") });
   const send = el("button", { class: "primary", id: "dockSend" }, tr("发送"));
-  const acts = el("div", { class: "actions" }); acts.append(send);
+  const acts = el("div", { class: "actions" }); acts.append(send, el("button", { type: "button", id: "dockStop", class: "hidden" }, tr("停止")));
   panel.append(head, el("div", { class: "small", id: "dockCtx" }), el("div", { id: "dockChips", class: "dockchips" }), log, input,
                acts, el("div", { id: "dockMsg", class: "msg" }),
                el("p", { class: "small" }, tr("提问、这一页的结果摘要和用到的数据摘要会发送给你在“AI 助手”页选的服务；AI 的数字请核对。")));
