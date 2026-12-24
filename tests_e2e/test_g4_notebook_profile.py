@@ -433,6 +433,7 @@ def test_profile(ui, rec, fakeai):
         sec.get_by_label("说明", exact=True).fill("改过的说明 G4")
         sec.get_by_role("button", name="保存修改").click()
         expect(box.locator("#pfMsg")).to_contain_text("已保存场景", timeout=10000)
+        ui.page.wait_for_timeout(1500)   # 上一次的“已保存场景”还在，等这次的结果
         ui.check("改过的说明 G4" in sec.inner_text(), "编辑场景保存后没有更新")
         row = sec.locator(".pfrow").filter(has_text="G4 场景")
         row.get_by_role("button", name="编辑").click()
