@@ -183,7 +183,9 @@ def test_g3_cmp_labeled(ui, items):
                 "第一阶段 300 行、正常值 0、按目标 ARL₀ 蒙特卡洛校准，对比", "写明第一阶段 300 行、评价用 400 个正常点、100 个故障点（2 段）",
                 m.group(0) if m else txt[:200])
     res = table_by_head(out, "控制图", "检出段数", "平均延迟") or []
-    items.check(len(res) == 4 and all(r[1].startswith(("0/2", "1/2", "2/2")) for r in res[1:]), "F0704", "看结果表", "三张图都有“检出段数 / 2”等",
+    # 按表头找“检出段数”那一列（第 2 列是“校准 ARL₀”，以前读错了列）
+    k = next((j for j, h in enumerate(res[0]) if h.startswith("检出段数")), 1) if res else 1
+    items.check(len(res) == 4 and all(r[k].startswith(("0/2", "1/2", "2/2")) for r in res[1:]), "F0704", "看结果表", "三张图都有“检出段数 / 2”等",
                 str(res))
     # Wilson 下限显示成 0.0%（H174）：只有比例本身不是 0 时，下限 0.0% 才是错的；0/400 的 Wilson 区间本来就是 0–0.95%
     bad_lo = [m.group(0) for m in re.finditer(r"(\d+\.\d)%（0\.0%–[\d.]+%）", txt) if float(m.group(1)) > 0]

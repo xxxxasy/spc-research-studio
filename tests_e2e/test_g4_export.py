@@ -242,6 +242,8 @@ def test_report_page(ui, rec, fakeai):
         tt2 = go(ui, "报告与项目")
         n0 = len(fakeai.chats())
         tt2.get_by_role("button", name="AI 润色成论文段落").click()
+        # 等待中的提示“正在请 AI 润色…”也含“AI”：先等它过去再读正文
+        expect(tt2.locator("#repBodyMsg")).not_to_have_text(re.compile(r"^\s*$|正在"), timeout=30000)
         expect(tt2.locator("#repBodyMsg")).to_contain_text(re.compile("AI|核对"), timeout=30000)
         body = tt2.get_by_label("报告正文：方法、结果、讨论（可不填）").input_value()
         ui.check(len(fakeai.chats()) > n0, "点“AI 润色”后模拟服务没收到请求")
@@ -475,8 +477,10 @@ def test_paper(ui, rec, fakeai):
         tools = box.locator("#paperTools")
         tools.get_by_role("button", name="从“统计分析”结果填入").click()
         saw_saved(ui, tools.locator(".msg").first, 20000)
-        tables = box.locator(".paper-block").filter(has_text="中心线")
-        tx = tables.last.locator("textarea").input_value() if tables.count() else ""
+        # 表格内容在 textarea 的 value 里（不是元素文字，has_text 找不到）：读所有块的 textarea，取最后一个含“中心线”的
+        vals = box.locator(".paper-block textarea").evaluate_all("ts => ts.map(t => t.value)")
+        hits = [v for v in vals if "中心线" in v]
+        tx = hits[-1] if hits else ""
         mm = re.search(r"中心线（均值）\s*\|\s*([-\d.]+)", tx)
         ui.check(mm is not None and abs(float(mm.group(1)) - x.mean()) < 6e-4, f"填入的表里中心线是 {mm.group(1) if mm else '（没有）'}，数据均值 {x.mean():.4f}")
         return f"{'；'.join(out)}；方法章 {n_method} 块；中心线 {mm.group(1) if mm else None}"
