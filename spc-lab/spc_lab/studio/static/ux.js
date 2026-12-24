@@ -196,6 +196,7 @@ function uxApplyTheme() {
   const dark = t === "dark" || (t === "auto" && sys);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   const b = document.getElementById("uxThemeBtn");
+  if (typeof FigStyle !== "undefined" && FigStyle.refresh) FigStyle.refresh();   // 期刊图版的图跟着深浅色换底
   if (b) { b.innerHTML = iconSvg(dark ? "sun" : "moon") + `<span class="uxtl">${uxT(dark ? "浅色" : "深色")}</span>`; b.title = uxT(dark ? "浅色模式" : "深色模式") + "（" + uxT(t === "auto" ? "跟随系统" : t === "dark" ? "深色模式" : "浅色模式") + "）"; }
 }
 function uxSetTheme(t) { UX.theme = t; lsSet(UX_THEME_KEY, t); uxApplyTheme(); }
@@ -377,7 +378,7 @@ function uxGrid(g, page) {
   left.classList.add("uxleft");
   const tog = el("button", { type: "button", class: "uxformtog", title: uxT("收起左侧设置") + "（" + uxMod + "\\）", "aria-label": uxT("收起左侧设置"), "aria-expanded": "true" });
   tog.innerHTML = iconSvg("sidebar");
-  tog.onclick = () => uxSetForm(g, !g.classList.contains("formcollapsed"));
+  tog.onclick = () => { g._keepForm = g.classList.contains("formcollapsed"); uxSetForm(g, !g._keepForm); };
   const grip = el("div", { class: "uxgrip", title: "拖动调整宽度", role: "separator", "aria-orientation": "vertical" });
   grip.addEventListener("pointerdown", (e) => {
     e.preventDefault();
@@ -392,15 +393,16 @@ function uxGrid(g, page) {
   left.append(tog, grip);
   if (g.classList.contains("formcollapsed")) uxSetForm(g, true);   // 打开时已收起：按钮的提示和读屏文字也写“展开”
 }
-function uxSetForm(g, collapsed) {
+// save = false：结果出来后自动让位给图，只管这一次，不记进本机设置
+function uxSetForm(g, collapsed, save = true) {
   g.classList.toggle("formcollapsed", collapsed);
   const t = g.querySelector(".uxformtog");
   if (t) { t.title = uxT(collapsed ? "展开左侧设置" : "收起左侧设置") + "（" + uxMod + "\\）"; t.setAttribute("aria-label", uxT(collapsed ? "展开左侧设置" : "收起左侧设置")); t.setAttribute("aria-expanded", collapsed ? "false" : "true"); }
-  const st = lsGet(UX_FORMC_KEY, {}); st[g.dataset.page] = collapsed; lsSet(UX_FORMC_KEY, st);
+  if (save) { const st = lsGet(UX_FORMC_KEY, {}); st[g.dataset.page] = collapsed; lsSet(UX_FORMC_KEY, st); }
 }
 function uxToggleForm() {
   const sec = document.querySelector("section.tab:not(.hidden)"); if (!sec) return;
-  const g = sec.querySelector(".grid2[data-uxgrid]"); if (g) uxSetForm(g, !g.classList.contains("formcollapsed"));
+  const g = sec.querySelector(".grid2[data-uxgrid]"); if (g) { g._keepForm = g.classList.contains("formcollapsed"); uxSetForm(g, !g._keepForm); }
 }
 
 // ---------------------------------------------------------------- A4 改参数自动重算；C2 空状态、耗时提示
@@ -578,3 +580,4 @@ function uxInit() {
     if (b && typeof n === "number") { b.textContent = n; b.classList.toggle("hidden", !n); } });
 }
 uxInit();
+if (typeof Plates !== "undefined") Plates.init();

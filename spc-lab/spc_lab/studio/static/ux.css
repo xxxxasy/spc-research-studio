@@ -157,7 +157,7 @@ body.uxresizing { cursor:col-resize; user-select:none; }
 .uxempty .btn-small { width:auto; }
 
 /* ---------------------------------------------------------------- A5 悬停十字线和提示 */
-.uxcross { position:absolute; width:0; border-left:1px dashed color-mix(in srgb, var(--text-paper) 45%, transparent); pointer-events:none; z-index:var(--z-crosshair); }
+.uxcross { position:absolute; width:0; border-left:1px dashed color-mix(in srgb, var(--text) 55%, transparent); pointer-events:none; z-index:var(--z-crosshair); }
 .uxtip { position:fixed; z-index:var(--z-tooltip); pointer-events:none; background:var(--surface-inverse); color:var(--text-inverse); border-radius:var(--r-sm); padding:6px 10px;
          font-size:var(--fs-xs); line-height:1.45; box-shadow:var(--shadow-2); min-width:120px; }
 .uxtiphead { font-weight:600; margin-bottom:2px; }
@@ -173,10 +173,11 @@ body.uxresizing { cursor:col-resize; user-select:none; }
 :root[data-theme="dark"] .topbar { background:color-mix(in srgb, var(--surface-page) 90%, transparent); }
 :root[data-theme="dark"] select:not([multiple]) { background-color:var(--surface-sunken); }
 :root[data-theme="dark"] :is(input, textarea) { background-color:var(--surface-sunken); }
-:root[data-theme="dark"] .figure { background:#fff; color:var(--text-paper); }      /* 图表区当作“纸面”，和导出效果一致 */
-:root[data-theme="dark"] .figure .ftitle { color:var(--text-paper); }
+/* 图表区当作“纸面”，和导出效果一致；期刊图版样式（fs-plate）的图在深色页面上换成深底（figstyle.js 的 plate.dark），画布类的图仍是白底 */
+:root[data-theme="dark"]:not(.fs-plate) .figure, :root[data-theme="dark"] .figure:has(> svg:not([data-fs])) { background:#fff; color:var(--text-paper); }
+:root[data-theme="dark"]:not(.fs-plate) .figure .ftitle, :root[data-theme="dark"] .figure:has(> svg:not([data-fs])) .ftitle { color:var(--text-paper); }
 /* 图框里的按钮、线条颜色：tokens.css 在深色模式下给图框换回浅色那套变量 */
-:root[data-theme="dark"] .welcome button.primary { color:var(--green-600); }
+:root[data-theme="dark"] .welcome button.primary { color:var(--ink-600); }
 
 /* ---------------------------------------------------------------- 设计系统收尾：几个零散组件统一到同一套尺寸和颜色 */
 /* 页内分组标签（笔记本、方法设计、知识库各自的标签行）：同一高度、同一圆角，选中用主色实底 */

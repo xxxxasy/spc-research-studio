@@ -1,7 +1,7 @@
 "use strict";
 // 多图对比与故障定位页：蒙特卡洛（用“模拟”页的设置）或带故障标签的数据集。计算在 /api/compare。
 
-let cmpDsCur = null, cmpLast = null;
+let cmpDsCur = null, cmpLast = null, cmpReq = null;
 const cmpShow = (id, on) => $(id).classList.toggle("hidden", !on);
 const cmpEn = () => typeof LANG !== "undefined" && LANG === "en";
 
@@ -62,36 +62,11 @@ function cmpRequest() {
 }
 
 // ---------------------------------------------------------------- 图
-function arlCurve(r) {
-  const W = 760, H = 260, L = 56, R = 150, T = 12, B = 30;
-  const key = r.metric, ds = r.results[0].oc.map(o => o.delta);
-  const vals = r.results.flatMap(x => x.oc.map(o => o[key])).filter(v => v > 0);
-  const lo = Math.log10(Math.max(0.8, Math.min(...vals))), hi = Math.log10(Math.max(...vals) * 1.2);
-  const dx0 = Math.min(...ds), dx1 = Math.max(...ds);
-  const X = d => L + (W - L - R) * (dx1 === dx0 ? 0.5 : (d - dx0) / (dx1 - dx0)), Y = v => T + (H - T - B) * (1 - (Math.log10(v) - lo) / (hi - lo || 1));
-  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
-  svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
-  for (let e = Math.floor(lo); e <= Math.ceil(hi); e++) [1, 2, 5].forEach(m => { const v = m * 10 ** e;
-    if (Math.log10(v) < lo || Math.log10(v) > hi) return;
-    svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
-    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = v >= 1 ? String(v) : v.toFixed(1); svg.append(t); });
-  ds.forEach(d => { const t = svgEl("text", { x: X(d), y: H - 10, "text-anchor": "middle" }); t.textContent = `δ=${d}`; svg.append(t); });
-  r.results.forEach((x, i) => {
-    const sek = key === "ced" ? "ced_mcse" : "mcse";
-    const pts = x.oc.map(o => [o.delta, o[key], o[sek]]).filter(p => p[1] > 0);
-    // ±2 倍蒙特卡洛标准误（MCSE）的误差线，带端帽；同一 δ 上几条图略错开，免得重叠
-    const off = (i - (r.results.length - 1) / 2) * 3;
-    pts.forEach(p => { if (!(p[2] > 0)) return;
-      const y1 = Y(Math.max(p[1] - 2 * p[2], 10 ** lo)), y2 = Y(Math.min(p[1] + 2 * p[2], 10 ** hi));
-      if (typeof FigStyle !== "undefined") FigStyle.errorBar(svg, X(p[0]) + off, y1, y2, color(i), { cap: 3 });
-      else svg.append(svgEl("line", { x1: X(p[0]) + off, x2: X(p[0]) + off, y1, y2, stroke: color(i), "stroke-opacity": 0.6 })); });
-    svg.append(svgEl("path", { d: pts.map((p, k) => `${k ? "L" : "M"}${X(p[0]).toFixed(1)},${Y(p[1]).toFixed(1)}`).join(""), fill: "none", stroke: color(i), "stroke-width": 1.8 }));
-    pts.forEach(p => svg.append(svgEl("circle", { cx: X(p[0]), cy: Y(p[1]), r: 3, fill: color(i) })));
-    const nm = x.display || x.name;
-    const t = svgEl("text", { x: W - R + 8, y: T + 14 + 16 * i, class: "lbl", fill: color(i) }); t.textContent = nm.length > 22 ? nm.slice(0, 22) + "…" : nm; svg.append(t);
-  });
-  const t = svgEl("text", { x: L + 4, y: T + 12, class: "lbl" }); t.textContent = (key === "ced" ? "CED（对数刻度）" : "ARL₁（对数刻度）") + "，竖线 ±2 MCSE"; svg.append(t);
-  return svg;
+// 误差线为 ±2 倍蒙特卡洛标准误（ARL₁ 用 mcse，CED 用 ced_mcse）；画法在 plates.js 的 curves（FigStyle.errorBar 带端帽）
+function arlCurve(r, at) {
+  const key = r.metric, sek = key === "ced" ? "ced_mcse" : "mcse";
+  return Plates.curves(r.results.map(x => ({ name: x.display || x.name, pts: x.oc.map(o => [o.delta, o[key], o[sek]]) })),
+    { at, yTitle: (key === "ced" ? tr("条件检测延迟 CED（点，对数刻度）") : tr("ARL₁（点，对数刻度）")), xTitle: tr("偏移量 δ（σ）") });
 }
 
 function statPlot(s, r, i) {
@@ -132,11 +107,58 @@ const ciPct = c => c ? `（${pct(c[0])}–${pct(c[1])}）` : "";
 const ciNum = c => c ? `（${fmt(c[0], 2)}–${fmt(c[1], 2)}）` : "";
 
 function renderSim(r, out) {
-  const key = r.metric, K = key === "ced" ? "CED" : "ARL₁";
+  const key = r.metric, K = key === "ced" ? "CED" : "ARL₁", en = cmpEn();
   cmpFailed(r, out);
   out.append(el("p", { class: "small" }, `过程 ${r.process} · 故障 ${r.fault_type}` + (r.tau > 1 ? ` · 故障从第 ${r.tau} 个点开始（表中为条件检测延迟 CED）` : "") +
     ` · 目标 ARL₀ = ${r.target_arl0} · 种子 ${r.seed} · 每个偏移 ${r.sizes.n_oc} 次`));
-  out.append(figure("各偏移量下的检测速度", arlCurve(r)));
+  const deltas = r.results[0].oc.map(o => o.delta), near = deltas.reduce((b, d, j) => (Math.abs(d - 1) < Math.abs(deltas[b] - 1) ? j : b), 0);
+  const S = { j: near };
+  // 表 1：一行一张图，一列一个偏移；加粗 = 最快，或与最快的差别不显著
+  const status = { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" };
+  const tb = el("div", { class: "tab1" }), t = el("table"), hr = el("tr");
+  ["控制图", "h", "验证 ARL₀", "状态"].forEach((h, i) => hr.append(el("th", { class: i ? "" : "left" }, h)));
+  deltas.forEach((d, j) => { const th = el("th", { class: "pick", "data-j": j, title: "点一下，下面的图换到这个偏移" }, `δ=${d}`); th.onclick = () => pick(j); hr.append(th); });
+  t.append(hr);
+  r.results.forEach((x, i) => {
+    const row = el("tr"), name = el("td", { class: "left" }), ic = svgEl("svg", { viewBox: "0 0 14 14", "aria-hidden": "true", "data-nofs": "" });
+    Plates.marker(ic, i, 7, 7, 4.6, `var(--fs-c${i % 8 + 1})`); name.append(ic, x.display || x.name); row.append(name);
+    row.append(el("td", {}, fmt(x.h, 3)), el("td", {}, `${fmt(x.arl0, 1)} ± ${fmt(x.arl0_mcse, 1)}`), el("td", { class: x.status }, status[x.status] || x.status));
+    x.oc.forEach((o, j) => { const v = o[key], se = key === "ced" ? o.ced_mcse : o.mcse, best = x.name === (r.best[j] || {}).best || (o.vs_best && !o.vs_best.significant);
+      row.append(el("td", { "data-j": j, class: best ? "best" : "", title: v == null ? "" : `${K} ${pm(v, se)}` }, v == null ? "—" : fmt(v, v < 10 ? 2 : 1))); });
+    t.append(row);
+  });
+  tb.append(el("p", { class: "tabcap", "data-noi18n": "1" }, el("b", {}, en ? "Table 1" : "表 1"), "  ",
+    en ? `${key === "ced" ? "Conditional detection delay (points)" : "ARL₁ (points)"}; every chart was first calibrated to ARL₀ = ${r.target_arl0}. Bold: fastest at that shift, or not significantly slower than the fastest.`
+       : `${key === "ced" ? "条件检测延迟 CED（点）" : "ARL₁（点）"}，所有图先校准到 ARL₀ = ${r.target_arl0}。加粗为该偏移下最快，或与最快的差别不显著。`), t);
+  out.append(tb);
+  // 偏移滑杆：竖线、表 1 的列、右边的一条路径一起变
+  const slide = el("div", { class: "dslide" }), inp = el("input", { type: "range", min: 0, max: deltas.length - 1, step: 1, value: near, id: "cmpDelta", "aria-label": "偏移量 δ" }), num = el("output", { for: "cmpDelta" });
+  const st = el("span", { class: "small" });
+  slide.append(el("label", { for: "cmpDelta" }, "偏移量 δ"), num, inp, st);
+  if (deltas.length > 1) out.append(slide);
+  const box = el("div", { class: "cmpplate" }); out.append(box);
+  const uni = r.dim === 1 && /mean_shift|均值/.test((cmpReq && cmpReq.fault && cmpReq.fault.type) || "");
+  const curveFig = figure(key === "ced" ? "检测延迟随偏移量变化" : "ARL₁ 随偏移量变化", arlCurve(r, deltas[near]));
+  const pathFig = el("div", { class: "figure pathfig" });
+  const shiftFig = uni ? figure("偏移后越过控制限的部分", Plates.shiftPlot(deltas[near])) : null;
+  const cap = [en ? `a, vertical bars: ±2 Monte Carlo standard errors; the upright line marks the current shift.` : "a，竖短线为 ±2 倍蒙特卡洛标准误（MCSE），竖线为当前偏移量。",
+    el("p", {}, en ? `b, one simulated sequence at that shift, the same data for every chart; grey: fault period; blue dashes: control limit; red flag: first alarm. A single sequence is a matter of chance; compare methods with Table 1.`
+      : "b，在这个偏移下模拟的同一条数据，各图的统计量；灰底为故障段，蓝色虚线为控制限，朱红小旗为第一次报警。单条路径报警早晚有偶然性，比较方法以表 1 为准。"),
+    uni ? el("p", {}, en ? "c, distribution of one standard-normal observation before (grey) and after the shift; red: the part beyond ±3σ." : "c，单个观测（标准正态）偏移前（灰）、偏移后（黑）的分布，朱红为越过 ±3σ 的部分。") : null].filter(Boolean);
+  const pl = Plates.plate([curveFig, pathFig, ...(shiftFig ? [shiftFig] : [])], cap, { class: "cmp3" }); box.append(pl);
+  const swap = (f, svg) => { const o = f.querySelector("svg[data-plate]"); if (o) o.replaceWith(svg); };
+  function pick(j) {
+    S.j = j; inp.value = j; num.textContent = deltas[j]; inp.setAttribute("aria-valuetext", `δ = ${deltas[j]}`);
+    t.querySelectorAll("[data-j]").forEach(n => n.classList.toggle("cur", +n.dataset.j === j));
+    const c = arlCurve(r, deltas[j]); swap(curveFig, c); rebind(curveFig, c);
+    if (shiftFig) { const v = Plates.shiftPlot(deltas[j]); swap(shiftFig, v); rebind(shiftFig, v); }
+    cmpPath(r, deltas[j], pathFig, st);
+  }
+  inp.addEventListener("input", () => pick(+inp.value));
+  pick(near);
+  // 完整数字收起来：在控性能、每个偏移的 SDRL、检出率和成对差
+  const more = el("details", { class: "moretab" }); more.append(el("summary", {}, "完整数字：在控性能、每个偏移的 SDRL、检出率和成对差")); out.append(more);
+  const all = out; out = more;
   out.append(el("h2", {}, "在控性能"));
   out.append(table(["控制图", "控制限 h", "ARL₀ ± 误差", "与目标之比", "状态", `前 ${r.window} 点内误报概率`],
     r.results.map(x => [x.display || x.name, fmt(x.h, 4), pm(x.arl0, x.arl0_mcse, 4), fmt(x.arl0_ratio, 3), { ok: "达标", imprecise: "精度不足", off_target: "偏离目标" }[x.status] || x.status, pct(x.p_false_in_window)])));
@@ -152,6 +174,7 @@ function renderSim(r, out) {
   out.append(el("p", { class: "small" }, r.tau > 1
     ? `${K}、SDRL 和延迟中位数都从故障起点（第 ${r.tau} 个点）算起，只计故障开始之后才报警的运行；“报警时刻中位数”从第 1 个点算起，包括故障前就误报的运行。`
     : "延迟中位数即运行长度的中位数（故障从第 1 个点开始）。"));
+  out = all;
   const loc = r.localization;
   if (loc) {
     out.append(el("h2", { style: "margin-top:var(--sp3)" }, "故障定位"));
@@ -161,6 +184,44 @@ function renderSim(r, out) {
     loc.by_delta.forEach(d => d.charts.forEach((c, i) => rows.push([`δ=${d.delta}`, r.results[i].name, c.alarmed, c.accuracy === null ? "—" : `${pct(c.accuracy)} ± ${pct(c.accuracy_se)}`, ...c.picked])));
     out.append(table(head, rows));
   }
+}
+
+// 图换了一张新的 SVG：导出按钮跟着指到新图
+function rebind(fig, svg) {
+  const old = fig.querySelector(".fs-expbtn"); if (!old || typeof FigStyle === "undefined") return;
+  const t = fig.querySelector(".ftitle > span:not(.fbtns)"), nb = FigStyle.exportMenu(svg, ((t && t.textContent) || "figure").replace(/[\\/:*?"<>|\s]+/g, "_"));
+  old.replaceWith(nb);
+}
+// 当前偏移下的一条模拟路径（/api/path，和对比用同一套过程、控制图、种子）；滑杆停下约 0.3 秒后再算，算过的不重算
+const CMP_PATH = { cache: new Map(), timer: null, seq: 0 };
+function cmpPath(r, delta, fig, note) {
+  const q = cmpReq; if (!q || !q.process) { fig.classList.add("hidden"); return; }
+  const f = { ...q.fault, delta }; delete f.deltas;
+  f.tau = Math.max(51, +f.tau || 1); const length = Math.min(400, f.tau + 99);
+  const req = { process: q.process, charts: q.charts, seed: q.seed, target_arl0: q.target_arl0, n_cal: q.n_cal, fault: f, length }, key = JSON.stringify(req), my = ++CMP_PATH.seq;
+  const draw = (res) => {
+    if (my !== CMP_PATH.seq || !fig.isConnected) return;
+    note.textContent = "";
+    const n = res.charts.length, W = Plates.HALF, h = 96, svg = svgEl("svg", { viewBox: `0 0 ${W} ${n * h}`, role: "img", "data-plate": "strips" });
+    res.charts.forEach((c, i) => {
+      const nm = c.display || c.name, t = svgEl("text", { x: 4, y: i * h + 13, class: "lbl" }); t.textContent = clip(nm, 26); svg.append(t);
+      const a = svgEl("text", { x: W - 4, y: i * h + 13, "text-anchor": "end" }); a.textContent = c.first_alarm ? (cmpEn() ? `first alarm at point ${c.first_alarm}` : `第 ${c.first_alarm} 点首次报警`) : (cmpEn() ? "no alarm" : "没有报警"); svg.append(a);
+      const s = Plates.strip(c, i, { tau: res.tau, height: 78, width: W }); s.removeAttribute("role");
+      s.setAttribute("x", 0); s.setAttribute("y", i * h + 16); s.setAttribute("width", W); s.setAttribute("height", 78); svg.append(s);
+    });
+    const nf = figure(cmpEn() ? `One simulated sequence at δ = ${delta}` : `δ = ${delta} 时的一条模拟路径`, svg);
+    fig.replaceChildren(...nf.childNodes);
+  };
+  if (CMP_PATH.cache.has(key)) return draw(CMP_PATH.cache.get(key));
+  clearTimeout(CMP_PATH.timer);
+  CMP_PATH.timer = setTimeout(async () => {
+    note.textContent = tr("正在算这个偏移下的一条路径……");
+    try {
+      const h = await fetch("/api/path", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(req) }), j = await h.json();
+      if (!h.ok) throw new Error(j.error || h.status);
+      CMP_PATH.cache.set(key, j); draw(j);
+    } catch (e) { if (my === CMP_PATH.seq) note.textContent = tr("这条路径没有算出来：") + e.message; }
+  }, 300);
 }
 
 function renderLabeled(r, out) {
@@ -207,7 +268,7 @@ $("cmpRun").onclick = async () => {
   busy(btn, msg, req.mode === "simulation" ? "正在校准、验证并评价各控制图，请稍候……" : "正在估计参数、校准控制限并评价……");
   try {
     const r = typeof runJob === "function" ? await runJob("compare", "/api/compare", req, msg) : await post("/api/compare", req);   // 后台任务：有进度、可取消
-    cmpLast = r; btn.disabled = false; $("cmpCsv").disabled = false; msg.textContent = "";
+    cmpLast = r; cmpReq = req; btn.disabled = false; $("cmpCsv").disabled = false; msg.textContent = "";
     out.innerHTML = "";
     if (r.mode === "simulation") renderSim(r, out); else renderLabeled(r, out);
     out.prepend(insightBlock(r.interpretation, "compare", r));

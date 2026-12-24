@@ -1,6 +1,6 @@
 /* tokens.css：整套界面的设计变量（第一个加载）。
    其他样式文件和脚本注入的样式只引用这里的变量，不再自己写颜色值；深色模式只在这里换一套取值。
-   - 颜色：中性灰（略带绿调）、一个主色（绿）、四个语义色（成功 / 警告 / 危险 / 信息），每个语义色有正文、底色、边框三档；
+   - 颜色：白底黑墨（期刊图版的样子）、蓝色只用于控制限和链接、朱红只用于报警、四个语义色（成功 / 警告 / 危险 / 信息），每个语义色有正文、底色、边框三档；
      正文色在白底、页面底色和对应浅底上都达到 WCAG AA（≥ 4.5:1，tests/test_ux_polish.py 现算）；
    - 间距 4 / 8 像素一档；圆角、字号、字重、行高、阴影、层级、动效时长各一组；
    - 图标尺寸、图标按钮边长、角上按钮的距离在 align.css（对齐专用的一组），这里的控件高度和它一致。
@@ -8,11 +8,12 @@
 
 :root {
   /* ---------------------------------------------------------------- 原色（只在本文件里用，界面规则用下面的语义变量） */
-  --gray-0:#ffffff; --gray-25:#fbfcfb; --gray-50:#f6f8f6; --gray-75:#f1f5f2; --gray-100:#eef1ef; --gray-150:#e4e8e5;
-  --gray-200:#d6ddd8; --gray-300:#c0cac3; --gray-400:#97a39b; --gray-500:#5f6c64; --gray-600:#4f5d55; --gray-700:#3b4a42;
-  --gray-800:#24392f; --gray-900:#1c352d;
-  --green-50:#f2f7f3; --green-100:#e8f1eb; --green-150:#e1ece4; --green-200:#cfe2d5; --green-500:#33805f; --green-600:#276650;
-  --green-700:#1f5543; --green-800:#22533c;
+  --gray-0:#ffffff; --gray-25:#ffffff; --gray-50:#ffffff; --gray-75:#f4f4f4; --gray-100:#efefef; --gray-150:#dadada;
+  --gray-200:#c4c4c4; --gray-300:#a8a8a8; --gray-400:#949494; --gray-500:#555555; --gray-600:#3f3f3f; --gray-700:#2a2a2a;
+  --gray-800:#1c1c1c; --gray-900:#111111;
+  /* 墨色一组（主按钮、选中项）；--blue-* 是控制限和链接的蓝 */
+  --ink-50:#f4f4f4; --ink-100:#efefef; --ink-150:#e8e8e8; --ink-200:#c4c4c4; --ink-500:#3a3a3a; --ink-600:#111111; --ink-700:#000000;
+  --blue-600:#0a5aa8; --blue-700:#084a8a;
 
   /* ---------------------------------------------------------------- 文字 */
   --text:var(--gray-800);              /* 正文 */
@@ -22,71 +23,72 @@
   --text-disabled:var(--gray-400);     /* 不可用（不要求对比度） */
   --text-on-accent:#ffffff;
   --text-on-module:#ffffff;            /* 模块色块（编号）上的字，两种主题都是白的 */
-  --text-link:var(--green-600);
+  --text-link:var(--blue-600);
 
   /* ---------------------------------------------------------------- 底色和边框 */
   --surface-page:var(--gray-50);       /* 页面底色 */
   --surface:#ffffff;                   /* 面板、卡片、输入框 */
   --surface-subtle:var(--gray-25);     /* 侧栏、表头、次级卡片 */
   --surface-sunken:var(--gray-75);     /* 代码块、凹进去的区域 */
-  --surface-hover:var(--green-50);     /* 悬停 */
-  --surface-selected:var(--green-150); /* 选中（导航、列表） */
-  --surface-inverse:#1c2822;           /* 深色提示框 */
-  --text-inverse:#f2f6f3;
-  --tip-bad:#ffb3a8;                   /* 深色提示框里的“报警”字 */
+  --surface-hover:var(--ink-50);     /* 悬停 */
+  --surface-selected:var(--ink-150); /* 选中（导航、列表） */
+  --surface-inverse:#111111;           /* 深色提示框 */
+  --text-inverse:#ffffff;
+  --tip-bad:#ff9d86;                   /* 深色提示框里的“报警”字 */
   --surface-paper:#ffffff;             /* 图表“纸面”，两种主题下都是白的 */
-  --text-paper:#24392f;
-  --paper-muted:#5f6c64;               /* 界面小图里的坐标文字（白底） */
+  --text-paper:#111111;
+  --paper-muted:#555555;               /* 界面小图里的坐标文字（白底） */
   --text-on-dark:#ffffff;              /* 深色横幅上的字 */
   --border:var(--gray-150);            /* 分隔线、面板边框 */
   --border-strong:var(--gray-200);     /* 输入框、按钮边框 */
-  --border-subtle:#edf1ee;
-  --border-hover:#b3bfb7;              /* 输入框悬停 */
-  --overlay:rgba(20,32,27,.32);        /* 对话框后面的遮罩 */
-  --overlay-strong:rgba(18,32,26,.55);
+  --border-subtle:#e6e6e6;
+  --border-hover:#777777;              /* 输入框悬停 */
+  --overlay:rgba(0,0,0,.36);        /* 对话框后面的遮罩 */
+  --overlay-strong:rgba(0,0,0,.6);
 
   /* ---------------------------------------------------------------- 主色 */
-  --accent:var(--green-600);
-  --accent-hover:var(--green-500);
-  --accent-active:var(--green-700);
-  --accent-subtle:var(--green-100);    /* 主色浅底（选中的卡片、提示） */
-  --accent-border:var(--green-200);
-  --accent-text:var(--green-800);      /* 浅底上的主色文字 */
-  --focus-color:var(--green-600);
-  --focus-ring:0 0 0 3px rgba(39,102,80,.22);   /* 输入框获得焦点 */
+  --accent:var(--ink-600);
+  --accent-hover:var(--ink-500);
+  --accent-active:var(--ink-700);
+  --accent-subtle:var(--ink-100);    /* 主色浅底（选中的卡片、提示） */
+  --accent-border:var(--ink-200);
+  --accent-text:var(--ink-600);      /* 浅底上的主色文字 */
+  --focus-color:var(--blue-600);
+  --focus-ring:0 0 0 3px rgba(10,90,168,.28);   /* 输入框获得焦点 */
   --focus-outline:2px solid var(--focus-color); /* 按钮、链接用键盘选中 */
 
   /* ---------------------------------------------------------------- 语义色：solid 用于圆点、边线；text 用于文字；bg / border 用于提示条 */
-  --success:#2e7d4f; --success-text:#256b42; --success-bg:#eef7f0; --success-border:#c6e2cf;
-  --warning:#9a6514; --warning-solid:#c08425; --warning-text:#7a4d12; --warning-bg:#fbf3e6; --warning-border:#efdcbd;
-  --danger:#c0392b;  --danger-text:#a8302a;  --danger-bg:#fdf0ee;  --danger-border:#f3c9c3;
-  --info:#3a6ea5;    --info-text:#2f5f93;    --info-bg:#edf3fa;    --info-border:#cbdaee;
+  --success:#1f7a5c; --success-text:#17644b; --success-bg:#ffffff; --success-border:#1f7a5c;
+  --warning:#8a6100; --warning-solid:#b07a00; --warning-text:#765300; --warning-bg:#ffffff; --warning-border:#b07a00;
+  --danger:#c02a12;  --danger-text:#b02610;  --danger-bg:#ffffff;  --danger-border:#c02a12;
+  --info:#0a5aa8;    --info-text:#0a5aa8;    --info-bg:#ffffff;    --info-border:#0a5aa8;
   --neutral-bg:var(--gray-100); --neutral-text:var(--gray-600);
-  --purple-bg:#f3ecf8; --purple-text:#6c4687; --purple-border:#dccbe8;
+  --purple-bg:#f4f4f4; --purple-text:#6a4690; --purple-border:#c4c4c4;
 
   /* 五个研究模块的颜色（深色用于图标和编号，浅色用于底色） */
-  --m1:#3a6ea5; --m1l:#e8f0f9; --m2:#7f4f9c; --m2l:#f3ecf8; --m3:#276650; --m3l:#e6f1ea;
-  --m4:#9a5a1a; --m4l:#fcf1e4; --m5:#1e7067; --m5l:#e3f4f2; --m0:#5f6b66; --m0l:#eef1ef;
+  --m1:#111111; --m1l:#f4f4f4; --m2:#111111; --m2l:#f4f4f4; --m3:#111111; --m3l:#f4f4f4;
+  --m4:#111111; --m4l:#f4f4f4; --m5:#111111; --m5l:#f4f4f4; --m0:#555555; --m0l:#f4f4f4;
   /* 界面里的小图（数据预览的柱子等）配色：色盲友好、打印清楚 */
-  --c1:#276650; --c2:#d08a3b; --c3:#3a6ea5; --c4:#8e5ba8; --c5:#c0392b; --c6:#2a9d8f; --c7:#8a6d3b; --c8:#5f6b66;
+  --c1:#111111; --c2:#0a5aa8; --c3:#8a6100; --c4:#1f7a5c; --c5:#7a4b9a; --c6:#2f8fbf; --c7:#a0522d; --c8:#777777;
   /* 代码编辑器的语法高亮（方法设计页） */
   --code-kw:#7a2fc2; --code-def:#0b62a8; --code-str:#a14a00; --code-num:#0a7a5a; --code-comment:#64716a; --code-var:#9b1c5a; --code-op:#6a4f00;
   /* 画布编辑器（因果图、技术路线图、网络结构）：画布本身是白色“纸面”，选中用蓝色 */
-  --canvas-dot:#c3ccc6; --canvas-select:#1f6feb; --canvas-select-glow:rgba(31,111,235,.55); --canvas-select-tint:rgba(31,111,235,.08);
+  --canvas-dot:#c8c8c8; --canvas-select:#0a5aa8; --canvas-select-glow:rgba(10,90,168,.5); --canvas-select-tint:rgba(10,90,168,.08);
   /* 首页横幅的渐变 */
-  --hero-1:#1c352d; --hero-2:#276650; --hero-3:#2a8d82; --hero-4:#3a6ea5; --hero-5:#3d8a68; --hero-text:#d9ebe2;
+  --hero-1:#111111; --hero-2:#111111; --hero-3:#111111; --hero-4:#111111; --hero-5:#111111; --hero-text:#e6e6e6;
   --on-dark-1:rgba(255,255,255,.12); --on-dark-2:rgba(255,255,255,.22); --on-dark-3:rgba(255,255,255,.35);
 
   /* ---------------------------------------------------------------- 间距（4 / 8 像素一档） */
   --sp0:0; --sp-half:2px; --sp1:4px; --sp2:8px; --sp3:12px; --sp4:16px; --sp5:24px; --sp6:32px; --sp7:40px; --sp8:48px;
 
   /* ---------------------------------------------------------------- 圆角 */
-  --r-xs:4px; --r-sm:6px; --r-md:8px; --r-lg:12px; --r-xl:14px; --r-pill:999px;
+  --r-xs:0px; --r-sm:0px; --r-md:0px; --r-lg:0px; --r-xl:0px; --r-pill:0px;
 
   /* ---------------------------------------------------------------- 字体 */
-  --font-sans:-apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", sans-serif;
+  --font-serif:"Source Serif 4", "Songti SC", STSong, "Noto Serif CJK SC", "Noto Serif SC", SimSun, Georgia, serif;
+  --font-sans:"Helvetica Neue", -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Segoe UI", "Noto Sans CJK SC", Arial, sans-serif;
   --font-mono:ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
-  --fs-2xs:11px; --fs-xs:12px; --fs-sm:13px; --fs-md:14px; --fs-lg:16px; --fs-xl:20px; --fs-2xl:24px;
+  --fs-2xs:11px; --fs-xs:12px; --fs-sm:13px; --fs-md:14px; --fs-lg:16px; --fs-xl:20px; --fs-2xl:24px; --fs-3xl:36px;
   --fw-regular:400; --fw-medium:500; --fw-semibold:600; --fw-bold:700;
   --lh-tight:1.25; --lh-snug:1.4; --lh-base:1.6; --lh-control:20px;
 
@@ -95,13 +97,16 @@
   --grid-gap:16px;                     /* 两栏之间、面板之间 */
   --field-pad-x:10px; --btn-pad-x:14px; --btn-sm-pad-x:10px;
 
+  /* ---------------------------------------------------------------- 图版的线：粗线（页头）、细线（图注、分栏）和故障段底色 */
+  --rule:var(--text-strong); --rule-w:3px; --plate-limit:#0a5aa8; --plate-alarm:#c02a12; --plate-fault:#efefef; --plate-center:#767676;
+
   /* ---------------------------------------------------------------- 阴影（四档：卡片 / 弹出菜单 / 对话框 / 抽屉和提示） */
-  --shadow-xs:0 1px 2px rgba(28,53,45,.08);
-  --shadow-1:0 1px 2px rgba(28,53,45,.04), 0 4px 14px rgba(28,53,45,.05);
-  --shadow-2:0 8px 24px rgba(28,53,45,.16);
-  --shadow-3:0 18px 50px rgba(20,32,27,.22);
-  --shadow-4:0 6px 22px rgba(28,53,45,.20);
-  --shadow-drawer:-8px 0 30px rgba(28,53,45,.18);
+  --shadow-xs:none;
+  --shadow-1:none;
+  --shadow-2:0 6px 24px rgba(0,0,0,.14);
+  --shadow-3:0 16px 48px rgba(0,0,0,.22);
+  --shadow-4:0 6px 24px rgba(0,0,0,.18);
+  --shadow-drawer:-6px 0 28px rgba(0,0,0,.14);
 
   /* ---------------------------------------------------------------- 层级（数值沿用原来的先后次序） */
   --z-raised:1; --z-float:3; --z-sticky:4; --z-sidebar:5; --z-sidepanel:6; --z-fab:20; --z-dock:21; --z-dropdown:30;
@@ -127,43 +132,43 @@
 /* ---------------------------------------------------------------- 深色模式：同一组变量换一套取值（图表“纸面”仍是白的） */
 :root[data-theme="dark"] {
   color-scheme:dark;
-  --text:#d9e3dd; --text-strong:#e9f1ec; --text-2:#b8c6be; --text-muted:#98a69e; --text-disabled:#66746c;
-  --text-link:#8fd0b2;
-  --surface-page:#121815; --surface:#18201c; --surface-subtle:#151c18; --surface-sunken:#121815;
-  --surface-hover:#1f2a25; --surface-selected:#24342d; --surface-inverse:#e9f1ec; --text-inverse:#18201c; --tip-bad:#a8302a;
-  --border:#2c3933; --border-strong:#3a4942; --border-subtle:#222c27; --border-hover:#4d5e55;
-  --overlay:rgba(0,0,0,.5); --overlay-strong:rgba(0,0,0,.62);
-  --accent:#4fa983; --accent-hover:#63b893; --accent-active:#3f9572; --accent-subtle:#21302a; --accent-border:#2f4a3e;
-  --accent-text:#9fd5bb; --focus-color:#6cc39d; --focus-ring:0 0 0 3px rgba(108,195,157,.28);
-  --text-on-accent:#0f1a15;
-  --success:#5cbf86; --success-text:#8fd8ad; --success-bg:#1a2b21; --success-border:#2d4a37;
-  --warning:#e0a54a; --warning-solid:#e0a54a; --warning-text:#f0c88f; --warning-bg:#33281b; --warning-border:#4a3a24;
-  --danger:#ef7d6f; --danger-text:#f3b3aa; --danger-bg:#3a1f1c; --danger-border:#5a2c27;
-  --info:#7fb0e6; --info-text:#a9cbf0; --info-bg:#1b2634; --info-border:#2d405a;
-  --neutral-bg:#232a27; --neutral-text:#b8c6be;
-  --purple-bg:#2a2233; --purple-text:#cdb2e0; --purple-border:#463a55;
-  /* 模块色在深色底上换成浅一档（图标、选中项的字），编号色块上的字随之换成深色 */
-  --m1:#7fb0e6; --m2:#c39ad9; --m3:#5cbf86; --m4:#e0a54a; --m5:#5fc4b8; --m0:#a3b0a9; --text-on-module:#0f1a15;
-  --m1l:#1d2a38; --m2l:#2a2233; --m3l:#1c2b24; --m4l:#33281b; --m5l:#1b2e2c; --m0l:#232a27;
-  --shadow-xs:0 1px 2px rgba(0,0,0,.35);
-  --code-kw:#c79bf2; --code-def:#7fb6f0; --code-str:#f0a868; --code-num:#6fd3ad; --code-comment:#8d9a92; --code-var:#f08cba; --code-op:#e2c674;
-  --shadow-1:0 1px 2px rgba(0,0,0,.3), 0 4px 14px rgba(0,0,0,.25);
-  --shadow-2:0 8px 24px rgba(0,0,0,.45);
-  --shadow-3:0 18px 50px rgba(0,0,0,.55);
-  --shadow-4:0 6px 22px rgba(0,0,0,.5);
-  --shadow-drawer:-8px 0 30px rgba(0,0,0,.45);
+  --text:#e4e4e4; --text-strong:#f4f4f4; --text-2:#cfcfcf; --text-muted:#b0b0b0; --text-disabled:#767676;
+  --text-link:#7db9f2;
+  --surface-page:#131313; --surface:#131313; --surface-subtle:#131313; --surface-sunken:#1f1f1f;
+  --surface-hover:#1f1f1f; --surface-selected:#2a2a2a; --surface-inverse:#f2f2f2; --text-inverse:#111111; --tip-bad:#b02610;
+  --border:#3d3d3d; --border-strong:#5a5a5a; --border-subtle:#2c2c2c; --border-hover:#9a9a9a;
+  --overlay:rgba(0,0,0,.6); --overlay-strong:rgba(0,0,0,.7);
+  --accent:#f2f2f2; --accent-hover:#ffffff; --accent-active:#d6d6d6; --accent-subtle:#1f1f1f; --accent-border:#5a5a5a;
+  --accent-text:#f4f4f4; --focus-color:#7db9f2; --focus-ring:0 0 0 3px rgba(125,185,242,.34);
+  --text-on-accent:#111111;
+  --success:#5cbf98; --success-text:#83d6b4; --success-bg:#131313; --success-border:#5cbf98;
+  --warning:#e0b552; --warning-solid:#e0b552; --warning-text:#ecc979; --warning-bg:#131313; --warning-border:#e0b552;
+  --danger:#ff7d63; --danger-text:#ff9d86; --danger-bg:#131313; --danger-border:#ff7d63;
+  --info:#7db9f2; --info-text:#9accf7; --info-bg:#131313; --info-border:#7db9f2;
+  --neutral-bg:#262626; --neutral-text:#cfcfcf;
+  --purple-bg:#262626; --purple-text:#cdb2e8; --purple-border:#5a5a5a;
+  --m1:#f2f2f2; --m2:#f2f2f2; --m3:#f2f2f2; --m4:#f2f2f2; --m5:#f2f2f2; --m0:#b0b0b0; --text-on-module:#111111;
+  --m1l:#262626; --m2l:#262626; --m3l:#262626; --m4l:#262626; --m5l:#262626; --m0l:#262626;
+  --plate-limit:#7db9f2; --plate-alarm:#ff7d63; --plate-fault:#262626; --plate-center:#9a9a9a;
+  --shadow-xs:none;
+  --code-kw:#c79bf2; --code-def:#7fb6f0; --code-str:#f0a868; --code-num:#6fd3ad; --code-comment:#a0a0a0; --code-var:#f08cba; --code-op:#e2c674;
+  --shadow-1:none;
+  --shadow-2:0 8px 24px rgba(0,0,0,.6);
+  --shadow-3:0 18px 50px rgba(0,0,0,.7);
+  --shadow-4:0 6px 22px rgba(0,0,0,.6);
+  --shadow-drawer:-8px 0 30px rgba(0,0,0,.6);
 }
 
 /* 图表区是“纸面”（和导出的论文图一致）：深色模式下，图框里面仍用浅色那一套颜色，
    线条、控制限、图内的按钮都和浅色模式一样。原色（--gray-*、--green-*）不随主题变，这里直接引用。 */
-:root[data-theme="dark"] :is(.figure, .alog-svg) {
+:root[data-theme="dark"] :is(:root:not(.fs-plate) .figure, .figure:has(> svg:not([data-fs])), .alog-svg) {
   --text:var(--gray-800); --text-strong:var(--gray-900); --text-2:var(--gray-600); --text-muted:var(--gray-500); --text-disabled:var(--gray-400);
-  --text-link:var(--green-600); --text-on-accent:#ffffff;
-  --surface:#ffffff; --surface-subtle:var(--gray-25); --surface-sunken:var(--gray-75); --surface-hover:var(--green-50); --surface-selected:var(--green-150);
-  --border:var(--gray-150); --border-strong:var(--gray-200); --border-hover:#b3bfb7;
-  --accent:var(--green-600); --accent-hover:var(--green-500); --accent-active:var(--green-700); --accent-subtle:var(--green-100); --accent-text:var(--green-800);
-  --success:#2e7d4f; --success-text:#256b42; --warning:#9a6514; --warning-text:#7a4d12; --danger:#c0392b; --danger-text:#a8302a;
-  --info:#3a6ea5; --info-text:#2f5f93;
+  --text-link:var(--ink-600); --text-on-accent:#ffffff;
+  --surface:#ffffff; --surface-subtle:var(--gray-25); --surface-sunken:var(--gray-75); --surface-hover:var(--ink-50); --surface-selected:var(--ink-150);
+  --border:var(--gray-150); --border-strong:var(--gray-200); --border-hover:#777777;
+  --accent:var(--ink-600); --accent-hover:var(--ink-500); --accent-active:var(--ink-700); --accent-subtle:var(--ink-100); --accent-text:var(--ink-600);
+  --success:#1f7a5c; --success-text:#17644b; --warning:#8a6100; --warning-text:#765300; --danger:#c02a12; --danger-text:#b02610;
+  --info:#0a5aa8; --info-text:#0a5aa8; --plate-limit:#0a5aa8; --plate-alarm:#c02a12; --plate-fault:#efefef; --plate-center:#767676;
   --green:var(--accent); --green2:var(--accent-hover); --dark:var(--text-strong); --ink:var(--text); --muted:var(--text-muted);
   --mint:var(--accent-subtle); --mint2:var(--surface-hover); --soft:var(--surface-hover); --line:var(--border); --panel:var(--surface);
   --orange:var(--warning); --good:var(--success); --warn:var(--warning); --bad:var(--danger);

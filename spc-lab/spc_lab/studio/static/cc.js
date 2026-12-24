@@ -342,14 +342,15 @@ const clip = (s, n) => (String(s).length > n ? String(s).slice(0, n) + "…" : S
 //       annotations（[{panel, i, i2, text}]，firstPanel 为真时没写 panel 的标注画在这张图上）；onPoint(i)（点击数据点，只在本页交互时给）
 function ccPlot(p, opts = {}) {
   const { height = 230 } = opts;
-  const W = 760, H = height + 16, L = 66, R = 78, T = 18, B = 40, n = p.y.length;
+  const plated = typeof Plates !== "undefined";
+  const W = opts.width || (plated ? Plates.WIDE : 760), H = height + 16, L = 58, R = plated ? 92 : 78, T = 20, B = 40, n = p.y.length;
   const y2 = p.y2 || [];
   const vals = [...p.y, ...y2, ...(p.ucl || []), ...(p.lcl || []), ...(p.cl || [])].filter(Number.isFinite);
   let lo = vals.length ? Math.min(...vals) : 0, hi = vals.length ? Math.max(...vals) : 1;
   if (hi === lo) { hi += 1; lo -= 1; }
   const pad = (hi - lo) * 0.08; hi += pad; lo -= pad;
   const X = i => L + (W - L - R) * (n === 1 ? 0.5 : (i + 0.5) / n), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
-  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "chart" });
   svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
   for (let k = 0; k <= 4; k++) {
     const v = lo + (hi - lo) * k / 4;
@@ -361,10 +362,13 @@ function ccPlot(p, opts = {}) {
   // 给定全部参数（mode = known）时整张图都是第二阶段：即使面板里带着 phase1 也不画分界（以前先看 phase1 再看 mode）
   if (mode !== "known" && p.phase1 && p.phase1 < n) {
     const xb = X(p.phase1 - 0.5);
-    svg.append(svgEl("rect", { x: xb, y: T, width: W - R - xb, height: H - T - B, fill: "var(--orange)", "fill-opacity": 0.06 }));
+    svg.append(svgEl("rect", { x: xb, y: T, width: W - R - xb, height: H - T - B, fill: "var(--orange)", "fill-opacity": 0.06, class: "ccph2" }));
     svg.append(svgEl("line", { x1: xb, x2: xb, y1: T, y2: H - B, stroke: "var(--orange)", "stroke-dasharray": "4 3" }));
-    svgText(svg, { x: L + 4, y: T - 5, class: "lbl", fill: "var(--orange)" }, T_("第一阶段（估计控制限）", "Phase I (limits estimated)"));
-    svgText(svg, { x: xb + 4, y: T - 5, class: "lbl", fill: "var(--orange)" }, T_("第二阶段（监控）", "Phase II (monitoring)"));
+    // 两个阶段的名字写在分界线两侧；第一阶段很短时只写短名，再短就不写（第二阶段的名字和图注里都有）
+    const left = xb - L, full = T_("第一阶段（估计控制限）", "Phase I (limits estimated)"), brief = T_("第一阶段", "Phase I"), wide = isEn() ? 150 : 136;
+    if (left > 52) svgText(svg, { x: xb - 6, y: T - 7, "text-anchor": "end", class: "lbl", fill: "var(--orange)" }, left > wide ? full : brief);
+    const right = W - R - xb;
+    svgText(svg, { x: right > 110 ? xb + 6 : W - R, y: T - 7, "text-anchor": right > 110 ? "start" : "end", class: "lbl", fill: "var(--orange)" }, right > 110 ? T_("第二阶段（监控）", "Phase II (monitoring)") : T_("第二阶段", "Phase II"));
   } else if (mode === "known") {
     svgText(svg, { x: L + 4, y: T - 5, class: "lbl", fill: "var(--orange)" }, T_("第二阶段（控制限来自给定参数）", "Phase II (limits from given parameters)"));
   } else if (mode === "all") {
@@ -376,7 +380,7 @@ function ccPlot(p, opts = {}) {
     svgText(svg, { x: X(s.start - 0.5) + 3, y: T + 11, class: "lbl", fill: "#7b877e" }, clip(s.name, 14));
   });
   // 1σ、2σ 区（控制限对称且不变时画淡线，方便看规则 5–8）
-  if (p.constant_limits && (p.tests || []).some(t => t >= 5) && p.cl && Number.isFinite(p.cl[0]) && Number.isFinite(p.ucl[0])) {
+  if (p.constant_limits && (plated || (p.tests || []).some(t => t >= 5)) && p.cl && Number.isFinite(p.cl[0]) && Number.isFinite(p.ucl[0])) {
     const cl = p.cl[0], s = (p.ucl[0] - cl) / 3;
     [-2, -1, 1, 2].forEach(z => { const v = cl + z * s; if (v > lo && v < hi)
       svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#c9d6cd", "stroke-dasharray": "2 4" })); });
@@ -410,8 +414,10 @@ function ccPlot(p, opts = {}) {
   p.y.forEach((v, i) => { if (!Number.isFinite(v)) return;
     const f = flagged.get(i);
     if (excluded.has(i)) svg.append(svgEl("circle", { cx: X(i), cy: Y(v), r: 3.6, fill: "#fff", stroke: f ? "var(--bad)" : "#7b877e", "stroke-width": 1.4, class: "ccex" }));
-    else if (f || big) svg.append(svgEl("circle", { cx: X(i), cy: Y(v), r: f ? 3.4 : 2.2, fill: f ? "var(--bad)" : color(0), stroke: "#fff", "stroke-width": 0.6 }));
-    if (f && flagged.size <= 40) svgText(svg, { x: X(i), y: Y(v) - 6, "text-anchor": "middle", class: "lbl", fill: "var(--bad)" }, f.join(","));
+    else if (plated && f && ((p.ucl && Number.isFinite(p.ucl[i]) && v > p.ucl[i]) || (p.lcl && Number.isFinite(p.lcl[i]) && v < p.lcl[i])))
+      Plates.marker(svg, 3, X(i), Y(v), 4.4, "var(--bad)", { stroke: "#fff", "stroke-width": 0.8 });          // 超出控制限：菱形；只触发其他规则：圆点
+    else if (f || big) svg.append(svgEl("circle", { cx: X(i), cy: Y(v), r: f ? 3.6 : n > 90 ? 2 : 2.6, fill: f ? "var(--bad)" : color(0), stroke: "#fff", "stroke-width": 0.6 }));
+    if (f && !opts.notes && flagged.size <= 40) svgText(svg, { x: X(i), y: Y(v) - 6, "text-anchor": "middle", class: "lbl", fill: "var(--bad)" }, f.join(","));
   });
   if (big) y2.forEach((v, i) => { if (Number.isFinite(v)) svg.append(svgEl("circle", { cx: X(i), cy: Y(v), r: 2, fill: color(2) })); });
   // 点标注：小旗 + 文字（悬停看全文）
@@ -424,6 +430,7 @@ function ccPlot(p, opts = {}) {
     const t = svgText(svg, { x, y: ty, "text-anchor": anchor, class: "lbl ccann", fill: "#9a5b12" }, clip(a.text, 28));
     svgTitle(t, a.text);
   });
+  if (plated && opts.notes) Plates.placeMarks(svg, p, opts.notes, { X, Y, L, R, T, B, W, H });
   // 可点击的透明热区（只在本页）
   if (typeof opts.onPoint === "function" && n <= 2000) p.y.forEach((v, i) => { if (!Number.isFinite(v)) return;
     const c = svgEl("circle", { cx: X(i), cy: Y(v), r: 6, fill: "transparent", class: "ccpt", "data-i": i });
@@ -560,7 +567,7 @@ function renderCc(r, out, opts = {}) {
       ["振荡（上下游程太多）", ud.observed, ud.expected, ud.p_oscillation]], { digits: 4 }));
     return;
   }
-  const lg = el("div", { class: "legend" }); out.append(lg);
+  const lg = el("div", { class: "legend" }); const plated = typeof Plates !== "undefined"; if (!plated) out.append(lg);
   const legend = [["数据点", color(0)], ["中心线 CL", "var(--green)"], ["控制限 UCL / LCL", "var(--bad)"], ["触发规则的点（数字为规则号）", "var(--bad)"]];
   if ((r.excluded_points || []).length) legend.push(["空心点：已剔除，不参与估计控制限", "#7b877e"]);
   if ((r.annotations || []).length) legend.push(["橙色：标注", "#d98c2b"]);
@@ -579,16 +586,18 @@ function renderCc(r, out, opts = {}) {
   const allTxt = r.phase1_all ? T_(`（“用前 ${r.phase1_all} 个估计控制限”等于全部${ccUnit(r)}数：没有第二阶段（监控段）。要留监控段请填小于 ${r.phase1_all} 的数。）`,
     ` ('First ${r.phase1_all}' equals all ${ccUnitEn(r)}: there is no phase II (monitoring) segment. Enter fewer than ${r.phase1_all} to keep one.)`) : "";
   const ignTxt = r.phase1_ignored ? T_(`（“用前 ${r.phase1_ignored} 个估计控制限”的设置没有用到：不需要估计任何参数。）`, ` (The 'first ${r.phase1_ignored} estimate the limits' setting was not used: nothing needs estimating.)`) : "";
-  out.append(el("p", { class: "small", "data-noi18n": "1" }, phaseTxt + allTxt + partTxt + ignTxt + (interactive ? T_(" 点图上的点可以剔除 / 恢复它，或加标注。", " Click a point to exclude / restore it or to annotate it.") : "")));
+  if (!plated) out.append(el("p", { class: "small", "data-noi18n": "1" }, phaseTxt + allTxt + partTxt + ignTxt + (interactive ? T_(" 点图上的点可以剔除 / 恢复它，或加标注。", " Click a point to exclude / restore it or to annotate it.") : "")));
   const anns = r.annotations || [];
+  const notes = plated ? Plates.ruleNotes(r) : null, figs = [], rules = [];
   r.panels.forEach((p, j) => {
     let fig = null;
-    const svg = ccPlot(p, { height: r.panels.length > 1 ? 210 : 250, xTitle, yTitle: isEn() ? p.en : p.zh, phase: mode,
+    const svg = ccPlot(p, { height: plated ? (j === 0 ? (r.panels.length > 1 ? 262 : 300) : 172) : r.panels.length > 1 ? 210 : 250, notes, xTitle, yTitle: isEn() ? p.en : p.zh, phase: mode,
       annotations: anns, firstPanel: j === 0, onPoint: interactive ? (i => ccPointMenu(r, p, i, fig)) : null });
     fig = figure(panelTitle(p), svg);
-    out.append(fig);
-    const rl = rulesLine(p); if (rl) out.append(rl);
+    const rl = rulesLine(p);
+    if (plated) { figs.push({ fig, wide: true }); if (rl) rules.push(rl); } else { out.append(fig); if (rl) out.append(rl); }
   });
+  if (plated) ccPlate(r, out, { figs, rules, notes, xTitle, lead: phaseTxt + allTxt + partTxt + ignTxt, interactive });
   if (r.panels.some(p => !p.constant_limits)) out.append(el("p", { class: "small" }, "控制限随样本量变化（标 * 的数值是最后一个点的控制限）。"));
   ccNotices(r, out, interactive);
   out.append(table(["项目", "值"], estRows(r), { wrap: [1] }));
@@ -626,6 +635,27 @@ function renderCc(r, out, opts = {}) {
     out.append(table(["图", "点", "值", "规则"], flagRows.slice(0, 60)));
     if (flagRows.length > 60) out.append(el("p", { class: "small" }, `只列出前 60 个，共 ${flagRows.length} 个。`));
   }
+}
+
+// 期刊图版（plates.js）：控制图之后补两张小图（点的分布与控制限、每条规则在哪些点触发），下面一段图注；规则编号放进页边注
+function ccPlate(r, out, { figs, rules, notes, xTitle, lead, interactive }) {
+  const p0 = r.panels[0], short = p => (isEn() ? p.en : p.zh);
+  figs.push(figure(T_(`${short(p0)}的分布与控制限`, `Distribution of ${short(p0)} and the limits`), Plates.distPlot(p0)));
+  figs.push(figure(T_("每条规则在哪些点触发", "Where each rule fires"), Plates.rulePlot(r, notes, { xTitle })));
+  const two = p0.phase1 && p0.phase1 < p0.y.length && phaseMode(r) === "phase1", letters = (k) => String.fromCharCode(97 + k), k = r.panels.length;
+  const sym = p0.constant_limits;
+  const cap = [lead,
+    el("p", {}, T_(`蓝色虚线为控制限，灰色实线为中心线${sym ? "，点线为 1σ、2σ" : ""}；朱红菱形为超出控制限的点，朱红圆点为只触发其他规则的点，编号 ①②③ 对应右边的说明。`,
+      `Blue dashes: control limits; grey line: centre line${sym ? "; dotted lines: 1σ and 2σ" : ""}; red diamonds: points beyond the limits; red dots: points flagged only by other rules; numbers ①②③ refer to the notes.`)
+      + ((r.excluded_points || []).length ? T_("空心点已剔除，不参与估计控制限。", " Open circles are excluded from the estimates.") : "")
+      + ((r.annotations || []).length ? T_("赭色文字是你加的标注。", " Ochre text: your annotations.") : "")
+      + (r.panels.some(p => p.y2) ? T_("第二条线为下侧累积和 −C⁻。", " Second line: lower cumulative sum −C⁻.") : "")
+      + T_(`${letters(k)}，${two ? "灰色为第一阶段的点，深色为第二阶段的点" : "柱高为点数"}${sym ? "，曲线为按控制限的中心和 σ 画的正态密度" : ""}。`,
+        ` ${letters(k)}: ${two ? "grey bars, phase I points; dark bars, phase II points" : "bar height, number of points"}${sym ? "; curve, normal density with the centre and σ implied by the limits" : ""}.`)
+      + (interactive ? T_("点图上的点可以剔除 / 恢复它，或加标注。", " Click a point to exclude / restore it or to annotate it.") : "")),
+    ...rules];
+  out.append(Plates.plate(figs, cap));
+  const nb = Plates.notesBlock(notes, short); if (nb) out.append(nb);
 }
 
 // 不完整子组、自相关：说清楚，并给出下一步的按钮

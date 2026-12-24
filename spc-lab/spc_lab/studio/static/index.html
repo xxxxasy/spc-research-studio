@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="/static/uxextra.css">
 <link rel="stylesheet" href="/static/ux.css">
 <link rel="stylesheet" href="/static/align.css">
+<link rel="stylesheet" href="/static/plates.css">
 </head>
 <body>
 <a class="skiplink" href="#main">跳到正文</a>
@@ -83,20 +84,15 @@
 <main class="content" id="main" tabindex="-1">
 
 <section class="tab" id="tab-home">
-  <div class="hero">
-    <div class="herotext">
-      <h2>SPC 科研控制台</h2>
-      <p>数据中心、方法设计、仿真实验、案例应用、项目导出：五个模块组成一个研究控制台，统计过程控制的研究从准备数据到导出整个项目都在这里完成。每个结果下面都有“智能解读”，全部在你自己的电脑上运行。</p>
+  <div class="homehead">
+    <div>
+      <h1 id="homeTitle">SPC 科研控制台</h1>
+      <p><span id="statDs">—</span> <span>份数据</span> · <span id="statCharts">—</span> <span>种控制图</span></p>
     </div>
-    <div class="herostats">
-      <div class="herostat"><b id="statDs">—</b><span>当前数据集</span></div>
-      <div class="herostat"><b id="statCharts">—</b><span>控制图方法</span></div>
-    </div>
+    <div class="actions" id="homeQuick" role="group" aria-label="从这里开始"></div>
   </div>
-  <h3 class="homeh"><span class="ico" data-icon="flag"></span>从这里开始</h3>
-  <div class="quickstarts" id="homeQuick"></div>
-  <h3 class="homeh"><span class="ico" data-icon="route"></span>五个研究模块</h3>
-  <div class="modcards" id="homeModules"></div>
+  <div id="homePlate"></div>
+  <div class="homeidx" id="homeModules"></div>
   <div class="homerow">
     <div class="homecol">
       <h3 class="homeh"><span class="ico" data-icon="clock"></span>最近</h3>
@@ -1231,6 +1227,7 @@
 <script src="/static/jobs.js"></script>
 <script src="/static/figstyle.js"></script>
 <script src="/static/canvaskit.js"></script>
+<script src="/static/plates.js"></script>
 <script src="/static/sim.js"></script>
 <script src="/static/sweep.js"></script>
 <script src="/static/causal.js"></script>

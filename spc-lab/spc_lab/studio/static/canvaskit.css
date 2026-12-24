@@ -19,9 +19,9 @@
   cursor: pointer; transition: background-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
 .ck-controls .ck-btn:last-child { border-bottom: 0; }
-.ck-controls .ck-btn:hover { background: var(--green-50); color: var(--gray-800); }
-.ck-controls .ck-btn:focus-visible { outline: 2px solid var(--green-600); outline-offset: -2px; }
-.ck-controls .ck-btn.on { background: var(--green-100); color: var(--green-600); }
+.ck-controls .ck-btn:hover { background: var(--ink-50); color: var(--gray-800); }
+.ck-controls .ck-btn:focus-visible { outline: 2px solid var(--ink-600); outline-offset: -2px; }
+.ck-controls .ck-btn.on { background: var(--ink-100); color: var(--ink-600); }
 .ck-controls .ck-btn svg { display: block; width: 16px; height: 16px; pointer-events: none; }
 
 .ck-minimap {
