@@ -443,6 +443,7 @@ async function sendAi() {
     pending.textContent = r.reply;
     if (r.note) pending.append(el("div", { class: "note" }, r.note));
     if (r.steps && r.steps.length) pending.append(renderSteps(r.steps));
+    if (typeof aiDeleteShow === "function") aiDeleteShow(r.pending_deletes, pending);   // 删除请求的确认框（aidock.js）
     if (r.datasets) setDatasets(r.datasets);
     if (AI_STATUS) AI_STATUS.history = r.history;
     msg.textContent = "";

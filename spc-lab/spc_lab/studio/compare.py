@@ -486,6 +486,11 @@ def _calib_note(calib: str, phase1: int, target: float, block: float, rows: List
     zh = (f"控制限按第一阶段数据重抽样校准（平稳自助法，平均块长 {block:g}；机器学习图用留出的第一阶段行的异常分）。")
     en = (f"Limits are calibrated by resampling the phase I data (stationary bootstrap, mean block length {block:g}; "
           f"machine-learning charts use the anomaly scores of held-out phase I rows).")
+    win = [f"{r['display']} 块长 {r['ml_score_block']:g}" for r in rows if r.get("ml_score_block")]
+    if win:
+        zh += ("带时间窗口的网络相邻异常分前后相关，重抽样平均块长取窗口长度的 2 倍：" + "、".join(win) + "。")
+        en += (" Windowed networks give serially correlated scores, so their mean block length is twice the window: "
+               + "; ".join(w.replace(" 块长 ", " block ") for w in win) + ".")
     if phase1 < 5 * target:
         zh += (f"第一阶段只有 {phase1} 行，不到目标 ARL₀ 的 5 倍：重抽样只能用这些行里的值，"
                "控制限很粗、实际 ARL₀ 可能和目标差很多，建议多留第一阶段数据或改用正态模拟校准。")
@@ -677,12 +682,19 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
             cal = calibrate_h(process, chart, target, n_cal, horizon, seed, ci)
         elif calib == "empirical" and kind == "ml":
             lib = factory(1).lib
-            Uh = x2[n_tr:phase1] if n_tr < phase1 else x2[:phase1]
-            sc = lib.score_std((Uh - lib.mu) / lib.sd)[:, None]
-            draw = _Draw(sc, 1, block, make_rng(seed, ci, PURPOSE["calibration"]))
+            # 按整段第一阶段连续打分再取留出的行：带时间窗口的网络（nn_custom、deep_autoencoder）要用前面的行作窗口，
+            # 不能把留出的行一行行单独送进网络（以前这样做会因输入形状不对而报错）
+            s1 = lib.series_scores(x2[:phase1])
+            sc = (s1[n_tr:] if n_tr < phase1 else s1)[:, None]
+            # 相邻窗口重叠，异常分前后相关：重抽样的块长至少取窗口长度的 2 倍，保住这种相关（与神经网络页的校准一致）
+            mem = int(lib.score_memory)
+            sblock = max(block, 2.0 * mem) if mem > 1 else block
+            draw = _Draw(sc, 1, sblock, make_rng(seed, ci, PURPOSE["calibration"]))
             cal = _calibrate_draws(lambda n_: _ScoreState(lib.smooth, lib.z0, n_), draw, None, target, n_cal,
                                    horizon, True)
-            cal["ml_train_rows"], cal["ml_holdout_rows"] = int(n_tr), int(Uh.shape[0])
+            cal["ml_train_rows"], cal["ml_holdout_rows"] = int(n_tr), int(sc.shape[0])
+            if mem > 1:
+                cal["ml_score_block"] = _r(sblock)
         else:
             draw = _Draw(None if calib == "simulated" else (Z[:phase1] if Z.ndim == 2 else Z[:phase1, None]), p, block,
                          make_rng(seed, ci, PURPOSE["calibration"]))
@@ -722,6 +734,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                      "calibration_arl0": _r(cal.get("calibration_arl0")),
                      "calibration_mcse": _r(cal.get("calibration_mcse")),
                      "ml_train_rows": cal.get("ml_train_rows"), "ml_holdout_rows": cal.get("ml_holdout_rows"),
+                     **({"ml_score_block": cal["ml_score_block"]} if "ml_score_block" in cal else {}),
                      "false_alarm_ci": rnd(wilson(fa, int(ic_idx.size))),
                      "detect_rate_points_ci": rnd(wilson(n_hit, int(oc_idx.size))),
                      "segment_rate": _r(n_det / len(seg_rows)) if seg_rows else None,
