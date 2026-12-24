@@ -364,6 +364,11 @@
       <div><label for="tfSize">每几行一个子组</label><input id="tfSize" type="number" min="1" step="1" value="5"></div>
       <div><button id="tfSub">按固定大小加子组列</button></div>
     </div>
+    <div class="row" style="align-items:flex-end">
+      <div><label for="tfGroup">一阶差分的分组列（可不选）</label><select id="tfGroup"></select></div>
+      <div><label class="check"><input id="tfKeep" type="checkbox"> 保留原列（差分放进新列“列名_diff”）</label></div>
+      <div><button id="tfDiff" title="本行减上一行；按组时在每组内做，每组的第一行没有上一行，删去">所选列做一阶差分</button></div>
+    </div>
     <div id="tfMsg" class="msg"></div>
   </div>
 </details>
@@ -570,6 +575,22 @@
     <p class="small" id="cmpCharts"></p>
     <div class="actions"><button id="cmpGoSim">去“模拟”页修改过程、故障或控制图</button></div>
     <div id="cmpSimBox">
+      <label for="cmpProc">模拟用的过程</label><select id="cmpProc"><option value="sim">“模拟”页设定的过程和故障</option><option value="causal">因果数据设计的因果模型（故障加在指定变量上）</option></select>
+      <div id="cmpCausalBox" class="hidden">
+        <label for="cmpCsModel">因果模型</label><select id="cmpCsModel"></select>
+        <label for="cmpCsCols">监控的变量（可多选）</label><select id="cmpCsCols" multiple size="4"></select>
+        <div class="row">
+          <div><label for="cmpCsRoot">故障加在哪个变量上（根因）</label><select id="cmpCsRoot"></select></div>
+          <div><label for="cmpCsType">故障类型</label><select id="cmpCsType"><option value="mean_shift">均值偏移</option><option value="variance_scale">方差放大</option><option value="drift">渐进漂移</option><option value="cyclic">周期扰动</option><option value="spike">随机尖峰</option></select></div>
+        </div>
+        <div class="row">
+          <div><label for="cmpCsMode">故障方式</label><select id="cmpCsMode"><option value="propagate">过程故障：沿方程传到下游变量</option><option value="sensor">传感器故障：只改这个变量的观测值</option></select></div>
+          <div><label for="cmpCsTau">τ（第几个点开始）</label><input id="cmpCsTau" type="number" min="1" step="1" value="1"></div>
+          <div><label for="cmpCsPeriod">漂移 / 周期的长度（点）</label><input id="cmpCsPeriod" type="number" min="1" value="50"></div>
+        </div>
+        <p class="small" id="cmpCsInfo">δ 以根因变量自己的噪声标准差为单位。参与对比的控制图来自“模拟”页：监控几个变量就要选对应维数的控制图（多个变量时选多元控制图，例如 T²、MEWMA）。</p>
+        <div id="cmpCsMsg" class="msg"></div>
+      </div>
       <label for="cmpDeltas">偏移量（逗号分隔）</label><input id="cmpDeltas" value="0.5, 1, 2, 3">
       <div class="small" style="margin:4px 0 6px">快速填入：<button type="button" class="btn-small" id="cmpStep25">0.25σ 到 3σ，步长 0.25</button> <button type="button" class="btn-small" id="cmpStep50">0.5σ 到 3σ，步长 0.5</button></div>
       <div class="row">
@@ -590,12 +611,36 @@
       </div>
       <div class="row">
         <div><label for="cmpPhase1">第一阶段行数（估计参数用）</label><input id="cmpPhase1" type="number" min="10" placeholder="空着则到第一个故障为止"></div>
-        <div><label for="cmpCalib">控制限校准</label><select id="cmpCalib"><option value="simulated">按目标 ARL₀ 蒙特卡洛校准</option><option value="empirical">从第一阶段数据重抽样（自助法）</option></select></div>
+        <div><label for="cmpCalib">控制限校准</label><select id="cmpCalib"><option value="simulated">按目标 ARL₀ 蒙特卡洛校准</option><option value="empirical">从第一阶段数据重抽样（自助法）</option><option value="reference">用样本外参考数据重抽样（别的试验或本数据的其他段）</option></select></div>
       </div>
       <div class="row">
         <div><label for="cmpTarget">目标 ARL₀</label><input id="cmpTarget" type="number" min="10" value="370"></div>
         <div><label for="cmpCause">故障变量列（可不选）</label><select id="cmpCause"></select></div>
       </div>
+      <div id="cmpRefBox" class="hidden">
+        <label for="cmpRefDs">样本外参考数据（可多选：别的试验的无故障记录，也可以选本数据再填行范围）</label><select id="cmpRefDs" multiple size="4"></select>
+        <div class="row">
+          <div><label for="cmpRefRows">参考数据用哪几行（从 1 数；空着用全部行）</label><input id="cmpRefRows" placeholder="例如 1-399, 900-1200"></div>
+          <div><label for="cmpRefStd">参考数据怎么标准化</label><select id="cmpRefStd"><option value="own">各份用自己的均值和协方差（各试验工况不同时）</option><option value="current">用本数据第一阶段的均值和协方差</option></select></div>
+        </div>
+        <label class="check"><input id="cmpRefNormal" type="checkbox" checked> 只用标为正常的行（参考数据里有同名标签列时）</label>
+        <label class="check"><input id="cmpRefOthers" type="checkbox"> 多个试验一起评价时，每个试验的参考数据用其余各试验的第一阶段（留一法，不用再选上面的参考数据）</label>
+      </div>
+      <label for="cmpBatchDs">一起评价的其他试验（可多选，可不选；同样的列、标签和设置逐个评价再合计）</label><select id="cmpBatchDs" multiple size="4"></select>
+      <div class="row">
+        <div id="cmpBlockBox" class="hidden"><label for="cmpBlock">重抽样平均块长（行；1 = 逐行独立抽）</label><input id="cmpBlock" type="number" min="1" step="1" value="1"></div>
+        <div><label class="check"><input id="cmpRestart" type="checkbox"> 监控从第一阶段之后重新开始（有记忆的图不带第一阶段末尾的状态）</label></div>
+      </div>
+      <details class="help" id="cmpDriftBox"><summary>慢漂移补偿（可选）</summary>
+        <label class="check"><input id="cmpDriftOn" type="checkbox"> 对下面选的列做慢漂移补偿</label>
+        <label for="cmpDriftCols">要补偿的列（从监控列里选，可多选）</label><select id="cmpDriftCols" multiple size="3"></select>
+        <div class="row">
+          <div><label for="cmpDriftT">慢基线时间常数（采样点）</label><input id="cmpDriftT" type="number" min="2" step="1" value="300"></div>
+          <div><label for="cmpDriftG">保护期（采样点）</label><input id="cmpDriftG" type="number" min="0" step="1" value="60"></div>
+          <div><label for="cmpDriftC">截断（第一阶段标准差的倍数）</label><input id="cmpDriftC" type="number" min="0.5" step="0.5" value="3"></div>
+        </div>
+        <p class="small">每个所选变量一条只用过去数据的慢基线，控制图看的是扣掉基线变化后的偏差；校准路径经过同样的基线。时间常数要远大于故障形成的时间、远小于漂移的时间尺度，否则缓慢发展的故障会被当成漂移吸收掉。</p>
+      </details>
     </div>
     <div class="actions"><button class="primary" id="cmpRun">开始对比</button> <button id="cmpCsv" disabled>下载对比表 CSV</button></div>
     <div id="cmpMsg" class="msg"></div>
@@ -888,9 +933,10 @@
     <div id="msaMvBox">
       <label for="msaCols">变量列（按住 ⌘ 或 Ctrl 多选，至少 2 列）</label><select id="msaCols" multiple size="5"></select>
       <label for="msaPhase">阶段</label>
-      <select id="msaPhase"><option value="phase2">第二阶段：前若干行作参考，监控其余各行</option><option value="phase1">第一阶段：用全部数据估计并检查</option></select>
+      <select id="msaPhase"><option value="phase2">第二阶段：前若干行作参考，监控其余各行</option><option value="phase1">第一阶段：用数据估计并检查（可只用前几行）</option></select>
       <div id="msaRefBox"><label for="msaRef">参考数据行数（前多少行是受控数据）</label><input id="msaRef" type="number" min="3" step="1" value="600"></div>
       <div id="msaIterBox" class="hidden"><label for="msaIter">剔除报警点后重算的轮数（0 = 不剔除）</label><input id="msaIter" type="number" min="0" max="10" step="1" value="0"></div>
+      <div id="msaP1Box" class="hidden"><label for="msaP1Rows">第一阶段只用前几行（可不填 = 全部行）</label><input id="msaP1Rows" type="number" min="4" step="1" placeholder="例如 399"></div>
       <div class="row">
         <div><label for="msaAlpha">显著性水平 α</label><input id="msaAlpha" type="number" min="0.000001" max="0.2" step="0.0001" value="0.0027"></div>
         <div><label for="msaLabel">行标签列（可不选）</label><select id="msaLabel"></select></div>
@@ -994,6 +1040,10 @@
       <div><label for="alArl0">各方法共同的在控 ARL0（T² 取 α = 1/ARL0；默认单变量 370、多变量 200）</label><input id="alArl0" type="number" min="10" max="100000" step="10" value="200"></div>
     </div>
     <label for="alLabel">历史故障记录列（可不选；有它才能比对“像哪类旧故障”）</label><select id="alLabel"></select>
+    <details class="help" id="alSimBox"><summary>旧故障比对的自检和机理大类（可选，要先选历史故障记录列）</summary>
+      <label class="check"><input id="alSimCheck" type="checkbox"> 先用已标的旧故障做自检（每段当作新报警，用其余各段去判，数判对几段）</label>
+      <label for="alGroups">机理大类（可不填；每行一条“标签 = 大类”）</label><textarea id="alGroups" rows="3" placeholder="例如：入口阀关闭 = 流量下降"></textarea>
+    </details>
     <div class="actions"><button class="primary" id="alRun">解释报警</button></div>
     <div id="alMsg" class="msg"></div>
   </div>
@@ -1249,6 +1299,7 @@
 <script src="/static/mlcc.js"></script>
 <script src="/static/cases.js"></script>
 <script src="/static/cmp.js"></script>
+<script src="/static/cmpopts.js"></script>
 <script src="/static/simfigs.js"></script>
 <script src="/static/assistant.js"></script>
 <script src="/static/diagram.js"></script>

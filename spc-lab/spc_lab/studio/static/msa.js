@@ -346,6 +346,7 @@ function msaShow() {
   $("msaT1Box").classList.toggle("hidden", k !== "type1");
   $("msaGlmBox").classList.toggle("hidden", k !== "glm");
   $("msaRefBox").classList.toggle("hidden", $("msaPhase").value !== "phase2");
+  if ($("msaP1Box")) $("msaP1Box").classList.toggle("hidden", $("msaPhase").value !== "phase1");
   $("msaIterBox").classList.toggle("hidden", $("msaPhase").value !== "phase1");
   $("msaHelp").textContent = MSA_HELP[k] || "";
 }
@@ -356,6 +357,7 @@ function msaRequest() {
     req.method = k; req.columns = [...$("msaCols").selectedOptions].map(o => o.value);
     req.phase = $("msaPhase").value; req.alpha = numOpt("msaAlpha", 0.0027);
     if (req.phase === "phase2") req.ref_rows = numReq("msaRef");   // 空框不当成 0
+    else if ($("msaP1Rows") && $("msaP1Rows").value.trim()) req.phase1_rows = numReq("msaP1Rows");   // 第一阶段只用前几行（G11）
     if ($("msaLabel").value) req.label = $("msaLabel").value;
     if (k === "hotelling") { req.cov = $("msaCov").value; if (req.phase === "phase1") req.iterate = numOpt("msaIter", 0); }
     else { req.n_components = $("msaNc").value || "auto"; req.var_target = numOpt("msaVar", 0.85); }

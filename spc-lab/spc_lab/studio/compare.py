@@ -347,8 +347,11 @@ class _Draw:
     """校准用的在控数据从哪里来：simulated = 白化空间的独立标准正态（正态、参数已知的假定）；
     empirical = 从白化后的第一阶段行里重抽样（平稳自助法，平均块长 block；block = 1 即逐行独立重抽样）。"""
 
-    def __init__(self, Zp: Optional[np.ndarray], p: int, block: float, rng: np.random.Generator):
+    def __init__(self, Zp: Optional[np.ndarray], p: int, block: float, rng: np.random.Generator,
+                 seg_lo: Optional[np.ndarray] = None, seg_hi: Optional[np.ndarray] = None):
         self.Zp, self.p, self.block, self.rng, self.pos = Zp, p, float(block), rng, None
+        # 参考库由几段拼成时（seg_lo / seg_hi：每行所在段的起止下标，止不含）：块在段内接着取、到段尾回到段首，不跨段
+        self.seg_lo, self.seg_hi = seg_lo, seg_hi
 
     def start(self, n: int) -> None:
         if self.Zp is not None:
@@ -359,7 +362,12 @@ class _Draw:
             return self.rng.standard_normal((n, self.p))
         m = self.Zp.shape[0]
         jump = self.rng.random(n) < 1.0 / self.block
-        self.pos = np.where(jump, self.rng.integers(0, m, n), (self.pos + 1) % m)
+        if self.seg_lo is None:
+            nxt = (self.pos + 1) % m
+        else:
+            nxt = self.pos + 1
+            nxt = np.where(nxt >= self.seg_hi[self.pos], self.seg_lo[self.pos], nxt)
+        self.pos = np.where(jump, self.rng.integers(0, m, n), nxt)
         return self.Zp[self.pos]
 
     def keep(self, mask: np.ndarray) -> None:
@@ -405,6 +413,145 @@ def _drift_option(req: Dict[str, Any], cols: List[str]) -> Optional[Dict[str, An
     G = _num(d, "guard", 60, 0, 100000, int, label="保护期（采样点）")
     c = _num(d, "clip", 3.0, 0.5, 100.0, float, label="截断（第一阶段标准差的倍数）")
     return {"columns": [c_ for c_ in cols if c_ in dc], "time_constant": T, "guard": G, "clip": c}
+
+
+MAX_REF_DATASETS = 60
+MAX_REF_ROWS = 200000
+
+
+def _parse_ranges(v: Any, n: int, what: str) -> List[List[int]]:
+    """行范围：“1-399, 600-900”或 [[1, 399], …]（从 1 数，含两端）；空着 = 全部行。"""
+    if v in (None, "", []):
+        return [[1, n]]
+    items: List[Any] = []
+    if isinstance(v, str):
+        for part in v.replace("，", ",").replace("–", "-").replace("—", "-").replace("~", "-").split(","):
+            part = part.strip()
+            if not part:
+                continue
+            a, _, b = part.partition("-")
+            items.append([a.strip(), (b or a).strip()])
+    elif isinstance(v, list):
+        items = [x if isinstance(x, (list, tuple)) else [x, x] for x in v]
+    else:
+        raise InputError(f"{what}的行范围请写成“1-399, 600-900”这样", field="reference")
+    out = []
+    for it in items:
+        try:
+            a, b = int(float(it[0])), int(float(it[1]))
+        except (TypeError, ValueError, IndexError):
+            raise InputError(f"{what}的行范围请写成“1-399, 600-900”这样（从 1 数，含两端）", field="reference")
+        if not 1 <= a <= b <= n:
+            raise InputError(f"{what}的行范围 {a}–{b} 超出了 1–{n}", field="reference")
+        out.append([a, b])
+    if len(out) > 200:
+        raise InputError("行范围太多（最多 200 段）", field="reference")
+    return out
+
+
+def _reference_library(req: Dict[str, Any], ds: Any, cols: List[str], lab_col: str, normal: Optional[str],
+                       mu: np.ndarray, cov: np.ndarray, phase1: int, eval_rows: np.ndarray) -> Dict[str, Any]:
+    """样本外在控参考库（calibration = "reference"）：另几份数据（例如别的试验的无故障记录）或本数据的其他段。
+    每个“数据集 × 行范围”单元只取正常行（单元里有同名标签列时），按本单元自己的均值和协方差白化（standardize = own，
+    适合各试验工况不同）或按本数据第一阶段的均值和协方差白化（current）；再按缺失 / 故障行切成连续段，
+    重抽样时块只在段内接着取，保住段内的自相关。"""
+    from .api import STORE, DataError
+    ref = req.get("reference")
+    if not isinstance(ref, dict):
+        raise InputError("选了“用样本外参考数据校准”，请选参考数据集（可以是别的试验，也可以是本数据的其他行）",
+                         field="reference")
+    ids = ref.get("datasets") or ([ref["dataset"]] if ref.get("dataset") else [])
+    if isinstance(ids, str):
+        ids = [ids]
+    if not isinstance(ids, list) or not ids:
+        raise InputError("请至少选一份参考数据集", field="reference")
+    if len(ids) > MAX_REF_DATASETS:
+        raise InputError(f"参考数据集最多 {MAX_REF_DATASETS} 份", field="reference")
+    std = ref.get("standardize", "own") or "own"
+    if std not in ("own", "current"):
+        raise InputError("参考数据的标准化须为 own（各段用自己的均值和协方差）或 current（用本数据第一阶段的）",
+                         field="reference")
+    normal_only = ref.get("normal_only", True) is not False
+    p = len(cols)
+    need = max(10, 2 * p + 2)
+    L_cur = np.linalg.cholesky(cov) if p > 1 else None
+    sd_cur = float(np.sqrt(cov[0, 0]))
+    pieces: List[np.ndarray] = []
+    units: List[Dict[str, Any]] = []
+    overlap = 0
+    for did in ids:
+        try:
+            d = STORE.get(did)
+        except DataError as e:
+            raise InputError(f"参考数据：{e}", field="reference")
+        for c in cols:
+            if c not in d.columns or not d.is_numeric(c):
+                raise InputError(f"参考数据「{d.name}」里没有数值列「{c}」：参考数据要有和监控列同名的列", field="reference")
+        Xd = np.column_stack([np.asarray(d.numeric(c), dtype=float) for c in cols])
+        ok = ~np.isnan(Xd).any(axis=1)
+        has_lab = normal_only and lab_col in d.columns
+        if has_lab:
+            if d.is_numeric(lab_col) and normal is None:
+                raw = [None if not math.isfinite(v) else float(v) for v in d.numeric(lab_col)]
+            else:
+                raw = [None if v in (None, "") else v for v in d.text(lab_col)]
+            lv = _label_vector(raw, normal)
+            ok &= lv == 0
+        same = d.id == ds.id
+        rng_txt = ref.get("rows")
+        if isinstance(ref.get("rows_by"), dict) and did in ref["rows_by"]:
+            rng_txt = ref["rows_by"][did]
+        if same and rng_txt in (None, "", []):
+            raise InputError("参考数据里选了正在评价的这份数据：请填参考用的行范围（例如另一段无故障的记录），"
+                             "不能拿评价用的行自己校准自己", field="reference")
+        for a, b in _parse_ranges(rng_txt, d.rows, f"参考数据「{d.name}」"):
+            sel = np.zeros(d.rows, dtype=bool)
+            sel[a - 1:b] = True
+            sel &= ok
+            if same:
+                overlap += int(np.isin(np.flatnonzero(sel), eval_rows).sum())
+            rows = Xd[sel]
+            if rows.shape[0] < need:
+                units.append({"dataset": d.name, "rows": [a, b], "used": 0, "skipped": True})
+                continue
+            if std == "own":
+                m_ = rows.mean(axis=0)
+                if p == 1:
+                    s_ = rows[:, 0].std(ddof=1)
+                    if not s_ > 0:
+                        raise InputError(f"参考数据「{d.name}」第 {a}–{b} 行的「{cols[0]}」没有波动", field="reference")
+                    W = (Xd - m_) / s_
+                else:
+                    try:
+                        L_ = np.linalg.cholesky(np.cov(rows, rowvar=False))
+                    except np.linalg.LinAlgError:
+                        raise InputError(f"参考数据「{d.name}」第 {a}–{b} 行的协方差矩阵不可逆（有的列不变或完全相关）",
+                                         field="reference")
+                    W = np.linalg.solve(L_, (Xd - m_).T).T
+            else:
+                W = (Xd - mu) / sd_cur if p == 1 else np.linalg.solve(L_cur, (Xd - mu).T).T
+            # 按 sel 切成连续段
+            idx = np.flatnonzero(sel)
+            cut = np.flatnonzero(np.diff(idx) > 1) + 1
+            used = 0
+            for part in np.split(idx, cut):
+                if part.size >= 2:
+                    pieces.append(W[part])
+                    used += part.size
+            units.append({"dataset": d.name, "rows": [a, b], "used": used, "skipped": False})
+    if not pieces:
+        raise InputError(f"参考数据里没有可用的正常行（每个数据集 × 行范围至少要 {need} 行正常、无缺失的数据）",
+                         field="reference")
+    lens = np.array([q.shape[0] for q in pieces])
+    if int(lens.sum()) > MAX_REF_ROWS:
+        raise InputError(f"参考数据太多（{int(lens.sum())} 行，最多 {MAX_REF_ROWS} 行）", field="reference")
+    off = np.r_[0, np.cumsum(lens)[:-1]]
+    lo = np.repeat(off, lens)
+    hi = np.repeat(off + lens, lens)
+    return {"W": np.vstack(pieces), "pieces": pieces, "seg_lo": lo, "seg_hi": hi, "rows": int(lens.sum()),
+            "n_pieces": len(pieces), "min_piece": int(lens.min()), "standardize": std, "normal_only": normal_only,
+            "units": units[:100], "n_units": len(units), "overlap": overlap,
+            "datasets": list(dict.fromkeys(u["dataset"] for u in units))}
 
 
 class _ScoreState:
@@ -482,7 +629,40 @@ def _calibrate_draws(factory, draw: _Draw, M: Optional[np.ndarray], target: floa
             "calibration_censored": float(1 - rl.event.mean())}
 
 
-def _calib_note(calib: str, phase1: int, target: float, block: float, rows: List[Dict[str, Any]]) -> Dict[str, str]:
+def _ref_summary(refl: Optional[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
+    if refl is None:
+        return None
+    return {k: refl[k] for k in ("rows", "n_pieces", "min_piece", "standardize", "normal_only", "units", "n_units",
+                                 "overlap", "datasets")}
+
+
+def _calib_note(calib: str, phase1: int, target: float, block: float, rows: List[Dict[str, Any]],
+                refl: Optional[Dict[str, Any]] = None) -> Dict[str, str]:
+    if calib == "reference":
+        ds_z = "、".join(f"「{d}」" for d in refl["datasets"][:6]) + (f" 等 {len(refl['datasets'])} 份" if len(refl["datasets"]) > 6 else "")
+        ds_e = ", ".join(refl["datasets"][:6]) + (f" and {len(refl['datasets']) - 6} more" if len(refl["datasets"]) > 6 else "")
+        own = refl["standardize"] == "own"
+        zh = (f"控制限按样本外参考数据重抽样校准：参考数据来自{ds_z}，共 {refl['rows']} 行正常数据（{refl['n_pieces']} 段连续记录），"
+              + ("每份参考数据按它自己的均值和协方差标准化，" if own else "参考数据按本数据第一阶段的均值和协方差标准化，")
+              + f"再按平均块长 {block:g} 做平稳自助法（块只在一段记录内接着取，保住段内的自相关）；"
+              "机器学习图用本数据第一阶段训练，按参考数据上的异常分校准。")
+        en = (f"Limits are calibrated by resampling out-of-sample reference data: {refl['rows']} normal rows "
+              f"({refl['n_pieces']} continuous records) from {ds_e}, "
+              + ("each standardized by its own mean and covariance, " if own else "standardized by this dataset's phase I mean and covariance, ")
+              + f"then a stationary bootstrap with mean block length {block:g} (blocks stay inside one record, keeping its autocorrelation); "
+              "machine-learning charts are trained on this dataset's phase I and calibrated on their scores on the reference data.")
+        if refl.get("overlap"):
+            zh += f"注意：参考数据里有 {refl['overlap']} 行也是本次评价用的行，这部分校准不是样本外的。"
+            en += f" Note: {refl['overlap']} reference rows are also evaluation rows here, so that part is not out-of-sample."
+        skipped = [u for u in refl["units"] if u.get("skipped")]
+        if skipped:
+            zh += f"有 {len(skipped)} 个参考数据段正常行太少，没有用。"
+            en += f" {len(skipped)} reference ranges had too few normal rows and were not used."
+        coarse = [r for r in rows if r.get("calibration_status") in ("off_target", "capped")]
+        if coarse:
+            zh += "没有校准到目标 ARL₀ 的图：" + "、".join(r["display"] for r in coarse) + "（不参与排名）。"
+            en += " Not calibrated to the target ARL₀: " + ", ".join(r.get("display_en") or r["display"] for r in coarse) + " (not ranked)."
+        return {"zh": zh, "en": en}
     if calib == "simulated":
         return {"zh": "控制限按正态、参数已知（用第一阶段的均值和协方差）模拟校准；第一阶段样本少时，"
                       "参数估计误差会让实际 ARL₀ 偏离目标。",
@@ -656,9 +836,15 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     charts = _charts(req, process)
     target = _num(req, "target_arl0", 370, 10, LIMITS["target_arl0"])
     calib = req.get("calibration", "simulated")
-    if calib not in ("simulated", "empirical"):
-        raise InputError("校准方式须为 simulated 或 empirical")
-    block = _num(req, "block", 1, 1, max(1, phase1 // 2), float)
+    if calib not in ("simulated", "empirical", "reference"):
+        raise InputError("校准方式须为 simulated（正态模拟）、empirical（第一阶段重抽样）或 reference（样本外参考数据）")
+    refl = None
+    if calib == "reference":
+        refl = _reference_library(req, ds, cols, lab_col, normal, mu, cov, phase1, np.flatnonzero(keep)[phase1:])
+        block = _num(req, "block", 1, 1, max(1, refl["rows"] // 2), float, label="重抽样平均块长")
+    else:
+        block = _num(req, "block", 1, 1, max(1, phase1 // 2), float, label="重抽样平均块长")
+    monitor_restart = bool(req.get("restart_phase2"))
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     n_cal = _num(req, "n_cal", 2000, 200, LIMITS["n_cal"], int)
     loc_method = req.get("loc_method", "conditional")
@@ -674,6 +860,9 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     segs = _segments(lab)
     segs = [s for s in segs if s[0] >= phase1]
     ic_idx = np.flatnonzero((lab == 0) & (np.arange(n) >= phase1))
+    # 误报分开算：第一段故障之前的正常点（故障还没出现，最接近“在控”）和第一段故障之后的正常点（故障间隙、故障结束后，
+    # 过程可能还没完全回到原状，误报往往多）
+    ic_pre, ic_post = ic_idx[ic_idx < first_fault], ic_idx[ic_idx > first_fault]
     oc_idx = np.flatnonzero((lab == 1) & (np.arange(n) >= phase1))
     sigma_inv = np.linalg.inv(np.corrcoef(X[:phase1], rowvar=False)) if p > 1 else None
     xc = (X - mu) / np.sqrt(np.diag(cov)) if p > 1 else None
@@ -694,7 +883,9 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         # PCA 要看到原来的相关结构、机器学习图要用真实的第一阶段数据训练：都在标准化空间里做；
         # 其余多元图（T²、MEWMA、MCUSUM 等）对白化仿射不变，单变量图本来就是标准化后的
         use_std = kind != "plain" and p > 1
-        x_in = Z @ M.T if use_std else zx
+        # 标准化空间的数据直接按 (X − μ)/σ 算（数学上等于 Z·Mᵀ）：先白化再还原会带进 1e-13 量级的舍入误差，
+        # 只有几个取值的量化变量（压力、流量）因此多出许多“不同”的值，孤立森林的随机切分会跟着变
+        x_in = xc if use_std else zx
         x2 = x_in if x_in.ndim == 2 else x_in[:, None]
         train, n_tr = None, phase1
         if kind == "ml":
@@ -707,21 +898,35 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         horizon = int(max(20 * target, 2000))
         if calib == "simulated" and kind == "plain" and base is None:
             cal = calibrate_h(process, chart, target, n_cal, horizon, seed, ci)
-        elif calib == "empirical" and kind == "ml":
+        elif calib in ("empirical", "reference") and kind == "ml":
             lib = factory(1).lib
-            # 按整段第一阶段连续打分再取留出的行：带时间窗口的网络（nn_custom、deep_autoencoder）要用前面的行作窗口，
-            # 不能把留出的行一行行单独送进网络（以前这样做会因输入形状不对而报错）
-            s1 = lib.series_scores(x2[:phase1])
-            sc = (s1[n_tr:] if n_tr < phase1 else s1)[:, None]
-            # 相邻窗口重叠，异常分前后相关：重抽样的块长至少取窗口长度的 2 倍，保住这种相关（与神经网络页的校准一致）
             mem = int(lib.score_memory)
             sblock = max(block, 2.0 * mem) if mem > 1 else block
-            draw = _Draw(sc, 1, sblock, make_rng(seed, ci, PURPOSE["calibration"]))
+            if calib == "reference":
+                # 样本外参考库：每一段映射到本数据的标准化空间后连续打分（窗口网络用段内前面的行作窗口），块不跨段
+                sp = []
+                for piece in refl["pieces"]:
+                    xs = piece @ M.T if use_std else piece
+                    sp.append(np.asarray(lib.series_scores(xs if xs.ndim == 2 else xs[:, None]), dtype=float))
+                sc = np.concatenate(sp)[:, None]
+                draw = _Draw(sc, 1, sblock, make_rng(seed, ci, PURPOSE["calibration"]), refl["seg_lo"], refl["seg_hi"])
+            else:
+                # 按整段第一阶段连续打分再取留出的行：带时间窗口的网络（nn_custom、deep_autoencoder）要用前面的行作窗口，
+                # 不能把留出的行一行行单独送进网络（以前这样做会因输入形状不对而报错）
+                s1 = lib.series_scores(x2[:phase1])
+                sc = (s1[n_tr:] if n_tr < phase1 else s1)[:, None]
+                # 相邻窗口重叠，异常分前后相关：重抽样的块长至少取窗口长度的 2 倍，保住这种相关（与神经网络页的校准一致）
+                draw = _Draw(sc, 1, sblock, make_rng(seed, ci, PURPOSE["calibration"]))
             cal = _calibrate_draws(lambda n_: _ScoreState(lib.smooth, lib.z0, n_), draw, None, target, n_cal,
                                    horizon, True)
             cal["ml_train_rows"], cal["ml_holdout_rows"] = int(n_tr), int(sc.shape[0])
             if mem > 1:
                 cal["ml_score_block"] = _r(sblock)
+        elif calib == "reference":
+            draw = _Draw(refl["W"], p, block, make_rng(seed, ci, PURPOSE["calibration"]), refl["seg_lo"], refl["seg_hi"])
+            if base is not None:
+                draw = _DriftDraw(draw, base, mu, Lc)
+            cal = _calibrate_draws(factory, draw, M if use_std else None, target, n_cal, horizon, p == 1)
         else:
             draw = _Draw(None if calib == "simulated" else (Z[:phase1] if Z.ndim == 2 else Z[:phase1, None]), p, block,
                          make_rng(seed, ci, PURPOSE["calibration"]))
@@ -729,10 +934,12 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                 draw = _DriftDraw(draw, base, mu, Lc)
             cal = _calibrate_draws(factory, draw, M if use_std else None, target, n_cal, horizon, p == 1)
         h = cal["h"]
-        st = run_with_restarts(chart, x_in, h, process, restart_after=[b for _, b in segs],
+        st = run_with_restarts(chart, x_in, h, process,
+                               restart_after=[b for _, b in segs] + ([phase1 - 1] if monitor_restart else []),
                                factory=factory if kind != "plain" else None)
         alarm = st["alarm"]
         fa = int(alarm[ic_idx].sum())
+        fa_pre, fa_post = int(alarm[ic_pre].sum()), int(alarm[ic_post].sum())
         seg_rows = []
         for a, b in segs:
             hit = np.flatnonzero(alarm[a:b + 1])
@@ -772,6 +979,12 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                      "segment_rate_ci": rnd(clopper_pearson(n_det, len(seg_rows))),
                      "mean_delay_ci": rnd(boot_mean_ci(delays, seed + ci)),
                      "false_alarms": fa, "n_ic": int(ic_idx.size),
+                     "false_alarms_pre": fa_pre, "n_ic_pre": int(ic_pre.size),
+                     "false_alarm_rate_pre": _r(fa_pre / ic_pre.size) if ic_pre.size else None,
+                     "false_alarm_ci_pre": rnd(wilson(fa_pre, int(ic_pre.size))),
+                     "false_alarms_post": fa_post, "n_ic_post": int(ic_post.size),
+                     "false_alarm_rate_post": _r(fa_post / ic_post.size) if ic_post.size else None,
+                     "false_alarm_ci_post": rnd(wilson(fa_post, int(ic_post.size))),
                      "false_alarm_rate": _r(fa / ic_idx.size) if ic_idx.size else None,
                      "empirical_arl0": _r(ic_idx.size / fa) if fa else None,
                      "detect_rate_points": _r(alarm[oc_idx].mean()) if oc_idx.size else None,
@@ -790,8 +1003,11 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         lag1 = _r(np.corrcoef(z1[:-1], z1[1:])[0, 1])
     out = {"mode": "labeled", "dataset": ds.name, "columns": cols, "label": lab_col, "n_rows": int(n),
            "dropped": dropped, "phase1": int(phase1), "target_arl0": target, "calibration": calib,
-           "block": block if calib == "empirical" else None,
-           "calibration_note": _drift_note(_calib_note(calib, phase1, target, block, rows), drift, rows),
+           "block": block if calib in ("empirical", "reference") else None,
+           "calibration_note": _drift_note(_calib_note(calib, phase1, target, block, rows, refl), drift, rows),
+           "reference": _ref_summary(refl), "restart_phase2": monitor_restart,
+           "first_fault_row": int(idx_orig[first_fault]) if first_fault < n else None,
+           "n_ic_pre": int(ic_pre.size), "n_ic_post": int(ic_post.size),
            "n_ic": int(ic_idx.size), "n_oc": int(oc_idx.size), "n_segments": len(segs), "lag1": lag1,
            "has_ml": any(c.type == "library" and c.library_chart().family == "ml" for c in charts),
            "segments": [[int(idx_orig[a]), int(idx_orig[b])] for a, b in segs][:200],
@@ -804,15 +1020,127 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                              "neighbouring points are not independent, so point-level intervals are too narrow."},
            "config": {"dataset": ds.name, "columns": cols, "label": lab_col, "normal": req.get("normal"),
                       "phase1": int(phase1), "charts": [c.to_dict() for c in charts], "target_arl0": target,
-                      "calibration": calib, "block": block, "seed": seed, "drift": drift}}
+                      "calibration": calib, "block": block, "seed": seed, "drift": drift,
+                      **({"reference": {k: v for k, v in req["reference"].items()
+                                        if k in ("datasets", "dataset", "rows", "rows_by", "standardize", "normal_only")}}
+                         if refl is not None else {}),
+                      **({"restart_phase2": True} if monitor_restart else {})}}
     out["interpretation"] = interpret.compare(out)
+    return out
+
+
+MAX_BATCH = 60
+
+
+def _first_fault_row(d: Any, lab_col: str, normal: Optional[str]) -> Optional[int]:
+    """一份数据里第一个故障行之前有几行（= 默认的第一阶段行数）；没有标签列或没有故障时返回 None。"""
+    if lab_col not in d.columns:
+        return None
+    if d.is_numeric(lab_col) and normal is None:
+        raw = [None if not math.isfinite(v) else float(v) for v in d.numeric(lab_col)]
+    else:
+        raw = [None if v in (None, "") else v for v in d.text(lab_col)]
+    lv = _label_vector(raw, normal)
+    hit = np.flatnonzero(lv == 1)
+    return int(hit[0]) if hit.size else None
+
+
+def labeled_batch(req: Dict[str, Any]) -> Dict[str, Any]:
+    """多个试验一起做（G6）：同样的列、标签、控制图和校准设置，逐个试验评价，再按控制图合计。
+    reference.others = True 时每个试验的在控参考库取其余各试验的第一阶段（留一法：自己的数据不进自己的校准），
+    这就是 SKAB 案例脚本的主方案。"""
+    from .api import STORE, DataError
+    ids = [req.get("dataset")] + [i for i in (req.get("batch") or {}).get("datasets", []) if i != req.get("dataset")]
+    ids = list(dict.fromkeys(i for i in ids if i))
+    if len(ids) < 2:
+        raise InputError("一起评价至少要两份数据（当前数据 + 至少一个其他试验）", field="batch")
+    if len(ids) > MAX_BATCH:
+        raise InputError(f"一次最多一起评价 {MAX_BATCH} 份数据", field="batch")
+    dss = []
+    for i in ids:
+        try:
+            dss.append(STORE.get(i))
+        except DataError as e:
+            raise InputError(f"一起评价的数据：{e}", field="batch")
+    ref = req.get("reference") if isinstance(req.get("reference"), dict) else None
+    others = bool(ref and ref.get("others"))
+    if others and req.get("calibration") != "reference":
+        raise InputError("“用其余试验的第一阶段做参考”要和“用样本外参考数据重抽样”校准一起用", field="reference")
+    normal = req.get("normal")
+    normal = None if normal in (None, "") else str(normal)
+    p1_fixed = req.get("phase1") not in (None, "")
+    trials, agg = [], {}
+    for k, d in enumerate(dss):
+        jobctl.check()
+        jobctl.report(k / len(dss), f"第 {k + 1}/{len(dss)} 个试验：{d.name}")
+        one = {kk: v for kk, v in req.items() if kk not in ("batch",)}
+        one["dataset"] = d.id
+        if others:
+            rows_by = {}
+            for o in dss:
+                if o.id == d.id:
+                    continue
+                m = int(req["phase1"]) if p1_fixed else _first_fault_row(o, req.get("label"), normal)
+                if m:
+                    rows_by[o.id] = f"1-{min(m, o.rows)}"
+            if not rows_by:
+                raise InputError("其余试验里找不到故障之前的正常段（标签列里没有故障，或第一行就是故障）", field="reference")
+            one["reference"] = {**{kk: v for kk, v in ref.items() if kk not in ("others", "datasets", "rows")},
+                                "datasets": list(rows_by), "rows_by": rows_by}
+        try:
+            with jobctl.scope(k / len(dss), (k + 1) / len(dss)):
+                r = labeled(one)
+        except InputError as e:
+            trials.append({"dataset": d.name, "error": str(e)})
+            continue
+        trials.append({"dataset": d.name, "phase1": r["phase1"], "n_segments": r["n_segments"], "first_fault_row": r["first_fault_row"],
+                       "results": [{k2: x.get(k2) for k2 in ("name", "display", "display_en", "h", "calibration_arl0",
+                                                               "calibration_status", "segments_detected", "n_segments",
+                                                               "mean_delay", "false_alarms_pre", "n_ic_pre", "false_alarms_post",
+                                                               "n_ic_post")} | {"delays": [sg["delay"] for sg in x["segments"] if sg["detected"]]}
+                                   for x in r["results"]]})
+        for x in r["results"]:
+            a = agg.setdefault(x["name"], {"name": x["name"], "display": x.get("display"), "display_en": x.get("display_en"),
+                                           "trials": 0, "segments_detected": 0, "n_segments": 0, "delays": [],
+                                           "false_alarms_pre": 0, "n_ic_pre": 0, "false_alarms_post": 0, "n_ic_post": 0,
+                                           "off_target": 0, "hs": []})
+            a["trials"] += 1
+            for k2 in ("segments_detected", "n_segments", "false_alarms_pre", "n_ic_pre", "false_alarms_post", "n_ic_post"):
+                a[k2] += int(x.get(k2) or 0)
+            a["delays"] += [sg["delay"] for sg in x["segments"] if sg["detected"]]
+            a["off_target"] += x.get("calibration_status") in ("off_target", "capped")
+            a["hs"].append(x["h"])
+    ok = [t for t in trials if "error" not in t]
+    if not ok:
+        raise InputError("所有试验都没有完成：" + "；".join(f"{t['dataset']}：{t['error']}" for t in trials))
+    rows = []
+    for a in agg.values():
+        dl = np.asarray(a.pop("delays"), dtype=float)
+        hs = a.pop("hs")
+        a.update({"mean_delay": _r(dl.mean()) if dl.size else None, "median_delay": _r(np.median(dl)) if dl.size else None,
+                  "segment_rate": _r(a["segments_detected"] / a["n_segments"]) if a["n_segments"] else None,
+                  "segment_rate_ci": [_r(v) for v in clopper_pearson(a["segments_detected"], a["n_segments"])] if a["n_segments"] else None,
+                  "false_alarm_rate_pre": _r(a["false_alarms_pre"] / a["n_ic_pre"]) if a["n_ic_pre"] else None,
+                  "false_alarm_rate_post": _r(a["false_alarms_post"] / a["n_ic_post"]) if a["n_ic_post"] else None,
+                  "h_median": _r(np.median(hs))})
+        rows.append(a)
+    out = {"mode": "labeled_batch", "datasets": [d.name for d in dss], "n_trials": len(dss), "n_done": len(ok),
+           "columns": req.get("columns"), "label": req.get("label"), "calibration": req.get("calibration", "simulated"),
+           "reference_others": others, "target_arl0": req.get("target_arl0") or 370, "results": rows, "trials": trials,
+           "config": {k: v for k, v in req.items() if k not in ("batch",)} | {"datasets": ids}}
+    out["interpretation"] = interpret.compare_batch(out)
     return out
 
 
 def compare_api(req: Dict[str, Any]) -> Dict[str, Any]:
     mode = req.get("mode", "simulation")
+    if mode == "simulation" and req.get("causal"):
+        from .causal_sim import causal_simulation      # 因果数据设计的结构方程模型当作过程
+        return causal_simulation(req)
     if mode == "simulation":
         return simulation(req)
+    if mode == "labeled" and (req.get("batch") or {}).get("datasets"):
+        return labeled_batch(req)          # 多个试验一起做
     if mode == "labeled":
         return labeled(req)
     raise InputError("对比方式须为“模拟数据”或“带标签的实际数据”")
