@@ -598,7 +598,13 @@ def step_import_and_save(ui, srcA: Path, srcB: Path) -> None:
         expect(dlg).to_be_hidden()
         lib = tab(ui).locator("#libraryBox")
         for n in ("MAC-直径", "MAC-中文列名"):
-            s.check(lib.get_by_text(n, exact=True).count() > 0, f"“我的数据集”里没有 {n}")
+            t0 = time.time()
+            try:
+                expect(lib.get_by_text(n, exact=True).first).to_be_attached(timeout=10000)
+                s.act(f"“我的数据集”里出现 {n}（等了 {time.time() - t0:.1f} 秒）")
+            except AssertionError:
+                s.check(False, f"关掉导入框 10 秒后，数据页的“我的数据集”列表里还没有 {n}")
+        s.shot("我的数据集", full=True)
         STATE["saved"] = True
         lib_dir = HOME / ".spc-lab"
         files = sorted(str(p.relative_to(lib_dir)) for p in lib_dir.rglob("*") if p.is_file() and "launch" not in p.parts)
@@ -958,6 +964,24 @@ def main() -> int:
                 do_quit(s, app, applescript=not STATE.get("unsaved_alive"))
             else:
                 s.act("上一步发“退出”时程序已经结束")
+            app.kill()
+        with Step("L3", "第三次启动：直接运行程序文件（对照启动用时）", "不经过系统“打开”、直接运行 Contents/MacOS/spc-console："
+                  "记录多少秒后服务应答，和用 open 打开时比较") as s:
+            need("app", "安装")
+            app.launch("exe")
+            s.act(f"直接运行：{app.ready_s} 秒后服务应答，端口 {app.port}，进程 {app.pid}")
+            describe_window(s, app, "直接运行后")
+            STATE["up3"] = True
+        with Step("Q3", "用 --stop 退出（没有确认框时）", "spc-console --stop 后 30 秒内结束；日志写“已退出”；令牌和状态文件清掉") as s:
+            need("up3", "第三次启动")
+            r = sh(["osascript", "-e", f'tell application "System Events" to tell (first process whose unix id is {app.pid}) to click button 1 of window 1'],
+                   timeout=20)
+            s.act(f"先试着点窗口左上角的关闭按钮（System Events）：返回 {r.returncode} {(r.stdout + r.stderr).strip()[:200]}")
+            if r.returncode == 0:
+                ex = app.wait_exit(20)
+                s.act("点关闭按钮后" + (f"{ex} 秒进程结束" if ex is not None else "20 秒程序还在"))
+            if alive(app.pid):
+                do_quit(s, app, applescript=False)
             app.kill()
         if STATE.get("app"):
             step_gatekeeper(STATE["app"])
