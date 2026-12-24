@@ -385,6 +385,20 @@ class Conn:   # 给 conftest 的 Ui 用的“控制台”（只要 login_url）
 
 
 # ---------------------------------------------------------------------------- 安装
+def step_fqdn_probe() -> None:
+    with Step("X1", "核对启动慢的原因：反查 127.0.0.1 的主机名要多久", "记录 socket.getfqdn('127.0.0.1') 在几种情况下的用时"
+              "（控制台的网页服务启动时，Python 标准库 HTTPServer.server_bind 会调用它）") as s:
+        code = "import socket,time;t=time.time();n=socket.getfqdn('127.0.0.1');print(repr(n), round(time.time()-t,2))"
+        for label, pre in (("普通 Python 进程", ""), ("先 import webview", "import webview;"),
+                           ("先建立 Cocoa 应用（NSApplication）", "import AppKit;AppKit.NSApplication.sharedApplication();")):
+            r = sh([sys.executable, "-c", pre + code], timeout=120)
+            s.act(f"{label}：{(r.stdout + r.stderr).strip()[-200:]}")
+        r = sh(["dscacheutil", "-q", "host", "-a", "ip_address", "127.0.0.1"], timeout=60)
+        s.act("dscacheutil 反查 127.0.0.1：" + (r.stdout + r.stderr).strip().replace("\n", "；")[:300])
+        hosts = Path("/etc/hosts").read_text(errors="replace")
+        s.act("/etc/hosts 里 127.0.0.1 的行：" + "；".join(l for l in hosts.splitlines() if l.strip().startswith("127.0.0.1")))
+
+
 def step_install() -> None:
     with Step("I1", "挂载 .dmg，把程序拷到“应用程序”", "dmg 能挂载；里面有“SPC 科研控制台.app”和指向 /Applications 的快捷方式；"
               "拷贝后的 .app 结构完整（Contents/MacOS/spc-console 可执行）") as s:
@@ -885,6 +899,7 @@ def main() -> int:
     HOME.mkdir(parents=True, exist_ok=True)
     (HOME / "Downloads").mkdir(exist_ok=True)
     info = {"sw_vers": sh(["sw_vers"]).stdout.strip(), "arch": sh(["uname", "-m"]).stdout.strip()}
+    step_fqdn_probe()
     step_install()
     step_info()
     step_selftest()
