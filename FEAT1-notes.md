@@ -62,3 +62,13 @@
 - 第 3 次推送 ede0dfb：e2e 运行 84：11 个用例 10 个通过、1 个有问题（`test_phase1_only_first_rows`）——侧栏里“多元与测量”收在“案例应用”模块的
   “更多（2）”里，用例点成了模块标题（把模块收起了）。改用例：页面在“更多”里时点“更多”。界面没有改。
 - 第 4 次推送（比约定的 2–3 次多一次，只改了这个用例和本笔记）：结果见下一行。
+- 第 4 次推送 528e8c2：e2e 运行 85：**11 个用例全部通过**（4 个文件，中文 8 个、英文 3 个；浏览器控制台没有报错、没有 4xx/5xx）。
+- GitHub 上的 `tests`（pytest，装了 scipy）在 d7582f7 上 1 个失败、2145 个通过：`tests/test_acc_fix1_t2_basis.py::test_alarm_page_uses_f_limit_and_says_so`，
+  `out["limit"]` 已四舍五入到 3 位小数却按 4 位比（22.863 对 22.86341）。这是 fix1 分支自己的测试，fix1 分支上同样失败；本机没装 scipy，这段比较被跳过。
+  与本分支的改动无关，没改（属于 fix1 的区域）。后面几次推送的 `tests` 运行在排队，没等到结果。
+
+## 下一步（给接手的人）
+
+- 用户点头后再并 main；并进 `claude/ui-plates` 前删掉 `tests_e2e/SELECT.txt`。冲突会集中在 `cmp.js`（那边重写了 `renderSim` 和运行按钮；
+  本分支在 `cmpRequest`、`renderLabeled`、`cmpCsv` 开头、`cmpFillCols` 末尾各加了一行钩子）和 `index.html` 的多图对比面板。
+- 没做的 G7、G8、G9 见上面“没做的及原因”。
