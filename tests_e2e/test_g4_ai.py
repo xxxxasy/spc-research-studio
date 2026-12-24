@@ -22,8 +22,8 @@ from playwright.sync_api import expect
 
 from conftest import DOWNLOADS, OUT
 from g4_fakeai import fakeai  # noqa: F401 —— 夹具
-from g4_lib import api, api_get, attr_leaks, msg_text, rec, with_confirm  # noqa: F401
-from helpers import cjk_leaks, click, fill, nav, select_by_text, tab
+from g4_lib import api, api_get, attr_leaks, go, msg_text, rec, with_confirm  # noqa: F401
+from helpers import cjk_leaks, click, fill, select_by_text, tab
 from test_02_control_charts import _import_cc
 
 P = "工具箱 › AI 助手"
@@ -57,8 +57,7 @@ def library_names(ui):
 
 
 def ai_tab(ui):
-    nav(ui, "AI 助手")
-    return tab(ui)
+    return go(ui, "AI 助手")
 
 
 def configure(ui, fake, model="fake-model-a", key="sk-e2e-fake-key-123", base=None, provider="其他 OpenAI 兼容接口"):
@@ -706,7 +705,7 @@ def test_ai_dock_narrow(ui, rec, fakeai):
     """各页右下角“问 AI”浮窗：窄窗口宽度、关闭按钮的无障碍名称、和 AI 助手页同一段对话"""
     configure(ui, fakeai)
     ui.page.set_viewport_size({"width": 740, "height": 900})
-    nav(ui, "数据")
+    go(ui, "数据")
 
     def dock():
         ui.page.get_by_role("button", name=re.compile("问 AI")).last.click()
@@ -731,7 +730,7 @@ def test_ai_dock_narrow(ui, rec, fakeai):
 @pytest.mark.parametrize("lang", ["en"], indirect=True)
 def test_ai_english(ui, rec, fakeai, lang):
     """英文界面：AI 助手页的可见文字、aria-label / title / placeholder 没有中文；回答、步骤、删除确认框也是英文"""
-    nav(ui, "AI 助手")
+    go(ui, "AI 助手")
     t = tab(ui)
 
     def static_text():

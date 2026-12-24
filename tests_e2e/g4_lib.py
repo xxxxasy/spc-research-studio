@@ -135,3 +135,42 @@ def attr_leaks(scope) -> List[str]:
         for (const a of ['aria-label', 'title', 'placeholder']) { const v = e.getAttribute(a);
           if (v && /[\\u4e00-\\u9fff]/.test(v)) out.push(a + '=' + v.slice(0, 80)); } });
       return out.slice(0, 40); }""")
+
+
+# ---------------------------------------------------------------- 侧栏导航（工具箱在底部图标行、部分页收在“更多”里）
+PAGE_EN = {"一键流程": "One-click flows", "AI 助手": "AI assistant", "研究笔记本": "Research notebook", "研究档案": "Research profile",
+           "教程": "Tutorials", "使用指南": "User guide", "文献知识库": "Literature knowledge base", "论文初稿": "Paper draft",
+           "报告与项目": "Report & project", "绘图": "Diagrams", "导出项目": "Export project", "数据": "Data",
+           "质量控制图": "Control charts", "首页": "Home", "ARL 实验": "ARL experiments", "分析": "Analysis"}
+
+
+def go(ui, zh: str):
+    """打开侧栏里的一页：先找导航里看得见的按钮；收在“更多”里就先点“更多”；工具箱的页在侧栏底部的图标行（按无障碍名称找）。
+    返回当前显示的页（main > section.tab:not(.hidden)）。"""
+    from playwright.sync_api import expect
+    page = ui.page
+    names = [zh, PAGE_EN.get(zh, zh)] if ui.lang == "en" else [zh]
+    rx = re.compile(r"^\s*(" + "|".join(re.escape(n) for n in names) + r")\s*$")
+    nav = page.get_by_role("navigation")
+    cur = page.locator("main > section.tab:not(.hidden)")
+    for attempt in range(3):
+        b = nav.get_by_role("button", name=rx)
+        if b.count() and b.first.is_visible():
+            b.first.click()
+            expect(cur).to_be_visible()
+            return cur
+        tb = page.get_by_role("toolbar").get_by_role("button", name=rx)
+        if tb.count() and tb.first.is_visible():
+            tb.first.click()
+            expect(cur).to_be_visible()
+            return cur
+        more = nav.get_by_role("button", name=re.compile(r"^(更多|More)"))
+        opened = False
+        for i in range(more.count()):
+            m = more.nth(i)
+            if m.is_visible() and m.get_attribute("aria-expanded") != "true":
+                m.click()
+                opened = True
+        if not opened:
+            break
+    raise AssertionError(f"侧栏里找不到“{'/'.join(names)}”这一页的入口（导航、“更多”和底部图标行都找过了）")
