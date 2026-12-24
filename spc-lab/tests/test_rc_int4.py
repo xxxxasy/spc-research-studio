@@ -426,3 +426,23 @@ console.log(JSON.stringify({ a, b }));
         dec = next(l for l in src.splitlines() if 'key: "xplDec"' in l)
         self.assertIn('opt("xplSource")', dec)
         self.assertIn('opt("xplMethod")', dec)
+
+
+# ---------------------------------------------------------------- g2 H058：AI 草稿生成后改“一句话说明”，草稿不标旧（结果区里没有 resultstate 认得的结果元素）
+@unittest.skipUnless(HAVE_NODE, "需要 node")
+class MethodAiDraftCountsAsResult(unittest.TestCase):
+    def test_generated_draft_has_result_marker(self):
+        js = _PICK_DOM + r"""
+const ids = {};
+["methodAiMsg", "methodAiOut", "methodName", "methodDesc", "methodDir", "methodDim", "methodEditor", "methodValOut", "methodAiSetup"].forEach(i => { ids[i] = mkEl("div"); ids[i].scrollIntoView = () => {}; });
+const $ = (id) => ids[id];
+let METHOD_EDIT_ID = null, METHOD_AI = null;
+function methodSwitch() {} function methodSetCode() {} function methodSetTex() {} function methodSetParams() {}
+function methodRenderSuggestions() {} function methodRenderValidation() {} function methodRenderAiState() {}
+function methodSave() {} function methodSaveAndSweep() {} function methodAiGenerate() {}
+""" + extract("method.js", "function methodShowGenerated(") + r"""
+methodShowGenerated({ status: "ok", draft: { text: "def statistic(x): return x", name: "n", direction: "upper", params: [] },
+                      attempts: [{ round: 1, ok: true }], explanation: "说明" });
+console.log(JSON.stringify({ n: ids.methodAiOut.querySelectorAll(".rs-result").length }));
+"""
+        self.assertGreaterEqual(run(js)["n"], 1)

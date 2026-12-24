@@ -726,7 +726,8 @@ function methodShowGenerated(res) {
   }
   if (res.raw && !ok) { const det = el("details"); det.append(el("summary", {}, "AI 的原始回复"), el("div", { class: "method-latex" }, res.raw)); out.append(det); }
   if (res.validation) { methodRenderValidation(res.validation, $("methodValOut")); if (typeof ResultState !== "undefined") ResultState.fresh("methodVal"); }
-  const act = el("div", { class: "method-actions" });
+  // rs-result：让 resultstate.js 认出这是一份结果，改了“一句话说明”或“给 AI 的说明”后草稿标“旧结果”（g2 H058）
+  const act = el("div", { class: "method-actions rs-result" });
   const sv = el("button", { class: "primary" }, "确认，保存到控制图库"); sv.onclick = methodSave;
   const sw = el("button", {}, "保存并去做 ARL₀ 校准"); sw.onclick = methodSaveAndSweep;
   const again = el("button", { class: "btn-small" }, "按我的修改重新生成"); again.onclick = methodAiGenerate;
