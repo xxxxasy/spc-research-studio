@@ -452,8 +452,8 @@ def _plan_cells(t):
         try:
             d = float(r[0])
             rep = r[2]
-            mm = re.match(r"([\d.]+)\s*±\s*([\d.]+)", rep)
-            out[d] = (float(r[1]), float(mm.group(1)) if mm else None, float(mm.group(2)) if mm else None, r[3])
+            mm = re.match(r"([\d.,]+)(?:\s*±\s*([\d.]+))?", rep)   # 马尔可夫链算的没有 ±
+            out[d] = (float(r[1]), float(mm.group(1).replace(",", "")) if mm else None, float(mm.group(2)) if mm and mm.group(2) else None, r[3])
         except (ValueError, IndexError):
             pass
     return out
