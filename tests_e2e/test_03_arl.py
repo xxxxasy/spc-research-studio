@@ -14,7 +14,7 @@ import re
 
 from playwright.sync_api import expect
 
-from helpers import click, fill, arl_subpage, find_table, num, select_by_text, tab, table_rows, wait_done
+from helpers import reveal, click, fill, arl_subpage, find_table, num, select_by_text, tab, table_rows, wait_done
 
 LIT_H = {"Shewhart": (3.0, 0.07), "EWMA": (2.70, 0.08), "CUSUM": (4.77, 0.12)}
 
@@ -29,6 +29,7 @@ def test_arl_compare_same_arl0(ui):
     t = tab(ui)
     select_by_text(t.get_by_label("预设场景"), "独立正态 · 均值小偏移")
     charts_box = t.locator("#charts")
+    reveal(charts_box.locator("select").first)      # “4. 控制图”面板默认收起：像用户一样点“展开”
     expect(charts_box.locator("select").first).to_be_visible()
     rows = charts_box.locator(":scope > div")
     ui.check(rows.count() == 3, f"预设场景应带 3 张控制图，实际 {rows.count()} 张")

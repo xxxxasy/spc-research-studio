@@ -14,7 +14,7 @@ import re
 
 from playwright.sync_api import expect
 
-from helpers import click, fill, ds_option, arl_subpage, find_table, nav, num, select_by_text, tab, table_rows, wait_done
+from helpers import reveal, click, fill, ds_option, arl_subpage, find_table, nav, num, select_by_text, tab, table_rows, wait_done
 
 N, TAU = 1000, 150
 
@@ -119,6 +119,7 @@ def test_causal_dataset_and_labeled_compare(ui):
     wait_done(btn, 400)
     expect(t.locator("#nnResult table").first).to_be_visible(timeout=60000)
     click(t.get_by_role("button", name="送到模拟页比较", exact=True))
+    reveal(tab(ui).locator("#charts > div").first)   # “4. 控制图”面板默认收起：点“展开”看加进来的图
     expect(tab(ui).locator("#charts")).to_be_visible()
     n_rows = tab(ui).locator("#charts > div").count()
     ui.check(n_rows == 4, f"送到模拟页后应有 4 张图（3 张 + 神经网络），实际 {n_rows}")

@@ -108,7 +108,7 @@ def test_import_csv_files(ui, lang):
             dlg.get_by_role("button", name=tr(ui, "保存到我的数据集")).click()
             expect(dlg.get_by_text(tr(ui, "已保存到“我的数据集”"), exact=False)).to_be_visible(timeout=15000)
         ui.shot(f"导入-{key}")
-        dlg.get_by_role("button", name=tr(ui, "关闭"), exact=True).click()
+        ui.page.keyboard.press("Escape")      # 关闭按钮的无障碍名称在英文界面里仍是中文“关闭”，这里用 Esc 关
         expect(dlg).to_be_hidden()
         head2, rows = _col_summary(ui, name)
         _cmp_summary(ui, key, head2, rows, tru)

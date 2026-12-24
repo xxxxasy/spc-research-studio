@@ -171,3 +171,8 @@ def visible_text(loc: Locator) -> str:
 def ds_option(name: str) -> "re.Pattern":
     """数据集下拉框的选项文字是“名称（N 行）”/“名称 (N rows)”：按名称整段匹配，免得 A 匹配到 A-另一份。"""
     return re.compile("^" + re.escape(name) + r"\s*[（(]")
+
+
+def panel(scope: Locator, heading: str) -> Locator:
+    """范围内标题是 heading 的那个面板（同一页有几个面板都有“数据集”下拉框时用它限定）。"""
+    return scope.locator(".panel").filter(has=scope.page.get_by_role("heading", name=heading)).first

@@ -14,7 +14,7 @@ from playwright.sync_api import expect
 
 from conftest import OUT
 from data_files import make_cc_file, read_column
-from helpers import click, fill, ds_option, nav, select_by_text, tab, tr, wait_done
+from helpers import panel, click, fill, ds_option, nav, select_by_text, tab, tr, wait_done
 from test_01_import import _dialog
 
 # 教材附表（Montgomery, Introduction to Statistical Quality Control, Appendix VI）
@@ -89,14 +89,15 @@ def test_control_charts_limits_and_stale(ui, lang):
     nav(ui, "质量控制图")
     t = tab(ui)
     out = t.locator("#ccOut")
-    select_by_text(t.get_by_label(tr(ui, "数据集"), exact=True), ds_option(name))
+    cp = panel(t, "Data and chart" if lang == "en" else "数据与控制图")
+    select_by_text(cp.get_by_label(tr(ui, "数据集"), exact=True), ds_option(name))
     for key, opt, sub in CHARTS:
-        select_by_text(t.get_by_label(tr(ui, "控制图"), exact=True), opt)
-        select_by_text(t.get_by_label(tr(ui, "数据列"), exact=True), "直径")
+        select_by_text(cp.get_by_label(tr(ui, "控制图"), exact=True), opt)
+        select_by_text(cp.get_by_label(tr(ui, "数据列"), exact=True), "直径")
         if sub:
-            select_by_text(t.get_by_label(tr(ui, "子组"), exact=True), sub[1] if lang == "en" else sub[0], exact=True)
+            select_by_text(cp.get_by_label(tr(ui, "子组"), exact=True), sub[1] if lang == "en" else sub[0], exact=True)
         if key == "xbar_r":
-            fill(t.get_by_label(tr(ui, "子组大小"), exact=True), "5")
+            fill(cp.get_by_label(tr(ui, "子组大小"), exact=True), "5")
         btn = t.get_by_role("button", name=tr(ui, "画控制图"), exact=True)
         click(btn)
         wait_done(btn, 60)
@@ -124,7 +125,7 @@ def test_control_charts_limits_and_stale(ui, lang):
 
     # 换数据集：旧结果立刻变灰、写“旧结果”，“加入报告”不可点
     stale_txt = "旧结果：参数已改，尚未重算。" if lang == "zh" else "Old result: the settings have changed"
-    select_by_text(t.get_by_label(tr(ui, "数据集"), exact=True), ds_option(other))
+    select_by_text(cp.get_by_label(tr(ui, "数据集"), exact=True), ds_option(other))
     note = t.get_by_role("status").filter(has_text=stale_txt)
     ui.check(note.count() > 0 and note.first.is_visible(), "换数据集后结果上方没有出现“旧结果：参数已改，尚未重算。”")
     dimmed = out.evaluate("o => o.classList.contains('rs-stale') || parseFloat(getComputedStyle(o).opacity) < 1 || getComputedStyle(o).filter !== 'none'")

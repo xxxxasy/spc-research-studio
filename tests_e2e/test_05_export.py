@@ -18,7 +18,7 @@ from playwright.sync_api import expect
 
 from conftest import DOWNLOADS, OUT, open_ui
 from data_files import make_cc_file, read_column
-from helpers import click, fill, ds_option, nav, select_by_text, tab
+from helpers import panel, click, fill, ds_option, nav, select_by_text, tab
 from test_02_control_charts import _import_cc
 
 
@@ -40,9 +40,10 @@ def test_export_report_csv_project(ui, browser, console):
     _import_cc(ui, src, name)
     nav(ui, "质量控制图")
     t = tab(ui)
-    select_by_text(t.get_by_label("数据集", exact=True), ds_option(name))
-    select_by_text(t.get_by_label("控制图", exact=True), "I-MR")
-    select_by_text(t.get_by_label("数据列", exact=True), "直径")
+    cp = panel(t, "数据与控制图")
+    select_by_text(cp.get_by_label("数据集", exact=True), ds_option(name))
+    select_by_text(cp.get_by_label("控制图", exact=True), "I-MR")
+    select_by_text(cp.get_by_label("数据列", exact=True), "直径")
     click(t.get_by_role("button", name="画控制图", exact=True))
     out = t.locator("#ccOut")
     expect(out.locator(".figure svg").first).to_be_visible(timeout=30000)
