@@ -318,7 +318,7 @@ def individuals(x, rules: Any = "we", phase1: Any = None, mu: Optional[float] = 
     exl = np.flatnonzero(ex).tolist()
     brk = np.flatnonzero(gap).tolist()
     if not mr_only:
-        panels.append(_panel("I", "单值", "Individuals", x, center, center + 3 * sig, center - 3 * sig, sig,
+        panels.append(_panel("I", "单值", "Individuals", x, center, center + 3.03 * sig, center - 3.03 * sig, sig,
                              _tests(rules), lab, m, exclude=exl, breaks=brk))
     panels.append(_panel("MR", "移动极差", "Moving range", mr_all, mr_cl, mr_cl + 3 * mr_sd, mr_cl - 3 * mr_sd,
                          mr_sd, [1], lab, m, clip_low=0.0, exclude=exl, breaks=brk))
