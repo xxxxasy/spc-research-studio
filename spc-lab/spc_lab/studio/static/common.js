@@ -434,18 +434,6 @@ function showTab(name) {
 }
 // 模块改名后，模块名本身（#export）和英文叫法也能当网址用；旧的页面编号一个没变，照常可用
 const PAGE_ALIASES = { arl: "sim", export: "project", manual: "guide", userguide: "guide", empirical: "cases", realdata: "cases", simulation: "sim", methodology: "method", datacenter: "data" };
-// 跟着某个元素走的“换语言重画”：元素从页面上拿掉以后就不再调用，也不留在名单里
-//（以前每次重画都往 document 上多挂一个监听器，画得越多挂得越多）
-const LANG_HOOKS = [];
-function onLang(node, fn) {
-  if (!LANG_HOOKS.length && !onLang.on) { onLang.on = true; document.addEventListener("langchange", () => onLang.prune().forEach(h => h.fn())); }
-  onLang.prune();
-  LANG_HOOKS.push({ node, fn, seen: false });
-}
-onLang.prune = () => {
-  for (let i = LANG_HOOKS.length - 1; i >= 0; i--) { const h = LANG_HOOKS[i]; if (h.node.isConnected) h.seen = true; else if (h.seen) LANG_HOOKS.splice(i, 1); }
-  return LANG_HOOKS.filter(h => h.node.isConnected);
-};
 function goPage(name) { showTab(name); history.replaceState(null, "", "#" + name); }
 function initTabs() {
   fillIcons();
@@ -819,12 +807,13 @@ function insightBlock(interp, kind, result) {
 // （H317：以前每画一次结果就在 document 上多挂一个监听器，旧结果的监听器一直不去）
 function onLangWhileConnected(box, fn) {
   const items = onLangWhileConnected.items || (onLangWhileConnected.items = new Set());
-  items.forEach(it => { if (!it.box.isConnected) items.delete(it); });
-  items.add({ box, fn });
+  // 刚建好、还没放进页面的块也不算“不在页面上”：只去掉放进去过、后来拿掉的（一次结果里可能先后建好几块再一起放）
+  items.forEach(it => { if (it.box.isConnected) it.seen = true; else if (it.seen) items.delete(it); });
+  items.add({ box, fn, seen: false });
   if (!onLangWhileConnected.bound) {
     onLangWhileConnected.bound = true;
     document.addEventListener("langchange", () => {
-      items.forEach(it => { if (it.box.isConnected) it.fn(); else items.delete(it); });
+      [...items].forEach(it => { if (it.box.isConnected) { it.seen = true; it.fn(); } else items.delete(it); });
     });
   }
 }

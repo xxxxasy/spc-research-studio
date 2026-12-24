@@ -305,7 +305,7 @@ class AiCanDoText(unittest.TestCase):
         html = (STATIC / "index.html").read_text("utf-8")
         i18n = (STATIC / "i18n.js").read_text("utf-8")
         self.assertNotIn("也不能删除数据", html)
-        m = re.search(r'<p class="small">(AI 只能调用控制台自己的功能：[^<]*)</p>', html)
+        m = re.search(r'<p class="small">(AI (?:只能调用控制台自己的功能|能调用控制台五个模块里的功能)：[^<]*)</p>', html)
         self.assertIsNotNone(m)
         zh = m.group(1).replace("&amp;", "&")
         self.assertIn("确认", zh)

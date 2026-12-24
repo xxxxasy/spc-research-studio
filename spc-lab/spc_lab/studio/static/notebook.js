@@ -138,7 +138,7 @@
       imp.onclick = () => pickFile(".json,.ris,.bib,.txt", async (f) => {
         try { const r = await post("/api/notebook/import_refs", { text: await f.text() });
           await reload();
-          S.note = `${T("找到")} ${r.found}：${T("新增")} ${r.added}，${T("更新")} ${r.updated}${r.skipped ? `，${T("跳过")} ${r.skipped}` : ""}`; render(); }   // render 会换掉整个列表：提示先存着，画完再写上
+          render(); flash(`${T("找到")} ${r.found}：${T("新增")} ${r.added}，${T("更新")} ${r.updated}${r.skipped ? `，${T("跳过")} ${r.skipped}` : ""}`); }   // render 会换掉整个列表：画完再写进新的提示框上
         catch (e) { flash(e.message, true); }
       });
       const bib = btn("导出 BibTeX");
