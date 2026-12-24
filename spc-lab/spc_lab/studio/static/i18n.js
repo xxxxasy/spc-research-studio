@@ -1313,7 +1313,8 @@ function i18nNode(node) {
     const want = LANG === "en" ? tr(orig) : orig;
     if (node.nodeValue !== want) node.nodeValue = want;
   } else if (node.nodeType === 1) {
-    if (node.matches(I18N_SKIP)) return;
+    const area = node.tagName === "TEXTAREA";   // 文本框里的字是用户写的，不翻译；占位提示、名称要翻译
+    if (area ? node.closest("[data-noi18n]") : node.matches(I18N_SKIP)) return;
     for (const a of I18N_ATTRS) {
       if (!node.hasAttribute(a)) continue;
       const k = "data-zh-" + a;
@@ -1321,7 +1322,7 @@ function i18nNode(node) {
       const orig = node.getAttribute(k);
       node.setAttribute(a, LANG === "en" ? tr(orig) : orig);
     }
-    node.childNodes.forEach(i18nNode);
+    if (!area) node.childNodes.forEach(i18nNode);
   }
 }
 function i18nApply(root = document.body) {

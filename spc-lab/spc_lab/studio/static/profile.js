@@ -225,6 +225,15 @@ function pfSaveParams() {
   pfCall("/api/profile/save", { section: "params", values }, pfL("已保存常用参数", "Saved"));
 }
 
+// 场景里存的过程和故障写成一句话，不把 JSON 原文露给用户
+function pfSettingsText(s) {
+  const p = s.process || {}, f = s.fault || {}, out = [];
+  const noise = { t: pfL(`t 分布噪声（自由度 ${p.df}）`, `t noise (${p.df} df)`), gamma: pfL(`伽马噪声（形状 ${p.gamma_shape}）`, `gamma noise (shape ${p.gamma_shape})`), lognormal: pfL(`对数正态噪声（σ=${p.lognorm_sigma}）`, `lognormal noise (σ=${p.lognorm_sigma})`) }[p.noise];
+  if (s.process) out.push((p.dim > 1 ? pfL(`${p.dim} 个变量`, `${p.dim} variables`) : pfL("单变量", "one variable")) + pfL("，", ", ") + (p.model === "ar1" ? `AR(1) φ=${p.phi}` : pfL("独立", "independent")) + (noise ? pfL("，", ", ") + noise : ""));
+  if (f.type) out.push((typeof faultLabel === "function" ? faultLabel(f.type) : f.type) + (f.type !== "none" && f.delta !== undefined && f.delta !== null && f.delta !== "" ? ` δ=${f.delta}` : "") + (f.type !== "none" && f.tau ? pfL(`，从第 ${f.tau} 点开始`, `, from point ${f.tau}`) : ""));
+  if (s.seed !== undefined && s.seed !== null) out.push(pfL("种子 ", "seed ") + s.seed);
+  return out.join(pfL("；", "; "));
+}
 function pfRenderScenarios(box) {
   const p = pfSection("scenarios", "常用故障场景和过程设定", "给常用的过程和故障组合起个名字；勾选后会一起存下“模拟”页当前的过程和故障设置。");
   const ed = (PF.data.scenarios || []).find(x => x.id === PF.editing.scenarios) || {};
@@ -246,7 +255,7 @@ function pfRenderScenarios(box) {
     pfCall("/api/profile/save", { section: "scenarios", item, id }, pfL("已保存场景", "Saved"));
   }, reset));
   (PF.data.scenarios || []).forEach(it => {
-    const extra = it.settings ? "  [" + pfShort(JSON.stringify(it.settings), 120) + "]" : "";
+    const extra = it.settings ? pfL("（", " (") + pfSettingsText(it.settings) + pfL("）", ")") : "";
     p.append(pfRow("scenarios", it, it.title + (it.note ? "：" + pfShort(it.note) : "") + extra, () => { PF.editing.scenarios = it.id; pfRender(); }));
   });
   box.append(p);

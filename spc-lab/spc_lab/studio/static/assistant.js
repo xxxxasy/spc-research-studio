@@ -397,6 +397,7 @@ function renderSteps(steps) {
 
 function addBubble(cls, text) {
   const empty = $("aiEmpty"); if (empty) empty.remove();
+  const ex = $("aiExamples"); if (ex && ex.open && !ex._shut) { ex._shut = true; ex.open = false; }   // 开始对话后例子收起，点“可以这样问”还能打开
   const b = el("div", { class: "bubble " + cls }, text);
   $("aiLog").append(b);
   $("aiLog").scrollTop = $("aiLog").scrollHeight;
