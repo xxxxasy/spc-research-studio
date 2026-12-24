@@ -358,7 +358,8 @@ function renderEstimated(res, out) {
   out.append(el("p", { class: "small" }, `第一阶段 m = ${st.m}${st.n > 1 ? ` 个子组（n = ${st.n}）` : " 个个体观测"} · σ 估计 ${st.sigma_est} · `
     + `${st.reps} 份第一阶段样本${routeTxt} · ${innerTxt} · ε = ${st.eps}，p = ${st.p} · 用时 ${res.seconds} 秒`));
   const head = ["控制图", "途径", "控制限", "h（中位）", "AARL₀", "SDARL₀", "10% / 50% / 90%", `P(CARL₀ < ${fmt((1 - st.eps) * res.target_arl0, 1)})`];
-  // AARL / GICP 调整限是在同一批第一阶段样本上求出的：调整后的 AARL₀（或 P 值）按构造等于目标，不是独立验证
+  // AARL / GICP 调整限一般在同一批第一阶段样本上求出：调整后的 AARL₀（或 P 值）按构造等于目标，不是独立验证。
+  // Shewhart 精确途径另用 fit_reps 份样本求限（r.fit_reps），表中值是评价样本上的平均，不加这句。
   const byBuild = "（调整后，按构造等于目标，不是独立验证）";
   out.append(table(head, res.results.map(r => [
     r.name, routeName[r.route] || r.route || "—", limName[r.limits] || r.limits, fmt(r.h, 4) + (r.h_known != null ? `（已知参数 ${fmt(r.h_known, 4)}）` : ""),
