@@ -5,7 +5,7 @@ import math
 import re
 from typing import Any, Dict, List, Optional
 
-from ._common import ALPHA_DEFAULT, _B, _f, _pe, pct_text, phrase
+from ._common import ALPHA_DEFAULT, _B, _f, _pe, pct_text, phrase, known_params_caution
 
 
 # ---------------------------------------------------------------- 正态性
@@ -801,6 +801,7 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
             b.add("cautions", f"{x['name']}：{x['ml']['note']}", f"{x['name']}: {x['ml']['note_en']}")
     b.add("cautions", "相差在 2 倍合成标准误（√(SE₁² + SE₂²)）以内的图视为并列；多个偏移、多张图同时比较时没有做多重比较校正。",
           "Charts within 2 combined standard errors (√(SE₁² + SE₂²)) are treated as tied; no multiple-comparison adjustment is made across shifts and charts.")
+    known_params_caution(b)
     b.add("next", "用“单条路径演示”看一条具体数据上各图何时报警；用相同种子可以复现这组结果。",
           "Use the single-path demo to see when each chart alarms on one series; the same seed reproduces these results.")
     b.alts("arl1_small", skip=-1)

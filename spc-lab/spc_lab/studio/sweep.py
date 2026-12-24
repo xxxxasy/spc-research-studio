@@ -544,6 +544,9 @@ def _interpret_sweep(r: Dict[str, Any]) -> Dict[str, Any]:
     b.add("cautions", f"每个偏移 {n_oc} 次运行，ARL 的蒙特卡洛标准误约为 SDRL/√{n_oc}；两图之差小于约 2 倍标准误时属于随机误差。",
           f"Each shift uses {n_oc} runs, so the Monte Carlo SE of an ARL is about SDRL/√{n_oc}; differences below about 2 SE are noise.")
 
+    from .interpret._common import known_params_caution
+    known_params_caution(b)
+
     # ---- 下一步
     if r.get("precision") != "fine":
         b.add("next", "正式写入论文前把精度调到“精细”（每个偏移 10000 次运行）再跑一次，标准误会小约一半以上。",
