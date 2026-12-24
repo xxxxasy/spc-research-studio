@@ -1,0 +1,461 @@
+{
+ "meta": {
+  "run_number": "8",
+  "run_id": "51629509884",
+  "sha": "02afe9e1cb326032e54c0164e09877c01e7cea3a",
+  "ref": "claude/acceptance-mac",
+  "finished": "2026-12-24 17:06:48 UTC",
+  "machine": {
+   "sw_vers": "ProductName:\t\tmacOS\nProductVersion:\t\t15.8.3\nBuildVersion:\t\t24H241",
+   "arch": "arm64"
+  },
+  "chrome": "159.0.8154.59",
+  "size_mb": 62.1,
+  "plist": {
+   "CFBundleName": "SPC 科研控制台",
+   "CFBundleDisplayName": "SPC 科研控制台",
+   "CFBundleIdentifier": "io.github.spc-research-studio.console",
+   "CFBundleShortVersionString": "0.3.0",
+   "CFBundleVersion": "0.3.0",
+   "LSMinimumSystemVersion": "14.0",
+   "LSApplicationCategoryType": "public.app-category.education",
+   "NSHighResolutionCapable": true,
+   "CFBundleExecutable": "spc-console"
+  },
+  "quit_mode": "applescript",
+  "totals": {
+   "通过": 22,
+   "有问题": 0,
+   "没测": 0
+  }
+ },
+ "steps": [
+  {
+   "id": "X1",
+   "title": "核对启动慢的原因：反查 127.0.0.1 的主机名要多久",
+   "expected": "记录 socket.getfqdn('127.0.0.1') 在几种情况下的用时（控制台的网页服务启动时，Python 标准库 HTTPServer.server_bind 会调用它）",
+   "actual": [
+    "普通 Python 进程：'localhost' 35.04",
+    "先 import webview：'localhost' 35.02",
+    "先建立 Cocoa 应用（NSApplication）：'localhost' 35.04",
+    "dscacheutil 反查 127.0.0.1：name: localhost；alias: 1.0.0.127.in-addr.arpa ；ip_address: 127.0.0.1",
+    "/etc/hosts 里 127.0.0.1 的行：127.0.0.1\tlocalhost"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [],
+   "notes": [],
+   "duration_s": 105.8
+  },
+  {
+   "id": "I1",
+   "title": "挂载 .dmg，把程序拷到“应用程序”",
+   "expected": "dmg 能挂载；里面有“SPC 科研控制台.app”和指向 /Applications 的快捷方式；拷贝后的 .app 结构完整（Contents/MacOS/spc-console 可执行）",
+   "actual": [
+    "安装包：SPC-Console-0.3.0-macOS-arm64.dmg，30.0 MB",
+    "来源：用 build-desktop.yml 运行 51628158258（提交 206000ac8a41fc635b98a4663dc697d3d2c1b2b0，源码和本分支相同）打好的 SPC-Console-macOS-arm64；38ecfc2166f5324cf915aa1e0f545ee8d373fb9618ccf2d755c21745b34f15c9  SPC-Console-0.3.0-macOS-arm64.dmg；38ecfc2166f5324cf915aa1e0f545ee8d373fb9618ccf2d755c21745b34f15c9  SPC-Console-0.3.0-macOS-arm64.dmg",
+    "dmg 里的东西：['SPC 科研控制台.app', 'THIRD_PARTY_LICENSES.txt', 'THIRD_PARTY_NOTICES.md', '先读我（第一次打开）.txt', '应用程序 Applications']",
+    "dmg 里的说明文件 THIRD_PARTY_LICENSES.txt：180060 字",
+    "dmg 里的说明文件 THIRD_PARTY_NOTICES.md：2108 字",
+    "dmg 里的说明文件 先读我（第一次打开）.txt：720 字",
+    "用 ditto 拷到临时“应用程序”文件夹，用时 0.6 秒（相当于拖进“应用程序”）"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [],
+   "notes": [
+    "没测：真正的拖拽安装界面（访达窗口里把图标拖到“应用程序”）——无界面机器上无法模拟鼠标拖拽；这里用 ditto 做同样的拷贝。"
+   ],
+   "duration_s": 1.7
+  },
+  {
+   "id": "I2",
+   "title": "包信息：大小、版本号、最低系统要求、签名",
+   "expected": "Info.plist 有版本号和最低系统要求；版本号与源码 __version__ 一致；记录签名和 Gatekeeper 评估结果",
+   "actual": [
+    ".app 大小：62.1 MB（du -sk）",
+    "Info.plist：{\"CFBundleName\": \"SPC 科研控制台\", \"CFBundleDisplayName\": \"SPC 科研控制台\", \"CFBundleIdentifier\": \"io.github.spc-research-studio.console\", \"CFBundleShortVersionString\": \"0.3.0\", \"CFBundleVersion\": \"0.3.0\", \"LSMinimumSystemVersion\": \"14.0\", \"LSApplicationCategoryType\": \"public.app-category.education\", \"NSHighResolutionCapable\": true, \"CFBundleExecutable\": \"spc-console\"}",
+    "程序文件：Mach-O 64-bit executable arm64",
+    "codesign -dv：Identifier=io.github.spc-research-studio.console；Format=app bundle with Mach-O thin (arm64)；CodeDirectory v=20400 size=76542 flags=0x2(adhoc) hashes=2385+3 location=embedded；Signature=adhoc；TeamIdentifier=not set",
+    "codesign --verify --deep --strict：返回 0 ",
+    "Gatekeeper 评估（spctl --assess）：返回 3，/Users/runner/work/_temp/mac-out/Applications/SPC 科研控制台.app: rejected"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [],
+   "notes": [
+    "没有付费签名和公证时 spctl 显示 rejected 是预期的（说明书里写了第一次要点“仍要打开”）；这里只记录。"
+   ],
+   "duration_s": 2.5
+  },
+  {
+   "id": "I3",
+   "title": "程序自带的 --self-test",
+   "expected": "返回 0；自检报告里每一项都 ok",
+   "actual": [
+    "返回 0，用时 1.4 秒",
+    "frozen=True python=3.12.10 ok=True，共 14 项",
+    "✓ 环境（Python、numpy、控制台程序）",
+    "✓ 计算自检（控制图、过程能力、报告草稿）：✓ 控制图 X̄-R：没有子组超出控制限，但有非随机模式，最早在子组 20（子组均值图）。\n✓ 过程能力：过程能力勉强：Cpk = 1.16，低于常用的 1.33。\n✓ 报告草稿：336 字\n自检通过：控制台可以在这台电脑上运行。",
+    "✓ 示例数据文件夹：/Users/runner/work/_temp/mac-out/Applications/SPC 科研控制台.app/Contents/Frameworks/datasets/data",
+    "✓ 内置知识卡文件夹：/Users/runner/work/_temp/mac-out/Applications/SPC 科研控制台.app/Contents/Frameworks/docs/knowledge/papers",
+    "✓ 独立窗口组件（pywebview）：webview.platforms.cocoa",
+    "✓ 网页服务启动：http://127.0.0.1:49185/",
+    "✓ 接口 /api/presets：12 个预设",
+    "✓ 接口 /api/data/list：10 份数据",
+    "✓ 网页文件 /static/common.js",
+    "✓ 首页",
+    "✓ 保存桥：窗口接口只公开 save_file / open_in_browser：open_in_browser, save_file",
+    "✓ 保存桥：网页脚本先用 pywebview.api.save_file、再用 /api/desktop/save",
+    "✓ 保存兜底已打开（/api/desktop/status）：/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/spc-selftest-o9avfrg5/downloads",
+    "✓ 保存兜底：写进下载文件夹的文件内容一致：/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/spc-selftest-o9avfrg5/downloads/自检.txt"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [],
+   "notes": [],
+   "duration_s": 1.4
+  },
+  {
+   "id": "I4",
+   "title": "包里没有私有插件代码、密钥和个人数据",
+   "expected": "包内文件和打包进去的 Python 模块里都找不到 statline 插件（模块名、文件名）、API 密钥、~/.spc-lab 里的个人文件",
+   "actual": [
+    "包内文件 592 个；打包进去的 Python 模块 932 个；提取的标识符 59556 个",
+    "plugin_module_names：无",
+    "plugin_file_names：无",
+    "marker_in_text：['Contents/Resources/spc_lab/studio/static/explainability.js:445: …).checked = false; }  async function xplStatline() {   const btn = $(\"xplSlBtn\"), msg = …', 'Contents/Resources/spc_lab/studio/static/explainability.js:567: …\" }, XPL_T(\"监控并诊断\"));   sb.onclick = xplStatline;   r4.append(xplField(XPL_T(\"统计量\"), mse…']",
+    "marker_in_code：无",
+    "secret_like：无",
+    "personal_files：无",
+    "errors：无"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [],
+   "notes": [
+    "“statline”出现在这些文本文件里（见上）：是控制台自己的界面函数名（例如 explainability.js 的 xplStatline，调用本机插件的入口），不是插件代码。插件的类名、函数名另在容器里对照 tokens 文件核对。"
+   ],
+   "duration_s": 8.2
+  },
+  {
+   "id": "L1",
+   "title": "第一次启动",
+   "expected": "程序起来、本机服务应答；用 open 打开时屏幕上出现程序自己的窗口，日志写“已打开独立窗口”",
+   "actual": [
+    "启动方式：open（和双击一样用 open 交给系统打开）；1.6 秒后服务应答，端口 8765，进程 3802",
+    "屏幕上属于这个进程的窗口：[{'owner': 'SPC 科研控制台', 'title': 'SPC 科研控制台', 'layer': 0, 'w': 1024, 'h': 681}]",
+    "日志里有：“已打开独立窗口…”"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "screen/01-L1-第一次启动后.png"
+   ],
+   "notes": [],
+   "duration_s": 6.1
+  },
+  {
+   "id": "U0",
+   "title": "用 Chrome 打开程序起的本机服务",
+   "expected": "带启动令牌的地址能进首页，左侧导航出现",
+   "actual": [
+    "Chrome 打开带令牌的地址后跳回首页，左侧导航出现，用时 1.9 秒",
+    "页面网络安静下来（networkidle）"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "ui/screenshots/mac-第一次--01-首页.png"
+   ],
+   "notes": [],
+   "duration_s": 6.1
+  },
+  {
+   "id": "U1",
+   "title": "导入 CSV，看预览和列概况",
+   "expected": "导入框里原始预览的表头和文件一致；导入提示的行数、列数对；列概况的有效值、缺失、均值、标准差、最小、最大和 numpy 独立算的一致",
+   "actual": [
+    "MAC-直径：选了文件后原始预览表头 ['零件号', '直径']",
+    "MAC-直径：导入提示“已导入“MAC-直径”：100 行，2 列，其中数值列 2 个。”",
+    "关掉“导入后自动保存”时提示“已导入，但还没保存”"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "ui/screenshots/mac-第一次--02-MAC-直径-原始预览.png"
+   ],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "duration_s": 2.0
+  },
+  {
+   "id": "U2",
+   "title": "保存到“我的数据集”",
+   "expected": "点“保存到我的数据集”后提示已保存；另一份开着自动保存的导入后提示已自动保存；两份都出现在“我的数据集”里",
+   "actual": [
+    "MAC-直径：点了“保存到我的数据集”，提示已保存",
+    "MAC-中文列名：选了文件后原始预览表头 ['序号', '温度（℃）', '压力 MPa', '班组']",
+    "MAC-中文列名：导入提示“已导入“MAC-中文列名”：40 行，4 列，其中数值列 3 个。”",
+    "“我的数据集”里出现 MAC-直径（等了 0.0 秒）",
+    "“我的数据集”里出现 MAC-中文列名（等了 0.0 秒）",
+    "~/.spc-lab 里的文件（11 个）：['config.json', 'datasets/lib_124a58523d22.csv', 'datasets/lib_124a58523d22.json', 'datasets/lib_89815958ff83.csv', 'datasets/lib_89815958ff83.json', 'datasets/preferences.json', 'desktop.json', 'desktop.log', 'plugins/.trusted.json', 'plugins/说明-README.txt', 'update_check.json']"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "ui/screenshots/mac-第一次--03-手动保存后.png",
+    "ui/screenshots/mac-第一次--04-MAC-中文列名-原始预览.png",
+    "ui/screenshots/mac-第一次--05-自动保存后.png",
+    "ui/screenshots/mac-第一次--06-我的数据集.png"
+   ],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "duration_s": 2.6
+  },
+  {
+   "id": "U1b",
+   "title": "列概况和 numpy 对照",
+   "expected": "列概况每个数和 numpy 算的一致（标准差按 n−1）",
+   "actual": [
+    "MAC-直径：列概况 2 列，表头 ['列', '类型', '有效值', '缺失', '均值', '标准差', '最小', '最大']",
+    "MAC-中文列名：列概况 4 列，表头 ['列', '类型', '有效值', '缺失', '均值', '标准差', '最小', '最大']"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "ui/screenshots/mac-第一次--07-MAC-直径-列概况.png",
+    "ui/screenshots/mac-第一次--08-MAC-中文列名-列概况.png"
+   ],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "duration_s": 2.4
+  },
+  {
+   "id": "U3",
+   "title": "画 I-MR 控制图并加入报告",
+   "expected": "I 图和 MR 图上标出的 CL/UCL/LCL 和教科书公式（Montgomery，d₂=1.128、D₄=3.267）独立算的一致；“＋ 加入报告”后变成“已加入报告”",
+   "actual": [
+    "图：[('(a)单值图放大导出 ▾', {'UCL': 10.1258, 'LCL': 9.8569, 'CL': 9.9914}), ('(b)移动极差图放大导出 ▾', {'UCL': 0.1653, 'LCL': 0, 'CL': 0.0506})]",
+    "独立算的：CL=9.99135；UCL=10.12587；LCL=9.85683；CL=0.05058；UCL=0.16524；LCL=0.00000",
+    "点了“＋ 加入报告”，按钮变成“已加入报告”"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "ui/screenshots/mac-第一次--09-I-MR.png"
+   ],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "duration_s": 2.4
+  },
+  {
+   "id": "U4",
+   "title": "导出 CSV 和项目文件",
+   "expected": "数据页“导出 CSV”生成的文件和原文件的数一致；“项目文件 → 保存项目”生成的 JSON 里有两份数据集和报告里的控制图",
+   "actual": [
+    "导出 CSV：数据CSV--MAC-直径.csv，1039 字节；页面提示：",
+    "保存项目：项目文件--SPC项目_2026-12-24-17-03.spcproj.json，123078 字节；页面提示：已保存到：/Users/runner/work/_temp/mac-out/home/Downloads/SPC项目_2026-12-24-17-03.spcproj.json",
+    "项目文件里的数据集：['MAC-中文列名', 'MAC-直径', '示例（模拟）：轴径，25 组 × 5 件', '示例（模拟）：均值偏移 1σ，从第 101 点开始', '示例（模拟）：三变量过程，带故障标签', '示例（模拟）：月度产量（趋势+季节）', '示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次', '示例（模拟）：收率试验，温度 × 催化剂', '示例（模拟）：带历史故障记录的过程', '内置：标准电阻 5 年漂移（NIST 实测）', '内置：晶圆缺陷数（NIST 实测）', '内置：光刻线宽（NIST 实测）']；报告条目 1 条"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "ui/screenshots/mac-第一次--10-导出CSV后.png",
+    "ui/screenshots/mac-第一次--11-保存项目后.png"
+   ],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”",
+    "数据CSV：桌面版保存兜底，存到 ~/Downloads/MAC-直径.csv",
+    "项目文件：桌面版保存兜底，存到 ~/Downloads/SPC项目_2026-12-24-17-03.spcproj.json"
+   ],
+   "duration_s": 2.3
+  },
+  {
+   "id": "Q1",
+   "title": "正常退出",
+   "expected": "发“退出”后程序在 30 秒内结束；日志写“已退出”；启动令牌和状态文件清掉；端口不再应答",
+   "actual": [
+    "发“退出”（osascript tell application id … to quit，和 Command-Q / 程序坞“退出”同一个系统事件）：返回 0 ",
+    "0.3 秒后进程结束",
+    "退出时的日志：INFO spc_desktop ---- 已退出",
+    "退出后 ~/.spc-lab/config.json（576 字节）",
+    "退出后 ~/.spc-lab/datasets/lib_124a58523d22.csv（904 字节）",
+    "退出后 ~/.spc-lab/datasets/lib_124a58523d22.json（636 字节）",
+    "退出后 ~/.spc-lab/datasets/lib_89815958ff83.csv（1036 字节）",
+    "退出后 ~/.spc-lab/datasets/lib_89815958ff83.json（523 字节）",
+    "退出后 ~/.spc-lab/datasets/preferences.json（27 字节）",
+    "退出后 ~/.spc-lab/desktop.log（2497 字节）",
+    "退出后 ~/.spc-lab/plugins/.trusted.json（2 字节）",
+    "退出后 ~/.spc-lab/plugins/说明-README.txt（640 字节）",
+    "退出后 ~/.spc-lab/profile.json（625 字节）",
+    "退出后 ~/.spc-lab/update_check.json（50 字节）"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "screen/02-Q1-退出前.png"
+   ],
+   "notes": [],
+   "duration_s": 0.7
+  },
+  {
+   "id": "L2",
+   "title": "再次启动",
+   "expected": "同一个 HOME 再打开：程序起来，新的启动令牌",
+   "actual": [
+    "启动方式：open（和双击一样用 open 交给系统打开）；1.1 秒后服务应答，端口 8765，进程 4323",
+    "屏幕上属于这个进程的窗口：[{'owner': 'SPC 科研控制台', 'title': 'SPC 科研控制台', 'layer': 0, 'w': 1024, 'h': 686}]",
+    "日志里有：“已打开独立窗口…”"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "screen/03-L2-再次启动后.png"
+   ],
+   "notes": [],
+   "duration_s": 5.2
+  },
+  {
+   "id": "U0b",
+   "title": "再次启动后用 Chrome 打开",
+   "expected": "带新令牌的地址能进首页",
+   "actual": [
+    "Chrome 打开带令牌的地址后跳回首页，左侧导航出现，用时 0.5 秒",
+    "页面网络安静下来（networkidle）"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [],
+   "notes": [],
+   "duration_s": 1.2
+  },
+  {
+   "id": "R1",
+   "title": "重启后“我的数据集”里的数据还在",
+   "expected": "重启后“我的数据集”和数据集列表里都有 MAC-直径、MAC-中文列名；列概况的数和重启前一样",
+   "actual": [
+    "MAC-直径：重启后列概况 2 列，和重启前一样",
+    "MAC-中文列名：重启后列概况 4 列，和重启前一样"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "ui/screenshots/mac-再次--01-重启后数据页.png"
+   ],
+   "notes": [],
+   "duration_s": 1.2
+  },
+  {
+   "id": "R2",
+   "title": "项目文件能重新打开",
+   "expected": "删掉 MAC-直径 后“项目文件 → 打开项目”选刚才导出的文件：提示放回数据集，MAC-直径 回到数据集列表，报告页有原来加入的控制图",
+   "actual": [
+    "在数据集列表里删掉了 MAC-直径",
+    "提示：已打开项目：放回 1 份数据集（另有 10 份内置示例用本机已有的那份），恢复了各页设置（含随机种子），1 份数据集本机已有完全相同的一份，直接用本机那份（没有重复放）。在各页点计算按钮即可按原设置重算。",
+    "MAC-直径 回到了数据集列表"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "ui/screenshots/mac-再次--02-打开项目后报告页.png"
+   ],
+   "notes": [],
+   "duration_s": 2.2
+  },
+  {
+   "id": "R3",
+   "title": "有没保存的数据时退出会提醒",
+   "expected": "导入一份不自动保存的数据后发“退出”：程序弹中文确认框、不直接退出",
+   "actual": [
+    "MAC-没保存：选了文件后原始预览表头 ['id', 'diameter', 'weight', 'shift']",
+    "MAC-没保存：导入提示“已导入“MAC-没保存”：60 行，4 列，其中数值列 3 个。”",
+    "发“退出”：返回 -9 60 秒没有结束（超时）",
+    "5 秒后程序还在运行（被拦下）",
+    "这时屏幕上属于它的窗口：[{'owner': 'SPC 科研控制台', 'title': '', 'layer': 8, 'w': 260, 'h': 308}, {'owner': 'SPC 科研控制台', 'title': 'SPC 科研控制台', 'layer': 0, 'w': 1024, 'h': 686}]"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "ui/screenshots/mac-再次--03-MAC-没保存-原始预览.png",
+    "screen/04-R3-有没保存数据时发退出.png"
+   ],
+   "notes": [
+    "程序被拦下没退出；确认框长什么样看截图（无人值守机器上不点它，下一步用 --stop 结束）"
+   ],
+   "duration_s": 71.5
+  },
+  {
+   "id": "Q2",
+   "title": "第二次退出",
+   "expected": "程序结束（若上一步弹了确认框，就用 --stop 结束）",
+   "actual": [
+    "用 spc-console --stop（发 SIGTERM，和说明书里的“停止后台控制台”一样）：返回 0 ",
+    "3.3 秒后进程结束",
+    "退出时的日志：INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包） | INFO spc_desktop 收到结束请求，正在退出 | INFO spc_desktop 已让控制台（端口 8765）退出。 | INFO spc_desktop ---- 已退出（窗口没有及时关闭，直接结束）"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [],
+   "notes": [],
+   "duration_s": 3.6
+  },
+  {
+   "id": "L3",
+   "title": "第三次启动：直接运行程序文件（对照启动用时）",
+   "expected": "不经过系统“打开”、直接运行 Contents/MacOS/spc-console：记录多少秒后服务应答，和用 open 打开时比较",
+   "actual": [
+    "直接运行：0.6 秒后服务应答，端口 8765，进程 6133",
+    "屏幕上属于这个进程的窗口：[{'owner': 'SPC 科研控制台', 'title': 'SPC 科研控制台', 'layer': 0, 'w': 1024, 'h': 684}]",
+    "日志里有：“已打开独立窗口…”"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "screen/05-L3-直接运行后.png"
+   ],
+   "notes": [],
+   "duration_s": 4.7
+  },
+  {
+   "id": "Q3",
+   "title": "用 --stop 退出（没有确认框时）",
+   "expected": "spc-console --stop 后 30 秒内结束；日志写“已退出”；令牌和状态文件清掉",
+   "actual": [
+    "先试着点窗口左上角的关闭按钮（System Events）：返回 1 82:108: execution error: System Events got an error: Can’t get window 1 of process 1 whose unix id = 6133. Invalid index. (-1719)",
+    "用 spc-console --stop（发 SIGTERM，和说明书里的“停止后台控制台”一样）：返回 0 ",
+    "3.9 秒后进程结束",
+    "退出时的日志：INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包） | INFO spc_desktop 已让控制台（端口 8765）退出。 | INFO spc_desktop 收到结束请求，正在退出 | INFO spc_desktop ---- 已退出（窗口没有及时关闭，直接结束）"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [],
+   "notes": [],
+   "duration_s": 6.1
+  },
+  {
+   "id": "G1",
+   "title": "模拟从网上下载后第一次打开（Gatekeeper）",
+   "expected": "加上“从网上下载”的隔离标记后打开：系统拦下并提示（没有付费签名时的预期行为）；记录提示和程序是否起来",
+   "actual": [
+    "加隔离标记：返回 0",
+    "spctl --assess：返回 3 /Users/runner/work/_temp/mac-out/Quarantined/SPC 科研控制台.app: rejected",
+    "open：返回 -9 90 秒没有结束（超时）",
+    "程序没有起来（被拦下或还在等用户点）"
+   ],
+   "status": "通过",
+   "problems": [],
+   "shots": [
+    "screen/06-G1-隔离后打开.png"
+   ],
+   "notes": [
+    "真实用户看到的提示框和“系统设置 → 隐私与安全性 → 仍要打开”的流程没法在无人值守的机器上点，只截屏记录；上面截图里若有系统对话框就是 Gatekeeper 的提示。"
+   ],
+   "duration_s": 105.1
+  }
+ ]
+}
