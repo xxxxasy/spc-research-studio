@@ -62,7 +62,7 @@ def test_g3_sweep_calibrate_and_sweep(ui, items):
     msg, out = t.locator("#swMsg"), t.locator("#swOut")
     # 进度与取消（H168）
     t.locator("#swPrecision").select_option("fine")
-    info = job_progress_and_cancel(ui, run, msg, t, wait_progress_s=15)
+    info = job_progress_and_cancel(ui, run, msg, t, wait_progress_s=15, past_zero=True)
     ui.shot("扫描-取消")
     items.check(info["cancel_btn"] and "已取消" in info["cancelled_msg"] and info["btn_back"], ["F0673", "H168", "H163"],
                 "精度“精细”，点“一键校准并扫描”后点“取消”", "有“取消”按钮和进度；取消后 30 秒内提示“已取消”，按钮恢复", str(info))

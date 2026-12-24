@@ -262,7 +262,7 @@ def fig_by_title(out: Locator, title_part: str) -> Locator:
 
 
 # ---------------------------------------------------------------------------- 后台任务
-def job_progress_and_cancel(ui, btn: Locator, msg: Locator, scope: Locator, wait_progress_s: float = 30) -> Dict[str, object]:
+def job_progress_and_cancel(ui, btn: Locator, msg: Locator, scope: Locator, wait_progress_s: float = 30, past_zero: bool = False) -> Dict[str, object]:
     """点计算按钮 → 等“取消”按钮和进度条出现 → 记下进度文字 → 点取消 → 等提示“已取消”、按钮恢复。"""
     info = {"cancel_btn": False, "progressbar": False, "pct_text": "", "cancelled_msg": "", "btn_back": False}
     btn.click()
@@ -279,7 +279,8 @@ def job_progress_and_cancel(ui, btn: Locator, msg: Locator, scope: Locator, wait
         tx = msg_text(msg)
         if re.search(r"\d+%", tx):
             info["pct_text"] = tx
-            break
+            if not past_zero or re.search(r"[1-9]\d*%", tx):      # past_zero：等到进度离开 0% 再取消（刚点开时本来就是 0%）
+                break
         time.sleep(0.4)
     info["progress_values"] = scope.evaluate("s => [...s.querySelectorAll('[role=progressbar]')].map(b => b.getAttribute('aria-valuenow'))")
     cancel.first.click()
