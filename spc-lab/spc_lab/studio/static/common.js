@@ -85,6 +85,15 @@ function numReq(id, def, label) {
 }
 
 // ---------------------------------------------------------------- 画图
+// 坐标刻度：取 1、2、5 × 10ⁿ 的整齐数，只留在 [lo, hi] 里的；返回 [数值, 文字]，小数位随步长定
+function roundTicks(lo, hi, n = 5) {
+  const raw = (hi - lo) / n;
+  if (!(raw > 0) || !Number.isFinite(raw)) return [[lo, String(+Number(lo).toPrecision(4))]];
+  const e = 10 ** Math.floor(Math.log10(raw)), m = raw / e, step = (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * e;
+  const dec = Math.max(0, Math.min(8, Math.ceil(-Math.log10(step) - 1e-9))), out = [];
+  for (let k = Math.ceil(lo / step - 1e-9); k * step <= hi + step * 1e-9; k++) out.push([k * step, (k === 0 ? 0 : k * step).toFixed(dec)]);
+  return out;
+}
 // 统一的论文风格：浅色网格、故障段浅橙底色、控制限红色虚线并标注数值、报警点红色实心点
 function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero = false, center } = {}) {
   const W = 760, H = height, L = 46, R = 46, T = 10, B = 24, n = series.length;
@@ -93,6 +102,7 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
   if (h !== undefined) { hi = Math.max(hi, h * 1.08); lo = Math.min(lo, 0); }
   if (zero) { lo = Math.min(lo, 0); }
   if (hi === lo) { hi += 1; lo -= 1; }
+  if (markers.length) hi += (hi - lo) * 0.18;   // 上面留出一条放报警标签，不压住数据
   const pad = (hi - lo) * 0.05; hi += pad; lo -= (h !== undefined ? 0 : pad);
   const X = i => L + (W - L - R) * (n === 1 ? 0 : i / (n - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
@@ -102,19 +112,18 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
     svg.append(svgEl("line", { x1: X(tau - 1), x2: X(tau - 1), y1: T, y2: H - B, stroke: "var(--orange)", "stroke-dasharray": "4 3" }));
     const t = svgEl("text", { x: X(tau - 1) + 4, y: T + 12, class: "lbl", fill: "var(--orange)" }); t.textContent = `τ=${tau}`; svg.append(t);
   }
-  const ticks = 4;
-  for (let k = 0; k <= ticks; k++) {
-    const v = lo + (hi - lo) * k / ticks;
+  roundTicks(lo, hi, H < 210 ? 4 : 5).forEach(([v, s]) => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef", "stroke-width": 1 }));
-    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = Math.abs(hi - lo) < 0.1 ? v.toFixed(3) : v.toFixed(2); svg.append(t);
-  }
-  [1, Math.round(n / 4), Math.round(n / 2), Math.round(3 * n / 4), n].forEach(i => { if (i < 1) return;
+    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = s; svg.append(t);
+  });
+  (n > 8 ? roundTicks(1, n, 6).map(([v]) => v) : Array.from({ length: n }, (_, i) => i + 1)).forEach(i => { if (i < 1 || i % 1) return;
     const t = svgEl("text", { x: X(i - 1), y: H - 7, "text-anchor": "middle" }); t.textContent = i; svg.append(t); });
   if (center !== undefined) {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(center), y2: Y(center), stroke: "var(--green)", "stroke-width": 1 }));
     const t = svgEl("text", { x: W - R + 4, y: Y(center) + 4, class: "lbl", fill: "var(--green)" }); t.textContent = "CL"; svg.append(t);
   }
   if (h !== undefined) {
+    if (typeof Plates !== "undefined") svg.insertBefore(svgEl("rect", { x: L, y: T, width: W - L - R, height: Math.max(0, Y(h) - T), fill: "var(--fs-zoneout)", stroke: "none", class: "pl-zone" }), svg.children[1] || null);
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(h), y2: Y(h), stroke: "var(--bad)", "stroke-dasharray": "6 3", "stroke-width": 1.2 }));
     const t = svgEl("text", { x: W - R + 4, y: Y(h) + 4, class: "lbl", fill: "var(--bad)" }); t.textContent = `h=${(+h).toFixed(2)}`; svg.append(t);
   }
@@ -123,8 +132,12 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
   markers.forEach(t => { if (t >= 1 && t <= n) svg.append(svgEl("circle", { cx: X(t - 1), cy: Y(series[t - 1]), r: 3, fill: "var(--bad)", stroke: "#fff", "stroke-width": 0.8 })); });
   // 第一次报警（故障之后的第一个，没有故障就是第一个）：圆圈 + 小标签
   const a0 = markers.find(t => t >= 1 && t <= n && (!tau || t >= tau)) || markers.find(t => t >= 1 && t <= n);
-  if (a0 && typeof FigStyle !== "undefined" && Number.isFinite(series[a0 - 1]))
-    FigStyle.annotate(svg, X(a0 - 1), Y(series[a0 - 1]), (typeof tr === "function" ? tr("首次报警") : "首次报警") + ` t=${a0}`, { bounds: [L, T, W - L - R, H - T - B] });
+  // 故障之前就有报警时，那是误报：在图上单独标出来，后面的写“故障后首次”，和汇总表的“第一次报警”对得上
+  const pre = tau ? markers.find(t => t >= 1 && t < tau && t <= n) : undefined, lblT = s => (typeof tr === "function" ? tr(s) : s), bnd = [L, T, W - L - R, H - T - B];
+  if (a0 && typeof FigStyle !== "undefined" && Number.isFinite(series[a0 - 1])) {
+    if (pre && pre !== a0 && Number.isFinite(series[pre - 1])) FigStyle.annotate(svg, X(pre - 1), Y(series[pre - 1]), lblT("故障前误报") + ` t=${pre}`, { bounds: bnd, color: "var(--fs-text)", anchor: "end" });
+    FigStyle.annotate(svg, X(a0 - 1), Y(series[a0 - 1]), lblT(pre ? (pre === a0 ? "故障前误报" : "故障后首次报警") : "首次报警") + ` t=${a0}`, { bounds: bnd, anchor: pre && pre !== a0 ? "start" : undefined, ty: pre && pre !== a0 ? T + 26 : undefined });
+  }
   // 悬停十字线和数值提示用（ux.js 读取；不进导出文件）
   svg._hv = { n, X, Y, top: T, bottom: H - B, left: L, right: W - R, xLabel: i => i + 1, flagged: new Map(markers.map(t => [t - 1, ["报警"]])),
     series: [{ name: "统计量", ys: series }].concat(h !== undefined ? [{ name: "h", ys: series.map(() => h) }] : []) };
@@ -423,7 +436,7 @@ function navSetOpen(mod, open) {
 function navInit() {
   const closed = lsGet(NAV_KEY, {});
   document.querySelectorAll(".navmod").forEach(mod => {
-    navSetOpen(mod, !closed[mod.dataset.mod]);
+    navSetOpen(mod, closed[mod.dataset.mod] === false);   // 默认收起，只展开当前页所在的模块；自己点开过的保持展开
     const h = mod.querySelector(".modhead");
     if (h) h.onclick = () => {
       const open = mod.classList.contains("collapsed");
@@ -433,11 +446,11 @@ function navInit() {
   });
 }
 function navMark(name) {
-  const m = moduleOf(name);
+  const m = moduleOf(name), keep = lsGet(NAV_KEY, {});
   document.querySelectorAll(".navmod").forEach(mod => {
     const cur = !!m && mod.dataset.mod === m.id;
     mod.classList.toggle("cur", cur);
-    if (cur) navSetOpen(mod, true);
+    if (cur) navSetOpen(mod, true); else if (keep[mod.dataset.mod] !== false) navSetOpen(mod, false);
   });
 }
 
@@ -983,7 +996,8 @@ function enhancePanels(root) {
       opts = { header: first, key: p.id ? "#" + p.id : `${page}:${first.textContent.trim().slice(0, 40)}` };
       // 设置面板（有输入框、下拉框）默认收起，页面一打开不显得乱；放着主按钮的面板保持展开，免得找不到“运行”
       const isSettings = typeof p.querySelector === "function" && p.querySelector("input, select, textarea")
-        && !p.querySelector("button.primary") && !p.hasAttribute("data-open");
+        && !p.querySelector("button.primary") && !p.hasAttribute("data-open")
+        && !(typeof p.matches === "function" && p.matches(".grid2 > :first-child > .panel:first-child"));   // 设置栏的第一块（选数据、选图）是最先要填的：开着
       if (isSettings) opts.open = false;
     }
     else if (p.children.length === 1 && /Out$/.test(first.id || "")) opts = { title: PU_LABEL.result, key: `${page}:#${first.id}` };

@@ -26,6 +26,7 @@ function alStatPlot(r) {
   const X = i => L + (W - L - R) * (n === 1 ? 0.5 : i / (n - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   msaAxes(svg, v => X(v - 1), Y, yt, { W, H, L, R, T, B, xt, xlab: "行", ylab: { t2: "T²", shewhart: "z", ewma: "EWMA", cusum: "CUSUM" }[r.method] || "" });
+  if (typeof Plates !== "undefined") { Plates.zoneRect(svg, L, T, W - L - R, Y(r.limit) - T, "zoneout"); if (Number.isFinite(r.lower)) Plates.zoneRect(svg, L, Y(r.lower), W - L - R, H - B - Y(r.lower), "zoneout"); }
   // 参考数据灰底
   const xr = X(r.ref_rows - 0.5);
   svg.append(svgEl("rect", { x: L, y: T, width: xr - L, height: H - T - B, fill: "#9aa9a0", "fill-opacity": 0.08 }));

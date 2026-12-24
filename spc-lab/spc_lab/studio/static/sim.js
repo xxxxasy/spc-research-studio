@@ -208,7 +208,7 @@ $("runPath").onclick = async () => {
     lastPath = res; lastPath._seed = req.seed; btn.disabled = false; $("csv").disabled = false;
     msg.textContent = res.note;
     const out = $("pathOut"); out.innerHTML = "";
-    out.append(el("p", { class: "small" }, `过程 ${res.process} · 故障 ${res.fault}` + (res.tau ? ` · 橙色虚线为故障起点 τ=${res.tau}` : "")));
+    out.append(el("p", { class: "small" }, `过程 ${res.process} · 故障 ${res.fault}` + (res.tau ? ` · 竖的虚线为故障起点 τ=${res.tau}` : "")));
     out.append(insightBlock(res.interpretation, "path_demo", res));
     if (res.dim > 1) {
       const show = Math.min(res.dim, 4);
@@ -229,7 +229,7 @@ $("runPath").onclick = async () => {
       tbl.append(tr);
     });
     out.append(el("h2", { style: "margin-top:var(--sp3)" }, "汇总"), tbl,
-               el("p", { class: "small" }, "红色虚线是控制限，红点是超出控制限的点，橙色底色是故障段。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。"));
+               el("p", { class: "small" }, "横的虚线是控制限，红点是超出控制限的点，浅色底是故障段。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。"));
   } catch (e) { fail(btn, msg, e); }
 };
 
@@ -330,6 +330,10 @@ function renderKnownArl(res, out) {
   out.append(insightBlock(res.interpretation, "arl_study", res));
   renderFailed(out, res.failed);
   if (res.arl_kind) out.append(el("p", { class: "small" }, "口径：" + res.arl_kind.zh));
+  // 期刊图版：先给曲线（和表里是同一组数），再给表
+  if (typeof Plates !== "undefined" && res.results[0].oc.length > 1) out.append(figure(tr(useCed || cyc ? "检测延迟随偏移量变化" : "ARL₁ 随偏移量变化"),
+    Plates.curves(res.results.map(r => ({ name: r.display || r.name, pts: r.oc.map(o => [o.delta, val(o), sev(o)]) })),
+      { width: 760, height: 300, yTitle: tr(cyc ? "循环稳态检测延迟（点，对数刻度）" : useCed ? "条件检测延迟 CED（点，对数刻度）" : "ARL₁（点，对数刻度）") })));
   out.append(tbl, el("p", { class: "small" }, "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。"
     + (res.pass_rule ? " " + res.pass_rule.zh + " 括号里是每张图实际的通过带。" : "")
     + (cyc ? " 表中为循环稳态检测延迟。" : useCed ? " 表中为条件检测延迟 CED。" : "")));

@@ -156,7 +156,7 @@ function mlccAxes(svg, X, Y, xs, ys, { W, H, L, R, T, B, xlab, ylab }) {
   if (xlab) { const t = svgEl("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle", class: "lbl" }); t.textContent = xlab; svg.append(t); }
   if (ylab) { const t = svgEl("text", { x: 12, y: (T + H - B) / 2, "text-anchor": "middle", class: "lbl", transform: `rotate(-90 12 ${(T + H - B) / 2})` }); t.textContent = ylab; svg.append(t); }
 }
-const mlccTicks = (lo, hi, k = 4) => Array.from({ length: k + 1 }, (_, i) => lo + (hi - lo) * i / k);
+const mlccTicks = (lo, hi, k = 5) => roundTicks(lo, hi, k).map(([v]) => v);
 
 // 控制图：统计量、控制限 h、第一阶段（训练 + 保留）底色、报警点
 function mlccChart(r) {
@@ -207,7 +207,7 @@ function mlccContour(e) {
   if (Number.isFinite(e.boundary)) {
     const gx = i => X(e.x[0] + (e.x[nx - 1] - e.x[0]) * i / (nx - 1)), gy = j => Y(e.y[0] + (e.y[ny - 1] - e.y[0]) * j / (ny - 1));
     const d = mlccIso(e.z, e.boundary).map(s => `M${gx(s[0]).toFixed(1)},${gy(s[1]).toFixed(1)}L${gx(s[2]).toFixed(1)},${gy(s[3]).toFixed(1)}`).join("");
-    if (d) svg.append(svgEl("path", { d, fill: "none", stroke: "var(--bad)", "stroke-width": 2 }));
+    if (d) svg.append(svgEl("path", { d, fill: "none", stroke: color(0), "stroke-width": 1.8 }));
   }
   const al = new Set(e.alarms || []);
   e.points[0].forEach((x, i) => { if (!al.has(i)) svg.append(svgEl("circle", { cx: X(x), cy: Y(e.points[1][i]), r: 2, fill: "none", stroke: "#555", "stroke-opacity": 0.55, "stroke-width": 0.8 })); });
@@ -302,7 +302,7 @@ function mlccRender(r, out) {
   if (stx.nn) out.append(el("p", { class: "small mlcc-settings" }, stx.nn));
   const cal = r.calibration || {};
   const how = cal.method === "kde_tail" ? "异常分核密度上尾" : cal.method === "stationary_bootstrap" ? `平稳自助法（平均块长 ${fmt(cal.block, 0)}）` : "平滑自助法";
-  out.append(table(["项目", "数值"], [
+  const sumTable = table(["项目", "数值"], [
     ["数据行数（第一阶段 / 第二阶段）", `${r.phase1} / ${r.n - r.phase1}${r.dropped ? `（去掉有缺失的 ${r.dropped} 行）` : ""}`],
     ["训练 / 保留（定控制限）", `${r.n_train} / ${r.n_hold}`],
     ["控制限 h", fmt(r.h, 4)],
@@ -314,22 +314,24 @@ function mlccRender(r, out) {
     ["定控制限的方法", how], ["时间平滑 λ", fmt(r.lam, 3)],
     ["第二阶段首次报警（行）", r.first_alarm ? (r.rows ? r.rows[r.first_alarm - 1] : r.first_alarm) : "无"],
     ["第二阶段超限点数", r.n > r.phase1 ? `${r.alarms.length}（${fmt(100 * (r.alarm_rate_phase2 || 0), 2)}%）` : "—"],
-    ["第一阶段超限点数", r.phase1_exceed.length]], { digits: 4 }));
-  (r.notes || []).forEach(t => out.append(el("p", { class: "small warn" }, t)));
+    ["第一阶段超限点数", r.phase1_exceed.length]], { digits: 4 });
+  // 先图后表：控制图放最上面，设置和数值放在图下
   out.append(figure("机器学习控制图（红点为超过控制限的点）", mlccChart(r)));
-  const e = r.explain;
+  (r.notes || []).forEach(t => out.append(el("p", { class: "small warn" }, t)));
+  out.append(sumTable);
+  const e = r.explain, small = svg => { svg.style.maxWidth = "600px"; return svg; };   // 窄图不拉满整栏，字和上面的控制图一样大
   if (e) {
     const cap = e.kind === "contour"
-      ? `异常分地形（颜色越深越“正常”；红线为单个观测就报警的边界；黑点为训练数据，空心圈为全部观测，红点为第二阶段报警${e.pc_share ? "；坐标为训练数据的前两个主成分，其余主成分取 0" : ""}）`
-      : "异常分随观测值的变化（浅色柱为训练数据直方图，红色虚线为单个观测就报警的异常分）";
-    out.append(figure(cap, e.kind === "contour" ? mlccContour(e) : mlccCurve(e)));
+      ? `异常分地形（颜色越深越“正常”；边界线为单个观测就报警的分界；黑点为训练数据，空心圈为全部观测，红点为第二阶段报警${e.pc_share ? "；坐标为训练数据的前两个主成分，其余主成分取 0" : ""}）`
+      : "异常分随观测值的变化（浅色柱为训练数据直方图，横的虚线为单个观测就报警的异常分）";
+    out.append(figure(cap, small(e.kind === "contour" ? mlccContour(e) : mlccCurve(e))));
   }
   if (r.tree) out.append(figure(r.tree.kind === "isolation_forest" ? "孤立森林第一棵树的前 3 层（随机选变量、随机切分；越早被切出来的点越异常）"
     : "随机森林第一棵树的前 3 层（叶节点颜色 = 人工对照类比例，越高越“不像在控数据”）", mlccTree(r.tree)));
   if (r.sensitivity && r.sensitivity.curves.length) {
     const lg = el("div", { class: "legend" });
     r.sensitivity.curves.forEach((c, k) => { const s = el("span", {}, `${r.sensitivity.label} = ${mlccTk(c.value)}`); s.style.setProperty("--c", color(k)); lg.append(s); });
-    out.append(lg, figure(`${r.sensitivity.label}的影响：沿 ${r.sensitivity.xlab} 的相对异常分（0 = 训练集中位数，1 = 训练集 99% 分位数，红色虚线）`, mlccSens(r.sensitivity)));
+    out.append(lg, figure(`${r.sensitivity.label}的影响：沿 ${r.sensitivity.xlab} 的相对异常分（0 = 训练集中位数，1 = 训练集 99% 分位数，虚线）`, small(mlccSens(r.sensitivity))));
   }
   if (r.contrib && r.contrib.length) {
     const c = r.contrib[0], t = r.rows ? r.rows[c.t - 1] : c.t;

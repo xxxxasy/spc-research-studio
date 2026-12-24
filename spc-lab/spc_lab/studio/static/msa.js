@@ -39,13 +39,14 @@ function msaAxes(svg, X, Y, yt, { W, H, L, R, T, B, xlab, ylab, xt }) {
 
 // 通用：序列图 + 控制限 + 参考/监控分界 + 报警点
 function msaSeries(vals, ucl, { split, flags = [], height = 230, ylab, uclRef } = {}) {
-  const W = 760, H = height, L = 66, R = 20, T = 14, B = 30, n = vals.length;
+  const W = 760, H = height, L = 66, R = 92, T = 14, B = 30, n = vals.length;
   const fin = vals.filter(Number.isFinite);
   const yt = msaTicks(0, Math.max(Number.isFinite(ucl) ? ucl : 0, ...fin) * 1.04, 4), lo = yt.lo, hi = yt.hi;
   const xt = msaTicks(1, n, 5); xt.ticks = xt.ticks.filter(v => v >= 1 && v <= n); if (xt.ticks[0] !== 1) xt.ticks.unshift(1);
   const X = i => L + (W - L - R) * (n === 1 ? 0.5 : i / (n - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   msaAxes(svg, v => X(v - 1), Y, yt, { W, H, L, R, T, B, ylab, xt });
+  if (Number.isFinite(ucl) && typeof Plates !== "undefined") Plates.zoneRect(svg, L, T, W - L - R, Y(ucl) - T, "zoneout");
   if (split && split < n) {
     const xb = X(split - 0.5);
     svg.append(svgEl("rect", { x: xb, y: T, width: W - R - xb, height: H - T - B, fill: "var(--orange)", "fill-opacity": 0.05 }));
@@ -59,11 +60,11 @@ function msaSeries(vals, ucl, { split, flags = [], height = 230, ylab, uclRef } 
   const refEnd = Number.isFinite(uclRef) && split && split < n ? X(split - 0.5) : null;
   if (refEnd !== null) {
     svg.append(svgEl("line", { x1: L, x2: refEnd, y1: Y(uclRef), y2: Y(uclRef), stroke: "var(--bad)", "stroke-dasharray": "2 3", "stroke-width": 1.3 }));
-    const t = svgEl("text", { x: L + 4, y: Y(uclRef) - 4, class: "lbl", fill: "var(--bad)" }); t.textContent = `UCL（参考段）= ${optTk(uclRef)}`; svg.append(t);
+    const t = svgEl("text", { x: L + 4, y: T + 12, class: "lbl", fill: "var(--bad)" }); t.textContent = `UCL（参考段）= ${optTk(uclRef)}`; svg.append(t);
   }
   if (Number.isFinite(ucl)) {
     svg.append(svgEl("line", { x1: refEnd !== null ? refEnd : L, x2: W - R, y1: Y(ucl), y2: Y(ucl), stroke: "var(--bad)", "stroke-dasharray": "6 3", "stroke-width": 1.3 }));
-    const t = svgEl("text", { x: W - R - 4, y: Y(ucl) - 4, "text-anchor": "end", class: "lbl", fill: "var(--bad)" }); t.textContent = `UCL = ${optTk(ucl)}`; svg.append(t);
+    const t = svgEl("text", { x: W - R + 5, y: Y(ucl) + 4, class: "lbl", fill: "var(--bad)" }); t.textContent = `UCL=${optTk(ucl)}`; svg.append(t);
   }
   flags.forEach(i => { if (i >= 0 && i < n) svg.append(svgEl("circle", { cx: X(i), cy: Y(vals[i]), r: 3, fill: "var(--bad)", stroke: "#fff", "stroke-width": 0.8 })); });
   return svg;
@@ -97,7 +98,7 @@ function msaBars(rows, series, { max, unit = "", height } = {}) {
 // 通用：分组折线（交互作用图、主效应图、逐零件图）
 function msaLines(xLabels, traces, { height = 240, ylab, xlab, dots, extra = [] } = {}) {
   // traces: [{name, color, values:[...]}]；dots: [{x, y}] 散点（如单个测量值）；extra: [{y, color, dash, text}] 水平线
-  const W = 760, H = height, L = 66, R = 20, T = 14, B = xlab ? 40 : 30, k = xLabels.length;
+  const W = 760, H = height, L = 66, R = extra.some(e => e.text) ? 104 : 20, T = 14, B = xlab ? 40 : 30, k = xLabels.length;
   const all = [...traces.flatMap(t => t.values), ...(dots || []).map(d => d.y), ...extra.map(e => e.y)].filter(Number.isFinite);
   const lo0 = Math.min(...all), hi0 = Math.max(...all), pad = (hi0 - lo0 || 1) * 0.04;
   const yt = msaTicks(lo0 - pad, hi0 + pad, 4), lo = yt.lo, hi = yt.hi;
@@ -108,7 +109,7 @@ function msaLines(xLabels, traces, { height = 240, ylab, xlab, dots, extra = [] 
   xLabels.forEach((s, i) => { if (i % step) return; const t = svgEl("text", { x: X(i), y: H - B + 14, "text-anchor": "middle" }); t.textContent = s; svg.append(t); });
   extra.forEach(e => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(e.y), y2: Y(e.y), stroke: e.color, "stroke-dasharray": e.dash || "", "stroke-width": 1.1 }));
-    if (e.text) { const t = svgEl("text", { x: W - R - 4, y: Y(e.y) + (e.below ? 12 : -3), "text-anchor": "end", class: "lbl", fill: e.color }); t.textContent = e.text; svg.append(t); }
+    if (e.text) { const t = svgEl("text", { x: W - R + 5, y: Y(e.y) + (e.below ? 9 : 3), class: "lbl", fill: e.color }); t.textContent = e.text; svg.append(t); }
   });
   (dots || []).forEach(d => svg.append(svgEl("circle", { cx: X(d.x) + (d.dx || 0), cy: Y(d.y), r: 2.2, fill: d.color || "#9aa9a0", "fill-opacity": 0.7 })));
   traces.forEach(tr => {
@@ -227,7 +228,7 @@ function renderMultivariate(r, out) {
     out.append(figure("主成分 T² 图", msaSeries(r.t2, r.ucl_t2, { split, flags: r.flags_t2, ylab: "T²", height: 210, uclRef: r.ucl_t2_ref })));
     out.append(figure("SPE（平方预测误差）图", msaSeries(r.spe, r.ucl_spe, { split, flags: r.flags_spe, ylab: "SPE", height: 210 })));
     out.append(insightBlock(r.interpretation, "multivariate", r));
-    out.append(figure("碎石图（蓝色为保留的主成分，橙线为累计比例）", msaScree(r.explained, r.cumulative, r.k)));
+    out.append(figure("碎石图（深色柱为保留的主成分，折线为累计比例）", msaScree(r.explained, r.cumulative, r.k)));
     out.append(el("h3", {}, "主成分"), table(["主成分", "特征值", "解释比例", "累计比例"],
       r.eigen.map((v, i) => ["PC" + (i + 1), v, msaPct(r.explained[i]), msaPct(r.cumulative[i])]), { digits: 4 }));
     out.append(el("h3", {}, "载荷（保留的主成分）"), table(["变量", ...Array.from({ length: r.k }, (_, i) => "PC" + (i + 1))],
@@ -499,6 +500,7 @@ function msaInit() {
   // 换分析类型时顺手切到对应的示例数据（若用户还没自己选过）
   $("msaKind").addEventListener("change", () => {
     const want = { hotelling: /三变量/, pca: /三变量/, gauge: /量具/, glm: /收率/ }[$("msaKind").value];
+    if (!want) return;
     const cur = DATASETS.find(d => d.id === $("msaDs").value);
     if (cur && cur.meta && cur.meta.sample === false) return;
     const d = DATASETS.find(x => want.test(x.name));

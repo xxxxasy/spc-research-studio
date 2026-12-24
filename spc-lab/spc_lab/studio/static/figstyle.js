@@ -15,12 +15,12 @@
  *                                    plotBg, figBg, limit, center, tau, alarm, palette:[8 色], cmap, exportWidthCm, soft }
  *   FigStyle.color(i)                调色板第 i 个颜色（色盲友好；common.js 的 color(i) 已改为调用它）
  *   FigStyle.palette()               当前 8 色数组
- *   FigStyle.cmap(t, name?)          t∈[0,1] → 颜色；name 为 viridis / cividis / inferno（默认随主题，感知均匀）
+ *   FigStyle.cmap(t, name?)          t∈[0,1] → 颜色；name 为 viridis / cividis / inferno / blues（默认随主题，感知均匀）
  *   FigStyle.diverging(v)            v∈[-1,1] → 蓝–白–红发散色（相关矩阵、系数图用）
  *   FigStyle.decorate(svg)           手动认领一张 SVG（通常不用调：自动进行）；可重复调用
  *   FigStyle.errorBar(svg, x, y1, y2, color, {cap, width})   画带端帽的误差线
  *   FigStyle.band(svg, pts, color, {opacity})               画置信带：pts = [[x, yLow, yHigh], ...]（屏幕坐标）
- *   FigStyle.annotate(svg, x, y, text, {color, above, bounds})  报警点等的“标记 + 小标签”
+ *   FigStyle.annotate(svg, x, y, text, {color, above, bounds, anchor, ty})  报警点等的“标记 + 小标签”
  *   FigStyle.legend(svg, items, {x, y, dy})                 图内图例：items = [{label, color, dash, marker}]
  *   FigStyle.panelLabel(svg, "a")    给图标上子图编号 (a)；同一容器里有两张以上 .figure 时会自动编号（可在样式菜单关掉）
  *   FigStyle.serialize(svg, opts)    → 自带样式的 SVG 字符串（common.js 的 svgString 已改为调用它）
@@ -47,17 +47,30 @@
     tolmuted: { name: "Paul Tol 柔和（色盲友好）", colors: ["#332288", "#44AA99", "#CC6677", "#DDCC77", "#88CCEE", "#882255", "#117733", "#999933"] },
     deep:     { name: "柔和深色（CV 论文常用）", colors: ["#4C72B0", "#DD8452", "#55A868", "#C44E52", "#8172B3", "#937860", "#DA8BC3", "#8C8C8C"] },
     neon:     { name: "深色背景用亮色", colors: ["#58A6FF", "#FFA657", "#7EE787", "#FF7B72", "#D2A8FF", "#79C0FF", "#F2CC60", "#C9D1D9"] },
+    // 期刊图版：墨色、控制限蓝、赭、青绿……朱红不进调色板，只留给报警点；深色页面上换成浅一档
+    plate:     { name: "期刊图版（黑、蓝、赭、青绿）", colors: ["#111111", "#0a5aa8", "#8a6100", "#1f7a5c", "#7a4b9a", "#2f8fbf", "#a0522d", "#777777"] },
+    platedark: { name: "期刊图版（深色页面）", colors: ["#f2f2f2", "#7db9f2", "#e0b552", "#5cbf98", "#c7a3e6", "#8fd0ee", "#e6a27c", "#a8a8a8"] },
     classic:  { name: "原来的配色", colors: ["#276650", "#d08a3b", "#3a6ea5", "#8e5ba8", "#c0392b", "#2a9d8f", "#8a6d3b", "#5f6b66"] },
   };
   const CMAPS = {   // 均匀取样的锚点，中间线性插值（锚点取自 matplotlib 的同名色图）
     viridis: ["#440154", "#482475", "#414487", "#355f8d", "#2a788e", "#21918c", "#22a884", "#44bf70", "#7ad151", "#bddf26", "#fde725"],
     cividis: ["#00224e", "#123570", "#3b496c", "#575d6d", "#707173", "#8a8779", "#a69d75", "#c4b56c", "#e4cf5b", "#fee838", "#fee838"],
     inferno: ["#000004", "#1b0c41", "#4a0c6b", "#781c6d", "#a52c60", "#cf4446", "#ed6925", "#fb9b06", "#f7d13d", "#fcffa4", "#fcffa4"],
+    blues:   ["#3f7db8", "#5a90c4", "#76a3cf", "#92b6da", "#adc9e4", "#c5d8ec", "#d8e5f2", "#e6eff8", "#f1f6fb", "#f8fafd"],   // 期刊图版：和控制限同一种蓝，不压住上面的点
     rdbu:    ["#2166ac", "#4393c3", "#92c5de", "#d1e5f0", "#f7f7f7", "#fddbc7", "#f4a582", "#d6604d", "#b2182b"],
   };
 
-  // ---------------------------------------------------------------- 四种样式
+  // ---------------------------------------------------------------- 五种样式（plate 是默认，跟着页面深浅色走）
+  const PLATE = { font: SANS, tick: 11.5, label: 11.5, axisW: 1, gridW: 0.8, gridDash: "none", figRadius: "0px", figShadow: "none",
+    exportWidthCm: 18.2, soft: false, cmap: "blues" };
   const PRESETS = {
+    plate: Object.assign({
+      name: "期刊图版（默认）", desc: "白底黑线、不画外框；蓝色虚线是控制限，朱红只标报警，橙色标故障段，浅蓝带是离中心线 1–2σ、2–3σ 的范围；深色模式下屏幕上换成深底，导出仍是白底",
+      text: "#555555", textStrong: "#111111", axis: "#111111", grid: "#e2e2e2", plotBg: "#ffffff", figBg: "#ffffff", figBorder: "#ffffff",
+      limit: "#0a5aa8", center: "#767676", tau: "#b35c00", alarm: "#c02a12", fault: "#fbefe1", zone1: "#edf4fb", zone2: "#d8e6f4", zoneout: "#fdf2ee", palette: "plate",
+      dark: { text: "#b0b0b0", textStrong: "#f2f2f2", axis: "#cfcfcf", grid: "#2f2f2f", plotBg: "#131313", figBg: "#131313", figBorder: "#131313",
+        limit: "#7db9f2", center: "#9a9a9a", tau: "#f0a35e", alarm: "#ff7d63", fault: "#33271a", zone1: "#18222d", zone2: "#1e3145", zoneout: "#2a1b18", palette: "platedark" },
+    }, PLATE),
     paper: {
       name: "论文简洁", desc: "白底、细坐标轴、浅网格、色盲友好配色；适合大多数论文和报告",
       font: SANS, tick: 11, label: 11, text: "#3a3f44", textStrong: "#1f2428", axis: "#5a6066", axisW: 0.8,
@@ -92,15 +105,17 @@
   const WIDTHS = [[8.9, "期刊单栏 8.9 cm"], [16, "报告 16 cm"], [18.2, "IEEE 双栏 18.2 cm"], [19, "Elsevier 双栏 19 cm"], [25.4, "幻灯片 25.4 cm"]];
 
   const lsGet_ = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } };
-  const prefs = Object.assign({ preset: "paper", palette: "auto", panels: true, widthCm: null }, lsGet_());
-  if (!PRESETS[prefs.preset]) prefs.preset = "paper";
+  const prefs = Object.assign({ preset: "plate", palette: "auto", panels: true, widthCm: null }, lsGet_());
+  if (!PRESETS[prefs.preset]) prefs.preset = "plate";
   if (prefs.palette !== "auto" && !PALETTES[prefs.palette]) prefs.palette = "auto";
 
   function theme() {
-    const p = PRESETS[prefs.preset];
+    let p = PRESETS[prefs.preset];
+    const root = typeof document !== "undefined" ? document.documentElement : null;
+    if (p.dark && root && root.dataset && root.dataset.theme === "dark") p = Object.assign({}, p, p.dark);
     const palId = prefs.palette === "auto" ? p.palette : prefs.palette;
     return Object.assign({ id: prefs.preset, paletteId: palId }, p, {
-      palette: PALETTES[palId].colors.slice(), alarm: p.limit,
+      palette: PALETTES[palId].colors.slice(), alarm: p.alarm || p.limit, fault: p.fault || p.tau,
       exportWidthCm: prefs.widthCm || p.exportWidthCm,
     });
   }
@@ -144,7 +159,8 @@
       "--fs-text-strong": th.textStrong, "--fs-axis": th.axis, "--fs-axisw": th.axisW, "--fs-grid": th.grid,
       "--fs-gridw": th.gridW, "--fs-griddash": th.gridDash, "--fs-plotbg": th.plotBg, "--fs-figbg": th.figBg,
       "--fs-figborder": th.figBorder, "--fs-figradius": th.figRadius, "--fs-figshadow": th.figShadow,
-      "--fs-limit": th.limit, "--fs-center": th.center, "--fs-tau": th.tau, "--fs-alarm": th.alarm,
+      "--fs-limit": th.limit, "--fs-center": th.center, "--fs-tau": th.tau, "--fs-alarm": th.alarm, "--fs-fault": th.fault,
+      "--fs-zone1": th.zone1 || "transparent", "--fs-zone2": th.zone2 || "transparent", "--fs-zoneout": th.zoneout || "transparent",
       "--fs-grad1": th.grad1 || th.plotBg, "--fs-grad2": th.grad2 || th.plotBg,
     };
     th.palette.forEach((c, i) => { vars[`--fs-c${i + 1}`] = c; });
@@ -176,7 +192,8 @@
     }
     const fill = node.getAttribute("fill"), stroke = node.getAttribute("stroke");
     // 1. 调色板颜色 → var(--fs-cN)：换配色时立刻生效
-    ["fill", "stroke"].forEach(a => { const i = palIndex(node.getAttribute(a)); if (i >= 0) node.setAttribute(a, `var(--fs-c${i + 1})`); });
+    let pal = false;
+    ["fill", "stroke"].forEach(a => { const i = palIndex(node.getAttribute(a)); if (i >= 0) { node.setAttribute(a, `var(--fs-c${i + 1})`); pal = pal || a === "stroke"; } });
     if (node.style) ["fill", "stroke"].forEach(a => { const i = palIndex(node.style[a]); if (i >= 0) node.style[a] = `var(--fs-c${i + 1})`; });
     const cl = node.classList;
     if (tag === "text") {
@@ -185,6 +202,8 @@
         const v = parseColor(f);
         if (v && isNeutral(v) && lum(v) < 0.5) node.removeAttribute("fill");          // 普通深灰文字：交给主题
         else if (!node.style.fill) node.style.fill = node.getAttribute("fill");      // 有含义的颜色（控制限、图例）：保留，盖过默认的灰色
+        // 控制限的标注（UCL、LCL、h）跟着控制限的颜色走；其余 var(--bad) 的字是报警
+        if (f.includes("var(--bad)") && /^\s*(UCL|LCL|UWL|LWL|h\s*=|L\s*=)/.test(node.textContent || "")) node.style.fill = "var(--fs-limit)";
       }
       if (cl.contains("axis-title")) cl.add("fs-axtitle");
       return;
@@ -207,7 +226,7 @@
       if (isWhite(fill) && !node.style.fill && node.getAttribute("fill-opacity") !== "0") node.style.fill = "var(--fs-plotbg)";
     }
     if (isWhite(stroke) && !node.style.stroke) node.style.stroke = "var(--fs-plotbg)";
-    else if (sv && isNeutral(sv) && lum(sv) < 0.35 && !node.style.stroke) node.style.stroke = "var(--fs-text)";   // 深灰 / 黑色线条：深色样式下变浅
+    else if (!pal && sv && isNeutral(sv) && lum(sv) < 0.35 && !node.style.stroke) node.style.stroke = "var(--fs-text)";   // 深灰 / 黑色线条：深色样式下变浅
     if (tag === "path" && (fill === "none" || !fill) && /var\(--fs-c/.test(node.getAttribute("stroke") || "")) cl.add("fs-series");
   }
   function softDecor(svg, th) {
@@ -249,6 +268,7 @@
   }
 
   // ---------------------------------------------------------------- 子图编号 (a)(b)(c)
+  const letterText = (c) => (prefs.preset === "plate" ? c : `(${c})`);   // 期刊图版：粗体 a、b、c，不加括号
   function panelLabel(svg, letter) {
     const fig = svg.closest && svg.closest(".figure");
     if (letter) svg.setAttribute("data-fs-panel", letter); else svg.removeAttribute("data-fs-panel");
@@ -257,11 +277,14 @@
     let b = head && head.querySelector(":scope > .fs-plabel");
     if (!letter) { if (b) b.remove(); return; }
     if (head && !b) { b = document.createElement("b"); b.className = "fs-plabel"; b.setAttribute("data-noi18n", "1"); head.prepend(b); }
-    if (b && b.textContent !== `(${letter})`) b.textContent = `(${letter})`;
+    const s = letterText(letter);
+    if (b && b.textContent !== s) b.textContent = s;
   }
   function labelPanels(parent) {
     if (!parent || !parent.querySelectorAll) return;
-    const figs = [...parent.querySelectorAll(":scope > .figure")].filter(f => f.querySelector(":scope > svg"));
+    // 排成图版的结果：整个结果里的图连着编号（a、b、c…），不在每个小组里重新从 a 开始
+    const main = parent.closest && parent.closest(".lay-main");
+    const figs = (main ? [...main.querySelectorAll(".figure")].filter(f => f.closest(".lay-main") === main) : [...parent.querySelectorAll(":scope > .figure")]).filter(f => f.querySelector(":scope > svg"));
     const on = prefs.panels && figs.length >= 2;
     figs.forEach((f, i) => panelLabel(f.querySelector(":scope > svg"), on ? String.fromCharCode(97 + (i % 26)) : null));
   }
@@ -284,8 +307,8 @@
   function annotate(svg, x, y, text, o = {}) {
     const col = o.color || "var(--fs-alarm)", b = o.bounds || vbox(svg);
     const above = o.above !== undefined ? o.above : y - b[1] > 34;
-    const ty = above ? y - 16 : y + 22;
-    const anchor = x > b[0] + b[2] - 70 ? "end" : x < b[0] + 70 ? "start" : "middle";
+    const ty = o.ty !== undefined && o.ty < y - 14 ? o.ty : above ? y - 16 : y + 22;
+    const anchor = o.anchor || (x > b[0] + b[2] - 70 ? "end" : x < b[0] + 70 ? "start" : "middle");
     const g = mk("g", { class: "fs-annot" });
     g.append(mk("line", { x1: x, x2: x, y1: above ? y - 5 : y + 5, y2: above ? ty + 3 : ty - 10, stroke: col, "stroke-width": 0.8 }));
     g.append(mk("circle", { cx: x, cy: y, r: 5, fill: "none", stroke: col, "stroke-width": 1.1 }));
@@ -341,8 +364,8 @@
     // 深色模式（ux.js）：导出时临时换回浅色，计算样式按浅色写进文件；同步完成，屏幕不闪
     const root = typeof document !== "undefined" ? document.documentElement : null;
     const dark = !!(root && root.dataset && root.dataset.theme === "dark");
-    if (dark) root.dataset.theme = "light";
-    try { return serializeAttached(svg, opts); } finally { if (ck) ck(); if (dark) root.dataset.theme = "dark"; }
+    if (dark) { root.dataset.theme = "light"; applyVars(); }
+    try { return serializeAttached(svg, opts); } finally { if (ck) ck(); if (dark) { root.dataset.theme = "dark"; applyVars(); } }
   }
   function serializeAttached(svg, opts) {
     return withAttached(svg, (s) => {
@@ -391,7 +414,7 @@
       if (letter) {
         const t = mk("text", { x: x0 + 4, y: y0 + 15 });
         t.setAttribute("style", `font-family:${th.font.replace(/"/g, "'")};font-size:${th.label + 2}px;font-weight:700;fill:${th.textStrong}`);
-        t.textContent = `(${letter})`; clone.append(t);
+        t.textContent = letterText(letter); clone.append(t);
       }
       return new XMLSerializer().serializeToString(clone);
     });
@@ -648,6 +671,7 @@
     legends.forEach(sp => {   // HTML 图例里的色块跟着调色板走
       const c = sp.style.getPropertyValue("--c"), i = palIndex(c);
       if (i >= 0) sp.style.setProperty("--c", `var(--fs-c${i + 1})`);
+      else if (/var\(--bad\)/.test(c) && /控制限|limit|UCL|LCL/i.test(sp.textContent || "")) sp.style.setProperty("--c", "var(--fs-limit)");
     }); legends.clear();
   }
   function scan(node) {

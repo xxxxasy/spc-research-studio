@@ -571,7 +571,7 @@
     hLegend(svg, d.charts.map((c, i) => ({ label: c.name, color: col(i), marker: false })), L, 16, W - L - R);
     return svg;
   }
-  const capCalib = (d) => T(`ARL₀ 校准收敛。(a) 在校准得到的控制限 h* 上，用独立随机流重复 ${d.n} 次时在控 ARL₀ 的累计估计和 95% 置信带，红色虚线为目标 ${d.target_arl0}；`
+  const capCalib = (d) => T(`ARL₀ 校准收敛。(a) 在校准得到的控制限 h* 上，用独立随机流重复 ${d.n} 次时在控 ARL₀ 的累计估计和 95% 置信带，虚线为目标 ${d.target_arl0}；`
       + `置信带按 1/√n 收窄，ARL₀ = 370 时要让半宽小于 1 约需 50 万次运行。(b) 同一批 ${d.n_rec || ""} 条在控路径（共同随机数，运行最大值记录法）上 ARL₀ 随 h 的变化，绿色虚线为 h*，曲线越陡，控制限越要算准。`
       + `(c)(d) 在这批路径上重放二分法：每一步的 h（相对 h*）和对应的 ARL₀ 估计，ARL₀(h) 单调，二分必收敛；最后的 h 与 h* 的差反映校准本身的抽样误差。`
       + d.charts.map(c => `${c.name}: h* = ${nf(c.h, 4)}${c.h_source === "given" ? "（沿用已校准的值）" : ""}，ARL₀ ≈ ${nf(c.final && c.final.arl, 1)}`).join("；") + "。",
@@ -737,9 +737,9 @@
       const A = panel(y0, c.stat, { color: col(i), h: c.h, yTitle: T("统计量", "Statistic"), title: c.name, last: i === charts.length - 1 });
       const cap = Math.min(...[c.h * 3, Math.max(...c.stat)]);
       c.alarms.slice(0, 400).forEach(t => svg.append(S("circle", { cx: A.X(t), cy: A.Y(Math.min(c.stat[t - 1], cap)), r: 2.6, fill: "var(--bad)", stroke: "#fff", "stroke-width": 0.7 })));
-      const a0 = c.alarms.find(t => !tau || t >= tau);
+      const a0 = c.alarms.find(t => !tau || t >= tau), pre = tau && c.alarms.some(t => t < tau);
       if (a0) {
-        if (typeof FigStyle !== "undefined") FigStyle.annotate(svg, A.X(a0), A.Y(Math.min(c.stat[a0 - 1], cap)), T(`首次报警 t=${a0}`, `first alarm t=${a0}`), { bounds: [L, y0, W - L - R, ph] });
+        if (typeof FigStyle !== "undefined") FigStyle.annotate(svg, A.X(a0), A.Y(Math.min(c.stat[a0 - 1], cap)), T(pre ? `故障后首次报警 t=${a0}` : `首次报警 t=${a0}`, pre ? `first alarm after fault t=${a0}` : `first alarm t=${a0}`), { bounds: [L, y0, W - L - R, ph] });
         if (tau && a0 >= tau) {   // 检测延迟：τ 到首次报警的括线
           const yb = y0 + ph - 8, x1 = A.X(tau), x2 = A.X(a0);
           svg.append(S("path", { d: `M${x1},${yb - 4}L${x1},${yb}L${x2},${yb}L${x2},${yb - 4}`, fill: "none", stroke: "var(--orange)", "stroke-width": 1 }));
@@ -752,10 +752,10 @@
   function capPath(res) {
     const parts = res.charts.slice(0, 3).map(c => { const a0 = c.alarms.find(t => !res.tau || t >= res.tau);
       const fa = res.tau ? c.alarms.filter(t => t < res.tau).length : 0;
-      return `${c.name}: h = ${nf(c.h, 3)}，${a0 ? T(`首次报警 t = ${a0}`, `first alarm t = ${a0}`) + (res.tau ? T(`（延迟 ${a0 - res.tau + 1}）`, ` (delay ${a0 - res.tau + 1})`) : "") : T("没有报警", "no alarm")}` + (fa ? T(`，故障前误报 ${fa} 次`, `, ${fa} false alarm(s) before τ`) : ""); }).join("；");
-    return T(`一条模拟路径（${res.process}；${res.fault}）上的观测与控制图统计量。橙色虚线与浅橙底色为故障段（从 τ = ${res.tau ?? "—"} 开始），红色虚线为按 ARL₀ = ${res.target_arl0} 校准的控制限，红点为超限点，括线为检测延迟。${parts}。`
+      return `${c.name}: h = ${nf(c.h, 3)}，${a0 ? T(fa ? `故障后首次报警 t = ${a0}` : `首次报警 t = ${a0}`, fa ? `first alarm after the fault t = ${a0}` : `first alarm t = ${a0}`) + (res.tau ? T(`（延迟 ${a0 - res.tau + 1}）`, ` (delay ${a0 - res.tau + 1})`) : "") : T("没有报警", "no alarm")}` + (fa ? T(`，故障前误报 ${fa} 次`, `, ${fa} false alarm(s) before τ`) : ""); }).join("；");
+    return T(`一条模拟路径（${res.process}；${res.fault}）上的观测与控制图统计量。竖的虚线与浅色底为故障段（从 τ = ${res.tau ?? "—"} 开始），横的虚线为按 ARL₀ = ${res.target_arl0} 校准的控制限，红点为超限点，括线为检测延迟。${parts}。`
       + "单条路径的报警早晚有偶然性，比较方法请看蒙特卡洛结果。",
-    `One simulated path (${res.process}; ${res.fault}) with the observations and chart statistics. The dashed orange line and shading mark the fault (from τ = ${res.tau ?? "—"}), the dashed red line is the limit calibrated to ARL₀ = ${res.target_arl0}, red dots are signals and the bracket shows the detection delay. ${parts}. `
+    `One simulated path (${res.process}; ${res.fault}) with the observations and chart statistics. The vertical dashed line and shading mark the fault (from τ = ${res.tau ?? "—"}), the horizontal dashed line is the limit calibrated to ARL₀ = ${res.target_arl0}, red dots are signals and the bracket shows the detection delay. ${parts}. `
       + "A single path is subject to chance; compare methods with the Monte Carlo results.");
   }
 

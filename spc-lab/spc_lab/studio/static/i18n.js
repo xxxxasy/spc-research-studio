@@ -151,8 +151,8 @@ const I18N_DICT = {
   "残差图": "Residual chart", "针对：": "Targets: ", "正在校准控制限并生成数据……": "Calibrating limits and simulating…", "模拟数据": "Simulated data",
   "控制图": "Chart", "控制限 h": "Limit h", "第一次报警": "First alarm", "报警点数": "Alarms", "检测延迟": "Detection delay", "无报警": "No alarm",
   "故障前误报": "False alarm before fault", "汇总": "Summary",
-  "红色虚线是控制限，红点是超出控制限的点，橙色底色是故障段。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。":
-    "The red dashed line is the control limit, red dots are points beyond it, and the orange band is the fault segment. Statistics are standardized by the in-control SD, so vertical scales differ between charts.",
+  "横的虚线是控制限，红点是超出控制限的点，浅色底是故障段。统计量已按在控标准差标准化，所以不同控制图的纵轴不能直接比较。":
+    "The horizontal dashed line is the control limit, red dots are points beyond it, and the shaded band is the fault segment. Statistics are standardized by the in-control SD, so vertical scales differ between charts.",
   "正在生成数据集……": "Creating dataset…", "偏移量请用逗号分隔的数字": "Enter shift sizes as comma-separated numbers", "正在校准、验证并评价，请稍候……": "Calibrating, validating and evaluating…",
   "验证 ARL₀": "Validated ARL₀", "状态": "Status", "精度不足": "Imprecise", "偏离目标": "Off target",
   "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。":
@@ -400,7 +400,7 @@ const I18N_RULES = [
   [/^已存为数据集“(.+)”（(\d+) 行），.*$/, m => `Saved as dataset “${trEn(m[1])}” (${m[2]} rows).`],
   [/^已导入“(.+)”：(\d+) 行，(\d+) 列，其中数值列 (\d+) 个。$/, m => `Imported “${m[1]}”: ${m[2]} rows, ${m[3]} columns, ${m[4]} numeric.`],
   [/^调用了 (\d+) 次控制台功能(?:（其中 (\d+) 次出错）)?$/, m => `Called console functions ${m[1]} times` + (m[2] ? ` (${m[2]} errors)` : "")],
-  [/^过程 (.+) · 故障 (.+?)( · 橙色虚线为故障起点 τ=(\d+))?$/, m => `Process ${m[1]} · fault ${m[2]}` + (m[4] ? ` · fault starts at τ=${m[4]} (orange)` : "")],
+  [/^过程 (.+) · 故障 (.+?)( · 竖的虚线为故障起点 τ=(\d+))?$/, m => `Process ${m[1]} · fault ${m[2]}` + (m[4] ? ` · fault starts at τ=${m[4]} (vertical dashes)` : "")],
   [/^用时 ([\d.]+) 秒 · 过程 (.+?) · 故障 (\S+)(?:，τ=(\d+)（表中为条件检测延迟 CED）)? · 协议哈希 (\w+)$/,
     m => `${m[1]} s · process ${m[2]} · fault ${m[3]}` + (m[4] ? `, τ=${m[4]} (table shows conditional expected delay CED)` : "") + ` · protocol hash ${m[5]}`],
   [/^工作表共 (\d+) 行，下面是开头几行.*$/, m => `The sheet has ${m[1]} rows; the first rows are shown below (numeric columns are detected on import).`],
@@ -538,7 +538,7 @@ Object.assign(I18N_DICT, {
 "拟合情况": "Fit", "指标": "Measure", "参数": "Parameter", "标准误": "Std. error", "模型参数": "Model parameters", "（固定）": " (fixed)",
 "期": "Period", "下限": "Lower", "上限": "Upper", "残差诊断": "Residual diagnostics",
 "模型把趋势、季节和自相关去掉以后，剩下的残差应当像独立的随机噪声。对残差画单值—移动极差控制图（中心线固定为 0），报警点提示可能有模型解释不了的特殊原因。这就是“基于模型的残差控制图”，适合有自相关或趋势的过程。": "Once the model removes trend, season and autocorrelation, the residuals should look like independent noise. An individuals–moving range chart of the residuals (centre line fixed at 0) flags possible special causes the model cannot explain. This is the model-based residual control chart, suited to autocorrelated or trending processes.",
-"第几点": "Point", "残差": "Residual", "触发的规则": "Rules triggered", "残差自相关（红色虚线为 ±1.96/√n）": "Residual autocorrelation (red dashed lines at ±1.96/√n)",
+"第几点": "Point", "残差": "Residual", "触发的规则": "Rules triggered", "残差自相关（虚线为 ±1.96/√n）": "Residual autocorrelation (dashed lines at ±1.96/√n)",
 "正在计算……": "Computing…", "示例（模拟）：月度产量（趋势+季节）": "Sample (simulated): monthly output (trend + season)",
 });
 // 优化设计页（第 6 批）
@@ -658,7 +658,7 @@ Object.assign(I18N_DICT, {
   "变量相关系数（参考数据）": "Correlations (reference data)",
   "主成分 T² 图": "Principal-component T² chart",
   "SPE（平方预测误差）图": "SPE (squared prediction error) chart",
-  "碎石图（蓝色为保留的主成分，橙线为累计比例）": "Scree plot (blue: kept components; orange: cumulative proportion)",
+  "碎石图（深色柱为保留的主成分，折线为累计比例）": "Scree plot (dark bars: kept components; line: cumulative proportion)",
   "特征值": "Eigenvalue",
   "解释比例": "Proportion",
   "累计比例": "Cumulative",
@@ -1288,7 +1288,7 @@ function i18nNode(node) {
     if (node.nodeValue !== want) node.nodeValue = want;
   } else if (node.nodeType === 1) {
     if (node.matches(I18N_SKIP)) return;
-    for (const a of ["placeholder", "title"]) {
+    for (const a of ["placeholder", "title", "aria-label"]) {
       if (!node.hasAttribute(a)) continue;
       const k = "data-zh-" + a;
       if (!node.hasAttribute(k)) node.setAttribute(k, node.getAttribute(a));
@@ -1321,7 +1321,7 @@ new MutationObserver(muts => {
       else m.addedNodes.forEach(i18nNode);
     }
   } finally { i18nBusy = false; }
-}).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title"] });
+}).observe(document.documentElement, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["placeholder", "title", "aria-label"] });
 Object.assign(I18N_DICT, {
   "论文初稿": "Paper draft", "论文初稿导出": "Paper draft export",
   "按摘要、引言、方法、数值模拟、实证分析、讨论、结论分章写初稿。可以从方法论、ARL 扫描和数据体检的结果一键填入，图、表、公式自动编号，导出 LaTeX 压缩包、Markdown 或 Word。引言只引用你研究笔记本里的文献，并核对 DOI。": "Write a first draft chapter by chapter: abstract, introduction, methods, simulation, empirical analysis, discussion, conclusion. Fill chapters in one click from the methodology, ARL sweep and data health check results; figures, tables and equations are numbered automatically; export a LaTeX bundle, Markdown or Word. The introduction cites only papers in your research notebook, with DOIs checked.",
@@ -1733,7 +1733,7 @@ Object.assign(I18N_DICT, {
   "深色背景用亮色": "Bright colours for dark backgrounds", "原来的配色": "Original colours",
   "同一结果里有多张图时自动编号 (a)(b)(c)": "Label panels (a)(b)(c) when a result has several figures",
   "导出的 SVG / PNG / PDF 和屏幕上看到的一致。设置记在本机。": "Exported SVG / PNG / PDF files look the same as on screen. Settings are kept on this computer.",
-  "首次报警": "First alarm",
+  "首次报警": "First alarm", "故障前误报": "False alarm before fault", "故障后首次报警": "First alarm after fault",
   "ARL₁（对数刻度），竖线 ±2 MCSE": "ARL₁ (log scale), bars ±2 MCSE", "CED（对数刻度），竖线 ±2 MCSE": "CED (log scale), bars ±2 MCSE",
 });
 // 预设数据结构、结构图示与故障可视化（structviz.js）
@@ -1779,10 +1779,10 @@ Object.assign(I18N_DICT, {
   "红圈是故障根因，橙色是受影响的下游变量和传播路径（数字为开始受影响的时刻）。": "Red circle: root cause; orange: affected downstream variables and paths (numbers are onset times).",
   "样本路径：故障从哪里、怎样进入数据": "Sample paths: where and how the fault enters the data",
   "故障预览：同一种子下有故障（彩色）与无故障（灰色虚线）的样本路径": "Fault preview: paths with the fault (colour) and without it (grey dashed), same seed",
-  "橙色虚线为故障起点 τ，右侧浅橙底色为故障窗口（τ 到序列末尾）；受影响变量在故障后画成橙色，未受影响变量保持灰色。":
-    "The orange dashed line is the change point τ and the light-orange band is the fault window (τ to the end); affected variables turn orange after the fault, unaffected ones stay grey.",
+  "竖的虚线为故障起点 τ，右侧浅色底为故障窗口（τ 到序列末尾）；受影响变量在故障后换一种颜色，未受影响变量保持灰色。":
+    "The vertical dashed line is the change point τ and the shaded band is the fault window (τ to the end); affected variables change colour after the fault, unaffected ones stay grey.",
   "灰色细虚线是同一随机种子下的无故障路径，两条线的差就是故障本身。": "The thin grey dashed line is the fault-free path with the same seed; the gap between the lines is the fault itself.",
-  "红色细虚线标出该变量开始受影响的时刻（依次传播或因果传播的滞后）。": "The thin red dashed line marks when that variable starts to be affected (sequential or causal delay).",
+  "细虚线标出该变量开始受影响的时刻（依次传播或因果传播的滞后）。": "The thin dashed line marks when that variable starts to be affected (sequential or causal delay).",
   "  · 受影响（自 τ 起）": "  · affected (from τ)", "  · 未受影响": "  · not affected",
   "结构与故障视图：故障从哪里、怎样进入了这份数据": "Structure and fault view: where and how the fault entered these data", "结构视图": "Structure view",
   "各变量序列": "Variable series", "故障：": "Fault: ", "无故障": "No fault",
@@ -2058,8 +2058,8 @@ Object.assign(I18N_DICT, {
   "异常分核密度上尾": "upper tail of the score KDE", "平滑自助法": "smoothed bootstrap",
   "机器学习控制图（红点为超过控制限的点）": "Machine-learning control chart (red: points above the limit)",
   "第二阶段 →": "Phase II →", "异常分": "Anomaly score", "相对异常分": "Relative anomaly score", "叶": "leaf",
-  "异常分随观测值的变化（浅色柱为训练数据直方图，红色虚线为单个观测就报警的异常分）":
-    "Anomaly score against the observed value (bars: training histogram; red dashes: score at which a single observation alarms)",
+  "异常分随观测值的变化（浅色柱为训练数据直方图，横的虚线为单个观测就报警的异常分）":
+    "Anomaly score against the observed value (bars: training histogram; dashed line: score at which a single observation alarms)",
   "孤立森林第一棵树的前 3 层（随机选变量、随机切分；越早被切出来的点越异常）":
     "First three levels of the first isolation tree (random variable, random split; points isolated early are anomalous)",
   "随机森林第一棵树的前 3 层（叶节点颜色 = 人工对照类比例，越高越“不像在控数据”）":
@@ -2092,9 +2092,9 @@ I18N_RULES.push(
   [/^平稳自助法（平均块长 (.+)）$/, m => `stationary bootstrap (mean block length ${m[1]})`],
   [/^(\d+)（([\d.]+)%）$/, m => `${m[1]} (${m[2]}%)`],
   [/^(\d+) \/ (\d+)（去掉有缺失的 (\d+) 行）$/, m => `${m[1]} / ${m[2]} (${m[3]} rows with missing values dropped)`],
-  [/^异常分地形（颜色越深越“正常”；红线为单个观测就报警的边界；黑点为训练数据，空心圈为全部观测，红点为第二阶段报警(；坐标为训练数据的前两个主成分，其余主成分取 0)?）$/,
-    m => `Anomaly-score landscape (darker = more normal; red line = boundary at which a single observation alarms; black dots = training data, circles = all observations, red = Phase II alarms${m[1] ? "; axes are the first two principal components of the training data, the others set to 0" : ""})`],
-  [/^(.+)的影响：沿 (.+) 的相对异常分（0 = 训练集中位数，1 = 训练集 99% 分位数，红色虚线）$/, m => `Effect of ${m[1]}: relative anomaly score along ${m[2]} (0 = training median, 1 = training 99th percentile, red dashes)`],
+  [/^异常分地形（颜色越深越“正常”；边界线为单个观测就报警的分界；黑点为训练数据，空心圈为全部观测，红点为第二阶段报警(；坐标为训练数据的前两个主成分，其余主成分取 0)?）$/,
+    m => `Anomaly-score landscape (darker = more normal; outlined boundary: where a single observation alarms; black dots = training data, circles = all observations, red = Phase II alarms${m[1] ? "; axes are the first two principal components of the training data, the others set to 0" : ""})`],
+  [/^(.+)的影响：沿 (.+) 的相对异常分（0 = 训练集中位数，1 = 训练集 99% 分位数，虚线）$/, m => `Effect of ${m[1]}: relative anomaly score along ${m[2]} (0 = training median, 1 = training 99th percentile, dashed)`],
   [/^第 (\d+) 行（第二阶段首次报警）各变量的重构误差$/, m => `Row ${m[1]} (first Phase II alarm): reconstruction error by variable`],
   [/^第 (\d+) 行（第二阶段首次报警）的变量贡献：把该变量换成在控均值后异常分下降多少$/, m => `Row ${m[1]} (first Phase II alarm): contribution = drop in the anomaly score when the variable is set to its in-control mean`],
   [/^GP 剖面：(.+)（(.+)）$/, m => `GP slice: ${m[1]} (${m[2]})`],
@@ -2668,3 +2668,88 @@ Object.assign(I18N_DICT, {
     "Clear the AI usage log? All call rows and correct / wrong marks are deleted; prices are kept. This cannot be undone.",
   "已清空 AI 用量记录。": "AI usage log cleared.",
 });
+
+// ---------------------------------------------------------------- 先算出结果再切到英文：结果上方的“本结果：…”逐段翻译
+I18N_RULES.push([/^本结果：(.+)$/s, m => "This result: " + m[1].split(" · ").map(i18nSeg).join(" · ")]);
+function i18nSeg(s) {
+  const W = { "故障": "fault", "第一阶段": "Phase I", "子组列": "subgroups by", "分组 / 子组列": "by", "零件 / 品种列": "part", "操作员列": "operator", "检验员列": "appraiser",
+    "样品列": "sample", "参考值列": "reference", "标准值列": "standard", "标签列": "label", "样本量列": "size column", "频数列": "count column", "故障变量列": "cause column",
+    "子组大小": "subgroup size", "参考行数": "reference rows", "目标 ARL₀": "target ARL₀", "长度": "length", "种子": "seed", "公差": "tolerance", "窗口": "window",
+    "测量值": "measurement", "零件": "part", "操作员": "operator", "评级": "rating", "样品": "sample", "检验员": "appraiser", "标准": "standard", "参考值": "reference", "响应": "response", "因子": "factors", "预算": "budget" };
+  const t = trEn(s); if (t !== s) return t;
+  let m;
+  if ((m = s.match(/^(\d+) 个控制图$/))) return `${m[1]} chart(s)`;
+  if ((m = s.match(/^(\d+) 维(.*)$/))) return `${m[1]}-variable${m[2]}`;
+  if ((m = s.match(/^单变量(.*)$/))) return "univariate" + m[1];
+  if ((m = s.match(/^每 (\d+) 点一组$/))) return `groups of ${m[1]}`;
+  if ((m = s.match(/^(.+?) = (.+)$/)) && W[m[1]]) return `${W[m[1]]} = ${m[2]}`;
+  if ((m = s.match(/^(\S+(?: \/ \S+)?) (.+)$/)) && W[m[1]]) return `${W[m[1]]} ${m[2]}`;
+  if ((m = s.match(/^变量：(.+)$/))) return "variables: " + m[1].replace(/、/g, ", ");
+  if ((m = s.match(/^方法：(.+)$/))) return "methods: " + m[1].replace(/、/g, ", ");
+  if ((m = s.match(/^参考 (\d+) 行$/))) return `reference rows ${m[1]}`;
+  return s.replace(/、/g, ", ");
+}
+
+// ---------------------------------------------------------------- 逐页切到英文时查出来还没翻的固定文字
+Object.assign(I18N_DICT, {
+  // 因果数据集
+  "1. 模板与结构方程": "1. Template and structural equations", "2. 故障注入": "2. Fault injection", "模板": "Template",
+  "结构方程（每行一个；Ctrl+Enter 解析）": "Structural equations (one per line; Ctrl+Enter parses)", "写法说明": "Syntax",
+  ["x2 = 0.8*x1 + e2：x1 → x2 的线性因果效应 0.8，e2 是 x2 自己的噪声（也可写 e 或 e" + "_x2）。"]: "x2 = 0.8*x1 + e2: a linear effect of 0.8 from x1 to x2; e2 is the noise of x2 (plain e also works).",
+  "x2 ~ normal(0.5)、x2 ~ t(0.5, df=5)、x2 ~ uniform(0.5)：设定噪声分布与标准差（默认标准正态）。": "x2 ~ normal(0.5), x2 ~ t(0.5, df=5), x2 ~ uniform(0.5): noise distribution and standard deviation (standard normal by default).",
+  "x3 = 0.5*x2[t-1] + 0.3*x3[t-1] + e3：[t-k] 表示滞后 k 期，含滞后项即为动态模型。": "x3 = 0.5*x2[t-1] + 0.3*x3[t-1] + e3: [t-k] is a lag of k steps; any lagged term makes the model dynamic.",
+  "可用函数：sin cos tanh exp log sqrt abs max min clip，常数 pi；乘方写 **。": "Functions: sin cos tanh exp log sqrt abs max min clip, constant pi; write powers as **.",
+  "同期关系必须无环；反馈请用滞后项表示。最多 30 个变量、滞后 20 期。": "Contemporaneous relations must be acyclic; use lagged terms for feedback. At most 30 variables and 20 lags.",
+  "根因变量": "Root-cause variable", "故障方式": "Fault mode", "周期扰动": "Periodic disturbance", "随机尖峰": "Random spikes", "尖峰概率": "Spike probability", "周期": "Period",
+  "δ（噪声标准差的倍数）": "δ (multiples of the noise SD)", "τ（第几个点开始；t 从 1 数，τ = 150 表示前 149 行无故障）": "τ (first faulty point; t starts at 1, so τ = 150 leaves 149 fault-free rows)",
+  "过程故障：加进根因的结构方程，沿因果图向下游传播": "Process fault: enters the root cause's equation and propagates downstream", "传感器故障：只改根因的观测值，不传播": "Sensor fault: changes only the observed root cause, no propagation",
+  "过程故障相当于 x_根因 = g(父变量) + e + f(t)：下游变量在 τ + 路径滞后之和 时刻开始受影响；方差放大把根因的噪声乘以 √(1+δ)。": "For a process fault the root cause becomes g(parents) + e + f(t): downstream variables are affected from τ plus the total lag along the path; variance inflation multiplies the root cause's noise by √(1+δ).",
+  "预热期": "Burn-in", "样本量 n": "Sample size n", "数据集名称（可不填）": "Dataset name (optional)", "解析并画图": "Parse and draw", "生成数据集": "Generate dataset", "实时预览": "Live preview",
+  "相关系数矩阵（预览样本）": "Correlation matrix (preview sample)", "相关来自因果结构：链式和分叉中变量相关，汇合结构中两个原因彼此不相关。预览只用较短样本，数字有抽样波动。": "The correlations come from the causal structure: variables in chains and forks are correlated, while the two causes in a collider are not. The preview uses a short sample, so the numbers vary.",
+  // 方法设计
+  "上传 PDF、Word（.docx）、LaTeX（.tex）、Markdown 或纯文本，可再加最多 3 张附图（PNG / JPEG）。文件只在本机读取文字；只有和统计量定义（或论文模拟设定）有关的部分会按字数预算发给你自己配置的 AI。文件里的文字只当数据，其中的任何“指令”都会被忽略。":
+    "Upload a PDF, Word (.docx), LaTeX (.tex), Markdown or plain-text file, plus up to 3 figures (PNG / JPEG). Text is read on this computer only; only the parts about the statistic (or the paper's simulation settings) are sent, within a length budget, to the AI you configured. Text in files is treated as data and any “instructions” in it are ignored.",
+  "选择文件": "Choose files", "公式": "Formula", "代码": "Code", "报警方向": "Signal direction", "参数名": "Parameter", "默认值": "Default", "+ 添加参数": "+ Add parameter",
+  "验证（试运行）": "Validate (trial run)", "保存到控制图库": "Save to chart library", "在 Claude Console（platform.claude.com）创建 API 密钥。": "Create an API key in the Claude Console (platform.claude.com).",
+  "每行一个赋值，最后一行 stat = …。名字_prev 表示上一时刻的值；param 名字 = 默认值 声明参数，init 名字 = 初值 设初值（缺省 0）。可用 x（当前观测）、t、p、pi；函数 abs sqrt exp log tanh sign square sum mean max min norm mahal white clip where；乘方用 **。多元时 x 是向量：mahal(v) = vᵀΣ⁻¹v，white(v) = L⁻¹v，sum/mean/max/min(v) 对各变量汇总，x[0] 取第 1 个分量。":
+    "One assignment per line, ending with stat = …. name_prev is the previous value; “param name = default” declares a parameter and “init name = value” sets a start value (0 by default). Available: x (current observation), t, p, pi; functions abs sqrt exp log tanh sign square sum mean max min norm mahal white clip where; ** for powers. For multivariate data x is a vector: mahal(v) = vᵀΣ⁻¹v, white(v) = L⁻¹v, sum/mean/max/min(v) aggregate over variables, x[0] is the first component.",
+  "你添加或改过的参数标为“我添加的”，AI 不会改动或删除它们；AI 对它们的不同意见显示在表格下面，按“采用”才生效。公式里用 param 声明的参数会自动出现在表里；表里的默认值优先。范围是给你和 AI 参考的合理取值区间。":
+    "Parameters you added or changed are marked “mine”; AI never changes or deletes them, and its different suggestions appear below the table and apply only when you accept them. Parameters declared with param in the formula appear in the table automatically, and the table's defaults take priority. Ranges are reasonable values for you and the AI.",
+  "公式排版（LaTeX，可直接放进论文）：": "Typeset formula (LaTeX, ready for a paper):", "95% 分位": "95th percentile", "99% 分位": "99th percentile", "在控（后半段）": "In control (second half)",
+  "在控路径上的统计量（预览）": "Statistic on an in-control path (preview)", "预览只是看统计量的形状；真正的控制限 h 要在“ARL₀ 校准与偏移扫描”里按目标 ARL₀ 校准。": "The preview only shows the shape of the statistic; calibrate the actual limit h to the target ARL₀ under “ARL₀ calibration & shift sweep”.",
+  "我的控制图库（自定义统计量）": "My chart library (custom statistics)", "本机统计量插件（只在这台电脑上）": "Local statistic plug-ins (this computer only)",
+  "保存后它和 EWMA、MEWMA 等内置图用同一接口：可在“模拟”“多图对比”“ARL₀ 校准与偏移扫描”里选择，用同一套方法校准到目标 ARL₀ 后公平比较。": "Once saved it uses the same interface as the built-in EWMA, MEWMA and other charts: select it under simulation, chart comparison or ARL₀ calibration & shift sweep, where every chart is calibrated to the target ARL₀ in the same way.",
+  // 仿真、优化、分析、报警、预测
+  "树的数量": "Number of trees", "每棵树的子样本量 ψ": "Subsample size per tree ψ", "训练随机种子": "Training seed",
+  "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。": "Bold marks the fastest method at each shift and any method within 2 combined standard errors of it, treated as tied (no multiple-comparison correction). ± is the Monte Carlo standard error. The ARL₀ status comes from an independent check: “meets criteria” means the calibration is reliable.",
+  "Shewhart（单值）": "Shewhart (individuals)", "CUSUM（双侧）": "CUSUM (two-sided)", "精确：1/(2Φ(−L))": "Exact: 1/(2Φ(−L))",
+  "粒子群算法": "Particle swarm", "网格搜索（对照）": "Grid search (benchmark)", "遗传算法": "Genetic algorithm", "模拟退火": "Simulated annealing", "贝叶斯优化（GP + EI）": "Bayesian optimisation (GP + EI)",
+  "ARL（对数刻度），竖线 ±2SE": "ARL (log scale), bars ±2SE", "2. 各偏移下的 ARL（括号内为蒙特卡洛标准误）": "2. ARL at each shift (Monte Carlo standard errors in parentheses)", "0（在控）": "0 (in control)",
+  "最后的水平": "Final level", "最后的趋势（每期）": "Final trend (per period)", "Holt-Winters 加法季节": "Holt-Winters, additive season", "单值": "Individual value", "移动极差": "Moving range", "单值图": "Individuals chart", "移动极差图": "Moving range chart",
+  "还没有打开论文。点“新建论文”开始，或从上面的列表里选一篇。": "No paper is open. Click “New paper” to start, or pick one from the list above.",
+  "先在左边填好服务、模型名和密钥，然后在下面提问。": "Fill in the service, model name and key on the left, then ask below.",
+  "ARL₀ 相对容差（%）": "Relative ARL₀ tolerance (%)", "保存在这台电脑上，关掉控制台也不会丢，下次打开自动放回数据集列表。": "Kept on this computer: it survives closing the console and returns to the dataset list next time.",
+  "容易被随机切分孤立的异常观测": "outlying observations that random splits isolate quickly", "Montgomery, D. C. Introduction to Statistical Quality Control. Wiley（多个版本）.": "Montgomery, D. C. Introduction to Statistical Quality Control. Wiley (several editions).",
+  "AI 能调用控制台五个模块里的功能：数据中心、方法设计、仿真实验、案例应用和项目导出，包括因果数据、可调神经网络、多图对比和文献知识库。它不能运行代码；要删除数据集时只能提出请求，由你在确认框里点“确认删除”。每次调用和计算结果都列在回答下面，方便核对数字。":
+    "The AI can call functions in all five modules (Data Center, Method Design, Simulation Experiments, Case Studies, Project Export), including causal data, adjustable neural networks, chart comparison and the literature knowledge base. It cannot run code, and it can only request the deletion of datasets: you confirm it yourself in the dialog. Every call and its result is listed under the answer so you can check the numbers.",
+  "关闭": "Close", "选择控制图": "Choose a chart", "CED ± 误差": "CED ± error",
+  "冷却水不足": "Low cooling water", "纯度传感器漂移": "Purity sensor drift", "进料泵磨损": "Feed pump wear",
+});
+I18N_RULES.push(
+  [/^已解析：(\d+) 个变量。$/, m => `Parsed: ${m[1]} variables.`],
+  [/^生成顺序：(.+?)。静态模型按此顺序依次代入方程，各期相互独立。$/, m => `Order: ${m[1]}. The static model evaluates the equations in this order; time points are independent.`],
+  [/^生成顺序：(.+?)。动态模型逐期计算：每一期按此顺序依次代入方程（滞后项取前几期的值），先预热 (\d+) 期再保留。$/, m => `Order: ${m[1]}. The dynamic model runs step by step in this order (lagged terms use earlier steps) and discards ${m[2]} burn-in steps first.`],
+  [/^故障标签：根因 (.+?)，τ=(\d+)；受影响变量及开始时刻：(.+?)。(传感器故障不进入方程，因此不向下游传播。)?$/, m => `Fault label: root cause ${m[1].replace(/、/g, ", ")}, τ=${m[2]}; affected variables and start times: ${m[3] === "无" ? "none" : m[3].replace(/、/g, ", ").replace(/（/g, " (").replace(/）/g, ")")}.` + (m[4] ? " A sensor fault does not enter the equations, so it does not propagate." : "")],
+  [/^各变量时间序列（预览 (\d+) 点，种子 (\d+)）$/, m => `Series by variable (preview, ${m[1]} points, seed ${m[2]})`],
+  [/^(.+?)  · 根因$/, m => `${m[1]}  · root cause`], [/^(.+?)  · 受影响，自 t=(\d+) 起$/, m => `${m[1]}  · affected from t=${m[2]}`],
+  [/^试运行通过：(\d+) 条在控路径 × (\d+) 步，用时 (.+?) 秒。(（用到了在控协方差 Σ）)?$/, m => `Trial run passed: ${m[1]} in-control paths × ${m[2]} steps in ${m[3]} s.` + (m[4] ? " (uses the in-control covariance Σ)" : "")],
+  [/^偏移 (.+?)σ 后$/, m => `After a ${m[1]}σ shift`], [/^偏移 (.+?)σ（从 τ=(\d+) 起）路径上的统计量（预览）$/, m => `Statistic on a path with a ${m[1]}σ shift from τ=${m[2]} (preview)`],
+  [/^(✓ 通过|✗ 未通过（在合成误差内）|✗ 偏离目标)（±(.+?)）$/, m => ({ "✓ 通过": "✓ Pass", "✗ 未通过（在合成误差内）": "✗ Fail (within combined error)", "✗ 偏离目标": "✗ Off target" })[m[1]] + ` (±${m[2]})`],
+  [/^达标（±(.+?)）$/, m => `Meets criteria (±${m[1]})`], [/^目标 ARL₀ = (\d+)$/, m => `Target ARL₀ = ${m[1]}`], [/^通过带 max\((.+?)% × 目标, (.+?)·SE\)$/, m => `Pass band max(${m[1]}% × target, ${m[2]}·SE)`],
+  [/^(.+?%)（(等价|接近)）$/, m => `${m[1]} (${m[2] === "等价" ? "equivalent" : "close"})`], [/^(.+) \*$/, m => `${trEn(m[1])} *`], [/^(.+?) 图统计设计$/, m => `Statistical design of the ${m[1]} chart`],
+  [/^目标函数地形（灰色为不满足 ARL0 ≥ (\d+) 的区域；圆点为各方法的最优设计，菱形为常用设计）$/, m => `Objective surface (grey: ARL0 ≥ ${m[1]} not met; dots: best design of each method; diamond: common design)`],
+  [/^卡方，ν = (.+)$/, m => `chi-square, ν = ${m[1]}`], [/^Bissell 正态近似，(.+)$/, m => `Bissell normal approximation, ${m[1].replace("，", ", ")}`],
+  [/^([+−-]?[\d.]+ ± [\d.]+)（(显著|不显著)）$/, m => `${m[1]} (${m[2] === "显著" ? "significant" : "not significant"})`],
+  [/^控制限校准（共同目标 ARL0 = (\d+)）$/, m => `Limit calibration (common target ARL0 = ${m[1]})`], [/^马尔可夫链（(\d+) 个状态）（相对误差约 (.+?)）$/, m => `Markov chain (${m[1]} states; relative error about ${m[2]})`],
+  [/^内置示例（(\d+)）$/, m => `Built-in examples (${m[1]})`], [/^可解释性设计（(\d+)）$/, m => `Interpretability by design (${m[1]})`],
+);

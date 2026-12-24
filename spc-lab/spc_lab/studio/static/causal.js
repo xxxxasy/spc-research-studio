@@ -12,7 +12,7 @@
   function themeCol() {
     if (typeof FigStyle === "undefined") return;
     const th = FigStyle.theme(), dark = (FigStyle._internals.parseColor(th.plotBg) || [255, 255, 255]).reduce((a, b) => a + b, 0) < 300;
-    Object.assign(COL, COL0, { green: th.center, bad: th.limit, orange: th.tau, gray: dark ? "#8b949e" : th.text, purple: th.palette[4],
+    Object.assign(COL, COL0, { green: th.center, bad: th.alarm || th.limit, orange: th.tau, gray: dark ? "#8b949e" : th.text, purple: th.palette[4],
       ink: th.textStrong, muted: th.text, rootBg: dark ? "#3d1f22" : COL0.rootBg, pathBg: dark ? "#3a2c14" : COL0.pathBg });
   }
   const S = {
@@ -33,14 +33,14 @@
 .causal-graph svg { touch-action:none; user-select:none; }
 .causal-graph .cnode { cursor:grab; }
 .causal-graph .cedge { cursor:pointer; }
-.causal-editor { border:1px solid var(--line); background:var(--mint2); border-radius:8px; padding:8px 10px; margin-top:6px;
+.causal-editor { border:1px solid var(--line); background:var(--mint2); border-radius:0; padding:8px 10px; margin-top:6px;
   display:flex; gap:8px; flex-wrap:wrap; align-items:center; font-size:13px; }
 .causal-editor input, .causal-editor select { width:auto; }
 .causal-editor input[type=number] { width:86px; }
 .causal-editor b { color:var(--dark); }
 .causal-heat td { text-align:center; min-width:52px; }
 .causal-heat th { text-align:center; }
-.causal-order { font-size:13px; color:var(--accent-text); background:var(--mint); border-radius:6px; padding:6px 9px; margin:6px 0; }
+.causal-order { font-size:13px; color:var(--accent-text); background:var(--mint); border-radius:0; padding:6px 9px; margin:6px 0; }
 .causal-warn { color:var(--warn); font-size:13px; margin:4px 0; }
 .causal-legend { display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); margin-top:2px; }
 .causal-graph.edgemode svg, .causal-graph.edgemode .cnode { cursor:crosshair; }
@@ -54,7 +54,7 @@
 .causal-graph .clabel, .causal-graph.edgemode .clabel { cursor:pointer; }
 .causal-graph .clabel:hover .clabel-bg { stroke-opacity:0.9; stroke-width:1.4; }
 .causal-inline { position:absolute; z-index:5; transform:translate(-50%,-50%); display:flex; gap:4px; align-items:center;
-  background:var(--surface); border:1px solid var(--green); border-radius:6px; padding:3px 5px; box-shadow:var(--shadow-2);
+  background:var(--surface); border:1px solid var(--green); border-radius:0; padding:3px 5px; box-shadow:var(--shadow-2);
   font-size:12px; white-space:nowrap; }
 .causal-inline input { margin:0; padding:2px 5px; font-size:12.5px; }
 .causal-inline input.ci-coef { width:74px; }
@@ -159,7 +159,7 @@
     p3.append(tools);
     const leg = el("div", { class: "causal-legend" });
     [["实线：同期效应", COL.gray, "solid"], ["虚线：滞后效应", COL.gray, "dashed"], ["紫色：非线性", COL.purple, "solid"],
-     ["红色节点：根因", COL.bad, "solid"], ["橙色：故障传播", COL.orange, "solid"]].forEach(([t, c, s]) => {
+     ["描红的节点：根因", COL.bad, "solid"], ["橙色：故障传播", COL.orange, "solid"]].forEach(([t, c, s]) => {
       const sp = el("span"); const i = el("i"); i.style.borderTopColor = c; i.style.borderTopStyle = s; sp.append(i, document.createTextNode(t)); leg.append(sp);
     });
     svg = svgEl("svg", { viewBox: "0 0 760 300", role: "img" });
@@ -989,7 +989,7 @@
       if (S.band) { ev.preventDefault(); cancelBand(); return; }
       if (S.addEdge) { ev.preventDefault(); setEdgeMode(false, "已退出连边模式。"); }
     });
-    document.addEventListener("figstylechange", () => draw());
+    document.addEventListener("figstylechange", () => { if ($("causalRoot")) draw(); });   // 切深浅色时表单可能还没建好
     $("causalRelayout").onclick = () => { if (!S.model) return; ckRecord(); S.pos = {}; S.nodes.forEach((n) => { S.pos[n.name] = { ...(S.model.layout[n.name] || { x: 90, y: 70 }) }; }); draw(); save(); };
     ["causalRoot", "causalFtype", "causalMode"].forEach((id) => $(id).addEventListener("change", () => { syncFault(); draw(); preview(); }));
     ["causalDelta", "causalTau", "causalPeriod", "causalProb", "causalN", "causalSeed", "causalBurn"].forEach((id) =>

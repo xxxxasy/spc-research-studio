@@ -97,6 +97,33 @@ FAULT_HINTS = {
     "profile_shape": "$t \\ge \\tau$ 起在廓线中部叠加高度为 $\\delta\\sigma$ 的局部凸起（形状改变，整体水平基本不变）。",
 }
 
+FAULT_HINTS_EN = {
+    "mean_shift": "From $t \\ge \\tau$ the mean shifts by $\\delta$ standard deviations (profiles: the intercept shifts by $\\delta\\sigma$; counts: the rate rises by $\\delta$ standard deviations).",
+    "sd_scale": "The standard deviation is multiplied by $1+\\delta$.", "variance_scale": "The variance is multiplied by $1+\\delta$.",
+    "drift": "The mean grows linearly by $\\delta\\,(t-\\tau+1)/T_{\\mathrm{d}}$ ($T_{\\mathrm{d}}$ is the drift period).",
+    "quad_drift": "The mean accelerates by $\\delta\\,((t-\\tau+1)/T_{\\mathrm{d}})^2$ ($T_{\\mathrm{d}}$ is the drift period).",
+    "exp_drift": "The mean grows by $\\delta\\,(\\exp((t-\\tau+1)/T_{\\mathrm{d}})-1)$ (exponent capped at 50).",
+    "cyclic": "A sine wave $\\delta \\sin(2\\pi(t-\\tau+1)/T)$ with period $T$ is added to the mean.", "spike": "From $t \\ge \\tau$ outliers of size $\\pm\\delta$ appear with a given probability.",
+    "mixture": "From $t \\ge \\tau$ an observation comes, with a given probability, from a second population shifted by $\\delta$.", "sawtooth": "The mean alternates by $+\\delta, -\\delta, +\\delta, \\ldots$",
+    "meas_error": "From $t \\ge \\tau$ measurement error with standard deviation $\\delta$ is added.", "sparse_shift": "Only the chosen variables shift by $\\delta$ standard deviations.",
+    "sequential": "The fault reaches the chosen variables in turn: variable $i$ shifts from $\\tau$ plus $i$ times the interval.",
+    "corr_change": "From $t \\ge \\tau$ the correlations take a new value (same structure type).",
+    "ar_change": "From $t \\ge \\tau$ the lag-1 coefficient $\\phi_1$ takes a new value with the marginal variance unchanged.",
+    "profile_slope": "From $t \\ge \\tau$ the profile slope increases by $\\delta\\sigma$ (the slope shift of Kang & Albin 2000).",
+    "profile_shape": "From $t \\ge \\tau$ a local bump of height $\\delta\\sigma$ is added in the middle of the profile (shape change, overall level almost unchanged).",
+}
+# “常配合的控制图”的英文（按中文原文查）
+CHARTS_EN = {
+    "Shewhart X、EWMA、CUSUM": "Shewhart X, EWMA, CUSUM", "残差图（特殊原因图）、按自相关校准的 EWMA": "residual (special-cause) chart, EWMA calibrated for autocorrelation",
+    "观测值 EWMA、残差 EWMA": "EWMA of observations, EWMA of residuals", "残差图、观测值 EWMA": "residual chart, EWMA of observations",
+    "Hotelling T²、MEWMA、MCUSUM": "Hotelling T², MEWMA, MCUSUM", "MEWMA、MCUSUM": "MEWMA, MCUSUM", "MEWMA、分组 T²": "MEWMA, blockwise T²",
+    "LASSO-MEWMA（LEWMA）、MEWMA": "LASSO-MEWMA (LEWMA), MEWMA", "c 图、泊松 CUSUM": "c chart, Poisson CUSUM", "p 图、np 图、二项 CUSUM": "p chart, np chart, binomial CUSUM",
+    "截距 / 斜率 / 方差三个 EWMA 图（KMW）、T² 图": "three EWMA charts for intercept, slope and variance (KMW), T² chart", "按廓线残差的 T² / EWMA、函数型主成分": "T² / EWMA of profile residuals, functional PCA",
+    "小 λ 的 EWMA（稳健）、Shewhart 个体图（不稳健）": "EWMA with small λ (robust), Shewhart individuals chart (not robust)", "小 λ 的 EWMA、稳健控制图": "EWMA with small λ, robust charts",
+    "对数变换后的控制图、非参数控制图": "charts after a log transform, nonparametric charts", "PCA-T² / SPE、MEWMA、因果根因定位": "PCA-T² / SPE, MEWMA, causal root-cause localisation",
+    "多元控制图 + 因果根因定位": "multivariate chart plus causal root-cause localisation",
+}
+
 
 def _P(key, zh, en, default, lo=None, hi=None, kind="float", choices=None, help_zh=""):
     return {"key": key, "label_zh": zh, "label_en": en, "default": default, "lo": lo, "hi": hi, "kind": kind,
@@ -295,10 +322,12 @@ def catalog_api(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         it["refs"] = [{"key": r, "text": REFS[r]} for r in s["refs"]]
         it["faults"] = list(s["faults"])
         it["editable"] = editable_kind(s["key"])
+        it["charts_en"] = CHARTS_EN.get(s.get("charts_zh", ""), s.get("charts_zh", ""))
         if s["key"] == "causal_sem":
             it["templates"] = [{"key": t["key"], "name": t["name"], "name_en": t.get("name_en", t["name"])} for t in causal.TEMPLATES]
         items.append(it)
     faults = {t: {"name_zh": FAULT_NAMES[t][0], "name_en": FAULT_NAMES[t][1], "hint_zh": FAULT_HINTS.get(t, ""),
+                  "hint_en": FAULT_HINTS_EN.get(t, ""),
                   "params": _fault_param_list(t)} for t in FAULT_NAMES if t != "none"}
     return {"structures": items, "faults": faults, "limits": LIMITS}
 
@@ -1129,6 +1158,21 @@ def fault_desc(f: Optional[Dict[str, Any]], names: Optional[List[str]] = None) -
     return "，".join(parts)
 
 
+def fault_desc_en(f: Optional[Dict[str, Any]], names: Optional[List[str]] = None) -> str:
+    """fault_desc 的英文版。"""
+    if not f:
+        return "No fault"
+    parts = [FAULT_NAMES.get(f["type"], (f["type"], f["type"]))[1]]
+    if f["type"] not in ("corr_change", "ar_change"):
+        parts.append(f"δ={f['delta']:g}")
+    parts.append(f"τ={f['tau']}")
+    if f.get("root"):
+        parts.append("root cause " + ", ".join(f["root"]) + (" (sensor)" if f.get("mode") == "sensor" else ""))
+    elif names and f.get("vars") is not None and len(names) > 1 and len(f["vars"]) < len(names):
+        parts.append("variables " + ", ".join(names[v] for v in f["vars"][:6]) + ("…" if len(f["vars"]) > 6 else ""))
+    return ", ".join(parts)
+
+
 def preview_api(req: Dict[str, Any]) -> Dict[str, Any]:
     """结构图示 + 同一种子下有 / 无故障的小样本（默认 200 点，最多 1000 点）。"""
     s, prm, n, seed, f = _common(req, 200, LIMITS["preview_n"])
@@ -1140,7 +1184,7 @@ def preview_api(req: Dict[str, Any]) -> Dict[str, Any]:
                       "series": {v: _arr(g1["columns"][v]) for v in shown},
                       "ic": {v: _arr(g0["columns"][v]) for v in shown} if f else None,
                       "tau": f["tau"] if f else None, "onset": g1["onset"], "total_vars": len(g1["names"])},
-           "fault_desc": fault_desc(f, g1["names"]), "warnings": g1["warnings"]}
+           "fault_desc": fault_desc(f, g1["names"]), "fault_desc_en": fault_desc_en(f, g1["names"]), "warnings": g1["warnings"]}
     if s["viz"] == "profile":
         Ys = [k for k in g1["columns"] if k.startswith("y") and k[1:].isdigit()]
         idx = [0, 1] + ([f["tau"] - 1, min(n - 1, f["tau"])] if f else [n // 2, n // 2 + 1])

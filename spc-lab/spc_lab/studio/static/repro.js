@@ -18,7 +18,7 @@ function reproStyle() {
   const s = el("style", { id: "repro-style" });
   s.textContent = `
 .repro-steps{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
-.repro-steps span{font-size:12px;border-radius:999px;padding:3px 10px;background:var(--surface-hover);border:1px solid var(--accent-border);color:var(--text-2)}
+.repro-steps span{font-size:12px;border-radius:0;padding:3px 10px;background:var(--surface-hover);border:1px solid var(--accent-border);color:var(--text-2)}
 .repro-steps span.on{background:var(--green);color:var(--text-on-accent);border-color:transparent}
 .repro-row{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin:6px 0}
 .repro-row>label{flex:1;min-width:130px;display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--muted)}
@@ -37,11 +37,11 @@ function reproStyle() {
 .repro-cmp td.repro-bad{background:var(--danger-bg);color:var(--danger-text);font-weight:600}
 .repro-cmp td.repro-ok{background:var(--success-bg)}
 .repro-cmp td.repro-na{color:var(--text-muted)}
-.repro-tag{display:inline-block;font-size:11px;border-radius:999px;padding:1px 7px;margin:1px 3px 1px 0;background:var(--surface-hover);border:1px solid var(--accent-border)}
+.repro-tag{display:inline-block;font-size:11px;border-radius:0;padding:1px 7px;margin:1px 3px 1px 0;background:var(--surface-hover);border:1px solid var(--accent-border)}
 .repro-tag.warn{background:var(--warning-bg);border-color:var(--warning-border)}
 .repro-assume li{margin:3px 0}
 .repro-assume .repro-where{font-size:11px;color:var(--text-muted);margin-left:6px}
-.repro-box{background:var(--surface-sunken);border:1px solid var(--border);border-radius:6px;padding:8px;margin:6px 0;font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}
+.repro-box{background:var(--surface-sunken);border:1px solid var(--border);border-radius:0;padding:8px;margin:6px 0;font-size:12.5px;white-space:pre-wrap;word-break:break-word;max-height:260px;overflow:auto}
 .repro-interp{border-left:3px solid var(--green);padding:6px 10px;margin:8px 0;background:var(--surface-subtle)}
 .repro-interp.warn,.repro-interp.bad{border-left-color:var(--orange);background:var(--warning-bg)}
 .repro-interp h4{margin:6px 0 2px;font-size:13px}

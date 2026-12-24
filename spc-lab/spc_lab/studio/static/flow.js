@@ -252,6 +252,7 @@ async function flowRun() {
   out.append(el("h2", {}, plan.name));
   const sum = el("ol", { class: "flowsum" }); out.append(sum);
   const result = { name: plan.name, steps: [] };
+  FLOW_SHOWN.length = 0;
   const lis = plan.steps.map(s => { const li = el("li", {}, `${tr(s.title)}：${tr("等待中")}`); sum.append(li); return li; });
   for (let i = 0; i < plan.steps.length; i++) {
     const s = plan.steps[i];
@@ -259,9 +260,11 @@ async function flowRun() {
     const box = el("div", { class: "flowstep" });
     box.append(el("h3", {}, fEn() ? `Step ${i + 1}  ${tr(s.title)}` : `第 ${i + 1} 步　${s.title}`));
     const sub = el("div", { class: "flowbody", id: `flowStep${i + 1}` }); box.append(sub); out.append(box);
+    if (typeof Plates !== "undefined") Plates.watch(sub.id);
     try {
       const r = await post(s.api, s.request);
       flowRender(s.api, r, sub);
+      FLOW_SHOWN.push({ s, r, i, box, sub, li: lis[i] });
       const it = r.interpretation, d = it ? (it[LANG === "en" ? "en" : "zh"] || it.zh) : null;
       mathInto(lis[i], `${tr(s.title)}：${d ? d.headline : tr("已完成")}`, { live: false });   // 结论里可能有 $...$ 公式
       lis[i].className = it ? it.level : "";
@@ -273,8 +276,8 @@ async function flowRun() {
     }
   }
   out.append(el("p", { class: "small" }, fEn()
-    ? `Flow "${plan.name}", ${plan.steps.length} steps, run at ${new Date().toLocaleString()}. Each step can be recomputed on its own page to check it.`
-    : `流程“${plan.name}”共 ${plan.steps.length} 步，${new Date().toLocaleString()} 运行。各步设置可在对应页面重算核对。`));
+    ? `Flow "${plan.name}", ${plan.steps.length} steps, run at ${new Date().toLocaleString("en")}. Each step can be recomputed on its own page to check it.`
+    : `流程“${plan.name}”共 ${plan.steps.length} 步，${new Date().toLocaleString("zh-CN")} 运行。各步设置可在对应页面重算核对。`));
   FLOW_RESULT = result;
   const bad = result.steps.filter(x => !x.ok).length;
   btn.disabled = false; msg.className = bad ? "msg err" : "msg ok";
@@ -282,6 +285,15 @@ async function flowRun() {
     : tr("流程跑完了。各步结果和智能解读在右边，可以整份加入报告。");
 }
 function FLOW_LAST() { return FLOW_RESULT; }
+// 换语言：已经算好的各步用新语言重画（不重新计算）
+const FLOW_SHOWN = [];
+document.addEventListener("langchange", () => FLOW_SHOWN.forEach(({ s, r, i, box, sub, li }) => {
+  if (!sub.isConnected) return;
+  const h = box.querySelector("h3"); if (h) h.textContent = fEn() ? `Step ${i + 1}  ${tr(s.title)}` : `第 ${i + 1} 步　${s.title}`;
+  sub.innerHTML = ""; flowRender(s.api, r, sub);
+  const it = r.interpretation, d = it ? (it[LANG === "en" ? "en" : "zh"] || it.zh) : null;
+  mathInto(li, `${tr(s.title)}：${d ? d.headline : tr("已完成")}`, { live: false });
+}));
 
 // ---------------------------------------------------------------- 把最近做过的分析存成流程
 function flowFromRecent() {

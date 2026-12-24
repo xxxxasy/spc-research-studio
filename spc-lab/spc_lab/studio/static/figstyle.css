@@ -3,12 +3,12 @@
   --fs-font:"Helvetica Neue", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --fs-tick:11px; --fs-label:11px; --fs-text:#3a3f44; --fs-text-strong:#1f2428; --fs-axis:#5a6066; --fs-axisw:.8;
   --fs-grid:#e8ebee; --fs-gridw:.8; --fs-griddash:none; --fs-plotbg:#fff; --fs-figbg:#fff; --fs-figborder:#e4e8e5;
-  --fs-figradius:8px; --fs-figshadow:none; --fs-limit:#c0392b; --fs-center:#2b6f4f; --fs-tau:#d98c2b; --fs-alarm:#c0392b;
+  --fs-figradius:8px; --fs-figshadow:none; --fs-limit:#c0392b; --fs-center:#2b6f4f; --fs-tau:#d98c2b; --fs-alarm:#c0392b; --fs-fault:#fbefe1; --fs-zone1:transparent; --fs-zone2:transparent; --fs-zoneout:transparent;
   --fs-c1:#0072B2; --fs-c2:#D55E00; --fs-c3:#009E73; --fs-c4:#E69F00; --fs-c5:#CC79A7; --fs-c6:#56B4E9; --fs-c7:#8C6D2C; --fs-c8:#4D4D4D;
 }
 /* 图里用到的语义颜色、调色板变量都改指向主题（只在图里，不影响界面） */
 svg[data-fs], .legend {
-  --bad:var(--fs-limit); --green:var(--fs-center); --orange:var(--fs-tau);
+  --bad:var(--fs-alarm); --green:var(--fs-center); --orange:var(--fs-tau);
   --c1:var(--fs-c1); --c2:var(--fs-c2); --c3:var(--fs-c3); --c4:var(--fs-c4);
   --c5:var(--fs-c5); --c6:var(--fs-c6); --c7:var(--fs-c7); --c8:var(--fs-c8);
 }
@@ -20,6 +20,7 @@ svg[data-fs] .fs-frame { fill:var(--fs-plotbg); stroke:var(--fs-axis); stroke-wi
 svg[data-fs] .fs-bg { fill:var(--fs-plotbg); }
 svg[data-fs] .fs-grid { stroke:var(--fs-grid); stroke-width:var(--fs-gridw); stroke-dasharray:var(--fs-griddash); }
 svg[data-fs] .fs-limit { stroke-width:1.15; }
+svg[data-fs] :is(.fs-limit, .fs-limit-solid) { stroke:var(--fs-limit); }   /* 控制限和报警点分两种颜色（期刊图版：蓝、朱红） */
 svg[data-fs] .fs-center { stroke-width:1.1; }
 svg[data-fs] .fs-alarm { stroke:var(--fs-plotbg); stroke-width:1; }
 svg[data-fs] .fs-series { stroke-linejoin:round; stroke-linecap:round; }
@@ -37,7 +38,7 @@ html.fs-dark .figure .ftitle { color:#e6edf3; }
 html.fs-dark .figure .ftitle .btn-small { background:#21262d; color:#c9d1d9; border-color:#30363d; }
 html.fs-dark .figure .ftitle .btn-small:hover { background:#30363d; }
 /* 图例：线段样式的色块 */
-.legend span::before { border-radius:2px; }
+.legend span::before { border-radius:0; }
 
 /* 弹出菜单（界面颜色用 tokens.css；下面 .fs-thumb-* 和 html.fs-* 是各图表样式自己的“纸面”颜色，属于图的配色） */
 .fs-pop { position:fixed; z-index:var(--z-popover); max-height:calc(100vh - 16px); overflow:auto; min-width:min(220px, calc(100vw - 16px)); max-width:min(440px, calc(100vw - 16px)); box-sizing:border-box; background:var(--surface); border:1px solid var(--border); border-radius:var(--r-md);
@@ -58,13 +59,14 @@ html.fs-dark .figure .ftitle .btn-small:hover { background:#30363d; }
 .fs-ptxt { display:flex; flex-direction:column; flex:1; min-width:0; }
 .fs-ptxt small { color:var(--text-muted); font-size:11.5px; line-height:1.35; }
 .fs-sw { display:inline-flex; gap:2px; flex:none; }
-.fs-sw i { width:9px; height:9px; border-radius:2px; display:inline-block; }
-.fs-ramp { flex:1; height:10px; border-radius:3px; }
+.fs-sw i { width:9px; height:9px; border-radius:0; display:inline-block; }
+.fs-ramp { flex:1; height:10px; border-radius:0; }
 .fs-thumb { width:38px; height:28px; border-radius:var(--r-sm); flex:none; border:1px solid var(--border-strong); position:relative; overflow:hidden; }
-.fs-thumb::after { content:""; position:absolute; left:5px; right:5px; top:13px; height:2px; border-radius:1px; transform:skewY(-14deg); }
+.fs-thumb::after { content:""; position:absolute; left:5px; right:5px; top:13px; height:2px; border-radius:0; transform:skewY(-14deg); }
+.fs-thumb-plate { background:#fff; border-color:#111; border-radius:0; } .fs-thumb-plate::after { background:#0a5aa8; }
 .fs-thumb-paper { background:#fff; } .fs-thumb-paper::after { background:#0072B2; }
-.fs-thumb-cv { background:linear-gradient(180deg,#f4f6fb,#e4e8f1); border-color:#e6e9f0; box-shadow:0 2px 6px rgba(30,40,70,.12); border-radius:9px; }
+.fs-thumb-cv { background:linear-gradient(180deg,#f4f6fb,#e4e8f1); border-color:#e6e9f0; box-shadow:0 2px 6px rgba(30,40,70,.12); border-radius:0; }
 .fs-thumb-cv::after { background:#4C72B0; }
-.fs-thumb-journal { background:#fff; border-color:#000; border-radius:1px; } .fs-thumb-journal::after { background:#000; }
+.fs-thumb-journal { background:#fff; border-color:#000; border-radius:0; } .fs-thumb-journal::after { background:#000; }
 .fs-thumb-dark { background:#161b22; border-color:#30363d; } .fs-thumb-dark::after { background:#58A6FF; }
 .fs-expbtn { white-space:nowrap; }

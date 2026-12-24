@@ -191,15 +191,15 @@ function diagStyleOnce() {
   const s = el("style", { id: "diag-style" });
   s.textContent = `
 #diagGallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px;margin:8px 0 4px;max-height:520px;overflow:auto;padding:2px}
-#diagGallery .diag-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:8px;border:1px solid var(--border);border-radius:10px;background:var(--surface);cursor:pointer;color:inherit;font:inherit;min-width:0;margin:0}
+#diagGallery .diag-card{display:flex;flex-direction:column;align-items:stretch;text-align:left;padding:8px;border:1px solid var(--border);border-radius:0;background:var(--surface);cursor:pointer;color:inherit;font:inherit;min-width:0;margin:0}
 #diagGallery .diag-card:hover{border-color:var(--accent);box-shadow:var(--shadow-2)}
-#diagGallery .diag-pic{height:104px;display:flex;align-items:center;justify-content:center;background:var(--surface-subtle);border-radius:6px;overflow:hidden}
+#diagGallery .diag-pic{height:104px;display:flex;align-items:center;justify-content:center;background:var(--surface-subtle);border-radius:0;overflow:hidden}
 #diagGallery .diag-thumb{width:100%;height:100%}
 #diagGallery .diag-name{font-weight:600;margin-top:6px;font-size:13px;color:var(--text-strong)}
 #diagGallery .diag-hint{color:var(--text-muted);line-height:1.35;margin-top:2px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .diag-themes{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
 .diag-themes select{width:auto;margin:0}
-.diag-themes .diag-sw{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:2px;border:1px solid var(--border)}
+.diag-themes .diag-sw{display:inline-block;width:12px;height:12px;border-radius:0;vertical-align:-1px;margin-right:2px;border:1px solid var(--border)}
 `;
   document.head.append(s);
 }

@@ -19,7 +19,7 @@ function healthStyle() {
 .health-mini { display:flex; gap:6px; margin-top:4px; }
 .health-mini button { padding:2px 8px; font-size:12px; }
 .health-summary { display:flex; flex-wrap:wrap; gap:10px; margin:12px 0 6px; }
-.health-pill { border:1px solid var(--line); border-radius:999px; padding:3px 12px; font-size:13px; background:var(--mint2); }
+.health-pill { border:1px solid var(--line); border-radius:0; padding:3px 12px; font-size:13px; background:var(--mint2); }
 .health-dot { display:inline-block; width:10px; height:10px; border-radius:50%; margin-right:6px; vertical-align:middle; }
 .health-ok .health-dot, .health-dot.health-ok { background:var(--good); }
 .health-warn .health-dot, .health-dot.health-warn { background:var(--warn); }
@@ -30,22 +30,22 @@ function healthStyle() {
 .health-plots { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:10px; margin-top:8px; }
 .health-plots svg { width:100%; height:auto; }
 .health-plots svg text { font-size:10px; fill:var(--text-2); }
-.health-alt { background:var(--mint2); border-radius:8px; padding:8px 12px; margin-top:8px; font-size:13px; }
+.health-alt { background:var(--mint2); border-radius:0; padding:8px 12px; margin-top:8px; font-size:13px; }
 .health-alt ul { margin:4px 0 0; padding-left:18px; }
 .health-cat { margin:14px 0 4px; font-weight:600; color:var(--dark); }
-.health-rec { border:1px solid var(--line); border-radius:8px; padding:10px 12px; margin:8px 0; background:var(--surface); }
+.health-rec { border:1px solid var(--line); border-radius:0; padding:10px 12px; margin:8px 0; background:var(--surface); }
 .health-rec.health-knn { border-color:var(--m2); background:var(--m2l); }
 .health-rec-head { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
 .health-rec-head b { color:var(--dark); }
 .health-rec-head input { width:auto; margin:0; }
-.health-badge { font-size:11px; border-radius:999px; padding:0 8px; background:var(--m0l); color:var(--m0); }
+.health-badge { font-size:11px; border-radius:0; padding:0 8px; background:var(--m0l); color:var(--m0); }
 .health-badge.health-l-rules { background:var(--m1l); color:var(--m1); }
 .health-badge.health-l-knn { background:var(--m2l); color:var(--m2); }
 .health-badge.health-p1 { background:var(--warning-bg); color:var(--warn); }
 .health-rec p { margin:6px 0; font-size:13px; }
-.health-why { font-size:12px; color:var(--accent-text); background:var(--mint); border-radius:6px; padding:6px 8px; margin-top:4px; }
+.health-why { font-size:12px; color:var(--accent-text); background:var(--mint); border-radius:0; padding:6px 8px; margin-top:4px; }
 .health-chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; align-items:center; }
-.health-chip { font-size:12px; border:1px solid var(--line); border-radius:999px; padding:1px 9px; background:var(--mint2); }
+.health-chip { font-size:12px; border:1px solid var(--line); border-radius:0; padding:1px 9px; background:var(--mint2); }
 .health-chip.health-cite { background:var(--warning-bg); border-color:var(--warning-border); cursor:help; }
 .health-chips button { padding:2px 10px; font-size:12px; }
 .health-confirm { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
@@ -54,7 +54,7 @@ function healthStyle() {
 .health-results { margin-top:12px; border-top:1px solid var(--line); padding-top:8px; }
 .health-reshead { font-size:14px; margin:0 0 4px; color:var(--dark); }
 .health-reshead .pu-close { margin-left:2px; }
-.health-aibox { white-space:pre-wrap; background:var(--m2l); border-radius:8px; padding:10px 12px; margin-top:8px; font-size:13px; }
+.health-aibox { white-space:pre-wrap; background:var(--m2l); border-radius:0; padding:10px 12px; margin-top:8px; font-size:13px; }
 @media (max-width: 900px) { .health-form { grid-template-columns:1fr 1fr; } }
 `;
   document.head.append(s);
@@ -66,13 +66,12 @@ const healthT = (o) => (o && typeof o === "object") ? (o[(typeof LANG !== "undef
 function healthAxes(svg, W, H, L, R, T, B, lo, hi, ticks = 4) {
   svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
   const Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
-  for (let k = 0; k <= ticks; k++) {
-    const v = lo + (hi - lo) * k / ticks;
+  roundTicks(lo, hi, ticks).forEach(([v, s]) => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
     const t = svgEl("text", { x: L - 4, y: Y(v) + 3, "text-anchor": "end" });
-    t.textContent = Math.abs(hi - lo) < 0.1 ? v.toFixed(3) : (Math.abs(hi - lo) < 10 ? v.toFixed(2) : v.toFixed(0));
+    t.textContent = s;
     svg.append(t);
-  }
+  });
   return Y;
 }
 
@@ -138,7 +137,7 @@ function healthHistSvg(p) {
     const pts = []; for (let k = 0; k <= 80; k++) { const x = lo + (hi - lo) * k / 80; pts.push(`${k ? "L" : "M"}${X(x).toFixed(1)},${Y(dens(x)).toFixed(1)}`); }
     svg.append(svgEl("path", { d: pts.join(""), fill: "none", stroke: "var(--c2)", "stroke-width": 1.5 }));
   }
-  [lo, (lo + hi) / 2, hi].forEach(v => { const t = svgEl("text", { x: X(v), y: H - 7, "text-anchor": "middle" }); t.textContent = fmt(v, 2); svg.append(t); });
+  roundTicks(lo, hi, 5).forEach(([v, s]) => { const t = svgEl("text", { x: X(v), y: H - 7, "text-anchor": "middle" }); t.textContent = s; svg.append(t); });
   return svg;
 }
 

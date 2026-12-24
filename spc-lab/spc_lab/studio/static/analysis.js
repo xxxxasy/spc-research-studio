@@ -144,12 +144,13 @@ function analysisRequest() {
 
 // ---------------------------------------------------------------- 画图
 function histPlot(hg, spec) {
-  const W = 760, H = 240, L = 40, R = 10, T = 14, B = 24;
+  const W = 760, H = 250, L = 24, R = 24, T = 18, B = 24;
   const xs = [...hg.edges, ...hg.grid];
   const lo = Math.min(...xs), hi = Math.max(...xs);
   const top = Math.max(...hg.counts, ...hg.within, ...hg.overall) * 1.08 || 1;
   const X = v => L + (W - L - R) * (v - lo) / (hi - lo || 1), Y = v => T + (H - T - B) * (1 - v / top);
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  if (typeof Plates !== "undefined") { if (Number.isFinite(spec.lsl) && spec.lsl > lo) Plates.zoneRect(svg, L, T, X(spec.lsl) - L, H - T - B, "zoneout"); if (Number.isFinite(spec.usl) && spec.usl < hi) Plates.zoneRect(svg, X(spec.usl), T, W - R - X(spec.usl), H - T - B, "zoneout"); }
   hg.counts.forEach((c, i) => svg.append(svgEl("rect", { x: X(hg.edges[i]) + 0.5, y: Y(c), width: Math.max(X(hg.edges[i + 1]) - X(hg.edges[i]) - 1, 0.5),
     height: Y(0) - Y(c), fill: color(0), "fill-opacity": 0.35 })));
   [["within", color(1), "none"], ["overall", color(2), "5 3"]].forEach(([k, c, dash]) => {
@@ -162,12 +163,13 @@ function histPlot(hg, spec) {
     svg.append(svgEl("line", { x1: X(v), x2: X(v), y1: T, y2: H - B, stroke: col, "stroke-dasharray": "6 3" }));
     const t = svgEl("text", { x: X(v), y: T - 2, "text-anchor": "middle" }); t.textContent = name; svg.append(t);
   });
-  [lo, (lo + hi) / 2, hi].forEach(v => { const t = svgEl("text", { x: X(v), y: H - 6, "text-anchor": "middle" }); t.textContent = fmt(v, 3); svg.append(t); });
+  roundTicks(lo, hi, 7).forEach(([v, s]) => { const t = svgEl("text", { x: X(v), y: H - 6, "text-anchor": "middle" }); t.textContent = s; svg.append(t); });
+  svg.append(svgEl("line", { x1: L, x2: W - R, y1: H - B, y2: H - B, stroke: "var(--fs-text)", "stroke-width": 1 }));
   return svg;
 }
 
 function probPlot(pl) {
-  const W = 760, H = 260, L = 44, R = 10, T = 10, B = 24;
+  const W = 760, H = 260, L = 44, R = 20, T = 10, B = 24;
   const ticks = [0.01, 0.05, 0.25, 0.5, 0.75, 0.95, 0.99];
   const qt = { 0.01: -2.326, 0.05: -1.645, 0.25: -0.674, 0.5: 0, 0.75: 0.674, 0.95: 1.645, 0.99: 2.326 };
   const qlo = Math.min(-2.5, ...pl.q), qhi = Math.max(2.5, ...pl.q);
@@ -175,12 +177,12 @@ function probPlot(pl) {
   const xlo = Math.min(...pl.x, mean + sd * qlo), xhi = Math.max(...pl.x, mean + sd * qhi);
   const X = v => L + (W - L - R) * (v - xlo) / (xhi - xlo || 1), Y = q => T + (H - T - B) * (1 - (q - qlo) / (qhi - qlo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
-  const axis = getComputedStyle(document.documentElement).getPropertyValue("--line").trim();
+  const axis = "var(--fs-grid)";   // 用变量，切深浅色时跟着变
   ticks.forEach(p => { svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(qt[p]), y2: Y(qt[p]), stroke: axis }));
     const t = svgEl("text", { x: L - 4, y: Y(qt[p]) + 4, "text-anchor": "end" }); t.textContent = `${p * 100}%`; svg.append(t); });
   svg.append(svgEl("line", { x1: X(mean + sd * qlo), y1: Y(qlo), x2: X(mean + sd * qhi), y2: Y(qhi), stroke: color(1), "stroke-width": 1.5 }));
   pl.x.forEach((v, i) => svg.append(svgEl("circle", { cx: X(v), cy: Y(pl.q[i]), r: 2.4, fill: color(0) })));
-  [xlo, (xlo + xhi) / 2, xhi].forEach(v => { const t = svgEl("text", { x: X(v), y: H - 6, "text-anchor": "middle" }); t.textContent = fmt(v, 3); svg.append(t); });
+  roundTicks(xlo, xhi, 7).forEach(([v, s]) => { const t = svgEl("text", { x: X(v), y: H - 6, "text-anchor": "middle" }); t.textContent = s; svg.append(t); });
   return svg;
 }
 

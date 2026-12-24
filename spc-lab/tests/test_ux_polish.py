@@ -15,7 +15,7 @@ from pathlib import Path
 
 STATIC = Path(__file__).resolve().parents[1] / "spc_lab" / "studio" / "static"
 HAVE_NODE = bool(shutil.which("node"))
-UI_CSS = ("console.css", "ux.css", "uxextra.css", "align.css", "canvaskit.css", "figstyle.css")
+UI_CSS = ("console.css", "ux.css", "uxextra.css", "align.css", "canvaskit.css", "figstyle.css", "plates.css")
 COLOR = re.compile(r"#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(")
 
 
@@ -163,11 +163,8 @@ class TokenFileTests(unittest.TestCase):
 
 class NoHardCodedColourTests(unittest.TestCase):
     def test_ui_css_files_use_tokens_only(self):
-        allowed = {
-            # 图表区是“纸面”，深色模式下也是白底（tests/test_ux.py 也检查这一条）
-            ("ux.css", ':root[data-theme="dark"] .figure'),
-        }
-        for f in ("console.css", "ux.css", "uxextra.css", "align.css", "canvaskit.css"):
+        allowed = set()
+        for f in ("console.css", "ux.css", "uxextra.css", "align.css", "canvaskit.css", "plates.css"):
             css = strip_comments(read(f))
             css = re.sub(r'url\("data:[^"]*"\)', "url()", css)          # 内嵌 SVG（下拉箭头、折叠箭头的遮罩）
             for sel, body in re.findall(r"([^{}]+)\{([^{}]*)\}", css):

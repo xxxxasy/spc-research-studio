@@ -20,7 +20,9 @@ const XPL_CLASS = {
 };
 const XPL_PAL = ["#0072B2", "#E69F00", "#009E73", "#CC79A7", "#56B4E9", "#D55E00", "#F0E442", "#000000",
   "#999999", "#8C564B", "#17BECF", "#BCBD22", "#7F7F7F", "#E377C2", "#1F77B4", "#2CA02C", "#9467BD", "#FF7F0E", "#AEC7E8", "#98DF8A"];
-const xplColor = (j) => XPL_PAL[j % XPL_PAL.length];
+const xplColor = (j) => (typeof FigStyle !== "undefined" && j < 7 ? FigStyle.color(j + 1) : XPL_PAL[j % XPL_PAL.length]);   // 前 7 个变量用当前图表样式的配色
+// 小图（条形、热图）不拉满整行，字和旁边的图一样大
+const xplSmall = (svg, w) => { svg.style.maxWidth = w + "px"; return svg; };
 
 function xplStyle() {
   if (document.getElementById("xplStyle")) return;
@@ -29,12 +31,12 @@ function xplStyle() {
   .xpl-row{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:flex-end;margin:6px 0}
   .xpl-row label{display:flex;flex-direction:column;font-size:12.5px;gap:3px;min-width:120px}
   .xpl-row input[type=number]{width:110px}
-  .xpl-badge{display:inline-block;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:600;margin-right:6px}
+  .xpl-badge{display:inline-block;padding:2px 9px;border-radius:0;font-size:12px;font-weight:600;margin-right:6px}
   .xpl-badge.ok{background:var(--success-bg);color:var(--success-text)}.xpl-badge.warn{background:var(--warning-bg);color:var(--warning-text)}
-  .xpl-tag{font-size:11px;padding:1px 6px;border-radius:8px;margin-left:6px;border:1px solid currentColor}
+  .xpl-tag{font-size:11px;padding:1px 6px;border-radius:0;margin-left:6px;border:1px solid currentColor}
   .xpl-tag.exact{color:var(--success-text)}.xpl-tag.approx{color:var(--warning-text)}
   .xpl-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;margin:4px 0}
-  .xpl-legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:2px;background:var(--sw)}
+  .xpl-legend span::before{content:"";display:inline-block;width:10px;height:10px;margin-right:4px;border-radius:0;background:var(--sw)}
   .xpl-vars{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:12.5px}
   .xpl-vars label{flex-direction:row;min-width:0;align-items:center;gap:3px}
   .xpl-out svg{width:100%;height:auto;display:block}
@@ -234,11 +236,10 @@ function xplStacked(C, names, { height = 220, markers = [], tau, residual } = {}
   const X = i => L + (W - L - R) * (n === 1 ? 0 : i / (n - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
-  for (let k = 0; k <= 4; k++) {
-    const v = lo + (hi - lo) * k / 4;
+  roundTicks(lo, hi, 4).forEach(([v, s]) => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
-    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = v.toFixed(Math.abs(hi - lo) < 1 ? 2 : 1); svg.append(t);
-  }
+    const t = svgEl("text", { x: L - 5, y: Y(v) + 4, "text-anchor": "end" }); t.textContent = s; svg.append(t);
+  });
   if (tau && tau <= n) svg.append(svgEl("line", { x1: X(tau - 1), x2: X(tau - 1), y1: T, y2: H - B, stroke: "var(--orange)", "stroke-dasharray": "4 3" }));
   const series = names.map((_, j) => C.map(r => r[j] || 0));
   if (residual && residual.some(v => Math.abs(v) > 1e-9)) series.push(residual);
@@ -296,7 +297,7 @@ function xplHeat(M, names, { title } = {}) {
     for (let k = 0; k < p; k++) {
       const v = M[i][k] || 0, a = Math.abs(v) / mx;
       const r = svgEl("rect", { x: L + k * cell, y: T + i * cell, width: cell - 1, height: cell - 1,
-        fill: i === k ? "#f1f1f1" : `rgba(0,114,178,${(0.06 + 0.94 * a).toFixed(3)})` });
+        fill: i === k ? "#f1f1f1" : `rgba(10,90,168,${(0.06 + 0.84 * a).toFixed(3)})` });
       const tt = svgEl("title"); tt.textContent = `${names[i]} ← ${names[k]}: ${fmt(v, 3)}`; r.append(tt); svg.append(r);
       if (cell >= 28 && i !== k) {
         const vt = svgEl("text", { x: L + k * cell + cell / 2, y: T + i * cell + cell / 2 + 4, "text-anchor": "middle", fill: a > 0.55 ? "#fff" : "#333", "font-size": "10" });
@@ -343,11 +344,11 @@ async function xplDecompose() {
     head.append(el("b", {}, XPL_T(r.label || r.method)), el("span", { class: "xpl-tag " + (r.exact ? "exact" : "approx") }, XPL_T(r.exact ? "精确" : "近似")));
     if (r.check) head.append(document.createTextNode(" " + XPL_T(r.check.verdict)));
     out.append(head);
-    out.append(el("h3", {}, XPL_T("统计量与控制限")), linePlot(r.stat, { h: r.h, tau, markers: idx, color: "var(--c1, #0072B2)" }),
+    out.append(figure(XPL_T("统计量与控制限"), linePlot(r.stat, { h: r.h, tau, markers: idx, color: "var(--c1, #0072B2)" })),
       el("p", { class: "xpl-note" }, XPL_T(r.h_note)));
     const hasRes = r.residual.some(v => Math.abs(v) > 1e-6 * Math.max(1, ...r.stat.map(Math.abs)));
-    out.append(el("h3", {}, XPL_T("每个变量的贡献随时间的变化（堆叠，加起来 = 统计量 − 在控基准）")),
-      xplStacked(r.contrib, r.names, { tau, markers: idx, residual: hasRes ? r.residual : null }), xplLegend(r.names, hasRes));
+    out.append(figure(XPL_T("每个变量的贡献随时间的变化（堆叠，加起来 = 统计量 − 在控基准）"),
+      xplStacked(r.contrib, r.names, { tau, markers: idx, residual: hasRes ? r.residual : null })), xplLegend(r.names, hasRes));
     const notes = [];
     if (r.exact) notes.push(XPL_T("各变量贡献加起来正好等于统计量减去在控基准（最大差 ") + fmt(r.max_residual, 6) + XPL_T("，只是浮点误差）。"));
     else if (r.se) notes.push(XPL_T("Shapley 值用随机排列抽样估计（") + r.n_perm + XPL_T(" 个排列），表里给出标准误；加起来仍等于统计量。"));
@@ -357,7 +358,7 @@ async function xplDecompose() {
     notes.forEach(t => out.append(el("p", { class: "xpl-note" }, t)));
     out.append(el("h3", {}, XPL_T("报警点上的分解")));
     out.append(xplAlarmPicker(r.at_alarm, r.names, (a, area) => {
-      area.append(xplBars(a.contrib, r.names));
+      area.append(figure(XPL_T("各变量的贡献"), xplSmall(xplBars(a.contrib, r.names), 560)));
       const rows = r.names.map((nm, j) => [nm, a.contrib[j], a.share ? a.share[j] : null]
         .concat(r.se ? [r.se[a.index][j]] : []));
       area.append(table([XPL_T("变量"), XPL_T("贡献"), XPL_T("占比")].concat(r.se ? [XPL_T("标准误")] : []), rows, { left: 1, digits: 3 }));
@@ -388,24 +389,24 @@ async function xplModel() {
       (ep !== undefined ? XPL_T("实际训练 ") + ep + XPL_T(" 轮；") : "") + XPL_T(r.h_note) + "。"));
     const w = r.weights, grid = el("div", { class: "xpl-grid2" });
     if (w.kind === "group_norms") {
-      const g = el("div"); g.append(el("h3", {}, XPL_T("编码器的输入权重范数（组 Lasso）")),
-        xplBars(w.input_norm, r.names, { signed: false, mark: w.input_norm.map(v => v < 1e-6) }));
+      const g = el("div"); g.append(figure(XPL_T("编码器的输入权重范数（组 Lasso）"),
+        xplSmall(xplBars(w.input_norm, r.names, { signed: false, mark: w.input_norm.map(v => v < 1e-6) }), 560)));
       if (w.pruned && w.pruned.length) g.append(el("p", { class: "xpl-note" }, XPL_T("被剪掉的变量：") + w.pruned.join("、")));
       grid.append(g);
     } else {
-      const g1 = el("div"); g1.append(el("h3", {}, XPL_T("平均注意力（第 j 行：预测 xⱼ 时分给其他变量的权重）")), xplHeat(w.attention, r.names));
-      const g2 = el("div"); g2.append(el("h3", {}, XPL_T("有效系数 |aⱼₖ·βⱼₖ| 的平均")), xplHeat(w.effective, r.names));
+      const g1 = el("div"); g1.append(figure(XPL_T("平均注意力（第 j 行：预测 xⱼ 时分给其他变量的权重）"), xplSmall(xplHeat(w.attention, r.names), 360)));
+      const g2 = el("div"); g2.append(figure(XPL_T("有效系数 |aⱼₖ·βⱼₖ| 的平均"), xplSmall(xplHeat(w.effective, r.names), 360)));
       grid.append(g1, g2);
     }
     out.append(grid);
-    out.append(el("h3", {}, XPL_T("统计量与控制限")), linePlot(r.stat, { h: r.h, tau, markers: idx, color: "var(--c1, #0072B2)" }));
-    out.append(el("h3", {}, XPL_T("每个变量的贡献随时间的变化（精确可加）")), xplStacked(r.contrib, r.names, { tau, markers: idx }), xplLegend(r.names, false));
+    out.append(figure(XPL_T("统计量与控制限"), linePlot(r.stat, { h: r.h, tau, markers: idx, color: "var(--c1, #0072B2)" })));
+    out.append(figure(XPL_T("每个变量的贡献随时间的变化（精确可加）"), xplStacked(r.contrib, r.names, { tau, markers: idx })), xplLegend(r.names, false));
     out.append(el("h3", {}, XPL_T("报警点上的解释")));
     out.append(xplAlarmPicker(r.at_alarm, r.names, (a, area) => {
       const g = el("div", { class: "xpl-grid2" });
-      const c = el("div"); c.append(el("div", { class: "small" }, XPL_T("各变量的贡献")), xplBars(a.contrib, r.names, { signed: false }));
+      const c = el("div"); c.append(figure(XPL_T("各变量的贡献"), xplSmall(xplBars(a.contrib, r.names, { signed: false }), 560)));
       g.append(c);
-      if (a.attention) { const h = el("div"); h.append(el("div", { class: "small" }, XPL_T("这一时刻的注意力")), xplHeat(a.attention, r.names)); g.append(h); }
+      if (a.attention) { const h = el("div"); h.append(figure(XPL_T("这一时刻的注意力"), xplSmall(xplHeat(a.attention, r.names), 360))); g.append(h); }
       area.append(g);
     }));
     (r.notes || []).forEach(t => out.append(el("p", { class: "xpl-note" }, XPL_T(t))));
@@ -455,7 +456,7 @@ async function xplStatline() {
     { const dn = xplDroppedNote(r); if (dn) out.append(dn); }
     const tau = r.data && r.data.source === "sim" ? r.data.tau : undefined;
     const idx = r.alarms.map(t => r.t.indexOf(t) + 1).filter(i => i > 0);
-    out.append(el("h3", {}, XPL_T("统计量与控制限")), linePlot(r.stat, { h: r.h, tau, markers: idx, color: "var(--c1, #0072B2)" }),
+    out.append(figure(XPL_T("统计量与控制限"), linePlot(r.stat, { h: r.h, tau, markers: idx, color: "var(--c1, #0072B2)" })),
       el("p", { class: "xpl-note" }, XPL_T(r.h_note)));
     out.append(el("h3", {}, XPL_T("报警时的诊断")));
     if (!r.events.length) out.append(el("p", { class: "xpl-note" }, XPL_T("这条路径上没有报警。")));

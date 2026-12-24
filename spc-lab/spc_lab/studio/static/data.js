@@ -242,7 +242,7 @@ function simDsInit() {
 function dpGenStyle() {
   if (typeof document === "undefined" || document.getElementById("dpGenStyle")) return;
   document.head.append(el("style", { id: "dpGenStyle" },
-    ".dp-gensettings{margin:8px 0;padding:6px 10px;border-radius:6px;font-size:13px;border:1px solid var(--line)}"
+    ".dp-gensettings{margin:8px 0;padding:6px 10px;border-radius:0;font-size:13px;border:1px solid var(--line)}"
     + ".dp-gensettings ul{margin:4px 0 0 18px;padding:0}"
     + ".dp-gensettings.warn{background:var(--warning-bg);border-color:var(--warning-border)}.dp-gensettings.ok{background:var(--success-bg);border-color:var(--success-border)}"));
 }
@@ -342,7 +342,7 @@ function dpImportNotice(d, lib) {
 function dpSaveNoteStyle() {
   if (typeof document === "undefined" || document.getElementById("dpSaveNoteStyle")) return;
   document.head.append(el("style", { id: "dpSaveNoteStyle" },
-    ".dp-savenote{margin:6px 0;padding:6px 10px;border-radius:6px;font-size:13px}"
+    ".dp-savenote{margin:6px 0;padding:6px 10px;border-radius:0;font-size:13px}"
     + ".dp-savenote.warn{background:var(--warning-bg);border:1px solid var(--warning-border)}"
     + ".dp-savenote.ok{background:var(--success-bg);border:1px solid var(--success-border)}"));
 }
@@ -703,3 +703,11 @@ dpInitAutoSave();
 simDsInit();
 document.addEventListener("pageshown", ev => { if (ev.detail.name === "data") renderCatalog(); });
 onDatasets(() => { if (DP_CATALOG) dpRender(); });
+
+// 换语言：已经画出来的数据列表、内置数据卡片、生成参数和保存说明用新语言重画
+document.addEventListener("langchange", () => {
+  if (typeof DATASETS !== "undefined" && $("dsList")) renderDatasetList(DATASETS);
+  if ($("simDsSettings")) simDsRefresh();
+  dpRender();
+  if (typeof libRender === "function" && $("libNote")) libRender();
+});

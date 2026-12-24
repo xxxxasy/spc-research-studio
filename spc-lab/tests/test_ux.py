@@ -90,8 +90,9 @@ class UxStaticTests(unittest.TestCase):
         ux, css = read("ux.js"), read("ux.css")
         assert "spc-theme" in ux and "data-theme" in ux or "dataset.theme" in ux
         assert ':root[data-theme="dark"]' in css
-        # 深色模式下图表仍是白底“纸面”
-        assert re.search(r':root\[data-theme="dark"\] \.figure \{ background:#fff', css)
+        # 深色模式：画布类的图、以及除“期刊图版”以外的图表样式仍是白底“纸面”；期刊图版在深色页面上换深底，导出仍是白底（figstyle.js）
+        assert re.search(r':root\[data-theme="dark"\]:not\(\.fs-plate\) \.figure, [^{]*:not\(\[data-fs\]\)\) \{ background:var\(--surface-paper\)', css)
+        assert 'if (dark) { root.dataset.theme = "light"; applyVars(); }' in (STATIC / "figstyle.js").read_text(encoding="utf-8")
 
 
     def test_reduced_motion_guard(self):

@@ -152,7 +152,7 @@
     box.append(mk("h3", { style: "margin:0 0 var(--sp1);font-size:15px" }, t("请保存恢复密钥（只显示这一次）", "Save your recovery key (shown only once)")));
     box.append(mk("p", { class: "msg" }, t("忘记密码时用它重设密码。密码和恢复密钥都丢了，加密的数据就无法恢复。请抄下来或存进密码管理器，不要和电脑放在一起。",
       "Use it to reset a forgotten password. If both are lost, encrypted data cannot be recovered. Write it down or keep it in a password manager, not on this computer.")));
-    box.append(mk("pre", { style: "white-space:pre-wrap;word-break:break-all;background:var(--mint2);border:1px dashed var(--green);border-radius:8px;padding:var(--sp3);user-select:all;font-size:14px" }, key));
+    box.append(mk("pre", { style: "white-space:pre-wrap;word-break:break-all;background:var(--mint2);border:1px dashed var(--green);border-radius:0;padding:var(--sp3);user-select:all;font-size:14px" }, key));
     const copy = mk("button", { class: "btn-small", type: "button" }, t("复制", "Copy"));
     box.append(copy);
     const m = msgEl(box);

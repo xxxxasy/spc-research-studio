@@ -69,7 +69,7 @@
     s.textContent = `
 .sv-gal{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin:8px 0 4px}
 .sv-fbtn{display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 4px 5px;font-size:11.5px;line-height:1.25;
-  border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink);cursor:pointer;text-align:center}
+  border:1px solid var(--line);border-radius:0;background:var(--surface);color:var(--ink);cursor:pointer;text-align:center}
 .sv-fbtn svg{width:100%;height:30px}
 .sv-fbtn:hover{border-color:var(--green2)}
 .sv-fbtn.on{border-color:var(--green);background:var(--mint2);box-shadow:0 0 0 1px var(--green) inset}
@@ -78,7 +78,7 @@
 @media (max-width:1099px){.sv-wrap{grid-template-columns:1fr}}
 .sv-list{display:flex;flex-direction:column;gap:4px;max-height:760px;overflow:auto;padding-right:2px}
 .sv-grp{font-size:12px;color:var(--muted);margin:8px 2px 2px}
-.sv-card{display:flex;gap:8px;align-items:center;text-align:left;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);cursor:pointer;font-size:13px}
+.sv-card{display:flex;gap:8px;align-items:center;text-align:left;padding:5px 8px;border:1px solid var(--line);border-radius:0;background:var(--surface);cursor:pointer;font-size:13px}
 .sv-card svg{width:54px;height:34px;flex:none}
 .sv-card.on{border-color:var(--green);background:var(--mint2);box-shadow:0 0 0 1px var(--green) inset}
 .sv-card small{display:block;color:var(--muted);font-size:11px}
@@ -88,7 +88,7 @@
 .sv-row>div{flex:1 1 120px;min-width:110px}
 .sv-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px}
 .sv-note{font-size:12px;color:var(--muted);margin:2px 0 6px}
-.sv-box{border:1px dashed var(--line);border-radius:8px;padding:6px 10px;margin:8px 0}
+.sv-box{border:1px dashed var(--line);border-radius:0;padding:6px 10px;margin:8px 0}
 .sv-box>summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--dark)}
 .sv-cap{font-size:12px;color:var(--muted);margin:2px 0 8px;line-height:1.55}
 .sv-ed{display:flex;flex-direction:column;gap:6px;margin:6px 0 4px}
@@ -97,8 +97,8 @@
 .sv-edrow input[type=number]{width:92px}
 .sv-edrow select{width:auto;min-width:64px}
 .sv-edrow .lab{min-width:150px}
-.sv-eq{font-size:13px;padding:5px 9px;background:var(--mint2);border-radius:6px;overflow-x:auto;line-height:1.7}
-.sv-tag{display:inline-block;font-size:11px;font-weight:600;padding:0 7px;margin-left:8px;border-radius:9px;background:var(--warning-bg);color:var(--warning-text)}
+.sv-eq{font-size:13px;padding:5px 9px;background:var(--mint2);border-radius:0;overflow-x:auto;line-height:1.7}
+.sv-tag{display:inline-block;font-size:11px;font-weight:600;padding:0 7px;margin-left:8px;border-radius:0;background:var(--warning-bg);color:var(--warning-text)}
 .sv-tag[hidden]{display:none}
 svg .sv-hot{cursor:pointer}
 svg .sv-hot:hover{opacity:.7}
@@ -553,8 +553,8 @@ svg .sv-hot:hover{opacity:.7}
                                                     : "灰色细虚线是同一随机种子下的无故障路径，两条线的差就是故障本身。");
     if (s.total_vars && s.total_vars > (s.vars || []).length) leg.push(en() ? `${s.total_vars} variables in total; showing the affected ones and the first few unaffected (${(s.vars || []).length}).`
                                                                           : `共 ${s.total_vars} 个变量，这里画受影响的和前几个未受影响的 ${(s.vars || []).length} 个。`);
-    if (Object.values(s.onset || {}).some(v => s.tau && v !== s.tau)) leg.push(en() ? "The thin red dashed line marks when that variable starts to be affected (sequential or causal delay)."
-                                                                                    : "红色细虚线标出该变量开始受影响的时刻（依次传播或因果传播的滞后）。");
+    if (Object.values(s.onset || {}).some(v => s.tau && v !== s.tau)) leg.push(en() ? "The thin dashed line marks when that variable starts to be affected (sequential or causal delay)."
+                                                                                    : "细虚线标出该变量开始受影响的时刻（依次传播或因果传播的滞后）。");
     if (leg.length) box.append(cap(leg, "sv-note"));
     return box;
   }
@@ -882,7 +882,7 @@ svg .sv-hot:hover{opacity:.7}
     if (ST.customKey !== s.key) { ST.custom = null; ST.customKey = null; }
     main.append(el("h3", { style: "margin:0 0 var(--sp1)" }, sName(s)));
     main.append(mhtml(el("p", { class: "small", style: "margin:0 0 var(--sp1)", "data-noi18n": "" }), en() ? s.desc_en : s.desc_zh));
-    if (s.charts_zh) main.append(el("p", { class: "small", style: "margin:0" }, "常配合的控制图：" + s.charts_zh));
+    if (s.charts_zh) main.append(el("p", { class: "small", style: "margin:0" }, en() ? "Often used with: " + (s.charts_en || s.charts_zh) : "常配合的控制图：" + s.charts_zh));
     const refs = el("ul", { class: "sv-refs" }); s.refs.forEach(r => refs.append(el("li", {}, r.text)));
     main.append(el("div", { class: "small", style: "margin-top:var(--sp2)" }, "出处："), refs);
     if (s.key === "causal_sem" || s.key === "te_like") {
@@ -905,7 +905,7 @@ svg .sv-hot:hover{opacity:.7}
     const types = ["none", ...s.faults];
     const fsel = el("select", { id: "sv_ftype", "aria-label": "故障类型" });
     types.forEach(t => fsel.append(el("option", { value: t }, fName(t))));
-    const gal = faultGallery(types.map(t => ({ type: t, name: fName(t), tip: (CAT.faults[t] || {}).hint_zh || "" })), s.default_fault.type, (t) => { fsel.value = t; buildFaultParams(); schedule(); });
+    const gal = faultGallery(types.map(t => ({ type: t, name: fName(t), tip: (CAT.faults[t] || {})[en() ? "hint_en" : "hint_zh"] || "" })), s.default_fault.type, (t) => { fsel.value = t; buildFaultParams(); schedule(); });
     fsel.value = s.default_fault.type;
     fsel.onchange = () => { gal.set(fsel.value); buildFaultParams(); schedule(); };
     const fparams = el("div", { class: "sv-row" }), fhint = el("p", { class: "sv-note", "data-noi18n": "" });
@@ -917,7 +917,7 @@ svg .sv-hot:hover{opacity:.7}
     function buildFaultParams() {
       fparams.innerHTML = ""; Object.keys(fin).forEach(k => delete fin[k]);
       const t = fsel.value, meta = CAT.faults[t];
-      mhtml(fhint, meta ? meta.hint_zh : "无故障：生成在控数据。");
+      mhtml(fhint, meta ? (en() ? meta.hint_en : meta.hint_zh) : "无故障：生成在控数据。");
       if (!meta) return;
       const df = s.default_fault.type === t ? s.default_fault : {};
       meta.params.forEach(p => {
@@ -987,7 +987,7 @@ svg .sv-hot:hover{opacity:.7}
       try {
         const r = await post("/api/structures/preview", readReq(200));
         if (my !== ST.seq) return;
-        prevMsg.className = "msg"; mhtml(prevMsg, (r.warnings || []).length ? "⚠ " + r.warnings.join("；") : `故障：${r.fault_desc}`);
+        prevMsg.className = "msg"; mhtml(prevMsg, (r.warnings || []).length ? "⚠ " + r.warnings.join("；") : en() ? `Fault: ${r.fault_desc_en || r.fault_desc}` : `故障：${r.fault_desc}`);
         if (fin.root && fin.root.fill && r.viz && r.viz.nodes) { const keep = fin.root.value; fin.root.fill(r.viz.nodes); if (r.viz.nodes.includes(keep)) fin.root.value = keep; }
         editor.refresh(r.viz); editor.clearError();
         vizOut.innerHTML = ""; vizOut.append(vizFigure(r.viz, "结构图示", { onPair: editor.onPair, onCoef: editor.onCoef }));

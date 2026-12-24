@@ -379,18 +379,20 @@ function prettyJSON(v) {
   return s.length > 6000 ? s.slice(0, 6000) + "\n…" : s;
 }
 
+// AI 调用过的控制台功能：一行一步，点开看输入和计算结果
 function renderSteps(steps) {
-  const det = el("details", { class: "steps" });
-  const bad = steps.filter(s => !s.ok).length;
-  det.append(el("summary", {}, `调用了 ${steps.length} 次控制台功能` + (bad ? `（其中 ${bad} 次出错）` : "") + "：点开查看输入和计算结果"));
+  const box = el("div", { class: "steps" });
+  const bad = steps.filter(s => !s.ok).length, en = typeof LANG !== "undefined" && LANG === "en";
+  box.append(el("p", { class: "stepshead" }, en ? `Called console functions ${steps.length} time(s)` + (bad ? ` (${bad} failed)` : "") + ": open a line to see its input and result"
+    : `调用了 ${steps.length} 次控制台功能` + (bad ? `（其中 ${bad} 次出错）` : "") + "：点开查看输入和计算结果"));
   steps.forEach((s, i) => {
-    const box = el("div", { class: "step" });
-    box.append(el("b", {}, `${i + 1}. ${s.title}`), el("span", { class: s.ok ? "small" : "small off_target" }, s.ok ? "" : "（出错）"));
-    box.append(el("div", { class: "small" }, "输入"), el("pre", {}, prettyJSON(s.input)));
-    box.append(el("div", { class: "small" }, "结果"), el("pre", {}, prettyJSON(s.result)));
-    det.append(box);
+    const det = el("details", { class: "step" + (s.ok ? "" : " bad") }), sum = el("summary");
+    sum.append(el("span", { class: "stepno" }, String(i + 1)), el("b", {}, tr(s.title)), el("span", { class: "stepst" }, s.ok ? (en ? "done" : "已算完") : (en ? "failed" : "出错")));
+    det.append(sum, el("div", { class: "small" }, en ? "Input" : "输入"), el("pre", {}, prettyJSON(s.input)),
+      el("div", { class: "small" }, en ? "Result" : "结果"), el("pre", {}, prettyJSON(s.result)));
+    box.append(det);
   });
-  return det;
+  return box;
 }
 
 function addBubble(cls, text) {

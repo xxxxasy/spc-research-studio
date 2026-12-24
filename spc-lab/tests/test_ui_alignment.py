@@ -50,7 +50,7 @@ def injected_css():
     return "\n".join(parts)
 
 
-ALL_CSS = lambda: "\n".join(read(f) for f in ("console.css", "figstyle.css", "canvaskit.css", "uxextra.css", "ux.css", "align.css")) + "\n" + injected_css()
+ALL_CSS = lambda: "\n".join(read(f) for f in ("console.css", "figstyle.css", "canvaskit.css", "uxextra.css", "ux.css", "align.css", "plates.css")) + "\n" + injected_css()
 
 
 def run_node(code):
@@ -91,7 +91,7 @@ class IconButtonTests(unittest.TestCase):
 
     def test_align_css_is_loaded_last(self):
         links = re.findall(r'<link rel="stylesheet" href="/static/([\w.]+)">', read("index.html"))
-        self.assertEqual(links[-2:], ["ux.css", "align.css"])
+        self.assertEqual(links[-3:], ["ux.css", "align.css", "plates.css"])   # plates.css：期刊图版的版式，盖在最上面
 
     def test_iconbtn_is_a_centred_square(self):
         rules = dict(css_rules(read("align.css")))

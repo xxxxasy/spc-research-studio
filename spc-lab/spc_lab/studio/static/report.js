@@ -316,7 +316,7 @@ async function repDocx() {
     for (const it of REPORT.items) {
       const blocks = [];
       for (const b of it.blocks) {
-        if (b.type === "figure") blocks.push({ type: "figure", title: b.title, png: bytesToB64(await svgPng(b.svg)), width_cm: repWidth() });
+        if (b.type === "figure") blocks.push({ type: "figure", title: b.title, png: bytesToB64(await svgPng(b.svg)), width_cm: +(repWidth() * repFigShare(b.svg)).toFixed(1) });
         else blocks.push(b);
       }
       items.push({ title: it.title, page: it.page, time: it.time, note: it.note, blocks, config: it.config });
@@ -377,6 +377,11 @@ async function repPolish() {
     msg.textContent = r.note || tr("以下由 AI 根据草稿改写，请逐个核对数字。");
   } catch (e) { fail(btn, msg, e); }
 }
+// 半栏的小图（图版里的 c、d）在报告里按原来的比例放，不拉满整行
+function repFigShare(svg) {
+  const m = /viewBox="[\d.-]+[ ,]+[\d.-]+[ ,]+([\d.]+)/.exec(svg || ""), w = m ? +m[1] : 0;
+  return w > 0 && w < 640 ? Math.max(0.5, w / 800) : 1;
+}
 function reportHtml() {
   const m = repMeta();
   let nf = 0, nt = 0;
@@ -400,7 +405,8 @@ function reportHtml() {
         parts.push(`<p class="cap">${T} ${nt}${b.title ? "　" + escHtml(b.title) : ""}</p><table>${head}${b.rows.map(r => `<tr>${r.map(c => `<td>${escHtml(c)}</td>`).join("")}</tr>`).join("")}</table>`);
       } else if (b.type === "figure") {
         nf++;
-        parts.push(`<div class="fig">${svgClean(b.svg)}<p class="cap">${F} ${nf}${b.title ? "　" + escHtml(b.title) : ""}</p></div>`);
+        const sh = repFigShare(b.svg);
+        parts.push(`<div class="fig"${sh < 1 ? ` style="width:${Math.round(sh * 100)}%;margin-left:auto;margin-right:auto"` : ""}>${svgClean(b.svg)}<p class="cap">${F} ${nf}${b.title ? "　" + escHtml(b.title) : ""}</p></div>`);
       }
     });
   });
@@ -409,14 +415,14 @@ function reportHtml() {
     if (cfg) parts.push(`<h2>${LANG === "en" ? "Appendix: settings (for reproduction)" : "附录：计算设置（用于复现）"}</h2>${cfg}`);
   }
   const css = `@page{size:A4;margin:18mm 16mm}body{font-family:"Times New Roman","Songti SC",SimSun,serif;color:#222;max-width:820px;margin:24px auto;line-height:1.55;font-size:14px}
-h1.title{text-align:center;font-family:Arial,"PingFang SC","Heiti SC",sans-serif;color:#1f3a2e}h2,h3{font-family:Arial,"PingFang SC","Heiti SC",sans-serif;color:#1f3a2e;page-break-after:avoid}
-h2{font-size:18px;margin-top:28px}h3{font-size:15px}.meta{color:#6b776f;font-size:12px;text-align:left}h1+.meta{text-align:center}
-.insight{background:#f3f7f4;border-left:4px solid #3c6e8f;padding:8px 12px;margin:8px 0;page-break-inside:avoid}.insight.good{border-color:#2f7d4f}.insight.warn{border-color:#a86a12}.insight.bad{border-color:#b23b3b}
-.insight h4{margin:6px 0 2px;font-size:13px;color:#4a564f}.insight ul{margin:0;padding-left:20px}.insight li.y::marker{content:"✓ ";color:#2f7d4f}.insight li.n::marker{content:"✗ ";color:#b23b3b}
-table{border-collapse:collapse;width:100%;font-size:12px;margin:4px 0 14px;page-break-inside:auto}th,td{border:1px solid #bfc7c2;padding:3px 6px;text-align:center}th{background:#e8efea}td:first-child,th:first-child{text-align:left}
-.fig{text-align:center;page-break-inside:avoid;margin:10px 0}.fig svg{width:100%;height:auto}.cap{font-size:12px;color:#4a564f;text-align:center;margin:2px 0 12px}
+h1.title{text-align:center;font-size:26px;line-height:1.3;color:#111;border-bottom:3px solid #111;padding-bottom:12px}h2,h3{font-family:Arial,"PingFang SC","Heiti SC",sans-serif;color:#111;page-break-after:avoid}h2{border-top:1px solid #111;padding-top:8px}
+h2{font-size:18px;margin-top:28px}h3{font-size:15px}.meta{color:#555;font-size:12px;text-align:left}h1+.meta{text-align:center}
+.insight{border-top:1px solid #111;border-bottom:1px solid #bbb;padding:8px 0;margin:8px 0;page-break-inside:avoid}
+.insight h4{margin:6px 0 2px;font-size:13px;color:#333}.insight ul{margin:0;padding-left:20px}.insight li.y::marker{content:"✓ ";color:#1d6b4c}.insight li.n::marker{content:"✗ ";color:#c02a12}
+table{border-collapse:collapse;width:100%;font-size:12px;margin:4px 0 14px;page-break-inside:auto}table{border-top:2px solid #111;border-bottom:2px solid #111}th,td{border:0;border-bottom:1px solid #ddd;padding:4px 6px;text-align:center}th{border-bottom:1px solid #111}td:first-child,th:first-child{text-align:left}
+.fig{text-align:center;page-break-inside:avoid;margin:10px 0}.fig svg{width:100%;height:auto}.cap{font-size:12px;color:#333;text-align:center;margin:2px 0 12px}
 pre{white-space:pre-wrap;word-break:break-all;font-size:10px;background:#f6f6f6;padding:6px}.cfgt{font-weight:bold;font-size:12px;margin:8px 0 2px}
-.foot{color:#8a948e;font-size:11px;font-style:italic;margin-top:30px}.mt{font-family:"Times New Roman",serif;white-space:nowrap}.mt sub,.mt sup{font-size:.72em;line-height:0}.mt-bar{text-decoration:overline}@media print{.noprint{display:none}body{margin:0}}`;
+.foot{color:#777;font-size:11px;font-style:italic;margin-top:30px}.mt{font-family:"Times New Roman",serif;white-space:nowrap}.mt sub,.mt sup{font-size:.72em;line-height:0}.mt-bar{text-decoration:overline}@media print{.noprint{display:none}body{margin:0}}`;
   const foot = LANG === "en" ? "Generated by SPC Lab console. Automatic interpretations follow fixed rules applied to the results." : "本报告由 SPC 科研控制台生成；智能解读按计算结果套用固定规则得出，供参考。";
   const tip = LANG === "en" ? "In the print dialog choose “Save as PDF”." : "在打印窗口里选“存储为 PDF”即可得到 PDF 文件。";
   return `<!DOCTYPE html><html lang="${LANG === "en" ? "en" : "zh-CN"}"><head><meta charset="utf-8">${typeof PREVIEW_CSP_META !== "undefined" ? PREVIEW_CSP_META : ""}<title>${escHtml(m.title)}</title><style>${css}</style></head><body>

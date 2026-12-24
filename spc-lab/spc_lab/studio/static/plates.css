@@ -1,0 +1,343 @@
+/* plates.css：期刊图版的版式（最后加载）。
+   白底、黑墨、方角；分层只靠线：页头 3px 粗线，图注和分栏 1px 细线。蓝色只用于控制限和链接，朱红只用于报警和当前页。
+   大标题用衬线体，正文用无衬线。颜色都来自 tokens.css；图里面的颜色来自 figstyle.js 的“期刊图版”。 */
+
+/* ---------------------------------------------------------------- 侧栏：文字目录 */
+.sidebar { background:var(--surface); border-right:1px solid var(--rule); padding:18px 22px 14px; }
+.brand { padding:2px 0 16px; border-radius:0; }
+.brandmark { display:none; }
+.brand b { font-family:var(--font-serif); font-size:19px; line-height:1.25; font-weight:700; }
+.brand small { font-size:12px; margin-top:3px; }
+.nav { gap:0; }
+.nav > button, .nav .modhead { min-height:40px; padding:9px 0; font-size:15px; font-weight:var(--fw-regular); letter-spacing:0; color:var(--text); border-top:1px solid var(--border); border-radius:0; }
+.nav > button:hover, .nav .modhead:hover { background:none; color:var(--text-link); }
+.nav > button.on { background:none; font-weight:var(--fw-bold); color:var(--text-strong); }
+.nav > button .ico, .nav .modhead > .modnum, .nav .modbody button > .ico { display:none; }
+.navmod { margin-top:0; }
+.navmod.cur > .modhead { background:none; color:var(--text-strong); font-weight:var(--fw-bold); }
+.modbody, .navmod.cur .modbody { margin:0; padding:0 0 10px 14px; border-left:0; gap:0; }
+.nav .modbody button { min-height:32px; padding:5px 0; color:var(--text-muted); font-size:14px; }
+.nav .modbody button:hover { background:none; color:var(--text-link); }
+.nav .modbody button.on { background:none; color:var(--danger); font-weight:var(--fw-semibold); }
+.nav .modbody .navmore { padding:5px 0; font-size:13px; text-decoration:underline; text-decoration-color:var(--border-strong); text-underline-offset:3px; }
+.uxtoolrow { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 12px; border-top:1px solid var(--rule); padding:8px 0 6px; }
+.uxtoolrow button { height:26px; min-height:0; flex-direction:row; justify-content:flex-start; padding:0; background:none; }
+.uxtoolrow button:hover, .uxtoolrow button.on { background:none; }
+.uxtoolrow .ico, .uxtoolrow .uxtheme > svg { display:none; }
+.uxtoolrow .uxtl { font-size:13px; line-height:1.4; color:var(--text-muted); }
+.uxtoolrow button:hover .uxtl { color:var(--text-link); }
+.uxtoolrow button.on .uxtl { color:var(--danger); font-weight:var(--fw-semibold); }
+.sidefoot, .uxtoolrow + .sidefoot { border-top:1px solid var(--border); padding:10px 0 0; }
+.acctav { border-radius:0; }
+
+/* ---------------------------------------------------------------- 顶栏和页头 */
+.topbar, :root[data-theme="dark"] .topbar { background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none; border-bottom:var(--rule-w) solid var(--rule); }
+.uxsearch { background:var(--surface); border-color:var(--border-strong); }
+.content { padding-top:26px; }
+.pagehead { margin-bottom:22px; }
+.pagehead h1 { font-family:var(--font-serif); font-weight:700; font-size:var(--fs-3xl); line-height:1.2; margin-bottom:10px; text-wrap:balance; }
+.pagehead p { font-size:15px; line-height:1.65; max-width:46em; color:var(--text-muted); }
+/* 出了结果：页名退成一行小字，把第一屏让给结论和图 */
+section.tab.has-plate > .pagehead { margin-bottom:10px; }
+section.tab.has-plate > .pagehead h1 { font-family:var(--font-sans); font-size:14px; font-weight:var(--fw-semibold); margin:0; color:var(--text-muted); }
+section.tab.has-plate > .pagehead p { display:none; }
+
+/* ---------------------------------------------------------------- 分块：不用卡片，用线 */
+.panel, details.dp-sec { border:0; border-top:1px solid var(--rule); padding:12px 0 14px; margin-bottom:20px; background:none; }
+.grid2 > *:last-child > .panel:first-child { border-top-color:transparent; padding-top:0; }
+.grid2 { --grid-gap:36px; }
+.panel h2 { font-size:15px; font-weight:700; }
+.uxleft > .panel:first-child > :is(.pu-head, h2:first-child) { padding-right:36px; }
+.uxformtog { top:9px; right:0; }
+.panel .panel { border-top-color:var(--border); }
+.chart-item, .kv > div, .grp-detail, .tablewrap, .dp-card, .repitem { background:none; }
+.uxpickcur, .uxcard, .chart-item { border-color:var(--border-strong); }
+.actions.sticky { margin-left:0; margin-right:0; padding:10px 0; background:var(--surface); border-top:1px solid var(--rule); }
+.tag { border:1px solid currentColor; background:none; line-height:17px; padding:0 6px; }
+.tag.gray, .navbadge { border-color:var(--border-strong); }
+.msg.err:not(:empty), .uxstale { border-width:0 0 0 3px; background:var(--surface-sunken); }
+.uxempty { border:1px solid var(--border-strong); padding:44px 24px; }
+.dockfab { border-radius:0; box-shadow:none; }
+button.primary { font-weight:var(--fw-semibold); }
+
+/* 表：三线表（上下粗线、表头下细线，中间只留浅线） */
+table { font-size:14px; border-top:2px solid var(--rule); border-bottom:2px solid var(--rule); }
+th { background:none; color:var(--text-strong); font-size:13px; font-weight:700; letter-spacing:0; border-bottom:1px solid var(--rule); }
+td { border-bottom-color:var(--border-subtle); }
+tr:last-child > td { border-bottom:0; }
+.tablewrap, .grp-detail { border:0; }
+.tablewrap th, .swtable-wrap th, .grp-detail th { background:var(--surface); }
+caption, .tabcap { caption-side:top; text-align:left; padding:0 0 8px; font-size:14px; color:var(--text); }
+
+/* ---------------------------------------------------------------- 图：没有外框，字母编号 + 标题 */
+.figure { border:0; border-radius:0; padding:0; margin:0 0 18px; }
+.figure .ftitle { font-size:15px; font-weight:var(--fw-semibold); color:var(--text-strong); align-items:baseline; min-height:32px; padding:0 0 2px; }
+.fs-plabel { font-size:19px; font-weight:800; line-height:1; margin-right:2px; }
+.figure .ftitle .btn-small { border-color:transparent; background:none; color:var(--text-muted); padding:3px 4px; }
+.figure .ftitle .btn-small:hover { color:var(--text-link); text-decoration:underline; text-underline-offset:3px; }
+.plate { display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:0 28px; }
+.plate > .figure { margin:0 0 12px; min-width:0; }
+.plate > .wide, .plate.stack > .figure, .plate > .figcap { grid-column:1 / -1; }
+.figcap { border-top:1px solid var(--rule); padding:12px 0 4px; margin:4px 0 24px; font-size:14px; line-height:1.7; color:var(--text); max-width:62em; }
+.figcap p { margin:0 0 4px; }
+.figcap p.small { font-size:13px; color:var(--text-muted); }
+.figcap > p > b:first-child { margin-right:.7em; }
+/* 期刊图版样式下：只留数据、控制限和一条横轴 */
+html.fs-plate svg[data-fs] .fs-frame { stroke:none; }
+html.fs-plate svg[data-plate="chart"] :is(.fs-grid, .ccph2) { display:none; }
+html.fs-plate svg[data-fs] .fs-limit { stroke-dasharray:7 4; stroke-width:1.4; }
+html.fs-plate svg[data-plate="chart"] .fs-series { stroke-width:1.3; }
+.pl-note { fill:var(--fs-plotbg); stroke:var(--fs-text-strong); stroke-width:1.1; }
+svg[data-fs] text.pl-num { fill:var(--fs-text-strong); font-size:10.5px; font-weight:700; }
+.pl-lead { stroke:var(--fs-text-strong) !important; }
+
+/* ---------------------------------------------------------------- 结果区：结论大标题、操作、图版 | 页边注 */
+.plated { display:flex; flex-direction:column; container-type:inline-size; overflow-x:visible; }
+.plated > .concl { order:0; } .plated > .repbar { order:1; } .plated > .lay { order:2; } .plated > * { order:3; }
+.concl { font-family:var(--font-serif); font-size:32px; line-height:1.25; font-weight:700; color:var(--text-strong); margin:2px 0 14px;  text-wrap:pretty; overflow-wrap:anywhere; }
+.concl.long { font-size:23px; line-height:1.38; }
+.plated > .repbar { border:0; padding:0; margin:0 0 20px; background:none; gap:8px; }
+.plated > .repbar .btn-small { font-size:13px; height:32px; padding:0 12px; }
+.lay { display:block; }
+.lay-main { min-width:0; }
+.lay-main > h2:first-child { display:none; }          /* 图名和列名已写在上面“本结果”一行 */
+.lay-side { min-width:0; }
+.lay .insight { margin:0; padding:0; border:0; background:none; font-size:14px; line-height:1.65; }
+.lay .insight .ihl { display:none; }                   /* 结论已放大写在最上面 */
+.lay .insight .ihead { border-top:1px solid var(--rule); padding-top:8px; margin:0 0 6px; }
+.lay .insight h4, .rulenotes h4 { border-top:1px solid var(--rule); padding-top:8px; margin:16px 0 6px; font-size:15px; font-weight:700; color:var(--text-strong); }
+.lay .insight .ihead + .ihl + h4 { border-top:0; margin-top:6px; padding-top:0; }
+.lay .insight ul { padding-left:0; list-style:none; }
+.lay .insight li { margin:0 0 8px; color:var(--text-muted); }
+.lay .insight ul.checks li { display:grid; grid-template-columns:18px minmax(0, 1fr); }
+.rulenotes { margin-bottom:18px; font-size:14px; line-height:1.55; }
+.rulenotes h4 { margin-top:0; }
+.rn { display:grid; grid-template-columns:26px minmax(0, 1fr); margin:0 0 10px; }
+.rn i { font-style:normal; font-size:17px; line-height:1.3; color:var(--text-strong); }
+.rn b { display:block; font-weight:600; color:var(--text-strong); overflow-wrap:anywhere; }
+.rn span > span { color:var(--text-muted); } .rn [hidden] { display:none; }
+@container (min-width:900px) {
+  .lay { display:grid; grid-template-columns:minmax(0, 1fr) 240px; gap:36px; }
+}
+.rs-ctx.small { font-size:13px; color:var(--text-muted); }
+
+/* 设置栏收起：左边不再留空框；已有结果时按钮在结果上方（“改设置”），没有结果时留一个写着字的按钮 */
+.grid2.formcollapsed { display:block; }
+.grid2.formcollapsed > .uxleft { border:0; min-height:0; margin:0; }
+.grid2.formcollapsed .uxformtog { position:static; transform:none; width:auto; height:32px; padding:0 12px; margin:0 0 12px; display:inline-flex; align-items:center; gap:6px; border:1px solid var(--border-strong); }
+.grid2.formcollapsed .uxformtog::after { content:attr(aria-label); font-size:13px; line-height:1; }
+section.tab.has-plate .grid2.formcollapsed > .uxleft { display:none; }
+
+/* ---------------------------------------------------------------- 多图对比：表 1、滑杆 */
+.tab1 { margin:0 0 22px; overflow-x:auto; }
+.tab1 td b, .tab1 td.best { font-weight:700; color:var(--text-strong); }
+.tab1 :is(th, td).cur { background:var(--surface-sunken); }
+.tab1 th.pick { cursor:pointer; } .tab1 th.pick:hover { color:var(--text-link); text-decoration:underline; text-underline-offset:3px; }
+.tab1 td:first-child svg { display:inline-block; width:14px; height:14px; vertical-align:-2px; margin-right:8px; }
+.dslide { display:grid; grid-template-columns:auto auto minmax(120px, 420px) minmax(0, 1fr); align-items:center; gap:14px; margin:2px 0 10px; font-size:14px; }
+.dslide label { margin:0; } .dslide output { font-size:24px; font-weight:800; min-width:2.6em; font-variant-numeric:tabular-nums; color:var(--text-strong); }
+.dslide input[type=range] { height:32px; }
+.strips { min-width:0; }
+.strips .sname { display:flex; gap:12px; align-items:baseline; margin:6px 0 0; font-size:13px; }
+.strips .sname b { font-weight:600; color:var(--text-strong); } .strips .sname span { color:var(--text-muted); }
+
+/* ---------------------------------------------------------------- 首页 */
+.homehead { display:flex; flex-wrap:wrap; align-items:flex-end; justify-content:space-between; gap:12px 24px; margin-bottom:16px; }
+.homehead h1 { font-family:var(--font-serif); font-size:var(--fs-3xl); font-weight:700; line-height:1.2; margin:0; color:var(--text-strong); }
+.homehead p { margin:6px 0 0; color:var(--text-muted); font-size:15px; }
+.homehead .actions { margin:0; }
+#homePlate .plate { gap:4px 40px; grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); }
+#homePlate .figure .ftitle a { color:inherit; }
+.homeidx { display:grid; grid-template-columns:repeat(5, minmax(0, 1fr)); gap:10px 24px; border-top:var(--rule-w) solid var(--rule); padding-top:12px; margin:6px 0 30px; }
+.homeidx h2 { font-size:16px; font-weight:700; margin:0 0 4px; }
+.homeidx button { display:block; width:100%; text-align:left; border:0; background:none; padding:5px 0; min-height:32px; color:var(--text); font-size:14px; }
+.homeidx button:hover { background:none; color:var(--text-link); text-decoration:underline; text-underline-offset:3px; }
+.homeh { font-size:15px; } .homeh .ico { display:none; }
+.recent, .toolbtn { border-radius:0; } .recent .ico, .toolbtn .ico { display:none; }
+.mcard { min-height:0; }
+.cat h3::before { display:none; }
+
+/* ---------------------------------------------------------------- 窄窗口 */
+@media (max-width:1200px) { .homeidx { grid-template-columns:repeat(3, minmax(0, 1fr)); } }
+@media (max-width:760px) {
+  .sidebar { padding:14px 16px 8px; border-right:0; border-bottom:1px solid var(--rule); }
+  .content { padding-top:18px; }
+  .pagehead h1, .homehead h1 { font-size:27px; } .concl { font-size:25px; } .concl.long { font-size:20px; }
+  .plate, #homePlate .plate { grid-template-columns:minmax(0, 1fr); }
+  /* 图里的字不跟着缩到看不清：图保持最小宽度，在自己的框里左右滚动 */
+  .plate > .figure, .lay-main > .figure { overflow-x:auto; }
+  .figure > svg[data-plate="chart"] { min-width:640px; } .figure > svg:is([data-plate="dist"], [data-plate="rules"], [data-plate="curves"], [data-plate="shift"]) { min-width:400px; }
+  .homeidx { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  .dslide { grid-template-columns:auto auto minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .plate svg .pl-bar { transition:opacity var(--dur-base) var(--ease); }
+}
+@media print { .plated > .repbar, .setbtn, .dslide { display:none; } .lay { display:block; } }
+/* 多图对比的图版：a 曲线和 c 分布在左，b 路径在右占两行 */
+.plate.cmp3 { grid-template-columns:minmax(0, 6fr) minmax(0, 5fr); }
+.plate.cmp3 > .pathfig { grid-row:1 / span 2; grid-column:2; }
+@media (max-width:760px) { .plate.cmp3 { grid-template-columns:minmax(0, 1fr); } .plate.cmp3 > .pathfig { grid-row:auto; grid-column:1; } }
+.moretab { margin:4px 0 18px; } .moretab > summary { font-weight:600; border-top:1px solid var(--rule); padding-top:10px; }
+
+/* ---------------------------------------------------------------- 每页开头的说明：三栏小字，出了结果就让开 */
+.explainer { margin:0 0 22px; }
+.explainer > summary { margin:0; font-size:13px; font-weight:600; color:var(--text-muted); }
+.exp3 { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:6px 32px; margin-top:8px; line-height:1.7; font-size:13px; color:var(--text); }
+.exp3 p { margin:0; }
+.explainer .actions { margin-top:10px; }
+@media (max-width:1000px) { .exp3 { grid-template-columns:minmax(0, 1fr); } }
+section.tab.has-plate:has(.grid2.formcollapsed) > :is(.explainer, .arlguide, #cmpSettingsPanel) { display:none; }
+section.tab.has-plate > .pagehead { display:flex; flex-wrap:wrap; align-items:center; gap:4px 16px; }
+section.tab.has-plate > .pagehead > div { margin:0 !important; }
+/* ARL 实验的三个分页：一行带下划线的标签 */
+.arltabs { border:0; padding:0; margin:0 0 14px; background:none; }
+.arltabs .segmented { border:0; background:none; padding:0; gap:4px 22px; flex-wrap:wrap; }
+.arltabs .segmented > button { border:0; border-bottom:3px solid transparent; padding:4px 0; background:none; color:var(--text-muted); font-size:15px; }
+.arltabs .segmented > button:hover { color:var(--text-link); background:none; }
+.arltabs .segmented > button.on { color:var(--text-strong); border-bottom-color:var(--rule); box-shadow:none; background:none; }
+section.tab.has-plate > .arltabs > p { display:none; }
+
+/* ---------------------------------------------------------------- 第一轮真机截图后的调整 */
+.skiplink:not(:focus):not(:focus-visible) { box-shadow:none; }
+/* 侧栏在 900 像素高的窗口里一屏放得下 */
+.nav > button, .nav .modhead { min-height:36px; padding:7px 0; }
+.nav .modbody button { min-height:28px; padding:4px 0; }
+.modbody, .navmod.cur .modbody { padding-bottom:8px; }
+/* “问 AI”放到顶栏右端，不再压住页边注和表格 */
+@media (min-width:761px) {
+  .topbar { padding-right:calc(var(--page-pad-x) + 96px); }
+  .dockfab, body.nextopen .dockfab { top:16px; bottom:auto; right:var(--page-pad-x); height:30px; padding:0 14px; font-size:13px; }
+  .float-stack { bottom:var(--float-gap, 16px); }
+}
+@media (min-width:1480px) { body.nextopen .dockfab { right:calc(280px + var(--page-pad-x)); } }
+/* 出了结果：面板自己的“结果”标题让开；没有结果时不放“一键导出” */
+section.tab.has-plate .panel:has(> [id$="Out"].plated, > .rs-cell > [id$="Out"].plated, > .scroll > [id$="Out"].plated) > .pu-head { display:none; }
+section.tab:not(:has([id$="Out"] :is(.figure, table, .insight), .figure)) > .pagehead > .xa-bar { display:none; }
+section.tab.has-plate > .pagehead > .xa-bar { margin-left:auto !important; }
+section.tab.has-plate:has(> .arltabs) > .arltabs { float:left; margin:0; }
+section.tab.has-plate:has(> .arltabs) > .pagehead h1 { display:none; }
+section.tab.has-plate:has(> .arltabs) > .pagehead { min-height:34px; }
+.lay .onlyrep { display:none; }                       /* 和“本结果”一行重复：屏幕上不写，加入报告时照样收进去 */
+.plated > .repbar > .small { display:none; }
+.rs-ctx.small { margin:0 0 2px; }
+/* 表：两列的“项目 / 值”不拉满整栏 */
+.lay-main table:has(> tr > :nth-child(2):last-child), .lay-main table:has(> tbody > tr > :nth-child(2):last-child) { width:auto; min-width:min(100%, 520px); }
+.tab1 td { padding-top:6px; padding-bottom:6px; } .tab1 td:first-child { white-space:nowrap; }
+/* 参数栏：上一行输入框和下一行标签之间留空 */
+.panel .row { row-gap:10px; margin-top:10px; } .panel .row + label, .panel .row + .actions { margin-top:12px; }
+.panel .row > div > label:first-child { margin-top:0; }
+.dslide { padding-top:2px; }
+/* 窄窗口：目录排成一行行的词，当前模块的页面在下面展开，不再占满第一屏 */
+@media (max-width:760px) {
+  .nav { flex-direction:row; flex-wrap:wrap; gap:0 18px; }
+  .nav > button, .nav .modhead { width:auto; border-top:0; min-height:32px; padding:5px 0; }
+  .nav .modhead .caret { display:none; }
+  .navmod:not(.collapsed) { flex-basis:100%; order:9; }
+  .navmod:not(.collapsed) > .modhead { display:none; }
+  .navmod.cur:not(.collapsed) > .modhead { display:flex; border-top:1px solid var(--border); width:100%; }
+  .modbody, .navmod.cur .modbody { flex-direction:row; flex-wrap:wrap; gap:0 16px; padding:0 0 6px; }
+  .nav .modbody button { width:auto; }
+  .uxtoolrow { display:flex; flex-wrap:wrap; gap:0 16px; margin-top:0; padding:4px 0; } .uxtoolrow > button { width:auto; min-height:28px; padding:3px 0; }
+  .sidefoot, .uxtoolrow + .sidefoot { padding:0; } .acctbtn { padding:4px 0; }
+}
+.tab1 td:first-child, .tscroll table tr > :first-child:not([colspan]) { min-width:7.5em; }
+
+/* ---------------------------------------------------------------- 第二轮真机截图后的调整 */
+/* 智能解读：没有进图版的地方（流程、报告、案例）也是同一个样子，不再用带色边的框 */
+.insight, .insight:is(.good, .warn, .bad, .info) { border:0; border-top:1px solid var(--rule); background:none; padding:10px 0 4px; }
+.insight .ihl { font-family:var(--font-serif); font-size:20px; line-height:1.4; font-weight:700; color:var(--text-strong); margin:4px 0 10px; }
+.insight .aitext { border-style:solid; border-width:1px 0; padding:10px 0; }
+.lay .insight, .lay .insight:is(.good, .warn, .bad, .info) { border-top:0; padding:0; }
+.repbar { border:0; padding:0; background:none; }
+/* 宽表在自己的框里左右滚动 */
+.tscroll { overflow-x:auto; max-width:100%; margin:0 0 10px; }
+.tscroll :is(th, td) { overflow-wrap:normal; }
+.tscroll td.longcell { white-space:normal; min-width:15em; text-align:left; }
+.lay-main .legend { margin:0 0 6px; }
+/* 一键流程的每一步：小一号的结论 */
+.flowstep { border-top:1px solid var(--rule); padding-top:12px; margin-top:22px; }
+.flowstep > h3 { font-size:13px; font-weight:600; color:var(--text-muted); margin:0 0 6px; }
+.flowbody > .concl, .flowbody > .concl.long { font-size:21px; line-height:1.4; }
+/* 案例分析：图和结论在前，设置说明收起 */
+.cs-how { margin:0 0 8px; } .cs-how > summary, .cs-adv > summary { font-size:14px; font-weight:600; }
+.cs-steps { padding-left:20px; }
+/* 网络结构页的工具栏：标签不折行，层类型的下拉框不再占满一行 */
+#nnBox .nn-bar label > span { white-space:nowrap; } #nnBox .nn-bar select { width:auto; max-width:260px; }
+section.tab.has-plate > .pagehead > .tour-try { display:none; }
+.acctav { display:none; } .acctbtn { padding-left:0; } .accttxt b { white-space:normal; }
+.uxtoolrow .uxtl { white-space:normal; overflow:visible; }
+/* 选文件：按钮和其他按钮同一个样子 */
+input[type=file]::file-selector-button { font:inherit; font-size:13px; border:1px solid var(--border-strong); background:var(--surface); color:var(--text); padding:4px 12px; margin-right:12px; cursor:pointer; }
+/* 图例色块、标签都用方角 */
+.nbtabs button, .method-tabs button { border-radius:0; }
+/* 数据集卡片：上面一条线，先看图再看字 */
+.cs-cards { gap:26px 32px; }
+.cs-cards > .cs-card { border:0; border-top:1px solid var(--rule); padding:10px 0 0; }
+.cs-card .dp-card-title { font-size:15px; font-weight:700; color:var(--text-strong); }
+.cs-thumbbox { min-height:136px; margin:6px 0 2px; }
+.cs-thumb { display:block; width:100%; height:auto; border-bottom:1px solid var(--text); }
+.ct-y { stroke:var(--text-strong); stroke-width:1; stroke-linejoin:round; } .ct-lim { stroke:var(--text-link); stroke-width:1.1; stroke-dasharray:6 4; } .ct-cl { stroke:var(--border-strong); stroke-width:1; } .ct-hot { fill:var(--danger); }
+/* 生成参数、方法说明这些提示块：灰线灰底，不用绿框 */
+.dp-gensettings, .dp-gensettings.ok { border:0; border-left:3px solid var(--rule); background:var(--surface-sunken); color:var(--text); }
+/* 弹窗要有自己的底色（.panel 本身是透明的） */
+.dp-modal-box.panel { background:var(--surface); border:1px solid var(--rule); padding:16px 20px 20px; box-shadow:var(--shadow-3); }
+.tab1 td:first-child, .tscroll td:first-child { overflow-wrap:normal; } html[lang="en"] .tab1 td:first-child { white-space:normal; min-width:11em; }
+.aidock, .uxpop { border-color:var(--rule); }
+.arlguide-table :is(th, td) { white-space:normal; }
+@media (max-width:760px) {
+  section.tab.has-plate:has(> .arltabs) > .arltabs { float:none; margin:0 0 10px; }
+  .pagehead, .pagehead > * { min-width:0; } .xa-bar { flex-wrap:wrap; }
+  .lay-main .figure { overflow-x:auto; } .lay-main .figure > svg[role="img"]:not([data-plate]) { min-width:560px; }
+  .sidefoot, .uxtoolrow + .sidefoot { padding-top:4px; } .acctav, .accttxt small { display:none; }
+}
+/* 中等宽度：首页两列图太小，改成一列；滑杆旁边的说明另起一行 */
+@media (max-width:1000px) {
+  #homePlate .plate { grid-template-columns:minmax(0, 1fr); }
+  .dslide { grid-template-columns:auto auto minmax(0, 1fr); } .dslide > :nth-child(4) { grid-column:1 / -1; }
+}
+.guide-body a { overflow-wrap:anywhere; }
+@media (max-width:760px) { .method-params, .method-list { display:block; overflow-x:auto; } }
+/* 窄栏：长列表收起，图是主角 */
+.lay .insight ul.trimmed:not(.all) > li.xtra { display:none; }
+.lay .insight .morebtn { border:0; background:none; padding:2px 0; min-height:24px; font-size:13px; color:var(--text-link); text-decoration:underline; text-underline-offset:3px; }
+.tab1 td.best { background:color-mix(in srgb, var(--text-link) 10%, transparent); }
+.uxtoolrow button { text-align:left; }
+.uxtoolrow .uxtl { text-align:left; }
+/* 论文初稿：章节栏的折叠按钮不占满一行；导出格式三列对齐；勾选框和说明同一行 */
+.panel.paper-outline .pu-head button { width:auto; margin:0; flex:none; }
+.panel .paper-fmt { display:grid; margin:0; }
+#paperExport .paper-note label { display:inline; margin:0; }
+/* ---------------------------------------------------------------- AI 对话：像实验记录一样，问题作标题、回答作正文，不用气泡 */
+.chat { gap:0; max-height:none; } .dockchat { max-height:46vh; }
+#aiLog { max-height:68vh; }
+.bubble { max-width:100%; border-radius:0; padding:0; }
+.bubble.user { align-self:stretch; background:none; border-top:1px solid var(--rule); padding:14px 0 6px; font-family:var(--font-serif); font-size:19px; line-height:1.45; font-weight:700; color:var(--text-strong); }
+.bubble.user:first-child { border-top:0; padding-top:0; }
+.bubble.ai { align-self:stretch; background:none; border:0; padding:0 0 18px; font-size:15px; line-height:1.75; max-width:46em; }
+.dock .bubble.user { font-size:16px; } .dock .bubble.ai { font-size:14px; }
+.bubble .note { color:var(--text-muted); }
+.steps { margin-top:12px; border-bottom:1px solid var(--rule); }
+.steps .stepshead { margin:0; padding:0 0 6px; font-size:13px; color:var(--text-muted); border-bottom:1px solid var(--rule); }
+.steps details.step { margin:0; border-bottom:1px solid var(--border); padding:0; } .steps details.step:last-child { border-bottom:0; }
+.steps details.step > summary { display:flex; align-items:baseline; gap:10px; padding:7px 0; cursor:pointer; list-style:none; font-size:14px; }
+.steps details.step > summary::-webkit-details-marker { display:none; }
+.steps .stepno { font-variant-numeric:tabular-nums; color:var(--text-muted); min-width:1.4em; } .steps .stepst { margin-left:auto; font-size:13px; color:var(--text-muted); }
+.steps .step.bad .stepst { color:var(--danger); font-weight:600; }
+.steps details.step > summary:hover b { text-decoration:underline; text-underline-offset:3px; }
+.steps pre { border:0; background:var(--surface-sunken); padding:8px 10px; margin:4px 0 10px; }
+/* 删除确认框：唯一用朱红框线的地方，和其他内容分得开 */
+.insight.aidelbox, .insight.warn.aidelbox { border:1px solid var(--danger); padding:14px 16px 12px; margin:14px 0 4px; white-space:normal; max-width:46em; }
+.aidelbox > b { display:block; font-size:15px; color:var(--text-strong); margin-bottom:4px; }
+.aidelbox .aidellist { list-style:none; margin:8px 0 10px; border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); }
+.aidelbox .aidellist li { padding:7px 0; border-bottom:1px solid var(--border); } .aidelbox .aidellist li:last-child { border-bottom:0; }
+.aidelbox .actions { margin-top:12px; }
+.aidelbox button.aidelok { background:var(--danger); border-color:var(--danger); color:var(--text-on-accent); }
+.aidelbox button.aidelok:disabled { opacity:.45; }
+.insight.aidelbox.aideldone { border-color:var(--border-strong); opacity:1; }
+.aidelbox.aideldone .actions { display:none; }
+.examples button { text-align:left; line-height:1.5; }
+#tab-ai .chat:has(.bubble) ~ .examples { display:none; }
+/* 机器学习监控、可解释性页：参数之间留空；小图不拉满整栏 */
+#mlccPanel .grid2 > div:first-child > div:not(.row, .actions, .msg) { margin-top:12px; } #mlccParams { row-gap:12px; }
+.xpl-out .figure > svg { max-width:100%; }
