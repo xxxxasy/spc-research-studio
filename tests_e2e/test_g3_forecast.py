@@ -15,7 +15,7 @@ import pytest
 import g3_data as D
 import g3_ref as R
 from conftest import OUT
-from g3_ui import (Items, attr_leaks, close, dump_dom, export_figure, fig_by_title, figures, first_num, has_num, import_csv, is_err,
+from g3_ui import (Items, col, go, attr_leaks, close, dump_dom, export_figure, fig_by_title, figures, first_num, has_num, import_csv, is_err,
                    kv_table, msg_text, near_nums, no_raw_error, option_leaks, pick_ds, section, stale_state, table_by_head, text_leaks,
                    value, wait_btn)
 from helpers import click, fill, nav, reveal, select_by_text, tab
@@ -31,7 +31,7 @@ def items(ui, request):
 
 
 def _page(ui, ds, model=None):
-    nav(ui, "预测")
+    go(ui, "forecast")
     t = tab(ui)
     pick_ds(t.locator("#fcDs"), ds)
     t.locator("#fcDs").dispatch_event("change")
@@ -67,7 +67,7 @@ def test_g3_forecast_arima_regression(ui, items):
     with section(ui, items, ["F0831", "F0832", "H264"], "默认列"):
         items.check(value(t.locator("#fcCol")) == "x", ["F0832", "H264"], "选第一列是时间索引 t 的数据集",
                     "时间序列列默认选 x（不选 t）", value(t.locator("#fcCol")))
-        select_by_text(t.locator("#fcCol"), "x", exact=True)
+        select_by_text(t.locator("#fcCol"), col("x"))
     with section(ui, items, ["F0833", "F0835", "F0836", "F0837", "F0838", "F0839", "F0852", "H265", "H267"], "ARIMA 自动定阶"):
         _model(t, "arima")
         items.check(t.locator("#fcArimaBox").is_visible() and not t.locator("#fcHwBox").is_visible(), "F0833", "模型选 ARIMA",
@@ -161,7 +161,7 @@ def test_g3_forecast_arima_regression(ui, items):
         import_csv(ui, d2["path"], "G3-月度")
         t = _page(ui, "G3-月度", "regression")
         items.check(value(t.locator("#fcCol")) == "产量", ["F0832", "H264"], "选“月、产量”的数据集", "默认选“产量”（不选“月”）", value(t.locator("#fcCol")))
-        select_by_text(t.locator("#fcCol"), "产量", exact=True)
+        select_by_text(t.locator("#fcCol"), col("产量"))
         t.locator("#fcTrend").select_option("linear")
         fill(t.locator("#fcPeriod"), "12")
         fill(t.locator("#fcH"), "3")
@@ -196,7 +196,7 @@ def test_g3_forecast_hw_gm(ui, items):
     d2 = D.forecast(DD)
     import_csv(ui, d2["path"], "G3-月度2")
     t = _page(ui, "G3-月度2", "holt_winters")
-    select_by_text(t.locator("#fcCol"), "产量", exact=True)
+    select_by_text(t.locator("#fcCol"), col("产量"))
     with section(ui, items, ["F0840", "F0841", "F0842", "F0843", "F0844", "F0845", "F0846", "H266"], "指数平滑"):
         t.locator("#fcHwTrend").select_option("1")
         t.locator("#fcSeasonal").select_option("add")
@@ -240,7 +240,7 @@ def test_g3_forecast_hw_gm(ui, items):
         import_csv(ui, g["path"], "G3-灰色")
         t = _page(ui, "G3-灰色", "gm11")
         items.check(not t.locator("#fcLevel").is_visible(), "F0833", "模型选 GM(1,1)", "隐藏预测区间置信水平（GM(1,1) 没有区间）", "")
-        select_by_text(t.locator("#fcCol"), "y", exact=True)
+        select_by_text(t.locator("#fcCol"), col("y"))
         fill(t.locator("#fcH"), "3")
         msg, out = _run(t)
         ui.shot("GM11", full_page=True)
@@ -266,7 +266,7 @@ def test_g3_forecast_hw_gm(ui, items):
         p = D._write(DD / "g3_接近零.csv", ["序号", "残量"], [[i + 1, f"{v:.4f}"] for i, v in enumerate(z)])
         import_csv(ui, p, "G3-接近零")
         t = _page(ui, "G3-接近零", "arima")
-        select_by_text(t.locator("#fcCol"), "残量", exact=True)
+        select_by_text(t.locator("#fcCol"), col("残量"))
         msg, out = _run(t)
         txt = out.inner_text()
         items.check(re.search(r"MAPE[^。]*(没有意义|不可靠|不适用|接近 ?0|很大)|接近 ?0[^。]*MAPE", txt) is not None, "H258",
@@ -278,7 +278,7 @@ def test_g3_forecast_english(ui, items, lang):
     """英文界面：预测页（ARIMA 结果）没有残留中文"""
     d = D.ar_series(DD)
     import_csv(ui, d["path"], "G3-AR-en")
-    ui.page.evaluate("goPage('forecast')")
+    go(ui, "forecast")
     t = tab(ui)
     pick_ds(t.locator("#fcDs"), "G3-AR-en")
     t.locator("#fcDs").dispatch_event("change")

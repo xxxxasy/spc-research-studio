@@ -15,7 +15,7 @@ import pytest
 import g3_data as D
 import g3_ref as R
 from conftest import OUT
-from g3_ui import (Items, attr_leaks, close, dump_dom, export_figure, fig_by_title, figures, first_num, import_csv, is_err, kv_table,
+from g3_ui import (Items, col, go, attr_leaks, close, dump_dom, export_figure, fig_by_title, figures, first_num, import_csv, is_err, kv_table,
                    msg_text, no_raw_error, numbers, option_leaks, pick_ds, section, select_multi, selected, stale_state, table_by_head,
                    text_leaks, value, wait_btn)
 from helpers import click, fill, nav, reveal, select_by_text, tab
@@ -32,7 +32,7 @@ def items(ui, request):
 
 
 def _page(ui, ds=NAME):
-    nav(ui, "可解释报警")
+    go(ui, "alarm")
     t = tab(ui)
     pick_ds(t.locator("#alDs"), ds)
     t.locator("#alDs").dispatch_event("change")
@@ -68,7 +68,7 @@ def test_g3_alarm_multivariate(ui, items):
         fill(t.locator("#alAfter"), "401")
         fill(t.locator("#alAlarm"), "")
         fill(t.locator("#alWindow"), "200")
-        select_by_text(t.locator("#alLabel"), "状态", exact=True)
+        select_by_text(t.locator("#alLabel"), col("状态"))
         msg, out = _run(t)
         ui.shot("报警解释-T2", full_page=True)
         dump_dom(ui, out, "报警解释-T2")
@@ -138,7 +138,7 @@ def test_g3_alarm_multivariate(ui, items):
         fill(t.locator("#alAlarm"), "")
     with section(ui, items, ["F0817", "F0824", "H259"], "故障记录列同时当监控列"):
         _cols(t, ["x1", "x2", "序号"])
-        select_by_text(t.locator("#alLabel"), "序号", exact=True)
+        select_by_text(t.locator("#alLabel"), col("序号"))
         msg, _ = _run(t)
         mt = msg_text(msg)
         items.check(is_err(msg) and no_raw_error(mt) is None, ["F0824", "H259"], "故障记录列选“序号”，监控列也选了“序号”", "拦下并说明", mt[:160])
@@ -148,7 +148,7 @@ def test_g3_alarm_multivariate(ui, items):
         items.check(is_err(msg) and no_raw_error(mt) is None, "F0817", "一个监控变量都不选", "提示至少选一个", mt[:160])
     with section(ui, items, ["F0818", "F0822", "F0823"], "非法数字"):
         _cols(t, ["x1", "x2", "x3"])
-        select_by_text(t.locator("#alLabel"), "状态", exact=True)
+        select_by_text(t.locator("#alLabel"), col("状态"))
         for fid, sel, bad in (("F0818", "#alRef", "2"), ("F0822", "#alWindow", "3"), ("F0823", "#alArl0", "1")):
             old = value(t.locator(sel))
             fill(t.locator(sel), bad)
@@ -203,7 +203,7 @@ def test_g3_alarm_english(ui, items, lang):
     """英文界面：可解释报警页没有残留中文"""
     d = D.mv(DD)
     import_csv(ui, d["path"], "G3-alarm-en")
-    ui.page.evaluate("goPage('alarm')")
+    go(ui, "alarm")
     t = tab(ui)
     pick_ds(t.locator("#alDs"), "G3-alarm-en")
     t.locator("#alDs").dispatch_event("change")

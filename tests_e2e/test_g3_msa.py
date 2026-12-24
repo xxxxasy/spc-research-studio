@@ -18,7 +18,7 @@ from playwright.sync_api import expect
 import g3_data as D
 import g3_ref as R
 from conftest import OUT
-from g3_ui import (Items, attr_leaks, close, dump_dom, export_figure, fig_by_title, figures, has_num, import_csv, is_err, kv_table,
+from g3_ui import (Items, col, go, attr_leaks, close, dump_dom, export_figure, fig_by_title, figures, has_num, import_csv, is_err, kv_table,
                    msg_text, near_nums, no_raw_error, option_leaks, pick_ds, section, select_multi, selected, stale_state, table_by_head,
                    text_leaks, value, wait_btn)
 from helpers import click, fill, nav, reveal, select_by_text, tab
@@ -34,7 +34,7 @@ def items(ui, request):
 
 
 def _page(ui, kind, ds):
-    nav(ui, "多元与测量")
+    go(ui, "msa")
     t = tab(ui)
     k = t.locator("#msaKind")
     reveal(k)
@@ -197,11 +197,11 @@ def test_g3_msa_hotelling_pca(ui, items):
                     "中文提示至少选 2 列", mt[:160])
         select_multi(t.locator("#msaCols"), ["x1", "x2", "x3"])
         t.locator("#msaCols").dispatch_event("change")
-        select_by_text(t.locator("#msaLabel"), "x2", exact=True)
+        select_by_text(t.locator("#msaLabel"), col("x2"))
         msg, _ = _run(t)
         mt = msg_text(msg)
         items.check(is_err(msg) and no_raw_error(mt) is None, "F0768", "行标签列也选 x2（同时是变量列）", "拦下：同一列不能两用", mt[:160])
-        select_by_text(t.locator("#msaLabel"), "序号", exact=True)
+        select_by_text(t.locator("#msaLabel"), col("序号"))
         msg, out = _run(t)
         items.check(not is_err(msg), "F0768", "行标签列选“序号”", "出结果，报警点表的“行”写序号", msg_text(msg)[:120])
     with section(ui, items, ["F0762", "F0763"], "常数列"):
@@ -237,9 +237,9 @@ def test_g3_msa_gage(ui, items):
         items.check(got == ("测量值", "零件", "操作员"), ["F0772", "F0773", "F0774", "H252"], "选“零件、操作员、测量值”三列的数据集",
                     "测量值列 = 测量值、零件列 = 零件、操作员列 = 操作员，三框互不相同", str(got))
     with section(ui, items, ["F0775", "F0777", "F0778", "F0801", "F0807", "F0808", "F0809", "F0810", "F0811", "F0812", "H247"], "交叉 R&R"):
-        select_by_text(t.locator("#msaGy"), "测量值", exact=True)
-        select_by_text(t.locator("#msaGpart"), "零件", exact=True)
-        select_by_text(t.locator("#msaGop"), "操作员", exact=True)
+        select_by_text(t.locator("#msaGy"), col("测量值"))
+        select_by_text(t.locator("#msaGpart"), col("零件"))
+        select_by_text(t.locator("#msaGop"), col("操作员"))
         fill(t.locator("#msaGtol"), "6")
         msg, out = _run(t)
         ui.shot("RR-交叉", full_page=True)
@@ -300,11 +300,11 @@ def test_g3_msa_gage(ui, items):
         items.check(st["note"] or st["dim"], "H244", "公差 0 被拒后看右侧旧结果", "旧的 %公差结论标成旧结果（变灰 / 写“这是上一次输入的结果”）", str(st))
         fill(t.locator("#msaGtol"), "6")
     with section(ui, items, ["F0774", "H252"], "同一列两用"):
-        select_by_text(t.locator("#msaGop"), "零件", exact=True)
+        select_by_text(t.locator("#msaGop"), col("零件"))
         msg, _ = _run(t)
         mt = msg_text(msg)
         items.check(is_err(msg) and no_raw_error(mt) is None, ["F0774", "H252"], "操作员列也选“零件”", "拦下：零件列和操作员列不能是同一列", mt[:160])
-        select_by_text(t.locator("#msaGop"), "操作员", exact=True)
+        select_by_text(t.locator("#msaGop"), col("操作员"))
     with section(ui, items, ["F0761", "H248", "H254"], "嵌套 R&R 用交叉数据"):
         k = t.locator("#msaKind")
         k.select_option("gage_nested")
@@ -343,10 +343,10 @@ def test_g3_msa_attr_linearity_type1_glm(ui, items):
         got = (value(t.locator("#msaTy")), value(t.locator("#msaTs")), value(t.locator("#msaTa")))
         items.check(got == ("评级", "样品", "检验员"), ["F0779", "F0780", "F0781", "H252"], "选“样品、检验员、评级、标准”的数据集",
                     "评级 / 样品 / 检验员三框默认各是对应列、互不相同", str(got))
-        select_by_text(t.locator("#msaTy"), "评级", exact=True)
-        select_by_text(t.locator("#msaTs"), "样品", exact=True)
-        select_by_text(t.locator("#msaTa"), "检验员", exact=True)
-        select_by_text(t.locator("#msaTstd"), "标准", exact=True)
+        select_by_text(t.locator("#msaTy"), col("评级"))
+        select_by_text(t.locator("#msaTs"), col("样品"))
+        select_by_text(t.locator("#msaTa"), col("检验员"))
+        select_by_text(t.locator("#msaTstd"), col("标准"))
         msg, out = _run(t)
         ui.shot("属性一致性", full_page=True)
         dump_dom(ui, out, "属性一致性")
@@ -380,9 +380,9 @@ def test_g3_msa_attr_linearity_type1_glm(ui, items):
         got = (value(t.locator("#msaLy")), value(t.locator("#msaLref")))
         items.check(got == ("测量值", "参考值"), ["F0785", "F0786", "H252"], "选“零件、参考值、测量值”的数据集",
                     "测量值列 = 测量值、参考值列 = 参考值（不同列）", str(got))
-        select_by_text(t.locator("#msaLy"), "测量值", exact=True)
-        select_by_text(t.locator("#msaLref"), "参考值", exact=True)
-        select_by_text(t.locator("#msaLpart"), "零件", exact=True)
+        select_by_text(t.locator("#msaLy"), col("测量值"))
+        select_by_text(t.locator("#msaLref"), col("参考值"))
+        select_by_text(t.locator("#msaLpart"), col("零件"))
         fill(t.locator("#msaLpv"), "6")
         msg, out = _run(t)
         ui.shot("线性偏倚", full_page=True)
@@ -395,7 +395,7 @@ def test_g3_msa_attr_linearity_type1_glm(ui, items):
         items.check(has_num(txt, lf["avg_bias"], 0.01, 2e-4), "F0785", "看平均偏倚", f"{lf['avg_bias']:.5f}", str(near_nums(txt, lf["avg_bias"])))
         items.check(has_num(txt, 100 * abs(lf["slope"]), 0.01, 0.01), "F0788", "过程变异填 6，看 %线性",
                     f"|斜率|×100 = {100 * abs(lf['slope']):.3f}%（|斜率|·过程变异 / 过程变异）", str(near_nums(txt, 100 * abs(lf["slope"]))))
-        select_by_text(t.locator("#msaLref"), "测量值", exact=True)
+        select_by_text(t.locator("#msaLref"), col("测量值"))
         msg, _ = _run(t)
         mt = msg_text(msg)
         items.check(is_err(msg) and no_raw_error(mt) is None, ["F0786", "H252"], "参考值列也选“测量值”", "拦下：两列不能相同", mt[:160])
@@ -405,7 +405,7 @@ def test_g3_msa_attr_linearity_type1_glm(ui, items):
         t = _page(ui, "type1", "G3-标准件")
         items.check(value(t.locator("#msaOy")) == "测量值", "F0789", "选“次序、测量值”的数据集", "测量值列默认是“测量值”（不是次序）",
                     value(t.locator("#msaOy")))
-        select_by_text(t.locator("#msaOy"), "测量值", exact=True)
+        select_by_text(t.locator("#msaOy"), col("测量值"))
         fill(t.locator("#msaOref"), "10")
         fill(t.locator("#msaOtol"), "0.1")
         msg, out = _run(t)
@@ -443,7 +443,7 @@ def test_g3_msa_attr_linearity_type1_glm(ui, items):
         import_csv(ui, d["path"], "G3-两因子试验")
         t = _page(ui, "glm", "G3-两因子试验")
         items.check(value(t.locator("#msaAy")) == "收率", "F0797", "选“温度、催化剂、收率”的数据集", "响应列默认是“收率”", value(t.locator("#msaAy")))
-        select_by_text(t.locator("#msaAy"), "收率", exact=True)
+        select_by_text(t.locator("#msaAy"), col("收率"))
         select_multi(t.locator("#msaAf"), ["温度", "催化剂"])
         t.locator("#msaAint").select_option("two")
         msg, out = _run(t)
@@ -489,7 +489,7 @@ def test_g3_msa_english(ui, items, lang):
     """英文界面：多元与测量页（T² 和量具 R&R 结果）没有残留中文"""
     d = D.gage(DD)
     import_csv(ui, d["path"], "G3-RR-en")
-    ui.page.evaluate("goPage('msa')")
+    go(ui, "msa")
     t = tab(ui)
     k = t.locator("#msaKind")
     k.select_option("gauge")

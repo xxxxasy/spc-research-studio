@@ -49,8 +49,49 @@ class Items:
         self._add("没测", ids, step, "", why)
 
     def save(self):
+        absorb_validation_400(self.ui)
         ITEMS_DIR.mkdir(parents=True, exist_ok=True)
         (ITEMS_DIR / f"{self.name}.json").write_text(json.dumps(self.rows, ensure_ascii=False, indent=1), encoding="utf-8")
+
+
+def absorb_validation_400(ui) -> None:
+    """用例里故意输错（空值、超范围、同一列两用……）时，服务器回 400 和一句中文 {"error": …}：这是正确的拒绝，
+    不算“浏览器报错”。把这类 400（以及浏览器为它打的那条 “Failed to load resource … 400”）从 ui.problems 移到 notes。
+    报错文字有没有在界面上显示、是不是人话，由各条 items.check 判断。5xx、没有 error 字段的 400 照样算问题。"""
+    keep, moved = [], []
+    for p in ui.problems:
+        t = p.get("text", "")
+        if p.get("kind") == "http" and re.match(r"400 POST \S+ \{\"error\": ", t):
+            moved.append(t[:200])
+        elif p.get("kind") == "console-error" and "status of 400 (Bad Request)" in t:
+            moved.append(t[:120])
+        else:
+            keep.append(p)
+    if moved:
+        ui.problems[:] = keep
+        ui.note(f"故意输错时服务器按输入校验回了 {len([m for m in moved if m.startswith('400')])} 次 400（带中文说明），不算浏览器报错："
+                + " | ".join(m for m in moved if m.startswith("400"))[:1500])
+
+
+def go(ui, pid: str) -> None:
+    """打开侧栏里的一页（按页面编号 data-tab 找按钮）。按钮收在分组的“更多”里时，先像用户一样点“更多”。"""
+    btn = ui.page.locator(f'nav button[data-tab="{pid}"], .sidebar button[data-tab="{pid}"]').first
+    if btn.count() and not btn.is_visible():
+        mod = ui.page.locator(f'.navmod:has(button[data-tab="{pid}"])').first
+        more = mod.get_by_role("button", name=re.compile(r"^\s*(更多|More)"))
+        if more.count():
+            more.first.click()
+    if btn.count() and btn.is_visible():
+        btn.click()
+    else:
+        ui.page.evaluate(f"goPage('{pid}')")
+        ui.note(f"侧栏里没找到可见的“{pid}”按钮，用页面跳转打开")
+    expect(ui.page.locator(f"#tab-{pid}")).to_be_visible()
+
+
+def col(name: str):
+    """列下拉框的选项写成“列名 · 角色”（例如“状态 · 标签”）：按列名开头匹配。"""
+    return re.compile("^" + re.escape(name) + r"(\s*·.*|\s*)$")
 
 
 def dump_dom(ui, loc: Locator, label: str) -> None:
@@ -189,10 +230,14 @@ def export_figure(ui, fig: Locator, fmts=("svg", "png", "pdf")) -> Dict[str, str
             reveal(btn.first)
             btn.first.scroll_into_view_if_needed()
 
-            def go():
+            def go_dl():
                 btn.first.click()
-                ui.page.get_by_role("menuitem", name=labels[f]).first.click()
-            name, data, _ = download(ui, go, timeout=45000)
+                mi = ui.page.get_by_role("menuitem", name=labels[f]).first
+                try:
+                    mi.click(timeout=5000)
+                except Exception:   # noqa: BLE001 —— 菜单项被右下角浮动按钮挡住时
+                    mi.click(force=True)
+            name, data, _ = download(ui, go_dl, timeout=45000)
             res[f] = "" if (magic[f](data) and len(data) > 200) else f"文件 {name} 内容不对（{len(data)} 字节，开头 {data[:12]!r}）"
         except Exception as e:   # noqa: BLE001
             res[f] = f"没下载到：{str(e)[:200]}"

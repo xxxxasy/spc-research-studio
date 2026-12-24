@@ -16,7 +16,7 @@ from playwright.sync_api import expect
 
 import g3_data as D
 from conftest import OUT
-from g3_ui import (Items, attr_leaks, close, dump_dom, export_figure, figures, first_num, import_csv, is_err, msg_text, no_raw_error,
+from g3_ui import (Items, col, go, attr_leaks, close, dump_dom, export_figure, figures, first_num, import_csv, is_err, msg_text, no_raw_error,
                    option_leaks, section, stale_state, text_leaks, value, wait_btn)
 from helpers import click, fill, nav, reveal, select_by_text, tab
 
@@ -33,7 +33,7 @@ def items(ui, request):
 
 
 def _page(ui):
-    nav(ui, "真实数据集")
+    go(ui, "cases")
     t = tab(ui)
     expect(t.locator(".cs-card").first).to_be_visible(timeout=30000)
     return t
@@ -61,6 +61,15 @@ def _open_case(ui, t, key, timeout=120):
     expect(sm.locator("h2")).to_contain_text("案例分析", timeout=timeout * 1000)
     expect(btn).to_be_enabled(timeout=timeout * 1000)
     return sm, t.locator("#caseChartOut")
+
+
+def _expand(sm) -> bool:
+    """概要面板收起时点标题旁的“展开”。返回刚才是不是收起的。"""
+    tog = sm.get_by_role("button", name=re.compile(r"^(展开|Expand)$"))
+    if tog.count() and tog.first.is_visible():
+        tog.first.click()
+        return True
+    return False
 
 
 def test_g3_cases_builtin_and_rerun(ui, items):
@@ -94,6 +103,10 @@ def test_g3_cases_builtin_and_rerun(ui, items):
         ui.shot("卡片列表", full_page=True)
     with section(ui, items, ["F0714", "H185", "H186"], "一键案例分析"):
         sm, ch = _open_case(ui, t, "nist_heat_flow_meter")
+        ui.shot("热流计案例-刚出结果", full_page=True)
+        was = _expand(sm)
+        items.check(not was, "F0714", "点“用这个数据做案例分析”后看“案例分析：…”概要面板",
+                    "概要（数据、第一阶段、控制图、诊断、改设置）直接显示", "概要面板是收起的，只露出标题，要点标题旁的箭头才看得到")
         ui.shot("热流计案例", full_page=True)
         dump_dom(ui, sm, "热流计-概要")
         txt = sm.inner_text()
@@ -125,13 +138,14 @@ def test_g3_cases_builtin_and_rerun(ui, items):
         adv.first.click()
         col = sm.locator("#csCol")
         opts = [o for o in col.locator("option").all_inner_texts()]
-        items.check(not any(re.match(r"^t\b", o) for o in opts), ["F0708", "H187"], "展开“改设置重新分析”，看数据列下拉",
-                    "不把时间列 t 列成数据列", str(opts))
+        items.check(all(" · " in o for o in opts) and any(o.startswith("calibration_factor") for o in opts), ["F0708", "H187"],
+                    "展开“改设置重新分析”，看数据列下拉", "每列都标出角色（时间、测量…），默认是测量列", str(opts))
         fill(sm.locator("#csPhase1"), "60")
         sm.locator("#csRerun").click()
         expect(sm.locator("#csRerun")).to_be_enabled(timeout=60000)
         sm = t.locator("#caseSummary")
         open_ = sm.locator("details.cs-adv").first.evaluate("d => d.open")
+        _expand(sm)
         foc = ui.page.evaluate("document.activeElement && document.activeElement.id")
         items.check(open_ and foc == "csRerun", ["F0710", "F0711", "H188"], "第一阶段改成 60，点“按这些设置重新分析”",
                     "重画后折叠框还开着，焦点回到“重新分析”按钮", f"折叠框 {'开' if open_ else '收起'}，焦点 {foc}")
@@ -167,6 +181,7 @@ def test_g3_cases_builtin_and_rerun(ui, items):
     with section(ui, items, ["F0714", "H189"], "约瑟夫森案例"):
         t = _page(ui)
         sm, ch = _open_case(ui, t, "nist_josephson_cryothermometry")
+        _expand(sm)
         txt = sm.inner_text() + " " + ch.inner_text()
         is_c = re.search(r"C 图|c 图|C chart", txt) is not None
         items.check(not is_c or re.search("欠离散|不是缺陷计数|方差 / 均值", txt) is not None, "H189", "约瑟夫森结低温计读数点“做案例分析”",
@@ -184,6 +199,7 @@ def test_g3_cases_builtin_and_rerun(ui, items):
             items.skip("H190", "找建议用 EWMA 的内置案例", "卡片里没有写 EWMA 的案例")
         else:
             sm, ch = _open_case(ui, t, found)
+            _expand(sm)
             txt = sm.inner_text() + " " + ch.inner_text()
             a0s = sorted({int(round(float(v))) for v in re.findall(r"ARL₀\s*[≈=]\s*([\d.]+)", txt)})
             items.check(len(a0s) <= 1 or max(a0s) - min(a0s) <= 0.02 * max(a0s), "H190", f"“{found}”案例：对照概要和解读里的 ARL₀",
@@ -208,9 +224,15 @@ def test_g3_cases_catalog(ui, items):
         if load.count():
             card = load.first.locator("xpath=ancestor::*[contains(@class,'dp-card')][1]")
             title = card.locator(".dp-card-title").first.inner_text() if card.locator(".dp-card-title").count() else ""
+            n_loaded = det.get_by_text("已载入", exact=True).count()
+            n_ds = ui.page.evaluate("DATASETS.length")
             load.first.click()
-            expect(card.get_by_text("已载入")).to_be_visible(timeout=60000)
-            items.ok("F0715", f"点“{title}”的“载入”", "显示“已载入”，数据集列表里多了这份", "")
+            t0 = __import__("time").time()
+            while __import__("time").time() - t0 < 60 and det.get_by_text("已载入", exact=True).count() <= n_loaded:
+                ui.page.wait_for_timeout(500)
+            n_ds2 = ui.page.evaluate("DATASETS.length")
+            items.check(det.get_by_text("已载入", exact=True).count() > n_loaded and n_ds2 > n_ds, "F0715", f"点“{title}”的“载入”",
+                        "这一行变成“已载入”，数据集列表里多了这份", f"“已载入” {n_loaded} → {det.get_by_text('已载入', exact=True).count()}；数据集 {n_ds} → {n_ds2}")
         else:
             items.skip("F0715", "点“载入”", "目录里没有“已在仓库”可载入的数据（都已载入）")
         links = det.locator("a[href]").evaluate_all("as => as.map(a => a.getAttribute('href'))")
@@ -232,7 +254,7 @@ def test_g3_cases_catalog(ui, items):
 @pytest.mark.parametrize("lang", ["en"], indirect=True)
 def test_g3_cases_english(ui, items, lang):
     """英文界面：真实数据集页（卡片、案例结果、目录）没有残留中文"""
-    ui.page.evaluate("goPage('cases')")
+    go(ui, "cases")
     t = tab(ui)
     expect(t.locator(".cs-card").first).to_be_visible(timeout=30000)
     card = _card(t, "nist_heat_flow_meter")
@@ -240,9 +262,10 @@ def test_g3_cases_english(ui, items, lang):
     expect(t.locator("#caseSummary h2")).to_contain_text("Case study", timeout=120000)
     t.locator("#dpCatalog summary").first.click()
     ui.shot("英文-真实数据", full_page=True)
-    tl = text_leaks(t)
+    allow = ("G3", "g3_", "Variables:", "序号")   # 别的用例导入的数据（名称、文件名、列名）本身是中文
+    tl = text_leaks(t, allow)
     items.check(not tl, "F0714", "英文界面做一次案例分析、展开目录，看整页文字", "没有中文", str(tl[:12]))
-    al = attr_leaks(t)
+    al = attr_leaks(t, ("title=序号", "G3", "g3_"))
     items.check(not al, "F0714", "英文界面看 aria-label / title / placeholder", "没有中文", str(al[:12]))
     ol = option_leaks(t)
     items.check(not ol, "F0708", "英文界面看下拉选项", "没有中文", str(ol[:12]))

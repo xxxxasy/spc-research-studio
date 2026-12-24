@@ -16,7 +16,7 @@ from playwright.sync_api import expect
 import g3_data as D
 import g3_ref as R
 from conftest import OUT
-from g3_ui import (Items, attr_leaks, close, dump_dom, export_figure, fig_by_title, figures, first_num, import_csv, invalid_fields, is_err,
+from g3_ui import (Items, go, attr_leaks, close, dump_dom, export_figure, fig_by_title, figures, first_num, import_csv, invalid_fields, is_err,
                    kv_table, msg_text, no_raw_error, numbers, option_leaks, pick_ds, select_multi, stale_state, table_by_head, text_leaks,
                    value, wait_btn)
 from helpers import click, fill, nav, reveal, select_by_text, tab
@@ -37,7 +37,7 @@ def mdata():
 
 
 def _page(ui, ds=NAME):
-    nav(ui, "分析")
+    go(ui, "analysis")
     t = tab(ui)
     pick_ds(t.get_by_label("数据集", exact=True), ds)
     return t
@@ -372,7 +372,7 @@ def test_g3_analysis_hypothesis_tests(ui, items, mdata):
     fill(conf, "0.9")
     msg, out, sc = run_and_read()
     verdict = out.locator("p").filter(has_text=re.compile("原假设")).first.inner_text()
-    items.check("0.1" in verdict and "90" in verdict, ["H213", "F0738"], "置信水平改成 0.90", "结论句按 α = 0.1 写（不写死 0.05）", verdict)
+    items.check("0.1" in verdict and ("10%" in verdict or "90" in verdict) and "0.05" not in verdict, ["H213", "F0738"], "置信水平改成 0.90", "结论句按 α = 0.1 写（不写死 0.05）", verdict)
     fill(conf, "0.95")
     # 假设值清空（H234）
     fill(t.get_by_label("假设均值 μ₀", exact=True), "")
@@ -591,7 +591,7 @@ def test_g3_analysis_defaults_and_stale(ui, items):
 @pytest.mark.parametrize("lang", ["en"], indirect=True)
 def test_g3_analysis_english(ui, items, lang):
     """英文界面：分析页（正态性、能力、t 检验、Mann-Whitney）的文字和属性没有中文；解读和结论是英文（H220）"""
-    nav(ui, "分析")
+    go(ui, "analysis")
     t = tab(ui)
     sel = ui.page.locator("#anDs")
     opt = sel.evaluate("s => [...s.options].find(o => /25/.test(o.textContent))?.value")
