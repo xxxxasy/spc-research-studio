@@ -217,3 +217,68 @@ app.main(["--new", "--port", "0"])
         tokens = list((lab / "launch").glob("*.token")) if (lab / "launch").exists() else []
         self.assertEqual(tokens, [], out)
         self.assertIn("---- 已退出", (lab / "desktop.log").read_text(encoding="utf-8"))
+
+
+@unittest.skipUnless(os.name == "posix", "只在 Mac / Linux 上用 SIGTERM")
+class DesktopStopSignal(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_sigterm_while_main_thread_is_stuck(self):
+        """主线程卡在界面循环里（例如“还有没保存的内容”确认框开着）时，--stop 也要在几秒内结束并收尾。"""
+        import signal
+        import time
+        code = r"""
+import os, signal, threading, time
+import app
+stop = threading.Event()
+marker = os.path.join(os.environ["HOME"], "cleaned")
+def cleanup(note=""):
+    open(marker, "w").write("ok" + note)
+done = threading.Event()
+app.watch_stop_signals(stop, cleanup, done, grace=1.0)
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM})   # 主线程不处理信号，也不回到 Python（像在系统界面循环里）
+print("ready", flush=True)
+threading.Event().wait(30)
+print("main resumed", flush=True)
+"""
+        p, _ = _run_child(code, self.tmp, 60)
+        line = p.stdout.readline()
+        self.assertEqual(line.strip(), "ready")
+        t0 = time.monotonic()
+        os.kill(p.pid, signal.SIGTERM)
+        try:
+            out, _ = p.communicate(timeout=15)
+        except Exception:
+            p.kill()
+            p.communicate()
+            raise AssertionError("SIGTERM 后 15 秒进程还在")
+        took = time.monotonic() - t0
+        self.assertLess(took, 6, out)
+        self.assertNotIn("main resumed", out)
+        self.assertTrue((Path(self.tmp) / "cleaned").exists(), out)
+
+    def test_server_only_stop_is_quick_and_cleans_up(self):
+        import signal
+        import time
+        home = Path(self.tmp)
+        code = r"""
+import app
+app.main(["--server-only", "--port", "0", "--new"])
+"""
+        p, _ = _run_child(code, home, 60)
+        lab = home / "lab"
+        end = time.monotonic() + 60
+        while time.monotonic() < end and not (lab / "desktop.json").exists():
+            time.sleep(0.1)
+        self.assertTrue((lab / "desktop.json").exists())
+        t0 = time.monotonic()
+        os.kill(p.pid, signal.SIGTERM)
+        out, _ = p.communicate(timeout=20)
+        self.assertLess(time.monotonic() - t0, 6, out)
+        self.assertFalse((lab / "desktop.json").exists(), out)
+        self.assertEqual(list((lab / "launch").glob("*.token")), [], out)
+        self.assertIn("---- 已退出", (lab / "desktop.log").read_text(encoding="utf-8"))
