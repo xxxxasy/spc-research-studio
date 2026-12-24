@@ -1,0 +1,28 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 8 items
+
+tests_e2e/test_01_import.py::test_import_csv_files[zh] PASSED            [ 12%]
+tests_e2e/test_01_import.py::test_import_csv_files[en] PASSED            [ 25%]
+tests_e2e/test_02_control_charts.py::test_control_charts_limits_and_stale[zh] PASSED [ 37%]
+tests_e2e/test_02_control_charts.py::test_control_charts_limits_and_stale[en] PASSED [ 50%]
+tests_e2e/test_03_arl.py::test_arl_compare_same_arl0 PASSED              [ 62%]
+tests_e2e/test_04_nn_causal.py::test_nn_editor_train_calibrate PASSED    [ 75%]
+tests_e2e/test_04_nn_causal.py::test_causal_dataset_and_labeled_compare PASSED [ 87%]
+tests_e2e/test_05_export.py::test_export_report_csv_project PASSED       [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_01_import.py::test_import_csv_files[zh]
+PASSED tests_e2e/test_01_import.py::test_import_csv_files[en]
+PASSED tests_e2e/test_02_control_charts.py::test_control_charts_limits_and_stale[zh]
+PASSED tests_e2e/test_02_control_charts.py::test_control_charts_limits_and_stale[en]
+PASSED tests_e2e/test_03_arl.py::test_arl_compare_same_arl0
+PASSED tests_e2e/test_04_nn_causal.py::test_nn_editor_train_calibrate
+PASSED tests_e2e/test_04_nn_causal.py::test_causal_dataset_and_labeled_compare
+PASSED tests_e2e/test_05_export.py::test_export_report_csv_project
+========================= 8 passed in 97.67s (0:01:37) =========================
