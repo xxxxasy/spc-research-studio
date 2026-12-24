@@ -1,0 +1,20 @@
+[
+ {
+  "ids": [
+   "F0437",
+   "F0447",
+   "F0456",
+   "F0457",
+   "F0458"
+  ],
+  "页面": "方法设计 › 文献知识库",
+  "操作步骤": "英文界面依次打开 5 个分页",
+  "应有结果": "界面文字没有中文残留",
+  "实际结果": "中文残留 11 处；属性 2 处；英文界面知识库还有中文：['Bulk upload：一键导出本页全部图表和数据', 'Bulk upload：含 PDF', 'Bulk upload：约 3770', 'Knowledge cards：一键导出本页全部图表和数据', 'Knowledge cards：含 PDF', 'Common practice：一键导出本页全部图表和数据', 'Common practice：含 PDF', 'Distil rules：一键导出本页全部图表和数据', 'Distil rules：含 PDF', 'Ask the knowledge base：一键导出本页全部图表和数据', 'Ask the knowledge base：含 PDF']；英文界面里 aria-label / title / placeholder 还是中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP', 'placeholder=例如：多元自相关数据，我该和哪些方法比较、ARL₀ 怎么设？']",
+  "状态": "有问题",
+  "截图": "test_kb_english_en_--01-F0437_F0447_F0456_F0457_F0458-有问题.png",
+  "错误": "",
+  "耗时s": 4.1,
+  "用例": "test_kb_english[en]"
+ }
+]

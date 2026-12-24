@@ -1,0 +1,47 @@
+[
+ {
+  "ids": [
+   "F1038",
+   "F1039",
+   "F1036"
+  ],
+  "页面": "工具箱 › 教程",
+  "操作步骤": "英文界面打开教程页",
+  "应有结果": "没有中文；“Open …”按钮写的是页面英文名",
+  "实际结果": "3 / 0 / 0；英文界面教程页还有中文：['Click the title at the top left to return home at any time, and 中文 at the top right to switch the interface back to Chinese.', 'Click 中文 at the top right. Data, column names and AI conversations are not translated.', 'The full manual is on the User guide page (Help → User guide at the top right); developer notes are in docs/开发者说明.md.']",
+  "状态": "有问题",
+  "截图": "test_help_flow_english_en_--01-F1038_F1039_F1036-有问题.png",
+  "错误": "",
+  "耗时s": 0.2,
+  "用例": "test_help_flow_english[en]"
+ },
+ {
+  "ids": [
+   "F1040"
+  ],
+  "页面": "工具箱 › 使用指南",
+  "操作步骤": "英文界面打开使用指南",
+  "应有结果": "说明手册是中文写的；目录的筛选框是英文",
+  "实际结果": "The user manual is written in Chinese. Section headings in the contents on the left jump to each par",
+  "状态": "通过",
+  "截图": "test_help_flow_english_en_--02-F1040.png",
+  "错误": "",
+  "耗时s": 0.3,
+  "用例": "test_help_flow_english[en]"
+ },
+ {
+  "ids": [
+   "F0918",
+   "F0919"
+  ],
+  "页面": "工具箱 › 一键流程",
+  "操作步骤": "英文界面打开一键流程",
+  "应有结果": "没有中文残留",
+  "实际结果": "2 / 0 / 1；英文界面一键流程页还有中文：['一键导出本页全部图表和数据', '含 PDF']；英文界面一键流程属性有中文：['title=把这一页的每张图（SVG、PNG、PDF）、每张表（CSV）、计算设置和随机种子打包成一个 ZIP']",
+  "状态": "有问题",
+  "截图": "test_help_flow_english_en_--03-F0918_F0919-有问题.png",
+  "错误": "",
+  "耗时s": 0.2,
+  "用例": "test_help_flow_english[en]"
+ }
+]
