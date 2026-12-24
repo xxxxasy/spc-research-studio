@@ -989,7 +989,7 @@
       if (S.band) { ev.preventDefault(); cancelBand(); return; }
       if (S.addEdge) { ev.preventDefault(); setEdgeMode(false, "已退出连边模式。"); }
     });
-    document.addEventListener("figstylechange", () => draw());
+    document.addEventListener("figstylechange", () => { if ($("causalRoot")) draw(); });   // 切深浅色时表单可能还没建好
     $("causalRelayout").onclick = () => { if (!S.model) return; ckRecord(); S.pos = {}; S.nodes.forEach((n) => { S.pos[n.name] = { ...(S.model.layout[n.name] || { x: 90, y: 70 }) }; }); draw(); save(); };
     ["causalRoot", "causalFtype", "causalMode"].forEach((id) => $(id).addEventListener("change", () => { syncFault(); draw(); preview(); }));
     ["causalDelta", "causalTau", "causalPeriod", "causalProb", "causalN", "causalSeed", "causalBurn"].forEach((id) =>

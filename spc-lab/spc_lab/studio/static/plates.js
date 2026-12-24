@@ -94,7 +94,7 @@ const Plates = (() => {
     const box = el("div", { class: "rulenotes", "data-noi18n": "1" });
     box.append(el("h4", {}, T("图上标的点", "Points marked on the figure")));
     notes.slice(0, 9).forEach(q => box.append(el("p", { class: "rn" }, el("i", {}, q.mark),
-      el("span", {}, el("b", {}, (multi ? panelName(q.p) + T("：", ": ") : "") + where(q)), el("span", {}, en() ? q.en : q.zh)))));
+      el("span", {}, el("b", {}, (multi ? panelName(q.p) + T("：", ": ") : "") + where(q)), el("span", { hidden: "" }, T("：", ": ")), el("span", {}, en() ? q.en : q.zh)))));
     if (notes.length > 9) box.append(el("p", { class: "small" }, T(`还有 ${notes.length - 9} 条，见下面的表。`, `${notes.length - 9} more in the table below.`)));
     return box;
   }
@@ -221,7 +221,7 @@ const Plates = (() => {
   // series：[{name, pts: [[x, y, se], …]}]
   function curves(series, opts = {}) {
     const W = opts.width || HALF * 1.32, H = opts.height || 320, L = 46, TT = 24, B = 40;
-    const names = series.map(s => clip(s.name, 20)), R = opts.right || Math.min(206, 32 + Math.max(...names.map(s => [...s].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 12.2 : 7.8), 0))));
+    const names = series.map(s => clip(typeof tr === "function" ? tr(s.name) : s.name, 26)), R = opts.right || Math.min(214, 32 + Math.max(...names.map(s => [...s].reduce((a, c) => a + (c.charCodeAt(0) > 255 ? 12.2 : 7.8), 0))));
     const pts = series.flatMap(s => s.pts).filter(q => q[1] > 0); const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "curves" });
     if (!pts.length) return svg;
     const xs = [...new Set(pts.map(q => q[0]))].sort((a, b) => a - b), x0 = xs[0], x1 = xs[xs.length - 1];

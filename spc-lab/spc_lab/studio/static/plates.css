@@ -115,7 +115,7 @@ svg[data-fs] text.pl-num { fill:var(--fs-text-strong); font-size:10.5px; font-we
 .rn { display:grid; grid-template-columns:26px minmax(0, 1fr); margin:0 0 10px; }
 .rn i { font-style:normal; font-size:17px; line-height:1.3; color:var(--text-strong); }
 .rn b { display:block; font-weight:600; color:var(--text-strong); overflow-wrap:anywhere; }
-.rn span > span { color:var(--text-muted); }
+.rn span > span { color:var(--text-muted); } .rn [hidden] { display:none; }
 @container (min-width:900px) {
   .lay { display:grid; grid-template-columns:minmax(0, 1fr) 240px; gap:36px; }
 }
@@ -192,7 +192,7 @@ section.tab.has-plate > .pagehead { display:flex; flex-wrap:wrap; align-items:ce
 section.tab.has-plate > .pagehead > div { margin:0 !important; }
 /* ARL 实验的三个分页：一行带下划线的标签 */
 .arltabs { border:0; padding:0; margin:0 0 14px; background:none; }
-.arltabs .segmented { border:0; background:none; padding:0; gap:22px; flex-wrap:wrap; }
+.arltabs .segmented { border:0; background:none; padding:0; gap:4px 22px; flex-wrap:wrap; }
 .arltabs .segmented > button { border:0; border-bottom:3px solid transparent; padding:4px 0; background:none; color:var(--text-muted); font-size:15px; }
 .arltabs .segmented > button:hover { color:var(--text-link); background:none; }
 .arltabs .segmented > button.on { color:var(--text-strong); border-bottom-color:var(--rule); box-shadow:none; background:none; }

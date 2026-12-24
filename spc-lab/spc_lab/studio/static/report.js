@@ -316,7 +316,7 @@ async function repDocx() {
     for (const it of REPORT.items) {
       const blocks = [];
       for (const b of it.blocks) {
-        if (b.type === "figure") blocks.push({ type: "figure", title: b.title, png: bytesToB64(await svgPng(b.svg)), width_cm: repWidth() });
+        if (b.type === "figure") blocks.push({ type: "figure", title: b.title, png: bytesToB64(await svgPng(b.svg)), width_cm: +(repWidth() * repFigShare(b.svg)).toFixed(1) });
         else blocks.push(b);
       }
       items.push({ title: it.title, page: it.page, time: it.time, note: it.note, blocks, config: it.config });
@@ -377,6 +377,11 @@ async function repPolish() {
     msg.textContent = r.note || tr("以下由 AI 根据草稿改写，请逐个核对数字。");
   } catch (e) { fail(btn, msg, e); }
 }
+// 半栏的小图（图版里的 c、d）在报告里按原来的比例放，不拉满整行
+function repFigShare(svg) {
+  const m = /viewBox="[\d.-]+[ ,]+[\d.-]+[ ,]+([\d.]+)/.exec(svg || ""), w = m ? +m[1] : 0;
+  return w > 0 && w < 640 ? Math.max(0.5, w / 800) : 1;
+}
 function reportHtml() {
   const m = repMeta();
   let nf = 0, nt = 0;
@@ -400,7 +405,8 @@ function reportHtml() {
         parts.push(`<p class="cap">${T} ${nt}${b.title ? "　" + escHtml(b.title) : ""}</p><table>${head}${b.rows.map(r => `<tr>${r.map(c => `<td>${escHtml(c)}</td>`).join("")}</tr>`).join("")}</table>`);
       } else if (b.type === "figure") {
         nf++;
-        parts.push(`<div class="fig">${svgClean(b.svg)}<p class="cap">${F} ${nf}${b.title ? "　" + escHtml(b.title) : ""}</p></div>`);
+        const sh = repFigShare(b.svg);
+        parts.push(`<div class="fig"${sh < 1 ? ` style="width:${Math.round(sh * 100)}%;margin-left:auto;margin-right:auto"` : ""}>${svgClean(b.svg)}<p class="cap">${F} ${nf}${b.title ? "　" + escHtml(b.title) : ""}</p></div>`);
       }
     });
   });

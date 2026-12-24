@@ -69,7 +69,7 @@ function sweepRequest() {
 // ---------------------------------------------------------------- ARL 曲线
 function sweepPlot(res, logY) {
   // 图例每条 17px 画在图右侧：控制图多时把图加高，图例不溢出图外
-  const W = 760, L = 58, R = 170, T = 14, B = 34, H = Math.max(300, T + 30 + 17 * ((res.charts || []).length + 1));
+  const W = 760, L = 58, R = 170, T = 28, B = 44, H = Math.max(320, T + 30 + 17 * ((res.charts || []).length + 1));
   const key = res.metric === "ced" ? "ced" : (res.metric === "steady_ced" ? "steady_ced" : "arl");
   const sek = { arl: "se", ced: "ced_se", steady_ced: "steady_ced_se" }[key];
   const ds = res.deltas;
@@ -96,7 +96,7 @@ function sweepPlot(res, logY) {
   }
   const step = Math.max(1, Math.ceil(ds.length / 13));
   ds.forEach((d, i) => { if (i % step && i !== ds.length - 1) return;
-    const t = svgEl("text", { x: X(d), y: H - 14, "text-anchor": "middle" }); t.textContent = String(+d.toFixed(3)); svg.append(t); });
+    const t = svgEl("text", { x: X(d), y: H - B + 17, "text-anchor": "middle" }); t.textContent = String(+d.toFixed(3)); svg.append(t); });
   const xl = svgEl("text", { x: (L + W - R) / 2, y: H - 2, "text-anchor": "middle", class: "lbl" });
   xl.textContent = "偏移量 δ"; svg.append(xl);
   // 目标 ARL₀ 参考线
@@ -135,7 +135,7 @@ function sweepPlot(res, logY) {
     svg.append(svgEl("line", { x1: W - R + 8, x2: W - R + 24, y1: y - 4, y2: y - 4, stroke: "var(--muted)", "stroke-dasharray": "3 3" }));
     const t = svgEl("text", { x: W - R + 28, y, fill: "var(--muted)" }); t.textContent = "虚线：马尔可夫链"; svg.append(t);
   }
-  const yl = svgEl("text", { x: L + 4, y: T + 12, class: "lbl" });
+  const yl = svgEl("text", { x: L + 4, y: 13, class: "lbl" });
   yl.textContent = ({ ced: "CED", steady_ced: "稳态延迟", arl: "ARL" }[key]) + (logY ? "（对数刻度）" : "") + (key === "arl" ? "，竖线 ±2SE" : "，阴影 ±2SE");
   svg.append(yl);
   return svg;

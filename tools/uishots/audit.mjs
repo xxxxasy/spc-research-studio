@@ -3,7 +3,7 @@ export const AUDIT = `(() => {
   const out = [], push = (issue, detail) => { if (out.length < 60) out.push({ issue, detail: String(detail).slice(0, 220) }); };
   const vw = innerWidth, de = document.documentElement;
   const vis = e => { if (e.checkVisibility && !e.checkVisibility()) return false; const r = e.getBoundingClientRect(), s = getComputedStyle(e); return r.width > 1 && r.height > 1 && s.visibility !== "hidden" && s.display !== "none" && +s.opacity > .05; };
-  const scr = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p); if (/auto|scroll|hidden/.test(o.overflowX) && p.scrollWidth > p.clientWidth + 1) return true; } return false; };
+  const scr = e => { for (let p = e.parentElement; p && p !== document.body; p = p.parentElement) { const o = getComputedStyle(p); if ((/auto|scroll|hidden/.test(o.overflowX) && p.scrollWidth > p.clientWidth + 1) || (/auto|scroll|hidden/.test(o.overflowY) && p.scrollHeight > p.clientHeight + 1)) return true; } return false; };
   const nm = e => e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") + "." + String(e.className.baseVal ?? e.className).split(/\\s+/).slice(0, 2).join(".") + " “" + (e.textContent || "").trim().slice(0, 40) + "”";
   if (de.scrollWidth > vw + 1) push("page-overflow-x", de.scrollWidth + " > " + vw);
   const tab = document.querySelector("section.tab:not(.hidden)");
