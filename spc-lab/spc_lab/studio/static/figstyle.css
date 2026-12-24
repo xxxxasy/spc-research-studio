@@ -3,7 +3,7 @@
   --fs-font:"Helvetica Neue", Helvetica, Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
   --fs-tick:11px; --fs-label:11px; --fs-text:#3a3f44; --fs-text-strong:#1f2428; --fs-axis:#5a6066; --fs-axisw:.8;
   --fs-grid:#e8ebee; --fs-gridw:.8; --fs-griddash:none; --fs-plotbg:#fff; --fs-figbg:#fff; --fs-figborder:#e4e8e5;
-  --fs-figradius:8px; --fs-figshadow:none; --fs-limit:#c0392b; --fs-center:#2b6f4f; --fs-tau:#d98c2b; --fs-alarm:#c0392b; --fs-fault:#fbefe1;
+  --fs-figradius:8px; --fs-figshadow:none; --fs-limit:#c0392b; --fs-center:#2b6f4f; --fs-tau:#d98c2b; --fs-alarm:#c0392b; --fs-fault:#fbefe1; --fs-zone1:transparent; --fs-zone2:transparent; --fs-zoneout:transparent;
   --fs-c1:#0072B2; --fs-c2:#D55E00; --fs-c3:#009E73; --fs-c4:#E69F00; --fs-c5:#CC79A7; --fs-c6:#56B4E9; --fs-c7:#8C6D2C; --fs-c8:#4D4D4D;
 }
 /* 图里用到的语义颜色、调色板变量都改指向主题（只在图里，不影响界面） */

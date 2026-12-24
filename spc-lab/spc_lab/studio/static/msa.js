@@ -46,6 +46,7 @@ function msaSeries(vals, ucl, { split, flags = [], height = 230, ylab, uclRef } 
   const X = i => L + (W - L - R) * (n === 1 ? 0.5 : i / (n - 1)), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
   msaAxes(svg, v => X(v - 1), Y, yt, { W, H, L, R, T, B, ylab, xt });
+  if (Number.isFinite(ucl) && typeof Plates !== "undefined") Plates.zoneRect(svg, L, T, W - L - R, Y(ucl) - T, "zoneout");
   if (split && split < n) {
     const xb = X(split - 0.5);
     svg.append(svgEl("rect", { x: xb, y: T, width: W - R - xb, height: H - T - B, fill: "var(--orange)", "fill-opacity": 0.05 }));

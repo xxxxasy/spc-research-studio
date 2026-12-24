@@ -757,8 +757,9 @@ def arl_study(r: Dict[str, Any]) -> Dict[str, Any]:
         b.headline(f"在所有偏移量下 {top} 都最快或并列最快（{metric_zh}最小）{q_zh}。",
                    f"{top} is fastest or tied for fastest at every shift size (smallest {metric_en}){q_en}.", lvl)
     elif winners:
-        b.headline(f"没有一张图在所有偏移下都最好：不同偏移量下最快的图不同{q_zh}。",
-                   f"No single chart is best at every shift: the fastest chart differs between shift sizes{q_en}.", lvl)
+        from ._comparison import fastest_ranges, say_ranges
+        sz, se = say_ranges(fastest_ranges([(d, names) for d, names, _ in per_delta]))
+        b.headline(f"没有一张图处处最好：{sz}{q_zh}。", f"No chart is best everywhere. Fastest: {se}{q_en}.", lvl)
     if near:
         b.add("cautions", "这些图的验证 ARL₀ 在容差内（达标），但和目标的差别比蒙特卡洛误差略大，"
                           "误报水平与目标略有差别（仍在容差内）；检出快慢相近时可把精度调到“精细”再确认："
@@ -835,16 +836,20 @@ def path_demo(r: Dict[str, Any]) -> Dict[str, Any]:
             b.add("findings", f"{c['name']}：第 {fa} 点报警（数据无故障，属于误报）。",
                   f"{c['name']}: alarm at point {fa} (no fault in the data, so a false alarm).")
     hits = sorted([x for x in rows if x[0] is not None])
+    # 故障前就误报的图不参加“谁先发现”的比较：标题里写明，免得看成它们没报警
+    early = [c.get("display") or c.get("name") for c in r.get("charts") or [] if tau and c.get("first_alarm") and c["first_alarm"] < tau]
+    ez = f"；{'、'.join(early)} 在故障前就误报，不算检出" if early else ""
+    ee = f"; {', '.join(early)} false-alarmed before the fault and {'does' if len(early) == 1 else 'do'} not count" if early else ""
     if tau and hits:
         first = [x[1] for x in hits if x[0] == hits[0][0]]
         if len(first) > 1:
-            b.headline(f"这条数据上 {'、'.join(first)} 同时最先发现故障（延迟 {hits[0][0]} 个点）。",
-                       f"On this series {', '.join(first)} tied for first detection ({hits[0][0]} points after the fault began).", "good")
+            b.headline(f"这条数据上 {'、'.join(first)} 同时最先发现故障（延迟 {hits[0][0]} 个点）{ez}。",
+                       f"On this series {', '.join(first)} tied for first detection ({hits[0][0]} points after the fault began){ee}.", "good")
         else:
-            b.headline(f"这条数据上 {first[0]} 最先发现故障（延迟 {hits[0][0]} 个点）。",
-                       f"On this series {first[0]} detected the fault first ({hits[0][0]} points after it began).", "good")
+            b.headline(f"这条数据上 {first[0]} 最先发现故障（延迟 {hits[0][0]} 个点）{ez}。",
+                       f"On this series {first[0]} detected the fault first ({hits[0][0]} points after it began){ee}.", "good")
     elif tau:
-        b.headline("这条数据上没有控制图在故障后及时报警。", "No chart alarmed after the fault on this series.", "warn")
+        b.headline(f"这条数据上没有控制图在故障后及时报警{ez}。", f"No chart alarmed after the fault on this series{ee}.", "warn")
     else:
         b.headline("这是一条无故障数据，报警都是误报。", "This series has no fault, so any alarm is false.", "info")
     b.add("cautions", "这只是一条随机路径，报警早晚有偶然性；要比较方法，请看蒙特卡洛 ARL。",

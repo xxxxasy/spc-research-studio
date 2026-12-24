@@ -6,6 +6,35 @@ from typing import Any, Dict, List
 from ._common import _B, _f, pct_text
 
 
+# ---------------------------------------------------------------- 哪张图在哪段偏移最快
+def fastest_ranges(rows: List[Any]) -> List[Any]:
+    """rows: [(δ, [最快或并列最快的图名, …]), …]，按 δ 从小到大。
+    返回 [(起, 止, (图名, …)), …]：相邻且最快的图完全相同的 δ 并成一段。大标题要把每一段都写出来，不能只写两头。"""
+    out: List[Any] = []
+    for d, names in rows:
+        key = tuple(dict.fromkeys(names))
+        if out and set(out[-1][2]) == set(key):
+            out[-1] = (out[-1][0], d, out[-1][2])
+        else:
+            out.append((d, d, key))
+    return out
+
+
+def say_ranges(segs: List[Any]) -> Any:
+    """把分段写成一句话（中、英）。超过 5 段时只写前 5 段并指明其余见表。"""
+    zh, en = [], []
+    for a, z, names in segs[:5]:
+        rng = _f(a, 2) if a == z else f"{_f(a, 2)}–{_f(z, 2)}"
+        if len(names) == 1:
+            zh.append(f"δ = {rng} 时 {names[0]} 最快")
+            en.append(f"{names[0]} at δ = {rng}")
+        else:
+            zh.append(f"δ = {rng} 时 {'、'.join(names)} 相当")
+            en.append(f"{' and '.join(names) if len(names) == 2 else ', '.join(names)} level at δ = {rng}")
+    more = len(segs) > 5
+    return "，".join(zh) + ("，其余见表" if more else ""), ", ".join(en) + (", see the table for the rest" if more else "")
+
+
 # ---------------------------------------------------------------- 多图对比
 def compare(r: Dict[str, Any]) -> Dict[str, Any]:
     if r.get("mode") == "labeled":
@@ -46,15 +75,19 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
             zh += "，成对比较显著优于其他图。"
             en += ", significantly better than the others in the paired comparison."
         b.add("findings", zh, en)
-    if names and len(set(names)) == 1:
+    rows = [(bb["delta"], [bb["best"], *(bb.get("ties") or [])]) for bb in best if bb.get("best")]
+    everywhere = [n for n in (rows[0][1] if rows else []) if all(n in g for _, g in rows)]
+    lvl = "good" if not bad else "warn"
+    if names and len(set(names)) == 1 and all(len(g) == 1 for _, g in rows):
         b.headline(f"{names[0]} 在所有偏移量下都最快；各图的 ARL₀ 已校准到同一目标 {_f(target, 0)}。",
-                   f"{names[0]} is fastest at every shift size; all charts were calibrated to the same ARL₀ target {_f(target, 0)}.",
-                   "good" if not bad else "warn")
+                   f"{names[0]} is fastest at every shift size; all charts were calibrated to the same ARL₀ target {_f(target, 0)}.", lvl)
+    elif everywhere:
+        top, top_e = "、".join(everywhere), ", ".join(everywhere)
+        b.headline(f"{top} 在所有偏移量下都最快或并列最快；各图的 ARL₀ 已校准到同一目标 {_f(target, 0)}。",
+                   f"{top_e} {'is' if len(everywhere) == 1 else 'are'} fastest or tied for fastest at every shift size; all charts were calibrated to the same ARL₀ target {_f(target, 0)}.", lvl)
     elif names:
-        small, large = names[0], names[-1]
-        b.headline(f"小偏移时 {small} 最快，大偏移时 {large} 最快，没有一张图处处最好。",
-                   f"{small} is fastest for small shifts and {large} for large ones; no chart is best everywhere.",
-                   "good" if not bad else "warn")
+        sz, se = say_ranges(fastest_ranges(rows))
+        b.headline(f"没有一张图处处最好：{sz}。", f"No chart is best everywhere. Fastest: {se}.", lvl)
     fa = [x for x in res if x.get("p_false_in_window") is not None]
     if fa:
         worst = max(fa, key=lambda x: x["p_false_in_window"])

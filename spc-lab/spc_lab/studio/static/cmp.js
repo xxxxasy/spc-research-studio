@@ -142,9 +142,9 @@ function renderSim(r, out) {
   const pathFig = el("div", { class: "figure pathfig" });
   const shiftFig = uni ? figure("偏移后越过控制限的部分", Plates.shiftPlot(deltas[near], { width: 560, height: 276 })) : null;
   const cap = [en ? `a, vertical bars: ±2 Monte Carlo standard errors; the upright line marks the current shift.` : "a，竖短线为 ±2 倍蒙特卡洛标准误（MCSE），竖线为当前偏移量。",
-    el("p", {}, en ? `b, one simulated sequence at that shift, the same data for every chart; light orange: fault period; blue dashes: control limit; red flag: first alarm. A single sequence is a matter of chance; compare methods with Table 1.`
-      : "b，在这个偏移下模拟的同一条数据，各图的统计量；浅橙底为故障段，蓝色虚线为控制限，朱红小旗为第一次报警。单条路径报警早晚有偶然性，比较方法以表 1 为准。"),
-    uni ? el("p", {}, en ? "c, distribution of one standard-normal observation before (grey) and after the shift; red: the part beyond ±3σ." : "c，单个观测（标准正态）偏移前（灰）、偏移后（黑）的分布，朱红为越过 ±3σ 的部分。") : null].filter(Boolean);
+    el("p", {}, en ? `b, one simulated sequence at that shift, the same data for every chart; light orange: fault period; light red: beyond the control limit (blue dashes); red flag: first alarm inside the fault period; hollow flag: a false alarm before the fault, so the sequence does not count as a detection for that chart (Table 1 leaves such runs out too). A single sequence is a matter of chance; compare methods with Table 1.`
+      : "b，在这个偏移下模拟的同一条数据，各图的统计量；浅橙底为故障段，蓝色虚线为控制限，浅红为限外；实心小旗是故障开始后的第一次报警，空心小旗是故障前的误报，这条路径对那张图不算检出（表 1 的 CED 也不计这种运行）。单条路径报警早晚有偶然性，比较方法以表 1 为准。"),
+    uni ? el("p", {}, en ? "c, distribution of one standard-normal observation before (grey) and after the shift; bands as on the control chart (1–2σ, 2–3σ, beyond ±3σ); red: the part beyond ±3σ." : "c，单个观测（标准正态）偏移前（灰）、偏移后（黑）的分布；底色和控制图一样，浅蓝为 1–2σ、2–3σ，浅红为 ±3σ 以外，朱红为越限的部分。") : null].filter(Boolean);
   const pl = Plates.plate([curveFig, pathFig, ...(shiftFig ? [shiftFig] : [])], cap, { class: "cmp3" }); box.append(pl);
   const swap = (f, svg) => { const o = f.querySelector("svg[data-plate]"); if (o) o.replaceWith(svg); };
   function pick(j) {
@@ -201,6 +201,12 @@ function rebind(fig, svg) {
   old.replaceWith(nb);
 }
 // 当前偏移下的一条模拟路径（/api/path，和对比用同一套过程、控制图、种子）；滑杆停下约 0.3 秒后再算，算过的不重算
+// 口径和“单条路径演示”一样：故障从第 τ 个点开始，第 τ 个点起报警算检出（延迟 = 报警点 − τ + 1）；τ 之前报警是误报，这条路径对这张图不算检出
+function pathSay(c, tau) {
+  const a = c.first_alarm; if (!a) return cmpEn() ? "no alarm" : "没有报警";
+  if (tau && a < tau) return cmpEn() ? `false alarm at point ${a}, before the fault: not a detection` : `第 ${a} 点误报（故障前），不算检出`;
+  return tau ? (cmpEn() ? `detected at point ${a}, delay ${a - tau + 1}` : `第 ${a} 点检出，延迟 ${a - tau + 1} 点`) : (cmpEn() ? `first alarm at point ${a}` : `第 ${a} 点首次报警`);
+}
 const CMP_PATH = { cache: new Map(), timer: null, seq: 0 };
 function cmpPath(r, delta, fig, note) {
   const q = cmpReq; if (!q || !q.process) { fig.classList.add("hidden"); return; }
@@ -213,7 +219,7 @@ function cmpPath(r, delta, fig, note) {
     const n = res.charts.length, W = Plates.HALF, h = Math.max(96, Math.min(188, (fig.nextElementSibling && fig.nextElementSibling.classList.contains("figure") ? 610 : 330) / n)), svg = svgEl("svg", { viewBox: `0 0 ${W} ${n * h}`, role: "img", "data-plate": "strips" });
     res.charts.forEach((c, i) => {
       const nm = c.display || c.name, t = svgEl("text", { x: 4, y: i * h + 13, class: "lbl" }); t.textContent = clip(nm, 26); svg.append(t);
-      const a = svgEl("text", { x: W - 4, y: i * h + 13, "text-anchor": "end" }); a.textContent = c.first_alarm ? (cmpEn() ? `first alarm at point ${c.first_alarm}` : `第 ${c.first_alarm} 点首次报警`) : (cmpEn() ? "no alarm" : "没有报警"); svg.append(a);
+      const a = svgEl("text", { x: W - 4, y: i * h + 13, "text-anchor": "end" }); a.textContent = pathSay(c, res.tau); if (c.first_alarm && res.tau && c.first_alarm < res.tau) a.style.fill = "var(--fs-alarm)"; svg.append(a);
       const s = Plates.strip(c, i, { tau: res.tau, height: h - 18, width: W }); s.removeAttribute("role");
       s.setAttribute("x", 0); s.setAttribute("y", i * h + 16); s.setAttribute("width", W); s.setAttribute("height", h - 18); svg.append(s);
     });

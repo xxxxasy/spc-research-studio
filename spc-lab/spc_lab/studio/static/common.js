@@ -122,6 +122,7 @@ function linePlot(series, { h, tau, height = 180, markers = [], color: col, zero
     const t = svgEl("text", { x: W - R + 4, y: Y(center) + 4, class: "lbl", fill: "var(--green)" }); t.textContent = "CL"; svg.append(t);
   }
   if (h !== undefined) {
+    if (typeof Plates !== "undefined") svg.insertBefore(svgEl("rect", { x: L, y: T, width: W - L - R, height: Math.max(0, Y(h) - T), fill: "var(--fs-zoneout)", stroke: "none", class: "pl-zone" }), svg.children[1] || null);
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(h), y2: Y(h), stroke: "var(--bad)", "stroke-dasharray": "6 3", "stroke-width": 1.2 }));
     const t = svgEl("text", { x: W - R + 4, y: Y(h) + 4, class: "lbl", fill: "var(--bad)" }); t.textContent = `h=${(+h).toFixed(2)}`; svg.append(t);
   }

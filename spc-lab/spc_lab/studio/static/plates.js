@@ -64,6 +64,31 @@ const Plates = (() => {
   }
   const tickText = (v, step) => { const d = Math.max(0, Math.min(8, Math.ceil(-Math.log10(step) - 1e-9))); return v.toFixed(d); };
 
+  // ---------------------------------------------------------------- σ 分区：1–2σ、2–3σ 用由浅到深的蓝，控制限以外用浅红（颜色见 figstyle.js 的 zone1 / zone2 / zoneout）
+  // 一格 σ 有多大：只对限为 CL ± kσ、上下对称且不变的图有意义（规则 1 可以把 k 改成别的数）；EWMA、CUSUM、极差图等返回 null，不画 σ 带
+  function sigmaOf(p) {
+    if (!p || !p.constant_limits || !["I", "Xbar", "Z", "NP", "P", "C", "U"].includes(p.key)) return null;
+    const f = a => (a || []).find(Number.isFinite), cl = f(p.cl), u = f(p.ucl), l = f(p.lcl), k = +(((p.rule_params || {})[1] || {}).k || 3);
+    if (![cl, u, l].every(Number.isFinite) || !(u > cl) || !(k > 0) || Math.abs((u - cl) - (cl - l)) > 1e-6 * (u - l)) return null;
+    return { cl, s: (u - cl) / k, k };
+  }
+  const ZONE = { zone1: "var(--fs-zone1)", zone2: "var(--fs-zone2)", zoneout: "var(--fs-zoneout)" };
+  const zoneRect = (svg, x, y, w, h, z) => { if (w > .2 && h > .2) svg.append(svgEl("rect", { x: x.toFixed(1), y: y.toFixed(1), width: w.toFixed(1), height: h.toFixed(1), fill: ZONE[z], stroke: "none", class: "pl-zone" })); };
+  // 一条轴上的分区；band(a, b, 名字) 负责把数值区间画成矩形
+  function sigmaBands(q, lo, hi, band) {
+    for (const [a, b, z] of [[1, 2, "zone1"], [2, 3, "zone2"]]) { if (a >= q.k) continue; const e = Math.min(b, q.k);
+      [[q.cl + a * q.s, q.cl + e * q.s], [q.cl - e * q.s, q.cl - a * q.s]].forEach(([u, v]) => { const m = Math.max(u, lo), n = Math.min(v, hi); if (n > m) band(m, n, z); }); }
+  }
+  // 控制图底色：控制限以外（限逐点变化时跟着台阶走）+ σ 带
+  function zones(svg, p, g) {
+    const { X, Y, L, R, T: top, B, W, H, lo, hi } = g, bot = H - B, x0 = L, x1 = W - R, n = p.y.length;
+    const c = v => Math.min(bot, Math.max(top, Y(v)));
+    [["ucl", top], ["lcl", bot]].forEach(([k, edge]) => { const a = p[k]; if (!a) return;
+      let i = 0; while (i < n) { if (!Number.isFinite(a[i])) { i++; continue; } let j = i; while (j + 1 < n && a[j + 1] === a[i]) j++;
+        const y = c(a[i]), xa = i === 0 ? x0 : X(i - .5), xb = j === n - 1 ? x1 : X(j + .5); zoneRect(svg, xa, Math.min(y, edge), xb - xa, Math.abs(edge - y), "zoneout"); i = j + 1; } });
+    const q = sigmaOf(p); if (q) sigmaBands(q, lo, hi, (a, b, z) => zoneRect(svg, x0, Y(b), x1 - x0, Y(a) - Y(b), z));
+  }
+
   // ---------------------------------------------------------------- 控制图：哪条规则在哪些点触发
   // 返回 [{n, p, t, zh, en, idx, runs}]；t 为规则号
   function ruleNotes(r) {
@@ -131,12 +156,14 @@ const Plates = (() => {
     const k = Math.max(8, Math.min(24, Math.round(1.6 * Math.sqrt(vals.length)) + 4)), w = (hi - lo) / k;
     const bins = Array.from({ length: k }, () => [0, 0]);
     ys.forEach(([v, i]) => { bins[Math.min(k - 1, Math.floor((v - lo) / w))][i < n1 ? 0 : 1]++; });
-    const sym = p.constant_limits && Number.isFinite(ucl) && Number.isFinite(lcl) && Number.isFinite(cl) && Math.abs((ucl - cl) - (cl - lcl)) < 1e-6 * (ucl - lcl);
-    const s = sym ? (ucl - cl) / 3 : null, pdf = v => vals.length * w * Math.exp(-.5 * ((v - cl) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+    const sq = sigmaOf(p), s = sq ? sq.s : null, pdf = v => vals.length * w * Math.exp(-.5 * ((v - cl) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
     const top = Math.max(...bins.map(b => b[0] + b[1]), s ? pdf(cl) : 0) * 1.06 || 1;
     const X = v => L + (W - L - R) * (v - lo) / (hi - lo), Y = c => TT + (H - TT - B) * (1 - c / top);
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "dist" });
     svg.append(svgEl("rect", { x: L, y: TT, width: W - L - R, height: H - TT - B, fill: "#fff", stroke: "#dfe5e0" }));
+    const zb = (a, b, z) => zoneRect(svg, X(a), TT, X(b) - X(a), H - TT - B, z);
+    if (p.constant_limits) { if (Number.isFinite(ucl) && ucl < hi) zb(ucl, hi, "zoneout"); if (Number.isFinite(lcl) && lcl > lo) zb(lo, lcl, "zoneout"); }
+    if (sq) sigmaBands(sq, lo, hi, zb);
     bins.forEach(([a, b], j) => {
       const x = X(lo + j * w), bw = Math.max(1, X(lo + w) - X(lo) - 1.4), mid = lo + (j + .5) * w;
       const out = (Number.isFinite(ucl) && mid > ucl) || (Number.isFinite(lcl) && mid < lcl);
@@ -203,7 +230,9 @@ const Plates = (() => {
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "shift" });
     const curve = (mu, a, b) => { let s = ""; for (let j = 0; j <= 140; j++) { const v = a + (b - a) * j / 140; s += `${j ? "L" : "M"}${X(v).toFixed(1)},${Y(phi(v - mu)).toFixed(1)}`; } return s; };
     const area = (mu, a, b) => curve(mu, a, b) + `L${X(b).toFixed(1)},${Y(0)}L${X(a).toFixed(1)},${Y(0)}Z`;
-    svg.append(svgEl("path", { d: area(0, lo, hi), fill: "var(--fs-grid)", "fill-opacity": .7, stroke: "none" }));
+    const zb = (a, b, z) => zoneRect(svg, X(a), TT, X(b) - X(a), H - TT - B, z);
+    zb(lo, -3, "zoneout"); zb(3, hi, "zoneout"); sigmaBands({ cl: 0, s: 1, k: 3 }, lo, hi, zb);
+    svg.append(svgEl("path", { d: area(0, lo, hi), fill: "var(--fs-center)", "fill-opacity": .16, stroke: "none" }));
     svg.append(svgEl("path", { d: area(d, 3, hi), fill: "var(--fs-alarm)", "fill-opacity": .9, stroke: "none", class: "pl-bar" }));
     if (d < 1.2) svg.append(svgEl("path", { d: area(d, lo, -3), fill: "var(--fs-alarm)", "fill-opacity": .9, stroke: "none", class: "pl-bar" }));
     svg.append(svgEl("path", { d: curve(0, lo, hi), fill: "none", stroke: "var(--fs-center)", "stroke-width": 1.4 }));
@@ -253,16 +282,17 @@ const Plates = (() => {
     const fin = c.stat.filter(Number.isFinite), hi = Math.max(c.h * 1.25, Math.min(Math.max(...fin) * 1.03, c.h * 8)), lo = Math.min(0, ...fin);
     const X = k => L + (W - L - R) * (n < 2 ? 0 : k / (n - 1)), Y = v => TT + (H - TT - B) * (1 - (Math.min(v, hi) - lo) / ((hi - lo) || 1));
     const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "strip" });
-    if (opts.tau) svg.append(svgEl("rect", { x: X(opts.tau - 1), y: TT - 4, width: W - R - X(opts.tau - 1), height: H - TT - B + 4, fill: "var(--fs-fault)", stroke: "none" }));
+    if (opts.tau) svg.append(svgEl("rect", { x: X(opts.tau - 1), y: Y(c.h), width: W - R - X(opts.tau - 1), height: H - B - Y(c.h), fill: "var(--fs-fault)", stroke: "none" }));
+    zoneRect(svg, L, TT - 4, W - L - R, Y(c.h) - TT + 4, "zoneout");
     line(svg, L, H - B, W - R, H - B, { stroke: "var(--fs-grid)" });
     svg.append(svgEl("path", { d: c.stat.map((v, k) => `${k ? "L" : "M"}${X(k).toFixed(1)},${Y(Number.isFinite(v) ? v : lo).toFixed(1)}`).join(""), fill: "none", stroke: color(i), "stroke-width": 1.4 }));
     line(svg, L, Y(c.h), W - R, Y(c.h), { stroke: "var(--fs-limit)", "stroke-dasharray": "6 3", "stroke-width": 1.2 });
     const t = text(svg, { x: W - R + 5, y: Y(c.h) + 4, class: "lbl" }, `h ${fmt(c.h, 2)}`); t.style.fill = "var(--fs-limit)";
-    const a = c.first_alarm;
+    const a = c.first_alarm, early = !!(a && opts.tau && a < opts.tau);   // 故障前就报警：误报，旗子画成空心
     if (a) { const x = X(a - 1), w = 10 + String(a).length * 7, left = x + w > W - R;
       line(svg, x, 4, x, H - B, { stroke: "var(--fs-alarm)", "stroke-width": 1.4 });
-      svg.append(svgEl("rect", { x: left ? x - w : x, y: 2, width: w, height: 15, fill: "var(--fs-alarm)", class: "pl-bar" }));
-      const q = text(svg, { x: (left ? x - w : x) + w / 2, y: 13.5, "text-anchor": "middle", class: "lbl" }, String(a)); q.style.fill = "var(--fs-plotbg)"; }
+      svg.append(svgEl("rect", { x: left ? x - w : x, y: 2, width: w, height: 15, fill: early ? "var(--fs-plotbg)" : "var(--fs-alarm)", stroke: "var(--fs-alarm)", "stroke-width": 1.2, class: "pl-bar" }));
+      const q = text(svg, { x: (left ? x - w : x) + w / 2, y: 13.5, "text-anchor": "middle", class: "lbl" }, String(a)); q.style.fill = early ? "var(--fs-alarm)" : "var(--fs-plotbg)"; }
     const step = ticks(1, n, 4).filter(v => v >= 1 && v <= n - n * .04); step.forEach(v => text(svg, { x: X(v - 1), y: H - 4, "text-anchor": "middle" }, String(v)));
     svg._hv = { n, X, Y, top: TT, bottom: H - B, left: L, right: W - R, xLabel: k => k + 1, res: (hi - lo) / 1000, series: [{ name: T("统计量", "Statistic"), ys: c.stat }, { name: "h", ys: c.stat.map(() => c.h) }] };
     return svg;
@@ -300,6 +330,7 @@ const Plates = (() => {
     if (out.id === "optOut") { const f = main.querySelector(":scope > .plate, :scope > .figure"), l = main.querySelector(":scope > .legend"); if (f) main.prepend(...[l, f].filter(Boolean)); }
     side.prepend(...side.querySelectorAll(":scope > .rulenotes"));
     lay.append(main, side);
+    trim(ins, out.id);
     const hl = ins.querySelector(".ihl"), concl = el("div", { class: "concl lv-" + ([...ins.classList].find(c => ["good", "warn", "bad", "info"].includes(c)) || "info"), role: "heading", "aria-level": "2", "data-noi18n": "1" });
     const sync = () => { const h = ins.querySelector(".ihl"); if (h) { concl.textContent = ""; [...h.childNodes].forEach(c => concl.append(c.cloneNode(true))); concl.classList.toggle("long", (h.textContent || "").length > 34); } };
     if (hl) { sync(); out.append(concl); new MutationObserver(sync).observe(ins, { childList: true }); }
@@ -313,6 +344,18 @@ const Plates = (() => {
         if (window.scrollY > 0 && g.getBoundingClientRect().top < 0) window.scrollTo({ top: 0, behavior: "auto" });
       }
     }
+  }
+  // 窄栏的长列表只露前几条，其余点“还有 N 条”展开；逐个偏移念数字的页面（表和曲线里已有）只露 1 条。加入报告时照样收全部
+  const SHORT = { cmpOut: 1, arlOut: 1, swOut: 1 };
+  function trim(ins, id) {
+    ins.querySelectorAll(":scope > ul").forEach(ul => {
+      const h = ul.previousElementSibling, find = h && /主要发现|Findings/i.test(h.textContent), keep = find && SHORT[id] ? SHORT[id] : 2, li = [...ul.children];
+      if (li.length <= keep + 1 || ul.classList.contains("trimmed")) return;
+      li.slice(keep).forEach(x => x.classList.add("xtra")); ul.classList.add("trimmed");
+      const n = li.length - keep, b = el("button", { type: "button", class: "morebtn", "aria-expanded": "false", "data-noi18n": "1" });
+      const say = () => { const open = ul.classList.contains("all"); b.textContent = open ? T("收起", "Show less") : T(`还有 ${n} 条`, `${n} more`); b.setAttribute("aria-expanded", String(open)); };
+      b.onclick = () => { ul.classList.toggle("all"); say(); }; say(); ul.after(b);
+    });
   }
   function ensureBar(out) {
     const bar = out.querySelector(":scope > .repbar"), g = form(out);
@@ -335,5 +378,5 @@ const Plates = (() => {
     const all = () => OUTS.forEach(watch); all(); document.addEventListener("pageshown", () => setTimeout(all, 0));
   }
 
-  return { plate, cap, ticks, tickText, ruleNotes, notesBlock, placeMarks, distPlot, rulePlot, shiftPlot, curves, strip, marker, pOut, watch, arrange, init, WIDE, HALF, DASH };
+  return { sigmaOf, zones, zoneRect, plate, cap, ticks, tickText, ruleNotes, notesBlock, placeMarks, distPlot, rulePlot, shiftPlot, curves, strip, marker, pOut, watch, arrange, init, WIDE, HALF, DASH };
 })();

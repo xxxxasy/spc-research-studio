@@ -352,6 +352,7 @@ function ccPlot(p, opts = {}) {
   const X = i => L + (W - L - R) * (n === 1 ? 0.5 : (i + 0.5) / n), Y = v => T + (H - T - B) * (1 - (v - lo) / (hi - lo));
   const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "data-plate": "chart" });
   svg.append(svgEl("rect", { x: L, y: T, width: W - L - R, height: H - T - B, fill: "#fff", stroke: "#dfe5e0" }));
+  if (plated) Plates.zones(svg, p, { X, Y, L, R, T, B, W, H, lo, hi });
   const yt5 = plated ? Plates.ticks(lo, hi, H < 210 ? 3 : 5) : [0, 1, 2, 3, 4].map(k => lo + (hi - lo) * k / 4), ystep = yt5.length > 1 ? yt5[1] - yt5[0] : 0;
   yt5.forEach(v => {
     svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#eef2ef" }));
@@ -381,10 +382,10 @@ function ccPlot(p, opts = {}) {
     svgText(svg, { x: X(s.start - 0.5) + 3, y: T + 11, class: "lbl", fill: "#7b877e" }, clip(s.name, 14));
   });
   // 1σ、2σ 区（控制限对称且不变时画淡线，方便看规则 5–8）
-  if (p.constant_limits && (plated || (p.tests || []).some(t => t >= 5)) && p.cl && Number.isFinite(p.cl[0]) && Number.isFinite(p.ucl[0])) {
+  if (!plated && p.constant_limits && (p.tests || []).some(t => t >= 5) && p.cl && Number.isFinite(p.cl[0]) && Number.isFinite(p.ucl[0])) {
     const cl = p.cl[0], s = (p.ucl[0] - cl) / 3;
     [-2, -1, 1, 2].forEach(z => { const v = cl + z * s; if (v > lo && v < hi)
-      svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: plated ? "var(--fs-center)" : "#c9d6cd", "stroke-opacity": plated ? 0.55 : 1, "stroke-dasharray": "2 4" })); });
+      svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(v), y2: Y(v), stroke: "#c9d6cd", "stroke-dasharray": "2 4" })); });
   }
   // 区间标注（画在数据下面）
   const anns = (opts.annotations || []).filter(a => (a.panel ? a.panel === p.key : !!opts.firstPanel));
@@ -647,10 +648,10 @@ function ccPlate(r, out, { figs, rules, notes, xTitle, lead, interactive }) {
   figs.push(figure(T_(`${short(p0)}的分布与控制限`, `Distribution of ${short(p0)} and the limits`), Plates.distPlot(p0)));
   figs.push(figure(T_("每条规则在哪些点触发", "Where each rule fires"), Plates.rulePlot(r, notes, { xTitle })));
   const two = p0.phase1 && p0.phase1 < p0.y.length && phaseMode(r) === "phase1", letters = (k) => String.fromCharCode(97 + k), k = r.panels.length;
-  const sym = p0.constant_limits;
+  const sym = !!Plates.sigmaOf(p0);
   const cap = [lead,
-    el("p", {}, T_(`蓝色虚线为控制限，灰色实线为中心线${sym ? "，点线为 1σ、2σ" : ""}；朱红菱形为超出控制限的点，朱红圆点为只触发其他规则的点，编号 ①②③ 对应右边的说明。`,
-      `Blue dashes: control limits; grey line: centre line${sym ? "; dotted lines: 1σ and 2σ" : ""}; red diamonds: points beyond the limits; red dots: points flagged only by other rules; numbers ①②③ refer to the notes.`)
+    el("p", {}, T_(`蓝色虚线为控制限，灰色实线为中心线${sym ? "；浅蓝带由内到外是离中心线 1–2σ、2–3σ 的范围" : ""}，浅红是控制限以外；朱红菱形为超出控制限的点，朱红圆点为只触发其他规则的点，编号 ①②③ 对应右边的说明。`,
+      `Blue dashes: control limits; grey line: centre line${sym ? "; light blue bands: 1–2σ and 2–3σ from the centre" : ""}; light red: beyond the limits; red diamonds: points beyond the limits; red dots: points flagged only by other rules; numbers ①②③ refer to the notes.`)
       + ((r.excluded_points || []).length ? T_("空心点已剔除，不参与估计控制限。", " Open circles are excluded from the estimates.") : "")
       + ((r.annotations || []).length ? T_("赭色文字是你加的标注。", " Ochre text: your annotations.") : "")
       + (r.panels.some(p => p.y2) ? T_("第二条线为下侧累积和 −C⁻。", " Second line: lower cumulative sum −C⁻.") : "")

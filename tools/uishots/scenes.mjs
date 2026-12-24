@@ -72,7 +72,7 @@ export const SCENES = {
   async reportdoc(p) {
     await samples(p); await p.tab("cc"); await p.click("#ccRun", { force: true }); await p.done("ccRun"); await p.sleep(800);
     await p.eval("addToReport('ccOut')");
-    await p.tab("analysis"); await p.sleep(600); await p.click("#anRun", { force: true }); await p.sleep(1200); await p.done("anRun"); await p.sleep(800);
+    await p.tab("analysis"); await p.sleep(600); await p.eval("document.getElementById('anRun').click()"); await p.sleep(1200); await p.done("anRun"); await p.sleep(800);
     await p.eval("addToReport('anOut')");
     await p.tab("report"); await p.sleep(600); await p.shot("report-items"); await p.shot("report-items-full", { full: true });
     const b64 = await p.eval(`(async () => { const items = []; for (const it of REPORT.items) { const blocks = []; for (const b of it.blocks) blocks.push(b.type === "figure" ? { type: "figure", title: b.title, png: bytesToB64(await svgPng(b.svg)), width_cm: repWidth() } : b); items.push({ title: it.title, page: it.page, time: it.time, note: it.note, blocks, config: it.config }); } return (await post("/api/report/docx", { report: { ...repMeta(), items } })).base64; })()`);
