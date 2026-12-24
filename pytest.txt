@@ -1,0 +1,115 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 9 items / 8 deselected / 1 selected
+
+tests_e2e/test_06_paper_case.py::test_skab_case FAILED                   [100%]
+
+=================================== FAILURES ===================================
+________________________________ test_skab_case ________________________________
+
+ui = <conftest.Ui object at 0x7f88d778fbf0>
+
+    def test_skab_case(ui):
+        """论文案例：导入、体检、12 张图比较、报警解释，截图和数字"""
+        page, q = ui.page, ui.page.locator
+        page.set_viewport_size({"width": 1440, "height": 900})
+        jobs, alarms, health = [], [], []
+    
+        def on(resp):
+            try:
+                u = resp.url
+                if "/api/jobs/status" in u:
+                    r = resp.json()
+                    if isinstance(r, dict) and isinstance(r.get("result"), dict) and r["result"].get("mode") == "labeled":
+                        jobs.append(r["result"])
+                elif "/api/stats/alarm" in u:
+                    alarms.append(resp.json())
+                elif "/api/health/check" in u:
+                    health.append(resp.json())
+            except Exception:   # noqa: BLE001
+                pass
+        page.on("response", on)
+        raw, dif = _files()
+        _import(ui, raw, "SKAB valve1-1 原始")
+        _import(ui, dif, "SKAB valve1-1 温度差分")
+    
+        # 体检原始数据
+        box = q("#healthBox")
+        reveal(box.locator("select").first)
+        sels = box.locator("select")
+        _ds(sels.nth(0), "SKAB valve1-1 原始")
+        page.wait_for_timeout(500)
+        sels.nth(1).select_option(value=RN)
+        sels.nth(3).select_option(value="anomaly")
+        b = box.get_by_role("button", name="一键体检", exact=True)
+        click(b); wait_done(b, 200); page.wait_for_timeout(1500)
+        _save(ui, health, "体检_原始")
+        b.scroll_into_view_if_needed(); page.wait_for_timeout(300); ui.shot("体检-窗口")
+        box.screenshot(path=str(OUT / "screenshots" / "元素-体检.png"))
+    
+        # 比较
+        for gi, G in enumerate((G1, G2), 1):
+            arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
+            reveal(q("#dim"))
+            if q("#dim").input_value() != "8":
+                q("#dim").fill("8"); q("#dim").dispatch_event("change")
+            reveal(q("#addChart"))
+            while q("#charts > div").count():
+                q("#charts > div").first.locator("button.x").click(); page.wait_for_timeout(100)
+            for m, par in G:
+                q("#addChart").click(); page.wait_for_timeout(150)
+                row = q("#charts > div").last
+                row.locator("select").first.select_option(value="lib:" + m); page.wait_for_timeout(150)
+                for k, v in par.items():
+                    ok = row.evaluate("""(r, a) => { const w = [...r.querySelectorAll('.param')].find(x => x.pname === a[0]); if (!w) return false;
+                        w.input.value = a[1]; w.input.dispatchEvent(new Event('change', {bubbles: true})); return w.input.value === a[1]; }""", [k, v])
+                    ui.check(ok, f"没设上 {m} 的 {k} = {v}")
+            if gi == 1:
+                q("#addChart").scroll_into_view_if_needed(); ui.shot("选图-窗口")
+            arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
+            reveal(q("#cmpMode")); q("#cmpMode").select_option(value="labeled")
+            _ds(q("#cmpDs"), "SKAB valve1-1 温度差分"); page.wait_for_timeout(500)
+            q("#cmpCols").select_option(value=DN); q("#cmpLabel").select_option(value="anomaly")
+            q("#cmpPhase1").fill("399"); q("#cmpPhase1").dispatch_event("change")
+            q("#cmpCalib").select_option(value="simulated")
+            ui.note(f"第 {gi} 组：选多列后目标 ARL₀ = {q('#cmpTarget').input_value()}")
+            q("#cmpTarget").fill("200"); q("#cmpTarget").dispatch_event("change")
+            q("#cmpMode").scroll_into_view_if_needed(); ui.shot(f"比较设置-第{gi}组")
+>           b = q("#cmpRun"); click(b); wait_done(b, 900); page.wait_for_timeout(2500)
+                                        ^^^^^^^^^^^^^^^^^
+
+tests_e2e/test_06_paper_case.py:139: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+btn = <Locator frame=<Frame name= url='http://127.0.0.1:58713/#cmp'> selector='#cmpRun'>
+timeout = 900
+
+    def wait_done(btn: Locator, timeout: float = 120) -> None:
+        """计算按钮先变成不可点（计算中），再恢复可点（算完）。"""
+        t0 = time.time()
+        try:
+            expect(btn).to_be_disabled(timeout=3000)
+        except AssertionError:
+            pass   # 很快就算完了
+        # 算完有两种样子：按钮恢复可点；或者设置栏自动收起、按钮跟着藏起来（结果上方出现“改设置”）
+        folded = btn.page.locator("main > section.tab:not(.hidden) .setbtn[aria-expanded=false]")
+        while True:
+            if btn.count() == 0 and folded.count() and folded.first.is_visible():
+                return
+            try:      # 按钮可能正好在“看得见”和“能不能点”两次查询之间被收起：短等一下，查不到就重来
+                if btn.count() and btn.first.is_visible() and btn.first.is_enabled(timeout=1000):
+                    return
+            except PlaywrightTimeout:
+                continue
+            if time.time() - t0 > timeout:
+>               raise AssertionError(f"{timeout} 秒内没算完")
+E               AssertionError: 900 秒内没算完
+
+tests_e2e/helpers.py:167: AssertionError
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+FAILED tests_e2e/test_06_paper_case.py::test_skab_case - AssertionError: 900 秒内没算完
+================= 1 failed, 8 deselected in 930.98s (0:15:30) ==================

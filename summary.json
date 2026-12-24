@@ -1,0 +1,59 @@
+{
+ "meta": {
+  "run_number": "148",
+  "run_id": "51645441475",
+  "sha": "72d9cf1754424146faa2c3906ce3d771b4d80a06",
+  "ref": "claude/acceptance-paper-case",
+  "finished": "2026-12-24 18:54:28 UTC",
+  "totals": {
+   "通过": 0,
+   "有问题": 1,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_06_paper_case.py::test_skab_case",
+   "title": "论文案例：导入、体检、12 张图比较、报警解释，截图和数字",
+   "status": "有问题",
+   "duration_s": 930.77,
+   "errors": [
+    "[call] ui = <conftest.Ui object at 0x7f88d778fbf0>\n\n    def test_skab_case(ui):\n        \"\"\"论文案例：导入、体检、12 张图比较、报警解释，截图和数字\"\"\"\n        page, q = ui.page, ui.page.locator\n        page.set_viewport_size({\"width\": 1440, \"height\": 900})\n        jobs, alarms, health = [], [], []\n    \n        def on(resp):\n            try:\n                u = resp.url\n                if \"/api/jobs/status\" in u:\n                    r = resp.json()\n                    if isinstance(r, dict) and isinstance(r.get(\"result\"), dict) and r[\"result\"].get(\"mode\") == \"labeled\":\n                        jobs.append(r[\"result\"])\n                elif \"/api/stats/alarm\" in u:\n                    alarms.append(resp.json())\n                elif \"/api/health/check\" in u:\n                    health.append(resp.json())\n            except Exception:   # noqa: BLE001\n                pass\n        page.on(\"response\", on)\n        raw, dif = _files()\n        _import(ui, raw, \"SKAB valve1-1 原始\")\n        _import(ui, dif, \"SKAB valve1-1 温度差分\")\n    \n        # 体检原始数据\n        box = q(\"#healthBox\")\n        reveal(box.locator(\"select\").first)\n        sels = box.locator(\"select\")\n        _ds(sels.nth(0), \"SKAB valve1-1 原始\")\n        page.wait_for_timeout(500)\n        sels.nth(1).select_option(value=RN)\n        sels.nth(3).select_option(value=\"anomaly\")\n        b = box.get_by_role(\"button\", name=\"一键体检\", exact=True)\n        click(b); wait_done(b, 200); page.wait_for_timeout(1500)\n        _save(ui, health, \"体检_原始\")\n        b.scroll_into_view_if_needed(); page.wait_for_timeout(300); ui.shot(\"体检-窗口\")\n        box.screenshot(path=str(OUT / \"screenshots\" / \"元素-体检.png\"))\n    \n        # 比较\n        for gi, G in enumerate((G1, G2), 1):\n            arl_subpage(ui, \"单条路径与 ARL\", \"Single path & ARL\")\n            reveal(q(\"#dim\"))\n            if q(\"#dim\").input_value() != \"8\":\n                q(\"#dim\").fill(\"8\"); q(\"#dim\").dispatch_event(\"change\")\n            reveal(q(\"#addChart\"))\n            while q(\"#charts > div\").count():\n                q(\"#charts > div\").first.locator(\"button.x\").click(); page.wait_for_timeout(100)\n            for m, par in G:\n                q(\"#addChart\").click(); page.wait_for_timeout(150)\n                row = q(\"#charts > div\").last\n                row.locator(\"select\").first.select_option(value=\"lib:\" + m); page.wait_for_timeout(150)\n                for k, v in par.items():\n                    ok = row.evaluate(\"\"\"(r, a) => { const w = [...r.querySelectorAll('.param')].find(x => x.pname === a[0]); if (!w) return false;\n                        w.input.value = a[1]; w.input.dispatchEvent(new Event('change', {bubbles: true})); return w.input.value === a[1]; }\"\"\", [k, v])\n                    ui.check(ok, f\"没设上 {m} 的 {k} = {v}\")\n            if gi == 1:\n                q(\"#addChart\").scroll_into_view_if_needed(); ui.shot(\"选图-窗口\")\n            arl_subpage(ui, \"多图对比与故障定位\", \"Chart comparison & fault localization\")\n            reveal(q(\"#cmpMode\")); q(\"#cmpMode\").select_option(value=\"labeled\")\n            _ds(q(\"#cmpDs\"), \"SKAB valve1-1 温度差分\"); page.wait_for_timeout(500)\n            q(\"#cmpCols\").select_option(value=DN); q(\"#cmpLabel\").select_option(value=\"anomaly\")\n            q(\"#cmpPhase1\").fill(\"399\"); q(\"#cmpPhase1\").dispatch_event(\"change\")\n            q(\"#cmpCalib\").select_option(value=\"simulated\")\n            ui.note(f\"第 {gi} 组：选多列后目标 ARL₀ = {q('#cmpTarget').input_value()}\")\n            q(\"#cmpTarget\").fill(\"200\"); q(\"#cmpTarget\").dispatch_event(\"change\")\n            q(\"#cmpMode\").scroll_into_view_if_needed(); ui.shot(f\"比较设置-第{gi}组\")\n>           b = q(\"#cmpRun\"); click(b); wait_done(b, 900); page.wait_for_timeout(2500)\n                                        ^^^^^^^^^^^^^^^^^\n\ntests_e2e/test_06_paper_case.py:139: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nbtn = <Locator frame=<Frame name= url='http://127.0.0.1:58713/#cmp'> selector='#cmpRun'>\ntimeout = 900\n\n    def wait_done(btn: Locator, timeout: float = 120) -> None:\n        \"\"\"计算按钮先变成不可点（计算中），再恢复可点（算完）。\"\"\"\n        t0 = time.time()\n        try:\n            expect(btn).to_be_disabled(timeout=3000)\n        except AssertionError:\n            pass   # 很快就算完了\n        # 算完有两种样子：按钮恢复可点；或者设置栏自动收起、按钮跟着藏起来（结果上方出现“改设置”）\n        folded = btn.page.locator(\"main > section.tab:not(.hidden) .setbtn[aria-expanded=false]\")\n        while True:\n            if btn.count() == 0 and folded.count() and folded.first.is_visible():\n                return\n            try:      # 按钮可能正好在“看得见”和“能不能点”两次查询之间被收起：短等一下，查不到就重来\n                if btn.count() and btn.first.is_visible() and btn.first.is_enabled(timeout=1000):\n                    return\n            except PlaywrightTimeout:\n                continue\n            if time.time() - t0 > timeout:\n>               raise AssertionError(f\"{timeout} 秒内没算完\")\nE               AssertionError: 900 秒内没算完\n\ntests_e2e/helpers.py:167: AssertionError"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:58713/favicon.ico:0",
+     "url": "http://127.0.0.1:58713/"
+    }
+   ],
+   "screenshots": [
+    "test_skab_case--01-体检-窗口.png",
+    "test_skab_case--02-选图-窗口.png",
+    "test_skab_case--03-比较设置-第1组.png",
+    "test_skab_case--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "导入：已导入“SKAB valve1-1 原始”：1145 行，9 列，其中数值列 9 个。",
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”",
+    "导入：已导入“SKAB valve1-1 温度差分”：1144 行，9 列，其中数值列 9 个。",
+    "第 1 组：选多列后目标 ARL₀ = 200"
+   ],
+   "dialogs": []
+  }
+ ]
+}
