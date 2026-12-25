@@ -1,0 +1,18 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 114 items / 111 deselected / 3 selected
+
+tests_e2e/test_feat2_loc.py::test_compare_localization_methods_top3 PASSED [ 33%]
+tests_e2e/test_feat2_loc.py::test_causal_page_two_faults_and_labels PASSED [ 66%]
+tests_e2e/test_feat2_loc.py::test_causal_add_fault_english[en] PASSED    [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_feat2_loc.py::test_compare_localization_methods_top3
+PASSED tests_e2e/test_feat2_loc.py::test_causal_page_two_faults_and_labels
+PASSED tests_e2e/test_feat2_loc.py::test_causal_add_fault_english[en]
+====================== 3 passed, 111 deselected in 49.02s ======================
