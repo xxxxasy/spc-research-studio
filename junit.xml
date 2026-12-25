@@ -1,0 +1,1 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="0" failures="0" skipped="0" tests="1" time="14.809" timestamp="2026-12-25T07:39:14.488699+00:00" hostname="runnervmee2he"><testcase classname="test_g1_feat3_defaults" name="test_g1_feat3_page_defaults" time="13.187" /></testsuite></testsuites>
