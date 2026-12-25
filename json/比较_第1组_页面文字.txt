@@ -1,0 +1,110 @@
+Change settings
+＋ Add to report
++ Add to analysis log
+Go to report
+No significant difference: PCA monitoring (T² / SPE) (stat=spe) ranks first, but its detection-rate and delay intervals overlap with Hotelling T² chart, MEWMA chart (multivariate EWMA), MCUSUM chart (multivariate CUSUM, Crosier), MC1 chart (multivariate CUSUM, Pignatiello–Runger), PCA monitoring (T² / SPE) (stat=t2), so no winner can be declared.
+
+Dataset “SKAB valve1-1 differenced” · columns Acc1, Acc2, Current, Pressure, dTemp, dThermo, Voltage, Flow · label anomaly · phase I 399 rows · evaluated on 343 normal and 402 fault points (1 segments)
+
+a
+Hotelling T² chart
+Enlarge
+Export ▾
+Fault segment
+Control limit h
+End of phase I
+Alarm
+h=21.955
+1
+287
+573
+858
+1144
+b
+MEWMA chart (multivariate EWMA)
+Enlarge
+Export ▾
+h=19.581
+1
+287
+573
+858
+1144
+c
+MCUSUM chart (multivariate CUSUM, Crosier)
+Enlarge
+Export ▾
+h=12.784
+1
+287
+573
+858
+1144
+d
+MC1 chart (multivariate CUSUM, Pignatiello–Runger)
+Enlarge
+Export ▾
+h=8.488
+1
+287
+573
+858
+1144
+e
+PCA monitoring (T² / SPE) (stat=t2)
+Enlarge
+Export ▾
+h=20.257
+1
+287
+573
+858
+1144
+f
+PCA monitoring (T² / SPE) (stat=spe)
+Enlarge
+Export ▾
+h=3.549
+1
+287
+573
+858
+1144
+
+The chart restarts after every alarm (as if monitoring resumed after investigation) and after each fault segment, so the per-point false-alarm rate on normal data can be compared with 1/ARL₀.
+
+Chart	Calibrated ARL₀	Segments detected (95% CI)	Mean delay (95% CI)	Median delay	Alarm rate on fault points	False alarms	False-alarm rate on normal points (95% CI)	Actual ARL₀	Localization accuracy
+Hotelling T² chart	200	1/1（2.5%–100.0%）	1	1	37.8%（33.2%–42.6%）	12	3.5%（2.0%–6.0%）	28.5833	not checked
+MEWMA chart (multivariate EWMA)	200.0480	1/1（2.5%–100.0%）	2	2	26.9%（22.8%–31.4%）	28	8.2%（5.7%–11.5%）	12.2500	not checked
+MCUSUM chart (multivariate CUSUM, Crosier)	200.1070	1/1（2.5%–100.0%）	2	2	20.9%（17.2%–25.1%）	24	7.0%（4.7%–10.2%）	14.2917	not checked
+MC1 chart (multivariate CUSUM, Pignatiello–Runger)	200.0550	1/1（2.5%–100.0%）	2	2	30.1%（25.8%–34.8%）	34	9.9%（7.2%–13.5%）	10.0882	not checked
+PCA monitoring (T² / SPE) (stat=t2)	200.1750	1/1（2.5%–100.0%）	5	5	34.8%（30.3%–39.6%）	9	2.6%（1.4%–4.9%）	38.1111	not checked
+PCA monitoring (T² / SPE) (stat=spe)	200.0190	1/1（2.5%–100.0%）	1	1	4.7%（3.0%–7.3%）	10	2.9%（1.6%–5.3%）	34.3000	not checked
+
+95% intervals: Wilson for false-alarm and fault-point rates, Clopper–Pearson for the segment detection rate, and a segment bootstrap (2,000 resamples) for the mean delay. Alarms on neighbouring points are not independent, so point-level intervals are too narrow. A chart is judged better only when the intervals separate; otherwise the interpretation says “no significant difference”.
+
+Limits are calibrated by simulation under normality with the phase I mean and covariance taken as known; with a small phase I, estimation error moves the actual ARL₀ away from the target.
+
+Detection delay = first alarm row − fault start row + 1, so an alarm on the first fault point counts as 1; missed fault segments are left out of the mean delay.
+
+Detection delay for each fault segment
+Fault segment (rows)	Length	Hotelling T² chart	MEWMA chart (multivariate EWMA)	MCUSUM chart (multivariate CUSUM, Crosier)	MC1 chart (multivariate CUSUM, Pignatiello–Runger)	PCA monitoring (T² / SPE) (stat=t2)	PCA monitoring (T² / SPE) (stat=spe)
+572–973	402	1	2	2	2	5	1
+Interpretation
+Attention
+Written from the results with fixed rules, offline
+Criteria
+The first 399 normal rows estimate the mean and covariance; the remaining 343 normal points and 402 fault points (1 fault segments) are used for evaluation
+Limits calibrated by Monte Carlo to the ARL₀ target (assuming roughly independent normal data after standardizing)
+7 more
+Findings
+Hotelling T² chart: detects 1/1 fault segments (95% CI 2.5%–100.0%), mean delay 1 points, 37.8% of fault points flagged, 3.5% false alarms on normal points (12) (95% CI 2.0%–6.0%).
+5 more
+Cautions
+95% intervals: Wilson for false-alarm and fault-point rates, Clopper–Pearson for the segment detection rate, and a segment bootstrap (2,000 resamples) for the mean delay. Alarms on neighbouring points are not independent, so point-level intervals are too narrow.
+Detection delay = first alarm row − fault start row + 1, so an alarm on the first fault point counts as 1; undetected fault segments are left out of the mean delay.
+These charts false-alarm on normal data far more often than 1/ARL₀, so phase I may not represent normal operation well, or the data are autocorrelated or non-normal: Hotelling T² chart, MEWMA chart (multivariate EWMA), MCUSUM chart (multivariate CUSUM, Crosier), MC1 chart (multivariate CUSUM, Pignatiello–Runger), PCA monitoring (T² / SPE) (stat=t2), PCA monitoring (T² / SPE) (stat=spe)
+Next steps
+If the data have a column naming the variable behind each fault, choose it as the cause column to score localization.
+AI-enhanced interpretation
+Needs a key on the AI assistant page; uses only the numbers above.
