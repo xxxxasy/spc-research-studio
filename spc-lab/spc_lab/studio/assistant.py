@@ -620,23 +620,74 @@ def _t_simulate(a):
     return {"dataset": _ds_brief(r["dataset"])}
 
 
+# ---------------------------------------------------------------- 页面默认值（模型省略参数时用）
+# 模型没给的参数按“界面上不改任何设置时”的默认值补上，AI 途径与界面途径的结果才相同（见 tests/test_feat3_aitools.py）。
+# 只改 AI 工具这一层，接口函数本身的默认值不动（别处也在用）。
+PAGE_SEED = 20261212          # “模拟”页随机种子框的默认值（index.html #seed）；ARL、对比、扫描、估计参数、VSI、论文图都读它
+VSI_PAGE_TARGET = 370.4       # VSI 面板“目标 ARL₀”的默认值（#vsiTarget，即 X̄ 图 3σ 的 ARL₀）
+FILLED_NOTE = "模型没给这些参数，已按界面默认值补上（与在界面上不改设置时相同）"
+
+
+def _dim_of(process: Any) -> int:
+    try:
+        return int((process or {}).get("dim") or 1) if isinstance(process, dict) else 1
+    except (TypeError, ValueError):
+        return 1
+
+
+def sim_page_target(process: Any) -> float:
+    """“模拟”页目标 ARL₀ 的默认值：单变量 370，多元 200（sim.js syncTargetDefault）。"""
+    return 200.0 if _dim_of(process) > 1 else 370.0
+
+
+def page_defaults(a: Dict[str, Any], defaults: Dict[str, Any]) -> Tuple[Dict[str, Any], List[str]]:
+    """把模型没给（或给了 null）的参数补成界面默认值；返回 (新参数, 补了哪些)。"""
+    out = dict(a)
+    filled = []
+    for k, v in defaults.items():
+        if out.get(k) is None:
+            out[k] = v
+            filled.append(k)
+    return out, filled
+
+
+def with_used(res: Dict[str, Any], used: Dict[str, Any], filled: List[str]) -> Dict[str, Any]:
+    """结果里回显实际用的设置（研究者在界面上按这些设置可以重做），以及哪些是按界面默认值补上的。"""
+    res["used_settings"] = {k: v for k, v in used.items() if v is not None}
+    if filled:
+        res["defaults_filled"] = {"params": filled, "note": FILLED_NOTE}
+    return res
+
+
 def _t_path(a):
     a = ai_tools.fix_charts(dict(a))
+    a, filled = page_defaults(a, {"seed": PAGE_SEED, "target_arl0": sim_page_target(a.get("process"))})
     r = api.path_demo({k: a[k] for k in ("process", "fault", "charts", "length", "seed", "target_arl0", "n_cal")
                        if k in a})
-    return {"process": r["process"], "fault": r["fault"], "tau": r["tau"], "target_arl0": r["target_arl0"],
-            "charts": [{"name": c["name"], "h": c["h"], "first_alarm": c["first_alarm"],
-                        "n_alarms": len(c["alarms"]), "alarms_first_20": c["alarms"][:20],
-                        "calibration_arl0": c["calibration_arl0"]} for c in r["charts"]],
-            "note": r["note"]}
+    out = {"process": r["process"], "fault": r["fault"], "tau": r["tau"], "target_arl0": r["target_arl0"],
+           "charts": [{"name": c["name"], "h": c["h"], "first_alarm": c["first_alarm"],
+                       "n_alarms": len(c["alarms"]), "alarms_first_20": c["alarms"][:20],
+                       "calibration_arl0": c["calibration_arl0"]} for c in r["charts"]],
+           "note": r["note"]}
+    n_cal = r["charts"][0].get("n_cal") if r["charts"] else None
+    return with_used(out, {"seed": r.get("seed"), "target_arl0": r.get("target_arl0"), "length": r.get("length"),
+                           "n_cal": n_cal}, filled)
+
+
+ARL_KEYS = ("process", "fault", "charts", "target_arl0", "seed", "n_cal", "n_val", "n_oc", "steady", "ml_reps")
 
 
 def _t_arl(a):
     a = ai_tools.fix_charts(dict(a))
-    r = api.arl_study({k: a[k] for k in ("process", "fault", "charts", "target_arl0", "seed", "n_cal", "n_val", "n_oc")
-                       if k in a})
-    return {k: r[k] for k in ("process", "fault_type", "tau", "target_arl0", "results", "warnings", "protocol_hash",
-                              "seconds")}
+    a, filled = page_defaults(a, {"seed": PAGE_SEED, "target_arl0": sim_page_target(a.get("process"))})
+    r = api.arl_study({k: a[k] for k in ARL_KEYS if k in a})
+    out = {k: r[k] for k in ("process", "fault_type", "tau", "target_arl0", "results", "warnings", "protocol_hash",
+                             "seconds", "steady", "arl_kind", "failed") if k in r}
+    cfg = r.get("config") or {}
+    cal = cfg.get("calibration") or {}
+    return with_used(out, {"seed": cfg.get("seed"), "target_arl0": r.get("target_arl0"), "n_cal": cal.get("n_cal"),
+                           "n_val": cal.get("n_val"), "n_oc": cfg.get("n_oc"), "tau": r.get("tau"),
+                           "steady": r.get("steady"), "ml_reps": a.get("ml_reps", 1)}, filled)
 
 
 def _t_normality(a):
@@ -646,14 +697,16 @@ def _t_normality(a):
 
 
 def _t_capability(a):
-    req = {k: a[k] for k in ("dataset", "column", "lsl", "usl", "target", "within", "transform", "lambda", "conf")
-           if k in a}
+    req = {k: a[k] for k in ("dataset", "column", "lsl", "usl", "target", "within", "transform", "lambda", "conf",
+                             "ci_bound") if k in a}
     if a.get("subgroup_column"):
         req["subgroup"] = {"column": a["subgroup_column"]}
     elif a.get("subgroup_size"):
         req["subgroup"] = {"size": a["subgroup_size"]}
     r = analysis.capability(req)
     r.pop("histogram", None)
+    if a.get("subgroup_column") and a.get("subgroup_size"):
+        r["unused_args"] = ["subgroup_size"]   # 两种分组都给了：按子组列分，固定大小没用上
     return r
 
 
@@ -693,14 +746,32 @@ def slim_chart(r: Dict[str, Any]) -> Dict[str, Any]:
 
 def _t_compare(a):
     from . import compare
-    r = compare.compare_api(ai_tools.fix_charts(dict(a)))
+    a = ai_tools.fix_charts(dict(a))
+    dflt: Dict[str, Any] = {"seed": PAGE_SEED}          # 两种模式的页面都用“模拟”页的种子
+    if a.get("mode") == "labeled":
+        cols = a.get("columns")
+        # 带标签数据的目标 ARL₀：只监控一列 370，多列 200（cmp.js cmpSyncTarget）
+        dflt["target_arl0"] = 200.0 if isinstance(cols, list) and len(cols) > 1 else 370.0
+    elif not a.get("causal"):
+        dflt["target_arl0"] = sim_page_target(a.get("process"))
+    a, filled = page_defaults(a, dflt)
+    r = compare.compare_api(a)
     r.pop("stats", None)
     r.pop("labels_stride", None)
-    r.pop("config", None)
+    cfg = r.pop("config", None) or {}
     for x in r.get("results", []):
         if isinstance(x.get("segments"), list):
             x["segments"] = x["segments"][:20]
-    return r
+    used = {"seed": cfg.get("seed", r.get("seed")), "target_arl0": r.get("target_arl0", cfg.get("target_arl0"))}
+    if r.get("mode") == "labeled" or a.get("mode") == "labeled":
+        used.update({k: cfg.get(k) for k in ("calibration", "block", "phase1")})
+        used["n_cal"] = a.get("n_cal") or 2000   # 带标签对比的校准重复次数（接口 compare.labeled 的默认值 2000）
+    else:
+        used.update(r.get("sizes") or {})
+        used["window"] = r.get("window")
+        if a.get("loc_method"):
+            used["loc_method"] = a.get("loc_method")
+    return with_used(r, used, filled)
 
 
 
@@ -761,17 +832,26 @@ TOOLS: List[Tool] = [
              "tau": {"type": "integer", "description": "故障开始时刻，默认 1（零状态）"},
              "drift_period": {"type": "number"}}, "required": ["type", "deltas"]},
          "charts": _CHARTS,
-         "target_arl0": {"type": "number", "description": "目标在控 ARL₀，默认 370"},
-         "seed": {"type": "integer"},
-         "n_cal": {"type": "integer", "description": "校准用的重复次数，默认 5000"},
+         "target_arl0": {"type": "number", "description": "目标在控 ARL₀；不填时与模拟页相同：单变量 370，多元（dim ≥ 2）200"},
+         "seed": {"type": "integer", "description": "随机种子；不填时用模拟页的默认种子 20261212。结果的 used_settings 里写着实际用的种子"},
+         "n_cal": {"type": "integer", "description": "校准用的重复次数，默认 5000（模拟页“标准”精度）"},
          "n_val": {"type": "integer", "description": "在控验证的重复次数，默认 5000"},
-         "n_oc": {"type": "integer", "description": "每个偏移量的重复次数，默认 3000"}},
+         "n_oc": {"type": "integer", "description": "每个偏移量的重复次数，默认 3000"},
+         "steady": {"type": "string", "enum": ["conditional", "cyclic"],
+                    "description": "故障起点 τ > 1 时失控结果的口径（模拟页“τ > 1 时的口径”）：conditional（默认）= 条件 CED，"
+                                   "只计 τ 前没有误报的运行；cyclic = 循环稳态，τ 前误报后重置继续，结果另有 steady_ced（须 τ > 1，"
+                                   "建议 τ ≥ 50）"},
+         "ml_reps": {"type": "integer",
+                     "description": "机器学习 / 神经网络控制图的训练样本重复次数 1–20，默认 1（模拟页“机器学习图：训练样本重复次数”）；"
+                                    "大于 1 时每次重抽训练样本重新训练，报告训练带来的波动"}},
       "required": ["charts", "fault"]}, _t_arl),
     ("run_path_demo", "单条序列演示：生成一条带故障的序列，看各控制图第几个点报警。只是一次随机实现，不能据此比较方法优劣。",
      {"type": "object", "properties": {
          "process": _PROCESS, "fault": _FAULT, "charts": _CHARTS,
-         "length": {"type": "integer"}, "seed": {"type": "integer"},
-         "target_arl0": {"type": "number"}}, "required": ["charts"]}, _t_path),
+         "length": {"type": "integer", "description": "序列长度 10–5000，默认 300"},
+         "seed": {"type": "integer", "description": "随机种子；不填时用模拟页的默认种子 20261212"},
+         "target_arl0": {"type": "number", "description": "目标在控 ARL₀；不填时单变量 370、多元 200（同模拟页）"},
+         "n_cal": {"type": "integer", "description": "每张图校准控制限用的重复次数，默认 2000"}}, "required": ["charts"]}, _t_path),
     ("normality_test", "正态性检验：Shapiro-Wilk、Anderson-Darling 和描述统计（偏度、峰度）。",
      {"type": "object", "properties": {"dataset": {"type": "string"}, "column": {"type": "string"}},
       "required": ["dataset", "column"]}, _t_normality),
@@ -787,7 +867,10 @@ TOOLS: List[Tool] = [
                     "description": "组内标准差估计方法"},
          "transform": {"type": "string", "enum": ["none", "boxcox"]},
          "lambda": {"type": "number", "description": "Box-Cox λ；不填则自动估计"},
-         "conf": {"type": "number", "description": "置信水平，默认 0.95"}},
+         "conf": {"type": "number", "description": "置信水平，默认 0.95"},
+         "ci_bound": {"type": "string", "enum": ["two", "lower", "upper"],
+                      "description": "置信区间的形式（统计分析页“区间”）：two（默认）双侧区间；lower 单侧下限（判断能力是否至少达到要求时用）；"
+                                     "upper 单侧上限"}},
       "required": ["dataset", "column"]}, _t_capability),
     ("hypothesis_test", "假设检验。test 取值：t_one（参数 column, mu0）、t_two（两组：by+column 或 column+column2；"
      "equal_var）、t_paired（column, column2, diff0）、anova / welch_anova（方差不等时用）/ levene（by+column 或 columns 列表）、"
@@ -814,11 +897,13 @@ TOOLS: List[Tool] = [
          "columns": {"type": "array", "items": {"type": "string"}}, "size": {"type": "integer"},
          "group": {"type": "string", "description": "diff 的分组列（可不给）"},
          "keep": {"type": "boolean", "description": "diff 时保留原列"},
-         "new_name": {"type": "string"}}, "required": ["dataset", "op"]}, _t_transform),
+         "name": {"type": "string", "description": "subgroup 时新加的子组编号列的列名，默认“子组”"},
+         "new_name": {"type": "string", "description": "新数据集的名称"}}, "required": ["dataset", "op"]}, _t_transform),
     ("control_chart", "画经典质量控制图并做判异。chart：imr 单值-移动极差、mr、xbar_r、xbar_s（子组用 by 列或 size）、"
      "zmr（by 为品种列）、p / np（column 为不合格品数，size 或 size_column 为样本量）、u / c（缺陷数）、laney_p、laney_u、"
      "run 运行图（游程检验）、pareto 帕累托图（column 为类别列，可选 count_column）；另有 ewma（lam、L）、cusum（k、h）、ma、"
-     "imr_r / imr_s、t2 / gv（columns）、g / t（稀有事件）、np_sign / np_wilcoxon（非参数）。rules：1 只用超限、we 西电规则、nelson 全部 8 条。"
+     "imr_r / imr_s、t2 / gv（columns，不用 column）、g / t（稀有事件）、np_sign / np_wilcoxon（非参数）。"
+     "rules：1 只用超限、we 西电规则（默认，与控制图页相同）、nelson 全部 8 条，或规则编号列表；rule_params 改规则参数。"
      "phase1 为估计控制限所用的前 m 个点（子组）；mu、sigma、p0 为已知参数。",
      {"type": "object", "properties": {
          "dataset": {"type": "string"},
@@ -832,13 +917,39 @@ TOOLS: List[Tool] = [
          "auto_exclude": {"type": "boolean"}, "stage": {"type": "string", "description": "分阶段列"},
          "limits_from": {"type": "string", "enum": ["auto", "estimate", "known"]},
          "transform": {"type": "string", "enum": ["none", "boxcox", "johnson"]},
-         "column": {"type": "string"}, "by": {"type": "string"}, "size": {"type": "integer"},
+         "column": {"type": "string", "description": "数据列；除 t2 / gv 图（用 columns）外必填"},
+         "by": {"type": "string"}, "size": {"type": "integer"},
          "size_column": {"type": "string"}, "method": {"type": "string", "enum": ["auto", "rbar", "sbar", "pooled"]},
          "sigma_by": {"type": "string", "enum": ["part", "pooled"]},
-         "rules": {"type": "string", "enum": ["1", "we", "nelson"]}, "phase1": {"type": "integer"},
+         "rules": {"type": ["string", "array"],
+                   "description": "判异规则：\"1\" 只用规则 1（超出控制限）、\"we\" 西方电气 4 条（默认）、\"nelson\" 全部 8 条，"
+                                  "或规则编号列表如 [1, 2, 5]"},
+         "rule_params": {"type": "object",
+                         "description": "改判异规则的参数 {规则号: {参数: 值}}，例如 {\"2\": {\"n\": 8}}（规则 2 连续 n 点同侧）"},
+         "phase1": {"type": "integer"},
          "mu": {"type": "number"}, "sigma": {"type": "number"}, "p0": {"type": "number"},
          "label": {"type": "string", "description": "点标签列"}, "count_column": {"type": "string"},
-         "other_after": {"type": "number"}}, "required": ["dataset", "chart", "column"]}, _t_control_chart),
+         "other_after": {"type": "number"},
+         "auto_rules": {"type": "string", "enum": ["1", "all"],
+                        "description": "auto_exclude 时按哪些信号剔除：1（默认）只剔除超出控制限的点；all 剔除触发所选任何规则的点"},
+         "both": {"type": "boolean", "description": "t2 / gv 图：同时画 T² 图和广义方差图"},
+         "partial": {"type": "string", "enum": ["drop", "include"],
+                     "description": "按 size 分子组时最后不满的子组：drop（默认）丢弃只有 1 个值的子组；include 保留（子组大小可变）"},
+         "lambda": {"type": "number", "description": "transform=boxcox 时的 λ；不填则自动估计"},
+         "missing": {"type": "string", "enum": ["break", "connect"],
+                     "description": "单值数据的缺失值：break（默认）在缺失处断开；connect 跨缺失连接"},
+         "row_from": {"type": "integer", "description": "只画从第几行开始（从 1 数）"},
+         "row_to": {"type": "integer", "description": "只画到第几行（含）"},
+         "fir": {"type": "number", "description": "cusum 图的快速初始响应（起点，单位 h 的比例 0–1），默认 0"},
+         "event_input": {"type": "string", "enum": ["gaps", "stamps"],
+                         "description": "g / t 图的数据是什么：gaps（默认）两次事件之间的间隔；stamps 每次事件所在的序号或时刻（自动相减）"},
+         "g_limits": {"type": "string", "enum": ["prob", "benneyan"],
+                      "description": "g 图控制限：prob（默认）几何分布概率限；benneyan 3σ 限"},
+         "t_dist": {"type": "string", "enum": ["weibull", "exponential", "transform"],
+                    "description": "t 图的时间分布：weibull（默认）、exponential，或 transform（1/3.6 次幂变换后画 I-MR 图）"},
+         "theta0": {"type": "number", "description": "np_sign / np_wilcoxon：在控中位数（不填则由第一阶段估计）"},
+         "alpha": {"type": "number", "description": "np_sign / np_wilcoxon：每点的误报概率，默认 0.0027"}},
+      "required": ["dataset", "chart"]}, _t_control_chart),
     ("compare_charts", "多图对比与故障定位。mode=simulation：参数同 run_arl_study（process、charts、fault 含 deltas、target_arl0、seed、"
      "n_cal、n_val、n_oc），另有 window（故障后几个点内算检出）、n_loc（多元时定位用的路径数）；返回 ARL₁/CED±误差、检出率、误报概率、"
      "与最优者的成对比较和定位准确率。mode=labeled：dataset、columns（数值列）、label（故障标签列，0 为正常，或用 normal 指定正常取值）、"
@@ -854,9 +965,16 @@ TOOLS: List[Tool] = [
      {"type": "object", "properties": {
          "mode": {"type": "string", "enum": ["simulation", "labeled"]},
          "process": {"type": "object"}, "charts": {"type": "array", "items": {"type": "object"}},
-         "fault": {"type": "object"}, "target_arl0": {"type": "number"}, "seed": {"type": "integer"},
-         "n_cal": {"type": "integer"}, "n_val": {"type": "integer"}, "n_oc": {"type": "integer"},
-         "window": {"type": "integer"}, "n_loc": {"type": "integer"},
+         "fault": {"type": "object"},
+         "target_arl0": {"type": "number",
+                         "description": "目标在控 ARL₀；不填时与界面相同：mode=simulation 单变量 370、多元 200；mode=labeled 只监控一列 370、"
+                                        "多列 200；给了 causal 时 370"},
+         "seed": {"type": "integer", "description": "随机种子；不填时用模拟页的默认种子 20261212（结果的 used_settings 里写着实际用的种子）"},
+         "n_cal": {"type": "integer", "description": "校准重复次数，默认 2000（对比页“快速试算”）"},
+         "n_val": {"type": "integer", "description": "mode=simulation：在控验证重复次数，默认 2000"},
+         "n_oc": {"type": "integer", "description": "mode=simulation：每个偏移量的重复次数，默认 1000"},
+         "window": {"type": "integer", "description": "故障后几个点内报警算检出，默认 10"},
+         "n_loc": {"type": "integer", "description": "多元时故障定位用的路径数 0–1000，默认 100"},
          "dataset": {"type": "string"}, "columns": {"type": "array", "items": {"type": "string"}},
          "label": {"type": "string"}, "normal": {"type": "string"},
          "phase1": {"type": "integer", "description": "mode=labeled：第一阶段行数（估计均值、协方差用），不填 = 第一段故障之前的行数"},
@@ -930,7 +1048,13 @@ TOOLS: List[Tool] = [
          "trend": {"type": "string", "enum": ["none", "linear", "quadratic"]}, "period": {"type": "integer"},
          "p": {"type": ["integer", "string"]}, "d": {"type": ["integer", "string"]}, "q": {"type": ["integer", "string"]},
          "seasonal": {"type": "string", "enum": ["none", "add", "mul"]},
-         "rules": {"type": "string", "enum": ["1", "we", "nelson"]}},
+         "rules": {"type": "string", "enum": ["1", "we", "nelson"]},
+         "max_order": {"type": "integer", "description": "arima 自动选阶时 p、q 最大到几（0–3），默认 2"},
+         "ic": {"type": "string", "enum": ["bic", "aicc", "aic"], "description": "arima 自动选阶的准则，默认 bic"},
+         "trend_hw": {"type": "boolean", "description": "holt_winters 是否有趋势：true（默认）Holt；false 简单指数平滑"},
+         "alpha": {"type": "number", "description": "holt_winters 水平平滑系数（不填则估计）"},
+         "beta": {"type": "number", "description": "holt_winters 趋势平滑系数（不填则估计）"},
+         "gamma": {"type": "number", "description": "holt_winters 季节平滑系数（不填则估计）"}},
       "required": ["dataset", "column", "model"]}, _t_forecast),
     ("optimize_design", "控制图优化设计（遗传算法 ga、粒子群 pso、模拟退火 sa、网格 grid）。problem=statistical："
      "chart 取 ewma 或 cusum，在 ARL₀ 约束下使 delta 偏移的 ARL₁ 最小（可给 delta_hi 做区间设计）；"
@@ -941,8 +1065,19 @@ TOOLS: List[Tool] = [
          "chart": {"type": "string", "enum": ["ewma", "cusum"]}, "delta": {"type": "number"},
          "delta_hi": {"type": "number"}, "arl0": {"type": "number"},
          "methods": {"type": "array", "items": {"type": "string", "enum": ["ga", "pso", "sa", "grid", "bo", "ga_gp", "pso_gp"]}},
-         "budget": {"type": "integer"}, "seed": {"type": "integer"}, "params": {"type": "object"},
-         "n_max": {"type": "integer"}, "min_arl0": {"type": "number"}, "max_arl1": {"type": "number"}},
+         "budget": {"type": "integer"}, "seed": {"type": "integer", "description": "随机种子，默认 1（同优化页）"},
+         "params": {"type": "object"},
+         "n_max": {"type": "integer"}, "min_arl0": {"type": "number"}, "max_arl1": {"type": "number"},
+         "bounds1": {"type": "array", "items": {"type": "number"},
+                     "description": "statistical：第一个设计参数的搜索范围 [下限, 上限]（ewma 为 λ，cusum 为 k）"},
+         "bounds2": {"type": "array", "items": {"type": "number"},
+                     "description": "statistical：第二个设计参数的搜索范围 [下限, 上限]（ewma 为 L，cusum 为 h）"},
+         "verify": {"type": "integer", "description": "statistical：最优设计再用多少次蒙特卡洛核对 ARL（0 = 不核对；优化页勾选时为 2000）"},
+         "econ_chart": {"type": "string", "enum": ["xbar", "ewma", "cusum"], "description": "economic：哪种图做经济设计，默认 xbar"},
+         "h_range": {"type": "array", "items": {"type": "number"}, "description": "economic：抽样间隔 h 的范围 [下限, 上限]，默认 [0.1, 8]"},
+         "L_range": {"type": "array", "items": {"type": "number"}, "description": "economic、xbar：控制限系数 L 的范围，默认 [1.5, 4]"},
+         "p1_range": {"type": "array", "items": {"type": "number"}, "description": "economic、ewma / cusum：λ 或 k 的范围"},
+         "p2_range": {"type": "array", "items": {"type": "number"}, "description": "economic、ewma / cusum：L 或 H 的范围"}},
       "required": ["problem"]}, _t_optimize),
     ("multivariate_chart", "多元控制图（实测数据）。method=hotelling 为 Hotelling T²，pca 为 PCA 的 T² 与 SPE；"
      "phase=phase1 用全部数据估计并检查（给 phase1_rows 时只用前这么多行），phase2 用前 ref_rows 行作参考、监控其余各行。"
@@ -952,15 +1087,21 @@ TOOLS: List[Tool] = [
          "method": {"type": "string", "enum": ["hotelling", "pca"]},
          "phase": {"type": "string", "enum": ["phase1", "phase2"]}, "ref_rows": {"type": "integer"},
          "alpha": {"type": "number"}, "cov": {"type": "string", "enum": ["classic", "successive"]},
-         "n_components": {"type": "integer"}, "label": {"type": "string", "description": "点标签列"},
+         "n_components": {"type": ["integer", "string"], "description": "pca 的主元个数；不填或 auto 时按 var_target 自动选"},
+         "var_target": {"type": "number", "description": "pca 自动选主元时累计方差贡献的目标，0.5–0.99，默认 0.85"},
+         "iterate": {"type": "integer", "description": "hotelling、phase1：剔除超限点后重新估计的轮数 0–10，默认 0"},
+         "label": {"type": "string", "description": "点标签列"},
          "phase1_rows": {"type": "integer", "description": "phase1 时只用前这么多行"}},
       "required": ["dataset", "columns"]}, _t_multivariate),
     ("gauge_rr", "交叉型量具 R&R（方差分析法）：column 为测量值，part 为零件列，operator 为操作员列（可不填），"
      "tolerance 为公差（可选）。返回重复性、再现性、%研究变异、%公差和可区分类别数。",
      {"type": "object", "properties": {
          "dataset": {"type": "string"}, "column": {"type": "string"}, "part": {"type": "string"},
-         "operator": {"type": "string"}, "tolerance": {"type": "number"}, "k": {"type": "number"},
-         "process_sd": {"type": "number"}},
+         "operator": {"type": "string"}, "tolerance": {"type": "number"},
+         "k": {"type": "number", "description": "研究变异用几倍标准差，默认 6"},
+         "process_sd": {"type": "number"},
+         "alpha_int": {"type": "number",
+                       "description": "交互作用的 p 值大于它时把交互作用并入重复性误差（0–1），默认 0.25（同测量页）"}},
       "required": ["dataset", "column", "part"]}, _t_gauge),
     ("anova_glm", "方差分析（一般线性模型）：column 为响应，factors 为 1–3 个因子列，interactions 取 none/two/all。"
      "返回方差分析表、效应大小、残差检查和 Tukey 多重比较。",
@@ -1051,6 +1192,10 @@ def run_tool(name: str, args: Any, raw_rows: bool = False) -> Tuple[bool, str]:
     if not isinstance(args, dict):
         return False, json.dumps({"error": "参数须为 JSON 对象"}, ensure_ascii=False)
     _RAW.on = raw_rows is True
+    props = (tool[2] or {}).get("properties") or {}
+    unused = [k for k in args if k not in props]
+    if unused:   # 工具说明里没有的参数一律不交给接口，并在结果里明说（不静默忽略，也不让整个流程停下）
+        args = {k: v for k, v in args.items() if k in props}
     try:
         _check_arg_types(tool[2], args)
         result = _strip_plot_points(tool[3](args))
@@ -1069,10 +1214,143 @@ def run_tool(name: str, args: Any, raw_rows: bool = False) -> Tuple[bool, str]:
         result, ok = _tool_error(name, e), False
     finally:
         _RAW.on = False
+    if isinstance(result, dict):
+        # 工具自己也可以报“这次没用上”的参数（例如给了 id 时不用 text）：与说明里没有的参数合在一起写
+        own = result.pop("unused_args", None)
+        own = own.get("params") if isinstance(own, dict) else own
+        own = [k for k in (own if isinstance(own, list) else []) if isinstance(k, str)]
+        names = unused + [k for k in own if k not in unused]
+        if names:
+            result["unused_args"] = {"params": names, "note": UNUSED_NOTE.format(names="、".join(names))}
+    return ok, fit_result(result, MAX_RESULT_CHARS)
+
+
+UNUSED_NOTE = ("这些参数没有用上：{names}（不在本工具的说明里，或与其他参数不能同时用，没有交给计算）。结果是按其余参数算的；"
+               "需要这些设置时，请对照工具说明改用正确的参数名或写法再调用一次")
+TRUNC_SUFFIX = "…（结果太长，已截断）"
+SHORT_NOTE = ("结果超过 {limit} 字：已把长列表截短（列表末尾注明“共 N 条，只列前 k 条”）{more}；"
+              "规则解读、输入回显、实际设置和汇总数完整。需要被截掉的条目时，请缩小范围再查（例如按类别筛选、指定编号或行范围）")
+# 截短时不动的部分：规则解读、输入回显、实际用的设置、没用上的参数、报错与提示
+PROTECTED = frozenset({"interpretation", "input", "used_settings", "defaults_filled", "unused_args", "error", "note",
+                       "warnings", "shortened_note"})
+_LIST_MARK = re.compile(r"^…（共 (\d+) 条，只列前 \d+ 条）$")
+
+
+def _jlen(v: Any) -> int:
+    return len(json.dumps(v, ensure_ascii=False, default=str))
+
+
+def _containers(v: Any, path: Tuple = (), inside: bool = False):
+    """逐个给出 (路径, 列表或文字, 是否在受保护的字段里)。"""
+    if isinstance(v, dict):
+        for k, x in v.items():
+            yield from _containers(x, path + (k,), inside or k in PROTECTED)
+    elif isinstance(v, list):
+        yield path, v, inside
+        for i, x in enumerate(v):
+            yield from _containers(x, path + (i,), inside)
+    elif isinstance(v, str):
+        yield path, v, inside
+
+
+def _set_at(root: Any, path: Tuple, value: Any) -> None:
+    node = root
+    for k in path[:-1]:
+        node = node[k]
+    node[path[-1]] = value
+
+
+def _shorten_list(root: Any, path: Tuple, lst: List[Any], excess: int, floor: int) -> bool:
+    """把一个列表截短到够用（至少留 floor 条），末尾写明共几条、列了几条。截不动返回 False。"""
+    total = len(lst)
+    items = lst
+    if items and isinstance(items[-1], str):
+        m = _LIST_MARK.match(items[-1])
+        if m:   # 以前截过：按原来的总条数写
+            total, items = int(m.group(1)), items[:-1]
+    n = len(items)
+    if n <= floor:
+        return False
+    # 留下前 k 条：k 取“截短后整份结果不超过上限”的最大值（按每条的实际字数累计，不按平均数估）
+    room = _jlen(lst) - excess - len(f"…（共 {total} 条，只列前 {n} 条）") - 6
+    k, used = 0, 2
+    for x in items:
+        w = _jlen(x) + 2
+        if used + w > room:
+            break
+        used += w
+        k += 1
+    k = max(floor, min(n - 1, k))
+    _set_at(root, path, items[:k] + [f"…（共 {total} 条，只列前 {k} 条）"])
+    return True
+
+
+def fit_result(result: Any, limit: int) -> str:
+    """工具结果变成交给模型的文字，不超过 limit 字。
+
+    以前超过上限就整体按字数砍尾，规则解读、汇总数常在后面，一起被砍掉。现在按顺序：
+    1. 先把不受保护的长列表（报警点、明细、列表）截短，末尾注明“共 N 条，只列前 k 条”；
+    2. 还太长：把很长的文字截短（注明共多少字）；
+    3. 还太长：去掉最大的几个不受保护的字段（列出去掉了哪些）；
+    4. 受保护的部分（解读、输入回显、实际设置等）本身就超过上限时，才整体截断。
+    这样只要解读等受保护部分本身不超过上限，就一定完整交给模型。"""
     text = json.dumps(result, ensure_ascii=False, default=str)
-    if len(text) > MAX_RESULT_CHARS:
-        text = text[:MAX_RESULT_CHARS] + "…（结果太长，已截断）"
-    return ok, text
+    if len(text) <= limit:
+        return text
+    if not isinstance(result, dict):
+        return text[:max(0, limit - len(TRUNC_SUFFIX))] + TRUNC_SUFFIX
+    r = json.loads(text)
+    r["shortened_note"] = ""
+    budget = limit
+
+    def size() -> int:
+        return _jlen(r)
+
+    def set_note(more: str = "") -> None:
+        r["shortened_note"] = SHORT_NOTE.format(limit=limit, more=more)
+
+    set_note()
+    for floor in (5, 1):                                   # 1. 长列表：先都留 5 条，不够再留 1 条
+        for _ in range(400):
+            cur = size()
+            if cur <= budget:
+                break
+            cands = [(p, v) for p, v, prot in _containers(r) if isinstance(v, list) and not prot and p]
+            cands.sort(key=lambda pv: _jlen(pv[1]), reverse=True)
+            if not any(_shorten_list(r, p, v, cur - budget, floor) for p, v in cands):
+                break
+        if size() <= budget:
+            return json.dumps(r, ensure_ascii=False, default=str)
+    cut_text = False
+    for _ in range(200):                                   # 2. 很长的文字
+        cur = size()
+        if cur <= budget:
+            break
+        cands = [(p, v) for p, v, prot in _containers(r) if isinstance(v, str) and not prot and p and len(v) > 200]
+        if not cands:
+            break
+        p, v = max(cands, key=lambda pv: len(pv[1]))
+        keep = max(200, len(v) - (cur - budget) - 40)
+        if keep >= len(v):
+            break
+        _set_at(r, p, v[:keep] + f"…（共 {len(v)} 字，只给前 {keep} 字）")
+        cut_text = True
+    if cut_text:
+        set_note("，很长的文字只给了开头")
+    if size() <= budget:
+        return json.dumps(r, ensure_ascii=False, default=str)
+    dropped: List[str] = []                                 # 3. 去掉最大的不受保护字段
+    for k in sorted([k for k in r if k not in PROTECTED], key=lambda k: _jlen(r[k]), reverse=True):
+        if size() <= budget:
+            break
+        if isinstance(r[k], (dict, list)) or (isinstance(r[k], str) and len(r[k]) > 200):
+            r.pop(k)
+            dropped.append(k)
+            set_note("，另外去掉了这些字段：" + "、".join(dropped))
+    out = json.dumps(r, ensure_ascii=False, default=str)
+    if len(out) <= budget:
+        return out
+    return out[:max(0, budget - len(TRUNC_SUFFIX))] + TRUNC_SUFFIX
 
 
 def _tool_error(name: str, e: BaseException) -> Dict[str, Any]:

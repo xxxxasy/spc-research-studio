@@ -181,11 +181,12 @@ class ToolTests(AssistantBase):
         self.assertFalse(ok)
 
     def test_long_results_are_truncated(self):
+        # 超过上限时先截短长列表、去掉大的字段，结果仍是完整的 JSON，并写明截了什么（见 assistant.fit_result）
         with mock.patch.object(A, "MAX_RESULT_CHARS", 200):
             ok, out = A.run_tool("list_presets", {})
         self.assertTrue(ok)
-        self.assertLessEqual(len(out), 220)
-        self.assertTrue(out.endswith("已截断）"))
+        self.assertLessEqual(len(out), 200)
+        self.assertIn("presets", json.loads(out)["shortened_note"])
 
 
 class AnthropicLoopTests(AssistantBase):

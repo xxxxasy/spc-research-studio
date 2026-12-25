@@ -38,6 +38,9 @@ _STRS = {"type": "array", "items": {"type": "string"}}
 _NUMS = {"type": "array", "items": {"type": "number"}}
 _DS = {"type": "string", "description": "数据集编号，如 d1"}
 _COL = {"type": "string", "description": "列名"}
+_SEED_SIM = {"type": "integer", "description": "随机种子；不填时用模拟页的默认种子 20261212（结果的 used_settings 里写着实际用的）"}
+_TARGET_SIM = {"type": "number", "description": "目标在控 ARL₀；不填时单变量 370、多元 200（同模拟页）"}
+_FORMULA_KIND = {"type": "string", "enum": ["formula"], "description": "只能是 formula（公式写法）；代码写法须用户自己在网页上填写"}
 
 
 def _schema(props: Dict[str, Any], required: Sequence[str] = ()) -> Dict[str, Any]:
@@ -435,9 +438,14 @@ def _t_formula_save(a):
 
 def _t_methods_text(a):
     from . import method_api
-    req = _pick(a, ("id", "calibration")) if a.get("id") else _pick(_formula(a), ("kind", "text", "params", "init",
-                                                                                   "direction", "dim", "name", "calibration"))
-    return method_api.methods_text_api(req)
+    if a.get("id"):   # 给了 id：按已保存的统计量写，公式那一支的参数用不上（结果里写明）
+        r = method_api.methods_text_api(_pick(a, ("id", "calibration")))
+        skipped = [k for k in ("text", "params", "init", "direction", "dim", "name", "kind") if k in a]
+        if skipped:
+            r = dict(r, unused_args={"params": skipped})
+        return r
+    return method_api.methods_text_api(_pick(_formula(a), ("kind", "text", "params", "init", "direction", "dim", "name",
+                                                           "calibration")))
 
 
 def _t_plan_text(a):
@@ -478,33 +486,54 @@ def _t_diagnosis(a):
 # ====================================================================== 仿真实验
 def _t_sweep(a):
     from . import sweep
+    A = _A()
     req = fix_charts(dict(a))
     req.pop("format", None)
     req.pop("result", None)
-    return _slim(sweep.sweep_api(req), drop=("curves", "exports", "config"))
+    req, filled = A.page_defaults(req, {"seed": A.PAGE_SEED})   # 扫描页读“模拟”页的种子；目标 ARL₀ 接口已按维数取 370 / 200
+    r = sweep.sweep_api(req)
+    cfg = r.get("config") or {}
+    used = {k: cfg.get(k) for k in ("seed", "target_arl0", "method", "precision", "n_runs", "max_runs", "n_oc", "rel_tol")}
+    used["steady"] = r.get("steady")
+    return A.with_used(_slim(r, drop=("curves", "exports", "config")), used, filled)
 
 
 def _t_arl_est(a):
     from . import phase1_api
-    return _slim(phase1_api.arl_estimated(fix_charts(dict(a))))
+    A = _A()
+    req, filled = A.page_defaults(fix_charts(dict(a)), {"seed": A.PAGE_SEED,
+                                                       "target_arl0": A.sim_page_target(a.get("process"))})
+    r = _slim(phase1_api.arl_estimated(req))
+    return A.with_used(r, {"seed": req["seed"], "target_arl0": req["target_arl0"],
+                           "precision": req.get("precision", "std")}, filled) if filled else r
 
 
 def _t_phase1_size(a):
     from . import phase1_api
-    return _slim(phase1_api.phase1_size(fix_charts(dict(a))))
+    A = _A()
+    req, filled = A.page_defaults(fix_charts(dict(a)), {"seed": A.PAGE_SEED,
+                                                       "target_arl0": A.sim_page_target(a.get("process"))})
+    r = _slim(phase1_api.phase1_size(req))
+    return A.with_used(r, {"seed": req["seed"], "target_arl0": req["target_arl0"]}, filled) if filled else r
 
 
 def _t_vsi(a):
     from . import phase1_api
-    return _slim(phase1_api.vsi_api(dict(a)))
+    A = _A()
+    req, filled = A.page_defaults(dict(a), {"seed": A.PAGE_SEED, "target_arl0": A.VSI_PAGE_TARGET})
+    r = _slim(phase1_api.vsi_api(req))
+    return A.with_used(r, {"seed": req["seed"], "target_arl0": req["target_arl0"]}, filled) if filled else r
 
 
 def _t_simfigs(a):
     from . import simfigs
+    A = _A()
     req = fix_charts(dict(a))
     if not req.get("figures"):
         req["figures"] = ["arl"]
-    return _slim(simfigs.simfigs_api(req))
+    req, filled = A.page_defaults(req, {"seed": A.PAGE_SEED})   # 论文图页读“模拟”页的种子
+    r = _slim(simfigs.simfigs_api(req))
+    return A.with_used(r, {"seed": req["seed"]}, filled) if filled else r
 
 
 def _qa(fname: str) -> Callable[[Dict[str, Any]], Dict[str, Any]]:
@@ -784,7 +813,7 @@ _DATA_SRC = {"type": "object", "description": "数据：{source: sim, length, ta
                                               "{source: dataset, dataset, columns, phase1}"}
 _DEFN = {"method_id": {"type": "string", "description": "已保存的自定义统计量编号 custom_xxx"},
          "text": {"type": "string", "description": "或公式写法的定义（同 validate_formula_statistic）"},
-         "dim": _INT, "corr": {"type": "number", "description": "模拟用的等相关系数"}}
+         "dim": _INT, "corr": {"type": "number", "description": "模拟用的等相关系数"}, "kind": _FORMULA_KIND}
 _ARCH = {"arch": {"type": "object", "description": "网络结构 {task: autoencoder|predictor, window, layers: [...], residuals}；"
                                                 "不填用 template"},
          "template": {"type": "string", "description": "模板键（nn_templates 列出），arch 为空时用"}}
@@ -817,10 +846,12 @@ EXTRA_TOOLS: List[Tool] = [
               "nodes": {"type": "array", "items": _OBJ}, "edges": {"type": "array", "items": _OBJ},
               "edits": {"type": "array", "items": _OBJ}}), _t_causal_check),
     ("causal_preview", "按因果方程和故障试生成一小段（不存数据集）：每个变量的均值、标准差、相关矩阵、故障标签和受影响变量。",
-     _schema({"text": _STR, "fault": _CAUSAL_FAULT, "n": _INT, "seed": _INT, "burn_in": _INT}, ["text"]),
+     _schema({"text": _STR, "kind": {"type": "string", "enum": ["static", "dynamic"]}, "fault": _CAUSAL_FAULT, "n": _INT,
+              "seed": _INT, "burn_in": _INT}, ["text"]),
      _t_causal_preview),
     ("causal_simulate", "按因果方程和故障生成数据集（新数据集；列含各变量、fault、root_cause、affected），可用于多图对比和根因定位。",
-     _schema({"text": _STR, "fault": _CAUSAL_FAULT, "n": _INT, "seed": _INT, "burn_in": _INT, "name": _STR}, ["text"]),
+     _schema({"text": _STR, "kind": {"type": "string", "enum": ["static", "dynamic"]}, "fault": _CAUSAL_FAULT, "n": _INT,
+              "seed": _INT, "burn_in": _INT, "name": _STR}, ["text"]),
      _t_causal_sim),
     # ---- 可调神经网络
     ("nn_templates", "神经网络结构模板（MLP / 残差 / 1D-CNN 自编码器、LSTM 预测、CNN-LSTM）。给 key 时返回完整结构和逐层说明。",
@@ -833,6 +864,8 @@ EXTRA_TOOLS: List[Tool] = [
      _schema({**_ARCH, "source": {"type": "string", "enum": ["simulate", "dataset"]}, "process": _PROC,
               "fault": {"type": "object", "description": "{type, delta, tau}"}, "target_arl0": _NUM, "train": _OBJ,
               "length": _INT, "dataset": _DS, "columns": _STRS, "phase1": _INT,
+              "train_frac": {"type": "number",
+                             "description": "source=dataset：第一阶段里用来训练的比例，其余定控制限，默认 0.7（同神经网络页）"},
               "budget": {"type": "string", "enum": ["fast", "std"]}}), _t_nn_train),
     ("nn_export_code", "把网络结构导出成 PyTorch 或 numpy 代码文字（只生成文字，不运行）。",
      _schema({**_ARCH, "p": _INT, "format": {"type": "string", "enum": ["pytorch", "numpy"]}, "train": _OBJ, "h": _NUM}),
@@ -844,14 +877,19 @@ EXTRA_TOOLS: List[Tool] = [
      "名字_prev 为上一时刻；param lam = 0.1 声明参数；函数 abs sqrt exp log tanh sign square sum mean max min norm mahal white clip where。"
      "返回是否通过、错误、在控 / 失控摘要和 LaTeX。",
      _schema({"text": _STR, "params": {"type": ["array", "object"]}, "init": _OBJ,
-              "direction": {"type": "string", "enum": ["upper", "two_sided"]}, "dim": _INT, "corr": _NUM}, ["text"]),
+              "direction": {"type": "string", "enum": ["upper", "two_sided"]}, "dim": _INT, "corr": _NUM, "kind": _FORMULA_KIND},
+             ["text"]),
      _t_formula_validate),
     ("save_formula_statistic", "把通过检查的公式统计量新建保存并登记到控制图库（只能新建，同名会报错，不覆盖）。返回 chart_spec。",
      _schema({"text": _STR, "name": _STR, "description": _STR, "params": {"type": ["array", "object"]}, "init": _OBJ,
-              "direction": {"type": "string", "enum": ["upper", "two_sided"]}, "dim": _INT}, ["text", "name"]),
+              "direction": {"type": "string", "enum": ["upper", "two_sided"]}, "dim": _INT, "corr": _NUM,
+              "formula_tex": {"type": "string", "description": "公式的 LaTeX 写法（可不填，自动生成）"},
+              "notes": {"type": "string", "description": "备注"}, "kind": _FORMULA_KIND}, ["text", "name"]),
      _t_formula_save),
     ("methods_section_text", "为自定义统计量（id，或公式 text）生成论文“方法”一节的中英文文字和公式；可附 calibration {h, arl0, arl0_se, target, n_runs}。",
-     _schema({"id": _STR, "text": _STR, "params": {"type": ["array", "object"]}, "dim": _INT, "calibration": _OBJ}),
+     _schema({"id": _STR, "text": _STR, "params": {"type": ["array", "object"]}, "dim": _INT, "calibration": _OBJ,
+              "init": _OBJ, "direction": {"type": "string", "enum": ["upper", "two_sided"]}, "name": _STR,
+              "kind": _FORMULA_KIND}),
      _t_methods_text),
     ("plan_from_text", "从研究方案文字（规则抽取，不调用 AI）建议模拟设计：过程、故障、对比的控制图、偏移网格。",
      _schema({"text": _STR}, ["text"]), _t_plan_text),
@@ -874,31 +912,39 @@ EXTRA_TOOLS: List[Tool] = [
      _schema({"process": _PROC, "charts": _CHARTS_REF, "fault": _FAULT_D, "target_arl0": _NUM, "rel_tol": _NUM,
               "method": {"type": "string", "enum": ["mc_bisect", "robbins_monro", "markov_chain"]}, "grid": _OBJ,
               "deltas": _NUMS, "precision": {"type": "string", "enum": ["fast", "std", "fine"]}, "n_runs": _INT, "n_oc": _INT,
-              "seed": _INT, "steady": {"type": "string", "enum": ["conditional", "cyclic"]}}, ["charts", "fault"]), _t_sweep),
+              "seed": _SEED_SIM, "steady": {"type": "string", "enum": ["conditional", "cyclic"]}}, ["charts", "fault"]), _t_sweep),
     ("arl_estimated", "估计参数下的 ARL：控制限用 m 个第一阶段样本估计时，ARL₀ / ARL₁ 的分布（均值、SDARL、分位数）。"
      "phase1：{m, n, sigma_est, limits, eps, p}。precision 缺省 std；fast 是粗估（结果里 rough = true 的图不要当正式数字引用）。计算量大时会先报错说明。",
-     _schema({"process": _PROC, "charts": _CHARTS_REF, "fault": _FAULT_D, "target_arl0": _NUM,
-              "precision": {"type": "string", "enum": ["fast", "std", "fine"]}, "seed": _INT, "phase1": _OBJ}, ["charts"]),
+     _schema({"process": _PROC, "charts": _CHARTS_REF, "fault": _FAULT_D, "target_arl0": _TARGET_SIM,
+              "precision": {"type": "string", "enum": ["fast", "std", "fine"]}, "seed": _SEED_SIM, "phase1": _OBJ}, ["charts"]),
      _t_arl_est),
     ("phase1_size", "第一阶段样本量建议：要多少个第一阶段样本，SDARL（criterion=sdarl）或 ARL₀ 低于目标的概率（prob）才达到 level。",
-     _schema({"process": _PROC, "chart": _OBJ, "target_arl0": _NUM, "precision": {"type": "string", "enum": ["fast", "std", "fine"]},
-              "seed": _INT, "phase1": _OBJ, "criterion": {"type": "string", "enum": ["sdarl", "prob"]}, "level": _NUM,
+     _schema({"process": _PROC, "chart": _OBJ, "target_arl0": _TARGET_SIM,
+              "precision": {"type": "string", "enum": ["fast", "std", "fine"]}, "seed": _SEED_SIM, "phase1": _OBJ, "criterion": {"type": "string", "enum": ["sdarl", "prob"]}, "level": _NUM,
               "m_max": _INT}, ["chart"]), _t_phase1_size),
     ("vsi_study", "可变抽样区间 / 样本量（VSI / VSS）X̄ 或 EWMA 图：ATS、AATS、ANSS 与固定抽样的比较。",
      _schema({"chart": {"type": "string", "enum": ["xbar", "ewma"]}, "lam": _NUM, "w": _NUM, "n0": _INT, "n1": _INT,
-              "n2": _INT, "d1": _NUM, "d2": _NUM, "match": _BOOL, "target_arl0": _NUM, "deltas": _NUMS, "n_sim": _INT,
-              "seed": _INT}), _t_vsi),
+              "n2": _INT, "d1": _NUM, "d2": _NUM, "match": _BOOL,
+              "target_arl0": {"type": "number", "description": "定 h 用的目标 ARL₀；不填时 370.4（同 VSI 面板，X̄ 图 3σ 的 ARL₀）"},
+              "deltas": _NUMS, "n_sim": {"type": "integer", "description": "蒙特卡洛核对的路径数，0（默认）= 不做"},
+              "seed": _SEED_SIM}), _t_vsi),
     ("sim_figures", "论文图的数据：figures 取 arl（ARL 曲线）、heatmap、tuning、rldist（运行长度分布）、delay、calib、mv；"
      "各图先校准到同一 ARL₀。",
      _schema({"process": _PROC, "charts": _CHARTS_REF, "fault": _FAULT_D, "figures": _STRS, "target_arl0": _NUM,
-              "precision": {"type": "string", "enum": ["fast", "std", "fine"]}, "seed": _INT, "deltas": _NUMS,
+              "precision": {"type": "string", "enum": ["fast", "std", "fine"]}, "seed": _SEED_SIM, "deltas": _NUMS,
               "heatmap": _OBJ, "tuning": _OBJ, "rl_delta": _NUM, "delay": _OBJ, "mv": _OBJ}, ["charts"]), _t_simfigs),
     # ---- 质量控制图
     ("rules_arl", "判异规则组合的在控 ARL₀（正态、参数已知、各点独立）。rules：1、we、nelson 或规则编号列表；rule_params 改参数。",
      _schema({"rules": {"type": ["string", "array"]}, "rule_params": _OBJ, "reps": _INT}), _t_rules_arl),
     ("ml_monitor", "实测数据上的机器学习监控（kNN、KDE、孤立森林、SVDD、自编码器、随机森林、核 PCA 等）：第一阶段训练、按 ARL₀ 定控制限、第二阶段报警和变量贡献。",
-     _schema({"dataset": _DS, "columns": _STRS, "phase1": _INT, "holdout": _NUM, "method": _STR, "params": _OBJ,
-              "target_arl0": _NUM, "seed": _INT}, ["dataset", "columns", "method"]), _t_ml_monitor),
+     _schema({"dataset": _DS, "columns": _STRS,
+              "phase1": {"type": "integer", "description": "第一阶段行数；不填 = 前一半"},
+              "holdout": {"type": "number", "description": "第一阶段里保留不训练、定控制限用的比例 0–0.6，默认 0.3"},
+              "method": _STR, "params": _OBJ,
+              "target_arl0": {"type": "number", "description": "目标 ARL₀；不填时单变量 370、多变量 200"},
+              "n_paths": {"type": "integer", "description": "自助法校准的路径数 200–20000，默认 2000（同机器学习监控页）"},
+              "seed": {"type": "integer", "description": "随机种子，默认 1（同机器学习监控页）"}},
+             ["dataset", "columns", "method"]), _t_ml_monitor),
     # ---- 分析（过程能力扩展等）
     ("capability_nonnormal", "非正态过程能力：拟合多种分布（dist=auto 自动选），按分位数法算 Ppk 等和不合格 ppm。",
      _schema({"dataset": _DS, "column": _COL, "lsl": _NUM, "usl": _NUM, "dist": _STR, "dists": _STRS}, ["dataset", "column"]),
@@ -936,7 +982,8 @@ EXTRA_TOOLS: List[Tool] = [
      _schema({}), _t_case_list),
     ("open_real_dataset", "把一份真实数据放进数据集列表（只读本机已有的，不联网下载）并给出分析计划。kind：builtin（key）、public（key）、"
      "library（id）、mine（id）。",
-     _schema({"kind": {"type": "string", "enum": ["builtin", "public", "library", "mine"]}, "key": _STR, "id": _STR},
+     _schema({"kind": {"type": "string", "enum": ["builtin", "public", "library", "mine"]}, "key": _STR, "id": _STR,
+              "name": {"type": "string", "description": "kind=public 时也可用名称代替 key"}},
              ["kind"]), _t_case_open),
     ("run_case_analysis", "一键案例分析：自动选列、子组、控制图和第一阶段，画图并诊断（第一阶段失控点、第二阶段首次报警、与设计 ARL₀ 比较、"
      "自相关 / 过度离散提醒、有标签时的检出延迟）。chart 可指定 imr、xbar_r、xbar_s、c、ewma、cusum。",
