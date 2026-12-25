@@ -258,6 +258,8 @@ def _apply_edits(summary: Dict[str, Any], edits: Any) -> Dict[str, Any]:
             if op == "remove_edge":
                 if not same:
                     raise InputError(f"第 {i} 条改动：没有 {a} → {b}（滞后 {lag}）这条边")
+                if same[0].get("nonlinear"):   # 非线性部分在方程里，只删边删不掉
+                    raise InputError(f"第 {i} 条改动：{a} → {b} 含非线性项，请直接改方程文本")
                 edges = [x for x in edges if x not in same]
             else:
                 if not isinstance(e.get("coef"), (int, float)) or isinstance(e.get("coef"), bool):
@@ -265,6 +267,10 @@ def _apply_edits(summary: Dict[str, Any], edits: Any) -> Dict[str, Any]:
                 if op == "set_coef" and not same:
                     raise InputError(f"第 {i} 条改动：没有 {a} → {b}（滞后 {lag}）这条边，要新加请用 add_edge")
                 if same and same[0].get("nonlinear"):
+                    if op == "set_coef" and same[0].get("coef") is not None:
+                        # 同一父变量既有线性项又有非线性项：只改线性部分的系数，非线性部分留在方程里
+                        same[0]["coef"] = float(e["coef"])
+                        continue
                     raise InputError(f"第 {i} 条改动：{a} → {b} 是非线性项，请直接改方程文本")
                 edges = [x for x in edges if x not in same] + [{"from": a, "to": b, "coef": float(e["coef"]), "lag": int(lag)}]
         elif op == "add_variable":

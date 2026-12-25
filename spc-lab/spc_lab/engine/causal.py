@@ -347,8 +347,22 @@ def _refs_in(node: ast.AST, variables: set) -> List[Tuple[str, int]]:
 
 
 def _fmt(v: float) -> str:
-    s = format(float(v), ".6g")
-    return s if "e" not in s else format(float(v), ".10f").rstrip("0").rstrip(".")
+    """写回方程文本的数字：最短的、读回来与原值完全相同的写法（以前只留 6 位有效数字，图→方程会改掉系数）；
+    不用科学记数法。"""
+    v = float(v)
+    s = repr(v)
+    if "e" not in s and "E" not in s:
+        return s[:-2] if s.endswith(".0") else s
+    for d in range(1, 40):
+        t = format(v, f".{d}f").rstrip("0").rstrip(".")
+        if float(t) == v:
+            return t
+    return format(v, ".40f").rstrip("0").rstrip(".")
+
+
+def _clean(v: float) -> float:
+    """同一变量的几个线性项相加后的末位误差（0.1 + 0.2 = 0.30000000000000004）收成 15 位有效数字（只用于几项相加时）。"""
+    return float(format(float(v), ".15g"))
 
 
 # ====================================================================== 模型
@@ -410,6 +424,7 @@ class Model:
             coef: "OrderedDict[Tuple[str, int], float]" = OrderedDict()
             nonlin: "OrderedDict[Tuple[str, int], bool]" = OrderedDict()
             noise_coef, const, extra = 0.0, 0.0, []
+            hits: Dict[Any, int] = {}          # 每个系数由几项相加而来：只有一项时原样保留，几项相加才收末位误差
             for sign, term in _terms(node):
                 r = _linear(term, vs, own)
                 if r is None:
@@ -421,6 +436,11 @@ class Model:
                     continue
                 for k, v in r[0].items():
                     coef[k] = coef.get(k, 0.0) + sign * v
+                    hits[k] = hits.get(k, 0) + 1
+                if r[1]:
+                    hits["noise"] = hits.get("noise", 0) + 1
+                if r[2]:
+                    hits["const"] = hits.get("const", 0) + 1
                 noise_coef += sign * r[1]
                 const += sign * r[2]
             full = _linear(node, vs, own)
@@ -431,19 +451,22 @@ class Model:
                 self.warnings.append(f"「{nm}」的方程没有噪声项，是确定性的")
             keys = list(OrderedDict.fromkeys(list(coef) + list(nonlin)))
             for (p, lag) in keys:
+                c = (_clean(coef[(p, lag)]) if hits.get((p, lag), 0) > 1 else coef[(p, lag)]) if (p, lag) in coef else 0.0
                 if (p, lag) in nonlin:
-                    self.edges.append({"from": p, "to": nm, "lag": lag, "coef": None, "nonlinear": True})
-                elif coef[(p, lag)] != 0:
-                    self.edges.append({"from": p, "to": nm, "lag": lag, "coef": round(coef[(p, lag)], 12),
-                                       "nonlinear": False})
+                    # 同一父变量既有线性项又有非线性项（如 0.8*x + 0.3*x**2）：边标为非线性，线性部分的系数留在 coef 里
+                    # （没有线性项时 coef 为 None），非线性部分在节点的 extra 里；图→方程时两部分都写回
+                    self.edges.append({"from": p, "to": nm, "lag": lag, "coef": c if c != 0 else None, "nonlinear": True})
+                elif c != 0:
+                    self.edges.append({"from": p, "to": nm, "lag": lag, "coef": c, "nonlinear": False})
             extra_src = ""
             for i, (sign, term) in enumerate(extra):
                 s = ast.unparse(term)
                 if isinstance(term, ast.BinOp) and isinstance(term.op, (ast.Add, ast.Sub)):
                     s = f"({s})"
                 extra_src += (("-" if sign < 0 else "") + s) if i == 0 else ((" - " if sign < 0 else " + ") + s)
-            self.nodes.append({"name": nm, **self.noise[nm], "noise_coef": round(noise_coef, 12),
-                               "const": round(const, 12), "extra": extra_src})
+            self.nodes.append({"name": nm, **self.noise[nm],
+                               "noise_coef": _clean(noise_coef) if hits.get("noise", 0) > 1 else noise_coef,
+                               "const": _clean(const) if hits.get("const", 0) > 1 else const, "extra": extra_src})
         if len(self.edges) > 400:
             raise CausalError("因果边太多（超过 400 条）")
 
@@ -485,6 +508,7 @@ class Model:
         for e in self.edges:
             if e["nonlinear"]:
                 nonlin_lag |= e["lag"] > 0
+            if e["coef"] is None:
                 continue
             B[e["lag"], self.index[e["to"]], self.index[e["from"]]] += e["coef"]
         A = np.linalg.inv(np.eye(p) - B[0])
@@ -664,7 +688,8 @@ def graph_to_equations(graph: Dict[str, Any]) -> str:
     """由图（节点 + 线性边）生成方程文本。
 
     graph = {nodes: [{name, noise_sd, noise, df, extra, const, noise_coef}], edges: [{from, to, coef, lag}]}；
-    边须为线性（coef 为数字）；非线性边（coef 为 null 或 nonlinear 为 true）忽略——它们的项保存在节点的 extra 里原样输出。
+    coef 为数字的边写成线性项；nonlinear 为 true 的边的非线性部分保存在节点的 extra 里原样输出，它同时有线性部分时
+    （同一父变量既有线性项又有非线性项）coef 是线性部分的系数，照样写回；coef 为 null 的边只有非线性部分。
     """
     nodes = graph.get("nodes") or []
     edges = graph.get("edges") or []
@@ -685,7 +710,7 @@ def graph_to_equations(graph: Dict[str, Any]) -> str:
         names.append(nm)
     incoming: Dict[str, Dict[Tuple[str, int], float]] = {nm: OrderedDict() for nm in names}
     for e in edges:
-        if not isinstance(e, dict) or e.get("nonlinear") or e.get("coef") is None:
+        if not isinstance(e, dict) or e.get("coef") is None:
             continue
         if not isinstance(e.get("from"), str) or not isinstance(e.get("to"), str):
             raise CausalError("有一条连线的起点或终点没有选变量")

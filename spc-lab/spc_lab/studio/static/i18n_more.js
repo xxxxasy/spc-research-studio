@@ -94,6 +94,8 @@ const I18N_MORE = [
   ["已按图更新方程。", "Equations updated from the graph."],
   ["已取消这条边。", "This edge was canceled."],
   ["非线性", "nonlinear"],
+  ["{0} + 非线性", "{0} + nonlinear"],
+  ["非线性关系（线性部分系数 {0}，{1} 的非线性部分：{2}）。请在左侧方程文本里修改后点“解析并画图”。", "Nonlinear relation (linear coefficient {0}; nonlinear part of {1}: {2}). Edit it in the equation text on the left, then click “Parse and draw”."],
   ["传感器故障 τ", "Sensor fault τ"],
   ["从 {0} 拖出一条因果边：按住拖到终点变量上松开", "Draw a causal edge from {0}: drag to the target variable and release"],
   ["连边模式：点起点变量，箭头会跟着鼠标走，再点终点变量（也可以按住拖到终点松开）。点空白处或按 Esc 取消；再按 Esc 或点“＋ 因果边”退出。", "Edge mode: click the source variable, the arrow follows the mouse, then click the target variable (or drag to the target and release). Click empty space or press Esc to cancel; press Esc again or click “+ Causal edge” to exit."],
