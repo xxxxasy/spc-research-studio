@@ -8,7 +8,7 @@ const cmpEn = () => typeof LANG !== "undefined" && LANG === "en";
 function cmpSync() {
   const lab = $("cmpMode").value === "labeled";
   cmpShow("cmpSimBox", !lab); cmpShow("cmpLabBox", lab);
-  cmpShow("cmpLocBox", !lab && +$("dim").value > 1);
+  cmpShow("cmpLocBox", !lab && (+$("dim").value > 1 || (typeof cmpCsOn === "function" && cmpCsOn())));
   const b = base(), f = faultBase();   // 只显示摘要：不 strict，空框不报错
   const title = c => { const m = (typeof METHODS !== "undefined" ? METHODS : []).find(q => q.key === c.method); return m ? pickLang(m, "title") : c.method; };
   const names = b.charts.map(c => c.type === "library" ? title(c) : (c.type === "ewma" ? `EWMA λ=${c.lam ?? c.lambda}` : c.type === "cusum" ? `CUSUM k=${c.k}` : "Shewhart"));
@@ -192,11 +192,16 @@ function renderSim(r, out) {
   const loc = r.localization;
   if (loc) {
     out.append(el("h2", { style: "margin-top:var(--sp3)" }, "故障定位"));
-    out.append(el("p", { class: "small" }, `真实偏移变量：x${loc.true_vars.join("、x")}；每个偏移模拟 ${loc.n_paths} 条路径，取故障后第一次报警，用报警前各变量的 EWMA（λ=0.2）判断。` + (loc.trivial ? "所有变量都偏移，准确率没有参考价值。" : "")));
-    const head = ["偏移", "控制图", "报警次数", "定位准确率"].concat(Array.from({ length: r.dim }, (_, k) => `判为 x${k + 1}`));
+    const vn = loc.variables || Array.from({ length: r.dim }, (_, k) => `x${k + 1}`);
+    const tv = (loc.true_names && loc.true_names.length) ? loc.true_names.join("、") : (loc.true_vars.length ? "x" + loc.true_vars.join("、x") : "（根因没有被监控）");
+    out.append(el("p", { class: "small" }, zhEn(`真实偏移变量：${tv}；每个偏移模拟 ${loc.n_paths} 条路径，取故障后第一次报警（故障前已误报的路径不计），用报警前各变量的 EWMA（λ=0.2）判断。` + (loc.trivial ? "所有变量都偏移，准确率没有参考价值。" : ""),
+      `True shifted variable: ${tv}; ${loc.n_paths} simulated paths per shift, each localized at its first alarm after the fault (paths with a false alarm before it are left out), from the EWMA (λ=0.2) of each variable before the alarm.` + (loc.trivial ? " All variables shift, so accuracy is not informative." : ""))));
+    const head = ["偏移", "控制图", "报警次数", "定位准确率", zhEn("前三位正确率", "Top-3 accuracy")].concat(vn.map(v => zhEn(`判为 ${v}`, `Picked ${v}`)));
     const rows = [];
-    loc.by_delta.forEach(d => d.charts.forEach((c, i) => rows.push([`δ=${d.delta}`, chartName(r.results[i]), c.alarmed, c.accuracy === null ? "—" : `${pct(c.accuracy)} ± ${pct(c.accuracy_se)}`, ...c.picked])));
+    loc.by_delta.forEach(d => d.charts.forEach((c, i) => rows.push([`δ=${d.delta}`, chartName(r.results[i]), c.alarmed, c.accuracy === null ? "—" : `${pct(c.accuracy)} ± ${pct(c.accuracy_se)}`,
+      c.top3 === null || c.top3 === undefined ? "—" : `${pct(c.top3)} ± ${pct(c.top3_se)}`, ...c.picked])));
     out.append(table(head, rows));
+    if (typeof cmpLocSim === "function") cmpLocSim(r, out);   // 几种定位方法的首位 / 前三位正确率（cmploc.js）
   }
 }
 
@@ -270,6 +275,7 @@ function renderLabeled(r, out) {
       pct(x.detect_rate_points) + ciPct(x.detect_rate_points_ci), x.false_alarms,
       pct(x.false_alarm_rate) + ciPct(x.false_alarm_ci), x.empirical_arl0 === null ? "无误报" : fmt(x.empirical_arl0, 4),
       x.localization ? (x.localization.accuracy === null ? "未核对" : `${pct(x.localization.accuracy)}（${x.localization.checked} 段）`) : "—"])));
+  if (typeof cmpLocLabeled === "function") cmpLocLabeled(r, out);   // 各定位方法的首位 / 前三位正确率、每段的前三名（cmploc.js）
   if (typeof cmpFalseAlarmSplit === "function") cmpFalseAlarmSplit(r, out);   // 误报按故障前 / 后分开（cmpopts.js）
   if (r.ci_note) out.append(el("p", { class: "small" }, zhEn(r.ci_note.zh + " 只有当区间分开时才判定谁更好，否则解读里写“差异不显著”。", (r.ci_note.en || r.ci_note.zh) + " A chart is judged better only when the intervals separate; otherwise the interpretation says “no significant difference”.")));
   if (r.calibration_note) out.append(el("p", { class: "small" }, (typeof LANG !== "undefined" && LANG === "en") ? r.calibration_note.en : r.calibration_note.zh));
@@ -289,9 +295,9 @@ function cmpCsv(r) {
     rows = r.results.flatMap(x => x.oc.map(o => [x.name, x.h, x.arl0, x.arl0_mcse, x.status, o.delta, o[r.metric], r.metric === "ced" ? o.ced_mcse : o.mcse,
       r.metric === "ced" ? o.ced_sd : o.sdrl, o.delay_median, o.median, o.detect_rate, o.vs_best?.diff, o.vs_best?.se, o.vs_best?.significant]));
   } else {
-    head = ["chart", "h", "calibration_arl0", "calibration_status", "segments_detected", "n_segments", "mean_delay", "median_delay", "detect_rate_points", "false_alarms", "false_alarm_rate", "empirical_arl0", "localization_accuracy",
+    head = ["chart", "h", "calibration_arl0", "calibration_status", "segments_detected", "n_segments", "mean_delay", "median_delay", "detect_rate_points", "false_alarms", "false_alarm_rate", "empirical_arl0", "localization_accuracy", "localization_top3_accuracy",
             "false_alarms_before_first_fault", "normal_points_before_first_fault", "false_alarms_after_first_fault", "normal_points_after_first_fault"];
-    rows = r.results.map(x => [x.name, x.h, x.calibration_arl0, x.calibration_status, x.segments_detected, x.n_segments, x.mean_delay, x.median_delay, x.detect_rate_points, x.false_alarms, x.false_alarm_rate, x.empirical_arl0, x.localization?.accuracy,
+    rows = r.results.map(x => [x.name, x.h, x.calibration_arl0, x.calibration_status, x.segments_detected, x.n_segments, x.mean_delay, x.median_delay, x.detect_rate_points, x.false_alarms, x.false_alarm_rate, x.empirical_arl0, x.localization?.accuracy, x.localization?.top3,
             x.false_alarms_pre, x.n_ic_pre, x.false_alarms_post, x.n_ic_post]);
   }
   const meta = "# " + JSON.stringify(r.config);

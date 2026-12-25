@@ -116,10 +116,14 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
                 accs = [(c.get("accuracy"), res[i]["name"]) for i, c in enumerate(d["charts"]) if c.get("accuracy") is not None]
                 if accs:
                     lo_, hi_ = min(accs), max(accs)
-                    b.add("findings", f"δ = {_f(d['delta'], 2)}：报警后判断偏移变量（真实为 x{','.join(map(str, loc['true_vars']))}）的准确率 {_pct(lo_[0])}–{_pct(hi_[0])}，{hi_[1]} 最高。",
-                          f"δ = {_f(d['delta'], 2)}: after the alarm, the shifted variable (truly x{','.join(map(str, loc['true_vars']))}) is identified correctly {_pct(lo_[0])}–{_pct(hi_[0])} of the time, best for {hi_[1]}.")
-            b.check(None, f"定位方法：报警前各变量 EWMA（λ=0.2）的{'条件' if loc['method'] == 'conditional' else '边际'}标准化值取最大者，{loc['n_paths']} 条路径",
-                    f"Localization: largest {'conditional' if loc['method'] == 'conditional' else 'marginal'} standardized EWMA (λ=0.2) before the alarm, {loc['n_paths']} paths")
+                    tv = "、".join(loc["true_names"]) if loc.get("true_names") else "x" + ",".join(map(str, loc["true_vars"]))
+                    tv_en = ", ".join(loc["true_names"]) if loc.get("true_names") else "x" + ",".join(map(str, loc["true_vars"]))
+                    b.add("findings", f"δ = {_f(d['delta'], 2)}：报警后判断偏移变量（真实为 {tv}）的准确率 {_pct(lo_[0])}–{_pct(hi_[0])}，{hi_[1]} 最高。",
+                          f"δ = {_f(d['delta'], 2)}: after the alarm, the shifted variable (truly {tv_en}) is identified correctly {_pct(lo_[0])}–{_pct(hi_[0])} of the time, best for {hi_[1]}.")
+            mz, me = _loc_method_words(loc)
+            b.check(None, f"定位方法：{mz}，{loc['n_paths']} 条路径；所有定位方法在同一报警时刻、同一段数据上排序，另给前三位正确率",
+                    f"Localization: {me}, {loc['n_paths']} paths; all localization methods rank the variables at the same alarm on the same data, and top-three accuracy is also given")
+            _loc_methods_finding(b, loc, res)
             if loc["n_paths"] < 200:
                 b.add("cautions", f"定位只用了 {loc['n_paths']} 条路径，准确率的误差约 ±{_pct(0.5 / (loc['n_paths'] ** 0.5) * 2)}。",
                       f"Localization used only {loc['n_paths']} paths; accuracy is uncertain by about ±{_pct(0.5 / (loc['n_paths'] ** 0.5) * 2)}.")
@@ -466,3 +470,34 @@ def compare_batch(r: Dict[str, Any]) -> Dict[str, Any]:
     b.add("cautions", "误报多的图延迟自然短：比较延迟时要同时看故障前的误报率（最接近在控状态）。",
           "Charts that false-alarm more look faster: read delays together with the pre-fault false-alarm rate (closest to in control).")
     return b.out()
+
+
+def _loc_method_words(loc):
+    """定位主方法的说法（中、英）。"""
+    m = loc.get("method")
+    if m == "conditional":
+        return "报警前各变量 EWMA（λ=0.2）的条件标准化值取最大者", "largest conditional standardized EWMA (λ=0.2) before the alarm"
+    if m == "marginal":
+        return "报警前各变量 EWMA（λ=0.2）的边际标准化值取最大者", "largest marginal standardized EWMA (λ=0.2) before the alarm"
+    meta = next((x for x in loc.get("methods") or [] if x.get("key") == m), {})
+    return (f"{meta.get('label', '网络变量贡献')}（网络按变量拆开的统计量做 EWMA，λ=0.2，取最大者）",
+            f"{meta.get('label_en', 'network variable contributions')} (EWMA, λ=0.2, of the network statistic split by variable; largest wins)")
+
+
+def _loc_methods_finding(b, loc, res):
+    """几种定位方法在最大偏移下、同一张报警图上的首位 / 前三位正确率：哪种最高。"""
+    meta = {x["key"]: x for x in loc.get("methods") or []}
+    if len(meta) < 2 or not loc.get("by_delta"):
+        return
+    d = loc["by_delta"][-1]
+    for i, c in enumerate(d["charts"]):
+        bm = c.get("by_method") or {}
+        got = [(v["top1"], v.get("top3"), k) for k, v in bm.items() if v.get("top1") is not None and k in meta]
+        if len(got) < 2:
+            continue
+        t1, t3, k = max(got, key=lambda g: (g[0], g[1] or 0))
+        lz = "；".join(f"{meta[kk]['label']} {_pct(a)} / {_pct(c3)}" for a, c3, kk in got)
+        le = "; ".join(f"{meta[kk]['label_en']} {_pct(a)} / {_pct(c3)}" for a, c3, kk in got)
+        b.add("findings", f"δ = {_f(d['delta'], 2)}，按 {res[i]['name']} 的报警定位，首位 / 前三位正确率：{lz}；首位最高的是{meta[k]['label']}。",
+              f"δ = {_f(d['delta'], 2)}, localizing at the alarms of {res[i]['name']}, top-1 / top-3 accuracy: {le}; the highest top-1 is {meta[k]['label_en']}.")
+        break

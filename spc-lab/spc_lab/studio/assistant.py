@@ -876,8 +876,11 @@ TOOLS: List[Tool] = [
                                                           "current：都按本数据第一阶段的均值和协方差"},
                            "normal_only": {"type": "boolean",
                                            "description": "默认 true：参考数据里有同名标签列时只用标为正常的行"},
-                           "others": {"type": "boolean",
-                                      "description": "配 batch 用：每个试验的参考数据用其余各试验的第一阶段（留一法），此时不用给 datasets"}}},
+                           "others": {"type": "string", "enum": ["p1", "oos"],
+                                      "description": "配 batch 用（留一法，此时不用给 datasets）：每个试验的参考数据取自其余各试验。"
+                                                     "p1 = 其余试验的第一阶段（样本内；旧的 true 等同于它）；"
+                                                     "oos = 其余试验第一阶段之后、第一个故障之前的正常数据（样本外，更接近没见过的数据；"
+                                                     "须同时给 phase1）"}}},
          "block": {"type": "number",
                    "description": "重抽样平均块长，单位：行（采样点）。只在 calibration=empirical / reference 时用：平稳自助法每次"
                                   "接着取的平均行数，保住数据的自相关；1（默认）= 逐行独立抽；上限为可用参考行数的一半。"
@@ -901,12 +904,21 @@ TOOLS: List[Tool] = [
          "restart_phase2": {"type": "boolean",
                             "description": "mode=labeled：为 true 时所有图在第一阶段最后一行之后重新开始累积（统计量清零）"},
          "batch": {"type": "object", "description": "多个试验一起做：{datasets: [其他试验的数据集 id…]}，同样设置逐个评价再合计；"
-                                                     "配 calibration=reference、reference {others: true} 时每个试验用其余试验的第一阶段校准"},
-         "causal": {"type": "object", "description": "因果模型当作过程：text、columns、burn_in"},
-         "loc_method": {"type": "string", "enum": ["conditional", "marginal"],
-                        "description": "多元时判断报警是哪个变量引起的（定位）：conditional（默认，条件排序）= 每个变量的 EWMA 平滑值"
-                                       "按 (Σ⁻¹z)_j / √(Σ⁻¹)_jj 排序，考虑变量间相关，是“只有第 j 个变量偏移”的最优检验；"
-                                       "marginal（边际排序）= 按 z_j / √Σ_jj 排序，只看各变量自己。取绝对值最大者"}},
+                                                     "配 calibration=reference、reference {others: \"p1\" 或 \"oos\"} 时每个试验用其余试验的数据校准。"
+                                                     "结果另有各图的平均排名和两两配对检验（Wilcoxon 符号秩，Holm 校正）"},
+         "causal": {"type": "object", "description": "因果模型当作过程：text、columns、burn_in；故障在 fault 里给"},
+         "fault": {"type": "object",
+                   "description": "mode=simulation 的故障：普通模拟时同 arl_study 的 fault；因果模型当作过程（给了 causal）时："
+                                  "type（mean_shift、variance_scale、drift、cyclic、spike）、"
+                                  "root（根因变量名，或最多 10 个变量名的列表：同一类型、偏移量、τ 同时加在每个根因上）、"
+                                  "deltas（偏移量列表）、tau（故障从第几个点开始）"},
+         "loc_method": {"type": "string",
+                        "description": "多元时判断报警是哪个变量引起的（定位），决定结果里“定位”一栏用哪种方法；"
+                                       "无论选哪种，结果的 by_method 都给出各方法的首位 / 前三位正确率，每次报警给前三名（top3）。"
+                                       "conditional（默认，条件排序）= 每个变量的 EWMA 平滑值按 (Σ⁻¹z)_j / √(Σ⁻¹)_jj 排序，"
+                                       "考虑变量间相关；marginal（边际排序）= 按 z_j / √Σ_jj 排序，只看各变量自己；"
+                                       "network = 第一张神经网络图（自建网络、自编码器等）在报警时刻各变量的贡献；"
+                                       "network:N = 第 N 张图（1 起算，须是神经网络图）的变量贡献"}},
       "required": ["mode", "charts"]}, _t_compare),
     ("forecast", "时间序列预测并监控残差。model：regression（trend 取 none、linear 或 quadratic，可选 period 季节）、"
      "arima（p、d、q 填数字或 auto）、holt_winters（seasonal 取 none、add 加法、mul 乘法，period）、gm11 灰色模型。"

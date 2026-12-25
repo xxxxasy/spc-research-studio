@@ -360,7 +360,8 @@ class CompareOptionsForAITests(unittest.TestCase):
         p = self.props()
         self.assertIn("行", p["block"]["description"])
         self.assertIn("1（默认）= 逐行独立抽", p["block"]["description"])
-        self.assertEqual(p["loc_method"]["enum"], ["conditional", "marginal"])
+        for m in ("conditional", "marginal", "network"):
+            self.assertIn(m, p["loc_method"]["description"])
         self.assertIn("条件排序", p["loc_method"]["description"])
         self.assertIn("边际排序", p["loc_method"]["description"])
         d = p["drift"]["properties"]

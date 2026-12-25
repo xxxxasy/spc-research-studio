@@ -36,6 +36,7 @@ jobs:
           - { name: g3, sel: "-k test_g3_" }
           - { name: g4, sel: "-k test_g4_" }
           - { name: feat1, sel: "-k feat1" }
+          - { name: feat2, sel: "-k feat2" }
     env:
       PYTHONUTF8: "1"
     steps:
@@ -71,9 +72,11 @@ jobs:
         run: |
           set +e
           # feat1 片只在分支里有 feat1 用例（tests_e2e/test_feat1_*.py）时跑；没有就记为跳过，不推结果
-          if [ "${{ matrix.shard.name }}" = "feat1" ] && ! ls tests_e2e/test_feat1_*.py > /dev/null 2>&1; then
-            echo "本分支没有 feat1 用例，这一片跳过"; echo "code=0" >> "$GITHUB_OUTPUT"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
-          fi
+          for F in feat1 feat2; do
+            if [ "${{ matrix.shard.name }}" = "$F" ] && ! ls tests_e2e/test_${F}_*.py > /dev/null 2>&1; then
+              echo "本分支没有 $F 用例，这一片跳过"; echo "code=0" >> "$GITHUB_OUTPUT"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
+            fi
+          done
           # 只跑一部分时在 tests_e2e/SELECT.txt 写 pytest 参数（例如 -k g2），没有这个文件就全跑
           SEL="${{ matrix.shard.sel }}"; if [ -f tests_e2e/SELECT.txt ]; then SEL=$(grep -v '^#' tests_e2e/SELECT.txt | tr '\n' ' '); fi
           # -k 选择要在整个 tests_e2e 里挑；直接给文件名（main 片）时只跑这些文件。以前 main 片也带上 tests_e2e，

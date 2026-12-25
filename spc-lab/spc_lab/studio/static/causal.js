@@ -4,6 +4,7 @@
 // 只对外提供 causalInit()；其余名字都放在闭包里，避免和其他页面的全局变量冲突。
 (function () {
   const STORE_KEY = "spcCausal.v1";
+  const MAX_FAULTS = 10;                          // 一次最多注入的故障个数（engine/causal.py parse_faults）
   const R = 24;                                   // 节点半径
   const COL = { green: "#276650", bad: "#c0392b", orange: "#bd8351", gray: "#5f6b66", purple: "#8e5ba8",
                 ink: "#1f2a24", muted: "#7b877e", line: "#dfe5e0", rootBg: "#fdecea", pathBg: "#fbf1e3" };
@@ -19,7 +20,7 @@
     nodes: [], edges: [], model: null, pos: {}, templates: [], faultTypes: [],
     addEdge: false, edgeSrc: null, band: null, bandEl: null, sel: null, drag: null, fixedView: null, editorUi: null,
     inline: null,                                 // 边上系数的就地编辑框 { key, box, coef, lag, orig, done }
-    seq: 0, pseq: 0, timer: null, ready: false,
+    seq: 0, pseq: 0, timer: null, ready: false, fseq: 0,
     ck: null,                                     // 画布交互（canvaskit.js）：缩放、小地图、框选、吸附网格、撤销
   };
   let svg = null;
@@ -58,6 +59,8 @@
   font-size:12px; white-space:nowrap; }
 .causal-inline input { margin:0; padding:2px 5px; font-size:12.5px; }
 .causal-inline input.ci-coef { width:74px; }
+.causal-fault { border:1px solid var(--line); padding:4px 10px 8px; margin:10px 0 4px; }
+.causal-fault legend { font-size:13px; font-weight:600; color:var(--dark); padding:0 4px; }
 .causal-inline input.ci-lag { width:44px; }
 .causal-inline input.ci-bad { border-color:var(--bad); background:var(--danger-bg); }
 .causal-inline span { color:var(--muted); }
@@ -138,6 +141,11 @@
                 el("option", { value: "sensor" }, "传感器故障：只改根因的观测值，不传播"));
     p2.append(row2, row3, row4, field("故障方式", mode, "causalMode"),
               el("p", { class: "small" }, "过程故障相当于 x_根因 = g(父变量) + e + f(t)：下游变量在 τ + 路径滞后之和 时刻开始受影响；方差放大把根因的噪声乘以 √(1+δ)。"));
+    // 多个故障 / 多个根因：每个故障有自己的根因、类型、δ、τ 和方式，最多 MAX_FAULTS 个（与引擎 causal.parse_faults 一致）
+    p2.append(el("div", { id: "causalMoreFaults" }),
+              el("div", { class: "actions" }, el("button", { id: "causalAddFault", type: "button", class: "btn-small",
+                title: "再注入一个故障：可以加在另一个根因变量上，也可以换类型、起点或大小；生成的数据集 root_cause 列会同时标出几个根因" }, "＋ 再加一个故障"),
+                el("span", { id: "causalFaultCount", class: "small" }, "")));
     p2.append(field("数据集名称（可不填）", el("input", { id: "causalName", placeholder: "例如：链式 SEM，x2 均值偏移" }), "causalName"));
     const acts = el("div", { class: "actions" });
     acts.append(el("button", { id: "causalParse" }, "解析并画图"),
@@ -183,21 +191,102 @@
     $("causalDelta").previousSibling.textContent = t === "variance_scale" ? "δ（噪声方差变为 1+δ 倍）" : "δ（噪声标准差的倍数）";
   }
   // strict（生成数据集时）：空着的必填框报“请填写 xx”并贴到框旁；预览时空框读成 undefined（后端用默认值），不再当成 0
-  function readFault(strict) {
-    const root = $("causalRoot").value;
-    if (!root) return null;
-    const n = (id) => (strict ? numReq(id) : numIn(id, undefined));
-    return { root, type: $("causalFtype").value, delta: n("causalDelta"), tau: n("causalTau"),
-             period: n("causalPeriod"), prob: n("causalProb"), mode: $("causalMode").value };
+  // 一个故障的设置；sfx = "" 是第 1 个故障，其余是“再加一个故障”的编号。没选根因时返回 null（strict 且不是第 1 个时报错）
+  function readOne(sfx, strict, k) {
+    const root = $("causalRoot" + sfx).value;
+    if (!root) {
+      if (strict && k > 1) {
+        const e = new Error(zhEn(`故障 ${k} 还没有选根因变量：选一个，或点“删掉这个故障”`, `Fault ${k} has no root-cause variable: choose one, or press “Remove this fault”`));
+        e.field = "causalRoot" + sfx; throw e;
+      }
+      return null;
+    }
+    const n = (id) => (strict ? numReq(id + sfx) : numIn(id + sfx, undefined));
+    return { root, type: $("causalFtype" + sfx).value, delta: n("causalDelta"), tau: n("causalTau"),
+             period: n("causalPeriod"), prob: n("causalProb"), mode: $("causalMode" + sfx).value };
   }
-  function fillRoots() {
-    const sel = $("causalRoot"), keep = sel.value;
+  const extraSfx = () => [...document.querySelectorAll("#causalMoreFaults [data-fault]")].map((b) => b.dataset.fault);
+  // 只有 1 个故障时返回一个对象（与以前相同），几个故障时返回列表；都没选根因时返回 null
+  function readFault(strict) {
+    const main = readOne("", strict, 1);
+    const extra = extraSfx().map((sfx, i) => readOne(sfx, strict, i + 2)).filter(Boolean);
+    if (!extra.length) return main;
+    if (!main && strict) {
+      const e = new Error(zhEn("故障 1 还没有选根因变量：加了几个故障时，每个故障都要选根因", "Fault 1 has no root-cause variable: with several faults, each one needs a root cause"));
+      e.field = "causalRoot"; throw e;
+    }
+    const all = main ? [main, ...extra] : extra;
+    return all.length === 1 ? all[0] : all;
+  }
+  const faultList = (f) => (f ? (Array.isArray(f) ? f : [f]) : []);
+  function fillRootSel(sel, none) {
+    const keep = sel.value;
     sel.innerHTML = "";
-    sel.append(el("option", { value: "" }, "（不注入故障）"));
+    sel.append(el("option", { value: "" }, none));
     S.nodes.forEach((n) => sel.append(el("option", { value: n.name }, n.name)));
     if (S.nodes.some((n) => n.name === keep)) sel.value = keep;
   }
-  function setFault(f) {
+  function fillRoots() {
+    fillRootSel($("causalRoot"), "（不注入故障）");
+    extraSfx().forEach((sfx) => fillRootSel($("causalRoot" + sfx), "（请选根因变量）"));
+  }
+  // 再加一个故障：复制第 1 个故障的表单（类型、方式的选项相同），每个框有自己的编号
+  function syncOne(sfx) {
+    const t = $("causalFtype" + sfx).value;
+    $("causalPeriod" + sfx).closest("div").classList.toggle("hidden", !(t === "drift" || t === "cyclic"));
+    $("causalProb" + sfx).closest("div").classList.toggle("hidden", t !== "spike");
+  }
+  function faultCount() {
+    const k = 1 + extraSfx().length, btn = $("causalAddFault");
+    btn.disabled = k >= MAX_FAULTS;
+    $("causalFaultCount").textContent = k > 1 ? zhEn(`共 ${k} 个故障（最多 ${MAX_FAULTS} 个）`, `${k} faults (at most ${MAX_FAULTS})`) : "";
+    extraSfx().forEach((sfx, i) => { const lg = $("causalFaultBox" + sfx).querySelector("legend"); lg.textContent = zhEn(`故障 ${i + 2}`, `Fault ${i + 2}`); });
+  }
+  function addFault(f) {
+    if (1 + extraSfx().length >= MAX_FAULTS) return null;
+    const sfx = "_" + (++S.fseq);
+    const box = el("fieldset", { id: "causalFaultBox" + sfx, "data-fault": sfx, class: "causal-fault" });
+    box.append(el("legend", {}, ""));
+    const root = el("select", { id: "causalRoot" + sfx });
+    const ftype = el("select", { id: "causalFtype" + sfx });
+    S.faultTypes.forEach((x) => ftype.append(el("option", { value: x.key }, x.name)));
+    const mode = el("select", { id: "causalMode" + sfx });
+    mode.append(el("option", { value: "propagate" }, "过程故障：加进根因的结构方程，沿因果图向下游传播"),
+                el("option", { value: "sensor" }, "传感器故障：只改根因的观测值，不传播"));
+    const r1 = el("div", { class: "row" }), r2 = el("div", { class: "row" }), r3 = el("div", { class: "row" });
+    r1.append(field("根因变量", root, "causalRoot" + sfx), field("故障类型", ftype, "causalFtype" + sfx));
+    r2.append(field("δ（噪声标准差的倍数）", el("input", { id: "causalDelta" + sfx, type: "number", step: "0.25", value: "2" }), "causalDelta" + sfx),
+              field("τ（第几个点开始）", el("input", { id: "causalTau" + sfx, type: "number", step: "10", min: "1", value: $("causalTau").value || "150" }), "causalTau" + sfx));
+    r3.append(field("周期", el("input", { id: "causalPeriod" + sfx, type: "number", step: "10", min: "1", value: "50" }), "causalPeriod" + sfx),
+              field("尖峰概率", el("input", { id: "causalProb" + sfx, type: "number", step: "0.01", min: "0.001", max: "1", value: "0.05" }), "causalProb" + sfx));
+    const del = el("button", { type: "button", class: "btn-small", id: "causalDelFault" + sfx }, "删掉这个故障");
+    box.append(r1, r2, r3, field("故障方式", mode, "causalMode" + sfx), el("div", { class: "actions" }, del));
+    $("causalMoreFaults").append(box);
+    fillRootSel(root, "（请选根因变量）");
+    if (f) {
+      if (S.nodes.some((n) => n.name === f.root)) root.value = f.root;
+      if (f.type) ftype.value = f.type;
+      if (f.delta !== undefined) $("causalDelta" + sfx).value = f.delta;
+      if (f.tau) $("causalTau" + sfx).value = f.tau;
+      if (f.period) $("causalPeriod" + sfx).value = f.period;
+      if (f.prob) $("causalProb" + sfx).value = f.prob;
+      mode.value = f.mode || "propagate";
+    } else {
+      const used = new Set(faultList(readFault()).map((x) => x.root));    // 默认选一个还没当根因的变量
+      const free = S.nodes.find((n) => !used.has(n.name)); if (free) root.value = free.name;
+    }
+    [root, ftype, mode].forEach((x) => x.addEventListener("change", () => { syncOne(sfx); draw(); preview(); }));
+    ["causalDelta", "causalTau", "causalPeriod", "causalProb"].forEach((id) => $(id + sfx).addEventListener("input", () => preview()));
+    del.onclick = () => { box.remove(); faultCount(); draw(); preview(); $("causalAddFault").focus(); };
+    syncOne(sfx);
+    faultCount();
+    return sfx;
+  }
+  function clearExtraFaults() { $("causalMoreFaults").innerHTML = ""; faultCount(); }
+  function setFault(f0) {
+    clearExtraFaults();
+    const fl = faultList(f0), f = fl[0];
+    fl.slice(1).forEach((x) => addFault(x));
     if (!f) { $("causalRoot").value = ""; return; }
     if (S.nodes.some((n) => n.name === f.root)) $("causalRoot").value = f.root;
     if (f.type) $("causalFtype").value = f.type;
@@ -268,22 +357,28 @@
   const snap = () => { ckRecord(); return { nodes: clone(S.nodes), edges: clone(S.edges) }; };
 
   // ---------------------------------------------------------------- 故障传播（前端即时计算，与后端标签同一规则）
+  // 几个故障时：每个根因各自沿图传播（传感器故障不传播），取最早受影响的滞后
   function propagation() {
-    const f = readFault();
-    if (!f) return null;
-    const best = { [f.root]: 0 };
-    if (f.mode !== "sensor") {
-      let changed = true;
-      while (changed) {
-        changed = false;
-        S.edges.forEach((e) => {
-          if (best[e.from] === undefined) return;
-          const d = best[e.from] + (e.lag || 0);
-          if (best[e.to] === undefined || d < best[e.to]) { best[e.to] = d; changed = true; }
-        });
+    const fl = faultList(readFault());
+    if (!fl.length) return null;
+    const best = {};
+    fl.forEach((f) => {
+      const one = { [f.root]: 0 };
+      if (f.mode !== "sensor") {
+        let changed = true;
+        while (changed) {
+          changed = false;
+          S.edges.forEach((e) => {
+            if (one[e.from] === undefined) return;
+            const d = one[e.from] + (e.lag || 0);
+            if (one[e.to] === undefined || d < one[e.to]) { one[e.to] = d; changed = true; }
+          });
+        }
       }
-    }
-    return { root: f.root, onset: best, mode: f.mode };
+      Object.entries(one).forEach(([v, d]) => { if (best[v] === undefined || d < best[v]) best[v] = d; });
+    });
+    return { root: fl[0].root, roots: new Set(fl.map((f) => f.root)), onset: best,
+             mode: fl.every((f) => f.mode === "sensor") ? "sensor" : "propagate" };
   }
 
   // ---------------------------------------------------------------- 画因果图
@@ -338,7 +433,7 @@
     svg.append(bg);
     const prop = propagation();
     const onPath = (e) => prop && prop.mode !== "sensor" && prop.onset[e.from] !== undefined && prop.onset[e.to] !== undefined &&
-      prop.onset[e.from] + (e.lag || 0) === prop.onset[e.to] && e.to !== prop.root;
+      prop.onset[e.from] + (e.lag || 0) === prop.onset[e.to] && !prop.roots.has(e.to);
     const labels = [];
     const seen = {};
     S.edges.forEach((e, i) => {
@@ -376,7 +471,7 @@
     });
     S.nodes.forEach((n) => {
       const p = S.pos[n.name]; if (!p) return;
-      const isRoot = prop && prop.root === n.name, inPath = prop && prop.onset[n.name] !== undefined && !isRoot;
+      const isRoot = prop && prop.roots.has(n.name), inPath = prop && prop.onset[n.name] !== undefined && !isRoot;
       const selected = (S.sel && S.sel.kind === "node" && S.sel.name === n.name) || S.edgeSrc === n.name;
       const g = svgEl("g", { class: "cnode", "data-node": n.name });
       g.append(svgEl("circle", { cx: p.x, cy: p.y, r: R, fill: isRoot ? COL.rootBg : inPath ? COL.pathBg : "#ffffff",
@@ -801,8 +896,13 @@
     let n = Math.max(10, Math.min(2000, nIn));
     let fault = readFault(), note = n !== nIn ? `预览长度限制在 10–2000 点，这里用 ${n} 点。` : "";
     if (fault) {
-      if (fault.tau > 1900) { note = "τ 超出预览长度（最多 2000 点），预览中不注入故障；生成数据集时照常注入。"; fault = null; }
-      else if (fault.tau > n - 10) n = Math.min(2000, fault.tau + 100);
+      const fl = faultList(fault), keep = fl.filter((f) => !(f.tau > 1900));
+      if (keep.length < fl.length) note = fl.length > 1 ? zhEn(`有 ${fl.length - keep.length} 个故障的 τ 超出预览长度（最多 2000 点），预览中不注入它们；生成数据集时照常注入。`,
+        `${fl.length - keep.length} fault(s) start beyond the preview length (at most 2000 points) and are left out of the preview; the dataset still gets them.`)
+        : "τ 超出预览长度（最多 2000 点），预览中不注入故障；生成数据集时照常注入。";
+      const tmax = Math.max(0, ...keep.map((f) => +f.tau || 0));
+      if (tmax > n - 10) n = Math.min(2000, tmax + 100);
+      fault = keep.length ? (keep.length === 1 ? keep[0] : keep) : null;
     }
     try {
       const r = await post("/api/causal/preview", { text: $("causalText").value, n, seed: numIn("causalSeed", undefined),
@@ -881,8 +981,13 @@
     const lab = r.labels || {};
     if (lab.roots && lab.roots.length) {
       const parts = Object.entries(lab.onset).map(([v, t]) => `${v}（t=${t}）`);
-      o.append(el("div", { class: "small" }, `故障标签：根因 ${lab.roots.join("、")}，τ=${lab.tau}；受影响变量及开始时刻：${parts.join("、") || "无"}。`
-        + (lab.mode === "sensor" ? "传感器故障不进入方程，因此不向下游传播。" : "")));
+      const many = (lab.faults || []).length > 1;
+      const head = many ? zhEn(`故障标签：${lab.faults.length} 个故障，根因 ${lab.faults.map((f) => `${f.root}（τ=${f.tau}）`).join("、")}`,
+                               `Fault labels: ${lab.faults.length} faults, root causes ${lab.faults.map((f) => `${f.root} (τ=${f.tau})`).join(", ")}`)
+        : `故障标签：根因 ${lab.roots.join("、")}，τ=${lab.tau}`;
+      o.append(el("div", { class: "small" }, head + `；受影响变量及开始时刻：${parts.join("、") || "无"}。`
+        + (lab.mode === "sensor" && !many ? "传感器故障不进入方程，因此不向下游传播。" : "")
+        + (lab.roots.length > 1 ? zhEn("几个根因同时存在的时刻，root_cause 列写成逗号分隔的几个变量（例如 x1,x3）。", " Where several root causes are present at once, the root_cause column lists them separated by commas (e.g. x1,x3).") : "")));
     }
     const box = $("causalPreview"); box.innerHTML = "";
     box.append(figure(`各变量时间序列（预览 ${r.n} 点，种子 ${r.seed}）`, seriesFigure(r)));
@@ -926,6 +1031,8 @@
     const ft = $("causalFtype"); ft.innerHTML = "";
     S.faultTypes.forEach((f) => ft.append(el("option", { value: f.key }, f.name)));
     syncFault();
+    extraSfx().forEach((sfx) => { const sel = $("causalFtype" + sfx), keep = sel.value; sel.innerHTML = "";
+      S.faultTypes.forEach((f) => sel.append(el("option", { value: f.key }, f.name))); if (keep) sel.value = keep; syncOne(sfx); });
   }
 
   // ---------------------------------------------------------------- 画布交互（canvaskit.js，没加载时跳过）
@@ -977,6 +1084,7 @@
     $("causalText").addEventListener("input", () => { $("causalTpl").value = ""; S.textDirty = true; });
     $("causalTpl").onchange = () => applyTemplate($("causalTpl").value);
     $("causalAddVar").onclick = addVariable;
+    $("causalAddFault").onclick = () => { const sfx = addFault(); if (sfx) { draw(); preview(); $("causalRoot" + sfx).focus(); } };
     $("causalAddEdge").onclick = () => setEdgeMode(!S.addEdge);
     if (typeof makeClosable === "function")
       S.editorUi = makeClosable($("causalEditor"), { button: false, isOpen: () => !$("causalEditor").classList.contains("hidden") && !S.band,
@@ -989,7 +1097,8 @@
       if (S.band) { ev.preventDefault(); cancelBand(); return; }
       if (S.addEdge) { ev.preventDefault(); setEdgeMode(false, "已退出连边模式。"); }
     });
-    document.addEventListener("figstylechange", () => { if ($("causalRoot")) draw(); });   // 切深浅色时表单可能还没建好
+    document.addEventListener("figstylechange", () => { if ($("causalRoot")) draw(); });
+    document.addEventListener("langchange", () => { if ($("causalAddFault")) faultCount(); });   // 切深浅色时表单可能还没建好
     $("causalRelayout").onclick = () => { if (!S.model) return; ckRecord(); S.pos = {}; S.nodes.forEach((n) => { S.pos[n.name] = { ...(S.model.layout[n.name] || { x: 90, y: 70 }) }; }); draw(); save(); };
     ["causalRoot", "causalFtype", "causalMode"].forEach((id) => $(id).addEventListener("change", () => { syncFault(); draw(); preview(); }));
     ["causalDelta", "causalTau", "causalPeriod", "causalProb", "causalN", "causalSeed", "causalBurn"].forEach((id) =>

@@ -577,6 +577,7 @@
         <label for="cmpCsCols">监控的变量（可多选）</label><select id="cmpCsCols" multiple size="4"></select>
         <div class="row">
           <div><label for="cmpCsRoot">故障加在哪个变量上（根因）</label><select id="cmpCsRoot"></select></div>
+          <div><label for="cmpCsRoots">同时加在这些变量上（可多选，可不选）</label><select id="cmpCsRoots" multiple size="3"></select></div>
           <div><label for="cmpCsType">故障类型</label><select id="cmpCsType"><option value="mean_shift">均值偏移</option><option value="variance_scale">方差放大</option><option value="drift">渐进漂移</option><option value="cyclic">周期扰动</option><option value="spike">随机尖峰</option></select></div>
         </div>
         <div class="row">
@@ -595,7 +596,7 @@
       </div>
       <div id="cmpLocBox" class="row">
         <div><label for="cmpNLoc">故障定位用的路径数</label><input id="cmpNLoc" type="number" min="0" max="1000" value="100"></div>
-        <div><label for="cmpLocMethod">定位方法</label><select id="cmpLocMethod"><option value="conditional">条件标准化（考虑变量相关）</option><option value="marginal">只看各变量自己</option></select></div>
+        <div><label for="cmpLocMethod">定位方法</label><select id="cmpLocMethod"><option value="conditional">条件标准化（考虑变量相关）</option><option value="marginal">只看各变量自己</option><option value="network">网络变量贡献（参与对比的第一张神经网络图）</option></select></div>
       </div>
     </div>
     <div id="cmpLabBox" class="hidden">
@@ -1300,6 +1301,7 @@
 <script src="/static/cases.js"></script>
 <script src="/static/cmp.js"></script>
 <script src="/static/cmpopts.js"></script>
+<script src="/static/cmploc.js"></script>
 <script src="/static/simfigs.js"></script>
 <script src="/static/assistant.js"></script>
 <script src="/static/diagram.js"></script>
