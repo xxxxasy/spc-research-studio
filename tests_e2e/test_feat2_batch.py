@@ -20,7 +20,8 @@ import pytest
 from playwright.sync_api import expect
 
 from conftest import OUT
-from helpers import (arl_subpage, click, ds_option, fill, find_table, select_by_text, tab, table_rows, wait_done, cjk_leaks)
+from helpers import (arl_subpage, click, ds_option, fill, find_table, open_settings, select_by_text, tab, table_rows, wait_done,
+                     cjk_leaks)
 from test_01_import import _import
 
 L = {"zh": {"sub": "多图对比与故障定位", "preset": "预设场景", "ds": "数据集", "cols": "监控的数值列（可多选）", "lab": "故障标签列",
@@ -200,7 +201,8 @@ def test_batch_out_of_sample_reference_rank_pairs(ui):
     dh, drows = _detail(ui, out, "zh")
     h_oos = {(r[0], r[1]): float(r[dh.index("h")]) for r in drows}
     ui.shot("样本外结果", full_page=True)
-    # CSV：每个试验每张图一行（含本试验的排名），另有合计和配对检验两节
+    # CSV：每个试验每张图一行（含本试验的排名），另有合计和配对检验两节。出结果后设置栏自动收起，先点“改设置”
+    open_settings(ui)
     with ui.page.expect_download(timeout=30000) as dl:
         click(t.get_by_role("button", name=l["csv"]))
     body = open(dl.value.path(), encoding="utf-8-sig").read()
@@ -208,6 +210,7 @@ def test_batch_out_of_sample_reference_rank_pairs(ui):
              "CSV 应有 rank_in_run、mean_rank、wilcoxon_p、p_holm")
     ui.check(body.count("\n") >= 1 + 15 + 3 + 3 + 3, "CSV 行数不够：明细 15 行、合计 3 行、配对 3 行")
     # 换成其余试验的第一阶段（样本内）：参考数据 400 行，Shewhart 的 h 变小（参考数据的尺度都是 1）
+    open_settings(ui)
     select_by_text(t.get_by_label(l["part"]), l["p1opt"])
     ok, _ = _run(ui, t, "zh")
     if not ok:
@@ -223,6 +226,7 @@ def test_batch_out_of_sample_reference_rank_pairs(ui):
         ui.check(h1 < h0 - 0.2, f"{run}：样本内的 h = {h1} 应明显小于样本外的 h = {h0}")
     ui.shot("样本内结果", full_page=True)
     # 样本外但第一阶段空着：报错并指向第一阶段
+    open_settings(ui)
     select_by_text(t.get_by_label(l["part"]), l["oos"])
     fill(t.get_by_label(l["p1"]), "")
     ok, msg = _run(ui, t, "zh", expect_error=True)
