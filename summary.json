@@ -1,0 +1,88 @@
+{
+ "meta": {
+  "run_number": "163",
+  "run_id": "51735550342",
+  "sha": "a201b9547e2443c2c55acc08924fb0eb999d2236",
+  "ref": "claude/acceptance-feat2-loc",
+  "finished": "2026-12-25 06:08:09 UTC",
+  "totals": {
+   "通过": 3,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_feat2_loc.py::test_compare_localization_methods_top3",
+   "title": "多图对比：三种定位方法（含网络变量贡献）在同一报警上并排给出首位 / 前三位正确率",
+   "status": "通过",
+   "duration_s": 32.92,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:53639/favicon.ico:0",
+     "url": "http://127.0.0.1:53639/"
+    }
+   ],
+   "screenshots": [
+    "test_compare_localization_methods_top3--01-定位方法比较.png",
+    "test_compare_localization_methods_top3--02-定位方法比较-完整.png",
+    "test_compare_localization_methods_top3--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat2_loc.py::test_causal_page_two_faults_and_labels",
+   "title": "因果数据设计页加第二个故障：标签列标出两个根因；坏输入有提示；10 个上限；带标签对比给出每段前三名",
+   "status": "通过",
+   "duration_s": 11.39,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_causal_page_two_faults_and_labels--01-两个故障-设置.png",
+    "test_causal_page_two_faults_and_labels--02-第3个故障没选根因.png",
+    "test_causal_page_two_faults_and_labels--03-两个故障-生成.png",
+    "test_causal_page_two_faults_and_labels--04-带标签-定位.png",
+    "test_causal_page_two_faults_and_labels--05-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat2_loc.py::test_causal_add_fault_english[en]",
+   "title": "英文界面：再加一个故障的表单是英文",
+   "status": "通过",
+   "duration_s": 3.45,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_causal_add_fault_english_en_--01-英文-再加一个故障.png",
+    "test_causal_add_fault_english_en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
