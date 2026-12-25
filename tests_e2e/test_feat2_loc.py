@@ -1,7 +1,7 @@
 """feat2-loc：多图对比的故障定位比较（首位 / 前三位、网络变量贡献）和因果数据设计的多个故障。
 
 1. （中文）“模拟”页选 MEWMA 和自定义神经网络图 → 多图对比 → 因果模型（链式 x1→x2→x3→x4，系数 0.8）当过程，
-   故障加在 x2（过程故障、均值偏移 δ = 2）→ 开始对比。看到“定位方法比较：首位 / 前三位正确率”表，三种方法
+   故障加在 x2（过程故障、均值偏移 δ = 2、τ = 50）→ 开始对比。看到“定位方法比较：首位 / 前三位正确率”表，三种方法
    （条件排序、边际排序、网络变量贡献）并排；原定位表多出“前三位正确率”一列，和方法表的条件排序一致。
    独立核对：链式模型里 x2 均值偏移时 Σ⁻¹Δ ∝ (−0.8, 1, 0, 0)，条件排序的长期得分只在 x1、x2 上不为 0，
    所以条件排序的前三位正确率应接近 100%，首位明显高于随机猜的 25%。
@@ -24,7 +24,6 @@ from g1_support import export_dataset_csv, read_csv_text
 from helpers import (arl_subpage, cjk_leaks, click, ds_option, fill, find_table, num, reveal, select_by_text, tab,
                      table_rows, wait_done)
 
-PCT = re.compile(r"([\d.]+)%\s*/\s*([\d.]+)%")
 
 
 def _charts(t):
@@ -80,6 +79,7 @@ def test_compare_localization_methods_top3(ui):
     cb.get_by_label("故障加在哪个变量上（根因）").select_option(value="x2")
     cb.get_by_label("故障类型", exact=True).select_option(value="mean_shift")
     cb.get_by_label("故障方式").select_option(value="propagate")
+    fill(cb.get_by_label("τ（第几个点开始）"), "50")      # 故障前会有一些误报：这些路径不用于定位
     fill(t.get_by_label("偏移量（逗号分隔）"), "2")
     lb = t.get_by_label("故障定位用的路径数")
     ui.check(lb.is_visible(), "因果模型过程监控 4 个变量时应能设置“故障定位用的路径数”")
@@ -99,29 +99,29 @@ def test_compare_localization_methods_top3(ui):
     expect(h).to_be_visible(timeout=60000)
     h.scroll_into_view_if_needed()
     ui.shot("定位方法比较")
-    tb = find_table(out, "报警的图", "条件排序")
+    tb = find_table(out, "报警的图", "定位方法", "首位正确率", "前三位正确率")
     rows = table_rows(tb)
     head = rows[0]
-    ci = [i for i, x in enumerate(head) if "条件排序" in x]
-    mi = [i for i, x in enumerate(head) if "边际排序" in x]
-    ni = [i for i, x in enumerate(head) if "网络变量贡献" in x]
-    ui.check(len(ci) == 1 and len(mi) == 1 and len(ni) == 1, f"方法表应各有一列条件排序、边际排序、网络变量贡献：{head}")
-    if not (ci and mi and ni):
-        return
-    ui.check(len(rows) - 1 == 2, f"方法表应有 2 行（MEWMA、神经网络图各一行），实际 {len(rows) - 1}")
-    vals = {}
+    ic, ia, im, i1, i3 = (head.index(x) for x in ("报警的图", "用于定位的报警", "定位方法", "首位正确率", "前三位正确率"))
+    vals, cur = {}, None
     for r in rows[1:]:
-        cells = {}
-        for k, i in (("cond", ci[0]), ("marg", mi[0]), ("net", ni[0])):
-            m = PCT.search(r[i])
-            if not ui.check(m is not None, f"{r[1]} 的“{head[i]}”应写成“首位% / 前三位%”：{r[i]}"):
-                continue
-            a, b = float(m.group(1)), float(m.group(2))
-            ui.check(0 <= a <= b <= 100, f"{r[1]} {head[i]}：前三位 {b}% 应不小于首位 {a}%")
-            cells[k] = (a, b)
-        n_alarm, n_early = num(r[head.index("用于定位的报警")]), num(r[head.index("故障前误报（不计）")])
-        ui.check(0 < n_alarm and n_alarm + n_early <= 100, f"{r[1]}：用于定位的报警 {n_alarm} + 故障前误报 {n_early} 应不超过 100 条路径")
-        vals[r[1]] = cells
+        if r[ic]:
+            cur = r[ic]
+            vals[cur] = {}
+            n_alarm = num(r[ia])
+            n_early = num(r[ia].split("另")[1]) if "另" in r[ia] else 0
+            ui.check(0 < n_alarm and n_alarm + n_early <= 100, f"{cur}：用于定位的报警 {r[ia]}，加上故障前误报应不超过 100 条路径")
+        key = "cond" if "条件排序" in r[im] else "marg" if "边际排序" in r[im] else "net" if "网络变量贡献" in r[im] else r[im]
+        try:
+            a, b = num(r[i1]), num(r[i3])
+        except AssertionError:
+            ui.check(False, f"{cur} {r[im]}：首位 / 前三位应是百分数：{r}")
+            continue
+        ui.check(0 <= a <= b <= 100, f"{cur} {r[im]}：前三位 {b}% 应不小于首位 {a}%")
+        vals[cur][key] = (a, b)
+    ui.check(len(vals) == 2, f"方法表应有 MEWMA、神经网络图两张报警图，实际 {list(vals)}")
+    for k, v in vals.items():
+        ui.check(set(v) == {"cond", "marg", "net"}, f"{k}：方法表应有条件排序、边际排序、网络变量贡献三行，实际 {list(v)}")
     mew = next((v for k, v in vals.items() if "MEWMA" in k), None)
     if ui.check(mew is not None and "cond" in mew, f"方法表里没有 MEWMA 的条件排序：{list(vals)}"):
         a, b = mew["cond"]
@@ -247,8 +247,11 @@ def test_causal_page_two_faults_and_labels(ui):
     expect(h).to_be_visible(timeout=60000)
     h.scroll_into_view_if_needed()
     ui.shot("带标签-定位")
-    mt = table_rows(find_table(out, "核对的故障段", "条件排序"))
-    ui.check(len(mt) == 2 and PCT.search(" ".join(mt[1])), f"各方法正确率表应有 MEWMA 一行、写“首位% / 前三位%”：{mt}")
+    mt = table_rows(find_table(out, "核对的故障段", "定位方法", "首位正确率"))
+    meths = [r[2] for r in mt[1:]]
+    ui.check(len(mt) == 3 and "MEWMA" in mt[1][0] and mt[1][1] == "1" and any("条件排序" in x for x in meths) and any("边际排序" in x for x in meths)
+             and all(re.fullmatch(r"[\d.]+%", r[3]) and re.fullmatch(r"[\d.]+%", r[4]) for r in mt[1:]),
+             f"各方法正确率表应有 MEWMA 的条件排序、边际排序两行，核对 1 段，正确率是百分数：{mt}")
     st = table_rows(find_table(out, "故障段（行）", "故障变量列"))
     ui.check(len(st) == 2, f"数据里只有一段故障（第 150 行起），每段前三名的表应有 1 行：{st}")
     if len(st) >= 2:
