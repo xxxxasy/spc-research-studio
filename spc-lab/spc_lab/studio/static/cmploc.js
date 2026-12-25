@@ -11,12 +11,6 @@ const cmpLocName = m => zhEn(m.label, m.label_en || m.label);
 // 变量名：因果模型过程用模型里的名字，“模拟”页的过程用 x1、x2……
 const cmpLocVars = (r, loc) => loc.variables || r.columns || Array.from({ length: r.dim || 0 }, (_, k) => `x${k + 1}`);
 
-// 一格：首位 / 前三位（核对次数）
-function cmpLocCell(v) {
-  if (!v || !v.checked) return "—";
-  return `${cmpLocPct(v.top1)} / ${cmpLocPct(v.top3)}`;
-}
-
 // 蒙特卡洛：定位方法比较表 + 主方法下各变量进前三名的次数
 function cmpLocSim(r, out) {
   const loc = r.localization;
@@ -34,14 +28,20 @@ function cmpLocSim(r, out) {
       + `Paths with a false alarm before the fault are left out (as for the CED). Random guessing gives ${cmpLocPct(guess1)} top-1 and ${cmpLocPct(guess3)} top-3. `
       + (ms.some(m => m.key.startsWith("net:")) ? "Network variable contributions: the network statistic split by variable at each time (the parts add up to the statistic), smoothed per variable by the same EWMA (λ = 0.2), then ranked." : "When the compared charts include neural-network charts (custom network, autoencoders), a “network variable contributions” column is added.")
   )));
-  const head = [zhEn("偏移", "Shift"), zhEn("报警的图", "Alarm chart"), zhEn("用于定位的报警", "Alarms used"), zhEn("故障前误报（不计）", "False alarms before the fault (left out)")]
-    .concat(ms.map(m => cmpLocName(m) + zhEn("（首位 / 前三位）", " (top-1 / top-3)")));
+  // 一行一种方法（方法名长、方法可能多，横着排会把表撑得很宽）；同一偏移、同一张报警图的几行只在第一行写偏移和图名
+  const head = [zhEn("偏移", "Shift"), zhEn("报警的图", "Alarm chart"), zhEn("用于定位的报警", "Alarms used"), zhEn("定位方法", "Localization method"),
+                zhEn("首位正确率", "Top-1 accuracy"), zhEn("前三位正确率", "Top-3 accuracy")];
   const rows = [];
   loc.by_delta.forEach(d => d.charts.forEach((c, i) => {
     const bm = c.by_method || {};
-    rows.push([`δ=${d.delta}`, chartName(r.results[i]), c.alarmed, c.false_alarm_before_tau ?? "—", ...ms.map(m => cmpLocCell(bm[m.key]))]);
+    ms.forEach((m, k) => {
+      const v = bm[m.key] || {};
+      rows.push([k ? "" : `δ=${d.delta}`, k ? "" : chartName(r.results[i]),
+        k ? "" : (c.false_alarm_before_tau ? zhEn(`${c.alarmed}（另 ${c.false_alarm_before_tau} 条故障前误报，不计）`, `${c.alarmed} (plus ${c.false_alarm_before_tau} false alarms before the fault, left out)`) : String(c.alarmed)),
+        cmpLocName(m), v.checked ? cmpLocPct(v.top1) : "—", v.checked ? cmpLocPct(v.top3) : "—"]);
+    });
   }));
-  const tb = table(head, rows, { left: 2 });
+  const tb = table(head, rows, { left: 4, wrap: [1, 3] });
   tb.setAttribute("aria-label", zhEn("定位方法比较", "Localization methods compared"));
   sec.append(tb);
   if (loc.trivial) sec.append(el("p", { class: "small" }, zhEn("所有变量都偏移，正确率没有参考价值。", "All variables shift, so accuracy is not informative.")));
@@ -71,8 +71,13 @@ function cmpLocLabeled(r, out) {
     "Each fault segment uses the chart's first alarm inside it, and every method ranks the variables at that moment on the same data. Top-1 = the first-ranked variable is the one named in the cause column; top-3 = it is among the first three (when a cell names several variables, any of them counts)."
       + (r.cause_column ? "" : " No cause column was chosen, so only the top three of each segment are shown, without accuracy."))));
   if (r.cause_column) {
-    sec.append(table([zhEn("报警的图", "Alarm chart"), zhEn("核对的故障段", "Segments checked")].concat(ms.map(m => cmpLocName(m) + zhEn("（首位 / 前三位）", " (top-1 / top-3)"))),
-      res.map(x => [chartName(x), x.localization.checked, ...ms.map(m => cmpLocCell((x.localization.by_method || {})[m.key]))]), { left: 1 }));
+    const rows = [];
+    res.forEach(x => ms.forEach((m, k) => {
+      const v = (x.localization.by_method || {})[m.key] || {};
+      rows.push([k ? "" : chartName(x), k ? "" : String(x.localization.checked), cmpLocName(m), v.checked ? cmpLocPct(v.top1) : "—", v.checked ? cmpLocPct(v.top3) : "—"]);
+    }));
+    sec.append(table([zhEn("报警的图", "Alarm chart"), zhEn("核对的故障段", "Segments checked"), zhEn("定位方法", "Localization method"),
+                      zhEn("首位正确率", "Top-1 accuracy"), zhEn("前三位正确率", "Top-3 accuracy")], rows, { left: 3, wrap: [0, 2] }));
   }
   const main = ms.find(m => m.key === lm.method) || ms[0];
   const det = el("details", { class: "help", open: "" });
