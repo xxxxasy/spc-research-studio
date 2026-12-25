@@ -31,12 +31,13 @@ function cmpFillCols(ds) {
     const skip = new Set([$("cmpLabel").value, $("cmpCause").value]);
     // 监控列自动全选：只选“测量”角色的列（不选编号、时间、日期、分组、标签列），并排除标签列和故障变量列
     const picked = [...$("cmpCols").options].filter(o => !skip.has(o.value) && ["measure", "count"].includes(colRole(ds, o.value)));
-    if (picked.length && picked.length <= 20 && ![...$("cmpCols").selectedOptions].length)
+    if (picked.length && picked.length <= (typeof CMP_MAX_COLS !== "undefined" ? CMP_MAX_COLS : 20) && ![...$("cmpCols").selectedOptions].length)
       picked.forEach(o => { o.selected = true; });
   }
   // 程序自动选列不会触发 change：在这里按选中的列数同步目标 ARL₀（g3-03）
   cmpSyncTarget();
   if (typeof cmpOptsSync === "function") cmpOptsSync(ds);   // 慢漂移补偿的列、参考数据（cmpopts.js）
+  if (typeof cmpScaleNote === "function") cmpScaleNote();   // 规模较大时提示大约要算多久（cmpscale.js）
 }
 
 // 带标签数据的目标 ARL₀ 默认值：只监控一列时 370，多列（多元）时 200；手动改过就不再自动换
@@ -96,7 +97,9 @@ function statPlot(s, r, i) {
   svg.append(svgEl("path", { d: s.stat.map((v, k) => `${k ? "L" : "M"}${X(k).toFixed(1)},${Y(Number.isFinite(v) ? v : hi).toFixed(1)}`).join(""), fill: "none", stroke: color(i), "stroke-width": 1 }));
   svg.append(svgEl("line", { x1: L, x2: W - R, y1: Y(s.h), y2: Y(s.h), stroke: "var(--bad)", "stroke-dasharray": "6 3" }));
   const t = svgEl("text", { x: W - R + 4, y: Y(s.h) + 4, class: "lbl", fill: "var(--bad)" }); t.textContent = `h=${fmt(s.h, 3)}`; svg.append(t);
-  s.alarms.slice(0, 600).forEach(a => svg.append(svgEl("circle", { cx: X(a / stride), cy: Y(s.h) , r: 1.8, fill: "var(--bad)" })));
+  // 报警点最多画 600 个：多于 600 个时在整段上等间隔取（以前只画前 600 个，后面的报警看不到）
+  const al = s.alarms.length > 600 ? s.alarms.filter((_, k) => k % Math.ceil(s.alarms.length / 600) === 0) : s.alarms;
+  al.forEach(a => svg.append(svgEl("circle", { cx: X(a / stride), cy: Y(s.h) , r: 1.8, fill: "var(--bad)" })));
   [0, 0.25, 0.5, 0.75, 1].forEach(f => { const k = Math.round(f * (n - 1)); const tt = svgEl("text", { x: X(k), y: H - 5, "text-anchor": "middle" }); tt.textContent = k * stride + 1; svg.append(tt); });
   return svg;
 }
@@ -265,6 +268,7 @@ function renderLabeled(r, out) {
   [["故障段", "var(--orange)"], ["控制限 h", "var(--bad)"], ["第一阶段结束", "var(--green)"], ["报警点", "var(--bad)"]].forEach(([t, c]) => { const s = el("span", {}, t); s.style.setProperty("--c", c); lg.append(s); });
   out.append(lg);
   r.stats.forEach((s, i) => out.append(figure(chartName(s), statPlot(s, r, i))));
+  if (r.scale && r.scale.note) out.append(el("p", { class: "small" }, zhEnObj(r.scale.note)));   // 规模较大：用时、画图抽稀（compare.py）
   out.append(el("p", { class: "small" }, "每次报警后控制图重新开始（相当于排查后重新启动监控），每段故障结束后也重新开始，所以正常段的每点误报率可以和 1/ARL₀ 比较。"));
   // 校准 ARL₀ 一列：没校准到目标的图标出来（不参与排名，见智能解读）
   const calTxt = x => x.calibration_arl0 == null ? "—" : fmt(x.calibration_arl0, 4)

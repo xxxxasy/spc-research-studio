@@ -81,6 +81,12 @@ FAULT_ZH = {"none": "无故障", "mean_shift": "均值阶跃偏移", "sd_scale":
             "corr_change": "相关结构改变", "sparse_shift": "稀疏偏移（指定变量）", "sequential": "依次传播偏移"}
 
 
+# 引擎接受的变量个数上限。“多图对比·带标签数据”按所选列数建过程（studio/compare.py 的 MAX_COLS 不超过它）；
+# 模拟页另有更小的上限（studio/api.py 的 LIMITS["dim"]）。100 个变量时校准一张多元图单线程约几秒到一分钟，
+# 内存不到 1 GB（测量见论文证据 01-TEP/放宽上限评估.md）。
+MAX_DIM = 100
+
+
 @dataclass(frozen=True)
 class ProcessSpec:
     model: str = "iid"        # iid | ar1
@@ -110,8 +116,8 @@ class ProcessSpec:
             raise ValueError("对数正态的 σ 须在 (0, 2] 之间")
         if self.burn_in < 0:
             raise ValueError("预热期长度不能为负")
-        if not (isinstance(self.dim, int) and 1 <= self.dim <= 50):
-            raise ValueError("变量个数须为 1–50 的整数")
+        if not (isinstance(self.dim, int) and 1 <= self.dim <= MAX_DIM):
+            raise ValueError(f"变量个数须为 1–{MAX_DIM} 的整数")
         if self.corr_type not in ("equi", "ar1"):
             raise ValueError("相关结构须为“等相关”或“AR(1) 型”")
         if self.shift_dir not in ("first", "all"):
