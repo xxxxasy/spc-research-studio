@@ -1,0 +1,137 @@
+{
+ "test": "test_g2_cc_charts.py::test_cc_english_texts[en]",
+ "rows": [
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 imr，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--01-英文-imr.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 xbar_r，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--02-英文-xbar_r.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 ewma，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--03-英文-ewma.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 cusum，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--04-英文-cusum.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 p，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--05-英文-p.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 g，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--06-英文-g.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 t，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--07-英文-t.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 t2，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--08-英文-t2.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 np_sign，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--09-英文-np_sign.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 run，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--10-英文-run.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0499",
+    "F0542"
+   ],
+   "step": "英文界面画 pareto，查本页文字",
+   "want": "没有残留中文（数据里的中文列名、类别、数据集名除外）",
+   "got": "没有残留",
+   "status": "通过",
+   "shot": "test_cc_english_texts_en_--11-英文-pareto.png",
+   "lang": "en"
+  }
+ ]
+}
