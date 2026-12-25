@@ -1,0 +1,35 @@
+[
+ {
+  "ids": [
+   "F0924",
+   "F0942",
+   "F0944"
+  ],
+  "页面": "工具箱 › AI 助手",
+  "操作步骤": "英文界面打开 AI 助手页，查可见文字和 aria-label/title/placeholder",
+  "应有结果": "没有中文残留",
+  "实际结果": "中文残留 0 处，属性残留 0 处",
+  "状态": "通过",
+  "截图": "test_ai_english_en_--01-F0924_F0942_F0944.png",
+  "错误": "",
+  "耗时s": 0.1,
+  "用例": "test_ai_english[en]"
+ },
+ {
+  "ids": [
+   "F0934",
+   "F0935",
+   "F0959",
+   "AI删除-2"
+  ],
+  "页面": "工具箱 › AI 助手",
+  "操作步骤": "英文界面保存设置、测试连接、让模拟模型列数据集并请求删除一份，点 Cancel",
+  "应有结果": "提示、步骤摘要、确认框都是英文；Cancel 后写 nothing was deleted",
+  "实际结果": "{\"保存提示\": \"Saved. You can ask now.\", \"测试连接\": \"Connected: another OpenAI-compatible API, model fake-model-a, 2 ms.\", \"步骤摘要\": \"Called console functions 2 time(s): open a line to see its input and result\", \"确认框\": \"The AI asks to delete the datasets below (nothing is deleted until you confirm)\\n示例（模拟）：轴径，25 组 × 5 件（d14，rows × columns 125×2）: only in memory, cannot be recovered after deletion\\nDelete\\nC",
+  "状态": "通过",
+  "截图": "test_ai_english_en_--02-F0934_F0935_F0959_AI删除_2.png",
+  "错误": "",
+  "耗时s": 0.6,
+  "用例": "test_ai_english[en]"
+ }
+]
