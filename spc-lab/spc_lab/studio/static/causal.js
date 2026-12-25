@@ -355,7 +355,7 @@
       g.append(hit);
       g.addEventListener("pointerdown", (ev) => { ev.stopPropagation(); if (S.addEdge || S.band) return; S.sel = { kind: "edge", idx: i }; showEdgeEditor(i); draw(); });
       svg.append(g);
-      const lab = e.nonlinear ? "非线性" + (e.lag ? " " + lagText(e.lag) : "") : fnum(e.coef) + (e.lag ? " " + lagText(e.lag) : "");
+      const lab = (e.nonlinear ? (e.coef != null ? fnum(e.coef) + " + 非线性" : "非线性") : fnum(e.coef)) + (e.lag ? " " + lagText(e.lag) : "");
       labels.push([geo.lx, geo.ly, lab, c, i]);
     });
     S.labelPos = {};
@@ -563,7 +563,10 @@
     box.append(el("b", {}, `${e.from} → ${e.to}`));
     if (e.nonlinear) {
       const n = nodeByName(e.to);
-      box.append(el("span", {}, `非线性关系（${e.to} 的非线性部分：${(n && n.extra) || ""}）。请在左侧方程文本里修改后点“解析并画图”。`));
+      const ex = (n && n.extra) || "";
+      box.append(el("span", {}, e.coef != null
+        ? `非线性关系（线性部分系数 ${fnum(e.coef)}，${e.to} 的非线性部分：${ex}）。请在左侧方程文本里修改后点“解析并画图”。`
+        : `非线性关系（${e.to} 的非线性部分：${ex}）。请在左侧方程文本里修改后点“解析并画图”。`));
       editorOpened(box);
       return;
     }
