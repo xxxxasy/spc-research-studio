@@ -1,0 +1,382 @@
+{
+ "nodeid": "test_g1_data.py::test_import_dialog_and_files",
+ "name": "test_import_dialog_and_files",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0127",
+    "H005"
+   ],
+   "step": "数据页“导入文件”按钮的位置",
+   "want": "在页面右上角（页面标题同一行），不用滚到底部",
+   "actual": "按钮位置 {'x': 1087.984375, 'y': 90.58067321777344, 'width': 110, 'height': 32}",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--01-数据页顶部.png",
+   "t": "00:34:58"
+  },
+  {
+   "ids": [
+    "F0127",
+    "H005"
+   ],
+   "step": "点“导入文件”",
+   "want": "弹出导入框，贴在按钮下方，不占满整个页面（宽 < 70% 窗口）",
+   "actual": "导入框 {'x': 558, 'y': 130, 'width': 640, 'height': 176.5625}",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--02-导入框.png",
+   "t": "00:34:58"
+  },
+  {
+   "ids": [
+    "F0130"
+   ],
+   "step": "导入框打开后",
+   "want": "焦点在“选择文件”上",
+   "actual": "焦点 #file",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--02-导入框.png",
+   "t": "00:34:58"
+  },
+  {
+   "ids": [
+    "H020"
+   ],
+   "step": "导入框里连按 Tab 8 次、Shift+Tab 1 次",
+   "want": "焦点一直在导入框里，不跑到后面的页面",
+   "actual": "跑出去的：[]",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--02-导入框.png",
+   "t": "00:34:58"
+  },
+  {
+   "ids": [
+    "F0129"
+   ],
+   "step": "点导入框右上角 ×",
+   "want": "导入框关掉，焦点回到“导入文件”按钮",
+   "actual": "焦点 #importOpen",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--02-导入框.png",
+   "t": "00:34:58"
+  },
+  {
+   "ids": [
+    "F0129"
+   ],
+   "step": "× 按钮的说明",
+   "want": "写“关闭（Esc）”",
+   "actual": "关闭（Esc）",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--02-导入框.png",
+   "t": "00:34:58"
+  },
+  {
+   "ids": [
+    "F0129"
+   ],
+   "step": "导入框里按 Esc",
+   "want": "关掉",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--02-导入框.png",
+   "t": "00:34:58"
+  },
+  {
+   "ids": [
+    "F0129"
+   ],
+   "step": "点导入框外面的灰色区域",
+   "want": "关掉",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--02-导入框.png",
+   "t": "00:34:59"
+  },
+  {
+   "ids": [
+    "F0130",
+    "H022"
+   ],
+   "step": "导入 UTF-16 编码的制表符文本（Excel“Unicode 文本”）",
+   "want": "列名是“序号、温度（℃）、班组”，10 行 3 列，不是乱码",
+   "actual": "已导入“E2E-g1-UTF16”：10 行，3 列，其中数值列 2 个。；列：['序号', '温度（℃）', '班组']",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:00"
+  },
+  {
+   "ids": [
+    "F0130"
+   ],
+   "step": "导入框里的文件说明",
+   "want": "写出识别到的编码和分隔符",
+   "actual": "编码 utf-16，分隔符：制表符",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:00"
+  },
+  {
+   "ids": [
+    "F0130"
+   ],
+   "step": "导入 GBK 编码的 CSV",
+   "want": "中文列名、中文取值正确，8 行 3 列",
+   "actual": "已导入“E2E-g1-GBK”：8 行，3 列，其中数值列 2 个。",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:01"
+  },
+  {
+   "ids": [
+    "F0131"
+   ],
+   "step": "选一个有两张工作表的 .xlsx",
+   "want": "出现“工作表”下拉框，列出“第一张（6 行）”“第二张（8 行）”",
+   "actual": "['第一张（6 行）', '第二张（8 行）']",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:01"
+  },
+  {
+   "ids": [
+    "F0131"
+   ],
+   "step": "工作表选“第二张”",
+   "want": "原始预览换成第二张表（表头 序号、温度）",
+   "actual": "['序号', '温度']",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:01"
+  },
+  {
+   "ids": [
+    "F0131"
+   ],
+   "step": "导入第二张",
+   "want": "7 行 2 列",
+   "actual": "已导入“E2E-g1-xlsx第二张”：7 行，2 列，其中数值列 2 个。",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:02"
+  },
+  {
+   "ids": [
+    "H026"
+   ],
+   "step": "导入 Excel 里格式为日期的单元格（2026-01-03 等）",
+   "want": "日期列显示成日期（如 2026-01-03），不是序列数 46024",
+   "actual": "导出的第一行日期是“2026-01-02”；导入说明：读取的是单元格保存的值（公式取上次计算结果）；5 个日期 / 时间格式的单元格按日期读入（例如 2026-01-03）",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:03"
+  },
+  {
+   "ids": [
+    "F0132"
+   ],
+   "step": "“跳过开头几行”填 2",
+   "want": "原始预览的表头变成 x、y",
+   "actual": "['x', 'y']",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:04"
+  },
+  {
+   "ids": [
+    "F0132"
+   ],
+   "step": "导入",
+   "want": "3 行，列 x、y",
+   "actual": "已导入“E2E-g1-跳过2行”：3 行，2 列，其中数值列 2 个。",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:04"
+  },
+  {
+   "ids": [
+    "F0132",
+    "H315"
+   ],
+   "step": "“跳过开头几行”填 -1 再导入",
+   "want": "不悄悄当成 0：说清“跳过的行数须在 0–N 之间”",
+   "actual": "跳过的行数须在 0–5 之间；框旁：['跳过的行数须在 0–5 之间']",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:05"
+  },
+  {
+   "ids": [
+    "F0133",
+    "H004"
+   ],
+   "step": "“列名”选“没有列名（自动命名 C1、C2……）”",
+   "want": "原始预览表头是 C1",
+   "actual": "['C1', 'C2']",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:05"
+  },
+  {
+   "ids": [
+    "F0133"
+   ],
+   "step": "导入",
+   "want": "6 行，列名 C1（第一行“这是说明行”也算数据）",
+   "actual": "已导入“E2E-g1-无列名”：6 行，2 列，其中数值列 0 个。 请注意：各行字段数不一致：2 行的字段比列数（2）少（第 1 行、第 2 行），缺的格子按空值处理。常见原因是某个值里本身带逗号却没加引号，或少写了一个分隔符；请核对这几行，改好后重新导入；列「C2」有 1 个单元格读不成数字（例如 “y”），整列按文字处理；改正或删掉这些单元格后重新导入，就能当数值列用；列 ['C1', 'C2']",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--03-UTF16.png",
+   "t": "00:35:06"
+  },
+  {
+   "ids": [
+    "H027"
+   ],
+   "step": "导入各行字段数不一致的 CSV（第 3 行少一个，第 4 行多一个）",
+   "want": "提示哪几行字段数不一致、补了空或多出的列",
+   "actual": "已导入“E2E-g1-参差”：3 行，4 列，其中数值列 4 个。 请注意：各行字段数不一致：1 行的字段比列数（3）少（第 3 行），缺的格子按空值处理；1 行的字段比列数多（第 4 行），多出的值放进了没有列名的新列（C4 起）。常见原因是某个值里本身带逗号却没加引号，或少写了一个分隔符；请核对这几行，改好后重新导入 编码 utf-8，分隔符：逗号 已自动保存到“我的数据集”：E2E-g1-参",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--04-参差导入.png",
+   "t": "00:35:07"
+  },
+  {
+   "ids": [
+    "F0135"
+   ],
+   "step": "导入两列同名（a, a）的文件",
+   "want": "两列都保留，第二列改名并提示",
+   "actual": "已导入“E2E-g1-同名列”：2 行，3 列，其中数值列 3 个。；列 ['a', 'a_', 'b']",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--04-参差导入.png",
+   "t": "00:35:08"
+  },
+  {
+   "ids": [
+    "H023",
+    "F0130"
+   ],
+   "step": "选一个二进制垃圾文件（扩展名 .csv）",
+   "want": "拒绝导入，中文说明“这不像文本表格文件”",
+   "actual": "这不像文本表格文件（里面有大量不可见字符）。请确认选的是 CSV / TXT 文件；Excel 表格请直接选 .xlsx 文件，或在 Excel 里另存为“CSV UTF-8”再导入",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--04-参差导入.png",
+   "t": "00:35:09"
+  },
+  {
+   "ids": [
+    "F0130"
+   ],
+   "step": "选一个 0 字节的空文件",
+   "want": "说“文件是空的，请换一个”",
+   "actual": "文件“空.csv”是空的（0 字节），请换一个文件。",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--04-参差导入.png",
+   "t": "00:35:09"
+  },
+  {
+   "ids": [
+    "H025",
+    "H016"
+   ],
+   "step": "选一个 27 MB 的 CSV",
+   "want": "马上说“超过了导入上限 25 MB”并给出办法，不是网络错误",
+   "actual": "文件“很大.csv”有 25.7 MB，超过了导入上限 25 MB。请把数据拆成几个文件分别导入，或者只留需要的列、另存为 .xlsx（通常小很多）再导入。",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--04-参差导入.png",
+   "t": "00:35:09"
+  },
+  {
+   "ids": [
+    "H028"
+   ],
+   "step": "导入正好 100 万行数据（加表头 1 000 001 行）",
+   "want": "能导入（上限写的是 100 万行）",
+   "actual": "已导入“E2E-g1-100万行”：1000000 行，1 列，其中数值列 1 个。",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--05-100万行.png",
+   "t": "00:35:12"
+  },
+  {
+   "ids": [
+    "F0159",
+    "H003"
+   ],
+   "step": "勾“导入后自动保存到我的数据集”后导入",
+   "want": "提示“已自动保存到‘我的数据集’……关掉控制台也不会丢”",
+   "actual": "已自动保存到“我的数据集”：E2E-g1-自动保存。关掉控制台也不会丢，下次打开自动放回。",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--05-100万行.png",
+   "t": "00:35:13"
+  },
+  {
+   "ids": [
+    "H024"
+   ],
+   "step": "同一个文件再导入一次（自动保存开着）",
+   "want": "不重复保存：提示“已有内容相同的一份，没有重复保存”，我的数据集里还是 1 份",
+   "actual": "保存前 1 份、后 1 份；提示：“我的数据集”里已有内容相同的一份，没有重复保存：E2E-g1-自动保存",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--05-100万行.png",
+   "t": "00:35:14"
+  },
+  {
+   "ids": [
+    "F0159",
+    "H003"
+   ],
+   "step": "取消“自动保存”后导入",
+   "want": "黄色提示“已导入，但还没保存：关掉控制台会丢失”，旁边有“保存到我的数据集”按钮",
+   "actual": "已导入，但还没保存：关掉控制台会丢失。保存到我的数据集",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--05-100万行.png",
+   "t": "00:35:15"
+  },
+  {
+   "ids": [
+    "F0158"
+   ],
+   "step": "点提示里的“保存到我的数据集”",
+   "want": "变成“已保存到‘我的数据集’：E2E-g1-手动保存”",
+   "actual": "已保存到“我的数据集”：E2E-g1-手动保存",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--05-100万行.png",
+   "t": "00:35:16"
+  },
+  {
+   "ids": [
+    "F0159"
+   ],
+   "step": "自动保存开关记在服务器上",
+   "want": "刚才取消了，服务器记为关（auto_save_imports=false）",
+   "actual": "{'auto_save_imports': False}",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--05-100万行.png",
+   "t": "00:35:16"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面打开导入框并选文件",
+   "want": "导入框里的文字、按钮、提示都是英文（× 的 aria-label / title 也是英文）",
+   "actual": "文字：[]；属性：[]",
+   "status": "通过",
+   "shot": "test_import_dialog_and_files--06-英文导入框.png",
+   "t": "00:35:17"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_import_dialog_and_files--01-数据页顶部.png",
+  "test_import_dialog_and_files--02-导入框.png",
+  "test_import_dialog_and_files--03-UTF16.png",
+  "test_import_dialog_and_files--04-参差导入.png",
+  "test_import_dialog_and_files--05-100万行.png",
+  "test_import_dialog_and_files--06-英文导入框.png"
+ ],
+ "notes": [
+  "xlsx 日期：导入提示“已导入“E2E-g1-xlsx日期”：5 行，2 列，其中数值列 1 个。”，数据集在列表里=True，导出=/home/runner/work/_temp/e2e-out/downloads/test_import_dialog_and_files--xlsx日期--E2E-g1-xlsx日期.csv"
+ ],
+ "dialogs": []
+}

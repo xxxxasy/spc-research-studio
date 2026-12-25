@@ -1,0 +1,356 @@
+
+===== 启动第 1 次，端口 44721 =====
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 54880)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 55084)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 55842)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 56018)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 56776)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 56972)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 57768)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 57958)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 58998)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 58818)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 34040)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 39932)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+SPC 科研控制台已启动：http://127.0.0.1:44721/?t=***
+（网址里的 t=***… 是本次启动的访问令牌，请不要发给别人。）
+已放入 10 份示例数据，可在“数据”页删除。
+关闭此窗口或按 Ctrl+C 即可停止。
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 52992)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------
+----------------------------------------
+Exception occurred during processing of request from ('127.0.0.1', 53192)
+Traceback (most recent call last):
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 697, in process_request_thread
+    self.finish_request(request, client_address)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 362, in finish_request
+    self.RequestHandlerClass(request, client_address, self)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 766, in __init__
+    self.handle()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 440, in handle
+    self.handle_one_request()
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/http/server.py", line 428, in handle_one_request
+    method()
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 386, in do_POST
+    self._post(path)
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 412, in _post
+    self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 425, in _dispatch
+    self._send(200, body=body, ctype="application/json; charset=***")
+  File "/home/runner/work/spc-research-studio/spc-research-studio/spc-lab/spc_lab/studio/server.py", line 263, in _send
+    self.wfile.write(body)
+  File "/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/socketserver.py", line 845, in write
+    self._sock.sendall(b)
+BrokenPipeError: [Errno 32] Broken pipe
+----------------------------------------

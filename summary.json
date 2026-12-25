@@ -1,0 +1,781 @@
+{
+ "meta": {
+  "run_number": "155",
+  "run_id": "51694646273",
+  "sha": "9cba10cc45dbba5e22d4aec3a55576e81b2cede9",
+  "ref": "claude/acceptance-iforest",
+  "finished": "2026-12-25 00:42:44 UTC",
+  "totals": {
+   "通过": 24,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_g1_causal.py::test_causal_templates_and_generation",
+   "title": "模板逐个选；链式模板生成 2000 行：回归系数 ≈ 0.8、x2 在 τ=150 起均值 +2、只传到 x3/x4、标签列对；传感器故障不传播；带反馈模板的滞后开始时刻",
+   "status": "通过",
+   "duration_s": 35.37,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:44721/favicon.ico:0",
+     "url": "http://127.0.0.1:44721/"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/causal/simulate:0",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/causal/simulate {\"error\": \"尖峰概率须在 (0, 1] 之间\"}",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/causal/preview:0",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/causal/preview {\"error\": \"尖峰概率须在 (0, 1] 之间\"}",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/causal/simulate:0",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/causal/simulate {\"error\": \"τ 须在 1–1000 之间\"}",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/causal/simulate:0",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/causal/simulate {\"error\": \"n 须在 10–10 万 之间\", \"field\": \"n\"}",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/causal/simulate:0",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/causal/simulate {\"error\": \"预热期须在 0–5000 之间\", \"field\": \"burn_in\"}",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_causal_templates_and_generation--01-因果页-打开.png",
+    "test_causal_templates_and_generation--02-CSTR模板.png",
+    "test_causal_templates_and_generation--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": [
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_causal.py::test_causal_graph_editing",
+   "title": "因果图编辑：手写方程 Ctrl+Enter、有环报错（H038）、加变量、连边模式连边、拖小圆点连边（H035）、点系数数字就地改（H036）、",
+   "status": "通过",
+   "duration_s": 27.75,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/causal/parse:0",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/causal/parse {\"error\": \"同期因果关系有环：a ← c ← b ← a。静态部分必须无环；反馈关系请用滞后项（例如 x[t-1]）表示\"}",
+     "url": "http://127.0.0.1:44721/#causal",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_causal_graph_editing--01-有环.png",
+    "test_causal_graph_editing--02-拖小圆点连边.png",
+    "test_causal_graph_editing--03-因果-英文.png",
+    "test_causal_graph_editing--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_data.py::test_import_dialog_and_files",
+   "title": "导入框：打开 / 关闭（×、Esc、点框外）、焦点圈住；UTF-16、GBK、xlsx 两张表 + 日期、跳过开头几行、没有列名、各行字段数不一致、",
+   "status": "通过",
+   "duration_s": 21.49,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/import:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/import {\"error\": \"跳过的行数须在 0–5 之间\", \"field\": \"skip\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/upload:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/upload {\"error\": \"这不像文本表格文件（里面有大量不可见字符）。请确认选的是 CSV / TXT 文件；Excel 表格请直接选 .xlsx 文件，或在 Excel 里另存为“CSV UTF-8”再导入\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_import_dialog_and_files--01-数据页顶部.png",
+    "test_import_dialog_and_files--02-导入框.png",
+    "test_import_dialog_and_files--03-UTF16.png",
+    "test_import_dialog_and_files--04-参差导入.png",
+    "test_import_dialog_and_files--05-100万行.png",
+    "test_import_dialog_and_files--06-英文导入框.png",
+    "test_import_dialog_and_files--07-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "xlsx 日期：导入提示“已导入“E2E-g1-xlsx日期”：5 行，2 列，其中数值列 1 个。”，数据集在列表里=True，导出=/home/runner/work/_temp/e2e-out/downloads/test_import_dialog_and_files--xlsx日期--E2E-g1-xlsx日期.csv"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_data.py::test_simulate_dataset",
+   "title": "生成模拟数据：默认无故障；均值阶跃 / 标准差放大 / 线性漂移按参数生成（导出 CSV 用 numpy 核对）；非法值、名称和故障矛盾、随机种子复现；沿用模拟页设置",
+   "status": "通过",
+   "duration_s": 19.08,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"标准差须大于 0（标准差为 0 时数据全相同，没法做控制图和能力分析）\", \"field\": \"sd\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"标准差须大于 0（标准差为 0 时数据全相同，没法做控制图和能力分析）\", \"field\": \"sd\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"标准差须大于 0（标准差为 0 时数据全相同，没法做控制图和能力分析）\", \"field\": \"sd\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"标准差须大于 0、不超过 10 亿\", \"field\": \"sd\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"行数须在 10–10 万 之间\", \"field\": \"length\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_simulate_dataset--01-生成默认.png",
+    "test_simulate_dataset--02-标准差0.png",
+    "test_simulate_dataset--03-英文-生成.png",
+    "test_simulate_dataset--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_data.py::test_dataset_list_preview_transform",
+   "title": "数据集列表：预览、筛选 / 排序（numpy 核对）、导出 CSV、删除、“用它分析…”每一项；整理：只保留所选列、删缺失行、宽表转长表、加子组列；",
+   "status": "通过",
+   "duration_s": 30.88,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/transform:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/transform {\"error\": \"样本量（子组大小）须在 1–10000 之间\", \"field\": \"size\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/transform:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/transform {\"error\": \"请至少选择 1 列\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_dataset_list_preview_transform--01-数据集列表.png",
+    "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+    "test_dataset_list_preview_transform--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "beforeunload: ",
+    "confirm: 把全部内置示例从数据集列表里拿掉，下次打开也不再自动放入？你自己的数据不受影响，随时可以“恢复内置示例”。",
+    "confirm: 从“我的数据集”删除“E2E-g1-无故障-再来”？（电脑上的文件会删掉；已放回列表的那份在关掉控制台前还能用）"
+   ]
+  },
+  {
+   "name": "test_g1_data.py::test_memory_cap",
+   "title": "内存里最多 30 份：快满时提前提醒；只剩没保存的数据时拒绝新数据、说清楚，不悄悄删掉没保存的数据；示例被移走时有提示",
+   "status": "通过",
+   "duration_s": 8.13,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/data/simulate:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/data/simulate {\"error\": \"放不下新的数据集：内存里已有 30 份还没存进“我的数据集”的数据（最多 30 份）。为了不丢数据，控制台不会自动删掉没保存的数据。请到数据中心把不用的数据集删掉，或者把要留的数据集“保存到我的数据集”（保存后需要腾地方时可以先从内存里移走，之后随时载入），然后再试一次。\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_memory_cap--01-快满提醒.png",
+    "test_memory_cap--02-放不下.png",
+    "test_memory_cap--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_data.py::test_health_check",
+   "title": "数据体检：默认不选编号 / 时间列、日期分量不算过程变量；缺失、自相关、离群、常数列、事件标签列、样本量；结果可收起清除、跟着设置标旧；",
+   "status": "通过",
+   "duration_s": 19.08,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_health_check--01-体检结果.png",
+    "test_health_check--02-英文-体检.png",
+    "test_health_check--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "“采纳这些建议”不可点，提示条：旧结果：参数已改，尚未重算。\n点这里重算；重新点“一键体检”后再采纳"
+   ],
+   "dialogs": [
+    "confirm: 清空全部 1 条案例？清空后 kNN 元学习器需要重新积累。"
+   ]
+  },
+  {
+   "name": "test_g1_data.py::test_struct_presets",
+   "title": "常用文献数据结构：每种结构卡片能选；AR(1) 改 φ 生成后滞后 1 自相关对得上；多元等相关的相关系数对得上；故障图示；编辑结构；跳到因果页",
+   "status": "通过",
+   "duration_s": 17.38,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/structures/preview:0",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/structures/preview {\"error\": \"没有第 9 个变量：一共只有 5 个变量，变量编号须在 1–5 之间（从 1 数）\"}",
+     "url": "http://127.0.0.1:44721/#data",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_struct_presets--01-结构-最后一张.png",
+    "test_struct_presets--02-测量误差结构图.png",
+    "test_struct_presets--03-英文-结构.png",
+    "test_struct_presets--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_data.py::test_data_page_english_and_widths",
+   "title": "数据页整页：英文界面没有中文残留（含 title / aria-label / placeholder）；1440 / 1000 / 760 宽不横向溢出",
+   "status": "通过",
+   "duration_s": 9.27,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_data_page_english_and_widths--01-数据页-英文.png",
+    "test_data_page_english_and_widths--02-数据页-1440.png",
+    "test_data_page_english_and_widths--03-数据页-1000.png",
+    "test_data_page_english_and_widths--04-数据页-760.png",
+    "test_data_page_english_and_widths--05-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_sidebar_every_entry",
+   "title": "侧栏 25 个入口逐个点：打开对应页面、顶栏写对页面名、入口标成“当前页”；模块标题能折叠展开并记住；跳到正文",
+   "status": "通过",
+   "duration_s": 16.01,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_sidebar_every_entry--01-侧栏-最后一页.png",
+    "test_sidebar_every_entry--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "H320 现状：侧栏工具和帮助菜单里的帮助类入口：['一键流程', 'AI 助手', '笔记本', '研究档案', '教程', '使用指南', '深色', '使用指南', '重新看新手引导', '分步教程', '隐私与联网', '检查更新']"
+   ],
+   "dialogs": [
+    "beforeunload: ",
+    "beforeunload: ",
+    "beforeunload: ",
+    "beforeunload: ",
+    "beforeunload: ",
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_global.py::test_topbar_menus",
+   "title": "顶栏：项目文件菜单（保存 / 打开 / 项目导出页）、帮助菜单（使用指南 / 新手引导 / 分步教程 / 检查更新 / 隐私与联网）、推荐下一步",
+   "status": "通过",
+   "duration_s": 11.38,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_topbar_menus--01-项目文件菜单.png",
+    "test_topbar_menus--02-打开坏项目文件后.png",
+    "test_topbar_menus--03-帮助菜单.png",
+    "test_topbar_menus--04-隐私与联网.png",
+    "test_topbar_menus--05-检查更新.png",
+    "test_topbar_menus--06-推荐下一步-因果页.png",
+    "test_topbar_menus--07-推荐下一步-1600.png",
+    "test_topbar_menus--08-推荐下一步-1480.png",
+    "test_topbar_menus--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_global.py::test_palette_theme_keys",
+   "title": "命令面板（按钮和 Ctrl+K）：搜页面、数据集、操作，回车打开；快捷键清单 ?；深色 / 浅色；分析记录按钮",
+   "status": "通过",
+   "duration_s": 4.89,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_palette_theme_keys--01-深色.png",
+    "test_palette_theme_keys--02-快捷键清单.png",
+    "test_palette_theme_keys--03-分析记录-空.png",
+    "test_palette_theme_keys--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_first_run_tour_and_update_ask",
+   "title": "全新安装第一次打开：新手引导自动出现、和“要自动检查更新吗？”不互相盖住；引导逐步走完；选“自动检查”；帮助 → 重新看新手引导、跳过",
+   "status": "通过",
+   "duration_s": 28.24,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_language_switch_global",
+   "title": "语言切换：英文界面的顶栏菜单、命令面板、浮层文字；切回中文后各页都回中文；刷新保持",
+   "status": "通过",
+   "duration_s": 4.79,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_language_switch_global--01-英文-帮助菜单.png",
+    "test_language_switch_global--02-英文-命令面板.png",
+    "test_language_switch_global--03-英文-快捷键.png",
+    "test_language_switch_global--04-英文-隐私.png",
+    "test_language_switch_global--05-英文-检查更新.png",
+    "test_language_switch_global--06-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_cards_and_modules",
+   "title": "首页：全部功能卡片、五个模块按钮、工具箱、最近、统计数字、左上角标题和品牌标志都能回到首页",
+   "status": "通过",
+   "duration_s": 81.79,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_cards_and_modules--01-首页.png",
+    "test_home_cards_and_modules--02-全部功能展开.png",
+    "test_home_cards_and_modules--03-卡片-正态性检验.png",
+    "test_home_cards_and_modules--04-卡片-经典质量控制图.png",
+    "test_home_cards_and_modules--05-卡片-运行图与帕累托图.png",
+    "test_home_cards_and_modules--06-模块-导入.png",
+    "test_home_cards_and_modules--07-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_layout_widths[1440]",
+   "title": "首页在 1440 / 1000 / 760 像素宽时：模块卡片不是一整列（宽屏）、不横向溢出、顶栏按钮不伸出窗口",
+   "status": "通过",
+   "duration_s": 2.03,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_layout_widths_1440_--01-首页-1440.png",
+    "test_home_layout_widths_1440_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_layout_widths[1000]",
+   "title": "首页在 1440 / 1000 / 760 像素宽时：模块卡片不是一整列（宽屏）、不横向溢出、顶栏按钮不伸出窗口",
+   "status": "通过",
+   "duration_s": 2.07,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_layout_widths_1000_--01-首页-1000.png",
+    "test_home_layout_widths_1000_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_layout_widths[760]",
+   "title": "首页在 1440 / 1000 / 760 像素宽时：模块卡片不是一整列（宽屏）、不横向溢出、顶栏按钮不伸出窗口",
+   "status": "通过",
+   "duration_s": 2.03,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_layout_widths_760_--01-首页-760.png",
+    "test_home_layout_widths_760_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_english",
+   "title": "英文界面：首页卡片、模块、工具箱、最近的文字都是英文；卡片照样能跳到对应页面",
+   "status": "通过",
+   "duration_s": 4.09,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_english--01-首页-英文.png",
+    "test_home_english--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_module_guide_card",
+   "title": "H002：第一次打开数据页的“数据中心模块入门”卡片：不盖住第一个面板的标题和折叠箭头，能翻页、关闭、不再提示",
+   "status": "通过",
+   "duration_s": 4.79,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_overlays.py::test_shared_result_widgets",
+   "title": "质量控制图页：页首说明、智能解读、AI 增强解读（模拟）、分析记录、加入报告、旧结果条、一键导出、图导出、卡片选择器、收起左侧设置",
+   "status": "通过",
+   "duration_s": 143.7,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 400 (Bad Request) @ http://127.0.0.1:44721/api/ai/explain:0",
+     "url": "http://127.0.0.1:44721/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    },
+    {
+     "kind": "http",
+     "text": "400 POST http://127.0.0.1:44721/api/ai/explain {\"error\": \"连不上 AI 服务（对方拒绝连接：接口地址或端口不对，或者本机的 AI 服务没有启动）。请检查网络和接口地址；本机服务请确认已经启动。\"}",
+     "url": "http://127.0.0.1:44721/#cc",
+     "reason": "故意填错：服务端回 400 并给中文提示（提示内容由用例核对）"
+    }
+   ],
+   "screenshots": [
+    "test_shared_result_widgets--01-空状态.png",
+    "test_shared_result_widgets--02-AI增强解读.png",
+    "test_shared_result_widgets--03-分析记录提示.png",
+    "test_shared_result_widgets--04-旧结果.png",
+    "test_shared_result_widgets--05-卡片选择器.png",
+    "test_shared_result_widgets--06-卡片选择器-全部.png",
+    "test_shared_result_widgets--07-收起设置按钮.png",
+    "test_shared_result_widgets--08-左栏收起.png",
+    "test_shared_result_widgets--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "一键导出-旧结果：没有下载：Page.expect_download: Timeout 120000ms exceeded while waiting for event \"download\"\n=========================== logs ===========================\nwaiting for event \"download\"\n==========================="
+   ],
+   "dialogs": [
+    "confirm: 删除这张记录？",
+    "confirm: 清空分析记录里的全部卡片？",
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_overlays.py::test_job_cancel",
+   "title": "后台任务的“取消”（F0063 / H313）：ARL 实验页跑一个很大的蒙特卡洛，点取消，任务停下、按钮恢复、说清楚已取消",
+   "status": "通过",
+   "duration_s": 5.52,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_job_cancel--01-后台任务进行中.png",
+    "test_job_cancel--02-取消后.png",
+    "test_job_cancel--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_overlays.py::test_ai_dock",
+   "title": "右下角“问 AI”（模拟 AI）：打开 / 收起、带页面信息提问、快捷问题、Ctrl+回车、测试连接、请 AI 删除数据集 → 确认框（取消不删、确认才删）",
+   "status": "通过",
+   "duration_s": 25.92,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_dock--01-问AI-打开.png",
+    "test_ai_dock--02-问AI-本机服务发送.png",
+    "test_ai_dock--03-问AI-回复.png",
+    "test_ai_dock--04-AI请求删除.png",
+    "test_ai_dock--05-AI删除确认后.png",
+    "test_ai_dock--06-问AI-英文.png",
+    "test_ai_dock--07-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "beforeunload: ",
+    "beforeunload: ",
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g1_server.py::test_bad_requests_and_limits",
+   "title": "不合法的 JSON、不支持的请求方式、没有的接口、超过 25 MB 的请求体、超过 120 MB 的项目文件",
+   "status": "通过",
+   "duration_s": 4.72,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_bad_requests_and_limits--01-项目太大.png",
+    "test_bad_requests_and_limits--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
