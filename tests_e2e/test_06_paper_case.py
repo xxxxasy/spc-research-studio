@@ -141,7 +141,7 @@ def test_skab_case(ui):
                 ui.check(ok, f"没设上 {m} 的 {k} = {v}")
         if gi == 1:
             q("#addChart").scroll_into_view_if_needed(); ui.shot("选图-窗口")
-        arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
+        arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
         reveal(q("#cmpMode")); q("#cmpMode").select_option(value="labeled")
         _ds(q("#cmpDs"), "SKAB valve1-1 differenced"); page.wait_for_timeout(500)
         q("#cmpCols").select_option(value=DN); q("#cmpLabel").select_option(value="anomaly")
