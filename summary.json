@@ -1,0 +1,51 @@
+{
+ "meta": {
+  "run_number": "171",
+  "run_id": "51748851542",
+  "sha": "1faf8fdf49e73df702fc4c50c1cf149ed5cd878a",
+  "ref": "claude/acceptance-feat3-aitools",
+  "finished": "2026-12-25 07:40:26 UTC",
+  "totals": {
+   "通过": 1,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_g1_feat3_defaults.py::test_g1_feat3_page_defaults",
+   "title": "不改设置时各页的默认值：与 AI 工具省略参数时补上的值相同",
+   "status": "通过",
+   "duration_s": 8.9,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:45823/favicon.ico:0",
+     "url": "http://127.0.0.1:45823/"
+    }
+   ],
+   "screenshots": [
+    "test_g1_feat3_page_defaults--01-模拟页默认值.png",
+    "test_g1_feat3_page_defaults--02-质量控制图页默认值.png",
+    "test_g1_feat3_page_defaults--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
