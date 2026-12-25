@@ -1,0 +1,76 @@
+# 排查：苹果芯片 Mac + Python 3.10（numpy 2.2.6）上一次单元测试在机器学习图的矩阵乘法里段错误（exit 139）。
+# 同样环境反复跑到崩溃那处为止的测试（按文件名排序到 test_chart_library_ml.py，共 37 个文件），统计出现率；
+# Python 3.12（与安装包同组合）同样跑；代码分别用 9cba10c（现在的 main，含孤立森林修正）和 e5d5d62（修正之前）。
+# 崩溃时打出系统的崩溃报告（.ips）里最上面的原生调用栈，看崩在哪个库。只在推送到 claude/crash-repro 时运行。
+name: 崩溃排查（苹果芯片）
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ["claude/crash-repro"]
+
+jobs:
+  repro:
+    name: py${{ matrix.python }} · ${{ matrix.code }}
+    runs-on: macos-latest
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.10", "3.12"]
+        code: ["9cba10cc45dbba5e22d4aec3a55576e81b2cede9", "e5d5d62eb3aadaff522c9cf3fd50c81350c98783"]
+    env:
+      PYTHONUTF8: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+      PYTHONFAULTHANDLER: "1"
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.code }}
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: 安装依赖（和 tests.yml 相同）
+        working-directory: spc-lab
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c constraints.txt numpy scipy cryptography pytest setuptools "anthropic>=1,<2" "openai>=1"
+          sw_vers; uname -m
+          python -c "import sys, numpy, scipy; print(sys.version); print('numpy', numpy.__version__, 'scipy', scipy.__version__); numpy.show_config()"
+      - name: 反复跑到崩溃那处为止（最多 75 分钟）
+        working-directory: spc-lab
+        run: |
+          files=$(ls tests | grep '^test_.*\.py$' | sort | awk '{print "tests/"$0} /test_chart_library_ml.py/{exit}')
+          echo "文件数：$(echo $files | wc -w)"
+          end=$(( $(date +%s) + 75*60 )); n=0; crash=0; fail=0
+          while [ $(date +%s) -lt $end ]; do
+            n=$((n+1)); t0=$(date +%s)
+            set +e; python -m pytest -q -p no:cacheprovider $files > run.log 2>&1; rc=$?; set -e
+            echo "第 $n 次：退出码 $rc，用时 $(( $(date +%s) - t0 )) 秒，$(tail -1 run.log)"
+            if [ $rc -ge 128 ] || grep -q "Fatal Python error" run.log; then
+              crash=$((crash+1))
+              echo "---- 第 $n 次崩溃：Python 调用栈"; grep -A14 "Fatal Python error" run.log | head -20
+              ips=$(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -1)
+              if [ -n "$ips" ]; then echo "---- 系统崩溃报告 $ips（崩溃线程前 25 帧）"
+                python - "$ips" <<'PY'
+          import json, sys
+          t = open(sys.argv[1], encoding="utf-8").read().split("\n", 1)
+          d = json.loads(t[1]) if len(t) > 1 else {}
+          imgs = d.get("usedImages", [])
+          print("exception:", d.get("exception"))
+          th = [x for x in d.get("threads", []) if x.get("triggered")] or d.get("threads", [])[:1]
+          for f in (th[0].get("frames", []) if th else [])[:25]:
+              im = imgs[f.get("imageIndex", 0)] if imgs else {}
+              print(" ", (im.get("name") or im.get("path") or "?"), f.get("symbol", "?"), "+", f.get("symbolLocation", ""))
+          PY
+                rm -f "$ips"
+              fi
+            elif [ $rc -ne 0 ]; then fail=$((fail+1)); tail -30 run.log; fi
+          done
+          echo "SUMMARY 共 $n 次，崩溃 $crash 次，其他失败 $fail 次（python ${{ matrix.python }}，代码 ${{ matrix.code }}）"
