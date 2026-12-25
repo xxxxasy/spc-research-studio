@@ -1,0 +1,14 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 112 items / 111 deselected / 1 selected
+
+tests_e2e/test_feat2_ai_flow.py::test_ai_multistep_flow_steps_usage_and_stop PASSED [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_feat2_ai_flow.py::test_ai_multistep_flow_steps_usage_and_stop
+====================== 1 passed, 111 deselected in 21.25s ======================
