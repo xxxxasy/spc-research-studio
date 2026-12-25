@@ -99,7 +99,16 @@ def enabled() -> bool:
 
 def _clip(v: Any) -> Any:
     s = v if isinstance(v, str) else json.dumps(v, ensure_ascii=False, default=str)
-    return s if len(s) <= MAX_STEP_CHARS else s[:MAX_STEP_CHARS] + "…（已截断）"
+    if len(s) <= MAX_STEP_CHARS:
+        return s
+    try:   # 功能结果是 JSON：与交给模型时同一规则截短（先截长列表，规则解读、输入回显保留），不整体砍尾
+        obj = json.loads(s)
+    except ValueError:
+        obj = None
+    if isinstance(obj, dict):
+        from .assistant import fit_result
+        return fit_result(obj, MAX_STEP_CHARS)
+    return s[:MAX_STEP_CHARS] + "…（已截断）"
 
 
 def _turn(question: str, page: str, reply: str, note: Any, steps: List[Dict[str, Any]]) -> Dict[str, Any]:

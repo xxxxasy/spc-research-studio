@@ -264,6 +264,16 @@ class Truncation(ToolsBase):
         small = {"a": [1, 2, 3], "interpretation": {"x": 1}}
         self.assertEqual(A.fit_result(small, 8000), json.dumps(small, ensure_ascii=False))
 
+    def test_saved_history_keeps_interpretation(self):
+        # 本机保存的对话记录每步最多 4000 字：功能结果同样先截列表，解读保留
+        from spc_lab.studio import ai_history
+        interp = {"headline": "解读还在"}
+        res = {"flagged": [{"i": i, "v": i * 1.5} for i in range(600)], "interpretation": interp}
+        s = ai_history._clip(json.dumps(res, ensure_ascii=False))
+        self.assertLessEqual(len(s), ai_history.MAX_STEP_CHARS)
+        self.assertEqual(json.loads(s)["interpretation"], interp)
+        self.assertTrue(ai_history._clip("字" * 5000).endswith("已截断）"))   # 不是 JSON 的文字照旧截尾
+
     def test_long_text_and_fallbacks(self):
         r = json.loads(A.fit_result({"text": "字" * 20000, "interpretation": {"h": "解读"}}, 3000))
         self.assertEqual(r["interpretation"], {"h": "解读"})
