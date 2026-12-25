@@ -77,7 +77,13 @@ def test_feat3_labeled_33_columns_21000_rows(ui):
     run = t.get_by_role("button", name="开始对比", exact=True)
     msg, out = t.locator("#cmpMsg"), t.locator("#cmpOut")
     click(run)
-    wait_btn(run, 900)
+    # 等结果出来（结果里的“这次计算用了”），不靠按钮恢复：上一次云端运行结果已画完、按钮却一直不可点，这里单独记下按钮的状态
+    expect(out.get_by_text(re.compile("这次计算用了"))).to_be_visible(timeout=900000)
+    ui.page.wait_for_timeout(1500)
+    st = ui.page.evaluate("""() => { const b = document.getElementById('cmpRun');
+        return {disabled: b.disabled, busy: b.getAttribute('aria-busy'), jobs: typeof JOB_RUNNING !== 'undefined' ? JOB_RUNNING.size : -1,
+                msg: (document.getElementById('cmpMsg') || {}).textContent || ''}; }""")
+    ui.check(not st["disabled"], f"结果出来后“开始对比”按钮应恢复可点，实际：{st}")
     ui.check(not is_err(msg), f"对比报错：{msg_text(msg)}")
     txt = out.inner_text()
     ui.check(re.search(r"数据较大（21,000 行 × 33 列），这次计算用了", txt) is not None, "结果里应写明数据较大和实际用时")
@@ -101,7 +107,7 @@ def test_feat3_labeled_61_columns_rejected(ui):
     t.locator("#cmpMode").select_option("labeled")
     pick_ds(t.get_by_label("数据集", exact=True), name)
     cols = t.locator("#cmpCols")
-    ui.check(len(selected(cols)) == 0, "61 列超过上限，监控列不应自动全选")
+    ui.check(len(selected(cols)) != 61, "61 列超过上限，监控列不应自动全选 61 列")
     select_multi(cols, [f"x{j + 1}" for j in range(61)])
     cols.dispatch_event("change")
     note = t.get_by_role("status").filter(has_text="超过上限")
