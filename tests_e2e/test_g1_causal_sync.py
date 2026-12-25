@@ -22,7 +22,7 @@ def _msg(ui, pat, t=20):
     return wait_text(ui.page.locator("#causalMsg"), pat, t)
 
 
-def test_feat2_graph_edit_keeps_linear_and_nonlinear_terms(ui):
+def test_graph_edit_keeps_linear_and_nonlinear_terms(ui):
     page = ui.page
     _go(ui)
     ta = page.locator("#causalText")
@@ -56,7 +56,7 @@ def test_feat2_graph_edit_keeps_linear_and_nonlinear_terms(ui):
     # 生成数据，独立核对系数
     page.locator("#causalN").fill("3000")
     page.locator("#causalSeed").fill("3")
-    name = "E2E-feat2-往返"
+    name = "E2E-g1-往返"
     page.locator("#causalName").fill(name)
     page.locator("#causalSave").click()
     m = _msg(ui, r"已存为|须|请|不|错", 40)
