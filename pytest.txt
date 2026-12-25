@@ -1,0 +1,14 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 1 item
+
+tests_e2e/test_06_paper_case.py::test_skab_case[en] PASSED               [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_06_paper_case.py::test_skab_case[en]
+============================== 1 passed in 45.79s ==============================

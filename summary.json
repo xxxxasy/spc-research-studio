@@ -1,0 +1,67 @@
+{
+ "meta": {
+  "run_number": "170",
+  "run_id": "51748222359",
+  "sha": "3a35ab3081d0841d698aedd019f547820c67456f",
+  "ref": "claude/acceptance-paper-case-en",
+  "finished": "2026-12-25 07:35:02 UTC",
+  "totals": {
+   "通过": 1,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_06_paper_case.py::test_skab_case[en]",
+   "title": "论文案例：导入、体检、12 张图比较、报警解释，截图和数字",
+   "status": "通过",
+   "duration_s": 45.64,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:49859/favicon.ico:0",
+     "url": "http://127.0.0.1:49859/"
+    }
+   ],
+   "screenshots": [
+    "test_skab_case_en_--01-体检-窗口.png",
+    "test_skab_case_en_--02-选图-窗口.png",
+    "test_skab_case_en_--03-比较设置-第1组.png",
+    "test_skab_case_en_--04-比较结果-第1组-窗口.png",
+    "test_skab_case_en_--05-比较结果-第1组-从结论起.png",
+    "test_skab_case_en_--06-报警解释-设置.png",
+    "test_skab_case_en_--07-报警解释-窗口.png",
+    "test_skab_case_en_--08-报警解释-整页.png",
+    "test_skab_case_en_--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "导入：Imported “SKAB valve1-1 raw”: 1145 rows, 9 columns, 9 numeric.",
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”",
+    "导入：Imported “SKAB valve1-1 differenced”: 1144 rows, 9 columns, 9 numeric.",
+    "漏译 体检：4",
+    "第 1 组：选多列后目标 ARL₀ = 200",
+    "滚动到 No significant difference：103",
+    "第 1 组图数 6",
+    "漏译 比较1：13",
+    "漏译 报警解释：2"
+   ],
+   "dialogs": []
+  }
+ ]
+}

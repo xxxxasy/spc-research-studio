@@ -1,0 +1,5 @@
+run 170 (id 51748222359)
+sha 3a35ab3081d0841d698aedd019f547820c67456f
+ref claude/acceptance-paper-case-en
+event push
+pytest exit 0

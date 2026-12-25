@@ -1,0 +1,163 @@
+Change settings
+＋ Add to report
++ Add to analysis log
+Go to report
+The change most likely began at row 486 (roughly rows 477–519): linear drift in mean, 87 points before the alarm (96% of the evidence)
+a
+Hotelling T² chart and the alarm
+Enlarge
+Export ▾
+Alarm statistic
+Control limits
+Change point and confidence range
+Analysis window
+0
+200
+400
+600
+200
+400
+600
+800
+1000
+Row
+T²
+Reference data
+Change 486
+UCL = 22.9
+Alarm 573
+b
+Window before the alarm: thin lines are data, thick lines the fitted change (in reference SDs)
+Enlarge
+Export ▾
+-4
+-2
+0
+2
+4
+6
+480
+500
+520
+540
+560
+Row
+Deviation (σ)
+Change 486
+Acc2
+Flow
+Acc1
+Current
+Pressure
+dTemp
+
+Only the 6 variables with the largest shifts are shown.
+
+c
+Average shift of each variable after the change point (change at 523, 51 points after; red = significant in MYT, ⚠ = broken relationship)
+Enlarge
+Export ▾
+-1.5σ
+-1.0σ
+-0.5σ
+0.0σ
+0.5σ
+1.0σ
+1.5σ
+Acc1
++0.376
+Acc2
++1.04
+Current
++0.292
+Pressure
+-0.0696
+dTemp
++0.047
+dThermo
+-0.0143
+Voltage
++0.0355
+Flow
+-0.684
+d
+Where is the change point: profile log-likelihood of the linear drift in mean model
+Enlarge
+Export ▾
+0
+20
+40
+60
+480
+500
+520
+540
+560
+Candidate change point (row)
+LL gain
+Maximum − 1.92 (threshold for the 95% range)
+Comparison of change models (smaller calibrated criterion is better; evidence shares use the calibrated criterion)
+Model	Change point (row)	Approx. 95% range	Parameters	Log-likelihood gain	AIC	Calibrated criterion	Evidence share
+Linear drift in mean	486	477–519	9	45.570	693	703	96.5%
+Step shift in mean	523	519–554	9	41.750	701	710	2.1%
+Step shift plus less variability	523	519–554	10	42.360	702	711	1.4%
+Increase in variability	570	554–570	2	10.460	749	759	5.946e-11%
+Single outlier	573	—	8	13.090	756	766	2.050e-12%
+No change	—	—	0	0	766	766	1.579e-12%
+
+The change point is selected within the window, so AIC alone would call in-control data “changed”. Calibrated criterion = AIC + 2 × 4.83 (not added for “no change”); the extra penalty comes from simulating in-control data so that the chance of wrongly reporting a change is 5%. Allowing for this selection, the p-value of “some change” versus “no change” is 4.997e-4.
+
+Alarm and window
+Item	Numeric
+Alarm method	Hotelling T² chart
+Alarm row	573 (detected)
+Analysis window	477–573 (97 points)
+Reference rows	399
+Alarms after the reference data	154
+Alarm delay (points)	87
+Control limits calibrated to ARL0 = 200
+Method	Parameter	ARL0	Method	Used here
+Shewhart (individuals)	L = 2.8071	200.04	exact: 1/(2Φ(−L))	
+EWMA	λ = 0.2, L = 2.6355	200.04	Markov chain (301 states) (relative error about 0.012%)	
+CUSUM (two-sided)	k = 0.5, h = 4.1714	200.01	Markov chain (300 states) (relative error about 0.003%)	
+Hotelling T²	α = 0.005，UCL = 22.866	200	α = 1/ARL0 (phase II F-based limit): the per-point false-alarm rate is exactly 1/ARL0; because the mean and covariance are estimated from the reference data the points are dependent and the actual average ARL0 is larger (about 420 for a target of 200 with 50 reference rows and 2 variables), approaching the target as the reference sample grows. Here UCL = p(m+1)(m−1)/(m(m−p))·F(1−α; p, m−p) = 22.866 (p = 8, m = 399 reference rows); with the parameters taken as known it would be χ²_8(1−α) = 21.955, which is what the simulation pages (ARL experiments, chart comparison, shift sweep) use, so the T² limits differ at the same ARL0: both are right under different assumptions	Yes
+
+All methods target the same in-control ARL0 so their alarms are comparable at one false-alarm rate: Shewhart, EWMA and CUSUM are calibrated for the zero state with known parameters, rounded up to 4 decimals, and the ARL0 shown is recomputed from the displayed values; T² uses the phase II F limit, which accounts for estimating the mean and covariance from the reference data.
+
+Which variable: MYT decomposition (mean shift after the change point)
+
+The unconditional term shows how far a variable shifted on its own; the conditional term shows how much extra it carries given the other variables. Critical value 11.8 (the change point is selected, so this is the 99% quantile from simulating in-control data through the same procedure; uncorrected χ²₁(0.99) = 6.63). A significant conditional term with a non-significant unconditional term means the relationship between variables is broken.
+
+Variable	Reference mean	Mean after change	Shift (σ)	z	Unconditional term	Conditional term	Verdict
+Acc1	0.0268	0.0269	0.3760	2.6800	7.2090	2.0700	—
+Acc2	0.0398	0.0406	1.0400	7.4300	55.1400	48.7800	Significant shift
+Current	0.9933	1.0771	0.2923	2.0900	4.3590	0.6975	—
+Pressure	0.0662	0.0483	-0.0696	-0.4970	0.2473	0.7666	—
+dTemp	-0.0043	0.0011	0.0470	0.3360	0.1129	0.0347	—
+dThermo	-2.348e-4	-3.373e-4	-0.0143	-0.1020	0.0104	0.0660	—
+Voltage	231.5880	231.9780	0.0355	0.2530	0.0641	0.0531	—
+Flow	32.0952	31.8039	-0.6839	-4.8800	23.8600	23.8600	Significant shift
+Similar past faults
+
+The label column has no past fault segments to compare with (at least 3 consecutive rows with the same non-normal label are needed).
+
+Explain the next alarm (search from row 925)
+Interpretation
+Not met
+Written from the results with fixed rules, offline
+Criteria
+399 reference rows (at least 50 recommended for stable estimates)
+51 points after the change point are used to estimate the shift
+Findings
+The Hotelling T² chart alarm detected at row 573; reference data are the first 399 rows, with 154 alarms after them
+Allowing for the selected change point and the several change types, the p-value of “some change” versus “no change” is 5.00e-04 (the chance of wrongly reporting a change on in-control data is calibrated to 5%)
+5 more
+Cautions
+The analysis window starts at row 477 so that the previous alarm episode is left out
+If the reference data were not in control the conclusions will be biased; the shorter the reference data, the more evidence is needed to report a change (estimation error in the reference parameters is included in the calibration)
+Next steps
+Check operating logs, material changes, maintenance and sensor calibration around row 486
+Plot Acc2 alone on the Control charts page to confirm the shift
+After resolving it, set “search from row” past this alarm to explain the next one
+AI-enhanced interpretation
+Needs a key on the AI assistant page; uses only the numbers above.
