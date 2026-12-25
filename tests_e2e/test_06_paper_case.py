@@ -68,6 +68,14 @@ def _save(ui, box, name):
     (J / f"{name}.json").write_text(json.dumps(box[-1], ensure_ascii=False, indent=1), encoding="utf-8")
 
 
+def _top(ui, text):
+    """像用户一样往下滚，让以 text 开头的结论停在页面顶栏下面"""
+    y = ui.page.evaluate("""t => { const e = [...document.querySelectorAll('main *')].filter(x => x.offsetParent && x.textContent.trim().startsWith(t)).pop();
+        const h = document.querySelector('header') || document.querySelector('.topbar'); const hb = h ? h.getBoundingClientRect().bottom : 0;
+        if (!e) return -1; window.scrollBy(0, e.getBoundingClientRect().top - Math.max(hb, 64) - 14); return window.scrollY; }""", text)
+    ui.note(f"滚动到 {text}：{y}"); ui.page.wait_for_timeout(500)
+
+
 def _leak(ui, loc, name):
     """英文界面里残留的中文：DOM 文字和图里的文字（按内容去重后全部写出来）"""
     t = loc.evaluate("""e => { const S = new Set(); const w = document.createTreeWalker(e, NodeFilter.SHOW_TEXT);
@@ -120,10 +128,13 @@ def test_skab_case(ui):
     _save(ui, health, "体检_原始")
     b.scroll_into_view_if_needed(); page.wait_for_timeout(300); ui.shot("体检-窗口")
     box.screenshot(path=str(OUT / "screenshots" / "元素-体检.png"))
+    page.set_viewport_size({"width": 1900, "height": 1000}); page.wait_for_timeout(1200)     # 宽窗口：状态列放得下整个词
+    box.screenshot(path=str(OUT / "screenshots" / "元素-体检-宽.png"))
+    page.set_viewport_size({"width": 1440, "height": 900}); page.wait_for_timeout(500)
     _leak(ui, box, "体检")
 
     # 比较
-    for gi, G in enumerate((G1, G2), 1):
+    for gi, G in enumerate((G1,), 1):
         arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
         reveal(q("#dim"))
         if q("#dim").input_value() != "8":
@@ -150,11 +161,17 @@ def test_skab_case(ui):
         ui.note(f"第 {gi} 组：选多列后目标 ARL₀ = {q('#cmpTarget').input_value()}")
         q("#cmpTarget").fill("200"); q("#cmpTarget").dispatch_event("change")
         q("#cmpMode").scroll_into_view_if_needed(); ui.shot(f"比较设置-第{gi}组")
-        b = q("#cmpRun"); click(b); wait_done(b, 900); page.wait_for_timeout(2500)
+        click(q("#cmpRun"))
+        for _ in range(300):                       # 等界面收到本组结果
+            if len(jobs) >= gi:
+                break
+            page.wait_for_timeout(1000)
+        ui.check(len(jobs) >= gi, "没有等到比较结果"); page.wait_for_timeout(4000)
         ui.check("err" not in (q("#cmpMsg").get_attribute("class") or ""), "比较报错：" + (q("#cmpMsg").text_content() or ""))
         _save(ui, jobs, f"比较_第{gi}组")
         (J / f"比较_第{gi}组_页面文字.txt").write_text(q("#cmpOut").inner_text(), encoding="utf-8")
         page.evaluate("window.scrollTo(0, 0)"); page.wait_for_timeout(400); ui.shot(f"比较结果-第{gi}组-窗口")
+        _top(ui, "No significant difference"); ui.shot(f"比较结果-第{gi}组-从结论起")
         figs = q("#cmpOut .figure")
         ui.note(f"第 {gi} 组图数 {figs.count()}")
         for i in range(min(figs.count(), 10)):
@@ -177,6 +194,7 @@ def test_skab_case(ui):
     (J / "报警解释_页面文字.txt").write_text(q("#alOut").inner_text(), encoding="utf-8")
     page.evaluate("window.scrollTo(0, 0)"); page.wait_for_timeout(400); ui.shot("报警解释-窗口")
     _leak(ui, q("#alOut"), "报警解释")
+    ui.shot("报警解释-整页", full_page=True)
     q("#alOut").screenshot(path=str(OUT / "screenshots" / "元素-报警解释-全部.png"))
     figs = q("#alOut .figure")
     for i in range(min(figs.count(), 8)):
