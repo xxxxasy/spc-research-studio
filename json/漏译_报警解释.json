@@ -1,0 +1,4 @@
+[
+ "α = 0.005，UCL = 22.866",
+ "Control limits are calibrated to an in-control ARL0 = 200 (α = 0.005，UCL = 22.866, giving ARL0 = 200); the other methods are calibrated to the same ARL0, so switching methods keeps the false-alarm rate fixed (see the calibration table)."
+]
