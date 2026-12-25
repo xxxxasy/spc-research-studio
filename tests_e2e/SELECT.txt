@@ -1,0 +1,1 @@
+tests_e2e/test_feat2_batch.py tests_e2e/test_feat1_more.py::test_batch_of_runs_totals
