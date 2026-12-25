@@ -1,0 +1,87 @@
+{
+ "meta": {
+  "run_number": "164",
+  "run_id": "51736467946",
+  "sha": "150f34b9360da4ce17e2e484eef9b584387bbf8a",
+  "ref": "claude/acceptance-feat2-batch",
+  "finished": "2026-12-25 06:14:19 UTC",
+  "totals": {
+   "通过": 3,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_feat2_batch.py::test_batch_out_of_sample_reference_rank_pairs",
+   "title": "样本外参考数据（新选项）：每个试验 800 行参考；平均排名、配对检验和明细自己算的一致；换成第一阶段（样本内）时 h 变小；CSV 有新列",
+   "status": "通过",
+   "duration_s": 45.61,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:50817/favicon.ico:0",
+     "url": "http://127.0.0.1:50817/"
+    }
+   ],
+   "screenshots": [
+    "test_batch_out_of_sample_reference_rank_pairs--01-样本外设置.png",
+    "test_batch_out_of_sample_reference_rank_pairs--02-样本外结果.png",
+    "test_batch_out_of_sample_reference_rank_pairs--03-样本内结果.png",
+    "test_batch_out_of_sample_reference_rank_pairs--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat2_batch.py::test_batch_out_of_sample_english[en]",
+   "title": "英文界面：新选项、合计表的 Mean rank、配对检验表都是英文，数字与明细自己算的一致",
+   "status": "通过",
+   "duration_s": 18.52,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_batch_out_of_sample_english_en_--01-英文结果.png",
+    "test_batch_out_of_sample_english_en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat1_more.py::test_batch_of_runs_totals",
+   "title": "多个试验一起做：合计表“检出 3/3、故障前 6/600、故障后 3/450”，明细逐个核对；留一法参考数据能跑",
+   "status": "通过",
+   "duration_s": 16.07,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_batch_of_runs_totals--01-多个试验合计.png",
+    "test_batch_of_runs_totals--02-多个试验留一法.png",
+    "test_batch_of_runs_totals--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}

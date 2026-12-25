@@ -1,0 +1,18 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 3 items
+
+tests_e2e/test_feat2_batch.py::test_batch_out_of_sample_reference_rank_pairs PASSED [ 33%]
+tests_e2e/test_feat2_batch.py::test_batch_out_of_sample_english[en] PASSED [ 66%]
+tests_e2e/test_feat1_more.py::test_batch_of_runs_totals PASSED           [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_feat2_batch.py::test_batch_out_of_sample_reference_rank_pairs
+PASSED tests_e2e/test_feat2_batch.py::test_batch_out_of_sample_english[en]
+PASSED tests_e2e/test_feat1_more.py::test_batch_of_runs_totals
+========================= 3 passed in 80.42s (0:01:20) =========================
