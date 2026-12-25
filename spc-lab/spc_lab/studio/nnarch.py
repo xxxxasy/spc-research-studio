@@ -37,6 +37,8 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
+from .. import detmath as _dm
+
 TASKS = ("autoencoder", "predictor")
 LAYER_TYPES = ("dense", "activation", "dropout", "batchnorm", "conv1d", "lstm", "flatten")
 ACTS = ("relu", "tanh", "sigmoid", "gelu")
@@ -477,8 +479,20 @@ def templates_list(lang: str = "zh") -> List[Dict[str, Any]]:
 
 
 # ====================================================================== 层的前向与反向
-def _sig(x):
+# 训练时（train = True 的前向和全部反向）用与计算机无关的矩阵乘和 tanh（spc_lab/detmath.py）：Adam 训练很多轮会把
+# 线性代数库、数学库在末位上的差别一轮轮放大，换一台计算机控制限和报警就可能不同。打分仍用快速的矩阵乘。
+def _sig(x, exact: bool = False):
+    if exact:
+        return _dm.sigmoid(x)
     return 0.5 * (1.0 + np.tanh(0.5 * x))   # 数值稳定的 sigmoid
+
+
+def _mm(a, b, exact: bool):
+    return _dm.mm(a, b) if exact else a @ b
+
+
+def _tanh(x, exact: bool):
+    return _dm.tanh(x) if exact else np.tanh(x)
 
 
 _GELU_A = math.sqrt(2.0 / math.pi)
@@ -509,12 +523,12 @@ class Dense(Layer):
 
     def forward(self, x, train, rng):
         self.x = x
-        return x @ self.P["W"] + self.P["b"]
+        return _mm(x, self.P["W"], train) + self.P["b"]
 
     def backward(self, d):
         C, U = self.P["W"].shape
-        self.G = {"W": self.x.reshape(-1, C).T @ d.reshape(-1, U), "b": d.reshape(-1, U).sum(axis=0)}
-        return d @ self.P["W"].T
+        self.G = {"W": _dm.mm_tn(self.x.reshape(-1, C), d.reshape(-1, U)), "b": d.reshape(-1, U).sum(axis=0)}
+        return _dm.mm(d, self.P["W"].T)
 
 
 class Activation(Layer):
@@ -527,11 +541,11 @@ class Activation(Layer):
         if self.fn == "relu":
             self.y = np.maximum(x, 0.0)
         elif self.fn == "tanh":
-            self.y = np.tanh(x)
+            self.y = _tanh(x, train)
         elif self.fn == "sigmoid":
-            self.y = _sig(x)
+            self.y = _sig(x, train)
         else:
-            self.t = np.tanh(_GELU_A * (x + 0.044715 * x ** 3))
+            self.t = _tanh(_GELU_A * (x + 0.044715 * (x * x * x)), train)
             self.y = 0.5 * x * (1.0 + self.t)
         return self.y
 
@@ -614,12 +628,13 @@ class Conv1D(Layer):
         Tn = xp.shape[1] - self.k + 1
         self.T, self.Tn = T, Tn
         self.patches = np.concatenate([xp[:, j:j + Tn, :] for j in range(self.k)], axis=2)
-        return self.patches @ self.P["W"] + self.P["b"]
+        return _mm(self.patches, self.P["W"], train) + self.P["b"]
 
     def backward(self, d):
         F = d.shape[-1]
-        self.G = {"W": self.patches.reshape(-1, self.k * self.c).T @ d.reshape(-1, F), "b": d.reshape(-1, F).sum(axis=0)}
-        dp = d @ self.P["W"].T
+        self.G = {"W": _dm.mm_tn(self.patches.reshape(-1, self.k * self.c), d.reshape(-1, F)),
+                  "b": d.reshape(-1, F).sum(axis=0)}
+        dp = _dm.mm(d, self.P["W"].T)
         N = d.shape[0]
         dxp = np.zeros((N, self.T + self.pl + self.pr, self.c))
         for j in range(self.k):
@@ -644,16 +659,16 @@ class LSTM(Layer):
         H = self.H
         Wx, Wh, b = self.P["Wx"], self.P["Wh"], self.P["b"]
         h, c = np.zeros((N, H)), np.zeros((N, H))
-        xz = x @ Wx + b                       # 输入部分一次算完
+        xz = _mm(x, Wx, train) + b            # 输入部分一次算完
         self.cache = []
         hs = np.empty((N, T, H))
         for t in range(T):
-            z = xz[:, t] + h @ Wh
-            i, f, o = _sig(z[:, :H]), _sig(z[:, H:2 * H]), _sig(z[:, 2 * H:3 * H])
-            g = np.tanh(z[:, 3 * H:])
+            z = xz[:, t] + _mm(h, Wh, train)
+            i, f, o = _sig(z[:, :H], train), _sig(z[:, H:2 * H], train), _sig(z[:, 2 * H:3 * H], train)
+            g = _tanh(z[:, 3 * H:], train)
             c_prev, h_prev = c, h
             c = f * c_prev + i * g
-            tc = np.tanh(c)
+            tc = _tanh(c, train)
             h = o * tc
             self.cache.append((i, f, o, g, c_prev, h_prev, tc))
             hs[:, t] = h
@@ -674,11 +689,12 @@ class LSTM(Layer):
             dc = dc_next + dh * o * (1.0 - tc * tc)
             dz = np.concatenate([dc * g * i * (1 - i), dc * c_prev * f * (1 - f), do * o * (1 - o), dc * i * (1 - g * g)], axis=1)
             dz_all[:, t] = dz
-            dWh += h_prev.T @ dz
-            dh_next = dz @ Wh.T
+            dWh += _dm.mm_tn(h_prev, dz)
+            dh_next = _dm.mm(dz, Wh.T)
             dc_next = dc * f
-        self.G = {"Wx": self.x.reshape(-1, C).T @ dz_all.reshape(-1, 4 * H), "Wh": dWh, "b": dz_all.reshape(-1, 4 * H).sum(axis=0)}
-        return dz_all @ Wx.T
+        self.G = {"Wx": _dm.mm_tn(self.x.reshape(-1, C), dz_all.reshape(-1, 4 * H)), "Wh": dWh,
+                  "b": dz_all.reshape(-1, 4 * H).sum(axis=0)}
+        return _dm.mm(dz_all, Wx.T)
 
 
 class Flatten(Layer):
@@ -704,7 +720,7 @@ class Head(Layer):
         if self.spec["flatten"]:
             x = x.reshape(x.shape[0], -1)
         self.x = x
-        y = x @ self.P["W"] + self.P["b"]
+        y = _mm(x, self.P["W"], train) + self.P["b"]
         if self.spec["reshape"]:
             y = y.reshape((x.shape[0],) + tuple(self.spec["out_shape"]))
         return y
@@ -713,8 +729,8 @@ class Head(Layer):
         U = self.P["W"].shape[1]
         d2 = d.reshape(d.shape[0], -1) if self.spec["reshape"] else d
         C = self.P["W"].shape[0]
-        self.G = {"W": self.x.reshape(-1, C).T @ d2.reshape(-1, U), "b": d2.reshape(-1, U).sum(axis=0)}
-        dx = d2 @ self.P["W"].T
+        self.G = {"W": _dm.mm_tn(self.x.reshape(-1, C), d2.reshape(-1, U)), "b": d2.reshape(-1, U).sum(axis=0)}
+        dx = _dm.mm(d2, self.P["W"].T)
         return dx.reshape(self.shape)
 
 
@@ -754,6 +770,10 @@ class Net:
         for r in self.arch["residuals"]:
             self.res_into.setdefault(pos[r["to"]], []).append(pos[r["from"]])
         self.all_layers = self.layers + [self.head]
+        # 初始权重四舍五入到 1e-12：正态随机数的极少数尾部取值要用数学库的对数，各计算机末位可能不同
+        for L in self.all_layers:
+            for k in L.P:
+                L.P[k] = _dm.round_inputs(L.P[k], 12)
 
     # ---- 参数
     def param_refs(self) -> List[Tuple[Layer, str]]:
@@ -848,6 +868,7 @@ def adam_train(net: Net, X: np.ndarray, Y: np.ndarray, *, epochs: int = 60, lr: 
     mom = [np.zeros_like(L.P[k]) for L, k in refs]
     vel = [np.zeros_like(L.P[k]) for L, k in refs]
     b1, b2, eps, step = 0.9, 0.999, 1e-8, 0
+    b1t, b2t = 1.0, 1.0      # β^步数 用连乘（与计算机无关），不用幂函数
     hist, vhist = [], []
     best, best_state, best_ep, wait = math.inf, net.state(), 0, 0
     t0 = time.time()
@@ -862,11 +883,12 @@ def adam_train(net: Net, X: np.ndarray, Y: np.ndarray, *, epochs: int = 60, lr: 
             loss = net.loss_and_grads(X[idx], Y[idx], weight_decay, True, rng)
             tot += loss * idx.size
             step += 1
+            b1t, b2t = b1t * b1, b2t * b2
             for q, (L, k) in enumerate(refs):
                 g = L.G[k]
                 mom[q] = b1 * mom[q] + (1 - b1) * g
                 vel[q] = b2 * vel[q] + (1 - b2) * g * g
-                L.P[k] -= lr * (mom[q] / (1 - b1 ** step)) / (np.sqrt(vel[q] / (1 - b2 ** step)) + eps)
+                L.P[k] -= lr * (mom[q] / (1 - b1t)) / (np.sqrt(vel[q] / (1 - b2t)) + eps)
         hist.append(tot / max(order.size, 1))
         if not math.isfinite(hist[-1]):
             raise NNArchError("训练发散（损失变成无穷大）：请把学习率调小")

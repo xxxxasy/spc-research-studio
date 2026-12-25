@@ -153,7 +153,9 @@ class BehaviourTests(unittest.TestCase):
         for k in ML:
             with self.subTest(method=k):
                 a = get_chart(k, {}).fit(X).statistic(U)
-                np.testing.assert_array_equal(a, get_chart(k, {}).fit(X).statistic(U))
+                # Intel Mac（苹果 Accelerate）上实测同一台机器、单线程，两次 SVDD 打分末位也差 1 ulp（2.2e-16），
+                # 原因在线性代数库内部（可能与数组在内存里的对齐有关）；这里检查可复现到 1e-12，跨平台一致见 test_rc_iforest_repro.py
+                np.testing.assert_allclose(a, get_chart(k, {}).fit(X).statistic(U), rtol=1e-12, atol=0)
         a = get_chart("isolation_forest", {"seed": 1}).fit(X).statistic(U)
         b = get_chart("isolation_forest", {"seed": 2}).fit(X).statistic(U)
         self.assertFalse(np.allclose(a, b))

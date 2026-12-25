@@ -59,6 +59,21 @@ class ImportSaveTests(HomeCase):
         with self.assertRaises(api.InputError):
             library.prefs_api({"auto_save_imports": "yes"})
 
+    def test_import_follows_checkbox_sent_with_request(self):
+        # 刚取消勾选就点导入：设置的保存请求可能还没落地，导入请求里带的勾选状态为准
+        self.assertTrue(library.get_prefs()["auto_save_imports"])
+        up = api.data_upload(CSV, "m.csv")
+        r = api.data_import({"token": up["token"], "name": "不存", "auto_save": False})
+        self.assertEqual(r["library"], {"auto": False, "saved": None, "error": None})
+        self.assertEqual(library.list_api()["items"], [])
+        library.prefs_api({"auto_save_imports": False})
+        up = api.data_upload(CSV + b"9,9\n", "m.csv")
+        r = api.data_import({"token": up["token"], "name": "要存", "auto_save": True})
+        self.assertTrue(r["library"]["auto"] and r["library"]["saved"])
+        up = api.data_upload(CSV + b"8,8\n", "m.csv")
+        r = api.data_import({"token": up["token"], "name": "照设置", "auto_save": "yes"})   # 不是真假值：照本机设置
+        self.assertFalse(r["library"]["auto"])
+
     def test_save_failure_does_not_break_import(self):
         with mock.patch.object(library, "save_dataset", side_effect=api.InputError("库满了")):
             r = self._import()

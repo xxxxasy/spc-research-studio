@@ -9,15 +9,23 @@ jobs:
   spc-lab:
     name: py${{ matrix.python }} · ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
+    timeout-minutes: 60   # Intel Mac 跑全量测试约 29 分钟，30 分钟会被取消
     strategy:
       fail-fast: false
       matrix:
         # 3.10 是 pyproject 声明支持的最低版本（numpy 按 constraints.txt 装 2.2.x）；3.12 与桌面安装包一致
         python: ["3.10", "3.12"]
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # macos-latest 是苹果芯片（arm64），macos-15-intel 是 Intel（x86_64）：两种 Mac 的线性代数库、数学库都不同，
+        # tests/test_rc_iforest_repro.py 在每个平台上把机器学习图的关键输出和黄金值比较
+        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
     env:
       PYTHONUTF8: "1"   # Windows 上按 UTF-8 读写中文文件名和输出
+      # 线性代数库单线程，与控制台启动时的设置相同（spc_lab/blas_env.py）。苹果的 Accelerate 多线程时同一次矩阵乘
+      # 在同一台机器上也可能末位不同（Intel Mac 上 SVDD 两次训练差 1 ulp），单线程才逐位可复现
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      MKL_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
     defaults:
       run:
         shell: bash
@@ -38,6 +46,26 @@ jobs:
           python -c "import sys, numpy, cryptography; print(sys.version); print('numpy', numpy.__version__); print('cryptography', cryptography.__version__)"
       - name: 运行测试（引擎对照 R spc 基准、路由、沙箱、编排器离线空跑、AES 加密）
         run: python -m pytest -q tests
+      - name: 测试崩溃时打出系统崩溃报告（Mac：崩溃线程的原生调用栈，看崩在哪个库）
+        if: failure() && runner.os == 'macOS'
+        run: |
+          for ips in $(ls -t ~/Library/Logs/DiagnosticReports/*.ips 2>/dev/null | head -3); do
+            echo "---- $ips"
+            python - "$ips" <<'PY'
+          import json, sys
+          t = open(sys.argv[1], encoding="utf-8").read().split("\n", 1)
+          d = json.loads(t[1]) if len(t) > 1 else {}
+          imgs = d.get("usedImages", [])
+          print("process:", d.get("procName"), "exception:", d.get("exception"))
+          th = [x for x in d.get("threads", []) if x.get("triggered")] or d.get("threads", [])[:1]
+          for f in (th[0].get("frames", []) if th else [])[:30]:
+              im = imgs[f.get("imageIndex", 0)] if imgs else {}
+              print(" ", im.get("name") or im.get("path") or "?", f.get("symbol", "?"), "+", f.get("symbolLocation", ""))
+          PY
+          done
+      - name: 机器学习图跨平台一致性（与黄金值逐项对照，结果写在日志里）
+        if: always()
+        run: python tests/ml_repro_report.py
       - name: 数据集目录检查（只用标准库）
         working-directory: .
         run: python -m unittest discover -s datasets -p 'test_*.py' -v

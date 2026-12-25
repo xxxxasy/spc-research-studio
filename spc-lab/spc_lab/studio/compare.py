@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import math
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 
@@ -30,6 +30,12 @@ MAX_LOC_HORIZON = 2000
 LOC_LAMBDA = 0.2          # 定位用的 EWMA 平滑系数
 MAX_ROWS = 20000          # 真实数据最多行数
 MAX_COLS = 20
+
+
+def detmath_std1(X1: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """第一阶段的均值、标准差（固定顺序求和，与计算机无关）：机器学习图的标准化数据都按它算。"""
+    from .. import detmath
+    return detmath.mean_std0(X1)
 
 
 def _r(v, nd=6):
@@ -450,11 +456,17 @@ def _parse_ranges(v: Any, n: int, what: str) -> List[List[int]]:
 
 
 def _reference_library(req: Dict[str, Any], ds: Any, cols: List[str], lab_col: str, normal: Optional[str],
-                       mu: np.ndarray, cov: np.ndarray, phase1: int, eval_rows: np.ndarray) -> Dict[str, Any]:
+                       mu: np.ndarray, cov: np.ndarray, phase1: int, eval_rows: np.ndarray,
+                       std_cur: Optional[Tuple[np.ndarray, np.ndarray]] = None) -> Dict[str, Any]:
     """样本外在控参考库（calibration = "reference"）：另几份数据（例如别的试验的无故障记录）或本数据的其他段。
     每个“数据集 × 行范围”单元只取正常行（单元里有同名标签列时），按本单元自己的均值和协方差白化（standardize = own，
     适合各试验工况不同）或按本数据第一阶段的均值和协方差白化（current）；再按缺失 / 故障行切成连续段，
-    重抽样时块只在段内接着取，保住段内的自相关。"""
+    重抽样时块只在段内接着取，保住段内的自相关。
+
+    standardize = current 时另给机器学习图一份逐元素标准化的段（pieces_std）：用本数据第一阶段的均值、标准差（std_cur），
+    和第一阶段数据的标准化完全相同，不经过“白化再还原”的矩阵乘（末位随计算机变）。own 时各段按自己的协方差白化后再映射到
+    本数据的相关结构（W·Mᵀ），这一步数学上不能逐元素代替；机器学习图训练、打分前都四舍五入到 1e-9，末位差别不影响结果
+    （tests/test_rc_iforest_repro.py 模拟另一台计算机检查过）。"""
     from .api import STORE, DataError
     ref = req.get("reference")
     if not isinstance(ref, dict):
@@ -477,6 +489,7 @@ def _reference_library(req: Dict[str, Any], ds: Any, cols: List[str], lab_col: s
     L_cur = np.linalg.cholesky(cov) if p > 1 else None
     sd_cur = float(np.sqrt(cov[0, 0]))
     pieces: List[np.ndarray] = []
+    pieces_std: List[np.ndarray] = []
     units: List[Dict[str, Any]] = []
     overlap = 0
     for did in ids:
@@ -514,6 +527,9 @@ def _reference_library(req: Dict[str, Any], ds: Any, cols: List[str], lab_col: s
             if rows.shape[0] < need:
                 units.append({"dataset": d.name, "rows": [a, b], "used": 0, "skipped": True})
                 continue
+            S = None
+            if p > 1 and std == "current" and std_cur is not None:
+                S = (Xd - std_cur[0]) / std_cur[1]   # 与本数据第一阶段的标准化完全一样，逐元素算
             if std == "own":
                 m_ = rows.mean(axis=0)
                 if p == 1:
@@ -537,6 +553,8 @@ def _reference_library(req: Dict[str, Any], ds: Any, cols: List[str], lab_col: s
             for part in np.split(idx, cut):
                 if part.size >= 2:
                     pieces.append(W[part])
+                    if S is not None:
+                        pieces_std.append(S[part])
                     used += part.size
             units.append({"dataset": d.name, "rows": [a, b], "used": used, "skipped": False})
     if not pieces:
@@ -548,7 +566,7 @@ def _reference_library(req: Dict[str, Any], ds: Any, cols: List[str], lab_col: s
     off = np.r_[0, np.cumsum(lens)[:-1]]
     lo = np.repeat(off, lens)
     hi = np.repeat(off + lens, lens)
-    return {"W": np.vstack(pieces), "pieces": pieces, "seg_lo": lo, "seg_hi": hi, "rows": int(lens.sum()),
+    return {"W": np.vstack(pieces), "pieces": pieces, "pieces_std": pieces_std or None, "seg_lo": lo, "seg_hi": hi, "rows": int(lens.sum()),
             "n_pieces": len(pieces), "min_piece": int(lens.min()), "standardize": std, "normal_only": normal_only,
             "units": units[:100], "n_units": len(units), "overlap": overlap,
             "datasets": list(dict.fromkeys(u["dataset"] for u in units))}
@@ -840,7 +858,8 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("校准方式须为 simulated（正态模拟）、empirical（第一阶段重抽样）或 reference（样本外参考数据）")
     refl = None
     if calib == "reference":
-        refl = _reference_library(req, ds, cols, lab_col, normal, mu, cov, phase1, np.flatnonzero(keep)[phase1:])
+        refl = _reference_library(req, ds, cols, lab_col, normal, mu, cov, phase1, np.flatnonzero(keep)[phase1:],
+                                  detmath_std1(X[:phase1]) if p > 1 else None)
         block = _num(req, "block", 1, 1, max(1, refl["rows"] // 2), float, label="重抽样平均块长")
     else:
         block = _num(req, "block", 1, 1, max(1, phase1 // 2), float, label="重抽样平均块长")
@@ -866,6 +885,13 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     oc_idx = np.flatnonzero((lab == 1) & (np.arange(n) >= phase1))
     sigma_inv = np.linalg.inv(np.corrcoef(X[:phase1], rowvar=False)) if p > 1 else None
     xc = (X - mu) / np.sqrt(np.diag(cov)) if p > 1 else None
+    # 给 PCA、机器学习图的标准化数据：均值、标准差用固定顺序的求和（np.cov 用矩阵乘，末位随计算机变）
+    if p > 1:
+        from .. import detmath
+        mu1, sd1_ = detmath.mean_std0(X[:phase1])
+        x_std = (X - mu1) / sd1_
+    else:
+        x_std = None
     # 白化空间 → 标准化空间：xc = Z·Mᵀ，M = D⁻¹L（L 为第一阶段协方差的 Cholesky 因子），M·Mᵀ = 第一阶段相关阵
     if p > 1:
         M = np.linalg.cholesky(cov) / np.sqrt(np.diag(cov))[:, None]
@@ -883,9 +909,10 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         # PCA 要看到原来的相关结构、机器学习图要用真实的第一阶段数据训练：都在标准化空间里做；
         # 其余多元图（T²、MEWMA、MCUSUM 等）对白化仿射不变，单变量图本来就是标准化后的
         use_std = kind != "plain" and p > 1
-        # 标准化空间的数据直接按 (X − μ)/σ 算（数学上等于 Z·Mᵀ）：先白化再还原会带进 1e-13 量级的舍入误差，
-        # 只有几个取值的量化变量（压力、流量）因此多出许多“不同”的值，孤立森林的随机切分会跟着变
-        x_in = xc if use_std else zx
+        # 标准化数据直接逐元素算（x_std），不经过“白化再还原”（Z·Mᵀ）：两者数学上相同，但后者要做矩阵乘，末位误差随
+        # 计算机的线性代数库而变，还会把取值相同的观测（压力、流量这类只有几个档位的变量）弄成相差 1e-13 的不同值，
+        # 孤立森林等按切分点分组的模型会因此在不同计算机上得到不同结果
+        x_in = x_std if use_std else zx
         x2 = x_in if x_in.ndim == 2 else x_in[:, None]
         train, n_tr = None, phase1
         if kind == "ml":
@@ -905,8 +932,9 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
             if calib == "reference":
                 # 样本外参考库：每一段映射到本数据的标准化空间后连续打分（窗口网络用段内前面的行作窗口），块不跨段
                 sp = []
-                for piece in refl["pieces"]:
-                    xs = piece @ M.T if use_std else piece
+                std_pieces = refl["pieces_std"] if use_std else None
+                for k_, piece in enumerate(refl["pieces"]):
+                    xs = (std_pieces[k_] if std_pieces else piece @ M.T) if use_std else piece
                     sp.append(np.asarray(lib.series_scores(xs if xs.ndim == 2 else xs[:, None]), dtype=float))
                 sc = np.concatenate(sp)[:, None]
                 draw = _Draw(sc, 1, sblock, make_rng(seed, ci, PURPOSE["calibration"]), refl["seg_lo"], refl["seg_hi"])

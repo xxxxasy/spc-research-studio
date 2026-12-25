@@ -41,6 +41,8 @@ class NNCustomChart(MLChart):
         Param("weight_decay", 1e-4, "权重衰减（L2）", lo=0.0, hi=1.0),
     ) + _common(600, 5000)
 
+    round_inputs = True     # 训练前把标准化数据四舍五入到 1e-9（见 spc_lab/detmath.py），各计算机上训练出同样的网络
+
     def __init__(self, **params: Any):
         raw = params.pop("arch", "") or ""
         super().__init__(**params)

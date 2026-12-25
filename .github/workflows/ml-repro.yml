@@ -1,0 +1,54 @@
+name: ml-repro
+
+# 水泵（SKAB）33 次试验上孤立森林、自编码器的结果在各平台是否一致（数据当场从 SKAB 作者的仓库下载并核对校验和）。
+# 每个平台把结果打印在日志里（RESULT_JSON 一行），不上传任何文件。耗时较长，只在本分支推送或手动运行时跑。
+on:
+  push:
+    branches: ["claude/fix-iforest-repro"]
+    paths: ["spc-lab/spc_lab/**", "spc-lab/tests/crossplatform_skab.py", ".github/workflows/ml-repro.yml"]
+  workflow_dispatch:
+
+jobs:
+  skab:
+    name: SKAB 33 次试验 · ${{ matrix.code }} · ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, macos-15-intel, windows-latest]
+        # new = 本次提交；old = 修改前的版本（e5d5d62），用来对照修改前各平台差多少
+        code: [new, old]
+    env:
+      PYTHONUTF8: "1"
+      OPENBLAS_NUM_THREADS: "1"
+      OMP_NUM_THREADS: "1"
+      VECLIB_MAXIMUM_THREADS: "1"
+    defaults:
+      run:
+        shell: bash
+        working-directory: spc-lab
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - name: 取出修改前的版本
+        if: matrix.code == 'old'
+        working-directory: .
+        run: git worktree add ../old-src e5d5d62e
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            spc-lab/constraints.txt
+            spc-lab/pyproject.toml
+      - name: 安装依赖（版本见 spc-lab/constraints.txt）
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -c constraints.txt numpy
+          python -c "import sys, numpy; print(sys.version); print('numpy', numpy.__version__); numpy.show_config()"
+      - name: 33 次试验（孤立森林、自编码器）
+        run: |
+          if [ "${{ matrix.code }}" = "old" ]; then export SPC_LAB_SRC="$GITHUB_WORKSPACE/../old-src/spc-lab"; fi
+          python tests/crossplatform_skab.py 4

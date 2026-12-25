@@ -1071,14 +1071,18 @@ def main(argv: Optional[list] = None) -> int:
         stop_server(httpd)
         alert(f"控制台启动后没有应答。详情见日志：{log_path}")
         return EXIT_ALERTED
-    write_state(httpd.server_address[1])
-    studio_server.save_launch_token(httpd.server_address[1], token)
-    say(f"{TITLE}已启动：{url}（只在本机运行，数据不会上传）")
-    url = studio_server.launch_url(url, token)   # 打开界面用带令牌的地址（日志里不记令牌）
-
+    # 先装好结束信号的处理，再写状态文件：写完状态、还没装好处理时收到 --stop，进程会直接被结束，留下过期的状态文件
     stop = threading.Event()
     shutdown = Shutdown(httpd, token)
     watch_stop_signals(stop, shutdown.run, shutdown.done)   # --stop、关掉终端：几秒内一定结束（窗口关不掉时也是）
+    write_state(httpd.server_address[1])
+    studio_server.save_launch_token(httpd.server_address[1], token)
+    if shutdown.done.is_set():   # 写的同时已经收尾过了：把刚写的再清掉
+        clear_state()
+        studio_server.clear_launch_token(httpd.server_address[1], token)
+    say(f"{TITLE}已启动：{url}（只在本机运行，数据不会上传）")
+    url = studio_server.launch_url(url, token)   # 打开界面用带令牌的地址（日志里不记令牌）
+
     if prefer_window:
         on_app_terminate(shutdown.run)       # Mac 上 Command-Q / 程序坞“退出”：系统结束进程前收尾
     try:
