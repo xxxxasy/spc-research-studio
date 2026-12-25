@@ -373,9 +373,29 @@ def compare_batch(r: Dict[str, Any]) -> Dict[str, Any]:
     fails = [t for t in r.get("trials") or [] if t.get("error")]
     b.check(None, f"{r['n_done']}/{r['n_trials']} 个试验完成，每个试验用同样的列、标签、控制图和校准设置分别评价，再按控制图合计",
             f"{r['n_done']}/{r['n_trials']} runs finished; each run was evaluated with the same columns, labels, charts and calibration, then totalled per chart")
-    if r.get("reference_others"):
-        b.check(None, "每个试验的控制限用其余各试验的第一阶段（样本外在控数据）重抽样校准，自己的数据不进自己的校准",
-                "Each run's limits are calibrated by resampling the phase I of all the other runs (out-of-sample in-control data); a run never calibrates itself")
+    ro = r.get("reference_others")
+    if ro == "oos":
+        b.check(None, "每个试验的控制限用其余各试验“第一阶段之后、第一个故障之前”的正常数据重抽样校准，这些数据按各自第一阶段的均值和协方差"
+                      "标准化：它们没有用来估计任何参数，和监控时遇到的新数据一样带着第一阶段估计的误差和之后的慢变化（样本外，SKAB 案例论文的主方案）；"
+                      "自己的数据不进自己的校准",
+                "Each run's limits are calibrated by resampling the other runs' normal data after phase I and before their first fault, "
+                "standardized by each run's own phase I mean and covariance: these rows were never used to estimate anything, so, like new data "
+                "met during monitoring, they carry the phase I estimation error and later slow changes (out-of-sample; the main scheme of the "
+                "SKAB case in the paper); a run never calibrates itself")
+    elif ro:
+        b.check(None, "每个试验的控制限用其余各试验的第一阶段重抽样校准（这些行在各自试验里已用来估计均值和协方差，属于样本内数据，"
+                      "比真正没见过的数据更“像在控”，实际误报往往比目标多）；自己的数据不进自己的校准",
+                "Each run's limits are calibrated by resampling the phase I of all the other runs (these rows already estimated each run's mean "
+                "and covariance, so they are in-sample and look more in control than unseen data; actual false alarms tend to exceed the "
+                "target); a run never calibrates itself")
+    dr = r.get("drift")
+    if dr:
+        b.check(None, f"每个试验都对「{'、'.join(dr['columns'])}」做了慢漂移补偿（时间常数 {dr['time_constant']:g}、保护期 {dr['guard']}、"
+                      f"截断 {dr['clip']:g}），校准路径经过同样的基线",
+                f"Slow-drift compensation on {', '.join(dr['columns'])} in every run (time constant {dr['time_constant']:g}, guard "
+                f"{dr['guard']}, clip {dr['clip']:g}); calibration paths go through the same baseline")
+    if r.get("restart_phase2"):
+        b.check(None, "每个试验的监控都从第一阶段之后重新开始", "In every run monitoring restarts after phase I")
     for t in fails:
         b.add("cautions", f"试验「{t['dataset']}」没有完成：{t['error']}", f"Run “{t['dataset']}” did not finish: {t['error']}")
     for x in res:
@@ -392,6 +412,45 @@ def compare_batch(r: Dict[str, Any]) -> Dict[str, Any]:
               "、".join(f"{nm(x)}（{x['off_target']}）" for x in res if x.get("off_target")),
               "These charts missed the target ARL₀ in some runs (number of runs in brackets), so their false-alarm level differs: " +
               ", ".join(f"{nm(x)} ({x['off_target']})" for x in res if x.get("off_target")))
+    nr = r.get("n_ranked") or 0
+    rk = [x for x in res if x.get("mean_rank") is not None]
+    if rk and nr:
+        best = sorted(rk, key=lambda x: x["mean_rank"])
+        b.add("findings",
+              f"平均排名（{nr} 个试验，每段故障按延迟给 {len(res)} 张图排名，漏检排在最后，同名次取平均）："
+              + "、".join(f"{nm(x)} {_f(x['mean_rank'], 3)}" for x in best) + "；数字越小越快。",
+              f"Mean rank ({nr} runs; in each fault segment the {len(res)} charts are ranked by delay, misses last, ties averaged): "
+              + ", ".join(f"{nm(x)} {_f(x['mean_rank'], 3)}" for x in best) + "; smaller is faster.")
+    pairs = r.get("pairs") or []
+    if pairs:
+        nm_i = lambda i: nm(res[i])
+        sig = [pr for pr in pairs if pr.get("p") is not None and pr["p"] < 0.05]
+        meth = {"exact": ("精确分布", "exact distribution"), "normal": ("正态近似", "normal approximation")}
+        used = sorted({pr["method"] for pr in pairs if pr.get("method") in meth})
+        mz = "、".join(meth[m][0] for m in used) or "—"
+        me = ", ".join(meth[m][1] for m in used) or "—"
+        b.check(None, f"两两配对检验：每两张图按故障段逐段比较延迟，漏检当作很大的延迟，Wilcoxon 符号秩检验（双侧，{mz}），"
+                      f"共 {len(pairs)} 对，另给 Holm 校正后的 p",
+                f"Paired tests: every two charts are compared segment by segment on delay, a miss counting as a very long delay; "
+                f"Wilcoxon signed-rank test (two-sided, {me}), {len(pairs)} pairs, with Holm-adjusted p as well")
+        if sig:
+            def side(pr, zh):
+                fa, fb = pr["a_faster"], pr["b_faster"]
+                if fa >= fb:
+                    return (f"{nm_i(pr['a'])} 比 {nm_i(pr['b'])} 快（{fa} 段更快、{fb} 段更慢，p = {_f(pr['p'], 3)}，Holm 校正后 {_f(pr['p_holm'], 3)}）" if zh else
+                            f"{nm_i(pr['a'])} is faster than {nm_i(pr['b'])} ({fa} segments faster, {fb} slower, p = {_f(pr['p'], 3)}, Holm {_f(pr['p_holm'], 3)})")
+                return (f"{nm_i(pr['b'])} 比 {nm_i(pr['a'])} 快（{fb} 段更快、{fa} 段更慢，p = {_f(pr['p'], 3)}，Holm 校正后 {_f(pr['p_holm'], 3)}）" if zh else
+                        f"{nm_i(pr['b'])} is faster than {nm_i(pr['a'])} ({fb} segments faster, {fa} slower, p = {_f(pr['p'], 3)}, Holm {_f(pr['p_holm'], 3)})")
+            sig = sorted(sig, key=lambda pr: pr["p"])
+            b.add("findings", f"配对检验 p < 0.05 的有 {len(sig)} 对：" + "；".join(side(pr, True) for pr in sig[:6]) + ("等。" if len(sig) > 6 else "。"),
+                  f"{len(sig)} pairs have p < 0.05: " + "; ".join(side(pr, False) for pr in sig[:6]) + ("; …" if len(sig) > 6 else "."))
+        else:
+            b.add("findings", f"配对检验里没有一对图的延迟差别达到 p < 0.05（共 {len(pairs)} 对）。",
+                  f"No pair of charts differs in delay at p < 0.05 ({len(pairs)} pairs).")
+        b.add("cautions", "配对检验和平均排名只看延迟：误报多的图延迟自然短，要和故障前误报一起读；比较的对数多时，"
+                          "单个 p < 0.05 可能是碰巧，请看 Holm 校正后的 p。",
+              "Paired tests and mean ranks look at delay only: charts that false-alarm more are naturally faster, so read them with "
+              "the pre-fault false alarms; with many pairs a single p < 0.05 can be chance, so check the Holm-adjusted p.")
     ranked = sorted(res, key=lambda x: (x["segments_detected"], -(x.get("median_delay") or 1e9)), reverse=True)
     top = ranked[0]
     ci = top.get("segment_rate_ci")
