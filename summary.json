@@ -1,0 +1,54 @@
+{
+ "meta": {
+  "run_number": "162",
+  "run_id": "51732905895",
+  "sha": "3ef0859f99ba4efb01910a828c6f88dc4b803a36",
+  "ref": "claude/acceptance-feat2-ai",
+  "finished": "2026-12-25 05:38:00 UTC",
+  "totals": {
+   "通过": 1,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_feat2_ai_flow.py::test_ai_multistep_flow_steps_usage_and_stop",
+   "title": "AI 助手：一句话走完 10 步（造数据 → 体检 → 选方法 → 统一校准并比较 → 解释报警 → 报告草稿），步骤列表、用量显示、停止",
+   "status": "通过",
+   "duration_s": 26.32,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:38813/favicon.ico:0",
+     "url": "http://127.0.0.1:38813/"
+    }
+   ],
+   "screenshots": [
+    "test_ai_multistep_flow_steps_usage_and_stop--01-完整流程-回答.png",
+    "test_ai_multistep_flow_steps_usage_and_stop--02-完整流程-步骤.png",
+    "test_ai_multistep_flow_steps_usage_and_stop--03-停止之后.png",
+    "test_ai_multistep_flow_steps_usage_and_stop--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  }
+ ]
+}
