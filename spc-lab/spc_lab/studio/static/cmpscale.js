@@ -6,18 +6,23 @@
 const CMP_MAX_COLS = 60, CMP_MAX_ROWS = 100000, CMP_MAX_CELLS = 5000000;   // 与 compare.py 相同
 const CMP_BIG_COLS = 20, CMP_BIG_ROWS = 20000;                             // 以前的上限：超过时给出提示
 
-// 每张图的用时（秒）≈ 校准 a + b·p + c·p² （与行数无关）+ 监控 n 行 × d 毫秒（与行数成正比）；p 为列数
+// 每张图的用时（秒）≈ 校准与训练 a + b·p + c·p²（与行数无关）+ 逐行监控 n × (d + e·p) 毫秒；p 为列数，n 为行数。
+// 系数取自测试电脑（4 核云端容器，单线程，界面默认校准 2000 条、目标 ARL₀ 200）的测量；k 近邻、核密度、核 PCA 等几张图
+// 是在机器较忙时测的，已按 TEP 实跑的用时折算；没有单独测过的图按同一类估计。
 const CMP_COST = {
-  hotelling_t2: [0.1, 0, 0, 0.01], mewma: [0.5, 0.2, 0, 0.025], mcusum: [1, 0.03, 0, 0.03], mc1: [1, 0.03, 0, 0.03],
-  pca: [12, 0.3, 0, 0.55], isolation_forest: [60, 0.35, 0, 0.1], autoencoder: [3, 0.12, 0.025, 0.06],
-  _multivariate: [1, 0.2, 0, 0.05], _ml: [60, 0.5, 0.025, 0.1], _univariate: [1, 0, 0, 0.02],
+  hotelling_t2: [0.2, 0, 0, 0.01, 0], mewma: [0.5, 0.2, 0, 0.02, 0.0001], mcusum: [2, 0.02, 0, 0.025, 0],
+  mc1: [1, 0.02, 0, 0.025, 0], pca: [12, 0.3, 0, 0.5, 0],
+  isolation_forest: [55, 0.4, 0, 0.1, 0], autoencoder: [2, 0.25, 0.028, 0, 0.002], sparse_ae: [9, 0, 0.029, 0.025, 0],
+  deep_autoencoder: [24, 0, 0, 0.05, 0], knn: [100, 0, 0, 0.05, 0], kde: [100, 0, 0, 0.05, 0], kernel_pca: [190, 0, 0, 0.25, 0],
+  svdd: [8, 0, 0, 0.03, 0], rf_contrast: [25, 0, 0, 0.09, 0], attn_pred: [260, 0, 0, 0.07, 0],
+  _multivariate: [1, 0.2, 0, 0.03, 0], _ml: [100, 0, 0, 0.1, 0], _univariate: [1, 0, 0, 0.02, 0],
 };
 
 function cmpCostOne(c, p, n) {
   const m = (typeof METHODS !== "undefined" ? METHODS : []).find(q => q.key === c.method);
   const fam = c.type === "library" ? (m && m.family) || "ml" : "univariate";
   const k = CMP_COST[c.method] || CMP_COST["_" + fam] || CMP_COST._ml;
-  return k[0] + k[1] * p + k[2] * p * p + n * k[3] / 1000;
+  return k[0] + k[1] * p + k[2] * p * p + n * (k[3] + k[4] * p) / 1000;
 }
 
 const cmpDur = s => s < 90 ? zhEn(`${Math.max(1, Math.round(s))} 秒`, `${Math.max(1, Math.round(s))} s`)
