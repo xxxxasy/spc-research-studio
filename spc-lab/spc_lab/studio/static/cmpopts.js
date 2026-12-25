@@ -27,49 +27,106 @@ function cmpOptsSync() {
   [...$("cmpCols").options].forEach(o => { const n = el("option", { value: o.value }, o.value); if (keep.has(o.value)) n.selected = true; sel.append(n); });
 }
 
+// “一起评价的其他试验”另列出存在“我的数据集”里、没放进内存的数据（内存里最多同时放 30 份，试验可以更多；
+// 选了的由服务器直接从库里读，不占内存名额）。编号是库编号 lib_…
+let CMP_LIB_EXTRA = [];
 function cmpRefFill(list) {
   ["cmpRefDs", "cmpBatchDs"].forEach(id => {
     const sel = $(id); if (!sel) return;
     const keep = new Set(cmpSel(sel));
     sel.innerHTML = "";
     (list || []).forEach(d => { const o = el("option", { value: d.id }, `${d.name}（${d.rows} 行）`); if (keep.has(d.id)) o.selected = true; sel.append(o); });
+    if (id === "cmpBatchDs") {
+      const loaded = new Set((list || []).map(d => d.meta && d.meta.library_id).filter(Boolean));
+      CMP_LIB_EXTRA.filter(m => !loaded.has(m.id)).forEach(m => {
+        const o = el("option", { value: m.id }, zhEn(`${m.name}（${m.rows} 行 · 在“我的数据集”里，没放进内存）`, `${m.name} (${m.rows} rows · in My datasets, not loaded)`));
+        if (keep.has(m.id)) o.selected = true; sel.append(o);
+      });
+    }
   });
 }
+async function cmpLibRefresh() {
+  if (!$("cmpBatchDs") || typeof post !== "function") return;
+  try { const r = await post("/api/library/list", {}); CMP_LIB_EXTRA = Array.isArray(r.items) ? r.items : []; }
+  catch (e) { CMP_LIB_EXTRA = []; }
+  cmpRefFill(typeof DATASETS !== "undefined" ? DATASETS : []);
+}
 
-// 多个试验一起做的结果（G6）：按控制图合计，再列每个试验
+// 多个试验一起做的结果（G6）：按控制图合计（含平均排名），两两配对检验，再列每个试验
+const cmpP = v => (v === null || v === undefined || !Number.isFinite(+v)) ? "—" : (+v < 0.001 ? "< 0.001" : (+v).toFixed(3));
+const cmpOthersText = ro => ro === "oos"
+  ? zhEn(" · 每个试验用其余试验第一阶段之后、故障之前的正常数据校准（样本外）", " · each run calibrated on the other runs' normal data after phase I and before the fault (out-of-sample)")
+  : ro ? zhEn(" · 每个试验用其余试验的第一阶段校准（样本内）", " · each run calibrated on the other runs' phase I (in-sample)") : "";
+
+// 每个试验校准用了多少行参考数据（留一法时各试验不同：少的是自己的那份）
+function cmpRefRowsText(r) {
+  const v = (r.trials || []).map(t => t.reference_rows).filter(x => Number.isFinite(x));
+  if (!v.length) return "";
+  const lo = Math.min(...v), hi = Math.max(...v), s = lo === hi ? `${lo}` : `${lo}–${hi}`;
+  return zhEn(` · 每个试验的参考数据 ${s} 行`, ` · ${s} reference rows per run`);
+}
+
 function cmpRenderBatch(r, out) {
-  out.append(el("p", { class: "small" }, zhEn(`${r.n_done}/${r.n_trials} 个试验 · 列 ${(r.columns || []).join("、")} · 标签列 ${r.label}` + (r.reference_others ? " · 每个试验用其余试验的第一阶段校准" : ""),
-    `${r.n_done}/${r.n_trials} runs · columns ${(r.columns || []).join(", ")} · label ${r.label}` + (r.reference_others ? " · each run calibrated on the other runs' phase I" : ""))));
+  out.append(el("p", { class: "small" }, zhEn(`${r.n_done}/${r.n_trials} 个试验 · 列 ${(r.columns || []).join("、")} · 标签列 ${r.label}`,
+    `${r.n_done}/${r.n_trials} runs · columns ${(r.columns || []).join(", ")} · label ${r.label}`) + cmpOthersText(r.reference_others)
+    + cmpRefRowsText(r)));
   out.append(el("h2", {}, zhEn("所有试验合计", "All runs together")));
   out.append(table([zhEn("控制图", "Chart"), zhEn("试验数", "Runs"), zhEn("检出段数（95% 区间）", "Segments detected (95% CI)"), zhEn("延迟中位数", "Median delay"),
-                    zhEn("平均延迟", "Mean delay"), zhEn("故障前误报（比例）", "False alarms before (rate)"), zhEn("故障后误报（比例）", "False alarms after (rate)"),
+                    zhEn("平均延迟", "Mean delay"), zhEn("平均排名", "Mean rank"), zhEn("故障前误报（比例）", "False alarms before (rate)"), zhEn("故障后误报（比例）", "False alarms after (rate)"),
                     zhEn("没校准到目标的试验数", "Runs off the ARL₀ target")],
     r.results.map(x => [chartName(x), x.trials, `${x.segments_detected}/${x.n_segments}${cmpCi(x.segment_rate_ci)}`, x.median_delay ?? "—", x.mean_delay ?? "—",
-      `${x.false_alarms_pre} / ${x.n_ic_pre}（${cmpPct(x.false_alarm_rate_pre)}）`, `${x.false_alarms_post} / ${x.n_ic_post}（${cmpPct(x.false_alarm_rate_post)}）`, x.off_target])));
+      x.mean_rank ?? "—", `${x.false_alarms_pre} / ${x.n_ic_pre}（${cmpPct(x.false_alarm_rate_pre)}）`, `${x.false_alarms_post} / ${x.n_ic_post}（${cmpPct(x.false_alarm_rate_post)}）`, x.off_target])));
+  out.append(el("p", { class: "small" }, zhEn(
+    `平均排名：每段故障里按检出延迟给 ${r.results.length} 张图排名（1 = 最快；漏检排在最后，同名次取平均），同一试验的几段先平均，再对 ${r.n_ranked || 0} 个试验取平均。`,
+    `Mean rank: in each fault segment the ${r.results.length} charts are ranked by detection delay (1 = fastest; misses last, ties averaged), segments of one run are averaged, then the ${r.n_ranked || 0} runs are averaged.`)));
+  const pairs = r.pairs || [];
+  if (pairs.length) {
+    out.append(el("h2", { style: "margin-top:var(--sp3)" }, zhEn("两张图逐段配对比较延迟（Wilcoxon 符号秩检验）", "Paired comparison of delays, segment by segment (Wilcoxon signed-rank test)")));
+    out.append(el("p", { class: "small" }, zhEn(
+      "每一对图在同一段故障上比较检出延迟；漏检当作比任何延迟都长。差为 0 的段不进检验；p 是双侧的，非零差不超过 60 段时按精确分布算。比较的对数多时请看 Holm 校正后的 p。只看延迟：误报多的图延迟自然短，要和上表的故障前误报一起读。",
+      "Each pair of charts is compared on the same fault segments; a miss counts as longer than any delay. Segments with zero difference are left out; p is two-sided and exact when there are at most 60 non-zero differences. With many pairs read the Holm-adjusted p. Delay only: charts that false-alarm more are naturally faster, so read it with the pre-fault false alarms above.")));
+    const nmI = i => chartName(r.results[i]);
+    out.append(table([zhEn("图 A", "Chart A"), zhEn("图 B", "Chart B"), zhEn("段数", "Segments"), zhEn("A 更快", "A faster"), zhEn("B 更快", "B faster"), zhEn("相同", "Same"),
+                      zhEn("只有 A 检出", "Only A detected"), zhEn("只有 B 检出", "Only B detected"), zhEn("都检出时延迟差中位数（B − A）", "Median delay difference when both detect (B − A)"),
+                      "p", zhEn("Holm 校正后的 p", "Holm-adjusted p")],
+      pairs.map(pr => [nmI(pr.a), nmI(pr.b), pr.n_segments, pr.a_faster, pr.b_faster, pr.same, pr.only_a, pr.only_b, pr.median_diff_both ?? "—",
+                       cmpP(pr.p) + (pr.method === "normal" ? zhEn("（正态近似）", " (normal approx.)") : ""), cmpP(pr.p_holm)]), { left: 2 }));
+  }
   const det = el("details", { class: "help" });
   det.append(el("summary", {}, zhEn("每个试验的结果", "Results of each run")));
   const rows = [];
   (r.trials || []).forEach(t => {
-    if (t.error) { rows.push([t.dataset, "—", "—", "—", "—", "—", "—", t.error]); return; }
-    t.results.forEach(x => rows.push([t.dataset, chartName(x), x.h, `${x.segments_detected}/${x.n_segments}`, x.mean_delay ?? zhEn("漏检", "missed"),
+    if (t.error) { rows.push([t.dataset, "—", "—", "—", "—", "—", "—", "—", t.error]); return; }
+    t.results.forEach(x => rows.push([t.dataset, chartName(x), x.h, `${x.segments_detected}/${x.n_segments}`, x.mean_delay ?? zhEn("漏检", "missed"), x.rank ?? "—",
       `${x.false_alarms_pre} / ${x.n_ic_pre}`, `${x.false_alarms_post} / ${x.n_ic_post}`, x.calibration_status === "ok" ? "" : zhEn("没校准到目标 ARL₀", "off the ARL₀ target")]));
   });
-  det.append(table([zhEn("试验", "Run"), zhEn("控制图", "Chart"), "h", zhEn("检出段数", "Detected"), zhEn("平均延迟", "Mean delay"),
+  det.append(table([zhEn("试验", "Run"), zhEn("控制图", "Chart"), "h", zhEn("检出段数", "Detected"), zhEn("平均延迟", "Mean delay"), zhEn("本试验的排名", "Rank in this run"),
                     zhEn("故障前误报", "False alarms before"), zhEn("故障后误报", "False alarms after"), zhEn("备注", "Note")], rows, { left: 2 }));
   out.append(det);
 }
 
 function cmpBatchCsv(r) {
-  const head = ["dataset", "chart", "h", "calibration_arl0", "calibration_status", "segments_detected", "n_segments", "mean_delay",
+  const q = v => v === undefined || v === null ? "" : `"${String(v).replace(/"/g, '""')}"`;
+  const line = row => row.map(q).join(",");
+  const head = ["dataset", "chart", "h", "calibration_arl0", "calibration_status", "segments_detected", "n_segments", "mean_delay", "rank_in_run",
                 "false_alarms_before_first_fault", "normal_points_before_first_fault", "false_alarms_after_first_fault", "normal_points_after_first_fault", "error"];
   const rows = [];
   (r.trials || []).forEach(t => {
-    if (t.error) { rows.push([t.dataset, "", "", "", "", "", "", "", "", "", "", "", t.error]); return; }
-    t.results.forEach(x => rows.push([t.dataset, x.name, x.h, x.calibration_arl0, x.calibration_status, x.segments_detected, x.n_segments, x.mean_delay,
+    if (t.error) { rows.push([t.dataset, "", "", "", "", "", "", "", "", "", "", "", "", t.error]); return; }
+    t.results.forEach(x => rows.push([t.dataset, x.name, x.h, x.calibration_arl0, x.calibration_status, x.segments_detected, x.n_segments, x.mean_delay, x.rank,
       x.false_alarms_pre, x.n_ic_pre, x.false_alarms_post, x.n_ic_post, ""]));
   });
-  const q = v => v === undefined || v === null ? "" : `"${String(v).replace(/"/g, '""')}"`;
-  const csv = ["# " + JSON.stringify(r.config), head.join(","), ...rows.map(row => row.map(q).join(","))].join("\n");
+  const tot = ["chart", "runs", "segments_detected", "n_segments", "median_delay", "mean_delay", "mean_rank", "false_alarms_before_first_fault",
+               "normal_points_before_first_fault", "false_alarms_after_first_fault", "normal_points_after_first_fault", "runs_off_target", "h_median"];
+  const totRows = (r.results || []).map(x => [x.name, x.trials, x.segments_detected, x.n_segments, x.median_delay, x.mean_delay, x.mean_rank,
+    x.false_alarms_pre, x.n_ic_pre, x.false_alarms_post, x.n_ic_post, x.off_target, x.h_median]);
+  const ph = ["chart_a", "chart_b", "segments", "a_faster", "b_faster", "same", "only_a_detected", "only_b_detected", "median_diff_both_detected_b_minus_a",
+              "nonzero_differences", "w_plus", "w_minus", "wilcoxon_p", "p_method", "p_normal_approx", "p_holm"];
+  const pRows = (r.pairs || []).map(pr => [pr.name_a, pr.name_b, pr.n_segments, pr.a_faster, pr.b_faster, pr.same, pr.only_a, pr.only_b, pr.median_diff_both,
+    pr.n_nonzero, pr.w_plus, pr.w_minus, pr.p, pr.method, pr.p_normal, pr.p_holm]);
+  const csv = ["# " + JSON.stringify(r.config), head.join(","), ...rows.map(line),
+               "", "# per chart totals (mean rank: misses ranked last, ties averaged, averaged over runs)", tot.join(","), ...totRows.map(line),
+               "", "# paired Wilcoxon signed-rank tests on delays per fault segment (miss = very long delay; two-sided)", ph.join(","), ...pRows.map(line)].join("\n");
   const a = el("a", { href: URL.createObjectURL(new Blob(["\ufeff" + csv], { type: "text/csv" })), download: "spc_compare_batch.csv" }); a.click();
 }
 
@@ -85,10 +142,13 @@ function cmpLabeledOpts(req) {
   const batch = cmpSel($("cmpBatchDs") || { selectedOptions: [] }).filter(id => id !== req.dataset);
   if (batch.length) req.batch = { datasets: batch };
   const others = calib === "reference" && $("cmpRefOthers") && $("cmpRefOthers").checked;
-  if (others && !batch.length) cmpBad("勾选了“参考数据用其余各试验的第一阶段”：请在“一起评价的其他试验”里至少再选一份数据",
-    "“Use the other runs' phase I as reference” needs other runs: choose at least one in “Other runs to evaluate together”", "cmpBatchDs");
+  if (others && !batch.length) cmpBad("勾选了“参考数据取自其余各试验”：请在“一起评价的其他试验”里至少再选一份数据",
+    "“Reference data from the other runs” needs other runs: choose at least one in “Other runs to evaluate together”", "cmpBatchDs");
+  const part = $("cmpRefOthersPart") ? $("cmpRefOthersPart").value : "p1";
+  if (others && part === "oos" && req.phase1 === undefined) cmpBad("参考数据取“其余各试验第一阶段之后、第一个故障之前的正常数据”时，请填第一阶段行数（要比各试验的第一个故障早）",
+    "Reference data “after phase I and before the first fault of the other runs” need a phase I length (shorter than every run's first fault)", "cmpPhase1");
   if (others) {
-    req.reference = { others: true, standardize: $("cmpRefStd").value, normal_only: $("cmpRefNormal").checked };
+    req.reference = { others: part, standardize: $("cmpRefStd").value, normal_only: $("cmpRefNormal").checked };
   } else if (calib === "reference") {
     const ids = cmpSel($("cmpRefDs"));
     if (!ids.length) cmpBad("请选至少一份样本外参考数据（别的试验的无故障记录，或本数据再填行范围）",
@@ -244,6 +304,10 @@ function chartLimitHint() {
   if ($("cmpCalib")) $("cmpCalib").addEventListener("change", cmpOptsShow);
   cmpOptsShow();
   if ($("cmpRefDs")) { onDatasets(cmpRefFill); cmpRefFill(typeof DATASETS !== "undefined" ? DATASETS : []); }
+  if ($("cmpBatchDs")) {
+    document.addEventListener("pageshown", ev => { if (ev.detail && ev.detail.name === "cmp") cmpLibRefresh(); });
+    if ($("cmpMode")) $("cmpMode").addEventListener("change", () => { if ($("cmpMode").value === "labeled") cmpLibRefresh(); });
+  }
   if ($("cmpCols")) $("cmpCols").addEventListener("change", () => {
     // 新选进监控列的列不自动补偿；取消监控的列从补偿里去掉
     const cols = new Set(cmpSel($("cmpCols")));
@@ -292,6 +356,11 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "δ 以根因变量自己的噪声标准差为单位。参与对比的控制图来自“模拟”页：监控几个变量就要选对应维数的控制图（多个变量时选多元控制图，例如 T²、MEWMA）。":
     "δ is in units of the root-cause variable's own noise SD. The charts come from the Simulation page: their dimension must match the number of monitored variables (with several variables choose multivariate charts such as T² or MEWMA).",
   "一阶差分的分组列（可不选）": "Group column for differencing (optional)",
-  "多个试验一起评价时，每个试验的参考数据用其余各试验的第一阶段（留一法，不用再选上面的参考数据）": "When several runs are evaluated together, each run's reference data are the other runs' phase I (leave one out; no need to choose reference data above)",
+  "多个试验一起评价时，每个试验的参考数据取自其余各试验（留一法，不用再选上面的参考数据）": "When several runs are evaluated together, each run's reference data come from the other runs (leave one out; no need to choose reference data above)",
+  "取其余各试验的哪一段数据": "Which part of the other runs to use",
+  "其余各试验的第一阶段（样本内）": "The other runs' phase I (in-sample)",
+  "其余各试验第一阶段之后、第一个故障之前的正常数据（样本外，论文用的）": "The other runs' normal data after phase I and before the first fault (out-of-sample, used in the paper)",
+  "第一阶段的行已经用来估计那个试验的均值和协方差，按它们自己的估计标准化后会显得特别“规矩”，用它校准的控制限偏紧，实际误报往往比目标多。第一阶段之后、故障之前的正常数据没有参与任何估计，按那个试验第一阶段的估计标准化后，带着估计误差和之后的慢变化，和监控时遇到的新数据一样，所以更接近“没见过的数据”。选这一项时请填第一阶段行数，并且要比各试验的第一个故障早。":
+    "Phase I rows were already used to estimate that run's mean and covariance, so standardized by their own estimates they look unusually well-behaved; limits calibrated on them are too tight and actual false alarms tend to exceed the target. Normal data after phase I and before the fault took part in no estimate; standardized by that run's phase I estimates they carry the estimation error and later slow changes, like the new data met during monitoring, so they are closer to “unseen data”. With this option fill in the phase I length, and make it shorter than every run's first fault.",
   "一起评价的其他试验（可多选，可不选；同样的列、标签和设置逐个评价再合计）": "Other runs to evaluate together (optional, several allowed; each is evaluated with the same columns, labels and settings, then totalled)",
 });

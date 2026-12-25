@@ -347,6 +347,32 @@ def load_entry(lid: str) -> Dataset:
             raise InputError(str(e))
 
 
+def read_entry(lid: Any) -> Dataset:
+    """只读出库里的一份数据集（不放进内存仓库，不占“最多 MAX_DATASETS 份”的名额）：多图对比“多个试验一起评价”时，
+    试验数可以超过内存里能同时放的份数。已经在内存里的直接返回那份。"""
+    lid = _check_id(lid)
+    with _LOCK:
+        idx = _store_index()
+        if lid in idx:
+            return _store_get(idx[lid])
+        m = _get_meta(lid)
+        csv_f, _ = _paths(lid)
+        try:
+            text = securestore.read_text(csv_f)
+        except (OSError, UnicodeDecodeError) as e:
+            raise InputError(f"读不了数据文件 {csv_f.name}：{e}")
+        kinds = [k for k in m["columns"] if isinstance(k, dict) and isinstance(k.get("name"), str)]
+        if len(kinds) != len(m["columns"]) or not kinds:
+            raise InputError("数据集说明文件里的列信息不对")
+        cols = _read_columns(text, kinds)
+        meta = dict(m.get("meta") or {}) if isinstance(m.get("meta"), dict) else {}
+        meta["library_id"] = lid
+        out: "OrderedDict[str, Any]" = OrderedDict()
+        for k, v in cols.items():
+            out[k] = np.asarray(v, dtype=float) if isinstance(v, np.ndarray) else [str(x) for x in v]
+        return Dataset(lid, m.get("name") or "未命名数据", m.get("source", "imported"), out, meta)
+
+
 def autoload() -> Dict[str, Any]:
     """启动时把库里最近保存的数据集放回内存（留出示例数据的位置；放不下的仍在库里，可手动“载入”）。"""
     loaded, skipped, errors = [], [], []

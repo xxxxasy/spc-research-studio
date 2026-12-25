@@ -680,7 +680,7 @@ class BatchTests(_Clean):
             self.assertIn(f'id="{i}"', html)
         js = (STATIC / "cmpopts.js").read_text("utf-8")
         self.assertIn("req.batch = { datasets: batch }", js)
-        self.assertIn("others: true", js)
+        self.assertIn("others: part", js)          # feat2：p1（第一阶段）或 oos（故障前的样本外数据）
         cmp = (STATIC / "cmp.js").read_text("utf-8")
         self.assertIn('r.mode === "labeled_batch" && typeof cmpRenderBatch === "function"', cmp)
         self.assertIn('r.mode === "labeled_batch" && typeof cmpBatchCsv === "function"', cmp)

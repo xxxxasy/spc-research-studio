@@ -103,7 +103,7 @@ def test_batch_of_runs_totals(ui):
     ui.shot("多个试验合计", full_page=True)
     # 留一法：每个试验的参考数据 = 其余两个试验的前 100 行
     select_by_text(t.get_by_label("控制限校准"), "用样本外参考数据重抽样")
-    t.get_by_label(re.compile("多个试验一起评价时，每个试验的参考数据用其余各试验的第一阶段")).check()
+    t.get_by_label(re.compile("多个试验一起评价时，每个试验的参考数据取自其余各试验")).check()
     click(btn); wait_done(btn, 600)
     if not ui.check("err" not in (msg.get_attribute("class") or ""), f"留一法对比报错：{msg.inner_text()}"):
         return

@@ -620,7 +620,9 @@
           <div><label for="cmpRefStd">参考数据怎么标准化</label><select id="cmpRefStd"><option value="own">各份用自己的均值和协方差（各试验工况不同时）</option><option value="current">用本数据第一阶段的均值和协方差</option></select></div>
         </div>
         <label class="check"><input id="cmpRefNormal" type="checkbox" checked> 只用标为正常的行（参考数据里有同名标签列时）</label>
-        <label class="check"><input id="cmpRefOthers" type="checkbox"> 多个试验一起评价时，每个试验的参考数据用其余各试验的第一阶段（留一法，不用再选上面的参考数据）</label>
+        <label class="check"><input id="cmpRefOthers" type="checkbox"> 多个试验一起评价时，每个试验的参考数据取自其余各试验（留一法，不用再选上面的参考数据）</label>
+        <label for="cmpRefOthersPart">取其余各试验的哪一段数据</label><select id="cmpRefOthersPart"><option value="p1">其余各试验的第一阶段（样本内）</option><option value="oos">其余各试验第一阶段之后、第一个故障之前的正常数据（样本外，论文用的）</option></select>
+        <p class="small" id="cmpRefOthersHelp">第一阶段的行已经用来估计那个试验的均值和协方差，按它们自己的估计标准化后会显得特别“规矩”，用它校准的控制限偏紧，实际误报往往比目标多。第一阶段之后、故障之前的正常数据没有参与任何估计，按那个试验第一阶段的估计标准化后，带着估计误差和之后的慢变化，和监控时遇到的新数据一样，所以更接近“没见过的数据”。选这一项时请填第一阶段行数，并且要比各试验的第一个故障早。</p>
       </div>
       <label for="cmpBatchDs">一起评价的其他试验（可多选，可不选；同样的列、标签和设置逐个评价再合计）</label><select id="cmpBatchDs" multiple size="4"></select>
       <div class="row">

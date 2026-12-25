@@ -480,9 +480,12 @@ def _reference_library(req: Dict[str, Any], ds: Any, cols: List[str], lab_col: s
     if len(ids) > MAX_REF_DATASETS:
         raise InputError(f"参考数据集最多 {MAX_REF_DATASETS} 份", field="reference")
     std = ref.get("standardize", "own") or "own"
-    if std not in ("own", "current"):
-        raise InputError("参考数据的标准化须为 own（各段用自己的均值和协方差）或 current（用本数据第一阶段的）",
-                         field="reference")
+    if std not in ("own", "current", "own_phase1"):
+        raise InputError("参考数据的标准化须为 own（各段用自己的均值和协方差）、current（用本数据第一阶段的）"
+                         "或 own_phase1（每份参考数据用它自己第一阶段的）", field="reference")
+    std_by = ref.get("std_rows_by") if isinstance(ref.get("std_rows_by"), dict) else {}
+    if std == "own_phase1" and not std_by and ref.get("std_rows") in (None, "", []):
+        raise InputError("参考数据按各自第一阶段标准化：请给出每份参考数据的第一阶段行范围（std_rows_by）", field="reference")
     normal_only = ref.get("normal_only", True) is not False
     p = len(cols)
     need = max(10, 2 * p + 2)
@@ -492,9 +495,10 @@ def _reference_library(req: Dict[str, Any], ds: Any, cols: List[str], lab_col: s
     pieces_std: List[np.ndarray] = []
     units: List[Dict[str, Any]] = []
     overlap = 0
+    dmap = _batch_map(req)
     for did in ids:
         try:
-            d = STORE.get(did)
+            d = dmap.get(did) or STORE.get(did)
         except DataError as e:
             raise InputError(f"参考数据：{e}", field="reference")
         for c in cols:
@@ -517,6 +521,30 @@ def _reference_library(req: Dict[str, Any], ds: Any, cols: List[str], lab_col: s
         if same and rng_txt in (None, "", []):
             raise InputError("参考数据里选了正在评价的这份数据：请填参考用的行范围（例如另一段无故障的记录），"
                              "不能拿评价用的行自己校准自己", field="reference")
+        phase_std = None
+        if std == "own_phase1":
+            ps = std_by.get(did, ref.get("std_rows"))
+            if ps in (None, "", []):
+                raise InputError(f"参考数据「{d.name}」：请给出它的第一阶段行范围（用来标准化）", field="reference")
+            psel = np.zeros(d.rows, dtype=bool)
+            for a, b in _parse_ranges(ps, d.rows, f"参考数据「{d.name}」的第一阶段"):
+                psel[a - 1:b] = True
+            psel &= ok
+            P1 = Xd[psel]
+            if P1.shape[0] >= need:
+                m_ = P1.mean(axis=0)
+                if p == 1:
+                    s_ = P1[:, 0].std(ddof=1)
+                    if not s_ > 0:
+                        raise InputError(f"参考数据「{d.name}」第一阶段的「{cols[0]}」没有波动", field="reference")
+                    phase_std = (Xd - m_) / s_
+                else:
+                    try:
+                        L_ = np.linalg.cholesky(np.cov(P1, rowvar=False))
+                    except np.linalg.LinAlgError:
+                        raise InputError(f"参考数据「{d.name}」第一阶段的协方差矩阵不可逆（有的列不变或完全相关）",
+                                         field="reference")
+                    phase_std = np.linalg.solve(L_, (Xd - m_).T).T
         for a, b in _parse_ranges(rng_txt, d.rows, f"参考数据「{d.name}」"):
             sel = np.zeros(d.rows, dtype=bool)
             sel[a - 1:b] = True
@@ -530,7 +558,13 @@ def _reference_library(req: Dict[str, Any], ds: Any, cols: List[str], lab_col: s
             S = None
             if p > 1 and std == "current" and std_cur is not None:
                 S = (Xd - std_cur[0]) / std_cur[1]   # 与本数据第一阶段的标准化完全一样，逐元素算
-            if std == "own":
+            if std == "own_phase1":
+                # 样本外：参考行（例如另一试验第一阶段之后、故障之前的正常数据）按那份数据自己的第一阶段的均值和协方差
+                # 标准化（与那个试验监控时用的估计相同），所以参考数据里保留了“第一阶段估计 → 之后的数据”之间的偏差
+                if phase_std is None:
+                    raise InputError(f"参考数据「{d.name}」的第一阶段正常行太少（至少 {need} 行）", field="reference")
+                W = phase_std
+            elif std == "own":
                 m_ = rows.mean(axis=0)
                 if p == 1:
                     s_ = rows[:, 0].std(ddof=1)
@@ -659,14 +693,22 @@ def _calib_note(calib: str, phase1: int, target: float, block: float, rows: List
     if calib == "reference":
         ds_z = "、".join(f"「{d}」" for d in refl["datasets"][:6]) + (f" 等 {len(refl['datasets'])} 份" if len(refl["datasets"]) > 6 else "")
         ds_e = ", ".join(refl["datasets"][:6]) + (f" and {len(refl['datasets']) - 6} more" if len(refl["datasets"]) > 6 else "")
-        own = refl["standardize"] == "own"
+        stdm = refl["standardize"]
+        std_z = {"own": "每份参考数据按它自己的均值和协方差标准化，",
+                 "own_phase1": "每份参考数据按它自己第一阶段的均值和协方差标准化（和那份数据监控时用的估计相同，"
+                               "所以保留了第一阶段估计和之后数据之间的偏差），",
+                 "current": "参考数据按本数据第一阶段的均值和协方差标准化，"}[stdm]
+        std_e = {"own": "each standardized by its own mean and covariance, ",
+                 "own_phase1": "each standardized by the mean and covariance of its own phase I (the estimates that run is "
+                               "monitored with, so the gap between phase I estimates and later data is kept), ",
+                 "current": "standardized by this dataset's phase I mean and covariance, "}[stdm]
         zh = (f"控制限按样本外参考数据重抽样校准：参考数据来自{ds_z}，共 {refl['rows']} 行正常数据（{refl['n_pieces']} 段连续记录），"
-              + ("每份参考数据按它自己的均值和协方差标准化，" if own else "参考数据按本数据第一阶段的均值和协方差标准化，")
+              + std_z
               + f"再按平均块长 {block:g} 做平稳自助法（块只在一段记录内接着取，保住段内的自相关）；"
               "机器学习图用本数据第一阶段训练，按参考数据上的异常分校准。")
         en = (f"Limits are calibrated by resampling out-of-sample reference data: {refl['rows']} normal rows "
               f"({refl['n_pieces']} continuous records) from {ds_e}, "
-              + ("each standardized by its own mean and covariance, " if own else "standardized by this dataset's phase I mean and covariance, ")
+              + std_e
               + f"then a stationary bootstrap with mean block length {block:g} (blocks stay inside one record, keeping its autocorrelation); "
               "machine-learning charts are trained on this dataset's phase I and calibrated on their scores on the reference data.")
         if refl.get("overlap"):
@@ -779,8 +821,16 @@ def _segments(lab: np.ndarray) -> List[List[int]]:
     return seg
 
 
+def _batch_map(req: Dict[str, Any]) -> Dict[str, Any]:
+    """labeled_batch 交给 labeled 的“编号 → 数据集”（含没放进内存、直接从“我的数据集”读出来的试验）。
+    只认 Python 里传进来的 Dataset 对象，网页发来的 JSON 里不可能有。"""
+    from .store import Dataset
+    m = req.get("_dsmap")
+    return {k: v for k, v in m.items() if isinstance(v, Dataset)} if isinstance(m, dict) else {}
+
+
 def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
-    ds = _dataset(req)
+    ds = _batch_map(req).get(req.get("dataset")) or _dataset(req)
     cols = req.get("columns") or []
     if isinstance(cols, str):
         cols = [cols]
@@ -1050,7 +1100,8 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                       "phase1": int(phase1), "charts": [c.to_dict() for c in charts], "target_arl0": target,
                       "calibration": calib, "block": block, "seed": seed, "drift": drift,
                       **({"reference": {k: v for k, v in req["reference"].items()
-                                        if k in ("datasets", "dataset", "rows", "rows_by", "standardize", "normal_only")}}
+                                        if k in ("datasets", "dataset", "rows", "rows_by", "standardize", "normal_only",
+                                                 "std_rows", "std_rows_by")}}
                          if refl is not None else {}),
                       **({"restart_phase2": True} if monitor_restart else {})}}
     out["interpretation"] = interpret.compare(out)
@@ -1058,6 +1109,8 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
 
 
 MAX_BATCH = 60
+MISSED_DELAY = 1e7          # 漏检在排名和配对检验里当作的延迟：比任何可能的延迟都大（数据最多 MAX_ROWS 行）
+EXACT_MAX_N = 60            # 配对检验的非零差值不超过这么多个时用精确分布，再多用正态近似
 
 
 def _first_fault_row(d: Any, lab_col: str, normal: Optional[str]) -> Optional[int]:
@@ -1073,10 +1126,150 @@ def _first_fault_row(d: Any, lab_col: str, normal: Optional[str]) -> Optional[in
     return int(hit[0]) if hit.size else None
 
 
+def _trial_rows(d: Any, cols: List[str], lab_col: str, normal: Optional[str], phase1: Optional[int]) -> Optional[Tuple[int, int]]:
+    """一个试验在原始行号（从 1 数）里的第一阶段终点和第一个故障之前的行数，与 labeled() 的取法相同：
+    先去掉监控列有缺失、标签为空的行，第一阶段 = 前 phase1 个剩下的行（空着 = 到第一个故障为止）。
+    返回 (第一阶段最后一行, 第一个故障之前的行数)；这份数据缺列、没有故障或第一阶段到了故障里面时返回 None。"""
+    if lab_col not in d.columns or any(c not in d.columns or not d.is_numeric(c) for c in cols):
+        return None
+    X = np.column_stack([np.asarray(d.numeric(c), dtype=float) for c in cols])
+    if d.is_numeric(lab_col) and normal is None:
+        raw = [None if not math.isfinite(v) else float(v) for v in d.numeric(lab_col)]
+    else:
+        raw = [None if v in (None, "") else v for v in d.text(lab_col)]
+    try:
+        lv = _label_vector(raw, normal)
+    except InputError:
+        return None
+    kept = np.flatnonzero(~np.isnan(X).any(axis=1) & (lv >= 0))
+    lk = lv[kept]
+    if not (lk == 1).any():
+        return None
+    f = int(np.argmax(lk == 1))
+    m = f if phase1 is None else int(phase1)
+    if m < 1 or m > f:
+        return None
+    return int(kept[m - 1]) + 1, int(kept[f])
+
+
+def _midranks(v: np.ndarray) -> np.ndarray:
+    """从 1 数的名次，同值取平均名次。"""
+    v = np.asarray(v, dtype=float)
+    o = np.argsort(v, kind="mergesort")
+    r = np.empty(v.size)
+    s = v[o]
+    i = 0
+    while i < v.size:
+        j = i
+        while j + 1 < v.size and s[j + 1] == s[i]:
+            j += 1
+        r[o[i:j + 1]] = (i + j) / 2.0 + 1.0
+        i = j + 1
+    return r
+
+
+def wilcoxon_signed_rank(diff: Sequence[float]) -> Dict[str, Any]:
+    """配对差值的 Wilcoxon 符号秩检验（双侧）。差为 0 的对去掉（Wilcoxon 的做法），|差| 同值取平均名次。
+    非零差值不超过 EXACT_MAX_N 个时 p 值按精确的条件分布算：在“差的符号随机”的原假设下，把每个名次的正负号逐一翻转，
+    枚举 2ⁿ 种组合的正秩和分布（按名次的 2 倍做整数动态规划）；没有同值时就是经典的精确分布。
+    更多时用正态近似（同值校正，不加连续性校正）。另给正态近似的 p 供对照。"""
+    d = np.asarray([x for x in diff if x != 0], dtype=float)
+    n = int(d.size)
+    out: Dict[str, Any] = {"n": n, "w_plus": None, "w_minus": None, "p": 1.0, "p_normal": 1.0, "method": "none", "ties": False}
+    if n == 0:
+        return out
+    r = _midranks(np.abs(d))
+    wp, wm = float(r[d > 0].sum()), float(r[d < 0].sum())
+    _, cnt = np.unique(np.abs(d), return_counts=True)
+    ties = bool((cnt > 1).any())
+    var = n * (n + 1) * (2 * n + 1) / 24.0 - float((cnt ** 3 - cnt).sum()) / 48.0
+    t = min(wp, wm)
+    p_norm = 1.0 if var <= 0 else min(1.0, math.erfc(abs(t - n * (n + 1) / 4.0) / math.sqrt(var) / math.sqrt(2.0)))
+    out.update({"w_plus": _r(wp), "w_minus": _r(wm), "p_normal": _r(p_norm, 8), "ties": ties})
+    if n <= EXACT_MAX_N:
+        r2 = np.rint(2 * r).astype(np.int64)
+        tot = int(r2.sum())
+        f = np.zeros(tot + 1)
+        f[0] = 1.0
+        for k in r2:                    # 每个名次的符号各一半概率为正
+            g = 0.5 * f
+            g[k:] += 0.5 * f[:tot + 1 - k]
+            f = g
+        k_obs = int(np.rint(2 * t))
+        p = min(1.0, 2.0 * float(f[:k_obs + 1].sum()))
+        out.update({"p": _r(p, 8), "method": "exact"})
+    else:
+        out.update({"p": _r(p_norm, 8), "method": "normal"})
+    return out
+
+
+def _holm(ps: List[float]) -> List[float]:
+    """Holm 逐步校正（控制族错误率）：按 p 从小到大，第 i 个乘以 (m − i + 1)，再取前面的最大值，不超过 1。"""
+    m = len(ps)
+    order = sorted(range(m), key=lambda i: ps[i])
+    adj, run = [0.0] * m, 0.0
+    for j, i in enumerate(order):
+        run = max(run, min(1.0, (m - j) * ps[i]))
+        adj[i] = run
+    return adj
+
+
+def _batch_ranks_pairs(trials: List[Dict[str, Any]], n_charts: int) -> Tuple[List[Optional[float]], List[Dict[str, Any]], int]:
+    """平均排名和两两配对检验（与 SKAB 案例脚本 05_summarize.py、10_drift_diag_summary.py 的做法相同）。
+    排名：每段故障里按检出延迟给各图排名（漏检排在最后、同名次取平均），同一试验的几段先平均，再对试验取平均。
+    配对：每两张图按故障段逐段配对比较延迟，漏检当作很大的延迟，做 Wilcoxon 符号秩检验，再做 Holm 校正。
+    只用所有图都有结果的试验。返回（各图平均排名、配对表、参与的试验数）。"""
+    ok = [t for t in trials if "error" not in t and len(t["results"]) == n_charts]
+    if not ok or n_charts < 2:
+        return [None] * n_charts, [], len(ok)
+    rank_sum = np.zeros(n_charts)
+    seg_d: List[List[Optional[int]]] = [[] for _ in range(n_charts)]
+    used = 0
+    for t in ok:
+        ns = min(len(x["seg_delays"]) for x in t["results"])
+        if ns == 0:
+            for x in t["results"]:
+                x["rank"] = None
+            continue
+        tr = np.zeros(n_charts)
+        for j in range(ns):
+            v = [t["results"][c]["seg_delays"][j] for c in range(n_charts)]
+            tr += _midranks(np.array([MISSED_DELAY if dv is None else dv for dv in v], dtype=float))
+            for c in range(n_charts):
+                seg_d[c].append(v[c])
+        tr /= ns
+        for c in range(n_charts):
+            t["results"][c]["rank"] = _r(tr[c])
+        rank_sum += tr
+        used += 1
+    ranks = [_r(v / used) if used else None for v in rank_sum]
+    pairs = []
+    for a in range(n_charts):
+        for b in range(a + 1, n_charts):
+            da = np.array([MISSED_DELAY if v is None else v for v in seg_d[a]], dtype=float)
+            db = np.array([MISSED_DELAY if v is None else v for v in seg_d[b]], dtype=float)
+            both = np.array([x is not None and y is not None for x, y in zip(seg_d[a], seg_d[b])], dtype=bool)
+            diff = db - da                         # > 0：A 更快
+            w = wilcoxon_signed_rank(diff)
+            pairs.append({"a": a, "b": b, "n_segments": int(diff.size), "a_faster": int((diff > 0).sum()),
+                          "b_faster": int((diff < 0).sum()), "same": int((diff == 0).sum()),
+                          "only_a": int(sum(1 for x, y in zip(seg_d[a], seg_d[b]) if x is not None and y is None)),
+                          "only_b": int(sum(1 for x, y in zip(seg_d[a], seg_d[b]) if x is None and y is not None)),
+                          "median_diff_both": _r(float(np.median(diff[both]))) if both.any() else None,
+                          "n_nonzero": w["n"], "w_plus": w["w_plus"], "w_minus": w["w_minus"], "p": w["p"],
+                          "p_normal": w["p_normal"], "method": w["method"], "ties": w["ties"]})
+    for pr, ph in zip(pairs, _holm([pr["p"] for pr in pairs])):
+        pr["p_holm"] = _r(ph, 8)
+    return ranks, pairs, used
+
+
 def labeled_batch(req: Dict[str, Any]) -> Dict[str, Any]:
     """多个试验一起做（G6）：同样的列、标签、控制图和校准设置，逐个试验评价，再按控制图合计。
-    reference.others = True 时每个试验的在控参考库取其余各试验的第一阶段（留一法：自己的数据不进自己的校准），
-    这就是 SKAB 案例脚本的主方案。"""
+    reference.others：每个试验的在控参考数据取自其余各试验（留一法：自己的数据不进自己的校准）。
+      "p1"（或 True，旧的写法）= 其余各试验的第一阶段（样本内：这些行在那些试验里已经用来估计参数）；
+      "oos" = 其余各试验第一阶段之后、第一个故障之前的正常数据，按各自第一阶段的均值和协方差标准化（样本外，
+      SKAB 案例脚本的主方案：common.py 的 W2，02_evaluate.py 的 LIBS = ("oos", "p1")）。
+    合计里另给平均排名和两两配对检验（_batch_ranks_pairs）。"""
     from .api import STORE, DataError
     ids = [req.get("dataset")] + [i for i in (req.get("batch") or {}).get("datasets", []) if i != req.get("dataset")]
     ids = list(dict.fromkeys(i for i in ids if i))
@@ -1085,36 +1278,69 @@ def labeled_batch(req: Dict[str, Any]) -> Dict[str, Any]:
     if len(ids) > MAX_BATCH:
         raise InputError(f"一次最多一起评价 {MAX_BATCH} 份数据", field="batch")
     dss = []
+    from . import library
     for i in ids:
         try:
-            dss.append(STORE.get(i))
+            # “我的数据集”里的编号（lib_…）：直接从库里读，不放进内存仓库（内存里最多同时放 30 份，试验可以更多）
+            dss.append(library.read_entry(i) if isinstance(i, str) and i.startswith("lib_") else STORE.get(i))
         except DataError as e:
             raise InputError(f"一起评价的数据：{e}", field="batch")
+    # 同一份数据既按内存编号又按库编号选了两次时只算一次
+    seen_ids, uniq = set(), []
+    for d in dss:
+        if d.id not in seen_ids:
+            seen_ids.add(d.id); uniq.append(d)
+    dss = uniq
+    if len(dss) < 2:
+        raise InputError("一起评价至少要两份数据（当前数据 + 至少一个其他试验）", field="batch")
+    dsmap = {d.id: d for d in dss}
     ref = req.get("reference") if isinstance(req.get("reference"), dict) else None
-    others = bool(ref and ref.get("others"))
+    others_raw = ref.get("others") if ref else None
+    others = {True: "p1", "p1": "p1", "oos": "oos"}.get(others_raw) if others_raw not in (None, False, "") else None
+    if others_raw not in (None, False, "") and others is None:
+        raise InputError("“参考数据取自其余各试验”须为 p1（其余试验的第一阶段）或 oos（其余试验第一阶段之后、故障之前的正常数据）",
+                         field="reference")
     if others and req.get("calibration") != "reference":
-        raise InputError("“用其余试验的第一阶段做参考”要和“用样本外参考数据重抽样”校准一起用", field="reference")
+        raise InputError("“参考数据取自其余各试验”要和“用样本外参考数据重抽样”校准一起用", field="reference")
     normal = req.get("normal")
     normal = None if normal in (None, "") else str(normal)
     p1_fixed = req.get("phase1") not in (None, "")
+    if others == "oos" and not p1_fixed:
+        raise InputError("参考数据取“其余各试验第一阶段之后、故障之前的正常数据”时，请填第一阶段行数（要比各试验的第一个故障早），"
+                         "空着的话第一阶段一直到故障为止，故障之前就没有留出的正常数据了", field="phase1")
+    p1n = _num(req, "phase1", 0, 2, MAX_ROWS, int) if p1_fixed else None
+    cols = req.get("columns") or []
+    cols = [cols] if isinstance(cols, str) else cols
+    bounds = {}
+    if others:
+        bounds = {o.id: _trial_rows(o, cols if isinstance(cols, list) else [], req.get("label"), normal, p1n) for o in dss}
     trials, agg = [], {}
     for k, d in enumerate(dss):
         jobctl.check()
         jobctl.report(k / len(dss), f"第 {k + 1}/{len(dss)} 个试验：{d.name}")
-        one = {kk: v for kk, v in req.items() if kk not in ("batch",)}
+        one = {kk: v for kk, v in req.items() if kk not in ("batch", "_dsmap")}
         one["dataset"] = d.id
+        one["_dsmap"] = dsmap
         if others:
-            rows_by = {}
+            rows_by, std_by = {}, {}
             for o in dss:
-                if o.id == d.id:
+                if o.id == d.id or bounds.get(o.id) is None:
                     continue
-                m = int(req["phase1"]) if p1_fixed else _first_fault_row(o, req.get("label"), normal)
-                if m:
-                    rows_by[o.id] = f"1-{min(m, o.rows)}"
+                e1, ff = bounds[o.id]
+                if others == "p1":
+                    rows_by[o.id] = f"1-{e1}"
+                elif ff > e1:
+                    rows_by[o.id], std_by[o.id] = f"{e1 + 1}-{ff}", f"1-{e1}"
             if not rows_by:
-                raise InputError("其余试验里找不到故障之前的正常段（标签列里没有故障，或第一行就是故障）", field="reference")
-            one["reference"] = {**{kk: v for kk, v in ref.items() if kk not in ("others", "datasets", "rows")},
-                                "datasets": list(rows_by), "rows_by": rows_by}
+                trials.append({"dataset": d.name, "error": "其余试验里找不到可用的参考数据（标签列里没有故障，或第一阶段之后马上就是故障）"})
+                continue
+            rr = {kk: v for kk, v in ref.items() if kk not in ("others", "datasets", "rows", "rows_by", "std_rows", "std_rows_by")}
+            if others == "oos":
+                rr["standardize"] = "own_phase1"
+                rr["std_rows_by"] = std_by
+            elif rr.get("standardize") == "own_phase1":
+                rr["standardize"] = "own"
+            one["reference"] = {**rr, "datasets": list(rows_by), "rows_by": rows_by}
         try:
             with jobctl.scope(k / len(dss), (k + 1) / len(dss)):
                 r = labeled(one)
@@ -1122,16 +1348,19 @@ def labeled_batch(req: Dict[str, Any]) -> Dict[str, Any]:
             trials.append({"dataset": d.name, "error": str(e)})
             continue
         trials.append({"dataset": d.name, "phase1": r["phase1"], "n_segments": r["n_segments"], "first_fault_row": r["first_fault_row"],
+                       **({"reference_rows": r["reference"]["rows"]} if r.get("reference") else {}),
                        "results": [{k2: x.get(k2) for k2 in ("name", "display", "display_en", "h", "calibration_arl0",
                                                                "calibration_status", "segments_detected", "n_segments",
                                                                "mean_delay", "false_alarms_pre", "n_ic_pre", "false_alarms_post",
-                                                               "n_ic_post")} | {"delays": [sg["delay"] for sg in x["segments"] if sg["detected"]]}
+                                                               "n_ic_post")}
+                                   | {"delays": [sg["delay"] for sg in x["segments"] if sg["detected"]],
+                                      "seg_delays": [sg["delay"] if sg["detected"] else None for sg in x["segments"]]}
                                    for x in r["results"]]})
-        for x in r["results"]:
-            a = agg.setdefault(x["name"], {"name": x["name"], "display": x.get("display"), "display_en": x.get("display_en"),
-                                           "trials": 0, "segments_detected": 0, "n_segments": 0, "delays": [],
-                                           "false_alarms_pre": 0, "n_ic_pre": 0, "false_alarms_post": 0, "n_ic_post": 0,
-                                           "off_target": 0, "hs": []})
+        for ci, x in enumerate(r["results"]):
+            a = agg.setdefault(ci, {"name": x["name"], "display": x.get("display"), "display_en": x.get("display_en"),
+                                    "trials": 0, "segments_detected": 0, "n_segments": 0, "delays": [],
+                                    "false_alarms_pre": 0, "n_ic_pre": 0, "false_alarms_post": 0, "n_ic_post": 0,
+                                    "off_target": 0, "hs": []})
             a["trials"] += 1
             for k2 in ("segments_detected", "n_segments", "false_alarms_pre", "n_ic_pre", "false_alarms_post", "n_ic_post"):
                 a[k2] += int(x.get(k2) or 0)
@@ -1142,7 +1371,8 @@ def labeled_batch(req: Dict[str, Any]) -> Dict[str, Any]:
     if not ok:
         raise InputError("所有试验都没有完成：" + "；".join(f"{t['dataset']}：{t['error']}" for t in trials))
     rows = []
-    for a in agg.values():
+    for ci in sorted(agg):
+        a = agg[ci]
         dl = np.asarray(a.pop("delays"), dtype=float)
         hs = a.pop("hs")
         a.update({"mean_delay": _r(dl.mean()) if dl.size else None, "median_delay": _r(np.median(dl)) if dl.size else None,
@@ -1152,10 +1382,18 @@ def labeled_batch(req: Dict[str, Any]) -> Dict[str, Any]:
                   "false_alarm_rate_post": _r(a["false_alarms_post"] / a["n_ic_post"]) if a["n_ic_post"] else None,
                   "h_median": _r(np.median(hs))})
         rows.append(a)
+    ranks, pairs, n_ranked = _batch_ranks_pairs(trials, len(rows))
+    for a, rk in zip(rows, ranks):
+        a["mean_rank"] = rk
+    for pr in pairs:
+        pr["name_a"], pr["name_b"] = rows[pr["a"]]["name"], rows[pr["b"]]["name"]
     out = {"mode": "labeled_batch", "datasets": [d.name for d in dss], "n_trials": len(dss), "n_done": len(ok),
            "columns": req.get("columns"), "label": req.get("label"), "calibration": req.get("calibration", "simulated"),
            "reference_others": others, "target_arl0": req.get("target_arl0") or 370, "results": rows, "trials": trials,
-           "config": {k: v for k, v in req.items() if k not in ("batch",)} | {"datasets": ids}}
+           "pairs": pairs, "n_ranked": n_ranked, "missed_delay": MISSED_DELAY,
+           "drift": _drift_option(req, cols) if isinstance(cols, list) and cols and req.get("drift") else None,
+           "restart_phase2": bool(req.get("restart_phase2")), "block": req.get("block"),
+           "config": {k: v for k, v in req.items() if k not in ("batch", "_dsmap")} | {"datasets": [d.id for d in dss]}}
     out["interpretation"] = interpret.compare_batch(out)
     return out
 
