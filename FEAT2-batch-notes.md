@@ -22,4 +22,10 @@
 
 ## 测试记录
 
-见交回报告。`tests_e2e/SELECT.txt` 只在 `claude/acceptance-feat2-batch` 上，本分支没有。
+- 全量单元测试（本机，单线程，临时 SPC_LAB_HOME / HOME，36308104）：2334 个，全部通过，跳过 17 个（含要 scipy 的 `test_against_scipy`，本机没装 scipy）。
+- 新文件 `tests/test_feat2_batch.py`：24 个（本机跳过 1 个要 scipy 的）。
+- GitHub `tests`（pytest，装了 scipy）在 db38f42 上：ubuntu、windows 的 4 个任务通过；macOS 的任务交回时还在排队。
+- 真实浏览器（e2e 运行 164，150f34b，`SELECT.txt` 只选 `test_feat2_batch.py` 和 `test_feat1_more.py::test_batch_of_runs_totals`）：3 个用例全部通过
+  （6 片各跑一遍，18/18；浏览器控制台没有报错）。第一次运行（160）有 1 个用例有问题：出结果后设置栏自动收起，用例直接点“下载对比表 CSV”找不到按钮；
+  改用例（先点“改设置”），界面没改。
+- `tests_e2e/SELECT.txt` 只在 `claude/acceptance-feat2-batch` 上，本分支没有。
