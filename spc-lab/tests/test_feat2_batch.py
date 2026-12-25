@@ -373,6 +373,27 @@ class BatchRankIntegrationTests(_Clean):
         self.assertIn("Slow-drift", " ".join(t for _, t in r["interpretation"]["en"]["checks"]))
 
 
+class DriftNoteTests(_Clean):
+    def test_reference_ml_drift_note_says_reference_scores(self):
+        rng = np.random.default_rng(3)
+        def mv(name, n, fault=None):
+            x = rng.standard_normal((n, 2))
+            lab = np.zeros(n)
+            if fault:
+                lab[fault[0]:fault[1]] = 1; x[fault[0]:fault[1]] += 4
+            return _add(name, [("a", x[:, 0]), ("b", x[:, 1]), ("fault", lab)])
+        d = mv("漂移评价", 600, (450, 500))
+        ref = mv("漂移参考", 1500)
+        r = compare.compare_api({"mode": "labeled", "dataset": d.id, "columns": ["a", "b"], "label": "fault", "phase1": 300,
+                                 "charts": [{"type": "library", "method": "knn", "params": {"k": 5, "n_train": 100}}], "n_cal": 300,
+                                 "calibration": "reference", "reference": {"datasets": [ref.id]},
+                                 "drift": {"columns": ["a"], "time_constant": 100, "guard": 10, "clip": 3}})
+        z = r["calibration_note"]["zh"]
+        self.assertIn("参考数据上的异常分", z)
+        self.assertNotIn("留出第一阶段行", z)
+        self.assertIn("reference data without the baseline", r["calibration_note"]["en"])
+
+
 class UiWiringTests(unittest.TestCase):
     def test_controls_and_render(self):
         html = (STATIC / "index.html").read_text("utf-8")

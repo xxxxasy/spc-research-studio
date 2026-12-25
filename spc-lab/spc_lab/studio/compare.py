@@ -774,7 +774,8 @@ def calibration_status(cal: Dict[str, Any], target: float, horizon: int) -> str:
     return "off_target"
 
 
-def _drift_note(note: Dict[str, str], drift: Optional[Dict[str, Any]], rows: List[Dict[str, Any]]) -> Dict[str, str]:
+def _drift_note(note: Dict[str, str], drift: Optional[Dict[str, Any]], rows: List[Dict[str, Any]],
+                calib: str = "empirical") -> Dict[str, str]:
     if drift is None:
         return note
     cs = "、".join(drift["columns"])
@@ -786,7 +787,12 @@ def _drift_note(note: Dict[str, str], drift: Optional[Dict[str, Any]], rows: Lis
           f"{drift['clip']:g} phase I SDs) and the charts monitor deviations from it; calibration paths go through the same "
           "baseline. Choose a time constant much longer than faults take to develop and much shorter than the drift, or "
           "slowly developing faults are absorbed as drift.")
-    if any(r.get("ml_holdout_rows") for r in rows):
+    if any(r.get("ml_holdout_rows") for r in rows) and calib == "reference":
+        zh += ("机器学习图的控制限按参考数据上的异常分校准，参考数据没有经过慢基线：参考数据里有慢漂移时，"
+               "机器学习图的控制限会比经过基线的偏高、误报偏少。")
+        en += (" Machine-learning charts are calibrated on anomaly scores of the reference data without the baseline: if the "
+               "reference data drift slowly, their limits come out higher (fewer false alarms) than with the baseline.")
+    elif any(r.get("ml_holdout_rows") for r in rows):
         zh += "机器学习图的控制限按留出第一阶段行的异常分校准，没有经过慢基线（第一阶段里基线不动，影响很小）。"
         en += (" Machine-learning charts are calibrated on anomaly scores of held-out phase I rows without the baseline "
                "(the baseline does not move within phase I, so the effect is small).")
@@ -1082,7 +1088,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     out = {"mode": "labeled", "dataset": ds.name, "columns": cols, "label": lab_col, "n_rows": int(n),
            "dropped": dropped, "phase1": int(phase1), "target_arl0": target, "calibration": calib,
            "block": block if calib in ("empirical", "reference") else None,
-           "calibration_note": _drift_note(_calib_note(calib, phase1, target, block, rows, refl), drift, rows),
+           "calibration_note": _drift_note(_calib_note(calib, phase1, target, block, rows, refl), drift, rows, calib),
            "reference": _ref_summary(refl), "restart_phase2": monitor_restart,
            "first_fault_row": int(idx_orig[first_fault]) if first_fault < n else None,
            "n_ic_pre": int(ic_pre.size), "n_ic_post": int(ic_post.size),
