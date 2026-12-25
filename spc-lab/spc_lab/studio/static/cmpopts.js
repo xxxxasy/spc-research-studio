@@ -196,12 +196,13 @@ function cmpCsOn() { return $("cmpProc") && $("cmpProc").value === "causal" && $
 function cmpCsSummary() {
   if (!cmpCsOn()) return;
   const cols = cmpSel($("cmpCsCols"));
+  const roots = [$("cmpCsRoot").value, ...(typeof cmpCsExtraRoots === "function" ? cmpCsExtraRoots($("cmpCsRoot").value) : [])].filter(Boolean);
   const b = base(), title = c => { const m = (typeof METHODS !== "undefined" ? METHODS : []).find(q => q.key === c.method); return m ? pickLang(m, "title") : c.method; };
   const names = b.charts.map(c => c.type === "library" ? title(c) : (c.type === "ewma" ? `EWMA λ=${c.lam ?? c.lambda}` : c.type === "cusum" ? `CUSUM k=${c.k}` : "Shewhart"));
   $("cmpCharts").textContent = zhEn(
-    `参与对比的控制图（来自“模拟”页）：${names.join("、") || "（没有）"}；过程：因果模型，监控 ${cols.join("、") || "（没选）"}，故障加在 ${$("cmpCsRoot").value || "（没选）"} 上，目标 ARL₀ = ${b.target_arl0}。`
+    `参与对比的控制图（来自“模拟”页）：${names.join("、") || "（没有）"}；过程：因果模型，监控 ${cols.join("、") || "（没选）"}，故障加在 ${roots.join("、") || "（没选）"} 上，目标 ARL₀ = ${b.target_arl0}。`
       + (cols.length > 1 ? "监控多个变量时请在“模拟”页选多元控制图。" : ""),
-    `Charts (from the Simulation page): ${names.join(", ") || "(none)"}; process: causal model monitoring ${cols.join(", ") || "(none)"}, fault on ${$("cmpCsRoot").value || "(none)"}, target ARL₀ = ${b.target_arl0}.`
+    `Charts (from the Simulation page): ${names.join(", ") || "(none)"}; process: causal model monitoring ${cols.join(", ") || "(none)"}, fault on ${roots.join(", ") || "(none)"}, target ARL₀ = ${b.target_arl0}.`
       + (cols.length > 1 ? " With several variables, choose multivariate charts on the Simulation page." : ""));
 }
 
@@ -222,7 +223,8 @@ function cmpCausalRequest(deltas) {
   if (!root) cmpBad("请选择故障加在哪个变量上", "Choose the variable the fault is applied to", "cmpCsRoot");
   const b = base(true); delete b.process;
   const [n_cal, n_val, n_oc] = { fast: [2000, 2000, 1000], ...SIZES }[$("cmpPrec").value];
-  const fault = { type: $("cmpCsType").value, root, mode: $("cmpCsMode").value, tau: numReq("cmpCsTau"), deltas };
+  const more = typeof cmpCsExtraRoots === "function" ? cmpCsExtraRoots(root) : [];   // 再选的根因（cmploc.js）
+  const fault = { type: $("cmpCsType").value, root: more.length ? [root, ...more] : root, mode: $("cmpCsMode").value, tau: numReq("cmpCsTau"), deltas };
   if (["drift", "cyclic"].includes(fault.type)) fault.period = numReq("cmpCsPeriod");
   return { mode: "simulation", ...b, causal: { text: CMP_CS.text, columns: cols }, fault, n_cal, n_val, n_oc,
            window: numReq("cmpWindow"), n_loc: numReq("cmpNLoc"), loc_method: $("cmpLocMethod").value };

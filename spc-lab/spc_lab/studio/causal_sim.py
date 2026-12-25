@@ -34,10 +34,11 @@ from ..engine.process import ProcessSpec
 from ..engine.simulate import PURPOSE, judge_ic, make_rng
 from . import interpret
 from .api import LIMITS, InputError, _charts, _num, obj_field
-from .compare import (LOC_PURPOSE, MAX_LOC_HORIZON, MAX_LOC_PATHS, _calibrate_draws, _chart_kind, _paired, _r,
-                      _rl_metrics, _state_factory, localize)
+from .compare import (LOC_PURPOSE, MAX_LOC_HORIZON, MAX_LOC_PATHS, _calibrate_draws, _chart_kind, _loc_after_failed,
+                      _loc_method, _loc_resolve, _paired, _r, _rl_metrics, _state_factory, loc_cell)
 
 MAX_VARS = 20
+MAX_ROOTS = 10            # 与 engine/causal.parse_faults 一次最多 10 个故障一致
 FAULT_EN = {"mean_shift": "mean shift", "variance_scale": "variance inflation", "drift": "gradual drift",
             "cyclic": "cyclic disturbance", "spike": "random spikes"}
 
@@ -86,20 +87,27 @@ def _run_lengths(factory, draw, M, h: float, n: int, horizon: int, univariate: b
     return RunLengths(rl, ev, horizon, tau)
 
 
-def _first_alarms(factory, draw, M, h: float, n: int, length: int, univariate: bool, tau: int):
-    """定位用：n 条路径各跑 length 期，记下标准化后的整段观测和 τ 之后的第一次报警（没有为 None）。"""
+def _alarms_on(factory, Z: np.ndarray, M, h: float, univariate: bool, tau: int):
+    """定位用：控制图在已生成的 n 条路径 Z（(length, n, p)，白化空间）上运行，返回每条路径 τ 之后的第一次报警
+    （没有为 0），以及 τ 之前已经误报的路径（这些路径不用于定位，与 CED 同一口径）。"""
+    length, n, _ = Z.shape
     cs = factory(n)
-    draw.start(n)
     first = np.zeros(n, dtype=np.int64)
-    Z = np.empty((length, n, draw.L.shape[0]))
+    early = np.zeros(n, dtype=bool)
     for t in range(1, length + 1):
-        z = draw(n)
-        Z[t - 1] = z
-        x = z if M is None else z @ M.T
+        if t % 200 == 0:
+            jobctl.check()
+        x = Z[t - 1] if M is None else Z[t - 1] @ M.T
         st = np.asarray(cs.update(x[:, 0] if univariate else x, t), dtype=float)
-        new = (first == 0) & ~(st <= h) & (t >= tau)
-        first[new] = t
-    return Z, first
+        hit = ~(st <= h)
+        if t < tau:
+            early |= hit
+        else:
+            new = (first == 0) & hit & ~early
+            first[new] = t
+            if np.all((first > 0) | early):
+                break
+    return first, early
 
 
 def _model_from(c: Dict[str, Any]) -> causal.Model:
@@ -137,8 +145,12 @@ def causal_simulation(req: Dict[str, Any]) -> Dict[str, Any]:
     if ftype not in causal.FAULT_TYPES:
         raise InputError("因果模型过程的故障类型须为：均值偏移、方差放大、渐进漂移、周期扰动、随机尖峰之一", field="fault")
     root = fault_req.get("root")
-    if not isinstance(root, str) or root not in m.index:
+    roots = list(dict.fromkeys(root)) if isinstance(root, list) else [root]
+    if not roots or not all(isinstance(r, str) and r in m.index for r in roots):
         raise InputError("请选择故障加在哪个变量上（根因变量）", field="fault")
+    if len(roots) > MAX_ROOTS:
+        raise InputError(f"根因变量最多 {MAX_ROOTS} 个", field="fault")
+    root_txt = "、".join(roots)
     deltas = fault_req.get("deltas", [0.5, 1.0])
     if not isinstance(deltas, list) or not 1 <= len(deltas) <= LIMITS["deltas"]:
         raise InputError(f"偏移量须为 1–{LIMITS['deltas']} 个数字")
@@ -149,20 +161,17 @@ def causal_simulation(req: Dict[str, Any]) -> Dict[str, Any]:
     for d in deltas:
         try:
             fl = causal.parse_faults({**{k: fault_req[k] for k in ("mode", "period", "prob") if k in fault_req},
-                                      "type": ftype, "root": root, "delta": d, "tau": tau}, m, horizon)
+                                      "type": ftype, "root": roots, "delta": d, "tau": tau}, m, horizon)
         except CausalError as e:
             raise InputError(f"故障设置：{e}", field="fault")
-        faults.append(fl[0])
-    fmode = faults[0]["mode"]
+        faults.append(fl)                    # 几个根因：同一类型、δ、τ 同时加在每个根因上
+    fmode = faults[0][0]["mode"]
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     n_cal = _num(req, "n_cal", 2000, 200, LIMITS["n_cal"], int)
     n_val = _num(req, "n_val", 2000, 200, LIMITS["n_val"], int)
     n_oc = _num(req, "n_oc", 1000, 100, LIMITS["n_oc"], int)
     window = _num(req, "window", 10, 1, 10000, int)
     n_loc = _num(req, "n_loc", 100, 0, MAX_LOC_PATHS, int) if p > 1 else 0
-    loc_method = req.get("loc_method", "conditional")
-    if loc_method not in ("conditional", "marginal"):
-        raise InputError("定位方法须为 conditional 或 marginal")
 
     jobctl.report(0.0, "估计因果模型在控时的均值和协方差")
     try:
@@ -183,10 +192,11 @@ def causal_simulation(req: Dict[str, Any]) -> Dict[str, Any]:
 
     process = ProcessSpec(dim=p) if p > 1 else ProcessSpec()
     charts = _charts(req, process)
+    loc_method = _loc_method(req, len(charts))
 
     from .phase1_api import _display, display_names
     rows, oc_raw, failed, ok_idx = [], [], [], []
-    hs = []
+    hs, facs = [], []
     for ci, chart in enumerate(charts):
         jobctl.check()
         jobctl.report((ci + 0.05) / max(len(charts), 1), f"第 {ci + 1}/{len(charts)} 张图：{_display(chart)}")
@@ -210,12 +220,13 @@ def causal_simulation(req: Dict[str, Any]) -> Dict[str, Any]:
         for fi, f in enumerate(faults):
             jobctl.check()
             # 成对设计：同一 δ 下所有图用同一批随机路径（随机流与图无关）
-            odraw = _WhiteDraw(SemBatch(m, cols, make_rng(seed, PURPOSE["oc"], fi), [f], burn), mu, L)
+            odraw = _WhiteDraw(SemBatch(m, cols, make_rng(seed, PURPOSE["oc"], fi), f, burn), mu, L)
             r = _run_lengths(factory, odraw, Mi, h, n_oc, horizon, p == 1, tau)
             raws.append(r)
-            oc.append({"delta": f["delta"], **_rl_metrics(r, window)})
+            oc.append({"delta": f[0]["delta"], **_rl_metrics(r, window)})
         oc_raw.append(raws)
         hs.append(h)
+        facs.append(factory)
         ok_idx.append(ci)
         rows.append({"name": chart.label(), **display_names(chart), "h": _r(h), "arl0": _r(ics["restricted_mean"]),
                      "arl0_mcse": _r(ics["mcse"]), "arl0_ratio": _r(ics["restricted_mean"] / target), "status": status,
@@ -240,12 +251,12 @@ def causal_simulation(req: Dict[str, Any]) -> Dict[str, Any]:
                 rows[ci]["oc"][fi]["unranked"] = True
             if ci != b and cmp_ is not None and not cmp_["significant"]:
                 ties.append(rows[ci]["name"])
-        best.append({"delta": f["delta"], "best": rows[b]["name"] if b is not None else None, "ties": ties})
+        best.append({"delta": f[0]["delta"], "best": rows[b]["name"] if b is not None else None, "ties": ties})
 
     loc = None
     if n_loc and p > 1:
-        loc = _localization(m, cols, charts, hs, faults, mu, L, M, R1, train, process, seed, n_loc, loc_method,
-                            horizon, burn, tau, root)
+        loc = _localization(m, cols, charts, hs, faults, mu, L, M, R1, facs, seed, n_loc,
+                            _loc_after_failed(loc_method, ok_idx), horizon, burn, tau, roots, rows)
 
     kind_zh = "动态" if m.kind == "dynamic" else "静态"
     label = f"因果模型（{len(m.names)} 个变量，{kind_zh}）：监控 {'、'.join(cols)}"
@@ -253,83 +264,113 @@ def causal_simulation(req: Dict[str, Any]) -> Dict[str, Any]:
            "target_arl0": target, "window": window, "metric": key, "results": rows, "best": best,
            "localization": loc, "failed": failed,
            "sizes": {"n_cal": n_cal, "n_val": n_val, "n_oc": n_oc, "n_loc": n_loc}, "seed": seed, "shift_dir": None,
-           "causal": {"variables": m.names, "columns": cols, "root": root, "fault_mode": fmode, "kind": m.kind,
-                      "root_monitored": root in cols, "descendants": sorted(m.descendants(root), key=m.names.index),
+           "causal": {"variables": m.names, "columns": cols, "root": roots[0] if len(roots) == 1 else roots, "roots": roots,
+                      "fault_mode": fmode, "kind": m.kind, "root_monitored": all(r in cols for r in roots),
+                      "roots_monitored": [r for r in roots if r in cols],
+                      "descendants": sorted(set().union(*(m.descendants(r) for r in roots)), key=m.names.index),
                       "in_control": {"n_points": mom["n_points"], "mean": [_r(v) for v in mu], "sd": [_r(v) for v in sd]},
                       "warnings": list(dict.fromkeys(m.warnings)), "text": m.text(), "burn_in": burn},
            "config": {"causal": {"text": m.text(), "columns": cols, "burn_in": burn},
                       "charts": [ch.to_dict() for ch in charts],
-                      "fault": {"type": ftype, "root": root, "mode": fmode, "deltas": [f["delta"] for f in faults],
-                                "tau": tau, "period": faults[0]["period"], "prob": faults[0]["prob"]},
+                      "fault": {"type": ftype, "root": root if isinstance(root, str) else roots, "mode": fmode,
+                                "deltas": [f[0]["delta"] for f in faults], "tau": tau, "period": faults[0][0]["period"],
+                                "prob": faults[0][0]["prob"]},
                       "target_arl0": target, "seed": seed, "window": window}}
     out["interpretation"] = interpret.compare(out)
     _causal_notes(out)
     return out
 
 
-def _localization(m, cols, charts, hs, faults, mu, L, M, R1, train, process, seed, n_loc, method, horizon, burn,
-                  tau, root):
-    """n_loc 条路径上各图在故障后的第一次报警，用报警前各变量的 EWMA 判断是哪个变量出了问题；
-    判到根因变量算对（传播到下游的变量不算对）。根因变量没有被监控时没有“对”的答案，只给判为各变量的次数。"""
+def _localization(m, cols, charts, hs, faults, mu, L, M, R1, facs, seed, n_loc, method, horizon, burn, tau, roots,
+                  rows):
+    """n_loc 条路径上各图在故障后的第一次报警（故障前已误报的路径不计）；所有定位方法（条件排序、边际排序、
+    每张神经网络图的变量贡献）在同一报警时刻、同一段数据上给变量排序。判到根因变量算对（传播到下游的变量不算对；
+    有几个根因时判到其中任何一个算对）。根因变量都没有被监控时没有“对”的答案，只给判为各变量的次数。"""
+    from . import locrank
     p = len(cols)
     corr_inv = np.linalg.inv(R1)
-    sd = np.sqrt(np.diag(L @ L.T))
     length = tau - 1 + min(MAX_LOC_HORIZON, horizon)
-    true = cols.index(root) if root in cols else None
+    true = [cols.index(r) for r in roots if r in cols] or None
+    libs = {}
+    for ci, chart in enumerate(charts):
+        if _chart_kind(chart) == "ml":
+            lib = facs[ci](1).lib                  # 与检出评价同一个训练好的网络（标准化空间）
+            if locrank.net_supported(lib):
+                libs[ci] = lib
+    meta = locrank.method_list(rows, libs)
+    main = _loc_resolve(method, meta)
     res = []
     for fi, f in enumerate(faults):
-        hits = np.zeros(len(charts), dtype=int)
-        alarmed = np.zeros(len(charts), dtype=int)
-        counts = np.zeros((len(charts), p), dtype=int)
+        jobctl.check()
+        # 所有图用同一批路径（随机流只与 δ 有关）
+        draw = _WhiteDraw(SemBatch(m, cols, make_rng(seed, LOC_PURPOSE, fi), f, burn), mu, L)
+        draw.start(n_loc)
+        Z = np.empty((length, n_loc, p))
+        for t in range(length):
+            Z[t] = draw(n_loc)
+        events, early = [], []
         for ci, chart in enumerate(charts):
-            jobctl.check()
-            kind = _chart_kind(chart)
-            use_std = kind != "plain"
-            factory = _state_factory(chart, process, kind, R1, train if kind == "ml" else None)
-            draw = _WhiteDraw(SemBatch(m, cols, make_rng(seed, LOC_PURPOSE, fi), [f], burn), mu, L)
-            Z, first = _first_alarms(factory, draw, M if use_std else None, hs[ci], n_loc, length, False, tau)
-            Xs = Z @ M.T                       # 标准化空间（各变量除以在控标准差）
-            for k in np.flatnonzero(first):
-                j = localize(Xs[:, k, :], int(first[k]), corr_inv, method)
-                alarmed[ci] += 1
-                counts[ci, j] += 1
-                hits[ci] += true is not None and j == true
-        res.append({"delta": f["delta"], "charts": [
-            {"alarmed": int(alarmed[ci]),
-             "accuracy": _r(hits[ci] / alarmed[ci]) if alarmed[ci] and true is not None else None,
-             "accuracy_se": _r(math.sqrt((hits[ci] / alarmed[ci]) * (1 - hits[ci] / alarmed[ci]) / alarmed[ci]))
-             if alarmed[ci] and true is not None else None,
-             "picked": [int(v) for v in counts[ci]]} for ci in range(len(charts))]})
-    return {"method": method, "true_vars": [true + 1] if true is not None else [], "true_names": [root] if true is not None else [],
-            "variables": cols, "n_paths": n_loc, "trivial": False, "by_delta": res,
-            "note": "每条路径取故障后的第一次报警，用报警前各变量的 EWMA（λ=0.2）判断；判到根因变量算对"}
+            use_std = _chart_kind(chart) != "plain"
+            first, ea = _alarms_on(facs[ci], Z, M if use_std else None, hs[ci], False, tau)
+            early.append(int(ea.sum()))
+            events += [(ci, int(k), int(first[k]), true) for k in np.flatnonzero(first)]
+        Xs = Z @ M.T                       # 标准化空间（各变量除以在控标准差）
+        t_end = max([e[2] for e in events] + [1])
+        nets = {f"net:{ci}": locrank.NetContrib(lib) for ci, lib in libs.items()}
+        rk = locrank.rank_paths(Xs[:t_end], events, corr_inv, nets, len(charts), check=jobctl.check)
+        res.append({"delta": f[0]["delta"], "charts": [loc_cell(rk["tallies"][ci], main, {"false_alarm_before_tau": early[ci]})
+                                                        for ci in range(len(charts))]})
+        del Z, Xs
+    return {"method": main, "methods": meta, "true_vars": [j + 1 for j in true] if true else [],
+            "true_names": [cols[j] for j in true] if true else [], "variables": cols, "n_paths": n_loc, "trivial": False,
+            "by_delta": res, "top_k": locrank.TOPK,
+            "note": "每条路径取故障后的第一次报警（故障前已误报的路径不计），所有定位方法在同一时刻、同一段数据上排序；判到根因变量算对"}
 
 
 def _causal_notes(out: Dict[str, Any]) -> None:
     """因果模型过程的说明加进解读的“检查”和“注意”（中英文）。"""
     it, cz = out["interpretation"], out["causal"]
     f = out["config"]["fault"]
+    roots = cz["roots"]
+    rz, re_ = "、".join(roots), ", ".join(roots)
     mode_z = "沿方程传播到下游变量" if f["mode"] == "propagate" else "只改这个变量的观测值（传感器故障，不传播）"
     mode_e = "propagating through the equations to downstream variables" if f["mode"] == "propagate" else \
         "changing only this variable's observations (sensor fault, no propagation)"
+    if len(roots) > 1:
+        mode_z = mode_z.replace("这个变量", "这些变量")
+        mode_e = mode_e.replace("this variable's", "these variables'")
     fz = causal.FAULT_NAMES.get(f["type"], f["type"])
+    both_z = "同时" if len(roots) > 1 else ""
     chk_z = (f"过程是因果数据设计的结构方程模型（{'动态' if cz['kind'] == 'dynamic' else '静态'}，变量 {'、'.join(cz['variables'])}），"
-             f"监控 {'、'.join(cz['columns'])}；故障「{fz}」加在 {f['root']} 上，{mode_z}，δ 以 {f['root']} 的噪声标准差为单位；"
+             f"监控 {'、'.join(cz['columns'])}；故障「{fz}」{both_z}加在 {rz} 上，{mode_z}，δ 以{'各根因' if len(roots) > 1 else ' ' + rz + ' '}的噪声标准差为单位；"
              f"在控均值和协方差由 {cz['in_control']['n_points']} 个在控模拟点估计")
     chk_e = (f"The process is the causal-design structural equation model ({cz['kind']}, variables {', '.join(cz['variables'])}), "
-             f"monitoring {', '.join(cz['columns'])}; the fault “{FAULT_EN.get(f['type'], f['type'])}” is applied to {f['root']}, "
-             f"{mode_e}, with δ in units of {f['root']}'s noise SD; the in-control mean and covariance are estimated from "
+             f"monitoring {', '.join(cz['columns'])}; the fault “{FAULT_EN.get(f['type'], f['type'])}” is applied to {re_}"
+             f"{' at the same time' if len(roots) > 1 else ''}, "
+             f"{mode_e}, with δ in units of {'each root cause' if len(roots) > 1 else re_}'s noise SD; the in-control mean and covariance are estimated from "
              f"{cz['in_control']['n_points']} simulated in-control points")
     it["zh"]["checks"].insert(0, [None, chk_z])
     it["en"]["checks"].insert(0, [None, chk_e])
-    if not cz["root_monitored"]:
-        it["zh"]["cautions"].append(f"根因变量 {f['root']} 没有被监控：控制图只能从下游变量看到故障，定位准确率没有“判对”的答案。")
-        it["en"]["cautions"].append(f"The root-cause variable {f['root']} is not monitored: charts only see the fault through downstream "
+    miss = [r for r in roots if r not in cz["columns"]]
+    if miss and len(miss) == len(roots):
+        it["zh"]["cautions"].append(f"根因变量 {'、'.join(miss)} 没有被监控：控制图只能从下游变量看到故障，定位准确率没有“判对”的答案。")
+        it["en"]["cautions"].append(f"The root-cause variable {', '.join(miss)} is not monitored: charts only see the fault through downstream "
                                     "variables, and localization has no correct answer.")
+    elif miss:
+        it["zh"]["cautions"].append(f"根因变量 {'、'.join(miss)} 没有被监控：定位只能判到被监控的根因 {'、'.join(cz['roots_monitored'])}。")
+        it["en"]["cautions"].append(f"The root cause {', '.join(miss)} is not monitored: localization can only pick the monitored root cause "
+                                    f"{', '.join(cz['roots_monitored'])}.")
     loc = out.get("localization")
     if loc and loc.get("true_names"):
-        it["zh"]["checks"].append([None, f"定位判到根因变量 {f['root']} 才算对；故障传播到的下游变量（{'、'.join(v for v in cz['descendants'] if v != f['root']) or '无'}）不算对"])
-        it["en"]["checks"].append([None, f"Localization counts as correct only when it picks the root cause {f['root']}; downstream variables the fault reaches ({', '.join(v for v in cz['descendants'] if v != f['root']) or 'none'}) do not count"])
+        tn = loc["true_names"]
+        down_z = "、".join(v for v in cz["descendants"] if v not in roots) or "无"
+        down_e = ", ".join(v for v in cz["descendants"] if v not in roots) or "none"
+        if len(tn) > 1:
+            it["zh"]["checks"].append([None, f"定位判到根因变量 {'、'.join(tn)} 中的任何一个算对（前三位：前三名里有根因算对）；故障传播到的下游变量（{down_z}）不算对"])
+            it["en"]["checks"].append([None, f"Localization counts as correct when it picks any of the root causes {', '.join(tn)} (top three: a root cause among the first three); downstream variables the fault reaches ({down_e}) do not count"])
+        else:
+            it["zh"]["checks"].append([None, f"定位判到根因变量 {tn[0]} 才算对；故障传播到的下游变量（{down_z}）不算对"])
+            it["en"]["checks"].append([None, f"Localization counts as correct only when it picks the root cause {tn[0]}; downstream variables the fault reaches ({down_e}) do not count"])
     for w in cz["warnings"]:
         it["zh"]["cautions"].append("因果模型：" + w)
         it["en"]["cautions"].append("Causal model: " + w)

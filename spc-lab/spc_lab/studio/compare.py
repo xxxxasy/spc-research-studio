@@ -176,13 +176,11 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
     n_oc = _num(req, "n_oc", 1000, 100, LIMITS["n_oc"], int)
     window = _num(req, "window", 10, 1, 10000, int)
     n_loc = _num(req, "n_loc", 100, 0, MAX_LOC_PATHS, int) if process.dim > 1 else 0
-    loc_method = req.get("loc_method", "conditional")
-    if loc_method not in ("conditional", "marginal"):
-        raise InputError("定位方法须为 conditional 或 marginal")
+    loc_method = _loc_method(req, len(charts))
     horizon = int(max(20 * target, 2000))
 
     from .phase1_api import _display, display_names
-    rows, oc_raw, failed, ok_charts = [], [], [], []
+    rows, oc_raw, failed, ok_charts, ok_orig = [], [], [], [], []
     hs_raw = []
     for ci, chart in enumerate(charts):
         jobctl.check()
@@ -194,6 +192,7 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
                            "info": getattr(e, "info", None)})
             continue
         ok_charts.append(chart)
+        ok_orig.append(ci)
         h = cal["h"]
         hs_raw.append(h)
         ic = simulate_run_lengths(process, chart, h, n_val, horizon, make_rng(seed, ci, PURPOSE["validation"]))
@@ -246,7 +245,8 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
 
     loc = None
     if n_loc and process.dim > 1:
-        loc = _sim_localization(process, charts, [r["h"] for r in rows], faults, seed, n_loc, loc_method, horizon)
+        loc = _sim_localization(process, charts, [r["h"] for r in rows], faults, seed, n_loc,
+                                _loc_after_failed(loc_method, ok_orig), horizon, rows)
 
     out = {"mode": "simulation", "process": process.label(), "dim": process.dim, "fault_type": ftype, "tau": tau,
            "target_arl0": target, "window": window, "metric": key, "results": rows, "best": best,
@@ -262,37 +262,88 @@ def simulation(req: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+def _loc_method(req: Dict[str, Any], n_charts: int) -> str:
+    from . import locrank
+    try:
+        return locrank.parse_method(req.get("loc_method", "conditional"), n_charts)
+    except ValueError as e:
+        raise InputError(str(e), field="loc_method")
+
+
+def _loc_resolve(method: str, meta: Sequence[Dict[str, Any]]) -> str:
+    from . import locrank
+    try:
+        return locrank.resolve_method(method, [m["key"] for m in meta])
+    except ValueError as e:
+        raise InputError(str(e), field="loc_method")
+
+
+def _loc_after_failed(method: str, ok_orig: Sequence[int]) -> str:
+    """network:N 指的是请求里的第 N 张图；有图没有完成时换成完成的图里的位置。"""
+    if not method.startswith("net:"):
+        return method
+    i = int(method[4:])
+    if i not in ok_orig:
+        raise InputError("用来做“网络变量贡献”定位的那张图没有完成，不能用它定位", field="loc_method")
+    return f"net:{list(ok_orig).index(i)}"
+
+
+def loc_cell(tallies: Dict[str, Any], main: str, extra: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """一张报警图的定位结果：主方法（loc_method）的首位 / 前三位正确率和各变量排第一、进前三的次数，
+    以及所有定位方法在同一批报警上的首位 / 前三位正确率（by_method）。"""
+    tl = {m: t.out() for m, t in tallies.items()}
+    mt = tl[main]
+    return {"alarmed": mt["n"], "accuracy": mt["top1"], "accuracy_se": mt["top1_se"], "top3": mt["top3"],
+            "top3_se": mt["top3_se"], "picked": mt["picked"], "picked_top3": mt["picked_top3"], **(extra or {}),
+            "by_method": {m: {k: v[k] for k in ("n", "checked", "top1", "top1_se", "top3", "top3_se")} for m, v in tl.items()}}
+
+
 def _sim_localization(process: ProcessSpec, charts: Sequence[ChartSpec], hs: Sequence[float],
-                      faults: Sequence[FaultSpec], seed: int, n_loc: int, method: str, horizon: int):
-    """在 n_loc 条模拟路径上，取各控制图在故障后的第一次报警，判断偏移的变量，统计判对的比例。"""
+                      faults: Sequence[FaultSpec], seed: int, n_loc: int, method: str, horizon: int,
+                      rows: Sequence[Dict[str, Any]]):
+    """在 n_loc 条模拟路径上，取各控制图在故障后的第一次报警（故障前已误报的路径不计，与 CED 同一口径），
+    所有定位方法在同一报警时刻、同一段数据上给变量排序，统计首位和前三位判对的比例。"""
+    from . import locrank
     sigma_inv = np.linalg.inv(process.covariance())
-    true_set = {0} if process.shift_dir == "first" else set(range(process.dim))
+    true_set = [0] if process.shift_dir == "first" else list(range(process.dim))
     length_cap = min(MAX_LOC_HORIZON, horizon)
+    libs = {}
+    for ci, chart in enumerate(charts):           # 能按变量拆分的神经网络图：用和对比时同一个训练好的网络
+        if _chart_kind(chart) == "ml":
+            lib = ChartState(chart, 1, process).lib
+            if locrank.net_supported(lib):
+                libs[ci] = lib
+    meta = locrank.method_list(rows, libs)
+    main = _loc_resolve(method, meta)
     res = []
     for fi, fault in enumerate(faults):
         length = fault.tau - 1 + length_cap
-        hits = np.zeros(len(charts), dtype=int)
-        alarmed = np.zeros(len(charts), dtype=int)
-        counts = np.zeros((len(charts), process.dim), dtype=int)
+        paths, events, early = [], [], np.zeros(len(charts), dtype=int)
         for k in range(n_loc):
+            jobctl.check()
             x = simulate_path(process, length, int(make_rng(seed, LOC_PURPOSE, fi, k).integers(2**31 - 1)), fault)
+            t_need = 0
             for ci, chart in enumerate(charts):
-                st = chart_on_path(chart, x, hs[ci], process)
-                first = next((a for a in st["alarms"] if a >= fault.tau), None)
-                if first is None:
+                al = chart_on_path(chart, x, hs[ci], process)["alarms"]
+                if not al:
                     continue
-                j = localize(x, first, sigma_inv, method)
-                alarmed[ci] += 1
-                counts[ci, j] += 1
-                hits[ci] += j in true_set
-        res.append({"delta": fault.delta, "charts": [
-            {"alarmed": int(alarmed[ci]), "accuracy": _r(hits[ci] / alarmed[ci]) if alarmed[ci] else None,
-             "accuracy_se": _r(math.sqrt((hits[ci] / alarmed[ci]) * (1 - hits[ci] / alarmed[ci]) / alarmed[ci]))
-             if alarmed[ci] else None,
-             "picked": [int(c) for c in counts[ci]]} for ci in range(len(charts))]})
-    return {"method": method, "true_vars": sorted(int(v) + 1 for v in true_set), "n_paths": n_loc,
-            "trivial": process.shift_dir == "all", "by_delta": res,
-            "note": "每条路径取故障后的第一次报警，用报警前各变量的 EWMA（λ=0.2）判断是哪个变量偏移"}
+                if al[0] < fault.tau:
+                    early[ci] += 1
+                    continue
+                events.append((ci, k, al[0], true_set))
+                t_need = max(t_need, al[0])
+            paths.append(x[:t_need])
+        X = np.zeros((max([len(x) for x in paths] + [1]), n_loc, process.dim))
+        for k, x in enumerate(paths):
+            X[:len(x), k] = x
+        nets = {f"net:{ci}": locrank.NetContrib(lib) for ci, lib in libs.items()}
+        rk = locrank.rank_paths(X, events, sigma_inv, nets, len(charts), check=jobctl.check)
+        res.append({"delta": fault.delta, "charts": [loc_cell(rk["tallies"][ci], main, {"false_alarm_before_tau": int(early[ci])})
+                                                     for ci in range(len(charts))]})
+    return {"method": main, "methods": meta, "true_vars": [v + 1 for v in true_set], "n_paths": n_loc,
+            "trivial": process.shift_dir == "all", "by_delta": res, "top_k": locrank.TOPK,
+            "note": "每条路径取故障后的第一次报警（故障前已误报的路径不计），所有定位方法在同一时刻、同一段数据上排序："
+                    "条件排序、边际排序用报警前各变量的 EWMA（λ=0.2），网络变量贡献对网络按变量拆开的统计量做同样的 EWMA"}
 
 
 # ====================================================================== 带标签的真实数据
@@ -866,7 +917,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     monitor_restart = bool(req.get("restart_phase2"))
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     n_cal = _num(req, "n_cal", 2000, 200, LIMITS["n_cal"], int)
-    loc_method = req.get("loc_method", "conditional")
+    loc_method = _loc_method(req, len(charts))
     cause_col = req.get("cause_column") or None
     causes = None
     if cause_col:
@@ -901,7 +952,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         M, R1 = None, None
 
     from .phase1_api import _display, display_names
-    rows, stats_out = [], []
+    rows, stats_out, loc_libs, loc_segs = [], [], {}, []
     for ci, chart in enumerate(charts):
         jobctl.check()
         jobctl.report(ci / max(len(charts), 1), f"第 {ci + 1}/{len(charts)} 张图：{_display(chart)}")
@@ -974,21 +1025,10 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
             seg_rows.append({"start": int(idx_orig[a]), "end": int(idx_orig[b]), "length": b - a + 1,
                              "detected": bool(hit.size), "delay": int(hit[0] + 1) if hit.size else None})
         det = [s for s in seg_rows if s["detected"]]
-        loc = None
-        if p > 1 and det:
-            right, total, picked = 0, 0, [0] * p
-            for (a, b), s in zip(segs, seg_rows):
-                if not s["detected"]:
-                    continue
-                t_alarm = a + s["delay"]
-                j = localize(xc, t_alarm, sigma_inv, loc_method)
-                picked[j] += 1
-                if causes is not None:
-                    truth = causes[t_alarm - 1]
-                    if truth:
-                        total += 1
-                        right += truth == cols[j]
-            loc = {"picked": picked, "checked": total, "accuracy": _r(right / total) if total else None}
+        loc = None                       # 定位在所有图都跑完之后统一做（网络变量贡献要用到所有神经网络图）
+        loc_segs.append(seg_rows)
+        if kind == "ml":
+            loc_libs[ci] = factory(1).lib
         n_det, n_hit = len(det), int(alarm[oc_idx].sum()) if oc_idx.size else 0
         delays = [s["delay"] for s in det]
         rnd = lambda ci_: [_r(ci_[0]), _r(ci_[1])] if ci_ else None
@@ -1025,6 +1065,8 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                           "stat": [_r(min(v, 1e9), 5) for v in st["stat"][::stride]],
                           "alarms": [int(i) for i in np.flatnonzero(alarm)][:2000]})
 
+    loc_meta = _labeled_localization(rows, loc_segs, segs, loc_libs, xc, x_std, sigma_inv, causes, cols, loc_method) \
+        if p > 1 else None
     lag1 = None
     if phase1 > 10:
         z1 = Z[:phase1, 0]
@@ -1040,7 +1082,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
            "has_ml": any(c.type == "library" and c.library_chart().family == "ml" for c in charts),
            "segments": [[int(idx_orig[a]), int(idx_orig[b])] for a, b in segs][:200],
            "labels_stride": [int(v) for v in lab[::max(1, n // 2000)]],
-           "results": rows, "stats": stats_out, "cause_column": cause_col, "drift": drift,
+           "results": rows, "stats": stats_out, "cause_column": cause_col, "drift": drift, "loc_methods": loc_meta,
            "ci_note": {"zh": "95% 区间：误报率与故障点检出率用 Wilson 区间，故障段检出率用 Clopper–Pearson 精确区间，"
                              "平均延迟按故障段自助重抽样（2000 次）。相邻点的报警并不独立，点级区间偏窄，只作参考。",
                        "en": "95% intervals: Wilson for false-alarm and fault-point rates, Clopper–Pearson for the segment "
@@ -1055,6 +1097,47 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                       **({"restart_phase2": True} if monitor_restart else {})}}
     out["interpretation"] = interpret.compare(out)
     return out
+
+
+def cause_set(text: Any, cols: Sequence[str]) -> Optional[List[int]]:
+    """故障变量列的一格 → 根因在监控列里的下标（可写几个，用逗号、顿号、分号或空格分开，例如因果数据设计生成的“F,T”）；
+    空格子返回 None（这段没有可核对的真值）；写了但都不是监控列时返回 []（判到哪个变量都不算对）。"""
+    import re
+    names = [v for v in re.split(r"[,，、;；\s]+", str(text or "").strip()) if v]
+    if not names:
+        return None
+    return sorted({cols.index(v) for v in names if v in cols})
+
+
+def _labeled_localization(rows, seg_rows, segs, libs, xc, x_std, sigma_inv, causes, cols, method):
+    """带标签数据：每张图在每段故障里的第一次报警处，所有定位方法在同一时刻、同一段数据上排序
+    （条件 / 边际排序的 EWMA 从第 1 行开始，与 localize 相同）；有故障变量列时统计首位、前三位判对的比例。"""
+    from . import locrank
+    libs = {ci: lib for ci, lib in libs.items() if locrank.net_supported(lib)}
+    meta = locrank.method_list(rows, libs)
+    main = _loc_resolve(method, meta)
+    events, where = [], []
+    for ci, row in enumerate(rows):
+        for si, ((a, _b), sg) in enumerate(zip(segs, seg_rows[ci])):
+            if sg["detected"]:
+                t_alarm = a + sg["delay"]
+                truth = cause_set(causes[t_alarm - 1], cols) if causes is not None else None
+                if causes is not None:
+                    sg["loc_truth"] = causes[t_alarm - 1] or ""
+                events.append((ci, 0, t_alarm, truth))
+                where.append((ci, si))
+    nets = {f"net:{ci}": locrank.NetContrib(lib) for ci, lib in libs.items()}
+    rk = locrank.rank_paths(xc[:, None, :], events, sigma_inv, nets, len(rows), X_net=x_std[:, None, :], check=jobctl.check)
+    for (ci, si), top in zip(where, rk["tops"]):
+        sg = seg_rows[ci][si]
+        sg["loc_top3"] = [cols[j] for j in top[main]]
+        sg["loc_by_method"] = {m: [cols[j] for j in v] for m, v in top.items()}
+    for ci, row in enumerate(rows):
+        if any(sg["detected"] for sg in seg_rows[ci]):
+            c = loc_cell(rk["tallies"][ci], main)
+            row["localization"] = {"picked": c["picked"], "picked_top3": c["picked_top3"], "checked": c["by_method"][main]["checked"],
+                                   "accuracy": c["accuracy"], "top3": c["top3"], "method": main, "by_method": c["by_method"]}
+    return {"method": main, "methods": meta, "top_k": locrank.TOPK}
 
 
 MAX_BATCH = 60
