@@ -128,6 +128,7 @@ async function dockSend() {
     if (r.stopped && !input.value) input.value = text;
     if (r.note) pending.append(el("div", { class: "note" }, r.note));
     if (r.steps && r.steps.length && typeof renderSteps === "function") pending.append(renderSteps(r.steps));
+    if (r.usage && typeof aiTurnUsage === "function") pending.append(aiTurnUsage(r.usage));
     aiDeleteShow(r.pending_deletes, pending);   // AI 提出的删除请求：确认框只弹在提问的这一边
     if (r.datasets && typeof setDatasets === "function") setDatasets(r.datasets);
     if (typeof AI_STATUS !== "undefined" && AI_STATUS) AI_STATUS.history = r.history;
@@ -135,6 +136,7 @@ async function dockSend() {
       const mirror = addBubble("ai", reply);
       if (r.note) mirror.append(el("div", { class: "note" }, r.note));
       if (r.steps && r.steps.length && typeof renderSteps === "function") mirror.append(renderSteps(r.steps));
+      if (r.usage && typeof aiTurnUsage === "function") mirror.append(aiTurnUsage(r.usage));
     }
   } catch (e) {
     pending.className = "bubble ai err"; pending.textContent = e.message;

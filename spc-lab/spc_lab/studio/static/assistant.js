@@ -383,18 +383,37 @@ function prettyJSON(v) {
 function renderSteps(steps) {
   const box = el("div", { class: "steps" });
   box._steps = steps;   // 换语言时照原样重画一遍
-  const bad = steps.filter(s => !s.ok).length, en = typeof LANG !== "undefined" && LANG === "en";
-  box.append(el("p", { class: "stepshead" }, en ? `Called console functions ${steps.length} time(s)` + (bad ? ` (${bad} failed)` : "") + ": open a line to see its input and result"
-    : `调用了 ${steps.length} 次控制台功能` + (bad ? `（其中 ${bad} 次出错）` : "") + "：点开查看输入和计算结果"));
+  const skip = steps.filter(s => s.skipped).length, bad = steps.filter(s => !s.ok).length - skip, en = typeof LANG !== "undefined" && LANG === "en";
+  const extra = en ? [bad ? `${bad} failed` : "", skip ? `${skip} not run (repeated or over the limit)` : ""].filter(Boolean).join(", ")
+    : [bad ? `其中 ${bad} 次出错` : "", skip ? `${skip} 次没执行（重复或超过上限）` : ""].filter(Boolean).join("，");
+  box.append(el("p", { class: "stepshead" }, en ? `Called console functions ${steps.length} time(s)` + (extra ? ` (${extra})` : "") + ": open a line to see its input and result"
+    : `调用了 ${steps.length} 次控制台功能` + (extra ? `（${extra}）` : "") + "：点开查看输入和计算结果"));
   steps.forEach((s, i) => {
     const det = el("details", { class: "step" + (s.ok ? "" : " bad") }), sum = el("summary");
-    sum.append(el("span", { class: "stepno" }, String(i + 1)), el("b", {}, tr(s.title)), el("span", { class: "stepst" }, s.ok ? (en ? "done" : "已算完") : (en ? "failed" : "出错")));
+    const st = s.ok ? (en ? "done" : "已算完") : s.skipped ? (en ? "not run" : "没执行") : (en ? "failed" : "出错");
+    sum.append(el("span", { class: "stepno" }, String(i + 1)), el("b", {}, tr(s.title)), el("span", { class: "stepst" }, st));
     det.append(sum, el("div", { class: "small" }, en ? "Input" : "输入"), el("pre", {}, prettyJSON(s.input)),
       el("div", { class: "small" }, en ? "Result" : "结果"), el("pre", {}, prettyJSON(s.result)));
     box.append(det);
   });
   return box;
 }
+
+// 这一问的用量：请求模型几次（每问上限）、调用功能几次（上限）、输入 / 输出 token（服务没报时写明）
+function aiTurnUsage(u) {
+  const p = el("p", { class: "small aiturnuse" });
+  p._usage = u;
+  const en = typeof LANG !== "undefined" && LANG === "en", n = (v) => Number(v || 0).toLocaleString("en-US");
+  const miss = u.tokens_missing ? (en ? ` (no token count for ${u.tokens_missing} request(s): not reported by the service, failed, or still pending when stopped)`
+    : `（其中 ${u.tokens_missing} 次没拿到 token 数：服务没报、请求出错，或停止时还没回来）`) : "";
+  p.textContent = en
+    ? `This question: ${u.requests} request(s) to the model (limit ${u.max_rounds}), ${u.tool_calls} console function call(s) (limit ${u.max_tool_calls}); input ${n(u.input_tokens)} tokens, output ${n(u.output_tokens)} tokens${miss}.`
+    : `这一问：请求模型 ${u.requests} 次（每问上限 ${u.max_rounds} 次），调用控制台功能 ${u.tool_calls} 次（上限 ${u.max_tool_calls} 次）；输入 ${n(u.input_tokens)} token，输出 ${n(u.output_tokens)} token${miss}。`;
+  return p;
+}
+document.addEventListener("langchange", () => document.querySelectorAll(".aiturnuse").forEach(old => {
+  if (old._usage) old.replaceWith(aiTurnUsage(old._usage));
+}));
 
 document.addEventListener("langchange", () => document.querySelectorAll(".steps").forEach(old => {
   if (!old._steps) return;
@@ -467,6 +486,7 @@ async function sendAi() {
     if (r.stopped && !input.value) input.value = text;
     if (r.note) pending.append(el("div", { class: "note" }, r.note));
     if (r.steps && r.steps.length) pending.append(renderSteps(r.steps));
+    if (r.usage) pending.append(aiTurnUsage(r.usage));
     if (typeof aiDeleteShow === "function") aiDeleteShow(r.pending_deletes, pending);   // 删除请求的确认框（aidock.js）
     if (r.datasets) setDatasets(r.datasets);
     if (AI_STATUS) AI_STATUS.history = r.history;

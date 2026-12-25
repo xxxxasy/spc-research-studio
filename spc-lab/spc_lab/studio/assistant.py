@@ -47,9 +47,16 @@ from .store import STORE
 
 PROVIDERS = P.PROVIDERS
 MAX_MESSAGE = 4000          # 一条提问的字数上限
-MAX_ROUNDS = 8              # 每个问题最多请求模型几次（最后一次不再允许调用工具）
-MAX_TOOL_CALLS = 16         # 每个问题最多调用几次控制台功能
-MAX_HISTORY = 80            # 对话消息上限，超过请开新对话
+# 每个问题的上限。从一句话走完整条流程（加载工具组 → 因果模板 → 造数据（评价用、参考用各一份）→ 数据体检 →
+# 查网络模板 / 控制图库 → 统一校准并比较 → 解释报警 → 报告草稿）约 10 次功能调用；模型每次请求只调一个功能时
+# 要 10 次请求再加 1 次作答。上限按“每一步都可能出错重试一次”留出一倍余量：请求 24 次、功能调用 40 次。
+# 到上限时回答里写明停在哪一步，用户发“继续”接着做（见 chat() 里的 limit 和 CONV.carry）。
+MAX_ROUNDS = 24             # 每个问题最多请求模型几次（最后一次不再允许调用工具）
+MAX_TOOL_CALLS = 40         # 每个问题最多调用几次控制台功能
+MAX_SAME_CALL = 2           # 同一个功能、参数完全相同，一问里最多真的执行几次（再要就不执行，告诉模型用已有结果）
+MAX_FAIL_STREAK = 5         # 连续这么多次调用出错或被判为重复时停下，不再允许调用（防止空转）
+MAX_TURN_RESULT_CHARS = 160000   # 一问里交给模型的功能结果累计字数上限（再多会超出不少模型能读的长度）
+MAX_HISTORY = 160           # 对话消息上限，超过请开新对话（一问走完整条流程约 25 条消息，留出“继续”的余地）
 MAX_RESULT_CHARS = 8000     # 每次工具结果交给模型的字数上限
 HTTP_TIMEOUT = 180
 MAX_RESPONSE = 10 * 1024 * 1024   # AI 服务一次回复最多读这么多字节
@@ -851,16 +858,55 @@ TOOLS: List[Tool] = [
          "n_cal": {"type": "integer"}, "n_val": {"type": "integer"}, "n_oc": {"type": "integer"},
          "window": {"type": "integer"}, "n_loc": {"type": "integer"},
          "dataset": {"type": "string"}, "columns": {"type": "array", "items": {"type": "string"}},
-         "label": {"type": "string"}, "normal": {"type": "string"}, "phase1": {"type": "integer"},
+         "label": {"type": "string"}, "normal": {"type": "string"},
+         "phase1": {"type": "integer", "description": "mode=labeled：第一阶段行数（估计均值、协方差用），不填 = 第一段故障之前的行数"},
          "calibration": {"type": "string", "enum": ["simulated", "empirical", "reference"]}, "cause_column": {"type": "string"},
-         "reference": {"type": "object", "description": "样本外参考数据：datasets、rows、standardize、normal_only"},
-         "block": {"type": "number", "description": "重抽样平均块长（empirical / reference）"},
-         "drift": {"type": "object", "description": "慢漂移补偿：columns、time_constant、guard、clip"},
-         "restart_phase2": {"type": "boolean"},
+         "reference": {"type": "object",
+                       "description": "样本外参考数据校准（只在 calibration=reference 时用）：控制限按这些无故障记录重抽样校准，"
+                                      "评价用的行不参与校准",
+                       "properties": {
+                           "datasets": {"type": "array", "items": {"type": "string"},
+                                        "description": "参考数据集 id（别的试验的无故障记录，1–60 份）；要有和 columns 同名的数值列。"
+                                                       "可以选正在评价的这份，但那样必须给 rows（不能拿评价的行自己校准自己）"},
+                           "rows": {"type": "string",
+                                    "description": "参考用的行范围，从 1 数、含两端，如 \"1-399, 600-900\"；不填 = 每份全部行"},
+                           "rows_by": {"type": "object", "description": "每份参考数据各自的行范围 {数据集 id: \"1-399\"}，优先于 rows"},
+                           "standardize": {"type": "string", "enum": ["own", "current"],
+                                           "description": "own（默认）：每份参考数据按自己的均值和协方差标准化（各试验工况不同时用）；"
+                                                          "current：都按本数据第一阶段的均值和协方差"},
+                           "normal_only": {"type": "boolean",
+                                           "description": "默认 true：参考数据里有同名标签列时只用标为正常的行"},
+                           "others": {"type": "boolean",
+                                      "description": "配 batch 用：每个试验的参考数据用其余各试验的第一阶段（留一法），此时不用给 datasets"}}},
+         "block": {"type": "number",
+                   "description": "重抽样平均块长，单位：行（采样点）。只在 calibration=empirical / reference 时用：平稳自助法每次"
+                                  "接着取的平均行数，保住数据的自相关；1（默认）= 逐行独立抽；上限为可用参考行数的一半。"
+                                  "数据自相关明显时取大于自相关衰减所需的行数，如 10–50"},
+         "drift": {"type": "object",
+                   "description": "慢漂移补偿（只在 mode=labeled 时用，默认不用）：给指定变量加一条只用过去数据的慢基线，控制图看的是"
+                                  "扣掉基线变化后的偏差；用于传感器随热状态等缓慢漂移、第一阶段代表不了的情况",
+                   "properties": {
+                       "columns": {"type": "array", "items": {"type": "string"},
+                                   "description": "要补偿的列，须是 columns 里的数值列（至少 1 个）"},
+                       "time_constant": {"type": "number",
+                                         "description": "慢基线时间常数 T，单位：采样点，2–1000000，默认 300。基线每步按 1/T 跟随；"
+                                                        "要远大于故障形成的时间、远小于漂移的时间尺度，否则缓慢发展的故障会被当成漂移吸收"},
+                       "guard": {"type": "integer",
+                                 "description": "保护期 G，单位：采样点，0–100000，默认 60：基线只用 G 个点以前的数据更新，"
+                                                "故障开始后的前 G 个点不会进入基线"},
+                       "clip": {"type": "number",
+                                "description": "截断 c，单位：第一阶段标准差的倍数，0.5–100，默认 3：一次更新最多按 c 个标准差算，"
+                                               "大偏移只能很慢地进入基线"}},
+                   "required": ["columns"]},
+         "restart_phase2": {"type": "boolean",
+                            "description": "mode=labeled：为 true 时所有图在第一阶段最后一行之后重新开始累积（统计量清零）"},
          "batch": {"type": "object", "description": "多个试验一起做：{datasets: [其他试验的数据集 id…]}，同样设置逐个评价再合计；"
                                                      "配 calibration=reference、reference {others: true} 时每个试验用其余试验的第一阶段校准"},
          "causal": {"type": "object", "description": "因果模型当作过程：text、columns、burn_in"},
-         "loc_method": {"type": "string", "enum": ["conditional", "marginal"]}},
+         "loc_method": {"type": "string", "enum": ["conditional", "marginal"],
+                        "description": "多元时判断报警是哪个变量引起的（定位）：conditional（默认，条件排序）= 每个变量的 EWMA 平滑值"
+                                       "按 (Σ⁻¹z)_j / √(Σ⁻¹)_jj 排序，考虑变量间相关，是“只有第 j 个变量偏移”的最优检验；"
+                                       "marginal（边际排序）= 按 z_j / √Σ_jj 排序，只看各变量自己。取绝对值最大者"}},
       "required": ["mode", "charts"]}, _t_compare),
     ("forecast", "时间序列预测并监控残差。model：regression（trend 取 none、linear 或 quadratic，可选 period 季节）、"
      "arima（p、d、q 填数字或 auto）、holt_winters（seasonal 取 none、add 加法、mul 乘法，period）、gm11 灰色模型。"
@@ -1195,6 +1241,7 @@ def _post(url, headers, body, key, timeout: float = None, s: "Settings" = None):
     """发出一次 AI 请求。给了 s（当时用的设置）时把这次调用的用量记进 ai_usage（只记 token 数等，不记内容）。"""
     demo.guard("ai", AssistantError)   # 在线演示：不代访客联网调用 AI
     t0 = _time.monotonic()
+    _count_sent()
     try:
         r = _transport(url, headers, body, HTTP_TIMEOUT if timeout is None else timeout)
     except _HTTPFail as e:
@@ -1207,6 +1254,30 @@ def _post(url, headers, body, key, timeout: float = None, s: "Settings" = None):
     return r
 
 
+# 这一问的用量（chat() 里设好，_log_usage 每发一次请求累加；在另一线程等回答时 contextvars 带过去的是同一个字典）
+_TURN_USAGE: "contextvars.ContextVar[Optional[Dict[str, Any]]]" = contextvars.ContextVar("spc_ai_turn_usage", default=None)
+
+
+def _count_sent() -> None:
+    """发出一次请求就记一次（停止时还没回来的请求服务方照样可能计费，所以发出时就算）。"""
+    t = _TURN_USAGE.get()
+    if t is not None:
+        t["requests"] += 1
+
+
+def _count_turn(kind: str, r: Any) -> None:
+    t = _TURN_USAGE.get()
+    if t is None or r is None:
+        return
+    from . import ai_usage
+    u = ai_usage.extract(kind, r)
+    if u.get("input_tokens") is not None or u.get("output_tokens") is not None:
+        t["with_tokens"] += 1
+    for k in ("input_tokens", "output_tokens"):
+        if u.get(k) is not None:
+            t[k] += int(u[k])
+
+
 def _log_usage(s: "Settings", r: Any, t0: float, error: str = "") -> None:
     if s is None:
         return
@@ -1215,6 +1286,10 @@ def _log_usage(s: "Settings", r: Any, t0: float, error: str = "") -> None:
         kind = s.info()["kind"]
     except Exception:
         kind = ""
+    try:
+        _count_turn(kind, r)
+    except Exception:   # noqa: BLE001 —— 记不下这一问的用量不影响回答
+        pass
     ai_usage.record(s.provider, kind, s.model, r, latency_s=_time.monotonic() - t0, ok=not error, error=error,
                     stop=ai_usage.stop_of(kind, r) if r is not None else None)
 
@@ -1380,9 +1455,11 @@ class Conversation:
         self.job: Optional[jobctl.Token] = None   # 正在回答的这一问的取消标志（网页点“停止”时用）
         self.history_loaded = False   # 本机对话记录（ai_history.py）里上次没结束的对话是否已接回
         self.session = secrets.token_hex(16)   # 这段对话的编号：AI 提出的删除请求只在同一段对话里能确认
+        self.carry: Optional[str] = None   # 上一问到了上限、没做完：附在下一问后面告诉模型停在哪一步（用户发“继续”时接着做）
 
     def reset(self):
         self.provider, self.messages = None, []
+        self.carry = None
         self.session = secrets.token_hex(16)
         ai_delete.clear()   # 新对话：上一段对话里还没确认的删除请求一起作废
 
@@ -1394,7 +1471,8 @@ def _toolset(toolset: Optional[Dict[str, Any]]) -> Tuple[str, Optional[List[str]
     """(系统提示, 这一轮带的工具名)。toolset 为 None 时带全部工具、不加分组说明（旧的调用方式）。"""
     if not toolset:
         return with_style(SYSTEM_PROMPT), None
-    return with_style(SYSTEM_PROMPT + groups_prompt()), toolset.get("names")
+    final = toolset.get("final")   # 到了每问的上限：这一次不能再调用功能，请模型总结进度
+    return with_style(SYSTEM_PROMPT + groups_prompt() + (("\n\n" + final) if final else "")), toolset.get("names")
 
 
 def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
@@ -1657,6 +1735,65 @@ def stop(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     return {"stopping": token is not None}
 
 
+def _call_sig(name: Any, args: Any) -> str:
+    """同一调用的判定：功能名 + 参数（键排好序的 JSON）。参数不是 JSON 对象时不算重复（另有报错）。"""
+    try:
+        return str(name) + "\x00" + json.dumps(args, sort_keys=True, ensure_ascii=False, default=str)
+    except (TypeError, ValueError):
+        return str(name) + "\x00" + repr(args)
+
+
+LIMIT_WHY = {
+    "rounds": lambda: f"这一问已用到每问的上限：请求模型 {MAX_ROUNDS} 次",
+    "calls": lambda: f"这一问已用到每问的上限：调用控制台功能 {MAX_TOOL_CALLS} 次",
+    "loop": lambda: f"连续 {MAX_FAIL_STREAK} 次调用出错或和前面完全重复，为免空转已停下",
+    "size": lambda: f"这一问的计算结果累计已超过 {MAX_TURN_RESULT_CHARS} 字，再往下会超出模型能读的长度，已停下",
+}
+
+
+def _done_steps(steps: List[Dict[str, Any]]) -> List[Tuple[int, str]]:
+    return [(i + 1, str(st.get("title") or st.get("tool"))) for i, st in enumerate(steps) if st.get("ok")]
+
+
+def _final_prompt(limit: Optional[str], steps: List[Dict[str, Any]]) -> str:
+    return (f"[控制台说明：{LIMIT_WHY[limit]()}，这一次不能再调用功能。请只根据已有的功能结果作答："
+            "先说已经完成了哪些步骤、得到了什么结果，再说还剩哪些步骤没做，最后告诉用户发“继续”可以接着做。]")
+
+
+def _limit_info(limit: str, steps: List[Dict[str, Any]], turn: Dict[str, Any]) -> Dict[str, Any]:
+    """到了上限：给用户的一段说明（停在哪一步、怎么接着做），写进回答末尾，也单独交给网页。"""
+    done = _done_steps(steps)
+    if done:
+        k, title = done[-1]
+        where = f"已完成 {len(done)} 步，最后完成的是第 {k} 步「{title}」"
+        bad = [i + 1 for i, st in enumerate(steps) if not st.get("ok") and i + 1 > k]
+        if bad:
+            where += f"；之后第 {'、'.join(map(str, bad[:6]))} 步出错或没执行"
+    else:
+        k, title, where = 0, "", "还没有一步算成功"
+    text = (f"【{LIMIT_WHY[limit]()}。{where}。已经算好的结果和生成的数据集都保留着；"
+            "发“继续”可以从这里接着做。】")
+    return {"reason": limit, "text": text, "last_step": k, "last_title": title, "done": len(done),
+            "steps": len(steps), "requests": turn.get("requests", 0),
+            "max_rounds": MAX_ROUNDS, "max_tool_calls": MAX_TOOL_CALLS}
+
+
+def _carry_text(limit: str, steps: List[Dict[str, Any]]) -> str:
+    """附在下一问后面交给模型（不显示给用户）：上一问停在哪里，用户要“继续”时从哪里接着做。"""
+    done = _done_steps(steps)
+    lst = "；".join(f"{i}. {t}" for i, t in done[-12:]) or "（没有）"
+    return (f"\n\n[控制台说明（不是用户写的）：上一问{LIMIT_WHY[limit]()}，没有做完。上一问已完成的步骤：{lst}。"
+            "如果用户要继续，请从没做完的地方接着做，前面生成的数据集和算好的结果可以直接用，不要重复已经做完的步骤。]")
+
+
+def _usage_out(turn: Dict[str, Any], steps: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """这一问的用量：请求模型几次（发出就算）、token 数、调用功能几次和每问的上限。
+    tokens_missing：没拿到 token 数的请求次数（服务没报、请求出错，或点“停止”时还没回来）。"""
+    return {"requests": turn["requests"], "input_tokens": turn["input_tokens"], "output_tokens": turn["output_tokens"],
+            "tokens_missing": max(0, turn["requests"] - turn["with_tokens"]), "tool_calls": len(steps),
+            "max_rounds": MAX_ROUNDS, "max_tool_calls": MAX_TOOL_CALLS}
+
+
 def chat(req: Dict[str, Any]) -> Dict[str, Any]:
     demo.guard("ai", AssistantError)   # 在线演示：不提供 AI
     message = str(req.get("message") or "").strip()
@@ -1690,6 +1827,8 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
     if not CONV.lock.acquire(blocking=False):
         raise InputError("上一个问题还在处理中，请稍等")
     token = CONV.job = jobctl.Token()
+    turn = {"requests": 0, "with_tokens": 0, "input_tokens": 0, "output_tokens": 0}
+    turn_var = _TURN_USAGE.set(turn)
     try:
         _restore_history()
         if CONV.provider != s.provider:
@@ -1703,18 +1842,33 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
         start = len(messages)
         kind = s.info()["kind"]
         round_fn, results_fn = ROUND[kind]
-        messages.append(_user_message(kind, message + ctx_text))
+        carry = CONV.carry
+        messages.append(_user_message(kind, message + ctx_text + (carry or "")))
         del_mark = ai_delete.mark()
         steps: List[Dict[str, Any]] = []
         texts: List[str] = []
         note = None
+        limit: Optional[str] = None   # 为什么不再让模型调用功能：rounds / calls / loop / size；没到上限时为 None
+        seen: Dict[str, int] = {}      # 同一调用（功能 + 参数）执行过几次
+        fail_streak = 0                # 连续出错 / 重复的调用次数
+        result_chars = 0               # 交给模型的功能结果累计字数
         try:
             for rnd in range(MAX_ROUNDS):
-                allow = rnd < MAX_ROUNDS - 1 and len(steps) < MAX_TOOL_CALLS
+                if len(steps) >= MAX_TOOL_CALLS:
+                    limit = "calls"
+                elif fail_streak >= MAX_FAIL_STREAK:
+                    limit = "loop"
+                elif result_chars >= MAX_TURN_RESULT_CHARS:
+                    limit = "size"
+                elif rnd == MAX_ROUNDS - 1:
+                    limit = "rounds"   # 到这里说明前面每一轮模型都还在调用功能
+                allow = limit is None
                 groups = active_groups(page_key, messages, want)   # 每轮重算：上一轮 load_tool_group 加载的组这一轮就带上
+                ts = {"groups": groups, "names": active_tools(groups)}
+                if not allow:
+                    ts["final"] = _final_prompt(limit, steps)
                 work = list(messages)      # 等回答时用一份副本：停止之后晚到的回答不会混进对话
-                text, calls, note = _until_done_or_stopped(
-                    lambda: round_fn(s, key, work, allow, {"groups": groups, "names": active_tools(groups)}), token)
+                text, calls, note = _until_done_or_stopped(lambda: round_fn(s, key, work, allow, ts), token)
                 messages[:] = work
                 if text:
                     texts.append(text)
@@ -1722,30 +1876,46 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                     break
                 results = []
                 for cid, name, args in calls:
+                    skipped = False
+                    sig = _call_sig(name, args)
                     if len(steps) >= MAX_TOOL_CALLS:
-                        ok, out = False, json.dumps({"error": "本轮调用次数已达上限，请根据已有结果作答"},
-                                                    ensure_ascii=False)
+                        ok, out, skipped = False, json.dumps({"error": "本问调用控制台功能的次数已达上限，请根据已有结果作答，"
+                                                                      "并告诉用户发“继续”可以接着做"}, ensure_ascii=False), True
                     elif args is None:
                         ok, out = False, json.dumps({"error": "参数不是合法的 JSON"}, ensure_ascii=False)
+                    elif seen.get(sig, 0) >= MAX_SAME_CALL:
+                        ok, skipped = False, True
+                        out = json.dumps({"error": f"这个调用（{name}，参数和前面完全相同）这一问里已经执行过 {seen[sig]} 次，"
+                                                   "这次没有执行：请直接用前面的结果，或者换参数"}, ensure_ascii=False)
                     else:
+                        seen[sig] = seen.get(sig, 0) + 1
                         with jobctl.use(token):      # 模拟、校准这类长计算在停止后尽快停下
                             ok, out = run_tool(str(name), args, raw_rows=raw_rows)
                         if token.cancelled:
                             raise jobctl.JobCancelled(STOPPED)
-                    steps.append({"tool": name, "title": TOOL_TITLES.get(str(name), str(name)),
-                                  "input": args, "ok": ok, "result": out})
+                    fail_streak = 0 if ok else fail_streak + 1
+                    result_chars += len(out)
+                    step = {"tool": name, "title": TOOL_TITLES.get(str(name), str(name)), "input": args, "ok": ok, "result": out}
+                    if skipped:
+                        step["skipped"] = True
+                    steps.append(step)
                     results.append((cid, ok, out))
                 results_fn(messages, results)
         except jobctl.JobCancelled:
             del messages[start:]   # 停止：撤回这一问；已经做完的步骤（例如生成的数据集）保留，列出来
             ai_delete.drop_since(del_mark)
             return {"reply": STOPPED, "stopped": True, "note": None, "steps": steps, "datasets": STORE.list(), "history": len(messages),
-                    "raw_rows": raw_rows, "saved": None, "tool_groups": [], "pending_deletes": ai_delete.pending_public()}
+                    "raw_rows": raw_rows, "saved": None, "tool_groups": [], "pending_deletes": ai_delete.pending_public(),
+                    "usage": _usage_out(turn, steps), "limit": None}
         except Exception:
             del messages[start:]   # 出错时撤回这一问，对话保持可继续的状态
             ai_delete.drop_since(del_mark)   # 这一问里登记的删除请求用户没看到过，一起作废
             raise
+        CONV.carry = _carry_text(limit, steps) if limit else None
+        limit_info = _limit_info(limit, steps, turn) if limit else None
         reply = "\n\n".join(texts) or ("（模型没有给出文字回答）" if not note else "")
+        if limit_info:
+            reply = (reply + "\n\n" if reply else "") + limit_info["text"]
         page = ""
         if isinstance(req.get("context"), dict):
             page = " ".join(str(req["context"].get("page_title") or req["context"].get("page") or "").split())[:40]
@@ -1756,8 +1926,10 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
         return {"reply": reply, "note": note, "steps": steps, "datasets": STORE.list(), "history": len(messages),
                 "raw_rows": raw_rows, "saved": saved, "tool_groups": active_groups(page_key, messages, want),
                 # 等用户在确认框里确认的删除请求（只有网页按钮调 /api/ai/delete_confirm 才会删除）
-                "pending_deletes": ai_delete.pending_public()}
+                "pending_deletes": ai_delete.pending_public(),
+                "usage": _usage_out(turn, steps), "limit": limit_info}
     finally:
+        _TURN_USAGE.reset(turn_var)
         CONV.job = None
         _finish_pending_reset()
         CONV.lock.release()

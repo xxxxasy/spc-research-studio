@@ -867,6 +867,8 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
     seed = _num(req, "seed", 1, 0, 2**31 - 1, int)
     n_cal = _num(req, "n_cal", 2000, 200, LIMITS["n_cal"], int)
     loc_method = req.get("loc_method", "conditional")
+    if loc_method not in ("conditional", "marginal"):     # 以前带标签对比不查，写错时悄悄按 conditional 算
+        raise InputError("定位方法须为 conditional 或 marginal", field="loc_method")
     cause_col = req.get("cause_column") or None
     causes = None
     if cause_col:

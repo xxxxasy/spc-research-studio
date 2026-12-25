@@ -232,7 +232,8 @@ class AnthropicLoopTests(AssistantBase):
 
     def test_round_limit_forces_answer(self):
         self.ready()
-        replies = [anth_tool("list_datasets", {}, f"t{i}") for i in range(A.MAX_ROUNDS - 1)]
+        # 每次参数不同（完全相同的调用一问里只执行 MAX_SAME_CALL 次，见 test_feat2_ai 的防空转测试）
+        replies = [anth_tool("help_search", {"query": f"q{i}"}, f"t{i}") for i in range(A.MAX_ROUNDS - 1)]
         replies.append(anth_tool("list_datasets", {}, "late", text="根据已有结果回答。"))
         fake = self.use(replies)
         r = A.chat({"message": "一直查"})
@@ -323,7 +324,7 @@ class OpenAILoopTests(AssistantBase):
 
     def test_round_limit_and_length(self):
         self.ready("openai")
-        replies = [oai_tool("list_datasets", {}, f"c{i}") for i in range(A.MAX_ROUNDS - 1)] + [oai_text("完")]
+        replies = [oai_tool("help_search", {"query": f"q{i}"}, f"c{i}") for i in range(A.MAX_ROUNDS - 1)] + [oai_text("完")]
         fake = self.use(replies)
         A.chat({"message": "x"})
         self.assertEqual(fake.calls[-1]["body"]["tool_choice"], "none")

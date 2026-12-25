@@ -617,9 +617,62 @@ def _t_nb_template(a):
 
 
 # ====================================================================== 报告与论文（只生成文字，不保存、不导出文件）
+_INSIGHT_SECS = (("checks", "判断依据", "Criteria"), ("findings", "主要发现", "Findings"),
+                 ("cautions", "注意事项", "Cautions"), ("next", "下一步建议", "Next steps"))
+
+
+def _insight_block(it: Any, lang: str) -> Optional[Dict[str, Any]]:
+    """模型交来的 interpretation（工具结果里的规则解读，交给模型时是 {level, headline, findings, checks: [[对否, 文字]…],
+    cautions, next}；也接受 {zh, en} 两种语言的原样和网页报告的 {headline, sections}）→ 报告草稿认的“智能解读”块。"""
+    if not isinstance(it, dict):
+        return None
+    if isinstance(it.get("zh"), dict) or isinstance(it.get("en"), dict):
+        it = {**(it.get("zh") or {}), **(it.get(lang) or {})} if lang == "en" else (it.get("zh") or it.get("en"))
+    if isinstance(it.get("sections"), list):
+        return {"type": "insight", "headline": it.get("headline"), "sections": it["sections"]}
+    secs = []
+    for key, zh, en in _INSIGHT_SECS:
+        items = []
+        for x in it.get(key) or []:
+            if isinstance(x, (list, tuple)) and len(x) == 2:
+                items.append({"ok": x[0] if isinstance(x[0], bool) else None, "text": str(x[1])})
+            elif isinstance(x, dict) and x.get("text"):
+                items.append({"ok": x.get("ok"), "text": str(x["text"])})
+            elif isinstance(x, str):
+                items.append({"ok": None, "text": x})
+        if items:
+            secs.append({"title": en if lang == "en" else zh, "items": items})
+    if not it.get("headline") and not secs:
+        return None
+    return {"type": "insight", "headline": it.get("headline") or "", "sections": secs}
+
+
 def _t_report_draft(a):
+    """items 的每一项：title，interpretation（工具结果里的 interpretation 原样给），tool + input（这项结果来自哪个工具、
+    当时的参数：用来写“方法”一句）；也接受网页报告的 config {api, request} 和 blocks。"""
     from . import draft
-    return draft.draft_api(_pick(a, ("items", "lang")))
+    req = _pick(a, ("items", "lang"))
+    lang = "en" if req.get("lang") == "en" else "zh"
+    routes = {}
+    for api_path, tool in ROUTE_TOOLS.items():
+        routes.setdefault(tool, api_path)
+    items = req.get("items")
+    if isinstance(items, list):
+        out = []
+        for it in items:
+            if isinstance(it, dict):
+                it = dict(it)
+                blk = _insight_block(it.get("interpretation"), lang)
+                if blk and not any(isinstance(b, dict) and b.get("type") == "insight" for b in it.get("blocks") or []):
+                    it["blocks"] = [blk] + [b for b in (it.get("blocks") or []) if isinstance(b, dict)]
+                tool = it.get("tool")
+                inp = it.get("input")
+                if isinstance(tool, str) and tool in routes and not isinstance(it.get("config"), dict) \
+                        and isinstance(inp, dict) and inp:   # 没给参数时不写“方法”一句（缺的项会写成空白）
+                    it["config"] = {"api": routes[tool], "request": inp}
+            out.append(it)
+        req["items"] = out
+    return draft.draft_api(req)
 
 
 def _t_paper_list(a):
@@ -899,8 +952,9 @@ EXTRA_TOOLS: List[Tool] = [
      _schema({"topic": _STR, "plan_kind": {"type": "string", "enum": ["auto", "general", "causal"]}}, ["topic"]),
      _t_nb_template),
     # ---- 报告与论文
-    ("report_draft", "按固定规则把若干结果写成报告的“方法 / 结果 / 讨论”草稿（不编数字）。items：[{title, interpretation, config}]，"
-     "interpretation 用工具结果里的规则解读。",
+    ("report_draft", "按固定规则把若干结果写成报告的“方法 / 结果 / 讨论”草稿（不编数字）。items：[{title, interpretation, tool, input}]："
+     "interpretation 把工具结果里的 interpretation 原样给（结论、主要发现、判断依据、注意事项、下一步建议都会写进草稿）；"
+     "tool 为这项结果来自的工具名（如 compare_charts），input 为当时调用它的参数（用来写“方法”一句）。",
      _schema({"items": {"type": "array", "items": _OBJ}, "lang": {"type": "string", "enum": ["zh", "en"]}}, ["items"]),
      _t_report_draft),
     ("paper_list", "列出用户的论文初稿（编号、题目、更新时间）和章节。", _schema({}), _t_paper_list),
