@@ -1,0 +1,69 @@
+{
+ "meta": {
+  "run_number": "173",
+  "run_id": "51752758981",
+  "sha": "5b8b1c2c21dcf7da1e4dad1843a684000880775b",
+  "ref": "claude/acceptance-feat3",
+  "finished": "2026-12-25 08:10:05 UTC",
+  "totals": {
+   "通过": 2,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_feat3_limits.py::test_feat3_labeled_33_columns_21000_rows",
+   "title": "33 列 × 21,000 行：自动选 33 列、规模提示、能做完、T² 的 h = χ²(33) 0.995 分位数、每段都检出",
+   "status": "通过",
+   "duration_s": 12.81,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:41077/favicon.ico:0",
+     "url": "http://127.0.0.1:41077/"
+    }
+   ],
+   "screenshots": [
+    "test_feat3_labeled_33_columns_21000_rows--01-规模提示.png",
+    "test_feat3_labeled_33_columns_21000_rows--02-33_列结果.png",
+    "test_feat3_labeled_33_columns_21000_rows--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat3_limits.py::test_feat3_labeled_61_columns_rejected",
+   "title": "61 列：提示超过上限；运行时服务器报“最多监控 60 列，现在选了 61 列”",
+   "status": "通过",
+   "duration_s": 5.93,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat3_labeled_61_columns_rejected--01-61_列报错.png",
+    "test_feat3_labeled_61_columns_rejected--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
