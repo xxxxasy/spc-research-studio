@@ -152,7 +152,7 @@ function homePaint(box, charts, list, waiting) {
   const fc = c0 ? homeOpenBtn(figure(homeT("偏移越小，哪种图发现得越快", "Which chart finds a small shift first"), c0), () => goPage("cmp")) : null, fd = figure(homeT("偏移后越过控制限的部分", "The part beyond the limits after a shift"), d0);
   if (fc) figs.push(fc); figs.push(fd);
   const L = i => String.fromCharCode(97 + i), nc = charts.length;
-  const cap = [charts.map((c, i) => `${L(i)}，${c.cap}。`).join(""),
+  const cap = [charts.map((c, i) => homeT(`${L(i)}，${c.cap}。`, `${L(i)}, ${c.cap}. `)).join("").trim(),   // 英文用半角标点（feat4 扫描）
     el("p", {}, homeT(`${fc ? `${L(nc)}，三种控制图先校准到同一个 ARL₀ = 370，再看均值偏移 δ 后平均多少点报警；每格 1000 次模拟，竖短线为 ±2 倍标准误。` : ""}${L(nc + (fc ? 1 : 0))}，单个观测的分布，灰为正常、黑为偏移后；浅蓝带为离中心 1–2σ、2–3σ，浅红为 ±3σ 控制限以外，朱红为越限的部分。拖动滑杆，两张图一起变。`,
       `${fc ? `${L(nc)}, three charts calibrated to the same ARL₀ = 370, then the average number of points to an alarm after a mean shift δ; 1000 runs each, bars ±2 standard errors. ` : ""}${L(nc + (fc ? 1 : 0))}, distribution of one observation: grey in control, black after the shift, red beyond the ±3σ limits. Drag the slider to move both.`))];
   const pl = Plates.plate(figs, cap); pl.insertBefore(slide, pl.querySelector(".figcap")); slide.classList.add("wide");

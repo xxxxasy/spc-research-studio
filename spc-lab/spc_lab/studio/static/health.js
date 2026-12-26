@@ -272,7 +272,9 @@ function healthRender(ui) {
   });
   const tb = table(["检查项", "状态", "结果", "含义与处理"], rows, { left: 4 });
   tb.classList.add("health-table");
-  [...tb.querySelectorAll("tr")].forEach(tr => { const td = tr.children; if (td.length === 4 && td[1].tagName === "TD") { td[1].classList.add("health-st"); td[3].classList.add("health-ex"); } });
+  [...tb.querySelectorAll("tr")].forEach(tr => { const td = tr.children; if (td.length === 4 && td[1].tagName === "TD") { td[1].classList.add("health-st"); td[1].classList.remove("left"); td[3].classList.add("health-ex"); } });
+  // 状态列去掉 table() 给前 4 列加的 left：结果区通用的 td.left 规则（white-space:normal; overflow-wrap:anywhere）比本页的 nowrap 更具体，
+  // 英文里 Problem / Attention 会在词中间折开（漏译清单 A）；本页 .health-table td 已经左对齐
   const sc = el("div", { class: "scroll" }); sc.append(tb); out.append(sc);
 
   // ---- 小图
