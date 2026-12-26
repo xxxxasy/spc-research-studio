@@ -1,0 +1,33 @@
+{
+ "page": "profile",
+ "no": "25",
+ "title": "研究档案 Research profile",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 2,
+ "screenshot": "test_feat4_i18n_scan_25-profile-en_--01-25-profile-英文.png",
+ "n_leaks": 0,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Research profile",
+   "truncated": false,
+   "pageTruncated": false,
+   "scrollWidth": 102,
+   "clientWidth": 102,
+   "compact": true
+  },
+  "status": []
+ }
+}

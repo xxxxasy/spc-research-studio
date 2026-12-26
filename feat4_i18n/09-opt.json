@@ -1,0 +1,33 @@
+{
+ "page": "opt",
+ "no": "09",
+ "title": "优化设计 Optimal design",
+ "ran": "已运行",
+ "expanded": 1,
+ "screenshot": "test_feat4_i18n_scan_09-opt-en_--01-09-opt-英文.png",
+ "n_leaks": 0,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Optimal control chart design",
+   "truncated": false,
+   "pageTruncated": false,
+   "scrollWidth": 177,
+   "clientWidth": 177,
+   "compact": true
+  },
+  "status": []
+ }
+}

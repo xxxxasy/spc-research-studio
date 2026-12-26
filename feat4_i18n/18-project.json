@@ -1,0 +1,33 @@
+{
+ "page": "project",
+ "no": "18",
+ "title": "导出项目 Export project",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 0,
+ "screenshot": "test_feat4_i18n_scan_18-project-en_--01-18-project-英文.png",
+ "n_leaks": 0,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Export project",
+   "truncated": false,
+   "pageTruncated": false,
+   "scrollWidth": 88,
+   "clientWidth": 88,
+   "compact": true
+  },
+  "status": []
+ }
+}

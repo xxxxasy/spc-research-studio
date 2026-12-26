@@ -1,0 +1,588 @@
+{
+ "meta": {
+  "run_number": "187",
+  "run_id": "51907769058",
+  "sha": "ace0f95a62e6f92b64aa228bd59742a2a0497f5d",
+  "ref": "claude/feat1-after-ui",
+  "finished": "2026-12-26 06:17:20 UTC",
+  "totals": {
+   "通过": 29,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[01-home-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 12.38,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:43045/favicon.ico:0",
+     "url": "http://127.0.0.1:43045/"
+    }
+   ],
+   "screenshots": [
+    "test_feat4_i18n_scan_01-home-en_--01-01-home-英文.png",
+    "test_feat4_i18n_scan_01-home-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "首页 Home：不跑（只打开、展开、扫描）；展开 1 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[02-data-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 5.85,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_02-data-en_--01-02-data-英文.png",
+    "test_feat4_i18n_scan_02-data-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”",
+    "数据 Data：已运行（数据体检：三变量示例）；展开 19 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[03-causal-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 3.94,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_03-causal-en_--01-03-causal-英文.png",
+    "test_feat4_i18n_scan_03-causal-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "因果数据集 Causal datasets：已运行；展开 3 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[04-method-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.37,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_04-method-en_--01-04-method-英文.png",
+    "test_feat4_i18n_scan_04-method-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "定义统计量 / 复现论文 Method design：不跑（只打开、展开、扫描）；展开 2 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[05-nn-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.21,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_05-nn-en_--01-05-nn-英文.png",
+    "test_feat4_i18n_scan_05-nn-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "神经网络结构 Neural network structure：不跑（只打开、展开、扫描）；展开 0 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[06-explain-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 6.61,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_06-explain-en_--01-06-explain-英文.png",
+    "test_feat4_i18n_scan_06-explain-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "可解释性设计 Interpretability by design：已运行；展开 1 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[07-knowledge-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.21,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_07-knowledge-en_--01-07-knowledge-英文.png",
+    "test_feat4_i18n_scan_07-knowledge-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "文献知识库 Literature knowledge base：不跑（只打开、展开、扫描）；展开 1 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[08-cc-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 4.39,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_08-cc-en_--01-08-cc-英文.png",
+    "test_feat4_i18n_scan_08-cc-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "质量控制图 Control charts：已运行；展开 3 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[09-opt-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 6.83,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_09-opt-en_--01-09-opt-英文.png",
+    "test_feat4_i18n_scan_09-opt-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "优化设计 Optimal design：已运行；展开 1 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[10-sim-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 4.38,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_10-sim-en_--01-10-sim-英文.png",
+    "test_feat4_i18n_scan_10-sim-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "ARL 实验·单条路径与 ARL：已运行；展开 7 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[11-sweep-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 3.38,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_11-sweep-en_--01-11-sweep-英文.png",
+    "test_feat4_i18n_scan_11-sweep-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "ARL 实验·ARL₀ 校准与偏移扫描（不跑：蒙特卡洛耗时长）：不跑（只打开、展开、扫描）；展开 7 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[12-cmp-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 5.33,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_12-cmp-en_--01-12-cmp-英文.png",
+    "test_feat4_i18n_scan_12-cmp-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "ARL 实验·多图对比与故障定位：已运行；展开 8 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[13-cases-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 3.38,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_13-cases-en_--01-13-cases-英文.png",
+    "test_feat4_i18n_scan_13-cases-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "真实数据集 Real datasets：不跑（只打开、展开、扫描）；展开 13 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[14-analysis-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 4.19,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_14-analysis-en_--01-14-analysis-英文.png",
+    "test_feat4_i18n_scan_14-analysis-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "分析 Statistical analysis：已运行；展开 0 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[15-msa-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 4.28,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_15-msa-en_--01-15-msa-英文.png",
+    "test_feat4_i18n_scan_15-msa-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "多元与测量 Multivariate & MSA：已运行；展开 0 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[16-alarm-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 4.42,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_16-alarm-en_--01-16-alarm-英文.png",
+    "test_feat4_i18n_scan_16-alarm-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "可解释报警 Explainable alarms：已运行；展开 1 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[17-forecast-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 4.34,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_17-forecast-en_--01-17-forecast-英文.png",
+    "test_feat4_i18n_scan_17-forecast-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "预测 Forecasting：已运行；展开 1 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[18-project-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.1,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_18-project-en_--01-18-project-英文.png",
+    "test_feat4_i18n_scan_18-project-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "导出项目 Export project：不跑（只打开、展开、扫描）；展开 0 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[19-paper-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.06,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_19-paper-en_--01-19-paper-英文.png",
+    "test_feat4_i18n_scan_19-paper-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "论文初稿 Paper draft：不跑（只打开、展开、扫描）；展开 0 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[20-report-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.15,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_20-report-en_--01-20-report-英文.png",
+    "test_feat4_i18n_scan_20-report-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "报告与项目 Report & project：不跑（只打开、展开、扫描）；展开 0 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[21-diagram-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.35,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_21-diagram-en_--01-21-diagram-英文.png",
+    "test_feat4_i18n_scan_21-diagram-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "绘图 Diagrams：不跑（只打开、展开、扫描）；展开 2 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[22-flow-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 4.07,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_22-flow-en_--01-22-flow-英文.png",
+    "test_feat4_i18n_scan_22-flow-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "一键流程 One-click workflow：已运行；展开 0 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[23-ai-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.21,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_23-ai-en_--01-23-ai-英文.png",
+    "test_feat4_i18n_scan_23-ai-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "AI 助手 AI assistant：不跑（只打开、展开、扫描）；展开 3 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[24-notebook-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.08,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_24-notebook-en_--01-24-notebook-英文.png",
+    "test_feat4_i18n_scan_24-notebook-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "研究笔记本 Research notebook：不跑（只打开、展开、扫描）；展开 0 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[25-profile-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.39,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_25-profile-en_--01-25-profile-英文.png",
+    "test_feat4_i18n_scan_25-profile-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "研究档案 Research profile：不跑（只打开、展开、扫描）；展开 2 处；漏译 0，全角标点 0，例外 1"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[26-help-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.73,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_26-help-en_--01-26-help-英文.png",
+    "test_feat4_i18n_scan_26-help-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "教程 Tutorials：不跑（只打开、展开、扫描）；展开 0 处；漏译 0，全角标点 0，例外 4"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_i18n_scan.py::test_feat4_i18n_scan[27-guide-en]",
+   "title": "英文界面逐页扫描：看得见的文字、属性、下拉选项里有没有露出中文",
+   "status": "通过",
+   "duration_s": 2.22,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_i18n_scan_27-guide-en_--01-27-guide-英文.png",
+    "test_feat4_i18n_scan_27-guide-en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "使用指南 User guide：不跑（只打开、展开、扫描）；展开 0 处；漏译 0，全角标点 0，例外 9"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_topbar.py::test_feat4_topbar_fit[zh]",
+   "title": "各窗口宽度下当前页名完整显示，顶栏按钮不顶出窗口",
+   "status": "通过",
+   "duration_s": 14.16,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_topbar_fit[zh]--顶栏-1920px-method.png",
+    "test_feat4_topbar_fit[zh]--顶栏-1600px-method.png",
+    "test_feat4_topbar_fit_zh_--01-整窗-1600px-method.png",
+    "test_feat4_topbar_fit[zh]--顶栏-1440px-method.png",
+    "test_feat4_topbar_fit[zh]--顶栏-1280px-method.png",
+    "test_feat4_topbar_fit[zh]--顶栏-1000px-method.png",
+    "test_feat4_topbar_fit_zh_--02-整窗-1000px-method.png",
+    "test_feat4_topbar_fit[zh]--顶栏-700px-method.png",
+    "test_feat4_topbar_fit[zh]--顶栏-480px-method.png",
+    "test_feat4_topbar_fit_zh_--03-整窗-480px-method.png",
+    "test_feat4_topbar_fit_zh_--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "1920 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 0 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "1600 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 7 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "1440 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 0 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "1280 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 11 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "1000 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 0 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "700 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 0 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "480 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 0 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat4_topbar.py::test_feat4_topbar_fit[en]",
+   "title": "各窗口宽度下当前页名完整显示，顶栏按钮不顶出窗口",
+   "status": "通过",
+   "duration_s": 13.96,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_feat4_topbar_fit[en]--顶栏-1920px-cmp.png",
+    "test_feat4_topbar_fit[en]--顶栏-1600px-cmp.png",
+    "test_feat4_topbar_fit_en_--01-整窗-1600px-cmp.png",
+    "test_feat4_topbar_fit[en]--顶栏-1440px-cmp.png",
+    "test_feat4_topbar_fit[en]--顶栏-1280px-cmp.png",
+    "test_feat4_topbar_fit[en]--顶栏-1000px-cmp.png",
+    "test_feat4_topbar_fit_en_--02-整窗-1000px-cmp.png",
+    "test_feat4_topbar_fit[en]--顶栏-700px-cmp.png",
+    "test_feat4_topbar_fit[en]--顶栏-480px-cmp.png",
+    "test_feat4_topbar_fit_en_--03-整窗-480px-cmp.png",
+    "test_feat4_topbar_fit_en_--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "1920 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 0 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "1600 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 25 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "1440 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 8 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "1280 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 27 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "1000 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 6 页，“SPC 科研控制台”被缩短或不显示 6 页，页名折行 6 页",
+    "700 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 5 页，“SPC 科研控制台”被缩短或不显示 5 页，页名折行 5 页",
+    "480 像素：27 页里页名被截断 0 页，按钮顶出窗口 0 页，紧凑顶栏 0 页，“SPC 科研控制台”被缩短或不显示 0 页，页名折行 0 页",
+    "英文界面字号 14 像素：左弯引号宽 4.7、右弯引号宽 4.7、长破折号宽 14.0、直引号宽 5.0；字体 \"Helvetica Neue\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", Arial, \"PingFan"
+   ],
+   "dialogs": []
+  }
+ ]
+}
