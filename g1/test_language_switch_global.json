@@ -1,0 +1,118 @@
+{
+ "nodeid": "test_g1_global.py::test_language_switch_global",
+ "name": "test_language_switch_global",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0042"
+   ],
+   "step": "点“English”",
+   "want": "界面换成英文，按钮变成“中文”",
+   "actual": "中文",
+   "status": "通过",
+   "shot": "",
+   "t": "06:19:30"
+  },
+  {
+   "ids": [
+    "F0042",
+    "H306"
+   ],
+   "step": "英文界面：项目文件、帮助菜单",
+   "want": "菜单项都是英文",
+   "actual": "项目文件：['Save project', 'Open project', 'Project export page…']；帮助：['User guide', 'Replay the new-user tour', 'Step-by-step tutorials', 'Privacy and network', 'Check for updates']",
+   "status": "通过",
+   "shot": "test_language_switch_global--01-英文-帮助菜单.png",
+   "t": "06:19:31"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：命令面板",
+   "want": "分组名、页面名、操作名、提示文字都是英文（数据集名称除外）",
+   "actual": "中文：[]；placeholder：Search pages, methods, datasets or actions…",
+   "status": "通过",
+   "shot": "test_language_switch_global--02-英文-命令面板.png",
+   "t": "06:19:31"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：快捷键清单",
+   "want": "全是英文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_language_switch_global--03-英文-快捷键.png",
+   "t": "06:19:31"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：推荐下一步",
+   "want": "全是英文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_language_switch_global--03-英文-快捷键.png",
+   "t": "06:19:31"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：隐私与联网弹窗",
+   "want": "全是英文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_language_switch_global--04-英文-隐私.png",
+   "t": "06:19:33"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：检查更新弹窗",
+   "want": "全是英文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_language_switch_global--05-英文-检查更新.png",
+   "t": "06:19:33"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "切回中文",
+   "want": "侧栏又是“数据中心 / 方法设计 …”",
+   "actual": "SPC 科研控制台\n开源质量统计与科研\n首页\n数据中心\n数据\n因果数据集\n方法设计\n定义统计量 / 复现论文\n神经网络结构\n可解释性设计\n文献知识库\n质量控制图",
+   "status": "通过",
+   "shot": "test_language_switch_global--05-英文-检查更新.png",
+   "t": "06:19:33"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "切回中文后的帮助菜单",
+   "want": "菜单项又是中文",
+   "actual": "['使用指南', '重新看新手引导', '分步教程', '隐私与联网', '检查更新']",
+   "status": "通过",
+   "shot": "test_language_switch_global--05-英文-检查更新.png",
+   "t": "06:19:33"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_language_switch_global--01-英文-帮助菜单.png",
+  "test_language_switch_global--02-英文-命令面板.png",
+  "test_language_switch_global--03-英文-快捷键.png",
+  "test_language_switch_global--04-英文-隐私.png",
+  "test_language_switch_global--05-英文-检查更新.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}
