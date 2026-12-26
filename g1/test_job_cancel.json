@@ -1,0 +1,38 @@
+{
+ "nodeid": "test_g1_overlays.py::test_job_cancel",
+ "name": "test_job_cancel",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0063",
+    "H313"
+   ],
+   "step": "点“取消”",
+   "want": "任务停下，“运行蒙特卡洛”按钮恢复可点，提示写“已取消”",
+   "actual": "进度：总进度\n8%，已用 1 秒；提示：已取消；按钮可点=True",
+   "status": "通过",
+   "shot": "test_job_cancel--02-取消后.png",
+   "t": "04:52:47"
+  },
+  {
+   "ids": [
+    "F0063"
+   ],
+   "step": "取消后看服务器上的任务",
+   "want": "没有还在跑的任务",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_job_cancel--02-取消后.png",
+   "t": "04:52:47"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_job_cancel--01-后台任务进行中.png",
+  "test_job_cancel--02-取消后.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

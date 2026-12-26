@@ -1,0 +1,125 @@
+{
+ "nodeid": "test_g1_server.py::test_bad_requests_and_limits",
+ "name": "test_bad_requests_and_limits",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "H331"
+   ],
+   "step": "向 /api/data/simulate 发一个不是合法 JSON 的请求体",
+   "want": "返回 400，JSON 里是中文的 error",
+   "actual": "400 {\"error\": \"请求内容须为 JSON 对象，请刷新页面后再试\"}",
+   "status": "通过",
+   "shot": "",
+   "t": "04:53:15"
+  },
+  {
+   "ids": [
+    "H332"
+   ],
+   "step": "PUT /api/data/list",
+   "want": "返回 405（不是 501 英文网页），JSON 里有中文说明，带 Allow 头",
+   "actual": "405 {\"error\": \"不支持这种请求方式（只接受 GET 和 POST）\"}",
+   "status": "通过",
+   "shot": "",
+   "t": "04:53:15"
+  },
+  {
+   "ids": [
+    "H332"
+   ],
+   "step": "DELETE /api/data/list",
+   "want": "返回 405（不是 501 英文网页），JSON 里有中文说明，带 Allow 头",
+   "actual": "405 {\"error\": \"不支持这种请求方式（只接受 GET 和 POST）\"}",
+   "status": "通过",
+   "shot": "",
+   "t": "04:53:15"
+  },
+  {
+   "ids": [
+    "H332"
+   ],
+   "step": "PATCH /api/data/list",
+   "want": "返回 405（不是 501 英文网页），JSON 里有中文说明，带 Allow 头",
+   "actual": "405 {\"error\": \"不支持这种请求方式（只接受 GET 和 POST）\"}",
+   "status": "通过",
+   "shot": "",
+   "t": "04:53:15"
+  },
+  {
+   "ids": [
+    "H332"
+   ],
+   "step": "OPTIONS /api/data/list",
+   "want": "返回 405（不是 501 英文网页），JSON 里有中文说明，带 Allow 头",
+   "actual": "405 {\"error\": \"不支持这种请求方式（只接受 GET 和 POST）\"}",
+   "status": "通过",
+   "shot": "",
+   "t": "04:53:15"
+  },
+  {
+   "ids": [
+    "H332"
+   ],
+   "step": "HEAD /",
+   "want": "返回 200，没有正文",
+   "actual": "200，正文 0 字节",
+   "status": "通过",
+   "shot": "",
+   "t": "04:53:15"
+  },
+  {
+   "ids": [
+    "H322"
+   ],
+   "step": "POST 一个不存在的接口",
+   "want": "404，中文“没有这个接口”",
+   "actual": "404 {\"error\": \"没有这个接口\"}",
+   "status": "通过",
+   "shot": "",
+   "t": "04:53:15"
+  },
+  {
+   "ids": [
+    "H016",
+    "H025"
+   ],
+   "step": "直接向 /api/data/upload 发 27 MB 的请求体（绕过网页里的大小检查）",
+   "want": "浏览器收到 413 和中文提示（不是连接被重置），提示说的是导入数据的办法",
+   "actual": "413 {\"error\": \"这个文件有 26 MB，超过了 25 MB 的上限。请把数据拆成几个文件分别导入，或者只留需要的列和行、另存为 .xlsx（通常小很多）再导入。\"}",
+   "status": "通过",
+   "shot": "",
+   "t": "04:53:19"
+  },
+  {
+   "ids": [
+    "H322"
+   ],
+   "step": "生成模拟数据时行数传一个字（abc）",
+   "want": "400，中文说明哪一项不对，不露 Python 异常",
+   "actual": "400 {\"error\": \"行数须为整数\", \"field\": \"length\"}",
+   "status": "通过",
+   "shot": "",
+   "t": "04:53:19"
+  },
+  {
+   "ids": [
+    "H015"
+   ],
+   "step": "打开一个 121 MB 的项目文件",
+   "want": "马上说“项目文件超过 120 MB”，不往服务器传",
+   "actual": "项目文件超过 120 MB",
+   "status": "通过",
+   "shot": "test_bad_requests_and_limits--01-项目太大.png",
+   "t": "04:53:19"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_bad_requests_and_limits--01-项目太大.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

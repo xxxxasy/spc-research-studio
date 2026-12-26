@@ -1,0 +1,637 @@
+{
+ "nodeid": "test_g1_data.py::test_dataset_list_preview_transform",
+ "name": "test_dataset_list_preview_transform",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "H012"
+   ],
+   "step": "1600 px 宽：数据集列表里的一行",
+   "want": "“预览”“导出 CSV”“删除”不用横向滚动就看得见，名称没被裁掉",
+   "actual": "看得见：{'预览': True, '导出 CSV': True, '删除': True}；名称被裁=False",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--01-数据集列表.png",
+   "t": "04:45:53"
+  },
+  {
+   "ids": [
+    "H012"
+   ],
+   "step": "1000 px 宽：同一行",
+   "want": "按钮仍看得见（或换行显示）",
+   "actual": "{'预览': True, '导出 CSV': True, '删除': True}",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:54"
+  },
+  {
+   "ids": [
+    "F0165"
+   ],
+   "step": "点“预览”",
+   "want": "出现这份数据的标题、各列概况卡片、可筛选的预览表；写“有缺失值：a 缺 3 个”",
+   "actual": "有缺失值：a 缺 3 个。计算时会跳过缺失值，结果里会注明用了多少个观测。；卡片 7 张",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:54"
+  },
+  {
+   "ids": [
+    "F0171"
+   ],
+   "step": "展开“列概况（详细表）”看列 a",
+   "want": "有效 37、缺失 3、均值 5.1517、标准差 1.0608（numpy，n−1）",
+   "actual": "['a', '数值', '37', '3', '5.1517', '1.0608', '3.4048', '6.9729']",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:54"
+  },
+  {
+   "ids": [
+    "F0171"
+   ],
+   "step": "列“班组”",
+   "want": "类型写“文字（3 种）”",
+   "actual": "['班组', '文字（3 种）', '40', '0', '—', '—', '—', '—']",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:54"
+  },
+  {
+   "ids": [
+    "F0168"
+   ],
+   "step": "预览筛选条的值框",
+   "want": "提示“数字或文字”",
+   "actual": "数字或文字",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:54"
+  },
+  {
+   "ids": [
+    "F0169"
+   ],
+   "step": "筛选 b > 1，点“筛选”",
+   "want": "写“13 / 40 行符合条件”（numpy 数的个数），表里每行 b 都 > 1",
+   "actual": "13 / 40 行符合条件。筛选和排序只影响这里的预览，不改数据集。",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:54"
+  },
+  {
+   "ids": [
+    "F0169"
+   ],
+   "step": "再点列名“a”排序",
+   "want": "a 从小到大（缺失排最后），和 numpy 排序一致",
+   "actual": "前 5 个 [3.9082, 4.0721, 4.1673, 4.2001, 4.5572]，应为 [3.9082, 4.0721, 4.1673, 4.2001, 4.5572]",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:55"
+  },
+  {
+   "ids": [
+    "F0170"
+   ],
+   "step": "点“清除筛选和排序”",
+   "want": "回到“共 40 行”",
+   "actual": "共 40 行。筛选和排序只影响这里的预览，不改数据集。",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:55"
+  },
+  {
+   "ids": [
+    "F0168"
+   ],
+   "step": "点列卡片“班组”",
+   "want": "筛选条的列切到“班组”，条件换成文字的（等于 / 包含 …）",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:56"
+  },
+  {
+   "ids": [
+    "F0149"
+   ],
+   "step": "预览后",
+   "want": "出现“整理当前数据集”，列选择框里是这份数据的 7 列",
+   "actual": "7 列",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:56"
+  },
+  {
+   "ids": [
+    "F0150"
+   ],
+   "step": "选 a、b，点“只保留所选列”",
+   "want": "生成一个新数据集，只有 a、b 两列、40 行；原数据不变",
+   "actual": "已生成“E2E-g1-整理（选列）”：选列。",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:56"
+  },
+  {
+   "ids": [
+    "F0151"
+   ],
+   "step": "选 a，点“删去所选列有缺失的行”",
+   "want": "新数据集 37 行（删掉 a 缺失的 3 行），提示里写删了几行",
+   "actual": "已生成“E2E-g1-整理（选列）（删去 3 行缺失）”：删去 3 行缺失。",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:56"
+  },
+  {
+   "ids": [
+    "F0152"
+   ],
+   "step": "选 c1、c2、c3，点“所选列合成一列（宽表转长表）”",
+   "want": "新数据集 120 行，“值”按行展开（第 1 行的 c1、c2、c3，再第 2 行…），“子组”= 原行号",
+   "actual": "已生成“E2E-g1-整理（3 列合成一列）”：3 列合成一列。；列 ['子组', '来源列', '值']，120 行",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:58"
+  },
+  {
+   "ids": [
+    "F0154"
+   ],
+   "step": "原数据已有一列叫“子组”（宽转长时生成的原行号），再“按固定大小加子组列”",
+   "want": "不覆盖原来的“子组”列（新列换个名字，或先提醒）",
+   "actual": "列 ['子组', '来源列', '值', '子组（每4行）']；原来的“子组”（原行号）还在=True",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:59"
+  },
+  {
+   "ids": [
+    "F0154"
+   ],
+   "step": "“每几行一个子组”填 4，点“按固定大小加子组列”",
+   "want": "新数据集多一列子组编号：第 1–4 行为 1，第 5–8 行为 2 …",
+   "actual": "已生成“E2E-g1-整理（3 列合成一列）（每 4 行一组）”：每 4 行一个子组；原数据已有「子组」列（保留不动），新加的子组列叫「子组（每4行）」。；列 ['子组', '来源列', '值', '子组（每4行）']；每 4 行编号的列 = 子组（每4行）",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:45:59"
+  },
+  {
+   "ids": [
+    "F0153",
+    "H315"
+   ],
+   "step": "“每几行一个子组”填 0",
+   "want": "说清须 ≥ 1，不生成",
+   "actual": "样本量（子组大小）须在 1–10000 之间",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:00"
+  },
+  {
+   "ids": [
+    "F0153"
+   ],
+   "step": "“每几行一个子组”空着",
+   "want": "说“请填写‘每几行一个子组’”",
+   "actual": "请填写“每几行一个子组”",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:00"
+  },
+  {
+   "ids": [
+    "F0150"
+   ],
+   "step": "一列都不选就点“只保留所选列”",
+   "want": "说清要先选列",
+   "actual": "请至少选择 1 列",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:00"
+  },
+  {
+   "ids": [
+    "F0165"
+   ],
+   "step": "“用它分析…”选“质量控制图”",
+   "want": "打开质量控制图页，页上的数据集框切到这份数据",
+   "actual": "tab-cc；数据集框 ['d35', 'd35']（这份数据的编号 d35）",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:00"
+  },
+  {
+   "ids": [
+    "F0165"
+   ],
+   "step": "“用它分析…”选“统计分析”",
+   "want": "打开统计分析页，页上的数据集框切到这份数据",
+   "actual": "tab-analysis；数据集框 ['d35']（这份数据的编号 d35）",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:01"
+  },
+  {
+   "ids": [
+    "F0165"
+   ],
+   "step": "“用它分析…”选“多图对比与故障定位”",
+   "want": "打开多图对比与故障定位页，页上的数据集框切到这份数据",
+   "actual": "tab-cmp；数据集框 ['d35']（这份数据的编号 d35）",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:01"
+  },
+  {
+   "ids": [
+    "F0165"
+   ],
+   "step": "“用它分析…”选“预测模型”",
+   "want": "打开预测模型页，页上的数据集框切到这份数据",
+   "actual": "tab-forecast；数据集框 ['d35']（这份数据的编号 d35）",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:02"
+  },
+  {
+   "ids": [
+    "F0165"
+   ],
+   "step": "“用它分析…”选“多元与测量系统”",
+   "want": "打开多元与测量系统页，页上的数据集框切到这份数据",
+   "actual": "tab-msa；数据集框 ['d35']（这份数据的编号 d35）",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:02"
+  },
+  {
+   "ids": [
+    "F0165"
+   ],
+   "step": "“用它分析…”选“可解释报警”",
+   "want": "打开可解释报警页，页上的数据集框切到这份数据",
+   "actual": "tab-alarm；数据集框 ['d35']（这份数据的编号 d35）",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:03"
+  },
+  {
+   "ids": [
+    "F0163"
+   ],
+   "step": "“用它分析…”选“数据体检（本页）”",
+   "want": "滚到本页下面的数据体检并立即体检这份数据",
+   "actual": "体检完成：40 行、5 个数值列（自动识别：时间列「编号」）。；体检面板顶 456 px，窗口高 1000，页面滚动 10360",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:04"
+  },
+  {
+   "ids": [
+    "F0166"
+   ],
+   "step": "质量控制图页选着这份数据时，在数据页点“删除”",
+   "want": "数据集删掉（没保存的直接删）；质量控制图页的数据集框不再指向它",
+   "actual": "删掉=True；cc 页数据集框 = d39",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:07"
+  },
+  {
+   "ids": [
+    "F0166"
+   ],
+   "step": "删掉的正是正在预览的数据集",
+   "want": "预览区清空（不再显示“E2E-g1-整理”本身；名字里带它的派生数据集不算）",
+   "actual": "预览区标题：['E2E-g1-整理（3 列合成一列）（每 4 行一组）', '各列概况', '数据预览']",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:07"
+  },
+  {
+   "ids": [
+    "F0128"
+   ],
+   "step": "点“全部收起”",
+   "want": "各部分只剩标题，按钮变成“全部展开”",
+   "actual": "还开着 0 个；按钮 全部展开",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:07"
+  },
+  {
+   "ids": [
+    "F0128"
+   ],
+   "step": "收起后刷新",
+   "want": "仍是收起的",
+   "actual": "开着 0 个",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:08"
+  },
+  {
+   "ids": [
+    "F0128"
+   ],
+   "step": "点“全部展开”",
+   "want": "各部分都展开",
+   "actual": "开着 5 个",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:08"
+  },
+  {
+   "ids": [
+    "F0136"
+   ],
+   "step": "点“生成模拟数据”标题",
+   "want": "展开 / 收起这一部分",
+   "actual": "点之前 open=True，之后 False",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:08"
+  },
+  {
+   "ids": [
+    "F0147"
+   ],
+   "step": "点“常用文献数据结构（预设）”标题",
+   "want": "展开 / 收起这一部分",
+   "actual": "点之前 open=True，之后 False",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:08"
+  },
+  {
+   "ids": [
+    "F0148"
+   ],
+   "step": "点“数据集”标题",
+   "want": "展开 / 收起这一部分",
+   "actual": "点之前 open=True，之后 False",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:08"
+  },
+  {
+   "ids": [
+    "F0156"
+   ],
+   "step": "点“我的数据集”标题",
+   "want": "展开 / 收起这一部分",
+   "actual": "点之前 open=True，之后 False",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:09"
+  },
+  {
+   "ids": [
+    "F0157"
+   ],
+   "step": "点“示例数据（教学用）”标题",
+   "want": "展开 / 收起这一部分",
+   "actual": "点之前 open=True，之后 False",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:09"
+  },
+  {
+   "ids": [
+    "F0126"
+   ],
+   "step": "点“案例应用 → 真实数据集”（.dp-crosslink a）",
+   "want": "打开真实数据集页",
+   "actual": "tab-cases",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:09"
+  },
+  {
+   "ids": [
+    "F0155"
+   ],
+   "step": "点“案例应用 → 真实数据集”（#dpRealPointer a）",
+   "want": "打开真实数据集页",
+   "actual": "tab-cases",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:10"
+  },
+  {
+   "ids": [
+    "H006"
+   ],
+   "step": "数据集列表里的内置示例",
+   "want": "单独收在“内置示例（N）”一组里，默认收起，不和自己的数据混在一起",
+   "actual": "2 份",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:10"
+  },
+  {
+   "ids": [
+    "F0160"
+   ],
+   "step": "点“隐藏全部示例”（确认框点确定）",
+   "want": "内置示例一组消失，出现“恢复内置示例（N）”",
+   "actual": "确认框 ['confirm: 把全部内置示例从数据集列表里拿掉，下次打开也不再自动放入？你自己的数据不受影响，随时可以“恢复内置示例”。']",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:11"
+  },
+  {
+   "ids": [
+    "F0161"
+   ],
+   "step": "点“恢复内置示例（N）”",
+   "want": "2 份内置示例都回来（内存放不下时说明少回来几份）",
+   "actual": "隐藏前 2 份，回来 3 份；提示：（无）；内存 {'count': 30, 'max': 30, 'cells': 94148, 'max_cells': 5000000, 'unsaved': 16, 'unsaved_cells': 86094}",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:13"
+  },
+  {
+   "ids": [
+    "F0157"
+   ],
+   "step": "展开“示例数据（教学用）”",
+   "want": "每份示例一张卡片",
+   "actual": "7 张",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:13"
+  },
+  {
+   "ids": [
+    "F0163"
+   ],
+   "step": "示例卡片上点“数据体检”",
+   "want": "下面的数据体检选中这份示例并给出结果",
+   "actual": "数据体检与实证建议\n\n检查样本量、缺失、离群点、分布形状、自相关、平稳性、多元共线、阶段性变化和离散性，再按规则给出预处理、对比的控制图、第一 / 第二阶段划分",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:13"
+  },
+  {
+   "ids": [
+    "F0162",
+    "F0164"
+   ],
+   "step": "内置数据卡片的“已载入”“打开来源页面”",
+   "want": "—",
+   "actual": "数据页上已经没有内置数据卡片（#builtinBox 搬到了“真实数据集”页，那一页不归 g1）",
+   "status": "没测",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:13"
+  },
+  {
+   "ids": [
+    "F0186"
+   ],
+   "step": "“我的数据集”筛选框",
+   "want": "提示“按名称、标签或备注筛选”",
+   "actual": "按名称、标签或备注筛选",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:13"
+  },
+  {
+   "ids": [
+    "F0186"
+   ],
+   "step": "筛选框里输入“E2E-g1-手动”",
+   "want": "只剩名称含这几个字的",
+   "actual": "['E2E-g1-手动保存']",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:13"
+  },
+  {
+   "ids": [
+    "F0186"
+   ],
+   "step": "输入一个不存在的名字",
+   "want": "写“没有符合筛选条件的数据集。”",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:14"
+  },
+  {
+   "ids": [
+    "F0186"
+   ],
+   "step": "库里一条点“重命名”，输入新名字（用脚本代替弹出的输入框）",
+   "want": "名称变成“E2E-g1-改名后”",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:15"
+  },
+  {
+   "ids": [
+    "F0186"
+   ],
+   "step": "点“标签/备注”，填两个标签和一句备注",
+   "want": "这一行显示“标签一，标签二”和备注",
+   "actual": "E2E-g1-改名后\t30 × 1\t导入\t2026-12-26 04:45\t标签一，标签二\tE2E 备注\t已载入 重命名 标签/备注 导出 CSV 参数 删除",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:16"
+  },
+  {
+   "ids": [
+    "F0186"
+   ],
+   "step": "按标签筛选“标签二”",
+   "want": "找到这一条",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:17"
+  },
+  {
+   "ids": [
+    "F0186"
+   ],
+   "step": "库里一条点“导出 CSV”（这份是 30 行、一列“w”的文件导入后保存的）",
+   "want": "下载 30 行、列名 w 的 CSV",
+   "actual": "30 行；列名 ['w']；第一行 {'w': '2.292'}",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:17"
+  },
+  {
+   "ids": [
+    "F0187"
+   ],
+   "step": "点“刷新”",
+   "want": "列表还在、内容不变",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:18"
+  },
+  {
+   "ids": [
+    "F0188"
+   ],
+   "step": "“还没保存的数据集”里点“E2E-g1-无故障-再来”的“保存到我的数据集”",
+   "want": "它从这一栏消失，出现在下面已保存的列表里",
+   "actual": "['E2E-g1-无故障-再来', 'E2E-g1-改名后', 'E2E-g1-自动保存', 'E2E-g1-100万行', 'E2E-g1-同名列', 'E2E-g1-参差']",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:19"
+  },
+  {
+   "ids": [
+    "F0186"
+   ],
+   "step": "模拟数据在库里点“重新生成”",
+   "want": "写“已按原参数重新生成……（和保存的数据完全一致）”",
+   "actual": "已按原参数重新生成：E2E-g1-无故障-再来（重新生成）（和保存的数据完全一致）",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:19"
+  },
+  {
+   "ids": [
+    "F0186"
+   ],
+   "step": "点“参数”",
+   "want": "下面列出这份数据的生成参数（种子 3、行数 200 等）",
+   "actual": "{\n \"名称\": \"E2E-g1-无故障-再来\",\n \"列\": [\n  {\n   \"name\": \"t\",\n   \"kind\": \"number\"\n  },\n  {\n   \"name\": \"x\",\n   \"kind\": \"number\"\n ",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:19"
+  },
+  {
+   "ids": [
+    "F0186"
+   ],
+   "step": "库里一条点“删除”（确认框点确定）",
+   "want": "从“我的数据集”删掉；列表里那份还在",
+   "actual": "确认框：['confirm: 从“我的数据集”删除“E2E-g1-无故障-再来”？（电脑上的文件会删掉；已放回列表的那份在关掉控制台前还能用）']",
+   "status": "通过",
+   "shot": "test_dataset_list_preview_transform--02-数据集列表-1000.png",
+   "t": "04:46:20"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_dataset_list_preview_transform--01-数据集列表.png",
+  "test_dataset_list_preview_transform--02-数据集列表-1000.png"
+ ],
+ "notes": [],
+ "dialogs": [
+  "beforeunload: ",
+  "confirm: 把全部内置示例从数据集列表里拿掉，下次打开也不再自动放入？你自己的数据不受影响，随时可以“恢复内置示例”。",
+  "confirm: 从“我的数据集”删除“E2E-g1-无故障-再来”？（电脑上的文件会删掉；已放回列表的那份在关掉控制台前还能用）"
+ ]
+}
