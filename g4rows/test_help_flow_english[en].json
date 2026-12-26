@@ -1,0 +1,47 @@
+[
+ {
+  "ids": [
+   "F1038",
+   "F1039",
+   "F1036"
+  ],
+  "页面": "工具箱 › 教程",
+  "操作步骤": "英文界面打开教程页",
+  "应有结果": "没有中文；“Open …”按钮写的是页面英文名",
+  "实际结果": "0 / 0 / 0",
+  "状态": "通过",
+  "截图": "test_help_flow_english_en_--01-F1038_F1039_F1036.png",
+  "错误": "",
+  "耗时s": 0.3,
+  "用例": "test_help_flow_english[en]"
+ },
+ {
+  "ids": [
+   "F1040"
+  ],
+  "页面": "工具箱 › 使用指南",
+  "操作步骤": "英文界面打开使用指南",
+  "应有结果": "说明手册是中文写的；目录的筛选框是英文",
+  "实际结果": "This is the English quick start. The full manual is available in Chinese only: switch the interface ",
+  "状态": "通过",
+  "截图": "test_help_flow_english_en_--02-F1040.png",
+  "错误": "",
+  "耗时s": 0.2,
+  "用例": "test_help_flow_english[en]"
+ },
+ {
+  "ids": [
+   "F0918",
+   "F0919"
+  ],
+  "页面": "工具箱 › 一键流程",
+  "操作步骤": "英文界面打开一键流程",
+  "应有结果": "没有中文残留",
+  "实际结果": "0 / 0 / 0",
+  "状态": "通过",
+  "截图": "test_help_flow_english_en_--03-F0918_F0919.png",
+  "错误": "",
+  "耗时s": 0.2,
+  "用例": "test_help_flow_english[en]"
+ }
+]

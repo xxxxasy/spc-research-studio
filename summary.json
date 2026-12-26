@@ -1,0 +1,539 @@
+{
+ "meta": {
+  "run_number": "187",
+  "run_id": "51907769058",
+  "sha": "ace0f95a62e6f92b64aa228bd59742a2a0497f5d",
+  "ref": "claude/feat1-after-ui",
+  "finished": "2026-12-26 06:19:19 UTC",
+  "totals": {
+   "通过": 21,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_g4_ai.py::test_ai_settings_and_chat",
+   "title": "AI 助手：服务 / 地域 / 模型列表 / 保存 / 测试连接 / 换地址后的密钥 / 记住与明文 / 忘记密钥 / 缓存；对话、工具调用和报错",
+   "status": "通过",
+   "duration_s": 34.37,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:45555/favicon.ico:0",
+     "url": "http://127.0.0.1:45555/"
+    }
+   ],
+   "screenshots": [
+    "test_ai_settings_and_chat--01-F0924_H286.png",
+    "test_ai_settings_and_chat--02-F0925.png",
+    "test_ai_settings_and_chat--03-F0928.png",
+    "test_ai_settings_and_chat--04-F0927.png",
+    "test_ai_settings_and_chat--05-F0926_F0929_F0930_F0934.png",
+    "test_ai_settings_and_chat--06-F0935_H285.png",
+    "test_ai_settings_and_chat--07-F0931_H292.png",
+    "test_ai_settings_and_chat--08-H290.png",
+    "test_ai_settings_and_chat--09-F0932_F0933_H291.png",
+    "test_ai_settings_and_chat--10-F0936.png",
+    "test_ai_settings_and_chat--11-F0937_H294.png",
+    "test_ai_settings_and_chat--12-F0938_F0939_F0940_F0941.png",
+    "test_ai_settings_and_chat--13-H285.png",
+    "test_ai_settings_and_chat--14-F0943_F0944_H293.png",
+    "test_ai_settings_and_chat--15-F0942_F0945.png",
+    "test_ai_settings_and_chat--16-F0959_F0942.png",
+    "test_ai_settings_and_chat--17-F0943_H293.png",
+    "test_ai_settings_and_chat--18-F0959.png",
+    "test_ai_settings_and_chat--19-F0945.png",
+    "test_ai_settings_and_chat--20-H299.png",
+    "test_ai_settings_and_chat--21-F0924.png",
+    "test_ai_settings_and_chat--22-H295.png",
+    "test_ai_settings_and_chat--23-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": [
+    "confirm: 忘记密钥？本次输入的密钥和这台电脑上记住的密钥都会删除（环境变量里的不受影响）。",
+    "confirm: 清除 AI 缓存？论文复现和文献知识库里保存的 AI 回复都会删除（下次需要时重新请求，会再花费 token）；你的数据、卡片和设置不受影响。"
+   ]
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_delete_confirm",
+   "title": "AI 提出删除：没确认不删、取消不删、确认只删列出的；“我的数据集”里的副本要另外勾选才删；模型嘴上说删了也不删",
+   "status": "通过",
+   "duration_s": 13.28,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_delete_confirm--01-F0942_AI删除_1.png",
+    "test_ai_delete_confirm--02-AI删除_2.png",
+    "test_ai_delete_confirm--03-AI删除_3.png",
+    "test_ai_delete_confirm--04-AI删除_4.png",
+    "test_ai_delete_confirm--05-AI删除_5.png",
+    "test_ai_delete_confirm--06-F0946_AI删除_6.png",
+    "test_ai_delete_confirm--07-AI删除_7.png",
+    "test_ai_delete_confirm--08-AI删除_8.png",
+    "test_ai_delete_confirm--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_history_usage",
+   "title": "对话记录（保存、查看、删除、清空、关闭保存）和 AI 用量记录（单价、花费、导出 CSV、清空、停止记录）；重启后接着问",
+   "status": "通过",
+   "duration_s": 13.96,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:58721/favicon.ico:0",
+     "url": "http://127.0.0.1:58721/"
+    }
+   ],
+   "screenshots": [
+    "test_ai_history_usage--01-F0946_F0947_F0948_F0957_F0958_H287.png",
+    "test_ai_history_usage--02-F0947_H287.png",
+    "test_ai_history_usage--03-F0949.png",
+    "test_ai_history_usage--04-F0947.png",
+    "test_ai_history_usage--05-F0950_F0952_F0953.png",
+    "test_ai_history_usage--06-F0954.png",
+    "test_ai_history_usage--07-F0951.png",
+    "test_ai_history_usage--08-F0955.png",
+    "test_ai_history_usage--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "用量表记 42 次（有 token 的 34 次），模拟服务收到 40 次 fake-model-a 的请求"
+   ],
+   "dialogs": [
+    "confirm: 删除这段对话记录？删除后不能恢复。",
+    "confirm: 清空对话记录？这台电脑上保存的所有 AI 对话（包括现在这段）都会删除，并开始新对话。删除后不能恢复。",
+    "confirm: 不再保存对话记录？已经保存在这台电脑上的对话记录会一起删除；正在进行的对话不受影响，但关掉控制台后就没有了。",
+    "confirm: 清空 AI 用量记录？所有调用记录和对 / 错标记都会删除，单价设置保留。删除后不能恢复。"
+   ]
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_dock_narrow",
+   "title": "各页右下角“问 AI”浮窗：窄窗口宽度、关闭按钮的无障碍名称、和 AI 助手页同一段对话",
+   "status": "通过",
+   "duration_s": 3.32,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_dock_narrow--01-问AI浮窗-窄窗口.png",
+    "test_ai_dock_narrow--02-H297_H298.png",
+    "test_ai_dock_narrow--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_english[en]",
+   "title": "英文界面：AI 助手页的可见文字、aria-label / title / placeholder 没有中文；回答、步骤、删除确认框也是英文",
+   "status": "通过",
+   "duration_s": 3.11,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_english_en_--01-F0924_F0942_F0944.png",
+    "test_ai_english_en_--02-F0934_F0935_F0959_AI删除_2.png",
+    "test_ai_english_en_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_export.py::test_diagram",
+   "title": "绘图：模板、模板库、主题、写法说明、节点和箭头计数、写错时旧图标旧、导出、加入报告",
+   "status": "通过",
+   "duration_s": 11.09,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_diagram--01-F0912_F0913_H279.png",
+    "test_diagram--02-F0917.png",
+    "test_diagram--03-F0916.png",
+    "test_diagram--04-F0915.png",
+    "test_diagram--05-F0914.png",
+    "test_diagram--06-H280.png",
+    "test_diagram--07-F0914.png",
+    "test_diagram--08-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "confirm: 用模板替换当前内容？",
+    "confirm: 用模板替换当前内容？"
+   ]
+  },
+  {
+   "name": "test_g4_export.py::test_report_page",
+   "title": "报告与项目：设置字段、按规则写草稿、AI 润色、分辨率和宽度（Word 里图片像素核对）、附录、导出 Word / 打印 / 网页、条目上移下移删除、清空、项目保存打开",
+   "status": "通过",
+   "duration_s": 11.71,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_report_page--01-F0906_F0907.png",
+    "test_report_page--02-F0890_F0891_F0892_H270.png",
+    "test_report_page--03-F0893_F0894.png",
+    "test_report_page--04-F0895.png",
+    "test_report_page--05-F0908_F0909_F0910.png",
+    "test_report_page--06-F0896_F0897_F0898_F0899_H272.png",
+    "test_report_page--07-F0898_F0901.png",
+    "test_report_page--08-F0900.png",
+    "test_report_page--09-F0903_F0904_F0905_H268_H274.png",
+    "test_report_page--10-F0911_F0902.png",
+    "test_report_page--11-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "confirm: 用 AI 润色后的文字替换现在的正文？（原来的草稿会被覆盖）",
+    "confirm: 清空报告里的全部内容？"
+   ]
+  },
+  {
+   "name": "test_g4_export.py::test_paper",
+   "title": "论文初稿：新建、标题作者语言、章节、各种块（段落 / 公式 / 表 / 图 / 引用）、编号预览、自动填入、导出 LaTeX / Markdown / Word / 预览、文献核查、写引言、删除",
+   "status": "通过",
+   "duration_s": 13.7,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_paper--01-F0860_F0861_F0862_F0864_F0865_F0866.png",
+    "test_paper--02-F0867_F0869_F0870_F0871_F0872.png",
+    "test_paper--03-F0868.png",
+    "test_paper--04-F0873.png",
+    "test_paper--05-F0874_F0875_F0876_F0877.png",
+    "test_paper--06-F0878_F0879_H276_H277_H278_H275.png",
+    "test_paper--07-F0880_F0881_F0882_F0883_H296.png",
+    "test_paper--08-F0884_F0885_F0886_F0887_F0888_F0889.png",
+    "test_paper--09-F0863.png",
+    "test_paper--10-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "confirm: 确定删除“G4 测试论文”吗？删除后不能恢复。"
+   ]
+  },
+  {
+   "name": "test_g4_export.py::test_export_project",
+   "title": "导出项目页：保存项目文件、导出全部（zip，含 / 不含 PNG）、打开项目（流程页设置恢复）、其他格式跳转、坏文件",
+   "status": "通过",
+   "duration_s": 10.98,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_export_project--01-F0855_H274.png",
+    "test_export_project--02-F0857_F0858_H275.png",
+    "test_export_project--03-F0856_F0859_H273_H274_H269.png",
+    "test_export_project--04-F0855.png",
+    "test_export_project--05-F0855.png",
+    "test_export_project--06-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_export.py::test_export_pages_english[en]",
+   "title": "英文界面：论文初稿、报告与项目、绘图、导出项目页没有中文残留",
+   "status": "通过",
+   "duration_s": 5.98,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_export_pages_english_en_--01-F0860.png",
+    "test_export_pages_english_en_--02-F0890.png",
+    "test_export_pages_english_en_--03-F0912.png",
+    "test_export_pages_english_en_--04-F0855.png",
+    "test_export_pages_english_en_--05-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_help_flow.py::test_help_tutorials",
+   "title": "教程页：目录按钮跳到对应教程、每个“打开……”按钮打开对应页面、各模块入门引导（上一步 / 下一步 / 完成 / 不再提示 / 重新开启）、常见问题",
+   "status": "通过",
+   "duration_s": 37.14,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_help_tutorials--01-F1038.png",
+    "test_help_tutorials--02-F1039.png",
+    "test_help_tutorials--03-F1033_F1034_F1036.png",
+    "test_help_tutorials--04-F1035_F1037.png",
+    "test_help_tutorials--05-H301.png",
+    "test_help_tutorials--06-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "选了不再提示后，教程页按钮写的是“重置：每个模块再自动弹出一次”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_help_flow.py::test_user_guide",
+   "title": "使用指南页：目录、筛选标题、点目录跳到章节",
+   "status": "通过",
+   "duration_s": 5.49,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_user_guide--01-F1040.png",
+    "test_user_guide--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_help_flow.py::test_flow",
+   "title": "一键流程：内置流程、换数据集和列、运行（数字和 numpy 对照）、换数据集后结果标旧、字段保留、默认列、h=0、存成自己的流程、删除",
+   "status": "通过",
+   "duration_s": 9.91,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_flow--01-F0918.png",
+    "test_flow--02-F0919_F0920.png",
+    "test_flow--03-H281.png",
+    "test_flow--04-H282.png",
+    "test_flow--05-H283.png",
+    "test_flow--06-H284.png",
+    "test_flow--07-F0921_F0922_F0923.png",
+    "test_flow--08-F0920.png",
+    "test_flow--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "confirm: 删除这个保存的流程？"
+   ]
+  },
+  {
+   "name": "test_g4_help_flow.py::test_help_flow_english[en]",
+   "title": "英文界面：教程、使用指南、一键流程页没有中文残留；教程“Open …”按钮不显示内部页名",
+   "status": "通过",
+   "duration_s": 2.75,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_help_flow_english_en_--01-F1038_F1039_F1036.png",
+    "test_help_flow_english_en_--02-F1040.png",
+    "test_help_flow_english_en_--03-F0918_F0919.png",
+    "test_help_flow_english_en_--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_knowledge.py::test_kb_upload_cards",
+   "title": "批量上传（粘贴、文件、BibTeX、失败重试移除、停止、清除）→ 知识卡片（查看、搜索、筛选、新建、编辑、源码、关闭、删除、排除）",
+   "status": "通过",
+   "duration_s": 17.81,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_kb_upload_cards--01-F0438_F0439.png",
+    "test_kb_upload_cards--02-F0438_F0439_F0441.png",
+    "test_kb_upload_cards--03-F0437.png",
+    "test_kb_upload_cards--04-F0445_F0446.png",
+    "test_kb_upload_cards--05-F0442_F0443.png",
+    "test_kb_upload_cards--06-F0440.png",
+    "test_kb_upload_cards--07-H073.png",
+    "test_kb_upload_cards--08-F0447.png",
+    "test_kb_upload_cards--09-F0448_F0454.png",
+    "test_kb_upload_cards--10-F0451.png",
+    "test_kb_upload_cards--11-窄窗口卡片元信息.png",
+    "test_kb_upload_cards--12-H079.png",
+    "test_kb_upload_cards--13-F0452_F0455_F0454.png",
+    "test_kb_upload_cards--14-H076.png",
+    "test_kb_upload_cards--15-H078.png",
+    "test_kb_upload_cards--16-F0453.png",
+    "test_kb_upload_cards--17-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "confirm: 删除卡片 g4-2024-lambda？"
+   ]
+  },
+  {
+   "name": "test_g4_knowledge.py::test_kb_patterns_rules_ask",
+   "title": "常见做法（数字和卡片字段对得上）、提炼规则（支持篇数）、标旧、问知识库（本地 / 无关问题 / 改问题 / 问 AI / 缓存 / 去掉不存在的引用）",
+   "status": "通过",
+   "duration_s": 10.5,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_kb_patterns_rules_ask--01-F0456.png",
+    "test_kb_patterns_rules_ask--02-F0457_H075.png",
+    "test_kb_patterns_rules_ask--03-H076.png",
+    "test_kb_patterns_rules_ask--04-H077.png",
+    "test_kb_patterns_rules_ask--05-F0458_F0459_H074.png",
+    "test_kb_patterns_rules_ask--06-F0460_F0461.png",
+    "test_kb_patterns_rules_ask--07-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "重复次数一行：写明重复次数的 6 篇：中位数 5000，范围 50–10000。"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_knowledge.py::test_kb_import_sync",
+   "title": "导入与同步：文献文件（BibTeX、RIS、CSL JSON、坏文字）、Obsidian（上传 .zip、本机文件夹、导出 zip、写入文件夹）、卡片导出、Zotero 不联网的提示",
+   "status": "通过",
+   "duration_s": 15.46,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_kb_import_sync--01-F0482_F0483_F0485_F0486_F0466_F0488.png",
+    "test_kb_import_sync--02-F0481_F0482_F0483_F0485.png",
+    "test_kb_import_sync--03-F0470_F0471_F0472_F0473_F0474_F0475_F047.png",
+    "test_kb_import_sync--04-F0468_F0469_F0477_F0478_F0480.png",
+    "test_kb_import_sync--05-F0479.png",
+    "test_kb_import_sync--06-F0487.png",
+    "test_kb_import_sync--07-F0489_F0490_F0491_F0492_F0493_F0494_F049.png",
+    "test_kb_import_sync--08-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_knowledge.py::test_kb_english[en]",
+   "title": "英文界面：知识库各分页的可见文字和 aria-label / title / placeholder 没有中文（卡片内容本身除外）",
+   "status": "通过",
+   "duration_s": 5.87,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_kb_english_en_--01-F0437_F0447_F0456_F0457_F0458.png",
+    "test_kb_english_en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_notebook_profile.py::test_notebook",
+   "title": "研究笔记本：方案 / 文献 / 笔记 / 实验记录 / 待办 / 规范 / 备份 / 导出 / 项目进度",
+   "status": "通过",
+   "duration_s": 20.09,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_notebook--01-F0962.png",
+    "test_notebook--02-F0961_F0962_F0963.png",
+    "test_notebook--03-F0964_F0965_F0966_F0967_F0969.png",
+    "test_notebook--04-F0968_F0972_F0973.png",
+    "test_notebook--05-F0970_F0971.png",
+    "test_notebook--06-F0974_F0975_F0976_F0977_F0978_F0979_F098.png",
+    "test_notebook--07-F0960.png",
+    "test_notebook--08-F0990_F0991.png",
+    "test_notebook--09-F0981_F0982_F0983_F0984_F0985_F0986_F098.png",
+    "test_notebook--10-F0998.png",
+    "test_notebook--11-F0992_F0993_F0994_F0995_F0996_F0997_F099.png",
+    "test_notebook--12-F1000.png",
+    "test_notebook--13-F1001_F1002_H300.png",
+    "test_notebook--14-F1003_F1004.png",
+    "test_notebook--15-F0960.png",
+    "test_notebook--16-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "confirm: 确定删除这一条？删除后不能恢复（除非有备份）。",
+    "confirm: 整个替换会丢掉现在笔记本里的全部内容，确定吗？",
+    "alert: 已恢复 16 条"
+   ]
+  },
+  {
+   "name": "test_g4_notebook_profile.py::test_profile",
+   "title": "研究档案：常用参数（预填偏移扫描页）、场景、写作风格（附在发给 AI 的内容里）、改过的解读、操作顺序、开关、导出导入清空",
+   "status": "通过",
+   "duration_s": 14.58,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_profile--01-F1005_F1006_F1007_F1008_F1009_F1010_F101.png",
+    "test_profile--02-F1005_F1008_F1009_F1010.png",
+    "test_profile--03-F1015_F1016_F1017_F1018.png",
+    "test_profile--04-F1020_F1021_F1022_F1023.png",
+    "test_profile--05-F1024_F1025_F1026_F1027_F1028.png",
+    "test_profile--06-F1029.png",
+    "test_profile--07-F1032.png",
+    "test_profile--08-F1030_F1031.png",
+    "test_profile--09-F1005.png",
+    "test_profile--10-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "confirm: 确定清空整个研究档案？这一步不能撤销（可以先导出备份）。"
+   ]
+  },
+  {
+   "name": "test_g4_notebook_profile.py::test_notebook_profile_english[en]",
+   "title": "英文界面：研究笔记本和研究档案的界面文字、aria-label/title/placeholder 没有中文（用户自己写的内容除外）",
+   "status": "通过",
+   "duration_s": 6.85,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_notebook_profile_english_en_--01-F0960_F0992_F1001.png",
+    "test_notebook_profile_english_en_--02-F1005_F1015_F1020_F1030.png",
+    "test_notebook_profile_english_en_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
