@@ -33,7 +33,7 @@ def test_graph_edit_keeps_linear_and_nonlinear_terms(ui):
     ui.check("3 个变量" in m, f"解析结果应是 3 个变量：{m}")
     # 线性加非线性的边：图上标“0.8 + 非线性”
     lab = page.locator("#causalGraph g.clabel[data-edge='b>c>0']")
-    lab_txt = lab.inner_text() if lab.count() else ""
+    lab_txt = (lab.text_content() or "") if lab.count() else ""   # SVG 的 g 元素没有 inner_text
     ui.check("0.8" in lab_txt and "非线性" in lab_txt, f"b → c 边上应标“0.8 + 非线性”，实际“{lab_txt}”")
     # 在图上改另一条边 a → b：0.5 → 0.7
     page.locator("#causalGraph g.clabel[data-edge='a>b>0']").dispatch_event("pointerdown")

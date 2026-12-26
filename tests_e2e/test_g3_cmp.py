@@ -87,7 +87,9 @@ def test_g3_cmp_simulation(ui, items):
     items.check(len(loc) == 1 + 2 * 2, ["F0694", "F0695"], "看故障定位表", "每个偏移 × 每张图一行，有定位准确率和“判为 x1/x2/x3”的次数", str(loc))
     if len(loc) > 1:
         hd = loc[0]
-        tot = [sum(int(first_num(v) or 0) for v in r[4:]) for r in loc[1:]]
+        # 只加“判为 xj”那几列（定位表后来多了“前三位正确率”一列，不能再从第 5 列起全加）
+        pick = [i for i, h in enumerate(hd) if str(h).startswith("判为")]
+        tot = [sum(int(first_num(r[i]) or 0) for i in pick if i < len(r)) for r in loc[1:]]
         n_al = [int(first_num(r[2]) or 0) for r in loc[1:]]
         items.check(tot == n_al, "F0694", "各行“判为 x1/x2/x3”之和", "等于报警次数", f"{tot} 对 {n_al}")
     figs = figures(out)

@@ -83,7 +83,7 @@ BIG_BODY = {"/api/report/docx": 60 * 1024 * 1024, "/api/report/figure_pdf": 20 *
             "/api/library/save": 1024 * 1024, "/api/library/rename": 1024 * 1024, **interpret_api.BIG_BODY, **local_plugins.BIG_BODY, **plugin_guard.BIG_BODY, **desktop_io.BIG_BODY}
 DRAIN_MAX = 256 * 1024 * 1024   # 超过上限的请求体：这么大以内的先读掉丢弃再回 413（免得连接被重置、网页收不到提示）
 BODY_TIMEOUT = 20               # 读请求体时每次等待的秒数：发得比 Content-Length 少的连接 20 秒后关掉
-DRAIN_SECONDS = 10              # 拒收的请求体最多花这么久读掉丢弃
+DRAIN_SECONDS = 30              # 拒收的请求体最多花这么久读掉丢弃（云端较慢的 Intel Mac 上 25 MB 10 秒读不完，连接被重置，网页收不到提示）
 
 
 def _size_text(n: int) -> str:
