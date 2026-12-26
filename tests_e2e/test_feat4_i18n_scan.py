@@ -8,8 +8,8 @@
 - 内置示例 / 内置实测数据集的名字：数据集名是数据本身，不翻译（i18n.js 开头写明）；
 - 示例数据里的取值（“带历史故障记录的过程”里的故障名）：是数据里的字符串；
 - 右上角语言切换按钮“中文”：英文界面里切回中文的按钮本来就写中文；
-- 文本框、可编辑区里的内容（用户输入）、AI 对话气泡（.bubble / .aitext，模型回复的原文不翻译）、
-  标了 data-noi18n 的元素（软件有意不翻译的地方，例如用户自己的笔记）。
+- 文本框、可编辑区里的内容（用户输入）、AI 对话气泡（.bubble / .aitext，模型回复的原文不翻译）。
+  标了 data-noi18n 的元素照样扫：图注、结论条这类地方是软件自己按语言写的，不归 i18n.js 翻，最容易漏。
 """
 from __future__ import annotations
 
@@ -47,7 +47,7 @@ ALLOW_EXACT = {"中文": "语言切换按钮：英文界面里切回中文的按
 
 COLLECT_JS = r"""s => {
   const IDEO = /[\u4e00-\u9fff]/, PUNCT = /[\u3001\u3002\u3008-\u3011\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff5e]/;
-  const SKIP = 'script,style,textarea,select,option,[contenteditable=""],[contenteditable=true],[data-noi18n],.bubble,.aitext';
+  const SKIP = 'script,style,textarea,select,option,[contenteditable=""],[contenteditable=true],.bubble,.aitext';
   const where = n => {
     const sec = n.closest('details, .panel, .figure, table, .insight, [id]');
     let h = '';
@@ -68,7 +68,7 @@ COLLECT_JS = r"""s => {
   }
   const attrs = [];
   s.querySelectorAll('[aria-label],[title],[placeholder]').forEach(e => {
-    if (e.closest('[data-noi18n],.bubble,.aitext')) return;
+    if (e.closest('.bubble,.aitext')) return;
     if (e.tagName !== 'INPUT' && e.tagName !== 'TEXTAREA' && e.tagName !== 'SELECT' && !vis(e)) return;
     if (e.closest('.hidden')) return;
     for (const a of ['aria-label', 'title', 'placeholder']) { const v = e.getAttribute(a);
@@ -146,11 +146,12 @@ def _go(ui, key: str) -> None:
                 "cmp": ("多图对比与故障定位", "Chart comparison & fault localization")}[key]
         arl_subpage(ui, *name)
     else:
-        b = ui.page.locator(f'#mainNav button[data-tab="{key}"]')
-        if not b.is_visible():
-            # 侧栏模块收起着（工具箱默认收起）：像用户一样先点模块标题展开
-            b.locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' navmod ')][1]").get_by_role("button").first.click()
-        b.click()
+        # 侧栏里看得见的那个入口（工具箱的几页在侧栏下方另有一组按钮，导航里的同名按钮是藏起来的）
+        b = ui.page.locator(f'aside button[data-tab="{key}"]:visible')
+        if not b.count():
+            mod = ui.page.locator(f'#mainNav button[data-tab="{key}"]').locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' navmod ')][1]")
+            mod.locator(".modhead").first.click()   # 模块收起着：先点模块标题展开
+        b.first.click()
     ui.page.wait_for_function(f"() => {{ const s = document.getElementById('tab-{key}'); return s && !s.classList.contains('hidden'); }}")
     ui.page.wait_for_load_state("networkidle")
     time.sleep(0.5)
