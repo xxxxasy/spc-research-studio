@@ -1417,6 +1417,9 @@ const I18N_MORE = [
   // feat4：英文界面漏译清单第 1–3 条（数据体检建议里的控制图页图名）
   ["P 图", "P chart"], ["NP 图", "NP chart"], ["Laney P′ 图", "Laney P′ chart"], ["Laney U′ 图", "Laney U′ chart"],
   ["X̄-R 图", "X̄-R chart"], ["X̄-S 图", "X̄-S chart"],
+  // feat4 扫描：因果数据集页的模板名（下拉框“链式 · 静态”和结果上方的 This result 一行逐段译）
+  ["链式", "Chain"], ["分叉（共同原因）", "Fork (common cause)"], ["汇合（对撞）", "Collider"],
+  ["带反馈的动态过程", "Dynamic process with feedback"], ["化工过程简化例（CSTR）", "Simplified chemical process (CSTR)"],
 ];
 const I18N_PIECES = (() => {
   const CJK = /[一-鿿]/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), hole = /\{(\d)\}/;

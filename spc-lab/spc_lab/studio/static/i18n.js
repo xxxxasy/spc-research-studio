@@ -2717,6 +2717,9 @@ Object.assign(I18N_DICT, {
   "已清空 AI 用量记录。": "AI usage log cleared.",
 });
 
+// feat4 扫描：服务器返回的“请选择 2–30 个变量列”（analysis.py 按上下限拼出来的）
+I18N_RULES.push([/^请选择 (\d+)–(\d+) 个(.+?)。?$/, m => `Choose ${m[1]}–${m[2]} ${({ "变量列": "variable columns", "列": "columns" })[m[3]] || trEn(m[3])}.`]);
+
 // ---------------------------------------------------------------- 先算出结果再切到英文：结果上方的“本结果：…”逐段翻译
 I18N_RULES.push([/^(?:本结果：|This result: )(.+)$/s, m => "This result: " + m[1].split(" · ").map(i18nSeg).join(" · ")]);
 function i18nSeg(s) {

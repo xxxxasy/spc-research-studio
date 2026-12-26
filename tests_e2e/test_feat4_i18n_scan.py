@@ -22,7 +22,7 @@ from typing import Dict, List
 import pytest
 
 from conftest import OUT
-from helpers import arl_subpage, select_by_text, tab, wait_done
+from helpers import arl_subpage, select_by_text, tab
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES_PY = ROOT / "spc-lab" / "spc_lab" / "studio" / "samples.py"
@@ -146,7 +146,11 @@ def _go(ui, key: str) -> None:
                 "cmp": ("多图对比与故障定位", "Chart comparison & fault localization")}[key]
         arl_subpage(ui, *name)
     else:
-        ui.page.locator(f'#mainNav button[data-tab="{key}"]').click()
+        b = ui.page.locator(f'#mainNav button[data-tab="{key}"]')
+        if not b.is_visible():
+            # 侧栏模块收起着（工具箱默认收起）：像用户一样先点模块标题展开
+            b.locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' navmod ')][1]").get_by_role("button").first.click()
+        b.click()
     ui.page.wait_for_function(f"() => {{ const s = document.getElementById('tab-{key}'); return s && !s.classList.contains('hidden'); }}")
     ui.page.wait_for_load_state("networkidle")
     time.sleep(0.5)
@@ -160,13 +164,24 @@ def _pick(ui, sel_id: str, pattern: str) -> None:
     time.sleep(0.3)
 
 
+def _wait(b, timeout: float) -> None:
+    """计算按钮先变成不可点（计算中），再恢复可点（算完）。算完后设置栏可能自动收起、按钮看不见，所以只看能不能点。"""
+    t0 = time.time()
+    while time.time() - t0 < 3 and b.first.is_enabled():
+        time.sleep(0.1)
+    while not b.first.is_enabled():
+        if time.time() - t0 > timeout:
+            raise AssertionError(f"{timeout} 秒内没算完")
+        time.sleep(0.3)
+
+
 def _run(ui, btn_id: str, timeout: float = 120) -> str:
     t = tab(ui)
     b = t.locator("#" + btn_id)
     try:
         b.first.scroll_into_view_if_needed(timeout=5000)
         b.first.click(timeout=10000)
-        wait_done(b, timeout)
+        _wait(b, timeout)
         ui.page.wait_for_load_state("networkidle")
         time.sleep(0.8)
         return "已运行"
@@ -182,9 +197,18 @@ def _health(ui) -> str:
     box.locator("select").first.dispatch_event("change")
     time.sleep(0.5)
     b.click()
-    wait_done(b, 120)
+    _wait(b, 120)
     time.sleep(1.0)
     return "已运行（数据体检：三变量示例）"
+
+
+def _msa(ui) -> str:
+    """多元与测量：默认是 Hotelling T²，选三变量示例数据的 temperature、pressure、flow 三列。"""
+    _pick(ui, "msaDs", "三变量|three-variable")
+    t = tab(ui)
+    t.locator("#msaCols").select_option(["temperature", "pressure", "flow"])
+    t.locator("#msaCols").dispatch_event("change")
+    return _run(ui, "msaRun", 90)
 
 
 def _cmp(ui) -> str:
@@ -210,7 +234,7 @@ PAGES = [
     ("12", "cmp", "ARL 实验·多图对比与故障定位", _cmp),
     ("13", "cases", "真实数据集 Real datasets", None),
     ("14", "analysis", "分析 Statistical analysis", lambda ui: (_pick(ui, "anDs", "轴径|[Ss]haft"), _run(ui, "anRun", 90))[1]),
-    ("15", "msa", "多元与测量 Multivariate & MSA", lambda ui: (_pick(ui, "msaDs", "量具|[Gg]auge"), _run(ui, "msaRun", 90))[1]),
+    ("15", "msa", "多元与测量 Multivariate & MSA", _msa),
     ("16", "alarm", "可解释报警 Explainable alarms", lambda ui: (_pick(ui, "alDs", "三变量|three-variable"), _run(ui, "alRun", 120))[1]),
     ("17", "forecast", "预测 Forecasting", lambda ui: (_pick(ui, "fcDs", "月度产量|[Mm]onthly"), _run(ui, "fcRun", 90))[1]),
     ("18", "project", "导出项目 Export project", None),
