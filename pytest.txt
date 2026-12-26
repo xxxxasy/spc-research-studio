@@ -1,0 +1,44 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 101 items / 85 deselected / 16 selected
+
+tests_e2e/test_g2_cc_charts.py::test_cc_every_chart_numbers PASSED       [  6%]
+tests_e2e/test_g2_cc_charts.py::test_cc_english_texts[en] PASSED         [ 12%]
+tests_e2e/test_g2_cc_history.py::test_cc_history_and_interactions PASSED [ 18%]
+tests_e2e/test_g2_cc_history.py::test_cc_ml_monitor_panel PASSED         [ 25%]
+tests_e2e/test_g2_cc_inputs.py::test_cc_bad_inputs PASSED                [ 31%]
+tests_e2e/test_g2_design.py::test_nn_structure_editor PASSED             [ 37%]
+tests_e2e/test_g2_design.py::test_nn_train_export PASSED                 [ 43%]
+tests_e2e/test_g2_design.py::test_nn_dataset PASSED                      [ 50%]
+tests_e2e/test_g2_design.py::test_explainability PASSED                  [ 56%]
+tests_e2e/test_g2_design.py::test_optimization PASSED                    [ 62%]
+tests_e2e/test_g2_design.py::test_design_pages_english[en] PASSED        [ 68%]
+tests_e2e/test_g2_method.py::test_method_define_validate_save PASSED     [ 75%]
+tests_e2e/test_g2_method.py::test_method_ai_generate_and_upload PASSED   [ 81%]
+tests_e2e/test_g2_method.py::test_method_repro_paper PASSED              [ 87%]
+tests_e2e/test_g2_method.py::test_method_roadmap PASSED                  [ 93%]
+tests_e2e/test_g2_method.py::test_method_english[en] PASSED              [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g2_cc_charts.py::test_cc_every_chart_numbers
+PASSED tests_e2e/test_g2_cc_charts.py::test_cc_english_texts[en]
+PASSED tests_e2e/test_g2_cc_history.py::test_cc_history_and_interactions
+PASSED tests_e2e/test_g2_cc_history.py::test_cc_ml_monitor_panel
+PASSED tests_e2e/test_g2_cc_inputs.py::test_cc_bad_inputs
+PASSED tests_e2e/test_g2_design.py::test_nn_structure_editor
+PASSED tests_e2e/test_g2_design.py::test_nn_train_export
+PASSED tests_e2e/test_g2_design.py::test_nn_dataset
+PASSED tests_e2e/test_g2_design.py::test_explainability
+PASSED tests_e2e/test_g2_design.py::test_optimization
+PASSED tests_e2e/test_g2_design.py::test_design_pages_english[en]
+PASSED tests_e2e/test_g2_method.py::test_method_define_validate_save
+PASSED tests_e2e/test_g2_method.py::test_method_ai_generate_and_upload
+PASSED tests_e2e/test_g2_method.py::test_method_repro_paper
+PASSED tests_e2e/test_g2_method.py::test_method_roadmap
+PASSED tests_e2e/test_g2_method.py::test_method_english[en]
+================ 16 passed, 85 deselected in 785.29s (0:13:05) =================
