@@ -420,6 +420,27 @@ const ARL_PAGES = ["sim", "sweep", "cmp"];
 const NAV_ALIAS = { sweep: "sim", cmp: "sim" };
 const ARL_LAST_KEY = "spc-arl-last";
 function arlLastPage() { const p = lsGet(ARL_LAST_KEY, "sim"); return ARL_PAGES.includes(p) ? p : "sim"; }
+// 顶栏：当前页名放不下时，先缩前面的“SPC 科研控制台”；还放不下，右侧有图标的按钮只留图标（tb-compact）；再放不下，页名折成两行（tb-wrap）。放不全时悬停看全名
+let _tbFitRaf = 0;
+function fitTopbar() {
+  const bar = document.querySelector(".topbar"), c = bar && bar.querySelector(".crumb"); if (!c) return;
+  const cut = e => e.offsetParent !== null && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1);
+  const over = () => cut(c) || Array.from(c.children).some(cut);
+  bar.classList.remove("tb-compact", "tb-wrap");
+  if (over()) bar.classList.add("tb-compact");
+  if (over()) bar.classList.add("tb-wrap");      // 只留图标还放不下：不显示前面的“SPC 科研控制台 /”，页名最多折成两行
+  const full = c.textContent.replace(/\s+/g, " ").trim();
+  if (over()) c.title = full; else c.removeAttribute("title");
+}
+function queueFitTopbar() { if (_tbFitRaf) return; _tbFitRaf = requestAnimationFrame(() => { _tbFitRaf = 0; fitTopbar(); }); }
+window.addEventListener("resize", queueFitTopbar);
+document.addEventListener("pageshown", queueFitTopbar);
+document.addEventListener("DOMContentLoaded", () => {
+  const mo = new MutationObserver(queueFitTopbar);
+  [document.querySelector(".topactions"), document.getElementById("crumb"), document.getElementById("crumbHome")].forEach(e => { if (e) mo.observe(e, { childList: true, subtree: true, characterData: true }); });
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFitTopbar);
+  queueFitTopbar();
+});
 function showTab(name) {
   const nav = NAV_ALIAS[name] || name;
   if (ARL_PAGES.includes(name)) lsSet(ARL_LAST_KEY, name);

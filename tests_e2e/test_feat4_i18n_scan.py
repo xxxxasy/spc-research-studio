@@ -101,7 +101,7 @@ EXPAND_JS = r"""s => {
 # 版式量一下（只记录，不判通过与否；要改样式的交给界面线程）：面包屑有没有被截断，数据体检表“状态”列的字有没有在词中间折行
 LAYOUT_JS = r"""() => {
   const c = document.querySelector('.crumb'), b = document.getElementById('crumb');
-  const out = { crumb: c ? { text: c.textContent.trim(), truncated: c.scrollWidth > c.clientWidth + 1, scrollWidth: c.scrollWidth, clientWidth: c.clientWidth } : null, status: [] };
+  const out = { crumb: c ? { text: c.textContent.trim(), truncated: [c, ...c.children].some(e => e.scrollWidth > e.clientWidth + 1), pageTruncated: !!b && (b.scrollWidth > b.clientWidth + 1 || b.scrollHeight > b.clientHeight + 1), scrollWidth: b ? b.scrollWidth : 0, clientWidth: b ? b.clientWidth : 0, compact: !!c.closest('.tb-compact') } : null, status: [] };
   document.querySelectorAll('main > section.tab:not(.hidden) table').forEach(t => {
     const head = [...(t.rows[0] ? t.rows[0].cells : [])].map(x => x.textContent.trim());
     const k = head.findIndex(h => /^(Status|状态)$/.test(h)); if (k < 0) return;
@@ -303,5 +303,7 @@ def test_feat4_i18n_scan(ui, lang, no, key, title, step):
     ui.note(f"{title}：{ran}；展开 {opened} 处；漏译 {len(res['leaks'])}，全角标点 {len(res['punct'])}，例外 {len(res['allowed'])}")
     if ran.startswith("运行没完成"):
         ui.note("这一页的示例计算没跑完，只扫了打开时的文字：" + ran)
+    cr = (layout or {}).get("crumb") or {}
+    ui.check(not cr.get("pageTruncated"), f"{title} 顶栏里的当前页名被截断（需要 {cr.get('scrollWidth')} 像素，只给了 {cr.get('clientWidth')} 像素）")
     ui.check(not res["leaks"], f"{title} 英文界面露出中文 {len(res['leaks'])} 处："
              + "；".join(f"[{x['kind']}] {x['t'][:80]}（{x['where']}）" for x in res["leaks"][:25]))

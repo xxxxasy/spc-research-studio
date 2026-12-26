@@ -75,9 +75,22 @@
   .topactions > .uxsearch > kbd { display:none; }
   .topactions .navbadge { font-size:11px; margin-left:3px; }
 }
+/* 顶栏放不下当前页名时（英文按钮文字较长，窗口不算窄也可能放不下）：右侧有图标的按钮只留图标，文字仍在按钮里（读屏照读、悬停有提示）。
+   是否放得下由 common.js 的 fitTopbar 实测后加上 tb-compact。 */
+.topbar.tb-compact .topactions > button:has(> .ico, > svg.icon):not(#langBtn):not(#updBadge),
+.topbar.tb-compact .topactions > .helpmenu > button:has(> .ico, > svg.icon) { font-size:0; gap:0; padding:0 7px; }
+.topbar.tb-compact .topactions > .uxsearch { min-width:0; }
+.topbar.tb-compact .topactions > .uxsearch > kbd { display:none; }
+.topbar.tb-compact .topactions .navbadge { font-size:11px; margin-left:3px; }
+/* 只留图标还放不下（窗口窄、英文页名长）：不显示前面的“SPC 科研控制台 /”（侧栏左上角同样能回首页），当前页名最多折成两行 */
+.topbar.tb-wrap .crumb > a, .topbar.tb-wrap .crumb > span { display:none; }
+.topbar.tb-wrap .crumb > b { white-space:normal; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; line-height:1.3; overflow:hidden; }
 @media (max-width:600px) {
   .topbar { height:auto; min-height:var(--topbar-h); flex-wrap:wrap; row-gap:6px; padding-top:8px; padding-bottom:8px; }
   .topactions { flex:1 1 100%; flex-wrap:wrap; justify-content:flex-end; }
+  /* 很窄时顶栏分两行，页面路径独占一行；页名太长就折行，不截断 */
+  .crumb { flex-wrap:wrap; white-space:normal; overflow:visible; }
+  .crumb > b { overflow:visible; white-space:normal; overflow-wrap:anywhere; }
 }
 /* 顶栏按钮的提示（projectx.js #pxToast）：紧贴顶栏下沿，右边和顶栏按钮右对齐 */
 .px-toast { position:fixed; top:calc(var(--topbar-h) + var(--sp2, 8px)); right:var(--page-pad-x); z-index:var(--z-toast);

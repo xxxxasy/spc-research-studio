@@ -125,6 +125,14 @@
   --radius:var(--r-md); --shadow:var(--shadow-1);
 }
 
+/* 英文界面：拉丁字体排在中文字体前面。否则电脑上没有 Helvetica Neue 时（Windows、Linux），英文里的弯引号、
+   破折号会落到中文字体的全角字形上，两边空出半个字宽。中文字（数据集名、列名）仍由后面的中文字体显示。 */
+html[lang="en"] {
+  --font-sans:"Helvetica Neue", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-serif:"Source Serif 4", Georgia, "Times New Roman", "Songti SC", STSong, "Noto Serif CJK SC", "Noto Serif SC", SimSun, serif;
+}
+
+
 @media (prefers-reduced-motion: reduce) {
   :root { --dur-fast:0ms; --dur-base:0ms; --dur-slow:0ms; }
 }

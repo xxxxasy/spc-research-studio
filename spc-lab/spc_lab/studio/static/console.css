@@ -65,7 +65,12 @@ svg.icon * { fill:none; }
           background:var(--surface); background:color-mix(in srgb, var(--surface) 88%, transparent);
           -webkit-backdrop-filter:saturate(1.4) blur(10px); backdrop-filter:saturate(1.4) blur(10px);
           border-bottom:1px solid var(--border); position:sticky; top:0; z-index:var(--z-sticky); }
-.crumb { color:var(--text-muted); min-width:0; flex:1 1 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-right:var(--sp3); font-size:var(--fs-sm); } .crumb span { margin:0 6px; color:var(--text-disabled); } .crumb b { color:var(--text); font-weight:var(--fw-semibold); }
+.crumb { color:var(--text-muted); min-width:0; flex:1 1 auto; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; margin-right:var(--sp3); font-size:var(--fs-sm); }
+/* 顶栏页面路径：放不下时先缩前面的“SPC 科研控制台”，当前页名最后才缩；顶栏右侧按钮放不下时由 common.js 的 fitTopbar 改成只留图标 */
+.crumb { display:flex; align-items:baseline; }
+.crumb > a { flex:0 1000 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; }
+.crumb > span { flex:none; }
+.crumb > b { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; } .crumb span { margin:0 6px; color:var(--text-disabled); } .crumb b { color:var(--text); font-weight:var(--fw-semibold); }
 .topactions { display:flex; gap:8px; align-items:center; flex:none; flex-wrap:nowrap; }
 .topactions .btn-small { white-space:nowrap; }
 @media (max-width:1180px) { .topbar { padding:0 18px; } .topactions { gap:6px; } }
