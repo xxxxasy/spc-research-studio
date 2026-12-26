@@ -1,0 +1,16 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 150 items / 148 deselected / 2 selected
+
+tests_e2e/test_feat3_limits.py::test_feat3_labeled_33_columns_21000_rows PASSED [ 50%]
+tests_e2e/test_feat3_limits.py::test_feat3_labeled_61_columns_rejected PASSED [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_feat3_limits.py::test_feat3_labeled_33_columns_21000_rows
+PASSED tests_e2e/test_feat3_limits.py::test_feat3_labeled_61_columns_rejected
+====================== 2 passed, 148 deselected in 31.65s ======================
