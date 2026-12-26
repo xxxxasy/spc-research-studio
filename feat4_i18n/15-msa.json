@@ -1,0 +1,33 @@
+{
+ "page": "msa",
+ "no": "15",
+ "title": "多元与测量 Multivariate & MSA",
+ "ran": "已运行",
+ "expanded": 0,
+ "screenshot": "test_feat4_i18n_scan_15-msa-en_--01-15-msa-英文.png",
+ "n_leaks": 0,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Multivariate & measurement systems",
+   "truncated": false,
+   "pageTruncated": false,
+   "scrollWidth": 229,
+   "clientWidth": 229,
+   "compact": true
+  },
+  "status": []
+ }
+}

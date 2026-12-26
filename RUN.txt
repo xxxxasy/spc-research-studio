@@ -1,0 +1,5 @@
+run 186 (id 51906518766)
+sha 0294c58d0391e4a017af9eac5f6dc0032c98ef90
+ref claude/acceptance-feat4-i18n
+event push
+pytest exit 0
