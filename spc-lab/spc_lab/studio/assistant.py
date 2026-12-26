@@ -952,7 +952,7 @@ TOOLS: List[Tool] = [
       "required": ["dataset", "chart"]}, _t_control_chart),
     ("compare_charts", "多图对比与故障定位。mode=simulation：参数同 run_arl_study（process、charts、fault 含 deltas、target_arl0、seed、"
      "n_cal、n_val、n_oc），另有 window（故障后几个点内算检出）、n_loc（多元时定位用的路径数）；返回 ARL₁/CED±误差、检出率、误报概率、"
-     "与最优者的成对比较和定位准确率。mode=labeled：dataset、columns（数值列）、label（故障标签列，0 为正常，或用 normal 指定正常取值）、"
+     "与最优者的成对比较和定位准确率。mode=labeled：dataset、columns（数值列，最多 60 列；数据最多 10 万行，行数×列数最多 500 万格）、label（故障标签列，0 为正常，或用 normal 指定正常取值）、"
      "charts、target_arl0、calibration（simulated 正态模拟；empirical 第一阶段重抽样；reference 样本外参考数据重抽样，"
      "需 reference {datasets: [数据集 id…]（别的试验的无故障记录；选本数据时必须给 rows），rows 如 \"1-399\"，"
      "standardize own（各份用自己的均值和协方差）或 current（用本数据第一阶段的），normal_only}）、block（重抽样平均块长）、"
