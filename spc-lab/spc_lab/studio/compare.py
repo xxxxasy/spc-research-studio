@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import math
+import time
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -28,8 +29,14 @@ LOC_PURPOSE = 11          # 定位评价用的随机流，与校准/验证/失�
 MAX_LOC_PATHS = 1000
 MAX_LOC_HORIZON = 2000
 LOC_LAMBDA = 0.2          # 定位用的 EWMA 平滑系数
-MAX_ROWS = 20000          # 真实数据最多行数
-MAX_COLS = 20
+# 带标签数据的规模上限（测量见论文证据 01-TEP/放宽上限评估.md）：时间主要花在校准（与行数无关，随列数和图的种类增长）
+# 和逐行监控（与行数成正比）上；内存由“行数 × 列数”决定，500 万格时峰值约 1 GB 以内。
+MAX_ROWS = 100000         # 真实数据最多行数
+MAX_COLS = 60             # 最多监控列数（不超过引擎的 process.MAX_DIM）
+MAX_CELLS = 5_000_000     # 行数 × 列数的上限（与内存数据表 store.MAX_CELLS 相同）：保证一次计算不占用过多内存
+BIG_ROWS, BIG_COLS = 20000, 20   # 超过这个规模时结果里给出“规模较大”的说明和实际用时（以前的上限）
+MAX_STAT_POINTS = 2000    # 返回给网页画图的统计量序列最多这么多点（按等间隔抽稀），报警位置同样最多这么多个
+MAX_BATCH_CELLS = 30_000_000   # 多个试验一起评价时，所选列合计最多这么多格（试验会一起读进内存）
 
 
 def detmath_std1(X1: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -893,18 +900,27 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
         cols = [cols]
     if not isinstance(cols, list) or not all(isinstance(c, str) for c in cols):
         raise InputError("请从列表里选择数值列", field="columns")
-    if not cols or len(cols) > MAX_COLS:
-        raise InputError(f"请选择 1–{MAX_COLS} 个数值列")
+    if not cols:
+        raise InputError(f"请选择 1–{MAX_COLS} 个数值列", field="columns")
+    if len(cols) > MAX_COLS:
+        raise InputError(f"最多监控 {MAX_COLS} 列，现在选了 {len(cols)} 列：请去掉一些列（例如恒定不变或重复的列）",
+                         field="columns")
     for c in cols:
         if c not in ds.columns or not ds.is_numeric(c):
             raise InputError(f"“{c}”不是数值列")
     lab_col = req.get("label")
     if not lab_col or lab_col not in ds.columns:
         raise InputError("请选择标签列（哪些行是故障）")
+    n = ds.rows
+    if n > MAX_ROWS:
+        raise InputError(f"数据最多 {MAX_ROWS:,} 行，这份有 {n:,} 行：请只取需要的行（例如在数据中心筛选后另存），"
+                         "或把各次试验分成几份数据，用“多个试验一起评价”", field="dataset")
+    if n * len(cols) > MAX_CELLS:
+        raise InputError(f"行数 × 列数最多 {MAX_CELLS:,} 格，现在是 {n:,} 行 × {len(cols)} 列 = {n * len(cols):,} 格"
+                         "（太大会占用过多内存）：请少选几列或只取需要的行", field="columns")
+    t_start = time.perf_counter()
     X = np.column_stack([np.asarray(ds.numeric(c), dtype=float) for c in cols])
     n = X.shape[0]
-    if n > MAX_ROWS:
-        raise InputError(f"数据最多 {MAX_ROWS} 行")
     normal = req.get("normal")
     normal = None if normal in (None, "") else str(normal)
     if ds.is_numeric(lab_col) and normal is None:
@@ -1116,10 +1132,13 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                      "mean_delay": _r(np.mean([s["delay"] for s in det])) if det else None,
                      "median_delay": _r(np.median([s["delay"] for s in det])) if det else None,
                      "segments": seg_rows[:200], "localization": loc})
-        stride = max(1, n // 2000)
+        stride = _stat_stride(n)
+        al_all = np.flatnonzero(alarm)
+        al_show = _thin_alarms(al_all, stride)
         stats_out.append({"name": chart.label(), **display_names(chart), "h": _r(h), "stride": stride,
                           "stat": [_r(min(v, 1e9), 5) for v in st["stat"][::stride]],
-                          "alarms": [int(i) for i in np.flatnonzero(alarm)][:2000]})
+                          "alarms": [int(i) for i in al_show], "n_alarms": int(al_all.size),
+                          **({"alarms_thinned": True} if al_show.size < al_all.size else {})})
 
     loc_meta = _labeled_localization(rows, loc_segs, segs, loc_libs, xc, x_std, sigma_inv, causes, cols, loc_method) \
         if p > 1 else None
@@ -1137,7 +1156,7 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
            "n_ic": int(ic_idx.size), "n_oc": int(oc_idx.size), "n_segments": len(segs), "lag1": lag1,
            "has_ml": any(c.type == "library" and c.library_chart().family == "ml" for c in charts),
            "segments": [[int(idx_orig[a]), int(idx_orig[b])] for a, b in segs][:200],
-           "labels_stride": [int(v) for v in lab[::max(1, n // 2000)]],
+           "labels_stride": [int(v) for v in lab[::_stat_stride(n)]],
            "results": rows, "stats": stats_out, "cause_column": cause_col, "drift": drift, "loc_methods": loc_meta,
            "ci_note": {"zh": "95% 区间：误报率与故障点检出率用 Wilson 区间，故障段检出率用 Clopper–Pearson 精确区间，"
                              "平均延迟按故障段自助重抽样（2000 次）。相邻点的报警并不独立，点级区间偏窄，只作参考。",
@@ -1152,8 +1171,44 @@ def labeled(req: Dict[str, Any]) -> Dict[str, Any]:
                                                  "std_rows", "std_rows_by")}}
                          if refl is not None else {}),
                       **({"restart_phase2": True} if monitor_restart else {})}}
+    big = n > BIG_ROWS or p > BIG_COLS
+    if big:
+        sec = time.perf_counter() - t_start
+        out["scale"] = {"rows": int(n), "cols": int(p), "seconds": round(sec, 1), "stride": _stat_stride(n),
+                        "note": {"zh": f"数据较大（{n:,} 行 × {p} 列），这次计算用了 {_dur_zh(sec)}。网页上的统计量曲线每 "
+                                       f"{_stat_stride(n)} 行取 1 点画出，报警位置也按同样间隔抽稀；"
+                                       "表里的检出、延迟、误报都按全部行计算。",
+                                 "en": f"Large data ({n:,} rows × {p} columns); this run took {_dur_en(sec)}. The statistic "
+                                       f"curves show one point every {_stat_stride(n)} rows and alarm "
+                                       "marks are thinned the same way; detections, delays and false alarms in the table use all rows."}}
     out["interpretation"] = interpret.compare(out)
     return out
+
+
+def _stat_stride(n: int) -> int:
+    """画图用的抽稀间隔：每 stride 行取 1 点，统计量序列不超过 2 × MAX_STAT_POINTS 点（再多网页画不动，也看不出差别）。"""
+    return max(1, int(n) // MAX_STAT_POINTS)
+
+
+def _thin_alarms(idx: np.ndarray, stride: int) -> np.ndarray:
+    """报警位置（0 起算的行号）抽稀给网页画点：每个画图间隔里只留第一个报警，再多时等间隔取 MAX_STAT_POINTS 个，
+    覆盖整段数据（以前只留前 2000 个，报警多时后面的报警点画不出来）。"""
+    idx = np.asarray(idx, dtype=np.int64)
+    if idx.size <= MAX_STAT_POINTS:
+        return idx
+    b = idx // max(1, int(stride))
+    idx = idx[np.r_[True, b[1:] != b[:-1]]]
+    if idx.size > MAX_STAT_POINTS:
+        idx = idx[np.linspace(0, idx.size - 1, MAX_STAT_POINTS).round().astype(np.int64)]
+    return idx
+
+
+def _dur_zh(sec: float) -> str:
+    return f"{sec:.0f} 秒" if sec < 90 else f"{sec / 60:.1f} 分钟"
+
+
+def _dur_en(sec: float) -> str:
+    return f"{sec:.0f} s" if sec < 90 else f"{sec / 60:.1f} min"
 
 
 def cause_set(text: Any, cols: Sequence[str]) -> Optional[List[int]]:
@@ -1368,12 +1423,19 @@ def labeled_batch(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError(f"一次最多一起评价 {MAX_BATCH} 份数据", field="batch")
     dss = []
     from . import library
+    ncol = len(req.get("columns") or []) if isinstance(req.get("columns"), list) else 1
+    cells = 0
     for i in ids:
         try:
             # “我的数据集”里的编号（lib_…）：直接从库里读，不放进内存仓库（内存里最多同时放 30 份，试验可以更多）
             dss.append(library.read_entry(i) if isinstance(i, str) and i.startswith("lib_") else STORE.get(i))
         except DataError as e:
             raise InputError(f"一起评价的数据：{e}", field="batch")
+        # 试验会一起读进内存：所选列合计超过上限就停（读到这一份为止，不再往下读）
+        cells += dss[-1].rows * max(1, ncol)
+        if cells > MAX_BATCH_CELLS:
+            raise InputError(f"一起评价的数据太多：前 {len(dss)} 份的所选列合计已超过 {MAX_BATCH_CELLS:,} 格"
+                             f"（行数 × 列数），会占用过多内存。请少选几个试验或几列，分几次评价", field="batch")
     # 同一份数据既按内存编号又按库编号选了两次时只算一次
     seen_ids, uniq = set(), []
     for d in dss:
