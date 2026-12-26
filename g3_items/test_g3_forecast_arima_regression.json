@@ -1,0 +1,335 @@
+[
+ {
+  "id": "F0832",
+  "status": "通过",
+  "step": "选第一列是时间索引 t 的数据集",
+  "want": "时间序列列默认选 x（不选 t）",
+  "got": "x",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "H264",
+  "status": "通过",
+  "step": "选第一列是时间索引 t 的数据集",
+  "want": "时间序列列默认选 x（不选 t）",
+  "got": "x",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0833",
+  "status": "通过",
+  "step": "模型选 ARIMA",
+  "want": "显示 p、d、q 和选阶设置，隐藏指数平滑设置",
+  "got": "符合",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0835",
+  "status": "通过",
+  "step": "平稳 AR(1)（φ = 0.6，200 点），p、d、q 都“自动”，准则 BIC",
+  "want": "选出 ARIMA(1,0,0)：不差分、不选过高的 AR 阶数",
+  "got": "选了 (1, 0, 0)（ARIMA(1,0,0)：x）",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0836",
+  "status": "通过",
+  "step": "平稳 AR(1)（φ = 0.6，200 点），p、d、q 都“自动”，准则 BIC",
+  "want": "选出 ARIMA(1,0,0)：不差分、不选过高的 AR 阶数",
+  "got": "选了 (1, 0, 0)（ARIMA(1,0,0)：x）",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0837",
+  "status": "通过",
+  "step": "平稳 AR(1)（φ = 0.6，200 点），p、d、q 都“自动”，准则 BIC",
+  "want": "选出 ARIMA(1,0,0)：不差分、不选过高的 AR 阶数",
+  "got": "选了 (1, 0, 0)（ARIMA(1,0,0)：x）",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0839",
+  "status": "通过",
+  "step": "平稳 AR(1)（φ = 0.6，200 点），p、d、q 都“自动”，准则 BIC",
+  "want": "选出 ARIMA(1,0,0)：不差分、不选过高的 AR 阶数",
+  "got": "选了 (1, 0, 0)（ARIMA(1,0,0)：x）",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H265",
+  "status": "通过",
+  "step": "平稳 AR(1)（φ = 0.6，200 点），p、d、q 都“自动”，准则 BIC",
+  "want": "选出 ARIMA(1,0,0)：不差分、不选过高的 AR 阶数",
+  "got": "选了 (1, 0, 0)（ARIMA(1,0,0)：x）",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H267",
+  "status": "通过",
+  "step": "平稳 AR(1)（φ = 0.6，200 点），p、d、q 都“自动”，准则 BIC",
+  "want": "选出 ARIMA(1,0,0)：不差分、不选过高的 AR 阶数",
+  "got": "选了 (1, 0, 0)（ARIMA(1,0,0)：x）",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0852",
+  "status": "通过",
+  "step": "点开“自动选阶：比较了 N 个候选模型”",
+  "want": "展开后是候选模型表",
+  "got": "9 行",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0835",
+  "status": "通过",
+  "step": "看 AR(1) 系数",
+  "want": "和最小二乘估计 φ̂ = 0.570 相差不超过 0.03",
+  "got": "表里 [0.5663]",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0839",
+  "status": "通过",
+  "step": "选阶准则改 AICc",
+  "want": "出结果",
+  "got": "符合",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0838",
+  "status": "通过",
+  "step": "p、q 最大到 1",
+  "want": "出结果",
+  "got": "符合",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0835",
+  "status": "通过",
+  "step": "手动 p = 2、d = 1、q = 1",
+  "want": "结果写 ARIMA(2,1,1)",
+  "got": "ARIMA(2,1,1)：x收起设置\n＋ 加入报告\n＋ 加入分析记录\n去报告页\nARIMA(2,1,1) 的残差像白噪声，但残差控制图有 1 个报警点，可能存在特殊原因\na\n数据、拟合与预测\n放大\n导出 ▾\n观测值\n拟合值\n预测值\n95% ",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0836",
+  "status": "通过",
+  "step": "手动 p = 2、d = 1、q = 1",
+  "want": "结果写 ARIMA(2,1,1)",
+  "got": "ARIMA(2,1,1)：x收起设置\n＋ 加入报告\n＋ 加入分析记录\n去报告页\nARIMA(2,1,1) 的残差像白噪声，但残差控制图有 1 个报警点，可能存在特殊原因\na\n数据、拟合与预测\n放大\n导出 ▾\n观测值\n拟合值\n预测值\n95% ",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0837",
+  "status": "通过",
+  "step": "手动 p = 2、d = 1、q = 1",
+  "want": "结果写 ARIMA(2,1,1)",
+  "got": "ARIMA(2,1,1)：x收起设置\n＋ 加入报告\n＋ 加入分析记录\n去报告页\nARIMA(2,1,1) 的残差像白噪声，但残差控制图有 1 个报警点，可能存在特殊原因\na\n数据、拟合与预测\n放大\n导出 ▾\n观测值\n拟合值\n预测值\n95% ",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0847",
+  "status": "通过",
+  "step": "向后预测 5 期",
+  "want": "预测值表 5 行，有下限、上限",
+  "got": "[['期', '预测值', '下限', '上限'], ['201', '48.8971', '47.3015', '50.4927'], ['202', '49.4274', '47.5903', '51.2645']]",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0853",
+  "status": "通过",
+  "step": "向后预测 5 期",
+  "want": "预测值表 5 行，有下限、上限",
+  "got": "[['期', '预测值', '下限', '上限'], ['201', '48.8971', '47.3015', '50.4927'], ['202', '49.4274', '47.5903', '51.2645']]",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0848",
+  "status": "通过",
+  "step": "置信水平 0.9",
+  "want": "图例写 90% 预测区间",
+  "got": "符合",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0848",
+  "status": "通过",
+  "step": "第 1 期 90% 区间的半宽",
+  "want": "≈ 1.645 × 残差标准差（1.5925），ARIMA 一步预测",
+  "got": "半宽 1.5956",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0849",
+  "status": "通过",
+  "step": "只用最后 60 个点",
+  "want": "数据点数 = 60",
+  "got": "60",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0849",
+  "status": "通过",
+  "step": "只用最后 2 个点",
+  "want": "拦下并用中文说明最少几个点",
+  "got": "只用最后几个点须在 4–20000 之间",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0850",
+  "status": "通过",
+  "step": "残差控制图的判异规则选 Nelson 8 条",
+  "want": "出结果，有残差单值图和移动极差图",
+  "got": "['数据、拟合与预测', '残差单值图', '残差移动极差图', '残差自相关（虚线为 ±1.96/√n）']",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0851",
+  "status": "通过",
+  "step": "残差控制图的判异规则选 Nelson 8 条",
+  "want": "出结果，有残差单值图和移动极差图",
+  "got": "['数据、拟合与预测', '残差单值图', '残差移动极差图', '残差自相关（虚线为 ±1.96/√n）']",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0854",
+  "status": "通过",
+  "step": "“残差自相关”图导出 SVG / PNG / PDF",
+  "want": "三个文件都对",
+  "got": "{'svg': '', 'png': '', 'pdf': ''}",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0847",
+  "status": "通过",
+  "step": "向后预测 0 期",
+  "want": "只显示拟合、写明预测期数为 0",
+  "got": "收起设置\n＋ 加入报告\n＋ 加入分析记录\n去报告页\nARIMA(1,0,0) 的残差像白噪声，但残差控制图有 4 个报警点，可能存在特殊原因\n观测值\n拟合值\n预测值\n90% 预测区间\n\n预测期数为 0：只显示拟合，不做向后预测。\n\na\n数据与拟合\n放大\n导出 ▾\n48\n50\n52\n54\n20\n40\n",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0848",
+  "status": "通过",
+  "step": "置信水平填 1",
+  "want": "拦下，提示用界面上的名字（预测区间置信水平），不露 level",
+  "got": "预测区间置信水平须在 0.5–0.999 之间",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H263",
+  "status": "通过",
+  "step": "置信水平填 1",
+  "want": "拦下，提示用界面上的名字（预测区间置信水平），不露 level",
+  "got": "预测区间置信水平须在 0.5–0.999 之间",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H263",
+  "status": "通过",
+  "step": "被拒后看旧的 95% 图",
+  "want": "标成旧结果",
+  "got": "{'note': True, 'dim': True, 'add_disabled': True, 'text': '这是上一次输入的结果（这次输入有误，没有重算）。改正输入后再算。\\n点这里重算'}",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0832",
+  "status": "通过",
+  "step": "选“月、产量”的数据集",
+  "want": "默认选“产量”（不选“月”）",
+  "got": "产量",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H264",
+  "status": "通过",
+  "step": "选“月、产量”的数据集",
+  "want": "默认选“产量”（不选“月”）",
+  "got": "产量",
+  "shot": "test_g3_forecast_arima_regression--01-ARIMA-自动.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0833",
+  "status": "通过",
+  "step": "线性趋势 + 周期 12 的季节项",
+  "want": "R² = 0.9902（numpy 最小二乘）",
+  "got": "0.9902",
+  "shot": "test_g3_forecast_arima_regression--02-趋势回归.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0834",
+  "status": "通过",
+  "step": "线性趋势 + 周期 12 的季节项",
+  "want": "R² = 0.9902（numpy 最小二乘）",
+  "got": "0.9902",
+  "shot": "test_g3_forecast_arima_regression--02-趋势回归.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0846",
+  "status": "通过",
+  "step": "线性趋势 + 周期 12 的季节项",
+  "want": "R² = 0.9902（numpy 最小二乘）",
+  "got": "0.9902",
+  "shot": "test_g3_forecast_arima_regression--02-趋势回归.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0846",
+  "status": "通过",
+  "step": "看第 1 期预测值",
+  "want": "126.250（自己算）",
+  "got": "['49', '126.2500', '124.2960', '128.2041']",
+  "shot": "test_g3_forecast_arima_regression--02-趋势回归.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0834",
+  "status": "通过",
+  "step": "趋势选二次",
+  "want": "出结果",
+  "got": "符合",
+  "shot": "test_g3_forecast_arima_regression--02-趋势回归.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0846",
+  "status": "通过",
+  "step": "季节周期填 1",
+  "want": "拦下（最少 2）并用中文说明",
+  "got": "周期须在 2–366 之间",
+  "shot": "test_g3_forecast_arima_regression--02-趋势回归.png",
+  "lang": "zh"
+ }
+]

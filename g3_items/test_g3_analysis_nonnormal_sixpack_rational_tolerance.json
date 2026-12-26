@@ -1,0 +1,191 @@
+[
+ {
+  "id": "F0721",
+  "status": "通过",
+  "step": "非正态能力，“寿命”列，USL 15，分布“自动”",
+  "want": "60 秒内出分布识别表和百分位法 Ppk",
+  "got": "用时 2.0 秒；11 个分布；",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--01-非正态能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0750",
+  "status": "通过",
+  "step": "非正态能力，“寿命”列，USL 15，分布“自动”",
+  "want": "60 秒内出分布识别表和百分位法 Ppk",
+  "got": "用时 2.0 秒；11 个分布；",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--01-非正态能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H237",
+  "status": "通过",
+  "step": "非正态能力，“寿命”列，USL 15，分布“自动”",
+  "want": "60 秒内出分布识别表和百分位法 Ppk",
+  "got": "用时 2.0 秒；11 个分布；",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--01-非正态能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0750",
+  "status": "通过",
+  "step": "看自动选出的分布",
+  "want": "对数正态类排第一（数据是对数正态生成的）",
+  "got": "['3 参数对数正态', '对数逻辑斯蒂', '对数正态']",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--01-非正态能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0750",
+  "status": "通过",
+  "step": "分布选“正态”",
+  "want": "百分位法 PPU = (USL − x̄)/(3s) = 0.856",
+  "got": "{'Pp': '—', 'PPL': '—', 'PPU': '0.856', 'Ppk': '0.856'}",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--01-非正态能力.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0721",
+  "status": "通过",
+  "step": "能力六合图，每 5 行一个子组",
+  "want": "画出 X̄ 图、R/S 图、最后几个子组、直方图、概率图、能力图",
+  "got": "['① X̄ 图', '② 极差图（R）', '③ 最后 25 个子组', '④ 能力直方图（组内 / 整体正态曲线）', '⑤ 正态概率图（AD = 0.243，p = 0.752）', '⑥ 能力图（±3σ 区间与规格）']；",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--02-六合图.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0742",
+  "status": "通过",
+  "step": "能力六合图，每 5 行一个子组",
+  "want": "画出 X̄ 图、R/S 图、最后几个子组、直方图、概率图、能力图",
+  "got": "['① X̄ 图', '② 极差图（R）', '③ 最后 25 个子组', '④ 能力直方图（组内 / 整体正态曲线）', '⑤ 正态概率图（AD = 0.243，p = 0.752）', '⑥ 能力图（±3σ 区间与规格）']；",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--02-六合图.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0744",
+  "status": "通过",
+  "step": "能力六合图，每 5 行一个子组",
+  "want": "画出 X̄ 图、R/S 图、最后几个子组、直方图、概率图、能力图",
+  "got": "['① X̄ 图', '② 极差图（R）', '③ 最后 25 个子组', '④ 能力直方图（组内 / 整体正态曲线）', '⑤ 正态概率图（AD = 0.243，p = 0.752）', '⑥ 能力图（±3σ 区间与规格）']；",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--02-六合图.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0721",
+  "status": "通过",
+  "step": "合理子组检验，每 5 行一组",
+  "want": "子组间 F = 1.3802、p = 0.2474（单因子方差分析）",
+  "got": "['子组间', '7', '1.9420', '0.2774', '1.3802', '0.2474']",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--02-六合图.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0744",
+  "status": "通过",
+  "step": "合理子组检验，每 5 行一组",
+  "want": "子组间 F = 1.3802、p = 0.2474（单因子方差分析）",
+  "got": "['子组间', '7', '1.9420', '0.2774', '1.3802', '0.2474']",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--02-六合图.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0744",
+  "status": "通过",
+  "step": "子组大小填 1",
+  "want": "中文报错（至少 2）",
+  "got": "合理子组检验需要至少 2 个子组，且子组大小至少为 2",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--02-六合图.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0751",
+  "status": "通过",
+  "step": "容差区间 p = 0.9、置信 0.95、双侧、精确",
+  "want": "Howe k = 2.0516；精确 k = 2.055258219451841（数值积分）",
+  "got": "双侧 k：精确 2.0553，Howe 2.0516，Guenther 2.0551",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0752",
+  "status": "通过",
+  "step": "容差区间 p = 0.9、置信 0.95、双侧、精确",
+  "want": "Howe k = 2.0516；精确 k = 2.055258219451841（数值积分）",
+  "got": "双侧 k：精确 2.0553，Howe 2.0516，Guenther 2.0551",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0753",
+  "status": "通过",
+  "step": "容差区间 p = 0.9、置信 0.95、双侧、精确",
+  "want": "Howe k = 2.0516；精确 k = 2.055258219451841（数值积分）",
+  "got": "双侧 k：精确 2.0553，Howe 2.0516，Guenther 2.0551",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0754",
+  "status": "通过",
+  "step": "容差区间 p = 0.9、置信 0.95、双侧、精确",
+  "want": "Howe k = 2.0516；精确 k = 2.055258219451841（数值积分）",
+  "got": "双侧 k：精确 2.0553，Howe 2.0516，Guenther 2.0551",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0753",
+  "status": "通过",
+  "step": "正态容差区间的上下限",
+  "want": "x̄ ∓ k·s",
+  "got": "['正态（k = 2.0553）', '9.2551', '11.1599', '精确（Odeh–Owen 数值积分）；x̄ = 10.2075，s = 0.4634，n = 40']",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0753",
+  "status": "通过",
+  "step": "非参数容差区间（n = 40）",
+  "want": "用最小、最大值时实际置信水平只有 0.920 < 0.95，应说明样本不足（至少 46 个）",
+  "got": "['非参数（顺序统计量）', '—', '—', '样本不足：至少需要 46 个']",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0753",
+  "status": "通过",
+  "step": "区间选“单侧下限”",
+  "want": "k = 非中心 t 分位数 / √n = 1.6971793861605649",
+  "got": "正态（k = 1.6972）",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0754",
+  "status": "通过",
+  "step": "双侧 k 因子选 Howe",
+  "want": "k = 2.0516",
+  "got": "正态（k = 2.0516）",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H231",
+  "status": "通过",
+  "step": "对右偏的“寿命”列算容差区间",
+  "want": "智能解读标题说明正态区间不可信，不直接给正态区间",
+  "got": "数据不像正态（AD p < 0.001），正态容差区间（90% 的个体落在 [-4.1691, 12.8721] 内）不可信；非参数区间需要至少 46 个数据，现在不够。",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0751",
+  "status": "通过",
+  "step": "覆盖比例 p 填 1.5",
+  "want": "中文报错说明范围",
+  "got": "p 须在 0.5–0.9999 之间",
+  "shot": "test_g3_analysis_nonnormal_sixpack_rational_tolerance--03-容差区间.png",
+  "lang": "zh"
+ }
+]
