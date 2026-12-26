@@ -1,0 +1,24 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 150 items / 144 deselected / 6 selected
+
+tests_e2e/test_feat2_ai_flow.py::test_ai_multistep_flow_steps_usage_and_stop PASSED [ 16%]
+tests_e2e/test_feat2_batch.py::test_batch_out_of_sample_reference_rank_pairs PASSED [ 33%]
+tests_e2e/test_feat2_batch.py::test_batch_out_of_sample_english[en] PASSED [ 50%]
+tests_e2e/test_feat2_loc.py::test_compare_localization_methods_top3 PASSED [ 66%]
+tests_e2e/test_feat2_loc.py::test_causal_page_two_faults_and_labels PASSED [ 83%]
+tests_e2e/test_feat2_loc.py::test_causal_add_fault_english[en] PASSED    [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_feat2_ai_flow.py::test_ai_multistep_flow_steps_usage_and_stop
+PASSED tests_e2e/test_feat2_batch.py::test_batch_out_of_sample_reference_rank_pairs
+PASSED tests_e2e/test_feat2_batch.py::test_batch_out_of_sample_english[en]
+PASSED tests_e2e/test_feat2_loc.py::test_compare_localization_methods_top3
+PASSED tests_e2e/test_feat2_loc.py::test_causal_page_two_faults_and_labels
+PASSED tests_e2e/test_feat2_loc.py::test_causal_add_fault_english[en]
+================ 6 passed, 144 deselected in 116.82s (0:01:56) =================

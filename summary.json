@@ -1,0 +1,140 @@
+{
+ "meta": {
+  "run_number": "187",
+  "run_id": "51907769058",
+  "sha": "ace0f95a62e6f92b64aa228bd59742a2a0497f5d",
+  "ref": "claude/feat1-after-ui",
+  "finished": "2026-12-26 06:16:49 UTC",
+  "totals": {
+   "通过": 6,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_feat2_ai_flow.py::test_ai_multistep_flow_steps_usage_and_stop",
+   "title": "AI 助手：一句话走完 10 步（造数据 → 体检 → 选方法 → 统一校准并比较 → 解释报警 → 报告草稿），步骤列表、用量显示、停止",
+   "status": "通过",
+   "duration_s": 21.81,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:34101/favicon.ico:0",
+     "url": "http://127.0.0.1:34101/"
+    }
+   ],
+   "screenshots": [
+    "test_ai_multistep_flow_steps_usage_and_stop--01-完整流程-回答.png",
+    "test_ai_multistep_flow_steps_usage_and_stop--02-完整流程-步骤.png",
+    "test_ai_multistep_flow_steps_usage_and_stop--03-停止之后.png",
+    "test_ai_multistep_flow_steps_usage_and_stop--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat2_batch.py::test_batch_out_of_sample_reference_rank_pairs",
+   "title": "样本外参考数据（新选项）：每个试验 800 行参考；平均排名、配对检验和明细自己算的一致；换成第一阶段（样本内）时 h 变小；CSV 有新列",
+   "status": "通过",
+   "duration_s": 38.81,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_batch_out_of_sample_reference_rank_pairs--01-样本外设置.png",
+    "test_batch_out_of_sample_reference_rank_pairs--02-样本外结果.png",
+    "test_batch_out_of_sample_reference_rank_pairs--03-样本内结果.png",
+    "test_batch_out_of_sample_reference_rank_pairs--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat2_batch.py::test_batch_out_of_sample_english[en]",
+   "title": "英文界面：新选项、合计表的 Mean rank、配对检验表都是英文，数字与明细自己算的一致",
+   "status": "通过",
+   "duration_s": 17.99,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_batch_out_of_sample_english_en_--01-英文结果.png",
+    "test_batch_out_of_sample_english_en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat2_loc.py::test_compare_localization_methods_top3",
+   "title": "多图对比：三种定位方法（含网络变量贡献）在同一报警上并排给出首位 / 前三位正确率",
+   "status": "通过",
+   "duration_s": 19.58,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_compare_localization_methods_top3--01-定位方法比较.png",
+    "test_compare_localization_methods_top3--02-定位方法比较-完整.png",
+    "test_compare_localization_methods_top3--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat2_loc.py::test_causal_page_two_faults_and_labels",
+   "title": "因果数据设计页加第二个故障：标签列标出两个根因；坏输入有提示；10 个上限；带标签对比给出每段前三名",
+   "status": "通过",
+   "duration_s": 13.45,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_causal_page_two_faults_and_labels--01-两个故障-设置.png",
+    "test_causal_page_two_faults_and_labels--02-第3个故障没选根因.png",
+    "test_causal_page_two_faults_and_labels--03-两个故障-生成.png",
+    "test_causal_page_two_faults_and_labels--04-带标签-定位.png",
+    "test_causal_page_two_faults_and_labels--05-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_feat2_loc.py::test_causal_add_fault_english[en]",
+   "title": "英文界面：再加一个故障的表单是英文",
+   "status": "通过",
+   "duration_s": 3.59,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_causal_add_fault_english_en_--01-英文-再加一个故障.png",
+    "test_causal_add_fault_english_en_--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
