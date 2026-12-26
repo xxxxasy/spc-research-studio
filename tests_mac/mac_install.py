@@ -746,10 +746,23 @@ def step_reopen_checks(ui) -> None:
             ui.page.wait_for_timeout(600)
         expect(t.locator("#dsList").get_by_text("MAC-直径", exact=True)).to_have_count(0, timeout=10000)
         s.act("在数据集列表里删掉了 MAC-直径" + (f"（弹框：{ui.dialogs[-1][:120]}）" if ui.dialogs else ""))
-        ui.page.get_by_role("button", name="项目文件").click()
-        with ui.page.expect_file_chooser() as fc:
-            ui.page.get_by_role("menuitem", name="打开项目").click()
-        fc.value.set_files(str(proj))
+        # 第一次启动约 4 秒后会弹“要自动检查更新吗？”：它若正好在下拉菜单打开时弹出，点掉它的同时菜单也收起，
+        # “打开项目”就点不到了。所以菜单没开就重新点开，最多试 3 次。
+        item = ui.page.get_by_role("menuitem", name="打开项目")
+        fcv = None
+        for k in range(3):
+            if not item.is_visible():
+                ui.page.get_by_role("button", name="项目文件").click()
+            try:
+                with ui.page.expect_file_chooser(timeout=10000) as fc:
+                    item.click(timeout=8000)
+                fcv = fc.value
+                break
+            except Exception as e:   # noqa: BLE001
+                s.act(f"第 {k + 1} 次点“打开项目”没打开选文件框（{type(e).__name__}），重新打开菜单再点")
+        if fcv is None:
+            raise AssertionError("点了 3 次“打开项目”都没有打开选文件框")
+        fcv.set_files(str(proj))
         okmsg = ui.page.get_by_text(re.compile(r"已打开项目：放回 \d+ 份数据集"))
         expect(okmsg).to_be_visible(timeout=30000)
         s.act(f"提示：{okmsg.first.inner_text()[:200]}")
