@@ -90,6 +90,21 @@ EXPAND_JS = r"""s => {
   return n; }"""
 
 
+# 版式量一下（只记录，不判通过与否；要改样式的交给界面线程）：面包屑有没有被截断，数据体检表“状态”列的字有没有在词中间折行
+LAYOUT_JS = r"""() => {
+  const c = document.querySelector('.crumb'), b = document.getElementById('crumb');
+  const out = { crumb: c ? { text: c.textContent.trim(), truncated: c.scrollWidth > c.clientWidth + 1, scrollWidth: c.scrollWidth, clientWidth: c.clientWidth } : null, status: [] };
+  document.querySelectorAll('main > section.tab:not(.hidden) table').forEach(t => {
+    const head = [...(t.rows[0] ? t.rows[0].cells : [])].map(x => x.textContent.trim());
+    const k = head.findIndex(h => /^(Status|状态)$/.test(h)); if (k < 0) return;
+    [...t.rows].slice(1).forEach(r => { const td = r.cells[k]; if (!td) return;
+      const rg = document.createRange(); rg.selectNodeContents(td);
+      const lines = new Set([...rg.getClientRects()].filter(x => x.width > 0).map(x => Math.round(x.top)));
+      out.status.push({ text: td.textContent.trim(), lines: lines.size, whiteSpace: getComputedStyle(td).whiteSpace, cls: td.className, width: Math.round(td.getBoundingClientRect().width) }); });
+  });
+  return out; }"""
+
+
 def _strip_allowed(t: str) -> str:
     out = t
     for nm in DATA_NAMES:
@@ -236,6 +251,8 @@ def test_feat4_i18n_scan(ui, lang, no, key, title, step):
         for k in found:
             found[k] += [dict(x, where="侧栏 " + x["where"]) for x in side[k]]
     res = classify(found)
+    layout = ui.page.evaluate(LAYOUT_JS)
+    res["layout"] = layout
     shot = ui.shot(f"{no}-{key}-英文", full_page=True)
     SCAN_DIR.mkdir(parents=True, exist_ok=True)
     (SCAN_DIR / f"{no}-{key}.json").write_text(json.dumps(

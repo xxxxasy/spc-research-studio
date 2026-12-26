@@ -1413,7 +1413,10 @@ const I18N_MORE = [
   ["保留主成分数按真实协方差设定的 {0} 个经重特征值调整后为 a = {1}，并固定用于每份第一阶段估计（不再按各份 Σ̂ 重新选择，否则控制限与统计量的维数对不上）", "The number of retained components, set to {0}, became a = {1} after handling repeated eigenvalues of the true covariance and is kept fixed for every Phase I estimate"],
   ["保留主成分数 a = {0}，每份第一阶段估计都用同一个 a", "The number of retained components is a = {0} for every Phase I estimate"],
   ["自助法调整限只对 Shewhart 图实现（EWMA/CUSUM 每份样本要上千次马尔可夫链求根），这里改用 GICP 调整限，两者针对同一目标", "Bootstrap-adjusted limits are implemented for Shewhart charts only (EWMA/CUSUM would need thousands of Markov-chain root searches per sample); GICP-adjusted limits are used instead, aiming at the same goal"],
-  ["自助法调整限只对精确途径的 Shewhart 图实现，这里改用 GICP 调整限", "Bootstrap-adjusted limits are implemented only for Shewhart charts on the exact route; GICP-adjusted limits are used instead"]
+  ["自助法调整限只对精确途径的 Shewhart 图实现，这里改用 GICP 调整限", "Bootstrap-adjusted limits are implemented only for Shewhart charts on the exact route; GICP-adjusted limits are used instead"],
+  // feat4：英文界面漏译清单第 1–3 条（数据体检建议里的控制图页图名）
+  ["P 图", "P chart"], ["NP 图", "NP chart"], ["Laney P′ 图", "Laney P′ chart"], ["Laney U′ 图", "Laney U′ chart"],
+  ["X̄-R 图", "X̄-R chart"], ["X̄-S 图", "X̄-S chart"],
 ];
 const I18N_PIECES = (() => {
   const CJK = /[一-鿿]/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), hole = /\{(\d)\}/;

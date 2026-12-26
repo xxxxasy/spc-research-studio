@@ -376,8 +376,8 @@ const I18N_RULES = [
   [/^参与对比的控制图（来自“模拟”页）：(.*)。多列数据请在“模拟”页把变量个数设为所选列数，并选多元控制图。$/, m => `Charts compared (from the Simulation page): ${m[1].replace(/、/g, ", ")}. For several columns, set the number of variables on the Simulation page to the number of columns and pick multivariate charts.`],
   [/^过程 (.+) · 故障 (\S+)(?: · 故障从第 (\d+) 个点开始（表中为条件检测延迟 CED）)? · 目标 ARL₀ = (.+) · 种子 (\d+) · 每个偏移 (\d+) 次$/, m => `Process ${m[1]} · fault ${m[2]}${m[3] ? ` · fault starts at point ${m[3]} (table shows CED)` : ""} · target ARL₀ = ${m[4]} · seed ${m[5]} · ${m[6]} runs per shift`],
   [/^真实偏移变量：(.+)；每个偏移模拟 (\d+) 条路径，取故障后第一次报警，用报警前各变量的 EWMA（λ=0.2）判断。(所有变量都偏移，准确率没有参考价值。)?$/, m => `Truly shifted: ${m[1].replace(/、/g, ", ")}; ${m[2]} paths per shift, using each variable's EWMA (λ=0.2) before the first alarm after the fault.${m[3] ? " All variables shift, so accuracy is not informative." : ""}`],
-  [/^数据集“(.+)”· 列 (.+) · 标签列 (.+) · 第一阶段 (\d+) 行 · 评价用 (\d+) 个正常点、(\d+) 个故障点（(\d+) 段）$/, m => `Dataset “${m[1]}” · columns ${m[2].replace(/、/g, ", ")} · label ${m[3]} · phase I ${m[4]} rows · evaluated on ${m[5]} normal and ${m[6]} fault points (${m[7]} segments)`],
-  [/^(.+)（(\d+) 段）$/, m => `${m[1]} (${m[2]} segments)`],
+  [/^数据集“(.+)”· 列 (.+) · 标签列 (.+) · 第一阶段 (\d+) 行 · 评价用 (\d+) 个正常点、(\d+) 个故障点（(\d+) 段）$/, m => `Dataset “${m[1]}” · columns ${m[2].replace(/、/g, ", ")} · label ${m[3]} · phase I ${m[4]} rows · evaluated on ${m[5]} normal and ${m[6]} fault points (${m[7]} segment${m[7] === "1" ? "" : "s"})`],
+  [/^(.+)（(\d+) 段）$/, m => `${m[1]} (${m[2]} segment${m[2] === "1" ? "" : "s"})`],
   [/^中心线 (.+)$/, m => `Centre line ${m[1]}`],
   [/^前 (\d+) 个$/, m => `first ${m[1]}`],
   [/^触发判异规则的点（(\d+)）$/, m => `Points flagged by run rules (${m[1]})`],
@@ -478,7 +478,7 @@ Object.assign(I18N_DICT, {
 "下载为单页 PDF（按所选分辨率）": "Download as a one-page PDF (at the chosen resolution)",
 "加入报告": "Add to report",
 "已加入报告 ✓": "Added to report ✓",
-"＋ 加入报告": "＋ Add to report",
+"＋ 加入报告": "+ Add to report",
 "报告内容超过了浏览器的存储空间，关闭网页后会丢失。请先在“报告与项目”页导出报告或保存项目。": "The report is larger than the browser's storage and will be lost when the page closes. Export the report or save the project on the Report & project page first.",
 "去报告页": "Go to report",
 "把这次结果（图、表和智能解读）收进报告，之后一键导出 Word 或 PDF": "Collect this result (figures, tables and interpretation) for a one-click Word or PDF report",
@@ -1280,6 +1280,11 @@ Object.assign(I18N_DICT, {
   "按问题类型把文献归类，找出研究空白，写综述一章或引言的文献部分。": "Group the literature by problem type and find the gap, for a review chapter or the literature part of the introduction.",
 });
 
+const I18N_FW = /[（）、，：；＋。]/;
+function i18nHalfWidth(s) {
+  return s.replace(/\s*（/g, (m, i) => (i === 0 ? "(" : " (")).replace(/）/g, ")").replace(/[、，]\s*/g, ", ")
+    .replace(/：\s*/g, ": ").replace(/；\s*/g, "; ").replace(/。\s*/g, ". ").replace(/＋/g, "+").trimEnd();
+}
 function tr(text) {
   if (LANG !== "en" || !text) return text;
   return trEn(text);
@@ -1293,7 +1298,9 @@ function trEn(text) {
 function trOnce(text) {
   if (!text) return text;
   const key = text.trim();
-  if (!/[一-鿿]/.test(key)) return text;
+  // 没有中文字、只带全角标点的文字（例如先按中文格式拼好的“37.8%（33.2%–42.6%）”“Acc1、Acc2”“α = 0.005，UCL = …”“＋ Add to report”）：
+  // 英文界面里换成半角标点（漏译清单第 4–7 条、B）
+  if (!/[一-鿿]/.test(key)) return I18N_FW.test(key) ? text.replace(key, () => i18nHalfWidth(key)) : text;
   if (I18N_DICT[key] !== undefined) return text.replace(key, I18N_DICT[key]);
   for (const [re, fn] of I18N_RULES) { const m = key.match(re); if (m) return text.replace(key, fn(m)); }
   if (typeof I18N_PIECES === "function") { const r = I18N_PIECES(key); if (r !== null && r !== key) return text.replace(key, () => r); }   // 第二张表（i18n_more.js）

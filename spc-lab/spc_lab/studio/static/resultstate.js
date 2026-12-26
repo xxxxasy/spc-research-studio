@@ -91,7 +91,9 @@ const ResultState = (() => {
   };
   const dsName = (id) => opt(id).replace(/[（(]\d+\s*行[）)]$/, "").replace(/\(\d+ rows\)$/, "").trim();
   const val = (id) => { const e = $(id); return e ? String(e.value || "").trim() : ""; };
-  const multi = (id) => { const s = $(id); return s ? [...s.selectedOptions].map(o => o.value).join("、") : ""; };
+  // 列名之间：中文用顿号，英文用逗号加空格（漏译清单第 5 条：英文界面里 “This result” 一行露出顿号）
+  const LIST = () => tx("、", ", ");
+  const multi = (id) => { const s = $(id); return s ? [...s.selectedOptions].map(o => o.value).join(LIST()) : ""; };
   const join = (parts) => parts.filter(Boolean).join(" · ");
   const vis = (id) => { const e = $(id); if (!e) return false; for (let n = e; n && n.nodeType === 1; n = n.parentNode) if (n.classList.contains("hidden")) return false; return true; };
   const UNITS = [
@@ -100,7 +102,7 @@ const ResultState = (() => {
     { key: "analysis", page: "analysis", out: "anOut", btns: ["anRun"],
       head: () => {
         const kind = val("anKind"), what = kind === "test" ? opt("anTest") : opt("anKind");
-        const spec = vis("anSpecRow") ? [val("anLsl") !== "" ? "LSL = " + val("anLsl") : "", val("anUsl") !== "" ? "USL = " + val("anUsl") : ""].filter(Boolean).join("，") : "";
+        const spec = vis("anSpecRow") ? [val("anLsl") !== "" ? "LSL = " + val("anLsl") : "", val("anUsl") !== "" ? "USL = " + val("anUsl") : ""].filter(Boolean).join(tx("，", ", ")) : "";
         return join([dsName("anDs"), vis("anColBox") ? val("anCol") : "", what, spec]);
       }, headSkip: ["dataset", "column"] },   // 第 2 列、分组列、多选的各列从请求里补（reqHead）
     { key: "msa", page: "msa", out: "msaOut", btns: ["msaRun"], head: () => join([dsName("msaDs"), opt("msaKind")]), headSkip: ["dataset"] },
@@ -167,7 +169,7 @@ const ResultState = (() => {
     }
     if (!sk.has("columns")) {
       const cols = [sk.has("column") ? null : req.column, ...(Array.isArray(req.columns) ? req.columns : [])].filter(Boolean);
-      if (cols.length) parts.push(cols.join("、"));
+      if (cols.length) parts.push(cols.join(LIST()));
     }
     REQ_COLS.forEach(([k, n]) => { if (req[k] && typeof req[k] === "string" && !sk.has(k)) parts.push(tx(n[0], n[1]) + " " + req[k]); });
     if (req.process && typeof req.process === "object" && !sk.has("process")) {

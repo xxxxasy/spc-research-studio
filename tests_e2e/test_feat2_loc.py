@@ -10,7 +10,7 @@
    fault、root_cause（“x2” / “x2,x4”）、affected，回归看 x2 在 150 起多出 ≈ 2、x4 在 300 起多出 ≈ 3。
    坏输入：再加一个故障但根因留空 → 生成时提示“故障 3 还没有选根因变量”；加到 10 个故障按钮变灰，删掉一个恢复。
    再用这份数据做带标签对比（故障变量列 root_cause）：每段故障报警时的前三名和各方法正确率表出现。
-3. （英文）因果数据设计页“＋ Add another fault”：新故障的表单是英文，没有露出中文。
+3. （英文）因果数据设计页“+ Add another fault”：新故障的表单是英文，没有露出中文。
 """
 from __future__ import annotations
 
@@ -270,7 +270,7 @@ def test_causal_add_fault_english(ui, lang):
     page = ui.page
     _go_causal(ui)
     t = tab(ui)
-    add = t.get_by_role("button", name="＋ Add another fault")
+    add = t.get_by_role("button", name="+ Add another fault")
     click(add)
     box = t.locator("fieldset.causal-fault").first
     expect(box.locator("legend")).to_have_text("Fault 2")

@@ -162,7 +162,7 @@ def _cal_table(cal: Dict[str, Any], used: str, m: Optional[int] = None, p: Optio
         chi = float(chi2_ppf(1 - a, p))
         if m > p:
             f_lim = _ucl_phase2(m, p, a)
-            t2_par += f"，UCL = {f_lim:.5g}"
+            t2_par += f", UCL = {f_lim:.5g}"
             t2_zh = (f"。本页 UCL = p(m+1)(m−1)/(m(m−p))·F(1−α; p, m−p) = {f_lim:.5g}（p = {p}，m = {m} 行参考数据）；"
                      f"把参数当作已知时为 χ²_{p}(1−α) = {chi:.5g}，ARL 实验、多图对比、偏移扫描等模拟页用的是这个参数已知口径，"
                      "所以同一 ARL0 下两边的 T² 控制限不同，两者都对，假设不同")

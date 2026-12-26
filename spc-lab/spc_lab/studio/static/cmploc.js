@@ -120,7 +120,7 @@ if (typeof I18N_DICT !== "undefined") Object.entries({
   "条件排序（考虑变量相关）": "Conditional ranking (accounts for correlation)", "边际排序（只看各变量自己）": "Marginal ranking (each variable on its own)",
   "同时加在这些变量上（可多选，可不选）": "Also apply it to these variables (several allowed, optional)",
   "前三位正确率": "Top-3 accuracy", "前三名": "Top three",
-  "＋ 再加一个故障": "＋ Add another fault", "删掉这个故障": "Remove this fault", "（请选根因变量）": "(choose the root-cause variable)",
+  "＋ 再加一个故障": "+ Add another fault", "删掉这个故障": "Remove this fault", "（请选根因变量）": "(choose the root-cause variable)",
   "τ（第几个点开始）": "τ (point where it starts)",
   "再注入一个故障：可以加在另一个根因变量上，也可以换类型、起点或大小；生成的数据集 root_cause 列会同时标出几个根因":
     "Inject another fault: on another root-cause variable, or with another type, start or size; the root_cause column of the dataset then names every root cause",

@@ -254,9 +254,12 @@ function healthRender(ui) {
   const cnt = { ok: 0, warn: 0, bad: 0 };
   res.checks.forEach(c => { cnt[c.status] = (cnt[c.status] || 0) + 1; });
   const sum = el("div", { class: "health-summary" });
+  // 英文按数量取单复数（漏译清单 D：“1 need attention”）；本页切换语言时整页重画，所以这里直接按当前语言写
+  const pillEn = { ok: () => "OK", warn: n => (n === 1 ? "needs attention" : "need attention"), bad: () => "with problems" };
   [["ok", "项正常"], ["warn", "项需注意"], ["bad", "项有问题"]].forEach(([k, t]) => {
     const pill = el("span", { class: "health-pill " + HEALTH_STATUS[k][1] });
-    pill.append(el("span", { class: "health-dot" }), document.createTextNode(`${cnt[k] || 0} ${t}`));
+    const n = cnt[k] || 0;
+    pill.append(el("span", { class: "health-dot" }), document.createTextNode(zhEn(`${n} ${t}`, `${n} ${pillEn[k](n)}`)));
     sum.append(pill);
   });
   const p1 = res.metrics.phase1;
@@ -333,7 +336,7 @@ function healthRecCard(ui, a, checks) {
   card.append(why);
   const chips = el("div", { class: "health-chips" });
   (a.charts || []).forEach(c => chips.append(el("span", { class: "health-chip", title: "控制图库：" + c.key }, c.title)));
-  (a.cc_charts || []).forEach(c => chips.append(el("span", { class: "health-chip", title: "质量控制图页：" + c.key }, c.title)));
+  (a.cc_charts || []).forEach(c => chips.append(el("span", { class: "health-chip", title: "质量控制图页：" + c.key }, c.title)));   // 图名“P 图”等的英文在 i18n.js 的对照表里
   (a.cites || []).forEach(c => chips.append(el("span", { class: "health-chip health-cite", title: `${c.title}（知识卡 docs/knowledge/papers/${c.id}.md）` }, `文献 ${c.id} · ${c.year}`)));
   (a.pages || []).forEach(p => {
     const b = el("button", { type: "button" }, zhEn(`去「${p.zh}」`, `Go to ${p.en || p.zh}`));
@@ -344,6 +347,20 @@ function healthRecCard(ui, a, checks) {
   return card;
 }
 
+// 建议简表“建议对比的图”“评价指标”两格：中文用顿号，英文用逗号加空格，指标写成人能读的名称（漏译清单第 4 条）
+const HEALTH_METRICS = { detection_delay: ["检测延迟", "detection delay"], false_alarm_rate: ["误报率", "false-alarm rate"],
+  missed_detection: ["漏检", "missed detections"] };
+function healthMetrics(list) {
+  const names = (list || []).map(k => HEALTH_METRICS[k] || [k, k]);
+  const en = names.map(n => n[1]).join(", ");
+  return zhEn(names.map(n => n[0]).join("、"), en ? en[0].toUpperCase() + en.slice(1) : "");
+}
+function healthBench(pl) {
+  const b = pl.benchmarks || [], c = pl.cc_charts || [];
+  return zhEn(b.join("、") + (c.length ? "；控制图页：" + c.join("、") : ""),
+              b.join(", ") + (c.length ? (b.length ? "; " : "") + "Control charts page: " + c.join(", ") : ""));
+}
+
 function healthAdvice(ui) {
   const res = ui.res, adv = res.advice, out = ui.out;
   out.append(el("h2", { style: "margin-top:var(--sp4)" }, "实证分析建议"));
@@ -352,8 +369,7 @@ function healthAdvice(ui) {
   if (pl) {
     out.append(table(["第一阶段", "第二阶段", "目标 ARL₀", "建议对比的图", "评价指标"], [[
       `第 ${pl.phase1[0]}–${pl.phase1[1]} 行`, pl.phase2 ? `第 ${pl.phase2[0]}–${pl.phase2[1]} 行` : "—", pl.target_arl0,
-      (pl.benchmarks || []).join("、") + ((pl.cc_charts || []).length ? "；控制图页：" + pl.cc_charts.join("、") : ""),
-      (pl.metrics || []).join("、")]], { left: 5 }));
+      healthBench(pl), healthMetrics(pl.metrics)]], { left: 5 }));
   }
   const checks = [];
   let cat = null;

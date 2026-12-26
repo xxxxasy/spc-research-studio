@@ -6,6 +6,11 @@ from typing import Any, Dict, List
 from ._common import _B, _f, known_params_caution, pct_text
 
 
+def _pts(v: Any) -> str:
+    """英文里的“点”按显示出来的数取单复数：1 point、1.5 points（漏译清单 D）。"""
+    return "point" if _f(v, 3) == "1" else "points"
+
+
 # ---------------------------------------------------------------- 哪张图在哪段偏移最快
 def fastest_ranges(rows: List[Any]) -> List[Any]:
     """rows: [(δ, [最快或并列最快的图名, …]), …]，按 δ 从小到大。
@@ -283,7 +288,7 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
         far = x.get("false_alarm_rate")
         b.add("findings",
               f"{nm(x)}：检出 {x['segments_detected']}/{x['n_segments']} 段故障{ci_txt(x.get('segment_rate_ci'), True)}，平均延迟 {_f(x.get('mean_delay'), 3)} 点{ci_txt(x.get('mean_delay_ci'), False)}，故障点检出率 {_pct(x.get('detect_rate_points'))}，正常点误报率 {_pct(far)}（{x['false_alarms']} 次）{ci_txt(x.get('false_alarm_ci'), True)}。",
-              f"{nm(x)}: detects {x['segments_detected']}/{x['n_segments']} fault segments{ci_en(x.get('segment_rate_ci'), True)}, mean delay {_f(x.get('mean_delay'), 3)} points{ci_en(x.get('mean_delay_ci'), False)}, {_pct(x.get('detect_rate_points'))} of fault points flagged, {_pct(far)} false alarms on normal points ({x['false_alarms']}){ci_en(x.get('false_alarm_ci'), True)}.")
+              f"{nm(x)}: detects {x['segments_detected']}/{x['n_segments']} fault segments{ci_en(x.get('segment_rate_ci'), True)}, mean delay {_f(x.get('mean_delay'), 3)} {_pts(x.get('mean_delay'))}{ci_en(x.get('mean_delay_ci'), False)}, {_pct(x.get('detect_rate_points'))} of fault points flagged, {_pct(far)} false alarms on normal points ({x['false_alarms']}){ci_en(x.get('false_alarm_ci'), True)}.")
     _labeled_false_alarm_split(b, r, res, nm, target)
     hi_fa = [nm(x) for x in res if (x.get("false_alarm_rate") or 0) > 3.0 / target and x["false_alarms"] >= 3]
     level = "good" if top["segments_detected"] == top["n_segments"] and not hi_fa and not off else "warn"
@@ -304,17 +309,17 @@ def _compare_labeled(r: Dict[str, Any]) -> Dict[str, Any]:
                    "warn")
     elif len(pool) == 1:
         b.headline(f"{nm(top)}：检出 {top['segments_detected']}/{top['n_segments']} 段故障，平均延迟 {_f(top.get('mean_delay'), 3)} 点。",
-                   f"{nm(top)}: detects {top['segments_detected']}/{top['n_segments']} fault segments with a mean delay of {_f(top.get('mean_delay'), 3)} points.", level)
+                   f"{nm(top)}: detects {top['segments_detected']}/{top['n_segments']} fault segments with a mean delay of {_f(top.get('mean_delay'), 3)} {_pts(top.get('mean_delay'))}.", level)
     elif r.get("n_segments") == 1:
         # 只有一段故障：检出率只能是 0 或 1，延迟只有一个数，不写“排在第一”（论文引用时容易误读成“最好”）
         b.headline(f"只有 1 段故障，各图分不出好坏：{nm(top)} 的检测延迟最短（{_f(top.get('mean_delay'), 3)} 点），"
                    "但一段故障的延迟偶然性很大，不能据此说它最好；要比较请用多段故障（多个试验）或蒙特卡洛对比。",
                    f"Only one fault segment, so the charts cannot be told apart: {nm(top)} has the shortest delay "
-                   f"({_f(top.get('mean_delay'), 3)} points), but a single delay is largely chance and does not show it is best; "
+                   f"({_f(top.get('mean_delay'), 3)} {_pts(top.get('mean_delay'))}), but a single delay is largely chance and does not show it is best; "
                    "compare on many fault segments (several runs) or with the Monte Carlo comparison.", "warn")
     elif clear:
         b.headline(f"{nm(top)} 综合最好，且 95% 区间与其他图分开：检出 {top['segments_detected']}/{top['n_segments']} 段故障，平均延迟 {_f(top.get('mean_delay'), 3)} 点。",
-                   f"{nm(top)} does best overall and its 95% intervals separate from the other charts: detects {top['segments_detected']}/{top['n_segments']} fault segments with a mean delay of {_f(top.get('mean_delay'), 3)} points.", level)
+                   f"{nm(top)} does best overall and its 95% intervals separate from the other charts: detects {top['segments_detected']}/{top['n_segments']} fault segments with a mean delay of {_f(top.get('mean_delay'), 3)} {_pts(top.get('mean_delay'))}.", level)
     else:
         b.headline(f"差异不显著：{nm(top)} 排在第一，但与 {'、'.join(nm(x) for x in close)} 的检出率和延迟区间重叠，不能判定谁更好。",
                    f"No significant difference: {nm(top)} ranks first, but its detection-rate and delay intervals overlap with {', '.join(nm(x) for x in close)}, so no winner can be declared.", "warn")
@@ -408,7 +413,7 @@ def compare_batch(r: Dict[str, Any]) -> Dict[str, Any]:
               f"故障前误报 {x['false_alarms_pre']} 次（{x['n_ic_pre']} 个正常点，{_pct(x.get('false_alarm_rate_pre'))}），"
               f"故障后误报 {x['false_alarms_post']} 次（{x['n_ic_post']} 个正常点，{_pct(x.get('false_alarm_rate_post'))}）。",
               f"{nm(x)}: over {x['trials']} runs detects {x['segments_detected']}/{x['n_segments']} fault segments, median delay "
-              f"{_f(x.get('median_delay'), 3)} points; {x['false_alarms_pre']} false alarms before the fault ({x['n_ic_pre']} normal points, "
+              f"{_f(x.get('median_delay'), 3)} {_pts(x.get('median_delay'))}; {x['false_alarms_pre']} false alarms before the fault ({x['n_ic_pre']} normal points, "
               f"{_pct(x.get('false_alarm_rate_pre'))}) and {x['false_alarms_post']} after ({x['n_ic_post']} normal points, {_pct(x.get('false_alarm_rate_post'))}).")
     off = [nm(x) for x in res if x.get("off_target")]
     if off:
@@ -460,7 +465,7 @@ def compare_batch(r: Dict[str, Any]) -> Dict[str, Any]:
     ci = top.get("segment_rate_ci")
     sep = [x for x in ranked[1:] if x.get("segment_rate_ci") and ci and x["segment_rate_ci"][1] < ci[0]]
     tz = (f"{nm(top)} 检出的故障段最多（{top['segments_detected']}/{top['n_segments']}），延迟中位数 {_f(top.get('median_delay'), 3)} 点")
-    te = (f"{nm(top)} detects the most fault segments ({top['segments_detected']}/{top['n_segments']}), median delay {_f(top.get('median_delay'), 3)} points")
+    te = (f"{nm(top)} detects the most fault segments ({top['segments_detected']}/{top['n_segments']}), median delay {_f(top.get('median_delay'), 3)} {_pts(top.get('median_delay'))}")
     if len(sep) == len(ranked) - 1 and len(ranked) > 1:
         b.headline(tz + "，检出段数的 95% 区间与其他图分开。", te + ", and its 95% interval for the detection rate separates from the other charts.", "good")
     else:

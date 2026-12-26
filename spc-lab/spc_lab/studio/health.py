@@ -930,8 +930,8 @@ def run(columns: Dict[str, np.ndarray], time: Optional[Tuple[str, List[Any], boo
         else:
             vz = (f"标签列「{linfo['column']}」：故障 {linfo['faults']} 行（{_fmt(100 * linfo['rate'], 1)}%），"
                   f"首个故障在第 {linfo['first_fault']} 行，共 {linfo['episodes']} 段；建议第一阶段为第 1–{p1['end']} 行")
-            ve = (f"label column '{linfo['column']}': {linfo['faults']} fault rows ({_fmt(100 * linfo['rate'], 1)}%), "
-                  f"first at row {linfo['first_fault']}, {linfo['episodes']} episodes; suggested Phase I rows 1–{p1['end']}")
+            ve = (f"label column '{linfo['column']}': {linfo['faults']} fault row{'' if linfo['faults'] == 1 else 's'} ({_fmt(100 * linfo['rate'], 1)}%), "
+                  f"first at row {linfo['first_fault']}, {linfo['episodes']} episode{'' if linfo['episodes'] == 1 else 's'}; suggested Phase I rows 1–{p1['end']}")
     else:
         src = {"change": ("变化点之前", "before the change point"), "half": ("前一半", "the first half"),
                "all": ("全部", "all rows")}[p1["source"]]
