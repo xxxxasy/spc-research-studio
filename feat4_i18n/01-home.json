@@ -1,0 +1,38 @@
+{
+ "page": "home",
+ "no": "01",
+ "title": "首页 Home",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 1,
+ "screenshot": "test_feat4_i18n_scan_01-home-en_--01-01-home-英文.png",
+ "n_leaks": 0,
+ "n_punct": 1,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [
+  {
+   "t": "a，Built-in: lithography linewidth (NIST data): 30 points, 18 flagged by the rules。b，Built-in: wafer defect counts (NIST data): 25 points, 1 flagged by the rules。",
+   "svg": false,
+   "where": "#homePlate",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Home",
+   "truncated": false,
+   "scrollWidth": 189,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

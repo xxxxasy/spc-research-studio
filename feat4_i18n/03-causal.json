@@ -1,0 +1,70 @@
+{
+ "page": "causal",
+ "no": "03",
+ "title": "因果数据集 Causal datasets",
+ "ran": "已运行",
+ "expanded": 3,
+ "screenshot": "test_feat4_i18n_scan_03-causal-en_--01-03-causal-英文.png",
+ "n_leaks": 6,
+ "n_punct": 1,
+ "n_allowed": 1,
+ "leaks": [
+  {
+   "t": "This result: 链式 · Static · n = 1000 · seed 1",
+   "svg": false,
+   "where": "#causalBox / Causal graph (drag nodes; click the number on an edge to edi",
+   "kind": "text"
+  },
+  {
+   "t": "链式 · 静态",
+   "where": "#causalTpl",
+   "kind": "opts"
+  },
+  {
+   "t": "分叉（共同原因） · 静态",
+   "where": "#causalTpl",
+   "kind": "opts"
+  },
+  {
+   "t": "汇合（对撞） · 静态",
+   "where": "#causalTpl",
+   "kind": "opts"
+  },
+  {
+   "t": "带反馈的动态过程 · 动态",
+   "where": "#causalTpl",
+   "kind": "opts"
+  },
+  {
+   "t": "化工过程简化例（CSTR） · 动态",
+   "where": "#causalTpl",
+   "kind": "opts"
+  }
+ ],
+ "punct": [
+  {
+   "t": "＋ Add another fault",
+   "svg": false,
+   "where": "#causalAddFault",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Causal datasets",
+   "truncated": true,
+   "scrollWidth": 251,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

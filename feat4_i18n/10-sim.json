@@ -1,0 +1,38 @@
+{
+ "page": "sim",
+ "no": "10",
+ "title": "ARL 实验·单条路径与 ARL",
+ "ran": "已运行",
+ "expanded": 7,
+ "screenshot": "test_feat4_i18n_scan_10-sim-en_--01-10-sim-英文.png",
+ "n_leaks": 0,
+ "n_punct": 1,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [
+  {
+   "t": "＋ Add to report",
+   "svg": false,
+   "where": "#pathOut / Summarise",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/ARL experiments · Single path & ARL",
+   "truncated": true,
+   "scrollWidth": 391,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

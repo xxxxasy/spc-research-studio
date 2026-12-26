@@ -1,0 +1,91 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 148 items / 121 deselected / 27 selected
+
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[01-home-en] PASSED [  3%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[02-data-en] PASSED [  7%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[03-causal-en] PASSED [ 11%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[03-causal-en] ERROR [ 11%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[04-method-en] PASSED [ 14%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[05-nn-en] PASSED [ 18%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[06-explain-en] PASSED [ 22%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[07-knowledge-en] PASSED [ 25%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[08-cc-en] PASSED [ 29%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[09-opt-en] PASSED [ 33%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[10-sim-en] PASSED [ 37%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[11-sweep-en] PASSED [ 40%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[12-cmp-en] PASSED [ 44%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[13-cases-en] PASSED [ 48%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[14-analysis-en] PASSED [ 51%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[15-msa-en] PASSED [ 55%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[16-alarm-en] PASSED [ 59%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[17-forecast-en] PASSED [ 62%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[18-project-en] PASSED [ 66%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[19-paper-en] PASSED [ 70%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[20-report-en] PASSED [ 74%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[21-diagram-en] PASSED [ 77%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[22-flow-en] PASSED [ 81%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[23-ai-en] PASSED [ 85%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[23-ai-en] ERROR  [ 85%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[24-notebook-en] PASSED [ 88%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[25-profile-en] PASSED [ 92%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[26-help-en] PASSED [ 96%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[26-help-en] ERROR [ 96%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[27-guide-en] PASSED [100%]
+tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[27-guide-en] ERROR [100%]
+
+==================================== ERRORS ====================================
+___________ ERROR at teardown of test_feat4_i18n_scan[03-causal-en] ____________
+检查没通过：
+  - 因果数据集 Causal datasets 英文界面露出中文 6 处：[text] This result: 链式 · Static · n = 1000 · seed 1（#causalBox / Causal graph (drag nodes; click the number on an edge to edi）；[opts] 链式 · 静态（#causalTpl）；[opts] 分叉（共同原因） · 静态（#causalTpl）；[opts] 汇合（对撞） · 静态（#causalTpl）；[opts] 带反馈的动态过程 · 动态（#causalTpl）；[opts] 化工过程简化例（CSTR） · 动态（#causalTpl）
+_____________ ERROR at teardown of test_feat4_i18n_scan[23-ai-en] ______________
+检查没通过：
+  - AI 助手 AI assistant 英文界面露出中文 1 处：[text] 先在左边填好服务、模型名和密钥，然后在下面提问。（#aiEmpty）
+____________ ERROR at teardown of test_feat4_i18n_scan[26-help-en] _____________
+检查没通过：
+  - 教程 Tutorials 英文界面露出中文 3 处：[text] Click the title at the top left to return home at any time, and 中文 at the top ri（#help-layout / 1. Finding your way around）；[text] Click 中文 at the top right. Data, column names and AI conversations are not trans（#helpBody / Module guides (shown the first time you open a module)）；[text] The full manual is on the User guide page (Help → User guide at the top right); （#helpBody / Module guides (shown the first time you open a module)）
+____________ ERROR at teardown of test_feat4_i18n_scan[27-guide-en] ____________
+检查没通过：
+  - 使用指南 User guide 英文界面露出中文 8 处：[text] Actions → 桌面安装包（Mac / Windows）（#guideBox / SPC Research Console: quick start）；[text] 安装 SPC 科研控制台.command（#guideBox / SPC Research Console: quick start）；[text] spc-lab/启动控制台.command（#guideBox / SPC Research Console: quick start）；[text] spc-lab/启动控制台-Windows.bat（#guideBox / SPC Research Console: quick start）；[text] docs/使用手册.md（#guideBox / SPC Research Console: quick start）；[text] docs/开发者说明.md（#guideBox / SPC Research Console: quick start）；[attrs] title=使用手册.md（#guideBox / SPC Research Console: quick start）；[attrs] title=开发者说明.md（#guideBox / SPC Research Console: quick start）
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[01-home-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[02-data-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[03-causal-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[04-method-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[05-nn-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[06-explain-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[07-knowledge-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[08-cc-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[09-opt-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[10-sim-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[11-sweep-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[12-cmp-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[13-cases-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[14-analysis-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[15-msa-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[16-alarm-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[17-forecast-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[18-project-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[19-paper-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[20-report-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[21-diagram-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[22-flow-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[23-ai-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[24-notebook-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[25-profile-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[26-help-en]
+PASSED tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[27-guide-en]
+ERROR tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[03-causal-en] - Failed: 检查没通过：
+  - 因果数据集 Causal datasets 英文界面露出中文 6 处：[text] This result: 链式 · Static · n = 1000 · seed 1（#causalBox / Causal graph (drag nodes; click the number on an edge to edi）；[opts] 链式 · 静态（#causalTpl）；[opts] 分叉（共同原因） · 静态（#causalTpl）；[opts] 汇合（对撞） · 静态（#causalTpl）；[opts] 带反馈的动态过程 · 动态（#causalTpl）；[opts] 化工过程简化例（CSTR） · 动态（#causalTpl）
+ERROR tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[23-ai-en] - Failed: 检查没通过：
+  - AI 助手 AI assistant 英文界面露出中文 1 处：[text] 先在左边填好服务、模型名和密钥，然后在下面提问。（#aiEmpty）
+ERROR tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[26-help-en] - Failed: 检查没通过：
+  - 教程 Tutorials 英文界面露出中文 3 处：[text] Click the title at the top left to return home at any time, and 中文 at the top ri（#help-layout / 1. Finding your way around）；[text] Click 中文 at the top right. Data, column names and AI conversations are not trans（#helpBody / Module guides (shown the first time you open a module)）；[text] The full manual is on the User guide page (Help → User guide at the top right); （#helpBody / Module guides (shown the first time you open a module)）
+ERROR tests_e2e/test_feat4_i18n_scan.py::test_feat4_i18n_scan[27-guide-en] - Failed: 检查没通过：
+  - 使用指南 User guide 英文界面露出中文 8 处：[text] Actions → 桌面安装包（Mac / Windows）（#guideBox / SPC Research Console: quick start）；[text] 安装 SPC 科研控制台.command（#guideBox / SPC Research Console: quick start）；[text] spc-lab/启动控制台.command（#guideBox / SPC Research Console: quick start）；[text] spc-lab/启动控制台-Windows.bat（#guideBox / SPC Research Console: quick start）；[text] docs/使用手册.md（#guideBox / SPC Research Console: quick start）；[text] docs/开发者说明.md（#guideBox / SPC Research Console: quick start）；[attrs] title=使用手册.md（#guideBox / SPC Research Console: quick start）；[attrs] title=开发者说明.md（#guideBox / SPC Research Console: quick start）
+=========== 27 passed, 121 deselected, 4 errors in 106.08s (0:01:46) ===========

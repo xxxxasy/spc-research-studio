@@ -1,0 +1,50 @@
+{
+ "page": "cc",
+ "no": "08",
+ "title": "质量控制图 Control charts",
+ "ran": "已运行",
+ "expanded": 3,
+ "screenshot": "test_feat4_i18n_scan_08-cc-en_--01-08-cc-英文.png",
+ "n_leaks": 0,
+ "n_punct": 3,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [
+  {
+   "t": "＋ Add to report",
+   "svg": false,
+   "where": "#ccOut / X̄-R chart: diameter",
+   "kind": "text"
+  },
+  {
+   "t": "0.0130（Rbar / d₂）",
+   "svg": false,
+   "where": "#ccOut",
+   "kind": "text"
+  },
+  {
+   "t": "5、6",
+   "svg": false,
+   "where": "#ccOut",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Control charts",
+   "truncated": true,
+   "scrollWidth": 243,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

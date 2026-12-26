@@ -1,0 +1,50 @@
+{
+ "page": "cases",
+ "no": "13",
+ "title": "真实数据集 Real datasets",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 13,
+ "screenshot": "test_feat4_i18n_scan_13-cases-en_--01-13-cases-英文.png",
+ "n_leaks": 0,
+ "n_punct": 3,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [
+  {
+   "t": "My real data（0）",
+   "svg": false,
+   "where": "#casesList / My real data（0）",
+   "kind": "text"
+  },
+  {
+   "t": "Built-in real data (NIST / NAB)（12）",
+   "svg": false,
+   "where": "#casesList / My real data（0）",
+   "kind": "text"
+  },
+  {
+   "t": "28 public datasets：in repo 12、downloadable 12、link only 4",
+   "svg": false,
+   "where": "#dsCatalogSum",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Real datasets and case studies",
+   "truncated": true,
+   "scrollWidth": 344,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

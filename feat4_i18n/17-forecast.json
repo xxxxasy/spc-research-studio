@@ -1,0 +1,44 @@
+{
+ "page": "forecast",
+ "no": "17",
+ "title": "预测 Forecasting",
+ "ran": "已运行",
+ "expanded": 1,
+ "screenshot": "test_feat4_i18n_scan_17-forecast-en_--01-17-forecast-英文.png",
+ "n_leaks": 0,
+ "n_punct": 2,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [
+  {
+   "t": "＋ Add to report",
+   "svg": false,
+   "where": "#fcOut / Holt-Winters additive seasonal: output",
+   "kind": "text"
+  },
+  {
+   "t": "1、5",
+   "svg": false,
+   "where": "#fcOut",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Forecasting models",
+   "truncated": true,
+   "scrollWidth": 276,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

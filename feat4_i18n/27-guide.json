@@ -1,0 +1,78 @@
+{
+ "page": "guide",
+ "no": "27",
+ "title": "使用指南 User guide",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 0,
+ "screenshot": "test_feat4_i18n_scan_27-guide-en_--01-27-guide-英文.png",
+ "n_leaks": 8,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [
+  {
+   "t": "Actions → 桌面安装包（Mac / Windows）",
+   "svg": false,
+   "where": "#guideBox / SPC Research Console: quick start",
+   "kind": "text"
+  },
+  {
+   "t": "安装 SPC 科研控制台.command",
+   "svg": false,
+   "where": "#guideBox / SPC Research Console: quick start",
+   "kind": "text"
+  },
+  {
+   "t": "spc-lab/启动控制台.command",
+   "svg": false,
+   "where": "#guideBox / SPC Research Console: quick start",
+   "kind": "text"
+  },
+  {
+   "t": "spc-lab/启动控制台-Windows.bat",
+   "svg": false,
+   "where": "#guideBox / SPC Research Console: quick start",
+   "kind": "text"
+  },
+  {
+   "t": "docs/使用手册.md",
+   "svg": false,
+   "where": "#guideBox / SPC Research Console: quick start",
+   "kind": "text"
+  },
+  {
+   "t": "docs/开发者说明.md",
+   "svg": false,
+   "where": "#guideBox / SPC Research Console: quick start",
+   "kind": "text"
+  },
+  {
+   "t": "title=使用手册.md",
+   "where": "#guideBox / SPC Research Console: quick start",
+   "kind": "attrs"
+  },
+  {
+   "t": "title=开发者说明.md",
+   "where": "#guideBox / SPC Research Console: quick start",
+   "kind": "attrs"
+  }
+ ],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/User guide",
+   "truncated": true,
+   "scrollWidth": 219,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

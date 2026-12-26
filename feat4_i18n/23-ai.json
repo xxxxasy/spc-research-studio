@@ -1,0 +1,51 @@
+{
+ "page": "ai",
+ "no": "23",
+ "title": "AI 助手 AI assistant",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 3,
+ "screenshot": "test_feat4_i18n_scan_23-ai-en_--01-23-ai-英文.png",
+ "n_leaks": 1,
+ "n_punct": 2,
+ "n_allowed": 1,
+ "leaks": [
+  {
+   "t": "先在左边填好服务、模型名和密钥，然后在下面提问。",
+   "svg": false,
+   "where": "#aiEmpty",
+   "kind": "text"
+  }
+ ],
+ "punct": [
+  {
+   "t": "Your question, sent to Claude（Anthropic）（https://api.anthropic.com）; the provider keeps requests under its own policy. This software has no cloud of its own.",
+   "svg": false,
+   "where": "#aiOutgoingBody",
+   "kind": "text"
+  },
+  {
+   "t": "）",
+   "svg": false,
+   "where": "#aiPast / Earlier chats (0）",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/AI assistant",
+   "truncated": true,
+   "scrollWidth": 224,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

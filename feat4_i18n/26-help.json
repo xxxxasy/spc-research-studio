@@ -1,0 +1,50 @@
+{
+ "page": "help",
+ "no": "26",
+ "title": "教程 Tutorials",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 0,
+ "screenshot": "test_feat4_i18n_scan_26-help-en_--01-26-help-英文.png",
+ "n_leaks": 3,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [
+  {
+   "t": "Click the title at the top left to return home at any time, and 中文 at the top right to switch the interface back to Chinese.",
+   "svg": false,
+   "where": "#help-layout / 1. Finding your way around",
+   "kind": "text"
+  },
+  {
+   "t": "Click 中文 at the top right. Data, column names and AI conversations are not translated.",
+   "svg": false,
+   "where": "#helpBody / Module guides (shown the first time you open a module)",
+   "kind": "text"
+  },
+  {
+   "t": "The full manual is on the User guide page (Help → User guide at the top right); developer notes are in docs/开发者说明.md.",
+   "svg": false,
+   "where": "#helpBody / Module guides (shown the first time you open a module)",
+   "kind": "text"
+  }
+ ],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Tutorials",
+   "truncated": true,
+   "scrollWidth": 208,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

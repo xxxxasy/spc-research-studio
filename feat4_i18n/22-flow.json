@@ -1,0 +1,68 @@
+{
+ "page": "flow",
+ "no": "22",
+ "title": "一键流程 One-click workflow",
+ "ran": "已运行",
+ "expanded": 0,
+ "screenshot": "test_feat4_i18n_scan_22-flow-en_--01-22-flow-英文.png",
+ "n_leaks": 0,
+ "n_punct": 6,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [
+  {
+   "t": "＋ Add to report",
+   "svg": false,
+   "where": "#flowOut / Single-variable process check-up",
+   "kind": "text"
+  },
+  {
+   "t": "Normality test：Normality is not rejected.",
+   "svg": false,
+   "where": "#flowOut / Single-variable process check-up",
+   "kind": "text"
+  },
+  {
+   "t": "I-MR chart：Out of control: 3 point(s) beyond the control limits; the first signal is at point 17 (Individuals chart).",
+   "svg": false,
+   "where": "#flowOut / Single-variable process check-up",
+   "kind": "text"
+  },
+  {
+   "t": "1.0350（MR̄ / 1.128）",
+   "svg": false,
+   "where": "#flowStep2",
+   "kind": "text"
+  },
+  {
+   "t": "2、5",
+   "svg": false,
+   "where": "#flowStep2",
+   "kind": "text"
+  },
+  {
+   "t": "1、5",
+   "svg": false,
+   "where": "#flowStep2",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/One-click flows",
+   "truncated": true,
+   "scrollWidth": 249,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

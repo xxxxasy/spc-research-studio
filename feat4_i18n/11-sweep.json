@@ -1,0 +1,38 @@
+{
+ "page": "sweep",
+ "no": "11",
+ "title": "ARL 实验·ARL₀ 校准与偏移扫描（不跑：蒙特卡洛耗时长）",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 7,
+ "screenshot": "test_feat4_i18n_scan_11-sweep-en_--01-11-sweep-英文.png",
+ "n_leaks": 0,
+ "n_punct": 1,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [
+  {
+   "t": "（this page）",
+   "svg": false,
+   "where": "#tab-sweep",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/ARL experiments · ARL₀ calibration & shift sweep",
+   "truncated": true,
+   "scrollWidth": 470,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

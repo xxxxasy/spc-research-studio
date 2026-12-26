@@ -1,0 +1,182 @@
+{
+ "page": "profile",
+ "no": "25",
+ "title": "研究档案 Research profile",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 2,
+ "screenshot": "test_feat4_i18n_scan_25-profile-en_--01-25-profile-英文.png",
+ "n_leaks": 0,
+ "n_punct": 25,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [
+  {
+   "t": "Simulation & ARL（3）、AI assistant（1）、Explainable alarms（1）",
+   "svg": false,
+   "where": "#pfSec-sequences",
+   "kind": "text"
+  },
+  {
+   "t": "Multi-chart comparison & fault localization（1）、ARL₀ calibration & shift sweep（1）",
+   "svg": false,
+   "where": "#pfSec-sequences",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Simulation & ARL（3）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Data（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Causal datasets（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Method Design (define a new statistic)（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Neural network design（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Interpretability by design（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Literature knowledge base（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Control charts（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Optimal control chart design（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Simulation & ARL → ARL₀ calibration & shift sweep（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Simulation & ARL → Multi-chart comparison & fault localization（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Real datasets（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Statistical analysis（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Multivariate & measurement systems（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Explainable alarms（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Forecasting models（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Export project（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Paper draft（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Report & project（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Diagrams（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → One-click flows（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → AI assistant（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  },
+  {
+   "t": "Home → Research notebook（1）",
+   "svg": false,
+   "where": "#pfSec-sequences / View and delete entries",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Research profile",
+   "truncated": true,
+   "scrollWidth": 255,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

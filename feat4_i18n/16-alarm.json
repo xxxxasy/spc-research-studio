@@ -1,0 +1,50 @@
+{
+ "page": "alarm",
+ "no": "16",
+ "title": "可解释报警 Explainable alarms",
+ "ran": "已运行",
+ "expanded": 1,
+ "screenshot": "test_feat4_i18n_scan_16-alarm-en_--01-16-alarm-英文.png",
+ "n_leaks": 0,
+ "n_punct": 3,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [
+  {
+   "t": "This result: Sample (simulated): three-variable process with fault labels · temperature、pressure、flow · reference 600 rows · Automatic (Shewhart for one variable, T² for several) · label fault · reference rows = 600 · target ARL₀ = 200 · window = 200",
+   "svg": false,
+   "where": "#tab-alarm / Results",
+   "kind": "text"
+  },
+  {
+   "t": "＋ Add to report",
+   "svg": false,
+   "where": "#alOut / Explaining the alarm at row 608",
+   "kind": "text"
+  },
+  {
+   "t": "α = 0.005，UCL = 13.031",
+   "svg": false,
+   "where": "#alOut",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Explainable alarms",
+   "truncated": true,
+   "scrollWidth": 273,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}

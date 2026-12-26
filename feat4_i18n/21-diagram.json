@@ -1,0 +1,44 @@
+{
+ "page": "diagram",
+ "no": "21",
+ "title": "绘图 Diagrams",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 2,
+ "screenshot": "test_feat4_i18n_scan_21-diagram-en_--01-21-diagram-英文.png",
+ "n_leaks": 0,
+ "n_punct": 2,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [
+  {
+   "t": "Laid out：13 nodes，13 arrows",
+   "svg": false,
+   "where": "#diagMsg",
+   "kind": "text"
+  },
+  {
+   "t": "＋ Add to report",
+   "svg": false,
+   "where": "#diagOut",
+   "kind": "text"
+  }
+ ],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Flowcharts & roadmaps",
+   "truncated": true,
+   "scrollWidth": 302,
+   "clientWidth": 189
+  },
+  "status": []
+ }
+}
