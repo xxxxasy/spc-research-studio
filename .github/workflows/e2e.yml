@@ -38,6 +38,7 @@ jobs:
           - { name: feat1, sel: "-k feat1" }
           - { name: feat2, sel: "-k feat2" }
           - { name: feat3, sel: "-k test_feat3_" }
+          - { name: feat4, sel: "-k test_feat4_" }
     env:
       PYTHONUTF8: "1"
     steps:
@@ -73,7 +74,7 @@ jobs:
         run: |
           set +e
           # feat1 片只在分支里有 feat1 用例（tests_e2e/test_feat1_*.py）时跑；没有就记为跳过，不推结果
-          for F in feat1 feat2 feat3; do
+          for F in feat1 feat2 feat3 feat4; do
             if [ "${{ matrix.shard.name }}" = "$F" ] && ! ls tests_e2e/test_${F}_*.py > /dev/null 2>&1; then
               echo "本分支没有 $F 用例，这一片跳过"; echo "code=0" >> "$GITHUB_OUTPUT"; echo "skip=1" >> "$GITHUB_OUTPUT"; exit 0
             fi
