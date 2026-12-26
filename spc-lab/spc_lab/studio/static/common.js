@@ -432,10 +432,10 @@ function fitTopbar() {
   const full = c.textContent.replace(/\s+/g, " ").trim();
   if (over()) c.title = full; else c.removeAttribute("title");
 }
-function queueFitTopbar() { if (_tbFitRaf) return; _tbFitRaf = requestAnimationFrame(() => { _tbFitRaf = 0; fitTopbar(); }); }
-window.addEventListener("resize", queueFitTopbar);
-document.addEventListener("pageshown", queueFitTopbar);
-document.addEventListener("DOMContentLoaded", () => {
+function queueFitTopbar() { if (_tbFitRaf || typeof requestAnimationFrame !== "function") return; _tbFitRaf = requestAnimationFrame(() => { _tbFitRaf = 0; fitTopbar(); }); }
+if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("resize", queueFitTopbar);
+if (typeof document.addEventListener === "function") document.addEventListener("pageshown", queueFitTopbar);
+if (typeof document.addEventListener === "function" && typeof MutationObserver === "function") document.addEventListener("DOMContentLoaded", () => {
   const mo = new MutationObserver(queueFitTopbar);
   [document.querySelector(".topactions"), document.getElementById("crumb"), document.getElementById("crumbHome")].forEach(e => { if (e) mo.observe(e, { childList: true, subtree: true, characterData: true }); });
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueFitTopbar);
