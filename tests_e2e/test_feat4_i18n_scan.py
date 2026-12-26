@@ -7,7 +7,8 @@
 合理例外（不算漏译，原样显示是对的），每条写了理由：
 - 内置示例 / 内置实测数据集的名字：数据集名是数据本身，不翻译（i18n.js 开头写明）；
 - 示例数据里的取值（“带历史故障记录的过程”里的故障名）：是数据里的字符串；
-- 右上角语言切换按钮“中文”：英文界面里切回中文的按钮本来就写中文；
+- 右上角语言切换按钮“中文”：英文界面里切回中文的按钮本来就写中文；英文说明里提到这个按钮时照实写“中文”；
+- 仓库里真实的中文文件名（docs/使用手册.md、启动控制台.command 等）和 Actions 工作流的真实名字：照实写用户才找得到；
 - 文本框、可编辑区里的内容（用户输入）、AI 对话气泡（.bubble / .aitext，模型回复的原文不翻译）。
   标了 data-noi18n 的元素照样扫：图注、结论条这类地方是软件自己按语言写的，不归 i18n.js 翻，最容易漏。
 """
@@ -44,6 +45,13 @@ DATA_NAMES = _dataset_names()
 # 示例数据里的取值（“带历史故障记录的过程”的 fault_log 列）
 DATA_VALUES = ["冷却水不足", "进料泵磨损", "纯度传感器漂移"]
 ALLOW_EXACT = {"中文": "语言切换按钮：英文界面里切回中文的按钮写“中文”"}
+# 英文句子里照实写出来的中文名字（去掉后再看还有没有中文）
+ALLOW_PATTERNS = [
+    (r"(?<![\u4e00-\u9fff])中文(?![\u4e00-\u9fff])", "说明文字里提到右上角的“中文”按钮：按钮上写的就是“中文”"),
+    (r"安装 SPC 科研控制台\.command|[^\s“”\"()（）=]*[\u4e00-\u9fff][^\s“”\"()（）]*\.(?:md|command|bat)\b",
+     "仓库里真实的文件名（文件名本身是中文），照实写用户才找得到"),
+    (r"桌面安装包（Mac / Windows）", "GitHub Actions 里安装包工作流的真实名字（Actions 页面上显示的就是这几个字）"),
+]
 
 COLLECT_JS = r"""s => {
   const IDEO = /[\u4e00-\u9fff]/, PUNCT = /[\u3001\u3002\u3008-\u3011\uff01-\uff0f\uff1a-\uff20\uff3b-\uff40\uff5b-\uff5e]/;
@@ -105,12 +113,19 @@ LAYOUT_JS = r"""() => {
   return out; }"""
 
 
-def _strip_allowed(t: str) -> str:
+def _strip_allowed(t: str, why: list = None) -> str:
     out = t
-    for nm in DATA_NAMES:
-        out = out.replace(nm, "")
-    for v in DATA_VALUES:
-        out = out.replace(v, "")
+    for nm in DATA_NAMES + DATA_VALUES:
+        if nm in out:
+            out = out.replace(nm, "")
+            if why is not None and "内置示例数据集名或示例数据里的取值" not in why:
+                why.append("内置示例数据集名或示例数据里的取值")
+    for rx, reason in ALLOW_PATTERNS:
+        new = re.sub(rx, "", out)
+        if new != out:
+            out = new
+            if why is not None:
+                why.append(reason)
     return out
 
 
@@ -124,18 +139,19 @@ def classify(found: Dict[str, list]) -> Dict[str, list]:
             if raw.strip() in ALLOW_EXACT:
                 res["allowed"].append({**it, "kind": kind, "why": ALLOW_EXACT[raw.strip()]})
                 continue
-            rest = _strip_allowed(raw)
+            why: list = []
+            rest = _strip_allowed(raw, why)
             if kind == "opts" and "[数据集下拉框]" in it.get("where", "") and not IDEO.search(re.sub(r"[（(]\d+\s*行[)）]", "", rest)):
                 res["allowed"].append({**it, "kind": kind, "why": "数据集下拉框里的数据集名（数据本身）"})
                 continue
             if IDEO.search(rest):
                 res["leaks"].append({**it, "kind": kind})
             elif rest != raw and not PUNCT.search(rest):
-                res["allowed"].append({**it, "kind": kind, "why": "内置示例数据集名或示例数据里的取值"})
+                res["allowed"].append({**it, "kind": kind, "why": "；".join(why)})
             elif kind == "text" and PUNCT.search(rest):
                 res["punct"].append({**it, "kind": kind})
             elif rest != raw:
-                res["allowed"].append({**it, "kind": kind, "why": "内置示例数据集名或示例数据里的取值"})
+                res["allowed"].append({**it, "kind": kind, "why": "；".join(why)})
     return res
 
 

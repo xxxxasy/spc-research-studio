@@ -344,7 +344,7 @@ function pfRenderSequences(box) {
     const hr = el("tr"); hr.append(el("th", {}, "从这一页"), el("th", {}, "最常去的下一页（次数）")); t.append(hr);
     pages.forEach(pg => {
       const tr_ = el("tr");
-      tr_.append(el("td", { "data-noi18n": "" }, pfTitle(pg)), el("td", { "data-noi18n": "" }, np[pg].map(x => `${pfTitle(x.page)}（${x.count}）`).join("、")));
+      tr_.append(el("td", { "data-noi18n": "" }, pfTitle(pg)), el("td", { "data-noi18n": "" }, np[pg].map(x => zhEn(`${pfTitle(x.page)}（${x.count}）`, `${pfTitle(x.page)} (${x.count})`)).join(zhEn("、", ", "))));
       t.append(tr_);
     });
     t.querySelectorAll("th,td").forEach(c => { c.style.textAlign = "left"; c.style.whiteSpace = "normal"; });
@@ -353,7 +353,7 @@ function pfRenderSequences(box) {
   const det = el("details");
   det.append(el("summary", { class: "small" }, "逐条查看和删除"));
   (PF.data.sequences || []).slice().sort((a, b) => b.count - a.count)
-    .forEach(it => det.append(pfRow("sequences", it, `${pfTitle(it.from)} → ${pfTitle(it.to)}（${it.count}）`, null)));
+    .forEach(it => det.append(pfRow("sequences", it, zhEn(`${pfTitle(it.from)} → ${pfTitle(it.to)}（${it.count}）`, `${pfTitle(it.from)} → ${pfTitle(it.to)} (${it.count})`), null)));
   p.append(det);
   box.append(p);
 }

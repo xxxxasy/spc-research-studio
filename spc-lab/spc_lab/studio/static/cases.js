@@ -105,7 +105,7 @@ function csCard(item) {
 
 function csGroup(title, desc, items) {
   const g = el("div", { class: "cs-group" });
-  g.append(el("h3", {}, `${title}（${items.length}）`));
+  g.append(el("h3", {}, zhEn(`${title}（${items.length}）`, `${title} (${items.length})`)));   // 英文用半角括号（feat4 扫描；切换语言时整页重画）
   if (desc) g.append(el("p", { class: "small" }, desc));
   const cards = el("div", { class: "cs-cards" });   // 卡片网格：按宽度一行 1–4 张
   items.forEach(it => cards.append(csCard(it)));

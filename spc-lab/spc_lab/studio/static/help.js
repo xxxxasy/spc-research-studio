@@ -198,7 +198,7 @@ function arlGuideTable(g, current) {
   g.rows.forEach(r => {
     const tr = el("tr", r.page === current ? { class: "here" } : {});
     const c0 = el("td");
-    if (r.page === current) { c0.appendChild(el("b", {}, r.name)); c0.appendChild(el("span", { class: "small" }, `（${g.here}）`)); }
+    if (r.page === current) { c0.appendChild(el("b", {}, r.name)); c0.appendChild(el("span", { class: "small" }, /[一-鿿]/.test(g.here) ? `（${g.here}）` : ` (${g.here})`)); }   // 英文表用半角括号（feat4 扫描）
     else {
       const b = el("button", { type: "button", class: "btn-small linkish" }, r.name);
       b.onclick = () => { if (typeof goPage === "function") goPage(r.page); };

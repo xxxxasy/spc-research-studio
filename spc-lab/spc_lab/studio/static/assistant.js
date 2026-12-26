@@ -284,6 +284,8 @@ $("aiProvider").addEventListener("change", () => {
   if (AI_STATUS && $("aiProvider").value !== AI_STATUS.provider) { $("aiModel").value = ""; $("aiApiVersion").value = ""; }
 });
 $("aiRegion").addEventListener("change", () => { $("aiBase").value = $("aiRegion").value; });
+// 对话区标了 data-noi18n（对话内容不翻译）：一打开就是英文界面时，开头这句提示要自己换成英文（feat4 扫描）
+if ($("aiEmpty")) $("aiEmpty").textContent = aiTr($("aiEmpty").textContent.trim());
 document.addEventListener("langchange", () => { if ($("aiEmpty")) $("aiEmpty").textContent = aiTr("先在左边填好服务、模型名和密钥，然后在下面提问。"); if (AI_STATUS) {
   const keep = { p: $("aiProvider").value, m: $("aiModel").value, b: $("aiBase").value, r: $("aiRegion").value };
   fillAiProviders(AI_STATUS); $("aiProvider").value = keep.p; applyAiProvider(keep.p, false, keep.b);
