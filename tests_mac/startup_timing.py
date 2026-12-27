@@ -126,19 +126,26 @@ def windows(pid: int) -> List[Dict[str, Any]]:
         if int(w.get("kCGWindowOwnerPID", 0)) == pid and int(w.get("kCGWindowLayer", 0)) == 0:
             b = w.get("kCGWindowBounds") or {}
             out.append({"x": int(b.get("X", 0)), "y": int(b.get("Y", 0)), "w": int(b.get("Width", 0)), "h": int(b.get("Height", 0)),
-                        "title": str(w.get("kCGWindowName") or "")})
+                        "title": str(w.get("kCGWindowName") or ""), "id": int(w.get("kCGWindowNumber", 0))})
     return [w for w in out if w["w"] > 400 and w["h"] > 300]
 
 
 def painted(win: Dict[str, Any], path: Path) -> Optional[float]:
     """窗口内容区（去掉标题栏）里和底色不同的像素比例；截不了图返回 None。"""
-    x, y, w, h = win["x"], win["y"] + 30, win["w"], win["h"] - 30
-    r = sh(["screencapture", "-x", "-R", f"{x},{y},{w},{h}", str(path)], timeout=30)
+    # 只截这个窗口本身（-l 窗口编号）：盖在上面的别的窗口（例如系统的“无法打开”提示）不会算进来
+    if win.get("id"):
+        r = sh(["screencapture", "-x", "-o", "-l", str(win["id"]), str(path)], timeout=30)
+    else:
+        x, y, w, h = win["x"], win["y"] + 30, win["w"], win["h"] - 30
+        r = sh(["screencapture", "-x", "-R", f"{x},{y},{w},{h}", str(path)], timeout=30)
     if r.returncode or not path.exists():
         return None
     try:
         from PIL import Image
         im = Image.open(path).convert("RGB")
+        if win.get("id"):   # 去掉标题栏（窗口截图按屏幕像素，标题栏约占窗口高度的 28/窗口点数）
+            top = int(round(im.height * 30 / max(win["h"], 1)))
+            im = im.crop((0, top, im.width, im.height))
         im.thumbnail((400, 400))
         px = list(im.get_flattened_data()) if hasattr(im, "get_flattened_data") else list(im.getdata())
         from collections import Counter

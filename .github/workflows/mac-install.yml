@@ -116,6 +116,7 @@ jobs:
           set +e
           python -m pip install pillow pyobjc-framework-Quartz >/dev/null
           DMG=$(ls "$RUNNER_TEMP"/dmg/*.dmg | head -1)
+          killall CoreServicesUIAgent 2>/dev/null || true   # 前面“模拟从网上下载后第一次打开”留下的系统提示框
           python tests_mac/startup_timing.py --dmg "now=$DMG" --out "$RUNNER_TEMP/mac-out/startup" --runs 2 --datasets 6 --max-seconds 10 2>&1 | tee "$RUNNER_TEMP/mac-out/logs/startup-timing.txt"
           echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
           rm -rf "$RUNNER_TEMP/mac-out/startup/Applications" "$RUNNER_TEMP"/mac-out/startup/home-* "$RUNNER_TEMP"/mac-out/startup/mnt*
