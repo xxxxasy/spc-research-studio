@@ -1,0 +1,37 @@
+{
+ "nodeid": "test_g1_home.py::test_home_same_with_and_without_data",
+ "name": "test_home_same_with_and_without_data",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "没有任何数据时打开首页",
+   "want": "和有数据时是同一页",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_home_same_with_and_without_data--01-首页-没有数据.png",
+   "t": "03:18:23"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "首页点“先用示例画一张图”",
+   "want": "打开质量控制图页，只载入“轴径”这份示例，画出控制图",
+   "actual": "图=True；数据：['示例（模拟）：轴径，25 组 × 5 件']",
+   "status": "通过",
+   "shot": "test_home_same_with_and_without_data--02-示例控制图.png",
+   "t": "03:18:23"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_home_same_with_and_without_data--01-首页-没有数据.png",
+  "test_home_same_with_and_without_data--02-示例控制图.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}
