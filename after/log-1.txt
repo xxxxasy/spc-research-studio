@@ -1,0 +1,17 @@
+== b_side
+截图 side-open
+截图 side-open-reload
+点左下角之后 1360x852 scrollY=480 密码框 541
+截图 lock-click-w1360
+点左下角之后 1440x900 scrollY=432 密码框 589
+截图 lock-click-w1440
+截图 profile
+截图 profile-full
+截图 profile-more-full
+截图 profile-dark
+截图 profile-en
+截图 profile-en-full
+截图 profile-w960
+截图 profile-w760
+截图 profile-w390
+完成，问题 2

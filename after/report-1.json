@@ -1,0 +1,12 @@
+[
+ {
+  "scene": "b_side",
+  "issue": "点左下角之后",
+  "detail": "1360x852 scrollY=480 密码框 541"
+ },
+ {
+  "scene": "b_side",
+  "issue": "点左下角之后",
+  "detail": "1440x900 scrollY=432 密码框 589"
+ }
+]

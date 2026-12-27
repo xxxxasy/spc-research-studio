@@ -1,0 +1,30 @@
+[
+ {
+  "scene": "b_sim",
+  "shot": "e-msa",
+  "width": 1440,
+  "issue": "overlap",
+  "detail": "input#msaRef. “” × button#msaRun.primary “开始分析”"
+ },
+ {
+  "scene": "b_sim",
+  "shot": "e-forecast",
+  "width": 1440,
+  "issue": "overlap",
+  "detail": "input#fcH. “” × button#fcRun.primary “计算”"
+ },
+ {
+  "scene": "b_sim",
+  "shot": "e-nn",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 512，下沿 697（窗口高 900）"
+ },
+ {
+  "scene": "b_sim",
+  "shot": "s-sim-result",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 336，下沿 508（窗口高 900）"
+ }
+]

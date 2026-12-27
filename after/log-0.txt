@@ -1,0 +1,36 @@
+== b_home
+截图 first-home
+截图 first-home-full
+滑杆 #homeDelta 1.5 → 0.5
+截图 first-home-small
+滑杆 #homeDelta 0.5 → 3
+截图 first-home-large
+滑杆 #homeDelta 3 → 0
+截图 first-home-zero
+滑杆 #homeDelta 0 → 1.5
+截图 first-home-dark
+截图 first-home-en
+截图 first-home-en-w1360
+截图 first-home-app
+截图 first-home-w1080
+截图 first-home-w1080-full
+截图 first-home-w960
+截图 first-home-w960-full
+截图 first-home-w760
+截图 first-home-w760-full
+截图 first-home-w390
+截图 first-home-w390-full
+截图 now-empty
+截图 first-data
+截图 first-data-dark
+截图 after-try
+截图 home-after-try
+截图 now
+截图 now-full
+截图 now-dark
+截图 now-en
+截图 now-w960
+截图 now-w960-full
+截图 now-w390
+截图 now-w390-full
+完成，问题 9

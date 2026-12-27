@@ -1,0 +1,145 @@
+[
+ {
+  "scene": "b_side",
+  "shot": "side-open",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 211，下沿 450（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "shot": "side-open-reload",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 211，下沿 450（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "issue": "点左下角之后",
+  "detail": "1360x852 scrollY=0 密码框 看不到"
+ },
+ {
+  "scene": "b_side",
+  "shot": "lock-click-w1360",
+  "width": 1360,
+  "issue": "overlap",
+  "detail": "button. “一键流程” × button. “设置密码并加密数据”"
+ },
+ {
+  "scene": "b_side",
+  "shot": "lock-click-w1360",
+  "width": 1360,
+  "issue": "overlap",
+  "detail": "button. “一键流程” × button. “账号与安全”"
+ },
+ {
+  "scene": "b_side",
+  "shot": "lock-click-w1360",
+  "width": 1360,
+  "issue": "overlap",
+  "detail": "button. “AI 助手” × button. “设置密码并加密数据”"
+ },
+ {
+  "scene": "b_side",
+  "shot": "lock-click-w1360",
+  "width": 1360,
+  "issue": "overlap",
+  "detail": "button. “AI 助手” × button. “账号与安全”"
+ },
+ {
+  "scene": "b_side",
+  "shot": "lock-click-w1360",
+  "width": 1360,
+  "issue": "overlap",
+  "detail": "button. “笔记本” × button. “账号与安全”"
+ },
+ {
+  "scene": "b_side",
+  "shot": "lock-click-w1360",
+  "width": 1360,
+  "issue": "overlap",
+  "detail": "button. “研究档案” × button. “账号与安全”"
+ },
+ {
+  "scene": "b_side",
+  "shot": "lock-click-w1360",
+  "width": 1360,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 211，下沿 432（窗口高 852）"
+ },
+ {
+  "scene": "b_side",
+  "issue": "点左下角之后",
+  "detail": "1440x900 scrollY=0 密码框 看不到"
+ },
+ {
+  "scene": "b_side",
+  "shot": "lock-click-w1440",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 211，下沿 450（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "shot": "profile",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 313，下沿 529（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "shot": "profile-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 313，下沿 529（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "shot": "profile-more-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 313，下沿 529（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "shot": "profile-dark",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 313，下沿 529（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "shot": "profile-en",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 337，下沿 553（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "shot": "profile-en-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 337，下沿 553（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "shot": "profile-w960",
+  "width": 960,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 313，下沿 442（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "shot": "profile-w760",
+  "width": 760,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 470，下沿 752（窗口高 900）"
+ },
+ {
+  "scene": "b_side",
+  "shot": "profile-w390",
+  "width": 390,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 596，下沿 734（窗口高 900）"
+ }
+]

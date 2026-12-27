@@ -1,0 +1,65 @@
+[
+ {
+  "scene": "b_home",
+  "shot": "after-try",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 293，下沿 569（窗口高 900）"
+ },
+ {
+  "scene": "b_home",
+  "shot": "now",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 253，下沿 581（窗口高 900）"
+ },
+ {
+  "scene": "b_home",
+  "shot": "now-full",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 253，下沿 581（窗口高 900）"
+ },
+ {
+  "scene": "b_home",
+  "shot": "now-dark",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 253，下沿 581（窗口高 900）"
+ },
+ {
+  "scene": "b_home",
+  "shot": "now-en",
+  "width": 1440,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 253，下沿 581（窗口高 900）"
+ },
+ {
+  "scene": "b_home",
+  "shot": "now-w960",
+  "width": 960,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 253，下沿 554（窗口高 900）"
+ },
+ {
+  "scene": "b_home",
+  "shot": "now-w960-full",
+  "width": 960,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 253，下沿 554（窗口高 900）"
+ },
+ {
+  "scene": "b_home",
+  "shot": "now-w390",
+  "width": 390,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 476，下沿 753（窗口高 900）"
+ },
+ {
+  "scene": "b_home",
+  "shot": "now-w390-full",
+  "width": 390,
+  "issue": "info-first-figure",
+  "detail": "第一张图上沿 476，下沿 753（窗口高 900）"
+ }
+]
