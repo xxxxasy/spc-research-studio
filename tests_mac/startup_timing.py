@@ -35,6 +35,7 @@ ap.add_argument("--repo", default=str(Path(__file__).resolve().parent.parent))
 ap.add_argument("--runs", type=int, default=3)
 ap.add_argument("--proxy", action="store_true")
 ap.add_argument("--datasets", type=int, default=18)
+ap.add_argument("--max-seconds", type=float, default=0, help="大于 0 时：任何一次“窗口里有内容”超过这么多秒（或没出内容），返回 1")
 ARGS = ap.parse_args()
 
 OUT = Path(ARGS.out).resolve()
@@ -139,7 +140,7 @@ def painted(win: Dict[str, Any], path: Path) -> Optional[float]:
         from PIL import Image
         im = Image.open(path).convert("RGB")
         im.thumbnail((400, 400))
-        px = list(im.getdata())
+        px = list(im.get_flattened_data()) if hasattr(im, "get_flattened_data") else list(im.getdata())
         from collections import Counter
         bg = Counter(px).most_common(1)[0][0]
         diff = sum(1 for p in px if abs(p[0] - bg[0]) + abs(p[1] - bg[1]) + abs(p[2] - bg[2]) > 40)
@@ -376,6 +377,7 @@ def main() -> int:
         dmgs[label] = Path(path)
         apps[label] = install(label, Path(path), dest)
     proxy = Proxy() if ARGS.proxy else None
+    prev_home, prev_expect = None, 1
     try:
         for label, app in apps.items():
             # 1. 空的个人文件夹（没存过数据，和刚装好的用户一样），从“应用程序”里打开
@@ -398,6 +400,13 @@ def main() -> int:
                         RESULT["runs"].append(dict(launch_once(label + "-dmg", mapp, home, k, None, 1), scenario="空文件夹·安装盘里"))
                 finally:
                     sh(["hdiutil", "detach", str(mapp.parent), "-force"], timeout=120)
+            # 5. 上一个安装包（例如改之前的版本）用过的个人文件夹：设置、窗口存储、保存的数据都是旧版留下的
+            if prev_home is not None:
+                home = fresh_home(f"{label}-prev")
+                shutil.rmtree(home)
+                shutil.copytree(prev_home, home, symlinks=True)
+                for k in range(1, 3):
+                    RESULT["runs"].append(dict(launch_once(label, app, home, k, None, prev_expect), scenario="旧版用过的文件夹·应用程序"))
             # 4. 存了很多数据的个人文件夹
             if ARGS.datasets > 0:
                 home = fresh_home(f"{label}-full")
@@ -407,10 +416,18 @@ def main() -> int:
                 expect = int(info.get("datasets") or 0)
                 for k in range(1, 3):
                     RESULT["runs"].append(dict(launch_once(label, app, home, k, None, expect), scenario="很多已保存数据·应用程序"))
+                if prev_home is None:
+                    prev_home, prev_expect = home, expect
     finally:
         if proxy:
             proxy.off()
+        slow = [r for r in RESULT["runs"] if ARGS.max_seconds > 0 and (r.get("painted_s") is None or r["painted_s"] > ARGS.max_seconds)]
+        RESULT["max_seconds"] = ARGS.max_seconds
+        RESULT["too_slow"] = [f"{r.get('scenario')} 第 {r['run']} 次：{r.get('painted_s')}" for r in slow]
         (OUT / "summary.json").write_text(json.dumps(RESULT, ensure_ascii=False, indent=1), encoding="utf-8")
+    if slow:
+        print("窗口出内容太慢：" + "；".join(RESULT["too_slow"]), flush=True)
+        return 1
     return 0
 
 

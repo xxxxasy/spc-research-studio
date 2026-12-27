@@ -110,6 +110,17 @@ jobs:
           echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
           exit 0
 
+      - name: 双击到窗口里有内容要几秒（空的个人文件夹、存了数据的个人文件夹）
+        id: timing
+        run: |
+          set +e
+          python -m pip install pillow pyobjc-framework-Quartz >/dev/null
+          DMG=$(ls "$RUNNER_TEMP"/dmg/*.dmg | head -1)
+          python tests_mac/startup_timing.py --dmg "now=$DMG" --out "$RUNNER_TEMP/mac-out/startup" --runs 2 --datasets 6 --max-seconds 10 2>&1 | tee "$RUNNER_TEMP/mac-out/logs/startup-timing.txt"
+          echo "code=${PIPESTATUS[0]}" >> "$GITHUB_OUTPUT"
+          rm -rf "$RUNNER_TEMP/mac-out/startup/Applications" "$RUNNER_TEMP"/mac-out/startup/home-* "$RUNNER_TEMP"/mac-out/startup/mnt*
+          exit 0
+
       - name: 推送结果到结果分支
         if: always()
         env:
@@ -118,7 +129,7 @@ jobs:
           M="$RUNNER_TEMP/results"; rm -rf "$M"; mkdir -p "$M"
           O="$RUNNER_TEMP/mac-out"
           # 临时 HOME、挂载点、拷进去的程序都不推（只推结果、截图、日志和测试现场生成的模拟数据）
-          for d in summary.json logs screen ui inputs; do [ -e "$O/$d" ] && cp -R "$O/$d" "$M/"; done
+          for d in summary.json logs screen ui inputs startup; do [ -e "$O/$d" ] && cp -R "$O/$d" "$M/"; done
           # 再打一遍码：日志里任何 t=… 都换成 ***
           grep -rlE 't=[A-Za-z0-9_-]{8,}' "$M" 2>/dev/null | while read -r f; do sed -i '' -E 's/t=[A-Za-z0-9_-]{8,}/t=***/g' "$f"; done
           printf 'run %s (id %s)\nsha %s\nref %s\nevent %s\nexit %s\n' "${{ github.run_number }}" "${{ github.run_id }}" \
@@ -140,4 +151,10 @@ jobs:
         if: steps.run.outputs.code != '0'
         run: |
           echo "验收流程返回 ${{ steps.run.outputs.code }}：有步骤“有问题”或“没测”，详情见结果分支（claude/e2e-results-<分支名>-mac）的 summary.json"
+          exit 1
+
+      - name: 窗口出内容超过 10 秒时让这次运行显示失败
+        if: steps.timing.outputs.code != '0'
+        run: |
+          echo "启动用时检查返回 ${{ steps.timing.outputs.code }}：双击后 10 秒内窗口里还没有内容（或量不出来），详情见结果分支的 startup/summary.json"
           exit 1

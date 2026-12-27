@@ -539,10 +539,12 @@ def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
         try:   # 页面载入时核对地址：不是本机控制台就回来（pywebview 5+ 有这些事件；没有也不影响打开）
             nav = guard_navigation(window, url, set(api._origins))
             ev = getattr(window, "events", None)
-            for name in ("before_load", "loaded"):
-                e = getattr(ev, name, None)
-                if e is not None:
-                    e += nav
+            # 只挂在 loaded 上（pywebview 在另一个线程里调用它）。不能挂在 before_load 上：pywebview 在界面主线程里
+            # 同步调用 before_load 的处理函数，而 nav 里的 get_current_url 要等 loaded 事件，loaded 又要等这个处理函数返回，
+            # 结果每次打开页面主线程都卡住，直到 pywebview 的 20 秒等待超时，这 20 多秒里窗口一直是空白的。
+            e = getattr(ev, "loaded", None)
+            if e is not None:
+                e += nav
             seen = set()
             for name, what in (("shown", "窗口出现"), ("loaded", "窗口里的网页载入完成")):
                 e = getattr(ev, name, None)
