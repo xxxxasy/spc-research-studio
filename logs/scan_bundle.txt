@@ -1,0 +1,18 @@
+{
+ "n_files": 599,
+ "n_modules": 935,
+ "n_spc_lab_modules": 162,
+ "n_tokens": 59806,
+ "findings": {
+  "plugin_module_names": [],
+  "plugin_file_names": [],
+  "marker_in_text": [
+   "Contents/Resources/spc_lab/studio/static/explainability.js:446: …).checked = false; }  async function xplStatline() {   const btn = $(\"xplSlBtn\"), msg = …",
+   "Contents/Resources/spc_lab/studio/static/explainability.js:568: …\" }, XPL_T(\"监控并诊断\"));   sb.onclick = xplStatline;   r4.append(xplField(XPL_T(\"统计量\"), mse…"
+  ],
+  "marker_in_code": [],
+  "secret_like": [],
+  "personal_files": [],
+  "errors": []
+ }
+}
