@@ -380,7 +380,7 @@ class JsZipTest(unittest.TestCase):
             const ctx = { console, TextEncoder, atob: s => Buffer.from(s, "base64").toString("binary"), module: { exports: {} } };
             vm.createContext(ctx);
             vm.runInContext(fs.readFileSync(src, "utf8") + `
-              const PAGE_TITLES = { sweep: "ARL₀ 校准与偏移扫描" };
+              const PAGE_TITLES = { sweep: "校准与偏移扫描" };
               const DOCK_PAGES = { sweep: { apis: [] } };
               let sweepLast = { rows: [1, 2] };
               function sweepRequest() { return { seed: 11, shifts: [0, 0.5] }; }

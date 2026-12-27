@@ -160,46 +160,18 @@ def attr_leaks(scope) -> List[str]:
       return out.slice(0, 40); }""")
 
 
-# ---------------------------------------------------------------- 侧栏导航（工具箱在底部图标行、部分页收在“更多”里）
-PAGE_EN = {"一键流程": "One-click flows", "AI 助手": "AI assistant", "研究笔记本": "Research notebook", "研究档案": "Research profile",
-           "教程": "Tutorials", "使用指南": "User guide", "文献知识库": "Literature knowledge base", "论文初稿": "Paper draft",
-           "报告与项目": "Report & project", "绘图": "Diagrams", "导出项目": "Export project", "数据": "Data",
-           "质量控制图": "Control charts", "首页": "Home", "ARL 实验": "ARL experiments", "分析": "Analysis"}
+# ---------------------------------------------------------------- 侧栏导航
+PAGE_KEY = {"一键流程": "flow", "AI 助手": "ai", "研究笔记本": "notebook", "我的偏好": "profile",
+            "教程": "help", "使用指南": "guide", "文献知识库": "knowledge", "论文初稿": "paper",
+            "报告与项目": "report", "绘图": "diagram", "导出项目": "project", "数据": "data",
+            "质量控制图": "cc", "首页": "home", "当前项目": "now", "分析": "analysis"}
 
 
 def go(ui, zh: str):
-    """打开侧栏里的一页：先找导航里看得见的按钮；收在“更多”里就先点“更多”；工具箱的页在侧栏底部的图标行（按无障碍名称找）。
-    返回当前显示的页（main > section.tab:not(.hidden)）。"""
+    """打开侧栏里的一页（按中文页名；所在模块收起时先点模块标题）。返回当前显示的页（main > section.tab:not(.hidden)）。"""
     from playwright.sync_api import expect
-    page = ui.page
-    names = [zh, PAGE_EN.get(zh, zh)] if ui.lang == "en" else [zh]
-    rx = re.compile(r"^\s*(" + "|".join(re.escape(n) for n in names) + r")\s*(\d+\s*)?$")   # “报告与项目”后面可能带条数角标
-    nav = page.get_by_role("navigation")
-    cur = page.locator("main > section.tab:not(.hidden)")
-    for attempt in range(3):
-        b = nav.get_by_role("button", name=rx)
-        if b.count() and b.first.is_visible():
-            b.first.click()
-            expect(cur).to_be_visible()
-            return cur
-        tb = page.get_by_role("toolbar").get_by_role("button", name=rx)
-        if tb.count() and tb.first.is_visible():
-            tb.first.click()
-            expect(cur).to_be_visible()
-            return cur
-        more = nav.get_by_role("button", name=re.compile(r"^(更多|More)"))
-        opened = False
-        for i in range(more.count()):
-            m = more.nth(i)
-            if m.is_visible() and m.get_attribute("aria-expanded") != "true":
-                m.click()
-                opened = True
-        if not opened:
-            # 窄窗口：侧栏只列出当前模块的页，先点模块名换过去
-            mod = page.evaluate("""names => { const p = Object.keys(PAGE_TITLES).find(k => names.includes(PAGE_TITLES[k])); const m = p && moduleOf(p); return m ? m.name : null; }""", names)
-            head = nav.get_by_role("button", name=re.compile(r"^\s*" + re.escape(mod) + r"\s*$")) if mod else None
-            if head is not None and head.count() and head.first.is_visible():
-                head.first.click()
-                continue
-            break
-    raise AssertionError(f"侧栏里找不到“{'/'.join(names)}”这一页的入口（导航、“更多”和底部图标行都找过了）")
+    from helpers import side
+    key = PAGE_KEY[zh]
+    assert side(ui, key) is not None, f"侧栏里找不到“{zh}”这一页的入口"
+    expect(ui.page.locator(f"#tab-{key}")).to_be_visible()
+    return ui.page.locator("main > section.tab:not(.hidden)")

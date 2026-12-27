@@ -538,7 +538,7 @@ class M5NoticesTests(unittest.TestCase):
         self.assertFalse((REPO / "LICENSE").exists())          # 用户 12-21 决定项目许可证先不加
 
 
-# ====================================================================== 功能缺口 8a：三个 ARL 页合并成一个“ARL 实验”入口
+# ====================================================================== 三个 ARL 页：侧栏“仿真实验”下面三项，一点就到
 ARL_NAV_HARNESS = r"""
 const fs = require('fs'), vm = require('vm');
 const dir = process.argv[1];
@@ -555,7 +555,7 @@ class El {
   set textContent(t) { this._text = t; } get textContent() { return this._text; }
   querySelector() { return null; } querySelectorAll() { return []; } addEventListener() {}
 }
-const navBtns = ["home", "data", "sim", "cases"].map(t => { const b = new El("button"); b.setAttribute("data-tab", t); return b; });
+const navBtns = ["home", "data", "sim", "sweep", "cmp", "cases"].map(t => { const b = new El("button"); b.setAttribute("data-tab", t); return b; });
 const sections = ["home", "data", "sim", "sweep", "cmp", "cases"].map(t => { const s = new El("section"); s.setAttribute("id", "tab-" + t); return s; });
 const crumb = new El("div"); crumb.setAttribute("id", "crumb");
 global.window = global;
@@ -582,8 +582,7 @@ vm.runInThisContext(`
   out.oldHash = [shown(), onNav(), crumb.textContent];
   goPage("sweep"); out.sweep = [shown(), onNav()];
   goPage("data");
-  navBtns[2].onclick();                         // 侧栏“ARL 实验”回到上次用的分页
-  out.back = [shown(), onNav(), location.hash];
+  out.click = [2, 3, 4].map(i => { navBtns[i].onclick(); return [shown(), onNav(), location.hash, crumb.textContent]; });
   location.hash = "#arl"; initTabs(); out.arl = shown();
   console.log(JSON.stringify(out));
 `);
@@ -591,29 +590,39 @@ vm.runInThisContext(`
 
 
 @unittest.skipUnless(HAVE_NODE, "需要 node")
-class ArlMergeTests(unittest.TestCase):
-    def test_one_nav_entry_old_pages_still_reachable(self):
+class ArlPagesTests(unittest.TestCase):
+    def test_each_page_has_its_own_entry_and_old_links_work(self):
         out = subprocess.run(["node", "-e", ARL_NAV_HARNESS, str(STATIC)], capture_output=True, text=True, timeout=60)
         self.assertEqual(out.returncode, 0, out.stderr)
         r = json.loads(out.stdout.strip().splitlines()[-1])
         self.assertEqual(r["oldHash"][0], ["tab-cmp"])
-        self.assertEqual(r["oldHash"][1], ["sim"])                 # 侧栏亮的是“ARL 实验”
-        self.assertIn("多图对比", r["oldHash"][2])
-        self.assertEqual(r["sweep"], [["tab-sweep"], ["sim"]])
-        self.assertEqual(r["back"], [["tab-sweep"], ["sim"], "#sweep"])
-        self.assertEqual(r["arl"], ["tab-sweep"])
+        self.assertEqual(r["oldHash"][1], ["cmp"])                 # 侧栏亮的就是这一页自己
+        self.assertEqual(r["oldHash"][2], "多图对比与故障定位")
+        self.assertEqual(r["sweep"], [["tab-sweep"], ["sweep"]])
+        self.assertEqual(r["click"], [[["tab-sim"], ["sim"], "#sim", "单条路径与 ARL"],
+                                      [["tab-sweep"], ["sweep"], "#sweep", "校准与偏移扫描"],
+                                      [["tab-cmp"], ["cmp"], "#cmp", "多图对比与故障定位"]])
+        self.assertEqual(r["arl"], ["tab-sim"])
 
-    def test_sidebar_has_single_entry_and_tabs_strip(self):
+    def test_sidebar_has_three_entries_and_no_tab_strip(self):
         html = (STATIC / "index.html").read_text("utf-8")
         nav = html[html.index('id="mainNav"'):html.index("</nav>")]
-        self.assertEqual(nav.count('data-tab="sweep"') + nav.count('data-tab="cmp"'), 0)
-        self.assertIn(">ARL 实验</button>", nav)
-        for p in ("sim", "sweep", "cmp"):                           # 三个分页的内容都还在
-            self.assertIn(f'id="tab-{p}"', html)
+        self.assertNotIn("ARL 实验", nav)
+        titles = (STATIC / "common.js").read_text("utf-8")
         help_js = (STATIC / "help.js").read_text("utf-8")
-        self.assertIn("arlTabsInit();", help_js[help_js.index("function arlGuideInit"):])
         i18n = (STATIC / "i18n.js").read_text("utf-8")
-        self.assertIn('"ARL 实验": "ARL experiments"', i18n)
+        for p, zh, en in (("sim", "单条路径与 ARL", "Single path & ARL"), ("sweep", "校准与偏移扫描", "Calibration & shift sweep"),
+                          ("cmp", "多图对比与故障定位", "Multi-chart comparison & fault localization")):
+            self.assertRegex(nav, rf'<button data-tab="{p}">.*?</span>{zh}</button>')       # 菜单、页标题、顶栏同一个名字
+            sec = html[html.index(f'id="tab-{p}"'):]
+            head = sec[:sec.index("</div>")]
+            self.assertIn(f"<h1>{zh}</h1>", head)
+            self.assertIn("三个仿真页共用", head)
+            self.assertIn(f'{p}: "{zh}"', titles)
+            self.assertIn(f'{p}: "{en}"', help_js)
+            self.assertIn(f'"{zh}": "{en}"', i18n)
+        for f in ("help.js", "plates.css", "console.css"):
+            self.assertNotIn("arltabs", (STATIC / f).read_text("utf-8"), f)
 
 
 # ====================================================================== 功能缺口 8b：AI 对话记录存本机（可关、可清空）

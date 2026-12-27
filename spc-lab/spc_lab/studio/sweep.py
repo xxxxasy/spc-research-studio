@@ -19,7 +19,7 @@ POST /api/sweep 请求体：
   steady                conditional | cyclic：τ > 1 时的口径（条件 CED，或循环稳态：τ 前误报只重置控制图）
   format                csv | latex：返回 {text, filename}（可附 result 直接转换已有结果，不重算）
 
-通过判据（与“模拟与 ARL”页同一个，见 engine/simulate.py 的 pass_band）：
+通过判据（与“单条路径与 ARL”页同一个，见 engine/simulate.py 的 pass_band）：
     |ARL₀ − 目标| ≤ max(相对容差 × 目标, 3·SE)，缺省相对容差 5%；SE 为最终独立验证与校准的合成标准误。
 某个控制图校准失败（例如目标 ARL₀ 不可达）时不终止整批：它列在结果的 failed 里，其余图照常扫描。
 """

@@ -1,6 +1,6 @@
 """feat1：一次超过 8 张图时加图那一刻就提示；因果数据设计的结构方程模型当作多图对比的模拟过程。
 
-1. （中文、英文）“单条路径与 ARL”分页的“4. 控制图”：预设带 3 张图，点“＋ 加一个控制图”加到 9 张 → 马上出现
+1. （中文、英文）“单条路径与 ARL”页的“4. 控制图”：预设带 3 张图，点“＋ 加一个控制图”加到 9 张 → 马上出现
    “一次最多比较 8 张”的提示；删掉一张（剩 8 张）→ 提示消失。
 2. （中文）多图对比 → 蒙特卡洛 → 模拟用的过程选“因果数据设计的因果模型”→ 模板“链式”（x1→x2→x3→x4，系数 0.8）→
    监控 4 个变量、故障加在 x2 上（过程故障、均值偏移）、δ = 1, 2 → 开始对比。
@@ -79,7 +79,7 @@ def test_causal_model_as_simulated_process(ui):
     t = tab(ui)
     select_by_text(t.get_by_label("预设场景"), "多元正态 p=3 · 均值偏移")       # T²、MEWMA、MCUSUM、MC1
     target = num(t.get_by_label(re.compile("^目标在控 ARL₀")).input_value())
-    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
     t = tab(ui)
     t.locator("#cmpMode").select_option(value="simulation")
     t.get_by_label("模拟用的过程").select_option(value="causal")

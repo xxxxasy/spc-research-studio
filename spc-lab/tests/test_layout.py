@@ -31,14 +31,13 @@ class LayoutHtmlTests(unittest.TestCase):
 
     def test_pages_grouped_in_research_order(self):
         tabs = re.findall(r'data-tab="([a-z]+)"', self.nav)
-        self.assertEqual(tabs, ["home", "data", "causal", "method", "nn", "explain", "knowledge", "cc", "opt", "sim",
+        self.assertEqual(tabs, ["home", "now", "data", "causal", "method", "nn", "explain", "knowledge", "cc", "opt", "sim", "sweep", "cmp",
                                 "cases", "analysis", "msa", "alarm", "forecast", "project", "paper", "report", "diagram",
                                 "flow", "ai", "notebook", "profile", "help", "guide"])
 
     def test_every_old_tab_still_present(self):
         for t in OLD_TABS:
-            # 三个 ARL 页合并成侧栏里一个“ARL 实验”入口（data-tab="sim"），sweep / cmp 仍是独立的分页
-            self.assertEqual(self.html.count(f'data-tab="{t}"'), 0 if t in ("sweep", "cmp") else 1, t)
+            self.assertEqual(self.html.count(f'data-tab="{t}"'), 1, t)
             self.assertIn(f'id="tab-{t}"', self.html, t)
         self.assertIn('id="repBadge"', self.nav)
 
@@ -57,8 +56,16 @@ class LayoutHtmlTests(unittest.TestCase):
 
     def test_next_panel_and_home_parts(self):
         for need in ('id="nextPanel"', 'id="nextBtn"', 'id="nextClose"', 'id="nextList"', 'id="homeQuick"',
-                     'id="homeModules"', 'id="homeRecent"', 'id="methodCats"', 'id="statDs"', 'id="statCharts"'):
+                     'id="homeModules"', 'id="homeHero"', 'id="methodCats"'):
             self.assertIn(need, self.html, need)
+        home = self.html[self.html.index('<section class="tab" id="tab-home">'):self.html.index('id="tab-now"')]
+        now = self.html[self.html.index('id="tab-now"'):]
+        now = now[:now.index("</section>")]
+        self.assertIn("<h1 id=\"homeTitle\">SPC 科研控制台</h1>", home)
+        self.assertRegex(home, r'<details class="allmethods">\s*<summary>')      # 全部功能默认收起
+        self.assertNotIn('id="homeRecent"', home)
+        for need in ('id="nowLead"', 'id="nowPlate"', 'id="homeRecent"'):      # “最近打开的页面”在当前项目页
+            self.assertIn(need, now, need)
 
 
 class CommonJsTests(unittest.TestCase):
@@ -94,10 +101,10 @@ class HomeJsTests(unittest.TestCase):
     def test_quick_starts(self):
         js = read("home.js")
         quick = js[js.index("const HOME_QUICK"):js.index("const HOME_MODULES")]
-        for t, go in (("一键 ARL 对比", "sweep"), ("载入示例数据", "data"), ("设计因果数据集", "causal")):
-            self.assertIn(t, quick)
-            self.assertIn(f'go: "{go}"', quick)
-        self.assertIn('act: "samples"', quick)
+        self.assertEqual(re.findall(r'\{ t: "([^"]+)"', quick), ["先用示例画一张图", "导入我的数据"])
+        self.assertIn("primary: true, run: () => homeTryChart()", quick)
+        self.assertIn('step: { go: "data", focus: "importPanel" }', quick)
+        self.assertIn('id="importPanel"', read("index.html") + read("data.js") + read("datapreview.js"))
         self.assertIn("recentPages()", js)
         self.assertIn('go: "notebook"', js)   # 全部功能（按类别）还在
 
@@ -129,7 +136,7 @@ class El {
   querySelector() { return null; } querySelectorAll() { return []; }
   addEventListener() {} scrollIntoView() {} matches() { return false; }
 }
-for (const id of ["homeQuick", "homeModules", "homeTools", "homeRecent", "methodCats", "statDs", "statCharts",
+for (const id of ["homeQuick", "homeModules", "homeHero", "homeRecent", "methodCats", "nowPlate", "nowLead",
                   "nextPanel", "nextBtn", "nextClose", "nextList", "nextCtx", "crumb"]) { const e = new El("div"); e.setAttribute("id", id); }
 byId.nextPanel.classList.add("hidden");
 const po = new El("div"); po.setAttribute("id", "pathOut"); po.append(new El("div"));   // 模拟页已有结果，不再自动演示
@@ -148,23 +155,23 @@ global.scrollTo = () => {};
 global.location = { hash: "" };
 global.fetch = () => Promise.reject(new Error("offline"));
 global.getComputedStyle = () => ({ getPropertyValue: () => "" });
-for (const f of ["i18n.js", "common.js", "home.js"]) vm.runInThisContext(fs.readFileSync(dir + "/" + f, "utf8"), { filename: f });
+for (const f of ["i18n.js", "i18n_more.js", "common.js", "home.js"]) vm.runInThisContext(fs.readFileSync(dir + "/" + f, "utf8"), { filename: f });
 vm.runInThisContext(`
   initTabs();
   const out = {};
   out.quick = byId.homeQuick.children.length;
   out.modules = byId.homeModules.children.length;
-  out.tools = byId.homeTools.children.length;
   out.panelOpen = !byId.nextPanel.classList.contains("hidden");
   out.homeNext = byId.nextList.children.length;
   goPage("sim");
   out.simNext = byId.nextList.children.map(b => b.children[1].children[0].textContent);
-  goPage("causal"); goPage("home");
+  goPage("causal"); goPage("now");
   out.recent = byId.homeRecent.children.map(b => b.children[1].textContent);
   byId.nextBtn.onclick();
   out.closedSaved = store["spc-next-open"];
   LANG = "en";
-  out.en = [tr("推荐下一步"), tr("方法设计"), tr("从这里开始"), tr("一键 ARL 对比")];
+  out.titles = [PAGE_TITLES.causal, PAGE_TITLES.sim];
+  out.en = [tr("推荐下一步"), tr("方法设计"), tr("当前项目"), tr("先用示例画一张图"), tr("一键 ARL 对比")];
   console.log(JSON.stringify(out));
 `);
 """
@@ -176,14 +183,14 @@ class FrontendLayoutTests(unittest.TestCase):
         out = subprocess.run(["node", "-e", FAKE_DOM, str(STATIC)], capture_output=True, text=True, timeout=30)
         self.assertEqual(out.returncode, 0, out.stderr)
         r = json.loads(out.stdout.strip().splitlines()[-1])
-        self.assertEqual((r["quick"], r["modules"], r["tools"]), (3, 5, 6))
+        self.assertEqual((r["quick"], r["modules"]), (2, 5))
         self.assertTrue(r["panelOpen"])
         self.assertGreaterEqual(r["homeNext"], 2)
         self.assertEqual(r["simNext"][0], "校准到同一 ARL₀ 并做偏移扫描")
         self.assertTrue(2 <= len(r["simNext"]) <= 4)
-        self.assertEqual(r["recent"], ["因果数据集", "ARL 实验 · 单条路径与 ARL"])
+        self.assertEqual(r["recent"], r["titles"])      # 最近打开的在前，不记首页
         self.assertEqual(r["closedSaved"], "false")
-        self.assertEqual(r["en"], ["Next steps", "Method Design", "Start here", "One-click ARL comparison"])
+        self.assertEqual(r["en"], ["Next steps", "Method Design", "Current project", "Try it with an example", "One-click ARL comparison"])
 
     def test_language_toggle_round_trip_new_string(self):
         script = r"""

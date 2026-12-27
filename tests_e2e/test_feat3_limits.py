@@ -59,7 +59,7 @@ def test_feat3_labeled_33_columns_21000_rows(ui):
     name = "E2E-feat3-33列"
     import_csv(ui, path, name)
     _two_charts(ui)
-    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
     t = tab(ui)
     t.locator("#cmpMode").select_option("labeled")
     pick_ds(t.get_by_label("数据集", exact=True), name)
@@ -102,7 +102,7 @@ def test_feat3_labeled_61_columns_rejected(ui):
     name = "E2E-feat3-61列"
     import_csv(ui, path, name)
     _two_charts(ui)
-    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
     t = tab(ui)
     t.locator("#cmpMode").select_option("labeled")
     pick_ds(t.get_by_label("数据集", exact=True), name)

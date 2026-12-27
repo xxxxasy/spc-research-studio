@@ -465,10 +465,10 @@ def _interp_lines(interp: Any, lang: str) -> Tuple[str, List[str], List[str]]:
 
 
 def autofill_sweep(result: Any, svg: Any = None, lang: str = "zh", ran_at: str = "") -> Dict[str, Any]:
-    """从“ARL 校准与扫描”的结果生成数值模拟章节的块：设置说明、ARL 表、ARL 曲线图、解读。"""
+    """从“校准与偏移扫描”的结果生成数值模拟章节的块：设置说明、ARL 表、ARL 曲线图、解读。"""
     if not isinstance(result, dict) or not isinstance(result.get("charts"), list) or not isinstance(result.get("deltas"), list) \
             or not result["charts"]:
-        raise InputError("还没有“ARL 校准与扫描”的结果：请先在那一页运行一次扫描")
+        raise InputError("还没有“校准与偏移扫描”的结果：请先在那一页运行一次扫描")
     charts, deltas = result["charts"], result["deltas"]
     for c in charts:
         if not isinstance(c, dict) or not isinstance(c.get("rows"), list) or len(c["rows"]) != len(deltas):

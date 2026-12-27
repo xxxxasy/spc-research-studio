@@ -19,7 +19,7 @@ import pytest
 from playwright.sync_api import Locator, expect
 
 from conftest import OUT, SHOTS
-from helpers import nav, tab, tr
+from helpers import nav, side, tab, tr
 
 ROWS_DIR = OUT / "g2-rows"
 FAILED_TXT = "这是上一次输入的结果"
@@ -111,17 +111,7 @@ TAB_KEYS = {"定义统计量 / 复现论文": "method", "质量控制图": "cc",
 def go(ui, zh: str) -> Locator:
     key = TAB_KEYS.get(zh)
     if key:   # 按侧栏按钮的 data-tab 找（页名里的“/”在 Playwright 的名字正则里会出错；英文界面也能用）
-        b = ui.page.locator(f"nav button[data-tab='{key}']")
-        if not b.first.is_visible():
-            mod = ui.page.locator(f".navmod:has(button[data-tab='{key}'])").first
-            if mod.count():
-                head = mod.locator(".modhead")
-                if head.get_attribute("aria-expanded") == "false":
-                    head.click()
-                more = mod.locator("button.navmore")
-                if more.count() and more.get_attribute("aria-expanded") == "false" and not b.first.is_visible():
-                    more.click()
-        b.first.click()
+        assert side(ui, key) is not None, f"侧栏里没有“{zh}”"
         expect(tab(ui)).to_be_visible()
     else:
         nav(ui, zh)

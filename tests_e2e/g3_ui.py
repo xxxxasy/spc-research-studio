@@ -1,4 +1,4 @@
-"""g3 组（仿真实验 ARL 三个分页 + 案例应用五页）用例共用的小工具。
+"""g3 组（仿真实验三页 + 案例应用五页）用例共用的小工具。
 
 清单行 / 历史问题对照：每个用例用 `Items` 逐条记下它测到的功能清单行号（F0607…）和历史问题编号（H125…）：
   items.ok(编号, 步骤, 应有, 实际) / items.bad(...) / items.skip(编号, 原因)
@@ -16,7 +16,7 @@ from typing import Dict, List, Optional
 from playwright.sync_api import Locator, expect
 
 from conftest import DOWNLOADS, OUT
-from helpers import CJK, click, fill, nav, reveal, select_by_text, tab, table_rows, tr
+from helpers import CJK, click, fill, nav, reveal, select_by_text, side, tab, table_rows, tr
 
 ITEMS_DIR = OUT / "g3_items"
 DOM_DIR = OUT / "g3_dom"
@@ -74,18 +74,10 @@ def absorb_validation_400(ui) -> None:
 
 
 def go(ui, pid: str) -> None:
-    """打开侧栏里的一页（按页面编号 data-tab 找按钮）。按钮收在分组的“更多”里时，先像用户一样点“更多”。"""
-    btn = ui.page.locator(f'nav button[data-tab="{pid}"], .sidebar button[data-tab="{pid}"]').first
-    if btn.count() and not btn.is_visible():
-        mod = ui.page.locator(f'.navmod:has(button[data-tab="{pid}"])').first
-        more = mod.get_by_role("button", name=re.compile(r"^\s*(更多|More)"))
-        if more.count():
-            more.first.click()
-    if btn.count() and btn.is_visible():
-        btn.click()
-    else:
+    """打开侧栏里的一页（按页面编号 data-tab 找按钮；模块收起时先像用户一样点模块标题）。"""
+    if side(ui, pid) is None:
         ui.page.evaluate(f"goPage('{pid}')")
-        ui.note(f"侧栏里没找到可见的“{pid}”按钮，用页面跳转打开")
+        ui.note(f"侧栏里没有“{pid}”按钮，用页面跳转打开")
     expect(ui.page.locator(f"#tab-{pid}")).to_be_visible()
 
 

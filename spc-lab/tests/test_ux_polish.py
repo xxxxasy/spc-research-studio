@@ -412,10 +412,10 @@ console.log(JSON.stringify({ first, second }));
 """)
         self.assertEqual(out, {"first": [None, "page", None], "second": [None, None, "page"]})
 
-    def test_every_page_listed_in_nav_without_extra_clicks(self):
-        """左侧目录默认全部展开，不把页面藏进“更多”：点一下就能到任何一页"""
+    def test_no_page_hidden_behind_a_more_button(self):
+        """左侧目录默认只展开当前模块（行为见 test_home_page.py）；展开后列出它的全部页面，没有“更多”再藏一层"""
         read = lambda n: (STATIC / n).read_text(encoding="utf-8")
-        self.assertIn("navSetOpen(mod, !closed[mod.dataset.mod]);", read("common.js"))
+        self.assertIn("navSetOpen(mod, st[mod.dataset.mod] === true);", read("common.js"))
         for f in ("ux.js", "ux.css", "plates.css"):
             self.assertNotIn("navextra", read(f))
             self.assertNotIn("navmore", read(f))
@@ -427,7 +427,7 @@ console.log(JSON.stringify({ first, second }));
         self.assertLess(body.index('contains("setbtn")) return false'), body.index("rsoff) return true"))
 
     def test_home_auto_figures_skip_undrawable_data_without_failed_request(self):
-        """首页自动挑图：一列全相同的数据画不了，返回原因而不是请求出错；正常数据的结果和不带这个选项时一样"""
+        """“当前项目”页自动挑图：一列全相同的数据画不了，返回原因而不是请求出错；正常数据的结果和不带这个选项时一样"""
         import numpy as np
         from spc_lab.studio import analysis
         from spc_lab.studio.store import STORE

@@ -12,7 +12,7 @@ const I18N_DICT = {
   "检测延迟 = 第一次报警的行 − 故障开始的行 + 1：故障的第 1 个点就报警记为 1；漏检的故障段不计入平均延迟。":
     "Detection delay = first alarm row − fault start row + 1, so an alarm on the first fault point counts as 1; missed fault segments are left out of the mean delay.",
   "SPC 科研控制台": "SPC Research Console", "开源质量统计与科研": "Open-source quality statistics", "工作区": "Workspace",
-  "首页": "Home", "模拟与 ARL": "Simulation & ARL", "数据": "Data", "分析": "Analysis", "统计分析": "Statistical analysis",
+  "首页": "Home", "单条路径与 ARL": "Single path & ARL", "数据": "Data", "分析": "Analysis", "统计分析": "Statistical analysis",
   "AI 助手": "AI assistant", "更多": "More",
   "只在你自己的电脑上运行，数据不会上传。": "Runs only on your computer; data never leaves it.",
   "欢迎使用 SPC 科研控制台": "Welcome to the SPC Research Console",
@@ -20,8 +20,6 @@ const I18N_DICT = {
     "Pick a feature on the left or a method below: choose data, set parameters, get results in one click, with an automatic interpretation under every result. Sample datasets are already loaded, so you can try it right away.",
   "开始模拟": "Start simulating", "导入数据": "Import data", "做统计分析": "Run an analysis", "当前数据集": "Datasets loaded",
   "控制图方法": "Chart methods", "假设检验": "Hypothesis tests", "带智能解读的分析": "Analyses with interpretation",
-  "不用导入数据：设定过程和故障，生成模拟数据，比较各控制图发现故障的速度。":
-    "No data needed: define a process and a fault, simulate data, and compare how fast each chart detects the fault.",
   "1. 场景": "1. Scenario", "预设场景": "Preset scenario", "2. 过程": "2. Process", "过程模型": "Process model",
   "独立同分布": "i.i.d.", "AR(1) 自相关": "AR(1) autocorrelated", "φ（自相关系数）": "φ (autocorrelation)",
   "噪声分布": "Noise distribution", "正态": "Normal", "t 分布（厚尾）": "t (heavy tails)", "伽马（右偏）": "Gamma (right-skewed)",
@@ -54,8 +52,8 @@ const I18N_DICT = {
   "工作表": "Sheet", "跳过开头几行": "Skip first rows", "列名": "Column names", "第一行是列名": "First row has names",
   "没有列名（自动命名 C1、C2……）": "No names (use C1, C2, …)", "数据集名称（可不填）": "Dataset name (optional)",
   "导入为数据集": "Import as dataset", "生成模拟数据": "Simulate data",
-  "过程、故障和 δ、τ 沿用“模拟与 ARL”页左侧的设置。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。":
-    "Process, fault, δ and τ come from the Simulation & ARL page. You can rescale to real units (for example mean 10.0, SD 0.05) for capability analysis.",
+  "过程、故障和 δ、τ 沿用“单条路径与 ARL”页左侧的设置。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。":
+    "Process, fault, δ and τ come from the Single path & ARL page. You can rescale to real units (for example mean 10.0, SD 0.05) for capability analysis.",
   "行数": "Rows", "均值": "Mean", "标准差": "SD", "随机种子": "Random seed", "名称（可不填）": "Name (optional)", "生成数据集": "Create dataset",
   "整理当前数据集": "Tidy the current dataset", "每个操作都会生成一个新数据集，原数据不变。": "Each action creates a new dataset; the original is unchanged.",
   "选择列（按住 ⌘ 可多选）": "Columns (hold ⌘ for several)", "只保留所选列": "Keep selected columns",
@@ -281,7 +279,6 @@ const I18N_DICT = {
   "已知 σ": "known σ",
   // 多图对比页
   "多图对比": "Compare charts",
-  "把几张控制图放在同一标准下比较：先校准到同一个 ARL₀，再比检出快慢、检出率、误报和故障定位。可以用蒙特卡洛模拟，也可以用标好故障的真实数据。": "Compare charts on equal terms: calibrate all to the same ARL₀, then compare detection speed, detection rate, false alarms and fault localization, by Monte Carlo or on real data with labeled faults.",
   "对比方式": "Comparison type",
   "蒙特卡洛模拟（用“模拟”页的过程、故障和控制图）": "Monte Carlo (process, fault and charts from the Simulation page)",
   "带故障标签的数据集": "Dataset with fault labels",
@@ -472,7 +469,7 @@ Object.assign(I18N_DICT, {
 "打开项目": "Open project",
 "项目文件（.spcproj.json）里有：全部数据集（模拟和导入的都在）、各页的设置和随机种子、模拟页的控制图列表、报告内容和每个结果的计算设置。不包括 AI 密钥。打开项目后，数据会作为新的数据集放回，各页设置自动指向它们；在各页点计算按钮就能按原设置重算，同样的种子得到同样的结果。": "A project file (.spcproj.json) holds all datasets (simulated and imported), every page's settings and random seeds, the chart list on the simulation page, the report and the settings behind each result. It never includes AI keys. When opened, the data come back as new datasets and the settings point to them; click each page's run button to recompute with the original settings — the same seeds give the same results.",
 "报告内容": "Report contents",
-"还没有内容。到“控制图”“分析”“模拟与 ARL”“多图对比”页算出结果后，点结果上方的“加入报告”。": "Nothing yet. Compute a result on the Control charts, Analysis, Simulation & ARL or Chart comparison page, then click “Add to report” above it.",
+"还没有内容。到“控制图”“分析”“单条路径与 ARL”“多图对比”页算出结果后，点结果上方的“加入报告”。": "Nothing yet. Compute a result on the Control charts, Analysis, Single path & ARL or Chart comparison page, then click “Add to report” above it.",
 "SPC 分析报告": "SPC analysis report",
 "下载为高分辨率 PNG（分辨率和宽度在“报告与项目”页设置，默认 300 dpi、16 厘米宽）": "Download a high-resolution PNG (resolution and width are set on the Report & project page; default 300 dpi, 16 cm wide)",
 "下载为单页 PDF（按所选分辨率）": "Download as a one-page PDF (at the chosen resolution)",
@@ -842,8 +839,7 @@ I18N_RULES.push(
 // 第 10 批：教程页
 Object.assign(I18N_DICT, {
   "教程": "Tutorials",
-  "按任务排列的分步教程，都用控制台自带的示例数据，不用准备自己的数据就能跟着做。每个教程下面的按钮会载入要用的示例，并打开对应的页面。":
-    "Step-by-step tutorials arranged by task. They all use the built-in sample data, so you need no data of your own. The button under each tutorial loads the sample it uses and opens the page.",
+  "点开一个教程，跟着做一遍。数据用自带的示例，不用自己准备。": "Open a tutorial and follow along. They use the built-in sample data, so you need none of your own.",
   "分步教程": "Step-by-step tutorials",
   "八个跟着做的教程，从画第一张控制图到导出报告，都用自带的示例数据。": "Eight follow-along tutorials, from your first control chart to an exported report, all with the built-in sample data.",
   "我是第一次用，应该按什么顺序学？": "I'm new here. In what order should I learn the pages?",
@@ -1057,8 +1053,8 @@ Object.assign(I18N_DICT, {
   "实验名称": "Experiment name", "日期": "Date", "计划": "Planned", "进行中": "In progress", "已完成": "Done", "已放弃": "Abandoned",
   "例如：git 提交号或控制台版本": "e.g. git commit or console version", "关联研究方案": "Linked research plan", "（不关联）": "(none)",
   "目的与假设": "Purpose & hypothesis", "设置与参数": "Settings & parameters", "结论与下一步": "Conclusion & next steps",
-  "提示：在“模拟与 ARL”“ARL 校准与扫描”等页算完后，把参数、种子和结果表复制到这里；需要图表和完整复现时用“报告与项目”保存项目文件。":
-    "Tip: after computing on pages such as “Simulation & ARL” or “ARL calibration & sweep”, copy the parameters, seed and result table here; for figures and full reproducibility save a project file in “Report & project”.",
+  "提示：在“单条路径与 ARL”“校准与偏移扫描”等页算完后，把参数、种子和结果表复制到这里；需要图表和完整复现时用“报告与项目”保存项目文件。":
+    "Tip: after computing on pages such as “Single path & ARL” or “Calibration & shift sweep”, copy the parameters, seed and result table here; for figures and full reproducibility save a project file in “Report & project”.",
   "从本机 Zotero 读取": "Read from local Zotero",
   "需要先打开 Zotero 桌面版，并在 设置 → 高级 里开启“允许此计算机上的其他应用程序与 Zotero 通信”。只读取题录，不改动 Zotero；已有卡片只补全题录，不覆盖你的阅读笔记。":
     "Open the Zotero desktop app first and enable “Allow other applications on this computer to communicate with Zotero” under Settings → Advanced. Only bibliographic data is read and Zotero is never changed; existing cards only get missing metadata, your reading notes are kept.",
@@ -1127,10 +1123,7 @@ Object.assign(I18N_DICT, {
   "从下一个问题开始保存对话记录。": "Chat history is saved from your next question on.", "已关闭，并删除了已保存的对话记录。": "Turned off, and the saved chat history was deleted.",
   "清空对话记录？这台电脑上保存的所有 AI 对话（包括现在这段）都会删除，并开始新对话。删除后不能恢复。": "Clear chat history? All AI chats saved on this computer (including this one) are deleted and a new chat starts. This cannot be undone.",
   "已清空对话记录。": "Chat history cleared.", "这一问没能存进本机对话记录（回答不受影响）。": "This question could not be saved to the local chat history (the answer is unaffected).",
-  "ARL 实验": "ARL experiments", "ARL 实验 · 单条路径与 ARL": "ARL experiments · Single path & ARL",
-  "ARL 实验 · ARL₀ 校准与偏移扫描": "ARL experiments · ARL₀ calibration & shift sweep",
-  "ARL 实验 · 多图对比与故障定位": "ARL experiments · Chart comparison & fault localization",
-  "ARL 校准与扫描": "ARL calibration & sweep", "因果数据集": "Causal datasets", "ARL₀ 校准与偏移扫描": "ARL₀ calibration & shift sweep",
+  "校准与偏移扫描": "Calibration & shift sweep", "因果数据集": "Causal datasets", "ARL₀ 校准与偏移扫描": "ARL₀ calibration & shift sweep",
   "方法论（定义新统计量）": "Methodology (define a new statistic)",
   "推荐下一步": "Next steps", "显示或隐藏右侧的“推荐下一步”": "Show or hide the Next steps panel on the right",
   "按当前页面给出的固定建议，点一下就跳过去。": "Fixed suggestions for the current page; click one to go there.",
@@ -1216,51 +1209,46 @@ Object.assign(I18N_DICT, {
   "按方案里的故障场景生成带标签的数据。": "Generate labelled data for the fault scenarios in the plan.", "实验做完后把结果收进报告。": "When the experiments are done, collect the results in the report.",
   "教程都用自带的示例数据，先放进来。": "The tutorials use the built-in sample data, so load it first.", "回到首页": "Back to home", "从五个研究模块里挑一个开始。": "Pick one of the five research modules to start.",
 });
-// 阶段 6：研究档案、流程图模板说明
+// 阶段 6：我的偏好、流程图模板说明
 Object.assign(I18N_DICT, {
-  "研究档案": "Research profile",
-  "在这台电脑上保存你常用的参数、场景、写作偏好和操作顺序，可以逐条查看、修改、删除。": "Keeps your usual parameters, scenarios, writing preferences and page sequences on this computer; every entry can be viewed, edited or deleted.",
-  "目标 ARL₀（单变量）": "Target ARL₀ (univariate)", "目标 ARL₀（多元）": "Target ARL₀ (multivariate)", "ARL₀ 容差 ±": "ARL₀ tolerance ±",
-  "偏移网格 δ": "Shift grid δ", "随机种子习惯": "Seed habit", "按你的习惯，下一步常去：": "From your habits, you usually go next to:",
+  "我的偏好": "My preferences",
+  "把常用的参数和写作习惯存在这台电脑上，下次自动用上。": "Keep your usual parameters and writing habits on this computer, so they are filled in next time.",
+  "场景、自定义统计量、改过的解读、页面顺序记录、导出和清空": "Scenarios, custom statistics, edited interpretations, page order, export and clear",
+  "目标 ARL₀（单变量）": "Target ARL₀ (univariate)", "目标 ARL₀（多元）": "Target ARL₀ (multivariate)",
+  "随机种子习惯": "Seed habit", "按你的习惯，下一步常去：": "From your habits, you usually go next to:",
   "自动记录的": "Recorded automatically", "我填写的": "Entered by me", "步长": "Step", "编辑": "Edit", "已删除这一条": "Entry deleted",
   "保存修改": "Save changes", "取消修改": "Cancel", "常用参数": "Usual parameters",
-  "填了的项目会在“偏移扫描”“模拟”“多图对比”“优化设计”页预填到还没改过的输入框里；空着的项目不保存。":
-    "Filled items prefill untouched fields on the shift sweep, simulation, multi-chart comparison and optimal design pages; empty items are not saved.",
+  "打开模拟、偏移扫描、多图对比和优化设计页时自动填好。空着的不填；清空一格再保存，就是删掉它。":
+    "Filled in for you on the simulation, shift sweep, multi-chart comparison and optimal design pages. Empty boxes are skipped; clear a box and save to delete it.",
+  "δ 步长": "δ step", "不设": "Not set", "有一格填的不是数字，请改好再保存。": "One of the boxes is not a number; fix it and save again.",
   "δ 起点": "δ start", "δ 终点": "δ stop", "不记录": "Not recorded", "固定种子": "Fixed seed", "每次随机": "Random each time",
   "固定的种子": "Fixed seed value", "偏移网格（δ）": "Shift grid (δ)", "保存常用参数": "Save usual parameters",
   "从“偏移扫描”页读取当前值": "Read current values from the shift sweep page",
   "已从“偏移扫描”和“模拟”页读取，检查后点“保存常用参数”。": "Read from the sweep and simulation pages; check them and click Save usual parameters.",
   "没有填任何参数": "No parameters entered", "已保存常用参数": "Usual parameters saved",
-  "常用故障场景和过程设定": "Usual fault scenarios and process settings",
-  "给常用的过程和故障组合起个名字；勾选后会一起存下“模拟”页当前的过程和故障设置。":
-    "Name the process and fault combinations you use often; tick the box to store the current process and fault settings of the Simulation page too.",
+  "给常用的过程和故障组合起个名字存下来。": "Name the process and fault combinations you use often and keep them here.",
   "例如：AR(1) φ=0.5，均值偏移": "e.g. AR(1) φ=0.5, mean shift", "附带“模拟”页当前的过程和故障设置": "Include the current process and fault settings of the Simulation page",
   "加入场景": "Add scenario", "已保存场景": "Scenario saved", "自定义统计量": "Custom statistics",
-  "“方法设计”页保存的统计量已经自动加入控制图库；在这里把常用的标出来并写备注，方便以后作为对比基准。":
-    "Statistics saved on the Method design page are already in the chart library; mark the ones you use often here and add notes, so they serve as benchmarks later.",
-  "还没有保存过自定义统计量：到“方法设计”页定义并保存。": "No custom statistics yet: define and save one on the Method design page.",
-  "已在档案里": "Already in profile", "加入档案": "Add to profile", "已加入": "Added",
-  "写作风格与术语偏好": "Writing style and terminology",
-  "写解读和报告时的习惯，例如“先结论后依据”“用‘报警’不用‘失控信号’”。使用 AI 助手对话、问 AI、AI 解读或 AI 润色报告时，这些偏好（最多约 600 字）会附在发给你自己 AI 接口的请求里；不用 AI 就不会发出。":
-    "Your habits for interpretations and reports, e.g. conclusion first, or “alarm” instead of “out-of-control signal”. When you use AI chat, Ask AI, AI interpretation or AI report polishing, these preferences (up to about 600 characters) are added to the request sent to your own AI service; nothing is sent if you do not use AI.",
+  "标出常用的，写上备注。": "Mark the ones you use often and add notes.",
+  "还没有。先到“方法设计”页保存一个。": "None yet. Save one on the Method design page first.",
+  "加入偏好": "Add to preferences", "已加入": "Added", "写作偏好": "Writing preferences",
+  "用 AI 写解读和报告时，会一起发给你自己的 AI 接口（最多约 600 字）。不用 AI 就不发。":
+    "Sent to your own AI service along with your requests when you use AI (up to about 600 characters). Nothing is sent if you do not use AI.",
   "例如：解读先写一句结论，再列依据；数字保留三位有效数字。": "e.g. start with a one-line conclusion, then the evidence; three significant figures.",
-  "原来的说法，例如：失控信号": "Original wording, e.g. out-of-control signal", "我想用的说法，例如：报警": "Preferred wording, e.g. alarm",
+  "例如：失控信号": "e.g. out-of-control signal", "例如：报警": "e.g. alarm",
   "加入风格说明": "Add style note", "写作风格说明": "Style note", "术语：原来的说法": "Term: original wording", "我想用的说法": "Preferred wording",
-  "加入术语替换": "Add term substitution", "我改过的解读": "Interpretations I edited",
-  "把智能解读改成你的说法后记在这里（最多 50 条，满了会去掉最早的），以后写解读时可以参照你的改法。":
-    "Record interpretations you rewrote in your own words (up to 50; the oldest is dropped when full) so later interpretations can follow your edits.",
-  "原来的解读": "Original interpretation", "我改成的解读": "My edited interpretation", "例如：过程能力 / 偏移扫描": "e.g. capability / shift sweep",
+  "加入术语替换": "Add term substitution", "改过的解读": "Edited interpretations",
+  "把智能解读改成你的说法后，可以记在这里（最多 50 条）。": "Interpretations you rewrote in your own words can be kept here (up to 50).",
+  "例如：过程能力 / 偏移扫描": "e.g. capability / shift sweep",
   "原解读": "Original", "改后的解读": "Edited", "用在哪里（可不填）": "Where it is used (optional)", "加入": "Add",
-  "常用操作顺序": "Usual page sequences",
-  "自动记录你从哪一页去哪一页，用来在“推荐下一步”里加上“按你的习惯”。只记页面名，不记数据和结果。":
-    "Records which page you go to from which, to add “from your habits” to Next steps. Only page names are kept, never data or results.",
-  "还没有记录：多用几次就会出现。": "Nothing recorded yet: it appears after some use.", "自动记录已关闭。": "Automatic recording is off.",
-  "从这一页": "From this page", "最常去的下一页（次数）": "Most frequent next pages (count)", "逐条查看和删除": "View and delete entries",
-  "导出、导入和清空": "Export, import and clear", "导入时与现有档案合并": "Merge with the current profile on import",
-  "导入时替换现有档案": "Replace the current profile on import", "导出档案（JSON）": "Export profile (JSON)", "导入档案…": "Import profile…",
-  "清空整个档案": "Clear the whole profile", "已清空研究档案": "Research profile cleared", "已导入": "Imported", "已导出研究档案": "Research profile exported",
-  "控制台不训练模型，而是把你常用的做法记在这台电脑上的一个文件里，用来预填默认值和给出“推荐下一步”。每一条都能查看、修改、删除，也可以整体清空、导出或导入。":
-    "The console does not train a model; it keeps your usual practices in a file on this computer to prefill defaults and suggest next steps. Every entry can be viewed, edited or deleted, and the whole profile can be cleared, exported or imported.",
+  "页面顺序记录": "Page order",
+  "默认不记。打开后只记页面名，用来在“推荐下一步”里加上“按你的习惯”。": "Off by default. When on, only page names are kept, to add “from your habits” to Next steps.",
+  "导出、导入和清空": "Export, import and clear", "导入方式": "Import mode", "导入时和现有的合并": "Merge with current ones on import",
+  "导入时替换现有的": "Replace current ones on import", "导出偏好（JSON）": "Export preferences (JSON)", "导入偏好…": "Import preferences…",
+  "清空全部偏好": "Clear all preferences", "已清空我的偏好": "Preferences cleared", "已导入": "Imported", "已导出偏好": "Preferences exported",
+  "不认识的偏好分类": "Unknown preference section", "这个统计量已经在偏好里了": "This statistic is already in your preferences", "清空偏好需要确认": "Clearing preferences needs confirmation",
+  "“我的偏好”须为 JSON 对象": "Preferences must be a JSON object", "文件太大，不像是偏好文件": "The file is too large to be a preferences file",
+  "请选择导出的偏好文件（JSON）": "Choose an exported preferences file (JSON)", "这个文件里没有“我的偏好”的内容": "This file holds no preferences",
   "已打开自动记录": "Recording on", "已关闭自动记录，之后不再记录页面顺序": "Recording off; page sequences will no longer be recorded",
   "自动记录我常用的页面顺序": "Automatically record my usual page sequences", "记录中": "Recording", "已关闭": "Off",
   "适合画：": "Suited for: ",
@@ -1375,7 +1363,7 @@ Object.assign(I18N_DICT, {
   "把图表加入报告再导出 Word": "Add figures to the report and export Word", "论文之外还要一份结果汇总时用“报告与项目”。": "Use Report & project when you also want a results summary besides the paper.",
   "画技术路线图": "Draw a technical roadmap", "方法一节常配一张技术路线图，画好后可放进论文。": "A methods section often has a roadmap figure; draw it and put it in the paper.",
   "在研究笔记本里记下文献": "Record papers in the research notebook", "引言只引用笔记本里的文献卡片，先把要引的文献放进去。": "The introduction cites only literature cards in the notebook, so add the papers you want to cite first.",
-  "按习惯参数做一次 ARL 扫描": "Run an ARL sweep with your usual settings", "扫描页会自动填入档案里保存的目标 ARL₀ 和偏移网格。": "The sweep page fills in the target ARL₀ and shift grid saved in your profile.",
+  "按习惯参数做一次 ARL 扫描": "Run an ARL sweep with your usual settings", "扫描页会自动填入你存的目标 ARL₀ 和偏移网格。": "The sweep page fills in the target ARL₀ and shift grid you saved.",
   "回到首页": "Back to home", "从五个模块里选下一步。": "Pick the next step from the five modules.",
   "写论文初稿": "Write the paper draft", "按摘要、引言、方法、模拟、实证、结论分章，图表自动编号，导出 LaTeX 或 Word。": "Chapters for abstract, introduction, methods, simulation, empirical results and conclusion, auto-numbered figures and tables, export to LaTeX or Word.",
 });
@@ -1616,7 +1604,7 @@ Object.assign(I18N_DICT, {
   "偏移 δ（逗号分隔）": "Shifts δ (comma-separated)", "蒙特卡洛核对（路径数，0 = 不做）": "Monte Carlo check (paths, 0 = none)",
   "计算 ATS / AATS": "Compute ATS / AATS", "固定：ARL": "Fixed: ARL", "固定：AATS": "Fixed: AATS",
   "模拟 ATS ± SE": "Simulated ATS ± SE", "模拟 AATS ± SE": "Simulated AATS ± SE",
-  "过程、故障与控制图（与“模拟”页共用同一套设置）": "Process, fault and charts (shared with the Simulation page)",
+  "过程、故障与控制图（三个仿真页共用）": "Process, fault and charts (shared by the three simulation pages)",
   "以下控制图没有结果（其余图照常给出）：": "These charts have no result (the others are shown):",
   "以下控制图没有完成（其余图照常扫描）：": "These charts did not finish (the others were scanned):",
   "以下控制图没有结果（其余图照常比较）：": "These charts have no result (the others are compared):",
@@ -1726,8 +1714,7 @@ Object.assign(I18N_DICT, {
   "打开以前保存的项目文件，恢复数据和各页设置": "Open a saved project file and restore its data and page settings",
   "把整个研究项目带走：数据、代码、图表、设置和随机种子。论文初稿只是其中一种导出格式。":
     "Take the whole research project with you: data, code, figures, settings and random seeds. The paper draft is just one of the export formats.",
-  "完整的使用手册：每个模块能做什么、怎么做。左边是目录，点一下跳到对应章节。":
-    "The full user manual: what each module does and how. The contents on the left jump to each section.",
+  "选一件想做的事，看怎么一步步做。": "Choose what you want to do and see how, step by step.",
   "把整个项目带走：保存项目文件，或把代码、数据、图表、设置和随机种子打成一个压缩包；论文初稿和报告是其中的导出格式。":
     "Take the whole project with you: save a project file, or pack code, data, figures, settings and random seeds into a zip; the paper draft and the report are export formats among these.",
   "导出整个项目": "Export the whole project",
@@ -2207,7 +2194,7 @@ Object.assign(I18N_DICT, {
   "取消": "Cancel",
   "变量个数": "Variables",
   "变量间相关 ρ": "Cross-correlation ρ",
-  "在“模拟与 ARL”页加一行这个网络控制图，可和 EWMA、MEWMA 等放在一起比较 ARL": "Add this network chart as a row on the Simulation & ARL page to compare its ARL with EWMA, MEWMA and others",
+  "在“单条路径与 ARL”页加一行这个网络控制图，可和 EWMA、MEWMA 等放在一起比较 ARL": "Add this network chart as a row on the Single path & ARL page to compare its ARL with EWMA, MEWMA and others",
   "在第一阶段（在控）数据上训练网络，统计量 = 重构误差或预测残差的标准化平方和的平均（在控时约为 1），再按目标 ARL₀ 校准控制限。模拟数据用蒙特卡洛校准，数据集用第一阶段留出部分的平稳自助法校准。": "Train the network on Phase I (in-control) data. The statistic is the mean standardised squared reconstruction error or prediction residual (about 1 in control), and the control limit is calibrated to the target ARL₀: by Monte Carlo for simulated data, by a stationary bootstrap of the held-out Phase I rows for a dataset.",
   "复制控制图设置": "Copy chart settings",
   "多个变量时两两相关系数（等相关）": "Pairwise correlation between variables (equicorrelation)",
@@ -2232,7 +2219,7 @@ Object.assign(I18N_DICT, {
   "（粗估）": " (rough)",
   "快速估计（粗估，400 次运行）": "Quick estimate (rough, 400 runs)",
   "标准（3000 次运行）": "Standard (3000 runs)",
-  "找不到“模拟与 ARL”页。": "The Simulation & ARL page was not found.",
+  "找不到“单条路径与 ARL”页。": "The Single path & ARL page was not found.",
   "把 {a} 的输出直接加到 {b} 的输出上（He et al., 2016）：梯度可以绕过中间的层，深网络更好训练；中间的层只需学“改动量”。": "Adds the output of {a} directly to the output of {b} (He et al., 2016): gradients can bypass the layers in between, so deep networks train more easily, and those layers only need to learn a correction.",
   "把这一层的输出加到后面某一层的输出上": "Add this layer's output to the output of a later layer",
   "按经验规则检查当前结构（参数和训练样本是否相称、有没有瓶颈、深网络是否有归一化或残差等），只是提示，不强制。": "Rule-of-thumb checks of the current design (parameters versus training data, a bottleneck, normalisation or residuals in deep networks, and so on). They are hints, not requirements.",
@@ -2564,13 +2551,13 @@ Object.assign(I18N_DICT, {
   "用它分析": "Analyze it",
   "（带故障，参数见上）": " (contains a fault; settings above)",
   "独立同分布、正态、单变量": "i.i.d., normal, univariate",
-  "沿用“模拟与 ARL”页的过程": "Use the Simulation & ARL page's process",
-  "沿用“模拟与 ARL”页的故障": "Use the Simulation & ARL page's fault",
+  "沿用“单条路径与 ARL”页的过程": "Use the Single path & ARL page's process",
+  "沿用“单条路径与 ARL”页的故障": "Use the Single path & ARL page's fault",
   "δ（偏移大小，单位 σ）": "δ (shift size, in σ)",
   "从第几行开始（τ）": "Starting row (τ)",
   "标准差放大": "SD inflation",
   "生成器有自己的过程和故障设置，默认": "The generator has its own process and fault settings; the default is ",
-  "；也可以选择沿用“模拟与 ARL”页的设置。生成前下面会列出将要使用的全部参数，生成后记在数据集里。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。": "; you can also choose to use the Simulation & ARL page's settings. The full settings are listed below before generating and stored with the dataset. Standardized data can be rescaled to real units (e.g. mean 10.0, SD 0.05) for capability analysis.",
+  "；也可以选择沿用“单条路径与 ARL”页的设置。生成前下面会列出将要使用的全部参数，生成后记在数据集里。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。": "; you can also choose to use the Single path & ARL page's settings. The full settings are listed below before generating and stored with the dataset. Standardized data can be rescaled to real units (e.g. mean 10.0, SD 0.05) for capability analysis.",
   "z 检验 p 值（正态近似，仅供参考）": "z-test p-value (normal approximation, for reference only)",
   "原始个数": "Raw count",
   "界": "Bound",
@@ -2654,8 +2641,8 @@ Object.assign(I18N_DICT, {
   "（请选择一列）": "(choose a column)",
 });
 
-I18N_RULES.push([/^通过判据：\|ARL₀ − 目标\| ≤ max\(([\d.]+)% × 目标, 3 × SE\)。目标 ([\d.]+) 时通过带至少 ±([\d.]+)；SE 是独立验证的蒙特卡洛标准误，精度越低 SE 越大，通过带也跟着放宽到 ±3·SE（结果表里写出每张图实际的通过带）。“模拟与 ARL”页用同一判据。$/,
-  m => `Pass rule: |ARL₀ − target| ≤ max(${m[1]}% × target, 3 × SE). For target ${m[2]} the pass band is at least ±${m[3]}; SE is the Monte Carlo standard error of the independent validation: the lower the precision, the larger the SE and the band widens to ±3·SE (the results table shows each chart's actual band). The Simulation & ARL page uses the same rule.`]);
+I18N_RULES.push([/^通过判据：\|ARL₀ − 目标\| ≤ max\(([\d.]+)% × 目标, 3 × SE\)。目标 ([\d.]+) 时通过带至少 ±([\d.]+)；SE 是独立验证的蒙特卡洛标准误，精度越低 SE 越大，通过带也跟着放宽到 ±3·SE（结果表里写出每张图实际的通过带）。“单条路径与 ARL”页用同一判据。$/,
+  m => `Pass rule: |ARL₀ − target| ≤ max(${m[1]}% × target, 3 × SE). For target ${m[2]} the pass band is at least ±${m[3]}; SE is the Monte Carlo standard error of the independent validation: the lower the precision, the larger the SE and the band widens to ±3·SE (the results table shows each chart's actual band). The Single path & ARL page uses the same rule.`]);
 
 // 2026-12-22 界面修复（F22-ui-a）：空框报错、同列检查、旧结果不导出、保存结果如实提示、右下角提示栈
 Object.assign(I18N_DICT, {
@@ -2758,9 +2745,9 @@ Object.assign(I18N_DICT, {
   "你添加或改过的参数标为“我添加的”，AI 不会改动或删除它们；AI 对它们的不同意见显示在表格下面，按“采用”才生效。公式里用 param 声明的参数会自动出现在表里；表里的默认值优先。范围是给你和 AI 参考的合理取值区间。":
     "Parameters you added or changed are marked “mine”; AI never changes or deletes them, and its different suggestions appear below the table and apply only when you accept them. Parameters declared with param in the formula appear in the table automatically, and the table's defaults take priority. Ranges are reasonable values for you and the AI.",
   "公式排版（LaTeX，可直接放进论文）：": "Typeset formula (LaTeX, ready for a paper):", "95% 分位": "95th percentile", "99% 分位": "99th percentile", "在控（后半段）": "In control (second half)",
-  "在控路径上的统计量（预览）": "Statistic on an in-control path (preview)", "预览只是看统计量的形状；真正的控制限 h 要在“ARL₀ 校准与偏移扫描”里按目标 ARL₀ 校准。": "The preview only shows the shape of the statistic; calibrate the actual limit h to the target ARL₀ under “ARL₀ calibration & shift sweep”.",
+  "在控路径上的统计量（预览）": "Statistic on an in-control path (preview)", "预览只是看统计量的形状；真正的控制限 h 要在“校准与偏移扫描”里按目标 ARL₀ 校准。": "The preview only shows the shape of the statistic; calibrate the actual limit h to the target ARL₀ under “Calibration & shift sweep”.",
   "我的控制图库（自定义统计量）": "My chart library (custom statistics)", "本机统计量插件（只在这台电脑上）": "Local statistic plug-ins (this computer only)",
-  "保存后它和 EWMA、MEWMA 等内置图用同一接口：可在“模拟”“多图对比”“ARL₀ 校准与偏移扫描”里选择，用同一套方法校准到目标 ARL₀ 后公平比较。": "Once saved it uses the same interface as the built-in EWMA, MEWMA and other charts: select it under simulation, chart comparison or ARL₀ calibration & shift sweep, where every chart is calibrated to the target ARL₀ in the same way.",
+  "保存后它和 EWMA、MEWMA 等内置图用同一接口：可在“模拟”“多图对比”“校准与偏移扫描”里选择，用同一套方法校准到目标 ARL₀ 后公平比较。": "Once saved it uses the same interface as the built-in EWMA, MEWMA and other charts: select it under simulation, chart comparison or Calibration & shift sweep, where every chart is calibrated to the target ARL₀ in the same way.",
   // 仿真、优化、分析、报警、预测
   "树的数量": "Number of trees", "每棵树的子样本量 ψ": "Subsample size per tree ψ", "训练随机种子": "Training seed",
   "粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。": "Bold marks the fastest method at each shift and any method within 2 combined standard errors of it, treated as tied (no multiple-comparison correction). ± is the Monte Carlo standard error. The ARL₀ status comes from an independent check: “meets criteria” means the calibration is reliable.",
@@ -2835,7 +2822,7 @@ I18N_RULES.push(
   [/^Measure: 零状态 ARL：控制图从初值开始，故障从第 1 个点就存在。$/, () => "Measure: zero-state ARL: the chart starts from its initial value and the fault is present from point 1."],
   [/^粗体为该偏移下最快的方法，以及与它相差在 2 倍合成标准误以内、视为并列的方法（没有做多重比较校正）。± 后是蒙特卡洛标准误。ARL₀ 状态是独立验证的结果：达标说明控制限校准可信。 ?(通过判据：.+?同一判据。) 括号里是每张图实际的通过带。(?: 表中为(.+?)。)?$/s,
     m => `Bold marks the fastest method at that shift and any method within 2 combined standard errors of it, treated as level (no multiple-comparison correction). ± is the Monte Carlo standard error. The ARL₀ status comes from an independent check: “on target” means the limits are well calibrated. ${trEn(m[1])} The actual band of each chart is in brackets.${m[2] ? ` The table shows ${/CED/.test(m[2]) ? "the conditional expected delay (CED)" : "the zero-state ARL"}.` : ""}`],
-  [/^通过判据：\|ARL₀ − 目标\| ≤ max\(([\d.]+)% × 目标, 3 × SE\)；目标 ([\d.]+) 时至少 ±([\d.]+)，SE 大时放宽到 ±3·SE。ARL₀ 来自独立验证，SE 为验证与校准的合成标准误。“模拟与 ARL”页和偏移扫描用同一判据。( 二分法的停止只看校准本身的精度.+)?$/s,
+  [/^通过判据：\|ARL₀ − 目标\| ≤ max\(([\d.]+)% × 目标, 3 × SE\)；目标 ([\d.]+) 时至少 ±([\d.]+)，SE 大时放宽到 ±3·SE。ARL₀ 来自独立验证，SE 为验证与校准的合成标准误。“单条路径与 ARL”页和偏移扫描用同一判据。( 二分法的停止只看校准本身的精度.+)?$/s,
     m => `Pass criterion: |ARL₀ − target| ≤ max(${m[1]}% × target, 3 × SE); at least ±${m[3]} for a target of ${m[2]}, widened to ±3·SE when SE is large. ARL₀ comes from the independent check and SE combines its error with that of the calibration. The simulation page and the shift sweep use the same criterion.${m[4] ? " Bisection stops on the precision of the calibration alone; the reported ARL₀ comes from an independent check on a fresh random stream after stopping and does not affect the stopping." : ""}`],
   [/^(.+?)：蒙特卡洛二分（共同随机数）共 (\d+) 轮，最后一轮校准 ([\d,]+) 次运行；停止后另用全新随机流做 ([\d,]+) 次独立验证（.+?）。校准所用路径上的 ARL₀ = (\S+ ± \S+?)（.+?）；独立验证 ARL₀ = (\S+ ± \S+?)（.+?）。两者的差异在几个标准误以内时.+?SE = ([\d.]+)，95% 置信区间约 ±([\d.]+)。(已用完运行预算（([\d,/]+) 次），停止加倍。)?统一判据：\|ARL₀ − 目标\| = ([\d.]+)，通过带 ±([\d.]+) = max\(([\d.]+)% × 目标, 3·SE\)，(通过|未通过)。$/s,
     m => `${trEn(m[1]).replace(/（/g, " (").replace(/）/g, ")")}: Monte Carlo bisection (common random numbers), ${m[2]} round(s), ${m[3]} runs in the last one; then ${m[4]} independent runs on a fresh random stream (not used for stopping). ARL₀ on the calibration paths = ${m[5]} (close to the target by construction, not independent evidence); independent check ARL₀ = ${m[6]} (unbiased; report and cite this one with its standard error). A gap of a few standard errors is Monte Carlo error; the relative error of the limit h itself is usually much smaller. SE of the check = ${m[7]}, 95% confidence interval about ±${m[8]}.${m[9] ? ` The run budget is used up (${m[10]}), so no further doubling.` : ""} Criterion: |ARL₀ − target| = ${m[11]}, band ±${m[12]} = max(${m[13]}% × target, 3·SE): ${m[14] === "通过" ? "passed" : "not passed"}.`],

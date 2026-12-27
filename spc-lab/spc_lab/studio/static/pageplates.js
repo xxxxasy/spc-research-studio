@@ -1,5 +1,5 @@
 "use strict";
-/* 文献知识库、研究笔记本、研究档案三页顶上的图版：把这些页自己存的内容（卡片、笔记、页面顺序）画成图。
+/* 文献知识库、研究笔记本两页顶上的图版：把这些页自己存的内容（卡片、笔记）画成图。
    只数已有的记录，不另外算统计量，也不画没有的东西：没有记录时只写一句话。依赖 common.js、plates.js。 */
 const PagePlates = (() => {
   const en = () => typeof LANG !== "undefined" && LANG === "en";
@@ -102,19 +102,6 @@ const PagePlates = (() => {
     if (f.length) f[0].querySelector(".ftitle, svg").after(legend(w.legend));
     show("nbPlate", b => host.prepend(b), head, f, T("a，横轴是每周星期一的日期，高度是那一周新建的条数。b，到现在为止各类记录的总数。", "a, weeks start on Monday; the height is the number of records created that week. b, all records so far by kind."));
   }
-
-  // ---------------------------------------------------------------- 研究档案
-  function profile(host, data, nextPages, titles) {
-    if (!host || typeof Plates === "undefined") return;
-    const pt = p => tv((typeof PAGE_TITLES !== "undefined" && PAGE_TITLES[p]) || p), short = p => pt(p).split(/[·・]/).pop().trim();
-    const seq = [...(data.sequences || [])].sort((a, b) => b.count - a.count), ks = ["params", "scenarios", "custom_stats", "style", "edits", "sequences"].filter(k => titles[k]);
-    const kept = ks.filter(k => k !== "sequences").reduce((a, k) => a + (data[k] || []).length, 0);
-    const head = seq.length && seq[0].count > 1 ? T(`你最常从“${short(seq[0].from)}”去“${short(seq[0].to)}”（${seq[0].count} 次）${kept ? `；档案里记着 ${kept} 条你的习惯` : "；还没有存过参数或场景"}`, `You most often go from “${short(seq[0].from)}” to “${short(seq[0].to)}” (${seq[0].count} times)${kept ? `; ${kept} of your settings are kept` : "; no parameters or scenarios saved yet"}`)
-      : kept ? T(`档案里记着 ${kept} 条你的习惯`, `${kept} of your settings are kept`) : T("档案还是空的：先存一组常用参数", "The profile is empty: start by saving your usual parameters");
-    const figs = [figure(T("档案里存了什么", "What the profile holds"), bars(ks.map(k => ({ name: tv(titles[k]), n: (data[k] || []).length, flat: true, go: () => { const s = $("pfSec-" + k); if (s) { if (s._pu) s._pu.open(); s.scrollIntoView({ behavior: "smooth", block: "start" }); } } })), T("档案里存了什么", "What the profile holds")))];
-    if (seq.length) figs.push(figure(T("最常走的几步", "Your most frequent steps"), bars(seq.slice(0, ks.length).map(s => ({ name: `${short(s.from)} → ${short(s.to)}`, n: s.count, go: () => goPage(s.to) })), T("最常走的几步", "Your most frequent steps"), 424, 244)));
-    show("pfPlate", b => host.prepend(b), head, figs, T(`${seq.length ? "a，" : ""}每一类存了几条；点一行跳到那一段。${seq.length ? "b，从一页去下一页的次数；点一行打开后一页。" : ""}`, `${seq.length ? "a, " : ""}entries kept in each section; click a row to jump there.${seq.length ? " b, how often you went from one page to the next; click a row to open the second page." : ""}`));
-  }
-  return { bars, years, weeks, knowledge, notebook, profile };
+  return { bars, years, weeks, knowledge, notebook };
 })();
 if (typeof module !== "undefined") module.exports = { PagePlates };

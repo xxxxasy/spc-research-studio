@@ -29,7 +29,7 @@ L = {"zh": {"mode": "带故障标签的数据集", "ds": "数据集", "cols": "�
      "en": {"mode": "Dataset with fault labels", "ds": "Datasets", "cols": "Numeric columns to monitor (multiple)",
             "lab": "Fault label column", "p1": "Phase I rows (for estimation)", "calib": "Limit calibration",
             "run": "Compare", "split": "False alarms: before / after the first fault", "chart": "Chart",
-            "before": "False alarms before", "after": "False alarms after", "sub": "Chart comparison & fault localization"}}
+            "before": "False alarms before", "after": "False alarms after", "sub": "Multi-chart comparison & fault localization"}}
 
 
 def _write(path, header, rows):

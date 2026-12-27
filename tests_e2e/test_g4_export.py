@@ -457,7 +457,7 @@ def test_paper(ui, rec, fakeai):
     def autofill():
         out = []
         tools = box.locator("#paperTools")
-        for bname, want in (("从“ARL 校准与扫描”结果填入", "还没有扫描结果"), ("从“数据体检”填入", "还没有体检结果"),
+        for bname, want in (("从“校准与偏移扫描”结果填入", "还没有扫描结果"), ("从“数据体检”填入", "还没有体检结果"),
                             ("从“复现这篇论文”填入", "还没有复现对照结果")):
             tools.get_by_role("button", name=bname).click()
             ui.page.wait_for_timeout(500)

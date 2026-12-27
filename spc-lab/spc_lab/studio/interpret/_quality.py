@@ -166,8 +166,8 @@ def multivariate(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("next", "确认参考数据受控后，改用第二阶段，用前若干行做基准监控新数据",
               "Once the reference data are in control, switch to Phase II and monitor new data against the first rows")
     if not pca:
-        b.add("next", "想更快发现小的持续偏移，可在“模拟与 ARL”页比较 MEWMA、MCUSUM 与 T²",
-              "To catch small sustained shifts faster, compare MEWMA, MCUSUM and T² on the Simulation & ARL page")
+        b.add("next", "想更快发现小的持续偏移，可在“单条路径与 ARL”页比较 MEWMA、MCUSUM 与 T²",
+              "To catch small sustained shifts faster, compare MEWMA, MCUSUM and T² on the Single path & ARL page")
     return b.out()
 
 

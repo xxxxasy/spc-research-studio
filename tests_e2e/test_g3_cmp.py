@@ -1,4 +1,4 @@
-"""g3 组：仿真实验 › ARL 实验 › 多图对比与故障定位。
+"""g3 组：仿真实验 › 多图对比与故障定位。
 
 蒙特卡洛对比（多元 p=3：T² 控制限 = χ²₀.₉₉₅(3)、在控表、各偏移表、故障定位、曲线导出、CSV、快速填入偏移网格、旧结果时 CSV 不可点），
 带故障标签的数据集（默认列按角色挑、同一列不能两用、第一阶段行数 0 / 空、评价点数和故障段数与数据一致、两种校准、结果标题写数据集和列）。
@@ -37,7 +37,7 @@ def _preset(ui, name):
 
 
 def _cmp(ui):
-    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
     return tab(ui)
 
 
@@ -226,7 +226,7 @@ def test_g3_cmp_labeled(ui, items):
 @pytest.mark.parametrize("lang", ["en"], indirect=True)
 def test_g3_cmp_english(ui, items, lang):
     """英文界面：多图对比页没有残留中文"""
-    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
     t = tab(ui)
     t.locator("#cmpPrec").select_option("fast")
     t.locator("#cmpDeltas").fill("1")

@@ -1,7 +1,7 @@
 """登录、账号隔离和数据加密（只用标准库；加密用可选的 cryptography 包）。
 
 两种模式
-- 本机（默认，桌面版）：登录是可选的，默认关闭，和以前完全一样。在“研究档案 → 账号与安全”里设置密码后，
+- 本机（默认，桌面版）：登录是可选的，默认关闭，和以前完全一样。在“我的偏好 → 密码锁”里设置密码后，
   打开控制台要先登录，个人数据文件同时加密（见 securestore.py）。数据仍在原来的目录，不搬家。
   密码记录：<个人目录>/auth.json。
 - 服务器多用户（环境变量 SPC_LAB_MULTIUSER=1，Hugging Face 部署用这个）：必须登录；可以自己注册，
@@ -720,7 +720,7 @@ def login(username: str, password: str, ip: str = "") -> Tuple[str, Session]:
 
 def register(username: str, password: str, invite: str = "", ip: str = "") -> Tuple[str, Session, Dict[str, Any]]:
     if not resources.multiuser():
-        raise AuthError("本机模式不需要注册；在“研究档案 → 账号与安全”里设置密码即可")
+        raise AuthError("本机模式不需要注册；在“我的偏好 → 密码锁”里设置密码即可")
     reg = registration()
     if reg == "closed":
         raise AuthError("这个服务器暂不开放注册", 403)

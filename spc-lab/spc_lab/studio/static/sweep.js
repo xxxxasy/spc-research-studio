@@ -293,7 +293,7 @@ function sweepInit() {
 
   const target = num("swTarget", 370, { step: "10", min: "10", max: "2000" });
   target.addEventListener("input", () => { target.dataset.touched = "1"; });
-  // 相对容差（% 目标）：和“模拟与 ARL”页同一判据 |ARL₀ − 目标| ≤ max(容差 × 目标, 3·SE)；下面直接写出这次的通过带
+  // 相对容差（% 目标）：和“单条路径与 ARL”页同一判据 |ARL₀ − 目标| ≤ max(容差 × 目标, 3·SE)；下面直接写出这次的通过带
   const tol = num("swTol", 5, { step: "1", min: "0.1", max: "50" });
   const r1 = el("div", { class: "row" });
   r1.append(fld("目标 ARL₀（单变量 370、多元 200）", target, "swTarget"), fld("相对容差（% 目标）", tol, "swTol"));
@@ -302,7 +302,7 @@ function sweepInit() {
     const T = +target.value, rt = +tol.value;
     bandNote.textContent = (T > 0 && rt > 0)
       ? `通过判据：|ARL₀ − 目标| ≤ max(${rt}% × 目标, 3 × SE)。目标 ${T} 时通过带至少 ±${+(rt / 100 * T).toFixed(2)}；`
-        + "SE 是独立验证的蒙特卡洛标准误，精度越低 SE 越大，通过带也跟着放宽到 ±3·SE（结果表里写出每张图实际的通过带）。“模拟与 ARL”页用同一判据。"
+        + "SE 是独立验证的蒙特卡洛标准误，精度越低 SE 越大，通过带也跟着放宽到 ±3·SE（结果表里写出每张图实际的通过带）。“单条路径与 ARL”页用同一判据。"
       : "请填正的目标 ARL₀ 和相对容差。";
   };
   target.addEventListener("input", syncBand); tol.addEventListener("input", syncBand); syncBand();

@@ -25,7 +25,8 @@ const HOME_MODULES = {
 // “先用示例画一张图”：和新手引导用的是同一段（tour.js），只多一步跳页
 async function homeTryChart() {
   goPage("cc");
-  if (typeof tourRunCc === "function") { try { await tourRunCc(); } catch (e) { console.warn("示例控制图", e); } }
+  if (typeof TOUR !== "undefined") TOUR.sampleTried = false;   // 示例被移除过也能再载入一次
+  if (typeof tourRunCc === "function") { try { await tourRunCc(true); } catch (e) { console.warn("示例控制图", e); } }
 }
 
 // ---------------------------------------------------------------- 首页的主图：左边一条过程，右边点的分布

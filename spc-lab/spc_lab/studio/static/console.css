@@ -355,10 +355,7 @@ details.help code { background: var(--surface-sunken); padding: 0 3px; border-ra
 .flowstep > h3 { margin:0 0 8px; color:var(--dark); }
 
 /* 教程页 */
-.helptoc { display:flex; flex-wrap:wrap; gap:6px; margin:4px 0 12px; }
 .helpcard { scroll-margin-top:16px; }
-.helphead { display:flex; align-items:center; gap:10px; }
-.helphead h3 { margin:0; }
 .helpsteps { margin:10px 0 12px; padding-left:22px; line-height:1.7; }
 .helpfaq dt { font-weight:600; margin-top:10px; }
 .helpfaq dd { margin:2px 0 0 0; color:var(--muted); }
@@ -600,8 +597,3 @@ details.arlguide[open] > summary { margin-bottom:6px; }
 .num, .tnum { font-variant-numeric:tabular-nums; }
 /* 放不下就省略号；完整内容在悬停提示里（ux.js 自动补 title） */
 .truncate { display:block; min-width:0; max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-
-/* 合并后的“ARL 实验”页：三个分页顶部的分页标签 */
-.arltabs { display:flex; flex-wrap:wrap; align-items:center; gap:var(--sp2) var(--sp3); margin:0 0 var(--sp3); }
-.arltabs-title { font-weight:600; color:var(--text-strong); }
-.arltabs .small { flex-basis:100%; margin:0; }

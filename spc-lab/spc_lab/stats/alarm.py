@@ -153,7 +153,7 @@ def detect(Z: np.ndarray, Sinv: np.ndarray, start: int, method: str, alpha: floa
 
 def _cal_table(cal: Dict[str, Any], used: str, m: Optional[int] = None, p: Optional[int] = None) -> Dict[str, Any]:
     """m：估计参数用的参考行数，p：变量个数（给出时 T² 一行写出本页的 F 分布限和参数已知时的 χ² 限，
-    说明为什么和 ARL 实验、多图对比等模拟页的 T² 控制限不同）。"""
+    说明为什么和单条路径与 ARL、多图对比等模拟页的 T² 控制限不同）。"""
     a = cal["t2"]["alpha"]
     t2_zh = t2_en = ""
     t2_par = f"α = {a:.6g}"
@@ -164,11 +164,11 @@ def _cal_table(cal: Dict[str, Any], used: str, m: Optional[int] = None, p: Optio
             f_lim = _ucl_phase2(m, p, a)
             t2_par += f", UCL = {f_lim:.5g}"
             t2_zh = (f"。本页 UCL = p(m+1)(m−1)/(m(m−p))·F(1−α; p, m−p) = {f_lim:.5g}（p = {p}，m = {m} 行参考数据）；"
-                     f"把参数当作已知时为 χ²_{p}(1−α) = {chi:.5g}，ARL 实验、多图对比、偏移扫描等模拟页用的是这个参数已知口径，"
+                     f"把参数当作已知时为 χ²_{p}(1−α) = {chi:.5g}，单条路径与 ARL、多图对比、偏移扫描等模拟页用的是这个参数已知口径，"
                      "所以同一 ARL0 下两边的 T² 控制限不同，两者都对，假设不同")
             t2_en = (f". Here UCL = p(m+1)(m−1)/(m(m−p))·F(1−α; p, m−p) = {f_lim:.5g} (p = {p}, m = {m} reference rows); "
                      f"with the parameters taken as known it would be χ²_{p}(1−α) = {chi:.5g}, which is what the simulation pages "
-                     "(ARL experiments, chart comparison, shift sweep) use, so the T² limits differ at the same ARL0: both are "
+                     "(single path & ARL, chart comparison, shift sweep) use, so the T² limits differ at the same ARL0: both are "
                      "right under different assumptions")
     rows = [
         {"method": "shewhart", "name": "Shewhart（单值）", "name_en": "Shewhart (individuals)", "params": f"L = {cal['shewhart']['L']:.4f}",

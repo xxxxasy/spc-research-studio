@@ -19,13 +19,13 @@ from conftest import OUT
 from data_files import make_cc_file, read_column
 from g1_support import (FakeLLM, api, check_export, download, g1rec, g1_val400_final, in_viewport, overlap, row, untested, use_fake_llm,  # noqa: F401
                         visible_tab_id, wait_text)
-from helpers import choose_chart, click, ds_option, panel, select_by_text, tab, open_settings
+from helpers import choose_chart, click, ds_option, panel, select_by_text, side, tab, open_settings
 from test_02_control_charts import _import_cc
 
 
 def _draw_imr(ui, name):
     page = ui.page
-    page.locator(".sidebar button[data-tab='cc']:visible").first.click()
+    side(page, "cc")
     t = tab(ui)
     cp = panel(t, "数据与控制图")
     select_by_text(cp.get_by_label("数据集", exact=True), ds_option(name))
@@ -65,7 +65,7 @@ def test_shared_result_widgets(ui):
     x = read_column(src, "直径")
 
     # 空状态（F0084）：还没算时结果区写“还没有结果”和“用内置数据试一下”
-    page.locator(".sidebar button[data-tab='cc']:visible").first.click()
+    side(page, "cc")
     t = tab(ui)
     empty = t.locator(".uxempty")
     row(ui, "F0084", "第一次打开质量控制图页", "结果区写“还没有结果”，有“用内置数据试一下”按钮", empty.is_visible() and "还没有结果" in empty.inner_text() and empty.get_by_text("用内置数据试一下").count() > 0,
@@ -334,7 +334,7 @@ def test_shared_result_widgets(ui):
 
 
 def test_job_cancel(ui):
-    """后台任务的“取消”（F0063 / H313）：ARL 实验页跑一个很大的蒙特卡洛，点取消，任务停下、按钮恢复、说清楚已取消"""
+    """后台任务的“取消”（F0063 / H313）：“单条路径与 ARL”页跑一个很大的蒙特卡洛，点取消，任务停下、按钮恢复、说清楚已取消"""
     page = ui.page
     from helpers import arl_subpage
     arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
@@ -389,7 +389,7 @@ def test_ai_dock(ui):
         api(ui, "POST", "/api/ai/config", {"provider": "anthropic", "model": "", "base_url": ""})
         page.reload()
         page.get_by_role("navigation").wait_for()
-        page.locator(".sidebar button[data-tab='data']:visible").first.click()
+        side(page, "data")
         fab = page.locator("#dockFab")
         row(ui, "F0044", "每页右下角", "有“✦ 问 AI”按钮", fab.is_visible(), fab.inner_text() if fab.count() else "")
         fab.click()
@@ -403,7 +403,7 @@ def test_ai_dock(ui):
         api(ui, "POST", "/api/ai/config", {"provider": "anthropic", "base_url": "", "model": ""})   # 前面的用例可能留下已关掉的模拟服务
         page.reload()
         page.get_by_role("navigation").wait_for()
-        page.locator(".sidebar button[data-tab='data']:visible").first.click()
+        side(page, "data")
         fab.click()
         inp.fill("现在有哪些数据集？")
         inp.fill("现在有哪些数据集？")
@@ -417,7 +417,7 @@ def test_ai_dock(ui):
         # 服务是通过接口设的（相当于在“AI 助手”页保存）：刷新一次，网页才读到“已设置服务”
         page.reload()
         page.get_by_role("navigation").wait_for()
-        page.locator(".sidebar button[data-tab='data']:visible").first.click()
+        side(page, "data")
         page.wait_for_timeout(500)
         fab.click()
         expect(dock).to_be_visible()
@@ -441,7 +441,7 @@ def test_ai_dock(ui):
             api(ui, "POST", "/api/ai/config", {"provider": "lmstudio", "base_url": fake.base, "model": "fake-model", "api_key": "sk-e2e-fake"})
             page.reload()
             page.get_by_role("navigation").wait_for()
-            page.locator(".sidebar button[data-tab='data']:visible").first.click()
+            side(page, "data")
             page.wait_for_timeout(500)
             fab.click()
             expect(dock).to_be_visible()

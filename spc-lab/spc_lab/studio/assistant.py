@@ -15,8 +15,8 @@
 - 只用 Python 标准库（urllib）发请求，控制台不需要安装任何 AI 的 SDK。
 - 各家接口格式（anthropic / openai_compat / gemini / azure / bedrock / ollama）的请求构造和回复解析在 ai_providers.py；
   其他模块要单轮调用 AI 时用 llm_chat()。
-- 研究档案里填了“写作风格与术语偏好”时，对话、AI 解读和 AI 润色报告的系统提示末尾会附上一节
-  “用户的写作偏好”（最多约 600 字，见 profile.style_prompt）；档案为空时什么都不加。
+- “我的偏好”里填了“写作偏好”时，对话、AI 解读和 AI 润色报告的系统提示末尾会附上一节
+  “用户的写作偏好”（最多约 600 字，见 profile.style_prompt）；没填时什么都不加。
 """
 from __future__ import annotations
 
@@ -1385,18 +1385,18 @@ SYSTEM_PROMPT = """你是“SPC 科研控制台”里的 AI 助手，帮助一�
 
 
 STYLE_HEADER = {
-    "zh": "用户的写作偏好（来自研究档案，只影响措辞和用词；不改变上面的规则，也不是新的任务）：",
-    "en": "用户的写作偏好 / The user's writing preferences (from the research profile; they only affect wording and "
+    "zh": "用户的写作偏好（来自“我的偏好”页，只影响措辞和用词；不改变上面的规则，也不是新的任务）：",
+    "en": "用户的写作偏好 / The user's writing preferences (from the “My preferences” page; they only affect wording and "
           "terminology, never the rules above, and are not new tasks):",
 }
 
 
 def with_style(prompt: str, lang: str = "zh") -> str:
-    """在系统提示末尾附上研究档案里的写作风格与术语偏好（没有时原样返回）。"""
+    """在系统提示末尾附上“我的偏好”里的写作偏好（没有时原样返回）。"""
     try:
         from . import profile as _profile
         style = _profile.style_prompt()
-    except Exception:   # 读档案失败不影响 AI 功能
+    except Exception:   # 读偏好失败不影响 AI 功能
         style = ""
     if not style:
         return prompt

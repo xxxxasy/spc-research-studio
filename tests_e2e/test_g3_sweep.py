@@ -1,4 +1,4 @@
-"""g3 组：仿真实验 › ARL 实验 › ARL₀ 校准与偏移扫描。
+"""g3 组：仿真实验 › 校准与偏移扫描。
 
 一键校准并扫描：校准表（h、独立验证 ARL₀、通过带）、各偏移下的 ARL 表（Shewhart 与精确公式、EWMA / CUSUM 与马尔可夫链对照）、
 ARL 曲线（导出）、CSV / LaTeX 下载内容、三种校准方法、后台进度与取消、目标 ARL₀ 随维数改默认值时标旧、控制图多时图例不溢出。
@@ -33,7 +33,7 @@ def _preset(ui, name):
 
 
 def _sweep(ui):
-    arl_subpage(ui, "ARL₀ 校准与偏移扫描", "ARL₀ calibration & shift sweep")
+    arl_subpage(ui, "ARL₀ 校准与偏移扫描", "Calibration & shift sweep")
     return tab(ui)
 
 
@@ -163,7 +163,7 @@ def test_g3_sweep_calibrate_and_sweep(ui, items):
     # 去模拟页按钮
     t.get_by_role("button", name="去“模拟”页改过程、故障或控制图").click()
     on_sim = ui.page.locator("#tab-sim").is_visible()
-    items.check(on_sim, "F0672", "点“去“模拟”页改过程、故障或控制图”", "跳到“单条路径与 ARL”分页", f"模拟页可见={on_sim}")
+    items.check(on_sim, "F0672", "点“去“模拟”页改过程、故障或控制图”", "跳到“单条路径与 ARL”页", f"模拟页可见={on_sim}")
 
 
 def test_g3_sweep_methods_fault_tau(ui, items):
@@ -238,7 +238,7 @@ def test_g3_sweep_methods_fault_tau(ui, items):
 @pytest.mark.parametrize("lang", ["en"], indirect=True)
 def test_g3_sweep_english(ui, items, lang):
     """英文界面：扫描页的文字、选项、属性没有残留中文"""
-    arl_subpage(ui, "ARL₀ 校准与偏移扫描", "ARL₀ calibration & shift sweep")
+    arl_subpage(ui, "ARL₀ 校准与偏移扫描", "Calibration & shift sweep")
     t = tab(ui)
     t.locator("#swPrecision").select_option("fast")
     t.locator("#swMethod").select_option("markov_chain")

@@ -417,7 +417,7 @@
     form.append(field("实验名称", f.title), row(field("日期", f.date), field("状态", f.status)),
                 row(field("随机种子", f.seed), field("代码版本", f.code_version)), row(field("标签", f.tags), field("关联研究方案", f.plan_id)));
     LOG_TEXT.forEach(([k, label]) => { f[k] = areaBox(e[k], k === "result" ? 6 : 3); form.append(field(label, f[k])); });
-    form.append(el("p", { class: "small" }, T("提示：在“模拟与 ARL”“ARL 校准与扫描”等页算完后，把参数、种子和结果表复制到这里；需要图表和完整复现时用“报告与项目”保存项目文件。")));
+    form.append(el("p", { class: "small" }, T("提示：在“单条路径与 ARL”“校准与偏移扫描”等页算完后，把参数、种子和结果表复制到这里；需要图表和完整复现时用“报告与项目”保存项目文件。")));
     return () => ({ entry: { id: e._new ? undefined : e.id, kind: "log", ...Object.fromEntries(Object.entries(f).map(([k, v]) => [k, v.value])) } });
   }
 

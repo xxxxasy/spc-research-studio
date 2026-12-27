@@ -29,8 +29,8 @@ CC_CHARTS = {
 
 PAGE_NAMES = {"cc": ("质量控制图", "Control charts"), "msa": ("多元与测量系统", "Multivariate & MSA"),
               "forecast": ("预测模型", "Forecasting"), "analysis": ("统计分析", "Statistical analysis"),
-              "sweep": ("ARL₀ 校准与偏移扫描", "ARL₀ calibration & shift sweep"), "sim": ("模拟与 ARL", "Simulation & ARL"),
-              "cmp": ("多图对比与故障定位", "Chart comparison & localisation"), "alarm": ("可解释报警", "Explainable alarms"),
+              "sweep": ("校准与偏移扫描", "Calibration & shift sweep"), "sim": ("单条路径与 ARL", "Single path & ARL"),
+              "cmp": ("多图对比与故障定位", "Multi-chart comparison & fault localization"), "alarm": ("可解释报警", "Explainable alarms"),
               "data": ("数据", "Data")}
 
 CATEGORIES = {"preprocess": ("预处理", "Preprocessing"), "charts": ("对比的控制图", "Charts to compare"),
@@ -437,7 +437,7 @@ RULES: List[Rule] = [
                          "定位的错误发现率要单独报告，有真值的模拟里可用 HR@k、误识别概率等指标。",
                          "多流监控中“报警”与“定位”是两个问题，定位若不控制错误率，最坏情况下 FDR 可接近 1。",
                          "Many variables: localise faults after an alarm and control mis-localisation",
-                         "After an alarm use the Chart comparison & localisation or Explainable alarms page to see which "
+                         "After an alarm use the Multi-chart comparison & fault localization or Explainable alarms page to see which "
                          "variables moved. With many variables beware of multiplicity: report the false-discovery rate of "
                          "localisation separately; in simulations with ground truth use HR@k or mis-identification "
                          "probability.",

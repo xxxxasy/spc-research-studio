@@ -12,7 +12,7 @@
   /api/structures/preview       结构图示 + 小样本（有 / 无故障）预览
   /api/structures/simulate      生成数据集并存入仓库
   /api/structures/dataset_view  已生成数据集的故障视图（故障窗口、受影响变量、故障前后相关）
-  /api/fault/preview            “模拟与 ARL”页当前过程与故障的样本路径预览
+  /api/fault/preview            “单条路径与 ARL”页当前过程与故障的样本路径预览
 """
 from __future__ import annotations
 
@@ -1246,7 +1246,7 @@ def _downsample(n: int, k: int) -> np.ndarray:
 
 
 def _sim_affected(meta: Dict[str, Any], names: List[str]) -> Dict[str, int]:
-    """“模拟与 ARL”页生成的数据：按保存的请求算出每个变量的受影响起点。"""
+    """“单条路径与 ARL”页生成的数据：按保存的请求算出每个变量的受影响起点。"""
     from . import api
     req = meta.get("request") or {}
     try:
@@ -1348,7 +1348,7 @@ def _sim_fault_desc(f, en: bool) -> str:
     return ", ".join(parts) if en else "，".join(parts)
 
 
-# ---------------------------------------------------------------------- “模拟与 ARL”页：当前过程与故障的预览
+# ---------------------------------------------------------------------- “单条路径与 ARL”页：当前过程与故障的预览
 def fault_preview_api(req: Dict[str, Any]) -> Dict[str, Any]:
     """同一种子下无故障 / 有故障两条样本路径（与“单条路径演示”的生成方式一致），以及受影响变量与故障前后相关。"""
     from . import api
@@ -1393,7 +1393,7 @@ def fault_preview_api(req: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def process_viz(process, f=None) -> Dict[str, Any]:
-    """“模拟与 ARL”页当前过程的结构图示：多元 → 相关热图 / 网络图；AR(1) → 滞后依赖与 ACF；非正态 → 密度对比。"""
+    """“单条路径与 ARL”页当前过程的结构图示：多元 → 相关热图 / 网络图；AR(1) → 滞后依赖与 ACF；非正态 → 密度对比。"""
     from dataclasses import replace
     if process.dim > 1:
         p = process.dim

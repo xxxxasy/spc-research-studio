@@ -1,4 +1,4 @@
-"""收尾的小功能：论文初稿“从统计分析 / 论文复现填入”、研究档案的写作偏好附进 AI 请求、AI 解读新增的两种类型。
+"""收尾的小功能：论文初稿“从统计分析 / 论文复现填入”、我的偏好的写作偏好附进 AI 请求、AI 解读新增的两种类型。
 
 每个测试用临时的 SPC_LAB_HOME；AI 调用全部用假的传输函数，不联网。"""
 import json
@@ -198,7 +198,7 @@ class AnalysisAutofillTests(HomeCase):
             self.assertEqual(r.returncode, 0, r.stderr)
 
 
-# ====================================================================== 研究档案的写作偏好附进 AI 请求
+# ====================================================================== 我的偏好的写作偏好附进 AI 请求
 class StyleInPromptTests(HomeCase):
     def ready(self, provider):
         A.configure({"provider": provider, "model": "test-model", "api_key": KEY})

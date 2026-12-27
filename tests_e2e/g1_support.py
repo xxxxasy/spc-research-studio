@@ -32,6 +32,7 @@ import pytest
 from playwright.sync_api import Locator, expect
 
 from conftest import DOWNLOADS, OUT
+from helpers import arl_key, arl_subpage, side
 
 G1_OUT = OUT / "g1"
 
@@ -112,16 +113,14 @@ def g1_val400_final(request):
 
 def go_page(ui, page_key: str, sub_tab: Optional[str] = None) -> None:
     """换页：像用户一样点侧栏（以前用 page.goto('#xx') 只改地址栏的 # 部分，页面不会跟着换）。
-    sub_tab：ARL 实验页顶部的分页名（如“ARL₀ 校准与偏移扫描”）。"""
-    key = "sim" if page_key in ("sweep", "cmp") else page_key
-    open_page(ui, key)
+    sub_tab：仿真实验里哪一页（如“ARL₀ 校准与偏移扫描”）；给了就按这个名字打开。"""
+    name = sub_tab or {"sweep": "ARL₀ 校准与偏移扫描", "cmp": "多图对比与故障定位"}.get(page_key)
+    if name:
+        arl_subpage(ui, name, {"sim": "Single path & ARL", "sweep": "Calibration & shift sweep",
+                               "cmp": "Multi-chart comparison & fault localization"}[arl_key(name)])
+    else:
+        open_page(ui, page_key)
     ui.page.wait_for_timeout(300)
-    if sub_tab:
-        t = ui.page.locator("main > section.tab:not(.hidden)").get_by_role("tab", name=sub_tab)
-        if not t.count():
-            t = ui.page.get_by_role("tab", name=sub_tab)
-        t.first.click()
-        ui.page.wait_for_timeout(300)
 
 
 def untested(ui, ids, step: str, why: str) -> None:
@@ -151,24 +150,16 @@ def visible_tab_id(ui) -> str:
 
 
 def side_button(ui, page_key: str) -> Locator:
-    """侧栏里某一页的按钮（模块里的按钮或底部工具图标），按 data-tab 找，返回看得见的那个。"""
-    return ui.page.locator(f".sidebar button[data-tab='{page_key}']:visible").first
+    """侧栏里某一页的按钮（所在模块收起时先展开）。"""
+    b = ui.page.locator(f".sidebar button[data-tab='{page_key}']").first
+    if b.count() and not b.is_visible():
+        ui.page.locator(f".sidebar .navmod:has(button[data-tab='{page_key}']) .modhead").first.click()
+    return b
 
 
 def open_page(ui, page_key: str) -> None:
-    """像用户一样从侧栏打开一页：模块收起时先展开、在“更多”里时先点“更多”、工具箱在底部图标行。"""
-    page = ui.page
-    vis = page.locator(f".sidebar button[data-tab='{page_key}']:visible")
-    if not vis.count():
-        mod = page.locator(f".navmod:has(button[data-tab='{page_key}'])").first
-        if mod.count():
-            head = mod.locator(".modhead")
-            if head.get_attribute("aria-expanded") == "false":
-                head.click()
-            more = mod.locator("button.navmore")
-            if more.count() and more.get_attribute("aria-expanded") == "false" and not vis.count():
-                more.click()
-    vis.first.click()
+    """像用户一样从侧栏打开一页：模块收起时先展开。"""
+    assert side(ui, page_key) is not None, f"侧栏里没有 {page_key}"
 
 
 def in_viewport(loc: Locator) -> bool:
@@ -255,7 +246,7 @@ def export_dataset_csv(ui, name: str, label: str) -> Optional[Path]:
     if page.locator("#importModal").is_visible():   # 导入成功后导入框还开着（要看提示），挡着列表：先像用户一样关掉
         page.keyboard.press("Escape")
     if not page.locator("#tab-data").is_visible():
-        page.locator(".sidebar button[data-tab='data']:visible").first.click()
+        side(page, "data")
         expect(page.locator("#tab-data")).to_be_visible()
     r = data_row(ui, name)
     try:

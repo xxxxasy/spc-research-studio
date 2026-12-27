@@ -243,7 +243,7 @@ def test_method_define_validate_save(ui, rows):
     t.page.wait_for_timeout(2500)
     sv = t.page.locator("#tab-sweep").is_visible()
     has = t.page.locator("#charts").evaluate("c => [...c.children].some(r => (r.textContent || '').includes('G2 测试统计量') || (r.querySelector('select') && [...r.querySelectorAll('select')].some(s => (s.selectedOptions[0] || {}).textContent && s.selectedOptions[0].textContent.includes('G2 测试统计量'))))") if t.page.locator("#charts").count() else False
-    rows.rec("F0268", "点“保存并去做 ARL₀ 校准”", "保存后切到“ARL₀ 校准与偏移扫描”，控制图列表里有这个统计量", f"校准页可见={sv}；列表里有={has}", sv and has, ui.shot("去校准"))
+    rows.rec("F0268", "点“保存并去做 ARL₀ 校准”", "保存后切到“校准与偏移扫描”，控制图列表里有这个统计量", f"校准页可见={sv}；列表里有={has}", sv and has, ui.shot("去校准"))
     t = go(ui, PAGE)
     lst = t.locator("#methodList")
     mrow = lst.locator("tr").filter(has_text="G2 测试统计量").first

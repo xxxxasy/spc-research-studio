@@ -21,7 +21,7 @@ import pytest
 from playwright.sync_api import expect
 
 from g1_support import export_dataset_csv, read_csv_text
-from helpers import (arl_subpage, cjk_leaks, click, ds_option, fill, find_table, num, reveal, select_by_text, tab,
+from helpers import (arl_subpage, cjk_leaks, click, ds_option, fill, find_table, num, reveal, select_by_text, side, tab,
                      table_rows, wait_done)
 
 
@@ -42,7 +42,7 @@ def _set_charts(t, kinds):
 
 
 def _go_causal(ui):
-    ui.page.locator(".sidebar button[data-tab='causal']:visible").first.click()
+    side(ui.page, "causal")
     expect(ui.page.locator("#tab-causal")).to_be_visible()
     for sel in ("#causalTpl", "#causalGraph", "#causalRoot"):
         reveal(ui.page.locator(sel))
@@ -67,7 +67,7 @@ def test_compare_localization_methods_top3(ui):
     t = tab(ui)
     select_by_text(t.get_by_label("预设场景"), "多元正态 p=3 · 均值偏移")
     _set_charts(t, ["lib:mewma", "lib:nn_custom"])
-    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
     t = tab(ui)
     t.locator("#cmpMode").select_option(value="simulation")
     t.get_by_label("模拟用的过程").select_option(value="causal")
@@ -228,7 +228,7 @@ def test_causal_page_two_faults_and_labels(ui):
     arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
     select_by_text(tab(ui).get_by_label("预设场景"), "多元正态 p=3 · 均值偏移")
     _set_charts(tab(ui), ["lib:mewma"])
-    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
     t = tab(ui)
     t.locator("#cmpMode").select_option(value="labeled")
     select_by_text(t.get_by_label("数据集", exact=True), ds_option("E2E-feat2-两个故障"))

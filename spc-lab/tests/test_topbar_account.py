@@ -49,16 +49,30 @@ class AccountCornerTests(unittest.TestCase):
         js = read("account.js")
         self.assertIn('document.querySelector(".sidefoot")', js)
         self.assertNotIn("bar.insertBefore(wrap", js)
-        for need in ('"acctBtn"', "acctmenu", "账号与安全", "退出登录", "数据只在这台电脑，不会上传", "云端"):
+        for need in ('"acctBtn"', "acctmenu", "账号与安全", "退出登录", "密码锁", '"lockState"'):
             self.assertIn(need, js)
+        for old in ("数据只在这台电脑，不会上传", "本机使用"):      # 点了没反应的说明文字已经换成“密码锁”按钮
+            self.assertNotIn(old, js)
         css = read("console.css")
         self.assertIn(".acctmenu {", css)
         self.assertRegex(css, r"\.acctmenu \{[^}]*bottom:")   # 菜单向上弹出，不会出屏幕
 
+    def test_lock_button_goes_to_the_form(self):
+        """点“密码锁”：打开“我的偏好”，滚到密码锁这一块，并且页面里真有放它的位置"""
+        js = read("account.js")
+        fn = js[js.index("  function openSettings() {"):js.index("  async function logout() {")]
+        self.assertIn('goPage("profile")', fn)
+        self.assertIn('getElementById("accountBox")', fn)
+        self.assertIn("window.scrollTo(", fn)
+        self.assertIn('id: "accountBox"', js)
+        html = read("index.html")
+        self.assertIn('id="lockHost"', html[html.index('id="tab-profile"'):])
+
     def test_manual_points_to_corner(self):
         doc = (STATIC.parents[3] / "docs" / "使用手册.md").read_text(encoding="utf-8")
         self.assertNotIn("点右上角的“账号与安全”按钮", doc)
-        self.assertIn("左下角的账号入口", doc)
+        self.assertNotIn("左下角的账号入口", doc)
+        self.assertIn("点左下角的“密码锁”", doc)
 
 
 if __name__ == "__main__":

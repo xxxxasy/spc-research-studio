@@ -1,4 +1,4 @@
-"""阶段 6：研究档案、流程图模板、各页说明、AI 测试连接、模块引导、中英文。"""
+"""阶段 6：我的偏好、流程图模板、各页说明、AI 测试连接、模块引导、中英文。"""
 import json
 import os
 import re
@@ -36,7 +36,7 @@ class ProfileCrudTests(ProfileBase):
     def test_empty_profile(self):
         v = P.get_api({})
         self.assertFalse(v["exists"])
-        self.assertTrue(v["profile"]["recording"])
+        self.assertFalse(v["profile"]["recording"])      # 默认不记
         for s in P.SECTIONS:
             self.assertEqual(v["profile"][s], [])
         self.assertEqual(v["next_pages"], {})
@@ -106,13 +106,18 @@ class ProfileCrudTests(ProfileBase):
         self.assertEqual(v["profile"]["style"], [])
         v = P.clear_api({"confirm": True})
         self.assertFalse(P.profile_file().exists())
-        self.assertFalse(v["profile"]["recording"])     # 清空不改开关
+        self.assertFalse(v["profile"]["recording"])
+        P.save_api({"recording": True})
+        self.assertFalse(P.clear_api({"confirm": True})["profile"]["recording"])   # 全部清空：开关回到默认，重新读也一样
+        self.assertFalse(P.get_api({})["profile"]["recording"])
 
     def test_export_import(self):
         P.save_api({"section": "params", "values": {"target_arl0_multi": 250}})
         P.save_api({"section": "edits", "item": {"original": "a", "edited": "b"}})
+        P.save_api({"recording": True})
         P.record_visit_api({"visits": ["sim", "sweep"]})
         ex = P.export_api({})
+        self.assertNotIn("record_pages", ex["profile"])      # 导出文件的格式不变
         self.assertEqual(ex["filename"], "spc-research-profile.json")
         self.assertEqual(json.loads(ex["text"])["kind"], "spc-lab-research-profile")
         P.clear_api({"confirm": True})
@@ -145,7 +150,70 @@ class ProfileCrudTests(ProfileBase):
         self.assertEqual(P.get_api({})["profile"]["params"], [])
 
 
+class RecordingDefaultTests(ProfileBase):
+    """页面顺序默认不记；旧文件里的 "recording": true 不算用户的选择，但以前记下的次数不丢。"""
+    OLD = {"version": 1, "recording": True, "updated": "2026-12-20 10:00:00",
+           "params": [{"id": "i0000000001", "source": "我填写的", "updated": "2026-12-20 10:00:00", "key": "tolerance", "value": 2}],
+           "scenarios": [], "custom_stats": [], "edits": [],
+           "style": [{"id": "i0000000002", "source": "我填写的", "updated": "2026-12-20 10:00:00", "kind": "note", "text": "先结论"}],
+           "sequences": [{"id": "i0000000003", "source": "自动记录的", "updated": "2026-12-20 10:00:00", "from": "data", "to": "cc", "count": 17}]}
+
+    def setUp(self):
+        super().setUp()
+        self.file = P.profile_file()
+        self.file.parent.mkdir(parents=True, exist_ok=True)
+        self.file.write_text(json.dumps(self.OLD, ensure_ascii=False), "utf-8")
+
+    def counts(self):
+        return [(it["from"], it["to"], it["count"]) for it in P.get_api({})["profile"]["sequences"]]
+
+    def test_old_file_reads_as_off_and_is_not_rewritten(self):
+        before = self.file.read_bytes()
+        self.assertFalse(P.get_api({})["profile"]["recording"])
+        self.assertFalse(P.defaults_api({"page": "sweep"})["recording"])
+        r = P.record_visit_api({"visits": ["sim", "sweep", "cmp"]})
+        self.assertEqual((r["recorded"], r["recording"]), (0, False))
+        P.export_api({})
+        self.assertEqual(self.file.read_bytes(), before)
+        self.assertEqual(self.counts(), [("data", "cc", 17)])
+
+    def test_saving_something_else_keeps_counts(self):
+        v = P.save_api({"section": "params", "values": {"target_arl0_uni": 500}})
+        self.assertFalse(v["profile"]["recording"])
+        self.assertEqual(self.counts(), [("data", "cc", 17)])
+        saved = json.loads(self.file.read_text("utf-8"))
+        self.assertEqual(saved["sequences"], self.OLD["sequences"])
+        self.assertEqual(saved["style"], self.OLD["style"])
+        self.assertEqual({it["key"] for it in saved["params"]}, {"tolerance", "target_arl0_uni"})
+        self.assertNotIn("record_pages", saved)       # 没点过开关就不替用户记下选择
+
+    def test_user_choice_survives_reload(self):
+        self.assertTrue(P.save_api({"recording": True})["profile"]["recording"])
+        self.assertTrue(P.get_api({})["profile"]["recording"])
+        P.save_api({"section": "params", "values": {"tolerance": 3}})
+        self.assertTrue(P.get_api({})["profile"]["recording"])
+        self.assertEqual(P.record_visit_api({"visits": ["data", "cc"]})["recorded"], 1)
+        self.assertEqual(self.counts(), [("data", "cc", 18)])      # 接着以前的次数记
+        P.save_api({"recording": False})
+        self.assertFalse(P.get_api({})["profile"]["recording"])
+        self.assertEqual(self.counts(), [("data", "cc", 18)])
+
+    def test_importing_old_export_keeps_the_switch(self):
+        old = {**self.OLD, "kind": "spc-lab-research-profile", "exported": "2026-12-20 10:00:00"}
+        for mode in ("replace", "merge"):
+            r = P.import_api({"text": json.dumps(old), "mode": mode})
+            self.assertEqual(r["imported"]["sequences"], 1)
+            self.assertFalse(P.get_api({})["profile"]["recording"])
+        P.save_api({"recording": True})
+        P.import_api({"profile": {**old, "recording": False}})
+        self.assertTrue(P.get_api({})["profile"]["recording"])
+
+
 class ProfileVisitTests(ProfileBase):
+    def setUp(self):
+        super().setUp()
+        P.save_api({"recording": True})
+
     def test_top_next_pages(self):
         seq = ["sim", "sweep", "cmp", "sim", "sweep", "report", "sim", "sweep", "sim", "cmp", "sim", "data"]
         r = P.record_visit_api({"visits": seq})
@@ -229,7 +297,7 @@ class ProfileCapTests(ProfileBase):
 
 
 class ProfileServerTests(ProfileBase):
-    """把档案接口临时并进 server.ROUTES，走一遍真正的 HTTP（含 sendBeacon 用的 JSON 请求）。"""
+    """把偏好接口临时并进 server.ROUTES，走一遍真正的 HTTP（含 sendBeacon 用的 JSON 请求）。"""
 
     def setUp(self):
         super().setUp()
@@ -259,6 +327,8 @@ class ProfileServerTests(ProfileBase):
                                          ("get", "save", "delete_item", "clear", "record_visit", "export", "import", "defaults")})
         self.post("/api/profile/save", {"section": "params", "values": {"tolerance": 3}})
         self.assertEqual(self.post("/api/profile/defaults", {"page": "sweep"})["fields"]["swTol"], 3)
+        self.assertEqual(self.post("/api/profile/record_visit", {"visits": ["sim", "sweep"]})["recorded"], 0)
+        self.assertTrue(self.post("/api/profile/save", {"recording": True})["profile"]["recording"])
         self.assertEqual(self.post("/api/profile/record_visit", {"visits": ["sim", "sweep"]})["recorded"], 1)
         big = {"profile": {"edits": [{"original": "o" * 1900, "edited": "e" * 1900} for _ in range(20)]}}
         r = self.post("/api/profile/import", big)       # 超过默认 64 KB 的请求体
@@ -383,6 +453,44 @@ def node_eval(path, expr):
     return json.loads(out.stdout)
 
 
+RENDER_JS = r"""
+const fs = require('fs'), vm = require('vm'), S = process.argv[1];
+class N {
+  constructor(t) { this.tagName = String(t).toUpperCase(); this.kids = []; this.attrs = {}; this.parent = null; this.style = {}; this.dataset = {}; this._v = ''; this.checked = false; const me = this;
+    this.classList = { toggle(c, on) { const s = new Set((me.className || '').split(' ').filter(Boolean)); on ? s.add(c) : s.delete(c); me.className = [...s].join(' '); }, contains: c => (me.className || '').split(' ').includes(c) }; }
+  setAttribute(k, v) { this.attrs[k] = String(v); if (k === 'id') this.id = String(v); else if (k === 'class') this.className = String(v); else if (k === 'value') this._v = String(v); else if (k === 'type') this.type = String(v); }
+  get value() { return this._v; } set value(v) { this._v = String(v); }
+  append(...a) { a.forEach(x => { if (x instanceof N) { if (x.parent) x.parent.kids = x.parent.kids.filter(k => k !== x); x.parent = this; } this.kids.push(x); }); }
+  before(x) { if (x.parent) x.parent.kids = x.parent.kids.filter(k => k !== x); x.parent = this.parent; this.parent.kids.splice(this.parent.kids.indexOf(this), 0, x); }
+  set innerHTML(v) { this.kids = []; } set textContent(v) { this.kids = [String(v)]; } get textContent() { return this.kids.map(k => k instanceof N ? k.textContent : String(k)).join(''); }
+  all() { return this.kids.flatMap(k => k instanceof N ? [k, ...k.all()] : []); }
+  querySelectorAll() { return this.all().filter(n => ['INPUT', 'SELECT', 'TEXTAREA'].includes(n.tagName)); }
+  querySelector(q) { return this.all().find(n => n.classList.contains(q.slice(1))) || null; }
+  closest(q) { let n = this; while (n) { if ('#' + n.id === q) return n; n = n.parent; } return null; }
+  focus() {}
+}
+const root = new N('body'); ['profileBox', 'lockHost', 'profileMore'].forEach(i => { const d = new N('div'); d.setAttribute('id', i); root.append(d); });
+const calls = [], P = { recording: false, params: [{ id: 'i0000000001', key: 'target_arl0_uni', value: 300, source: '我填写的' }], scenarios: [], custom_stats: [], style: [], edits: [], sequences: [{ id: 'i0000000003', from: 'data', to: 'cc', count: 17, source: '自动记录的' }] };
+const view = () => ({ profile: JSON.parse(JSON.stringify(P)), next_pages: {}, custom_stats_available: [], file: '/x/profile.json' });
+const c = vm.createContext({ console, module: undefined, LANG: 'zh', document: { createTextNode: t => String(t) }, $: id => root.all().find(n => n.id === id) || null,
+  el: (t, a = {}, ...k) => { const e = new N(t); for (const x in a) e.setAttribute(x, a[x]); k.forEach(x => x !== undefined && e.append(x)); return e; },
+  post: async (u, b) => { calls.push([u, JSON.parse(JSON.stringify(b))]); if (u.endsWith('delete_item')) P.params = P.params.filter(x => x.id !== b.id); if (b.values) P.params = P.params.concat(Object.keys(b.values).map(key => ({ id: 'i0000000009', key, value: b.values[key] }))); return view(); } });
+c.document.addEventListener = undefined; const src = fs.readFileSync(S + '/profile.js', 'utf8').replace(/if \(typeof document !== "undefined" && typeof module === "undefined"\) \{/, 'if (false) {');
+vm.runInContext(src + ';globalThis.T = { PF, pfSetView, pfSaveParams };', c);
+const $ = c.$, T = c.T, secs = h => $(h).all().map(n => n.id).filter(i => /^pfSec-/.test(i || '')), press = (sec, t) => $(sec).all().find(n => n.tagName === 'BUTTON' && n.textContent === t).onclick();
+(async () => {
+  T.pfSetView(view());
+  const out = { first: secs('profileBox'), more: secs('profileMore'), open: $('pfMore').open, rec: $('pfRecording').checked, uni: $('pfUni').value, seedHidden: $('pfSeedBox').classList.contains('hidden') };
+  $('pfMore').open = true;
+  $('pfTermFrom').value = '没存的术语'; $('pfStyleNote').value = '先结论'; press('pfSec-style', '加入风格说明'); await new Promise(r => setTimeout(r, 5));
+  out.draft = [$('pfTermFrom').value, $('pfStyleNote').value]; out.openKept = $('pfMore').open;
+  $('pfUni').value = ''; $('pfTol').value = '2'; await T.pfSaveParams();
+  const m = $('pfMsg'); out.msg = [m.textContent, m.parent.id]; out.calls = calls;
+  console.log(JSON.stringify(out));
+})();
+"""
+
+
 @unittest.skipUnless(HAVE_NODE, "需要 node")
 class FrontendStageSixTests(unittest.TestCase):
     PAGES = ["opt", "forecast", "msa", "alarm", "sweep", "causal", "method", "cmp", "analysis", "cc"]
@@ -441,6 +549,37 @@ class FrontendStageSixTests(unittest.TestCase):
             self.assertTrue(f'"{fid}"' in page_js, fid)               # 页面里确实有这个元素
         self.assertEqual(node_eval(STATIC / "profile.js", "m.PF_BATCH"), 10)
 
+    def test_preferences_page_layout(self):
+        html = (STATIC / "index.html").read_text("utf-8")
+        page = html[html.index('id="tab-profile"'):]
+        page = page[:page.index("</section>")]
+        self.assertIn("<h1>我的偏好</h1>", page)
+        at = [page.index(f'id="{i}"') for i in ("profileBox", "lockHost", "profileMore")]
+        self.assertEqual(at, sorted(at))              # 参数和写作偏好 → 密码锁 → 更多
+        js = (STATIC / "profile.js").read_text("utf-8")
+        self.assertIn("pfRenderParams(box); pfRenderStyle(box);", js)
+        self.assertIn("pfRenderScenarios(det); pfRenderStats(det); pfRenderEdits(det); pfRenderSequences(det); pfRenderTools(det);", js)
+        self.assertNotIn("PagePlates", js)
+        plates = (STATIC / "pageplates.js").read_text("utf-8")
+        for gone in ("你最常从", "还没有存过参数或场景", "档案"):
+            self.assertNotIn(gone, plates)
+
+    def test_render_in_fake_dom(self):
+        """在假 DOM 里真的画一遍：第一屏两段、“更多”默认收着；没存的字重画后还在；清空一格再保存会删掉那一条。"""
+        out = subprocess.run(["node", "-e", RENDER_JS, str(STATIC)], capture_output=True, text=True, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr[-1500:])
+        r = json.loads(out.stdout)
+        self.assertEqual(r["first"], ["pfSec-params", "pfSec-style"])
+        self.assertEqual(r["more"], ["pfSec-scenarios", "pfSec-custom_stats", "pfSec-edits", "pfSec-sequences", "pfSec-tools"])
+        self.assertEqual((r["open"], r["rec"], r["seedHidden"]), (False, False, True))
+        self.assertEqual(r["uni"], "300")
+        self.assertEqual(r["draft"], ["没存的术语", ""])
+        self.assertTrue(r["openKept"])
+        self.assertEqual(r["calls"], [["/api/profile/save", {"section": "style", "item": {"kind": "note", "text": "先结论"}}],
+                                      ["/api/profile/save", {"section": "params", "values": {"tolerance": 2}}],
+                                      ["/api/profile/delete_item", {"section": "params", "id": "i0000000001"}]])
+        self.assertEqual(r["msg"], ["已保存常用参数", "pfSec-params"])
+
     def test_i18n_round_trip_new_string(self):
         script = r"""
 const fs=require('fs'),vm=require('vm');
@@ -449,7 +588,7 @@ global.document={addEventListener(){},documentElement:{},getElementById(){return
 global.CustomEvent=class{};global.localStorage={setItem(){},getItem(){return "zh"}};
 vm.runInThisContext(fs.readFileSync(process.argv[1],'utf8')+`
 const out=[];
-for (const text of ["研究档案", "自动记录的", "文献综述框架"]) {
+for (const text of ["我的偏好", "自动记录的", "文献综述框架"]) {
   const node={nodeType:3,nodeValue:text,parentElement:{closest:()=>null}};
   const body={nodeType:1,matches:()=>false,hasAttribute:()=>false,childNodes:[node]};
   for (const l of ["en","zh","en","zh"]) { LANG=l; i18nNode(body); out.push(node.nodeValue); }
@@ -458,7 +597,7 @@ console.log(out.join("|"));`);
 """
         out = subprocess.run(["node", "-e", script, str(STATIC / "i18n.js")], capture_output=True, text=True, timeout=30)
         self.assertEqual(out.stdout.strip(),
-                         "Research profile|研究档案|Research profile|研究档案|"
+                         "My preferences|我的偏好|My preferences|我的偏好|"
                          "Recorded automatically|自动记录的|Recorded automatically|自动记录的|"
                          "Literature review framework|文献综述框架|Literature review framework|文献综述框架", out.stderr)
 

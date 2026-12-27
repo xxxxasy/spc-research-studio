@@ -115,14 +115,33 @@ def try_menu(win, name, btn, menu, theme):
         rows.append({"what": name, "theme": theme, "ok": None, "why": "页面上没有这个按钮"})
         return
     run_js(win, "window.__clicks = []; if (!window.__clickLog) { window.__clickLog = 1; for (const k of ['mousedown','mouseup','click']) document.addEventListener(k, e => window.__clicks.push(k + ':' + e.target.tagName + '.' + (e.target.className.baseVal ?? e.target.className) + (e.isTrusted ? '' : ':假')), true); }")
-    before = js(win, f"{SEEN} return {{ page: location.hash, menu: vis(document.querySelector({json.dumps(menu)})) }};")
+    before = js(win, f"{SEEN} return {{ page: location.hash, theme: document.documentElement.dataset.theme, menu: vis(document.querySelector({json.dumps(menu)})) }};")
     click(win, r["x"], r["y"])
-    after = js(win, f"{SEEN} return {{ page: location.hash, menu: vis(document.querySelector({json.dumps(menu)})), clicks: window.__clicks, expanded: (document.querySelector({json.dumps(btn)}) || document.body).getAttribute('aria-expanded') }};")
+    after = js(win, f"{SEEN} return {{ page: location.hash, theme: document.documentElement.dataset.theme, menu: vis(document.querySelector({json.dumps(menu)})), clicks: window.__clicks, expanded: (document.querySelector({json.dumps(btn)}) || document.body).getAttribute('aria-expanded') }};")
     shot(win, f"wk-{name}-{theme}")
     m = after["menu"]
-    rows.append({"what": name, "theme": theme, "button": r, "before": before, "after": after, "ok": bool(m and all(m["onTop"]) and m["opacity"] == "1") or before["page"] != after["page"]})
+    rows.append({"what": name, "theme": theme, "button": r, "before": before, "after": after, "ok": bool(m and all(m["onTop"]) and m["opacity"] == "1") or before["page"] != after["page"] or before["theme"] != after["theme"]})
     run_js(win, "document.body.click()")
     time.sleep(.3)
+
+
+def try_lock(win, theme):
+    where = lambda q: js(win, f"const b = document.querySelector({json.dumps(q)}); if (!b || !b.getClientRects().length) return null; b.scrollIntoView({{ block: 'nearest' }}); const r = b.getBoundingClientRect(); return {{ x: r.left + r.width / 2, y: r.top + r.height / 2 }};")   # noqa: E731
+    a = where("#acctBtn")
+    if not a:
+        return {"ok": None, "why": "没有这个按钮"}
+    steps = ["点左下角"]
+    click(win, a["x"], a["y"])
+    m = where(".acctmenu button")
+    if m:
+        steps.append("弹出菜单，点第一项")
+        shot(win, f"wk-lock-menu-{theme}")
+        click(win, m["x"], m["y"])
+    time.sleep(2.2)
+    shot(win, f"wk-lock-{theme}")
+    r = js(win, "const e = document.querySelector('#acNew1'), t = document.querySelector('#tab-profile'); const r = e && e.getBoundingClientRect();"
+                " return { page: location.hash, shown: !!(t && !t.classList.contains('hidden')), top: r ? Math.round(r.top) : null, bottom: r ? Math.round(r.bottom) : null, vh: innerHeight, scrollY: Math.round(scrollY), full: document.documentElement.scrollHeight }; ")
+    return {"ok": bool(r["shown"] and r["top"] is not None and r["top"] > 60 and r["bottom"] < r["vh"]), "steps": steps, "after": r}
 
 
 def work(win):
@@ -140,17 +159,22 @@ def work(win):
             run_js(win, "goPage('home'); 0")
             time.sleep(1.2)
             shot(win, f"wk-home-{theme}")
-            for name, btn, menu in (("lock", "#acctBtn", ".acctmenu"), ("project", "#projMenuBtn", "#projMenu"), ("help", "#helpMenuBtn", "#helpMenu"),
-                                    ("tool-ai", ".uxtoolrow [data-tab=ai]", "#tab-ai"), ("tool-guide", ".uxtoolrow [data-tab=guide]", "#tab-guide")):
+            for name, btn, menu in (("project", "#projMenuBtn", "#projMenu"), ("help", "#helpMenuBtn", "#helpMenu"),
+                                    ("theme", "#uxThemeBtn", "#nothing")):
                 run_js(win, "goPage('home'); 0")
                 time.sleep(.5)
                 try:
                     try_menu(win, name, btn, menu, theme)
                 except Exception as e:   # noqa: BLE001
                     errors.append(f"{name}-{theme}: {type(e).__name__}: {e}")
+            # 左下角（以前“本机使用”，现在“密码锁”）：点一下，再点菜单第一项（如果弹的是菜单），最后设密码的框要在屏幕里
+            run_js(win, "goPage('home'); 0")
+            time.sleep(.6)
+            rows.append({"what": "lock", "theme": theme, **try_lock(win, theme)})
             # 侧栏模块标题：点一下能展开 / 收起
             run_js(win, "goPage('home'); 0")
             time.sleep(.5)
+            run_js(win, f"uxSetTheme('{theme}')")
             for mod in ("sim", "export"):
                 q = f"const m = document.querySelector('.navmod[data-mod={mod}]'), b = m.querySelector('.modhead'); b.scrollIntoView({{ block: 'nearest' }}); const r = b.getBoundingClientRect(); return {{ x: r.left + 30, y: r.top + r.height / 2, closed: m.classList.contains('collapsed') }};"
                 a = js(win, q)

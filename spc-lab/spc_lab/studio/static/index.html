@@ -41,7 +41,9 @@
     <div class="navmod mod-sim collapsed" data-mod="sim">
       <button class="modhead" type="button" aria-expanded="false"><span class="modnum">3</span>仿真实验<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
-        <button data-tab="sim" data-arl-pages="sim sweep cmp"><span class="ico" data-icon="wave"></span>ARL 实验</button>
+        <button data-tab="sim"><span class="ico" data-icon="wave"></span>单条路径与 ARL</button>
+        <button data-tab="sweep"><span class="ico" data-icon="curve"></span>校准与偏移扫描</button>
+        <button data-tab="cmp"><span class="ico" data-icon="compare"></span>多图对比与故障定位</button>
       </div>
     </div>
     <div class="navmod mod-empirical collapsed" data-mod="empirical">
@@ -69,7 +71,7 @@
         <button data-tab="flow"><span class="ico" data-icon="play"></span>一键流程</button>
         <button data-tab="ai"><span class="ico" data-icon="sparkle"></span>AI 助手</button>
         <button data-tab="notebook"><span class="ico" data-icon="notebook"></span>研究笔记本</button>
-        <button data-tab="profile"><span class="ico" data-icon="user"></span>研究档案</button>
+        <button data-tab="profile"><span class="ico" data-icon="user"></span>我的偏好</button>
         <button data-tab="help"><span class="ico" data-icon="help"></span>教程</button>
         <button data-tab="guide"><span class="ico" data-icon="books"></span>使用指南</button>
       </div>
@@ -123,7 +125,7 @@
 </section>
 
 <section class="tab hidden" id="tab-sim">
-<div class="pagehead"><h1>模拟与 ARL</h1><p>不用导入数据：设定过程和故障，生成模拟数据，比较各控制图发现故障的速度。</p></div>
+<div class="pagehead"><h1>单条路径与 ARL</h1><p>不用导入数据，设好过程、故障和控制图，就能看一条模拟数据、比较各图发现故障的速度；这些设置三个仿真页共用，填一次就行。</p></div>
 <div class="grid2">
 <section>
   <div class="panel">
@@ -316,14 +318,14 @@
 
 <details class="panel dp-sec" id="dpSim" open>
   <summary><h2>生成模拟数据</h2><span class="dp-sum">按设定的过程和故障生成一份数据集</span></summary>
-  <p class="small">生成器有自己的过程和故障设置，默认<b>无故障</b>；也可以选择沿用“模拟与 ARL”页的设置。生成前下面会列出将要使用的全部参数，生成后记在数据集里。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。</p>
+  <p class="small">生成器有自己的过程和故障设置，默认<b>无故障</b>；也可以选择沿用“单条路径与 ARL”页的设置。生成前下面会列出将要使用的全部参数，生成后记在数据集里。可以把标准化的数据换算到实际量纲（例如均值 10.0、标准差 0.05），方便做过程能力分析。</p>
   <div class="row">
     <div><label for="simProc">过程</label><select id="simProc">
-      <option value="own">独立同分布、正态、单变量</option><option value="simpage">沿用“模拟与 ARL”页的过程</option></select></div>
+      <option value="own">独立同分布、正态、单变量</option><option value="simpage">沿用“单条路径与 ARL”页的过程</option></select></div>
     <div><label for="simFault">故障</label><select id="simFault">
       <option value="none" selected>无故障（在控）</option><option value="mean_shift">均值阶跃偏移</option>
       <option value="sd_scale">标准差放大</option><option value="drift">线性漂移</option>
-      <option value="simpage">沿用“模拟与 ARL”页的故障</option></select></div>
+      <option value="simpage">沿用“单条路径与 ARL”页的故障</option></select></div>
     <div id="simFaultBox" class="hidden"><label for="simDelta">δ（偏移大小，单位 σ）</label><input id="simDelta" type="number" step="0.25" value="1"></div>
     <div id="simTauBox" class="hidden"><label for="simTau">从第几行开始（τ）</label><input id="simTau" type="number" step="1" min="1" value="101"></div>
   </div>
@@ -554,8 +556,8 @@
 </section>
 
 <section class="tab hidden" id="tab-sweep">
-<div class="pagehead"><h1>ARL₀ 校准与偏移扫描</h1><p>一键把几张控制图校准到同一个 ARL₀（单变量默认 370，多元默认 200，容差默认 ±1），再在一串偏移量上比较 ARL₁、SDRL 和中位运行长度，同时给出表格和曲线。过程和控制图沿用“模拟与 ARL”页的设置。</p></div>
-<div class="panel" id="swSettingsPanel"><h2>过程、故障与控制图（与“模拟”页共用同一套设置）</h2><div id="swSettingsHost"></div></div>
+<div class="pagehead"><h1>校准与偏移扫描</h1><p>先把几张控制图校准到同一个 ARL₀，再比较它们发现大小不同的偏移各有多快；过程、故障和控制图设置三个仿真页共用，填一次就行。</p></div>
+<div class="panel" id="swSettingsPanel"><h2>过程、故障与控制图（三个仿真页共用）</h2><div id="swSettingsHost"></div></div>
 <div id="sweepBox"></div>
 </section>
 
@@ -565,8 +567,8 @@
 </section>
 
 <section class="tab hidden" id="tab-cmp">
-<div class="pagehead"><h1>多图对比与故障定位</h1><p>把几张控制图放在同一标准下比较：先校准到同一个 ARL₀，再比检出快慢、检出率、误报和故障定位。可以用蒙特卡洛模拟，也可以用标好故障的真实数据。</p></div>
-<div class="panel" id="cmpSettingsPanel"><h2>过程、故障与控制图（与“模拟”页共用同一套设置）</h2><div id="cmpSettingsHost"></div></div>
+<div class="pagehead"><h1>多图对比与故障定位</h1><p>用模拟数据或标好故障的真实数据，比较几张控制图的检出快慢、误报和故障定位；过程、故障和控制图设置三个仿真页共用，填一次就行。</p></div>
+<div class="panel" id="cmpSettingsPanel"><h2>过程、故障与控制图（三个仿真页共用）</h2><div id="cmpSettingsHost"></div></div>
 <div class="grid2">
 <div>
   <div class="panel">
@@ -1067,8 +1069,10 @@
 </section>
 
 <section class="tab hidden" id="tab-profile">
-<div class="pagehead"><h1>研究档案</h1><p>在这台电脑上保存你常用的参数、场景、写作偏好和操作顺序，可以逐条查看、修改、删除。</p></div>
+<div class="pagehead"><h1>我的偏好</h1><p>把常用的参数和写作习惯存在这台电脑上，下次自动用上。</p></div>
 <div id="profileBox"></div>
+<div id="lockHost" data-nocollapse></div>
+<div id="profileMore"></div>
 </section>
 
 <section class="tab hidden" id="tab-report">
@@ -1103,7 +1107,7 @@
 <div>
   <div class="panel">
     <h2>报告内容</h2>
-    <p class="small" id="repEmpty">还没有内容。到“控制图”“分析”“模拟与 ARL”“多图对比”页算出结果后，点结果上方的“加入报告”。</p>
+    <p class="small" id="repEmpty">还没有内容。到“控制图”“分析”“单条路径与 ARL”“多图对比”页算出结果后，点结果上方的“加入报告”。</p>
     <div id="repList"></div>
   </div>
 </div>
@@ -1116,7 +1120,7 @@
 </section>
 
 <section class="tab hidden" id="tab-guide">
-<div class="pagehead"><h1>使用指南</h1><p>完整的使用手册：每个模块能做什么、怎么做。左边是目录，点一下跳到对应章节。</p></div>
+<div class="pagehead"><h1>使用指南</h1><p>选一件想做的事，看怎么一步步做。</p></div>
 <div id="guideBox" data-noi18n></div>
 </section>
 
@@ -1152,7 +1156,7 @@
 <section class="tab hidden" id="tab-help">
   <div class="pagehead">
     <h1>教程</h1>
-    <p>按任务排列的分步教程，都用控制台自带的示例数据，不用准备自己的数据就能跟着做。每个教程下面的按钮会载入要用的示例，并打开对应的页面。</p>
+    <p>点开一个教程，跟着做一遍。数据用自带的示例，不用自己准备。</p>
   </div>
   <div id="helpBody" data-noi18n></div>
 </section>

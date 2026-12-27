@@ -27,6 +27,44 @@ async function common(p, tab) {
   p.note("刷新后", tab + "：" + st); await p.shot(tab + "-reload");
 }
 export const SCENES = {
+  // 12-27 这一批：第一次打开是空的、固定首页、当前项目、侧栏默认收起、密码锁、我的偏好、使用指南、仿真实验三项
+  async b_home(p) {
+    const W = async (n, ws) => { for (const w of ws) { await p.size(w); await p.sleep(500); await p.shot(n + "-w" + w); await p.shot(n + "-w" + w + "-full", { full: true }); } await p.size(1440); await p.sleep(400); };
+    await p.sleep(2600); await p.shot("first-home"); await p.shot("first-home-full", { full: true });
+    if (await has(p, "#homeDelta")) { await p.drag("#homeDelta", .16); await p.shot("first-home-small"); await p.drag("#homeDelta", 1); await p.shot("first-home-large"); await p.drag("#homeDelta", 0); await p.shot("first-home-zero"); await p.drag("#homeDelta", .5); }
+    await p.theme("dark"); await p.shot("first-home-dark"); await p.theme("light");
+    await p.lang("en"); await p.sleep(900); await p.shot("first-home-en"); await p.size(1360, 852); await p.shot("first-home-en-w1360"); await p.size(1440); await p.lang("zh");
+    await p.size(1360, 852); await p.sleep(400); await p.shot("first-home-app"); await W("first-home", [1080, 960, 760, 390]);
+    if (await has(p, "#tab-now")) { await p.tab("now"); await p.sleep(800); await p.shot("now-empty"); }
+    await p.tab("data"); await p.sleep(700); await p.shot("first-data"); await p.theme("dark"); await p.shot("first-data-dark"); await p.theme("light");
+    await p.tab("home"); if (await has(p, ".modidx")) { await p.click("#homeQuick button"); await p.sleep(4500); await p.shot("after-try"); await p.tab("home"); await p.shot("home-after-try"); }
+    await samples(p);
+    if (await has(p, "#tab-now")) { await p.tab("now"); await p.sleep(5000); await p.shot("now"); await p.shot("now-full", { full: true }); await p.theme("dark"); await p.shot("now-dark"); await p.theme("light"); await p.lang("en"); await p.sleep(3500); await p.shot("now-en"); await p.lang("zh"); await p.sleep(2500); await W("now", [960, 390]); }
+  },
+  async b_side(p) {
+    await p.sleep(1200);
+    for (const m of ["method", "sim", "tools"]) { await p.eval(`(() => { const e = document.querySelector('.navmod[data-mod=${m}]'); if (e && e.classList.contains("collapsed")) e.querySelector(".modhead").click(); })()`); await p.sleep(200); }
+    await p.shot("side-open"); await p.reload(); await p.sleep(900); await p.shot("side-open-reload");
+    for (const m of ["method", "sim", "tools"]) { await p.eval(`(() => { const e = document.querySelector('.navmod[data-mod=${m}]'); if (e && !e.classList.contains("collapsed")) e.querySelector(".modhead").click(); })()`); }
+    for (const w of [[1360, 852], [1440, 900]]) { await p.size(...w); await p.tab("home"); await p.sleep(500); await p.click("#acctBtn"); await p.sleep(1600); const y = await p.eval("scrollY"); p.note("点左下角之后", w.join("x") + " scrollY=" + y + " 密码框 " + await p.eval("(() => { const e = document.querySelector('#acNew1'); return e && e.getClientRects().length ? Math.round(e.getBoundingClientRect().top) : '看不到'; })()"));
+      p.keepScroll = true; await p.shot("lock-click-w" + w[0]); p.keepScroll = false; }
+    await p.tab("profile"); await p.sleep(1200); await p.shot("profile"); await p.shot("profile-full", { full: true });
+    await p.eval("document.querySelectorAll('#tab-profile details').forEach(d => { d.open = true; })"); await p.sleep(500); await p.shot("profile-more-full", { full: true }); await p.eval("document.querySelectorAll('#tab-profile details').forEach(d => { d.open = false; })");
+    await p.theme("dark"); await p.shot("profile-dark"); await p.theme("light"); await p.lang("en"); await p.sleep(800); await p.shot("profile-en"); await p.shot("profile-en-full", { full: true }); await p.lang("zh");
+    for (const w of [960, 760, 390]) { await p.size(w); await p.sleep(400); await p.shot("profile-w" + w); }
+  },
+  async b_tools(p) {
+    for (const t of ["guide", "help", "notebook", "ai", "flow"]) {
+      await p.tab(t); await p.sleep(1500); await p.shot("t-" + t); await p.shot("t-" + t + "-full", { full: true });
+      await p.theme("dark"); await p.shot("t-" + t + "-dark"); await p.theme("light"); await p.lang("en"); await p.sleep(1200); await p.shot("t-" + t + "-en"); await p.lang("zh"); await p.sleep(900);
+      for (const w of [760, 390]) { await p.size(w); await p.sleep(400); await p.shot("t-" + t + "-w" + w); } await p.size(1440); await p.sleep(300);
+    }
+  },
+  async b_sim(p) {
+    for (const t of ["sim", "sweep", "cmp"]) { await p.tab(t); await p.sleep(1000); await p.shot("s-" + t); await p.lang("en"); await p.sleep(700); await p.shot("s-" + t + "-en"); await p.lang("zh"); await p.size(960); await p.shot("s-" + t + "-w960"); await p.size(1440); }
+    for (const t of ["cc", "analysis", "msa", "forecast", "alarm", "flow", "cases", "nn", "explain"]) { await p.tab(t); await p.sleep(900); await p.shot("e-" + t); await p.errs(t, t + " 空的"); }
+    await p.tab("sim"); await p.click("#runPath"); await p.sleep(900); await p.done("runPath", 120000); await p.sleep(700); await p.shot("s-sim-result");
+  },
   async home(p) {
     await p.tab("home"); await p.sleep(1500); await p.shot("home-empty");
     await samples(p); await p.tab("data"); await p.tab("home"); await p.sleep(2500); if (await has(p, "#homePlate")) await p.waitFor("!!document.querySelector('#homePlate svg[data-plate=curves] path')", 30000);
@@ -77,7 +115,7 @@ export const SCENES = {
     for (const w of [1100, 390]) { await p.size(w); await p.shot("cases-w" + w); }
     await common(p, "cases");
   },
-  // 知识库、笔记本、研究档案顶上的图版：先存几条记录，走几页，再截图；点一条柱、一个点，看筛选和卡片
+  // 知识库、笔记本顶上的图版，和“我的偏好”页：先存几条记录，走几页，再截图；点一条柱、一个点，看筛选和卡片
   async pageplates(p) {
     await p.tab("notebook"); await p.sleep(800);
     await p.eval(`(async () => { for (const [k, t] of [["plan", "EWMA 图在自相关下的比较"], ["paper", "自相关过程的残差控制图"], ["paper", "变点检测综述"], ["log", "校准三张图"], ["log", "偏移扫描"], ["note", "第二节笔记"], ["task", "补一组 φ = 0.8 的模拟"]]) {

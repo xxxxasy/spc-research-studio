@@ -1,4 +1,4 @@
-"""期刊图版：过程 / 故障代号的中文名、三页顶上的图版、英文界面第二张对照表（在 node 里跑真的前端代码）。"""
+"""期刊图版：过程 / 故障代号的中文名、两页顶上的图版、英文界面第二张对照表（在 node 里跑真的前端代码）。"""
 import json
 import shutil
 import subprocess
@@ -54,7 +54,7 @@ c.box.find(n => n.tagName === "CIRCLE")[1].on.click(ev); c.box.find(n => n.tagNa
 const kinds = [{ k: "plan", t: "研究方案" }, { k: "task", t: "待办" }], st = [{ name: "研究设计", progress: 0 }];
 c = run(c => c.PP.notebook(c.box, { project: { stages: st }, entries: [] }, kinds)); res.nbEmpty = [heads(c)[0], figs(c)];
 const w = vm.runInContext("PP.weeks([{ kind: 'plan', created: '2026-12-22 10:00' }, { kind: 'task', created: '2026-12-01 09:00' }, { kind: 'task', created: '2025-01-01 09:00' }], [{ k: 'plan', t: 'p' }, { k: 'task', t: 't' }], new Date(2026, 11, 24)).total", c); res.weeks = w;
-c = run(c => c.PP.profile(c.box, { sequences: [{ from: "data", to: "cc", count: 3 }], params: [{}] }, {}, { params: "常用参数", sequences: "常用操作顺序" })); res.pf = [heads(c)[0], figs(c)];
+res.pf = typeof vm.runInContext("PP.profile", c);
 console.log(JSON.stringify(res));""")
         self.assertEqual(out["kbEmpty"][1], 0)
         self.assertEqual(out["kb"], ["2 篇文献，2020 年；讲得最多的是 EWMA（2 篇）", 2, 2])      # 排除的卡片不算
@@ -62,7 +62,7 @@ console.log(JSON.stringify(res));""")
         self.assertEqual(out["stopped"], 2)      # 点图里的一项不会顺带把整张图放大
         self.assertEqual(out["nbEmpty"], ["笔记本还是空的：先写一份研究方案", 0])
         self.assertEqual(out["weeks"], 2)        # 只算近 12 周
-        self.assertEqual(out["pf"], ["你最常从“data”去“cc”（3 次）；档案里记着 1 条你的习惯", 2])
+        self.assertEqual(out["pf"], "undefined")      # “我的偏好”页不再拿用户自己的使用次数开头
 
     def test_second_table_translates_whole_sentences_only(self):
         out = self.run_js("""

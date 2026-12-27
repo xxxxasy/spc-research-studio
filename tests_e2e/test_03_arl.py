@@ -1,11 +1,11 @@
-"""主流程 c：仿真比较（ARL 实验）。
+"""主流程 c：仿真比较（仿真实验）。
 
-“单条路径与 ARL”分页：预设“独立正态 · 均值小偏移”（Shewhart、EWMA λ=0.1、CUSUM k=0.5 三张图），
+“单条路径与 ARL”页：预设“独立正态 · 均值小偏移”（Shewhart、EWMA λ=0.1、CUSUM k=0.5 三张图），
 目标 ARL₀ = 370，运行蒙特卡洛 → 结果表里每张图的验证 ARL₀ 在通过带内、状态“达标”；
 控制限 h 和文献值对照：Shewhart 3σ 的 ARL₀ = 1/(2Φ(−3)) ≈ 370.4；EWMA λ=0.1 稳态限 L ≈ 2.70
 （Lucas & Saccucci 1990）；CUSUM k=0.5 在 ARL₀≈370 时 h ≈ 4.77（Montgomery 第 9 章；Siegmund 近似）；
 Shewhart 的验证 ARL₀ 还和按显示的 h 精确算的 1/(2Φ(−h)) 对照（差不超过 4 倍蒙特卡洛标准误）。
-“ARL₀ 校准与偏移扫描”分页：一键校准并扫描 → 校准表全部“通过”、ARL 曲线图画出来。
+“校准与偏移扫描”页：一键校准并扫描 → 校准表全部“通过”、ARL 曲线图画出来。
 """
 from __future__ import annotations
 
@@ -77,8 +77,8 @@ def test_arl_compare_same_arl0(ui):
     if sh and ew:
         ui.check(ew[0] < sh[0], f"δ=0.5 时 EWMA 的 CED（{ew[0]}）应明显小于 Shewhart（{sh[0]}）")
 
-    # 偏移扫描分页：同一套设置，一键校准并扫描
-    arl_subpage(ui, "ARL₀ 校准与偏移扫描", "ARL₀ calibration & shift sweep")
+    # 偏移扫描页：同一套设置，一键校准并扫描
+    arl_subpage(ui, "ARL₀ 校准与偏移扫描", "Calibration & shift sweep")
     t = tab(ui)
     fill(t.get_by_label("目标 ARL₀（单变量 370、多元 200）"), "370")
     run = t.get_by_role("button", name="一键校准并扫描", exact=True)

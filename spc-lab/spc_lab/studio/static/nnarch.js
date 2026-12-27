@@ -752,7 +752,7 @@ function nnRenderResult() {
   }
   const acts = el("div", { class: "nn-btns" });
   const toSim = el("button", { class: "btn-small" }, T("送到模拟页比较"));
-  toSim.title = T("在“模拟与 ARL”页加一行这个网络控制图，可和 EWMA、MEWMA 等放在一起比较 ARL");
+  toSim.title = T("在“单条路径与 ARL”页加一行这个网络控制图，可和 EWMA、MEWMA 等放在一起比较 ARL");
   toSim.onclick = () => nnToSim(r.chart_spec);
   const cp = el("button", { class: "btn-small" }, T("复制控制图设置"));
   cp.onclick = async () => {
@@ -764,7 +764,7 @@ function nnRenderResult() {
 }
 function nnMsgTo(id, text, cls) { const m = $(id); if (m) { m.className = "msg " + (cls || ""); m.textContent = text; } }
 async function nnToSim(spec) {
-  if (typeof chartRow !== "function" || !$("charts")) { nnMsgTo("nnTrainMsg", T("找不到“模拟与 ARL”页。"), "err"); return; }
+  if (typeof chartRow !== "function" || !$("charts")) { nnMsgTo("nnTrainMsg", T("找不到“单条路径与 ARL”页。"), "err"); return; }
   try {
     if (typeof METHODS !== "undefined" && !METHODS.some(m => m.key === "nn_custom")) METHODS = (await getJSON("/api/methods")).methods;
   } catch (e) { /* 下拉框里没有时照样加一行，用户可自己选 */ }

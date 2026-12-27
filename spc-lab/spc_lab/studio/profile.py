@@ -1,18 +1,19 @@
-"""研究档案（长期记忆）：保存在你电脑上的一份可查看、可修改、可删除的 JSON 文件。
+"""“我的偏好”页的数据：保存在你电脑上的一份可查看、可修改、可删除的 JSON 文件。
 
 控制台不重新训练任何模型，而是把你常用的做法记下来，用来预填默认值和给出“推荐下一步”：
 
 - 常用参数（目标 ARL₀ 单变量 / 多元、容差、偏移网格、重复次数、随机种子习惯）；
 - 常用故障场景和过程设定；
 - 自定义统计量（指向“方法论”页保存过的统计量编号；统计量本身仍由 method_api 管理）；
-- 写作风格与术语偏好（自由文字 + 术语替换）；
+- 写作偏好（自由文字 + 术语替换）；
 - 我改过的解读（原文 → 改后，最多保留 MAX_EDITS 条，超出时丢掉最早的）；
 - 常用操作顺序（由网页发来的页面访问序列汇总成“从哪页到哪页”的次数，导出每页最常去的 3 个下一页）。
 
 每一条都带来源：“我填写的”或“自动记录的”，都可以单独删除；也可以整体清空、导出、导入。
 文件位置：$SPC_LAB_HOME/profile.json（缺省 ~/.spc-lab/profile.json），原子写入、权限 600、总大小有上限。
-自动记录页面访问可以关掉（档案里的 recording 开关，默认打开）。档案只在本机，不会自动发给任何服务；
-只有你用自己的密钥使用 AI（AI 助手对话、问 AI、AI 解读、AI 润色报告）时，“写作风格与术语偏好”一节
+自动记录页面顺序默认关闭，用户在页面上勾选后才记。选择存在 record_pages 里；旧版本默认写进文件的
+"recording": true 不算用户的选择，读的时候不看它（以前记下的次数照样保留）。偏好只在本机，不会自动发给任何服务；
+只有你用自己的密钥使用 AI（AI 助手对话、问 AI、AI 解读、AI 润色报告）时，“写作偏好”一节
 （最多约 600 字，见 style_prompt）会附在发给你自己配置的 AI 接口的请求里。
 """
 from __future__ import annotations
@@ -35,7 +36,7 @@ SRC_MANUAL = "我填写的"
 SRC_AUTO = "自动记录的"
 SOURCES = (SRC_MANUAL, SRC_AUTO)
 
-MAX_FILE_BYTES = 256 * 1024          # 整个档案文件的上限
+MAX_FILE_BYTES = 256 * 1024          # 整个偏好文件的上限
 MAX_IMPORT_BYTES = 512 * 1024        # 导入时接受的原始 JSON 上限（清理后仍要小于 MAX_FILE_BYTES）
 MAX_TEXT = 2000                      # 一般文字字段
 MAX_SHORT = 120                      # 标题、术语等短字段
@@ -46,8 +47,8 @@ MAX_VISITS_PER_CALL = 200
 TOP_NEXT = 3
 SECTION_CAPS = {"params": 20, "scenarios": 30, "custom_stats": 60, "style": 60, "edits": MAX_EDITS,
                 "sequences": MAX_TRANSITIONS}
-SECTION_TITLES = {"params": "常用参数", "scenarios": "常用故障场景和过程设定", "custom_stats": "自定义统计量",
-                  "style": "写作风格与术语偏好", "edits": "我改过的解读", "sequences": "常用操作顺序"}
+SECTION_TITLES = {"params": "常用参数", "scenarios": "场景", "custom_stats": "自定义统计量",
+                  "style": "写作偏好", "edits": "改过的解读", "sequences": "页面顺序记录"}
 SECTIONS = tuple(SECTION_TITLES)
 
 # 常用参数：键 → (说明, 类型, 下限, 上限)
@@ -76,7 +77,7 @@ def profile_file() -> Path:
 
 
 def _empty() -> Dict[str, Any]:
-    return {"version": VERSION, "recording": True, "updated": "", **{s: [] for s in SECTIONS}}
+    return {"version": VERSION, "recording": False, "updated": "", **{s: [] for s in SECTIONS}}
 
 
 def _now() -> str:
@@ -113,7 +114,7 @@ def _write(p: Dict[str, Any]) -> None:
     p["updated"] = _now()
     text = _dump(p)
     if len(text.encode("utf-8")) > MAX_FILE_BYTES:
-        raise InputError(f"研究档案超过 {MAX_FILE_BYTES // 1024} KB 的上限，请先删掉一些条目（例如很长的解读或场景）")
+        raise InputError(f"“我的偏好”超过 {MAX_FILE_BYTES // 1024} KB 的上限，请先删掉一些条目（例如很长的解读或场景）")
     f = profile_file()
     f.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     securestore.write_text(f, text)   # 先写临时文件再替换（权限 600）；登录并加密时写成密文
@@ -228,16 +229,19 @@ def _clean_item(section: str, item: Any, source: str) -> Dict[str, Any]:
             raise InputError("操作顺序里的页面名不对")
         out.update(**{"from": frm, "to": to}, count=_num(item.get("count", 1), int, 1, 10 ** 9, "次数"))
     else:
-        raise InputError("不认识的档案分区")
+        raise InputError("不认识的偏好分类")
     return out
 
 
 def _sanitize(data: Any) -> Dict[str, Any]:
-    """把读到或导入的档案清理成合法格式：丢掉不认识的字段和坏条目，按上限截断。"""
+    """把读到或导入的偏好清理成合法格式：丢掉不认识的字段和坏条目，按上限截断。"""
     if not isinstance(data, dict):
-        raise InputError("研究档案须为 JSON 对象")
+        raise InputError("“我的偏好”须为 JSON 对象")
     p = _empty()
-    p["recording"] = bool(data.get("recording", True))
+    # 只认用户自己勾选过的 record_pages；旧文件里的 "recording": true 是以前的默认值，不当作用户的选择
+    if isinstance(data.get("record_pages"), bool):
+        p["record_pages"] = data["record_pages"]
+    p["recording"] = p.get("record_pages") is True
     p["updated"] = _text(data.get("updated"), 30, False)
     for s in SECTIONS:
         items = data.get(s)
@@ -281,15 +285,15 @@ MAX_STYLE_PROMPT = 600
 
 
 def style_prompt(max_chars: int = MAX_STYLE_PROMPT, p: Optional[Dict[str, Any]] = None) -> str:
-    """把“写作风格与术语偏好”整理成一段短文字（写作说明 + “原来的说法 → 我想用的说法”），最多 max_chars 字。
+    """把“写作偏好”整理成一段短文字（写作说明 + “原来的说法 → 我想用的说法”），最多 max_chars 字。
 
-    档案为空、没有写作风格条目或读不到文件时返回空字符串。只读，不改档案。
+    偏好为空、没有写作偏好或读不到文件时返回空字符串。只读，不改偏好。
     """
     if p is None:
         try:
             with _LOCK:
                 p = _load()
-        except Exception:   # 读档案出任何问题都不影响 AI 功能
+        except Exception:   # 读偏好出任何问题都不影响 AI 功能
             return ""
     items = p.get("style") or []
     notes = [" ".join(str(it.get("text") or "").split()) for it in items if it.get("kind") == "note"]
@@ -339,10 +343,10 @@ def _precision(reps: int) -> str:
 
 
 def defaults_for(page: str, p: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-    """某一页可以用档案预填的字段：{page, fields: {元素 id: 值}, target: {uni, multi, ids}}。
+    """某一页可以用偏好预填的字段：{page, fields: {元素 id: 值}, target: {uni, multi, ids}}。
 
     目标 ARL₀ 要看变量个数（单变量 / 多元），所以单独放在 target 里，由网页按当前维数挑一个；
-    其他字段直接按元素 id 给值。档案里没有相应参数时对应字段不出现。
+    其他字段直接按元素 id 给值。偏好里没有相应参数时对应字段不出现。
     """
     page = str(page or "")
     if p is None:
@@ -396,7 +400,7 @@ def _available_methods() -> List[Dict[str, Any]]:
         from . import method_api
         return [{"id": m.get("id"), "name": m.get("name"), "kind": m.get("kind"), "dim": m.get("dim")}
                 for m in method_api.list_api({}).get("methods", [])]
-    except Exception:   # 方法论模块不可用时不影响档案
+    except Exception:   # 方法论模块不可用时不影响偏好
         return []
 
 
@@ -410,7 +414,7 @@ def _view(p: Dict[str, Any]) -> Dict[str, Any]:
 
 # ====================================================================== 接口
 def get_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
-    """POST /api/profile/get → 档案全文、每页常去的下一页、可链接的自定义统计量。"""
+    """POST /api/profile/get → 偏好全文、每页常去的下一页、可链接的自定义统计量。"""
     with _LOCK:
         return _view(_load())
 
@@ -418,7 +422,7 @@ def get_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
 def save_api(req: Dict[str, Any]) -> Dict[str, Any]:
     """POST /api/profile/save
 
-    - {"recording": true/false}：打开或关闭自动记录；
+    - {"recording": true/false}：用户打开或关闭自动记录（存成 record_pages，下次打开仍然有效）；
     - {"section": 分区, "item": {...}, "id": 可选}：新增一条，给 id 则改写那一条；
       常用参数可以一次给多个：{"section": "params", "values": {键: 值, ...}}；
     - "auto": true 表示这条是自动记录的（默认算“我填写的”）。
@@ -426,12 +430,12 @@ def save_api(req: Dict[str, Any]) -> Dict[str, Any]:
     with _LOCK:
         p = _load()
         if "recording" in req and "section" not in req:
-            p["recording"] = bool(req["recording"])
+            p["recording"] = p["record_pages"] = bool(req["recording"])
             _write(p)
             return _view(p)
         section = req.get("section")
         if section not in SECTIONS:
-            raise InputError("不认识的档案分区")
+            raise InputError("不认识的偏好分类")
         source = SRC_AUTO if req.get("auto") else SRC_MANUAL
         if section == "params" and isinstance(req.get("values"), dict):
             vals = req["values"]
@@ -460,7 +464,7 @@ def save_api(req: Dict[str, Any]) -> Dict[str, Any]:
                 if section == "params":
                     p[section] = [it for it in p[section] if it["key"] != c["key"]]
                 if section == "custom_stats" and any(it["method_id"] == c["method_id"] for it in p[section]):
-                    raise InputError("这个统计量已经在档案里了")
+                    raise InputError("这个统计量已经在偏好里了")
                 p[section].append(c)
         _dedupe(p, section)
         p[section] = p[section][-SECTION_CAPS[section]:]
@@ -472,7 +476,7 @@ def delete_item_api(req: Dict[str, Any]) -> Dict[str, Any]:
     """POST /api/profile/delete_item {section, id}"""
     section = req.get("section")
     if section not in SECTIONS:
-        raise InputError("不认识的档案分区")
+        raise InputError("不认识的偏好分类")
     with _LOCK:
         p = _load()
         before = len(p[section])
@@ -484,21 +488,19 @@ def delete_item_api(req: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def clear_api(req: Dict[str, Any]) -> Dict[str, Any]:
-    """POST /api/profile/clear {confirm: true, section: 可选}：清空整个档案或某一分区（不改自动记录开关）。"""
+    """POST /api/profile/clear {confirm: true, section: 可选}：清空全部偏好或某一类。全部清空时文件也删掉，自动记录回到默认（关闭）。"""
     if req.get("confirm") is not True:
-        raise InputError("清空档案需要确认")
+        raise InputError("清空偏好需要确认")
     section = req.get("section")
     with _LOCK:
         p = _load()
         if section:
             if section not in SECTIONS:
-                raise InputError("不认识的档案分区")
+                raise InputError("不认识的偏好分类")
             p[section] = []
             _write(p)
         else:
-            keep = p["recording"]
             p = _empty()
-            p["recording"] = keep
             try:
                 profile_file().unlink()
             except FileNotFoundError:
@@ -551,27 +553,31 @@ def export_api(req: Dict[str, Any] = None) -> Dict[str, Any]:
     with _LOCK:
         p = _load()
     out = copy.deepcopy(p)
+    out.pop("record_pages", None)   # 开关是这台电脑上的选择，不随文件带走
     out["exported"] = _now()
     out["kind"] = "spc-lab-research-profile"
     return {"profile": out, "filename": "spc-research-profile.json", "text": _dump(out)}
 
 
 def import_api(req: Dict[str, Any]) -> Dict[str, Any]:
-    """POST /api/profile/import {profile: {...} 或 text: "...", mode: "replace" | "merge"}"""
+    """POST /api/profile/import {profile: {...} 或 text: "...", mode: "replace" | "merge"}
+
+    旧版本导出的文件也能导入。自动记录的开关不跟着文件变，保持这台电脑上现在的选择。
+    """
     data = req.get("profile")
     if data is None and isinstance(req.get("text"), str):
         if len(req["text"].encode("utf-8")) > MAX_IMPORT_BYTES:
-            raise InputError("文件太大，不像是研究档案")
+            raise InputError("文件太大，不像是偏好文件")
         try:
             data = json.loads(req["text"])
         except ValueError:
             raise InputError("文件不是有效的 JSON") from None
     if not isinstance(data, dict):
-        raise InputError("请选择导出的研究档案文件（JSON）")
+        raise InputError("请选择导出的偏好文件（JSON）")
     if len(json.dumps(data, ensure_ascii=False)) > MAX_IMPORT_BYTES:
-        raise InputError("文件太大，不像是研究档案")
+        raise InputError("文件太大，不像是偏好文件")
     if not any(isinstance(data.get(s), list) for s in SECTIONS) and "recording" not in data:
-        raise InputError("这个文件里没有研究档案的内容")
+        raise InputError("这个文件里没有“我的偏好”的内容")
     new = _sanitize(data)
     mode = req.get("mode", "replace")
     if mode not in ("replace", "merge"):
@@ -596,6 +602,11 @@ def import_api(req: Dict[str, Any]) -> Dict[str, Any]:
                 p[s] = p[s][-SECTION_CAPS[s]:]
         else:
             p = new
+            p.pop("record_pages", None)
+            cur = _load()
+            if "record_pages" in cur:
+                p["record_pages"] = cur["record_pages"]
+            p["recording"] = cur["recording"]
         _write(p)
         return {**_view(p), "imported": {s: len(new[s]) for s in SECTIONS}}
 
@@ -622,5 +633,5 @@ ROUTES = {
     "/api/profile/import": import_api,
     "/api/profile/defaults": defaults_api,
 }
-# 导入的档案可能超过默认 64 KB 请求上限：server.py 可把这些并入 BIG_BODY
+# 导入的偏好可能超过默认 64 KB 请求上限：server.py 可把这些并入 BIG_BODY
 BIG_BODY = {"/api/profile/import": MAX_IMPORT_BYTES + 64 * 1024, "/api/profile/save": 128 * 1024}

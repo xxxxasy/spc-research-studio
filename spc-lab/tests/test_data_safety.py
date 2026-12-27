@@ -129,7 +129,7 @@ mk("select", "simProc", ["own", "simpage"], "own"); mk("select", "simFault", ["n
 ["simFaultBox", "simTauBox", "simDsSettings", "simDsMsg", "dsPreview", "tfPanel", "tfCols"].forEach(i => mk("div", i));
 mk("button", "simDs"); const im = mk("div", "impMsg"); const wrap = el("div"); wrap.append(im); document.body.append(wrap);
 global.base = () => ({ process: { model: "ar1", phi: 0.7, dim: 1 } });
-global.faultBase = () => ({ type: "mean_shift", tau: 50 });            // “模拟与 ARL”页设了故障
+global.faultBase = () => ({ type: "mean_shift", tau: 50 });            // “单条路径与 ARL”页设了故障
 const sent = [];
 reply({ "/api/data/simulate": (b) => { sent.push(b); return { settings: { fault_free: b.fault.type === "none", process_zh: "P", fault_zh: b.fault.type === "none" ? "无故障（全程在控）" : "均值阶跃偏移", other_zh: "O" },
           dataset: { id: "d9", name: b.name || "x" }, datasets: [] }; },

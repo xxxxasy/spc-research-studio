@@ -436,7 +436,7 @@ def test_nn_train_export(ui, rows):
         ui.page.wait_for_timeout(2500)
         page_now = ui.page.locator("main > section.tab:not(.hidden)").get_attribute("id")
         vals = ui.page.evaluate("() => [...document.querySelectorAll('#charts select')].map(s => s.value)")
-        rows.rec("F0428", "训练完点“送到模拟页比较”", "跳到“模拟与 ARL”页，图列表里多一行神经网络控制图（nn_custom）", f"当前页 {page_now}；图列表 {vals[:12]}",
+        rows.rec("F0428", "训练完点“送到模拟页比较”", "跳到“单条路径与 ARL”页，图列表里多一行神经网络控制图（nn_custom）", f"当前页 {page_now}；图列表 {vals[:12]}",
                  page_now == "tab-sim" and any("nn" in str(v) for v in vals), ui.shot("送到模拟页"))
     rows.skip("H070", "带故障标签的数据里选自定义神经网络比较", "在“多图对比与故障定位”页（不是本组的页面），主流程用例 test_04 覆盖")
 

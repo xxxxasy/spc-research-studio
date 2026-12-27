@@ -67,16 +67,11 @@ class PanelAuditStaticTests(unittest.TestCase):
             ok = re.match(r"<h[234]\b", first) or re.match(r'<div id="\w+Out"', first)
             self.assertTrue(ok, f"这个面板没有标题行，也不是结果区：{first}")
 
-    # 不需要折叠的工作区面板：研究档案页顶部的一行开关（很短，不是结果）
-    NO_HEADING_OK = {("profile.js", "top")}
-
     def test_js_built_panels_have_heading_or_out(self):
         for f in ("causal.js", "method.js", "knowledge.js", "repro.js", "sweep.js", "profile.js"):
             js = read(f)
             for m in re.finditer(r'const (\w+) = el\("div", \{ class: "panel[^"]*"', js):
                 var, rest = m.group(1), js[m.end():m.end() + 400]
-                if (f, var) in self.NO_HEADING_OK:
-                    continue
                 ok = re.search(rf'{var}\.append\(el\("h[234]"', rest) or re.search(rf'{var}\.append\(el\("div", \{{ id: "\w+Out"', rest)
                 self.assertTrue(ok, f"{f} 里的面板 {var} 没有标题行")
 

@@ -30,8 +30,8 @@ const TOUR_STEPS = [
     zh: ["3 仿真实验", "不用真实数据：设定过程和故障，生成模拟数据，把各控制图校准到同一个 ARL₀ 后比较发现故障的速度。"],
     en: ["3 Simulation Experiments", "No real data needed: set a process and a fault, simulate, calibrate every chart to the same ARL₀ and compare how fast each detects the fault."] },
   { page: "sim", target: ["#pathOut", "#runPath"], before: () => tourRunPath(),
-    zh: ["示例：一条带故障的模拟序列", "看故障从哪一点开始、每张图在哪一点报警。“ARL₀ 校准与偏移扫描”页用蒙特卡洛做正式比较，固定随机种子就能完全复现。"],
-    en: ["Example: one simulated series with a fault", "See where the fault starts and where each chart signals. The ARL₀ calibration & shift sweep page makes the formal Monte Carlo comparison; a fixed seed makes it reproducible."] },
+    zh: ["示例：一条带故障的模拟序列", "看故障从哪一点开始、每张图在哪一点报警。“校准与偏移扫描”页用蒙特卡洛做正式比较，固定随机种子就能完全复现。"],
+    en: ["Example: one simulated series with a fault", "See where the fault starts and where each chart signals. The Calibration & shift sweep page makes the formal Monte Carlo comparison; a fixed seed makes it reproducible."] },
   { page: "analysis", mod: "empirical", target: [".navmod.mod-empirical"],
     zh: ["4 案例应用", "把方法用在真实数据上：正态性和过程能力、多元监控与测量系统、可解释报警（从哪行开始、哪个变量、像哪类旧故障）和预测。"],
     en: ["4 Case Studies", "Apply the methods to real data: normality and capability, multivariate monitoring and measurement systems, explainable alarms (where it began, which variable, which past fault) and forecasting."] },
@@ -74,10 +74,11 @@ async function tourEnsureSample() {
   try { if (typeof loadSampleData === "function") await loadSampleData({ match: TOUR_SAMPLE }); } catch (e) { console.warn(e); }
   return tourShaft();
 }
-async function tourRunCc() {
+// again = 真：已经有别的图也重画（首页“先用示例画一张图”用，点了就该看到示例的图）
+async function tourRunCc(again) {
   const shaft = await tourEnsureSample();
   if (!shaft || !$("ccDs") || !$("ccRun")) return;
-  if (typeof CC !== "undefined" && CC.last && $("ccOut") && $("ccOut").querySelector("svg")) return;   // 已经有图了
+  if (!again && typeof CC !== "undefined" && CC.last && $("ccOut") && $("ccOut").querySelector("svg")) return;   // 已经有图了
   for (let k = 0; k < 20 && ![...$("ccDs").options].some(o => o.value === shaft.id); k++) await tourSleep(100);
   const fire = (id, v) => { const e = $(id); if (!e) return; e.value = v; e.dispatchEvent(new Event("change", { bubbles: true })); };
   fire("ccDs", shaft.id);

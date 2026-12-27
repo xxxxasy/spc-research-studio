@@ -422,15 +422,9 @@ const PAGE_ICONS = { home: "home", now: "chart", data: "table", causal: "causal"
 const moduleOf = (page) => MODULES.find(m => m.pages.includes(page));
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", now: "当前项目", sim: "ARL 实验 · 单条路径与 ARL", sweep: "ARL 实验 · ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "ARL 实验 · 多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法设计（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "研究档案", knowledge: "文献知识库", project: "导出项目", guide: "使用指南", cases: "真实数据集与案例分析", nn: "神经网络结构（深度学习控制图）", explain: "可解释性设计" };
+const PAGE_TITLES = { home: "首页", now: "当前项目", sim: "单条路径与 ARL", sweep: "校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法设计（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "我的偏好", knowledge: "文献知识库", project: "导出项目", guide: "使用指南", cases: "真实数据集与案例分析", nn: "神经网络结构（深度学习控制图）", explain: "可解释性设计" };
 const pageShownOnce = {};
 const NAV_BUTTONS = ".sidebar button[data-tab]";
-// 三个 ARL 页面（单条路径与 ARL、校准与扫描、多图对比）合并成侧栏里的一个“ARL 实验”入口：
-// 旧的页面编号（#sweep、#cmp、goPage("sweep")）照常可用，打开的是 ARL 实验页里对应的分页（见 help.js 的 arlTabsInit）
-const ARL_PAGES = ["sim", "sweep", "cmp"];
-const NAV_ALIAS = { sweep: "sim", cmp: "sim" };
-const ARL_LAST_KEY = "spc-arl-last";
-function arlLastPage() { const p = lsGet(ARL_LAST_KEY, "sim"); return ARL_PAGES.includes(p) ? p : "sim"; }
 // 顶栏：当前页名放不下时，先缩前面的“SPC 科研控制台”；还放不下，右侧有图标的按钮只留图标（tb-compact）；再放不下，页名折成两行（tb-wrap）。放不全时悬停看全名
 let _tbFitRaf = 0;
 function fitTopbar() {
@@ -453,15 +447,13 @@ if (typeof document.addEventListener === "function" && typeof MutationObserver =
   queueFitTopbar();
 });
 function showTab(name) {
-  const nav = NAV_ALIAS[name] || name;
-  if (ARL_PAGES.includes(name)) lsSet(ARL_LAST_KEY, name);
-  document.querySelectorAll(NAV_BUTTONS).forEach(b => b.classList.toggle("on", b.dataset.tab === nav));
+  document.querySelectorAll(NAV_BUTTONS).forEach(b => b.classList.toggle("on", b.dataset.tab === name));
   document.querySelectorAll("section.tab").forEach(s => s.classList.toggle("hidden", s.id !== "tab-" + name));
   const c = $("crumb"); if (c) c.textContent = PAGE_TITLES[name] || name;
   navMark(name);
   rememberPage(name);
   const first = !pageShownOnce[name]; pageShownOnce[name] = true;
-  document.dispatchEvent(new CustomEvent("pageshown", { detail: { name, first, nav } }));
+  document.dispatchEvent(new CustomEvent("pageshown", { detail: { name, first } }));
   window.scrollTo(0, 0);
 }
 // 模块改名后，模块名本身（#export）和英文叫法也能当网址用；旧的页面编号一个没变，照常可用
@@ -471,12 +463,10 @@ function initTabs() {
   fillIcons();
   navInit();
   nextInit();
-  // “ARL 实验”入口回到上次用的分页
-  document.querySelectorAll(NAV_BUTTONS).forEach(b => b.onclick = () => goPage(b.dataset.tab === "sim" ? arlLastPage() : b.dataset.tab));
+  document.querySelectorAll(NAV_BUTTONS).forEach(b => b.onclick = () => goPage(b.dataset.tab));
   document.querySelectorAll("[data-goto]").forEach(b => b.addEventListener("click", () => goPage(b.dataset.goto)));
   let want = (location.hash || "").slice(1);
   if (want === "repro") want = "method";   // 旧的“论文复现”页已并入方法设计页顶部的统一上传
-  if (want === "arl") want = arlLastPage();
   if (PAGE_ALIASES[want]) want = PAGE_ALIASES[want];
   showTab(document.getElementById("tab-" + want) ? want : "home");
 }
@@ -621,7 +611,7 @@ const NEXT_STEPS = {
     { t: "在研究笔记本里记下文献", why: "引言只引用笔记本里的文献卡片，先把要引的文献放进去。", go: "notebook" },
   ],
   profile: [
-    { t: "按习惯参数做一次 ARL 扫描", why: "扫描页会自动填入档案里保存的目标 ARL₀ 和偏移网格。", go: "sweep" },
+    { t: "按习惯参数做一次 ARL 扫描", why: "扫描页会自动填入你存的目标 ARL₀ 和偏移网格。", go: "sweep" },
     { t: "回到首页", why: "从五个模块里选下一步。", go: "home" },
   ],
   report: [

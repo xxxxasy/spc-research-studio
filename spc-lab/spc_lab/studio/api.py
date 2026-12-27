@@ -803,7 +803,7 @@ def describe_generation(process, fault, length: int, seed: int, mean: float, sd:
 
 
 def data_simulate(req: Dict[str, Any]) -> Dict[str, Any]:
-    """数据页的通用生成器：按请求里明确给出的过程与故障生成一个数据集（不再悄悄沿用“模拟与 ARL”页的设置；
+    """数据页的通用生成器：按请求里明确给出的过程与故障生成一个数据集（不再悄悄沿用“单条路径与 ARL”页的设置；
     没给故障时就是无故障）。dry_run = true 时只返回将要使用的完整参数，供页面在生成前显示。"""
     process = parse_process(req.get("process", {}))
     fault = parse_fault(req.get("fault") or {"type": "none"}, process=process)

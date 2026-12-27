@@ -1,4 +1,4 @@
-"""英文界面逐页扫描：切到英文，逐页打开侧栏里的每一页（ARL 实验的三个分页分开算），展开主要的折叠区，
+"""英文界面逐页扫描：切到英文，逐页打开侧栏里的每一页（仿真实验三页分开算），展开主要的折叠区，
 能用内置示例数据很快算出结果的页就算一次，再收集看得见的文字、title / aria-label / placeholder 和下拉选项里还露着的中文。
 
 每页一个用例（名字里带页面编号），每页整页截图；扫到的全部文字写进 _out/feat4_i18n/<页面>.json，便于逐条修。
@@ -23,7 +23,7 @@ from typing import Dict, List
 import pytest
 
 from conftest import OUT
-from helpers import arl_subpage, select_by_text, tab
+from helpers import arl_subpage, select_by_text, side, tab
 
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLES_PY = ROOT / "spc-lab" / "spc_lab" / "studio" / "samples.py"
@@ -158,16 +158,11 @@ def classify(found: Dict[str, list]) -> Dict[str, list]:
 # ---------------------------------------------------------------------------- 逐页操作
 def _go(ui, key: str) -> None:
     if key in ("sim", "sweep", "cmp"):
-        name = {"sim": ("单条路径与 ARL", "Single path & ARL"), "sweep": ("ARL₀ 校准与偏移扫描", "ARL₀ calibration & shift sweep"),
-                "cmp": ("多图对比与故障定位", "Chart comparison & fault localization")}[key]
+        name = {"sim": ("单条路径与 ARL", "Single path & ARL"), "sweep": ("校准与偏移扫描", "Calibration & shift sweep"),
+                "cmp": ("多图对比与故障定位", "Multi-chart comparison & fault localization")}[key]
         arl_subpage(ui, *name)
     else:
-        # 侧栏里看得见的那个入口（工具箱的几页在侧栏下方另有一组按钮，导航里的同名按钮是藏起来的）
-        b = ui.page.locator(f'aside button[data-tab="{key}"]:visible')
-        if not b.count():
-            mod = ui.page.locator(f'#mainNav button[data-tab="{key}"]').locator("xpath=ancestor::div[contains(concat(' ', @class, ' '), ' navmod ')][1]")
-            mod.locator(".modhead").first.click()   # 模块收起着：先点模块标题展开
-        b.first.click()
+        assert side(ui, key) is not None, f"侧栏里没有 {key}"
     ui.page.wait_for_function(f"() => {{ const s = document.getElementById('tab-{key}'); return s && !s.classList.contains('hidden'); }}")
     ui.page.wait_for_load_state("networkidle")
     time.sleep(0.5)
@@ -246,9 +241,9 @@ PAGES = [
     ("07", "knowledge", "文献知识库 Literature knowledge base", None),
     ("08", "cc", "质量控制图 Control charts", lambda ui: (_pick(ui, "ccDs", "轴径|[Ss]haft"), _run(ui, "ccRun", 90))[1]),
     ("09", "opt", "优化设计 Optimal design", lambda ui: _run(ui, "optRun", 180)),
-    ("10", "sim", "ARL 实验·单条路径与 ARL", lambda ui: _run(ui, "runPath", 60)),
-    ("11", "sweep", "ARL 实验·ARL₀ 校准与偏移扫描（不跑：蒙特卡洛耗时长）", None),
-    ("12", "cmp", "ARL 实验·多图对比与故障定位", _cmp),
+    ("10", "sim", "单条路径与 ARL", lambda ui: _run(ui, "runPath", 60)),
+    ("11", "sweep", "校准与偏移扫描（不跑：蒙特卡洛耗时长）", None),
+    ("12", "cmp", "多图对比与故障定位", _cmp),
     ("13", "cases", "真实数据集 Real datasets", None),
     ("14", "analysis", "分析 Statistical analysis", lambda ui: (_pick(ui, "anDs", "轴径|[Ss]haft"), _run(ui, "anRun", 90))[1]),
     ("15", "msa", "多元与测量 Multivariate & MSA", _msa),
@@ -261,9 +256,10 @@ PAGES = [
     ("22", "flow", "一键流程 One-click workflow", lambda ui: _run(ui, "flowRun", 120)),
     ("23", "ai", "AI 助手 AI assistant", None),
     ("24", "notebook", "研究笔记本 Research notebook", None),
-    ("25", "profile", "研究档案 Research profile", None),
+    ("25", "profile", "我的偏好 My preferences", None),
     ("26", "help", "教程 Tutorials", None),
     ("27", "guide", "使用指南 User guide", None),
+    ("28", "now", "当前项目 Current project", None),
 ]
 
 

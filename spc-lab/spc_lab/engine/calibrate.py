@@ -319,7 +319,7 @@ def _tolerance_note(target, tolerance, se, sdrl, used, max_runs, within, budget_
 def pass_band(target: float, tolerance: float, se: Optional[float]) -> float:
     """在控核对的通过带：|ARL₀ − 目标| ≤ max(容差, 3·SE)，容差为 ARL 单位（偏移扫描传入 相对容差 × 目标）。
 
-    与“模拟与 ARL”页的判据（simulate.pass_band，max(5% × 目标, 3·SE)）是同一口径：容差是研究者想要的精度，
+    与“单条路径与 ARL”页的判据（simulate.pass_band，max(5% × 目标, 3·SE)）是同一口径：容差是研究者想要的精度，
     3·SE 是这次蒙特卡洛验证本身能分辨的精度；容差小于 3·SE 时，单凭点估计判"超出容差"只是在看随机误差，
     所以通过带取两者中较大者（SE 为验证与校准的合成标准误）。"""
     from .simulate import PASS_K_SE
@@ -535,7 +535,7 @@ def exact_known_h(process: ProcessSpec, chart: ChartSpec, target: float) -> Opti
 
 
 def t2_limit_basis(p: int, target: float, h: float) -> Dict[str, str]:
-    """模拟页（ARL 实验、多图对比、偏移扫描）里 Hotelling T² 控制限的口径说明。“报警解释”页（stats.alarm）
+    """模拟页（单条路径与 ARL、多图对比、偏移扫描）里 Hotelling T² 控制限的口径说明。“报警解释”页（stats.alarm）
     用参考数据估计参数、取第二阶段 F 分布限，同一 ARL₀ 下数值不同（例如 p = 8、ARL₀ = 200：这里 21.955，
     m = 400 行参考数据时那边 22.863）。两者都对，只是假设不同，所以两页都写明。"""
     return {"zh": f"Hotelling T² 的控制限 h = χ²_{p}(1 − 1/{target:g}) = {h:.5g}：参数已知口径（均值、协方差当作已知，"

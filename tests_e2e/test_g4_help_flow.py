@@ -21,37 +21,49 @@ from test_g4_ai import make_csv
 PH, PG, PF = "工具箱 › 教程", "工具箱 › 使用指南", "工具箱 › 一键流程"
 
 
+def open_row(ui, rid: str):
+    """教程页的一行（<details id=…>）：没展开就点标题展开，返回这一行"""
+    d = tab_body(ui).locator(f"#{rid}")
+    if not d.evaluate("e => e.open"):
+        d.locator("> summary").click()
+    expect(d).to_have_attribute("open", "")
+    return d
+
+
+def tutorial_ids(ui):
+    return ui.page.evaluate("() => TUTORIALS.zh.map(t => 'help-' + t.id)")
+
+
 def test_help_tutorials(ui, rec):
-    """教程页：目录按钮跳到对应教程、每个“打开……”按钮打开对应页面、各模块入门引导（上一步 / 下一步 / 完成 / 不再提示 / 重新开启）、常见问题"""
+    """教程页：一行一个，点开看步骤；每个“打开……”按钮打开对应页面；各模块入门引导（上一步 / 下一步 / 完成 / 不再提示 / 重新开启）、常见问题"""
     t = go(ui, "教程")
     body = t.locator("#helpBody")
     expect(body.locator(".helpcard").first).to_be_visible(timeout=10000)
 
-    def toc():
-        btns = body.locator(".helptoc button")
-        n = btns.count()
-        cards = body.locator(".helpcard[id^='help-']").filter(has_not=ui.page.locator("#help-guides")).count()
+    def rows():
+        ids = tutorial_ids(ui)
+        details = body.locator(".helprows > details")
+        opened = details.evaluate_all("ds => ds.filter(d => d.open).length")
+        ui.check(opened == 0, f"打开教程页时有 {opened} 行已经展开（应全部收起）")
+        ui.check(details.count() == len(ids) + 3, f"{details.count()} 行，应为 {len(ids)} 个教程加 3 行其他说明")
         bad = []
-        for i in range(n):
-            b = btns.nth(i)
-            label = b.inner_text().strip()
-            b.click()
-            ui.page.wait_for_timeout(700)
-            title = re.sub(r"^\d+\.\s*", "", label)
-            card = body.locator(".helpcard").filter(has=ui.page.get_by_role("heading", name=re.compile(re.escape(title)))).first
-            top = card.evaluate("e => e.getBoundingClientRect().top")
-            if not (-5 <= top <= 400):
-                bad.append(f"{label}（卡片顶在 {top:.0f}px）")
-        ui.check(not bad, "点目录后没滚到对应教程：" + "；".join(bad[:5]))
-        return f"{n} 个目录按钮，{cards} 张教程卡片"
-    rec.step(["F1038"], PH, "依次点教程页顶部目录里的每个按钮", "页面滚到对应教程卡片", toc)
+        for rid in ids:
+            d = open_row(ui, rid)
+            n = d.locator("ol.helpsteps > li").count()
+            if n < 4 or not d.locator("ol.helpsteps > li").first.is_visible():
+                bad.append(f"{rid} 展开后没看到步骤（{n} 步）")
+            d.locator("> summary").click()
+            if d.locator("ol.helpsteps > li").first.is_visible():
+                bad.append(f"{rid} 再点一下没有收起")
+        ui.check(not bad, "；".join(bad[:5]))
+        return f"{len(ids)} 个教程，{details.count()} 行，打开时全部收起"
+    rec.step(["F1038"], PH, "打开教程页，依次点每个教程的标题，再点一下", "打开时全部收起；点一下展开步骤，再点一下收起", rows)
 
     def open_buttons():
-        n = body.locator(".helpcard button.primary").count()
         bad, seen = [], []
-        for i in range(n):
+        for rid in tutorial_ids(ui):
             go(ui, "教程")
-            b = tab_body(ui).locator(".helpcard button.primary").nth(i)
+            b = open_row(ui, rid).locator("button.primary")
             label = b.inner_text().strip()
             m = re.match(r"^打开“(.+)”$", label)
             if not m:
@@ -70,13 +82,13 @@ def test_help_tutorials(ui, rec):
 
     def guides():
         go(ui, "教程")
-        card = tab_body(ui).locator("#help-guides")
+        card = open_row(ui, "help-guides")
         b = card.get_by_role("button", name="打开并演示引导")
         n = b.count()
         out = []
         for i in range(n):
             go(ui, "教程")
-            tab_body(ui).locator("#help-guides").get_by_role("button", name="打开并演示引导").nth(i).click()
+            open_row(ui, "help-guides").get_by_role("button", name="打开并演示引导").nth(i).click()
             cm = ui.page.get_by_role("region").filter(has=ui.page.locator(".coachtext"))
             expect(cm).to_be_visible(timeout=5000)
             steps = re.search(r"1 / (\d+)", cm.inner_text())
@@ -97,7 +109,7 @@ def test_help_tutorials(ui, rec):
 
     def dont_show():
         go(ui, "教程")
-        tab_body(ui).locator("#help-guides").get_by_role("button", name="打开并演示引导").first.click()
+        open_row(ui, "help-guides").get_by_role("button", name="打开并演示引导").first.click()
         cm = ui.page.get_by_role("region").filter(has=ui.page.locator(".coachtext"))
         expect(cm).to_be_visible(timeout=5000)
         cm.get_by_role("button", name="不再提示").click()
@@ -109,7 +121,7 @@ def test_help_tutorials(ui, rec):
         shown = ui.page.get_by_role("region").filter(has=ui.page.locator(".coachtext")).count()
         ui.check(shown == 0, "选了“不再提示”后打开模块页还是弹出了引导")
         go(ui, "教程")
-        tog = tab_body(ui).locator("#guideToggle")
+        tog = open_row(ui, "help-guides").locator("#guideToggle")
         ui.note(f"选了不再提示后，教程页按钮写的是“{tog.inner_text()}”")
         tog.click()
         expect(tog).to_contain_text("引导会再次弹出")
@@ -124,12 +136,12 @@ def test_help_tutorials(ui, rec):
 
     def faq():
         go(ui, "教程")
-        txt = tab_body(ui).locator(".helpfaq").inner_text()
+        txt = open_row(ui, "help-faq").locator(".helpfaq").inner_text()
         ui.check("不要自己在浏览器里输入 127.0.0.1" in txt or "127.0.0.1" not in txt, "常见问题让用户自己在浏览器里打开 127.0.0.1:8765")
         ui.check("我的数据集" in txt, "常见问题没有说明“我的数据集”会保存")
         ui.check("关掉就没了" not in txt, "常见问题还写着“关掉就没了”，和“我的数据集”自动保存矛盾")
         return txt[:200]
-    rec.step(["H301"], PH, "读教程页底部的“常见问题”", "不让用户手动输入 127.0.0.1:8765；写明存进“我的数据集”的数据下次还在；没有“关掉就没了”", faq)
+    rec.step(["H301"], PH, "点开教程页底部的“常见问题”", "不让用户手动输入 127.0.0.1:8765；写明存进“我的数据集”的数据下次还在；没有“关掉就没了”", faq)
 
 
 def tab_body(ui):
@@ -137,9 +149,80 @@ def tab_body(ui):
 
 
 def test_user_guide(ui, rec):
-    """使用指南页：目录、筛选标题、点目录跳到章节"""
+    """使用指南页：选一件事看步骤、按钮打开页面、搜索、完整手册（目录、筛选标题、点目录跳到章节）"""
     t = go(ui, "使用指南")
     box = t.locator("#guideBox")
+    items = box.locator(".gt-item[data-task]")
+    detail = box.locator("#guideDetail")
+
+    def tasks():
+        expect(items.first).to_be_visible(timeout=10000)
+        n = items.count()
+        ui.check(12 <= n <= 16, f"列表里有 {n} 件事")
+        ui.check(items.first.get_attribute("aria-current") == "true", "第一件事没有默认选中")
+        bad = []
+        for i in range(n):
+            b = items.nth(i)
+            name = b.inner_text().strip()
+            b.click()
+            title = detail.locator(".gt-title").inner_text().strip()
+            steps = detail.locator(".gt-steps > li").count()
+            if title != name or not 3 <= steps <= 6:
+                bad.append(f"点“{name}”，右边是“{title}”，{steps} 步")
+        ui.check(not bad, "；".join(bad[:5]))
+        over = ui.page.evaluate("() => document.documentElement.scrollWidth - innerWidth")
+        ui.check(over <= 1, f"页面左右多出 {over}px")
+        return f"{n} 件事"
+    rec.step(["F1040"], PG, "使用指南页：依次点左边每一件事", "默认选中第一件；右边显示那件事的标题和 3–6 步", tasks)
+
+    def open_pages():
+        ids = items.evaluate_all("bs => bs.map(b => b.dataset.task)")
+        bad, seen = [], []
+        for tid in ids:
+            go(ui, "使用指南")
+            box.locator(f".gt-item[data-task={tid}]").click()
+            want = ui.page.evaluate("id => { const t = guideTask(GUIDE_TASKS.find(x => x.id === id), false); return t.act === 'lock' ? 'profile' : t.page; }", tid)
+            box.locator("#guideGo").click()
+            try:
+                expect(ui.page.locator(f"#tab-{want}")).to_be_visible(timeout=15000)
+            except AssertionError:
+                bad.append(f"{tid} 没有打开 {want}")
+            seen.append(f"{tid}→{want}")
+        go(ui, "使用指南")
+        ui.check(not bad, "；".join(bad[:5]))
+        return "；".join(seen)
+    rec.step(["F1040"], PG, "依次选每一件事，点右边的主按钮", "打开对应的页面（“设置密码锁”打开“我的偏好”页）", open_pages)
+
+    def search():
+        q = box.get_by_role("searchbox", name="搜索")
+        q.fill("报警")
+        expect(box.locator(".gt-item.gt-head").first).to_be_visible(timeout=15000)   # 手册读完后才有标题
+        names = items.all_inner_texts()
+        ui.check("报警后找是哪个变量" in names and len(names) < 12, f"搜“报警”得到 {names}")
+        head = box.locator(".gt-item.gt-head").first
+        name = head.inner_text().strip()
+        head.click()
+        ui.page.wait_for_timeout(1200)
+        top = box.locator(".guide-h").filter(has_text=name).first.evaluate("e => e.getBoundingClientRect().top")
+        ui.check(-5 <= top <= 450, f"点手册标题“{name}”后，它在 {top:.0f}px（没滚到）")
+        box.get_by_role("button", name="返回", exact=True).click()
+        q.fill("没有这个zzz")
+        ui.check(box.locator(".gt-item").count() == 0 and box.locator(".gt-none").is_visible(), "搜不存在的词，没有写“没有找到”")
+        q.fill("")
+        return f"搜“报警”：{names}；手册标题“{name}”"
+    rec.step(["F1040"], PG, "搜索“报警”，点一条手册里的标题，返回；再搜不存在的词", "列出相关的事和手册标题；点标题跳到手册那一节；搜不到时说明没有找到", search)
+
+    def manual_link():
+        box.locator(".gt-item[data-task=alarm]").click()
+        box.get_by_role("button", name="手册里的详细说明").click()
+        ui.page.wait_for_timeout(1200)
+        top = box.locator(".guide-h").filter(has_text=re.compile("^可解释报警$")).first.evaluate("e => e.getBoundingClientRect().top")
+        ui.check(-5 <= top <= 450, f"“可解释报警”一节在 {top:.0f}px（没滚到）")
+        box.get_by_role("button", name="返回", exact=True).click()
+        expect(detail).to_be_visible()
+        box.get_by_role("button", name="完整手册", exact=True).click()
+        return f"{top:.0f}px"
+    rec.step(["F1040"], PG, "选“报警后找是哪个变量”，点“手册里的详细说明”；返回；点“完整手册”", "手册打开并停在“可解释报警”一节；返回后还是刚才那件事", manual_link)
 
     def toc_filter():
         toc = box.get_by_role("navigation", name="目录")
@@ -163,7 +246,7 @@ def test_user_guide(ui, rec):
         ui.check(len(vis2) == 0, f"筛选不存在的词还显示 {len(vis2)} 条")
         f.fill("")
         return f"{n} 条；筛选“数据”{len(vis)} 条；跳到“{name}”"
-    rec.step(["F1040"], PG, "使用指南页：看目录，在“筛选标题”里输入“数据”，点其中一条；再输入不存在的词", "只显示含“数据”的标题；点了滚到那一节；不存在时一条都不显示", toc_filter)
+    rec.step(["F1040"], PG, "完整手册：看目录，在“筛选标题”里输入“数据”，点其中一条；再输入不存在的词", "只显示含“数据”的标题；点了滚到那一节；不存在时一条都不显示", toc_filter)
 
 
 def flow_page(ui):
@@ -338,6 +421,7 @@ def test_help_flow_english(ui, rec, lang):
         t = go(ui, "教程")
         body = t.locator("#helpBody")
         expect(body.locator(".helpcard").first).to_be_visible(timeout=10000)
+        body.locator("details").evaluate_all("ds => ds.forEach(d => { d.open = true; })")   # 全部展开再查文字
         # 右上角的切换按钮在英文界面里就写着“中文”，教程要照按钮上的字写
         leaks = [x for x in cjk_leaks(body) if re.search(r"[\u4e00-\u9fff]", x.replace("中文", "").replace("docs/开发者说明.md", ""))]
         a = attr_leaks(t)
@@ -351,13 +435,22 @@ def test_help_flow_english(ui, rec, lang):
     def guide():
         t = go(ui, "使用指南")
         box = t.locator("#guideBox")
-        expect(box.get_by_role("navigation")).to_be_visible(timeout=15000)
+        expect(box.locator("#guideTasks")).to_be_visible(timeout=15000)
+        leaks = []
+        for b in box.locator(".gt-item[data-task]").all():
+            b.click()
+            leaks += cjk_leaks(box.locator("#guideTasks"))
+        ui.check(not leaks, f"英文界面使用指南的步骤还有中文：{leaks[:10]}")
+        a0 = attr_leaks(box.locator("#guideTasks"))
+        ui.check(not a0, f"英文界面使用指南的属性有中文：{a0}")
+        box.locator("#guideFull").click()
+        expect(box.locator("#guideManual").get_by_role("navigation")).to_be_visible(timeout=15000)
         note = box.locator("article .msg").first.inner_text() if box.locator("article .msg").count() else ""
         ui.check(bool(re.search("written in Chinese|Chinese only", note)), f"英文界面使用指南没有说明手册是中文写的：{note!r}")
-        a = attr_leaks(box.get_by_role("navigation"))
+        a = attr_leaks(box.locator("#guideManual").get_by_role("navigation"))
         ui.check(not a, f"目录的属性有中文：{a}")
         return note[:100]
-    rec.step(["F1040"], PG, "英文界面打开使用指南", "说明手册是中文写的；目录的筛选框是英文", guide)
+    rec.step(["F1040"], PG, "英文界面打开使用指南，点每一件事，再打开完整手册", "步骤没有中文；说明手册是中文写的；目录的筛选框是英文", guide)
 
     def flow():
         t = go(ui, "一键流程")

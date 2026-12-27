@@ -119,6 +119,20 @@ class Console:
         self.start()
 
 
+def load_samples(c: Console) -> None:
+    """第一次打开时数据列表是空的，而多数用例假定示例已经在列表里：像用户点“载入示例数据”一样，走公开接口载入全部示例。
+    列表里已经有示例时什么都不做（个别用例会把示例全部移除，下一个用例开始前由 ui 夹具补回来）。"""
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor())
+    op.open(c.login_url, timeout=30).read()      # 用启动令牌换会话 Cookie
+    csrf = json.loads(op.open(c.base + "/api/auth/csrf", timeout=30).read()).get("csrf") or ""
+    have = json.loads(op.open(c.base + "/api/data/list", timeout=30).read()).get("datasets", [])
+    if any(str(d.get("name", "")).startswith("示例（模拟）") for d in have):
+        return
+    req = urllib.request.Request(c.base + "/api/data/samples", data=b"{}", method="POST",
+                                 headers={"Content-Type": "application/json", "X-CSRF-Token": csrf, "Origin": c.base})
+    op.open(req, timeout=120).read()
+
+
 @pytest.fixture(scope="session")
 def console():
     OUT.mkdir(parents=True, exist_ok=True)
@@ -127,6 +141,7 @@ def console():
     home = Path(tempfile.mkdtemp(prefix="spc-e2e-home-"))
     c = Console(home, OUT / "server.log")
     c.start()
+    load_samples(c)
     yield c
     c.stop()
     shutil.rmtree(home, ignore_errors=True)
@@ -280,6 +295,7 @@ def lang(request):
 @pytest.fixture
 def ui(request, browser, console, lang):
     name = re.sub(r"[^\w\u4e00-\u9fff\[\]-]+", "_", request.node.name)
+    load_samples(console)
     u = open_ui(browser, console, lang, name)
     request.node._ui = u
     yield u

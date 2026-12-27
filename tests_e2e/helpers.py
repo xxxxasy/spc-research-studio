@@ -13,7 +13,7 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 EN = {
     # 侧栏
     "首页": "Home", "数据": "Data", "因果数据集": "Causal datasets", "神经网络结构": "Neural network structure",
-    "质量控制图": "Control charts", "ARL 实验": "ARL experiments", "导出项目": "Export project",
+    "质量控制图": "Control charts", "导出项目": "Export project",
     "报告与项目": "Report & project",
     # 数据页
     "导入文件": "Import a file", "导入为数据集": "Import as dataset", "数据集名称（可不填）": "Dataset name (optional)",
@@ -32,15 +32,32 @@ def tr(ui, zh: str) -> str:
 
 
 # ---------------------------------------------------------------------------- 页面
-def nav(ui, zh: str) -> None:
-    """点左侧导航里的一页（按按钮文字）。"""
-    name = tr(ui, zh)
-    box = ui.page.get_by_role("navigation")
-    # 先找名字正好相同的（后面可带角标数字）：“数据”不能点成模块名“数据中心”
-    btn = box.get_by_role("button", name=re.compile(r"^\s*" + re.escape(name) + r"\s*\d*\s*$"))
+def side(ui_or_page, key: str) -> Optional[str]:
+    """像用户一样从侧栏打开一页（key 是按钮的 data-tab）。模块默认收起：看不见按钮时先点一次模块标题。
+    返回是怎么点到的（“直接点”/“先展开模块”）；侧栏里根本没有这个按钮时返回 None，什么都不点。"""
+    page = getattr(ui_or_page, "page", ui_or_page)
+    btn = page.locator(f".sidebar button[data-tab='{key}']").first
     if not btn.count():
-        btn = box.get_by_role("button", name=re.compile(r"^\s*" + re.escape(name)))
-    btn.first.click()
+        return None
+    how = "直接点"
+    if not btn.is_visible():
+        page.locator(f".sidebar .navmod:has(button[data-tab='{key}']) .modhead").first.click()
+        how = "先展开模块"
+        expect(btn).to_be_visible(timeout=5000)
+    btn.click()
+    return how
+
+
+def nav(ui, zh: str) -> None:
+    """点左侧导航里的一页（按按钮文字；所在模块收起时先展开）。"""
+    name = tr(ui, zh)
+    # 按文字找（收起的模块里的按钮也算）。先找名字正好相同的（后面可带角标数字），再找开头相同的
+    pages = ui.page.locator(".sidebar button[data-tab]")
+    btn = pages.filter(has_text=re.compile(r"^\s*" + re.escape(name) + r"\s*\d*\s*$"))
+    if not btn.count():
+        btn = pages.filter(has_text=re.compile(r"^\s*" + re.escape(name)))
+    assert btn.count(), f"侧栏里没有“{name}”"
+    side(ui, btn.first.get_attribute("data-tab"))
     expect(tab(ui)).to_be_visible()
 
 
@@ -49,13 +66,19 @@ def tab(ui) -> Locator:
     return ui.page.locator("main > section.tab:not(.hidden)")
 
 
+def arl_key(name: str) -> str:
+    """仿真实验三页的名字（中文或英文）→ 页面编号。"""
+    for rx, key in ((r"单条路径|Single path", "sim"), (r"校准|[Cc]alibration", "sweep"), (r"多图对比|[Cc]omparison", "cmp")):
+        if re.search(rx, name):
+            return key
+    raise AssertionError(f"不认识的仿真实验页：{name}")
+
+
 def arl_subpage(ui, zh_name: str, en_name: str) -> None:
-    """ARL 实验页顶部的分页标签（role=tab）。"""
-    nav(ui, "ARL 实验")
-    t = tab(ui).get_by_role("tab", name=en_name if ui.lang == "en" else zh_name, exact=True)
-    if t.get_attribute("aria-selected") != "true":
-        t.click()
-    expect(tab(ui).get_by_role("tab", name=en_name if ui.lang == "en" else zh_name, exact=True)).to_have_attribute("aria-selected", "true")
+    """打开仿真实验里的一页：单条路径与 ARL / 校准与偏移扫描 / 多图对比与故障定位（侧栏里各有一项；旧名字“ARL₀ 校准与偏移扫描”也认）。"""
+    key = arl_key(zh_name)
+    assert side(ui, key) is not None, f"侧栏里没有“{zh_name}”"
+    expect(ui.page.locator(f"#tab-{key}")).to_be_visible()
 
 
 def reveal(loc: Locator) -> None:

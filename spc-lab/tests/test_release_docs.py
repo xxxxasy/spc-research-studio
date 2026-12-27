@@ -209,7 +209,7 @@ class ProductFlowTests(unittest.TestCase):
     def test_which_page_guide_present(self):
         help_js = read(STATIC / "help.js")
         self.assertIn('const ARL_GUIDE_PAGES = ["sim", "sweep", "cmp"];', help_js)
-        self.assertIn('box.appendChild(arlGuideBox("", true));', help_js)   # 教程页也有
+        self.assertIn('const arl = arlGuideBox("", true);\n  arl.open = false;\n  more.appendChild(arl);', help_js)   # 教程页也有，平时收起
         self.assertIn("arlGuideInit();", help_js[help_js.index("function helpInit"):])
         html = read(STATIC / "index.html")
         for p in ("sim", "sweep", "cmp"):

@@ -12,11 +12,11 @@ import numpy as np
 from playwright.sync_api import expect
 
 from g1_support import api, check_export, export_dataset_csv, g1rec, g1_val400_final, read_csv_text, row, untested, visible_tab_id, wait_text  # noqa: F401
-from helpers import cjk_leaks
+from helpers import cjk_leaks, side
 
 
 def _go(ui):
-    ui.page.locator(".sidebar button[data-tab='causal']:visible").first.click()
+    side(ui.page, "causal")
     expect(ui.page.locator("#tab-causal")).to_be_visible()
     # “模板与结构方程”“因果图”两个面板默认收起：像用户一样点面板标题旁的展开按钮
     from helpers import reveal

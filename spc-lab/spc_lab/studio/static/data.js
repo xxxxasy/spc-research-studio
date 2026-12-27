@@ -176,7 +176,7 @@ async function preview(id) {
   } catch (e) { out.append(el("p", { class: "msg err" }, e.message)); }
 }
 
-// 生成器自己的过程和故障设置（默认无故障）；只有明确选“沿用”时才取“模拟与 ARL”页的设置
+// 生成器自己的过程和故障设置（默认无故障）；只有明确选“沿用”时才取“单条路径与 ARL”页的设置
 function simDsVal(id, def) { const n = $(id); return n ? n.value : def; }
 // strict（点“生成”时）：空着的必填框报“请填写 xx”并贴到框旁，不再当成 0；预览生成参数时不 strict
 function simDsRequest(strict) {
@@ -243,7 +243,7 @@ function simDsInit() {
   ["simProc", "simFault", "simDelta", "simTau", "simLen", "simMean", "simSd", "simSeed", "simName"].forEach(id => {
     const n = $(id); if (n) { n.addEventListener("change", simDsRefresh); n.addEventListener("input", simDsRefresh); }
   });
-  // 选了“沿用”时，“模拟与 ARL”页的设置一改，这里列出的参数也跟着更新
+  // 选了“沿用”时，“单条路径与 ARL”页的设置一改，这里列出的参数也跟着更新
   ["model", "phi", "noise", "dim", "corr", "corr_type", "ftype", "delta", "tau", "drift_period"].forEach(id => {
     const n = $(id); if (n) n.addEventListener("change", () => { if (simDsVal("simProc") === "simpage" || simDsVal("simFault") === "simpage") simDsRefresh(); });
   });

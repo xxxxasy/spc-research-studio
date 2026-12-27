@@ -1,4 +1,4 @@
-"""统一的在控 ARL₀ 通过判据：|ARL₀̂ − 目标| ≤ max(5% × 目标, 3·SE)，“模拟与 ARL”页和偏移扫描共用（检查报告第 17 条）。"""
+"""统一的在控 ARL₀ 通过判据：|ARL₀̂ − 目标| ≤ max(5% × 目标, 3·SE)，“单条路径与 ARL”页和偏移扫描共用（检查报告第 17 条）。"""
 import math
 import unittest
 from pathlib import Path

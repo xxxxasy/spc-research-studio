@@ -132,7 +132,7 @@ def test_causal_dataset_and_labeled_compare(ui):
 
 
 def _labeled_compare(ui, ds_name, col, label, calib="按目标 ARL₀ 蒙特卡洛校准") -> bool:
-    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
     t = tab(ui)
     mode = t.locator("select").filter(has=ui.page.locator("option", has_text="带故障标签的数据集"))
     select_by_text(mode, "带故障标签的数据集")

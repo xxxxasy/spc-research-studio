@@ -1,4 +1,4 @@
-"""g1 · 全局部件：侧栏每个入口、模块折叠、“更多”、底部工具图标、跳到正文、顶栏“项目文件”“帮助”菜单、语言切换、
+"""g1 · 全局部件：侧栏每个入口、模块默认收起和记住展开状态、工具箱、左下角的深浅色和密码锁、跳到正文、顶栏“项目文件”“帮助”菜单、语言切换、
 推荐下一步、命令面板（⌘K / Ctrl+K）、快捷键清单、深浅色、检查更新、隐私与联网、新手引导；第一次打开时的弹窗。
 
 覆盖：功能清单 F0001–F0043、F0064、F0066–F0080；历史问题 H306、H309、H310、H312、H319、H320、H326、H327、H329。
@@ -16,52 +16,44 @@ from playwright.sync_api import expect
 
 from conftest import Console, OUT, Ui, _attach, _update_prompt, login
 from g1_support import G1_OUT, api, crumb, download, g1rec, g1_val400_final, h_overflow, in_viewport, overlap, row, untested, visible_tab_id  # noqa: F401
-from helpers import cjk_leaks
+from helpers import cjk_leaks, side
 
 # 侧栏入口：清单行号 → (data-tab, 应打开的分页, 顶栏上该写的页面名)
 NAV = [
-    ("F0002", "home", "tab-home", "首页"), ("F0004", "data", "tab-data", "数据"), ("F0005", "causal", "tab-causal", "因果数据集"),
+    ("F0002", "home", "tab-home", "首页"), ("F0002", "now", "tab-now", "当前项目"), ("F0004", "data", "tab-data", "数据"), ("F0005", "causal", "tab-causal", "因果数据集"),
     ("F0007", "method", "tab-method", "方法设计"), ("F0008", "nn", "tab-nn", "神经网络结构"), ("F0009", "explain", "tab-explain", "可解释性设计"),
     ("F0010", "knowledge", "tab-knowledge", "文献知识库"), ("F0011", "cc", "tab-cc", "质量控制图"), ("F0012", "opt", "tab-opt", "优化设计"),
-    ("F0014", "sim", "tab-sim", "ARL 实验"), ("F0016", "cases", "tab-cases", "真实数据集"), ("F0017", "analysis", "tab-analysis", "统计分析"),
+    ("F0014", "sim", "tab-sim", "单条路径与 ARL"), ("F0014", "sweep", "tab-sweep", "校准与偏移扫描"), ("F0014", "cmp", "tab-cmp", "多图对比与故障定位"), ("F0016", "cases", "tab-cases", "真实数据集"), ("F0017", "analysis", "tab-analysis", "统计分析"),
     ("F0018", "msa", "tab-msa", "多元与测量"), ("F0019", "alarm", "tab-alarm", "可解释报警"), ("F0020", "forecast", "tab-forecast", "预测"),
     ("F0022", "project", "tab-project", "导出项目"), ("F0023", "paper", "tab-paper", "论文初稿"), ("F0024", "report", "tab-report", "报告与项目"),
     ("F0025", "diagram", "tab-diagram", "绘图|流程图"), ("F0027", "flow", "tab-flow", "一键流程"), ("F0028", "ai", "tab-ai", "AI 助手"),
-    ("F0029", "notebook", "tab-notebook", "研究笔记本"), ("F0030", "profile", "tab-profile", "研究档案"), ("F0031", "help", "tab-help", "教程"),
+    ("F0029", "notebook", "tab-notebook", "研究笔记本"), ("F0030", "profile", "tab-profile", "我的偏好"), ("F0031", "help", "tab-help", "教程"),
     ("F0032", "guide", "tab-guide", "使用指南"),
 ]
-MODHEAD = [("F0003", "data", "数据中心"), ("F0006", "method", "方法设计"), ("F0013", "sim", "仿真实验"), ("F0015", "empirical", "案例应用"), ("F0021", "export", "项目导出")]
+MODHEAD = [("F0003", "data", "数据中心"), ("F0006", "method", "方法设计"), ("F0013", "sim", "仿真实验"), ("F0015", "empirical", "案例应用"), ("F0021", "export", "项目导出"), ("F0026", "tools", "工具箱")]
 
 
-def _side_click(ui, key):
-    """像用户一样点侧栏：先展开模块、点“更多”，工具箱在底部图标行。返回点的是哪种按钮。"""
-    page = ui.page
-    vis = page.locator(f".sidebar button[data-tab='{key}']:visible")
-    how = "模块里的按钮"
-    if not vis.count():
-        mod = page.locator(f".navmod:has(.modbody button[data-tab='{key}'])").first
-        if mod.count() and mod.locator(".modhead").get_attribute("aria-expanded") == "false":
-            mod.locator(".modhead").click()
-            how = "先展开模块"
-        more = mod.locator("button.navmore") if mod.count() else None
-        if not vis.count() and more is not None and more.count():
-            more.click()
-            how = "先点“更多”"
-    if not vis.count():
-        return None
-    if vis.first.evaluate("b => !!b.closest('.uxtoolrow')"):
-        how = "底部工具图标"
-    vis.first.click()
-    return how
+def _mod_state(ui, mid):
+    """侧栏一个模块现在的样子：(aria-expanded, 里面的按钮看不看得见)。"""
+    mod = ui.page.locator(f".navmod[data-mod='{mid}']")
+    return mod.locator(".modhead").get_attribute("aria-expanded"), mod.locator(".modbody button[data-tab]").first.is_visible()
+
+
+def _reload(ui):
+    ui.page.reload()
+    ui.page.get_by_role("navigation").wait_for()
+    ui.page.wait_for_timeout(300)
 
 
 def test_sidebar_every_entry(ui):
-    """侧栏 25 个入口逐个点：打开对应页面、顶栏写对页面名、入口标成“当前页”；模块标题能折叠展开并记住；跳到正文"""
+    """侧栏每个入口逐个点：打开对应页面、顶栏写对页面名、入口标成“当前页”；模块默认收起，能展开收起并记住；跳到正文"""
     page = ui.page
+    opened = [m for _, m, _ in MODHEAD if _mod_state(ui, m)[0] == "true"]
+    row(ui, "F0003", "第一次打开时的侧栏", "六个模块都收着（当前在首页）", opened == [], f"展开着的：{opened}", ui.shot("侧栏-刚打开"))
     for fid, key, tab_id, title in NAV:
-        how = _side_click(ui, key)
+        how = side(ui, key)
         if how is None:
-            row(ui, fid, f"侧栏点“{title}”", f"打开 {tab_id}", False, "侧栏里找不到看得见的按钮")
+            row(ui, fid, f"侧栏点“{title}”", f"打开 {tab_id}", False, "侧栏里没有这个按钮")
             continue
         page.wait_for_timeout(250)
         got, cr = visible_tab_id(ui), crumb(ui)
@@ -69,42 +61,48 @@ def test_sidebar_every_entry(ui):
         ok = got == tab_id and re.search(title, cr) is not None and cur >= 1
         row(ui, fid, f"侧栏点“{title}”（{how}）", f"打开 {tab_id}，顶栏写“{title}”，入口标为当前页", ok, f"打开 {got}，顶栏“{cr}”，aria-current={cur}")
     ui.shot("侧栏-最后一页")
-    # “ARL 实验”回到上次用的分页
-    from helpers import arl_subpage
-    arl_subpage(ui, "ARL₀ 校准与偏移扫描", "ARL₀ calibration & shift sweep")
-    page.wait_for_timeout(500)
-    _side_click(ui, "home")
-    _side_click(ui, "sim")
+    # 仿真实验三页各有一项：在扫描页时点“单条路径与 ARL”，打开的就是单条路径页
+    side(ui, "sweep")
+    side(ui, "sim")
     page.wait_for_timeout(300)
-    row(ui, "F0014", "先开“ARL₀ 校准与偏移扫描”分页，再从侧栏点“ARL 实验”", "回到上次用的分页（tab-sweep）", visible_tab_id(ui) == "tab-sweep", visible_tab_id(ui))
-    # 工具箱改成了底部图标：F0026 原来的模块标题不再显示
-    row(ui, "F0026", "侧栏“工具箱”", "工具箱改成侧栏底部一排图标（6 个工具 + 深浅色）",
-        page.locator(".uxtoolrow button").count() == 7, f"底部图标 {page.locator('.uxtoolrow button').count()} 个")
-    # 模块标题折叠 / 展开 / 记住
+    row(ui, "F0014", "先开“校准与偏移扫描”，再从侧栏点“单条路径与 ARL”", "打开单条路径页（tab-sim），页面顶部没有分页标签",
+        visible_tab_id(ui) == "tab-sim" and not page.locator("#tab-sim .arltabs").count(), visible_tab_id(ui))
+    # 工具箱是菜单里的一个普通模块；侧栏最下面只剩深浅色开关
+    tools = [t.strip() for t in page.locator(".navmod[data-mod='tools'] .modbody button").all_inner_texts()]
+    foot = page.locator(".uxtoolrow button").evaluate_all("els => els.map(e => e.id)")
+    row(ui, "F0026", "侧栏“工具箱”", "菜单里的一个模块，列出 6 页；最下面一行只有深浅色开关",
+        tools == ["一键流程", "AI 助手", "研究笔记本", "我的偏好", "教程", "使用指南"] and foot == ["uxThemeBtn"], f"工具箱：{tools}；最下面：{foot}")
+    # 模块标题：展开 → 刷新还开着 → 收起 → 刷新还收着
+    side(ui, "home")
+    page.evaluate("() => localStorage.removeItem('spc-nav-open')")      # 上面逐页点的时候点开过各个模块：从头来
+    _reload(ui)
     for fid, mid, name in MODHEAD:
-        _side_click(ui, "home")
-        mod = page.locator(f".navmod[data-mod='{mid}']")
-        head = mod.locator(".modhead")
+        head = page.locator(f".navmod[data-mod='{mid}'] .modhead")
+        s0 = _mod_state(ui, mid)
         head.click()
-        closed = head.get_attribute("aria-expanded") == "false" and not mod.locator(".modbody button[data-tab]").first.is_visible()
-        page.reload()
-        page.get_by_role("navigation").wait_for()
-        kept = page.locator(f".navmod[data-mod='{mid}'] .modhead").get_attribute("aria-expanded") == "false"
-        page.locator(f".navmod[data-mod='{mid}'] .modhead").click()
-        opened = page.locator(f".navmod[data-mod='{mid}'] .modhead").get_attribute("aria-expanded") == "true"
-        row(ui, fid, f"点侧栏模块标题“{name}”两次（中间刷新）", "第一次收起、刷新后仍收起、第二次展开", closed and kept and opened,
-            f"收起={closed}，刷新后仍收起={kept}，再点展开={opened}")
-    # “更多”记住展开状态
-    more = page.locator(".navmod[data-mod='method'] button.navmore")
-    if more.count():
-        if more.get_attribute("aria-expanded") == "true":
-            more.click()
-        more.click()
-        page.reload()
-        page.get_by_role("navigation").wait_for()
-        st = page.locator(".navmod[data-mod='method'] button.navmore").get_attribute("aria-expanded")
-        row(ui, "F0012", "方法设计里点“更多”后刷新", "“更多”保持展开，文献知识库、优化设计看得见", st == "true" and page.locator(".sidebar button[data-tab='opt']").first.is_visible(), f"aria-expanded={st}")
-        page.locator(".navmod[data-mod='method'] button.navmore").click()
+        s1 = _mod_state(ui, mid)
+        _reload(ui)
+        s2 = _mod_state(ui, mid)
+        head.click()
+        s3 = _mod_state(ui, mid)
+        _reload(ui)
+        s4 = _mod_state(ui, mid)
+        ok = (s0, s1, s2, s3, s4) == (("false", False), ("true", True), ("true", True), ("false", False), ("false", False))
+        row(ui, fid, f"点侧栏模块标题“{name}”两次（每次点完都刷新）", "原来收着；点开，刷新后还开着；再点收起，刷新后还收着", ok,
+            f"原来={s0} 点开={s1} 刷新={s2} 收起={s3} 刷新={s4}")
+    # 当前页所在的模块自动展开，离开后收回去；自己点开的不收
+    page.evaluate("() => { localStorage.removeItem('spc-nav-open'); localStorage.setItem('spc-nav-collapsed', JSON.stringify({ sim: true })); }")
+    _reload(ui)
+    row(ui, "F0003", "浏览器里还留着旧版本的记录（spc-nav-collapsed）时打开", "不当真：模块照样都收着", all(_mod_state(ui, m)[0] == "false" for _, m, _ in MODHEAD), "")
+    page.locator("#homeModules .modidx").first.click()       # 从首页打开数据页：侧栏没有点过任何模块
+    page.wait_for_timeout(300)
+    in_data = _mod_state(ui, "data")
+    page.locator(".navmod[data-mod='method'] .modhead").click()
+    page.locator("#crumbHome").click()
+    page.wait_for_timeout(300)
+    row(ui, "F0003", "从首页打开“数据”页，再自己点开“方法设计”，然后回首页", "在数据页时数据中心自动展开；回首页后它收回去，自己点开的方法设计还开着",
+        in_data == ("true", True) and _mod_state(ui, "data") == ("false", False) and _mod_state(ui, "method") == ("true", True),
+        f"数据页时={in_data}；回首页后 数据中心={_mod_state(ui, 'data')} 方法设计={_mod_state(ui, 'method')}", ui.shot("侧栏-记住点开的"))
     # F0001 跳到正文：键盘 Tab 第一个是它，按 Enter 后焦点到正文
     page.goto(ui.console.base + "/#data")
     page.reload()   # 只改 # 不会重新加载；刷新后焦点从页面开头算起（按 Tab 的第一个才是“跳到正文”）
@@ -117,16 +115,46 @@ def test_sidebar_every_entry(ui):
     focus = page.evaluate("() => document.activeElement && document.activeElement.id")
     row(ui, "F0001", "页面上按 Tab，再按 Enter", "第一个焦点是“跳到正文”，按下后焦点在正文区（#main），页面不变",
         first == "跳到正文" and focus == "main" and visible_tab_id(ui) == "tab-data", f"第一个焦点“{first}”，按下后焦点 #{focus}，当前页 {visible_tab_id(ui)}")
-    # H319：账号/登录入口不该还在侧栏（决定：只做本地、不做账号）
-    acc = len([x for x in page.locator(".sidebar, .topbar").get_by_text(re.compile("账号|登录|密码")).all()
-               if x.is_visible() and "没有账号" not in x.inner_text()])   # 藏着的菜单文字和“没有账号”的说明不算入口
-    row(ui, "H319", "侧栏和顶栏", "没有账号、登录、密码的入口", acc == 0, f"找到 {acc} 处")
+    # H319：只做本地、不做账号：没有账号和登录入口；左下角只有“密码锁”一项（锁这台电脑上的软件，不是账号）
+    acc = [x.inner_text() for x in page.locator(".sidebar, .topbar").get_by_text(re.compile("账号|登录")).all() if x.is_visible()]
+    lock = page.locator(".sidefoot button")
+    row(ui, "H319", "侧栏和顶栏", "没有账号、登录的入口；左下角只有一个按钮“密码锁”，写着“未设置”",
+        not acc and lock.count() == 1 and "密码锁" in lock.first.inner_text() and page.locator("#lockState").inner_text().strip() == "未设置",
+        f"账号类文字：{acc}；左下角：{lock.all_inner_texts()}")
     # H320：帮助入口重复（教程 / 使用指南 / 分步教程）——记录现状
-    helps = [t.strip() for t in page.locator(".sidebar .uxtoolrow button").all_inner_texts()] + \
+    helps = [t.strip() for t in page.locator(".sidebar .navmod[data-mod='tools'] .modbody button").all_text_contents()] + \
             [t.strip() for t in page.locator("#helpMenu [role=menuitem]").all_text_contents()]
     ui.note(f"H320 现状：侧栏工具和帮助菜单里的帮助类入口：{helps}")
     row(ui, "H320", "帮助类入口", "（记录）教程、使用指南、分步教程三个入口分别去哪里", True,
-        f"侧栏底部：{[h for h in helps if h in ('教程', '使用指南')]}；帮助菜单：{[t.strip() for t in page.locator('#helpMenu [role=menuitem]').all_text_contents()]}")
+        f"侧栏工具箱：{[h for h in helps if h in ('教程', '使用指南')]}；帮助菜单：{[t.strip() for t in page.locator('#helpMenu [role=menuitem]').all_text_contents()]}")
+
+
+@pytest.mark.parametrize("theme", ["light", "dark"])
+@pytest.mark.parametrize("size", [(1360, 852), (1600, 1000)], ids=["1360x852", "1600x1000"])
+def test_lock_button_opens_password_form(ui, size, theme):
+    """左下角“密码锁”：点了打开“我的偏好”，设置密码的表单整块在窗口里、没被挡住（两种窗口大小 × 深浅色）"""
+    page = ui.page
+    page.set_viewport_size({"width": size[0], "height": size[1]})
+    for _ in range(2):
+        if page.evaluate("() => document.documentElement.dataset.theme || 'light'") != theme:
+            page.locator("#uxThemeBtn").click()
+    side(ui, "cc")                       # 从别的页面点，不是从首页
+    btn = page.locator("#acctBtn")
+    label = btn.inner_text()
+    row(ui, "H319", "左下角的“密码锁”", "看得见，写“密码锁 · 未设置”", btn.is_visible() and in_viewport(btn) and "密码锁" in label and "未设置" in label,
+        label.replace("\n", " / "), ui.shot("密码锁按钮"))
+    btn.click()
+    expect(page.locator("#tab-profile")).to_be_visible()
+    expect(page.locator("#acNew1")).to_be_visible()
+    page.wait_for_timeout(1800)          # 这一页打开后还会重画一遍，等位置稳定
+    got = page.evaluate("""() => ['#accountBox h2', '#acNew1', '#acNew2', '#accountBox button.primary'].map(q => {
+        const e = document.querySelector(q); if (!e) return q + '：没有';
+        const r = e.getBoundingClientRect(), t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+        if (r.top < 0 || r.bottom > innerHeight || r.left < 0 || r.right > innerWidth) return q + `：不在窗口里（上 ${Math.round(r.top)} 下 ${Math.round(r.bottom)}）`;
+        return t && (e === t || e.contains(t) || t.contains(e)) && t.closest('#accountBox') ? '' : q + '：被挡住了'; }).filter(Boolean)""")
+    row(ui, "H319", f"点“密码锁”（{size[0]}×{size[1]}，{theme}）", "停在密码锁这一块：标题、两个密码框和“设置密码”按钮都在窗口里，没被挡住", not got, "；".join(got),
+        ui.shot(f"密码锁设置-{size[0]}-{theme}"))
+    ui.check(page.evaluate("() => document.documentElement.dataset.theme || 'light'") == theme, f"界面不是 {theme}")
 
 
 def test_topbar_menus(ui):
@@ -146,7 +174,7 @@ def test_topbar_menus(ui):
     page.wait_for_timeout(200)
     row(ui, "F0034", "菜单打开时按 Esc", "菜单收起", not pm.is_visible(), f"可见={pm.is_visible()}")
     pb.click()
-    page.locator("#tab-home h3").first.click()
+    page.locator("#homeTitle").click()
     row(ui, "F0034", "菜单打开时点页面别处", "菜单收起", not pm.is_visible(), f"可见={pm.is_visible()}")
     # 前面的用例在同一个控制台里留下了很多没保存的数据集（内存最多 30 份）：先删掉这些 E2E 留下的，
     # 否则“打开刚保存的项目”会因为放不下被拒绝（那是控制台按设计的保护，不是这里要测的）
@@ -303,12 +331,12 @@ def test_topbar_menus(ui):
     row(ui, "F0043", "首页的推荐下一步", "列出“载入示例数据”“一键 ARL 对比”“看‘界面怎么用’教程”", items[:3] == ["载入示例数据", "一键 ARL 对比", "看“界面怎么用”教程"], f"{items}")
     npn.locator(".nextitem").filter(has_text="一键 ARL 对比").click()
     page.wait_for_timeout(800)
-    row(ui, "F0043", "点推荐“一键 ARL 对比”", "打开 ARL₀ 校准与偏移扫描分页并滚到“运行”按钮", visible_tab_id(ui) == "tab-sweep" and in_viewport(page.locator("#swRun")),
+    row(ui, "F0043", "点推荐“一键 ARL 对比”", "打开“校准与偏移扫描”页并滚到“运行”按钮", visible_tab_id(ui) == "tab-sweep" and in_viewport(page.locator("#swRun")),
         f"{visible_tab_id(ui)}，按钮在屏幕上={in_viewport(page.locator('#swRun')) if page.locator('#swRun').count() else '无此按钮'}")
-    _side_click(ui, "data")
+    side(ui, "data")
     items = [t.split("\n")[0].strip() for t in npn.locator(".nextitem").all_inner_texts()]
     row(ui, "F0043", "数据页的推荐下一步", "跟着换成数据页的建议（画控制图 / 做数据体检 / 多元控制图）", "画控制图" in items, f"{items}")
-    _side_click(ui, "causal")
+    side(ui, "causal")
     items = [t.split("\n")[0].strip() for t in npn.locator(".nextitem").all_inner_texts()]
     row(ui, "F0043", "因果数据集页的推荐下一步", "换成因果页的建议（拿去做多图对比 / 可解释报警 / 去数据页导出）", any("多图对比" in x for x in items), f"{items}")
     shot = ui.shot("推荐下一步-因果页")

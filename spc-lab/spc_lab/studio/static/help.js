@@ -1,30 +1,31 @@
 "use strict";
-// 教程页：按任务排列的分步教程，每一步用页面上真实的按钮名；每个教程下面的按钮直接打开对应页面。
+// 教程页：按任务排列的分步教程，一行一个，点开看步骤；每一步用页面上真实的按钮名；步骤下面的按钮直接打开对应页面。
 // load = 这个教程要用的示例数据（名称里的一段）：点教程下面的按钮时才载入，并在打开的页面里选好。
 // 中英文各写一份，整块不交给 i18n 的对照表翻译（容器带 data-noi18n）。
 const TUTORIALS = {
   zh: [
     { id: "layout", title: "界面怎么用", time: "2 分钟", page: "home", steps: [
-      "左侧导航分成五个模块：1 数据中心、2 方法设计、3 仿真实验、4 案例应用、5 项目导出，最下面是“工具箱”（一键流程、AI 助手、研究笔记本、教程、使用指南）。点模块标题可以折叠或展开，当前页所在的模块会高亮。",
+      "左侧导航分成五个模块：1 数据中心、2 方法设计、3 仿真实验、4 案例应用、5 项目导出，再往下是“工具箱”（一键流程、AI 助手、研究笔记本、我的偏好、教程、使用指南）。模块平时收起，只展开当前页所在的那一个；点模块标题可以展开或收起，下次打开还是你留下的样子。",
       "右上角“项目文件”菜单里的“保存项目”“打开项目”随时可用；“帮助”里有使用指南，还能重新看新手引导。",
-      "首页的“从这里开始”有三个最常用的起点：一键 ARL 对比、载入示例数据、设计因果数据集。下面五张彩色卡片对应五个模块，卡片上的按钮直接打开对应页面。",
+      "首页上面有两个起点：“先用示例画一张图”会载入一份示例并直接画出控制图；“导入我的数据”打开数据页。中间的示意图可以拖动滑杆，看过程偏移多大时控制图能发现。下面五块对应五个模块，点一块就打开它最常用的一页。",
       "右边一栏是“推荐下一步”：按你当前所在的页面给出 2–4 条建议和理由，点一下就跳过去。点右上角的“推荐下一步”按钮打开或收起。窗口很宽时它和内容并排，窗口不够宽时它浮在内容上面，不会把中间挤窄，点 × 或点旁边空白处关闭。",
-      "首页的“最近”记着你最近打开过的页面（只存在这台电脑的浏览器里），方便接着上次的工作。",
+      "左侧“首页”下面的“当前项目”给你的每份数据画一张控制图，还记着最近打开过的页面（只存在这台电脑的浏览器里），方便接着上次的工作。",
+      "左下角的“密码锁”写着有没有设密码，点它就能设置：设好以后，打开软件要先输入密码。",
       "点左上角的标题随时回到首页；点右上角的 English 切换成英文界面。" ] },
     { id: "start", title: "五分钟上手：画第一张控制图", time: "5 分钟", page: "cc", load: ["轴径"], steps: [
-      "点本教程下面的按钮，打开“质量控制图”页。示例“轴径，25 组 × 5 件”会自动载入并选好，控制图默认是 X̄-R。",
+      "点下面的按钮，打开“质量控制图”页。示例“轴径，25 组 × 5 件”会自动载入并选好，控制图默认是 X̄-R。",
       "直接点“画控制图”。上面是均值图，下面是极差图，超限或违反判异规则的点会标红。",
       "看图下面的“智能解读”：第一行是结论，下面依次是判断依据（✓ 满足、✗ 不满足）、主要发现、注意事项和下一步建议。",
       "想问这个结果说明什么，点右下角“✦ 问 AI”（需要先在“AI 助手”页填密钥）；不填密钥也不影响其他功能。",
       "点结果上方的“＋ 加入报告”，这张图和解读就收进了“报告与项目”页。" ] },
     { id: "capability", title: "过程能力和正态性", time: "10 分钟", page: "analysis", load: ["轴径"], steps: [
-      "点本教程下面的按钮，打开“统计分析”页，示例“轴径”会自动载入并选好。分析选“正态性检验”，数据列选 diameter，点“计算”。看 Shapiro-Wilk 的 p 值和概率图。",
+      "点下面的按钮，打开“统计分析”页，示例“轴径”会自动载入并选好。分析选“正态性检验”，数据列选 diameter，点“计算”。看 Shapiro-Wilk 的 p 值和概率图。",
       "分析改成“过程能力”，填 LSL = 9.95、USL = 10.05，子组列选 subgroup，点“计算”。",
       "Cp、Cpk 用组内标准差，Pp、Ppk 用整体标准差；两者差得多，说明组间有波动。",
       "如果数据明显不正态，把“非正态处理”改成“Box-Cox 变换”再算，解读里会提示。",
       "这三步也能在“一键流程”页一次跑完（选“子组数据过程体检”流程）。" ] },
     { id: "sim", title: "仿真比较控制图：ARL", time: "15 分钟", page: "sim", steps: [
-      "点“模拟与 ARL”。依次设“1. 场景”“2. 过程”“3. 故障”“4. 控制图”四块，也可以先选一个预设场景。",
+      "点左侧“仿真实验”，再点“单条路径与 ARL”。依次设“1. 场景”“2. 过程”“3. 故障”“4. 控制图”四块，也可以先选一个预设场景。",
       "点“生成数据并画控制图”看单条路径：故障从哪一点开始、每张图在哪一点报警。",
       "点“运行蒙特卡洛”：所有控制图先校准到同一个受控 ARL₀，再比较不同偏移下的 ARL₁。",
       "到“多图对比与故障定位”页，对比方式选“蒙特卡洛模拟”，点“开始对比”，得到 ARL₀、ARL₁、检出率、延迟和定位准确率的对比表，可下载 CSV。",
@@ -34,54 +35,55 @@ const TUTORIALS = {
       "Excel 有多个工作表时先选工作表；表头不在第一行时调整“跳过开头几行”。",
       "点“导入为数据集”。之后所有分析页的数据集下拉框里都能选到它。",
       "宽表（每行一个子组、每列一个测量值）可以用“所选列合成一列（宽表转长表）”变成控制图需要的格式。",
-      "数据只在你电脑上的控制台里，不会上传；关闭控制台后需要重新导入，或者用“保存项目”存下来。" ] },
+      "数据只在你的电脑上，不会上传。导入的数据默认存进“我的数据集”，下次打开还在。" ] },
     { id: "forecast", title: "预测与控制图优化设计", time: "15 分钟", page: "forecast", load: ["月度产量"], steps: [
-      "点本教程下面的按钮，打开“预测模型”页，示例“月度产量”会自动载入并选好。列选 output，模型选“指数平滑（Holt-Winters）”，季节周期 12，点“计算”。",
+      "点下面的按钮，打开“预测模型”页，示例“月度产量”会自动载入并选好。列选 output，模型选“指数平滑（Holt-Winters）”，季节周期 12，点“计算”。",
       "看预测区间和残差控制图：残差超限的点说明那个月有模型解释不了的异常。",
       "点“控制图优化设计”，问题选“统计设计（EWMA / CUSUM 参数）”，填要尽快发现的偏移 δ 和受控 ARL₀ 下限。",
       "勾选遗传算法、粒子群、模拟退火，点“开始优化”。收敛曲线比较三种方法，地形图显示最优参数的位置。",
       "要考虑抽样和误报费用时，问题改选“X̄ 图经济设计（n、h、L）”。" ] },
     { id: "alarm", title: "多元监控和可解释报警", time: "15 分钟", page: "msa", load: ["历史故障"], steps: [
-      "点本教程下面的按钮，打开“多元与测量系统”页，示例“带历史故障记录的过程”会自动载入并选好。分析类型选“Hotelling T² 多元控制图”，阶段选第二阶段，参考行数 300，点“开始分析”。",
+      "点下面的按钮，打开“多元与测量系统”页，示例“带历史故障记录的过程”会自动载入并选好。分析类型选“Hotelling T² 多元控制图”，阶段选第二阶段，参考行数 300，点“开始分析”。",
       "超限点下面有变量贡献，先看哪个变量贡献最大。",
       "点“可解释报警”，用同一个数据集，变量选 temperature、pressure、flow、purity，参考行数 300，历史故障记录列选 fault_log，点“解释报警”。",
       "结果回答四个问题：变化从哪行开始（带范围）、是阶跃还是漂移或波动变大、哪个变量、像哪类旧故障。",
       "点“解释下一次报警”逐段往下看。相似度只是提示，不能代替现场排查。" ] },
     { id: "report", title: "一键流程和导出报告", time: "10 分钟", page: "flow", load: ["均值偏移"], steps: [
-      "点本教程下面的按钮，打开“一键流程”页，示例“均值偏移”会自动载入。流程选“单变量过程体检”，点“运行流程”。各步按顺序算完，最上面是总表。",
+      "点下面的按钮，打开“一键流程”页，示例“均值偏移”会自动载入。流程选“单变量过程体检”，点“运行流程”。各步按顺序算完，最上面是总表。",
       "在各页做过几步分析后，点“把最近做过的分析存成流程”，下次换数据一键重跑。",
       "把需要的结果“＋ 加入报告”，然后点“报告与项目”。",
       "点“按规则写草稿”，自动写出方法、结果、讨论与注意事项三段；可以直接修改。填了密钥还可以点“AI 润色成论文段落”。",
       "点“导出 Word”或“打印 / 存为 PDF”。点“保存项目”会把数据、参数、随机种子、流程和报告存成一个文件，以后“打开项目”就能复现。" ] },
     { id: "ai", title: "让 AI 帮你分析", time: "5 分钟", page: "ai", load: ["轴径"], steps: [
       "点“AI 助手”，在“服务”里选一家（国外的 Claude、OpenAI、Gemini 等，国内的 DeepSeek、Kimi、MiniMax、通义千问、智谱等，或本机的 Ollama），填你自己的 API 密钥，点“获取模型列表”选模型，再点“保存设置”和“测试连接”。费用按你自己的账户计。",
-      "本教程下面的按钮会载入示例“轴径”。直接用中文提问，例如“用轴径数据画 X̄-R 图，再算 LSL 9.95、USL 10.05 的过程能力”。AI 会调用控制台的功能，回答下面能展开看它用了哪些功能和结果。",
+      "下面的按钮会载入示例“轴径”。直接用中文提问，例如“用轴径数据画 X̄-R 图，再算 LSL 9.95、USL 10.05 的过程能力”。AI 会调用控制台的功能，回答下面能展开看它用了哪些功能和结果。",
       "在其他页面右下角点“✦ 问 AI”，会带上这一页最近一次的设置、解读和结果摘要。",
-      "AI 只能调用控制台的 19 个分析功能，不能运行任意代码，也不能读写你电脑上的文件。",
+      "AI 只能调用控制台自己的功能，不能运行任意代码，也不能读写你电脑上的文件。",
       "不想用 AI 也没关系：每个结果下面的智能解读是按规则生成的，不联网。" ] },
   ],
   en: [
     { id: "layout", title: "Finding your way around", time: "2 min", page: "home", steps: [
-      "The left navigation has five modules: 1 Data Center, 2 Method Design, 3 Simulation Experiments, 4 Case Studies, 5 Project Export, with the Toolbox (one-click flows, AI assistant, research notebook, tutorials, user guide) at the bottom. Click a module heading to fold or unfold it; the module of the current page is highlighted.",
+      "The left navigation has five modules: 1 Data Center, 2 Method Design, 3 Simulation Experiments, 4 Case Studies, 5 Project Export, followed by the Toolbox (one-click flows, AI assistant, research notebook, my preferences, tutorials, user guide). Modules are folded, except the one holding the current page; click a module heading to unfold or fold it, and it stays that way the next time you open the app.",
       "Save project and Open project in the Project file menu at the top right are always available; Help opens the user guide and replays the new-user tour.",
-      "On the home page, Start here offers the three most common starting points: one-click ARL comparison, loading the sample data, and designing a causal dataset. The five coloured cards below are the five modules, and their buttons open the matching pages.",
+      "The home page has two starting points: one loads a sample and draws its control chart right away, the other opens the Data page to import your own file. Drag the slider under them to see how large a process shift the chart can catch. The five blocks below are the five modules; click one to open its most used page.",
       "The column on the right is Next steps: two to four suggestions with reasons for the page you are on; click one to go there. Open or hide it with the Next steps button at the top right. On very wide windows it sits beside the page; otherwise it floats over the page without squeezing the middle, and closes with × or a click outside.",
-      "Recent on the home page lists the pages you opened lately (stored only in this computer's browser), so you can pick up where you left off.",
+      "Current project, right under Home in the navigation, draws one control chart per dataset and lists the pages you opened lately (stored only in this computer's browser), so you can pick up where you left off.",
+      "Password lock at the bottom left shows whether a password is set; click it to set one, and the app will ask for it when it opens.",
       "Click the title at the top left to return home at any time, and 中文 at the top right to switch the interface back to Chinese." ] },
     { id: "start", title: "Five-minute start: your first control chart", time: "5 min", page: "cc", load: ["轴径"], steps: [
-      "Click the button under this tutorial to open Control charts. The sample “Shaft diameter, 25 subgroups × 5” is loaded and selected for you, and the chart defaults to X̄-R.",
+      "Click the button below to open Control charts. The sample “Shaft diameter, 25 subgroups × 5” is loaded and selected for you, and the chart defaults to X̄-R.",
       "Click Draw chart. The top panel is the mean chart and the bottom the range chart; points beyond the limits or breaking a run rule are red.",
       "Read the Interpretation below the chart: the first line is the conclusion, followed by criteria (✓ met, ✗ not met), findings, cautions and next steps.",
       "To ask what it means, click ✦ Ask AI at the bottom right (set an API key on the AI assistant page first); everything else works without a key.",
       "Click + Add to report above the result to collect the chart and its interpretation on the Report page." ] },
     { id: "capability", title: "Process capability and normality", time: "10 min", page: "analysis", load: ["轴径"], steps: [
-      "Click the button under this tutorial to open Statistical analysis; the shaft diameter sample is loaded and selected for you. Choose Normality test and column diameter, then click Compute. Check the Shapiro-Wilk p-value and the probability plot.",
+      "Click the button below to open Statistical analysis; the shaft diameter sample is loaded and selected for you. Choose Normality test and column diameter, then click Compute. Check the Shapiro-Wilk p-value and the probability plot.",
       "Switch to Process capability, enter LSL = 9.95 and USL = 10.05, choose subgroup as the subgroup column and click Compute.",
       "Cp and Cpk use the within-subgroup SD, Pp and Ppk the overall SD; a large gap means variation between subgroups.",
       "If the data are clearly non-normal, set Non-normal data to Box-Cox transform and compute again; the interpretation will say so.",
       "All three steps can also run at once on the One-click flows page (the Subgroup process check-up flow)." ] },
     { id: "sim", title: "Comparing charts by simulation: ARL", time: "15 min", page: "sim", steps: [
-      "Open Simulation & ARL. Set 1. Scenario, 2. Process, 3. Fault and 4. Charts, or start from a preset scenario.",
+      "On the left, click Simulation Experiments, then Single path & ARL. Set 1. Scenario, 2. Process, 3. Fault and 4. Charts, or start from a preset scenario.",
       "Click Simulate and plot charts to see one path: where the fault starts and where each chart signals.",
       "Click Run Monte Carlo: all charts are calibrated to the same in-control ARL₀ and then compared by ARL₁ at each shift.",
       "On Multi-chart comparison & fault localization, choose Monte Carlo and click Compare for a table of ARL₀, ARL₁, detection rate, delay and localisation accuracy (downloadable as CSV).",
@@ -91,30 +93,30 @@ const TUTORIALS = {
       "For a workbook with several sheets, pick the sheet first; if the header is not on the first row, set the rows to skip.",
       "Click Import as dataset. It then appears in the dataset list of every analysis page.",
       "Wide data (one subgroup per row, one measurement per column) can be turned into chart format with Stack selected columns (wide to long).",
-      "Data stay in the console on your computer and are never uploaded; import again after restarting, or keep them with Save project." ] },
+      "Data stay on your computer and are never uploaded. Imported data are saved to My datasets by default and are there next time." ] },
     { id: "forecast", title: "Forecasting and optimal chart design", time: "15 min", page: "forecast", load: ["月度产量"], steps: [
-      "Click the button under this tutorial to open Forecasting models; the monthly output sample is loaded and selected for you. Choose column output, model Holt-Winters with season length 12, and click Compute.",
+      "Click the button below to open Forecasting models; the monthly output sample is loaded and selected for you. Choose column output, model Holt-Winters with season length 12, and click Compute.",
       "Check the prediction interval and the residual control chart: a residual beyond the limits marks a month the model cannot explain.",
       "Open Optimal control chart design, choose the statistical design (EWMA / CUSUM parameters) and enter the shift δ to detect and the minimum ARL₀.",
       "Tick genetic algorithm, particle swarm and simulated annealing, then click Optimise. The convergence plot compares the methods and the landscape shows the optimum.",
       "To include sampling and false-alarm costs, choose the X̄ chart economic design (n, h, L)." ] },
     { id: "alarm", title: "Multivariate monitoring and explainable alarms", time: "15 min", page: "msa", load: ["历史故障"], steps: [
-      "Click the button under this tutorial to open Multivariate & measurement systems; the sample with fault history is loaded and selected for you. Choose Hotelling T², phase II with 300 reference rows, and click Run analysis.",
+      "Click the button below to open Multivariate & measurement systems; the sample with fault history is loaded and selected for you. Choose Hotelling T², phase II with 300 reference rows, and click Run analysis.",
       "Below each out-of-control point, check which variable contributes most.",
       "Open Explainable alarms with the same dataset, variables temperature, pressure, flow and purity, 300 reference rows and fault_log as the fault-history column, then click Explain alarm.",
       "The result answers four questions: where the change began (with a range), whether it is a step, a drift or more variation, which variable, and which past fault it resembles.",
       "Click Explain next alarm to move on. Similarity is a hint and does not replace checking the process." ] },
     { id: "report", title: "One-click flows and reports", time: "10 min", page: "flow", load: ["均值偏移"], steps: [
-      "Click the button under this tutorial to open One-click flows; the mean-shift sample is loaded for you. Pick Single-variable process check-up and click Run flow. Steps run in order, with a summary table at the top.",
+      "Click the button below to open One-click flows; the mean-shift sample is loaded for you. Pick Single-variable process check-up and click Run flow. Steps run in order, with a summary table at the top.",
       "After a few analyses on other pages, click Save recent analyses as a flow to rerun them on new data later.",
       "Add the results you need with + Add to report, then open Report & project.",
       "Click Write draft by rules for Methods, Results and Discussion paragraphs you can edit; with an API key you can also polish them into paper style with AI.",
       "Export Word or Print / save as PDF. Save project stores data, settings, seeds, flows and the report in one file that Open project reproduces." ] },
     { id: "ai", title: "Letting AI help with analysis", time: "5 min", page: "ai", load: ["轴径"], steps: [
       "Open AI assistant, pick a service (Claude, OpenAI, Gemini, DeepSeek, Kimi, MiniMax, Qwen, Zhipu, a local Ollama and more), paste your own API key, click Fetch model list to pick a model, then Save settings and Test connection. Usage is billed to your account.",
-      "The button under this tutorial loads the shaft diameter sample. Ask in plain words, for example “draw an X̄-R chart for the shaft data and compute capability with LSL 9.95 and USL 10.05”. The AI calls console functions, and each answer shows which functions it used and their results.",
+      "The button below loads the shaft diameter sample. Ask in plain words, for example “draw an X̄-R chart for the shaft data and compute capability with LSL 9.95 and USL 10.05”. The AI calls console functions, and each answer shows which functions it used and their results.",
       "On any other page, ✦ Ask AI at the bottom right sends that page's latest settings, interpretation and result summary along with your question.",
-      "The AI can only call the console's 19 analysis functions; it cannot run arbitrary code or touch files on your computer.",
+      "The AI can only call the console's own functions; it cannot run arbitrary code or touch files on your computer.",
       "AI is optional: the interpretation under each result is rule-based and works offline." ] },
   ],
 };
@@ -126,7 +128,7 @@ const HELP_FAQ = {
     ["数据会上传吗？", "不会。计算都在你的电脑上完成。只有你自己用 AI 助手（用你自己的密钥）、文献检索或 DOI 核对、下载公开数据集、检查更新时才会联网；每个功能发什么、发给谁见“帮助 → 隐私与联网”。"],
     ["关掉后数据和结果还在吗？", "存进“我的数据集”的数据、自定义统计量和本机插件、论文初稿、研究笔记本、知识卡片和设置都在 ~/.spc-lab 文件夹里，关掉、重启或更新程序都还在。导入的数据默认自动保存到“我的数据集”，下次打开还在。没勾自动保存的数据、模拟生成后没保存的数据集，以及屏幕上的计算结果，关掉后不会留下：数据集在“数据中心”点“保存到我的数据集”；结果用“＋ 加入报告”、“一键导出本页全部图表和数据”或“保存项目”存下来。"],
     ["导出的文件存到哪里了？", "导出和下载时会弹出“存储为”对话框让你选位置；对话框打不开时存进“下载”文件夹，同名文件不会被覆盖。右下角的提示会写明“已保存到：完整路径”，没存成也会写明原因。"],
-    ["我该用哪个页面做 ARL 比较？", "“模拟与 ARL”看单条路径、做单个偏移的比较，也是唯一能做“估计参数”的页面；“ARL₀ 校准与偏移扫描”在一串偏移上比较，论文初稿只读它的结果；“多图对比与故障定位”另外比较检出率、延迟、误报和报警后定位到哪个变量。三页顶部都有“我该用哪个页面？”的对照表。"],
+    ["我该用哪个页面做 ARL 比较？", "“单条路径与 ARL”看单条路径、做单个偏移的比较，也是唯一能做“估计参数”的页面；“校准与偏移扫描”在一串偏移上比较，论文初稿只读它的结果；“多图对比与故障定位”另外比较检出率、延迟、误报和报警后定位到哪个变量。三页顶部都有“我该用哪个页面？”的对照表。"],
     ["怎么更新到新版本又不丢数据？", "先在旧版本“数据中心”把临时数据集都“保存到我的数据集”，退出旧版本，再安装新版本。我的数据集、论文初稿、本机插件和设置在 ~/.spc-lab 里，会自动保留。"],
     ["想再看一遍新手引导？", "点右上角“帮助” → “重新看新手引导”。完整的使用手册在“帮助” → “使用指南”。"],
     ["怎么切换英文界面？", "点右上角 English。数据、列名和 AI 对话不会被翻译。"],
@@ -137,7 +139,7 @@ const HELP_FAQ = {
     ["Is my data uploaded?", "No. All calculations run on your computer. The network is used only when you use the AI assistant (with your own key), literature or DOI lookup, public-dataset download or the update check; the privacy page under the Help menu lists what each sends and to whom."],
     ["Are data and results kept after closing?", "Datasets saved to My datasets, custom statistics and local plugins, paper drafts, the research notebook, knowledge cards and settings live in the ~/.spc-lab folder and survive closing, restarting and updating. Imported data is saved to My datasets automatically by default and is there next time. Imports with auto-save turned off, simulated datasets you did not save, and the results on screen are not kept after closing: save datasets with Save to my datasets in the Data centre, and keep results with + Add to report, Export all figures and data on this page, or Save project."],
     ["Where did my exported file go?", "Exports and downloads open a Save As dialog; if the dialog cannot open, the file goes to your Downloads folder without overwriting a file of the same name. The notice at the bottom right shows “Saved to: full path”, or why the file was not saved."],
-    ["Which page should I use for ARL comparisons?", "Simulation & ARL shows a single path and compares charts at one shift, and is the only page with the estimated-parameters mode; ARL₀ calibration & shift sweep compares over a range of shifts, and the paper draft reads only its results; Chart comparison & fault localization also compares detection rate, delay, false alarms and which variable an alarm points to. All three pages show a “Which page should I use?” table at the top."],
+    ["Which page should I use for ARL comparisons?", "Single path & ARL shows a single path and compares charts at one shift, and is the only page with the estimated-parameters mode; Calibration & shift sweep compares over a range of shifts, and the paper draft reads only its results; Multi-chart comparison & fault localization also compares detection rate, delay, false alarms and which variable an alarm points to. All three pages show a “Which page should I use?” table at the top."],
     ["How do I update without losing data?", "In the old version, save every temporary dataset to My datasets in the Data centre, quit it, then install the new version. My datasets, paper drafts, local plugins and settings live in ~/.spc-lab and are kept."],
     ["How do I replay the new-user tour?", "Click Help at the top right and choose Replay the new-user tour. The full manual is under Help → User guide."],
     ["How do I switch to Chinese?", "Click 中文 at the top right. Data, column names and AI conversations are not translated."],
@@ -148,45 +150,45 @@ const HELP_FAQ = {
 // 三页都做“校准到同一个 ARL₀ 再比较”，但能做的事不同（估计参数只在模拟页、故障定位只在多图对比页、论文初稿只读扫描页）。
 const ARL_PAGE_GUIDE = {
   zh: {
-    title: "我该用哪个页面？（模拟 / 扫描 / 多图对比）",
-    intro: "这三页都先把控制图校准到同一个 ARL₀ 再比较，共用“模拟与 ARL”页的过程、故障和控制图设置，但能做的事不同：",
+    title: "我该用哪个页面？（单条路径 / 偏移扫描 / 多图对比）",
+    intro: "这三页都先把控制图校准到同一个 ARL₀ 再比较，共用同一套过程、故障和控制图设置（填一次就行），但能做的事不同：",
     head: ["页面", "适合做什么", "参数", "结果去哪"],
     rows: [
-      { page: "sim", name: "模拟与 ARL",
+      { page: "sim", name: "单条路径与 ARL",
         what: "看一条带故障的模拟路径；在一个偏移量下比较几张图的 ARL；变采样区间",
         params: "已知，或“估计参数”（用第一阶段样本估计，给出 AARL、SDARL）。目前只有这一页能做估计参数",
         out: "“＋ 加入报告”" },
-      { page: "sweep", name: "ARL₀ 校准与偏移扫描",
+      { page: "sweep", name: "校准与偏移扫描",
         what: "在一串偏移上比较 ARL₁ / CED，画 ARL 曲线，出论文用的 CSV / LaTeX 表",
         params: "已知",
-        out: "“＋ 加入报告”；论文初稿页“从‘ARL 校准与扫描’结果填入”只读这一页最近一次结果" },
+        out: "“＋ 加入报告”；论文初稿页“从‘校准与偏移扫描’结果填入”只读这一页最近一次结果" },
       { page: "cmp", name: "多图对比与故障定位",
         what: "除了 ARL，还比检出率、延迟、误报；多元时报警后定位是哪个变量出问题；也能用带故障标签的真实数据",
         params: "已知（真实数据模式用第一阶段数据估计）",
         out: "“＋ 加入报告”、下载对比表 CSV" },
     ],
-    note: "写论文的数值模拟一节：先在扫描页出 ARL 表和曲线；要讨论参数估计误差时到模拟页把“参数”换成“估计参数”；要比较故障定位时到多图对比页。",
+    note: "写论文的数值模拟一节：先在“校准与偏移扫描”出 ARL 表和曲线；要讨论参数估计误差时，到“单条路径与 ARL”把“参数”换成“估计参数”；要比较故障定位时，到“多图对比与故障定位”。",
     here: "当前页", open: "打开",
   },
   en: {
-    title: "Which page should I use? (simulation / sweep / comparison)",
-    intro: "All three pages calibrate the charts to the same ARL₀ before comparing them, and share the process, fault and chart settings of the Simulation & ARL page, but they do different things:",
+    title: "Which page should I use? (single path / shift sweep / comparison)",
+    intro: "All three pages calibrate the charts to the same ARL₀ before comparing them, and share one set of process, fault and chart settings (enter them once), but they do different things:",
     head: ["Page", "Use it to", "Parameters", "Where results go"],
     rows: [
-      { page: "sim", name: "Simulation & ARL",
+      { page: "sim", name: "Single path & ARL",
         what: "See one simulated path with a fault; compare charts' ARL at one shift; variable sampling intervals",
         params: "Known, or estimated (from a phase I sample, giving AARL and SDARL). Only this page has the estimated-parameters mode",
         out: "+ Add to report" },
-      { page: "sweep", name: "ARL₀ calibration & shift sweep",
+      { page: "sweep", name: "Calibration & shift sweep",
         what: "Compare ARL₁ / CED over a range of shifts, draw ARL curves, export CSV / LaTeX tables for a paper",
         params: "Known",
         out: "+ Add to report; the paper draft's “Fill from ARL calibration & sweep” reads only this page's latest result" },
-      { page: "cmp", name: "Chart comparison & fault localization",
+      { page: "cmp", name: "Multi-chart comparison & fault localization",
         what: "Compare detection rate, delay and false alarms as well as ARL; for several variables, which variable an alarm points to; or use real data with fault labels",
         params: "Known (the real-data mode estimates from phase I data)",
         out: "+ Add to report, download the comparison CSV" },
     ],
-    note: "For a paper's simulation section: make the ARL table and curves on the sweep page; switch Parameters to estimated on the simulation page to discuss estimation error; use the comparison page for fault localization.",
+    note: "For a paper's simulation section: make the ARL table and curves on Calibration & shift sweep; switch Parameters to estimated on Single path & ARL to discuss estimation error; use Multi-chart comparison & fault localization for fault localization.",
     here: "this page", open: "Open",
   },
 };
@@ -227,40 +229,7 @@ function arlGuideBox(current, open) {
   return d;
 }
 const ARL_GUIDE_PAGES = ["sim", "sweep", "cmp"];
-// 合并后的“ARL 实验”页：三个分页顶部同一排分页标签（各分页的设置、计算和结果原样保留，过程与控制图设置三页共用）
-const ARL_TABS = {
-  zh: { title: "ARL 实验", label: "ARL 实验的分页",
-        sub: "三个分页共用同一套过程、故障和控制图设置：先在“单条路径与 ARL”设好，再到另外两个分页校准、扫描或对比。",
-        names: { sim: "单条路径与 ARL", sweep: "ARL₀ 校准与偏移扫描", cmp: "多图对比与故障定位" } },
-  en: { title: "ARL experiments", label: "Pages of ARL experiments",
-        sub: "The three pages share one set of process, fault and chart settings: set them on “Single path & ARL”, then calibrate, sweep or compare on the other two.",
-        names: { sim: "Single path & ARL", sweep: "ARL₀ calibration & shift sweep", cmp: "Chart comparison & fault localization" } },
-};
-function arlTabsStrip(current) {
-  const g = ARL_TABS[typeof LANG !== "undefined" && LANG === "en" ? "en" : "zh"];
-  const box = el("div", { class: "arltabs", "data-noi18n": "", "data-arltabs": current });
-  box.appendChild(el("div", { class: "arltabs-title" }, g.title));
-  const seg = el("div", { class: "segmented", role: "tablist", "aria-label": g.label });
-  ARL_GUIDE_PAGES.forEach(p => {
-    const on = p === current;
-    const b = el("button", { type: "button", role: "tab", "aria-selected": on ? "true" : "false", "data-arl": p, class: on ? "on" : "" },
-      g.names[p]);
-    if (!on) b.onclick = () => { if (typeof goPage === "function") goPage(p); };
-    seg.appendChild(b);
-  });
-  box.appendChild(seg);
-  box.appendChild(el("p", { class: "small" }, g.sub));
-  return box;
-}
-function arlTabsInit() {
-  ARL_GUIDE_PAGES.forEach(p => {
-    const sec = $("tab-" + p); if (!sec) return;
-    const old = sec.querySelector(":scope > .arltabs"); if (old) old.remove();
-    sec.prepend(arlTabsStrip(p));
-  });
-}
 function arlGuideInit() {
-  arlTabsInit();
   ARL_GUIDE_PAGES.forEach(p => {
     const sec = $("tab-" + p); if (!sec) return;
     const old = sec.querySelector(":scope > details.arlguide"); if (old) old.remove();
@@ -275,7 +244,7 @@ function arlGuideInit() {
 const MODULE_GUIDES = {
   zh: {
     data: { title: "数据中心模块入门", steps: [
-      "“数据”页：导入 CSV / Excel，或按“模拟与 ARL”页的设置生成模拟数据；所有分析页都从这里取数据。真实数据集（内置 NIST / NAB 实测数据、公开数据集目录）在“案例应用 → 真实数据集”。",
+      "“数据”页：导入 CSV / Excel，或按“单条路径与 ARL”页的设置生成模拟数据；所有分析页都从这里取数据。真实数据集（内置 NIST / NAB 实测数据、公开数据集目录）在“案例应用 → 真实数据集”。",
       "导入后先看数据预览和列类型；宽表可以用“所选列合成一列”变成控制图需要的长表。",
       "要长期保留的数据点“存进我的数据集”，下次启动自动放回；临时数据关掉控制台就清空。",
       "“因果数据集”页：用结构方程写变量之间的因果关系，在根因变量上加故障，生成带根因标签的数据，用来检验诊断方法。" ] },
@@ -285,10 +254,10 @@ const MODULE_GUIDES = {
       "“质量控制图”页画经典控制图（I-MR、X̄-R、P、U 等）并套用判异规则。",
       "“控制图优化设计”页为 EWMA / CUSUM 或 X̄ 图挑参数；页面顶部有“运行示例”按钮。" ] },
     sim: { title: "仿真实验模块入门", steps: [
-      "先在“模拟与 ARL”页依次设定场景、过程、故障和控制图，点“生成数据并画控制图”看一条路径。",
-      "“ARL₀ 校准与偏移扫描”页一键把各图校准到同一个 ARL₀（单变量 370、多元 200），再在一串偏移上比较 ARL₁。",
+      "先在“单条路径与 ARL”页依次设定场景、过程、故障和控制图，点“生成数据并画控制图”看一条路径。",
+      "“校准与偏移扫描”页一键把各图校准到同一个 ARL₀（单变量 370、多元 200），再在一串偏移上比较 ARL₁。",
       "“多图对比与故障定位”页给出检出率、延迟、误报和定位准确率的对比表，可下载 CSV。",
-      "固定随机种子就能完全复现；常用的目标 ARL₀、容差和偏移网格可以存进“研究档案”，以后自动预填。" ] },
+      "固定随机种子就能完全复现；常用的目标 ARL₀、容差和偏移网格可以存进“我的偏好”，以后自动预填。" ] },
     empirical: { title: "案例应用模块入门", steps: [
       "“真实数据集”页列出所有真实数据（内置 NIST / NAB 实测数据、下载的公开数据集、你导入的数据），每份写了出处、许可、规模、变量和建议的分析；点“用这个数据做案例分析”，一键走完第一阶段估计、第二阶段监控、控制图选择和诊断，结果可以直接写进论文初稿。",
       "“统计分析”页做正态性检验、过程能力和假设检验，结果下面有智能解读。",
@@ -303,7 +272,7 @@ const MODULE_GUIDES = {
   },
   en: {
     data: { title: "Getting started: Data Center", steps: [
-      "The Data page imports CSV / Excel or simulates data with the settings of the Simulation & ARL page; every analysis page uses these datasets. Real datasets (built-in NIST / NAB measurements, the public dataset catalogue) are under Case Studies → Real datasets.",
+      "The Data page imports CSV / Excel or simulates data with the settings of the Single path & ARL page; every analysis page uses these datasets. Real datasets (built-in NIST / NAB measurements, the public dataset catalogue) are under Case Studies → Real datasets.",
       "After importing, check the preview and column types; wide tables can be stacked into the long format charts need.",
       "Save datasets you want to keep to My datasets so they come back next time; temporary data are cleared when the console closes.",
       "The Causal datasets page writes causal relations as structural equations, injects faults at a root cause and generates labelled data for testing diagnosis methods." ] },
@@ -313,10 +282,10 @@ const MODULE_GUIDES = {
       "The Control charts page draws classic charts (I-MR, X̄-R, P, U and more) and applies run rules.",
       "The Optimal control chart design page picks parameters for EWMA / CUSUM or X̄ charts; use Run example at the top of the page." ] },
     sim: { title: "Getting started: Simulation Experiments", steps: [
-      "On Simulation & ARL set the scenario, process, fault and charts, then click Simulate and plot charts to see one path.",
-      "ARL₀ calibration & shift sweep calibrates all charts to one ARL₀ (370 univariate, 200 multivariate) and compares ARL₁ over a grid of shifts.",
+      "On Single path & ARL set the scenario, process, fault and charts, then click Simulate and plot charts to see one path.",
+      "Calibration & shift sweep calibrates all charts to one ARL₀ (370 univariate, 200 multivariate) and compares ARL₁ over a grid of shifts.",
       "Multi-chart comparison & fault localization gives detection rate, delay, false alarms and localisation accuracy, downloadable as CSV.",
-      "A fixed seed makes results reproducible; save your usual target ARL₀, tolerance and shift grid in the Research profile to prefill them later." ] },
+      "A fixed seed makes results reproducible; save your usual target ARL₀, tolerance and shift grid in My preferences to prefill them later." ] },
     empirical: { title: "Getting started: Case Studies", steps: [
       "Real datasets lists all real data (built-in NIST / NAB measurements, downloaded public datasets, your imported data) with source, licence, size, variables and a suggested analysis; “Run a case study” does Phase I estimation, Phase II monitoring, chart choice and a diagnosis in one go, and the result can go into the paper draft.",
       "Statistical analysis runs normality tests, process capability and hypothesis tests, each with an interpretation.",
@@ -399,10 +368,17 @@ function guideOnPage(page) {
   return guideShow(m.id, page, 0);
 }
 
-// 教程页里的“各模块入门引导”卡片
+// 教程页的一行：平时只有标题，点开看内容
+function helpRow(id, title, no, note) {
+  const d = el("details", { class: "helpcard helprow", id });
+  const s = el("summary");
+  s.append(el("span", { class: "helpno" }, no || ""), el("h3", {}, title), el("span", { class: "helptime" }, note || ""));
+  d.append(s);
+  return d;
+}
+// 教程页里的“各模块入门引导”
 function guideHelpCard(en) {
-  const card = el("div", { class: "card helpcard", id: "help-guides" });
-  card.append(el("h3", {}, en ? "Module guides (shown the first time you open a module)" : "各模块入门引导（第一次打开模块时自动弹出）"));
+  const card = helpRow("help-guides", en ? "Module guides (shown the first time you open a module)" : "各模块入门引导（第一次打开模块时自动弹出）");
   const mods = (typeof MODULES !== "undefined" ? MODULES : []).filter(m => MODULE_GUIDES.zh[m.id]);
   mods.forEach(m => {
     const g = MODULE_GUIDES[en ? "en" : "zh"][m.id];
@@ -442,44 +418,40 @@ function helpRender() {
   const en = LANG === "en";
   const list = TUTORIALS[en ? "en" : "zh"];
   box.innerHTML = "";
-  const toc = el("div", { class: "helptoc" });
+  const rows = el("div", { class: "helprows" });
   list.forEach((t, i) => {
-    const a = el("button", { class: "btn-small" }, `${i + 1}. ${t.title}`);
-    a.onclick = () => { const c = $("help-" + t.id); if (c) c.scrollIntoView({ behavior: "smooth", block: "start" }); };
-    toc.appendChild(a);
-  });
-  box.appendChild(toc);
-  box.appendChild(guideHelpCard(en));
-  box.appendChild(arlGuideBox("", true));
-  list.forEach((t, i) => {
-    const card = el("div", { class: "card helpcard", id: "help-" + t.id });
-    const head = el("div", { class: "helphead" });
-    head.appendChild(el("h3", {}, `${i + 1}. ${t.title}`));
-    head.appendChild(el("span", { class: "pill" }, t.time));
-    card.appendChild(head);
+    const card = helpRow("help-" + t.id, t.title, String(i + 1), t.time);
     const ol = el("ol", { class: "helpsteps" });
     t.steps.forEach(s => ol.appendChild(el("li", {}, s)));
     card.appendChild(ol);
-    const go = el("button", { class: "primary" }, en ? `Open ${PAGE_TITLES_EN[t.page] || t.page}` : `打开“${PAGE_TITLES[t.page] || t.page}”`);
+    const go = el("button", { class: "primary", type: "button" }, en ? `Open ${PAGE_TITLES_EN[t.page] || t.page}` : `打开“${PAGE_TITLES[t.page] || t.page}”`);
     go.onclick = async () => { go.disabled = true; try { await helpOpen(t); } finally { go.disabled = false; } };
     card.appendChild(go);
-    box.appendChild(card);
+    rows.appendChild(card);
   });
-  const faq = el("div", { class: "card helpcard" });
-  faq.appendChild(el("h3", {}, en ? "Common questions" : "常见问题"));
+  box.appendChild(rows);
+  // 其他说明：也是一行一个，平时收起
+  box.appendChild(el("h2", { class: "helpmore" }, en ? "More help" : "其他说明"));
+  const more = el("div", { class: "helprows" });
+  more.appendChild(guideHelpCard(en));
+  const arl = arlGuideBox("", true);
+  arl.open = false;
+  more.appendChild(arl);
+  const faq = helpRow("help-faq", en ? "Common questions" : "常见问题");
   const dl = el("dl", { class: "helpfaq" });
   HELP_FAQ[en ? "en" : "zh"].forEach(([q, a]) => { dl.appendChild(el("dt", {}, q)); dl.appendChild(el("dd", {}, a)); });
   faq.appendChild(dl);
   faq.appendChild(el("p", { class: "muted" }, en
     ? "The full manual is on the User guide page (Help → User guide at the top right); developer notes are in docs/开发者说明.md."
     : "完整的使用手册在“使用指南”页（右上角“帮助” → “使用指南”）；开发者说明在项目的 docs/开发者说明.md。"));
-  box.appendChild(faq);
+  more.appendChild(faq);
+  box.appendChild(more);
 }
 
-const PAGE_TITLES_EN = { home: "Home", sim: "Simulation & ARL", sweep: "ARL₀ calibration & shift sweep", causal: "Causal datasets",
+const PAGE_TITLES_EN = { home: "Home", sim: "Single path & ARL", sweep: "Calibration & shift sweep", causal: "Causal datasets",
   method: "Method Design (define a new statistic)", data: "Data", project: "Export project", guide: "User guide", cc: "Control charts", analysis: "Statistical analysis",
   cmp: "Multi-chart comparison & fault localization", ai: "AI assistant", report: "Report & project", diagram: "Diagrams", forecast: "Forecasting models",
-  opt: "Optimal control chart design", msa: "Multivariate & measurement systems", alarm: "Explainable alarms", flow: "One-click flows", help: "Tutorials", notebook: "Research notebook", profile: "Research profile", nn: "Neural network design", explain: "Interpretability by design",
+  opt: "Optimal control chart design", msa: "Multivariate & measurement systems", alarm: "Explainable alarms", flow: "One-click flows", help: "Tutorials", notebook: "Research notebook", profile: "My preferences", nn: "Neural network design", explain: "Interpretability by design",
   knowledge: "Literature knowledge base", cases: "Real datasets", paper: "Paper draft" };
 
 function helpInit() {

@@ -43,11 +43,11 @@ The **Tutorials** page in the console has follow-along tutorials using the built
 
 | Page | What it does |
 |---|---|
-| Simulation & ARL | Processes (i.i.d., AR(1), non-normal, multivariate), faults and a library of charts (EWMA, CUSUM, MEWMA, MCUSUM, T², PCA, machine-learning charts); single paths and Monte Carlo ARL with common ARL₀ calibration |
+| Single path & ARL | Processes (i.i.d., AR(1), non-normal, multivariate), faults and a library of charts (EWMA, CUSUM, MEWMA, MCUSUM, T², PCA, machine-learning charts); single paths and Monte Carlo ARL with common ARL₀ calibration |
 | Data | Import CSV / Excel, simulate data, select columns, drop missing rows, stack wide data, add subgroups |
 | Control charts | I-MR, X̄-R, X̄-S, P, NP, U, C, Laney P′/U′, Z-MR, run chart, Pareto, with run rules |
 | Statistical analysis | Normality tests, capability (Cp, Cpk, Pp, Ppk, Cpm, PPM, Box-Cox), 12 hypothesis tests |
-| Multi-chart comparison | ARL₀, ARL₁, detection rate, delay, false alarms and fault localisation, on simulated or labelled data |
+| Multi-chart comparison & fault localization | ARL₀, ARL₁, detection rate, delay, false alarms and fault localisation, on simulated or labelled data |
 | Forecasting models | Trend regression, ARIMA, Holt-Winters, grey GM(1,1), prediction intervals and residual charts |
 | Optimal control chart design | Genetic algorithm, particle swarm, simulated annealing and grid search for EWMA / CUSUM parameters; economic X̄ design |
 | Multivariate & measurement systems | Hotelling T², PCA (T² and SPE), gauge R&R, ANOVA with Tukey comparisons |

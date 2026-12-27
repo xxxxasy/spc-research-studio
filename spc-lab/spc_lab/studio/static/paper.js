@@ -1,6 +1,6 @@
 "use strict";
 // 论文导出：左边章节目录，右边可编辑的章节内容（段落、小标题、公式、图、表、引用），
-// 可从“ARL 校准与扫描”“方法设计”“数据体检”“统计分析 / 质量控制图”“论文复现”的结果自动填入；图表公式自动编号，[[fig:键]] 交叉引用，[@键] 引用文献；
+// 可从“校准与偏移扫描”“方法设计”“数据体检”“统计分析 / 质量控制图”“论文复现”的结果自动填入；图表公式自动编号，[[fig:键]] 交叉引用，[@键] 引用文献；
 // 导出 LaTeX 项目（Overleaf 压缩包，默认）、Markdown（Pandoc）、Word（原生公式）；PDF 只做打印预览。
 // 另有“文献核查”（默认关闭，只发送检索词）和“写引言”（只引用研究笔记本里的文献，逐条核对）。
 // 依赖 common.js（$、el、post、getJSON、busy、fail、table、svgString）；report.js 的 svgToCanvas 等用于把图画成位图（可选）。
@@ -405,12 +405,12 @@
       p.append(el("p", { class: "paper-next" }, "论文已建好。下一步：先在各页算出结果，再用下面的按钮把设置、表格、图和解读填进对应章节；写好后在下面的“导出”面板选格式导出。"));
     }
     const m = msgEl("tools");
-    const bSweep = btn("从“ARL 校准与扫描”结果填入", "");
-    bSweep.title = "用“ARL 校准与扫描”页最近一次的结果：设置说明、ARL 表、ARL 曲线图和解读，放进“数值模拟”章";
+    const bSweep = btn("从“校准与偏移扫描”结果填入", "");
+    bSweep.title = "用“校准与偏移扫描”页最近一次的结果：设置说明、ARL 表、ARL 曲线图和解读，放进“数值模拟”章";
     bSweep.onclick = async () => {
       const res = (typeof sweepLast !== "undefined") ? sweepLast : null;
-      if (!res) return setMsg(m, "还没有扫描结果：请先在“ARL 校准与扫描”页运行一次", true);
-      if (isStale("swOut")) return setMsg(m, "“ARL 校准与扫描”页的结果是旧的（参数改了还没重算，或正在计算）：先在那一页重算，再来填入", true);
+      if (!res) return setMsg(m, "还没有扫描结果：请先在“校准与偏移扫描”页运行一次", true);
+      if (isStale("swOut")) return setMsg(m, "“校准与偏移扫描”页的结果是旧的（参数改了还没重算，或正在计算）：先在那一页重算，再来填入", true);
       const sbox = $("sweepBox"), svgNode = sbox && sbox.querySelector(".figure svg");
       const svg = svgNode ? (typeof svgString === "function" ? svgString(svgNode) : new XMLSerializer().serializeToString(svgNode)) : "";
       busy(bSweep, m, "正在整理扫描结果……");

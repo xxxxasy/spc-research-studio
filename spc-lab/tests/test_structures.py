@@ -276,7 +276,7 @@ global.fetch = (url, opt) => {
   if (!res) return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ error: "离线测试 " + url }) });
   return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(JSON.parse(JSON.stringify(res))) });
 };
-// 数据页容器 + “模拟与 ARL”页的几个控件
+// 数据页容器 + “单条路径与 ARL”页的几个控件
 const box = el("div", { id: "structBox" }); document.body.append(box);
 const settings = el("div", { id: "simSettings" }); document.body.append(settings);
 const p2 = el("div", { class: "panel" }); const mv = el("div", { id: "mvBox" }); p2.append(mv); settings.append(p2);

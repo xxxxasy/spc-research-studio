@@ -338,6 +338,6 @@ def optimize(r: Dict[str, Any]) -> Dict[str, Any]:
     b.add("next", "可以换几个随机种子重跑，看各算法是否稳定地找到同一个解",
           "Rerun with a few seeds to see whether each algorithm finds the same design reliably")
     if not econ:
-        b.add("next", "把最优参数填到“模拟与 ARL”页做完整的蒙特卡洛比较，或在“多图对比”页与其他控制图比",
-              "Enter the optimal parameters on the Simulation & ARL page for a full Monte Carlo study, or compare charts on the Multi-chart page")
+        b.add("next", "把最优参数填到“单条路径与 ARL”页做完整的蒙特卡洛比较，或在“多图对比”页与其他控制图比",
+              "Enter the optimal parameters on the Single path & ARL page for a full Monte Carlo study, or compare charts on the Multi-chart page")
     return b.out()

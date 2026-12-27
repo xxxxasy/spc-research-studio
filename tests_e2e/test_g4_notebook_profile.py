@@ -1,9 +1,9 @@
-"""第 4 组：工具箱 › 研究笔记本、工具箱 › 研究档案。
+"""第 4 组：工具箱 › 研究笔记本、工具箱 › 我的偏好。
 
 研究笔记本：研究方案（模板、规格、冻结、历史版本、逐次运行记录审计）、文献卡片（手动、导入、BibTeX、本机 Zotero 提示）、
 论文笔记、实验记录、待办、规范要点、备份恢复、Markdown / Obsidian 导出、项目进度。
 逐次运行记录审计的受限均值、MCSE、删失率、受限 CED 用 numpy 按定义自己算，和页面表格对照。
-研究档案：常用参数（含预填到偏移扫描页）、场景、写作风格（核对确实附在发给 AI 的内容里）、改过的解读、操作顺序、开关、导出导入清空。
+我的偏好：第一屏的常用参数（含预填到偏移扫描页）、写作偏好（核对确实附在发给 AI 的内容里）、密码锁；“更多”里的场景、改过的解读、页面顺序记录和开关、导出导入清空。
 """
 from __future__ import annotations
 
@@ -23,7 +23,7 @@ from helpers import arl_subpage, cjk_leaks, fill
 from test_g4_ai import ask, configure
 
 PN = "工具箱 › 研究笔记本"
-PP = "工具箱 › 研究档案"
+PP = "工具箱 › 我的偏好"
 
 
 def fld(scope, label):
@@ -388,10 +388,32 @@ def test_notebook(ui, rec, console):
 
 
 def test_profile(ui, rec, fakeai):
-    """研究档案：常用参数（预填偏移扫描页）、场景、写作风格（附在发给 AI 的内容里）、改过的解读、操作顺序、开关、导出导入清空"""
-    t = go(ui, "研究档案")
-    box = ui.page.locator("#profileBox")
+    """我的偏好：常用参数（预填偏移扫描页）、写作偏好（附在发给 AI 的内容里）、密码锁；“更多”里的场景、改过的解读、页面顺序记录、导出导入清空"""
+    t = go(ui, "我的偏好")
+    box = ui.page.locator("#tab-profile")
     expect(box.locator("#pfSec-params")).to_be_visible(timeout=15000)
+
+    def form():
+        """常用参数表单里现在的值（存过的值就显示在表单里）"""
+        return ui.page.evaluate("() => ['pfUni','pfMulti','pfTol','pfGStart','pfGStop','pfGStep','pfReps','pfSeedMode','pfSeed'].map(i => (document.getElementById(i) || {}).value)")
+
+    def open_more():
+        if not box.locator("#pfMore").evaluate("d => d.open"):
+            box.locator("#pfMore > summary").click()
+        expect(box.locator("#pfSec-scenarios")).to_be_visible(timeout=10000)
+
+    def first_screen():
+        expect(box.locator("#lockHost #accountBox")).to_be_visible(timeout=15000)
+        ys = [box.locator(sel).bounding_box()["y"] for sel in ("#pfSec-params", "#pfSec-style", "#accountBox", "#pfMore")]
+        ui.check(ys == sorted(ys), f"从上到下的顺序不对（常用参数、写作偏好、密码锁、更多）：{ys}")
+        ui.check(not box.locator("#pfMore").evaluate("d => d.open"), "“更多”一打开页面就是展开的")
+        ui.check(not box.locator("#pfSec-scenarios").is_visible(), "“更多”收着时还看得见“场景”")
+        ui.check("你最常从" not in box.inner_text(), "页面上还有“你最常从…去…”那句话")
+        open_more()
+        ui.check(not box.locator("#pfRecording").is_checked(), "“自动记录我常用的页面顺序”默认应该是关着的")
+        box.locator("#pfMore > summary").click()
+        return "顺序对，“更多”默认收着，自动记录默认关着"
+    rec.step(["F1005", "F1032"], PP, "打开“我的偏好”，看第一屏；展开“更多”看自动记录开关", "依次是常用参数、写作偏好、密码锁；其余收在“更多”里；自动记录默认关", first_screen)
 
     def params():
         sec = box.locator("#pfSec-params")
@@ -402,28 +424,34 @@ def test_profile(ui, rec, fakeai):
         sec.get_by_label("ARL₀ 相对容差（%）").fill("3")
         sec.get_by_label("δ 起点").fill("0")
         sec.get_by_label("δ 终点").fill("2")
-        sec.get_by_label("步长").fill("0.5")
+        sec.get_by_label("δ 步长").fill("0.5")
         sec.get_by_label("重复次数").fill("1500")
-        sec.get_by_label("随机种子习惯").select_option("fixed")
+        sec.get_by_label("随机种子", exact=True).select_option("fixed")
         sec.get_by_label("固定的种子").fill("12345")
         sec.get_by_role("button", name="保存常用参数").click()
         expect(box.locator("#pfMsg")).to_contain_text("已保存常用参数", timeout=10000)
-        rows = box.locator("#pfSec-params .pfrow").all_inner_texts()
-        joined = " | ".join(rows)
-        for want in ("300", "250", "0 → 2，步长 0.5", "1500", "固定为 12345"):
-            ui.check(want in joined, f"保存后的条目里没有“{want}”：{joined[:300]}")
-        return f"空保存：{m0}｜{joined[:200]}"
-    rec.step(["F1005", "F1006", "F1007", "F1008", "F1009", "F1010", "F1011", "F1012", "F1013", "F1014"], PP, "什么都不填点“保存常用参数”；再填全部常用参数（ARL₀ 300/250、容差 3%、δ 0→2 步长 0.5、重复 1500、固定种子 12345）保存", "空保存提示“没有填任何参数”；保存后逐条列出", params)
+        want = ["300", "250", "3", "0", "2", "0.5", "1500", "fixed", "12345"]
+        ui.check(form() == want, f"保存后表单里的值是 {form()}，应为 {want}")
+        # 清空一格再保存：只删掉这一项
+        sec.get_by_label("ARL₀ 相对容差（%）").fill("")
+        with ui.page.expect_response("**/api/profile/delete_item", timeout=10000):
+            sec.get_by_role("button", name="保存常用参数").click()
+        expect(box.locator("#pfMsg")).to_contain_text("已保存常用参数", timeout=10000)
+        saved = ui.page.evaluate("async () => (await post('/api/profile/get', {})).profile.params.map(p => p.key).sort()")
+        ui.check(saved == ["replications", "seed_habit", "shift_grid", "target_arl0_multi", "target_arl0_uni"], f"清空容差再保存后存着的是 {saved}")
+        return f"空保存：{m0}｜{form()}"
+    rec.step(["F1005", "F1006", "F1007", "F1008", "F1009", "F1010", "F1011", "F1012", "F1013", "F1014"], PP, "什么都不填点“保存常用参数”；再填全部常用参数（ARL₀ 300/250、容差 3%、δ 0→2 步长 0.5、重复 1500、固定种子 12345）保存；清空容差再保存", "空保存提示“没有填任何参数”；保存后表单里就是这些值；清空的那一项删掉，其他不变", params)
 
     def prefill():
-        arl_subpage(ui, "ARL₀ 校准与偏移扫描", "ARL₀ calibration & shift sweep")
+        arl_subpage(ui, "ARL₀ 校准与偏移扫描", "Calibration & shift sweep")
         vals = ui.page.evaluate("() => ['swTarget','swStart','swStop','swStep'].map(i => (document.getElementById(i) || {}).value)")
         ui.check(vals == ["300", "0", "2", "0.5"], f"偏移扫描页预填的值（目标 ARL₀、δ 起点、终点、步长）是 {vals}，应为 300 / 0 / 2 / 0.5")
-        go(ui, "研究档案")
+        go(ui, "我的偏好")
         return f"{vals}"
-    rec.step(["F1005", "F1008", "F1009", "F1010"], PP, "保存常用参数后打开“ARL 实验 › ARL₀ 校准与偏移扫描”", "还没改过的目标 ARL₀ 和偏移网格预填成档案里的值", prefill)
+    rec.step(["F1005", "F1008", "F1009", "F1010"], PP, "保存常用参数后打开“校准与偏移扫描”", "还没改过的目标 ARL₀ 和偏移网格预填成存下的值", prefill)
 
     def scenarios():
+        open_more()
         sec = box.locator("#pfSec-scenarios")
         sec.get_by_label("名称", exact=True).fill("G4 场景：AR(1) φ=0.5")
         sec.get_by_label("说明", exact=True).fill("均值偏移 1σ，从第 101 点开始")
@@ -469,13 +497,14 @@ def test_profile(ui, rec, fakeai):
         n0 = len(fakeai.chats())
         ask(ui, "风格测试 [[say: 好]]")
         bodies = [json.dumps(c["body"], ensure_ascii=False) for c in fakeai.chats()[n0:]]
-        ui.check(any("报警G4" in b and "失控信号" in b for b in bodies), "研究档案里的术语偏好没有附在发给 AI 的内容里")
-        ui.check(any("先写一句结论" in b for b in bodies), "研究档案里的写作风格没有附在发给 AI 的内容里")
-        go(ui, "研究档案")
+        ui.check(any("报警G4" in b and "失控信号" in b for b in bodies), "“我的偏好”里的术语替换没有附在发给 AI 的内容里")
+        ui.check(any("先写一句结论" in b for b in bodies), "“我的偏好”里的写作风格没有附在发给 AI 的内容里")
+        go(ui, "我的偏好")
         return f"发给模拟 AI 的 {len(bodies)} 次请求里{'有' if any('报警G4' in b for b in bodies) else '没有'}术语偏好"
     rec.step(["F1020", "F1021", "F1022", "F1023"], PP, "加入写作风格说明和术语替换（失控信号 → 报警G4），再在 AI 助手页提一个问题", "两条都列出；发给（模拟）AI 的内容里带上了这些偏好", style_to_ai)
 
     def edits():
+        open_more()
         sec = box.locator("#pfSec-edits")
         sec.get_by_label("原解读").fill("过程失控：共有 3 处超出控制限。")
         sec.get_by_label("改后的解读").fill("过程有 3 处报警，需查原因。")
@@ -485,59 +514,69 @@ def test_profile(ui, rec, fakeai):
         sec.locator(".pfrow").filter(has_text="[质量控制图]").get_by_role("button", name="删除").click()
         expect(sec.locator(".pfrow").filter(has_text="[质量控制图]")).to_have_count(0, timeout=10000)
         return "加入、删除都对"
-    rec.step(["F1024", "F1025", "F1026", "F1027", "F1028"], PP, "“我改过的解读”填原解读、改后的解读、用在哪里，点“加入”；再删除", "列出“[质量控制图] 原 → 改”；删除后消失", edits)
+    rec.step(["F1024", "F1025", "F1026", "F1027", "F1028"], PP, "“更多 › 改过的解读”填原解读、改后的解读、用在哪里，点“加入”；再删除", "列出“[质量控制图] 原 → 改”；删除后消失", edits)
 
     def sequences():
+        open_more()
+        box.get_by_label(re.compile("自动记录我常用的页面顺序")).check()
+        expect(box.locator("#pfMsg")).to_contain_text("已打开自动记录", timeout=10000)
         for pg in ("数据", "质量控制图", "数据", "质量控制图", "数据", "质量控制图", "数据", "质量控制图", "数据", "质量控制图", "首页"):
             go(ui, pg)
         ui.page.wait_for_timeout(1500)
-        go(ui, "研究档案")
-        sec = box.locator("#pfSec-sequences")
-        tbl = sec.locator("table")
-        expect(tbl).to_be_visible(timeout=10000)
-        txt = tbl.inner_text()
-        det = sec.locator("details")
-        det.locator("summary").click()
+        go(ui, "我的偏好")
+        open_more()
+        det = box.locator("#pfSeqAll")
+        expect(det).to_be_visible(timeout=10000)
+        if not det.evaluate("d => d.open"):
+            det.locator("summary").click()
+        txt = " | ".join(det.locator(".pfrow").all_inner_texts())
+        ui.check("质量控制图" in txt and "次" in txt, f"记下的页面顺序里没有数据页和质量控制图页：{txt[:200]}")
         n0 = det.locator(".pfrow").count()
         det.locator(".pfrow").first.get_by_role("button", name="删除").click()
         ui.page.wait_for_timeout(1000)
-        det = box.locator("#pfSec-sequences details")
+        det = box.locator("#pfSeqAll")
         if not det.evaluate("d => d.open"):
             det.locator("summary").click()
         n1 = det.locator(".pfrow").count()
         ui.check(n1 == n0 - 1, f"删除一条操作顺序后从 {n0} 条变成 {n1} 条")
         return txt[:150]
-    rec.step(["F1029"], PP, "在数据页和质量控制图页之间来回切 10 次，回到研究档案看“常用操作顺序”，展开“逐条查看和删除”删一条", "表格列出从哪页常去哪页及次数；删除后少一条", sequences)
+    rec.step(["F1029"], PP, "打开自动记录，在数据页和质量控制图页之间来回切 10 次，回到我的偏好的“更多 › 页面顺序记录”，展开“已记下的 N 条”删一条", "列出从哪页去哪页及次数；删除后少一条", sequences)
 
     def recording():
+        open_more()
         cb = box.get_by_label(re.compile("自动记录我常用的页面顺序"))
         cb.uncheck()
         expect(box.locator("#pfMsg")).to_contain_text("已关闭自动记录", timeout=10000)
-        ui.check("已关闭" in box.locator("#pfRecState").inner_text(), "关闭后状态标签不是“已关闭”")
+        ui.check(box.locator("#pfSeqAll .pfrow").count() > 0, "关掉自动记录后，以前记下的次数没了")
         box.get_by_label(re.compile("自动记录我常用的页面顺序")).check()
         expect(box.locator("#pfMsg")).to_contain_text("已打开自动记录", timeout=10000)
-        return "关闭 / 打开都有提示"
-    rec.step(["F1032"], PP, "取消勾选“自动记录我常用的页面顺序”，再勾上", "提示已关闭 / 已打开，状态标签跟着变", recording)
+        ui.page.reload()
+        go(ui, "我的偏好")
+        expect(box.locator("#pfMore")).to_be_visible(timeout=15000)
+        open_more()
+        ui.check(box.locator("#pfRecording").is_checked(), "打开自动记录后刷新页面，又变回关着的了")
+        return "关闭 / 打开都有提示；关掉不丢以前的次数；刷新后还是开着的"
+    rec.step(["F1032"], PP, "取消勾选“自动记录我常用的页面顺序”，再勾上，刷新页面", "提示已关闭 / 已打开；以前的次数还在；刷新后保持打开", recording)
 
     def tools():
+        open_more()
         sec = box.locator("#pfSec-tools")
         with ui.page.expect_download(timeout=20000) as d:
-            sec.get_by_role("button", name="导出档案（JSON）").click()
-        p = DOWNLOADS / f"{ui.name}--档案--{d.value.suggested_filename}"
+            sec.get_by_role("button", name="导出偏好（JSON）").click()
+        p = DOWNLOADS / f"{ui.name}--偏好--{d.value.suggested_filename}"
         d.value.save_as(str(p))
         exported = json.loads(p.read_text(encoding="utf-8"))
-        ui.check("已导出研究档案" in msg_text(box.locator("#pfMsg")), f"导出后提示：{msg_text(box.locator('#pfMsg'))}")
-        with_confirm(ui, False, lambda: sec.get_by_role("button", name="清空整个档案").click())
+        ui.check("已导出偏好" in msg_text(box.locator("#pfMsg")), f"导出后提示：{msg_text(box.locator('#pfMsg'))}")
+        with_confirm(ui, False, lambda: sec.get_by_role("button", name="清空全部偏好").click())
         ui.page.wait_for_timeout(500)
-        ui.check(box.locator("#pfSec-params .pfrow").count() > 0, "清空时点了“取消”，档案还是被清空了")
-        sec.get_by_role("button", name="清空整个档案").click()
-        expect(box.locator("#pfMsg")).to_contain_text("已清空研究档案", timeout=10000)
-        ui.check(box.locator("#pfSec-params .pfrow").count() == 0, "清空后常用参数还在")
+        ui.check(form()[0] == "300", "清空时点了“取消”，偏好还是被清空了")
+        sec.get_by_role("button", name="清空全部偏好").click()
+        expect(box.locator("#pfMsg")).to_contain_text("已清空我的偏好", timeout=10000)
+        ui.check(form()[0] == "" and form()[7] == "", f"清空后常用参数还在：{form()}")
         box.locator("#pfSec-tools select").select_option("merge")
         box.locator("#pfImportFile").set_input_files(str(p))
         expect(box.locator("#pfMsg")).to_contain_text("已导入", timeout=10000)
-        joined = " | ".join(box.locator("#pfSec-params .pfrow").all_inner_texts())
-        ui.check("300" in joined and "固定为 12345" in joined, f"导入导出的档案后常用参数：{joined[:200]}")
+        ui.check(form()[0] == "300" and form()[7:] == ["fixed", "12345"], f"导入刚导出的文件后常用参数：{form()}")
         bad = OUT / "inputs" / "g4-profile-bad.json"
         bad.write_text("not json at all", encoding="utf-8")
         box.locator("#pfImportFile").set_input_files(str(bad))
@@ -545,22 +584,21 @@ def test_profile(ui, rec, fakeai):
         m = msg_text(box.locator("#pfMsg"))
         ui.check("err" in (box.locator("#pfMsg").get_attribute("class") or "") and re.search(r"[\u4e00-\u9fff]", m), f"导入坏文件：{m}")
         return f"导出 {len(json.dumps(exported))} 字节；坏文件：{m[:60]}"
-    rec.step(["F1030", "F1031"], PP, "导出档案；清空整个档案（先取消再确定）；用“合并”导入刚导出的文件；再导入一个坏文件", "导出有提示；取消不清空、确定后清空；导入后参数回来；坏文件给中文提示", tools,
+    rec.step(["F1030", "F1031"], PP, "导出偏好；清空全部偏好（先取消再确定）；用“合并”导入刚导出的文件；再导入一个坏文件", "导出有提示；取消不清空、确定后清空；导入后参数回来；坏文件给中文提示", tools,
              expect_err=r"/api/profile/import|status of 4\d\d")
 
     def reload_keeps():
         ui.page.reload()
-        go(ui, "研究档案")
+        go(ui, "我的偏好")
         expect(box.locator("#pfSec-params")).to_be_visible(timeout=15000)
-        joined = " | ".join(box.locator("#pfSec-params .pfrow").all_inner_texts())
-        ui.check("300" in joined, f"刷新后常用参数：{joined[:200]}")
-        return joined[:120]
-    rec.step(["F1005"], PP, "刷新页面再看研究档案", "保存的内容还在", reload_keeps)
+        ui.check(form()[0] == "300", f"刷新后常用参数：{form()}")
+        return f"{form()}"
+    rec.step(["F1005"], PP, "刷新页面再看我的偏好", "保存的内容还在", reload_keeps)
 
 
 @pytest.mark.parametrize("lang", ["en"], indirect=True)
 def test_notebook_profile_english(ui, rec, lang):
-    """英文界面：研究笔记本和研究档案的界面文字、aria-label/title/placeholder 没有中文（用户自己写的内容除外）"""
+    """英文界面：研究笔记本和我的偏好的界面文字、aria-label/title/placeholder 没有中文（用户自己写的内容除外）"""
     def nb():
         go(ui, "研究笔记本")
         box = ui.page.locator("#notebookBox")
@@ -577,12 +615,14 @@ def test_notebook_profile_english(ui, rec, lang):
     rec.step(["F0960", "F0992", "F1001"], PN, "英文界面依次打开研究笔记本的 7 个分页", "没有中文残留", nb)
 
     def pf():
-        go(ui, "研究档案")
-        box = ui.page.locator("#profileBox")
+        go(ui, "我的偏好")
+        box = ui.page.locator("#tab-profile")
         expect(box.locator("#pfSec-params")).to_be_visible(timeout=15000)
+        box.locator("#pfMore > summary").click()
+        expect(box.locator("#pfSec-tools")).to_be_visible(timeout=10000)
         found = [x for x in cjk_leaks(box) if "G4" not in x and not re.search(r"\d{4}-\d\d-\d\d", x)]
         a = attr_leaks(box)
-        ui.check(not found, f"英文界面研究档案还有中文：{found[:15]}")
-        ui.check(not a, f"英文界面研究档案 aria-label/title/placeholder 有中文：{a[:10]}")
+        ui.check(not found, f"英文界面我的偏好还有中文：{found[:15]}")
+        ui.check(not a, f"英文界面我的偏好 aria-label/title/placeholder 有中文：{a[:10]}")
         return f"{len(found)} / {len(a)}"
-    rec.step(["F1005", "F1015", "F1020", "F1030"], PP, "英文界面打开研究档案", "没有中文残留", pf)
+    rec.step(["F1005", "F1015", "F1020", "F1030"], PP, "英文界面打开我的偏好", "没有中文残留", pf)

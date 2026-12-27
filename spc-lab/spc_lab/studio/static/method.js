@@ -525,7 +525,7 @@ function methodRenderValidation(res, out) {
   if (pv && typeof linePlot === "function") {
     out.append(figure("在控路径上的统计量（预览）", linePlot(pv.ic, { height: 150, color: color(0) })));
     out.append(figure(`偏移 ${pv.shift}σ（从 τ=${pv.tau} 起）路径上的统计量（预览）`, linePlot(pv.oc, { tau: pv.tau, height: 150, color: color(1) })));
-    out.append(el("p", { class: "small" }, "预览只是看统计量的形状；真正的控制限 h 要在“ARL₀ 校准与偏移扫描”里按目标 ARL₀ 校准。"));
+    out.append(el("p", { class: "small" }, "预览只是看统计量的形状；真正的控制限 h 要在“校准与偏移扫描”里按目标 ARL₀ 校准。"));
   }
 }
 
@@ -1124,7 +1124,7 @@ function methodInit() {
   // 2. 已保存的统计量
   const p2 = el("div", { class: "panel" });
   p2.append(el("h2", {}, "我的控制图库（自定义统计量）"));
-  p2.append(el("p", { class: "small" }, "保存后它和 EWMA、MEWMA 等内置图用同一接口：可在“模拟”“多图对比”“ARL₀ 校准与偏移扫描”里选择，用同一套方法校准到目标 ARL₀ 后公平比较。"));
+  p2.append(el("p", { class: "small" }, "保存后它和 EWMA、MEWMA 等内置图用同一接口：可在“模拟”“多图对比”“校准与偏移扫描”里选择，用同一套方法校准到目标 ARL₀ 后公平比较。"));
   p2.append(el("div", { id: "methodList" }), el("div", { id: "methodTextOut" }));
   box.append(p2);
 

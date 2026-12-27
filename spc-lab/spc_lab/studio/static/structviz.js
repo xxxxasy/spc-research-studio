@@ -1035,7 +1035,7 @@ svg .sv-hot:hover{opacity:.7}
     }).catch(() => { /* 不是本模块能画的数据集就不显示 */ });
   };
 
-  // ================================================================ “模拟与 ARL”页：故障图示选择条、过程结构图、故障预览
+  // ================================================================ “单条路径与 ARL”页：故障图示选择条、过程结构图、故障预览
   let SIM = { timer: null, seq: 0, gal: null };
   function simReadable() { return typeof base === "function" && typeof faultBase === "function" && $("ftype"); }
   async function initSimPage() {

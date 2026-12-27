@@ -1,1 +1,1 @@
-home
+b_home,b_side,b_tools,b_sim

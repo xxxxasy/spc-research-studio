@@ -480,7 +480,7 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
               "The limits were estimated from all data, including the flagged points. After finding the causes, exclude those points (click them on the chart or use 'exclude signals and recompute') and recompute.")
     npts = est.get("n_subgroups") or est.get("n_points") or 0
     base_n = est.get("n_base") or m or npts
-    p1_tip = "可以用“模拟与 ARL”页（参数选“估计参数”）里的“第一阶段样本量建议”估算需要多少。"
+    p1_tip = "可以用“单条路径与 ARL”页（参数选“估计参数”）里的“第一阶段样本量建议”估算需要多少。"
     p1_tip_en = "Use 'Phase I sample-size advice' on the Simulation page (with parameters set to 'estimated') to see how many you need."
     indiv = chart in _INDIV or (chart in ("ewma", "cusum", "ma") and unit == "点")
     known = given == "all" or est.get("sigma_known") or est.get("mean_known") or est.get("p_known")
@@ -561,7 +561,7 @@ def control_chart(r: Dict[str, Any]) -> Dict[str, Any]:
             b.add("next", "没有发现失控信号时，可以到“统计分析”页做过程能力分析，看是否满足规格。",
                   "With no out-of-control signal, you can run a capability analysis on the Analysis page against the specs.")
         if chart in ("imr", "xbar_r", "xbar_s", "zmr"):
-            b.add("next", "Shewhart 图对小于 1.5σ 的偏移反应慢；如果关心小偏移，可以在本页改画 EWMA 或 CUSUM 图，或在“模拟与 ARL”页比较它们的检测速度。",
+            b.add("next", "Shewhart 图对小于 1.5σ 的偏移反应慢；如果关心小偏移，可以在本页改画 EWMA 或 CUSUM 图，或在“单条路径与 ARL”页比较它们的检测速度。",
                   "Shewhart charts react slowly to shifts below about 1.5σ; to catch small shifts, draw an EWMA or CUSUM chart on this page, or compare them on the Simulation page.")
     return b.out()
 

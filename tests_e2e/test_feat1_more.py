@@ -19,7 +19,7 @@ import numpy as np
 from playwright.sync_api import expect
 
 from conftest import OUT
-from helpers import (arl_subpage, click, ds_option, fill, find_table, nav, num, reveal, select_by_text, tab, table_rows,
+from helpers import (arl_subpage, click, ds_option, fill, find_table, nav, num, reveal, select_by_text, side, tab, table_rows,
                      wait_done)
 from test_01_import import _import
 
@@ -31,16 +31,8 @@ def _write(path, header, rows):
 
 
 def _nav(ui, mod_zh, tab_id):
-    """侧栏里的页面按钮（只找看得见的那个）。模块收起时先点模块标题；页面收在模块的“更多”里时点“更多”。"""
-    navb = ui.page.get_by_role("navigation")
-    btns = navb.locator(f'button[data-tab="{tab_id}"]:visible')
-    mod = navb.locator(f'.navmod:has(button[data-tab="{tab_id}"])').first
-    if btns.count() == 0 and mod.locator("button.modhead").get_attribute("aria-expanded") == "false":
-        mod.locator("button.modhead").click()
-    if btns.count() == 0:
-        mod.get_by_role("button", name=re.compile(r"^\s*(更多|More)")).click()
-    expect(btns.first).to_be_visible(timeout=10000)
-    btns.first.click()
+    """侧栏里的页面按钮；模块收起时先点模块标题。"""
+    assert side(ui, tab_id) is not None, f"侧栏“{mod_zh}”里没有 {tab_id}"
     expect(tab(ui)).to_be_visible()
 
 
@@ -65,7 +57,7 @@ def test_batch_of_runs_totals(ui):
         _imp(ui, p, names[-1])
     arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
     select_by_text(tab(ui).get_by_label("预设场景"), "独立正态 · 均值小偏移")
-    arl_subpage(ui, "多图对比与故障定位", "Chart comparison & fault localization")
+    arl_subpage(ui, "多图对比与故障定位", "Multi-chart comparison & fault localization")
     t = tab(ui)
     t.locator("#cmpMode").select_option(value="labeled")
     select_by_text(t.get_by_label("数据集", exact=True), ds_option(names[0]))

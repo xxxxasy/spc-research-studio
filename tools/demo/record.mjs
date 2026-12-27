@@ -33,7 +33,7 @@ async function waitResult(expr, timeout, what) {
   return ok;
 }
 const nav = (tab) => d.click({ sel: `#mainNav button[data-tab="${tab}"]` }, { hold: 1500, label: "侧栏 " + tab });
-const arlTab = (p) => d.click({ sel: `.arltabs button[data-arl="${p}"]` }, { hold: 1500, label: "ARL 分页 " + p });
+const arlTab = (p) => nav(p);   // 仿真实验三页在侧栏里各有一项
 const errText = (sel) => d.eval(`(() => { const m = document.querySelector(${JSON.stringify(sel)}); return m && /err/.test(m.className) ? m.textContent : ""; })()`).catch(() => "");
 async function addToReport(outId) {
   const ok = await d.click({ sel: `#${outId} > .repbar:not(.alogbar) button` }, { hold: 1200, optional: true, label: "加入报告 " + outId });
@@ -312,7 +312,7 @@ if (methodSel) {
   await d.select(methodSel, v);
   await d.click({ sel: "#tab-paper button", text: "从“方法设计”填入", exact: true }, { hold: 2500 });
 } else note("论文页没找到方法下拉框");
-await d.click({ sel: "#tab-paper button", text: "从“ARL 校准与扫描”结果填入", exact: true }, { hold: 3000 });
+await d.click({ sel: "#tab-paper button", text: "从“校准与偏移扫描”结果填入", exact: true }, { hold: 3000 });
 await d.click({ sel: "#tab-paper button", text: "从“统计分析”结果填入", exact: true }, { hold: 3000 });
 await sleep(1500);
 await d.scrollTo("#tab-paper .pagehead", "start");

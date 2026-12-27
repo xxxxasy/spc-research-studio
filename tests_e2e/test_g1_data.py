@@ -21,7 +21,7 @@ from conftest import OUT
 from g1_files import write_xlsx
 from g1_support import (FakeLLM, api, check_export, data_row, download, export_dataset_csv, g1rec, g1_val400_final, h_overflow, in_viewport,  # noqa: F401
                         read_csv_text, row, crumb, untested, use_fake_llm, visible_tab_id, wait_text)
-from helpers import cjk_leaks, select_by_text, table_rows
+from helpers import cjk_leaks, select_by_text, side, table_rows
 
 IN = OUT / "inputs" / "g1"
 
@@ -40,7 +40,7 @@ def _go_data(ui):
     page = ui.page
     if page.locator("#importModal").is_visible():
         page.keyboard.press("Escape")
-    page.locator(".sidebar button[data-tab='data']:visible").first.click()
+    side(page, "data")
     expect(page.locator("#tab-data")).to_be_visible()
 
 
@@ -422,7 +422,7 @@ def test_simulate_dataset(ui):
     pb = export_dataset_csv(ui, "E2E-g1-种子4", "种子4")
     xb = _col(read_csv_text(pb), "x") if pb else np.array([])
     row(ui, "F0144", "同一种子 3 再生成一次 / 换种子 4", "种子 3 两次完全相同；种子 4 和它不同", len(xa) == 200 and np.array_equal(xa, x0) and len(xb) == 200 and not np.array_equal(xb, x0), "")
-    # 8) 沿用“模拟与 ARL”页的过程（F0137）：模拟页改成 AR(1) φ=0.8 后这里写的是 AR(1)
+    # 8) 沿用“单条路径与 ARL”页的过程（F0137）：模拟页改成 AR(1) φ=0.8 后这里写的是 AR(1)
     from helpers import arl_subpage, reveal as _rv
     arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
     page.wait_for_timeout(600)
@@ -443,7 +443,7 @@ def test_simulate_dataset(ui):
     p6 = export_dataset_csv(ui, "E2E-g1-沿用AR1", "沿用AR1")
     x6 = _col(read_csv_text(p6), "x") if p6 else np.array([])
     r1 = float(np.corrcoef(x6[:-1], x6[1:])[0, 1]) if len(x6) > 10 else float("nan")
-    row(ui, ["F0137", "H013"], "过程选“沿用‘模拟与 ARL’页的过程”（那一页选 AR(1)、φ=0.8），生成 2000 行", "参数说明写 AR(1)；数据的滞后 1 自相关 ≈ 0.8（numpy 算，±0.05）",
+    row(ui, ["F0137", "H013"], "过程选“沿用‘单条路径与 ARL’页的过程”（那一页选 AR(1)、φ=0.8），生成 2000 行", "参数说明写 AR(1)；数据的滞后 1 自相关 ≈ 0.8（numpy 算，±0.05）",
         ("AR" in t6 or "自相关" in t6) and abs(r1 - 0.8) < 0.05, f"说明：{t6[:100]}；r₁ = {r1:.3f}")
     _sim_fill(ui, proc="own")
     # 英文界面

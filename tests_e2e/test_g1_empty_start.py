@@ -163,8 +163,7 @@ def test_empty_pages_english(ui):
 
 def _open_en(ui, key):
     if key == "cmp":
-        go_page(ui, "sim")
-        ui.page.locator("main > section.tab:not(.hidden)").get_by_role("tab").nth(2).click()
+        go_page(ui, "cmp")
         expect(ui.page.locator("#tab-cmp")).to_be_visible()
         ui.page.locator("#cmpMode").select_option("labeled")
     else:

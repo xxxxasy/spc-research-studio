@@ -207,7 +207,7 @@ def _calibrate_h(process: ProcessSpec, chart: ChartSpec, target: float, n: int, 
             "calibration_censored": cal["censored"], "n_cal": n, "horizon": horizon}
 
 
-# 在控 ARL₀ 的统一通过判据（“模拟与 ARL”页的 ARL 评价、偏移扫描、多图对比共用）：
+# 在控 ARL₀ 的统一通过判据（“单条路径与 ARL”页的 ARL 评价、偏移扫描、多图对比共用）：
 #     |ARL₀̂ − 目标| ≤ max(PASS_REL_TOL × 目标, PASS_K_SE × SE)
 # ARL₀̂ 是独立验证的估计，SE 是验证与校准的合成蒙特卡洛标准误。相对容差 5% 是研究者想要的精度；
 # 3·SE 是这次模拟本身能分辨的精度（偏差小于 3 倍标准误时，单凭点估计判“偏离”只是在看随机误差）。
@@ -223,10 +223,10 @@ def pass_band(target: float, se: Optional[float], rel_tol: float = PASS_REL_TOL,
 def pass_rule_text(target: float, rel_tol: float = PASS_REL_TOL, k: float = PASS_K_SE) -> Dict[str, str]:
     t = float(target)
     return {"zh": f"通过判据：|ARL₀ − 目标| ≤ max({rel_tol * 100:g}% × 目标, {k:g} × SE)；目标 {t:g} 时至少 ±{rel_tol * t:.3g}，"
-                  f"SE 大时放宽到 ±{k:g}·SE。ARL₀ 来自独立验证，SE 为验证与校准的合成标准误。“模拟与 ARL”页和偏移扫描用同一判据。",
+                  f"SE 大时放宽到 ±{k:g}·SE。ARL₀ 来自独立验证，SE 为验证与校准的合成标准误。“单条路径与 ARL”页和偏移扫描用同一判据。",
             "en": f"Pass rule: |ARL₀ − target| ≤ max({rel_tol * 100:g}% × target, {k:g} × SE); for target {t:g} that is at least "
                   f"±{rel_tol * t:.3g}, widened to ±{k:g}·SE when the SE is larger. ARL₀ comes from independent validation and SE "
-                  f"combines validation and calibration error. The Simulation & ARL page and the shift sweep use the same rule."}
+                  f"combines validation and calibration error. The Single path & ARL page and the shift sweep use the same rule."}
 
 
 def judge_ic(arl0: float, mcse: Optional[float], target: float, tolerance: float,

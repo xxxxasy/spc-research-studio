@@ -30,7 +30,7 @@ L = {"zh": {"sub": "多图对比与故障定位", "preset": "预设场景", "ds"
             "oos": "其余各试验第一阶段之后、第一个故障之前的正常数据（样本外，论文用的）", "p1opt": "其余各试验的第一阶段（样本内）",
             "batch": "一起评价的其他试验", "run": "开始对比", "total": "所有试验合计", "rank": "平均排名", "chart": "控制图",
             "detail": "每个试验的结果", "pairs": "两张图逐段配对比较延迟（Wilcoxon 符号秩检验）", "csv": "下载对比表 CSV"},
-     "en": {"sub": "Chart comparison & fault localization", "preset": "Preset scenario", "ds": "Datasets",
+     "en": {"sub": "Multi-chart comparison & fault localization", "preset": "Preset scenario", "ds": "Datasets",
             "cols": "Numeric columns to monitor (multiple)", "lab": "Fault label column", "p1": "Phase I rows (for estimation)",
             "calib": "Limit calibration", "ref": "Resample out-of-sample reference data",
             "others": "When several runs are evaluated together, each run's reference data come from the other runs",
