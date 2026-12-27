@@ -1,5 +1,5 @@
 "use strict";
-// 多图对比与故障定位页：蒙特卡洛（用“模拟”页的设置）或带故障标签的数据集。计算在 /api/compare。
+// 多图对比与故障定位页：蒙特卡洛（用“单条路径与 ARL”页的设置）或带故障标签的数据集。计算在 /api/compare。
 
 let cmpDsCur = null, cmpLast = null, cmpReq = null;
 const cmpShow = (id, on) => $(id).classList.toggle("hidden", !on);
@@ -13,7 +13,7 @@ function cmpSync() {
   const title = c => { const m = (typeof METHODS !== "undefined" ? METHODS : []).find(q => q.key === c.method); return m ? pickLang(m, "title") : c.method; };
   const names = b.charts.map(c => c.type === "library" ? title(c) : (c.type === "ewma" ? `EWMA λ=${c.lam ?? c.lambda}` : c.type === "cusum" ? `CUSUM k=${c.k}` : "Shewhart"));
   $("cmpCharts").textContent = lab
-    ? `参与对比的控制图（来自“模拟”页）：${names.join("、") || "（没有）"}。多列数据请在“模拟”页把变量个数设为所选列数，并选多元控制图。`
+    ? `参与对比的控制图（来自“单条路径与 ARL”页）：${names.join("、") || "（没有）"}。多列数据请在“单条路径与 ARL”页把变量个数设为所选列数，并选多元控制图。`
     : `参与对比的控制图（在上方“过程、故障与控制图”面板里可直接修改）：${names.join("、") || "（没有）"}；过程：${+$("dim").value > 1 ? $("dim").value + " 维" : "单变量"}，故障类型：${$("ftype").selectedOptions[0]?.textContent || f.type}，目标 ARL₀ = ${b.target_arl0}。`;
 }
 

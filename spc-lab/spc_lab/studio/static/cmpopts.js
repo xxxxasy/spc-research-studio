@@ -3,7 +3,7 @@
 // - 带标签对比：重抽样平均块长、用样本外参考数据校准（别的试验或本数据的其他段）、慢漂移补偿、
 //   监控从第一阶段之后重新开始；结果里误报按第一段故障之前 / 之后分开列表；
 // - 蒙特卡洛对比：把“因果数据设计”的结构方程模型当作模拟过程，故障加在指定变量上；
-// - 控制图一次最多比较 8 张：在“模拟”页加图的那一刻就提示。
+// - 控制图一次最多比较 8 张：在“单条路径与 ARL”页加图的那一刻就提示。
 // 计算都在 /api/compare（studio/compare.py、studio/causal_sim.py），这里只收集设置、显示结果。
 
 const CMP_MAX_CHARTS = 8;   // 与 studio/api.py 的 LIMITS["charts"] 相同
@@ -260,10 +260,10 @@ function cmpCsSummary() {
   const b = base(), title = c => { const m = (typeof METHODS !== "undefined" ? METHODS : []).find(q => q.key === c.method); return m ? pickLang(m, "title") : c.method; };
   const names = b.charts.map(c => c.type === "library" ? title(c) : (c.type === "ewma" ? `EWMA λ=${c.lam ?? c.lambda}` : c.type === "cusum" ? `CUSUM k=${c.k}` : "Shewhart"));
   $("cmpCharts").textContent = zhEn(
-    `参与对比的控制图（来自“模拟”页）：${names.join("、") || "（没有）"}；过程：因果模型，监控 ${cols.join("、") || "（没选）"}，故障加在 ${roots.join("、") || "（没选）"} 上，目标 ARL₀ = ${b.target_arl0}。`
-      + (cols.length > 1 ? "监控多个变量时请在“模拟”页选多元控制图。" : ""),
-    `Charts (from the Simulation page): ${names.join(", ") || "(none)"}; process: causal model monitoring ${cols.join(", ") || "(none)"}, fault on ${roots.join(", ") || "(none)"}, target ARL₀ = ${b.target_arl0}.`
-      + (cols.length > 1 ? " With several variables, choose multivariate charts on the Simulation page." : ""));
+    `参与对比的控制图（来自“单条路径与 ARL”页）：${names.join("、") || "（没有）"}；过程：因果模型，监控 ${cols.join("、") || "（没选）"}，故障加在 ${roots.join("、") || "（没选）"} 上，目标 ARL₀ = ${b.target_arl0}。`
+      + (cols.length > 1 ? "监控多个变量时请在“单条路径与 ARL”页选多元控制图。" : ""),
+    `Charts (from the Single path & ARL page): ${names.join(", ") || "(none)"}; process: causal model monitoring ${cols.join(", ") || "(none)"}, fault on ${roots.join(", ") || "(none)"}, target ARL₀ = ${b.target_arl0}.`
+      + (cols.length > 1 ? " With several variables, choose multivariate charts on the Single path & ARL page." : ""));
 }
 
 function cmpCsToggle() {
@@ -347,7 +347,7 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "截断（第一阶段标准差的倍数）": "Clip (multiples of the phase I SD)",
   "每个所选变量一条只用过去数据的慢基线，控制图看的是扣掉基线变化后的偏差；校准路径经过同样的基线。时间常数要远大于故障形成的时间、远小于漂移的时间尺度，否则缓慢发展的故障会被当成漂移吸收掉。":
     "Each selected variable gets a slow baseline that uses only past data, and the charts monitor deviations from it; calibration paths go through the same baseline. Choose a time constant much longer than faults take to develop and much shorter than the drift, or slowly developing faults are absorbed as drift.",
-  "模拟用的过程": "Process to simulate", "“模拟”页设定的过程和故障": "The process and fault set on the Simulation page",
+  "模拟用的过程": "Process to simulate", "“单条路径与 ARL”页设定的过程和故障": "The process and fault set on the Single path & ARL page",
   "因果数据设计的因果模型（故障加在指定变量上）": "A causal model from causal data design (fault on a chosen variable)",
   "监控的变量（可多选）": "Variables to monitor (several allowed)",
   "故障加在哪个变量上（根因）": "Variable the fault is applied to (root cause)", "故障方式": "Fault mode",
@@ -355,8 +355,8 @@ if (typeof I18N_DICT !== "undefined") Object.assign(I18N_DICT, {
   "传感器故障：只改这个变量的观测值": "Sensor fault: only this variable's observations change",
   "因果模型": "Causal model", "周期扰动": "Cyclic disturbance", "随机尖峰": "Random spikes",
   "漂移 / 周期的长度（点）": "Drift / cycle length (points)",
-  "δ 以根因变量自己的噪声标准差为单位。参与对比的控制图来自“模拟”页：监控几个变量就要选对应维数的控制图（多个变量时选多元控制图，例如 T²、MEWMA）。":
-    "δ is in units of the root-cause variable's own noise SD. The charts come from the Simulation page: their dimension must match the number of monitored variables (with several variables choose multivariate charts such as T² or MEWMA).",
+  "δ 以根因变量自己的噪声标准差为单位。参与对比的控制图来自“单条路径与 ARL”页：监控几个变量就要选对应维数的控制图（多个变量时选多元控制图，例如 T²、MEWMA）。":
+    "δ is in units of the root-cause variable's own noise SD. The charts come from the Single path & ARL page: their dimension must match the number of monitored variables (with several variables choose multivariate charts such as T² or MEWMA).",
   "一阶差分的分组列（可不选）": "Group column for differencing (optional)",
   "多个试验一起评价时，每个试验的参考数据取自其余各试验（留一法，不用再选上面的参考数据）": "When several runs are evaluated together, each run's reference data come from the other runs (leave one out; no need to choose reference data above)",
   "取其余各试验的哪一段数据": "Which part of the other runs to use",

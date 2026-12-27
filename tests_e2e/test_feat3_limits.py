@@ -42,7 +42,7 @@ def _write(path, p, n, seed, fault=True):
 
 
 def _two_charts(ui):
-    """“模拟”页选多元预设，只留 T² 和 MEWMA（控制计算量）。"""
+    """“单条路径与 ARL”页选多元预设，只留 T² 和 MEWMA（控制计算量）。"""
     arl_subpage(ui, "单条路径与 ARL", "Single path & ARL")
     t = tab(ui)
     select_by_text(t.get_by_label("预设场景", exact=True), "多元正态 p=3")

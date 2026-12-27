@@ -401,7 +401,7 @@ def test_method_ai_generate_and_upload(ui, rows, fake_ai):
     t.page.wait_for_timeout(800)
     rows.rec("F0262", "点“打开“AI 助手”页”", "切到 AI 助手页", f"AI 助手页可见={t.page.locator('#tab-ai').is_visible()}", t.page.locator("#tab-ai").is_visible())
 
-    # 从文件定义统计量：上传 Markdown → “定义我的统计量” → AI 生成 + 模拟设置建议 → 应用到“模拟”页
+    # 从文件定义统计量：上传 Markdown → “定义我的统计量” → AI 生成 + 模拟设置建议 → 应用到“单条路径与 ARL”页
     t = go(ui, PAGE)
     p = DATA_DIR / "method_doc.md"
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -426,9 +426,9 @@ def test_method_ai_generate_and_upload(ui, rows, fake_ai):
     if ap.count():
         ap.click()
         t.page.wait_for_timeout(1500)
-        rows.rec("F0291", "点“应用到“模拟”页”", "切到模拟页并填上建议的过程和故障", f"模拟页可见={t.page.locator('#tab-sim').is_visible()}", t.page.locator("#tab-sim").is_visible())
+        rows.rec("F0291", "点“应用到“单条路径与 ARL”页”", "切到模拟页并填上建议的过程和故障", f"模拟页可见={t.page.locator('#tab-sim').is_visible()}", t.page.locator("#tab-sim").is_visible())
     else:
-        rows.rec("F0291", "“应用到“模拟”页”按钮", "上传结果里有这个按钮", "没有", False)
+        rows.rec("F0291", "“应用到“单条路径与 ARL”页”按钮", "上传结果里有这个按钮", "没有", False)
     # 粘贴文字 + 什么都没写就点
     t = go(ui, PAGE)
     det = t.locator("#methodUpload details").filter(has_text="或者把文字粘贴进来")

@@ -49,7 +49,7 @@ def test_g3_sweep_calibrate_and_sweep(ui, items):
     t = _sweep(ui)
     summ = t.locator("#swSummary").inner_text()
     items.check("3 个控制图" in summ and "种子 20261212" in summ, ["H165", "F0672"], "打开扫描页看“当前设置”一行",
-                "写明沿用“模拟”页的过程、3 个控制图、种子", summ)
+                "写明沿用“单条路径与 ARL”页的过程、3 个控制图、种子", summ)
     fill(t.get_by_label("目标 ARL₀（单变量 370、多元 200）", exact=True), "370")
     fill(t.get_by_label("相对容差（% 目标）", exact=True), "5")
     band = t.locator("#swBand").inner_text()
@@ -161,9 +161,9 @@ def test_g3_sweep_calibrate_and_sweep(ui, items):
     items.check(is_err(msg) and "请填写" in msg_text(msg), "F0683", "δ 终点清空后扫描", "报“请填写“δ 终点””", msg_text(msg))
     fill(t.get_by_label("δ 终点", exact=True), "2")
     # 去模拟页按钮
-    t.get_by_role("button", name="去“模拟”页改过程、故障或控制图").click()
+    t.get_by_role("button", name="去“单条路径与 ARL”页改过程、故障或控制图").click()
     on_sim = ui.page.locator("#tab-sim").is_visible()
-    items.check(on_sim, "F0672", "点“去“模拟”页改过程、故障或控制图”", "跳到“单条路径与 ARL”页", f"模拟页可见={on_sim}")
+    items.check(on_sim, "F0672", "点“去“单条路径与 ARL”页改过程、故障或控制图”", "跳到“单条路径与 ARL”页", f"模拟页可见={on_sim}")
 
 
 def test_g3_sweep_methods_fault_tau(ui, items):

@@ -255,7 +255,7 @@ EN: Dict[str, str] = {
     "激活函数": "Activation function", "小批量大小": "Mini-batch size", "早停耐心（轮）": "Early-stopping patience (epochs)",
     "网络模板（arch 留空时用）": "Network template (used when arch is empty)",
     "网络结构（JSON；留空用模板）": "Network structure (JSON; empty = use the template)",
-    "在“神经网络结构”页编辑后点“送到模拟页比较”会自动填好": "filled in automatically when you edit on the Neural network structure page and click “Send to the Simulation page to compare”",
+    "在“神经网络结构”页编辑后点“送到模拟页比较”会自动填好": "filled in automatically when you edit on the Neural network structure page and click “Send to Simulation”",
     "组 Lasso 强度 γ": "Group-lasso strength γ",
     "越大，被整组压到 0 的输入变量越多；γ 约为 1 时，和其他变量几乎无关的变量会被剪掉":
         "the larger, the more input variables are set to 0 as a group; at γ ≈ 1, variables nearly unrelated to the others are pruned",

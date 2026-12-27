@@ -65,8 +65,8 @@ function homeHeroSvg(d, W, play) {
   add("path", { d: y.map((v, i) => `${i ? "L" : "M"}${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(""), class: "hh-line", pathLength: 1 });
   y.forEach((v, i) => { const out = Math.abs(v) > 3, c = add("circle", { cx: X(i).toFixed(1), cy: Y(v).toFixed(1), r: out ? 4.6 : wide ? 2.7 : 1.9, class: out ? "hh-bad" : "hh-pt" }); if (play) c.style.animationDelay = Math.round(i * 24) + "ms"; });
   const at = homeFirst(d);
-  if (at) {   // 第一次报警：小旗写第几个点
-    const s = homeT(`第 ${at} 点报警`, `Alarm at ${at}`), w = homeEn() ? 84 : 86, x = Math.min(X(at - 1), x1 - w), yy = Math.max(T + 1, Y(y[at - 1]) - 34), g = svgEl("g", { class: "hh-flag" });
+  if (at) {   // 第一次报警：小旗写第几个点；放在点的左上方，左边的点都在控制限里，不会压住
+    const s = homeT(`第 ${at} 点报警`, `Alarm at ${at}`), w = homeEn() ? 84 : 86, x = Math.max(L, X(at - 1) - w + 8), yy = Math.max(T + 1, Y(y[at - 1]) - 34), g = svgEl("g", { class: "hh-flag" });
     g.append(svgEl("line", { x1: X(at - 1), y1: yy + 20, x2: X(at - 1), y2: Y(y[at - 1]) - 6 }), svgEl("rect", { x, y: yy, width: w, height: 20 }));
     const t = svgEl("text", { x: x + w / 2, y: yy + 14.2, "text-anchor": "middle" }); t.textContent = s; g.append(t); svg.append(g);
   }
@@ -193,6 +193,8 @@ function homeChartFig(r, title, go) {
   return { fig: homeOpenBtn(figure(title, svg), go),
     cap: homeT(`${title}，${n} 个点，${nf ? `${nf} 个触发判异规则` : "没有点触发判异规则"}`, `${title}: ${n} points, ${nf ? `${nf} flagged by the rules` : "none flagged by the rules"}`) };
 }
+// 图题里的数据名：示例去掉“示例（模拟）：”；英文界面先按整个名字找译名再去掉前缀
+const nowName = (ds, q) => { const n = String(ds.name || q.column); return homeEn() ? String(tr(n)).replace(/^(Sample|Example)( \([^)]*\))?: /, "") : n.replace(/^示例（模拟）：|^示例：/, ""); };
 async function renderNow() {
   const box = $("nowPlate"); if (!box || typeof Plates === "undefined" || typeof ccPlot === "undefined") return;
   const list = typeof DATASETS !== "undefined" ? DATASETS : [], last = typeof CC !== "undefined" && CC.last && CC.last.panels && CC.last.panels.length ? CC.last : null;
@@ -215,13 +217,14 @@ async function renderNow() {
     if (charts.length >= NOW_PAGE.max) break;
     for (const q of homeRequests(ds)) {
       try { const r = await homePost("/api/stats/chart", { ...q, try_only: true }); if (stale()) return;
-        charts.push(homeChartFig(r, String(ds.name || q.column).replace(/^示例（模拟）：|^示例：/, ""), () => { goPage("cc"); if ($("ccDs")) { $("ccDs").value = ds.id; $("ccDs").dispatchEvent(new Event("change", { bubbles: true })); $("ccChart").value = q.chart; $("ccChart").dispatchEvent(new Event("change", { bubbles: true })); if ($("ccCol")) $("ccCol").value = q.column; } })); break;
+        charts.push(homeChartFig(r, nowName(ds, q), () => { goPage("cc"); if ($("ccDs")) { $("ccDs").value = ds.id; $("ccDs").dispatchEvent(new Event("change", { bubbles: true })); $("ccChart").value = q.chart; $("ccChart").dispatchEvent(new Event("change", { bubbles: true })); if ($("ccCol")) $("ccCol").value = q.column; } })); break;
       } catch (e) { /* 这份数据画不了这种图：换下一种 */ }
     }
   }
   if (stale()) return;
   if (!charts.length) { box.replaceChildren(el("p", { class: "small" }, "这些数据里没有能直接画控制图的数值列。到“数据”页看看列的角色。")); return; }
   const L = i => String.fromCharCode(97 + i);
+  box.classList.toggle("one", charts.length === 1);
   box.replaceChildren(Plates.plate(charts.map(c => c.fig), charts.map((c, i) => homeT(`${L(i)}，${c.cap}。`, `${L(i)}, ${c.cap}. `)).join("").trim()));
 }
 

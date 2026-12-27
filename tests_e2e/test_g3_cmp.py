@@ -53,7 +53,7 @@ def test_g3_cmp_simulation(ui, items):
     mode.select_option("simulation")
     desc = t.locator("#cmpCharts").inner_text()
     items.check("3 维" in desc and desc.count("、") >= 1, ["F0687", "H169"], "对比方式选蒙特卡洛，看“参与对比的控制图”一行",
-                "列出来自“模拟”页的 2 张图和 3 维过程", desc)
+                "列出来自“单条路径与 ARL”页的 2 张图和 3 维过程", desc)
     t.get_by_role("button", name="0.5σ 到 3σ，步长 0.5").click()
     d50 = value(t.locator("#cmpDeltas"))
     t.get_by_role("button", name="0.25σ 到 3σ，步长 0.25").click()
@@ -120,8 +120,8 @@ def test_g3_cmp_simulation(ui, items):
     ui.page.wait_for_timeout(800)
     items.check(is_err(msg) and "请填写" in msg_text(msg), "F0692", "检出窗口清空后对比", "报“请填写”", msg_text(msg))
     fill(t.get_by_label("检出窗口：故障后几个点内算检出", exact=True), "10")
-    t.get_by_role("button", name="去“模拟”页修改过程、故障或控制图").click()
-    items.check(ui.page.locator("#tab-sim").is_visible(), "F0688", "点“去“模拟”页修改过程、故障或控制图”", "跳到模拟页",
+    t.get_by_role("button", name="去“单条路径与 ARL”页修改过程、故障或控制图").click()
+    items.check(ui.page.locator("#tab-sim").is_visible(), "F0688", "点“去“单条路径与 ARL”页修改过程、故障或控制图”", "跳到模拟页",
                 f"模拟页可见={ui.page.locator('#tab-sim').is_visible()}")
 
 

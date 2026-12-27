@@ -170,6 +170,17 @@ def test_home_slider(ui):
     t0, d0 = say.inner_text(), path.get_attribute("d")
     row(ui, "F0085", "首页示意图：偏移 1.5σ（默认）", "写第 39 个点报警；图上第一个红点就是它",
         inp.input_value() == "1.5" and "39" in t0 and bad.count() >= 1, f"{inp.input_value()}；{t0}；红点 {bad.count()} 个")
+    # 小旗上的字要看得清：字色和红底色的明暗对比至少 4.5 : 1，字不超出底框，也不压住别的点
+    flag = page.evaluate("""() => {
+      const g = document.querySelector('#homeHero .hh-flag'), t = g.querySelector('text'), r = g.querySelector('rect');
+      const c = document.createElement('canvas').getContext('2d', { willReadFrequently: true });
+      const lum = v => { c.fillStyle = v; c.fillRect(0, 0, 1, 1); const [a, b, d] = [...c.getImageData(0, 0, 1, 1).data].slice(0, 3).map(x => { x /= 255; return x <= .03928 ? x / 12.92 : ((x + .055) / 1.055) ** 2.4; }); return .2126 * a + .7152 * b + .0722 * d; };
+      const x = lum(getComputedStyle(t).fill), y = lum(getComputedStyle(r).fill), tb = t.getBoundingClientRect(), rb = r.getBoundingClientRect();
+      const hit = [...document.querySelectorAll('#homeHero circle')].filter(o => { const b = o.getBoundingClientRect(), cx = b.x + b.width / 2, cy = b.y + b.height / 2; return cx > rb.left && cx < rb.right && cy > rb.top && cy < rb.bottom; }).length;
+      return { ratio: (Math.max(x, y) + .05) / (Math.min(x, y) + .05), inside: tb.left >= rb.left - 1 && tb.right <= rb.right + 1, hit };
+    }""")
+    row(ui, "F0085", "示意图上“第 39 点报警”小旗", "字色和底色对比 ≥ 4.5，字在框里，不压住点",
+        flag["ratio"] >= 4.5 and flag["inside"] and flag["hit"] == 0, str(flag))
     inp.focus()
     page.keyboard.press("Home")
     t1, d1, n1 = say.inner_text(), path.get_attribute("d"), bad.count()

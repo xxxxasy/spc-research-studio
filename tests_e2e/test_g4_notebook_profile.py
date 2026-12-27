@@ -455,7 +455,7 @@ def test_profile(ui, rec, fakeai):
         sec = box.locator("#pfSec-scenarios")
         sec.get_by_label("名称", exact=True).fill("G4 场景：AR(1) φ=0.5")
         sec.get_by_label("说明", exact=True).fill("均值偏移 1σ，从第 101 点开始")
-        sec.get_by_label(re.compile("附带“模拟”页当前的过程和故障设置")).check()
+        sec.get_by_label(re.compile("附带“单条路径与 ARL”页当前的过程和故障设置")).check()
         sec.get_by_role("button", name="加入场景").click()
         expect(box.locator("#pfMsg")).to_contain_text("已保存场景", timeout=10000)
         row = sec.locator(".pfrow").filter(has_text="G4 场景")

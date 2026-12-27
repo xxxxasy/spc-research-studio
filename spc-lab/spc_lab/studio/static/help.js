@@ -250,7 +250,7 @@ const MODULE_GUIDES = {
       "“因果数据集”页：用结构方程写变量之间的因果关系，在根因变量上加故障，生成带根因标签的数据，用来检验诊断方法。" ] },
     method: { title: "方法设计模块入门", steps: [
       "“方法设计”页：用公式或代码定义自己的统计量，先“验证（试运行）”，再“保存到控制图库”。",
-      "保存后它会出现在“模拟”页的控制图下拉框、偏移扫描和多图对比里，用同一套 ARL₀ 校准。",
+      "保存后它会出现在“单条路径与 ARL”页的控制图下拉框、偏移扫描和多图对比里，用同一套 ARL₀ 校准。",
       "“质量控制图”页画经典控制图（I-MR、X̄-R、P、U 等）并套用判异规则。",
       "“控制图优化设计”页为 EWMA / CUSUM 或 X̄ 图挑参数；页面顶部有“运行示例”按钮。" ] },
     sim: { title: "仿真实验模块入门", steps: [
@@ -278,7 +278,7 @@ const MODULE_GUIDES = {
       "The Causal datasets page writes causal relations as structural equations, injects faults at a root cause and generates labelled data for testing diagnosis methods." ] },
     method: { title: "Getting started: Method Design", steps: [
       "On the Method Design page define your own statistic by formula or code, click Validate (trial run), then Save to chart library.",
-      "Once saved it appears in the chart list of the Simulation page, the shift sweep and the multi-chart comparison, calibrated the same way.",
+      "Once saved it appears in the chart list of the Single path & ARL page, the shift sweep and the multi-chart comparison, calibrated the same way.",
       "The Control charts page draws classic charts (I-MR, X̄-R, P, U and more) and applies run rules.",
       "The Optimal control chart design page picks parameters for EWMA / CUSUM or X̄ charts; use Run example at the top of the page." ] },
     sim: { title: "Getting started: Simulation Experiments", steps: [

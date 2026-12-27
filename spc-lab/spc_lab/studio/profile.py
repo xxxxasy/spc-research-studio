@@ -170,7 +170,7 @@ def _param_value(key: str, v: Any) -> Any:
 
 
 def _settings_dict(v: Any) -> Optional[Dict[str, Any]]:
-    """场景附带的设置（例如“模拟”页的过程和故障），只保留可 JSON 化的内容并限制大小。"""
+    """场景附带的设置（例如“单条路径与 ARL”页的过程和故障），只保留可 JSON 化的内容并限制大小。"""
     if v in (None, "", {}):
         return None
     if not isinstance(v, dict):

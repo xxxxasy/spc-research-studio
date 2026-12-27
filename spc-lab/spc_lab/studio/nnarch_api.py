@@ -6,7 +6,7 @@
   POST /api/nn/export    {arch, p, format, ...}         → draw.io / PPTX / 排版 JSON / PyTorch 代码 / numpy 代码
 
 训练数据两种：
-  simulate：从“模拟”页同一套过程设置（iid / AR(1)、噪声分布、维数）抽第一阶段，控制限用引擎的蒙特卡洛二分校准
+  simulate：从“单条路径与 ARL”页同一套过程设置（iid / AR(1)、噪声分布、维数）抽第一阶段，控制限用引擎的蒙特卡洛二分校准
             （与“单条路径与 ARL”页完全相同，即 nn_custom 控制图）；再在一条带故障的路径上演示，并估计失控 ARL。
   dataset： 用数据页的数据集：第一阶段前 70% 训练，后 30% 留作校准；控制限用留出部分的平稳自助法
             （stationary bootstrap，Politis & Romano 1994，平均块长取 max(2×输入长度, n^(1/3))）生成在控序列，
@@ -405,7 +405,7 @@ def _interpret(out: Dict[str, Any], en: bool) -> Dict[str, Any]:
             find.append((f"Out-of-control ARL₁ ≈ {o['arl1']:.2f} (SE {o['se']:.2f}, {o['n']} runs, fault from the first point)." if en else
                          f"失控 ARL₁ ≈ {o['arl1']:.2f}（SE {o['se']:.2f}，{o['n']} 次运行，故障从第 1 个点开始）。"))
         cautions.append("ARLs are conditional on this Phase I training sample (fixed seed); retrain with other seeds to see the "
-                        "training-sample variability (the Simulation page can repeat training samples)." if en else
+                        "training-sample variability (the Single path & ARL page can repeat training samples)." if en else
                         "ARL 是“给定这份第一阶段训练样本”的条件 ARL（训练种子固定）；换几个种子重训可看训练样本带来的变异"
                         "（“单条路径与 ARL”页可设置训练样本重复次数）。")
     else:

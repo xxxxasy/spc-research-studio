@@ -8,7 +8,7 @@
 
 const cmpLocPct = v => (v === null || v === undefined || !Number.isFinite(+v)) ? "—" : (100 * v).toFixed(1) + "%";
 const cmpLocName = m => zhEn(m.label, m.label_en || m.label);
-// 变量名：因果模型过程用模型里的名字，“模拟”页的过程用 x1、x2……
+// 变量名：因果模型过程用模型里的名字，“单条路径与 ARL”页的过程用 x1、x2……
 const cmpLocVars = (r, loc) => loc.variables || r.columns || Array.from({ length: r.dim || 0 }, (_, k) => `x${k + 1}`);
 
 // 蒙特卡洛：定位方法比较表 + 主方法下各变量进前三名的次数
@@ -110,7 +110,7 @@ function cmpCsRootsFill() {
   if (src && typeof MutationObserver !== "undefined") new MutationObserver(cmpCsRootsFill).observe(src, { childList: true });
   if (src) src.addEventListener("change", cmpCsRootsFill);
   if ($("cmpCsRoots")) $("cmpCsRoots").addEventListener("change", () => { if (typeof cmpCsSummary === "function") cmpCsSummary(); });
-  // 因果模型当过程、监控几个变量时也能设置定位（cmp.js 的 cmpSync 只看“模拟”页的变量个数）
+  // 因果模型当过程、监控几个变量时也能设置定位（cmp.js 的 cmpSync 只看“单条路径与 ARL”页的变量个数）
   const locBox = () => { const b = $("cmpLocBox"); if (b && typeof cmpCsOn === "function" && cmpCsOn()) b.classList.remove("hidden"); };
   if ($("cmpProc")) $("cmpProc").addEventListener("change", locBox);
 })();

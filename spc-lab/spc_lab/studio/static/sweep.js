@@ -1,5 +1,5 @@
 "use strict";
-// 一键“ARL₀ 校准 + 偏移扫描”：沿用“模拟”页的过程、故障和控制图设置，
+// 一键“ARL₀ 校准 + 偏移扫描”：沿用“单条路径与 ARL”页的过程、故障和控制图设置，
 // 先把各图 ARL₀ 校准到目标，再在一组偏移上估计 ARL，画 ARL 曲线，可下载 CSV 与 LaTeX 表。
 // 依赖 common.js（$、el、svgEl、post、busy、fail、table、figure、insightBlock、color、fmt）
 // 以及 sim.js 的 base()、faultBase()（不存在时按同样的元素 id 读取）。
@@ -12,7 +12,7 @@ const SWEEP_METHODS = [
 const SWEEP_PRECISION = [["fast", "快速（每个偏移 500 次）"], ["std", "标准（每个偏移 2000 次）"], ["fine", "精细（每个偏移 10000 次）"]];
 let sweepLast = null, sweepInited = false;
 
-// 读取“模拟”页的设置（优先用 sim.js 的函数，保证与 ARL 评价完全同一口径）
+// 读取“单条路径与 ARL”页的设置（优先用 sim.js 的函数，保证与 ARL 评价完全同一口径）
 // strict：计算前读取，空着的必填框报“请填写 xx”（不再当成 0）；只显示摘要时不传
 function sweepSettings(strict) {
   const v = (id, d) => ($(id) ? $(id).value : d);
@@ -38,12 +38,12 @@ function sweepDefaultTarget() {
 
 function sweepSummary() {
   const box = $("swSummary"); if (!box) return;
-  let s; try { s = sweepSettings(); } catch (e) { box.textContent = "无法读取“模拟”页的设置。"; return; }
+  let s; try { s = sweepSettings(); } catch (e) { box.textContent = "无法读取“单条路径与 ARL”页的设置。"; return; }
   const p = s.b.process, names = { normal: zhEn("正态", "normal"), t: zhEn("t 分布", "t"), gamma: zhEn("伽马", "gamma"), lognormal: zhEn("对数正态", "lognormal") };
   const proc = (p.dim > 1 ? zhEn(`${p.dim} 维`, `${p.dim} variables`) : zhEn("单变量", "univariate")) + (p.model === "ar1" ? ` AR(1) φ=${p.phi}` : zhEn(" 独立同分布", ", i.i.d.")) + zhEn(` · ${names[p.noise] || p.noise}噪声`, ` · ${names[p.noise] || p.noise} noise`);
-  const ft = $("swFault").value === "sim" ? (s.f.type === "none" ? faultLabel("mean_shift") + zhEn("（模拟页选的是无故障，这里改用它）", " (the simulation page has no fault, so this one is used)") : faultLabel(s.f.type)) : faultLabel($("swFault").value);
-  box.textContent = zhEn(`当前设置（与“模拟”页共用，在上方面板里可直接修改）：${proc} · 故障：${ft} · ${s.b.charts.length} 个控制图 · 种子 ${s.b.seed}`,
-    `Current settings (shared with the simulation page; edit them in the panels above): ${proc} · fault: ${ft} · ${s.b.charts.length} charts · seed ${s.b.seed}`);
+  const ft = $("swFault").value === "sim" ? (s.f.type === "none" ? faultLabel("mean_shift") + zhEn("（“单条路径与 ARL”页选的是无故障，这里改用它）", " (the Single path & ARL page has no fault, so this one is used)") : faultLabel(s.f.type)) : faultLabel($("swFault").value);
+  box.textContent = zhEn(`当前设置（与“单条路径与 ARL”页共用，在上方面板里可直接修改）：${proc} · 故障：${ft} · ${s.b.charts.length} 个控制图 · 种子 ${s.b.seed}`,
+    `Current settings (shared with the Single path & ARL page; edit them in the panels above): ${proc} · fault: ${ft} · ${s.b.charts.length} charts · seed ${s.b.seed}`);
 }
 
 function sweepRequest() {
@@ -260,7 +260,7 @@ async function sweepRun() {
   const btn = $("swRun"), msg = $("swMsg");
   let req;
   try { req = sweepRequest(); } catch (e) { return fail(btn, msg, e); }
-  if (!req.charts.length) return fail(btn, msg, new Error("请先在“模拟”页选择至少一个控制图"));
+  if (!req.charts.length) return fail(btn, msg, new Error("请先在“单条路径与 ARL”页选择至少一个控制图"));
   busy(btn, msg, "正在校准控制限并扫描偏移，请稍候……");
   try {
     const res = await (typeof runJob === "function" ? runJob("sweep", "/api/sweep", req, msg) : post("/api/sweep", req));
@@ -283,7 +283,7 @@ function sweepInit() {
   const p1 = el("div", { class: "panel" });
   p1.append(el("h2", {}, "设置"));
   const sum = el("p", { class: "small", id: "swSummary" });
-  const gotoSim = el("button", { class: "btn-small" }, "去“模拟”页改过程、故障或控制图");
+  const gotoSim = el("button", { class: "btn-small" }, "改过程、故障或控制图");
   gotoSim.onclick = () => (typeof goPage === "function" ? goPage("sim") : null);
   p1.append(sum, gotoSim);
 
@@ -312,7 +312,7 @@ function sweepInit() {
   const syncNote = () => { mnote.textContent = (SWEEP_METHODS.find(m => m[0] === method.value) || [])[2] || ""; };
   method.onchange = syncNote;
 
-  const fault = sel("swFault", [["sim", "沿用“模拟”页的故障"], ["mean_shift", "均值偏移 x+δ"], ["sd_scale", "标准差放大 x·(1+δ)"],
+  const fault = sel("swFault", [["sim", "沿用“单条路径与 ARL”页的故障"], ["mean_shift", "均值偏移 x+δ"], ["sd_scale", "标准差放大 x·(1+δ)"],
                                ["variance_scale", "方差放大 x·√(1+δ)"], ["drift", "线性漂移"]], "sim");
   // 引擎支持的全部故障类型（/api/faults），取不到时保留上面五项
   fetch("/api/faults").then(r => r.ok ? r.json() : null).then(j => {
@@ -320,8 +320,8 @@ function sweepInit() {
     const have = new Set([...fault.options].map(o => o.value));
     (j.faults || []).forEach(f => { if (f.type !== "none" && !have.has(f.type)) fault.append(el("option", { value: f.type }, pickLang(f, "name_zh") + (f.multivariate_only ? zhEn("（多元）", " (multivariate)") : ""))); });
   }).catch(() => {});
-  const tau = sel("swTau", [["1", "τ = 1：零状态 ARL（论文常用）"], ["sim", "沿用“模拟”页的 τ：条件 CED（τ 前没有误报的运行）"],
-                            ["cyclic", "沿用“模拟”页的 τ：循环稳态（τ 前误报后重置继续）"]], "1");
+  const tau = sel("swTau", [["1", "τ = 1：零状态 ARL（论文常用）"], ["sim", "沿用“单条路径与 ARL”页的 τ：条件 CED（τ 前没有误报的运行）"],
+                            ["cyclic", "沿用“单条路径与 ARL”页的 τ：循环稳态（τ 前误报后重置继续）"]], "1");
   fault.onchange = sweepSummary;
   const r2 = el("div", { class: "row" });
   r2.append(fld("故障类型", fault, "swFault"), fld("故障起点", tau, "swTau"));
@@ -359,7 +359,7 @@ function sweepInit() {
   if ($("dim")) $("dim").addEventListener("change", () => { sweepDefaultTarget(); sweepSummary(); });
   if ($("simSettings")) $("simSettings").addEventListener("change", () => { sweepDefaultTarget(); sweepSummary(); });
   document.addEventListener("pageshown", (e) => { if (e.detail && e.detail.name === "sweep") { sweepDefaultTarget(); sweepSummary(); } });
-document.addEventListener("langchange", () => { if ($("swSummary")) sweepSummary(); });
+document.addEventListener("langchange", () => { if ($("swSummary")) queueMicrotask(sweepSummary); });   // 等界面文字换完再读故障名称
 }
 
 if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sweepInit);

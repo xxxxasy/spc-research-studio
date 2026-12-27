@@ -782,7 +782,7 @@ function roadmapInit() {
   rmStyle();
   const p = el("div", { class: "panel", id: "roadmapPanel" });
   p.append(el("h2", {}, rmT("流程图与技术路线图")));
-  p.append(el("p", { class: "small" }, rmT("按上面定好的统计量、参数，以及“模拟”页的过程、故障和对比方法（可选加上因果数据集），自动画出研究流程或技术路线图。" +
+  p.append(el("p", { class: "small" }, rmT("按上面定好的统计量、参数，以及“单条路径与 ARL”页的过程、故障和对比方法（可选加上因果数据集），自动画出研究流程或技术路线图。" +
     "可以拖动节点、增删节点和箭头、改文字、形状和颜色；导出 draw.io 或 PowerPoint 后还能继续编辑。")));
   p.append(el("p", { class: "small" }, rmT("画法参照顶级会议方法总览图和 Nature / Science 示意图的常见做法：白底细线、统一圆角、每个主题只有一个强调色（用来突出本文方法）、阶段编号和小图标。")));
   const bar1 = el("div", { class: "rm-bar" });

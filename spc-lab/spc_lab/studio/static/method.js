@@ -553,7 +553,7 @@ async function methodSave() {
     btn.disabled = false;
     METHOD_EDIT_ID = res.method.id;
     msg.className = "msg ok";
-    msg.textContent = `已保存到控制图库：“${res.method.name}”。现在可以在“模拟”“多图对比”“偏移扫描”里选它。`;
+    msg.textContent = `已保存到控制图库：“${res.method.name}”。现在可以在“单条路径与 ARL”“多图对比”“偏移扫描”里选它。`;
     methodRenderValidation(res.validation, $("methodValOut"));
     METHOD_LIST = res.methods; methodRenderList();
     // 统计量重新保存了：之前生成的方法章节草稿可能是旧版本的
@@ -567,7 +567,7 @@ async function methodSaveAndSweep() {
   if (m) methodToSweep(m);
 }
 
-// 让“模拟”页的控制图下拉框立刻出现新统计量
+// 让“单条路径与 ARL”页的控制图下拉框立刻出现新统计量
 async function methodRefreshSimMethods() {
   try {
     const j = await getJSON("/api/methods");
@@ -955,7 +955,7 @@ function methodRenderUploadResult(res, out) {
   if (res.ai_plan && res.ai_plan.summary) sim.append(el("div", { class: "method-latex" }, res.ai_plan.summary));
   sim.append(table(["项目", "建议", "依据"], res.table));
   (res.notes || []).forEach(n => sim.append(el("p", { class: "small" }, "提示：" + n)));
-  const apply = el("button", { class: "primary", id: "methodPlanApply" }, "应用到“模拟”页");
+  const apply = el("button", { class: "primary", id: "methodPlanApply" }, "应用到“单条路径与 ARL”页");
   apply.onclick = () => methodApplyDesign(METHOD_PLAN);
   const act = el("div", { class: "method-actions" });
   act.append(apply, el("span", { class: "small" }, "统计量保存后再应用，它会一起加入对比的控制图。"));
@@ -964,7 +964,7 @@ function methodRenderUploadResult(res, out) {
 }
 
 function methodApplyDesign(d) {
-  if (!d || !$("model")) { alert("找不到“模拟”页，无法应用。"); return; }
+  if (!d || !$("model")) { alert("找不到“单条路径与 ARL”页，无法应用。"); return; }
   const set = (id, v) => { if ($(id) && v !== undefined && v !== null) $(id).value = v; };
   const p = d.process, f = d.fault;
   set("model", p.model); set("phi", p.phi); set("noise", p.noise); set("df", p.df); set("gamma_shape", p.gamma_shape);
@@ -1124,7 +1124,7 @@ function methodInit() {
   // 2. 已保存的统计量
   const p2 = el("div", { class: "panel" });
   p2.append(el("h2", {}, "我的控制图库（自定义统计量）"));
-  p2.append(el("p", { class: "small" }, "保存后它和 EWMA、MEWMA 等内置图用同一接口：可在“模拟”“多图对比”“校准与偏移扫描”里选择，用同一套方法校准到目标 ARL₀ 后公平比较。"));
+  p2.append(el("p", { class: "small" }, "保存后它和 EWMA、MEWMA 等内置图用同一接口：可在“单条路径与 ARL”“多图对比”“校准与偏移扫描”里选择，用同一套方法校准到目标 ARL₀ 后公平比较。"));
   p2.append(el("div", { id: "methodList" }), el("div", { id: "methodTextOut" }));
   box.append(p2);
 

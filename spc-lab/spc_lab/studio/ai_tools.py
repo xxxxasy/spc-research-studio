@@ -490,7 +490,7 @@ def _t_sweep(a):
     req = fix_charts(dict(a))
     req.pop("format", None)
     req.pop("result", None)
-    req, filled = A.page_defaults(req, {"seed": A.PAGE_SEED})   # 扫描页读“模拟”页的种子；目标 ARL₀ 接口已按维数取 370 / 200
+    req, filled = A.page_defaults(req, {"seed": A.PAGE_SEED})   # 扫描页读“单条路径与 ARL”页的种子；目标 ARL₀ 接口已按维数取 370 / 200
     r = sweep.sweep_api(req)
     cfg = r.get("config") or {}
     used = {k: cfg.get(k) for k in ("seed", "target_arl0", "method", "precision", "n_runs", "max_runs", "n_oc", "rel_tol")}
@@ -531,7 +531,7 @@ def _t_simfigs(a):
     req = fix_charts(dict(a))
     if not req.get("figures"):
         req["figures"] = ["arl"]
-    req, filled = A.page_defaults(req, {"seed": A.PAGE_SEED})   # 论文图页读“模拟”页的种子
+    req, filled = A.page_defaults(req, {"seed": A.PAGE_SEED})   # 论文图页读“单条路径与 ARL”页的种子
     r = _slim(simfigs.simfigs_api(req))
     return A.with_used(r, {"seed": req["seed"]}, filled) if filled else r
 

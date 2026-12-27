@@ -630,7 +630,7 @@ def _t_simulate(a):
 # ---------------------------------------------------------------- 页面默认值（模型省略参数时用）
 # 模型没给的参数按“界面上不改任何设置时”的默认值补上，AI 途径与界面途径的结果才相同（见 tests/test_feat3_aitools.py）。
 # 只改 AI 工具这一层，接口函数本身的默认值不动（别处也在用）。
-PAGE_SEED = 20261212          # “模拟”页随机种子框的默认值（index.html #seed）；ARL、对比、扫描、估计参数、VSI、论文图都读它
+PAGE_SEED = 20261212          # “单条路径与 ARL”页随机种子框的默认值（index.html #seed）；ARL、对比、扫描、估计参数、VSI、论文图都读它
 VSI_PAGE_TARGET = 370.4       # VSI 面板“目标 ARL₀”的默认值（#vsiTarget，即 X̄ 图 3σ 的 ARL₀）
 FILLED_NOTE = "模型没给这些参数，已按界面默认值补上（与在界面上不改设置时相同）"
 
@@ -643,7 +643,7 @@ def _dim_of(process: Any) -> int:
 
 
 def sim_page_target(process: Any) -> float:
-    """“模拟”页目标 ARL₀ 的默认值：单变量 370，多元 200（sim.js syncTargetDefault）。"""
+    """“单条路径与 ARL”页目标 ARL₀ 的默认值：单变量 370，多元 200（sim.js syncTargetDefault）。"""
     return 200.0 if _dim_of(process) > 1 else 370.0
 
 
@@ -754,7 +754,7 @@ def slim_chart(r: Dict[str, Any]) -> Dict[str, Any]:
 def _t_compare(a):
     from . import compare
     a = ai_tools.fix_charts(dict(a))
-    dflt: Dict[str, Any] = {"seed": PAGE_SEED}          # 两种模式的页面都用“模拟”页的种子
+    dflt: Dict[str, Any] = {"seed": PAGE_SEED}          # 两种模式的页面都用“单条路径与 ARL”页的种子
     if a.get("mode") == "labeled":
         cols = a.get("columns")
         # 带标签数据的目标 ARL₀：只监控一列 370，多列 200（cmp.js cmpSyncTarget）

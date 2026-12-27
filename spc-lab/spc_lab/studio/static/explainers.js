@@ -88,10 +88,10 @@ const EXPLAINERS = {
   cmp: {
     zh: ["这是做什么的：把几张控制图放在同一个 ARL₀ 下比较检出快慢、检出率、误报和故障定位；可以用模拟，也可以用标好故障的真实数据。",
          "什么时候用：要给出“哪张图更好、差别是否显著”的对比表。",
-         "怎么填：选对比方式；模拟方式在“模拟”页设好过程和控制图，这里填偏移量和精度；真实数据选数据集、监控列和故障标签列；点“开始对比”。"],
+         "怎么填：选对比方式；模拟方式在“单条路径与 ARL”页设好过程和控制图，这里填偏移量和精度；真实数据选数据集、监控列和故障标签列；点“开始对比”。"],
     en: ["What it does: compares charts at a common ARL₀ on detection speed, detection rate, false alarms and fault localisation, by simulation or on fault-labelled real data.",
          "When to use it: you need a table showing which chart is better and whether the difference is significant.",
-         "How to fill it in: choose the mode; for simulation set the process and charts on the Simulation page and enter shifts and precision here; for real data choose the dataset, columns and label column; click Compare."],
+         "How to fill it in: choose the mode; for simulation set the process and charts on the Single path & ARL page and enter shifts and precision here; for real data choose the dataset, columns and label column; click Compare."],
     examples: [{ zh: "运行示例：模拟对比（快速）", en: "Run example: simulation comparison (fast)",
       steps: [["set", "cmpMode", "simulation"], ["set", "cmpDeltas", "0.5, 1, 2, 3"], ["set", "cmpPrec", "fast"], ["click", "cmpRun"]] },
       { zh: "运行示例：带故障标签的数据", en: "Run example: fault-labelled data", when: () => $("cmpMode").value === "labeled",

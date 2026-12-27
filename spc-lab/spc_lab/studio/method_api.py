@@ -2,7 +2,7 @@
 
 自定义统计量保存在 $SPC_LAB_HOME/methods/<编号>.json（缺省 ~/.spc-lab/methods），编号形如 custom_0123456789。
 保存后登记到控制图库（spc_lab.charts.REGISTRY），于是和库里的 EWMA、MEWMA 等一样出现在
-/api/methods、“模拟”页的控制图下拉框、多图对比和偏移扫描里，用同一套 ARL₀ 校准。
+/api/methods、“单条路径与 ARL”页的控制图下拉框、多图对比和偏移扫描里，用同一套 ARL₀ 校准。
 控制台启动时（samples.load_samples）和第一次请求 /api/methods 时自动把保存过的统计量重新登记。
 
 AI 功能只用你自己在“AI 助手”页配置的密钥；没有配置时返回中文提示，其余功能照常可用。
@@ -119,7 +119,7 @@ def reset_for_tests() -> None:
 
 
 def chart_spec(m: Dict[str, Any]) -> Dict[str, Any]:
-    """供其他页面使用的控制图设置（与“模拟”页 chartRow / /api/arl、/api/sweep 的格式相同）。"""
+    """供其他页面使用的控制图设置（与“单条路径与 ARL”页 chartRow / /api/arl、/api/sweep 的格式相同）。"""
     return {"type": "library", "method": m["id"], "params": {p["name"]: p["default"] for p in m.get("params", [])}}
 
 

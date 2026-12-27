@@ -148,8 +148,8 @@ def compare(r: Dict[str, Any]) -> Dict[str, Any]:
         b.add("next", f"现在每个偏移只跑了 {n_oc} 次，正式写论文前把重复次数调大再跑一次。",
               f"Only {n_oc} runs per shift so far; increase the number of runs before reporting results.")
     known_params_caution(b)
-    b.add("next", "同一个种子可以完全复现这张表；在“模拟”页改过程、故障或控制图后回到这里重新对比。",
-          "The same seed reproduces this table exactly; change the process, fault or charts on the Simulation page and compare again.")
+    b.add("next", "同一个种子可以完全复现这张表；在“单条路径与 ARL”页改过程、故障或控制图后回到这里重新对比。",
+          "The same seed reproduces this table exactly; change the process, fault or charts on the Single path & ARL page and compare again.")
     return b.out()
 
 

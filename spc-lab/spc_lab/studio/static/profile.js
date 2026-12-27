@@ -228,7 +228,7 @@ function pfParamsFromSweep() {
   pick("swStart", "pfGStart"); pick("swStop", "pfGStop"); pick("swStep", "pfGStep");
   if ($("seed") && $("seed").value !== "") { $("pfSeedMode").value = "fixed"; $("pfSeed").value = $("seed").value; }
   pfSeedToggle();
-  pfMsg(pfL("已从“偏移扫描”和“模拟”页读取，检查后点“保存常用参数”。", "Read from the sweep and simulation pages; check and click Save."), false, "params");
+  pfMsg(pfL("已从“偏移扫描”和“单条路径与 ARL”页读取，检查后点“保存常用参数”。", "Read from the sweep and simulation pages; check and click Save."), false, "params");
 }
 async function pfSaveParams() {
   const v = (id) => ($(id) ? $(id).value.trim() : ""), n = (id) => (v(id) === "" ? undefined : +v(id));
@@ -267,7 +267,7 @@ function pfRenderScenarios(box) {
   const title = pfInput("pfScTitle", { maxlength: "120", value: ed.title || "", placeholder: "例如：AR(1) φ=0.5，均值偏移" });
   const note = pfInput("pfScNote", { maxlength: "2000", value: ed.note || "" });
   const take = el("input", { id: "pfScTake", type: "checkbox" });
-  const lab = el("label", { class: "check" }); lab.append(take, document.createTextNode(" 附带“模拟”页当前的过程和故障设置"));
+  const lab = el("label", { class: "check" }); lab.append(take, document.createTextNode(" 附带“单条路径与 ARL”页当前的过程和故障设置"));
   p.append(pfGrid(2, pfField("名称", title), pfField("说明", note)), lab);
   p.append(pfEditButtons("scenarios", "加入场景", () => {
     const item = { title: title.value, note: note.value };

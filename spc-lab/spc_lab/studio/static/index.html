@@ -573,11 +573,11 @@
 <div>
   <div class="panel">
     <h2>对比方式</h2>
-    <select id="cmpMode"><option value="simulation">蒙特卡洛模拟（用“模拟”页的过程、故障和控制图）</option><option value="labeled">带故障标签的数据集</option></select>
+    <select id="cmpMode"><option value="simulation">蒙特卡洛模拟（用“单条路径与 ARL”页的过程、故障和控制图）</option><option value="labeled">带故障标签的数据集</option></select>
     <p class="small" id="cmpCharts"></p>
-    <div class="actions"><button id="cmpGoSim">去“模拟”页修改过程、故障或控制图</button></div>
+    <div class="actions"><button id="cmpGoSim">改过程、故障或控制图</button></div>
     <div id="cmpSimBox">
-      <label for="cmpProc">模拟用的过程</label><select id="cmpProc"><option value="sim">“模拟”页设定的过程和故障</option><option value="causal">因果数据设计的因果模型（故障加在指定变量上）</option></select>
+      <label for="cmpProc">模拟用的过程</label><select id="cmpProc"><option value="sim">“单条路径与 ARL”页设定的过程和故障</option><option value="causal">因果数据设计的因果模型（故障加在指定变量上）</option></select>
       <div id="cmpCausalBox" class="hidden">
         <label for="cmpCsModel">因果模型</label><select id="cmpCsModel"></select>
         <label for="cmpCsCols">监控的变量（可多选）</label><select id="cmpCsCols" multiple size="4"></select>
@@ -591,7 +591,7 @@
           <div><label for="cmpCsTau">τ（第几个点开始）</label><input id="cmpCsTau" type="number" min="1" step="1" value="1"></div>
           <div><label for="cmpCsPeriod">漂移 / 周期的长度（点）</label><input id="cmpCsPeriod" type="number" min="1" value="50"></div>
         </div>
-        <p class="small" id="cmpCsInfo">δ 以根因变量自己的噪声标准差为单位。参与对比的控制图来自“模拟”页：监控几个变量就要选对应维数的控制图（多个变量时选多元控制图，例如 T²、MEWMA）。</p>
+        <p class="small" id="cmpCsInfo">δ 以根因变量自己的噪声标准差为单位。参与对比的控制图来自“单条路径与 ARL”页：监控几个变量就要选对应维数的控制图（多个变量时选多元控制图，例如 T²、MEWMA）。</p>
         <div id="cmpCsMsg" class="msg"></div>
       </div>
       <label for="cmpDeltas">偏移量（逗号分隔）</label><input id="cmpDeltas" value="0.5, 1, 2, 3">
@@ -1101,7 +1101,7 @@
     <h2>项目</h2>
     <div class="actions"><button class="primary" id="projSave">保存项目</button> <button id="projOpen">打开项目</button><input id="projFile" type="file" accept=".json,.spcproj" class="hidden"></div>
     <div id="projMsg" class="msg"></div>
-    <p class="small">项目文件（.spcproj.json）里有：全部数据集（模拟和导入的都在）、各页的设置和随机种子、模拟页的控制图列表、报告内容和每个结果的计算设置。不包括 AI 密钥。打开项目后，数据会作为新的数据集放回，各页设置自动指向它们；在各页点计算按钮就能按原设置重算，同样的种子得到同样的结果。</p>
+    <p class="small">项目文件（.spcproj.json）里有：全部数据集（模拟和导入的都在）、各页的设置和随机种子、“单条路径与 ARL”页的控制图列表、报告内容和每个结果的计算设置。不包括 AI 密钥。打开项目后，数据会作为新的数据集放回，各页设置自动指向它们；在各页点计算按钮就能按原设置重算，同样的种子得到同样的结果。</p>
   </div>
 </div>
 <div>
