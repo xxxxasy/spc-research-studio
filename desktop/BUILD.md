@@ -153,12 +153,12 @@ Electron 也可行，但体积大（150 MB 以上），对本项目收益不大�
 
 1. 把 `__version__` 改成新版本（例如 `0.3.0`），在根目录 `CHANGELOG.md` 最上面写一节 `## [0.3.0] — 日期`，用大白话写这一版改了什么。
 2. 合并到 `main`，等测试和安装包构建都通过。
-3. 打标签并推送：`git tag v0.3.0 && git push origin v0.3.0`。标签必须正好是 `v` + `__version__`，否则构建一开始就停下。
+3. 打标签并推送：`git tag v0.4.0 && git push origin v0.4.0`。标签必须正好是 `v` + `__version__`，否则构建一开始就停下。
 4. 三个平台打包成功后，`release` 任务会创建一个 **Release 草稿**：附三个平台的安装包、一份总的 `SHA256SUMS.txt`
    （先逐个核对构建时记下的校验和），说明文字取自 `CHANGELOG.md` 里这个版本的一节，后面自动加上“下载哪个文件、系统要求、
    第一次怎么打开、怎么校验、怎么更新不丢数据”。
 5. 到仓库的 **Releases** 页面看一遍草稿，没问题再点 **Publish release**。发布以后，所有人不用登录就能下载，文件不会过期，
    应用里的“检查更新”也能看到这个版本。标签里带 `-`（例如 `v0.4.0-beta.1`）的会标成预发布版。
 
-本机检查：`python desktop/release_tools.py check-tag v0.3.0`（标签和版本号是否一致）、
-`python desktop/release_tools.py notes v0.3.0`（看发布说明会是什么样）。
+本机检查：`python desktop/release_tools.py check-tag v0.4.0`（标签和版本号是否一致）、
+`python desktop/release_tools.py notes v0.4.0`（看发布说明会是什么样）。

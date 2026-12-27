@@ -6,7 +6,7 @@
 #
 # 做好的文件在这次运行页面最下方的 “Artifacts” 里下载（保留 30 天，要登录 GitHub）。
 #
-# 正式发布：推送 v0.3.0 这样的标签时，三个平台都做好以后，下面的 release 任务会创建一个 GitHub Release（草稿），
+# 正式发布：推送 v0.4.0 这样的标签时，三个平台都做好以后，下面的 release 任务会创建一个 GitHub Release（草稿），
 # 附上安装包、总的 SHA256SUMS.txt 和从 CHANGELOG.md 取出的更新说明。草稿要你在 Releases 页面看过后点 “Publish release”
 # 才对外可见（应用里的“检查更新”只看已发布的版本）。标签必须正好是 v + spc_lab/__init__.py 里的 __version__，
 # 否则构建一开始就会停下。步骤见 desktop/BUILD.md 第 7 节。

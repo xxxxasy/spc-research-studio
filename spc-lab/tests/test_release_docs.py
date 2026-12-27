@@ -40,7 +40,7 @@ def read(p: Path) -> str:
 class ReleaseToolsTests(unittest.TestCase):
     def test_version_single_source(self):
         v = spc_lab.__version__
-        self.assertEqual(v, "0.3.0")                       # 本轮升到 0.3.0
+        self.assertEqual(v, "0.4.0")                       # 本轮升到 0.4.0（0.3.0 没有单独发布）
         self.assertEqual(RT.read_version(), v)
         self.assertEqual(update_api.__version__, v)        # “检查更新”和“关于”用的就是它
         iss = read(REPO / "desktop" / "installer_windows.iss")

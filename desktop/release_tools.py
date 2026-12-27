@@ -2,8 +2,8 @@
 """发布用的小工具（只用标准库）：GitHub Actions 在推送 v 标签时调用，本机也能跑。
 
     python desktop/release_tools.py version                 # 打印版本号（唯一来源：spc-lab/spc_lab/__init__.py）
-    python desktop/release_tools.py check-tag v0.3.0        # 标签必须是 v + 版本号，否则报错（防止安装包和程序里的版本对不上）
-    python desktop/release_tools.py notes v0.3.0 --out release-notes.md
+    python desktop/release_tools.py check-tag v0.4.0        # 标签必须是 v + 版本号，否则报错（防止安装包和程序里的版本对不上）
+    python desktop/release_tools.py notes v0.4.0 --out release-notes.md
                                                             # 从 CHANGELOG.md 取出这个版本的一节，加上下载说明，作为发布说明
     python desktop/release_tools.py collect 下载的产物文件夹 release
                                                             # 收集各平台安装包，逐个核对原来的 SHA256，再写一份总的 SHA256SUMS.txt
