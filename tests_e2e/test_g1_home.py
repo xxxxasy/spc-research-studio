@@ -14,7 +14,7 @@ import pytest
 from playwright.sync_api import expect
 
 from conftest import open_ui
-from g1_support import api, crumb, g1rec, g1_val400_final, in_viewport, overlap, row, visible_tab_id, h_overflow, untested  # noqa: F401
+from g1_support import api, crumb, g1rec, g1_val400_final, go_page, in_viewport, overlap, row, visible_tab_id, h_overflow, untested  # noqa: F401
 from helpers import cjk_leaks, side
 
 # “全部功能（按类别）”里的卡片（F0086–F0109）：卡片名 → (该打开的页面, 跳过去后该滚到的元素 / 该选中的分析 / 控制图)
@@ -247,8 +247,8 @@ def test_home_cards_and_modules(ui):
     nums = [re.sub(r"\s+", "", t) for t in page.locator("#homeModules .modidx > b").all_inner_texts()]
     heads = [re.sub(r"\s+", "", t) for t in page.locator(".navmod .modhead").all_inner_texts()]
     want = [f"{i}{n}" for i, n in enumerate(MODULE_NAMES, 1)]
-    row(ui, "H305", "首页五个模块的顺序和名字", "1 数据中心 → 2 方法设计 → 3 仿真实验 → 4 案例应用 → 5 项目导出，和侧栏一致",
-        nums == want and heads[:5] == want, f"首页：{nums}；侧栏：{heads}")
+    row(ui, "H305", "首页五个模块的顺序和名字", "1 数据中心 → 2 方法设计 → 3 仿真实验 → 4 案例应用 → 5 项目导出，和侧栏一致（侧栏最后还有工具箱）",
+        nums == want and heads == MODULE_NAMES + ["工具箱"], f"首页：{nums}；侧栏：{heads}")
 
     # H001 / F0033：左上角“SPC 科研控制台”和品牌标志都回首页
     side(ui, "cc")
@@ -262,7 +262,8 @@ def test_home_cards_and_modules(ui):
     page.keyboard.press("Enter")
     row(ui, "H001", "键盘：品牌标志获得焦点后按 Enter", "回到首页（它写了 role=button）", visible_tab_id(ui) == "tab-home", visible_tab_id(ui))
     # 刷新后网址里的 #页面 保留
-    side(ui, "causal")
+    page.evaluate("() => localStorage.removeItem('spc-nav-open')")   # 前面从侧栏逐个点开过模块（会记住）：清掉，看没点过时的样子
+    go_page(ui, "causal")
     page.reload()
     page.get_by_role("navigation").wait_for()
     page.wait_for_timeout(500)

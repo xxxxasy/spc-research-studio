@@ -83,7 +83,7 @@ def test_page_without_data(ui, key, btn, msg, out, sample):
 
     # 点“用内置数据试一下”：只载入这一份，出图
     box.get_by_role("button", name="用内置数据试一下").click()
-    fig = page.locator(f"{out} svg")
+    fig = page.locator(f"{out} svg:not(.uxempty svg):visible")   # 空状态里的小图标不算图
     try:
         expect(fig.first).to_be_visible(timeout=120000)
         wait_done(page.locator(btn), 120)
@@ -106,7 +106,7 @@ def test_run_example_button(ui):
     if not box.evaluate("d => d.open"):
         box.locator("summary").click()
     box.get_by_role("button", name=re.compile("^运行示例")).first.click()
-    expect(page.locator("#ccOut svg").first).to_be_visible(timeout=60000)
+    expect(page.locator("#ccOut svg:not(.uxempty svg):visible").first).to_be_visible(timeout=60000)
     names = _names(ui)
     row(ui, "F0084", "质量控制图页点“运行示例”", "载入轴径并画出 X̄-R 图", len(names) == 1 and "轴径" in names[0], f"{names}", ui.shot("运行示例"))
 
@@ -120,7 +120,7 @@ def test_data_page_without_data(ui):
     expect(card).to_be_visible()
     shot = ui.shot("数据页-没有数据", full_page=True)
     row(ui, "F0157", "没有数据时打开数据页", "写“还没有数据”和两个按钮；空的列表不显示",
-        "还没有数据" in card.inner_text() and card.get_by_role("button").count() == 2 and not page.locator("#dpList").is_visible(),
+        "还没有数据" in card.inner_text() and card.locator(".actions button:visible").count() == 2 and not page.locator("#dpList").is_visible(),
         card.inner_text().replace("\n", " / "), shot)
     bad = RAW_ERRORS.search(page.locator("#tab-data").inner_text())
     row(ui, "F0157", "数据页文字", "没有原始报错", bad is None, bad.group(0) if bad else "")

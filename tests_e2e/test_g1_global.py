@@ -174,7 +174,7 @@ def test_topbar_menus(ui):
     page.wait_for_timeout(200)
     row(ui, "F0034", "菜单打开时按 Esc", "菜单收起", not pm.is_visible(), f"可见={pm.is_visible()}")
     pb.click()
-    page.locator("#homeTitle").click()
+    page.locator("#homeTitle").click(position={"x": 4, "y": 4})   # 标题很宽，正中间被菜单盖着：点最左边
     row(ui, "F0034", "菜单打开时点页面别处", "菜单收起", not pm.is_visible(), f"可见={pm.is_visible()}")
     # 前面的用例在同一个控制台里留下了很多没保存的数据集（内存最多 30 份）：先删掉这些 E2E 留下的，
     # 否则“打开刚保存的项目”会因为放不下被拒绝（那是控制台按设计的保护，不是这里要测的）

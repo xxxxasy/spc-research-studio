@@ -199,7 +199,10 @@ def test_shared_result_widgets(ui):
     card.get_by_role("button", name="送进报告").click()
     page.wait_for_timeout(600)
     badge = page.locator("#repBadge")
-    row(ui, "F0054", "点“送进报告”", "按钮变成“已送进报告 ✓”，侧栏“报告与项目”出现数字", drawer.get_by_text("已送进报告").count() > 0 and badge.is_visible(),
+    sent = drawer.get_by_text("已送进报告").count() > 0
+    if not badge.is_visible():      # “项目导出”收着：展开再看角标
+        page.locator(".sidebar .navmod[data-mod='export'] .modhead").click()
+    row(ui, "F0054", "点“送进报告”", "按钮变成“已送进报告 ✓”，侧栏“报告与项目”出现数字", sent and badge.is_visible(),
         f"报告徽标：{badge.inner_text() if badge.count() else ''}")
     # 再加一条，然后“全部收起”、删除、清空
     page.keyboard.press("Escape")

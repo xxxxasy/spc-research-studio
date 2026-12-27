@@ -120,6 +120,8 @@ function dpEmptyState(empty) {
   if ($("dpList")) $("dpList").classList.toggle("hidden", empty);
   const hb = $("healthBox"), hp = hb && hb.closest ? hb.closest(".panel") : null;
   if (hp) hp.classList.toggle("hidden", empty);
+  const lst = $("dpList");
+  if (!empty && !first && lst && !lst.open && !(lst.id in dpFoldState())) { lst.dataset.autofold = "1"; lst.open = true; dpSyncFoldButton(); }   // 刚有了数据：把列表展开，看得见载入了什么
   if (!empty || !first) return;
   const st = dpFoldState();
   dpSections().forEach(d => { if (d.open && !(d.id in st)) { d.dataset.autofold = "1"; d.open = false; } });
