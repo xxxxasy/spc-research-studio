@@ -21,7 +21,7 @@
   function report(extra) {
     try {
       fetch("/api/startup/timing", { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(Object.assign({}, timing, resources(), extra || {})) }).catch(() => {});
+        body: JSON.stringify(Object.assign({}, timing, resources(), extra || {})) }).then(r => r.text()).catch(() => {});   // 把应答读完：不读的话浏览器一直把这个请求当成没结束
     } catch (e) { /* 计时报不回去不影响使用 */ }
   }
 
