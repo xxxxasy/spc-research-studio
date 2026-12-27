@@ -1,0 +1,32 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 10 items
+
+tests_e2e/test_g1_empty_start.py::test_page_without_data[cc] PASSED      [ 10%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[analysis] PASSED [ 20%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[msa] PASSED     [ 30%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[forecast] PASSED [ 40%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[alarm] PASSED   [ 50%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[cmp] PASSED     [ 60%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[flow] PASSED    [ 70%]
+tests_e2e/test_g1_empty_start.py::test_run_example_button PASSED         [ 80%]
+tests_e2e/test_g1_empty_start.py::test_data_page_without_data PASSED     [ 90%]
+tests_e2e/test_g1_empty_start.py::test_empty_pages_english PASSED        [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[cc]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[analysis]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[msa]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[forecast]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[alarm]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[cmp]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[flow]
+PASSED tests_e2e/test_g1_empty_start.py::test_run_example_button
+PASSED tests_e2e/test_g1_empty_start.py::test_data_page_without_data
+PASSED tests_e2e/test_g1_empty_start.py::test_empty_pages_english
+======================== 10 passed in 65.62s (0:01:05) =========================
