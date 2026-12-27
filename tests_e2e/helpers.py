@@ -179,7 +179,7 @@ def wait_done(btn: Locator, timeout: float = 120) -> None:
     # 算完有两种样子：按钮恢复可点；或者设置栏自动收起、按钮跟着藏起来（结果上方出现“改设置”）
     folded = btn.page.locator("main > section.tab:not(.hidden) .setbtn[aria-expanded=false]")
     while True:
-        if btn.count() == 0 and folded.count() and folded.first.is_visible():
+        if (btn.count() == 0 or not btn.first.is_visible()) and folded.count() and folded.first.is_visible():
             return
         try:      # 按钮可能正好在“看得见”和“能不能点”两次查询之间被收起：短等一下，查不到就重来
             if btn.count() and btn.first.is_visible() and btn.first.is_enabled(timeout=1000):
