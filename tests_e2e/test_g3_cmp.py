@@ -120,8 +120,8 @@ def test_g3_cmp_simulation(ui, items):
     ui.page.wait_for_timeout(800)
     items.check(is_err(msg) and "请填写" in msg_text(msg), "F0692", "检出窗口清空后对比", "报“请填写”", msg_text(msg))
     fill(t.get_by_label("检出窗口：故障后几个点内算检出", exact=True), "10")
-    t.get_by_role("button", name="去“单条路径与 ARL”页修改过程、故障或控制图").click()
-    items.check(ui.page.locator("#tab-sim").is_visible(), "F0688", "点“去“单条路径与 ARL”页修改过程、故障或控制图”", "跳到模拟页",
+    t.get_by_role("button", name="改过程、故障或控制图").click()
+    items.check(ui.page.locator("#tab-sim").is_visible(), "F0688", "点“改过程、故障或控制图”", "跳到模拟页",
                 f"模拟页可见={ui.page.locator('#tab-sim').is_visible()}")
 
 
