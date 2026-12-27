@@ -2,8 +2,8 @@
 // 账号与安全（见 spc_lab/studio/auth.py）：
 // 1. 给页面里所有发往本站 /api/ 的 POST 请求自动加上 X-CSRF-Token 头（common.js 的 post()、上传文件等都不用改）；
 //    登录过期时（401）转到登录页。要放在其他脚本之前加载。
-// 2. 侧栏左下角是账号入口（显示是否登录、数据是否加密），菜单里有“账号与安全”和“退出登录”；顶栏不放账号按钮。
-// 3. 在“研究档案”页末尾加“账号与安全”：设置密码并加密、修改密码、重新生成恢复密钥、取消密码、退出登录。
+// 2. 侧栏左下角：本机版是“密码锁”一行（写明有没有设密码，点了直接去设置）；服务器版是账号菜单。顶栏不放账号按钮。
+// 3. “我的偏好”页里的密码锁（服务器版叫“账号与安全”）：设置密码并加密、修改密码、重新生成恢复密钥、取消密码、退出登录。
 // 在线演示（浏览器里运行）没有这些接口：取状态失败时什么都不显示。
 (function () {
   const origFetch = window.fetch.bind(window);
@@ -76,9 +76,9 @@
   }
   const mk = (tag, attrs, text) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs || {})) e.setAttribute(k, v); if (text !== undefined) e.textContent = text; return e; };
 
-  // ------------------------------------------------------------------ 左下角的账号入口
-  // 账号、登录和加密状态放在侧栏左下角（原来写“只在你自己的电脑上运行”的位置），顶栏只留常用按钮。
-  // 以后有云端功能（同步、共享）也放在这里的菜单里。
+  // ------------------------------------------------------------------ 左下角的入口
+  // 本机版只有“密码锁”一行：右边写有没有设密码，点了直接打开“我的偏好”页的密码锁设置（设密码、改密码、退出登录都在那里）。
+  // 服务器版（多个账号共用）保留账号菜单。
   function renderTop() {
     const old = document.getElementById("acctWrap");
     if (old && old.closest(".topactions")) old.remove();   // 旧版本放在顶栏的按钮
@@ -87,29 +87,24 @@
     const s = STATUS;
     foot.textContent = "";
     foot.classList.add("acctcorner");
-    const who = s.logged_in ? (s.mode === "multiuser" ? s.username : t("本机账号", "Local account"))
-      : t("本机使用", "Local use");
-    let note;
-    if (s.mode === "multiuser") note = t("服务器版：只看到自己的数据，按账号加密保存", "Server edition: your own data only, encrypted per account");
-    else if (s.encrypted) note = t("数据只在这台电脑，已加密，不会上传", "Data stays on this computer, encrypted, never uploaded");
-    else note = t("数据只在这台电脑，不会上传", "Data stays on this computer, never uploaded");
+    if (s.mode !== "multiuser") {
+      const b = mk("button", { type: "button", id: "acctBtn", class: "acctbtn lockbtn",
+        title: s.password_set ? t("已设密码：打开软件要先输入密码。点开可以改密码、退出或取消", "A password is set: the app asks for it when it opens. Click to change it, sign out or remove it")
+          : t("点开可以设置密码：设好以后，打开软件要先输入密码", "Click to set a password: the app will then ask for it when it opens") });
+      b.append(mk("b", {}, t("密码锁", "Password lock")), mk("small", { id: "lockState" }, s.password_set ? t("已设置", "On") : t("未设置", "Not set")));
+      b.onclick = openSettings;
+      foot.append(b);
+      return;
+    }
     const btn = mk("button", { type: "button", id: "acctBtn", class: "acctbtn", "aria-haspopup": "menu", "aria-expanded": "false",
-      title: s.encrypted ? t("个人数据已加密保存。点开管理账号与安全", "Personal data is stored encrypted. Click to manage account & security")
-        : (s.crypto_note || t("点开可以设置密码：设置后打开软件要先登录，个人数据同时加密", "Click to set a password: the app then asks you to sign in and encrypts your personal data")) });
-    const av = mk("span", { class: "acctav", "aria-hidden": "true" }, s.logged_in && s.mode === "multiuser" ? (s.username || "?").slice(0, 1).toUpperCase() : "");
-    if (!(s.logged_in && s.mode === "multiuser")) av.setAttribute("data-icon", "user");
+      title: t("账号与安全、退出登录", "Account & security, sign out") });
     const txt = mk("span", { class: "accttxt" });
-    txt.append(mk("b", {}, who), mk("small", {}, note));
-    btn.append(av, txt, mk("span", { class: "caret", "data-icon": "chevron", "aria-hidden": "true" }));
+    txt.append(mk("b", {}, s.username || ""), mk("small", {}, t("服务器版：只看到自己的数据，按账号加密保存", "Server edition: your own data only, encrypted per account")));
+    btn.append(txt, mk("span", { class: "caret", "data-icon": "chevron", "aria-hidden": "true" }));
     const menu = mk("div", { class: "acctmenu hidden", role: "menu" });
     const item = (label, fn) => { const b = mk("button", { type: "button", role: "menuitem" }, label); b.onclick = () => { menu.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); fn(); }; menu.append(b); };
-    if (!s.logged_in && s.mode !== "multiuser")
-      item(s.crypto_available ? t("设置密码并加密数据", "Set a password and encrypt data") : t("设置登录密码", "Set a sign-in password"), openSettings);
     item(t("账号与安全", "Account & security"), openSettings);
     if (s.logged_in) item(t("退出登录", "Sign out"), logout);
-    menu.append(mk("div", { class: "acctnote" }, s.mode === "multiuser"
-      ? t("云端功能（同步、共享）以后也放在这里。", "Cloud features (sync, sharing) will also live here.")
-      : t("这是本机版：没有账号，也不同步到云端。", "This is the local edition: no account and no cloud sync.")));
     btn.onclick = (ev) => { ev.stopPropagation(); const open = menu.classList.toggle("hidden"); btn.setAttribute("aria-expanded", open ? "false" : "true"); };
     document.addEventListener("click", () => { menu.classList.add("hidden"); btn.setAttribute("aria-expanded", "false"); });
     menu.addEventListener("click", (ev) => ev.stopPropagation());
@@ -117,9 +112,19 @@
     if (typeof fillIcons === "function") fillIcons(foot);
   }
 
+  // 打开“我的偏好”页并停在密码锁这一块。那一页打开时还会重画一遍（内容变长变短），只滚一次会停错地方，所以稳定之前跟着再对准几次
   function openSettings() {
     if (typeof goPage === "function") goPage("profile"); else location.hash = "#profile";
-    setTimeout(() => { const b = document.getElementById("accountBox"); if (b) b.scrollIntoView({ behavior: "smooth", block: "start" }); }, 60);
+    let n = 0;
+    const aim = () => {
+      const b = document.getElementById("accountBox"), page = document.getElementById("tab-profile");
+      if (!b || !page || page.classList.contains("hidden")) return;
+      const r = b.getBoundingClientRect(), bar = 76;
+      if (r.top < bar - 4 || r.top > Math.max(bar + 40, window.innerHeight - Math.min(r.height, 260))) window.scrollTo(0, Math.max(0, window.scrollY + r.top - bar));
+      if (++n < 6) setTimeout(aim, 150);
+      else { b.classList.add("lockhit"); setTimeout(() => b.classList.remove("lockhit"), 1600); }
+    };
+    setTimeout(aim, 60);
   }
 
   async function logout() {
@@ -131,7 +136,7 @@
     location.assign("/login");
   }
 
-  // ------------------------------------------------------------------ “研究档案”页里的“账号与安全”
+  // ------------------------------------------------------------------ “我的偏好”页里的密码锁
   function field(box, id, label, type) {
     box.append(mk("label", { for: id }, label));
     const i = mk("input", { id, type: type || "password", autocomplete: type === "text" ? "off" : "new-password", maxlength: "256" });
@@ -170,10 +175,10 @@
     const sec = document.getElementById("tab-profile");
     if (!sec || !STATUS) return;
     let box = document.getElementById("accountBox");
-    if (!box) { box = mk("div", { id: "accountBox", class: "panel", style: "margin-top:var(--sp4)" }); sec.append(box); }
+    if (!box) { box = mk("div", { id: "accountBox", class: "panel", style: "margin-top:var(--sp4)" }); (document.getElementById("lockHost") || sec).append(box); }
     box.textContent = "";
     const s = STATUS;
-    box.append(mk("h2", {}, t("账号与安全", "Account & security")));
+    box.append(mk("h2", {}, s.mode === "multiuser" ? t("账号与安全", "Account & security") : t("密码锁", "Password lock")));
     const state = mk("p", { style: "margin:var(--sp1) 0 var(--sp2)" });
     if (s.mode === "multiuser") {
       state.textContent = t(`服务器版。当前账号：${s.username}。`, `Server edition. Signed in as ${s.username}. `) +

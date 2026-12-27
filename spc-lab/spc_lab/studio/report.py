@@ -563,7 +563,7 @@ def _example_for(d: Dict[str, Any]):
             if meta.get("builtin"):
                 samples.load_builtin(str(meta["builtin"]))
             else:
-                samples.load_samples(include_hidden=True, only=[name])
+                samples.load_examples(include_hidden=True, only=[name])
         except Exception:   # noqa: BLE001  放不回来就按缺失处理
             pass
         hit = find()

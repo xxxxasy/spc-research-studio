@@ -15,7 +15,7 @@ def self_check() -> int:
     from . import draft, samples
     from .server import ROUTES
     from .store import STORE
-    samples.load_samples()
+    samples.load_examples()
     shaft = next((d["id"] for d in STORE.list() if "轴径" in d["name"]), None)
     if shaft is None:
         print("自检失败：没有找到示例数据“轴径”。")

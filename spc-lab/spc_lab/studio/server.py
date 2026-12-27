@@ -513,14 +513,12 @@ def serve(port: int = 8765, open_browser: bool = True) -> None:
     token = new_launch_token()
     httpd = make_server(port, launch_token=token)
     real_port = httpd.server_address[1]
-    added = samples.load_samples()
+    samples.load_samples()   # 只放回用户自己保存的数据集、统计量和插件；示例等用户要时才放
     url = launch_url(f"http://127.0.0.1:{real_port}/", token)
     save_launch_token(real_port, token)
     print(f"SPC 科研控制台已启动：{url}")
     if token:
         print("（网址里的 t=… 是本次启动的访问令牌，请不要发给别人。）")
-    if added:
-        print(f"已放入 {len(added)} 份示例数据，可在“数据”页删除。")
     print("关闭此窗口或按 Ctrl+C 即可停止。")
     if open_browser:
         threading.Timer(0.8, lambda: webbrowser.open(url)).start()

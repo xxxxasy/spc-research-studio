@@ -17,7 +17,7 @@ LITHO = "内置：光刻线宽（NIST 实测）"
 
 
 def _sample(name):
-    samples.load_samples(include_hidden=True, only=[name])
+    samples.load_examples(include_hidden=True, only=[name])
     for d in STORE.list():
         if d["name"] == name:
             return d["id"]

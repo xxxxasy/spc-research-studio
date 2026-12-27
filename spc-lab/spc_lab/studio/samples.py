@@ -1,13 +1,15 @@
 """数据页用到的三类数据：
 
 - 内置数据集（BUILTINS）：仓库 datasets/data 里已经放好的真实公开数据（美国 NIST 公有领域数据、NAB 的 MIT 许可数据），
-  带出处、许可、引用和“怎么用”，可以直接拿来做研究、写进论文。控制台启动时放入其中最常用的几份（autoload），
-  其余在“数据”页点一下“载入”即可。
+  带出处、许可、引用和“怎么用”，可以直接拿来做研究、写进论文。
 - 示例数据（EXAMPLES）：几份固定随机种子的模拟数据，故障位置已知，用来学各页功能（教程都用它们）。
+  这两类都不会在启动时自动放进数据集列表：第一次打开时列表是空的，用户点“载入示例数据”“运行示例”、跟着教程做
+  或在目录里点“载入”时才放（load_examples、samples_api、load_builtin）。其中最常用的几份（autoload）和全部模拟示例
+  组成“载入示例数据”一次放入的 AUTO_NAMES。启动时只放回用户自己保存的东西（load_samples）。
 - 公开数据集目录（catalog_api）：datasets/download.py 整理的公开 SPC 数据，仓库里没有的给出下载链接；
   许可允许、文件小的可以在网页上点“下载到我的电脑”（load_public_api 的 download）。
 
-仓库目录不在时（例如单独安装了 spc-lab）只放模拟的示例数据；打包成桌面版时从打包目录里的 datasets 读。
+仓库目录不在时（例如单独安装了 spc-lab）只有模拟的示例数据；打包成桌面版时从打包目录里的 datasets 读。
 """
 from __future__ import annotations
 
@@ -359,13 +361,13 @@ def _shift_path() -> None:
     from .api import data_simulate
     r = data_simulate({"process": {"model": "iid", "dim": 1}, "fault": {"type": "mean_shift", "delta": 1.0, "tau": 101},
                        "length": 200, "seed": 7, "name": "示例（模拟）：均值偏移 1σ，从第 101 点开始"})
-    try:   # 标成示例数据（和其他示例一样：数据页归到“内置示例”，可以一键隐藏）
+    try:   # 标成示例数据（和其他示例一样：数据页归到“示例数据”，可以一键移除）
         STORE.get(r["dataset"]["id"]).meta["sample"] = True
     except Exception:
         pass
 
 
-# 启动时放入的示例数据：名称 → 生成函数。顺序就是放入的顺序（列表“最新在前”，轴径最后放，打开页面时默认选中它）
+# 示例数据：名称 → 生成函数。顺序就是放入的顺序（列表“最新在前”，轴径最后放，全部载入后各页默认选中它）
 _GENERATORS = [("示例（模拟）：带历史故障记录的过程", _fault_history), ("示例（模拟）：收率试验，温度 × 催化剂", _yield_doe),
                ("示例（模拟）：量具 R&R，10 零件 × 3 人 × 3 次", _gauge), ("示例（模拟）：月度产量（趋势+季节）", _monthly),
                ("示例（模拟）：三变量过程，带故障标签", _labeled_mv), ("示例（模拟）：均值偏移 1σ，从第 101 点开始", _shift_path),
@@ -414,9 +416,10 @@ def load_builtin(key: str) -> List[str]:
     return [b["name"]]
 
 
-# ---------------------------------------------------------------- 隐藏 / 恢复内置示例
-# 用户可以删掉单个示例、一键“隐藏全部示例”，也可以“恢复内置示例”。隐藏的名单存在当前账号自己的数据目录里
-# （$SPC_LAB_HOME/hidden_examples.json；服务器多用户时是各账号自己的目录），下次启动时 load_samples 不再放入这些示例。
+# ---------------------------------------------------------------- 移除 / 放回示例
+# 用户可以从列表里移除单个示例、一次移除全部，也可以再放回来。移除过的名单存在当前账号自己的数据目录里
+# （$SPC_LAB_HOME/hidden_examples.json；服务器多用户时是各账号自己的目录）。启动时本来就不放示例，这份名单不影响启动；
+# 只有不带参数的 load_examples()（在线演示、自检）会跳过名单里的示例。文件格式和以前的版本一样。
 # 只认下面这些示例的名称，只从内存里的数据集列表拿掉示例本身，不碰“我的数据集”库里保存的副本，也不碰用户自己的数据和文件。
 HIDDEN_FILE = "hidden_examples.json"
 AUTO_NAMES: List[str] = [b["name"] for b in BUILTINS if b.get("autoload")] + [n for n, _ in _GENERATORS]
@@ -429,7 +432,7 @@ def hidden_file() -> Path:
 
 
 def hidden_examples() -> List[str]:
-    """已隐藏的内置示例名称（文件不在、读不了或内容不对时当作没有隐藏）。"""
+    """移除过的示例名称（文件不在、读不了或内容不对时当作没有）。"""
     from . import securestore
     f = hidden_file()
     if not f.is_file():
@@ -484,7 +487,7 @@ def _examples_state() -> Dict[str, Any]:
 
 
 def hide_example_api(req=None):
-    """删掉一份内置示例（按数据集编号 dataset 或名称 name），并记住下次启动不再放入。"""
+    """从列表里移除一份示例（按数据集编号 dataset 或名称 name），并记进移除名单。需要时可以再载入。"""
     req = req or {}
     name = req.get("name")
     if req.get("dataset") not in (None, ""):
@@ -492,10 +495,10 @@ def hide_example_api(req=None):
         if ds is None:
             raise InputError("找不到这个数据集")
         if not is_example(ds):
-            raise InputError("这不是内置示例；自己的数据请用“删除”")
+            raise InputError("这不是示例数据；自己的数据请用“删除”")
         name = ds["name"]
     if not isinstance(name, str) or name not in EXAMPLE_NAMES:
-        raise InputError("没有这份内置示例")
+        raise InputError("没有这份示例")
     _remove_examples({name})
     hidden = hidden_examples()
     if name not in hidden:
@@ -504,7 +507,7 @@ def hide_example_api(req=None):
 
 
 def hide_all_examples_api(req=None):
-    """一键隐藏全部内置示例：从数据集列表拿掉，下次启动也不再放入。用户自己的数据集不动。"""
+    """从数据集列表里移除全部示例，并记进移除名单。用户自己的数据集不动；需要时可以再载入。"""
     removed = _remove_examples(EXAMPLE_NAMES)
     hidden = hidden_examples()
     _save_hidden(hidden + [n for n in AUTO_NAMES + removed if n not in hidden])
@@ -512,10 +515,10 @@ def hide_all_examples_api(req=None):
 
 
 def restore_examples_api(req=None):
-    """恢复内置示例：清空隐藏名单，并把启动时会放入的示例重新放进数据集列表。"""
+    """放回全部示例：清空移除名单，再把示例放进数据集列表。"""
     if hidden_examples() or hidden_file().is_file():
         _save_hidden([])
-    added = load_samples()
+    added = load_examples()
     return {**_examples_state(), "added": added}
 
 
@@ -523,15 +526,13 @@ def examples_status_api(req=None):
     return _examples_state()
 
 
-def load_samples(include_hidden: bool = False, only=None) -> List[str]:
-    """放入示例数据和常用的内置数据集，返回已放入的数据集名称。已有同名数据集时不重复放。
-    用户隐藏了的示例不放（include_hidden 为真时也放，但不改隐藏名单）；only 给出名称时只放这几份。
-    列表按“最新在前”显示，所以最常用的轴径数据最后放，打开页面时默认选中它。
-    控制台启动后第一次调用时，先把“我的数据集”库里保存过的数据集放回来（每个进程只做一次）。"""
+def load_samples() -> List[str]:
+    """控制台启动时的一步：只放回用户自己保存的东西——“我的数据集”库、自定义统计量、本机插件（每个进程只做一次）。
+    不放任何示例，返回空列表；第一次打开时数据集列表是空的。要示例数据请用 load_examples()。"""
     try:
         from . import library
         library.autoload_once()
-    except Exception:   # 数据集库出错不影响示例数据和控制台启动
+    except Exception:   # 数据集库出错不影响控制台启动
         pass
     try:
         from . import method_api
@@ -543,6 +544,15 @@ def load_samples(include_hidden: bool = False, only=None) -> List[str]:
         local_plugins.load_once()   # 本机插件文件夹里的统计量（只在本机）
     except Exception:
         pass
+    return []
+
+
+def load_examples(include_hidden: bool = False, only=None) -> List[str]:
+    """放入示例数据和常用的内置数据集，返回新放入的数据集名称。已有同名数据集时不重复放。
+    只在用户要示例时调用（“载入示例数据”“运行示例”、教程、打开用到示例的项目）和在线演示、自检里调用，启动时不调用。
+    用户移除过的示例不放（include_hidden 为真时也放，但不改移除名单）；only 给出名称时只放这几份。
+    列表按“最新在前”显示，所以最常用的轴径数据最后放，各页默认选中它。"""
+    load_samples()
     hidden = set() if include_hidden else set(hidden_examples())
     wanted = None if only is None else set(only)
 
@@ -556,7 +566,7 @@ def load_samples(include_hidden: bool = False, only=None) -> List[str]:
             continue
         try:
             added += load_builtin(b["key"])
-        except Exception:   # 内置数据失败不影响控制台启动
+        except Exception:   # 内置数据读不出来时，其他示例照常放
             continue
     for name, fn in _GENERATORS:
         if not want(name) or name in have:
@@ -577,17 +587,12 @@ def load_samples(include_hidden: bool = False, only=None) -> List[str]:
 
 
 def samples_api(req=None):
-    """“载入示例数据”。match 给出名称里的一段时（教程、“运行示例”按需取用），只放名称含这一段的示例，
-    隐藏了的也放，但不改隐藏名单；不给 match 时等于“恢复内置示例”：全部放回，下次启动也照常放入。"""
+    """“载入示例数据”。match 给出名称里的一段时（教程、“运行示例”按需取用），只放名称含这一段的示例；
+    不给 match 时放入全部示例。移除过的也放；不改移除名单这个文件。"""
     req = req or {}
     match = str(req.get("match") or "").strip()
-    if match:
-        names = [n for n in AUTO_NAMES if match in n]
-        added = load_samples(include_hidden=True, only=names) if names else []
-        return {"added": added, "datasets": STORE.list()}
-    if hidden_examples():
-        _save_hidden([])
-    added = load_samples()
+    names = [n for n in AUTO_NAMES if match in n]
+    added = load_examples(include_hidden=True, only=names) if names else []
     return {"added": added, "datasets": STORE.list()}
 
 

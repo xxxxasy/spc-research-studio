@@ -259,6 +259,17 @@ function showEvictNotice(ev) {
   const x = iconButton("close", { class: "save-notice-x" }, en ? "Close" : "关闭");
   x.addEventListener("click", () => box.remove()); box.append(x);   // 不自动消失：用户看到并关掉为止
 }
+// 各页的数据集下拉框。第一次打开时列表是空的：点计算按钮先看有没有数据，没有就说清下一步，不把空编号发给后端
+const PAGE_DS = { cc: "ccDs", analysis: "anDs", msa: "msaDs", forecast: "fcDs", cmp: "cmpDs", alarm: "alDs", flow: "flowDs" };
+function noDataText() { return zhEn("还没有数据：先导入一份，或点“运行示例”。", "No data yet: import a file first, or click “Run example”."); }
+function needData(dsId, btn, msgEl, text) {
+  if (DATASETS.length || ($(dsId) && $(dsId).value)) return false;
+  const e = new Error(text || noDataText()); e.field = dsId;
+  fail(btn, msgEl, e);
+  return true;
+}
+// 已载入的示例数据里名称含这一段的那份（用户自己的数据名称里碰巧有同样的字，不算）
+function exampleDs(part) { return DATASETS.find(d => String(d.name || "").startsWith("示例") && d.name.includes(part)); }
 async function refreshDatasets() { setDatasets((await getJSON("/api/data/list")).datasets); }
 // 把一个下拉框做成数据集选择器；数据集列表变化时自动更新
 function datasetSelect(sel, onPick) {
@@ -405,13 +416,13 @@ const MODULES = [
   { id: "export", num: 5, name: "项目导出", icon: "export", pages: ["project", "paper", "report", "diagram"] },
   { id: "tools", num: 0, name: "工具箱", icon: "tools", pages: ["flow", "ai", "notebook", "profile", "help", "guide"] },
 ];
-const PAGE_ICONS = { home: "home", data: "table", causal: "causal", method: "sigma", cc: "chart", opt: "target", sim: "wave", sweep: "curve",
+const PAGE_ICONS = { home: "home", now: "chart", data: "table", causal: "causal", method: "sigma", cc: "chart", opt: "target", sim: "wave", sweep: "curve",
   cmp: "compare", analysis: "bars", msa: "layers", alarm: "bell", forecast: "trend", report: "file", diagram: "diagram", flow: "play",
   ai: "sparkle", notebook: "notebook", help: "help", paper: "paper", profile: "user", repro: "repro", knowledge: "books", project: "export", guide: "books", cases: "database", nn: "network", explain: "eye" };
 const moduleOf = (page) => MODULES.find(m => m.pages.includes(page));
 
 // ---------------------------------------------------------------- 页面切换（左侧导航）
-const PAGE_TITLES = { home: "首页", sim: "ARL 实验 · 单条路径与 ARL", sweep: "ARL 实验 · ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "ARL 实验 · 多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法设计（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "研究档案", knowledge: "文献知识库", project: "导出项目", guide: "使用指南", cases: "真实数据集与案例分析", nn: "神经网络结构（深度学习控制图）", explain: "可解释性设计" };
+const PAGE_TITLES = { home: "首页", now: "当前项目", sim: "ARL 实验 · 单条路径与 ARL", sweep: "ARL 实验 · ARL₀ 校准与偏移扫描", causal: "因果数据集", data: "数据", cc: "质量控制图", analysis: "统计分析", cmp: "ARL 实验 · 多图对比与故障定位", ai: "AI 助手", report: "报告与项目", diagram: "流程图与技术路线图", forecast: "预测模型", opt: "控制图优化设计", msa: "多元与测量系统", alarm: "可解释报警", flow: "一键流程", help: "教程", notebook: "研究笔记本", method: "方法设计（定义新统计量 · 复现论文）", paper: "论文初稿导出", profile: "研究档案", knowledge: "文献知识库", project: "导出项目", guide: "使用指南", cases: "真实数据集与案例分析", nn: "神经网络结构（深度学习控制图）", explain: "可解释性设计" };
 const pageShownOnce = {};
 const NAV_BUTTONS = ".sidebar button[data-tab]";
 // 三个 ARL 页面（单条路径与 ARL、校准与扫描、多图对比）合并成侧栏里的一个“ARL 实验”入口：
@@ -474,16 +485,17 @@ function initTabs() {
 function lsGet(key, dflt) { try { const v = JSON.parse(localStorage.getItem(key)); return v === null || v === undefined ? dflt : v; } catch (e) { return dflt; } }
 function lsSet(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); } catch (e) { /* 存不下就算了 */ } }
 
-// 侧栏模块可以折叠；折叠状态记在本地。当前页所在的模块总是展开，并高亮模块标题。
-const NAV_KEY = "spc-nav-collapsed";
+// 侧栏模块默认收起，只展开当前页所在的模块；自己点开的会一直开着、自己收起的保持收起，记在本地。
+// 用新的键：以前的版本默认全部展开，旧键（spc-nav-collapsed）里只记着“哪些收起过”，不能当成“想要展开”。
+const NAV_KEY = "spc-nav-open";   // { 模块: true 自己点开过 | false 自己收起过 }
 function navSetOpen(mod, open) {
   mod.classList.toggle("collapsed", !open);
   const h = mod.querySelector(".modhead"); if (h) h.setAttribute("aria-expanded", open ? "true" : "false");
 }
 function navInit() {
-  const closed = lsGet(NAV_KEY, {});
+  const st = lsGet(NAV_KEY, {}) || {};
   document.querySelectorAll(".navmod").forEach(mod => {
-    navSetOpen(mod, !closed[mod.dataset.mod]);   // 默认全部展开：每一页都看得见、点一下就到；自己收起过的保持收起
+    navSetOpen(mod, st[mod.dataset.mod] === true);
     const h = mod.querySelector(".modhead");
     if (h) h.onclick = () => {
       // 窄窗口里目录排成一行行的词，只展开当前模块：点模块名直接去它的第一页
@@ -491,23 +503,23 @@ function navInit() {
       if (window.innerWidth <= 760 && !mod.classList.contains("cur") && first) { first.click(); return; }
       const open = mod.classList.contains("collapsed");
       navSetOpen(mod, open);
-      const st = lsGet(NAV_KEY, {}); st[mod.dataset.mod] = !open; lsSet(NAV_KEY, st);
+      const v = lsGet(NAV_KEY, {}) || {}; v[mod.dataset.mod] = open; lsSet(NAV_KEY, v);
     };
   });
 }
 function navMark(name) {
-  const m = moduleOf(name);
+  const m = moduleOf(name), st = lsGet(NAV_KEY, {}) || {};
   document.querySelectorAll(".navmod").forEach(mod => {
     const cur = !!m && mod.dataset.mod === m.id;
     mod.classList.toggle("cur", cur);
-    if (cur) navSetOpen(mod, true);
+    navSetOpen(mod, cur || st[mod.dataset.mod] === true);   // 离开一个模块就收回去，除非是自己点开的
   });
 }
 
-// 最近访问的页面（首页“最近”一栏用），最多记 6 个，不记首页
+// 最近访问的页面（“当前项目”页用），最多记 6 个，不记首页和当前项目
 const RECENT_KEY = "spc-recent-pages";
 function rememberPage(name) {
-  if (name === "home" || !PAGE_TITLES[name]) return;
+  if (name === "home" || name === "now" || !PAGE_TITLES[name]) return;
   const list = recentPages().filter(p => p !== name);
   list.unshift(name);
   lsSet(RECENT_KEY, list.slice(0, 6));
@@ -519,12 +531,17 @@ function recentPages() {
 
 // ---------------------------------------------------------------- 右侧“推荐下一步”
 // 固定规则：每页 2–4 条建议。go = 跳到哪一页；focus = 跳过去后滚到哪个元素；kind = 统计分析页选哪种分析；
-// act = 特殊动作（samples：先放入示例数据；repbtn：指到本页结果区 out 上方的“＋ 加入报告”按钮，还没有结果时提示先计算）。
+// act = 特殊动作（samples：先载入示例数据；repbtn：指到本页结果区 out 上方的“＋ 加入报告”按钮，还没有结果时提示先计算）。
 const NEXT_STEPS = {
   home: [
     { t: "载入示例数据", why: "自带 NIST 公开数据和几份模拟数据，各页功能马上能试。", go: "data", act: "samples" },
     { t: "一键 ARL 对比", why: "把几张控制图校准到同一 ARL₀，再在一串偏移上比较 ARL₁。", go: "sweep", focus: "swRun" },
     { t: "看“界面怎么用”教程", why: "两分钟了解五个模块和右边这一栏怎么用。", go: "help" },
+  ],
+  now: [
+    { t: "画控制图", why: "选一份数据，换控制图种类、改控制限，再看哪些点报警。", go: "cc" },
+    { t: "解释报警", why: "找出变化从哪一行开始、是阶跃还是漂移、哪个变量出了问题。", go: "alarm" },
+    { t: "导出整个项目", why: "代码、数据、图表、设置和随机种子打成一个压缩包。", go: "project" },
   ],
   data: [
     { t: "画控制图", why: "选刚导入的数据集，先看过程是否稳定。", go: "cc" },
@@ -648,8 +665,8 @@ const NEXT_KEY = "spc-next-open";
 let NEXT_PAGE = "home";
 const nextNarrow = () => typeof window !== "undefined" && window.matchMedia && window.matchMedia("(max-width: 1479px)").matches;
 
-// 放入自带的示例数据（服务器启动时已放过；删掉之后可以再放一次）。
-// 不带参数 = “恢复内置示例”（全部放回，以后照常放入）；{ match: "轴径" } = 只临时放回名称含这一段的示例（教程、“运行示例”按需取用）
+// 载入自带的示例数据。启动时不放任何示例，用户要用时才载入。
+// 不带参数 = 全部示例（“载入示例数据”）；{ match: "轴径" } = 只载入名称含这一段的示例（教程、“运行示例”按需取用）
 async function loadSampleData(body = {}) {
   const r = await post("/api/data/samples", body || {});
   if (r && r.datasets) setDatasets(r.datasets);

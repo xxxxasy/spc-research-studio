@@ -278,6 +278,7 @@ function alSelfCheckTable(sc, en) {
 
 async function alRun() {
   const btn = $("alRun"), msg = $("alMsg");
+  if (needData("alDs", btn, msg)) return;
   busy(btn, msg, "正在计算……");
   try {
     const req = alRequest();

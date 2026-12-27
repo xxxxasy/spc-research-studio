@@ -301,6 +301,7 @@ function renderTest(r, out) {
 
 $("anRun").onclick = async () => {
   const btn = $("anRun"), msg = $("anMsg"), out = $("anOut");
+  if (needData("anDs", btn, msg)) return;
   busy(btn, msg, "正在计算……");
   try {
     const [url, req] = analysisRequest();

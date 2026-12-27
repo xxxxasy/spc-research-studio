@@ -556,8 +556,15 @@ def _ds_brief(info: Dict[str, Any]) -> Dict[str, Any]:
     return out
 
 
+# 第一次打开控制台时数据集列表是空的：告诉 AI 下一步怎么办，免得它编一个编号或反复查
+NO_DATA_NOTE = ("现在没有任何数据集，不要编造编号。请用户在“数据”页点“导入文件”导入自己的数据；"
+                "用户只是想试一试时，先用 list_real_datasets 看内置的真实数据，再用 open_real_dataset（kind=builtin）载入一份；"
+                "需要模拟数据时用 simulate_dataset。")
+
+
 def _t_list_datasets(a):
-    return {"datasets": [_ds_brief(d) for d in STORE.list()]}
+    items = [_ds_brief(d) for d in STORE.list()]
+    return {"datasets": items} if items else {"datasets": [], "note": NO_DATA_NOTE}
 
 
 RAW_OFF_NOTE = "用户这次没有允许发送原始数据行：只有每列的摘要统计（个数、缺失、均值、标准差、最小最大值）。需要看具体数值时，请让用户在提问时勾选“允许查看原始数据行”。"
@@ -802,7 +809,7 @@ def _strip_plot_points(r: Dict[str, Any]) -> Dict[str, Any]:
 
 Tool = Tuple[str, str, Dict[str, Any], Callable[[Dict[str, Any]], Dict[str, Any]]]
 TOOLS: List[Tool] = [
-    ("list_datasets", "列出数据集：控制台内存里所有模拟或导入的数据集（编号、名称、列名、哪些是数值列）。",
+    ("list_datasets", "列出数据集：控制台内存里所有模拟或导入的数据集（编号、名称、列名、哪些是数值列）。刚打开控制台时可能是空的：请用户导入，或用 open_real_dataset 载入一份内置数据。",
      {"type": "object", "properties": {}}, _t_list_datasets),
     ("preview_dataset", "查看一个数据集：每列的个数、缺失、均值、标准差、最小最大值；用户这次允许时还有若干行原始数据。",
      {"type": "object", "properties": {

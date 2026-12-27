@@ -258,7 +258,7 @@ class DirectRouteTests(KeepStoreClean):
     def test_routes_callable_without_http(self):
         from spc_lab.studio import samples, server
         from spc_lab.studio.store import STORE
-        samples.load_samples()
+        samples.load_examples()
         self.assertIn("/api/demo/status", server.GET_ROUTES)
         for path in ("/api/presets", "/api/methods", "/api/data/list", "/api/faults", "/api/demo/status"):
             self.assertIsInstance(server.GET_ROUTES[path](), dict, path)

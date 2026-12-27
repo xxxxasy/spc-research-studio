@@ -119,7 +119,7 @@ def reloadable(meta: Optional[Dict[str, Any]]) -> Optional[str]:
     if m.get("library_id"):
         return "它仍在“我的数据集”里，点“载入”即可放回"
     if m.get("sample"):
-        return "它是示例数据，在数据中心点“放入示例数据”即可重新放入"
+        return "它是示例数据，在数据中心点“载入示例数据”即可重新放入"
     if m.get("builtin"):
         return "它是内置数据集，在数据中心的内置数据集列表里可以重新放入"
     if m.get("public"):

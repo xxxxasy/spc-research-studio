@@ -19,7 +19,7 @@ class ProjectReopen(unittest.TestCase):
     def setUp(self):
         for d in list(STORE.list()):
             STORE.remove(d["id"])
-        samples.load_samples(include_hidden=True, only=[EX])
+        samples.load_examples(include_hidden=True, only=[EX])
         self.mine = STORE.add("G4-导出项目-厚度", OrderedDict(t=np.arange(1, 31, dtype=float),
                                                          thick=np.round(np.random.default_rng(1).normal(5, 0.1, 30), 4),
                                                          note=["a"] * 30), "imported").id

@@ -19,15 +19,16 @@
   <div class="brand" id="brandHome" role="button" tabindex="0" title="回到首页"><div class="brandmark">SPC</div><div><b>SPC 科研控制台</b><small>开源质量统计与科研</small></div></div>
   <nav class="nav" id="mainNav">
     <button data-tab="home"><span class="ico" data-icon="home"></span>首页</button>
-    <div class="navmod mod-data" data-mod="data">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">1</span>数据中心<span class="caret" data-icon="chevron"></span></button>
+    <button data-tab="now"><span class="ico" data-icon="chart"></span>当前项目</button>
+    <div class="navmod mod-data collapsed" data-mod="data">
+      <button class="modhead" type="button" aria-expanded="false"><span class="modnum">1</span>数据中心<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="data"><span class="ico" data-icon="table"></span>数据</button>
         <button data-tab="causal"><span class="ico" data-icon="causal"></span>因果数据集</button>
       </div>
     </div>
-    <div class="navmod mod-method" data-mod="method">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">2</span>方法设计<span class="caret" data-icon="chevron"></span></button>
+    <div class="navmod mod-method collapsed" data-mod="method">
+      <button class="modhead" type="button" aria-expanded="false"><span class="modnum">2</span>方法设计<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="method"><span class="ico" data-icon="sigma"></span>定义统计量 / 复现论文</button>
         <button data-tab="nn"><span class="ico" data-icon="network"></span>神经网络结构</button>
@@ -37,14 +38,14 @@
         <button data-tab="opt"><span class="ico" data-icon="target"></span>优化设计</button>
       </div>
     </div>
-    <div class="navmod mod-sim" data-mod="sim">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">3</span>仿真实验<span class="caret" data-icon="chevron"></span></button>
+    <div class="navmod mod-sim collapsed" data-mod="sim">
+      <button class="modhead" type="button" aria-expanded="false"><span class="modnum">3</span>仿真实验<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="sim" data-arl-pages="sim sweep cmp"><span class="ico" data-icon="wave"></span>ARL 实验</button>
       </div>
     </div>
-    <div class="navmod mod-empirical" data-mod="empirical">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">4</span>案例应用<span class="caret" data-icon="chevron"></span></button>
+    <div class="navmod mod-empirical collapsed" data-mod="empirical">
+      <button class="modhead" type="button" aria-expanded="false"><span class="modnum">4</span>案例应用<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="cases"><span class="ico" data-icon="database"></span>真实数据集</button>
         <button data-tab="analysis"><span class="ico" data-icon="bars"></span>分析</button>
@@ -53,8 +54,8 @@
         <button data-tab="forecast"><span class="ico" data-icon="trend"></span>预测</button>
       </div>
     </div>
-    <div class="navmod mod-export" data-mod="export">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum">5</span>项目导出<span class="caret" data-icon="chevron"></span></button>
+    <div class="navmod mod-export collapsed" data-mod="export">
+      <button class="modhead" type="button" aria-expanded="false"><span class="modnum">5</span>项目导出<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="project"><span class="ico" data-icon="export"></span>导出项目</button>
         <button data-tab="paper"><span class="ico" data-icon="paper"></span>论文初稿</button>
@@ -62,8 +63,8 @@
         <button data-tab="diagram"><span class="ico" data-icon="diagram"></span>绘图</button>
       </div>
     </div>
-    <div class="navmod mod-tools" data-mod="tools">
-      <button class="modhead" type="button" aria-expanded="true"><span class="modnum" data-icon="tools"></span>工具箱<span class="caret" data-icon="chevron"></span></button>
+    <div class="navmod mod-tools collapsed" data-mod="tools">
+      <button class="modhead" type="button" aria-expanded="false"><span class="modnum" data-icon="tools"></span>工具箱<span class="caret" data-icon="chevron"></span></button>
       <div class="modbody">
         <button data-tab="flow"><span class="ico" data-icon="play"></span>一键流程</button>
         <button data-tab="ai"><span class="ico" data-icon="sparkle"></span>AI 助手</button>
@@ -74,7 +75,7 @@
       </div>
     </div>
   </nav>
-  <div class="sidefoot">只在你自己的电脑上运行，数据不会上传。</div>
+  <div class="sidefoot"></div>
 </aside>
 <div class="shell">
 <header class="topbar">
@@ -87,26 +88,23 @@
   <div class="homehead">
     <div>
       <h1 id="homeTitle">SPC 科研控制台</h1>
-      <p><span id="statDs">—</span> <span>份数据</span> · <span id="statCharts">—</span> <span>种控制图</span></p>
+      <p>把测量数据画成控制图，看过程从哪一刻开始出问题；再比较不同的控制图，导出图、表和报告。</p>
     </div>
     <div class="actions" id="homeQuick" role="group" aria-label="从这里开始"></div>
   </div>
-  <div id="homePlate"></div>
-  <div class="homeidx" id="homeModules"></div>
-  <div class="homerow">
-    <div class="homecol">
-      <h3 class="homeh"><span class="ico" data-icon="clock"></span>最近</h3>
-      <div id="homeRecent" class="recentlist"></div>
-    </div>
-    <div class="homecol">
-      <h3 class="homeh"><span class="ico" data-icon="tools"></span>工具箱</h3>
-      <div id="homeTools" class="toolrow"></div>
-    </div>
-  </div>
+  <div id="homeHero" class="homehero" data-noi18n></div>
+  <div class="homeidx" id="homeModules" role="group" aria-label="五个研究模块"></div>
   <details class="allmethods">
     <summary>全部功能（按类别）</summary>
     <div id="methodCats"></div>
   </details>
+</section>
+
+<section class="tab hidden" id="tab-now">
+<div class="pagehead"><h1>当前项目</h1><p id="nowLead"></p></div>
+<div id="nowPlate"></div>
+<h3 class="homeh">最近打开的页面</h3>
+<div id="homeRecent" class="recentlist"></div>
 </section>
 
 <section class="tab hidden" id="tab-method">
@@ -283,7 +281,7 @@
 
 <section class="tab hidden" id="tab-data">
 <div class="pagehead dp-head">
-  <div><h1>数据</h1><p>先生成模拟数据或选一份内置数据集，所有分析页都从这里取数据；自己的 CSV / Excel 点右上角“导入文件”。<span class="dp-crosslink">真实数据（内置实测数据、公开数据集和你导入的数据）请到 <a href="#cases" data-goto="cases">案例应用 → 真实数据集</a>，在那里一键做案例分析。</span></p></div>
+  <div><h1>数据</h1><p>所有分析页都从这里取数据。自己的 CSV / Excel 点右上角“导入文件”；也可以载入示例数据，或在下面生成模拟数据。<span class="dp-crosslink">真实数据（内置实测数据、公开数据集和你导入的数据）请到 <a href="#cases" data-goto="cases">案例应用 → 真实数据集</a>，在那里一键做案例分析。</span></p></div>
   <div class="dp-headops">
     <button type="button" class="primary" id="importOpen" aria-haspopup="dialog" aria-controls="importModal"><span class="ico" data-icon="file"></span>导入文件</button>
     <button type="button" class="btn-small" id="dpFoldAll" title="把下面各部分都收起来，只看标题">全部收起</button>
@@ -308,6 +306,12 @@
     </div>
     <div id="impMsg" class="msg"></div>
   </div>
+</div>
+
+<div class="panel dp-empty hidden" id="dpEmpty">
+  <h2>还没有数据</h2>
+  <p>导入自己的文件，或者先载入示例数据试一试。</p>
+  <div class="actions"><button type="button" class="primary" id="dpEmptyImport">导入文件</button> <button type="button" id="dpEmptySamples">载入示例数据</button></div>
 </div>
 
 <details class="panel dp-sec" id="dpSim" open>
@@ -343,7 +347,7 @@
 
 <details class="panel dp-sec" id="dpList" open>
   <summary><h2>数据集</h2><span class="dp-sum" id="dpListSum">各页正在使用的数据集</span></summary>
-  <p class="small">这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。内置数据集和示例数据不用保存，每次都能重新载入。自动放入的内置示例单独收在“内置示例”一组里，不需要的可以删除或“隐藏全部示例”，在这里或下面“示例数据”部分点“恢复内置示例”即可放回。</p>
+  <p class="small">这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。示例数据不用保存，要用时再载入。</p>
   <div id="dsList" class="scroll"></div>
   <div id="dsPreview"></div>
   <div class="hidden dp-sub" id="tfPanel">
@@ -381,7 +385,7 @@
 
 <details class="panel dp-sec" id="dpSamples">
   <summary><h2>示例数据（教学用）</h2><span class="dp-sum">模拟数据，故障位置已知，用来学会各页功能</span></summary>
-  <p class="small">这些是固定随机种子的模拟数据，答案已知，教程和各页的“运行示例”都用它们。做研究请用上面的内置数据集或自己的数据。隐藏了示例也不影响教程：需要时会自动临时载入那一份。</p>
+  <p class="small">用来练习的模拟数据，答案已知。要用时才载入；教程和各页的“运行示例”会自己载入需要的那一份。</p>
   <div id="sampleBox"></div>
 </details>
 
@@ -846,7 +850,7 @@
     <div class="actions sticky"><button class="primary" id="fcRun">计算</button></div>
     <div id="fcMsg" class="msg"></div>
   </div>
-  <p class="small">所有结果都由本机 Python 计算。ARIMA 用条件平方和估计，指数平滑的系数按一步预测误差最小来估计；乘法季节模型的预测区间是近似值。试用可选示例数据“月度产量（趋势+季节）”，其中第 85–87 个月有一次人为的异常下跌。</p>
+  <p class="small">所有结果都由本机 Python 计算。ARIMA 用条件平方和估计，指数平滑的系数按一步预测误差最小来估计；乘法季节模型的预测区间是近似值。想试用，点页面上方的“运行示例”，会载入“月度产量（趋势+季节）”，其中第 85–87 个月有一次人为的异常下跌。</p>
 </div>
 <div><div class="panel"><div id="fcOut"><p class="small">选择数据和模型后点“计算”。</p></div></div></div>
 </div>
@@ -1013,7 +1017,7 @@
   </div>
   <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。T² 控制限按第一阶段 Beta 分布、第二阶段 F 分布计算；量具 R&amp;R 用双因子随机效应方差分析（AIAG MSA 方法）；方差分析用 III 型平方和，Tukey 临界值由学生化极差分布数值积分得到。</p>
 </div>
-<div><div class="panel"><div id="msaOut"><p class="small">选好分析类型后点“开始分析”。每种分析都配了示例数据：三变量过程（T² 和 PCA）、量具 R&amp;R 研究、温度 × 催化剂收率试验，不改设置直接算就能看到完整结果。</p></div></div></div>
+<div><div class="panel"><div id="msaOut"><p class="small">选好分析类型和数据集后点“开始分析”。</p></div></div></div>
 </div>
 </section>
 
@@ -1048,7 +1052,7 @@
   </div>
   <p class="small">所有计算在本机 Python 完成，不调用任何网络服务。参考数据给出受控均值和协方差；在报警之前的窗口里，用最大似然逐一拟合“无变化、单点异常、均值阶跃、线性漂移、波动变大、阶跃 + 波动变大”六种模型，按 AIC 加一个校准罚项比较（变点是挑出来的，罚项由在控数据模拟得到，使在控时误判为有变化的概率为 5%）并给出证据份额；变点的近似 95% 范围取剖面似然比低于 1.92 的区间（Samuel、Pignatiello 等的变点估计）。“哪个变量”用 MYT 分解（Mason、Tracy、Young 1995）。窗口不会跨过上一段报警（相隔不超过 20 个点的报警算一段）。</p>
 </div>
-<div><div class="panel"><div id="alOut"><p class="small">示例数据“带历史故障记录的过程”已选好：前 300 行受控，之后有三类故障各出现两次，最后还有一次没记录的故障。直接点“解释报警”，看第 1301 行以后的报警像哪类旧故障；结果下方的“解释下一次报警”可以一段一段往下看。</p></div></div></div>
+<div><div class="panel"><div id="alOut"><p class="small">选好数据集和变量后点“解释报警”。结果下方的“解释下一次报警”可以一段一段往下看。</p></div></div></div>
 </div>
 </section>
 
@@ -1136,7 +1140,7 @@
   </div>
   <p class="small">每一步都在本机 Python 计算，和在各页点计算按钮完全一样；某一步出错时会写明原因，然后接着跑下一步。</p>
 </div>
-<div><div class="panel"><div id="flowOut"><p class="small">已按所选流程选好示例数据。直接点“运行流程”试试。</p></div></div></div>
+<div><div class="panel"><div id="flowOut"><p class="small">选好流程和数据集后点“运行流程”。</p></div></div></div>
 </div>
 </section>
 
@@ -1148,7 +1152,7 @@
 <section class="tab hidden" id="tab-help">
   <div class="pagehead">
     <h1>教程</h1>
-    <p>按任务排列的分步教程，都用控制台自带的示例数据，不用准备自己的数据就能跟着做。每个教程下面的按钮直接打开对应的页面。</p>
+    <p>按任务排列的分步教程，都用控制台自带的示例数据，不用准备自己的数据就能跟着做。每个教程下面的按钮会载入要用的示例，并打开对应的页面。</p>
   </div>
   <div id="helpBody" data-noi18n></div>
 </section>

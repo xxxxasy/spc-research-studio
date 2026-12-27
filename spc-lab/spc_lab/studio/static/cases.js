@@ -125,8 +125,6 @@ function csRenderList() {
     csT("仓库自带的公有领域 / 开放许可的实测数据，可以直接写进论文（按“出处与引用”注明来源）。", "Public-domain / openly licensed measurements shipped with the console; cite them as shown."), L.builtin || []));
   if ((L.public || []).length) box.append(csGroup(csT("已下载的公开数据集", "Downloaded public datasets"),
     csT("在本页下方“公开数据集目录”里下载到这台电脑的数据。", "Datasets downloaded from the public catalogue below."), L.public));
-  if ((L.hidden || []).length) box.append(el("p", { class: "small" }, csT(`其中 ${L.hidden.length} 份内置数据设为“隐藏”：只是启动时不自动放进数据集列表，在这里照样可以用。`,
-    `${L.hidden.length} built-in datasets are hidden: they are not loaded at start-up but can still be used here.`)));
   if (L.checked) box.append(el("p", { class: "small" }, csT(`出处和许可的核对日期：${L.checked}；发表或分发前请再到来源页面核对。`,
     `Sources and licences checked on ${L.checked}; check the source page again before publishing.`)));
 }

@@ -1070,7 +1070,7 @@ GROUPS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict([
 CORE = "core"
 # 界面页面（网页 section 的 id 去掉 tab-）→ 默认一起带上的组
 PAGE_GROUPS: Dict[str, List[str]] = {
-    "home": ["help"], "help": ["help"], "guide": ["help"],
+    "home": ["help"], "now": ["data"], "help": ["help"], "guide": ["help"],
     "data": ["data"], "causal": ["causal"],
     "method": ["method"], "opt": ["method"], "nn": ["nn"], "explain": ["explain"], "knowledge": ["knowledge"],
     "cc": ["cc"], "sim": ["sim"], "sweep": ["sim"], "cmp": ["sim"],
@@ -1192,7 +1192,7 @@ UI_ONLY: Dict[str, str] = {
     "/api/diagram/templates": "绘图页的示例文字", "/api/roadmap/generate": "路线图排版坐标（AI 用 diagram_check 写文字版）",
     "/api/roadmap/layout": "路线图排版坐标", "/api/paper/preview": "论文编号预览", "/api/project/extras": "写项目文件时网页用",
     "/api/library/unsaved": "界面提示", "/api/data/evicted": "界面提示", "/api/data/examples/status": "界面状态",
-    "/api/data/samples": "启动时放入示例数据（界面用）", "/api/jobs/list": "网页后台任务（AI 走同步的同一函数）",
+    "/api/data/samples": "“载入示例数据”“运行示例”按钮（界面用；AI 用 open_real_dataset 载入内置数据）", "/api/jobs/list": "网页后台任务（AI 走同步的同一函数）",
     "/api/jobs/status": "网页后台任务", "/api/repro/prompts_get": "论文复现的阅读提示（只用于 AI 读论文）",
     "/api/repro/plan": "论文复现：需要先从论文 PDF 抽取设定（读文件或调 AI），AI 可直接用 run_arl_study 复现",
     "/api/repro/run": "同上", "/api/repro/compare": "同上", "/api/repro/card": "同上", "/api/repro/export": "导出文件",

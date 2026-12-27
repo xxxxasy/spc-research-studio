@@ -666,6 +666,8 @@ function nnTrainRequest() {
 async function nnTrain() {
   const btn = $("nnTrainBtn"), msg = $("nnTrainMsg");
   if (NN.busy) return;
+  if (nnVal("nnSource") === "dataset" && typeof needData === "function"
+    && needData("nnDs", btn, msg, T("还没有数据：先到“数据”页导入一份，或把训练数据改成“模拟过程”。"))) { btn.disabled = !NN.info || !NN.info.ok; return; }
   let req;
   try { req = nnTrainRequest(); } catch (e) { fail(btn, msg, e); btn.disabled = !NN.info || !NN.info.ok; return; }
   if (req.source === "dataset" && (!req.dataset || !req.columns.length)) {

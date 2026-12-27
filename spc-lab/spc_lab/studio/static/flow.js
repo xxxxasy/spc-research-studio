@@ -195,23 +195,32 @@ function flowParams(tpl) {
   if (tpl.id === "mv" && p.ref_rows === "") bad(fEn() ? "Fill in the reference rows" : "请填写参考数据行数", "ref_rows");
   return p;
 }
-// load 为真（用户刚选了模板）时：示例数据被隐藏或删掉了，就临时放回这一份（不改隐藏名单）。
+// 示例数据只在用户点“用内置数据试一下”（load 为真）时载入这个流程要用的那一份；换流程时，已载入的示例里有对应的一份就选中它，
+// 用户自己选了自己的数据时不换。
 // 正在打开项目时不动（项目里存的数据集和列由 report.js / projectx.js 放回）；数据集已经由用户或项目选定时，
 // 第一次打开本页也不再改成示例（以前打开项目后第一次进本页，数据集被换成模板的示例、列变成 x）
 let FLOW_DS_CHOSEN = false;
-async function flowPickSample(load) {
+async function flowPickSample(load, picked) {
   if (typeof window !== "undefined" && window.PROJECT_RESTORING) return;
-  if (!load && FLOW_DS_CHOSEN) return;
+  if (!load && !picked && FLOW_DS_CHOSEN) return;
+  const cur = flowDs();
+  if (picked && FLOW_DS_CHOSEN && cur && !String(cur.name).startsWith("示例")) return;
   const { tpl } = flowCurrent();
   if (!tpl || !tpl.sample) return;
-  let d = DATASETS.find(x => x.name.includes(tpl.sample));
+  let d = exampleDs(tpl.sample);
   if (!d && load && typeof loadSampleData === "function") {
     try { await loadSampleData({ match: tpl.sample }); } catch (e) { return; }
-    d = DATASETS.find(x => x.name.includes(tpl.sample));
-    if (d) { flowSetDs(d.id); flowFields(true); }
-    return;
+    d = exampleDs(tpl.sample);
   }
   if (d) flowSetDs(d.id);
+}
+// “用内置数据试一下”：载入当前流程要用的那份示例、参数回到默认值，然后运行（ux.js 的空状态按钮调用）
+async function flowTryExample() {
+  if (!flowCurrent().tpl) $("flowPick").value = "t:" + FLOW_TEMPLATES[0].id;
+  await flowPickSample(true);
+  flowFields(true);
+  if (!exampleDs(flowCurrent().tpl.sample)) throw new Error(zhEn("示例数据没有载入成功，请再试一次。", "The sample data could not be loaded. Please try again."));
+  await flowRun();
 }
 
 // 程序换数据集：已有的流程结果标旧（没有派发事件）
@@ -244,6 +253,8 @@ function remapAllDatasets(obj, ds) {
 
 async function flowRun() {
   const btn = $("flowRun"), msg = $("flowMsg"), out = $("flowOut");
+  const mine = flowCurrent().user;   // 自己保存的流程里只有模拟、不用数据集时，照常运行
+  if (!(mine && !JSON.stringify(mine.steps).includes('"dataset"')) && needData("flowDs", btn, msg, zhEn("还没有数据：先导入一份，或点“用内置数据试一下”。", "No data yet: import a file first, or click “Try it with built-in data”."))) return;
   let plan;
   try { plan = flowSteps(); } catch (e) { return fail(btn, msg, e); }
   if (!plan.steps.length) return fail(btn, msg, new Error(tr("这个流程没有可运行的步骤。")));
@@ -321,7 +332,7 @@ function flowInit() {
   flowLoad(); flowPickList();
   datasetSelect($("flowDs"), () => flowFields());
   $("flowDs").addEventListener("change", () => { FLOW_DS_CHOSEN = true; });   // 用户选的或打开项目时放回的
-  $("flowPick").addEventListener("change", () => { flowPickSample(true); flowFields(true); });
+  $("flowPick").addEventListener("change", () => { flowPickSample(false, true); flowFields(true); });
   $("flowRun").onclick = flowRun;
   $("flowSaveRecent").onclick = flowSaveRecent;
   $("flowDelete").onclick = flowDelete;

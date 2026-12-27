@@ -506,7 +506,7 @@ def _demo_on() -> bool:
 
 # ---------------------------------------------------------------------------- 账号的激活（每个进程每个账号一次）
 def activate(sess: Session) -> None:
-    """账号第一次登录后：把加密的 AI 设置、我的数据集库、自定义统计量、示例数据放进这个账号的内存。"""
+    """账号第一次登录后：把加密的 AI 设置、我的数据集库、自定义统计量放进这个账号的内存。"""
     key = sess.account.key
     with _ACT_LOCK:
         if key in _ACTIVATED:
@@ -541,8 +541,8 @@ def _activate(sess: Session) -> None:
         except Exception:
             pass
         try:
-            from . import samples
-            samples.load_samples()
+            from . import demo, samples
+            samples.load_examples() if demo.enabled() else samples.load_samples()   # 在线演示：访客一打开就有示例
         except Exception:
             pass
 

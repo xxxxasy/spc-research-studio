@@ -33,9 +33,9 @@ The console opens in your browser at an address with a one-time token (printed i
 
 ## First steps
 
-The **Tutorials** page in the console has eight follow-along tutorials using the ten built-in sample datasets (three NIST measurement sets and seven simulated sets with fixed seeds). A five-minute start:
+The **Tutorials** page in the console has follow-along tutorials using the built-in sample data. The dataset list is empty the first time you open the console: samples are loaded only when you ask for them. **Load sample data** on the **Data** page adds ten (three NIST measurement sets and seven simulated sets with fixed seeds); **Run example** on a page and the button under each tutorial load just the one they use. A five-minute start:
 
-1. Open **Control charts**. The shaft-diameter sample and the X̄-R chart are preselected. Click **Draw chart**.
+1. Open **Control charts** and click **Run example: X̄-R chart of the shaft diameter**. It loads the sample and draws the chart. For your own data, click **Import a file** on the **Data** page first.
 2. Read the **Interpretation** above the chart: a one-line conclusion, criteria (✓ / ✗), findings, cautions and next steps. It is rule-based and works offline.
 3. Click **+ Add to report**, open **Report & project**, click **Write draft by rules** and **Export Word**.
 

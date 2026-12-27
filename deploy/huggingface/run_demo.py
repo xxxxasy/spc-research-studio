@@ -87,7 +87,7 @@ def reset_state() -> None:
     home = Path(os.environ["SPC_LAB_HOME"])
     if home.is_dir() and str(home).startswith(("/tmp/", "/home/user/")):
         shutil.rmtree(home, ignore_errors=True)
-    samples.load_samples()
+    samples.load_examples()
 
 
 def _reset_loop(minutes: float) -> None:
@@ -112,7 +112,7 @@ def main() -> int:
     demo.apply_caps()
     port = int(os.environ.get("PORT", "7860"))
     httpd = make_server(port)
-    samples.load_samples()
+    samples.load_examples()
     minutes = float(os.environ.get("SPC_LAB_DEMO_RESET_MIN", "60"))
     threading.Thread(target=_reset_loop, args=(minutes,), daemon=True, name="demo-reset").start()
     print(f"SPC 科研控制台在线演示：http://0.0.0.0:{httpd.server_address[1]}/（演示模式，每 {minutes:g} 分钟清空一次数据）", flush=True)

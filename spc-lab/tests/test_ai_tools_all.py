@@ -28,7 +28,7 @@ def no_network(*a, **k):
 class ToolsBase(AssistantBase):
     def setUp(self):
         super().setUp()
-        samples.load_samples()
+        samples.load_examples()
         self.ids = {d["name"]: d["id"] for d in STORE.list()}
         # 任何工具都不能联网、不能嵌套调用 AI
         for target in ("urllib.request.urlopen", "spc_lab.studio.assistant._transport"):

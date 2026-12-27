@@ -319,7 +319,7 @@ class StoreNoSilentLossTests(_TmpHome):
         from spc_lab.studio import api, library, samples
         from spc_lab.studio.store import STORE
         library.prefs_api({"auto_save_imports": False})
-        samples.load_samples()
+        samples.load_examples()
         gen = api.data_simulate({"length": 50, "process": {"dim": 1, "model": "iid"}, "seed": 1, "name": "我的仿真基线"})["dataset"]["id"]
         n_ex = sum(1 for d in STORE.list() if samples.is_example(d))
         refused = 0
@@ -375,7 +375,7 @@ class StoreNoSilentLossTests(_TmpHome):
     def test_project_with_30_datasets_refused_up_front_and_examples_not_duplicated(self):
         from spc_lab.studio import report, samples
         from spc_lab.studio.store import STORE
-        samples.load_samples()
+        samples.load_examples()
         mine = STORE.add("没保存的重要数据", {"y": np.arange(4.0)}, "imported")
         proj = report.project_export({})
         before = len(STORE.list())

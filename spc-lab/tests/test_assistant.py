@@ -348,7 +348,7 @@ class Batch9ToolTests(AssistantBase):
     def setUp(self):
         super().setUp()
         from spc_lab.studio import samples
-        samples.load_samples()
+        samples.load_examples()
         self.ids = {d["name"]: d["id"] for d in STORE.list()}
 
     def tearDown(self):

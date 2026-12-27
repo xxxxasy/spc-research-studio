@@ -157,8 +157,8 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(int(sum(ds.numeric("in_anomaly_window"))), 4 * 567)   # 4 段窗口，每段 567 个点
         self.assertEqual(int(ds.numeric("in_anomaly_window")[2126]), 1)       # 第 2127 行是第一段的开始
 
-    def test_startup_loads_builtins_and_examples(self):
-        names = samples.load_samples()
+    def test_load_examples_has_builtins_and_simulated(self):
+        names = samples.load_examples()
         self.assertTrue(any(n.startswith(samples.BUILTIN_PREFIX) for n in names))
         self.assertTrue(any("轴径" in n for n in names))
         self.assertFalse(any(n.startswith("示例（NIST") for n in names))

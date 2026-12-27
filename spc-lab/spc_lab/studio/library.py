@@ -37,7 +37,7 @@ MAX_TAGS = 10
 MAX_TAG_LEN = 30
 MAX_NOTE_LEN = 2000
 MAX_NAME_LEN = 80
-# 启动时自动放回内存仓库的数量：给示例数据留出位置（仓库最多 30 份，示例约 10 份）
+# 启动时自动放回内存仓库的数量：给用户之后载入的示例留出位置（仓库最多 30 份，示例约 10 份）
 AUTOLOAD_MAX = MAX_DATASETS - 12
 AUTOLOAD_CELLS = MAX_CELLS - 500_000
 
@@ -374,7 +374,7 @@ def read_entry(lid: Any) -> Dataset:
 
 
 def autoload() -> Dict[str, Any]:
-    """启动时把库里最近保存的数据集放回内存（留出示例数据的位置；放不下的仍在库里，可手动“载入”）。"""
+    """启动时把库里最近保存的数据集放回内存（给之后载入的示例留出位置；放不下的仍在库里，可手动“载入”）。"""
     loaded, skipped, errors = [], [], []
     with _LOCK:
         metas = _all_meta()
@@ -685,7 +685,7 @@ ROUTES = {
 }
 
 
-# 数据页“内置示例”的隐藏 / 恢复（实现在 samples.py；放在这里是因为 server.py 已经合并本模块的 ROUTES）
+# 数据页“示例数据”的移除 / 放回（实现在 samples.py；放在这里是因为 server.py 已经合并本模块的 ROUTES）
 def _examples_route(fn_name: str):
     def call(req: Dict[str, Any] = None) -> Dict[str, Any]:
         from . import samples

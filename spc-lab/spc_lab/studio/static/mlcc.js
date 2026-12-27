@@ -132,6 +132,7 @@ function mlccRequest() {
 
 async function mlccRun() {
   const btn = $("mlccRun"), msg = $("mlccMsg");
+  if (needData("mlccDs", btn, msg, zhEn("还没有数据：先到“数据”页导入一份，或载入示例数据。", "No data yet: import a file or load the sample data on the Data page."))) return;
   let req;
   try { req = mlccRequest(); } catch (e) { fail(btn, msg, e); return; }     // 数字框填了读不成数字（g2-06）
   // 没选数据或列：和后端报错一样走 fail()，已有的结果标“这次没算成”，红字贴到对应的框

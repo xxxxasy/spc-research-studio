@@ -330,7 +330,7 @@ class RouteTests(unittest.TestCase):
         cls._env = mock.patch.dict(os.environ, {"SPC_LAB_HOME": cls.tmp, "OPENBLAS_NUM_THREADS": "1"})
         cls._env.start()
         from spc_lab.studio import samples
-        samples.load_samples()
+        samples.load_examples()
         st, txt = demo.dispatch("GET", "/api/data/list")
         cls.ds = {d["name"]: d["id"] for d in json.loads(txt)["datasets"]}
 

@@ -211,7 +211,7 @@ function healthPanel(root) {
     return req;
   };
   ui.run.onclick = async () => {
-    if (!ui.ds.value) { fail(ui.run, ui.msg, new Error(tr("请先选择数据集"))); return; }
+    if (!ui.ds.value) { fail(ui.run, ui.msg, new Error(DATASETS.length ? tr("请先选择数据集") : zhEn("还没有数据：先导入一份，或载入示例数据。", "No data yet: import a file or load the sample data."))); return; }
     busy(ui.run, ui.msg, "正在体检……");
     const req = request();
     try {

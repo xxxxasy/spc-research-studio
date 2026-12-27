@@ -207,6 +207,10 @@ function xplFillColumns() {
   });
 }
 
+// 数据选的是“我的数据集”、列表又是空的：说清下一步，不发请求
+function xplNoData(btn, msg) {
+  return xplVal("xplData") === "dataset" && typeof needData === "function" && needData("xplDataset", btn, msg, XPL_T("还没有数据：先到“数据”页导入一份，或把数据改成“模拟”。"));
+}
 function xplData() {
   if (xplVal("xplData") === "dataset") {
     const cols = [...document.querySelectorAll("#xplColumns input:checked")].map(i => i.value);
@@ -324,6 +328,7 @@ function xplAlarmPicker(items, names, render) {
 // ---------------------------------------------------------------- 二、分解
 async function xplDecompose() {
   const btn = $("xplDecBtn"), msg = $("xplDecMsg"), out = $("xplDecOut");
+  if (xplNoData(btn, msg)) return;
   let body;
   try { body = { ...xplDefinition(), data: xplData(), method: xplVal("xplMethod") || "auto", arl0: xplNumVal("xplArl0") ?? 200 }; }
   catch (e) { msg.className = "msg err"; msg.textContent = e.message; return; }
@@ -369,6 +374,7 @@ async function xplDecompose() {
 // ---------------------------------------------------------------- 三、可解释模型
 async function xplModel() {
   const btn = $("xplModelBtn"), msg = $("xplModelMsg"), out = $("xplModelOut");
+  if (xplNoData(btn, msg)) return;
   const model = xplVal("xplModel");
   const params = { epochs: xplNumVal("xplEpochs") ?? (model === "sparse_ae" ? 1500 : 800) };   // 不四舍五入：小数由后端报“须为整数”
   const sm = xplNumVal("xplSmooth"); if (sm !== undefined) params.smooth = sm;
@@ -445,6 +451,7 @@ function xplDiagMethodChanged() {
 
 async function xplStatline() {
   const btn = $("xplSlBtn"), msg = $("xplSlMsg"), out = $("xplSlOut");
+  if (xplNoData(btn, msg)) return;
   const body = { method: xplVal("xplSlMethod"), dim: xplNumVal("xplDim") ?? 4, corr: xplNumVal("xplCorr") ?? 0.5, data: xplData(),
     arl0: xplNumVal("xplArl0") ?? 200, coldstart: $("xplSlCold").checked, m_confirm: xplNumVal("xplSlConfirm") ?? 30 };
   const h = xplNumVal("xplSlH"); if (h !== undefined) body.h = h;

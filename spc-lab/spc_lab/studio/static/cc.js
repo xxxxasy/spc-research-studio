@@ -859,6 +859,7 @@ async function ccIterateOnce() {
 
 async function ccRunNow() {
   const btn = $("ccRun"), msg = $("ccMsg");
+  if (needData("ccDs", btn, msg)) return;
   busy(btn, msg, "正在计算……");
   try {
     let req = ccRequest();

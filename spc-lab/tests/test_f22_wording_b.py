@@ -66,7 +66,7 @@ class Item34GreyModel(unittest.TestCase):
         self.assertEqual(it["level"], "good")
 
     def test_monthly_output_sample_end_to_end(self):
-        samples.load_samples(include_hidden=True)
+        samples.load_examples(include_hidden=True)
         d = next(x for x in STORE.list() if "月度" in x["name"])
         o = server.ROUTES["/api/stats/forecast"]({"dataset": d["id"], "column": "output", "model": "gm11", "h": 12})
         self.assertIn("不适合这组数据", o["interpretation"]["zh"]["headline"])
@@ -142,7 +142,7 @@ class Item37MapeNearZero(unittest.TestCase):
         self.assertIsNotNone(F._metrics(pos, pos + 0.5)["mape"])
 
     def test_interpretation_explains(self):
-        samples.load_samples(include_hidden=True)
+        samples.load_examples(include_hidden=True)
         d = next(x for x in STORE.list() if "均值偏移" in x["name"])
         o = server.ROUTES["/api/stats/forecast"]({"dataset": d["id"], "column": "x", "model": "arima", "h": 0})
         zh = o["interpretation"]["zh"]
@@ -348,7 +348,7 @@ class Item44ErrorMessages(unittest.TestCase):
     def test_compare_health_t2(self):
         self.assertIsNone(_CODE.search(self._err(compare.compare_api, {"mode": "x"})))
         STORE.clear()    # 前面的测试可能留下很多份没保存的数据：仓库满了就不会再放示例（不悄悄删没保存的数据）
-        samples.load_samples(include_hidden=True)
+        samples.load_examples(include_hidden=True)
         d8 = next(x for x in STORE.list() if "三变量" in x["name"])["id"]
         m = self._err(server.ROUTES["/api/health/check"], {"dataset": d8, "columns": "temperature"})
         self.assertNotIn("columns", m)
@@ -403,7 +403,7 @@ class Item45NoLatexInInterpretation(unittest.TestCase):
                         samples.load_builtin(b["key"])
                 found = [x for x in STORE.list() if part in x["name"]]
             return found[0]["id"]
-        samples.load_samples(include_hidden=True)
+        samples.load_examples(include_hidden=True)
         d2, d9 = ds("晶圆"), ds("均值偏移")
         for req in ({"dataset": d2, "chart": "laney_u", "column": "defects", "size": 5},
                     {"dataset": d9, "chart": "ewma", "column": "x"},

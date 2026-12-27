@@ -398,6 +398,7 @@ function msaRequest() {
 
 async function msaRun() {
   const btn = $("msaRun"), msg = $("msaMsg");
+  if (needData("msaDs", btn, msg)) return;
   busy(btn, msg, "正在计算……");
   try {
     const [url, req] = msaRequest();
@@ -504,10 +505,10 @@ function msaInit() {
   if (typeof document === "undefined" || !$("msaDs")) return;
   datasetSelect($("msaDs"), msaPick);
   ["msaKind", "msaPhase"].forEach(id => $(id).addEventListener("change", msaShow));
-  // 换分析类型时顺手切到对应的示例数据（若用户还没自己选过）
+  // 换分析类型时，已载入的示例里有对应的一份就顺手切过去（若用户还没自己选过）
   $("msaKind").addEventListener("change", () => {
     const want = { hotelling: /三变量/, pca: /三变量/, gauge: /量具/, glm: /收率/ }[$("msaKind").value];
-    if (!want) return;   // 计数型一致性、线性与偏倚、类型 1 等没有对应的示例数据：不换数据（以前这里读 undefined.test 报错）
+    if (!want) return;   // 计数型一致性、线性与偏倚、类型 1 等没有对应的示例：不换数据（以前这里读 undefined.test 报错）
     const cur = DATASETS.find(d => d.id === $("msaDs").value);
     if (cur && cur.meta && cur.meta.sample === false) return;
     const d = DATASETS.find(x => want.test(x.name));

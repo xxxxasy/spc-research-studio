@@ -177,7 +177,7 @@ def boot() -> Dict[str, Any]:
     from . import samples, server
     apply_caps()
     try:
-        added = samples.load_samples()
+        added = samples.load_examples()   # 在线演示保留示例数据：访客一打开就能试
     except Exception as e:   # 示例数据失败不影响使用
         added = []
         print("示例数据没有载入：", e)

@@ -118,7 +118,7 @@ class LibraryTest(unittest.TestCase):
             samples.load_samples()
         names = [d["name"] for d in STORE.list()]
         self.assertIn("库里的数据", names)
-        self.assertTrue(any("轴径" in n for n in names))   # 示例数据照常放入
+        self.assertEqual(names, ["库里的数据"])   # 启动时只放回用户保存的，不放示例
         # 超过预算的不自动放回，仍在库里
         STORE.clear()
         with mock.patch.object(library, "AUTOLOAD_MAX", 0):

@@ -215,7 +215,7 @@ class CommonUiTests(unittest.TestCase):
         self.assertFalse(r["outParentIsGrid"])
         self.assertTrue(r["barInRight"])
         self.assertEqual(r["noDsState"], "failed")
-        self.assertIn("请先选择数据集", r["noDsMsg"])
+        self.assertIn("还没有数据", r["noDsMsg"])
         self.assertEqual(r["hold"], 0.3)
         self.assertEqual(r["guard"], {"barInGrid": False, "wrapped": True})
 

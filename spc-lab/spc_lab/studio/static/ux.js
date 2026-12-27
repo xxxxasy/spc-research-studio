@@ -32,7 +32,7 @@ if (typeof I18N_DICT !== "undefined") {
     "参数已改，结果还是旧的。": "Settings changed; these results are out of date.", "点这里重算": "Recalculate",
     "收起左侧设置": "Collapse the settings column", "展开左侧设置": "Expand the settings column", "拖动调整宽度": "Drag to resize",
     "填好左边的设置，点": "Fill in the settings on the left and click", "就会在这里出结果。": "to see results here.",
-    "还没有结果": "No results yet", "用内置数据试一下": "Try it with built-in data", "已用时": "Elapsed",
+    "还没有结果": "No results yet", "还没有数据": "No data yet", "导入我的数据": "Import my data", "用内置数据试一下": "Try it with built-in data", "已用时": "Elapsed",
     "第": "Point", "点": "", "打开命令面板": "Open the command palette", "打开分析记录": "Open the analysis log",
     "打开快捷键清单": "Show keyboard shortcuts", "关闭浮层或面板": "Close a popup or panel",
     "画布：拖空白处框选，Shift 加选": "Canvas: drag on empty space to box-select, Shift to add",
@@ -190,14 +190,13 @@ document.addEventListener("keydown", (e) => {
 
 // ---------------------------------------------------------------- C1 深色模式（导出的图始终是浅色）
 const UX_THEME_KEY = "spc-theme";
-const UX_TOOL_SHORT = { flow: "一键流程", ai: "AI 助手", notebook: "笔记本", profile: "研究档案", help: "教程", guide: "使用指南" };
 function uxApplyTheme() {
   const t = UX.theme, sys = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
   const dark = t === "dark" || (t === "auto" && sys);
   document.documentElement.dataset.theme = dark ? "dark" : "light";
   const b = document.getElementById("uxThemeBtn");
   if (typeof FigStyle !== "undefined" && FigStyle.refresh) FigStyle.refresh();   // 期刊图版的图跟着深浅色换底
-  if (b) { b.innerHTML = iconSvg(dark ? "sun" : "moon") + `<span class="uxtl">${uxT(dark ? "浅色" : "深色")}</span>`; b.title = uxT(dark ? "浅色模式" : "深色模式") + "（" + uxT(t === "auto" ? "跟随系统" : t === "dark" ? "深色模式" : "浅色模式") + "）"; }
+  if (b) { b.innerHTML = iconSvg(dark ? "sun" : "moon") + `<span class="uxtl">${uxT(dark ? "换成浅色" : "换成深色")}</span>`; b.title = uxT(dark ? "浅色模式" : "深色模式") + "（" + uxT(t === "auto" ? "跟随系统" : t === "dark" ? "深色模式" : "浅色模式") + "）"; }
 }
 function uxSetTheme(t) { UX.theme = t; lsSet(UX_THEME_KEY, t); uxApplyTheme(); }
 UX.theme = (typeof lsGet === "function" ? lsGet(UX_THEME_KEY, "auto") : "auto");
@@ -238,31 +237,20 @@ function uxTopbar() {
   if (typeof analysisLogCount === "function") { const n = analysisLogCount(); const b = document.getElementById("alogBadge"); if (b && n) { b.textContent = n; b.classList.remove("hidden"); } }
 }
 
-// ---------------------------------------------------------------- A2 侧栏精简
-// 每个模块的页面全部直接列出来（原来有 5 页收在“更多”里，找不到）；工具箱改成侧栏底部的一排。
+// ---------------------------------------------------------------- A2 侧栏
+// 工具箱和其他模块一样列在菜单里；侧栏最下面只留深浅色开关和密码锁（account.js）。
 function uxNav() {
   const nav = document.getElementById("mainNav"); if (!nav || nav.dataset.uxslim) return;
   nav.dataset.uxslim = "1";
-  // 工具箱 → 底部图标行（每个图标下面有两三个字的名字）
-  const tools = nav.querySelector('.navmod[data-mod="tools"]');
   const side = document.querySelector(".sidebar"), foot = side && side.querySelector(".sidefoot");
-  if (tools && side) {
-    const row = el("div", { class: "uxtoolrow", role: "toolbar", "aria-label": "工具" });
-    tools.querySelectorAll(".modbody button[data-tab]").forEach(b => {
-      const full = b.textContent.trim();
-      const nb = el("button", { type: "button", "data-tab": b.dataset.tab, title: full, "aria-label": full });
-      const ic = b.querySelector(".ico"); nb.append(ic ? ic.cloneNode(true) : icon("arrow"));
-      nb.append(el("span", { class: "uxtl" }, UX_TOOL_SHORT[b.dataset.tab] || full));   // 图标下面直接写名字，不用等悬停提示
-      row.append(nb);
-    });
-    const th = el("button", { type: "button", id: "uxThemeBtn", class: "uxtheme" });
-    th.onclick = () => uxSetTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
-    th.oncontextmenu = (e) => { e.preventDefault(); uxSetTheme("auto"); };
-    row.append(th);
-    tools.classList.add("uxhidden");
-    side.insertBefore(row, foot || null);
-    uxApplyTheme();
-  }
+  if (!side) return;
+  const row = el("div", { class: "uxtoolrow" });
+  const th = el("button", { type: "button", id: "uxThemeBtn", class: "uxtheme" });
+  th.onclick = () => uxSetTheme(document.documentElement.dataset.theme === "dark" ? "light" : "dark");
+  th.oncontextmenu = (e) => { e.preventDefault(); uxSetTheme("auto"); };
+  row.append(th);
+  side.insertBefore(row, foot || null);
+  uxApplyTheme();
 }
 
 // ---------------------------------------------------------------- A3 控制图卡片式选择
@@ -394,7 +382,7 @@ function uxToggleForm() {
 // “旧结果 / 计算中 / 这次没算成”的标记（uxstale 提示条）统一由 resultstate.js 处理：输入一改就标旧，计算成功才去掉，
 // 失败时继续标旧；这里不再自己加或去掉标记。
 const UX_RUN = { cc: { btn: "ccRun", fast: true }, analysis: { btn: "anRun", fast: true }, msa: { btn: "msaRun", fast: true },
-  forecast: { btn: "fcRun", fast: true }, cmp: { btn: "cmpRun" }, opt: { btn: "optRun" }, alarm: { btn: "alRun" } };
+  forecast: { btn: "fcRun", fast: true }, cmp: { btn: "cmpRun" }, opt: { btn: "optRun" }, alarm: { btn: "alRun" }, flow: { btn: "flowRun" } };
 const UX_AUTO_KEY = "spc-auto-recalc";
 function uxRunPage(page) {
   const cfg = UX_RUN[page], sec = document.getElementById("tab-" + page);
@@ -439,20 +427,36 @@ function uxEmpty(page) {
   res.dataset.uxempty = "1";
   const btn = cfg && document.getElementById(cfg.btn);
   // 页面自带的一句提示（例如“选择数据集和控制图后点…”）还在、又没有别的内容，就算还没有结果
-  //（以前这句话也被当成结果，下面的“还没有结果 / 用内置数据试一下”从来不出现）
+  //（以前这句话也被当成结果，下面的“还没有结果”和“用内置数据试一下”从来不出现）
   const hint = res.querySelector("[id$='Out'] > p.small:only-child"), out = hint && hint.parentElement, hintPanel = hint && [...res.children].find(n => n.contains(hint));
   const waiting = () => !!(out && out.children.length === 1 && out.firstElementChild === hint);
   const box = el("div", { class: "uxempty" });
-  box.append(icon(PAGE_ICONS && PAGE_ICONS[page] || "chart"), el("b", {}, "还没有结果"));
+  // 数据集列表是空的、这一页又要数据时：标题写“还没有数据”，并多给一个“导入我的数据”
+  const none = el("b", {}, "还没有结果"), noData = el("b", { class: "hidden" }, "还没有数据"), imp = el("button", { type: "button", class: "btn-small primary hidden" }, "导入我的数据");
+  imp.onclick = () => doStep({ go: "data", focus: "importPanel" });
+  const dataState = () => {
+    const mode = document.getElementById("cmpMode"), lack = !!PAGE_DS[page] && !DATASETS.length && !(page === "cmp" && mode && mode.value !== "labeled");
+    none.classList.toggle("hidden", lack); noData.classList.toggle("hidden", !lack); imp.classList.toggle("hidden", !lack);
+  };
+  onDatasets(dataState); dataState();
+  if (page === "cmp" && document.getElementById("cmpMode")) document.getElementById("cmpMode").addEventListener("change", dataState);
+  box.append(icon(PAGE_ICONS && PAGE_ICONS[page] || "chart"), none, noData);
   if (btn) {
     if (!hint) { const p = el("p", {}); p.append(el("span", {}, "填好左边的设置，点"), el("b", {}, "「" + btn.textContent.trim() + "」"), el("span", {}, "就会在这里出结果。")); box.append(p); }
     const tryb = el("button", { type: "button", class: "btn-small" }, "用内置数据试一下");
     tryb.onclick = async () => {
       tryb.disabled = true;
-      try { if (typeof DATASETS !== "undefined" && !DATASETS.length && typeof loadSampleData === "function") await loadSampleData(); } catch (e) { console.warn(e); }
-      tryb.disabled = false; btn.click();
+      // 只载入这一页要用的那一份示例，填好设置并运行（和页面顶部的“运行示例”相同）
+      try {
+        const ex = typeof explainerPick === "function" ? explainerPick(page) : null;
+        if (page === "flow") await flowTryExample();
+        else if (ex) { const r = await explainerRunSteps(ex.steps); if (!r.ok) showHintNotice(r.message); }
+        else btn.click();
+      } catch (e) { showHintNotice(e.message); }
+      tryb.disabled = false;
     };
-    box.append(tryb);
+    const acts = el("div", { class: "actions" }); acts.style.justifyContent = "center"; acts.append(imp, tryb);
+    box.append(acts);
   }
   res.append(box);
   const check = () => {

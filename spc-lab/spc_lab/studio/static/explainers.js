@@ -2,6 +2,8 @@
 // 各页顶部的三行说明（这是做什么的、什么时候用、怎么填）和“运行示例”按钮；以及“AI 助手”页和“问 AI”抽屉里的“测试连接”按钮。
 // 只通过 DOM 插入，不改各页自己的脚本。说明文字中英文各写一份（容器带 data-noi18n，不经对照表翻译）。
 // 示例步骤：["set", 元素 id, 值]、["ds", 数据集下拉框 id, 名称里的一段]、["multi", 多选框 id, [值…]]、["click", 按钮 id]。
+// “ds”这一步要的示例还没载入时，只载入这一份。
+// 空状态里的“用内置数据试一下”（ux.js）也用这里的示例：when() 为真的那个优先，没有就用第一个；more 里的只给它用，页面顶部不另放按钮。
 // 设值后会触发 change 事件，让页面按新设置显示对应的输入框。依赖 common.js（$、el、post、goPage、loadSampleData）。
 
 const EXPLAINERS = {
@@ -16,7 +18,7 @@ const EXPLAINERS = {
       { zh: "运行示例：EWMA 统计设计", en: "Run example: EWMA statistical design",
         steps: [["set", "optProblem", "statistical"], ["set", "optChart", "ewma"], ["set", "optDelta", "1"], ["set", "optDeltaHi", ""],
                 ["set", "optArl0", "370"], ["set", "optBudget", "400"], ["set", "optSeed", "1"], ["click", "optRun"]] },
-      { zh: "运行示例：X̄ 图经济设计", en: "Run example: X̄ chart economic design",
+      { zh: "运行示例：X̄ 图经济设计", en: "Run example: X̄ chart economic design", when: () => $("optProblem").value === "economic",
         steps: [["set", "optProblem", "economic"], ["set", "optNmax", "30"], ["set", "optBudget", "400"], ["set", "optSeed", "1"], ["click", "optRun"]] },
     ] },
   forecast: {
@@ -38,7 +40,15 @@ const EXPLAINERS = {
          "How to fill it in: choose the analysis and dataset, pick at least two variable columns; for phase II enter how many leading rows are in-control reference data; click Run analysis."],
     examples: [{ zh: "运行示例：四变量过程的 T² 图", en: "Run example: T² chart for the four-variable process",
       steps: [["set", "msaKind", "hotelling"], ["ds", "msaDs", "带历史故障记录"], ["multi", "msaCols", ["temperature", "pressure", "flow", "purity"]],
-              ["set", "msaPhase", "phase2"], ["set", "msaRef", "300"], ["click", "msaRun"]] }] },
+              ["set", "msaPhase", "phase2"], ["set", "msaRef", "300"], ["click", "msaRun"]] }],
+    more: [
+      { when: () => $("msaKind").value === "gauge",
+        steps: [["ds", "msaDs", "量具"], ["set", "msaGy", "measurement"], ["set", "msaGpart", "part"], ["set", "msaGop", "operator"], ["set", "msaGtol", "0.3"], ["click", "msaRun"]] },
+      { when: () => $("msaKind").value === "glm",
+        steps: [["ds", "msaDs", "收率"], ["set", "msaAy", "yield"], ["multi", "msaAf", ["temperature", "catalyst"]], ["click", "msaRun"]] },
+      { when: () => $("msaKind").value === "pca",
+        steps: [["ds", "msaDs", "带历史故障记录"], ["multi", "msaCols", ["temperature", "pressure", "flow", "purity"]], ["set", "msaPhase", "phase2"], ["set", "msaRef", "300"], ["click", "msaRun"]] },
+    ] },
   alarm: {
     zh: ["这是做什么的：控制图报警之后，判断变化从哪一行开始、是什么类型的变化、哪个变量出了问题、像哪类历史故障。",
          "什么时候用：已经有报警，需要写清楚“为什么报警”，或者要和故障记录对照找原因。",
@@ -83,7 +93,10 @@ const EXPLAINERS = {
          "When to use it: you need a table showing which chart is better and whether the difference is significant.",
          "How to fill it in: choose the mode; for simulation set the process and charts on the Simulation page and enter shifts and precision here; for real data choose the dataset, columns and label column; click Compare."],
     examples: [{ zh: "运行示例：模拟对比（快速）", en: "Run example: simulation comparison (fast)",
-      steps: [["set", "cmpMode", "simulation"], ["set", "cmpDeltas", "0.5, 1, 2, 3"], ["set", "cmpPrec", "fast"], ["click", "cmpRun"]] }] },
+      steps: [["set", "cmpMode", "simulation"], ["set", "cmpDeltas", "0.5, 1, 2, 3"], ["set", "cmpPrec", "fast"], ["click", "cmpRun"]] },
+      { zh: "运行示例：带故障标签的数据", en: "Run example: fault-labelled data", when: () => $("cmpMode").value === "labeled",
+        steps: [["set", "cmpMode", "labeled"], ["ds", "cmpDs", "三变量过程"], ["multi", "cmpCols", ["temperature"]], ["set", "cmpLabel", "fault"], ["set", "cmpNormal", "0"],
+                ["set", "cmpPhase1", "600"], ["set", "cmpCalib", "simulated"], ["set", "cmpTarget", "370"], ["set", "cmpCause", ""], ["click", "cmpRun"]] }] },
   analysis: {
     zh: ["这是做什么的：正态性检验、过程能力（Cp、Cpk、Pp、Ppk）和常用假设检验，结果下面自动给出解读。",
          "什么时候用：实证分析前检查数据是否正态、过程是否满足规格，或者比较两组、多组数据。",
@@ -93,7 +106,8 @@ const EXPLAINERS = {
          "How to fill it in: choose the dataset, the analysis and the column; for capability enter the spec limits and subgrouping; click Compute."],
     examples: [{ zh: "运行示例：轴径的过程能力", en: "Run example: capability of the shaft diameter",
       steps: [["ds", "anDs", "轴径"], ["set", "anKind", "capability"], ["set", "anCol", "diameter"], ["set", "anLsl", "9.95"], ["set", "anUsl", "10.05"],
-              ["set", "anSubMode", "column"], ["set", "anSubCol", "subgroup"], ["click", "anRun"]] }] },
+              ["set", "anSubMode", "column"], ["set", "anSubCol", "subgroup"], ["click", "anRun"]] }],
+    more: [{ when: () => $("anKind").value === "normality", steps: [["ds", "anDs", "轴径"], ["set", "anCol", "diameter"], ["click", "anRun"]] }] },
   cc: {
     zh: ["这是做什么的：用真实或模拟数据画经典控制图（I-MR、X̄-R、P、U 等），自动套用判异规则并给出解读。",
          "什么时候用：要看一个过程现在是否受控，或者在论文实证里展示第一阶段的控制图。",
@@ -115,7 +129,11 @@ function expLsSet(key, v) { try { localStorage.setItem(key, JSON.stringify(v)); 
 // 按一组步骤填表并点按钮；返回 {ok, message}
 async function explainerRunSteps(steps) {
   const fire = (e, type) => e.dispatchEvent(new Event(type, { bubbles: true }));
-  const findDs = (sel, part) => [...sel.options].find(o => o.textContent.includes(part));
+  // 只认示例数据本身：用户自己的数据名称里碰巧有“轴径”时，不能拿它当示例
+  const findDs = (sel, part) => {
+    const d = typeof exampleDs === "function" ? exampleDs(part) : null;
+    return d ? [...sel.options].find(o => o.value === d.id) : null;
+  };
   for (const [kind, id, value] of steps) {
     const e = $(id);
     if (!e) return { ok: false, message: (expEn() ? "Missing field: " : "页面上找不到：") + id };
@@ -126,8 +144,8 @@ async function explainerRunSteps(steps) {
     } else if (kind === "ds") {
       let o = findDs(e, value);
       if (!o && typeof loadSampleData === "function") { try { await loadSampleData({ match: value }); } catch (err) { /* 下面统一提示 */ } o = findDs(e, value); }
-      if (!o) return { ok: false, message: expEn() ? "The sample dataset is missing: load the sample data on the Data page first."
-                                                   : "找不到示例数据：请先到“数据”页放入示例数据。" };
+      if (!o) return { ok: false, message: expEn() ? "The sample data could not be loaded. Please try again."
+                                                   : "示例数据没有载入成功，请再试一次。" };
       e.value = o.value; fire(e, "change");
     } else if (kind === "multi") {
       const want = new Set(value);
@@ -138,6 +156,13 @@ async function explainerRunSteps(steps) {
     }
   }
   return { ok: true, message: expEn() ? "Example filled in and started; results appear on the right." : "已填好示例并开始运行，结果显示在右边。" };
+}
+
+// 这一页现在最合适的示例（空状态里的“用内置数据试一下”用）
+function explainerPick(page) {
+  const cfg = EXPLAINERS[page]; if (!cfg) return null;
+  const all = [...(cfg.examples || []), ...(cfg.more || [])];
+  return all.find(x => { try { return !!(x.when && x.when()); } catch (e) { return false; } }) || all[0] || null;
 }
 
 function explainerRender(page) {

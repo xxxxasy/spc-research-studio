@@ -539,7 +539,7 @@ Object.assign(I18N_DICT, {
 "季节周期（例如月度数据填 12，空着则不加季节项）": "Season length (e.g. 12 for monthly data; blank = no seasonal terms)", "向后预测几期": "Periods to forecast",
 "预测区间置信水平": "Prediction interval level", "只用最后多少个点（可不填）": "Use only the last N points (optional)", "残差控制图的判异规则": "Run rules for the residual chart",
 "只用规则 1": "Rule 1 only", "西方电气 4 条": "Western Electric (4 rules)",
-"所有结果都由本机 Python 计算。ARIMA 用条件平方和估计，指数平滑的系数按一步预测误差最小来估计；乘法季节模型的预测区间是近似值。试用可选示例数据“月度产量（趋势+季节）”，其中第 85–87 个月有一次人为的异常下跌。": "All results are computed by local Python. ARIMA uses conditional sum of squares; smoothing constants minimise one-step forecast error; intervals for the multiplicative seasonal model are approximate. To try it, pick the sample “Monthly output (trend + season)”, which has an artificial drop in months 85–87.",
+"所有结果都由本机 Python 计算。ARIMA 用条件平方和估计，指数平滑的系数按一步预测误差最小来估计；乘法季节模型的预测区间是近似值。想试用，点页面上方的“运行示例”，会载入“月度产量（趋势+季节）”，其中第 85–87 个月有一次人为的异常下跌。": "All results are computed by local Python. ARIMA uses conditional sum of squares; smoothing constants minimise one-step forecast error; intervals for the multiplicative seasonal model are approximate. To try it, click “Run example” at the top of the page; it loads “Monthly output (trend + season)”, which has an artificial drop in months 85–87.",
 "选择数据和模型后点“计算”。": "Choose data and a model, then click “Compute”.", "例如 12": "e.g. 12", "全部": "All",
 "趋势回归、ARIMA、指数平滑、灰色 GM(1,1)，给出预测区间，并用残差控制图找异常。": "Trend regression, ARIMA, exponential smoothing and grey GM(1,1), with prediction intervals and residual control charts to spot anomalies.",
 "趋势回归：y = 截距 + 趋势（线性或二次）+ 季节虚拟变量。适合趋势和季节都很规整的数据，结果最容易解释。": "Trend regression: y = intercept + trend (linear or quadratic) + seasonal dummies. Suits data with regular trend and season; the easiest to explain.",
@@ -644,7 +644,8 @@ Object.assign(I18N_DICT, {
   "不含交互": "None",
   "开始分析": "Run analysis",
   "所有计算在本机 Python 完成，不调用任何网络服务。T² 控制限按第一阶段 Beta 分布、第二阶段 F 分布计算；量具 R&R 用双因子随机效应方差分析（AIAG MSA 方法）；方差分析用 III 型平方和，Tukey 临界值由学生化极差分布数值积分得到。": "Everything is computed by local Python with no network calls. T² limits use the Beta distribution in phase I and the F distribution in phase II; gauge R&R uses two-way random-effects ANOVA (AIAG MSA method); ANOVA uses Type III sums of squares, and Tukey critical values come from numerical integration of the studentized range distribution.",
-  "选好分析类型后点“开始分析”。每种分析都配了示例数据：三变量过程（T² 和 PCA）、量具 R&R 研究、温度 × 催化剂收率试验，不改设置直接算就能看到完整结果。": "Pick an analysis type and click “Run analysis”. Each analysis has sample data (a three-variable process for T² and PCA, a gauge R&R study, a temperature × catalyst yield experiment), so running with the default settings shows a full result.",
+  "选好分析类型和数据集后点“开始分析”。":
+    "Pick an analysis and a dataset, then click “Run analysis”.",
   "T² 与 PCA 多元控制图、量具 R&R、方差分析与 Tukey 比较。": "T² and PCA multivariate charts, gauge R&R, ANOVA with Tukey comparisons.",
   "Hotelling T² 图把几个相关变量合成一个统计量，同时监控它们的均值。报警后看“贡献”找出是哪个变量带头偏离。": "The Hotelling T² chart combines several correlated variables into one statistic and monitors their means together. After an alarm, the contributions show which variable led the departure.",
   "PCA 监控先用主成分把相关变量压缩成少数几个方向：T² 看主成分方向上的异常，SPE（平方预测误差）看变量之间相关关系是否被破坏。变量很多或高度相关时比 T² 稳定。": "PCA monitoring first compresses correlated variables into a few principal directions: T² watches for unusual values along those directions, and SPE (squared prediction error) watches for a broken correlation structure. It is more stable than T² with many or highly correlated variables.",
@@ -770,7 +771,8 @@ Object.assign(I18N_DICT, {
   "历史故障记录列（可不选；有它才能比对“像哪类旧故障”）": "Fault log column (optional; needed to compare with past faults)",
   "解释报警": "Explain alarm",
   "所有计算在本机 Python 完成，不调用任何网络服务。参考数据给出受控均值和协方差；在报警之前的窗口里，用最大似然逐一拟合“无变化、单点异常、均值阶跃、线性漂移、波动变大、阶跃 + 波动变大”六种模型，按 AIC 加一个校准罚项比较（变点是挑出来的，罚项由在控数据模拟得到，使在控时误判为有变化的概率为 5%）并给出证据份额；变点的近似 95% 范围取剖面似然比低于 1.92 的区间（Samuel、Pignatiello 等的变点估计）。“哪个变量”用 MYT 分解（Mason、Tracy、Young 1995）。窗口不会跨过上一段报警（相隔不超过 20 个点的报警算一段）。": "All computation runs in local Python with no network calls. The reference data give the in-control mean and covariance. In the window before the alarm, six models (no change, single outlier, step shift, linear drift, more variability, step plus more variability) are fitted by maximum likelihood and compared by AIC plus a calibrated penalty (the change point is selected, so the penalty is simulated from in-control data to keep the chance of wrongly reporting a change at 5%), giving evidence shares; the approximate 95% range of the change point is the set where the profile likelihood ratio is within 1.92 of its maximum (change-point estimation after Samuel, Pignatiello et al.). “Which variable” uses the MYT decomposition (Mason, Tracy & Young 1995). The window never reaches back into the previous alarm episode (alarms no more than 20 points apart count as one episode).",
-  "示例数据“带历史故障记录的过程”已选好：前 300 行受控，之后有三类故障各出现两次，最后还有一次没记录的故障。直接点“解释报警”，看第 1301 行以后的报警像哪类旧故障；结果下方的“解释下一次报警”可以一段一段往下看。": "The sample “process with a fault history” is selected: the first 300 rows are in control, then three kinds of fault occur twice each, and one last fault is not logged. Click “Explain alarm” to see which past fault the alarm after row 1301 resembles; “Explain the next alarm” below the result steps through them one episode at a time.",
+  "选好数据集和变量后点“解释报警”。结果下方的“解释下一次报警”可以一段一段往下看。":
+    "Choose a dataset and variables, then click “Explain alarm”. Use “Explain the next alarm” under the result to go through later alarms one by one.",
   "报警后找出变化从哪行开始、是阶跃还是漂移、哪个变量出问题、像哪类旧故障。": "After an alarm, find where the change began, whether it is a step or a drift, which variable is at fault and which past fault it resembles.",
   "参考数据": "Reference data",
   "偏离（σ）": "Deviation (σ)",
@@ -840,8 +842,8 @@ I18N_RULES.push(
 // 第 10 批：教程页
 Object.assign(I18N_DICT, {
   "教程": "Tutorials",
-  "按任务排列的分步教程，都用控制台自带的示例数据，不用准备自己的数据就能跟着做。每个教程下面的按钮直接打开对应的页面。":
-    "Step-by-step tutorials by task, all using the console's sample data, so you can follow along without your own data. The button under each tutorial opens the page it uses.",
+  "按任务排列的分步教程，都用控制台自带的示例数据，不用准备自己的数据就能跟着做。每个教程下面的按钮会载入要用的示例，并打开对应的页面。":
+    "Step-by-step tutorials arranged by task. They all use the built-in sample data, so you need no data of your own. The button under each tutorial loads the sample it uses and opens the page.",
   "分步教程": "Step-by-step tutorials",
   "八个跟着做的教程，从画第一张控制图到导出报告，都用自带的示例数据。": "Eight follow-along tutorials, from your first control chart to an exported report, all with the built-in sample data.",
   "我是第一次用，应该按什么顺序学？": "I'm new here. In what order should I learn the pages?",
@@ -864,7 +866,8 @@ Object.assign(I18N_DICT, {
   "按时间顺序收集你在各页最近做过的每类分析（每类保留最后一次的设置），存成一个流程。保存在这台电脑的浏览器里，也会写进项目文件。": "Collects, in time order, each kind of analysis you recently ran on the pages (keeping the last settings of each) and saves them as a flow. It is kept in this computer's browser and in project files.",
   "把最近做过的分析存成流程": "Save recent analyses as a flow",
   "每一步都在本机 Python 计算，和在各页点计算按钮完全一样；某一步出错时会写明原因，然后接着跑下一步。": "Each step is computed by local Python, exactly as on its own page. If a step fails, the reason is shown and the next step still runs.",
-  "已按所选流程选好示例数据。直接点“运行流程”试试。": "Sample data for the selected flow is already chosen. Press \"Run flow\" to try it.",
+  "选好流程和数据集后点“运行流程”。":
+    "Choose a flow and a dataset, then click “Run flow”.",
   "AI 只能调用控制台自己的功能：生成模拟数据、蒙特卡洛 ARL、单条序列演示、正态性检验、过程能力、假设检验、质量控制图、多图对比、预测、优化设计、多元控制图、量具 R&R、方差分析、可解释报警、整理数据、查看数据集和控制图库。它不能运行代码。要删除数据集时，AI 只能提出请求：网页会弹出确认框列出这些数据集，你点“确认删除”后才会删除。每次调用和计算结果都列在回答下面，方便核对数字。": "The AI can only call the console's own functions: simulate data, Monte Carlo ARL, single-path demo, normality test, capability, hypothesis tests, control charts, chart comparison, forecasting, optimal design, multivariate charts, gauge R&R, ANOVA, explainable alarms, data tidying, and viewing datasets and the chart library. It cannot run code. To delete datasets the AI can only ask: a confirmation box lists them, and nothing is deleted until you click “Delete”. Every call and result is listed under the answer so you can check the numbers.",
   "各页右下角的“✦ 问 AI”会带上那一页最近一次的计算结果提问，和这里是同一段对话。": "\"✦ Ask AI\" at the bottom right of each page asks with that page's latest result attached, in the same conversation as here.",
   "点下面的按钮按已加入的结果自动写草稿，再自己修改": "Use the buttons below to draft from the added results, then edit",
@@ -1685,25 +1688,11 @@ Object.assign(I18N_DICT, {
   "z =（模拟 − 马尔可夫）/ 标准误": "z = (simulation − Markov) / SE",
   "|z| < 2 说明马尔可夫链的 ARL 与模拟在抽样误差内一致。": "|z| < 2 means the Markov-chain ARL agrees with the simulation within sampling error.",
 });
-// 数据页：内置示例可以删除、一键隐藏和恢复（data.js）
+// 没有数据时的提示（各页的计算按钮、空状态）；数据页自己的文字在 data.js 里
 Object.assign(I18N_DICT, {
-  "这里的数据集在控制台运行期间可用；想下次打开还在，点下面“我的数据集”里的“保存到我的数据集”。内置数据集和示例数据不用保存，每次都能重新载入。自动放入的内置示例单独收在“内置示例”一组里，不需要的可以删除或“隐藏全部示例”，在这里或下面“示例数据”部分点“恢复内置示例”即可放回。":
-    "These datasets live while the console runs. To keep one, use “Save to My datasets” below. Built-in and sample datasets need no saving. The examples loaded at start-up sit in their own “Built-in examples” group: delete the ones you don't need or click “Hide all examples”; “Restore built-in examples” here or under Sample data brings them back.",
-  "这些是固定随机种子的模拟数据，答案已知，教程和各页的“运行示例”都用它们。做研究请用上面的内置数据集或自己的数据。隐藏了示例也不影响教程：需要时会自动临时载入那一份。":
-    "Fixed-seed simulated data with known answers, used by the tutorials and “Run example” buttons. For research use the built-in datasets above or your own data. Hiding the examples does not break the tutorials: the one they need is loaded for the session when required.",
-  "内置示例": "Built-in examples", "份自己的数据": "of your own datasets", "份内置示例": "built-in examples",
-  "自动放入的 NIST 公开数据和模拟示例，教程会用到；不需要的可以删除或一键隐藏":
-    "NIST public data and simulated examples loaded at start-up, used by the tutorials; delete or hide the ones you don't need",
-  "隐藏全部示例": "Hide all examples", "恢复内置示例": "Restore built-in examples", "已隐藏": "Hidden",
-  "从列表里拿掉全部内置示例，下次打开也不再放入；自己的数据不受影响":
-    "Remove all built-in examples from the list and stop loading them at start-up; your own data is not affected",
-  "把隐藏或删掉的内置示例放回列表，以后每次打开照常放入": "Put hidden or deleted built-in examples back and load them at start-up again",
-  "删掉这份示例，下次打开也不再放入（可以随时恢复）": "Delete this example and stop loading it at start-up (you can restore it at any time)",
-  "把全部内置示例从数据集列表里拿掉，下次打开也不再自动放入？你自己的数据不受影响，随时可以“恢复内置示例”。":
-    "Remove all built-in examples from the dataset list and stop loading them at start-up? Your own data is not affected; you can “Restore built-in examples” at any time.",
-  "内置示例已隐藏。教程和“运行示例”需要时会自动临时载入。": "Built-in examples are hidden. Tutorials and “Run example” load the one they need when required.",
-  "还没有自己的数据集。可以在上面生成模拟数据，或点右上角“导入文件”；下面收起的“内置示例”可以直接用来练习。":
-    "No datasets of your own yet. Simulate one above or click “Import a file” at the top right; the collapsed “Built-in examples” below are ready for practice.",
+  "还没有数据": "No data yet", "导入我的数据": "Import my data",
+  "还没有数据：先到“数据”页导入一份，或把数据改成“模拟”。": "No data yet: import a file on the Data page, or set the data to “Simulated”.",
+  "还没有数据：先到“数据”页导入一份，或把训练数据改成“模拟过程”。": "No data yet: import a file on the Data page, or set the training data to “Simulated process”.",
 });
 Object.assign(I18N_DICT, {   // 保存与预览（common.js saveFile / openHtmlPage）
   "已打开打印窗口：在打印窗口里选“存储为 PDF”即可。": "Print window opened: choose “Save as PDF” there.",

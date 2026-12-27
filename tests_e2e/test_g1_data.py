@@ -691,19 +691,21 @@ def test_dataset_list_preview_transform(ui):
         _go_data(ui)
         page.locator(css).first.click()
         row(ui, fid, f"点“案例应用 → 真实数据集”（{css}）", "打开真实数据集页", visible_tab_id(ui) == "tab-cases", visible_tab_id(ui))
-    # 内置示例：隐藏全部 / 恢复（F0160 / F0161），H006
+    # 示例数据：移除全部 / 再载入（F0160 / F0161），H006
     _go_data(ui)
     grp = page.locator("#dsExamples")
     n_ex = 0
     if grp.count():
         grp.locator("summary").click()
         n_ex = grp.locator("tr").count() - 1
-        row(ui, "H006", "数据集列表里的内置示例", "单独收在“内置示例（N）”一组里，默认收起，不和自己的数据混在一起", n_ex > 0, f"{n_ex} 份")
-        grp.get_by_role("button", name="隐藏全部示例").click()
+        row(ui, "H006", "数据集列表里的示例数据", "单独收在“示例数据（N）”一组里，默认收起，不和自己的数据混在一起", n_ex > 0, f"{n_ex} 份")
+        grp.get_by_role("button", name="移除全部示例").click()
         page.wait_for_timeout(1000)
         left = page.locator("#dsExamples").count()
-        restore = page.locator("#dsList").get_by_role("button", name=re.compile(r"恢复内置示例（\d+）"))
-        row(ui, "F0160", "点“隐藏全部示例”（确认框点确定）", "内置示例一组消失，出现“恢复内置示例（N）”", left == 0 and restore.count() >= 1, f"确认框 {ui.dialogs[-1:]}")
+        if not page.locator("#dpSamples").evaluate("d => d.open"):
+            page.locator("#dpSamples summary").first.click()
+        restore = page.locator("#sampleBox").get_by_role("button", name="载入示例数据")
+        row(ui, "F0160", "点“移除全部示例”", "示例数据一组消失，“示例数据”部分有“载入示例数据”按钮", left == 0 and restore.count() >= 1, f"还剩 {left} 组，按钮 {restore.count()} 个")
         restore.first.click()
         page.wait_for_timeout(1000)
         grp = page.locator("#dsExamples")
@@ -713,10 +715,10 @@ def test_dataset_list_preview_transform(ui):
             n2 = grp.locator("tr").count() - 1
         ev = " ".join(page.locator("#floatStack, #evictNotice").all_inner_texts())
         cap_ = api(ui, "GET", "/api/data/list")[1].get("capacity")
-        row(ui, "F0161", "点“恢复内置示例（N）”", f"{n_ex} 份内置示例都回来（内存放不下时说明少回来几份）", n2 >= n_ex or ("移走" in ev or "放不下" in ev),
-            f"隐藏前 {n_ex} 份，回来 {n2} 份；提示：{ev[:120] or '（无）'}；内存 {cap_}")
+        row(ui, "F0161", "点“载入示例数据”", f"{n_ex} 份示例都回来（内存放不下时说明少回来几份）", n2 >= n_ex or ("移走" in ev or "放不下" in ev),
+            f"移除前 {n_ex} 份，回来 {n2} 份；提示：{ev[:120] or '（无）'}；内存 {cap_}")
     else:
-        row(ui, ["F0160", "F0161"], "内置示例一组", "数据集列表里有", False, "没有")
+        row(ui, ["F0160", "F0161"], "示例数据一组", "数据集列表里有", False, "没有")
     # 示例数据卡片（F0162–F0164）
     if not page.locator("#dpSamples").evaluate("d => d.open"):   # 前面“全部展开”后它已经开着：只在收着时点
         page.locator("#dpSamples summary").first.click()

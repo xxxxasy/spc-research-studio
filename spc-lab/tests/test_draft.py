@@ -34,7 +34,7 @@ def insight(head, checks=(), finds=(), cautions=(), nexts=()):
 class DraftTests(unittest.TestCase):
     def setUp(self):
         STORE.clear()
-        samples.load_samples()
+        samples.load_examples()
         self.d10 = next(d["id"] for d in STORE.list() if "轴径" in d["name"])
 
     def tearDown(self):

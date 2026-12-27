@@ -158,6 +158,7 @@ function fcRequest() {
 
 async function fcRun() {
   const btn = $("fcRun"), msg = $("fcMsg");
+  if (needData("fcDs", btn, msg)) return;
   busy(btn, msg, "正在计算……");
   try {
     const r = await post("/api/stats/forecast", fcRequest());
@@ -178,7 +179,7 @@ function fcInit() {
   ["fcModel", "fcSeasonal"].forEach(id => $(id).addEventListener("change", fcShow));
   $("fcRun").onclick = fcRun;
   fcShow();
-  // 首次打开时，若有示例月度数据，默认选中它
+  // 首次打开时，若已载入示例月度数据，默认选中它
   document.addEventListener("pageshown", e => {
     if (e.detail.name !== "forecast" || !e.detail.first || $("fcDs").dataset.picked) return;
     const d = DATASETS.find(x => /月度/.test(x.name));

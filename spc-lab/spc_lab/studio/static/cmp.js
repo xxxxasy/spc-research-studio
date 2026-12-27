@@ -320,6 +320,7 @@ document.addEventListener("langchange", () => { const out = $("cmpOut"); if (cmp
 
 $("cmpRun").onclick = async () => {
   const btn = $("cmpRun"), msg = $("cmpMsg"), out = $("cmpOut");
+  if ($("cmpMode").value === "labeled" && needData("cmpDs", btn, msg)) return;
   let req;
   try { req = cmpRequest(); } catch (e) { return fail(btn, msg, e); }
   busy(btn, msg, req.mode === "simulation" ? "正在校准、验证并评价各控制图，请稍候……" : "正在估计参数、校准控制限并评价……");

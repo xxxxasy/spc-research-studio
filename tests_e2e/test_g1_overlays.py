@@ -74,7 +74,7 @@ def test_shared_result_widgets(ui):
         empty.get_by_text("用内置数据试一下").first.click()
         try:
             expect(t.locator("#ccOut .figure svg").first).to_be_visible(timeout=30000)
-            row(ui, "F0084", "点“用内置数据试一下”", "用当前选中的数据画出控制图、空状态提示消失", not empty.is_visible(), "")
+            row(ui, "F0084", "点“用内置数据试一下”", "载入轴径示例并画出控制图、空状态提示消失", not empty.is_visible(), "")
         except AssertionError:
             row(ui, "F0084", "点“用内置数据试一下”", "画出控制图", False, t.locator("#ccMsg, .msg.err").all_inner_texts()[:2].__str__())
 
