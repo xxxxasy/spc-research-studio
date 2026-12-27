@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="utf-8"?><testsuites name="pytest tests"><testsuite name="pytest" errors="1" failures="1" skipped="0" tests="21" time="194.926" timestamp="2026-12-27T03:13:24.743614+00:00" hostname="runnervmee2he"><testcase classname="test_g1_home" name="test_home_opens_without_computing" time="6.221" /><testcase classname="test_g1_home" name="test_home_same_with_and_without_data" time="3.699" /><testcase classname="test_g1_home" name="test_home_slider" time="2.477" /><testcase classname="test_g1_home" name="test_home_cards_and_modules" time="48.351"><error message="failed on teardown with &quot;Failed: 检查没通过：&#10;  - [H305] 首页五个模块的顺序和名字：应为 1 数据中心 → 2 方法设计 → 3 仿真实验 → 4 案例应用 → 5 项目导出，和侧栏一致；实际 首页：['1数据中心', '2方法设计', '3仿真实验', '4案例应用', '5项目导出']；侧栏：['数据中心', '方法设计', '仿真实验', '案例应用', '项目导出', '工具箱']&#10;  - [F0085] 在“因果数据集”页刷新：应为 还在“因果数据集”页，侧栏只展开它所在的数据中心；实际 tab-causal；展开着的模块 ['data', 'method', 'sim', 'empirical', 'export']&quot;">检查没通过：
+  - [H305] 首页五个模块的顺序和名字：应为 1 数据中心 → 2 方法设计 → 3 仿真实验 → 4 案例应用 → 5 项目导出，和侧栏一致；实际 首页：['1数据中心', '2方法设计', '3仿真实验', '4案例应用', '5项目导出']；侧栏：['数据中心', '方法设计', '仿真实验', '案例应用', '项目导出', '工具箱']
+  - [F0085] 在“因果数据集”页刷新：应为 还在“因果数据集”页，侧栏只展开它所在的数据中心；实际 tab-causal；展开着的模块 ['data', 'method', 'sim', 'empirical', 'export']</error></testcase><testcase classname="test_g1_home" name="test_current_project_page" time="3.448" /><testcase classname="test_g1_home" name="test_current_project_without_data" time="2.835" /><testcase classname="test_g1_home" name="test_home_layout_widths[1440]" time="4.492" /><testcase classname="test_g1_home" name="test_home_layout_widths[1080]" time="4.415" /><testcase classname="test_g1_home" name="test_home_layout_widths[760]" time="4.517" /><testcase classname="test_g1_home" name="test_home_layout_widths[390]" time="4.380" /><testcase classname="test_g1_home" name="test_home_english" time="6.439" /><testcase classname="test_g1_home" name="test_module_guide_card" time="4.931" /><testcase classname="test_g1_global" name="test_sidebar_every_entry" time="24.600" /><testcase classname="test_g1_global" name="test_lock_button_opens_password_form[1360x852-light]" time="3.607" /><testcase classname="test_g1_global" name="test_lock_button_opens_password_form[1360x852-dark]" time="3.680" /><testcase classname="test_g1_global" name="test_lock_button_opens_password_form[1600x1000-light]" time="3.626" /><testcase classname="test_g1_global" name="test_lock_button_opens_password_form[1600x1000-dark]" time="3.699" /><testcase classname="test_g1_global" name="test_topbar_menus" time="21.755"><failure message="playwright._impl._errors.TimeoutError: Locator.click: Timeout 20000ms exceeded.&#10;Call log:&#10;  - waiting for locator(&quot;#homeTitle&quot;)&#10;    - locator resolved to &lt;h1 id=&quot;homeTitle&quot;&gt;SPC 科研控制台&lt;/h1&gt;&#10;  - attempting click action&#10;    2 × waiting for element to be visible, enabled and stable&#10;      - element is visible, enabled and stable&#10;      - scrolling into view if needed&#10;      - done scrolling&#10;      - &lt;button type=&quot;button&quot; role=&quot;menuitem&quot; id=&quot;topProjOpen&quot; title=&quot;打开以前保存的项目文件，恢复数据和各页设置&quot; data-zh-title=&quot;打开以前保存的项目文件，恢复数据和各页设置&quot;&gt;打开项目&lt;/button&gt; from &lt;header class=&quot;topbar&quot;&gt;…&lt;/header&gt; subtree intercepts pointer events&#10;    - retrying click action&#10;    - waiting 20ms&#10;    2 × waiting for element to be visible, enabled and stable&#10;      - element is visible, enabled and stable&#10;      - scrolling into view if needed&#10;      - done scrolling&#10;      - &lt;button type=&quot;button&quot; role=&quot;menuitem&quot; id=&quot;topProjOpen&quot; title=&quot;打开以前保存的项目文件，恢复数据和各页设置&quot; data-zh-title=&quot;打开以前保存的项目文件，恢复数据和各页设置&quot;&gt;打开项目&lt;/button&gt; from &lt;header class=&quot;topbar&quot;&gt;…&lt;/header&gt; subtree intercepts pointer events&#10;    - retrying click action&#10;      - waiting 100ms&#10;    38 × waiting for element to be visible, enabled and stable&#10;       - element is visible, enabled and stable&#10;       - scrolling into view if needed&#10;       - done scrolling&#10;       - &lt;button type=&quot;button&quot; role=&quot;menuitem&quot; id=&quot;topProjOpen&quot; title=&quot;打开以前保存的项目文件，恢复数据和各页设置&quot; data-zh-title=&quot;打开以前保存的项目文件，恢复数据和各页设置&quot;&gt;打开项目&lt;/button&gt; from &lt;header class=&quot;topbar&quot;&gt;…&lt;/header&gt; subtree intercepts pointer events&#10;     - retrying click action&#10;       - waiting 500ms">ui = &lt;conftest.Ui object at 0x7f6ad4c882c0&gt;
+
+    def test_topbar_menus(ui):
+        """顶栏：项目文件菜单（保存 / 打开 / 项目导出页）、帮助菜单（使用指南 / 新手引导 / 分步教程 / 检查更新 / 隐私与联网）、推荐下一步"""
+        page = ui.page
+        pm, pb = page.locator("#projMenu"), page.locator("#projMenuBtn")
+        pb.click()
+        row(ui, "F0034", "点“项目文件”", "弹出菜单（保存项目 / 打开项目 / 项目导出页…），按钮 aria-expanded=true",
+            pm.is_visible() and pb.get_attribute("aria-expanded") == "true", f"菜单可见={pm.is_visible()}，aria-expanded={pb.get_attribute('aria-expanded')}")
+        shot = ui.shot("项目文件菜单")
+        menu_box, btn_box = pm.bounding_box(), pb.bounding_box()
+        if menu_box and btn_box:
+            right_in = menu_box["x"] + menu_box["width"] &lt;= page.viewport_size["width"] + 1
+            near = abs(menu_box["y"] - (btn_box["y"] + btn_box["height"])) &lt; 24
+            row(ui, "H312", "“项目文件”菜单的位置", "贴在按钮下面、不伸出窗口右边", right_in and near, f"菜单 {menu_box}，按钮 {btn_box}", shot)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
+        row(ui, "F0034", "菜单打开时按 Esc", "菜单收起", not pm.is_visible(), f"可见={pm.is_visible()}")
+        pb.click()
+&gt;       page.locator("#homeTitle").click()
+
+tests_e2e/test_g1_global.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/sync_api/_generated.py:11227: in click
+    self._sync(
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = &lt;playwright._impl.utils.zones.Zone object at 0x7f6ad4c45460&gt;
+func = &lt;function ChannelOwner._wrap_api_call.&lt;locals&gt;.finish.&lt;locals&gt;.&lt;lambda&gt; at 0x7f6ad48a2b60&gt;
+
+    async def run_async(self, func: Callable[[], Awaitable[R]]) -&gt; R:
+        # Python: run() of an async function. The coroutine runs when it is awaited,
+        # so the zone must be current while it is awaited, not while it is created.
+        token = _async_local_storage.set(self)
+        try:
+&gt;           return await func()
+                   ^^^^^^^^^^^^
+E           playwright._impl._errors.TimeoutError: Locator.click: Timeout 20000ms exceeded.
+E           Call log:
+E             - waiting for locator("#homeTitle")
+E               - locator resolved to &lt;h1 id="homeTitle"&gt;SPC 科研控制台&lt;/h1&gt;
+E             - attempting click action
+E               2 × waiting for element to be visible, enabled and stable
+E                 - element is visible, enabled and stable
+E                 - scrolling into view if needed
+E                 - done scrolling
+E                 - &lt;button type="button" role="menuitem" id="topProjOpen" title="打开以前保存的项目文件，恢复数据和各页设置" data-zh-title="打开以前保存的项目文件，恢复数据和各页设置"&gt;打开项目&lt;/button&gt; from &lt;header class="topbar"&gt;…&lt;/header&gt; subtree intercepts pointer events
+E               - retrying click action
+E               - waiting 20ms
+E               2 × waiting for element to be visible, enabled and stable
+E                 - element is visible, enabled and stable
+E                 - scrolling into view if needed
+E                 - done scrolling
+E                 - &lt;button type="button" role="menuitem" id="topProjOpen" title="打开以前保存的项目文件，恢复数据和各页设置" data-zh-title="打开以前保存的项目文件，恢复数据和各页设置"&gt;打开项目&lt;/button&gt; from &lt;header class="topbar"&gt;…&lt;/header&gt; subtree intercepts pointer events
+E               - retrying click action
+E                 - waiting 100ms
+E               38 × waiting for element to be visible, enabled and stable
+E                  - element is visible, enabled and stable
+E                  - scrolling into view if needed
+E                  - done scrolling
+E                  - &lt;button type="button" role="menuitem" id="topProjOpen" title="打开以前保存的项目文件，恢复数据和各页设置" data-zh-title="打开以前保存的项目文件，恢复数据和各页设置"&gt;打开项目&lt;/button&gt; from &lt;header class="topbar"&gt;…&lt;/header&gt; subtree intercepts pointer events
+E                - retrying click action
+E                  - waiting 500ms
+
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: TimeoutError</failure></testcase><testcase classname="test_g1_global" name="test_palette_theme_keys" time="5.131" /><testcase classname="test_g1_global" name="test_first_run_tour_and_update_ask" time="27.343" /><testcase classname="test_g1_global" name="test_language_switch_global" time="4.866" /></testsuite></testsuites>

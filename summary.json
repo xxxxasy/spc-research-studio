@@ -1,0 +1,400 @@
+{
+ "meta": {
+  "run_number": "193",
+  "run_id": "52049054657",
+  "sha": "5b39dcb4fe3d442c0e1a177324ec570223c160a0",
+  "ref": "claude/acceptance-home-g1x",
+  "finished": "2026-12-27 03:16:39 UTC",
+  "totals": {
+   "通过": 19,
+   "有问题": 2,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_g1_home.py::test_home_opens_without_computing",
+   "title": "打开首页：不请求任何计算（/api/compare、/api/stats/chart），内容齐全；侧栏模块全部收起",
+   "status": "通过",
+   "duration_s": 6.23,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:37467/favicon.ico:0",
+     "url": "http://127.0.0.1:37467/"
+    }
+   ],
+   "screenshots": [
+    "test_home_opens_without_computing--01-首页.png",
+    "test_home_opens_without_computing--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_same_with_and_without_data",
+   "title": "首页有没有数据都一样；没有数据时点“先用示例画一张图”：载入轴径这份示例，打开质量控制图页并画出图",
+   "status": "通过",
+   "duration_s": 3.69,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_same_with_and_without_data--01-首页-没有数据.png",
+    "test_home_same_with_and_without_data--02-示例控制图.png",
+    "test_home_same_with_and_without_data--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_slider",
+   "title": "首页示意图的滑杆：拖动后文字和图一起变，数值和独立算出来的一致",
+   "status": "通过",
+   "duration_s": 2.48,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_slider--01-示意图-偏移0.png",
+    "test_home_slider--02-示意图-偏移3.png",
+    "test_home_slider--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_cards_and_modules",
+   "title": "首页：全部功能卡片、五个模块、两个起点按钮；其余页面从侧栏进；左上角标题和品牌标志都能回到首页",
+   "status": "有问题",
+   "duration_s": 48.35,
+   "errors": [
+    "[teardown] 检查没通过：\n  - [H305] 首页五个模块的顺序和名字：应为 1 数据中心 → 2 方法设计 → 3 仿真实验 → 4 案例应用 → 5 项目导出，和侧栏一致；实际 首页：['1数据中心', '2方法设计', '3仿真实验', '4案例应用', '5项目导出']；侧栏：['数据中心', '方法设计', '仿真实验', '案例应用', '项目导出', '工具箱']\n  - [F0085] 在“因果数据集”页刷新：应为 还在“因果数据集”页，侧栏只展开它所在的数据中心；实际 tab-causal；展开着的模块 ['data', 'method', 'sim', 'empirical', 'export']"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_cards_and_modules--01-全部功能展开.png",
+    "test_home_cards_and_modules--02-卡片-正态性检验.png",
+    "test_home_cards_and_modules--03-卡片-经典质量控制图.png",
+    "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+    "test_home_cards_and_modules--05-导入我的数据.png",
+    "test_home_cards_and_modules--06-结束.png"
+   ],
+   "checks": [
+    "[H305] 首页五个模块的顺序和名字：应为 1 数据中心 → 2 方法设计 → 3 仿真实验 → 4 案例应用 → 5 项目导出，和侧栏一致；实际 首页：['1数据中心', '2方法设计', '3仿真实验', '4案例应用', '5项目导出']；侧栏：['数据中心', '方法设计', '仿真实验', '案例应用', '项目导出', '工具箱']",
+    "[F0085] 在“因果数据集”页刷新：应为 还在“因果数据集”页，侧栏只展开它所在的数据中心；实际 tab-causal；展开着的模块 ['data', 'method', 'sim', 'empirical', 'export']"
+   ],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_current_project_page",
+   "title": "当前项目：每份数据一张控制图（最多 4 张），图上的“打开”去质量控制图页；最近打开的页面；打开这一页时才画图",
+   "status": "通过",
+   "duration_s": 3.45,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_current_project_page--01-当前项目.png",
+    "test_current_project_page--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_current_project_without_data",
+   "title": "没有数据时的当前项目：一句话和两个按钮；点“载入示例数据”后就地画出控制图",
+   "status": "通过",
+   "duration_s": 2.83,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_current_project_without_data--01-当前项目-没有数据.png",
+    "test_current_project_without_data--02-当前项目-载入示例后.png",
+    "test_current_project_without_data--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_layout_widths[1440]",
+   "title": "首页和当前项目在 1440 / 1080 / 760 / 390 像素宽时：不横向溢出；宽屏五个模块并排，窄窗口一行一个；顶栏按钮不伸出窗口、不重叠",
+   "status": "通过",
+   "duration_s": 4.5,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_layout_widths_1440_--01-首页-1440.png",
+    "test_home_layout_widths_1440_--02-当前项目-1440.png",
+    "test_home_layout_widths_1440_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_layout_widths[1080]",
+   "title": "首页和当前项目在 1440 / 1080 / 760 / 390 像素宽时：不横向溢出；宽屏五个模块并排，窄窗口一行一个；顶栏按钮不伸出窗口、不重叠",
+   "status": "通过",
+   "duration_s": 4.42,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_layout_widths_1080_--01-首页-1080.png",
+    "test_home_layout_widths_1080_--02-当前项目-1080.png",
+    "test_home_layout_widths_1080_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_layout_widths[760]",
+   "title": "首页和当前项目在 1440 / 1080 / 760 / 390 像素宽时：不横向溢出；宽屏五个模块并排，窄窗口一行一个；顶栏按钮不伸出窗口、不重叠",
+   "status": "通过",
+   "duration_s": 4.52,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_layout_widths_760_--01-首页-760.png",
+    "test_home_layout_widths_760_--02-当前项目-760.png",
+    "test_home_layout_widths_760_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_layout_widths[390]",
+   "title": "首页和当前项目在 1440 / 1080 / 760 / 390 像素宽时：不横向溢出；宽屏五个模块并排，窄窗口一行一个；顶栏按钮不伸出窗口、不重叠",
+   "status": "通过",
+   "duration_s": 4.38,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_layout_widths_390_--01-首页-390.png",
+    "test_home_layout_widths_390_--02-当前项目-390.png",
+    "test_home_layout_widths_390_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_home_english",
+   "title": "英文界面：首页、当前项目、侧栏的文字都是英文；卡片照样能跳到对应页面；切回中文后恢复",
+   "status": "通过",
+   "duration_s": 6.44,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_home_english--01-首页-英文.png",
+    "test_home_english--02-侧栏-英文.png",
+    "test_home_english--03-当前项目-英文.png",
+    "test_home_english--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_home.py::test_module_guide_card",
+   "title": "H002：第一次打开数据页的“数据中心模块入门”卡片：不盖住第一个面板的标题和折叠箭头，能翻页、关闭、不再提示",
+   "status": "通过",
+   "duration_s": 4.93,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_sidebar_every_entry",
+   "title": "侧栏每个入口逐个点：打开对应页面、顶栏写对页面名、入口标成“当前页”；模块默认收起，能展开收起并记住；跳到正文",
+   "status": "通过",
+   "duration_s": 24.59,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_sidebar_every_entry--01-侧栏-刚打开.png",
+    "test_sidebar_every_entry--02-侧栏-最后一页.png",
+    "test_sidebar_every_entry--03-侧栏-记住点开的.png",
+    "test_sidebar_every_entry--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "H320 现状：侧栏工具和帮助菜单里的帮助类入口：['一键流程', 'AI 助手', '研究笔记本', '我的偏好', '教程', '使用指南', '使用指南', '重新看新手引导', '分步教程', '隐私与联网', '检查更新']"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_lock_button_opens_password_form[1360x852-light]",
+   "title": "左下角“密码锁”：点了打开“我的偏好”，设置密码的表单整块在窗口里、没被挡住（两种窗口大小 × 深浅色）",
+   "status": "通过",
+   "duration_s": 3.6,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_lock_button_opens_password_form_1360x852-light_--01-密码锁按钮.png",
+    "test_lock_button_opens_password_form_1360x852-light_--02-密码锁设置-1360-light.png",
+    "test_lock_button_opens_password_form_1360x852-light_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_lock_button_opens_password_form[1360x852-dark]",
+   "title": "左下角“密码锁”：点了打开“我的偏好”，设置密码的表单整块在窗口里、没被挡住（两种窗口大小 × 深浅色）",
+   "status": "通过",
+   "duration_s": 3.69,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_lock_button_opens_password_form_1360x852-dark_--01-密码锁按钮.png",
+    "test_lock_button_opens_password_form_1360x852-dark_--02-密码锁设置-1360-dark.png",
+    "test_lock_button_opens_password_form_1360x852-dark_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_lock_button_opens_password_form[1600x1000-light]",
+   "title": "左下角“密码锁”：点了打开“我的偏好”，设置密码的表单整块在窗口里、没被挡住（两种窗口大小 × 深浅色）",
+   "status": "通过",
+   "duration_s": 3.63,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_lock_button_opens_password_form_1600x1000-light_--01-密码锁按钮.png",
+    "test_lock_button_opens_password_form_1600x1000-light_--02-密码锁设置-1600-light.png",
+    "test_lock_button_opens_password_form_1600x1000-light_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_lock_button_opens_password_form[1600x1000-dark]",
+   "title": "左下角“密码锁”：点了打开“我的偏好”，设置密码的表单整块在窗口里、没被挡住（两种窗口大小 × 深浅色）",
+   "status": "通过",
+   "duration_s": 3.69,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_lock_button_opens_password_form_1600x1000-dark_--01-密码锁按钮.png",
+    "test_lock_button_opens_password_form_1600x1000-dark_--02-密码锁设置-1600-dark.png",
+    "test_lock_button_opens_password_form_1600x1000-dark_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_topbar_menus",
+   "title": "顶栏：项目文件菜单（保存 / 打开 / 项目导出页）、帮助菜单（使用指南 / 新手引导 / 分步教程 / 检查更新 / 隐私与联网）、推荐下一步",
+   "status": "有问题",
+   "duration_s": 21.75,
+   "errors": [
+    "[call] ui = <conftest.Ui object at 0x7f6ad4c882c0>\n\n    def test_topbar_menus(ui):\n        \"\"\"顶栏：项目文件菜单（保存 / 打开 / 项目导出页）、帮助菜单（使用指南 / 新手引导 / 分步教程 / 检查更新 / 隐私与联网）、推荐下一步\"\"\"\n        page = ui.page\n        pm, pb = page.locator(\"#projMenu\"), page.locator(\"#projMenuBtn\")\n        pb.click()\n        row(ui, \"F0034\", \"点“项目文件”\", \"弹出菜单（保存项目 / 打开项目 / 项目导出页…），按钮 aria-expanded=true\",\n            pm.is_visible() and pb.get_attribute(\"aria-expanded\") == \"true\", f\"菜单可见={pm.is_visible()}，aria-expanded={pb.get_attribute('aria-expanded')}\")\n        shot = ui.shot(\"项目文件菜单\")\n        menu_box, btn_box = pm.bounding_box(), pb.bounding_box()\n        if menu_box and btn_box:\n            right_in = menu_box[\"x\"] + menu_box[\"width\"] <= page.viewport_size[\"width\"] + 1\n            near = abs(menu_box[\"y\"] - (btn_box[\"y\"] + btn_box[\"height\"])) < 24\n            row(ui, \"H312\", \"“项目文件”菜单的位置\", \"贴在按钮下面、不伸出窗口右边\", right_in and near, f\"菜单 {menu_box}，按钮 {btn_box}\", shot)\n        page.keyboard.press(\"Escape\")\n        page.wait_for_timeout(200)\n        row(ui, \"F0034\", \"菜单打开时按 Esc\", \"菜单收起\", not pm.is_visible(), f\"可见={pm.is_visible()}\")\n        pb.click()\n>       page.locator(\"#homeTitle\").click()\n\ntests_e2e/test_g1_global.py:177: \n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/sync_api/_generated.py:11227: in click\n    self._sync(\n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/locator.py:224: in click\n    return await self._frame.click(\n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/frame.py:575: in click\n    return await self._channel.click(\n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish\n    raise e from None\n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish\n    result = await zone.run_async(lambda: awaitable)\n             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ \n\nself = <playwright._impl.utils.zones.Zone object at 0x7f6ad4c45460>\nfunc = <function ChannelOwner._wrap_api_call.<locals>.finish.<locals>.<lambda> at 0x7f6ad48a2b60>\n\n    async def run_async(self, func: Callable[[], Awaitable[R]]) -> R:\n        # Python: run() of an async function. The coroutine runs when it is awaited,\n        # so the zone must be current while it is awaited, not while it is created.\n        token = _async_local_storage.set(self)\n        try:\n>           return await func()\n                   ^^^^^^^^^^^^\nE           playwright._impl._errors.TimeoutError: Locator.click: Timeout 20000ms exceeded.\nE           Call log:\nE             - waiting for locator(\"#homeTitle\")\nE               - locator resolved to <h1 id=\"homeTitle\">SPC 科研控制台</h1>\nE             - attempting click action\nE               2 × waiting for element to be visible, enabled and stable\nE                 - element is visible, enabled and stable\nE                 - scrolling into view if needed\nE                 - done scrolling\nE                 - <button type=\"button\" role=\"menuitem\" id=\"topProjOpen\" title=\"打开以前保存的项目文件，恢复数据和各页设置\" data-zh-title=\"打开以前保存的项目文件，恢复数据和各页设置\">打开项目</button> from <header class=\"topbar\">…</header> subtree intercepts pointer events\nE               - retrying click action\nE               - waiting 20ms\nE               2 × waiting for element to be visible, enabled and stable\nE                 - element is visible, enabled and stable\nE                 - scrolling into view if needed\nE                 - done scrolling\nE                 - <button type=\"button\" role=\"menuitem\" id=\"topProjOpen\" title=\"打开以前保存的项目文件，恢复数据和各页设置\" data-zh-title=\"打开以前保存的项目文件，恢复数据和各页设置\">打开项目</button> from <header class=\"topbar\">…</header> subtree intercepts pointer events\nE               - retrying click action\nE                 - waiting 100ms\nE               38 × waiting for element to be visible, enabled and stable\nE                  - element is visible, enabled and stable\nE                  - scrolling into view if needed\nE                  - done scrolling\nE                  - <button type=\"button\" role=\"menuitem\" id=\"topProjOpen\" title=\"打开以前保存的项目文件，恢复数据和各页设置\" data-zh-title=\"打开以前保存的项目文件，恢复数据和各页设置\">打开项目</button> from <header class=\"topbar\">…</header> subtree intercepts pointer events\nE                - retrying click action\nE                  - waiting 500ms\n\n/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: TimeoutError"
+   ],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_topbar_menus--01-项目文件菜单.png",
+    "test_topbar_menus--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_palette_theme_keys",
+   "title": "命令面板（按钮和 Ctrl+K）：搜页面、数据集、操作，回车打开；快捷键清单 ?；深色 / 浅色；分析记录按钮",
+   "status": "通过",
+   "duration_s": 5.13,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_palette_theme_keys--01-深色.png",
+    "test_palette_theme_keys--02-快捷键清单.png",
+    "test_palette_theme_keys--03-分析记录-空.png",
+    "test_palette_theme_keys--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_first_run_tour_and_update_ask",
+   "title": "全新安装第一次打开：新手引导自动出现、和“要自动检查更新吗？”不互相盖住；引导逐步走完；选“自动检查”；帮助 → 重新看新手引导、跳过",
+   "status": "通过",
+   "duration_s": 27.34,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_global.py::test_language_switch_global",
+   "title": "语言切换：英文界面的顶栏菜单、命令面板、浮层文字；切回中文后各页都回中文；刷新保持",
+   "status": "通过",
+   "duration_s": 4.86,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_language_switch_global--01-英文-帮助菜单.png",
+    "test_language_switch_global--02-英文-命令面板.png",
+    "test_language_switch_global--03-英文-快捷键.png",
+    "test_language_switch_global--04-英文-隐私.png",
+    "test_language_switch_global--05-英文-检查更新.png",
+    "test_language_switch_global--06-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}

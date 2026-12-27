@@ -1,0 +1,165 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 21 items
+
+tests_e2e/test_g1_home.py::test_home_opens_without_computing PASSED      [  4%]
+tests_e2e/test_g1_home.py::test_home_same_with_and_without_data PASSED   [  9%]
+tests_e2e/test_g1_home.py::test_home_slider PASSED                       [ 14%]
+tests_e2e/test_g1_home.py::test_home_cards_and_modules PASSED            [ 19%]
+tests_e2e/test_g1_home.py::test_home_cards_and_modules ERROR             [ 19%]
+tests_e2e/test_g1_home.py::test_current_project_page PASSED              [ 23%]
+tests_e2e/test_g1_home.py::test_current_project_without_data PASSED      [ 28%]
+tests_e2e/test_g1_home.py::test_home_layout_widths[1440] PASSED          [ 33%]
+tests_e2e/test_g1_home.py::test_home_layout_widths[1080] PASSED          [ 38%]
+tests_e2e/test_g1_home.py::test_home_layout_widths[760] PASSED           [ 42%]
+tests_e2e/test_g1_home.py::test_home_layout_widths[390] PASSED           [ 47%]
+tests_e2e/test_g1_home.py::test_home_english PASSED                      [ 52%]
+tests_e2e/test_g1_home.py::test_module_guide_card PASSED                 [ 57%]
+tests_e2e/test_g1_global.py::test_sidebar_every_entry PASSED             [ 61%]
+tests_e2e/test_g1_global.py::test_lock_button_opens_password_form[1360x852-light] PASSED [ 66%]
+tests_e2e/test_g1_global.py::test_lock_button_opens_password_form[1360x852-dark] PASSED [ 71%]
+tests_e2e/test_g1_global.py::test_lock_button_opens_password_form[1600x1000-light] PASSED [ 76%]
+tests_e2e/test_g1_global.py::test_lock_button_opens_password_form[1600x1000-dark] PASSED [ 80%]
+tests_e2e/test_g1_global.py::test_topbar_menus FAILED                    [ 85%]
+tests_e2e/test_g1_global.py::test_palette_theme_keys PASSED              [ 90%]
+tests_e2e/test_g1_global.py::test_first_run_tour_and_update_ask PASSED   [ 95%]
+tests_e2e/test_g1_global.py::test_language_switch_global PASSED          [100%]
+
+==================================== ERRORS ====================================
+_______________ ERROR at teardown of test_home_cards_and_modules _______________
+检查没通过：
+  - [H305] 首页五个模块的顺序和名字：应为 1 数据中心 → 2 方法设计 → 3 仿真实验 → 4 案例应用 → 5 项目导出，和侧栏一致；实际 首页：['1数据中心', '2方法设计', '3仿真实验', '4案例应用', '5项目导出']；侧栏：['数据中心', '方法设计', '仿真实验', '案例应用', '项目导出', '工具箱']
+  - [F0085] 在“因果数据集”页刷新：应为 还在“因果数据集”页，侧栏只展开它所在的数据中心；实际 tab-causal；展开着的模块 ['data', 'method', 'sim', 'empirical', 'export']
+=================================== FAILURES ===================================
+______________________________ test_topbar_menus _______________________________
+
+ui = <conftest.Ui object at 0x7f6ad4c882c0>
+
+    def test_topbar_menus(ui):
+        """顶栏：项目文件菜单（保存 / 打开 / 项目导出页）、帮助菜单（使用指南 / 新手引导 / 分步教程 / 检查更新 / 隐私与联网）、推荐下一步"""
+        page = ui.page
+        pm, pb = page.locator("#projMenu"), page.locator("#projMenuBtn")
+        pb.click()
+        row(ui, "F0034", "点“项目文件”", "弹出菜单（保存项目 / 打开项目 / 项目导出页…），按钮 aria-expanded=true",
+            pm.is_visible() and pb.get_attribute("aria-expanded") == "true", f"菜单可见={pm.is_visible()}，aria-expanded={pb.get_attribute('aria-expanded')}")
+        shot = ui.shot("项目文件菜单")
+        menu_box, btn_box = pm.bounding_box(), pb.bounding_box()
+        if menu_box and btn_box:
+            right_in = menu_box["x"] + menu_box["width"] <= page.viewport_size["width"] + 1
+            near = abs(menu_box["y"] - (btn_box["y"] + btn_box["height"])) < 24
+            row(ui, "H312", "“项目文件”菜单的位置", "贴在按钮下面、不伸出窗口右边", right_in and near, f"菜单 {menu_box}，按钮 {btn_box}", shot)
+        page.keyboard.press("Escape")
+        page.wait_for_timeout(200)
+        row(ui, "F0034", "菜单打开时按 Esc", "菜单收起", not pm.is_visible(), f"可见={pm.is_visible()}")
+        pb.click()
+>       page.locator("#homeTitle").click()
+
+tests_e2e/test_g1_global.py:177: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/sync_api/_generated.py:11227: in click
+    self._sync(
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/locator.py:224: in click
+    return await self._frame.click(
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/frame.py:575: in click
+    return await self._channel.click(
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:394: in finish
+    raise e from None
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/channel_owner.py:353: in finish
+    result = await zone.run_async(lambda: awaitable)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+self = <playwright._impl.utils.zones.Zone object at 0x7f6ad4c45460>
+func = <function ChannelOwner._wrap_api_call.<locals>.finish.<locals>.<lambda> at 0x7f6ad48a2b60>
+
+    async def run_async(self, func: Callable[[], Awaitable[R]]) -> R:
+        # Python: run() of an async function. The coroutine runs when it is awaited,
+        # so the zone must be current while it is awaited, not while it is created.
+        token = _async_local_storage.set(self)
+        try:
+>           return await func()
+                   ^^^^^^^^^^^^
+E           playwright._impl._errors.TimeoutError: Locator.click: Timeout 20000ms exceeded.
+E           Call log:
+E             - waiting for locator("#homeTitle")
+E               - locator resolved to <h1 id="homeTitle">SPC 科研控制台</h1>
+E             - attempting click action
+E               2 × waiting for element to be visible, enabled and stable
+E                 - element is visible, enabled and stable
+E                 - scrolling into view if needed
+E                 - done scrolling
+E                 - <button type="button" role="menuitem" id="topProjOpen" title="打开以前保存的项目文件，恢复数据和各页设置" data-zh-title="打开以前保存的项目文件，恢复数据和各页设置">打开项目</button> from <header class="topbar">…</header> subtree intercepts pointer events
+E               - retrying click action
+E               - waiting 20ms
+E               2 × waiting for element to be visible, enabled and stable
+E                 - element is visible, enabled and stable
+E                 - scrolling into view if needed
+E                 - done scrolling
+E                 - <button type="button" role="menuitem" id="topProjOpen" title="打开以前保存的项目文件，恢复数据和各页设置" data-zh-title="打开以前保存的项目文件，恢复数据和各页设置">打开项目</button> from <header class="topbar">…</header> subtree intercepts pointer events
+E               - retrying click action
+E                 - waiting 100ms
+E               38 × waiting for element to be visible, enabled and stable
+E                  - element is visible, enabled and stable
+E                  - scrolling into view if needed
+E                  - done scrolling
+E                  - <button type="button" role="menuitem" id="topProjOpen" title="打开以前保存的项目文件，恢复数据和各页设置" data-zh-title="打开以前保存的项目文件，恢复数据和各页设置">打开项目</button> from <header class="topbar">…</header> subtree intercepts pointer events
+E                - retrying click action
+E                  - waiting 500ms
+
+/opt/hostedtoolcache/Python/3.12.16/x64/lib/python3.12/site-packages/playwright/_impl/utils/zones.py:58: TimeoutError
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g1_home.py::test_home_opens_without_computing
+PASSED tests_e2e/test_g1_home.py::test_home_same_with_and_without_data
+PASSED tests_e2e/test_g1_home.py::test_home_slider
+PASSED tests_e2e/test_g1_home.py::test_home_cards_and_modules
+PASSED tests_e2e/test_g1_home.py::test_current_project_page
+PASSED tests_e2e/test_g1_home.py::test_current_project_without_data
+PASSED tests_e2e/test_g1_home.py::test_home_layout_widths[1440]
+PASSED tests_e2e/test_g1_home.py::test_home_layout_widths[1080]
+PASSED tests_e2e/test_g1_home.py::test_home_layout_widths[760]
+PASSED tests_e2e/test_g1_home.py::test_home_layout_widths[390]
+PASSED tests_e2e/test_g1_home.py::test_home_english
+PASSED tests_e2e/test_g1_home.py::test_module_guide_card
+PASSED tests_e2e/test_g1_global.py::test_sidebar_every_entry
+PASSED tests_e2e/test_g1_global.py::test_lock_button_opens_password_form[1360x852-light]
+PASSED tests_e2e/test_g1_global.py::test_lock_button_opens_password_form[1360x852-dark]
+PASSED tests_e2e/test_g1_global.py::test_lock_button_opens_password_form[1600x1000-light]
+PASSED tests_e2e/test_g1_global.py::test_lock_button_opens_password_form[1600x1000-dark]
+PASSED tests_e2e/test_g1_global.py::test_palette_theme_keys
+PASSED tests_e2e/test_g1_global.py::test_first_run_tour_and_update_ask
+PASSED tests_e2e/test_g1_global.py::test_language_switch_global
+ERROR tests_e2e/test_g1_home.py::test_home_cards_and_modules - Failed: 检查没通过：
+  - [H305] 首页五个模块的顺序和名字：应为 1 数据中心 → 2 方法设计 → 3 仿真实验 → 4 案例应用 → 5 项目导出，和侧栏一致；实际 首页：['1数据中心', '2方法设计', '3仿真实验', '4案例应用', '5项目导出']；侧栏：['数据中心', '方法设计', '仿真实验', '案例应用', '项目导出', '工具箱']
+  - [F0085] 在“因果数据集”页刷新：应为 还在“因果数据集”页，侧栏只展开它所在的数据中心；实际 tab-causal；展开着的模块 ['data', 'method', 'sim', 'empirical', 'export']
+FAILED tests_e2e/test_g1_global.py::test_topbar_menus - playwright._impl._errors.TimeoutError: Locator.click: Timeout 20000ms exceeded.
+Call log:
+  - waiting for locator("#homeTitle")
+    - locator resolved to <h1 id="homeTitle">SPC 科研控制台</h1>
+  - attempting click action
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <button type="button" role="menuitem" id="topProjOpen" title="打开以前保存的项目文件，恢复数据和各页设置" data-zh-title="打开以前保存的项目文件，恢复数据和各页设置">打开项目</button> from <header class="topbar">…</header> subtree intercepts pointer events
+    - retrying click action
+    - waiting 20ms
+    2 × waiting for element to be visible, enabled and stable
+      - element is visible, enabled and stable
+      - scrolling into view if needed
+      - done scrolling
+      - <button type="button" role="menuitem" id="topProjOpen" title="打开以前保存的项目文件，恢复数据和各页设置" data-zh-title="打开以前保存的项目文件，恢复数据和各页设置">打开项目</button> from <header class="topbar">…</header> subtree intercepts pointer events
+    - retrying click action
+      - waiting 100ms
+    38 × waiting for element to be visible, enabled and stable
+       - element is visible, enabled and stable
+       - scrolling into view if needed
+       - done scrolling
+       - <button type="button" role="menuitem" id="topProjOpen" title="打开以前保存的项目文件，恢复数据和各页设置" data-zh-title="打开以前保存的项目文件，恢复数据和各页设置">打开项目</button> from <header class="topbar">…</header> subtree intercepts pointer events
+     - retrying click action
+       - waiting 500ms
+============== 1 failed, 20 passed, 1 error in 194.93s (0:03:14) ===============

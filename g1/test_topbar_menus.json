@@ -1,0 +1,47 @@
+{
+ "nodeid": "test_g1_global.py::test_topbar_menus",
+ "name": "test_topbar_menus",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0034"
+   ],
+   "step": "点“项目文件”",
+   "want": "弹出菜单（保存项目 / 打开项目 / 项目导出页…），按钮 aria-expanded=true",
+   "actual": "菜单可见=True，aria-expanded=true",
+   "status": "通过",
+   "shot": "",
+   "t": "03:15:41"
+  },
+  {
+   "ids": [
+    "H312"
+   ],
+   "step": "“项目文件”菜单的位置",
+   "want": "贴在按钮下面、不伸出窗口右边",
+   "actual": "菜单 {'x': 581.171875, 'y': 48.5, 'width': 170, 'height': 119.171875}，按钮 {'x': 661.15625, 'y': 16.5, 'width': 90.015625, 'height': 28}",
+   "status": "通过",
+   "shot": "test_topbar_menus--01-项目文件菜单.png",
+   "t": "03:15:41"
+  },
+  {
+   "ids": [
+    "F0034"
+   ],
+   "step": "菜单打开时按 Esc",
+   "want": "菜单收起",
+   "actual": "可见=False",
+   "status": "通过",
+   "shot": "test_topbar_menus--01-项目文件菜单.png",
+   "t": "03:15:41"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_topbar_menus--01-项目文件菜单.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}
