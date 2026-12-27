@@ -1,0 +1,1500 @@
+{
+ "runs": [
+  {
+   "label": "before",
+   "run": 1,
+   "proxy": false,
+   "window_s": 0.43,
+   "painted_s": 27.33,
+   "ready_s": 8.94,
+   "painted_frac": 0.233,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 3.7,
+    "datasets_shown_s": 3.73,
+    "idle_s": 4.2,
+    "stat_ds": "10",
+    "n_requests": 112,
+    "slowest": [
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 519.8
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 519.5
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 516.6
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 516.5
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 509.9
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 509.4
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 509.3
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 509.1
+     },
+     {
+      "url": "/static/explainers.js",
+      "method": "GET",
+      "ms": 508.2
+     },
+     {
+      "url": "/static/projectx.js",
+      "method": "GET",
+      "ms": 507.9
+     }
+    ]
+   },
+   "scenario": "空文件夹·应用程序"
+  },
+  {
+   "label": "before",
+   "run": 2,
+   "proxy": false,
+   "window_s": 2.23,
+   "painted_s": 25.42,
+   "ready_s": 1.4,
+   "painted_frac": 0.233,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 1.63,
+    "datasets_shown_s": 1.73,
+    "idle_s": 2.17,
+    "stat_ds": "10",
+    "n_requests": 112,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 495.6
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 181.7
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 180.9
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 178.1
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 177.3
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 175.6
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 172.9
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 172.3
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 170.5
+     },
+     {
+      "url": "/static/projectx.js",
+      "method": "GET",
+      "ms": 170.3
+     }
+    ]
+   },
+   "scenario": "空文件夹·应用程序"
+  },
+  {
+   "label": "before",
+   "run": 3,
+   "proxy": false,
+   "window_s": 1.73,
+   "painted_s": 24.89,
+   "ready_s": 1.21,
+   "painted_frac": 0.233,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 1.0,
+    "datasets_shown_s": 1.03,
+    "idle_s": 1.92,
+    "stat_ds": "10",
+    "n_requests": 113,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 560.9
+     },
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 488.7
+     },
+     {
+      "url": "/static/explainers.js",
+      "method": "GET",
+      "ms": 113.9
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 112.8
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 112.7
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 112.1
+     },
+     {
+      "url": "/static/profile.js",
+      "method": "GET",
+      "ms": 110.4
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 110.0
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 109.4
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 108.8
+     }
+    ]
+   },
+   "scenario": "空文件夹·应用程序"
+  },
+  {
+   "label": "before",
+   "run": 1,
+   "proxy": true,
+   "window_s": 1.94,
+   "painted_s": 24.78,
+   "ready_s": 1.17,
+   "painted_frac": 0.231,
+   "log_timing": [],
+   "proxy_requests": 12,
+   "proxy_local_requests": 0,
+   "chrome": {
+    "nav_s": 1.01,
+    "datasets_shown_s": 1.37,
+    "idle_s": 1.99,
+    "stat_ds": "10",
+    "n_requests": 113,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 474.8
+     },
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 385.1
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 186.0
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 186.0
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 185.1
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 181.2
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 180.9
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 180.9
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 178.7
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 174.6
+     }
+    ]
+   },
+   "scenario": "空文件夹·系统代理"
+  },
+  {
+   "label": "before",
+   "run": 2,
+   "proxy": true,
+   "window_s": 1.72,
+   "painted_s": 24.91,
+   "ready_s": 1.16,
+   "painted_frac": 0.233,
+   "log_timing": [],
+   "proxy_requests": 10,
+   "proxy_local_requests": 0,
+   "chrome": {
+    "nav_s": 1.36,
+    "datasets_shown_s": 1.41,
+    "idle_s": 1.9,
+    "stat_ds": "10",
+    "n_requests": 112,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 384.1
+     },
+     {
+      "url": "/api/knowledge/list",
+      "method": "POST",
+      "ms": 126.5
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 62.2
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 62.1
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 62.1
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 62.0
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 61.6
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 61.2
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 61.1
+     },
+     {
+      "url": "/static/explainers.js",
+      "method": "GET",
+      "ms": 61.1
+     }
+    ]
+   },
+   "scenario": "空文件夹·系统代理"
+  },
+  {
+   "label": "before-dmg",
+   "run": 1,
+   "proxy": false,
+   "window_s": 3.96,
+   "painted_s": 27.18,
+   "ready_s": 3.27,
+   "painted_frac": 0.231,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 2.67,
+    "datasets_shown_s": 2.69,
+    "idle_s": 3.18,
+    "stat_ds": "10",
+    "n_requests": 112,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 440.4
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 247.1
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 211.4
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 210.7
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 207.4
+     },
+     {
+      "url": "/static/projectx.js",
+      "method": "GET",
+      "ms": 207.4
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 207.3
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 207.1
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 206.8
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 206.7
+     }
+    ]
+   },
+   "scenario": "空文件夹·安装盘里"
+  },
+  {
+   "label": "before-dmg",
+   "run": 2,
+   "proxy": false,
+   "window_s": 1.56,
+   "painted_s": 24.1,
+   "ready_s": 0.99,
+   "painted_frac": 0.233,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 0.95,
+    "datasets_shown_s": 1.03,
+    "idle_s": 1.73,
+    "stat_ds": "10",
+    "n_requests": 113,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 387.8
+     },
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 255.4
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 112.1
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 110.6
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 109.7
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 104.9
+     },
+     {
+      "url": "/api/knowledge/list",
+      "method": "POST",
+      "ms": 104.7
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 104.5
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 101.1
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 99.3
+     }
+    ]
+   },
+   "scenario": "空文件夹·安装盘里"
+  },
+  {
+   "label": "before",
+   "run": 1,
+   "proxy": false,
+   "window_s": 4.33,
+   "painted_s": 27.37,
+   "ready_s": 3.99,
+   "painted_frac": 0.247,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 1.31,
+    "datasets_shown_s": 1.34,
+    "idle_s": 1.87,
+    "stat_ds": "27",
+    "n_requests": 114,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 386.3
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 151.4
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 151.4
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 151.4
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 151.2
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 151.1
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 150.5
+     },
+     {
+      "url": "/static/explainers.js",
+      "method": "GET",
+      "ms": 147.2
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 147.2
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 146.9
+     }
+    ]
+   },
+   "scenario": "很多已保存数据·应用程序"
+  },
+  {
+   "label": "before",
+   "run": 2,
+   "proxy": false,
+   "window_s": 2.89,
+   "painted_s": 24.41,
+   "ready_s": 2.56,
+   "painted_frac": 0.248,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 1.42,
+    "datasets_shown_s": 1.46,
+    "idle_s": 1.98,
+    "stat_ds": "27",
+    "n_requests": 114,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 420.7
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 193.7
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 192.8
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 191.5
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 191.4
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 191.2
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 189.7
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 188.1
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 186.1
+     },
+     {
+      "url": "/static/projectx.js",
+      "method": "GET",
+      "ms": 182.5
+     }
+    ]
+   },
+   "scenario": "很多已保存数据·应用程序"
+  },
+  {
+   "label": "after",
+   "run": 1,
+   "proxy": false,
+   "window_s": 1.99,
+   "painted_s": 5.72,
+   "ready_s": 1.3,
+   "painted_frac": 0.233,
+   "log_timing": [
+    "2026-12-27 03:37:17,636 INFO spc_desktop 启动计时 读完配置、写好日志：启动后 0.43 秒",
+    "2026-12-27 03:37:17,640 INFO spc_desktop 启动计时 查过有没有已在运行的控制台：启动后 0.43 秒",
+    "2026-12-27 03:37:17,640 INFO spc_desktop 启动计时 载入程序模块：启动后 0.43 秒",
+    "2026-12-27 03:37:17,641 INFO spc_desktop 启动计时 端口就绪：启动后 0.43 秒",
+    "2026-12-27 03:37:17,641 INFO spc_lab.startup 启动计时 我的数据集：0.00 秒（放回 0 份）",
+    "2026-12-27 03:37:17,642 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）",
+    "2026-12-27 03:37:17,643 INFO spc_desktop 启动计时 本机服务开始应答：启动后 0.43 秒",
+    "2026-12-27 03:37:17,645 INFO spc_lab.startup 启动计时 本机插件：0.00 秒（0 个）",
+    "2026-12-27 03:37:17,927 INFO spc_lab.startup 启动计时 示例数据：0.28 秒（10 份）",
+    "2026-12-27 03:37:17,927 INFO spc_lab.startup 启动计时 后台载入全部完成：0.29 秒",
+    "2026-12-27 03:37:18,002 INFO spc_desktop 启动计时 开始建窗口：启动后 0.79 秒",
+    "2026-12-27 03:37:18,258 INFO spc_desktop 启动计时 窗口出现：启动后 1.05 秒",
+    "2026-12-27 03:37:20,737 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 3.53 秒",
+    "2026-12-27 03:37:20,754 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.64 秒，脚本全部运行 0.64 秒；载入 73 个文件，最慢的：boot.js 127 毫秒、analysislog.js 126 毫秒、ux.js 125 毫秒、guide.js 124 毫秒、datapreview.js 124 毫秒"
+   ],
+   "chrome": {
+    "nav_s": 0.91,
+    "datasets_shown_s": 0.99,
+    "idle_s": null,
+    "stat_ds": "10",
+    "n_requests": 116,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 483.1
+     },
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 278.1
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 165.7
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 163.8
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 161.1
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 160.3
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 157.9
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 156.9
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 152.4
+     },
+     {
+      "url": "/static/projectx.js",
+      "method": "GET",
+      "ms": 115.3
+     }
+    ]
+   },
+   "scenario": "空文件夹·应用程序"
+  },
+  {
+   "label": "after",
+   "run": 2,
+   "proxy": false,
+   "window_s": 1.49,
+   "painted_s": 5.67,
+   "ready_s": 0.78,
+   "painted_frac": 0.233,
+   "log_timing": [
+    "03:38:31,206 INFO spc_lab.startup 启动计时 后台载入全部完成：0.24 秒",
+    "2026-12-27 03:38:31,286 INFO spc_desktop 启动计时 开始建窗口：启动后 0.63 秒",
+    "2026-12-27 03:38:31,597 INFO spc_desktop 启动计时 窗口出现：启动后 0.94 秒",
+    "2026-12-27 03:38:34,258 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 3.60 秒",
+    "2026-12-27 03:38:34,302 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.67 秒，脚本全部运行 0.67 秒；载入 73 个文件，最慢的：ux.js 139 毫秒、boot.js 139 毫秒、analysislog.js 138 毫秒、datapreview.js 137 毫秒、privacy.js 134 毫秒"
+   ],
+   "chrome": {
+    "nav_s": 0.96,
+    "datasets_shown_s": 0.99,
+    "idle_s": null,
+    "stat_ds": "10",
+    "n_requests": 116,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 398.0
+     },
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 252.2
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 110.7
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 110.3
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 105.0
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 102.8
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 99.1
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 98.8
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 98.6
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 97.2
+     }
+    ]
+   },
+   "scenario": "空文件夹·应用程序"
+  },
+  {
+   "label": "after",
+   "run": 3,
+   "proxy": false,
+   "window_s": 1.36,
+   "painted_s": 5.24,
+   "ready_s": 0.79,
+   "painted_frac": 0.233,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 1.46,
+    "datasets_shown_s": 1.51,
+    "idle_s": null,
+    "stat_ds": "10",
+    "n_requests": 115,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 347.0
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 256.4
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 233.6
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 233.0
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 224.4
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 221.3
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 187.4
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 184.3
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 181.0
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 177.7
+     }
+    ]
+   },
+   "scenario": "空文件夹·应用程序"
+  },
+  {
+   "label": "after",
+   "run": 1,
+   "proxy": true,
+   "window_s": 1.75,
+   "painted_s": 5.78,
+   "ready_s": 0.92,
+   "painted_frac": 0.231,
+   "log_timing": [],
+   "proxy_requests": 0,
+   "proxy_local_requests": 0,
+   "chrome": {
+    "nav_s": 1.37,
+    "datasets_shown_s": 1.42,
+    "idle_s": null,
+    "stat_ds": "10",
+    "n_requests": 116,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 507.4
+     },
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 219.8
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 147.6
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 147.4
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 147.0
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 145.0
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 144.9
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 144.3
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 141.7
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 140.1
+     }
+    ]
+   },
+   "scenario": "空文件夹·系统代理"
+  },
+  {
+   "label": "after",
+   "run": 2,
+   "proxy": true,
+   "window_s": 1.3,
+   "painted_s": 5.2,
+   "ready_s": 0.6,
+   "painted_frac": 0.226,
+   "log_timing": [],
+   "proxy_requests": 0,
+   "proxy_local_requests": 0,
+   "chrome": {
+    "nav_s": 1.02,
+    "datasets_shown_s": 1.04,
+    "idle_s": null,
+    "stat_ds": "10",
+    "n_requests": 115,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 377.3
+     },
+     {
+      "url": "/api/knowledge/list",
+      "method": "POST",
+      "ms": 149.0
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 114.0
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 114.0
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 111.2
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 108.7
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 106.8
+     },
+     {
+      "url": "/api/faults",
+      "method": "GET",
+      "ms": 106.5
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 105.6
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 101.2
+     }
+    ]
+   },
+   "scenario": "空文件夹·系统代理"
+  },
+  {
+   "label": "after-dmg",
+   "run": 1,
+   "proxy": false,
+   "window_s": 3.57,
+   "painted_s": 7.73,
+   "ready_s": 2.68,
+   "painted_frac": 0.231,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 0.92,
+    "datasets_shown_s": 0.99,
+    "idle_s": null,
+    "stat_ds": "10",
+    "n_requests": 116,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 363.3
+     },
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 249.4
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 131.8
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 130.6
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 130.2
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 130.2
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 127.7
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 123.6
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 121.3
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 121.2
+     }
+    ]
+   },
+   "scenario": "空文件夹·安装盘里"
+  },
+  {
+   "label": "after-dmg",
+   "run": 2,
+   "proxy": false,
+   "window_s": 1.57,
+   "painted_s": 5.75,
+   "ready_s": 0.96,
+   "painted_frac": 0.233,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 1.0,
+    "datasets_shown_s": 1.04,
+    "idle_s": null,
+    "stat_ds": "10",
+    "n_requests": 116,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 448.4
+     },
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 308.5
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 198.1
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 197.9
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 193.9
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 191.9
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 191.8
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 191.0
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 190.3
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 189.8
+     }
+    ]
+   },
+   "scenario": "空文件夹·安装盘里"
+  },
+  {
+   "label": "after",
+   "run": 1,
+   "proxy": false,
+   "window_s": 2.54,
+   "painted_s": 6.85,
+   "ready_s": 1.23,
+   "painted_frac": 0.248,
+   "log_timing": [
+    " spc_desktop 启动计时 本机服务开始应答：启动后 0.49 秒",
+    "2026-12-27 03:46:00,250 INFO spc_desktop 启动计时 开始建窗口：启动后 0.84 秒",
+    "2026-12-27 03:46:01,022 INFO spc_desktop 启动计时 窗口出现：启动后 1.61 秒",
+    "2026-12-27 03:46:03,277 INFO spc_lab.startup 启动计时 我的数据集：3.37 秒（放回 17 份，1 份超出内存上限留在库里）",
+    "2026-12-27 03:46:03,279 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）",
+    "2026-12-27 03:46:03,286 INFO spc_lab.startup 启动计时 本机插件：0.01 秒（0 个）",
+    "2026-12-27 03:46:03,663 INFO spc_lab.startup 启动计时 示例数据：0.38 秒（10 份）",
+    "2026-12-27 03:46:03,664 INFO spc_lab.startup 启动计时 后台载入全部完成：3.76 秒",
+    "2026-12-27 03:46:04,084 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 4.67 秒",
+    "2026-12-27 03:46:04,100 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.02 秒，页面结构好 0.8 秒，脚本全部运行 0.8 秒；载入 69 个文件，最慢的：startup.js 620 毫秒、update.js 619 毫秒、tour.js 618 毫秒、privacy.js 615 毫秒、guide.js 614 毫秒"
+   ],
+   "chrome": {
+    "nav_s": 1.36,
+    "datasets_shown_s": 1.44,
+    "idle_s": null,
+    "stat_ds": "27",
+    "n_requests": 117,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 491.7
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 206.6
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 205.1
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 203.8
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 201.0
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 199.9
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 196.7
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 192.5
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 191.2
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 189.1
+     }
+    ]
+   },
+   "scenario": "旧版用过的文件夹·应用程序"
+  },
+  {
+   "label": "after",
+   "run": 2,
+   "proxy": false,
+   "window_s": 1.54,
+   "painted_s": 4.99,
+   "ready_s": 0.87,
+   "painted_frac": 0.241,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 1.09,
+    "datasets_shown_s": 1.36,
+    "idle_s": null,
+    "stat_ds": "27",
+    "n_requests": 117,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 441.8
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 145.0
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 144.8
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 143.9
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 142.4
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 137.3
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 135.9
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 133.4
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 131.2
+     },
+     {
+      "url": "/static/projectx.js",
+      "method": "GET",
+      "ms": 130.4
+     }
+    ]
+   },
+   "scenario": "旧版用过的文件夹·应用程序"
+  },
+  {
+   "label": "after",
+   "run": 1,
+   "proxy": false,
+   "window_s": 1.74,
+   "painted_s": 5.77,
+   "ready_s": 0.85,
+   "painted_frac": 0.168,
+   "log_timing": [
+    "2026-12-27 03:48:31,807 INFO spc_desktop 启动计时 读完配置、写好日志：启动后 0.30 秒",
+    "2026-12-27 03:48:31,809 INFO spc_desktop 启动计时 查过有没有已在运行的控制台：启动后 0.30 秒",
+    "2026-12-27 03:48:31,809 INFO spc_desktop 启动计时 载入程序模块：启动后 0.30 秒",
+    "2026-12-27 03:48:31,810 INFO spc_desktop 启动计时 端口就绪：启动后 0.30 秒",
+    "2026-12-27 03:48:31,815 INFO spc_desktop 启动计时 本机服务开始应答：启动后 0.31 秒",
+    "2026-12-27 03:48:32,109 INFO spc_desktop 启动计时 开始建窗口：启动后 0.60 秒",
+    "2026-12-27 03:48:32,666 INFO spc_desktop 启动计时 窗口出现：启动后 1.16 秒",
+    "2026-12-27 03:48:34,669 INFO spc_lab.startup 启动计时 我的数据集：2.86 秒（放回 17 份，1 份超出内存上限留在库里）",
+    "2026-12-27 03:48:34,669 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）",
+    "2026-12-27 03:48:34,672 INFO spc_lab.startup 启动计时 本机插件：0.00 秒（0 个）",
+    "2026-12-27 03:48:34,895 INFO spc_lab.startup 启动计时 示例数据：0.22 秒（10 份）",
+    "2026-12-27 03:48:34,895 INFO spc_lab.startup 启动计时 后台载入全部完成：3.08 秒",
+    "2026-12-27 03:48:35,393 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.03 秒，页面结构好 0.74 秒，脚本全部运行 0.74 秒；载入 84 个文件，最慢的：boot.js 293 毫秒、ux.js 290 毫秒、analysislog.js 287 毫秒、datapreview.js 286 毫秒、startup.js 282 毫秒",
+    "2026-12-27 03:48:35,682 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 4.18 秒"
+   ],
+   "chrome": {
+    "nav_s": 0.95,
+    "datasets_shown_s": 0.99,
+    "idle_s": null,
+    "stat_ds": "27",
+    "n_requests": 117,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 394.8
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 110.0
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 109.4
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 106.9
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 106.4
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 105.6
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 104.8
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 104.8
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 102.3
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 100.5
+     }
+    ]
+   },
+   "scenario": "很多已保存数据·应用程序"
+  },
+  {
+   "label": "after",
+   "run": 2,
+   "proxy": false,
+   "window_s": 2.26,
+   "painted_s": 6.28,
+   "ready_s": 0.96,
+   "painted_frac": 0.241,
+   "log_timing": [
+    "tup 启动计时 自定义统计量：0.00 秒（0 个）",
+    "2026-12-27 03:49:48,763 INFO spc_lab.startup 启动计时 本机插件：0.01 秒（0 个）",
+    "2026-12-27 03:49:49,020 INFO spc_lab.startup 启动计时 示例数据：0.26 秒（10 份）",
+    "2026-12-27 03:49:49,020 INFO spc_lab.startup 启动计时 后台载入全部完成：3.50 秒",
+    "2026-12-27 03:49:49,626 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 4.45 秒",
+    "2026-12-27 03:49:49,629 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.06 秒，页面结构好 0.8 秒，脚本全部运行 0.79 秒；载入 74 个文件，最慢的：boot.js 412 毫秒、ux.js 411 毫秒、analysislog.js 410 毫秒、datapreview.js 410 毫秒、update.js 408 毫秒"
+   ],
+   "chrome": {
+    "nav_s": 0.82,
+    "datasets_shown_s": 0.9,
+    "idle_s": null,
+    "stat_ds": "27",
+    "n_requests": 118,
+    "slowest": [
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 668.2
+     },
+     {
+      "url": "/api/compare",
+      "method": "POST",
+      "ms": 473.0
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 133.1
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 132.7
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 132.6
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 131.2
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 129.3
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 128.2
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 127.3
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 124.0
+     }
+    ]
+   },
+   "scenario": "很多已保存数据·应用程序"
+  }
+ ],
+ "notes": [
+  "系统代理已设：<dictionary> { ExceptionsList : <array> { 0 : *.local 1 : 169.254/16 } FTPPassive : 1 HTTPEnable : 1 HTTPPort : 49176 HTTPProxy : 127.0.0.1 HTTPSEnable : 1 HTTPSPort : 49176 HTTPSProxy : 127.0.0.1 }",
+  "before：个人文件夹里放了 {'datasets': 18, 'cells': 4680000, 'methods': 0, 'errors': ['统计量1：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）', '统计量2：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）', '统计量3：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）'], 'seconds': 3.2, 'mb': 47.1}",
+  "系统代理已设：<dictionary> { ExceptionsList : <array> { 0 : *.local 1 : 169.254/16 } FTPPassive : 1 HTTPEnable : 1 HTTPPort : 49176 HTTPProxy : 127.0.0.1 HTTPSEnable : 1 HTTPSPort : 49176 HTTPSProxy : 127.0.0.1 }",
+  "after：个人文件夹里放了 {'datasets': 18, 'cells': 4680000, 'methods': 0, 'errors': ['统计量1：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）', '统计量2：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）', '统计量3：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）'], 'seconds': 3.0, 'mb': 47.1}"
+ ],
+ "populate": {
+  "before": {
+   "datasets": 18,
+   "cells": 4680000,
+   "methods": 0,
+   "errors": [
+    "统计量1：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）",
+    "统计量2：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）",
+    "统计量3：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）"
+   ],
+   "seconds": 3.2,
+   "mb": 47.1
+  },
+  "after": {
+   "datasets": 18,
+   "cells": 4680000,
+   "methods": 0,
+   "errors": [
+    "统计量1：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）",
+    "统计量2：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）",
+    "统计量3：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）"
+   ],
+   "seconds": 3.0,
+   "mb": 47.1
+  }
+ },
+ "max_seconds": 0,
+ "too_slow": []
+}

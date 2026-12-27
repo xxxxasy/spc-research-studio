@@ -1,0 +1,6 @@
+03:38:31,206 INFO spc_lab.startup 启动计时 后台载入全部完成：0.24 秒
+2026-12-27 03:38:31,285 INFO spc_desktop 已打开独立窗口；关掉窗口即退出。
+2026-12-27 03:38:31,286 INFO spc_desktop 启动计时 开始建窗口：启动后 0.63 秒
+2026-12-27 03:38:31,597 INFO spc_desktop 启动计时 窗口出现：启动后 0.94 秒
+2026-12-27 03:38:34,258 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 3.60 秒
+2026-12-27 03:38:34,302 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.67 秒，脚本全部运行 0.67 秒；载入 73 个文件，最慢的：ux.js 139 毫秒、boot.js 139 毫秒、analysislog.js 138 毫秒、datapreview.js 137 毫秒、privacy.js 134 毫秒
