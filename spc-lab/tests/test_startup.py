@@ -108,5 +108,15 @@ class DesktopStartTests(unittest.TestCase):
                 app.stop_server(httpd)
 
 
+class WindowEventTests(unittest.TestCase):
+    def test_url_check_is_not_run_in_before_load(self):
+        """pywebview 在界面主线程里同步调用 before_load 的处理函数；网址检查要用 get_current_url（等 loaded 事件），
+        挂在 before_load 上会互相等到 20 秒超时，窗口一直空白（12 月 27 日用户报的“每次打开都空白很久”）。"""
+        src = (ROOT / "desktop" / "app.py").read_text(encoding="utf-8")
+        code = "\n".join(l.split("#", 1)[0] for l in src.splitlines())
+        self.assertNotIn('"before_load"', code)
+        self.assertIn('getattr(ev, "loaded", None)', code)
+
+
 if __name__ == "__main__":
     unittest.main()
