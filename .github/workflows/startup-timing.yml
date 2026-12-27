@@ -1,0 +1,65 @@
+# Mac 上量“双击到能用”要多久（有很多已保存数据的个人文件夹；可选：系统设了网页代理）。
+# 改之前：用 inputs.before_run（默认正式版 dd560079 用的安装包，build-desktop 运行 51907769024）里的安装包；
+# 改之后：找源码和本分支相同、已经打好的安装包（build-desktop.yml），没有就跳过“改之后”。结果推到 claude/e2e-results-startup-timing。
+name: 启动用时（Mac）
+on:
+  workflow_dispatch:
+    inputs:
+      before_run: { description: "改之前的安装包所在的 build-desktop 运行编号", default: "51907769024" }
+      runs: { description: "每个安装包启动几次", default: "3" }
+  push:
+    branches: ["claude/startup-timing*"]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: startup-timing-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  timing:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-python@v6
+        with: { python-version: "3.12" }
+      - name: 工具
+        run: python -m pip install -c spc-lab/constraints.txt numpy && python -m pip install pillow playwright pyobjc-framework-Quartz
+      - name: 取安装包
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ inputs.before_run || '51907769024' }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/dmg/before" "$RUNNER_TEMP/dmg/after"
+          gh run download "$BEFORE" -R "$GITHUB_REPOSITORY" -n SPC-Console-macOS-arm64 -D "$RUNNER_TEMP/dmg/before"
+          for x in $(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/build-desktop.yml/runs?status=success&per_page=30" --jq '.workflow_runs[] | "\(.id):\(.head_sha)"'); do
+            rid=${x%%:*}; sha=${x##*:}
+            [ "$rid" = "$BEFORE" ] && continue
+            git cat-file -e "$sha^{commit}" 2>/dev/null || git fetch -q origin "$sha" 2>/dev/null || continue
+            if git diff --quiet "$sha" HEAD -- desktop spc-lab datasets docs/knowledge "docs/使用手册.md" THIRD_PARTY_NOTICES.md; then
+              if git diff --quiet "$sha" dd560079 -- desktop spc-lab; then echo "运行 $rid 的源码和改之前相同，跳过"; continue; fi
+              gh run download "$rid" -R "$GITHUB_REPOSITORY" -n SPC-Console-macOS-arm64 -D "$RUNNER_TEMP/dmg/after" && echo "改之后：运行 $rid（$sha）" && break
+            fi
+          done
+          ls -la "$RUNNER_TEMP"/dmg/*
+      - name: 量
+        run: |
+          set +e
+          A=(--dmg "before=$(ls "$RUNNER_TEMP"/dmg/before/*.dmg | head -1)")
+          AF=$(ls "$RUNNER_TEMP"/dmg/after/*.dmg 2>/dev/null | head -1)
+          [ -n "$AF" ] && A+=(--dmg "after=$AF")
+          python tests_mac/startup_timing.py "${A[@]}" --out "$RUNNER_TEMP/st" --runs "${{ inputs.runs || '3' }}" --proxy 2>&1 | tee "$RUNNER_TEMP/st-run.txt"
+          exit 0
+      - name: 推送结果
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          M="$RUNNER_TEMP/results"; rm -rf "$M"; mkdir -p "$M"
+          cp "$RUNNER_TEMP/st-run.txt" "$M/" 2>/dev/null
+          for d in summary.json screen logs; do [ -e "$RUNNER_TEMP/st/$d" ] && cp -R "$RUNNER_TEMP/st/$d" "$M/"; done
+          printf 'run %s (id %s)\nsha %s\nref %s\n' "${{ github.run_number }}" "${{ github.run_id }}" "${{ github.sha }}" "${{ github.ref_name }}" > "$M/RUN.txt"
+          cd "$M" && git init -q -b results && git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "启动用时（运行 ${{ github.run_number }}，${{ github.ref_name }} @ ${GITHUB_SHA::7}）"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/claude/e2e-results-startup-timing"

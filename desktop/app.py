@@ -61,6 +61,12 @@ except Exception:   # 控制台模块缺失时后面会给出说明，这里不�
     pass
 
 log = logging.getLogger("spc_desktop")
+T0 = time.monotonic()   # 程序开始运行（本文件被载入）的时刻：日志里“启动计时”各步都从这里算起
+
+
+def mark(what: str) -> None:
+    """日志里记一步启动用时（desktop.log 里“启动计时”开头的行），排查“打开很慢”用。"""
+    log.info("启动计时 %s：启动后 %.2f 秒", what, time.monotonic() - T0)
 
 
 # ---------------------------------------------------------------------------- 配置文件
@@ -269,7 +275,7 @@ def wait_until_ready(url: str, timeout: float = 15.0) -> bool:
 
 
 def start_server(port: Optional[int] = None, load_samples: bool = True,
-                 preferred: Optional[int] = None, launch_token: Optional[str] = None) -> Tuple[Any, threading.Thread, str]:
+                 preferred: Optional[int] = None, launch_token: Optional[str] = None, background: bool = True) -> Tuple[Any, threading.Thread, str]:
     """在后台线程启动控制台网页服务（只监听 127.0.0.1），返回 (服务对象, 线程, 地址)。不打开浏览器。
 
     port=None：依次试上次用过的端口、配置文件里的端口（preferred）、默认端口 8765，都被占用就用随机空闲端口
@@ -301,16 +307,19 @@ def start_server(port: Optional[int] = None, load_samples: bool = True,
             last_err = e
     if httpd is None:
         raise last_err or OSError("找不到可用端口")
-    if load_samples:
-        try:
-            added = studio_server.samples.load_samples()
-            if added:
-                log.info("已放入 %d 份示例数据", len(added))
-        except Exception as e:   # 示例数据失败不影响启动
-            log.warning("示例数据没有载入：%s", e)
+    mark("端口就绪")
     url = url_for(httpd.server_address[1])
     thread = threading.Thread(target=httpd.serve_forever, name="spc-console-server", daemon=True)
     thread.start()
+    if load_samples:
+        # 保存过的数据集、自定义统计量、本机插件：服务先开始应答、窗口先出来，这些在后台载入
+        # （网页上显示“正在载入你保存的数据集”，载完自动刷新；某一项出错不影响启动）。以前在这里等它们全部载完，
+        # 数据多时窗口要好几秒才出来。background=False（自检）时等载完再返回。
+        try:
+            from spc_lab.studio import startup
+            startup.run(background=background)
+        except Exception as e:   # 载入出错不影响启动
+            log.warning("保存的数据没有载入：%s", e)
     return httpd, thread, url
 
 
@@ -534,6 +543,15 @@ def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
                 e = getattr(ev, name, None)
                 if e is not None:
                     e += nav
+            seen = set()
+            for name, what in (("shown", "窗口出现"), ("loaded", "窗口里的网页载入完成")):
+                e = getattr(ev, name, None)
+                if e is not None:
+                    def once(*_a, _n=name, _w=what):
+                        if _n not in seen:
+                            seen.add(_n)
+                            mark(_w)
+                    e += once
         except Exception as e:
             log.warning("没能装上窗口地址检查：%s", e)
         if stop is not None:   # --stop 或系统要求退出时，把窗口关掉（不再问：用户已经要求退出）
@@ -552,6 +570,7 @@ def open_window(url: str, stop: Optional[threading.Event] = None) -> bool:
         storage = home_dir() / "window-storage"   # 网页里保存的设置（语言、各页参数）下次打开还在
         storage.mkdir(parents=True, exist_ok=True)
         say("已打开独立窗口；关掉窗口即退出。")
+        mark("开始建窗口")
         try:
             webview.start(private_mode=False, storage_path=str(storage), localization=guard.texts(guard.items))
         finally:
@@ -748,13 +767,16 @@ def self_test(report: Optional[str] = None) -> int:
                 step("独立窗口组件（pywebview）", True, plat or "")
             except Exception as e:
                 step("独立窗口组件（pywebview）", False, f"{type(e).__name__}: {e}")
-        httpd, thread, url = start_server(port=0, load_samples=True)
+        httpd, thread, url = start_server(port=0, load_samples=True, background=False)
         if not step("网页服务启动", wait_until_ready(url, timeout=20), url):
             return 1
         presets = _get_json(url + "api/presets")
         step("接口 /api/presets", bool(presets.get("presets")), f"{len(presets.get('presets') or [])} 个预设")
         lst = _get_json(url + "api/data/list")
-        step("接口 /api/data/list", len(lst.get("datasets") or []) >= 1, f"{len(lst.get('datasets') or [])} 份数据")
+        step("接口 /api/data/list", isinstance(lst.get("datasets"), list), f"{len(lst.get('datasets') or [])} 份数据")   # 第一次打开是空的
+        from spc_lab.studio import samples
+        samples.load_examples(only=[n for n in samples.AUTO_NAMES if "轴径" in n])
+        step("载入一份示例数据", any("轴径" in d.get("name", "") for d in _get_json(url + "api/data/list").get("datasets") or []))
         with _local_open(url + "static/common.js", timeout=10) as r:
             step("网页文件 /static/common.js", r.status == 200 and len(r.read()) > 1000)
         with _local_open(url, timeout=10) as r:
@@ -1053,14 +1075,17 @@ def main(argv: Optional[list] = None) -> int:
     want_browser = bool(cfg.get("open_browser", True))
     lang = cfg.get("language") or "zh"
 
+    mark("读完配置、写好日志")
     if not args.new and not args.server_only and args.port is None:
         running = find_running(cfg.get("port"))
+        mark("查过有没有已在运行的控制台")
         if running:
             say(f"控制台已经在运行：{running}，直接打开。")
             open_ui(running, prefer_window)
             return 0
 
     from spc_lab.studio import server as studio_server
+    mark("载入程序模块")
     token = studio_server.new_launch_token()   # 本次启动的访问令牌（SPC_LAB_NO_LAUNCH_TOKEN=1 时不用）
     try:
         httpd, thread, url = start_server(args.port, preferred=cfg.get("port"), launch_token=token)
@@ -1071,6 +1096,7 @@ def main(argv: Optional[list] = None) -> int:
         stop_server(httpd)
         alert(f"控制台启动后没有应答。详情见日志：{log_path}")
         return EXIT_ALERTED
+    mark("本机服务开始应答")
     # 先装好结束信号的处理，再写状态文件：写完状态、还没装好处理时收到 --stop，进程会直接被结束，留下过期的状态文件
     stop = threading.Event()
     shutdown = Shutdown(httpd, token)

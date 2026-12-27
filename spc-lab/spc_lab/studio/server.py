@@ -32,6 +32,7 @@ from . import (analysis, api, assistant, auth, causal_api, cc_api, compare, demo
 from . import realcases
 from . import desktop_io
 from . import update_api
+from . import startup   # 启动时在后台把保存过的数据集等放回内存（窗口先出来）
 from . import simfigs
 from . import nnarch_api
 from . import ml_api
@@ -152,6 +153,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **projectx.ROUTES,
     **structures.ROUTES,
     **update_api.ROUTES,   # 软件内更新提醒（GitHub Releases）
+    **startup.ROUTES,      # 网页把载入计时报回来，写进日志
     **realcases.ROUTES,   # 案例应用：真实数据集与一键案例分析
     **simfigs.ROUTES,   # 仿真实验的论文图数据
     **nnarch_api.ROUTES,   # 神经网络结构编辑器（方法设计）
@@ -177,6 +179,7 @@ GET_ROUTES: Dict[str, Callable[[], Dict[str, Any]]] = {
     "/api/data/catalog": samples.catalog_api,   # 数据页的公开数据集目录（网页用 GET 读；POST 也照收，见 ROUTES）
     **desktop_io.GET_ROUTES,   # 桌面版：是否在桌面程序里、兜底保存到哪个文件夹
     **privacy.GET_ROUTES,      # 隐私与联网：联网的每一个地方和发送的内容
+    **startup.GET_ROUTES,      # 启动时后台载入的进度
 }
 STATIC_TYPES = {".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8"}
 # 只提供这个文件夹里列出的静态文件（不接受任意路径）
@@ -513,7 +516,9 @@ def serve(port: int = 8765, open_browser: bool = True) -> None:
     token = new_launch_token()
     httpd = make_server(port, launch_token=token)
     real_port = httpd.server_address[1]
-    samples.load_samples()   # 只放回用户自己保存的数据集、统计量和插件；示例等用户要时才放
+    t = threading.Thread(target=httpd.serve_forever, name="spc-console-server", daemon=True)
+    t.start()                       # 先开始应答，保存过的数据集等在后台载入（网页上显示进度）
+    startup.run(background=True)
     url = launch_url(f"http://127.0.0.1:{real_port}/", token)
     save_launch_token(real_port, token)
     print(f"SPC 科研控制台已启动：{url}")
@@ -521,11 +526,13 @@ def serve(port: int = 8765, open_browser: bool = True) -> None:
         print("（网址里的 t=… 是本次启动的访问令牌，请不要发给别人。）")
     print("关闭此窗口或按 Ctrl+C 即可停止。")
     if open_browser:
-        threading.Timer(0.8, lambda: webbrowser.open(url)).start()
+        threading.Timer(0.3, lambda: webbrowser.open(url)).start()
     try:
-        httpd.serve_forever()
+        while t.is_alive():
+            t.join(0.5)
     except KeyboardInterrupt:
         pass
     finally:
+        httpd.shutdown()
         httpd.server_close()
         clear_launch_token(real_port, token)
