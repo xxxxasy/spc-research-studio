@@ -1,0 +1,6 @@
+{
+ "rows": [],
+ "errors": [
+  "JavascriptException: {'name': 'EvalError', 'message': 'Refused to evaluate a string as JavaScript because \\'unsafe-eval\\' is not an allowed source of script in the following Content Security Policy directive: \"script-src \\'self\\'\".\\n', 'line': 4, 'column': 33, 'sourceURL': 'http://127.0.0.1:18765/', 'stack': 'eval@[native code]\\nglobal code@http://127.0.0.1:18765/:4:33'}"
+ ]
+}
