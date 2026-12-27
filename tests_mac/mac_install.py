@@ -559,7 +559,7 @@ def notice_text(ui) -> str:
 def import_file(s: Step, ui, path: Path, name: str, autosave: bool) -> None:
     tru = truth(path)
     nav(ui, "数据")
-    tab(ui).get_by_role("button", name=tr(ui, "导入文件")).click()
+    tab(ui).locator("#importOpen").click()   # 数据列表是空的时，下方还有一个同名的“导入文件”（#dpEmptyImport），两个打开的是同一个导入框
     dlg = _dialog(ui)
     expect(dlg).to_be_visible()
     dlg.locator("input[type=file]").set_input_files(str(path))
