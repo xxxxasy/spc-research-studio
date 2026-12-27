@@ -41,7 +41,7 @@ def test_password_lock_set_restart_unlock(request, browser):
         page.locator("#acNew2").fill(PASSWORD)
         page.get_by_role("button", name=re.compile("^设置密码")).click()
         page.get_by_text("请保存恢复密钥（只显示这一次）").wait_for(timeout=60000)
-        key = page.locator("pre").filter(has_text=re.compile(r"\w{8,}")).first.inner_text().strip()
+        key = page.locator("pre").filter(has_text=re.compile(r"[\w-]{16,}")).last.inner_text().strip()
         ui.check(len(key) >= 16, f"恢复密钥太短或没显示：{key!r}")
         done = page.get_by_role("button", name="完成")
         ui.check(done.is_disabled(), "没勾“我已把恢复密钥保存在安全的地方”时，“完成”应不能点")
