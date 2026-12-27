@@ -80,8 +80,24 @@ def click(win, x, y):
     time.sleep(.7)
 
 
+def run_js(win, code):
+    """直接交给 WKWebView 执行（pywebview 的 evaluate_js 用 eval，页面的安全策略不允许）。"""
+    box = {}
+
+    def go(done):
+        def got(v, err):
+            box["v"], box["e"] = v, err
+            done.set()
+        native(win).webview.evaluateJavaScript_completionHandler_(code, got)
+        return "wait"
+    on_main(go)
+    if box.get("e") is not None and "unsupported type" not in str(box["e"]):
+        raise RuntimeError(str(box["e"])[:300])
+    return box.get("v")
+
+
 def js(win, code):
-    return json.loads(win.evaluate_js(f"JSON.stringify((() => {{ {code} }})())") or "null")
+    return json.loads(run_js(win, f"JSON.stringify((() => {{ {code} }})())") or "null")
 
 
 SEEN = """const vis = e => { if (!e) return null; const r = e.getBoundingClientRect(), s = getComputedStyle(e); if (!r.width || s.display === 'none') return null;
@@ -98,14 +114,14 @@ def try_menu(win, name, btn, menu, theme):
     if not r:
         rows.append({"what": name, "theme": theme, "ok": None, "why": "页面上没有这个按钮"})
         return
-    win.evaluate_js("window.__clicks = []; if (!window.__clickLog) { window.__clickLog = 1; for (const k of ['mousedown','mouseup','click']) document.addEventListener(k, e => window.__clicks.push(k + ':' + e.target.tagName + '.' + (e.target.className.baseVal ?? e.target.className) + (e.isTrusted ? '' : ':假')), true); }")
+    run_js(win, "window.__clicks = []; if (!window.__clickLog) { window.__clickLog = 1; for (const k of ['mousedown','mouseup','click']) document.addEventListener(k, e => window.__clicks.push(k + ':' + e.target.tagName + '.' + (e.target.className.baseVal ?? e.target.className) + (e.isTrusted ? '' : ':假')), true); }")
     before = js(win, f"{SEEN} return {{ page: location.hash, menu: vis(document.querySelector({json.dumps(menu)})) }};")
     click(win, r["x"], r["y"])
     after = js(win, f"{SEEN} return {{ page: location.hash, menu: vis(document.querySelector({json.dumps(menu)})), clicks: window.__clicks, expanded: (document.querySelector({json.dumps(btn)}) || document.body).getAttribute('aria-expanded') }};")
     shot(win, f"wk-{name}-{theme}")
     m = after["menu"]
     rows.append({"what": name, "theme": theme, "button": r, "before": before, "after": after, "ok": bool(m and all(m["onTop"]) and m["opacity"] == "1") or before["page"] != after["page"]})
-    win.evaluate_js("document.body.click()")
+    run_js(win, "document.body.click()")
     time.sleep(.3)
 
 
@@ -113,27 +129,27 @@ def work(win):
     try:
         win.events.loaded.wait(60)
         for _ in range(120):
-            if win.evaluate_js("!!(document.querySelector('#mainNav') && typeof goPage === 'function')"):
+            if run_js(win, "!!(document.querySelector('#mainNav') && typeof goPage === 'function')"):
                 break
             time.sleep(.5)
-        win.evaluate_js("localStorage.setItem('spc-tour-done','true'); localStorage.setItem('spc-guide-seen', JSON.stringify({data:true,method:true,sim:true,empirical:true,export:true})); location.reload()")
+        run_js(win, "localStorage.setItem('spc-tour-done','true'); localStorage.setItem('spc-guide-seen', JSON.stringify({data:true,method:true,sim:true,empirical:true,export:true})); location.reload()")
         time.sleep(6)
-        win.evaluate_js("document.querySelectorAll('.tourback, .coachwrap').forEach(e => e.remove()); [...document.querySelectorAll('.dp-modal')].forEach(e => e.classList.add('hidden'))")
+        run_js(win, "document.querySelectorAll('.tourback, .coachwrap').forEach(e => e.remove()); [...document.querySelectorAll('.dp-modal')].forEach(e => e.classList.add('hidden'))")
         for theme in ("dark", "light"):
-            win.evaluate_js(f"uxSetTheme('{theme}')")
-            win.evaluate_js("goPage('home'); 0")
+            run_js(win, f"uxSetTheme('{theme}')")
+            run_js(win, "goPage('home'); 0")
             time.sleep(1.2)
             shot(win, f"wk-home-{theme}")
             for name, btn, menu in (("lock", "#acctBtn", ".acctmenu"), ("project", "#projMenuBtn", "#projMenu"), ("help", "#helpMenuBtn", "#helpMenu"),
                                     ("tool-ai", ".uxtoolrow [data-tab=ai]", "#tab-ai"), ("tool-guide", ".uxtoolrow [data-tab=guide]", "#tab-guide")):
-                win.evaluate_js("goPage('home'); 0")
+                run_js(win, "goPage('home'); 0")
                 time.sleep(.5)
                 try:
                     try_menu(win, name, btn, menu, theme)
                 except Exception as e:   # noqa: BLE001
                     errors.append(f"{name}-{theme}: {type(e).__name__}: {e}")
             # 侧栏模块标题：点一下能展开 / 收起
-            win.evaluate_js("goPage('home'); 0")
+            run_js(win, "goPage('home'); 0")
             time.sleep(.5)
             for mod in ("sim", "export"):
                 q = f"const m = document.querySelector('.navmod[data-mod={mod}]'), b = m.querySelector('.modhead'); b.scrollIntoView({{ block: 'nearest' }}); const r = b.getBoundingClientRect(); return {{ x: r.left + 30, y: r.top + r.height / 2, closed: m.classList.contains('collapsed') }};"
