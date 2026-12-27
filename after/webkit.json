@@ -1,0 +1,387 @@
+{
+ "rows": [
+  {
+   "what": "project",
+   "theme": "dark",
+   "button": {
+    "x": 719.328125,
+    "y": 30.5,
+    "box": [
+     675,
+     17,
+     763,
+     45
+    ],
+    "hit": true,
+    "over": "BUTTON.btn-small",
+    "vh": 852,
+    "vw": 1360,
+    "side": 852
+   },
+   "before": {
+    "page": "#home",
+    "theme": "dark",
+    "menu": null
+   },
+   "after": {
+    "page": "#home",
+    "theme": "dark",
+    "menu": {
+     "box": [
+      595,
+      49,
+      765,
+      179
+     ],
+     "opacity": "1",
+     "visibility": "visible",
+     "bg": "rgb(19, 19, 19)",
+     "color": "rgb(228, 228, 228)",
+     "z": "8000",
+     "onTop": [
+      true,
+      true,
+      true
+     ],
+     "text": "保存项目\n打开项目\n项目导出页…\n"
+    },
+    "clicks": [
+     "mousedown:BUTTON.btn-small",
+     "mouseup:BUTTON.btn-small",
+     "click:BUTTON.btn-small"
+    ],
+    "expanded": "true"
+   },
+   "ok": true
+  },
+  {
+   "what": "help",
+   "theme": "dark",
+   "button": {
+    "x": 805.875,
+    "y": 30.5,
+    "box": [
+     773,
+     17,
+     838,
+     45
+    ],
+    "hit": true,
+    "over": "BUTTON.btn-small",
+    "vh": 852,
+    "vw": 1360,
+    "side": 852
+   },
+   "before": {
+    "page": "#home",
+    "theme": "dark",
+    "menu": null
+   },
+   "after": {
+    "page": "#home",
+    "theme": "dark",
+    "menu": {
+     "box": [
+      670,
+      49,
+      840,
+      259
+     ],
+     "opacity": "1",
+     "visibility": "visible",
+     "bg": "rgb(19, 19, 19)",
+     "color": "rgb(228, 228, 228)",
+     "z": "8000",
+     "onTop": [
+      true,
+      true,
+      true
+     ],
+     "text": "使用指南\n重新看新手引导\n分步教程\n隐私与联网\n检查更新\n"
+    },
+    "clicks": [
+     "mousedown:BUTTON.btn-small",
+     "mouseup:BUTTON.btn-small",
+     "click:BUTTON.btn-small"
+    ],
+    "expanded": "true"
+   },
+   "ok": true
+  },
+  {
+   "what": "theme",
+   "theme": "dark",
+   "button": {
+    "x": 115.5,
+    "y": 774,
+    "box": [
+     22,
+     759,
+     209,
+     789
+    ],
+    "hit": true,
+    "over": "BUTTON.uxtheme",
+    "vh": 852,
+    "vw": 1360,
+    "side": 852
+   },
+   "before": {
+    "page": "#home",
+    "theme": "dark",
+    "menu": null
+   },
+   "after": {
+    "page": "#home",
+    "theme": "light",
+    "menu": null,
+    "clicks": [
+     "mousedown:BUTTON.uxtheme",
+     "mouseup:BUTTON.uxtheme",
+     "click:BUTTON.uxtheme"
+    ],
+    "expanded": null
+   },
+   "ok": true
+  },
+  {
+   "what": "lock",
+   "theme": "dark",
+   "ok": true,
+   "steps": [
+    "点左下角"
+   ],
+   "after": {
+    "page": "#profile",
+    "shown": true,
+    "top": 535,
+    "bottom": 567,
+    "vh": 852,
+    "scrollY": 510,
+    "full": 1362
+   }
+  },
+  {
+   "what": "module-sim",
+   "theme": "dark",
+   "ok": true,
+   "before": {
+    "x": 52,
+    "y": 231,
+    "closed": true
+   },
+   "after": {
+    "x": 52,
+    "y": 231,
+    "closed": false
+   }
+  },
+  {
+   "what": "module-export",
+   "theme": "dark",
+   "ok": true,
+   "before": {
+    "x": 52,
+    "y": 299,
+    "closed": true
+   },
+   "after": {
+    "x": 52,
+    "y": 299,
+    "closed": false
+   }
+  },
+  {
+   "what": "project",
+   "theme": "light",
+   "button": {
+    "x": 719.328125,
+    "y": 30.5,
+    "box": [
+     675,
+     17,
+     763,
+     45
+    ],
+    "hit": true,
+    "over": "BUTTON.btn-small",
+    "vh": 852,
+    "vw": 1360,
+    "side": 852
+   },
+   "before": {
+    "page": "#home",
+    "theme": "light",
+    "menu": null
+   },
+   "after": {
+    "page": "#home",
+    "theme": "light",
+    "menu": {
+     "box": [
+      595,
+      49,
+      765,
+      179
+     ],
+     "opacity": "1",
+     "visibility": "visible",
+     "bg": "rgb(255, 255, 255)",
+     "color": "rgb(28, 28, 28)",
+     "z": "8000",
+     "onTop": [
+      true,
+      true,
+      true
+     ],
+     "text": "保存项目\n打开项目\n项目导出页…\n"
+    },
+    "clicks": [
+     "mousedown:BUTTON.btn-small",
+     "mouseup:BUTTON.btn-small",
+     "click:BUTTON.btn-small"
+    ],
+    "expanded": "true"
+   },
+   "ok": true
+  },
+  {
+   "what": "help",
+   "theme": "light",
+   "button": {
+    "x": 805.875,
+    "y": 30.5,
+    "box": [
+     773,
+     17,
+     838,
+     45
+    ],
+    "hit": true,
+    "over": "BUTTON.btn-small",
+    "vh": 852,
+    "vw": 1360,
+    "side": 852
+   },
+   "before": {
+    "page": "#home",
+    "theme": "light",
+    "menu": null
+   },
+   "after": {
+    "page": "#home",
+    "theme": "light",
+    "menu": {
+     "box": [
+      670,
+      49,
+      840,
+      259
+     ],
+     "opacity": "1",
+     "visibility": "visible",
+     "bg": "rgb(255, 255, 255)",
+     "color": "rgb(28, 28, 28)",
+     "z": "8000",
+     "onTop": [
+      true,
+      true,
+      true
+     ],
+     "text": "使用指南\n重新看新手引导\n分步教程\n隐私与联网\n检查更新\n"
+    },
+    "clicks": [
+     "mousedown:BUTTON.btn-small",
+     "mouseup:BUTTON.btn-small",
+     "click:BUTTON.btn-small"
+    ],
+    "expanded": "true"
+   },
+   "ok": true
+  },
+  {
+   "what": "theme",
+   "theme": "light",
+   "button": {
+    "x": 115.5,
+    "y": 774,
+    "box": [
+     22,
+     759,
+     209,
+     789
+    ],
+    "hit": true,
+    "over": "BUTTON.uxtheme",
+    "vh": 852,
+    "vw": 1360,
+    "side": 852
+   },
+   "before": {
+    "page": "#home",
+    "theme": "light",
+    "menu": null
+   },
+   "after": {
+    "page": "#home",
+    "theme": "dark",
+    "menu": null,
+    "clicks": [
+     "mousedown:BUTTON.uxtheme",
+     "mouseup:BUTTON.uxtheme",
+     "click:BUTTON.uxtheme"
+    ],
+    "expanded": null
+   },
+   "ok": true
+  },
+  {
+   "what": "lock",
+   "theme": "light",
+   "ok": true,
+   "steps": [
+    "点左下角"
+   ],
+   "after": {
+    "page": "#profile",
+    "shown": true,
+    "top": 535,
+    "bottom": 567,
+    "vh": 852,
+    "scrollY": 510,
+    "full": 1362
+   }
+  },
+  {
+   "what": "module-sim",
+   "theme": "light",
+   "ok": true,
+   "before": {
+    "x": 52,
+    "y": 231,
+    "closed": true
+   },
+   "after": {
+    "x": 52,
+    "y": 231,
+    "closed": false
+   }
+  },
+  {
+   "what": "module-export",
+   "theme": "light",
+   "ok": true,
+   "before": {
+    "x": 52,
+    "y": 299,
+    "closed": true
+   },
+   "after": {
+    "x": 52,
+    "y": 299,
+    "closed": false
+   }
+  }
+ ],
+ "errors": []
+}
