@@ -6,7 +6,7 @@ name: 界面截图
 on:
   workflow_dispatch:
   push:
-    branches: ["claude/ui-plates"]
+    branches: ["claude/ui-plates", "claude/home-page"]
 
 permissions:
   contents: write     # 只用来把截图推到 claude/ui-shots-media 分支
@@ -74,3 +74,49 @@ jobs:
           git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A; git commit -qm "界面截图（运行 ${{ github.run_number }}）"
           git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" HEAD:refs/heads/claude/ui-shots-media
+
+  # Mac 独立窗口用的是 WebKit，和 Chrome 不一样：在 GitHub 的 Mac 上用同样的窗口打开控制台，真实点一遍侧栏和顶栏的菜单。
+  # 改前（main）和改后（本分支）各跑一遍，结果推到 claude/ui-shots-webkit（Intel 的加 -intel）
+  webkit:
+    if: github.ref == 'refs/heads/claude/home-page' || github.event_name == 'workflow_dispatch'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: macos-15, rbs: "" }
+          - { os: macos-15-intel, rbs: "-intel" }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: 安装依赖（和安装包相同的窗口组件）
+        run: python -m pip install -q -c spc-lab/constraints.txt numpy scipy cryptography setuptools pywebview
+      - name: 在 Mac 窗口里点
+        run: |
+          git worktree add -q "$RUNNER_TEMP/main" origin/main
+          for S in before after; do
+            DIR="$PWD/spc-lab"; [ "$S" = before ] && DIR="$RUNNER_TEMP/main/spc-lab"
+            export SPC_LAB_HOME="$RUNNER_TEMP/home-$S"; mkdir -p "$SPC_LAB_HOME" "$RUNNER_TEMP/out/$S"
+            (cd "$DIR"; exec python -m spc_lab.studio --port 18765 --no-browser > "$RUNNER_TEMP/server-$S.log" 2>&1) & SV=$!
+            for i in $(seq 1 90); do [ -s "$SPC_LAB_HOME/launch/18765.token" ] && break; sleep 1; done
+            perl -e 'alarm 400; exec @ARGV' python tools/uishots/webkit_check.py "http://127.0.0.1:18765/?t=$(cat "$SPC_LAB_HOME/launch/18765.token")" "$RUNNER_TEMP/out/$S" 2>&1 | sed 's/t=[A-Za-z0-9_-]*/t=***/g' | tee "$RUNNER_TEMP/out/$S/log.txt" || true
+            kill $SV || true; sleep 2
+          done
+      - name: 推送结果
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$RUNNER_TEMP/out"
+          echo "run ${{ github.run_number }} sha ${{ github.sha }}" > RUN.txt
+          git init -q -b media
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A; git commit -qm "Mac 窗口检查（运行 ${{ github.run_number }}）"
+          git push -f -q "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" "HEAD:refs/heads/claude/ui-shots-webkit${{ matrix.rbs }}"
