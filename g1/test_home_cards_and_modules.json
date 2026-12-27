@@ -1,0 +1,538 @@
+{
+ "nodeid": "test_g1_home.py::test_home_cards_and_modules",
+ "name": "test_home_cards_and_modules",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "点“全部功能（按类别）”展开",
+   "want": "展开后能看到各类卡片",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "",
+   "t": "03:59:28"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "卡片数",
+   "want": "24 张（清单 F0086–F0109）",
+   "actual": "24 张",
+   "status": "通过",
+   "shot": "",
+   "t": "03:59:28"
+  },
+  {
+   "ids": [
+    "F0086"
+   ],
+   "step": "首页点“单条路径演示”",
+   "want": "打开 tab-sim，focus=runPath",
+   "actual": "打开了 tab-sim（顶栏：单条路径与 ARL）；目标控件在屏幕上",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--01-全部功能展开.png",
+   "t": "03:59:29"
+  },
+  {
+   "ids": [
+    "F0087"
+   ],
+   "step": "首页点“蒙特卡洛 ARL 比较”",
+   "want": "打开 tab-sim，focus=runArl",
+   "actual": "打开了 tab-sim（顶栏：单条路径与 ARL）；目标控件在屏幕上",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--01-全部功能展开.png",
+   "t": "03:59:31"
+  },
+  {
+   "ids": [
+    "F0088"
+   ],
+   "step": "首页点“生成模拟数据集”",
+   "want": "打开 tab-data，focus=simDs",
+   "actual": "打开了 tab-data（顶栏：数据）；目标控件在屏幕上",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--01-全部功能展开.png",
+   "t": "03:59:32"
+  },
+  {
+   "ids": [
+    "F0089"
+   ],
+   "step": "首页点“导入 CSV / Excel”",
+   "want": "打开 tab-data，focus=file",
+   "actual": "打开了 tab-data（顶栏：数据）；目标控件在屏幕上",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--01-全部功能展开.png",
+   "t": "03:59:33"
+  },
+  {
+   "ids": [
+    "F0090"
+   ],
+   "step": "首页点“数据整理”",
+   "want": "打开 tab-data，focus=dsList",
+   "actual": "打开了 tab-data（顶栏：数据）；目标控件在屏幕上",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--01-全部功能展开.png",
+   "t": "03:59:35"
+  },
+  {
+   "ids": [
+    "F0091"
+   ],
+   "step": "首页点“正态性检验”",
+   "want": "打开 tab-analysis，kind=normality",
+   "actual": "打开了 tab-analysis（顶栏：统计分析）；分析种类 = normality",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--01-全部功能展开.png",
+   "t": "03:59:36"
+  },
+  {
+   "ids": [
+    "F0092"
+   ],
+   "step": "首页点“假设检验”",
+   "want": "打开 tab-analysis，kind=test",
+   "actual": "打开了 tab-analysis（顶栏：统计分析）；分析种类 = test",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--02-卡片-正态性检验.png",
+   "t": "03:59:37"
+  },
+  {
+   "ids": [
+    "F0093"
+   ],
+   "step": "首页点“过程能力分析”",
+   "want": "打开 tab-analysis，kind=capability",
+   "actual": "打开了 tab-analysis（顶栏：统计分析）；分析种类 = capability",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--02-卡片-正态性检验.png",
+   "t": "03:59:39"
+  },
+  {
+   "ids": [
+    "F0094"
+   ],
+   "step": "首页点“控制图库”",
+   "want": "打开 tab-sim，focus=charts",
+   "actual": "打开了 tab-sim（顶栏：单条路径与 ARL）；目标控件在屏幕上",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--02-卡片-正态性检验.png",
+   "t": "03:59:40"
+  },
+  {
+   "ids": [
+    "F0095"
+   ],
+   "step": "首页点“经典质量控制图”",
+   "want": "打开 tab-cc，cc=xbar_r",
+   "actual": "打开了 tab-cc（顶栏：质量控制图）；控制图 = xbar_r",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--02-卡片-正态性检验.png",
+   "t": "03:59:41"
+  },
+  {
+   "ids": [
+    "F0096"
+   ],
+   "step": "首页点“运行图与帕累托图”",
+   "want": "打开 tab-cc，cc=run",
+   "actual": "打开了 tab-cc（顶栏：质量控制图）；控制图 = run",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--03-卡片-经典质量控制图.png",
+   "t": "03:59:43"
+  },
+  {
+   "ids": [
+    "F0097"
+   ],
+   "step": "首页点“多图对比与故障定位”",
+   "want": "打开 tab-cmp",
+   "actual": "打开了 tab-cmp（顶栏：多图对比与故障定位）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:44"
+  },
+  {
+   "ids": [
+    "F0098"
+   ],
+   "step": "首页点“预测模型”",
+   "want": "打开 tab-forecast",
+   "actual": "打开了 tab-forecast（顶栏：预测模型）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:45"
+  },
+  {
+   "ids": [
+    "F0099"
+   ],
+   "step": "首页点“优化设计控制图”",
+   "want": "打开 tab-opt",
+   "actual": "打开了 tab-opt（顶栏：控制图优化设计）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:47"
+  },
+  {
+   "ids": [
+    "F0100"
+   ],
+   "step": "首页点“多元与测量系统”",
+   "want": "打开 tab-msa",
+   "actual": "打开了 tab-msa（顶栏：多元与测量系统）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:48"
+  },
+  {
+   "ids": [
+    "F0101"
+   ],
+   "step": "首页点“可解释报警”",
+   "want": "打开 tab-alarm",
+   "actual": "打开了 tab-alarm（顶栏：可解释报警）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:49"
+  },
+  {
+   "ids": [
+    "F0102"
+   ],
+   "step": "首页点“AI 助手”",
+   "want": "打开 tab-ai",
+   "actual": "打开了 tab-ai（顶栏：AI 助手）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:51"
+  },
+  {
+   "ids": [
+    "F0103"
+   ],
+   "step": "首页点“分步教程”",
+   "want": "打开 tab-help",
+   "actual": "打开了 tab-help（顶栏：教程）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:52"
+  },
+  {
+   "ids": [
+    "F0104"
+   ],
+   "step": "首页点“一键流程”",
+   "want": "打开 tab-flow",
+   "actual": "打开了 tab-flow（顶栏：一键流程）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:53"
+  },
+  {
+   "ids": [
+    "F0105"
+   ],
+   "step": "首页点“一键报告与项目复现”",
+   "want": "打开 tab-report",
+   "actual": "打开了 tab-report（顶栏：报告与项目）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:55"
+  },
+  {
+   "ids": [
+    "F0106"
+   ],
+   "step": "首页点“流程图与技术路线图”",
+   "want": "打开 tab-diagram",
+   "actual": "打开了 tab-diagram（顶栏：流程图与技术路线图）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:56"
+  },
+  {
+   "ids": [
+    "F0107"
+   ],
+   "step": "首页点“导出整个项目”",
+   "want": "打开 tab-project",
+   "actual": "打开了 tab-project（顶栏：导出项目）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:57"
+  },
+  {
+   "ids": [
+    "F0108"
+   ],
+   "step": "首页点“使用指南”",
+   "want": "打开 tab-guide",
+   "actual": "打开了 tab-guide（顶栏：使用指南）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "03:59:58"
+  },
+  {
+   "ids": [
+    "F0109"
+   ],
+   "step": "首页点“研究笔记本”",
+   "want": "打开 tab-notebook",
+   "actual": "打开了 tab-notebook（顶栏：研究笔记本）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "04:00:00"
+  },
+  {
+   "ids": [
+    "F0111"
+   ],
+   "step": "首页点“模块 数据中心”",
+   "want": "打开 tab-data",
+   "actual": "打开了 tab-data（顶栏：数据）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "04:00:01"
+  },
+  {
+   "ids": [
+    "F0114"
+   ],
+   "step": "首页点“模块 方法设计”",
+   "want": "打开 tab-cc",
+   "actual": "打开了 tab-cc（顶栏：质量控制图）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "04:00:02"
+  },
+  {
+   "ids": [
+    "F0117"
+   ],
+   "step": "首页点“模块 仿真实验”",
+   "want": "打开 tab-sweep",
+   "actual": "打开了 tab-sweep（顶栏：校准与偏移扫描）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "04:00:03"
+  },
+  {
+   "ids": [
+    "F0119"
+   ],
+   "step": "首页点“模块 案例应用”",
+   "want": "打开 tab-cases",
+   "actual": "打开了 tab-cases（顶栏：真实数据集与案例分析）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "04:00:05"
+  },
+  {
+   "ids": [
+    "F0123"
+   ],
+   "step": "首页点“模块 项目导出”",
+   "want": "打开 tab-project",
+   "actual": "打开了 tab-project（顶栏：导出项目）",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "04:00:06"
+  },
+  {
+   "ids": [
+    "F0110"
+   ],
+   "step": "首页点“导入我的数据”",
+   "want": "打开 tab-data，focus=importPanel",
+   "actual": "打开了 tab-data（顶栏：数据）；目标控件在屏幕上",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+   "t": "04:00:08"
+  },
+  {
+   "ids": [
+    "F0112"
+   ],
+   "step": "从首页去“设计因果数据集”（侧栏）",
+   "want": "模块收着时先展开，再点，打开 tab-causal",
+   "actual": "先展开模块；tab-causal",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:09"
+  },
+  {
+   "ids": [
+    "F0113"
+   ],
+   "step": "从首页去“定义新统计量”（侧栏）",
+   "want": "模块收着时先展开，再点，打开 tab-method",
+   "actual": "先展开模块；tab-method",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:09"
+  },
+  {
+   "ids": [
+    "F0115"
+   ],
+   "step": "从首页去“优化设计”（侧栏）",
+   "want": "模块收着时先展开，再点，打开 tab-opt",
+   "actual": "直接点；tab-opt",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:10"
+  },
+  {
+   "ids": [
+    "F0116"
+   ],
+   "step": "从首页去“单条路径与 ARL”（侧栏）",
+   "want": "模块收着时先展开，再点，打开 tab-sim",
+   "actual": "先展开模块；tab-sim",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:10"
+  },
+  {
+   "ids": [
+    "F0118"
+   ],
+   "step": "从首页去“多图对比与故障定位”（侧栏）",
+   "want": "模块收着时先展开，再点，打开 tab-cmp",
+   "actual": "直接点；tab-cmp",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:11"
+  },
+  {
+   "ids": [
+    "F0120"
+   ],
+   "step": "从首页去“统计分析”（侧栏）",
+   "want": "模块收着时先展开，再点，打开 tab-analysis",
+   "actual": "先展开模块；tab-analysis",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:11"
+  },
+  {
+   "ids": [
+    "F0121"
+   ],
+   "step": "从首页去“可解释报警”（侧栏）",
+   "want": "模块收着时先展开，再点，打开 tab-alarm",
+   "actual": "直接点；tab-alarm",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:12"
+  },
+  {
+   "ids": [
+    "F0122"
+   ],
+   "step": "从首页去“多元与测量系统”（侧栏）",
+   "want": "模块收着时先展开，再点，打开 tab-msa",
+   "actual": "直接点；tab-msa",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:12"
+  },
+  {
+   "ids": [
+    "F0124"
+   ],
+   "step": "从首页去“论文初稿”（侧栏）",
+   "want": "模块收着时先展开，再点，打开 tab-paper",
+   "actual": "先展开模块；tab-paper",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:13"
+  },
+  {
+   "ids": [
+    "F0125"
+   ],
+   "step": "从首页去“报告与项目”（侧栏）",
+   "want": "模块收着时先展开，再点，打开 tab-report",
+   "actual": "直接点；tab-report",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:13"
+  },
+  {
+   "ids": [
+    "H305"
+   ],
+   "step": "首页五个模块的顺序和名字",
+   "want": "1 数据中心 → 2 方法设计 → 3 仿真实验 → 4 案例应用 → 5 项目导出，和侧栏一致（侧栏最后还有工具箱）",
+   "actual": "首页：['1数据中心', '2方法设计', '3仿真实验', '4案例应用', '5项目导出']；侧栏：['数据中心', '方法设计', '仿真实验', '案例应用', '项目导出', '工具箱']",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:13"
+  },
+  {
+   "ids": [
+    "F0033",
+    "H001"
+   ],
+   "step": "顶栏左上角点“SPC 科研控制台”",
+   "want": "回到首页",
+   "actual": "tab-home",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:13"
+  },
+  {
+   "ids": [
+    "H001"
+   ],
+   "step": "点侧栏左上角品牌标志“SPC 科研控制台”",
+   "want": "回到首页",
+   "actual": "tab-home",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:13"
+  },
+  {
+   "ids": [
+    "H001"
+   ],
+   "step": "键盘：品牌标志获得焦点后按 Enter",
+   "want": "回到首页（它写了 role=button）",
+   "actual": "tab-home",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:13"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "在“因果数据集”页刷新",
+   "want": "还在“因果数据集”页，侧栏只展开它所在的数据中心",
+   "actual": "tab-causal；展开着的模块 ['data']",
+   "status": "通过",
+   "shot": "test_home_cards_and_modules--05-导入我的数据.png",
+   "t": "04:00:15"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_home_cards_and_modules--01-全部功能展开.png",
+  "test_home_cards_and_modules--02-卡片-正态性检验.png",
+  "test_home_cards_and_modules--03-卡片-经典质量控制图.png",
+  "test_home_cards_and_modules--04-卡片-运行图与帕累托图.png",
+  "test_home_cards_and_modules--05-导入我的数据.png"
+ ],
+ "notes": [
+  "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+ ],
+ "dialogs": []
+}

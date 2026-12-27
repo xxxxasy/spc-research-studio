@@ -1,0 +1,69 @@
+{
+ "nodeid": "test_g1_home.py::test_home_opens_without_computing",
+ "name": "test_home_opens_without_computing",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "打开首页",
+   "want": "不发 /api/compare、/api/stats/chart（首页不做计算）",
+   "actual": "计算请求：[]；全部 POST：['/api/library/prefs', '/api/ai/cache', '/api/ai/usage', '/api/ai/history', '/api/startup/timing', '/api/causal/templates', '/api/method/list', '/api/plugins/list', '/api/health/cases', '/api/paper/list', '/api/knowledge/obsidian', '/api/knowledge/zotero', '/api/knowledge/list', '/api/knowledge/ingest', '/api/structures/catalog', '/api/library/list', '/api/profile/get', '/api/ai/usage', '/api/data/simulate', '/api/causal/parse', '/api/structures/preview', '/api/causal/preview']",
+   "status": "通过",
+   "shot": "test_home_opens_without_computing--01-首页.png",
+   "t": "03:59:20"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "首页最上面",
+   "want": "标题“SPC 科研控制台”，两个按钮：先用示例画一张图、导入我的数据",
+   "actual": "SPC 科研控制台；['先用示例画一张图', '导入我的数据']",
+   "status": "通过",
+   "shot": "test_home_opens_without_computing--01-首页.png",
+   "t": "03:59:20"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "首页的示意控制图",
+   "want": "看得见，下面写明“不是你的数据”",
+   "actual": "过程偏移 / 1.50σ / 第 39 个点报警，偏移开始后的第 9 个；平均要 15 个点 / UCL / CL / LCL / 过程从这里开始偏移 / 正常 / 第 39 点报警 / 1 / 10 / 20 / 30 / 40 / 50 / 60 / 点的分布 / 灰：正常　黑：偏移后 /  / 示意图：60 个固",
+   "status": "通过",
+   "shot": "test_home_opens_without_computing--01-首页.png",
+   "t": "03:59:20"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "“全部功能（按类别）”",
+   "want": "默认收起",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_home_opens_without_computing--01-首页.png",
+   "t": "03:59:20"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "刚打开时的侧栏",
+   "want": "模块全部收起，只列模块名、首页和当前项目",
+   "actual": "展开着的：[]",
+   "status": "通过",
+   "shot": "test_home_opens_without_computing--01-首页.png",
+   "t": "03:59:20"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_home_opens_without_computing--01-首页.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}
