@@ -282,7 +282,7 @@ def chrome_usable(port: int, token: str, expect_ds: int, tag: str) -> Dict[str, 
 
 def launch_once(label: str, app: Path, home: Path, k: int, proxy: Optional[Proxy], expect_ds: int) -> Dict[str, Any]:
     spc = home / ".spc-lab"
-    tag = f"{label}-{'proxy-' if proxy else ''}{k}"
+    tag = f"{label}-{home.name}-{'proxy-' if proxy else ''}{k}"
     rec: Dict[str, Any] = {"label": label, "run": k, "proxy": bool(proxy), "window_s": None, "painted_s": None, "ready_s": None}
     before = tokens(spc)
     logp = spc / "desktop.log"
@@ -349,33 +349,64 @@ def launch_once(label: str, app: Path, home: Path, k: int, proxy: Optional[Proxy
     return rec
 
 
+def mount(dmg: Path, label: str) -> Optional[Path]:
+    mnt = OUT / f"mnt2-{label}"
+    mnt.mkdir(exist_ok=True)
+    r = sh(["hdiutil", "attach", "-nobrowse", "-readonly", "-mountpoint", str(mnt), str(dmg)], timeout=300)
+    if r.returncode:
+        note(f"{label}：挂载失败 {r.stderr[:200]}")
+        return None
+    return next(mnt.glob("*.app"), None)
+
+
+def fresh_home(name: str) -> Path:
+    home = OUT / f"home-{name}"
+    if home.exists():
+        shutil.rmtree(home)
+    (home / "Downloads").mkdir(parents=True)
+    return home
+
+
 def main() -> int:
     dest = OUT / "Applications"
     dest.mkdir(exist_ok=True)
-    apps = {}
+    apps, dmgs = {}, {}
     for spec in ARGS.dmg:
         label, path = spec.split("=", 1)
+        dmgs[label] = Path(path)
         apps[label] = install(label, Path(path), dest)
     proxy = Proxy() if ARGS.proxy else None
     try:
         for label, app in apps.items():
-            home = OUT / f"home-{label}"
-            if home.exists():
-                shutil.rmtree(home)
-            (home / "Downloads").mkdir(parents=True)
-            info = populate(home)
-            RESULT["populate"][label] = info
-            note(f"{label}：个人文件夹里放了 {info}")
-            expect = int(info.get("datasets") or 0)
+            # 1. 空的个人文件夹（没存过数据，和刚装好的用户一样），从“应用程序”里打开
+            home = fresh_home(f"{label}-empty")
             for k in range(1, ARGS.runs + 1):
-                RESULT["runs"].append(launch_once(label, app, home, k, None, expect))
+                RESULT["runs"].append(dict(launch_once(label, app, home, k, None, 1), scenario="空文件夹·应用程序"))
+            # 2. 同上，但系统设了网页代理
             if proxy:
                 proxy.on()
                 try:
                     for k in range(1, 3):
-                        RESULT["runs"].append(launch_once(label, app, home, k, proxy, expect))
+                        RESULT["runs"].append(dict(launch_once(label, app, home, k, proxy, 1), scenario="空文件夹·系统代理"))
                 finally:
                     proxy.off()
+            # 3. 同上，直接从挂载着的安装盘里打开（没拖进“应用程序”）
+            mapp = mount(dmgs[label], label)
+            if mapp is not None:
+                try:
+                    for k in range(1, 3):
+                        RESULT["runs"].append(dict(launch_once(label + "-dmg", mapp, home, k, None, 1), scenario="空文件夹·安装盘里"))
+                finally:
+                    sh(["hdiutil", "detach", str(mapp.parent), "-force"], timeout=120)
+            # 4. 存了很多数据的个人文件夹
+            if ARGS.datasets > 0:
+                home = fresh_home(f"{label}-full")
+                info = populate(home)
+                RESULT["populate"][label] = info
+                note(f"{label}：个人文件夹里放了 {info}")
+                expect = int(info.get("datasets") or 0)
+                for k in range(1, 3):
+                    RESULT["runs"].append(dict(launch_once(label, app, home, k, None, expect), scenario="很多已保存数据·应用程序"))
     finally:
         if proxy:
             proxy.off()
