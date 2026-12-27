@@ -1,0 +1,109 @@
+{
+ "nodeid": "test_g1_empty_start.py::test_empty_pages_english",
+ "name": "test_empty_pages_english",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：没有数据的数据页",
+   "want": "没有中文残留",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_empty_pages_english--01-英文-数据页.png",
+   "t": "03:32:38"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：没有数据的 cc 页",
+   "want": "空状态和提示没有中文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_empty_pages_english--02-英文-cc.png",
+   "t": "03:32:38"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：没有数据的 analysis 页",
+   "want": "空状态和提示没有中文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_empty_pages_english--03-英文-analysis.png",
+   "t": "03:32:39"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：没有数据的 msa 页",
+   "want": "空状态和提示没有中文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_empty_pages_english--04-英文-msa.png",
+   "t": "03:32:39"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：没有数据的 forecast 页",
+   "want": "空状态和提示没有中文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_empty_pages_english--05-英文-forecast.png",
+   "t": "03:32:40"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：没有数据的 alarm 页",
+   "want": "空状态和提示没有中文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_empty_pages_english--06-英文-alarm.png",
+   "t": "03:32:40"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：没有数据的 cmp 页",
+   "want": "空状态和提示没有中文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_empty_pages_english--07-英文-cmp.png",
+   "t": "03:32:41"
+  },
+  {
+   "ids": [
+    "H306"
+   ],
+   "step": "英文界面：没有数据的 flow 页",
+   "want": "空状态和提示没有中文",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_empty_pages_english--08-英文-flow.png",
+   "t": "03:32:42"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_empty_pages_english--01-英文-数据页.png",
+  "test_empty_pages_english--02-英文-cc.png",
+  "test_empty_pages_english--03-英文-analysis.png",
+  "test_empty_pages_english--04-英文-msa.png",
+  "test_empty_pages_english--05-英文-forecast.png",
+  "test_empty_pages_english--06-英文-alarm.png",
+  "test_empty_pages_english--07-英文-cmp.png",
+  "test_empty_pages_english--08-英文-flow.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

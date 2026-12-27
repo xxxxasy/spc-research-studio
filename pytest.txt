@@ -1,0 +1,75 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.16.0
+collecting ... collected 10 items
+
+tests_e2e/test_g1_empty_start.py::test_page_without_data[cc] PASSED      [ 10%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[cc] ERROR       [ 10%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[analysis] PASSED [ 20%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[analysis] ERROR [ 20%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[msa] PASSED     [ 30%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[msa] ERROR      [ 30%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[forecast] PASSED [ 40%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[forecast] ERROR [ 40%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[alarm] PASSED   [ 50%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[alarm] ERROR    [ 50%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[cmp] PASSED     [ 60%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[cmp] ERROR      [ 60%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[flow] PASSED    [ 70%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[flow] ERROR     [ 70%]
+tests_e2e/test_g1_empty_start.py::test_run_example_button PASSED         [ 80%]
+tests_e2e/test_g1_empty_start.py::test_data_page_without_data PASSED     [ 90%]
+tests_e2e/test_g1_empty_start.py::test_empty_pages_english PASSED        [100%]
+
+==================================== ERRORS ====================================
+_______________ ERROR at teardown of test_page_without_data[cc] ________________
+检查没通过：
+  - [F0084] cc：点“用内置数据试一下”：应为 画出图；实际 图 5 张；提示：
+____________ ERROR at teardown of test_page_without_data[analysis] _____________
+检查没通过：
+  - [F0084] analysis：点“用内置数据试一下”：应为 画出图；实际 图 2 张；提示：
+_______________ ERROR at teardown of test_page_without_data[msa] _______________
+检查没通过：
+  - [F0084] msa：点“用内置数据试一下”：应为 画出图；实际 图 3 张；提示：
+____________ ERROR at teardown of test_page_without_data[forecast] _____________
+检查没通过：
+  - [F0084] forecast：点“用内置数据试一下”：应为 画出图；实际 图 5 张；提示：
+______________ ERROR at teardown of test_page_without_data[alarm] ______________
+检查没通过：
+  - [F0084] alarm：点“用内置数据试一下”：应为 画出图；实际 图 6 张；提示：
+_______________ ERROR at teardown of test_page_without_data[cmp] _______________
+检查没通过：
+  - [F0084] cmp：点“用内置数据试一下”：应为 画出图；实际 图 4 张；提示：
+______________ ERROR at teardown of test_page_without_data[flow] _______________
+检查没通过：
+  - [F0084] flow：点“用内置数据试一下”：应为 画出图；实际 图 7 张；提示：流程跑完了。各步结果和智能解读在右边，可以整份加入报告。
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[cc]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[analysis]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[msa]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[forecast]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[alarm]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[cmp]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[flow]
+PASSED tests_e2e/test_g1_empty_start.py::test_run_example_button
+PASSED tests_e2e/test_g1_empty_start.py::test_data_page_without_data
+PASSED tests_e2e/test_g1_empty_start.py::test_empty_pages_english
+ERROR tests_e2e/test_g1_empty_start.py::test_page_without_data[cc] - Failed: 检查没通过：
+  - [F0084] cc：点“用内置数据试一下”：应为 画出图；实际 图 5 张；提示：
+ERROR tests_e2e/test_g1_empty_start.py::test_page_without_data[analysis] - Failed: 检查没通过：
+  - [F0084] analysis：点“用内置数据试一下”：应为 画出图；实际 图 2 张；提示：
+ERROR tests_e2e/test_g1_empty_start.py::test_page_without_data[msa] - Failed: 检查没通过：
+  - [F0084] msa：点“用内置数据试一下”：应为 画出图；实际 图 3 张；提示：
+ERROR tests_e2e/test_g1_empty_start.py::test_page_without_data[forecast] - Failed: 检查没通过：
+  - [F0084] forecast：点“用内置数据试一下”：应为 画出图；实际 图 5 张；提示：
+ERROR tests_e2e/test_g1_empty_start.py::test_page_without_data[alarm] - Failed: 检查没通过：
+  - [F0084] alarm：点“用内置数据试一下”：应为 画出图；实际 图 6 张；提示：
+ERROR tests_e2e/test_g1_empty_start.py::test_page_without_data[cmp] - Failed: 检查没通过：
+  - [F0084] cmp：点“用内置数据试一下”：应为 画出图；实际 图 4 张；提示：
+ERROR tests_e2e/test_g1_empty_start.py::test_page_without_data[flow] - Failed: 检查没通过：
+  - [F0084] flow：点“用内置数据试一下”：应为 画出图；实际 图 7 张；提示：流程跑完了。各步结果和智能解读在右边，可以整份加入报告。
+=================== 10 passed, 7 errors in 885.38s (0:14:45) ===================
