@@ -1,0 +1,33 @@
+{
+ "page": "ai",
+ "no": "23",
+ "title": "AI 助手 AI assistant",
+ "ran": "不跑（只打开、展开、扫描）",
+ "expanded": 3,
+ "screenshot": "test_feat4_i18n_scan_23-ai-en_--01-23-ai-英文.png",
+ "n_leaks": 0,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/AI assistant",
+   "truncated": false,
+   "pageTruncated": false,
+   "scrollWidth": 73,
+   "clientWidth": 73,
+   "compact": true
+  },
+  "status": []
+ }
+}
