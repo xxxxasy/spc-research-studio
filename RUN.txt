@@ -1,0 +1,5 @@
+run 194 (id 52049471527)
+sha 0006f72f630732d9cffe9409bfc7eee5f2a76788
+ref claude/acceptance-home
+event push
+pytest exit 0
