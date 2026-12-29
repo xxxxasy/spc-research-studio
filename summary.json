@@ -1,0 +1,82 @@
+{
+ "meta": {
+  "run_number": "209",
+  "run_id": "52620513309",
+  "sha": "1075f85d874460e055d18c0e70cd184d297a2d67",
+  "ref": "claude/acceptance-drive-msa",
+  "finished": "2026-12-29 22:18:11 UTC",
+  "totals": {
+   "通过": 1,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   },
+   {
+    "kind": "http",
+    "pattern": "请求失败 POST \\S+/api/drive/next net::ERR_",
+    "reason": "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "Failed to load resource: net::ERR_\\w+ @ \\S+/api/drive/next",
+    "reason": "同上，控制台里的那条"
+   },
+   {
+    "kind": "http",
+    "pattern": "403 POST \\S+/api/drive/next \\{\\\"error\\\": \\\"页面已过期，请刷新后再试\\\", \\\"csrf\\\": true\\}",
+    "reason": "换会话那一刻的等待请求被拒一次（自动重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "status of 403 \\(Forbidden\\) @ \\S+/api/drive/next",
+    "reason": "同上，控制台里的那条"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_drive_msa.py::test_drive_msa",
+   "title": "",
+   "status": "通过",
+   "duration_s": 21.63,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:57275/favicon.ico:0",
+     "url": "http://127.0.0.1:57275/"
+    }
+   ],
+   "screenshots": [
+    "test_drive_msa--01-AI操作_msa_1.png",
+    "test_drive_msa--02-AI操作_msa_2.png",
+    "test_drive_msa--03-AI操作_msa_3.png",
+    "test_drive_msa--04-AI操作_msa_4.png",
+    "test_drive_msa--05-AI操作_msa_5.png",
+    "test_drive_msa--06-AI操作_msa_6.png",
+    "test_drive_msa--07-AI操作_msa_7.png",
+    "test_drive_msa--08-AI操作_msa_8.png",
+    "test_drive_msa--09-AI操作_msa_9.png",
+    "test_drive_msa--10-AI操作_msa_10.png",
+    "test_drive_msa--11-AI操作_msa_11.png",
+    "test_drive_msa--12-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  }
+ ]
+}
