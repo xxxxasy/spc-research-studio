@@ -94,11 +94,14 @@ const AI_DRIVERS = {
   // 质量控制图页
   async control_chart(act) {
     const p = act.params;
+    // 先核对数据集和列（不对时不切页，直接说明）
+    const ds = (typeof DATASETS !== "undefined" ? DATASETS : []).find(d => d.id === p.dataset);
+    if (p.dataset && !ds) throw adErr(adT(`没有编号为 ${p.dataset} 的数据集`, `There is no dataset ${p.dataset}`));
+    if (ds && p.column && Array.isArray(ds.columns) && !ds.columns.includes(p.column))
+      throw adErr(adT(`数据集“${ds.name}”里没有“${p.column}”这一列（有：${ds.columns.slice(0, 12).join("、")}）`,
+        `Dataset “${ds.name}” has no column “${p.column}” (columns: ${ds.columns.slice(0, 12).join(", ")})`));
     adGo("cc");
-    if (p.dataset) {
-      if (![...$("ccDs").options].some(o => o.value === p.dataset)) throw adErr(adT(`没有编号为 ${p.dataset} 的数据集`, `There is no dataset ${p.dataset}`));
-      adSet("ccDs", p.dataset);
-    }
+    if (p.dataset) adSet("ccDs", p.dataset);
     adSet("ccChart", p.chart);
     if (p.column) adSet("ccCol", p.column);
     const kind = typeof CC_KIND !== "undefined" ? CC_KIND[p.chart] : "";

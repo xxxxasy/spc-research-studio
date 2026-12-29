@@ -40,6 +40,9 @@ from . import resources
 CC_CHARTS = {"imr": "单值-移动极差图（I-MR）", "mr": "移动极差图（MR）", "xbar_r": "X̄-R 图", "xbar_s": "X̄-S 图",
              "ewma": "EWMA 图", "cusum": "CUSUM 图", "ma": "移动平均图（MA）"}
 CC_SUBGROUPED = {"xbar_r", "xbar_s"}
+# 控制图工具能画的全部图（页面能自动填的是 CC_CHARTS 里那几种，其余照旧在后台算）
+CC_ALL_CHARTS = {**CC_CHARTS, **{k: k for k in ("zmr", "p", "np", "u", "c", "laney_p", "laney_u", "run", "pareto", "imr_r",
+                                                 "imr_s", "t2", "gv", "g", "t", "np_sign", "np_wilcoxon")}}
 RULE_NAMES = {"1": "只用规则 1（超出控制限）", "we": "西方电气 4 条", "nelson": "Nelson 全部 8 条"}
 FAULT_NAMES = {"none": "无故障", "mean_shift": "均值阶跃偏移", "sd_scale": "标准差放大", "variance_scale": "方差放大",
                "drift": "线性漂移"}
@@ -64,7 +67,7 @@ def _is_cusum(a):
 
 CC_PARAMS = [
     _p("dataset", "数据集", kind="dataset"),
-    _p("chart", "控制图", "imr", kind="choice", choices=CC_CHARTS),
+    _p("chart", "控制图", "imr", kind="choice", choices=CC_ALL_CHARTS),
     _p("column", "数据列", kind="column"),
     _p("size", "子组大小（每几行一个子组）", None, kind="int", hard=(2, 1000, True, True), warn=(2, 25),
        when=lambda a: a.get("chart") in CC_SUBGROUPED and not a.get("by")),
@@ -76,9 +79,10 @@ CC_PARAMS = [
     _p("fir", "CUSUM 快速初始响应（占 h 的比例）", 0.0, hard=(0, 1, True, False), warn=(0, 0.5), when=_is_cusum),
     _p("span", "移动平均跨度", 3, kind="int", hard=(2, 1000, True, True), warn=(2, 20),
        when=lambda a: a.get("chart") == "ma"),
-    _p("rules", "判异规则", "we", kind="choice", choices=RULE_NAMES),
+    _p("rules", "判异规则", "we", kind="choice", choices=RULE_NAMES, when=lambda a: a.get("chart") not in ("run", "pareto")),
     _p("limits_from", "控制限从哪来", "estimate", kind="choice",
-       choices={"estimate": "从数据估计（第一阶段）", "known": "历史或标准给定的参数"}),
+       choices={"estimate": "从数据估计（第一阶段）", "known": "历史或标准给定的参数", "auto": "自动"},
+       when=lambda a: a.get("chart") not in ("run", "pareto")),
     _p("phase1", "估计控制限用前几个点", kind="int", hard=(2, 10 ** 7, True, True), when=lambda a: False),
     _p("mu", "已知均值 μ", when=lambda a: False),
     _p("sigma", "已知标准差 σ", hard=(0, 1e12, False, True), when=lambda a: False),
@@ -209,11 +213,11 @@ def resolve(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
     full: Dict[str, Any] = json.loads(json.dumps(a))
     used: List[Dict[str, Any]] = []
     warns: List[str] = []
-    for p in spec["params"]:
-        v = _get(a, p["name"])
-        if v is None:
-            if p["default"] is None:
-                continue
+    for p in spec["params"]:                       # 第一遍：不依赖别的设置的参数补默认值
+        if _get(a, p["name"]) is None and p["default"] is not None and p["when"] is None:
+            _set(full, p["name"], p["default"])
+    for p in spec["params"]:                       # 只在某些设置下才用到的参数：用得到时才补
+        if _get(a, p["name"]) is None and p["default"] is not None and p["when"] is not None and p["when"](full):
             _set(full, p["name"], p["default"])
     for p in spec["params"]:                       # 第二遍：when 依赖补好默认值以后的完整参数
         v = _get(a, p["name"])
@@ -495,7 +499,7 @@ def run_on_page(tool: str, args: Dict[str, Any], *, source: str = "chat",
             msg = done.get("error") or "页面上没有算出结果"
             return {"tool_result": {"error": msg, "on_page": True, "page": spec["title"],
                                     "defaults_used": prep["defaults_used"], "warnings": prep["warnings"]},
-                    "ok": False, "line": f"在“{spec['title']}”页运行时出错：{msg}", "page": spec["page"],
+                    "ok": False, "line": f"在“{spec['title']}”页没有算出结果（出错）：{msg}", "page": spec["page"],
                     "page_title": spec["title"], "defaults_used": prep["defaults_used"], "warnings": prep["warnings"]}
         cap = next((c for c in reversed(caps) if c["api"] == spec["api"]), None)
         if cap is None:

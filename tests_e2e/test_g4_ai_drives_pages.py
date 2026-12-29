@@ -23,6 +23,7 @@ from playwright.sync_api import expect
 from g4_fakeai import fakeai  # noqa: F401 —— 夹具
 from g4_lib import api, go, rec  # noqa: F401
 from test_g4_ai import configure, tools
+from helpers import click, fill
 
 P = "AI 操作页面"
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,8 +105,8 @@ def test_g4_ai_drives_pages(ui, rec, fakeai, console):
 
     def s2():
         before = page.evaluate("() => CC.last")
-        page.locator("#ccLam").fill("0.3")
-        page.locator("#ccRun").click()
+        fill(page.locator("#ccLam"), "0.3")       # 和用户一样：设置面板收起时先展开
+        click(page.locator("#ccRun"))
         page.wait_for_function("(b) => CC.last && CC.last !== b && document.getElementById('ccRun').disabled === false",
                                arg=before, timeout=30000)
         lam = page.evaluate("() => CC.req.lam")
