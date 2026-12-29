@@ -45,6 +45,11 @@ def checked(ui, sel):
 def test_drive_cmp(ui, rec, console):
     page = ui.page
     agent_on(ui)
+    # 控制台窗口刚打开：等它开始向服务器问“有没有要在页面上做的事”（真实使用时窗口早就开着）
+    for _ in range(60):
+        if (api(ui, "/api/agent/status", {}).get("json") or {}).get("window_open"):
+            break
+        page.wait_for_timeout(500)
     st = {}
 
     # ---------------------------------------------------------------- 1. 控制图优化设计：统计设计

@@ -143,8 +143,11 @@ async function cmpdCausal(p) {
     if (v.startsWith("ds:")) { const d = (typeof DATASETS !== "undefined" ? DATASETS : []).find(x => x.id === v.slice(3)); return d && d.meta ? d.meta.model_text || "" : ""; }
     return typeof cmpCsEditorText === "function" ? cmpCsEditorText() : "";
   };
+  // 同一段结构方程可能既是模板、又正好在“因果数据集”页的编辑框里：先认模板和数据集的模型（不随编辑框变），最后才认编辑框
   const cur = $("cmpCsModel").value;
-  const pick = [cur, ...opts.filter(v => v !== cur)].find(v => cmpdNorm(textOf(v)) === want);
+  const order = [...(cur !== "editor" ? [cur] : []), ...opts.filter(v => v.startsWith("tpl:") && v !== cur),
+                 ...opts.filter(v => v.startsWith("ds:") && v !== cur), "editor"];
+  const pick = order.filter(v => opts.includes(v)).find(v => cmpdNorm(textOf(v)) === want);
   if (!pick) throw adErr(adT("对比页的因果模型只能从模板、“因果数据集”页正在编辑的模型或带模型的数据集里选：这段结构方程不在其中",
     "The comparison page takes the causal model from a template, the model on the Causal datasets page or a dataset's model; these equations are none of them"), true);
   const src = textOf(pick);
