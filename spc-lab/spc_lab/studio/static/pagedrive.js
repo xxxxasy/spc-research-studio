@@ -72,6 +72,13 @@ function adSet(id, v) {
   n.dispatchEvent(new Event("change", { bubbles: true }));
   adMark(n);
 }
+// 回到页面默认：有这个框（下拉框里有这个选项）才改，没有就不管
+function adReset(id, v) {
+  const n = $(id); if (!n) return;
+  if (n.tagName === "SELECT" && ![...n.options].some(o => o.value === v)) return;
+  if (n.value === v) return;
+  n.value = v; n.dispatchEvent(new Event("change", { bubbles: true }));
+}
 const adNum = (a, b) => (a === null || a === undefined || a === "") ? (b === null || b === undefined || b === "") : Math.abs(Number(a) - Number(b)) < 1e-9;
 const adWait = (ms) => new Promise(r => setTimeout(r, ms));
 
@@ -107,9 +114,8 @@ const AI_DRIVERS = {
     if (p.limits_from === "known") { adSet("ccMu", p.mu); adSet("ccSigma", p.sigma); }
     // 这次没说的其余设置回到页面默认（空着）：不沿用上一次留下的剔除点、阶段列、变换等
     adSet("ccPhase1", p.phase1 ?? ""); adSet("ccExclude", Array.isArray(p.exclude) ? p.exclude.join(", ") : (p.exclude ?? ""));
-    if ($("ccStage")) adSet("ccStage", ""); if ($("ccAutoRounds")) adSet("ccAutoRounds", "0");
-    if ($("ccTransform")) adSet("ccTransform", "none"); if ($("ccRowFrom")) adSet("ccRowFrom", ""); if ($("ccRowTo")) adSet("ccRowTo", "");
-    if ($("ccLabel")) { const o = [...$("ccLabel").options].find(x => x.value === ""); if (o) adSet("ccLabel", ""); }
+    adReset("ccStage", ""); adReset("ccAutoRounds", "0"); adReset("ccTransform", "none");
+    adReset("ccRowFrom", ""); adReset("ccRowTo", ""); adReset("ccLabel", "");
     // 填好以后按页面自己的读法读一遍，和要求的参数核对（填不上的不运行，改在后台算）
     let req;
     try { req = ccRequest(); } catch (e) { throw adErr(e.message); }
