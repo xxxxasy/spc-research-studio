@@ -27,6 +27,9 @@ def num_in(pat, text):
 def test_drive_model(ui, rec, console):
     page = ui.page
     agent_on(ui)
+    # 页面刚打开：等窗口开始问服务器“有没有要做的事”（每秒一次）再调用，否则服务器认为窗口没打开、改在后台算
+    page.wait_for_function("() => typeof AI_DRIVE !== 'undefined' && AI_DRIVE.running", timeout=30000)
+    page.wait_for_timeout(2500)
     st = {}
 
     # ---------------------------------------------------------------- 因果数据集页：解析方程
