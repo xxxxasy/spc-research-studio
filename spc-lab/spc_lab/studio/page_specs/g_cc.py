@@ -191,11 +191,13 @@ def _fc_summary(req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[Dict[str, 
     if m.get("rmse") is not None:
         parts.append(f"RMSE {PD.jsfmt(m.get('rmse'))}")
     rc = result.get("residual_chart") or {}
-    flags = [(fl.get("label"), pn.get("zh")) for pn in rc.get("panels") or [] for fl in pn.get("flagged") or []]
     nflag = sum(int(pn.get("n_flagged") or 0) for pn in rc.get("panels") or [])
     first = PD._first_flag(rc) if rc else None
-    parts.append(f"残差控制图 {nflag} 个报警点" + (f"（第一个在第 {first[0]} 点）" if first else "") if flags or nflag
-                 else "残差控制图没有报警点")
+    if nflag:     # 按面板写（页面上的“触发的规则”表也列出每个面板的报警点；规则解读只看单值图）
+        per = "、".join(f"{pn.get('zh')}图 {int(pn.get('n_flagged') or 0)} 个" for pn in rc.get("panels") or [])
+        parts.append(f"残差控制图 {nflag} 个报警点（{per}" + (f"；第一个在第 {first[0]} 点，{first[1]}图" if first else "") + "）")
+    else:
+        parts.append("残差控制图没有报警点")
     res["forecast_first"] = {"period": idx[0] if idx else None, "mean": mean[0] if mean else None,
                              "lo": lo[0] if lo else None, "hi": hi[0] if hi else None}
     res["forecast_last"] = {"period": idx[-1] if idx else None, "mean": mean[-1] if mean else None,

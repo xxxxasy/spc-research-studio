@@ -318,6 +318,8 @@ class Forecast(unittest.TestCase):
                     self.assertIn("只做了拟合", line)
                 n = sum(pn["n_flagged"] for pn in r["residual_chart"]["panels"])
                 self.assertIn(f"残差控制图 {n} 个报警点" if n else "残差控制图没有报警点", line)
+                for pn in r["residual_chart"]["panels"] if n else []:
+                    self.assertIn(f"{pn['zh']}图 {pn['n_flagged']} 个", line)
                 self.assertNotIn("fitted", res)
                 self.assertEqual(PD.verify("forecast", p, req), [])
         self.assertIn("ARIMA(", PD.summarize("forecast", {"column": "y"}, analysis.forecast(

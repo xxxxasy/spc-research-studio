@@ -196,13 +196,21 @@ def steps(ui, rec, console):
         want = {"模型": "arima", "p": "auto", "d": "auto", "q": "auto", "最大阶": "2", "准则": "bic", "期数": "12", "水平": "0.95",
                 "规则": "we", "周期": ""}
         ui.check(got == want, f"页面上填的参数不对：{got}，应为 {want}")
-        rows = page.locator("#fcOut details table tr").all()
-        first = [c.inner_text().strip() for c in rows[1].locator("td").all()] if len(rows) > 1 else []
-        last = [c.inner_text().strip() for c in rows[-1].locator("td").all()] if len(rows) > 1 else []
+        # 页面上“预测值（共 N 期）”那张表（另有一张收起的“自动选阶”候选模型表）
+        rows = page.evaluate("""() => { const d = [...document.querySelectorAll('#fcOut details')].find(x =>
+            /预测值|Forecast/.test((x.querySelector('summary') || {}).textContent || '')); if (!d) return [];
+            return [...d.querySelectorAll('tr')].map(tr => [...tr.querySelectorAll('td')].map(td => td.textContent.trim())).filter(r => r.length); }""")
+        first = rows[0] if rows else []
+        last = rows[-1] if rows else []
         ui.check(len(first) == 4 and f"第 {first[0]} 期 {first[1]}（95% 区间 {first[2]}–{first[3]}）" in r["line"],
                  f"那句话里的第一期预测和页面表格不一致：{r['line']}｜页面第一行 {first}")
         ui.check(len(last) == 4 and f"第 {last[0]} 期 {last[1]}" in r["line"], f"最后一期不一致：{r['line']}｜页面最后一行 {last}")
         ui.check("向后预测几期 12" in r["text"] and "自动选阶的准则 BIC" in r["text"], f"没写明默认值：{r['text'][:300]}")
+        nflag = page.evaluate("""() => { const t = [...document.querySelectorAll('#fcOut table')].find(x =>
+            [...x.querySelectorAll('th')].some(th => /触发的规则|Rules/.test(th.textContent))); return t ? t.querySelectorAll('tr').length - 1 : 0; }""")
+        res = result_json(r["text"]) or {}
+        ui.check(res.get("residual_alarms") == nflag, f"残差报警点数：结果 {res.get('residual_alarms')}，页面表格 {nflag} 行")
+        ui.check((f"残差控制图 {nflag} 个报警点" if nflag else "残差控制图没有报警点") in r["line"], f"那句话里的残差报警点数和页面不一致：{r['line']}")
         return r["line"]
     rec.step(["AI操作-cc-8"], P, "对月度产量用 ARIMA 预测（只给模型）", "切到预测页，p、d、q 自动、预测 12 期等都是页面默认；那句话里的第一期、最后一期预测和区间和页面表格一致", s8)
 
