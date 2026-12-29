@@ -1,0 +1,244 @@
+{
+ "meta": {
+  "run_number": "227",
+  "run_id": "52634013677",
+  "sha": "4a4acb3f549960616d7c6f64036d4d2564567a8b",
+  "ref": "claude/acceptance-drive-cc",
+  "finished": "2026-12-29 23:35:38 UTC",
+  "totals": {
+   "通过": 7,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   },
+   {
+    "kind": "http",
+    "pattern": "请求失败 POST \\S+/api/drive/next net::ERR_",
+    "reason": "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "Failed to load resource: net::ERR_\\w+ @ \\S+/api/drive/next",
+    "reason": "同上，控制台里的那条"
+   },
+   {
+    "kind": "http",
+    "pattern": "403 POST \\S+/api/drive/next \\{\\\"error\\\": \\\"页面已过期，请刷新后再试\\\", \\\"csrf\\\": true\\}",
+    "reason": "换会话那一刻的等待请求被拒一次（自动重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "status of 403 \\(Forbidden\\) @ \\S+/api/drive/next",
+    "reason": "同上，控制台里的那条"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_drive_cc.py::test_drive_cc",
+   "title": "",
+   "status": "通过",
+   "duration_s": 22.39,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:35925/favicon.ico:0",
+     "url": "http://127.0.0.1:35925/"
+    }
+   ],
+   "screenshots": [
+    "test_drive_cc--01-AI操作_cc_1.png",
+    "test_drive_cc--02-AI操作_cc_2.png",
+    "test_drive_cc--03-AI操作_cc_3.png",
+    "test_drive_cc--04-AI操作_cc_4.png",
+    "test_drive_cc--05-AI操作_cc_5.png",
+    "test_drive_cc--06-AI操作_cc_6.png",
+    "test_drive_cc--07-AI操作_cc_7.png",
+    "test_drive_cc--08-AI操作_cc_8.png",
+    "test_drive_cc--09-AI操作_cc_9.png",
+    "test_drive_cc--10-AI操作_cc_10.png",
+    "test_drive_cc--11-AI操作_cc_11.png",
+    "test_drive_cc--12-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_ai_drives_pages.py::test_g4_ai_drives_pages",
+   "title": "",
+   "status": "通过",
+   "duration_s": 8.38,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_g4_ai_drives_pages--01-AI操作_1.png",
+    "test_g4_ai_drives_pages--02-AI操作_2.png",
+    "test_g4_ai_drives_pages--03-AI操作_3.png",
+    "test_g4_ai_drives_pages--04-AI操作_4.png",
+    "test_g4_ai_drives_pages--05-AI操作_5.png",
+    "test_g4_ai_drives_pages--06-AI操作_6.png",
+    "test_g4_ai_drives_pages--07-AI操作_7.png",
+    "test_g4_ai_drives_pages--08-AI操作_8.png",
+    "test_g4_ai_drives_pages--09-AI操作_9.png",
+    "test_g4_ai_drives_pages--10-AI操作_10.png",
+    "test_g4_ai_drives_pages--11-AI操作_11.png",
+    "test_g4_ai_drives_pages--12-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_settings_and_chat",
+   "title": "AI 助手：服务 / 地域 / 模型列表 / 保存 / 测试连接 / 换地址后的密钥 / 记住与明文 / 忘记密钥 / 缓存；对话、工具调用和报错",
+   "status": "通过",
+   "duration_s": 31.0,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_settings_and_chat--01-F0924_H286.png",
+    "test_ai_settings_and_chat--02-F0925.png",
+    "test_ai_settings_and_chat--03-F0928.png",
+    "test_ai_settings_and_chat--04-F0927.png",
+    "test_ai_settings_and_chat--05-F0926_F0929_F0930_F0934.png",
+    "test_ai_settings_and_chat--06-F0935_H285.png",
+    "test_ai_settings_and_chat--07-F0931_H292.png",
+    "test_ai_settings_and_chat--08-H290.png",
+    "test_ai_settings_and_chat--09-F0932_F0933_H291.png",
+    "test_ai_settings_and_chat--10-F0936.png",
+    "test_ai_settings_and_chat--11-F0937_H294.png",
+    "test_ai_settings_and_chat--12-F0938_F0939_F0940_F0941.png",
+    "test_ai_settings_and_chat--13-H285.png",
+    "test_ai_settings_and_chat--14-F0943_F0944_H293.png",
+    "test_ai_settings_and_chat--15-F0942_F0945.png",
+    "test_ai_settings_and_chat--16-F0959_F0942.png",
+    "test_ai_settings_and_chat--17-F0943_H293.png",
+    "test_ai_settings_and_chat--18-F0959.png",
+    "test_ai_settings_and_chat--19-F0945.png",
+    "test_ai_settings_and_chat--20-H299.png",
+    "test_ai_settings_and_chat--21-F0924.png",
+    "test_ai_settings_and_chat--22-H295.png",
+    "test_ai_settings_and_chat--23-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "confirm: 忘记密钥？本次输入的密钥和这台电脑上记住的密钥都会删除（环境变量里的不受影响）。",
+    "confirm: 清除 AI 缓存？论文复现和文献知识库里保存的 AI 回复都会删除（下次需要时重新请求，会再花费 token）；你的数据、卡片和设置不受影响。"
+   ]
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_delete_confirm",
+   "title": "AI 提出删除：没确认不删、取消不删、确认只删列出的；“我的数据集”里的副本要另外勾选才删；模型嘴上说删了也不删",
+   "status": "通过",
+   "duration_s": 11.15,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_delete_confirm--01-F0942_AI删除_1.png",
+    "test_ai_delete_confirm--02-AI删除_2.png",
+    "test_ai_delete_confirm--03-AI删除_3.png",
+    "test_ai_delete_confirm--04-AI删除_4.png",
+    "test_ai_delete_confirm--05-AI删除_5.png",
+    "test_ai_delete_confirm--06-F0946_AI删除_6.png",
+    "test_ai_delete_confirm--07-AI删除_7.png",
+    "test_ai_delete_confirm--08-AI删除_8.png",
+    "test_ai_delete_confirm--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": [
+    "beforeunload: "
+   ]
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_history_usage",
+   "title": "对话记录（保存、查看、删除、清空、关闭保存）和 AI 用量记录（单价、花费、导出 CSV、清空、停止记录）；重启后接着问",
+   "status": "通过",
+   "duration_s": 9.62,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:48853/favicon.ico:0",
+     "url": "http://127.0.0.1:48853/"
+    }
+   ],
+   "screenshots": [
+    "test_ai_history_usage--01-F0946_F0947_F0948_F0957_F0958_H287.png",
+    "test_ai_history_usage--02-F0947_H287.png",
+    "test_ai_history_usage--03-F0949.png",
+    "test_ai_history_usage--04-F0947.png",
+    "test_ai_history_usage--05-F0950_F0952_F0953.png",
+    "test_ai_history_usage--06-F0954.png",
+    "test_ai_history_usage--07-F0951.png",
+    "test_ai_history_usage--08-F0955.png",
+    "test_ai_history_usage--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "用量表记 53 次（有 token 的 45 次），模拟服务收到 52 次 fake-model-a 的请求"
+   ],
+   "dialogs": [
+    "confirm: 删除这段对话记录？删除后不能恢复。",
+    "beforeunload: ",
+    "confirm: 清空对话记录？这台电脑上保存的所有 AI 对话（包括现在这段）都会删除，并开始新对话。删除后不能恢复。",
+    "confirm: 不再保存对话记录？已经保存在这台电脑上的对话记录会一起删除；正在进行的对话不受影响，但关掉控制台后就没有了。",
+    "confirm: 清空 AI 用量记录？所有调用记录和对 / 错标记都会删除，单价设置保留。删除后不能恢复。"
+   ]
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_dock_narrow",
+   "title": "各页右下角“问 AI”浮窗：窄窗口宽度、关闭按钮的无障碍名称、和 AI 助手页同一段对话",
+   "status": "通过",
+   "duration_s": 2.2,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_dock_narrow--01-问AI浮窗-窄窗口.png",
+    "test_ai_dock_narrow--02-H297_H298.png",
+    "test_ai_dock_narrow--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g4_ai.py::test_ai_english[en]",
+   "title": "英文界面：AI 助手页的可见文字、aria-label / title / placeholder 没有中文；回答、步骤、删除确认框也是英文",
+   "status": "通过",
+   "duration_s": 2.56,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_ai_english_en_--01-F0924_F0942_F0944.png",
+    "test_ai_english_en_--02-F0934_F0935_F0959_AI删除_2.png",
+    "test_ai_english_en_--03-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
