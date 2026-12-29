@@ -202,7 +202,7 @@ def _fc_summary(req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[Dict[str, 
                             "lo": lo[-1] if lo else None, "hi": hi[-1] if hi else None}
     res["residual_alarms"] = nflag
     res["residual_first_alarm"] = first[0] if first else None
-    line = f"在“预测”页用{nm}预测了 {req.get('column')} 列：" + "；".join(parts)
+    line = f"在“预测”页用 {nm} 预测了 {req.get('column')} 列：" + "；".join(parts)
     return res, line
 
 
@@ -464,7 +464,7 @@ def _ml_summary(req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[Dict[str, 
     n2 = int(result.get("n") or 0) - int(result.get("phase1") or 0)
     a = (f"第二阶段首次报警在第 {fa_row} 行，超限 {len(al)} 点（{PD.jsfmt(100 * (result.get('alarm_rate_phase2') or 0), 2)}%）"
          if fa else ("第二阶段没有报警" if n2 > 0 else "没有第二阶段数据"))
-    line = (f"在“质量控制图”页的“机器学习监控”里用{result.get('title')}监控了 {'、'.join(result.get('columns') or [])}："
+    line = (f"在“质量控制图”页的“机器学习监控”里用 {result.get('title')} 监控了 {'、'.join(result.get('columns') or [])}："
             f"第一阶段 {result.get('phase1')} 行（训练 {result.get('n_train')}、保留 {result.get('n_hold')}），"
             f"目标 ARL₀ {PD.jsfmt(result.get('target_arl0'), 0)}，控制限 h = {PD.jsfmt(result.get('h'), 4)}；{a}")
     return res, line

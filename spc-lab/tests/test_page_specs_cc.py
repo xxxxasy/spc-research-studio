@@ -424,3 +424,217 @@ class Catalog(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# ---------------------------------------------------------------- 窗口那一边（node 假 DOM）：驱动在质量控制图页上真的填出页面请求
+NODE_SCENARIO = r"""
+const DATA = JSON.parse(fs.readFileSync(process.env.CC_JSON, "utf8"));
+global.LANG = "zh"; global.trEn = t => t; global.window.__AI_DRIVE_NO_POLL = true;
+global.numOrNull = (id) => { const v = String($(id).value || "").trim(); return v === "" ? null : Number(v); };
+setDatasets([DATA.ds]);
+global.goPage = () => {}; global.registerPageResult = () => {}; global.recordCall = () => {};
+const sent = [];
+global.fetch = (url, opt) => {
+  const body = opt && opt.body ? JSON.parse(opt.body) : {};
+  let res = null;
+  if (url === "/api/stats/chart") { sent.push(body); res = JSON.parse(JSON.stringify(DATA.res)); }
+  else if (url === "/api/stats/rules_arl") { sent.push(body); res = { arl: 91.75, se: 0, method: "markov" }; }
+  if (!res) return Promise.resolve({ ok: false, status: 500, json: () => Promise.resolve({ error: "离线测试" }) });
+  return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(res) });
+};
+for (const f of ["cc.js", "pagedrive.js", "pagedrive_cc.js"]) vm.runInThisContext(fs.readFileSync(dir + "/" + f, "utf8"), { filename: f });
+(async () => {
+  const out = [];
+  for (const act of DATA.acts) {
+    const n = sent.length;
+    let err = null;
+    try { await AI_DRIVERS[act.tool]({ params: act.params, args: act.args || {} }); } catch (e) { err = (e.unsupported ? "unsupported: " : "") + e.message; }
+    out.push({ err, req: sent.length > n ? sent[sent.length - 1] : null,
+               page: { chart: $("ccChart").value, rules: $("ccRules").value, exclude: $("ccExclude").value, size: $("ccSize").value } });
+  }
+  console.log(JSON.stringify(out));
+})().catch(e => console.log(JSON.stringify({ error: String(e && e.stack || e) })));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "需要 node")
+class DriverInNode(unittest.TestCase):
+    """pagedrive_cc.js 的 control_chart / rules_arl：在假 DOM 里建出 index.html 的质量控制图页，载入 cc.js，
+    让驱动填表、点运行，拿到页面真正发出的请求，再用服务器那边的核对（verify）对一遍。"""
+
+    def test_driver_builds_the_page_request(self):
+        import os
+        import tempfile
+        from tests.test_cc_round3 import NODE_PRELUDE, _cc_dom_builder
+        from tests.test_panels import FAKE_DOM
+        ds = _data()
+        d = STORE.get(ds)
+        dsj = {"id": ds, "name": "cc 组单元测试", "rows": d.rows, "columns": list(d.columns),
+               "numeric": [c for c in d.columns if d.is_numeric(c)]}
+        res = analysis.control_chart({"dataset": ds, "chart": "imr", "column": "x"})
+        cases = [
+            {"chart": "imr", "column": "x"},
+            {"chart": "ewma", "column": "x", "lam": 0.15},
+            {"chart": "cusum", "column": "x", "k": 0.4, "h": 5, "size": 4},
+            {"chart": "xbar_s", "column": "x", "by": "g", "method": "pooled"},
+            {"chart": "p", "column": "d"},
+            {"chart": "u", "column": "d", "size_column": "n"},
+            {"chart": "c", "column": "d", "limits_from": "known", "p0": 4},
+            {"chart": "zmr", "column": "x", "by": "part", "sigma_by": "pooled"},
+            {"chart": "t2", "columns": ["a", "b"], "both": True},
+            {"chart": "np_sign", "column": "x", "alpha": 0.005},
+            {"chart": "g", "column": "gap", "g_limits": "benneyan"},
+            {"chart": "t", "column": "gap", "t_dist": "exponential", "event_input": "stamps"},
+            {"chart": "run", "column": "x"},
+            {"chart": "pareto", "column": "cat", "other_after": 0.9},
+            {"chart": "imr", "column": "x", "rules": [1, 2, 3], "rule_params": {"2": {"n": 7}}, "exclude": [5, 6], "phase1": 100,
+             "stage": "stage", "label": "part", "transform": "boxcox", "lambda": 0.5, "row_from": 3, "row_to": 150},
+            {"chart": "imr", "column": "x", "mu": 10, "sigma": 1, "auto_exclude": 2, "auto_rules": "all"},
+            {"chart": "imr", "column": "x"},       # 上一次的设置要回到页面默认
+        ]
+        acts = []
+        for a in cases:
+            args = {"dataset": ds, **a}
+            acts.append({"tool": "control_chart", "params": PD.resolve("control_chart", args)["params"], "args": args})
+        for a in ({"rules": "nelson"}, {"rules": [1, 5], "rule_params": {"5": {"k": 2.5}}}):
+            acts.append({"tool": "rules_arl", "params": PD.resolve("rules_arl", a)["params"], "args": a})
+        tmp = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+        json.dump({"ds": dsj, "res": res, "acts": acts}, tmp, ensure_ascii=False)
+        tmp.close()
+        try:
+            js = "process.argv.splice(1, 1);\n" + FAKE_DOM + NODE_PRELUDE + _cc_dom_builder() + NODE_SCENARIO
+            out = subprocess.run(["node", "-", str(STATIC)], input=js, capture_output=True, text=True, timeout=120,
+                                 env={**os.environ, "CC_JSON": tmp.name})
+        finally:
+            os.unlink(tmp.name)
+        self.assertEqual(out.returncode, 0, out.stderr[-3000:])
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+        self.assertIsInstance(got, list, got)
+        for act, g in zip(acts, got):
+            with self.subTest(args=act["args"]):
+                self.assertIsNone(g["err"], g)
+                self.assertIsNotNone(g["req"], "页面没有发出请求")
+                self.assertEqual(PD.verify(act["tool"], act["params"], g["req"]), [], g["req"])
+        self.assertEqual(got[14]["page"]["rules"], "custom")
+        self.assertEqual(got[14]["page"]["exclude"], "5, 6")
+        self.assertEqual(got[16]["page"], {"chart": "imr", "rules": "we", "exclude": "", "size": "5"})
+        self.assertEqual(got[17]["req"], {"rules": "nelson"})
+
+
+def _dom_builder(section_id):
+    """把 index.html 里一页（section）转成 node 里建 DOM 的脚本（和 test_cc_round3._cc_dom_builder 同样写法）。"""
+    from html.parser import HTMLParser
+    src = (STATIC / "index.html").read_text(encoding="utf-8")
+    a = src.index(f'<section class="tab hidden" id="{section_id}">')
+    b = src.index("</section>", a) + len("</section>")
+    lines = ["{ const __stack = [document.body];"]
+
+    class P(HTMLParser):
+        def handle_starttag(self, tag, attrs):
+            d = {k: (v if v is not None else "") for k, v in attrs}
+            lines.append(f"{{ const e = document.createElement({json.dumps(tag)}); "
+                         f"for (const [k, v] of Object.entries({json.dumps(d, ensure_ascii=False)})) e.setAttribute(k, v); "
+                         + ("if (e.tagName === 'OPTION') { e.value = e.hasAttribute('value') ? e.getAttribute('value') : '__TEXT__'; "
+                            "e.selected = e.hasAttribute('selected'); } " if tag == "option" else "")
+                         + "__stack[__stack.length - 1].append(e); "
+                         + ("" if tag in ("input", "br", "img") else "__stack.push(e); ") + "}")
+
+        def handle_endtag(self, tag):
+            if tag not in ("input", "br", "img"):
+                lines.append("__stack.pop();")
+
+        def handle_data(self, data):
+            if data.strip():
+                lines.append(f"{{ const top = __stack[__stack.length - 1]; top.append({json.dumps(data, ensure_ascii=False)}); "
+                             f"if (top.tagName === 'OPTION' && top.value === '__TEXT__') top.value = {json.dumps(data.strip(), ensure_ascii=False)}; }}")
+    P().feed(src[a:b])
+    lines.append("}")
+    return "\n".join(lines)
+
+
+NODE_OTHERS = r"""
+const DATA = JSON.parse(fs.readFileSync(process.env.CC_JSON, "utf8"));
+global.LANG = "zh"; global.trEn = t => t; global.tr = t => t; global.window.__AI_DRIVE_NO_POLL = true;
+global.numOrNull = (id) => { const v = String($(id).value || "").trim(); return v === "" ? null : Number(v); };
+global.goPage = () => {}; global.registerPageResult = () => {}; global.recordCall = () => {};
+global.pickLang = (o, k) => o[k]; global.zhEn = (z) => z; global.MouseEvent = class extends Event {};
+// details 元素的 open 属性
+Object.defineProperty(Object.getPrototypeOf(document.createElement("details")), "open", {
+  get() { return this.hasAttribute("open"); }, set(v) { if (v) this.setAttribute("open", ""); else this.removeAttribute("open"); }, configurable: true });
+setDatasets(DATA.datasets);
+const sent = [];
+global.fetch = (url, opt) => {
+  const body = opt && opt.body ? JSON.parse(opt.body) : {};
+  if (url === "/api/methods") return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ methods: DATA.methods }) });
+  if (["/api/stats/forecast", "/api/stats/alarm", "/api/ml/monitor"].includes(url)) sent.push({ url, body });
+  return Promise.resolve({ ok: false, status: 400, json: () => Promise.resolve({ error: "离线测试" }) });
+};
+for (const f of ["forecast.js", "alarm.js", "mlcc.js", "pagedrive.js", "pagedrive_cc.js"]) vm.runInThisContext(fs.readFileSync(dir + "/" + f, "utf8"), { filename: f });
+(async () => {
+  await new Promise(r => setTimeout(r, 30));       // mlcc.js 取方法列表
+  const out = [];
+  for (const act of DATA.acts) {
+    const n = sent.length;
+    let err = null;
+    try { await AI_DRIVERS[act.tool]({ params: act.params, args: act.args || {} }); } catch (e) { err = (e.unsupported ? "unsupported: " : "") + e.message; }
+    out.push({ err, req: sent.length > n ? sent[sent.length - 1].body : null });
+  }
+  console.log(JSON.stringify(out));
+})().catch(e => console.log(JSON.stringify({ error: String(e && e.stack || e) })));
+"""
+
+
+@unittest.skipUnless(shutil.which("node"), "需要 node")
+class OtherDriversInNode(unittest.TestCase):
+    """预测、可解释报警、机器学习监控的驱动：在假 DOM 里建出这几页，让驱动填表、点运行，核对页面真正发出的请求。
+    假接口一律回“离线测试”的报错：驱动要把页面上的这句报错原样交回（不在后台重算），请求本身要和要求的设置一致。"""
+
+    def test_requests(self):
+        import os
+        import tempfile
+        from tests.test_cc_round3 import NODE_PRELUDE
+        from tests.test_panels import FAKE_DOM
+        from spc_lab.studio import api
+        ds = _data()
+        d = STORE.get(ds)
+        dsj = {"id": ds, "name": "cc 组单元测试", "rows": d.rows, "columns": list(d.columns),
+               "numeric": [c for c in d.columns if d.is_numeric(c)]}
+        cases = [("forecast", {"column": "y", "model": "arima"}),
+                 ("forecast", {"column": "y", "model": "arima", "p": 1, "d": 1, "q": 0, "h": 6, "level": 0.9, "rules": "nelson"}),
+                 ("forecast", {"column": "y", "model": "holt_winters", "period": 12, "seasonal": "mul", "alpha": 0.3}),
+                 ("forecast", {"column": "y", "model": "regression", "trend": "quadratic", "last": 100}),
+                 ("forecast", {"column": "y", "model": "gm11", "h": 5}),
+                 ("explain_alarm", {"columns": ["a", "b"], "ref_rows": 100}),
+                 ("explain_alarm", {"columns": ["a"], "ref_rows": 80, "method": "ewma", "alarm": 130, "window": 50, "arl0": 500,
+                                    "label": "cat", "similar_check": True, "label_groups": {"A": "甲", "B": "乙"}}),
+                 ("explain_alarm", {"columns": ["a", "b"], "ref_rows": 100, "after": 110}),
+                 ("ml_monitor", {"columns": ["a", "b"]}),
+                 ("ml_monitor", {"columns": ["a"], "method": "knn", "params": {"k": 7}, "phase1": 90, "holdout": 0.2,
+                                 "target_arl0": 300, "n_paths": 500, "seed": 3}),
+                 ("ml_monitor", {"columns": ["a", "b"], "method": "kernel_pca", "params": {"stat": "spe"}})]
+        acts = []
+        for tool, a in cases:
+            args = {"dataset": ds, **a}
+            acts.append({"tool": tool, "params": PD.resolve(tool, args)["params"], "args": args})
+        methods = [m for m in api.methods().get("methods", []) if m.get("family") == "ml"]
+        tmp = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8")
+        json.dump({"datasets": [dsj], "acts": acts, "methods": methods}, tmp, ensure_ascii=False)
+        tmp.close()
+        prelude = NODE_PRELUDE + _dom_builder("tab-forecast") + _dom_builder("tab-alarm") + _dom_builder("tab-cc")
+        try:
+            js = "process.argv.splice(1, 1);\n" + FAKE_DOM + prelude + NODE_OTHERS
+            out = subprocess.run(["node", "-", str(STATIC)], input=js, capture_output=True, text=True, timeout=120,
+                                 env={**os.environ, "CC_JSON": tmp.name})
+        finally:
+            os.unlink(tmp.name)
+        self.assertEqual(out.returncode, 0, out.stderr[-3000:])
+        got = json.loads(out.stdout.strip().splitlines()[-1])
+        self.assertIsInstance(got, list, got)
+        for act, g in zip(acts, got):
+            with self.subTest(tool=act["tool"], args=act["args"]):
+                self.assertEqual(g["err"], "离线测试", g)          # 页面上的报错原样交回，不当成“页面填不了”
+                self.assertIsNotNone(g["req"], "页面没有发出请求")
+                self.assertEqual(PD.verify(act["tool"], act["params"], g["req"]), [], g["req"])
+        self.assertEqual(got[1]["req"]["p"], "1")
+        self.assertEqual(got[6]["req"]["label_groups"], {"A": "甲", "B": "乙"})
+        self.assertEqual(got[9]["req"]["params"]["k"], 7)
