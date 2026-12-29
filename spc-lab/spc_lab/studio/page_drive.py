@@ -348,7 +348,7 @@ def _lib_value(mp: Dict[str, Any], v: Any, label: str) -> Any:
     if kind in ("float", "int"):
         q = _p(mp["name"], label, kind="int" if kind == "int" else "number",
                hard=(mp.get("lo") if mp.get("lo") is not None else -1e300,
-                     mp.get("hi") if mp.get("hi") is not None else 1e300, True, True))
+                     mp.get("hi") if mp.get("hi") is not None else 1e300, not mp.get("lo_open"), not mp.get("hi_open")))
         return _check_value(q, v)[0]
     if kind == "bool":
         if not isinstance(v, bool):
@@ -407,7 +407,7 @@ def resolve_sim_charts(raw: Any, full: Dict[str, Any], used: List[Dict[str, Any]
                                      + (f"（有：{'、'.join(names)}）" if names else "（这个方法没有可调参数）"))
             newp = {}
             for mp in m.get("params") or []:
-                label = f"{where}{c.get('method')} 参数 {mp.get('label') or mp['name']}"
+                label = f"{where}{m.get('title') or c.get('method')}的{mp.get('label') or mp['name']}"
                 v = prm.get(mp["name"])
                 if v is None:
                     newp[mp["name"]] = mp.get("default")
@@ -908,7 +908,7 @@ def summarize(tool: str, req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[D
                 parts.append(f"{nm} 第 {fa} 个点第一次报警" + (f"（故障开始后第 {fa - tau + 1} 个点）" if tau else ""))
         dim = result.get("dim") or 1
         line = (f"在“单条路径与 ARL”页按目标 ARL₀ {_fmt(result.get('target_arl0'))} 校准后跑了一条 {req.get('length')} 点的"
-                + (f"{dim} 维" if dim > 1 else "") + "序列"
+                + (f" {dim} 维" if dim > 1 else "") + "序列"
                 + (f"（故障从第 {tau} 个点开始）" if tau else "") + "：" + "；".join(parts))
         return out, line
     if tool == "simulate_dataset":

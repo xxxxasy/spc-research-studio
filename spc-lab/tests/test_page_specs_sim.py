@@ -174,6 +174,10 @@ class PathResolveTests(unittest.TestCase):
             res("run_path_demo", {"charts": [{"type": "library", "method": "no_such_method"}]})
         with self.assertRaises(PD.PageInputError):
             res("run_path_demo", {"charts": [{"type": "library", "method": "cusum", "params": {"k": 9}}]})   # k 上限 5
+        with self.assertRaises(PD.PageInputError):        # 控制图库参数说明里 λ 的下限是开的（lo_open）
+            res("run_path_demo", {"process": {"dim": 2}, "charts": [{"type": "library", "method": "mewma", "params": {"lam": 0}}]})
+        r = res("run_path_demo", {"process": {"dim": 2}, "charts": [{"type": "library", "method": "mewma"}]})
+        self.assertIn("MEWMA 多元指数加权移动平均图的平滑系数 λ 0.1", PD.defaults_text(r["defaults_used"]))
         with self.assertRaises(PD.PageInputError):
             res("run_path_demo", {"charts": [{"type": "xbar"}]})
         with self.assertRaises(PD.PageInputError):
