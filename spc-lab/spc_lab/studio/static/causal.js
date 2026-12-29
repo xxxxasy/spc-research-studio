@@ -1021,7 +1021,7 @@
     $("causalText").value = t.text;
     S.pos = {};
     S.pendingFault = t.fault;
-    parseText().then(() => { setFault(S.pendingFault); S.pendingFault = null; draw(); preview(true); });
+    return parseText().then(() => { setFault(S.pendingFault); S.pendingFault = null; draw(); preview(true); });
   }
 
   async function loadTemplates() {
@@ -1120,9 +1120,27 @@
       if (t) { setFault(t.fault); draw(); preview(true); }
     } else if (S.templates.length) {
       $("causalTpl").value = S.templates[0].key;
-      applyTemplate(S.templates[0].key);
+      await applyTemplate(S.templates[0].key);
     }
+    S.initDone = true;                            // 模板载入完（AI 操作页面要等它，免得模板的故障设置盖掉刚填的值）
   }
+
+  // AI 操作页面（pagedrive_model.js）用：读当前因果图；按改好的图更新方程（和在图上编辑一样走 /api/causal/from_graph）；
+  // 立即预览（不等输入框改动后的 0.4 秒）。不改页面自己的行为。
+  async function driveCommit(nodes, edges) {
+    const sn = snap();
+    S.nodes = clone(nodes); S.edges = clone(edges);
+    S.sel = null; hideEditor(); closeInline();
+    let err = null;
+    await commitGraph(sn, null, (e) => { err = e; });
+    if (err) throw err;
+  }
+  window.causalDrive = {
+    ready: () => !!S.initDone,
+    graph: () => clone({ nodes: S.nodes, edges: S.edges }),
+    commit: driveCommit,
+    preview: () => { clearTimeout(S.timer); return runPreview(); },
+  };
 
   window.causalInit = causalInit;
 })();
