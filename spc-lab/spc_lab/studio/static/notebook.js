@@ -114,7 +114,7 @@
   function subNav() {
     const nav = el("div", { class: "nbtabs" });
     KINDS.forEach(({ k, t, ico }) => {
-      const b = el("button", { class: S.view === k ? "on" : "" });
+      const b = el("button", { class: S.view === k ? "on" : "", "data-kind": k });   // data-kind：AI 操作页面时按它找
       b.append(el("span", { class: "ico" }, ico), document.createTextNode(t));
       if (S.counts[k]) b.append(el("span", { class: "tag gray" }, String(S.counts[k])));
       b.onclick = () => { S.view = k; S.current = null; S.query = ""; render(); };
@@ -131,6 +131,7 @@
     g.append(left, right);
     const top = el("div", { class: "actions", style: "margin-top:0" });
     const nb = btn(NEW_LABEL[kind], "primary");
+    nb.id = "nbNewBtn";   // AI 操作页面时按编号找（pagedrive_explain.js）
     nb.onclick = () => { S.current = newEntry(kind); drawEditor(right); drawList(); };
     top.append(nb);
     if (kind === "paper") {
@@ -260,10 +261,11 @@
   // 研究方案：先输入主题，按模板生成
   function topicForm(box) {
     box.append(el("h2", {}, "新建研究方案"));
-    const topic = inputBox("", { maxlength: "300", placeholder: "例如：自相关过程下的可解释多元控制图" });
+    const topic = inputBox("", { id: "nbTopic", maxlength: "300", placeholder: "例如：自相关过程下的可解释多元控制图" });
     const kind = selectBox(["auto", "general", "causal"], "auto", [T("自动判断"), T("通用 SPC 路线"), T("因果效应路线")]);
-    const msg = el("div", { class: "msg" });
+    const msg = el("div", { class: "msg", id: "nbTemplateMsg" });
     const go = btn("按模板生成", "primary");
+    kind.id = "nbPlanKind"; go.id = "nbTemplateBtn";   // 编号：AI 操作页面时按它找（pagedrive_explain.js）
     go.onclick = async () => {
       try {
         const r = await post("/api/notebook/template", { topic: topic.value, plan_kind: kind.value });
