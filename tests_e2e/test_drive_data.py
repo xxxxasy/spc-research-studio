@@ -167,7 +167,7 @@ def test_drive_data(ui, rec, console):
     def s5b():
         n0 = ds_ids(ui)
         r = drive(ui, console, "transform_dataset", {"dataset": mv, "op": "select", "columns": ["x2"], "new_name": "AI数据组-改名"})
-        ui.check("没有在页面上运行" in r["text"] and "新数据集的名称" in r["text"], f"页面上没有新数据集名称的输入框，应写明：{r['text'][:300]}")
+        ui.check("没有在页面上运行" in r["text"] and "没有新数据集名称的输入框" in r["text"], f"页面上没有新数据集名称的输入框，应写明：{r['text'][:300]}")
         ui.check(ds_ids(ui) == n0, "页面上不应生成新数据集")
         return r["text"][:200]
     rec.step(["AI操作-data-5b"], P, "让 AI 整理时给新数据集起名（页面上没有这个框）", "不在页面上硬填：写明原因，页面上不生成", s5b)

@@ -162,8 +162,8 @@ class TransformTests(Base):
 
     def test_drivable(self):
         self.assertIsNone(PD.drivable("transform_dataset", {"dataset": "d1", "op": "select", "columns": ["x"]}))
-        self.assertIn("新数据集的名称", PD.drivable("transform_dataset", {"dataset": "d1", "op": "select", "new_name": "a"}))
-        self.assertIn("子组编号列的列名", PD.drivable("transform_dataset", {"dataset": "d1", "op": "subgroup", "name": "g"}))
+        self.assertIn("没有新数据集名称的输入框", PD.drivable("transform_dataset", {"dataset": "d1", "op": "select", "new_name": "a"}))
+        self.assertIn("没有子组编号列列名的输入框", PD.drivable("transform_dataset", {"dataset": "d1", "op": "subgroup", "name": "g"}))
 
     def test_check_and_summary(self):
         ds = self.sim(process={"dim": 3})
