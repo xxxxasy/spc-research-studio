@@ -97,6 +97,11 @@ def test_drive_explain(ui, rec, console):
     assert made.get("status") == 200, made
     ds = made["json"]["dataset"]["id"]
     page.evaluate("async () => { if (typeof refreshDatasets === 'function') await refreshDatasets(); }")
+    # 窗口开始问“有没有要在页面上做的事”以后再调用（刚打开的页面要过一两秒才第一次问）
+    for _ in range(60):
+        if (api(ui, "/api/agent/status", {}).get("json") or {}).get("window_open"):
+            break
+        page.wait_for_timeout(500)
     st = {}
 
     # ---------------------------------------------------------------- 可解释性设计页：一、检查
