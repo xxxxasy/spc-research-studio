@@ -220,6 +220,7 @@ Object.assign(AI_DRIVERS, {
     const card = document.querySelector(`#structBox .sv-card[data-skey="${CSS.escape(String(p.structure))}"]`);
     if (!card) throw adErr(adT(`页面上没有“${p.structure}”这种结构`, `The page has no structure “${p.structure}”`), true);
     card.click(); adMark(card);          // 重新选一次结构：参数和故障回到这种结构的默认值
+    const sbox = $("structBox"); if (sbox && sbox.scrollIntoView) sbox.scrollIntoView({ block: "start" });   // 让用户看到填的是哪一块
     await adpUntil(() => $("svGen") && $("sv_ftype"), 10000, adT("结构的设置没有显示出来", "The structure settings did not appear"));
     // 结构编辑器里改过的（已编辑）也恢复为预设结构
     const tag = document.querySelector("#svEdit .sv-tag");
