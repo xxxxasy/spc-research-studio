@@ -39,6 +39,7 @@ from . import ml_api
 from . import jobs
 from . import ai_usage
 from . import ai_delete
+from . import page_drive
 from . import interpret_api
 from . import local_plugins
 from . import plugin_guard
@@ -154,6 +155,14 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     **structures.ROUTES,
     **update_api.ROUTES,   # 软件内更新提醒（GitHub Releases）
     **startup.ROUTES,      # 网页把载入计时报回来，写进日志
+    # AI 操作页面（page_drive.py）：窗口取动作、报告做完；AI 助手页的“本机 AI 程序”开关
+    "/api/drive/next": page_drive.next_action,
+    "/api/drive/done": page_drive.action_done,
+    "/api/agent/enable": lambda req: _agent_enable(req),
+    "/api/agent/status": lambda req: page_drive.agent_status(),
+    # 本机 AI 程序（Claude Code / Codex 经 mcp_server.py）用的两个接口：只认访问令牌，见 do_POST
+    "/api/agent/tools": lambda req: {"tools": page_drive.agent_tools()},
+    "/api/agent/call": page_drive.agent_call,
     **realcases.ROUTES,   # 案例应用：真实数据集与一键案例分析
     **simfigs.ROUTES,   # 仿真实验的论文图数据
     **nnarch_api.ROUTES,   # 神经网络结构编辑器（方法设计）
@@ -379,6 +388,15 @@ class Handler(BaseHTTPRequestHandler):
         if not self._check():
             return
         path = self.path.split("?", 1)[0]
+        if path in AGENT_PATHS:      # 本机 AI 程序：只认 AI 助手页开关打开后生成的令牌，不走网页的登录和 CSRF
+            ok, sess = page_drive.agent_check(self)
+            if not ok:
+                return self._reject(401, {"error": "没有访问权限：请在控制台的“AI 助手”页打开“允许本机 AI 程序操作控制台”"},
+                                    self._content_length())
+            with auth.request_context(sess):
+                return self._post(path)
+        if path in ("/api/agent/tools", "/api/agent/call"):
+            return self._reject(404, {"error": "没有这个接口"}, self._content_length())
         r = auth.route(self, "POST", path)
         if r is not None:
             return self._reply(r)
@@ -386,7 +404,11 @@ class Handler(BaseHTTPRequestHandler):
         if deny is not None:
             return self._reply(deny)
         with auth.request_context(sess):
-            self._post(path)
+            tok = page_drive.REQ_SESSION.set(sess)
+            try:
+                self._post(path)
+            finally:
+                page_drive.REQ_SESSION.reset(tok)
 
     def _post(self, path: str) -> None:
         if path == "/api/data/upload":
@@ -412,7 +434,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._send(400, {"error": errmap.BAD_JSON})
         if not isinstance(req, dict):
             return self._send(400, {"error": "请求内容须为 JSON 对象，请刷新页面后再试"})
-        self._dispatch(path, lambda: _with_ai_scope(path, req, fn))
+        tag = page_drive.clean_tag(self.headers.get(page_drive.DRIVE_HEADER))
+        self._dispatch(path, lambda: _with_ai_scope(path, req, fn, tag))
 
     def _dispatch(self, path: str, call: Callable[[], Any]) -> None:
         """调用接口函数并回复：输入错误 400（中文说明），程序错误 500（只给编号，详情进日志），见 errmap.classify。"""
@@ -428,10 +451,32 @@ class Handler(BaseHTTPRequestHandler):
         self._send(200, body=body, ctype="application/json; charset=utf-8")
 
 
-def _with_ai_scope(path: str, req: Dict[str, Any], fn: Callable[[Dict[str, Any]], Any]) -> Any:
-    """这次请求里发出的 AI 调用，用量记录的“用途”记为接口路径，任务编号取请求里的 ai_task_id（可不带）。"""
-    with ai_usage.scope(path, ai_usage.clean_task_id(req.get("ai_task_id"))):
-        return fn(req)
+def _with_ai_scope(path: str, req: Dict[str, Any], fn: Callable[[Dict[str, Any]], Any], tag: Optional[str] = None) -> Any:
+    """这次请求里发出的 AI 调用，用量记录的“用途”记为接口路径，任务编号取请求里的 ai_task_id（可不带）。
+    tag：AI 在页面上点运行时带的动作编号（请求头 X-SPC-AI-Drive）：记下这次结果交给 AI；后台任务在任务线程里记。"""
+    tok = page_drive.TAG.set(tag)
+    try:
+        with ai_usage.scope(path, ai_usage.clean_task_id(req.get("ai_task_id"))):
+            out = fn(req)
+        if tag:
+            page_drive.capture(path, req, out)
+        return out
+    finally:
+        page_drive.TAG.reset(tok)
+
+
+AGENT_PATHS = ("/api/agent/tools", "/api/agent/call")
+
+
+def _agent_enable(req: Dict[str, Any]) -> Dict[str, Any]:
+    """网页上的开关：打开时生成新令牌，写进 ~/.spc-lab/agent-access.json（只有本账号能读），关掉时删除。"""
+    on = req.get("on") is True
+    remember = req.get("remember")
+    sess = page_drive.REQ_SESSION.get()
+    return page_drive.agent_enable(SERVER_PORT.get("port"), sess, on, None if remember is None else bool(remember))
+
+
+SERVER_PORT: Dict[str, Any] = {"port": None}
 
 
 class Server(ThreadingHTTPServer):
@@ -454,6 +499,12 @@ def make_server(port: int = 8765, launch_token: Optional[str] = None) -> Threadi
     httpd = Server(("127.0.0.1", port), Handler)
     httpd.daemon_threads = True
     httpd.launch_token = launch_token or None
+    SERVER_PORT["port"] = httpd.server_address[1]
+    # 上次开着“允许本机 AI 程序”就为这次启动换一个新令牌；没开就把可能残留的旧令牌文件删掉
+    try:
+        page_drive.agent_enable(SERVER_PORT["port"], None, page_drive.agent_enabled_setting())
+    except Exception:   # noqa: BLE001 —— 写不了令牌文件不影响控制台本身
+        pass
     # 启动时顺手删掉过期的 AI 回复缓存（后台做，不拖慢启动）
     threading.Thread(target=ai_cache.maybe_prune, daemon=True).start()
     return httpd

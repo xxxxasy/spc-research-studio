@@ -382,9 +382,13 @@ function prettyJSON(v) {
 }
 
 // AI 调用过的控制台功能：一行一步，点开看输入和计算结果
-function renderSteps(steps) {
+function renderSteps(allSteps) {
+  // 在页面上做的步骤（pagedrive.js）一步一行：做了什么、第几个点报警、用了哪些默认值；其余功能照旧列输入和结果
+  const pageSteps = allSteps.filter(s => s.page), steps = allSteps.filter(s => !s.page);
   const box = el("div", { class: "steps" });
-  box._steps = steps;   // 换语言时照原样重画一遍
+  box._steps = allSteps;   // 换语言时照原样重画一遍
+  if (pageSteps.length && typeof renderPageSteps === "function") box.append(renderPageSteps(pageSteps));
+  if (!steps.length) return box;
   const skip = steps.filter(s => s.skipped).length, bad = steps.filter(s => !s.ok).length - skip, en = typeof LANG !== "undefined" && LANG === "en";
   const extra = en ? [bad ? `${bad} failed` : "", skip ? `${skip} not run (repeated or over the limit)` : ""].filter(Boolean).join(", ")
     : [bad ? `其中 ${bad} 次出错` : "", skip ? `${skip} 次没执行（重复或超过上限）` : ""].filter(Boolean).join("，");
@@ -482,7 +486,7 @@ async function sendAi() {
   aiStopShow($("aiStop"), true);
   try {
     const raw = !!($("aiRawRows") && $("aiRawRows").checked);
-    const r = await post("/api/ai/chat", { message: text, raw_rows: raw });
+    const r = await post("/api/ai/chat", { message: text, raw_rows: raw, drive: true });
     if ($("aiRawRows")) { $("aiRawRows").checked = false; aiOutgoingRender(); }   // 每次提问单独决定
     pending.textContent = r.stopped ? aiStoppedText(r) : r.reply;
     if (r.stopped && !input.value) input.value = text;
@@ -490,6 +494,13 @@ async function sendAi() {
     if (r.steps && r.steps.length) pending.append(renderSteps(r.steps));
     if (r.usage) pending.append(aiTurnUsage(r.usage));
     if (typeof aiDeleteShow === "function") aiDeleteShow(r.pending_deletes, pending);   // 删除请求的确认框（aidock.js）
+    // AI 去别的页面操作过（pagedrive.js 打开了右下角“问 AI”）：回答也显示在那里，不用切回 AI 助手页才看得到
+    if (typeof DOCK_PAGE !== "undefined" && DOCK_PAGE !== "ai" && typeof dockBubble === "function") {
+      dockBubble("user", text);
+      const m = dockBubble("ai", pending.firstChild ? pending.firstChild.textContent : r.reply);
+      if (r.note) m.append(el("div", { class: "note" }, r.note));
+      if (r.steps && r.steps.length) m.append(renderSteps(r.steps));
+    }
     if (r.datasets) setDatasets(r.datasets);
     if (AI_STATUS) AI_STATUS.history = r.history;
     msg.textContent = "";

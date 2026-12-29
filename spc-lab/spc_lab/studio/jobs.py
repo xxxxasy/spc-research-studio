@@ -190,6 +190,11 @@ def _run(job: Job, fn: Callable[[Dict[str, Any]], Dict[str, Any]]) -> None:
         with jobctl.use(job.token):
             jobctl.check()
             res = fn(job.payload)
+        try:   # AI 在页面上点的运行：记下这次结果交给 AI（见 page_drive.py；没带动作编号时什么都不做）
+            from . import page_drive
+            page_drive.capture("job:" + str(job.kind), job.payload, res)
+        except Exception:   # noqa: BLE001 —— 记不下来不影响任务本身
+            pass
         with _LOCK:
             job.result, job.state = res, "done"
     except jobctl.JobCancelled:

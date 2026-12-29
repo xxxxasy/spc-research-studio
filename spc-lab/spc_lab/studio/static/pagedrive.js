@@ -1,0 +1,355 @@
+"use strict";
+// AI 操作页面（服务器一侧见 spc_lab/studio/page_drive.py）。
+// 这个窗口一直在问服务器“有没有要在页面上做的事”（/api/drive/next）。有的话：切到那一页，把参数填进页面上的输入框，
+// 点运行；页面用它自己的接口算，图和结果留在页面上，和用户自己点出来的一样，用户可以接着改参数再跑。
+// 运行时给页面请求加上请求头 X-SPC-AI-Drive（动作编号），服务器据此把这一次的结果交给 AI。
+// AI 助手页里提问、每页的“问 AI”、本机 AI 程序（Claude Code / Codex 经本机工具接口）都走这里。
+
+const AI_DRIVE = { tag: null, running: false, stopped: false, fails: 0 };
+const AI_DRIVE_APIS = ["/api/stats/chart", "/api/data/simulate", "/api/jobs/start", "/api/path"];
+const adEn = () => typeof LANG !== "undefined" && LANG === "en";
+const adT = (zh, en) => (adEn() ? en : zh);
+
+// 页面在 AI 操作期间发出的计算请求：带上动作编号
+(function wrapFetch() {
+  if (typeof window === "undefined" || !window.fetch) return;
+  const prev = window.fetch.bind(window);
+  window.fetch = function (input, init) {
+    if (!AI_DRIVE.tag) return prev(input, init);
+    try {
+      const url = typeof input === "string" ? input : (input && input.url) || String(input);
+      const path = new URL(url, location.href).pathname;
+      const method = String((init && init.method) || "GET").toUpperCase();
+      if (method === "POST" && AI_DRIVE_APIS.includes(path)) {
+        const opts = Object.assign({}, init || {});
+        const h = new Headers((init && init.headers) || {});
+        h.set("X-SPC-AI-Drive", AI_DRIVE.tag);
+        opts.headers = h;
+        return prev(input, opts);
+      }
+    } catch (e) { /* 只是加个头，出错就照常发 */ }
+    return prev(input, init);
+  };
+})();
+
+// ---------------------------------------------------------------- 页面上的提示：AI 正在操作这一页
+function adStyle() {
+  if (document.getElementById("aiDriveStyle")) return;
+  document.head.append(el("style", { id: "aiDriveStyle" },
+    ".ai-filled{outline:2px solid var(--accent,#2b6cb0) !important;outline-offset:1px;transition:outline-color .6s}"
+    + "#aiDriveNote{position:sticky;top:0;z-index:30;margin:0 0 var(--sp2,8px);padding:6px 10px;border:1px solid var(--line);"
+    + "background:var(--panel,#fff);font-size:13px}#aiDriveNote.hidden{display:none}"
+    + ".steps .pageline{margin:4px 0;line-height:1.5}.steps .pageline .pl-ok{font-weight:600}"
+    + ".steps .pageline .pl-sub{display:block;color:var(--muted,#666);font-size:12px}"));
+}
+function adNote(text) {
+  adStyle();
+  let n = $("aiDriveNote");
+  if (!n) {
+    n = el("div", { id: "aiDriveNote", class: "hidden", role: "status", "aria-live": "polite" });
+    const main = $("main") || document.querySelector("main") || document.body;
+    main.prepend(n);
+  }
+  n.textContent = text || "";
+  n.classList.toggle("hidden", !text);
+}
+function adMark(id) {
+  const n = typeof id === "string" ? $(id) : id; if (!n) return;
+  n.classList.add("ai-filled");
+  setTimeout(() => n.classList.remove("ai-filled"), 3000);
+}
+function adErr(text, unsupported) { const e = new Error(text); if (unsupported) e.unsupported = true; return e; }
+
+// 设一个输入框 / 下拉框的值并派发事件（页面上的联动照常发生）
+function adSet(id, v) {
+  const n = $(id); if (!n) throw adErr(adT(`页面上找不到输入框 ${id}`, `Field ${id} is not on the page`), true);
+  const val = v === null || v === undefined ? "" : String(v);
+  if (n.tagName === "SELECT") {
+    if (val !== "" && ![...n.options].some(o => o.value === val)) throw adErr(adT(`“${id}”没有“${val}”这个选项`, `“${id}” has no option “${val}”`), true);
+    n.value = val;
+  } else n.value = val;
+  n.dispatchEvent(new Event("input", { bubbles: true }));
+  n.dispatchEvent(new Event("change", { bubbles: true }));
+  adMark(n);
+}
+const adNum = (a, b) => (a === null || a === undefined || a === "") ? (b === null || b === undefined || b === "") : Math.abs(Number(a) - Number(b)) < 1e-9;
+const adWait = (ms) => new Promise(r => setTimeout(r, ms));
+
+function adGo(page) {
+  const fromAi = typeof DOCK_PAGE !== "undefined" ? DOCK_PAGE === "ai" : false;
+  if (typeof goPage === "function") goPage(page); else showTab(page);
+  // 从“AI 助手”页出发时打开右下角的“问 AI”，对话接着显示在当前页上
+  if (fromAi && typeof dockOpen === "function") dockOpen(true);
+}
+
+// ---------------------------------------------------------------- 各页面怎么填、怎么点
+const AI_DRIVERS = {
+  // 质量控制图页
+  async control_chart(act) {
+    const p = act.params;
+    adGo("cc");
+    if (p.dataset) {
+      if (![...$("ccDs").options].some(o => o.value === p.dataset)) throw adErr(adT(`没有编号为 ${p.dataset} 的数据集`, `There is no dataset ${p.dataset}`));
+      adSet("ccDs", p.dataset);
+    }
+    adSet("ccChart", p.chart);
+    if (p.column) adSet("ccCol", p.column);
+    const sub = ["xbar_r", "xbar_s"].includes(p.chart);
+    if (sub) {
+      if (p.by) { adSet("ccSubMode", "column"); adSet("ccBy", p.by); }
+      else { adSet("ccSubMode", "size"); adSet("ccSize", p.size); }
+    }
+    if (p.chart === "ewma") { adSet("ccLam", p.lam); adSet("ccLw", p.L); }
+    if (p.chart === "cusum") { adSet("ccK", p.k); adSet("ccH", p.h); adSet("ccFir", p.fir); }
+    if (p.chart === "ma") adSet("ccSpan", p.span);
+    adSet("ccRules", String(p.rules)); if (typeof syncTicksFromPreset === "function") syncTicksFromPreset();
+    adSet("ccLimSrc", p.limits_from === "known" ? "known" : "estimate");
+    if (p.limits_from === "known") { adSet("ccMu", p.mu); adSet("ccSigma", p.sigma); }
+    // 这次没说的其余设置回到页面默认（空着）：不沿用上一次留下的剔除点、阶段列、变换等
+    adSet("ccPhase1", p.phase1 ?? ""); adSet("ccExclude", Array.isArray(p.exclude) ? p.exclude.join(", ") : (p.exclude ?? ""));
+    if ($("ccStage")) adSet("ccStage", ""); if ($("ccAutoRounds")) adSet("ccAutoRounds", "0");
+    if ($("ccTransform")) adSet("ccTransform", "none"); if ($("ccRowFrom")) adSet("ccRowFrom", ""); if ($("ccRowTo")) adSet("ccRowTo", "");
+    if ($("ccLabel")) { const o = [...$("ccLabel").options].find(x => x.value === ""); if (o) adSet("ccLabel", ""); }
+    // 填好以后按页面自己的读法读一遍，和要求的参数核对（填不上的不运行，改在后台算）
+    let req;
+    try { req = ccRequest(); } catch (e) { throw adErr(e.message); }
+    const want = { dataset: p.dataset, chart: p.chart, column: p.column, lam: p.lam, L: p.L, k: p.k, h: p.h, fir: p.fir, span: p.span };
+    for (const [k, v] of Object.entries(want)) {
+      if (v === undefined || v === null) continue;
+      if (req[k] === undefined && !["lam", "L", "k", "h", "fir", "span"].includes(k)) throw adErr(adT(`页面上没填上 ${k}`, `Could not fill ${k}`), true);
+      if (req[k] !== undefined && (typeof v === "number" ? !adNum(req[k], v) : String(req[k]) !== String(v))) throw adErr(adT(`页面上 ${k} 填成了 ${req[k]}，不是 ${v}`, `${k} became ${req[k]}, not ${v}`), true);
+    }
+    if (String(req.rules) !== String(p.rules)) throw adErr(adT("判异规则没填上", "Could not set the rules"), true);
+    adMark("ccRun");
+    const before = CC.last;
+    await ccRunNow();
+    if ($("ccMsg").classList.contains("err")) throw adErr($("ccMsg").textContent);
+    if (CC.last === before) throw adErr(adT("页面没有画出新图", "The page did not draw a new chart"));
+    const out = $("ccOut"); if (out && out.scrollIntoView) out.scrollIntoView({ block: "start" });
+  },
+
+  // 单条路径与 ARL 页（仿真实验）
+  async run_path_demo(act) {
+    const p = act.params, pr = p.process || {}, f = p.fault || {};
+    adGo("sim");
+    for (let i = 0; i < 50 && !(typeof PRESETS !== "undefined" && PRESETS.length && typeof METHODS !== "undefined"); i++) await adWait(100);
+    adSet("dim", 1); adSet("model", pr.model || "iid");
+    if ((pr.model || "iid") === "ar1") adSet("phi", pr.phi);
+    adSet("noise", pr.noise || "normal");
+    if (pr.df !== undefined) adSet("df", pr.df);
+    if (pr.gamma_shape !== undefined) adSet("gamma_shape", pr.gamma_shape);
+    if (pr.lognorm_sigma !== undefined) adSet("lognorm_sigma", pr.lognorm_sigma);
+    adSet("ftype", f.type || "none");
+    if (f.delta !== undefined) adSet("delta", f.delta);
+    if (f.tau !== undefined) adSet("tau", f.tau);
+    if (f.drift_period !== undefined && $("drift_period")) adSet("drift_period", f.drift_period);
+    adSet("length", p.length); adSet("seed", p.seed);
+    adSet("target", p.target_arl0); $("target").dataset.touched = "1";
+    $("charts").innerHTML = "";
+    (p.charts || []).forEach(c => chartRow({ type: c.type, lambda: c.lambda, k: c.k, limits: c.limits === "time" ? "time" : "steady" }));
+    adMark("charts");
+    syncForm();
+    // 核对
+    let b, fb;
+    try { b = base(true); fb = faultBase(true); fb.delta = numReq("delta"); } catch (e) { throw adErr(e.message); }
+    const bad = [];
+    if (b.process.model !== (pr.model || "iid")) bad.push("model");
+    if (b.process.noise !== (pr.noise || "normal")) bad.push("noise");
+    if (fb.type !== (f.type || "none")) bad.push("fault");
+    if ((f.type || "none") !== "none" && (!adNum(fb.delta, f.delta) || !adNum(fb.tau, f.tau))) bad.push("delta/tau");
+    if (!adNum(numReq("length"), p.length) || !adNum(b.seed, p.seed) || !adNum(b.target_arl0, p.target_arl0)) bad.push("length/seed/target");
+    const cs = b.charts;
+    if (cs.length !== (p.charts || []).length) bad.push("charts");
+    else (p.charts || []).forEach((c, i) => {
+      if (cs[i].type !== c.type) bad.push(`chart ${i + 1}`);
+      if (c.type === "ewma" && !adNum(cs[i].lambda, c.lambda)) bad.push(`λ ${i + 1}`);
+      if (c.type === "cusum" && !adNum(cs[i].k, c.k)) bad.push(`k ${i + 1}`);
+    });
+    if (bad.length) throw adErr(adT("页面上没填对：", "Could not fill: ") + bad.join(", "), true);
+    adMark("runPath");
+    const before = lastPath;
+    await $("runPath").onclick();
+    if ($("pathMsg").classList.contains("err")) throw adErr($("pathMsg").textContent);
+    if (lastPath === before) throw adErr(adT("页面没有算出新结果", "The page produced no new result"));
+    const out = $("pathOut"); if (out && out.scrollIntoView) out.scrollIntoView({ block: "start" });
+  },
+
+  // 数据页：生成模拟数据
+  async simulate_dataset(act) {
+    const p = act.params, f = p.fault || { type: "none" };
+    adGo("data");
+    const sec = $("dpSim"); if (sec && "open" in sec) sec.open = true;
+    adSet("simProc", "own");
+    adSet("simFault", f.type || "none");
+    if ((f.type || "none") !== "none") { adSet("simDelta", f.delta); adSet("simTau", f.tau); }
+    adSet("simLen", p.length); adSet("simMean", p.mean); adSet("simSd", p.sd); adSet("simSeed", p.seed);
+    adSet("simName", p.name || "");
+    let req;
+    try { req = simDsRequest(true); } catch (e) { throw adErr(e.message); }
+    const bad = [];
+    if (req.fault.type !== (f.type || "none")) bad.push("fault");
+    if ((f.type || "none") !== "none" && (!adNum(req.fault.delta, f.delta) || !adNum(req.fault.tau, f.tau))) bad.push("delta/tau");
+    if (!adNum(req.length, p.length) || !adNum(req.mean, p.mean) || !adNum(req.sd, p.sd) || !adNum(req.seed, p.seed)) bad.push("length/mean/sd/seed");
+    if (bad.length) throw adErr(adT("页面上没填对：", "Could not fill: ") + bad.join(", "), true);
+    adMark("simDs");
+    const before = new Set((typeof DATASETS !== "undefined" ? DATASETS : []).map(d => d.id));
+    await $("simDs").onclick();
+    if ($("simDsMsg").classList.contains("err")) throw adErr($("simDsMsg").textContent);
+    const now = (typeof DATASETS !== "undefined" ? DATASETS : []).filter(d => !before.has(d.id));
+    if (!now.length) throw adErr(adT("页面没有生成新的数据集", "No new dataset was generated"));
+    if (sec && sec.scrollIntoView) sec.scrollIntoView({ block: "start" });
+  },
+};
+
+async function aiDriveRun(act) {
+  const drv = AI_DRIVERS[act.tool];
+  const who = act.source === "agent" ? adT("本机 AI 程序", "A local AI app") : "AI";
+  adNote(`${who} ${adT("正在操作这一页：", "is working on this page: ")}${adT("填参数并运行", "filling in settings and running")}（${tr(act.title)}）`);
+  if (!drv) return { ok: false, unsupported: true, error: adT("这个功能还没有接到页面上", "Not connected to a page yet") };
+  AI_DRIVE.tag = act.id;
+  try {
+    await drv(act);
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, unsupported: !!e.unsupported, error: e.message || String(e) };
+  } finally {
+    AI_DRIVE.tag = null;
+    setTimeout(() => adNote(""), 1500);
+  }
+}
+
+// ---------------------------------------------------------------- 一直问服务器有没有要做的事
+async function aiDrivePoll() {
+  if (AI_DRIVE.running) return;
+  AI_DRIVE.running = true;
+  while (!AI_DRIVE.stopped) {
+    let act = null;
+    // 平时一直挂着一个请求等动作（窗口在后台时也能马上接到，不靠定时器）；
+    // 自动化测试里可以设 window.__AI_DRIVE_POLL_WAIT = 0 改成每 0.7 秒问一次（“网络空闲”判断不会被一直挂着的请求挡住）
+    const wait = typeof window.__AI_DRIVE_POLL_WAIT === "number" ? window.__AI_DRIVE_POLL_WAIT : 20;
+    if (wait === 0) await adWait(700);
+    try {
+      const r = await fetch("/api/drive/next", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wait }) });
+      if (r.status === 404) break;                        // 服务器没有这个接口（旧版或在线演示）
+      if (!r.ok) { AI_DRIVE.fails++; await adWait(Math.min(30000, 2000 * AI_DRIVE.fails)); continue; }
+      AI_DRIVE.fails = 0;
+      act = (await r.json()).action;
+    } catch (e) { AI_DRIVE.fails++; await adWait(Math.min(30000, 2000 * AI_DRIVE.fails)); continue; }
+    if (!act) continue;
+    const res = await aiDriveRun(act);
+    try {
+      await fetch("/api/drive/done", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: act.id, ...res }) });
+    } catch (e) { /* 服务器那边等不到会按超时处理 */ }
+  }
+  AI_DRIVE.running = false;
+}
+
+// ---------------------------------------------------------------- 对话里怎么显示页面上做过的步骤
+// 一步一行：做了什么、关键结果；下面一行写用了哪些默认值、提醒；“去看”回到那一页。输入和结果的原文收在“技术细节”里。
+function renderPageSteps(steps) {
+  const box = el("div", { class: "steps pagesteps" });
+  steps.forEach(s => {
+    const pg = s.page || {};
+    const line = el("div", { class: "pageline" + (s.ok ? "" : " bad") });
+    const mark = pg.not_run ? "✕" : s.ok ? "✓" : "✕";
+    line.append(el("span", { class: "pl-ok" }, mark + " "), document.createTextNode(pg.line || tr(s.title)));
+    if (pg.on_page && pg.key) {
+      const go = el("button", { type: "button", class: "btn-small", style: "margin-left:6px" }, adT("去看", "Show"));
+      go.onclick = () => { if (typeof goPage === "function") goPage(pg.key); else showTab(pg.key); };
+      line.append(go);
+    }
+    const subs = [pg.defaults, ...(pg.warnings || [])].filter(Boolean);
+    subs.forEach(t => line.append(el("span", { class: "pl-sub" }, t)));
+    const det = el("details", { class: "step" });
+    det.append(el("summary", {}, adT("技术细节（输入和结果原文）", "Technical details (raw input and result)")),
+      el("pre", {}, (typeof prettyJSON === "function" ? prettyJSON(s.input) : JSON.stringify(s.input))),
+      el("pre", {}, (typeof prettyJSON === "function" ? prettyJSON(s.result) : String(s.result))));
+    line.append(det);
+    box.append(line);
+  });
+  return box;
+}
+
+if (typeof document !== "undefined" && typeof window !== "undefined" && !window.__AI_DRIVE_NO_POLL) {
+  document.addEventListener("DOMContentLoaded", () => { setTimeout(aiDrivePoll, 300); });
+}
+
+
+// ---------------------------------------------------------------- AI 助手页：用 Claude Code / Codex 的套餐（本机工具接口）
+// 控制台不读取、不保存这些程序的登录信息；开关打开后，控制台在 ~/.spc-lab/agent-access.json 写一个每次启动都换的访问令牌，
+// 本机工具接口（mcp_server.py）凭它调用控制台。
+let AGENT_ST = null;
+function adShellQuote(s) { return "'" + String(s).replace(/'/g, "'\\''") + "'"; }
+function adCopyRow(text) {
+  const row = el("div", { class: "row", style: "align-items:flex-start" });
+  const pre = el("pre", { class: "small", style: "white-space:pre-wrap;word-break:break-all;flex:1;margin:0" }, text);
+  const b = el("button", { type: "button", class: "btn-small" }, adT("复制", "Copy"));
+  b.onclick = async () => {
+    try { await navigator.clipboard.writeText(text); b.textContent = adT("已复制", "Copied"); }
+    catch (e) { b.textContent = adT("请手动选中复制", "Select and copy by hand"); }
+    setTimeout(() => { b.textContent = adT("复制", "Copy"); }, 2000);
+  };
+  row.append(pre, b);
+  return row;
+}
+function adAgentRender() {
+  const tab = $("tab-ai"); if (!tab) return;
+  let box = $("agentPanel");
+  if (!box) {
+    const col = tab.querySelector(".grid2 > div"); if (!col) return;
+    box = el("div", { class: "panel", id: "agentPanel", "data-noi18n": "" });
+    col.append(box);
+  }
+  const st = AGENT_ST || {};
+  const cmd = Array.isArray(st.command) && st.command.length ? st.command : ["<SPC 科研控制台程序>", "--mcp"];
+  const shell = cmd.map(adShellQuote).join(" ");
+  const toml = `[mcp_servers.spc-console]\ncommand = ${JSON.stringify(cmd[0])}\nargs = ${JSON.stringify(cmd.slice(1))}\ntool_timeout_sec = 600`;
+  box.innerHTML = "";
+  box.append(el("h2", {}, adT("用 Claude Code / Codex 的套餐（本机）", "Use your Claude Code / Codex plan (on this computer)")));
+  box.append(el("p", { class: "small" }, adT(
+    "不想用 API 密钥时：在你电脑上的 Claude Code 或 Codex 里用你自己的账号登录、对话，由它调用控制台，图出在控制台的页面上。控制台不读取、不保存这些程序的登录信息。",
+    "If you would rather not use an API key: sign in to Claude Code or Codex on your computer with your own account and chat there; it calls the console, and the charts appear on the console's pages. The console never reads or stores those apps' sign-in details.")));
+  const lab = el("label", { class: "check" });
+  const on = el("input", { type: "checkbox", id: "agentOn" }); on.checked = !!st.enabled;
+  lab.append(on, document.createTextNode(" " + adT("允许本机 AI 程序操作控制台（打开后，每次启动控制台都会换一个新的访问令牌）",
+    "Allow AI apps on this computer to operate the console (a new access token is made each time the console starts)")));
+  const msg = el("div", { class: "msg", id: "agentMsg" });
+  on.onchange = async () => {
+    msg.className = "msg"; msg.textContent = "";
+    try {
+      AGENT_ST = await post("/api/agent/enable", { on: on.checked, remember: on.checked });
+      adAgentRender();
+      const m = $("agentMsg"); if (m) { m.className = "msg ok"; m.textContent = on.checked ? adT("已打开。按下面的步骤接入一次即可。", "On. Follow the steps below once.") : adT("已关闭，本机 AI 程序不能再操作控制台。", "Off. Local AI apps can no longer operate the console."); }
+    } catch (e) { msg.className = "msg err"; msg.textContent = e.message; on.checked = !on.checked; }
+  };
+  box.append(lab, msg);
+  const det = el("details", { class: "small", id: "agentSteps" }); det.open = !!st.enabled;
+  det.append(el("summary", {}, adT("接入步骤（第一次做一次就行）", "Setup steps (once)")));
+  const ol = el("ol");
+  ol.append(el("li", {}, adT("打开上面的开关，控制台窗口保持开着。", "Turn on the switch above and keep the console window open.")));
+  const li2 = el("li", {}, adT("Claude Code：打开“终端”（访达 → 应用程序 → 实用工具 → 终端），粘贴下面一行，按回车：",
+    "Claude Code: open Terminal (Finder → Applications → Utilities → Terminal), paste the line below and press Return:"));
+  li2.append(adCopyRow(`claude mcp add --scope user spc-console -- ${shell}`)); ol.append(li2);
+  const li3 = el("li", {}, adT("Codex：用文本编辑打开个人文件夹里的 .codex/config.toml（没有就新建），把下面几行加到最后并保存：",
+    "Codex: open .codex/config.toml in your home folder with a text editor (create it if missing), add these lines at the end and save:"));
+  li3.append(adCopyRow(toml)); ol.append(li3);
+  ol.append(el("li", {}, adT("重新打开 Claude Code 或 Codex，像平常一样对它说要做什么，例如“用 spc-console 在控制台上给数据集 d1 的 x 列画 EWMA 图”。它会在控制台页面上填参数、点运行。",
+    "Restart Claude Code or Codex and tell it what you want, e.g. “use spc-console to draw an EWMA chart of column x in dataset d1 in the console”. It fills in the page and clicks run.")));
+  ol.append(el("li", {}, adT("在 Orca 里用 Ensemble 时：成员就是 Claude Code / Codex，按上面接好就能用。请只让一个成员负责操作控制台页面（两个同时点会互相打乱，控制台也会让它们排队），其他成员做实验设计和核对结果。",
+    "With Ensemble in Orca: its members are Claude Code / Codex sessions, so they can use the console once set up as above. Let only one member operate the console pages (two at once would get in each other's way; the console queues them), and let the others design experiments and check results.")));
+  det.append(ol);
+  det.append(el("p", { class: "small" }, adT(
+    "开放给本机 AI 程序的功能：看数据集、画控制图、单条路径演示、生成模拟数据。删除数据、改设置、导入插件不开放。设了密码锁时，要先在控制台窗口里解锁。你说了的参数照用；没说的按页面默认值补上，并在结果里写明。",
+    "Open to local AI apps: viewing datasets, control charts, the single-path demo and simulated data. Deleting data, changing settings and importing plug-ins are not. If a password lock is set, unlock the console window first. Settings you give are used as given; missing ones get the page defaults, listed in the result.")));
+  box.append(det);
+}
+async function adAgentLoad() {
+  try { AGENT_ST = await post("/api/agent/status", {}); } catch (e) { AGENT_ST = null; }
+  adAgentRender();
+}
+if (typeof document !== "undefined") {
+  document.addEventListener("DOMContentLoaded", () => setTimeout(adAgentLoad, 500));
+  document.addEventListener("langchange", adAgentRender);
+}
+
+if (typeof module !== "undefined") module.exports = { AI_DRIVERS, aiDriveRun, renderPageSteps, AI_DRIVE };

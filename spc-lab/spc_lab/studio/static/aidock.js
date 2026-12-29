@@ -122,7 +122,7 @@ async function dockSend() {
   const pending = dockBubble("ai", tr("正在思考和计算…"));
   if (typeof aiStopShow === "function") aiStopShow($("dockStop"), true);
   try {
-    const r = await post("/api/ai/chat", { message: text, context: dockContext(DOCK_PAGE) });
+    const r = await post("/api/ai/chat", { message: text, context: dockContext(DOCK_PAGE), drive: true });
     const reply = r.stopped && typeof aiStoppedText === "function" ? aiStoppedText(r) : r.reply;
     pending.textContent = reply;
     if (r.stopped && !input.value) input.value = text;

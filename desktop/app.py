@@ -1027,7 +1027,12 @@ def codestat_child(argv: list) -> Optional[int]:
 
 
 def main(argv: Optional[list] = None) -> int:
-    child = codestat_child(list(sys.argv[1:] if argv is None else argv))
+    args0 = list(sys.argv[1:] if argv is None else argv)
+    if args0[:1] == ["--mcp"]:
+        # 本机工具接口（Claude Code、Codex 等用自己的登录调用控制台）：只走标准输入输出，不开窗口、不起服务、不写日志到屏幕
+        from spc_lab.studio import mcp_server
+        return mcp_server.main()
+    child = codestat_child(args0)
     if child is not None:
         return child
     ap = argparse.ArgumentParser(prog="app.py", description="SPC 科研控制台（桌面版）")

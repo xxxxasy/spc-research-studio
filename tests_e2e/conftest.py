@@ -161,7 +161,8 @@ def browser():
 
 # 第一次打开时不弹新手引导：只把“看过引导”记进 localStorage（和用户点过“跳过”效果相同）
 _INIT = """
-try { localStorage.setItem('spc-tour-done', 'true');
+try { window.__AI_DRIVE_POLL_WAIT = 0;   // AI 操作页面的轮询改成短问（“网络空闲”等待不被挂着的请求挡住）
+      localStorage.setItem('spc-tour-done', 'true');
       localStorage.setItem('spc-guide-seen', JSON.stringify({data:true,method:true,sim:true,empirical:true,export:true}));
       if (%(en)s) localStorage.setItem('spc-lang', 'en'); } catch (e) {}
 """

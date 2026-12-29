@@ -258,7 +258,7 @@ def chrome_usable(port: int, token: str, expect_ds: int, tag: str) -> Dict[str, 
     with sync_playwright() as p:
         b = p.chromium.launch(channel="chrome", headless=True, args=["--no-proxy-server"])
         ctx = b.new_context(viewport={"width": 1440, "height": 900})
-        ctx.add_init_script("try{localStorage.setItem('spc-update-asked','1');localStorage.setItem('spc-tour-done','1');}catch(e){}")
+        ctx.add_init_script("try{window.__AI_DRIVE_POLL_WAIT=0;localStorage.setItem('spc-update-asked','1');localStorage.setItem('spc-tour-done','1');}catch(e){}")
         page = ctx.new_page()
         reqs: List[Dict[str, Any]] = []
         page.on("requestfinished", lambda r: reqs.append({"url": r.url.split("?")[0].split(str(port), 1)[-1], "method": r.method,

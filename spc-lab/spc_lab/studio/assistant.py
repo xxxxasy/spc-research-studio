@@ -39,7 +39,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from ..engine import jobctl
 from ..engine.process import FAULT_TYPES, NOISE_TYPES
 from . import ai_providers as P
-from . import ai_delete, ai_history, ai_tools, analysis, api, demo, netsafe, resources, securestore
+from . import ai_delete, ai_history, ai_tools, analysis, api, demo, netsafe, page_drive, resources, securestore
 from .ai_usage import scope as ai_usage_scope
 from .ai_providers import ANTHROPIC_VERSION, AssistantError  # noqa: F401  （其他模块用 A.AssistantError）
 from .api import InputError
@@ -1769,7 +1769,8 @@ def _toolset(toolset: Optional[Dict[str, Any]]) -> Tuple[str, Optional[List[str]
     if not toolset:
         return with_style(SYSTEM_PROMPT), None
     final = toolset.get("final")   # 到了每问的上限：这一次不能再调用功能，请模型总结进度
-    return with_style(SYSTEM_PROMPT + groups_prompt() + (("\n\n" + final) if final else "")), toolset.get("names")
+    return with_style(SYSTEM_PROMPT + groups_prompt() + (page_drive.catalog_text() if toolset.get("drive") else "") + (("\n\n" + final) if final else "")), \
+        toolset.get("names")
 
 
 def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
@@ -2091,6 +2092,54 @@ def _usage_out(turn: Dict[str, Any], steps: List[Dict[str, Any]]) -> Dict[str, A
             "max_rounds": MAX_ROUNDS, "max_tool_calls": MAX_TOOL_CALLS}
 
 
+def page_result_text(result: Dict[str, Any], raw_rows: bool = False) -> str:
+    """页面那一次的结果交给模型前，和 run_tool 一样处理：只留中文规则解读、不带逐点数值（没允许时）、去掉本机路径、截短。"""
+    result = dict(result)
+    it = result.get("interpretation")
+    if isinstance(it, dict) and "zh" in it:
+        result["interpretation"] = {"level": it.get("level"), **it["zh"]}
+    if not raw_rows:
+        result = _strip_raw_values(result)
+    return fit_result(_no_local_paths(result), MAX_RESULT_CHARS)
+
+
+def run_on_page_or_tool(name: str, args: Any, raw_rows: bool, token: Any) -> Tuple[bool, str, Dict[str, Any]]:
+    """页面工具：先按页面参数清单补默认值、检查取值，再交给打开着的窗口在页面上做（page_drive.py）。
+    数学上没法算的值不运行；窗口不在或这一页填不了这组参数时，按同样补好的参数在后台算，并写明原因。"""
+    if not isinstance(args, dict):
+        ok, out = run_tool(name, args, raw_rows=raw_rows)
+        return ok, out, {}
+    try:
+        prep = page_drive.resolve(name, args)
+    except page_drive.PageInputError as e:
+        msg = str(e)
+        title = page_drive.PAGES[name]["title"]
+        return False, json.dumps({"error": msg, "not_run": True}, ensure_ascii=False), \
+            {"title": title, "key": page_drive.PAGES[name]["page"], "on_page": False, "not_run": True,
+             "line": f"没有运行：{msg}", "defaults": "", "warnings": []}
+    spec = page_drive.PAGES[name]
+    try:
+        r = page_drive.run_on_page(name, args, source="chat", cancelled=lambda: bool(token.cancelled), prepared=prep)
+    except page_drive.Cancelled:
+        raise jobctl.JobCancelled(STOPPED)
+    except page_drive.NotOnPage as e:
+        ok, out = run_tool(name, prep["params"], raw_rows=raw_rows)
+        try:
+            obj = json.loads(out)
+        except ValueError:
+            obj = None
+        if isinstance(obj, dict):
+            obj.update({"on_page": False, "not_on_page": str(e), "defaults_used": prep["defaults_used"],
+                        "warnings": prep["warnings"]})
+            out = fit_result(obj, MAX_RESULT_CHARS)
+        return ok, out, {"title": spec["title"], "key": spec["page"], "on_page": False, "reason": str(e),
+                         "line": f"这一步在后台算的（{e}），页面上没有这张图",
+                         "defaults": page_drive.defaults_text(prep["defaults_used"]), "warnings": prep["warnings"]}
+    return r["ok"], page_result_text(r["tool_result"], raw_rows), \
+        {"title": spec["title"], "key": spec["page"], "on_page": True, "line": r["line"],
+         "defaults": page_drive.defaults_text(r["defaults_used"]), "warnings": r["warnings"]}
+
+
 def chat(req: Dict[str, Any]) -> Dict[str, Any]:
     demo.guard("ai", AssistantError)   # 在线演示：不提供 AI
     message = str(req.get("message") or "").strip()
@@ -2117,6 +2166,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
     page_key = ""
     if isinstance(req.get("context"), dict):
         page_key = str(req["context"].get("page") or "")[:40]
+    drive = req.get("drive") is True            # 网页发来的问题：页面工具在页面上执行（page_drive.py）
     want = req.get("tool_groups")               # 可选："all" 一开始就带全部工具，或组名列表
     if want not in (None, "all") and not (isinstance(want, list) and len(want) <= len(ai_tools.GROUPS)
                                           and all(isinstance(g, str) for g in want)):
@@ -2161,7 +2211,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                     limit = "rounds"   # 到这里说明前面每一轮模型都还在调用功能
                 allow = limit is None
                 groups = active_groups(page_key, messages, want)   # 每轮重算：上一轮 load_tool_group 加载的组这一轮就带上
-                ts = {"groups": groups, "names": active_tools(groups)}
+                ts = {"groups": groups, "names": active_tools(groups), "drive": drive}
                 if not allow:
                     ts["final"] = _final_prompt(limit, steps)
                 work = list(messages)      # 等回答时用一份副本：停止之后晚到的回答不会混进对话
@@ -2174,6 +2224,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                 results = []
                 for cid, name, args in calls:
                     skipped = False
+                    page_info = None
                     sig = _call_sig(name, args)
                     if len(steps) >= MAX_TOOL_CALLS:
                         ok, out, skipped = False, json.dumps({"error": "本问调用控制台功能的次数已达上限，请根据已有结果作答，"
@@ -2187,12 +2238,18 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                     else:
                         seen[sig] = seen.get(sig, 0) + 1
                         with jobctl.use(token):      # 模拟、校准这类长计算在停止后尽快停下
-                            ok, out = run_tool(str(name), args, raw_rows=raw_rows)
+                            if drive and str(name) in page_drive.PAGES:
+                                ok, out, page_info = run_on_page_or_tool(str(name), args, raw_rows, token)
+                            else:
+                                ok, out = run_tool(str(name), args, raw_rows=raw_rows)
                         if token.cancelled:
                             raise jobctl.JobCancelled(STOPPED)
                     fail_streak = 0 if ok else fail_streak + 1
                     result_chars += len(out)
                     step = {"tool": name, "title": TOOL_TITLES.get(str(name), str(name)), "input": args, "ok": ok, "result": out}
+                    if page_info:
+                        step["page"] = page_info
+                        page_info = None
                     if skipped:
                         step["skipped"] = True
                     steps.append(step)
