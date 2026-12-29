@@ -283,6 +283,7 @@ def test_drive_explain(ui, rec, console):
         r = drive(ui, console, "save_formula_statistic", {"text": FORMULA_AI, "name": name})
         ui.check(not r["ok"] and "已经有一个叫" in r["text"], f"同名应照页面的报错说明、不覆盖：{r['text'][:300]}")
         ui.check(page.evaluate("() => METHOD_LIST.length") == n0, "不应多出或少掉统计量")
+        page.wait_for_timeout(1000)     # 浏览器记下这次 400 的事件晚一点才到：等它落在这一步里（这一步故意触发）
         return r["line"]
     rec.step(["AI操作-explain-10"], P, "再用同一个名字保存", "页面上报“已经有一个叫…”，原样转告，不覆盖", s10, expect_err=r"/api/method/save")
 
