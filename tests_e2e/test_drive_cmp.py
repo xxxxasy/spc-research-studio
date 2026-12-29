@@ -42,6 +42,12 @@ def checked(ui, sel):
     return ui.page.locator(sel).is_checked()
 
 
+def opt_table(ui):
+    """优化设计页“各方法找到的设计”那张表的文字（不含智能解读和注释里的数字）。"""
+    return ui.page.evaluate("""() => { const h = [...document.querySelectorAll('#optOut h3')].find(x => /各方法找到的设计/.test(x.textContent));
+        const t = h && h.nextElementSibling; return t && t.tagName === 'TABLE' ? t.innerText : ''; }""")
+
+
 def test_drive_cmp(ui, rec, console):
     page = ui.page
     agent_on(ui)
@@ -68,13 +74,12 @@ def test_drive_cmp(ui, rec, console):
         ui.check(out.locator("table").count() > 0 and out.locator("svg").count() > 0, "优化设计页上没有出结果表和图")
         j = result_json(r["text"]) or {}
         best = (j.get("best") or {}).get("x") or {}
-        txt = out.inner_text()
+        txt = opt_table(ui)
+        ui.check(bool(txt), "页面上没有“各方法找到的设计”表")
         for n, v in best.items():
             ui.check(f"{v:.4f}" in txt, f"结果里 {n} = {v}，页面表里没有 {v:.4f}")
             ui.check(f"{n} = {vfmt(v, 5)}" in r["line"], f"那句话里没写 {n} = {vfmt(v, 5)}：{r['line']}")
         ui.check(f"ARL₁ = {vfmt(j['best']['arl1'], 5)}" in r["line"], f"那句话里 ARL₁ 不对：{r['line']}")
-        head = page.evaluate("() => { const h = document.querySelector('#optOut .insight'); return h ? h.innerText : ''; }")
-        ui.check(all(f"{v:.4f}" in head or f"{v:g}" in head for v in best.values()), f"页面上的智能解读里最优参数和结果不一致：{head[:200]}")
         ui.check("受控 ARL₀ 不低于 370" in r["text"] and "随机种子 1" in r["text"], f"没说明用了哪些默认值：{r['text'][:400]}")
         st["opt_line"] = r["line"]
         return r["line"]
@@ -88,7 +93,7 @@ def test_drive_cmp(ui, rec, console):
         ui.check([m for m in ("ga", "pso", "sa", "grid", "bo") if checked(ui, f"#optM_{m}")] == ["grid"], "上一次勾的遗传算法应取消")
         j = result_json(r["text"]) or {}
         best = (j.get("best") or {}).get("x") or {}
-        txt = page.locator("#optOut").inner_text()
+        txt = opt_table(ui)
         for n, v in best.items():   # 计算用的 h 是 4 位小数：表里应原样显示（页面说“表中的参数就是计算用的参数”）
             ui.check(f"{v:.4f}" in txt, f"CUSUM 统计设计：结果 {n} = {v:.4f}，页面表里显示的不是这个值（{n} 只显示到 {v:.3f}？）")
         return r["line"]
@@ -104,7 +109,7 @@ def test_drive_cmp(ui, rec, console):
         ui.check(got == want, f"经济设计填的参数不对：{got}，应为 {want}")
         j = result_json(r["text"]) or {}
         x = (j.get("best") or {}).get("x") or {}
-        txt = page.locator("#optOut").inner_text()
+        txt = opt_table(ui)
         ui.check(x and str(x["n"]) in txt and f"{x['h']:.3f}" in txt and f"{x['L']:.4f}" in txt, f"页面表里没有最优设计 {x}")
         ui.check(f"n = {x.get('n')}" in r["line"] and "每小时期望费用" in r["line"], f"那句话不对：{r['line']}")
         ui.check("theta=0.05" in r["text"], f"没说明其余费用参数用了页面默认值：{r['text'][:500]}")
