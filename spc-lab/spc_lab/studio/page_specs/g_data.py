@@ -84,7 +84,7 @@ def _tf_drivable(p):
     extra = [k for k in ("name", "new_name") if p.get(k) not in (None, "")]
     if extra:
         what = {"name": "子组编号列列名", "new_name": "新数据集名称"}
-        return "“数据”页的“整理当前数据集”没有填" + "、".join(what[k] for k in extra) + "的输入框（页面上按默认名称）"
+        return "“数据”页的“整理当前数据集”没有" + "、".join(what[k] for k in extra) + "的输入框（页面上按默认名称）"
     return None
 
 
