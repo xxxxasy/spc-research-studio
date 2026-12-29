@@ -111,24 +111,93 @@ PATH_CHART_PARAMS = {
     "shewhart": [],
 }
 
+# 数据页“生成模拟数据”：生成器自己的过程是独立正态单变量、故障是下面四种；其余过程（AR(1)、非正态噪声、多元）和故障，
+# 页面上要把“过程”或“故障”选成“沿用‘单条路径与 ARL’页的设置”，在那一页的输入框里填（见 data_modes）。
+from ..engine.process import FAULT_TYPES as _ALL_FAULTS, FAULT_ZH as _FAULT_ZH  # noqa: E402
+
+DATA_FAULT_NAMES = {k: _FAULT_ZH.get(k, k) for k in _ALL_FAULTS}
+_NO_DELTA = ("none", "ar_change", "shape_change", "corr_change")          # 这几种故障没有 δ
+_DRIFTS = ("drift", "quad_drift", "exp_drift")
+
+
+def _dproc(a):
+    return a.get("process") or {}
+
+
+def _dft(a):
+    return str((a.get("fault") or {}).get("type") or "none")
+
+
+def _ddim(a):
+    try:
+        return int(_dproc(a).get("dim") or 1)
+    except (TypeError, ValueError):
+        return 1
+
+
 DATA_PARAMS = [
-    _p("fault.type", "故障", "none", kind="choice", choices={k: FAULT_NAMES[k] for k in DATA_FAULTS}),
-    _p("fault.delta", "偏移大小 δ（单位 σ）", 1.0, hard=(-1e6, 1e6, True, True), warn=(-5, 5),
-       when=lambda a: (a.get("fault") or {}).get("type", "none") != "none"),
-    _p("fault.tau", "故障从第几行开始 τ", 101, kind="int", hard=(1, 10 ** 7, True, True),
-       when=lambda a: (a.get("fault") or {}).get("type", "none") != "none"),
+    _p("process.model", "过程模型", "iid", kind="choice", choices={"iid": "独立同分布", "ar1": "AR(1) 自相关"}),
+    _p("process.phi", "AR(1) 系数 φ", 0.5, hard=(-0.99, 0.99, True, True), warn=(-0.95, 0.95),
+       when=lambda a: _dproc(a).get("model") == "ar1"),
+    _p("process.noise", "噪声分布", "normal", kind="choice",
+       choices={"normal": "正态", "t": "t 分布", "gamma": "伽马", "lognormal": "对数正态"}),
+    _p("process.df", "t 分布自由度", 5.0, hard=(2.1, 1000, True, True), warn=(3, 100),
+       when=lambda a: _dproc(a).get("noise") == "t"),
+    _p("process.gamma_shape", "伽马分布形状 k", 2.0, hard=(0.1, 1000, True, True), warn=(0.5, 100),
+       when=lambda a: _dproc(a).get("noise") == "gamma"),
+    _p("process.lognorm_sigma", "对数正态的 σ", 0.5, hard=(0.05, 2, True, True), warn=(0.1, 1.5),
+       when=lambda a: _dproc(a).get("noise") == "lognormal"),
+    _p("process.dim", "变量个数 p", 1, kind="int", hard=(1, 20, True, True)),
+    _p("process.corr", "相关系数 ρ", 0.5, hard=(-0.99, 0.99, True, True), warn=(-0.95, 0.95), when=lambda a: _ddim(a) > 1),
+    _p("process.corr_type", "相关结构", "equi", kind="choice", choices={"equi": "等相关", "ar1": "递减相关（ρ 的 |i−j| 次方）"},
+       when=lambda a: _ddim(a) > 1),
+    _p("process.shift_dir", "均值偏移方向", "first", kind="choice", choices={"first": "只移动第 1 个变量", "all": "所有变量同向移动"},
+       when=lambda a: _ddim(a) > 1),
+    _p("fault.type", "故障", "none", kind="choice", choices=DATA_FAULT_NAMES),
+    _p("fault.delta", "偏移大小 δ（单位 σ）", 1.0, hard=(-10, 10, True, True), warn=(-5, 5),
+       when=lambda a: _dft(a) not in _NO_DELTA),
+    _p("fault.tau", "故障从第几行开始 τ", 101, kind="int", hard=(1, 100000, True, True), when=lambda a: _dft(a) != "none"),
+    _p("fault.drift_period", "漂移周期", 50.0, hard=(1, 100000, True, True), when=lambda a: _dft(a) in _DRIFTS),
+    _p("fault.period", "周期波动的周期", 20.0, hard=(2, 100000, True, True), when=lambda a: _dft(a) == "cyclic"),
+    _p("fault.spike_prob", "离群点出现的概率", 0.05, hard=(0, 1, True, True), when=lambda a: _dft(a) == "spike"),
+    _p("fault.mix_prob", "混合比例", 0.5, hard=(0, 1, True, True), when=lambda a: _dft(a) == "mixture"),
+    _p("fault.phi_new", "故障后的自相关系数", 0.5, hard=(-0.99, 0.99, True, True), when=lambda a: _dft(a) == "ar_change"),
+    _p("fault.shape_df", "故障后 t 分布的自由度", 3.0, hard=(2.1, 1000, True, True), when=lambda a: _dft(a) == "shape_change"),
+    _p("fault.corr_new", "故障后的相关系数", 0.0, hard=(-0.99, 0.99, True, True), when=lambda a: _dft(a) == "corr_change"),
+    _p("fault.seq_gap", "依次传播的间隔", 20, kind="int", hard=(1, 100000, True, True), when=lambda a: _dft(a) == "sequential"),
     _p("length", "行数", 200, kind="int", hard=(10, 100000, True, True)),
     _p("mean", "均值", 0.0),
-    _p("sd", "标准差", 1.0, hard=(0, 1e12, False, True)),
+    _p("sd", "标准差", 1.0, hard=(0, 1e9, False, True)),
     _p("seed", "随机种子", 1, kind="int", hard=(0, 2 ** 31 - 1, True, True)),
     _p("name", "数据集名称", kind="text", when=lambda a: False),
 ]
+SIMPAGE_TAU = 100        # “单条路径与 ARL”页 τ 框的默认值（index.html #tau）；数据页自己的 τ 框默认 101（#simTau）
+
+
+def data_modes(params: Dict[str, Any]) -> Dict[str, str]:
+    """数据页生成器上“过程”“故障”两个下拉框选什么：own = 生成器自己的设置；simpage = 沿用“单条路径与 ARL”页
+    （生成器自己只有独立正态单变量过程和无故障、均值偏移、标准差放大、线性漂移四种故障，漂移周期固定 50）。"""
+    pr = params.get("process") or {}
+    f = params.get("fault") or {}
+    proc = "own" if (pr.get("model", "iid") == "iid" and pr.get("noise", "normal") == "normal"
+                     and int(pr.get("dim") or 1) == 1) else "simpage"
+    ft = str(f.get("type") or "none")
+    fault = "own"
+    if ft not in DATA_FAULTS or f.get("vars") not in (None, []) or f.get("var_deltas") not in (None, []):
+        fault = "simpage"
+    elif ft == "drift" and f.get("drift_period") not in (None, 50, 50.0):
+        fault = "simpage"
+    return {"process": proc, "fault": fault}
 
 PAGES: "OrderedDict[str, Dict[str, Any]]" = OrderedDict([
     ("control_chart", {"page": "cc", "title": "质量控制图", "api": "/api/stats/chart", "params": CC_PARAMS}),
     ("run_path_demo", {"page": "sim", "title": "单条路径与 ARL", "api": "job:path", "params": PATH_PARAMS}),
     ("simulate_dataset", {"page": "data", "title": "数据 · 生成模拟数据", "api": "/api/data/simulate",
-                          "params": DATA_PARAMS}),
+                          "params": DATA_PARAMS,
+                          "catalog_note": "过程不是独立正态单变量（AR(1)、非正态噪声、多元），或故障不是无故障 / 均值偏移 / 标准差放大 / "
+                                          "线性漂移（漂移周期 50）时，生成器的“过程”或“故障”选“沿用‘单条路径与 ARL’页”，"
+                                          "参数填在那一页的输入框里（那一页的这些设置也随之改变）；这时 τ 默认 100（那一页的默认值）。"
+                                          "多元过程生成 x1..xp 列。"}),
 ])
 # 其余页面的参数清单在 page_specs/ 里（每组页面一个文件），格式见 page_specs/__init__.py
 from .page_specs import load_specs  # noqa: E402
@@ -269,8 +338,16 @@ def resolve(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if tool == "control_chart" and full.get("chart") in CC_SUBGROUPED and not full.get("by") and full.get("size") is None:
         full["size"] = 5     # X̄ 图页面默认每 5 行一个子组
         used.append({"name": "size", "label": "子组大小（每几行一个子组）", "value": 5, "text": "5"})
-    if tool == "simulate_dataset" and _get(full, "fault.type") == "none":
-        full["fault"] = {"type": "none"}
+    if tool == "simulate_dataset":
+        if _get(full, "fault.type") == "none":
+            full["fault"] = {"type": "none"}
+        elif data_modes(full)["fault"] == "simpage" and _get(a, "fault.tau") is None:
+            # 故障填在“单条路径与 ARL”页上时，τ 的默认值是那一页的 100（数据页自己的 τ 框是 101）
+            _set(full, "fault.tau", SIMPAGE_TAU)
+            for u in used:
+                if u["name"] == "fault.tau":
+                    u["value"], u["text"] = SIMPAGE_TAU, str(SIMPAGE_TAU)
+                    u["label"] = "故障从第几行开始 τ（“单条路径与 ARL”页）"
     extra = spec.get("resolve_extra")
     if extra:
         extra(a, full, used, warns)
@@ -316,12 +393,16 @@ def drivable(tool: str, params: Dict[str, Any]) -> Optional[str]:
             return "“单条路径与 ARL”页没有“校准重复次数”这个输入框"
         return None
     if tool == "simulate_dataset":
+        # 生成器自己的设置填不了的过程和故障，页面上选“沿用‘单条路径与 ARL’页”，在那一页填（data_modes）
+        f = params.get("fault") or {}
+        extra = set(f) - {"type", "delta", "tau", "drift_period", "period", "spike_prob", "mix_prob", "phi_new", "shape_df",
+                          "corr_new", "seq_gap", "vars", "var_deltas"}
+        if extra:
+            return "数据页的生成器（和“单条路径与 ARL”页）没有这些故障设置：" + "、".join(sorted(extra))
         pr = params.get("process") or {}
-        if any(pr.get(k) not in (None, v) for k, v in (("model", "iid"), ("noise", "normal"), ("dim", 1))):
-            return "数据页的生成器只能自动填独立正态、单变量的过程"
-        ft = _get(params, "fault.type") or "none"
-        if ft not in DATA_FAULTS:
-            return f"数据页的生成器没有“{FAULT_NAMES.get(ft, ft)}”这种故障"
+        extra = set(pr) - {"model", "phi", "noise", "df", "gamma_shape", "lognorm_sigma", "dim", "corr", "corr_type", "shift_dir"}
+        if extra:
+            return "数据页的生成器（和“单条路径与 ARL”页）没有这些过程设置：" + "、".join(sorted(extra))
         return None
     return "这个功能还没有接到页面上"
 
@@ -596,8 +677,8 @@ def verify(tool: str, params: Dict[str, Any], req: Dict[str, Any]) -> List[str]:
     spec = PAGES.get(tool) or {}
     if spec.get("check"):
         return list(spec["check"](params, req) or [])
-    if tool in ("control_chart", "run_path_demo", "simulate_dataset"):
-        return []      # 这三页在窗口里核对过
+    if tool in ("control_chart", "run_path_demo"):
+        return []      # 这两页在窗口里核对过（生成模拟数据的过程和故障可能填在两页上，这里再按同名参数核对一次）
     skip = set(spec.get("no_check") or ())
     fr = _flat(req if isinstance(req, dict) else {})
     bad = []
@@ -676,11 +757,30 @@ def summarize(tool: str, req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[D
         return out, line
     if tool == "simulate_dataset":
         ds = result.get("dataset") or {}
-        out = {"dataset": A._ds_brief(ds), "used_settings": {k: req.get(k) for k in ("fault", "length", "mean", "sd", "seed")}}
+        st = result.get("settings") or {}
+        out = {"dataset": A._ds_brief(ds), "settings": {k: st.get(k) for k in ("process_zh", "fault_zh", "other_zh", "fault_free")},
+               "used_settings": {k: req.get(k) for k in ("process", "fault", "length", "mean", "sd", "seed")}}
         f = req.get("fault") or {}
-        ftxt = "无故障" if f.get("type", "none") == "none" else \
-            f"{FAULT_NAMES.get(f.get('type'), f.get('type'))} {_fmt(f.get('delta'))}σ，从第 {f.get('tau')} 行开始"
-        line = f"在“数据”页生成了数据集“{ds.get('name')}”（{ds.get('rows')} 行，{ftxt}）"
+        ft = f.get("type", "none")
+        modes = data_modes(req)
+        if ft == "none":
+            ftxt = "无故障"
+        elif modes["fault"] == "own":
+            ftxt = f"{FAULT_NAMES.get(ft, ft)} {_fmt(f.get('delta'))}σ，从第 {f.get('tau')} 行开始"
+        else:
+            ftxt = str(st.get("fault_zh") or DATA_FAULT_NAMES.get(ft, ft))
+        cols = [c for c in (ds.get("columns") or []) if c != "t"]
+        bits = [f"{ds.get('rows')} 行"]
+        if len(cols) > 1:
+            bits.append(f"{len(cols)} 个变量 {cols[0]}–{cols[-1]}")
+        if modes["process"] == "simpage":
+            bits.append(f"过程：{st.get('process_zh') or ''}")
+        bits.append(ftxt)
+        line = f"在“数据”页生成了数据集“{ds.get('name')}”（{'，'.join(bits)}）"
+        where = [w for w, m in (("过程", modes["process"]), ("故障", modes["fault"])) if m == "simpage"]
+        if where:
+            line += f"；{'和'.join(where)}按生成器上“沿用‘单条路径与 ARL’页”的做法填在那一页上"
+            out["filled_on_sim_page"] = where
         return out, line
     raise KeyError(tool)
 

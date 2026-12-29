@@ -71,7 +71,7 @@ class ResolveTests(unittest.TestCase):
         self.assertIsNone(PD.drivable("control_chart", PD.resolve("control_chart", {"chart": "ewma", "dataset": "d1", "column": "x"})["params"]))
         self.assertIn("还不能", PD.drivable("control_chart", {"chart": "t2", "dataset": "d1"}))
         self.assertIn("多元", PD.drivable("run_path_demo", {"process": {"dim": 3}, "charts": []}))
-        self.assertIn("独立正态", PD.drivable("simulate_dataset", {"process": {"model": "ar1"}}))
+        self.assertIn("没有这些故障设置", PD.drivable("simulate_dataset", {"fault": {"type": "mean_shift", "bogus": 1}}))
 
     def test_catalog_lists_every_page_param(self):
         t = PD.catalog_text()
