@@ -20,6 +20,7 @@ from drive_lib import agent_on, drive, result_json, val, visible_tab
 from g3_data import _write
 from g3_ui import import_csv
 from g4_lib import dataset_ids, go, rec  # noqa: F401 —— rec 是夹具
+from helpers import click, fill
 
 P = "统计分析"
 NAME = "AI操作-统计分析-数据"
@@ -142,8 +143,8 @@ def test_drive_analysis(ui, rec, console):
 
     # ---------------------------------------------------------------- 3. 用户接手改规格上限再算
     def s3():
-        page.locator("#anUsl").fill("21.5")
-        page.locator("#anRun").click()
+        fill(page.locator("#anUsl"), "21.5")        # 和用户一样：出结果后设置栏收起时先点“改设置”
+        click(page.locator("#anRun"))
         page.wait_for_function("() => !document.getElementById('anRun').disabled", timeout=30000)
         page.wait_for_timeout(300)
         rw = row(ui, "Cpk / Ppk")
@@ -279,7 +280,8 @@ def test_drive_analysis(ui, rec, console):
         want = {"anLsl": "18.8", "anUsl": "21.2", "anTarget": "20", "anSubMode": "size", "anSubSize": "5", "anWithin": "auto",
                 "anCapConf": "0.95"}
         ui.check(got == want, f"页面上填的参数不对：{got}，应为 {want}")
-        ui.check(page.locator("#anOut figure").count() >= 6, f"六合图应有 6 张图，实际 {page.locator('#anOut figure').count()}")
+        nfig = page.locator("#anOut .sixpack .figure").count()
+        ui.check(nfig == 6, f"六合图应有 6 张图，实际 {nfig}")
         rw = row(ui, "Cpk / Ppk")
         line = r["line"]
         ui.check(rw is not None and f"Cpk = {rw[1]}" in line and f"Ppk = {rw[2]}" in line, f"那句话里的 Cpk / Ppk 和页面（{rw}）不一致：{line}")
