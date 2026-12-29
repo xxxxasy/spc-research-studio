@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import io
 import re
+import time
 
 import numpy as np
 
@@ -126,6 +127,10 @@ def test_drive_msa(ui, rec, console):
     attr = upload_csv(ui, "drive_msa_attr.csv", "AI操作-属性一致性（模拟）", *attr_rows())
     lin = upload_csv(ui, "drive_msa_lin.csv", "AI操作-线性研究（模拟）", *lin_rows())
     t1 = upload_csv(ui, "drive_msa_t1.csv", "AI操作-类型1（模拟）", *t1_rows())
+    # 页面打开后要过一会儿才开始向服务器取动作：等窗口就绪再调用（否则会被当作“控制台窗口没有打开”）
+    t0 = time.time()
+    while time.time() - t0 < 60 and not (api(ui, "/api/agent/status", {}).get("json") or {}).get("window_open"):
+        page.wait_for_timeout(500)
 
     def on_msa(kind):
         tab = visible_tab(ui)
