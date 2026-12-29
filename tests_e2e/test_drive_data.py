@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 import re
+import time
 
 from drive_lib import agent_on, drive, result_json, val, visible_tab
 from g4_lib import api, rec  # noqa: F401 —— rec 是夹具
@@ -28,9 +29,21 @@ def first_alarm_in(text):
     return m.group(1) if m else None
 
 
+def wait_window(ui, seconds=30):
+    """等控制台窗口（这个浏览器页面）开始取动作：页面载入后约 1 秒才第一次问服务器有没有要做的事。"""
+    t0 = time.time()
+    while time.time() - t0 < seconds:
+        r = api(ui, "/api/agent/status", {})
+        if (r.get("json") or {}).get("window_open"):
+            return True
+        ui.page.wait_for_timeout(300)
+    return False
+
+
 def test_drive_data(ui, rec, console):
     page = ui.page
     agent_on(ui)
+    assert wait_window(ui), "控制台窗口一直没有开始取动作"
     made = api(ui, "/api/data/simulate", {"process": {"dim": 3, "corr": 0.4}, "fault": {"type": "mean_shift", "delta": 2, "tau": 81},
                                           "length": 160, "seed": 21, "name": "AI数据组-多元"})
     assert made["status"] == 200, made
@@ -217,7 +230,7 @@ def test_drive_data(ui, rec, console):
         d = page.evaluate("(i) => DATASETS.find(d => d.id === i)", new[0]) if new else None
         ui.check(d is not None and d["rows"] == 300, f"应生成 300 行：{d and d['rows']}")
         ui.check("300 行" in r["line"] and "从第 150 行开始" in r["line"], f"那句话不对：{r['line']}")
-        ui.check("故障参数 tau 150" in r["text"], f"应说明 τ 用了页面默认（行数的一半 150）：{r['text'][:400]}")
+        ui.check("故障 均值阶跃偏移（δ=1，τ=150）" in r["text"], f"应说明故障用了这种结构的默认（τ 为行数的一半 150）：{r['text'][:400]}")
         return r["line"]
     rec.step(["AI操作-data-11"], P, "让 AI 按 AR(1) 结构（φ=0.7）生成 300 行", "选中 AR(1) 卡片，φ 填 0.7，其余用这种结构的默认值，τ 为行数的一半 150；生成 300 行", s11)
 

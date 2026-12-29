@@ -324,6 +324,17 @@ def struct_catalog() -> Dict[str, Any]:
     return _CAT
 
 
+_GREEK = {"mu": "μ", "sigma": "σ", "phi": "φ", "psi": "ψ", "theta": "θ", "delta": "δ", "tau": "τ", "lambda": "λ",
+          "rho": "ρ", "beta": "β", "alpha": "α", "gamma": "γ", "nu": "ν", "kappa": "κ", "omega": "ω", "epsilon": "ε"}
+
+
+def _plain(label: Any) -> str:
+    """目录里的叫法带 $\\phi$ 这类公式写法：换成纯文字（φ），给对话里的一句话用。"""
+    import re
+    t = re.sub(r"\\([A-Za-z]+)", lambda m: _GREEK.get(m.group(1), m.group(1)), str(label or ""))
+    return re.sub(r"[${}]", "", t).replace("_", "").strip()
+
+
 def _range_check(label: str, v: Any, lo: Any, hi: Any, kind: str) -> Any:
     PD = _PD()
     p = _p("x", label, kind="int" if kind == "int" else "number",
@@ -371,7 +382,7 @@ def _st_extra(a, full, used, warns):
     prm: Dict[str, Any] = {}
     for p in s["params"]:
         k = p["key"]
-        lab = f"结构参数 {k}"
+        lab = f"结构参数 {_plain(p.get('label_zh')) or k}"
         if given.get(k) is None:
             prm[k] = p.get("default")
             used.append({"name": f"params.{k}", "label": lab, "value": p.get("default"), "text": PD._fmt(p.get("default"))})
@@ -408,10 +419,11 @@ def _st_extra(a, full, used, warns):
             out = dict(fd)
             for p in meta["params"]:
                 k = p["key"]
+                lab = f"故障参数 {_plain(p.get('label_zh')) or k}"
                 if f.get(k) is None:
-                    used.append({"name": f"fault.{k}", "label": f"故障参数 {k}", "value": fd.get(k), "text": PD._fmt(fd.get(k))})
+                    used.append({"name": f"fault.{k}", "label": lab, "value": fd.get(k), "text": PD._fmt(fd.get(k))})
                 else:
-                    out[k] = _range_check(f"故障参数 {k}", f[k], p.get("lo"), p.get("hi"), p.get("kind"))
+                    out[k] = _range_check(lab, f[k], p.get("lo"), p.get("hi"), p.get("kind"))
             for k, v in f.items():
                 if k in ("type",) or k in [p["key"] for p in meta["params"]]:
                     continue
@@ -437,12 +449,24 @@ def _fault_part(k, v):
     return str(v)
 
 
+_FAULT_KEY_ZH = {"delta": "δ", "tau": "τ", "drift_period": "漂移周期", "period": "周期", "spike_prob": "离群点概率",
+                 "mix_prob": "混合比例", "phi_new": "故障后 φ", "corr_new": "故障后相关系数", "seq_gap": "传播间隔"}
+
+
 def _fault_text(fd):
     PD = _PD()
     if fd.get("type") == "none":
         return "无故障"
-    bits = [f"{k}={PD._fmt(v) if not isinstance(v, list) else v}" for k, v in fd.items() if k != "type" and v is not None]
-    return f"{fd.get('type')}（{'，'.join(bits)}）"
+    meta = struct_catalog()["faults"].get(fd.get("type")) or {}
+    bits = []
+    for k, v in fd.items():
+        if k == "type" or v is None:
+            continue
+        if k in ("vars", "root", "mode"):
+            bits.append({"vars": "作用于", "root": "根因", "mode": ""}[k] + _fault_part(k, v))
+        else:
+            bits.append(f"{_FAULT_KEY_ZH.get(k, k)}={PD._fmt(v)}")
+    return f"{meta.get('name_zh') or fd.get('type')}（{'，'.join(bits)}）"
 
 
 def _st_drivable(p):
