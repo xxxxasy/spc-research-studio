@@ -661,7 +661,10 @@ def _nntrain_summary(req, result):
     elif result.get("source") == "dataset":
         line += "；第二阶段没有报警"
     else:
-        line += "；演示路径上没有报警"
+        line += "；演示路径上故障开始后没有报警"
+    fb = p.get("false_alarms_before_tau")
+    if fb:
+        line += f"（故障开始前有 {fb} 个点误报）"
     return r, line
 
 

@@ -174,7 +174,8 @@ def test_drive_model(ui, rec, console):
                 "nnLr": "0.003", "nnSeed": "1", "nnSmooth": "1"}
         ui.check(got == want, f"页面上填的参数不对：{got}，应为 {want}")
         res = page.evaluate("() => NN.result && {h: NN.result.calibration.h, arl0: NN.result.calibration.arl0, "
-                            "target: NN.result.calibration.target, arl1: NN.result.oc && NN.result.oc.arl1, fa: NN.result.path.first_alarm}")
+                            "target: NN.result.calibration.target, arl1: NN.result.oc && NN.result.oc.arl1, fa: NN.result.path.first_alarm, "
+                            "fb: NN.result.path.false_alarms_before_tau}")
         ui.check(res is not None, "页面上没有训练结果")
         if res:
             ui.check(f"控制限 h = {res['h']:.4f}" in r["line"], f"那句话的 h 应是页面上的 {res['h']:.4f}：{r['line']}")
@@ -182,6 +183,8 @@ def test_drive_model(ui, rec, console):
             ui.check(res["arl1"] is not None and f"失控 ARL₁ = {res['arl1']:.2f}" in r["line"], f"那句话的 ARL₁ 应是页面上的 {res['arl1']}：{r['line']}")
             if res["fa"]:
                 ui.check(f"第 {res['fa']} 个点第一次报警" in r["line"], f"首次报警应是第 {res['fa']} 个点：{r['line']}")
+            ui.check((f"故障开始前有 {res['fb']} 个点误报" in r["line"]) == bool(res["fb"]),
+                     f"故障前误报应和页面一致（{res['fb']} 个）：{r['line']}")
             tab = page.locator("#nnResult").inner_text()
             ui.check(f"{res['h']:.4f}" in tab and f"{res['arl0']:.1f}" in tab, f"页面结果表里应显示 h 和 ARL₀：{tab[:300]}")
         ui.check("超出常用范围" in r["text"] and "目标 ARL₀ = 30" in r["text"], f"目标 ARL₀ = 30 应提醒超出常用范围：{r['text'][:400]}")

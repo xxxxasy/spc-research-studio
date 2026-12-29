@@ -335,6 +335,10 @@ class NNTrainTests(unittest.TestCase):
         fa = res["path"]["first_alarm"]
         if fa:
             self.assertIn(f"第 {fa} 个点第一次报警", line)
+        fb = res["path"]["false_alarms_before_tau"]
+        self.assertEqual(f"故障开始前有 {fb} 个点误报" in line, bool(fb))
+        _, l2 = PD.summarize("nn_train", req, {**res, "path": {**res["path"], "first_alarm": None, "false_alarms_before_tau": 2}})
+        self.assertIn("演示路径上故障开始后没有报警（故障开始前有 2 个点误报）", l2)
         self.assertNotIn("stat", out.get("path", {}))
         self.assertIn("chart_spec", out)
         self.assertNotIn("loss", out.get("train", {}))
