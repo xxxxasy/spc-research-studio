@@ -207,7 +207,7 @@ def test_drive_cmp(ui, rec, console):
              "切到多图对比页，蒙特卡洛方式照填，τ=100、窗口 10、快速精度用默认；页面出表和图；各图验证 ARL₀、各偏移最快的图和页面结果一致", s8)
 
     def s9():
-        dl = api(ui, "/api/data/list", {})["json"]["datasets"]
+        dl = page.evaluate("() => (typeof DATASETS !== 'undefined' ? DATASETS : []).map(d => ({ id: d.id, name: d.name }))")
         ds = next((d["id"] for d in dl if str(d["name"]).startswith("示例（模拟）：三变量过程")), None)
         ui.check(ds is not None, "没有控制台自带的示例数据“三变量过程，带故障标签”")
         r = drive(ui, console, "compare_charts", {"mode": "labeled", "dataset": ds, "columns": ["temperature"], "label": "fault",
