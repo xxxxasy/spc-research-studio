@@ -44,9 +44,27 @@ def check_alarm_line(ui, line):
         ui.check(fa == pf and n == cc_nflag(ui), f"那句话说第 {fa} 个点第一次报警、共 {n} 个；页面上是第 {pf} 个、共 {cc_nflag(ui)} 个")
 
 
+def wait_window(ui, timeout_s=20):
+    """等页面开始问服务器“有没有要在页面上做的事”（页面打开后约 1 秒才第一次问）。"""
+    for _ in range(timeout_s * 4):
+        r = api(ui, "/api/agent/status", {})
+        if (r.get("json") or {}).get("window_open"):
+            return True
+        ui.page.wait_for_timeout(250)
+    return False
+
+
 def test_drive_cc(ui, rec, console):
-    page = ui.page
     agent_on(ui)
+    try:
+        assert wait_window(ui), "控制台窗口没有开始等 AI 的页面动作（/api/drive/next）"
+        steps(ui, rec, console)
+    finally:
+        agent_on(ui, False)      # 关掉本机 AI 程序开关：同一个控制台里后面的用例要从“没打开”开始
+
+
+def steps(ui, rec, console):
+    page = ui.page
     made = api(ui, "/api/data/simulate", {"fault": {"type": "mean_shift", "delta": 1.5, "tau": 161}, "length": 240,
                                           "seed": 29, "name": "AI操作-cc-单变量"})
     sim = made["json"]["dataset"]["id"]
