@@ -1,0 +1,80 @@
+{
+ "meta": {
+  "run_number": "220",
+  "run_id": "52628300238",
+  "sha": "e59830f5381fb845da742c824d232c6652659c92",
+  "ref": "claude/acceptance-drive-model",
+  "finished": "2026-12-29 22:41:16 UTC",
+  "totals": {
+   "通过": 1,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   },
+   {
+    "kind": "http",
+    "pattern": "请求失败 POST \\S+/api/drive/next net::ERR_",
+    "reason": "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "Failed to load resource: net::ERR_\\w+ @ \\S+/api/drive/next",
+    "reason": "同上，控制台里的那条"
+   },
+   {
+    "kind": "http",
+    "pattern": "403 POST \\S+/api/drive/next \\{\\\"error\\\": \\\"页面已过期，请刷新后再试\\\", \\\"csrf\\\": true\\}",
+    "reason": "换会话那一刻的等待请求被拒一次（自动重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "status of 403 \\(Forbidden\\) @ \\S+/api/drive/next",
+    "reason": "同上，控制台里的那条"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_drive_model.py::test_drive_model",
+   "title": "",
+   "status": "通过",
+   "duration_s": 15.2,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:54505/favicon.ico:0",
+     "url": "http://127.0.0.1:54505/"
+    }
+   ],
+   "screenshots": [
+    "test_drive_model--01-AI操作_model_1.png",
+    "test_drive_model--02-AI操作_model_2.png",
+    "test_drive_model--03-AI操作_model_3.png",
+    "test_drive_model--04-AI操作_model_4.png",
+    "test_drive_model--05-AI操作_model_5.png",
+    "test_drive_model--06-AI操作_model_6.png",
+    "test_drive_model--07-AI操作_model_7.png",
+    "test_drive_model--08-AI操作_model_8.png",
+    "test_drive_model--09-AI操作_model_9.png",
+    "test_drive_model--10-AI操作_model_10.png",
+    "test_drive_model--11-AI操作_model_11.png",
+    "test_drive_model--12-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
