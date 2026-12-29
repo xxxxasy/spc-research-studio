@@ -756,7 +756,8 @@ def _cmp_lab_summary(req, r):
         parts.append(s)
     where = (f"{r.get('n_done')}/{r.get('n_trials')} 个试验" if batch else
              f"数据集“{r.get('dataset')}”（第一阶段 {r.get('phase1')} 行，{r.get('n_segments')} 段故障）")
-    line = (f"在“多图对比与故障定位”页用带故障标签的{where}对比了 {len(res)} 张图（目标 ARL₀ {_fmt(req.get('target_arl0'))}）："
+    extra = f"，故障变量列 {req.get('cause_column')}" if req.get("cause_column") else ""
+    line = (f"在“多图对比与故障定位”页用带故障标签的{where}对比了 {len(res)} 张图（目标 ARL₀ {_fmt(req.get('target_arl0'))}{extra}）："
             + "；".join(parts))
     return out, line
 
