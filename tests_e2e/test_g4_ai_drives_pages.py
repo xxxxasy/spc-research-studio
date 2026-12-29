@@ -151,6 +151,9 @@ def test_g4_ai_drives_pages(ui, rec, fakeai, console):
         fa = page.evaluate("() => lastPath && lastPath.charts[0].first_alarm")
         ui.check(first_alarm_in(line) == (str(fa) if fa else None), f"对话里说第 {first_alarm_in(line)} 个点报警，页面上是 {fa}")
         ui.check("随机种子 20261212" in line, f"没说明用了默认的随机种子：{line}")
+        if fa:
+            ui.check(("误报" in line) if fa < 201 else (f"故障开始后第 {fa - 201 + 1} 个点" in line),
+                     f"第 {fa} 个点报警，故障从第 201 个点开始：对话里应写明是误报还是故障后第几个点：{line}")
         return f"{line}｜页面参数 {got}"
     rec.step(["AI操作-5"], P, "在右下角“问 AI”里让 AI 跑单条路径（CUSUM k=0.75、ARL₀ 500、400 点、τ=201、δ=1.5）",
              "切到单条路径与 ARL 页，各项照填、种子用默认；页面画出图；对话里第几个点报警和页面汇总一致", s5)

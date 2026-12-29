@@ -414,7 +414,7 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
         open_steps(s2)
         ui.check("没有这个功能" in s2.inner_text(), f"调用不存在的工具：{s2.inner_text()[:300]}")
         b3 = ask(ui, "列名写错 " + tools(("control_chart", {"dataset": ids.get(name), "chart": "imr", "column": "不存在的列"})))
-        s3 = b3.locator(".steps")
+        s3 = b3.locator(".steps").first    # 外层一块（页面上做的步骤在里面另有一块）
         open_steps(s3)
         txt = s3.inner_text()
         ui.check("出错" in txt, f"列名不存在时步骤没标出错：{txt[:300]}")

@@ -567,10 +567,15 @@ def summarize(tool: str, req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[D
                "note": result.get("note"),
                "used_settings": {k: req.get(k) for k in ("process", "fault", "charts", "length", "seed", "target_arl0")}}
         parts = []
+        tau = result.get("tau")
         for c in result.get("charts") or []:
             fa = c.get("first_alarm")
-            parts.append(f"{c.get('name')} 第 {fa} 个点第一次报警" if fa else f"{c.get('name')} 没有报警")
-        tau = result.get("tau")
+            if not fa:
+                parts.append(f"{c.get('name')} 没有报警")
+            elif tau and fa < tau:
+                parts.append(f"{c.get('name')} 第 {fa} 个点第一次报警（在故障开始之前，是误报）")
+            else:
+                parts.append(f"{c.get('name')} 第 {fa} 个点第一次报警" + (f"（故障开始后第 {fa - tau + 1} 个点）" if tau else ""))
         line = (f"在“单条路径与 ARL”页按目标 ARL₀ {_fmt(result.get('target_arl0'))} 校准后跑了一条 {req.get('length')} 点的序列"
                 + (f"（故障从第 {tau} 个点开始）" if tau else "") + "：" + "；".join(parts))
         return out, line
