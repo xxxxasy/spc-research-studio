@@ -103,6 +103,23 @@ def test_drive_data(ui, rec, console):
     rec.step(["AI操作-data-2"], P, "让 AI 生成 AR(1) φ=0.6、t 噪声、周期波动 δ=1.5 的数据（150 行）",
              "生成器“过程”“故障”都选“沿用”，在“单条路径与 ARL”页填 φ、噪声、故障，没说的用那一页默认（自由度 5、τ 100、周期 20）；生成 150 行", s2)
 
+    def s2b():
+        r = drive(ui, console, "simulate_dataset", {"process": {"dim": 3}, "fault": {"type": "mean_shift", "delta": 1.5}, "length": 120,
+                                                    "seed": 9, "name": "AI数据组-三元"})
+        ui.check(r["ok"], f"应在页面上生成：{r['text'][:400]}")
+        got = {k: val(ui, "#" + k) for k in ("simProc", "simFault", "dim", "corr", "corr_type", "shift_dir", "model", "noise",
+                                              "simDelta", "simTau")}
+        want = {"simProc": "simpage", "simFault": "mean_shift", "dim": "3", "corr": "0.5", "corr_type": "equi", "shift_dir": "first",
+                "model": "iid", "noise": "normal", "simDelta": "1.5", "simTau": "101"}
+        ui.check(got == want, f"页面上填的参数不对：{got}，应为 {want}")
+        d = remember("AI数据组-三元")
+        ui.check(d is not None and d["columns"] == ["t", "x1", "x2", "x3"] and d["rows"] == 120, f"应生成 t、x1–x3 共 120 行：{d}")
+        ui.check("3 个变量 x1–x3" in r["line"] and "均值阶跃偏移 1.5σ，从第 101 行开始" in r["line"], f"那句话不对：{r['line']}")
+        ui.check("；过程按生成器上" in r["line"], f"应写明只有过程填在“单条路径与 ARL”页上：{r['line']}")
+        return r["line"]
+    rec.step(["AI操作-data-2b"], P, "让 AI 生成 3 个变量、均值偏移 1.5σ 的多元数据（120 行）",
+             "过程选“沿用”，在“单条路径与 ARL”页填变量个数 3（相关系数等用那一页默认）；故障用生成器自己的（τ 默认 101）；生成 x1–x3", s2b)
+
     # ---------------------------------------------------------------- 3. 没法算：不运行
     def s3():
         n0 = len(ds_ids(ui))
@@ -146,6 +163,14 @@ def test_drive_data(ui, rec, console):
         ui.check("（160 行 × 2 列）" in r["line"] and "所选列 x1、x3" in r["line"], f"那句话不对：{r['line']}")
         return r["line"]
     rec.step(["AI操作-data-5"], P, "让 AI 只保留多元数据的 x1、x3 两列", "预览下的多选框选上 x1、x3，点“只保留所选列”；新数据集 160 行 × 2 列", s5)
+
+    def s5b():
+        n0 = ds_ids(ui)
+        r = drive(ui, console, "transform_dataset", {"dataset": mv, "op": "select", "columns": ["x2"], "new_name": "AI数据组-改名"})
+        ui.check("没有在页面上运行" in r["text"] and "新数据集的名称" in r["text"], f"页面上没有新数据集名称的输入框，应写明：{r['text'][:300]}")
+        ui.check(ds_ids(ui) == n0, "页面上不应生成新数据集")
+        return r["text"][:200]
+    rec.step(["AI操作-data-5b"], P, "让 AI 整理时给新数据集起名（页面上没有这个框）", "不在页面上硬填：写明原因，页面上不生成", s5b)
 
     # ---------------------------------------------------------------- 6. 数据预览：筛选和排序
     def s6():
@@ -233,6 +258,27 @@ def test_drive_data(ui, rec, console):
         ui.check("故障 均值阶跃偏移（δ=1，τ=150）" in r["text"], f"应说明故障用了这种结构的默认（τ 为行数的一半 150）：{r['text'][:400]}")
         return r["line"]
     rec.step(["AI操作-data-11"], P, "让 AI 按 AR(1) 结构（φ=0.7）生成 300 行", "选中 AR(1) 卡片，φ 填 0.7，其余用这种结构的默认值，τ 为行数的一半 150；生成 300 行", s11)
+
+    def s11b():
+        n0 = ds_ids(ui)
+        r = drive(ui, console, "structure_simulate", {"structure": "mvn_cs", "params": {"p": 4}, "fault": {"type": "drift", "vars": [1]},
+                                                      "n": 200, "seed": 3})
+        ui.check(r["ok"], f"应在页面上生成：{r['text'][:400]}")
+        got = {k: val(ui, "#" + k) for k in ("sv_p_p", "sv_p_rho", "sv_n", "sv_ftype", "sv_f_delta", "sv_f_tau", "sv_f_drift_period", "sv_f_vars")}
+        want = {"sv_p_p": "4", "sv_p_rho": "0.5", "sv_n": "200", "sv_ftype": "drift", "sv_f_delta": "1", "sv_f_tau": "100",
+                "sv_f_drift_period": "50", "sv_f_vars": "2"}
+        ui.check(got == want, f"结构页上填的参数不对：{got}，应为 {want}")
+        new = [i for i in ds_ids(ui) if i not in n0]
+        st["made"].extend(new)
+        d = page.evaluate("(i) => DATASETS.find(d => d.id === i)", new[0]) if new else None
+        ui.check(d is not None and d["rows"] == 200 and all(f"x{k}" in d["columns"] for k in range(1, 5)), f"应生成 x1–x4、200 行：{d and d['columns']}")
+        if new:
+            v = api(ui, "/api/structures/dataset_view", {"dataset": new[0]})["json"]
+            ui.check(list((v.get("onset") or {}).keys()) == ["x2"], f"故障应只作用在第 2 个变量：{v.get('onset')}")
+        ui.check("线性漂移" in r["line"] and "从第 100 行开始" in r["line"], f"那句话不对：{r['line']}")
+        return r["line"]
+    rec.step(["AI操作-data-11b"], P, "让 AI 按等相关多元正态结构（p=4）生成 200 行，第 2 个变量线性漂移",
+             "选中卡片，p 填 4，故障选线性漂移、作用变量填 2，τ 默认为行数的一半 100；生成的数据只在 x2 上有故障", s11b)
 
     # ---------------------------------------------------------------- 12. 真实数据集：载入（页面接着做案例分析）
     def s12():
