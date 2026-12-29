@@ -6,7 +6,8 @@
 // AI 助手页里提问、每页的“问 AI”、本机 AI 程序（Claude Code / Codex 经本机工具接口）都走这里。
 
 const AI_DRIVE = { tag: null, running: false, stopped: false, fails: 0 };
-const AI_DRIVE_APIS = ["/api/stats/chart", "/api/data/simulate", "/api/jobs/start", "/api/path"];
+// AI 操作期间页面发出的计算请求都带上动作编号（服务器只记 page_drive.CAPTURE_APIS 里的接口；取动作、本机程序的接口除外）
+const AI_DRIVE_SKIP = ["/api/drive/", "/api/agent/"];
 const adEn = () => typeof LANG !== "undefined" && LANG === "en";
 const adT = (zh, en) => (adEn() ? en : zh);
 
@@ -20,7 +21,7 @@ const adT = (zh, en) => (adEn() ? en : zh);
       const url = typeof input === "string" ? input : (input && input.url) || String(input);
       const path = new URL(url, location.href).pathname;
       const method = String((init && init.method) || "GET").toUpperCase();
-      if (method === "POST" && AI_DRIVE_APIS.includes(path)) {
+      if (method === "POST" && path.startsWith("/api/") && !AI_DRIVE_SKIP.some(x => path.startsWith(x))) {
         const opts = Object.assign({}, init || {});
         const h = new Headers((init && init.headers) || {});
         h.set("X-SPC-AI-Drive", AI_DRIVE.tag);
@@ -81,6 +82,49 @@ function adReset(id, v) {
 }
 const adNum = (a, b) => (a === null || a === undefined || a === "") ? (b === null || b === undefined || b === "") : Math.abs(Number(a) - Number(b)) < 1e-9;
 const adWait = (ms) => new Promise(r => setTimeout(r, ms));
+
+// 点页面上的运行按钮并等它算完：按钮的 onclick 返回 Promise 时等它；再等 done() 为真（或消息框报错），最多 timeout 毫秒
+async function adClickWait(btnId, opts = {}) {
+  const b = $(btnId); if (!b) throw adErr(adT(`页面上找不到按钮 ${btnId}`, `Button ${btnId} is not on the page`), true);
+  const msg = opts.msg ? $(opts.msg) : null;
+  const t0 = Date.now(), timeout = opts.timeout || 15 * 60 * 1000;
+  adMark(b);
+  if (msg) { msg.classList.remove("err"); }
+  let ret;
+  if (typeof b.onclick === "function") ret = b.onclick(new MouseEvent("click"));
+  else b.click();
+  if (ret && typeof ret.then === "function") await ret;
+  while (Date.now() - t0 < timeout) {
+    if (msg && msg.classList.contains("err")) throw adErr(msg.textContent.trim() || adT("页面报错", "The page reported an error"));
+    if (!opts.done || opts.done()) return;
+    await adWait(200);
+  }
+  throw adErr(adT("页面上等了太久还没算完", "The page took too long"));
+}
+// 打开页面上收起的一块（<details> 或折叠面板），让里面的输入框能填
+function adOpen(id) { const n = $(id); if (n && "open" in n) n.open = true; }
+// 核对：want 里每一项和 got 里同名的值一样（数字按数值比），不一样就不运行
+function adCheck(want, got, label) {
+  const bad = [];
+  for (const [k, v] of Object.entries(want || {})) {
+    if (v === undefined || v === null || !(k in (got || {}))) continue;
+    const g = got[k];
+    const same = (typeof v === "number" || typeof g === "number") ? adNum(g, v) : JSON.stringify(g) === JSON.stringify(v);
+    if (!same) bad.push(`${k}: ${JSON.stringify(g)} ≠ ${JSON.stringify(v)}`);
+  }
+  if (bad.length) throw adErr(adT("页面上没填对：", "Could not fill: ") + (label ? label + " " : "") + bad.join("；"), true);
+}
+// 核对数据集和列（不对时不切页，直接说明）
+function adDataset(dsId, cols) {
+  const ds = (typeof DATASETS !== "undefined" ? DATASETS : []).find(d => d.id === dsId);
+  if (dsId && !ds) throw adErr(adT(`没有编号为 ${dsId} 的数据集`, `There is no dataset ${dsId}`));
+  for (const c of (cols || []).filter(Boolean)) {
+    if (ds && Array.isArray(ds.columns) && !ds.columns.includes(c))
+      throw adErr(adT(`数据集“${ds.name}”里没有“${c}”这一列（有：${ds.columns.slice(0, 12).join("、")}）`,
+        `Dataset “${ds.name}” has no column “${c}” (columns: ${ds.columns.slice(0, 12).join(", ")})`));
+  }
+  return ds;
+}
 
 function adGo(page) {
   const fromAi = typeof DOCK_PAGE !== "undefined" ? DOCK_PAGE === "ai" : false;
@@ -351,8 +395,8 @@ function adAgentRender() {
     "With Ensemble in Orca: its members are Claude Code / Codex sessions, so they can use the console once set up as above. Let only one member operate the console pages (two at once would get in each other's way; the console queues them), and let the others design experiments and check results.")));
   det.append(ol);
   det.append(el("p", { class: "small" }, adT(
-    "开放给本机 AI 程序的功能：看数据集、画控制图、单条路径演示、生成模拟数据。删除数据、改设置、导入插件不开放。设了密码锁时，要先在控制台窗口里解锁。你说了的参数照用；没说的按页面默认值补上，并在结果里写明。",
-    "Open to local AI apps: viewing datasets, control charts, the single-path demo and simulated data. Deleting data, changing settings and importing plug-ins are not. If a password lock is set, unlock the console window first. Settings you give are used as given; missing ones get the page defaults, listed in the result.")));
+    "开放给本机 AI 程序的功能：看数据集，以及各页“填参数、点运行”的计算（控制图、仿真实验、统计分析、测量系统、数据生成等，都在页面上做）。删除数据、改设置、导入插件、填密钥不开放。设了密码锁时，要先在控制台窗口里解锁。你说了的参数照用；没说的按页面默认值补上，并在结果里写明。",
+    "Open to local AI apps: viewing datasets and the fill-in-and-run computations on each page (control charts, simulation, statistics, measurement systems, data generation and so on, all done on the page). Deleting data, changing settings, importing plug-ins and entering keys are not. If a password lock is set, unlock the console window first. Settings you give are used as given; missing ones get the page defaults, listed in the result.")));
   box.append(det);
 }
 async function adAgentLoad() {

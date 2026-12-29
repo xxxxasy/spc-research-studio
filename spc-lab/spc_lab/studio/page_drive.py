@@ -130,8 +130,19 @@ PAGES: "OrderedDict[str, Dict[str, Any]]" = OrderedDict([
     ("simulate_dataset", {"page": "data", "title": "数据 · 生成模拟数据", "api": "/api/data/simulate",
                           "params": DATA_PARAMS}),
 ])
+# 其余页面的参数清单在 page_specs/ 里（每组页面一个文件），格式见 page_specs/__init__.py
+from .page_specs import load_specs  # noqa: E402
+
+PAGES.update(load_specs())
+
+
+def spec_apis(spec: Dict[str, Any]) -> Tuple[str, ...]:
+    api = spec.get("api")
+    return tuple(api) if isinstance(api, (list, tuple)) else (api,)
+
+
 # 页面请求里能记下结果的接口（其余接口带了动作编号也不记）
-CAPTURE_APIS = {"/api/stats/chart", "/api/data/simulate", "job:path"}
+CAPTURE_APIS = {a for sp in PAGES.values() for a in spec_apis(sp)}
 
 
 class PageInputError(ValueError):
@@ -260,6 +271,9 @@ def resolve(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
         used.append({"name": "size", "label": "子组大小（每几行一个子组）", "value": 5, "text": "5"})
     if tool == "simulate_dataset" and _get(full, "fault.type") == "none":
         full["fault"] = {"type": "none"}
+    extra = spec.get("resolve_extra")
+    if extra:
+        extra(a, full, used, warns)
     return {"params": full, "defaults_used": used, "warnings": warns}
 
 
@@ -272,6 +286,11 @@ def _choice_text(p: Dict[str, Any], v: Any) -> str:
 
 def drivable(tool: str, params: Dict[str, Any]) -> Optional[str]:
     """这组参数页面能不能自动填：能填返回 None，不能时返回原因（调用方改在后台算）。"""
+    spec = PAGES.get(tool) or {}
+    if spec.get("drivable"):
+        return spec["drivable"](params)
+    if tool not in ("control_chart", "run_path_demo", "simulate_dataset"):
+        return None if tool in PAGES else "这个功能还没有接到页面上"
     if tool == "control_chart":
         if params.get("chart") not in CC_CHARTS:
             return f"“质量控制图”页还不能自动画 {params.get('chart')} 图"
@@ -309,7 +328,7 @@ def drivable(tool: str, params: Dict[str, Any]) -> Optional[str]:
 
 def catalog_text() -> str:
     """给 AI 的页面参数清单（系统提示里固定的一段：每次相同，服务端前缀缓存容易命中）。"""
-    lines = ["\n\n页面操作（重要）：control_chart、run_path_demo、simulate_dataset 这三个功能会在控制台的页面上执行："
+    lines = ["\n\n页面操作（重要）：下面列出的功能会在控制台的页面上执行："
              "控制台切到对应页面、把参数填进页面上的输入框、点运行，图和结果留在那一页上，用户可以接着改参数再跑。规则：",
              "1. 用户说了的参数，原样传给工具（不要改成你觉得更好的值）；用户没说的参数不要传，控制台会用页面默认值补上，"
              "工具结果的 defaults_used 里列出补了哪些。",
@@ -321,6 +340,8 @@ def catalog_text() -> str:
     for tool, spec in PAGES.items():
         lines.append(f"- {tool}（“{spec['title']}”页）：" + "；".join(_param_line(p) for p in spec["params"]
                                                                 if p["kind"] not in ("dataset", "column", "text")))
+        if spec.get("catalog_note"):
+            lines.append("  " + spec["catalog_note"])
         if tool == "run_path_demo":
             lines.append("  charts 里每张图：ewma 的 lambda 默认 0.1（建议 0.05–0.3）；cusum 的 k 默认 0.5；shewhart 无参数；"
                          "没给 charts 时画一张 EWMA。h 由控制台按目标 ARL₀ 校准，不用给。")
@@ -501,9 +522,17 @@ def run_on_page(tool: str, args: Dict[str, Any], *, source: str = "chat",
                                     "defaults_used": prep["defaults_used"], "warnings": prep["warnings"]},
                     "ok": False, "line": f"在“{spec['title']}”页没有算出结果（出错）：{msg}", "page": spec["page"],
                     "page_title": spec["title"], "defaults_used": prep["defaults_used"], "warnings": prep["warnings"]}
-        cap = next((c for c in reversed(caps) if c["api"] == spec["api"]), None)
+        apis = spec_apis(spec)
+        cap = next((c for c in reversed(caps) if c["api"] in apis), None)
         if cap is None:
             raise NotOnPage("页面没有交回这一次的计算结果")
+        bad = verify(tool, prep["params"], cap["request"])
+        if bad:
+            msg = "页面上实际用的设置和要求的不一样（" + "；".join(bad[:6]) + "），请看一下页面上的输入框"
+            return {"tool_result": {"error": msg, "on_page": True, "page": spec["title"], "page_request": cap["request"],
+                                    "defaults_used": prep["defaults_used"], "warnings": prep["warnings"]},
+                    "ok": False, "line": f"在“{spec['title']}”页算了，但{msg}", "page": spec["page"],
+                    "page_title": spec["title"], "defaults_used": prep["defaults_used"], "warnings": prep["warnings"]}
         res, line = summarize(tool, cap["request"], cap["result"])
         res.update({"on_page": True, "page": spec["title"], "defaults_used": prep["defaults_used"],
                     "warnings": prep["warnings"]})
@@ -535,8 +564,74 @@ def _first_flag(r: Dict[str, Any]) -> Optional[Tuple[Any, str]]:
     return best[1], best[2]
 
 
+def _flat(v: Any, pre: str = "") -> Dict[str, Any]:
+    if isinstance(v, dict):
+        out: Dict[str, Any] = {}
+        for k, x in v.items():
+            out.update(_flat(x, f"{pre}.{k}" if pre else str(k)))
+        return out
+    return {pre: v}
+
+
+def _same(a: Any, b: Any) -> bool:
+    if isinstance(a, bool) or isinstance(b, bool):
+        return bool(a) == bool(b) if isinstance(a, bool) and isinstance(b, bool) else str(a) == str(b)
+    if isinstance(a, (int, float)) and isinstance(b, (int, float)):
+        return abs(float(a) - float(b)) <= 1e-9 * max(1.0, abs(float(a)), abs(float(b)))
+    if isinstance(a, (int, float)) or isinstance(b, (int, float)):
+        try:
+            return abs(float(a) - float(b)) <= 1e-9 * max(1.0, abs(float(a)), abs(float(b)))
+        except (TypeError, ValueError):
+            return False
+    if isinstance(a, list) and isinstance(b, list):
+        return len(a) == len(b) and all(_same(x, y) if not isinstance(x, dict) else _flat(x) == _flat(y) or
+                                        all(_same(_flat(x)[k], _flat(y).get(k)) for k in _flat(x) if k in _flat(y))
+                                        for x, y in zip(a, b))
+    return str(a) == str(b)
+
+
+def verify(tool: str, params: Dict[str, Any], req: Dict[str, Any]) -> List[str]:
+    """页面实际发出的请求和要求的参数核对：同名（同一路径）的参数值要一样。返回不一样的项（空表示一致）。
+    页面请求里没有的参数不核对（页面可能换了写法，各页的 check 函数自己核对）。"""
+    spec = PAGES.get(tool) or {}
+    if spec.get("check"):
+        return list(spec["check"](params, req) or [])
+    if tool in ("control_chart", "run_path_demo", "simulate_dataset"):
+        return []      # 这三页在窗口里核对过
+    skip = set(spec.get("no_check") or ())
+    fr = _flat(req if isinstance(req, dict) else {})
+    bad = []
+    for k, v in _flat(params).items():
+        if k in skip or v is None or k not in fr:
+            continue
+        if not _same(v, fr[k]):
+            bad.append(f"{k} 要 {_fmt(v) if not isinstance(v, list) else v}，页面上是 {_fmt(fr[k]) if not isinstance(fr[k], list) else fr[k]}")
+    return bad
+
+
+def generic_summary(tool: str, req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[Dict[str, Any], str]:
+    """没有专门写法的页面：结果原样（交给 AI 前会去掉逐点数值、截短），一句话说在哪页做了什么、规则解读的结论。"""
+    from . import assistant as A
+    spec = PAGES[tool]
+    res = dict(result) if isinstance(result, dict) else {"result": result}
+    res["used_settings"] = req
+    what = spec.get("what") or A.TOOL_TITLES.get(tool, tool)
+    it = res.get("interpretation")
+    head = ""
+    if isinstance(it, dict):
+        z = it.get("zh") if isinstance(it.get("zh"), dict) else it
+        head = str((z or {}).get("headline") or (z or {}).get("summary") or "")
+    line = f"在“{spec['title']}”页做了{what}" + (f"：{head}" if head else "")
+    return res, line
+
+
 def summarize(tool: str, req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[Dict[str, Any], str]:
     from . import assistant as A
+    spec = PAGES.get(tool) or {}
+    if spec.get("summarize"):
+        return spec["summarize"](req, result)
+    if tool not in ("control_chart", "run_path_demo", "simulate_dataset"):
+        return generic_summary(tool, req, result)
     if tool == "control_chart":
         res = A.slim_chart(result)
         res["used_settings"] = {k: v for k, v in req.items() if k not in ("annotations",)}
@@ -599,8 +694,11 @@ def defaults_text(used: List[Dict[str, Any]]) -> str:
 # ====================================================================== 第二种接入：本机程序（Claude Code / Codex）
 AGENT_HEADER = "Authorization"
 AGENT_FILE_NAME = "agent-access.json"
-AGENT_TOOLS = ("list_datasets", "preview_dataset", "list_chart_methods", "control_chart", "run_path_demo",
-               "simulate_dataset")
+# 本机 AI 程序能用的：只读的查看功能 + 全部页面工具（page_specs 里 agent 为 False 的除外）。
+# 删除数据、改设置、导入插件、填密钥不开放。
+AGENT_READ_TOOLS = ("list_datasets", "preview_dataset", "list_chart_methods", "list_presets", "list_real_datasets",
+                    "structure_catalog", "causal_templates", "nn_templates", "diagnosis_methods", "help_search", "spc_terms")
+AGENT_TOOLS = AGENT_READ_TOOLS + tuple(t for t, sp in PAGES.items() if sp.get("agent", True))
 
 
 class AgentAccess:

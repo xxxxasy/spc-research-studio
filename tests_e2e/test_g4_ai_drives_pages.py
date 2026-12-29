@@ -236,8 +236,9 @@ def test_g4_ai_drives_pages(ui, rec, fakeai, console):
                  {"jsonrpc": "2.0", "id": 4, "method": "tools/call",
                   "params": {"name": "control_chart", "arguments": {"dataset": ds, "column": "x", "chart": "ewma", "lam": 2}}}])
         names = [t["name"] for t in r[1]["result"]["tools"]]
-        ui.check(set(names) == {"list_datasets", "preview_dataset", "list_chart_methods", "control_chart", "run_path_demo",
-                                "simulate_dataset"}, f"开放的工具不对：{names}")
+        need = {"list_datasets", "preview_dataset", "list_chart_methods", "control_chart", "run_path_demo", "simulate_dataset"}
+        banned = {"request_delete_datasets", "load_tool_group", "list_tool_groups"}
+        ui.check(need <= set(names) and not (banned & set(names)), f"开放的工具不对：{names}")
         res = r[2]["result"]
         text = res["content"][0]["text"]
         ui.check(not res["isError"], f"本机 AI 程序画 CUSUM 图失败：{text[:300]}")
@@ -253,7 +254,7 @@ def test_g4_ai_drives_pages(ui, rec, fakeai, console):
         ui.check(bad["isError"] and "没法计算" in bad["content"][0]["text"], f"λ=2 应被拒绝：{bad}")
         return text.split("\n")[0] + "｜" + text.split("\n")[1]
     rec.step(["AI操作-10"], P, "本机 AI 程序按 MCP 协议：列工具、画 CUSUM 图（k=0.4、h=5）、用 λ=2 画 EWMA",
-             "只开放 6 个工具；切到质量控制图页照填并画图，返回的那句话和页面结果一致、写明默认值；λ=2 拒绝运行", s10)
+             "开放看数据和页面工具、不开放删除；切到质量控制图页照填并画图，返回的那句话和页面结果一致、写明默认值；λ=2 拒绝运行", s10)
 
     def s11():
         go(ui, "AI 助手")
