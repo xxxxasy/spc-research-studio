@@ -183,12 +183,12 @@ def test_g4_ai_drives_pages(ui, rec, fakeai, console):
 
     # ---------------------------------------------------------------- 5. “去看”
     def s8():
-        b = st["b1"]
-        go_btn = b.locator(".pageline button").first
+        b = page.locator("#dockLog .pageline").first     # 第一步的那一行（右下角“问 AI”里也有一份）
+        go_btn = b.locator("button").first
         ui.check(go_btn.count() == 1, "第一步应有“去看”按钮")
         go_btn.click()
         ui.check(visible_tab(ui) == "tab-cc", f"点“去看”应回到质量控制图页，实际 {visible_tab(ui)}")
-        det = b.locator(".pageline details").first
+        det = b.locator("details").first
         det.locator("summary").click()
         txt = det.inner_text()
         ui.check('"lam": 0.15' in txt, "技术细节里应有输入原文")

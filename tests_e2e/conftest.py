@@ -43,6 +43,9 @@ ALLOWED: List[tuple] = [
     # 浏览器自己请求网站图标，控制台没有 favicon.ico 时是 404，与软件功能无关
     ("http", r"/favicon\.ico$", "浏览器自动请求网站图标"),
     ("console-error", r"favicon\.ico", "浏览器自动请求网站图标（同上，控制台里的那条）"),
+    # 页面一直在等“AI 要在页面上做的事”（/api/drive/next）：用例故意重启控制台时，这个等待请求连不上属正常（页面会自己重试）
+    ("http", r"请求失败 POST \S+/api/drive/next net::ERR_", "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"),
+    ("console-error", r"Failed to load resource: net::ERR_\w+ @ \S+/api/drive/next", "同上，控制台里的那条"),
 ]
 
 

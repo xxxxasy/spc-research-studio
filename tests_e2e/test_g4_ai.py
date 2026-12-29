@@ -94,6 +94,10 @@ def ask(ui, text, timeout=60000):
     return b
 
 
+def visible_tab_id(ui):
+    return ui.page.evaluate("() => { const s = document.querySelector('main > section.tab:not(.hidden)'); return s ? s.id : ''; }")
+
+
 def tools(*spec):
     return "[[tools: " + json.dumps([{"name": n, "args": a} for n, a in spec], ensure_ascii=False) + "]]"
 
@@ -343,16 +347,29 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
 
     def tool_steps():
         did = ids.get(name)
-        b = ask(ui, "帮我看看这份数据并画单值图 " + tools(("preview_dataset", {"dataset": did}),
-                                                     ("control_chart", {"dataset": did, "chart": "imr", "column": "厚度"})), 90000)
-        det = b.locator(".steps")   # 新界面：一行说明 + 每次调用各一行，点开看输入和结果
-        expect(det).to_be_visible()
+        # 质量控制图现在由 AI 在质量控制图页上填参数、点运行（见 test_g4_ai_drives_pages.py），回答气泡按整页找（页面会切走）
+        log = ui.page.locator("#aiLog")
+        n = log.locator(".bubble.ai").count()
+        fill(ui.page.locator("#aiInput"), "帮我看看这份数据并画单值图 " + tools(("preview_dataset", {"dataset": did}),
+                                                                         ("control_chart", {"dataset": did, "chart": "imr", "column": "厚度"})))
+        ui.page.locator("#aiSend").click()
+        t0 = time.time()
+        while log.locator(".bubble.ai").count() == n and time.time() - t0 < 10:
+            ui.page.wait_for_timeout(100)
+        b = log.locator(".bubble.ai").last
+        expect(b).not_to_have_text(re.compile("正在思考和计算"), timeout=90000)
+        det = b.locator(".steps").first   # 页面上做的一步一行；其余功能：一行说明 + 每次调用各一行，点开看输入和结果
         summ = det.locator(".stepshead").inner_text()
-        ui.check("调用了 2 次控制台功能" in summ, f"步骤摘要：{summ}")
+        ui.check("调用了 1 次控制台功能" in summ, f"步骤摘要：{summ}")
+        pl = det.locator(".pageline")
+        ui.check(pl.count() == 1 and "在“质量控制图”页画了" in pl.first.inner_text(), f"质量控制图那一步应在页面上做：{pl.all_inner_texts()}")
+        ui.check(visible_tab_id(ui) == "tab-cc", f"应切到质量控制图页，实际 {visible_tab_id(ui)}")
+        ai_tab(ui)                       # 回到 AI 助手页再点开各步
         open_steps(det)
-        pres = det.locator("pre").all_inner_texts()
+        pres = det.locator(".stepshead ~ details.step pre").all_inner_texts()
+        cc_pres = pl.first.locator("pre").all_inner_texts()
         res_prev = json.loads(pres[1]) if len(pres) > 1 else {}
-        res_cc = json.loads(pres[3]) if len(pres) > 3 else {}
+        res_cc = json.loads(cc_pres[1]) if len(cc_pres) > 1 else {}
         col = [c for c in res_prev.get("summary", []) if c.get("name") == "厚度"]
         ui.check(bool(col), f"查看数据集的结果里没有“厚度”列：{str(res_prev)[:200]}")
         if col:
@@ -372,7 +389,7 @@ def test_ai_settings_and_chat(ui, rec, fakeai, console):
             ui.check(False, f"控制图工具的结果里没有单值图：{str(res_cc)[:300]}")
         ui.check("结果1" in b.inner_text() and "结果2" in b.inner_text(), "工具结果没有回到模型（模拟模型的回答里没有两个结果）")
         return f"{summ}；I 图 CL={pan.get('I', {}).get('cl')}"
-    rec.step(["F0959", "F0942"], P, "让模拟模型调用“查看数据集”和“质量控制图（I-MR）”，展开“调用了 2 次控制台功能”", "两个功能真的在本机执行；均值、标准差、I 图 CL/UCL/LCL、MR 图 UCL 和 numpy 按教科书公式算的一致；没勾选时不带原始数据行", tool_steps)
+    rec.step(["F0959", "F0942"], P, "让模拟模型调用“查看数据集”和“质量控制图（I-MR）”（控制图在质量控制图页上画），展开两步", "两个功能真的在本机执行；均值、标准差、I 图 CL/UCL/LCL、MR 图 UCL 和 numpy 按教科书公式算的一致；没勾选时不带原始数据行", tool_steps)
 
     def raw_rows():
         did = ids.get(name)

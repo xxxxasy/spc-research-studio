@@ -36,11 +36,11 @@ const adT = (zh, en) => (adEn() ? en : zh);
 function adStyle() {
   if (document.getElementById("aiDriveStyle")) return;
   document.head.append(el("style", { id: "aiDriveStyle" },
-    ".ai-filled{outline:2px solid var(--accent,#2b6cb0) !important;outline-offset:1px;transition:outline-color .6s}"
-    + "#aiDriveNote{position:sticky;top:0;z-index:30;margin:0 0 var(--sp2,8px);padding:6px 10px;border:1px solid var(--line);"
-    + "background:var(--panel,#fff);font-size:13px}#aiDriveNote.hidden{display:none}"
+    ".ai-filled{outline:2px solid var(--accent) !important;outline-offset:1px;transition:outline-color .6s}"
+    + "#aiDriveNote{position:sticky;top:0;z-index:30;margin:0 0 var(--sp2);padding:6px 10px;border:1px solid var(--line);"
+    + "background:var(--surface);font-size:13px}#aiDriveNote.hidden{display:none}"
     + ".steps .pageline{margin:4px 0;line-height:1.5}.steps .pageline .pl-ok{font-weight:600}"
-    + ".steps .pageline .pl-sub{display:block;color:var(--muted,#666);font-size:12px}"));
+    + ".steps .pageline .pl-sub{display:block;color:var(--text-muted);font-size:12px}"));
 }
 function adNote(text) {
   adStyle();
@@ -101,10 +101,11 @@ const AI_DRIVERS = {
     }
     adSet("ccChart", p.chart);
     if (p.column) adSet("ccCol", p.column);
-    const sub = ["xbar_r", "xbar_s"].includes(p.chart);
-    if (sub) {
+    const kind = typeof CC_KIND !== "undefined" ? CC_KIND[p.chart] : "";
+    if (kind === "sub" || kind === "tw") {   // 子组：给了子组列按列分，给了大小按大小分；EWMA / CUSUM / MA 都没给时按单值画
       if (p.by) { adSet("ccSubMode", "column"); adSet("ccBy", p.by); }
-      else { adSet("ccSubMode", "size"); adSet("ccSize", p.size); }
+      else if (p.size) { adSet("ccSubMode", "size"); adSet("ccSize", p.size); }
+      else adSet("ccSubMode", "none");
     }
     if (p.chart === "ewma") { adSet("ccLam", p.lam); adSet("ccLw", p.L); }
     if (p.chart === "cusum") { adSet("ccK", p.k); adSet("ccH", p.h); adSet("ccFir", p.fir); }
@@ -119,10 +120,11 @@ const AI_DRIVERS = {
     // 填好以后按页面自己的读法读一遍，和要求的参数核对（填不上的不运行，改在后台算）
     let req;
     try { req = ccRequest(); } catch (e) { throw adErr(e.message); }
-    const want = { dataset: p.dataset, chart: p.chart, column: p.column, lam: p.lam, L: p.L, k: p.k, h: p.h, fir: p.fir, span: p.span };
+    const want = { dataset: p.dataset, chart: p.chart, column: p.column, lam: p.lam, L: p.L, k: p.k, h: p.h, fir: p.fir, span: p.span,
+                   size: p.by ? undefined : p.size, by: p.by };
     for (const [k, v] of Object.entries(want)) {
       if (v === undefined || v === null) continue;
-      if (req[k] === undefined && !["lam", "L", "k", "h", "fir", "span"].includes(k)) throw adErr(adT(`页面上没填上 ${k}`, `Could not fill ${k}`), true);
+      if (req[k] === undefined && !["lam", "L", "k", "h", "fir", "span", "size"].includes(k)) throw adErr(adT(`页面上没填上 ${k}`, `Could not fill ${k}`), true);
       if (req[k] !== undefined && (typeof v === "number" ? !adNum(req[k], v) : String(req[k]) !== String(v))) throw adErr(adT(`页面上 ${k} 填成了 ${req[k]}，不是 ${v}`, `${k} became ${req[k]}, not ${v}`), true);
     }
     if (String(req.rules) !== String(p.rules)) throw adErr(adT("判异规则没填上", "Could not set the rules"), true);
@@ -230,10 +232,11 @@ async function aiDrivePoll() {
   AI_DRIVE.running = true;
   while (!AI_DRIVE.stopped) {
     let act = null;
-    // 平时一直挂着一个请求等动作（窗口在后台时也能马上接到，不靠定时器）；
-    // 自动化测试里可以设 window.__AI_DRIVE_POLL_WAIT = 0 改成每 0.7 秒问一次（“网络空闲”判断不会被一直挂着的请求挡住）
-    const wait = typeof window.__AI_DRIVE_POLL_WAIT === "number" ? window.__AI_DRIVE_POLL_WAIT : 20;
-    if (wait === 0) await adWait(700);
+    // 窗口看得见时每秒问一次（不长时间挂着请求，“网络空闲”的判断照常）；窗口被挡住或最小化时，浏览器会放慢定时器，
+    // 这时改成挂着一个请求等（最多 20 秒），动作一来就能接到
+    const forced = typeof window.__AI_DRIVE_POLL_WAIT === "number" ? window.__AI_DRIVE_POLL_WAIT : null;
+    const wait = forced !== null ? forced : (document.hidden ? 20 : 0);
+    if (wait === 0) await adWait(1000);
     try {
       const r = await fetch("/api/drive/next", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wait }) });
       if (r.status === 404) break;                        // 服务器没有这个接口（旧版或在线演示）
@@ -354,7 +357,7 @@ async function adAgentLoad() {
   adAgentRender();
 }
 if (typeof document !== "undefined") {
-  document.addEventListener("DOMContentLoaded", () => setTimeout(adAgentLoad, 500));
+  document.addEventListener("pageshown", (ev) => { if (ev.detail && ev.detail.name === "ai") adAgentLoad(); });   // 打开 AI 助手页时才查
   document.addEventListener("langchange", adAgentRender);
 }
 

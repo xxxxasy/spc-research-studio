@@ -80,7 +80,13 @@ class PrivacyPageTests(unittest.TestCase):
                 continue
             if re.search(r"urlopen\(|\.open\(req", f.read_text("utf-8")):
                 found.add(f.stem)
-        self.assertEqual(found - listed, set(), "新的联网功能要写进 privacy.py")
+        # 只连本机控制台（127.0.0.1）的模块：数据不离开这台电脑，不算联网功能，不写进隐私页；核对它确实只连 127.0.0.1
+        local_only = {"mcp_server"}
+        for m in local_only:
+            src = (PKG / "studio" / f"{m}.py").read_text("utf-8")
+            urls = set(re.findall(r"https?://[^\s\"'{]+", src))
+            self.assertEqual(urls, {"http://127.0.0.1:"}, f"{m} 只能连本机控制台")
+        self.assertEqual(found - listed - local_only, set(), "新的联网功能要写进 privacy.py")
         self.assertIn("datasets/download.py", listed)
 
     def test_menu_entry(self):

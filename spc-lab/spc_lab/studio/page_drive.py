@@ -66,7 +66,7 @@ CC_PARAMS = [
     _p("dataset", "数据集", kind="dataset"),
     _p("chart", "控制图", "imr", kind="choice", choices=CC_CHARTS),
     _p("column", "数据列", kind="column"),
-    _p("size", "子组大小（每几行一个子组）", 5, kind="int", hard=(2, 1000, True, True), warn=(2, 25),
+    _p("size", "子组大小（每几行一个子组）", None, kind="int", hard=(2, 1000, True, True), warn=(2, 25),
        when=lambda a: a.get("chart") in CC_SUBGROUPED and not a.get("by")),
     _p("by", "子组列", kind="column", when=lambda a: False),
     _p("lam", "EWMA 平滑系数 λ", 0.2, hard=(0, 1, False, True), warn=(0.05, 0.3), when=_is_ewma),
@@ -251,6 +251,9 @@ def resolve(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
                         warns.append(w)
             out_charts.append(c)
         full["charts"] = out_charts
+    if tool == "control_chart" and full.get("chart") in CC_SUBGROUPED and not full.get("by") and full.get("size") is None:
+        full["size"] = 5     # X̄ 图页面默认每 5 行一个子组
+        used.append({"name": "size", "label": "子组大小（每几行一个子组）", "value": 5, "text": "5"})
     if tool == "simulate_dataset" and _get(full, "fault.type") == "none":
         full["fault"] = {"type": "none"}
     return {"params": full, "defaults_used": used, "warnings": warns}
