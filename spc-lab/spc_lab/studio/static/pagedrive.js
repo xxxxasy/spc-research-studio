@@ -135,53 +135,7 @@ function adGo(page) {
 
 // ---------------------------------------------------------------- 各页面怎么填、怎么点
 const AI_DRIVERS = {
-  // 质量控制图页
-  async control_chart(act) {
-    const p = act.params;
-    // 先核对数据集和列（不对时不切页，直接说明）
-    const ds = (typeof DATASETS !== "undefined" ? DATASETS : []).find(d => d.id === p.dataset);
-    if (p.dataset && !ds) throw adErr(adT(`没有编号为 ${p.dataset} 的数据集`, `There is no dataset ${p.dataset}`));
-    if (ds && p.column && Array.isArray(ds.columns) && !ds.columns.includes(p.column))
-      throw adErr(adT(`数据集“${ds.name}”里没有“${p.column}”这一列（有：${ds.columns.slice(0, 12).join("、")}）`,
-        `Dataset “${ds.name}” has no column “${p.column}” (columns: ${ds.columns.slice(0, 12).join(", ")})`));
-    adGo("cc");
-    if (p.dataset) adSet("ccDs", p.dataset);
-    adSet("ccChart", p.chart);
-    if (p.column) adSet("ccCol", p.column);
-    const kind = typeof CC_KIND !== "undefined" ? CC_KIND[p.chart] : "";
-    if (kind === "sub" || kind === "tw") {   // 子组：给了子组列按列分，给了大小按大小分；EWMA / CUSUM / MA 都没给时按单值画
-      if (p.by) { adSet("ccSubMode", "column"); adSet("ccBy", p.by); }
-      else if (p.size) { adSet("ccSubMode", "size"); adSet("ccSize", p.size); }
-      else adSet("ccSubMode", "none");
-    }
-    if (p.chart === "ewma") { adSet("ccLam", p.lam); adSet("ccLw", p.L); }
-    if (p.chart === "cusum") { adSet("ccK", p.k); adSet("ccH", p.h); adSet("ccFir", p.fir); }
-    if (p.chart === "ma") adSet("ccSpan", p.span);
-    adSet("ccRules", String(p.rules)); if (typeof syncTicksFromPreset === "function") syncTicksFromPreset();
-    adSet("ccLimSrc", p.limits_from === "known" ? "known" : "estimate");
-    if (p.limits_from === "known") { adSet("ccMu", p.mu); adSet("ccSigma", p.sigma); }
-    // 这次没说的其余设置回到页面默认（空着）：不沿用上一次留下的剔除点、阶段列、变换等
-    adSet("ccPhase1", p.phase1 ?? ""); adSet("ccExclude", Array.isArray(p.exclude) ? p.exclude.join(", ") : (p.exclude ?? ""));
-    adReset("ccStage", ""); adReset("ccAutoRounds", "0"); adReset("ccTransform", "none");
-    adReset("ccRowFrom", ""); adReset("ccRowTo", ""); adReset("ccLabel", "");
-    // 填好以后按页面自己的读法读一遍，和要求的参数核对（填不上的不运行，改在后台算）
-    let req;
-    try { req = ccRequest(); } catch (e) { throw adErr(e.message); }
-    const want = { dataset: p.dataset, chart: p.chart, column: p.column, lam: p.lam, L: p.L, k: p.k, h: p.h, fir: p.fir, span: p.span,
-                   size: p.by ? undefined : p.size, by: p.by };
-    for (const [k, v] of Object.entries(want)) {
-      if (v === undefined || v === null) continue;
-      if (req[k] === undefined && !["lam", "L", "k", "h", "fir", "span", "size"].includes(k)) throw adErr(adT(`页面上没填上 ${k}`, `Could not fill ${k}`), true);
-      if (req[k] !== undefined && (typeof v === "number" ? !adNum(req[k], v) : String(req[k]) !== String(v))) throw adErr(adT(`页面上 ${k} 填成了 ${req[k]}，不是 ${v}`, `${k} became ${req[k]}, not ${v}`), true);
-    }
-    if (String(req.rules) !== String(p.rules)) throw adErr(adT("判异规则没填上", "Could not set the rules"), true);
-    adMark("ccRun");
-    const before = CC.last;
-    await ccRunNow();
-    if ($("ccMsg").classList.contains("err")) throw adErr($("ccMsg").textContent);
-    if (CC.last === before) throw adErr(adT("页面没有画出新图", "The page did not draw a new chart"));
-    const out = $("ccOut"); if (out && out.scrollIntoView) out.scrollIntoView({ block: "start" });
-  },
+  // 质量控制图页（control_chart）：全部控制图和页面上的全部设置，写在 pagedrive_cc.js
 
   // 单条路径与 ARL 页（仿真实验）
   async run_path_demo(act) {

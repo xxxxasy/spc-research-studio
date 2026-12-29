@@ -177,13 +177,16 @@ def test_g4_ai_drives_pages(ui, rec, fakeai, console):
     rec.step(["AI操作-6"], P, "让 AI 生成 250 行、第 151 行起偏移 2σ 的数据", "切到数据页，生成器照填，生成一份 250 行的数据集；对话里写明", s6)
 
     # ---------------------------------------------------------------- 4. 页面填不了的设置：后台算并写明
+    # 运行图现在在质量控制图页上画（tests_e2e/test_drive_cc.py）；页面上确实没有的选项（帕累托图“累计超过 80% 合并为其他”，
+    # 下拉框只有 95%、90%、不合并）照旧在后台算
     def s7():
-        b = ask(ui, "画运行图 " + tools(("control_chart", {"dataset": ds, "column": "x", "chart": "run"})), where="dock")
+        b = ask(ui, "画帕累托图，累计超过 80% 合并 " + tools(("control_chart", {"dataset": ds, "column": "x", "chart": "pareto",
+                                                                           "other_after": 0.8})), where="dock")
         line = (lines(b) or [""])[0]
-        ui.check("后台算的" in line and "还不能自动画" in line, f"应写明这一步在后台算的、原因：{line}")
+        ui.check("后台算的" in line and "三个选项" in line, f"应写明这一步在后台算的、原因：{line}")
         ui.check(b.locator(".pageline button").count() == 0, "后台算的步骤不应有“去看”按钮")
         return line
-    rec.step(["AI操作-7"], P, "让 AI 画页面还不能自动填的运行图", "照旧在后台算出结果，并写明“这一步在后台算的”和原因", s7)
+    rec.step(["AI操作-7"], P, "让 AI 用页面上没有的选项画帕累托图（累计 80% 合并）", "照旧在后台算出结果，并写明“这一步在后台算的”和原因", s7)
 
     # ---------------------------------------------------------------- 5. “去看”
     def s8():
