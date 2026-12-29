@@ -649,7 +649,7 @@ def _nntrain_summary(req, result):
         src = f"用数据集的 {'、'.join(result.get('columns') or [])} 列（第一阶段 {p.get('phase1')} 行，自助法校准）"
     else:
         pr = result.get("process") or {}
-        src = "用模拟的 " + ("AR(1) 过程" if (pr.get("model") or "") == "ar1" else "独立过程") + f"（{pr.get('dim', 1)} 个变量）"
+        src = "用模拟的" + ("AR(1) 过程" if (pr.get("model") or "") == "ar1" else "独立过程") + f"（{pr.get('dim', 1)} 个变量）"
     line = (f"在“神经网络结构”页{src}训练并校准了网络控制图（{_arch_text(req.get('arch'))}）：控制限 h = {_f(c.get('h'), 4)}，"
             f"验证 ARL₀ = {_f(c.get('arl0'), 1)}（目标 {_f(c.get('target'), 0)}）{rough}")
     if oc and oc.get("arl1") is not None:
