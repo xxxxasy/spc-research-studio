@@ -1,0 +1,96 @@
+{
+ "meta": {
+  "run_number": "219",
+  "run_id": "52627769790",
+  "sha": "04e8c4514c15750aa206f06b390f7365c6683745",
+  "ref": "claude/acceptance-drive-analysis",
+  "finished": "2026-12-29 23:07:01 UTC",
+  "totals": {
+   "通过": 1,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   },
+   {
+    "kind": "http",
+    "pattern": "请求失败 POST \\S+/api/drive/next net::ERR_",
+    "reason": "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "Failed to load resource: net::ERR_\\w+ @ \\S+/api/drive/next",
+    "reason": "同上，控制台里的那条"
+   },
+   {
+    "kind": "http",
+    "pattern": "403 POST \\S+/api/drive/next \\{\\\"error\\\": \\\"页面已过期，请刷新后再试\\\", \\\"csrf\\\": true\\}",
+    "reason": "换会话那一刻的等待请求被拒一次（自动重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "status of 403 \\(Forbidden\\) @ \\S+/api/drive/next",
+    "reason": "同上，控制台里的那条"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_drive_analysis.py::test_drive_analysis",
+   "title": "",
+   "status": "通过",
+   "duration_s": 34.4,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:60787/favicon.ico:0",
+     "url": "http://127.0.0.1:60787/"
+    }
+   ],
+   "screenshots": [
+    "test_drive_analysis--01-AI操作_analysis_1.png",
+    "test_drive_analysis--02-AI操作_analysis_2.png",
+    "test_drive_analysis--03-AI操作_analysis_3.png",
+    "test_drive_analysis--04-AI操作_analysis_4.png",
+    "test_drive_analysis--05-AI操作_analysis_5.png",
+    "test_drive_analysis--06-AI操作_analysis_6.png",
+    "test_drive_analysis--07-AI操作_analysis_7.png",
+    "test_drive_analysis--08-AI操作_analysis_8.png",
+    "test_drive_analysis--09-AI操作_analysis_9.png",
+    "test_drive_analysis--10-AI操作_analysis_10.png",
+    "test_drive_analysis--11-AI操作_analysis_11.png",
+    "test_drive_analysis--12-AI操作_analysis_12.png",
+    "test_drive_analysis--13-AI操作_analysis_13.png",
+    "test_drive_analysis--14-AI操作_analysis_14.png",
+    "test_drive_analysis--15-AI操作_analysis_15.png",
+    "test_drive_analysis--16-AI操作_analysis_16.png",
+    "test_drive_analysis--17-AI操作_analysis_17.png",
+    "test_drive_analysis--18-AI操作_analysis_18.png",
+    "test_drive_analysis--19-AI操作_analysis_19.png",
+    "test_drive_analysis--20-AI操作_analysis_20.png",
+    "test_drive_analysis--21-AI操作_analysis_21.png",
+    "test_drive_analysis--22-AI操作_analysis_22.png",
+    "test_drive_analysis--23-AI操作_analysis_23.png",
+    "test_drive_analysis--24-AI操作_analysis_24.png",
+    "test_drive_analysis--25-AI操作_analysis_25.png",
+    "test_drive_analysis--26-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  }
+ ]
+}
