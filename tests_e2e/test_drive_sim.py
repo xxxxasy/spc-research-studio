@@ -14,7 +14,7 @@ from __future__ import annotations
 import re
 
 from drive_lib import agent_on, drive, result_json, val, visible_tab
-from g4_lib import rec  # noqa: F401 —— 夹具
+from g4_lib import api, rec  # noqa: F401 —— 夹具
 
 P = "AI 操作页面 · 单条路径与 ARL"
 
@@ -37,9 +37,27 @@ def first_alarm(line, name):
     return None if (name + " 没有报警") in line else "?"
 
 
+def wait_window(ui, timeout_s=20):
+    """等页面开始问服务器“有没有要在页面上做的事”（页面打开后约 1 秒才第一次问）。"""
+    for _ in range(timeout_s * 4):
+        r = api(ui, "/api/agent/status", {})
+        if (r.get("json") or {}).get("window_open"):
+            return True
+        ui.page.wait_for_timeout(250)
+    return False
+
+
 def test_drive_sim(ui, rec, console):
     page = ui.page
     agent_on(ui)
+    try:
+        assert wait_window(ui), "控制台窗口没有开始等 AI 的页面动作（/api/drive/next）"
+        steps(ui, rec, console, page)
+    finally:
+        agent_on(ui, False)      # 关掉本机 AI 程序开关：同一个控制台里后面的用例要从“没打开”开始
+
+
+def steps(ui, rec, console, page):
     st = {}
 
     # ---------------------------------------------------------------- 单条路径：多元过程 + 控制图库的方法
