@@ -1,0 +1,109 @@
+{
+ "version": 1,
+ "recording": true,
+ "updated": "2026-12-30 23:13:46",
+ "params": [
+  {
+   "id": "i472a14edad",
+   "source": "我填写的",
+   "updated": "2026-12-30 23:13:39",
+   "key": "target_arl0_uni",
+   "value": 300.0
+  },
+  {
+   "id": "i240ffdfdcd",
+   "source": "我填写的",
+   "updated": "2026-12-30 23:13:39",
+   "key": "target_arl0_multi",
+   "value": 250.0
+  },
+  {
+   "id": "ia84d9bb5cc",
+   "source": "我填写的",
+   "updated": "2026-12-30 23:13:39",
+   "key": "shift_grid",
+   "value": {
+    "start": 0.0,
+    "stop": 2.0,
+    "step": 0.5
+   }
+  },
+  {
+   "id": "i6d4c5da8b0",
+   "source": "我填写的",
+   "updated": "2026-12-30 23:13:39",
+   "key": "replications",
+   "value": 1500
+  },
+  {
+   "id": "iffab76639e",
+   "source": "我填写的",
+   "updated": "2026-12-30 23:13:39",
+   "key": "seed_habit",
+   "value": {
+    "mode": "fixed",
+    "seed": 12345
+   }
+  }
+ ],
+ "scenarios": [
+  {
+   "id": "i91183010a6",
+   "source": "我填写的",
+   "updated": "2026-12-30 23:13:40",
+   "title": "G4 场景：AR(1) φ=0.5",
+   "note": "改过的说明 G4",
+   "settings": {
+    "process": {
+     "model": "iid",
+     "phi": 0.5,
+     "noise": "normal",
+     "df": 5,
+     "gamma_shape": 2,
+     "lognorm_sigma": 0.5,
+     "dim": 1,
+     "corr": 0.5,
+     "corr_type": "equi",
+     "shift_dir": "first"
+    },
+    "fault": {
+     "type": "mean_shift",
+     "tau": 100,
+     "drift_period": 50
+    },
+    "seed": 20261212
+   }
+  }
+ ],
+ "custom_stats": [],
+ "style": [
+  {
+   "id": "ie899e30b14",
+   "source": "我填写的",
+   "updated": "2026-12-30 23:13:41",
+   "kind": "note",
+   "text": "解读先写一句结论，再列依据（G4）。"
+  },
+  {
+   "id": "i8ca8b54153",
+   "source": "我填写的",
+   "updated": "2026-12-30 23:13:41",
+   "kind": "term",
+   "from": "失控信号",
+   "to": "报警G4"
+  }
+ ],
+ "edits": [],
+ "sequences": [
+  {
+   "id": "if45cb12471",
+   "source": "自动记录的",
+   "updated": "2026-12-30 23:13:43",
+   "from": "cc",
+   "to": "data",
+   "count": 4
+  }
+ ],
+ "exported": "2026-12-30 23:13:47",
+ "kind": "spc-lab-research-profile"
+}
