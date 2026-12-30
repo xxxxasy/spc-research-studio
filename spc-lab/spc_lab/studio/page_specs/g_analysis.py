@@ -360,7 +360,7 @@ def _test_extra(args, full, used, warns):
         return
     cols = full.get("columns")
     if cols is not None and not isinstance(cols, list):
-        raise PageInputError("columns 须为列名列表")
+        raise PageInputError("“各组所在的列”须为列名的列表，这一步没有运行")
     if t in TWO_GROUP + MULTI:
         if full.get("by"):
             if full.get("column2") or cols:

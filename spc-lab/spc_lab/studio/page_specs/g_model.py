@@ -485,7 +485,7 @@ def _nntrain_extra(args, full, used, warns):
             cols = [cols]
         if cols is not None:
             if not isinstance(cols, list) or not all(isinstance(c, str) for c in cols):
-                raise PD.PageInputError("columns 须为列名的列表，这一步没有运行")
+                raise PD.PageInputError("变量列须为列名的列表，这一步没有运行")
             from ..store import STORE
             try:
                 ds = STORE.get(full.get("dataset")) if full.get("dataset") else None

@@ -85,22 +85,32 @@ def test_ai_multistep_flow_steps_usage_and_stop(ui, flowai):
              "用参考数据统一校准到 ARL₀ = 200 比较，解释第一次报警，最后写报告草稿")
     expect(log.locator(".bubble.ai")).to_have_count(nb + 1, timeout=10000)
     b = log.locator(".bubble.ai").last
-    expect(b).not_to_have_text(re.compile("正在思考和计算"), timeout=180000)
+    # 在页面上做的步骤要切页、填表、点运行，比后台算多花一些时间
+    expect(b).not_to_have_text(re.compile("正在思考和计算"), timeout=600000)
     ui.shot("完整流程-回答")
     txt = b.inner_text()
     ui.check("流程做完了" in txt, f"回答里没有模拟模型的结束语：{txt[:300]}")
     ui.check("继续" not in txt.split("调用了")[0], f"没到上限，回答里却提示“继续”：{txt[:300]}")
     sent = flowai.chats()[n0:]
     ui.check(len(sent) == len(FLOW) + 1, f"模拟服务应收到 {len(FLOW) + 1} 次请求（10 步 + 作答），实际 {len(sent)}")
-    # 步骤列表：10 行，顺序和标题对得上，每步“已算完”
+    # 步骤列表：页面工具（因果模拟 ×2、数据体检、多图对比、可解释报警、报告草稿）一步一行（.pageline，做不了的写明在后台算），
+    # 其余 4 步（加载工具组、因果模板、网络模板、查看控制图库）照旧列输入和结果；合起来 10 步
+    page_titles = ["因果模拟", "因果模拟", "数据体检", "多图对比", "可解释报警", "报告草稿"]
+    other_titles = [t for t in TITLES if t not in page_titles]
+    plines = b.locator(".pagesteps .pageline")
+    ui.check(plines.count() == len(page_titles), f"页面上做的步骤应有 {len(page_titles)} 行，实际 {plines.count()}")
+    pl_txt = [x.strip() for x in plines.all_inner_texts()]
+    ui.check(all(x.startswith("✓") for x in pl_txt), f"有没做成的页面步骤：{pl_txt}")
+    ui.check("因果数据集" in pl_txt[0] and "E2E-feat2-链式评价" in pl_txt[0], f"第一步页面行：{pl_txt[:1]}")
+    ui.check("后台算" in pl_txt[-1], f"报告草稿页面上做不了，应写明在后台算：{pl_txt[-1:]}")
     head = b.locator(".stepshead").inner_text() if b.locator(".stepshead").count() else ""
-    ui.check(head.startswith(f"调用了 {len(FLOW)} 次控制台功能"), f"步骤列表的标题是“{head}”")
-    rows = _step_rows(b)
-    ui.check([r[1] for r in rows] == TITLES, f"步骤标题：{[r[1] for r in rows]}，应为 {TITLES}")
-    ui.check([r[0] for r in rows] == [str(i + 1) for i in range(len(TITLES))], f"步骤编号：{[r[0] for r in rows]}")
+    ui.check(head.startswith(f"调用了 {len(other_titles)} 次控制台功能"), f"步骤列表的标题是“{head}”")
+    rows = b.locator(".steps > details.step").evaluate_all(
+        "ds => ds.map(d => [...d.querySelector('summary').children].map(c => c.textContent.trim()))")
+    ui.check([r[1] for r in rows] == other_titles, f"步骤标题：{[r[1] for r in rows]}，应为 {other_titles}")
     ui.check(all(r[2] == "已算完" for r in rows), f"有没算完的步骤：{[r for r in rows if r[2] != '已算完']}")
-    # 点开“多图对比”这一步：输入里是开放给 AI 的设置，结果里确实按它们算了
-    det = b.locator("details").nth(7)
+    # 点开“多图对比”这一步的技术细节：输入里是开放给 AI 的设置，结果里确实按它们算了
+    det = plines.nth(3).locator("details")
     det.locator("summary").click()
     pres = det.locator("pre").all_inner_texts()
     ui.check(len(pres) == 2, f"“多图对比”一步点开后应有输入和结果两段，实际 {len(pres)}")
@@ -109,14 +119,13 @@ def test_ai_multistep_flow_steps_usage_and_stop(ui, flowai):
         out = pres[1]
         ui.check(inp.get("calibration") == "reference" and inp.get("block") == 5 and inp.get("loc_method") == "marginal"
                  and (inp.get("drift") or {}).get("time_constant") == 200, f"多图对比的输入：{pres[0][:400]}")
-        # 结果在网页上重新排版成缩进的 JSON（5.0 显示为 5），超过 6000 字截断：只看前面的校准说明
         ui.check(bool(re.search(r'"calibration":\s*"reference"', out)) and bool(re.search(r'"block":\s*5(\.0)?[,\s]', out))
                  and "平均块长 5" in out and "时间常数 200 个点" in out,
                  f"多图对比的结果里没写明参考数据校准 / 块长 5 / 时间常数 200：{out[:600]}")
-        # 后一步用的是前一步的结果：比较用的数据集 id = 第 3 步造出来的数据集
-        ids = re.findall(r'"dataset":\s*\{\s*"id":\s*"(d\d+)"', b.locator("details").nth(2).evaluate(
+        # 后一步用的是前一步的结果：比较用的数据集 id = 第一次因果模拟造出来的数据集
+        ids = re.findall(r'"id":\s*"(d\d+)"', plines.nth(0).locator("details").evaluate(
             "d => d.querySelectorAll('pre')[1] ? d.querySelectorAll('pre')[1].textContent : ''"))
-        ui.check(bool(ids) and inp.get("dataset") == ids[0], f"比较用的数据集 {inp.get('dataset')}，第 3 步造的是 {ids}")
+        ui.check(bool(ids) and inp.get("dataset") == ids[0], f"比较用的数据集 {inp.get('dataset')}，第一次因果模拟造的是 {ids}")
     det.locator("summary").click()
     ui.shot("完整流程-步骤")
     # 新数据集真的生成了（服务端的数据集列表）

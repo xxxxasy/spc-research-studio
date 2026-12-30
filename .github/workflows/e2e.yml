@@ -37,8 +37,8 @@ jobs:
           - { name: g2, sel: "-k test_g2_" }
           - { name: g3, sel: "-k test_g3_" }
           - { name: g4, sel: "-k test_g4_" }
-          - { name: drive1, sel: "-k 'test_drive_sim or test_drive_cmp or test_drive_model or test_drive_explain'" }
-          - { name: drive2, sel: "-k 'test_drive_analysis or test_drive_msa or test_drive_data or test_drive_cc'" }
+          - { name: drive1, sel: "tests_e2e/test_drive_sim.py tests_e2e/test_drive_cmp.py tests_e2e/test_drive_model.py tests_e2e/test_drive_explain.py" }
+          - { name: drive2, sel: "tests_e2e/test_drive_analysis.py tests_e2e/test_drive_msa.py tests_e2e/test_drive_data.py tests_e2e/test_drive_cc.py" }
           - { name: feat1, sel: "-k feat1" }
           - { name: feat2, sel: "-k feat2" }
           - { name: feat3, sel: "-k test_feat3_" }
