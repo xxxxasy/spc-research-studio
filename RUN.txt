@@ -1,0 +1,5 @@
+run 232 (id 52643212733)
+sha cceb0019bc31482c1468c37c71ca35908b591cd2
+ref claude/acceptance-drive-cmp
+event push
+pytest exit 1

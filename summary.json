@@ -1,0 +1,86 @@
+{
+ "meta": {
+  "run_number": "232",
+  "run_id": "52643212733",
+  "sha": "cceb0019bc31482c1468c37c71ca35908b591cd2",
+  "ref": "claude/acceptance-drive-cmp",
+  "finished": "2026-12-30 00:10:59 UTC",
+  "totals": {
+   "通过": 0,
+   "有问题": 1,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   },
+   {
+    "kind": "http",
+    "pattern": "请求失败 POST \\S+/api/drive/next net::ERR_",
+    "reason": "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "Failed to load resource: net::ERR_\\w+ @ \\S+/api/drive/next",
+    "reason": "同上，控制台里的那条"
+   },
+   {
+    "kind": "http",
+    "pattern": "403 POST \\S+/api/drive/next \\{\\\"error\\\": \\\"页面已过期，请刷新后再试\\\", \\\"csrf\\\": true\\}",
+    "reason": "换会话那一刻的等待请求被拒一次（自动重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "status of 403 \\(Forbidden\\) @ \\S+/api/drive/next",
+    "reason": "同上，控制台里的那条"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_drive_cmp.py::test_drive_cmp",
+   "title": "",
+   "status": "有问题",
+   "duration_s": 22.94,
+   "errors": [
+    "[teardown] 检查没通过：\n  - CUSUM 统计设计：结果 h = 7.3103，页面表里显示的不是这个值（h 只显示到 7.310？）"
+   ],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:52715/favicon.ico:0",
+     "url": "http://127.0.0.1:52715/"
+    }
+   ],
+   "screenshots": [
+    "test_drive_cmp--01-AI操作_cmp_1.png",
+    "test_drive_cmp--02-AI操作_cmp_2-有问题.png",
+    "test_drive_cmp--03-AI操作_cmp_3.png",
+    "test_drive_cmp--04-AI操作_cmp_4.png",
+    "test_drive_cmp--05-AI操作_cmp_5.png",
+    "test_drive_cmp--06-AI操作_cmp_6.png",
+    "test_drive_cmp--07-AI操作_cmp_7.png",
+    "test_drive_cmp--08-AI操作_cmp_8.png",
+    "test_drive_cmp--09-AI操作_cmp_9.png",
+    "test_drive_cmp--10-AI操作_cmp_10.png",
+    "test_drive_cmp--11-AI操作_cmp_11.png",
+    "test_drive_cmp--12-AI操作_cmp_12.png",
+    "test_drive_cmp--13-AI操作_cmp_13.png",
+    "test_drive_cmp--14-结束.png"
+   ],
+   "checks": [
+    "CUSUM 统计设计：结果 h = 7.3103，页面表里显示的不是这个值（h 只显示到 7.310？）"
+   ],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
