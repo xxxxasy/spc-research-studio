@@ -3,6 +3,11 @@
 // {0}、{1} 是运行时填进去的值。整句对得上就整句换；拼起来的句子（前后还接别的文字）按段换，
 // 只有全部换成了英文才采用，免得半中半英。i18n.js 的 trOnce 在自己的表查不到时来问这里。
 const I18N_MORE = [
+  ["单侧上", "Upper one-sided"],
+  ["单侧下", "Lower one-sided"],
+  ["按各变量边缘分布", "Marginal"],
+  ["SPE（Q）统计量", "SPE (Q) statistic"],
+  ["两者取大", "Larger of the two"],
   ["“我的偏好”超过 {0} KB 的上限，请先删掉一些条目（例如很长的解读或场景）", "My preferences exceed the {0} KB limit; delete some entries first (e.g. very long interpretations or scenarios)"],
   ["不用导入数据，设好过程、故障和控制图，就能看一条模拟数据、比较各图发现故障的速度；这些设置三个仿真页共用，填一次就行。", "No data needed: set the process, fault and charts, look at one simulated series and compare how fast each chart finds the fault. The three simulation pages share these settings, so enter them once."],
   ["先把几张控制图校准到同一个 ARL₀，再比较它们发现大小不同的偏移各有多快；过程、故障和控制图设置三个仿真页共用，填一次就行。", "Calibrates several charts to the same ARL₀, then compares how fast they detect shifts of different sizes. The three simulation pages share the process, fault and chart settings, so enter them once."],

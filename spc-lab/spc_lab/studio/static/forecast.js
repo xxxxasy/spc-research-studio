@@ -150,7 +150,9 @@ function fcRequest() {
   }
   if (m === "holt_winters") {
     req.trend_hw = $("fcHwTrend").value === "1"; req.seasonal = $("fcSeasonal").value;
+    // 季节周期空着时不加季节项（输入框旁就是这么写的）；以前照样带着“加法季节”发出去，除了月度示例都会报“请填写季节周期”
     if (req.seasonal !== "none" && $("fcPeriod").value) req.period = +$("fcPeriod").value;
+    else req.seasonal = "none";
     ["alpha", "beta", "gamma"].forEach(k => { const v = $("fc_" + k).value; if (v !== "") req[k] = +v; });
   }
   return req;

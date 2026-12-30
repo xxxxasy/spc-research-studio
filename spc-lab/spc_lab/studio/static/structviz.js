@@ -898,8 +898,9 @@ svg .sv-hot:hover{opacity:.7}
       inputs[p.key] = w.input; pbox.append(w);
     });
     if (s.params.length) main.append(el("h4", { style: "margin:var(--sp3) 0 0" }, "结构参数"), pbox);
-    if (inputs.template) inputs.template.addEventListener("change", () => { if (fin.root) fin.root.innerHTML = ""; });
+    // 只有真的没有参数时才说“没有需要调的参数”（以前跟在“有没有模板”后面，等相关多元正态这类有 p、ρ 的结构也这么写）
     else main.append(el("p", { class: "small" }, "这个结构没有需要调的参数（系数固定为示意值）。"));
+    if (inputs.template) inputs.template.addEventListener("change", () => { if (fin.root) fin.root.innerHTML = ""; });
     // 故障
     main.append(el("h4", { style: "margin:var(--sp3) 0 0" }, "故障"));
     const types = ["none", ...s.faults];

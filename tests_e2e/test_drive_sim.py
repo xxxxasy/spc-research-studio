@@ -75,6 +75,10 @@ def steps(ui, rec, console, page):
         rows = chart_rows(ui)
         ui.check(len(rows) == 1 and rows[0].get("method") == "mewma" and abs(rows[0]["params"]["lam"] - 0.2) < 1e-9
                  and rows[0]["params"]["limits"] == "steady", f"控制图一栏不对：{rows}")
+        # 控制图库方法的下拉框显示中文名，不再直接显示 steady / time（12-30 修复）
+        opts = page.evaluate("() => [...document.querySelectorAll('#charts select option')].map(o => [o.value, o.textContent.trim()])")
+        lim = {v: t for v, t in opts if v in ("steady", "time")}
+        ui.check(lim.get("steady") == "稳态限" and lim.get("time") == "时变限", f"控制限下拉框应显示“稳态限 / 时变限”：{opts}")
         ui.check(page.locator("#pathOut svg").count() >= 2, "页面上没有画出图")
         res = page.evaluate("() => lastPath && { dim: lastPath.dim, target: lastPath.target_arl0, charts: lastPath.charts.map(c => ({ name: c.display || c.name, fa: c.first_alarm })) }")
         ui.check(res and res["dim"] == 3 and res["target"] == 200, f"页面结果不是 3 维、目标 200：{res}")

@@ -12,6 +12,7 @@ import re
 
 from drive_lib import agent_on, drive, result_json, val, visible_tab
 from g4_lib import api, rec  # noqa: F401 —— 夹具
+from helpers import click, fill, reveal
 
 P = "AI 操作页面（质量控制图 / 预测 / 可解释报警）"
 
@@ -216,15 +217,28 @@ def steps(ui, rec, console):
 
     def s9():
         before = page.evaluate("() => { window.__fcMark = document.getElementById('fcOut').firstElementChild; return true; }")
-        r = drive(ui, console, "forecast", {"dataset": monthly, "column": "output", "model": "holt_winters"})
+        r = drive(ui, console, "forecast", {"dataset": monthly, "column": "output", "model": "holt_winters", "seasonal": "add"})
         ui.check(before and not r["ok"] and "period" in r["text"] and "没有运行" in r["text"], f"加法季节没有周期应不运行：{r['text'][:300]}")
         ui.check(page.evaluate("() => window.__fcMark === document.getElementById('fcOut').firstElementChild"), "没法算时预测页不应重算")
+        # 不说季节、也不给周期：按页面说明不加季节项，照常算出来（以前页面默认设置除了月度示例都报错）
+        r0 = drive(ui, console, "forecast", {"dataset": monthly, "column": "output", "model": "holt_winters"})
+        ui.check(r0["ok"] and "不加季节项" in r0["text"], f"不给周期时应不加季节项照常算：{r0['text'][:300]}")
+        ui.check(val(ui, "#fcSeasonal") == "none" and page.locator("#fcOut table").count() > 0, "预测页应选“无季节”并算出预测表")
+        # 用户自己在页面上：默认“加法季节”、周期清空，点“计算”也能算出来
+        reveal(page.locator("#fcSeasonal"))
+        page.locator("#fcSeasonal").select_option("add")
+        fill(page.locator("#fcPeriod"), "")
+        page.evaluate("() => { window.__fcMark2 = document.getElementById('fcOut').firstElementChild; }")
+        click(page.locator("#fcRun"))
+        page.wait_for_function("() => window.__fcMark2 !== document.getElementById('fcOut').firstElementChild", timeout=60000)
+        ui.check(not page.locator("#fcMsg.err").count() and page.locator("#fcOut table").count() > 0,
+                 f"页面默认设置、周期空着点“计算”应能算：{page.locator('#fcMsg').inner_text()[:200]}")
         r2 = drive(ui, console, "forecast", {"dataset": monthly, "column": "output", "model": "arima", "p": 4})
         ui.check("没有在页面上运行" in r2["text"] and "只到 3" in r2["text"], f"p = 4 页面下拉框没有，应写明原因：{r2['text'][:300]}")
         ui.check(val(ui, "#fcP") == "auto", "页面上填不了的设置不应改动页面")
         return r["text"].split("\n")[0] + "｜" + r2["text"].split("\n")[0]
-    rec.step(["AI操作-cc-9"], P, "让 AI 用 Holt-Winters 预测但不给周期；再让它用 ARIMA p = 4",
-             "前者说明页面默认是加法季节、要给周期，没有运行；后者说明页面 p 下拉框只到 3（本机 AI 程序这一步不在页面上算）", s9)
+    rec.step(["AI操作-cc-9"], P, "让 AI 用加法季节 Holt-Winters 但不给周期；不说季节也不给周期；用户自己周期空着点计算；再让 AI 用 ARIMA p = 4",
+             "第一次说明要给周期、没有运行；第二次和第三次按页面说明不加季节项照常算出；最后说明页面 p 下拉框只到 3（本机 AI 程序这一步不在页面上算）", s9)
 
     # ---------------------------------------------------------------- 10. 可解释报警（含超出常用范围的提醒）
     def s10():

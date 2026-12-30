@@ -147,7 +147,8 @@ def capability(req: Dict[str, Any]) -> Dict[str, Any]:
         groups = _labels(ds, sub["column"])
         groups = [float("nan") if g is None else g for g in groups]
     elif sub.get("size"):
-        size = _num(sub, "size", 1, 1, 1000, int, label="子组大小")
+        # 子组大小至少 2：填 1 时以前把整列当成一个子组，组内 σ 算成整体 σ 还标成“合并标准差”（单值数据请选“单值”）
+        size = _num(sub, "size", 2, 2, 1000, int, label="子组大小（单值数据请选“单值”）")
     within = req.get("within", "auto")
     if within not in ("auto", "pooled", "rbar", "sbar", "mr", "median_mr"):
         raise InputError("组内标准差方法无效")

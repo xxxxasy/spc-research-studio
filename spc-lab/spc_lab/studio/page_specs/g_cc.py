@@ -142,9 +142,15 @@ def _fc_extra(a: Dict[str, Any], full: Dict[str, Any], used: List[Dict[str, Any]
     if m == "holt_winters" and full.get("trend_hw") is not None and not isinstance(full["trend_hw"], bool):
         raise PD.PageInputError("trend_hw 须为 true（有趋势）或 false（无趋势）")
     if m == "holt_winters" and full.get("seasonal", "none") != "none" and full.get("period") is None:
-        how = "页面默认是加法季节，" if a.get("seasonal") is None else ""
-        raise PD.PageInputError(f"{how}有季节项时要给季节周期 period（例如月度数据填 12），或说不要季节（seasonal=none）；"
-                                "这一步没有运行")
+        if a.get("seasonal") is None:
+            # 页面默认选着“加法季节”，但周期空着时页面按输入框旁的说明不加季节项（和用户在页面上直接点“计算”一样）
+            full["seasonal"] = "none"
+            for u in used:
+                if u["name"] == "seasonal":
+                    u["value"], u["text"] = "none", "无季节（没给季节周期，按页面说明不加季节项）"
+        else:
+            raise PD.PageInputError("有季节项时要给季节周期 period（例如月度数据填 12），或说不要季节（seasonal=none）；"
+                                    "这一步没有运行")
     if m == "regression" and a.get("period") is None:
         pass   # 页面上季节周期空着就不加季节项
     if isinstance(full.get("rules"), list):

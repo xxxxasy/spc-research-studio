@@ -18,9 +18,13 @@ def forecast(r: Dict[str, Any]) -> Dict[str, Any]:
     lb = r.get("ljung_box") or {}
     mape, lbp = m.get("mape"), lb.get("p")
     rc = r.get("residual_chart") or {}
-    panel = (rc.get("panels") or [{}])[0] if rc else {}
-    nflag = panel.get("n_flagged") or 0
-    first = panel.get("first_flag")
+    # 所有面板都算（单值图和移动极差图）：以前只看第一个面板，移动极差图上的报警被说成“没有报警”
+    panels = (rc.get("panels") or []) if rc else []
+    nflag = sum(int(p.get("n_flagged") or 0) for p in panels)
+    firsts = [p.get("first_flag") for p in panels if int(p.get("n_flagged") or 0) and p.get("first_flag") is not None]
+    first = min(firsts) if firsts else None
+    per_zh = "、".join(f"{p.get('zh') or p.get('key')}图 {int(p.get('n_flagged') or 0)} 个" for p in panels if int(p.get("n_flagged") or 0))
+    per_en = ", ".join(f"{int(p.get('n_flagged') or 0)} on the {p.get('en') or p.get('key')} chart" for p in panels if int(p.get("n_flagged") or 0))
 
     white = lbp is None or lbp >= ALPHA_DEFAULT
     good_fit = mape is not None and mape < 10
@@ -137,8 +141,8 @@ def forecast(r: Dict[str, Any]) -> Dict[str, Any]:
             b.add("next", "可提高 ARIMA 阶数、加季节项，或换一种模型再比较",
                   "Try higher ARIMA orders, add a seasonal term, or compare another model")
     if rc:
-        b.check(nflag == 0, "残差控制图没有报警" if nflag == 0 else f"残差控制图有 {nflag} 个报警点，第一个在第 {first} 点",
-                "No alarms on the residual chart" if nflag == 0 else f"{nflag} alarm(s) on the residual chart, first at point {first}")
+        b.check(nflag == 0, "残差控制图没有报警" if nflag == 0 else f"残差控制图有 {nflag} 个报警点（{per_zh}），第一个在第 {first} 点",
+                "No alarms on the residual chart" if nflag == 0 else f"{nflag} alarm(s) on the residual chart ({per_en}), first at point {first}")
         if nflag:
             b.add("next", "去现场核对报警点对应的时间，看是否有换料、换班、设备调整等特殊原因",
                   "Check what happened at the flagged times (material change, shift change, equipment adjustment, …)")

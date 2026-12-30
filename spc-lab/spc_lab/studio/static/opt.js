@@ -139,8 +139,9 @@ function renderOpt(r, out) {
   out.append(insightBlock(r.interpretation, "optimize", r));
 
   const names = r.names;
-  // 参数按计算用的精度原样显示（审计第 14 条）：n 整数、h 3 位小数、其余 4 位小数；ARL、费用由这组参数重算
-  const pv = (n, v) => v === null || v === undefined ? "—" : (n === "n" ? String(v) : v.toFixed(n === "h" ? 3 : 4));
+  // 参数按计算用的精度原样显示（审计第 14 条）：n 整数；经济设计的抽样间隔 h 3 位小数；其余 4 位小数（统计设计里 CUSUM 的
+  // 决策区间也叫 h，按 4 位小数显示）；ARL、费用由这组参数重算
+  const pv = (n, v) => v === null || v === undefined ? "—" : (n === "n" ? String(v) : v.toFixed(econ && n === "h" ? 3 : 4));
   const eqv = r.equivalence || {};
   const gap = rw => !rw.x || !rw.feasible ? "—" : (rw.rel_gap === 0 || rw.rel_gap === undefined ? (rw.equivalent ? "最优" : "—")
     : `${fmt(100 * rw.rel_gap, 3)}%${rw.equivalent ? "（等价）" : rw.practically_equivalent ? "（接近）" : ""}`);

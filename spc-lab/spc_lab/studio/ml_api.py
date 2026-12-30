@@ -308,8 +308,10 @@ def ml_monitor(req: Dict[str, Any]) -> Dict[str, Any]:
     except ValueError:
         sup = None
     if spread:
+        cz = spread.get("censored_at")
+        qt = lambda v: (f"≥ {cz:.0f}" if cz and v >= cz else f"{v:.0f}")   # noqa: E731 —— 截在 H 步的写成“≥ H”
         msg = (f"标称 ARL₀ = {target:g} 只在保留样本的异常分分布代表真实在控分布时成立。外层自助（重抽保留样本 {spread['n_boot']} 次）"
-               f"给出同一个 h 下 ARL₀ 的 10%–90% 范围约 {spread['q10']:.0f}–{spread['q90']:.0f}（中位数 {spread['q50']:.0f}），"
+               f"给出同一个 h 下 ARL₀ 的 10%–90% 范围约 {qt(spread['q10'])} 到 {qt(spread['q90'])}（中位数 {qt(spread['q50'])}），"
                f"{100 * spread['frac_below_half']:.0f}% 的重抽低于目标的一半。重抽抽不到样本外更远的右尾，真实范围通常更宽；"
                f"保留样本建议至少约 10 倍目标 ARL₀（这里是 {hold.size} 个）。")
         notes.append(msg)

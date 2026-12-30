@@ -16,6 +16,7 @@ import numpy as np
 
 import g3_ref as R
 from conftest import OUT
+from playwright.sync_api import expect
 from drive_lib import agent_on, drive, result_json, val, visible_tab
 from g3_data import _write
 from g3_ui import import_csv
@@ -225,6 +226,12 @@ def test_drive_analysis(ui, rec, console):
             ui.check(val(ui, "#anTest") == test, f"“检验”应选 {test}，实际 {val(ui, '#anTest')}")
             got = fields(want)
             ui.check(got == want, f"页面上填的参数不对：{got}，应为 {want}")
+            if test == "prop_two":
+                # 用汇总数时请求里不再带藏起来的分组列，页面上“本结果”一行也不写没用到的分组列（12-30 修复）
+                rj = result_json(r["text"]) or {}
+                us = rj.get("used_settings") or {}
+                ui.check("by" not in us and "event" not in us, f"汇总数的双比例检验请求里还带着分组列或事件：{us}")
+                ui.check("分组 / 子组列" not in page.locator("#tab-analysis").inner_text(), "“本结果”一行还写着没用到的分组列")
             if test == "welch_anova":
                 cols = page.evaluate("() => [...document.getElementById('anCols').selectedOptions].map(o => o.value)")
                 ui.check(sorted(cols) == ["x", "y"], f"“各组所在的列”应选 x、y，实际 {cols}")
@@ -282,6 +289,9 @@ def test_drive_analysis(ui, rec, console):
         ui.check(got == want, f"页面上填的参数不对：{got}，应为 {want}")
         nfig = page.locator("#anOut .sixpack .figure").count()
         ui.check(nfig == 6, f"六合图应有 6 张图，实际 {nfig}")
+        # 六合图只用置信水平：不再显示改了没作用的“置信区间（双侧 / 单侧下限）”下拉框（12-30 修复）
+        ui.check(page.evaluate("() => document.getElementById('anCapBoundBox').classList.contains('hidden')"),
+                 "六合图不该显示“置信区间”下拉框（请求里不带这个设置）")
         rw = row(ui, "Cpk / Ppk")
         line = r["line"]
         ui.check(rw is not None and f"Cpk = {rw[1]}" in line and f"Ppk = {rw[2]}" in line, f"那句话里的 Cpk / Ppk 和页面（{rw}）不一致：{line}")
@@ -293,6 +303,18 @@ def test_drive_analysis(ui, rec, console):
         return line
     rec.step(["AI操作-analysis-20"], P, "AI 画 x 列的能力六合图（LSL 18.8、USL 21.2、目标 20、每 5 行一个子组）",
              "选“能力六合图”，照填；页面出 6 张图和指数表；Cpk / Ppk、超限点数和页面一致", s20)
+
+    def s20b():
+        # 用户自己把子组大小改成 1 再点“计算”：以前把整列当成一个子组，组内 σ 算成整体 σ；现在说明要选“单值”（12-30 修复）
+        fill(page.locator("#anSubSize"), "1")
+        click(page.locator("#anRun"))
+        expect(page.locator("#anMsg")).to_contain_text("单值", timeout=30000)
+        ui.check(page.locator("#anMsg.err").count() == 1, f"子组大小 1 应报错：{page.locator('#anMsg').inner_text()}")
+        msg = page.locator("#anMsg").inner_text()
+        fill(page.locator("#anSubSize"), "5")
+        return msg
+    rec.step(["AI操作-analysis-20b"], P, "用户把六合图的子组大小改成 1 再点“计算”", "报错说明子组大小至少 2、单值数据请选“单值”，不出结果", s20b,
+             expect_err=r"400 .*?/api/stats/sixpack")
 
     # ---------------------------------------------------------------- 21. 容差区间
     def s21():

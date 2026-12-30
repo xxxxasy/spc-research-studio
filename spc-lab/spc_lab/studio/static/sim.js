@@ -1,4 +1,16 @@
 "use strict";
+// 控制图库方法下拉框选项的中文名（选项值照旧是程序里的写法，例如 steady / time；以前下拉框直接显示这些内部值）
+const CHOICE_NAMES = {
+  steady: ["稳态限", "Steady-state limits"], time: ["时变限", "Time-varying limits"],
+  upper: ["单侧上", "Upper one-sided"], lower: ["单侧下", "Lower one-sided"], two: ["双侧", "Two-sided"],
+  uniform: ["均匀", "Uniform"], marginal: ["按各变量边缘分布", "Marginal"],
+  t2: ["T² 统计量", "T² statistic"], spe: ["SPE（Q）统计量", "SPE (Q) statistic"], max: ["两者取大", "Larger of the two"],
+  tanh: ["tanh", "tanh"], relu: ["ReLU", "ReLU"],
+};
+function choiceName(c) {
+  const n = CHOICE_NAMES[c]; if (!n) return c;
+  return (typeof LANG !== "undefined" && LANG === "en") ? n[1] : n[0];
+}
 // 模拟页：过程、故障、控制图设置，单条路径演示与蒙特卡洛 ARL 比较
 const SIZES = { fast: [2000, 2000, 1000], std: [5000, 5000, 3000], fine: [20000, 20000, 10000] };
 let PRESETS = [], lastPath = null;
@@ -15,7 +27,7 @@ function paramInput(p, value) {
     inp = el("input", { type: "checkbox", style: "width:auto" }); inp.checked = value ?? p.default;
     inp.get = () => inp.checked;
   } else if (p.kind === "choice") {
-    inp = el("select"); p.choices.forEach(c => inp.append(el("option", { value: c }, c)));
+    inp = el("select"); p.choices.forEach(c => inp.append(el("option", { value: c }, choiceName(c))));
     inp.value = value ?? p.default; inp.get = () => inp.value;
   } else if (p.kind === "text") {   // 文本参数（如神经网络结构 JSON），原样传给服务器
     inp = el("input", { type: "text", value: value ?? p.default ?? "", style: "width:9em" });

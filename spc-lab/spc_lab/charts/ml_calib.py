@@ -200,7 +200,9 @@ def arl0_spread(scores, lam: float, z0: float, h: float, target: float, n_boot: 
         b = silverman_bw(sb)
         if lam >= 1.0 and block <= 1.0:
             pe = float(np.mean(_sf((h - sb) / b))) if b > 0 else float(np.mean(sb > h))
-            vals[i] = 1.0 / pe if pe > 0 else np.inf
+            # 重抽样本恰好没抽到最大的几个异常分时，h 落在核密度高斯尾的很远处，1/pe 可以大到 10¹⁷，
+            # 这只是核函数外推的数值，不是能信的 ARL₀；和 λ < 1 的路径一样截在 H 步（报告为“≥ H”）
+            vals[i] = min(1.0 / pe, float(H)) if pe > 0 else float(H)
         else:
             rec = ewma_records(sb, lam, z0, int(n_paths), H, rng, b, block)
             vals[i] = rec.arl(h)                       # 截断在 H 步：是下界
@@ -211,7 +213,7 @@ def arl0_spread(scores, lam: float, z0: float, h: float, target: float, n_boot: 
     q = np.quantile(v, [0.1, 0.5, 0.9])
     return {"n_boot": int(v.size), "q10": float(q[0]), "q50": float(q[1]), "q90": float(q[2]),
             "frac_below_half": float(np.mean(v < 0.5 * target)), "frac_below_target": float(np.mean(v < target)),
-            "censored_at": H if lam < 1.0 or block > 1 else None,
+            "censored_at": H,
             "method": "外层自助（重抽保留样本，同一个 h 下重算 ARL₀）"}
 
 

@@ -283,8 +283,12 @@ class Forecast(unittest.TestCase):
         self.assertEqual(r["params"]["trend"], "linear")
         r = PD.resolve("forecast", {"dataset": "d1", "column": "y", "model": "arima", "p": 1, "d": "1"})
         self.assertEqual((r["params"]["p"], r["params"]["d"]), ("1", "1"))
-        with self.assertRaises(PD.PageInputError) as c:     # 页面默认加法季节，没给周期：没法算
-            PD.resolve("forecast", {"dataset": "d1", "column": "y", "model": "holt_winters"})
+        # 页面默认选着加法季节，没给周期时按页面说明不加季节项（以前页面照样发“加法季节”，任何数据都报错），并写明
+        r = PD.resolve("forecast", {"dataset": "d1", "column": "y", "model": "holt_winters"})
+        self.assertEqual(r["params"]["seasonal"], "none")
+        self.assertIn("不加季节项", PD.defaults_text(r["defaults_used"]))
+        with self.assertRaises(PD.PageInputError) as c:     # 明说要加法季节却没给周期：没法算
+            PD.resolve("forecast", {"dataset": "d1", "column": "y", "model": "holt_winters", "seasonal": "add"})
         self.assertIn("period", str(c.exception))
         for bad in ({"model": "arima", "p": 6}, {"model": "arima", "d": 3}, {"model": "arima", "q": 1.5}, {"h": 300},
                     {"level": 0.3}, {"model": "zz"}, {"model": "holt_winters", "seasonal": "none", "alpha": 1.2},

@@ -35,6 +35,7 @@ function syncAnalysisForm() {
   show("anWithinBox", kind === "capability" || kind === "sixpack");
   show("anTransformRow", kind === "capability");
   show("anCapCiRow", kind === "capability" || kind === "sixpack");
+  show("anCapBoundBox", kind === "capability");   // 六合图只用置信水平，不分双侧 / 单侧下限（以前也显示这个框，改了没作用）
   show("anDistBox", kind === "nonnormal");
   show("anTolBox", kind === "tolerance");
   show("anSumBox", kind === "test" && !!f.prop);
@@ -129,12 +130,13 @@ function analysisRequest() {
     req.summary = test === "prop_one" ? { k: numReq("anK1"), n: numReq("anN1") }
       : { k1: numReq("anK1"), n1: numReq("anN1"), k2: numReq("anK2"), n2: numReq("anN2") };
   }
-  if (f.col2 || f.paired || f.optPaired) {
+  // 比例检验用汇总数时不带藏起来的分组列、第 2 列、事件（以前照样带着，“本结果”一行写着没用到的分组列）
+  if (!req.summary && (f.col2 || f.paired || f.optPaired)) {
     if ($("anLayout").value === "by" && !f.paired && !f.optPaired) req.by = $("anBy").value;
     else if (f.multi) req.columns = [...$("anCols").selectedOptions].map(o => o.value);
     else if ($("anCol2").value) req.column2 = $("anCol2").value;
   }
-  if (f.prop) { req.event = $("anEvent").value; req.method = $("anMethod").value; }
+  if (f.prop) { if (!req.summary) req.event = $("anEvent").value; req.method = $("anMethod").value; }
   sameColumnGuard(test, f, req);
   if (f.eq) req.equal_var = $("anEq").value === "1";
   const h0Key = { t_one: "mu0", t_two: "diff0", t_paired: "diff0", prop_one: "p0", var_one: "sigma0", sign: "m0", wilcoxon: "m0" }[test];

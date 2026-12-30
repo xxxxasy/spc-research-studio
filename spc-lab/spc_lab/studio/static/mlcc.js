@@ -14,7 +14,7 @@ function mlccParam(p) {
   wrap.append(el("label", { for: id }, pickLang(p, "label")));
   let inp;
   if (p.kind === "bool") { inp = el("input", { type: "checkbox", style: "width:auto" }); inp.checked = !!p.default; inp.get = () => inp.checked; }
-  else if (p.kind === "choice") { inp = el("select"); p.choices.forEach(c => inp.append(el("option", { value: c }, c))); inp.value = p.default; inp.get = () => inp.value; }
+  else if (p.kind === "choice") { inp = el("select"); p.choices.forEach(c => inp.append(el("option", { value: c }, typeof choiceName === "function" ? choiceName(c) : c))); inp.value = p.default; inp.get = () => inp.value; }
   else if (p.kind === "text") { inp = el("input", { type: "text", value: p.default ?? "" }); inp.get = () => inp.value; }   // 如神经网络结构 JSON
   else {
     const a = { type: "number", value: p.default, step: p.kind === "int" ? "1" : "any" };
@@ -313,7 +313,8 @@ function mlccRender(r, out) {
       ? ["目标 ARL₀ / 在控 ARL₀（核密度上尾法：解方程使 ARL₀ 等于目标）", `${fmt(r.target_arl0, 0)} / 按构造等于目标，未估计不确定性`]
       : ["目标 ARL₀ / 自助法估计的在控 ARL₀ ± 蒙特卡洛标准误（不含尾部模型与 h 选择的不确定性）", `${fmt(r.target_arl0, 0)} / ${fmt(cal.arl0, 1)} ± ${fmt(cal.mcse, 1)}`],
     ...(r.arl0_spread ? [["同一个 h 下 ARL₀ 的 10% / 50% / 90%（外层自助，重抽保留样本；抽不到样本外的尾部，真实范围通常更宽）",
-      `${fmt(r.arl0_spread.q10, 0)} / ${fmt(r.arl0_spread.q50, 0)} / ${fmt(r.arl0_spread.q90, 0)}`]] : []),
+      // 每次重抽最多算到 censored_at 步（再大的值是核密度外推的数字，不可信）：到顶的写“≥ 步数”
+      [r.arl0_spread.q10, r.arl0_spread.q50, r.arl0_spread.q90].map(v => (r.arl0_spread.censored_at && v >= r.arl0_spread.censored_at ? "≥ " : "") + fmt(v, 0)).join(" / ")]] : []),
     ["定控制限的方法", how], ["时间平滑 λ", fmt(r.lam, 3)],
     ["第二阶段首次报警（行）", r.first_alarm ? (r.rows ? r.rows[r.first_alarm - 1] : r.first_alarm) : "无"],
     ["第二阶段超限点数", r.n > r.phase1 ? `${r.alarms.length}（${fmt(100 * (r.alarm_rate_phase2 || 0), 2)}%）` : "—"],

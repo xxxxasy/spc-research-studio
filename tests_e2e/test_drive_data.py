@@ -268,6 +268,9 @@ def test_drive_data(ui, rec, console):
         want = {"sv_p_p": "4", "sv_p_rho": "0.5", "sv_n": "200", "sv_ftype": "drift", "sv_f_delta": "1", "sv_f_tau": "100",
                 "sv_f_drift_period": "50", "sv_f_vars": "2"}
         ui.check(got == want, f"结构页上填的参数不对：{got}，应为 {want}")
+        # 有 p、ρ 两个参数的结构不再写“这个结构没有需要调的参数”（12-30 修复）
+        tab_txt = page.evaluate("() => document.body.innerText")
+        ui.check("没有需要调的参数" not in tab_txt and "结构参数" in tab_txt, "等相关多元正态有参数，页面却写着“没有需要调的参数”")
         new = [i for i in ds_ids(ui) if i not in n0]
         st["made"].extend(new)
         d = page.evaluate("(i) => DATASETS.find(d => d.id === i)", new[0]) if new else None

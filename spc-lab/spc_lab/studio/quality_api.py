@@ -25,7 +25,8 @@ def _subgroup(ds, req: Dict[str, Any]):
     if sub.get("column"):
         groups = [float("nan") if g is None else g for g in _labels(ds, sub["column"])]
     elif sub.get("size"):
-        size = _num(sub, "size", 1, 1, 1000, int, label="子组大小")
+        # 子组大小至少 2：填 1 时以前把整列当成一个子组，组内 σ 算成整体 σ 还标成“合并标准差”（单值数据请选“单值”）
+        size = _num(sub, "size", 2, 2, 1000, int, label="子组大小（单值数据请选“单值”）")
     return groups, size, sub
 
 
