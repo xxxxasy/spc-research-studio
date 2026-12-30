@@ -1,0 +1,21 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.17.0
+collecting ... collected 1 item
+
+tests_e2e/test_drive_analysis.py::test_drive_analysis PASSED             [100%]
+tests_e2e/test_drive_analysis.py::test_drive_analysis ERROR              [100%]
+
+==================================== ERRORS ====================================
+___________________ ERROR at teardown of test_drive_analysis ___________________
+检查没通过：
+  - AI 点一次“计算”页面只应算一次（自动重算不应再按同样参数算一遍），实际发了 2 次
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_drive_analysis.py::test_drive_analysis
+ERROR tests_e2e/test_drive_analysis.py::test_drive_analysis - Failed: 检查没通过：
+  - AI 点一次“计算”页面只应算一次（自动重算不应再按同样参数算一遍），实际发了 2 次
+========================= 1 passed, 1 error in 29.54s ==========================

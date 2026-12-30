@@ -1,0 +1,5 @@
+run 240 (id 52689226732)
+sha 2abe420533fa42e7c0e4ef3b986977482710d1e9
+ref claude/acceptance-autorun-check
+event push
+pytest exit 1
