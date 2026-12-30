@@ -179,6 +179,22 @@ class LimitsStopsAndHistory(Base):
         self.assertEqual(sent[:len(saved)], json.loads(json.dumps(saved)))   # 接回的记录逐条不变
         self.assert_frozen()
 
+    def test_restart_with_key_only_in_memory_resumes_after_reentering_same_settings(self):
+        """密钥只在内存里：重开后要重新填服务、模型和密钥。填的和上次一样时接着上次的对话，不当成换了服务。"""
+        self.ask("这个控制台能帮我做哪些研究？")
+        n = len(A.CONV.messages)
+        A.SETTINGS.__init__()
+        A.CONV.reset()
+        A.CONV.history_loaded = False
+        A.configure({"provider": self.provider, "model": self.model, "api_key": KEY})
+        self.ask("研究可解释 SPC，应该从哪一页开始？")
+        self.assertGreater(len(self.fake.requests[-1]["messages"]), n)
+        self.assert_no_binding_errors()
+        # 换了模型：开新对话
+        A.configure({"provider": self.provider, "model": self.model + "-other", "api_key": KEY})
+        self.ask("[[say: 新对话]]")
+        self.assertEqual(len(self.fake.requests[-1]["messages"]), 1)
+
     def test_conversation_saved_by_old_version_still_continues(self):
         """旧版本存下的对话：thinking 块绑定的是旧版本的系统提示和工具。接回后第一问自动去掉旧的 thinking 块重试，
         之后正常；不会一直报同一个错。"""

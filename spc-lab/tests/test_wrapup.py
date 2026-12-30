@@ -237,9 +237,11 @@ class StyleInPromptTests(HomeCase):
         A.chat({"message": "你好"})
         A.explain({"kind": "capability", "result": {"Cpk": 1.2}})
         A.ai_report({"draft": "方法\n用了 EWMA。"})
+        sys_of = lambda b: b["system"] if isinstance(b["system"], str) else "".join(x["text"] for x in b["system"])
         for c in fake.calls:
-            self.assertNotIn("用户的写作偏好", c["body"]["system"])
-        self.assertEqual(fake.calls[0]["body"]["system"], A.SYSTEM_PROMPT + A.groups_prompt())
+            self.assertNotIn("用户的写作偏好", sys_of(c["body"]))
+        # Claude 对话：这段对话固定的系统提示（全部工具一开始就带上）
+        self.assertEqual(sys_of(fake.calls[0]["body"]), A.SYSTEM_PROMPT + A.frozen_groups_prompt())
         self.assertEqual(fake.calls[2]["body"]["system"], A.REPORT_PROMPT["zh"])
 
     def test_anthropic_requests_include_style(self):
@@ -253,11 +255,12 @@ class StyleInPromptTests(HomeCase):
         self.assertEqual(len(fake.calls), 3)
         for c in fake.calls:
             sysp = c["body"]["system"]
+            sysp = sysp if isinstance(sysp, str) else "".join(x["text"] for x in sysp)
             self.assertIn("用户的写作偏好", sysp)
             self.assertIn("句子简短，少用被动语态。", sysp)
             self.assertIn("“报警” → “信号”", sysp)
             self.assertNotIn("用户的写作偏好", json.dumps(c["body"]["messages"], ensure_ascii=False))
-        self.assertTrue(fake.calls[0]["body"]["system"].startswith(A.SYSTEM_PROMPT))
+        self.assertTrue(fake.calls[0]["body"]["system"][0]["text"].startswith(A.SYSTEM_PROMPT))
         self.assertTrue(fake.calls[1]["body"]["system"].startswith(A.EXPLAIN_PROMPT["zh"]))
         self.assertTrue(fake.calls[2]["body"]["system"].startswith(A.REPORT_PROMPT["zh"]))
 

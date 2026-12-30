@@ -259,7 +259,7 @@ class RunnerTests(RunnerBase):
         # A 臂不带工具，B 臂用控制台的系统提示和功能说明
         a_body = [c for c in fake.calls if not c["body"].get("tools")][0]["body"]
         self.assertIn("没有任何工具", a_body["system"])
-        self.assertIn("SPC 科研控制台", b_body["system"])
+        self.assertIn("SPC 科研控制台", json.dumps(b_body["system"], ensure_ascii=False))
         # 用量记录：每个任务编号都有调用、并被标为对
         with mock.patch.dict(os.environ, {"SPC_LAB_HOME": str(self.home)}):
             urows = ai_usage.rows()

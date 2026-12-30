@@ -1756,9 +1756,10 @@ class Conversation:
         # Claude（Anthropic、Bedrock）：这段对话固定的系统提示和工具（见 frozen_toolset）。新的 Claude 模型把每个 thinking 块
         # 绑定在产生它时的 system、tools 和前面的消息上，之后任何一项变了都返回 400，所以一段对话里这两样不能变。
         self.frozen: Optional[Dict[str, Any]] = None
+        self.model: Optional[str] = None   # 这段对话用的模型（重开后填同样的服务和模型时接着这段对话）
 
     def reset(self):
-        self.provider, self.messages = None, []
+        self.provider, self.messages, self.model = None, [], None
         self.carry = None
         self.frozen = None
         self.session = secrets.token_hex(16)
@@ -2040,7 +2041,7 @@ def status(req: Dict[str, Any] = None) -> Dict[str, Any]:
 
 def configure(req: Dict[str, Any]) -> Dict[str, Any]:
     demo.guard("ai", AssistantError)   # 在线演示：不保存任何访客的密钥
-    if SETTINGS.update(req):
+    if SETTINGS.update(req) and not _same_as_saved_conversation():
         # 服务或模型变了要开新对话。上一个问题还在等 AI 服务回答时不等它（以前这里一直卡住，保存设置的请求跟着卡住）：
         # 先保存设置，等那个问题结束时再开新对话
         if CONV.lock.acquire(blocking=False):
@@ -2053,6 +2054,17 @@ def configure(req: Dict[str, Any]) -> Dict[str, Any]:
         else:
             CONV.reset_after = True
     return status()
+
+
+def _same_as_saved_conversation() -> bool:
+    """重开控制台后重新填同样的服务和模型（密钥只在内存里时每次都要重填）：接回上次的对话，不当成换了服务。"""
+    if not CONV.lock.acquire(blocking=False):
+        return False
+    try:
+        _restore_history()
+        return bool(CONV.messages) and CONV.provider == SETTINGS.provider and bool(CONV.model) and CONV.model == SETTINGS.model
+    finally:
+        CONV.lock.release()
 
 
 def _finish_pending_reset() -> None:
@@ -2294,6 +2306,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                 ai_history.archive_current()
             CONV.reset()
             CONV.provider = s.provider
+        CONV.model = s.model
         if len(CONV.messages) >= MAX_HISTORY:
             raise InputError("这段对话已经很长了，请点“新对话”重新开始")
         messages = CONV.messages
