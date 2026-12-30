@@ -37,7 +37,7 @@ jobs:
           - { name: g2, sel: "-k test_g2_" }
           - { name: g3, sel: "-k test_g3_" }
           - { name: g4, sel: "-k test_g4_" }
-          - { name: drive1, sel: "-k 'test_drive_sim or test_drive_cmp or test_drive_model'" }
+          - { name: drive1, sel: "-k 'test_drive_sim or test_drive_cmp or test_drive_model or test_drive_explain'" }
           - { name: drive2, sel: "-k 'test_drive_analysis or test_drive_msa or test_drive_data or test_drive_cc'" }
           - { name: feat1, sel: "-k feat1" }
           - { name: feat2, sel: "-k feat2" }

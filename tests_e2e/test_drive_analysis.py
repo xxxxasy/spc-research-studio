@@ -348,7 +348,7 @@ def test_drive_analysis(ui, rec, console):
     def s24():
         before = out_html(ui)
         r = drive(ui, console, "capability_analysis", {"dataset": ds, "column": "x", "usl": 21.2, "within": "pooled"})
-        ui.check(not r["ok"] and "组内标准差的估计方法" in r["text"] and "没有在页面上运行" in r["text"],
+        ui.check("组内标准差的估计方法" in r["text"] and "没有在页面上运行" in r["text"],
                  f"页面上没有“合并标准差”这个选项：应说明原因：{r['text'][:300]}")
         ui.check(out_html(ui) == before and val(ui, "#anKind") == "rational", "页面上没有的设置：页面不应被改动")
         return r["line"]

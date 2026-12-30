@@ -180,7 +180,7 @@ def test_drive_cmp(ui, rec, console):
         r = drive(ui, console, "arl_sweep", {"charts": [{"type": "ewma"}], "fault": {"type": "mean_shift"}, "target_arl0": 5})
         ui.check(not r["ok"] and "没法计算" in r["text"], f"ARL₀=5 应拒绝：{r['text'][:300]}")
         r2 = drive(ui, console, "arl_sweep", {"charts": [{"type": "ewma"}], "fault": {"type": "mean_shift"}, "deltas": [0.5, 1, 3]})
-        ui.check(not r2["ok"] and "没有在页面上运行" in r2["text"] and "等间隔" in r2["text"], f"不等间隔的偏移量应说明页面填不了：{r2['text'][:300]}")
+        ui.check("没有在页面上运行" in r2["text"] and "等间隔" in r2["text"], f"不等间隔的偏移量应说明页面填不了：{r2['text'][:300]}")
         ui.check(page.evaluate("() => sweepLast && sweepLast.target_arl0") == before and val(ui, "#swTarget") == "150", "页面上不应重新跑")
         return r["text"].split("\n")[0] + "｜" + r2["text"].split("\n")[0]
     rec.step(["AI操作-cmp-7"], P, "本机 AI 程序：偏移扫描目标 ARL₀=5；再要不等间隔的偏移量 0.5、1、3",
@@ -263,7 +263,7 @@ def test_drive_cmp(ui, rec, console):
     def s11():
         r = drive(ui, console, "compare_charts", {"causal": {"text": "x1 = e1\nx2 = 0.7*x1 + e2"}, "fault": {"root": "x1"},
                                                   "charts": [{"type": "library", "method": "hotelling_t2"}]})
-        ui.check(not r["ok"] and "没有在页面上运行" in r["text"] and "模板" in r["text"], f"不在页面上的因果模型应写明原因：{r['text'][:300]}")
+        ui.check("没有在页面上运行" in r["text"] and "模板" in r["text"], f"不在页面上的因果模型应写明原因：{r['text'][:300]}")
         return r["text"].split("\n")[0]
     rec.step(["AI操作-cmp-11"], P, "本机 AI 程序：对比时给一段页面上没有的结构方程",
              "不在页面上运行，写明页面上的因果模型只能从模板、因果数据集页的模型或带模型的数据集里选", s11)
@@ -301,7 +301,7 @@ def test_drive_cmp(ui, rec, console):
 
     def s13():
         r = drive(ui, console, "sim_figures", {"charts": [{"type": "ewma"}], "figures": ["heatmap"], "heatmap": {"mode": "k_delta", "values": [0.5, 1]}})
-        ui.check(not r["ok"] and "没有在页面上运行" in r["text"] and "热图" in r["text"], f"自定义热图网格应写明页面填不了：{r['text'][:300]}")
+        ui.check("没有在页面上运行" in r["text"] and "热图" in r["text"], f"自定义热图网格应写明页面填不了：{r['text'][:300]}")
         return r["text"].split("\n")[0]
     rec.step(["AI操作-cmp-13"], P, "本机 AI 程序：论文图里要自定义热图的格点",
              "不在页面上运行，写明论文图页的热图只能选两个参数，没有自定义网格的输入框", s13)

@@ -537,7 +537,7 @@ _CHARTS = {
                      "description": "library 表示控制图库中的方法（用 list_chart_methods 查看）"},
             "lambda": {"type": "number", "description": "EWMA 平滑系数 0.01–1"},
             "k": {"type": "number", "description": "CUSUM 参考值"},
-            "limits": {"type": "string", "enum": ["steady", "exact"], "description": "EWMA 控制限：稳态或精确时变"},
+            "limits": {"type": "string", "enum": ["steady", "time"], "description": "EWMA 控制限：steady 稳态，time 精确时变"},
             "headstart": {"type": "number", "description": "CUSUM 快速初始响应"},
             "method": {"type": "string", "description": "type=library 时的方法 key"},
             "params": {"type": "object", "description": "type=library 时的方法参数"},
@@ -836,7 +836,7 @@ TOOLS: List[Tool] = [
          "fault": {"type": "object", "properties": {
              "type": {"type": "string", "enum": [f for f in FAULT_TYPES if f != "none"]},
              "deltas": {"type": "array", "items": {"type": "number"}, "description": "偏移量列表，1–12 个"},
-             "tau": {"type": "integer", "description": "故障开始时刻，默认 1（零状态）"},
+             "tau": {"type": "integer", "description": "故障开始时刻（1 为零状态）；不填时按仿真实验页的默认 100（条件 CED）"},
              "drift_period": {"type": "number"}}, "required": ["type", "deltas"]},
          "charts": _CHARTS,
          "target_arl0": {"type": "number", "description": "目标在控 ARL₀；不填时与模拟页相同：单变量 370，多元（dim ≥ 2）200"},
@@ -872,12 +872,11 @@ TOOLS: List[Tool] = [
          "subgroup_size": {"type": "integer", "description": "或按固定大小分组"},
          "within": {"type": "string", "enum": ["auto", "pooled", "rbar", "sbar", "mr", "median_mr"],
                     "description": "组内标准差估计方法"},
-         "transform": {"type": "string", "enum": ["none", "boxcox"]},
+         "transform": {"type": "string", "enum": ["none", "boxcox", "johnson"]},
          "lambda": {"type": "number", "description": "Box-Cox λ；不填则自动估计"},
          "conf": {"type": "number", "description": "置信水平，默认 0.95"},
-         "ci_bound": {"type": "string", "enum": ["two", "lower", "upper"],
-                      "description": "置信区间的形式（统计分析页“区间”）：two（默认）双侧区间；lower 单侧下限（判断能力是否至少达到要求时用）；"
-                                     "upper 单侧上限"}},
+         "ci_bound": {"type": "string", "enum": ["two", "lower"],
+                      "description": "置信区间的形式（统计分析页“区间”）：two（默认）双侧区间；lower 单侧下限（判断能力是否至少达到要求时用）"}},
       "required": ["dataset", "column"]}, _t_capability),
     ("hypothesis_test", "假设检验。test 取值：t_one（参数 column, mu0）、t_two（两组：by+column 或 column+column2；"
      "equal_var）、t_paired（column, column2, diff0）、anova / welch_anova（方差不等时用）/ levene（by+column 或 columns 列表）、"
@@ -921,7 +920,7 @@ TOOLS: List[Tool] = [
          "lam": {"type": "number"}, "L": {"type": "number"}, "k": {"type": "number"}, "h": {"type": "number"},
          "span": {"type": "integer", "description": "ma 图的跨度"},
          "exclude": {"type": "array", "items": {"type": "integer"}, "description": "第一阶段剔除的点（从 1 数）"},
-         "auto_exclude": {"type": "boolean"}, "stage": {"type": "string", "description": "分阶段列"},
+         "auto_exclude": {"type": "integer", "description": "自动迭代剔除的轮数（0–20，默认 0 不剔除）"}, "stage": {"type": "string", "description": "分阶段列"},
          "limits_from": {"type": "string", "enum": ["auto", "estimate", "known"]},
          "transform": {"type": "string", "enum": ["none", "boxcox", "johnson"]},
          "column": {"type": "string", "description": "数据列；除 t2 / gv 图（用 columns）外必填"},
@@ -1769,7 +1768,7 @@ def _toolset(toolset: Optional[Dict[str, Any]]) -> Tuple[str, Optional[List[str]
     if not toolset:
         return with_style(SYSTEM_PROMPT), None
     final = toolset.get("final")   # 到了每问的上限：这一次不能再调用功能，请模型总结进度
-    return with_style(SYSTEM_PROMPT + groups_prompt() + (page_drive.catalog_text() if toolset.get("drive") else "") + (("\n\n" + final) if final else "")), \
+    return with_style(SYSTEM_PROMPT + groups_prompt() + (page_drive.catalog_text(toolset.get("names")) if toolset.get("drive") else "") + (("\n\n" + final) if final else "")), \
         toolset.get("names")
 
 

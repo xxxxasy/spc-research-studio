@@ -106,7 +106,7 @@ def test_drive_model(ui, rec, console):
 
     def s5():
         r = drive(ui, console, "causal_preview", {"text": EQ, "kind": "dynamic"})
-        ui.check(not r["ok"] and "模型类型" in r["text"] and "没有在页面上运行" in r["text"], f"页面没有“模型类型”选项时应写明原因：{r['text'][:300]}")
+        ui.check("模型类型" in r["text"] and "没有在页面上运行" in r["text"], f"页面没有“模型类型”选项时应写明原因：{r['text'][:300]}")
         return r["line"]
     rec.step(["AI操作-model-5"], P, "causal_preview 要求把这段静态方程当动态模型算（页面上没有“模型类型”选项）",
              "不在页面上做，写明原因", s5)

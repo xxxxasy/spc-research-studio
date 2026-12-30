@@ -300,7 +300,7 @@ def test_drive_explain(ui, rec, console):
         ui.check(bool(m) and f"ARL₀ = {m.group(1)}" in r["line"], f"控制限一段的 ARL₀：页面“{head}”｜{r['line']}")
         ui.check(f"中文约 {len(zh)} 字" in r["line"] and (not js.get("zh") or js["zh"][:80] == zh[:80]), f"草稿和那句话 / 结果对不上：{r['line']}")
         nd = drive(ui, console, "methods_section_text", {"text": FORMULA_AI})
-        ui.check(not nd["ok"] and "没有在页面上运行" in nd["text"] and "已保存" in nd["text"], f"没保存的公式应说明页面上做不了：{nd['text'][:200]}")
+        ui.check("没有在页面上运行" in nd["text"] and "已保存" in nd["text"], f"没保存的公式应说明页面上做不了：{nd['text'][:200]}")
         return r["line"]
     rec.step(["AI操作-explain-11"], P, "methods_section_text 给刚保存的统计量；再给没保存的公式",
              "页面上点那一行的“生成方法章节”，出中英文草稿，那句话的字数和 ARL₀ 与页面一致；没保存的公式说明页面上做不了", s11)

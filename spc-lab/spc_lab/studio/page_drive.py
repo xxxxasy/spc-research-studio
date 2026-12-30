@@ -891,18 +891,21 @@ def drivable(tool: str, params: Dict[str, Any]) -> Optional[str]:
     return "这个功能还没有接到页面上"
 
 
-def catalog_text() -> str:
-    """给 AI 的页面参数清单（系统提示里固定的一段：每次相同，服务端前缀缓存容易命中）。"""
+def catalog_text(names: Optional[List[str]] = None) -> str:
+    """给 AI 的页面参数清单（系统提示里的一段）。names：这一轮带的工具（只列其中的页面工具，免得系统提示太长；
+    None 时列全部）。同一组工具每次相同，服务端前缀缓存容易命中。"""
     lines = ["\n\n页面操作（重要）：下面列出的功能会在控制台的页面上执行："
              "控制台切到对应页面、把参数填进页面上的输入框、点运行，图和结果留在那一页上，用户可以接着改参数再跑。规则：",
              "1. 用户说了的参数，原样传给工具（不要改成你觉得更好的值）；用户没说的参数不要传，控制台会用页面默认值补上，"
              "工具结果的 defaults_used 里列出补了哪些。",
              "2. 回答要短：一两句说做了什么、结果的关键数字（例如第几个点第一次报警），再用一句话说明用了哪些默认值"
              "（例如“你没指定 L，这次按 3 跑的”）；warnings 里有提醒时也转告一句。不要再列一遍工具已经显示在页面上的表格。",
-             "3. 工具返回“没法计算、没有运行”时，直接告诉用户原因，请他换一个值；不要自己改值重试。",
+             "3. 工具返回“没法计算、没有运行”时，直接告诉用户原因，请用户换一个值；不要自己改值重试。",
              "4. 结果里 on_page 为 false 时，说明这一步是在后台算的（原因见 not_on_page），页面上没有这张图。",
              "各页面的参数（名字：页面上的叫法，默认值，建议范围）："]
     for tool, spec in PAGES.items():
+        if names is not None and tool not in names:
+            continue
         lines.append(f"- {tool}（“{spec['title']}”页）：" + "；".join(_param_line(p) for p in spec["params"]
                                                                 if p["kind"] not in ("dataset", "column", "text")))
         if spec.get("catalog_note"):
@@ -1448,7 +1451,14 @@ def agent_tools() -> List[Dict[str, Any]]:
         if name in AGENT_TOOLS:
             d = desc
             if name in PAGES:
-                d += f"（在控制台的“{PAGES[name]['title']}”页上执行：填参数、点运行，图留在页面上）"
+                sp = PAGES[name]
+                d += f"（在控制台的“{sp['title']}”页上执行：填参数、点运行，图留在页面上。用户说了的参数原样传，没说的不要传，" \
+                     f"控制台按页面默认值补上并在结果里写明。）"
+                pl = "；".join(_param_line(p) for p in sp["params"] if p["kind"] not in ("dataset", "column", "text"))
+                if pl:
+                    d += "页面参数：" + pl
+                if sp.get("catalog_note"):
+                    d += "。" + sp["catalog_note"]
             out.append({"name": name, "description": d, "inputSchema": schema})
     return out
 
@@ -1471,7 +1481,17 @@ def agent_call(req: Dict[str, Any]) -> Dict[str, Any]:
         except PageInputError as e:
             return {"ok": False, "text": str(e)}
         except NotOnPage as e:
-            return {"ok": False, "text": f"没有在页面上运行：{e}。请先打开 SPC 科研控制台的窗口再试。"}
+            # 和 AI 助手页里的对话一样：页面做不了时按补好的参数在后台算，并写明原因（窗口没开时提醒打开窗口）
+            why = str(e)
+            hint = "（打开 SPC 科研控制台的窗口后再调用，就会在页面上做）" if "窗口" in why else ""
+            prep = resolve(name, args)
+            ok, text = A.run_tool(name, prep["params"], raw_rows=False)
+            lines = [f"没有在页面上运行：{why}{hint}。这一步按同样的参数在后台算了，页面上没有这次的结果"]
+            dt = defaults_text(prep["defaults_used"])
+            if dt:
+                lines.append(dt)
+            lines.extend(prep["warnings"])
+            return {"ok": ok, "text": "\n".join(lines) + "\n\n结果（JSON）：\n" + text}
         res = out["tool_result"]
         lines = [out["line"]]
         dt = defaults_text(out["defaults_used"])

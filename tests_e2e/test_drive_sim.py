@@ -120,7 +120,7 @@ def steps(ui, rec, console, page):
     def s3():
         before = page.evaluate("() => lastPath && lastPath.seed + ':' + lastPath.charts.length")
         r = drive(ui, console, "run_path_demo", {"charts": [{"type": "cusum", "headstart": 2}]})
-        ui.check(not r["ok"] and "没有在页面上运行" in r["text"] and "快速初始响应" in r["text"],
+        ui.check("没有在页面上运行" in r["text"] and "快速初始响应" in r["text"],
                  f"应说明基本 CUSUM 一栏没有“快速初始响应”框、没在页面上运行：{r['text'][:300]}")
         after = page.evaluate("() => lastPath && lastPath.seed + ':' + lastPath.charts.length")
         ui.check(before == after and len(chart_rows(ui)) == 2, "页面填不了时页面不应被改动")

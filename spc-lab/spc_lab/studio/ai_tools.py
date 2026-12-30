@@ -954,7 +954,7 @@ EXTRA_TOOLS: List[Tool] = [
               "within": {"type": "string", "enum": ["auto", "pooled", "rbar", "sbar", "mr", "median_mr"]}, "conf": _NUM},
              ["dataset", "column"]),
      _wrap(_qa("sixpack"), fix=_subgroup)),
-    ("tolerance_interval", "统计容差区间：覆盖 p 比例、置信度 conf；sides two / lower / upper；method exact / normal / nonparametric。",
+    ("tolerance_interval", "统计容差区间：覆盖 p 比例、置信度 conf；sides two / lower / upper；method（双侧正态区间的 k 因子）exact / howe / guenther；结果里同时给正态和非参数两种区间。",
      _schema({"dataset": _DS, "column": _COL, "p": _NUM, "conf": _NUM, "sides": _STR, "method": _STR}, ["dataset", "column"]),
      _wrap(_qa("tolerance_interval"))),
     ("rational_subgroup", "合理子组检验：组内与组间变异的比较，判断子组划分是否合理。",
