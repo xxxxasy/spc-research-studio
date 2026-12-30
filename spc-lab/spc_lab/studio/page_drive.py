@@ -88,26 +88,95 @@ CC_PARAMS = [
     _p("sigma", "已知标准差 σ", hard=(0, 1e12, False, True), when=lambda a: False),
 ]
 
-PATH_PARAMS = [
+# ---- “单条路径与 ARL”页（仿真实验）共用的过程、故障设置（页面默认值 = 页面刚打开时套用的第一个预设场景
+#      “独立正态 · 均值小偏移”，见 presets.py 与 sim.js applyPreset；故障附加参数的默认值 = /api/faults 目录里的默认值）
+SIM_FAULT_NAMES = {"none": "无故障", "mean_shift": "均值阶跃偏移", "sd_scale": "标准差放大/减小",
+                   "variance_scale": "方差放大/减小", "drift": "线性漂移", "cyclic": "周期波动", "spike": "间歇性离群点",
+                   "mixture": "分层/混合", "sawtooth": "系统性交替（锯齿）", "quad_drift": "二次漂移（加速）",
+                   "exp_drift": "指数漂移", "ar_change": "自相关改变", "shape_change": "分布形状改变（厚尾）",
+                   "meas_error": "测量误差增大", "corr_change": "相关结构改变", "sparse_shift": "稀疏偏移（指定变量）",
+                   "sequential": "依次传播偏移"}      # 与 engine/process.py 的 FAULT_TYPES、FAULT_ZH 一致（单元测试核对）
+SIM_MV_ONLY = ("corr_change", "sparse_shift", "sequential")
+SIM_NO_DELTA = ("none", "ar_change", "shape_change", "corr_change")      # 不用 δ 的故障
+SIM_DRIFT = ("drift", "quad_drift", "exp_drift")                         # 用“漂移周期”的故障
+# 页面上“指定变量”“各变量相对大小”两个框出现在哪些故障下（/api/faults 目录里列了这两个参数的故障）
+SIM_VARS_FAULTS = ("mean_shift", "sd_scale", "variance_scale", "drift", "quad_drift", "exp_drift", "cyclic", "spike",
+                   "mixture", "sawtooth", "meas_error", "sparse_shift", "sequential")
+SIM_VD_FAULTS = ("mean_shift", "drift", "quad_drift", "exp_drift", "cyclic", "spike", "mixture", "sawtooth",
+                 "sparse_shift", "sequential")
+
+
+def _proc(a):
+    return a.get("process") if isinstance(a.get("process"), dict) else {}
+
+
+def _sim_dim(a) -> int:
+    try:
+        return int(_proc(a).get("dim") or 1)
+    except (TypeError, ValueError):
+        return 1
+
+
+def _ft(a):
+    f = a.get("fault") if isinstance(a.get("fault"), dict) else {}
+    return f.get("type")
+
+
+def _ft_is(*types):
+    return lambda a: _ft(a) in types
+
+
+SIM_PROCESS_PARAMS = [
     _p("process.model", "过程模型", "iid", kind="choice", choices={"iid": "独立同分布", "ar1": "AR(1) 自相关"}),
-    _p("process.phi", "AR(1) 系数 φ", 0.5, hard=(-1, 1, False, False), warn=(-0.95, 0.95),
-       when=lambda a: (a.get("process") or {}).get("model") == "ar1"),
+    _p("process.phi", "AR(1) 系数 φ", 0.5, hard=(-0.99, 0.99, True, True), warn=(-0.95, 0.95),
+       when=lambda a: _proc(a).get("model") == "ar1"),
     _p("process.noise", "噪声分布", "normal", kind="choice",
        choices={"normal": "正态", "t": "t 分布", "gamma": "伽马", "lognormal": "对数正态"}),
-    _p("fault.type", "故障", "mean_shift", kind="choice", choices=FAULT_NAMES),
-    _p("fault.delta", "偏移大小 δ（单位 σ）", 0.5, hard=(-1e6, 1e6, True, True), warn=(-5, 5),
-       when=lambda a: (a.get("fault") or {}).get("type") != "none"),
-    _p("fault.tau", "故障从第几个点开始 τ", 100, kind="int", hard=(1, 10 ** 6, True, True),
-       when=lambda a: (a.get("fault") or {}).get("type") != "none"),
-    _p("fault.drift_period", "漂移周期", 50, hard=(0, 1e9, False, True),
-       when=lambda a: (a.get("fault") or {}).get("type") == "drift"),
-    _p("length", "序列长度", 300, kind="int", hard=(10, 5000, True, True)),
-    _p("target_arl0", "目标在控 ARL₀", 370, hard=(1, 1e7, False, True), warn=(50, 2000)),
-    _p("seed", "随机种子", 20261212, kind="int", hard=(0, 2 ** 31 - 1, True, True)),
+    _p("process.df", "t 分布自由度", 5.0, hard=(2.1, 1000, True, True), when=lambda a: _proc(a).get("noise") == "t"),
+    _p("process.gamma_shape", "伽马分布形状 k", 2.0, hard=(0.1, 1000, True, True),
+       when=lambda a: _proc(a).get("noise") == "gamma"),
+    _p("process.lognorm_sigma", "对数正态 σ", 0.5, hard=(0.05, 2, True, True),
+       when=lambda a: _proc(a).get("noise") == "lognormal"),
+    _p("process.dim", "变量个数 p", 1, kind="int", hard=(1, 20, True, True)),
+    _p("process.corr", "相关系数 ρ", 0.5, hard=(-0.99, 0.99, True, True), when=lambda a: _sim_dim(a) > 1),
+    _p("process.corr_type", "相关结构", "equi", kind="choice",
+       choices={"equi": "等相关", "ar1": "递减相关（ρ 的 |i−j| 次方）"}, when=lambda a: _sim_dim(a) > 1),
+    _p("process.shift_dir", "均值偏移方向", "first", kind="choice",
+       choices={"first": "只移动第 1 个变量", "all": "所有变量同向移动"}, when=lambda a: _sim_dim(a) > 1),
 ]
+SIM_FAULT_EXTRA = [
+    _p("fault.drift_period", "漂移周期", 50, hard=(1, 1e5, True, True), when=_ft_is(*SIM_DRIFT)),
+    _p("fault.period", "周期", 20, hard=(2, 1e5, True, True), when=_ft_is("cyclic")),
+    _p("fault.spike_prob", "离群点每步出现概率", 0.05, hard=(0, 1, True, True), when=_ft_is("spike")),
+    _p("fault.mix_prob", "来自偏移总体的概率", 0.5, hard=(0, 1, True, True), when=_ft_is("mixture")),
+    _p("fault.phi_new", "新的 AR 系数", 0.5, hard=(-0.99, 0.99, True, True), when=_ft_is("ar_change")),
+    _p("fault.shape_df", "t 分布自由度（故障后）", 3, hard=(2.1, 1000, True, True), when=_ft_is("shape_change")),
+    _p("fault.corr_new", "新的相关系数", 0.0, hard=(-0.99, 0.99, True, True), when=_ft_is("corr_change")),
+    _p("fault.seq_gap", "相邻变量间隔（步）", 20, kind="int", hard=(1, 1e5, True, True), when=_ft_is("sequential")),
+    _p("fault.vars", "指定变量（0 起的下标）", kind="list", when=lambda a: False),
+    _p("fault.var_deltas", "各变量相对大小", kind="list", when=lambda a: False),
+]
+SIM_TARGET = _p("target_arl0", "目标在控 ARL₀", 370, hard=(10, 2000, True, True), warn=(50, 2000))
+SIM_SEED = _p("seed", "随机种子", 20261212, kind="int", hard=(0, 2 ** 31 - 1, True, True))
+
+PATH_PARAMS = SIM_PROCESS_PARAMS + [
+    _p("fault.type", "故障", "mean_shift", kind="choice", choices=SIM_FAULT_NAMES),
+    _p("fault.delta", "偏移大小 δ（单位 σ）", 0.5, hard=(-10, 10, True, True), warn=(-5, 5),
+       when=lambda a: _ft(a) not in SIM_NO_DELTA),
+    _p("fault.tau", "故障从第几个点开始 τ", 100, kind="int", hard=(1, 10 ** 5, True, True),
+       when=lambda a: _ft(a) != "none"),
+] + SIM_FAULT_EXTRA + [
+    _p("length", "序列长度", 300, kind="int", hard=(10, 5000, True, True)),
+    SIM_TARGET, SIM_SEED,
+]
+# 页面刚打开时“4. 控制图”里的三张图（第一个预设场景）
+SIM_DEFAULT_CHARTS = [{"type": "shewhart"}, {"type": "ewma", "lambda": 0.1}, {"type": "cusum", "k": 0.5}]
+# CUSUM 的快速初始响应 headstart（σ 单位）：基本 CUSUM 一栏没有这个框，只检查取值（见 drivable）
+PATH_HEADSTART = _p("headstart", "CUSUM 快速初始响应", 0.0, hard=(0, 50, True, True))
 PATH_CHART_PARAMS = {
-    "ewma": [_p("lambda", "EWMA 平滑系数 λ", 0.1, hard=(0, 1, False, True), warn=(0.05, 0.3))],
-    "cusum": [_p("k", "CUSUM 参考值 k", 0.5, hard=(0, 10, True, True), warn=(0.2, 1.5))],
+    "ewma": [_p("lambda", "EWMA 平滑系数 λ", 0.1, hard=(0.01, 1, True, True), warn=(0.05, 0.3)),
+             _p("limits", "EWMA 控制限", "steady", kind="choice", choices={"steady": "稳态限", "time": "时变限"})],
+    "cusum": [_p("k", "CUSUM 参考值 k", 0.5, hard=(0, 5, True, True), warn=(0.2, 1.5))],
     "shewhart": [],
 }
 
@@ -243,29 +312,8 @@ def resolve(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
         if w and applies:
             warns.append(w)
     if tool == "run_path_demo":
-        charts = a.get("charts")
-        if not isinstance(charts, list) or not charts:
-            charts = [{"type": "ewma"}]
-            used.append({"name": "charts", "label": "控制图", "value": charts, "text": "EWMA"})
-        out_charts = []
-        for i, c in enumerate(charts[:8]):
-            if not isinstance(c, dict):
-                raise PageInputError(f"第 {i + 1} 张控制图的设置格式不对")
-            c = dict(c)
-            ctype = str(c.get("type") or "")
-            for p in PATH_CHART_PARAMS.get(ctype, []):
-                where = f"第 {i + 1} 张图（{ctype.upper()}）的" if len(charts) > 1 else ""
-                if c.get(p["name"]) is None:
-                    c[p["name"]] = p["default"]
-                    used.append({"name": f"charts[{i}].{p['name']}", "label": where + p["label"], "value": p["default"],
-                                 "text": _fmt(p["default"])})
-                else:
-                    fixed, w = _check_value(p, c[p["name"]], where)
-                    c[p["name"]] = fixed
-                    if w:
-                        warns.append(w)
-            out_charts.append(c)
-        full["charts"] = out_charts
+        resolve_sim_extra(a, full, used, warns)
+        full["charts"] = resolve_sim_charts(a.get("charts"), full, used, warns, default=SIM_DEFAULT_CHARTS)
     if tool == "control_chart" and full.get("chart") in CC_SUBGROUPED and not full.get("by") and full.get("size") is None:
         full["size"] = 5     # X̄ 图页面默认每 5 行一个子组
         used.append({"name": "size", "label": "子组大小（每几行一个子组）", "value": 5, "text": "5"})
@@ -275,6 +323,194 @@ def resolve(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if extra:
         extra(a, full, used, warns)
     return {"params": full, "defaults_used": used, "warnings": warns}
+
+
+# ---------------------------------------------------------------- “单条路径与 ARL”页（仿真实验）：过程、故障、控制图
+# run_path_demo 和 page_specs/g_sim.py 里的蒙特卡洛 ARL、估计参数 ARL、第一阶段样本量共用（页面上是同一组输入框）
+def _lib_methods() -> Dict[str, Dict[str, Any]]:
+    from . import api
+    return {m["key"]: m for m in api.methods()["methods"]}
+
+
+def _chart_text(c: Dict[str, Any]) -> str:
+    t = c.get("type")
+    if t == "ewma":
+        return f"EWMA（λ={_fmt(c.get('lambda', 0.1))}）"
+    if t == "cusum":
+        return f"CUSUM（k={_fmt(c.get('k', 0.5))}）"
+    if t == "shewhart":
+        return "Shewhart"
+    return str(c.get("method") or t)
+
+
+def _lib_value(mp: Dict[str, Any], v: Any, label: str) -> Any:
+    kind = mp.get("kind")
+    if kind in ("float", "int"):
+        q = _p(mp["name"], label, kind="int" if kind == "int" else "number",
+               hard=(mp.get("lo") if mp.get("lo") is not None else -1e300,
+                     mp.get("hi") if mp.get("hi") is not None else 1e300, not mp.get("lo_open"), not mp.get("hi_open")))
+        return _check_value(q, v)[0]
+    if kind == "bool":
+        if not isinstance(v, bool):
+            raise PageInputError(f"{label}须为是或否（true / false），收到的是“{v}”")
+        return v
+    if kind == "choice":
+        ch = [str(x) for x in mp.get("choices") or []]
+        if ch and str(v) not in ch:
+            raise PageInputError(f"{label}没有“{v}”这个选项（可选：{'、'.join(ch)}）")
+        return str(v)
+    return str(v)
+
+
+def resolve_sim_charts(raw: Any, full: Dict[str, Any], used: List[Dict[str, Any]], warns: List[str], *,
+                       name: str = "charts", default: Optional[List[Dict[str, Any]]] = None) -> List[Dict[str, Any]]:
+    """“4. 控制图”一栏的每张图：补页面默认值（λ、k、控制图库方法的参数）、检查取值。没法算时抛 PageInputError。"""
+    dim, model = _sim_dim(full), _proc(full).get("model", "iid")
+    quiet = False
+    if raw is None or raw == []:
+        if default is None:
+            raise PageInputError("请给出要用的控制图")
+        if dim > 1:
+            raise PageInputError(f"{dim} 维过程要指定多元或机器学习控制图（页面默认的三张图都是单变量图）")
+        raw, quiet = json.loads(json.dumps(default)), True
+        used.append({"name": name, "label": "控制图", "value": raw, "text": "、".join(_chart_text(c) for c in raw)})
+    if not isinstance(raw, list):
+        raise PageInputError("控制图的设置须为一个列表")
+    if len(raw) > 8:
+        raise PageInputError(f"一次最多 8 张控制图，收到 {len(raw)} 张")
+    out = []
+    lib = None
+    for i, c in enumerate(raw):
+        if not isinstance(c, dict):
+            raise PageInputError(f"第 {i + 1} 张控制图的设置格式不对")
+        c = dict(c)
+        ctype = str(c.get("type") or "")
+        if ctype not in ("shewhart", "ewma", "cusum", "library"):
+            raise PageInputError(f"第 {i + 1} 张控制图的类型须为 shewhart、ewma、cusum 或 library（控制图库里的方法），收到“{ctype}”")
+        word = _chart_text(c) if ctype != "library" else str(c.get("method"))
+        where = f"第 {i + 1} 张图（{word}）的" if len(raw) > 1 else ""
+        if ctype == "library":
+            from . import ai_tools
+            c = ai_tools.fix_charts({"charts": [c]})["charts"][0]     # nn_custom 的 arch 给成 JSON 时换成规范文本
+            lib = lib if lib is not None else _lib_methods()
+            m = lib.get(str(c.get("method")))
+            if m is None:
+                raise PageInputError(f"控制图库里没有“{c.get('method')}”这个方法（可以先用 list_chart_methods 查看）")
+            fam = m.get("family")
+            prm = c.get("params") if c.get("params") is not None else {}
+            if not isinstance(prm, dict):
+                raise PageInputError(f"{where}方法参数须为一组 名字: 值")
+            names = [mp["name"] for mp in m.get("params") or []]
+            unknown = [k for k in prm if k not in names]
+            if unknown:
+                raise PageInputError(f"控制图库的 {c.get('method')} 没有参数 {'、'.join(unknown)}"
+                                     + (f"（有：{'、'.join(names)}）" if names else "（这个方法没有可调参数）"))
+            newp = {}
+            for mp in m.get("params") or []:
+                label = f"{where}{m.get('title') or c.get('method')}的{mp.get('label') or mp['name']}"
+                v = prm.get(mp["name"])
+                if v is None:
+                    newp[mp["name"]] = mp.get("default")
+                    if not quiet and mp.get("default") not in (None, ""):
+                        used.append({"name": f"{name}[{i}].params.{mp['name']}", "label": label, "value": mp.get("default"),
+                                     "text": _fmt(mp.get("default"))})
+                else:
+                    newp[mp["name"]] = _lib_value(mp, v, label)
+            c["params"] = newp
+            title = m.get("title") or c.get("method")
+            if fam == "ml" and dim < int(m.get("min_dim") or 1):
+                raise PageInputError(f"{title} 需要至少 {m.get('min_dim')} 个变量，现在 p = {dim}")
+            if fam == "multivariate" and dim == 1:
+                raise PageInputError(f"{title} 是多元控制图，变量个数 p 要设为 2 以上")
+            if fam == "univariate" and dim > 1:
+                raise PageInputError(f"{title} 是单变量控制图；{dim} 维过程请选多元或机器学习控制图")
+        else:
+            fam = "univariate"
+            if c.get("limits") == "exact":
+                c["limits"] = "time"          # 精确（时变）控制限：页面上叫“时变限”
+            for p in PATH_CHART_PARAMS.get(ctype, []):
+                if c.get(p["name"]) is None:
+                    c[p["name"]] = p["default"]
+                    if not quiet:
+                        used.append({"name": f"{name}[{i}].{p['name']}", "label": where + p["label"], "value": p["default"],
+                                     "text": _choice_text(p, p["default"])})
+                else:
+                    fixed, w = _check_value(p, c[p["name"]], where)
+                    c[p["name"]] = fixed
+                    if w:
+                        warns.append(w)
+            if c.get("headstart") is not None:
+                if ctype != "cusum":
+                    raise PageInputError("快速初始响应（headstart）只用于 CUSUM 图")
+                c["headstart"] = _check_value(PATH_HEADSTART, c["headstart"], where)[0]
+            if dim > 1:
+                raise PageInputError(f"{_chart_text(c)} 是单变量控制图；{dim} 维过程请选多元或机器学习控制图")
+        res = c.get("residual")
+        if res is not None and not isinstance(res, bool):
+            raise PageInputError(f"{where}残差图须为是或否（true / false）")
+        if res:
+            if model != "ar1":
+                raise PageInputError("残差图只用于 AR(1) 过程（先把过程模型设为 AR(1)）")
+            if fam != "univariate":
+                raise PageInputError("残差图只用于单变量控制图")
+        c["residual"] = bool(res)
+        out.append(c)
+    return out
+
+
+def resolve_sim_extra(a: Dict[str, Any], full: Dict[str, Any], used: List[Dict[str, Any]], warns: List[str]) -> None:
+    """过程与故障里互相牵连的检查和默认值（参数清单一项一项检查不了的）。"""
+    dim = _sim_dim(full)
+    if a.get("target_arl0") is None and "target_arl0" in full and dim > 1:
+        full["target_arl0"] = 200          # 页面：多元过程默认目标 ARL₀ 200（sim.js syncTargetDefault）
+        for u in used:
+            if u["name"] == "target_arl0":
+                u["value"], u["text"] = 200, "200（多元过程）"
+    f = full.get("fault") if isinstance(full.get("fault"), dict) else {}
+    ft = f.get("type")
+    if ft in SIM_MV_ONLY and dim == 1:
+        raise PageInputError(f"“{SIM_FAULT_NAMES[ft]}”故障只用于多元过程（变量个数 p ≥ 2）")
+    vs = f.get("vars")
+    if vs is not None:
+        if ft not in SIM_VARS_FAULTS + ("corr_change",):
+            raise PageInputError(f"“{SIM_FAULT_NAMES.get(ft, ft)}”故障不能只作用在指定变量上")
+        if not isinstance(vs, list) or not vs or any(isinstance(x, bool) or not isinstance(x, (int, float)) or int(x) != x for x in vs):
+            raise PageInputError("指定变量须为变量下标的列表（第 1 个变量的下标是 0）")
+        vs = [int(x) for x in vs]
+        if any(not 0 <= x < dim for x in vs):
+            raise PageInputError(f"指定变量的下标须在 0–{dim - 1} 之间（共 {dim} 个变量，第 1 个变量的下标是 0）")
+        if len(set(vs)) != len(vs):
+            raise PageInputError("指定变量不能重复")
+        f["vars"] = vs
+    elif ft in ("sparse_shift", "sequential"):
+        raise PageInputError(f"“{SIM_FAULT_NAMES[ft]}”故障需要指定至少一个变量（fault.vars）")
+    vd = f.get("var_deltas")
+    if vd is not None:
+        if vs is None:
+            raise PageInputError("给出各变量的偏移大小时，须同时指定是哪几个变量（fault.vars）")
+        if not isinstance(vd, list) or len(vd) != len(vs):
+            raise PageInputError(f"各变量偏移大小的个数须与指定变量的个数（{len(vs)} 个）相同")
+        q = _p("var_deltas", "各变量的偏移大小", hard=(-10, 10, True, True))
+        f["var_deltas"] = [_check_value(q, x)[0] for x in vd]
+
+
+def sim_drivable(params: Dict[str, Any], page: str = "“单条路径与 ARL”页") -> Optional[str]:
+    """过程、故障、控制图这几块页面填不了的情形（返回原因）。"""
+    f = params.get("fault") if isinstance(params.get("fault"), dict) else {}
+    if f.get("vars") is not None and f.get("type") not in SIM_VARS_FAULTS:
+        return f"{page}在“{SIM_FAULT_NAMES.get(f.get('type'), f.get('type'))}”故障下没有“指定变量”这个输入框"
+    if f.get("var_deltas") is not None and f.get("type") not in SIM_VD_FAULTS:
+        return f"{page}在“{SIM_FAULT_NAMES.get(f.get('type'), f.get('type'))}”故障下没有“各变量相对大小”这个输入框"
+    charts = params.get("charts") if isinstance(params.get("charts"), list) else \
+        ([params["chart"]] if isinstance(params.get("chart"), dict) else [])
+    for c in charts:
+        if c.get("type") == "cusum" and c.get("headstart"):
+            return (f"{page}的基本 CUSUM 一栏没有“快速初始响应”输入框（控制图库里的 CUSUM 有 headstart 参数，"
+                    "要在页面上做请用 type=library、method=cusum）")
+        if c.get("name"):
+            return f"{page}没有给控制图起名字的输入框"
+    return None
+
 
 
 def _choice_text(p: Dict[str, Any], v: Any) -> str:
@@ -304,16 +540,11 @@ def drivable(tool: str, params: Dict[str, Any]) -> Optional[str]:
             return None   # 缺数据集 / 数据列：交给页面报“请选择”，和用户自己点一样
         return None
     if tool == "run_path_demo":
-        pr = params.get("process") or {}
-        if int(pr.get("dim") or 1) != 1:
-            return "“单条路径与 ARL”页还不能自动填多元过程"
-        for c in params.get("charts") or []:
-            if c.get("type") not in PATH_CHART_TYPES:
-                return "“单条路径与 ARL”页还不能自动填控制图库里的方法"
-            if c.get("residual") or c.get("headstart") or (c.get("limits") not in (None, "steady", "time")):
-                return "“单条路径与 ARL”页还不能自动填残差图、快速初始响应或精确控制限"
+        why = sim_drivable(params)
+        if why:
+            return why
         if params.get("n_cal") is not None:
-            return "“单条路径与 ARL”页没有“校准重复次数”这个输入框"
+            return "“单条路径与 ARL”页没有“校准重复次数”这个输入框（页面上每张图按 2000 次校准）"
         return None
     if tool == "simulate_dataset":
         pr = params.get("process") or {}
@@ -343,8 +574,11 @@ def catalog_text() -> str:
         if spec.get("catalog_note"):
             lines.append("  " + spec["catalog_note"])
         if tool == "run_path_demo":
-            lines.append("  charts 里每张图：ewma 的 lambda 默认 0.1（建议 0.05–0.3）；cusum 的 k 默认 0.5；shewhart 无参数；"
-                         "没给 charts 时画一张 EWMA。h 由控制台按目标 ARL₀ 校准，不用给。")
+            lines.append("  charts 里每张图：ewma 的 lambda 默认 0.1（建议 0.05–0.3）、limits 默认 steady（time 为时变限）；cusum 的 k 默认 0.5；"
+                         "shewhart 无参数；type=library 用控制图库的方法（method、params，没给的参数用方法默认值）；residual=true 为残差图"
+                         "（只用于 AR(1)）。没给 charts 时用页面默认的三张：Shewhart、EWMA（λ=0.1）、CUSUM（k=0.5）。"
+                         "多元过程（process.dim ≥ 2）默认目标 ARL₀ 200，要用多元或机器学习控制图。h 由控制台按目标 ARL₀ 校准，不用给。"
+                         "fault.vars 为变量下标（第 1 个变量是 0）。")
     return "\n".join(lines)
 
 
@@ -656,8 +890,8 @@ def summarize(tool: str, req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[D
     if tool == "run_path_demo":
         out = {"process": result.get("process"), "fault": result.get("fault"), "tau": result.get("tau"),
                "target_arl0": result.get("target_arl0"),
-               "charts": [{"name": c.get("name"), "h": c.get("h"), "first_alarm": c.get("first_alarm"),
-                           "n_alarms": len(c.get("alarms") or []), "alarms_first_20": (c.get("alarms") or [])[:20],
+               "charts": [{"name": c.get("name"), "display": c.get("display"), "h": c.get("h"),
+                           "first_alarm": c.get("first_alarm"), "n_alarms": len(c.get("alarms") or []), "alarms_first_20": (c.get("alarms") or [])[:20],
                            "calibration_arl0": c.get("calibration_arl0")} for c in result.get("charts") or []],
                "note": result.get("note"),
                "used_settings": {k: req.get(k) for k in ("process", "fault", "charts", "length", "seed", "target_arl0")}}
@@ -665,13 +899,16 @@ def summarize(tool: str, req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[D
         tau = result.get("tau")
         for c in result.get("charts") or []:
             fa = c.get("first_alarm")
+            nm = c.get("display") or c.get("name")      # 页面汇总表里的图名
             if not fa:
-                parts.append(f"{c.get('name')} 没有报警")
+                parts.append(f"{nm} 没有报警")
             elif tau and fa < tau:
-                parts.append(f"{c.get('name')} 第 {fa} 个点第一次报警（在故障开始之前，是误报）")
+                parts.append(f"{nm} 第 {fa} 个点第一次报警（在故障开始之前，是误报）")
             else:
-                parts.append(f"{c.get('name')} 第 {fa} 个点第一次报警" + (f"（故障开始后第 {fa - tau + 1} 个点）" if tau else ""))
-        line = (f"在“单条路径与 ARL”页按目标 ARL₀ {_fmt(result.get('target_arl0'))} 校准后跑了一条 {req.get('length')} 点的序列"
+                parts.append(f"{nm} 第 {fa} 个点第一次报警" + (f"（故障开始后第 {fa - tau + 1} 个点）" if tau else ""))
+        dim = result.get("dim") or 1
+        line = (f"在“单条路径与 ARL”页按目标 ARL₀ {_fmt(result.get('target_arl0'))} 校准后跑了一条 {req.get('length')} 点的"
+                + (f" {dim} 维" if dim > 1 else "") + "序列"
                 + (f"（故障从第 {tau} 个点开始）" if tau else "") + "：" + "；".join(parts))
         return out, line
     if tool == "simulate_dataset":

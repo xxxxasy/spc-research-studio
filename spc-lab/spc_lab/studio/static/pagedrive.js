@@ -183,51 +183,8 @@ const AI_DRIVERS = {
     const out = $("ccOut"); if (out && out.scrollIntoView) out.scrollIntoView({ block: "start" });
   },
 
-  // 单条路径与 ARL 页（仿真实验）
-  async run_path_demo(act) {
-    const p = act.params, pr = p.process || {}, f = p.fault || {};
-    adGo("sim");
-    for (let i = 0; i < 50 && !(typeof PRESETS !== "undefined" && PRESETS.length && typeof METHODS !== "undefined"); i++) await adWait(100);
-    adSet("dim", 1); adSet("model", pr.model || "iid");
-    if ((pr.model || "iid") === "ar1") adSet("phi", pr.phi);
-    adSet("noise", pr.noise || "normal");
-    if (pr.df !== undefined) adSet("df", pr.df);
-    if (pr.gamma_shape !== undefined) adSet("gamma_shape", pr.gamma_shape);
-    if (pr.lognorm_sigma !== undefined) adSet("lognorm_sigma", pr.lognorm_sigma);
-    adSet("ftype", f.type || "none");
-    if (f.delta !== undefined) adSet("delta", f.delta);
-    if (f.tau !== undefined) adSet("tau", f.tau);
-    if (f.drift_period !== undefined && $("drift_period")) adSet("drift_period", f.drift_period);
-    adSet("length", p.length); adSet("seed", p.seed);
-    adSet("target", p.target_arl0); $("target").dataset.touched = "1";
-    $("charts").innerHTML = "";
-    (p.charts || []).forEach(c => chartRow({ type: c.type, lambda: c.lambda, k: c.k, limits: c.limits === "time" ? "time" : "steady" }));
-    adMark("charts");
-    syncForm();
-    // 核对
-    let b, fb;
-    try { b = base(true); fb = faultBase(true); fb.delta = numReq("delta"); } catch (e) { throw adErr(e.message); }
-    const bad = [];
-    if (b.process.model !== (pr.model || "iid")) bad.push("model");
-    if (b.process.noise !== (pr.noise || "normal")) bad.push("noise");
-    if (fb.type !== (f.type || "none")) bad.push("fault");
-    if ((f.type || "none") !== "none" && (!adNum(fb.delta, f.delta) || !adNum(fb.tau, f.tau))) bad.push("delta/tau");
-    if (!adNum(numReq("length"), p.length) || !adNum(b.seed, p.seed) || !adNum(b.target_arl0, p.target_arl0)) bad.push("length/seed/target");
-    const cs = b.charts;
-    if (cs.length !== (p.charts || []).length) bad.push("charts");
-    else (p.charts || []).forEach((c, i) => {
-      if (cs[i].type !== c.type) bad.push(`chart ${i + 1}`);
-      if (c.type === "ewma" && !adNum(cs[i].lambda, c.lambda)) bad.push(`λ ${i + 1}`);
-      if (c.type === "cusum" && !adNum(cs[i].k, c.k)) bad.push(`k ${i + 1}`);
-    });
-    if (bad.length) throw adErr(adT("页面上没填对：", "Could not fill: ") + bad.join(", "), true);
-    adMark("runPath");
-    const before = lastPath;
-    await $("runPath").onclick();
-    if ($("pathMsg").classList.contains("err")) throw adErr($("pathMsg").textContent);
-    if (lastPath === before) throw adErr(adT("页面没有算出新结果", "The page produced no new result"));
-    const out = $("pathOut"); if (out && out.scrollIntoView) out.scrollIntoView({ block: "start" });
-  },
+  // 单条路径与 ARL 页（仿真实验）：run_path_demo 写在 pagedrive_sim.js（和同一页的蒙特卡洛 ARL、估计参数 ARL、
+  // 第一阶段样本量共用过程、故障、控制图三块的填法；多元过程、控制图库的方法、残差图、时变限都在那里）
 
   // 数据页：生成模拟数据
   async simulate_dataset(act) {
