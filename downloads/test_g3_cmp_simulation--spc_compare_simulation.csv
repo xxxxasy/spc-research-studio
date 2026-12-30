@@ -1,0 +1,6 @@
+﻿# {"process":{"model":"iid","phi":0,"noise":"normal","df":5,"gamma_shape":2,"lognorm_sigma":0.5,"burn_in":150,"dim":3,"corr":0.5,"corr_type":"equi","shift_dir":"first"},"charts":[{"type":"library","name":null,"lam":0.1,"limits":"steady","k":0.5,"headstart":0,"residual":false,"phi_model":null,"method":"hotelling_t2","plugin_path":null,"params":{},"h":null,"h_hi":null},{"type":"library","name":null,"lam":0.1,"limits":"steady","k":0.5,"headstart":0,"residual":false,"phi_model":null,"method":"mewma","plugin_path":null,"params":{"lam":0.1,"limits":"steady"},"h":null,"h_hi":null}],"fault":{"type":"mean_shift","deltas":[1,2],"tau":1,"drift_period":50},"target_arl0":200,"seed":20261212,"window":10}
+chart,h,arl0,arl0_mcse,status,delta,arl,mcse,sdrl,delay_median,alarm_time_median,detect_rate,diff_vs_best,diff_se,significant
+"hotelling_t2","12.8382","201.892","4.51317","ok","1","54.461","1.74456","55.1678","37","37","0.167","42.932","1.73299","true"
+"hotelling_t2","12.8382","201.892","4.51317","ok","2","8.776","0.260003","8.22201","6","6","0.687","3.914","0.250814","true"
+"mewma(lam=0.1)","10.8622","208.974","4.56676","ok","1","11.529","0.173058","5.47258","10","10","0.509",,,
+"mewma(lam=0.1)","10.8622","208.974","4.56676","ok","2","4.862","0.0421513","1.33294","5","5","0.998",,,
