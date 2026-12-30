@@ -140,21 +140,72 @@ const AI_DRIVERS = {
   // 单条路径与 ARL 页（仿真实验）：run_path_demo 写在 pagedrive_sim.js（和同一页的蒙特卡洛 ARL、估计参数 ARL、
   // 第一阶段样本量共用过程、故障、控制图三块的填法；多元过程、控制图库的方法、残差图、时变限都在那里）
 
-  // 数据页：生成模拟数据
+  // 数据页：生成模拟数据。生成器自己只有独立正态单变量过程和四种故障；其余的过程 / 故障，像用户一样把生成器的
+  // “过程”或“故障”选成“沿用‘单条路径与 ARL’页”，在那一页的输入框里填（服务器一侧 page_drive.data_modes 同一规则）
   async simulate_dataset(act) {
-    const p = act.params, f = p.fault || { type: "none" };
+    const p = act.params, f = p.fault || { type: "none" }, pr = p.process || {};
+    const ft = f.type || "none";
+    const procPage = (pr.model || "iid") !== "iid" || (pr.noise || "normal") !== "normal" || Number(pr.dim || 1) !== 1;
+    const faultPage = !["none", "mean_shift", "sd_scale", "drift"].includes(ft)
+      || (Array.isArray(f.vars) && f.vars.length > 0) || (Array.isArray(f.var_deltas) && f.var_deltas.length > 0)
+      || (ft === "drift" && f.drift_period !== undefined && f.drift_period !== null && !adNum(f.drift_period, 50));
+    if (faultPage && ft !== "none" && !$("ftype")) throw adErr(adT("找不到“单条路径与 ARL”页的故障设置", "The fault settings of the path page are missing"), true);
+    if ((procPage || faultPage) && typeof base !== "function") throw adErr(adT("找不到“单条路径与 ARL”页的设置", "The path page settings are missing"), true);
+    if (faultPage) {   // 那一页的故障下拉框要等故障目录载入后才有全部故障
+      for (let i = 0; i < 50 && ![...$("ftype").options].some(o => o.value === ft); i++) await adWait(100);
+    }
     adGo("data");
     const sec = $("dpSim"); if (sec && "open" in sec) sec.open = true;
-    adSet("simProc", "own");
-    adSet("simFault", f.type || "none");
-    if ((f.type || "none") !== "none") { adSet("simDelta", f.delta); adSet("simTau", f.tau); }
+    // 先在“单条路径与 ARL”页填过程 / 故障（没说的回到那一页的默认值），再回到数据页选“沿用”
+    if (procPage) {
+      adSet("model", pr.model || "iid"); adSet("phi", pr.phi ?? 0.5);
+      adSet("noise", pr.noise || "normal"); adSet("df", pr.df ?? 5); adSet("gamma_shape", pr.gamma_shape ?? 2);
+      adSet("lognorm_sigma", pr.lognorm_sigma ?? 0.5);
+      adSet("dim", pr.dim ?? 1); adSet("corr", pr.corr ?? 0.5); adSet("corr_type", pr.corr_type || "equi");
+      adSet("shift_dir", pr.shift_dir || "first");
+    }
+    if (faultPage) {
+      adSet("ftype", ft);              // 换故障类型时那一页按故障目录重画附加参数（默认值）
+      if (typeof renderFaultExtra === "function" && !document.querySelector("#faultExtra [data-fkey]") && ft !== "none") renderFaultExtra();
+      adSet("delta", f.delta ?? 1); adSet("tau", f.tau ?? 100); adSet("drift_period", f.drift_period ?? 50);
+      document.querySelectorAll("#faultExtra [data-fkey]").forEach(inp => {
+        const k = inp.dataset.fkey;
+        let v = f[k];
+        if (k === "vars") v = Array.isArray(v) ? v.map(x => Number(x) + 1).join(", ") : undefined;
+        else if (k === "var_deltas") v = Array.isArray(v) ? v.join(", ") : undefined;
+        if (v === undefined || v === null) return;
+        inp.value = String(v); inp.dispatchEvent(new Event("input", { bubbles: true })); inp.dispatchEvent(new Event("change", { bubbles: true }));
+        adMark(inp);
+      });
+      for (const k of ["period", "spike_prob", "mix_prob", "phi_new", "shape_df", "corr_new", "seq_gap", "vars", "var_deltas"]) {
+        if (f[k] !== undefined && f[k] !== null && !(Array.isArray(f[k]) && !f[k].length) && !document.querySelector(`#faultExtra [data-fkey="${k}"]`))
+          throw adErr(adT(`“单条路径与 ARL”页的“${ft}”故障没有 ${k} 这个输入框`, `The path page has no ${k} field for fault “${ft}”`), true);
+      }
+      if (typeof syncForm === "function") syncForm();
+    }
+    adSet("simProc", procPage ? "simpage" : "own");
+    adSet("simFault", faultPage ? "simpage" : ft);
+    if (!faultPage && ft !== "none") { adSet("simDelta", f.delta); adSet("simTau", f.tau); }
+    else { adReset("simDelta", "1"); adReset("simTau", "101"); }
     adSet("simLen", p.length); adSet("simMean", p.mean); adSet("simSd", p.sd); adSet("simSeed", p.seed);
     adSet("simName", p.name || "");
     let req;
     try { req = simDsRequest(true); } catch (e) { throw adErr(e.message); }
+    // 按页面自己的读法读回来核对（过程、故障的每一项，长度、均值、标准差、种子）
     const bad = [];
-    if (req.fault.type !== (f.type || "none")) bad.push("fault");
-    if ((f.type || "none") !== "none" && (!adNum(req.fault.delta, f.delta) || !adNum(req.fault.tau, f.tau))) bad.push("delta/tau");
+    const rp = req.process || {}, rf = req.fault || {};
+    for (const [k, v] of Object.entries(pr)) {
+      if (v === undefined || v === null || (!procPage && !["model", "noise", "dim"].includes(k))) continue;   // 生成器自己的过程只有这三项
+      if (typeof v === "number" ? !adNum(rp[k], v) : String(rp[k]) !== String(v)) bad.push(`process.${k}`);
+    }
+    if ((rf.type || "none") !== ft) bad.push("fault.type");
+    for (const [k, v] of Object.entries(f)) {
+      if (k === "type" || v === undefined || v === null || !(k in rf)) continue;
+      const same = Array.isArray(v) ? JSON.stringify((rf[k] || []).map(Number)) === JSON.stringify(v.map(Number)) : adNum(rf[k], v);
+      if (!same) bad.push(`fault.${k}`);
+    }
+    if (ft !== "none" && f.delta !== undefined && !adNum(rf.delta, f.delta)) bad.push("fault.delta");
+    if (ft !== "none" && f.tau !== undefined && !adNum(rf.tau, f.tau)) bad.push("fault.tau");
     if (!adNum(req.length, p.length) || !adNum(req.mean, p.mean) || !adNum(req.sd, p.sd) || !adNum(req.seed, p.seed)) bad.push("length/mean/sd/seed");
     if (bad.length) throw adErr(adT("页面上没填对：", "Could not fill: ") + bad.join(", "), true);
     adMark("simDs");
