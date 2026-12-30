@@ -39,6 +39,7 @@ jobs:
           - { name: g4, sel: "-k test_g4_" }
           - { name: drive1, sel: "tests_e2e/test_drive_sim.py tests_e2e/test_drive_cmp.py tests_e2e/test_drive_model.py tests_e2e/test_drive_explain.py" }
           - { name: drive2, sel: "tests_e2e/test_drive_analysis.py tests_e2e/test_drive_msa.py tests_e2e/test_drive_data.py tests_e2e/test_drive_cc.py" }
+          - { name: claude, sel: "tests_e2e/test_claude_ai.py" }
           - { name: feat1, sel: "-k feat1" }
           - { name: feat2, sel: "-k feat2" }
           - { name: feat3, sel: "-k test_feat3_" }

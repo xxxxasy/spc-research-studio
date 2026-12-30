@@ -139,6 +139,9 @@ def restore(conv: Any) -> None:
     if isinstance(msgs, list) and msgs and cur.get("provider"):
         conv.provider = str(cur["provider"])
         conv.messages = msgs
+        fz = cur.get("frozen")   # Claude：这段对话固定的系统提示和工具名（assistant.frozen_toolset），原样接回
+        if isinstance(fz, dict) and isinstance(fz.get("system"), str) and isinstance(fz.get("names"), list):
+            conv.frozen = fz
     else:   # 原始消息太大没存下：接不上了，放进“以前的对话”
         with _LOCK:
             d = _read()
@@ -160,6 +163,7 @@ def record_turn(conv: Any, question: str, page: str, reply: str, note: Any, step
             d["current"] = cur
         cur["turns"].append(_turn(question, page, reply, note, steps))
         cur["messages"] = conv.messages
+        cur["frozen"] = getattr(conv, "frozen", None)
         cur["resumable"] = True
         cur["updated"] = _now()
         return _write(d)

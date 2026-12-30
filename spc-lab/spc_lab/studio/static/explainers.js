@@ -245,8 +245,7 @@ function aiTestInsert() {
   // “AI 助手”页的连接设置里已经有“测试连接”，页头不再放第二个；抽屉里没有设置栏，所以放一个
   const dockHead = document.querySelector("#dock .dockhead");
   if (dockHead && !dockHead.querySelector(".aitest")) {
-    const b = aiTestButton("dock");
-    b.style.marginLeft = "auto"; b.style.marginRight = "6px";
+    const b = aiTestButton("dock");   // 位置和换行由 console.css 的 .dockhead .aitest 管
     const close = $("dockClose");
     if (close && close.parentNode === dockHead) dockHead.insertBefore(b, close); else dockHead.append(b);
   }

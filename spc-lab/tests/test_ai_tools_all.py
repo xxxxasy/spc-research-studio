@@ -424,7 +424,7 @@ class LazyLoading(AssistantBase):
         self.assertEqual(A.active_groups("causal", extra=["nn"]), ["core", "causal", "nn"])
         self.assertEqual(set(A.active_tools(A.active_groups(extra="all"))), set(A.TOOL_INDEX))
 
-    def test_model_loads_a_group_then_uses_it_anthropic(self):
+    def test_model_loads_a_group_then_uses_it_anthropic_tools_stay_fixed(self):
         self.ready("anthropic")
         fake = self.use([
             anth_tool("load_tool_group", {"groups": ["nn"]}, "toolu_a"),
@@ -437,13 +437,14 @@ class LazyLoading(AssistantBase):
         self.assertEqual([s["tool"] for s in r["steps"]], ["load_tool_group", "nn_templates"])
         self.assertTrue(all(s["ok"] for s in r["steps"]), r["steps"])
         self.assertEqual(r["steps"][1]["title"], "网络模板")
+        # Claude 的接口：一段对话里工具和系统提示固定（全部工具一开始就带上），加载工具组不改它们；
+        # 新的 Claude 模型把 thinking 块绑定在系统提示和工具上，变了就返回 400
         tools = [{t["name"] for t in c["body"]["tools"]} for c in fake.calls]
-        core = set(T.GROUPS["core"]["tools"])
-        self.assertEqual(tools[0], core)
-        self.assertEqual(tools[1], core | set(T.GROUPS["nn"]["tools"]))
-        self.assertIn("load_tool_group", fake.calls[0]["body"]["system"])
-        self.assertIn("- nn 可调神经网络：", fake.calls[0]["body"]["system"])
-        self.assertEqual(fake.calls[0]["body"]["system"], fake.calls[1]["body"]["system"])   # 系统提示不随加载变化
+        self.assertTrue(all(t == set(A.TOOL_INDEX) for t in tools))
+        sys0 = "".join(b["text"] for b in fake.calls[0]["body"]["system"])
+        self.assertIn("不需要先调用 load_tool_group", sys0)
+        self.assertIn("- nn 可调神经网络：", sys0)
+        self.assertTrue(all(c["body"]["system"] == fake.calls[0]["body"]["system"] for c in fake.calls))
         self.assertEqual(r["tool_groups"], ["core", "nn"])
         self.assertEqual(len(ai_usage.rows()) - n0, 3)   # 用量记账照旧：每次请求一条
         # 下一问不用再加载：对话里用过的组一直带着
@@ -479,13 +480,13 @@ class LazyLoading(AssistantBase):
             with self.assertRaises(InputError):
                 A.chat({"message": "hi", "tool_groups": bad})
 
-    def test_bedrock_tool_config_follows_groups(self):
+    def test_bedrock_tool_config_is_fixed_full_set(self):
         self.ready("bedrock")
         reply = {"output": {"message": {"role": "assistant", "content": [{"text": "好"}]}}, "stopReason": "end_turn"}
         fake = self.use([reply])
         A.chat({"message": "hi", "context": {"page": "msa"}})
         names = {t["toolSpec"]["name"] for t in fake.calls[0]["body"]["toolConfig"]["tools"]}
-        self.assertEqual(names, set(T.GROUPS["core"]["tools"]) | set(T.GROUPS["msa"]["tools"]))
+        self.assertEqual(names, set(A.TOOL_INDEX))   # Bedrock 上多是 Claude：同样整段对话固定带全部工具
 
     def test_bad_group_name_is_chinese_and_ignored(self):
         ok, out = A.run_tool("load_tool_group", {"groups": ["nope"]})

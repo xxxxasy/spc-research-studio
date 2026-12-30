@@ -190,7 +190,7 @@ class ChatOnPageTests(DriveBase):
         self.assertEqual(sent["used_settings"]["lam"], 0.1)
         self.assertIn("first_alarm_point", sent)
         # 系统提示里有页面参数清单
-        self.assertIn("页面操作（重要）", fake.calls[0]["body"]["system"])
+        self.assertIn("页面操作（重要）", json.dumps(fake.calls[0]["body"]["system"], ensure_ascii=False))
 
     def test_simulate_and_path_run_on_page(self):
         self.ready()

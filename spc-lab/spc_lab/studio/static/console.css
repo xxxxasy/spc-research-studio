@@ -337,8 +337,15 @@ details.help code { background: var(--surface-sunken); padding: 0 3px; border-ra
 .dock { position:fixed; right:22px; bottom:20px; z-index:var(--z-dock); width:420px; max-width:calc(100vw - 260px); max-height:calc(100vh - 90px);
         display:flex; flex-direction:column; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:0;
         padding:var(--sp3) var(--sp4); box-shadow:var(--shadow-3); overflow:hidden; }
-.dockhead { display:flex; justify-content:space-between; align-items:center; }
-.dockhead b { color:var(--dark); }
+.dockhead { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:4px 8px; }
+.dockhead b { color:var(--dark); flex:1 1 auto; min-width:0; }
+/* “测试连接”和它的结果另起一行占满宽度：窄窗口里标题、按钮和“已连接：…”不再挤在一行里互相压住 */
+.dockhead .aitest { order:3; flex:1 1 100%; min-width:0; }
+.dockhead .aitest .small { overflow-wrap:anywhere; }
+/* 抽屉是竖排的弹性布局、高度有上限：只有对话记录可以缩短（自己滚动），标题、页面说明、推荐问题、输入框都保持原高，
+   不会被压扁后叠在一起 */
+.dock > * { flex-shrink:0; }
+.dock > .dockchat { flex:1 1 auto; min-height:80px; overflow-y:auto; }
 .dockchips { display:flex; flex-wrap:wrap; gap:6px; }
 .dockchips .btn-small { white-space:normal; text-align:left; }
 .dockchat { flex:1; min-height:120px; max-height:42vh; margin-bottom:0; }

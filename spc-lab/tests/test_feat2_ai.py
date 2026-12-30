@@ -223,7 +223,8 @@ class FullFlowTests(Base):
         # 旧上限（8 次请求）走不完：7 次请求调了 7 个功能，第 8 次不让调用，比较、解释、报告都没做
         self.assertEqual(len(fake.bodies), 8)
         self.assertEqual(fake.bodies[-1]["tool_choice"], {"type": "none"})
-        self.assertIn("控制台说明", fake.bodies[-1]["system"])
+        # 到上限的说明追加在最后一条用户消息里（Claude：不改系统提示，见 test_thinking_binding）
+        self.assertIn("控制台说明", json.dumps(fake.bodies[-1]["messages"][-1]["content"], ensure_ascii=False))
         self.assertEqual([s["tool"] for s in r["steps"]], [p[0] for p in PLAN[:7]])
         lim = r["limit"]
         self.assertEqual((lim["reason"], lim["last_step"], lim["done"], lim["max_rounds"]), ("rounds", 7, 7, 8))

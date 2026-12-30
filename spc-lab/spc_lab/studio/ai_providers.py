@@ -543,16 +543,17 @@ def parse_list(pid: str, r: Any) -> List[Dict[str, str]]:
 
 
 # ====================================================================== 错误
-_HINTS = {400: "请求被拒绝（多半是模型名或参数不被支持）", 401: "密钥无效或已过期", 403: "这个密钥没有权限使用该模型或接口",
+_HINTS = {400: "AI 服务拒绝了这次请求", 401: "密钥无效或已过期", 403: "这个密钥没有权限使用该模型或接口",
           404: "找不到模型或接口（请检查模型名和接口地址）", 408: "AI 服务响应超时，请稍后再试", 413: "内容太长，请缩短后再试",
           422: "请求参数不被接受（请检查模型名）", 429: "请求太频繁或额度不足（请稍后再试，或检查账户余额和配额）",
           529: "AI 服务暂时繁忙"}
+_BAD_MODEL = re.compile(r"\bmodel\b|not supported|unsupported|does not support|is deprecated", re.I)
 _BAD_KEY = re.compile(r"api[ _-]?key[^.]{0,40}(invalid|not valid|incorrect|expired)|API_KEY_INVALID|invalid[ _-]api[ _-]?key|"
                       r"authentication|unauthori[sz]ed", re.I)
 
 
 def error_message(code: int, detail: Any) -> str:
-    """把 HTTP 错误整理成中文说明（服务返回的原话附在后面，最多 300 字）。"""
+    """把 HTTP 错误整理成中文说明（服务返回的原话附在后面，最多 1200 字）。"""
     if isinstance(detail, list) and detail:
         detail = detail[0]
     msg = ""
@@ -564,12 +565,19 @@ def error_message(code: int, detail: Any) -> str:
             msg = err
         if not msg:
             msg = detail.get("message") or detail.get("Message") or detail.get("msg") or ""
-    msg = " ".join(str(msg).split())[:300]
+    msg = " ".join(str(msg).split())
+    if len(msg) > 1200:
+        msg = msg[:1200] + "…"
     hint = _HINTS.get(code, "AI 服务出错")
     if code >= 500 and code not in (529,):
         hint = "AI 服务暂时出错"
     if code in (400, 403) and _BAD_KEY.search(msg):   # 例如 Gemini 对无效密钥返回 400
         hint = _HINTS[401]
+    elif code == 400 and "bound to a different conversation" in msg:
+        hint = ("AI 服务拒绝接着这段对话：对话记录和模型当时看到的不一致"
+                "（新的 Claude 模型会核对每一步的思考记录是否属于同一段对话）。点“新对话”重新开始即可")
+    elif code == 400 and _BAD_MODEL.search(msg):
+        hint = "AI 服务拒绝了这次请求（模型名可能不对，或这个模型不支持这项设置）"
     return f"{hint}（HTTP {code}）" + (f"：{msg}" if msg else "")
 
 

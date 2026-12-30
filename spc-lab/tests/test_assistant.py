@@ -40,6 +40,11 @@ class FakeService:
         return r
 
 
+def system_text(body):
+    s = body.get("system")
+    return s if isinstance(s, str) else "".join(b.get("text", "") for b in s or [] if isinstance(b, dict))
+
+
 def anth_text(text, stop="end_turn"):
     return {"content": [{"type": "text", "text": text}], "stop_reason": stop}
 
@@ -208,10 +213,13 @@ class AnthropicLoopTests(AssistantBase):
         self.assertEqual(first["headers"]["x-api-key"], KEY)
         self.assertEqual(first["headers"]["anthropic-version"], A.ANTHROPIC_VERSION)
         self.assertEqual(first["body"]["model"], "test-model")
-        self.assertIn("必须来自本次对话中工具返回的结果", first["body"]["system"])
-        # 工具按组按需加载：第一轮只带核心组；用过 normality_test 之后，它所在的组从下一轮起一直带着
-        self.assertEqual({t["name"] for t in first["body"]["tools"]}, set(A.ai_tools.GROUPS["core"]["tools"]))
-        self.assertIn("normality_test", {t["name"] for t in fake.calls[2]["body"]["tools"]})
+        self.assertIn("必须来自本次对话中工具返回的结果", system_text(first["body"]))
+        # Claude：一段对话里系统提示和工具不变（全部工具一开始就带上，thinking 块绑定在它们上面），系统提示打缓存标记
+        self.assertEqual({t["name"] for t in first["body"]["tools"]}, set(A.TOOL_INDEX))
+        for c in fake.calls[1:]:
+            self.assertEqual(c["body"]["system"], first["body"]["system"])
+            self.assertEqual(c["body"]["tools"], first["body"]["tools"])
+        self.assertEqual(first["body"]["system"][-1]["cache_control"], {"type": "ephemeral"})
         third = fake.calls[2]["body"]["messages"]
         self.assertEqual(third[-1]["role"], "user")
         self.assertEqual(third[-1]["content"][0]["tool_use_id"], "toolu_b")

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextvars
 import hashlib
+import copy
 import json
 import logging
 import os
@@ -1752,10 +1753,14 @@ class Conversation:
         self.history_loaded = False   # 本机对话记录（ai_history.py）里上次没结束的对话是否已接回
         self.session = secrets.token_hex(16)   # 这段对话的编号：AI 提出的删除请求只在同一段对话里能确认
         self.carry: Optional[str] = None   # 上一问到了上限、没做完：附在下一问后面告诉模型停在哪一步（用户发“继续”时接着做）
+        # Claude（Anthropic、Bedrock）：这段对话固定的系统提示和工具（见 frozen_toolset）。新的 Claude 模型把每个 thinking 块
+        # 绑定在产生它时的 system、tools 和前面的消息上，之后任何一项变了都返回 400，所以一段对话里这两样不能变。
+        self.frozen: Optional[Dict[str, Any]] = None
 
     def reset(self):
         self.provider, self.messages = None, []
         self.carry = None
+        self.frozen = None
         self.session = secrets.token_hex(16)
         ai_delete.clear()   # 新对话：上一段对话里还没确认的删除请求一起作废
 
@@ -1763,19 +1768,110 @@ class Conversation:
 CONV = resources.PerAccount.of(Conversation)
 
 
+# 接口要求一段对话里系统提示和工具不变的格式（Claude 的 thinking 块绑定，见 Conversation.frozen）
+FROZEN_KINDS = ("anthropic", "bedrock")
+
+
+def frozen_groups_prompt() -> str:
+    """固定工具集时系统提示里的工具说明：全部工具一开始就带上，不用再加载。"""
+    lines = [f"- {g} {info['title']}：{info['desc']}" for g, info in ai_tools.GROUPS.items() if g != ai_tools.CORE]
+    return ("\n\n控制台的全部功能都已经在工具清单里，直接调用即可，不需要先调用 load_tool_group。功能按组分类如下：\n"
+            + "\n".join(lines))
+
+
+def frozen_toolset(drive: bool) -> Dict[str, Any]:
+    """一段对话开始时定下的系统提示和工具（全部工具）。之后这段对话的每次请求都原样用它，变化只追加在消息末尾：
+    到上限的说明追加在最后一条用户消息里（_append_note），换页面、加载工具组都不改它。
+    全部工具约 5 万字；系统提示和工具放在请求最前面并打上缓存标记，同一段对话后面的请求按缓存价计。"""
+    names = active_tools(list(ai_tools.GROUPS))
+    system = with_style(SYSTEM_PROMPT + frozen_groups_prompt() + (page_drive.catalog_text(None) if drive else ""))
+    return {"system": system, "names": names, "drive": bool(drive)}
+
+
+def _append_note(kind: str, messages: List[Dict[str, Any]], text: str) -> None:
+    """把一段说明追加到最后一条用户消息末尾（这条消息还没发出过）：不改系统提示，也不改已经发出的消息。"""
+    if not messages or messages[-1].get("role") != "user":
+        messages.append(_user_message(kind, text))
+        return
+    last = messages[-1]
+    c = last.get("content")
+    block = {"text": text} if kind == "bedrock" else {"type": "text", "text": text}
+    if isinstance(c, str):
+        last["content"] = ([{"text": c}] if kind == "bedrock" else [{"type": "text", "text": c}]) + [block]
+    elif isinstance(c, list):
+        last["content"] = c + [block]
+
+
+def _is_thinking_block(b: Any) -> bool:
+    return isinstance(b, dict) and (b.get("type") in ("thinking", "redacted_thinking") or "reasoningContent" in b)
+
+
+def strip_thinking(messages: List[Dict[str, Any]]) -> int:
+    """去掉对话记录里全部 thinking 块（Anthropic 的 thinking / redacted_thinking、Bedrock 的 reasoningContent），
+    文字和工具调用保留。只在接回的旧对话被拒（thinking 块绑定在旧的系统提示或工具上）时用一次。返回去掉了几块。"""
+    n = 0
+    for m in messages:
+        c = m.get("content") if isinstance(m, dict) else None
+        if m.get("role") != "assistant" or not isinstance(c, list):
+            continue
+        kept = [b for b in c if not _is_thinking_block(b)]
+        n += len(c) - len(kept)
+        if len(kept) != len(c):
+            m["content"] = kept or ([{"text": "（…）"}] if any("reasoningContent" in b for b in c if isinstance(b, dict))
+                                    else [{"type": "text", "text": "（…）"}])
+    return n
+
+
+def thinking_binding_error(e: BaseException) -> bool:
+    """是不是“thinking 块绑定在别的对话上”的 400。"""
+    return getattr(e, "code", None) == 400 and "bound to a different conversation" in str(e)
+
+
 def _toolset(toolset: Optional[Dict[str, Any]]) -> Tuple[str, Optional[List[str]]]:
     """(系统提示, 这一轮带的工具名)。toolset 为 None 时带全部工具、不加分组说明（旧的调用方式）。"""
     if not toolset:
         return with_style(SYSTEM_PROMPT), None
+    if toolset.get("frozen"):
+        return toolset["frozen"]["system"], toolset["frozen"]["names"]
     final = toolset.get("final")   # 到了每问的上限：这一次不能再调用功能，请模型总结进度
     return with_style(SYSTEM_PROMPT + groups_prompt() + (page_drive.catalog_text(toolset.get("names")) if toolset.get("drive") else "") + (("\n\n" + final) if final else "")), \
         toolset.get("names")
+
+
+THINKING_RESET_NOTE = ("这段对话是以前接回来的，和当时的系统提示或工具不一致，模型不接受原来的思考记录。"
+                       "这一问已经去掉了以前的思考记录后重新发送，之后可以照常接着问。")
+THINKING_STUCK = ("AI 服务拒绝接着这段对话（HTTP 400）：这段对话的记录和模型当时看到的不一致"
+                  "（新的 Claude 模型会核对每一步的思考记录是否属于同一段对话）。请点“新对话”重新开始。服务的原话：")
+
+
+def _round_recovering(round_fn, s, key, work, allow, ts, frozen: bool):
+    """发一轮请求。Claude 返回“thinking 块绑定在别的对话上”的 400 时（接回的旧对话、旧版本存下的对话），
+    去掉对话记录里的 thinking 块再发一次；还不行就说明原因、请用户点“新对话”。"""
+    try:
+        return round_fn(s, key, work, allow, ts)
+    except AssistantError as e:
+        if not (frozen and thinking_binding_error(e)):
+            raise
+        if not strip_thinking(work):
+            raise AssistantError(THINKING_STUCK + str(e).split("：", 1)[-1]) from None
+        try:
+            text, calls, note = round_fn(s, key, work, allow, ts)
+        except AssistantError as e2:
+            if thinking_binding_error(e2):
+                raise AssistantError(THINKING_STUCK + str(e2).split("：", 1)[-1]) from None
+            raise
+        return text, calls, (note + " " if note else "") + THINKING_RESET_NOTE
 
 
 def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
     system, names = _toolset(toolset)
     body: Dict[str, Any] = {"model": s.model, "max_tokens": 16000, "system": system,
                             "tools": _anthropic_tools(names), "messages": messages}
+    if toolset and toolset.get("frozen"):
+        # 缓存标记：系统提示末尾一个（缓存工具和系统提示），最后一条消息末尾一个（缓存到目前为止的对话）。
+        # 只加在这次发出的副本上，不写进对话记录；标记的增减不影响 thinking 块的核对
+        body["system"] = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+        body["messages"] = _with_cache_mark(messages)
     if not allow_tools:
         body["tool_choice"] = {"type": "none"}
     r = _post(s.endpoint() + "/v1/messages",
@@ -1800,6 +1896,20 @@ def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool, toolset
         kept = [b for b in content if not (isinstance(b, dict) and b.get("type") == "tool_use")]
         messages[-1]["content"] = kept or [{"type": "text", "text": text or "（未完成）"}]
     return text, calls, note
+
+
+def _with_cache_mark(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """消息列表的副本，最后一条消息的最后一块加上缓存标记（内容是文字串时不加，免得改了这条消息的写法）。"""
+    out = list(messages)
+    if out and isinstance(out[-1], dict) and isinstance(out[-1].get("content"), list) and out[-1]["content"]:
+        last = dict(out[-1])
+        blocks = list(last["content"])
+        b = blocks[-1]
+        if isinstance(b, dict) and b.get("type") in ("text", "tool_result", "image", "document"):
+            blocks[-1] = {**b, "cache_control": {"type": "ephemeral"}}
+            last["content"] = blocks
+            out[-1] = last
+    return out
 
 
 def _anthropic_results(messages, results):
@@ -1865,6 +1975,8 @@ def _bedrock_round(s: Settings, key: str, messages, allow_tools: bool, toolset: 
     system, names = _toolset(toolset)
     body: Dict[str, Any] = {"messages": messages, "system": [{"text": system}],
                             "toolConfig": _bedrock_tools(names)}
+    if toolset and toolset.get("frozen") and "claude" in str(s.model).lower():
+        body["system"].append({"cachePoint": {"type": "default"}})   # Bedrock 上 Claude 的提示缓存
     r = _post(P.bedrock_url(s.endpoint(), s.model), {"Authorization": f"Bearer {key}"}, body, key, s=s)
     out = (r.get("output") or {}).get("message") if isinstance(r, dict) and isinstance(r.get("output"), dict) else None
     if not isinstance(out, dict) or not isinstance(out.get("content"), list):
@@ -2188,6 +2300,10 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
         start = len(messages)
         kind = s.info()["kind"]
         round_fn, results_fn = ROUND[kind]
+        frozen = kind in FROZEN_KINDS
+        if frozen and not CONV.frozen:
+            # 新对话（或旧版本存下、没记固定工具集的对话）：定下这段对话的系统提示和工具
+            CONV.frozen = frozen_toolset(drive)
         carry = CONV.carry
         messages.append(_user_message(kind, message + ctx_text + (carry or "")))
         del_mark = ai_delete.mark()
@@ -2209,12 +2325,19 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                 elif rnd == MAX_ROUNDS - 1:
                     limit = "rounds"   # 到这里说明前面每一轮模型都还在调用功能
                 allow = limit is None
-                groups = active_groups(page_key, messages, want)   # 每轮重算：上一轮 load_tool_group 加载的组这一轮就带上
-                ts = {"groups": groups, "names": active_tools(groups), "drive": drive}
-                if not allow:
-                    ts["final"] = _final_prompt(limit, steps)
                 work = list(messages)      # 等回答时用一份副本：停止之后晚到的回答不会混进对话
-                text, calls, note = _until_done_or_stopped(lambda: round_fn(s, key, work, allow, ts), token)
+                if frozen:
+                    # Claude：系统提示和工具整段对话不变；到上限的说明追加在最后一条用户消息里（这条还没发出过）
+                    ts = {"frozen": CONV.frozen}
+                    if not allow:
+                        work[-1] = copy.deepcopy(work[-1])
+                        _append_note(kind, work, _final_prompt(limit, steps))
+                else:
+                    groups = active_groups(page_key, messages, want)   # 每轮重算：上一轮 load_tool_group 加载的组这一轮就带上
+                    ts = {"groups": groups, "names": active_tools(groups), "drive": drive}
+                    if not allow:
+                        ts["final"] = _final_prompt(limit, steps)
+                text, calls, note = _until_done_or_stopped(lambda: _round_recovering(round_fn, s, key, work, allow, ts, frozen), token)
                 messages[:] = work
                 if text:
                     texts.append(text)
