@@ -64,7 +64,10 @@ async function adpQuietThumbs() {
   const tag = AI_DRIVE.tag;
   try {
     AI_DRIVE.tag = null;
-    adpCaseItems().filter(it => it.loaded && it.id && !CS_THUMBS.has(it.id))
+    // 没有数值列的数据（例如属性一致性的评级表）画不了小图：不替页面去取（页面自己取时也只是不显示小图）
+    const hasNum = (id) => { const d = (typeof DATASETS !== "undefined" ? DATASETS : []).find(x => x.id === id);
+      return !d || !Array.isArray(d.numeric) || d.numeric.length > 0; };
+    adpCaseItems().filter(it => it.loaded && it.id && !CS_THUMBS.has(it.id) && hasNum(it.id))
       .forEach(it => CS_THUMBS.set(it.id, homePost("/api/case/run", { dataset: it.id })));
   } finally { AI_DRIVE.tag = tag; }
   await Promise.allSettled([...CS_THUMBS.values()]);

@@ -220,7 +220,7 @@ def steps(ui, rec, console):
         ui.check(before and not r["ok"] and "period" in r["text"] and "没有运行" in r["text"], f"加法季节没有周期应不运行：{r['text'][:300]}")
         ui.check(page.evaluate("() => window.__fcMark === document.getElementById('fcOut').firstElementChild"), "没法算时预测页不应重算")
         r2 = drive(ui, console, "forecast", {"dataset": monthly, "column": "output", "model": "arima", "p": 4})
-        ui.check(not r2["ok"] and "只到 3" in r2["text"], f"p = 4 页面下拉框没有，应写明原因：{r2['text'][:300]}")
+        ui.check("没有在页面上运行" in r2["text"] and "只到 3" in r2["text"], f"p = 4 页面下拉框没有，应写明原因：{r2['text'][:300]}")
         ui.check(val(ui, "#fcP") == "auto", "页面上填不了的设置不应改动页面")
         return r["text"].split("\n")[0] + "｜" + r2["text"].split("\n")[0]
     rec.step(["AI操作-cc-9"], P, "让 AI 用 Holt-Winters 预测但不给周期；再让它用 ARIMA p = 4",

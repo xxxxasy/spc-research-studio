@@ -33,7 +33,8 @@ def _configure(ui, fake):
     t.get_by_role("button", name="保存设置", exact=True).click()
     expect(t.locator("#aiMsg")).not_to_have_text(re.compile(r"^\s*$|正在保存"), timeout=15000)
     t.get_by_role("button", name="新对话", exact=True).click()
-    return t
+    # AI 在页面上做事时会切到别的页：一直认 AI 助手页本身（不认“当前显示的页”）
+    return ui.page.locator("#tab-ai")
 
 
 def _usage_row(ui, t, differ_from=None):
@@ -87,6 +88,7 @@ def test_ai_multistep_flow_steps_usage_and_stop(ui, flowai):
     b = log.locator(".bubble.ai").last
     # 在页面上做的步骤要切页、填表、点运行，比后台算多花一些时间
     expect(b).not_to_have_text(re.compile("正在思考和计算"), timeout=600000)
+    go(ui, "AI 助手")        # 做页面工具时切走了：回到 AI 助手页看完整回答
     ui.shot("完整流程-回答")
     txt = b.inner_text()
     ui.check("流程做完了" in txt, f"回答里没有模拟模型的结束语：{txt[:300]}")
