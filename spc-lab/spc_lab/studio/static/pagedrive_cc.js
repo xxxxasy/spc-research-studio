@@ -126,7 +126,7 @@ Object.assign(AI_DRIVERS, {
     adCheck(want, req);
     if (kind === "mv" && JSON.stringify(req.columns) !== JSON.stringify(p.columns)) throw adErr(adT("变量列没选对", "Could not select the variables"), true);
     if (kind !== "run" && kind !== "pareto" && JSON.stringify(req.rules) !== JSON.stringify(p.rules)) throw adErr(adT("判异规则没填上", "Could not set the rules"), true);
-    adMark("ccRun");
+    adMark("ccRun"); adRunStart("ccRun");
     const before = CC.last;
     await ccRunNow();
     if ($("ccMsg").classList.contains("err")) throw adErr($("ccMsg").textContent);

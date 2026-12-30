@@ -61,7 +61,7 @@ async function msaAdRun(act, kind, cols, fill, want) {
   const out = $("msaOut");
   const mark = el("span", { hidden: "", "data-ai-drive": act.id });
   out.append(mark);
-  adMark("msaRun");
+  adMark("msaRun"); adRunStart("msaRun");
   await $("msaRun").onclick();
   const msg = $("msaMsg");
   if (msg.classList.contains("err")) { mark.remove(); throw adErr(msg.textContent.trim() || adT("页面报错", "The page reported an error")); }

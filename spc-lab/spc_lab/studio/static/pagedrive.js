@@ -84,6 +84,9 @@ const adNum = (a, b) => (a === null || a === undefined || a === "") ? (b === nul
 const adWait = (ms) => new Promise(r => setTimeout(r, ms));
 
 // 点页面上的运行按钮并等它算完：按钮的 onclick 返回 Promise 时等它；再等 done() 为真（或消息框报错），最多 timeout 毫秒
+// AI 要点“计算”了：页面的“自动重算”在填参数时已经排上了一次（约半秒后），这里让它取消（ux.js 听 ad-run），
+// 不然 AI 算完半秒后页面又按同样的参数再算一遍。直接调用按钮 onclick 的地方都要先调这个。
+function adRunStart(b) { b = typeof b === "string" ? $(b) : b; if (b) b.dispatchEvent(new Event("ad-run")); }
 async function adClickWait(btnId, opts = {}) {
   const b = $(btnId); if (!b) throw adErr(adT(`页面上找不到按钮 ${btnId}`, `Button ${btnId} is not on the page`), true);
   const msg = opts.msg ? $(opts.msg) : null;
@@ -91,6 +94,7 @@ async function adClickWait(btnId, opts = {}) {
   adMark(b);
   if (msg) { msg.classList.remove("err"); }
   let ret;
+  adRunStart(b);
   if (typeof b.onclick === "function") ret = b.onclick(new MouseEvent("click"));
   else b.click();
   if (ret && typeof ret.then === "function") await ret;

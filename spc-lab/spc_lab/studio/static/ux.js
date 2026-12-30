@@ -408,6 +408,9 @@ function uxRunPage(page) {
     else if (!btn.disabled && tick) { clearInterval(tick); tick = null; timerEl.classList.add("hidden"); res.classList.remove("uxbusy"); }
   }).observe(btn, { attributes: true, attributeFilter: ["disabled"] });
   btn.addEventListener("click", () => { ran = true; clearTimeout(timer); });
+  // AI 在页面上点“计算”时直接调用按钮的 onclick（不发 click 事件）：pagedrive.js 先发 ad-run，
+  // 这里同样取消填参数时排上的自动重算，免得算完半秒后又按同样的参数再算一遍
+  btn.addEventListener("ad-run", () => { ran = true; clearTimeout(timer); });
   const left = g.children[0];
   const onEdit = (e) => {
     const t = e.target;
