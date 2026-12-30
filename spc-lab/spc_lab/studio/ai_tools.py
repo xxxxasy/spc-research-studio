@@ -1222,7 +1222,7 @@ RESTRICTED: Dict[str, str] = {
 # 有意不接给 AI 的接口（名字 → 原因），测试用它确认这些接口确实不在工具清单里；笔记里也照此列出
 NOT_FOR_AI: Dict[str, str] = {
     "/api/drive/next": "控制台窗口取“在页面上做”的动作（AI 的页面工具经 page_drive.py 走这里，不是给 AI 直接调的）",
-    "/api/drive/done": "控制台窗口报告页面动作做完了", "/api/agent/enable": "开关本机 AI 程序访问（改设置，只能用户在网页上点）",
+    "/api/drive/done": "控制台窗口报告页面动作做完了", "/api/drive/beat": "控制台窗口报告页面动作还在做", "/api/agent/enable": "开关本机 AI 程序访问（改设置，只能用户在网页上点）",
     "/api/agent/status": "本机 AI 程序访问的状态（界面状态）",
     "/api/agent/tools": "给本机 AI 程序（Claude Code / Codex）列工具：只认访问令牌",
     "/api/agent/call": "本机 AI 程序调用工具：只认访问令牌，工具就是 AI 助手的同名工具",

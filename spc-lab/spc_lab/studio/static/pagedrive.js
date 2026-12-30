@@ -224,12 +224,19 @@ async function aiDriveRun(act) {
   adNote(`${who} ${adT("正在操作这一页：", "is working on this page: ")}${adT("填参数并运行", "filling in settings and running")}（${tr(act.title)}）`);
   if (!drv) return { ok: false, unsupported: true, error: adT("这个功能还没有接到页面上", "Not connected to a page yet") };
   AI_DRIVE.tag = act.id;
+  // 每 3 秒报一次“还在做”（窗口关了或刷新了，服务器就不再等）
+  const beat = setInterval(() => {
+    fetch("/api/drive/beat", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: act.id }) }).catch(() => {});
+  }, 3000);
   try {
+    // 前面的步骤可能在后台新建了数据集：先把页面上的数据集列表更新一下
+    if (typeof refreshDatasets === "function") { try { await refreshDatasets(); } catch (e) { /* 读不到就用现有的列表 */ } }
     await drv(act);
     return { ok: true };
   } catch (e) {
     return { ok: false, unsupported: !!e.unsupported, error: e.message || String(e) };
   } finally {
+    clearInterval(beat);
     AI_DRIVE.tag = null;
     setTimeout(() => adNote(""), 1500);
   }
@@ -249,10 +256,10 @@ async function aiDrivePoll() {
     try {
       const r = await fetch("/api/drive/next", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ wait }) });
       if (r.status === 404) break;                        // 服务器没有这个接口（旧版或在线演示）
-      if (!r.ok) { AI_DRIVE.fails++; await adWait(Math.min(30000, 2000 * AI_DRIVE.fails)); continue; }
+      if (!r.ok) { AI_DRIVE.fails++; await adWait(Math.min(5000, 1000 * AI_DRIVE.fails)); continue; }
       AI_DRIVE.fails = 0;
       act = (await r.json()).action;
-    } catch (e) { AI_DRIVE.fails++; await adWait(Math.min(30000, 2000 * AI_DRIVE.fails)); continue; }
+    } catch (e) { AI_DRIVE.fails++; await adWait(Math.min(5000, 1000 * AI_DRIVE.fails)); continue; }
     if (!act) continue;
     const res = await aiDriveRun(act);
     try {

@@ -158,6 +158,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     # AI 操作页面（page_drive.py）：窗口取动作、报告做完；AI 助手页的“本机 AI 程序”开关
     "/api/drive/next": page_drive.next_action,
     "/api/drive/done": page_drive.action_done,
+    "/api/drive/beat": page_drive.action_beat,
     "/api/agent/enable": lambda req: _agent_enable(req),
     "/api/agent/status": lambda req: page_drive.agent_status(),
     # 本机 AI 程序（Claude Code / Codex 经 mcp_server.py）用的两个接口：只认访问令牌，见 do_POST

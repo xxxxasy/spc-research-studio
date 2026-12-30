@@ -1037,6 +1037,18 @@ def action_done(req: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": True, "known": True}
 
 
+def action_beat(req: Dict[str, Any]) -> Dict[str, Any]:
+    """窗口在页面上做一步时每隔几秒报一次“还在做”：窗口关了或刷新了（不再报）时，调用方不用一直等。"""
+    aid = clean_tag(req.get("id"))
+    st = STATE
+    with st.cond:
+        st.last_poll = time.time()
+        act = st.inflight.get(aid) if aid else None
+        if act is not None:
+            act["beat"] = time.time()
+    return {"ok": True, "known": act is not None}
+
+
 # ---------------------------------------------------------------- 调用方（AI 对话 / 本机程序）这边
 class NotOnPage(Exception):
     """这一步不能在页面上做：调用方改在后台算，原因写进结果。"""
@@ -1044,6 +1056,8 @@ class NotOnPage(Exception):
 
 ACTION_TIMEOUT = 15 * 60       # 一个页面动作最多等多久（ARL 校准可能几分钟）
 TAKE_TIMEOUT = 8.0             # 窗口多久没取走就当作窗口不在
+BEAT_TIMEOUT = 25.0            # 窗口取走以后多久没报“还在做”就当作窗口关了或刷新了
+OPEN_WAIT = 6.0                # 窗口刚打开、或刚断开重连时，等它来问的时间
 
 
 def run_on_page(tool: str, args: Dict[str, Any], *, source: str = "chat",
@@ -1055,7 +1069,14 @@ def run_on_page(tool: str, args: Dict[str, Any], *, source: str = "chat",
     if why:
         raise NotOnPage(why)
     if not window_open():
-        raise NotOnPage("控制台窗口没有打开")
+        # 窗口可能刚打开、或暂时连不上正在重试：等几秒看它来不来问
+        st0 = STATE
+        t_end = time.time() + OPEN_WAIT
+        with st0.cond:
+            while not window_open() and time.time() < t_end:
+                st0.cond.wait(timeout=0.5)
+        if not window_open():
+            raise NotOnPage("控制台窗口没有打开")
     spec = PAGES[tool]
     st = STATE
     if not st.busy.acquire(timeout=ACTION_TIMEOUT):
@@ -1077,6 +1098,10 @@ def run_on_page(tool: str, args: Dict[str, Any], *, source: str = "chat",
                 if "taken" not in act and time.time() - t0 > TAKE_TIMEOUT:
                     act["cancelled"] = True
                     raise NotOnPage("控制台窗口没有响应")
+                if "taken" in act and time.time() - act.get("beat", act["taken"]) > BEAT_TIMEOUT:
+                    act["cancelled"] = True
+                    st.inflight.pop(aid, None)
+                    raise NotOnPage("控制台窗口没有做完这一步（窗口可能关了或刷新了）")
                 if time.time() - t0 > ACTION_TIMEOUT:
                     act["cancelled"] = True
                     st.inflight.pop(aid, None)

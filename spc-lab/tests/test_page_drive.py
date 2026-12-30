@@ -241,6 +241,33 @@ class ChatOnPageTests(DriveBase):
         self.assertFalse(st["page"]["on_page"])
         self.assertIn("找不到输入框", st["page"]["reason"])
 
+    def test_window_that_stops_reporting_is_not_waited_for(self):
+        """窗口取走动作后关了或刷新了（不再报“还在做”）：不一直等，改在后台算并写明原因。"""
+        self.ready()
+        ds = self.data()
+        taken = []
+
+        def vanish():
+            while not taken:
+                code, r = http(self.port, "/api/drive/next", {"wait": 1})
+                if code == 200 and r.get("action"):
+                    taken.append(r["action"])      # 取走以后就没了（不做、不报）
+        th = threading.Thread(target=vanish, daemon=True)
+        th.start()
+        old = PD.BEAT_TIMEOUT
+        PD.BEAT_TIMEOUT = 1.5
+        try:
+            self.use([anth_tool("control_chart", {"dataset": ds, "column": "x", "chart": "imr"}), anth_text("好")])
+            t0 = time.time()
+            r = A.chat({"message": "画 I-MR", "drive": True})
+        finally:
+            PD.BEAT_TIMEOUT = old
+        st = r["steps"][0]
+        self.assertTrue(taken)
+        self.assertLess(time.time() - t0, 30)
+        self.assertFalse(st["page"]["on_page"])
+        self.assertIn("没有做完这一步", st["page"]["reason"])
+
     def test_old_clients_unchanged(self):
         """没带 drive 的调用（旧网页、脚本）照旧在后台算，结果里没有页面信息。"""
         self.ready()

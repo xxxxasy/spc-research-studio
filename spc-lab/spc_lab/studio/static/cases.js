@@ -45,6 +45,9 @@ const CS_SEEN = typeof IntersectionObserver === "undefined" ? null : new Interse
   if (!e.isIntersecting) return;
   CS_SEEN.unobserve(e.target);
   const box = e.target, id = box.dataset.ds;
+  // 没有数值列的数据（例如评级表）画不了小图：不去请求（请求会被拒，浏览器里留一条 400），直接不显示小图
+  const dsx = (typeof DATASETS !== "undefined" ? DATASETS : []).find(d => d.id === id);
+  if (dsx && Array.isArray(dsx.numeric) && !dsx.numeric.length) { box.remove(); return; }
   try {
     if (!CS_THUMBS.has(id)) CS_THUMBS.set(id, homePost("/api/case/run", { dataset: id }));
     const r = await CS_THUMBS.get(id), p = r.result.panels[0], n = p.y.length;

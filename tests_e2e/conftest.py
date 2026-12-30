@@ -44,11 +44,11 @@ ALLOWED: List[tuple] = [
     ("http", r"/favicon\.ico$", "浏览器自动请求网站图标"),
     ("console-error", r"favicon\.ico", "浏览器自动请求网站图标（同上，控制台里的那条）"),
     # 页面一直在等“AI 要在页面上做的事”（/api/drive/next）：用例故意重启控制台时，这个等待请求连不上属正常（页面会自己重试）
-    ("http", r"请求失败 POST \S+/api/drive/next net::ERR_", "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"),
-    ("console-error", r"Failed to load resource: net::ERR_\w+ @ \S+/api/drive/next", "同上，控制台里的那条"),
+    ("http", r"请求失败 POST \S+/api/drive/(next|beat) net::ERR_", "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"),
+    ("console-error", r"Failed to load resource: net::ERR_\w+ @ \S+/api/drive/(next|beat)", "同上，控制台里的那条"),
     # 设密码、登录时会换会话：这时正在发的等待请求带的是旧令牌，被拒一次后页面自动取新令牌重试
-    ("http", r"403 POST \S+/api/drive/next \{\"error\": \"页面已过期，请刷新后再试\", \"csrf\": true\}", "换会话那一刻的等待请求被拒一次（自动重试）"),
-    ("console-error", r"status of 403 \(Forbidden\) @ \S+/api/drive/next", "同上，控制台里的那条"),
+    ("http", r"403 POST \S+/api/drive/(next|beat) \{\"error\": \"页面已过期，请刷新后再试\", \"csrf\": true\}", "换会话那一刻的等待请求被拒一次（自动重试）"),
+    ("console-error", r"status of 403 \(Forbidden\) @ \S+/api/drive/(next|beat)", "同上，控制台里的那条"),
 ]
 
 
