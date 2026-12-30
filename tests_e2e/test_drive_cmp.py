@@ -44,8 +44,8 @@ def checked(ui, sel):
 
 def opt_table(ui):
     """优化设计页“各方法找到的设计”那张表的文字（不含智能解读和注释里的数字）。"""
-    return ui.page.evaluate("""() => { const h = [...document.querySelectorAll('#optOut h3')].find(x => /各方法找到的设计/.test(x.textContent));
-        const t = h && h.nextElementSibling; return t && t.tagName === 'TABLE' ? t.innerText : ''; }""")
+    return ui.page.evaluate("""() => { const t = [...document.querySelectorAll('#optOut table')].find(x => /满足约束/.test(x.textContent));
+        return t ? [...t.querySelectorAll("td,th")].map(c => c.textContent.trim()).join(" | ") : ''; }""")
 
 
 def test_drive_cmp(ui, rec, console):
