@@ -157,8 +157,18 @@ def test_drive_analysis(ui, rec, console):
 
     # ---------------------------------------------------------------- 4. 超出常用范围：照算并提醒；没说的子组回到默认
     def s4():
-        r = drive(ui, console, "capability_analysis", {"dataset": ds, "column": "x", "lsl": 18.8, "usl": 21.2, "conf": 0.999})
+        seen = []
+        def on_req(q):
+            if q.method == "POST" and q.url.split("?")[0].endswith("/api/stats/capability"):
+                seen.append(q.url)
+        page.on("request", on_req)
+        try:
+            r = drive(ui, console, "capability_analysis", {"dataset": ds, "column": "x", "lsl": 18.8, "usl": 21.2, "conf": 0.999})
+            page.wait_for_timeout(1500)     # “自动重算”约半秒后才会动手；等过这段时间再数
+        finally:
+            page.remove_listener("request", on_req)
         ui.check(r["ok"], f"调用失败：{r['text'][:300]}")
+        ui.check(len(seen) == 1, f"AI 点一次“计算”页面只应算一次（自动重算不应再按同样参数算一遍），实际发了 {len(seen)} 次")
         on_page("capability")
         ui.check(val(ui, "#anCapConf") == "0.999", f"置信水平应照 0.999 填，实际 {val(ui, '#anCapConf')}")
         ui.check(val(ui, "#anSubMode") == "none" and val(ui, "#anUsl") == "21.2",
