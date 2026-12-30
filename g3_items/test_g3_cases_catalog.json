@@ -1,0 +1,56 @@
+[
+ {
+  "id": "F0707",
+  "status": "通过",
+  "step": "点开“公开数据集目录”",
+  "want": "摘要写总数和三类各几个，加起来等于总数",
+  "got": "28 个公开数据集：仓库里 12、可下载 12、只给链接 4",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0715",
+  "status": "通过",
+  "step": "点“”的“载入”",
+  "want": "这一行变成“已载入”，数据集列表里多了这份",
+  "got": "“已载入” 6 → 7；数据集 22 → 23",
+  "shot": "test_g3_cases_catalog--01-目录.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0718",
+  "status": "通过",
+  "step": "看目录里的“下载链接”“来源页面”",
+  "want": "都是 https 链接",
+  "got": "62 个，非 https：[]",
+  "shot": "test_g3_cases_catalog--01-目录.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0719",
+  "status": "通过",
+  "step": "看目录里的“下载链接”“来源页面”",
+  "want": "都是 https 链接",
+  "got": "62 个，非 https：[]",
+  "shot": "test_g3_cases_catalog--01-目录.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0717",
+  "status": "通过",
+  "step": "点“复制下载命令”",
+  "want": "剪贴板里是一条下载命令",
+  "got": "python3 datasets/download.py qcc_pistonrings",
+  "shot": "test_g3_cases_catalog--01-目录.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0716",
+  "status": "没测",
+  "step": "点“下载到我的电脑”",
+  "want": "",
+  "got": "会从外网官方来源真的下载文件，CI 里不做；本地验收时手动点一次",
+  "shot": "test_g3_cases_catalog--01-目录.png",
+  "lang": "zh"
+ }
+]

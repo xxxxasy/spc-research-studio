@@ -1,0 +1,29 @@
+[
+ {
+  "id": "F0704",
+  "status": "通过",
+  "step": "英文界面对比后看整页文字",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_cmp_english_en_--01-英文-对比.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0689",
+  "status": "通过",
+  "step": "英文界面看属性（placeholder 等）",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_cmp_english_en_--01-英文-对比.png",
+  "lang": "en"
+ },
+ {
+  "id": "F0687",
+  "status": "通过",
+  "step": "英文界面看下拉选项",
+  "want": "没有中文",
+  "got": "[]",
+  "shot": "test_g3_cmp_english_en_--01-英文-对比.png",
+  "lang": "en"
+ }
+]
