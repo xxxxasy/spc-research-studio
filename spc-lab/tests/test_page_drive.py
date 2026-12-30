@@ -69,7 +69,9 @@ class ResolveTests(unittest.TestCase):
 
     def test_drivable(self):
         self.assertIsNone(PD.drivable("control_chart", PD.resolve("control_chart", {"chart": "ewma", "dataset": "d1", "column": "x"})["params"]))
-        self.assertIn("还不能", PD.drivable("control_chart", {"chart": "t2", "dataset": "d1"}))
+        # 质量控制图页下拉框里的图都能在页面上画（t2 以前在后台算）；页面上没有的选项照旧在后台算
+        self.assertIsNone(PD.drivable("control_chart", {"chart": "t2", "dataset": "d1", "columns": ["a", "b"], "size": 5}))
+        self.assertIn("三个选项", PD.drivable("control_chart", {"chart": "pareto", "dataset": "d1", "other_after": 0.8}))
         # 多元过程、控制图库的方法现在能在页面上填（page_specs/g_sim 组补全）；页面上没有的“校准重复次数”仍在后台算
         self.assertIsNone(PD.drivable("run_path_demo", {"process": {"dim": 3}, "charts": [{"type": "library", "method": "mewma"}]}))
         self.assertIn("校准重复次数", PD.drivable("run_path_demo", {"n_cal": 500, "charts": []}))

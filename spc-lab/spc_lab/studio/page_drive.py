@@ -37,12 +37,22 @@ from . import resources
 # hard (下限, 上限, 是否含下限, 是否含上限)：超出就没法算，拒绝运行；warn (下限, 上限)：建议范围，超出照跑并提醒；
 # when：只在某些设置下才用到（例如 lam 只对 EWMA 图有用），用来决定要不要在“用了哪些默认值”里提它。
 
-CC_CHARTS = {"imr": "单值-移动极差图（I-MR）", "mr": "移动极差图（MR）", "xbar_r": "X̄-R 图", "xbar_s": "X̄-S 图",
-             "ewma": "EWMA 图", "cusum": "CUSUM 图", "ma": "移动平均图（MA）"}
-CC_SUBGROUPED = {"xbar_r", "xbar_s"}
-# 控制图工具能画的全部图（页面能自动填的是 CC_CHARTS 里那几种，其余照旧在后台算）
-CC_ALL_CHARTS = {**CC_CHARTS, **{k: k for k in ("zmr", "p", "np", "u", "c", "laney_p", "laney_u", "run", "pareto", "imr_r",
-                                                 "imr_s", "t2", "gv", "g", "t", "np_sign", "np_wilcoxon")}}
+# 质量控制图页“控制图”下拉框里的全部图（页面上都能自动填、点运行）
+CC_CHARTS = {"imr": "单值-移动极差图（I-MR）", "mr": "移动极差图（MR）", "zmr": "Z-MR 图（标准化单值）",
+             "xbar_r": "X̄-R 图", "xbar_s": "X̄-S 图", "imr_r": "I-MR-R 图（组间/组内）", "imr_s": "I-MR-S 图（组间/组内）",
+             "ewma": "EWMA 图", "cusum": "CUSUM 图", "ma": "移动平均图（MA）",
+             "p": "P 图（不合格品率）", "np": "NP 图（不合格品数）", "u": "U 图（单位缺陷数）", "c": "C 图（缺陷数）",
+             "laney_p": "Laney P′ 图", "laney_u": "Laney U′ 图", "g": "G 图（稀有事件之间的数量）",
+             "t": "T 图（稀有事件之间的时间）", "t2": "Hotelling T² 图（多元子组）", "gv": "广义方差 |S| 图（多元子组）",
+             "np_sign": "符号控制图（非参数）", "np_wilcoxon": "Wilcoxon 符号秩控制图（非参数）", "run": "运行图（游程检验）",
+             "pareto": "帕累托图"}
+CC_ALL_CHARTS = CC_CHARTS
+# 和 cc.js 的 CC_KIND 相同：决定页面上显示哪些输入框、ccRequest() 发出哪些设置
+CC_KIND = {"imr": "var", "mr": "var", "zmr": "zmr", "xbar_r": "sub", "xbar_s": "sub", "imr_r": "sub", "imr_s": "sub",
+           "ewma": "tw", "cusum": "tw", "ma": "tw", "p": "attr", "np": "attr", "u": "attr", "c": "attr", "laney_p": "attr",
+           "laney_u": "attr", "g": "rare", "t": "rare", "t2": "mv", "gv": "mv", "np_sign": "np", "np_wilcoxon": "np",
+           "run": "run", "pareto": "pareto"}
+CC_SUBGROUPED = {c for c, k in CC_KIND.items() if k in ("sub", "mv", "np")}     # 必须分子组的图
 RULE_NAMES = {"1": "只用规则 1（超出控制限）", "we": "西方电气 4 条", "nelson": "Nelson 全部 8 条"}
 FAULT_NAMES = {"none": "无故障", "mean_shift": "均值阶跃偏移", "sd_scale": "标准差放大", "variance_scale": "方差放大",
                "drift": "线性漂移"}
@@ -65,13 +75,89 @@ def _is_cusum(a):
     return a.get("chart") == "cusum"
 
 
+def _cck(a):
+    return CC_KIND.get(str(a.get("chart")), "")
+
+
+def _cc_grouped(a):
+    """页面上这张图按子组画（ccSubgrouped）：必须分子组的图，或 EWMA / CUSUM / MA 给了子组列或子组大小。"""
+    k = _cck(a)
+    return k in ("sub", "mv", "np") or (k == "tw" and bool(a.get("by") or a.get("size")))
+
+
+def _cc_known(a):
+    return a.get("limits_from") == "known"
+
+
+def _cc_rules_on(a):
+    return _cck(a) not in ("run", "pareto", "")
+
+
+def _cc_attr_n(a):
+    return _cck(a) == "attr" and a.get("chart") != "c"
+
+
+# 页面会不会把这个设置发出去（cc.js 的 ccRequest 和 syncCcForm）：页面用不到的设置不填，结果里写明
+CC_USES = {
+    "column": lambda a: _cck(a) != "mv",
+    "columns": lambda a: _cck(a) == "mv",
+    "both": lambda a: _cck(a) == "mv",
+    "by": lambda a: _cck(a) == "zmr" or (_cc_grouped(a) and bool(a.get("by"))),
+    "size": lambda a: (_cc_grouped(a) and not a.get("by")) or (_cc_attr_n(a) and not a.get("size_column")),
+    "size_column": _cc_attr_n,
+    "partial": lambda a: _cc_grouped(a) and not a.get("by") and _cck(a) != "mv",
+    "method": lambda a: _cc_grouped(a) and _cck(a) in ("sub", "tw"),
+    "sigma_by": lambda a: _cck(a) == "zmr",
+    "event_input": lambda a: _cck(a) == "rare",
+    "g_limits": lambda a: a.get("chart") == "g",
+    "t_dist": lambda a: a.get("chart") == "t",
+    "theta0": lambda a: _cck(a) == "np",
+    "alpha": lambda a: _cck(a) == "np",
+    "transform": lambda a: _cck(a) in ("var", "sub", "tw"),
+    "lambda": lambda a: _cck(a) in ("var", "sub", "tw") and a.get("transform") == "boxcox",
+    "count_column": lambda a: _cck(a) == "pareto",
+    "other_after": lambda a: _cck(a) == "pareto",
+    "label": lambda a: _cck(a) in ("var", "attr", "rare") or (_cck(a) == "tw" and not _cc_grouped(a)),
+    "row_from": lambda a: _cck(a) != "pareto",
+    "row_to": lambda a: _cck(a) != "pareto",
+    "rules": _cc_rules_on,
+    "rule_params": _cc_rules_on,
+    "limits_from": _cc_rules_on,
+    "phase1": _cc_rules_on,
+    "exclude": _cc_rules_on,
+    "auto_exclude": _cc_rules_on,
+    "auto_rules": lambda a: _cc_rules_on(a) and bool(a.get("auto_exclude")),
+    "stage": lambda a: _cc_rules_on(a) and _cck(a) != "zmr",
+    "mu": lambda a: _cc_rules_on(a) and _cc_known(a) and (_cck(a) in ("var", "sub", "tw") or a.get("chart") == "t"),
+    "sigma": lambda a: _cc_rules_on(a) and _cc_known(a) and (_cck(a) in ("var", "sub", "tw") or a.get("chart") == "t"),
+    "p0": lambda a: _cc_rules_on(a) and _cc_known(a) and (_cck(a) == "attr" or a.get("chart") == "g"),
+    "missing": lambda a: not _cc_grouped(a) and _cck(a) in ("var", "tw"),
+    "lam": _is_ewma, "L": _is_ewma, "k": _is_cusum, "h": _is_cusum, "fir": _is_cusum,
+    "span": lambda a: a.get("chart") == "ma",
+}
+
+
+def _uses(name):
+    return CC_USES[name]
+
+
 CC_PARAMS = [
     _p("dataset", "数据集", kind="dataset"),
-    _p("chart", "控制图", "imr", kind="choice", choices=CC_ALL_CHARTS),
+    _p("chart", "控制图", "xbar_r", kind="choice", choices=CC_ALL_CHARTS),
     _p("column", "数据列", kind="column"),
-    _p("size", "子组大小（每几行一个子组）", None, kind="int", hard=(2, 1000, True, True), warn=(2, 25),
-       when=lambda a: a.get("chart") in CC_SUBGROUPED and not a.get("by")),
-    _p("by", "子组列", kind="column", when=lambda a: False),
+    _p("columns", "变量列（t2 / gv 图）", kind="columns", when=_uses("columns")),
+    _p("both", "同时画广义方差 |S| 图", kind="bool", when=lambda a: False),
+    _p("by", "子组列（Z-MR 图为品种列）", kind="column", when=lambda a: False),
+    _p("size", "子组大小（每几行一个子组；计数型图为每次的样本量）", None, hard=(0, 10 ** 9, False, True),
+       when=lambda a: False),
+    _p("size_column", "样本量列", kind="column", when=lambda a: False),
+    _p("partial", "不完整的子组", "drop", kind="choice", choices={"drop": "丢弃只有 1 个值的子组", "include": "保留（子组大小可变）"},
+       when=_uses("partial")),
+    _p("method", "σ 的估计方法", "auto", kind="choice",
+       choices={"auto": "默认（X̄-R 用 R̄/d₂，X̄-S 用 S̄/c₄，EWMA、CUSUM、MA 用合并标准差）", "rbar": "平均极差 R̄ / d₂",
+                "sbar": "平均标准差 S̄ / c₄", "pooled": "合并标准差"}, when=_uses("method")),
+    _p("sigma_by", "各品种的 σ", "part", kind="choice", choices={"part": "每个品种各自估计", "pooled": "所有品种共用一个 σ"},
+       when=_uses("sigma_by")),
     _p("lam", "EWMA 平滑系数 λ", 0.2, hard=(0, 1, False, True), warn=(0.05, 0.3), when=_is_ewma),
     _p("L", "EWMA 控制限宽度 L", 3.0, hard=(0, 20, False, True), warn=(2.0, 3.5), when=_is_ewma),
     _p("k", "CUSUM 参考值 k", 0.5, hard=(0, 10, True, True), warn=(0.2, 1.5), when=_is_cusum),
@@ -79,14 +165,183 @@ CC_PARAMS = [
     _p("fir", "CUSUM 快速初始响应（占 h 的比例）", 0.0, hard=(0, 1, True, False), warn=(0, 0.5), when=_is_cusum),
     _p("span", "移动平均跨度", 3, kind="int", hard=(2, 1000, True, True), warn=(2, 20),
        when=lambda a: a.get("chart") == "ma"),
-    _p("rules", "判异规则", "we", kind="choice", choices=RULE_NAMES, when=lambda a: a.get("chart") not in ("run", "pareto")),
+    _p("event_input", "G / T 图的这一列是", "gaps", kind="choice",
+       choices={"gaps": "两次事件之间的间隔", "stamps": "每次事件所在的序号或时刻（自动相减）"}, when=_uses("event_input")),
+    _p("g_limits", "G 图的控制限", "prob", kind="choice", choices={"prob": "概率限（几何分布）", "benneyan": "Benneyan 3σ 限"},
+       when=_uses("g_limits")),
+    _p("t_dist", "T 图的分布", "weibull", kind="choice",
+       choices={"weibull": "Weibull", "exponential": "指数分布", "transform": "1/3.6 次幂变换后画 I-MR 图"}, when=_uses("t_dist")),
+    _p("theta0", "目标中位数 θ₀", when=lambda a: False),
+    _p("alpha", "非参数图的名义误报率 α", 0.0027, hard=(1e-6, 0.2, True, True), when=_uses("alpha")),
+    _p("transform", "画图前的变换", kind="choice", choices={"none": "不变换", "boxcox": "Box-Cox", "johnson": "Johnson"},
+       when=lambda a: False),
+    _p("lambda", "Box-Cox 的 λ", hard=(-5, 5, True, True), when=lambda a: False),
+    _p("count_column", "频数列", kind="column", when=lambda a: False),
+    _p("other_after", "累计超过多少后合并为“其他”", 0.95, hard=(0.5, 1, True, True), when=_uses("other_after")),
+    _p("label", "点的标签列", kind="column", when=lambda a: False),
+    _p("row_from", "只画这几行：从第几行", kind="int", hard=(1, 10 ** 7, True, True), when=lambda a: False),
+    _p("row_to", "到第几行", kind="int", hard=(1, 10 ** 7, True, True), when=lambda a: False),
+    _p("rules", "判异规则", "we", kind="choice", choices=RULE_NAMES, when=_cc_rules_on),
+    _p("rule_params", "判异规则的参数", kind="object", when=lambda a: False),
     _p("limits_from", "控制限从哪来", "estimate", kind="choice",
-       choices={"estimate": "从数据估计（第一阶段）", "known": "历史或标准给定的参数", "auto": "自动"},
-       when=lambda a: a.get("chart") not in ("run", "pareto")),
-    _p("phase1", "估计控制限用前几个点", kind="int", hard=(2, 10 ** 7, True, True), when=lambda a: False),
+       choices={"estimate": "从数据估计（第一阶段）", "known": "历史或标准给定的参数", "auto": "自动（给了已知参数就用）"},
+       when=_cc_rules_on),
+    _p("phase1", "估计控制限用前几个点（子组）", kind="int", hard=(2, 10 ** 7, True, True), when=lambda a: False),
+    _p("stage", "阶段列", kind="column", when=lambda a: False),
+    _p("exclude", "剔除的点", kind="points", when=lambda a: False),
+    _p("auto_exclude", "自动迭代剔除的轮数", kind="rounds", when=lambda a: False),
+    _p("auto_rules", "按哪些信号剔除", "1", kind="choice", choices={"1": "只剔除超出控制限的点", "all": "剔除触发所选任何规则的点"},
+       when=_uses("auto_rules")),
     _p("mu", "已知均值 μ", when=lambda a: False),
     _p("sigma", "已知标准差 σ", hard=(0, 1e12, False, True), when=lambda a: False),
+    _p("p0", "已知的不合格品率、平均缺陷数或事件概率", when=lambda a: False),
+    _p("missing", "单值数据的缺失值", kind="choice", choices={"break": "在缺失处断开", "connect": "跨缺失连接"},
+       when=lambda a: False),
 ]
+CC_KEYS = {p["name"] for p in CC_PARAMS}
+
+
+def _cc_resolve(a: Dict[str, Any], full: Dict[str, Any], used: List[Dict[str, Any]], warns: List[str]) -> None:
+    """质量控制图：补完按图而定的默认值、检查列表类设置，页面上这种图用不到的设置去掉并写明。"""
+    from .cc_api import parse_points
+    from .api import InputError
+    from ..stats import runrules as RR
+    chart = full.get("chart")
+    k = CC_KIND.get(str(chart), "")
+    lim = a.get("limits_from")
+    if lim in (None, "auto"):       # 页面只有“从数据估计”和“给定参数”两项：给了已知参数就是“给定参数”
+        given = any(a.get(x) is not None for x in ("mu", "sigma", "p0"))
+        if lim == "auto" or given:
+            full["limits_from"] = "known" if given else "estimate"
+            used[:] = [u for u in used if u["name"] != "limits_from"]
+    # 子组：必须分子组的图没给子组列时，页面默认每 5 行一个子组；计数型图没给样本量时页面默认每次 100
+    if k in ("sub", "mv", "np") and not full.get("by") and full.get("size") is None:
+        full["size"] = 5
+        used.append({"name": "size", "label": "子组大小（每几行一个子组）", "value": 5, "text": "5"})
+    if _cc_attr_n(full) and full.get("size") is None and not full.get("size_column"):
+        full["size"] = 100
+        used.append({"name": "size", "label": "样本量（每次）", "value": 100, "text": "100"})
+    sz = full.get("size")
+    if sz is not None and _cc_grouped(full) and not full.get("by") and (not 2 <= sz <= 1000 or float(sz) != int(sz)):
+        raise PageInputError(f"子组大小 = {_fmt(sz)} 没法计算：须为 [2, 1000] 内的整数，这一步没有运行")
+    if sz is not None and chart in ("p", "np", "laney_p") and not full.get("size_column") and float(sz) != int(sz):
+        raise PageInputError(f"样本量 = {_fmt(sz)} 没法计算：P / NP 图的样本量是件数，须为整数，这一步没有运行")
+    if sz is not None and float(sz) == int(sz):
+        full["size"] = int(sz)
+    if sz is not None and _cc_grouped(full) and not full.get("by") and sz > 25 and a.get("size") is not None:
+        warns.append(f"子组大小 = {_fmt(sz)} 超出常用范围 2–25，已照你的值运行")
+    if k == "mv":
+        cols = full.get("columns")
+        if not isinstance(cols, list) or not 2 <= len(cols) <= 10 or not all(isinstance(c, str) for c in cols) \
+                or len(set(cols)) != len(cols):
+            raise PageInputError("T² / 广义方差图要 2–10 个不重复的变量列（columns），这一步没有运行")
+    # 判异规则：规则编号列表、规则参数
+    rules = full.get("rules")
+    if isinstance(rules, list):
+        try:
+            t = sorted({int(v) for v in rules})
+        except (TypeError, ValueError):
+            raise PageInputError("判异规则编号须为 1–8 的整数，这一步没有运行")
+        if not t or any(v not in range(1, 9) for v in t):
+            raise PageInputError("判异规则编号须为 1–8（至少 1 条），这一步没有运行")
+        full["rules"] = t
+    rp = full.get("rule_params")
+    if rp not in (None, {}, ""):
+        try:
+            RR.normalize_params(rp, preset=rules if isinstance(rules, str) else None)
+        except Exception as e:   # noqa: BLE001 —— 规则参数没法用：和页面一样说明原因
+            raise PageInputError(f"判异规则参数没法用：{e}，这一步没有运行")
+        full["rule_params"] = {str(t): dict(v) for t, v in rp.items()}
+    # 剔除的点、自动迭代轮数
+    if full.get("exclude") not in (None, "", []):
+        try:
+            full["exclude"] = parse_points(full["exclude"])
+        except InputError as e:
+            raise PageInputError(f"{e}，这一步没有运行")
+    ae = full.get("auto_exclude")
+    if ae is not None:
+        if isinstance(ae, bool):      # 工具说明里写的是“是否自动剔除”：是 = 页面上自动迭代 1 轮
+            full["auto_exclude"] = 1 if ae else 0
+            if ae:
+                warns.append("自动剔除按页面上“自动迭代剔除的轮数” 1 轮做")
+        else:
+            v, _w = _check_value(_p("auto_exclude", "自动迭代剔除的轮数", kind="int", hard=(0, 20, True, True)), ae)
+            full["auto_exclude"] = v
+        if full["auto_exclude"] and full.get("auto_rules") is None:
+            full["auto_rules"] = "1"
+            used.append({"name": "auto_rules", "label": "按哪些信号剔除", "value": "1", "text": "只剔除超出控制限的点"})
+    # 已知参数的取值（和接口同样的检查）
+    p0 = full.get("p0")
+    if p0 is not None and full.get("limits_from") == "known":
+        if chart in ("p", "np", "laney_p", "g") and not 0 < float(p0) < 1:
+            raise PageInputError(f"已知{'事件概率' if chart == 'g' else '不合格品率 p₀'} = {_fmt(p0)} 没法计算：须在 0 和 1 之间，这一步没有运行")
+        if chart in ("u", "c", "laney_u") and not float(p0) > 0:
+            raise PageInputError(f"已知平均缺陷数 = {_fmt(p0)} 没法计算：须大于 0，这一步没有运行")
+    if full.get("row_from") is not None and full.get("row_to") is not None and full["row_to"] < full["row_from"]:
+        raise PageInputError(f"“到第几行”（{full['row_to']}）不能小于“从第几行”（{full['row_from']}），这一步没有运行")
+    # 页面上这种图用不到的设置：不填，写明（页面发出去的请求里也没有它，结果和用户自己在页面上点的一样）
+    name = CC_CHARTS.get(str(chart), str(chart))
+    labels = {p["name"]: p["label"] for p in CC_PARAMS}
+    for key in list(full):
+        if key in CC_USES and full.get(key) not in (None, "", []) and not CC_USES[key](full):
+            if a.get(key) not in (None, "", []):
+                warns.append(f"“质量控制图”页上{name}用不到“{labels.get(key, key)}”，这一项没有填")
+            full.pop(key)
+            used[:] = [u for u in used if u["name"] != key]
+
+
+# 页面发出的请求里这些设置没要求时应是页面默认（空着或默认值）：不是的话说明页面上还留着上一次的设置
+CC_SAME = ("dataset", "chart", "column", "by", "size", "size_column", "partial", "method", "sigma_by", "lam", "L", "k", "h",
+           "fir", "span", "event_input", "g_limits", "t_dist", "theta0", "alpha", "transform", "lambda", "count_column",
+           "other_after", "label", "row_from", "row_to", "phase1", "stage", "mu", "sigma", "p0", "limits_from", "auto_rules",
+           "missing")
+CC_ABSENT = {"stage": None, "label": None, "row_from": None, "row_to": None, "phase1": None, "mu": None, "sigma": None,
+             "p0": None, "lambda": None, "theta0": None, "missing": "break", "transform": "none", "auto_rules": "1",
+             "count_column": None, "size_column": None}
+
+
+def _cc_rules_norm(rules: Any, rp: Any) -> Tuple[List[int], Dict[int, Dict[str, float]]]:
+    from ..stats import runrules as RR
+    preset = rules if isinstance(rules, str) else None
+    tests = list(RR.PRESETS.get(preset, [])) if preset else sorted({int(x) for x in rules or []})
+    return tests, RR.normalize_params(rp or None, preset=preset)
+
+
+def _cc_check(params: Dict[str, Any], req: Dict[str, Any]) -> List[str]:
+    """质量控制图页实际发出的请求（ccRequest）和要求的设置核对。"""
+    from .cc_api import parse_points
+    bad: List[str] = []
+    for key in CC_SAME:
+        want, got = params.get(key), req.get(key)
+        if want is None:
+            if key in CC_ABSENT and got not in (None, "", CC_ABSENT[key]):
+                bad.append(f"{key} 没有要求，页面上是 {_fmt(got)}")
+            continue
+        if key == "missing" and want == "break" and got in (None, "break"):
+            continue
+        if got is None or not _same(want, got):
+            bad.append(f"{key} 要 {_fmt(want)}，页面上是 {_fmt(got) if got is not None else '空'}")
+    if params.get("columns") is not None and list(req.get("columns") or []) != list(params["columns"]):
+        bad.append(f"columns 要 {params['columns']}，页面上是 {req.get('columns')}")
+    if bool(params.get("both")) != bool(req.get("both")) and _cck(params) == "mv":
+        bad.append("both 不一样")
+    if _cc_rules_on(params):
+        try:
+            if _cc_rules_norm(params.get("rules", "we"), params.get("rule_params")) != \
+                    _cc_rules_norm(req.get("rules", "we"), req.get("rule_params")):
+                bad.append(f"判异规则要 {params.get('rules')} {params.get('rule_params') or ''}，页面上是 "
+                           f"{req.get('rules')} {req.get('rule_params') or ''}")
+        except Exception:   # noqa: BLE001
+            bad.append("判异规则读不出来")
+        try:
+            if parse_points(params.get("exclude")) != parse_points(req.get("exclude")):
+                bad.append(f"剔除的点要 {params.get('exclude') or '不剔除'}，页面上是 {req.get('exclude') or '不剔除'}")
+        except Exception:   # noqa: BLE001
+            bad.append("剔除的点读不出来")
+        if int(params.get("auto_exclude") or 0) != int(req.get("auto_exclude") or 0):
+            bad.append(f"自动迭代剔除要 {params.get('auto_exclude') or 0} 轮，页面上是 {req.get('auto_exclude') or 0} 轮")
+    return bad
+
 
 # ---- “单条路径与 ARL”页（仿真实验）共用的过程、故障设置（页面默认值 = 页面刚打开时套用的第一个预设场景
 #      “独立正态 · 均值小偏移”，见 presets.py 与 sim.js applyPreset；故障附加参数的默认值 = /api/faults 目录里的默认值）
@@ -194,7 +449,8 @@ DATA_PARAMS = [
 ]
 
 PAGES: "OrderedDict[str, Dict[str, Any]]" = OrderedDict([
-    ("control_chart", {"page": "cc", "title": "质量控制图", "api": "/api/stats/chart", "params": CC_PARAMS}),
+    ("control_chart", {"page": "cc", "title": "质量控制图", "api": "/api/stats/chart", "params": CC_PARAMS,
+                       "check": _cc_check}),
     ("run_path_demo", {"page": "sim", "title": "单条路径与 ARL", "api": "job:path", "params": PATH_PARAMS}),
     ("simulate_dataset", {"page": "data", "title": "数据 · 生成模拟数据", "api": "/api/data/simulate",
                           "params": DATA_PARAMS}),
@@ -314,9 +570,8 @@ def resolve(tool: str, args: Dict[str, Any]) -> Dict[str, Any]:
     if tool == "run_path_demo":
         resolve_sim_extra(a, full, used, warns)
         full["charts"] = resolve_sim_charts(a.get("charts"), full, used, warns, default=SIM_DEFAULT_CHARTS)
-    if tool == "control_chart" and full.get("chart") in CC_SUBGROUPED and not full.get("by") and full.get("size") is None:
-        full["size"] = 5     # X̄ 图页面默认每 5 行一个子组
-        used.append({"name": "size", "label": "子组大小（每几行一个子组）", "value": 5, "text": "5"})
+    if tool == "control_chart":
+        _cc_resolve(a, full, used, warns)
     if tool == "simulate_dataset" and _get(full, "fault.type") == "none":
         full["fault"] = {"type": "none"}
     extra = spec.get("resolve_extra")
@@ -529,16 +784,14 @@ def drivable(tool: str, params: Dict[str, Any]) -> Optional[str]:
         return None if tool in PAGES else "这个功能还没有接到页面上"
     if tool == "control_chart":
         if params.get("chart") not in CC_CHARTS:
-            return f"“质量控制图”页还不能自动画 {params.get('chart')} 图"
-        extra = set(params) - {"dataset", "chart", "column", "size", "by", "lam", "L", "k", "h", "fir", "span", "rules",
-                               "limits_from", "phase1", "mu", "sigma", "exclude"}
+            return f"“质量控制图”页的下拉框里没有 {params.get('chart')} 这种图"
+        extra = set(params) - CC_KEYS
         if extra:
-            return "“质量控制图”页还不能自动填这些设置：" + "、".join(sorted(extra))
-        if isinstance(params.get("rules"), list) or params.get("rule_params"):
-            return "“质量控制图”页还不能自动勾自选规则"
-        if not params.get("dataset") or not params.get("column"):
-            return None   # 缺数据集 / 数据列：交给页面报“请选择”，和用户自己点一样
-        return None
+            return "“质量控制图”页上没有这些设置：" + "、".join(sorted(extra))
+        oa = params.get("other_after")
+        if oa is not None and not any(abs(float(oa) - v) < 1e-9 for v in (0.95, 0.9, 1.0)):
+            return "“质量控制图”页的“累计超过多少后合并为‘其他’”只有 95%、90%、不合并三个选项"
+        return None   # 缺数据集 / 数据列：交给页面报“请选择”，和用户自己点一样
     if tool == "run_path_demo":
         why = sim_drivable(params)
         if why:
@@ -867,26 +1120,7 @@ def summarize(tool: str, req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[D
     if tool not in ("control_chart", "run_path_demo", "simulate_dataset"):
         return generic_summary(tool, req, result)
     if tool == "control_chart":
-        res = A.slim_chart(result)
-        res["used_settings"] = {k: v for k, v in req.items() if k not in ("annotations",)}
-        name = result.get("chart_name") or CC_CHARTS.get(str(req.get("chart")), str(req.get("chart")))
-        if isinstance(name, dict):
-            name = name.get("zh") or name.get("en") or str(req.get("chart"))
-        bits = []
-        if req.get("chart") == "ewma":
-            bits = [f"λ={_fmt(req.get('lam'))}", f"L={_fmt(req.get('L'))}"]
-        elif req.get("chart") == "cusum":
-            bits = [f"k={_fmt(req.get('k'))}", f"h={_fmt(req.get('h'))}"]
-        elif req.get("chart") == "ma":
-            bits = [f"跨度 {_fmt(req.get('span'))}"]
-        if req.get("size"):
-            bits.append(f"子组 {req.get('size')}")
-        ff = _first_flag(result)
-        n = sum(int(p.get("n_flagged") or 0) for p in result.get("panels") or [])
-        alarm = f"第 {ff[0]} 个点第一次报警，共 {n} 个报警点" if ff else "没有报警点"
-        line = f"在“质量控制图”页画了 {name}" + (f"（{'，'.join(bits)}）" if bits else "") + f"：{alarm}"
-        res["first_alarm_point"] = ff[0] if ff else None
-        return res, line
+        return _cc_summary(req, result)
     if tool == "run_path_demo":
         out = {"process": result.get("process"), "fault": result.get("fault"), "tau": result.get("tau"),
                "target_arl0": result.get("target_arl0"),
@@ -920,6 +1154,90 @@ def summarize(tool: str, req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[D
         line = f"在“数据”页生成了数据集“{ds.get('name')}”（{ds.get('rows')} 行，{ftxt}）"
         return out, line
     raise KeyError(tool)
+
+
+def jsfmt(v: Any, d: int = 4) -> str:
+    """和网页 common.js 的 fmt(v, d) 一样写数字（表格里的数字都这样写）：整数原样，其余保留 d 位小数，
+    很小或很大的用科学计数法。一句话里的数字用它写，和页面表格上的一字不差。"""
+    if v is None or (isinstance(v, float) and math.isnan(v)):
+        return "—"
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return str(v)
+    f = float(v)
+    if math.isinf(f):
+        return "Infinity" if f > 0 else "-Infinity"
+    if f.is_integer() and abs(f) < 1e21:
+        return str(int(f))
+    a = abs(f)
+    if 1e5 <= a < 1e15:
+        r = float(f"{f:.10g}")
+        return str(int(r)) if r.is_integer() else repr(r)
+    if a >= 1e15 or (a < 1e-3 and f != 0):
+        m, e = f"{f:.3e}".split("e")
+        return f"{m}e{'+' if int(e) >= 0 else '-'}{abs(int(e))}"
+    return f"{f:.{d}f}"
+
+
+def _cc_summary(req: Dict[str, Any], result: Dict[str, Any]) -> Tuple[Dict[str, Any], str]:
+    """质量控制图页画完一张图：交给 AI 的精简结果 + 一句话（第几个点第一次报警、共几个报警点；运行图、帕累托图写检验结果）。"""
+    from . import assistant as A
+    res = A.slim_chart(result)
+    res["used_settings"] = {k: v for k, v in req.items() if k not in ("annotations",)}
+    chart = str(req.get("chart"))
+    name = result.get("chart_name") or CC_CHARTS.get(chart, chart)
+    if isinstance(name, dict):
+        name = name.get("zh") or name.get("en") or chart
+    col = req.get("column") or "、".join(req.get("columns") or [])
+    if chart == "pareto":
+        bars = result.get("bars") or []
+        vf = int(result.get("vital_few") or 0)
+        top = [("其他" if b.get("other") else str(b.get("name"))) for b in bars[:vf]]
+        cum = bars[vf - 1].get("cum_pct") if vf and len(bars) >= vf else None
+        line = (f"在“质量控制图”页画了{name}（{col} 列）：共 {jsfmt(result.get('total'))} 次、{result.get('n_categories')} 类"
+                + (f"；前 {vf} 类（{'、'.join(top)}）累计占 {jsfmt(cum, 2)}%" if vf and cum is not None else ""))
+        res["first_alarm_point"] = None
+        return res, line
+    if chart == "run":
+        mr, ud = result.get("median_runs") or {}, result.get("updown_runs") or {}
+        line = (f"在“质量控制图”页画了{name}（{col} 列）：围绕中位数 {jsfmt(mr.get('observed'))} 个游程（期望 "
+                f"{jsfmt(mr.get('expected'))}），聚集 p = {jsfmt(mr.get('p_clustering'))}、混合 p = {jsfmt(mr.get('p_mixtures'))}；"
+                f"上下游程 {jsfmt(ud.get('observed'))} 个（期望 {jsfmt(ud.get('expected'))}），趋势 p = {jsfmt(ud.get('p_trends'))}、"
+                f"振荡 p = {jsfmt(ud.get('p_oscillation'))}")
+        res["first_alarm_point"] = None
+        return res, line
+    bits = []
+    if chart == "ewma":
+        bits = [f"λ={_fmt(req.get('lam'))}", f"L={_fmt(req.get('L'))}"]
+    elif chart == "cusum":
+        bits = [f"k={_fmt(req.get('k'))}", f"h={_fmt(req.get('h'))}"]
+    elif chart == "ma":
+        bits = [f"跨度 {_fmt(req.get('span'))}"]
+    k = CC_KIND.get(chart, "")
+    if k == "attr":
+        if req.get("size_column"):
+            bits.append(f"样本量列 {req.get('size_column')}")
+        elif req.get("size"):
+            bits.append(f"样本量 {_fmt(req.get('size'))}")
+    elif req.get("by") and k == "zmr":
+        bits.append(f"品种列 {req.get('by')}")
+    elif req.get("by"):
+        bits.append(f"子组列 {req.get('by')}")
+    elif req.get("size"):
+        bits.append(f"子组 {req.get('size')}")
+    if req.get("transform") in ("boxcox", "johnson"):
+        bits.append("Box-Cox 变换" if req["transform"] == "boxcox" else "Johnson 变换")
+    if req.get("limits_from") == "known":
+        bits.append("控制限用给定参数")
+    if req.get("stage"):
+        bits.append(f"按 {req.get('stage')} 分阶段")
+    if result.get("excluded_points"):
+        bits.append(f"剔除 {len(result['excluded_points'])} 个点")
+    ff = _first_flag(result)
+    n = sum(int(p.get("n_flagged") or 0) for p in result.get("panels") or [])
+    alarm = f"第 {ff[0]} 个点第一次报警，共 {n} 个报警点" if ff else "没有报警点"
+    line = f"在“质量控制图”页画了 {name}" + (f"（{'，'.join(bits)}）" if bits else "") + f"：{alarm}"
+    res["first_alarm_point"] = ff[0] if ff else None
+    return res, line
 
 
 def defaults_text(used: List[Dict[str, Any]]) -> str:
