@@ -101,7 +101,7 @@ function anTestWant(p) {
     else if (f.multi) want.columns = p.columns;
     else if (f.col2 || f.paired || f.optPaired) want.column2 = p.column2;
   }
-  if (f.prop) { want.event = p.event ?? ""; want.method = p.method ?? "exact"; }
+  if (f.prop) { if (!p.summary) want.event = p.event ?? ""; want.method = p.method ?? "exact"; }   // 汇总数时页面不带“事件”
   if (f.eq) want.equal_var = !!p.equal_var;
   if (AN_H0[t]) want[AN_H0[t]] = p[AN_H0[t]];
   return want;

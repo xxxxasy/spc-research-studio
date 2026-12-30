@@ -417,7 +417,8 @@ def test_page_request(p: Dict[str, Any]) -> Dict[str, Any]:
         elif t in TWO_GROUP + PAIRED + OPT_PAIRED:
             want["column2"] = p.get("column2")
     if t in PROP:
-        want["event"] = p.get("event") or ""
+        if summ is None:          # 用汇总数时页面不带“事件”（12-30 起）
+            want["event"] = p.get("event") or ""
         want["method"] = p.get("method") or "exact"
     if t == "t_two":
         want["equal_var"] = bool(p.get("equal_var"))
