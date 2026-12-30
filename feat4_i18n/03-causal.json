@@ -1,0 +1,33 @@
+{
+ "page": "causal",
+ "no": "03",
+ "title": "因果数据集 Causal datasets",
+ "ran": "已运行",
+ "expanded": 3,
+ "screenshot": "test_feat4_i18n_scan_03-causal-en_--01-03-causal-英文.png",
+ "n_leaks": 0,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Causal datasets",
+   "truncated": false,
+   "pageTruncated": false,
+   "scrollWidth": 99,
+   "clientWidth": 99,
+   "compact": true
+  },
+  "status": []
+ }
+}

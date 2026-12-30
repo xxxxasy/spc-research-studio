@@ -1,0 +1,33 @@
+{
+ "page": "alarm",
+ "no": "16",
+ "title": "可解释报警 Explainable alarms",
+ "ran": "已运行",
+ "expanded": 1,
+ "screenshot": "test_feat4_i18n_scan_16-alarm-en_--01-16-alarm-英文.png",
+ "n_leaks": 0,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Explainable alarms",
+   "truncated": false,
+   "pageTruncated": false,
+   "scrollWidth": 118,
+   "clientWidth": 118,
+   "compact": true
+  },
+  "status": []
+ }
+}

@@ -1,0 +1,33 @@
+{
+ "page": "analysis",
+ "no": "14",
+ "title": "分析 Statistical analysis",
+ "ran": "已运行",
+ "expanded": 0,
+ "screenshot": "test_feat4_i18n_scan_14-analysis-en_--01-14-analysis-英文.png",
+ "n_leaks": 0,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Statistical analysis",
+   "truncated": false,
+   "pageTruncated": false,
+   "scrollWidth": 116,
+   "clientWidth": 116,
+   "compact": true
+  },
+  "status": []
+ }
+}
