@@ -1,0 +1,82 @@
+{
+ "nodeid": "test_g1_empty_start.py::test_page_without_data[flow]",
+ "name": "test_page_without_data[flow]",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "flow：没有数据时打开",
+   "want": "写“还没有数据”，有“导入我的数据”和“用内置数据试一下”两个按钮",
+   "actual": "还没有数据 / 导入我的数据 / 用内置数据试一下",
+   "status": "通过",
+   "shot": "test_page_without_data_flow_--01-flow-没有数据.png",
+   "t": "05:50:24"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "flow：页面文字",
+   "want": "没有原始报错",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_page_without_data_flow_--01-flow-没有数据.png",
+   "t": "05:50:24"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "flow：没有数据时点计算",
+   "want": "提示先导入一份，或用示例；没有原始报错",
+   "actual": "还没有数据：先导入一份，或点“用内置数据试一下”。",
+   "status": "通过",
+   "shot": "test_page_without_data_flow_--02-flow-没有数据时点计算.png",
+   "t": "05:50:24"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "flow：点“用内置数据试一下”",
+   "want": "画出图",
+   "actual": "图 7 张；提示：流程跑完了。各步结果和智能解读在右边，可以整份加入报告。",
+   "status": "通过",
+   "shot": "test_page_without_data_flow_--03-flow-示例结果.png",
+   "t": "05:50:27"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "flow：载入的示例",
+   "want": "只载入“均值偏移”这一份",
+   "actual": "['示例（模拟）：均值偏移 1σ，从第 101 点开始']",
+   "status": "通过",
+   "shot": "test_page_without_data_flow_--03-flow-示例结果.png",
+   "t": "05:50:27"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "flow：出结果后",
+   "want": "空状态不再显示",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_page_without_data_flow_--03-flow-示例结果.png",
+   "t": "05:50:27"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_page_without_data_flow_--01-flow-没有数据.png",
+  "test_page_without_data_flow_--02-flow-没有数据时点计算.png",
+  "test_page_without_data_flow_--03-flow-示例结果.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

@@ -1,0 +1,25 @@
+{
+ "nodeid": "test_g1_empty_start.py::test_run_example_button",
+ "name": "test_run_example_button",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "质量控制图页点“运行示例”",
+   "want": "载入轴径并画出 X̄-R 图",
+   "actual": "['示例（模拟）：轴径，25 组 × 5 件']",
+   "status": "通过",
+   "shot": "test_run_example_button--01-运行示例.png",
+   "t": "05:50:30"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_run_example_button--01-运行示例.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}
