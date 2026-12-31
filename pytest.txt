@@ -1,0 +1,34 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.17.0
+collecting ... collected 11 items
+
+tests_e2e/test_g1_empty_start.py::test_page_without_data[cc] PASSED      [  9%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[analysis] PASSED [ 18%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[msa] PASSED     [ 27%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[forecast] PASSED [ 36%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[alarm] PASSED   [ 45%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[cmp] PASSED     [ 54%]
+tests_e2e/test_g1_empty_start.py::test_page_without_data[flow] PASSED    [ 63%]
+tests_e2e/test_g1_empty_start.py::test_run_example_button PASSED         [ 72%]
+tests_e2e/test_g1_empty_start.py::test_data_page_without_data PASSED     [ 81%]
+tests_e2e/test_g1_empty_start.py::test_empty_pages_english PASSED        [ 90%]
+tests_e2e/test_g1_password_lock.py::test_password_lock_set_restart_unlock PASSED [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[cc]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[analysis]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[msa]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[forecast]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[alarm]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[cmp]
+PASSED tests_e2e/test_g1_empty_start.py::test_page_without_data[flow]
+PASSED tests_e2e/test_g1_empty_start.py::test_run_example_button
+PASSED tests_e2e/test_g1_empty_start.py::test_data_page_without_data
+PASSED tests_e2e/test_g1_empty_start.py::test_empty_pages_english
+PASSED tests_e2e/test_g1_password_lock.py::test_password_lock_set_restart_unlock
+======================== 11 passed in 63.89s (0:01:03) =========================

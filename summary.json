@@ -1,0 +1,274 @@
+{
+ "meta": {
+  "run_number": "248",
+  "run_id": "52999364839",
+  "sha": "4fec55181aa3b059efa48c2ed202cd68eea3d7a4",
+  "ref": "main",
+  "finished": "2026-12-31 16:38:47 UTC",
+  "totals": {
+   "通过": 11,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   },
+   {
+    "kind": "http",
+    "pattern": "请求失败 POST \\S+/api/drive/(next|beat) net::ERR_",
+    "reason": "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "Failed to load resource: net::ERR_\\w+ @ \\S+/api/drive/(next|beat)",
+    "reason": "同上，控制台里的那条"
+   },
+   {
+    "kind": "http",
+    "pattern": "403 POST \\S+/api/drive/(next|beat) \\{\\\"error\\\": \\\"页面已过期，请刷新后再试\\\", \\\"csrf\\\": true\\}",
+    "reason": "换会话那一刻的等待请求被拒一次（自动重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "status of 403 \\(Forbidden\\) @ \\S+/api/drive/(next|beat)",
+    "reason": "同上，控制台里的那条"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_g1_empty_start.py::test_page_without_data[cc]",
+   "title": "没有数据时打开一页：空状态写“还没有数据”；直接点计算说清下一步；点“用内置数据试一下”只载入一份示例并出图",
+   "status": "通过",
+   "duration_s": 8.29,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:54893/favicon.ico:0",
+     "url": "http://127.0.0.1:54893/"
+    }
+   ],
+   "screenshots": [
+    "test_page_without_data_cc_--01-cc-没有数据.png",
+    "test_page_without_data_cc_--02-cc-没有数据时点计算.png",
+    "test_page_without_data_cc_--03-cc-示例结果.png",
+    "test_page_without_data_cc_--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_empty_start.py::test_page_without_data[analysis]",
+   "title": "没有数据时打开一页：空状态写“还没有数据”；直接点计算说清下一步；点“用内置数据试一下”只载入一份示例并出图",
+   "status": "通过",
+   "duration_s": 5.72,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_page_without_data_analysis_--01-analysis-没有数据.png",
+    "test_page_without_data_analysis_--02-analysis-没有数据时点计算.png",
+    "test_page_without_data_analysis_--03-analysis-示例结果.png",
+    "test_page_without_data_analysis_--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_empty_start.py::test_page_without_data[msa]",
+   "title": "没有数据时打开一页：空状态写“还没有数据”；直接点计算说清下一步；点“用内置数据试一下”只载入一份示例并出图",
+   "status": "通过",
+   "duration_s": 5.9,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_page_without_data_msa_--01-msa-没有数据.png",
+    "test_page_without_data_msa_--02-msa-没有数据时点计算.png",
+    "test_page_without_data_msa_--03-msa-示例结果.png",
+    "test_page_without_data_msa_--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_empty_start.py::test_page_without_data[forecast]",
+   "title": "没有数据时打开一页：空状态写“还没有数据”；直接点计算说清下一步；点“用内置数据试一下”只载入一份示例并出图",
+   "status": "通过",
+   "duration_s": 6.01,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_page_without_data_forecast_--01-forecast-没有数据.png",
+    "test_page_without_data_forecast_--02-forecast-没有数据时点计算.png",
+    "test_page_without_data_forecast_--03-forecast-示例结果.png",
+    "test_page_without_data_forecast_--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_empty_start.py::test_page_without_data[alarm]",
+   "title": "没有数据时打开一页：空状态写“还没有数据”；直接点计算说清下一步；点“用内置数据试一下”只载入一份示例并出图",
+   "status": "通过",
+   "duration_s": 6.3,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_page_without_data_alarm_--01-alarm-没有数据.png",
+    "test_page_without_data_alarm_--02-alarm-没有数据时点计算.png",
+    "test_page_without_data_alarm_--03-alarm-示例结果.png",
+    "test_page_without_data_alarm_--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_empty_start.py::test_page_without_data[cmp]",
+   "title": "没有数据时打开一页：空状态写“还没有数据”；直接点计算说清下一步；点“用内置数据试一下”只载入一份示例并出图",
+   "status": "通过",
+   "duration_s": 7.09,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_page_without_data_cmp_--01-cmp-没有数据.png",
+    "test_page_without_data_cmp_--02-cmp-没有数据时点计算.png",
+    "test_page_without_data_cmp_--03-cmp-示例结果.png",
+    "test_page_without_data_cmp_--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_empty_start.py::test_page_without_data[flow]",
+   "title": "没有数据时打开一页：空状态写“还没有数据”；直接点计算说清下一步；点“用内置数据试一下”只载入一份示例并出图",
+   "status": "通过",
+   "duration_s": 5.88,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_page_without_data_flow_--01-flow-没有数据.png",
+    "test_page_without_data_flow_--02-flow-没有数据时点计算.png",
+    "test_page_without_data_flow_--03-flow-示例结果.png",
+    "test_page_without_data_flow_--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_empty_start.py::test_run_example_button",
+   "title": "没有数据时点页面顶部的“运行示例”，也只载入一份示例并出图",
+   "status": "通过",
+   "duration_s": 2.53,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_run_example_button--01-运行示例.png",
+    "test_run_example_button--02-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_empty_start.py::test_data_page_without_data",
+   "title": "数据页没有数据时：最上面两个按钮（导入文件、载入示例数据），没有空表；载入、移除示例都立刻生效；重启后仍然是空的",
+   "status": "通过",
+   "duration_s": 2.74,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_data_page_without_data--01-数据页-没有数据.png",
+    "test_data_page_without_data--02-数据页-载入示例.png",
+    "test_data_page_without_data--03-数据页-移除示例.png",
+    "test_data_page_without_data--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_empty_start.py::test_empty_pages_english",
+   "title": "英文界面、没有数据：空状态和提示都是英文",
+   "status": "通过",
+   "duration_s": 6.66,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_empty_pages_english--01-英文-数据页.png",
+    "test_empty_pages_english--02-英文-cc.png",
+    "test_empty_pages_english--03-英文-analysis.png",
+    "test_empty_pages_english--04-英文-msa.png",
+    "test_empty_pages_english--05-英文-forecast.png",
+    "test_empty_pages_english--06-英文-alarm.png",
+    "test_empty_pages_english--07-英文-cmp.png",
+    "test_empty_pages_english--08-英文-flow.png",
+    "test_empty_pages_english--09-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_g1_password_lock.py::test_password_lock_set_restart_unlock",
+   "title": "",
+   "status": "通过",
+   "duration_s": 6.67,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:35181/favicon.ico:0",
+     "url": "http://127.0.0.1:35181/"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 403 (Forbidden) @ http://127.0.0.1:35181/api/drive/next:0",
+     "url": "http://127.0.0.1:35181/#profile"
+    },
+    {
+     "kind": "http",
+     "text": "403 POST http://127.0.0.1:35181/api/drive/next {\"error\": \"页面已过期，请刷新后再试\", \"csrf\": true}",
+     "url": "http://127.0.0.1:35181/#profile"
+    }
+   ],
+   "screenshots": [
+    "test_g1_password_lock--01-密码锁-设置前.png",
+    "test_g1_password_lock--02-密码锁-恢复密钥.png"
+   ],
+   "checks": [],
+   "notes": [
+    "“我的数据集”文件夹里 3 个文件，其中加密的 3 个",
+    "输错密码后的提示：'密码\\n登录\\nEnglish'"
+   ],
+   "dialogs": []
+  }
+ ]
+}
