@@ -1,0 +1,16 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.17.0
+collecting ... collected 2 items
+
+tests_e2e/test_claude_ai.py::test_claude_dock_conversation PASSED        [ 50%]
+tests_e2e/test_claude_ai.py::test_dock_header_does_not_overlap PASSED    [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_claude_ai.py::test_claude_dock_conversation
+PASSED tests_e2e/test_claude_ai.py::test_dock_header_does_not_overlap
+============================== 2 passed in 29.29s ==============================
