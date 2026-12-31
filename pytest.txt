@@ -1,0 +1,42 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.17.0
+collecting ... collected 15 items
+
+tests_e2e/test_g1_causal.py::test_causal_templates_and_generation PASSED [  6%]
+tests_e2e/test_g1_causal.py::test_causal_graph_editing PASSED            [ 13%]
+tests_e2e/test_g1_causal_sync.py::test_graph_edit_keeps_linear_and_nonlinear_terms PASSED [ 20%]
+tests_e2e/test_g1_data.py::test_import_dialog_and_files PASSED           [ 26%]
+tests_e2e/test_g1_data.py::test_simulate_dataset PASSED                  [ 33%]
+tests_e2e/test_g1_data.py::test_dataset_list_preview_transform PASSED    [ 40%]
+tests_e2e/test_g1_data.py::test_memory_cap PASSED                        [ 46%]
+tests_e2e/test_g1_data.py::test_health_check PASSED                      [ 53%]
+tests_e2e/test_g1_data.py::test_struct_presets PASSED                    [ 60%]
+tests_e2e/test_g1_data.py::test_data_page_english_and_widths PASSED      [ 66%]
+tests_e2e/test_g1_feat3_defaults.py::test_g1_feat3_page_defaults PASSED  [ 73%]
+tests_e2e/test_g1_overlays.py::test_shared_result_widgets PASSED         [ 80%]
+tests_e2e/test_g1_overlays.py::test_job_cancel PASSED                    [ 86%]
+tests_e2e/test_g1_overlays.py::test_ai_dock PASSED                       [ 93%]
+tests_e2e/test_g1_server.py::test_bad_requests_and_limits PASSED         [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_g1_causal.py::test_causal_templates_and_generation
+PASSED tests_e2e/test_g1_causal.py::test_causal_graph_editing
+PASSED tests_e2e/test_g1_causal_sync.py::test_graph_edit_keeps_linear_and_nonlinear_terms
+PASSED tests_e2e/test_g1_data.py::test_import_dialog_and_files
+PASSED tests_e2e/test_g1_data.py::test_simulate_dataset
+PASSED tests_e2e/test_g1_data.py::test_dataset_list_preview_transform
+PASSED tests_e2e/test_g1_data.py::test_memory_cap
+PASSED tests_e2e/test_g1_data.py::test_health_check
+PASSED tests_e2e/test_g1_data.py::test_struct_presets
+PASSED tests_e2e/test_g1_data.py::test_data_page_english_and_widths
+PASSED tests_e2e/test_g1_feat3_defaults.py::test_g1_feat3_page_defaults
+PASSED tests_e2e/test_g1_overlays.py::test_shared_result_widgets
+PASSED tests_e2e/test_g1_overlays.py::test_job_cancel
+PASSED tests_e2e/test_g1_overlays.py::test_ai_dock
+PASSED tests_e2e/test_g1_server.py::test_bad_requests_and_limits
+======================== 15 passed in 377.28s (0:06:17) ========================
