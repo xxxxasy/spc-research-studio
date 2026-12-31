@@ -96,9 +96,13 @@ def test_claude_dock_conversation(ui, claude):  # noqa: F811
     ui.check(not err, f"换页面再问：{txt[:300]}")
 
     # AI 在页面上操作：单条路径页（run_path_demo 在页面上填参数、点运行）
-    txt, err = _ask(ui, '[[script: [[{"name": "run_path_demo", "args": {"fault": {"type": "mean_shift", "delta": 1}}}]]]] 画一条路径',
+    # 先查参数（对话开头只有简短目录），再在页面上操作
+    txt, err = _ask(ui, '[[script: [[{"name": "describe_tools", "args": {"names": ["run_path_demo"]}}], '
+                        '[{"name": "run_path_demo", "args": {"fault": {"type": "mean_shift", "delta": 1}}}]]]] 画一条路径',
                     timeout=180000)
     ui.check(not err, f"AI 在页面上操作：{txt[:300]}")
+    steps = ui.page.locator("#dockLog").last.inner_text()
+    ui.check("查看功能参数" in steps, f"回答下面应列出“查看功能参数”这一步：{steps[-400:]}")
     ui.shot("AI 在页面上操作之后")
     _no_errors(ui, srv, "多问、换页、在页面上操作")
     _frozen(ui, srv, "多问、换页、在页面上操作")

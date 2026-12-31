@@ -1033,7 +1033,7 @@ EXTRA_TOOLS: List[Tool] = [
 GROUPS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict([
     ("core", {"title": "核心", "desc": "数据集列表与查看、控制图库、生成模拟数据、蒙特卡洛 ARL、提出删除请求（用户确认后才删）、工具组加载",
               "tools": ["list_datasets", "preview_dataset", "list_chart_methods", "simulate_dataset", "run_arl_study",
-                        "request_delete_datasets", "list_tool_groups", "load_tool_group"]}),
+                        "request_delete_datasets", "list_tool_groups", "load_tool_group", "describe_tools"]}),
     ("data", {"title": "数据中心", "desc": "每列概况、筛选行、整理数据、数据体检、预设结构模拟、故障视图",
               "tools": ["profile_dataset", "filter_dataset_rows", "transform_dataset", "data_health_check",
                         "structure_catalog", "structure_simulate", "dataset_fault_view"]}),
@@ -1114,15 +1114,58 @@ def _t_load_groups(a):
             "note": "这些工具从下一步起可以调用"}
 
 
+DESCRIBE_MAX = 3            # describe_tools 一次最多查几个功能
+DESCRIBE_CHARS = 7200       # 一次查到的内容最多多少字（结果上限 8000 字，留出余量）
+
+
+def _t_describe(a):
+    """功能的完整说明和参数。对话开头的工具清单只有一句说明（assistant.compact_tools），参数在这里查；
+    在页面上执行的功能再附上页面参数（页面上的叫法、默认值、建议范围）。"""
+    from . import assistant, page_drive   # 延迟导入：assistant 导入本模块
+    names = a.get("names", a.get("name"))
+    if isinstance(names, str):
+        names = [names]
+    if not isinstance(names, list) or not names or not all(isinstance(n, str) for n in names):
+        raise InputError("请给出要查看的功能名 names，例如 [\"control_chart\"]")
+    out, unknown, later = [], [], []
+    used = 0
+    for n in names[:DESCRIBE_MAX]:
+        t = assistant.TOOL_INDEX.get(n)
+        if t is None:
+            unknown.append(n)
+            continue
+        item: Dict[str, Any] = {"name": n, "description": t[1], "parameters": t[2]}
+        spec = page_drive.PAGES.get(n)
+        if spec:
+            item["page"] = {"title": spec["title"], "params": page_drive.page_param_lines(n)}
+        size = len(json.dumps(item, ensure_ascii=False))
+        if out and used + size > DESCRIBE_CHARS:
+            later.append(n)
+            continue
+        used += size
+        out.append(item)
+    res: Dict[str, Any] = {"tools": out}
+    if unknown:
+        res["unknown"] = unknown
+        res["note"] = "没有这些功能；功能名见工具清单"
+    rest = later + [n for n in names[DESCRIBE_MAX:] if isinstance(n, str)]
+    if rest:
+        res["not_included"] = rest
+        res["how"] = f"一次最多查 {DESCRIBE_MAX} 个、约 {DESCRIBE_CHARS} 字；这些请再调用一次 describe_tools"
+    return res
+
+
 GROUP_TOOLS: List[Tool] = [
     ("list_tool_groups", "列出全部工具组和组里的工具名。当前没带的功能先看这里。", _schema({}), _t_list_groups),
     ("load_tool_group", "加载一个或几个工具组，之后就能调用组里的工具（组名见 list_tool_groups；all 为全部）。",
      _schema({"groups": {"type": "array", "items": {"type": "string", "enum": group_names() + ["all"]}}}, ["groups"]),
      _t_load_groups),
+    ("describe_tools", "查看功能的完整说明和参数（一次最多 3 个）。不确定某个功能怎么填参数时先查，再调用。",
+     _schema({"names": {"type": "array", "items": {"type": "string"}, "maxItems": 8}}, ["names"]), _t_describe),
 ]
 
 TITLES = {
-    "list_tool_groups": "查看工具组", "load_tool_group": "加载工具组",
+    "list_tool_groups": "查看工具组", "load_tool_group": "加载工具组", "describe_tools": "查看功能参数",
     "profile_dataset": "每列概况", "filter_dataset_rows": "筛选数据行", "data_health_check": "数据体检",
     "structure_catalog": "预设结构目录", "structure_simulate": "预设结构模拟", "dataset_fault_view": "故障视图",
     "causal_templates": "因果模板", "causal_check": "检查因果图", "causal_preview": "因果预览", "causal_simulate": "因果模拟",

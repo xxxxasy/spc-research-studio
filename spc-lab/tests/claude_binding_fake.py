@@ -168,7 +168,8 @@ def _plan(messages: List[Dict[str, Any]], bedrock: bool) -> Tuple[str, int, List
 class FakeClaude:
     """call(body) 返回 Messages 格式的回答，出错抛 FakeHTTPError。converse(body) 是 Bedrock Converse 格式。"""
 
-    def __init__(self):
+    def __init__(self, check: bool = True):
+        self.check = check   # False：不核对 thinking 绑定（只用来量旧版本每次请求的大小）
         self.requests: List[Dict[str, Any]] = []
         self.errors: List[str] = []
         self.n = 0
@@ -200,7 +201,8 @@ class FakeClaude:
             _check_params(body)
             msgs = body.get("messages") or []
             _check_tool_results(msgs, False)
-            check_bindings(body.get("system"), body.get("tools"), msgs)
+            if self.check:
+                check_bindings(body.get("system"), body.get("tools"), msgs)
         except FakeHTTPError as e:
             self.errors.append(e.body["error"]["message"])
             raise

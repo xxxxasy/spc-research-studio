@@ -1345,6 +1345,7 @@ const I18N_MORE = [
   ["公开数据目录", "Public data catalogue"],
   ["列出数据集", "List datasets"],
   ["加载工具组", "Load a tool group"],
+  ["查看功能参数", "Look up function parameters"],
   ["单条序列演示", "Single-sequence demo"],
   ["可分解性检查", "Decomposability check"],
   ["可解释网络", "Interpretable network"],

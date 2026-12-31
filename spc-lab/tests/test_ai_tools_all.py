@@ -58,6 +58,7 @@ class EveryNewToolRuns(ToolsBase):
         tri, shaft, gauge = self.ds("三变量"), self.ds("轴径"), self.ds("量具")
         return [
             ("list_tool_groups", {}), ("load_tool_group", {"groups": ["nn", "causal"]}),
+            ("describe_tools", {"names": ["control_chart", "nn_train"]}),
             ("request_delete_datasets", {"datasets": [tri]}),   # 只登记请求、不删（确认流程见 test_rc_aitools2）
             ("profile_dataset", {"dataset": tri}),
             ("filter_dataset_rows", {"dataset": tri, "filters": [{"column": "fault", "op": "=", "value": 1}]}),
@@ -415,7 +416,7 @@ class LazyLoading(AssistantBase):
         seen = [n for g in T.GROUPS.values() for n in g["tools"]]
         self.assertEqual(len(seen), len(set(seen)))
         self.assertEqual(set(seen), set(A.TOOL_INDEX))
-        self.assertLessEqual(len(T.GROUPS["core"]["tools"]), 8)
+        self.assertLessEqual(len(T.GROUPS["core"]["tools"]), 9)   # 第 9 个是 describe_tools（查功能的完整参数）
         for page, gs in T.PAGE_GROUPS.items():
             for g in gs:
                 self.assertIn(g, T.GROUPS, page)

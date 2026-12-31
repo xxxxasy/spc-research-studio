@@ -891,6 +891,27 @@ def drivable(tool: str, params: Dict[str, Any]) -> Optional[str]:
     return "这个功能还没有接到页面上"
 
 
+def page_param_lines(tool: str) -> List[str]:
+    """一个页面功能的页面参数（名字：页面上的叫法，默认值，建议范围），每个参数一行，另附这一页的补充说明。"""
+    spec = PAGES.get(tool)
+    if not spec:
+        return []
+    out = [_param_line(p) for p in spec["params"] if p["kind"] not in ("dataset", "column", "text")]
+    if spec.get("catalog_note"):
+        out.append(spec["catalog_note"])
+    return out
+
+
+DRIVE_RULES = ("\n\n页面操作（重要）：describe_tools 的结果里有 page 一栏的功能会在控制台的页面上执行："
+               "控制台切到对应页面、把参数填进页面上的输入框、点运行，图和结果留在那一页上，用户可以接着改参数再跑。规则：\n"
+               "1. 用户说了的参数，原样传给工具（不要改成你觉得更好的值）；用户没说的参数不要传，控制台会用页面默认值补上，"
+               "工具结果的 defaults_used 里列出补了哪些。\n"
+               "2. 回答要短：一两句说做了什么、结果的关键数字（例如第几个点第一次报警），再用一句话说明用了哪些默认值"
+               "（例如“你没指定 L，这次按 3 跑的”）；warnings 里有提醒时也转告一句。不要再列一遍工具已经显示在页面上的表格。\n"
+               "3. 工具返回“没法计算、没有运行”时，直接告诉用户原因，请用户换一个值；不要自己改值重试。\n"
+               "4. 结果里 on_page 为 false 时，说明这一步是在后台算的（原因见 not_on_page），页面上没有这张图。")
+
+
 def catalog_text(names: Optional[List[str]] = None) -> str:
     """给 AI 的页面参数清单（系统提示里的一段）。names：这一轮带的工具（只列其中的页面工具，免得系统提示太长；
     None 时列全部）。同一组工具每次相同，服务端前缀缓存容易命中。"""

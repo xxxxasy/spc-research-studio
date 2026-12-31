@@ -1233,7 +1233,7 @@ def run_tool(name: str, args: Any, raw_rows: bool = False) -> Tuple[bool, str]:
 
 
 UNUSED_NOTE = ("这些参数没有用上：{names}（不在本工具的说明里，或与其他参数不能同时用，没有交给计算）。结果是按其余参数算的；"
-               "需要这些设置时，请对照工具说明改用正确的参数名或写法再调用一次")
+               "需要这些设置时，请用 describe_tools 查看这个功能的完整参数，改用正确的参数名或写法再调用一次")
 TRUNC_SUFFIX = "…（结果太长，已截断）"
 SHORT_NOTE = ("结果超过 {limit} 字：已把长列表截短（列表末尾注明“共 N 条，只列前 k 条”）{more}；"
               "规则解读、输入回显、实际设置和汇总数完整。需要被截掉的条目时，请缩小范围再查（例如按类别筛选、指定编号或行范围）")
@@ -1362,11 +1362,12 @@ def fit_result(result: Any, limit: int) -> str:
 
 def _tool_error(name: str, e: BaseException) -> Dict[str, Any]:
     from . import errmap
+    how = "参数不确定时，先用 describe_tools 查看这个功能的完整参数，再调用一次"
     if isinstance(e, InputError) or (isinstance(e, (ValueError, RuntimeError)) and errmap.is_chinese(str(e))):
-        return {"error": str(e)}
+        return {"error": str(e), "how": how}
     _, body = errmap.classify(e, f"AI 工具 {name}")
     return {"error": f"{TOOL_TITLES.get(name, name)}：{body.get('error') or '计算出错'}"
-                     "（请对照工具说明检查参数名、类型和必填项）"}
+                     "（请对照工具说明检查参数名、类型和必填项）", "how": how}
 
 
 SYSTEM_PROMPT = """你是“SPC 科研控制台”里的 AI 助手，帮助一位研究可解释统计过程控制（SPC）的研究者做数值模拟、分析数据和完善研究想法。请用中文回答，简洁、先说结论。
@@ -1780,13 +1781,47 @@ def frozen_groups_prompt() -> str:
             + "\n".join(lines))
 
 
+COMPACT_PROMPT = ("\n\n工具清单里每个功能只有一句说明。要调用参数不止一两个、或不确定怎么填的功能时，先调用 "
+                  "describe_tools(names=[功能名…])（一次最多 3 个）查完整参数，再按查到的说明调用；同一段对话里查过的不用再查。"
+                  "只需要数据集编号这类简单参数的功能（例如 list_datasets、preview_dataset）可以直接调用。")
+
+
+def _short_desc(name: str, desc: str, schema: Dict[str, Any]) -> str:
+    """工具清单里的一句说明：原说明的第一句（最多 60 字），后面写上必填参数的名字。"""
+    first = re.split(r"[。；;]\s*", (desc or "").strip())[0][:60]
+    req = [r for r in (schema or {}).get("required") or [] if isinstance(r, str)]
+    return first + (f"（必填：{'、'.join(req)}）" if req else "")
+
+
+def compact_tools() -> List[Tool]:
+    """对话开头带的工具清单：全部功能，每个只有一句说明，参数写成“任意对象”。完整说明和参数用 describe_tools 查，
+    查到的内容作为工具结果接在对话后面，不改开头（Claude 的 thinking 块绑定在系统提示和工具清单上）。
+    控制台收到调用后照旧按完整参数检查（run_tool），填错时把原因交回给模型。"""
+    out: List[Tool] = []
+    for n, d, sch, fn in TOOLS:
+        props = (sch or {}).get("properties") or {}
+        small = {"type": "object", "properties": {}} if not props else {"type": "object"}
+        out.append((n, _short_desc(n, d, sch), small, fn))
+    return out
+
+
 def frozen_toolset(drive: bool) -> Dict[str, Any]:
-    """一段对话开始时定下的系统提示和工具（全部工具）。之后这段对话的每次请求都原样用它，变化只追加在消息末尾：
-    到上限的说明追加在最后一条用户消息里（_append_note），换页面、加载工具组都不改它。
-    全部工具约 5 万字；系统提示和工具放在请求最前面并打上缓存标记，同一段对话后面的请求按缓存价计。"""
-    names = active_tools(list(ai_tools.GROUPS))
-    system = with_style(SYSTEM_PROMPT + frozen_groups_prompt() + (page_drive.catalog_text(None) if drive else ""))
-    return {"system": system, "names": names, "drive": bool(drive)}
+    """一段对话开始时定下的系统提示和工具。之后这段对话的每次请求都原样用它，变化只追加在消息末尾：
+    到上限的说明追加在最后一条用户消息里（_append_note），换页面、加载工具组、查参数都不改它。
+    工具清单是简短目录（compact_tools，全部功能各一句说明），详细参数由模型用 describe_tools 查；
+    系统提示和工具放在请求最前面并打上缓存标记，同一段对话后面的请求按缓存价计。"""
+    names = [t[0] for t in TOOLS]
+    base = SYSTEM_PROMPT.replace("工具分组按需加载，见本提示末尾。", "功能目录见本提示末尾。")
+    system = with_style(base + frozen_groups_prompt() + COMPACT_PROMPT + (page_drive.DRIVE_RULES if drive else ""))
+    return {"system": system, "names": names, "drive": bool(drive), "compact": True}
+
+
+def _frozen_tools(frozen: Dict[str, Any]) -> List[Tool]:
+    """这段对话固定的工具：新对话是简短目录；以前（12-30 那一版）存下的对话是完整说明，接回后照旧用完整的。"""
+    if frozen.get("compact"):
+        keep = set(frozen.get("names") or [])
+        return [t for t in compact_tools() if t[0] in keep]
+    return _tools_of(frozen.get("names"))
 
 
 def _append_note(kind: str, messages: List[Dict[str, Any]], text: str) -> None:
@@ -1866,8 +1901,10 @@ def _round_recovering(round_fn, s, key, work, allow, ts, frozen: bool):
 
 def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
     system, names = _toolset(toolset)
+    tools = _frozen_tools(toolset["frozen"]) if toolset and toolset.get("frozen") else _tools_of(names)
     body: Dict[str, Any] = {"model": s.model, "max_tokens": 16000, "system": system,
-                            "tools": _anthropic_tools(names), "messages": messages}
+                            "tools": [{"name": n, "description": d, "input_schema": sc} for n, d, sc, _ in tools],
+                            "messages": messages}
     if toolset and toolset.get("frozen"):
         # 缓存标记：系统提示末尾一个（缓存工具和系统提示），最后一条消息末尾一个（缓存到目前为止的对话）。
         # 只加在这次发出的副本上，不写进对话记录；标记的增减不影响 thinking 块的核对
@@ -1974,8 +2011,10 @@ def _openai_results(messages, results):
 def _bedrock_round(s: Settings, key: str, messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
     # Converse 接口：消息里有 toolUse 时必须带 toolConfig，所以最后一轮也带上，只是不执行返回的调用。
     system, names = _toolset(toolset)
+    tools = _frozen_tools(toolset["frozen"]) if toolset and toolset.get("frozen") else _tools_of(names)
     body: Dict[str, Any] = {"messages": messages, "system": [{"text": system}],
-                            "toolConfig": _bedrock_tools(names)}
+                            "toolConfig": {"tools": [{"toolSpec": {"name": n, "description": d, "inputSchema": {"json": sc}}}
+                                                     for n, d, sc, _ in tools], "toolChoice": {"auto": {}}}}
     if toolset and toolset.get("frozen") and "claude" in str(s.model).lower():
         body["system"].append({"cachePoint": {"type": "default"}})   # Bedrock 上 Claude 的提示缓存
     r = _post(P.bedrock_url(s.endpoint(), s.model), {"Authorization": f"Bearer {key}"}, body, key, s=s)
