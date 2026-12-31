@@ -1,0 +1,5 @@
+run 245 (id 52903971752)
+sha 4481f80cdced8bd3fab40942fc790691b5e7e66b
+ref claude/acceptance-compact-tools
+event push
+pytest exit 0
