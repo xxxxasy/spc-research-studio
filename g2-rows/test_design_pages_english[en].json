@@ -1,0 +1,41 @@
+{
+ "test": "test_g2_design.py::test_design_pages_english[en]",
+ "rows": [
+  {
+   "ids": [
+    "F0388",
+    "F0419"
+   ],
+   "step": "英文界面打开“神经网络结构”页",
+   "want": "没有残留中文（可见文字、属性、下拉选项）",
+   "got": "文字：[]；属性：[]；下拉：[]",
+   "status": "通过",
+   "shot": "test_design_pages_english_en_--01-英文-神经网络结构.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0430",
+    "F0431"
+   ],
+   "step": "英文界面打开“可解释性设计”页",
+   "want": "没有残留中文（可见文字、属性、下拉选项）",
+   "got": "文字：[]；属性：[]；下拉：[]",
+   "status": "通过",
+   "shot": "test_design_pages_english_en_--02-英文-可解释性设计.png",
+   "lang": "en"
+  },
+  {
+   "ids": [
+    "F0564",
+    "F0597"
+   ],
+   "step": "英文界面打开“优化设计”页",
+   "want": "没有残留中文（可见文字、属性、下拉选项）",
+   "got": "文字：[]；属性：[]；下拉：[]",
+   "status": "通过",
+   "shot": "test_design_pages_english_en_--03-英文-优化设计.png",
+   "lang": "en"
+  }
+ ]
+}
