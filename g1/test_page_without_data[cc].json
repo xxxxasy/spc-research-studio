@@ -1,0 +1,84 @@
+{
+ "nodeid": "test_g1_empty_start.py::test_page_without_data[cc]",
+ "name": "test_page_without_data[cc]",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "cc：没有数据时打开",
+   "want": "写“还没有数据”，有“导入我的数据”和“用内置数据试一下”两个按钮",
+   "actual": "还没有数据 / 导入我的数据 / 用内置数据试一下",
+   "status": "通过",
+   "shot": "test_page_without_data_cc_--01-cc-没有数据.png",
+   "t": "04:49:53"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "cc：页面文字",
+   "want": "没有原始报错",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_page_without_data_cc_--01-cc-没有数据.png",
+   "t": "04:49:53"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "cc：没有数据时点计算",
+   "want": "提示先导入一份，或用示例；没有原始报错",
+   "actual": "还没有数据：先导入一份，或点“运行示例”。",
+   "status": "通过",
+   "shot": "test_page_without_data_cc_--02-cc-没有数据时点计算.png",
+   "t": "04:49:53"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "cc：点“用内置数据试一下”",
+   "want": "画出图",
+   "actual": "图 5 张；提示：",
+   "status": "通过",
+   "shot": "test_page_without_data_cc_--03-cc-示例结果.png",
+   "t": "04:49:57"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "cc：载入的示例",
+   "want": "只载入“轴径”这一份",
+   "actual": "['示例（模拟）：轴径，25 组 × 5 件']",
+   "status": "通过",
+   "shot": "test_page_without_data_cc_--03-cc-示例结果.png",
+   "t": "04:49:57"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "cc：出结果后",
+   "want": "空状态不再显示",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_page_without_data_cc_--03-cc-示例结果.png",
+   "t": "04:49:57"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_page_without_data_cc_--01-cc-没有数据.png",
+  "test_page_without_data_cc_--02-cc-没有数据时点计算.png",
+  "test_page_without_data_cc_--03-cc-示例结果.png"
+ ],
+ "notes": [
+  "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+ ],
+ "dialogs": []
+}
