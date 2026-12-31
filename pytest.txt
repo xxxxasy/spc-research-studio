@@ -1,0 +1,20 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.1.1, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.12.16/x64/bin/python
+rootdir: /home/runner/work/spc-research-studio/spc-research-studio/tests_e2e
+configfile: pytest.ini
+plugins: anyio-4.17.0
+collecting ... collected 4 items
+
+tests_e2e/test_drive_sim.py::test_drive_sim PASSED                       [ 25%]
+tests_e2e/test_drive_cmp.py::test_drive_cmp PASSED                       [ 50%]
+tests_e2e/test_drive_model.py::test_drive_model PASSED                   [ 75%]
+tests_e2e/test_drive_explain.py::test_drive_explain PASSED               [100%]
+
+==================================== PASSES ====================================
+-------- generated xml file: /home/runner/work/_temp/e2e-out/junit.xml ---------
+=========================== short test summary info ============================
+PASSED tests_e2e/test_drive_sim.py::test_drive_sim
+PASSED tests_e2e/test_drive_cmp.py::test_drive_cmp
+PASSED tests_e2e/test_drive_model.py::test_drive_model
+PASSED tests_e2e/test_drive_explain.py::test_drive_explain
+========================= 4 passed in 85.13s (0:01:25) =========================
