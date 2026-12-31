@@ -1,0 +1,316 @@
+[
+  {
+    "id": "anon-multivariate",
+    "type": "article",
+    "title": "Monitoring multivariate profiles with a PCA-based T2 chart",
+    "note": "SPC knowledge card anon-multivariate"
+  },
+  {
+    "id": "anon-self",
+    "type": "article",
+    "title": "A self-starting EWMA chart for AR(1) processes",
+    "note": "SPC knowledge card anon-self"
+  },
+  {
+    "id": "anon-stop-0558a9",
+    "type": "article",
+    "title": "G4 stop test paper 3",
+    "note": "SPC knowledge card anon-stop-0558a9"
+  },
+  {
+    "id": "anon-stop-a83ed7",
+    "type": "article",
+    "title": "G4 stop test paper 2",
+    "note": "SPC knowledge card anon-stop-a83ed7"
+  },
+  {
+    "id": "anon-stop-e02747",
+    "type": "article",
+    "title": "G4 stop test paper 1",
+    "note": "SPC knowledge card anon-stop-e02747"
+  },
+  {
+    "id": "anon-text",
+    "type": "article",
+    "title": "G4 text-file paper on CUSUM for Poisson counts",
+    "note": "SPC knowledge card anon-text"
+  },
+  {
+    "id": "lee2019-change",
+    "type": "article-journal",
+    "title": "Change point detection \\& diagnosis in multistage processes",
+    "author": [
+      {
+        "family": "Lee",
+        "given": "Kim"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2019
+        ]
+      ]
+    },
+    "container-title": "Proc. IISE",
+    "note": "SPC knowledge card lee2019-change"
+  },
+  {
+    "id": "4065.2021",
+    "type": "article",
+    "title": "M\\\"uller's robust CUSUM for count data",
+    "author": [
+      {
+        "family": "M\\\"uller",
+        "given": "Hans"
+      },
+      {
+        "family": "Smith",
+        "given": "Ann"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    },
+    "container-title": "Journal of Quality Technology",
+    "DOI": "10.1080/00224065.2021.g4test",
+    "URL": "https://arxiv.org/abs/4065.2021",
+    "number": "arXiv:4065.2021",
+    "note": "SPC knowledge card 4065.2021"
+  },
+  {
+    "id": "2206.15033",
+    "type": "article",
+    "title": "A Causal Approach to Detecting Multivariate Time-Series Anomalies and Root Causes",
+    "author": [
+      {
+        "family": "et al.",
+        "given": "Wenzhuo Yang"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2206.15033",
+    "number": "arXiv:2206.15033",
+    "note": "SPC knowledge card 2206.15033"
+  },
+  {
+    "id": "2406.13664",
+    "type": "article",
+    "title": "Root-KGD: A Novel Framework for Root Cause Diagnosis Based on Knowledge Graph and Industrial Data",
+    "author": [
+      {
+        "family": "et al.",
+        "given": "Jiyu Chen"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2406.13664",
+    "number": "arXiv:2406.13664",
+    "note": "SPC knowledge card 2406.13664"
+  },
+  {
+    "id": "2407.10721",
+    "type": "article",
+    "title": "Nonparametric Multivariate Profile Monitoring Via Tree Ensembles",
+    "author": [
+      {
+        "family": "et al.",
+        "given": "Daniel A. Timme"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2407.10721",
+    "number": "arXiv:2407.10721",
+    "note": "SPC knowledge card 2407.10721"
+  },
+  {
+    "id": "2412.14492",
+    "type": "article",
+    "title": "FaultExplainer: Leveraging Large Language Models for Interpretable Fault Detection and Diagnosis",
+    "author": [
+      {
+        "family": "et al.",
+        "given": "Abdullah Khan"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2412.14492",
+    "number": "arXiv:2412.14492",
+    "note": "SPC knowledge card 2412.14492"
+  },
+  {
+    "id": "2501.04130",
+    "type": "article",
+    "title": "Multiple testing in multi-stream sequential change detection",
+    "author": [
+      {
+        "family": "Sanjit Dandapanthula",
+        "given": "Aaditya Ramdas"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2501.04130",
+    "number": "arXiv:2501.04130",
+    "note": "SPC knowledge card 2501.04130"
+  },
+  {
+    "id": "2505.01556",
+    "type": "article",
+    "title": "Optimising Kernel-based Multivariate Statistical Process Control",
+    "author": [
+      {
+        "family": "et al.",
+        "given": "Zina-Sabrina Duma"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2505.01556",
+    "number": "arXiv:2505.01556",
+    "note": "SPC knowledge card 2505.01556"
+  },
+  {
+    "id": "2511.03967",
+    "type": "article",
+    "title": "Score-Based Quickest Change Detection and Fault Identification for Multi-Stream Signals",
+    "author": [
+      {
+        "family": "et al.",
+        "given": "Wuxia Chen"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2511.03967",
+    "number": "arXiv:2511.03967",
+    "note": "SPC knowledge card 2511.03967"
+  },
+  {
+    "id": "2512.23602",
+    "type": "article",
+    "title": "Distribution-Free Process Monitoring with Conformal Prediction",
+    "author": [
+      {
+        "family": "Burger",
+        "given": "Christopher"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2512.23602",
+    "number": "arXiv:2512.23602",
+    "note": "SPC knowledge card 2512.23602"
+  },
+  {
+    "id": "2602.03004",
+    "type": "article",
+    "title": "Causal Graph Spatial-Temporal Autoencoder for Reliable and Interpretable Process Monitoring",
+    "author": [
+      {
+        "family": "Zhang",
+        "given": "Xiangrui"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2602.03004",
+    "number": "arXiv:2602.03004",
+    "note": "SPC knowledge card 2602.03004"
+  },
+  {
+    "id": "2603.05274",
+    "type": "article",
+    "title": "Monitoring Covariance in Multichannel Profiles via Functional Graphical Models",
+    "author": [
+      {
+        "family": "et al.",
+        "given": "Christian Capezza"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2603.05274",
+    "number": "arXiv:2603.05274",
+    "note": "SPC knowledge card 2603.05274"
+  },
+  {
+    "id": "2611.23820",
+    "type": "article",
+    "title": "Sensor Monitoring Towards Industry 4.0: Bridging Concepts on the C_n Multivariate Control Chart",
+    "author": [
+      {
+        "family": "et al.",
+        "given": "Diego C. Nascimento"
+      }
+    ],
+    "issued": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "URL": "https://arxiv.org/abs/2611.23820",
+    "number": "arXiv:2611.23820",
+    "note": "SPC knowledge card 2611.23820"
+  }
+]
