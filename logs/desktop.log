@@ -1,0 +1,80 @@
+2026-12-31 05:05:25,326 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-31 05:05:25,527 INFO spc_desktop ✓ 环境（Python、numpy、控制台程序）
+2026-12-31 05:05:25,664 INFO spc_desktop ✓ 计算自检（控制图、过程能力、报告草稿）：✓ 控制图 X̄-R：没有子组超出控制限，但有非随机模式，最早在子组 20（子组均值图）。
+✓ 过程能力：过程能力勉强：Cpk = 1.16，低于常用的 1.33。
+✓ 报告草稿：336 字
+自检通过：控制台可以在这台电脑上运行。
+2026-12-31 05:05:25,664 INFO spc_desktop ✓ 示例数据文件夹：/Users/runner/work/_temp/mac-out/Applications/SPC 科研控制台.app/Contents/Frameworks/datasets/data
+2026-12-31 05:05:25,664 INFO spc_desktop ✓ 内置知识卡文件夹：/Users/runner/work/_temp/mac-out/Applications/SPC 科研控制台.app/Contents/Frameworks/docs/knowledge/papers
+2026-12-31 05:05:25,979 INFO spc_desktop ✓ 独立窗口组件（pywebview）：webview.platforms.cocoa
+2026-12-31 05:05:25,980 INFO spc_desktop 启动计时 端口就绪：启动后 0.67 秒
+2026-12-31 05:05:25,980 INFO spc_lab.startup 启动计时 我的数据集：0.00 秒（放回 0 份）
+2026-12-31 05:05:25,981 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）
+2026-12-31 05:05:25,981 INFO spc_lab.startup 启动计时 本机插件：0.00 秒（0 个）
+2026-12-31 05:05:25,981 INFO spc_lab.startup 启动计时 后台载入全部完成：0.00 秒
+2026-12-31 05:05:25,984 INFO spc_desktop ✓ 网页服务启动：http://127.0.0.1:49185/
+2026-12-31 05:05:25,985 INFO spc_desktop ✓ 接口 /api/presets：12 个预设
+2026-12-31 05:05:25,986 INFO spc_desktop ✓ 接口 /api/data/list：10 份数据
+2026-12-31 05:05:25,987 INFO spc_desktop ✓ 载入一份示例数据
+2026-12-31 05:05:25,988 INFO spc_desktop ✓ 网页文件 /static/common.js
+2026-12-31 05:05:25,990 INFO spc_desktop ✓ 首页
+2026-12-31 05:05:25,990 INFO spc_desktop ✓ 保存桥：窗口接口只公开 save_file / open_in_browser：open_in_browser, save_file
+2026-12-31 05:05:25,991 INFO spc_desktop ✓ 保存桥：网页脚本先用 pywebview.api.save_file、再用 /api/desktop/save
+2026-12-31 05:05:25,991 INFO spc_desktop ✓ 保存兜底已打开（/api/desktop/status）：/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/spc-selftest-xil_9zo3/downloads
+2026-12-31 05:05:25,999 INFO spc_desktop ✓ 保存兜底：写进下载文件夹的文件内容一致：/var/folders/q5/xlpmsm3s0x30clpb_kxky0lr0000gn/T/spc-selftest-xil_9zo3/downloads/自检.txt
+2026-12-31 05:05:34,351 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-31 05:05:34,585 INFO spc_desktop 启动计时 读完配置、写好日志：启动后 0.25 秒
+2026-12-31 05:05:34,586 INFO spc_desktop 启动计时 查过有没有已在运行的控制台：启动后 0.26 秒
+2026-12-31 05:05:34,586 INFO spc_desktop 启动计时 载入程序模块：启动后 0.26 秒
+2026-12-31 05:05:34,587 INFO spc_desktop 启动计时 端口就绪：启动后 0.26 秒
+2026-12-31 05:05:34,587 INFO spc_lab.startup 启动计时 我的数据集：0.00 秒（放回 0 份）
+2026-12-31 05:05:34,587 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）
+2026-12-31 05:05:34,588 INFO spc_desktop 启动计时 本机服务开始应答：启动后 0.26 秒
+2026-12-31 05:05:34,589 INFO spc_desktop SPC 科研控制台已启动：http://127.0.0.1:8765/（只在本机运行，数据不会上传）
+2026-12-31 05:05:34,589 INFO spc_lab.startup 启动计时 本机插件：0.00 秒（0 个）
+2026-12-31 05:05:34,589 INFO spc_lab.startup 启动计时 后台载入全部完成：0.00 秒
+2026-12-31 05:05:34,681 INFO spc_desktop 已打开独立窗口；关掉窗口即退出。
+2026-12-31 05:05:34,681 INFO spc_desktop 启动计时 开始建窗口：启动后 0.35 秒
+2026-12-31 05:05:34,902 INFO spc_desktop 启动计时 窗口出现：启动后 0.57 秒
+2026-12-31 05:05:38,059 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 3.73 秒
+2026-12-31 05:05:38,075 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.04 秒，页面结构好 0.64 秒，脚本全部运行 0.64 秒；载入 79 个文件，最慢的：tour.js 62 毫秒、datapreview.js 62 毫秒、startup.js 62 毫秒、privacy.js 61 毫秒、update.js 61 毫秒
+2026-12-31 05:05:43,839 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.35 秒，页面结构好 1.06 秒，脚本全部运行 1.06 秒；载入 86 个文件，最慢的：boot.js 336 毫秒、ux.js 334 毫秒、analysislog.js 331 毫秒、datapreview.js 329 毫秒、startup.js 327 毫秒
+2026-12-31 05:05:57,683 INFO spc_desktop ---- 已退出
+2026-12-31 05:05:58,007 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-31 05:05:58,233 INFO spc_desktop 启动计时 读完配置、写好日志：启动后 0.24 秒
+2026-12-31 05:05:58,234 INFO spc_desktop 启动计时 查过有没有已在运行的控制台：启动后 0.25 秒
+2026-12-31 05:05:58,234 INFO spc_desktop 启动计时 载入程序模块：启动后 0.25 秒
+2026-12-31 05:05:58,234 INFO spc_desktop 启动计时 端口就绪：启动后 0.25 秒
+2026-12-31 05:05:58,236 INFO spc_desktop 启动计时 本机服务开始应答：启动后 0.25 秒
+2026-12-31 05:05:58,236 INFO spc_desktop SPC 科研控制台已启动：http://127.0.0.1:8765/（只在本机运行，数据不会上传）
+2026-12-31 05:05:58,264 INFO spc_lab.startup 启动计时 我的数据集：0.03 秒（放回 2 份）
+2026-12-31 05:05:58,264 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）
+2026-12-31 05:05:58,265 INFO spc_lab.startup 启动计时 本机插件：0.00 秒（0 个）
+2026-12-31 05:05:58,265 INFO spc_lab.startup 启动计时 后台载入全部完成：0.03 秒
+2026-12-31 05:05:58,328 INFO spc_desktop 已打开独立窗口；关掉窗口即退出。
+2026-12-31 05:05:58,328 INFO spc_desktop 启动计时 开始建窗口：启动后 0.34 秒
+2026-12-31 05:05:58,449 INFO spc_desktop 启动计时 窗口出现：启动后 0.46 秒
+2026-12-31 05:05:59,090 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.14 秒，脚本全部运行 0.14 秒；载入 78 个文件，最慢的：privacy.js 79 毫秒、startup.js 79 毫秒、tour.js 78 毫秒、guide.js 78 毫秒、update.js 78 毫秒
+2026-12-31 05:05:59,220 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 1.23 秒
+2026-12-31 05:06:03,095 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.28 秒，脚本全部运行 0.28 秒；载入 85 个文件，最慢的：ux.js 175 毫秒、boot.js 175 毫秒、datapreview.js 172 毫秒、analysislog.js 171 毫秒、startup.js 169 毫秒
+2026-12-31 05:07:20,481 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-31 05:07:20,490 INFO spc_desktop 已让控制台（端口 8765）退出。
+2026-12-31 05:07:20,491 INFO spc_desktop 收到结束请求，正在退出
+2026-12-31 05:07:24,005 INFO spc_desktop ---- 已退出（窗口没有及时关闭，直接结束）
+2026-12-31 05:07:24,803 INFO spc_desktop ---- 启动（Python 3.12.10，darwin，安装包）
+2026-12-31 05:07:25,101 INFO spc_desktop 启动计时 读完配置、写好日志：启动后 0.35 秒
+2026-12-31 05:07:25,103 INFO spc_desktop 启动计时 查过有没有已在运行的控制台：启动后 0.35 秒
+2026-12-31 05:07:25,103 INFO spc_desktop 启动计时 载入程序模块：启动后 0.35 秒
+2026-12-31 05:07:25,103 INFO spc_desktop 启动计时 端口就绪：启动后 0.35 秒
+2026-12-31 05:07:25,106 INFO spc_desktop 启动计时 本机服务开始应答：启动后 0.36 秒
+2026-12-31 05:07:25,108 INFO spc_desktop SPC 科研控制台已启动：http://127.0.0.1:8765/（只在本机运行，数据不会上传）
+2026-12-31 05:07:25,164 INFO spc_lab.startup 启动计时 我的数据集：0.06 秒（放回 2 份）
+2026-12-31 05:07:25,165 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）
+2026-12-31 05:07:25,171 INFO spc_lab.startup 启动计时 本机插件：0.01 秒（0 个）
+2026-12-31 05:07:25,172 INFO spc_lab.startup 启动计时 后台载入全部完成：0.07 秒
+2026-12-31 05:07:25,281 INFO spc_desktop 已打开独立窗口；关掉窗口即退出。
+2026-12-31 05:07:25,281 INFO spc_desktop 启动计时 开始建窗口：启动后 0.53 秒
+2026-12-31 05:07:25,621 INFO spc_desktop 启动计时 窗口出现：启动后 0.87 秒
+2026-12-31 05:07:28,682 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 3.93 秒
+2026-12-31 05:07:28,732 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.49 秒，脚本全部运行 0.48 秒；载入 79 个文件，最慢的：startup.js 104 毫秒、analysislog.js 103 毫秒、update.js 100 毫秒、privacy.js 97 毫秒、tour.js 97 毫秒
+2026-12-31 05:07:30,818 INFO spc_desktop ---- 已退出
