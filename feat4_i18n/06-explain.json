@@ -1,0 +1,33 @@
+{
+ "page": "explain",
+ "no": "06",
+ "title": "可解释性设计 Interpretability by design",
+ "ran": "已运行",
+ "expanded": 1,
+ "screenshot": "test_feat4_i18n_scan_06-explain-en_--01-06-explain-英文.png",
+ "n_leaks": 0,
+ "n_punct": 0,
+ "n_allowed": 1,
+ "leaks": [],
+ "punct": [],
+ "allowed": [
+  {
+   "t": "中文",
+   "svg": false,
+   "where": "顶栏 #langBtn",
+   "kind": "text",
+   "why": "语言切换按钮：英文界面里切回中文的按钮写“中文”"
+  }
+ ],
+ "layout": {
+  "crumb": {
+   "text": "SPC Research Console/Interpretability by design",
+   "truncated": false,
+   "pageTruncated": false,
+   "scrollWidth": 155,
+   "clientWidth": 155,
+   "compact": true
+  },
+  "status": []
+ }
+}
