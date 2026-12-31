@@ -1,0 +1,97 @@
+{
+ "meta": {
+  "run_number": "248",
+  "run_id": "52999364839",
+  "sha": "4fec55181aa3b059efa48c2ed202cd68eea3d7a4",
+  "ref": "main",
+  "finished": "2026-12-31 16:29:31 UTC",
+  "totals": {
+   "通过": 2,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   },
+   {
+    "kind": "http",
+    "pattern": "请求失败 POST \\S+/api/drive/(next|beat) net::ERR_",
+    "reason": "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "Failed to load resource: net::ERR_\\w+ @ \\S+/api/drive/(next|beat)",
+    "reason": "同上，控制台里的那条"
+   },
+   {
+    "kind": "http",
+    "pattern": "403 POST \\S+/api/drive/(next|beat) \\{\\\"error\\\": \\\"页面已过期，请刷新后再试\\\", \\\"csrf\\\": true\\}",
+    "reason": "换会话那一刻的等待请求被拒一次（自动重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "status of 403 \\(Forbidden\\) @ \\S+/api/drive/(next|beat)",
+    "reason": "同上，控制台里的那条"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_claude_ai.py::test_claude_dock_conversation",
+   "title": "",
+   "status": "通过",
+   "duration_s": 17.29,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:59147/favicon.ico:0",
+     "url": "http://127.0.0.1:59147/"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:39645/favicon.ico:0",
+     "url": "http://127.0.0.1:39645/"
+    }
+   ],
+   "screenshots": [
+    "test_claude_dock_conversation--01-首页第一个推荐问题.png",
+    "test_claude_dock_conversation--02-AI_在页面上操作之后.png",
+    "test_claude_dock_conversation--03-重开控制台后接着问.png",
+    "test_claude_dock_conversation--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_claude_ai.py::test_dock_header_does_not_overlap",
+   "title": "“问 AI”窗口顶部：标题、“测试连接”、“已连接：…”和下面的说明在窄窗口、长错误时不压在一起。",
+   "status": "通过",
+   "duration_s": 3.06,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_dock_header_does_not_overlap--01-问AI窗口顶部-1280x800.png",
+    "test_dock_header_does_not_overlap--02-问AI窗口顶部-900x640.png",
+    "test_dock_header_does_not_overlap--03-问AI窗口顶部-700x640.png",
+    "test_dock_header_does_not_overlap--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
