@@ -40,7 +40,8 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from ..engine import jobctl
 from ..engine.process import FAULT_TYPES, NOISE_TYPES
 from . import ai_providers as P
-from . import ai_delete, ai_history, ai_tools, analysis, api, demo, netsafe, page_drive, resources, securestore
+from . import (ai_delete, ai_history, ai_tools, analysis, api, demo, netsafe, page_drive, point_numbers, resources,
+               securestore)
 from .ai_usage import scope as ai_usage_scope
 from .ai_providers import ANTHROPIC_VERSION, AssistantError  # noqa: F401  （其他模块用 A.AssistantError）
 from .api import InputError
@@ -795,7 +796,7 @@ def _trimmed(fn):
     return run
 
 
-_t_forecast = _trimmed(analysis.forecast)
+_t_forecast = _trimmed(lambda a: point_numbers.for_ai("forecast", analysis.forecast(a)))
 _t_optimize = _trimmed(analysis.optimize)
 _t_multivariate = _trimmed(analysis.multivariate)
 _t_gauge = _trimmed(analysis.gauge)
@@ -1206,6 +1207,8 @@ def run_tool(name: str, args: Any, raw_rows: bool = False) -> Tuple[bool, str]:
     try:
         _check_arg_types(tool[2], args)
         result = _strip_plot_points(tool[3](args))
+        if name not in point_numbers.DONE_IN_TOOL:
+            result = point_numbers.for_ai(name, result)      # 点号从 1 数
         if not _RAW.get():
             result = _strip_raw_values(result)
         it = result.get("interpretation")
@@ -2254,9 +2257,10 @@ def _usage_out(turn: Dict[str, Any], steps: List[Dict[str, Any]]) -> Dict[str, A
             "max_rounds": MAX_ROUNDS, "max_tool_calls": MAX_TOOL_CALLS}
 
 
-def page_result_text(result: Dict[str, Any], raw_rows: bool = False) -> str:
-    """页面那一次的结果交给模型前，和 run_tool 一样处理：只留中文规则解读、不带逐点数值（没允许时）、去掉本机路径、截短。"""
-    result = dict(result)
+def page_result_text(name: str, result: Dict[str, Any], raw_rows: bool = False) -> str:
+    """页面那一次的结果交给模型前，和 run_tool 一样处理：只留中文规则解读、点号从 1 数、不带逐点数值（没允许时）、
+    去掉本机路径、截短。"""
+    result = point_numbers.for_ai(name, dict(result))
     it = result.get("interpretation")
     if isinstance(it, dict) and "zh" in it:
         result["interpretation"] = {"level": it.get("level"), **it["zh"]}
@@ -2297,7 +2301,7 @@ def run_on_page_or_tool(name: str, args: Any, raw_rows: bool, token: Any) -> Tup
         return ok, out, {"title": spec["title"], "key": spec["page"], "on_page": False, "reason": str(e),
                          "line": f"这一步在后台算的（{e}），页面上没有这张图",
                          "defaults": page_drive.defaults_text(prep["defaults_used"]), "warnings": prep["warnings"]}
-    return r["ok"], page_result_text(r["tool_result"], raw_rows), \
+    return r["ok"], page_result_text(name, r["tool_result"], raw_rows), \
         {"title": spec["title"], "key": spec["page"], "on_page": True, "line": r["line"],
          "defaults": page_drive.defaults_text(r["defaults_used"]), "warnings": r["warnings"]}
 
@@ -2506,7 +2510,7 @@ def explain(req: Dict[str, Any]) -> Dict[str, Any]:
         raise InputError("缺少要解读的结果")
     s = SETTINGS
     _require_or(s, "不填也可以，用上面的规则解读即可")
-    data = _strip_deep(result)
+    data = point_numbers.for_ai(point_numbers.EXPLAIN_TOOL.get(kind, ""), _strip_deep(result))
     rb = data.pop("interpretation", None)
     if isinstance(rb, dict):
         data["rule_based"] = rb.get(lang)

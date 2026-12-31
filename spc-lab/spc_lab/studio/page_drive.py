@@ -1544,6 +1544,6 @@ def agent_call(req: Dict[str, Any]) -> Dict[str, Any]:
         if dt:
             lines.append(dt)
         lines.extend(out["warnings"])
-        return {"ok": out["ok"], "text": "\n".join(lines) + "\n\n结果（JSON）：\n" + A.page_result_text(res)}
+        return {"ok": out["ok"], "text": "\n".join(lines) + "\n\n结果（JSON）：\n" + A.page_result_text(name, res)}
     ok, text = A.run_tool(name, args, raw_rows=False)
     return {"ok": ok, "text": text}
