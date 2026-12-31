@@ -1,0 +1,182 @@
+{
+ "meta": {
+  "run_number": "248",
+  "run_id": "52999364839",
+  "sha": "4fec55181aa3b059efa48c2ed202cd68eea3d7a4",
+  "ref": "main",
+  "finished": "2026-12-31 16:28:19 UTC",
+  "totals": {
+   "通过": 4,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   },
+   {
+    "kind": "http",
+    "pattern": "请求失败 POST \\S+/api/drive/(next|beat) net::ERR_",
+    "reason": "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "Failed to load resource: net::ERR_\\w+ @ \\S+/api/drive/(next|beat)",
+    "reason": "同上，控制台里的那条"
+   },
+   {
+    "kind": "http",
+    "pattern": "403 POST \\S+/api/drive/(next|beat) \\{\\\"error\\\": \\\"页面已过期，请刷新后再试\\\", \\\"csrf\\\": true\\}",
+    "reason": "换会话那一刻的等待请求被拒一次（自动重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "status of 403 \\(Forbidden\\) @ \\S+/api/drive/(next|beat)",
+    "reason": "同上，控制台里的那条"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_drive_analysis.py::test_drive_analysis",
+   "title": "",
+   "status": "通过",
+   "duration_s": 29.33,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:37215/favicon.ico:0",
+     "url": "http://127.0.0.1:37215/"
+    }
+   ],
+   "screenshots": [
+    "test_drive_analysis--01-AI操作_analysis_1.png",
+    "test_drive_analysis--02-AI操作_analysis_2.png",
+    "test_drive_analysis--03-AI操作_analysis_3.png",
+    "test_drive_analysis--04-AI操作_analysis_4.png",
+    "test_drive_analysis--05-AI操作_analysis_5.png",
+    "test_drive_analysis--06-AI操作_analysis_6.png",
+    "test_drive_analysis--07-AI操作_analysis_7.png",
+    "test_drive_analysis--08-AI操作_analysis_8.png",
+    "test_drive_analysis--09-AI操作_analysis_9.png",
+    "test_drive_analysis--10-AI操作_analysis_10.png",
+    "test_drive_analysis--11-AI操作_analysis_11.png",
+    "test_drive_analysis--12-AI操作_analysis_12.png",
+    "test_drive_analysis--13-AI操作_analysis_13.png",
+    "test_drive_analysis--14-AI操作_analysis_14.png",
+    "test_drive_analysis--15-AI操作_analysis_15.png",
+    "test_drive_analysis--16-AI操作_analysis_16.png",
+    "test_drive_analysis--17-AI操作_analysis_17.png",
+    "test_drive_analysis--18-AI操作_analysis_18.png",
+    "test_drive_analysis--19-AI操作_analysis_19.png",
+    "test_drive_analysis--20-AI操作_analysis_20.png",
+    "test_drive_analysis--21-AI操作_analysis_20b.png",
+    "test_drive_analysis--22-AI操作_analysis_21.png",
+    "test_drive_analysis--23-AI操作_analysis_22.png",
+    "test_drive_analysis--24-AI操作_analysis_23.png",
+    "test_drive_analysis--25-AI操作_analysis_24.png",
+    "test_drive_analysis--26-AI操作_analysis_25.png",
+    "test_drive_analysis--27-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_drive_msa.py::test_drive_msa",
+   "title": "",
+   "status": "通过",
+   "duration_s": 11.21,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_drive_msa--01-AI操作_msa_1.png",
+    "test_drive_msa--02-AI操作_msa_2.png",
+    "test_drive_msa--03-AI操作_msa_3.png",
+    "test_drive_msa--04-AI操作_msa_4.png",
+    "test_drive_msa--05-AI操作_msa_5.png",
+    "test_drive_msa--06-AI操作_msa_6.png",
+    "test_drive_msa--07-AI操作_msa_7.png",
+    "test_drive_msa--08-AI操作_msa_8.png",
+    "test_drive_msa--09-AI操作_msa_9.png",
+    "test_drive_msa--10-AI操作_msa_10.png",
+    "test_drive_msa--11-AI操作_msa_11.png",
+    "test_drive_msa--12-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_drive_data.py::test_drive_data",
+   "title": "",
+   "status": "通过",
+   "duration_s": 18.2,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_drive_data--01-AI操作_data_1.png",
+    "test_drive_data--02-AI操作_data_2.png",
+    "test_drive_data--03-AI操作_data_2b.png",
+    "test_drive_data--04-AI操作_data_3.png",
+    "test_drive_data--05-AI操作_data_4.png",
+    "test_drive_data--06-AI操作_data_5.png",
+    "test_drive_data--07-AI操作_data_5b.png",
+    "test_drive_data--08-AI操作_data_6.png",
+    "test_drive_data--09-AI操作_data_7.png",
+    "test_drive_data--10-AI操作_data_8.png",
+    "test_drive_data--11-AI操作_data_9.png",
+    "test_drive_data--12-AI操作_data_10.png",
+    "test_drive_data--13-AI操作_data_11.png",
+    "test_drive_data--14-AI操作_data_11b.png",
+    "test_drive_data--15-AI操作_data_12.png",
+    "test_drive_data--16-AI操作_data_13.png",
+    "test_drive_data--17-AI操作_data_14.png",
+    "test_drive_data--18-AI操作_data_15.png",
+    "test_drive_data--19-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  },
+  {
+   "name": "test_drive_cc.py::test_drive_cc",
+   "title": "",
+   "status": "通过",
+   "duration_s": 15.83,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_drive_cc--01-AI操作_cc_1.png",
+    "test_drive_cc--02-AI操作_cc_2.png",
+    "test_drive_cc--03-AI操作_cc_3.png",
+    "test_drive_cc--04-AI操作_cc_4.png",
+    "test_drive_cc--05-AI操作_cc_5.png",
+    "test_drive_cc--06-AI操作_cc_6.png",
+    "test_drive_cc--07-AI操作_cc_7.png",
+    "test_drive_cc--08-AI操作_cc_8.png",
+    "test_drive_cc--09-AI操作_cc_9.png",
+    "test_drive_cc--10-AI操作_cc_10.png",
+    "test_drive_cc--11-AI操作_cc_11.png",
+    "test_drive_cc--12-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
