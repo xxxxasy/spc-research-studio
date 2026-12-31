@@ -1,0 +1,83 @@
+[
+ {
+  "id": "F0623",
+  "status": "通过",
+  "step": "p=4 时看目标 ARL₀",
+  "want": "默认 200",
+  "got": "200",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "H130",
+  "status": "通过",
+  "step": "p=4、ρ=0.5、Hotelling T²、目标 200，运行蒙特卡洛",
+  "want": "控制限 h = χ²₀.₉₉₅(4) = 14.860（不是 21.4）",
+  "got": "h = 14.86",
+  "shot": "test_g3_sim_multivariate_t2_and_gamma--01-T2-p4.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0614",
+  "status": "通过",
+  "step": "p=4、ρ=0.5、Hotelling T²、目标 200，运行蒙特卡洛",
+  "want": "控制限 h = χ²₀.₉₉₅(4) = 14.860（不是 21.4）",
+  "got": "h = 14.86",
+  "shot": "test_g3_sim_multivariate_t2_and_gamma--01-T2-p4.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0615",
+  "status": "通过",
+  "step": "p=4、ρ=0.5、Hotelling T²、目标 200，运行蒙特卡洛",
+  "want": "控制限 h = χ²₀.₉₉₅(4) = 14.860（不是 21.4）",
+  "got": "h = 14.86",
+  "shot": "test_g3_sim_multivariate_t2_and_gamma--01-T2-p4.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H130",
+  "status": "通过",
+  "step": "δ=0.25 的 ARL₁",
+  "want": "小于在控 ARL₀ 200",
+  "got": "191.28",
+  "shot": "test_g3_sim_multivariate_t2_and_gamma--01-T2-p4.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H138",
+  "status": "通过",
+  "step": "伽马(k=2) 噪声、EWMA + CUSUM，运行蒙特卡洛",
+  "want": "两张图都出结果（或给出能看懂的中文说明），不报矩阵奇异之类的英文错误",
+  "got": "两张图都出结果",
+  "shot": "test_g3_sim_multivariate_t2_and_gamma--01-T2-p4.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0610",
+  "status": "通过",
+  "step": "伽马(k=2) 噪声、EWMA + CUSUM，运行蒙特卡洛",
+  "want": "两张图都出结果（或给出能看懂的中文说明），不报矩阵奇异之类的英文错误",
+  "got": "两张图都出结果",
+  "shot": "test_g3_sim_multivariate_t2_and_gamma--01-T2-p4.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0612",
+  "status": "通过",
+  "step": "伽马(k=2) 噪声、EWMA + CUSUM，运行蒙特卡洛",
+  "want": "两张图都出结果（或给出能看懂的中文说明），不报矩阵奇异之类的英文错误",
+  "got": "两张图都出结果",
+  "shot": "test_g3_sim_multivariate_t2_and_gamma--01-T2-p4.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H138",
+  "status": "通过",
+  "step": "看伽马噪声下的报错文字",
+  "want": "没有英文异常名、内部字段",
+  "got": "没有报错（None）",
+  "shot": "test_g3_sim_multivariate_t2_and_gamma--01-T2-p4.png",
+  "lang": "zh"
+ }
+]

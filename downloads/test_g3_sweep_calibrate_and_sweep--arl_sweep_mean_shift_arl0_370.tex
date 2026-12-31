@@ -1,0 +1,19 @@
+% 需要在导言区加入 \usepackage{booktabs}
+\begin{table}[htbp]
+\centering
+\caption{ARL profile under mean\_shift after calibrating every chart to ARL$_0$ = 370 (Monte Carlo bisection). Monte Carlo standard errors in parentheses; at each shift, bold marks the smallest value together with every chart whose paired difference from it is within 2 standard errors (ties within Monte Carlo error; no multiple-comparison adjustment). Zero-state ARL (fault present from the first observation, $\tau = 1$); 2{,}000 runs per shift; random seed 20261212.}
+\label{tab:arl-sweep}
+\begin{tabular}{lccc}
+\toprule
+$\delta$ & Shewhart & EWMA($\lambda$=0.1,steady) & CUSUM(k=0.5) \\
+\midrule
+$h$ & 3.0010 & 2.7017 & 4.7899 \\
+\midrule
+0.00 & 367.8 (8.34) & 362.8 (7.84) & 374.6 (8.32) \\
+0.50 & 154.5 (3.36) & \textbf{28.11 (0.45)} & 35.49 (0.66) \\
+1.00 & 44.08 (0.96) & \textbf{9.72 (0.10)} & 9.91 (0.12) \\
+1.50 & 15.21 (0.34) & 5.88 (0.05) & \textbf{5.65 (0.05)} \\
+2.00 & 6.12 (0.13) & 4.15 (0.03) & \textbf{3.84 (0.03)} \\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,227 @@
+[
+ {
+  "id": "F0645",
+  "status": "通过",
+  "step": "VSI 控制图选 Shewhart X̄",
+  "want": "λ 框隐藏（只有 EWMA 用）",
+  "got": "λ 可见=False",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0646",
+  "status": "通过",
+  "step": "VSI 控制图选 Shewhart X̄",
+  "want": "λ 框隐藏（只有 EWMA 用）",
+  "got": "λ 可见=False",
+  "shot": "",
+  "lang": "zh"
+ },
+ {
+  "id": "F0647",
+  "status": "通过",
+  "step": "Shewhart X̄、目标 370.4、n0=n1=n2=5，点“计算 ATS / AATS”",
+  "want": "h = Φ⁻¹(1 − 1/(2·370.4)) = 3.0000",
+  "got": "结果里 h = 3.0",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0648",
+  "status": "通过",
+  "step": "Shewhart X̄、目标 370.4、n0=n1=n2=5，点“计算 ATS / AATS”",
+  "want": "h = Φ⁻¹(1 − 1/(2·370.4)) = 3.0000",
+  "got": "结果里 h = 3.0",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0649",
+  "status": "通过",
+  "step": "Shewhart X̄、目标 370.4、n0=n1=n2=5，点“计算 ATS / AATS”",
+  "want": "h = Φ⁻¹(1 − 1/(2·370.4)) = 3.0000",
+  "got": "结果里 h = 3.0",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0650",
+  "status": "通过",
+  "step": "Shewhart X̄、目标 370.4、n0=n1=n2=5，点“计算 ATS / AATS”",
+  "want": "h = Φ⁻¹(1 − 1/(2·370.4)) = 3.0000",
+  "got": "结果里 h = 3.0",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0651",
+  "status": "通过",
+  "step": "Shewhart X̄、目标 370.4、n0=n1=n2=5，点“计算 ATS / AATS”",
+  "want": "h = Φ⁻¹(1 − 1/(2·370.4)) = 3.0000",
+  "got": "结果里 h = 3.0",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0652",
+  "status": "通过",
+  "step": "Shewhart X̄、目标 370.4、n0=n1=n2=5，点“计算 ATS / AATS”",
+  "want": "h = Φ⁻¹(1 − 1/(2·370.4)) = 3.0000",
+  "got": "结果里 h = 3.0",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0653",
+  "status": "通过",
+  "step": "Shewhart X̄、目标 370.4、n0=n1=n2=5，点“计算 ATS / AATS”",
+  "want": "h = Φ⁻¹(1 − 1/(2·370.4)) = 3.0000",
+  "got": "结果里 h = 3.0",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0657",
+  "status": "通过",
+  "step": "Shewhart X̄、目标 370.4、n0=n1=n2=5，点“计算 ATS / AATS”",
+  "want": "h = Φ⁻¹(1 − 1/(2·370.4)) = 3.0000",
+  "got": "结果里 h = 3.0",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0655",
+  "status": "通过",
+  "step": "δ=0.0：固定方案 ARL",
+  "want": "1/[Φ(−h+δ√5)+Φ(−h−δ√5)] = 370.400",
+  "got": "370.4",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0657",
+  "status": "通过",
+  "step": "δ=0.0：固定方案 ARL",
+  "want": "1/[Φ(−h+δ√5)+Φ(−h−δ√5)] = 370.400",
+  "got": "370.4",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0655",
+  "status": "通过",
+  "step": "δ=0.5：固定方案 ARL",
+  "want": "1/[Φ(−h+δ√5)+Φ(−h−δ√5)] = 33.401",
+  "got": "33.4",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0657",
+  "status": "通过",
+  "step": "δ=0.5：固定方案 ARL",
+  "want": "1/[Φ(−h+δ√5)+Φ(−h−δ√5)] = 33.401",
+  "got": "33.4",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0655",
+  "status": "通过",
+  "step": "δ=1.0：固定方案 ARL",
+  "want": "1/[Φ(−h+δ√5)+Φ(−h−δ√5)] = 4.495",
+  "got": "4.5",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0657",
+  "status": "通过",
+  "step": "δ=1.0：固定方案 ARL",
+  "want": "1/[Φ(−h+δ√5)+Φ(−h−δ√5)] = 4.495",
+  "got": "4.5",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0654",
+  "status": "通过",
+  "step": "d1 取“匹配：在控 ATS 与固定方案相同”",
+  "want": "在控时平均抽样间隔 = 1（与固定方案相同）",
+  "got": "在控时平均间隔 1.000",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0656",
+  "status": "通过",
+  "step": "蒙特卡洛核对填 2000 后再算",
+  "want": "多出“模拟 ATS ± SE”列，与数值解相差在 4 倍标准误内",
+  "got": "[['δ', 'ANSS', 'ANOS', 'ATS', 'AATS', '固定：ARL', '固定：AATS', '模拟 ATS ± SE', '模拟 AATS ± SE'], ['0', '370.40', '1852.0', '370.40', '370.31', '370.40', '369.90', '359.93 ± 7.96', '—'], ['0.5', '33.40', '167.0', '21.74', '21.65', '33.40', '32.90', '21.28 ± 0.48', '22.07 ± 0.68'], ['1', '4.50', '22.5', '1.81', '1.72', '4.50', '4.00', '1.79 ± 0.03', '1.66 ± 0.04']]",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0646",
+  "status": "通过",
+  "step": "控制图换成 EWMA",
+  "want": "出现 λ 框",
+  "got": "符合",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0645",
+  "status": "通过",
+  "step": "EWMA 计算",
+  "want": "出结果表",
+  "got": "符合",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0653",
+  "status": "通过",
+  "step": "d1 取“用我填的 d1”，填 1.5",
+  "want": "结果里 d1 = 1.5",
+  "got": "＋ 加入分析记录\n把这次结果连同参数收进分析记录，随时回看、写备注、送进报告\n\nh = 2.7017 · w = 0.670 · d1 = 1.5000，d2 = 0.100 · n1 = 5，n2 = 5（固定方案 n0 = 5） · 在控时平均间隔 0.815、平均样本量 5.00\n\nδ\tANSS\tANOS\tATS",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0654",
+  "status": "通过",
+  "step": "d1 取“用我填的 d1”，填 1.5",
+  "want": "结果里 d1 = 1.5",
+  "got": "＋ 加入分析记录\n把这次结果连同参数收进分析记录，随时回看、写备注、送进报告\n\nh = 2.7017 · w = 0.670 · d1 = 1.5000，d2 = 0.100 · n1 = 5，n2 = 5（固定方案 n0 = 5） · 在控时平均间隔 0.815、平均样本量 5.00\n\nδ\tANSS\tANOS\tATS",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0655",
+  "status": "通过",
+  "step": "偏移 δ 填“1, x”后计算",
+  "want": "报错并贴在偏移框旁",
+  "got": "“偏移量请用逗号分隔的数字”，标红 ['vsiDeltas']",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "H150",
+  "status": "通过",
+  "step": "VSI 算完后改左侧随机种子",
+  "want": "VSI 结果标“旧结果”",
+  "got": "VSI 区旧结果提示=True，变灰=True",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ },
+ {
+  "id": "F0624",
+  "status": "通过",
+  "step": "VSI 算完后改左侧随机种子",
+  "want": "VSI 结果标“旧结果”",
+  "got": "VSI 区旧结果提示=True，变灰=True",
+  "shot": "test_g3_sim_vsi--01-VSI.png",
+  "lang": "zh"
+ }
+]
