@@ -1,0 +1,5 @@
+run 33 (id 52905516056)
+sha 4481f80cdced8bd3fab40942fc790691b5e7e66b
+ref claude/acceptance-compact-tools
+event workflow_dispatch
+exit 0

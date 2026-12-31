@@ -1,0 +1,488 @@
+{
+ "runs": [
+  {
+   "label": "now",
+   "run": 1,
+   "proxy": false,
+   "window_s": 1.44,
+   "painted_s": 2.57,
+   "ready_s": 1.02,
+   "painted_frac": 0.269,
+   "log_timing": [
+    "2026-12-31 05:11:59,764 INFO spc_desktop 启动计时 读完配置、写好日志：启动后 0.34 秒",
+    "2026-12-31 05:11:59,766 INFO spc_desktop 启动计时 查过有没有已在运行的控制台：启动后 0.34 秒",
+    "2026-12-31 05:11:59,766 INFO spc_desktop 启动计时 载入程序模块：启动后 0.34 秒",
+    "2026-12-31 05:11:59,767 INFO spc_desktop 启动计时 端口就绪：启动后 0.34 秒",
+    "2026-12-31 05:11:59,768 INFO spc_lab.startup 启动计时 我的数据集：0.00 秒（放回 0 份）",
+    "2026-12-31 05:11:59,768 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）",
+    "2026-12-31 05:11:59,771 INFO spc_desktop 启动计时 本机服务开始应答：启动后 0.34 秒",
+    "2026-12-31 05:11:59,773 INFO spc_lab.startup 启动计时 本机插件：0.00 秒（0 个）",
+    "2026-12-31 05:11:59,773 INFO spc_lab.startup 启动计时 后台载入全部完成：0.01 秒",
+    "2026-12-31 05:11:59,929 INFO spc_desktop 启动计时 开始建窗口：启动后 0.50 秒",
+    "2026-12-31 05:12:00,149 INFO spc_desktop 启动计时 窗口出现：启动后 0.72 秒",
+    "2026-12-31 05:12:01,112 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 1.68 秒",
+    "2026-12-31 05:12:01,207 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.42 秒，脚本全部运行 0.42 秒；载入 90 个文件，最慢的：boot.js 226 毫秒、ux.js 223 毫秒、analysislog.js 221 毫秒、datapreview.js 220 毫秒、startup.js 217 毫秒"
+   ],
+   "chrome": {
+    "nav_s": 0.89,
+    "datasets_shown_s": null,
+    "datasets_note": "Page.wait_for_function: Timeout 120000ms exceeded.",
+    "idle_s": 120.96,
+    "stat_ds": null,
+    "n_requests": 238,
+    "slowest": [
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 116.9
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 116.4
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 115.4
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 114.8
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 114.0
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 112.7
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 111.4
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 110.5
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 109.1
+     },
+     {
+      "url": "/static/projectx.js",
+      "method": "GET",
+      "ms": 107.4
+     }
+    ]
+   },
+   "scenario": "空文件夹·应用程序"
+  },
+  {
+   "label": "now",
+   "run": 2,
+   "proxy": false,
+   "window_s": 1.11,
+   "painted_s": 2.27,
+   "ready_s": 0.9,
+   "painted_frac": 0.269,
+   "log_timing": [
+    "2026-12-31 05:14:09,457 INFO spc_desktop 启动计时 开始建窗口：启动后 0.46 秒",
+    "2026-12-31 05:14:09,666 INFO spc_desktop 启动计时 窗口出现：启动后 0.67 秒",
+    "2026-12-31 05:14:10,374 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.24 秒，脚本全部运行 0.24 秒；载入 78 个文件，最慢的：startup.js 133 毫秒、update.js 132 毫秒、tour.js 131 毫秒、privacy.js 129 毫秒、projectx.js 128 毫秒",
+    "2026-12-31 05:14:10,669 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 1.67 秒"
+   ],
+   "chrome": {
+    "nav_s": 0.68,
+    "datasets_shown_s": null,
+    "datasets_note": "Page.wait_for_function: Timeout 120000ms exceeded.",
+    "idle_s": 120.75,
+    "stat_ds": null,
+    "n_requests": 238,
+    "slowest": [
+     {
+      "url": "/api/knowledge/list",
+      "method": "POST",
+      "ms": 91.0
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 81.8
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 81.8
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 81.5
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 80.9
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 80.0
+     },
+     {
+      "url": "/static/library.js",
+      "method": "GET",
+      "ms": 78.5
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 78.4
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 78.0
+     },
+     {
+      "url": "/static/pagedrive_explain.js",
+      "method": "GET",
+      "ms": 77.9
+     }
+    ]
+   },
+   "scenario": "空文件夹·应用程序"
+  },
+  {
+   "label": "now-dmg",
+   "run": 1,
+   "proxy": false,
+   "window_s": 1.81,
+   "painted_s": 2.98,
+   "ready_s": 1.38,
+   "painted_frac": 0.269,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 0.72,
+    "datasets_shown_s": null,
+    "datasets_note": "Page.wait_for_function: Timeout 120000ms exceeded.",
+    "idle_s": 120.79,
+    "stat_ds": null,
+    "n_requests": 238,
+    "slowest": [
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 108.3
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 108.0
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 104.5
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 104.1
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 102.8
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 102.0
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 100.7
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 99.0
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 98.8
+     },
+     {
+      "url": "/static/projectx.js",
+      "method": "GET",
+      "ms": 97.5
+     }
+    ]
+   },
+   "scenario": "空文件夹·安装盘里"
+  },
+  {
+   "label": "now-dmg",
+   "run": 2,
+   "proxy": false,
+   "window_s": 1.22,
+   "painted_s": 2.18,
+   "ready_s": 0.81,
+   "painted_frac": 0.268,
+   "log_timing": [],
+   "chrome": {
+    "nav_s": 0.72,
+    "datasets_shown_s": null,
+    "datasets_note": "Page.wait_for_function: Timeout 120000ms exceeded.",
+    "idle_s": 120.74,
+    "stat_ds": null,
+    "n_requests": 238,
+    "slowest": [
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 106.0
+     },
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 105.8
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 105.0
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 104.4
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 103.7
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 102.8
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 101.4
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 100.6
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 99.7
+     },
+     {
+      "url": "/static/projectx.js",
+      "method": "GET",
+      "ms": 99.0
+     }
+    ]
+   },
+   "scenario": "空文件夹·安装盘里"
+  },
+  {
+   "label": "now",
+   "run": 1,
+   "proxy": false,
+   "window_s": 1.83,
+   "painted_s": 3.03,
+   "ready_s": 0.77,
+   "painted_frac": 0.269,
+   "log_timing": [
+    "2026-12-31 05:20:40,344 INFO spc_desktop 启动计时 读完配置、写好日志：启动后 0.30 秒",
+    "2026-12-31 05:20:40,347 INFO spc_desktop 启动计时 查过有没有已在运行的控制台：启动后 0.30 秒",
+    "2026-12-31 05:20:40,347 INFO spc_desktop 启动计时 载入程序模块：启动后 0.30 秒",
+    "2026-12-31 05:20:40,348 INFO spc_desktop 启动计时 端口就绪：启动后 0.30 秒",
+    "2026-12-31 05:20:40,351 INFO spc_desktop 启动计时 本机服务开始应答：启动后 0.31 秒",
+    "2026-12-31 05:20:40,816 INFO spc_desktop 启动计时 开始建窗口：启动后 0.77 秒",
+    "2026-12-31 05:20:41,248 INFO spc_desktop 启动计时 窗口出现：启动后 1.20 秒",
+    "2026-12-31 05:20:41,668 INFO spc_lab.startup 启动计时 我的数据集：1.32 秒（放回 6 份）",
+    "2026-12-31 05:20:41,668 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）",
+    "2026-12-31 05:20:41,670 INFO spc_lab.startup 启动计时 本机插件：0.00 秒（0 个）",
+    "2026-12-31 05:20:41,670 INFO spc_lab.startup 启动计时 后台载入全部完成：1.32 秒",
+    "2026-12-31 05:20:42,304 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 2.26 秒",
+    "2026-12-31 05:20:42,339 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.24 秒，脚本全部运行 0.24 秒；载入 79 个文件，最慢的：datapreview.js 164 毫秒、update.js 164 毫秒、privacy.js 163 毫秒、startup.js 163 毫秒、tour.js 161 毫秒"
+   ],
+   "chrome": {
+    "nav_s": 0.83,
+    "datasets_shown_s": null,
+    "datasets_note": "Page.wait_for_function: Timeout 120000ms exceeded.",
+    "idle_s": 120.84,
+    "stat_ds": null,
+    "n_requests": 238,
+    "slowest": [
+     {
+      "url": "/static/boot.js",
+      "method": "GET",
+      "ms": 95.2
+     },
+     {
+      "url": "/static/ux.js",
+      "method": "GET",
+      "ms": 94.8
+     },
+     {
+      "url": "/static/analysislog.js",
+      "method": "GET",
+      "ms": 94.3
+     },
+     {
+      "url": "/static/datapreview.js",
+      "method": "GET",
+      "ms": 93.9
+     },
+     {
+      "url": "/static/startup.js",
+      "method": "GET",
+      "ms": 93.0
+     },
+     {
+      "url": "/api/knowledge/list",
+      "method": "POST",
+      "ms": 92.1
+     },
+     {
+      "url": "/static/update.js",
+      "method": "GET",
+      "ms": 91.8
+     },
+     {
+      "url": "/static/privacy.js",
+      "method": "GET",
+      "ms": 91.5
+     },
+     {
+      "url": "/static/tour.js",
+      "method": "GET",
+      "ms": 89.9
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 88.8
+     }
+    ]
+   },
+   "scenario": "很多已保存数据·应用程序"
+  },
+  {
+   "label": "now",
+   "run": 2,
+   "proxy": false,
+   "window_s": 1.95,
+   "painted_s": 3.14,
+   "ready_s": 0.89,
+   "painted_frac": 0.269,
+   "log_timing": [
+    "2-31 05:22:51,449 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）",
+    "2026-12-31 05:22:51,450 INFO spc_lab.startup 启动计时 本机插件：0.00 秒（0 个）",
+    "2026-12-31 05:22:51,450 INFO spc_lab.startup 启动计时 后台载入全部完成：1.36 秒",
+    "2026-12-31 05:22:51,895 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.38 秒，脚本全部运行 0.38 秒；载入 90 个文件，最慢的：boot.js 168 毫秒、ux.js 167 毫秒、startup.js 163 毫秒、datapreview.js 160 毫秒、analysislog.js 160 毫秒",
+    "2026-12-31 05:22:52,163 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 2.39 秒"
+   ],
+   "chrome": {
+    "nav_s": 0.69,
+    "datasets_shown_s": null,
+    "datasets_note": "Page.wait_for_function: Timeout 120000ms exceeded.",
+    "idle_s": 120.7,
+    "stat_ds": null,
+    "n_requests": 238,
+    "slowest": [
+     {
+      "url": "/api/knowledge/list",
+      "method": "POST",
+      "ms": 93.2
+     },
+     {
+      "url": "/static/refimport.js",
+      "method": "GET",
+      "ms": 81.1
+     },
+     {
+      "url": "/static/knowledge.js",
+      "method": "GET",
+      "ms": 81.0
+     },
+     {
+      "url": "/static/profile.js",
+      "method": "GET",
+      "ms": 79.8
+     },
+     {
+      "url": "/static/repro.js",
+      "method": "GET",
+      "ms": 79.7
+     },
+     {
+      "url": "/static/projectx.js",
+      "method": "GET",
+      "ms": 78.1
+     },
+     {
+      "url": "/static/paper.js",
+      "method": "GET",
+      "ms": 77.9
+     },
+     {
+      "url": "/static/explainers.js",
+      "method": "GET",
+      "ms": 77.6
+     },
+     {
+      "url": "/static/home.js",
+      "method": "GET",
+      "ms": 77.5
+     },
+     {
+      "url": "/static/guide.js",
+      "method": "GET",
+      "ms": 76.5
+     }
+    ]
+   },
+   "scenario": "很多已保存数据·应用程序"
+  }
+ ],
+ "notes": [
+  "now：个人文件夹里放了 {'datasets': 6, 'cells': 1560000, 'methods': 0, 'errors': ['统计量1：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）', '统计量2：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）', '统计量3：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）'], 'seconds': 2.3, 'mb': 15.7}"
+ ],
+ "populate": {
+  "now": {
+   "datasets": 6,
+   "cells": 1560000,
+   "methods": 0,
+   "errors": [
+    "统计量1：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）",
+    "统计量2：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）",
+    "统计量3：还不能保存：只有向量才能取下标 [0]（单变量时 x 本身就是一个数）"
+   ],
+   "seconds": 2.3,
+   "mb": 15.7
+  }
+ },
+ "max_seconds": 10.0,
+ "too_slow": []
+}
