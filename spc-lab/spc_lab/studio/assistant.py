@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import contextvars
 import hashlib
+import http.client
 import copy
 import json
 import logging
@@ -40,6 +41,7 @@ from typing import Any, Callable, Dict, List, Optional, Tuple
 from ..engine import jobctl
 from ..engine.process import FAULT_TYPES, NOISE_TYPES
 from . import ai_providers as P
+from . import ai_stream
 from . import (ai_delete, ai_history, ai_tools, analysis, api, demo, netsafe, page_drive, point_numbers, resources,
                securestore)
 from .ai_usage import scope as ai_usage_scope
@@ -60,7 +62,7 @@ MAX_FAIL_STREAK = 5         # 连续这么多次调用出错或被判为重复�
 MAX_TURN_RESULT_CHARS = 160000   # 一问里交给模型的功能结果累计字数上限（再多会超出不少模型能读的长度）
 MAX_HISTORY = 160           # 对话消息上限，超过请开新对话（一问走完整条流程约 25 条消息，留出“继续”的余地）
 MAX_RESULT_CHARS = 8000     # 每次工具结果交给模型的字数上限
-HTTP_TIMEOUT = 180
+HTTP_TIMEOUT = ai_stream.NONSTREAM_TIMEOUT   # 不流式的请求最多等多久（流式的见 ai_stream.STREAM_IDLE_SECONDS）
 MAX_RESPONSE = 10 * 1024 * 1024   # AI 服务一次回复最多读这么多字节
 
 
@@ -1492,19 +1494,34 @@ def _read_capped(r) -> bytes:
 def _urllib_post(url: str, headers: Dict[str, str], body: Dict[str, Any], timeout: float) -> Dict[str, Any]:
     data = json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = _request(url, "POST", {**headers, "Content-Type": "application/json"}, data)
+    stream = body.get("stream") is True
     try:
-        with _open(req, timeout) as r:
+        with _open(req, ai_stream.STREAM_IDLE_SECONDS if stream else timeout) as r:
+            ctype = str(r.headers.get("Content-Type") or "") if getattr(r, "headers", None) is not None else ""
+            if stream and "event-stream" in ctype.lower():
+                # 流式：边收边拼；只要求隔一段时间收到一点东西，不限制整段回答的总时长（见 ai_stream）
+                return ai_stream.read_stream(r, cancelled=jobctl.cancelled)
             return json.loads(_read_capped(r).decode("utf-8"))
     except AssistantError:
         raise
+    except ai_stream.StreamError as e:
+        raise _http_error(e.code, e.detail) from None
     except urllib.error.HTTPError as e:
         raise _http_error(e.code, _read_error(e)) from None
     except urllib.error.URLError as e:
         raise _net_error(e) from None
     except TimeoutError:
-        raise AssistantError("AI 服务响应超时，请稍后再试") from None
-    except ValueError:
+        raise AssistantError(TIMEOUT_MSG.format(s=ai_stream.STREAM_IDLE_SECONDS if stream else int(timeout))) from None
+    except (ConnectionError, http.client.HTTPException) as e:
+        raise AssistantError(f"与 AI 服务的连接中途断开（{type(e).__name__}），请稍后再试") from None
+    except ValueError as e:
+        if "太大" in str(e):
+            raise AssistantError(str(e)) from None
         raise AssistantError("AI 服务返回的内容无法解析") from None
+
+
+TIMEOUT_MSG = ("AI 服务响应超时：等了 {s} 秒没有收到回答的任何内容。可能是网络断了或服务太忙，请稍后再试；"
+               "这一问已经做完的步骤（例如生成的数据集）都还在。")
 
 
 def _urllib_get(url: str, headers: Dict[str, str], timeout: float) -> Any:
@@ -1902,10 +1919,10 @@ def _round_recovering(round_fn, s, key, work, allow, ts, frozen: bool):
         return text, calls, (note + " " if note else "") + THINKING_RESET_NOTE
 
 
-def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
+def _anthropic_body(s: Settings, messages, allow_tools: bool, toolset: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     system, names = _toolset(toolset)
     tools = _frozen_tools(toolset["frozen"]) if toolset and toolset.get("frozen") else _tools_of(names)
-    body: Dict[str, Any] = {"model": s.model, "max_tokens": 16000, "system": system,
+    body: Dict[str, Any] = {"model": s.model, "max_tokens": ai_stream.max_output(s.endpoint(), s.model), "system": system,
                             "tools": [{"name": n, "description": d, "input_schema": sc} for n, d, sc, _ in tools],
                             "messages": messages}
     if toolset and toolset.get("frozen"):
@@ -1915,28 +1932,145 @@ def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool, toolset
         body["messages"] = _with_cache_mark(messages)
     if not allow_tools:
         body["tool_choice"] = {"type": "none"}
-    r = _post(s.endpoint() + "/v1/messages",
-              {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}, body, key, s=s)
-    content = r.get("content")
-    if not isinstance(content, list):
-        raise AssistantError("AI 服务返回的内容格式不对")
-    messages.append({"role": "assistant", "content": content})
-    text = "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text").strip()
-    calls = [(b.get("id"), b.get("name"), b.get("input")) for b in content
-             if isinstance(b, dict) and b.get("type") == "tool_use"]
-    stop = r.get("stop_reason")
-    note = None
-    if stop == "refusal":
-        note, calls = "模型拒绝回答这个问题。可以换个说法再试。", []
-    elif stop == "max_tokens":
-        note, calls = "回答太长被截断了。", []
-    elif not allow_tools:
-        calls = []
-    if not calls and any(isinstance(b, dict) and b.get("type") == "tool_use" for b in content):
-        # 不执行的工具调用从记录里去掉，否则下一问会因缺少对应结果而被拒绝
-        kept = [b for b in content if not (isinstance(b, dict) and b.get("type") == "tool_use")]
-        messages[-1]["content"] = kept or [{"type": "text", "text": text or "（未完成）"}]
-    return text, calls, note
+    body["stream"] = True      # 长回答流式读取（ai_stream）：不再因为整段回答超过固定秒数而断
+    return body
+
+
+# 服务不认识“接着写”（Resumable Messages）字段时记下来，这次运行里不再带（{接口|模型: True}）
+_NO_RESUME: Dict[str, bool] = {}
+
+
+def _resume_wanted(s: Settings) -> bool:
+    """只在 Claude 官方接口上带接续字段（兼容接口、代理可能不认识这个 beta 字段而报 400）。"""
+    if ai_stream.learned_key(s.endpoint(), s.model) in _NO_RESUME:
+        return False
+    try:
+        return s.info()["kind"] == "anthropic" and _origin_of(s.endpoint()) == _origin_of(PROVIDERS["anthropic"]["base_url"])
+    except Exception:
+        return False
+
+
+def _anthropic_post(s: Settings, key: str, body: Dict[str, Any]) -> Dict[str, Any]:
+    """发一次 Claude 请求。两种 400 自动改了重发一次：max_tokens 超过这个模型的上限（按服务的原话改小，记住）；
+    服务不认识接续字段（去掉，这次运行里不再带）。"""
+    headers = {"x-api-key": key, "anthropic-version": ANTHROPIC_VERSION}
+    for _ in range(3):
+        h = dict(headers)
+        if "resumption" in body:
+            h["anthropic-beta"] = ai_stream.RESUME_BETA
+        try:
+            return _post(s.endpoint() + "/v1/messages", h, body, key, s=s)
+        except _HTTPFail as e:
+            if e.code != 400:
+                raise
+            n = ai_stream.allowed_max_from_error(str(e), int(body.get("max_tokens") or 0))
+            if n:
+                ai_stream.learn(s.endpoint(), s.model, n)
+                body = {**body, "max_tokens": n}
+                continue
+            if "resumption" in body and ai_stream.resumption_unsupported(str(e)) and \
+                    not (body.get("resumption") or {}).get("token"):
+                _NO_RESUME[ai_stream.learned_key(s.endpoint(), s.model)] = True
+                body = {k: v for k, v in body.items() if k != "resumption"}
+                continue
+            raise
+    return _post(s.endpoint() + "/v1/messages", headers, body, key, s=s)
+
+
+def _resume_token(r: Dict[str, Any]) -> Optional[str]:
+    if r.get("stop_reason") not in ai_stream.RESUME_STOPS:
+        return None
+    res = (r.get("stop_details") or {}).get("resumption") if isinstance(r.get("stop_details"), dict) else None
+    if isinstance(res, dict) and res.get("type") == "available" and res.get("token"):
+        return str(res["token"])
+    return None
+
+
+def _blocks_text(content: List[Any], bedrock: bool = False) -> str:
+    if bedrock:
+        return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and "text" in b).strip()
+    return "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text").strip()
+
+
+def _continued_note(n: int, resumed: int) -> str:
+    total = n + resumed
+    return f"这次回答很长，写到一次回答的长度上限后控制台自动接着写了 {total} 次。"
+
+
+def _anthropic_round(s: Settings, key: str, messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
+    """请求一轮。回答写到长度上限（或服务方超时）时接着写，不再直接判 0 分：
+    1. Claude 官方接口支持 Resumable Messages 时，带着已写完的块和接续令牌再发，模型从断开处接着写（同一条回答）；
+    2. 服务不给令牌（兼容接口、旧模型）时，去掉没写完的工具调用，把写完的部分放进对话，
+       再追加一条“请接着写”的说明发一次（最多 MAX_CONTINUES 次）。
+    对话记录始终只往后加（新的 Claude 会核对 thinking 块属于同一段对话）。"""
+    texts: List[str] = []
+    resumed = continued = 0
+    while True:
+        body = _anthropic_body(s, messages, allow_tools, toolset)
+        if _resume_wanted(s):
+            body["resumption"] = {"type": "enabled"}
+        r = _anthropic_post(s, key, body)
+        acc: List[Dict[str, Any]] = []
+        while True:
+            content = r.get("content")
+            if not isinstance(content, list):
+                raise AssistantError("AI 服务返回的内容格式不对")
+            tok = _resume_token(r) if "resumption" in body else None
+            if not tok or resumed >= ai_stream.MAX_RESUMES:
+                break
+            acc += content
+            resumed += 1
+            again = {**body, "messages": list(body["messages"]) + ([{"role": "assistant", "content": list(acc)}] if acc else []),
+                     "resumption": {"type": "enabled", "token": tok}}
+            try:
+                r = _anthropic_post(s, key, again)
+            except _HTTPFail as e:
+                if e.code != 400:
+                    raise
+                # 令牌过期、用不了等（resumption_token_unusable 等）：按“没有令牌”处理，改用“请接着写”的说明
+                logging.getLogger("spc_lab.studio.assistant").info("接着写的请求被拒，改用追加说明：%s", str(e)[:200])
+                r = {"content": [], "stop_reason": "max_tokens"}
+                break
+        content = acc + list(r.get("content") or [])
+        stop = r.get("stop_reason")
+        cut = stop in ("max_tokens", "model_context_window_exceeded", "server_timeout")
+        if cut:
+            kept = ai_stream.tail_tool_dropped(content)
+            t = _blocks_text(kept)
+            if t:
+                texts.append(t)
+            if continued < ai_stream.MAX_CONTINUES and stop != "model_context_window_exceeded":
+                continued += 1
+                if kept:
+                    messages.append({"role": "assistant", "content": kept})
+                messages.append({"role": "user", "content": [{"type": "text", "text": _continue_text()}]})
+                continue
+            messages.append({"role": "assistant", "content": kept or [{"type": "text", "text": t or "（未完成）"}]})
+            note = "回答太长被截断了" + (f"（控制台已经自动接着写了 {continued + resumed} 次仍没写完）" if continued + resumed else "") + \
+                   "。可以发“继续”让 AI 接着做，或者请它分几步回答。"
+            return "\n".join(texts).strip(), [], note
+        messages.append({"role": "assistant", "content": content})
+        text = _blocks_text(content)
+        if text:
+            texts.append(text)
+        calls = [(b.get("id"), b.get("name"), b.get("input")) for b in content
+                 if isinstance(b, dict) and b.get("type") == "tool_use"]
+        note = None
+        if stop == "refusal":
+            note, calls = "模型拒绝回答这个问题。可以换个说法再试。", []
+        elif not allow_tools:
+            calls = []
+        if not calls and any(isinstance(b, dict) and b.get("type") == "tool_use" for b in content):
+            # 不执行的工具调用从记录里去掉，否则下一问会因缺少对应结果而被拒绝
+            kept = [b for b in content if not (isinstance(b, dict) and b.get("type") == "tool_use")]
+            messages[-1]["content"] = kept or [{"type": "text", "text": text or "（未完成）"}]
+        if (continued or resumed) and not note:
+            note = _continued_note(continued, resumed)
+        return "\n".join(texts).strip(), calls, note
+
+
+def _continue_text() -> str:
+    return ai_stream.CONTINUE_NOTE
 
 
 def _with_cache_mark(messages: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -1960,6 +2094,27 @@ def _anthropic_results(messages, results):
 
 
 def _openai_round(s: Settings, key: Optional[str], messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
+    """请求一轮（OpenAI 兼容接口）。回答写到长度上限（finish_reason=length）时：去掉没写完的工具调用，把写完的文字放进
+    对话，再追加一条“请接着写”的说明发一次，最多 MAX_CONTINUES 次。"""
+    texts: List[str] = []
+    continued = 0
+    while True:
+        text, calls, note, cut = _openai_once(s, key, messages, allow_tools, toolset)
+        if text:
+            texts.append(text)
+        if cut and continued < ai_stream.MAX_CONTINUES:
+            continued += 1
+            messages.append({"role": "user", "content": _continue_text()})
+            continue
+        if cut:
+            note = ("回答太长被截断了" + (f"（控制台已经自动接着写了 {continued} 次仍没写完）" if continued else "")
+                    + "。可以发“继续”让 AI 接着做，或者请它分几步回答。")
+        elif continued and not note:
+            note = _continued_note(continued, 0)
+        return "\n".join(texts).strip(), calls, note
+
+
+def _openai_once(s: Settings, key: Optional[str], messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
     url, headers, extra = P.openai_target(s.provider, s.endpoint(), key, s.model, s.api_version)
     system, names = _toolset(toolset)
     body: Dict[str, Any] = {**extra,
@@ -1990,9 +2145,10 @@ def _openai_round(s: Settings, key: Optional[str], messages, allow_tools: bool, 
             keep["reasoning_content"] = msg["reasoning_content"]
     messages.append(keep)
     note = None
+    cut = False
     finish = choice.get("finish_reason")
     if finish == "length":
-        note, calls = "回答太长被截断了。", []
+        cut, calls = True, []
     elif finish == "content_filter" or msg.get("refusal"):
         note, calls = "模型拒绝回答这个问题。可以换个说法再试。", []
     elif not allow_tools:
@@ -2003,7 +2159,9 @@ def _openai_round(s: Settings, key: Optional[str], messages, allow_tools: bool, 
     content = msg.get("content")
     if isinstance(content, list):
         content = "".join(x.get("text", "") for x in content if isinstance(x, dict))
-    return (content or "").strip(), calls, note
+    if cut and not keep.get("content"):
+        keep["content"] = "（这一段没写完就断了）"    # 空的助手消息有的服务不接受
+    return (content or "").strip(), calls, note, cut
 
 
 def _openai_results(messages, results):
@@ -2012,35 +2170,73 @@ def _openai_results(messages, results):
 
 
 def _bedrock_round(s: Settings, key: str, messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
+    """请求一轮（Bedrock Converse）。写到长度上限时和 Claude 官方接口的第 2 种办法一样：去掉没写完的工具调用，
+    写完的部分放进对话，追加“请接着写”的说明再发，最多 MAX_CONTINUES 次。"""
+    texts: List[str] = []
+    continued = 0
+    while True:
+        text, calls, note, cut = _bedrock_once(s, key, messages, allow_tools, toolset)
+        if text:
+            texts.append(text)
+        if cut and continued < ai_stream.MAX_CONTINUES:
+            continued += 1
+            messages.append({"role": "user", "content": [{"text": _continue_text()}]})
+            continue
+        if cut:
+            note = ("回答太长被截断了" + (f"（控制台已经自动接着写了 {continued} 次仍没写完）" if continued else "")
+                    + "。可以发“继续”让 AI 接着做，或者请它分几步回答。")
+        elif continued and not note:
+            note = _continued_note(continued, 0)
+        return "\n".join(texts).strip(), calls, note
+
+
+def _bedrock_once(s: Settings, key: str, messages, allow_tools: bool, toolset: Optional[Dict[str, Any]] = None):
     # Converse 接口：消息里有 toolUse 时必须带 toolConfig，所以最后一轮也带上，只是不执行返回的调用。
     system, names = _toolset(toolset)
     tools = _frozen_tools(toolset["frozen"]) if toolset and toolset.get("frozen") else _tools_of(names)
     body: Dict[str, Any] = {"messages": messages, "system": [{"text": system}],
                             "toolConfig": {"tools": [{"toolSpec": {"name": n, "description": d, "inputSchema": {"json": sc}}}
                                                      for n, d, sc, _ in tools], "toolChoice": {"auto": {}}}}
+    if "claude" in str(s.model).lower():
+        # 不填时 Bedrock 用模型自己的默认值（常常只有几千 token），长回答容易断
+        body["inferenceConfig"] = {"maxTokens": ai_stream.max_output(s.endpoint(), s.model)}
     if toolset and toolset.get("frozen") and "claude" in str(s.model).lower():
         body["system"].append({"cachePoint": {"type": "default"}})   # Bedrock 上 Claude 的提示缓存
-    r = _post(P.bedrock_url(s.endpoint(), s.model), {"Authorization": f"Bearer {key}"}, body, key, s=s)
+    try:
+        r = _post(P.bedrock_url(s.endpoint(), s.model), {"Authorization": f"Bearer {key}"}, body, key, s=s)
+    except _HTTPFail as e:
+        n = ai_stream.allowed_max_from_error(str(e), int((body.get("inferenceConfig") or {}).get("maxTokens") or 0))
+        if e.code != 400 or not n:
+            raise
+        ai_stream.learn(s.endpoint(), s.model, n)
+        body["inferenceConfig"] = {"maxTokens": n}
+        r = _post(P.bedrock_url(s.endpoint(), s.model), {"Authorization": f"Bearer {key}"}, body, key, s=s)
     out = (r.get("output") or {}).get("message") if isinstance(r, dict) and isinstance(r.get("output"), dict) else None
     if not isinstance(out, dict) or not isinstance(out.get("content"), list):
         raise AssistantError("AI 服务返回的内容格式不对")
     content = out["content"]
-    messages.append({"role": "assistant", "content": content})
-    text = "\n".join(b.get("text", "") for b in content if isinstance(b, dict) and "text" in b).strip()
+    stop = r.get("stopReason")
+    cut = stop in ("max_tokens", "model_context_window_exceeded")
+    if cut:
+        content = [b for b in content if isinstance(b, dict) and "toolUse" not in b
+                   and not ("reasoningContent" in b and not ((b["reasoningContent"] or {}).get("reasoningText") or {}).get("signature")
+                            and "redactedContent" not in (b["reasoningContent"] or {}))]
+    text = _blocks_text(content, bedrock=True)
+    messages.append({"role": "assistant", "content": content or [{"text": text or "（这一段没写完就断了）"}]})
     calls = [(b["toolUse"].get("toolUseId"), b["toolUse"].get("name"), b["toolUse"].get("input"))
              for b in content if isinstance(b, dict) and isinstance(b.get("toolUse"), dict)]
-    stop = r.get("stopReason")
     note = None
     if stop in ("guardrail_intervened", "content_filtered"):
         note, calls = "模型拒绝回答这个问题。可以换个说法再试。", []
-    elif stop in ("max_tokens", "model_context_window_exceeded"):
-        note, calls = "回答太长被截断了。", []
-    elif not allow_tools:
+    elif cut or not allow_tools:
         calls = []
     if not calls and any(isinstance(b, dict) and "toolUse" in b for b in content):
         kept = [b for b in content if not (isinstance(b, dict) and "toolUse" in b)]
         messages[-1]["content"] = kept or [{"text": text or "（未完成）"}]
-    return text, calls, note
+    if stop == "model_context_window_exceeded":
+        # 对话已经塞满模型能读的长度：接着写也没有用
+        return text, [], "回答太长被截断了（这段对话已经到了模型能读的长度上限）。请点“新对话”重新开始。", False
+    return text, calls, note, cut
 
 
 def _bedrock_results(messages, results):

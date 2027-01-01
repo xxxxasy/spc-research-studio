@@ -31,6 +31,8 @@ BIND_MSG = ("messages.{i}.content.{j}: Invalid `signature` in `thinking` block. 
             "conversation. Remove the block, or set `thinking.block_binding.prefix_mismatch_behavior` to \"drop_block\". "
             "That setting requires the `thinking-binding-controls-2026-08-01` value in the `anthropic-beta` header.")
 
+CONT_PREFIX = "（控制台自动附加"   # 回答写到长度上限后控制台追加的说明的开头
+
 DEFAULT_SCRIPT = [[{"name": "load_tool_group", "args": {"groups": ["method"]}}],
                   [{"name": "list_custom_methods", "args": {}}]]
 
@@ -153,6 +155,8 @@ def _plan(messages: List[Dict[str, Any]], bedrock: bool) -> Tuple[str, int, List
             continue
         c = m.get("content")
         has_result = isinstance(c, list) and any(isinstance(b, dict) and (b.get("type") == "tool_result" or "toolResult" in b) for b in c)
+        if _text_of(c).startswith(CONT_PREFIX):
+            continue     # 控制台追加的“请接着写”：不算新的一问
         if not has_result:
             q_at = i
     q = _text_of(messages[q_at].get("content")) if q_at >= 0 else ""
@@ -208,9 +212,19 @@ class FakeClaude:
             raise
         content, tool = self._answer(body, False)
         sig = _sig(body.get("system"), body.get("tools"), body.get("messages") or [], [])
+        stop = "tool_use" if tool else "end_turn"
+        # [[cut: N]]：这一问的前 N 次回答写到一半就到长度上限（stop_reason=max_tokens），看控制台会不会接着写
+        msgs = body.get("messages") or []
+        q, _, _, _ = _plan(msgs, False)
+        m = re.search(r"\[\[cut:\s*(\d+)\]\]", q)
+        done = sum(1 for x in msgs if x.get("role") == "user" and _text_of(x.get("content")).startswith(CONT_PREFIX))
+        if m and done < int(m.group(1)):
+            content = [{"type": "text", "text": f"长回答第 {done + 1} 段，"},
+                       {"type": "tool_use", "id": f"toolu_cut{len(self.requests)}", "name": "help_search", "input": {"query": "写到一半"}}]
+            stop = "max_tokens"
         return {"id": f"msg_fake{len(self.requests)}", "type": "message", "role": "assistant", "model": body.get("model"),
                 "content": [{"type": "thinking", "thinking": "", "signature": sig}] + content,
-                "stop_reason": "tool_use" if tool else "end_turn",
+                "stop_reason": stop,
                 "usage": {"input_tokens": 100, "output_tokens": 20}}
 
     def converse(self, body: Dict[str, Any]) -> Dict[str, Any]:
@@ -235,3 +249,36 @@ class FakeClaude:
                 conv.append({"toolUse": {"toolUseId": b["id"], "name": b["name"], "input": b["input"]}})
         return {"output": {"message": {"role": "assistant", "content": conv}},
                 "stopReason": "tool_use" if tool else "end_turn", "usage": {"inputTokens": 100, "outputTokens": 20}}
+
+
+def to_sse(msg: Dict[str, Any]) -> bytes:
+    """把一条回答写成 Claude 的流式事件（控制台发 stream: true 时模拟服务这样回；格式见官方流式说明）。"""
+    evs: List[Dict[str, Any]] = [{"type": "message_start", "message": {
+        **{k: v for k, v in msg.items() if k not in ("content", "stop_reason", "stop_sequence", "usage")},
+        "content": [], "stop_reason": None, "usage": {"input_tokens": (msg.get("usage") or {}).get("input_tokens", 0), "output_tokens": 1}}}]
+    for i, b in enumerate(msg.get("content") or []):
+        t = b.get("type")
+        if t == "text":
+            evs.append({"type": "content_block_start", "index": i, "content_block": {"type": "text", "text": ""}})
+            txt = b.get("text") or ""
+            for j in range(0, max(len(txt), 1), 20):
+                evs.append({"type": "content_block_delta", "index": i, "delta": {"type": "text_delta", "text": txt[j:j + 20]}})
+        elif t == "thinking":
+            evs.append({"type": "content_block_start", "index": i, "content_block": {"type": "thinking", "thinking": "", "signature": ""}})
+            evs.append({"type": "content_block_delta", "index": i, "delta": {"type": "thinking_delta", "thinking": b.get("thinking") or ""}})
+            evs.append({"type": "content_block_delta", "index": i, "delta": {"type": "signature_delta", "signature": b.get("signature") or ""}})
+        elif t == "tool_use":
+            evs.append({"type": "content_block_start", "index": i, "content_block": {"type": "tool_use", "id": b.get("id"), "name": b.get("name"), "input": {}}})
+            raw = json.dumps(b.get("input") or {}, ensure_ascii=False)
+            evs.append({"type": "content_block_delta", "index": i, "delta": {"type": "input_json_delta", "partial_json": ""}})
+            for j in range(0, len(raw), 15):
+                evs.append({"type": "content_block_delta", "index": i, "delta": {"type": "input_json_delta", "partial_json": raw[j:j + 15]}})
+        else:
+            continue
+        evs.append({"type": "content_block_stop", "index": i})
+        evs.append({"type": "ping"})
+    evs.append({"type": "message_delta", "delta": {"stop_reason": msg.get("stop_reason"), "stop_sequence": None},
+                "usage": {"output_tokens": (msg.get("usage") or {}).get("output_tokens", 1)}})
+    evs.append({"type": "message_stop"})
+    return "".join(f"event: {e['type']}\ndata: {json.dumps(e, ensure_ascii=False)}\n\n" for e in evs).encode("utf-8")
+

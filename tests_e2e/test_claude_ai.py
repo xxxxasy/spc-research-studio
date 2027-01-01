@@ -89,6 +89,17 @@ def test_claude_dock_conversation(ui, claude):  # noqa: F811
     ui.check(not err, f"连续第三问：{txt[:300]}")
     txt, err = _ask(ui, "[[say: 好的，我知道了]]")
     ui.check(not err and "好的，我知道了" in txt, f"连续第四问：{txt[:300]}")
+    ui.check(getattr(srv.fake, "streamed", 0) >= 4, f"控制台接 Claude 时应流式读取回答（流式请求 {getattr(srv.fake, 'streamed', 0)} 次）")
+
+    # 回答写到长度上限：前两次回答写到一半就断（其中的功能调用没写完），控制台应自动接着写，不执行没写完的调用
+    n0 = len(srv.fake.requests)
+    txt, err = _ask(ui, "[[cut: 2]] [[say: 全部写完了。]] 写一份很长的说明")
+    ui.check(not err and "长回答第 1 段" in txt and "长回答第 2 段" in txt and "全部写完了" in txt,
+             f"写到长度上限后应自动接着写完：{txt[:400]}")
+    ui.check("接着写了 2 次" in txt, f"回答下面应说明自动接着写了几次：{txt[-300:]}")
+    ui.check(len(srv.fake.requests) - n0 == 3, f"这一问应请求 3 次（两次断了接着写），实际 {len(srv.fake.requests) - n0} 次")
+    ui.check("写到一半" not in ui.page.locator("#dockLog").last.inner_text(), "没写完的功能调用不应执行")
+    ui.shot("写到长度上限后自动接着写")
 
     # 换页面再问（另一页的推荐问题和页面工具不同）
     _open_dock(ui, "质量控制图")

@@ -260,7 +260,8 @@ class AnthropicLoopTests(AssistantBase):
         self.use([{"content": [], "stop_reason": "refusal"}])
         r = A.chat({"message": "x"})
         self.assertIn("拒绝", r["note"])
-        self.use([anth_text("很长", stop="max_tokens")])
+        # 写到长度上限：控制台自动接着写（最多 MAX_CONTINUES 次），还没写完才说截断
+        self.use([anth_text("很长", stop="max_tokens")] * (1 + A.ai_stream.MAX_CONTINUES))
         r = A.chat({"message": "y"})
         self.assertIn("截断", r["note"])
 
@@ -337,7 +338,7 @@ class OpenAILoopTests(AssistantBase):
         fake = self.use(replies)
         A.chat({"message": "x"})
         self.assertEqual(fake.calls[-1]["body"]["tool_choice"], "none")
-        self.use([oai_text("一半", finish="length")])
+        self.use([oai_text("一半", finish="length")] * (1 + A.ai_stream.MAX_CONTINUES))
         self.assertIn("截断", A.chat({"message": "y"})["note"])
 
     def test_switching_provider_starts_fresh(self):

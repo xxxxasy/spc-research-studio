@@ -14,7 +14,7 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "spc-lab" / "tests"))
-from claude_binding_fake import FakeClaude, FakeHTTPError  # noqa: E402
+from claude_binding_fake import FakeClaude, FakeHTTPError, to_sse  # noqa: E402
 
 
 class ClaudeServer:
@@ -41,9 +41,22 @@ class ClaudeServer:
                     self._send(404, {"type": "error", "error": {"type": "not_found_error", "message": "not found"}})
                     return
                 try:
-                    self._send(200, fake.call(body))
+                    out = fake.call(body)
                 except FakeHTTPError as e:
                     self._send(e.code, e.body)
+                    return
+                if body.get("stream") is True:
+                    # 控制台接 Claude 时流式读取：像真实服务一样一段段发事件
+                    fake.streamed = getattr(fake, "streamed", 0) + 1
+                    b = to_sse(out)
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream")
+                    self.end_headers()
+                    for j in range(0, len(b), 512):
+                        self.wfile.write(b[j:j + 512])
+                        self.wfile.flush()
+                    return
+                self._send(200, out)
 
             def do_GET(self):
                 if self.path.rstrip("/").endswith("/v1/models"):
