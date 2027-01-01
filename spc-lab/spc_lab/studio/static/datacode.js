@@ -108,6 +108,11 @@ function dcRenderResult(r) {
   if (!r.ok) {
     box.append(el("h4", {}, zhEn("出错的原因", "What went wrong")));
     const ul = el("ul", { class: "dc-err" }); (r.errors || []).forEach(w => ul.append(el("li", {}, dcErr(w)))); box.append(ul);
+    if (r.detail) {
+      const det = el("details", { class: "dc-detail" });
+      det.append(el("summary", {}, zhEn("技术细节（查原因用）", "Technical details (for troubleshooting)")), el("pre", {}, String(r.detail).replace(/^退出码 /, zhEn("退出码 ", "Exit code "))));
+      box.append(det);
+    }
     if (r.traceback) box.append(el("pre", { class: "dc-out" }, r.traceback));
   }
   if (r.seconds != null) {

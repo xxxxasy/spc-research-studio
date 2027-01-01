@@ -732,7 +732,12 @@ def step_datacode(ui, srcA: Path) -> None:
         t0 = time.time()
         click(box.get_by_role("button", name="运行代码", exact=True))
         res = box.locator("#dcResult")
-        expect(res).to_contain_text("n =", timeout=120000)
+        try:
+            expect(res).to_contain_text("n =", timeout=120000)
+        except AssertionError:
+            if res.locator(".dc-detail pre").count():
+                s.act(f"技术细节：{res.locator('.dc-detail pre').first.text_content()[-1500:]}")
+            raise
         s.act(f"运行用时 {time.time() - t0:.1f} 秒；结果区：{res.inner_text()[:400]}")
         s.shot("代码运行结果")
         s.check("n = 100" in res.inner_text(), f"打印的文字应有 n = 100：{res.inner_text()[:300]}")
@@ -785,10 +790,13 @@ def step_datacode_child() -> None:
                     cmd = ["/usr/bin/sandbox-exec", "-p", DC._mac_profile(str(tmp), [str(app)])] + cmd
                 r = sh(cmd, timeout=180, env=DC._env())     # 和控制台自己启动子进程时同样的环境变量
                 out = (tmp / "out.json")
-                got = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+                try:
+                    got = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+                except ValueError:
+                    got = {}     # 文件是空的（子进程没写完就结束了）
                 tag = ("sandbox-exec + " if wrap else "") + name
                 s.act(f"{tag}：返回 {r.returncode}，ok={got.get('ok')}，{(got.get('errors') or [got.get('printed', '')])[:1]}"
-                      + (f"；stderr：{r.stderr[-300:]}" if not got else ""))
+                      + (f"；stderr：{r.stderr[-1500:]}" if not got else ""))
                 if wrap and not got:   # 看系统日志里沙箱拒绝了什么，便于改规则
                     lg = sh(["/usr/bin/log", "show", "--last", "2m", "--style", "compact",
                              "--predicate", 'eventMessage CONTAINS[c] "deny"'], timeout=60)

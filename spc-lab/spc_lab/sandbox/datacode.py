@@ -403,7 +403,10 @@ def _spawn(cmd: List[str], tdir: Path, lim: Dict[str, Any]) -> Dict[str, Any]:
             msg = (f"代码用掉的 CPU 时间超过 {int(lim['cpu_seconds'])} 秒，已经中止。请减少循环，改用 numpy 的向量运算。")
         else:
             msg = "代码运行时进程意外结束（可能占用内存或 CPU 时间太多）。"
-        return {"ok": False, "stage": "run", "outputs": [], "printed": "", "result": None, "seconds": secs, "errors": [msg]}
+        bad = {"ok": False, "stage": "run", "outputs": [], "printed": "", "result": None, "seconds": secs, "errors": [msg]}
+        # 技术细节（退出码和子进程最后输出的几行），便于查原因；页面上折叠显示
+        bad["detail"] = (f"退出码 {rc}" + (f"\n{err.strip()[-1500:]}" if err.strip() else ""))
+        return bad
     if len(raw) > 60 * 1024 * 1024:
         return {"ok": False, "stage": "run", "outputs": [], "printed": "", "result": None, "seconds": secs,
                 "errors": ["代码交回的结果太大"]}

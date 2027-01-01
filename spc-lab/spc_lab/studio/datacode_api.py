@@ -200,7 +200,8 @@ def code_run(req: Dict[str, Any]) -> Dict[str, Any]:
     return {"ok": rec["ok"], "run": rec["id"], "datasets_made": [{k: d[k] for k in ("id", "name", "rows", "cols", "columns")}
                                                                for d in made],
             "printed": res.get("printed") or "", "result": res.get("result"), "warnings": res.get("warnings") or [],
-            "errors": rec["errors"], "traceback": res.get("traceback") or "", "seconds": res.get("seconds"),
+            "errors": rec["errors"], "traceback": res.get("traceback") or "", "detail": res.get("detail") or "",
+            "seconds": res.get("seconds"),
             "isolation": rec["isolation"], "stage": res.get("stage"), "datasets": STORE.list()}
 
 
