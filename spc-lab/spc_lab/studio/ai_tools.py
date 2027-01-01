@@ -186,6 +186,16 @@ def _t_health(a):
     return _slim(out)
 
 
+def _t_time_merge(a):
+    from . import timemerge_api
+    r = timemerge_api.time_merge(a)
+    rep = r["report"]
+    for i in rep.get("inputs") or []:
+        i.pop("bad_examples", None)          # 读不出来的时间原文也是原始数据
+        i["warnings"] = [w.get("text") for w in (i.get("warnings") or [])][:10]
+    return _slim({"dataset": _A()._ds_brief(r["dataset"]), "note": r["note"], "report": rep})
+
+
 def _t_struct_catalog(a):
     from . import structures
     c = structures.catalog_api()
@@ -829,6 +839,22 @@ EXTRA_TOOLS: List[Tool] = [
     ("data_health_check", "数据体检：缺失、离群、正态性、自相关、趋势、变点、多重共线、计数 / 过度离散、故障标签，并给出分析建议。",
      _schema({"dataset": _DS, "columns": _STRS, "time_col": _COL, "label_col": _COL, "max_lag": _INT}, ["dataset"]),
      _t_health),
+    ("merge_by_time", "按时间合并 2–8 份数据集（不同记录仪时间不同步时先对齐），生成新数据集，原数据不变。"
+     "inputs 每份：{dataset, time_column, columns（默认全部数值列）, tz（如 UTC、+08:00、Asia/Shanghai）, "
+     "time_unit（auto 文字时间 | epoch_s | epoch_ms | elapsed_s | elapsed_min | elapsed_h，数字时间必填）, start（相对时间的起点）, "
+     "fast_by + fast_unit（钟快了多少，慢了为负；s/min/h）, changes [{from_row 或 from_time, fast_by}], prefix, suffix}。"
+     "mode：bin 固定区间（bin + bin_unit，agg：mean/median/last/first/min/max，min_count）；asof 对齐到第一份的时间"
+     "（tolerance + tolerance_unit，direction：nearest/backward/forward）；exact 相同时刻。missing：keep/drop/ffill（ffill_limit）。"
+     "range：all/overlap，from、to；tz_out 输出时区（默认 UTC）。报告含读不出的行数、时间倒退 / 重复、读数卡住、每列缺失率。",
+     _schema({"inputs": {"type": "array", "items": _OBJ, "minItems": 2, "maxItems": 8},
+              "mode": {"type": "string", "enum": ["bin", "asof", "exact"]}, "bin": _NUM,
+              "bin_unit": {"type": "string", "enum": ["s", "min", "h", "d"]},
+              "agg": {"type": "string", "enum": ["mean", "median", "last", "first", "min", "max"]}, "min_count": _INT,
+              "tolerance": _NUM, "tolerance_unit": {"type": "string", "enum": ["s", "min", "h"]},
+              "direction": {"type": "string", "enum": ["nearest", "backward", "forward"]},
+              "missing": {"type": "string", "enum": ["keep", "drop", "ffill"]}, "ffill_limit": _INT,
+              "range": {"type": "string", "enum": ["all", "overlap"]}, "from": _STR, "to": _STR, "tz_out": _STR,
+              "stuck_run": _INT, "new_name": _STR}, ["inputs"]), _t_time_merge),
     ("structure_catalog", "文献常用的模拟数据结构（AR、VAR、廓线、计数、分层、因果 SEM 等）：参数范围和可用故障。",
      _schema({"key": {"type": "string", "description": "给出时返回这种结构的参数和可用故障"}}), _t_struct_catalog),
     ("structure_simulate", "按预设结构生成带故障的模拟数据集（新数据集，元信息可精确重现）。fault：{type, delta, tau, …}。",
@@ -1034,8 +1060,8 @@ GROUPS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict([
     ("core", {"title": "核心", "desc": "数据集列表与查看、控制图库、生成模拟数据、蒙特卡洛 ARL、提出删除请求（用户确认后才删）、工具组加载",
               "tools": ["list_datasets", "preview_dataset", "list_chart_methods", "simulate_dataset", "run_arl_study",
                         "request_delete_datasets", "list_tool_groups", "load_tool_group", "describe_tools"]}),
-    ("data", {"title": "数据中心", "desc": "每列概况、筛选行、整理数据、数据体检、预设结构模拟、故障视图",
-              "tools": ["profile_dataset", "filter_dataset_rows", "transform_dataset", "data_health_check",
+    ("data", {"title": "数据中心", "desc": "每列概况、筛选行、整理数据、按时间合并几份数据、数据体检、预设结构模拟、故障视图",
+              "tools": ["profile_dataset", "filter_dataset_rows", "transform_dataset", "merge_by_time", "data_health_check",
                         "structure_catalog", "structure_simulate", "dataset_fault_view"]}),
     ("causal", {"title": "因果数据设计", "desc": "因果模板、检查 / 编辑因果图、预览、按因果图生成带故障的数据",
                 "tools": ["causal_templates", "causal_check", "causal_preview", "causal_simulate"]}),
@@ -1167,6 +1193,7 @@ GROUP_TOOLS: List[Tool] = [
 TITLES = {
     "list_tool_groups": "查看工具组", "load_tool_group": "加载工具组", "describe_tools": "查看功能参数",
     "profile_dataset": "每列概况", "filter_dataset_rows": "筛选数据行", "data_health_check": "数据体检",
+    "merge_by_time": "按时间合并",
     "structure_catalog": "预设结构目录", "structure_simulate": "预设结构模拟", "dataset_fault_view": "故障视图",
     "causal_templates": "因果模板", "causal_check": "检查因果图", "causal_preview": "因果预览", "causal_simulate": "因果模拟",
     "nn_templates": "网络模板", "nn_check": "检查网络结构", "nn_train": "训练网络控制图", "nn_export_code": "导出网络代码",
@@ -1197,6 +1224,7 @@ ROUTE_TOOLS: Dict[str, str] = {
     "/api/compare": "compare_charts", "/api/stats/forecast": "forecast", "/api/optimize": "optimize_design",
     "/api/stats/t2": "multivariate_chart", "/api/stats/gage": "gauge_rr", "/api/stats/glm": "anova_glm",
     "/api/stats/alarm": "explain_alarm",
+    "/api/data/time_merge": "merge_by_time",
     "/api/data/profile": "profile_dataset", "/api/data/explore": "filter_dataset_rows", "/api/health/check": "data_health_check",
     "/api/structures/catalog": "structure_catalog", "/api/structures/simulate": "structure_simulate",
     "/api/structures/dataset_view": "dataset_fault_view",

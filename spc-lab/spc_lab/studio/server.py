@@ -46,6 +46,7 @@ from . import plugin_guard
 from . import ai_cache
 from . import privacy
 from . import datapreview
+from . import timemerge_api
 from . import errmap
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -106,6 +107,7 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/data/export": api.data_export,
     "/api/data/import": api.data_import,
     "/api/data/transform": api.data_transform,
+    **timemerge_api.ROUTES,   # 按时间合并几份数据（生成新数据集）
     "/api/stats/normality": analysis.normality,
     "/api/stats/capability": analysis.capability,
     "/api/stats/test": analysis.hypothesis_test,
