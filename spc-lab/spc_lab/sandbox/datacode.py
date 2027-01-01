@@ -343,9 +343,12 @@ def _spawn(cmd: List[str], tdir: Path, lim: Dict[str, Any]) -> Dict[str, Any]:
     if os.name == "nt":
         kw["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
     t0 = time.monotonic()
+    # 子进程的标准错误写进临时文件（不用管道：管道写满会把子进程卡住，看起来像超时；文件大小受 RLIMIT_FSIZE 限制）
+    err_path = tdir / "stderr.txt"
     try:
-        proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE,
-                                env=_env(), cwd=str(tdir), **kw)
+        with open(err_path, "wb") as err_f:
+            proc = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=err_f,
+                                    env=_env(), cwd=str(tdir), **kw)
     except OSError:
         return {**_unavailable(), "not_started": True}
     killed = None
@@ -366,7 +369,12 @@ def _spawn(cmd: List[str], tdir: Path, lim: Dict[str, Any]) -> Dict[str, Any]:
             proc.kill()
             proc.wait()
             break
-    err = (proc.stderr.read() if proc.stderr else b"").decode("utf-8", "replace")[-3000:]
+    try:
+        with open(err_path, "rb") as f:
+            f.seek(max(0, err_path.stat().st_size - 3000))
+            err = f.read().decode("utf-8", "replace")
+    except OSError:
+        err = ""
     secs = round(time.monotonic() - t0, 2)
     started = (tdir / "ready").exists()
     if killed == "time":

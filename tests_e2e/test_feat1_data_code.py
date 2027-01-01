@@ -114,8 +114,12 @@ def test_code_cleans_a_ledger(ui, lang):
         for k in range(shown):
             r = rows[k]
             ui.check(r[col["件号"]] == exp["ids"][k], f"第 {k + 1} 行件号 {r[col['件号']]}，应为 {exp['ids'][k]}")
-            ui.check(abs(float(r[col["直径_um"]]) - exp["um"][k]) < 1e-2, f"第 {k + 1} 行直径_um = {r[col['直径_um']]}，numpy 算得 {exp['um'][k]:.4f}")
-            ui.check(abs(float(r[col["移动平均"]]) - exp["ma"][k]) < 1e-2, f"第 {k + 1} 行移动平均 = {r[col['移动平均']]}，numpy 算得 {exp['ma'][k]:.4f}")
+            # 预览表按 6 位有效数字显示：和 numpy 的值之差不超过显示的最后一位的一半
+            for c, key in (("直径_um", "um"), ("移动平均", "ma")):
+                txt = r[col[c]].strip()
+                dec = len(txt.split(".")[1]) if "." in txt else 0
+                ui.check(abs(float(txt) - exp[key][k]) <= 0.5 * 10 ** -dec + 1e-9,
+                         f"第 {k + 1} 行{c}显示 {txt}，numpy 算得 {exp[key][k]:.4f}（按显示的位数四舍五入应一致）")
     lst = t.locator("#dsList")
     ui.check(lst.locator("tr").filter(has_text=new_name).filter(has_text=str(exp["rows"])).count() >= 1,
              f"数据集列表里应有 {new_name}（{exp['rows']} 行）")

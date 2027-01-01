@@ -1461,8 +1461,6 @@ const I18N_MORE = [
   ["新数据集名称前缀（可不填）", "Prefix for new dataset names (optional)"], ["填入示例代码", "Insert example code"],
   ["允许 AI 助手写代码处理数据", "Allow the AI assistant to write code to process data"], ["运行代码", "Run code"],
   ["运行记录（新的在前）", "Run log (newest first)"],
-  ["AI 能调用控制台五个模块里的功能：数据中心、方法设计、仿真实验、案例应用和项目导出，包括因果数据、可调神经网络、多图对比和文献知识库。现成功能做不到的数据整理，它可以写几行代码处理（在受限的进程里运行，不能联网、不能读写文件，代码列在“数据”页的运行记录里，也可以在那里关掉）；要删除数据集时只能提出请求，由你在确认框里点“确认删除”。每次调用和计算结果都列在回答下面，方便核对数字。",
-    "The AI can call functions in all five modules (Data Center, Method Design, Simulation Experiments, Case Studies, Project Export), including causal data, adjustable neural networks, chart comparison and the literature knowledge base. For data tidying the built-in functions cannot do, it can write a few lines of code (run in a restricted process with no network and no file access; the code is listed in the run log on the Data page, where you can also turn this off). It can only request the deletion of datasets: you confirm it yourself in the dialog. Every call and its result is listed under the answer so you can check the numbers."],
   // 数据中心：按时间合并几份数据（timemerge.js）
   ["按时间合并几份数据", "Merge datasets by time"],
   ["几台传感器、记录仪分别导出的文件，时间常常对不齐（时区不同、钟快慢不同、采样间隔不同）。在这里按时间合成一份，再画 T² 等多元控制图。生成的是新数据集，原来的几份不变。",
