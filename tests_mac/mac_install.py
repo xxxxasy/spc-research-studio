@@ -761,8 +761,8 @@ def step_datacode(ui, srcA: Path) -> None:
         # 代码生成的数据集存进“我的数据集”：不存的话退出时程序会弹“还有没保存的数据集”确认框（这是应有的行为），
         # 后面 Q1 发“退出”就会停在确认框上
         saved = ui.page.evaluate("""async () => {
-            const l = await post('/api/data/list', {}); const out = [];
-            for (const d of l.datasets || []) if (d.source === 'code' || /z分数/.test(d.name)) {
+            const l = await (await fetch('/api/data/list', { credentials: 'same-origin' })).json(); const out = [];
+            for (const d of l.datasets || []) if (/z分数/.test(d.name)) {
                 await post('/api/library/save', { dataset: d.id }); out.push(d.name); }
             return out; }""")
         s.act(f"把代码生成的数据集存进“我的数据集”：{saved}")
