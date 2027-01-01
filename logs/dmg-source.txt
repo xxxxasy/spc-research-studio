@@ -1,0 +1,3 @@
+用 build-desktop.yml 运行 53104285626（提交 6de660c29bfc4d0bb15975f3b90b8c49cb899d94，源码和本分支相同）打好的 SPC-Console-macOS-x86_64
+a2fab0276f409dde186e5ed28179efb11f4cfcc7d2335545022a20f41ed5384e  SPC-Console-0.4.0-macOS-x86_64.dmg
+a2fab0276f409dde186e5ed28179efb11f4cfcc7d2335545022a20f41ed5384e  SPC-Console-0.4.0-macOS-x86_64.dmg
