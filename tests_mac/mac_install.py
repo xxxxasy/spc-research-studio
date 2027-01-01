@@ -766,6 +766,9 @@ def step_datacode(ui, srcA: Path) -> None:
                 await post('/api/library/save', { dataset: d.id }); out.push(d.name); }
             return out; }""")
         s.act(f"把代码生成的数据集存进“我的数据集”：{saved}")
+        left = ui.page.evaluate("async () => (await post('/api/library/unsaved', {})).unsaved.map(d => d.name)")
+        s.act(f"还没保存的数据集：{left}")
+        ui.page.wait_for_timeout(4000)   # 桌面程序每 1.5 秒查一次有没有没保存的内容，等它更新关窗确认框
         STATE["datacode"] = True
 
 
