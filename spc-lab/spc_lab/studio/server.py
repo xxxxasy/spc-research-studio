@@ -47,6 +47,7 @@ from . import ai_cache
 from . import privacy
 from . import datapreview
 from . import timemerge_api
+from . import datacode_api
 from . import errmap
 
 STATIC = Path(__file__).resolve().parent / "static"
@@ -108,6 +109,10 @@ ROUTES: Dict[str, Callable[[Dict[str, Any]], Dict[str, Any]]] = {
     "/api/data/import": api.data_import,
     "/api/data/transform": api.data_transform,
     **timemerge_api.ROUTES,   # 按时间合并几份数据（生成新数据集）
+    "/api/data/code_run": datacode_api.code_run,          # 用代码处理数据（受限的子进程里运行，结果存成新数据集）
+    "/api/data/code_runs": datacode_api.code_runs,
+    "/api/data/code_export": datacode_api.code_export,
+    "/api/data/code_settings": datacode_api.code_settings,
     "/api/stats/normality": analysis.normality,
     "/api/stats/capability": analysis.capability,
     "/api/stats/test": analysis.hypothesis_test,

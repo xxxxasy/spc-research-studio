@@ -1026,6 +1026,15 @@ def codestat_child(argv: list) -> Optional[int]:
     return codestat.child_main(argv[1:])
 
 
+def datacode_child(argv: list) -> Optional[int]:
+    """“用代码处理数据”的子进程（安装包里同样用程序自己再启动一份）：只运行那段代码（读写临时目录里的文件），
+    不开窗口、不起服务、不写日志。限制见 spc_lab/sandbox/datacode.py。"""
+    if not argv or argv[0] != "--datacode-child":
+        return None
+    from spc_lab.sandbox import datacode
+    return datacode.child_main(argv[1:])
+
+
 def main(argv: Optional[list] = None) -> int:
     args0 = list(sys.argv[1:] if argv is None else argv)
     if args0[:1] == ["--mcp"]:
@@ -1033,6 +1042,9 @@ def main(argv: Optional[list] = None) -> int:
         from spc_lab.studio import mcp_server
         return mcp_server.main()
     child = codestat_child(args0)
+    if child is not None:
+        return child
+    child = datacode_child(args0)
     if child is not None:
         return child
     ap = argparse.ArgumentParser(prog="app.py", description="SPC 科研控制台（桌面版）")

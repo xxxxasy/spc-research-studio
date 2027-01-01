@@ -8,7 +8,9 @@ assistant.py 里原有 19 个工具；这里补上控制台其余“只读或只
 约束（与 assistant.py 相同，工具清单里根本没有这些操作）
 - 每个工具调用的都是 server.py ROUTES 里同一个接口函数，参数检查也是同一套；这里只做“去掉画图用的大数组、
   去掉本机路径”的精简，不另写算法。
-- 没有执行任意代码的工具：自定义统计量只接受白名单公式写法（kind 固定为 formula），代码写法不给 AI；
+- 自定义统计量只接受白名单公式写法（kind 固定为 formula），代码写法的统计量不给 AI。唯一能运行代码的是
+  run_data_code（datacode_api.py）：只处理数据、结果存成新数据集，在受限的子进程里运行（不能联网、不能读写文件，
+  见 spc_lab/sandbox/datacode.py），用户可以在“数据”页关掉；
   可解释性接口要么用已保存的统计量编号，要么用公式。
 - 不删除、不覆盖：保存只能新建（不接受 id），删除数据集、改设置、改密钥、导入 / 确认插件、联网下载、
   读写本机任意文件的接口都不在这里。删数据集只能用 request_delete_datasets 提出请求（见 ai_delete.py）：
@@ -194,6 +196,11 @@ def _t_time_merge(a):
         i.pop("bad_examples", None)          # 读不出来的时间原文也是原始数据
         i["warnings"] = [w.get("text") for w in (i.get("warnings") or [])][:10]
     return _slim({"dataset": _A()._ds_brief(r["dataset"]), "note": r["note"], "report": rep})
+
+
+def _t_data_code(a):
+    from . import datacode_api
+    return datacode_api.ai_tool(a)
 
 
 def _t_struct_catalog(a):
@@ -855,6 +862,14 @@ EXTRA_TOOLS: List[Tool] = [
               "missing": {"type": "string", "enum": ["keep", "drop", "ffill"]}, "ffill_limit": _INT,
               "range": {"type": "string", "enum": ["all", "overlap"]}, "from": _STR, "to": _STR, "tz_out": _STR,
               "stuck_run": _INT, "new_name": _STR}, ["inputs"]), _t_time_merge),
+    ("run_data_code", "写几行 Python（numpy）代码处理数据集，结果存成新数据集（原数据不变）。现成功能做不到的整理用它："
+     "清洗、换算、重排、派生列、按规则筛选、拼接、分组汇总等；控制图、校准、ARL 仍用现成功能。"
+     "代码里 data[0] 或 data[\"名称\"] 是 datasets 里按顺序的输入表（{列名: numpy 数组或文字列表}，缺失为 nan），"
+     "np 是 numpy，save_dataset(名称, {列名: 数组}) 存新数据集（最多 5 份），print 的文字会交回，result = {...} 交回几个数。"
+     "只能 import numpy、math、statistics、datetime、re、json、random、itertools、collections、functools 等；"
+     "不能联网、读写文件；每次最多 90 秒、2 GB 内存。用户能在页面上看到代码。",
+     _schema({"code": _STR, "datasets": {"type": "array", "items": _STR, "description": "输入数据集编号，按顺序对应 data[0]、data[1]…"},
+              "new_name": {"type": "string", "description": "新数据集名称的前缀（可不填）"}}, ["code"]), _t_data_code),
     ("structure_catalog", "文献常用的模拟数据结构（AR、VAR、廓线、计数、分层、因果 SEM 等）：参数范围和可用故障。",
      _schema({"key": {"type": "string", "description": "给出时返回这种结构的参数和可用故障"}}), _t_struct_catalog),
     ("structure_simulate", "按预设结构生成带故障的模拟数据集（新数据集，元信息可精确重现）。fault：{type, delta, tau, …}。",
@@ -1057,9 +1072,9 @@ EXTRA_TOOLS: List[Tool] = [
 
 # ====================================================================== 分组与按需加载
 GROUPS: "OrderedDict[str, Dict[str, Any]]" = OrderedDict([
-    ("core", {"title": "核心", "desc": "数据集列表与查看、控制图库、生成模拟数据、蒙特卡洛 ARL、提出删除请求（用户确认后才删）、工具组加载",
+    ("core", {"title": "核心", "desc": "数据集列表与查看、控制图库、生成模拟数据、蒙特卡洛 ARL、提出删除请求（用户确认后才删）、用代码处理数据、工具组加载",
               "tools": ["list_datasets", "preview_dataset", "list_chart_methods", "simulate_dataset", "run_arl_study",
-                        "request_delete_datasets", "list_tool_groups", "load_tool_group", "describe_tools"]}),
+                        "request_delete_datasets", "run_data_code", "list_tool_groups", "load_tool_group", "describe_tools"]}),
     ("data", {"title": "数据中心", "desc": "每列概况、筛选行、整理数据、按时间合并几份数据、数据体检、预设结构模拟、故障视图",
               "tools": ["profile_dataset", "filter_dataset_rows", "transform_dataset", "merge_by_time", "data_health_check",
                         "structure_catalog", "structure_simulate", "dataset_fault_view"]}),
@@ -1194,6 +1209,7 @@ TITLES = {
     "list_tool_groups": "查看工具组", "load_tool_group": "加载工具组", "describe_tools": "查看功能参数",
     "profile_dataset": "每列概况", "filter_dataset_rows": "筛选数据行", "data_health_check": "数据体检",
     "merge_by_time": "按时间合并",
+    "run_data_code": "用代码处理数据",
     "structure_catalog": "预设结构目录", "structure_simulate": "预设结构模拟", "dataset_fault_view": "故障视图",
     "causal_templates": "因果模板", "causal_check": "检查因果图", "causal_preview": "因果预览", "causal_simulate": "因果模拟",
     "nn_templates": "网络模板", "nn_check": "检查网络结构", "nn_train": "训练网络控制图", "nn_export_code": "导出网络代码",
@@ -1225,6 +1241,7 @@ ROUTE_TOOLS: Dict[str, str] = {
     "/api/stats/t2": "multivariate_chart", "/api/stats/gage": "gauge_rr", "/api/stats/glm": "anova_glm",
     "/api/stats/alarm": "explain_alarm",
     "/api/data/time_merge": "merge_by_time",
+    "/api/data/code_run": "run_data_code",
     "/api/data/profile": "profile_dataset", "/api/data/explore": "filter_dataset_rows", "/api/health/check": "data_health_check",
     "/api/structures/catalog": "structure_catalog", "/api/structures/simulate": "structure_simulate",
     "/api/structures/dataset_view": "dataset_fault_view",
@@ -1256,6 +1273,8 @@ ROUTE_TOOLS: Dict[str, str] = {
 }
 # 只给网页界面用、对 AI 没有用处的接口（AI 自己的对话接口、画图坐标、界面状态等）
 UI_ONLY: Dict[str, str] = {
+    "/api/data/code_runs": "“用代码处理数据”的运行记录（网页上列出；AI 运行后结果里已有编号和结果）",
+    "/api/data/code_export": "把一次代码运行导出成 .py 文件（网页按钮）",
     "/api/ai/chat": "AI 对话本身", "/api/ai/stop": "停止正在回答的一问（网页按钮）", "/api/ai/explain": "AI 单轮解读（网页按钮）", "/api/ai/report": "AI 润色报告（网页按钮）",
     "/api/ai/status": "界面状态", "/api/demo/status": "界面状态", "/api/desktop/status": "桌面版状态", "/api/startup": "启动时后台载入的进度（界面状态）", "/api/startup/timing": "网页把载入计时写进日志（界面状态）", "/api/privacy": "隐私说明页",
     "/api/structures/preview": "只是画图用的样本路径（数值摘要见 dataset_fault_view / causal_preview）",
@@ -1292,6 +1311,7 @@ RESTRICTED: Dict[str, str] = {
 
 # 有意不接给 AI 的接口（名字 → 原因），测试用它确认这些接口确实不在工具清单里；笔记里也照此列出
 NOT_FOR_AI: Dict[str, str] = {
+    "/api/data/code_settings": "开关“允许 AI 写代码处理数据”（改设置，只能用户在网页上点）",
     "/api/drive/next": "控制台窗口取“在页面上做”的动作（AI 的页面工具经 page_drive.py 走这里，不是给 AI 直接调的）",
     "/api/drive/done": "控制台窗口报告页面动作做完了", "/api/drive/beat": "控制台窗口报告页面动作还在做", "/api/agent/enable": "开关本机 AI 程序访问（改设置，只能用户在网页上点）",
     "/api/agent/status": "本机 AI 程序访问的状态（界面状态）",

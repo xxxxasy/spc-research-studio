@@ -407,6 +407,27 @@
       <div id="tmReport"></div>
     </details>
   </div>
+  <div class="dp-sub" id="dcPanel">
+    <h3>用代码处理数据</h3>
+    <p class="small">现成功能做不到的整理（按复杂规则清洗、换算单位、重排、派生新列、拼接、分组汇总），可以写几行 Python（numpy）代码。结果存成新数据集，原来的数据集不变；控制图、校准和 ARL 仍用控制台核对过的功能。代码在单独的受限进程里运行：不能联网、不能读写文件。AI 助手写的代码也在下面的运行记录里。</p>
+    <details id="dcBox"><summary>打开代码框</summary>
+      <div><span class="small">输入数据集（按勾选的顺序是 data[0]、data[1]……）</span><div id="dcInputs" class="dc-inputs"></div><p id="dcOrder" class="small"></p></div>
+      <label for="dcCode">代码</label>
+      <textarea id="dcCode" class="dc-code" rows="12" spellcheck="false" placeholder="d = data[0]&#10;x = d[&quot;x&quot;]&#10;save_dataset(&quot;new&quot;, {&quot;x&quot;: x[x &gt; 0]})&#10;print(len(x))"></textarea>
+      <p class="small">data[0] 或 data["名称"] 是输入表（{列名: 数组或文字列表}，缺失为 nan）；np 是 numpy；save_dataset(名称, {列名: 数组}) 存成新数据集；print 的文字显示在下面；result = {...} 交回几个数。</p>
+      <p class="small" id="dcLimits"></p>
+      <div class="row" style="align-items:flex-end">
+        <div><label for="dcName">新数据集名称前缀（可不填）</label><input id="dcName"></div>
+        <div><button type="button" class="btn-small" id="dcExample">填入示例代码</button></div>
+        <div><label class="check"><input id="dcAllowAi" type="checkbox" checked> 允许 AI 助手写代码处理数据</label></div>
+      </div>
+      <div class="actions"><button class="primary" id="dcRun">运行代码</button></div>
+      <div id="dcMsg" class="msg" role="status" aria-live="polite"></div>
+      <div id="dcResult"></div>
+      <h4>运行记录（新的在前）</h4>
+      <div id="dcRuns"></div>
+    </details>
+  </div>
 </details>
 
 <div class="panel dp-moved" id="dpRealPointer">
@@ -1262,7 +1283,7 @@
   </div>
   <div class="panel">
     <h2>它能做什么</h2>
-    <p class="small">AI 能调用控制台五个模块里的功能：数据中心、方法设计、仿真实验、案例应用和项目导出，包括因果数据、可调神经网络、多图对比和文献知识库。它不能运行代码；要删除数据集时只能提出请求，由你在确认框里点“确认删除”。每次调用和计算结果都列在回答下面，方便核对数字。</p>
+    <p class="small">AI 能调用控制台五个模块里的功能：数据中心、方法设计、仿真实验、案例应用和项目导出，包括因果数据、可调神经网络、多图对比和文献知识库。现成功能做不到的数据整理，它可以写几行代码处理（在受限的进程里运行，不能联网、不能读写文件，代码列在“数据”页的运行记录里，也可以在那里关掉）；要删除数据集时只能提出请求，由你在确认框里点“确认删除”。每次调用和计算结果都列在回答下面，方便核对数字。</p>
     <p class="small">各页右下角的“✦ 问 AI”会带上那一页最近一次的计算结果提问，和这里是同一段对话。</p>
     <p class="small">提问和用到的数据摘要会发送给你选择的 AI 服务，费用记在你自己的账号上。</p>
   </div>
@@ -1383,6 +1404,7 @@
 <script src="/static/update.js"></script>
 <script src="/static/startup.js"></script>
 <script src="/static/timemerge.js"></script>
+<script src="/static/datacode.js"></script>
 <script src="/static/datapreview.js"></script>
 <script src="/static/analysislog.js"></script>
 <script src="/static/ux.js"></script>

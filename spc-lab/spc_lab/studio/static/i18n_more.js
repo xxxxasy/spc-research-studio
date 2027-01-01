@@ -1450,6 +1450,19 @@ const I18N_MORE = [
   // feat4 扫描：因果数据集页的模板名（下拉框“链式 · 静态”和结果上方的 This result 一行逐段译）
   ["链式", "Chain"], ["分叉（共同原因）", "Fork (common cause)"], ["汇合（对撞）", "Collider"],
   ["带反馈的动态过程", "Dynamic process with feedback"], ["化工过程简化例（CSTR）", "Simplified chemical process (CSTR)"],
+  // 数据中心：用代码处理数据（datacode.js）
+  ["用代码处理数据", "Process data with code"],
+  ["现成功能做不到的整理（按复杂规则清洗、换算单位、重排、派生新列、拼接、分组汇总），可以写几行 Python（numpy）代码。结果存成新数据集，原来的数据集不变；控制图、校准和 ARL 仍用控制台核对过的功能。代码在单独的受限进程里运行：不能联网、不能读写文件。AI 助手写的代码也在下面的运行记录里。",
+    "For tidying the built-in functions cannot do (cleaning by complex rules, unit conversion, reordering, derived columns, joining, group summaries), write a few lines of Python (numpy). Results are saved as new datasets and the originals stay unchanged; control charts, calibration and ARL still use the console's checked functions. The code runs in a separate restricted process: no network, no reading or writing files. Code written by the AI assistant is listed in the run log below too."],
+  ["打开代码框", "Open the code editor"], ["输入数据集（按勾选的顺序是 data[0]、data[1]……）", "Input datasets (in the order ticked: data[0], data[1], …)"],
+  ["代码", "Code"],
+  ["data[0] 或 data[\"名称\"] 是输入表（{列名: 数组或文字列表}，缺失为 nan）；np 是 numpy；save_dataset(名称, {列名: 数组}) 存成新数据集；print 的文字显示在下面；result = {...} 交回几个数。",
+    "data[0] or data[\"name\"] is an input table ({column: array or list of text}, missing values are nan); np is numpy; save_dataset(name, {column: array}) saves a new dataset; printed text is shown below; result = {...} returns a few numbers."],
+  ["新数据集名称前缀（可不填）", "Prefix for new dataset names (optional)"], ["填入示例代码", "Insert example code"],
+  ["允许 AI 助手写代码处理数据", "Allow the AI assistant to write code to process data"], ["运行代码", "Run code"],
+  ["运行记录（新的在前）", "Run log (newest first)"],
+  ["AI 能调用控制台五个模块里的功能：数据中心、方法设计、仿真实验、案例应用和项目导出，包括因果数据、可调神经网络、多图对比和文献知识库。现成功能做不到的数据整理，它可以写几行代码处理（在受限的进程里运行，不能联网、不能读写文件，代码列在“数据”页的运行记录里，也可以在那里关掉）；要删除数据集时只能提出请求，由你在确认框里点“确认删除”。每次调用和计算结果都列在回答下面，方便核对数字。",
+    "The AI can call functions in all five modules (Data Center, Method Design, Simulation Experiments, Case Studies, Project Export), including causal data, adjustable neural networks, chart comparison and the literature knowledge base. For data tidying the built-in functions cannot do, it can write a few lines of code (run in a restricted process with no network and no file access; the code is listed in the run log on the Data page, where you can also turn this off). It can only request the deletion of datasets: you confirm it yourself in the dialog. Every call and its result is listed under the answer so you can check the numbers."],
   // 数据中心：按时间合并几份数据（timemerge.js）
   ["按时间合并几份数据", "Merge datasets by time"],
   ["几台传感器、记录仪分别导出的文件，时间常常对不齐（时区不同、钟快慢不同、采样间隔不同）。在这里按时间合成一份，再画 T² 等多元控制图。生成的是新数据集，原来的几份不变。",

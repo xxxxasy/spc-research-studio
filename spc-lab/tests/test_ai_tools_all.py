@@ -64,6 +64,7 @@ class EveryNewToolRuns(ToolsBase):
             ("filter_dataset_rows", {"dataset": tri, "filters": [{"column": "fault", "op": "=", "value": 1}]}),
             ("data_health_check", {"dataset": tri}),
             ("merge_by_time", "MERGE"),
+            ("run_data_code", "CODE"),
             ("structure_catalog", {}), ("structure_catalog", {"key": "iid_normal"}),
             ("structure_simulate", {"structure": "iid_normal", "n": 200, "fault": {"type": "mean_shift", "delta": 1, "tau": 100}}),
             ("causal_templates", {}),
@@ -131,6 +132,10 @@ class EveryNewToolRuns(ToolsBase):
             d = STORE.add("属性", {"sample": [str(r[0]) for r in rows], "appraiser": ["A%d" % r[1] for r in rows],
                                   "rating": [r[2] for r in rows]}, "imported", {})
             return {"dataset": d.id, "column": "rating", "sample": "sample", "appraiser": "appraiser"}
+        if key == "CODE":
+            import numpy as np
+            d = STORE.add("代码输入", {"x": np.arange(10.0)}, "imported", {})
+            return {"code": "x = data[0]['x']\nsave_dataset('翻倍', {'y': x * 2})\nresult = {'n': int(x.size)}", "datasets": [d.id]}
         if key == "MERGE":
             import numpy as np
             a = STORE.add("记录仪甲", {"time": ["2026-01-03 08:00:%02d" % (2 * i) for i in range(30)],
@@ -425,7 +430,8 @@ class LazyLoading(AssistantBase):
         seen = [n for g in T.GROUPS.values() for n in g["tools"]]
         self.assertEqual(len(seen), len(set(seen)))
         self.assertEqual(set(seen), set(A.TOOL_INDEX))
-        self.assertLessEqual(len(T.GROUPS["core"]["tools"]), 9)   # 第 9 个是 describe_tools（查功能的完整参数）
+        # 第 9 个是 describe_tools（查功能的完整参数），第 10 个是 run_data_code（现成功能做不到的数据整理用代码做）
+        self.assertLessEqual(len(T.GROUPS["core"]["tools"]), 10)
         for page, gs in T.PAGE_GROUPS.items():
             for g in gs:
                 self.assertIn(g, T.GROUPS, page)

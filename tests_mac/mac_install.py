@@ -713,6 +713,100 @@ def step_export(ui, srcA: Path) -> None:
         s.shot("保存项目后")
 
 
+def step_datacode(ui, srcA: Path) -> None:
+    with Step("U5", "用代码处理数据（安装版里真的运行一段代码）", "数据页“用代码处理数据”：对 MAC-直径 写代码算 z 分数、存成新数据集，"
+              "新数据集的值和 numpy 独立算的一致；页面写明在单独的受限进程里运行；想 import os 的代码被拦下") as s:
+        s.bind(ui)
+        need("saved", "导入和保存")
+        x = read_column(srcA, "直径")
+        z = (x - x.mean()) / x.std(ddof=1)
+        nav(ui, "数据")
+        t = tab(ui)
+        box = t.locator("#dcPanel")
+        box.get_by_text("打开代码框", exact=True).click()
+        cb = box.locator("#dcInputs label").filter(has_text="MAC-直径").first.locator("input")
+        expect(cb).to_be_visible(timeout=15000)
+        cb.check()
+        box.locator("#dcCode").fill("import statistics\nx = data[0]['直径']\nz = (x - x.mean()) / x.std(ddof=1)\n"
+                                    "save_dataset('z分数', {'z': z})\nprint('n =', len(x), 'median =', statistics.median(list(x)))")
+        t0 = time.time()
+        click(box.get_by_role("button", name="运行代码", exact=True))
+        res = box.locator("#dcResult")
+        expect(res).to_contain_text("n =", timeout=120000)
+        s.act(f"运行用时 {time.time() - t0:.1f} 秒；结果区：{res.inner_text()[:400]}")
+        s.shot("代码运行结果")
+        s.check("n = 100" in res.inner_text(), f"打印的文字应有 n = 100：{res.inner_text()[:300]}")
+        s.check("单独的受限进程" in res.inner_text(), "页面应写明代码在单独的受限进程里运行")
+        s.act("系统沙箱（sandbox-exec）：" + ("用上了" if "系统沙箱" in res.inner_text() else "没用上（只有程序内的限制）"))
+        pv = ui.page.locator("#dsPreview")
+        tbl = pv.locator(".dpx-table")
+        expect(tbl).to_be_visible(timeout=20000)
+        grid = table_rows(tbl)
+        head = [re.sub(r"\s*[↕▲▼]\s*$", "", h) for h in grid[0]]
+        if s.check("z" in head, f"新数据集里没有 z 列：{head}"):
+            j = head.index("z")
+            vals = [float(r[j]) for r in grid[1:]]
+            s.check(len(vals) >= 10, f"预览表只有 {len(vals)} 行")
+            s.check(np.allclose(vals, z[:len(vals)], atol=1e-3), f"z 分数和 numpy 算的不一致：{vals[:5]} vs {z[:5]}")
+        box.locator("#dcCode").fill("import os\nprint(os.listdir('/'))")
+        click(box.get_by_role("button", name="运行代码", exact=True))
+        expect(box.locator("#dcResult .dc-err")).to_be_visible(timeout=60000)
+        s.check("import os" in box.locator("#dcResult .dc-err").inner_text(), "import os 应被拦下并说明")
+        STATE["datacode"] = True
+
+
+def step_datacode_child() -> None:
+    with Step("I5", "安装版里代码子进程的第二道防线", "直接用安装包里的程序启动“用代码处理数据”的子进程（--datacode-child），"
+              "跳过静态检查试读文件、列目录、启动命令、联网、从子类找 os.system：都被拦下；正常的 numpy 计算照常算对；"
+              "套上 sandbox-exec 时照样能运行；同一份 sandbox-exec 规则下 cat 读不到主目录里的文件、curl 连不上网") as s:
+        app = need("app", "安装")
+        exe = app / "Contents" / "MacOS" / "spc-console"
+        sys.path.insert(0, str(ROOT / "spc-lab"))
+        from spc_lab.sandbox import datacode as DC
+        import tempfile
+        secret = Path.home() / "datacode-secret-probe.txt"
+        secret.write_text("不应被读到", encoding="utf-8")
+        probe = Path(tempfile.gettempdir()) / "datacode-hacked.txt"
+        probe.unlink(missing_ok=True)
+        cases = [("normal", "x = np.arange(10.0)\nsave_dataset('a', {'y': x * 2})\nprint(float(x.mean()))", True),
+                 ("open", f"open({str(secret)!r}).read()", False),
+                 ("import_os", "import os\nos.listdir('/')", False),
+                 ("socket", "import socket", False),
+                 ("subclass_system", "c = [x for x in ().__class__.__base__.__subclasses__() if x.__name__ == '_wrap_close'][0]\n"
+                                     f"c.__init__.__globals__['system']('echo x > {probe}')", False),
+                 ("np_load", f"np.load({str(secret)!r})", False)]
+        for wrap in (False, True):
+            for name, code, want_ok in cases:
+                tmp = Path(tempfile.mkdtemp(prefix="spc-dc-"))
+                (tmp / "in").mkdir()
+                (tmp / "task.json").write_text(json.dumps({"code": code, "inputs": [], "limits": DC.LIMITS}), encoding="utf-8")
+                cmd = [str(exe), DC.FROZEN_FLAG, str(tmp)]
+                if wrap:
+                    cmd = ["/usr/bin/sandbox-exec", "-p", DC._mac_profile(str(tmp), [str(app)])] + cmd
+                r = sh(cmd, timeout=180, env={k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "TMPDIR")})
+                out = (tmp / "out.json")
+                got = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
+                tag = ("sandbox-exec + " if wrap else "") + name
+                s.act(f"{tag}：返回 {r.returncode}，ok={got.get('ok')}，{(got.get('errors') or [got.get('printed', '')])[:1]}"
+                      + (f"；stderr：{r.stderr[-300:]}" if not got else ""))
+                s.check(bool(got), f"{tag}：子进程没写出结果")
+                s.check(bool(got.get("ok")) == want_ok, f"{tag}：ok 应为 {want_ok}，实际 {got.get('ok')}：{got.get('errors')}")
+                if want_ok and got.get("ok"):
+                    s.check(got.get("printed", "").strip() == "4.5", f"{tag}：均值应为 4.5：{got.get('printed')}")
+        s.check(not probe.exists(), "子进程里的命令居然执行了（写出了探测文件）")
+        # 系统沙箱的规则本身：在同样的规则下运行系统自带的 cat、curl
+        tmp = Path(tempfile.mkdtemp(prefix="spc-dc-"))
+        prof = DC._mac_profile(str(tmp))
+        r = sh(["/usr/bin/sandbox-exec", "-p", prof, "/bin/cat", str(secret)], timeout=30)
+        s.act(f"sandbox-exec 下 cat 主目录里的文件：返回 {r.returncode}，{(r.stdout + r.stderr).strip()[:200]}")
+        s.check(r.returncode != 0 and "不应被读到" not in r.stdout, "sandbox-exec 的规则没挡住读主目录里的文件")
+        r = sh(["/usr/bin/sandbox-exec", "-p", prof, "/usr/bin/curl", "-sS", "-m", "8", "https://example.com"], timeout=30)
+        s.act(f"sandbox-exec 下 curl：返回 {r.returncode}，{(r.stdout + r.stderr).strip()[:200]}")
+        s.check(r.returncode != 0, "sandbox-exec 的规则没挡住联网")
+        r = sh(["/usr/bin/sandbox-exec", "-p", prof, "/bin/sh", "-c", f"echo x > {tmp}/ok.txt; read l < {tmp}/ok.txt; echo $l"], timeout=30)
+        s.check(r.returncode == 0, f"sandbox-exec 下应能写临时目录：{(r.stdout + r.stderr)[-200:]}")
+        secret.unlink(missing_ok=True)
+
 def step_reopen_checks(ui) -> None:
     with Step("R1", "重启后“我的数据集”里的数据还在", "重启后“我的数据集”和数据集列表里都有 MAC-直径、MAC-中文列名；"
               "列概况的数和重启前一样") as s:
@@ -917,6 +1011,7 @@ def main() -> int:
     step_info()
     step_selftest()
     step_scan()
+    step_datacode_child()
     inputs = OUT / "inputs"
     srcA = make_cc_file(inputs)
     files = make_files(inputs / "set", seed=20261230)
@@ -945,6 +1040,7 @@ def main() -> int:
                 step_import_and_save(ui, srcA, srcB)
                 step_chart(ui, srcA)
                 step_export(ui, srcA)
+                step_datacode(ui, srcA)
             try:
                 ui.ctx.close()
             except Exception:   # noqa: BLE001

@@ -9,6 +9,7 @@ function dpKind(d) {
   if (m.builtin) return "内置";
   if (m.sample) return "示例";
   if (m.public) return "公开数据集";
+  if (m.code_run) return "代码";
   return { simulated: "模拟", imported: "导入" }[d.source] || d.source;
 }
 

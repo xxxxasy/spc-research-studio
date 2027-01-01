@@ -63,6 +63,9 @@ datas = [(src, dst) for src, dst in datas if Path(src).exists()]
 UNUSED_IN_APP = ("spc_lab.orchestrator", "spc_lab.llm", "spc_lab.sandbox.run")
 hiddenimports = collect_submodules("spc_lab", filter=lambda n: not any(n == u or n.startswith(u + ".") for u in UNUSED_IN_APP)) \
     + ["spc_lab.studio.__main__"]
+# “用代码处理数据”的子进程里按名单导入这些标准库模块（importlib 动态导入，PyInstaller 自己找不到）
+hiddenimports += ["statistics", "datetime", "re", "json", "random", "itertools", "collections", "functools", "bisect",
+                  "heapq", "decimal", "fractions", "string", "operator", "cmath", "textwrap"]
 # 设置密码后加密个人数据用 cryptography（AES-256-GCM）；securestore.py 是在 try 里导入的，显式列出更稳妥
 try:
     hiddenimports += ["cryptography.hazmat.primitives.ciphers.aead"] + collect_submodules("cryptography.hazmat.bindings")

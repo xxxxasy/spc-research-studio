@@ -518,6 +518,12 @@ details.dp-sec:not([open]) { padding-top:12px; padding-bottom:12px; }
 .dp-sub { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
 .dp-sub h3, #dpCatalog h3 { font-size:15px; margin:16px 0 6px; color:var(--dark); }
 .tm-in { border:1px solid var(--line); padding:6px 10px 8px; margin:8px 0; }
+.dc-code { width:100%; font-family:var(--font-mono); font-size:12.5px; white-space:pre; tab-size:4; }
+textarea.dc-code { min-height:12em; }
+.dc-out { max-height:18em; overflow:auto; background:var(--surface-sunken); border:1px solid var(--line); border-radius:var(--r-sm); padding:6px 8px; font-size:12px; white-space:pre-wrap; }
+.dc-inputs { display:flex; flex-wrap:wrap; gap:4px 14px; margin:4px 0; }
+.dc-run { margin:4px 0; } .dc-run summary { cursor:pointer; font-size:13px; } .dc-run .ok { color:var(--success-text); } .dc-run .bad { color:var(--danger-text); }
+
 .tm-in legend { font-size:13px; font-weight:600; padding:0 4px; }
 .tm-warn li.warn { color:var(--dark); }
 #dsPreview:not(:empty) { margin-top:14px; padding-top:12px; border-top:1px solid var(--line); }
