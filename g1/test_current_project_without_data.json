@@ -1,0 +1,37 @@
+{
+ "nodeid": "test_g1_home.py::test_current_project_without_data",
+ "name": "test_current_project_without_data",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "没有数据时打开当前项目",
+   "want": "一句话说明，两个按钮：导入我的数据、载入示例数据",
+   "actual": "还没有数据。导入一份，或先放入示例，这里就会画出它们的控制图。；['导入我的数据', '载入示例数据']",
+   "status": "通过",
+   "shot": "test_current_project_without_data--01-当前项目-没有数据.png",
+   "t": "03:33:13"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "点“载入示例数据”",
+   "want": "就地画出控制图（最多 4 张），说明里不再写“还没有数据”",
+   "actual": "图 4 张；现在有 10 份数据，下面画出最近的 4 份。",
+   "status": "通过",
+   "shot": "test_current_project_without_data--02-当前项目-载入示例后.png",
+   "t": "03:33:14"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_current_project_without_data--01-当前项目-没有数据.png",
+  "test_current_project_without_data--02-当前项目-载入示例后.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

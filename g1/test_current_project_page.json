@@ -1,0 +1,69 @@
+{
+ "nodeid": "test_g1_home.py::test_current_project_page",
+ "name": "test_current_project_page",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "侧栏点“当前项目”",
+   "want": "打开当前项目页，顶栏写“当前项目”",
+   "actual": "tab-now；当前项目",
+   "status": "通过",
+   "shot": "",
+   "t": "03:33:10"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "当前项目：现在有 1 份数据",
+   "want": "说明里写对份数；画出 1–4 张控制图；打开这一页之前没有画",
+   "actual": "现在有 1 份数据，各画一张控制图。；图 1 张；之前的请求 0 次",
+   "status": "通过",
+   "shot": "test_current_project_page--01-当前项目.png",
+   "t": "03:33:10"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "当前项目页的“最近打开的页面”",
+   "want": "最前面是刚打开过的“使用指南”",
+   "actual": "第一项：'使用指南'，共 1 项",
+   "status": "通过",
+   "shot": "test_current_project_page--01-当前项目.png",
+   "t": "03:33:10"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "图上点“打开”",
+   "want": "打开质量控制图页，数据集已选好",
+   "actual": "tab-cc；数据集 'd11'",
+   "status": "通过",
+   "shot": "test_current_project_page--01-当前项目.png",
+   "t": "03:33:10"
+  },
+  {
+   "ids": [
+    "F0085"
+   ],
+   "step": "点最近里的“使用指南”",
+   "want": "打开 tab-guide",
+   "actual": "tab-guide",
+   "status": "通过",
+   "shot": "test_current_project_page--01-当前项目.png",
+   "t": "03:33:11"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_current_project_page--01-当前项目.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}
