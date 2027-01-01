@@ -66,6 +66,7 @@ const DC_ERR_EN = [
   [/^输入数据太大（约 (\S+) 百万格，上限 (\S+) 百万格）.*$/, (m) => `The input data are too large (about ${m[1]} million cells, limit ${m[2]} million); select only the datasets you need`],
   [/^一次最多用 (\d+) 份数据集$/, (m) => `At most ${m[1]} datasets per run`],
   [/^代码没有运行成功$/, () => "The code did not run successfully"],
+  [/^运行代码的环境没有准备好，代码没有运行（(.*)）$/, (m) => `The environment for running code could not be set up, so the code did not run (${m[1]})`],
   [/^这台电脑上没能启动单独的进程来运行代码。.*$/, () => "A separate process to run the code could not be started on this computer. For safety the console never runs code in its own process."],
   [/^第 (\d+) 行：(.*)$/, (m) => `Line ${m[1]}: ${m[2]}`],
 ];

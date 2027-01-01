@@ -31,6 +31,12 @@ PURGE = ("subprocess", "_posixsubprocess", "socket", "_socket", "ssl", "_ssl", "
          "tempfile", "pathlib", "glob", "importlib.util", "zipimport", "resource", "signal", "_signal", "faulthandler",
          "pickle", "_pickle", "marshal", "code", "codeop", "pdb", "inspect", "gc")
 
+# 这些模块的内容也清掉（其余的只从 sys.modules 里拿走）
+CLEAR = frozenset(("subprocess", "_posixsubprocess", "socket", "_socket", "ssl", "_ssl", "ctypes", "_ctypes", "mmap",
+                   "pty", "fcntl", "termios", "multiprocessing", "_multiprocessing", "_winapi", "msvcrt", "winreg",
+                   "_overlapped", "asyncio", "selectors", "select", "http", "urllib", "ftplib", "smtplib", "webbrowser",
+                   "sqlite3", "_sqlite3", "shutil", "tempfile", "glob", "pdb", "code", "codeop"))
+
 HELPERS = r'''
 class _Data(dict):
     def __getitem__(self, k):
@@ -227,46 +233,58 @@ def main(argv=None) -> int:
     out_f = open(os.path.join(work, "out.json"), "w", encoding="utf-8")
     with open(os.path.join(work, "ready"), "w") as f:
         f.write("1")
-    lim = task.get("limits") or {}
-    src = task["code"]
-    # 帮手函数：单独的小命名空间（它们的 __globals__ 里只有这些）
-    safe = {k: getattr(B, k) for k in SAFE_BUILTINS if hasattr(B, k)}
-    safe["__build_class__"] = B.__build_class__
-    hb = dict(safe)
-    hb["object"] = object
-    hns = {"__builtins__": hb, "__name__": "帮手", "np": np, "_saved": [], "_cap": [0, [], False], "_order": list(order),
-           "_MAX_OUTPUTS": int(task.get("max_outputs") or 5), "_MAX_PRINT": int(task.get("max_print") or 20000),
-           "_ALLOWED": frozenset(ALLOWED_MODULES), "_PRELOAD": frozenset(PRELOAD), "_real_import": B.__import__}
-    exec(compile(HELPERS, "<帮手>", "exec"), hns)
-    safe.update({"print": hns["print"], "__import__": hns["_import"], "__build_class__": B.__build_class__})
-    env = {"__builtins__": safe, "__name__": "代码", "data": hns["_Data"]((k, tables[k]) for k in order), "np": np,
-           "save_dataset": hns["save_dataset"], "result": None}
-    env.update({k: v for k, v in mods.items() if k != "numpy"})
-    warns = []
+    try:   # 准备运行环境时出任何错都不运行代码，并把原因交回（安装包里出错时没有别的地方能看到）
+        lim = task.get("limits") or {}
+        src = task["code"]
+        # 帮手函数：单独的小命名空间（它们的 __globals__ 里只有这些）
+        safe = {k: getattr(B, k) for k in SAFE_BUILTINS if hasattr(B, k)}
+        safe["__build_class__"] = B.__build_class__
+        hb = dict(safe)
+        hb["object"] = object
+        hns = {"__builtins__": hb, "__name__": "帮手", "np": np, "_saved": [], "_cap": [0, [], False], "_order": list(order),
+               "_MAX_OUTPUTS": int(task.get("max_outputs") or 5), "_MAX_PRINT": int(task.get("max_print") or 20000),
+               "_ALLOWED": frozenset(ALLOWED_MODULES), "_PRELOAD": frozenset(PRELOAD), "_real_import": B.__import__}
+        exec(compile(HELPERS, "<帮手>", "exec"), hns)
+        safe.update({"print": hns["print"], "__import__": hns["_import"], "__build_class__": B.__build_class__})
+        env = {"__builtins__": safe, "__name__": "代码", "data": hns["_Data"]((k, tables[k]) for k in order), "np": np,
+               "save_dataset": hns["save_dataset"], "result": None}
+        env.update({k: v for k, v in mods.items() if k != "numpy"})
+        warns = []
 
-    def _showwarning(message, category, filename, lineno, file=None, line=None):
-        if len(warns) < 20:
-            warns.append(f"{getattr(category, '__name__', '警告')}: {message}"[:300])
+        def _showwarning(message, category, filename, lineno, file=None, line=None):
+            if len(warns) < 20:
+                warns.append(f"{getattr(category, '__name__', '警告')}: {message}"[:300])
 
-    warnings.showwarning = _showwarning
-    warnings.simplefilter("default")
-    try:
-        code = compile(src, "<代码>", "exec")
-        fn = types.FunctionType(code, env, "代码")     # 以函数调用的方式运行：不会再有 exec 事件
-    except SyntaxError as e:
-        out_f.write(json.dumps({"ok": False, "errors": [f"语法错误：第 {e.lineno} 行 {e.msg}"]}, ensure_ascii=False))
-        out_f.close()
+        warnings.showwarning = _showwarning
+        warnings.simplefilter("default")
+        try:
+            code = compile(src, "<代码>", "exec")
+            fn = types.FunctionType(code, env, "代码")     # 以函数调用的方式运行：不会再有 exec 事件
+        except SyntaxError as e:
+            out_f.write(json.dumps({"ok": False, "errors": [f"语法错误：第 {e.lineno} 行 {e.msg}"]}, ensure_ascii=False))
+            out_f.close()
+            os._exit(0)
+        # 先设资源上限（要导入 resource），再去掉危险的模块，最后装钩子
+        _limits(lim)
+        for name in PURGE:
+            m = sys.modules.pop(name, None)
+            # 联网、开进程、调用 C 函数的模块连内容一起清掉；其余只从 sys.modules 拿走（安装包的导入机制可能还在用它们，
+            # 它们能做的事另由钩子挡住）
+            if m is not None and name in CLEAR:
+                try:
+                    m.__dict__.clear()
+                except Exception:   # noqa: BLE001
+                    pass
+        sys.addaudithook(_audit)
+    except BaseException as e:   # noqa: BLE001
+        try:
+            msg = f"{type(e).__name__}: {e}"
+        except BaseException:   # noqa: BLE001
+            msg = type(e).__name__
+        out_f.write(json.dumps({"ok": False, "errors": [f"运行代码的环境没有准备好，代码没有运行（{msg[:300]}）"]},
+                               ensure_ascii=False))
+        out_f.flush()
         os._exit(0)
-    # 去掉危险的模块
-    for name in PURGE:
-        m = sys.modules.pop(name, None)
-        if m is not None and name not in ("importlib.util",):
-            try:
-                m.__dict__.clear()
-            except Exception:   # noqa: BLE001
-                pass
-    _limits(lim)
-    sys.addaudithook(_audit)
     try:
         fn()
         r = env.get("result")
