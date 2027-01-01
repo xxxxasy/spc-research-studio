@@ -783,12 +783,17 @@ def step_datacode_child() -> None:
                 cmd = [str(exe), DC.FROZEN_FLAG, str(tmp)]
                 if wrap:
                     cmd = ["/usr/bin/sandbox-exec", "-p", DC._mac_profile(str(tmp), [str(app)])] + cmd
-                r = sh(cmd, timeout=180, env={k: v for k, v in os.environ.items() if k in ("PATH", "LANG", "TMPDIR")})
+                r = sh(cmd, timeout=180, env=DC._env())     # 和控制台自己启动子进程时同样的环境变量
                 out = (tmp / "out.json")
                 got = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
                 tag = ("sandbox-exec + " if wrap else "") + name
                 s.act(f"{tag}：返回 {r.returncode}，ok={got.get('ok')}，{(got.get('errors') or [got.get('printed', '')])[:1]}"
                       + (f"；stderr：{r.stderr[-300:]}" if not got else ""))
+                if wrap and not got:   # 看系统日志里沙箱拒绝了什么，便于改规则
+                    lg = sh(["/usr/bin/log", "show", "--last", "2m", "--style", "compact",
+                             "--predicate", 'eventMessage CONTAINS[c] "deny"'], timeout=60)
+                    deny = [x for x in (lg.stdout or "").splitlines() if "spc-console" in x or "Sandbox" in x][-6:]
+                    s.act(f"{tag}：系统日志里沙箱拒绝的操作（最近几条）：{deny}")
                 s.check(bool(got), f"{tag}：子进程没写出结果")
                 s.check(bool(got.get("ok")) == want_ok, f"{tag}：ok 应为 {want_ok}，实际 {got.get('ok')}：{got.get('errors')}")
                 if want_ok and got.get("ok"):
