@@ -1,0 +1,82 @@
+{
+ "nodeid": "test_g1_empty_start.py::test_page_without_data[forecast]",
+ "name": "test_page_without_data[forecast]",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "forecast：没有数据时打开",
+   "want": "写“还没有数据”，有“导入我的数据”和“用内置数据试一下”两个按钮",
+   "actual": "还没有数据 / 导入我的数据 / 用内置数据试一下",
+   "status": "通过",
+   "shot": "test_page_without_data_forecast_--01-forecast-没有数据.png",
+   "t": "07:04:08"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "forecast：页面文字",
+   "want": "没有原始报错",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_page_without_data_forecast_--01-forecast-没有数据.png",
+   "t": "07:04:08"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "forecast：没有数据时点计算",
+   "want": "提示先导入一份，或用示例；没有原始报错",
+   "actual": "还没有数据：先导入一份，或点“运行示例”。",
+   "status": "通过",
+   "shot": "test_page_without_data_forecast_--02-forecast-没有数据时点计算.png",
+   "t": "07:04:08"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "forecast：点“用内置数据试一下”",
+   "want": "画出图",
+   "actual": "图 5 张；提示：",
+   "status": "通过",
+   "shot": "test_page_without_data_forecast_--03-forecast-示例结果.png",
+   "t": "07:04:12"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "forecast：载入的示例",
+   "want": "只载入“月度产量”这一份",
+   "actual": "['示例（模拟）：月度产量（趋势+季节）']",
+   "status": "通过",
+   "shot": "test_page_without_data_forecast_--03-forecast-示例结果.png",
+   "t": "07:04:12"
+  },
+  {
+   "ids": [
+    "F0084"
+   ],
+   "step": "forecast：出结果后",
+   "want": "空状态不再显示",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_page_without_data_forecast_--03-forecast-示例结果.png",
+   "t": "07:04:12"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_page_without_data_forecast_--01-forecast-没有数据.png",
+  "test_page_without_data_forecast_--02-forecast-没有数据时点计算.png",
+  "test_page_without_data_forecast_--03-forecast-示例结果.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}

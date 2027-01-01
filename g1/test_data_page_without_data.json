@@ -1,0 +1,60 @@
+{
+ "nodeid": "test_g1_empty_start.py::test_data_page_without_data",
+ "name": "test_data_page_without_data",
+ "lang": "zh",
+ "rows": [
+  {
+   "ids": [
+    "F0157"
+   ],
+   "step": "没有数据时打开数据页",
+   "want": "写“还没有数据”和两个按钮；空的列表不显示",
+   "actual": "还没有数据 /  / 导入自己的文件，或者先载入示例数据试一试。 /  / 导入文件 / 载入示例数据",
+   "status": "通过",
+   "shot": "test_data_page_without_data--01-数据页-没有数据.png",
+   "t": "07:04:40"
+  },
+  {
+   "ids": [
+    "F0157"
+   ],
+   "step": "数据页文字",
+   "want": "没有原始报错",
+   "actual": "与应有结果一致",
+   "status": "通过",
+   "shot": "test_data_page_without_data--01-数据页-没有数据.png",
+   "t": "07:04:40"
+  },
+  {
+   "ids": [
+    "F0161"
+   ],
+   "step": "点“载入示例数据”",
+   "want": "示例出现在列表里，单独一组",
+   "actual": "10 份",
+   "status": "通过",
+   "shot": "test_data_page_without_data--02-数据页-载入示例.png",
+   "t": "07:04:40"
+  },
+  {
+   "ids": [
+    "F0160"
+   ],
+   "step": "点“移除全部示例”",
+   "want": "列表又空了，回到两个按钮",
+   "actual": "[]",
+   "status": "通过",
+   "shot": "test_data_page_without_data--03-数据页-移除示例.png",
+   "t": "07:04:40"
+  }
+ ],
+ "checks": [],
+ "problems": [],
+ "shots": [
+  "test_data_page_without_data--01-数据页-没有数据.png",
+  "test_data_page_without_data--02-数据页-载入示例.png",
+  "test_data_page_without_data--03-数据页-移除示例.png"
+ ],
+ "notes": [],
+ "dialogs": []
+}
