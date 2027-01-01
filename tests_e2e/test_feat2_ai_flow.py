@@ -6,7 +6,7 @@ AI 用 feat2_fakeai.py 的模拟服务（127.0.0.1 上的 OpenAI 兼容接口）
 
 期望值都按模拟服务的脚本和它自己的请求记录算（不调软件的函数）：
 - 11 次请求 → 输入 11 × 120 = 1,320 token、输出 11 × 30 = 330 token；
-- 每问上限（请求 24 次、功能调用 40 次）是这次改的值，写在界面的用量说明里；
+- 每问上限（请求 80 次、功能调用 120 次）写在界面的用量说明里；
 - 停止：模拟服务每次先等 2 秒；它收到第 3 次请求时点“停止”，这时已经做完 2 步。
 """
 from __future__ import annotations
@@ -133,12 +133,12 @@ def test_ai_multistep_flow_steps_usage_and_stop(ui, flowai):
     # 新数据集真的生成了（服务端的数据集列表）
     names = [d["name"] for d in api_get(ui, "/api/data/list")["json"]["datasets"]]
     ui.check("E2E-feat2-链式评价" in names and "E2E-feat2-链式参考" in names, f"数据集列表里没有 AI 造的两份数据：{names}")
-    # 这一问的用量：11 次请求、1,320 / 330 token，上限 24 / 40
+    # 这一问的用量：11 次请求、1,320 / 330 token，上限 80 / 120
     use = b.locator(".aiturnuse")
     ui.check(use.count() == 1, "回答下面没有这一问的用量说明")
     if use.count():
         u = use.inner_text()
-        exp = (f"这一问：请求模型 {len(sent)} 次（每问上限 24 次），调用控制台功能 {len(FLOW)} 次（上限 40 次）；"
+        exp = (f"这一问：请求模型 {len(sent)} 次（每问上限 80 次），调用控制台功能 {len(FLOW)} 次（上限 120 次）；"
                f"输入 {len(sent) * 120:,} token，输出 {len(sent) * 30:,} token。")
         ui.check(u == exp, f"用量说明是“{u}”，应为“{exp}”")
     # “AI 用量记录”表也加了这 11 次
@@ -170,7 +170,7 @@ def test_ai_multistep_flow_steps_usage_and_stop(ui, flowai):
     ui.check([r[1] for r in rows] == TITLES[:2], f"停止后的步骤：{rows}")
     use = b.locator(".aiturnuse")
     u = use.inner_text() if use.count() else ""
-    ui.check(u.startswith("这一问：请求模型 3 次（每问上限 24 次），调用控制台功能 2 次（上限 40 次）；输入 240 token，输出 60 token")
+    ui.check(u.startswith("这一问：请求模型 3 次（每问上限 80 次），调用控制台功能 2 次（上限 120 次）；输入 240 token，输出 60 token")
              and "其中 1 次没拿到 token 数" in u, f"停止后的用量说明：“{u}”")
     ui.check(t.locator("#aiInput").input_value() == q, "停止后问题没有放回输入框")
     expect(t.get_by_role("button", name="发送", exact=True)).to_be_enabled(timeout=5000)

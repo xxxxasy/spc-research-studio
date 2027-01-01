@@ -116,7 +116,7 @@ class HomeQuestions(Base):
 
 class LimitsStopsAndHistory(Base):
     def test_limit_then_continue(self):
-        script = [[{"name": "help_search", "args": {"query": f"q{i}"}}] for i in range(A.MAX_ROUNDS + 2)]
+        script = [[{"name": "help_search", "args": {"query": f"q{i}"}}] for i in range(8)]   # 上限改成 4 次请求时够用
         with mock.patch.object(A, "MAX_ROUNDS", 4):
             r = self.ask("一直查 [[script: " + json.dumps(script) + "]]")
             self.assertIsNotNone(r["limit"])
@@ -131,6 +131,17 @@ class LimitsStopsAndHistory(Base):
             self.assertEqual((final_req.get("tool_choice") or {}).get("type"), "none")
         self.assertNotIn("上限", json.dumps(final_req["system"], ensure_ascii=False).split("工具按组提供")[0][-200:])
         self.assertTrue(r2["reply"])
+
+    def test_real_limits_long_task(self):
+        """按真实上限跑一道要调用 90 次功能的题：请求 80 次后停下（不是 40 次），说明写明上限和“继续”。"""
+        r = self.ask("一直查 [[loop: 90]]")
+        self.assertEqual(len(self.fake.requests), A.MAX_ROUNDS)
+        self.assertEqual(len(r["steps"]), A.MAX_ROUNDS - 1)
+        self.assertEqual((r["limit"] or {}).get("reason"), "rounds")
+        self.assertIn(f"请求模型 {A.MAX_ROUNDS} 次", r["limit"]["text"])
+        self.assertIn("继续", r["limit"]["text"])
+        self.assertEqual((A.MAX_ROUNDS, A.MAX_TOOL_CALLS), (80, 120))
+        self.assert_no_binding_errors()
 
     def test_stop_then_ask_again(self):
         self.ask("这个控制台能帮我做哪些研究？")

@@ -133,9 +133,11 @@ def test_claude_dock_conversation(ui, claude):  # noqa: F811
     _no_errors(ui, srv, "停止后再问")
     ui.check(len(srv.fake.requests) > n0, "停止后再问应发出了请求")
 
-    # 到上限后“继续”：剧本一直调用功能，每问最多请求 24 次，到上限时不让调用、请模型总结；再发“继续”接着做
-    many = [[{"name": "help_search", "args": {"query": f"q{i}"}}] for i in range(30)]
-    txt, err = _ask(ui, "一直查 [[script: " + json.dumps(many) + "]]", timeout=240000)
+    # 到上限后“继续”：剧本一直调用功能，每问最多请求 80 次，到上限时不让调用、请模型总结；再发“继续”接着做
+    many = [[{"name": "help_search", "args": {"query": f"q{i}"}}] for i in range(3)]
+    n_before = len(srv.fake.requests)
+    txt, err = _ask(ui, "一直查 [[loop: 90]]", timeout=600000)
+    ui.check(len(srv.fake.requests) - n_before == 80, f"每问最多请求 80 次，实际 {len(srv.fake.requests) - n_before} 次")
     ui.check(not err and "继续" in txt, f"到上限时应说明可以发“继续”：{txt[:400]}")
     txt, err = _ask(ui, "继续 [[script: " + json.dumps(many[:2]) + "]]", timeout=240000)
     ui.check(not err, f"到上限后“继续”：{txt[:300]}")

@@ -51,16 +51,21 @@ from .store import STORE
 
 PROVIDERS = P.PROVIDERS
 MAX_MESSAGE = 4000          # 一条提问的字数上限
-# 每个问题的上限。从一句话走完整条流程（加载工具组 → 因果模板 → 造数据（评价用、参考用各一份）→ 数据体检 →
-# 查网络模板 / 控制图库 → 统一校准并比较 → 解释报警 → 报告草稿）约 10 次功能调用；模型每次请求只调一个功能时
-# 要 10 次请求再加 1 次作答。上限按“每一步都可能出错重试一次”留出一倍余量：请求 24 次、功能调用 40 次。
+# 每个问题的上限。从一句话走完整条流程（加载工具组 → 因果模板 → 造数据 → 数据体检 → 统一校准并比较 → 解释报警 → 报告草稿）
+# 约 10 次功能调用；但真实的研究题（整理有毛病的台账、对齐几份记录、分几步校准再比较）里，强的模型也要 11–37 次，
+# 以前的 40 次上限常常在最后几步卡住（2026-12-31 的对比测试）。所以放宽到请求 80 次、功能调用 120 次：
+# 够一道难题走完，又不会没完没了地调用（同一调用参数完全相同最多执行 2 次、连续 5 次出错或重复就停）。
 # 到上限时回答里写明停在哪一步，用户发“继续”接着做（见 chat() 里的 limit 和 CONV.carry）。
-MAX_ROUNDS = 24             # 每个问题最多请求模型几次（最后一次不再允许调用工具）
-MAX_TOOL_CALLS = 40         # 每个问题最多调用几次控制台功能
+MAX_ROUNDS = 80             # 每个问题最多请求模型几次（最后一次不再允许调用工具）
+MAX_TOOL_CALLS = 120        # 每个问题最多调用几次控制台功能
 MAX_SAME_CALL = 2           # 同一个功能、参数完全相同，一问里最多真的执行几次（再要就不执行，告诉模型用已有结果）
 MAX_FAIL_STREAK = 5         # 连续这么多次调用出错或被判为重复时停下，不再允许调用（防止空转）
-MAX_TURN_RESULT_CHARS = 160000   # 一问里交给模型的功能结果累计字数上限（再多会超出不少模型能读的长度）
-MAX_HISTORY = 160           # 对话消息上限，超过请开新对话（一问走完整条流程约 25 条消息，留出“继续”的余地）
+# 一问里交给模型的功能结果累计字数上限：上下文 100 万 token 的 Claude 模型放宽到 40 万字，其余（20 万 token 上下文的
+# Claude 旧模型、其他服务）仍是 16 万字（和以前一样），免得超出模型能读的长度
+MAX_TURN_RESULT_CHARS = 160000
+MAX_TURN_RESULT_CHARS_LONG = 400000
+_LONG_CONTEXT = re.compile(r"opus-4-[6-9]|opus-[5-9]|sonnet-4-6|sonnet-[5-9]|haiku-[5-9]|fable|mythos")
+MAX_HISTORY = 400           # 对话消息上限，超过请开新对话（一问最多约 160 条消息，留出“继续”的余地）
 MAX_RESULT_CHARS = 8000     # 每次工具结果交给模型的字数上限
 HTTP_TIMEOUT = ai_stream.NONSTREAM_TIMEOUT   # 不流式的请求最多等多久（流式的见 ai_stream.STREAM_IDLE_SECONDS）
 MAX_RESPONSE = 10 * 1024 * 1024   # AI 服务一次回复最多读这么多字节
@@ -2398,6 +2403,17 @@ def stop(req: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     return {"stopping": token is not None}
 
 
+def _turn_result_cap(s: "Settings") -> int:
+    """一问里交给模型的功能结果累计字数上限：上下文 100 万 token 的 Claude 模型（官方接口或 Bedrock）用较大的上限。"""
+    try:
+        kind = s.info()["kind"]
+        if kind in ("anthropic", "bedrock") and _LONG_CONTEXT.search(str(s.model).lower()):
+            return MAX_TURN_RESULT_CHARS_LONG
+    except Exception:   # noqa: BLE001
+        pass
+    return MAX_TURN_RESULT_CHARS
+
+
 def _call_sig(name: Any, args: Any) -> str:
     """同一调用的判定：功能名 + 参数（键排好序的 JSON）。参数不是 JSON 对象时不算重复（另有报错）。"""
     try:
@@ -2410,7 +2426,7 @@ LIMIT_WHY = {
     "rounds": lambda: f"这一问已用到每问的上限：请求模型 {MAX_ROUNDS} 次",
     "calls": lambda: f"这一问已用到每问的上限：调用控制台功能 {MAX_TOOL_CALLS} 次",
     "loop": lambda: f"连续 {MAX_FAIL_STREAK} 次调用出错或和前面完全重复，为免空转已停下",
-    "size": lambda: f"这一问的计算结果累计已超过 {MAX_TURN_RESULT_CHARS} 字，再往下会超出模型能读的长度，已停下",
+    "size": lambda: f"这一问的计算结果累计已超过 {_turn_result_cap(SETTINGS)} 字，再往下会超出模型能读的长度，已停下",
 }
 
 
@@ -2576,7 +2592,7 @@ def chat(req: Dict[str, Any]) -> Dict[str, Any]:
                     limit = "calls"
                 elif fail_streak >= MAX_FAIL_STREAK:
                     limit = "loop"
-                elif result_chars >= MAX_TURN_RESULT_CHARS:
+                elif result_chars >= _turn_result_cap(s):
                     limit = "size"
                 elif rnd == MAX_ROUNDS - 1:
                     limit = "rounds"   # 到这里说明前面每一轮模型都还在调用功能

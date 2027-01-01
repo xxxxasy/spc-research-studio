@@ -166,6 +166,9 @@ def _plan(messages: List[Dict[str, Any]], bedrock: bool) -> Tuple[str, int, List
         return q, rnd, [], say.group(1).strip()
     sc = re.search(r"\[\[script:\s*(\[.*\])\s*\]\]", q, re.S)
     script = json.loads(sc.group(1)) if sc else DEFAULT_SCRIPT
+    lp = re.search(r"\[\[loop:\s*(\d+)\]\]", q)
+    if lp:   # [[loop: N]]：连着 N 轮各调用一次 help_search（参数各不相同），测每问的上限
+        script = [[{"name": "help_search", "args": {"query": f"q{i}"}}] for i in range(int(lp.group(1)))]
     return q, rnd, script, None
 
 

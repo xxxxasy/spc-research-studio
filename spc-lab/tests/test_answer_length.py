@@ -466,3 +466,18 @@ class BedrockLengthTests(LoopBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TurnResultCap(unittest.TestCase):
+    """一问里交给模型的功能结果累计字数上限：只有上下文 100 万 token 的 Claude 模型放宽。"""
+    def test_cap_by_model(self):
+        from spc_lab.studio import assistant as A
+        class S:
+            def __init__(self, kind, model): self.kind, self.model = kind, model
+            def info(self): return {"kind": self.kind}
+        long_, short = A.MAX_TURN_RESULT_CHARS_LONG, A.MAX_TURN_RESULT_CHARS
+        for kind, model, want in [("anthropic", "claude-opus-4-6", long_), ("anthropic", "claude-sonnet-5", long_),
+                                  ("anthropic", "claude-haiku-4-5", short), ("anthropic", "claude-sonnet-4-5", short),
+                                  ("bedrock", "us.anthropic.claude-opus-4-7", long_), ("openai", "gpt-x", short),
+                                  ("openai", "claude-opus-5 via proxy", short)]:
+            self.assertEqual(A._turn_result_cap(S(kind, model)), want, (kind, model))
