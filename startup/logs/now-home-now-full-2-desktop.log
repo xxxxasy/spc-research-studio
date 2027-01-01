@@ -1,0 +1,5 @@
+1-01 08:25:43,656 INFO spc_lab.startup 启动计时 自定义统计量：0.00 秒（0 个）
+2027-01-01 08:25:43,659 INFO spc_lab.startup 启动计时 本机插件：0.00 秒（0 个）
+2027-01-01 08:25:43,660 INFO spc_lab.startup 启动计时 后台载入全部完成：0.89 秒
+2027-01-01 08:25:45,548 INFO spc_lab.startup 启动计时 网页（scripts）：首字节 0.01 秒，页面结构好 0.36 秒，脚本全部运行 0.36 秒；载入 78 个文件，最慢的：update.js 53 毫秒、startup.js 53 毫秒、privacy.js 52 毫秒、guide.js 51 毫秒、knowledge.js 49 毫秒
+2027-01-01 08:25:45,575 INFO spc_desktop 启动计时 窗口里的网页载入完成：启动后 3.05 秒
