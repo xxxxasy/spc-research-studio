@@ -1,0 +1,5 @@
+run 260 (id 53110865224)
+sha 205eaaed76a66f76f958959e66aa913803764c0f
+ref claude/acceptance-console-three
+event push
+pytest exit 
