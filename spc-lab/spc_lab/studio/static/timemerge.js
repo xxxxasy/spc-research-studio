@@ -144,8 +144,8 @@ function tmDur(s) { return s === 0 ? zhEn("0 秒", "0 s") : Math.abs(s) % 3600 =
 function tmRender(r) {
   const box = $("tmReport"); box.innerHTML = "";
   const rep = r.report, d = r.dataset;
-  box.append(el("p", {}, zhEn(`已生成“${d.name}”：${rep.rows_out} 行，${d.cols} 列。${rep.settings}。`,
-    `Created “${d.name}”: ${rep.rows_out} rows, ${d.cols} columns. ${rep.settings_en}.`)));
+  box.append(el("p", {}, zhEn(`新数据集“${d.name}”有 ${rep.rows_out} 行、${d.cols} 列（含时间列）。`,
+    `The new dataset “${d.name}” has ${rep.rows_out} rows and ${d.cols} columns (including the time column).`)));
   if (rep.bin_label) box.append(el("p", { class: "small" }, zhEn(rep.bin_label + "。", rep.bin_label_en + ".")));
   const range = rep.relative ? rep.range.map(x => zhEn(`${fmt(x, 6)} 小时`, `${fmt(x, 6)} h`)) : rep.range;
   box.append(el("p", { class: "small" }, zhEn(`时间范围：${range[0]} 到 ${range[1]}`, `Time range: ${range[0]} to ${range[1]}`)));
