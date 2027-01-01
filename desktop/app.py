@@ -1031,8 +1031,8 @@ def datacode_child(argv: list) -> Optional[int]:
     不开窗口、不起服务、不写日志。限制见 spc_lab/sandbox/datacode.py。"""
     if not argv or argv[0] != "--datacode-child":
         return None
-    from spc_lab.sandbox import datacode
-    return datacode.child_main(argv[1:])
+    from spc_lab.sandbox import datacode_child
+    return datacode_child.main(argv[1:])
 
 
 def main(argv: Optional[list] = None) -> int:

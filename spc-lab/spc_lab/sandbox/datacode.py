@@ -6,27 +6,22 @@
 代码里能用的东西
 - data：{数据集名称: 表}；表是 {列名: numpy 数组（数值列，缺失为 nan）或字符串列表（文字列）}。也可以用 data[0]、data[1] 按顺序取。
 - np（numpy）、math、statistics、datetime、re、json、random、itertools、collections、functools、bisect、heapq、
-  decimal、fractions、string、operator 这些模块（也可以 import 它们）。
+  decimal、fractions、cmath、textwrap 这些模块（也可以 import 它们）。
 - save_dataset(名称, {列名: 数组或列表})：把结果存成新数据集（最多 MAX_OUTPUTS 份；各列一样长）。
 - print(...)：打印的文字会显示在页面上（最多 MAX_PRINT 字）。
 - result = {...}：想另外交回几个数（例如行数、均值），放进名为 result 的字典（只收数字、文字、布尔和它们的列表）。
 
-为什么安全（几层，任何一层挡住都不运行 / 中止）
-1. 静态检查（check_code）：只能 import 上面这些模块；不能用 open、exec、eval、compile、__import__、getattr、
-   globals 等；不能访问双下划线属性和 f_back、gi_frame、tb_frame 这类能摸到解释器内部的属性；不能用 numpy 的读写文件函数。
-2. 运行时：代码在单独的子进程里跑（程序自己再启动一份，见 desktop/app.py 的 --datacode-child），
-   - 环境变量只留几项基础变量（没有任何 API 密钥），工作目录是空的临时目录；
-   - 输入数据先读进内存，之后装上审计钩子（sys.addaudithook，装上就不能卸）：打开文件、列目录、网络、
-     启动进程、ctypes、再编译 / 执行别的代码、导入名单外的模块，一律当场报错；
-   - 内建函数换成去掉 open、__import__ 等的一份；
-   - POSIX 上另限 CPU 时间、内存（RLIMIT_AS；macOS 上不一定生效，父进程另外按实际内存轮询）、
-     写文件大小、不能再开进程（RLIMIT_NPROC=0）、不写 core 文件；
-   - macOS 上能用系统的 sandbox-exec 时再套一层：不能联网、不能写临时目录以外的文件、不能读用户主目录里别的文件；
-   - 父进程限总时间，超时或内存超限就结束子进程。
-3. 结果只用 JSON 交回（不用 pickle），父进程再检查列数、行数、类型和大小。
+安全：代码按不可信处理（AI 写的代码可能受导入数据里的文字摆布）。Python 层面的名单挡得住常见写法，但迟早会被绕过，
+所以真正挡住危险操作的是子进程里装上就卸不掉、判断不依赖任何可改动状态的审计钩子，以及操作系统的限制（见 datacode_child.py）：
+1. 静态检查（check_code）：只能 import 上面这些模块；不能用 open、exec、eval、getattr 等；不能访问下划线开头的属性、
+   以标准库模块名为名的属性（numpy 里常有 os、sys 这类属性）；字符串里不能有 __（防止拼出双下划线属性名再取）。
+2. 子进程（程序自己再启动一份，安装包里是 --datacode-child）：环境变量只留几项基础变量（没有 API 密钥）、空的临时工作目录；
+   危险的模块先去掉；审计钩子拒绝打开文件、列目录、网络、启动进程、ctypes、再执行代码等一切不在放行名单里的事件；
+   POSIX 上另限 CPU 时间、内存、写文件大小、不能再开进程；父进程限总时间、按实际内存轮询。
+3. macOS：能用 sandbox-exec 时**必须**套上（不联网、只能写临时目录、读不到主目录里别的文件）。能不能用在第一次运行前
+   用一次不含用户代码的启动检查判断；之后用户代码的运行失败不会让控制台去掉沙箱重跑。
+4. 结果只用 JSON 交回（不用 pickle），父进程再检查列数、行数、类型和大小。
 原数据集不会被改：子进程拿到的是副本，结果一律存成新的数据集。
-
-    python -E datacode.py 工作目录      # 子进程入口：读 工作目录/task.json 和 in/*.npy，把结果写到 工作目录/out.json
 """
 from __future__ import annotations
 
@@ -40,13 +35,14 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-SCRIPT = Path(__file__).resolve()
+SCRIPT = Path(__file__).resolve().parent / "datacode_child.py"    # 子进程运行的文件（不导入 subprocess 等）
 ROOT = SCRIPT.parents[2]
 FROZEN_FLAG = "--datacode-child"
 CHILD_ENV = "SPC_LAB_DATACODE_CHILD"
 
+# 和 datacode_child.ALLOWED_MODULES 相同。没有 operator、string：attrgetter、Formatter.get_field 等于 getattr
 ALLOWED_MODULES = ("numpy", "math", "statistics", "datetime", "re", "json", "random", "itertools", "collections",
-                   "functools", "bisect", "heapq", "decimal", "fractions", "string", "operator", "cmath", "textwrap")
+                   "functools", "bisect", "heapq", "decimal", "fractions", "cmath", "textwrap")
 FORBIDDEN_NAMES = {
     "open", "exec", "eval", "compile", "__import__", "input", "globals", "locals", "vars", "getattr", "setattr",
     "delattr", "breakpoint", "help", "memoryview", "exit", "quit", "__builtins__", "__loader__", "__spec__",
@@ -60,6 +56,13 @@ FORBIDDEN_ATTRS = {
     "ag_frame", "ag_code", "tb_frame", "tb_next", "co_code", "func_globals", "mro", "format_map",
     "dump", "dumps_to", "tofile", "byteswap_to", "__dict__", "_getframe", "modules",
 }
+# 以标准库模块名为名的属性（numpy 等模块里常有 os、sys、builtins 这类属性，能顺着摸到危险的模块）
+_KEEP_ATTR = {"time", "copy", "array", "select", "random", "math", "datetime", "json", "re", "statistics", "itertools",
+              "collections", "functools", "bisect", "heapq", "decimal", "fractions", "cmath", "textwrap", "numbers",
+              "enum", "keyword", "token", "string"}
+FORBIDDEN_ATTRS |= {m for m in getattr(sys, "stdlib_module_names", ()) if not m.startswith("_") and m not in _KEEP_ATTR}
+FORBIDDEN_ATTRS |= {"builtins", "sys", "os", "operator", "attrgetter", "methodcaller", "itemgetter", "get_field",
+                    "Formatter", "vformat"}
 MAX_CODE_CHARS = 20000
 MAX_OUTPUTS = 5
 MAX_PRINT = 20000
@@ -125,9 +128,8 @@ def check_code(src: str) -> List[str]:
         elif isinstance(node, ast.ClassDef):
             if node.bases or node.keywords or node.decorator_list:
                 errors.append(f"第 {line} 行：类不能继承、不能带装饰器")
-        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value.startswith("__") \
-                and node.value.endswith("__"):
-            errors.append(f"第 {line} 行：不允许用双下划线的名字做字符串")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str) and "__" in node.value:
+            errors.append(f"第 {line} 行：字符串里不能有两个连着的下划线（__）")
     seen = set()
     return [e for e in errors if not (e in seen or seen.add(e))][:30]
 
@@ -209,6 +211,35 @@ def _mac_sandbox() -> Optional[str]:
         return None
     p = "/usr/bin/sandbox-exec"
     return p if os.path.exists(p) else None
+
+
+_SB_STATE: Dict[str, Any] = {}
+
+
+def _os_sandbox_works() -> bool:
+    """macOS 上 sandbox-exec 能不能用：第一次运行前用一个不含任何用户代码的启动检查（--datacode-child 的 probe）判断，
+    结果记住。能用就每次都套上；运行用户代码时出什么问题都不会去掉沙箱重跑（否则代码可以故意失败来甩掉沙箱）。"""
+    sb = _mac_sandbox()
+    if not sb:
+        return False
+    if "ok" in _SB_STATE:
+        return _SB_STATE["ok"]
+    ok = False
+    with tempfile.TemporaryDirectory(prefix="spc-datacode-probe-") as tmp:
+        (Path(tmp) / "task.json").write_text(json.dumps({"probe": True}), encoding="utf-8")
+        cmd = _command(tmp)
+        if cmd:
+            try:
+                r = subprocess.run(["/usr/bin/sandbox-exec", "-p", _mac_profile(tmp)] + cmd, stdin=subprocess.DEVNULL,
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, env=_env(), cwd=tmp, timeout=60)
+                out = Path(tmp) / "out.json"
+                ok = r.returncode == 0 and out.is_file() and json.loads(out.read_text(encoding="utf-8")).get("probe") is True
+                if not ok:
+                    _SB_STATE["why"] = (r.stderr or b"").decode("utf-8", "replace")[-500:]
+            except (OSError, subprocess.SubprocessError, ValueError) as e:
+                _SB_STATE["why"] = str(e)[:300]
+    _SB_STATE["ok"] = ok
+    return ok
 
 
 def _rss_bytes(pid: int) -> Optional[int]:
@@ -293,20 +324,12 @@ def run(code: str, inputs: List[Tuple[str, Dict[str, Any]]], limits: Optional[Di
         cmd = _command(tmp)
         if cmd is None:
             return _unavailable()
-        sb = _mac_sandbox()
-        tries = [True, False] if sb else [False]
-        last: Dict[str, Any] = _unavailable()
-        for use_sb in tries:
-            full = (["/usr/bin/sandbox-exec", "-p", _mac_profile(tmp)] if use_sb else []) + cmd
-            res = _spawn(full, tdir, lim)
-            if res.get("not_started") and use_sb:
-                last = res
-                continue            # 系统沙箱启动不了（少见）：只用程序内的限制再试一次，结果里写明
-            res["isolation"] = {"process": True, "os_sandbox": bool(use_sb),
-                                "posix_limits": os.name != "nt", "audit_hook": True}
-            res.pop("not_started", None)
-            return res
-        return last
+        use_sb = _os_sandbox_works()
+        full = (["/usr/bin/sandbox-exec", "-p", _mac_profile(tmp)] if use_sb else []) + cmd
+        res = _spawn(full, tdir, lim)
+        res.pop("not_started", None)
+        res["isolation"] = {"process": True, "os_sandbox": bool(use_sb), "posix_limits": os.name != "nt", "audit_hook": True}
+        return res
 
 
 def _unavailable() -> Dict[str, Any]:
@@ -359,6 +382,9 @@ def _spawn(cmd: List[str], tdir: Path, lim: Dict[str, Any]) -> Dict[str, Any]:
         return res
     out = tdir / "out.json"
     try:
+        if out.is_file() and out.stat().st_size > 60 * 1024 * 1024:
+            return {"ok": False, "stage": "run", "outputs": [], "printed": "", "result": None, "seconds": secs,
+                    "errors": ["代码交回的结果太大"]}
         raw = out.read_bytes() if out.is_file() else b""
     except OSError:
         raw = b""
@@ -370,7 +396,7 @@ def _spawn(cmd: List[str], tdir: Path, lim: Dict[str, Any]) -> Dict[str, Any]:
         else:
             msg = "代码运行时进程意外结束（可能占用内存或 CPU 时间太多）。"
         return {"ok": False, "stage": "run", "outputs": [], "printed": "", "result": None, "seconds": secs, "errors": [msg]}
-    if len(raw) > 200 * 1024 * 1024:
+    if len(raw) > 60 * 1024 * 1024:
         return {"ok": False, "stage": "run", "outputs": [], "printed": "", "result": None, "seconds": secs,
                 "errors": ["代码交回的结果太大"]}
     try:
@@ -436,262 +462,7 @@ def _validate_out(res: Any) -> Dict[str, Any]:
             "warnings": [str(w)[:500] for w in res.get("warnings") or []][:20], "errors": []}
 
 
-# ---------------------------------------------------------------------------- 子进程
-# 先导入好（numpy 的子模块第一次用到时才导入，要读文件）
-PRELOAD = ("numpy.random", "numpy.linalg", "numpy.fft", "numpy.polynomial", "numpy.ma", "numpy.char", "numpy.exceptions",
-           "_strptime", "encodings.idna", "encodings.utf_8", "unicodedata")
-
-_SAFE_BUILTINS = ("abs", "all", "any", "ascii", "bin", "bool", "bytes", "callable", "chr", "complex", "dict", "divmod",
-                  "enumerate", "filter", "float", "format", "frozenset", "hasattr", "hash", "hex", "int", "isinstance",
-                  "issubclass", "iter", "len", "list", "map", "max", "min", "next", "oct", "ord", "pow", "range",
-                  "repr", "reversed", "round", "set", "slice", "sorted", "str", "sum", "tuple", "zip",
-                  "ArithmeticError", "AssertionError", "AttributeError", "Exception", "IndexError", "KeyError",
-                  "LookupError", "OverflowError", "RuntimeError", "StopIteration", "TypeError", "ValueError",
-                  "ZeroDivisionError", "NameError", "NotImplementedError", "True", "False", "None")
-
-_BLOCK_PREFIX = ("open", "os.", "subprocess.", "socket.", "ctypes.", "shutil.", "glob.", "marshal.", "pickle.",
-                 "urllib.", "http.", "ftplib.", "smtplib.", "poplib.", "imaplib.", "nntplib.", "telnetlib.", "webbrowser.",
-                 "sqlite3.", "winreg.", "msvcrt.", "_winapi.", "signal.", "resource.", "syslog.", "fcntl.", "mmap.",
-                 "code.__new__", "function.__new__", "sys.settrace", "sys.setprofile", "sys.addaudithook",
-                 "sys.remote_exec", "cpython.", "builtins.input", "gc.get_", "tempfile.", "pty.", "select.",
-                 "threading.settrace", "zipimport.", "import.", "_posixsubprocess.", "posix.", "nt.", "ensurepip.",
-                 "setopencodehook")
-
-
-def _limits(lim: Dict[str, Any]) -> None:
-    try:
-        import resource
-    except ImportError:          # Windows：靠父进程的总时间和内存轮询
-        return
-
-    def one(what: str, soft: int, hard: Optional[int] = None) -> None:
-        r = getattr(resource, what, None)
-        if r is None:
-            return
-        try:
-            _, old = resource.getrlimit(r)
-            hard2 = soft if hard is None else hard
-            if old != resource.RLIM_INFINITY:
-                soft, hard2 = min(soft, old), min(hard2, old)
-            resource.setrlimit(r, (soft, hard2))
-        except (ValueError, OSError):
-            pass
-
-    cpu = max(1, int(lim.get("cpu_seconds", 60)))
-    one("RLIMIT_CPU", cpu, cpu + 2)
-    one("RLIMIT_AS", int(lim.get("mem_bytes", 2 * 1024 ** 3)))
-    one("RLIMIT_FSIZE", 256 * 1024 ** 2)
-    one("RLIMIT_CORE", 0)
-    one("RLIMIT_NPROC", 0)
-
-
-class _Cap:
-    def __init__(self):
-        self.parts: List[str] = []
-        self.n = 0
-        self.cut = False
-
-    def write(self, s: str) -> None:
-        if self.n >= MAX_PRINT:
-            self.cut = True
-            return
-        s = str(s)[: MAX_PRINT - self.n]
-        self.parts.append(s)
-        self.n += len(s)
-
-    def text(self) -> str:
-        t = "".join(self.parts)
-        return t + ("\n……（打印的文字太长，后面的没有显示）" if self.cut else "")
-
-
-def _to_col(v: Any, np) -> Tuple[str, List[Any]]:
-    if isinstance(v, np.ndarray):
-        a = v
-    else:
-        a = np.asarray(list(v) if not isinstance(v, (str, bytes)) else [v], dtype=object)
-        try:
-            a = a.astype(float)
-        except (TypeError, ValueError):
-            pass
-    if a.ndim != 1:
-        a = a.reshape(-1)
-    if a.dtype.kind in "biuf":
-        f = a.astype(float)
-        return "num", [None if not np.isfinite(x) else float(x) for x in f]
-    if a.dtype.kind == "M":          # numpy 日期时间：写成 ISO 文字
-        return "text", [("" if str(x) == "NaT" else str(x)) for x in a]
-    return "text", ["" if x is None else str(x) for x in a.tolist()]
-
-
 def child_main(argv: Optional[List[str]] = None) -> int:
-    argv = sys.argv[1:] if argv is None else argv
-    work = Path(argv[0] if argv else ".").resolve()
-    task = json.loads((work / "task.json").read_text(encoding="utf-8"))
-    os.environ[CHILD_ENV] = "1"
-    if str(ROOT) not in sys.path and (ROOT / "spc_lab").is_dir():
-        sys.path.insert(0, str(ROOT))
-    import importlib
-    import traceback
-    import warnings
-    import numpy as np
-    mods = {}
-    for m in ALLOWED_MODULES + PRELOAD:
-        try:
-            mi = importlib.import_module(m)
-            if m in ALLOWED_MODULES:
-                mods[m] = mi
-        except ImportError:
-            pass
-    # 有的模块第一次用到某个功能时才去读文件（例如 strptime、numpy 的子模块）：先用一次，装上审计钩子以后就不用再读
-    try:
-        import datetime as _dt
-        _dt.datetime.strptime("2026-01-02 03:04:05", "%Y-%m-%d %H:%M:%S")
-        _dt.datetime.fromisoformat("2026-01-02T03:04:05+08:00")
-        np.datetime64("2026-01-02T03:04") - np.datetime64("2026-01-01")
-        np.random.default_rng(0).normal(size=3)
-        np.linalg.inv(np.eye(2)); np.fft.rfft(np.ones(4)); np.polynomial.polynomial.polyfit([0, 1, 2], [0, 1, 2], 1)
-        np.percentile([1.0, 2.0], 50); np.nanmean([1.0]); np.unique(np.array(["a"])); np.char.upper(np.array(["a"]))
-        import re as _re
-        _re.compile(r"\d+(?P<x>[a-z])\s*$", _re.I).findall("1a")
-        import statistics as _st
-        _st.median([1, 2]); _st.stdev([1.0, 2.0, 3.0])
-        import decimal as _dec
-        _dec.Decimal("1.1") + 1
-        "{:.3f}".format(1.5); f"{1.5:,.2f}"; json.dumps({"a": [1.5]}); json.loads("[1]")
-    except Exception:
-        pass
-    warnings_: List[str] = []
-
-    def _showwarning(message, category, filename, lineno, file=None, line=None):
-        if len(warnings_) < 20:
-            warnings_.append(f"{getattr(category, '__name__', '警告')}: {message}"[:300])
-
-    warnings.showwarning = _showwarning
-    warnings.simplefilter("default")
-    # 先把输入读进内存、把结果文件打开好：装上审计钩子以后就不能再开文件了
-    tables: "Dict[str, Dict[str, Any]]" = {}
-    order: List[str] = []
-    for t in task["inputs"]:
-        cols = {}
-        for c in t["columns"]:
-            arr = np.load(work / "in" / c["file"], allow_pickle=False)
-            cols[c["name"]] = arr.astype(float) if c["kind"] == "num" else [str(x) for x in arr.tolist()]
-        name = t["name"]
-        while name in tables:
-            name += "_"
-        tables[name] = cols
-        order.append(name)
-    out_f = open(work / "out.json", "w", encoding="utf-8")
-    (work / "ready").write_text("1", encoding="utf-8")
-    cap = _Cap()
-    saved: List[Dict[str, Any]] = []
-
-    class Data(dict):
-        """data["名称"] 或 data[0]。"""
-
-        def __getitem__(self, k):
-            if isinstance(k, int) and not isinstance(k, bool):
-                if not -len(order) <= k < len(order):
-                    raise KeyError(f"只有 {len(order)} 份输入数据（data[0] … data[{len(order) - 1}]）")
-                k = order[k]
-            if k not in self.keys():
-                raise KeyError(f"没有名为「{k}」的输入数据；有：{'、'.join(order)}")
-            return dict.__getitem__(self, k)
-
-    def save_dataset(name, columns):
-        if len(saved) >= MAX_OUTPUTS:
-            raise ValueError(f"一次最多存 {MAX_OUTPUTS} 份新数据集")
-        if not isinstance(columns, dict) or not columns:
-            raise ValueError("save_dataset 的第二个参数须是 {列名: 数组或列表}，至少一列")
-        cols = []
-        n = None
-        for k, v in columns.items():
-            kind, vals = _to_col(v, np)
-            if n is None:
-                n = len(vals)
-            if len(vals) != n:
-                raise ValueError(f"save_dataset：列「{k}」有 {len(vals)} 行，和前面的列（{n} 行）不一样长")
-            cols.append({"name": str(k), "kind": kind, "values": vals})
-        if not n:
-            raise ValueError("save_dataset：结果没有行")
-        saved.append({"name": str(name), "columns": cols})
-
-    def _print(*a, sep=" ", end="\n", **_):
-        cap.write(sep.join(str(x) for x in a) + end)
-
-    real_import = __import__
-
-    def _import(name, globals=None, locals=None, fromlist=(), level=0):
-        if not level and name in PRELOAD and name in sys.modules:
-            return real_import(name, globals, locals, fromlist, level)   # 允许的模块自己在函数里导入的（例如 strptime）
-        if level or name.split(".")[0] not in ALLOWED_MODULES:
-            raise ImportError(f"不允许 import {name}")
-        return real_import(name, globals, locals, fromlist, level)
-
-    import builtins as B
-    safe = {k: getattr(B, k) for k in _SAFE_BUILTINS if hasattr(B, k)}
-    safe.update({"print": _print, "__import__": _import, "__build_class__": B.__build_class__})
-    env = {"__builtins__": safe, "__name__": "代码", "data": Data((k, tables[k]) for k in order), "np": np,
-           "save_dataset": save_dataset, "result": None}
-    env.update({k: v for k, v in mods.items() if k != "numpy"})
-    compiled = compile(task["code"], "<代码>", "exec")
-    _limits(task.get("limits") or {})
-
-    state = {"exec": 0}
-
-    def hook(event, args):
-        if event == "exec":
-            state["exec"] += 1
-            if state["exec"] > 1:
-                raise RuntimeError("不允许再执行别的代码")
-            return
-        if event == "compile" and state["exec"] >= 1:
-            raise RuntimeError("不允许编译别的代码")
-        if event == "import":
-            m = str(args[0] if args else "")
-            if m.split(".")[0] not in ALLOWED_MODULES and m not in sys.modules:
-                raise RuntimeError(f"不允许 import {m}")
-            return
-        for p in _BLOCK_PREFIX:
-            if event == p or event.startswith(p):
-                raise RuntimeError(f"代码不能做这件事（{event}）：只能处理传进来的数据")
-
-    sys.addaudithook(hook)
-    res: Dict[str, Any]
-    try:
-        exec(compiled, env)
-        r = env.get("result")
-        res = {"ok": True, "outputs": saved, "printed": cap.text(), "result": r, "warnings": warnings_}
-        try:
-            json.dumps(r, allow_nan=False)
-        except (TypeError, ValueError):
-            res["result"] = None
-            res["warnings"].append("result 里有不能交回的值（只收数字、文字、布尔和它们的列表 / 字典），没有交回")
-    except MemoryError:
-        res = {"ok": False, "errors": ["代码占用内存太多"], "printed": cap.text()}
-    except BaseException as e:   # noqa: BLE001 —— 代码里的任何错误都交回说明
-        # 不用 traceback.format_*：它们会去读源文件（审计钩子会拦）；行号从回溯里取，那一行的文字从代码原文里取
-        src = task["code"].splitlines()
-        frames = traceback.StackSummary.extract(traceback.walk_tb(e.__traceback__), lookup_lines=False)
-        lines = [f.lineno for f in frames if f.filename == "<代码>" and f.lineno]
-        line = lines[-1] if lines else None
-        where = f"第 {line} 行：" if line else ""
-        tb_txt = "\n".join(f"第 {n} 行：{src[n - 1].strip() if 0 < n <= len(src) else ''}" for n in lines[-8:])
-        try:
-            msg = str(e)
-        except Exception:   # noqa: BLE001
-            msg = ""
-        res = {"ok": False, "errors": [f"{where}{type(e).__name__}: {msg}"[:1500]], "printed": cap.text(),
-               "traceback": tb_txt[-2000:], "warnings": warnings_}
-    try:
-        text = json.dumps(res, ensure_ascii=False, allow_nan=False, default=str)
-    except (TypeError, ValueError):
-        text = json.dumps({"ok": False, "errors": ["结果里有不能交回的值"], "printed": cap.text()}, ensure_ascii=False)
-    out_f.write(text)
-    out_f.flush()
-    out_f.close()
-    os._exit(0)      # 不再跑解释器的收尾（收尾时会开文件，审计钩子会拦）
-
-
-if __name__ == "__main__":
-    sys.exit(child_main())
+    """子进程入口（兼容旧的调用方式）：真正的实现在 datacode_child.py。"""
+    from . import datacode_child
+    return datacode_child.main(argv)

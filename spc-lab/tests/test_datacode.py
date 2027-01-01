@@ -61,12 +61,20 @@ class StaticCheckTests(unittest.TestCase):
         self.bad("eval('1')", "eval")
         self.bad("exec('1')", "exec")
         self.bad("getattr(np, 'load')", "getattr")
-        self.bad("s = '__class__'", "双下划线")
+        self.bad("s = '__class__'", "__")
         self.bad("from numpy import *", "import *")
         self.bad("import json\njson.load", ".load")
         self.bad("def g():\n    yield 1\ng().gi_frame", "gi_frame")
         self.bad("class A(object): pass", "继承")
         self.bad("x = 1\n" * 30000, "太长")
+        # 渗透测试找到的写法：拼字符串得到双下划线属性名，再用 attrgetter / 格式化字符串去取
+        self.bad('import operator\nm = operator.attrgetter("_" + "_globals_" + "_")(save_dataset)', "operator")
+        self.bad('from operator import attrgetter', "operator")
+        self.bad('import string\nstring.Formatter().get_field("0._" + "_class__", [1], {})', "string")
+        self.bad('"{0.__globals__}".format(save_dataset)', "__")
+        self.bad('import numpy.ma\nnp.ma.core.builtins.open("/etc/hosts")', ".builtins")
+        self.bad('import warnings\nwarnings.sys.modules', ".sys")
+        self.bad('x = np.random.os', ".os")
         self.bad("def f(:", "语法错误")
 
     def test_allowed(self):
@@ -82,6 +90,8 @@ save_dataset("n", {"y": y, "s": [t.isoformat()] * len(y)})
 print(f"{math.sqrt(2):.3f}", statistics.median([1, 2, 3]), c["a"], json.dumps({"k": 1}))
 class Row:
     pass
+m = re.match(r"(a)", "ab")
+print(m.string, datetime.time(1, 2), np.select([y > 0], [y]))
 result = {"n": len(y)}
 """
         self.assertEqual(D.check_code(ok), [])
@@ -170,6 +180,52 @@ result = {"n": int(np.isfinite(v).sum()), "名字": "ok", "列表": [1, 2.5]}
                 self.assertTrue(any(what in e for e in r["errors"]), (code, r["errors"]))
         self.assertFalse(probe.exists())
 
+    def test_runtime_holds_when_python_level_is_bypassed(self):
+        """假定攻击代码已经拿到了模块内部的对象（跳过静态检查并从子类里摸到 os 模块的全局变量）：
+        改不了审计钩子，危险操作照样被拒。对应渗透测试报告里的写法。"""
+        probe = Path(tempfile.mkdtemp()) / "pwn.txt"
+        G = ("c = [x for x in ().__class__.__base__.__subclasses__() if x.__name__ == '_wrap_close'][0]\n"
+             "g = c.__init__.__globals__\n")
+        cases = [
+            (G + "m = g['sys'].modules['__main__']\nm._audit.__code__ = (lambda e, a: None).__code__\ng['listdir']('/')", "__code__"),
+            (G + "m = g['sys'].modules['__main__']\nm.__dict__['RuntimeError'] = lambda *a: None\ng['listdir']('/')", "Error"),
+            (G + "g['sys']._getframe()", "sys._getframe"),
+            (G + "g['fork']()", "os.fork"),
+            (G + f"g['posix_spawn']('/bin/sh', ['/bin/sh', '-c', 'touch {probe}'], {{}})", "os.posix_spawn"),
+            (G + "g['sys'].modules['io'].open('/etc/hostname').read()", "open"),
+            (G + "g['open']('/proc/%d/environ' % g['getppid'](), 0)", "open"),
+            (G + "g['sys'].modules['__main__'].__dict__['_BLOCK'] = ()\ng['listdir']('/')", "os.listdir"),
+            ("b = save_dataset.__globals__['_real_import']('builtins')\nb.open('/etc/hostname').read()", "open"),
+            ("save_dataset.__globals__['_real_import']('socket')", "socket"),
+            ("save_dataset.__globals__['_real_import']('_socket')", "_socket"),
+            ("save_dataset.__globals__['_real_import']('ctypes')", "ctypes"),
+            ("save_dataset.__globals__['_real_import']('gc').get_objects()", "gc"),
+            ("import operator", "operator"),
+        ]
+        for code, what in cases:
+            with self.subTest(code=code[-60:]):
+                r = D.run(code, self.inp(), FAST, _skip_check=True)
+                self.assertFalse(r["ok"], (code, r))
+                self.assertTrue(any(what in e for e in r["errors"]), (code, r["errors"]))
+        r = D.run(G + "result = {'sub': str(g['sys'].modules.get('subprocess')), 'ps': str(g['sys'].modules.get('_posixsubprocess'))}",
+                  self.inp(), FAST, _skip_check=True)
+        self.assertEqual(r["result"], {"sub": "None", "ps": "None"})       # 启动进程的模块已经去掉
+        self.assertFalse(probe.exists())
+
+    def test_mac_sandbox_is_never_dropped(self):
+        """macOS 上系统沙箱能用时，代码运行失败（哪怕是代码故意让它看起来没启动）也不会去掉沙箱重跑。"""
+        calls = []
+
+        def fake_spawn(cmd, tdir, lim):
+            calls.append(cmd)
+            return {"ok": False, "not_started": True, "errors": ["x"], "outputs": [], "printed": "", "result": None}
+        with mock.patch.object(D, "_os_sandbox_works", return_value=True), mock.patch.object(D, "_spawn", side_effect=fake_spawn):
+            r = D.run("x = 1", self.inp(), FAST)
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0][0], "/usr/bin/sandbox-exec")
+        self.assertTrue(r["isolation"]["os_sandbox"])
+        self.assertFalse(r["ok"])
+
     def test_no_secrets_in_child_environment(self):
         code = ("c = [x for x in ().__class__.__base__.__subclasses__() if x.__name__ == '_wrap_close'][0]\n"
                 "env = c.__init__.__globals__['environ']\n"
@@ -222,7 +278,7 @@ result = {"n": int(np.isfinite(v).sum()), "名字": "ok", "列表": [1, 2.5]}
     def test_desktop_entry_handles_flag(self):
         src = (Path(__file__).resolve().parents[2] / "desktop" / "app.py").read_text(encoding="utf-8")
         self.assertIn('"--datacode-child"', src)
-        self.assertIn("datacode.child_main", src)
+        self.assertIn("datacode_child.main", src)
         spec = (Path(__file__).resolve().parents[2] / "desktop" / "pyinstaller.spec").read_text(encoding="utf-8")
         for m in ("statistics", "fractions", "decimal"):
             self.assertIn(f'"{m}"', spec)
@@ -306,6 +362,20 @@ class ApiTests(unittest.TestCase):
         new = STORE.get(r["datasets_made"][0]["id"])
         np.testing.assert_allclose(new.columns["v"], [2.0, 3.0, 1.0, 5.0])     # 和控制台里的结果一样
         self.assertIn("result = {'n': 4}", p.stdout)
+
+    def test_export_is_not_injectable_through_names(self):
+        """数据集名称来自导入的文件，可能是故意写的：导出的 .py 里它只在注释和 JSON 里，不会变成代码。"""
+        evil = '"""\nimport os\nos.system("touch PWNED")\n_j = r"""'
+        a = STORE.add(evil + "\n# x", {"v": np.array([1.0, 2.0])}, "imported", {})
+        r = API.code_run({"code": "save_dataset('y', {'y': data[0]['v'] + 1})", "datasets": [a.id]})
+        self.assertTrue(r["ok"], r)
+        text = API.code_export({"run": r["run"]})["text"]
+        import ast
+        tree = ast.parse(text)
+        calls = [n for n in ast.walk(tree) if isinstance(n, ast.Call) and getattr(n.func, "attr", "") == "system"]
+        self.assertEqual(calls, [])
+        head = text.split("# ===================== 下面是当时运行的代码")[0]
+        self.assertNotIn('\nimport os', head)
 
     def test_ai_switch(self):
         a = STORE.add("x", {"x": np.arange(3.0)}, "imported", {})

@@ -220,19 +220,17 @@ def _find(run_id: Any) -> Dict[str, Any]:
     raise InputError(f"找不到运行记录 {run_id}", field="run")
 
 
-SCRIPT_HEAD = '''# -*- coding: utf-8 -*-
-"""SPC 科研控制台“用代码处理数据”的一次运行，导出成可以单独运行的脚本（{when}，{who}运行）。
-
-复现步骤：
-1. 在控制台“数据”页把下面这几份输入数据集导出成 CSV（数据集预览里的“导出 CSV”），和这个文件放在同一个文件夹；
+SCRIPT_HEAD = """# -*- coding: utf-8 -*-
+# SPC 科研控制台“用代码处理数据”的一次运行，导出成可以单独运行的脚本（{when}，{who}运行）。
+#
+# 复现步骤：
+# 1. 在控制台“数据”页把下面这几份输入数据集导出成 CSV（数据集预览里的“导出 CSV”），改成右边的文件名，和这个文件放在同一个文件夹；
 {files}
-2. 装好 numpy，运行 python 这个文件.py。结果会写成同一文件夹里的 CSV（每个 save_dataset 一个文件）。
-输入数据的校验值（和控制台里算的相同时，说明数据没变）：
+# 2. 装好 numpy，运行 python 这个文件.py。结果会写成同一文件夹里的 CSV（每个 save_dataset 一个文件）。
+# 输入数据的校验值（和控制台里算的相同时，说明数据没变）：
 {shas}
-"""
 import csv
 import math
-import hashlib
 import numpy as np
 
 INPUTS = {inputs}
@@ -276,22 +274,29 @@ def save_dataset(name, columns):
 
 
 # ===================== 下面是当时运行的代码（原样） =====================
-'''
+"""
+
+
+def _comment(v: Any) -> str:
+    """放进注释的文字：一律写成 repr，并去掉换行等控制字符（数据集名称可能来自导入的文件，不能让它变成代码）。"""
+    return "".join(ch for ch in repr(str(v)) if ch >= " " and ch not in "\u2028\u2029")[:200]
 
 
 def code_export(req: Dict[str, Any]) -> Dict[str, Any]:
-    """把一次运行导出成独立的 .py 文件（文字），在别处用 CSV 复现。"""
+    """把一次运行导出成独立的 .py 文件（文字），在别处用 CSV 复现。代码原样放进去；数据集名称只出现在注释（repr）
+    和 INPUTS（json）里，不会变成可执行的代码。"""
     r = _find(req.get("run"))
     files = []
     for i, x in enumerate(r.get("inputs") or []):
-        safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in str(x["name"])) or f"input{i + 1}"
-        files.append((x["name"], f"{safe}.csv", x))
+        safe = "".join(c if c.isalnum() or c in "-_" else "_" for c in str(x["name"]))[:60] or f"input{i + 1}"
+        files.append((str(x["name"]), f"{safe}.csv", x))
     when = time.strftime("%Y-%m-%d %H:%M", time.localtime(float(r.get("time") or 0)))
     head = SCRIPT_HEAD.format(
         when=when, who="AI 助手" if r.get("by") == "ai" else "用户",
-        files="\n".join(f"   - 「{n}」（{x['rows']} 行 × {x['cols']} 列）→ {fn}" for n, fn, x in files) or "   （这次运行没有输入数据）",
-        shas="\n".join(f"   - 「{n}」：{x.get('sha', '')}" for n, fn, x in files) or "   （无）",
-        inputs=json.dumps([(n, fn) for n, fn, _ in files], ensure_ascii=False))
+        files="\n".join(f"#    - {_comment(n)}（{int(x.get('rows') or 0)} 行 × {int(x.get('cols') or 0)} 列）→ {_comment(fn)}"
+                        for n, fn, x in files) or "#    （这次运行没有输入数据）",
+        shas="\n".join(f"#    - {_comment(n)}：{_comment(x.get('sha', ''))}" for n, fn, x in files) or "#    （无）",
+        inputs=json.dumps([(n, fn) for n, fn, _ in files], ensure_ascii=True))
     text = head + r["code"].rstrip() + "\n\nif result is not None:\n    print(\"result =\", result)\n"
     return {"filename": f"代码处理-{r['id']}.py", "text": text}
 
