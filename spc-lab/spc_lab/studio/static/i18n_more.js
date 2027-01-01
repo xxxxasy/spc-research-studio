@@ -1450,6 +1450,37 @@ const I18N_MORE = [
   // feat4 扫描：因果数据集页的模板名（下拉框“链式 · 静态”和结果上方的 This result 一行逐段译）
   ["链式", "Chain"], ["分叉（共同原因）", "Fork (common cause)"], ["汇合（对撞）", "Collider"],
   ["带反馈的动态过程", "Dynamic process with feedback"], ["化工过程简化例（CSTR）", "Simplified chemical process (CSTR)"],
+  // 数据中心：按时间合并几份数据（timemerge.js）
+  ["按时间合并几份数据", "Merge datasets by time"],
+  ["几台传感器、记录仪分别导出的文件，时间常常对不齐（时区不同、钟快慢不同、采样间隔不同）。在这里按时间合成一份，再画 T² 等多元控制图。生成的是新数据集，原来的几份不变。",
+    "Files exported by different sensors or loggers often have timestamps that do not line up (different time zones, clocks running fast or slow, different sampling intervals). Merge them by time here, then draw multivariate charts such as T². The result is a new dataset; the originals are unchanged."],
+  ["打开合并工具", "Open the merge tool"], ["再加一份数据", "Add another dataset"], ["合并方式", "How to merge"],
+  ["按固定时间区间汇总（每个区间一行）", "Summarise in fixed time bins (one row per bin)"],
+  ["对齐到第一份数据的时间（取最近的读数）", "Align to the first dataset's times (nearest reading)"],
+  ["只合并时间完全相同的读数", "Only join readings with exactly the same time"],
+  ["区间长度", "Bin length"], ["区间单位", "Bin unit"], ["区间里取", "Value per bin"], ["每个区间至少几个读数", "Minimum readings per bin"],
+  ["容许的时间差", "Tolerance"], ["时间差单位", "Tolerance unit"], ["取哪一个读数", "Which reading"],
+  ["时间最近的", "Nearest in time"], ["不晚于这一时刻的最近一个", "Latest at or before this time"], ["不早于这一时刻的最近一个", "Earliest at or after this time"],
+  ["时间列写的是每个区间的起点；区间含起点、不含终点，按输出时区的整点对齐。每份数据另有一列“有效读数个数”，读数少于上面的个数时这个区间记为缺失。",
+    "The time column is the start of each bin; a bin includes its start and excludes its end, aligned to whole units in the output time zone. Each dataset also gets a “valid readings” column; bins with fewer readings than the minimum above are set to missing."],
+  ["每一行就是第一份数据的一个时间；其余各份取容许时间差以内的读数，找不到的记为缺失，并另加一列“时差（秒）”。",
+    "Each row is one time of the first dataset; the other datasets contribute the reading within the tolerance (missing if none), plus a “lag (s)” column."],
+  ["缺失值", "Missing values"], ["保留（空着）", "Keep (leave empty)"], ["删去有缺失的行", "Drop rows with missing values"],
+  ["用前面的值填补", "Fill from the previous value"], ["连续最多填几行", "Fill at most this many in a row"], ["时间范围", "Time range"],
+  ["全部时间", "All times"], ["只取各份都有数据的时段", "Only the span covered by every dataset"], ["输出时区", "Output time zone"],
+  ["UTC、+08:00 或 Asia/Shanghai", "UTC, +08:00 or Asia/Shanghai"], ["新数据集名称（可不填）", "New dataset name (optional)"], ["按时间合并", "Merge by time"],
+  ["第 {0} 份数据（对齐时以它的时间为准）", "Dataset {0} (its times are used for alignment)"], ["第 {0} 份数据", "Dataset {0}"],
+  ["不合并这一份", "Leave this one out"], ["移除", "Remove"],
+  ["文字时间（例如 2026-01-03 08:30:00）", "Date-time text (e.g. 2026-01-03 08:30:00)"], ["Unix 时间（秒）", "Unix time (seconds)"],
+  ["Unix 时间（毫秒）", "Unix time (milliseconds)"], ["从起点算的秒", "Seconds from a start time"], ["从起点算的分钟", "Minutes from a start time"],
+  ["从起点算的小时", "Hours from a start time"], ["例如 2026-01-03 08:00:00", "e.g. 2026-01-03 08:00:00"],
+  ["可不填，例如 120=5 或 2026-01-03 12:00=5", "Optional, e.g. 120=5 or 2026-01-03 12:00=5"], ["可不填", "Optional"],
+  ["选一份数据", "Dataset"], ["时间列", "Time column"], ["时间的写法", "Time format"], ["起点时间（相对时间用）", "Start time (for relative times)"],
+  ["这份数据的时区", "Time zone of this dataset"], ["钟快了多少（慢了填负数）", "Clock fast by (negative if slow)"], ["钟差单位", "Offset unit"],
+  ["分段钟差（从第几行或哪个时间起=新的钟差）", "Piecewise clock offset (from row or time = new offset)"], ["列名前缀", "Column prefix"], ["列名后缀", "Column suffix"],
+  ["要合并的数值列（默认全选，按住 ⌘ 可多选）", "Numeric columns to merge (all by default; hold ⌘ for several)"],
+  ["时间列是数字：请在“时间的写法”里选它的单位。", "The time column is numeric: choose its unit under “Time format”."],
+  ["平均值", "Mean"], ["中位数", "Median"], ["最后一个读数", "Last reading"], ["第一个读数", "First reading"], ["最小值", "Minimum"], ["最大值", "Maximum"],
 ];
 const I18N_PIECES = (() => {
   const CJK = /[一-鿿]/, esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), hole = /\{(\d)\}/;
@@ -1494,3 +1525,7 @@ const I18N_PIECES = (() => {
     const r = run(key); if (memo.size > 6000) memo.clear(); memo.set(key, r); return r;
   };
 })();
+// 按时间合并的单位下拉框：放进 I18N_DICT（单字的“秒”“天”这样只整句替换，不拿去逐段替换别的句子）
+if (typeof I18N_DICT !== "undefined") {
+  for (const [k, v] of [["秒", "seconds"], ["分钟", "minutes"], ["小时", "hours"], ["天", "days"]]) if (I18N_DICT[k] === undefined) I18N_DICT[k] = v;
+}

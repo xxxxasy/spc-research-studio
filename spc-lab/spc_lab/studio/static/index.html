@@ -373,6 +373,40 @@
     </div>
     <div id="tfMsg" class="msg"></div>
   </div>
+  <div class="dp-sub" id="tmPanel">
+    <h3>按时间合并几份数据</h3>
+    <p class="small">几台传感器、记录仪分别导出的文件，时间常常对不齐（时区不同、钟快慢不同、采样间隔不同）。在这里按时间合成一份，再画 T² 等多元控制图。生成的是新数据集，原来的几份不变。</p>
+    <details id="tmBox"><summary>打开合并工具</summary>
+      <div id="tmInputs"></div>
+      <div class="actions"><button type="button" class="btn-small" id="tmAdd">再加一份数据</button></div>
+      <div class="row" style="align-items:flex-end">
+        <div style="min-width:20em"><label for="tmMode">合并方式</label><select id="tmMode">
+          <option value="bin">按固定时间区间汇总（每个区间一行）</option>
+          <option value="asof">对齐到第一份数据的时间（取最近的读数）</option>
+          <option value="exact">只合并时间完全相同的读数</option></select></div>
+        <div class="tm-bin"><label for="tmBin">区间长度</label><input id="tmBin" type="number" min="0" step="any" value="1"></div>
+        <div class="tm-bin"><label for="tmBinUnit">区间单位</label><select id="tmBinUnit"><option value="s">秒</option><option value="min" selected>分钟</option><option value="h">小时</option><option value="d">天</option></select></div>
+        <div class="tm-bin"><label for="tmAgg">区间里取</label><select id="tmAgg"><option value="mean">平均值</option><option value="median">中位数</option><option value="last">最后一个读数</option><option value="first">第一个读数</option><option value="min">最小值</option><option value="max">最大值</option></select></div>
+        <div class="tm-bin"><label for="tmMinCount">每个区间至少几个读数</label><input id="tmMinCount" type="number" min="1" step="1" value="1"></div>
+        <div class="tm-asof hidden"><label for="tmTol">容许的时间差</label><input id="tmTol" type="number" min="0" step="any" value="60"></div>
+        <div class="tm-asof hidden"><label for="tmTolUnit">时间差单位</label><select id="tmTolUnit"><option value="s" selected>秒</option><option value="min">分钟</option><option value="h">小时</option></select></div>
+        <div class="tm-asof hidden"><label for="tmDir">取哪一个读数</label><select id="tmDir"><option value="nearest">时间最近的</option><option value="backward">不晚于这一时刻的最近一个</option><option value="forward">不早于这一时刻的最近一个</option></select></div>
+      </div>
+      <p class="small tm-bin">时间列写的是每个区间的起点；区间含起点、不含终点，按输出时区的整点对齐。每份数据另有一列“有效读数个数”，读数少于上面的个数时这个区间记为缺失。</p>
+      <p class="small tm-asof hidden">每一行就是第一份数据的一个时间；其余各份取容许时间差以内的读数，找不到的记为缺失，并另加一列“时差（秒）”。</p>
+      <div class="row" style="align-items:flex-end">
+        <div><label for="tmMissing">缺失值</label><select id="tmMissing"><option value="keep">保留（空着）</option><option value="drop">删去有缺失的行</option><option value="ffill">用前面的值填补</option></select></div>
+        <div class="tm-ffill hidden"><label for="tmFfill">连续最多填几行</label><input id="tmFfill" type="number" min="1" step="1" value="1"></div>
+        <div><label for="tmRange">时间范围</label><select id="tmRange"><option value="all">全部时间</option><option value="overlap">只取各份都有数据的时段</option></select></div>
+        <div><label for="tmTzOut">输出时区</label><input id="tmTzOut" value="UTC" list="tmTzList" placeholder="UTC、+08:00 或 Asia/Shanghai"></div>
+        <div><label for="tmName">新数据集名称（可不填）</label><input id="tmName"></div>
+      </div>
+      <datalist id="tmTzList"><option value="UTC"></option><option value="+08:00"></option><option value="Asia/Shanghai"></option><option value="Asia/Tokyo"></option><option value="Europe/London"></option><option value="Europe/Berlin"></option><option value="America/New_York"></option><option value="America/Chicago"></option><option value="America/Los_Angeles"></option><option value="-05:00"></option></datalist>
+      <div class="actions"><button class="primary" id="tmRun">按时间合并</button></div>
+      <div id="tmMsg" class="msg" role="status" aria-live="polite"></div>
+      <div id="tmReport"></div>
+    </details>
+  </div>
 </details>
 
 <div class="panel dp-moved" id="dpRealPointer">
@@ -1348,6 +1382,7 @@
 <script src="/static/privacy.js"></script>
 <script src="/static/update.js"></script>
 <script src="/static/startup.js"></script>
+<script src="/static/timemerge.js"></script>
 <script src="/static/datapreview.js"></script>
 <script src="/static/analysislog.js"></script>
 <script src="/static/ux.js"></script>

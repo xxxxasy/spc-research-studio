@@ -63,6 +63,7 @@ class EveryNewToolRuns(ToolsBase):
             ("profile_dataset", {"dataset": tri}),
             ("filter_dataset_rows", {"dataset": tri, "filters": [{"column": "fault", "op": "=", "value": 1}]}),
             ("data_health_check", {"dataset": tri}),
+            ("merge_by_time", "MERGE"),
             ("structure_catalog", {}), ("structure_catalog", {"key": "iid_normal"}),
             ("structure_simulate", {"structure": "iid_normal", "n": 200, "fault": {"type": "mean_shift", "delta": 1, "tau": 100}}),
             ("causal_templates", {}),
@@ -130,6 +131,14 @@ class EveryNewToolRuns(ToolsBase):
             d = STORE.add("属性", {"sample": [str(r[0]) for r in rows], "appraiser": ["A%d" % r[1] for r in rows],
                                   "rating": [r[2] for r in rows]}, "imported", {})
             return {"dataset": d.id, "column": "rating", "sample": "sample", "appraiser": "appraiser"}
+        if key == "MERGE":
+            import numpy as np
+            a = STORE.add("记录仪甲", {"time": ["2026-01-03 08:00:%02d" % (2 * i) for i in range(30)],
+                                     "temp": np.arange(30.0)}, "imported", {})
+            b = STORE.add("记录仪乙", {"t": np.arange(0.0, 60.0, 3.0), "press": np.arange(20.0)}, "imported", {})
+            return {"inputs": [{"dataset": a.id, "time_column": "time", "tz": "+08:00"},
+                               {"dataset": b.id, "time_column": "t", "time_unit": "elapsed_s", "start": "2026-01-03 00:00:00"}],
+                    "bin": 10, "bin_unit": "s"}
         if key == "LIN":
             import numpy as np
             ref = np.repeat([2.0, 4.0, 6.0, 8.0, 10.0], 6)
