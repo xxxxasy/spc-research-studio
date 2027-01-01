@@ -721,6 +721,29 @@ def save_bridge_check(url: str, step: Any) -> bool:
     return bool(ok)
 
 
+def datacode_check(step: Callable[..., bool]) -> None:
+    """“用代码处理数据”在这个程序里真的能运行：起单独的子进程跑一小段代码，再试一段想开命令的代码（应被拦下）。"""
+    try:
+        import numpy as np
+        from spc_lab.sandbox import datacode as DC
+        inp = [("自检", {"x": np.arange(10.0), "t": [str(i) for i in range(10)]})]
+        r = DC.run("y = data[0]['x'] * 2\nsave_dataset('自检结果', {'y': y})\nprint(float(y.mean()))", inp)
+        iso = r.get("isolation") or {}
+        ok = bool(r.get("ok")) and r.get("printed", "").strip() == "9.0" and len(r.get("outputs") or []) == 1
+        if sys.platform == "darwin":   # Mac 上必须套上系统沙箱
+            ok = ok and iso.get("os_sandbox") is True
+        step("用代码处理数据：子进程里运行一段代码", ok,
+             f"用时 {r.get('seconds')} 秒；系统沙箱：{iso.get('os_sandbox')}；" + "；".join(r.get("errors") or [])
+             + (f"；{r.get('detail')}" if r.get("detail") else ""))
+        bad = ("c = [x for x in ().__class__.__base__.__subclasses__() if x.__name__ == '_wrap_close'][0]\n"
+               "c.__init__.__globals__['system']('echo x')")
+        r2 = DC.run(bad, inp, _skip_check=True)
+        step("用代码处理数据：想开命令的代码被子进程拦下", r2.get("ok") is False and any("不能做这件事" in e for e in r2.get("errors") or []),
+             "；".join(r2.get("errors") or [])[:300] + (f"；{r2.get('detail')}" if r2.get("detail") else ""))
+    except Exception as e:   # noqa: BLE001
+        step("用代码处理数据：子进程里运行一段代码", False, f"{type(e).__name__}: {e}")
+
+
 def self_test(report: Optional[str] = None) -> int:
     """不打开浏览器：算一张控制图和一份报告草稿，再启动网页服务、访问首页和几个接口，然后退出。
 
@@ -784,6 +807,7 @@ def self_test(report: Optional[str] = None) -> int:
         with _local_open(url, timeout=10) as r:
             step("首页", r.status == 200 and b"<html" in r.read().lower())
         save_bridge_check(url, step)
+        datacode_check(step)
         out["ok"] = all(s["ok"] for s in out["steps"])
         return 0 if out["ok"] else 1
     except Exception as e:
