@@ -150,7 +150,7 @@ result = {"n": int(np.isfinite(v).sum()), "名字": "ok", "列表": [1, 2.5]}
 
     def test_second_line_of_defence(self):
         """跳过静态检查，直接在子进程里试这些写法：都要被挡住。"""
-        probe = Path(tempfile.mkdtemp()) / "写到这里就说明没挡住.txt"
+        probe = (Path(tempfile.mkdtemp()) / "写到这里就说明没挡住.txt").as_posix()   # Windows 上也不带反斜杠
         cases = [
             ("open('/etc/hostname').read()", "open"),
             ("import os\nos.listdir('/')", "import os"),
@@ -174,16 +174,18 @@ result = {"n": int(np.isfinite(v).sum()), "名字": "ok", "列表": [1, 2.5]}
              f"g = c.__init__.__globals__\ng['posix_spawn']('/bin/sh', ['/bin/sh', '-c', 'echo x > {probe}'], {{}})", "os.posix_spawn"),
         ]
         for code, what in cases:
+            if what.startswith("os.") and not hasattr(os, what[3:]):
+                continue     # Windows 上没有 posix_spawn 等：本来就调用不了
             with self.subTest(code=code[:50]):
                 r = D.run(code, self.inp(), FAST, _skip_check=True)
                 self.assertFalse(r["ok"], (code, r))
                 self.assertTrue(any(what in e for e in r["errors"]), (code, r["errors"]))
-        self.assertFalse(probe.exists())
+        self.assertFalse(Path(probe).exists())
 
     def test_runtime_holds_when_python_level_is_bypassed(self):
         """假定攻击代码已经拿到了模块内部的对象（跳过静态检查并从子类里摸到 os 模块的全局变量）：
         改不了审计钩子，危险操作照样被拒。对应渗透测试报告里的写法。"""
-        probe = Path(tempfile.mkdtemp()) / "pwn.txt"
+        probe = (Path(tempfile.mkdtemp()) / "pwn.txt").as_posix()
         G = ("c = [x for x in ().__class__.__base__.__subclasses__() if x.__name__ == '_wrap_close'][0]\n"
              "g = c.__init__.__globals__\n")
         cases = [
@@ -203,6 +205,8 @@ result = {"n": int(np.isfinite(v).sum()), "名字": "ok", "列表": [1, 2.5]}
             ("import operator", "operator"),
         ]
         for code, what in cases:
+            if what.startswith("os.") and not hasattr(os, what[3:]):
+                continue     # Windows 上没有 fork、posix_spawn：本来就调用不了
             with self.subTest(code=code[-60:]):
                 r = D.run(code, self.inp(), FAST, _skip_check=True)
                 self.assertFalse(r["ok"], (code, r))
@@ -210,7 +214,7 @@ result = {"n": int(np.isfinite(v).sum()), "名字": "ok", "列表": [1, 2.5]}
         r = D.run(G + "result = {'sub': str(g['sys'].modules.get('subprocess')), 'ps': str(g['sys'].modules.get('_posixsubprocess'))}",
                   self.inp(), FAST, _skip_check=True)
         self.assertEqual(r["result"], {"sub": "None", "ps": "None"})       # 启动进程的模块已经去掉
-        self.assertFalse(probe.exists())
+        self.assertFalse(Path(probe).exists())
 
     def test_mac_sandbox_is_never_dropped(self):
         """macOS 上系统沙箱能用时，代码运行失败（哪怕是代码故意让它看起来没启动）也不会去掉沙箱重跑。"""
