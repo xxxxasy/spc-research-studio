@@ -1,0 +1,107 @@
+{
+ "meta": {
+  "run_number": "250",
+  "run_id": "53082609749",
+  "sha": "dd811fd82681f342ec794732a5d961caf97e6e99",
+  "ref": "claude/acceptance-time-merge",
+  "finished": "2027-01-01 03:32:24 UTC",
+  "totals": {
+   "通过": 2,
+   "有问题": 0,
+   "没测": 0
+  },
+  "allowed_rules": [
+   {
+    "kind": "http",
+    "pattern": "/favicon\\.ico$",
+    "reason": "浏览器自动请求网站图标"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "favicon\\.ico",
+    "reason": "浏览器自动请求网站图标（同上，控制台里的那条）"
+   },
+   {
+    "kind": "http",
+    "pattern": "请求失败 POST \\S+/api/drive/(next|beat) net::ERR_",
+    "reason": "控制台重启时，等待 AI 页面动作的请求断开（页面自己重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "Failed to load resource: net::ERR_\\w+ @ \\S+/api/drive/(next|beat)",
+    "reason": "同上，控制台里的那条"
+   },
+   {
+    "kind": "http",
+    "pattern": "403 POST \\S+/api/drive/(next|beat) \\{\\\"error\\\": \\\"页面已过期，请刷新后再试\\\", \\\"csrf\\\": true\\}",
+    "reason": "换会话那一刻的等待请求被拒一次（自动重试）"
+   },
+   {
+    "kind": "console-error",
+    "pattern": "status of 403 \\(Forbidden\\) @ \\S+/api/drive/(next|beat)",
+    "reason": "同上，控制台里的那条"
+   }
+  ]
+ },
+ "tests": [
+  {
+   "name": "test_claude_ai.py::test_claude_dock_conversation",
+   "title": "",
+   "status": "通过",
+   "duration_s": 21.25,
+   "errors": [],
+   "console": [],
+   "allowed": [
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:51087/favicon.ico:0",
+     "url": "http://127.0.0.1:51087/"
+    },
+    {
+     "kind": "http",
+     "text": "请求失败 POST http://127.0.0.1:51087/api/drive/next net::ERR_CONNECTION_REFUSED",
+     "url": "http://127.0.0.1:51087/#home"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: net::ERR_CONNECTION_REFUSED @ http://127.0.0.1:51087/api/drive/next:0",
+     "url": "http://127.0.0.1:51087/#home"
+    },
+    {
+     "kind": "console-error",
+     "text": "Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:59779/favicon.ico:0",
+     "url": "http://127.0.0.1:59779/"
+    }
+   ],
+   "screenshots": [
+    "test_claude_dock_conversation--01-首页第一个推荐问题.png",
+    "test_claude_dock_conversation--02-AI_在页面上操作之后.png",
+    "test_claude_dock_conversation--03-重开控制台后接着问.png",
+    "test_claude_dock_conversation--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [
+    "弹出“要自动检查更新吗？”，点了“不用，我自己检查”"
+   ],
+   "dialogs": []
+  },
+  {
+   "name": "test_claude_ai.py::test_dock_header_does_not_overlap",
+   "title": "“问 AI”窗口顶部：标题、“测试连接”、“已连接：…”和下面的说明在窄窗口、长错误时不压在一起。",
+   "status": "通过",
+   "duration_s": 3.9,
+   "errors": [],
+   "console": [],
+   "allowed": [],
+   "screenshots": [
+    "test_dock_header_does_not_overlap--01-问AI窗口顶部-1280x800.png",
+    "test_dock_header_does_not_overlap--02-问AI窗口顶部-900x640.png",
+    "test_dock_header_does_not_overlap--03-问AI窗口顶部-700x640.png",
+    "test_dock_header_does_not_overlap--04-结束.png"
+   ],
+   "checks": [],
+   "notes": [],
+   "dialogs": []
+  }
+ ]
+}
