@@ -203,6 +203,14 @@ def _mac_profile(workdir: str, extra_reads: Optional[List[str]] = None) -> str:
              f"(deny file-read* (subpath {_sb_quote(str(Path(home).resolve()))}))"]
     rules += [f"(allow file-read* (subpath {_sb_quote(p)}))" for p in reads]
     rules.append(f"(allow file-read* (subpath {_sb_quote(wd)}))")
+    # 允许读的目录的各级上层目录：只许看它们本身的属性（解析路径要用），不许列出里面有什么
+    ups = set()
+    for p in reads + [wd]:
+        q = Path(p)
+        while q.parent != q:
+            q = q.parent
+            ups.add(str(q))
+    rules += [f"(allow file-read-metadata (literal {_sb_quote(u)}))" for u in sorted(ups)]
     return "\n".join(rules)
 
 

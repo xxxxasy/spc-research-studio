@@ -159,9 +159,10 @@ def need(key: str, what: str) -> Any:
     return STATE[key]
 
 
-def sh(cmd: List[str], timeout: float = 120, env: Optional[dict] = None, check: bool = False) -> subprocess.CompletedProcess:
+def sh(cmd: List[str], timeout: float = 120, env: Optional[dict] = None, check: bool = False,
+       cwd: Optional[str] = None) -> subprocess.CompletedProcess:
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env)
+        r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout, env=env, cwd=cwd)
     except subprocess.TimeoutExpired as e:
         out = e.stdout.decode("utf-8", "replace") if isinstance(e.stdout, bytes) else (e.stdout or "")
         r = subprocess.CompletedProcess(cmd, -9, out, f"{timeout:.0f} 秒没有结束（超时）")
@@ -757,6 +758,14 @@ def step_datacode(ui, srcA: Path) -> None:
         click(box.get_by_role("button", name="运行代码", exact=True))
         expect(box.locator("#dcResult .dc-err")).to_be_visible(timeout=60000)
         s.check("import os" in box.locator("#dcResult .dc-err").inner_text(), "import os 应被拦下并说明")
+        # 代码生成的数据集存进“我的数据集”：不存的话退出时程序会弹“还有没保存的数据集”确认框（这是应有的行为），
+        # 后面 Q1 发“退出”就会停在确认框上
+        saved = ui.page.evaluate("""async () => {
+            const l = await post('/api/data/list', {}); const out = [];
+            for (const d of l.datasets || []) if (d.source === 'code' || /z分数/.test(d.name)) {
+                await post('/api/library/save', { dataset: d.id }); out.push(d.name); }
+            return out; }""")
+        s.act(f"把代码生成的数据集存进“我的数据集”：{saved}")
         STATE["datacode"] = True
 
 
@@ -788,7 +797,7 @@ def step_datacode_child() -> None:
                 cmd = [str(exe), DC.FROZEN_FLAG, str(tmp)]
                 if wrap:
                     cmd = ["/usr/bin/sandbox-exec", "-p", DC._mac_profile(str(tmp), [str(app)])] + cmd
-                r = sh(cmd, timeout=180, env=DC._env())     # 和控制台自己启动子进程时同样的环境变量
+                r = sh(cmd, timeout=180, env=DC._env(), cwd=str(tmp))   # 和控制台自己启动子进程时同样的环境变量和当前目录
                 out = (tmp / "out.json")
                 try:
                     got = json.loads(out.read_text(encoding="utf-8")) if out.exists() else {}
